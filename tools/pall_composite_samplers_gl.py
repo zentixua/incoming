@@ -23,7 +23,7 @@ exec(compile(source, str(harness), "exec"), namespace)
 g = namespace["g"]
 namespace["context"]()
 program = namespace["link"]("fx_pall_composite")
-SAMPLER_TYPES = {g.GL_SAMPLER_2D: "sampler2D", g.GL_SAMPLER_3D: "sampler3D"}
+SAMPLER_TYPES = {g.GL_SAMPLER_2D: "sampler2D", g.GL_SAMPLER_3D: "sampler3D", g.GL_SAMPLER_2D_ARRAY: "sampler2DArray"}
 count = g.glGetProgramiv(program, g.GL_ACTIVE_UNIFORMS)
 samplers = []
 for i in range(count):

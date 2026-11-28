@@ -18,6 +18,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -156,6 +157,21 @@ class MushroomGlslTest {
                 assertEquals(MushroomModel.driftShare(h, end), f.call(Map.of("h", h, "endTop", end)), 1e-9, "h = " + h);
             }
         }
+    }
+
+    /**
+     * The pall composite reads Minecraft's lightmap from the mushroom table's row that PallPass fills (its sixteenth sampler is
+     * the dust's ray-frame read): the row it reads is the row Java writes, inside the table, and no other program defines it.
+     */
+    @Test
+    void compositeReadsTheLightmapRowJavaWrites() {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?m)^#define PALL_LIGHTMAP_ROW (\\d+)$")
+                .matcher(read("core/fx_pall_composite.fsh"));
+        assertTrue(m.find(), "fx_pall_composite defines PALL_LIGHTMAP_ROW");
+        assertEquals(MushroomField.LIGHTMAP_ROW, Integer.parseInt(m.group(1)));
+        assertTrue(MushroomField.LIGHTMAP_ROW < MushroomField.ROWS && MushroomField.LIGHTMAP_ROW != MushroomField.BB_ROW
+                && MushroomField.LIGHTMAP_ROW >= MushroomField.MUSHROOMS && MushroomField.WIDTH >= 256, "a row of its own, 16 × 16 texels");
+        assertFalse(read("core/fx_pall_composite.fsh").contains("Sampler10"), "the composite binds no lightmap sampler");
     }
 
     /** Line of light of a black body: the same nodes, temperature of the node i - place i in the line. */

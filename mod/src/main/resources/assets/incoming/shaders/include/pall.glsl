@@ -344,11 +344,21 @@ float pallSurfaceLevel(sampler3D open, vec4 at, vec3 wrap, vec3 p) {
 
 // Minecraft's lightmap (LightTexture: block light level along x, skylight along y; this frame's time of day, brightness setting,
 // night vision, darkness) at levels (block, sky), as it lights a white block on screen; bilinear between levels
+// Lightmap texel (block, sky): Minecraft's 16 × 16 lightmap, or with PALL_LIGHTMAP_ROW its copy in that row of a table, block +
+// 16 · sky across (the mushroom table: MushroomField.LIGHTMAP_ROW, the same bytes / 255 as the lightmap's own fetch)
+vec3 pallLightmapTexel(sampler2D lightmap, ivec2 i) {
+#ifdef PALL_LIGHTMAP_ROW
+    return texelFetch(lightmap, ivec2(i.x + 16 * i.y, PALL_LIGHTMAP_ROW), 0).rgb;
+#else
+    return texelFetch(lightmap, i, 0).rgb;
+#endif
+}
+
 vec3 pallLightmap(sampler2D lightmap, float block, float sky) {
     vec2 l = clamp(vec2(block, sky), 0.0, 15.0), b = min(floor(l), 14.0), f = l - b;
     ivec2 i = ivec2(b);
-    vec3 a = mix(texelFetch(lightmap, i, 0).rgb, texelFetch(lightmap, i + ivec2(1, 0), 0).rgb, f.x);
-    vec3 c = mix(texelFetch(lightmap, i + ivec2(0, 1), 0).rgb, texelFetch(lightmap, i + ivec2(1, 1), 0).rgb, f.x);
+    vec3 a = mix(pallLightmapTexel(lightmap, i), pallLightmapTexel(lightmap, i + ivec2(1, 0)), f.x);
+    vec3 c = mix(pallLightmapTexel(lightmap, i + ivec2(0, 1)), pallLightmapTexel(lightmap, i + ivec2(1, 1)), f.x);
     return mix(a, c, f.y);
 }
 

@@ -180,17 +180,18 @@ public final class PallPass {
         }
 
         /**
-         * Relative cost of the near volume's medium pass: a cell's reprojection and its turn test every frame (est. 0.15 of a
-         * cell's evaluation), the evaluation every {@code volume}-th frame.
+         * Relative cost of the near volume's medium pass for the setting's cell width {@code base}: its cells on this rung
+         * ({@link #volumeTile}), a cell's reprojection and its turn test every frame ({@link #VOLUME_KEEP}), the evaluation every
+         * {@code volume}-th frame.
          */
-        double volumeCost() {
-            double cells = volume >= 4 ? 0.5625 : 1; // volumeTile: cells a third wider on the floor rungs
-            return cells * (VOLUME_KEEP + (1 - VOLUME_KEEP) / volume);
+        double volumeCost(int base) {
+            double cells = (double) base / volumeTile(base);
+            return cells * cells * (VOLUME_KEEP + (1 - VOLUME_KEEP) / volume);
         }
 
         /**
          * Near volume cell width on this rung for the setting's {@code base}: the floor rungs (a quarter of the slices a frame)
-         * take cells a third wider (MEDIUM 12 → 16 px: (12/16)² of the cells; the cell's look is LOW's)
+         * take cells a third wider (MEDIUM 12 → 16 px, HIGH 8 → 11, LOW 16 → 21: about (3/4)² of the cells)
          */
         int volumeTile(int base) {
             return volume >= 4 ? Math.round(base * 4f / 3f) : base;
@@ -284,9 +285,13 @@ public final class PallPass {
         private long windowStart, holdUntil, raisedAt = Long.MIN_VALUE, quietUntil = Long.MIN_VALUE;
         private boolean skip;
 
+        /** Near volume cell width of the setting ({@link Quality#tile}): the rungs' near-volume costs scale by its cells. */
+        int tile = Quality.MEDIUM.tile;
+
         /** Setting: its rung (ceiling) and budget; a new rung — switch to it immediately. */
         void setting(Quality q) {
             budget = q.budget;
+            tile = q.tile;
             int c = q.step();
             if (c == ceiling) return;
             ceiling = c;
@@ -384,7 +389,7 @@ public final class PallPass {
             return mean + rays * (next.cost() / from.cost() - 1)
                     + wallMarch * (next.wallCost() / from.wallCost() - 1)
                     + wallResolve * (next.wallPixels() / from.wallPixels() - 1)
-                    + near * (next.volumeCost() / from.volumeCost() - 1);
+                    + near * (next.volumeCost(tile) / from.volumeCost(tile) - 1);
         }
 
         /**
@@ -636,18 +641,31 @@ public final class PallPass {
     /** Ray frame, two history frames (alternating previous/current) and the whole pall in front of the world for layer quads. */
     /**
      * Ray frame, two history frames, the whole pall in front of the world for layer quads (3), and the dust's read at the ray
-     * frame (4–6: light, the medium in front of its entry, the share behind the media; fx_pall_composite DwHalf). Framebuffer 7
-     * draws 3–6 at once (the layer-frame composite).
+     * frame ({@link #HALF}: a three-layer array, light, the medium in front of its entry, the share behind the media;
+     * fx_pall_composite DwHalfRead). Framebuffer {@link #HALF} draws 3 and the array's layers at once (the layer-frame composite).
      */
-    private static int[] TEXTURES = {-1, -1, -1, -1, -1, -1, -1}, FBOS = {-1, -1, -1, -1, -1, -1, -1, -1};
-    /** Units of the dust's ray-frame read in the display composite (after the glass's 16). */
+    private static int[] TEXTURES = {-1, -1, -1, -1, -1}, FBOS = {-1, -1, -1, -1, -1};
+    /** The ray frame's 2D targets (TEXTURES[0..3]) and the index of the dust's ray-frame read and its framebuffer. */
+    private static final int RAY_TARGETS = 4, HALF = 4;
+    /** Unit of the dust's ray-frame read in the display composite (after the glass's 16): one unit, the composite's sixteenth sampler. */
     static final int HALF_UNIT = 17;
+    /** A 1 × 1 three-layer array bound in place of the read when the display does not take it (never object 0, never attached). */
+    private static int halfEmpty = -1;
+    /** The composite's program and whether its fragColor sits at location 0 (the display's one attachment): else no DwHalf. */
+    private static int halfProgram = -1;
+    private static boolean halfOutputs;
     /**
      * Near volume atlases: two medium volumes (previous/current), the pall seen to each slice, and the sums' blocks
      * (fx_pall_froxel_sum: one row of tiles, VOLUME_SLICES / 8 blocks = VOLUME_COLUMNS).
      */
     private static int[] VOLUME = {-1, -1, -1, -1}, VOLUME_FBOS = {-1, -1, -1, -1};
-    private static int volumeW, volumeH, volumeTile, volumeLatest;
+    private static int volumeW, volumeH, volumeTile, volumeLatest, volumeFrameW, volumeFrameH;
+    /**
+     * Cell width each atlas was made for: a rung's new cell width ({@link Step#volumeTile}) remakes the atlases it writes, the
+     * previous medium volume keeps its own and is read in it ({@code fx_pall_froxel}: PallReproject.w), so its history goes on
+     * across the change (remade with the next frame's write)
+     */
+    private static int[] VOLUME_TILES = {0, 0, 0, 0};
     /** The previous frame's medium volume exists at this size (reprojected by {@code fx_pall_froxel}). */
     private static boolean volumeHistory;
     private static int latest;
@@ -934,6 +952,7 @@ public final class PallPass {
         mushroomBuffer.put(f.mushrooms, 0, MushroomField.WIDTH * MushroomField.MUSHROOMS * 4).flip();
         GlStateManager._bindTexture(mushrooms);
         GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, MushroomField.WIDTH, MushroomField.MUSHROOMS, GL11.GL_RGBA, GL11.GL_FLOAT, mushroomBuffer);
+        if (lamps) lightmapRow();
         FIRE_NOW[0] = fire(0, f.fire0);
         FIRE_NOW[1] = fire(1, f.fire1);
         int fire0 = FIRE_NOW[0] >= 0 ? FIRE_NOW[0] : table, fire1 = FIRE_NOW[1] >= 0 ? FIRE_NOW[1] : table;
@@ -1053,7 +1072,8 @@ public final class PallPass {
             m.safeGetUniform("PallHot1").set(f.hot1.x, f.hot1.y, f.hot1.z, f.hot1.w);
             m.safeGetUniform("PallGlowOnSmoke").set(f.glowOnSmoke);
             // step jitter advances once per interleave cycle: each ray pixel takes the next value of the sequence
-            m.safeGetUniform("PallFrame").set((float) ((frame / (n * n)) % 4096), step.steps, factor, f.eyeDust.x);
+            m.safeGetUniform("PallFrame").set((float) ((frame / (n * n)) % 4096),
+                    DustWallDiag.raySteps > 0 ? DustWallDiag.raySteps : step.steps, factor, f.eyeDust.x);
             m.safeGetUniform("PallInterleave").set(n, ox, oy, 0f);
             m.safeGetUniform("PallEyeTau").set(f.eyeDust.y, f.eyeDust.z);
             m.safeGetUniform("PallFire0").set(fireSlot0);
@@ -1088,7 +1108,8 @@ public final class PallPass {
                 m.safeGetUniform("PallFroxel").set(tile, VOLUME_NEAR, VOLUME_FAR, warming ? 1f : (float) step.volume());
                 m.safeGetUniform("PallFroxelFrame").set(w, h, warming ? VOLUME_CURRENT : volumeShare(step.volume()), volumePast ? 1f : 0f);
                 m.safeGetUniform("PrevViewProj").set(PREVIOUS);
-                m.safeGetUniform("PallReproject").set(dx, dy, dz, volumePast ? 1f : 0f);
+                // (w: the previous volume's cell width, its own across a floor rung's wider cells)
+                m.safeGetUniform("PallReproject").set(dx, dy, dz, (float) VOLUME_TILES[volumeLatest]);
                 stamp(timing, 1);
             }
             quad(m, true, warming);
@@ -1184,7 +1205,7 @@ public final class PallPass {
         RenderSystem.setShaderTexture(7, mushrooms);
         RenderSystem.setShaderTexture(8, shade ? shadowMap : table);
         RenderSystem.setShaderTexture(9, balls ? frameCopy : table);
-        RenderSystem.setShaderTexture(10, lightmap);
+        // (no Sampler10: Minecraft's lightmap is the mushroom table's row MushroomField.LIGHTMAP_ROW)
         RenderSystem.setShaderTexture(11, VOLUME[2]);
         // 0 — no dust pass this frame (fx_pall_composite: Sampler6 is the dust pass's atlas)
         c.safeGetUniform("DwDiv").set(f.dustWall.active ? (float) DustWallPass.divisor() : 0f);
@@ -1230,7 +1251,8 @@ public final class PallPass {
             RenderSystem.enableBlend();
         }
         c.safeGetUniform("PallLayerFrame").set(0);
-        boolean half = f.dustWall.active && !warming && DustWallDiag.halfWall;
+        // (warming: the display's loading frame reads the array its layer frame wrote on the previous one)
+        boolean half = f.dustWall.active && DustWallDiag.halfWall && halfOutputs(c);
         c.safeGetUniform("DwHalf").set(half ? 1f : 0f);
         halfBind = half;
         // surface flame flickers by 3D noise
@@ -1345,14 +1367,15 @@ public final class PallPass {
         }
         int unit = GlStateManager._getActiveTexture();
         if (s == composite) {
-            // the dust's ray-frame read (DwHalf): its own units, past the twelve ShaderInstance binds (a stand-in when off)
-            String[] names = {"DwHalfLight", "DwHalfEntry", "DwHalfShare"};
-            for (int k = 0; k < 3; k++) {
-                GlStateManager._activeTexture(GL13.GL_TEXTURE0 + HALF_UNIT + k);
-                GL11.glBindTexture(GL11.GL_TEXTURE_2D, halfBind ? TEXTURES[4 + k] : table);
-                Uniform.uploadInteger(Uniform.glGetUniformLocation(s.getId(), names[k]), HALF_UNIT + k);
+            // the dust's ray-frame read (DwHalf): its own unit, past the ShaderInstance binds (a stand-in when off or attached)
+            if (halfEmpty < 0) {
+                halfEmpty = GlStateManager._genTexture();
+                array(halfEmpty, 1, 1);
             }
+            GlStateManager._activeTexture(GL13.GL_TEXTURE0 + HALF_UNIT);
+            GL11.glBindTexture(GL30.GL_TEXTURE_2D_ARRAY, halfBind ? TEXTURES[HALF] : halfEmpty);
             GlStateManager._activeTexture(unit);
+            Uniform.uploadInteger(Uniform.glGetUniformLocation(s.getId(), "DwHalfRead"), HALF_UNIT);
         }
         if (withNoise) {
             // ShaderInstance cannot bind a 3D texture (all its textures are 2D): custom unit and binding
@@ -1371,6 +1394,30 @@ public final class PallPass {
             GlStateManager._activeTexture(unit);
             NukeBallSurface.unbind();
         }
+    }
+
+    private static FloatBuffer lightmapBuffer;
+
+    /**
+     * Minecraft's lightmap into the bound mushroom table's row {@link MushroomField#LIGHTMAP_ROW} (texel block + 16 · sky, the
+     * bytes / 255 the lightmap's own fetch gives): the composite's copy ({@code pall.glsl} PALL_LIGHTMAP_ROW). The CPU pixels are
+     * what {@code LightTexture} uploads: the same lightmap the world was drawn with this frame.
+     */
+    private static void lightmapRow() {
+        com.mojang.blaze3d.platform.NativeImage lm = Minecraft.getInstance().gameRenderer.lightTexture().lightPixels;
+        if (lightmapBuffer == null) lightmapBuffer = MemoryUtil.memAllocFloat(256 * 4);
+        lightmapBuffer.clear();
+        for (int sky = 0; sky < 16; sky++) {
+            for (int block = 0; block < 16; block++) {
+                int c = lm.getPixelRGBA(block, sky);
+                lightmapBuffer.put((c & 0xFF) / 255f).put((c >> 8 & 0xFF) / 255f).put((c >> 16 & 0xFF) / 255f).put(1f);
+            }
+        }
+        lightmapBuffer.flip();
+        GlStateManager._pixelStore(GL11.GL_UNPACK_ROW_LENGTH, 0);
+        GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_ROWS, 0);
+        GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_PIXELS, 0);
+        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, MushroomField.LIGHTMAP_ROW, 256, 1, GL11.GL_RGBA, GL11.GL_FLOAT, lightmapBuffer);
     }
 
     /**
@@ -1657,7 +1704,7 @@ public final class PallPass {
         DETAIL.restart();
         int previous = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         boolean ok = true;
-        for (int i = 0; i < TEXTURES.length; i++) {
+        for (int i = 0; i < RAY_TARGETS; i++) {
             if (TEXTURES[i] < 0) TEXTURES[i] = GlStateManager._genTexture();
             if (FBOS[i] < 0) FBOS[i] = GlStateManager.glGenFramebuffers();
             GlStateManager._bindTexture(TEXTURES[i]);
@@ -1681,29 +1728,51 @@ public final class PallPass {
     }
 
     /**
-     * Framebuffer 7: the layer frame's pall (texture 3) and the dust's ray-frame read (4–6), each output to its attachment by the
-     * location the composite's link gave it (GLSL 150). The ray-frame textures read their exact texels (nearest).
+     * Framebuffer {@link #HALF}: the layer frame's pall (texture 3) and the dust's ray-frame read (the array's three layers), each
+     * output to its attachment by the location the composite's link gave it (GLSL 150). The array reads its exact texels (nearest).
      */
     private static boolean halfTargets() {
-        if (FBOS[7] < 0) FBOS[7] = GlStateManager.glGenFramebuffers();
-        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, FBOS[7]);
-        for (int k = 0; k < 4; k++) {
-            if (k > 0) {
-                GlStateManager._bindTexture(TEXTURES[3 + k]);
-                GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GlConst.GL_NEAREST);
-                GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_NEAREST);
-            }
-            GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0 + k, GlConst.GL_TEXTURE_2D, TEXTURES[3 + k], 0);
-        }
+        if (TEXTURES[HALF] < 0) TEXTURES[HALF] = GlStateManager._genTexture();
+        if (FBOS[HALF] < 0) FBOS[HALF] = GlStateManager.glGenFramebuffers();
+        array(TEXTURES[HALF], lowW, lowH);
+        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, FBOS[HALF]);
+        GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, TEXTURES[3], 0);
+        for (int k = 0; k < 3; k++)
+            GL30.glFramebufferTextureLayer(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT1 + k, TEXTURES[HALF], 0, k);
         return GlStateManager.glCheckFramebufferStatus(GlConst.GL_FRAMEBUFFER) == GlConst.GL_FRAMEBUFFER_COMPLETE;
+    }
+
+    /** Three-layer RGBA16F array {@code id} of {@code w} × {@code h}, nearest, clamped (left bound to GL_TEXTURE_2D_ARRAY). */
+    private static void array(int id, int w, int h) {
+        GL11.glBindTexture(GL30.GL_TEXTURE_2D_ARRAY, id);
+        GL11.glTexParameteri(GL30.GL_TEXTURE_2D_ARRAY, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+        GL11.glTexParameteri(GL30.GL_TEXTURE_2D_ARRAY, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+        GL11.glTexParameteri(GL30.GL_TEXTURE_2D_ARRAY, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+        GL11.glTexParameteri(GL30.GL_TEXTURE_2D_ARRAY, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+        GL12.glTexImage3D(GL30.GL_TEXTURE_2D_ARRAY, 0, GL30.GL_RGBA16F, w, h, 3, 0, GL11.GL_RGBA, GL11.GL_FLOAT, (java.nio.FloatBuffer) null);
+    }
+
+    /**
+     * Whether the display composite {@code c} may take the dust's ray-frame read: its fragColor at location 0, the display's one
+     * attachment (with four outputs and no explicit locations GLSL 150 leaves the order to the linker); else the display reads
+     * the dust itself, one log line per program.
+     */
+    private static boolean halfOutputs(ShaderInstance c) {
+        if (c.getId() != halfProgram) {
+            halfProgram = c.getId();
+            halfOutputs = GL30.glGetFragDataLocation(halfProgram, "fragColor") == 0;
+            if (!halfOutputs)
+                Incoming.LOG.info("Nuclear dust pall: the composite's fragColor is not at location 0, the display reads the dust at full resolution");
+        }
+        return halfOutputs;
     }
 
     /** The display composite's draw binds the dust's ray-frame read (else stand-ins). */
     private static boolean halfBind;
 
-    /** Bind framebuffer 7 with its draw buffers in the composite's output order (every frame: each view has its own). */
+    /** Bind framebuffer {@link #HALF} with its draw buffers in the composite's output order (every frame: each view has its own). */
     private static void bindHalf(ShaderInstance c) {
-        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, FBOS[7]);
+        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, FBOS[HALF]);
         int[] buffers = {GL11.GL_NONE, GL11.GL_NONE, GL11.GL_NONE, GL11.GL_NONE};
         String[] outputs = {"fragColor", "wallHalfLight", "wallHalfEntry", "wallHalfShare"};
         for (int o = 0; o < 4; o++) {
@@ -1735,19 +1804,30 @@ public final class PallPass {
     /**
      * Near volume atlases for a full frame w × h and cells {@code tile} pixels wide: {@link #VOLUME_SLICES} slice tiles,
      * {@link #VOLUME_COLUMNS} across (pall.glsl: {@code PALL_FROXEL_SLICES}, {@code PALL_FROXEL_COLUMNS}), RGBA16F with
-     * bilinear sampling; recreated on change, without history.
+     * bilinear sampling. A new frame size recreates them without history; a new cell width (a floor rung) recreates the ones
+     * this frame writes and keeps the previous medium volume in its own cells ({@link #VOLUME_TILES}): recreating it too reset
+     * every cell's history at each crossing, one jittered point a cell for a frame (a grain pop in the near pall) and every cell
+     * evaluated on the frame after a step down.
      */
     private static boolean volume(int w, int h, int tile) {
         int vw = (w + tile - 1) / tile * VOLUME_COLUMNS, vh = (h + tile - 1) / tile * (VOLUME_SLICES / VOLUME_COLUMNS);
-        if (VOLUME[0] >= 0 && vw == volumeW && vh == volumeH && tile == volumeTile) return true;
+        boolean resized = VOLUME[0] < 0 || w != volumeFrameW || h != volumeFrameH;
+        int remake = volumeRemade(resized, volumeLatest, VOLUME_TILES, tile);
+        if (remake == 0) return true;
         volumeW = vw;
         volumeH = vh;
         volumeTile = tile;
-        volumeHistory = false;
-        DETAIL.restart();
+        volumeFrameW = w;
+        volumeFrameH = h;
+        if (resized) {
+            volumeHistory = false;
+            DETAIL.restart();
+        }
         int previous = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         boolean ok = true;
         for (int i = 0; i < VOLUME.length; i++) {
+            if ((remake & 1 << i) == 0) continue;
+            VOLUME_TILES[i] = tile;
             if (VOLUME[i] < 0) VOLUME[i] = GlStateManager._genTexture();
             if (VOLUME_FBOS[i] < 0) VOLUME_FBOS[i] = GlStateManager.glGenFramebuffers();
             GlStateManager._bindTexture(VOLUME[i]);
@@ -1764,9 +1844,21 @@ public final class PallPass {
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, previous);
         if (!ok) {
             Incoming.LOG.error("Nuclear dust pall: near volume {}×{} not created, no dust pall", vw, vh);
-            volumeW = volumeH = 0;
+            volumeW = volumeH = volumeFrameW = volumeFrameH = 0;
+            Arrays.fill(VOLUME_TILES, 0);
         }
         return ok;
+    }
+
+    /**
+     * The near-volume atlases to make this frame (bit i: VOLUME[i]) for cells {@code tile} wide, each atlas made for
+     * {@code tiles[i]}: all on a new frame size; else those made for another width except the previous medium volume
+     * ({@code latest}), which this frame reads in its own cells and the next one writes. No GL: unit test.
+     */
+    static int volumeRemade(boolean resized, int latest, int[] tiles, int tile) {
+        int remake = 0;
+        for (int i = 0; i < tiles.length; i++) if (resized || i != latest && tiles[i] != tile) remake |= 1 << i;
+        return remake;
     }
 
     /** OpenGL timestamps supported (GL 3.3 or ARB_timer_query, nonempty counter); pairs created on first check. */
@@ -1951,13 +2043,16 @@ public final class PallPass {
         private int interleave = 1;
         private int cellsW;
         private int cellsH;
-        private int[] TEXTURES = {-1, -1, -1, -1, -1, -1, -1};
-        private int[] FBOS = {-1, -1, -1, -1, -1, -1, -1, -1};
+        private int[] TEXTURES = {-1, -1, -1, -1, -1};
+        private int[] FBOS = {-1, -1, -1, -1, -1};
         private int[] VOLUME = {-1, -1, -1, -1};
         private int[] VOLUME_FBOS = {-1, -1, -1, -1};
         private int volumeW;
         private int volumeH;
         private int volumeTile;
+        private int volumeFrameW;
+        private int volumeFrameH;
+        private int[] VOLUME_TILES = {0, 0, 0, 0};
         private int volumeLatest;
         private boolean volumeHistory;
         private int latest;
@@ -2076,6 +2171,15 @@ public final class PallPass {
             int oldvolumeTile = PallPass.volumeTile;
             PallPass.volumeTile = volumeTile;
             volumeTile = oldvolumeTile;
+            int oldvolumeFrameW = PallPass.volumeFrameW;
+            PallPass.volumeFrameW = volumeFrameW;
+            volumeFrameW = oldvolumeFrameW;
+            int oldvolumeFrameH = PallPass.volumeFrameH;
+            PallPass.volumeFrameH = volumeFrameH;
+            volumeFrameH = oldvolumeFrameH;
+            int[] oldVOLUME_TILES = PallPass.VOLUME_TILES;
+            PallPass.VOLUME_TILES = VOLUME_TILES;
+            VOLUME_TILES = oldVOLUME_TILES;
             int oldvolumeLatest = PallPass.volumeLatest;
             PallPass.volumeLatest = volumeLatest;
             volumeLatest = oldvolumeLatest;

@@ -111,7 +111,8 @@ uniform vec4 PallInterleave;
 // the view axis; rays here take the pall only beyond it — 0: no volume, rays take all of it)
 uniform vec4 PallFroxel;
 // volume passes (fx_pall_froxel): xy full frame size in pixels, z current frame's share of a cell, w 1 if the previous
-// frame's volume exists; previous frame's view-projection and the eye's move since, as in fx_pall_resolve
+// frame's volume exists; previous frame's view-projection and the eye's move since (xyz), as in fx_pall_resolve, and the
+// previous volume's cell width in pixels (w)
 #ifndef PALL_SINGLE
 uniform vec4 PallFroxelFrame;
 uniform mat4 PrevViewProj;
@@ -1991,11 +1992,13 @@ void main() {
         // its eye-relative position there, screen place and view depth
         vec4 clip = PrevViewProj * vec4(p + PallReproject.xyz, 1.0);
         if (clip.w > 1e-3) {
-            vec2 was = (clip.xy / clip.w * 0.5 + 0.5) * PallFroxelFrame.xy / PallFroxel.x - 0.5;
+            // the previous volume in its own cells (PallReproject.w: their width; a floor rung's wider cells keep the history)
+            ivec2 tileBefore = textureSize(Sampler0, 0) / ivec2(PALL_FROXEL_COLUMNS, PALL_FROXEL_SLICES / PALL_FROXEL_COLUMNS);
+            vec2 was = (clip.xy / clip.w * 0.5 + 0.5) * PallFroxelFrame.xy / PallReproject.w - 0.5;
             float first = froxelBoundary(PallFroxel, 1.0);
             // slice centers at integers: slice 0 holds everything nearer than its far boundary
             float s = clip.w < first ? 0.0 : log(clip.w / PallFroxel.y) / froxelGrowth(PallFroxel) - 0.5;
-            if (all(greaterThanEqual(was, vec2(-0.5))) && all(lessThanEqual(was, vec2(tile) - 0.5)) && s <= float(PALL_FROXEL_SLICES) - 0.5) {
+            if (all(greaterThanEqual(was, vec2(-0.5))) && all(lessThanEqual(was, vec2(tileBefore) - 0.5)) && s <= float(PALL_FROXEL_SLICES) - 0.5) {
                 vec4 b0 = froxelLerp(Sampler0, was, s);
                 if (pallValid(vec4(b0.rgb, 0.0)) && b0.w >= 0.0 && b0.w < 6.0e4) before = b0;
             }

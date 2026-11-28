@@ -554,7 +554,7 @@ class PallGlslTest {
         assertTrue(composite.contains("float kept = mix(1.0, pallDisplay(shade(p, over)), seen * open);")
                         && composite.contains("float open = pallOpenHere(air);") && composite.contains("vec3 air = p - 0.5 * dir;"),
                 "the shadow on the world is on the screen, in the distance it melts into haze and fog, it is not underground");
-        assertTrue(composite.contains("if (PallLamps > 0.5) kept = pallKeepLamps(kept, Sampler10, pallSurfaceLevel(PallOpen, PallOpenAt, PallOpenWrap, air), 15.0 * open);"),
+        assertTrue(composite.contains("if (PallLamps > 0.5) kept = pallKeepLamps(kept, Sampler7, pallSurfaceLevel(PallOpen, PallOpenAt, PallOpenWrap, air), 15.0 * open);"),
                 "torches and lamps keep their share of a pixel's light under the shadow");
         assertTrue(composite.contains("pall.a *= kept;"), "without the light of the balls, the shadow is a multiplier of the world in mixing");
         assertTrue(composite.contains("if (whole && pallValid(pall)) laid = vec4(laid.rgb + laid.a * ballLit, 0.0);"),

@@ -39,6 +39,7 @@ final class DustWallSteps {
             case "split" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.split = !v.equals("0");
             case "halfwall" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.halfWall = !v.equals("0");
             case "rays" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.rays = Integer.parseInt(v);
+            case "raysteps" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.raySteps = Integer.parseInt(v);
             case "composite" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.composite = Integer.parseInt(v);
             case "frontdust" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.frontDust = !v.equals("0");
             case "reprojection" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.reprojection = !v.equals("0");

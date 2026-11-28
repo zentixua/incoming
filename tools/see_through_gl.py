@@ -337,7 +337,7 @@ for name in ("fx_see", "fx_depth", "fx_half_depth", "fx_half_composite", "fx_pal
     programs[name] = p
     active = [g.glGetActiveUniform(p, i)[0].decode()
               for i in range(g.glGetProgramiv(p, g.GL_ACTIVE_UNIFORMS))
-              if g.glGetActiveUniform(p, i)[2] in (g.GL_SAMPLER_2D, g.GL_SAMPLER_3D)]
+              if g.glGetActiveUniform(p, i)[2] in (g.GL_SAMPLER_2D, g.GL_SAMPLER_3D, g.GL_SAMPLER_2D_ARRAY)]
     print(f"{name}: {len(active)} active samplers")
     if name == "fx_pall_composite":
         check(len(active) <= 16, "the pall composite stays within 16 fragment samplers")

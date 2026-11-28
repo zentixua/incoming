@@ -49,7 +49,9 @@ paths:
   fireball light relight the world behind it, W = (frame − X)/T, never the surface's own light; probes take T; the water
   decal and the half-resolution upsampler key on g (its reduction keeps one frame pixel's pair). Exact compositing:
   `SeeThroughGlslTest`. Readers of the surface's distance use g of the distance texture they already sample: the pall
-  composite is at 16 samplers, the minimum a GL implementation must allow. Limits: smoke between two separate panes takes
+  composite is at 16 samplers, the minimum a GL implementation must allow (Apple's GL 4.1 reports exactly 16; CI
+  "Компилятор AMD" runs `tools/pall_composite_samplers_gl.py`): it reads Minecraft's lightmap from the mushroom table's row
+  (`MushroomField.LIGHTMAP_ROW`, `pall.glsl` PALL_LIGHTMAP_ROW) and the dust's ray-frame read as one texture array (`DwHalfRead`). Limits: smoke between two separate panes takes
   both tints, mushroom extinction at the pane uses its mean field, two coplanar panes mix across half a
   half-resolution pixel, an opaque vanilla particle behind a pane hides the layer at the pane, a vanilla particle drawn
   after translucent terrain in front of a pane is looked through with the pane's tint, beyond the near volume (256 m) the
@@ -790,7 +792,10 @@ paths:
   floor for minutes (`PallDetailTest.oneWindowOverBudgetKeepsTheRung`, `fixedPassesDoNotKeepDetailDown`). Never above the setting, never
   below half frame or interleave 2 (3–4 drew a lattice burning in on a still view); settings' rungs keep their
   pictures; the two below LOW take 16/12 ray and 88/80 dust steps, a quarter of near-volume slices a frame in
-  cells a third wider (`Step.volume`, `volumeTile`), dust march 1/7 on the last: rays alone left the old floor at 27 vs 15 ms. Budgets: RTX 4060 Laptop, 2560×1600, 150 kt firestorm (LOW ≤ 6.1, MEDIUM ≤ 12.5, HIGH ≤ 19.2 ms
+  cells a third wider (`Step.volume`, `volumeTile`), dust march 1/7 on the last: rays alone left the old floor at 27 vs 15 ms
+  (`PallDetailTest.theFloorCutsThePartsTheOldFloorKept`). A rung's new cell width remakes the atlases it writes and reads the
+  previous medium volume in its own cells (`PallPass.volumeRemade`, `PallReproject.w`): remaking all reset every cell's
+  history at each 8 ↔ 9 crossing (`PallDetailTest.aWiderCellKeepsTheNearVolumesHistory`). Budgets: RTX 4060 Laptop, 2560×1600, 150 kt firestorm (LOW ≤ 6.1, MEDIUM ≤ 12.5, HIGH ≤ 19.2 ms
   looking up); measure the passage with adaptive detail on. INFO logs rung changes. The timing
   summary splits wall march, pack, resolve, then composites. On a divisor change the wall resolves
   against the last image on its original sample lattice, then reuses that storage for the next output.

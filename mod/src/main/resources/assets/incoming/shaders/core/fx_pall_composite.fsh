@@ -1,4 +1,7 @@
 #version 150
+// Minecraft's lightmap from its copy in the mushroom table (MushroomField.LIGHTMAP_ROW, pall.glsl: pallLightmapTexel): the
+// sixteenth sampler is the dust's ray-frame read (DwHalfRead)
+#define PALL_LIGHTMAP_ROW 5
 
 #moj_import <incoming:pall.glsl>
 #moj_import <incoming:mushroom.glsl>
@@ -15,7 +18,8 @@ uniform float DwDiv;
 // split orders them as for the young wall
 uniform float DwHazeOnly;
 // diagnostics (DustWallDiag.composite, a client scenario's per-term probe): a sum of 1 no wall foreground (the wall in front of
-// the media inside its span), 2 the wall in front of all the pall's air, 4 no pall air (the dust alone), 8 no dust; 0 the picture
+// the media inside its span), 2 the wall in front of all the pall's air, 4 no pall air (the dust alone), 8 no dust, 16 no
+// shading of the world (shadow, lamps, fireball light); 0 the picture
 uniform float PallDiag;
 const float DW_HAZE_AT_EYE = 8.0;
 uniform int PallLayerFrame;
@@ -67,8 +71,8 @@ uniform sampler3D PallNoise;
 uniform sampler3D PallOpen;
 uniform vec4 PallOpenAt;
 uniform vec3 PallOpenWrap;
-// Minecraft's lightmap (pall.glsl: pallLightmap); PallLamps 1 — the window holds block light (OpenAir, MovingLight)
-uniform sampler2D Sampler10;
+// PallLamps 1 — the window holds block light (OpenAir, MovingLight); Minecraft's lightmap is the mushroom table's row
+// PALL_LIGHTMAP_ROW (pall.glsl: pallLightmap)
 uniform float PallLamps;
 // terrain/water under both slots' pall, one texture (pall.glsl: pallGroundUv, pallFloor, pallWater)
 uniform sampler2D Sampler5;
@@ -101,19 +105,18 @@ const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 const float CROSS = 0.15;
 
 out vec4 fragColor;
-// The dust's read at the ray frame (PallPass: the layer-frame draw writes them beside its pall, the display reads them): the
-// dust wave in front of the pixel cut at its depth (rgb shown light, a transmittance), the medium in front of the dust's entry,
-// and (share of the wall behind the media, 1 where a wall was read). The display takes the four rays' taps of its depth class
-// and inserts the wall with its own air; a pixel without such a tap reads the dust itself. The full-resolution read cost
-// 4.7 ms of the composites' 6.7 at Artem's Zearth scene (+165 s held, MEDIUM, 2560×1600), most of it occupancy-bound fetches
+// The dust's read at the ray frame (PallPass: the layer-frame draw writes it beside its pall, the display reads it), one
+// texture array on one unit (layer 0: the dust wave in front of the pixel cut at its depth, rgb shown light, a transmittance;
+// 1: the medium in front of the dust's entry; 2: r the share of the wall behind the media, g 1 where a wall was read). The
+// display takes the four rays' taps of its depth class and inserts the wall with its own air; a pixel without such a tap, or
+// behind a see-through surface, reads the dust itself. The full-resolution read cost 4.7 ms of the composites' 6.7 at Artem's
+// Zearth scene (+165 s held, MEDIUM, 2560×1600), most of it occupancy-bound fetches
 out vec4 wallHalfLight;
 out vec4 wallHalfEntry;
 out vec4 wallHalfShare;
-// 1: the display reads the dust from the layer frame's targets (DwHalfLight etc. on their own units)
+// 1: the display reads the dust from the layer frame's array (DwHalfRead, its own unit)
 uniform float DwHalf;
-uniform sampler2D DwHalfLight;
-uniform sampler2D DwHalfEntry;
-uniform sampler2D DwHalfShare;
+uniform sampler2DArray DwHalfRead;
 
 // Pall above eye-relative point p as a flat slab: green-channel optical depth (x), albedo (y), asymmetry (z), ground albedo
 // below (w: land/water). The pall's matter is the haze of both slots
@@ -246,7 +249,19 @@ float sampleDepth(ivec2 t, ivec2 fullSize) {
 // bars took bars' pall (no own pall: bright spots). Then use nearest-distance ray within surrounding 4×4
 // (gap background finds its ray there), remainder from noiseless field: transmittance × e^(∓depth between sample/point),
 // light same ratio to opacity (pall matter color unchanged, as layer quads take foreground pall in fx.fsh).
-vec4 upsample(ivec2 full, ivec2 fullSize, ivec2 lowSize, float depth, vec3 dir, float nearEnd) {
+// The dust from the layer frame's read (DwHalfRead) over the same four ray taps as the rays' upsample, by its depth class:
+// light over every matching tap (a tap without dust holds none, (0, 0, 0, 1)), the medium in front of the dust and its share
+// only over the matching taps that read dust (a tap without dust holds no medium: averaged in, the medium in front of the
+// dust thinned at its silhouette and the dust showed through a cap or smoke in front of it, ×3.7:
+// tools/pall_half_edge_probe.py). No matching tap (total 0): the caller reads the dust itself
+struct HalfRead {
+    vec4 light, entry;
+    float share, total, walls;
+};
+
+vec4 upsample(ivec2 full, ivec2 fullSize, ivec2 lowSize, float depth, vec3 dir, float nearEnd, bool fromHalf, out HalfRead hr) {
+    hr.light = hr.entry = vec4(0.0);
+    hr.share = hr.total = hr.walls = 0.0;
     vec2 at = vec2(pallLattice(float(full.x) + 0.5, PallFrame.z), pallLattice(float(full.y) + 0.5, PallFrame.z));
     ivec2 base = ivec2(floor(at));
     vec2 f = at - vec2(base), slope = pallSlope(Sampler1, full, fullSize, depth);
@@ -262,6 +277,19 @@ vec4 upsample(ivec2 full, ivec2 fullSize, ivec2 lowSize, float depth, vec3 dir, 
             // bilinear weight without nested ?: expression: Veil drops its parentheses (ShaderSourceTest)
             float w = mix(1.0 - f.x, f.x, float(i)) * mix(1.0 - f.y, f.y, float(j));
             same = max(same, a);
+            if (fromHalf && a >= 0.5) {
+                vec4 l3 = texelFetch(DwHalfRead, ivec3(t, 0), 0), e3 = texelFetch(DwHalfRead, ivec3(t, 1), 0);
+                vec2 s3 = texelFetch(DwHalfRead, ivec3(t, 2), 0).rg;
+                if (pallValid(l3) && pallValid(e3)) {
+                    // (a floor under the bilinear weight: a matching tap at the lattice's far side counts when it alone matches)
+                    float wh = max(w, 1e-4) * a, ws = wh * clamp(s3.g, 0.0, 1.0);
+                    hr.light += wh * l3;
+                    hr.total += wh;
+                    hr.entry += ws * e3;
+                    hr.share += ws * s3.r;
+                    hr.walls += ws;
+                }
+            }
             w *= a + 1e-4;
             vec4 v = texelFetch(Sampler0, t, 0);
             // the hand's pixels hold no pall (fx_pall_resolve: invalid)
@@ -488,39 +516,6 @@ vec3 flashVeil(vec3 dir, float behind) {
     return min(veil, vec3(FLASH_VEIL_PEAK));
 }
 
-// The dust from the layer frame's targets at full pixel `full` of view-axis depth `depth`: the four nearest rays' taps of the
-// pixel's depth class (as upsample), bilinear; false where none matches (the caller reads the dust itself)
-bool wallFromHalf(ivec2 full, ivec2 fullSize, ivec2 lowSize, float depth, out vec4 light, out vec4 entry, out float share) {
-    vec2 at = vec2(pallLattice(float(full.x) + 0.5, PallFrame.z), pallLattice(float(full.y) + 0.5, PallFrame.z));
-    ivec2 base = ivec2(floor(at));
-    vec2 f = at - vec2(base), slope = pallSlope(Sampler1, full, fullSize, depth);
-    vec4 l = vec4(0.0), e = vec4(0.0);
-    float sh = 0.0, total = 0.0, walls = 0.0;
-    for (int j = 0; j <= 1; j++) {
-        for (int i = 0; i <= 1; i++) {
-            ivec2 t = clamp(base + ivec2(i, j), ivec2(0), lowSize - 1);
-            float d = sampleDepth(t, fullSize), a = pallAlike(d, pallAhead(depth, slope, vec2(rayPixel(t, fullSize) - full)));
-            if (a < 0.5) continue;
-            float w = mix(1.0 - f.x, f.x, float(i)) * mix(1.0 - f.y, f.y, float(j)) * a + 1e-4;
-            vec4 s3 = texelFetch(DwHalfShare, t, 0);
-            vec4 l3 = texelFetch(DwHalfLight, t, 0), e3 = texelFetch(DwHalfEntry, t, 0);
-            if (!pallValid(l3) || !pallValid(e3)) continue;
-            l += w * l3;
-            e += w * e3;
-            sh += w * s3.r;
-            walls += w * s3.g;
-            total += w;
-        }
-    }
-    if (total <= 0.0) return false;
-    light = l / total;
-    entry = e / total;
-    share = sh / total;
-    // (no tap read a wall: no dust in front of the pixel)
-    if (walls <= 0.0) light = vec4(0.0, 0.0, 0.0, 1.0);
-    return true;
-}
-
 void main() {
     ivec2 fullSize = textureSize(Sampler1, 0), lowSize = textureSize(Sampler0, 0);
     ivec2 full = ivec2(gl_FragCoord.xy);
@@ -534,6 +529,9 @@ void main() {
         // daylight share is what dims; an unlit hand's frame exposure is ~1 then. Writing the flash exposure here made the
         // layer frame's hand a dark pall (code review 3) and cost the AMD compiler ~200 MB.
         fragColor = vec4(0.0, 0.0, 0.0, 1.0);
+        // (the layer frame's dust read: none at the hand)
+        wallHalfLight = wallHalfEntry = vec4(0.0, 0.0, 0.0, 1.0);
+        wallHalfShare = vec4(0.0);
         if (PallLayerFrame == 0 && PallBalls[0].w > 0.0) {
             vec4 farHand = InvViewProj * vec4((vec2(full) + 0.5) / vec2(fullSize) * 2.0 - 1.0, 1.0, 1.0);
             vec3 dirHand = normalize(farHand.xyz / farHand.w);
@@ -553,7 +551,13 @@ void main() {
     if (PallFroxel.z > 0.0) nearEnd = PallFroxel.z;
     vec4 rays;
     if (PallLayerFrame != 0) rays = texelFetch(Sampler0, ivec2(gl_FragCoord.xy), 0);
-    else rays = upsample(full, fullSize, lowSize, depth, dir0, nearEnd);
+    // a pixel behind a see-through surface splits the dust at the surface (its intervals): it reads the dust itself, as does a
+    // pixel no ray tap matches; one call of wallLayer in the program (each inlined copy costs AMD's compiler its whole gather)
+    bool pane = FxSee > 0.5 && seeBehind(depth, pallScene(texelFetch(Sampler1, full, 0).g));
+    HalfRead hr;
+    hr.total = 0.0;
+    if (PallLayerFrame == 0)
+        rays = upsample(full, fullSize, lowSize, depth, dir0, nearEnd, DwDiv > 0.0 && DwHalf > 0.5 && !pane, hr);
     vec4 pall = rays;
     // near pall in front of the rays, at this pixel's own depth: a block's edge cuts the volume at the block, with no ray of
     // another place and no history from it (the halos and trails of screen-space accumulation); world behind the volume's
@@ -574,21 +578,16 @@ void main() {
     bool haveSpans = false;
     int diag = int(PallDiag + 0.5);
     if ((diag & 4) != 0) pall = air = vec4(0.0, 0.0, 0.0, 1.0);
-    bool wallRead = false;
-    vec4 halfLight, halfEntry;
-    float halfShare;
-    if (DwDiv > 0.0 && (diag & 8) == 0 && PallLayerFrame == 0 && DwHalf > 0.5
-            && wallFromHalf(full, fullSize, lowSize, depth, halfLight, halfEntry, halfShare)) {
-        // the dust as the layer frame read it, inserted with this pixel's own air
-        wall.light = halfLight;
-        if (halfLight.a < 1.0) {
-            beforeWall = mix(halfEntry, air, halfShare);
-            entry = halfEntry;
-            pall = insertWall(air, beforeWall, halfLight);
+    if (DwDiv > 0.0 && (diag & 8) == 0 && hr.total > 0.0) {
+        // the dust as the layer frame read it, inserted with this pixel's own air (no matching tap read dust: none in front)
+        if (hr.walls > 0.0) {
+            wall.light = hr.light / hr.total;
+            entry = hr.entry / hr.walls;
+            beforeWall = mix(entry, air, hr.share / hr.walls);
+            pall = insertWall(air, beforeWall, wall.light);
         }
     } else if (DwDiv > 0.0 && (diag & 8) == 0) {
         wall = wallLayer(Sampler6, Sampler1, vec2(full) + 0.5, depth, DwDiv);
-        wallRead = true;
         if (wall.light.a < 1.0) {
             bool aroundEye = DwHazeOnly > 0.5 && wall.depth.x < DW_HAZE_AT_EYE || (diag & 2) != 0;
             if (!aroundEye && (air.a < 1.0 || any(greaterThan(air.rgb, vec3(0.0))))) {
@@ -640,7 +639,7 @@ void main() {
     // a fireball brightens the world behind the pall: the whole pixel is written, the pall over this ball-lit world
     vec3 ballLit = vec3(0.0);
     bool whole = false;
-    if (depth < 1e8 && (PallSun.w > 0.0 || balls) && pall.a > 0.005) {
+    if (depth < 1e8 && (PallSun.w > 0.0 || balls) && pall.a > 0.005 && (diag & 16) == 0) {
         vec2 ndc = (vec2(full) + 0.5) / vec2(fullSize) * 2.0 - 1.0;
         vec4 farPoint = InvViewProj * vec4(ndc, 1.0, 1.0);
         vec3 dir = normalize(farPoint.xyz / farPoint.w);
@@ -656,7 +655,7 @@ void main() {
         vec3 air = p - 0.5 * dir;
         float open = pallOpenHere(air);
         float kept = mix(1.0, pallDisplay(shade(p, over)), seen * open);
-        if (PallLamps > 0.5) kept = pallKeepLamps(kept, Sampler10, pallSurfaceLevel(PallOpen, PallOpenAt, PallOpenWrap, air), 15.0 * open);
+        if (PallLamps > 0.5) kept = pallKeepLamps(kept, Sampler7, pallSurfaceLevel(PallOpen, PallOpenAt, PallOpenWrap, air), 15.0 * open);
         vec3 added = vec3(0.0), n = vec3(0.0, 1.0, 0.0);
         if (balls) {
             n = sceneNormal(Sampler1, InvViewProj, PallForward, full, fullSize, p);
@@ -680,8 +679,6 @@ void main() {
         float surface = pallScene(texelFetch(Sampler1, full, 0).g);
         if (seeBehind(depth, surface)) {
             if (!haveSpans) spans = mediumSpans(dir0);
-            // (the display took the dust from the layer frame: a pane needs its intervals)
-            if (!wallRead && DwDiv > 0.0 && wall.light.a < 1.0) wall = wallLayer(Sampler6, Sampler1, vec2(full) + 0.5, depth, DwDiv);
             vec4 front = mediumTo(surface, full, dir0, nearEnd, nearDepth, nearWorld, rays, wall.light.a < 1.0 ? air : laid, spans);
             if (wall.light.a < 1.0) {
                 vec4 nearWall = wallTo(wall, surface);
