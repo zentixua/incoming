@@ -48,7 +48,7 @@ FAILED = []
 T_AIR, G, RHO, CP = 288.15, 9.80665, 1.225, 1005.0  # CloudModel
 BLOCK_WATTS, CONVECTIVE = 175e3, 0.7  # FirePlume
 FLAME_K = (75e3 / 5.670374e-8) ** 0.25
-N0, TURBULENCE, EDDY, COOL = 2.77e-4, 0.4, 0.2, 20.0  # HeatPass
+N0, TURBULENCE, EDDY, COOL, PLUME_WIDTH = 2.77e-4, 0.4, 0.2, 20.0, 0.12  # HeatPass
 
 
 def excess(watts, z):
@@ -62,11 +62,11 @@ def axis_speed(watts, z):
 
 def plume(x, y, z, height, radius, across=0.0):
     """HeatPass.Frame.plumes for a fire whose hot gas reaches `height` (excess falls to COOL there), half-size from `radius`
-    of the logged column (r = max(2·size, 0.12·h)); across — field radius (firestorm zone)."""
+    of the logged column (r = max(2·size, PLUME_WIDTH·h)); across — field radius (firestorm zone)."""
     watts = (COOL / (9.1 * (T_AIR / (G * CP * CP * RHO * RHO)) ** (1 / 3) * height ** (-5 / 3))) ** 1.5 / CONVECTIVE
     blocks = watts / BLOCK_WATTS
     size = 0.5 * math.sqrt(blocks / math.pi)
-    r = max(2 * size, 0.12 * height)
+    r = max(2 * size, PLUME_WIDTH * height)
     return dict(base=(x, y, z), r0=max(r, across), axis=(0, 1, 0), grow=0.0, length=height, eddy=max(0.05, EDDY * r),
                 speed=max(0.1, axis_speed(watts, 0.5 * height)), amp=N0 * TURBULENCE,
                 excess=excess(watts, 0.5 * height), hot_to=1e30, fast_to=1e30)
@@ -364,7 +364,7 @@ def zone(f, cell=32.0, side=128, new=True):
             lo, hi = (mid, hi) if excess(watts, mid) > COOL else (lo, mid)
         height = lo
         size = 0.5 * math.sqrt(f * cell * cell / math.pi)
-        r = max(2 * size, 0.12 * height)
+        r = max(2 * size, PLUME_WIDTH * height)
         src = dict(base=(0, -10, 0), r0=max(r, half), axis=(0, 1, 0), grow=0.0, length=height, eddy=max(0.05, EDDY * r),
                    speed=max(0.1, axis_speed(watts, 0.5 * height)), amp=N0 * TURBULENCE, excess=excess(watts, 0.5 * height),
                    hot_to=1e30, fast_to=1e30, local=False)
@@ -380,7 +380,7 @@ MARGIN = 100.0
 def district(ahead, aside, cell=32.0, side=128, n=4, share=1.0):
     """A standing player (eye 1.6 above flat ground) 200 blocks inside a 32-block-cell map's near edge, one burning district
     of n × n cells at full share `ahead` along the look and `aside` to the right. Own air: rays whose part inside the hot
-    layer passes within MARGIN blocks of a burning cell (a plume reaches at most 0.12·z ≤ 15 blocks beside its cell)."""
+    layer passes within MARGIN blocks of a burning cell (a plume reaches at most PLUME_WIDTH·z ≤ 15 blocks beside its cell)."""
     eye = 1.6
     half = side * cell / 2
     centre = np.array([0.0, half - 200.0])
@@ -393,6 +393,27 @@ def district(ahead, aside, cell=32.0, side=128, n=4, share=1.0):
                for j in range(j0, j0 + n) for i in range(i0, i0 + n)]
     scene = dict(yaw=0, pitch=2, ground=-eye, sources=[], squares=squares)
     scene.update(storm_field((float(centre[0]), -eye, float(centre[1])), half, cell, flames))
+    return scene
+
+
+def far_district(side, yaw, eye, ahead, aside, cell=32.0, n=4):
+    """The largest maps (side cells of `cell` blocks), a standing eye at map-local `eye` (map centre 0) looking along `yaw`
+    across the zone, one n × n district `ahead` and `aside` (right): fire past the field's last step does not shimmer, and
+    fire beside the ray never moves the horizon. Own air as `district`."""
+    eye_h = 1.6
+    half = side * cell / 2
+    y = math.radians(yaw)
+    fwd, right = np.array([-math.sin(y), math.cos(y)]), np.array([-math.cos(y), -math.sin(y)])
+    target = np.asarray(eye, float) + fwd * ahead + right * aside
+    centre = -np.asarray(eye, float)
+    flames = np.zeros((side, side), np.float32)
+    i0 = int((target[0] + half) // cell) - n // 2
+    j0 = int((target[1] + half) // cell) - n // 2
+    flames[j0:j0 + n, i0:i0 + n] = 1.0
+    squares = [(centre[0] - half + (i + 0.5) * cell, centre[1] - half + (j + 0.5) * cell, cell / 2)
+               for j in range(j0, j0 + n) for i in range(i0, i0 + n)]
+    scene = dict(yaw=yaw, pitch=2, ground=-eye_h, sources=[], squares=squares, far=True)
+    scene.update(storm_field((float(centre[0]), -eye_h, float(centre[1])), half, cell, flames))
     return scene
 
 
@@ -440,6 +461,10 @@ def main():
                    ("1 Mt +180 s: firestorm map and the two small fires", dict(mt3k_storm(), sources=mt3k({"fires"})["sources"]))]
         scenes += [(f"burning district {a} ahead, {b} aside (standing eye)", district(a, b))
                    for a, b in ((300, 250), (800, 300), (1500, 400), (1500, 700), (2500, 600))]
+        corner = (256 * 16.0 - 200, 256 * 16.0 - 200)
+        scenes += [("256-cell map, corner eye, district 9.4 km across, 700 aside", far_district(256, 135, corner, 9400, 700)),
+                   ("170-cell map, corner eye, district 5.3 km across, 500 aside", far_district(170, 135, (170 * 16.0 - 200,) * 2, 5300, 500)),
+                   ("256-cell map, eye 1500 outside, district 7.1 km ahead", far_district(256, 0, (0.0, -256 * 16.0 - 1500), 7100, 600))]
     else:
         scenes += [("1 Mt +180 s: firestorm zone column", mt3k({"storm"}))]
     unseen = []
@@ -447,7 +472,7 @@ def main():
         motion, own, shift = run(program, scene)
         worst = max(worst, report(name, motion, own, shift, args.still))
         # a burning district shimmers over itself, near or far
-        if "squares" in scene and (motion[own] > args.still).sum() < 0.05 * own.sum():
+        if "squares" in scene and not scene.get("far") and (motion[own] > args.still).sum() < 0.05 * own.sum():
             unseen.append(name)
     print("strength over a uniformly burning zone (all of it is the fire's own air), looking 10° down:")
     weak = False

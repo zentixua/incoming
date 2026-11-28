@@ -102,9 +102,10 @@ const float STORM_FLAME_EXCESS = 784.2638;
 const float STORM_WIDTH = 0.12;
 const float STORM_PI = 3.14159265;
 // steps along the ray through the hot layer: from STORM_NEAR blocks each STORM_GROWTH times the last, never longer than
-// STORM_REACH map cells; at most STORM_STEPS per field, the last takes the rest of the ray. A step reads the map in
-// STORM_TAPS places along itself, each as wide as its share of the step: fire stays within a cell of the ray
-const int STORM_STEPS = 24;
+// STORM_REACH map cells; at most STORM_STEPS per field (in-layer path 6.4 km with 32-block cells, 18 km with 90; ⚠ cost
+// limit: farther fire does not shimmer). A step reads the map in STORM_TAPS places along
+// itself, each as wide as its share of the step: fire stays within a cell of the ray
+const int STORM_STEPS = 32;
 const int STORM_TAPS = 4;
 const float STORM_NEAR = 1.0;
 const float STORM_GROWTH = 2.5;
@@ -290,8 +291,7 @@ vec2 stormShift(vec3 dir, float dist, float res, float wa, float wb) {
             j = STORM_STEPS - 1;
             continue;
         }
-        float to = t1;
-        if (i < STORM_STEPS - 1) to = min(t1, max(STORM_NEAR, min(from * STORM_GROWTH, from + STORM_REACH * s.x)));
+        float to = min(t1, max(STORM_NEAR, min(from * STORM_GROWTH, from + STORM_REACH * s.x)));
         float len = to - from, mid = 0.5 * (from + to), start = from;
         from = to;
         vec3 p = dir * mid;
