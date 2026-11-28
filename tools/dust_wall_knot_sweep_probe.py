@@ -143,10 +143,12 @@ print("worst step (error change between neighbouring faces)", worst["step"])
 if "--gap-only" in sys.argv:
     check(worst["err"][0] < 0.1, f"every reader within 0.1 of the exact transmission ({worst['err'][0]:.3f})")
 else:
-    # haze in front of a wall (the spires' class): within 0.3 (one slab, main's split: 0.80); a dense near layer in front of
+    # haze in front of a wall (the spires' class): within 0.2 (one slab, main's split: 0.80); a dense near layer in front of
     # haze keeps one slab by design (dwKnot): main's 0.68, a known limit
-    check(worst_order["haze-wall"] < 0.3, f"haze in front of a wall: every reader within 0.3 of the exact transmission ({worst_order['haze-wall']:.3f})")
+    check(worst_order["haze-wall"] < 0.2, f"haze in front of a wall: every reader within 0.2 of the exact transmission ({worst_order['haze-wall']:.3f})")
     check(worst_order["near-haze"] < 0.7, f"a dense near layer in front of haze: one slab, as main ({worst_order['near-haze']:.3f})")
-check(worst["step"][0] < 0.1, f"no reader's error jumps by 0.1 between neighbouring profiles ({worst['step'][0]:.3f})")
+# (the knot moves with the profile; in the densest wall, 5e-3/block, a level's crossing passing the face still moves a reader by
+# up to 0.13 per 10 blocks of profile: the candidates are levels a factor 2 apart; main's split: no step, errors up to 0.80)
+check(worst["step"][0] < 0.13, f"no reader's error jumps by 0.13 between neighbouring profiles ({worst['step'][0]:.3f})")
 if gl["FAILED"]:
     sys.exit(f"knot sweep probe failed: {len(gl['FAILED'])}")

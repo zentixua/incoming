@@ -790,9 +790,9 @@ paths:
   most 0.9 of the budget for two windows in a row and 3 s after the last change. Estimates scale rays and wall march by samples, wall pack/resolve by pixels, near volume by cells per frame. A game-mode switch skips 1 s of measurement (`Detail.viewChanged`); world exit resets the ladder (`PallPass.leaveWorld`).
   Composites have fixed resolution. Scaling the whole time, or dropping on one window 0.04 ms over, kept MEDIUM at the
   floor for minutes (`PallDetailTest.oneWindowOverBudgetKeepsTheRung`, `fixedPassesDoNotKeepDetailDown`). Never above the setting, never
-  below half frame or interleave 2 (3–4 drew a lattice burning in on a still view); near-volume cells update every 1/2/4
-  frames by rung (`Step.volume`, same time constant), rungs below LOW thin only ray steps (16, 12): rays alone left the floor
-  at 21–29 ms vs MEDIUM's 15 (Zearth, `PallDetailTest.nearVolumeAndStepsLetTheFloorFit`). Budgets: RTX 4060 Laptop, 2560×1600, 150 kt firestorm (LOW ≤ 6.1, MEDIUM ≤ 12.5, HIGH ≤ 19.2 ms
+  below half frame or interleave 2 (3–4 drew a lattice burning in on a still view); settings' rungs keep their
+  pictures; the two below LOW take 16/12 ray and 88/80 dust steps and a quarter of near-volume slices a frame
+  (`Step.volume`): rays alone left the old floor at 27 ms vs 15 (`PallDetailTest.theFloorCutsThePartsTheOldFloorKept`). Budgets: RTX 4060 Laptop, 2560×1600, 150 kt firestorm (LOW ≤ 6.1, MEDIUM ≤ 12.5, HIGH ≤ 19.2 ms
   looking up); measure the passage with adaptive detail on. INFO logs rung changes. The timing
   summary splits wall march, pack, resolve, then composites. On a divisor change the wall resolves
   against the last image on its original sample lattice, then reuses that storage for the next output.

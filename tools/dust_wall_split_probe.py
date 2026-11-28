@@ -6,15 +6,14 @@ wallPrefixT) on Mesa llvmpipe, analytic media, no game or GPU:
 
     uv run tools/dust_wall_split_probe.py
 
-The "spires" (hotfix-pall, Artem's Zearth scene 28.11): an eye inside thin haze looks at a dense dust wall 850 blocks out.
-A ray that leaves the haze's top before the wall has a clear gap and two intervals; its neighbour that stays in the haze has
-none. With a split at a clear gap alone the second ray was one homogeneous slab, and a reader at 700 blocks (a smoke quad,
-the pall rays' end) took the wall's opacity in front of it: 0.36 of transmission against 0.88 on the gap ray, a jagged
-grey edge along the haze's top that flipped with the sample jitter. Gates (exit 1 on a failure):
-  - a reader in the haze 150 blocks in front of the wall sees within 0.15 of the exact transmission, with and without a gap
-    (the two intervals meet at the profile's bend, read off optical-depth levels a factor 2 apart: 0.75 against 0.87);
-  - the gap ray and the no-gap ray differ there by under 0.15, and the transmission moves by under 0.15 as the haze's end
-    slides across the wall's face (main's split: 0.52); tools/dust_wall_knot_sweep_probe.py sweeps the profiles;
+An eye inside thin haze looks at a dense dust wall 850 blocks out (Artem's Zearth scene, 28.11). A ray that leaves the
+haze's top before the wall has a clear gap and two intervals; its neighbour that stays in the haze has none. With a split at a
+clear gap alone the second ray was one homogeneous slab, and a reader at 700 blocks (a smoke quad, a world surface, the pall
+rays' end) took the wall's opacity in front of it: 0.36 of transmission against 0.88 on the gap ray. Gates (exit 1):
+  - a reader in the haze 150 blocks in front of the wall sees within 0.1 of the exact transmission, with and without a gap;
+  - the gap ray and the no-gap ray differ there by under 0.1, and the transmission moves by under 0.1 as the haze's end
+    slides across the wall's face (main's split: 0.52); tools/dust_wall_knot_sweep_probe.py sweeps the profiles,
+    tools/dust_wall_knot_bias_probe.py holds the knot at the bend;
   - control: the split at a clear gap alone (DwProbe below −5, DustWallDiag.split false) shows the defect (over 0.4).
 """
 import sys
@@ -115,14 +114,14 @@ for name, rung in {"HIGH": (128, 0.0022, 0.0), "MEDIUM": (96, 0.0027, 1.0), "LOW
     gap, _ = reader(WALL_FROM - 200, True, rung)
     want_stays, want_gap = exact(HAZE, WALL_FROM, WALL, WALL_FROM, AT), exact(HAZE, WALL_FROM - 200, WALL, WALL_FROM, AT)
     print(f"  {name}: no gap {stays:.3f} (exact {want_stays:.3f}), 200-block gap {gap:.3f} (exact {want_gap:.3f})")
-    check(abs(stays - want_stays) < 0.15 and abs(gap - want_gap) < 0.15, f"{name}: the reader sees the haze in front of it, not the wall")
-    check(abs(stays - gap) < 0.15, f"{name}: the gap ray and its neighbour agree within 0.15 ({abs(stays - gap):.3f})")
+    check(abs(stays - want_stays) < 0.1 and abs(gap - want_gap) < 0.1, f"{name}: the reader sees the haze in front of it, not the wall")
+    check(abs(stays - gap) < 0.1, f"{name}: the gap ray and its neighbour agree within 0.1 ({abs(stays - gap):.3f})")
 # the haze's end slides across the wall's face: no step where the gap opens
 ends = np.arange(500.0, 851.0, 25.0)
 seen = [reader(e, True)[0] for e in ends]
 jumps = np.abs(np.diff(seen))
 print("  haze end " + " ".join(f"{e:.0f}:{s:.3f}" for e, s in zip(ends, seen)))
-check(jumps.max() < 0.15, f"the reader's transmission moves smoothly as the haze's top crosses the wall (largest step {jumps.max():.3f})")
+check(jumps.max() < 0.1, f"the reader's transmission moves smoothly as the haze's top crosses the wall (largest step {jumps.max():.3f})")
 # control: the split at a clear gap alone
 old_stays, _ = reader(WALL_FROM, False)
 old_gap, _ = reader(WALL_FROM - 200, False)

@@ -109,13 +109,13 @@ paths:
   GPU parts are summed in the order their stamps were issued (`PallPass.stamp`).
 - The march writes three outputs: light/opacity, occupied view depths with the opacity-weighted distance, and two intervals
   (`wallSplit`: A to the first clear gap of more than max(48, 0.1 t) blocks, B the rest; without such a gap A and B meet at
-  the bend of the ray's optical depth, `dwKnot`: of the depths where it first reaches 0.03 · 2^j, the one farthest from the
-  chord between the first and last occupied depth, kept within 0.02 of it; A exit × cover, B entry × cover, A opacity, A
-  share × cover). Readers take the transmittance in front of their own depth by interval (`wall_layer.glsl`:
+  the bend of the ray's optical depth (`dwKnot`, dust thickening with depth only): the depths where it first reaches
+  0.03 · 2^j, weighted by the rise of the slope at each; A exit × cover, B entry × cover, A opacity, A share × cover). Readers take the transmittance in front of their own depth by interval (`wall_layer.glsl`:
   `wallPrefixT`, `wallPrefixShare`, `wallTo`, `wallCut`; Java copy `DustIntervals`, `DustIntervalsTest`). A ray inside thin
   haze in front of a dense wall has no clear gap; one homogeneous slab put the wall's opacity in front of every reader in
-  the haze (0.36 against 0.88 at a reader 700 blocks out), the knot within 0.15 (`tools/dust_wall_split_probe.py`,
-  `dust_wall_knot_sweep_probe.py`: no step over 0.1 as a profile moves; dust thinning with depth keeps one slab).
+  the haze (0.36 against 0.88 at a reader 700 blocks out); the knot keeps such readers within 0.17 of the law and moves them
+  by at most 0.13 per 10 blocks of profile (`tools/dust_wall_split_probe.py`, `dust_wall_knot_sweep_probe.py`,
+  `dust_wall_knot_bias_probe.py`); dust thinning with depth keeps one slab (errors up to 0.62 there, as one slab always had).
 - The pall composite reconstructs the foreground to the first occupied depth; inside the interval each visible smoke or
   mushroom sample obscures the share of wall opacity behind it, by the wall's own intervals in front of the sample
   (`wallOcclusionStep` through `wallPrefixT`: one slab over the whole span let a mushroom inside the dust take the dust

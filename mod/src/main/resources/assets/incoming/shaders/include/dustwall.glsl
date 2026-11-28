@@ -1269,41 +1269,40 @@ void dwInterval(float t, float end, float T, vec3 light) {
 }
 // The ray without a clear gap whose dust thickens with depth (thin haze in front of a dense wall: the readers in the haze took
 // the wall's opacity in front of them): A and B meet at the profile's bend, so the readers' two homogeneous pieces follow the
-// ray's own transmittance. A profile that thins with depth (a dense near layer in front of thin haze) keeps one slab: its
-// bend lies between levels the candidates leave apart (0.48 at 120 blocks, 0.96 at 820 around a face at 220), and a knot read
-// off them stepped by 0.34 as the face moved 5 blocks (review probe); one slab errs there by up to 0.68 with no step. The bend's depth is the
-// candidates' mean weighted by the fourth power of their distance from the chord of the optical depth between the first
-// occupied depth and the last, below it (above 0.02: a uniform slab keeps A whole); its optical depth and light are read off the
-// polyline through the candidates. A weighted mean, not the farthest candidate: as a level's crossing passed the bend the
-// farthest candidate swapped and a reader's transmittance stepped by up to 0.40 when the profile moved 5 blocks (review
-// probe tools/dust_wall_knot_sweep_probe.py); the mean moves with the profile
-#ifndef DW_KNOT_POW
-#define DW_KNOT_POW 8.0
-#endif
+// ray's own transmittance. The candidates (z, optical depth) with the first and last occupied depths make a polyline; the bend
+// is the candidates' mean weighted by how much the slope rises at each (zero inside a uniform layer), its optical depth and
+// light read off the polyline. Continuous in the profile: the farthest candidate from the chord swapped as a level's crossing
+// passed the bend and a reader stepped by up to 0.40 (review probe tools/dust_wall_knot_sweep_probe.py); a mean weighted by the
+// distance from the chord sat 150–400 blocks inside a long wall, where that distance falls slowly
+// (tools/dust_wall_knot_bias_probe.py). A profile that thins with depth (a dense near layer in front of thin haze) keeps one
+// slab: its bend lies between levels the candidates leave apart, one slab errs there by up to 0.68 with no step
+vec2 dwKnotAt(int j) {
+    return j < 4 ? vec2(gDwKnotZA[j], -log(max(gDwKnotTA[j], 1e-7))) : vec2(gDwKnotZB[j - 4], -log(max(gDwKnotTB[j - 4], 1e-7)));
+}
 void dwKnot(float T) {
     float z0 = gDwDepth.x, z1 = gDwLastEnd, tau = -log(max(T, 1e-7));
-    if (z1 <= z0) return;
+    if (z1 <= z0 || gDwKnots == 0) return;
     float wSum = 0.0, zSum = 0.0;
+    vec2 prev = vec2(z0, 0.0);
     for (int j = 0; j < DW_KNOTS; j++) {
         if (j >= gDwKnots) break;
-        vec2 kn = j < 4 ? vec2(gDwKnotZA[j], gDwKnotTA[j]) : vec2(gDwKnotZB[j - 4], gDwKnotTB[j - 4]);
-        if (kn.x <= z0 || kn.x >= z1) continue;
-        // (below the chord: thinner in front, denser behind)
-        float dev = tau * (kn.x - z0) / (z1 - z0) + log(max(kn.y, 1e-7));
-        float w = pow(max(dev - 0.02, 0.0) / max(tau, 1e-6), DW_KNOT_POW);
+        vec2 c = dwKnotAt(j);
+        vec2 next = j + 1 < gDwKnots ? dwKnotAt(j + 1) : vec2(z1, tau);
+        float before = (c.y - prev.y) / max(c.x - prev.x, 1e-3), after = (next.y - c.y) / max(next.x - c.x, 1e-3);
+        // (the rise of the slope against the mean slope: a uniform layer's candidates rise by rounding only)
+        float w = max(after - before - 0.05 * tau / (z1 - z0), 0.0);
         wSum += w;
-        zSum += w * kn.x;
+        zSum += w * c.x;
+        prev = c;
     }
     if (wSum <= 0.0) return;
     float zk = zSum / wSum;
     // the polyline (z0, 0) → candidates → (z1, tau) at zk: optical depth and the light's luminance in front
-    float lum = gDwSplit.w;
-    vec3 lo = vec3(z0, 0.0, 0.0), hi = vec3(z1, tau, lum);
+    vec3 lo = vec3(z0, 0.0, 0.0), hi = vec3(z1, tau, gDwSplit.w);
     for (int j = 0; j < DW_KNOTS; j++) {
         if (j >= gDwKnots) break;
-        vec3 kn = j < 4 ? vec3(gDwKnotZA[j], gDwKnotTA[j], gDwKnotLA[j]) : vec3(gDwKnotZB[j - 4], gDwKnotTB[j - 4], gDwKnotLB[j - 4]);
-        if (kn.x <= z0 || kn.x >= z1) continue;
-        vec3 c = vec3(kn.x, -log(max(kn.y, 1e-7)), kn.z);
+        vec3 c = vec3(dwKnotAt(j), j < 4 ? gDwKnotLA[j] : gDwKnotLB[j - 4]);
+        if (c.x <= z0 || c.x >= z1) continue;
         if (c.x <= zk && c.x > lo.x) lo = c;
         if (c.x >= zk && c.x < hi.x) hi = c;
     }

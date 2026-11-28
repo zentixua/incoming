@@ -212,7 +212,7 @@ public final class PallPass {
 
     /**
      * Near volume cost share that every cell pays every frame (reprojection, turn): at Artem's Zearth scene (+165 s) a quarter of
-     * the slices a frame cost 2.44–2.49 ms against 5.28 for all of them, MEDIUM; 5.1–5.2 against 12.2, HIGH.
+     * the slices a frame cost 2.44–2.49 ms against 5.28 for all of them, MEDIUM (0.29); 5.1–5.2 against 12.2, HIGH (0.23).
      */
     static final double VOLUME_KEEP = 0.3;
 
@@ -261,9 +261,9 @@ public final class PallPass {
      * (each with at least four measurements; one window above {@link #FAR_OVER} budgets is enough) — switch to a rung estimated to
      * fit; headroom — one rung up if its estimated cost is at most {@link #UP_SHARE} of budget for two consecutive windows and
      * {@link #HOLD_NS} has passed since the last change (four times longer after an increase immediately followed by a decrease).
-     * Estimates scale pall rays by samples, wall rays by samples and wall resolve by pixels. The near volume, sums, accumulation and
-     * pall composite do not depend on the rung (laptop 08.11: 5–9 ms of HIGH's 18), and scaling them too kept a dropped rung down for
-     * minutes. No higher than the setting and no lower than the last rung; pinned ({@link #pin}) — setting rung, unaffected by
+     * Estimates scale pall rays by samples, wall rays by samples, wall resolve by pixels and the near volume's medium pass by its
+     * slices a frame ({@link Step#volumeCost}). The sums, accumulation and composites do not depend on the rung, and scaling them
+     * too kept a dropped rung down for minutes (laptop 08.11). No higher than the setting and no lower than the last rung; pinned ({@link #pin}) — setting rung, unaffected by
      * measurements. No world or OpenGL — unit test.
      */
     static final class Detail {
