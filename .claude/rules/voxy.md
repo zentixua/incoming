@@ -63,16 +63,28 @@ paths:
   dedicated servers do not have it, hence a packet rather than a server call. Section light is supplied; Voxy does not
   calculate it: null means dark (black LODs); loaded chunks use the world's light engine (missing sky layer above
   terrain = 15), copies use `compat/CopyLight` from their blocks within the chunk (disk light would keep a dark district
-  lit). All sections, including empty ones: air from a demolished tower erases it. Delivery is an acknowledged byte
-  window per connection (`net/LodBatchFlow`): the server thread keeps up to `STOCK_BYTES` (2 MiB) of its queue ready on
-  the connection's network event loop, topped up each tick, the only rate ceiling (40 MiB/s of sections at 20 TPS);
+  lit). All sections, including empty ones: air from a demolished tower erases it; a copy made from disk
+  (`LodSections.DiskCopy`, built only by `FarLods.build`, which takes each disk section's fingerprint before the plan
+  writes) starts one section below its lowest section that differs from disk, plus every sky-lit section beneath
+  (`LodSections.from`): Voxy keeps the dark untouched sections below, normally the disk state (its own view or LSS);
+  a copy equal to disk (a restore) and a loaded chunk go whole. Limits, all out of sight from above ground: a chunk
+  Voxy never held (no LSS, never seen) gets a crust whose hollow underside shows only at a cliff at its edge; lamps an
+  earlier outage copy darkened in a dark basement below the cut stay dark there; two detonations whose far zones overlap
+  before `RuinSettle` keep the first one's ruins below the second one's cut. A chunk with the bytes last queued for that
+  player in this world is not queued again (`Viewer.offer`, at most `C2S.VoxyStale.REMEMBERED` chunks, what the client
+  remembers to report): whatever else writes it into the client's Voxy forgets it first, the server sending the
+  player the world chunk (`VoxyLods.onChunkSent`, `ChunkWatchEvent.Sent`) and a `C2S.VoxyStale` report. On the wire the sections
+  are deflated (`S2C.VoxyChunk` `incoming:voxy_chunk_z`, `StreamCodecs.deflated`); every size below counts the sections
+  as they are, before deflating. Delivery is an acknowledged byte
+  window per connection (`net/LodBatchFlow`): the server thread keeps up to `STOCK_BYTES` (3.5 MiB) of its queue ready on
+  the connection's network event loop, topped up each tick, the only rate ceiling (70 MiB/s of sections at 20 TPS);
   the event loop writes chunks while the window and Netty allow, at most `PUMP_BYTES` per task, marks a batch
   (`S2C.LodBatchFinished`) every 64 KiB, and the client acknowledges marks cumulatively (`C2S.LodBatchReceived`,
   handled on the server's network thread, so a freed window sends at once, not on the next tick). The window is the
   line's bandwidth-delay product plus `TARGET_NANOS` (100 ms, LEDBAT's largest target) of own queue, estimated as BBR
   does: the highest delivery rate of the last 1–2 minutes times the lowest mark-to-ack time of the last 9–10, a 1.25/0.75
   probing round trip in eight, within one batch of what is in flight (RFC 6817 max_allowed_cwnd), between `WINDOW_MIN`
-  (128 KiB) and `WINDOW_MAX` (1.5 MiB). Never size it by mark-to-ack delay itself: on the same connection LSS's queue
+  (128 KiB) and `WINDOW_MAX` (2.5 MiB). Never size it by mark-to-ack delay itself: on the same connection LSS's queue
   and LTE jitter raise it, and a delay-based window gave ruins 6 % of the line beside a 100 ms foreign queue and 16 %
   with the jitter alone (`VoxyLodsSharedLineTest`). Our own
   queue and another sender's look the same from here: the target is how much of a foreign queue the window holds its
@@ -80,9 +92,7 @@ paths:
   `slowerLinesKeepTheLineFullWithAShortQueue`). With `tcp_notsent_lowat` on the socket (netcup's Crafty container) the
   socket holds at most 47 KB unsent on the rig (2.5 MB without), so the window's bytes beyond TCP's own window wait in
   the stock; what then queues in the line is TCP's window, shared with LSS, whose traffic sets the game-packet wait
-  while it streams (rig: LSS at 0.54 or 1.66 MB/s in the same phase, p95 wait 12 or 260 ms). Sizes count section bytes before the connection's compression, which
-  shrinks ruin chunks 5.7× (rig, 26.11.2026); `WINDOW_MAX` is ~280 KB on the wire, just over the 240 KB a 4.5 MB/s, 54 ms LTE link
-  holds in flight. One acknowledged batch per round trip, as vanilla's chunk sender does at its client-measured rate,
+  while it streams (rig: LSS at 0.54 or 1.66 MB/s in the same phase, p95 wait 12 or 260 ms). Sizes count section bytes before deflating; ruin chunks as sent carry `WIRE_RATIO` (9.5, rig 28.11.2026) section bytes per wire byte, so `WINDOW_MAX` is ~275 KB on the wire, just over the 240 KB a 4.5 MB/s, 54 ms LTE link holds in flight. One acknowledged batch per round trip, as vanilla's chunk sender does at its client-measured rate,
   is round-trip bound: on that link it carried 0.07 MB/s and the 48 MiB queue overflowed. The window bounds what can
   wait ahead of game packets anywhere between server and client, a buffering proxy included
   (`fastProxyHoldsAtMostOneWindowBeforeItsSlowClientAcknowledges`); `acknowledgementsKeepAnLteLineFullWithoutAStandingQueue`
