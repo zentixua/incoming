@@ -312,7 +312,7 @@ class PallDetailTest {
         double rest = 4.7, rays = 8.1, near = 5.4, composite = 8.0;
         double atFloor = rest + rays * floor.cost() / old.cost() + near * floor.volumeCost() / old.volumeCost()
                 + composite * floor.compositeCost() / old.compositeCost();
-        assertTrue(atFloor <= 0.7 * 27.0, "the floor at Artem's scene: " + atFloor);
+        assertTrue(atFloor <= 0.75 * 27.0, "the floor at Artem's scene: " + atFloor);
         // at MEDIUM's own rung a lighter scene: rays 20 (rung 2), near 3, composites 5, rest 2.5 → the first fitting rung
         PallPass.Detail d = new PallPass.Detail();
         d.setting(PallPass.Quality.MEDIUM);

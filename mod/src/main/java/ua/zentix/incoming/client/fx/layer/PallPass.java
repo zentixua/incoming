@@ -244,7 +244,7 @@ public final class PallPass {
     // Keep the preset pictures. Interpolate the step cap by rung distance between HIGH (0), MEDIUM (2) and LOW (8); below LOW
     // 8 fewer a rung.
     private static Step rung(int index, int raySteps, int interleave, int volume) {
-        boolean coarseMedium = index >= 10;
+        boolean coarseMedium = false;
         int steps = index <= 2 ? 128 - index * (128 - 104) / 2 : index <= 8 ? 104 - Math.round((index - 2) * (104 - 96) / 6f) : 96 - 8 * (index - 8);
         int divisor = index < 2 ? 4 : index <= 5 ? 5 : 6;
         return new Step(2, raySteps, interleave, divisor, steps, volume, coarseMedium);
