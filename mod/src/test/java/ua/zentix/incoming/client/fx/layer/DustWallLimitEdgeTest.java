@@ -35,4 +35,18 @@ class DustWallLimitEdgeTest {
             }
         }
     }
+
+    /**
+     * The rays end where the dust lets their exit share through (DW_LIMIT_T = RAY_EXIT), and behind the dust's DW_SEEN_T depth
+     * once their own transmittance times DUST_SEEN_T is under that exit: both passes hold the same numbers, so what a ray drops
+     * reaches the eye under RAY_EXIT, the share its own exit already drops.
+     */
+    @Test
+    void theRaysEndWhereTheDustAndTheirOwnMediumLeaveTheirExitShare() throws IOException {
+        String limit = Files.readString(SHADERS.resolve("core/fx_dustwall_limit.fsh"));
+        String pall = Files.readString(SHADERS.resolve("include/fx_pall.glsl"));
+        assertTrue(limit.contains("const float DW_LIMIT_T = 0.02;") && pall.contains("const float RAY_EXIT = 0.02;"), "one exit share");
+        assertTrue(limit.contains("const float DW_SEEN_T = 0.1;") && pall.contains("const float DUST_SEEN_T = 0.1;"), "one seen share");
+        assertTrue(pall.contains("if (reached > seenT && transmit * DUST_SEEN_T < RAY_EXIT) break;"), "the combined exit");
+    }
 }

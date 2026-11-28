@@ -225,9 +225,7 @@ public final class PallPass {
      * rays per frame (n = 3, 4) drew the cellular lattice that burns in when the view stands still (each untraced pixel pulled
      * toward its block's bounds for n² frames; Artem 08.11, measured |dL| ×4.3 from n = 1 to the floor). The settings' own
      * rungs (HIGH 0, MEDIUM 2, LOW 8) keep their pictures; below LOW the rays and the dust march take fewer steps, the near volume updates a
-     * quarter of its slices a frame. The last rung's 8 ray steps: at Artem's Zearth scene (MEDIUM, his spot +105 s, the age held) rung
-     * 10 cost 15.0–16.4 ms with the rays 6.7–7.5, the heaviest moment of the show; 8 steps took the rays 7.0 → 5.4 ms (the
-     * mushroom's steps follow the ray's, {@code fx_pall.glsl} mSteps).
+     * quarter of its slices a frame:
      * at Artem's Zearth scene (28.11, MEDIUM, 2560×1600, +165 s) the old floor cost 27 ms against the 15 ms budget, 19 of
      * them in parts no rung touched.
      */
@@ -235,15 +233,14 @@ public final class PallPass {
             rung(0, 48, 1, 1), rung(1, 36, 1, 1), rung(2, 28, 1, 1),
             rung(3, 22, 1, 1), rung(4, 64, 2, 1), rung(5, 48, 2, 1),
             rung(6, 36, 2, 1), rung(7, 28, 2, 1), rung(8, 22, 2, 1),
-            rung(9, 16, 2, 4), rung(10, 12, 2, 4), rung(11, 8, 2, 4)
+            rung(9, 16, 2, 4), rung(10, 12, 2, 4)
     };
 
     // Keep the preset pictures. Interpolate the step cap by rung distance between HIGH (0), MEDIUM (2) and LOW (8); below LOW
     // 8 fewer a rung.
     private static Step rung(int index, int raySteps, int interleave, int volume) {
-        // (rung 11 keeps rung 10's 80 dust steps: its cut is the rays')
-        int steps = index <= 2 ? 128 - index * (128 - 104) / 2 : index <= 8 ? 104 - Math.round((index - 2) * (104 - 96) / 6f) : 96 - 8 * (Math.min(index, 10) - 8);
-        // (rungs 10 and 11 march the dust at a seventh: 2.83 → 2.26 ms at Artem's Zearth scene, +165 s held)
+        int steps = index <= 2 ? 128 - index * (128 - 104) / 2 : index <= 8 ? 104 - Math.round((index - 2) * (104 - 96) / 6f) : 96 - 8 * (index - 8);
+        // (the last rung marches the dust at a seventh: 2.83 → 2.26 ms at Artem's Zearth scene, +165 s held)
         int divisor = index < 2 ? 4 : index <= 5 ? 5 : index <= 9 ? 6 : 7;
         return new Step(2, raySteps, interleave, divisor, steps, volume);
     }
@@ -1099,6 +1096,8 @@ public final class PallPass {
             m.safeGetUniform("SmokeBallLight").set(f.smokeBallLight);
             m.safeGetUniform("PallFroxel").set(tile, VOLUME_NEAR, VOLUME_FAR, 0f);
             m.safeGetUniform("PallRayDiag").set((float) DustWallDiag.rays);
+            // the rays end behind the dust's DUST_SEEN_T depth too (fx_pall.glsl), on the dust wave's ray end only
+            m.safeGetUniform("PallDustSeen").set(pass == 3 && rayScene != scene && DustWallDiag.dustSeen ? 1f : 0f);
             if (submits(m, warming)) {
                 OpenAir.bind(m, open, warming);
                 SmokePass.bind(m, f.smoke);

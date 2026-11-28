@@ -4,7 +4,9 @@
 // factor, its interleave n and this frame's offset), the world distance (Sampler1, SceneDepth r) or, nearer, the view depth where
 // the wave's drawn dust (Sampler0, the resolved atlas, read as the composite reads it: wallLayer) has let less than the pall's
 // RAY_EXIT through. What lies behind is hidden by the dust: the pall's light and alpha stay exact within that share. Other
-// pixels are not written (the rays never read them).
+// pixels are not written (the rays never read them). Beside it (g) the view depth where the dust has let DW_SEEN_T through
+// (1e9 where it never does): behind it the rays end once their own transmittance and the dust's leave RAY_EXIT (fx_pall.glsl
+// PALL_DUST_SEEN).
 
 #moj_import <incoming:pall.glsl>
 #moj_import <incoming:wall_layer.glsl>
@@ -18,6 +20,8 @@ out vec4 fragColor;
 
 // fx_pall's RAY_EXIT: the rays end where 2 % is left
 const float DW_LIMIT_T = 0.02;
+// fx_pall's DUST_SEEN_T
+const float DW_SEEN_T = 0.1;
 
 // View depth where the wall's transmittance from the eye reaches t (wallPrefixT inverted: homogeneous within each interval)
 float wallDepthAt(WallLayer w, float t) {
@@ -38,5 +42,6 @@ void main() {
     WallLayer w = wallLayer(Sampler0, Sampler1, vec2(p) + 0.5, here, DwDiv);
     float z = raw.r;
     if (w.light.a < DW_LIMIT_T) z = min(here, max(wallDepthAt(w, DW_LIMIT_T), 0.0));
-    fragColor = vec4(z, raw.g, 0.0, 1.0);
+    float seen = w.light.a < DW_SEEN_T ? min(here, max(wallDepthAt(w, DW_SEEN_T), 0.0)) : 1e9;
+    fragColor = vec4(z, seen, 0.0, 1.0);
 }

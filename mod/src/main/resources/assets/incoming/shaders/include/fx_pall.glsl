@@ -198,6 +198,11 @@ const vec4 MUSH_PART = vec4(0.05, 0.1, 0.25, 0.6);
 const int MUSH_TAU_N = 48;
 // a ray ends once the background shows through less than this share of the pixel
 const float RAY_EXIT = 0.02;
+// The dust wave in front lets at most this share through behind PallDustSeen's depth (fx_dustwall_limit DW_SEEN_T): there a
+// ray ends once its own transmittance is under RAY_EXIT / DUST_SEEN_T, what it would still gather reaching the eye under
+// RAY_EXIT as at its own exit. At Artem's Zearth scene (+175 s, MEDIUM floor) the rays spent 3.7 of their 6 ms on a mushroom
+// the dust hid
+const float DUST_SEEN_T = 0.1;
 
 // frame mushrooms and ray interval in each. Every module global starts at its "none" value: a program whose main never
 // sets one reads it as unset, not as whatever the register held (zero on NVIDIA, garbage elsewhere; ShaderSourceTest)
@@ -1647,6 +1652,14 @@ void main() {
     gPixel = length(normalize(nextPoint.xyz / nextPoint.w) - dir);
     float axis = max(dot(dir, PallForward), 1e-3);
     float scene = pallScene(depth);
+    // where the dust in front has let DUST_SEEN_T through (along the ray)
+    float seenT = 1e9;
+#ifdef PALL_DUST_SEEN
+    if (PallDustSeen > 0.5) {
+        float seen = texelFetch(Sampler0, clamp(full, ivec2(0), size - 1), 0).g;
+        if (seen < 1e8) seenT = seen / axis;
+    }
+#endif
     vec2 span = pallBox(dir, PallMin, PallMax);
     float jitter = fract(texelFetch(Sampler2, ivec2(mod(low, 64.0)), 0).r + PallFrame.x * 0.618034);
     gJitter = jitter;
@@ -1778,6 +1791,8 @@ void main() {
         if (s1 > s0) ts = s0 + jitter * min(smokeCell(dir * s0), 0.25 * (s1 - s0));
     }
 #endif
+    // the farthest step end so far
+    float reached = 0.0;
     for (int it = 0; it < pallSteps + mSteps + sSteps + sEmpty; it++) {
         bool pallLeft = i < pallSteps && ta < t1;
         // mushroom behind a ray nearly opaque to itself is invisible even in haze (light weighted by transmit)
@@ -1805,6 +1820,7 @@ void main() {
                 transmit *= tr;
             }
             ts += ds;
+            reached = ts;
             if (gap > 0.0) se += 1;
             else sk += 1;
         } else
@@ -1829,6 +1845,7 @@ void main() {
             if (next > ta) pallStep(ta, next - ta, grid, light, transmit, haze);
             i += 1;
             ta = next;
+            reached = ta;
             if (i >= pallSteps || ta >= t1) ta = 1e9;
         } else {
             float cone = max(tm * gPixel, 0.35 * dsMin);
@@ -1856,6 +1873,7 @@ void main() {
                 tauEye += r.w * ds;
             }
             tm += ds;
+            reached = tm;
             mk += 1;
         }
         if (transmit < RAY_EXIT) {
@@ -1870,6 +1888,9 @@ void main() {
             transmit = 0.0;
             break;
         }
+        // behind the dust's DUST_SEEN_T depth what the ray would still gather reaches the eye under RAY_EXIT: the dust in front
+        // (drawn by the composite) hides it; the rest of the pixel stays the ray's transmittance, seen through that dust
+        if (reached > seenT && transmit * DUST_SEEN_T < RAY_EXIT) break;
     }
     // whirls and Wilson cloud beyond last step (before world)
     passesBefore(1e8, light, transmit, haze);

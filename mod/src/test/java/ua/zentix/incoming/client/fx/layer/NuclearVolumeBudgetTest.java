@@ -382,12 +382,9 @@ class NuclearVolumeBudgetTest {
     void wallBudgetUsesEveryRungAndPreservesThePresetPictures() {
         PallPass.Detail detail = new PallPass.Detail();
         int preceding = Integer.MAX_VALUE;
-        for (int i = 0; i < PallPass.LADDER.length; i++) {
-            PallPass.Step step = PallPass.LADDER[i];
+        for (PallPass.Step step : PallPass.LADDER) {
             int work = 3600 * step.wallSteps() / (step.wallDiv() * step.wallDiv());
-            // the last rung cuts the rays alone (8 ray steps), the dust as rung 10
-            if (i == PallPass.LADDER.length - 1) assertTrue(work == preceding && step.steps() < PallPass.LADDER[i - 1].steps());
-            else assertTrue(work < preceding);
+            assertTrue(work < preceding);
             preceding = work;
         }
         for (PallPass.Quality q : List.of(PallPass.Quality.LOW, PallPass.Quality.MEDIUM, PallPass.Quality.HIGH)) {

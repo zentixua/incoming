@@ -787,9 +787,9 @@ paths:
   on one window 0.04 ms over, kept MEDIUM at the floor for minutes: `PallDetailTest.oneWindowOverBudgetKeepsTheRung`,
   `fixedPassesDoNotKeepDetailDown`). A game-mode switch skips 1 s (`Detail.viewChanged`); world exit resets the ladder
   (`PallPass.leaveWorld`). Never above the setting, below half frame or interleave 2 (3–4 burnt a lattice into a still
-  view); the settings' rungs keep their pictures; the three below LOW take 16/12/8 ray and 88/80/80 dust steps (8: Artem's
-  spot +105 s, rays 7.0 → 5.4 ms), a quarter of near-volume slices a frame in cells a third wider (`Step.volume`,
-  `volumeTile`), dust 1/7 on the last two (rays alone left the old floor at 27 vs 15 ms,
+  view); the settings' rungs keep their pictures; the two below LOW take 16/12 ray and 88/80 dust steps, a quarter of
+  near-volume slices a frame in cells a third wider (`Step.volume`, `volumeTile`), dust 1/7 on the last (8 ray steps saved
+  0.25 ms: mushroom steps follow its matter; rays alone left the old floor at 27 vs 15 ms,
   `PallDetailTest.theFloorCutsThePartsTheOldFloorKept`). A new cell width remakes the atlases the frame writes (its layout
   from `PallFroxel.x`) and reads the previous medium volume in its own cells (`volumeRemade`, `PallReproject.w`;
   `aWiderCellKeepsTheNearVolumesHistory`, `tools/pall_froxel_tile_change_probe.py`). Budgets: RTX 4060 Laptop, 2560×1600, 150 kt firestorm (LOW ≤ 6.1, MEDIUM ≤ 12.5, HIGH ≤ 19.2 ms

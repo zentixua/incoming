@@ -105,7 +105,10 @@ paths:
 - The pall's rays end at the wave's dust: in the pall interval the dust pass runs first, then `fx_dustwall_limit` writes, at
   the pixels the rays read this frame, the world distance or, nearer, the view depth where the resolved dust (read as the
   composite reads it, `wallLayer`) lets less than the rays' exit share (`RAY_EXIT`, 2 %) through; the rays take it as their
-  world distance. Behind it the dust hides the pall, so the composite's light and alpha stay within that share. The pall's
+  world distance. Behind it the dust hides the pall, so the composite's light and alpha stay within that share. Beside it (g)
+  the depth where the dust lets `DUST_SEEN_T` (10 %) through: behind it a ray ends once its own transmittance is under 0.2,
+  what it would still gather reaching the eye under the same 2 % (at Artem's +175 s the rays spent 3.7 of 6 ms on a mushroom
+  the dust hid). The pall's
   GPU parts are summed in the order their stamps were issued (`PallPass.stamp`).
 - The march writes three outputs: light/opacity, occupied view depths with the opacity-weighted distance, and two intervals
   (`wallSplit`: A to the first clear gap of more than max(48, 0.1 t) blocks, B the rest; without such a gap A and B meet at

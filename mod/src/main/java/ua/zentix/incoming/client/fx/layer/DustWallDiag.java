@@ -51,6 +51,8 @@ public final class DustWallDiag {
      * storm frame, 4 smoke steps, 8 pall steps; 0 as shipped.
      */
     public static volatile int rays;
+    /** False: the pall rays ignore the depth where the dust lets DUST_SEEN_T through (fx_pall.glsl PALL_DUST_SEEN). */
+    public static volatile boolean dustSeen = true;
     /** Above 0: the pall rays take this many steps instead of the rung's (a cost split of a lower floor); 0 as shipped. */
     public static volatile int raySteps;
     /** False: the display composite reads the dust at full resolution (its own wallLayer), not the layer frame's read. */

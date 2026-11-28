@@ -31,7 +31,7 @@ class PallDetailTest {
 
     /**
      * Rungs from HIGH down, each at most half the price of the previous one; MEDIUM and LOW are among them; below LOW only the
-     * steps per ray thin, to 8 (fewer rays per frame drew a lattice, a coarser frame stairs); LOW costs what the former LOW (quarter
+     * steps per ray thin (fewer rays per frame drew a lattice, a coarser frame stairs); LOW costs what the former LOW (quarter
      * frame × 20 steps) did. The near volume interleaves with the rays and never thins its cells back.
      */
     @Test
@@ -44,8 +44,7 @@ class PallDetailTest {
         }
         for (int i = low + 1; i <= FLOOR; i++) {
             PallPass.Step s = PallPass.LADDER[i], l = PallPass.LADDER[low];
-            // (8 steps on the last rung: the rays at Artem's heaviest moment, his spot +105 s, 7.0 → 5.4 ms)
-            assertTrue(s.steps() >= 8 && s.steps() < l.steps() && s.interleave() == l.interleave() && s.factor() == l.factor(),
+            assertTrue(s.steps() >= 12 && s.steps() < l.steps() && s.interleave() == l.interleave() && s.factor() == l.factor(),
                     "below LOW the frame and interleave stay LOW's: " + s.describe());
         }
         double old = 20 / 16.0, cost = PallPass.LADDER[low].cost();
@@ -56,7 +55,7 @@ class PallDetailTest {
         for (int i = 1; i < PallPass.LADDER.length; i++) {
             double ratio = PallPass.LADDER[i].cost() / PallPass.LADDER[i - 1].cost();
             assertTrue(ratio >= 0.5 && ratio < 0.9, "step " + i + ": " + ratio);
-            assertTrue(PallPass.LADDER[i].steps() >= (i <= low ? 20 : 8) && PallPass.LADDER[i].interleave() <= 2, "below the floor");
+            assertTrue(PallPass.LADDER[i].steps() >= (i <= low ? 20 : 12) && PallPass.LADDER[i].interleave() <= 2, "below the floor");
             assertTrue(PallPass.LADDER[i].volume() >= PallPass.LADDER[i - 1].volume(), "near volume thins with the rung");
         }
     }
