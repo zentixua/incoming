@@ -693,7 +693,5 @@
   "incoming.display_source.launcher_munitions": "Launcher munitions",
   "incoming.display_source.launcher_ready": "Launcher readiness",
   "incoming.display_source.launcher_ready.on": "Ready",
-  "incoming.display_source.launcher_ready.off": "Not ready",
-  "incoming.build.older": "Your Incoming is older than this server's (server: %s). Update the mod to the server's version.",
-  "incoming.build.mismatch": "Your Incoming build differs from this server's (server: %s, you: %s). Install the server's build: strikes may look and sound different."
+  "incoming.display_source.launcher_ready.off": "Not ready"
 }

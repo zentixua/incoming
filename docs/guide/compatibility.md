@@ -3,8 +3,8 @@
 English · [Русский](ru/compatibility.md)
 
 Incoming needs **Minecraft 1.21.1, NeoForge 21.1.264+ and Java 21**. It works without any of the mods below.
-On a server, install the same Incoming version for everyone. A player whose Incoming build differs from the server's
-gets a yellow chat line on joining that names both builds.
+On a server, install the same Incoming version for everyone: the server refuses a player whose version differs and
+names both versions.
 
 ## Optional mods
 

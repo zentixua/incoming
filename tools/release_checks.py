@@ -43,12 +43,6 @@ def check_jar(path, version=None):
         mod = next(mod for mod in metadata["mods"] if mod["modId"] == "incoming")
         if version and mod["version"] != version:
             raise ValueError(f"Jar version {mod['version']} does not match {version}")
-        # Build identity (mod net/BuildCheck): a jar for players names its clean source tree, so a client on another build
-        # of the same version is told on join
-        build = dict(line.split("=", 1) for line in jar.read("assets/incoming/build.properties").decode().splitlines()
-                     if "=" in line and not line.startswith("#"))
-        if build.get("version") != mod["version"] or not re.fullmatch(r"[0-9a-f]{12}", build.get("build", "")):
-            raise ValueError(f"Jar build identity is not a clean source tree: {build}")
         if metadata["license"] != "GPL-3.0-only":
             raise ValueError("Unexpected mod license")
         credits = jar.read("assets/incoming/sounds/credits.txt").decode()
@@ -160,6 +154,8 @@ def release_preflight(root=ROOT):
     version = properties(root)["mod_version"]
     if not valid_version(version):
         raise ValueError(f"mod_version is not SemVer: {version}")
+    if SEMVER.fullmatch(version)["pre"]:
+        raise ValueError(f"mod_version {version} is a test build (pre-release label): a release is X.Y.Z")
     notes = root / f"docs/releases/{version}.md"
     text = notes.read_text()
     if not re.search(r"[A-Za-z]{3}", text) or not re.search(r"[А-Яа-яЁё]", text):
@@ -167,23 +163,8 @@ def release_preflight(root=ROOT):
     tags = git("ls-remote", "--tags", "origin", f"refs/tags/v{version}", root=root)
     if tags:
         raise ValueError(f"Release tag v{version} already exists; choose a new mod_version")
-    previous = subprocess.check_output(["gh", "release", "view", "--json", "tagName", "--jq", ".tagName"],
-                                       cwd=root, text=True).strip()
-    subprocess.run(["git", "-C", str(root), "fetch", "--no-tags", "--depth=1", "origin",
-                    f"refs/tags/{previous}"], check=True)
-    protocol_path = "mod/src/main/java/ua/zentix/incoming/net/IncomingNetwork.java"
-    old = git("show", f"FETCH_HEAD:{protocol_path}", root=root)
-    current = (root / protocol_path).read_text()
-    pattern = r'PROTOCOL\s*=\s*"([^"]+)"'
-    old_protocol, protocol = (re.search(pattern, text).group(1) for text in (old, current))
-    changed = git("diff", "FETCH_HEAD", "HEAD", "--", "mod/src/main/java",
-                  "mod/src/main/resources/assets/incoming/lang", root=root)
-    # Conservative: changes to Java or language resources need an explicit protocol decision before release.
-    if changed and old_protocol == protocol:
-        raise ValueError(f"Java or language resources changed since {previous}, but protocol is still {protocol}; "
-                         "bump it for behavior/language changes before releasing")
     measured = performance_target(root)
-    print(f"Release preflight: PASS (v{version}, protocol {protocol}, previous {previous}, performance target on {measured[:12]})")
+    print(f"Release preflight: PASS (v{version}, performance target on {measured[:12]})")
 
 
 def main():

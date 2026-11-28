@@ -99,7 +99,6 @@ public final class Incoming {
         if (ModList.get().isLoaded("ftbteams")) ua.zentix.incoming.compat.ftbteams.FtbTeamsSides.install();
         if (ModList.get().isLoaded("openpartiesandclaims")) ua.zentix.incoming.compat.opac.OpacSides.install();
         NeoForge.EVENT_BUS.addListener(Sides::onLogin);
-        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.net.BuildCheck::onLogin);
         NeoForge.EVENT_BUS.addListener(Sides::onLogout);
         modBus.addListener(SamBlockEntity::registerCapabilities);
         modBus.addListener(FixedLauncherBlockEntity::registerCapabilities);

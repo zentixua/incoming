@@ -553,8 +553,9 @@ public final class FxLayer {
                 HEAT.lastFrames, HeatPass.describe(), FxBloom.describe(), SceneDepth.describe(), LayerTimes.describe() + "; " + HalfPass.describe());
     }
 
-    /** F3: layer GPU time by pass and part (while F3 is open, the probe runs). */
+    /** F3: the mod's version, layer GPU time by pass and part (while F3 is open, the probe runs). */
     public static void debugText(net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent.DebugText e) {
+        e.getRight().add("Incoming " + ua.zentix.incoming.net.IncomingNetwork.version());
         LayerTimes.debugLines(e.getRight());
     }
 

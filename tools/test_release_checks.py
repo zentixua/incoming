@@ -181,6 +181,15 @@ class ReleaseTests(unittest.TestCase):
         for version in ("3.8", "03.8.1", "1.0.0-01", "1.0.0-rc..1", "1.0.0+"):
             self.assertFalse(release_checks.valid_version(version), version)
 
+    def test_test_build_version_is_never_released(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "mod").mkdir()
+            for version in ("3.14.1-rc.1", "3.15.0-dev"):
+                (root / "mod/gradle.properties").write_text(f"mod_version={version}\n")
+                with self.assertRaisesRegex(ValueError, "test build"):
+                    release_checks.release_preflight(root)
+
     def test_release_inherits_every_aggregate_dependency(self):
         workflow = (ROOT / ".github/workflows/build.yml").read_text().split("\njobs:\n", 1)[1]
         jobs = dict(re.findall(r"^  (\w+):\n(.*?)(?=^  \w+:\n|\Z)", workflow, re.M | re.S))

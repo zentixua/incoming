@@ -329,11 +329,6 @@ public final class IncomingClient {
         ua.zentix.incoming.client.fx.layer.FxViews.anchor();
         PallPass.prepare();
         VoxyIngest.login();
-        // The server compares builds and tells the player when they differ (net/BuildCheck); a server without the check
-        // has no channel for it
-        var connection = e.getPlayer().connection;
-        if (connection.hasChannel(ua.zentix.incoming.net.BuildCheck.Hello.TYPE))
-            net.neoforged.neoforge.network.PacketDistributor.sendToServer(new ua.zentix.incoming.net.BuildCheck.Hello(ua.zentix.incoming.net.BuildCheck.own()));
         if (!nukeWarmed) {
             nukeWarmed = true;
             net.minecraft.Util.backgroundExecutor().execute(ClientNuclear::warm);
