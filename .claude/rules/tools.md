@@ -30,6 +30,7 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
   tools/
     paths.py                             ← all game paths (the only place)
     fetch_runtime_mods.py                ← Create/Sable/Aeronautics/Lithium from Modrinth (sha512): for CI and the cloud without an instance
+    host_sync_check.py                   ← after a release: host's Prism back on pack auto-update with the released jar
     deploy.sh                            ← build → mods/ of an instance and dist/ (--test, --dry; --jar F: a ready jar from CI/release);
                                            does not touch an instance with pack auto-update: packwiz-installer would bring back the pack's jar
     rc_instance.py <jar> | --check        ← a release candidate for the host goes into its own Prism instance Open-Skies-RC
@@ -264,5 +265,8 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
   `publish release` re-sends a version and skips stores that already have the jar). If `main` has moved on from the commit checked in the game, a branch `claude/release-…` from that commit with only
   the notes, and the run on it. After the release, the open-skies-friends build takes the jar by itself (its `update` workflow
   runs there every 3 hours; to run it at once, start it manually on `main`), checks it and releases it; players with
-  auto-update get it on their next launch. Create, Sable and Aeronautics are pinned in the pack: a new version of them is a PR in
+  auto-update get it on their next launch. The release is done only when `tools/host_sync_check.py v<version>` on the laptop
+  passes: a candidate tested in the host's instance turns its pack auto-update off (`servers.md`), and left off he plays
+  the candidate, not the release (28.11: the 26.11 candidate after 3.14.0). Exit 2 (auto-update on, jar not replaced yet)
+  clears at his next launch; restoring his instance takes his word. Create, Sable and Aeronautics are pinned in the pack: a new version of them is a PR in
   open-skies-friends together with the pins here (`gradle.properties`, `tools/fetch_runtime_mods.py`).
