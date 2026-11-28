@@ -43,6 +43,12 @@ def check_jar(path, version=None):
         mod = next(mod for mod in metadata["mods"] if mod["modId"] == "incoming")
         if version and mod["version"] != version:
             raise ValueError(f"Jar version {mod['version']} does not match {version}")
+        # Build identity (mod net/BuildCheck): a jar for players names its clean source tree, so a client on another build
+        # of the same version is told on join
+        build = dict(line.split("=", 1) for line in jar.read("assets/incoming/build.properties").decode().splitlines()
+                     if "=" in line and not line.startswith("#"))
+        if build.get("version") != mod["version"] or not re.fullmatch(r"[0-9a-f]{12}", build.get("build", "")):
+            raise ValueError(f"Jar build identity is not a clean source tree: {build}")
         if metadata["license"] != "GPL-3.0-only":
             raise ValueError("Unexpected mod license")
         credits = jar.read("assets/incoming/sounds/credits.txt").decode()

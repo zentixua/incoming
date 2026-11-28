@@ -693,5 +693,7 @@
   "incoming.display_source.launcher_munitions": "Боезапас пусковой",
   "incoming.display_source.launcher_ready": "Готовность пусковой",
   "incoming.display_source.launcher_ready.on": "Готова",
-  "incoming.display_source.launcher_ready.off": "Не готова"
+  "incoming.display_source.launcher_ready.off": "Не готова",
+  "incoming.build.older": "Ваш Incoming старше серверного (сервер: %s). Обновите мод до версии сервера.",
+  "incoming.build.mismatch": "Ваша сборка Incoming отличается от серверной (сервер: %s, у вас: %s). Поставьте сборку сервера: удары могут выглядеть и звучать иначе."
 }

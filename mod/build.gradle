@@ -521,13 +521,29 @@ tasks.matching { it.name in ['runGameTestServer', 'runScenarioSweep', 'runScenar
     doFirst { project.delete(new File(task.gameDirectory.get().asFile, 'world')) }
 }
 
+// Build identity of the mod sources: the git tree of mod/ (an unchanged tree gives the same id, as CI reuses its jar), plus
+// "+dirty" for uncommitted changes. Client and server compare it on join (net/BuildCheck): a candidate jar and the
+// release carry the same version and protocol, only this tells them apart.
+var buildId = providers.provider {
+    try {
+        var tree = providers.exec { commandLine 'git', 'rev-parse', '--short=12', 'HEAD:mod'; ignoreExitValue = true }
+                .standardOutput.asText.get().trim()
+        if (!(tree ==~ /[0-9a-f]{12}/)) return 'unknown'
+        var dirty = providers.exec { commandLine 'git', 'status', '--porcelain', '--', '.'; ignoreExitValue = true }
+                .standardOutput.asText.get().trim()
+        return dirty.isEmpty() ? tree : tree + '+dirty'
+    } catch (Exception ignored) {
+        return 'unknown'
+    }
+}
+
 var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
     var replaceProperties = [
         minecraft_version: minecraft_version, minecraft_version_range: minecraft_version_range,
         neo_version: neo_version, loader_version_range: loader_version_range,
         mod_id: mod_id, mod_name: mod_name, mod_license: mod_license, mod_version: mod_version,
         mod_authors: mod_authors, mod_description: mod_description, mod_url: mod_url, sable_version: sable_version,
-        dh_version_range: dh_version_range,
+        dh_version_range: dh_version_range, build_id: buildId.get(),
     ]
     inputs.properties replaceProperties
     expand replaceProperties

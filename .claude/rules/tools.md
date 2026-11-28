@@ -32,6 +32,12 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
     fetch_runtime_mods.py                ← Create/Sable/Aeronautics/Lithium from Modrinth (sha512): for CI and the cloud without an instance
     deploy.sh                            ← build → mods/ of an instance and dist/ (--test, --dry; --jar F: a ready jar from CI/release);
                                            does not touch an instance with pack auto-update: packwiz-installer would bring back the pack's jar
+    rc_instance.py <jar> | --check        ← a release candidate for the host goes into its own Prism instance Open-Skies-RC
+                                           (copy of his settings, keys, servers and mods, no worlds); his playing instance
+                                           is only read, never written, and keeps its pack auto-update; the test instance's
+                                           pre-launch command (rc_guard/RcGuard.java) refuses to start once the friends'
+                                           pack carries that version or later; --check: exit 1 if the playing instance has no
+                                           pack auto-update; test_rc_instance.py (CI, rig job)
     logscan.py                           ← digest of logs/latest.log
     check_knowledge.py                   ← CI job “Знания” (every run): agent knowledge layout (CLAUDE.md = @AGENTS.md, AGENTS.md
                                            ≤ 28 KiB, every rule ≤ 64 KiB (an oversized one's ceiling only falls), has live `paths:` and is listed, plugin hooks exist, no private

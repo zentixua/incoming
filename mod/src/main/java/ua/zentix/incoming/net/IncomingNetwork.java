@@ -73,6 +73,8 @@ public final class IncomingNetwork {
         r.playToServer(C2S.NuclearKey.TYPE, C2S.NuclearKey.CODEC, NuclearKeys::onKey);
         r.playToServer(C2S.LodMods.TYPE, C2S.LodMods.CODEC, ua.zentix.incoming.compat.VoxyLods::lodMods);
         r.playToServer(C2S.VoxyStale.TYPE, C2S.VoxyStale.CODEC, ua.zentix.incoming.compat.VoxyLods::stale);
+        // Build comparison on join (BuildCheck): optional, so clients and servers without it still connect on this protocol
+        event.registrar(PROTOCOL).optional().playToServer(BuildCheck.Hello.TYPE, BuildCheck.Hello.CODEC, BuildCheck::hello);
         // Decode sections and ingest into Voxy on network thread: game thread never waits (Voxy accepts any thread). The
         // server takes acknowledgements on its network thread too: the freed window sends at once, not on the next tick.
         event.registrar(PROTOCOL).executesOn(net.neoforged.neoforge.network.registration.HandlerThread.NETWORK)

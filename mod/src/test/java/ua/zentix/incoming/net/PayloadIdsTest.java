@@ -16,7 +16,7 @@ class PayloadIdsTest {
     @Test
     void everyPayloadIdIsUnique() throws IllegalAccessException {
         Map<String, String> seen = new HashMap<>();
-        for (Class<?> holder : new Class<?>[]{S2C.class, C2S.class}) {
+        for (Class<?> holder : new Class<?>[]{S2C.class, C2S.class, BuildCheck.class}) {
             for (Class<?> c : holder.getDeclaredClasses()) {
                 if (!CustomPacketPayload.class.isAssignableFrom(c)) continue;
                 Field type;

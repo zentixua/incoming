@@ -48,7 +48,7 @@ if [ "$DRY" = 1 ]; then echo "--dry: game untouched"; exit 0; fi
 # Before launching such an instance, packwiz-installer installs an assembly: it will return the removed jar assembly, and Incoming will become two.
 if grep -qs '^PreLaunchCommand=.*packwiz-installer' "$(dirname "$MC")/instance.cfg"; then
   echo "the instance is updated itself from the assembly open-skies-friends (packwiz-installer): the mod comes to the game with the release of the PR assembly;" \
-    "the game is untouched" >&2
+    "the game is untouched; a candidate goes into its own instance: tools/rc_instance.py <jar>" >&2
   exit 1
 fi
 
