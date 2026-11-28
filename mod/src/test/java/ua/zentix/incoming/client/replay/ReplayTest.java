@@ -331,4 +331,20 @@ class ReplayTest {
         assertEquals(Replay.Markers.Verdict.PAST, m.next(200, false), "after leaving the world - the first mark");
         assertFalse(m.steady());
     }
+
+    /**
+     * A detonation packet the markers call live is its burst only at its original packet's recording tick: a snapshot
+     * read and judged live at +140 s in an export's pre-roll restarted the show (dust front 0.8 km instead of 17 km),
+     * while the client's game time was within 40 ticks of the burst's. Recording ticks follow neither clock.
+     */
+    @Test
+    void aReplayedDetonationIsLiveOnlyAtItsBurst() {
+        int burst = 1827;
+        assertTrue(Replay.born(true, burst, burst));
+        assertTrue(Replay.born(true, burst, burst + Replay.Markers.STEP), "an export step of 20 ticks");
+        assertFalse(Replay.born(true, burst, 4587), "read in the pre-roll of an export at +140 s");
+        assertFalse(Replay.born(false, burst, burst));
+        assertTrue(Replay.born(true, null, 4587), "archive not indexed yet: the markers decide");
+        assertFalse(Replay.born(false, null, 4587));
+    }
 }
