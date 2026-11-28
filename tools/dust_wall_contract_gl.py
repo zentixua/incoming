@@ -240,6 +240,8 @@ def composite(program, scene, samples, glass=None, cloud=None, rays=None, mushro
     g.glUniform1f(loc(program, "FxSee"), 0 if glass is None else 1)
     # FxGlass has a different texture target from the volume samplers.
     g.glUniform1i(loc(program, "FxGlass"), 16)
+    # the frame at daylight exposure (PallFlash.x 1: no flash; 0 would multiply the world behind the pall by zero)
+    g.glUniform4f(loc(program, "PallFlash"), 1, 1, 0, 0)
     g.glUniform1f(loc(program, "DwHalf"), 0)
     if HALF["on"] and not layer_frame:
         # the layer frame first (its four outputs by their link locations), then the display reading its dust targets
