@@ -868,6 +868,36 @@ def haze_only_cases(composite_program):
         g.glUniform1f(loc(composite_program, "DwHazeOnly"), 0.0)
 
 
+def interval_foreground(program):
+    """A mushroom inside the dust's far interval (the spires, Artem's Zearth scene): thin haze from 100 to 150 blocks, a clear
+    gap, a dense far interval from 400 on, a cap at 500. The cap hides the dust behind it by the dust's own intervals in front
+    of it (wallForeground through wallPrefixT), so its share does not move with where the far interval ends behind it (900 or
+    3000 blocks: one homogeneous slab over the whole span took the dust in front of the cap from where the ray's dust ended,
+    column by column, and drew the cap's silhouette in front of dust that hides it)."""
+    scene = make_scene(4000)
+    rays = np.broadcast_to((.6, .6, .6, 0), (low, low, 4))
+    cap = np.zeros((4, 20, 4), dtype=np.float32)
+    cap[0, 1] = (0, 0, 5, 3)
+    cap[0, 2] = (2, 2, 1, 5)
+    cap[0, 3] = (1, 1, 2, 2)
+    cap[0, 4] = (2, 20, 1, 1)
+    cap[0, 0] = (0, -500, -2, 1)
+    sigma, t_a = 0.004, 0.9
+    shown = []
+    for end in (900.0, 3000.0):
+        t = t_a * np.exp(-sigma * (end - 400))
+        light = np.zeros((low, low, 4), dtype=np.float32)
+        light[..., 3] = t
+        cover = 1 - t
+        depth = np.empty_like(light)
+        depth[:] = (cover * 100, cover * end, cover * 300, t)
+        split = np.empty_like(light)
+        split[:] = (cover * 150, cover * 400, 1 - t_a, cover * 0.5)
+        shown.append(composite(program, scene, (light, depth, split), rays=rays, mushroom=cap)[6, 6, 0])
+    print(f"interval foreground: cap at 500 behind haze, dust interval to 900 / 3000: red {shown[0]:.5f} / {shown[1]:.5f}")
+    check(abs(shown[0] - shown[1]) < 0.01, "the cap's share of the dust does not move with where the far interval ends")
+
+
 def main():
     context()
     composite_program = link("fx_pall_composite")
@@ -891,6 +921,7 @@ def main():
         "limit": ray_limit,
         "skin": skin_case,
         "hazeonly": lambda: haze_only_cases(composite_program),
+        "interval": lambda: interval_foreground(composite_program),
     }
     for name in names or cases:
         cases[name]()

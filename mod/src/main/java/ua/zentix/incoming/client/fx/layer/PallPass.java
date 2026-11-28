@@ -205,10 +205,10 @@ public final class PallPass {
     }
 
     /**
-     * Composites' cost with the wall foreground's medium steps halved against full (est.: the dust read was 5.8 of the
-     * composites' 8 ms at Artem's Zearth scene, most of it the mushroom steps; measured in run-g).
+     * Composites' cost with the wall foreground's medium steps halved against full: 6.67 against 8.12 ms at Artem's Zearth
+     * scene (+165 s held, MEDIUM, 2560×1600; rung 10 against 9).
      */
-    static final double COMPOSITE_COARSE = 0.75;
+    static final double COMPOSITE_COARSE = 0.82;
 
     /**
      * Near volume cost share that every cell pays every frame (reprojection, turn): at Artem's Zearth scene (+165 s) a quarter of

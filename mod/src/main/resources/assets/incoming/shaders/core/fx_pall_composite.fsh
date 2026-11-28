@@ -14,7 +14,7 @@ uniform float DwDiv;
 // the layer (a hill, a tower, a craft) sees the haze start further down the ray, behind whatever stands in front of it: the
 // split orders them as for the young wall
 uniform float DwHazeOnly;
-// samples per body in the wall's foreground (wallForeground): 8 mushroom and 6 smoke steps, half on the coarse rungs
+// samples per body in the wall's foreground (wallForeground): 8 mushroom and 6 smoke steps (0: unset, the same), half on the coarse rungs
 // (PallPass.Step.coarseMedium): the composite's dust read with the eye in young dust is 5.8 ms of its 8 at Artem's Zearth
 // scene (+165 s, MEDIUM, 2560×1600), most of it these steps through a mushroom inside the dust's span
 uniform float DwMediumSteps;
@@ -393,13 +393,17 @@ vec4 mediumTo(float surface, ivec2 full, vec3 dir, float nearEnd, float nearDept
     return vec4(min(front.rgb, max(laid.rgb, vec3(0.0))), max(front.a, laid.a));
 }
 
-// Only the wall opacity behind a volume sample can be obscured by it. Integrate
-// visible sample opacity from front to back. A thin cloud crossing a thick
-// wall then reveals its near part continuously, just as a pane does.
-void wallOcclusionStep(inout vec2 sum, float tau, float z, vec2 span, float t, float logT) {
+// Only the wall opacity behind a volume sample can be obscured by it. Integrate visible sample opacity from front to back. A
+// thin cloud crossing a thick wall then reveals its near part continuously, just as a pane does. The wall's transmittance in
+// front of the sample is its own two intervals' (wall_layer.glsl wallPrefixT), not one homogeneous slab: a slab spread a far
+// dust wall's opacity over the haze in front of it, so a mushroom 2.8 km out inside a ray's dust took the share of the dust
+// beyond it by where that ray's dust ended, column by column (5–8 km beside 3 km): the mushroom's silhouette in front of dust
+// that hides it, in jagged grey "spires" (Artem's Zearth scene, 28.11: gone with this step off, dark band share 0.078 → 0.044)
+void wallOcclusionStep(inout vec2 sum, float tau, float z, WallLayer wall, float t, float axis) {
     float alpha = sum.x * (1.0 - exp(-tau));
-    float u = clamp((z - span.x) / (span.y - span.x), 0.0, 1.0);
-    float behind = clamp((exp(logT * u) - t) / (1.0 - t), 0.0, 1.0);
+    vec4 s = wall.split;
+    float before = wallPrefixT(z * axis, wall.depth.x, s.x, s.z, s.y, wall.depth.y, wall.light.a);
+    float behind = clamp((before - t) / max(1.0 - t, 1e-6), 0.0, 1.0);
     sum += vec2(-alpha, alpha * behind);
 }
 
@@ -412,35 +416,35 @@ vec2 combineWallCover(vec2 cover, vec2 sampleSum) {
     return vec2(cover.x + (1.0 - cover.x) * opacity, cover.y + sampleSum.y - both);
 }
 
-vec4 wallForeground(vec4 entry, vec4 total, vec3 dir, vec2 span, float t, MediumSpans spans) {
+// span: the wall's interval along the ray (its view-axis depths over axis), t: its transmittance there, wall: its intervals
+vec4 wallForeground(vec4 entry, vec4 total, vec3 dir, vec2 span, float t, MediumSpans spans, WallLayer wall, float axis) {
     if (entry.a <= total.a || span.y <= span.x || t >= 1.0) return entry;
-    float logT = log(max(t, 1e-7));
     vec2 cover = vec2(0.0);
     if (mushOverlaps(spans, span.x, span.y)) {
         for (int k = 0; k < MUSHROOMS; k++) {
             float a = max(span.x, spans.starts[k]), b = min(span.y, spans.ends[k]);
             if (b <= a) continue;
             Mush m = mushLoad(Sampler7, k);
-            int n = int(DwMediumSteps + 0.5);
+            int n = DwMediumSteps > 0.5 ? int(DwMediumSteps + 0.5) : 8;
             float ds = (b - a) / float(n);
             vec2 sum = vec2(1.0, 0.0);
             for (int i = 0; i < 8; i++) {
                 if (i >= n) break;
                 float z = a + (float(i) + 0.5) * ds;
-                wallOcclusionStep(sum, mushDepthAt(m, mushLocal(m, dir * z)) * ds, z, span, t, logT);
+                wallOcclusionStep(sum, mushDepthAt(m, mushLocal(m, dir * z)) * ds, z, wall, t, axis);
             }
             cover = combineWallCover(cover, sum);
         }
     }
     float a = max(span.x, spans.smoke.x), b = min(span.y, spans.smoke.y);
     if (b > a) {
-        int n = int(DwMediumSteps + 0.5) * 3 / 4;
+        int n = DwMediumSteps > 0.5 ? int(DwMediumSteps + 0.5) * 3 / 4 : 6;
         float ds = (b - a) / float(n);
         vec2 sum = vec2(1.0, 0.0);
         for (int i = 0; i < 6; i++) {
             if (i >= n) break;
             float z = a + (float(i) + 0.5) * ds;
-            wallOcclusionStep(sum, smokeSigma(dir * z) * ds, z, span, t, logT);
+            wallOcclusionStep(sum, smokeSigma(dir * z) * ds, z, wall, t, axis);
         }
         cover = combineWallCover(cover, sum);
     }
@@ -540,7 +544,7 @@ void main() {
                 spans = mediumSpans(dir0);
                 haveSpans = true;
                 entry = mediumTo(wall.depth.x, full, dir0, nearEnd, nearDepth, nearWorld, rays, air, spans);
-                beforeWall = (diag & 1) != 0 ? entry : wallForeground(entry, air, dir0, wall.depth.xy / axis, wall.light.a, spans);
+                beforeWall = (diag & 1) != 0 ? entry : wallForeground(entry, air, dir0, wall.depth.xy / axis, wall.light.a, spans, wall, axis);
             }
             pall = insertWall(air, beforeWall, wall.light);
         }
@@ -618,7 +622,7 @@ void main() {
                 vec4 nearWall = wallTo(wall, surface);
                 vec4 before = beforeWall;
                 if (surface < wall.depth.y)
-                    before = wallForeground(entry, front, dir0, vec2(wall.depth.x, surface) / axis, nearWall.a, spans);
+                    before = wallForeground(entry, front, dir0, vec2(wall.depth.x, surface) / axis, nearWall.a, spans, wall, axis);
                 front = insertWall(front, before, nearWall);
             }
             vec4 g = texelFetch(FxGlass, full, 0);
