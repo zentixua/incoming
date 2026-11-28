@@ -170,12 +170,12 @@ class VoxyLodsTest {
     }
 
     /**
-     * The LTE case measured on the rig (26.11.2026): 4.5 MB/s, 54 ms round trip, ruin chunks compressing 5.7× on the
-     * wire. A tick-paced sender with one acknowledged batch at a time delivered 0.07 MB/s of that line.
+     * The LTE case measured on the rig (26.11.2026): 4.5 MB/s, 54 ms round trip, ruin chunks as sent
+     * ({@link VoxyLods#WIRE_RATIO} section bytes per wire byte). A tick-paced sender with one acknowledged batch at a time delivered 0.07 MB/s of that line.
      */
     @Test
     void acknowledgementsKeepAnLteLineFullWithoutAStandingQueue() {
-        double[] lte = line(4500, 27, 5.7);
+        double[] lte = line(4500, 27, VoxyLods.WIRE_RATIO);
         assertTrue(lte[1] > 0.9, "line share " + lte[1]);
         assertTrue(lte[0] < 30, "standing queue ahead of game packets " + lte[0] + " ms");
     }
@@ -190,7 +190,7 @@ class VoxyLodsTest {
     void slowerLinesKeepTheLineFullWithAShortQueue() {
         StringBuilder report = new StringBuilder();
         boolean ok = true;
-        for (double[] l : new double[][]{{4500, 27, 2.5}, {1250, 20, 5.7}, {1250, 20, 2.5}, {625, 20, 5.7}, {625, 20, 2.5}}) {
+        for (double[] l : new double[][]{{4500, 27, 2.5}, {1250, 20, VoxyLods.WIRE_RATIO}, {1250, 20, 2.5}, {625, 20, VoxyLods.WIRE_RATIO}, {625, 20, 2.5}}) {
             double[] r = line(l[0], l[1], l[2]);
             String row = String.format(Locale.ROOT, "%.2f MB/s, RTT %.0f ms, %.1fx: standing queue %.0f ms, line share %.2f",
                     l[0] / 1000, 2 * l[1], l[2], r[0], r[1]);
@@ -468,7 +468,7 @@ class VoxyLodsTest {
     void aTrickleDoesNotOpenTheWindowForTheNextBurst() {
         StringBuilder report = new StringBuilder();
         boolean ok = true;
-        for (double[] l : new double[][]{{4500, 27, 5.7}, {1250, 20, 5.7}, {1250, 20, 2.5}, {625, 20, 5.7}, {625, 20, 2.5}}) {
+        for (double[] l : new double[][]{{4500, 27, VoxyLods.WIRE_RATIO}, {1250, 20, VoxyLods.WIRE_RATIO}, {1250, 20, 2.5}, {625, 20, VoxyLods.WIRE_RATIO}, {625, 20, 2.5}}) {
             double[] r = burstAfterTrickle(l[0], l[1], l[2]);
             report.append(String.format(Locale.ROOT, "%n  %.2f MB/s, RTT %.0f ms, %.1fx: window at burst %4.0f KiB, max queue %4.0f ms, %4.0f ms of the first 10 s above 100 ms",
                     l[0] / 1000, 2 * l[1], l[2], r[0], r[1], r[2]));

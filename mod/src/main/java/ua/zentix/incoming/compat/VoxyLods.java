@@ -75,11 +75,17 @@ public final class VoxyLods {
     static final int MAX_PENDING_BYTES = 32 * 1024;
     /**
      * Most section bytes sent and not yet acknowledged by the client, whatever buffers lie between (Netty, kernel,
-     * proxy, line): what can wait ahead of game packets. Counted before the connection's compression, which shrinks ruin
-     * chunks 5.7× (rig, 26.11.2026): 1.5 MiB is about 280 KB on the wire, just above the 240 KB that Artem's LTE link
-     * (4.5 MB/s, 54 ms round trip) holds in flight, so such a line stays full. One chunk larger than the window goes alone.
+     * proxy, line): what can wait ahead of game packets. Counted before deflating ({@link #WIRE_RATIO}): 2.5 MiB is
+     * about 275 KB on the wire, just above the 240 KB that Artem's LTE link (4.5 MB/s, 54 ms round trip) holds in
+     * flight, so such a line stays full. One chunk larger than the window goes alone.
      */
-    static final int WINDOW_MAX = 3 << 19;
+    static final int WINDOW_MAX = 5 << 19;
+    /**
+     * Section bytes per byte on the wire for ruin chunks as sent (trimmed to what the strike changed, deflated): 9.5
+     * (341.5 MB of sections in 35.8 MB, 14 282 chunks after a 300 kt strike, Zearth rig 28.11.2026). The sizes here
+     * count sections; this turns them into line time.
+     */
+    static final double WIRE_RATIO = 9.5;
     /** The window never closes below this: two batches, so acknowledgements keep coming on any line. */
     static final int WINDOW_MIN = 128 * 1024;
     /**
@@ -98,9 +104,9 @@ public final class VoxyLods {
     /**
      * Chunks the server thread keeps ready on the network event loop, topped up every tick: the window plus what a fast
      * line sends within a tick, so acknowledgements between ticks find chunks to send. It is also the one rate ceiling:
-     * 2 MiB a tick, 40 MiB/s of sections at 20 TPS (about 7 MB/s on the wire).
+     * 3.5 MiB a tick, 70 MiB/s of sections at 20 TPS (about 7.7 MB/s on the wire at {@link #WIRE_RATIO}).
      */
-    static final int STOCK_BYTES = 2 << 20;
+    static final int STOCK_BYTES = 7 << 19;
     /** Section bytes one pump task writes before it yields the event loop to other connections and game packets. */
     static final int PUMP_BYTES = 256 * 1024;
     /**
