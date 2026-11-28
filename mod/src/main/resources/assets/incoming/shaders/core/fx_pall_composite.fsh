@@ -14,10 +14,6 @@ uniform float DwDiv;
 // the layer (a hill, a tower, a craft) sees the haze start further down the ray, behind whatever stands in front of it: the
 // split orders them as for the young wall
 uniform float DwHazeOnly;
-// samples per body in the wall's foreground (wallForeground): 8 mushroom and 6 smoke steps (0: unset, the same), half on the coarse rungs
-// (PallPass.Step.coarseMedium): the composite's dust read with the eye in young dust is 5.8 ms of its 8 at Artem's Zearth
-// scene (+165 s, MEDIUM, 2560×1600), most of it these steps through a mushroom inside the dust's span
-uniform float DwMediumSteps;
 // diagnostics (DustWallDiag.composite, a client scenario's per-term probe): a sum of 1 no wall foreground (the wall in front of
 // the media inside its span), 2 the wall in front of all the pall's air, 4 no pall air (the dust alone), 8 no dust; 0 the picture
 uniform float PallDiag;
@@ -425,11 +421,9 @@ vec4 wallForeground(vec4 entry, vec4 total, vec3 dir, vec2 span, float t, Medium
             float a = max(span.x, spans.starts[k]), b = min(span.y, spans.ends[k]);
             if (b <= a) continue;
             Mush m = mushLoad(Sampler7, k);
-            int n = DwMediumSteps > 0.5 ? int(DwMediumSteps + 0.5) : 8;
-            float ds = (b - a) / float(n);
+            float ds = (b - a) / 8.0;
             vec2 sum = vec2(1.0, 0.0);
             for (int i = 0; i < 8; i++) {
-                if (i >= n) break;
                 float z = a + (float(i) + 0.5) * ds;
                 wallOcclusionStep(sum, mushDepthAt(m, mushLocal(m, dir * z)) * ds, z, wall, t, axis);
             }
@@ -438,11 +432,9 @@ vec4 wallForeground(vec4 entry, vec4 total, vec3 dir, vec2 span, float t, Medium
     }
     float a = max(span.x, spans.smoke.x), b = min(span.y, spans.smoke.y);
     if (b > a) {
-        int n = DwMediumSteps > 0.5 ? int(DwMediumSteps + 0.5) * 3 / 4 : 6;
-        float ds = (b - a) / float(n);
+        float ds = (b - a) / 6.0;
         vec2 sum = vec2(1.0, 0.0);
         for (int i = 0; i < 6; i++) {
-            if (i >= n) break;
             float z = a + (float(i) + 0.5) * ds;
             wallOcclusionStep(sum, smokeSigma(dir * z) * ds, z, wall, t, axis);
         }

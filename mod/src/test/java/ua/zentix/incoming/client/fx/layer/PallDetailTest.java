@@ -41,7 +41,6 @@ class PallDetailTest {
         assertTrue(medium > 0 && medium < low && low < FLOOR);
         for (int q : new int[] {0, medium, low}) {
             assertEquals(1, PallPass.LADDER[q].volume(), "a setting's own picture keeps every near-volume cell every frame");
-            assertFalse(PallPass.LADDER[q].coarseMedium(), "a setting's own picture keeps the composites' medium steps");
         }
         for (int i = low + 1; i <= FLOOR; i++) {
             PallPass.Step s = PallPass.LADDER[i], l = PallPass.LADDER[low];
@@ -302,27 +301,26 @@ class PallDetailTest {
     /**
      * Artem's Zearth scene (28.11, MEDIUM, 2560×1600, Photon, eye in the haze, +165 s held): 3.14.0's floor (rung 8) cost
      * 27.0 ms against the 15 ms budget, of which rays 8.1, near volume 5.4, composites 8.0 and the rest (sums 1.24 then 0.35,
-     * preparation, accumulation, dust march) 5.6 / 4.7. The floor now thins the steps, the near volume and the composites'
-     * medium steps: by the ladder's own estimates it costs two thirds of the old one, and the ladder steps down to the
-     * finest rung estimated to fit rather than to the floor.
+     * preparation, accumulation, dust march) 5.6 / 4.7. The floor now thins the steps and the near volume: by the ladder's own
+     * estimates it costs under three quarters of the old one (the composites stay), and the ladder steps down to the finest
+     * rung estimated to fit rather than to the floor.
      */
     @Test
     void theFloorCutsThePartsTheOldFloorKept() {
-        PallPass.Step old = new PallPass.Step(2, 22, 2, 6, 96, 1, false), floor = PallPass.LADDER[FLOOR];
+        PallPass.Step old = new PallPass.Step(2, 22, 2, 6, 96, 1), floor = PallPass.LADDER[FLOOR];
         double rest = 4.7, rays = 8.1, near = 5.4, composite = 8.0;
-        double atFloor = rest + rays * floor.cost() / old.cost() + near * floor.volumeCost() / old.volumeCost()
-                + composite * floor.compositeCost() / old.compositeCost();
+        double atFloor = rest + rays * floor.cost() / old.cost() + near * floor.volumeCost() / old.volumeCost() + composite;
         assertTrue(atFloor <= 0.75 * 27.0, "the floor at Artem's scene: " + atFloor);
         // at MEDIUM's own rung a lighter scene: rays 20 (rung 2), near 3, composites 5, rest 2.5 → the first fitting rung
         PallPass.Detail d = new PallPass.Detail();
         d.setting(PallPass.Quality.MEDIUM);
         long now = 0;
         double r2 = 20, n2 = 3, c2 = 5, rest2 = 2.5;
-        for (int i = 0; i < 40; i++) d.sample(rest2 + r2 + n2 + c2, r2, 0, 0, n2, c2, d.generation, now += 16 * MS);
+        for (int i = 0; i < 40; i++) d.sample(rest2 + r2 + n2 + c2, r2, 0, 0, n2, d.generation, now += 16 * MS);
         int to = d.level;
         PallPass.Step from = PallPass.LADDER[PallPass.Quality.MEDIUM.step()];
         java.util.function.IntToDoubleFunction at = k -> rest2 + r2 * PallPass.LADDER[k].cost() / from.cost()
-                + n2 * PallPass.LADDER[k].volumeCost() / from.volumeCost() + c2 * PallPass.LADDER[k].compositeCost() / from.compositeCost();
+                + n2 * PallPass.LADDER[k].volumeCost() / from.volumeCost() + c2;
         assertTrue(to > PallPass.Quality.MEDIUM.step() && to < FLOOR, "down, not to the floor: " + to);
         assertTrue(at.applyAsDouble(to) <= B, "the chosen rung fits: " + at.applyAsDouble(to));
         assertTrue(at.applyAsDouble(to - 1) > B, "no finer rung fits: " + at.applyAsDouble(to - 1));

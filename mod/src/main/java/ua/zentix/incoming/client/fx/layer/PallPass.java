@@ -165,7 +165,7 @@ public final class PallPass {
      * {@code volume}-th frame, in turn, at the share that keeps the cell's time constant ({@link #volumeShare}), and keep their
      * reprojected value between ({@code fx_pall_froxel}).
      */
-    record Step(int factor, int steps, int interleave, int wallDiv, int wallSteps, int volume, boolean coarseMedium) {
+    record Step(int factor, int steps, int interleave, int wallDiv, int wallSteps, int volume) {
         /** Relative frame cost: rays — pixels / (factor · interleave)², each with its steps. */
         double cost() {
             return steps / (double) (factor * factor * interleave * interleave);
@@ -187,28 +187,13 @@ public final class PallPass {
             return VOLUME_KEEP + (1 - VOLUME_KEEP) / volume;
         }
 
-        /** Relative cost of the composites: their wall foreground's medium steps in full or half ({@link #COMPOSITE_COARSE}). */
-        double compositeCost() {
-            return coarseMedium ? COMPOSITE_COARSE : 1;
-        }
-
-        /** Mushroom steps of the composites' wall foreground (fx_pall_composite DwMediumSteps; smoke takes three quarters). */
-        int mediumSteps() {
-            return coarseMedium ? 4 : 8;
-        }
-
         /** Log form: {@code 1/2 × 28 steps}, with {@code , rays 1/4 per frame} when interleaved. */
         String describe() {
-            return String.format(Locale.ROOT, "1/%d × %d steps%s%s%s", factor, steps, interleave > 1 ? ", rays 1/" + interleave * interleave + " per frame" : "",
-                    volume > 1 ? ", near volume 1/" + volume + " per frame" : "", coarseMedium ? ", wall foreground 4 steps" : "");
+            return String.format(Locale.ROOT, "1/%d × %d steps%s%s", factor, steps, interleave > 1 ? ", rays 1/" + interleave * interleave + " per frame" : "",
+                    volume > 1 ? ", near volume 1/" + volume + " per frame" : "");
         }
     }
 
-    /**
-     * Composites' cost with the wall foreground's medium steps halved against full: 6.67 against 8.12 ms at Artem's Zearth
-     * scene (+165 s held, MEDIUM, 2560×1600; rung 10 against 9).
-     */
-    static final double COMPOSITE_COARSE = 0.82;
 
     /**
      * Near volume cost share that every cell pays every frame (reprojection, turn): at Artem's Zearth scene (+165 s) a quarter of
@@ -230,7 +215,7 @@ public final class PallPass {
      * rays per frame (n = 3, 4) drew the cellular lattice that burns in when the view stands still (each untraced pixel pulled
      * toward its block's bounds for n² frames; Artem 08.11, measured |dL| ×4.3 from n = 1 to the floor). The settings' own
      * rungs (HIGH 0, MEDIUM 2, LOW 8) keep their pictures; below LOW the rays and the dust march take fewer steps, the near volume updates a
-     * quarter of its slices a frame and, on the last rung, the composites' wall foreground takes half its medium steps:
+     * quarter of its slices a frame:
      * at Artem's Zearth scene (28.11, MEDIUM, 2560×1600, +165 s) the old floor cost 27 ms against the 15 ms budget, 19 of
      * them in parts no rung touched.
      */
@@ -244,10 +229,9 @@ public final class PallPass {
     // Keep the preset pictures. Interpolate the step cap by rung distance between HIGH (0), MEDIUM (2) and LOW (8); below LOW
     // 8 fewer a rung.
     private static Step rung(int index, int raySteps, int interleave, int volume) {
-        boolean coarseMedium = false;
         int steps = index <= 2 ? 128 - index * (128 - 104) / 2 : index <= 8 ? 104 - Math.round((index - 2) * (104 - 96) / 6f) : 96 - 8 * (index - 8);
         int divisor = index < 2 ? 4 : index <= 5 ? 5 : 6;
-        return new Step(2, raySteps, interleave, divisor, steps, volume, coarseMedium);
+        return new Step(2, raySteps, interleave, divisor, steps, volume);
     }
 
     /**
@@ -285,7 +269,7 @@ public final class PallPass {
         boolean pinned;
         /** Held at the last rung for the session ({@link #floor}): {@link GpuWatch} saw a frame far past any budget. */
         boolean floored;
-        private double sum, raySum, wallMarchSum, wallResolveSum, nearSum, compositeSum;
+        private double sum, raySum, wallMarchSum, wallResolveSum, nearSum;
         private int samples, calm, over;
         private long windowStart, holdUntil, raisedAt = Long.MIN_VALUE, quietUntil = Long.MIN_VALUE;
         private boolean skip;
@@ -328,14 +312,11 @@ public final class PallPass {
          * true — rung changed.
          */
         boolean sample(double ms, double rayMs, double wallMarchMs, double wallResolveMs, int gen, long now) {
-            return sample(ms, rayMs, wallMarchMs, wallResolveMs, 0, 0, gen, now);
+            return sample(ms, rayMs, wallMarchMs, wallResolveMs, 0, gen, now);
         }
 
-        /**
-         * As above, with the near volume's medium pass {@code nearMs} (it follows the rung's {@link Step#volume}) and the composites
-         * {@code compositeMs} ({@link Step#coarseMedium}).
-         */
-        boolean sample(double ms, double rayMs, double wallMarchMs, double wallResolveMs, double nearMs, double compositeMs, int gen, long now) {
+        /** As above, with the near volume's medium pass {@code nearMs} (it follows the rung's {@link Step#volume}). */
+        boolean sample(double ms, double rayMs, double wallMarchMs, double wallResolveMs, double nearMs, int gen, long now) {
             if (gen != generation || ceiling < 0 || pinned) return false;
             if (now < quietUntil) {
                 samples = 0;
@@ -352,21 +333,19 @@ public final class PallPass {
             wallMarchSum += wallMarchMs;
             wallResolveSum += wallResolveMs;
             nearSum += Math.max(nearMs, 0);
-            compositeSum += Math.max(compositeMs, 0);
             samples++;
             if (samples < MIN_SAMPLES || now - windowStart < WINDOW_NS) return false;
             double mean = sum / samples, rays = raySum / samples;
-            double wallMarch = wallMarchSum / samples, wallResolve = wallResolveSum / samples, near = nearSum / samples,
-                    composite = compositeSum / samples;
+            double wallMarch = wallMarchSum / samples, wallResolve = wallResolveSum / samples, near = nearSum / samples;
             lastMean = mean;
             sum = 0;
-            raySum = wallMarchSum = wallResolveSum = nearSum = compositeSum = 0;
+            raySum = wallMarchSum = wallResolveSum = nearSum = 0;
             samples = 0;
             int floor = LADDER.length - 1;
             over = mean > budget ? over + 1 : 0;
             if (mean > budget && level < floor && (over >= 2 || mean > FAR_OVER * budget)) {
                 int to = level + 1;
-                while (to < floor && estimate(mean, rays, wallMarch, wallResolve, near, composite, to) > budget) to++;
+                while (to < floor && estimate(mean, rays, wallMarch, wallResolve, near, to) > budget) to++;
                 over = 0;
                 // an increase exceeded capacity — delay the next increase
                 holdUntil = now + (raisedAt != Long.MIN_VALUE && now - raisedAt < 2 * HOLD_NS ? 4 * HOLD_NS : HOLD_NS);
@@ -375,7 +354,7 @@ public final class PallPass {
                 changes++;
                 return true;
             }
-            if (level > ceiling && now >= holdUntil && estimate(mean, rays, wallMarch, wallResolve, near, composite, level - 1) <= UP_SHARE * budget) {
+            if (level > ceiling && now >= holdUntil && estimate(mean, rays, wallMarch, wallResolve, near, level - 1) <= UP_SHARE * budget) {
                 if (++calm >= CALM_WINDOWS) {
                     calm = 0;
                     holdUntil = now + HOLD_NS;
@@ -390,13 +369,12 @@ public final class PallPass {
             return false;
         }
 
-        private double estimate(double mean, double rays, double wallMarch, double wallResolve, double near, double composite, int to) {
+        private double estimate(double mean, double rays, double wallMarch, double wallResolve, double near, int to) {
             Step from = LADDER[level], next = LADDER[to];
             return mean + rays * (next.cost() / from.cost() - 1)
                     + wallMarch * (next.wallCost() / from.wallCost() - 1)
                     + wallResolve * (next.wallPixels() / from.wallPixels() - 1)
-                    + near * (next.volumeCost() / from.volumeCost() - 1)
-                    + composite * (next.compositeCost() / from.compositeCost() - 1);
+                    + near * (next.volumeCost() / from.volumeCost() - 1);
         }
 
         /**
@@ -427,7 +405,7 @@ public final class PallPass {
             generation++;
             skip = true;
             sum = 0;
-            raySum = wallMarchSum = wallResolveSum = nearSum = compositeSum = 0;
+            raySum = wallMarchSum = wallResolveSum = nearSum = 0;
             samples = 0;
         }
     }
@@ -715,8 +693,6 @@ public final class PallPass {
      * submission.
      */
     private static final long[] CPU = new long[RING];
-    /** Whether the pair's frame ran the dust pass: only then do the composites read the dust and its wall foreground. */
-    private static final boolean[] DUST = new boolean[RING];
     private static final String[] EVENTS = new String[RING];
     private static StringBuilder note = new StringBuilder();
     private static final java.lang.management.ThreadMXBean THREADS = java.lang.management.ManagementFactory.getThreadMXBean();
@@ -960,7 +936,6 @@ public final class PallPass {
         int n = interleave, phase = ORDER[n - 1][(int) (frame % (n * n))];
         float ox = phase % n, oy = phase / n;
         int timing = warming ? -1 : begin();
-        if (timing >= 0) DUST[timing] = f.dustWall.active;
 
         int previous = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         GL11.glGetIntegerv(GL11.GL_VIEWPORT, VIEWPORT);
@@ -1193,7 +1168,6 @@ public final class PallPass {
         // 0 — no dust pass this frame (fx_pall_composite: Sampler6 is the dust pass's atlas)
         c.safeGetUniform("DwDiv").set(f.dustWall.active ? (float) DustWallPass.divisor() : 0f);
         c.safeGetUniform("DwHazeOnly").set(f.dustWall.active && DustWallPass.hazeOnly ? 1f : 0f);
-        c.safeGetUniform("DwMediumSteps").set((float) step.mediumSteps());
         c.safeGetUniform("PallDiag").set((float) DustWallDiag.composite);
         c.safeGetUniform("PallFroxel").set(f.quality.tile, VOLUME_NEAR, VOLUME_FAR, 0f);
         c.safeGetUniform("PallLamps").set(lamps ? 1f : 0f);
@@ -1750,7 +1724,7 @@ public final class PallPass {
             long stop = GL33.glGetQueryObjecti64(QUERIES[STAMPS * i + STAMPS - 1], GL15.GL_QUERY_RESULT);
             double ms = Math.max(0, stop - start) / 1e6;
             long before = start;
-            double rays = 0, wallMarch = 0, wallResolve = 0, near = 0, composite = 0;
+            double rays = 0, wallMarch = 0, wallResolve = 0, near = 0;
             StringBuilder parts = new StringBuilder();
             // parts in the order their stamps were issued (the dust pass runs before the rays): each part is the time from the
             // stamp issued before it; a stamp never issued this frame counts nothing
@@ -1762,8 +1736,6 @@ public final class PallPass {
                 parts.append(String.format(Locale.ROOT, " %.1f", part));
                 if (q - 1 == RAYS_PART) rays = part;
                 if (q == 2) near = part;
-                // (the wall foreground's steps follow the rung only where the composites read the dust)
-                if (q == STAMPS - 1 && DUST[i]) composite = part;
                 if (q == 6) wallMarch = part;
                 if (q == 7 || q == 8) wallResolve += part; // Pack and resolve both scale with atlas pixels.
                 before = Math.max(before, at);
@@ -1778,7 +1750,7 @@ public final class PallPass {
             }
             measured(ms - SUBMIT[i] / 1e6);
             int was = DETAIL.level;
-            if (DETAIL.sample(ms, rays, wallMarch, wallResolve, near, composite, ISSUED[i], now)) {
+            if (DETAIL.sample(ms, rays, wallMarch, wallResolve, near, ISSUED[i], now)) {
                 Step to = LADDER[DETAIL.level];
                 Incoming.LOG.info(String.format(Locale.ROOT,
                         "Nuclear volume rung %d → %d (setting %d, %.2f ms, budget %.1f ms), wall 1/%d × %d steps",
