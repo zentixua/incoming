@@ -41,7 +41,8 @@ def check_jar(path, version=None):
                 raise ValueError(f"Missing jar resource: {name}")
         metadata = tomllib.loads(jar.read("META-INF/neoforge.mods.toml").decode())
         mod = next(mod for mod in metadata["mods"] if mod["modId"] == "incoming")
-        if version and mod["version"] != version:
+        # A dev or test build carries its commit as build metadata (build.gradle): X.Y.Z-dev+<sha>
+        if version and mod["version"] != version and not mod["version"].startswith(version + "+"):
             raise ValueError(f"Jar version {mod['version']} does not match {version}")
         if metadata["license"] != "GPL-3.0-only":
             raise ValueError("Unexpected mod license")
@@ -167,6 +168,25 @@ def release_preflight(root=ROOT):
     print(f"Release preflight: PASS (v{version}, performance target on {measured[:12]})")
 
 
+def version_label(root=ROOT):
+    """Between releases main carries X.Y.Z-dev: a plain X.Y.Z whose tag exists names that release only while the mod's
+    sources equal it, or a later build would join as the release (NeoForge compares versions as strings)."""
+    version = properties(root)["mod_version"]
+    if SEMVER.fullmatch(version) and SEMVER.fullmatch(version)["pre"]:
+        print(f"Version label: PASS ({version}, a dev or test build)")
+        return
+    if not git("ls-remote", "--tags", "origin", f"refs/tags/v{version}", root=root):
+        print(f"Version label: PASS ({version}, not released yet)")
+        return
+    subprocess.run(["git", "-C", str(root), "fetch", "--no-tags", "--depth=1", "origin", f"refs/tags/v{version}"],
+                   check=True, capture_output=True)
+    changed = git("diff", "--name-only", "FETCH_HEAD", "HEAD", "--", "mod/src/main", root=root)
+    if changed:
+        raise ValueError(f"mod_version={version} is released (v{version}), but the mod's sources changed since: move "
+                         f"mod_version to the next X.Y.Z-dev ({len(changed.splitlines())} files differ)")
+    print(f"Version label: PASS ({version} is the release v{version})")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -176,6 +196,7 @@ def main():
     config = sub.add_parser("stores")
     config.add_argument("step", choices=("draft", "submit", "release"))
     sub.add_parser("preflight")
+    sub.add_parser("version-label")
     args = parser.parse_args()
     if args.command == "jar":
         check_jar(args.path, args.version)
@@ -191,6 +212,8 @@ def main():
             if os.environ.get("GITHUB_STEP_SUMMARY"):
                 with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as output:
                     output.write(f"\n**Warning:** {warning}\n")
+    elif args.command == "version-label":
+        version_label()
     else:
         release_preflight()
 

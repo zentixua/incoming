@@ -176,6 +176,9 @@ jobs:
 
       # Prepare GameTest launch (server classpath, assets) here too: setup-gradle removes untouched task files from cache.
       # Unit tests run in their own job beside this one, so the clean installation starts as soon as the jar exists.
+      # Between releases main is X.Y.Z-dev: a released plain version must not label changed sources
+      - name: Version label
+        run: python3 ../tools/release_checks.py version-label
       - name: Build
         run: ./gradlew assemble prepareGameTestServerRun --console=plain
 
