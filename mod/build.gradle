@@ -6,9 +6,16 @@ plugins {
 // Usual Gradle practice: a release (mod_version X.Y.Z) is exactly its version; a dev or test build (X.Y.Z-dev,
 // X.Y.Z-rc.N) adds its commit as SemVer build metadata, so no two builds share a version. The network version is the
 // mod version (net/IncomingNetwork): different builds never connect.
-def buildVersion = mod_version.contains('-') ? mod_version + '+' + providers.exec {
-    commandLine 'git', 'rev-parse', '--short=10', 'HEAD'; ignoreExitValue = true
-}.standardOutput.asText.get().trim().with { it ==~ /[0-9a-f]{10,}/ ? it : 'local' } : mod_version
+def commitLabel = {
+    try {
+        var sha = providers.exec { commandLine 'git', 'rev-parse', '--short=10', 'HEAD'; ignoreExitValue = true }
+                .standardOutput.asText.get().trim()
+        return sha ==~ /[0-9a-f]{10,}/ ? sha : 'local'
+    } catch (Exception ignored) {
+        return 'local' // no git installed
+    }
+}
+def buildVersion = mod_version.contains('-') ? mod_version + '+' + commitLabel() : mod_version
 version = buildVersion
 group = mod_group_id
 
