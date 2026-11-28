@@ -1973,8 +1973,10 @@ vec3 froxelRay(vec2 pixel, out float axis) {
 // alone (Sampler0: previous volume; Sampler2: blue noise)
 void main() {
     ivec2 at = ivec2(gl_FragCoord.xy);
-    ivec2 atlas = textureSize(Sampler0, 0);
-    ivec2 tile = atlas / ivec2(PALL_FROXEL_COLUMNS, PALL_FROXEL_SLICES / PALL_FROXEL_COLUMNS);
+    // this frame's cells (PallFroxel.x wide over the frame), not the previous volume's: across a floor rung's wider cells the
+    // previous atlas keeps its own layout and is read in it below (tools/pall_froxel_tile_change_probe.py)
+    int width = int(PallFroxel.x + 0.5);
+    ivec2 tile = (ivec2(PallFroxelFrame.xy + 0.5) + width - 1) / width;
     ivec2 cell = at % tile;
     int k = (at.y / tile.y) * PALL_FROXEL_COLUMNS + at.x / tile.x;
     // point in the cell: blue noise across cells, golden-ratio steps across frames (R3 sequence)

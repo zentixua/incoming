@@ -662,7 +662,7 @@ public final class PallPass {
      * (fx_pall_froxel_sum: one row of tiles, VOLUME_SLICES / 8 blocks = VOLUME_COLUMNS).
      */
     private static int[] VOLUME = {-1, -1, -1, -1}, VOLUME_FBOS = {-1, -1, -1, -1};
-    private static int volumeW, volumeH, volumeTile, volumeLatest, volumeFrameW, volumeFrameH;
+    private static int volumeW, volumeH, volumeLatest, volumeFrameW, volumeFrameH;
     /**
      * Cell width each atlas was made for: a rung's new cell width ({@link Step#volumeTile}) remakes the atlases it writes, the
      * previous medium volume keeps its own and is read in it ({@code fx_pall_froxel}: PallReproject.w), so its history goes on
@@ -1819,7 +1819,6 @@ public final class PallPass {
         if (remake == 0) return true;
         volumeW = vw;
         volumeH = vh;
-        volumeTile = tile;
         volumeFrameW = w;
         volumeFrameH = h;
         if (resized) {
@@ -2052,7 +2051,6 @@ public final class PallPass {
         private int[] VOLUME_FBOS = {-1, -1, -1, -1};
         private int volumeW;
         private int volumeH;
-        private int volumeTile;
         private int volumeFrameW;
         private int volumeFrameH;
         private int[] VOLUME_TILES = {0, 0, 0, 0};
@@ -2171,9 +2169,6 @@ public final class PallPass {
             int oldvolumeH = PallPass.volumeH;
             PallPass.volumeH = volumeH;
             volumeH = oldvolumeH;
-            int oldvolumeTile = PallPass.volumeTile;
-            PallPass.volumeTile = volumeTile;
-            volumeTile = oldvolumeTile;
             int oldvolumeFrameW = PallPass.volumeFrameW;
             PallPass.volumeFrameW = volumeFrameW;
             volumeFrameW = oldvolumeFrameW;
