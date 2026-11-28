@@ -45,6 +45,11 @@ public final class DustWallDiag {
      * the wall in front of all the pall's air, 4 no pall air, 8 no dust; 0 as shipped.
      */
     public static volatile int composite;
+    /**
+     * The pall ray's terms left out for a cost split (fx_pall / fx_pall_single PallRayDiag): a sum of 1 mushroom steps, 2 the
+     * storm frame, 4 smoke steps, 8 pall steps; 0 as shipped.
+     */
+    public static volatile int rays;
     /** Not null: the next drawn frame writes the pass's targets to files with this path prefix, then clears it. */
     public static volatile String dump;
 

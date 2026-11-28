@@ -1057,6 +1057,7 @@ public final class PallPass {
             m.safeGetUniform("SmokeBalls").set(f.smokeBalls);
             m.safeGetUniform("SmokeBallLight").set(f.smokeBallLight);
             m.safeGetUniform("PallFroxel").set(f.quality.tile, VOLUME_NEAR, VOLUME_FAR, 0f);
+            m.safeGetUniform("PallRayDiag").set((float) DustWallDiag.rays);
             if (submits(m, warming)) {
                 OpenAir.bind(m, open, warming);
                 SmokePass.bind(m, f.smoke);

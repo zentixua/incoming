@@ -1743,6 +1743,12 @@ void main() {
     }
     // mushroom: empty space to matter, then half optical depth, no finer than pixel or quarter pall step over its interval
     int mk = 0, mSteps = steps + 16;
+#ifdef PALL_RAY_DIAG
+    int rayDiag = int(PallRayDiag + 0.5);
+    if ((rayDiag & 1) != 0) mSteps = 0;
+    if ((rayDiag & 2) != 0) storm = vec3(1e9, 1e9, 1.0);
+    if ((rayDiag & 8) != 0) pallSteps = 0;
+#endif
     float tauEye = 0.0;
     if (m1 > m0 && nearT > 0.0) tauEye = mushEyeTau(dir, m0);
     float dsMin = 1.0, dsMax = 1.0, tm = 1e9;
@@ -1760,6 +1766,9 @@ void main() {
     const int sSteps = 0, sEmpty = 0;
 #else
     int sk = 0, sSteps = steps + 16, se = 0, sEmpty = 3 * SMOKE_N;
+#ifdef PALL_RAY_DIAG
+    if ((rayDiag & 4) != 0) sSteps = 0;
+#endif
     float s0 = 1e9, s1 = -1.0, ts = 1e9;
     if (smokeOn()) {
         vec2 ss = pallBox(dir, SmokeMin, SmokeMax);
