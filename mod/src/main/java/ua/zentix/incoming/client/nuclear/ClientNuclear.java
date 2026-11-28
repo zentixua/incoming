@@ -496,6 +496,7 @@ public final class ClientNuclear {
     public static void detonation(S2C.NukeDetonation p, boolean live) {
         Detonation d = p.detonation();
         ClientLevel level = Minecraft.getInstance().level;
+        live = born(live, Replay.active(), level == null ? d.gameTime() : level.getGameTime(), d.gameTime());
         if (p.strikeId() >= 0) {
             WARNINGS.remove(p.strikeId());
             APPROACHES.finish(p.strikeId(), live || level == null ? 0 : Math.max(0, level.getGameTime() - d.gameTime()));
@@ -525,6 +526,20 @@ public final class ClientNuclear {
                 return current != null && d.equals(current.d) ? current.motionTicksAt(current.clock.at(partial)) : Double.POSITIVE_INFINITY;
             }, p.blackout());
         }
+    }
+
+    /** Ticks after its burst time a replayed detonation packet can still be its own birth (export steps up to 20 ticks a frame). */
+    static final long BIRTH_SLACK = 40;
+
+    /**
+     * Whether a detonation packet judged {@code live} is the burst itself: in a replay, only at the recorded world's
+     * game time of the burst ({@code burstTime}, within {@link #BIRTH_SLACK}). A Flashback snapshot repeats the last
+     * detonation packet; during a video export's pre-roll the markers can call that repeat live, and the show
+     * would start again from the burst (flash, sound, a 2-second-old fireball at +140 s). Outside a replay the packet is
+     * sent on the burst tick and {@code live} stands.
+     */
+    static boolean born(boolean live, boolean replay, long levelTime, long burstTime) {
+        return live && (!replay || levelTime - burstTime <= BIRTH_SLACK);
     }
 
     /**

@@ -423,4 +423,20 @@ class ClientNuclearTest {
         double lag = anchor + (prevTau - anchorAt) - prev;
         assertTrue(lag >= 0 && lag <= 2.5, name + ": lag at the end " + lag);
     }
+
+    /**
+     * A replayed detonation packet is the burst only at its recorded burst time: the snapshot repeat a video export's
+     * pre-roll reads at export tick 4627 (+140 s for a burst at tick 1827) is past, so the show does not start again.
+     */
+    @Test
+    void aReplayedDetonationIsLiveOnlyAtItsBurst() {
+        long burst = 1827;
+        assertTrue(ClientNuclear.born(true, true, burst, burst));
+        assertTrue(ClientNuclear.born(true, true, burst + ClientNuclear.BIRTH_SLACK, burst));
+        assertFalse(ClientNuclear.born(true, true, burst + 2800, burst));
+        assertFalse(ClientNuclear.born(false, true, burst, burst));
+        // live play: the packet is sent on the burst tick, whatever the client clock says
+        assertTrue(ClientNuclear.born(true, false, burst + 2800, burst));
+        assertFalse(ClientNuclear.born(false, false, burst, burst));
+    }
 }
