@@ -147,8 +147,9 @@ paths:
   doubled; 725 → 318 kB moved it 0–10 %). `dwAccumulate` has one call site; `dwSourceDensity` calls `dwDensity` once and
   switches the noise by a global (`gDwMean`). Check the linked size after an edit that adds a call of the density, bound or light.
 - The pall's composites with the dust atlas readers (`fx_pall_composite`, `wall_layer.glsl`) run at full resolution: 4.9–7.6 ms at
-  2560×1600 (take 33's scene); with the eye in young dust the dust read is 5.8 ms of 8 (Artem's Zearth scene, +165 s), most
-  of it `wallForeground`'s mushroom steps (the per-tap cuts: no measurable share), halved on the last rung (`Step.coarseMedium`). Of the dust read above the
+  2560×1600 (take 33's scene). The display reads the dust from the layer frame's ray-frame read (`DwHalf`: the dust's light,
+  the medium in front of its entry, the share behind the media; the rays' depth-class taps, its own read where none matches):
+  at Artem's Zearth scene (+165 s, MEDIUM, floor) the composites 8.5 → 4.8 ms; contract case `half` holds the order cases. Of the dust read above the
   layer (2.0–3.6 ms): the second, layer-frame composite 0.7–0.9, the medium in front of the wall 0.1–1.2, the depth class
   0.1–0.2, the rest the per-tap clipping; the gather takes the four nearest march pixels (a 3 × 3 tent cost 1.7–2.5 ms more).
 - The march's integration features (terrain atlas, outdoor-air window, interval bookkeeping, per-source loop, material
