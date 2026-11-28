@@ -625,8 +625,10 @@ public final class PallPass {
     private static int fullW, fullH, lowW, lowH, factor, interleave = 1, cellsW, cellsH;
     /** Ray frame, two history frames (alternating previous/current) and the whole pall in front of the world for layer quads. */
     private static int[] TEXTURES = {-1, -1, -1, -1}, FBOS = {-1, -1, -1, -1};
-    /** Near volume atlases: medium, two alternating (previous/current), and pall seen to each slice; size and cell width. */
-    /** Near volume: two medium volumes (ping-pong), the sums, the sums' blocks (fx_pall_froxel_sum: one row of tiles). */
+    /**
+     * Near volume atlases: two medium volumes (previous/current), the pall seen to each slice, and the sums' blocks
+     * (fx_pall_froxel_sum: one row of tiles, VOLUME_SLICES / 8 blocks = VOLUME_COLUMNS).
+     */
     private static int[] VOLUME = {-1, -1, -1, -1}, VOLUME_FBOS = {-1, -1, -1, -1};
     private static int volumeW, volumeH, volumeTile, volumeLatest;
     /** The previous frame's medium volume exists at this size (reprojected by {@code fx_pall_froxel}). */

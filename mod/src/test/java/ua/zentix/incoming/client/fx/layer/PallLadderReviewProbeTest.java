@@ -23,4 +23,12 @@ class PallLadderReviewProbeTest {
                 PallPass.Quality.LOW.step(), low.describe(), noise);
         assertEquals(1, low.volume(), "LOW's own picture: near-volume noise ×" + String.format(java.util.Locale.ROOT, "%.2f", noise));
     }
+
+    /** The sums' blocks (fx_pall.glsl PALL_SUM_BLOCK 8 slices) fill exactly one row of the atlas's tiles (PallPass volume). */
+    @Test
+    void sumBlocksFillOneTileRow() throws java.io.IOException {
+        String glsl = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/resources/assets/incoming/shaders/include/fx_pall.glsl"));
+        org.junit.jupiter.api.Assertions.assertTrue(glsl.contains("const int PALL_SUM_BLOCK = 8;"), "the shader's block size");
+        assertEquals(PallPass.VOLUME_COLUMNS, PallPass.VOLUME_SLICES / 8, "one row of tiles holds every block");
+    }
 }
