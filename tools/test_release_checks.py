@@ -181,6 +181,42 @@ class ReleaseTests(unittest.TestCase):
         for version in ("3.8", "03.8.1", "1.0.0-01", "1.0.0-rc..1", "1.0.0+"):
             self.assertFalse(release_checks.valid_version(version), version)
 
+    def test_test_build_version_is_never_released(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "mod").mkdir()
+            for version in ("3.14.1-rc.1", "3.15.0-dev"):
+                (root / "mod/gradle.properties").write_text(f"mod_version={version}\n")
+                with self.assertRaisesRegex(ValueError, "test build"):
+                    release_checks.release_preflight(root)
+
+    def test_released_version_never_labels_changed_sources(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            origin, root = Path(tmp) / "origin.git", Path(tmp) / "work"
+            run = lambda *a, cwd=root: subprocess.run(a, cwd=cwd, check=True, capture_output=True)
+            run("git", "init", "-q", "--bare", str(origin), cwd=tmp)
+            run("git", "init", "-q", str(root), cwd=tmp)
+            run("git", "remote", "add", "origin", str(origin))
+            (root / "mod/src/main").mkdir(parents=True)
+            src, props = root / "mod/src/main/A.java", root / "mod/gradle.properties"
+            def commit(version, code, tag=None):
+                props.write_text(f"mod_version={version}\n")
+                src.write_text(code)
+                run("git", "add", "-A")
+                run("git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", version)
+                if tag:
+                    run("git", "tag", tag)
+                run("git", "push", "-q", "origin", "HEAD:refs/heads/main", "--tags")
+            commit("3.14.0", "a", tag="v3.14.0")
+            release_checks.version_label(root)              # the release itself
+            commit("3.14.0", "b")
+            with self.assertRaisesRegex(ValueError, "next X.Y.Z-dev"):
+                release_checks.version_label(root)          # changed sources under the released label
+            commit("3.14.1-dev", "b")
+            release_checks.version_label(root)
+            commit("3.14.1", "c")
+            release_checks.version_label(root)              # a release not tagged yet
+
     def test_release_inherits_every_aggregate_dependency(self):
         workflow = (ROOT / ".github/workflows/build.yml").read_text().split("\njobs:\n", 1)[1]
         jobs = dict(re.findall(r"^  (\w+):\n(.*?)(?=^  \w+:\n|\Z)", workflow, re.M | re.S))
