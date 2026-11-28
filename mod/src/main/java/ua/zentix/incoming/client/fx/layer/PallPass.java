@@ -184,7 +184,16 @@ public final class PallPass {
          * cell's evaluation), the evaluation every {@code volume}-th frame.
          */
         double volumeCost() {
-            return VOLUME_KEEP + (1 - VOLUME_KEEP) / volume;
+            double cells = volume >= 4 ? 0.5625 : 1; // volumeTile: cells a third wider on the floor rungs
+            return cells * (VOLUME_KEEP + (1 - VOLUME_KEEP) / volume);
+        }
+
+        /**
+         * Near volume cell width on this rung for the setting's {@code base}: the floor rungs (a quarter of the slices a frame)
+         * take cells a third wider (MEDIUM 12 → 16 px: (12/16)² of the cells; the cell's look is LOW's)
+         */
+        int volumeTile(int base) {
+            return volume >= 4 ? Math.round(base * 4f / 3f) : base;
         }
 
         /** Log form: {@code 1/2 × 28 steps}, with {@code , rays 1/4 per frame} when interleaved. */
@@ -230,7 +239,8 @@ public final class PallPass {
     // 8 fewer a rung.
     private static Step rung(int index, int raySteps, int interleave, int volume) {
         int steps = index <= 2 ? 128 - index * (128 - 104) / 2 : index <= 8 ? 104 - Math.round((index - 2) * (104 - 96) / 6f) : 96 - 8 * (index - 8);
-        int divisor = index < 2 ? 4 : index <= 5 ? 5 : 6;
+        // (the last rung marches the dust at a seventh: 2.83 → 2.26 ms at Artem's Zearth scene, +165 s held)
+        int divisor = index < 2 ? 4 : index <= 5 ? 5 : index <= 9 ? 6 : 7;
         return new Step(2, raySteps, interleave, divisor, steps, volume);
     }
 
@@ -890,7 +900,8 @@ public final class PallPass {
         int w = FxViews.width(mc.getMainRenderTarget().width), h = FxViews.height(mc.getMainRenderTarget().height);
         if (FxViews.secondary()) f.quality = Quality.LOW;
         Step step = LADDER[DETAIL.level];
-        if (!ensure(w, h, step.factor, step.interleave) || !volume(w, h, f.quality.tile)) return false;
+        int tile = step.volumeTile(f.quality.tile);
+        if (!ensure(w, h, step.factor, step.interleave) || !volume(w, h, tile)) return false;
         if (warming) {
             prepared.start(w, h, step);
             WARMUP.dustWall.active = wallEnabled && DustWallPass.prepare(DETAIL) && prepared.wallStage();
@@ -1063,7 +1074,7 @@ public final class PallPass {
             m.safeGetUniform("SmokeWind").set(f.smokeWind.x, f.smokeWind.y, f.smokeWind.z, f.smokeWind.w);
             m.safeGetUniform("SmokeBalls").set(f.smokeBalls);
             m.safeGetUniform("SmokeBallLight").set(f.smokeBallLight);
-            m.safeGetUniform("PallFroxel").set(f.quality.tile, VOLUME_NEAR, VOLUME_FAR, 0f);
+            m.safeGetUniform("PallFroxel").set(tile, VOLUME_NEAR, VOLUME_FAR, 0f);
             m.safeGetUniform("PallRayDiag").set((float) DustWallDiag.rays);
             if (submits(m, warming)) {
                 OpenAir.bind(m, open, warming);
@@ -1074,7 +1085,7 @@ public final class PallPass {
                 // moves every frame
                 RenderSystem.setShaderTexture(0, VOLUME[volumeLatest]);
                 m.safeGetUniform("PallFrame").set((float) (frame % 4096), step.steps, factor, f.eyeDust.x);
-                m.safeGetUniform("PallFroxel").set(f.quality.tile, VOLUME_NEAR, VOLUME_FAR, warming ? 1f : (float) step.volume());
+                m.safeGetUniform("PallFroxel").set(tile, VOLUME_NEAR, VOLUME_FAR, warming ? 1f : (float) step.volume());
                 m.safeGetUniform("PallFroxelFrame").set(w, h, warming ? VOLUME_CURRENT : volumeShare(step.volume()), volumePast ? 1f : 0f);
                 m.safeGetUniform("PrevViewProj").set(PREVIOUS);
                 m.safeGetUniform("PallReproject").set(dx, dy, dz, volumePast ? 1f : 0f);
@@ -1091,7 +1102,7 @@ public final class PallPass {
                 fs.safeGetUniform("PallAir").set(f.air.x, f.air.y, f.air.z, f.air.w);
                 fs.safeGetUniform("PallAirSky").set(f.airSky.x, f.airSky.y, f.airSky.z);
                 fs.safeGetUniform("PallAirFog").set(f.airFog.x, f.airFog.y, f.airFog.z, f.airFog.w);
-                fs.safeGetUniform("PallFroxel").set(f.quality.tile, VOLUME_NEAR, VOLUME_FAR, 0f);
+                fs.safeGetUniform("PallFroxel").set(tile, VOLUME_NEAR, VOLUME_FAR, 0f);
                 fs.safeGetUniform("PallFroxelFrame").set(w, h, VOLUME_CURRENT, 0f);
                 // the blocks' sums, then each cell from the blocks in front of it and its own block's slices (one draw while
                 // warming: the staged warm-up compiles the program once on the sums' target)
@@ -1142,7 +1153,7 @@ public final class PallPass {
             RenderSystem.setShaderTexture(1, scene);
             RenderSystem.setShaderTexture(2, VOLUME[2]);
             mx.safeGetUniform("PallFrame").set(0f, 0f, factor, 0f);
-            mx.safeGetUniform("PallFroxel").set(f.quality.tile, VOLUME_NEAR, VOLUME_FAR, 0f);
+            mx.safeGetUniform("PallFroxel").set(tile, VOLUME_NEAR, VOLUME_FAR, 0f);
             quad(mx, false, warming);
         }
         stamp(timing, 5);
@@ -1179,7 +1190,7 @@ public final class PallPass {
         c.safeGetUniform("DwDiv").set(f.dustWall.active ? (float) DustWallPass.divisor() : 0f);
         c.safeGetUniform("DwHazeOnly").set(f.dustWall.active && DustWallPass.hazeOnly ? 1f : 0f);
         c.safeGetUniform("PallDiag").set((float) DustWallDiag.composite);
-        c.safeGetUniform("PallFroxel").set(f.quality.tile, VOLUME_NEAR, VOLUME_FAR, 0f);
+        c.safeGetUniform("PallFroxel").set(tile, VOLUME_NEAR, VOLUME_FAR, 0f);
         c.safeGetUniform("PallLamps").set(lamps ? 1f : 0f);
         c.safeGetUniform("InvViewProj").set(INVERSE);
         c.safeGetUniform("PallForward").set(FORWARD.x, FORWARD.y, FORWARD.z);
