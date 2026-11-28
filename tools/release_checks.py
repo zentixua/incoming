@@ -41,7 +41,8 @@ def check_jar(path, version=None):
                 raise ValueError(f"Missing jar resource: {name}")
         metadata = tomllib.loads(jar.read("META-INF/neoforge.mods.toml").decode())
         mod = next(mod for mod in metadata["mods"] if mod["modId"] == "incoming")
-        if version and mod["version"] != version:
+        # A dev or test build carries its commit as build metadata (build.gradle): X.Y.Z-dev+<sha>
+        if version and mod["version"] != version and not mod["version"].startswith(version + "+"):
             raise ValueError(f"Jar version {mod['version']} does not match {version}")
         if metadata["license"] != "GPL-3.0-only":
             raise ValueError("Unexpected mod license")
@@ -80,10 +81,82 @@ def git(*args, root=ROOT):
     return subprocess.check_output(["git", "-C", str(root), *args], text=True).strip()
 
 
+# Commit status a release candidate gets from the scene bench when it holds the performance target
+# (tools/stand/stand.py release --post; tools/stand/README.md, "Performance target")
+TARGET_STATUS = "Цель производительности"
+# Commits back from HEAD searched for a measured one with the same mod/ tree (a notes-only commit on top of it)
+TARGET_DEPTH = 30
+
+
+def target_status(sha, repo):
+    """Latest state of the performance-target status on a commit (None: never posted)."""
+    out = subprocess.check_output(["gh", "api", f"repos/{repo}/commits/{sha}/statuses", "--jq",
+                                   f'[.[] | select(.context == "{TARGET_STATUS}")][0].state // ""'], text=True).strip()
+    return out or None
+
+
+def pr_commits(sha, repo):
+    """Commits of the pull requests that brought a commit into its branch, newest first: a squash merge is a new commit
+whose measured PR head is not its ancestor."""
+    out = []
+    for n in subprocess.check_output(["gh", "api", f"repos/{repo}/commits/{sha}/pulls", "--jq", ".[].number"],
+                                     text=True).split():
+        shas = subprocess.check_output(["gh", "api", "--paginate", f"repos/{repo}/pulls/{n}/commits", "--jq", ".[].sha"],
+                                       text=True).split()
+        out += reversed(shas)
+    return out
+
+
+def mod_tree(sha, repo):
+    """mod/ tree of a commit on GitHub (a PR commit is not in the shallow checkout)."""
+    root = subprocess.check_output(["gh", "api", f"repos/{repo}/commits/{sha}", "--jq", ".commit.tree.sha"], text=True).strip()
+    return subprocess.check_output(["gh", "api", f"repos/{repo}/git/trees/{root}", "--jq",
+                                    '.tree[] | select(.path == "mod") | .sha'], text=True).strip() or None
+
+
+def performance_target(root=ROOT, repo=None, status=target_status, prs=pr_commits, tree_of=mod_tree):
+    """The jar being released held the performance target: a commit whose mod/ tree (the jar's sources, version
+included) equals HEAD's carries a successful "Цель производительности" status. Candidates, newest first: HEAD's
+first-parent commits while their mod/ tree is HEAD's (a notes-only commit on top of the measured one), each followed
+by the commits of the pull request that brought it (a squash merge: the measured PR head is not an ancestor). The
+newest result decides: a failure on a newer candidate wins; a measured older tree does not count."""
+    repo = repo or os.environ.get("GITHUB_REPOSITORY", "zentixua/incoming")
+    head = git("rev-parse", "HEAD", root=root)
+    # Deepen only the released commit's history: a bare remote fetch would bring every branch of origin
+    subprocess.run(["git", "-C", str(root), "fetch", "--no-tags", f"--deepen={TARGET_DEPTH}", "origin", head],
+                   check=False, capture_output=True)
+    tree = git("rev-parse", "HEAD:mod", root=root)
+    seen = set()
+
+    def candidates():
+        for sha in git("rev-list", "--first-parent", f"--max-count={TARGET_DEPTH}", "HEAD", root=root).split():
+            if git("rev-parse", f"{sha}:mod", root=root) != tree:
+                return
+            yield sha
+            for c in prs(sha, repo):
+                if c not in seen and tree_of(c, repo) == tree:
+                    yield c
+
+    for sha in candidates():
+        if sha in seen:
+            continue
+        seen.add(sha)
+        state = status(sha, repo)
+        if state == "success":
+            return sha
+        if state:
+            raise ValueError(f"Performance target {state} on {sha[:12]}: this jar must not ship "
+                             "(tools/stand/README.md, \"Performance target\")")
+    raise ValueError("No performance target result for this jar: run tools/stand/stand.py release ci:<SHA> --post on the "
+                     "release commit before releasing (tools/stand/README.md, \"Performance target\")")
+
+
 def release_preflight(root=ROOT):
     version = properties(root)["mod_version"]
     if not valid_version(version):
         raise ValueError(f"mod_version is not SemVer: {version}")
+    if SEMVER.fullmatch(version)["pre"]:
+        raise ValueError(f"mod_version {version} is a test build (pre-release label): a release is X.Y.Z")
     notes = root / f"docs/releases/{version}.md"
     text = notes.read_text()
     if not re.search(r"[A-Za-z]{3}", text) or not re.search(r"[А-Яа-яЁё]", text):
@@ -91,22 +164,27 @@ def release_preflight(root=ROOT):
     tags = git("ls-remote", "--tags", "origin", f"refs/tags/v{version}", root=root)
     if tags:
         raise ValueError(f"Release tag v{version} already exists; choose a new mod_version")
-    previous = subprocess.check_output(["gh", "release", "view", "--json", "tagName", "--jq", ".tagName"],
-                                       cwd=root, text=True).strip()
-    subprocess.run(["git", "-C", str(root), "fetch", "--no-tags", "--depth=1", "origin",
-                    f"refs/tags/{previous}"], check=True)
-    protocol_path = "mod/src/main/java/ua/zentix/incoming/net/IncomingNetwork.java"
-    old = git("show", f"FETCH_HEAD:{protocol_path}", root=root)
-    current = (root / protocol_path).read_text()
-    pattern = r'PROTOCOL\s*=\s*"([^"]+)"'
-    old_protocol, protocol = (re.search(pattern, text).group(1) for text in (old, current))
-    changed = git("diff", "FETCH_HEAD", "HEAD", "--", "mod/src/main/java",
-                  "mod/src/main/resources/assets/incoming/lang", root=root)
-    # Conservative: changes to Java or language resources need an explicit protocol decision before release.
-    if changed and old_protocol == protocol:
-        raise ValueError(f"Java or language resources changed since {previous}, but protocol is still {protocol}; "
-                         "bump it for behavior/language changes before releasing")
-    print(f"Release preflight: PASS (v{version}, protocol {protocol}, previous {previous})")
+    measured = performance_target(root)
+    print(f"Release preflight: PASS (v{version}, performance target on {measured[:12]})")
+
+
+def version_label(root=ROOT):
+    """Between releases main carries X.Y.Z-dev: a plain X.Y.Z whose tag exists names that release only while the mod's
+    sources equal it, or a later build would join as the release (NeoForge compares versions as strings)."""
+    version = properties(root)["mod_version"]
+    if SEMVER.fullmatch(version) and SEMVER.fullmatch(version)["pre"]:
+        print(f"Version label: PASS ({version}, a dev or test build)")
+        return
+    if not git("ls-remote", "--tags", "origin", f"refs/tags/v{version}", root=root):
+        print(f"Version label: PASS ({version}, not released yet)")
+        return
+    subprocess.run(["git", "-C", str(root), "fetch", "--no-tags", "--depth=1", "origin", f"refs/tags/v{version}"],
+                   check=True, capture_output=True)
+    changed = git("diff", "--name-only", "FETCH_HEAD", "HEAD", "--", "mod/src/main", root=root)
+    if changed:
+        raise ValueError(f"mod_version={version} is released (v{version}), but the mod's sources changed since: move "
+                         f"mod_version to the next X.Y.Z-dev ({len(changed.splitlines())} files differ)")
+    print(f"Version label: PASS ({version} is the release v{version})")
 
 
 def main():
@@ -118,6 +196,7 @@ def main():
     config = sub.add_parser("stores")
     config.add_argument("step", choices=("draft", "submit", "release"))
     sub.add_parser("preflight")
+    sub.add_parser("version-label")
     args = parser.parse_args()
     if args.command == "jar":
         check_jar(args.path, args.version)
@@ -133,6 +212,8 @@ def main():
             if os.environ.get("GITHUB_STEP_SUMMARY"):
                 with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as output:
                     output.write(f"\n**Warning:** {warning}\n")
+    elif args.command == "version-label":
+        version_label()
     else:
         release_preflight()
 

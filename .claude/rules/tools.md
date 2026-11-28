@@ -95,10 +95,14 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
     pall_single_gl.py                    ← compares the general and single-burst ray in six llvmpipe scenes, including
                                            haze, soot and a populated cap with a missing-body negative control. Run by dust_wall_gl.py.
     dust_wall_split_probe.py             ← the march's two intervals against the readers' prefix on analytic media: a reader in
-                                           thin haze in front of a dense wall, with and without a clear gap (the spires),
-                                           with the gap-only split as control. Run by dust_wall_gl.py.
+                                           thin haze in front of a dense wall, with and without a clear gap; knot sweep and bias
+                                           probes (dust_wall_knot_*_probe.py) beside it, the gap-only split as control. Run by dust_wall_gl.py.
     pall_froxel_sum_gl.py                ← the near volume's sums in two draws (blocks, then cells) against one draw over every
                                            slice in front, random medium on Mesa. Run by dust_wall_gl.py.
+    heat_shimmer_gl.py [--checkout D]    ← fx_heat on llvmpipe with a frame copy of pixel coordinates (output = exact shift):
+                                           two frames 1/30 s apart, a still camera; small fires, the 100-strike bench's
+                                           crater fires and a firestorm map with no fire near the camera; exit 1 if a pixel
+                                           outside a source's own hot air moves > 0.06 px. CI runs it in “Компилятор AMD”
     dust_wall_ray_cost.py <checkout> [readbacks.npz] ← llvmpipe timings and optional RGBA32F readbacks for the pall ray pass
     nested_kwin.sh                       ← nested KWin for the client: no window and no host sound, its own D-Bus bus without starting services
                                            (nested_kwin_bus.conf) and XDG directories; takes the GPU lease and the client lock
@@ -143,7 +147,8 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
                                            the lease) also counts as busy; running work extends it, without it expires in 10 min; Artem's game
                                            is artem_playing (java in his instance's folder or in the Prism group); --wait:
                                            an honest queue (FIFO): a free GPU goes to the first waiter; a holder past its turn (INCOMING_GPU_TURN, 30 min) with a waiter queues its new takes and yields after INCOMING_GPU_YIELD (90 s) without work; status: who holds it and
-                                           who waits; at most INCOMING_GPU_QUEUE_MAX (2) other sessions wait, a newcomer beyond is refused (75);
+                                           who waits; at most INCOMING_GPU_QUEUE_MAX (2) other sessions wait, a newcomer beyond is refused (75): a driver
+                                           retries a refused --wait job and watches the client job itself, never only its server (28.11: three takes sat for hours);
                                            a nested KWin on a wayland-incoming-soft-… socket is a CPU session, not a GPU client;
                                            shared slots (gpu_slot_take, INCOMING_GPU_SLOTS 3, `$LEASE.slot<N>` locks plus a shared hold of the
                                            client lock, so any exclusive client, also an older script's, is refused by the kernel): vanilla
@@ -163,11 +168,13 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
                                            a run's validity: check.py on the log (code 1); test: test_check.py (CI `Шлагбаум`)
     stand/                               ← scene bench (README.md there): a mod wrapper without dependency on Incoming (its own project
                                            MDG) plays scenes.json in a flat world: real strikes of 1, 16, 40, 100 Shaheds,
-                                           accumulation, launches nearby; CPU and GPU frame time by stage, server tick,
-                                           frames; run.sh <name> <jar> [--against <jar>] — runs by pack (Sodium,
+                                           accumulation, launches nearby, a 300 kt nuke and two seen from inside the dust;
+                                           CPU and GPU frame time by stage, hitches, server tick, frames; run.sh <name> <jar> [--against <jar>] — runs by pack (Sodium,
                                            Iris; without a pack, Complementary, Photon by the build's sha512); with --against, a pair
                                            A1, B, A2 in one session; stand.py pr <PR> [--post] — PR against main: the pair's verdict,
-                                           the `Стенд сцен` status and a comment; report.py — tables, frame sheets; gate
+                                           the `Стенд сцен` status and a comment; stand.py release ci:<SHA> --post — the
+                                           performance target (target.json, target.py) on a release candidate, status
+                                           `Цель производительности`, which the release preflight requires; report.py — tables, frame sheets; gate
                                            gate.py, test test_gate.py (CI)
     pr_ci.sh <PR>                        ← wait for a PR's `Итог` check in one command (in the background); a task that hangs as “running” is judged by its
                                            completedAt: 0 is green, 1 is failed (the tasks and the log tail), 3 is a conflict with the base
@@ -188,6 +195,8 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
                                            visibility through the player's eyes or set cameras, ground measurements at explosions) and replaydb.py —
                                            a DuckDB database with queries for video plans (launches, flybys, ground strikes); filming plans of
                                            Flashback video with a check of every frame (-Dreplayscan.film); README.md there
+    replay_payloads.py <replay.zip>      ← bytes of a Flashback replay by action and by mod payload (--seconds: per recorded
+                                           second): what a recording keeps and who sends it
     clips/                               ← short clips from replay data: moments.py (candidates), plan.py (filming plans),
                                            edit.py (editing, captions, flash check by frames); README.md there
     guide_images.sh [frames]             ← guide pictures docs/guide/img from the frames of `client_scenario.sh guide`: recipes
@@ -247,18 +256,23 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
   `docs/media`, `docs/guide`, README, `.github/scripts`, `publish.yml`) only their check `test_store*.py`; `mod/`, CI and
   unknown paths get the full check, and a manual run (release) always runs everything. The mod's checks and changes to
   `tools/sandbox.sh`, `tools/soft_gl.sh` or `tools/gpu_lease.sh` also start the sandbox client (“Песочница”, `sandbox.sh check`). Shader changes (and
-  `amd_shader_check.py`, its test and budget) also run “Компилятор AMD”. The jar is the artifact
+  `amd_shader_check.py`, its test and budget, `heat_shimmer_gl.py`) also run “Компилятор AMD” (the AMD budget and
+  `heat_shimmer_gl.py`). The jar is the artifact
   `incoming-jar`.
 - A push to `main` and a release do not recheck a tree that already fully passed a successful run of this repository
   (a PR merged without `main` moving gives the same tree): `Что изменилось` finds the tag `tested-tree-<tree>`
   (`tools/ci_reuse.py`), and the job “Сборка из проверенного прогона” takes the jar from there. If `main` moved, the full
   check runs.
 - Release (a public step: AGENTS.md): bump `mod_version`, write `docs/releases/<version>.md` (in English;
-  no HTML comments, one line per paragraph, the compatibility line first), merge into `main` and run `build`
+  no HTML comments, one line per paragraph, the compatibility line first), run `tools/stand/stand.py release ci:<SHA>
+  --post` on that commit's CI jar (its branch up to date with `main`; the preflight refuses a jar without a passed performance target), merge into `main` and run `build`
   manually on `main` with `release=true`: after all checks, the workflow releases `v<version>` with the jar (friends take it
   from there), and `publish` then uploads the same jar to Modrinth and CurseForge by itself (step `release`; a manual
   `publish release` re-sends a version and skips stores that already have the jar). If `main` has moved on from the commit checked in the game, a branch `claude/release-…` from that commit with only
   the notes, and the run on it. After the release, the open-skies-friends build takes the jar by itself (its `update` workflow
   runs there every 3 hours; to run it at once, start it manually on `main`), checks it and releases it; players with
-  auto-update get it on their next launch. Create, Sable and Aeronautics are pinned in the pack: a new version of them is a PR in
+  auto-update get it on their next launch. Then a PR moves `mod_version` on `main` to the next `X.Y.Z-dev`; a test build
+  for players or a server is cut with `X.Y.Z-rc.N` (the next N for every rebuild; the preflight refuses a pre-release
+  label). CI step `Version label` (`release_checks.py version-label`) fails while a released `X.Y.Z` labels changed
+  mod sources. Create, Sable and Aeronautics are pinned in the pack: a new version of them is a PR in
   open-skies-friends together with the pins here (`gradle.properties`, `tools/fetch_runtime_mods.py`).

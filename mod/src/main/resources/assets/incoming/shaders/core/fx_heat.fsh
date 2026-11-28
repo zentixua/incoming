@@ -16,6 +16,10 @@
 //   Gas is a column along its axis (fire/ball upward, nozzle along jet); radius grows along axis, temperature excess
 //   and speed fall as 1/x beyond their reference positions; eddy pattern uses noise octaves shrinking threefold from ℓ
 //   while larger than the resolved spot, carried by gas (two layers half a cycle apart, switching at zero weight).
+// - Firestorm: hot air stands only above the cells that burn (stormShift): along the ray through the hot layer, each step
+//   reads the fire map's burning share under it and takes the Heskestad plume of a source of that share at its height; the
+//   plumes cover their share of the ground (radius² / spacing²), and the variances of the steps add up. Air above cells
+//   that do not burn is still.
 // - Nuclear shock: post-front air compressed (Rankine–Hugoniot), n − 1 ∝ density; a ray crossing the front sphere bends
 //   toward center by the extra-path derivative (thin shell: Dawson function, nuclear/model/ShockOptics, checked by
 //   ShockOpticsGlslTest), averaged over pixel width at intersection. Near tangency, pixels; away from it, nothing:
@@ -68,6 +72,13 @@ uniform vec4 HeatFrame;
 uniform vec4 HeatShadow;
 // largest shift, pixels: the pass runs and copies the frame only around its sources (HeatArea, margin SHIFT_REACH)
 uniform float HeatReach;
+// firestorm fields (HeatPass.Frame.storm), slots 0 and 1: column k — eye-relative map centre on the ground (x, ground y, z),
+// map half-side (w; 0 — absent); column 2 + k — map cell, source spacing, top of the hot air above the ground, fire-model trust
+uniform mat4 HeatStorm;
+// slot fire maps (FireStorm): burning share of the cell's area (r) and its square (g), mip levels — their means over clusters of
+// cells; zero beyond the map
+uniform sampler2D Sampler3;
+uniform sampler2D Sampler4;
 
 const float CROSS = 0.15;
 // haze law — HeatPass constants copied (checked by HazeGlslTest)
@@ -80,6 +91,27 @@ const float HAZE_EYE_S = 0.05;
 const float HAZE_SWIRL = 0.3;
 const float HAZE_CYCLE = 2.0;
 const float HAZE_CONE_FLAT = 1e-6;
+const float HAZE_EDDY = 0.2;
+const float HAZE_AMP = 1.108e-4;
+// firestorm plume law — FirePlume copied (checked by HazeGlslTest): Heskestad excess and axis speed coefficients, a fire
+// block's convective heat, W, flame excess cap, K; plume half-width per metre of height (HeatPass.PLUME_WIDTH)
+const float STORM_EXCESS = 0.244459;
+const float STORM_SPEED = 0.1028045;
+const float STORM_BLOCK_WATTS = 122500.0;
+const float STORM_FLAME_EXCESS = 784.2638;
+const float STORM_WIDTH = 0.12;
+const float STORM_PI = 3.14159265;
+// steps along the ray through the hot layer: from STORM_NEAR blocks each STORM_GROWTH times the last, never longer than
+// STORM_REACH map cells; at most STORM_STEPS per field (in-layer path 6.4 km with 32-block cells, 18 km with 90; ⚠ cost
+// limit: farther fire does not shimmer). A step reads the map in STORM_TAPS places along
+// itself, each as wide as its share of the step: fire stays within a cell of the ray
+const int STORM_STEPS = 32;
+const int STORM_TAPS = 4;
+const float STORM_NEAR = 1.0;
+const float STORM_GROWTH = 2.5;
+const float STORM_REACH = 8.0;
+// a footprint whose share varies less than this (variance share of mean(f²)) is even: its wide read stands for its taps
+const float STORM_EVEN = 0.01;
 // front shift below this pixel fraction is invisible: omitted (HeatPass.SHIFT_MIN)
 const float FRONT_SHIFT_MIN = 0.05;
 // presentation: conventional front's weak ripple amplified, summed shift capped at three pixels, including zoom.
@@ -112,6 +144,30 @@ float heatNoise(vec3 p) {
 float hazeDn(float excess, float amp) {
     float t0 = HAZE_T_AIR / (HAZE_T_AIR + excess);
     return amp * t0 * (1.0 - t0);
+}
+
+// Firestorm source of burning share f (fire blocks f·spacing²): cube root of its convective heat, W^(1/3); at height z above
+// the ground (inv = z^(−1/3), z at least 0.1 m) the Heskestad axis excess, K (FirePlume.excess) and axis gas speed, m/s
+// (FirePlume.axisSpeed); the plume radius (source radius or STORM_WIDTH·z, as HeatPass.Frame.plume) and the share of the
+// ground a source's plume of radius r covers
+float stormHeat(float f, float spacing) {
+    return pow(f * spacing * spacing * STORM_BLOCK_WATTS, 1.0 / 3.0);
+}
+
+float stormExcess(float heat, float inv) {
+    return min(STORM_EXCESS * heat * heat * inv * inv * inv * inv * inv, STORM_FLAME_EXCESS);
+}
+
+float stormSpeed(float heat, float inv) {
+    return STORM_SPEED * heat * inv;
+}
+
+float stormRadius(float f, float spacing, float z) {
+    return max(sqrt(f * spacing * spacing / STORM_PI), STORM_WIDTH * z);
+}
+
+float stormCover(float r, float spacing) {
+    return min(1.0, STORM_PI * r * r / (spacing * spacing));
 }
 
 // Ray angle of arrival (axis standard deviation), rad: path len in gas with fluctuation dn, eddies to eddy, spot aperture (HeatPass.hazeAngle)
@@ -197,6 +253,87 @@ vec2 hazeNoise(vec3 p, vec3 axis, float eddy, float travel, float cycle, float a
     return sum / sqrt(norm);
 }
 
+// Field k's fire map at uv, mip level lod: mean burning share and mean squared share there
+vec2 stormRead(int k, vec2 uv, float lod) {
+    if (k == 0) return textureLod(Sampler3, uv, lod).rg;
+    return textureLod(Sampler4, uv, lod).rg;
+}
+
+// Image shift behind the firestorms' hot air, pixels: dir ray to world (dist), res resolved angle, wa/wb pattern layer weights.
+// The ray's part inside each field's hot layer is cut into steps (STORM_STEPS); each reads the burning cells under itself
+// (STORM_TAPS reads along it, so fire beside the ray stays out) and adds
+// the angle variance of its path through their plumes (path × burning part × cover) at their share's excess, eddies (EDDY of the plume radius) and
+// gas speed at its height; the eddy pattern is read once, at the variance-weighted point of both fields. No burning cell
+// under the ray — no shift. ⚠ Heights are above ground zero's ground, not each cell's own.
+vec2 stormShift(vec3 dir, float dist, float res, float wa, float wb) {
+    if (HeatStorm[0].w <= 0.0 && HeatStorm[1].w <= 0.0) return vec2(0.0);
+    float sum = 0.0, at = 0.0, eddySum = 0.0, speedSum = 0.0;
+    // an axis ray: a tiny component keeps the plane distances finite
+    vec3 safe = dir + vec3(equal(dir, vec3(0.0))) * 1e-9;
+    float from = 0.0, t1 = 0.0;
+    // one loop over both fields' steps, its bound from a uniform (HeatFrame.w is 1 here): compilers keep it a loop instead of
+    // unrolling 2 × STORM_STEPS bodies (AMD code size, tools/amd_shader_check.py)
+    int steps = int(HeatFrame.w) * 2 * STORM_STEPS;
+    for (int j = 0; j < steps; j++) {
+        int k = j / STORM_STEPS, i = j - k * STORM_STEPS;
+        vec4 m = HeatStorm[k];
+        vec4 s = HeatStorm[2 + k];
+        if (i == 0) {
+            // the ray inside the slab ground..top and the map square
+            vec3 lo = (vec3(m.x - m.w, m.y, m.z - m.w)) / safe, hi = (vec3(m.x + m.w, m.y + s.z, m.z + m.w)) / safe;
+            vec3 near3 = min(lo, hi), far3 = max(lo, hi);
+            from = max(0.0, max(near3.x, max(near3.y, near3.z)));
+            t1 = min(dist, min(far3.x, min(far3.y, far3.z)));
+        }
+        // the field is absent or the ray is through it: on to the next field
+        if (m.w <= 0.0 || from >= t1) {
+            if (k == 1) break;
+            j = STORM_STEPS - 1;
+            continue;
+        }
+        float to = min(t1, max(STORM_NEAR, min(from * STORM_GROWTH, from + STORM_REACH * s.x)));
+        float len = to - from, mid = 0.5 * (from + to), start = from;
+        from = to;
+        vec3 p = dir * mid;
+        // the step's length in map cells; one read as wide as the step finds whether any fire is near it at all, and where
+        // the fire there is even (mean(f²) = mean(f)²) it is what reads along the step give
+        float cells = len * length(dir.xz) / s.x;
+        vec2 read = stormRead(k, (p.xz - m.xz) / (2.0 * m.w) + 0.5, log2(max(cells, 1.0)));
+        if (read.x * s.w <= 1e-5) continue;
+        // the footprint's mean share and mean squared share, read along the step: its burning cells burn at share
+        // mean(f²)/mean(f) and take mean(f)²/mean(f²) of the path (a plume law of the mean share would cool a far district
+        // into nothing)
+        if (read.y - read.x * read.x > STORM_EVEN * read.y) {
+            float lod = log2(max(cells / float(STORM_TAPS), 1.0));
+            read = vec2(0.0);
+            for (int q = 0; q < STORM_TAPS; q++) {
+                vec3 tap = dir * (start + len * (float(q) + 0.5) / float(STORM_TAPS));
+                read += stormRead(k, (tap.xz - m.xz) / (2.0 * m.w) + 0.5, lod);
+            }
+            read /= float(STORM_TAPS);
+        }
+        if (read.x * s.w <= 1e-5 || read.y <= 0.0) continue;
+        float f = read.y / read.x * s.w, part = min(1.0, read.x * read.x / read.y);
+        float z = p.y - m.y, heat = stormHeat(f, s.y), inv = pow(max(z, 0.1), -1.0 / 3.0);
+        float excess = stormExcess(heat, inv), speed = stormSpeed(heat, inv), r = stormRadius(f, s.y, z), eddy = HAZE_EDDY * r;
+        // ⚠ shape: the hot air fades out between twice the cutoff excess and the cutoff, not at a step
+        float angle = smoothstep(HAZE_COOL, 2.0 * HAZE_COOL, excess) * hazeAngle(hazeDn(excess, HAZE_AMP), len * part * stormCover(r, s.y), eddy,
+                max(HAZE_PUPIL, res * mid)) * hazeSeen(eddy, speed) * (1.0 - mid / max(dist, mid + 1e-3)) / res;
+        float v = angle * angle;
+        sum += v;
+        at += v * mid;
+        eddySum += v * eddy;
+        speedSum += v * speed;
+    }
+    // below one hundredth of a pixel, skip noise (cost)
+    if (sum < 1e-4) return vec2(0.0);
+    float mid = at / sum, eddy = eddySum / sum, speed = speedSum / sum, aperture = max(HAZE_PUPIL, res * mid);
+    vec3 p = dir * mid, up = vec3(0.0, 1.0, 0.0);
+    vec2 n = wa * hazeNoise(p, up, eddy, speed * HeatClock.x * HAZE_CYCLE, HeatClock.y, aperture)
+            + wb * hazeNoise(p, up, eddy, speed * HeatClock.z * HAZE_CYCLE, HeatClock.w, aperture);
+    return sqrt(sum) / (0.45 * sqrt(wa * wa + wb * wb)) * n;
+}
+
 // Image shift behind hot gas, pixels: dir ray to world (dist) within column i (frustum along axis from base through
 // length), strength hazeAngle at segment midpoint, direction from local eddy pattern
 vec2 heatShift(vec3 dir, float dist) {
@@ -253,7 +390,7 @@ vec2 heatShift(vec3 dir, float dist) {
         // noise standard deviation ~0.45 per axis; two-layer mixture divided by √(wa² + wb²)
         shift += k / (0.45 * sqrt(wa * wa + wb * wb)) * n;
     }
-    return shift;
+    return shift + stormShift(dir, dist, res, wa, wb);
 }
 
 // Dawson function F(x) = e^(−x²)·∫₀ˣ e^(t²) dt (ShockOptics.dawson)

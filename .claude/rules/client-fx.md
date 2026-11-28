@@ -100,15 +100,13 @@ paths:
   (`FogRenderer`: red and green × 0.5, blue × 0.6), so do not mix distant haze with its color.
 - The layer's GPU cost is measured by the probe `fx/layer/LayerTimes` (the `FxLayer.describeTiming` line, F3 on the
   right; it runs while the line is read: F3, the line over the last 5 s, the scene bench, `always()` for scenarios and
-  the sandbox). Without it there are no marks, nor `GpuTimer`. Marks sit at pass boundaries (`LayerTimes.Pass`:
+  the sandbox). Without it: no marks, no `GpuTimer`. Marks sit at pass boundaries (`LayerTimes.Pass`:
   atlas, depth, water, pall with smoke, heat, probes, quads, glow): every frame, read 2–3 frames later. A mark between
-  adjacent passes “leaks” (the previous pass's tail lands in the next), so on request (F3 or
-  `-Dincoming.fx.drain=true`; scenarios and the bench run without it: the drain is a 20–28 ms hitch every 2 s) every 2 s
-  a drain frame runs: `glFinish` before each mark, the passes are exact, and the quads are split again by part
-  (`FxQuads.Part`: puffs, veil, ribbons, fire, glare, particles, debris trails, other), each part with its own sort
-  segments in one `glMultiDrawElements`, with time and pixels (GL_SAMPLES_PASSED) measured separately. The frame is
-  copied before the parts and restored after. A quad's part is set by its writer (`FxQuads.part`, `LayerPartsTest`). New
-  drawings get their own part, not “other”. With half-resolution smoke (`HalfPass`) each part draws as the frame drew
+  adjacent passes “leaks” (the previous pass's tail lands in the next), so only with `-Dincoming.fx.drain=true`
+  (never F3: a drain frame stalls the screen up to 150 ms; `LayerTimesTest.f3NeverDrains`) every 2 s a drain frame
+  runs: `glFinish` before each mark, and the quads split by part (`FxQuads.Part`), each in one `glMultiDrawElements`
+  with time and pixels (GL_SAMPLES_PASSED); the frame is copied before the parts and restored after. A quad's part is
+  set by its writer (`FxQuads.part`, `LayerPartsTest`); new drawings get their own part, not “other”. With half-resolution smoke (`HalfPass`) each part draws as the frame drew
   it: its quads behind their tiles' cuts in the frame, the rest into the target and laid; target samples count four
   frame pixels in the part's screens.
 - AMD's Windows driver compiles each program (glc) in the game, unseen by `GpuWatch`; the nuclear volume programs
@@ -444,27 +442,27 @@ paths:
   `Fragments` counts live pieces itself (its own list of live ones: a piece the engine has not ticked for over 2 ticks
   is gone). The limit is 1200 at `Particles: All`. When there is no room, a new piece nearer the camera evicts the
   farthest one: the wave travels toward the camera, so near slots come last; otherwise all slots would go to the leaves
-  of distant chunks (`wall` frames). The rule is the old scan of all pieces on each new one (and a piece of the same
-  tick is evicted by the next one, which is nearer), but done through a heap (`fx/FarthestPool`: built once per tick,
-  when the slots ran out; new pieces of that tick join it themselves; `FarthestPoolTest` checks it against the scan):
-  a salvo of 8 Shaheds produced thousands of grass scraps in one tick, and the scan cost tens of ms. Sorting once per
-  tick without the new pieces of that tick changed the rule (review #425: a new piece 90 m away no longer evicted an
-  accepted one 100 m away in the same tick). A new source asks for slots through `Fragments.share`: free ones, but no
-  fewer than a quarter of the limit (`FrontLitter`: 8 × 900 scraps for 1200 slots meant almost all were evicted at
-  once). On touching the ground a piece stays (vanilla no longer moves a particle after a collision,
-  `stoppedByCollision`), its tumbling stops, and after a second it crumbles. On the first tick of flight its box (by the
-  largest body dimension) is pulled out of the blocks, or a long plank from a breach at floor level would sink into the
-  floor. A piece is a body of its own material (`Fragments.Kind`: debris cube, plank, glass shard, leaf — size and drag
-  are one set), torn off at rest: wind carries it (`Fragments.Wind`; for the nuke, `BlastGust`) through quadratic drag
-  on its fall speed. The step is exact per tick, with gravity around it (`Fragments.step`: a leaf's settling time is 3
-  ticks, an Euler step would diverge, and gravity in one step shifted the fall speed by 15 %). Upward wind is a share of
-  the wind along the ground: for a piece torn off the ground — 0.02–0.12 (dust layer, Kuhl); for a piece from a building
-  or a crown — up to tan 25° (flow separation at the edge of a blunt body, `Fragments.LIFT_EDGE`: without it pieces from
-  a house did not rise, while at an edge the flow tosses them). Gravity is real, 0.0245 blocks per tick² (vanilla
-  particles: 0.04). A crown piece is a tuft of foliage with a 0.2–0.35 m branch, not a leaf: a sample is drawn (several
-  per block), because a 10 cm leaf seen from 60 blocks is smaller than a pixel, and a sample of leaves had vanished. A
-  glass piece takes its texture from a corner of the block sheet: the window is transparent except for the frame and
-  glare, and particles do not draw transparent pixels.
+  of distant chunks (`wall` frames). The rule is the old scan of all pieces on each new one, but done through a heap
+  (`fx/FarthestPool`: built once per tick, when the slots ran out; new pieces of that tick join it themselves;
+  `FarthestPoolTest` checks it against the scan): a salvo of 8 Shaheds makes thousands of scraps a tick. A new source
+  asks for slots through `Fragments.share`: free ones, but no fewer than a quarter of the limit (`FrontLitter`: 8 × 900
+  scraps for 1200 slots). In open air a piece steps without vanilla's sweep (`util/OpenBox.clear`: no collision shape
+  within a block of the swept box); near blocks or a Sable craft (`SubLevels.mayHaveCraftNear`, per 16-block cell)
+  `Particle.move` decides (the sweep was 36 % of their time at a nuclear front; `FxParticle` too; `OpenBoxGameTests`).
+  On touching the ground a piece stays (vanilla no longer moves a particle after a collision, `stoppedByCollision`), its
+  tumbling stops, and after a second it crumbles. On the first tick of flight its box (by the largest body dimension) is
+  pulled out of the blocks, or a long plank from a breach at floor level would sink into the floor. A piece is a body of
+  its own material (`Fragments.Kind`: debris cube, plank, glass shard, leaf — size and drag are one set), torn off at
+  rest: wind carries it (`Fragments.Wind`; for the nuke, `BlastGust`) through quadratic drag on its fall speed. The step
+  is exact per tick, with gravity around it (`Fragments.step`: a leaf's settling time is 3 ticks, an Euler step would
+  diverge, and gravity in one step shifted the fall speed by 15 %). Upward wind is a share of the wind along the ground:
+  for a piece torn off the ground — 0.02–0.12 (dust layer, Kuhl); for a piece from a building or a crown — up to tan 25°
+  (flow separation at the edge of a blunt body, `Fragments.LIFT_EDGE`: without it pieces from a house did not rise,
+  while at an edge the flow tosses them). Gravity is real, 0.0245 blocks per tick² (vanilla particles: 0.04). A crown
+  piece is a tuft of foliage with a 0.2–0.35 m branch, not a leaf: a sample is drawn (several per block), because a 10
+  cm leaf seen from 60 blocks is smaller than a pixel, and a sample of leaves had vanished. A glass piece takes its
+  texture from a corner of the block sheet: the window is transparent except for the frame and glare, and particles do
+  not draw transparent pixels.
 - Glow (bloom) of fire, fireballs, flashes and torches — `fx/layer/FxBloom` (presentation; player setting `bloom`: OFF /
   FAST by default / FULL). The layer's pass is the same as without it. After the squares, the same `fx` shader
   (`FxGlowPass`) draws the squares again from the farthest glowing one (`FxQuads.drawGlow`, from the same vertex buffer)
@@ -828,8 +826,9 @@ paths:
   front of the quads and probes (`pall_front.glsl`: `pallThrough`) and the pall's shadow on the world
   (`fx_pall_composite`, place — the air block in front of the surface) — × the share of outdoor air at the point
   (`pall.glsl`: `pallOpen`): Minecraft's sky light / 15 in the window of 96×64×96 blocks around the eye
-  (`fx/layer/OpenAir`, R8 3D on the block of texture 13, by sections modulo the size: new sections of the window and 4
-  per frame in a circle; where there is no chunk — 1; beyond the window — open above the coarse terrain map of the slot
+  (`fx/layer/OpenAir`, R8 3D on the block of texture 13, by sections modulo the size: at most `OpenAir.FILL` (12) section reads
+  a frame, missing ones nearest first, then 4 held ones in turn; unread is open air (a whole fresh window cost 349 ms
+  in one frame; `OpenAirTest`); where there is no chunk — 1; beyond the window — open above the coarse terrain map of the slot
   (the pall beyond the far mouth of an adit is visible from its depth); below it — the share of the block where the ray
   from the eye left the window: all places of the pall and its shadow lie on rays from the eye through air, so a long
   adit and a big cave beyond the window stay closed; in a dimension without sky there is no window; in shaders —
@@ -1440,12 +1439,11 @@ paths:
   ray through its cells (Amanatides–Woo, `HeatPass.blocked` = `heatBlocked`, up to 160 cells; per step — neither whole
   divisions nor branches: the window by modulus — by texture repeat (`textureLod` at the cell's middle), the step axis —
   `step` by the near face; the remainder of division by 192 and the axis choice via `if` at each step cost more than a
-  sample; a two-level pass with 4³ cubes on the GPU came out more expensive (near the ground the cubes are almost always
-  occupied, nested loops diverge across threads) — do not restore without measurement; a shadow is not searched at a
+  sample; a two-level pass of 4³ cubes costs more (cubes near the ground are full, nested loops diverge) — measure
+  first; a shadow is not searched at a
   source whose direct light is less than 2 % of the whole illumination of the face (sky and fire: `WEBER`, Blackwell 1946
   contrast threshold); the point's own cell — its face). The depth of the frame does not decide shadows: behind the
-  visible face — a house's thickness or the void behind a pole (the first variant of PR #399 let light through a solid
-  house at an angle to the view). Beyond the window there are no shadows. For a ball — the visible share of the disc
+  visible face — a house's thickness or the void behind a pole. Beyond the window there are no shadows. For a ball — the visible share of the disc
   (`HeatPass.ballSeen` = `heatBallSeen`: Gauss–Chebyshev quadrature of the 2nd kind along the vertical diameter, nodes 0
   and ±0.707r, weights ½ and ¼; the lower edge — two rays: the middle and the lower node if the middle is visible,
   otherwise the upper — shares 0, ¼, ¾, 1; a single ray to the middle at a hill's edge blacked out the whole ball although
@@ -1459,16 +1457,14 @@ paths:
   takes for the pixel, from the four nearest samples, the one whose distance to the world is nearer (an object's edge
   does not take the background's visibility); common functions — `include/heat.glsl`. Occluder-window sections load in
   one batch per frame through a pixel-unpack buffer (PBO, a new one per batch): directly from memory into the texture
-  that the previous frame reads, the load waited for the GPU (+6.7 ms of the layer in the first second of a night blast
-  at the same CPU time), and sections whose blocks did not change (the fingerprint of the palette and storage, fmix64)
-  are not re-read at all. Over the full frame, the rays at a Grad salvo at night cost 2.7–3.3 ms of GPU against 0.27
-  without shadows. Light weaker than the sRGB step at black (3e-4) does not search for shadow.
+  that the previous frame reads, a load waits for the GPU (+6.7 ms of the layer at a night blast), and sections whose blocks did not change (the fingerprint of the palette and storage, fmix64)
+  are not re-read at all. Full-frame rays at a night Grad salvo: 2.7–3.3 ms GPU, 0.27 without shadows. Light weaker than the sRGB step at black (3e-4) does not search for shadow.
   The shimmer — along hot-gas columns on their own axis (`HeatPass.Frame.hot/plume` — upward; `exhaust` — along a
   nozzle's jet from `FarFlightView.lit`: the excess temperature behind the flame and the speed behind the core ∝ 1/x, the
   radius — `Flame.widthAt`): the arrival angle per Kolmogorov σ = δn·√(5.82·L/ℓ)·(ℓ/D)^(1/6) (`hazeAngle`; D — the
   spot the eye resolves in gas: the pupil or an arc-minute × distance); the eye averages fast eddies (`hazeSeen`); the
   shift — in fractions of an arc-minute, not a pixel (`resolve`: presentation; a pixel at a 70° field — 4 minutes; through
-  binoculars — a pixel): the earlier δn·√(L/ℓ) in pixels gave 0.01–0.1 px — the shimmer was “nowhere” (FX 23.10). The
+  binoculars — a pixel; δn·√(L/ℓ) in pixels gives 0.01–0.1 px, unseen). The
   pattern — noise octaves from ℓ; the gas carries it by flow across the map (two layers offset by half a cycle in
   `HeatClock` on level time: float time with a pattern shifted by place tears jets to grain). Copies — `haze*` in
   `fx_heat.fsh` (`HazeGlslTest`), visibility — `HazeTest`. The pass runs only where it can change a pixel
@@ -1478,7 +1474,7 @@ paths:
   front their own volume; the pass, its frame copy and its shadow rays run in the screen rectangles of those spheres
   (merged when the union costs no more), shifts clamp to `SHIFT_REACH` (32 px; shimmer is sub-pixel, conventional fronts
   at most 3 px) and the copy covers that margin; a nuclear front takes the whole screen. No rectangle on screen — no
-  pass: a pool fire 3 km away, nothing lit on screen, cost the full-screen pass 0.94 ms at 2560×1600 (F3, 3.9.1).
+  pass (the full-screen pass costs 0.94 ms at 2560×1600).
   `HeatAreaTest`: no pixel below the threshold changes (relit replica on every 8-bit value), every visibly lit pixel of
   random balls and jets lies inside, off-screen and faint sources draw nothing. The nuke's heat is there too
   (`client/nuclear/NukeHeat`): the shock-wave front — up to two spheres (`HeatPass.Frame.front`), the jump in the
@@ -1487,8 +1483,11 @@ paths:
   the front (at a tangent the path derivative is infinite: without the average over the pixel the ring would run as
   sparks of single pixels), no more than √(2δn) per crossing (laws — `nuclear/model/ShockOptics`, a copy in
   `fx_heat.fsh` — `front*`, checked by `ShockOpticsGlslTest`); the gas above the ball and the cap — `hot` of the ordinary
-  blast ball's law; above the storm — `plumes` (the field of hearths: a column as wide as the zone, eddies of one hearth;
-  with one zone radius the eddies would come out hundreds of metres and there would be no shimmer). A front shift below
+  blast ball's law; above the storm — `HeatPass.Frame.storm`, hot air only over burning cells:
+  own RG16F map copy (f, f²), two fields nearest the eye; `stormShift` steps along the ray in the hot layer (×2.5
+  from 1 m, ≤ 8 cells), 4 taps per step (a wide read skips fireless steps; llvmpipe anisotropy is a point sample), takes the Heskestad plume (`storm*` =
+  `FirePlume`, `HazeGlslTest`) at share mean(f²)/mean(f) over path × mean(f)²/mean(f²) × cover (a mean-share plume
+  cools far fire away); ⚠ height over ground zero's ground. `tools/heat_shimmer_gl.py` (CI). A front shift below
   `SHIFT_MIN` is not taken, and a pixel without shift is written as it was (`texelFetch`): with a nuke in progress the
   pass runs every frame, and without this, frames where nothing refracts would shift by fractions of a sample. The
   pressure on the front's sphere at an air burst — the falling wave (`HobBlast.freeAirPsi`); at the ground in the Mach
