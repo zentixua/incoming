@@ -6,14 +6,15 @@
     uv run tools/heat_shimmer_gl.py [--checkout DIR] [--size WxH]
 
 The frame copy holds each pixel's own coordinates, so the pass's output is its exact image shift per pixel. Two frames
-1/30 s apart give the frame-to-frame motion of every pixel; light and fronts are off, only hot gas acts. Scenes rebuild
-the sources the survey logged (`heat lights ... [r h dT px]`): a 1 Mt city at 3 km, +180 s (camera 10 m above the ground
-inside the firestorm zone, two small fires, the cap's hot gas), and four r 2.5 fires of the conventional 100-strike bench.
-Each source kind is switched on alone (A/B). A pixel moves if it shifts > 0.06 px between frames; the report gives the
-share of moving pixels inside and outside the screen area of the source's own hot gas, and the median motion.
-Exit 1 on a failed check (no moving pixel outside a source's own air).
+1/30 s apart give the frame-to-frame motion of every pixel; light and fronts are off, only hot gas acts. Scenes: the
+sources logged at a 1 Mt city at 3 km, +180 s (camera 10 m up inside the firestorm zone: the zone's fire map with no fire
+within 600 m, two small fires), four crater fires of the conventional 100-strike bench, and a standing player with one
+burning district 300–2500 blocks away. A pixel moves if it shifts > 0.06 px between frames.
+Exit 1 if a pixel outside a source's own hot air moves, or if the air over a uniformly burning zone or over a burning
+district does not shimmer.
 
-`--checkout DIR` runs another checkout's shaders (e.g. a worktree of origin/main) for before/after numbers."""
+`--checkout DIR` runs another checkout's shaders for before/after numbers; one without the firestorm map gets its
+zone-wide storm column in the firestorm scenes."""
 import argparse
 import ctypes
 import json
@@ -121,6 +122,19 @@ def texture(internal, fmt, w, h, data, linear=False, mips=False):
     return tex
 
 
+def storm_texture(side, flames):
+    """The game's storm map (HeatPass.stormMap): burning share and its square, RG16F, mip levels, zero beyond the map."""
+    tex = g.glGenTextures(1)
+    g.glBindTexture(g.GL_TEXTURE_2D, tex)
+    for p, v in ((g.GL_TEXTURE_MIN_FILTER, g.GL_LINEAR_MIPMAP_LINEAR), (g.GL_TEXTURE_MAG_FILTER, g.GL_LINEAR),
+                 (g.GL_TEXTURE_WRAP_S, g.GL_CLAMP_TO_BORDER), (g.GL_TEXTURE_WRAP_T, g.GL_CLAMP_TO_BORDER)):
+        g.glTexParameteri(g.GL_TEXTURE_2D, p, v)
+    rg = np.stack([flames, flames * flames], -1).astype(np.float32)
+    g.glTexImage2D(g.GL_TEXTURE_2D, 0, g.GL_RG16F, side, side, 0, g.GL_RG, g.GL_FLOAT, np.ascontiguousarray(rg))
+    g.glGenerateMipmap(g.GL_TEXTURE_2D)
+    return tex
+
+
 def quad(program):
     pos = g.glGetAttribLocation(program, "Position")
     vao = g.glGenVertexArrays(1)
@@ -216,7 +230,10 @@ def run(program, scene):
              "Sampler1": texture(g.GL_RG32F, g.GL_RG, W, H, np.stack([depth, depth], -1)),
              "Sampler2": texture(g.GL_RGBA32F, g.GL_RGBA, 1, 1, np.zeros(4))}
     for extra, (side, data) in scene.get("textures", {}).items():
-        units[extra] = texture(g.GL_RGBA16F, g.GL_RGBA, side, side, data, linear=True, mips=True)
+        units[extra] = storm_texture(side, data)
+    # an absent storm slot reads a complete texture, as the game binds its frame copy there
+    units.setdefault("Sampler3", units["Sampler2"])
+    units.setdefault("Sampler4", units["Sampler2"])
     for i, (name, tex) in enumerate(units.items()):
         g.glActiveTexture(g.GL_TEXTURE0 + i)
         g.glBindTexture(g.GL_TEXTURE_2D, tex)
@@ -251,6 +268,8 @@ def run(program, scene):
     for s in scene["sources"]:
         if s.get("local", True):
             own |= inside(s, dirs, dist)
+    if "squares" in scene:
+        own |= near_burning(dirs, dist, scene["ground"], scene["storm"][2], scene["squares"])
     if "still" in scene:
         centre, half, top = scene["storm"]
         own |= ~clear_rays(dirs, dist, centre[1], top, scene["still"] - 2 * 90.0)
@@ -298,9 +317,7 @@ def storm_field(centre, half, cell, flames, gate=1.0):
     m = np.zeros((4, 4), np.float32)
     m[0] = (*centre, half)
     m[2] = (cell, spacing, top, gate)
-    rgba = np.zeros((side, side, 4), np.float32)
-    rgba[..., 0] = flames
-    return dict(uniforms={"HeatStorm": m}, textures={"Sampler3": (side, rgba)}, storm=(centre, half, top))
+    return dict(uniforms={"HeatStorm": m}, textures={"Sampler3": (side, flames)}, storm=(centre, half, top))
 
 
 def clear_rays(dirs, dist, centre_y, top, radius):
@@ -336,8 +353,8 @@ def mt3k_storm(clear=600.0, seed=7):
 
 
 def zone(f, cell=32.0, side=128, new=True):
-    """A uniformly burning zone at share f around the eye (camera 10 m up): new — the fire map, else the old field column
-    (one column as wide as the zone at the mean source's plume, HeatPass.Frame.plumes)."""
+    """A uniformly burning zone at share f around the eye (camera 10 m up): new — the fire map, else the zone-wide column of
+    checkouts without the map (one column as wide as the zone at the mean source's plume)."""
     half = side * cell / 2
     if not new:
         watts = f * cell * cell * BLOCK_WATTS
@@ -357,6 +374,49 @@ def zone(f, cell=32.0, side=128, new=True):
     return scene
 
 
+MARGIN = 100.0
+
+
+def district(ahead, aside, cell=32.0, side=128, n=4, share=1.0):
+    """A standing player (eye 1.6 above flat ground) 200 blocks inside a 32-block-cell map's near edge, one burning district
+    of n × n cells at full share `ahead` along the look and `aside` to the right. Own air: rays whose part inside the hot
+    layer passes within MARGIN blocks of a burning cell (a plume reaches at most 0.12·z ≤ 15 blocks beside its cell)."""
+    eye = 1.6
+    half = side * cell / 2
+    centre = np.array([0.0, half - 200.0])
+    target = np.array([-aside, ahead])  # yaw 0 looks +z, right is −x
+    flames = np.zeros((side, side), np.float32)
+    i0 = int((target[0] - centre[0] + half) // cell) - n // 2
+    j0 = int((target[1] - centre[1] + half) // cell) - n // 2
+    flames[j0:j0 + n, i0:i0 + n] = share
+    squares = [(centre[0] - half + (i + 0.5) * cell, centre[1] - half + (j + 0.5) * cell, cell / 2)
+               for j in range(j0, j0 + n) for i in range(i0, i0 + n)]
+    scene = dict(yaw=0, pitch=2, ground=-eye, sources=[], squares=squares)
+    scene.update(storm_field((float(centre[0]), -eye, float(centre[1])), half, cell, flames))
+    return scene
+
+
+def near_burning(dirs, dist, ground, top, squares):
+    """Pixels whose ray, inside the layer ground..top (eye-relative), passes within MARGIN blocks of a burning square."""
+    dy = dirs[..., 1]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        ta, tb = ground / dy, (ground + top) / dy
+    lo = np.where(np.abs(dy) > 1e-9, np.minimum(ta, tb), -np.inf)
+    hi = np.where(np.abs(dy) > 1e-9, np.maximum(ta, tb), np.inf)
+    lo, hi = np.maximum(lo, 0), np.minimum(hi, np.minimum(dist, 1e7))
+    ax, az, bx, bz = dirs[..., 0] * lo, dirs[..., 2] * lo, dirs[..., 0] * hi, dirs[..., 2] * hi
+    near = np.zeros(dy.shape, bool)
+    for cx, cz, h in squares:
+        vx, vz = bx - ax, bz - az
+        ll = vx * vx + vz * vz
+        with np.errstate(divide="ignore", invalid="ignore"):
+            t = np.clip(((cx - ax) * vx + (cz - az) * vz) / np.where(ll > 0, ll, 1), 0, 1)
+        ox = np.maximum(np.abs(ax + t * vx - cx) - h, 0)
+        oz = np.maximum(np.abs(az + t * vz - cz) - h, 0)
+        near |= np.hypot(ox, oz) < MARGIN
+    return near & (hi > lo)
+
+
 def bench():
     """Conventional 100-strike bench, edge camera: four craters' fires [r 2.5 h 21] 30–120 m ahead, camera 12 m up."""
     y = math.radians(180)
@@ -369,6 +429,7 @@ def bench():
 def main():
     context()
     program = link("fx_heat")
+    # checkouts without the firestorm map (HeatStorm) get their zone-wide storm column instead, for before/after numbers
     storms = "HeatStorm" in (SHADERS / "core" / "fx_heat.fsh").read_text()
     print(f"shaders: {SHADERS}  frame {W}x{H}, still air moves at most {args.still} px between frames 1/30 s apart")
     worst = 0.0
@@ -377,18 +438,30 @@ def main():
     if storms:
         scenes += [("1 Mt +180 s: firestorm map, nothing burns within 600 m", mt3k_storm()),
                    ("1 Mt +180 s: firestorm map and the two small fires", dict(mt3k_storm(), sources=mt3k({"fires"})["sources"]))]
+        scenes += [(f"burning district {a} ahead, {b} aside (standing eye)", district(a, b))
+                   for a, b in ((300, 250), (800, 300), (1500, 400), (1500, 700), (2500, 600))]
     else:
-        scenes += [("1 Mt +180 s: firestorm zone column (as logged)", mt3k({"storm"}))]
+        scenes += [("1 Mt +180 s: firestorm zone column", mt3k({"storm"}))]
+    unseen = []
     for name, scene in scenes:
         motion, own, shift = run(program, scene)
         worst = max(worst, report(name, motion, own, shift, args.still))
+        # a burning district shimmers over itself, near or far
+        if "squares" in scene and (motion[own] > args.still).sum() < 0.05 * own.sum():
+            unseen.append(name)
     print("strength over a uniformly burning zone (all of it is the fire's own air), looking 10° down:")
+    weak = False
     for f in (0.05, 0.3, 1.0):
         motion, own, shift = run(program, zone(f, new=storms))
         print(f"  burning share {f:4.2f}: median motion {np.median(motion):.3f} px, p90 {np.percentile(motion, 90):.3f}, "
               f"median shift {np.median(shift):.3f} px")
+        # the fire's own air does shimmer: at least a third of a pixel at a burning share of 0.3 or more
+        weak |= f >= 0.3 and np.median(motion) < 0.3
     ok = worst == 0
     print(("  ok      " if ok else "  FAILED  ") + "no pixel outside a source's own hot air moves between frames")
-    sys.exit(0 if ok else 1)
+    print(("  ok      " if not weak else "  FAILED  ") + "air over a burning zone shimmers (median ≥ 0.3 px at share ≥ 0.3)")
+    print(("  ok      " if not unseen else "  FAILED  ") + "a burning district shimmers over itself (≥ 5 % of its own-air pixels)"
+          + "".join(f"\n          not: {n}" for n in unseen))
+    sys.exit(0 if ok and not weak and not unseen else 1)
 
 main()

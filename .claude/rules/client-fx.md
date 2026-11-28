@@ -1489,10 +1489,10 @@ paths:
   sparks of single pixels), no more than √(2δn) per crossing (laws — `nuclear/model/ShockOptics`, a copy in
   `fx_heat.fsh` — `front*`, checked by `ShockOpticsGlslTest`); the gas above the ball and the cap — `hot` of the ordinary
   blast ball's law; above the storm — `HeatPass.Frame.storm`, hot air only over burning cells:
-  own R16F copy of the fire map's burning share (free of the pall's slots and quality), two fields; `stormShift` cuts the ray in the hot layer into 8 geometric steps from 1 m, each reads the map at its
-  place (mip half the step, else fire leaks 200 m sideways) and takes the Heskestad plume of a
-  `FireStorm.sourceCell` source of that share there (`storm*` = `FirePlume`, `HazeGlslTest`), path × ground cover;
-  variances add. Still air elsewhere: `tools/heat_shimmer_gl.py` (CI). A front shift below
+  own RG16F map copy (f, f²), two fields nearest the eye; `stormShift` steps along the ray in the hot layer (×2.5
+  from 1 m, ≤ 8 cells), 4 taps per step (a wide read skips fireless steps; llvmpipe anisotropy is a point sample), takes the Heskestad plume (`storm*` =
+  `FirePlume`, `HazeGlslTest`) at share mean(f²)/mean(f) over path × mean(f)²/mean(f²) × cover (a mean-share plume
+  cools far fire away); ⚠ height over ground zero's ground. `tools/heat_shimmer_gl.py` (CI). A front shift below
   `SHIFT_MIN` is not taken, and a pixel without shift is written as it was (`texelFetch`): with a nuke in progress the
   pass runs every frame, and without this, frames where nothing refracts would shift by fractions of a sample. The
   pressure on the front's sphere at an air burst — the falling wave (`HobBlast.freeAirPsi`); at the ground in the Mach
