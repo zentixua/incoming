@@ -7,16 +7,21 @@ import ua.zentix.incoming.strike.PickHints;
 import ua.zentix.incoming.strike.ServerActions;
 
 /**
- * Mod packets. Mod required for everyone, so channel is required; protocol version changes on every
- * incompatible change, letting NeoForge report different mod versions instead of crashing.
+ * Mod packets. Mod required for everyone, so channel is required. The channel version is the mod's exact version
+ * (the usual NeoForge practice): a client whose Incoming version differs from the server's is refused at login, with
+ * NeoForge's own screen naming both, instead of joining with other behaviour or crashing on a changed packet.
  */
 public final class IncomingNetwork {
-    public static final String PROTOCOL = "68";
-
     private IncomingNetwork() {}
 
+    /** This jar's Incoming version, from its mods.toml. */
+    public static String version() {
+        return net.neoforged.fml.ModList.get().getModContainerById(ua.zentix.incoming.Incoming.MOD_ID)
+                .map(c -> c.getModInfo().getVersion().toString()).orElseThrow();
+    }
+
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar r = event.registrar(PROTOCOL);
+        PayloadRegistrar r = event.registrar(version());
 
         r.playToClient(S2C.Blast.TYPE, S2C.Blast.CODEC, (p, ctx) -> ClientHooks.get().blast(p));
         r.playToClient(S2C.BunkerImpact.TYPE, S2C.BunkerImpact.CODEC, (p, ctx) -> ClientHooks.get().bunkerImpact(p));
@@ -75,7 +80,7 @@ public final class IncomingNetwork {
         r.playToServer(C2S.VoxyStale.TYPE, C2S.VoxyStale.CODEC, ua.zentix.incoming.compat.VoxyLods::stale);
         // Decode sections and ingest into Voxy on network thread: game thread never waits (Voxy accepts any thread). The
         // server takes acknowledgements on its network thread too: the freed window sends at once, not on the next tick.
-        event.registrar(PROTOCOL).executesOn(net.neoforged.neoforge.network.registration.HandlerThread.NETWORK)
+        event.registrar(version()).executesOn(net.neoforged.neoforge.network.registration.HandlerThread.NETWORK)
                 .playToServer(C2S.LodBatchReceived.TYPE, C2S.LodBatchReceived.CODEC, ua.zentix.incoming.compat.VoxyLods::batchReceived)
                 .playToClient(S2C.VoxyChunk.TYPE, S2C.VoxyChunk.CODEC, (p, ctx) -> ClientHooks.get().voxyChunk(p))
                 .playToClient(S2C.LodBatchFinished.TYPE, S2C.LodBatchFinished.CODEC, (p, ctx) -> ClientHooks.get().lodBatchFinished(p, ctx));

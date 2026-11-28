@@ -258,5 +258,8 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
   `publish release` re-sends a version and skips stores that already have the jar). If `main` has moved on from the commit checked in the game, a branch `claude/release-…` from that commit with only
   the notes, and the run on it. After the release, the open-skies-friends build takes the jar by itself (its `update` workflow
   runs there every 3 hours; to run it at once, start it manually on `main`), checks it and releases it; players with
-  auto-update get it on their next launch. Create, Sable and Aeronautics are pinned in the pack: a new version of them is a PR in
+  auto-update get it on their next launch. Then a PR moves `mod_version` on `main` to the next `X.Y.Z-dev`; a test build
+  for players or a server is cut with `X.Y.Z-rc.N` (the next N for every rebuild; the preflight refuses a pre-release
+  label). CI step `Version label` (`release_checks.py version-label`) fails while a released `X.Y.Z` labels changed
+  mod sources. Create, Sable and Aeronautics are pinned in the pack: a new version of them is a PR in
   open-skies-friends together with the pins here (`gradle.properties`, `tools/fetch_runtime_mods.py`).

@@ -82,7 +82,7 @@ paths:
   packet's end instead (wall speed and detonation time of day in `NukeSync` are trailing lists). Removing fields or
   changing type/order requires a new packet ID; keep the old one registered on the client with its codec decoding
   into the new record. Appending a field also changes the live connection format (old clients disconnect on extra
-  bytes), so bump `IncomingNetwork.PROTOCOL` as usual.
+  bytes): connections need the same mod version anyway (`IncomingNetwork.version`).
 - Guard: `S2CGoldenTest`: each client packet has byte samples for every format (`src/test/resources/s2c-golden`,
   `<id>.<n>.hex`, last is current; if current file is absent, the test writes it and fails: verify and commit it).
   The current codec must decode each to the expected value and write exactly the latest. Never edit or delete a
