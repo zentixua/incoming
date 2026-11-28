@@ -791,7 +791,7 @@ paths:
   Composites have fixed resolution. Scaling the whole time, or dropping on one window 0.04 ms over, kept MEDIUM at the
   floor for minutes (`PallDetailTest.oneWindowOverBudgetKeepsTheRung`, `fixedPassesDoNotKeepDetailDown`). Never above the setting, never
   below half frame or interleave 2 (3–4 drew a lattice burning in on a still view); settings' rungs keep their
-  pictures; the two below LOW take 16/12 ray and 88/80 dust steps, a quarter of near-volume slices a frame in
+  pictures; the three below LOW take 16/12/8 ray and 88/80/80 dust steps (8: Artem's spot +105 s, rays 7.0 → 5.4 ms), a quarter of near-volume slices a frame in
   cells a third wider (`Step.volume`, `volumeTile`), dust march 1/7 on the last: rays alone left the old floor at 27 vs 15 ms
   (`PallDetailTest.theFloorCutsThePartsTheOldFloorKept`). A rung's new cell width remakes the atlases it writes and reads the
   previous medium volume in its own cells (`PallPass.volumeRemade`, `PallReproject.w`): remaking all reset every cell's
