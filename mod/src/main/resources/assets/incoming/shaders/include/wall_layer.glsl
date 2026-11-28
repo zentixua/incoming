@@ -51,9 +51,9 @@ void wallCut(inout vec4 light, inout vec4 span, inout vec4 split, float surface)
     vec3 depth = span.rgb / cover;
     vec4 s = vec4(split.xy / cover, 1.0 - split.z, split.w / cover);
     float fraction = wallFraction(depth, surface);
-    WallLayer wall = WallLayer(light, depth, s);
+    // (wallTo at the surface, its share taken once)
     float share = wallPrefixShare(surface, depth.x, s.x, s.z, s.y, depth.y, light.a, s.w);
-    light = wallTo(wall, surface);
+    light = vec4(light.rgb * share, wallPrefixT(surface, depth.x, s.x, s.z, s.y, depth.y, light.a));
     float now = 1.0 - light.a;
     if (surface <= s.x) {
         // inside A: B is gone, A ends at the surface and holds all that is left

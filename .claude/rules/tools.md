@@ -94,6 +94,11 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
                                            dust_wall_gl.py. Checks light, depth and clipped transmission across 672 cases.
     pall_single_gl.py                    ← compares the general and single-burst ray in six llvmpipe scenes, including
                                            haze, soot and a populated cap with a missing-body negative control. Run by dust_wall_gl.py.
+    dust_wall_split_probe.py             ← the march's two intervals against the readers' prefix on analytic media: a reader in
+                                           thin haze in front of a dense wall, with and without a clear gap; knot sweep and bias
+                                           probes (dust_wall_knot_*_probe.py) beside it, the gap-only split as control. Run by dust_wall_gl.py.
+    pall_froxel_sum_gl.py                ← the near volume's sums in two draws (blocks, then cells) against one draw over every
+                                           slice in front, random medium on Mesa. Run by dust_wall_gl.py.
     heat_shimmer_gl.py [--checkout D]    ← fx_heat on llvmpipe with a frame copy of pixel coordinates (output = exact shift):
                                            two frames 1/30 s apart, a still camera; small fires, the 100-strike bench's
                                            crater fires and a firestorm map with no fire near the camera; exit 1 if a pixel

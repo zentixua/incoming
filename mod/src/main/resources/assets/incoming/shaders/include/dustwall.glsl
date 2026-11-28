@@ -1227,21 +1227,87 @@ float gDwCapLeft = 0.0, gDwTailTau = 0.0;
 
 // The ray's occupied intervals (the readers' prefix: wall_layer.glsl wallTo): A from the first occupied
 // sample to the last one before the first clear gap longer than max(48, 0.1 t) blocks, B the rest (later gaps merge into B).
+// Without such a gap A and B meet at the bend of the ray's optical depth (dwKnot): one homogeneous slab spread a dense wall's
+// opacity over the thin haze in front of it up to the eye, so a reader inside the haze (a smoke quad 700 blocks out, the
+// pall rays' end) saw 0.1 of transmission on a ray that stayed in the haze and 0.7 on its neighbour that left the haze's top
+// first and so had a gap: jagged grey "spires" along the haze's top, flipping with the sample jitter (hotfix-pall, 28.11).
 // gDwSplit: (A's exit, B's entry, the transmittance at A's exit, the luminance of the light in front of it); B empty while
-// gDwInB is false (dwMarch closes A at the ray's last occupied depth)
+// gDwInB is false and no knot is taken (dwMarch closes A at the ray's last occupied depth)
 vec4 gDwSplit = vec4(0.0);
 // the march's light in front of the tail segment (dwSegment)
 vec3 gDwSegLight = vec3(0.0);
 bool gDwInB = false;
 float gDwLastEnd = -1.0;
 const vec3 DW_LUMA = vec3(0.2126, 0.7152, 0.0722);
+// knot candidates: where the transmittance in front of a sample first falls to each level (optical depth 0.03 to 3.84, each
+// twice the last; above that 2 % shows through): depth, transmittance, light's luminance in front of it; levels 0-3 in the
+// A vectors, 4-7 in the B ones (vectors, not arrays: an array indexed by the count spilled the march to scratch on AMD's
+// compiler, 108 dwords against its 80)
+const int DW_KNOTS = 8;
+vec4 gDwKnotZA = vec4(0.0), gDwKnotZB = vec4(0.0), gDwKnotTA = vec4(0.0), gDwKnotTB = vec4(0.0), gDwKnotLA = vec4(0.0), gDwKnotLB = vec4(0.0);
+int gDwKnots = 0;
+// diagnostics (DustWallDiag.split false): the split at a clear gap alone
+bool gDwKnotsOn = true;
 // an occupied sample over [t, end] with the transmittance T and light in front of it
 void dwInterval(float t, float end, float T, vec3 light) {
     if (gDwLastEnd >= 0.0 && !gDwInB && t - gDwLastEnd > max(48.0, 0.1 * t)) {
         gDwInB = true;
         gDwSplit = vec4(gDwLastEnd, t, T, dot(light, DW_LUMA));
     }
+    // (levels 0.03 · 2^j of optical depth: T ≤ e^(−0.03 · 2^j); a sample crossing several levels takes the first)
+    if (gDwKnots < DW_KNOTS && T <= exp(-0.03 * exp2(float(gDwKnots)))) {
+        float lum = dot(light, DW_LUMA);
+        if (gDwKnots < 4) {
+            gDwKnotZA[gDwKnots] = t; gDwKnotTA[gDwKnots] = T; gDwKnotLA[gDwKnots] = lum;
+        } else {
+            gDwKnotZB[gDwKnots - 4] = t; gDwKnotTB[gDwKnots - 4] = T; gDwKnotLB[gDwKnots - 4] = lum;
+        }
+        gDwKnots += 1;
+        while (gDwKnots < DW_KNOTS && T <= exp(-0.03 * exp2(float(gDwKnots)))) gDwKnots += 1;
+    }
     gDwLastEnd = max(gDwLastEnd, end);
+}
+// The ray without a clear gap whose dust thickens with depth (thin haze in front of a dense wall: the readers in the haze took
+// the wall's opacity in front of them): A and B meet at the profile's bend, so the readers' two homogeneous pieces follow the
+// ray's own transmittance. The candidates (z, optical depth) with the first and last occupied depths make a polyline; the bend
+// is the candidates' mean weighted by how much the slope rises at each (zero inside a uniform layer), its optical depth and
+// light read off the polyline. Continuous in the profile: the farthest candidate from the chord swapped as a level's crossing
+// passed the bend and a reader stepped by up to 0.40 (review probe tools/dust_wall_knot_sweep_probe.py); a mean weighted by the
+// distance from the chord sat 150–400 blocks inside a long wall, where that distance falls slowly
+// (tools/dust_wall_knot_bias_probe.py). A profile that thins with depth (a dense near layer in front of thin haze) keeps one
+// slab: its bend lies between levels the candidates leave apart, one slab errs there by up to 0.68 with no step
+vec2 dwKnotAt(int j) {
+    return j < 4 ? vec2(gDwKnotZA[j], -log(max(gDwKnotTA[j], 1e-7))) : vec2(gDwKnotZB[j - 4], -log(max(gDwKnotTB[j - 4], 1e-7)));
+}
+void dwKnot(float T) {
+    float z0 = gDwDepth.x, z1 = gDwLastEnd, tau = -log(max(T, 1e-7));
+    if (z1 <= z0 || gDwKnots == 0) return;
+    float wSum = 0.0, zSum = 0.0;
+    vec2 prev = vec2(z0, 0.0);
+    for (int j = 0; j < DW_KNOTS; j++) {
+        if (j >= gDwKnots) break;
+        vec2 c = dwKnotAt(j);
+        vec2 next = j + 1 < gDwKnots ? dwKnotAt(j + 1) : vec2(z1, tau);
+        float before = (c.y - prev.y) / max(c.x - prev.x, 1e-3), after = (next.y - c.y) / max(next.x - c.x, 1e-3);
+        // (the rise of the slope against the mean slope: a uniform layer's candidates rise by rounding only)
+        float w = max(after - before - 0.05 * tau / (z1 - z0), 0.0);
+        wSum += w;
+        zSum += w * c.x;
+        prev = c;
+    }
+    if (wSum <= 0.0) return;
+    float zk = zSum / wSum;
+    // the polyline (z0, 0) → candidates → (z1, tau) at zk: optical depth and the light's luminance in front
+    vec3 lo = vec3(z0, 0.0, 0.0), hi = vec3(z1, tau, gDwSplit.w);
+    for (int j = 0; j < DW_KNOTS; j++) {
+        if (j >= gDwKnots) break;
+        vec3 c = vec3(dwKnotAt(j), j < 4 ? gDwKnotLA[j] : gDwKnotLB[j - 4]);
+        if (c.x <= z0 || c.x >= z1) continue;
+        if (c.x <= zk && c.x > lo.x) lo = c;
+        if (c.x >= zk && c.x < hi.x) hi = c;
+    }
+    vec3 at = mix(lo, hi, clamp((zk - lo.x) / max(hi.x - lo.x, 1e-4), 0.0, 1.0));
+    gDwSplit = vec4(zk, zk, exp(-at.y), at.z);
 }
 
 // Several sources on one ray (DwSourceCount, at most DW_FRAME_SOURCES): each source's ray interval (its slab of ground and
@@ -1425,6 +1491,7 @@ vec4 dwMarch(vec3 rd, float tEnd, float jitter, float foot, int maxSteps) {
     gDwInB = false;
     gDwLastEnd = -1.0;
     gDwSplit = vec4(0.0);
+    gDwKnots = 0;
     int sources = int(min(DwSourceCount, float(DW_FRAME_SOURCES)));
     float t0 = 1e30, t1 = 0.0;
     int crossed = 0;
@@ -1472,6 +1539,7 @@ vec4 dwMarch(vec3 rd, float tEnd, float jitter, float foot, int maxSteps) {
     vec3 spanLight = vec3(0.0), spanDepth = vec3(0.0);
     vec4 spanSplit = vec4(0.0);
     bool spanInB = false;
+    int spanKnots = 0;
     // the step cap counts occupied samples (each with its light), not strides over clear air: a cap on every stride
     // handed the far thin spans to the noise-free tail, which saw none of them (the march's accuracy: 0.29 at HIGH)
     for (int i = 0; i < 640; i++) {
@@ -1507,7 +1575,7 @@ vec4 dwMarch(vec3 rd, float tEnd, float jitter, float foot, int maxSteps) {
             if (first < searchTo) {
                 // back to the span's start: its thin sample again, its span ending at that cell
                 k = spanK; T = spanT; light = spanLight; gDwDepth = spanDepth; gDwLastEnd = spanEnd; gDwInB = spanInB;
-                gDwSplit = spanSplit; gDwSamples = int(spanSamples);
+                gDwSplit = spanSplit; gDwSamples = int(spanSamples); gDwKnots = spanKnots;
                 capK = first;
             } else {
                 k = searchTo;
@@ -1574,7 +1642,7 @@ vec4 dwMarch(vec3 rd, float tEnd, float jitter, float foot, int maxSteps) {
             spanK = -1.0;
             if (cells > 1.0 && !dense && !cut) {
                 spanK = k; spanT = T; spanLight = light; spanDepth = gDwDepth; spanEnd = gDwLastEnd; spanInB = gDwInB;
-                spanSplit = gDwSplit; spanSamples = float(gDwSamples - 1);
+                spanSplit = gDwSplit; spanSamples = float(gDwSamples - 1); spanKnots = gDwKnots;
             }
             float span = min(dwGridT(k + cells), tMarch) - t;
             float al = exp(-s * span), air = dwAirT(tt, rd.y);
@@ -1618,7 +1686,10 @@ vec4 dwMarch(vec3 rd, float tEnd, float jitter, float foot, int maxSteps) {
             gDwCapLeft = before - T;
         }
     }
-    // one interval: A is the whole occupied span
-    if (!gDwInB) gDwSplit = vec4(gDwLastEnd, gDwLastEnd, T, dot(light, DW_LUMA));
+    // no clear gap: A is the whole occupied span, or A and B meet at the profile's bend
+    if (!gDwInB) {
+        gDwSplit = vec4(gDwLastEnd, gDwLastEnd, T, dot(light, DW_LUMA));
+        if (gDwKnotsOn) dwKnot(T);
+    }
     return vec4(light, T);
 }
