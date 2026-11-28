@@ -1267,24 +1267,48 @@ void dwInterval(float t, float end, float T, vec3 light) {
     }
     gDwLastEnd = max(gDwLastEnd, end);
 }
-// The ray without a clear gap: A and B meet at the candidate farthest from the chord of the optical depth between the first
-// occupied depth and the last (the profile's bend: thin haze in front of a dense wall, or a dense near layer in front of
-// thin haze), so the readers' two homogeneous pieces follow the ray's own transmittance. Within 0.02 of the chord (a uniform
-// slab) A stays whole. Continuous in the profile: two candidates trade places where they fit equally well
+// The ray without a clear gap whose dust thickens with depth (thin haze in front of a dense wall: the readers in the haze took
+// the wall's opacity in front of them): A and B meet at the profile's bend, so the readers' two homogeneous pieces follow the
+// ray's own transmittance. A profile that thins with depth (a dense near layer in front of thin haze) keeps one slab: its
+// bend lies between levels the candidates leave apart (0.48 at 120 blocks, 0.96 at 820 around a face at 220), and a knot read
+// off them stepped by 0.34 as the face moved 5 blocks (review probe); one slab errs there by up to 0.68 with no step. The bend's depth is the
+// candidates' mean weighted by the fourth power of their distance from the chord of the optical depth between the first
+// occupied depth and the last, below it (above 0.02: a uniform slab keeps A whole); its optical depth and light are read off the
+// polyline through the candidates. A weighted mean, not the farthest candidate: as a level's crossing passed the bend the
+// farthest candidate swapped and a reader's transmittance stepped by up to 0.40 when the profile moved 5 blocks (review
+// probe tools/dust_wall_knot_sweep_probe.py); the mean moves with the profile
+#ifndef DW_KNOT_POW
+#define DW_KNOT_POW 8.0
+#endif
 void dwKnot(float T) {
     float z0 = gDwDepth.x, z1 = gDwLastEnd, tau = -log(max(T, 1e-7));
     if (z1 <= z0) return;
-    float best = 0.02;
+    float wSum = 0.0, zSum = 0.0;
+    for (int j = 0; j < DW_KNOTS; j++) {
+        if (j >= gDwKnots) break;
+        vec2 kn = j < 4 ? vec2(gDwKnotZA[j], gDwKnotTA[j]) : vec2(gDwKnotZB[j - 4], gDwKnotTB[j - 4]);
+        if (kn.x <= z0 || kn.x >= z1) continue;
+        // (below the chord: thinner in front, denser behind)
+        float dev = tau * (kn.x - z0) / (z1 - z0) + log(max(kn.y, 1e-7));
+        float w = pow(max(dev - 0.02, 0.0) / max(tau, 1e-6), DW_KNOT_POW);
+        wSum += w;
+        zSum += w * kn.x;
+    }
+    if (wSum <= 0.0) return;
+    float zk = zSum / wSum;
+    // the polyline (z0, 0) → candidates → (z1, tau) at zk: optical depth and the light's luminance in front
+    float lum = gDwSplit.w;
+    vec3 lo = vec3(z0, 0.0, 0.0), hi = vec3(z1, tau, lum);
     for (int j = 0; j < DW_KNOTS; j++) {
         if (j >= gDwKnots) break;
         vec3 kn = j < 4 ? vec3(gDwKnotZA[j], gDwKnotTA[j], gDwKnotLA[j]) : vec3(gDwKnotZB[j - 4], gDwKnotTB[j - 4], gDwKnotLB[j - 4]);
         if (kn.x <= z0 || kn.x >= z1) continue;
-        float dev = abs(tau * (kn.x - z0) / (z1 - z0) + log(max(kn.y, 1e-7)));
-        if (dev > best) {
-            best = dev;
-            gDwSplit = vec4(kn.x, kn.x, kn.y, kn.z);
-        }
+        vec3 c = vec3(kn.x, -log(max(kn.y, 1e-7)), kn.z);
+        if (c.x <= zk && c.x > lo.x) lo = c;
+        if (c.x >= zk && c.x < hi.x) hi = c;
     }
+    vec3 at = mix(lo, hi, clamp((zk - lo.x) / max(hi.x - lo.x, 1e-4), 0.0, 1.0));
+    gDwSplit = vec4(zk, zk, exp(-at.y), at.z);
 }
 
 // Several sources on one ray (DwSourceCount, at most DW_FRAME_SOURCES): each source's ray interval (its slab of ground and

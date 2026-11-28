@@ -14,8 +14,13 @@ uniform float DwDiv;
 // the layer (a hill, a tower, a craft) sees the haze start further down the ray, behind whatever stands in front of it: the
 // split orders them as for the young wall
 uniform float DwHazeOnly;
-// 1 — the dust atlas's taps are cut at the pixel's depth once, after filtering (wall_layer.glsl gWallCutOnce; PallPass.Step.cutOnce)
-uniform float DwCutOnce;
+// samples per body in the wall's foreground (wallForeground): 8 mushroom and 6 smoke steps, half on the coarse rungs
+// (PallPass.Step.coarseMedium): the composite's dust read with the eye in young dust is 5.8 ms of its 8 at Artem's Zearth
+// scene (+165 s, MEDIUM, 2560×1600), most of it these steps through a mushroom inside the dust's span
+uniform float DwMediumSteps;
+// diagnostics (DustWallDiag.composite, a client scenario's per-term probe): a sum of 1 no wall foreground (the wall in front of
+// the media inside its span), 2 the wall in front of all the pall's air, 4 no pall air (the dust alone), 8 no dust; 0 the picture
+uniform float PallDiag;
 const float DW_HAZE_AT_EYE = 8.0;
 uniform int PallLayerFrame;
 
@@ -416,9 +421,11 @@ vec4 wallForeground(vec4 entry, vec4 total, vec3 dir, vec2 span, float t, Medium
             float a = max(span.x, spans.starts[k]), b = min(span.y, spans.ends[k]);
             if (b <= a) continue;
             Mush m = mushLoad(Sampler7, k);
-            float ds = (b - a) / 8.0;
+            int n = int(DwMediumSteps + 0.5);
+            float ds = (b - a) / float(n);
             vec2 sum = vec2(1.0, 0.0);
             for (int i = 0; i < 8; i++) {
+                if (i >= n) break;
                 float z = a + (float(i) + 0.5) * ds;
                 wallOcclusionStep(sum, mushDepthAt(m, mushLocal(m, dir * z)) * ds, z, span, t, logT);
             }
@@ -427,9 +434,11 @@ vec4 wallForeground(vec4 entry, vec4 total, vec3 dir, vec2 span, float t, Medium
     }
     float a = max(span.x, spans.smoke.x), b = min(span.y, spans.smoke.y);
     if (b > a) {
-        float ds = (b - a) / 6.0;
+        int n = int(DwMediumSteps + 0.5) * 3 / 4;
+        float ds = (b - a) / float(n);
         vec2 sum = vec2(1.0, 0.0);
         for (int i = 0; i < 6; i++) {
+            if (i >= n) break;
             float z = a + (float(i) + 0.5) * ds;
             wallOcclusionStep(sum, smokeSigma(dir * z) * ds, z, span, t, logT);
         }
@@ -521,16 +530,17 @@ void main() {
     float axis = max(dot(dir0, PallForward), 1e-3);
     MediumSpans spans;
     bool haveSpans = false;
-    gWallCutOnce = DwCutOnce > 0.5;
-    if (DwDiv > 0.0) {
+    int diag = int(PallDiag + 0.5);
+    if ((diag & 4) != 0) pall = air = vec4(0.0, 0.0, 0.0, 1.0);
+    if (DwDiv > 0.0 && (diag & 8) == 0) {
         wall = wallLayer(Sampler6, Sampler1, vec2(full) + 0.5, depth, DwDiv);
         if (wall.light.a < 1.0) {
-            bool aroundEye = DwHazeOnly > 0.5 && wall.depth.x < DW_HAZE_AT_EYE;
+            bool aroundEye = DwHazeOnly > 0.5 && wall.depth.x < DW_HAZE_AT_EYE || (diag & 2) != 0;
             if (!aroundEye && (air.a < 1.0 || any(greaterThan(air.rgb, vec3(0.0))))) {
                 spans = mediumSpans(dir0);
                 haveSpans = true;
                 entry = mediumTo(wall.depth.x, full, dir0, nearEnd, nearDepth, nearWorld, rays, air, spans);
-                beforeWall = wallForeground(entry, air, dir0, wall.depth.xy / axis, wall.light.a, spans);
+                beforeWall = (diag & 1) != 0 ? entry : wallForeground(entry, air, dir0, wall.depth.xy / axis, wall.light.a, spans);
             }
             pall = insertWall(air, beforeWall, wall.light);
         }

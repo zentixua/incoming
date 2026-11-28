@@ -165,7 +165,7 @@ public final class PallPass {
      * {@code volume}-th frame, in turn, at the share that keeps the cell's time constant ({@link #volumeShare}), and keep their
      * reprojected value between ({@code fx_pall_froxel}).
      */
-    record Step(int factor, int steps, int interleave, int wallDiv, int wallSteps, int volume, boolean cutOnce) {
+    record Step(int factor, int steps, int interleave, int wallDiv, int wallSteps, int volume, boolean coarseMedium) {
         /** Relative frame cost: rays — pixels / (factor · interleave)², each with its steps. */
         double cost() {
             return steps / (double) (factor * factor * interleave * interleave);
@@ -187,26 +187,34 @@ public final class PallPass {
             return VOLUME_KEEP + (1 - VOLUME_KEEP) / volume;
         }
 
-        /** Relative cost of the composites: their dust read with four cuts per pixel, or one ({@link #COMPOSITE_ONCE}). */
+        /** Relative cost of the composites: their wall foreground's medium steps in full or half ({@link #COMPOSITE_COARSE}). */
         double compositeCost() {
-            return cutOnce ? COMPOSITE_ONCE : 1;
+            return coarseMedium ? COMPOSITE_COARSE : 1;
+        }
+
+        /** Mushroom steps of the composites' wall foreground (fx_pall_composite DwMediumSteps; smoke takes three quarters). */
+        int mediumSteps() {
+            return coarseMedium ? 4 : 8;
         }
 
         /** Log form: {@code 1/2 × 28 steps}, with {@code , rays 1/4 per frame} when interleaved. */
         String describe() {
             return String.format(Locale.ROOT, "1/%d × %d steps%s%s%s", factor, steps, interleave > 1 ? ", rays 1/" + interleave * interleave + " per frame" : "",
-                    volume > 1 ? ", near volume 1/" + volume + " per frame" : "", cutOnce ? ", dust cut once" : "");
+                    volume > 1 ? ", near volume 1/" + volume + " per frame" : "", coarseMedium ? ", wall foreground 4 steps" : "");
         }
     }
 
     /**
-     * Composites' cost with the dust cut once per pixel against four times (est. from Artem's Zearth scene: the dust read 4–5 ms
-     * of 6–8, most of it the cuts).
+     * Composites' cost with the wall foreground's medium steps halved against full (est.: the dust read was 5.8 of the
+     * composites' 8 ms at Artem's Zearth scene, most of it the mushroom steps; measured in run-g).
      */
-    static final double COMPOSITE_ONCE = 0.6;
+    static final double COMPOSITE_COARSE = 0.75;
 
-    /** Near volume cost share that every cell pays every frame (reprojection, turn), est. */
-    static final double VOLUME_KEEP = 0.15;
+    /**
+     * Near volume cost share that every cell pays every frame (reprojection, turn): at Artem's Zearth scene (+165 s) a quarter of
+     * the slices a frame cost 2.44–2.49 ms against 5.28 for all of them, MEDIUM; 5.1–5.2 against 12.2, HIGH.
+     */
+    static final double VOLUME_KEEP = 0.3;
 
     /** A near-volume cell's share for its new point when it takes one every {@code n}-th frame: the same e-fold time per frame. */
     static float volumeShare(int n) {
@@ -220,26 +228,26 @@ public final class PallPass {
      * at a third and a quarter of the frame (Artem's laptop 08.11, 2560×1600: 1–3 ms) drew distant ridges as stairs of
      * 8–16-pixel blocks and grain on everything far. Rays never thin below n = 2: rungs with a ninth or a sixteenth of the
      * rays per frame (n = 3, 4) drew the cellular lattice that burns in when the view stands still (each untraced pixel pulled
-     * toward its block's bounds for n² frames; Artem 08.11, measured |dL| ×4.3 from n = 1 to the floor). The near volume
-     * interleaves with the rays (half its cells a frame from the first interleaved rung, a quarter from the last two above LOW),
-     * the composites cut the dust once per pixel from rung 5 ({@link Step#cutOnce}), and below LOW (rung 8) only the steps per ray
-     * thin: at Artem's Zearth scene (28.11, MEDIUM, 2560×1600) the floor of a
-     * ladder that thinned the rays alone still cost 21–29 ms against the 15 ms budget, 12–17 ms of it in parts no rung touched.
+     * toward its block's bounds for n² frames; Artem 08.11, measured |dL| ×4.3 from n = 1 to the floor). The settings' own
+     * rungs (HIGH 0, MEDIUM 2, LOW 8) keep their pictures; below LOW the rays and the dust march take fewer steps, the near volume updates a
+     * quarter of its slices a frame and, on the last rung, the composites' wall foreground takes half its medium steps:
+     * at Artem's Zearth scene (28.11, MEDIUM, 2560×1600, +165 s) the old floor cost 27 ms against the 15 ms budget, 19 of
+     * them in parts no rung touched.
      */
     static final Step[] LADDER = {
             rung(0, 48, 1, 1), rung(1, 36, 1, 1), rung(2, 28, 1, 1),
-            rung(3, 22, 1, 1), rung(4, 64, 2, 2), rung(5, 48, 2, 2),
-            rung(6, 36, 2, 2), rung(7, 28, 2, 4), rung(8, 22, 2, 4),
+            rung(3, 22, 1, 1), rung(4, 64, 2, 1), rung(5, 48, 2, 1),
+            rung(6, 36, 2, 1), rung(7, 28, 2, 1), rung(8, 22, 2, 1),
             rung(9, 16, 2, 4), rung(10, 12, 2, 4)
     };
 
     // Keep the preset pictures. Interpolate the step cap by rung distance between HIGH (0), MEDIUM (2) and LOW (8); below LOW
     // 8 fewer a rung.
     private static Step rung(int index, int raySteps, int interleave, int volume) {
-        boolean cutOnce = index >= 5;
+        boolean coarseMedium = index >= 10;
         int steps = index <= 2 ? 128 - index * (128 - 104) / 2 : index <= 8 ? 104 - Math.round((index - 2) * (104 - 96) / 6f) : 96 - 8 * (index - 8);
         int divisor = index < 2 ? 4 : index <= 5 ? 5 : 6;
-        return new Step(2, raySteps, interleave, divisor, steps, volume, cutOnce);
+        return new Step(2, raySteps, interleave, divisor, steps, volume, coarseMedium);
     }
 
     /**
@@ -325,7 +333,7 @@ public final class PallPass {
 
         /**
          * As above, with the near volume's medium pass {@code nearMs} (it follows the rung's {@link Step#volume}) and the composites
-         * {@code compositeMs} ({@link Step#cutOnce}).
+         * {@code compositeMs} ({@link Step#coarseMedium}).
          */
         boolean sample(double ms, double rayMs, double wallMarchMs, double wallResolveMs, double nearMs, double compositeMs, int gen, long now) {
             if (gen != generation || ceiling < 0 || pinned) return false;
@@ -707,6 +715,8 @@ public final class PallPass {
      * submission.
      */
     private static final long[] CPU = new long[RING];
+    /** Whether the pair's frame ran the dust pass: only then do the composites read the dust and its wall foreground. */
+    private static final boolean[] DUST = new boolean[RING];
     private static final String[] EVENTS = new String[RING];
     private static StringBuilder note = new StringBuilder();
     private static final java.lang.management.ThreadMXBean THREADS = java.lang.management.ManagementFactory.getThreadMXBean();
@@ -950,6 +960,7 @@ public final class PallPass {
         int n = interleave, phase = ORDER[n - 1][(int) (frame % (n * n))];
         float ox = phase % n, oy = phase / n;
         int timing = warming ? -1 : begin();
+        if (timing >= 0) DUST[timing] = f.dustWall.active;
 
         int previous = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         GL11.glGetIntegerv(GL11.GL_VIEWPORT, VIEWPORT);
@@ -1182,7 +1193,8 @@ public final class PallPass {
         // 0 — no dust pass this frame (fx_pall_composite: Sampler6 is the dust pass's atlas)
         c.safeGetUniform("DwDiv").set(f.dustWall.active ? (float) DustWallPass.divisor() : 0f);
         c.safeGetUniform("DwHazeOnly").set(f.dustWall.active && DustWallPass.hazeOnly ? 1f : 0f);
-        c.safeGetUniform("DwCutOnce").set(LADDER[DETAIL.level].cutOnce() ? 1f : 0f);
+        c.safeGetUniform("DwMediumSteps").set((float) step.mediumSteps());
+        c.safeGetUniform("PallDiag").set((float) DustWallDiag.composite);
         c.safeGetUniform("PallFroxel").set(f.quality.tile, VOLUME_NEAR, VOLUME_FAR, 0f);
         c.safeGetUniform("PallLamps").set(lamps ? 1f : 0f);
         c.safeGetUniform("InvViewProj").set(INVERSE);
@@ -1750,7 +1762,8 @@ public final class PallPass {
                 parts.append(String.format(Locale.ROOT, " %.1f", part));
                 if (q - 1 == RAYS_PART) rays = part;
                 if (q == 2) near = part;
-                if (q == STAMPS - 1) composite = part;
+                // (the wall foreground's steps follow the rung only where the composites read the dust)
+                if (q == STAMPS - 1 && DUST[i]) composite = part;
                 if (q == 6) wallMarch = part;
                 if (q == 7 || q == 8) wallResolve += part; // Pack and resolve both scale with atlas pixels.
                 before = Math.max(before, at);
