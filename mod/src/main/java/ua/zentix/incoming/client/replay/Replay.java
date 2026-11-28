@@ -55,6 +55,22 @@ public final class Replay {
         return births == null ? () -> fallback : births.birth(id, gameTime, fallback);
     }
 
+    /**
+     * Whether a detonation packet judged {@code live} by the markers is its burst. In a replay, once the archive is
+     * indexed, only within {@link Markers#STEP} of its original packet's recording tick: in a video export's pre-roll the
+     * markers judge live a detonation packet read thousands of ticks after its recording tick, which would restart the
+     * show from the burst. Recording positions depend on neither the client's game time nor its lead over the server.
+     */
+    public static boolean born(int id, long gameTime, boolean live) {
+        if (!live || !active()) return live;
+        openClock();
+        return born(true, births == null ? null : births.tick(id, gameTime), MARKERS.place);
+    }
+
+    static boolean born(boolean live, Integer recorded, int place) {
+        return live && (recorded == null || Math.abs(place - recorded) <= Markers.STEP);
+    }
+
     private static void openClock() {
         if (opened) return;
         opened = true;

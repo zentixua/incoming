@@ -26,9 +26,9 @@ paths:
   without clearing the snapshot marker. The nuclear show uses the editor's fractional replay position
   (`getPartialReplayTick`) or the export frame's exact start tick plus fractional progress. A paused editor
   supplies its held tick. Both render and tick consumers read that position on demand. Export draws directly
-  between client frame events. The integer marker identifies live packet births and seek membership. A replayed
-  detonation packet is the burst only at its recorded game time (`ClientNuclear.born`, within 40 ticks): a snapshot's
-  repeat judged live in an export's pre-roll would restart the show (`aReplayedDetonationIsLiveOnlyAtItsBurst`).
+  between client frame events. The integer marker identifies live packet births and seek membership. A detonation
+  packet judged live is the burst only within `Markers.STEP` of its original packet's recording tick once the archive
+  is indexed (`Replay.born`): an export's pre-roll reads such a packet thousands of ticks later and judges it live.
   `RecordedBursts` scans the UUID-matched archive in the background from replay open. Cold seeks display an
   estimate until the original packet outside snapshots supplies its exact birth. Shows predating the archive
   use its initial world time. World exit interrupts the reader. Check: `replay` scenario (`SCENARIO replay seek` lines); replay-server model:
