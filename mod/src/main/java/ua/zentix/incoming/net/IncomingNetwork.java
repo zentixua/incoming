@@ -83,6 +83,7 @@ public final class IncomingNetwork {
         event.registrar(version()).executesOn(net.neoforged.neoforge.network.registration.HandlerThread.NETWORK)
                 .playToServer(C2S.LodBatchReceived.TYPE, C2S.LodBatchReceived.CODEC, ua.zentix.incoming.compat.VoxyLods::batchReceived)
                 .playToClient(S2C.VoxyChunk.TYPE, S2C.VoxyChunk.CODEC, (p, ctx) -> ClientHooks.get().voxyChunk(p))
+                .playToClient(S2C.VoxyChunkRaw.TYPE, S2C.VoxyChunkRaw.CODEC, (p, ctx) -> ClientHooks.get().voxyChunk(p.chunk()))
                 .playToClient(S2C.LodBatchFinished.TYPE, S2C.LodBatchFinished.CODEC, (p, ctx) -> ClientHooks.get().lodBatchFinished(p, ctx));
     }
 }
