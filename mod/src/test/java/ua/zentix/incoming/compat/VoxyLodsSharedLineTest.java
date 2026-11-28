@@ -46,7 +46,7 @@ class VoxyLodsSharedLineTest {
      * @return {our chunks per minute, our line share, max queue ahead of a game packet in ms, mean window KiB}
      */
     private static double[] run(boolean jitter, double otherQueue, boolean fixed) throws Exception {
-        double rate = 4500, oneWay = 27, compression = 5.7;
+        double rate = 4500, oneWay = 27, compression = VoxyLods.WIRE_RATIO;
         EmbeddedChannel channel = new EmbeddedChannel();
         try {
             record Event(double at, int ack) {}

@@ -553,8 +553,13 @@ public final class FxLayer {
                 HEAT.lastFrames, HeatPass.describe(), FxBloom.describe(), SceneDepth.describe(), LayerTimes.describe() + "; " + HalfPass.describe());
     }
 
-    /** F3: layer GPU time by pass and part (while F3 is open, the probe runs). */
+    /** F3 version line, read once when F3 first opens (class init runs without a mod list in unit tests). */
+    private static String versionLine;
+
+    /** F3: the mod's version, layer GPU time by pass and part (while F3 is open, the probe runs). */
     public static void debugText(net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent.DebugText e) {
+        if (versionLine == null) versionLine = "Incoming " + ua.zentix.incoming.net.IncomingNetwork.version();
+        e.getRight().add(versionLine);
         LayerTimes.debugLines(e.getRight());
     }
 

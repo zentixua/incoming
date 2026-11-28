@@ -170,12 +170,12 @@ class VoxyLodsTest {
     }
 
     /**
-     * The LTE case measured on the rig (26.11.2026): 4.5 MB/s, 54 ms round trip, ruin chunks compressing 5.7× on the
-     * wire. A tick-paced sender with one acknowledged batch at a time delivered 0.07 MB/s of that line.
+     * The LTE case measured on the rig (26.11.2026): 4.5 MB/s, 54 ms round trip, ruin chunks as sent
+     * ({@link VoxyLods#WIRE_RATIO} section bytes per wire byte). A tick-paced sender with one acknowledged batch at a time delivered 0.07 MB/s of that line.
      */
     @Test
     void acknowledgementsKeepAnLteLineFullWithoutAStandingQueue() {
-        double[] lte = line(4500, 27, 5.7);
+        double[] lte = line(4500, 27, VoxyLods.WIRE_RATIO);
         assertTrue(lte[1] > 0.9, "line share " + lte[1]);
         assertTrue(lte[0] < 30, "standing queue ahead of game packets " + lte[0] + " ms");
     }
@@ -190,7 +190,7 @@ class VoxyLodsTest {
     void slowerLinesKeepTheLineFullWithAShortQueue() {
         StringBuilder report = new StringBuilder();
         boolean ok = true;
-        for (double[] l : new double[][]{{4500, 27, 2.5}, {1250, 20, 5.7}, {1250, 20, 2.5}, {625, 20, 5.7}, {625, 20, 2.5}}) {
+        for (double[] l : new double[][]{{4500, 27, 2.5}, {1250, 20, VoxyLods.WIRE_RATIO}, {1250, 20, 2.5}, {625, 20, VoxyLods.WIRE_RATIO}, {625, 20, 2.5}}) {
             double[] r = line(l[0], l[1], l[2]);
             String row = String.format(Locale.ROOT, "%.2f MB/s, RTT %.0f ms, %.1fx: standing queue %.0f ms, line share %.2f",
                     l[0] / 1000, 2 * l[1], l[2], r[0], r[1]);
@@ -319,7 +319,9 @@ class VoxyLodsTest {
             VoxyLods.Viewer viewer = new VoxyLods.Viewer(channel, client);
             byte[] data = new byte[64 * 1024];
             for (int i = 0; i < 768; i++) viewer.offer(i, packet(i, data));
-            S2C.VoxyChunk fresh = packet(3, new byte[64 * 1024]);
+            byte[] changed = new byte[64 * 1024];
+            changed[0] = 1;
+            S2C.VoxyChunk fresh = packet(3, changed);
             viewer.offer(3, fresh);
             viewer.offer(900, packet(900, data));
             assertEquals(1, viewer.dropped);
@@ -332,6 +334,57 @@ class VoxyLodsTest {
             assertEquals(768, client.chunks.size());
             assertSame(fresh, client.chunks.stream().filter(p -> p.x() == 3).findFirst().orElseThrow());
             assertEquals(0, viewer.bytes + viewer.stockBytes());
+        } finally {
+            channel.finishAndReleaseAll();
+        }
+    }
+
+    /**
+     * A chunk with the bytes last queued for the player is not sent again (its Voxy has them; a Flashback recording would
+     * keep a second copy), a changed one is; after LOD Server Support overwrote it on the client, or in another world,
+     * the same bytes go again.
+     */
+    @Test
+    void sameBytesAreNotSentTwiceUntilTheClientLosesThem() {
+        EmbeddedChannel channel = new EmbeddedChannel();
+        try {
+            Receiver client = new Receiver();
+            VoxyLods.Viewer viewer = new VoxyLods.Viewer(channel, client);
+            byte[] ruins = new byte[30_000], more = ruins.clone();
+            ruins[7] = 3;
+            more[7] = 4;
+            viewer.offer(1, packet(1, ruins));
+            viewer.offer(1, packet(1, ruins.clone())); // waiting: no second copy queued
+            assertEquals(1, viewer.queue.size());
+            tick(viewer, channel);
+            client.ackAll(viewer);
+            viewer.offer(1, packet(1, ruins.clone())); // already sent
+            assertEquals(0, viewer.queue.size());
+            assertEquals(2, viewer.repeats);
+            viewer.offer(1, packet(1, more)); // the ruins grew
+            assertEquals(1, viewer.queue.size());
+            tick(viewer, channel);
+            client.ackAll(viewer);
+            viewer.forget(1); // LSS wrote the disk chunk into the client's Voxy
+            viewer.offer(1, packet(1, more.clone()));
+            assertEquals(1, viewer.queue.size());
+            tick(viewer, channel);
+            client.ackAll(viewer);
+            viewer.clear(); // another world
+            viewer.offer(1, packet(1, more.clone()));
+            assertEquals(1, viewer.queue.size());
+            tick(viewer, channel);
+            assertEquals(4, client.chunks.size());
+            // a full queue drops a chunk: it is not remembered as sent
+            VoxyLods.Viewer full = new VoxyLods.Viewer(null, (p, l) -> {});
+            byte[] big = new byte[64 * 1024];
+            for (int i = 0; i < 768; i++) full.offer(i, packet(i, big));
+            full.offer(900, packet(900, ruins));
+            assertEquals(1, full.dropped);
+            full.queue.clear(); // as if sent
+            full.bytes = 0;
+            full.offer(900, packet(900, ruins));
+            assertEquals(1, full.queue.size(), "a dropped chunk goes when there is room");
         } finally {
             channel.finishAndReleaseAll();
         }
@@ -415,7 +468,7 @@ class VoxyLodsTest {
     void aTrickleDoesNotOpenTheWindowForTheNextBurst() {
         StringBuilder report = new StringBuilder();
         boolean ok = true;
-        for (double[] l : new double[][]{{4500, 27, 5.7}, {1250, 20, 5.7}, {1250, 20, 2.5}, {625, 20, 5.7}, {625, 20, 2.5}}) {
+        for (double[] l : new double[][]{{4500, 27, VoxyLods.WIRE_RATIO}, {1250, 20, VoxyLods.WIRE_RATIO}, {1250, 20, 2.5}, {625, 20, VoxyLods.WIRE_RATIO}, {625, 20, 2.5}}) {
             double[] r = burstAfterTrickle(l[0], l[1], l[2]);
             report.append(String.format(Locale.ROOT, "%n  %.2f MB/s, RTT %.0f ms, %.1fx: window at burst %4.0f KiB, max queue %4.0f ms, %4.0f ms of the first 10 s above 100 ms",
                     l[0] / 1000, 2 * l[1], l[2], r[0], r[1], r[2]));

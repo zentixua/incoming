@@ -85,9 +85,9 @@ Scripts needing numpy/scipy/soundfile/Pillow declare them in `# /// script` (PEP
 CI checks each commit once, on `main` push and PR; branches without PRs get none: open a draft at once.
 Checks follow changed paths (`tools.md`); Итог decides merge, failing if any needed check fails or is canceled.
 Release steps: `tools.md`.
-A PR changing packet/entity-data formats bumps `IncomingNetwork.PROTOCOL`. A release with behavior/lang keys different
-from the last shipped jar bumps it if not already bumped during that release: old jars must not join new hosts
-(NeoForge reports different mod versions).
+Versions follow common practice, nothing custom (Artem, 28.11): a release is `X.Y.Z`; after it `main` is the next
+`X.Y.Z-dev`, a test build `X.Y.Z-rc.N`; both get `+<commit>` (`build.gradle`). Network version = mod version: NeoForge
+refuses another build.
 
 ## Architecture (`ua.zentix.incoming` packages)
 Area packages: `strike/` orders/launch, `entity/`/`guidance/` flight, `warhead/` explosion, `nuclear/`, `defense/` air
