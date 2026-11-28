@@ -14,6 +14,7 @@ Exit 0 pass, 1 fail, 2 pending (auto-update on, jar not yet replaced).
 import argparse
 import hashlib
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -22,14 +23,21 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths  # noqa: E402
 
 PACKWIZ = "packwiz-installer-bootstrap.jar"
+# The whole command must be the bootstrap's own run (a prefix like `true ||` or `#` disables it)
+RUN = re.compile(r'^\\?"\$INST_JAVA\\?"\s+-jar\s+' + re.escape(PACKWIZ) + r'\s+https://\S+$')
 
 
-def prelaunch(cfg_text):
-    """The instance's PreLaunchCommand value ('' when absent)."""
+def setting(cfg_text, key):
+    """An instance.cfg value ('' when absent)."""
     for line in cfg_text.splitlines():
-        if line.startswith("PreLaunchCommand="):
+        if line.startswith(key + "="):
             return line.split("=", 1)[1].strip()
     return ""
+
+
+def auto_update(cfg_text):
+    """Prism runs the instance's PreLaunchCommand only with OverrideCommands=true (unticked: the old line stays)."""
+    return setting(cfg_text, "OverrideCommands") == "true" and bool(RUN.match(setting(cfg_text, "PreLaunchCommand")))
 
 
 def sha256(path):
@@ -48,12 +56,15 @@ def incoming_jars(mods_dir):
 def judge(cfg_text, jar_shas, release_sha):
     """(code, lines): 0 pass, 1 fail, 2 pending. Pure: tested without Prism or GitHub."""
     lines, code = [], 0
-    cmd = prelaunch(cfg_text)
-    if PACKWIZ not in cmd:
-        lines.append(f"FAIL pack auto-update is off: PreLaunchCommand is {cmd!r}, it must run {PACKWIZ}")
+    if not auto_update(cfg_text):
+        lines.append(f"FAIL pack auto-update is off: OverrideCommands {setting(cfg_text, 'OverrideCommands')!r}, "
+                     f"PreLaunchCommand {setting(cfg_text, 'PreLaunchCommand')!r}; it must run {PACKWIZ}")
         code = 1
     else:
         lines.append("ok   pack auto-update is on")
+    if not jar_shas and code == 0:
+        lines.append("WAIT mods/ holds no incoming jar: the next launch installs it")
+        return 2, lines
     if len(jar_shas) != 1:
         lines.append(f"FAIL mods/ holds {len(jar_shas)} incoming jars: {', '.join(jar_shas) or 'none'}")
         return 1, lines
