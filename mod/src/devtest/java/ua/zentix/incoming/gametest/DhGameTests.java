@@ -123,7 +123,10 @@ public final class DhGameTests {
         h.runAfterDelay(5, () -> DhUpdates.mark(level, c, level.getGameTime()));
         h.succeedWhen(() -> {
             h.assertTrue(sent.count(c) == 2, "shipments " + sent.count(c));
-            long a = sent.ticks.get(0), b = sent.ticks.get(1);
+            // this chunk's shipments only: other tests' pending marks reach the same sink
+            List<Long> own = new ArrayList<>();
+            for (int i = 0; i < sent.chunks.size(); i++) if (sent.chunks.getLong(i) == c.toLong()) own.add(sent.ticks.get(i));
+            long a = own.get(0), b = own.get(1);
             h.assertTrue(b - a >= 40, "repeat in " + (b - a) + " tick");
         });
     }
