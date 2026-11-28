@@ -101,6 +101,19 @@ const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 const float CROSS = 0.15;
 
 out vec4 fragColor;
+// The dust's read at the ray frame (PallPass: the layer-frame draw writes them beside its pall, the display reads them): the
+// dust wave in front of the pixel cut at its depth (rgb shown light, a transmittance), the medium in front of the dust's entry,
+// and (share of the wall behind the media, 1 where a wall was read). The display takes the four rays' taps of its depth class
+// and inserts the wall with its own air; a pixel without such a tap reads the dust itself. The full-resolution read cost
+// 4.7 ms of the composites' 6.7 at Artem's Zearth scene (+165 s held, MEDIUM, 2560×1600), most of it occupancy-bound fetches
+out vec4 wallHalfLight;
+out vec4 wallHalfEntry;
+out vec4 wallHalfShare;
+// 1: the display reads the dust from the layer frame's targets (DwHalfLight etc. on their own units)
+uniform float DwHalf;
+uniform sampler2D DwHalfLight;
+uniform sampler2D DwHalfEntry;
+uniform sampler2D DwHalfShare;
 
 // Pall above eye-relative point p as a flat slab: green-channel optical depth (x), albedo (y), asymmetry (z), ground albedo
 // below (w: land/water). The pall's matter is the haze of both slots
@@ -475,6 +488,39 @@ vec3 flashVeil(vec3 dir, float behind) {
     return min(veil, vec3(FLASH_VEIL_PEAK));
 }
 
+// The dust from the layer frame's targets at full pixel `full` of view-axis depth `depth`: the four nearest rays' taps of the
+// pixel's depth class (as upsample), bilinear; false where none matches (the caller reads the dust itself)
+bool wallFromHalf(ivec2 full, ivec2 fullSize, ivec2 lowSize, float depth, out vec4 light, out vec4 entry, out float share) {
+    vec2 at = vec2(pallLattice(float(full.x) + 0.5, PallFrame.z), pallLattice(float(full.y) + 0.5, PallFrame.z));
+    ivec2 base = ivec2(floor(at));
+    vec2 f = at - vec2(base), slope = pallSlope(Sampler1, full, fullSize, depth);
+    vec4 l = vec4(0.0), e = vec4(0.0);
+    float sh = 0.0, total = 0.0, walls = 0.0;
+    for (int j = 0; j <= 1; j++) {
+        for (int i = 0; i <= 1; i++) {
+            ivec2 t = clamp(base + ivec2(i, j), ivec2(0), lowSize - 1);
+            float d = sampleDepth(t, fullSize), a = pallAlike(d, pallAhead(depth, slope, vec2(rayPixel(t, fullSize) - full)));
+            if (a < 0.5) continue;
+            float w = mix(1.0 - f.x, f.x, float(i)) * mix(1.0 - f.y, f.y, float(j)) * a + 1e-4;
+            vec4 s3 = texelFetch(DwHalfShare, t, 0);
+            vec4 l3 = texelFetch(DwHalfLight, t, 0), e3 = texelFetch(DwHalfEntry, t, 0);
+            if (!pallValid(l3) || !pallValid(e3)) continue;
+            l += w * l3;
+            e += w * e3;
+            sh += w * s3.r;
+            walls += w * s3.g;
+            total += w;
+        }
+    }
+    if (total <= 0.0) return false;
+    light = l / total;
+    entry = e / total;
+    share = sh / total;
+    // (no tap read a wall: no dust in front of the pixel)
+    if (walls <= 0.0) light = vec4(0.0, 0.0, 0.0, 1.0);
+    return true;
+}
+
 void main() {
     ivec2 fullSize = textureSize(Sampler1, 0), lowSize = textureSize(Sampler0, 0);
     ivec2 full = ivec2(gl_FragCoord.xy);
@@ -528,8 +574,21 @@ void main() {
     bool haveSpans = false;
     int diag = int(PallDiag + 0.5);
     if ((diag & 4) != 0) pall = air = vec4(0.0, 0.0, 0.0, 1.0);
-    if (DwDiv > 0.0 && (diag & 8) == 0) {
+    bool wallRead = false;
+    vec4 halfLight, halfEntry;
+    float halfShare;
+    if (DwDiv > 0.0 && (diag & 8) == 0 && PallLayerFrame == 0 && DwHalf > 0.5
+            && wallFromHalf(full, fullSize, lowSize, depth, halfLight, halfEntry, halfShare)) {
+        // the dust as the layer frame read it, inserted with this pixel's own air
+        wall.light = halfLight;
+        if (halfLight.a < 1.0) {
+            beforeWall = mix(halfEntry, air, halfShare);
+            entry = halfEntry;
+            pall = insertWall(air, beforeWall, halfLight);
+        }
+    } else if (DwDiv > 0.0 && (diag & 8) == 0) {
         wall = wallLayer(Sampler6, Sampler1, vec2(full) + 0.5, depth, DwDiv);
+        wallRead = true;
         if (wall.light.a < 1.0) {
             bool aroundEye = DwHazeOnly > 0.5 && wall.depth.x < DW_HAZE_AT_EYE || (diag & 2) != 0;
             if (!aroundEye && (air.a < 1.0 || any(greaterThan(air.rgb, vec3(0.0))))) {
@@ -543,6 +602,18 @@ void main() {
     }
     if (PallLayerFrame != 0) {
         fragColor = pall;
+        // the dust's read for the display (DwHalf): its light, the medium in front of its entry, the share behind the media
+        bool hasWall = wall.light.a < 1.0;
+        wallHalfLight = hasWall ? wall.light : vec4(0.0, 0.0, 0.0, 1.0);
+        wallHalfEntry = hasWall ? entry : vec4(0.0, 0.0, 0.0, 1.0);
+        float sh = 0.0;
+        if (hasWall) {
+            // (beforeWall = mix(entry, air, share): its alpha gives the share back)
+            float span = entry.a - air.a;
+            sh = abs(span) > 1e-6 ? clamp((entry.a - beforeWall.a) / span, 0.0, 1.0) : 0.0;
+            if (beforeWall == vec4(0.0, 0.0, 0.0, 1.0) && entry == vec4(0.0, 0.0, 0.0, 1.0)) sh = 0.0;
+        }
+        wallHalfShare = vec4(sh, hasWall ? 1.0 : 0.0, 0.0, 0.0);
         return;
     }
     if (PallFire0[0].x > 0.0 || PallFire1[0].x > 0.0) {
@@ -609,6 +680,8 @@ void main() {
         float surface = pallScene(texelFetch(Sampler1, full, 0).g);
         if (seeBehind(depth, surface)) {
             if (!haveSpans) spans = mediumSpans(dir0);
+            // (the display took the dust from the layer frame: a pane needs its intervals)
+            if (!wallRead && DwDiv > 0.0 && wall.light.a < 1.0) wall = wallLayer(Sampler6, Sampler1, vec2(full) + 0.5, depth, DwDiv);
             vec4 front = mediumTo(surface, full, dir0, nearEnd, nearDepth, nearWorld, rays, wall.light.a < 1.0 ? air : laid, spans);
             if (wall.light.a < 1.0) {
                 vec4 nearWall = wallTo(wall, surface);

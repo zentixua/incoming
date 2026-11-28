@@ -624,7 +624,14 @@ public final class PallPass {
 
     private static int fullW, fullH, lowW, lowH, factor, interleave = 1, cellsW, cellsH;
     /** Ray frame, two history frames (alternating previous/current) and the whole pall in front of the world for layer quads. */
-    private static int[] TEXTURES = {-1, -1, -1, -1}, FBOS = {-1, -1, -1, -1};
+    /**
+     * Ray frame, two history frames, the whole pall in front of the world for layer quads (3), and the dust's read at the ray
+     * frame (4–6: light, the medium in front of its entry, the share behind the media; fx_pall_composite DwHalf). Framebuffer 7
+     * draws 3–6 at once (the layer-frame composite).
+     */
+    private static int[] TEXTURES = {-1, -1, -1, -1, -1, -1, -1}, FBOS = {-1, -1, -1, -1, -1, -1, -1, -1};
+    /** Units of the dust's ray-frame read in the display composite (after the glass's 16). */
+    static final int HALF_UNIT = 17;
     /**
      * Near volume atlases: two medium volumes (previous/current), the pall seen to each slice, and the sums' blocks
      * (fx_pall_froxel_sum: one row of tiles, VOLUME_SLICES / 8 blocks = VOLUME_COLUMNS).
@@ -1200,8 +1207,9 @@ public final class PallPass {
             SceneDepth.bindSee(c);
         }
         if (f.dustWall.active && (!warming || prepared.layerStage())) {
-            // Layer quads need the same ordered medium as the display, without glass or world lighting.
-            GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, FBOS[3]);
+            // Layer quads need the same ordered medium as the display, without glass or world lighting; beside it, the dust's
+            // read the display takes (DwHalf)
+            bindHalf(c);
             RenderSystem.viewport(0, 0, lowW, lowH);
             RenderSystem.disableBlend();
             c.safeGetUniform("PallLayerFrame").set(1);
@@ -1211,8 +1219,12 @@ public final class PallPass {
             RenderSystem.enableBlend();
         }
         c.safeGetUniform("PallLayerFrame").set(0);
+        boolean half = f.dustWall.active && !warming && DustWallDiag.halfWall;
+        c.safeGetUniform("DwHalf").set(half ? 1f : 0f);
+        halfBind = half;
         // surface flame flickers by 3D noise
         if (!warming || !prepared.layerStage()) quad(c, true, warming);
+        halfBind = false;
         RenderSystem.enableDepthTest();
         end(timing);
 
@@ -1321,6 +1333,16 @@ public final class PallPass {
             mushroomBuffer.limit(limit);
         }
         int unit = GlStateManager._getActiveTexture();
+        if (s == composite) {
+            // the dust's ray-frame read (DwHalf): its own units, past the twelve ShaderInstance binds (a stand-in when off)
+            String[] names = {"DwHalfLight", "DwHalfEntry", "DwHalfShare"};
+            for (int k = 0; k < 3; k++) {
+                GlStateManager._activeTexture(GL13.GL_TEXTURE0 + HALF_UNIT + k);
+                GL11.glBindTexture(GL11.GL_TEXTURE_2D, halfBind ? TEXTURES[4 + k] : table);
+                Uniform.uploadInteger(Uniform.glGetUniformLocation(s.getId(), names[k]), HALF_UNIT + k);
+            }
+            GlStateManager._activeTexture(unit);
+        }
         if (withNoise) {
             // ShaderInstance cannot bind a 3D texture (all its textures are 2D): custom unit and binding
             GlStateManager._activeTexture(GL13.GL_TEXTURE0 + NOISE_UNIT);
@@ -1637,6 +1659,7 @@ public final class PallPass {
             GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GlConst.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, TEXTURES[i], 0);
             ok &= GlStateManager.glCheckFramebufferStatus(GlConst.GL_FRAMEBUFFER) == GlConst.GL_FRAMEBUFFER_COMPLETE;
         }
+        ok &= halfTargets();
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, previous);
         if (!ok) {
             Incoming.LOG.error("Nuclear dust pall: render targets {}×{} not created, no dust pall", lowW, lowH);
@@ -1644,6 +1667,39 @@ public final class PallPass {
             return false;
         }
         return rays(n);
+    }
+
+    /**
+     * Framebuffer 7: the layer frame's pall (texture 3) and the dust's ray-frame read (4–6), each output to its attachment by the
+     * location the composite's link gave it (GLSL 150). The ray-frame textures read their exact texels (nearest).
+     */
+    private static boolean halfTargets() {
+        if (FBOS[7] < 0) FBOS[7] = GlStateManager.glGenFramebuffers();
+        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, FBOS[7]);
+        for (int k = 0; k < 4; k++) {
+            if (k > 0) {
+                GlStateManager._bindTexture(TEXTURES[3 + k]);
+                GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GlConst.GL_NEAREST);
+                GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_NEAREST);
+            }
+            GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0 + k, GlConst.GL_TEXTURE_2D, TEXTURES[3 + k], 0);
+        }
+        return GlStateManager.glCheckFramebufferStatus(GlConst.GL_FRAMEBUFFER) == GlConst.GL_FRAMEBUFFER_COMPLETE;
+    }
+
+    /** The display composite's draw binds the dust's ray-frame read (else stand-ins). */
+    private static boolean halfBind;
+
+    /** Bind framebuffer 7 with its draw buffers in the composite's output order (every frame: each view has its own). */
+    private static void bindHalf(ShaderInstance c) {
+        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, FBOS[7]);
+        int[] buffers = {GL11.GL_NONE, GL11.GL_NONE, GL11.GL_NONE, GL11.GL_NONE};
+        String[] outputs = {"fragColor", "wallHalfLight", "wallHalfEntry", "wallHalfShare"};
+        for (int o = 0; o < 4; o++) {
+            int location = GL30.glGetFragDataLocation(c.getId(), outputs[o]);
+            if (location >= 0 && location < 4) buffers[location] = GL30.GL_COLOR_ATTACHMENT0 + o;
+        }
+        GL20.glDrawBuffers(buffers);
     }
 
     /** Ray target for interleave n: one pixel per n × n block of the ray frame; history stays (same frame size). */
@@ -1884,8 +1940,8 @@ public final class PallPass {
         private int interleave = 1;
         private int cellsW;
         private int cellsH;
-        private int[] TEXTURES = {-1, -1, -1, -1};
-        private int[] FBOS = {-1, -1, -1, -1};
+        private int[] TEXTURES = {-1, -1, -1, -1, -1, -1, -1};
+        private int[] FBOS = {-1, -1, -1, -1, -1, -1, -1, -1};
         private int[] VOLUME = {-1, -1, -1, -1};
         private int[] VOLUME_FBOS = {-1, -1, -1, -1};
         private int volumeW;

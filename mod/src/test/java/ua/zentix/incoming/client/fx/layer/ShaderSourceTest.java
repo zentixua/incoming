@@ -183,7 +183,7 @@ class ShaderSourceTest {
                         used.add(u);
                         // the layer binds these itself: 3D textures, the half-resolution tile cuts and quad
                         // rectangles (FxQuads.CUT_UNIT, RECT_UNIT), see-through surfaces (SceneDepth.GLASS_UNIT)
-                        if (type.equals("sampler3D") || u.equals("HalfCut") || u.equals("HalfRect") || u.equals("FxGlass")) continue;
+                        if (type.equals("sampler3D") || u.equals("HalfCut") || u.equals("HalfRect") || u.equals("FxGlass") || u.startsWith("DwHalf")) continue;
                         if (!(type.startsWith("sampler") ? samplers : numbers).contains(u)) bad.add(name + ": " + file + " " + type + " " + u);
                     }
                 }

@@ -50,6 +50,8 @@ public final class DustWallDiag {
      * storm frame, 4 smoke steps, 8 pall steps; 0 as shipped.
      */
     public static volatile int rays;
+    /** False: the display composite reads the dust at full resolution (its own wallLayer), not the layer frame's read. */
+    public static volatile boolean halfWall = true;
     /** Not null: the next drawn frame writes the pass's targets to files with this path prefix, then clears it. */
     public static volatile String dump;
 

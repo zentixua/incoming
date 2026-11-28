@@ -163,6 +163,10 @@ def march(program, scene, frame):
     return tuple(read(low, low, g.glGetFragDataLocation(program, n)).copy() for n in names)
 
 
+# the display reads the dust from the layer frame's ray-frame targets (fx_pall_composite DwHalf, PallPass framebuffer 7)
+HALF = {"on": False}
+
+
 def composite(program, scene, samples, glass=None, cloud=None, rays=None, mushroom=None, layer_frame=False,
               young=True, haze=0, smoke_span=None, ground_origin=(100, 0)):
     # Run the shipped pack and resolve before the full-resolution pall composite.
@@ -236,6 +240,30 @@ def composite(program, scene, samples, glass=None, cloud=None, rays=None, mushro
     g.glUniform1f(loc(program, "FxSee"), 0 if glass is None else 1)
     # FxGlass has a different texture target from the volume samplers.
     g.glUniform1i(loc(program, "FxGlass"), 16)
+    g.glUniform1f(loc(program, "DwHalf"), 0)
+    if HALF["on"] and not layer_frame:
+        # the layer frame first (its four outputs by their link locations), then the display reading its dust targets
+        fbo = g.glGenFramebuffers(1)
+        g.glBindFramebuffer(g.GL_FRAMEBUFFER, fbo)
+        texs = [texture(*rgba, low, low) for _ in range(4)]
+        for k, t in enumerate(texs):
+            g.glFramebufferTexture2D(g.GL_FRAMEBUFFER, g.GL_COLOR_ATTACHMENT0 + k, g.GL_TEXTURE_2D, t, 0)
+        bufs = [g.GL_NONE] * 4
+        for k, name in enumerate(("fragColor", "wallHalfLight", "wallHalfEntry", "wallHalfShare")):
+            at = g.glGetFragDataLocation(program, name)
+            if 0 <= at < 4:
+                bufs[at] = g.GL_COLOR_ATTACHMENT0 + k
+        g.glDrawBuffers(4, bufs)
+        g.glViewport(0, 0, low, low)
+        g.glUniform1i(loc(program, "PallLayerFrame"), 1)
+        quad(program)
+        g.glUniform1i(loc(program, "PallLayerFrame"), 0)
+        target(output, output, [rgba])
+        for k, name in enumerate(("DwHalfLight", "DwHalfEntry", "DwHalfShare")):
+            g.glActiveTexture(g.GL_TEXTURE0 + 17 + k)
+            g.glBindTexture(g.GL_TEXTURE_2D, texs[1 + k])
+            g.glUniform1i(loc(program, name), 17 + k)
+        g.glUniform1f(loc(program, "DwHalf"), 1)
     if glass is not None:
         g.glActiveTexture(g.GL_TEXTURE0 + 16)
         g.glBindTexture(g.GL_TEXTURE_2D, glass)
@@ -898,6 +926,20 @@ def interval_foreground(program):
     check(abs(shown[0] - shown[1]) < 0.01, "the cap's share of the dust does not move with where the far interval ends")
 
 
+def half_cases(composite_program):
+    """The display composite reading the dust from the layer frame's ray-frame targets (DwHalf): the foreground-order, pane,
+    crossing, interval and sparse-tap contracts hold as with the dust read at full resolution."""
+    HALF["on"] = True
+    try:
+        crossing_volume(composite_program)
+        interval_foreground(composite_program)
+        pane_order(composite_program)
+        foreground_volume(march_setup(), composite_program)
+        sparse_taps(composite_program)
+    finally:
+        HALF["on"] = False
+
+
 def main():
     context()
     composite_program = link("fx_pall_composite")
@@ -922,6 +964,7 @@ def main():
         "skin": skin_case,
         "hazeonly": lambda: haze_only_cases(composite_program),
         "interval": lambda: interval_foreground(composite_program),
+        "half": lambda: half_cases(composite_program),
     }
     for name in names or cases:
         cases[name]()
