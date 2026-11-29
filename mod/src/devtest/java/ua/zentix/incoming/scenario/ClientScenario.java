@@ -2145,22 +2145,26 @@ public final class ClientScenario {
         at(240, () -> {
             quickFlights();
             aimAhead(20);
-            // a dry grass field under the strike (the dust colour is the ground's), 160 m across: the skirt spreads over it; and a
-            // wedge cleared toward the viewer (toward −Z), widening from 15 m at the eye side to the field: trees between would hide
-            // the cloud's foot and the skirt drifting off the axis
-            int x0 = (int) Math.floor(target.x), z0 = (int) Math.floor(target.z), y0 = Math.max((int) target.y, 66), half = 80;
-            int reach = Math.min(200, matterDistances[0]);
-            for (int z = z0 + half; z >= z0 - reach; z -= 6) {
-                int z1 = Math.max(z - 5, z0 - reach), w = z1 >= z0 - half ? half : (int) Math.round(15 + (half - 15) * (double) (reach - (z0 - z1)) / (reach - half));
-                cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:dirt", x0 - w, y0 - 4, z1, x0 + w, y0 - 1, z));
-                cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:grass_block", x0 - w, y0, z1, x0 + w, y0, z));
-                cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", x0 - w, y0 + 1, z1, x0 + w, y0 + 30, z));
-            }
+            int x0 = (int) Math.floor(target.x), z0 = (int) Math.floor(target.z), y0 = Math.max((int) target.y, 66);
             target = new Vec3(x0 + 0.5, y0 + 1, z0 + 0.5);
             Incoming.LOG.info("SCENARIO matter target {}", xyz(target));
             Minecraft.getInstance().player.getAbilities().flying = true;
             hover = true;
-            matterLook(matterDistances[0], 0);
+        });
+        // the fills wait for the server's chunks under them ("That position is not loaded" otherwise: the 10 s after the teleport
+        // do not generate them on a CPU host), then the viewer goes to its place
+        for (int k = 260; k < 6000; k += 20) at(k, () -> {
+            if (matterFillAsked) return;
+            int half = 80, reach = Math.min(200, matterDistances[0]);
+            int x0 = (int) Math.floor(target.x), z0 = (int) Math.floor(target.z);
+            var server = Minecraft.getInstance().getSingleplayerServer();
+            server.execute(() -> {
+                if (matterFillAsked) return;
+                for (int cx = (x0 - half) >> 4; cx <= (x0 + half) >> 4; cx++)
+                    for (int cz = (z0 - reach) >> 4; cz <= (z0 + half) >> 4; cz++) if (!server.overworld().hasChunk(cx, cz)) return;
+                matterFillAsked = true;
+                Minecraft.getInstance().execute(this::matterFill);
+            });
         });
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.ExplosionEvent.Start e) -> {
             if (!e.getLevel().isClientSide() && matterBlast < 0 && matterArmed && e.getExplosion().center().distanceTo(target) < 80) matterBlast = tick;
@@ -2169,7 +2173,7 @@ public final class ClientScenario {
         for (int k = 1200; k < 9000; k += 20) {
             int at = k;
             at(k, () -> {
-                if (matterArmed) return;
+                if (matterArmed || !matterFilled) return;
                 var lr = Minecraft.getInstance().levelRenderer;
                 BlockPos ground = BlockPos.containing(target.x, target.y - 1, target.z);
                 boolean ready = lr.isSectionCompiled(ground) && lr.isSectionCompiled(ground.offset(0, 0, -32)) && lr.isSectionCompiled(ground.offset(0, 0, 32));
@@ -2182,7 +2186,27 @@ public final class ClientScenario {
         matterOn = true;
     }
 
-    private boolean matterOn, matterArmed, matterPlanned;
+    private boolean matterOn, matterArmed, matterPlanned, matterFilled;
+    private volatile boolean matterFillAsked;
+
+    /**
+     * A dry grass field under the strike (the dust colour is the ground's), 160 m across: the skirt spreads over it; and a wedge
+     * cleared toward the viewer (toward −Z), widening from 15 m at the eye side to the field: trees between would hide the
+     * cloud's foot and the skirt drifting off the axis. Then the viewer goes to its place.
+     */
+    private void matterFill() {
+        int x0 = (int) Math.floor(target.x), z0 = (int) Math.floor(target.z), y0 = (int) target.y - 1, half = 80;
+        int reach = Math.min(200, matterDistances[0]);
+        for (int z = z0 + half; z >= z0 - reach; z -= 6) {
+            int z1 = Math.max(z - 5, z0 - reach), w = z1 >= z0 - half ? half : (int) Math.round(15 + (half - 15) * (double) (reach - (z0 - z1)) / (reach - half));
+            cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:dirt", x0 - w, y0 - 4, z1, x0 + w, y0 - 1, z));
+            cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:grass_block", x0 - w, y0, z1, x0 + w, y0, z));
+            cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", x0 - w, y0 + 1, z1, x0 + w, y0 + 30, z));
+        }
+        Incoming.LOG.info("SCENARIO matter field filled at tick {}", tick);
+        matterFilled = true;
+        matterLook(matterDistances[0], 0);
+    }
     private int matterBlast = -1, matterNext, matterTicks, matterStage = -1, matterWait, matterDone;
     private double[] matterAges;
     private String matterName;

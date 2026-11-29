@@ -31,6 +31,7 @@ class ShapeRenderProbe {
         final CloudModel model;
         final float dustR, dustG, dustB, matterR, matterG, matterB;
         final double born;
+        final FarBlasts.StemRow stemRow = new FarBlasts.StemRow();
 
         Shot(WeaponType weapon, double born) {
             BlastSource source = BlastSource.of(weapon, false);
@@ -84,16 +85,17 @@ class ShapeRenderProbe {
                 @Override
                 public void tube(double ax, double ay, double az, double sa, double massA, double bx, double by, double bz, double sb, double massB,
                                  double kelvin, double rise) {
-                    out.tube(ax, ay, az, sa, sa, 0, massA, bx, by, bz, sb, sb, 0, massB, dustR, dustG, dustB, kelvin, rise, sa / Math.max(growth, 1));
+                    stemRow.add(ax, ay, az, sa, 0, massA, bx, by, bz, sb, 0, massB, kelvin, rise);
                 }
 
+                // the stem as FarBlasts draws it: one row of puffs
                 @Override
                 public void stem(double ax, double ay, double az, double sa, double sootA, double massA, double bx, double by, double bz, double sb,
                                  double sootB, double massB, double kelvin, double rise) {
-                    out.tube(ax, ay, az, sa, sa, sootA, massA, bx, by, bz, sb, sb, sootB, massB, dustR, dustG, dustB, kelvin, rise,
-                            sa / Math.max(growth, 1));
+                    stemRow.add(ax, ay, az, sa, sootA, massA, bx, by, bz, sb, sootB, massB, kelvin, rise);
                 }
             });
+            stemRow.flush(out, 0, 0, 0, dustR, dustG, dustB);
             return true;
         }
 

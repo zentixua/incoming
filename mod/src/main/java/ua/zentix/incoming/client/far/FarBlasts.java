@@ -144,6 +144,8 @@ public final class FarBlasts {
         /** Curtain of ejecta from loose ground ({@link Ejecta}); null — the target has none. */
         @Nullable
         final Ejecta curtain;
+        /** The stem pieces of the frame being emitted ({@link StemRow}). */
+        private final StemRow stemRow = new StemRow();
         /** Attenuation of the curtain's grains, in kg of mixture dust ({@link SmokeGrid#dustK} by the clods' colour) per kg of grains. */
         final double curtainK;
         boolean soundPending;
@@ -394,22 +396,20 @@ public final class FarBlasts {
                         out.blob(x + bx, y + by, z + bz, sh, sv, 0, dustKg, 0, matterR, matterG, matterB, kelvin, 0);
                     }
 
-                    // the stem — as a tube, like a fire's trail (near and far without beads); its puffs' frame — by the cloud's growth, as for the cap
                     @Override
                     public void tube(double ax, double ay, double az, double sa, double massA, double bx, double by, double bz, double sb,
                                      double massB, double kelvin, double rise) {
-                        out.tube(x + ax, y + ay, z + az, sa, sa, 0, massA, x + bx, y + by, z + bz, sb, sb, 0, massB, dustR, dustG, dustB, kelvin, rise,
-                                sa / Math.max(growth, 1));
+                        stemRow.add(ax, ay, az, sa, 0, massA, bx, by, bz, sb, 0, massB, kelvin, rise);
                     }
 
-                    // the stem with its soot (CloudModel.STEM_SOOT): one tube of both matters
+                    // the stem with its soot (CloudModel.STEM_SOOT): one row of both matters ({@link StemRow})
                     @Override
                     public void stem(double ax, double ay, double az, double sa, double sootA, double massA, double bx, double by, double bz, double sb,
                                      double sootB, double massB, double kelvin, double rise) {
-                        out.tube(x + ax, y + ay, z + az, sa, sa, sootA, massA, x + bx, y + by, z + bz, sb, sb, sootB, massB, dustR, dustG, dustB, kelvin,
-                                rise, sa / Math.max(growth, 1));
+                        stemRow.add(ax, ay, az, sa, sootA, massA, bx, by, bz, sb, sootB, massB, kelvin, rise);
                     }
                 });
+                stemRow.flush(out, x, y, z, dustR, dustG, dustB);
             }
             out.look(SmokeGrid.Look.SMOKE, 0);
             // each group keeps its own numbers ({@link SmokeGrid.Sink#slot}): the cloud's changing count must not renumber them
@@ -486,6 +486,51 @@ public final class FarBlasts {
     static final int SLOT_CURTAIN = CloudModel.SLOTS, SLOT_CONDENSATION = SLOT_CURTAIN + Ejecta.SLOTS, SLOT_WATER = SLOT_CONDENSATION + 64;
 
     /** Albedo of a mix of two dusts: share {@code share} of the first (by attenuation). */
+    /**
+     * The stem of a cloud as one row of Gaussian puffs along its axis ({@code SmokeGrid.Sink#segment}: puffs 1.2σ apart, a fractional
+     * last one), from its pieces' foot to their top, with their soot and dust: the model's stem is uniform by height, a σ wide
+     * as 0.9 of the cap's σh (DIRT-I). Drawn as a tube, the trail's places (every half disc, each a cluster) overlapped dozens of
+     * times across a column as wide as the cap: 100 strikes' stems doubled the plan's fill before merging (40 → 79 screens,
+     * SmokeRaidTest), the plan went to merge level 3 and the raid's puffs regrouped 9 times a frame (SmokeJitterTest). The row
+     * costs as the cap's puffs do; its puffs do not merge with one another (one segment).
+     */
+    static final class StemRow {
+        private double ax, ay, az, bx, by, bz, sigma, soot, dust, kelvin, rise, length;
+        private int pieces;
+
+        void add(double ax, double ay, double az, double sa, double sootA, double dustA, double bx, double by, double bz, double sb, double sootB,
+                 double dustB, double kelvin, double rise) {
+            double len = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay) + (bz - az) * (bz - az));
+            if (pieces++ == 0) {
+                this.ax = ax;
+                this.ay = ay;
+                this.az = az;
+                sigma = soot = dust = this.kelvin = this.rise = length = 0;
+            }
+            this.bx = bx;
+            this.by = by;
+            this.bz = bz;
+            soot += 0.5 * (sootA + sootB) * len;
+            dust += 0.5 * (dustA + dustB) * len;
+            sigma += 0.5 * (sa + sb) * len;
+            this.kelvin += kelvin * len;
+            this.rise += rise * len;
+            length += len;
+        }
+
+        /** The row into {@code out} at the cloud's place (x, y, z), dust of albedo (r, g, b); then empty for the next frame. */
+        void flush(SmokeGrid.Sink out, double x, double y, double z, float r, float g, float b) {
+            if (pieces == 0) return;
+            pieces = 0;
+            if (!(length > 0) || soot + dust <= 0) return;
+            double s = sigma / length;
+            out.slot(CloudModel.SLOT_STEM);
+            out.look(SmokeGrid.Look.SMOKE, 0);
+            out.segment(x + 0.5 * (ax + bx), y + 0.5 * (ay + by), z + 0.5 * (az + bz), 0.5 * (bx - ax), 0.5 * (by - ay), 0.5 * (bz - az), s, s, soot, dust, 0,
+                    r, g, b, kelvin / length, rise / length);
+        }
+    }
+
     static float mix(float a, float b, double share) {
         return (float) (b + (a - b) * Math.clamp(share, 0, 1));
     }

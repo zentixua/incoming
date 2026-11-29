@@ -65,6 +65,7 @@ class SmokeRaidTest {
         final Ejecta curtain;
         final double curtainK, x, z, born;
         final long seed;
+        final FarBlasts.StemRow stemRow = new FarBlasts.StemRow();
         final float dustR, dustG, dustB, matterR, matterG, matterB, clodR, clodG, clodB;
 
         Strike(CloudModel.Air air, GroundMaterial material, double x, double z, double born, long seed) {
@@ -127,18 +128,17 @@ class SmokeRaidTest {
                 @Override
                 public void tube(double ax, double ay, double az, double sa, double massA, double bx, double by, double bz, double sb, double massB,
                                  double kelvin, double rise) {
-                    out.tube(x + ax, ay, z + az, sa, sa, 0, massA, x + bx, by, z + bz, sb, sb, 0, massB, dustR, dustG, dustB, kelvin, rise,
-                            sa / Math.max(growth, 1));
+                    stemRow.add(ax, ay, az, sa, 0, massA, bx, by, bz, sb, 0, massB, kelvin, rise);
                 }
 
-                // the stem with its soot as one tube, as FarBlasts draws it
+                // the stem as FarBlasts draws it: one row of puffs
                 @Override
                 public void stem(double ax, double ay, double az, double sa, double sootA, double massA, double bx, double by, double bz, double sb,
                                  double sootB, double massB, double kelvin, double rise) {
-                    out.tube(x + ax, ay, z + az, sa, sa, sootA, massA, x + bx, by, z + bz, sb, sb, sootB, massB, dustR, dustG, dustB, kelvin, rise,
-                            sa / Math.max(growth, 1));
+                    stemRow.add(ax, ay, az, sa, sootA, massA, bx, by, bz, sb, sootB, massB, kelvin, rise);
                 }
             });
+            stemRow.flush(out, x, 0, z, dustR, dustG, dustB);
             out.look(SmokeGrid.Look.SMOKE, 0);
             if (curtain != null && t < curtain.life) FarBlasts.curtainClubs(curtain, t, seed, x, 0, z, curtainK, clodR, clodG, clodB, out);
             return true;
