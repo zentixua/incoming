@@ -56,9 +56,6 @@ public final class FxPool {
      * tick — from entity ticks, effects, spark tails — append at the end and tick from the next tick, like vanilla;
      * dead particles move past live ones in a single pass, preserving live order.
      */
-    /** The world air of the running tick ({@link #tick}), read by every particle. */
-    ua.zentix.incoming.util.Air air = ua.zentix.incoming.util.Air.CALM;
-
     public void tick(ClientLevel level) {
         if (level != this.level) {
             clear();
@@ -66,8 +63,6 @@ public final class FxPool {
             return;
         }
         int end = settled;
-        // one air for the tick's particles (it changes per tick: ClientAir)
-        air = ua.zentix.incoming.client.fx.ClientAir.now();
         for (int i = 0; i < end; i++) parts[i].tick(level, this);
         int w = 0;
         for (int i = 0; i < count; i++) {

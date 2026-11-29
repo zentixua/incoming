@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.fx.particle;
 
+import ua.zentix.incoming.client.fx.ClientAir;
 import ua.zentix.incoming.util.Air;
 import ua.zentix.incoming.util.OpenBox;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -145,7 +146,7 @@ public final class FxParticle {
         if (thermal != null) yd = thermal.lift(age) - thermal.lift(age - 1);
         else yd += rise * (0.15 + 0.85 * Math.exp(-age / 40.0)) - gravity;
         // world wind: air pulls the particle toward its velocity (steady state — wind speed × windage)
-        Air air = pool.air;
+        Air air = ClientAir.now();
         double push = wind == 0 ? 0 : air.speed(y) / 20 * wind * (1 - drag) / drag;
         xd += air.wind().x() * push + driftX;
         zd += air.wind().z() * push + driftZ;

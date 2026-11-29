@@ -163,7 +163,7 @@ public final class FlameModel {
 
         /** Side-view sheath luminance at x (white wall at noon — 1). */
         double luminance(double x) {
-            return emissivity(x) * BlackBody.luminance(temperature(x));
+            return emissivity(x) * Planck.luminance(temperature(x));
         }
 
         /**
@@ -206,7 +206,7 @@ public final class FlameModel {
             double dx = (b - a) / n, sum = 0;
             for (int i = 0; i < n; i++) {
                 double x = a + (i + 0.5) * dx;
-                sum += emissivity(x) * Planck.luminance(temperature(x)) * side(x, w) * dx * (moment ? x : 1);
+                sum += luminance(x) * side(x, w) * dx * (moment ? x : 1);
             }
             return sum;
         }
@@ -269,8 +269,6 @@ public final class FlameModel {
             b = new double[BLOCK * 4];
             double[] l = new double[4];
             for (int i = 0; i < BLOCK; i++) {
-                // 0 K: no light (Planck's limit; the spectrum sum divides by zero there)
-                if (n * BLOCK + i == 0) continue;
                 BlackBody.light(n * BLOCK + i, l);
                 System.arraycopy(l, 0, b, i * 4, 4);
             }
