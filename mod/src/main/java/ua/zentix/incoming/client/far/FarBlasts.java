@@ -371,6 +371,11 @@ public final class FarBlasts {
                 float cr = mix(matterR, dustR, share), cg = mix(matterG, dustG, share), cb = mix(matterB, dustB, share);
                 model.blobs(t, new CloudModel.Blobs() {
                     @Override
+                    public void slot(int id) {
+                        out.slot(id);
+                    }
+
+                    @Override
                     public void blob(double bx, double by, double bz, double sh, double sv, double soot, double dustKg, double water, double kelvin,
                                      double rise) {
                         out.look(cap, capFrame);
@@ -407,8 +412,11 @@ public final class FarBlasts {
                 });
             }
             out.look(SmokeGrid.Look.SMOKE, 0);
+            // each group keeps its own numbers ({@link SmokeGrid.Sink#slot}): the cloud's changing count must not renumber them
             if (curtain != null && t < curtain.life) curtainClubs(curtain, t, seed, x, y, z, curtainK, clodR, clodG, clodB, out);
+            out.slot(SLOT_CONDENSATION);
             if (t < model.condensationSeconds()) condensation(t, out);
+            out.slot(SLOT_WATER);
             // Jets come out of the surface, even when the charge itself is under it.
             if (water != null) water.blobs(t, out, x, y + water.depth, z);
             return true;
@@ -459,10 +467,23 @@ public final class FarBlasts {
      */
     static void curtainClubs(Ejecta c, double t, long seed, double x, double y, double z, double k, float r, float g, float b, SmokeGrid.Sink out) {
         out.look(SmokeGrid.Look.EJECTA, FxAtlas.lifeFrame(SmokeGrid.Look.EJECTA, t / Math.max(c.settled, 1e-3)));
-        c.jets(t, seed, (jx, jy, jz, ax, ay, az, sigma, kg) -> out.segment(x + jx, y + jy, z + jz, ax, ay, az, sigma, sigma, 0, kg * k, 0, r, g, b,
-                CloudModel.T_AIR_K, 0));
+        c.jets(t, seed, new Ejecta.Jets() {
+            @Override
+            public void jet(double jx, double jy, double jz, double ax, double ay, double az, double sigma, double kg) {
+                out.segment(x + jx, y + jy, z + jz, ax, ay, az, sigma, sigma, 0, kg * k, 0, r, g, b, CloudModel.T_AIR_K, 0);
+            }
+
+            // a landed jet must not renumber the ones still flying
+            @Override
+            public void slot(int id) {
+                out.slot(SLOT_CURTAIN + id);
+            }
+        });
         out.look(SmokeGrid.Look.SMOKE, 0);
     }
+
+    /** Clump identities after the cloud model's ({@link CloudModel#SLOTS}): curtain jets, condensation, water. */
+    static final int SLOT_CURTAIN = CloudModel.SLOTS, SLOT_CONDENSATION = SLOT_CURTAIN + Ejecta.SLOTS, SLOT_WATER = SLOT_CONDENSATION + 64;
 
     /** Albedo of a mix of two dusts: share {@code share} of the first (by attenuation). */
     static float mix(float a, float b, double share) {

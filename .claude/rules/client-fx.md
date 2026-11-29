@@ -1026,8 +1026,8 @@ paths:
   previously segments beyond the frame's places ran as a ribbon past the budget, and 300 standing tubes 30 m long
   flooded 29.5 screens at 16 (`SmokeRaidTest.ribbonsStayInTheBudget`, and 1000). Previously the largest on screen went
   into the veil — and those are the front puffs, the whole view rests on them: a wall of smoke from the edge became an
-  even brown haze with the edge of a veil cell. Merging beyond two edges is not allowed: clouds in one cell merged over
-  16 edges — a cloud for the whole raid, and outside, the sky at the frame's edges was closed by 40 %. The past frame's
+  even brown haze with the edge of a veil cell. Merging stops at two edges (beyond, one cloud
+  spanned the raid). The past frame's
   level holds while the floor below it does not fall under 0.8 of the budget (`HYSTERESIS`), and also when the floor is
   just under the budget: otherwise at the budget's border the merge ran across frames, and the clumps flickered
   (`SmokeRaidTest.mergeLevelHoldsAtTheBudgetBorder`). Then the clumps take fewer puffs (the share `s` — by division by
@@ -1050,12 +1050,10 @@ paths:
   haze. The plan's work with a raid does not grow by construction, in every frame and in the raid's first frame too:
   places of tubes — no more than `PLACES` (= `CLUB_BUDGET`, 3000; beyond that a segment has no places in this frame, its
   places go into the puff budget, and the place step grows), cloud puffs — no more than `BLOBS` (2000; about 8 per
-  strike): beyond that, ones lying on each other merge by the same law no farther than two edges, and the rest is chosen
-  by contribution (opacity × solid angle; formerly the cells grew without end, and a grid of Gaussians σ 1 m at 40 m
-  came out as Gaussians σ 20 m — smoke in the empty gaps, `blobLimitDoesNotSmearOverClearSky`), those waiting — in a row
-  without merged ones (`Draw.thin`, `compact`; a raid of 400 — `SmokeRaidTest`); veil Gaussians — `VEIL_MAX`. ⚠ The
-  cloud model itself (`CloudModel.blobs`, ground dust) is computed each frame for each source: about 2 ms of CPU for 100
-  strikes. A single puff — without size scatter.
+  strike): beyond that, the least contributing (opacity × solid angle) fade out over `THIN_FADE` of the cap's threshold,
+  never merged in world cells: those regrouped as puffs crossed cell edges (`SmokeJitterTest`) or smeared over clear
+  sky (`blobLimitDoesNotSmearOverClearSky`). Those waiting — in a row (`Draw.thin`, `compact`; 400 strikes — `SmokeRaidTest`); veil Gaussians — `VEIL_MAX`. The
+  cloud model is emitted within `SmokePreparation`'s budget (`client-smoke.md`). A single puff — without size scatter.
   STEADY replaces the 32×18 screen occlusion grid with a world-direction field. In the original frozen 100-strike
   ablation, 0.5° yaw gave mean |ΔT| 0.002915 inside; removing only that grid gave 0.000106 (−96.4%) at the same fill cap.
   The grid also changed veil priority, so merely fading rejected records would not suffice. The new field has
@@ -1171,8 +1169,8 @@ paths:
   were taken — flat blurred balls (RV2). All cap frames churn; the frame spread of the clump's and the tube's puffs —
   ±`SmokePuffs.FRAME_SPREAD` around the source's frame, at the end of the sheet — backward (`clubFrame`): for an old
   cloud the source's frame —
-  the last, otherwise all clumps would use one image. Even a single cloud clump uses its seed for frame and mirroring:
-  in the old 100-strike fixture at 3 km, all 335 old single clumps used unmirrored frame 14, repeating the same cut.
+  the last, otherwise all clumps would use one image. Even a single clump takes its seed's frame and mirror (335 alike
+  formed one wall).
   Glowing gas (above the Draper point) in a source that draws the fire body
   (`Source.drawsGlow`: the explosion cloud) — its ball: smoke shows through by the same share as the body melts
   (`CloudModel.glowShare(K, sky)`: 798 → 1200 K and B(T) against the sky's light on the smoke `SMOKE_SEEN`·sky, sky —
@@ -1216,6 +1214,9 @@ paths:
   baked puffs never glow, and `fx.vsh` reads `Emit` as glow only outside the puff band) and multiplies only `sixKey·key`
   in `fx.fsh`: never put it in the vertex colour, which also carries the diffuse sky and the fireballs' light. By day
   only (`FxLayer.daySun`); pair integrals between puffs are not used (`CloudSunTest`).
+- A puff's look (offsets, size, frame, mirror) hashes its source seed and number: groups whose count changes number
+  members by `SmokeGrid.Sink.slot` (`*SLOT*`); in emission order a young Shahed-136 renumbered ~20 times in 4 s.
+  Segment rows end in a fractional puff. Still discrete: `MERGE`, `mergeLevel` cells (`SmokeJitterTest`).
 - Settled smoke (`SmokePuffs.settled`, presentation): share 0→1 from 0.3 of `CloudModel.topSeconds` to the top, in
   the vertex `Look` byte; `fx.fsh` reads `SIX_BLUR` coarser copies (never finer than copy `SIX_BLUR`), clusters drop `SETTLED_CLUSTER` of extra puffs.
   Fire, launch clouds, trails: 0. A/B: scenario `smoke-war`.

@@ -203,6 +203,14 @@ public final class SmokeGrid {
          */
         default void look(Look look, double frame) {}
 
+        /**
+         * Identity of the following matter: the next clump, segment or tube piece is number {@code id} of its source, later
+         * ones count on from it. The identity holds a puff's own look (cluster offsets, sizes, frames, mirroring), so it
+         * must name the same matter every frame: a group whose member count changes (dust sectors the front has not yet
+         * reached, curtain jets that have landed) would otherwise renumber everything after it, and those puffs jump to
+         * other places, sizes and frames in one frame. Without a call, clumps are numbered by emission order.
+         */
+        default void slot(int id) {}
 
         /**
          * Gaussian clump spread over segment center − (ax, ay, az) to center + (ax, ay, az) (see {@link SmokeGrid}):
