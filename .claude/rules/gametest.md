@@ -63,6 +63,9 @@ paths:
   A test that only needs a detonation's clocks or fallout (backdated hours to years) uses a detached `new NuclearEvents()`
   passed explicitly (`RadiationTicker.step(level, events, …)`, `GroundFallout.at(events, …)`): a detonation in the level's
   own `NuclearEvents` (active, `past` or a ground field) ruins every chunk loaded later, including other tests' platforms.
+- A chunk a test builds on must lie wholly inside its template: chunk alignment varies with the random coordinates,
+  and beyond the template's edge are the world's air layer and the framework's stone start button at origin +1, 0, −2,
+  which a wave knocks off (`farCopyForVoxyLeavesOutOnlyUntouchedSections` asserts it).
 - `CruiseMissileEntity.launch` chooses initial altitude from `getChunkNow`; passed `pos.y` does not set it. For a
   ridge-descent test, `level.getChunk` during construction is insufficient: wait for `Terrain.ready` before launch
   and check that actual launch altitude exceeds the tested floor; the previous position for step measurement is
