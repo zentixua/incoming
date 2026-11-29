@@ -200,7 +200,8 @@ const int MUSH_TAU_N = 48;
 const float RAY_EXIT = 0.02;
 // The dust wave in front lets at most this share through behind PallDustSeen's depth (fx_dustwall_limit DW_SEEN_T): there a
 // ray ends once its own transmittance is under RAY_EXIT / DUST_SEEN_T, what it would still gather reaching the eye under
-// RAY_EXIT as at its own exit. At Artem's Zearth scene (+175 s, MEDIUM floor) the rays spent 3.7 of their 6 ms on a mushroom
+// RAY_EXIT as at its own exit (the colour the composite draws in front of the dust is the ray's light per opacity: it moves
+// by at most the dropped share, 0.2, toward the matter in front; tools/pall_dust_seen_exit_probe.py). At Artem's Zearth scene (+175 s, MEDIUM floor) the rays spent 3.7 of their 6 ms on a mushroom
 // the dust hid
 const float DUST_SEEN_T = 0.1;
 

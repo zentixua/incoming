@@ -107,9 +107,9 @@ paths:
   composite reads it, `wallLayer`) lets less than the rays' exit share (`RAY_EXIT`, 2 %) through; the rays take it as their
   world distance. Behind it the dust hides the pall, so the composite's light and alpha stay within that share. Beside it (g)
   the depth where the dust lets `DUST_SEEN_T` (10 %) through: behind it a ray ends once its own transmittance is under 0.2,
-  what it would still gather reaching the eye under the same 2 % (at Artem's +175 s the rays spent 3.7 of 6 ms on a mushroom
-  the dust hid). The pall's
-  GPU parts are summed in the order their stamps were issued (`PallPass.stamp`).
+  what it would still gather reaching the eye under the same 2 % (the colour drawn in front of the dust moves by at most that 0.2
+  share of the ray's opacity, toward the matter in front; `tools/pall_dust_seen_probe.py`, `pall_dust_seen_exit_probe.py`; at
+  Artem's +175 s it saved 0.2–0.4 ms). The pall's GPU parts are summed in the order their stamps were issued (`PallPass.stamp`).
 - The march writes three outputs: light/opacity, occupied view depths with the opacity-weighted distance, and two intervals
   (`wallSplit`: A to the first clear gap of more than max(48, 0.1 t) blocks, B the rest; without such a gap A and B meet at
   the bend of the ray's optical depth (`dwKnot`, dust thickening with depth only): the depths where it first reaches
