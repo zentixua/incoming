@@ -47,6 +47,6 @@ class DustWallLimitEdgeTest {
         String pall = Files.readString(SHADERS.resolve("include/fx_pall.glsl"));
         assertTrue(limit.contains("const float DW_LIMIT_T = 0.02;") && pall.contains("const float RAY_EXIT = 0.02;"), "one exit share");
         assertTrue(limit.contains("const float DW_SEEN_T = 0.1;") && pall.contains("const float DUST_SEEN_T = 0.1;"), "one seen share");
-        assertTrue(pall.contains("if (reached > seenT && transmit * DUST_SEEN_T < RAY_EXIT) break;"), "the combined exit");
+        assertTrue(pall.contains("if (ahead > seenT && transmit * DUST_SEEN_T < RAY_EXIT) break;"), "the combined exit, by the nearest sample to come");
     }
 }

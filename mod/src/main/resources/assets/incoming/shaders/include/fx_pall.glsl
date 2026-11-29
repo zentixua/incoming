@@ -1791,8 +1791,6 @@ void main() {
         if (s1 > s0) ts = s0 + jitter * min(smokeCell(dir * s0), 0.25 * (s1 - s0));
     }
 #endif
-    // the farthest step end so far
-    float reached = 0.0;
     for (int it = 0; it < pallSteps + mSteps + sSteps + sEmpty; it++) {
         bool pallLeft = i < pallSteps && ta < t1;
         // mushroom behind a ray nearly opaque to itself is invisible even in haze (light weighted by transmit)
@@ -1803,6 +1801,15 @@ void main() {
         bool smokeLeft = sk < sSteps && se < sEmpty && ts < s1 && transmit >= 0.005;
 #endif
         if (!pallLeft && !mushLeft && !smokeLeft) break;
+        // behind the dust's DUST_SEEN_T depth what the ray would still gather reaches the eye under RAY_EXIT: the dust in front
+        // (drawn by the composite) hides it; the rest of the pixel stays the ray's transmittance, seen through that dust. The
+        // nearest sample still to come decides (a long pall step across the depth left matter in front of it untaken:
+        // tools/pall_dust_seen_probe.py)
+        float ahead = min(pallLeft ? ta : 1e9, mushLeft ? tm : 1e9);
+#ifndef PALL_SINGLE
+        ahead = min(ahead, smokeLeft ? ts : 1e9);
+#endif
+        if (ahead > seenT && transmit * DUST_SEEN_T < RAY_EXIT) break;
 #ifndef PALL_SINGLE
         if (smokeLeft && (!pallLeft || ts < ta) && (!mushLeft || ts < tm)) {
             float cone = max(ts * gPixel, 0.0);
@@ -1820,7 +1827,6 @@ void main() {
                 transmit *= tr;
             }
             ts += ds;
-            reached = ts;
             if (gap > 0.0) se += 1;
             else sk += 1;
         } else
@@ -1845,7 +1851,6 @@ void main() {
             if (next > ta) pallStep(ta, next - ta, grid, light, transmit, haze);
             i += 1;
             ta = next;
-            reached = ta;
             if (i >= pallSteps || ta >= t1) ta = 1e9;
         } else {
             float cone = max(tm * gPixel, 0.35 * dsMin);
@@ -1873,7 +1878,6 @@ void main() {
                 tauEye += r.w * ds;
             }
             tm += ds;
-            reached = tm;
             mk += 1;
         }
         if (transmit < RAY_EXIT) {
@@ -1888,9 +1892,6 @@ void main() {
             transmit = 0.0;
             break;
         }
-        // behind the dust's DUST_SEEN_T depth what the ray would still gather reaches the eye under RAY_EXIT: the dust in front
-        // (drawn by the composite) hides it; the rest of the pixel stays the ray's transmittance, seen through that dust
-        if (reached > seenT && transmit * DUST_SEEN_T < RAY_EXIT) break;
     }
     // whirls and Wilson cloud beyond last step (before world)
     passesBefore(1e8, light, transmit, haze);
