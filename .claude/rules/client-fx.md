@@ -256,8 +256,7 @@ paths:
   distant light is one (`FarView.exposure` of the layer's frame), or the brightness would jump at 0.8 of the draw distance.
   The jet's sheath (flame and tail) along the axis follows the model's law in places (`Flame.sheath`: ε(x)·B(T(x)), τ ∝ 1/x
   beyond the core, T beyond the flame ∝ 1/x up to the Draper point). The average brightnesses of the parts are the integral
-  of the same law over the side area (`FlameModel.Jet.mean`; previously it was the value at the middle of the part, which at
-  the tail is tens of times lower than the average). The middle of the light (`Flame.middle`) is the center of the flow (at
+  of the same law over the side area (`FlameModel.Jet.mean`). The middle of the light (`Flame.middle`) is the center of the flow (at
   the rocket's booster exit 4 m, not the 15 m middle of the length up to the Draper point: the light on the smoke landed as a
   yellow spot in the tail). The tail's light on the world runs to `Flame.tailEnd` (the same middle of the tail's flow).
   The layer draws the plume after the world (`PlumeRenderer.collect` from `FarRenderer.collect`). At render time the entity
@@ -346,7 +345,7 @@ paths:
   (`fx/smoke/LaunchCloud`: the thermal `Thermal`, dust by the looseness of the ground; the rebuild happens when the heat has
   grown 1.25 times; the baked puffs draw it). The dust near the ground is carried by the wall jet `fx/smoke/WallJet`: the
   share by azimuth per Hasson–Peck, equal shares by the inverse Kepler equation, the entrainment r⁴ ∝ ∫i dt (by the flow's
-  history: I·t − Σ dI·τ; the earlier single kick at the start overstated the carry-off of a long-flow ICBM), up to the place
+  history: I·t − Σ dI·τ), up to the place
   where the wind overtakes it. A dust puff is a segment along the horizontal share of the jet, its middle and spread along and
   across from the moments of the dust of the entrainment (`WallJetTest`). The points of the ribbon at this tick are its own
   (`TrailPoints.cloud`). The ribbon carries only the column of the jet itself between the nozzle and the ground
@@ -1212,15 +1211,12 @@ paths:
   baked puffs never glow, and `fx.vsh` reads `Emit` as glow only outside the puff band) and multiplies only `sixKey·key`
   in `fx.fsh`: never put it in the vertex colour, which also carries the diffuse sky and the fireballs' light. By day
   only (`FxLayer.daySun`); pair integrals between puffs are not used (`CloudSunTest`).
-- Settled smoke (`SmokePuffs.settled`, presentation): a blast cloud's puffs go from 0 at 0.3 of its thermal's rise
-  (`CloudModel.topSeconds`) to 1 at its top; the share rides the vertex's own `Look` byte (`FxQuads.LOOK`, the vertex is
-  40 bytes), `fx.fsh` reads a settled frame `SIX_BLUR` (3) copies coarser (inset follows the copy read) and a settled
-  cluster gives up `SETTLED_CLUSTER` (0.75) of its extra puffs. Matter, size and opacity stay the model's. Fire plumes,
-  launch clouds and trails stay 0. A/B at one instant: client scenario `smoke-war` (`*_billow` frames).
+- Settled smoke (`SmokePuffs.settled`, presentation): share 0→1 from 0.3 of `CloudModel.topSeconds` to the top, in
+  the vertex `Look` byte; `fx.fsh` reads `SIX_BLUR` coarser copies, clusters drop `SETTLED_CLUSTER` of extra puffs.
+  Fire, launch clouds, trails: 0. A/B: scenario `smoke-war`.
 - Six-way atlas filtering computes one isotropic LOD from the original perspective UV derivatives and reuses it
-  with `textureLod` for all maps; keep `frameInset` unchanged (`PuffAtlasEdgeGlslTest`). Repeated `textureGrad` on
-  world-oriented planes was the measured GPU cost: the same-VBO far replay changed one FX draw from 1.52 to 0.92 ms,
-  not the whole frame. The atlas uses anisotropy 1; affine UV gradients are not equivalent near the eye.
+  with `textureLod` for all maps (repeated `textureGrad` costs ~0.6 ms per FX draw); keep `frameInset` unchanged
+  (`PuffAtlasEdgeGlslTest`). Anisotropy 1; affine UV gradients differ near the eye.
 - The fireball of an ordinary blast — frames `fx/particle/fireball` (burning from a ready simulation — CC0 “Gasoline
   Explosion” JangaFX EmberGen, `tools/bake_fx/bake.py fireball-vdb`, rendered in Blender: soot absorbs and emits by
   Kirchhoff the brightness of a black body at its own temperature; ⚠ the EmberGen field has no units: the 90th
