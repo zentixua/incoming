@@ -1335,6 +1335,7 @@ class Target(unittest.TestCase):
             self.assertTrue(row.get("why"), row["scene"])
             self.assertEqual(row.get("slow"), 0, row["scene"])              # no hitch after warm-up, in every scene
         self.assertTrue(set(target.scenes_of(t)) <= {s["id"] for s in scenes["scenes"]})
+        self.assertNotIn("first", target.scenes_of(t))                       # the first strike's shader compilation is warm-up
 
     def test_a_1_percent_floor_is_derived_from_the_median_floor(self):
         # A 1 % low floor is the median floor's frame times a measured p99 spread (x1.39 steady, x1.72 at a salvo's
@@ -1342,7 +1343,6 @@ class Target(unittest.TestCase):
         for row in target.load()["rows"]:
             if "fps_p50" in row and "fps_low1" in row:
                 self.assertGreaterEqual(row["fps_p50"] / row["fps_low1"], 1.35, row["scene"] + " " + row["pack"])
-        self.assertNotIn("first", target.scenes_of(t))                       # the first strike's shader compilation is warm-up
 
 
 class PallOff(unittest.TestCase):
