@@ -430,7 +430,7 @@ moves only a few tenths of a block, so nothing is carried far. A Shahed tears th
 missile within about 85, a Lancet within about 20. Pale puffs from the torn turf mark the travelling ring, then drift
 and settle over seconds. They stay in the air after the pressure pulse has passed.
 Refraction, clump size, lift and contrast are emphasised for presentation; the ring keeps the pressure front’s radius
-and timing. The shimmer shifts the image by no more than three pixels. Bare soil, sand and snow give dust instead.
+and timing. The shimmer shifts the image by no more than three pixels.
 
 When the front reaches you, you feel it. It throws your head back for a moment and the picture shakes briefly.
 Everything light within about 16 blocks of you, grass, leaves, grit and fine dust, jumps and is blown away from the
