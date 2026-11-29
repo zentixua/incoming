@@ -84,7 +84,7 @@ public final class DustWallPass {
     private static final Vector3f FORWARD = new Vector3f();
     /** Table rows: arrival and paved, then the law's top and depth per log age ({@code PallField.lifetime}). */
     public static final int ROWS = 1 + ua.zentix.incoming.client.nuclear.PallField.AGES;
-    /** A detonation's table: those rows, the spray row and the inside sight's rows ({@code PallField.TABLE_ROWS}). */
+    /** A detonation's table: those rows and the spray row ({@code PallField.TABLE_ROWS}). */
     public static final int TABLE_ROWS = ua.zentix.incoming.client.nuclear.PallField.TABLE_ROWS;
     private static final FloatBuffer TABLE = MemoryUtil.memAllocFloat(NODES * TABLE_ROWS * 4);
     /**
@@ -177,7 +177,7 @@ public final class DustWallPass {
      */
     static final float HORIZON_LIFT = 4f;
     /**
-     * Rows per source in the source table ({@code DW_ROWS}): row 0, the law by age, the spray row, the inside sight by age, the
+     * Rows per source in the source table ({@code DW_ROWS}): row 0, the law by age, the spray row, the
      * frame inputs row.
      */
     public static final int SOURCE_ROWS = TABLE_ROWS + 1;
@@ -195,7 +195,7 @@ public final class DustWallPass {
         /**
          * The frame inputs ({@code dwLoad}, texels 0..10): eye from ground zero and clock; ring (front, share still to fade
          * in, envelope top, reach); life (last age, age scale, drift x, z); fireball (centre, radius); its light and the
-         * fireball's ground footprint; fire light from below and the camera's inside sight share ({@code DwSight}); relief
+         * fireball's ground footprint; fire light from below (w unused); relief
          * (low, high); base surge (radius, top, extinction); terrain map (half side, bottom, top, cell); material tiles (fine,
          * coarse).
          */

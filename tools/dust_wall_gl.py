@@ -12,7 +12,7 @@ moved in, with no history, and reads the previous frame on the march lattice whe
 divisor (its last column too); the march stops at the world behind the pixel, a straight-down ray sees the layer as a
 slightly tilted one does, the layer lies on the local ground (a valley), a ray over rising ground does not skip it, no
 dust lies inside the fireball's ground footprint, seen from above the settled haze draws the law's whole column (over soil
-and hard ground, held at the march's exit depth) while a camera inside sees its sight on land and at a shore, and the head
+and hard ground, held at the march's exit depth) and an eye inside it sees the same field, and the head
 does not turn around ground zero nor ride out with the front,
 and the wall's edges along the front do not repeat. Optional arguments: a Java 21
 executable and the Veil parser classpath to link the programs after Veil's parse and print as well (VeilPrintProbe.java
@@ -35,19 +35,17 @@ context, link, target, texture, bind, quad, read, loc, check = (
 AGES = 32
 
 
-SIGHT_ROW, TABLE_ROWS = 2 + AGES, 2 * AGES + 1
+TABLE_ROWS = 2 + AGES
 
 
-def lifetime(p, nodes, end=1e4, seen=None):
+def lifetime(p, nodes, end=1e4):
     """The whole-lifetime table (PallField.lifetime: row 0 arrival and paved, rows 1.. top and depth per log age, slopes 0,
-    the inside sight's rows from SIGHT_ROW: its depth, the law's unless seen) from per-node (arrival, layer top, law depth,
-    paved), the same at every age; binds it on unit 2 with DwLife."""
+    the spray row 0) from per-node (arrival, layer top, law depth, paved), the same at every age; binds it on unit 2 with
+    DwLife."""
     data = np.zeros((TABLE_ROWS, len(nodes), 4), np.float32)
     for i, (arrival, top, depth, paved) in enumerate(nodes):
         data[0, i] = (arrival, paved, 0, 0)
         data[1:1 + AGES, i] = (top, depth, 0, 0)
-        sight = depth if seen is None else seen
-        data[SIGHT_ROW:, i] = (sight, 0, sight, 0)
     bind(p, 2, texture(g.GL_RGBA32F, g.GL_RGBA, len(nodes), TABLE_ROWS, data.reshape(-1, 4)))
     g.glUniform4f(loc(p, "DwLife"), end, 0.05, 0, 0)
 
@@ -144,13 +142,10 @@ vec3 dwAirLight(vec3 rd) { return vec3(0.0); }
 #moj_import <incoming:dustwall.glsl>
 uniform vec3 Dir;
 uniform float End;
-// the camera's share of the inside sight (the pass loads it per source: dwLoad)
-uniform float Sight;
 // the sample offset along the ray (the pass moves it every frame; 0.8 unless set)
 uniform float Jitter;
 out vec4 fragColor;
 void main() {
-    DwSight = Sight;
     vec4 wall = dwMarch(normalize(Dir), End, Jitter, 0.001, 128);
     fragColor = vec4(wall.rgb, wall.a);
 }
@@ -228,32 +223,34 @@ void main() {
     g.glUniform1f(loc(p, "DwCut"), 0)
     check(abs(cut[3] - 1) < 1e-5, f"ray inside the fireball's ground footprint: T={cut[3]:.4f}, expected 1")
 
-    # the camera's inside sight (PallField.sighted, the table's sight rows): straight down through old dust (2 min, the haze
-    # level), the drawn depth moves from the law's (3, held under the march's exit depth: PallField.hazeDepth) to the transfer
-    # of the law moved toward the inside sight's (1.2) by the camera's share, by that share (PallField.column, dwHaze)
-    def sighted(w):
-        g.glUniform1f(loc(p, "Sight"), w)
-        g.glUniform1f(loc(p, "Floor"), 0)
-        g.glUniform2f(loc(p, "DwRelief"), 0, 0)
-        g.glUniform4f(loc(p, "DwEye"), 100, 40, 0, 120)
-        g.glUniform3f(loc(p, "Dir"), 0, -1, 0)
-        g.glUniform1f(loc(p, "End"), 40)
-        quad(p)
-        return -np.log(read(1, 1)[0, 0, 3])
-
     def haze(tau):
         # PallField.hazeDepth: the law's depth held under the march's exit depth, ln 100
         return tau / (1 + (tau / np.log(100)) ** 8) ** 0.125
 
-    def transfer(tau):
-        return tau if tau <= 1 else 1 + 0.073 * (tau - 1) + (1 - 0.073) * 0.5 * (1 - np.exp(-(tau - 1) / 0.5))
-    lifetime(p, [(0, 20, 3.0, 0)] * 128, seen=1.2)
-    law = sighted(0)
-    for w in (0.5, 1.0):
-        want = (haze(3) + (transfer(3 + (1.2 - 3) * w) - haze(3)) * w) / haze(3)
-        got = sighted(w) / law
-        check(abs(got - want) < 0.02, f"inside sight {w}: drawn depth {got:.4f} of the law's, expected {want:.4f}")
-    g.glUniform1f(loc(p, "Sight"), 0)
+    # one field for every camera (complaint 29.11: under the haze level's top the ground below showed clear, from a few
+    # blocks higher it was hidden): straight down through old dust (law τ 3, top 20), the eye walking up from 0.5 to 30
+    # blocks over the floor; the depth below the eye grows with the eye's height and never drops as it passes the top,
+    # and from inside, near the floor, it is a small share of the column, from over the top the column's hold
+    def down(h):
+        g.glUniform1f(loc(p, "Floor"), 0)
+        g.glUniform2f(loc(p, "DwRelief"), 0, 0)
+        g.glUniform4f(loc(p, "DwEye"), 100, h, 0, 120)
+        g.glUniform3f(loc(p, "Dir"), 0, -1, 0)
+        g.glUniform1f(loc(p, "End"), h)
+        ts = []
+        for j in range(8):
+            g.glUniform1f(loc(p, "Jitter"), (j + 0.5) / 8)
+            quad(p)
+            ts.append(read(1, 1)[0, 0, 3])
+        g.glUniform1f(loc(p, "Jitter"), 0.8)
+        return float(-np.log(max(np.mean(ts), 1e-30)))
+    lifetime(p, [(0, 20, 3.0, 0)] * 128)
+    last, heights = 0.0, [0.5 * k for k in range(1, 61)]
+    for h in heights:
+        d = down(h)
+        check(d >= last - 0.03 * haze(3), f"eye {h} blocks up in old dust: depth below it {d:.4f} drops from {last:.4f}")
+        last = d
+    check(abs(last / haze(3) - 1) < 0.03, f"eye over the haze level's top: depth below it {last:.4f}, the column's hold {haze(3):.4f}")
 
     # from above the layer (400 m up, 70° down, 2 km from a 15 kt surface burst, 70 s and two minutes):
     # the haze level's drawn depth is the law's along the ray (τ/sin of the pitch; PallField.hazeDepth holds it within 1 % to
@@ -281,15 +278,11 @@ void main() {
               f"from {up} blocks up, {pitch}° down, law τ 2: drawn depth {-np.log(t):.4f} along the ray, the law's {law:.4f}")
         t, law = above(8.0, up, pitch)
         check(t < 0.015, f"from {up} blocks up, {pitch}° down, law τ 8: T={t:.4f}, expected opaque (the law's {np.exp(-law):.1e})")
-    # a camera inside old dust (share 1) straight down through a shore point (water share w, no spray: the table's spray row
-    # is 0): the column holds the soil's share of the inside sight, never denser than over land; hard ground (paved share
-    # 0.3 of the soil's dust) seen from above, outside: the hold of the law's column there, not 0.3 of the soil's hold
-    # (review probe shore_inside_gl.py)
-    def straight(law, seen, water, sight, hard=0.0, paved=0.0):
-        lifetime(p, [(0, 20, law, paved)] * 128, seen=seen)
+    # hard ground (paved share 0.3 of the soil's dust) seen from above: the hold of the law's column there, not 0.3 of the
+    # soil's hold
+    def straight(law, hard=0.0, paved=0.0):
+        lifetime(p, [(0, 20, law, paved)] * 128)
         g.glUniform1f(loc(p, "Hard"), hard)
-        g.glUniform1f(loc(p, "Water"), water)
-        g.glUniform1f(loc(p, "Sight"), sight)
         g.glUniform1f(loc(p, "Floor"), 0)
         g.glUniform2f(loc(p, "DwRelief"), 0, 0)
         g.glUniform4f(loc(p, "DwEye"), 100, 40, 0, 120)
@@ -298,18 +291,12 @@ void main() {
         g.glUniform1f(loc(p, "Jitter"), 0.5)
         quad(p)
         return float(-np.log(max(read(1, 1)[0, 0, 3], 1e-30)))
-    for law in (3.0, 10.0):
-        land = straight(law, 1.2, 0.0, 1.0)
-        for w in (0.25, 0.5, 0.75):
-            shore = straight(law, 1.2, w, 1.0)
-            check(shore <= land * 1.02, f"inside the dust, law τ {law}, a shore point (water {w}) draws {shore:.3f}, at most land's {land:.3f}")
     for law in (10.0, 15.0):
-        hard = straight(law, law, 0.0, 0.0, hard=1.0, paved=0.3)
+        hard = straight(law, hard=1.0, paved=0.3)
         check(abs(hard / haze(0.3 * law) - 1) < 0.1,
               f"hard ground from above, paved 0.3, law τ {law}: drawn {hard:.3f}, the hold of the law there {haze(0.3 * law):.3f}")
     g.glUniform1f(loc(p, "Hard"), 0)
     g.glUniform1f(loc(p, "Water"), 0)
-    g.glUniform1f(loc(p, "Sight"), 0)
     g.glUniform1f(loc(p, "Jitter"), 0.8)
     lifetime(p, [(0, 20, 10.0, 0)] * 128)
 
@@ -328,8 +315,8 @@ def java_bytes(seed, n):
 
 
 def noise_case():
-    """The haze level's swell field the camera's inside share reads (DustNoise.swell) is the shader's dwSwellField on the
-    uploaded lattice: the points and values of DustNoiseTest, within the texture filter's 8-bit weights (up to 2.4e-3 here)."""
+    """The haze level's swell field (dwSwellField) on the uploaded lattice (DustNoise.values) keeps its fixed values at eight
+    points, within the texture filter's 8-bit weights (up to 2.4e-3 here): an edit that moves the field shows here."""
     core, expand = gl["CORE"], gl["expand"]
     src = expand("""#version 150
 uniform vec4 DwEye; uniform vec4 DwRing; uniform vec4 DwLife; uniform vec4 DwBall; uniform vec3 DwBallLight; uniform float DwCut;
@@ -363,7 +350,7 @@ void main() {
     g.glPixelStorei(g.GL_UNPACK_ALIGNMENT, 1)
     g.glTexImage3D(g.GL_TEXTURE_3D, 0, g.GL_R8, side, side, side, 0, g.GL_RED, g.GL_UNSIGNED_BYTE, values)
     g.glUniform1i(loc(p, "DwNoise"), 12)
-    # (x, z, age; swell, L) as DustNoiseTest.POINTS
+    # (x, z, age; swell, L)
     for x, z, a, swell, big in ((1564, 0, 300, 0.177846, 0.647493), (1500, 120, 60, 0.247608, 0.750244),
                                 (-800, 2300, 600, -0.156478, 0.375046), (3100, -410, 30, 0.166536, 0.635245),
                                 (220, -75, 1200, -0.048085, 0.465325), (0, 0, 5, 0.042303, 0.530606),
@@ -372,7 +359,7 @@ void main() {
         quad(p)
         r = read(1, 1)[0, 0]
         check(abs(r[0] - swell) < 4e-3 and abs(r[1] - big) < 4e-3,
-              f"swell field at ({x}, {z}) {a} s: shader {r[0]:.6f} L {r[1]:.6f}, Java {swell:.6f} L {big:.6f}")
+              f"swell field at ({x}, {z}) {a} s: shader {r[0]:.6f} L {r[1]:.6f}, fixed {swell:.6f} L {big:.6f}")
 
 
 def turning_case():
