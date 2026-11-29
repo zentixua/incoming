@@ -236,6 +236,11 @@ public final class ClientScenario {
         NeoForge.EVENT_BUS.addListener(this::onTick);
         NeoForge.EVENT_BUS.addListener(this::onRenderLevel);
         String mode = scenario;
+        // experiments A/B (strike-smoke review): INCOMING_SMOKE_LOOK=vol (probe volume), puffs (old billboard cloud), none (main's stopgap)
+        String look = System.getenv().getOrDefault("INCOMING_SMOKE_LOOK", "vol");
+        ua.zentix.incoming.client.far.FarBlasts.scenarioCap("puffs".equals(look));
+        ua.zentix.incoming.client.far.FarBlasts.scenarioVolume("vol".equals(look));
+        Incoming.LOG.info("SCENARIO smoke look {}", look);
         if ("nuke".equals(mode)) planNuke();
         else if ("nuke-water".equals(mode) || "nuke-lake".equals(mode)) planNukeWater("nuke-lake".equals(mode));
         else if ("pall".equals(mode)) planPall();
