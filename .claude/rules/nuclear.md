@@ -262,9 +262,12 @@ Ruins and everything in `nuclear/world/` are in `nuclear-world.md`.
   `pall.glsl` (`PallGlslTest`).
 
 ## Pitfalls
-- Far clip plane is `renderDistance × 4` blocks: sphere/sky beyond it render “compressed” (`NukeRenderer`).
-- Mushroom table stores epicenter like pall slot, (x, z, ground y); shader reads `t0.xzy`. Reading xyz placed the mushroom
-  underground, invisible.
+- Far clip plane is `renderDistance × 4` blocks: sphere and sky beyond it render compressed (`NukeRenderer`).
+- Mushroom table stores the epicenter as the pall slot does, (x, z, ground y): shaders read `t0.xzy` (xyz buried it).
+- The stem has no floor (`mushStemSigma`, `mushGap`, `mushLine`; a floor clears lower ground below the horizon): world
+  depth ends rays; it is outdoor air (`mushStep` × `pallOpenHere`: none in caves or rock). Near-volume cells take it to
+  their far boundary. Light paths and shadow lines end 5 % of the height under ground zero, `mushTauOf` adds the stem
+  below. `MushroomStemFloorTest`, `tools/mushroom_stem_floor_gl.py`.
 - Mushroom light: sun optical depth from mean field without billows makes the cap a flat sphere (soft edge along
   surface spans tens of optical depths); nearest 0.75 billow tile uses actual billows (`mushSunTau`), mean field beyond.
   Eye optical depth for side skylight is ray-traversed (`gTauEye`), not mean field, which would hide visible edge and
@@ -390,9 +393,9 @@ Ruins and everything in `nuclear/world/` are in `nuclear-world.md`.
   itself, 62.889 at sea: surface block is `NukeWater.surfaceBlock` (`ceil − 1`), not `floor − 1` (block below top water
   block, making shallow water land without column/surge, while “sea” fallback failed). `Level.getSeaLevel` is deprecated in
   1.21.1 (always 63), use `WaterDecal.SEA_LEVEL`.
-- Dust/surface pieces use `MOTION_BLOCKING` heightmap top: in ceiling dimensions (Nether), that is ceiling, so dust uses
-  epicenter altitude and no surface pieces; over void (End), no terrain.
-- Detonation packet may arrive one tick before client clock reaches detonation `gameTime`; time must never be < 0.
+- Dust/surface pieces use the `MOTION_BLOCKING` top, a ceiling in the Nether (dust at epicenter altitude, no surface
+  pieces); over the End's void, no terrain.
+- A detonation packet may arrive a tick before the client clock reaches its `gameTime`: time never goes below 0.
 - Flash traces render via `AddSectionGeometryEvent`: event on game thread, renderer on section-build threads after
   all blocks; snapshot everything it reads (marks, neighboring chunk tiers) in the event (`FlashMarksMesh.Section`).
   `QuadLighter.process` multiplies quad vertex color (`readExistingColor`): darken through copied model-quad vertex
@@ -480,11 +483,9 @@ Ruins and everything in `nuclear/world/` are in `nuclear-world.md`.
   `NukeSync`; replay.md).
 - Client scenarios (`incoming.scenario`, same-JVM server) derive wind/detonation seed from detonation ID
   (`NuclearWarhead.SCENARIO`), not `level.random`: pall, mushroom and plume frames compare across runs.
-- Camera dust is the pall volume and the dust pass, like the distant wall head; land-local `NukeDust` only draws litter,
-  removed pieces and surface litter (same over water, crest drops `NukeWater.front`). Particle billows a step or two from
-  the eye, wider than the frame, would duplicate volume dust: full-screen pixel stair-steps (near particles use nearest
-  pixels), dark spheres above wall top. No screen veil: the volume itself darkens the screen at the eye.
-  Litter and pieces use world light: small/opaque, correctly dark against wall.
+- Camera dust is the pall volume and the dust pass; `NukeDust` draws only litter, removed pieces and surface litter (over
+  water too, crest drops `NukeWater.front`), lit by the world (small, opaque, dark against the wall). Particle billows near
+  the eye would duplicate volume dust (full-screen stair-steps of their nearest pixels, dark spheres over the wall top). No screen veil.
 - Client does not know server fire settings (`fires`, `fires_per_detonation`): distant fire is `FireField` model (server
   probability: flash ignition, `Detonation.flashTicks`, wave arrival at ground by slant range from burst blows out
   half from 2 psi; cap by server count of 20 000 fires remaining after wave: airburst 15 kt ignites 40 000 out to ~146
@@ -496,18 +497,17 @@ Ruins and everything in `nuclear/world/` are in `nuclear-world.md`.
   first, spending the fire counter there: distant model excludes local fires (in `nuke` scenario, 8–11 thousand fire
   blocks near viewer at 2 km). All burning follows detonation age: secondary explosions scheduled from seed from wave
   arrival; after replay seek new `Active` skips past events.
-- Villager panic uses `WALK_TARGET` memory (brain runs), not `PANIC` activity, which summons golems. Brain-mob flee goals
-  set memory location and clear only if it remains their location.
-- Flee goal (priority −1, `MOVE`) overrides `SitWhenOrderedToGoal`: owned (tamed, someone's `OwnableEntity`, leashed,
-  named) mobs do not flee, otherwise sitting wolves ran hundreds of blocks. Enclosed mobs (pen, farm, pond) always
-  report navigation `isDone()`: new paths every goal tick (up to 8 positions plus full pathfinding), so search at most
-  every `MIN_REPATH`; a path going nowhere doubles next delay (GameTest `nuke_panic`: cow in 1×1 pen, 3–6 searches
-  during panic, 33 without backoff). Sheltered waves do not scare.
-- Flee position is custom (`MobPanic.place`), not vanilla `DefaultRandomPos`: random height (one of 15 valid), sideways
-  and underfoot positions made empty search/one-step paths count as enclosure, leaving mobs standing 4–8 s (GameTest
-  failed 4 of 30 runs). Empty search is not always a pen: airborne mobs (just spawned/wave-tossed) cannot find ground
-  paths; wait for ground instead of backoff. Flyers without their own check (parrot, allay) see a solid, path-blocked
-  cell itself as “stable”; fallback `LandRandomPos` raises it out of solid ground.
+- Villager panic sets `WALK_TARGET` memory (brain runs), not the `PANIC` activity (it summons golems); brain-mob flee goals
+  clear the memory only while it is still theirs.
+- Flee goal (priority −1, `MOVE`) overrides `SitWhenOrderedToGoal`: owned mobs (tamed, `OwnableEntity`, leashed, named)
+  stay (sitting wolves ran off). Enclosed mobs (pen, farm, pond) always report navigation `isDone()`:
+  new paths every goal tick (up to 8 positions plus full pathfinding), so search at most every `MIN_REPATH`; a path to
+  nowhere doubles the delay (GameTest `nuke_panic`: cow in 1×1 pen, 3–6
+  searches, 33 without backoff). Sheltered waves do not scare.
+- Flee position is custom (`MobPanic.place`), not `DefaultRandomPos`: its random height (one of 15 valid), sideways and
+  underfoot positions read as enclosure (mobs stood 4–8 s; GameTest failed 4 of 30). An empty search is not always a pen:
+  airborne mobs (spawned, wave-tossed) wait for ground. Flyers without their own check (parrot, allay) take a
+  solid path-blocked cell as stable; fallback `LandRandomPos` lifts it out of solid ground.
 - `FireWatch`: global-palette `maybeHas` (detailed city) always says yes, small palette remembers burned-out fire;
   full section count (`PalettedContainer.count`, map of 4096 positions) over 16 chunks/tick cost 0.7 ms/tick over burning
   land and 3.2 ms in city (6 global-palette sections/chunk), so sample every 8th block under 0.1 ms budget: 0.07 and

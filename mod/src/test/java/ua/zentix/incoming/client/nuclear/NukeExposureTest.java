@@ -227,12 +227,14 @@ class NukeExposureTest {
                     """),
             new Block("mushStep", "vec4 mushStep(", "// ----", """
                     vec4 mushStep(float t, float cone, out float gap, out vec3 heat, out vec3 glow, out float film) { vec4 sum = vec4(0.0);
-                    heat = vec3(0.0); glow = vec3(0.0); film = 0.0; gap = 1e9; vec3 p = gDir * t; for (int k = 0; k < gMushes; k++) {
+                    heat = vec3(0.0); glow = vec3(0.0); film = 0.0; gap = 1e9; vec3 p = gDir * t; float open = -1.0;
+                    for (int k = 0; k < gMushes; k++) {
                     vec2 span = gMushSpan[k]; if (span.y <= span.x || t > span.y) continue; if (t < span.x) { gap = min(gap, span.x - t);
                     continue; } Mush m = mushLoad(Sampler7, k); vec3 q = mushLocal(m, p); float g = mushGap(m, q); if (g > 0.0) {
-                    gap = min(gap, g); continue; } float near, partFilm; vec3 partHeat, partGlow;
+                    gap = min(gap, g); continue; } if (open < 0.0) open = pallOpenHere(p); if (open <= 0.0) { gap = 0.0; break; }
+                    float near, partFilm; vec3 partHeat, partGlow;
                     vec4 r = mushAt(k, m, p, q, cone, near, partHeat, partGlow, partFilm); gap = min(gap, r.w > 1e-7 ? 0.0 : 0.5 * max(near, 0.0));
-                    sum += r; heat += partHeat; glow += partGlow; film += partFilm; } return sum; }
+                    sum += r * open; heat += partHeat * open; glow += partGlow * open; film += partFilm * open; } return sum; }
                     """),
             new Block("main (initial sums)", "vec3 heat = vec3(0.0), emitted = vec3(0.0);", "float transmit = 1.0;", """
                     vec3 heat = vec3(0.0), emitted = vec3(0.0); float filmed = 0.0;
@@ -304,7 +306,7 @@ class NukeExposureTest {
                 {"return pallAirLightOf(dir, PallAirSky, PallAirFog);", "return pallAirLightOf(dir, PallAirFog.rgb, PallAirFog);", "pallAirLight"},
                 {"film = dot(hot, LUMA) * mushFilmShareLit(roll, key / max(PallBodyExposure, 1e-9));", "film = dot(hot, LUMA) * mushFilmShare(roll);", "mushAt (glow)"},
                 {"vec3(1.0)), film);", "vec3(1.0)), 1.0 - film);", "main (pixel assembly)"},
-                {"heat += partHeat;", "heat += partGlow;", "mushStep"},
+                {"heat += partHeat * open;", "heat += partGlow * open;", "mushStep"},
                 {"haze += transmit * (1.0 - air) * (1.0 - tr);\n                float part", "float part", "main (ray accumulation)"},
                 {"medium += vec3(PALL_CROSS * max(dot(medium, PALL_LUMA) - 1.0, 0.0));", "", "pallShown"}};
         for (String[] m : mutations) {

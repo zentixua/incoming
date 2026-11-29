@@ -458,7 +458,8 @@ float mushHollowGap(float x, float y, float a, float b, float f) {
     return (1.0 - mushEllipse(x - MUSH_HOLLOW_U * a, y - MUSH_HOLLOW_V * b, ha, hb)) * min(ha, hb);
 }
 
-// Signed unbillowed cap/stem/skirt/water-column edge distances at body q, blocks (stem bottom from mushStemSigma;
+// Signed unbillowed cap/stem/skirt/water-column edge distances at body q, blocks (stem down to the ground under it:
+// mushStemSigma, outdoor air in mushStep;
 // absent column far away): column wall/crown one surface;
 // crown ring with elliptical section centered on wall center (WaterModel.Column)
 vec4 mushDist(Mush m, vec3 q) {
@@ -474,10 +475,13 @@ vec4 mushDist(Mush m, vec3 q) {
             mushEllipseDist(rho - m.skirtR, q.y, m.skirtW, m.skirtH), column);
 }
 
-// Stem density without edge share: cross-stem depth over width, absent underground. The front fades through
-// mushStemDist and mushEdge just like the wall; an independent height cutoff would slice off its billows.
+// Stem density without edge share: cross-stem depth over width. The front fades through mushStemDist and mushEdge just like
+// the wall; an independent height cutoff would slice off its billows. Below ground zero's ground the column goes on at its
+// base radius down to whatever ground lies under it: the world's depth (or past the drawn chunks the relief, pallFloor) ends
+// every ray there. A cut at any fixed height leaves a player whose ground lies below it in clear air under the horizon and in
+// the stem's dust above it, and all in dust once the eye rises through that height: a boundary at eye level that switches
+// with the camera's height (tools/mushroom_stem_floor_gl.py)
 float mushStemSigma(float h, float capBot, float tau, float radius) {
-    if (h < -0.02 * capBot) return 0.0;
     if (radius <= 0.0) return 0.0;
     return tau / (2.0 * radius);
 }
@@ -561,7 +565,7 @@ float mushGap(Mush m, vec3 q) {
         }
         float radial = (rho - (1.0 + MUSH_STEM_REACH) * mushStemAt(m, q.y) - foot) / sqrt(1.0 + slope * slope);
         float topReach = MUSH_STEM_REACH * max(mushStemAt(m, 0.0), mushStemAt(m, m.capBot));
-        gap = min(gap, max(radial, max(q.y - m.stemTop - topReach, -0.02 * m.capBot - q.y)));
+        gap = min(gap, max(radial, q.y - m.stemTop - topReach));
     }
     if (m.skirtSigma > 0.0) {
         float u = mushSkirtUnit(m);
@@ -576,7 +580,8 @@ float mushGap(Mush m, vec3 q) {
 }
 
 // Line segment o + dir·t (eye-relative o, unit dir) within mushroom bounds: radius boundR cylinder along drift-tilted
-// axis (drift share grows with height, mushLocal; above endTop/below ground, boundR margin). In height-shifted
+// axis (drift share grows with height, mushLocal; above endTop/below ground, boundR margin), from as far under ground zero's
+// ground as the bounds reach above it (deeper than any terrain: the stem stands on the ground under it, mushStemSigma). In height-shifted
 // coordinates axis is vertical and line remains straight: vertical cylinder around drift midpoint included drift-wide empty
 // space in late windy frames. Entry ≥ exit means miss
 vec2 mushLine(Mush m, vec3 o, vec3 dir) {
@@ -595,7 +600,7 @@ vec2 mushLine(Mush m, vec3 o, vec3 dir) {
         float sq = sqrt(disc);
         t = vec2(b - sq, b + sq) / a;
     }
-    float lo = base.y - 0.05 * m.boundTop, hi = base.y + m.boundTop;
+    float lo = base.y - m.boundTop, hi = base.y + m.boundTop;
     if (abs(dir.y) > 1e-5) {
         float ta = lo / dir.y, tb = hi / dir.y;
         t = vec2(max(t.x, min(ta, tb)), min(t.y, max(ta, tb)));
