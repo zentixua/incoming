@@ -89,7 +89,7 @@ class PuffGeometryTest {
     }
 
     private static int code(FxQuads quads, int at, int corner) {
-        long address = quads.address(at) + 36L * corner;
+        long address = quads.address(at) + (long) FxQuads.VERTEX * corner;
         return (MemoryUtil.memGetShort(address + 28) & 0xffff) | (MemoryUtil.memGetShort(address + 30) & 0xffff) << 16;
     }
 
@@ -138,7 +138,7 @@ class PuffGeometryTest {
     private static double[] vertices(FxQuads quads, int at) {
         double[] out = new double[12];
         for (int i = 0; i < 4; i++) {
-            long address = quads.address(at) + 36L * i;
+            long address = quads.address(at) + (long) FxQuads.VERTEX * i;
             for (int j = 0; j < 3; j++) out[3 * i + j] = MemoryUtil.memGetFloat(address + 4L * j);
         }
         return out;

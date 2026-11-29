@@ -125,10 +125,10 @@ class SamTrailScreenTest {
             try {
                 for (int q = 0; q < quads; q++) {
                     double[][] v = new double[4][6];
-                    long start = data + q * 4L * 36;
+                    long start = data + q * 4L * ua.zentix.incoming.client.fx.layer.FxQuads.VERTEX;
                     boolean front = true;
                     for (int k = 0; k < 4; k++) {
-                        long p = start + k * 36L;
+                        long p = start + k * (long) ua.zentix.incoming.client.fx.layer.FxQuads.VERTEX;
                         double x = MemoryUtil.memGetFloat(p), y = MemoryUtil.memGetFloat(p + 4), z = MemoryUtil.memGetFloat(p + 8);
                         double d = x * view.forward().x + y * view.forward().y + z * view.forward().z;
                         if (d <= 0) { front = false; break; }

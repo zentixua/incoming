@@ -14,7 +14,7 @@ import java.util.Arrays;
 /**
  * Quads for the effects-layer frame: accumulated in reusable off-heap memory, then sorted far to near by their true
  * camera distance and submitted in one draw call. Transparency blends correctly only in this order: a near puff covers
- * a distant one, regardless of which was created later. <p> A vertex is 36 bytes ({@link #FORMAT}): camera-relative
+ * a distant one, regardless of which was created later. <p> A vertex is 40 bytes ({@link #FORMAT}): camera-relative
  * position, atlas coordinates, premultiplied color, terrain softness or source probe ({@link #seenBy}) and near-fold
  * factor ({@code UV1}), world light ({@code UV2}; baked puffs store their lighting basis instead, {@link
  * PuffGeometry#faceLight}), Minecraft fog ({@code Normal.x}), texture mode ({@code Normal.y}: 1 for nearest-texel
@@ -22,7 +22,8 @@ import java.util.Arrays;
  * distant-model atlas tiles, {@link #modelTiles}; ½ for analytic glow, {@link
  * #glowShape}; −¼ for baked puffs with six-way lighting, {@link #sixWay}; ⅝ for blended fire frames, {@link
  * #fireballMix}; 0 for smooth effects-atlas sampling), and particle opacity before texturing or puff-frame blend
- * ({@code Normal.z}, {@link #opacity}), plus emission ({@code Emit}, {@link #emission}).
+ * ({@code Normal.z}, {@link #opacity}), plus emission ({@code Emit}, {@link #emission}) and a baked puff's look
+ * ({@code Look}, {@link #LOOK}).
  */
 public final class FxQuads {
     /**
@@ -48,7 +49,7 @@ public final class FxQuads {
             .add("Emit", EMIT)
             .add("Look", LOOK)
             .build();
-    static final int VERTEX = 40;
+    public static final int VERTEX = 40;
     private static final int QUAD = 4 * VERTEX;
     /** Softness of the puff's edge at the ground and walls — a fraction of its half-size. */
     public static final float SOFT = 0.5f;
