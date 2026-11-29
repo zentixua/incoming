@@ -440,6 +440,37 @@ class PlumeContinuityTest {
         assertTrue(ok, "stem has gaps; details above");
     }
 
+    @Test
+    void zzShahedStem() throws IOException {
+        if (System.getenv("MATTER_PROBE") == null) return;
+        CloudModel.Air air = new CloudModel.Air(Stability.brunt(Stability.D), 3, 0, Stability.alpha(Stability.D), (int) Stability.D, 0.5);
+        CloudModel model = new CloudModel(BlastSource.of(WeaponType.DRONE, false), air);
+        for (double t : new double[]{5, 10, 20}) {
+            List<double[]> axis = new ArrayList<>();
+            model.blobs(t, new CloudModel.Blobs() {
+                public void blob(double x, double y, double z, double sh, double sv, double soot, double dust, double water, double kelvin, double rise) {}
+                public void tube(double ax, double ay, double az, double sa, double dustA, double bx, double by, double bz, double sb, double dustB, double kelvin, double rise) {
+                    axis.add(new double[]{ax, ay, az, sa, bx, by, bz, sb, dustA, dustB, kelvin});
+                }
+            });
+            for (double[] a : axis) System.out.printf(java.util.Locale.ROOT, "STEM t=%.0f (%.1f %.1f %.1f) σ %.1f → (%.1f %.1f %.1f) dust/m %.3f %.3f K %.0f%n", t, a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[8], a[9], a[10]);
+            FarView view = view(new Vec3(0, 40, -150), at(axis, 0.5 * pathLength(axis)));
+            Record out = new Record();
+            SmokeGrid.Sink sink = SmokePuffs.sink(view, out, GLOWING, 100);
+            float albedo = 0.8f;
+            model.blobs(t, new CloudModel.Blobs() {
+                public void blob(double x, double y, double z, double sh, double sv, double soot, double dust, double water, double kelvin, double rise) {}
+                public void tube(double ax, double ay, double az, double sa, double dustA, double bx, double by, double bz, double sb, double dustB, double kelvin, double rise) {
+                    sink.tube(ax, ay, az, sa, sa, 0, dustA, bx, by, bz, sb, sb, 0, dustB, albedo, albedo, albedo, kelvin, rise, sa);
+                }
+            });
+            SmokePuffs.resetBudget();
+            SmokePuffs.flush();
+            double maxA = 0; for (double[] q : out.puffs) maxA = Math.max(maxA, q[5]);
+            System.out.println("STEM drawn clumps " + out.puffs.size() + " ribbons " + out.ribbons.size() + " max alpha " + maxA);
+        }
+    }
+
     /** Explosion cloud draws own fire body: hot matter appears as smoke by cooling share. */
     private static final SmokeGrid.Source GLOWING = new SmokeGrid.Source() {
         @Override

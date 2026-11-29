@@ -396,6 +396,14 @@ public final class FarBlasts {
                         out.tube(x + ax, y + ay, z + az, sa, sa, 0, massA, x + bx, y + by, z + bz, sb, sb, 0, massB, dustR, dustG, dustB, kelvin, rise,
                                 sa / Math.max(growth, 1));
                     }
+
+                    // the stem with its soot (CloudModel.STEM_SOOT): one tube of both matters
+                    @Override
+                    public void stem(double ax, double ay, double az, double sa, double sootA, double massA, double bx, double by, double bz, double sb,
+                                     double sootB, double massB, double kelvin, double rise) {
+                        out.tube(x + ax, y + ay, z + az, sa, sa, sootA, massA, x + bx, y + by, z + bz, sb, sb, sootB, massB, dustR, dustG, dustB, kelvin,
+                                rise, sa / Math.max(growth, 1));
+                    }
                 });
             }
             out.look(SmokeGrid.Look.SMOKE, 0);

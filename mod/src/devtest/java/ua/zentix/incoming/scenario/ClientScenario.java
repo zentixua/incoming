@@ -2112,13 +2112,16 @@ public final class ClientScenario {
     /**
      * Matter of one strike cloud by age (strike-smoke review, matter round): one strike ({@code INCOMING_MATTER_WEAPON}
      * drone or missile) on a dry grass field by day; at each age ({@code INCOMING_MATTER_AGES}, default 2…300 s) the world
-     * is frozen ({@code /tick freeze}) and the viewer takes the cloud from 150 and 500 m, frames
-     * {@code matter_<weapon>_<age>s_<distance>m}.
+     * is frozen ({@code /tick freeze}) and the viewer takes the cloud from each distance ({@code INCOMING_MATTER_DISTANCES},
+     * default 150,500), frames {@code matter_<weapon>_<age>s_<distance>m}. One distance per run keeps the ground under the
+     * strike rendered: llvmpipe rebuilds the chunks a 350 m jump drops slower than the next age comes.
      */
     private void planMatter() {
         String weapon = System.getenv().getOrDefault("INCOMING_MATTER_WEAPON", "drone");
         matterWeapon = "missile".equals(weapon) ? WeaponType.MISSILE : WeaponType.DRONE;
         matterName = "matter_" + weapon;
+        String distEnv = System.getenv("INCOMING_MATTER_DISTANCES");
+        matterDistances = distEnv == null ? new int[]{150, 500} : java.util.Arrays.stream(distEnv.split(",")).mapToInt(Integer::parseInt).toArray();
         String agesEnv = System.getenv("INCOMING_MATTER_AGES");
         matterAges = agesEnv == null ? new double[]{2, 5, 10, 20, 40, 60, 120, 300}
                 : java.util.Arrays.stream(agesEnv.split(",")).mapToDouble(Double::parseDouble).toArray();
@@ -2150,12 +2153,13 @@ public final class ClientScenario {
             Incoming.LOG.info("SCENARIO matter target {}", xyz(target));
             Minecraft.getInstance().player.getAbilities().flying = true;
             hover = true;
-            matterLook(150, 0);
+            matterLook(matterDistances[0], 0);
         });
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.ExplosionEvent.Start e) -> {
             if (!e.getLevel().isClientSide() && matterBlast < 0 && matterArmed && e.getExplosion().center().distanceTo(target) < 80) matterBlast = tick;
         });
-        at(300, () -> {
+        // the ground under the strike builds its chunks first (llvmpipe)
+        at(1200, () -> {
             matterArmed = true;
             cmd(String.format(java.util.Locale.ROOT, "incoming %s at %.1f %.1f %.1f", weapon, target.x, target.y, target.z));
         });
@@ -2167,7 +2171,7 @@ public final class ClientScenario {
     private double[] matterAges;
     private String matterName;
     private WeaponType matterWeapon;
-    private static final int[] MATTER_DISTANCES = {150, 500};
+    private int[] matterDistances;
 
     /** Viewer {@code distance} m from the target toward −Z, 40 m up, looking at the cloud of age {@code age} (whole height). */
     private void matterLook(double distance, double age) {
@@ -2210,8 +2214,8 @@ public final class ClientScenario {
         if (matterStage < 0 || --matterWait > 0) return;
         double age = matterAges[matterNext];
         int k = matterStage / 2;
-        if (k < MATTER_DISTANCES.length) {
-            int d = MATTER_DISTANCES[k];
+        if (k < matterDistances.length) {
+            int d = matterDistances[k];
             if (matterStage % 2 == 0) {
                 matterLook(d, age);
                 matterWait = 12;
@@ -2225,7 +2229,7 @@ public final class ClientScenario {
             matterStage++;
             return;
         }
-        matterLook(150, age);
+        matterLook(matterDistances[0], age);
         cmd("tick unfreeze");
         matterStage = -1;
         matterNext++;

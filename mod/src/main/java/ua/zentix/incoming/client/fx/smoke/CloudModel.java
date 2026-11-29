@@ -54,9 +54,9 @@ import ua.zentix.incoming.nuclear.model.FuelPool;
  * a slab over void uses a breach; × target material bulk density). The material's fines share becomes airborne
  * ({@link BlastTarget.Matter#fines}): loose material and planks use {@link #DUST_LOFTED} (2%, est.), cohesive material (rock, concrete,
  * masonry) uses {@code BlastTarget.FINES_CRUSHED} (PM10 from contact blasts on concrete, Costa 2025; ⚠ est.).
- * Color is the target material's ({@link BlastTarget.Matter}), rather than soil for every target. Fines split into two flows: those entrained in hot
- * gas rise with the cloud; gas carries the rest along surrounding surfaces as a ground skirt ({@link #crushed},
- * {@link GroundDust#skirt}). Split: {@link #CRUSHED_HOT_SHARE}. Detonations above
+ * Color is the target material's ({@link BlastTarget.Matter}), rather than soil for every target. Fines split into three flows: the buoyant cap, the stem
+ * between cap and ground, and the ground skirt that gas carries along surrounding surfaces ({@link #crushed},
+ * {@link GroundDust#skirt}); split {@link #CAP_SHARE}, {@link #STEM_SHARE}, {@link #SKIRT_SHARE} (COMBIC). Detonations above
  * {@link #CRATER_HOB} product-ball radii (airbursts) form no crater and have no crater dust.
  * <p>
  * <b>Wave dust</b> is {@link GroundDust}: the nuke's law ({@code DustModel}: wind entrainment behind the front, Kuhl layer,
@@ -68,7 +68,8 @@ import ua.zentix.incoming.nuclear.model.FuelPool;
  * <b>Optics.</b> Mass extinction: soot {@link #SOOT_K} m²/kg with albedo {@link #SOOT_W} and asymmetry
  * {@link #SOOT_G}; dust {@code DustModel.K_MIX} (geometric optics of nuclear dust grains; as coarse grains settle,
  * extinction follows the fine share, {@code DustModel.extinctionAloft}); condensation drops (5 µm): 3Q/(2ρr) =
- * 600 m²/kg. The cloud stays visible while its transverse optical depth exceeds {@link #SEEN} (Koschmieder contrast threshold).
+ * 600 m²/kg. The cloud stays visible while its transverse optical depth exceeds {@link #SEEN} (Koschmieder contrast threshold), and
+ * no longer than the measured visible life ({@link #LIFE_SOIL}), which it reaches by thinning ({@link #thin}).
  */
 public final class CloudModel {
     static final double G = 9.80665, RHO = 1.225, CP = 1005, T_AIR = 288.15;
@@ -132,6 +133,12 @@ public final class CloudModel {
      * width of 51 m when the clouds merged, widening to 111 m against 79–117 m at 60–70 s; 0.9 is the first ratio.
      */
     static final double STEM_WIDTH = 0.9;
+    /**
+     * Detonation soot in the stem once the cloud has cooled ({@link #handoff}): COMBIC (app. B-2.2) divides the carbon equally
+     * between the buoyant cloud and the stem; Odesa FAB-500 (TNT) footage shows a black column standing on the ground through
+     * +18.6 s (life-report §3 #4). Fuel soot burns in the fireball and stays in the cap. A burst without a crater keeps it in the cap.
+     */
+    static final double STEM_SOOT = 0.5;
     /**
      * Visible life of a strike cloud, s per kg^⅓ of TNT (life = a·W^⅓, end at contrast 0.05; review life2-report §5):
      * a ground burst into soil 75 (Church 1969, 63.5 kg tracked ≥ 5 min: a ≥ 75; Beirut/Gaza skyline end points 56–119), a
@@ -285,6 +292,22 @@ public final class CloudModel {
             blob(x, y, z, sh, sv, 0, dust, 0, kelvin, 0);
         }
 
+        /**
+         * Stem tube piece with soot ({@link #STEM_SOOT}) and dust per axis meter at each end, kg/m. A sink without soot tubes receives
+         * the dust as a {@link #tube} and the soot as Gaussians of the same cross-section spaced by σ along the axis (same matter).
+         */
+        default void stem(double ax, double ay, double az, double sa, double sootA, double dustA, double bx, double by, double bz, double sb,
+                          double sootB, double dustB, double kelvin, double rise) {
+            tube(ax, ay, az, sa, dustA, bx, by, bz, sb, dustB, kelvin, rise);
+            if (sootA + sootB <= 0) return;
+            double tx = bx - ax, ty = by - ay, tz = bz - az, len = Math.sqrt(tx * tx + ty * ty + tz * tz);
+            int n = (int) Math.max(1, Math.ceil(len / Math.max(Math.min(sa, sb), 1e-3)));
+            for (int i = 0; i < n; i++) {
+                double f = (i + 0.5) / n, s = sa + (sb - sa) * f;
+                blob(ax + tx * f, ay + ty * f, az + tz * f, s, s, (sootA + (sootB - sootA) * f) * len / n, 0, 0, kelvin, rise);
+            }
+        }
+
         default void tube(double ax, double ay, double az, double sa, double dustA, double bx, double by, double bz, double sb, double dustB,
                           double kelvin, double rise) {
             double tx = bx - ax, ty = by - ay, tz = bz - az, len = Math.sqrt(tx * tx + ty * ty + tz * tz);
@@ -333,6 +356,8 @@ public final class CloudModel {
     final double stemDust;
     /** Shares of the dust lifted under the fireball in the cap and the stem: {@link #CAP_SHARE}, {@link #STEM_SHARE} at contact, else 1, 0. */
     private final double ballShare, stemBall;
+    /** Share of detonation soot in the cooled cloud's stem: {@link #STEM_SOOT} at contact, else 0. */
+    private final double stemSootShare;
     /** Visible-life ends of the cloud and of its ground dust, s ({@link #LIFE_SOIL}); infinite for heatless dust. */
     final double capEnd, groundEnd;
     /** Thinning depth ln(τ/SEEN) at those ends ({@link #THINNING}); 0 when the matter is already thinner there. */
@@ -476,6 +501,7 @@ public final class CloudModel {
         // explosion point, not coarse distant ground height (unknown surface heights mean exactly at the face)
         // the partition is a crater burst's (COMBIC): a fireball off the ground keeps what it lifts beneath it
         ballShare = contact ? CAP_SHARE : 1;
+        stemSootShare = contact ? STEM_SOOT : 0;
         stemBall = contact ? STEM_SHARE : 0;
         double cold = contact ? dustKg + ground.underBall(LIFE_MAX) : 0;
         crushed = GroundDust.skirt(onWater ? 0 : source.chargeKg(), target.atFace() ? 0 : hob, cold * SKIRT_SHARE, surface, air);
@@ -995,7 +1021,7 @@ public final class CloudModel {
         // cloud bottom above ground (airburst ground is hob below explosion point)
         double bottom = cy - 1.5 * sv + hob, ss = Math.max(STEM_WIDTH * sh, 1), h0 = Math.min(ss, 0.5 * bottom), top = Math.min(bottom, h0 + stemTop(t));
         boolean stemShown = bottom > 2 && stem > 0 && top > h0;
-        double cloudDust = capDust(t) + (stemShown ? 0 : stem);
+        double cloudDust = capDust(t) + (stemShown ? 0 : stem), stemSoot = 0;
         // fire stage: balls shine at their radius and temperature; detonation-product ball (all explosive soot from
         // detonation), fuel ball (soot from fuel already burnt, {@link #sootBurnt}); cloud dust is in the larger ball
         double he = heBallRadius(t), fuel = fuelBallRadius(t);
@@ -1021,29 +1047,33 @@ public final class CloudModel {
             // burn end created a dark dome in one tick (review #426: missile edge +32%, bomb center 17 m higher).
             // Middle layer first: clump number keeps its SmokePuffs child seeds; merging retains the same ball clump.
             double hand = handoff(t), ball = ballRadius(t) / Math.sqrt(5), by = ballHeight(t);
+            // the stem takes its soot as the ball cools into the cloud (the same handoff: no step at burn end)
+            // and as the trail grows to its own width (a stem appearing under a low cloud takes no soot in one step)
+            double grown = stemShown ? Math.min(1, (bottom - 2) / ss) : 0;
+            stemSoot = stemSootShare * heSoot() * hand * grown * grown * (3 - 2 * grown);
             for (int i = 0; i < LAYERS; i++) {
                 int j = LAYER_ORDER[i];
                 double q = LAYER_Q[j], m = LAYER_W[j] * fade;
                 double sx = hand * ux * q * lean, sz = hand * uz * q * lean, y = by + hand * (cy + q * sv - by);
-                out.blob(cx + sx, y, cz + sz, ball + hand * (sh - ball), ball + hand * (SLICE * sv - ball), soot * m, cloudDust * m, 0,
+                out.blob(cx + sx, y, cz + sz, ball + hand * (sh - ball), ball + hand * (SLICE * sv - ball), (soot - stemSoot) * m, cloudDust * m, 0,
                         k, up);
             }
         }
         if (stemShown) {
-            // stem is a dust tube up to risen-dust top, no higher than cloud bottom (σ: ⚠ est., third of cloud σ), leaning with wind: drift at its height is
+            // stem is a dust tube up to risen-dust top, no higher than cloud bottom (σ: STEM_WIDTH of cloud σh, DIRT-I), leaning with wind: drift at its height is
             // a share of cloud drift; dust uniform by height (per segment-axis meter reduced by ratio of axis length to
             // rise). Tube segments, not separate clumps every 2σ: those made beads (F5 frames)
             // stem bottom is its σ above ground: below is wave dust layer (own clumps), while power-profile wind drift falls to
             // zero only at ground itself; segment from impact to tilted stem base would form a strip along ground
-            double perHeight = stem * fade / (top - h0);
+            double perHeight = stem * fade / (top - h0), sootHeight = stemSoot * fade / (top - h0);
             double lean0 = air.wind(h0) / air.wind(cy + hob);
             double px = cx * lean0, py = h0 - hob, pz = cz * lean0;
             for (int i = 1; i <= STEM_PIECES; i++) {
                 double f = (double) i / STEM_PIECES, h = h0 + f * (top - h0), lean = air.wind(h) / air.wind(cy + hob);
                 double qx = cx * lean, qy = h - hob, qz = cz * lean;
                 double dx = qx - px, dy = qy - py, dz = qz - pz, len = Math.sqrt(dx * dx + dy * dy + dz * dz);
-                double dust = len > 0 ? perHeight * dy / len : 0, fm = f - 0.5 / STEM_PIECES;
-                out.tube(px, py, pz, ss, dust, qx, qy, qz, ss, dust, inBall(t, 0.5 * (px + qx), 0.5 * (py + qy), 0.5 * (pz + qz),
+                double dust = len > 0 ? perHeight * dy / len : 0, sootM = len > 0 ? sootHeight * dy / len : 0, fm = f - 0.5 / STEM_PIECES;
+                out.stem(px, py, pz, ss, sootM, dust, qx, qy, qz, ss, sootM, dust, inBall(t, 0.5 * (px + qx), 0.5 * (py + qy), 0.5 * (pz + qz),
                         T_AIR + (k - T_AIR) * fm * 0.5), up * fm);
                 px = qx;
                 py = qy;
