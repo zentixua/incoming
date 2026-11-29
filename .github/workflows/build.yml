@@ -55,7 +55,6 @@ jobs:
     permissions:
       contents: read
       actions: read
-      # Release preflight reads the performance-target status and the PR behind a squash merge (tools/release_checks.py)
       statuses: read
       pull-requests: read
     outputs:
