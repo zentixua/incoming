@@ -903,7 +903,9 @@ paths:
   radiated share; rise — MTT thermals in stable air, α 0.285, the top at π/N; the fuel ball — CCPS; the ball of
   detonation products; soot — free carbon after Kistyakovsky–Wilson and the fuel's yield (the fuel's soot is born along
   the ball's burning, `sootBurnt`, ⚠ an even burn rate; before, all of it was in the cloud from the first frame); dust —
-  the crater; spreading — Briggs; life — while the thickness across exceeds 0.02); the cloud's puffs are Gaussians of
+  the crater; spreading — Briggs; life — a·W^⅓ from strike footage and Church (`LIFE_SOIL` 75, `LIFE_BUILT` 85, `LIFE_AIR` 7
+  for a burst lofting no ground dust; the ground dust `SKIRT_LIFE` 0.7 of it), reached by thinning to the 0.02 threshold
+  (`CloudModel.thin`), never a cut); the cloud's puffs are Gaussians of
   matter mass (`CloudModel.blobs`; dust — by extinction in kg of mix `DustModel.K_MIX`: the coarse settles, but the fine
   extinguishes, `DustModel.extinctionAloft`; by mass the cloud faded faster than its thickness settled).
 - Ground dust — `fx/smoke/GroundDust`: the same law as for the nuke (`DustModel.chemical`: transport by Gaj–Small, the
@@ -926,8 +928,9 @@ paths:
   stock settled on the surface there is crushed fines right at the strike: `CloudModel.crushed` — a second instance of
   the same `GroundDust`, its mass — what was destroyed at the target (`BlastTarget.mass`: the bowl in the ground of the
   material or the breach of a slab × the bulk density of the substance) × 0.02, not from `HARD`. The total mass is
-  preserved: half — in the hot cloud, half — in the cold ejecta and the reverse fallout (⚠ equal fluxes are an estimate,
-  there is no correlation for HE; G&D 1977 §2.96 and NRC 2005 ch. 5 describe the separate cold flow itself). The initial
+  preserved: the charge's fines (crater fines and, at contact, the dust lifted under the fireball) split by COMBIC's table B-9
+  (`CloudModel.CAP_SHARE` 0.089 cap, `STEM_SHARE` 0.259 stem, `SKIRT_SHARE` 0.652 skirt; WES TR EL-85-12: the buoyant top is
+  burn products, the dust lies low); the skirt is `GroundDust.SKIRT_TOP`·W^⅓ (4) high. The initial
   area — a crater with a rim (2 radii), the shape of a uniform disc — an estimate; further the same drain, settling and
   flow down, without double counting in `underBall` or the stem. On a paved road low dust remains, even when there is
   almost no old settled stock. The dust of the ring rises with the front's arrival by the share `lifted`, in phase — the
@@ -964,8 +967,10 @@ paths:
   tore off over a slope (`dustFollowsSlopes`); over unknown terrain it hung (`fallingDustOverUnknownReliefStillFalls`).
   `dustNeverHangsOverTheVoid` — a puff over the void lasts no longer and no shorter than the law;
   `roofAndGroundAreOneLaw` — a roof on all sides and bare ground give one layer. The stem (dust of suction from the
-  ground to the cloud's base) — 6 pieces of a dust tube (`CloudModel.Blobs.tube`, `STEM_PIECES`, leans with the wind's
-  shift with height; dust evenly by height); the stem's top grows from the start of suction (`GroundDust.drawnFrom`) at
+  ground to the cloud's base) — 6 pieces of a dust tube (`CloudModel.Blobs.tube`, `STEM_PIECES`, σ `STEM_WIDTH` 0.9 of the
+  cap's σh after DIRT-I, leans with the wind's shift with height; dust evenly by height); a contact burst's stem dust (crater
+  and under-ball share) is the fireball's trail and joins the ground to the cloud base at once; an inflow-only stem's top
+  grows from the start of suction (`GroundDust.drawnFrom`) at
   the suction rate `STEM_INFLOW` × the cloud's rise and no higher than its base (`stemTop`, `stemRisesFromTheGround`):
   formerly the column stood its full height while the dust had not yet reached it there (BLASTSEQ D09), it was drawn
   like a fire's plume and trail; formerly — up to 8 puffs at 2σ, at a height of hundreds of metres — at ~7σ: beads

@@ -1021,6 +1021,9 @@ public final class CloudModel {
         // cloud bottom above ground (airburst ground is hob below explosion point)
         double bottom = cy - 1.5 * sv + hob, ss = Math.max(STEM_WIDTH * sh, 1), h0 = Math.min(ss, 0.5 * bottom), top = Math.min(bottom, h0 + stemTop(t));
         boolean stemShown = bottom > 2 && stem > 0 && top > h0;
+        // the stem's soot lies above the skirt (heights above the ground, as h0 and top): the tube's axis starts a σ over the skirt's
+        // top, so its Gaussian edge stays off the street (the street haze 40 m out, HazeAtTheEyeTest)
+        double sootFloor = Math.max(h0, GroundDust.SKIRT_TOP * Math.cbrt(Math.max(source.chargeKg(), 0)) + ss);
         double cloudDust = capDust(t) + (stemShown ? 0 : stem), stemSoot = 0;
         // fire stage: balls shine at their radius and temperature; detonation-product ball (all explosive soot from
         // detonation), fuel ball (soot from fuel already burnt, {@link #sootBurnt}); cloud dust is in the larger ball
@@ -1048,8 +1051,9 @@ public final class CloudModel {
             // Middle layer first: clump number keeps its SmokePuffs child seeds; merging retains the same ball clump.
             double hand = handoff(t), ball = ballRadius(t) / Math.sqrt(5), by = ballHeight(t);
             // the stem takes its soot as the ball cools into the cloud (the same handoff: no step at burn end)
-            // and as the trail grows to its own width (a stem appearing under a low cloud takes no soot in one step)
-            double grown = stemShown ? Math.min(1, (bottom - 2) / ss) : 0;
+            // above the skirt (WES TR EL-85-12: black above, brown dust below), as that part grows to the trail's width (a stem
+            // appearing under a low cloud takes no soot in one step)
+            double grown = stemShown ? Math.max(0, Math.min(1, (top - sootFloor) / ss)) : 0;
             stemSoot = stemSootShare * heSoot() * hand * grown * grown * (3 - 2 * grown);
             for (int i = 0; i < LAYERS; i++) {
                 int j = LAYER_ORDER[i];
@@ -1065,14 +1069,16 @@ public final class CloudModel {
             // rise). Tube segments, not separate clumps every 2σ: those made beads (F5 frames)
             // stem bottom is its σ above ground: below is wave dust layer (own clumps), while power-profile wind drift falls to
             // zero only at ground itself; segment from impact to tilted stem base would form a strip along ground
-            double perHeight = stem * fade / (top - h0), sootHeight = stemSoot * fade / (top - h0);
+            double perHeight = stem * fade / (top - h0), sootHeight = top > sootFloor ? stemSoot * fade / (top - sootFloor) : 0;
             double lean0 = air.wind(h0) / air.wind(cy + hob);
             double px = cx * lean0, py = h0 - hob, pz = cz * lean0;
             for (int i = 1; i <= STEM_PIECES; i++) {
                 double f = (double) i / STEM_PIECES, h = h0 + f * (top - h0), lean = air.wind(h) / air.wind(cy + hob);
                 double qx = cx * lean, qy = h - hob, qz = cz * lean;
                 double dx = qx - px, dy = qy - py, dz = qz - pz, len = Math.sqrt(dx * dx + dy * dy + dz * dz);
-                double dust = len > 0 ? perHeight * dy / len : 0, sootM = len > 0 ? sootHeight * dy / len : 0, fm = f - 0.5 / STEM_PIECES;
+                // soot over the piece's share above the skirt (per axis meter, the piece's mean)
+                double lo = h - (top - h0) / STEM_PIECES, above = Math.max(0, h - Math.max(lo, sootFloor)) / Math.max((top - h0) / STEM_PIECES, 1e-9);
+                double dust = len > 0 ? perHeight * dy / len : 0, sootM = len > 0 ? sootHeight * above * dy / len : 0, fm = f - 0.5 / STEM_PIECES;
                 out.stem(px, py, pz, ss, sootM, dust, qx, qy, qz, ss, sootM, dust, inBall(t, 0.5 * (px + qx), 0.5 * (py + qy), 0.5 * (pz + qz),
                         T_AIR + (k - T_AIR) * fm * 0.5), up * fm);
                 px = qx;
