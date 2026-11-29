@@ -112,6 +112,22 @@ public final class FarBlasts {
 
     private FarBlasts() {}
 
+    /**
+     * presentation, not physical (Artem, 29.11.2026, guide "Not physical"): the rising smoke cloud of a conventional blast (cap and
+     * stem) is not drawn. Its billboard puffs, hundreds of clouds over a raid, read as huge flat cards that jump on each rebuild; it
+     * stays off until a shared smoke volume draws it. The fireball, fire plumes, trails, the condensation cloud and water spray stay.
+     */
+    private static volatile boolean capShown = false;
+    /** Dev sandbox and scenario A/B: draw the cap cloud again (the look before it was switched off). */
+    public static void scenarioCap(boolean on) {
+        capShown = on;
+    }
+
+    /** presentation, not physical (est.): ground and crush dust of a blast shows whole this long, seconds, then fades out. */
+    static final double DUST_SHOWN = 40;
+    /** presentation (est.): the fade of the ground and crush dust after {@link #DUST_SHOWN}, seconds. */
+    static final double DUST_FADE = 20;
+
     /** One explosion: where, what kind, its cloud (the model or the bomb's former picture), its random seed and the last terrain ray. */
     private static final class Event implements SmokeGrid.Source {
         final ClientLevel level;
@@ -358,9 +374,12 @@ public final class FarBlasts {
         public boolean emit(double seconds, SmokeGrid.Sink out) {
             if (!alive || level != Minecraft.getInstance().level) return false;
             double t = sourceAge(seconds);
-            if (t >= Math.max(model.life, water == null ? 0 : water.mistLife())) return false;
-            if (t < model.life) {
+            // without the cap cloud a source ends with its dust: an empty old cloud must not hold a place among the drawn sources
+            double life = capShown ? model.life : Math.min(model.life, DUST_SHOWN + DUST_FADE);
+            if (t >= Math.max(life, water == null ? 0 : water.mistLife())) return false;
+            if (t < life) {
                 double growth = puffGrowth(seconds);
+                double dustShown = dustShown(t);
                 // the airburst cloud — its own frames (by the cloud's growth, like a smoke cloud); the dust of a crushed target — frames
                 // of its own matter: loose — ejecta, cohesive — crush (by the share of its life)
                 boolean air = model.target.family() == BlastTarget.Family.AIR, loose = model.target.matter().loose;
@@ -373,6 +392,9 @@ public final class FarBlasts {
                     @Override
                     public void blob(double bx, double by, double bz, double sh, double sv, double soot, double dustKg, double water, double kelvin,
                                      double rise) {
+                        // presentation, not physical (Artem, 29.11): the rising cap cloud is not drawn; billboard puffs cannot show
+                        // hundreds of minutes-old clouds without huge flat cards that jump on each rebuild (`capShown`)
+                        if (!capShown) return;
                         out.look(cap, capFrame);
                         out.blob(x + bx, y + by, z + bz, sh, sv, soot, dustKg, water, cr, cg, cb, kelvin, rise);
                     }
@@ -380,19 +402,21 @@ public final class FarBlasts {
                     @Override
                     public void ground(double bx, double by, double bz, double sh, double sv, double dustKg, double kelvin) {
                         out.look(SmokeGrid.Look.SMOKE, 0);
-                        out.blob(x + bx, y + by, z + bz, sh, sv, 0, dustKg, 0, dustR, dustG, dustB, kelvin, 0);
+                        out.blob(x + bx, y + by, z + bz, sh, sv, 0, dustKg * dustShown, 0, dustR, dustG, dustB, kelvin, 0);
                     }
 
                     @Override
                     public void crushed(double bx, double by, double bz, double sh, double sv, double dustKg, double kelvin) {
                         out.look(crush, crushFrame);
-                        out.blob(x + bx, y + by, z + bz, sh, sv, 0, dustKg, 0, matterR, matterG, matterB, kelvin, 0);
+                        out.blob(x + bx, y + by, z + bz, sh, sv, 0, dustKg * dustShown, 0, matterR, matterG, matterB, kelvin, 0);
                     }
 
                     // the stem — as a tube, like a fire's trail (near and far without beads); its puffs' frame — by the cloud's growth, as for the cap
                     @Override
                     public void tube(double ax, double ay, double az, double sa, double massA, double bx, double by, double bz, double sb,
                                      double massB, double kelvin, double rise) {
+                        // the stem feeds the cap cloud, which is not drawn (`capShown`)
+                        if (!capShown) return;
                         out.tube(x + ax, y + ay, z + az, sa, sa, 0, massA, x + bx, y + by, z + bz, sb, sb, 0, massB, dustR, dustG, dustB, kelvin, rise,
                                 sa / Math.max(growth, 1));
                     }
@@ -404,6 +428,13 @@ public final class FarBlasts {
             // Jets come out of the surface, even when the charge itself is under it.
             if (water != null) water.blobs(t, out, x, y + water.depth, z);
             return true;
+        }
+
+        /** Share of the ground and crush dust shown at age t: whole until {@link #DUST_SHOWN}, then fading over {@link #DUST_FADE}. */
+        private static double dustShown(double t) {
+            if (capShown) return 1;
+            double f = Math.clamp((t - DUST_SHOWN) / DUST_FADE, 0, 1);
+            return 1 - f * f * (3 - 2 * f);
         }
 
         /** Water follows the pressure history, rather than appearing at the final radius in the first frame. */

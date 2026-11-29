@@ -324,20 +324,18 @@ another dimension or respawns sees those still up at their age, carried as far a
 Flashback replay shows them after a jump forward or back. Leaving the world or restarting the server clears the clouds still in the air; the
 crater fires burn on.
 
-The size, rise, colour and light of every blast come from the charge and the fuel left in the tanks; the smoke and the
-fireball are drawn from simulations of real gas, baked in Blender, the same way up close and far away. A film curve
+The size, colour and light of every blast come from the charge and the fuel left in the tanks; the fireball is drawn
+from simulations of real gas, baked in Blender, the same way up close and far away. A film curve
 keeps the bright fireball's folds and dark soot visible as it billows and cools. This changes how its light is shown,
 not its physical size, lifetime or heat. The sun lights
 the smoke from its side and shines through its thin edges, and a fireball lights the smoke around it. A thick cloud
 shades itself: by day the sun lights the clumps on its side, and the side away from it gets only the sky's light, so black
 smoke shows grey sunlit tops over a near-black core, while white smoke lets the light through and stays bright. When the fuel has
 burnt, the fireball does not switch off: it cools as it mixes with air, from yellow through orange and dark red into
-smoke. You see it as fire while its glow outshines the light on its smoke, so by day it turns into smoke sooner than at
-night: the bomb's ball is smoke by day 3 s after the blast and still glows at night. A growing cloud keeps its billowing
-clumps the whole time, near and far. The air mixes the cloud from the first second, so it widens and thins as it rises.
-The wind is stronger higher up: the top of the cloud runs ahead of its base, and the cloud leans and stretches downwind
-instead of drifting as one ball. Once the cloud stops rising, its smoke settles into soft, smooth masses: the crisp
-billows belong to the young rising cloud, while minutes-old smoke drifts as a few large blurred patches.
+smoke. You see it as fire while its glow outshines the daylight, so by day it fades sooner than at night: the bomb's ball
+has faded by day 3 s after the blast and still glows at night. The blast draws no rising smoke cloud (see
+[Not physical](not-physical.md)): a light, see-through haze of dust hangs over the site for 40 seconds and fades over
+the next 20, and tall black smoke rises only from what keeps burning.
 
 Turning your head leaves the smoke clumps and ground dust anchored in the world. Their detail changes gradually as
 you approach, and distant clumps keep their own shapes instead of repeating the same outline across a raid.
