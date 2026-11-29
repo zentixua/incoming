@@ -1337,6 +1337,16 @@ class Target(unittest.TestCase):
         self.assertTrue(set(target.scenes_of(t)) <= {s["id"] for s in scenes["scenes"]})
         self.assertNotIn("first", target.scenes_of(t))                       # the first strike's shader compilation is warm-up
 
+    def test_a_1_percent_floor_is_derived_from_the_median_floor(self):
+        # A 1 % low floor is a frame time (the median floor's, or the budget frame behind it: nuclear rows, hence 5 %)
+        # times the measured p99 spread of that moment (low1_spread), never closer to the median: a floor set from a
+        # p95 sat above 3.14.0's own level and blocked a candidate that beat it
+        for row in target.load()["rows"]:
+            if "fps_p50" in row and "fps_low1" in row:
+                self.assertIn("low1_spread", row, row["scene"])
+                self.assertGreater(row["low1_spread"], 1.3, row["scene"])     # the smallest measured spread, x1.39
+                self.assertLessEqual(row["fps_low1"], row["fps_p50"] / row["low1_spread"] * 1.05, row["scene"] + " " + row["pack"])
+
 
 class PallOff(unittest.TestCase):
     """A window whose nuclear volume is not drawn (the GPU watchdog turned it off) fails, never counts as fast."""
