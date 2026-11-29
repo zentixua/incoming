@@ -1079,7 +1079,8 @@ vec4 mushTausAt(Mush m, vec3 p, vec3 q, int block) {
 }
 
 // Mean depth grid of mushroom m (fx_mush_taus, PallPass): cell coordinates of body point q, x and z across its bounds
-// cylinder, y from under the ground to its top (mushLine)
+// cylinder, y from 5 % of its height under ground zero's ground to its top. A point deeper (the stem on lower ground) takes
+// the bottom layer: the stem there is upright and even, so its light depths change little with height
 vec3 mushTauCell(Mush m, vec3 q) {
     float lo = -0.05 * m.boundTop;
     vec3 u = vec3(0.5 * (q.x / m.boundR + 1.0), (q.y - lo) / (m.boundTop - lo), 0.5 * (q.z / m.boundR + 1.0));
@@ -1435,6 +1436,10 @@ vec4 mushStep(float t, float cone, out float gap, out vec3 heat, out vec3 glow, 
     film = 0.0;
     gap = 1e9;
     vec3 p = gDir * t;
+    // mushroom matter is outdoor air, as the pall's and the smoke's (pallOpen): the stem stands on the real ground under it and
+    // reaches no cave, bunker or rock below it (sky light 0), and cells under the ground skip its field. Read once per step, at
+    // the first mushroom whose matter is near
+    float open = -1.0;
     for (int k = 0; k < gMushes; k++) {
         vec2 span = gMushSpan[k];
         if (span.y <= span.x || t > span.y) continue;
@@ -1450,16 +1455,21 @@ vec4 mushStep(float t, float cone, out float gap, out vec3 heat, out vec3 glow, 
             gap = min(gap, g);
             continue;
         }
+        if (open < 0.0) open = pallOpenHere(p);
+        if (open <= 0.0) {
+            gap = 0.0;
+            break;
+        }
         // at edge without matter, step toward billowing edge (half estimate); otherwise ray would cross billow band in
         // pixel-sized steps and exhaust steps at the edge
         float near, partFilm;
         vec3 partHeat, partGlow;
         vec4 r = mushAt(k, m, p, q, cone, near, partHeat, partGlow, partFilm);
         gap = min(gap, r.w > 1e-7 ? 0.0 : 0.5 * max(near, 0.0));
-        sum += r;
-        heat += partHeat;
-        glow += partGlow;
-        film += partFilm;
+        sum += r * open;
+        heat += partHeat * open;
+        glow += partGlow * open;
+        film += partFilm * open;
     }
     return sum;
 }
@@ -1575,7 +1585,8 @@ vec2 mushSetup(vec3 dir, float scene) {
         vec2 sp = mushSpan(body, dir);
         sp.y = min(sp.y, scene);
         // no world and no terrain map (pall off or gone): the ground under the mushroom is no lower than its base; its bounds
-        // reach below the base (5 % of the height), and a downward ray would march its foot under the ground
+        // reach far below the base (the stem stands on lower ground, mushStemSigma), and a downward ray would march under the
+        // ground
         if (scene >= 1e8 && dir.y < 0.0) sp.y = min(sp.y, body.base.y / dir.y);
         gMushSpan[k] = sp;
         gMushes += 1;

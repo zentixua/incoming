@@ -68,4 +68,33 @@ class MushroomStemFloorTest {
         assertTrue(cell.contains("mushSetup(dir, PallFroxel.z / axis)"), "the cell's mushrooms up to the volume's far boundary");
         assertTrue(!cell.contains("mushSetup(dir, 1e9)"), "a cell is no ray without a world behind it");
     }
+
+    /**
+     * With no floor of its own the stem is outdoor air, as the pall's haze and the smoke are ({@code pallOpen}: Minecraft's
+     * sky light): a sealed bunker or a cave under the stem stays clear at any depth (a 12-block room 80 blocks under a 1 kt
+     * ground zero would take optical depth 11 of stem dust, 15 kt at four minutes 122 blocks down 0.81), and near-volume cells
+     * in the rock under the eye skip the mushroom's field (the eye inside the stem looking 45° down ran it in 6 times as many
+     * cells). {@code mushStep} serves the rays and the near volume alike.
+     */
+    @Test
+    void theStemIsOutdoorAir() {
+        String step = body(PALL, "vec4 mushStep(");
+        int open = step.indexOf("open = pallOpenHere(p)"), field = step.indexOf("mushAt(");
+        assertTrue(open >= 0 && open < field, "mushStep reads the outdoor air before the mushroom's field");
+        assertTrue(step.contains("if (open <= 0.0)"), "closed air skips the field");
+        for (String part : new String[] {"sum += r * open", "heat += partHeat * open", "glow += partGlow * open", "film += partFilm * open"}) {
+            assertTrue(step.contains(part), "mushStep: " + part);
+        }
+    }
+
+    private static String body(String source, String head) {
+        int at = source.indexOf(head);
+        assertTrue(at >= 0, head);
+        int depth = 0, i = source.indexOf('{', at);
+        for (int j = i; j < source.length(); j++) {
+            if (source.charAt(j) == '{') depth++;
+            else if (source.charAt(j) == '}' && --depth == 0) return source.substring(i, j + 1);
+        }
+        throw new IllegalStateException(head);
+    }
 }

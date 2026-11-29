@@ -265,10 +265,10 @@ Ruins and everything in `nuclear/world/` are in `nuclear-world.md`.
 ## Pitfalls
 - Far clip plane is `renderDistance × 4` blocks: sphere and sky beyond it render compressed (`NukeRenderer`).
 - Mushroom table stores the epicenter as the pall slot does, (x, z, ground y): shaders read `t0.xzy` (xyz buried it).
-- The stem has no floor (`mushStemSigma`, `mushGap`; `mushLine` to `boundTop` under ground zero): the world's depth or
-  `pallFloor` ends rays; near-volume cells take mushrooms to its far boundary (scene 1e9 in `mushSetup` ends downward rays at
-  ground zero's ground). A floor leaves lower ground clear under the horizon, dust above. Light paths' samples end at that
-  plane, the stem under it taken apart (`mushTauOf`). `MushroomStemFloorTest`, `tools/mushroom_stem_floor_gl.py`.
+- The stem has no floor (`mushStemSigma`, `mushGap`, `mushLine`; a floor clears lower ground below the horizon): world
+  depth ends rays; it is outdoor air (`mushStep` × `pallOpenHere`: none in caves or rock). Near-volume cells take it to
+  their far boundary. Light paths and shadow lines end 5 % of the height under ground zero, `mushTauOf` adds the stem
+  below. `MushroomStemFloorTest`, `tools/mushroom_stem_floor_gl.py`.
 - Mushroom light: sun optical depth from mean field without billows makes the cap a flat sphere (soft edge along
   surface spans tens of optical depths); nearest 0.75 billow tile uses actual billows (`mushSunTau`), mean field beyond.
   Eye optical depth for side skylight is ray-traversed (`gTauEye`), not mean field, which would hide visible edge and
@@ -486,7 +486,7 @@ Ruins and everything in `nuclear/world/` are in `nuclear-world.md`.
   (`NuclearWarhead.SCENARIO`), not `level.random`: pall, mushroom and plume frames compare across runs.
 - Camera dust is the pall volume and the dust pass; `NukeDust` draws only litter, removed pieces and surface litter (over
   water too, crest drops `NukeWater.front`), lit by the world (small, opaque, dark against the wall). Particle billows near
-  the eye would duplicate volume dust (full-screen pixel stair-steps, dark spheres over the wall top). No screen veil.
+  the eye would duplicate volume dust (full-screen stair-steps of their nearest pixels, dark spheres over the wall top). No screen veil.
 - Client does not know server fire settings (`fires`, `fires_per_detonation`): distant fire is `FireField` model (server
   probability: flash ignition, `Detonation.flashTicks`, wave arrival at ground by slant range from burst blows out
   half from 2 psi; cap by server count of 20 000 fires remaining after wave: airburst 15 kt ignites 40 000 out to ~146
@@ -502,7 +502,8 @@ Ruins and everything in `nuclear/world/` are in `nuclear-world.md`.
   clear the memory only while it is still theirs.
 - Flee goal (priority −1, `MOVE`) overrides `SitWhenOrderedToGoal`: owned mobs (tamed, `OwnableEntity`, leashed, named)
   stay (sitting wolves ran off). Enclosed mobs (pen, farm, pond) always report navigation `isDone()`:
-  search at most every `MIN_REPATH`; a path to nowhere doubles the delay (GameTest `nuke_panic`: cow in 1×1 pen, 3–6
+  new paths every goal tick (up to 8 positions plus full pathfinding), so search at most every `MIN_REPATH`; a path to
+  nowhere doubles the delay (GameTest `nuke_panic`: cow in 1×1 pen, 3–6
   searches, 33 without backoff). Sheltered waves do not scare.
 - Flee position is custom (`MobPanic.place`), not `DefaultRandomPos`: its random height (one of 15 valid), sideways and
   underfoot positions read as enclosure (mobs stood 4–8 s; GameTest failed 4 of 30). An empty search is not always a pen:

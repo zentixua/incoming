@@ -51,6 +51,9 @@ void main() {
     vec3 o = m.base + a * w.x + b * w.y;
     vec2 span = mushLine(m, o, sun);
     float h0 = o.y - m.base.y;
+    // the map's layers start at the epicenter ground: matter deeper than the bounds' margin under it (the stem down to lower
+    // ground, mushStemSigma) shades none of them, and the line's steps stay on the matter above
+    span.x = max(span.x, (-0.05 * m.boundTop - h0) / sun.y);
     // layer-height positions on line: epicenter ground, midpoint to world top, top
     vec3 layer = (vec3(0.0, 0.5 * top, top) - h0) / sun.y;
     // matter above layers: optical depth and its shares of line position, cloud width, albedo/asymmetry (divide by depth)

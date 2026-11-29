@@ -142,7 +142,7 @@ def light_paths(table, cap_bottom):
               f"start {depth:.1f} under ground zero's ground: the light's path down counts the stem the rays draw ({path:.3f} / {marched:.3f})")
         side, side_marched = out[r, 2, 0], out[r, 2, 1]
         if depth > 0.02 * cap_bottom + 2:
-            check(abs(side - side_marched) < 0.15 * side_marched,
+            check(abs(side - side_marched) < 0.10 * side_marched,
                   f"start {depth:.1f} under ground zero's ground: a long path sideways counts the column it crosses ({side:.2f} / {side_marched:.2f})")
     beyond = out[1:7, 1, 0]
     steps = np.abs(np.diff(beyond))

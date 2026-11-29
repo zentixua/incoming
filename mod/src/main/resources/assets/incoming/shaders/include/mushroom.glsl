@@ -458,7 +458,8 @@ float mushHollowGap(float x, float y, float a, float b, float f) {
     return (1.0 - mushEllipse(x - MUSH_HOLLOW_U * a, y - MUSH_HOLLOW_V * b, ha, hb)) * min(ha, hb);
 }
 
-// Signed unbillowed cap/stem/skirt/water-column edge distances at body q, blocks (stem bottom from mushStemSigma;
+// Signed unbillowed cap/stem/skirt/water-column edge distances at body q, blocks (stem down to the ground under it:
+// mushStemSigma, outdoor air in mushStep;
 // absent column far away): column wall/crown one surface;
 // crown ring with elliptical section centered on wall center (WaterModel.Column)
 vec4 mushDist(Mush m, vec3 q) {
