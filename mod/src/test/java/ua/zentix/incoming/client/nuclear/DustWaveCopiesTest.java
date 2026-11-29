@@ -74,9 +74,11 @@ class DustWaveCopiesTest {
     void theSightShareIsAFrameInput() throws Exception {
         String s = Files.readString(GLSL);
         assertTrue(s.contains("vec4 b = dwParam(4), f = dwParam(5), r = dwParam(6);") && s.contains("DwSight = f.a;"), "DwSight from texel 5's w");
-        assertTrue(s.contains("gDwLawOut = mix(law.y, sp.y, mat.x);") && s.contains("if (DwSight > 0.0) law.y = mix(law.y, dwSight(r, a0), DwSight);")
-                        && s.contains("law = vec2(mix(law.x, sp.x, mat.x), mix(law.y, sp.y, mat.x));"),
-                "the density moves the law's depth to the inside sight's by the share (the outside law kept beside it)");
+        assertTrue(s.contains("float paved = 1.0 + mat.z * (row.y - 1.0), dust = law.y * paved;") && s.contains("gDwLawOut = mix(dust, sp.y, mat.x);")
+                        && s.contains("if (paved < 0.999) seen = dwSightOver(law.y, seen, dust, 1.0 - F);")
+                        && s.contains("dust = mix(dust, seen, DwSight);")
+                        && s.contains("law = vec2(mix(law.x, sp.x, mat.x), mix(dust, sp.y, mat.x));"),
+                "the density moves this ground's law (the paved share of the soil's) to its inside sight by the share (the outside law kept beside it)");
         // PallField.column: the haze level draws the law's whole column held (dwHazeDepth), taken to the transfer of the sight
         // by the share; the textured level (the young head and its puffs) the transfer
         assertTrue(s.contains("float out_ = dwHazeDepth(gDwLawOut * k);") && s.contains("float tc = DwSight > 0.0 ? out_ + DwSight * (dwTransfer(law.y) * k - out_) : out_;")
@@ -98,7 +100,10 @@ class DustWaveCopiesTest {
         assertTrue(s.contains("const float DW_NODES = " + ua.zentix.incoming.client.fx.layer.DustWallPass.NODES + ".0;"), "nodes");
     }
 
-    /** Over fully hard ground the Java readers take the paved share of the column, as dwHaze does (not the soil's 10–100×). */
+    /**
+     * Over fully hard ground the Java readers draw that ground's own column, the paved share of the law, through the same
+     * transfer, as {@code dwDustDensity} does (not the soil's 10–100×, nor the soil's drawn column × the paved share).
+     */
     @Test
     void readersTakeHardGround() {
         for (double kt : new double[] {15, 1000}) {
@@ -114,7 +119,9 @@ class DustWaveCopiesTest {
                 PallField.drawnColumn(table, n, end, reach, t, r, 0, 0, soil);
                 PallField.drawnColumn(table, n, end, reach, t, r, 0, 1, hard);
                 if (soil[0] <= 0) continue;
-                assertEquals(table[4 * j + 1], hard[0] / soil[0], 1e-4, kt + " kt node " + j + ": paved share");
+                // (5 s: the textured level, its young head × (1 + 0.5 e^(−5/1.1)) after the transfer)
+                double head = 1 + 0.5 * Math.exp(-5 / 1.1), law = PallField.inverseTransfer(soil[0] / head);
+                assertEquals(PallField.transfer(law * table[4 * j + 1]) * head, hard[0], 1e-4 * soil[0], kt + " kt node " + j + ": paved share");
                 checked++;
             }
             assertTrue(checked > 3, "nodes with dust");
@@ -129,7 +136,10 @@ class DustWaveCopiesTest {
             f.materials(tiles);
             double after = f.drawnTau(r, 0, ticks, PallField.Water.DRY);
             assertTrue(before > 0, kt + " kt: dust at the node");
-            assertEquals(table[4 * j + 1], after / before, 0.02, kt + " kt: drawnTau over hard ground");
+            // (the drawn column's own reading over hard ground: drawnColumn, the shader's copy)
+            PallField.drawnColumn(table, n, end, reach, table[4 * j] + 5, r, 0, 0, soil);
+            PallField.drawnColumn(table, n, end, reach, table[4 * j] + 5, r, 0, 1, hard);
+            assertEquals(hard[0] / soil[0], after / before, 0.02, kt + " kt: drawnTau over hard ground");
         }
     }
 }

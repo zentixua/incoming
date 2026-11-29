@@ -301,4 +301,40 @@ class DustSightTest {
         }
         assertTrue(worstT < 0.06, "the share's largest step over a tick of the front's passage: " + worstT);
     }
+
+    /**
+     * Complaint (hotfix-haze, Artem's Zearth spot 2.8 km from 300 kt over a city, +160…+243 s): the camera inside the dust saw
+     * the city clear at 1–2 km under a dark sky, where over a field it stands in the dense tan haze. Over hard ground the law
+     * keeps its debris dust (the paved share, 0.08 of the soil's mass there: τ 8.8 at two minutes against 108), still far over
+     * the camera's sight ceiling, so the camera sees the same sight there (the soil's sight × the paved share drew 0.087
+     * against 0.98). The young textured level over hard ground is the transfer of that ground's own column too.
+     */
+    @Test
+    void insideHardGroundSeesTheCamerasSight() {
+        Wave w = Wave.of(300);
+        int j = w.node(2800);
+        double[] c = new double[2];
+        java.util.function.DoubleBinaryOperator inside = (age, hard) -> {
+            PallField.drawnColumn(w.table, N, w.end, w.reach, w.time(j, age), w.radius(j), 0, hard, 1, c);
+            return c[0];
+        };
+        for (double age : new double[] {90, 120, 160, 243, 300, 600}) {
+            double field = inside.applyAsDouble(age, 0), city = inside.applyAsDouble(age, 1);
+            assertTrue(city >= 0.85 * field && city <= field * 1.001, "inside at " + age + " s: city " + city + ", field " + field);
+            // walking from a field into a city: the drawn depth moves smoothly with the hard share
+            double last = field;
+            for (double h = 0.05; h <= 1.0001; h += 0.05) {
+                double now = inside.applyAsDouble(age, h);
+                assertTrue(now <= last + 1e-9 && last - now < 0.05 * field, "hard share " + h + " at " + age + " s: " + last + " → " + now);
+                last = now;
+            }
+        }
+        // the young wall (textured level) over hard ground: the transfer of its own column, not the soil's transfer × the paved share
+        for (double age : new double[] {3, 10, 20}) {
+            PallField.drawnColumn(w.table, N, w.end, w.reach, w.time(j, age), w.radius(j), 0, 0, 0, c);
+            double field = c[0];
+            PallField.drawnColumn(w.table, N, w.end, w.reach, w.time(j, age), w.radius(j), 0, 1, 0, c);
+            assertTrue(c[0] > 0.15 * field && c[0] < field, "young wall at " + age + " s: city " + c[0] + ", field " + field);
+        }
+    }
 }

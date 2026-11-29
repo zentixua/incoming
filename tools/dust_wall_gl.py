@@ -307,6 +307,26 @@ void main() {
         hard = straight(law, law, 0.0, 0.0, hard=1.0, paved=0.3)
         check(abs(hard / haze(0.3 * law) - 1) < 0.1,
               f"hard ground from above, paved 0.3, law τ {law}: drawn {hard:.3f}, the hold of the law there {haze(0.3 * law):.3f}")
+
+    # a camera inside old dust over hard ground (a city; share 1): the inside sight of the ground's own column (its debris
+    # dust, the paved share of the soil's law), capped by the camera's ceiling recovered from the soil's pair
+    # (PallField.sightOver, dwSightOver). The soil's sight × the paved share draws a city 2.8 km from 300 kt 11 times clearer
+    # than a field (drawn depth 0.087 against 0.98 at +160 s: the city clear at 1–2 km)
+    def sight_over(tau, seen, law):
+        if law >= tau:
+            return seen
+        drawn, shown = transfer(tau), transfer(seen)
+        cap = min(max(drawn - (drawn - shown), 1e-6), drawn)
+        own = transfer(law)
+        capped = own / np.sqrt(1 + own * own * max(1 / cap ** 2 - 1 / drawn ** 2, 0))
+        return capped  # (fade 1: the haze level; drawn depth, the transfer's inverse not needed)
+    for law, seen, paved in ((108.0, 0.98, 0.081), (30.0, 0.9, 0.08), (8.0, 1.1, 0.3)):
+        land = straight(law, seen, 0.0, 1.0)
+        city = straight(law, seen, 0.0, 1.0, hard=1.0, paved=paved)
+        want = sight_over(law, seen, law * paved)
+        check(abs(city / want - 1) < 0.05 and city <= land * 1.01,
+              f"inside the dust over hard ground, law τ {law}, sight {seen}, paved {paved}: drawn {city:.3f}, the inside sight of "
+              f"its own column {want:.3f} (land's {land:.3f}; the soil's sight × the paved share {transfer(seen) * paved:.3f})")
     g.glUniform1f(loc(p, "Hard"), 0)
     g.glUniform1f(loc(p, "Water"), 0)
     g.glUniform1f(loc(p, "Sight"), 0)

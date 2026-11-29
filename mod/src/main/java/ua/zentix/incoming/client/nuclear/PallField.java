@@ -408,6 +408,26 @@ public final class PallField {
         return inverseTransfer(drawn + (capped - drawn) * fade);
     }
 
+    /**
+     * The inside sight ({@link #sighted}) of a column whose law is {@code law} where the table's soil column has the law
+     * {@code tau} and the sight {@code seen} at the same point and age ({@code fade}: the haze level's share, 1 −
+     * {@link #textured}): the camera's ceiling is the camera's, not the dust's, so it is the soil column's, recovered from its
+     * pair ({@code 1/cap² = 1/drawn² + 1/ceiling²}), and capped again over the transfer of this column's own law. Over hard
+     * ground the law keeps its debris dust (300 kt at 2.8 km, two minutes: τ 8.8 against the soil's 108), still far over the
+     * sight's ceiling: the camera sees the same sight there. The soil's sight × the paved share would draw a camera inside a
+     * city's dust 11 times clearer than over a field (drawn depth 0.087 against 0.98 at +160 s: the city clear at 1–2 km;
+     * {@code DustSightTest.insideHardGroundSeesTheCamerasSight}). {@code dustwall.glsl}: {@code dwSightOver}.
+     */
+    static double sightOver(double tau, double seen, double law, double fade) {
+        if (law >= tau) return seen;
+        if (fade <= 1e-3 || law <= 0) return law;
+        double drawn = transfer(tau), shown = transfer(seen);
+        double cap = Math.min(Math.max(drawn - (drawn - shown) / fade, 1e-6), drawn);
+        double inverseCeiling2 = Math.max(1 / (cap * cap) - 1 / (drawn * drawn), 0);
+        double own = transfer(law), capped = own / Math.sqrt(1 + own * own * inverseCeiling2);
+        return inverseTransfer(own + (capped - own) * fade);
+    }
+
     /** Sight inside old dust at one minute and at five minutes, m (presentation; owner call). */
     static final double SEE_FIRST_M = 200, SEE_FIVE_M = 700;
     /**
@@ -1336,19 +1356,21 @@ public final class PallField {
         int o0 = 4 * ((1 + k) * n + j), o1 = 4 * ((2 + k) * n + j);
         double top = table[o0] + f * (table[o1] - table[o0]), tau = table[o0 + 1] + f * (table[o1 + 1] - table[o0 + 1]);
         double row = table[4 * j + 1] + fx * (table[4 * (j + 1) + 1] - table[4 * j + 1]);
-        double paved = 1 + hard * (row - 1);
+        // the law's column over this ground: over hard ground only its debris dust (the paved share of the soil's mass), before
+        // any presentation reads it ({@code dwDustDensity}'s order)
+        double paved = 1 + hard * (row - 1), law = tau * paved;
         double edge = reach * (1 - 1.0 / (n - 1)), fade = 1 - smoothstep(edge, reach, r);
-        double seen = tau, dry = 1 - wet;
+        double seen = law, dry = 1 - wet;
         if (sight > 0) {
             int os = 4 * ((SIGHT_ROW + k) * n + j);
-            seen = tau + sight * (table[os] + f * (table[os + 2] - table[os]) - tau);
+            seen = law + sight * (sightOver(tau, table[os] + f * (table[os + 2] - table[os]), law, 1 - textured(age)) - law);
         }
         // (over water by share wet the column is the soil's share, the spray none here: dwDustDensity's mix)
         seen *= dry;
         // the textured level: the transfer of the law (the camera's inside sight by its share); the haze level: the law's whole
         // column held under what the screen shows (hazeDepth), taken to the textured level's reading by the share; between
         // them by the textured share ({@code dwHaze}, {@code dwDustDensity})
-        double scale = (1 + 0.5 * Math.exp(-age / 1.1)) * paved * fade, tex = transfer(seen) * scale, outside = hazeDepth(dry * tau * scale);
+        double scale = (1 + 0.5 * Math.exp(-age / 1.1)) * fade, tex = transfer(seen) * scale, outside = hazeDepth(dry * law * scale);
         double haze = outside + sight * (tex - outside);
         out[0] = haze + textured(age) * (tex - haze);
         out[1] = 0.95 * top;

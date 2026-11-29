@@ -404,6 +404,28 @@ float dwTransfer(float tau) {
     float x = tau - 1.0;
     return 1.0 + DW_G_SLOPE * x + (1.0 - DW_G_SLOPE) * DW_G_KNEE * (1.0 - exp(-x / DW_G_KNEE));
 }
+// dwTransfer's inverse (PallField.inverseTransfer): Newton from below, 4 steps
+float dwInverseTransfer(float drawn) {
+    if (drawn <= 1.0) return drawn;
+    float x = max(drawn - 1.0, (drawn - 1.0 - (1.0 - DW_G_SLOPE) * DW_G_KNEE) / DW_G_SLOPE);
+    for (int i = 0; i < 4; i++) {
+        float e = exp(-x / DW_G_KNEE);
+        x = max(x - (1.0 + DW_G_SLOPE * x + (1.0 - DW_G_SLOPE) * DW_G_KNEE * (1.0 - e) - drawn) / (DW_G_SLOPE + (1.0 - DW_G_SLOPE) * e), 0.0);
+    }
+    return 1.0 + x;
+}
+// the camera's inside sight of a column with the law `law` where the soil column there has the law `tau` and the sight
+// `seen` (dwSight), fade the haze level's share (PallField.sightOver): the ceiling is the camera's, recovered from the soil
+// column's pair (1/cap² = 1/drawn² + 1/ceiling²), and caps the transfer of this column's own law
+float dwSightOver(float tau, float seen, float law, float fade) {
+    if (law >= tau) return seen;
+    if (fade <= 1e-3 || law <= 0.0) return law;
+    float drawn = dwTransfer(tau), shown = dwTransfer(seen);
+    float cap = clamp(drawn - (drawn - shown) / fade, 1e-6, drawn);
+    float c2 = max(1.0 / (cap * cap) - 1.0 / (drawn * drawn), 0.0);
+    float own = dwTransfer(law), capped = own / sqrt(1.0 + own * own * c2);
+    return dwInverseTransfer(own + (capped - own) * fade);
+}
 // ∫ of the noise-free vertical profile (dwDensity's prof · strat · the ground fade) over a settled layer of top h, blocks
 // (fit within 0.7 % for h ≥ 6): σ = τ_d · profile / dwProfileInt(h) gives the column τ_d
 float dwProfileInt(float h) {
@@ -775,6 +797,8 @@ vec3 gDwMatNow = vec3(0.0);
 float gDwWhy = 0.0;
 // the sample's law column as a camera outside the dust sees it (dwDustDensity: the source ground's material, no inside sight)
 float gDwLawOut = 0.0;
+// the sample's paved share: over hard ground the column's mass relative to the soil's (dwDustDensity)
+float gDwPaved = 1.0;
 // set by dwDensity at its sample: the textured share (dwTextured; gDwForceF ≥ 0 forces it: harness), and the haze level's
 // column there: its drawn optical depth, the depth above the sample, the fire zone's share under it, its top
 float gDwF = 1.0, gDwForceF = -1.0, gDwHazeTc = 0.0, gDwHazeAbove = 0.0, gDwHazeFire = 0.0, gDwHazeTop = 0.0;
@@ -786,8 +810,9 @@ float dwColumnAbove(float x) {
 }
 
 // The haze level (noise-free): the same column (the law's top and depth, the same profile, ground fade,
-// soil, open air and table end), no seeds, billows, swells or puffs. q: the source ground point and height above the ground
-float dwHaze(vec3 g, vec3 q, float r, float a, vec2 law, bool coarse) {
+// soil, open air and table end), no seeds, billows, swells or puffs. q: the source ground point and height above the ground;
+// law: this ground's column (dwDustDensity); row: table row 0 at r (dwRow0)
+float dwHaze(vec3 g, vec3 q, float r, float a, vec2 law, vec3 row, bool coarse) {
     float h = law.x * 0.95;
     // the haze's own structure: the textured level's swell field (the same fields: no seam across the blend) at its air-mass
     // point, stretched along the wind; its crests rise as plumes. Its matter moves with the air (q: the law's drift)
@@ -795,18 +820,16 @@ float dwHaze(vec3 g, vec3 q, float r, float a, vec2 law, bool coarse) {
     vec2 xs = q.xz + wd * (dot(q.xz, wd) * (1.0 / (1.0 + a / DW_SHEAR_S) - 1.0));
     float L;
     float swell = dwSwellField(xs, a, L);
-    vec3 row = dwRow0(r);
     float plume = dwPlume(L, a, 0.5 + 0.5 * row.z);
     float top = max(dwEnvelope(a, h, 1.65) * (1.0 + swell + plume), 1.0);
     if (q.y > top * 1.3 + 6.0) return 0.0;
     float edge = 0.22 * top + 4.0;
     float prof = 1.0 - smoothstep(top - edge, top + 0.4 * edge, q.y);
     float strat = 1.25 - 0.5 * clamp(q.y / top, 0.0, 1.0);
-    float paved = 1.0 + gDwMatNow.z * (row.y - 1.0);
-    float k = (1.0 + 0.5 * exp(-a / 1.1)) * paved * (1.0 - smoothstep(DwRing.w * (1.0 - 1.0 / (DW_NODES - 1.0)), DwRing.w, r));
-    // the haze level's column (PallField.column): seen from outside, the law's whole column here (its material, paved share
-    // and fade) held under what the screen shows (dwHazeDepth); a camera inside the dust takes it to the textured level's
-    // reading of its inside sight by its share (the inside view as the transfer of the sight draws it)
+    float k = (1.0 + 0.5 * exp(-a / 1.1)) * (1.0 - smoothstep(DwRing.w * (1.0 - 1.0 / (DW_NODES - 1.0)), DwRing.w, r));
+    // the haze level's column (PallField.column): seen from outside, the law's whole column here (its material and paved
+    // share: gDwLawOut, law; and fade) held under what the screen shows (dwHazeDepth); a camera inside the dust takes it to
+    // the textured level's reading of its inside sight by its share (the inside view as the transfer of the sight draws it)
     float out_ = dwHazeDepth(gDwLawOut * k);
     float tc = DwSight > 0.0 ? out_ + DwSight * (dwTransfer(law.y) * k - out_) : out_;
     // (normalised over its own swollen top: the swells and plumes reshape the column, its optical depth stays the law's
@@ -814,7 +837,7 @@ float dwHaze(vec3 g, vec3 q, float r, float a, vec2 law, bool coarse) {
     float sigma = tc / dwProfileInt(top) * prof * strat * smoothstep(0.0, gDwFloorSoft, q.y) * smoothstep(0.0, 0.08, a);
     if (!coarse) {
         sigma *= dwOpen(g);
-        gDwSand = clamp(gDwMatNow.y / max(paved, 1e-6), 0.0, 1.0);
+        gDwSand = clamp(gDwMatNow.y / max(gDwPaved, 1e-6), 0.0, 1.0);
         gDwHazeTc = tc;
         // (the depth for the light reads the smooth top: swells drifting over the camera darkened the whole near field)
         gDwHazeAbove = tc * dwColumnAbove(q.y / max(dwEnvelope(a, h, 1.65), 1.0));
@@ -891,17 +914,28 @@ float dwDustDensity(vec3 g, bool coarse) {
     // (the column of a source point whose ground is water by share: the dust law's and the spray's by share, a shore point
     // carrying both; dust carried over water stays dust: the share is the source ground's)
     vec2 sp = mat.x > 0.0 ? dwSprayLaw(r, a0) : vec2(1.0, 0.0);
-    gDwLawOut = mix(law.y, sp.y, mat.x);
-    if (DwSight > 0.0) law.y = mix(law.y, dwSight(r, a0), DwSight);
-    law = vec2(mix(law.x, sp.x, mat.x), mix(law.y, sp.y, mat.x));
-    if (law.y <= 0.0) return 0.0;
     // the haze level where the texture has faded, blended by the same fade function (no seam in time or space)
     float F = gDwForceF >= 0.0 ? gDwForceF : dwTextured(a0);
     if (!coarse) gDwF = F;
+    // over hard ground only debris dust (the pall's own reading: PallField.paved of the soil's mass), in the law before any
+    // presentation reads it: the transfer, the hold and the camera's inside sight draw this ground's own column
+    // (PallField.column; the paved share taken after them draws hard ground's young wall and a camera inside its old dust
+    // 3–11 times thinner than its own law)
+    vec3 row = dwRow0(r);
+    float paved = 1.0 + mat.z * (row.y - 1.0), dust = law.y * paved;
+    gDwPaved = paved;
+    gDwLawOut = mix(dust, sp.y, mat.x);
+    if (DwSight > 0.0) {
+        float seen = dwSight(r, a0);
+        if (paved < 0.999) seen = dwSightOver(law.y, seen, dust, 1.0 - F);
+        dust = mix(dust, seen, DwSight);
+    }
+    law = vec2(mix(law.x, sp.x, mat.x), mix(dust, sp.y, mat.x));
+    if (law.y <= 0.0) return 0.0;
     float haze = 0.0;
     // (the cheapest level lights the textured dust with the haze level's two streams: its column is read too)
     if (F < 0.999) {
-        haze = dwHaze(g, q, r, a0, law, coarse);
+        haze = dwHaze(g, q, r, a0, law, row, coarse);
         if (F <= 0.001) {
             if (!coarse) {
                 gDwSigma = haze;
@@ -1016,16 +1050,16 @@ float dwDustDensity(vec3 g, bool coarse) {
     // the drawn column: the law's vertical optical depth through the one transfer (dwTransfer), laid in this profile
     // normalised over the settled layer (dwProfileInt); settling and dilution are the law's alone. The young head is denser
     // (presentation, take 33's: ×1.5 at birth, e-fold 1.1 s)
+    // (law.y is this ground's own: over hard ground its debris dust, the paved share above)
     float taud = dwTransfer(law.y) * (1.0 + 0.5 * exp(-a / 1.1));
-    // over hard ground only debris dust (the pall's own reading: PallField.paved of the soil's mass), sand pales it
-    float paved = 1.0 + gDwMatNow.z * (dwRow0(r).y - 1.0);
     // (the haze level read the open-air window already; it multiplies both)
-    float sigma = taud / dwProfileInt(h) * paved * mix(1.0, mix(0.75, 1.25, 0.55 * s1 + 0.45 * s2), C)
+    float sigma = taud / dwProfileInt(h) * mix(1.0, mix(0.75, 1.25, 0.55 * s1 + 0.45 * s2), C)
             * (1.0 - smoothstep(DwRing.w * (1.0 - 1.0 / (DW_NODES - 1.0)), DwRing.w, r));
     if (!coarse && !mean) sigma *= dwNoiseGain(taud);
     if (!coarse) {
         sigma *= dwOpen(g);
-        gDwSand = clamp(gDwMatNow.y / max(paved, 1e-6), 0.0, 1.0);
+        // (sand pales the dust by its share of the column over this ground)
+        gDwSand = clamp(gDwMatNow.y / max(gDwPaved, 1e-6), 0.0, 1.0);
     }
     if (!coarse) gDwSigma = sigma;
     // coarse dust low and dense, finer above (stratified); a thin veil of fines over the uneven top (following it, no
@@ -1043,6 +1077,7 @@ float dwDustDensity(vec3 g, bool coarse) {
 // source first drawn already aged that has faded in (DwRing.y: the share still to fade in; DustSources, 1 s)
 float dwDensity(vec3 g, bool coarse) {
     gDwMatNow = vec3(0.0);
+    gDwPaved = 1.0;
     float d = dwDustDensity(g, coarse);
     float wet = gDwMatNow.x;
     if (DwSurge.z > 0.0) {
