@@ -13,8 +13,7 @@ pair against accepted (README.md).
   stand.py release <jar> [--post] [--rejudge]       release candidate against the performance target (target.json):
                                                     its packs and scenes, a failed pack captured once more, the last
                                                     run decides → target-verdict.json; --post: "Цель производительности"
-                                                    status on the jar's commit (needs ci:<SHA>), which the release
-                                                    preflight requires (tools/release_checks.py)
+                                                    status on the jar's commit (needs ci:<SHA>)
 
 <jar>: release (v3.7.0), `ci:<branch or SHA>` (build run incoming-jar artifact), or jar path.
 Packs: none (Iris without shader pack), complementary, photon; all three by default. Scenes: scenes.json IDs
@@ -594,7 +593,7 @@ more (the second capture decides), target-verdict.json and a table; --post sets 
     try:
         return release_judge(a, tg, sha_, name, packs, scenes)
     except BaseException as e:
-        # Never leave the status pending: the preflight would report a run in progress
+        # Never leave the status pending: a reader would take it for a run in progress
         if a.post:
             post_status(sha_, "error", f"Performance target not judged: {e}"[:140], None, TARGET_STATUS)
         raise

@@ -131,8 +131,9 @@ does not run the paired scene acceptance gate or certify visible terrain publica
 
 ## Performance target (`target.json`, `target.py`, test `test_gate.py`)
 The pair gate below compares a candidate with `main`; a version as slow as the last one passes it. The performance
-target judges the candidate's own numbers, so a release like 3.14.0 (13–25 fps for minutes after a nuke) cannot
-ship. `target.json` is the one home of the numbers, each row with its reason (`why`); its `version` is the release
+target judges the candidate's own numbers: a version as slow as 3.14.0 (13–25 fps for minutes after a nuke) fails it.
+It is run on a release whose changes can affect frame cost (render, FX, shaders, particle or draw counts, budgets),
+the same judgment as for the scene bench on a PR; a release without such changes ships without it. `target.json` is the one home of the numbers, each row with its reason (`why`); its `version` is the release
 that set them. Each row names a pack (hardware tier), windows and limits:
 
 - frame rate: median (`fps_p50`) and 1 % low (`fps_low1`: 1000 / p99 frame interval);
@@ -154,12 +155,8 @@ python3 tools/stand/stand.py release ci:<SHA> --post   # the release commit's CI
 ```
 `release` captures the target's packs and scenes once (no pair: the limits are absolute), captures a failed pack once
 more (GPU clocks vary 6–29 % between sessions; a true miss outlasts it) and judges the last capture →
-`out/<name>/target-verdict.json`, `target.md`. `--post` sets the commit status `Цель производительности`; the release
-preflight (`tools/release_checks.py`, job `Что изменилось` of a release run) looks for it on the released commit, the
-commits below it with the same `mod/` tree, and the commits of the pull request that brought each (a squash merge is
-a new commit), and refuses a release whose `mod/` tree has no successful one, or whose newest one failed. A PR's CI
-jar is built from its merge with `main`: measure a branch that is up to date with `main`, or its head's tree differs
-from the merged one and the release is refused. `--rejudge` judges captured runs again after a parser or target
+`out/<name>/target-verdict.json`, `target.md`. `--post` sets the commit status `Цель производительности` (information
+for the release; nothing requires it). `--rejudge` judges captured runs again after a parser or target
 change. About 25 GPU minutes per pack, once per release candidate.
 
 ## Run
