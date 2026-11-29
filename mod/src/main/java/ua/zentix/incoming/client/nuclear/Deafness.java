@@ -50,6 +50,13 @@ public final class Deafness {
     private static final float RINGING = 0.15f;
     /** Below this, ringing is inaudible. */
     private static final float RINGING_QUIET = 0.01f;
+    /**
+     * presentation, not physical (Artem, 29.11.2026, test build): a hurt ear is muffled and rings at most {@code HELD} ticks,
+     * then recovers fully over {@code HEAL} ticks; by the law it took real minutes and then game hours, and players found it unbearable.
+     */
+    static final int HELD = 200, HEAL = 400;
+    /** Client ticks since the last blast that hurt the ear. */
+    private static int sinceHurt;
 
     /** How often the client tells the server its ear while it is hurt, game ticks. */
     static final int TELL_TICKS = 100;
@@ -147,6 +154,7 @@ public final class Deafness {
     private static void hurt(double exposure, double kpa, long seed) {
         // the server holds the ear from the hurting blast on: a relog seconds later cures nothing
         tellNow = true;
+        sinceHurt = 0;
         EAR.blast(exposure, clock / HOUR_TICKS, event / HOUR_TICKS);
         // ruptured eardrums that have not healed rupture again — restart healing
         Minecraft mc = Minecraft.getInstance();
@@ -175,8 +183,18 @@ public final class Deafness {
             reset();
             return;
         }
+        if (++sinceHurt >= HELD + HEAL) {
+            reset();
+            return;
+        }
         update();
         ring(mc);
+    }
+
+    /** Share of the law's hearing loss still shown ({@link #HELD}, {@link #HEAL}). */
+    private static double held() {
+        double u = Math.clamp((sinceHurt - HELD) / (double) HEAL, 0, 1);
+        return 1 - u * u * (3 - 2 * u);
     }
 
     /** Tell the server the ear while it is hurt, and once when it has healed ({@code C2S.Ear}); never from a replay. */
@@ -220,13 +238,14 @@ public final class Deafness {
         double lossHigh = HearingModel.loudnessLoss(high) + torn * HearingModel.rupturedLoss(true, days);
         double lossLow = HearingModel.loudnessLoss(HearingModel.low(high)) + torn * HearingModel.rupturedLoss(false, days);
         if (rupturedAt >= 0 && HearingModel.rupturedLoss(false, days) <= 0) rupturedAt = -1;
-        gain = (float) Math.pow(10, -lossLow / 20);
-        highs = (float) Math.pow(10, -Math.max(0, lossHigh - lossLow) / 20);
+        double held = held();
+        gain = (float) Math.pow(10, -held * lossLow / 20);
+        highs = (float) Math.pow(10, -held * Math.max(0, lossHigh - lossLow) / 20);
     }
 
     /** Ringing in the ears: loop in the head, a faint tone above the shifted threshold ({@link HearingModel#ringing}). */
     private static void ring(Minecraft mc) {
-        float v = (float) Math.min(RINGING, RINGING * HearingModel.ringing(shiftNow));
+        float v = (float) (held() * Math.min(RINGING, RINGING * HearingModel.ringing(shiftNow)));
         if (ringing != null && !ringing.playing()) ringing = null;
         if (v < RINGING_QUIET) {
             if (ringing != null) ringing.end();
@@ -251,6 +270,7 @@ public final class Deafness {
         recovery = new RecoveryClock(0);
         clock = event = 0;
         shiftNow = 0;
+        sinceHurt = 0;
         rupturedAt = -1;
         gain = highs = 1;
         if (ringing != null) ringing.end();
