@@ -82,7 +82,7 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
                                            pair, the pall split with smoke in front of a far pane; exit 1 on a failed check
     shader_samplers_gl.py [checkout]     ← every core and post program linked as shipped on Mesa llvmpipe (GL 4.3): each stage's
                                            active samplers (the program's per-stage references) and declared ones against GL 3.2's
-                                           guaranteed units (16 per stage: macOS has exactly 16; 48 combined), a 17-sampler control
+                                           guaranteed units (16 per stage: macOS has exactly 16; 48 combined), 17-sampler controls
                                            per stage; exit 1 past a limit or on a link failure. CI “Компилятор AMD”
     nuclear_volume_warmup_gl.py           ← Mesa cold-cache nuclear volume timings for the pall and wall programs: batch (one frame), staged
                                            (one draw per loading frame, including both wall composite targets), cold (unprepared burst). dust_wall_gl.py runs staged

@@ -15,7 +15,8 @@ Links every core program (shaders/core/*.json) and every post program (shaders/p
 llvmpipe (GL 4.3 core, through see_through_gl.py's harness) and reads each active sampler's stages from the linked
 program itself (GL_REFERENCED_BY_VERTEX_SHADER / FRAGMENT_SHADER, an array counting its active size). A compiler that
 removes less unused code than Mesa may keep every declared sampler, so each stage's declared samplers (includes
-expanded) are held to the same limit. Two 17-sampler controls, one per stage, check the counter itself. Exit 1 when
+expanded; the preprocessor is not run, so a declaration in a branch not compiled also counts) are held to the
+same limit. Three 17-sampler controls (active per stage, declared) check the counter itself. Exit 1 when
 a stage's active or declared samplers exceed 16, the combined count exceeds 48, or a program fails to link."""
 from pathlib import Path
 import json
@@ -62,7 +63,7 @@ VANILLA_INCLUDES = {
 }
 SAMPLERS = {g.GL_SAMPLER_2D, g.GL_SAMPLER_3D, g.GL_SAMPLER_2D_ARRAY, g.GL_SAMPLER_CUBE, g.GL_SAMPLER_2D_SHADOW,
             g.GL_INT_SAMPLER_2D, g.GL_UNSIGNED_INT_SAMPLER_2D, g.GL_SAMPLER_BUFFER}
-DECLARED = re.compile(r"^\s*uniform\s+(?:\w+\s+)*[iu]?sampler\w*\s+([^;]+);", re.M)
+DECLARED = re.compile(r"^\s*(?:layout\s*\([^)]*\)\s*)?uniform\s+(?:\w+\s+)*[iu]?sampler\w*\s+([^;]+);", re.M)
 
 
 def compile_stage(text, kind):
@@ -111,7 +112,9 @@ def declared(text):
     n = 0
     for names in DECLARED.findall(text):
         for name in names.split(","):
-            size = re.search(r"\[(\d+)\]", name)
+            size = re.search(r"\[\s*(\w*)\s*\]", name)
+            if size and not size[1].isdigit():
+                raise RuntimeError(f"sampler array {name.strip()}: size is not a number, cannot be counted")
             n += int(size[1]) if size else 1
     return n
 
@@ -156,6 +159,9 @@ def control():
     fragment = f"#version 150\nin vec2 uv;\nout vec4 o;\n{uniforms}void main() {{\n    o = {reads};\n}}\n"
     if judge(vertex, fragment)[1] != STAGE + 1:
         raise SystemExit("control: a 17-sampler fragment stage did not count 17: the check is blind")
+    fragment = f"#version 150\nin vec2 uv;\nout vec4 o;\n{uniforms}void main() {{\n    o = texture(S0, uv);\n}}\n"
+    if judge(vertex, fragment)[4] != STAGE + 1:
+        raise SystemExit("control: 17 declared fragment samplers did not count 17 declared: the check is blind")
 
 
 def main():
