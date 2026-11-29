@@ -159,7 +159,7 @@ public final class CloudModel {
      * for about a minute, the 3 t Iowa test cloud visible about 6 min). Seen life grows as the cube root of the charge, like
      * the blast's lengths: Shahed-136 ~1.7 min, cruise missile ~3.6 min, B-2 bomb ~6 min.
      */
-    public static final double SHOWN_10KG = 60;
+    public static volatile double SHOWN_10KG = 60;
     /** Charge whose cloud is seen {@link #SHOWN_10KG}, kg TNT; also the floor for heatless dust (collapse, bunker entry). */
     static final double SHOWN_KG = 10;
     /** Share of a seen life over which the cloud thins out (est.): dilution, not a cut. */

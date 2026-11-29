@@ -123,9 +123,9 @@ public final class FarBlasts {
      * the cloud draw {@link #CLOUD_THIN} of its matter once the fireball has cooled, and the ground and crush dust
      * {@link #GROUND_THIN} of theirs: drawn whole they stood as opaque flat layers. Same share as the thin launch cloud.
      */
-    static final double CLOUD_THIN = 0.25;
+    public static volatile double CLOUD_THIN = 0.25;
     /** presentation, not physical (est.): share of the ground and crush dust drawn. */
-    static final double GROUND_THIN = 0.2;
+    public static volatile double GROUND_THIN = 0.2;
     /** presentation (est.): seconds over which the cloud thins from whole to its share after {@code from}. */
     static final double THIN_SECONDS = 4;
 

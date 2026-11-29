@@ -452,7 +452,20 @@ final class Sandbox {
             ua.zentix.incoming.client.far.FarBlasts.scenarioCap(false);
             ctx.getSource().sendSuccess(() -> Component.literal("blast cloud: off"), false);
             return 1;
-        })));
+        })).then(Commands.literal("thin").then(Commands.argument("share", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(0, 1)).executes(ctx -> {
+            ua.zentix.incoming.client.far.FarBlasts.CLOUD_THIN = com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(ctx, "share");
+            ctx.getSource().sendSuccess(() -> Component.literal("cloud share: " + ua.zentix.incoming.client.far.FarBlasts.CLOUD_THIN), false);
+            return 1;
+        }))).then(Commands.literal("dust").then(Commands.argument("share", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(0, 1)).executes(ctx -> {
+            ua.zentix.incoming.client.far.FarBlasts.GROUND_THIN = com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(ctx, "share");
+            ctx.getSource().sendSuccess(() -> Component.literal("dust share: " + ua.zentix.incoming.client.far.FarBlasts.GROUND_THIN), false);
+            return 1;
+        }))).then(Commands.literal("life").then(Commands.argument("seconds", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(5, 3600)).executes(ctx -> {
+            // seconds a 10 kg cloud is seen; others by the cube root of their charge; new strikes only
+            ua.zentix.incoming.client.fx.smoke.CloudModel.SHOWN_10KG = com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(ctx, "seconds");
+            ctx.getSource().sendSuccess(() -> Component.literal("10 kg cloud life: " + ua.zentix.incoming.client.fx.smoke.CloudModel.SHOWN_10KG + " s"), false);
+            return 1;
+        }))));
     }
 
     /**
