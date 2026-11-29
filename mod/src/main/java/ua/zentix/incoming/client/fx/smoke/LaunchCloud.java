@@ -260,8 +260,9 @@ public final class LaunchCloud implements SmokeGrid.Source {
     /** Share of the cloud's matter drawn at age t (s). */
     static double thin(double t) {
         if (full) return 1;
-        double f = Math.clamp((t - THIN_SHOWN) / THIN_FADE, 0, 1);
-        return THIN * (1 - f * f * (3 - 2 * f));
+        // presentation (29.11 live tuning): a tenth of the matter, fading from 5 s, gone by 20 s
+        double f = Math.clamp((t - 5) / 15.0, 0, 1);
+        return 0.1 * (1 - f * f * (3 - 2 * f));
     }
 
     /** The cloud is emitted within the shared preparation budget and drawn from its last complete snapshot. */
@@ -379,7 +380,7 @@ public final class LaunchCloud implements SmokeGrid.Source {
         if (gone) return false;
         if (thermal == null) return true;
         double t = Math.max(0, seconds - born);
-        if (t >= (full ? life : Math.min(life, THIN_SHOWN + THIN_FADE))) return false;
+        if (t >= (full ? life : Math.min(life, 20))) return false;
         // cloud still dense at lifetime limit fades over final tenth of life (like blast cloud)
         double fade = (life < CloudModel.LIFE_MAX ? 1 : Math.min(1, (life - t) / (0.1 * life))) * thin(t);
         double cx = sumX / heat + thermal.driftX(t), cz = sumZ / heat + thermal.driftZ(t), cy = groundY + thermal.height(t);

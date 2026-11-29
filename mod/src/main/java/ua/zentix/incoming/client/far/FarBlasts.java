@@ -123,16 +123,18 @@ public final class FarBlasts {
      * the cloud draw {@link #CLOUD_THIN} of its matter once the fireball has cooled, and the ground and crush dust
      * {@link #GROUND_THIN} of theirs: drawn whole they stood as opaque flat layers. Same share as the thin launch cloud.
      */
-    public static volatile double CLOUD_THIN = 0.15;
+    public static volatile double CLOUD_THIN = 0.03;
     /** presentation, not physical (est.): share of the ground and crush dust drawn. */
-    public static volatile double GROUND_THIN = 0.1;
+    public static volatile double GROUND_THIN = 0.02;
     /** presentation (est.): seconds over which the cloud thins from whole to its share after {@code from}. */
     static final double THIN_SECONDS = 4;
 
     /** Matter share drawn at age t: whole until {@code from}, then smoothly down to {@code share} (no jump). */
     static double cloudThin(double t, double from, double share) {
         double u = Math.clamp((t - from) / THIN_SECONDS, 0, 1);
-        return 1 - (1 - share) * u * u * (3 - 2 * u);
+        // presentation (29.11 live tuning): even the young cloud draws at most 0.12 of its matter, never an opaque wall
+        double peak = Math.max(share, 0.12);
+        return peak - (peak - share) * u * u * (3 - 2 * u);
     }
 
     /** Dev sandbox and scenario A/B: the blast cloud and its dust on or off. */

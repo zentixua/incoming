@@ -44,7 +44,8 @@ public final class Deafness {
     /** World-clock ticks per hour. */
     private static final double HOUR_TICKS = ua.zentix.incoming.util.WorldClock.HOUR;
     /** Ringing loop volume for a tone as loud as world sound ({@link HearingModel#ringing} 1), the cap (est.). */
-    private static final float RINGING = 0.75f;
+    // presentation (29.11 stopgap, Artem: the ringing was far too loud): a fifth of the former cap
+    private static final float RINGING = 0.15f;
     /** Below this, ringing is inaudible. */
     private static final float RINGING_QUIET = 0.01f;
 

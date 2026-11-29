@@ -379,7 +379,12 @@ public final class FireSmoke implements SmokeGrid.Source {
         double far = Math.min(visible, u * (seconds - start));
         if (!Double.isNaN(end) && u * (seconds - end) >= far) return false;
         if (far <= 0) return true;
-        lay(fuel, x, y, z, wx, wz, u, stability, far, plume.size, path -> blocksAt(seconds - path / u), path -> fireAt(seconds - path / u), out);
+        // presentation, not physical (29.11 live tuning): a crater's plume fades from 4 min after the strike, gone by 8 min; the
+        // source's own share scales its soot alone (the plume's rise and spread follow the whole fire)
+        if (fuel != OIL && seconds - start >= 480) return false;
+        lay(fuel, x, y, z, wx, wz, u, stability, far, plume.size, path -> blocksAt(seconds - path / u) * (fuel == OIL ? 1
+                : 1 - Math.pow(Math.clamp((seconds - start - 240) / 240.0, 0, 1), 2) * (3 - 2 * Math.clamp((seconds - start - 240) / 240.0, 0, 1))),
+                path -> fireAt(seconds - path / u), out);
         return true;
     }
 
@@ -449,8 +454,10 @@ public final class FireSmoke implements SmokeGrid.Source {
             // (near source where plume rises steeply)
             double dx = xb - xa, len = Math.sqrt(dx * dx + (hb - ha) * (hb - ha)), along = len > 0 ? dx / len : 1;
             double kelvin = CloudModel.T_AIR_K + pb.excess(0.5 * (ha + hb));
-            out.tube(x + wx * xa, y + ha, z + wz * xa, pa.sigmaY(xa), pa.sigmaZ(xa), pa.sootPerMetre() * along, 0, x + wx * xb, y + hb,
-                    z + wz * xb, pb.sigmaY(xb), pb.sigmaZ(xb), pb.sootPerMetre() * along, 0, 1, 1, 1, kelvin, pb.riseSpeed(mid), sigma0);
+            // presentation, not physical (29.11 live tuning): 0.35 of the plume's soot is drawn
+            double share = 0.35;
+            out.tube(x + wx * xa, y + ha, z + wz * xa, pa.sigmaY(xa), pa.sigmaZ(xa), share * pa.sootPerMetre() * along, 0, x + wx * xb, y + hb,
+                    z + wz * xb, pb.sigmaY(xb), pb.sigmaZ(xb), share * pb.sootPerMetre() * along, 0, 1, 1, 1, kelvin, pb.riseSpeed(mid), sigma0);
         }
     }
 
