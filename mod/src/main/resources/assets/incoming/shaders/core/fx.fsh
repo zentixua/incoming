@@ -59,6 +59,7 @@ in vec3 sixKeyDir;
 in vec3 sixUpDir;
 // share of the direct light that reaches the puff (fx.vsh)
 in float sixSun;
+in float sixBlur;
 in vec3 sixBallDir;
 in vec3 worldPos;
 // glow (FxBloom): how many times brighter than shown the light is; 0 — does not glow
@@ -111,6 +112,11 @@ float skyDome(float sum, float tilt) {
 // Downscaled copies of the sheet (FxAtlas.MIPS)
 const float FRAME_LEVELS = 4.0;
 
+// presentation: settled smoke (sixBlur 1, SmokePuffs.settled) reads its frame this many copies coarser: the baked
+// billow's folds and crisp rim belong to the young buoyant cap, while minutes-old drifting smoke is smooth and
+// soft-edged (est.: 3 copies leave a 128-pixel frame 16 texels across, its outline without its folds)
+const float SIX_BLUR = 3.0;
+
 // Inset of the sample from the edge of the puff and fire frames (sixFrames, fireFrames), in sheet texels: half a texel of the coarsest copy the sample reads (level —
 // up from log2 of the sample step span, sheet texels per pixel; that is how OpenGL chooses; ceil — through floor: that is how it is computed
 // and in PuffAtlasEdgeGlslTest). With an inset of half a sheet texel, the sample reaches the neighbouring frame already on the first copy, and on
@@ -135,10 +141,12 @@ void sixPlaces(vec2 uv, vec2 dx, vec2 dy, float m, out vec2 uv0, out vec2 uv1, o
     // Isotropic atlas: reuse the original perspective footprint for all six-way samples.
     vec2 size = vec2(textureSize(Sampler0, 0)), gx = dx * size, gy = dy * size;
     // The lower bound only avoids log2(0); retain negative LOD for sampler magnification.
-    lod = 0.5 * log2(max(max(dot(gx, gx), dot(gy, gy)), 1e-20));
+    // settled smoke reads coarser copies (SIX_BLUR); the inset follows the copy actually read
+    float blur = SIX_BLUR * clamp(sixBlur, 0.0, 1.0);
+    lod = 0.5 * log2(max(max(dot(gx, gx), dot(gy, gy)), 1e-20)) + blur;
     vec4 v = textureLod(Sampler0, uv + vec2(0.0, 2.0 * FxSix.x), lod);
     vec2 flow = (v.rg / max(v.a, 1e-3) - 0.5) * 2.0 * FxSixLight.x * tile;
-    vec2 edge = frameInset(sqrt(max(dot(gx, gx), dot(gy, gy)))) / size;
+    vec2 edge = frameInset(sqrt(max(dot(gx, gx), dot(gy, gy))) * exp2(blur)) / size;
     uv0 = clamp(origin + local - flow * m, origin + edge, origin + tile - edge);
     uv1 = clamp(next + local + flow * (1.0 - m), next + edge, next + tile - edge);
 }

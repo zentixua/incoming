@@ -88,7 +88,7 @@ class FxQuadsGlowTest {
             // screen: x/−z, y/−z in pass pixels
             double x0 = Double.MAX_VALUE, x1 = -Double.MAX_VALUE, y0 = Double.MAX_VALUE, y1 = -Double.MAX_VALUE;
             for (int k = 0; k < 4; k++) {
-                long p = q + k * 36L;
+                long p = q + k * (long) FxQuads.VERTEX;
                 double z = -MemoryUtil.memGetFloat(p + 8), x = MemoryUtil.memGetFloat(p) / z / texel, y = MemoryUtil.memGetFloat(p + 4) / z / texel;
                 x0 = Math.min(x0, x);
                 x1 = Math.max(x1, x);

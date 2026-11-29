@@ -152,10 +152,17 @@ public final class FarSprites implements SmokePuffs.Out {
     @Override
     public void puff6(double dx, double dy, double dz, double halfA, double halfB, FxAtlas.Sprite sprite, float mix, float shade, float r, float g,
                       float b, float a, float sun) {
+        puff6(dx, dy, dz, halfA, halfB, sprite, mix, shade, r, g, b, a, sun, 0);
+    }
+
+    /** {@link #puff6} of smoke settled by share {@code blur} ({@code SmokePuffs.settled}; the shader blurs its frame). */
+    @Override
+    public void puff6(double dx, double dy, double dz, double halfA, double halfB, FxAtlas.Sprite sprite, float mix, float shade, float r, float g,
+                      float b, float a, float sun, float blur) {
         if (a < 0.002f) return;
         double d = Math.sqrt(dx * dx + dy * dy + dz * dz), unfold = FarDraw.fold(d, far);
         FxQuads.Part was = out.part(FxQuads.Part.CLUBS);
-        out.sixWay(mix, shade, sun);
+        out.sixWay(mix, shade, sun, blur);
         out.facePosition((float) (dx * unfold), (float) (dy * unfold), (float) (dz * unfold), (float) d, (float) (halfA * unfold),
                 (float) (halfB * unfold), sprite, Math.min(1, r * a), Math.min(1, g * a), Math.min(1, b * a), Math.min(1, a),
                 (float) Math.max(halfA, halfB) * FxQuads.SOFT, (float) unfold, LightTexture.FULL_BRIGHT, 0);
@@ -179,10 +186,17 @@ public final class FarSprites implements SmokePuffs.Out {
     @Override
     public void puff6Flat(double dx, double dy, double dz, double halfA, double halfB, double soft, double angle, FxAtlas.Sprite sprite, float mix, float shade,
                           float r, float g, float b, float a, float sun) {
+        puff6Flat(dx, dy, dz, halfA, halfB, soft, angle, sprite, mix, shade, r, g, b, a, sun, 0);
+    }
+
+    /** {@link #puff6Flat} of smoke settled by share {@code blur} (as {@link #puff6}). */
+    @Override
+    public void puff6Flat(double dx, double dy, double dz, double halfA, double halfB, double soft, double angle, FxAtlas.Sprite sprite, float mix, float shade,
+                          float r, float g, float b, float a, float sun, float blur) {
         if (a < 0.002f) return;
         double d = Math.sqrt(dx * dx + dy * dy + dz * dz), unfold = FarDraw.fold(d, far);
         FxQuads.Part was = out.part(FxQuads.Part.CLUBS);
-        out.sixWay(mix, shade, sun);
+        out.sixWay(mix, shade, sun, blur);
         out.flat((float) (dx * unfold), (float) (dy * unfold), (float) (dz * unfold), (float) d, (float) (halfA * unfold), (float) (halfB * unfold),
                 angle, sprite, Math.min(1, r * a), Math.min(1, g * a), Math.min(1, b * a), Math.min(1, a),
                 (float) soft, (float) unfold, LightTexture.FULL_BRIGHT, 0);
