@@ -21,7 +21,7 @@ MC_VERSION = "1.21.1"
 PINNED = {
     "create": "6.0.10+mc1.21.1",
     "sable": "2.0.6+mc1.21.1",
-    "create-aeronautics": "1.3.2+mc1.21.1",
+    "create-aeronautics": "1.3.3+mc1.21.1",
     "lithium": "mc1.21.1-0.15.4-neoforge",
 }
 API = "https://api.modrinth.com/v2"

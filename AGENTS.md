@@ -69,7 +69,7 @@ supplies Create/Sable/Aeronautics for dev runs; never change it, only copies.
 export JAVA_HOME=~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/java/java-runtime-delta
 cd mod && ./gradlew --daemon build        # compile (-Xlint:all, no warnings), unit tests; --daemon only for
                                          # build/test/compile; never `gradlew --stop`: it kills every session's daemons
-cd mod && ./gradlew runGameTestServer     # headless server: Create 6.0.10, Sable 2.0.6, Aeronautics 1.3.2
+cd mod && ./gradlew runGameTestServer     # headless server: Create 6.0.10, Sable 2.0.6, Aeronautics 1.3.3
 cd mod && ./gradlew runScenarioSweep      # flight scenarios, all seeds; -PscenarioSeeds=N, default 16
                                          # -PscenarioOnly=<regex> selects; -PscenarioRealChunks uses real loading
 cd mod && ./gradlew runScenarioRecord     # rerecord trajectory baseline; explain shifts in the scenario PR
@@ -297,7 +297,7 @@ queues, little rework; each mission's budget is checked against its measured loa
   (bench/multiplayer/nested KWin/full-pack client); `trailer.md`.
 
 ## Environment
-- Key mods: Create 6.0.10, **Create Aeronautics 1.3.2 + Sable 2.0.6** (craft are sub-levels, blocks in distant “plot”;
+- Key mods: Create 6.0.10, **Create Aeronautics 1.3.3 + Sable 2.0.6** (craft are sub-levels, blocks in distant “plot”;
   vanilla explosion breaks them via Sable mixin), Sodium, **host Iris with shaders**, Voxy (via Roxy) with LOD Server
   Support for distance (Distant Horizons is not in the pack; its support stays an optional `compat/` path, `dh.md`),
   Flashback, Essential; the dedicated server uses the pack's `main`. Both server and clients require the mod jar.
