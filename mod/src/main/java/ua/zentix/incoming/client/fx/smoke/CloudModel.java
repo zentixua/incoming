@@ -232,6 +232,9 @@ public final class CloudModel {
          */
         void blob(double x, double y, double z, double sh, double sv, double soot, double dust, double water, double kelvin, double rise);
 
+        /** Identity of the following clumps ({@code SmokeGrid.Sink#slot}): {@link #SLOT_CAP}, {@link #SLOT_STEM}, ... */
+        default void slot(int id) {}
+
         /**
          * Dust tube segment (cloud stem) between ends a and b relative to explosion point: cross-section σ, end dust per axis meter, kg/m.
          * A sink without tubes receives Gaussians of the same cross-section spaced by σ along the axis (same matter).
@@ -280,6 +283,13 @@ public final class CloudModel {
      * this is absent here, so the cloud tilts slightly earlier than in reality.
      */
     static final int LAYERS = 3;
+    /**
+     * Clump identities of one cloud ({@link Blobs#slot}): cap (the burning balls, then the layers, the middle layer continuing
+     * the first ball), stem pieces, ground dust, crushed dust. The groups after the model (curtain, condensation, water) start
+     * at {@link #SLOTS}.
+     */
+    public static final int SLOT_CAP = 0, SLOT_STEM = 8, SLOT_GROUND = 16, SLOT_CRUSHED = SLOT_GROUND + GroundDust.SLOTS,
+            SLOTS = SLOT_CRUSHED + GroundDust.SLOTS;
     static final double SLICE = 0.85;
     /** Output layer order: middle (heaviest, also the fire-stage ball clump) first. */
     private static final int[] LAYER_ORDER = {1, 0, 2};
@@ -912,11 +922,13 @@ public final class CloudModel {
             boolean heBig = he > fuel;
             if (he > 0) {
                 double s = he / Math.sqrt(5);
+                out.slot(SLOT_CAP);
                 out.blob(cx, heBallHeight(t), cz, s, s, (fuel > 0 ? heSoot : heSoot + fuelSoot) * fade, heBig ? cloudDust * fade : 0, 0,
                         Math.max(k, heBallKelvin(t)), up);
             }
             if (fuel > 0) {
                 double s = fuel / Math.sqrt(5);
+                out.slot(SLOT_CAP + 1);
                 out.blob(cx, fuelBallHeight(t), cz, s, s, (he > 0 ? fuelSoot : heSoot + fuelSoot) * fade, heBig ? 0 : cloudDust * fade, 0,
                         Math.max(k, FUEL_BALL_K), up);
             }
@@ -933,6 +945,7 @@ public final class CloudModel {
                 int j = LAYER_ORDER[i];
                 double q = LAYER_Q[j], m = LAYER_W[j] * fade;
                 double sx = hand * ux * q * lean, sz = hand * uz * q * lean, y = by + hand * (cy + q * sv - by);
+                out.slot(SLOT_CAP + i);
                 out.blob(cx + sx, y, cz + sz, ball + hand * (sh - ball), ball + hand * (SLICE * sv - ball), soot * m, cloudDust * m, 0,
                         k, up);
             }
@@ -951,6 +964,7 @@ public final class CloudModel {
                 double qx = cx * lean, qy = h - hob, qz = cz * lean;
                 double dx = qx - px, dy = qy - py, dz = qz - pz, len = Math.sqrt(dx * dx + dy * dy + dz * dz);
                 double dust = len > 0 ? perHeight * dy / len : 0, fm = f - 0.5 / STEM_PIECES;
+                out.slot(SLOT_STEM + i - 1);
                 out.tube(px, py, pz, ss, dust, qx, qy, qz, ss, dust, inBall(t, 0.5 * (px + qx), 0.5 * (py + qy), 0.5 * (pz + qz),
                         T_AIR + (k - T_AIR) * fm * 0.5), up * fm);
                 px = qx;
@@ -959,8 +973,28 @@ public final class CloudModel {
             }
         }
         // wave dust layer on surfaces it rose from and where it drained (heights relative to explosion point)
-        ground.blobs(t, fade, (x, y, z, gh, gv, d) -> out.ground(x, y, z, gh, gv, d, inBall(t, x, y, z, T_AIR)));
-        crushed.blobs(t, fade, (x, y, z, gh, gv, d) -> out.crushed(x, y, z, gh, gv, d, inBall(t, x, y, z, T_AIR)));
+        ground.blobs(t, fade, new GroundDust.Blobs() {
+            @Override
+            public void blob(double x, double y, double z, double gh, double gv, double d) {
+                out.ground(x, y, z, gh, gv, d, inBall(t, x, y, z, T_AIR));
+            }
+
+            @Override
+            public void slot(int id) {
+                out.slot(SLOT_GROUND + id);
+            }
+        });
+        crushed.blobs(t, fade, new GroundDust.Blobs() {
+            @Override
+            public void blob(double x, double y, double z, double gh, double gv, double d) {
+                out.crushed(x, y, z, gh, gv, d, inBall(t, x, y, z, T_AIR));
+            }
+
+            @Override
+            public void slot(int id) {
+                out.slot(SLOT_CRUSHED + id);
+            }
+        });
     }
 
     /** Explosive soot, kg: free detonation carbon surviving ball afterburning ({@link #SOOT_SURVIVES}). */

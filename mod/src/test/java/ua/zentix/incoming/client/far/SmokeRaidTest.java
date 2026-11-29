@@ -102,6 +102,11 @@ class SmokeRaidTest {
             float cr = FarBlasts.mix(matterR, dustR, share), cg = FarBlasts.mix(matterG, dustG, share), cb = FarBlasts.mix(matterB, dustB, share);
             model.blobs(t, new CloudModel.Blobs() {
                 @Override
+                public void slot(int id) {
+                    out.slot(id);
+                }
+
+                @Override
                 public void blob(double bx, double by, double bz, double sh, double sv, double soot, double dustKg, double water, double kelvin, double rise) {
                     out.look(SmokeGrid.Look.SMOKE, 0);
                     out.blob(x + bx, by, z + bz, sh, sv, soot, dustKg, water, cr, cg, cb, kelvin, rise);

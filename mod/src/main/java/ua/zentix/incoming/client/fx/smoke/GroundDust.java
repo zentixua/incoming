@@ -941,7 +941,13 @@ public final class GroundDust {
     /** Layer clump sink (center relative to explosion, m). */
     public interface Blobs {
         void blob(double x, double y, double z, double sh, double sv, double dust);
+
+        /** The next clump is sector k of annulus a, number a·{@link #SECTORS} + k of {@link #SLOTS} ({@code SmokeGrid.Sink#slot}). */
+        default void slot(int id) {}
     }
+
+    /** Clump identities of one dust layer: one per annulus and sector. */
+    public static final int SLOTS = BANDS.length * SECTORS;
 
     /**
      * Display rings at age t: sector clumps (mass by sector surface), σ in quadrature with Briggs
@@ -949,7 +955,17 @@ public final class GroundDust {
      * center height, descends over drops toward surface below. {@code fade} is rendered share.
      */
     public void blobs(double t, double fade, Blobs out) {
-        emit(t, fade, true, (x, y, z, sh, sv, dust, mass, source) -> out.blob(x, y, z, sh, sv, dust));
+        emit(t, fade, true, new Probe() {
+            @Override
+            public void blob(double x, double y, double z, double sh, double sv, double dust, double mass, double source) {
+                out.blob(x, y, z, sh, sv, dust);
+            }
+
+            @Override
+            public void slot(int id) {
+                out.slot(id);
+            }
+        });
         preparedNode = pathNode(t);
     }
 
@@ -1000,6 +1016,8 @@ public final class GroundDust {
     /** Layer clump for checks: both dust mass, kg (for layer gravity), and source surface, m. */
     interface Probe {
         void blob(double x, double y, double z, double sh, double sv, double dust, double mass, double source);
+
+        default void slot(int id) {}
     }
 
     /** Clumps at age t with mass ({@link Probe}). */
@@ -1106,6 +1124,7 @@ public final class GroundDust {
                     x = p[0];
                     z = p[1];
                 }
+                out.slot(a * SECTORS + k);
                 out.blob(x, at[0] + zc, z, sh, v, mass * fade, aloft[a][k], surface[k][a]);
             }
         }

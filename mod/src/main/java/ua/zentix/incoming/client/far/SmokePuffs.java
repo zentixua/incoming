@@ -573,6 +573,31 @@ public final class SmokePuffs {
         };
     }
 
+    /** Identity of the cluster puff whose square {@link Out} receives next (tests match squares across frames). */
+    static long probeKey, probeSeed;
+    static int probeId, probeChild;
+    /** Tests only: the in-source merge reach ({@link #MERGE}). */
+    static double probeMergeReach = MERGE;
+    /** Tests only: false numbers puffs by emission order, ignoring {@link SmokeGrid.Sink#slot} (the A/B of the identity fix). */
+    static boolean probeSlots = true;
+    /** Tests only: the frame's pending cloud puffs before {@code Draw.thin}. */
+    static int probeHeld;
+    /** Tests only: {@link #BLOBS}. */
+    static int probeBlobs = BLOBS;
+    /** Tests only: false caps puffs by the former grid merge ({@code Draw.gridThin}). */
+    static boolean probeSoftThin = true;
+    /** Tests only: {@link #LEVELS}. */
+    static int probeLevels = LEVELS;
+    /** Tests only: false lays a segment's puffs by a whole count (the former row). */
+    static boolean probeFractionalRow = true;
+    /** Tests only: share of the pending puffs' contribution the last soft cap faded out. */
+    static double probeLost;
+    /**
+     * presentation: above {@link #BLOBS} pending puffs, a puff fades out while its contribution falls from this many times
+     * the cap's threshold to the threshold ({@code Draw.thin}): a continuous cap, no puff pops (est. band).
+     */
+    static final double THIN_FADE = 2;
+
     /** Thickness of the Gaussian's visible edge (contrast threshold — 0.02; the square's edge slightly inside). */
     static final double EDGE_TAU = 0.05;
     /**
@@ -1549,6 +1574,11 @@ public final class SmokePuffs {
             this.lookFrame = frame;
         }
 
+        @Override
+        public void slot(int id) {
+            if (probeSlots) index = id;
+        }
+
         /**
          * Ends of a tube piece, and across the ribbon at the end of this source's previous piece (NaN — there was no
          * ribbon).
@@ -1632,11 +1662,17 @@ public final class SmokePuffs {
             // the segment's puffs wait, like point puffs: merge and the frame fill budget — for all ({@link #flush});
             // they go side by side another, so each — with its own frame, reflection and wander, as the tube's puffs
             // (identical — a stack of coins)
-            int n = (int) Math.min(SEGMENT_CLUBS, Math.max(1, Math.ceil(len / (SEGMENT_STEP * Math.min(sh, sv)))));
+            // a fractional count: the puffs stand SEGMENT_STEP·σ apart from the start, the last one carries the fraction of a
+            // step (its share of the matter and of a puff). A whole count re-laid every puff of the row when the segment
+            // stretched by a step (all centres to (k + 0.5)/n), a jump of up to 0.9 of a puff's edge (SmokeJitterTest)
+            double many = Math.clamp(len / (SEGMENT_STEP * Math.min(sh, sv)), 1, SEGMENT_CLUBS);
+            if (!probeFractionalRow) many = Math.ceil(many - 1e-9);
+            int n = (int) Math.ceil(many - 1e-9);
+            double step = 2 / many;
             for (int k = 0; k < n; k++) {
-                double f = n == 1 ? 0 : (k + 0.5) / n * 2 - 1;
-                hold(x + ax * f, y + ay * f, z + az * f, sh, sv, soot / n, dust / n, water / n, dustR, dustG, dustB, at * SEGMENT_CLUBS + k, smoke,
-                        n > 1);
+                double f = n == 1 ? 0 : -1 + step * (k + 0.5), share = (k < n - 1 ? 1 : many - (n - 1)) / many;
+                hold(x + ax * f, y + ay * f, z + az * f, sh, sv, soot * share, dust * share, water * share, dustR, dustG, dustB, at * SEGMENT_CLUBS + k,
+                        smoke, probeFractionalRow ? len > 0 : n > 1);
             }
         }
 
@@ -1800,7 +1836,7 @@ public final class SmokePuffs {
                 }
                 System.arraycopy(held, start, m.in, 0, length);
                 java.util.Arrays.fill(merged, from, holding, false);
-                merge(held, from, holding, merged, CloudModel.SOOT_K, SmokeGrid.DROP_K);
+                merge(held, from, holding, merged, CloudModel.SOOT_K, SmokeGrid.DROP_K, probeMergeReach);
                 System.arraycopy(held, start, m.out, 0, length);
                 System.arraycopy(merged, from, m.gone, 0, n);
                 m.count = n;
@@ -1941,7 +1977,7 @@ public final class SmokePuffs {
             if (floor > budget || was > 0 && floor > HYSTERESIS * budget) {
                 // the past frame's level is kept while the floor does not fall noticeably below the budget: otherwise
                 // at the budget boundary merged puffs would separate and reconverge frame by frame
-                while (level < LEVELS && (floor > budget || level < was && floor > HYSTERESIS * budget)) mergeLevel(level++);
+                while (level < probeLevels && (floor > budget || level < was && floor > HYSTERESIS * budget)) mergeLevel(level++);
             }
             // The last 15% of the budget fades before overflow; otherwise crossing the boundary
             // would enable or remove the entire veil of these entries at once.
@@ -1983,16 +2019,59 @@ public final class SmokePuffs {
 
         /**
          * Cloud puffs more than {@link #BLOBS} (about 8 per strike: a raid of hundreds of strikes) — before the plan:
-         * plan, merge and squares cost CPU per puff, and the frame's work would grow with the raid. First the ones
-         * lying on top of each other merge by the same law ({@link #absorb}) in world cells of 0.5/1/2 of the edge (≈
-         * 3σ), as {@link #mergeLevel}; further merging would smear the substance over the clear sky; if that was not
-         * enough — the {@link #BLOBS} most visible remain (opacity of the middle × solid angle), the others are not
-         * drawn (selection by contribution: they are the least visible on screen). Pending — in a row, without merged
-         * ones.
+         * plan, merge and squares cost CPU per puff, and the frame's work would grow with the raid. The least visible
+         * (opacity of the middle × solid angle) fade out over {@link #THIN_FADE} of the cap's threshold and are not
+         * drawn below it. Pending — in a row, without dropped ones.
          */
         private void thin() {
             int alive = compact();
-            for (int level = 0; alive > BLOBS && level < LEVELS; level++) {
+            probeHeld = alive;
+            if (alive <= probeBlobs) return;
+            if (!probeSoftThin) {
+                gridThin(alive);
+                return;
+            }
+            // Rank by what each shows (opacity of the middle × solid angle); the cap's first excluded puff sets the
+            // threshold. It is an order statistic of continuous values, so it moves continuously: a puff's share
+            // falls smoothly to zero as its contribution nears the threshold, and no puff appears, vanishes or
+            // regroups in one frame. Merging in world cells changed its groups whenever a puff crossed a cell
+            // edge: 11.6 puffs per frame changed identity in a 100-strike raid (SmokeJitterTest).
+            if (seenAt.length < holding) seenAt = new double[2 * holding];
+            int n = 0;
+            for (int i = 0; i < holding; i++) {
+                double seen = seen(i);
+                seenAt[i] = seen;
+                if (n == order.length) order = java.util.Arrays.copyOf(order, 2 * n);
+                order[n++] = (long) Float.floatToIntBits((float) (2 - Math.min(1, seen))) << 32 | i;
+            }
+            java.util.Arrays.sort(order, 0, n);
+            double floor = seenAt[(int) order[probeBlobs]], total = 0, lost = 0;
+            for (int i = 0; i < holding; i++) {
+                double w = floor > 0 ? smoothstep(floor, THIN_FADE * floor, seenAt[i]) : seenAt[i] > 0 ? 1 : 0;
+                total += seenAt[i];
+                lost += (1 - w) * seenAt[i];
+                if (w <= 0) merged[i] = true;
+                else held[i * FIELDS + 13] *= w;
+            }
+            probeLost = total > 0 ? lost / total : 0;
+            compact();
+        }
+
+        private double[] seenAt = new double[64];
+
+        /** What pending puff i shows: opacity of its middle × its solid angle (as {@link #thin} ranks it). */
+        private double seen(int i) {
+            int o = i * FIELDS;
+            Vec3 eye = ctxView[(int) held[o + 12]].camera();
+            double ext = CloudModel.SOOT_K * held[o + 5] + SmokeGrid.dustK((float) held[o + 8], (float) held[o + 9], (float) held[o + 10]) * held[o + 6]
+                    + SmokeGrid.DROP_K * held[o + 7], sh = held[o + 3], area = sh * Math.max(sh, held[o + 4]);
+            double dx = held[o] - eye.x, dy = held[o + 1] - eye.y, dz = held[o + 2] - eye.z;
+            return held[o + 13] * -Math.expm1(-ext / (2 * Math.PI * area)) * area / Math.max(dx * dx + dy * dy + dz * dz, area);
+        }
+
+        /** The former cap: grid merges by world cells, then the most visible (A/B only, {@code SmokeJitterTest}). */
+        private void gridThin(int alive) {
+            for (int level = 0; alive > probeBlobs && level < LEVELS; level++) {
                 double cell = LOD_CELL * (1 << level);
                 cells.clear();
                 for (int i = 0; i < holding; i++) {
@@ -2011,7 +2090,7 @@ public final class SmokePuffs {
                     alive--;
                 }
             }
-            if (alive > BLOBS) {
+            if (alive > probeBlobs) {
                 int n = 0;
                 for (int i = 0; i < holding; i++) {
                     if (merged[i]) continue;
@@ -2026,7 +2105,7 @@ public final class SmokePuffs {
                     order[n++] = (long) Float.floatToIntBits((float) (2 - Math.min(1, seen))) << 32 | i;
                 }
                 java.util.Arrays.sort(order, 0, n);
-                for (int k = BLOBS; k < n; k++) merged[(int) order[k]] = true;
+                for (int k = probeBlobs; k < n; k++) merged[(int) order[k]] = true;
             }
             compact();
         }
@@ -2989,6 +3068,10 @@ public final class SmokePuffs {
             rankRecord();
             for (int j = 0; j < count; j++) {
                 long hj = mix(h + j * 0x632BE59BD9B4E019L);
+                probeKey = hj;
+                probeSeed = -1;
+                probeId = (int) (h >>> 33);
+                probeChild = j;
                 double ox = clubOffset(h, j, 0) * spread * rh * 0.5, oy = clubOffset(h, j, 7) * spread * rv * 0.5,
                         oz = clubOffset(h, j, 14) * spread * rh * 0.5;
                 double k = clubScale(many, hj, true);
@@ -3316,6 +3399,10 @@ public final class SmokePuffs {
                 float last = j == count - 1 ? (float) (many - (count - 1)) : 1;
                 boolean mirror = (hj >>> 40 & 1) == 1;
                 FxAtlas.Sprite sprite = spray ? FxAtlas.spray6(f0, mirror) : FxAtlas.club(look, f0, mirror);
+                probeKey = hj;
+                probeSeed = seed;
+                probeId = id;
+                probeChild = j;
                 // a lying puff from above — the lit top of the layer: no shadows of the maps (they are baked for a puff
                 // facing the camera, light from the side and behind), the light of sun, sky and fire is full (shade
                 // level 0; the balls' light is per pixel, fx.fsh); from below — as usual. Softness at the terrain — the
