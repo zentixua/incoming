@@ -45,7 +45,15 @@ public final class Deafness {
     private static final double HOUR_TICKS = ua.zentix.incoming.util.WorldClock.HOUR;
     /** Ringing loop volume for a tone as loud as world sound ({@link HearingModel#ringing} 1), the cap (est.). */
     // presentation (29.11 stopgap, Artem: the ringing was far too loud): a fifth of the former cap
-    private static final float RINGING = 0.15f;
+    private static final float RINGING = 0.08f;
+    /**
+     * presentation (29.11 stopgap, Artem: the ringing lasted far too long): the whole effect is short. Muffling holds
+     * {@link #MUFFLE_HOLD} s after the last hurting blast and is gone {@link #MUFFLE_FADE} s later; the ringing holds
+     * {@link #RING_HOLD} s and fades over {@link #RING_FADE} s. Then the ear heals at once.
+     */
+    private static final double MUFFLE_HOLD = 5, MUFFLE_FADE = 10, RING_HOLD = 1.5, RING_FADE = 4;
+    /** Real time of the last hurting blast, ns; 0 — none this session (a hurt ear restored from the server heals at once). */
+    private static long hurtAt;
     /** Below this, ringing is inaudible. */
     private static final float RINGING_QUIET = 0.01f;
 
@@ -145,6 +153,7 @@ public final class Deafness {
     private static void hurt(double exposure, double kpa, long seed) {
         // the server holds the ear from the hurting blast on: a relog seconds later cures nothing
         tellNow = true;
+        hurtAt = System.nanoTime();
         EAR.blast(exposure, clock / HOUR_TICKS, event / HOUR_TICKS);
         // ruptured eardrums that have not healed rupture again — restart healing
         Minecraft mc = Minecraft.getInstance();
@@ -174,7 +183,21 @@ public final class Deafness {
             return;
         }
         update();
-        ring(mc);
+        double since = hurtAt == 0 ? Double.POSITIVE_INFINITY : (System.nanoTime() - hurtAt) / 1e9;
+        if (since >= MUFFLE_HOLD + MUFFLE_FADE) {
+            reset();
+            return;
+        }
+        float f = (float) fade(since, MUFFLE_HOLD, MUFFLE_FADE);
+        gain = 1 - (1 - gain) * f;
+        highs = 1 - (1 - highs) * f;
+        ring(mc, fade(since, RING_HOLD, RING_FADE));
+    }
+
+    /** 1 until {@code hold} s, then smoothly to 0 over {@code fade} s. */
+    private static double fade(double since, double hold, double fade) {
+        double u = Math.clamp((since - hold) / fade, 0, 1);
+        return 1 - u * u * (3 - 2 * u);
     }
 
     /** Tell the server the ear while it is hurt, and once when it has healed ({@code C2S.Ear}); never from a replay. */
@@ -223,8 +246,8 @@ public final class Deafness {
     }
 
     /** Ringing in the ears: loop in the head, a faint tone above the shifted threshold ({@link HearingModel#ringing}). */
-    private static void ring(Minecraft mc) {
-        float v = (float) Math.min(RINGING, RINGING * HearingModel.ringing(shiftNow));
+    private static void ring(Minecraft mc, double share) {
+        float v = (float) (share * Math.min(RINGING, RINGING * HearingModel.ringing(shiftNow)));
         if (ringing != null && !ringing.playing()) ringing = null;
         if (v < RINGING_QUIET) {
             if (ringing != null) ringing.end();
@@ -250,6 +273,7 @@ public final class Deafness {
         clock = event = 0;
         shiftNow = 0;
         rupturedAt = -1;
+        hurtAt = 0;
         gain = highs = 1;
         if (ringing != null) ringing.end();
         ringing = null;
