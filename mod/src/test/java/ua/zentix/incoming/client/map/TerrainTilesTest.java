@@ -73,8 +73,8 @@ class TerrainTilesTest {
         TerrainTiles.Layer layer = layer();
         TerrainTiles.Key[] over = {new TerrainTiles.Key(0, -1, -2), new TerrainTiles.Key(1, -1, -1), new TerrainTiles.Key(4, -1, -1)};
         TerrainTiles.Key[] beside = {new TerrainTiles.Key(0, 0, -2), new TerrainTiles.Key(0, -1, -1), new TerrainTiles.Key(0, -2, -2)};
-        for (TerrainTiles.Key k : over) layer.tiles.put(k, new TerrainTiles.Tile(k));
-        for (TerrainTiles.Key k : beside) layer.tiles.put(k, new TerrainTiles.Tile(k));
+        for (TerrainTiles.Key k : over) layer.create(k);
+        for (TerrainTiles.Key k : beside) layer.create(k);
         // chunk (−1, −5): blocks x −16...−1, z −80...−65 - tile (−1, −2) level 0
         TerrainTiles.changed(layer, -1, -5);
         for (TerrainTiles.Key k : over) assertTrue(layer.tiles.get(k).stale, "not marked " + k);
@@ -362,7 +362,7 @@ class TerrainTilesTest {
     void gameThreadPrefetchCostsNothingWhenNotWanted() {
         TerrainTiles.Layer layer = layer(false, 30_000_000_000L);
         TerrainTiles.Key key = new TerrainTiles.Key(0, 0, 0);
-        layer.tiles.put(key, new TerrainTiles.Tile(key));
+        layer.create(key);
         layer.prefetchOrder = List.of(key);
         layer.prefetch = Set.of(key);
         layer.partial = new TerrainTiles.Partial(key, 5);
@@ -389,7 +389,7 @@ class TerrainTilesTest {
         int n = TerrainTiles.SIZE * TerrainTiles.SIZE;
         TerrainTiles.Layer layer = layer(false, 30_000_000_000L);
         TerrainTiles.Key first = new TerrainTiles.Key(0, -1, 2), second = new TerrainTiles.Key(0, 0, 2), done = new TerrainTiles.Key(0, 1, 2);
-        for (TerrainTiles.Key k : List.of(first, second, done)) layer.tiles.put(k, new TerrainTiles.Tile(k));
+        for (TerrainTiles.Key k : List.of(first, second, done)) layer.create(k);
         // the finished full tile is not re-read in advance
         layer.tiles.get(done).columns = filled((x, z) -> 64);
         layer.tiles.get(done).builtAt = 1;
@@ -456,7 +456,7 @@ class TerrainTilesTest {
         int n = TerrainTiles.SIZE * TerrainTiles.SIZE;
         TerrainTiles.Layer layer = layer(false, 30_000_000_000L);
         TerrainTiles.Key key = new TerrainTiles.Key(0, 0, 0);
-        layer.tiles.put(key, new TerrainTiles.Tile(key));
+        layer.create(key);
         layer.prefetchOrder = List.of(key);
         layer.prefetch = Set.of(key);
         long[] clock = {100};
@@ -504,7 +504,7 @@ class TerrainTilesTest {
         TerrainTiles.Layer layer = layer(false, 30_000_000_000L);
         TerrainTiles.Key holed = new TerrainTiles.Key(0, -1, -2), full = new TerrainTiles.Key(1, -1, -1), fresh = new TerrainTiles.Key(4, -1, -1),
                 beside = new TerrainTiles.Key(0, 0, -2);
-        for (TerrainTiles.Key k : List.of(holed, full, fresh, beside)) layer.tiles.put(k, new TerrainTiles.Tile(k));
+        for (TerrainTiles.Key k : List.of(holed, full, fresh, beside)) layer.create(k);
         layer.tiles.get(holed).columns = filled((x, z) -> x < 8 ? 64 : Integer.MIN_VALUE);
         layer.tiles.get(holed).builtAt = 1;
         layer.tiles.get(full).columns = filled((x, z) -> 64);

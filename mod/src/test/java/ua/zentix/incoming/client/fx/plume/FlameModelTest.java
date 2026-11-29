@@ -155,4 +155,29 @@ class FlameModelTest {
             assertTrue(last == null || last.brightness() * last.area() < 0.01 * plateau, w + ": the lights almost went out at the department");
         }
     }
+
+    /** The kelvin table the sheath integrals read is the spectrum itself on screen: within 10⁻³ in each channel and in luminance, or below 10⁻¹² of a white wall at noon (cold gas). */
+    @Test
+    void planckTableIsTheSpectrum() {
+        double[] t = new double[4], e = new double[4];
+        for (double k = 200; k < FlameModel.Planck.MAX + 500; k += 0.37) {
+            FlameModel.Planck.light(k, t);
+            BlackBody.light(k, e);
+            for (int c = 0; c < 4; c++) assertEquals(e[c], t[c], 1e-3 * e[3] + 1e-12, k + " K, channel " + c);
+            assertEquals(e[3], FlameModel.Planck.luminance(k), 1e-3 * e[3] + 1e-12, k + " K");
+        }
+    }
+
+    /** A plume is built in about a millisecond: an ICBM climbing through altitude steps builds several a second (29.11 game). */
+    @Test
+    void plumeBuildsFast() {
+        Motor m = motor(WeaponType.NUKE, FlightPhase.BOOST);
+        for (int i = 0; i < 50; i++) FlameModel.of(m, i * 50);
+        long t0 = System.nanoTime();
+        int n = 200;
+        for (int i = 0; i < n; i++) FlameModel.of(m.throttled(0.5 + i * 0.002), i * 50);
+        double ms = (System.nanoTime() - t0) / 1e6 / n;
+        System.out.printf(Locale.ROOT, "plume build %.3f ms%n", ms);
+        assertTrue(ms < 2, "plume build " + ms + " ms");
+    }
 }

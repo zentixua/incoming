@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.map;
 
+import it.unimi.dsi.fastutil.HashCommon;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.ChunkPos;
@@ -204,8 +205,22 @@ final class LssColumns {
         private final Map<Long, AtomicReferenceArray<int[]>> regions = new ConcurrentHashMap<>();
         private final AtomicInteger chunks = new AtomicInteger(), full = new AtomicInteger();
 
+        /**
+         * Region key, mixed ({@link HashCommon#mix}, a bijection): {@code Long.hashCode} of a packed (x, z) is x ^ z, which
+         * puts every region on one diagonal into one bin; the map treeified those bins, and each lookup then compared
+         * keys through reflection ({@code ConcurrentHashMap.comparableClassFor}), allocating on every lookup.
+         */
         private static long region(int chunkX, int chunkZ) {
-            return ChunkPos.asLong(chunkX >> 5, chunkZ >> 5);
+            return HashCommon.mix(ChunkPos.asLong(chunkX >> 5, chunkZ >> 5));
+        }
+
+        /** Region x and z of a key ({@link #region}). */
+        private static int regionX(long key) {
+            return ChunkPos.getX(HashCommon.invMix(key));
+        }
+
+        private static int regionZ(long key) {
+            return ChunkPos.getZ(HashCommon.invMix(key));
         }
 
         private static int slot(int chunkX, int chunkZ) {
@@ -258,7 +273,7 @@ final class LssColumns {
             if (full.get() <= limit) return 0;
             List<long[]> found = new ArrayList<>();
             for (Map.Entry<Long, AtomicReferenceArray<int[]>> e : regions.entrySet()) {
-                int rx = ChunkPos.getX(e.getKey()), rz = ChunkPos.getZ(e.getKey());
+                int rx = regionX(e.getKey()), rz = regionZ(e.getKey());
                 AtomicReferenceArray<int[]> r = e.getValue();
                 for (int i = 0; i < 1024; i++) {
                     int[] c = r.get(i);
@@ -293,7 +308,7 @@ final class LssColumns {
             if (chunks.get() <= limit) return 0;
             List<long[]> found = new ArrayList<>();
             for (Map.Entry<Long, AtomicReferenceArray<int[]>> e : regions.entrySet()) {
-                int rx = ChunkPos.getX(e.getKey()), rz = ChunkPos.getZ(e.getKey());
+                int rx = regionX(e.getKey()), rz = regionZ(e.getKey());
                 AtomicReferenceArray<int[]> r = e.getValue();
                 for (int i = 0; i < 1024; i++) {
                     if (r.get(i) == null) continue;
@@ -323,7 +338,7 @@ final class LssColumns {
             out.writeInt(MAGIC);
             out.writeInt(FORMAT);
             for (Map.Entry<Long, AtomicReferenceArray<int[]>> e : regions.entrySet()) {
-                int rx = ChunkPos.getX(e.getKey()), rz = ChunkPos.getZ(e.getKey());
+                int rx = regionX(e.getKey()), rz = regionZ(e.getKey());
                 AtomicReferenceArray<int[]> r = e.getValue();
                 for (int i = 0; i < 1024; i++) {
                     int[] c = r.get(i);
