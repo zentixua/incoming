@@ -264,10 +264,10 @@ public final class PallField {
      * Row 0, node j at radius j/(n − 1) of {@link #reach}: front arrival (model s), dust over hard ground relative to soil
      * ({@link #paved}), the fire zone's share (fire light from below), 0. Rows 1..{@link #AGES}, age node k
      * ({@link #lifetimeAge}): the presentation layer top (blocks) and the law's optical depth the transfer reads, then both
-     * slopes per age node (the shader's cubic Hermite in the age coordinate: C1, no kink at a node). Rows
-     * {@link #SIGHT_ROW}.. (one per age interval k, k + 1): the optical depth a camera inside the dust sees ({@link #sighted})
-     * and its slope at node k, then at node k + 1 (one fetch per interval). The spray row ({@link #lifetimeSpray}) lies
-     * between them, at row 1 + {@link #AGES}.
+     * slopes per age node (the shader's cubic Hermite in the age coordinate: C1, no kink at a node). The spray row
+     * ({@link #lifetimeSpray}) follows them, at row 1 + {@link #AGES}. Every camera reads the same table: the dust is one field,
+     * whatever the eye's height (a column of its own for a camera inside would show the ground under an eye a few blocks
+     * below the haze level's top clear while the same ground seen from just above it is hidden).
      * <p>
      * The top (presentation, not physical): {@code present} × the law's top ({@link DustModel.Column#height}) at the settle age
      * (1 s; the birth, hump and settling are the presentation's), joining the law's rising top over {@link #LIFETIME_JOIN_S}
@@ -277,7 +277,7 @@ public final class PallField {
      */
     public void lifetime(int n, double present, float[] out) {
         double end = lifetimeEnd();
-        double[] law = new double[AGES], top = new double[AGES], seen = new double[AGES];
+        double[] law = new double[AGES], top = new double[AGES];
         for (int j = 0; j < n; j++) {
             double rb = j / (n - 1.0) * reach, slant = Math.hypot(d.metres(rb), Math.max(0, d.hobMetres()));
             int i = Math.min(BINS - 1, Math.max(0, (int) (rb / reach * BINS)));
@@ -291,9 +291,8 @@ public final class PallField {
                 double[] v = lifetimeAt(c, age, present);
                 top[k] = v[0];
                 law[k] = v[1];
-                seen[k] = sighted(c, age, v[1], v[0]);
             }
-            double[] topSlope = slopes(top), lawSlope = slopes(law), seenSlope = slopes(seen);
+            double[] topSlope = slopes(top), lawSlope = slopes(law);
             for (int k = 0; k < AGES; k++) {
                 int o = 4 * ((1 + k) * n + j);
                 out[o] = (float) top[k];
@@ -301,20 +300,11 @@ public final class PallField {
                 out[o + 2] = (float) topSlope[k];
                 out[o + 3] = (float) lawSlope[k];
             }
-            for (int k = 0; k < AGES - 1; k++) {
-                int o = 4 * ((SIGHT_ROW + k) * n + j);
-                out[o] = (float) seen[k];
-                out[o + 1] = (float) seenSlope[k];
-                out[o + 2] = (float) seen[k + 1];
-                out[o + 3] = (float) seenSlope[k + 1];
-            }
         }
     }
 
-    /** Table row of the inside sight's first age interval ({@code DW_SIGHT_ROW}): after row 0, the age rows and the spray row. */
-    public static final int SIGHT_ROW = 2 + AGES;
-    /** Rows of the whole table: row 0, the age rows, the spray row and the inside sight's rows ({@link #lifetime}). */
-    public static final int TABLE_ROWS = SIGHT_ROW + AGES - 1;
+    /** Rows of the whole table: row 0, the age rows and the spray row ({@link #lifetime}). */
+    public static final int TABLE_ROWS = 2 + AGES;
 
     /** Monotone cubic slopes (Fritsch–Carlson) of values at the age nodes: C1, and no overshoot between nodes (no negative depth). */
     private static double[] slopes(double[] v) {
@@ -386,111 +376,17 @@ public final class PallField {
         return new double[] {top * present, tau};
     }
 
-    /**
-     * Presentation, not physical (owner call): a camera inside old, thick dust sees about {@link #SEE_FIRST_M} at the first
-     * minute and {@link #SEE_FIVE_M} by five minutes (the reference: Silo's haze behind the wall, Nevada test dust: a
-     * see-through warm haze, not a wall), then farther as the law thins it. The law's τ (60–96 at 4.5 km from 1 Mt over
-     * 5–10 min) would hold the camera in a 50-block fog for ten minutes. The sight belongs to the camera, not to the dust: the
-     * table carries it per age node beside the law ({@link #lifetime}), and a camera takes it by its share ({@link #sight};
-     * {@code dustwall.glsl}: {@code DwSight}); a camera outside the dust reads the law's column as drawn ({@link #column}) on every ray
-     * (from a hill, 15 kt at 1.5 km passes 1 % of the light straight down at one minute and 1.7 % at twenty;
-     * {@code DustSightTest}). The drawn depth saturates at the extinction that gives that sight (Koschmieder over the
-     * transfer of the law's column, {@link #seeCeiling}), by age through the haze level's fade (none while the textured young
-     * level owns the column: take 33 holds); from five minutes on the ceiling falls with the law's own thinning. Returned as
-     * the τ the transfer turns into that drawn depth (its inverse, interpolated between age nodes as τ, as the inside view
-     * always was); a camera's share takes the haze level's column to the transfer of it ({@link #column}, {@code dwHaze}).
-     */
-    private double sighted(DustModel.Column c, double age, double tau, double topBlocks) {
-        double drawn = transfer(tau), fade = 1 - textured(age);
-        if (fade <= 0 || drawn <= 0) return tau;
-        double ceiling = seeCeiling(c, age, topBlocks);
-        double capped = drawn / Math.sqrt(1 + (drawn / ceiling) * (drawn / ceiling));
-        return inverseTransfer(drawn + (capped - drawn) * fade);
-    }
-
-    /** Sight inside old dust at one minute and at five minutes, m (presentation; owner call). */
-    static final double SEE_FIRST_M = 200, SEE_FIVE_M = 700;
-    /**
-     * Optical depth over the sight distance: the meteorological optical range's 5 % contrast (WMO), so the ground 370 m
-     * below and ahead of a 120 m camera shows at five minutes (optical depth 1.6 over it); Koschmieder's 2 % hid it.
-     */
-    static final double SEE_TAU = 3.0;
-
-    /**
-     * The drawn column's ceiling (optical depth) at age: the sight's extinction over the drawn profile's integral. The sight
-     * grows as (a/60)^p to the five-minute value, smoothly (no kink: C3); the ceiling then follows the law's own thinning
-     * (its g ratio to the five-minute column), weighted in smoothly about 300 s.
-     */
-    private double seeCeiling(DustModel.Column c, double age, double topBlocks) {
-        double a = Math.max(age, 1), p = Math.log(SEE_FIVE_M / SEE_FIRST_M) / Math.log(5);
-        double sight = d.blocks(SEE_FIRST_M) * Math.pow(a / 60.0, p) / Math.pow(1 + Math.pow(a / 300.0, 4), p / 4);
-        double ceiling = SEE_TAU / sight * profileIntegral(0.95 * topBlocks);
-        double refTau = c.depth(lifetimeSettled(300)), now = c.depth(lifetimeSettled(a));
-        double follow = refTau > 0 && now > 0 ? ceiling * transfer(now) / transfer(refTau) : ceiling;
-        double w = 1 / (1 + Math.pow(300 / a, 4));
-        return Math.exp(Math.log(ceiling) + (Math.log(Math.max(follow, 1e-9)) - Math.log(ceiling)) * w);
-    }
-
-    /**
-     * Presentation: the share of the inside sight ({@link #sighted}) a camera {@code above} blocks over the dust's floor at
-     * (dx, dz) from ground zero takes ({@code ticks}): its dust is the air's from the drifted source point, as the march reads
-     * it. Its depth below the haze level's top there ({@code dwHaze}: the envelope × (1 + swell + plume), {@link #hazeTop}),
-     * smoothed over the top's soft edge (0 above it, 1 under it), times how much of a column it stands in against the sight's
-     * ceiling there (smoothly 0 where the column is gone: no step when walking out of the dust's edge), taken in over the eye's
-     * own dust's first {@link #SIGHT_BIRTH_S} (the front passing over the eye: its column is born whole in this reading, inside
-     * the opaque young head). 0 outside the dust, and before the table exists: every ray then reads the law.
-     */
-    public double sight(double dx, double dz, double above, double ticks) {
-        float[] table = waveTable();
-        if (table == null) return 0;
-        double[] w = sightW, c = sightC;
-        source(dx, dz, ticks, w);
-        DustMaterialTiles m = materials;
-        column(table, ua.zentix.incoming.client.fx.layer.DustWallPass.NODES, lifetimeEnd(), reach, ticks / (20.0 * d.scale()), w[0],
-                w[1], m == null ? 0 : m.hard(w[0], w[1]), 0, 0, c);
-        if (c[0] <= 0) return 0;
-        double age = c[2], r = Math.hypot(w[0], w[1]);
-        double top = hazeTop(w[0], w[1], age, c[1], c[5], d.windDir(), d.windSpeed() > 0);
-        double edge = 0.22 * top + 4;
-        double below = 1 - smoothstep(top - edge, top + 0.4 * edge, above);
-        if (below <= 0) return 0;
-        int i = Math.min(BINS - 1, Math.max(0, (int) (r / reach * BINS)));
-        double ceiling = seeCeiling(columns[i], age, c[4]);
-        return below * smoothstep(0, 1, c[0] / ceiling) * smoothstep(0, SIGHT_BIRTH_S, age);
-    }
-
-    /** The inside sight's onset over the eye's dust's age, model s (presentation, est.: within the head's opaque seconds). */
-    static final double SIGHT_BIRTH_S = 2;
-
-    /** {@link #sight}'s scratch (client thread). */
-    private final double[] sightW = new double[2], sightC = new double[6], sightL = new double[1];
-
-    /**
-     * {@code dwHaze}'s top at source point (x, z) from ground zero, age a (model s), drawn top h (blocks, 0.95 of the
-     * table's), fire zone share {@code fire}: the envelope × (1 + swell + plume), the swells read at the air-mass point
-     * stretched along the wind (bearing {@code windDir}; along x in calm air). Copies {@code dwEnvelope}, {@code dwSwellField},
-     * {@code dwPlume} on the march's noise lattice ({@link DustNoise}).
-     */
-    double hazeTop(double x, double z, double a, double h, double fire, double windDir, boolean wind) {
-        double wx = wind ? Math.cos(windDir) : 1, wz = wind ? Math.sin(windDir) : 0;
-        double along = (x * wx + z * wz) * (1 / (1 + a / DustNoise.SHEAR_S) - 1);
-        double[] l = sightL;
-        double swell = DustNoise.swell(x + wx * along, z + wz * along, a, l);
-        double plume = DustNoise.plume(l[0], a, 0.5 + 0.5 * fire);
-        return Math.max(DustNoise.envelope(a, h, 1.65) * (1 + swell + plume), 1);
-    }
-
     /** {@code dwProfileInt}: the drawn profile's integral over a settled top h, blocks. */
     static double profileIntegral(double h) {
         return Math.max(0.9483 * h - 2.854, 1);
     }
 
     /**
-     * The haze level's drawn column ({@code dwHazeDepth}) seen from outside the dust: the law's whole column (its paved share,
+     * The haze level's drawn column ({@code dwHazeDepth}), from inside the dust and outside it: the law's whole column (its paved share,
      * the table's fade), softly held under the depth a ray leaves the dust at ({@code dwMarch} stops at a transmittance of
      * 1 %: ln 100): deeper dust shows nothing more from any view. The eighth-power soft minimum keeps the law within 1 % up to
-     * τ 3.3 and never passes more than 1.5 % of the light straight down where the law passes under 1 %. The textured young level draws the law through {@link #transfer} (the matte face), a camera inside
-     * the dust its inside sight; the readers of the carpet at the stem's foot get a carpet no denser than the screen shows.
+     * τ 3.3 and never passes more than 1.5 % of the light straight down where the law passes under 1 %. The textured young level draws the law through {@link #transfer} (the matte face);
+     * the readers of the carpet at the stem's foot get a carpet no denser than the screen shows.
      */
     static double hazeDepth(double tau) {
         double u = tau / HAZE_SEEN, u2 = u * u, u4 = u2 * u2;
@@ -505,20 +401,6 @@ public final class PallField {
         if (tau <= 1) return tau;
         double x = tau - 1;
         return 1 + 0.073 * x + (1 - 0.073) * 0.5 * (1 - Math.exp(-x / 0.5));
-    }
-
-    /**
-     * Inverse of {@link #transfer}: Newton from below (the transfer is increasing and concave, so each step stays below the root;
-     * both starts are lower bounds: its slope is at most 1, and it lies under its asymptote), 4 steps to 3e-8 of the drawn depth.
-     */
-    static double inverseTransfer(double drawn) {
-        if (drawn <= 1) return drawn;
-        double x = Math.max(drawn - 1, (drawn - 1 - (1 - 0.073) * 0.5) / 0.073);
-        for (int i = 0; i < 4; i++) {
-            double e = Math.exp(-x / 0.5);
-            x = Math.max(x - (1 + 0.073 * x + (1 - 0.073) * 0.5 * (1 - e) - drawn) / (0.073 + (1 - 0.073) * e), 0);
-        }
-        return 1 + x;
     }
 
     /** {@code dwTextured}: the textured level's share at age (quintic step from 1 at 24 s to 0 at 60 s). */
@@ -1075,12 +957,12 @@ public final class PallField {
      * extinction at the eye (1/block) and the optical depths above and below it. The pall's rays end where the dust in front of
      * them is opaque ({@code pallClip}): behind it nothing shows, and without it every ray from inside the dust marched its whole
      * length through dust the pall does not draw (the pall pass took 71 ms at HIGH inside the dust at +60 s against v3.13.0's 25).
-     * The dust as this eye sees it: with its inside sight ({@link #sight}, as {@code DustSources} gives the pass).
+     * The dust as every camera sees it (one field, as the pass draws it).
      */
     void addDrawnEye(double dx, double dz, double eye, double floor, double ticks, Water water, org.joml.Vector3f out) {
         double[] l = new double[LAYERS];
         layers(dx, dz, ticks, water, l);
-        waveDust(dx, dz, ticks, water, sight(dx, dz, eye - floor, ticks), l);
+        waveDust(dx, dz, ticks, water, l);
         double base = Math.max(floor, 0), h = eye - base;
         out.add((float) (l[0] * profile(h / l[2]) + l[1] * profile(h / l[7])),
                 (float) (l[0] * between(h, Double.POSITIVE_INFINITY, l[2]) + l[1] * between(h, Double.POSITIVE_INFINITY, l[7])),
@@ -1251,15 +1133,9 @@ public final class PallField {
      * layer: its noise-free column ({@code dustwall.glsl}: {@code dwHaze}'s column, the transfer, the young head's density, the
      * profile normalised over the drawn top) at the source point of (dx, dz) replaces {@code l[0]} (ground extinction, the
      * profile's 1.25 at the ground) and {@code l[2]} (top); the spray, haze and surge stay the law's. The world's readers (the
-     * stem foot, the mushroom's ground, breach dust) take the dust itself, as a camera outside it sees it; the inside sight is the
-     * eye's alone ({@link #addDrawnEye}).
+     * stem foot, the mushroom's ground, breach dust) and the eye's ({@link #addDrawnEye}) take the same dust.
      */
     private void waveDust(double dx, double dz, double ticks, Water water, double[] l) {
-        waveDust(dx, dz, ticks, water, 0, l);
-    }
-
-    /** {@link #waveDust} as a camera with sight share {@code sight} ({@link #sight}) sees it. */
-    private void waveDust(double dx, double dz, double ticks, Water water, double sight, double[] l) {
         double[] w = waveW, c = waveC;
         source(dx, dz, ticks, w);
         float[] table = waveTable();
@@ -1270,7 +1146,7 @@ public final class PallField {
         // (the water share mixes the column before the haze level's hold, as dwDustDensity does)
         double wet = water.at(w[0], w[1]);
         column(table, ua.zentix.incoming.client.fx.layer.DustWallPass.NODES, lifetimeEnd(), reach, air(ticks) / (20.0 * d.scale()),
-                w[0], w[1], m == null ? 0 : m.hard(w[0], w[1]), sight, wet, c);
+                w[0], w[1], m == null ? 0 : m.hard(w[0], w[1]), wet, c);
         if (c[0] <= 0) return;
         double top = c[1];
         l[0] = 1.25 * c[0] / Math.max(0.9483 * top - 2.854, 1);
@@ -1291,29 +1167,18 @@ public final class PallField {
      * The drawn dust wave's noise-free column at source point (rx, rz) from ground zero, model time t ({@code dustwall.glsl}:
      * {@code dwHaze}'s column): out[0] its vertical optical depth (the law's as drawn: the textured level's transfer, the haze level's held law ({@link #hazeDepth}), the young head's density,
      * over hard ground only its debris dust — the paved share of table row 0 — and the last table spacing's fade), out[1] its
-     * top, blocks (0.95 of the table's, as drawn); 0 where no dust. One copy for every Java reader of the drawn dust. The law,
-     * as a camera outside the dust sees it; {@link #drawnColumn(float[], int, double, double, double, double, double, double,
-     * double, double[])} with a camera's inside sight.
+     * top, blocks (0.95 of the table's, as drawn); 0 where no dust. One copy for every Java reader of the drawn dust, the same
+     * for every camera, inside the dust or outside it.
      */
     public static void drawnColumn(float[] table, int n, double end, double reach, double t, double rx, double rz, double hard,
             double[] out) {
-        drawnColumn(table, n, end, reach, t, rx, rz, hard, 0, out);
-    }
-
-    /**
-     * {@link #drawnColumn} as a camera with inside-sight share {@code sight} ({@link #sight}) draws it: the drawn depth
-     * moves from the law's to the transfer of the inside sight's ({@link #sighted}, the table's
-     * {@link #SIGHT_ROW} rows) by the share ({@code dustwall.glsl}: {@code dwDustDensity}'s {@code DwSight}).
-     */
-    public static void drawnColumn(float[] table, int n, double end, double reach, double t, double rx, double rz, double hard,
-            double sight, double[] out) {
-        column(table, n, end, reach, t, rx, rz, hard, sight, 0, out);
+        column(table, n, end, reach, t, rx, rz, hard, 0, out);
     }
 
     /** {@link #drawnColumn} over ground that is water by share {@code wet} (no spray): the world's readers at a shore. */
     static void drawnColumn(float[] table, int n, double end, double reach, double t, double rx, double rz, double hard,
-            double sight, double wet, double[] out) {
-        column(table, n, end, reach, t, rx, rz, hard, sight, wet, out);
+            double wet, double[] out) {
+        column(table, n, end, reach, t, rx, rz, hard, wet, out);
     }
 
     /**
@@ -1321,7 +1186,7 @@ public final class PallField {
      * (the law's), the table's top and the fire zone's share (row 0).
      */
     private static void column(float[] table, int n, double end, double reach, double t, double rx, double rz, double hard,
-            double sight, double wet, double[] out) {
+            double wet, double[] out) {
         out[0] = 0;
         out[1] = 1;
         double r = Math.hypot(rx, rz), x = Math.min(r / Math.max(reach, 1), 1) * (n - 1);
@@ -1338,18 +1203,11 @@ public final class PallField {
         double row = table[4 * j + 1] + fx * (table[4 * (j + 1) + 1] - table[4 * j + 1]);
         double paved = 1 + hard * (row - 1);
         double edge = reach * (1 - 1.0 / (n - 1)), fade = 1 - smoothstep(edge, reach, r);
-        double seen = tau, dry = 1 - wet;
-        if (sight > 0) {
-            int os = 4 * ((SIGHT_ROW + k) * n + j);
-            seen = tau + sight * (table[os] + f * (table[os + 2] - table[os]) - tau);
-        }
         // (over water by share wet the column is the soil's share, the spray none here: dwDustDensity's mix)
-        seen *= dry;
-        // the textured level: the transfer of the law (the camera's inside sight by its share); the haze level: the law's whole
-        // column held under what the screen shows (hazeDepth), taken to the textured level's reading by the share; between
-        // them by the textured share ({@code dwHaze}, {@code dwDustDensity})
-        double scale = (1 + 0.5 * Math.exp(-age / 1.1)) * paved * fade, tex = transfer(seen) * scale, outside = hazeDepth(dry * tau * scale);
-        double haze = outside + sight * (tex - outside);
+        double dry = 1 - wet;
+        // the textured level: the transfer of the law; the haze level: the law's whole column held under what the screen shows
+        // (hazeDepth); between them by the textured share ({@code dwHaze}, {@code dwDustDensity})
+        double scale = (1 + 0.5 * Math.exp(-age / 1.1)) * paved * fade, tex = transfer(dry * tau) * scale, haze = hazeDepth(dry * tau * scale);
         out[0] = haze + textured(age) * (tex - haze);
         out[1] = 0.95 * top;
         if (out.length < 6) return;
