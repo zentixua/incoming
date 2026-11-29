@@ -458,12 +458,12 @@ public final class FireSmoke implements SmokeGrid.Source {
 
     /**
      * presentation, not physical (Artem, 29.11.2026, guide "Not physical"): until a shared smoke volume draws them, crater-fuel and
-     * substation plumes draw a fifth of their soot: a raid's hundreds of full plumes cluttered the whole view.
+     * substation plumes draw about a third of their soot: a raid's hundreds of full plumes cluttered the whole view.
      */
-    static final double SHOWN = 0.2;
+    static final double SHOWN = 0.35;
 
     /** presentation, not physical (Artem, 29.11.2026): a crater plume is seen for {@code SHOWN_FROM}, then fades over {@code SHOWN_FADE}. */
-    static final double SHOWN_FROM = 60, SHOWN_FADE = 60;
+    static final double SHOWN_FROM = 240, SHOWN_FADE = 240;
 
     /** Shown share of crater smoke emitted at {@code age} s after the strike: what left the crater before the fade drifts on. */
     static double shown(double age) {

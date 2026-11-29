@@ -131,9 +131,15 @@ public final class FarBlasts {
 
     /** Matter share drawn at age t: whole until {@code from}, then smoothly down to {@code share} (no jump). */
     static double cloudThin(double t, double from, double share) {
-        double u = Math.clamp((t - from) / THIN_SECONDS, 0, 1);
-        return 1 - (1 - share) * u * u * (3 - 2 * u);
+        double u = Math.clamp((t - from) / THIN_SECONDS, 0, 1), peak = Math.max(share, YOUNG);
+        return peak - (peak - share) * u * u * (3 - 2 * u);
     }
+
+    /**
+     * presentation, not physical (Artem, 29.11.2026): the young cloud and dust draw this share of their matter before thinning
+     * to their own share; whole, a strike's young smoke stood as a black opaque ball for seconds after the fireball.
+     */
+    static final double YOUNG = 0.12;
 
     /** Dev sandbox and scenario A/B: the blast cloud and its dust on or off. */
     public static void scenarioCap(boolean on) {
