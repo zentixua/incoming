@@ -21,9 +21,9 @@ class CloudShownLifeTest {
         double shahed = cloud(WeaponType.DRONE).life, missile = cloud(WeaponType.MISSILE).life;
         // the B-2 bomb's 2.4 t charge in the air (its breach cloud is built from the share that reaches air)
         double bomb = new CloudModel(BlastSource.air(2400), CloudModel.Air.STANDARD).shownLife;
-        assertTrue(shahed > 60 && shahed < 180, "Shahed-136 " + shahed);
+        assertTrue(shahed > 40 && shahed < 180, "Shahed-136 " + shahed);
         assertTrue(missile > shahed && missile < 300, "cruise missile " + missile);
-        assertEquals(360, bomb, 15, "B-2 bomb");
+        assertEquals(180, bomb, 10, "B-2 bomb");
         for (WeaponType w : new WeaponType[]{WeaponType.ROCKET, WeaponType.LOITER}) {
             double life = cloud(w).life;
             assertTrue(life >= cloud(w).fireSeconds && life <= 180, w + " " + life);

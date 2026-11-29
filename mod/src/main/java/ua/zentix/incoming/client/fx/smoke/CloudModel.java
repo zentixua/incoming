@@ -155,11 +155,11 @@ public final class CloudModel {
     /** Maximum cloud lifetime, s (beyond this it is haze over the area). */
     public static final double LIFE_MAX = 3600;
     /**
-     * Seen life of a 10 kg TNT cloud and dust, s (Artem, 29.11.2026; est., by eye from footage: a 155 mm shell's dust is dense
+     * Seen life of a 10 kg TNT cloud and dust, s (presentation: Artem 29.11.2026 asked for a light cloud; est., by eye from footage: a 155 mm shell's dust is dense
      * for about a minute, the 3 t Iowa test cloud visible about 6 min). Seen life grows as the cube root of the charge, like
-     * the blast's lengths: Shahed-136 ~1.7 min, cruise missile ~3.6 min, B-2 bomb ~6 min.
+     * the blast's lengths: Shahed-136 ~50 s, cruise missile ~1.8 min, B-2 bomb ~3 min.
      */
-    public static volatile double SHOWN_10KG = 60;
+    public static volatile double SHOWN_10KG = 30;
     /** Charge whose cloud is seen {@link #SHOWN_10KG}, kg TNT; also the floor for heatless dust (collapse, bunker entry). */
     static final double SHOWN_KG = 10;
     /** Share of a seen life over which the cloud thins out (est.): dilution, not a cut. */

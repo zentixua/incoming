@@ -50,7 +50,7 @@ class FirePlumeLayTest {
             double len = Math.sqrt(Math.pow(s[3] - s[0], 2) + Math.pow(s[4] - s[1], 2) + Math.pow(s[5] - s[2], 2));
             mass += 0.5 * (s[6] + s[7]) * len;
         }
-        assertEquals(p.sootPerMetre() * far, mass, 0.02 * mass, "soot trail - ṁ/u per meter of path downwind");
+        assertEquals(p.sootPerMetre() * FireSmoke.SHOWN * far, mass, 0.02 * mass, "soot trail - ṁ/u per meter of path downwind");
     }
 
     @Test

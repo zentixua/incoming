@@ -249,11 +249,11 @@ public final class LaunchCloud implements SmokeGrid.Source {
      * cloud's billboard puffs show a quarter of its matter for {@link #THIN_SHOWN} seconds and fade out over
      * {@link #THIN_FADE}: drawn whole and for minutes, the clouds of a few launches stood as huge opaque white layers.
      */
-    static final double THIN = 0.25;
+    static final double THIN = 0.1;
     /** presentation, not physical (est.): seconds the thinned launch cloud is shown before it fades. */
-    static final double THIN_SHOWN = 20;
+    static final double THIN_SHOWN = 10;
     /** presentation, not physical (est.): seconds of its fade. */
-    static final double THIN_FADE = 20;
+    static final double THIN_FADE = 10;
     /** Dev sandbox A/B ({@code FarBlasts.scenarioCap}): the whole cloud for its whole life. */
     public static volatile boolean full = false;
 

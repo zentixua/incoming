@@ -43,8 +43,11 @@ import java.util.WeakHashMap;
 public final class Deafness {
     /** World-clock ticks per hour. */
     private static final double HOUR_TICKS = ua.zentix.incoming.util.WorldClock.HOUR;
-    /** Ringing loop volume for a tone as loud as world sound ({@link HearingModel#ringing} 1), the cap (est.). */
-    private static final float RINGING = 0.75f;
+    /**
+     * Ringing loop volume for a tone as loud as world sound ({@link HearingModel#ringing} 1), the cap (est.). presentation: a
+     * fifth of that tone (Artem, 29.11.2026: at 0.75 the ringing over a raid drowned the game for players); the guide calls it faint.
+     */
+    private static final float RINGING = 0.15f;
     /** Below this, ringing is inaudible. */
     private static final float RINGING_QUIET = 0.01f;
 

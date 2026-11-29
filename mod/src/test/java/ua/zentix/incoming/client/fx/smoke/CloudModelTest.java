@@ -252,7 +252,7 @@ class CloudModelTest {
     @Test
     void blobsCarryTheMatter() {
         CloudModel m = model(WeaponType.DRONE, CloudModel.Air.STANDARD);
-        for (double t : new double[]{0.2, 3, 30, 90}) {
+        for (double t : new double[]{0.2, 3, 20, 28}) {
             List<double[]> blobs = new ArrayList<>();
             m.blobs(t, (x, y, z, sh, sv, soot, dust, water, k, rise) -> blobs.add(new double[]{y, sh, sv, soot, dust, k}));
             double soot = 0, dust = 0;
@@ -624,7 +624,7 @@ class CloudModelTest {
         CloudModel.Air wind = new CloudModel.Air(ua.zentix.incoming.util.Stability.STANDARD_N, 5, 0, 0.15, 3, 0.5);
         CloudModel m = new CloudModel(BlastSource.of(WeaponType.MISSILE, false), wind);
         double last = 0;
-        for (double t : new double[]{20, 60, 0.5 * m.life, 0.8 * m.life}) {
+        for (double t : new double[]{10, 20, 60, Math.max(65, 0.95 * m.life)}) {
             assertTrue(t > m.fireSeconds, "after the fire stage");
             java.util.List<double[]> layers = new java.util.ArrayList<>();
             m.blobs(t, (x, y, z, sh, sv, soot, dust, water, kelvin, rise) -> {

@@ -379,7 +379,9 @@ public final class FireSmoke implements SmokeGrid.Source {
         double far = Math.min(visible, u * (seconds - start));
         if (!Double.isNaN(end) && u * (seconds - end) >= far) return false;
         if (far <= 0) return true;
-        lay(fuel, x, y, z, wx, wz, u, stability, far, plume.size, path -> blocksAt(seconds - path / u), path -> fireAt(seconds - path / u), out);
+        java.util.function.DoubleUnaryOperator blocks = burn == null ? path -> blocksAt(seconds - path / u)
+                : path -> blocksAt(seconds - path / u) * shown(seconds - path / u - start);
+        lay(fuel, x, y, z, wx, wz, u, stability, far, plume.size, blocks, path -> fireAt(seconds - path / u), out);
         return true;
     }
 
@@ -449,9 +451,24 @@ public final class FireSmoke implements SmokeGrid.Source {
             // (near source where plume rises steeply)
             double dx = xb - xa, len = Math.sqrt(dx * dx + (hb - ha) * (hb - ha)), along = len > 0 ? dx / len : 1;
             double kelvin = CloudModel.T_AIR_K + pb.excess(0.5 * (ha + hb));
-            out.tube(x + wx * xa, y + ha, z + wz * xa, pa.sigmaY(xa), pa.sigmaZ(xa), pa.sootPerMetre() * along, 0, x + wx * xb, y + hb,
-                    z + wz * xb, pb.sigmaY(xb), pb.sigmaZ(xb), pb.sootPerMetre() * along, 0, 1, 1, 1, kelvin, pb.riseSpeed(mid), sigma0);
+            out.tube(x + wx * xa, y + ha, z + wz * xa, pa.sigmaY(xa), pa.sigmaZ(xa), pa.sootPerMetre() * along * SHOWN, 0, x + wx * xb, y + hb,
+                    z + wz * xb, pb.sigmaY(xb), pb.sigmaZ(xb), pb.sootPerMetre() * along * SHOWN, 0, 1, 1, 1, kelvin, pb.riseSpeed(mid), sigma0);
         }
+    }
+
+    /**
+     * presentation, not physical (Artem, 29.11.2026, guide "Not physical"): until a shared smoke volume draws them, crater-fuel and
+     * substation plumes draw a fifth of their soot: a raid's hundreds of full plumes cluttered the whole view.
+     */
+    static final double SHOWN = 0.2;
+
+    /** presentation, not physical (Artem, 29.11.2026): a crater plume is seen for {@code SHOWN_FROM}, then fades over {@code SHOWN_FADE}. */
+    static final double SHOWN_FROM = 60, SHOWN_FADE = 60;
+
+    /** Shown share of crater smoke emitted at {@code age} s after the strike: what left the crater before the fade drifts on. */
+    static double shown(double age) {
+        double t = Math.clamp((age - SHOWN_FROM) / SHOWN_FADE, 0, 1);
+        return 1 - t * t * (3 - 2 * t);
     }
 
     /** Soot-free plume segment (nothing burned or invisible): only segment index at the sink. */
