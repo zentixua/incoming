@@ -163,6 +163,15 @@ def main(mode):
                           "fx_pall_mix": "fx_pall_resolve", "fx_pall_composite": "fx_pall_resolve"}
                 h.bind(program, 0, targets[source[name]].textures[0])
             if name == PALL[-1]:
+                # the dust's ray-frame read: an array on its own unit (PallPass.HALF_UNIT), never unit 0's 2D texture
+                if "half" not in targets:
+                    targets["half"] = g.glGenTextures(1)
+                    g.glBindTexture(g.GL_TEXTURE_2D_ARRAY, targets["half"])
+                    g.glTexParameteri(g.GL_TEXTURE_2D_ARRAY, g.GL_TEXTURE_MIN_FILTER, g.GL_NEAREST)
+                    g.glTexImage3D(g.GL_TEXTURE_2D_ARRAY, 0, g.GL_RGBA16F, 1, 1, 3, 0, g.GL_RGBA, g.GL_FLOAT, None)
+                g.glActiveTexture(g.GL_TEXTURE0 + 17)
+                g.glBindTexture(g.GL_TEXTURE_2D_ARRAY, targets["half"])
+                g.glUniform1i(h.loc(program, "DwHalfRead"), 17)
                 h.bind(program, 1, scene)
                 h.bind(program, 11, targets["fx_pall_froxel_sum"].textures[0])
                 g.glUniform1i(h.loc(program, "PallLayerFrame"), int(stage == LAYER))

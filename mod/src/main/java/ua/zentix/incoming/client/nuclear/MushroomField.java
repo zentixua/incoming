@@ -39,8 +39,12 @@ public final class MushroomField {
     /** Black-body light nodes (row {@link #BB_ROW}): temperatures from {@link #BB_FROM} to {@link #BB_TO} K, logarithmically spaced. */
     public static final int BB_NODES = 256;
     static final double BB_FROM = 500, BB_TO = 30_000;
-    /** Table width and rows: mushrooms and black-body light. */
-    public static final int WIDTH = BB_NODES, ROWS = MUSHROOMS + 1, BB_ROW = MUSHROOMS;
+    /**
+     * Table width and rows: mushrooms, black-body light, and Minecraft's lightmap (row {@link #LIGHTMAP_ROW}: texel block + 16 ·
+     * sky, the lightmap's bytes / 255, filled each frame by {@code PallPass}; the pall composite reads it there, its sixteenth
+     * sampler being the dust's ray-frame read: {@code pall.glsl} PALL_LIGHTMAP_ROW).
+     */
+    public static final int WIDTH = BB_NODES, ROWS = MUSHROOMS + 2, BB_ROW = MUSHROOMS, LIGHTMAP_ROW = MUSHROOMS + 1;
     /**
      * Billow edge-displacement amplitude — cap, stem, skirt ({@code MUSH_*_LOBES}), in each part's billow units: cap — smaller
      * semiaxis of the ring cross-section; stem — radius at that height; skirt — smaller semiaxis of its cross-section. Cap billows are

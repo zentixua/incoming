@@ -111,7 +111,8 @@ uniform vec4 PallInterleave;
 // the view axis; rays here take the pall only beyond it — 0: no volume, rays take all of it)
 uniform vec4 PallFroxel;
 // volume passes (fx_pall_froxel): xy full frame size in pixels, z current frame's share of a cell, w 1 if the previous
-// frame's volume exists; previous frame's view-projection and the eye's move since, as in fx_pall_resolve
+// frame's volume exists; previous frame's view-projection and the eye's move since (xyz), as in fx_pall_resolve, and the
+// previous volume's cell width in pixels (w)
 #ifndef PALL_SINGLE
 uniform vec4 PallFroxelFrame;
 uniform mat4 PrevViewProj;
@@ -197,6 +198,12 @@ const vec4 MUSH_PART = vec4(0.05, 0.1, 0.25, 0.6);
 const int MUSH_TAU_N = 48;
 // a ray ends once the background shows through less than this share of the pixel
 const float RAY_EXIT = 0.02;
+// The dust wave in front lets at most this share through behind PallDustSeen's depth (fx_dustwall_limit DW_SEEN_T): there a
+// ray ends once its own transmittance is under RAY_EXIT / DUST_SEEN_T, what it would still gather reaching the eye under
+// RAY_EXIT as at its own exit (the colour the composite draws in front of the dust is the ray's light per opacity: it moves
+// by at most the dropped share, 0.2, toward the matter in front; tools/pall_dust_seen_exit_probe.py). At Artem's Zearth scene (+175 s, MEDIUM floor) the rays spent 3.7 of their 6 ms on a mushroom
+// the dust hid
+const float DUST_SEEN_T = 0.1;
 
 // frame mushrooms and ray interval in each. Every module global starts at its "none" value: a program whose main never
 // sets one reads it as unset, not as whatever the register held (zero on NVIDIA, garbage elsewhere; ShaderSourceTest)
@@ -1646,6 +1653,14 @@ void main() {
     gPixel = length(normalize(nextPoint.xyz / nextPoint.w) - dir);
     float axis = max(dot(dir, PallForward), 1e-3);
     float scene = pallScene(depth);
+    // where the dust in front has let DUST_SEEN_T through (along the ray)
+    float seenT = 1e9;
+#ifdef PALL_DUST_SEEN
+    if (PallDustSeen > 0.5) {
+        float seen = texelFetch(Sampler0, clamp(full, ivec2(0), size - 1), 0).g;
+        if (seen < 1e8) seenT = seen / axis;
+    }
+#endif
     vec2 span = pallBox(dir, PallMin, PallMax);
     float jitter = fract(texelFetch(Sampler2, ivec2(mod(low, 64.0)), 0).r + PallFrame.x * 0.618034);
     gJitter = jitter;
@@ -1743,6 +1758,12 @@ void main() {
     }
     // mushroom: empty space to matter, then half optical depth, no finer than pixel or quarter pall step over its interval
     int mk = 0, mSteps = steps + 16;
+#ifdef PALL_RAY_DIAG
+    int rayDiag = int(PallRayDiag + 0.5);
+    if ((rayDiag & 1) != 0) mSteps = 0;
+    if ((rayDiag & 2) != 0) storm = vec3(1e9, 1e9, 1.0);
+    if ((rayDiag & 8) != 0) pallSteps = 0;
+#endif
     float tauEye = 0.0;
     if (m1 > m0 && nearT > 0.0) tauEye = mushEyeTau(dir, m0);
     float dsMin = 1.0, dsMax = 1.0, tm = 1e9;
@@ -1760,6 +1781,9 @@ void main() {
     const int sSteps = 0, sEmpty = 0;
 #else
     int sk = 0, sSteps = steps + 16, se = 0, sEmpty = 3 * SMOKE_N;
+#ifdef PALL_RAY_DIAG
+    if ((rayDiag & 4) != 0) sSteps = 0;
+#endif
     float s0 = 1e9, s1 = -1.0, ts = 1e9;
     if (smokeOn()) {
         vec2 ss = pallBox(dir, SmokeMin, SmokeMax);
@@ -1778,6 +1802,15 @@ void main() {
         bool smokeLeft = sk < sSteps && se < sEmpty && ts < s1 && transmit >= 0.005;
 #endif
         if (!pallLeft && !mushLeft && !smokeLeft) break;
+        // behind the dust's DUST_SEEN_T depth what the ray would still gather reaches the eye under RAY_EXIT: the dust in front
+        // (drawn by the composite) hides it; the rest of the pixel stays the ray's transmittance, seen through that dust. The
+        // nearest sample still to come decides (a long pall step across the depth left matter in front of it untaken:
+        // tools/pall_dust_seen_probe.py)
+        float ahead = min(pallLeft ? ta : 1e9, mushLeft ? tm : 1e9);
+#ifndef PALL_SINGLE
+        ahead = min(ahead, smokeLeft ? ts : 1e9);
+#endif
+        if (ahead > seenT && transmit * DUST_SEEN_T < RAY_EXIT) break;
 #ifndef PALL_SINGLE
         if (smokeLeft && (!pallLeft || ts < ta) && (!mushLeft || ts < tm)) {
             float cone = max(ts * gPixel, 0.0);
@@ -1963,8 +1996,10 @@ vec3 froxelRay(vec2 pixel, out float axis) {
 // alone (Sampler0: previous volume; Sampler2: blue noise)
 void main() {
     ivec2 at = ivec2(gl_FragCoord.xy);
-    ivec2 atlas = textureSize(Sampler0, 0);
-    ivec2 tile = atlas / ivec2(PALL_FROXEL_COLUMNS, PALL_FROXEL_SLICES / PALL_FROXEL_COLUMNS);
+    // this frame's cells (PallFroxel.x wide over the frame), not the previous volume's: across a floor rung's wider cells the
+    // previous atlas keeps its own layout and is read in it below (tools/pall_froxel_tile_change_probe.py)
+    int width = int(PallFroxel.x + 0.5);
+    ivec2 tile = (ivec2(PallFroxelFrame.xy + 0.5) + width - 1) / width;
     ivec2 cell = at % tile;
     int k = (at.y / tile.y) * PALL_FROXEL_COLUMNS + at.x / tile.x;
     // point in the cell: blue noise across cells, golden-ratio steps across frames (R3 sequence)
@@ -1982,11 +2017,13 @@ void main() {
         // its eye-relative position there, screen place and view depth
         vec4 clip = PrevViewProj * vec4(p + PallReproject.xyz, 1.0);
         if (clip.w > 1e-3) {
-            vec2 was = (clip.xy / clip.w * 0.5 + 0.5) * PallFroxelFrame.xy / PallFroxel.x - 0.5;
+            // the previous volume in its own cells (PallReproject.w: their width; a floor rung's wider cells keep the history)
+            ivec2 tileBefore = textureSize(Sampler0, 0) / ivec2(PALL_FROXEL_COLUMNS, PALL_FROXEL_SLICES / PALL_FROXEL_COLUMNS);
+            vec2 was = (clip.xy / clip.w * 0.5 + 0.5) * PallFroxelFrame.xy / PallReproject.w - 0.5;
             float first = froxelBoundary(PallFroxel, 1.0);
             // slice centers at integers: slice 0 holds everything nearer than its far boundary
             float s = clip.w < first ? 0.0 : log(clip.w / PallFroxel.y) / froxelGrowth(PallFroxel) - 0.5;
-            if (all(greaterThanEqual(was, vec2(-0.5))) && all(lessThanEqual(was, vec2(tile) - 0.5)) && s <= float(PALL_FROXEL_SLICES) - 0.5) {
+            if (all(greaterThanEqual(was, vec2(-0.5))) && all(lessThanEqual(was, vec2(tileBefore) - 0.5)) && s <= float(PALL_FROXEL_SLICES) - 0.5) {
                 vec4 b0 = froxelLerp(Sampler0, was, s);
                 if (pallValid(vec4(b0.rgb, 0.0)) && b0.w >= 0.0 && b0.w < 6.0e4) before = b0;
             }

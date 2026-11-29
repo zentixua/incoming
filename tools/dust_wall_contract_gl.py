@@ -163,6 +163,19 @@ def march(program, scene, frame):
     return tuple(read(low, low, g.glGetFragDataLocation(program, n)).copy() for n in names)
 
 
+def empty_array():
+    if "empty" not in HALF:
+        HALF["empty"] = g.glGenTextures(1)
+        g.glBindTexture(g.GL_TEXTURE_2D_ARRAY, HALF["empty"])
+        g.glTexParameteri(g.GL_TEXTURE_2D_ARRAY, g.GL_TEXTURE_MIN_FILTER, g.GL_NEAREST)
+        g.glTexImage3D(g.GL_TEXTURE_2D_ARRAY, 0, g.GL_RGBA32F, 1, 1, 3, 0, g.GL_RGBA, g.GL_FLOAT, np.zeros(12, np.float32))
+    return HALF["empty"]
+
+
+# the display reads the dust from the layer frame's ray-frame array (fx_pall_composite DwHalf, PallPass.HALF)
+HALF = {"on": False}
+
+
 def composite(program, scene, samples, glass=None, cloud=None, rays=None, mushroom=None, layer_frame=False,
               young=True, haze=0, smoke_span=None, ground_origin=(100, 0)):
     # Run the shipped pack and resolve before the full-resolution pall composite.
@@ -236,6 +249,42 @@ def composite(program, scene, samples, glass=None, cloud=None, rays=None, mushro
     g.glUniform1f(loc(program, "FxSee"), 0 if glass is None else 1)
     # FxGlass has a different texture target from the volume samplers.
     g.glUniform1i(loc(program, "FxGlass"), 16)
+    # the frame at daylight exposure (PallFlash.x 1: no flash; 0 would multiply the world behind the pall by zero)
+    g.glUniform4f(loc(program, "PallFlash"), 1, 1, 0, 0)
+    g.glUniform1f(loc(program, "DwHalf"), 0)
+    # the read's own unit holds an array even when unread (PallPass: a stand-in; a 2D texture's unit would clash)
+    g.glActiveTexture(g.GL_TEXTURE0 + 17)
+    g.glBindTexture(g.GL_TEXTURE_2D_ARRAY, empty_array())
+    g.glUniform1i(loc(program, "DwHalfRead"), 17)
+    if HALF["on"] and not layer_frame:
+        # the layer frame first (its pall and the three layers of the dust's read, by their link locations), then the display
+        # reading the array on its own unit (PallPass.HALF_UNIT)
+        fbo = g.glGenFramebuffers(1)
+        g.glBindFramebuffer(g.GL_FRAMEBUFFER, fbo)
+        pall_frame = texture(*rgba, low, low)
+        array = g.glGenTextures(1)
+        g.glBindTexture(g.GL_TEXTURE_2D_ARRAY, array)
+        g.glTexParameteri(g.GL_TEXTURE_2D_ARRAY, g.GL_TEXTURE_MIN_FILTER, g.GL_NEAREST)
+        g.glTexParameteri(g.GL_TEXTURE_2D_ARRAY, g.GL_TEXTURE_MAG_FILTER, g.GL_NEAREST)
+        g.glTexImage3D(g.GL_TEXTURE_2D_ARRAY, 0, g.GL_RGBA32F, low, low, 3, 0, g.GL_RGBA, g.GL_FLOAT, None)
+        g.glFramebufferTexture2D(g.GL_FRAMEBUFFER, g.GL_COLOR_ATTACHMENT0, g.GL_TEXTURE_2D, pall_frame, 0)
+        for k in range(3):
+            g.glFramebufferTextureLayer(g.GL_FRAMEBUFFER, g.GL_COLOR_ATTACHMENT1 + k, array, 0, k)
+        bufs = [g.GL_NONE] * 4
+        for k, name in enumerate(("fragColor", "wallHalfLight", "wallHalfEntry", "wallHalfShare")):
+            at = g.glGetFragDataLocation(program, name)
+            if 0 <= at < 4:
+                bufs[at] = g.GL_COLOR_ATTACHMENT0 + k
+        g.glDrawBuffers(4, bufs)
+        g.glViewport(0, 0, low, low)
+        g.glUniform1i(loc(program, "PallLayerFrame"), 1)
+        quad(program)
+        g.glUniform1i(loc(program, "PallLayerFrame"), 0)
+        target(output, output, [rgba])
+        g.glActiveTexture(g.GL_TEXTURE0 + 17)
+        g.glBindTexture(g.GL_TEXTURE_2D_ARRAY, array)
+        g.glUniform1i(loc(program, "DwHalfRead"), 17)
+        g.glUniform1f(loc(program, "DwHalf"), 1)
     if glass is not None:
         g.glActiveTexture(g.GL_TEXTURE0 + 16)
         g.glBindTexture(g.GL_TEXTURE_2D, glass)
@@ -412,7 +461,10 @@ def sparse_taps(program):
         buffer = composite(program, make_scene(depths), (light, span), layer_frame=layer)
         x = 1 if layer else 6
         expected = 1 - .5 * w(.125)
-        check(abs(buffer[x, x, 3] - expected) < 1e-6, "a clear centre still sees the occupied diagonal tap")
+        # the display's read from the ray frame filters the ray pixels' own reads once more (one ray pixel wider: 0.99213 against
+        # 0.99219 here, and T 0.996 one pixel further out where the own read keeps 1)
+        close = 1e-3 if HALF["on"] and not layer else 1e-6
+        check(abs(buffer[x, x, 3] - expected) < close, "a clear centre still sees the occupied diagonal tap")
     depths[10, 10] = 800
     result = composite(program, make_scene(depths), (light, span))
     check(result[6, 6, 3] == 1, "a valid clear centre excludes dust in another depth class")
@@ -898,6 +950,20 @@ def interval_foreground(program):
     check(abs(shown[0] - shown[1]) < 0.01, "the cap's share of the dust does not move with where the far interval ends")
 
 
+def half_cases(composite_program):
+    """The display composite reading the dust from the layer frame's ray-frame targets (DwHalf): the foreground-order, pane,
+    crossing, interval and sparse-tap contracts hold as with the dust read at full resolution."""
+    HALF["on"] = True
+    try:
+        crossing_volume(composite_program)
+        interval_foreground(composite_program)
+        pane_order(composite_program)
+        foreground_volume(march_setup(), composite_program)
+        sparse_taps(composite_program)
+    finally:
+        HALF["on"] = False
+
+
 def main():
     context()
     composite_program = link("fx_pall_composite")
@@ -922,6 +988,7 @@ def main():
         "skin": skin_case,
         "hazeonly": lambda: haze_only_cases(composite_program),
         "interval": lambda: interval_foreground(composite_program),
+        "half": lambda: half_cases(composite_program),
     }
     for name in names or cases:
         cases[name]()

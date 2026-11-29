@@ -42,9 +42,21 @@ public final class DustWallDiag {
     public static volatile boolean frontDust = true;
     /**
      * The pall composite's terms switched for a per-term probe (fx_pall_composite PallDiag): a sum of 1 no wall foreground, 2
-     * the wall in front of all the pall's air, 4 no pall air, 8 no dust; 0 as shipped.
+     * the wall in front of all the pall's air, 4 no pall air, 8 no dust, 16 no shading of the world (the pall's and mushrooms'
+     * shadow, lamps, fireball light); 0 as shipped.
      */
     public static volatile int composite;
+    /**
+     * The pall ray's terms left out for a cost split (fx_pall / fx_pall_single PallRayDiag): a sum of 1 mushroom steps, 2 the
+     * storm frame, 4 smoke steps, 8 pall steps; 0 as shipped.
+     */
+    public static volatile int rays;
+    /** False: the pall rays ignore the depth where the dust lets DUST_SEEN_T through (fx_pall.glsl PALL_DUST_SEEN). */
+    public static volatile boolean dustSeen = true;
+    /** Above 0: the pall rays take this many steps instead of the rung's (a cost split of a lower floor); 0 as shipped. */
+    public static volatile int raySteps;
+    /** False: the display composite reads the dust at full resolution (its own wallLayer), not the layer frame's read. */
+    public static volatile boolean halfWall = true;
     /** Not null: the next drawn frame writes the pass's targets to files with this path prefix, then clears it. */
     public static volatile String dump;
 

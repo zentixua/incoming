@@ -309,7 +309,7 @@ class PallDetailTest {
     void theFloorCutsThePartsTheOldFloorKept() {
         PallPass.Step old = new PallPass.Step(2, 22, 2, 6, 96, 1), floor = PallPass.LADDER[FLOOR];
         double rest = 4.7, rays = 8.1, near = 5.4, composite = 8.0;
-        double atFloor = rest + rays * floor.cost() / old.cost() + near * floor.volumeCost() / old.volumeCost() + composite;
+        double atFloor = rest + rays * floor.cost() / old.cost() + near * floor.volumeCost(PallPass.Quality.MEDIUM.tile) / old.volumeCost(PallPass.Quality.MEDIUM.tile) + composite;
         assertTrue(atFloor <= 0.75 * 27.0, "the floor at Artem's scene: " + atFloor);
         // at MEDIUM's own rung a lighter scene: rays 20 (rung 2), near 3, composites 5, rest 2.5 → the first fitting rung
         PallPass.Detail d = new PallPass.Detail();
@@ -320,7 +320,7 @@ class PallDetailTest {
         int to = d.level;
         PallPass.Step from = PallPass.LADDER[PallPass.Quality.MEDIUM.step()];
         java.util.function.IntToDoubleFunction at = k -> rest2 + r2 * PallPass.LADDER[k].cost() / from.cost()
-                + n2 * PallPass.LADDER[k].volumeCost() / from.volumeCost() + c2;
+                + n2 * PallPass.LADDER[k].volumeCost(PallPass.Quality.MEDIUM.tile) / from.volumeCost(PallPass.Quality.MEDIUM.tile) + c2;
         assertTrue(to > PallPass.Quality.MEDIUM.step() && to < FLOOR, "down, not to the floor: " + to);
         assertTrue(at.applyAsDouble(to) <= B, "the chosen rung fits: " + at.applyAsDouble(to));
         assertTrue(at.applyAsDouble(to - 1) > B, "no finer rung fits: " + at.applyAsDouble(to - 1));
@@ -371,5 +371,31 @@ class PallDetailTest {
         PallPass.Detail fresh = (PallPass.Detail) f.get(null);
         fresh.setting(PallPass.Quality.MEDIUM);
         assertEquals(PallPass.Quality.MEDIUM.step(), fresh.level, "the new world at the setting's rung");
+    }
+
+    /**
+     * A floor rung's wider near-volume cells (8 ↔ 9) remake the atlases the frame writes and keep the previous medium volume,
+     * read in its own cells: remaking all four reset every cell's history at each crossing (review of #824, finding 4). The next
+     * frame remakes the old one, which it writes; a new frame size remakes all. The cost the ladder estimates follows the cells.
+     */
+    @Test
+    void aWiderCellKeepsTheNearVolumesHistory() {
+        int[] tiles = {12, 12, 12, 12};
+        // the previous medium volume is texture 0: kept; the current one (1) and both sums remade
+        assertEquals(0b1110, PallPass.volumeRemade(false, 0, tiles, 16));
+        tiles[1] = tiles[2] = tiles[3] = 16;
+        // next frame texture 1 is the previous one, texture 0 the one written: remade
+        assertEquals(0b0001, PallPass.volumeRemade(false, 1, tiles, 16));
+        tiles[0] = 16;
+        assertEquals(0, PallPass.volumeRemade(false, 0, tiles, 16));
+        assertEquals(0b1111, PallPass.volumeRemade(true, 0, tiles, 16));
+        PallPass.Step floor = PallPass.LADDER[PallPass.LADDER.length - 1], above = PallPass.LADDER[8];
+        for (PallPass.Quality q : new PallPass.Quality[] {PallPass.Quality.LOW, PallPass.Quality.MEDIUM, PallPass.Quality.HIGH}) {
+            int base = q.tile, wide = floor.volumeTile(base);
+            assertEquals(base, above.volumeTile(base), "rung 8 keeps the setting's cells");
+            double cells = (double) base * base / (wide * wide);
+            assertEquals(cells, floor.volumeCost(base) / ((PallPass.VOLUME_KEEP + (1 - PallPass.VOLUME_KEEP) / floor.volume())), 1e-9,
+                    q + ": the floor's cost scales by its cells");
+        }
     }
 }

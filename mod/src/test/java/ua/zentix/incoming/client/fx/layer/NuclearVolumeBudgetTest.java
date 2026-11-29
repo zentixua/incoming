@@ -335,7 +335,7 @@ class NuclearVolumeBudgetTest {
                 burst.mushrooms[4] = 48;
                 draw(burst);
                 gl20.verify(() -> GL20.glUniform4fv(eq(bodyLocation), any(FloatBuffer.class)), times(2));
-                verify(divisor).set(6f);
+                verify(divisor).set(7f);
                 verify(previousDiv).set(4f);
                 verify(reproject).set(0f, 0f, 0f, 1f);
                 verify(frame).set(anyFloat(), eq(80f));
@@ -394,7 +394,7 @@ class NuclearVolumeBudgetTest {
             assertEquals(switch (q) { case HIGH -> 128; case MEDIUM -> 104; default -> 96; }, step.wallSteps());
         }
         detail.floor();
-        assertEquals(6, PallPass.LADDER[detail.level].wallDiv());
+        assertEquals(7, PallPass.LADDER[detail.level].wallDiv());
         assertEquals(80, PallPass.LADDER[detail.level].wallSteps());
     }
 }

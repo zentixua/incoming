@@ -49,7 +49,8 @@ paths:
   fireball light relight the world behind it, W = (frame − X)/T, never the surface's own light; probes take T; the water
   decal and the half-resolution upsampler key on g (its reduction keeps one frame pixel's pair). Exact compositing:
   `SeeThroughGlslTest`. Readers of the surface's distance use g of the distance texture they already sample: the pall
-  composite is at 16 samplers, the minimum a GL implementation must allow. Limits: smoke between two separate panes takes
+  composite is at 16 samplers, GL's minimum (Apple: exactly 16; CI `tools/pall_composite_samplers_gl.py`): the lightmap
+  is the mushroom table's row (`MushroomField.LIGHTMAP_ROW`), the dust's ray-frame read one array (`DwHalfRead`). Limits: smoke between two separate panes takes
   both tints, mushroom extinction at the pane uses its mean field, two coplanar panes mix across half a
   half-resolution pixel, an opaque vanilla particle behind a pane hides the layer at the pane, a vanilla particle drawn
   after translucent terrain in front of a pane is looked through with the pane's tint, beyond the near volume (256 m) the
@@ -767,30 +768,31 @@ paths:
   (`NukePall.frame`; without a far plane, the pall is visible beyond 4 draw distances), otherwise null, and the layer
   computes neither pall passes nor `SceneDepth` (if there are no squares either). The frame's cost is bounded by
   construction: rays — the frame's pixels / factor² (LOW — 1/16 and 20 steps; MEDIUM — 1/4 and 28; HIGH — 1/4 and 48);
-  per step — no more than two detonations, each with up to 4 noise samples (3 where small puffs are finer than the ray
-  distinguishes; 10 inside the foot inflow's dust, with its puffs' shadow), 1 table lookup (the haze row,
-  `PallField.ROWS`) and 1 terrain-map lookup (the layer's floor); the light — 3 two-stream solutions per step (6 where fires
+  per step — at most two detonations, each up to 4 noise samples (3 where puffs are finer than the ray; 10 in the foot
+  inflow's dust, with its puffs' shadow), 1 table lookup (haze row, `PallField.ROWS`), 1 terrain-map lookup (floor); the light — 3 two-stream solutions per step (6 where fires
   are under the matter; 7 exponentials each, without samples); if there is water under the pall, where there is haze or
-  fires, two water-map samples (the haze's source and the ground under the point); at a pixel without world, up to 26 more
-  terrain-map samples per detonation. Accumulation and output per frame take 9 and 4 samples per pixel. By day the output
-  also has a shadow: 1 table lookup per detonation, 0–2 water-map lookups, and one two-stream solution (direct sun, and the light scattered by
-  the pall onto the ground, versus the sky without it). Per mushroom: 3 samples of the mushroom table, and in its shadow
+  fires, two water-map samples (the haze's source, the ground under the point); a pixel without world, up to 26 more
+  terrain-map samples per detonation. Accumulation and output take 9 and 4 samples per pixel. By day the output's shadow:
+  1 table lookup per detonation, 0–2 water-map lookups, one two-stream solution (sun and pall-scattered light against the
+  sky without it). Per mushroom: 3 samples of the mushroom table, and in its shadow
   tile 4, plus 1 sample of the shadow map. While the ball shines on the world: a frame copy, per pixel 4 depth samples and
-  1 frame-copy sample; for the ball, a two-stream solution; and at night the pall above the point, as for the shadow: 1
-  table lookup per detonation, 0–2 water-map lookups. The shadow map is computed once per frame: 128² straight lines per
-  mushroom, up to 129 steps (empty space — a jump to the substance), per step the mushroom field's average without noise,
-  since the shadow on the ground is smooth (the cloud's edge is hundreds of metres); per straight line, three two-stream
-  solutions. In the cloud (llvmpipe, scenario `mushroom` with `INCOMING_MUSHROOM=shadow`) the 128² map is +2–8 % to the
-  pall passes (run-to-run spread of the same order); 256² was +18 %.
-  Detail also keeps a budget per setting (`PallPass.Quality.budget`: LOW 7, MEDIUM 15, HIGH 24 ms on the GPU,
-  `PallPass.Detail`): if the half-second average is longer for two windows in a row (one window over 1.25 budgets is
-  enough), it drops to a step of `PallPass.LADDER` estimated to fit; it goes up a step if the estimate for that step is at
-  most 0.9 of the budget for two windows in a row and 3 s after the last change. Estimates scale rays and wall march by samples, wall pack/resolve by pixels, near volume by cells per frame. A game-mode switch skips 1 s of measurement (`Detail.viewChanged`); world exit resets the ladder (`PallPass.leaveWorld`).
-  Composites have fixed resolution. Scaling the whole time, or dropping on one window 0.04 ms over, kept MEDIUM at the
-  floor for minutes (`PallDetailTest.oneWindowOverBudgetKeepsTheRung`, `fixedPassesDoNotKeepDetailDown`). Never above the setting, never
-  below half frame or interleave 2 (3–4 drew a lattice burning in on a still view); settings' rungs keep their
-  pictures; the two below LOW take 16/12 ray and 88/80 dust steps and a quarter of near-volume slices a frame
-  (`Step.volume`): rays alone left the old floor at 27 ms vs 15 (`PallDetailTest.theFloorCutsThePartsTheOldFloorKept`). Budgets: RTX 4060 Laptop, 2560×1600, 150 kt firestorm (LOW ≤ 6.1, MEDIUM ≤ 12.5, HIGH ≤ 19.2 ms
+  1 frame-copy sample; for the ball, a two-stream solution; at night the pall above the point as for the shadow. The shadow
+  map, once per frame: 128² lines per mushroom, up to 129 steps (empty space jumps to matter) of the noiseless mushroom
+  field (a ground shadow's edge spans hundreds of metres), three two-stream solutions a line; it costs the pall passes +2–8 %
+  (llvmpipe, scenario `mushroom`, `INCOMING_MUSHROOM=shadow`; 256²: +18 %).
+  Detail keeps a budget per setting (`PallPass.Quality.budget`: LOW 7, MEDIUM 15, HIGH 24 GPU ms, `PallPass.Detail`):
+  two half-second windows over (or one over 1.25 budgets) drop to the `PallPass.LADDER` rung estimated to fit; up one when
+  its estimate is ≤ 0.9 of the budget two windows running, 3 s after the last change. Estimates scale rays and wall march
+  by samples, wall pack/resolve by pixels, near volume by cells per frame; composites are fixed (scaling them, or dropping
+  on one window 0.04 ms over, kept MEDIUM at the floor for minutes: `PallDetailTest.oneWindowOverBudgetKeepsTheRung`,
+  `fixedPassesDoNotKeepDetailDown`). A game-mode switch skips 1 s (`Detail.viewChanged`); world exit resets the ladder
+  (`PallPass.leaveWorld`). Never above the setting, below half frame or interleave 2 (3–4 burnt a lattice into a still
+  view); the settings' rungs keep their pictures; the two below LOW take 16/12 ray and 88/80 dust steps, a quarter of
+  near-volume slices a frame in cells a third wider (`Step.volume`, `volumeTile`), dust 1/7 on the last (8 ray steps saved
+  0.25 ms: mushroom steps follow its matter; rays alone left the old floor at 27 vs 15 ms,
+  `PallDetailTest.theFloorCutsThePartsTheOldFloorKept`). A new cell width remakes the atlases the frame writes (its layout
+  from `PallFroxel.x`) and reads the previous medium volume in its own cells (`volumeRemade`, `PallReproject.w`;
+  `aWiderCellKeepsTheNearVolumesHistory`, `tools/pall_froxel_tile_change_probe.py`). Budgets: RTX 4060 Laptop, 2560×1600, 150 kt firestorm (LOW ≤ 6.1, MEDIUM ≤ 12.5, HIGH ≤ 19.2 ms
   looking up); measure the passage with adaptive detail on. INFO logs rung changes. The timing
   summary splits wall march, pack, resolve, then composites. On a divisor change the wall resolves
   against the last image on its original sample lattice, then reuses that storage for the next output.

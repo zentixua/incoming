@@ -12,13 +12,13 @@
         { "name": "Sampler7" },
         { "name": "Sampler8" },
         { "name": "Sampler9" },
-        { "name": "Sampler10" },
         { "name": "Sampler11" }
     ],
     "uniforms": [
         { "name": "PallLayerFrame", "type": "int", "count": 1, "values": [ 0 ] },
         { "name": "DwDiv", "type": "float", "count": 1, "values": [4.0] },
         { "name": "DwHazeOnly", "type": "float", "count": 1, "values": [0.0] },
+        { "name": "DwHalf", "type": "float", "count": 1, "values": [0.0] },
         { "name": "PallDiag", "type": "float", "count": 1, "values": [0.0] },
         { "name": "FxSee", "type": "float", "count": 1, "values": [ 0.0 ] },
         { "name": "PallLamps", "type": "float", "count": 1, "values": [0.0] },
