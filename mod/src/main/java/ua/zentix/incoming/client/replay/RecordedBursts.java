@@ -78,6 +78,11 @@ final class RecordedBursts implements AutoCloseable {
         };
     }
 
+    /** Recording tick of the original packet of this detonation, or null while not indexed. */
+    Integer tick(int id, long gameTime) {
+        return births.get(new Key(id, gameTime));
+    }
+
     @Override
     public void close() {
         if (reader != null) reader.interrupt();

@@ -496,6 +496,7 @@ public final class ClientNuclear {
     public static void detonation(S2C.NukeDetonation p, boolean live) {
         Detonation d = p.detonation();
         ClientLevel level = Minecraft.getInstance().level;
+        live = Replay.born(d.id(), d.gameTime(), live);
         if (p.strikeId() >= 0) {
             WARNINGS.remove(p.strikeId());
             APPROACHES.finish(p.strikeId(), live || level == null ? 0 : Math.max(0, level.getGameTime() - d.gameTime()));
