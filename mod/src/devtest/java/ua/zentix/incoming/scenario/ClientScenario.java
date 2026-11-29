@@ -2186,8 +2186,17 @@ public final class ClientScenario {
                 ua.zentix.incoming.client.fx.smoke.CloudModel.Air.of(ua.zentix.incoming.client.fx.ClientAir.now(), 0.5));
         double t = Math.max(age, 0.5);
         double top = age > 0 ? model.height(t) + 1.2 * model.radius(t) : 30;
-        Vec3 c = target.add(model.driftX(t) * 0.7, 0.5 * top, model.driftZ(t) * 0.7);
-        eye = new Vec3(target.x, target.y + 40, target.z - distance);
+        // near: a ground observer in the cleared corridor (as strike footage is filmed); far: above the trees between
+        double up = distance <= 200 ? 8 : 40;
+        eye = new Vec3(target.x, target.y + up, target.z - distance);
+        // the whole cloud when it fits, else the foot held at 0.85 of the lower half-frame and as much above as fits
+        double half = Math.toRadians(0.5 * Minecraft.getInstance().options.fov().get());
+        double horizontal = Math.hypot(distance + model.driftZ(t) * 0.7, model.driftX(t) * 0.7);
+        double foot = Math.atan2(-up, distance), crown = Math.atan2(top - up, horizontal);
+        double pitch = Math.min(0.5 * (foot + crown), foot + 0.85 * half);
+        Vec3 c = new Vec3(target.x + model.driftX(t) * 0.7, eye.y + horizontal * Math.tan(pitch), target.z + model.driftZ(t) * 0.7);
+        Incoming.LOG.info("SCENARIO matter look {} m, age {} s: top {} m, pitch {} deg", (int) distance, age, (int) top,
+                String.format(java.util.Locale.ROOT, "%.1f", Math.toDegrees(pitch)));
         cmd(String.format(java.util.Locale.ROOT, "tp @s %.1f %.1f %.1f facing %.1f %.1f %.1f", eye.x, eye.y, eye.z, c.x, c.y, c.z));
     }
 
@@ -2220,18 +2229,28 @@ public final class ClientScenario {
     private void matterFrame() {
         if (matterStage < 0 || --matterWait > 0) return;
         double age = matterAges[matterNext];
-        int k = matterStage / 2;
+        int k = matterStage / 3;
         if (k < matterDistances.length) {
             int d = matterDistances[k];
-            if (matterStage % 2 == 0) {
-                matterLook(d, age);
-                matterWait = 12;
-            } else {
-                String name = String.format(java.util.Locale.ROOT, "%s_%ds_%dm", matterName, (int) age, d);
-                Incoming.LOG.info("SCENARIO matter {} at tick {}", name, tick);
-                Minecraft mc = Minecraft.getInstance();
-                Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> {});
-                matterWait = 1;
+            String name = String.format(java.util.Locale.ROOT, "%s_%ds_%dm", matterName, (int) age, d);
+            Minecraft mc = Minecraft.getInstance();
+            switch (matterStage % 3) {
+                case 0 -> {
+                    matterLook(d, age);
+                    matterWait = 12;
+                }
+                case 1 -> {
+                    Incoming.LOG.info("SCENARIO matter {} at tick {}", name, tick);
+                    Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> {});
+                    // the same view without distant visuals: the probe's background
+                    ua.zentix.incoming.client.far.FarRenderer.scenarioHidden(true);
+                    matterWait = 4;
+                }
+                default -> {
+                    Screenshot.grab(mc.gameDirectory, name + "_clean.png", mc.getMainRenderTarget(), c -> {});
+                    ua.zentix.incoming.client.far.FarRenderer.scenarioHidden(false);
+                    matterWait = 1;
+                }
             }
             matterStage++;
             return;
