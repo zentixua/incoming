@@ -248,7 +248,7 @@ void main() {
     last, heights = 0.0, [0.5 * k for k in range(1, 61)]
     for h in heights:
         d = down(h)
-        check(d >= last - 0.03 * haze(3), f"eye {h} blocks up in old dust: depth below it {d:.4f} drops from {last:.4f}")
+        check(d >= last - 0.03 * haze(3), f"eye {h} blocks up in old dust: depth below it {d:.4f}, {last:.4f} half a block lower")
         last = d
     check(abs(last / haze(3) - 1) < 0.03, f"eye over the haze level's top: depth below it {last:.4f}, the column's hold {haze(3):.4f}")
 
