@@ -115,7 +115,8 @@ class CloudReturnTest {
         var blasts = new ArrayList<Blast>();
         long[] clock = {0};
         for (int i = 0; i < 100; i++) {
-            var b = new Blast(WEAPONS[i % 4], i % 2 + 1, i, i % 2 == 0 ? 0 : 100_000, clock);
+            // born within the clouds' seen life of the return (CloudModel.shownLife), so the hundred are still up
+            var b = new Blast(WEAPONS[i % 4], i % 2 + 1, 150 + 0.9 * i, i % 2 == 0 ? 0 : 100_000, clock);
             sources.add(b); blasts.add(b);
         }
         SmokePreparation.Draw draw = (source, at) -> {
@@ -134,7 +135,7 @@ class CloudReturnTest {
             assertTrue(fresh.drawn, "new strike must be shown immediately");
             for (var b : blasts) {
                 if (b.drawn) assertTrue(t - b.sampled <= SmokePreparation.MAX_SAMPLE_AGE);
-                if (b.x == 0 || f >= 14) assertTrue(b.drawn, "visible cloud froze at frame " + f);
+                if ((b.x == 0 || f >= 14) && t - b.born < b.model.life) assertTrue(b.drawn, "visible cloud froze at frame " + f);
             }
         }
     }

@@ -158,7 +158,7 @@ class SmokeRaidTest {
         double golden = Math.PI * (3 - Math.sqrt(5));
         for (int i = 0; i < 100; i++) {
             double r = 120 * Math.sqrt((i + 0.5) / 100), a = i * golden;
-            double x = r * Math.cos(a), z = r * Math.sin(a), born = now - 35 - 1.5 * (99 - i);
+            double x = r * Math.cos(a), z = r * Math.sin(a), born = now - 35 - 0.5 * (99 - i); // all within their seen life (CloudModel.shownLife)
             out.add(new Strike(air, i % 3 == 2 ? GroundMaterial.STONE : GroundMaterial.DIRT, x, z, born, 1000L + i));
             if (now - born < Fire.BURNS + 60) out.add(new Fire(x, z, born, 5000L + i));
         }

@@ -113,16 +113,14 @@ public final class FarBlasts {
     private FarBlasts() {}
 
     /**
-     * presentation, not physical (Artem, 29.11.2026, guide "Not physical"): the smoke cloud of a conventional blast (cap, stem) and
-     * its ground and crush dust are not drawn. Their billboard puffs, hundreds of clouds over a raid, read as a huge opaque layer of
-     * flat cards that jump on each rebuild; they stay off until a shared smoke volume draws them. The fireball, the ejecta curtain,
-     * fire plumes, trails, the condensation cloud and water spray stay.
+     * Whether the cloud of a conventional blast (cap, stem) and its ground and crush dust are drawn. They are, for their seen life
+     * by footage ({@code CloudModel.shownLife}: minutes, not the contrast law's 30–60 min that stacked hundreds of clouds into one
+     * opaque layer over a raid). Dev sandbox A/B: off draws only the fireball, ejecta curtain, condensation, water and fire plumes.
      */
-    private static volatile boolean capShown = false;
-    /** Dev sandbox and scenario A/B: draw the cloud, its dust and the whole launch cloud again (the look before the switch-off). */
+    private static volatile boolean capShown = true;
+    /** Dev sandbox and scenario A/B: the blast cloud and its dust on or off. */
     public static void scenarioCap(boolean on) {
         capShown = on;
-        ua.zentix.incoming.client.fx.smoke.LaunchCloud.full = on;
     }
 
     /** One explosion: where, what kind, its cloud (the model or the bomb's former picture), its random seed and the last terrain ray. */

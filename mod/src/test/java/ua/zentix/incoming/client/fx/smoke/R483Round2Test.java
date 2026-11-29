@@ -71,14 +71,15 @@ class R483Round2Test {
                 if (s > raidEnd - 20) {
                     frames++; prepNs += ns; prepMax = Math.max(prepMax, ns);
                     int k = 0;
-                    for (Blast b : blasts) if (sources.contains(b) && !b.drawn && !Double.isNaN(b.lastSampled)) k++;
+                    for (Blast b : blasts) if (sources.contains(b) && s - b.born < b.model.life && !b.drawn && !Double.isNaN(b.lastSampled)) k++;
                     blinks += k; if (k > 0) blinkFrames++;
                 }
             }
             assertEquals(0, blinks, "continuously visible clouds must be drawn every frame: n=" + n + ", fps=" + fps);
             // hide the far half for 120 s, then turn back
             behind[0] = false;
-            for (double end = s + 120; s < end; s += dt) prep.draw(sources, Set.of(), s, 0, 0, 0, visible, draw, () -> clock[0]);
+            // hidden 30 s: the raid's clouds are still within their seen life (CloudModel.shownLife) when the view returns
+            for (double end = s + 30; s < end; s += dt) prep.draw(sources, Set.of(), s, 0, 0, 0, visible, draw, () -> clock[0]);
             behind[0] = true;
             double turnedAt = s;
             int allBack = -1; double worstStale = 0; double turnMax = 0;
@@ -89,7 +90,7 @@ class R483Round2Test {
                 turnMax = Math.max(turnMax, System.nanoTime() - t0);
                 int missing = 0;
                 for (Blast b : blasts) {
-                    if (!sources.contains(b)) continue;
+                    if (!sources.contains(b) || s - b.born >= b.model.life) continue;
                     if (b.x == 0) assertTrue(b.drawn, "foreground cloud disappeared during a turn");
                     if (b.x > 0 && b.drawn) assertTrue(b.lastSampled >= turnedAt - SmokePreparation.MAX_SAMPLE_AGE,
                             "returned cloud replayed a pre-hide snapshot");

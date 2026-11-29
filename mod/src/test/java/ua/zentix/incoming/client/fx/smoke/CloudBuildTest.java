@@ -95,11 +95,14 @@ class CloudBuildTest {
         var cloud = new CloudModel(BlastSource.of(WeaponType.DRONE, false), shelteredAir());
         // Eager 0.5 s midpoint integral at 341c2ea6f; includes interpolation and saturation beyond its last node.
         double[][] samples = {{.25, .07731091024233902}, {.5, .15462182048467804},
-                {.75, .2610780657746321}, {30, 13.329494828586146},
-                {3600.25, 5109.520422393245}, {3600.5, 5110.18916115787}, {3600.75, 5110.18916115787}};
-        for (int i : new int[]{0, 1, 2, 3, 4, 5, 6, 0, 3, 2}) {
+                {.75, .2610780657746321}, {30, 13.329494828586146}};
+        for (int i : new int[]{0, 1, 2, 3, 0, 3, 2}) {
             assertEquals(samples[i][1], cloud.shear(samples[i][0]), 1e-8, "shear at " + samples[i][0]);
         }
+        // the table ends with the cloud's seen life (CloudModel.shownLife): beyond its last node the lean saturates
+        double end = cloud.shear(cloud.life + 1);
+        assertEquals(end, cloud.shear(cloud.life + 60), 1e-12, "saturated past the last node");
+        assertEquals(end, cloud.shear(3600.75), 1e-12, "saturated past the last node");
     }
 
     @Test

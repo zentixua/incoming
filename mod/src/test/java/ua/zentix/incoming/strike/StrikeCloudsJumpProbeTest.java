@@ -14,13 +14,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Audit probe (release 3.14.0): the server's record of conventional clouds ages by the motion age M (real age plus counted
  * jumps), and so does a client that saw the strike live (its cloud's age is {@code BlastTime}, which a counted jump moves,
  * {@code CountedJump}). A player who joins, returns from another dimension or respawns, and a Flashback seek, get the clouds
- * everyone else still sees: before a night everyone slept through both keep a Shahed-136's cloud two minutes old, after it
+ * everyone else still sees: before a night everyone slept through both keep a Shahed-136's cloud one minute old, after it
  * neither does.
  */
 class StrikeCloudsJumpProbeTest {
     @Test
     void joinerAfterACountedSleepSeesWhatLiveClientsSee() {
-        long born = 0, now = 2 * 60 * 20; // two real minutes after a Shahed-136 hit
+        long born = 0, now = 60 * 20; // one real minute after a Shahed-136 hit
         double night = 8 * WorldClock.HOUR; // single-player sleep, or every player in the Overworld asleep
         double life = new CloudModel(BlastSource.of(WeaponType.DRONE, false), CloudModel.Air.STANDARD).life;
         long liveBorn = BlastTime.ticks();
@@ -33,7 +33,7 @@ class StrikeCloudsJumpProbeTest {
             boolean joinerGets = all.sizeForTest() == 1;
             boolean liveShows = BlastTime.seconds(BlastTime.ticks(), liveBorn, 0) < life;
             assertEquals(liveShows, joinerGets, "counted " + counted + ": the live client and a late joiner disagree");
-            if (counted == 0) assertTrue(liveShows, "the cloud two minutes old");
+            if (counted == 0) assertTrue(liveShows, "the cloud one minute old");
             else assertFalse(liveShows, "the cloud after an 8-hour night");
         }
     }

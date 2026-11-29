@@ -77,8 +77,8 @@ paths:
 ## Look reference
 - Conventional strike (Artem, 25.10, real strike footage): flash → fireball → debris → a light, see-through dust haze
   over the site that settles soon; a smallish beige dust mushroom; tall black columns only later, from fires.
-- The cap cloud, stem, ground and crush dust of a conventional blast are not drawn (`FarBlasts.capShown`, Artem 29.11:
-  billboard puffs of hundreds of clouds became a huge opaque layer of jumping flat cards). The source lives only for its
-  curtain, condensation and water, and the cooling ball's own soot thins by `handoff` instead of passing into the cap;
-  the fireball and crater fire smoke keep their paths. The launch cloud draws `LaunchCloud.THIN` of its matter and fades
-  out by 40 s. Dev sandbox `/blastcloud on|off` shows the old look of both.
+- A conventional cloud and its dust are seen for `CloudModel.shownLife` (60 s·(W/10 kg)^⅓, Artem 29.11, est. by footage),
+  thinning over its last `SHOWN_FADE`: the contrast law alone kept each 30–60 min and a raid's hundreds became one opaque
+  layer. `FarBlasts.capShown` (sandbox `/blastcloud on|off`) still switches cloud and dust off; with it off the source lives
+  only for its curtain, condensation and water and the cooling ball's soot thins by `handoff`. The launch cloud draws
+  `LaunchCloud.THIN` of its matter and fades out by 40 s.

@@ -238,13 +238,13 @@ class CloudModelTest {
     void lifeEndsWhenTheCloudIsThin() {
         for (WeaponType w : new WeaponType[]{WeaponType.ROCKET, WeaponType.LOITER, WeaponType.DRONE, WeaponType.MISSILE}) {
             CloudModel m = model(w, air(Stability.B, 0.9, 0.45, 0.5));
-            if (m.life < CloudModel.LIFE_MAX) assertEquals(CloudModel.SEEN, m.tau(m.life), 1e-3, w.toString());
+            if (m.lawLife < CloudModel.LIFE_MAX) assertEquals(CloudModel.SEEN, m.tau(m.lawLife), 1e-3, w.toString());
             double prev = m.tau(1);
-            for (double t = 2; t < m.life; t *= 1.5) {
+            for (double t = 2; t < m.lawLife; t *= 1.5) {
                 assertTrue(m.tau(t) <= prev + 1e-9, w + " t " + t);
                 prev = m.tau(t);
             }
-            assertTrue(m.life > 60, w + ": cloud visible for minutes");
+            assertTrue(m.lawLife > 60, w + ": cloud visible for minutes");
         }
     }
 
@@ -252,7 +252,7 @@ class CloudModelTest {
     @Test
     void blobsCarryTheMatter() {
         CloudModel m = model(WeaponType.DRONE, CloudModel.Air.STANDARD);
-        for (double t : new double[]{0.2, 3, 30, 300}) {
+        for (double t : new double[]{0.2, 3, 30, 90}) {
             List<double[]> blobs = new ArrayList<>();
             m.blobs(t, (x, y, z, sh, sv, soot, dust, water, k, rise) -> blobs.add(new double[]{y, sh, sv, soot, dust, k}));
             double soot = 0, dust = 0;
@@ -624,7 +624,7 @@ class CloudModelTest {
         CloudModel.Air wind = new CloudModel.Air(ua.zentix.incoming.util.Stability.STANDARD_N, 5, 0, 0.15, 3, 0.5);
         CloudModel m = new CloudModel(BlastSource.of(WeaponType.MISSILE, false), wind);
         double last = 0;
-        for (double t : new double[]{20, 60, 120, 240}) {
+        for (double t : new double[]{20, 60, 120, 180}) {
             assertTrue(t > m.fireSeconds, "after the fire stage");
             java.util.List<double[]> layers = new java.util.ArrayList<>();
             m.blobs(t, (x, y, z, sh, sv, soot, dust, water, kelvin, rise) -> {
@@ -636,7 +636,7 @@ class CloudModelTest {
             assertTrue(lead > last, t + " s: top leads bottom by " + lead + " m (previously " + last + ")");
             last = lead;
         }
-        assertTrue(last > 20, "after 4 minutes, top leads by " + last + " m");
+        assertTrue(last > 20, "after 3 minutes, top leads by " + last + " m");
         CloudModel calm = new CloudModel(BlastSource.of(WeaponType.MISSILE, false), CloudModel.Air.STANDARD);
         calm.blobs(120, (x, y, z, sh, sv, soot, dust, water, kelvin, rise) -> {
             if (soot > 0) assertEquals(calm.driftX(120), x, 1e-9, "in calm air, layers stay directly above each other");

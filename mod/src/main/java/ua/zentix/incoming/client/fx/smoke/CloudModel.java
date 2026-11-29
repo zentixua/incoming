@@ -154,6 +154,16 @@ public final class CloudModel {
     public static final double POOL_SHARE = FuelFireball.POOL_SHARE;
     /** Maximum cloud lifetime, s (beyond this it is haze over the area). */
     public static final double LIFE_MAX = 3600;
+    /**
+     * Seen life of a 10 kg TNT cloud and dust, s (Artem, 29.11.2026; est., by eye from footage: a 155 mm shell's dust is dense
+     * for about a minute, the 3 t Iowa test cloud visible about 6 min). Seen life grows as the cube root of the charge, like
+     * the blast's lengths: Shahed-136 ~1.7 min, cruise missile ~3.6 min, B-2 bomb ~6 min.
+     */
+    public static final double SHOWN_10KG = 60;
+    /** Charge whose cloud is seen {@link #SHOWN_10KG}, kg TNT; also the floor for heatless dust (collapse, bunker entry). */
+    static final double SHOWN_KG = 10;
+    /** Share of a seen life over which the cloud thins out (est.): dilution, not a cut. */
+    static final double SHOWN_FADE = 0.4;
 
     static {
         // point source in standard atmosphere: top (1 + α)·(8F/(α³N²))^¼ = 92.6·W^¼ gives F per kg TNT
@@ -432,8 +442,17 @@ public final class CloudModel {
         // skirt follows surrounding surfaces (heights relative to explosion point, as wave dust); at a server-found face, from
         // explosion point, not coarse distant ground height (unknown surface heights mean exactly at the face)
         crushed = GroundDust.skirt(onWater ? 0 : source.chargeKg(), target.atFace() ? 0 : hob, cold, surface, air);
-        life = Math.max(lifeSeconds(), Math.min(LIFE_MAX, Math.max(ground.life, crushed.life)));
+        lawLife = Math.max(lifeSeconds(), Math.min(LIFE_MAX, Math.max(ground.life, crushed.life)));
+        // not physical (Artem, 29.11.2026, guide "Not physical"): the contrast law keeps a cloud above the threshold 30–60 min, real
+        // footage shows it thin out in minutes; hundreds over a raid stood as one opaque layer. Its seen life follows footage.
+        shownLife = SHOWN_10KG * Math.cbrt(Math.max(source.chargeKg(), SHOWN_KG) / SHOWN_KG);
+        life = Math.max(fireSeconds, Math.min(lawLife, shownLife));
     }
+
+    /** Seen life by footage, s ({@link #SHOWN_10KG}); {@link #life} is the shorter of it and {@link #lawLife}. */
+    public final double shownLife;
+    /** Life by the contrast law alone ({@link #SEEN}), s. */
+    public final double lawLife;
 
     /**
      * Cloud from a bomb breaching outward ({@code source} is its charge share reaching air): dust is ejecta-crater soil
@@ -842,10 +861,16 @@ public final class CloudModel {
 
     /**
      * Cloud matter share rendered at age t: a cloud thinning to visibility threshold is already invisible at end of life,
-     * so 1; a cloud still dense at {@link #LIFE_MAX} fades smoothly over its final tenth (no jump).
+     * so 1; a cloud ended by its seen life ({@link #shownLife}) thins over its final {@link #SHOWN_FADE}; a cloud still dense
+     * at {@link #LIFE_MAX} fades smoothly over its final tenth (no jump).
      */
     double fade(double t) {
         if (t >= life) return 0;
+        if (life >= shownLife) {
+            // seen life by footage: the cloud thins out over its final share, smooth (no jump)
+            double u = Math.min(1, (life - t) / (SHOWN_FADE * life));
+            return u * u * (3 - 2 * u);
+        }
         if (life < LIFE_MAX) return 1;
         return Math.min(1, (life - t) / (0.1 * life));
     }
