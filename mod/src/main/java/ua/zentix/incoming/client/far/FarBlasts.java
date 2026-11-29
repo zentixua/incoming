@@ -118,6 +118,23 @@ public final class FarBlasts {
      * opaque layer over a raid). Dev sandbox A/B: off draws only the fireball, ejecta curtain, condensation, water and fire plumes.
      */
     private static volatile boolean capShown = true;
+    /**
+     * presentation, not physical (Artem, 29.11.2026, guide "Not physical"): until a smoke volume draws them, the billboard puffs of
+     * the cloud draw {@link #CLOUD_THIN} of its matter once the fireball has cooled, and the ground and crush dust
+     * {@link #GROUND_THIN} of theirs: drawn whole they stood as opaque flat layers. Same share as the thin launch cloud.
+     */
+    static final double CLOUD_THIN = 0.25;
+    /** presentation, not physical (est.): share of the ground and crush dust drawn. */
+    static final double GROUND_THIN = 0.2;
+    /** presentation (est.): seconds over which the cloud thins from whole to its share after {@code from}. */
+    static final double THIN_SECONDS = 4;
+
+    /** Matter share drawn at age t: whole until {@code from}, then smoothly down to {@code share} (no jump). */
+    static double cloudThin(double t, double from, double share) {
+        double u = Math.clamp((t - from) / THIN_SECONDS, 0, 1);
+        return 1 - (1 - share) * u * u * (3 - 2 * u);
+    }
+
     /** Dev sandbox and scenario A/B: the blast cloud and its dust on or off. */
     public static void scenarioCap(boolean on) {
         capShown = on;
@@ -377,7 +394,8 @@ public final class FarBlasts {
             if (t >= Math.max(life, water == null ? 0 : water.mistLife())) return false;
             // without the cloud only the fireball's own soot is drawn, thinning as the cooling ball would hand it to the cloud: the
             // ball's picture fades by the same share as its smoke shows through (`drawsGlow`)
-            double ballSoot = capShown ? 1 : 1 - model.handoff(t);
+            double ballSoot = capShown ? cloudThin(t, model.fireSeconds, CLOUD_THIN) : 1 - model.handoff(t);
+            double groundThin = cloudThin(t, 0, GROUND_THIN);
             if (capShown ? t < model.life : t < model.fireSeconds) {
                 double growth = puffGrowth(seconds);
                 // the airburst cloud — its own frames (by the cloud's growth, like a smoke cloud); the dust of a crushed target — frames
@@ -401,14 +419,14 @@ public final class FarBlasts {
                     public void ground(double bx, double by, double bz, double sh, double sv, double dustKg, double kelvin) {
                         if (!capShown) return;
                         out.look(SmokeGrid.Look.SMOKE, 0);
-                        out.blob(x + bx, y + by, z + bz, sh, sv, 0, dustKg, 0, dustR, dustG, dustB, kelvin, 0);
+                        out.blob(x + bx, y + by, z + bz, sh, sv, 0, dustKg * groundThin, 0, dustR, dustG, dustB, kelvin, 0);
                     }
 
                     @Override
                     public void crushed(double bx, double by, double bz, double sh, double sv, double dustKg, double kelvin) {
                         if (!capShown) return;
                         out.look(crush, crushFrame);
-                        out.blob(x + bx, y + by, z + bz, sh, sv, 0, dustKg, 0, matterR, matterG, matterB, kelvin, 0);
+                        out.blob(x + bx, y + by, z + bz, sh, sv, 0, dustKg * groundThin, 0, matterR, matterG, matterB, kelvin, 0);
                     }
 
                     // the stem — as a tube, like a fire's trail (near and far without beads); its puffs' frame — by the cloud's growth, as for the cap
@@ -416,7 +434,7 @@ public final class FarBlasts {
                     public void tube(double ax, double ay, double az, double sa, double massA, double bx, double by, double bz, double sb,
                                      double massB, double kelvin, double rise) {
                         if (!capShown) return;
-                        out.tube(x + ax, y + ay, z + az, sa, sa, 0, massA, x + bx, y + by, z + bz, sb, sb, 0, massB, dustR, dustG, dustB, kelvin, rise,
+                        out.tube(x + ax, y + ay, z + az, sa, sa, 0, massA * ballSoot, x + bx, y + by, z + bz, sb, sb, 0, massB * ballSoot, dustR, dustG, dustB, kelvin, rise,
                                 sa / Math.max(growth, 1));
                     }
                 });
