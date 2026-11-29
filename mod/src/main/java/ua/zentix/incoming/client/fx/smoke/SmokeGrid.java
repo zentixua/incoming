@@ -132,6 +132,11 @@ public final class SmokeGrid {
             return false;
         }
 
+        /** Share of its hero parts the source's hero volume draws now (0..1, slot fade): their puffs take the rest of the opacity. */
+        default double heroShare() {
+            return 0;
+        }
+
         /** Clump seed: effects-layer child quad positions and frames. */
         default long seed() {
             return 0;
@@ -202,6 +207,12 @@ public final class SmokeGrid {
          * call, each source uses {@link Look#SMOKE}.
          */
         default void look(Look look, double frame) {}
+
+        /**
+         * The following matter is a part the source's hero volume draws ({@code HeroVolumes}: cap, stem, crushed skirt): the
+         * sink shows it at the opacity share the hero leaves ({@link Source#heroShare}).
+         */
+        default void hero(boolean part) {}
 
 
         /**

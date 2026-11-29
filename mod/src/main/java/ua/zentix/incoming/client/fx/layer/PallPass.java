@@ -565,11 +565,13 @@ public final class PallPass {
          */
         public final float[] mushrooms = new float[MushroomField.WIDTH * MushroomField.ROWS * 4];
         public int mushroomCount;
+        /** Hero volumes in the table's row {@link MushroomField#HERO_ROW} ({@code HeroVolumes}, {@code hero.glsl}), and count. */
+        public int heroCount;
 
         /** The single-burst program keeps the general ray's depth order, including Wilson shells, for one dry burst. */
         boolean singleRay(boolean blastSmoke) {
             return dustWall.active && slot0.m13() > 0.5f && slot1.m13() == 0 && !fire1.on()
-                    && slot0.m33() == 0 && mushroomCount == 1 && !blastSmoke
+                    && slot0.m33() == 0 && mushroomCount == 1 && !blastSmoke && heroCount == 0
                     && whirlShape.m01() == 0 && whirlShape.m11() == 0 && whirlShape.m21() == 0 && whirlShape.m31() == 0;
         }
 
@@ -952,6 +954,13 @@ public final class PallPass {
         mushroomBuffer.put(f.mushrooms, 0, MushroomField.WIDTH * MushroomField.MUSHROOMS * 4).flip();
         GlStateManager._bindTexture(mushrooms);
         GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, MushroomField.WIDTH, MushroomField.MUSHROOMS, GL11.GL_RGBA, GL11.GL_FLOAT, mushroomBuffer);
+        // hero volumes' row (HeroVolumes): only while some are drawn, the row is read only up to PallHeroes
+        if (f.heroCount > 0) {
+            int from = MushroomField.HERO_ROW * MushroomField.WIDTH * 4;
+            mushroomBuffer.clear();
+            mushroomBuffer.put(f.mushrooms, from, MushroomField.WIDTH * 4).flip();
+            GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, MushroomField.HERO_ROW, MushroomField.WIDTH, 1, GL11.GL_RGBA, GL11.GL_FLOAT, mushroomBuffer);
+        }
         if (lamps) lightmapRow();
         FIRE_NOW[0] = fire(0, f.fire0);
         FIRE_NOW[1] = fire(1, f.fire1);
@@ -1096,6 +1105,7 @@ public final class PallPass {
             m.safeGetUniform("SmokeBallLight").set(f.smokeBallLight);
             m.safeGetUniform("PallFroxel").set(tile, VOLUME_NEAR, VOLUME_FAR, 0f);
             m.safeGetUniform("PallRayDiag").set((float) DustWallDiag.rays);
+            m.safeGetUniform("PallHeroes").set((float) f.heroCount);
             // the rays end behind the dust's DUST_SEEN_T depth too (fx_pall.glsl), on the dust wave's ray end only
             m.safeGetUniform("PallDustSeen").set(pass == 3 && rayScene != scene && DustWallDiag.dustSeen ? 1f : 0f);
             if (submits(m, warming)) {

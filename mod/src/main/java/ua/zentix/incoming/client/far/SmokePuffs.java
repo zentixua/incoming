@@ -1497,6 +1497,13 @@ public final class SmokePuffs {
         /** Look of the source's next puffs and its frame ({@link SmokeGrid.Sink#look}). */
         private SmokeGrid.Look look = SmokeGrid.Look.SMOKE;
         private double lookFrame;
+        /** Opacity share of the following matter its source's hero volume draws ({@link SmokeGrid.Sink#hero}). */
+        private double heroCut;
+
+        @Override
+        public void hero(boolean part) {
+            heroCut = part ? Math.clamp(source.heroShare(), 0, 1) : 0;
+        }
 
         void begin(FarView view, Out out, SmokeGrid.Source source, double seconds) {
             // the past source's puffs merge only among themselves
@@ -1514,6 +1521,7 @@ public final class SmokePuffs {
             this.index = 0;
             this.look = SmokeGrid.Look.SMOKE;
             this.lookFrame = 0;
+            this.heroCut = 0;
             // source look for the second pass ({@link #flush})
             if (contexts == ctxSource.length) {
                 int n = 2 * contexts;
@@ -1569,7 +1577,7 @@ public final class SmokePuffs {
             int at = index++;
             // glowing gas — the fire body at the source; as it cools, it shows through as smoke in the same share that
             // the body melts
-            double smoke = smokeShare(glow, kelvin, view.skyLuminance());
+            double smoke = smokeShare(glow, kelvin, view.skyLuminance()) * (1 - heroCut);
             if (smoke <= 0) {
                 joint[0] = Float.NaN;
                 return;
@@ -1626,7 +1634,7 @@ public final class SmokePuffs {
             int at = index++;
             // glowing gas — the fire body at the source; as it cools, it shows through as smoke in the same share that
             // the body melts
-            double smoke = smokeShare(glow, kelvin, view.skyLuminance());
+            double smoke = smokeShare(glow, kelvin, view.skyLuminance()) * (1 - heroCut);
             if (smoke <= 0 || soot + dust + water <= 0 || !(sh > 0) || !(sv > 0)) return;
             double len = 2 * Math.sqrt(ax * ax + ay * ay + az * az);
             // the segment's puffs wait, like point puffs: merge and the frame fill budget — for all ({@link #flush});

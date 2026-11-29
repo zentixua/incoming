@@ -251,6 +251,7 @@ public final class ClientScenario {
         else if ("fx".equals(mode) || "fx-night".equals(mode) || "fx-late".equals(mode)) planFx("fx-night".equals(mode), "fx-late".equals(mode));
         else if ("smoke-salvo".equals(mode) || "smoke-salvo-pall".equals(mode) || "smoke-column".equals(mode) || "smoke-fire".equals(mode)
                 || "smoke-war".equals(mode) || "smoke-mass".equals(mode)) planSmoke(mode);
+        else if ("hero".equals(mode) || "hero-salvo".equals(mode)) planHero("hero-salvo".equals(mode));
         else if ("launch".equals(mode)) planLaunch();
         else if ("replay".equals(mode)) {
             replay = true;
@@ -367,6 +368,8 @@ public final class ClientScenario {
         if (city != null) city.tick(tick);
         if (fx != null) fxEvents();
         smokeEvents();
+        heroEvents();
+        heroTick();
         if (onboard != null) onboardEvents();
         // close-up models: exhaust smoke and trail would cover them
         if (models) {
@@ -2104,6 +2107,165 @@ public final class ClientScenario {
             });
         }
         smokeMode = mode;
+    }
+
+    /**
+     * Hero volumes of young blast clouds (E1/E3/E6 of the strike-smoke review): {@code hero} — one strike
+     * ({@code INCOMING_HERO_WEAPON} drone or rocket) on a plain, {@code INCOMING_HERO_NIGHT=1} at night; at each age the
+     * world is frozen ({@code /tick freeze}) and the viewer takes the cloud from 150, 500 and 1500 m, frames
+     * {@code hero_<weapon>_<day|night>_<age>s_<distance>m}. {@code hero-salvo} — the Grad pack (40, spread 15) at 300 m
+     * with a sweeping camera (consecutive frames {@code hero_sweep_fNN}) so that clouds enter and leave the hero cap.
+     * {@code INCOMING_HERO_MAX=0} draws the same with the puffs only (A/B).
+     */
+    private void planHero(boolean salvo) {
+        String weapon = System.getenv().getOrDefault("INCOMING_HERO_WEAPON", "drone");
+        boolean night = "1".equals(System.getenv("INCOMING_HERO_NIGHT"));
+        String max = System.getenv("INCOMING_HERO_MAX");
+        if (max != null) ua.zentix.incoming.client.far.FarBlasts.scenarioHeroMax(Integer.parseInt(max));
+        heroName = "hero_" + (salvo ? "salvo" : weapon) + "_" + (night ? "night" : "day") + (max != null && max.equals("0") ? "_puffs" : "");
+        at(40, () -> {
+            cmd(night ? "time set 18000" : "time set 6000");
+            cmd("weather clear");
+            cmd("gamerule doDaylightCycle false");
+            Minecraft.getInstance().options.hideGui = true;
+            var server = Minecraft.getInstance().getSingleplayerServer();
+            server.execute(() -> {
+                var found = server.overworld().findClosestBiome3d(b -> b.is(net.minecraft.world.level.biome.Biomes.PLAINS),
+                        net.minecraft.core.BlockPos.ZERO.atY(64), 6400, 32, 64);
+                var at = found == null ? net.minecraft.core.BlockPos.ZERO : found.getFirst();
+                Minecraft.getInstance().execute(() -> cmd(String.format(java.util.Locale.ROOT, "tp @s %d 170 %d 0 40", at.getX(), at.getZ())));
+            });
+        });
+        at(240, () -> {
+            quickFlights();
+            aimAhead(salvo ? 300 : 20);
+            // a dry grass field under the strike (the world's spawn plain may be a river bank): a hero volume draws land blasts,
+            // and the dust colour is the ground's
+            int x0 = (int) Math.floor(target.x), z0 = (int) Math.floor(target.z), y0 = Math.max((int) target.y, 66);
+            int half = salvo ? 48 : 32;
+            // strips under the 32768-block fill limit
+            for (int x = x0 - half; x <= x0 + half; x += 8) {
+                int x1 = Math.min(x + 7, x0 + half);
+                cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:dirt", x, y0 - 4, z0 - half, x1, y0 - 1, z0 + half));
+                cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:grass_block", x, y0, z0 - half, x1, y0, z0 + half));
+                cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", x, y0 + 1, z0 - half, x1, y0 + 24, z0 + half));
+            }
+            target = new Vec3(x0 + 0.5, y0 + 1, z0 + 0.5);
+            Incoming.LOG.info("SCENARIO hero target {}", xyz(target));
+            Minecraft.getInstance().player.getAbilities().flying = true;
+            hover = true;
+            heroLook(salvo ? 300 : 150, 0, 30);
+        });
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.ExplosionEvent.Start e) -> {
+            if (!e.getLevel().isClientSide() && heroBlast < 0 && heroArmed && e.getExplosion().center().distanceTo(target) < 80) heroBlast = tick;
+        });
+        at(300, () -> {
+            heroArmed = true;
+            if (salvo) cmd(String.format(java.util.Locale.ROOT, "incoming salvo rocket 40 15 at %.1f %.1f %.1f", target.x, target.y, target.z));
+            else cmd(String.format(java.util.Locale.ROOT, "incoming %s at %.1f %.1f %.1f", weapon, target.x, target.y, target.z));
+        });
+        heroSalvo = salvo;
+        heroWeapon = "rocket".equals(weapon) ? ua.zentix.incoming.strike.WeaponType.ROCKET : ua.zentix.incoming.strike.WeaponType.DRONE;
+        heroOn = true;
+    }
+
+    private boolean heroOn, heroArmed, heroSalvo, heroPlanned;
+    private int heroBlast = -1;
+    private String heroName;
+    private ua.zentix.incoming.strike.WeaponType heroWeapon;
+
+    /** Viewer {@code distance} m from the target toward −Z, looking at the cloud of age {@code age} (its middle height). */
+    private void heroLook(double distance, double age, double fallbackTop) {
+        var model = new ua.zentix.incoming.client.fx.smoke.CloudModel(ua.zentix.incoming.client.fx.BlastSource.of(heroWeapon == null
+                ? ua.zentix.incoming.strike.WeaponType.DRONE : heroWeapon, false),
+                ua.zentix.incoming.client.fx.smoke.CloudModel.Air.of(ua.zentix.incoming.client.fx.ClientAir.now(), 0.5));
+        double t = Math.max(age, 0.5);
+        double top = age > 0 ? model.height(t) + 1.2 * model.radius(t) : fallbackTop;
+        Vec3 c = target.add(model.driftX(t) * 0.5, 0.5 * top, model.driftZ(t) * 0.5);
+        eye = new Vec3(target.x, target.y + 40, target.z - distance);
+        cmd(String.format(java.util.Locale.ROOT, "tp @s %.1f %.1f %.1f facing %.1f %.1f %.1f", eye.x, eye.y, eye.z, c.x, c.y, c.z));
+    }
+
+    private void heroEvents() {
+        if (!heroOn || heroBlast < 0 || heroPlanned) return;
+        heroPlanned = true;
+        int b = heroBlast;
+        Incoming.LOG.info("SCENARIO hero first blast at tick {}", b);
+        if (heroSalvo) {
+            // sweep from 70° left of the salvo to 110° right of it, 2° per frame (behind-camera clouds lose priority)
+            at(b + 20 * 10, () -> {
+                var p = Minecraft.getInstance().player;
+                p.setYRot(p.getYRot() - 70);
+                frameRun(heroName + "_sweep:90:2:0");
+            });
+            for (int t = b; t < b + 20 * 40; t += 10) at(t, () -> Incoming.LOG.info("SCENARIO hero {} drawn, pall {}",
+                    ua.zentix.incoming.client.far.FarBlasts.heroesShown(), ua.zentix.incoming.client.fx.layer.PallPass.describe() + " on " + ua.zentix.incoming.client.fx.smoke.SmokeFrame.heroOn + " " + ua.zentix.incoming.client.far.FarBlasts.heroDescribe()));
+            at(b + 20 * 40, () -> {
+                Incoming.LOG.info("SCENARIO done");
+                Minecraft.getInstance().stop();
+            });
+            return;
+        }
+        String agesEnv = System.getenv("INCOMING_HERO_AGES");
+        heroAges = agesEnv == null ? new double[]{0.3, 2, 5, 10, 20, 40, 60}
+                : java.util.Arrays.stream(agesEnv.split(",")).mapToDouble(Double::parseDouble).toArray();
+        heroNext = 0;
+        // ages by the unfrozen ticks since the blast; each window is driven by rendered frames (llvmpipe runs ticks in
+        // batches between frames: a tick delay does not guarantee a new frame after a teleport)
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Post e) -> heroFrame());
+    }
+
+    private double[] heroAges;
+    private int heroNext, heroAgeTicks, heroStage = -1, heroWait, heroDone;
+    private static final int[] HERO_DISTANCES = {150, 500, 1500};
+
+    /** Client tick: count the cloud's age while unfrozen; at the next age, freeze and start its window. */
+    private void heroTick() {
+        if (!heroOn || heroBlast < 0 || heroSalvo) return;
+        if (heroStage >= 0) return;
+        heroAgeTicks++;
+        double age = ua.zentix.incoming.client.far.FarBlasts.firstAge();
+        if (heroNext >= heroAges.length) {
+            if (heroAgeTicks >= 40 + heroDone) {
+                Incoming.LOG.info("SCENARIO done");
+                Minecraft.getInstance().stop();
+            }
+            return;
+        }
+        if (age >= heroAges[heroNext] - 0.05) {
+            cmd("tick freeze");
+            heroStage = 0;
+            heroWait = 3;
+        }
+    }
+
+    /** Rendered frame: the window's steps (teleport, frames to settle, shot) for 150, 500 and 1500 m, then unfreeze. */
+    private void heroFrame() {
+        if (heroStage < 0 || --heroWait > 0) return;
+        double age = heroAges[heroNext];
+        int k = heroStage / 2;
+        if (k < HERO_DISTANCES.length) {
+            int d = HERO_DISTANCES[k];
+            if (heroStage % 2 == 0) {
+                heroLook(d, age, 30);
+                heroWait = k == 0 ? 12 : 8;
+            } else {
+                String name = String.format(java.util.Locale.ROOT, "%s_%ss_%dm", heroName, age < 1 ? "0.3" : String.valueOf((int) age), d);
+                Incoming.LOG.info("SCENARIO hero {} drawn {} pall {} {}", name, ua.zentix.incoming.client.far.FarBlasts.heroesShown(),
+                        ua.zentix.incoming.client.fx.layer.PallPass.describe(), ua.zentix.incoming.client.far.FarBlasts.heroDescribe());
+                Minecraft mc = Minecraft.getInstance();
+                Screenshot.grab(mc.gameDirectory, String.format("%s_%04d.png", name, tick), mc.getMainRenderTarget(), c -> {});
+                heroWait = 1;
+            }
+            heroStage++;
+            return;
+        }
+        // back to the near view while the cloud ages: its chunks build again before the next window
+        heroLook(150, age, 30);
+        cmd("tick unfreeze");
+        heroStage = -1;
+        heroNext++;
+        heroDone = heroAgeTicks;
     }
 
     /** Footage {@link #planSmoke} from the first explosion at the target. */

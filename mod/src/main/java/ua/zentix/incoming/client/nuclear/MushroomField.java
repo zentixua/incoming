@@ -44,7 +44,9 @@ public final class MushroomField {
      * sky, the lightmap's bytes / 255, filled each frame by {@code PallPass}; the pall composite reads it there, its sixteenth
      * sampler being the dust's ray-frame read: {@code pall.glsl} PALL_LIGHTMAP_ROW).
      */
-    public static final int WIDTH = BB_NODES, ROWS = MUSHROOMS + 2, BB_ROW = MUSHROOMS, LIGHTMAP_ROW = MUSHROOMS + 1;
+    public static final int WIDTH = BB_NODES, ROWS = MUSHROOMS + 3, BB_ROW = MUSHROOMS, LIGHTMAP_ROW = MUSHROOMS + 1;
+    /** Hero volumes of young blast clouds (row of {@code HeroVolumes}, {@code hero.glsl} HERO_ROW). */
+    public static final int HERO_ROW = MUSHROOMS + 2;
     /**
      * Billow edge-displacement amplitude — cap, stem, skirt ({@code MUSH_*_LOBES}), in each part's billow units: cap — smaller
      * semiaxis of the ring cross-section; stem — radius at that height; skirt — smaller semiaxis of its cross-section. Cap billows are

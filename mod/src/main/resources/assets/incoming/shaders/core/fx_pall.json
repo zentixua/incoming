@@ -17,6 +17,7 @@
     ],
     "uniforms": [
         { "name": "PallRayDiag", "type": "float", "count": 1, "values": [0.0] },
+        { "name": "PallHeroes", "type": "float", "count": 1, "values": [0.0] },
         { "name": "PallDustSeen", "type": "float", "count": 1, "values": [0.0] },
         { "name": "PallLamps", "type": "float", "count": 1, "values": [0.0] },
         { "name": "PallFootReady", "type": "int", "count": 1, "values": [0] },

@@ -184,7 +184,7 @@ public final class SmokePreparation {
             double water = 0, dust = 0, soot = 0;
             int n = e.ready == null ? 0 : e.ready.count;
             for (int k = 0; k < n; k++) {
-                int i = k * Snapshot.WIDTH + 3;
+                int i = k * Snapshot.WIDTH + 4;
                 if (e.ready.data[k * Snapshot.WIDTH] == 0) { soot += e.ready.data[i + 8]; dust += e.ready.data[i + 9]; water += e.ready.data[i + 10]; }
                 else { soot += e.ready.data[i + 5] + e.ready.data[i + 12]; dust += e.ready.data[i + 6] + e.ready.data[i + 13]; }
             }
@@ -198,20 +198,22 @@ public final class SmokePreparation {
 
     /** Reusable raw model output. Camera-dependent selection, lighting and merging still run in the current frame. */
     private static final class Snapshot implements SmokeGrid.Sink {
-        private static final int WIDTH = 23;
+        private static final int WIDTH = 24;
         private double[] data = new double[WIDTH * 128];
         private int count;
         private SmokeGrid.Look look = SmokeGrid.Look.SMOKE;
         private double frame;
+        private boolean hero;
 
-        void clear() { count = 0; look = SmokeGrid.Look.SMOKE; frame = 0; }
+        void clear() { count = 0; look = SmokeGrid.Look.SMOKE; frame = 0; hero = false; }
         @Override public void look(SmokeGrid.Look value, double at) { look = value; frame = at; }
+        @Override public void hero(boolean part) { hero = part; }
 
         private int next(boolean tube) {
             if ((count + 1) * WIDTH > data.length) data = java.util.Arrays.copyOf(data, data.length * 2);
             int i = count++ * WIDTH;
-            data[i] = tube ? 1 : 0; data[i + 1] = look.ordinal(); data[i + 2] = frame;
-            return i + 3;
+            data[i] = tube ? 1 : 0; data[i + 1] = look.ordinal(); data[i + 2] = frame; data[i + 3] = hero ? 1 : 0;
+            return i + 4;
         }
 
         @Override
@@ -236,8 +238,9 @@ public final class SmokePreparation {
         private static final SmokeGrid.Look[] LOOKS = SmokeGrid.Look.values();
         void replay(SmokeGrid.Sink out) {
             for (int n = 0; n < count; n++) {
-                int b = n * WIDTH, i = b + 3;
+                int b = n * WIDTH, i = b + 4;
                 out.look(LOOKS[(int) data[b+1]], data[b+2]);
+                out.hero(data[b+3] != 0);
                 if (data[b] == 0) out.segment(data[i], data[i+1], data[i+2], data[i+3], data[i+4], data[i+5], data[i+6], data[i+7],
                         data[i+8], data[i+9], data[i+10], (float) data[i+11], (float) data[i+12], (float) data[i+13], data[i+14], data[i+15]);
                 else out.tube(data[i], data[i+1], data[i+2], data[i+3], data[i+4], data[i+5], data[i+6], data[i+7], data[i+8], data[i+9],

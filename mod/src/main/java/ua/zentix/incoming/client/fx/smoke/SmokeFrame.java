@@ -20,6 +20,12 @@ public final class SmokeFrame {
     /** Altitude for billow-noise wind, blocks (clouds hundreds of blocks above ground) (est.). */
     static final double NOISE_WIND_HEIGHT = 100;
 
+    /** Volume passes available in the last frame (scenario log). */
+    public static boolean heroOn;
+
+    /** This frame's hero row before it goes into the pall frame's table. */
+    private static final float[] HERO_PROBE = new float[ua.zentix.incoming.client.nuclear.MushroomField.WIDTH * 4];
+
     /** This frame's grid ({@link #build}). */
     private static SmokeGrid.Frame grid;
 
@@ -42,12 +48,28 @@ public final class SmokeFrame {
     @Nullable
     public static PallPass.Frame frame(ClientLevel level, Vec3 eye, float partial, @Nullable PallPass.Frame pall) {
         boolean on = PallPass.available() && SmokePass.available();
-        if (!on || grid == null || grid.empty()) {
-            if (pall != null) pall.smoke = null;
+        boolean smoke = on && grid != null && !grid.empty();
+        // hero volumes of young blast clouds go in the same ray (FarBlasts.heroes): their row is written after the frame's
+        // mushrooms (lightFrame clears the table)
+        net.minecraft.client.Camera camera = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera();
+        org.joml.Vector3f look = camera.getLookVector();
+        Vec3 forward = new Vec3(look.x(), look.y(), look.z());
+        double sky = ua.zentix.incoming.client.far.FarView.skyLuminance(level, partial);
+        float[] probe = HERO_PROBE;
+        heroOn = on;
+        boolean heroes = on && FarBlasts.heroes(eye, forward, partial, sky, probe, 0) > 0;
+        if (!smoke && !heroes) {
+            if (pall != null) {
+                pall.smoke = null;
+                pall.heroCount = 0;
+            }
             return pall;
         }
         PallPass.Frame f = pall != null ? pall : NukePall.lightFrame(level, eye, partial);
-        f.smoke = grid;
+        int row = ua.zentix.incoming.client.nuclear.MushroomField.HERO_ROW * ua.zentix.incoming.client.nuclear.MushroomField.WIDTH * 4;
+        f.heroCount = FarBlasts.heroesShown();
+        System.arraycopy(probe, 0, f.mushrooms, row, ua.zentix.incoming.client.nuclear.MushroomField.WIDTH * 4);
+        f.smoke = smoke ? grid : null;
         float tile = 32;
         double seconds = SmokeGrid.seconds(partial);
         f.smokeNoise.set((float) Math.floorMod((long) Math.floor(eye.x * 1024), (long) tile * 1024) / 1024f,
