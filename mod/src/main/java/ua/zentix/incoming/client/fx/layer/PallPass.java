@@ -1000,7 +1000,7 @@ public final class PallPass {
         if (f.smoke != null) SmokePass.fill(f.smoke);
 
         ShaderInstance ray = march;
-        if (singleMarch != null && (warming ? submits(singleMarch, true) : f.singleRay(SmokePass.filled()))) ray = singleMarch;
+        if (singleMarch != null && (warming ? submits(singleMarch, true) : DustWallDiag.singleRay && f.singleRay(SmokePass.filled()))) ray = singleMarch;
 
         // 0. mushroom sun shadow map — frame mushroom tiles stacked vertically
         if (shade) {
