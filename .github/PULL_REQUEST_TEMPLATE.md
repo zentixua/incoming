@@ -10,5 +10,5 @@ Render/FX code, shaders, particle or draw counts: frame cost at 100 strikes agai
 ## Look changes (seen or heard by the player)
 <!-- Scope as echoed to Artem: what changes on screen, what stays old. Conditions shown in clips: those the change touches
 (look skill section 5: yields, water, several at once, the effect's whole life, other views, server settings, his
-shader pack and preset); none of these sections apply to a change nobody sees.
+shader pack and preset); drop this section for a change nobody sees or hears.
 Conditions where an older model of the phenomenon still draws: none, or Artem's recorded agreement, quoted. -->

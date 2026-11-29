@@ -65,7 +65,8 @@ that cannot be derived. Simple and standard beats custom and clever: do as other
   steps by Artem's word.
 - **Public steps** (GitHub release, version bump for a release, Modrinth, CurseForge, YouTube, replies to players)
   require Artem's explicit instruction. What a release changes we have checked ourselves first, in proportion to the
-  change (his shader pack and preset where the look changed); he approves, he does not test for us.
+  change (his shader pack and preset where the look changed), and found nothing to fault; he approves, he does not
+  test for us.
 - Store pages and the README first screen follow the usual popular-mod layout (`docs/store/listing.md`): banner and
   one line, 2–3 sentence intro, Features with GIFs/screenshots, video, requirements, FAQ, links, license small; no
   step-by-step install, other screenshots in the Gallery.
@@ -220,17 +221,17 @@ Task → branch → code → the checks the change needs → PR → CI → one r
 - **Ready-made first** (Artem, 22.10): mods, addons, libraries, tools (Modrinth, CurseForge, GitHub; Fabric via
   Roxy/Sinytra Connector) and the mod's own systems before custom code; a new renderer only with a frame or
   measurement showing the existing one fails; custom code gets its reason in one PR line. A new mod or library that
-  clearly helps is welcome: tell Artem what it gives and costs; a new required pack mod needs his word.
+  clearly helps is welcome: try briefly, tell Artem what it gives and costs; a new required pack mod needs his word.
 - **License** (Artem, 22.10): Incoming is GPL-3.0-only; copy code only under compatible licenses (GPL-3.0, MIT, CC0);
   from All-Rights-Reserved or closed mods take ideas only.
 - **Plan only large changes:** a few PR-description lines of what players see/hear and the law (existing mod law, new
-  laws sourced). A brief gives goal, decisions, references, done numbers, not the implementation. The player outcome
+  laws sourced) before coding; small edits directly. A brief gives goal, decisions, references, done numbers, not the implementation. The player outcome
   stays fixed; new outcomes go to a follow-up PR. Split large work.
 - **Checks fit the change.** Code: `./gradlew build` and the touched area's GameTest (`-PgametestOnly=…`); numeric
   claims and comment/guide promises held by tests; documentation only: CI. Look and sound: the `look` skill; the
   player's eye decides, numbers inform. Look changes iterate in the dev client; whole-pack takes and the matrix only for
   the final set. Before/after frames or WAV in the PR (where frames render: `client-scenario.md`); a version for
-  Artem's review goes beside the one he last saw, same times. Frame cost: the scene bench (100 strikes against `main`)
+  Artem's review goes beside the one he last saw, same times: what he accepted still holds by number. Frame cost: the scene bench (100 strikes against `main`)
   only for a change that can change it (render/FX code, shaders, particle or draw counts; Artem, 30.10), once on the
   final head; never merge above the frame-cost limit or with a bench look flag unanswered. A release or hotfix runs
   what its own changes call for, nothing by ritual. Tests cannot judge beauty or lag: those get frames, clips, numbers.
@@ -240,7 +241,8 @@ Task → branch → code → the checks the change needs → PR → CI → one r
   hand-run clients, servers and scenarios, mod timing markers, full logs): read them before any rerun. Each attempt
   has a timebox stated at its start; when about three rounds (tweaks, frame-judge or review rounds) or the timebox
   bring no measured shift toward the goal, stop, find the root cause from the recorded data, write it with its number
-  in the PR or report, then act on it (fix that cause, change the approach, or correct the test or reference).
+  in the PR or report, then act on it (fix that cause, change the approach, or correct the test or reference; a new approach is not
+  automatic).
 - **One GPU session at a time** (`tools/gpu_lease.sh`, queue in `tools.md`); finish with `tools/sandbox.sh stop`,
   then `tools/gpu_lease.sh release`.
 - **Review:** one independent round by a fresh session (the other vendor when available), effort high (20.11). The
@@ -252,7 +254,7 @@ Task → branch → code → the checks the change needs → PR → CI → one r
   of serious findings; a defect class surviving it stops the work for the root-cause analysis above. Merge only
   without an open serious finding (fixed, or recorded in the PR as an explicit limit). A release with a large diff
   gets one audit of the whole diff since the last release. Each agent where it is strong (Artem, 19.11): Codex reviews
-  code and plans, never frames, WAV, logos or design; a Claude session judges those.
+  code, and plans before large or physics code, never frames, WAV, logos or design; a Claude session judges those.
 - **Effort** (Artem, 19.11): medium by default; high for diagnosis of an unknown cause, physics laws, rendering,
   performance, concurrency and reviews of such changes; low for mechanical work; above high only when high
   demonstrably failed on that task, stated in the PR or report.
