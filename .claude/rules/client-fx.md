@@ -930,7 +930,7 @@ paths:
   material or the breach of a slab × the bulk density of the substance) × 0.02, not from `HARD`. The total mass is
   preserved: the charge's fines (crater fines and, at contact, the dust lifted under the fireball) split by COMBIC's table B-9
   (`CloudModel.CAP_SHARE` 0.089 cap, `STEM_SHARE` 0.259 stem, `SKIRT_SHARE` 0.652 skirt; WES TR EL-85-12: the buoyant top is
-  burn products, the dust lies low); the skirt is `GroundDust.SKIRT_TOP`·W^⅓ (4) high. The initial
+  burn products, the dust lies low); the skirt is seen `GroundDust.SKIRT_TOP`·W^⅓ (4) high (seen top, `SKIRT_SEEN` 5 σv). The initial
   area — a crater with a rim (2 radii), the shape of a uniform disc — an estimate; further the same drain, settling and
   flow down, without double counting in `underBall` or the stem. On a paved road low dust remains, even when there is
   almost no old settled stock. The dust of the ring rises with the front's arrival by the share `lifted`, in phase — the
@@ -971,15 +971,11 @@ paths:
   cap's σh after DIRT-I, leans with the wind's shift with height; dust evenly by height); a contact burst's stem dust (crater
   and under-ball share) is the fireball's trail and joins the ground to the cloud base at once; an inflow-only stem's top
   grows from the start of suction (`GroundDust.drawnFrom`) at
-  the suction rate `STEM_INFLOW` × the cloud's rise and no higher than its base (`stemTop`, `stemRisesFromTheGround`):
-  formerly the column stood its full height while the dust had not yet reached it there (BLASTSEQ D09), it was drawn
-  like a fire's plume and trail; formerly — up to 8 puffs at 2σ, at a height of hundreds of metres — at ~7σ: beads
-  (frames F5). A piece of tube, like a puff, hides behind the terrain of the blast place far away (`Source.visible` at
-  the ends of the piece); the frame of the stem's puffs — by the cloud's growth (sigma0 = σ/`puffGrowth`), as for the
-  cap. The stem and trail puffs go into the common `CLUB_BUDGET` with the trails: dozens of clouds with stems nearby
-  used to turn the distant tubes into ribbons. In 3.5.0 the "ground dust" puff stood from the first frame at the radius
-  of Church's cloud (the final state after tens of seconds) with half of all the dust, and at a SAM's break — in the
-  air: a dark "plate" (F3). There is no crater above 0.1 of the radius of the products' ball (`CloudModel.digs`). The
+  the suction rate `STEM_INFLOW` × the cloud's rise and no higher than its base (`stemTop`, `stemRisesFromTheGround`,
+  BLASTSEQ D09). `FarBlasts.StemRow`
+  draws the pieces as one segment row of Gaussian puffs from the stem's foot to its top (`Sink.segment`, 1.2σ apart;
+  one segment never merges). As trail tube places it doubled a 100-strike floor (40 → 79
+  screens: merge level 3, 9 regroups a frame, `SmokeJitterTest`); 8 puffs at 2σ made beads (F5). There is no crater above 0.1 of the radius of the products' ball (`CloudModel.digs`). The
   rings of the count of one charge — once (a cache). The cloud's source is `SmokeGrid.Source`: explosion clouds (the
   `FarBlasts` event, with the condensation cloud; fuel in the crater — the `FireSmoke.pool` hearth), launch clouds
   (`LaunchCloud`), fire smoke (`fx/FireSmoke`); `SmokeGrid.quads` gives them out, `SmokePuffs` draws them — near and far
