@@ -1114,6 +1114,7 @@ public final class FarBlasts {
                 else {
                     e.heroSlot = true;
                     slotted++;
+                    heroEntered++;
                     double t = BlastTime.seconds(BlastTime.ticks(), e.born, partial);
                     e.hero = t < HERO_FADE ? 1 : 0;
                 }
@@ -1125,6 +1126,7 @@ public final class FarBlasts {
             e.hero = Math.clamp(e.hero + (e.heroWanted ? dt : -dt) / HERO_FADE, 0, 1);
             if (e.hero <= 0 && !e.heroWanted) {
                 e.heroSlot = false;
+                heroLeft++;
                 continue;
             }
             if (count >= 16) continue;
@@ -1173,14 +1175,16 @@ public final class FarBlasts {
         heroesShown = 0;
     }
 
-    private static int heroCandidates, heroCalls;
+    private static int heroCandidates, heroCalls, heroEntered, heroLeft;
 
     /** Scenario log: calls, events, slotted, written. */
     public static String heroDescribe() {
         int slotted = 0;
         StringBuilder b = new StringBuilder();
         for (Event e : EVENTS) if (e.heroSlot) slotted++;
-        b.append(String.format(Locale.ROOT, "calls %d events %d slotted %d shown %d max %d", heroCalls, heroCandidates, slotted, heroesShown, HERO_MAX));
+        b.append(String.format(Locale.ROOT, "calls %d events %d slotted %d shown %d max %d entered %d left %d", heroCalls, heroCandidates, slotted,
+                heroesShown, HERO_MAX, heroEntered, heroLeft));
+        if (EVENTS.size() > 4) return b.toString();
         for (Event e : EVENTS) {
             double t = BlastTime.seconds(BlastTime.ticks(), e.born, 0);
             b.append(String.format(Locale.ROOT, " [t %.1f end %.1f life %.1f w %.2f alive %b water %b]", t, heroEnd(e), e.model.life, e.hero, e.alive, e.water != null));

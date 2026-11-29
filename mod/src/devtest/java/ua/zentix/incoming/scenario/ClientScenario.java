@@ -4444,9 +4444,10 @@ public final class ClientScenario {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
         String name = String.format("%s_f%02d", frameName, frameIndex);
-        Incoming.LOG.info("SCENARIO frame {} yaw {} pitch {} at {}: pall {}", name, String.format(java.util.Locale.ROOT, "%.1f", mc.player.getYRot()),
+        Incoming.LOG.info("SCENARIO frame {} yaw {} pitch {} at {}: pall {}; hero {}; layer {}", name, String.format(java.util.Locale.ROOT, "%.1f", mc.player.getYRot()),
                 String.format(java.util.Locale.ROOT, "%.1f", mc.player.getXRot()), xyz(mc.gameRenderer.getMainCamera().getPosition()),
-                ua.zentix.incoming.client.fx.layer.PallPass.describe());
+                ua.zentix.incoming.client.fx.layer.PallPass.describe(), ua.zentix.incoming.client.far.FarBlasts.heroDescribe(),
+                ua.zentix.incoming.client.fx.layer.FxLayer.describeTiming());
         Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> {});
         frameIndex++;
         frameLeft--;
