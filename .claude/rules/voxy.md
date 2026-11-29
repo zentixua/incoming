@@ -146,7 +146,11 @@ paths:
   in the session. Requests are deduplicated and drained at the existing server rate. Overflow evicts old hints, so
   recovery remains best effort, not a durable freshness record. A later Incoming submission cannot cancel a
   crossing foreign-delivery hint. Logout/reset clears the previous world and both collections immediately.
-- Client crash `IllegalStateException: Geometry OOM` in Voxy `AsyncNodeManager.addWork` is Voxy's LOD geometry
-  buffer filling up (sized from free VRAM at join, ~1.8–2.1 GB on an 8 GB card), not Incoming; the player's remedy is
-  a lower Voxy render distance.
-
+- Client crash `IllegalStateException: Geometry OOM` in Voxy `AsyncNodeManager` is Voxy's LOD geometry buffer
+  filling up, not Incoming. Voxy 0.2.16 sizes it once per join (`RenderResourceReuse.getGeometryBufferSize`):
+  min(SSBO limit, free VRAM − 1.5 GB), at least 512 MB, and at most 2,000 MB on NVIDIA under Linux; the JVM property
+  `-Dvoxy.geometryBufferSizeOverrideMB` replaces it. Uploads continue while more than 50 MB is free, but the arena
+  allocates contiguous blocks, so the crash comes near 87 % used. The buffer fills with new ground entering Voxy
+  (measured on an RTX 4060 Laptop, section distance 16: ~58 MB per 500 blocks of travel, kept for the session); a
+  1 Mt detonation 3.5 km away added 10 MB in 10 min. Remedies are the player's: restart after long travel, a lower
+  Voxy distance, or the override where VRAM allows.
