@@ -1598,8 +1598,8 @@ vec4 smokeStep(float t, float cone, out float gap, out float cell) {
 #ifdef PALL_HAZE
 // Smooth haze data (HazeFrame.texels, fx/layer/HazePass): RGBA32F, 1024 texels a row, one layer, read through the smoke grid's
 // own sampler while that grid is empty (HazeInfo.x > 0 only then): the ray program already holds 16 samplers, GL's minimum
-// x: clumps in the table (0 — none), y: tiles across, z: tile size in full-frame pixels, w: first row of the tile lists
-uniform vec4 HazeInfo;
+// HazeInfo (declared by fx_pall.fsh, the one program with PALL_HAZE): x clumps in the table (0 — none), y tiles across, z tile
+// size in full-frame pixels, w first row of the tile lists
 
 vec4 hazeTexel(int i) {
     return texelFetch(SmokeGrid, ivec3(i % 1024, i / 1024, 0), 0);

@@ -9,5 +9,7 @@ uniform float PallDustSeen;
 
 // closed-form smooth haze of conventional strikes (HazeFrame, HazePass): only the general ray takes it
 #define PALL_HAZE
+// x: clumps in the haze table (0 — none), y: tiles across, z: tile size in full-frame pixels, w: first row of the tile lists
+uniform vec4 HazeInfo;
 
 #moj_import <incoming:fx_pall.glsl>
