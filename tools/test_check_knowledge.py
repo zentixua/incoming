@@ -120,6 +120,16 @@ class GateTest(unittest.TestCase):
         self.assertNotIn("A release candidate reaches him only after", agents)
         self.assertNotIn("Before each release, one Codex audit", agents)
 
+    def test_reference_mods_and_observed_smoke(self):
+        # Artem 29.11: any mod may be read or decompiled for reference, copying stays license-bound;
+        # strike smoke and dust take lifetimes and sizes from real observation, not hidden heavy physics
+        agents = " ".join((ROOT / "AGENTS.md").read_text(encoding="utf-8").split())
+        self.assertIn("a part that exists elsewhere is studied there, not reinvented", agents)
+        self.assertIn("Any mod, of any license, may be downloaded, read and decompiled for reference", agents)
+        self.assertIn("code is copied only under compatible licenses (GPL-3.0, MIT, CC0)", agents)
+        self.assertIn("truth in what is seen, simplicity in the computation", agents)
+        self.assertIn("lifetimes and sizes come from real observation", agents)
+
     def test_claude_md_must_import_agents(self):
         self.repo.write("CLAUDE.md", "# rules here\n")
         self.assertTrue(any("CLAUDE.md" in p for p in self.problems()))
