@@ -4,10 +4,12 @@ import dev.vox.lss.common.LSSConstants;
 import dev.vox.lss.common.PositionUtil;
 import dev.vox.lss.common.store.LodStoreService;
 import dev.vox.lss.common.store.SqliteLodStore;
+import dev.vox.lss.networking.server.DirtyContentFilter;
 import dev.vox.lss.networking.server.LSSServerNetworking;
 import dev.vox.lss.networking.server.RequestProcessingService;
 import dev.vox.lss.networking.server.SectionSerializer;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import ua.zentix.incoming.Incoming;
@@ -41,7 +43,7 @@ final class LssSettleCheck {
     void add(LevelChunk chunk) {
         ChunkPos pos = chunk.getPos();
         byte[] bytes = SectionSerializer.serializeColumn(h.getLevel(), chunk, pos.x, pos.z).serializedSections();
-        service.getDirtyContentFilter().seed(dimension, pos.x, pos.z, bytes);
+        seed(service, h.getLevel(), chunk, dimension, bytes);
         intact.put(PositionUtil.packPosition(pos.x, pos.z), bytes);
     }
 
@@ -83,5 +85,27 @@ final class LssSettleCheck {
     void report() {
         Incoming.LOG.info("LSSSETTLE chunks={} staleRows=0 heapStartMiB={} heapPeakMiB={}", confirmed,
                 heapStart / 1048576, heapPeak / 1048576);
+    }
+
+    /**
+     * Marks a column's current content as the one LSS last served, so its next save counts as changed only if the
+     * content differs. The compile API (LSS 0.19-0.20) takes the serialized bytes ({@code seed}); LSS 0.24, the packs'
+     * runtime, serializes the chunk itself ({@code seedServed}). Reflection keeps one test source for both runtimes.
+     */
+    static void seed(RequestProcessingService service, ServerLevel level, LevelChunk chunk, String dimension,
+                     byte[] bytes) {
+        DirtyContentFilter filter = service.getDirtyContentFilter();
+        ChunkPos pos = chunk.getPos();
+        try {
+            try {
+                DirtyContentFilter.class.getMethod("seedServed", ServerLevel.class, LevelChunk.class, String.class)
+                        .invoke(filter, level, chunk, dimension);
+            } catch (NoSuchMethodException older) {
+                DirtyContentFilter.class.getMethod("seed", String.class, int.class, int.class, byte[].class)
+                        .invoke(filter, dimension, pos.x, pos.z, bytes);
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("LSS DirtyContentFilter has neither seedServed nor seed", e);
+        }
     }
 }

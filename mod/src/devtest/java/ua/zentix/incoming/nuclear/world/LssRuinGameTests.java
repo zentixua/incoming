@@ -60,7 +60,7 @@ public final class LssRuinGameTests {
             long packed = PositionUtil.packPosition(pos.x, pos.z);
             // Detached fixture, no world generation/light/autosave can race the store baseline.
             byte[] intact = SectionSerializer.serializeColumn(level, chunk, pos.x, pos.z).serializedSections();
-            service.getDirtyContentFilter().seed(dimension, pos.x, pos.z, intact);
+            LssSettleCheck.seed(service, level, chunk, dimension, intact);
             h.assertTrue(store.deposit(dimension, packed, intact, LSSConstants.epochSeconds(), 0), "deposit refused");
             int[] stage = {0};
             byte[][] ruined = {null};
