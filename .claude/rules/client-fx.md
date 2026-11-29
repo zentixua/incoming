@@ -1144,7 +1144,7 @@ paths:
   (est.)) uses squared-cosine weights (sum 1; plain cosines would make 45° sunlight √2 brighter). Directions follow
   the actual plane and clump UV axes. Two `UV2` shorts carry the basis instead of constant `FULL_BRIGHT`
   (`PuffGeometry.faceLight/flatLight`); `fx.vsh` restores light and transforms directions at vertices, retaining the
-  36-byte format. No fragment basis derivatives/normalization. Ambient is a hemisphere dome (`fx.fsh` `skyDome`: sky over the upper half, ground reflection `PALL_LAND` under it,
+  40-byte format. No fragment basis derivatives/normalization. Ambient is a hemisphere dome (`fx.fsh` `skyDome`: sky over the upper half, ground reflection `PALL_LAND` under it,
   equal to the six-side mean in uniform light, `SkyDomeGlslTest`); frame fireballs
   (`FxLights`) use the maps and cannot exceed on-screen fire in the same
   to the same extent as for `balls` (illuminance × the sky's light `FxAmbient`: otherwise at night the fire would barely
@@ -1212,6 +1212,11 @@ paths:
   baked puffs never glow, and `fx.vsh` reads `Emit` as glow only outside the puff band) and multiplies only `sixKey·key`
   in `fx.fsh`: never put it in the vertex colour, which also carries the diffuse sky and the fireballs' light. By day
   only (`FxLayer.daySun`); pair integrals between puffs are not used (`CloudSunTest`).
+- Settled smoke (`SmokePuffs.settled`, presentation): a blast cloud's puffs go from 0 at 0.3 of its thermal's rise
+  (`CloudModel.topSeconds`) to 1 at its top; the share rides the vertex's own `Look` byte (`FxQuads.LOOK`, the vertex is
+  40 bytes), `fx.fsh` reads a settled frame `SIX_BLUR` (3) copies coarser (inset follows the copy read) and a settled
+  cluster gives up `SETTLED_CLUSTER` (0.75) of its extra puffs. Matter, size and opacity stay the model's. Fire plumes,
+  launch clouds and trails stay 0. A/B at one instant: client scenario `smoke-war` (`*_billow` frames).
 - Six-way atlas filtering computes one isotropic LOD from the original perspective UV derivatives and reuses it
   with `textureLod` for all maps; keep `frameInset` unchanged (`PuffAtlasEdgeGlslTest`). Repeated `textureGrad` on
   world-oriented planes was the measured GPU cost: the same-VBO far replay changed one FX draw from 1.52 to 0.92 ms,

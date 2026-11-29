@@ -2049,7 +2049,7 @@ public final class ClientScenario {
         at(240, () -> {
             quickFlights();
             aimAhead(90);
-            eye = salvo ? target.add(0, 10, -30) : fire ? target.add(0, 12, -60) : war ? target.add(0, 40, -300) : target.add(0, 25, -120);
+            eye = salvo ? target.add(0, 10, -30) : fire ? target.add(0, 12, -60) : war ? target.add(0, 60, -700) : target.add(0, 25, -120);
             Minecraft.getInstance().player.getAbilities().flying = true;
             hover = true;
             if (fire) {
@@ -2059,7 +2059,7 @@ public final class ClientScenario {
                 cmd("gamerule doFireTick true");
             }
             cmd(String.format(java.util.Locale.ROOT, "tp @s %.1f %.1f %.1f facing %.1f %.1f %.1f", eye.x, eye.y, eye.z, target.x,
-                    target.y + (salvo ? 6 : fire ? 20 : war ? 120 : 40), target.z));
+                    target.y + (salvo ? 6 : fire ? 20 : war ? 100 : 40), target.z));
         });
         int start = fire ? 400 : 300;
         if (fire) {
@@ -2126,7 +2126,7 @@ public final class ClientScenario {
         }
         if ("smoke-war".equals(smokeMode)) {
             // each frame, then the same instant with settled smoke drawn as a young billow (A/B of SmokePuffs.settled)
-            for (int s : new int[]{20, 60, 150, 300}) {
+            for (int s : new int[]{20, 90, 180, 300}) {
                 shot(b + 20 * s, "smoke_war_" + s + "s");
                 at(b + 20 * s + 2, () -> ua.zentix.incoming.client.far.SmokePuffs.scenarioSettled(false));
                 shot(b + 20 * s + 12, "smoke_war_" + s + "s_billow");

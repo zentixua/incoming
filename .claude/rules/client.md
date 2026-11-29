@@ -79,7 +79,7 @@ Particles and the effects layer: `client-fx.md`; models: `client-models.md`; sou
   volumetric render, black-body temperature color), sparks with smoke tails, flash, shock ring, in own `FxPool`
   (slots by `FxBudget` groups, objects reused, tick after world tick, not while frozen); `layer/`: effects layer,
   `FxLayer` in `AFTER_LEVEL` draws particles/all distant visuals in one call, `FxQuads` frame quads in own memory,
-  far-to-near radix sort by real distance, 36-byte vertex; `FxAtlas`: 1024×2304 sheet (baked/old procedural fireball
+  far-to-near radix sort by real distance, 40-byte vertex; `FxAtlas`: 1024×2304 sheet (baked/old procedural fireball
   frames, baked billow) with mipmaps (premultiplied alpha); `SceneDepth`: world distance behind pixel (Minecraft/DH
   depth, own R32F texture) for soft edges; shaders `fx`, `fx_depth`; DH depth `render/DhDepth` (API 7.2: texture,
   projection from `DhApiBeforeRenderEvent`, depth range/direction; under shaderpack, pack program renders LOD with
