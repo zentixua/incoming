@@ -336,7 +336,8 @@ smoke. You see it as fire while its glow outshines the light on its smoke, so by
 night: the bomb's ball is smoke by day 3 s after the blast and still glows at night. A growing cloud keeps its billowing
 clumps the whole time, near and far. The air mixes the cloud from the first second, so it widens and thins as it rises.
 The wind is stronger higher up: the top of the cloud runs ahead of its base, and the cloud leans and stretches downwind
-instead of drifting as one ball.
+instead of drifting as one ball. Once the cloud stops rising, its smoke settles into soft, smooth masses: the crisp
+billows belong to the young rising cloud, while minutes-old smoke drifts as a few large blurred patches.
 
 Turning your head leaves the smoke clumps and ground dust anchored in the world. Their detail changes gradually as
 you approach, and distant clumps keep their own shapes instead of repeating the same outline across a raid.

@@ -40,7 +40,9 @@ class PuffAtlasEdgeGlslTest {
             assertEquals(0.5, inset.call(Map.of("span", 1.0)), 1e-12, "close up - half a texel of a sheet, as before");
             // each sample of a sheet frame with an indent from the edge (billows, fire) is a copy, not half a texel of the sheet
             assertFalse(source.contains("0.5 / vec2(textureSize(Sampler0"), "the indentation of half a texel of the sheet remains");
-            assertEquals(2, source.split("frameInset\\(sqrt").length - 1, "sixFrames and fireFrames take frameInset");
+            // fireFrames insets by its own step, sixPlaces by the copy it actually reads (settled smoke reads coarser ones)
+            assertEquals(1, source.split("frameInset\\(sqrt").length - 1, "fireFrames takes frameInset");
+            assertEquals(1, source.split("frameInset\\(exp2\\(lod\\)\\)").length - 1, "sixPlaces takes frameInset of its lod");
         }
     }
 }

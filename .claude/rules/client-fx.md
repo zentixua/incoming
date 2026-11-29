@@ -256,8 +256,7 @@ paths:
   distant light is one (`FarView.exposure` of the layer's frame), or the brightness would jump at 0.8 of the draw distance.
   The jet's sheath (flame and tail) along the axis follows the model's law in places (`Flame.sheath`: ε(x)·B(T(x)), τ ∝ 1/x
   beyond the core, T beyond the flame ∝ 1/x up to the Draper point). The average brightnesses of the parts are the integral
-  of the same law over the side area (`FlameModel.Jet.mean`; previously it was the value at the middle of the part, which at
-  the tail is tens of times lower than the average). The middle of the light (`Flame.middle`) is the center of the flow (at
+  of the same law over the side area (`FlameModel.Jet.mean`). The middle of the light (`Flame.middle`) is the center of the flow (at
   the rocket's booster exit 4 m, not the 15 m middle of the length up to the Draper point: the light on the smoke landed as a
   yellow spot in the tail). The tail's light on the world runs to `Flame.tailEnd` (the same middle of the tail's flow).
   The layer draws the plume after the world (`PlumeRenderer.collect` from `FarRenderer.collect`). At render time the entity
@@ -346,7 +345,7 @@ paths:
   (`fx/smoke/LaunchCloud`: the thermal `Thermal`, dust by the looseness of the ground; the rebuild happens when the heat has
   grown 1.25 times; the baked puffs draw it). The dust near the ground is carried by the wall jet `fx/smoke/WallJet`: the
   share by azimuth per Hasson–Peck, equal shares by the inverse Kepler equation, the entrainment r⁴ ∝ ∫i dt (by the flow's
-  history: I·t − Σ dI·τ; the earlier single kick at the start overstated the carry-off of a long-flow ICBM), up to the place
+  history: I·t − Σ dI·τ), up to the place
   where the wind overtakes it. A dust puff is a segment along the horizontal share of the jet, its middle and spread along and
   across from the moments of the dust of the entrainment (`WallJetTest`). The points of the ribbon at this tick are its own
   (`TrailPoints.cloud`). The ribbon carries only the column of the jet itself between the nozzle and the ground
@@ -1144,7 +1143,7 @@ paths:
   (est.)) uses squared-cosine weights (sum 1; plain cosines would make 45° sunlight √2 brighter). Directions follow
   the actual plane and clump UV axes. Two `UV2` shorts carry the basis instead of constant `FULL_BRIGHT`
   (`PuffGeometry.faceLight/flatLight`); `fx.vsh` restores light and transforms directions at vertices, retaining the
-  36-byte format. No fragment basis derivatives/normalization. Ambient is a hemisphere dome (`fx.fsh` `skyDome`: sky over the upper half, ground reflection `PALL_LAND` under it,
+  40-byte format. No fragment basis derivatives/normalization. Ambient is a hemisphere dome (`fx.fsh` `skyDome`: sky over the upper half, ground reflection `PALL_LAND` under it,
   equal to the six-side mean in uniform light, `SkyDomeGlslTest`); frame fireballs
   (`FxLights`) use the maps and cannot exceed on-screen fire in the same
   to the same extent as for `balls` (illuminance × the sky's light `FxAmbient`: otherwise at night the fire would barely
@@ -1212,10 +1211,12 @@ paths:
   baked puffs never glow, and `fx.vsh` reads `Emit` as glow only outside the puff band) and multiplies only `sixKey·key`
   in `fx.fsh`: never put it in the vertex colour, which also carries the diffuse sky and the fireballs' light. By day
   only (`FxLayer.daySun`); pair integrals between puffs are not used (`CloudSunTest`).
+- Settled smoke (`SmokePuffs.settled`, presentation): share 0→1 from 0.3 of `CloudModel.topSeconds` to the top, in
+  the vertex `Look` byte; `fx.fsh` reads `SIX_BLUR` coarser copies (never finer than copy `SIX_BLUR`), clusters drop `SETTLED_CLUSTER` of extra puffs.
+  Fire, launch clouds, trails: 0. A/B: scenario `smoke-war`.
 - Six-way atlas filtering computes one isotropic LOD from the original perspective UV derivatives and reuses it
-  with `textureLod` for all maps; keep `frameInset` unchanged (`PuffAtlasEdgeGlslTest`). Repeated `textureGrad` on
-  world-oriented planes was the measured GPU cost: the same-VBO far replay changed one FX draw from 1.52 to 0.92 ms,
-  not the whole frame. The atlas uses anisotropy 1; affine UV gradients are not equivalent near the eye.
+  with `textureLod` for all maps (repeated `textureGrad` costs ~0.6 ms per FX draw); keep `frameInset` unchanged
+  (`PuffAtlasEdgeGlslTest`). Anisotropy 1; affine UV gradients differ near the eye.
 - The fireball of an ordinary blast — frames `fx/particle/fireball` (burning from a ready simulation — CC0 “Gasoline
   Explosion” JangaFX EmberGen, `tools/bake_fx/bake.py fireball-vdb`, rendered in Blender: soot absorbs and emits by
   Kirchhoff the brightness of a black body at its own temperature; ⚠ the EmberGen field has no units: the 90th

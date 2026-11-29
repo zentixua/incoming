@@ -146,6 +146,14 @@ public final class SmokeGrid {
         }
 
         /**
+         * How settled its smoke is at this time, 0…1 ({@code SmokePuffs.settled}): 0 — a young buoyant cloud, drawn with
+         * the baked billow's folds; 1 — passive drifting smoke, drawn soft. A source without a rising thermal stays 0.
+         */
+        default double settled(double seconds) {
+            return 0;
+        }
+
+        /**
          * Visible share of clump centered at world height y with radius r above terrain occluding distant source
          * (within render distance world depth clips clump): 1 means open.
          */

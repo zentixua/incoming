@@ -14,7 +14,7 @@ import java.util.Arrays;
 /**
  * Quads for the effects-layer frame: accumulated in reusable off-heap memory, then sorted far to near by their true
  * camera distance and submitted in one draw call. Transparency blends correctly only in this order: a near puff covers
- * a distant one, regardless of which was created later. <p> A vertex is 36 bytes ({@link #FORMAT}): camera-relative
+ * a distant one, regardless of which was created later. <p> A vertex is 40 bytes ({@link #FORMAT}): camera-relative
  * position, atlas coordinates, premultiplied color, terrain softness or source probe ({@link #seenBy}) and near-fold
  * factor ({@code UV1}), world light ({@code UV2}; baked puffs store their lighting basis instead, {@link
  * PuffGeometry#faceLight}), Minecraft fog ({@code Normal.x}), texture mode ({@code Normal.y}: 1 for nearest-texel
@@ -22,7 +22,8 @@ import java.util.Arrays;
  * distant-model atlas tiles, {@link #modelTiles}; ½ for analytic glow, {@link
  * #glowShape}; −¼ for baked puffs with six-way lighting, {@link #sixWay}; ⅝ for blended fire frames, {@link
  * #fireballMix}; 0 for smooth effects-atlas sampling), and particle opacity before texturing or puff-frame blend
- * ({@code Normal.z}, {@link #opacity}), plus emission ({@code Emit}, {@link #emission}).
+ * ({@code Normal.z}, {@link #opacity}), plus emission ({@code Emit}, {@link #emission}) and a baked puff's look
+ * ({@code Look}, {@link #LOOK}).
  */
 public final class FxQuads {
     /**
@@ -31,6 +32,13 @@ public final class FxQuads {
      */
     public static final VertexFormatElement EMIT = VertexFormatElement.register(VertexFormatElement.findNextId(), 0, VertexFormatElement.Type.UBYTE,
             VertexFormatElement.Usage.GENERIC, 1);
+    /**
+     * Look of a baked puff ({@link #sixWay(float, float, float, float)}): x — how settled its smoke is, 0…255 (the shader
+     * blurs its frame by that share, {@code fx.fsh} {@code SIX_BLUR}); y, z, w — reserved, 0. Unnormalized bytes, its own
+     * element under a free number, like {@link #EMIT}; four bytes keep the vertex 4-aligned.
+     */
+    public static final VertexFormatElement LOOK = VertexFormatElement.register(VertexFormatElement.findNextId(), 0, VertexFormatElement.Type.UBYTE,
+            VertexFormatElement.Usage.GENERIC, 4);
     public static final VertexFormat FORMAT = VertexFormat.builder()
             .add("Position", VertexFormatElement.POSITION)
             .add("UV0", VertexFormatElement.UV0)
@@ -39,8 +47,10 @@ public final class FxQuads {
             .add("UV2", VertexFormatElement.UV2)
             .add("Normal", VertexFormatElement.NORMAL)
             .add("Emit", EMIT)
+            .add("Look", LOOK)
             .build();
-    private static final int VERTEX = 36, QUAD = 4 * VERTEX;
+    public static final int VERTEX = 40;
+    private static final int QUAD = 4 * VERTEX;
     /** Softness of the puff's edge at the ground and walls — a fraction of its half-size. */
     public static final float SOFT = 0.5f;
 
@@ -102,7 +112,7 @@ public final class FxQuads {
         this.left = left;
         this.up = up;
         n = 0;
-        nearest = opacity = emit = sixSun = 0;
+        nearest = opacity = emit = sixSun = sixBlur = 0;
         veiling = false;
         probe = 0;
         part = Part.OTHER;
@@ -209,6 +219,15 @@ public final class FxQuads {
      * byte as glow only outside the puff band.
      */
     public void sixWay(float mix, float shade, float sun) {
+        sixWay(mix, shade, sun, 0);
+    }
+
+    /**
+     * The same with how settled the puff's smoke is (0 — a young billow, 1 — old smoke drawn soft:
+     * {@code SmokePuffs.settled}): in the {@code Look} byte, ×255.
+     */
+    public void sixWay(float mix, float shade, float sun, float blur) {
+        sixBlur = mix < 0 ? 0 : (byte) Math.round(Mth.clamp(blur, 0, 1) * 255);
         nearest = (byte) (mix < 0 ? 0 : -13 - Math.round(Mth.clamp(shade / SHADE_MAX, 0, 1) * SHADE_STEPS));
         opacity = mix < 0 ? 0 : (byte) Math.round(Mth.clamp(mix, 0, 1) * 127);
         sixSun = mix < 0 ? 0 : (byte) Math.round(Mth.clamp(sun, 0, SUN_MAX) * SUN_STEP);
@@ -217,7 +236,7 @@ public final class FxQuads {
     /** Steps of the direct-light share per unit in the {@code Emit} byte of a baked puff, and its largest value. */
     public static final float SUN_STEP = 100, SUN_MAX = 2.55f;
 
-    private byte sixSun;
+    private byte sixSun, sixBlur;
 
     /** Greatest degree of the puffs' map shadow (soot — ~1.3) and steps in the byte band −13…−50 ({@code fx.fsh}). */
     public static final float SHADE_MAX = 1.5f;
@@ -332,6 +351,7 @@ public final class FxQuads {
         MemoryUtil.memPutByte(p + 33, nearest);
         MemoryUtil.memPutByte(p + 34, opacity);
         MemoryUtil.memPutByte(p + 35, emit != 0 ? emit : sixSun);
+        MemoryUtil.memPutInt(p + 36, sixBlur & 255);
         if (emit != 0) {
             glows = true;
             emits[n - 1] = true;

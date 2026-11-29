@@ -293,6 +293,12 @@ public final class FarBlasts {
             return model.sigmaH(t) / Math.max(model.sigmaH(0), 1e-6);
         }
 
+        /** The cloud's smoke settles as its thermal stops rising ({@link SmokePuffs#settled}). */
+        @Override
+        public double settled(double seconds) {
+            return SmokePuffs.settled(sourceAge(seconds), model.topSeconds);
+        }
+
         /** Spray — of an explosion on water. */
         @Override
         public boolean sprayClubs() {

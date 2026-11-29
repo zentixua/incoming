@@ -59,7 +59,7 @@ class PuffVertexReviewProbe {
 
     private static void assertBytes(FxQuads quads, int index, int fog, int emissionOrSun) {
         for (int corner = 0; corner < 4; corner++) {
-            long address = quads.address(index) + corner * 36L;
+            long address = quads.address(index) + corner * (long) FxQuads.VERTEX;
             assertEquals(fog, MemoryUtil.memGetByte(address + 32) & 255);
             assertEquals(emissionOrSun, MemoryUtil.memGetByte(address + 35) & 255);
         }

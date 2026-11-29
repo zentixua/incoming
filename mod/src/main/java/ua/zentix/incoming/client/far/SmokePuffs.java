@@ -59,6 +59,18 @@ public final class SmokePuffs {
             puff6Flat(dx, dy, dz, halfA, halfB, soft, angle, sprite, mix, shade, r, g, b, a);
         }
 
+        /** {@link #puff6} of smoke settled by share {@code blur} ({@link SmokePuffs#settled}: 0 — a young billow). */
+        default void puff6(double dx, double dy, double dz, double halfA, double halfB, FxAtlas.Sprite sprite, float mix, float shade, float r, float g,
+                           float b, float a, float sun, float blur) {
+            puff6(dx, dy, dz, halfA, halfB, sprite, mix, shade, r, g, b, a, sun);
+        }
+
+        /** {@link #puff6Flat} of smoke settled by share {@code blur} (as {@link #puff6}). */
+        default void puff6Flat(double dx, double dy, double dz, double halfA, double halfB, double soft, double angle, FxAtlas.Sprite sprite, float mix,
+                               float shade, float r, float g, float b, float a, float sun, float blur) {
+            puff6Flat(dx, dy, dz, halfA, halfB, soft, angle, sprite, mix, shade, r, g, b, a, sun);
+        }
+
         /** Veil of the substance at the eye on screen ({@link Veil}) with world light `light` (packed). */
         void veil(Veil veil, int light);
 
@@ -568,6 +580,31 @@ public final class SmokePuffs {
      * pixels: larger, it blurs), smaller — one puff.
      */
     static final int CLUSTER = 12;
+
+    /**
+     * presentation: share of a cluster's extra puffs a settled cloud gives up ({@link #settled} 1: 12 puffs → 3.75), so
+     * old smoke reads as a few large soft masses, not a stack of identical billows (est.).
+     */
+    static final double SETTLED_CLUSTER = 0.75;
+
+    /**
+     * presentation: how settled a blast cloud's smoke is at age t (s), its thermal reaching the top at {@code top} (s,
+     * {@code CloudModel.topSeconds}): 0 while the buoyant cap rises fast (to 0.3 of the rise), 1 once it stops rising.
+     * The baked billow is a young cap; minutes-old passive smoke is smooth and soft-edged, so settled puffs draw with
+     * their frames blurred ({@code fx.fsh} {@code SIX_BLUR}) and fewer per cluster ({@link #SETTLED_CLUSTER}). The
+     * cloud's matter, size and opacity follow its model unchanged (est. ramp).
+     */
+    private static volatile boolean settledLook = true;
+
+    /** Client scenarios only: false draws settled smoke as young billows, for an A/B frame at one instant. */
+    public static void scenarioSettled(boolean on) {
+        settledLook = on;
+    }
+
+    static double settled(double t, double top) {
+        if (!(top > 0) || !(t > 0)) return 0;
+        return smoothstep(0.3 * top, top, t);
+    }
     static final double CLUSTER_PIXELS = 40;
     /** A cluster's puff — no more than this share of the Gaussian's visible radius. */
     static final double MAX_SHARE = 0.8;
@@ -1273,8 +1310,15 @@ public final class SmokePuffs {
         @Override
         public void puff6(double dx, double dy, double dz, double halfA, double halfB, FxAtlas.Sprite sprite, float mix, float shade, float r,
                           float g, float b, float a, float sun) {
+            puff6(dx, dy, dz, halfA, halfB, sprite, mix, shade, r, g, b, a, sun, 0);
+        }
+
+        @Override
+        public void puff6(double dx, double dy, double dz, double halfA, double halfB, FxAtlas.Sprite sprite, float mix, float shade, float r,
+                          float g, float b, float a, float sun, float blur) {
             int o = next(sprite);
             calls[o + 14] = sun;
+            calls[o + 15] = blur;
             double[] c = calls;
             c[o] = PUFF;
             c[o + 1] = dx;
@@ -1299,8 +1343,15 @@ public final class SmokePuffs {
         @Override
         public void puff6Flat(double dx, double dy, double dz, double halfA, double halfB, double soft, double angle, FxAtlas.Sprite sprite,
                               float mix, float shade, float r, float g, float b, float a, float sun) {
+            puff6Flat(dx, dy, dz, halfA, halfB, soft, angle, sprite, mix, shade, r, g, b, a, sun, 0);
+        }
+
+        @Override
+        public void puff6Flat(double dx, double dy, double dz, double halfA, double halfB, double soft, double angle, FxAtlas.Sprite sprite,
+                              float mix, float shade, float r, float g, float b, float a, float sun, float blur) {
             int o = next(sprite);
             calls[o + 14] = sun;
+            calls[o + 15] = blur;
             double[] c = calls;
             c[o] = FLAT;
             c[o + 1] = dx;
@@ -1372,10 +1423,10 @@ public final class SmokePuffs {
                 int o = k * STRIDE;
                 int kind = (int) c[o];
                 if (kind == PUFF) out.puff6(c[o + 1] + ox, c[o + 2] + oy, c[o + 3] + oz, c[o + 4], c[o + 5], sprites[k], (float) c[o + 6],
-                        (float) c[o + 7], (float) c[o + 8], (float) c[o + 9], (float) c[o + 10], (float) c[o + 11], (float) c[o + 14]);
+                        (float) c[o + 7], (float) c[o + 8], (float) c[o + 9], (float) c[o + 10], (float) c[o + 11], (float) c[o + 14], (float) c[o + 15]);
                 else if (kind == FLAT) out.puff6Flat(c[o + 1] + ox, c[o + 2] + oy, c[o + 3] + oz, c[o + 4], c[o + 5], c[o + 12], c[o + 13],
                         sprites[k], (float) c[o + 6], (float) c[o + 7], (float) c[o + 8], (float) c[o + 9], (float) c[o + 10], (float) c[o + 11],
-                        (float) c[o + 14]);
+                        (float) c[o + 14], (float) c[o + 15]);
                 else {
                     joint[0] = (float) c[o + 16];
                     joint[1] = (float) c[o + 17];
@@ -1438,6 +1489,8 @@ public final class SmokePuffs {
         private SmokeGrid.Source source;
         /** Puff frame by the substance's growth (with a fraction): smoke and spray. */
         private double age, sprayAge;
+        /** How settled the source's smoke is ({@link SmokeGrid.Source#settled}). */
+        private double settled;
         private long seed;
         private boolean glow, sprays;
         private int index;
@@ -1454,6 +1507,7 @@ public final class SmokePuffs {
             double growth = source.puffGrowth(seconds);
             this.age = FxAtlas.puffFrame(growth);
             this.sprayAge = FxAtlas.sprayFrame(growth);
+            this.settled = settledLook ? Math.clamp(source.settled(seconds), 0, 1) : 0;
             this.seed = source.seed();
             this.glow = source.drawsGlow();
             this.sprays = source.sprayClubs(seconds);
@@ -1468,6 +1522,7 @@ public final class SmokePuffs {
                 ctxView = java.util.Arrays.copyOf(ctxView, n);
                 ctxAge = java.util.Arrays.copyOf(ctxAge, n);
                 ctxSprayAge = java.util.Arrays.copyOf(ctxSprayAge, n);
+                ctxSettled = java.util.Arrays.copyOf(ctxSettled, n);
                 ctxSeed = java.util.Arrays.copyOf(ctxSeed, n);
                 ctxSprays = java.util.Arrays.copyOf(ctxSprays, n);
                 ctxVis = java.util.Arrays.copyOf(ctxVis, n);
@@ -1480,6 +1535,7 @@ public final class SmokePuffs {
             ctxView[contexts] = view;
             ctxAge[contexts] = age;
             ctxSprayAge[contexts] = sprayAge;
+            ctxSettled[contexts] = settled;
             ctxSeed[contexts] = seed;
             ctxSprays[contexts] = sprays;
             contexts++;
@@ -1592,7 +1648,7 @@ public final class SmokePuffs {
         private SmokeGrid.Source[] ctxSource = new SmokeGrid.Source[8];
         private Out[] ctxOut = new Out[8];
         private FarView[] ctxView = new FarView[8];
-        private double[] ctxAge = new double[8], ctxSprayAge = new double[8];
+        private double[] ctxAge = new double[8], ctxSprayAge = new double[8], ctxSettled = new double[8];
         private long[] ctxSeed = new long[8];
         private boolean[] ctxSprays = new boolean[8];
         /**
@@ -2676,6 +2732,7 @@ public final class SmokePuffs {
             view = ctxView[c];
             age = ctxAge[c];
             sprayAge = ctxSprayAge[c];
+            settled = ctxSettled[c];
             seed = ctxSeed[c];
             sprays = ctxSprays[c];
             look = LOOKS[(int) held[o + 15]];
@@ -3211,6 +3268,10 @@ public final class SmokePuffs {
             // many times as the Gaussian is larger than the screen in area (the frame's half-diagonal, pixels)
             double screen = view.edge() / Math.max(view.pixel(), 1e-12);
             double most = Math.clamp(Math.min(pixels / CLUSTER_PIXELS, CLUSTER * Math.min(1, screen * screen / (pixels * pixels))), 1, CLUSTER);
+            // settled smoke — fewer, larger puffs ({@link #SETTLED_CLUSTER}), each with its frame blurred: a stack of
+            // small crisp billows is the young cap's look
+            most = 1 + (most - 1) * (1 - SETTLED_CLUSTER * settled);
+            float blur = (float) settled;
             // frame fill budget ({@link #flush}): a cluster — between one puff and the full one
             double many = 1 + (most - 1) * share;
             int count = (int) Math.ceil(many - 1e-9);
@@ -3261,9 +3322,9 @@ public final class SmokePuffs {
                 // ray's path in the layer down to the ground (rw / sin e), not the half-size
                 if (lying > 0) out.puff6Flat(px + ox, py + oy, pz + oz, rh * grow * k, rh * grow * k,
                         Math.min(rh, rw * d / Math.max(Math.abs(py), 1e-3)) * ua.zentix.incoming.client.fx.layer.FxQuads.SOFT, clubAngle(hj), sprite,
-                        (float) (frame - f0), py < 0 ? 0 : (spray ? sprayShade : shade), cr, cg, cb, opticalShare(sub * last, lying), sunlit);
+                        (float) (frame - f0), py < 0 ? 0 : (spray ? sprayShade : shade), cr, cg, cb, opticalShare(sub * last, lying), sunlit, blur);
                 if (lying < 1) out.puff6(px + ox, py + oy, pz + oz, rh * grow * k, rv * grow * k, sprite, (float) (frame - f0), spray ? sprayShade : shade,
-                        cr, cg, cb, opticalShare(sub * last, 1 - lying), sunlit);
+                        cr, cg, cb, opticalShare(sub * last, 1 - lying), sunlit, blur);
             }
             return fill;
         }
