@@ -2080,9 +2080,8 @@ void main() {
     pallLighting(dir);
     // mushrooms on this cell's ray (pallSource reads the carpet field's interval, gFoot*), up to the volume's far boundary: the
     // volume ends there, and each pixel reads it only in front of its own world depth (froxelNear), so the world ends a cell's
-    // matter as it ends a ray's. With "no world" (scene 1e9) mushSetup ends a downward ray at ground zero's ground: no cell
-    // under that height takes the stem, and from lower ground the stem stands over the horizon alone, clear air under it
-    // (tools/mushroom_stem_floor_gl.py)
+    // matter as it ends a ray's; cells in closed air skip the field (mushStep, pallOpenHere). The "no world" bound (scene 1e9)
+    // would end a downward cell at ground zero's ground and leave lower ground clear under the stem (tools/mushroom_stem_floor_gl.py)
     vec2 mm = mushSetup(dir, PallFroxel.z / axis);
     gSunK = -1;
     vec4 farNext = InvViewProj * vec4(((pixel + vec2(0.0, PallFroxel.x)) / PallFroxelFrame.xy) * 2.0 - 1.0, 1.0, 1.0);
