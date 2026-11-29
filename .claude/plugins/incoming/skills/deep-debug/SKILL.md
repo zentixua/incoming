@@ -13,7 +13,7 @@ takes minutes.
 Use it for: server lag, freezes, stutter, FPS drops, graphical artifacts, a bug from Artem's or friends' game, a crash,
 "ruins in the wrong place / at the wrong time", any behavior that does not match expectations.
 Do not use it for: an approved change without a problem. That has its own CI and merge; extra runs are not needed
-(AGENTS.md workflow: no repeated verification).
+(AGENTS.md "How these rules work": checks fit the change).
 
 ## Main rules
 

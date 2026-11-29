@@ -27,6 +27,19 @@ other agents never see it. A changed fact is rewritten in its home in the same P
 gets a test or check (`tools/check_knowledge.py` guards this layout). A checkout behind `origin/main` has outdated
 instructions: work in a worktree from `origin/main`.
 
+## How these rules work: principles first (Artem, 29.11, permanent)
+We work as an experienced modern team does. Knowledge is a few principles from which behaviour follows, the way
+traffic rules follow from a few ideas; a written rule is either a principle or a non-obvious exception or pitfall
+that cannot be derived. Simple and standard beats custom and clever: do as other teams do.
+- **Apply a rule by its reason.** A step is required only where its reason applies to the case. Checks scale with the
+  risk of the change: a small fix gets a small check, a step whose purpose the case does not touch is skipped, and the
+  PR says so in one line. No fixed ritual (full measurement, rehearsal, extra review) is added "to be safe".
+- **Skills and checklists are toolkits:** take what the task needs, not every item.
+- **Artem's remark is a direction:** write the principle it expresses or sharpen an existing one; never turn it into a
+  literal gate for every case. A new mandatory step needs a reason that holds in every case it covers.
+- **A rule that demands a pointless step** for the case, or two rules that disagree: follow the principle, finish the
+  task, and fix the rule in the same PR. Duplicates and rules nobody needs are deleted, not kept.
+
 ## People and communication
 - Author/host: **Artem**, in-game **ZentixUA**.
 - Chat in Russian, briefly and directly.
@@ -51,9 +64,9 @@ instructions: work in a worktree from `origin/main`.
   rewrite of an existing feature, is taken without asking and recorded in the PR. Limits: the concept below, public
   steps by Artem's word.
 - **Public steps** (GitHub release, version bump for a release, Modrinth, CurseForge, YouTube, replies to players)
-  require Artem's explicit instruction. A release candidate reaches him only after we tested every changed look and
-  behavior in game ourselves under his conditions (look skill matrix, his shader pack and quality preset) and
-  found nothing to fault; he approves, he does not test for us.
+  require Artem's explicit instruction. What a release changes we have checked ourselves first, in proportion to the
+  change (his shader pack and preset where the look changed), and found nothing to fault; he approves, he does not
+  test for us.
 - Store pages and the README first screen follow the usual popular-mod layout (`docs/store/listing.md`): banner and
   one line, 2–3 sentence intro, Features with GIFs/screenshots, video, requirements, FAQ, links, license small; no
   step-by-step install, other screenshots in the Gallery.
@@ -136,7 +149,7 @@ defense, `launcher/`, `grid/` blackout, `sound/`, `client/`, `work/` tick budget
   never visibly hurts the picture; presets fit PCs, the highest looks best. Each effect holds a frame-cost
   limit at any strike count; redesign what needs hacks, drop costly unseen detail. Optimize what is visibly
   slow (tick, preparation, memory, saves, frame, network) by measurement unasked: real play, player's pack and
-  shaders, heaviest moment, hitches and 1 % lows. An update is not ready while such a cost remains.
+  shaders, heaviest moment, hitches and 1 % lows. We do not ship a known visible slowdown.
 - **Flight/air defense use our own game model** (Artem, 21.10): plausible/serious, not 1:1 real flight specs, guidance,
   radar or damage models. Shared class laws (inertia/bank, altitude-speed trade, gravity/drag/wind for unpowered,
   `guidance/`); game numbers in `WeaponSpec.Handling`, `Ballistic`, marked “not physical”.
@@ -200,70 +213,54 @@ machine-specific job notes belong outside version control. Agent skills and know
 plugin (`.claude/plugins/incoming/`, listed by `.claude-plugin/marketplace.json`; claude.ai syncs it from `main`;
 Project threads do not read `.claude/skills/` or `.claude/settings.json`).
 
-Agent workflow: task → branch → code → build/tests → PR → CI → one review round → merge. Extra checks only for
-visuals/sound/FPS, since tests cannot judge beauty or lag. First principles throughout: derive from how the thing
-actually works, fix the real cause. **Sustainable pace** (Artem, 20.11): routine delivery, short lead time, no
-queues, little rework; each mission's budget is checked against its measured load (laptop-agents `mission`).
+Task → branch → code → the checks the change needs → PR → CI → one review → merge. Short lead time, little rework.
 - **One owner per task:** the owner implements, validates, handles review and merges; overlapping edits are
   coordinated; unfinished work is handed over with branch/PR, checked commit, measurements, risks and next action.
-  The owner chooses the implementation and records a substantial decision in the PR or a design document;
-  disagreements are settled by code, tests or measurements.
-- **Ready-made first** (Artem, 22.10): search mods/addons/libraries/tools before custom code (Modrinth, CurseForge,
-  GitHub; Fabric via Roxy/Sinytra Connector) and the mod's own systems (a new renderer only with a frame or measurement
-  showing the existing one fails). Custom code: the reason in one PR line. Our ban
-  on vanilla/other-mod mixins concerns our code, not an argument against other mods. A new mod or library that
+  The owner chooses the implementation, records a substantial decision in the PR or a design document, and settles
+  disagreements by code, tests or measurements. First principles: derive from how the thing works, fix the real cause.
+- **Ready-made first** (Artem, 22.10): mods, addons, libraries, tools (Modrinth, CurseForge, GitHub; Fabric via
+  Roxy/Sinytra Connector) and the mod's own systems before custom code; a new renderer only with a frame or
+  measurement showing the existing one fails; custom code gets its reason in one PR line. A new mod or library that
   clearly helps is welcome: try briefly, tell Artem what it gives and costs; a new required pack mod needs his word.
-- **License** (Artem, 22.10): Incoming is GPL-3.0-only; copy code only under compatible licenses (GPL-3.0, MIT, CC0),
+- **License** (Artem, 22.10): Incoming is GPL-3.0-only; copy code only under compatible licenses (GPL-3.0, MIT, CC0);
   from All-Rights-Reserved or closed mods take ideas only.
-- **Plan only large changes:** before coding, a few PR-description lines of what players see/hear and the law
-  (existing mod law, new laws sourced). Small edits directly. A brief gives goal, decisions, references, done numbers,
-  not the implementation. The player outcome stays fixed: fixing evidence stays in, new outcomes go to a follow-up PR.
-- **Validation:** code changes need build and touched-area GameTest (`./gradlew build`; GameTest
-  `./gradlew runGameTestServer -PgametestOnly=…`, on the laptop in `tools/laptop_job.sh`). Numeric claims get unit
-  tests/GameTest; comment/guide promises held by tests. Documentation-only changes use the applicable CI checks, without a game run. Split large work.
-- **Visual/audio:** the `look` skill (scope, traits and mechanism before code; clips judged in motion); the player's
-  eye decides, numbers inform. Look changes iterate in the dev client (look skill); whole-pack takes and the matrix
-  only for the final set. Before/after frames/WAV in PR; where frames render: `client-scenario.md`. Scene bench
-  (100-strike frame cost versus `main`) only for changes that can change frame cost: render/FX code, shaders, particle
-  or draw counts (Artem, 30.10); once, on the final PR head after review; colors, textures, sounds, text, server, tools
-  skip it. Never merge above frame-cost limit or with a bench look flag unanswered in the PR (intended or fixed). No
-  full-pack Iris recording per PR. A new version for Artem's review (frames, clip, animation) first goes beside the
-  one he last saw, same times: what he accepted must still hold by number.
-- **Performance starts with measurement:** GPU time by layer parts (mod markers, bench line, F3), RenderDoc frame
-  (`mod/run/renderdoc/`, Python analysis); edit the numerically identified cause, not a presumed model.
-- **One run answers everything** (Artem, 18.11): before any run that observes the system (test, measurement,
-  reproduction), decide every question it must answer and record everything that could bear on them, so one run is
-  enough to name the cause by number. A guess is not a result; a rerun only to add a forgotten probe is waste. Every
-  run records by default (Artem, 20.11): JFR ring and GC log (`build.gradle`, all runs), spark in hand-run clients,
-  servers and scenarios, mod timing markers, full logs; read them before any rerun.
-  Tooling for the mod: the `deep-debug` skill. **Study before coding** (Artem, 20.11): for a look or performance
-  defect, one such run on our frame and on the reference footage, then the design from those numbers. **No guess-tuning; stuck work stops for a
-  root-cause analysis** (Artem, 20.11): every attempt has a timebox stated at its start in the plan or PR. Three rounds of fixes (tweaks,
-  frame-judge or review rounds) or the timebox without a measured shift toward the goal → stop, find the root cause from
-  the recorded data (deep-debug skill), write it with its number in the PR or the executor's report, then act on it: fix that cause,
-  change the approach, or correct the test or reference. A new approach is one possible outcome, not the automatic one.
-- **One GPU session at a time** (`tools/gpu_lease.sh`, queue in `tools.md`); finish with
-  `tools/sandbox.sh stop`, then `tools/gpu_lease.sh release`.
-- **Independent review** by the other vendor (if unavailable, a fresh session of the same vendor), effort high (Artem,
-  20.11). The reviewer reads the diff and surrounding code, not the PR description or the author's conclusions, and
-  leaves its reproducing probe as a file, which becomes the regression test. Each agent only where it is strong
-  (Artem, 19.11): Codex reviews code (correctness, tests, budgets, concurrency) and plans before large or physics code,
-  never frames, WAV, logos or design; a Claude session judges those. Serious = player-visible wrong behavior, crash,
-  data loss (worlds, inventories, configs), tick/frame budget breach, each with a scenario and a number or probe; rare
-  configurations are minor unless common setups hit them. Reviewers also report hacks, unsourced constants,
-  duplication and stray edits; the author fixes minor findings without another round. At most two rounds (the second
-  checks the first round's fixes and new serious defects in them); a defect class surviving both stops the work for the
-  root-cause analysis above, not a third round. Merge only without an open serious finding: fixed, or recorded in the PR as an explicit
-  limit. Before each release, one Codex audit of the whole `main` diff since the last release.
-- **Effort** (Artem, 19.11), for every agent, task and review: the range is low/medium/high.
-  **medium** by default. **high** for work that needs deep reasoning: diagnosis of an unknown cause, physics
-  laws, rendering, performance, concurrency, and reviews of such changes. **low**: mechanical work (renames,
-  moving text, routine checks, collecting files or logs). Above high only when high demonstrably failed on
-  that task (a missed serious error or a wrong result), stated in the PR or report.
-- **The task owner merges** once every condition but Итог holds (review fixes and probe pushed, any needed
-  bench in and answered): `gh pr ready` and `gh pr merge --auto --squash`; it lands on green Итог (sole required
-  check; if behind `main`, `gh pr update-branch`). No repeat checks by others; CI-missed bugs get tests, not manual
-  steps.
+- **Plan only large changes:** a few PR-description lines of what players see/hear and the law (existing mod law, new
+  laws sourced) before coding; small edits directly. A brief gives goal, decisions, references, done numbers, not the implementation. The player outcome
+  stays fixed; new outcomes go to a follow-up PR. Split large work.
+- **Checks fit the change.** Code: `./gradlew build` and the touched area's GameTest (`-PgametestOnly=…`); numeric
+  claims and comment/guide promises held by tests; documentation only: CI. Look and sound: the `look` skill; the
+  player's eye decides, numbers inform. Look changes iterate in the dev client; whole-pack takes and the matrix only for
+  the final set. Before/after frames or WAV in the PR (where frames render: `client-scenario.md`); a version for
+  Artem's review goes beside the one he last saw, same times: what he accepted still holds by number. Frame cost: the scene bench (100 strikes against `main`)
+  only for a change that can change it (render/FX code, shaders, particle or draw counts; Artem, 30.10), once on the
+  final head; never merge above the frame-cost limit or with a bench look flag unanswered. A release or hotfix runs
+  what its own changes call for, nothing by ritual. Tests cannot judge beauty or lag: those get frames, clips, numbers.
+- **Evidence, not guesses** (Artem, 18.11, 20.11). A look or performance defect is measured before it is fixed (GPU
+  time by layer, RenderDoc, spark, F3; the `deep-debug` skill), and the fix edits the cause the numbers name. A run is
+  planned to answer its questions at once; every run records by default (JFR ring and GC log in all runs, spark in
+  hand-run clients, servers and scenarios, mod timing markers, full logs): read them before any rerun. Each attempt
+  has a timebox stated at its start; when three rounds (tweaks, frame-judge or review rounds) or the timebox
+  bring no measured shift toward the goal, stop, find the root cause from the recorded data, write it with its number
+  in the PR or report, then act on it (fix that cause, change the approach, or correct the test or reference; a new approach is not
+  automatic).
+- **One GPU session at a time** (`tools/gpu_lease.sh`, queue in `tools.md`); finish with `tools/sandbox.sh stop`,
+  then `tools/gpu_lease.sh release`.
+- **Review:** one independent round by a fresh session (the other vendor when available), effort high (20.11). The
+  reviewer reads the diff and surrounding code, not the PR description or the author's conclusions; a serious finding
+  comes with a scenario and a number, and its reproducing probe stays as a file that becomes the regression test.
+  Serious = player-visible wrong behavior, crash, data loss (worlds, inventories, configs), tick/frame budget breach;
+  rare configurations are minor unless common setups hit them. Reviewers also report hacks, unsourced constants,
+  duplication and stray edits; the author fixes minor findings without another round. A second round only checks fixes
+  of serious findings; a defect class surviving it stops the work for the root-cause analysis above. Merge only
+  without an open serious finding (fixed, or recorded in the PR as an explicit limit). A release with a large diff
+  gets one audit of the whole diff since the last release. Each agent where it is strong (Artem, 19.11): Codex reviews
+  code, and plans before large or physics code, never frames, WAV, logos or design; a Claude session judges those.
+- **Effort** (Artem, 19.11): medium by default; high for diagnosis of an unknown cause, physics laws, rendering,
+  performance, concurrency and reviews of such changes; low for mechanical work; above high only when high
+  demonstrably failed on that task, stated in the PR or report.
+- **The task owner merges** once every condition but Итог holds: `gh pr ready` and `gh pr merge --auto --squash`; it
+  lands on green Итог (sole required check; if behind `main`, `gh pr update-branch`). CI-missed bugs get tests, not
+  manual steps.
 - End commits with your own agent's name/address in `Co-Authored-By:`, never another agent's.
 - Community standards versus our tools/replacements: `docs/dev-pipeline.md`.
 
