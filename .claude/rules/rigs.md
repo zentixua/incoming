@@ -8,6 +8,12 @@ paths:
 # Rigs, multiplayer, nested KWin, full-pack client
 
 ## Pitfalls
+- GPU budgets from a full-pack client (pall-parts lines, `dw:log`): frame bursts (`frames:`) slow the frame and the laptop GPU
+  clocks down, so every part reads up to twice its cost in those lines: measure a budget only from lines outside captures and
+  probe switches (held ages, `dw:` toggles). The laptop GPU settles hot and power-limited at about 1750 MHz after minutes of
+  play against about 1870 MHz early in a run (7–8 % slower): judge a budget on the hot clock (`nvidia-smi.csv` in the run's
+  probes), the state real play reaches. The stand's captures log `PallPass#describe` every second (`events.jsonl`): per-part
+  costs per window without a new run.
 - Stress rig (`tools/stress.sh`, `MODS=run/ci-mods` in the cloud): server and three clients on 4 cores and 16 GB — JVM
   memory limits are in `build.gradle` (otherwise the kernel kills a client); `INCOMING_RIG_JVM=artem` uses the server JVM
   setup Artem has (8 GB, generational ZGC; only where memory permits — VPS); the collector is in the “server started”
