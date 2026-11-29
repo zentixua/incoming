@@ -239,7 +239,7 @@ Task → branch → code → the checks the change needs → PR → CI → one r
   time by layer, RenderDoc, spark, F3; the `deep-debug` skill), and the fix edits the cause the numbers name. A run is
   planned to answer its questions at once; every run records by default (JFR ring and GC log in all runs, spark in
   hand-run clients, servers and scenarios, mod timing markers, full logs): read them before any rerun. Each attempt
-  has a timebox stated at its start; when about three rounds (tweaks, frame-judge or review rounds) or the timebox
+  has a timebox stated at its start; when three rounds (tweaks, frame-judge or review rounds) or the timebox
   bring no measured shift toward the goal, stop, find the root cause from the recorded data, write it with its number
   in the PR or report, then act on it (fix that cause, change the approach, or correct the test or reference; a new approach is not
   automatic).
