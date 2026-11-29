@@ -215,12 +215,13 @@ public final class GroundDust {
     /** When skirt reaches its radius, s, and radius in R₀ (Ebersole et al. 1980, DIRTRAN). */
     static final double SKIRT_S = 0.5, SKIRT_R0 = 2;
     /**
-     * Skirt top, m per kg^⅓ TNT: the dust of a surface burst stands 6–7·W^⅓ high, not a decimetre layer: WES TR EL-85-12
-     * (AD-A169267, §77, §89) vertical samplers 14.5 and 18.4 m for 6.8 and 11.3 kg C-4 (9.1 and 15.1 kg TNT: 6.9 and 7.3·W^⅓)
-     * at 6–20 s; Ebersole et al. 1980 ground cloud 30 m high at 0.5 s for 3 × 55 kg (5.5·W^⅓); FM 3-50 (1990) app. G,
-     * 155 mm: skirt 6–10 m (3.2–5.3·W^⅓). 6 is their middle; the layer's σv is top/2.5 as for the wave layer.
+     * Skirt top, m per kg^⅓ TNT: FM 3-50 (1990) app. G, 155 mm (6.6–10.8 kg TNT): skirt 6–10 m (3.2–5.3·W^⅓); Mk-82 drops
+     * (life-report §3 #2, +8…+16 s): a low light band about a tenth of the ~100 m column (≈ 2–3·W^⅓). Higher numbers measure
+     * the skirt with the stem: WES TR EL-85-12 (AD-A169267, §77) dust to 14.5–18.4 m for 9–15 kg TNT at 6–20 s (7·W^⅓),
+     * Ebersole et al. 1980 the whole ground cloud 30 m at 0.5 s for 3 × 55 kg (5.5·W^⅓). 4 is the FM 3-50 middle (est. within
+     * 2–5); the layer's σv is top/2.5 as for the wave layer.
      */
-    static final double SKIRT_TOP = 6;
+    static final double SKIRT_TOP = 4;
 
     private GroundDust(double tntKg, double hobM, double ballM, Ground ground, CloudModel.Air air, double skirtKg) {
         this.air = air;
@@ -1124,7 +1125,9 @@ public final class GroundDust {
      */
     private static double[] edge(double mean, double sh, double own, double v, double front) {
         if (mean + EDGE_SIGMAS * sh > front) {
-            sh = Math.max((front - mean) / EDGE_SIGMAS, Math.min(sh, Math.max(own, v)));
+            // the layer's height does not widen it at the edge: a skirt 4·W^⅓ high (SKIRT_TOP) is a σv of metres at a front still
+            // tens of metres out, and that floor held its billows at the front, running with it through the houses
+            sh = Math.max((front - mean) / EDGE_SIGMAS, Math.min(sh, own));
             mean = Math.max(0, Math.min(mean, front - EDGE_SIGMAS * sh));
             // front still at crater: clumps near center, no wider than front
             if (mean + EDGE_SIGMAS * sh > front) sh = Math.max(front / EDGE_SIGMAS, v);
@@ -1392,7 +1395,9 @@ public final class GroundDust {
                 tr.falling = true;
                 tr.from = tr.level;
                 tr.since = t0 + (u - 0.5 / n) * (t1 - t0);
-                tr.r0 = radius(width(show, tr.since, own), at(sv[show], tr.since));
+                // the clump's drawn size there: held within the front ({@link #edge}) as {@link #emit} draws it
+                double sv0 = at(sv[show], tr.since);
+                tr.r0 = radius(edge(source * stretch(tr.since), width(show, tr.since, own), own, sv0, front(sector, tr.since))[1], sv0);
                 tr.f = buoyancy(airborne(sector, show, tr.since));
             }
             fallTo(tr, below, tau, lee);

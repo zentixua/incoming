@@ -134,7 +134,8 @@ class CloudReturnTest {
             assertTrue(fresh.drawn, "new strike must be shown immediately");
             for (var b : blasts) {
                 if (b.drawn) assertTrue(t - b.sampled <= SmokePreparation.MAX_SAMPLE_AGE);
-                if (b.x == 0 || f >= 14) assertTrue(b.drawn, "visible cloud froze at frame " + f);
+                // a cloud past its visible life (a·W^⅓: Lancet and Grad end within the 250 s) is gone, not frozen
+                if ((b.x == 0 || f >= 14) && b.age(t) < b.model.life) assertTrue(b.drawn, "visible cloud froze at frame " + f);
             }
         }
     }

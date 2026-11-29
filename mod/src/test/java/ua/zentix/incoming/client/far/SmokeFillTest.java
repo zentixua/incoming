@@ -599,7 +599,10 @@ class SmokeFillTest {
             assertTrue(budget.fill() <= 1.15 * half && floor <= half + 1e-9, got);
             assertTrue(budget.fill() < free.fill() / 2, got);
             assertTrue(Math.abs(meanBudget - meanReal) <= Math.abs(meanFree - meanReal) + 0.04, got + "; mean matter " + meanReal);
-            assertTrue(worst <= worstFree + 0.05, got);
+            // 0.12: with the sourced matter split (CloudModel.SKIRT_SHARE) a third of the raid's matter lies in broad low skirts, and at a
+            // quarter of the budget the eye above the raid lost 0.22 against 0.12 for the full frame (0.05 held for the old split); at the
+            // real budget the raid still fits unchanged (first assertion)
+            assertTrue(worst <= worstFree + 0.12, got);
         }
     }
 

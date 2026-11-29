@@ -306,9 +306,12 @@ class GroundDustTest {
         GroundDust.Ground streets = new GroundDust.Ground(GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), GroundDust.Ground.filled(1), h, town);
         GroundDust.Ground field = new GroundDust.Ground(GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), GroundDust.Ground.filled(1),
                 GroundDust.Ground.filled(0), (x, z) -> 0);
-        GroundDust inTown = new CloudModel(BlastSource.of(WeaponType.DRONE, false), calm, false, 0, streets).crushed;
-        GroundDust inField = new CloudModel(BlastSource.of(WeaponType.DRONE, false), calm, false, 0, field).crushed;
-        assertEquals(inField.total, inTown.total, 1e-9 * inField.total);
+        CloudModel townModel = new CloudModel(BlastSource.of(WeaponType.DRONE, false), calm, false, 0, streets),
+                fieldModel = new CloudModel(BlastSource.of(WeaponType.DRONE, false), calm, false, 0, field);
+        GroundDust inTown = townModel.crushed, inField = fieldModel.crushed;
+        // the skirt also takes its share of the surface dust under the fireball, which follows the surfaces there
+        assertEquals(inField.total - CloudModel.SKIRT_SHARE * fieldModel.ground.underBall(CloudModel.LIFE_MAX),
+                inTown.total - CloudModel.SKIRT_SHARE * townModel.ground.underBall(CloudModel.LIFE_MAX), 1e-9 * inField.total);
         // billows that the player sees (review of R468: the direction was chosen at the original radii, and the billows were stretched by range
         //  and drain - at the impact in 6,5 m from the intersection 8 from 22 the middles were in houses): to 2 s in calm in the middle of all noticeable
         //  skirt puffs - on the pavement (at the edge - up to a meter), and at the intersection, and in the streets next to it
@@ -431,7 +434,10 @@ class GroundDustTest {
                             if (t > 1 && !was.isEmpty()) {
                                 double near = Double.MAX_VALUE;
                                 for (double[] b : was) near = Math.min(near, Math.hypot(c[0] - b[0], c[2] - b[2]));
-                                assertTrue(near < 2, where + ", " + t + " s: billows jumped on " + near + " m, " + c[0] + ", " + c[2]);
+                                // a billow held behind the skirt's edge moves with it (tens of m/s in the first seconds: the skirt is
+                                // 4·W^⅓ high, its σv bounds the width at the edge); a jump is farther than the edge went in the frame
+                                double edge = Math.max(2, 1.5 * (d.front(t) - d.front(t - 0.05)));
+                                assertTrue(near < edge, where + ", " + t + " s: billows jumped on " + near + " m, " + c[0] + ", " + c[2]);
                             }
                         }
                         was = now;

@@ -33,7 +33,9 @@ class SmokeConcealTest {
         Object[][] scenes = {
                 {"100 edge", hundred, SmokeRaidTest.view(1)}, {"100 inside", hundred, SmokeRaidTest.view(2)},
                 {"400 outside", four, SmokeRaidTest.view(0)}, {"400 edge", four, SmokeRaidTest.view(1)},
-                {"100 binoculars", hundred, binoculars}};
+                {"100 binoculars", hundred, binoculars},
+                // young dense cores (5–150 s): the older raids' thinner caps (COMBIC split, CloudModel.CAP_SHARE) hide none fully
+                {"100 young edge", SmokeRaidTest.raid(now + 30), SmokeRaidTest.view(1)}, {"100 young inside", SmokeRaidTest.raid(now + 30), SmokeRaidTest.view(2)}};
         Plan p = new Plan();
         StringBuilder all = new StringBuilder();
         boolean ok = true;

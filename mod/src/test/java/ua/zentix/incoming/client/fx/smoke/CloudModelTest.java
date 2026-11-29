@@ -97,7 +97,8 @@ class CloudModelTest {
             var m = new CloudModel(source, CloudModel.Air.STANDARD, false, 0, hard);
             double produced = ua.zentix.incoming.nuclear.model.CraterModel.chargeVolume(source.chargeKg(),
                     ua.zentix.incoming.nuclear.model.CraterModel.Soil.DRY) * CloudModel.SOIL_DENSITY * CloudModel.DUST_LOFTED;
-            assertEquals(produced, m.dust + m.crushed.total, 1e-9 * produced, "hot + cold conserves crushed material");
+            assertEquals(produced + CloudModel.SKIRT_SHARE * m.ground.underBall(CloudModel.LIFE_MAX), m.dust + m.stemDust + m.crushed.total,
+                    1e-9 * produced, "cap + stem + skirt conserve crushed material (and the skirt share of dust under the fireball)");
             assertTrue(m.crushed.total > 0 && m.dust > 0);
             assertEquals(0, m.crushed.underBall(60), "cold dust is not counted a second time in the hot cloud");
             double[] optical = {0}, aloft = {0};
@@ -238,7 +239,12 @@ class CloudModelTest {
     void lifeEndsWhenTheCloudIsThin() {
         for (WeaponType w : new WeaponType[]{WeaponType.ROCKET, WeaponType.LOITER, WeaponType.DRONE, WeaponType.MISSILE}) {
             CloudModel m = model(w, air(Stability.B, 0.9, 0.45, 0.5));
-            if (m.life < CloudModel.LIFE_MAX) assertEquals(CloudModel.SEEN, m.tau(m.life), 1e-3, w.toString());
+            // visible life is a·W^⅓ (CloudModel.LIFE_SOIL, footage and Church); the cloud reaches the threshold by thinning, not a cut
+            assertEquals(CloudModel.LIFE_SOIL * Math.cbrt(w.spec().charge()), m.capLife, 1e-6, w.toString());
+            double end = m.capLife * (1 - 1e-9);
+            assertEquals(CloudModel.SEEN, m.tau(end) * m.fade(end), 1e-4, w + ": shown depth at the end");
+            for (double t = 0.5 * m.capLife; t < m.capLife; t += 0.01 * m.capLife)
+                assertTrue(m.fade(t + 0.01 * m.capLife) > 0.5 * m.fade(t) || m.tau(t) * m.fade(t) < 0.1, w + ": thinning, not a cut at " + t);
             double prev = m.tau(1);
             for (double t = 2; t < m.life; t *= 1.5) {
                 assertTrue(m.tau(t) <= prev + 1e-9, w + " t " + t);
@@ -252,7 +258,7 @@ class CloudModelTest {
     @Test
     void blobsCarryTheMatter() {
         CloudModel m = model(WeaponType.DRONE, CloudModel.Air.STANDARD);
-        for (double t : new double[]{0.2, 3, 30, 300}) {
+        for (double t : new double[]{0.2, 3, 30, 200}) {
             List<double[]> blobs = new ArrayList<>();
             m.blobs(t, (x, y, z, sh, sv, soot, dust, water, k, rise) -> blobs.add(new double[]{y, sh, sv, soot, dust, k}));
             double soot = 0, dust = 0;
@@ -264,7 +270,7 @@ class CloudModelTest {
             }
             assertEquals(m.sootBurnt(t) * m.fade(t), soot, 1e-9, "t " + t);
             // dust is extinction in kg of mixture: crater, wave layer and material stripped beneath the fireball, never more than lofted
-            assertTrue(dust <= m.dust + m.crushed.total + m.ground.total + m.ground.underBall(t) + 1e-9, "t " + t);
+            assertTrue(dust <= m.dust + m.stemDust + m.crushed.total + m.ground.total + m.ground.underBall(t) + 1e-9, "t " + t);
             assertTrue(blobs.get(0)[0] > 0, "cloud above ground");
         }
         // two hot spheres during the fire stage: detonation products (hotter) and fuel
@@ -301,7 +307,7 @@ class CloudModelTest {
             });
             assertEquals(CloudModel.STEM_PIECES, pieces.size(), "stem after " + t + " s");
             double foot = pieces.get(0)[1] + m.hob;
-            assertTrue(foot > 0 && foot <= Math.max(0.35 * m.sigmaH(t), 1) + 1e-9, "stem bottom at its σ above ground: " + foot);
+            assertTrue(foot > 0 && foot <= Math.max(CloudModel.STEM_WIDTH * m.sigmaH(t), 1) + 1e-9, "stem bottom at its σ above ground: " + foot);
             double dust = 0;
             for (int i = 0; i < pieces.size(); i++) {
                 double[] p = pieces.get(i);
@@ -309,7 +315,8 @@ class CloudModelTest {
                 double len = Math.sqrt(Math.pow(p[3] - p[0], 2) + Math.pow(p[4] - p[1], 2) + Math.pow(p[5] - p[2], 2));
                 dust += 0.5 * (p[6] + p[7]) * len;
             }
-            double stem = (m.ground.drawn(t) - m.ground.drawn(m.stemEntered(t))) * m.fade(t);
+            double stem = (m.ground.drawn(t) - m.ground.drawn(m.stemEntered(t)) + (m.stemDust + CloudModel.STEM_SHARE * m.ground.underBall(t))
+                    * ua.zentix.incoming.nuclear.model.DustModel.extinctionAloft(t / Math.max(m.height(t), 1))) * m.fade(t);
             assertEquals(stem, dust, 1e-9 * Math.max(1, stem), "stem dust after " + t + " s");
         }
     }
@@ -490,39 +497,58 @@ class CloudModelTest {
     }
 
     /**
-     * The stem grows from below (BLASTSEQ D09: previously reached the cloud immediately when inflow began): its top
-     * follows the earliest entrained dust, no higher than the cloud bottom; initially below the cloud bottom, reaching it later.
+     * Two stems by what feeds them. A contact burst's crater and under-ball dust (COMBIC's stem subcloud, {@link
+     * CloudModel#STEM_SHARE}) is the rising fireball's trail: the column joins the ground to the cloud bottom from the start
+     * (Mk-82 and Odesa FAB-500 footage: a ground-attached column through +16…+18 s). Wave dust drawn in by inflow alone (a
+     * burst above the ground, no crater) grows from below (BLASTSEQ D09: it previously reached the cloud at once): its top
+     * follows the earliest entrained dust, no higher than the cloud bottom, below it first.
      */
     @Test
     void stemRisesFromTheGround() {
-        CloudModel m = new CloudModel(BlastSource.of(WeaponType.MISSILE, false), air(Stability.D, 3, 0, 0.5));
+        CloudModel contact = new CloudModel(BlastSource.of(WeaponType.MISSILE, false), air(Stability.D, 3, 0, 0.5));
+        assertTrue(contact.stemDust > 0);
+        for (double t = 3; t < 60; t += 0.5) {
+            double top = stemTopOf(contact, t), bottom = contact.height(t) - 1.5 * contact.sigmaV(t) + contact.hob;
+            if (!Double.isNaN(top)) assertEquals(bottom, top, 1e-6, "contact stem reaches the cloud bottom at " + t + " s");
+        }
+        CloudModel m = null;
+        for (double hob : new double[]{10, 12, 15, 20, 25}) {
+            CloudModel c = new CloudModel(BlastSource.of(WeaponType.MISSILE, false), air(Stability.D, 3, 0, 0.5), false, hob);
+            if (c.stemDust == 0 && c.ground.underBall(CloudModel.LIFE_MAX) == 0 && Double.isFinite(c.ground.drawnFrom)) { m = c; break; }
+        }
+        assertTrue(m != null, "a low airburst feeds its stem by inflow alone");
         double from = m.ground.drawnFrom;
-        assertTrue(Double.isFinite(from), "stem inflow begins");
         boolean below = false, reached = false;
         double prevTop = 0;
-        for (double t = from + 0.5; t < 60; t += 0.5) {
-            double[] top = {Double.NaN};
-            m.blobs(t, new CloudModel.Blobs() {
-                @Override
-                public void blob(double x, double y, double z, double sh, double sv, double soot, double dust, double water, double kelvin, double rise) {}
-
-                @Override
-                public void tube(double ax, double ay, double az, double sa, double dustA, double bx, double by, double bz, double sb, double dustB,
-                                 double kelvin, double rise) {
-                    top[0] = by + m.hob;
-                }
-            });
-            if (Double.isNaN(top[0])) continue;
+        for (double t = from + 0.5; t < m.capLife; t += 0.5) {
+            double top = stemTopOf(m, t);
+            if (Double.isNaN(top)) continue;
             double bottom = m.height(t) - 1.5 * m.sigmaV(t) + m.hob;
-            assertTrue(top[0] <= bottom + 1e-9, "stem above cloud bottom at " + t + " s");
-            assertTrue(top[0] <= Math.max(0.35 * m.sigmaH(t), 1) + m.stemTop(t) + 1e-9, "stem above the dust arrival height at " + t + " s");
-            assertTrue(top[0] >= prevTop - 1e-6 || reached, "stem descended at " + t + " s");
-            prevTop = top[0];
-            if (top[0] < bottom - 1) below = true;
-            if (top[0] > bottom - 1e-6) reached = true;
+            assertTrue(top <= bottom + 1e-9, "stem above cloud bottom at " + t + " s");
+            assertTrue(top <= Math.max(CloudModel.STEM_WIDTH * m.sigmaH(t), 1) + m.stemTop(t) + 1e-9, "stem above the dust arrival height at " + t + " s");
+            assertTrue(top >= prevTop - 1e-6 || reached, "stem descended at " + t + " s");
+            prevTop = top;
+            if (top < bottom - 1) below = true;
+            if (top > bottom - 1e-6) reached = true;
         }
+        // an airburst's inflow stem need not catch the cloud before it ends (as for the nuke: NRC 1985, p. 22)
         assertTrue(below, "stem did not grow from below: reached the cloud immediately");
-        assertTrue(reached, "stem never reached the cloud");
+    }
+
+    /** Top of the last stem piece above the ground at age t, m (NaN: no stem shown). */
+    private static double stemTopOf(CloudModel m, double t) {
+        double[] top = {Double.NaN};
+        m.blobs(t, new CloudModel.Blobs() {
+            @Override
+            public void blob(double x, double y, double z, double sh, double sv, double soot, double dust, double water, double kelvin, double rise) {}
+
+            @Override
+            public void tube(double ax, double ay, double az, double sa, double dustA, double bx, double by, double bz, double sb, double dustB,
+                             double kelvin, double rise) {
+                top[0] = by + m.hob;
+            }
+        });
+        return top[0];
     }
 
     /**

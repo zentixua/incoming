@@ -71,7 +71,8 @@ class R483Round2Test {
                 if (s > raidEnd - 20) {
                     frames++; prepNs += ns; prepMax = Math.max(prepMax, ns);
                     int k = 0;
-                    for (Blast b : blasts) if (sources.contains(b) && !b.drawn && !Double.isNaN(b.lastSampled)) k++;
+                    // a cloud past its visible life (a·W^⅓) has ended, not blinked
+                    for (Blast b : blasts) if (sources.contains(b) && !b.drawn && !Double.isNaN(b.lastSampled) && s - b.born < b.model.life) k++;
                     blinks += k; if (k > 0) blinkFrames++;
                 }
             }
@@ -89,7 +90,7 @@ class R483Round2Test {
                 turnMax = Math.max(turnMax, System.nanoTime() - t0);
                 int missing = 0;
                 for (Blast b : blasts) {
-                    if (!sources.contains(b)) continue;
+                    if (!sources.contains(b) || s - b.born >= b.model.life) continue;
                     if (b.x == 0) assertTrue(b.drawn, "foreground cloud disappeared during a turn");
                     if (b.x > 0 && b.drawn) assertTrue(b.lastSampled >= turnedAt - SmokePreparation.MAX_SAMPLE_AGE,
                             "returned cloud replayed a pre-hide snapshot");

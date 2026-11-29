@@ -331,6 +331,8 @@ public final class CloudModel {
     public final double soot, dust;
     /** Crater dust in the stem ({@link #STEM_SHARE}), kg. */
     final double stemDust;
+    /** Shares of the dust lifted under the fireball in the cap and the stem: {@link #CAP_SHARE}, {@link #STEM_SHARE} at contact, else 1, 0. */
+    private final double ballShare, stemBall;
     /** Visible-life ends of the cloud and of its ground dust, s ({@link #LIFE_SOIL}); infinite for heatless dust. */
     final double capEnd, groundEnd;
     /** Thinning depth ln(τ/SEEN) at those ends ({@link #THINNING}); 0 when the matter is already thinner there. */
@@ -472,10 +474,15 @@ public final class CloudModel {
         ground = new GroundDust(onWater ? 0 : source.chargeKg(), hob, heBall, surface, air);
         // skirt follows surrounding surfaces (heights relative to explosion point, as wave dust); at a server-found face, from
         // explosion point, not coarse distant ground height (unknown surface heights mean exactly at the face)
-        double cold = (contact ? dustKg : 0) + ground.underBall(LIFE_MAX);
+        // the partition is a crater burst's (COMBIC): a fireball off the ground keeps what it lifts beneath it
+        ballShare = contact ? CAP_SHARE : 1;
+        stemBall = contact ? STEM_SHARE : 0;
+        double cold = contact ? dustKg + ground.underBall(LIFE_MAX) : 0;
         crushed = GroundDust.skirt(onWater ? 0 : source.chargeKg(), target.atFace() ? 0 : hob, cold * SKIRT_SHARE, surface, air);
         double w = Math.cbrt(Math.max(0, source.chargeKg()));
-        double a = !contact && !digs(source.chargeKg(), hob) ? LIFE_AIR
+        // an airburst that lofts no ground dust (no crater, no wave or under-ball dust) keeps only its products
+        boolean lofts = dustKg > 0 || ground.total > 0 || ground.underBall(LIFE_MAX) > 0;
+        double a = !lofts ? LIFE_AIR
                 : target.family() == BlastTarget.Family.HARD || target.family() == BlastTarget.Family.SLAB ? LIFE_BUILT : LIFE_SOIL;
         capEnd = w > 0 ? a * w : Double.POSITIVE_INFINITY;
         groundEnd = SKIRT_LIFE * capEnd;
@@ -849,7 +856,7 @@ public final class CloudModel {
      * the fireball that has not settled from the cloud (layer height is its center), plus stem dust reaching its bottom.
      */
     double capDust(double t) {
-        return (dust + CAP_SHARE * ground.underBall(t)) * DustModel.extinctionAloft(t / Math.max(height(t), 1)) + ground.drawn(stemEntered(t));
+        return (dust + ballShare * ground.underBall(t)) * DustModel.extinctionAloft(t / Math.max(height(t), 1)) + ground.drawn(stemEntered(t));
     }
 
     /**
@@ -886,7 +893,7 @@ public final class CloudModel {
     double stemTop(double t) {
         // crater and under-ball dust of the stem (COMBIC's stem subcloud, between skirt and cap from the start) is the
         // rising fireball's trail: the stem reaches the cloud's bottom at once
-        if (stemDust > 0 || ground.underBall(LIFE_MAX) > 0) return t > 0 ? Double.POSITIVE_INFINITY : 0;
+        if (stemDust > 0 || stemBall * ground.underBall(LIFE_MAX) > 0) return t > 0 ? Double.POSITIVE_INFINITY : 0;
         double from = ground.drawnFrom;
         if (!(t > from)) return 0;
         return ua.zentix.incoming.nuclear.model.MushroomModel.STEM_INFLOW * Math.max(0, height(t) - height(from));
@@ -984,7 +991,7 @@ public final class CloudModel {
         // stem: dust entrained from ground layer but not yet delivered to cloud (arrived dust is in cloud); bottom up, no
         // higher than the earliest portion reached ({@link #stemTop})
         double entered = stemEntered(t), stem = Math.max(0, ground.drawn(t) - ground.drawn(entered))
-                + (stemDust + STEM_SHARE * ground.underBall(t)) * DustModel.extinctionAloft(t / Math.max(height(t), 1));
+                + (stemDust + stemBall * ground.underBall(t)) * DustModel.extinctionAloft(t / Math.max(height(t), 1));
         // cloud bottom above ground (airburst ground is hob below explosion point)
         double bottom = cy - 1.5 * sv + hob, ss = Math.max(STEM_WIDTH * sh, 1), h0 = Math.min(ss, 0.5 * bottom), top = Math.min(bottom, h0 + stemTop(t));
         boolean stemShown = bottom > 2 && stem > 0 && top > h0;
