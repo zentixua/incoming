@@ -341,6 +341,7 @@ public final class SmokeGrid {
     public static void reset() {
         SOURCES.clear();
         PREPARATION.reset();
+        HazeSources.reset();
         IN_GRID.clear();
         FRAME.count = 0;
     }
@@ -379,6 +380,7 @@ public final class SmokeGrid {
     public static Frame frame(double eyeX, double eyeY, double eyeZ, double seconds) {
         Frame f = FRAME;
         build(SOURCES, f, eyeX, eyeY, eyeZ, seconds);
+        HazeSources.update(SOURCES, seconds, eyeX, eyeY, eyeZ);
         return f;
     }
 
@@ -399,7 +401,14 @@ public final class SmokeGrid {
 
     public static void quads(double seconds, double x, double y, double z, java.util.function.Predicate<SmokeBounds> visible,
                              SmokePreparation.Draw draw) {
-        PREPARATION.draw(SOURCES, on() ? IN_GRID : java.util.Set.of(), seconds, x, y, z, visible, draw);
+        java.util.Set<Source> skip = on() ? IN_GRID : java.util.Set.of();
+        if (HazeSources.on() && !HazeSources.taken().isEmpty()) {
+            java.util.Set<Source> both = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+            both.addAll(skip);
+            both.addAll(HazeSources.taken());
+            skip = both;
+        }
+        PREPARATION.draw(SOURCES, skip, seconds, x, y, z, visible, draw);
     }
 
     /** Staged frame clumps: {@link #STAGE} numbers per clump; sources in order and their nearest edge. */

@@ -7,4 +7,7 @@ uniform float PallRayDiag;
 #define PALL_DUST_SEEN
 uniform float PallDustSeen;
 
+// closed-form smooth haze of conventional strikes (HazeFrame, HazePass): only the general ray takes it
+#define PALL_HAZE
+
 #moj_import <incoming:fx_pall.glsl>

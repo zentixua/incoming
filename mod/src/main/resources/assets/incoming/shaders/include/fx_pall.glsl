@@ -859,8 +859,24 @@ void passMatter(float t, vec3 l, float tr, inout vec3 light, inout float transmi
     transmit *= tr;
 }
 
+#ifdef PALL_HAZE
+// Smooth haze (closed-form Gaussians, client/fx/smoke/HazeFrame, HazeRay): this ray's whole haze as one pass (hazeSetup):
+// light (rgb, through the haze itself) and transmittance, laid at its opacity-weighted depth
+const int HAZE_PER_TILE = 16;
+// edge of a clump's depth distribution, in its spreads (HazeRay.EDGE)
+const float HAZE_EDGE = 0.75;
+vec4 gHaze = vec4(0.0, 0.0, 0.0, 1.0);
+float gHazeAt = 1e9;
+#endif
+
 // whirls and Wilson crossings entered before t add to ray light (each time)
 void passesBefore(float t, inout vec3 light, inout float transmit, inout float haze) {
+#ifdef PALL_HAZE
+    if (gHazeAt <= t) {
+        passMatter(gHazeAt, gHaze.rgb, gHaze.a, light, transmit, haze);
+        gHazeAt = 1e9;
+    }
+#endif
     for (int k = 0; k < 4; k++) {
         if (gWhirlIn[k] <= t) {
             passMatter(gWhirlIn[k], gWhirlLight[k].rgb, gWhirlLight[k].a, light, transmit, haze);
@@ -1499,6 +1515,27 @@ float smokeClumps(vec3 p, vec3 v, float cone) {
     return sum;
 }
 
+// Light of smoke matter (albedo ω' w, asymmetry g') per unit extinction before albedo, from its optical depths toward the sun, away
+// from it, up and down: Eddington two streams along the sun and vertically (sky above, ground below) and the direct sun beam with
+// Henyey–Greenstein phase. One function for the grid's march (smokeStep) and the closed-form haze (hazeSetup)
+vec3 smokeLit(vec3 w, float g, float toSun, float away, float up, float down) {
+    vec3 light = vec3(0.0);
+    if (PallSun.w > 0.0) {
+        float cs = g * dot(-gDir, gSun);
+        light += vec3(pallDiffuse(w.r, g, toSun, toSun + away, 0.0, 1.0, PallSunLight.r, 1.0, 0.0, 0.0, 0.0, cs),
+                pallDiffuse(w.g, g, toSun, toSun + away, 0.0, 1.0, PallSunLight.g, 1.0, 0.0, 0.0, 0.0, cs),
+                pallDiffuse(w.b, g, toSun, toSun + away, 0.0, 1.0, PallSunLight.b, 1.0, 0.0, 0.0, 0.0, cs));
+        light += PallSunLight * (0.25 * hg(g, gC) * exp(-toSun));
+    }
+    vec3 land = PallSunLight * (PALL_LAND * max(PallSun.y, 0.0));
+    float cv = g * gMv;
+    vec3 sky = PallSkyLight, bottom = land * exp(-min((up + down) / gMuS, 30.0));
+    vec3 vertical = vec3(pallDiffuse(w.r, g, up, up + down, PALL_LAND, 1.0, 0.0, 1.0, 0.0, sky.r, bottom.r, cv),
+            pallDiffuse(w.g, g, up, up + down, PALL_LAND, 1.0, 0.0, 1.0, 0.0, sky.g, bottom.g, cv),
+            pallDiffuse(w.b, g, up, up + down, PALL_LAND, 1.0, 0.0, 1.0, 0.0, sky.b, bottom.b, cv));
+    return light + max(vertical, vec3(0.0));
+}
+
 // Smoke step at ray t: extinction (w), light per path unit (rgb), source function × extinction. Material is grid soot,
 // dust, droplets (albedo/asymmetry weighted by extinction), noisy billows; light as mushroom body (mushAt): Eddington
 // two streams along sun (mean grid depths toward/away sun, four samples), vertically (sky above, ground below), direct
@@ -1535,23 +1572,12 @@ vec4 smokeStep(float t, float cone, out float gap, out float cell) {
     float self = st * h;
     float up = self + smokeSigma(p + vec3(0.0, 3.0 * h, 0.0)) * 5.0 * h;
     float down = self + smokeSigma(p - vec3(0.0, 3.0 * h, 0.0)) * 5.0 * h;
-    vec3 light = vec3(0.0);
+    float toSun = 0.0, away = 0.0;
     if (PallSun.w > 0.0) {
-        float toSun = self + smokeSigma(p + gSun * h) * 1.5 * h + smokeSigma(p + gSun * 4.0 * h) * 4.5 * h;
-        float away = self + smokeSigma(p - gSun * 3.0 * h) * 5.0 * h;
-        float cs = g * dot(-gDir, gSun);
-        light += vec3(pallDiffuse(w.r, g, toSun, toSun + away, 0.0, 1.0, PallSunLight.r, 1.0, 0.0, 0.0, 0.0, cs),
-                pallDiffuse(w.g, g, toSun, toSun + away, 0.0, 1.0, PallSunLight.g, 1.0, 0.0, 0.0, 0.0, cs),
-                pallDiffuse(w.b, g, toSun, toSun + away, 0.0, 1.0, PallSunLight.b, 1.0, 0.0, 0.0, 0.0, cs));
-        light += PallSunLight * (0.25 * hg(g, gC) * exp(-toSun));
+        toSun = self + smokeSigma(p + gSun * h) * 1.5 * h + smokeSigma(p + gSun * 4.0 * h) * 4.5 * h;
+        away = self + smokeSigma(p - gSun * 3.0 * h) * 5.0 * h;
     }
-    vec3 land = PallSunLight * (PALL_LAND * max(PallSun.y, 0.0));
-    float cv = g * gMv;
-    vec3 sky = PallSkyLight, bottom = land * exp(-min((up + down) / gMuS, 30.0));
-    vec3 vertical = vec3(pallDiffuse(w.r, g, up, up + down, PALL_LAND, 1.0, 0.0, 1.0, 0.0, sky.r, bottom.r, cv),
-            pallDiffuse(w.g, g, up, up + down, PALL_LAND, 1.0, 0.0, 1.0, 0.0, sky.g, bottom.g, cv),
-            pallDiffuse(w.b, g, up, up + down, PALL_LAND, 1.0, 0.0, 1.0, 0.0, sky.b, bottom.b, cv));
-    light += max(vertical, vec3(0.0));
+    vec3 light = smokeLit(w, g, toSun, away, up, down);
     // frame fireballs: Lambertian sphere radius R radiates L·R²/max(d², R²), through smoke at half-path (single scattering;
     // cloud shines from within by its own emission below)
     for (int i = 0; i < 4; i++) {
@@ -1568,6 +1594,90 @@ vec4 smokeStep(float t, float cone, out float gap, out float cell) {
     vec3 bb = kelvin > 600.0 ? mushBlackBody(Sampler7, kelvin) * PallExposure : vec3(0.0);
     return vec4(st * (w * light + (1.0 - w) * bb), st);
 }
+
+#ifdef PALL_HAZE
+// Smooth haze data (HazeFrame.texels, fx/layer/HazePass): RGBA32F, 1024 texels a row, one layer, read through the smoke grid's
+// own sampler while that grid is empty (HazeInfo.x > 0 only then): the ray program already holds 16 samplers, GL's minimum
+// x: clumps in the table (0 — none), y: tiles across, z: tile size in full-frame pixels, w: first row of the tile lists
+uniform vec4 HazeInfo;
+
+vec4 hazeTexel(int i) {
+    return texelFetch(SmokeGrid, ivec3(i % 1024, i / 1024, 0), 0);
+}
+
+// Abramowitz–Stegun 7.1.26 erf (HazeRay.erf, SmokeGrid.erf)
+float hazeErf(float x) {
+    float ax = abs(x);
+    float t = 1.0 / (1.0 + 0.3275911 * ax);
+    float y = 1.0 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * exp(-ax * ax);
+    return sign(x) * y;
+}
+
+// This ray's smooth haze (HazeRay.shade): every clump of the pixel's tile gives its exact optical depth over [near, scene]
+// (erf of the ray's Gaussian in t: mean m, spread s) and its light J from the smoke light law at its depths (smokeLit), reaching
+// the eye by HazeRay.weight (order-free). The sum is one pass (gHaze, gHazeAt): laid into the ray at its opacity-weighted
+// depth, it orders against the march's own matter as a whole (one pass keeps the march's registers: sixteen live passes spilled
+// 380 dwords a lane on AMD's compiler against 200 without them)
+void hazeSetup(vec3 dir, ivec2 full, float near, float scene) {
+    gHaze = vec4(0.0, 0.0, 0.0, 1.0);
+    gHazeAt = 1e9;
+    if (HazeInfo.x < 0.5) return;
+    int size = int(HazeInfo.z + 0.5), across = int(HazeInfo.y + 0.5);
+    int tile = (full.y / size) * across + full.x / size;
+    int base = int(HazeInfo.w + 0.5) * 1024 + tile * 4;
+    // per clump: depth, depth centre, spread, table texel (light is evaluated in the second loop from the texels again: an
+    // array of it went to scratch memory)
+    float tau[HAZE_PER_TILE], m[HAZE_PER_TILE], sd[HAZE_PER_TILE];
+    int ref[HAZE_PER_TILE];
+    int n = 0;
+    for (int q = 0; q < HAZE_PER_TILE / 4; q++) {
+        vec4 ids = hazeTexel(base + q);
+        for (int c = 0; c < 4; c++) {
+            float id = ids[c];
+            if (id < -0.5) continue;
+            int at = int(id + 0.5) * 4;
+            vec4 c0 = hazeTexel(at), c1 = hazeTexel(at + 1);
+            // in the clump's own units (σ = 1): exponent −½(a t² − 2 b t + c); its minimum is the squared distance of the closest
+            // point, taken as that point's offset (c − b²/a in float32 cancels: 3.6·10⁷ for a 0.5 m layer at 3 km)
+            vec3 inv = vec3(1.0 / c0.w, 1.0 / c1.x, 1.0 / c0.w);
+            vec3 u = dir * inv, v = c0.xyz * inv;
+            float a = dot(u, u), mean = dot(u, v) / a, k = sqrt(0.5 * a);
+            vec3 off = v - u * mean;
+            float amp = c1.y * exp(-0.5 * dot(off, off)) * sqrt(3.14159265 / (2.0 * a));
+            float t = amp * max(hazeErf(k * (scene - mean)) - hazeErf(k * (near - mean)), 0.0);
+            if (t < 1e-5) continue;
+            tau[n] = t;
+            m[n] = mean;
+            sd[n] = inversesqrt(a);
+            ref[n] = at;
+            n += 1;
+        }
+    }
+    float total = 0.0, seen = 0.0, at = 0.0;
+    vec3 light = vec3(0.0);
+    for (int i = 0; i < n; i++) {
+        // the others' depth in front of this clump's near and far edges (HAZE_EDGE spreads), grown through it in step with its
+        // own depth (HazeRay.weight)
+        float si = sd[i], lo = 0.0, hi = 0.0;
+        for (int j = 0; j < n; j++) {
+            if (j == i) continue;
+            float sj = 0.70710678 / sd[j];
+            lo += tau[j] * (0.5 + 0.5 * hazeErf((m[i] - HAZE_EDGE * si - m[j]) * sj));
+            hi += tau[j] * (0.5 + 0.5 * hazeErf((m[i] + HAZE_EDGE * si - m[j]) * sj));
+        }
+        float all = tau[i] + max(hi - lo, 0.0);
+        vec4 c1 = hazeTexel(ref[i] + 1), c2 = hazeTexel(ref[i] + 2), c3 = hazeTexel(ref[i] + 3);
+        light += c2.rgb * smokeLit(c2.rgb, c1.z, c3.x, c3.y, c3.z, c3.w) * ((1.0 - exp(-all)) * tau[i] / all * exp(-min(lo, 30.0)));
+        float cover = 1.0 - exp(-tau[i]);
+        seen += cover;
+        at += cover * m[i];
+        total += tau[i];
+    }
+    if (n == 0) return;
+    gHaze = vec4(light, exp(-total));
+    gHazeAt = clamp(at / max(seen, 1e-6), near, scene);
+}
+#endif
 
 #endif
 
@@ -1723,6 +1833,9 @@ void main() {
     t0 = max(t0, nearT);
     vec3 sunDir = PallSun.xyz;
     pallLighting(dir);
+#ifdef PALL_HAZE
+    hazeSetup(dir, full, 0.0, scene);
+#endif
     vec3 whirlFlame = max(gFlame, WHIRL_FIRE_LINEAR);
     vec3 light = vec3(0.0);
     // mushroom emission (mushAt): unchanged (previous path), ball-exposed (film curve), and luminance × curve share

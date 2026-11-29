@@ -25,7 +25,7 @@
     "ua.zentix.incoming.client.fx.layer.PallPass#describe"
   ],
   "once": ["net.irisshaders.iris.Iris#getCurrentPackName", "net.irisshaders.iris.Iris#isPackInUseQuick"],
-  "sites": {"F": [0, 0], "C": [1000, 0], "D": [4000, 0], "L1": [0, 3000], "L2": [0, 6000], "L3": [0, 9000], "N": [0, -20000], "N2": [0, -40000]},
+  "sites": {"F": [0, 0], "C": [1000, 0], "D": [4000, 0], "L1": [0, 3000], "L2": [0, 6000], "L3": [0, 9000], "N": [0, -20000], "N2": [0, -40000], "H": [7000, 0]},
   "launch_view": {"camera": {"toward": [0, -1], "dist": 30, "height": 1.6, "look_height": 1.5}, "target": [2500, 0],
                   "windows": [{"name": "start", "at_s": 0, "s": 15}, {"name": "hang", "at_s": 30, "s": 10}]},
   "nuke_view": {"camera": {"toward": [-1, 0], "dist": 2800, "height": 35, "look_height": 400},
@@ -46,6 +46,8 @@
      "hit": {"camera": "outside", "nth": 10, "window_s": 10, "shots": [0.2, 1, 3, 10]}},
     {"id": "acc", "site": "D", "spread": 80, "impact_window": true, "window_s": 180, "shots": [60, 120, 180],
      "camera": "edge", "waves": {"strikes": 10, "every_s": 20, "count": 9, "launchers": 5}, "bucket_s": 10},
+    {"id": "haze", "site": "H", "total": 100, "spread": 120, "cameras": ["outside", "edge", "inside"], "window_s": 20, "since_last_s": 360,
+     "about": "old smoke: 100 strikes at their own site, windows from 6 min after the last hit, when every cloud's thermal has topped (298 s) and the closed-form haze prototype draws it"},
     {"id": "grad", "site": "L1", "launch": {"weapon": "rocket", "count": 12, "one_command": true}},
     {"id": "missile", "site": "L2", "launch": {"weapon": "missile", "count": 1, "via": true}},
     {"id": "shahed", "site": "L3", "launch": {"weapon": "drone", "count": 5, "via": true}},

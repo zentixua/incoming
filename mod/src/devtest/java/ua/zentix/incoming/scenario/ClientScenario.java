@@ -2032,9 +2032,12 @@ public final class ClientScenario {
     private void planSmoke(String mode) {
         boolean fire = "smoke-fire".equals(mode), mass = "smoke-mass".equals(mode), war = mass || "smoke-war".equals(mode);
         boolean salvo = !"smoke-column".equals(mode) && !fire && !war, withPall = "smoke-salvo-pall".equals(mode);
+        // INCOMING_SMOKE_HAZE=1: the closed-form smooth haze prototype (HazeSources) on a noon raid of 96 hits; frames haze on/off
+        boolean hazeRaid = mass && System.getenv("INCOMING_SMOKE_HAZE") != null;
+        if (hazeRaid) ua.zentix.incoming.client.fx.smoke.HazeSources.enable(true);
         at(40, () -> {
             // smoke above a burning house - at night: the flame shines on the smoke from below
-            cmd(war || fire && !"day".equals(System.getenv("INCOMING_SMOKE_FIRE")) ? "time set 18000" : "time set 6000");
+            cmd(!hazeRaid && (war || fire && !"day".equals(System.getenv("INCOMING_SMOKE_FIRE"))) ? "time set 18000" : "time set 6000");
             cmd("weather clear");
             cmd("gamerule doDaylightCycle false");
             Minecraft.getInstance().options.hideGui = true;
@@ -2076,7 +2079,7 @@ public final class ClientScenario {
         });
         if (mass) {
             // total war: 12 Shaheds and 4 missiles over 600 m every 20 s for three minutes (~150 hits)
-            for (int k = 0; k < 10; k++) {
+            for (int k = 0; k < (hazeRaid ? 6 : 10); k++) {
                 final int when = start + 2 + k * 400;
                 int dx = (k % 3 - 1) * 200, dz = (k / 3 % 3 - 1) * 200;
                 at(when, () -> {
@@ -2101,6 +2104,8 @@ public final class ClientScenario {
                 Incoming.LOG.info("SCENARIO smoke sources {}, pall {}, layer {}, {}", ua.zentix.incoming.client.fx.smoke.SmokeGrid.sources(),
                         ua.zentix.incoming.client.fx.layer.PallPass.describe(), ua.zentix.incoming.client.fx.layer.FxLayer.describeTiming(),
                         ua.zentix.incoming.client.fx.FireSmoke.describe());
+                if (hazeRaid) Incoming.LOG.info("SCENARIO haze {} {}", ua.zentix.incoming.client.fx.smoke.HazeSources.describe(),
+                        ua.zentix.incoming.client.fx.layer.HazePass.describe());
             });
         }
         smokeMode = mode;
@@ -2140,6 +2145,35 @@ public final class ClientScenario {
         if ("smoke-war".equals(smokeMode) || "smoke-mass".equals(smokeMode)) {
             // each frame, then the same instant with settled smoke drawn as a young billow (A/B of SmokePuffs.settled)
             boolean mass = "smoke-mass".equals(smokeMode);
+            if (mass && System.getenv("INCOMING_SMOKE_HAZE") != null) {
+                // E2: the same instant with the settled clouds as closed-form haze and as puffs; then 20 s A/B windows of the pall pass
+                var haze = ua.zentix.incoming.client.fx.smoke.HazeSources.class;
+                for (int s : new int[]{180, 360}) {
+                    // the wind carries the settled clouds hundreds of metres in minutes: face their mass centre a second before
+                    at(b + 20 * s - 20, () -> {
+                        double[] c = ua.zentix.incoming.client.fx.smoke.HazeSources.centre();
+                        Incoming.LOG.info("SCENARIO haze centre {}", c == null ? "none" : java.util.Arrays.toString(c));
+                        if (c != null) cmd(String.format(java.util.Locale.ROOT, "tp @s %.1f %.1f %.1f facing %.1f %.1f %.1f", eye.x, eye.y, eye.z, c[0], c[1], c[2]));
+                    });
+                    shot(b + 20 * s, "haze_raid_" + s + "s");
+                    at(b + 20 * s + 2, () -> ua.zentix.incoming.client.fx.smoke.HazeSources.suspend(true));
+                    shot(b + 20 * s + 12, "haze_raid_" + s + "s_puffs");
+                    at(b + 20 * s + 14, () -> ua.zentix.incoming.client.fx.smoke.HazeSources.suspend(false));
+                }
+                int ab = b + 20 * 362;
+                for (int k = 0; k < 4; k++) {
+                    final boolean off = k % 2 == 0;
+                    at(ab + k * 400, () -> {
+                        ua.zentix.incoming.client.fx.smoke.HazeSources.suspend(off);
+                        Incoming.LOG.info("SCENARIO haze window {}", off ? "off (puffs)" : "on");
+                    });
+                }
+                at(ab + 1600, () -> {
+                    Incoming.LOG.info("SCENARIO done {}", haze.getSimpleName());
+                    Minecraft.getInstance().stop();
+                });
+                return;
+            }
             int[] times = mass ? new int[]{60, 180, 300, 420} : new int[]{20, 90, 180, 300};
             String name = mass ? "smoke_mass_" : "smoke_war_";
             for (int s : times) {

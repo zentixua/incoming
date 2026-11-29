@@ -250,7 +250,7 @@ def build(scenes, only=None):
             # "quiet" after quiet_s) and camera move vary, while smoke changes over tens of seconds (#466: edge frame
             # alternated between 3 s and 35 s after the last explosion)
             steps.append({"do": "since", "salvo": s["id"],
-                          "s": scenes["since_last_s"] + k * (scenes["after_shot_s"] + s["window_s"] + scenes["tp_gap_s"])})
+                          "s": s.get("since_last_s", scenes["since_last_s"]) + k * (scenes["after_shot_s"] + s["window_s"] + scenes["tp_gap_s"])})
             steps.append({"do": "shot", "name": f"{s['id']}_{cam}"})
             steps.append({"do": "wait", "s": scenes["after_shot_s"]})
             steps.append({"do": "window", "name": f"{s['id']}/{cam}", "s": s["window_s"]})

@@ -42,12 +42,16 @@ public final class SmokeFrame {
     @Nullable
     public static PallPass.Frame frame(ClientLevel level, Vec3 eye, float partial, @Nullable PallPass.Frame pall) {
         boolean on = PallPass.available() && SmokePass.available();
-        if (!on || grid == null || grid.empty()) {
+        boolean haze = on && HazeSources.on() && HazeSources.frame().count > 0;
+        if (pall != null) pall.haze = null;
+        if (!on || (grid == null || grid.empty()) && !haze) {
             if (pall != null) pall.smoke = null;
             return pall;
         }
         PallPass.Frame f = pall != null ? pall : NukePall.lightFrame(level, eye, partial);
-        f.smoke = grid;
+        f.smoke = grid == null || grid.empty() ? null : grid;
+        f.haze = haze ? HazeSources.frame() : null;
+        HazeSources.sun(f.sun.x, f.sun.y, f.sun.z);
         float tile = 32;
         double seconds = SmokeGrid.seconds(partial);
         f.smokeNoise.set((float) Math.floorMod((long) Math.floor(eye.x * 1024), (long) tile * 1024) / 1024f,

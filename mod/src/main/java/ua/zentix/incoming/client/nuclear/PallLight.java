@@ -47,6 +47,8 @@ public final class PallLight {
     static final double DUST_G = 0.6, MIST_G = 0.85, SOOT_G = 0.5;
     /** Ground albedo beneath the pall: land (grass, stone, roofs) and water. */
     static final double LAND = 0.2, SEA = 0.06;
+    /** {@link #LAND} for the smooth haze's light ({@code HazeRay.lit}, {@code fx_pall}: {@code PALL_LAND}). */
+    public static final double LAND_ALBEDO = LAND;
     /**
      * Sky light on the pall is this fraction of the linear sky color drawn by Minecraft: at noon (sky 0.48, 0.64, 1 on
      * screen), about a fifth of daylight, like clear-sky diffuse light. Sun supplies the rest up to white
@@ -154,7 +156,7 @@ public final class PallLight {
      * @param top    sky light from above (downward radiance)
      * @param bottom light from below (upward radiance from ground, beyond reflection)
      */
-    static double diffuse(double w, double g, double tau, double tc, double ground, double mu1, double f1, double mu2, double f2,
+    public static double diffuse(double w, double g, double tau, double tc, double ground, double mu1, double f1, double mu2, double f2,
                           double top, double bottom, double c) {
         double q = 1 - w * g;
         double k = k(w, g);

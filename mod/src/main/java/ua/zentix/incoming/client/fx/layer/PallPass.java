@@ -604,6 +604,9 @@ public final class PallPass {
         /** This frame's conventional blast smoke grid ({@code client/fx/smoke}); null — no smoke. */
         @Nullable
         public SmokeGrid.Frame smoke;
+        /** This frame's closed-form smooth haze (prototype, {@code HazeSources}); null — none. */
+        @Nullable
+        public ua.zentix.incoming.client.fx.smoke.HazeFrame haze;
         /**
          * Smoke billow noise ({@code fx_pall}: {@code SmokeNoise}, {@code SmokeWind}) and fireballs lighting smoke
          * ({@code SmokeBalls}, {@code SmokeBallLight}).
@@ -999,8 +1002,9 @@ public final class PallPass {
         SmokePass.begin();
         if (f.smoke != null) SmokePass.fill(f.smoke);
 
+        boolean hazed = !warming && HazePass.prepare(f.haze, VIEW_PROJECTION, w, h, SmokePass.filled());
         ShaderInstance ray = march;
-        if (singleMarch != null && (warming ? submits(singleMarch, true) : f.singleRay(SmokePass.filled()))) ray = singleMarch;
+        if (singleMarch != null && (warming ? submits(singleMarch, true) : f.singleRay(SmokePass.filled() || hazed))) ray = singleMarch;
 
         // 0. mushroom sun shadow map — frame mushroom tiles stacked vertically
         if (shade) {
@@ -1101,6 +1105,7 @@ public final class PallPass {
             if (submits(m, warming)) {
                 OpenAir.bind(m, open, warming);
                 SmokePass.bind(m, f.smoke);
+                if (pass == 3 && m == march) HazePass.bind(m, f.haze);
             }
             if (pass == 2) {
                 // the previous medium volume in place of world distances (the volume knows no world); the point in each cell
