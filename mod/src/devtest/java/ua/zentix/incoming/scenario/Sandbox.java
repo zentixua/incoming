@@ -453,6 +453,16 @@ final class Sandbox {
             ctx.getSource().sendSuccess(() -> Component.literal("blast cloud: off"), false);
             return 1;
         })));
+        // live A/B of the volume cloud and dust (smoke grid): `/smokevol off` leaves only what the shipped look draws
+        e.getDispatcher().register(Commands.literal("smokevol").then(Commands.literal("on").executes(ctx -> {
+            ua.zentix.incoming.client.far.FarBlasts.scenarioVolume(true);
+            ctx.getSource().sendSuccess(() -> Component.literal("volume smoke: on (new strikes)"), false);
+            return 1;
+        })).then(Commands.literal("off").executes(ctx -> {
+            ua.zentix.incoming.client.far.FarBlasts.scenarioVolume(false);
+            ctx.getSource().sendSuccess(() -> Component.literal("volume smoke: off (new strikes)"), false);
+            return 1;
+        })));
     }
 
     /**

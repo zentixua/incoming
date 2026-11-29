@@ -76,7 +76,7 @@ public final class SmokePreparation {
             e.wasSelected = e.selected;
             e.legacy = e.selected = e.bounded = false;
             if (s.ended() || e.dead) { entries.remove(s); it.remove(); continue; }
-            if (inGrid.contains(s)) continue;
+            if (inGrid.contains(s) || s.blurs()) continue;
             e.bounds.clear();
             boolean bounded = s.bounds(seconds, e.bounds);
             e.bounded = bounded;
@@ -165,6 +165,7 @@ public final class SmokePreparation {
         for (var it = sources.iterator(); it.hasNext();) {
             SmokeGrid.Source s = it.next();
             Entry e = entries.get(s);
+            if (e == null) continue;
             if (e.legacy) {
                 if (!s.emit(seconds, draw.sink(s, seconds))) { entries.remove(s); it.remove(); }
             } else if (e.selected && e.hasSample && !e.dead && seconds >= e.sampledAt)
