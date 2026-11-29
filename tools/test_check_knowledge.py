@@ -110,6 +110,16 @@ class GateTest(unittest.TestCase):
         self.assertNotIn("changes only by Artem's word", agents)
         self.assertNotIn("real size/shape", agents)
 
+    def test_principles_first(self):
+        # Artem 29.11: knowledge is principles plus non-obvious exceptions; a step applies only where its reason does,
+        # so no fixed ritual (a full measurement before every release, a matrix for every look tweak) comes back
+        agents = " ".join((ROOT / "AGENTS.md").read_text(encoding="utf-8").split())
+        self.assertIn("## How these rules work: principles first (Artem, 29.11, permanent)", agents)
+        self.assertIn("**Apply a rule by its reason.** A step is required only where its reason applies to the case.", agents)
+        self.assertIn("A release or hotfix runs what its own changes call for, nothing by ritual.", agents)
+        self.assertNotIn("A release candidate reaches him only after", agents)
+        self.assertNotIn("Before each release, one Codex audit", agents)
+
     def test_claude_md_must_import_agents(self):
         self.repo.write("CLAUDE.md", "# rules here\n")
         self.assertTrue(any("CLAUDE.md" in p for p in self.problems()))

@@ -92,7 +92,8 @@ world in the full pack) is the final acceptance set of section 5 and the matrix,
   consecutive full-rate frame strips at the fixed times, the flicker map and the numbers for both sides, the reference
   and the traits, never the author's notes, and rates flicker explicitly. Stills never pass motion. Codex reviews the
   code only.
-- Done means the player's conditions, not the judging scene (the matrix AGENTS.md's release bar points to): clips of
+- Done means the player's conditions, not the judging scene; a new model is shown in all that apply (a small change
+  only in those it touches): clips of
   the smallest and largest yield (or size), over land and over water, several at once, a second view, the whole
   visible life of the effect through any handoff (for the nuke's wall: until its dust is pall, not the first seconds),
   his servers' settings (scale preset, wave speed), and frame cost at his shader pack and quality preset. Each shows
