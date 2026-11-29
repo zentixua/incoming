@@ -1338,11 +1338,15 @@ class Target(unittest.TestCase):
         self.assertNotIn("first", target.scenes_of(t))                       # the first strike's shader compilation is warm-up
 
     def test_a_1_percent_floor_is_derived_from_the_median_floor(self):
-        # A 1 % low floor is the median floor's frame times a measured p99 spread (x1.39 steady, x1.72 at a salvo's
-        # landing; 1.35 allows the floors' rounding), never closer to the median: a floor set from p95 failed a candidate twice as smooth as 3.14.0
+        # A 1 % low floor is a frame-rate floor's frame times the measured p99 spread of that moment (low1_spread:
+        # x1.39 steady, x1.72 at a salvo's landing), never closer to the median; 5 % covers deriving it from the frame
+        # behind the median floor (nuclear rows). A floor set from a p95 failed a candidate twice as smooth as 3.14.0.
         for row in target.load()["rows"]:
             if "fps_p50" in row and "fps_low1" in row:
-                self.assertGreaterEqual(row["fps_p50"] / row["fps_low1"], 1.35, row["scene"] + " " + row["pack"])
+                self.assertIn("low1_spread", row, row["scene"])
+                self.assertLessEqual(row["fps_low1"], row["fps_p50"] / row["low1_spread"] * 1.05, row["scene"] + " " + row["pack"])
+        old = {"fps_p50": 28, "fps_low1": 20, "low1_spread": 1.72}             # the p95-based 100-hit floor
+        self.assertGreater(old["fps_low1"], old["fps_p50"] / old["low1_spread"] * 1.05)
 
 
 class PallOff(unittest.TestCase):
