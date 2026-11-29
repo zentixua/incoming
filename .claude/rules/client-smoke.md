@@ -77,6 +77,7 @@ paths:
 ## Look reference
 - Conventional strike (Artem, 25.10, real strike footage): flash → fireball → debris → a light, see-through dust haze
   over the site that settles soon; a smallish beige dust mushroom; tall black columns only later, from fires.
-- The cap cloud and stem of a conventional blast are not drawn (`FarBlasts.capShown`, Artem 29.11: billboard puffs of
-  hundreds of old clouds became huge jumping flat cards). The source then ends with its ground dust at 60 s; the fireball,
-  curtain, condensation, water and crater fire smoke keep their paths. Dev sandbox `/blastcloud on|off` shows the old look.
+- The cap cloud, stem, ground and crush dust of a conventional blast are not drawn (`FarBlasts.capShown`, Artem 29.11:
+  billboard puffs of hundreds of clouds became a huge opaque layer of jumping flat cards). The source lives only for its
+  curtain, condensation and water; the fireball and crater fire smoke keep their paths. Dev sandbox `/blastcloud on|off`
+  shows the old look.

@@ -333,9 +333,9 @@ shades itself: by day the sun lights the clumps on its side, and the side away f
 smoke shows grey sunlit tops over a near-black core, while white smoke lets the light through and stays bright. When the fuel has
 burnt, the fireball does not switch off: it cools as it mixes with air, from yellow through orange and dark red into
 smoke. You see it as fire while its glow outshines the daylight, so by day it fades sooner than at night: the bomb's ball
-has faded by day 3 s after the blast and still glows at night. The blast draws no rising smoke cloud (see
-[Not physical](not-physical.md)): a light, see-through haze of dust hangs over the site for 40 seconds and fades over
-the next 20, and tall black smoke rises only from what keeps burning.
+has faded by day 3 s after the blast and still glows at night. The blast draws no rising smoke cloud and no
+dust haze (see [Not physical](not-physical.md)): earth thrown by the hit falls back, and tall black smoke rises only from
+what keeps burning.
 
 Turning your head leaves the smoke clumps and ground dust anchored in the world. Their detail changes gradually as
 you approach, and distant clumps keep their own shapes instead of repeating the same outline across a raid.
