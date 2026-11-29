@@ -11,9 +11,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The dust is one field for every camera ({@link PallField#drawnColumn}: the haze level the law's held column, the young textured
  * level its transfer), so the blanket seen from a hill or from above stays opaque while the law's column is thick, and a camera
- * inside the dust sees the same dust. Complaint (29.11, 3.14.1): with the eye a few blocks under the haze level's top the ground
- * below it showed clear (the camera inside took its own lighter column, about 700 m of sight) and the haze stood only above the
- * horizon, while from a few blocks higher the same ground was hidden.
+ * inside the dust sees the same dust: a lighter column of its own would show the ground below an eye a few blocks under the
+ * haze level's top clear, the haze only above the horizon, and the same ground hidden from a few blocks higher.
  */
 class DustOneFieldTest {
     private static final int N = DustWallPass.NODES;
@@ -144,8 +143,8 @@ class DustOneFieldTest {
      * 20 minutes; and the low haze near ground zero, 300 m from 15 kt). The ground straight below it is hidden by the dust between
      * them (the column's share under the eye, the eye's readers' profile, {@code dwColumnAbove}), the dust above it by the rest:
      * both from the one column, at every height. No step as the eye passes the haze level's top: the optical depth below the eye
-     * grows with height and moves by at most its profile's slope, never by a switch of field (the eye 15 blocks over the floor saw
-     * 0.45 of the column's light straight down at one minute where from 28 blocks it saw under 0.01).
+     * grows with height and moves by at most its profile's slope, never by a switch of field (a lighter inside column would pass
+     * 0.45 of the light straight down from 15 blocks over the floor at one minute, under 0.01 from 28).
      */
     @Test
     void theEyeInTheDustSeesTheSameDust() {

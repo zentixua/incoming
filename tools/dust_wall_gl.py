@@ -227,8 +227,8 @@ void main() {
         # PallField.hazeDepth: the law's depth held under the march's exit depth, ln 100
         return tau / (1 + (tau / np.log(100)) ** 8) ** 0.125
 
-    # one field for every camera (complaint 29.11: under the haze level's top the ground below showed clear, from a few
-    # blocks higher it was hidden): straight down through old dust (law τ 3, top 20), the eye walking up from 0.5 to 30
+    # one field for every camera (a lighter column inside would show the ground below clear under the haze level's top and
+    # hide it from a few blocks higher): straight down through old dust (law τ 3, top 20), the eye walking up from 0.5 to 30
     # blocks over the floor; the depth below the eye grows with the eye's height and never drops as it passes the top,
     # and from inside, near the floor, it is a small share of the column, from over the top the column's hold
     def down(h):
@@ -291,6 +291,14 @@ void main() {
         g.glUniform1f(loc(p, "Jitter"), 0.5)
         quad(p)
         return float(-np.log(max(read(1, 1)[0, 0, 3], 1e-30)))
+    # a shore point (water share w, no spray: the table's spray row is 0) never draws denser than land
+    for law in (3.0, 10.0):
+        land = straight(law)
+        for w in (0.25, 0.5, 0.75):
+            g.glUniform1f(loc(p, "Water"), w)
+            shore = straight(law)
+            check(shore <= land * 1.02, f"law τ {law}, a shore point (water {w}) draws {shore:.3f}, at most land's {land:.3f}")
+        g.glUniform1f(loc(p, "Water"), 0)
     for law in (10.0, 15.0):
         hard = straight(law, hard=1.0, paved=0.3)
         check(abs(hard / haze(0.3 * law) - 1) < 0.1,

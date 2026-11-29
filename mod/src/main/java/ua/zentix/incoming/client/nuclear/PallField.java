@@ -266,8 +266,8 @@ public final class PallField {
      * ({@link #lifetimeAge}): the presentation layer top (blocks) and the law's optical depth the transfer reads, then both
      * slopes per age node (the shader's cubic Hermite in the age coordinate: C1, no kink at a node). The spray row
      * ({@link #lifetimeSpray}) follows them, at row 1 + {@link #AGES}. Every camera reads the same table: the dust is one field,
-     * whatever the eye's height (a camera inside the dust took its own lighter column, and the ground under an eye a few
-     * blocks below the haze level's top showed clear while the same ground seen from just above it was hidden).
+     * whatever the eye's height (a column of its own for a camera inside would show the ground under an eye a few blocks
+     * below the haze level's top clear while the same ground seen from just above it is hidden).
      * <p>
      * The top (presentation, not physical): {@code present} × the law's top ({@link DustModel.Column#height}) at the settle age
      * (1 s; the birth, hump and settling are the presentation's), joining the law's rising top over {@link #LIFETIME_JOIN_S}
@@ -401,20 +401,6 @@ public final class PallField {
         if (tau <= 1) return tau;
         double x = tau - 1;
         return 1 + 0.073 * x + (1 - 0.073) * 0.5 * (1 - Math.exp(-x / 0.5));
-    }
-
-    /**
-     * Inverse of {@link #transfer}: Newton from below (the transfer is increasing and concave, so each step stays below the root;
-     * both starts are lower bounds: its slope is at most 1, and it lies under its asymptote), 4 steps to 3e-8 of the drawn depth.
-     */
-    static double inverseTransfer(double drawn) {
-        if (drawn <= 1) return drawn;
-        double x = Math.max(drawn - 1, (drawn - 1 - (1 - 0.073) * 0.5) / 0.073);
-        for (int i = 0; i < 4; i++) {
-            double e = Math.exp(-x / 0.5);
-            x = Math.max(x - (1 + 0.073 * x + (1 - 0.073) * 0.5 * (1 - e) - drawn) / (0.073 + (1 - 0.073) * e), 0);
-        }
-        return 1 + x;
     }
 
     /** {@code dwTextured}: the textured level's share at age (quintic step from 1 at 24 s to 0 at 60 s). */
