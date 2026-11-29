@@ -116,11 +116,44 @@ public final class CloudModel {
      */
     public static final double CLOUD_SHARE = 0.5;
     /**
-     * Destroyed-material fines share leaving with hot cloud gas; the rest forms a ground skirt ({@link GroundDust#skirt}).
-     * Brown et al., “SCM”, ARI-RR-1384 (2004), table 5: η_partition 0.2–0.8, adopted 0.5 (⚠ est.: also
-     * marked uncertain there for lack of data).
+     * Partition of the fine dust the charge itself lofts (destroyed-material fines and surface dust under the fireball) among
+     * the buoyant cap, the stem between cap and ground, and the non-buoyant ground skirt ({@link GroundDust#skirt}): COMBIC
+     * (Hoock et al., ARL-TR-1831, AD-A383001, app. B-2.1, table B-9, dry cohesive soil: small-particle “fireball” 0.00253
+     * and stem 0.00734 of the apparent crater mass; the skirt is 1.875 times their sum) gives cap 0.089, stem 0.259 and
+     * skirt 0.652; the ratio is the same within 0.02 for every COMBIC soil but wet sand (cap 0.063). WES TR EL-85-12
+     * (AD-A169267, §63, §77) measured it: the upper buoyant part is black burn products with little dust, the dust lies
+     * low (14.5–18.4 m for 6.8–11.3 kg C-4 where the visible top is 30 m). Wave dust beyond the fireball is the layer
+     * ({@link GroundDust}), not part of this partition.
      */
-    public static final double CRUSHED_HOT_SHARE = 0.5;
+    public static final double CAP_SHARE = 0.00253 / ((0.00253 + 0.00734) * 2.875),
+            STEM_SHARE = 0.00734 / ((0.00253 + 0.00734) * 2.875), SKIRT_SHARE = 1.875 / 2.875;
+    /**
+     * Stem σ in cap σh: DIRT-I fixed cameras (AD-A076337, 3 × 120 lb TNT): stem width 3 m above ground 47 m beside a cloud
+     * width of 51 m when the clouds merged, widening to 111 m against 79–117 m at 60–70 s; 0.9 is the first ratio.
+     */
+    static final double STEM_WIDTH = 0.9;
+    /**
+     * Visible life of a strike cloud, s per kg^⅓ of TNT (life = a·W^⅓, end at contrast 0.05; review life2-report §5):
+     * a ground burst into soil 75 (Church 1969, 63.5 kg tracked ≥ 5 min: a ≥ 75; Beirut/Gaza skyline end points 56–119), a
+     * building or hard target 85 (Beirut 2 Mar 2026 building strike, 77–94 for both bursts' charge; ⚠ est. between E1 and
+     * Gaza 56–68), an airburst that lofts no crater dust 7 (Stord, 55 kg C-4 on a crane leg, gone at 30 ± 6 s). The cloud's
+     * own dispersion (Briggs spread, settling) still leaves the transverse optical depth at 0.4–1.3 after 10 minutes for
+     * 50–450 kg, so its matter thins by {@link #thinning} to the threshold at this age: measured clouds end by thinning in
+     * place, never by settling or a cut (life2 §0.5).
+     */
+    static final double LIFE_SOIL = 75, LIFE_BUILT = 85, LIFE_AIR = 7;
+    /**
+     * Ground skirt and wave layer life in cloud lives: the low brown skirt at Gaza was gone at 300 s, the black cloud at
+     * 430 s (0.7); DIRT-III (AD-A099742) beam 5 m high 140–150 m downwind cleared at 80–250 s for 2–11 kg shells and charges.
+     * ⚠ In the Beirut building strike the low dust sheet was the last part (E1): one ratio for every target is an estimate.
+     */
+    static final double SKIRT_LIFE = 0.7;
+    /**
+     * Thinning steepness: the measured contrast of ending clouds decays exponentially with an e-fold 0.18–0.24 of the end
+     * age (Gaza 0.28 → 0.04 over 243–443 s, Beirut 1.4 → 0.05 over 285–725 s, life2 §3), so the matter share
+     * exp(−L·(t/T)^n) has slope n·L = 1/0.2 at the end T, where L = ln(τ(T)/{@link #SEEN}) (fit to those two curves).
+     */
+    static final double THINNING = 5;
     /** Destroyed-material ground dust skirt ({@link GroundDust#skirt}), separate from dust deposited on surfaces. */
     public final GroundDust crushed;
     /**
@@ -296,6 +329,12 @@ public final class CloudModel {
     public final double buoyancy;
     /** Soot and crater dust (in cloud), kg. */
     public final double soot, dust;
+    /** Crater dust in the stem ({@link #STEM_SHARE}), kg. */
+    final double stemDust;
+    /** Visible-life ends of the cloud and of its ground dust, s ({@link #LIFE_SOIL}); infinite for heatless dust. */
+    final double capEnd, groundEnd;
+    /** Thinning depth ln(τ/SEEN) at those ends ({@link #THINNING}); 0 when the matter is already thinner there. */
+    private double capThin, groundThin;
     /** Fuel ball: diameter, m, and burn duration, s (0 means no fuel). */
     public final double fuelBall, fuelBallSeconds;
     /** Explosive ball: radius, m, and glow duration, s. */
@@ -324,6 +363,8 @@ public final class CloudModel {
     public final double topZ, topSeconds, topR;
     /** Cloud visibility duration, s. */
     public final double life;
+    /** Visible life of the cap and stem, and of the ground dust (wave layer and skirt), s. */
+    public final double capLife, groundLife;
 
     public CloudModel(BlastSource source, Air air) {
         this(source, air, false);
@@ -395,8 +436,8 @@ public final class CloudModel {
         // contact follows the target (server found packet support; absent that, same height-based digs check), not another height check:
         // coarse distant height would otherwise remove cold dust from a server-confirmed breach (front F review 2)
         boolean contact = !source.underground() && source.chargeKg() > 0 && target.family() != BlastTarget.Family.AIR;
-        double cold = contact ? dustKg * (1 - CRUSHED_HOT_SHARE) : 0;
-        dust = dustKg - cold;
+        dust = contact ? dustKg * CAP_SHARE : dustKg;
+        stemDust = contact ? dustKg * STEM_SHARE : 0;
         soot = source.chargeKg() * source.explosive().freeCarbon() * SOOT_SURVIVES + ballKg * source.fuel().sootYield;
         fuelBall = FuelFireball.diameter(ballKg);
         fuelBallSeconds = FuelFireball.seconds(ballKg);
@@ -431,8 +472,30 @@ public final class CloudModel {
         ground = new GroundDust(onWater ? 0 : source.chargeKg(), hob, heBall, surface, air);
         // skirt follows surrounding surfaces (heights relative to explosion point, as wave dust); at a server-found face, from
         // explosion point, not coarse distant ground height (unknown surface heights mean exactly at the face)
-        crushed = GroundDust.skirt(onWater ? 0 : source.chargeKg(), target.atFace() ? 0 : hob, cold, surface, air);
-        life = Math.max(lifeSeconds(), Math.min(LIFE_MAX, Math.max(ground.life, crushed.life)));
+        double cold = (contact ? dustKg : 0) + ground.underBall(LIFE_MAX);
+        crushed = GroundDust.skirt(onWater ? 0 : source.chargeKg(), target.atFace() ? 0 : hob, cold * SKIRT_SHARE, surface, air);
+        double w = Math.cbrt(Math.max(0, source.chargeKg()));
+        double a = !contact && !digs(source.chargeKg(), hob) ? LIFE_AIR
+                : target.family() == BlastTarget.Family.HARD || target.family() == BlastTarget.Family.SLAB ? LIFE_BUILT : LIFE_SOIL;
+        capEnd = w > 0 ? a * w : Double.POSITIVE_INFINITY;
+        groundEnd = SKIRT_LIFE * capEnd;
+        double own = lifeSeconds(), groundOwn = Math.min(LIFE_MAX, Math.max(ground.life, crushed.life));
+        double capLife = own, groundLife = groundOwn;
+        if (capEnd < own) {
+            capThin = Math.log(tau(capEnd) / SEEN);
+            capLife = capEnd;
+        }
+        if (groundEnd < groundOwn) {
+            double g = Math.max(ground.tau(groundEnd), crushed.tau(groundEnd));
+            if (g > SEEN) {
+                groundThin = Math.log(g / SEEN);
+                groundLife = groundEnd;
+            }
+        }
+        capLife = Math.min(capLife, LIFE_MAX);
+        this.groundLife = groundLife;
+        this.capLife = capLife;
+        life = Math.max(capLife, groundLife);
     }
 
     /**
@@ -786,7 +849,7 @@ public final class CloudModel {
      * the fireball that has not settled from the cloud (layer height is its center), plus stem dust reaching its bottom.
      */
     double capDust(double t) {
-        return (dust + ground.underBall(t)) * DustModel.extinctionAloft(t / Math.max(height(t), 1)) + ground.drawn(stemEntered(t));
+        return (dust + CAP_SHARE * ground.underBall(t)) * DustModel.extinctionAloft(t / Math.max(height(t), 1)) + ground.drawn(stemEntered(t));
     }
 
     /**
@@ -821,6 +884,9 @@ public final class CloudModel {
      * path as {@link #stemEntered}. Previously stem stood full-height to the cloud from first entrainment (BLASTSEQ D09).
      */
     double stemTop(double t) {
+        // crater and under-ball dust of the stem (COMBIC's stem subcloud, between skirt and cap from the start) is the
+        // rising fireball's trail: the stem reaches the cloud's bottom at once
+        if (stemDust > 0 || ground.underBall(LIFE_MAX) > 0) return t > 0 ? Double.POSITIVE_INFINITY : 0;
         double from = ground.drawnFrom;
         if (!(t > from)) return 0;
         return ua.zentix.incoming.nuclear.model.MushroomModel.STEM_INFLOW * Math.max(0, height(t) - height(from));
@@ -845,9 +911,21 @@ public final class CloudModel {
      * so 1; a cloud still dense at {@link #LIFE_MAX} fades smoothly over its final tenth (no jump).
      */
     double fade(double t) {
-        if (t >= life) return 0;
-        if (life < LIFE_MAX) return 1;
-        return Math.min(1, (life - t) / (0.1 * life));
+        if (t >= capLife) return 0;
+        return thin(t, capEnd, capThin) * (capLife < LIFE_MAX ? 1 : Math.min(1, (capLife - t) / (0.1 * capLife)));
+    }
+
+    /** Rendered share of the ground dust (wave layer and skirt) at age t: as {@link #fade}, to {@link #groundLife}. */
+    double groundFade(double t) {
+        if (t >= groundLife) return 0;
+        return thin(t, groundEnd, groundThin) * (groundLife < LIFE_MAX ? 1 : Math.min(1, (groundLife - t) / (0.1 * groundLife)));
+    }
+
+    /** Matter share left by thinning toward the visible end {@code end} with depth {@code depth} ({@link #THINNING}). */
+    static double thin(double t, double end, double depth) {
+        if (depth <= 0 || !(end < Double.POSITIVE_INFINITY) || t <= 0) return 1;
+        double n = Math.max(1, THINNING / depth);
+        return Math.exp(-depth * Math.pow(t / end, n));
     }
 
     /** Young condensation participates in culling too, without generating its shell cells. */
@@ -868,7 +946,7 @@ public final class CloudModel {
                     cz + hand * uz * q * lean, ball + hand * (sh - ball), ball + hand * (SLICE * sv - ball));
         }
         // The stem uses these very same seven cross-sections; no dust mass or terrain is needed for support.
-        double bottom = cy - 1.5 * sv + hob, ss = Math.max(0.35 * sh, 1), h0 = Math.min(ss, 0.5 * bottom);
+        double bottom = cy - 1.5 * sv + hob, ss = Math.max(STEM_WIDTH * sh, 1), h0 = Math.min(ss, 0.5 * bottom);
         double top = Math.min(bottom, h0 + stemTop(t));
         if (bottom > 2 && top > h0) for (int i = 0; i <= STEM_PIECES; i++) {
             double h = h0 + (top - h0) * i / STEM_PIECES, lean = air.wind(h) / air.wind(cy + hob);
@@ -895,13 +973,20 @@ public final class CloudModel {
     public void blobs(double t, Blobs out) {
         if (t < 0 || t >= life) return;
         double fade = fade(t);
+        if (fade <= 0) {
+            double low = groundFade(t);
+            ground.blobs(t, low, (x, y, z, gh, gv, d) -> out.ground(x, y, z, gh, gv, d, T_AIR));
+            crushed.blobs(t, low, (x, y, z, gh, gv, d) -> out.crushed(x, y, z, gh, gv, d, T_AIR));
+            return;
+        }
         double cx = driftX(t), cz = driftZ(t), cy = height(t), sh = sigmaH(t), sv = sigmaV(t);
         double k = kelvin(t), up = rise(t);
         // stem: dust entrained from ground layer but not yet delivered to cloud (arrived dust is in cloud); bottom up, no
         // higher than the earliest portion reached ({@link #stemTop})
-        double entered = stemEntered(t), stem = Math.max(0, ground.drawn(t) - ground.drawn(entered));
+        double entered = stemEntered(t), stem = Math.max(0, ground.drawn(t) - ground.drawn(entered))
+                + (stemDust + STEM_SHARE * ground.underBall(t)) * DustModel.extinctionAloft(t / Math.max(height(t), 1));
         // cloud bottom above ground (airburst ground is hob below explosion point)
-        double bottom = cy - 1.5 * sv + hob, ss = Math.max(0.35 * sh, 1), h0 = Math.min(ss, 0.5 * bottom), top = Math.min(bottom, h0 + stemTop(t));
+        double bottom = cy - 1.5 * sv + hob, ss = Math.max(STEM_WIDTH * sh, 1), h0 = Math.min(ss, 0.5 * bottom), top = Math.min(bottom, h0 + stemTop(t));
         boolean stemShown = bottom > 2 && stem > 0 && top > h0;
         double cloudDust = capDust(t) + (stemShown ? 0 : stem);
         // fire stage: balls shine at their radius and temperature; detonation-product ball (all explosive soot from
@@ -959,8 +1044,10 @@ public final class CloudModel {
             }
         }
         // wave dust layer on surfaces it rose from and where it drained (heights relative to explosion point)
-        ground.blobs(t, fade, (x, y, z, gh, gv, d) -> out.ground(x, y, z, gh, gv, d, inBall(t, x, y, z, T_AIR)));
-        crushed.blobs(t, fade, (x, y, z, gh, gv, d) -> out.crushed(x, y, z, gh, gv, d, inBall(t, x, y, z, T_AIR)));
+        double low = groundFade(t);
+        if (low <= 0) return;
+        ground.blobs(t, low, (x, y, z, gh, gv, d) -> out.ground(x, y, z, gh, gv, d, inBall(t, x, y, z, T_AIR)));
+        crushed.blobs(t, low, (x, y, z, gh, gv, d) -> out.crushed(x, y, z, gh, gv, d, inBall(t, x, y, z, T_AIR)));
     }
 
     /** Explosive soot, kg: free detonation carbon surviving ball afterburning ({@link #SOOT_SURVIVES}). */

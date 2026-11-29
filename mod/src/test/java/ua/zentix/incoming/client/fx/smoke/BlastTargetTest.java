@@ -77,7 +77,7 @@ class BlastTargetTest {
         assertEquals(plain.life, soil.life, 1e-9);
         BlastTarget stone = BlastTarget.of(GroundMaterial.STONE, s.chargeKg(), 0);
         CloudModel concrete = new CloudModel(s, CloudModel.Air.STANDARD, stone, 0, GroundDust.Ground.BARE);
-        assertEquals(stone.dust(s.chargeKg()) * (1 - CloudModel.CRUSHED_HOT_SHARE), concrete.dust, 1e-9, "concrete crushing dust - according to its size, density and fineness");
+        assertEquals(stone.dust(s.chargeKg()) * CloudModel.CAP_SHARE, concrete.dust, 1e-9, "concrete crushing dust - according to its size, density and fineness");
         assertEquals(stone.mass(s.chargeKg()), stone.dust(s.chargeKg()) + stone.ballistic(s.chargeKg()), 1e-9, "dust + emission - destroyed");
     }
 

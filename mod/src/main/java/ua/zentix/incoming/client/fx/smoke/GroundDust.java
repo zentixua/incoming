@@ -202,9 +202,9 @@ public final class GroundDust {
      * Ground dust skirt (base surge): {@code kg} kg destroyed fines carried by explosion gas from breach or
      * crater along surrounding surfaces, rather than a complete layer at impact. Ebersole, Vaglio-Laurin, Dvore, ASL-CR-80-32
      * (1980): after {@value #SKIRT_S} s, skirt spans tens of meters (3×6.8 kg: 44×17 m, 3×55 kg: 54×30 m); radius is
-     * {@value #SKIRT_R0}·R₀, R₀ = 2·W^⅓ m (DIRTRAN approximations there). Ring gets mass by area and rises when
-     * skirt reaches it; afterward follows wave-dust law (wind, settling, draining over edges). ⚠ Est.: skirt top is
-     * R₀ (measurements cover whole cloud including rising part), uniform area distribution.
+     * {@value #SKIRT_R0}·R₀, R₀ = 2·W^⅓ m (DIRTRAN approximations there), top {@link #SKIRT_TOP}·W^⅓. Ring gets mass by area
+     * and rises when skirt reaches it; afterward follows wave-dust law (wind, settling, draining over edges). ⚠ Est.: uniform
+     * area distribution.
      */
     static GroundDust skirt(double tntKg, double hobM, double kg, Ground ground, CloudModel.Air air) {
         // skirt starts at impact: each ring is born at its height, draining over edges (roof, cliff) by layer law
@@ -214,6 +214,13 @@ public final class GroundDust {
 
     /** When skirt reaches its radius, s, and radius in R₀ (Ebersole et al. 1980, DIRTRAN). */
     static final double SKIRT_S = 0.5, SKIRT_R0 = 2;
+    /**
+     * Skirt top, m per kg^⅓ TNT: the dust of a surface burst stands 6–7·W^⅓ high, not a decimetre layer: WES TR EL-85-12
+     * (AD-A169267, §77, §89) vertical samplers 14.5 and 18.4 m for 6.8 and 11.3 kg C-4 (9.1 and 15.1 kg TNT: 6.9 and 7.3·W^⅓)
+     * at 6–20 s; Ebersole et al. 1980 ground cloud 30 m high at 0.5 s for 3 × 55 kg (5.5·W^⅓); FM 3-50 (1990) app. G,
+     * 155 mm: skirt 6–10 m (3.2–5.3·W^⅓). 6 is their middle; the layer's σv is top/2.5 as for the wave layer.
+     */
+    static final double SKIRT_TOP = 6;
 
     private GroundDust(double tntKg, double hobM, double ballM, Ground ground, CloudModel.Air air, double skirtKg) {
         this.air = air;
@@ -289,7 +296,7 @@ public final class GroundDust {
                     // skirt reaches ring at same speed even beyond its edge: front does not jump to ring end beyond edge
                     arrival[k][i] = SKIRT_S * lo / Math.max(skirtR, 1e-9);
                     positive[k][i] = Math.max(SKIRT_S * (Math.min(hi, skirtR) - Math.min(lo, skirtR)) / Math.max(skirtR, 1e-9), 0.05);
-                    first[k][i] = r0;
+                    first[k][i] = SKIRT_TOP * Math.cbrt(Math.max(tntKg, 0));
                     // breach fines are neither ball-entrained nor stem-drawn: do not count twice
                     stem[k][i] = 0;
                     ball[k][i] = false;
