@@ -297,16 +297,18 @@ class ShaderSourceTest {
     /**
      * The mean mushroom depth behind a point (view ray beyond it, away from a high sun) samples four points over kilometers; on a
      * downward path the samples under the ground count nothing and drop under it one by one as the ray tilts, so the light of the
-     * haze below a viewer stepped in rings around the nadir. The path ends where the matter does, just under the ground plane.
+     * haze below a viewer stepped in rings around the nadir. The path's samples end just under the ground plane; the stem's
+     * column under it (its matter has no floor) is taken apart ({@code MushroomStemFloorTest}).
      */
     @Test
     void mushroomDepthPathEndsAtTheGround() throws IOException, URISyntaxException {
         Path include = Path.of(ShaderSourceTest.class.getResource("/assets/incoming/shaders/include").toURI());
         String tau = blankComments(body(Files.readString(include.resolve("fx_pall.glsl")), "float mushTauOf("));
-        assertTrue(tau.contains("if (v.y < 0.0) len = min(len, max((p.y - m.base.y + 0.02 * m.capBot) / -v.y, 1.0));"),
-                "mushTauOf: a downward path must end at the ground plane");
+        assertTrue(tau.contains("float plane = (p.y - m.base.y + 0.02 * m.capBot) / -v.y") && tau.contains("len = min(len, max(plane, 1.0));"),
+                "mushTauOf: a downward path's samples must end at the ground plane");
+        // (the stem's matter itself has no such floor: it stands on the real ground under it, MushroomStemFloorTest)
         String stem = blankComments(body(Files.readString(include.resolve("mushroom.glsl")), "float mushStemSigma("));
-        assertTrue(stem.contains("if (h < -0.02 * capBot) return 0.0;"), "mushTauOf clamp must match the stem's underground cutoff");
+        assertFalse(stem.contains("capBot) return 0.0"), "the stem's matter is cut at no plane under the epicenter's ground");
     }
 
     /** Identical dust at a joint requires one shared light source, not two independent lighting solvers. */

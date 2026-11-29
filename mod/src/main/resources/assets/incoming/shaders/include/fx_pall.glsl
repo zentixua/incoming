@@ -1011,17 +1011,41 @@ void pallStep(float ta, float ds, float grid, inout vec3 light, inout float tran
 // Mean mushroom m depth from eye-relative p along v over len, four samples (MUSH_AT); parts selects cap, stem, skirt,
 // water column
 float mushTauOf(Mush m, vec3 p, vec3 v, float len, vec4 parts) {
-    // stem matter ends just under the epicenter ground plane (mushStemSigma; the dust skirt's analytic lower half reaches deeper
-    // and is not counted beyond it): a downward path is only as long as its way there.
-    // Over the whole len (the view ray's beyond, away from a high sun: kilometers) the samples under the ground count nothing,
-    // and as the ray tilts they drop under it one by one: the light of a point stepped in rings around the nadir (a lighter
-    // disc in the haze below a viewer minutes after the burst, gone once the nearest sample stays above the ground; Zearth 07.11)
-    if (v.y < 0.0) len = min(len, max((p.y - m.base.y + 0.02 * m.capBot) / -v.y, 1.0));
+    // A downward path's four samples end at the plane just under the epicenter's ground: the dust skirt's analytic lower half
+    // reaches deeper and is not counted beyond it. Over the whole len (the view ray's beyond, away from a high sun: kilometers)
+    // samples under that plane would drop out one by one as the ray tilts: the light of a point stepped in rings around the
+    // nadir (a lighter disc in the haze below a viewer minutes after the burst).
+    // The stem's column goes on under that plane down to the real ground (mushStemSigma), upright at its base radius (no drift
+    // under the base, mushLocal): the path's part there is its chord through that column × the column's noise-free extinction
+    // at the chord's middle (its edge share there), continuous as the ray tilts. Samples spread along a kilometres-long path
+    // fall outside a column it crosses for hundreds of blocks. Without it a point under the plane (a valley lower than ground
+    // zero) takes a path of one block, and its light steps against the stem's over the plane: a lighter band under the horizon
+    // from an eye at that height (tools/mushroom_stem_floor_gl.py)
+    // (under the base the stem's is mushMean's only stem term, taken directly: a fifth inlined mushMean grew fx_mush_taus on
+    // AMD's compiler from 55 to 68 KB)
+    float below = 0.0;
+    if (v.y < 0.0) {
+        float plane = (p.y - m.base.y + 0.02 * m.capBot) / -v.y, from = max(plane, 0.0);
+        if (parts.y > 0.0 && m.stemTau > 0.0 && len > from) {
+            vec2 c = p.xz + v.xz * from - m.base.xz;
+            float r = mushStemAt(m, 0.0), a = dot(v.xz, v.xz), b = dot(c, v.xz), cc = dot(c, c) - r * r;
+            vec2 chord = vec2(0.0, cc < 0.0 ? len - from : 0.0);
+            if (a > 1e-8) {
+                float disc = b * b - a * cc, sq = sqrt(max(disc, 0.0));
+                chord = disc > 0.0 ? clamp(vec2(-b - sq, -b + sq) / a, 0.0, len - from) : vec2(0.0);
+            }
+            vec3 q = mushLocal(m, p + v * (from + 0.5 * (chord.x + chord.y)));
+            float rq = mushStemAt(m, q.y), d = mushStemDist(length(q.xz) - rq, q.y, m.stemTop);
+            below = mushStemSigma(q.y, m.capBot, m.stemTau, rq) * mushEdge(d, 0.5 * MUSH_STEM_LOBES * rq) * parts.y
+                    * max(chord.y - chord.x, 0.0);
+        }
+        len = min(len, max(plane, 1.0));
+    }
     float tau = 0.0;
     for (int i = 0; i < 4; i++) {
         tau += dot(mushMean(m, mushLocal(m, p + v * (len * MUSH_AT[i]))), parts) * MUSH_PART[i];
     }
-    return tau * len;
+    return tau * len + below;
 }
 
 float mushTau(Mush m, vec3 p, vec3 v, float len) {
@@ -2043,8 +2067,12 @@ void main() {
         }
     }
     pallLighting(dir);
-    // mushrooms on this cell's ray (pallSource reads the carpet field's interval, gFoot*)
-    vec2 mm = mushSetup(dir, 1e9);
+    // mushrooms on this cell's ray (pallSource reads the carpet field's interval, gFoot*), up to the volume's far boundary: the
+    // volume ends there, and each pixel reads it only in front of its own world depth (froxelNear), so the world ends a cell's
+    // matter as it ends a ray's. With "no world" (scene 1e9) mushSetup ends a downward ray at ground zero's ground: no cell
+    // under that height takes the stem, and from lower ground the stem stands over the horizon alone, clear air under it
+    // (tools/mushroom_stem_floor_gl.py)
+    vec2 mm = mushSetup(dir, PallFroxel.z / axis);
     gSunK = -1;
     vec4 farNext = InvViewProj * vec4(((pixel + vec2(0.0, PallFroxel.x)) / PallFroxelFrame.xy) * 2.0 - 1.0, 1.0, 1.0);
     // the cell's width at distance 1 and its depth: noise detail finer than the cell averages out (pallSource cone)

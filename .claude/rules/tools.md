@@ -103,6 +103,9 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
                                            probes (dust_wall_knot_*_probe.py) beside it, the gap-only split as control. Run by dust_wall_gl.py.
     pall_froxel_sum_gl.py                ← the near volume's sums in two draws (blocks, then cells) against one draw over every
                                            slice in front, random medium on Mesa. Run by dust_wall_gl.py.
+    mushroom_stem_floor_gl.py [checkout] ← the stem's extinction along rays 5° up and 5° down from eyes under ground zero's ground
+                                           (mushLine, mushGap, mushMean as shipped): the same stem both ways at every depth. CI
+                                           “Компилятор AMD”, run by dust_wall_gl.py.
     heat_shimmer_gl.py [--checkout D]    ← fx_heat on llvmpipe with a frame copy of pixel coordinates (output = exact shift):
                                            two frames 1/30 s apart, a still camera; small fires, the 100-strike bench's
                                            crater fires and a firestorm map with no fire near the camera; exit 1 if a pixel
