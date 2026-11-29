@@ -567,7 +567,7 @@ jobs:
       fail-fast: false
       matrix:
         # Pinned compile API and the newer supported runtime; no client/GPU required.
-        version: [ydDRzPcM, jxJ4956L]
+        version: [ydDRzPcM, bUpJmh6Q]
     defaults:
       run:
         working-directory: mod
