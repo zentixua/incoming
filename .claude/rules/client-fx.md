@@ -49,7 +49,7 @@ paths:
   fireball light relight the world behind it, W = (frame − X)/T, never the surface's own light; probes take T; the water
   decal and the half-resolution upsampler key on g (its reduction keeps one frame pixel's pair). Exact compositing:
   `SeeThroughGlslTest`. Readers of the surface's distance use g of the distance texture they already sample: the pall
-  composite is at 16 samplers, GL's minimum (Apple: exactly 16; CI `tools/pall_composite_samplers_gl.py`): the lightmap
+  composite is at 16 samplers, GL's minimum (Apple: exactly 16; CI `tools/shader_samplers_gl.py`): the lightmap
   is the mushroom table's row (`MushroomField.LIGHTMAP_ROW`), the dust's ray-frame read one array (`DwHalfRead`). Limits: smoke between two separate panes takes
   both tints, mushroom extinction at the pane uses its mean field, two coplanar panes mix across half a
   half-resolution pixel, an opaque vanilla particle behind a pane hides the layer at the pane, a vanilla particle drawn
