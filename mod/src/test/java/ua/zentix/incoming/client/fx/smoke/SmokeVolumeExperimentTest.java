@@ -140,9 +140,11 @@ class SmokeVolumeExperimentTest {
                 double ex = 0, ey = 90, ez = 0;
                 int frames = 900, warm = 120;
                 long[] t = new long[frames];
-                long refreshes = 0, maxRefreshNs = 0, staged = 0, table = 0, cellWrites = 0, inGrid = 0, sampleNs = 0;
+                long flips = 0, refreshes = 0, maxRefreshNs = 0, staged = 0, table = 0, cellWrites = 0, inGrid = 0, sampleNs = 0;
                 for (int i = 0; i < frames; i++) {
                     double s = now + i / 60.0;
+                    boolean[] was = new boolean[hazes.size()];
+                    for (int k = 0; k < was.length; k++) was[k] = hazes.get(k).placed;
                     long before = 0, cb = 0;
                     for (Haze h : hazes) { before += h.sampleNanos; cb += h.sampled; }
                     long t0 = System.nanoTime();
@@ -152,6 +154,8 @@ class SmokeVolumeExperimentTest {
                     for (Haze h : hazes) { after += h.sampleNanos; ca += h.sampled; }
                     if (i >= warm) {
                         refreshes += ca - cb;
+                        // a live source switching in or out of the table: its whole cloud appears or vanishes this frame
+                        for (int k = 0; k < was.length; k++) if (was[k] != hazes.get(k).placed && hazes.get(k).born + hazes.get(k).model.life > s) flips++;
                         maxRefreshNs = Math.max(maxRefreshNs, after - before);
                         sampleNs += after - before;
                         table += f.count;
@@ -166,8 +170,8 @@ class SmokeVolumeExperimentTest {
                 int n = m.length;
                 long total = 0;
                 for (long v : m) total += v;
-                r.append(String.format(Locale.ROOT, "  mean frame %.3f ms, refreshes/frame %.1f, refresh ms/frame mean %.3f max %.3f%n", total / 1e6 / n,
-                        (double) refreshes / n, sampleNs / 1e6 / n, maxRefreshNs / 1e6));
+                r.append(String.format(Locale.ROOT, "  mean frame %.3f ms, flips (whole cloud in/out of table) per s %.1f, refreshes/frame %.1f, refresh ms/frame mean %.3f max %.3f%n", total / 1e6 / n,
+                        60.0 * flips / n, (double) refreshes / n, sampleNs / 1e6 / n, maxRefreshNs / 1e6));
                 r.append(String.format(Locale.ROOT, "  %4d strikes r %4.0f m | %6.3f %6.3f %6.3f %6.3f | %4.0f %% | %6d | %5d | %4d | %8d%n", strikes,
                         radius, m[n / 2] / 1e6, m[n * 95 / 100] / 1e6, m[n * 99 / 100] / 1e6, m[n - 1] / 1e6, 100.0 * sampleNs / total,
                         staged / n, table / n, inGrid / n, cellWrites / n));
