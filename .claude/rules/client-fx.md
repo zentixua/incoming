@@ -1212,7 +1212,7 @@ paths:
   in `fx.fsh`: never put it in the vertex colour, which also carries the diffuse sky and the fireballs' light. By day
   only (`FxLayer.daySun`); pair integrals between puffs are not used (`CloudSunTest`).
 - Settled smoke (`SmokePuffs.settled`, presentation): share 0→1 from 0.3 of `CloudModel.topSeconds` to the top, in
-  the vertex `Look` byte; `fx.fsh` reads `SIX_BLUR` coarser copies, clusters drop `SETTLED_CLUSTER` of extra puffs.
+  the vertex `Look` byte; `fx.fsh` reads `SIX_BLUR` coarser copies (never finer than copy `SIX_BLUR`), clusters drop `SETTLED_CLUSTER` of extra puffs.
   Fire, launch clouds, trails: 0. A/B: scenario `smoke-war`.
 - Six-way atlas filtering computes one isotropic LOD from the original perspective UV derivatives and reuses it
   with `textureLod` for all maps (repeated `textureGrad` costs ~0.6 ms per FX draw); keep `frameInset` unchanged

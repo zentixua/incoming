@@ -112,9 +112,11 @@ float skyDome(float sum, float tilt) {
 // Downscaled copies of the sheet (FxAtlas.MIPS)
 const float FRAME_LEVELS = 4.0;
 
-// presentation: settled smoke (sixBlur 1, SmokePuffs.settled) reads its frame this many copies coarser: the baked
-// billow's folds and crisp rim belong to the young buoyant cap, while minutes-old drifting smoke is smooth and
-// soft-edged (est.: 3 copies leave a 128-pixel frame 16 texels across, its outline without its folds)
+// presentation: settled smoke (sixBlur 1, SmokePuffs.settled) reads its frame this many copies coarser, and never a
+// finer copy than this one, however close: the baked billow's folds and crisp rim belong to the young buoyant cap,
+// while minutes-old drifting smoke is smooth and soft-edged (est.: copy 3 leaves a 128-pixel frame 16 texels across,
+// its outline without its folds; a floor is needed because a near puff is magnified, so a relative step alone still
+// reads the full-size frame)
 const float SIX_BLUR = 3.0;
 
 // Inset of the sample from the edge of the puff and fire frames (sixFrames, fireFrames), in sheet texels: half a texel of the coarsest copy the sample reads (level —
@@ -144,9 +146,10 @@ void sixPlaces(vec2 uv, vec2 dx, vec2 dy, float m, out vec2 uv0, out vec2 uv1, o
     // settled smoke reads coarser copies (SIX_BLUR); the inset follows the copy actually read
     float blur = SIX_BLUR * clamp(sixBlur, 0.0, 1.0);
     lod = 0.5 * log2(max(max(dot(gx, gx), dot(gy, gy)), 1e-20)) + blur;
+    if (blur > 0.0) lod = max(lod, blur);
     vec4 v = textureLod(Sampler0, uv + vec2(0.0, 2.0 * FxSix.x), lod);
     vec2 flow = (v.rg / max(v.a, 1e-3) - 0.5) * 2.0 * FxSixLight.x * tile;
-    vec2 edge = frameInset(sqrt(max(dot(gx, gx), dot(gy, gy))) * exp2(blur)) / size;
+    vec2 edge = frameInset(exp2(lod)) / size;
     uv0 = clamp(origin + local - flow * m, origin + edge, origin + tile - edge);
     uv1 = clamp(next + local + flow * (1.0 - m), next + edge, next + tile - edge);
 }

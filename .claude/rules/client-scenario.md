@@ -378,7 +378,7 @@ times and the pall's budget are not frame costs: frame cost belongs to the GPU a
   before viewer, `smoke_salvo_<seconds>s` from first burst through minute; `smoke-salvo-pall` same salvo inside live
   surface-15-kt pall 2.5 km away (worst budget case); `smoke-column` Shahed, viewer flies through cloud after 30 s
   (center from same model, `smoke_column_*`). `smoke-war`: night, 8 Shaheds and 4 cruise missiles spread 120 m,
-  viewer 700 m off, `smoke_war_<s>s` to 5 min, each with `_billow` (same instant, settled smoke off). `smoke-fire`: nighttime Shahed into 15×7×15 wood house 60 blocks before
+  viewer 700 m off, `smoke_war_<s>s` to 5 min, each with `_billow` (same instant, settled smoke off); `smoke-mass`: ~160 hits over 600 m in 3 min, viewer 420 m off, to 7 min. `smoke-fire`: nighttime Shahed into 15×7×15 wood house 60 blocks before
   viewer (house chunks `forceload`, since `fill` in unloaded place does nothing); few ignitions (fewer than 8 blocks
   after 3 s) means scenario places indoor fire (`SCENARIO smoke fire placed…`; our smoke only over crater fuel,
   house fire belongs to world), `smoke_fire_<seconds>s` through 90 s, `smoke_fire_far_*` from ~200 blocks;
