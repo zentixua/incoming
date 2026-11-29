@@ -117,7 +117,7 @@ public final class FarBlasts {
      * by footage ({@code CloudModel.shownLife}: minutes, not the contrast law's 30–60 min that stacked hundreds of clouds into one
      * opaque layer over a raid). Dev sandbox A/B: off draws only the fireball, ejecta curtain, condensation, water and fire plumes.
      */
-    private static volatile boolean capShown = true;
+    private static volatile boolean capShown = false;
     /**
      * presentation, not physical (Artem, 29.11.2026, guide "Not physical"): until a smoke volume draws them, the billboard puffs of
      * the cloud draw {@link #CLOUD_THIN} of its matter once the fireball has cooled, and the ground and crush dust

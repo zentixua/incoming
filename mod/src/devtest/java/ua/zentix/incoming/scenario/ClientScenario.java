@@ -176,6 +176,7 @@ public final class ClientScenario {
         String scenario = System.getProperty("incoming.scenario");
         if (scenario == null) return;
         ua.zentix.incoming.gametest.TestScale.realWaveOnStart();
+        if ("off".equals(System.getProperty("incoming.blastcloud"))) ua.zentix.incoming.client.far.FarBlasts.scenarioCap(false);
         FrameTimes.startIfRequested();
         HitchProbe.startIfRequested();
         // script lines, sandbox and samples write the layer time on the GPU in parts: the sample is always running

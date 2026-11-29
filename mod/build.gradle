@@ -184,6 +184,8 @@ neoForge {
             // commands scenario in the cloud without prod_client.py: steps separated by “;”, as --prop
             // incoming.commands
             if (System.getenv('INCOMING_COMMANDS')) systemProperty 'incoming.commands', System.getenv('INCOMING_COMMANDS')
+            // INCOMING_BLASTCLOUD=off: frames without the conventional blast cloud and dust (FarBlasts.scenarioCap)
+            if (System.getenv('INCOMING_BLASTCLOUD')) systemProperty 'incoming.blastcloud', System.getenv('INCOMING_BLASTCLOUD')
             // client fire measurement in a detailed city: INCOMING_CITY=N@tick (FireCity — N sections with a global
             // palette in the chunk)
             if (System.getenv('INCOMING_CITY')) systemProperty 'incoming.scenario.city', System.getenv('INCOMING_CITY')

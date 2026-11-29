@@ -624,7 +624,7 @@ class CloudModelTest {
         CloudModel.Air wind = new CloudModel.Air(ua.zentix.incoming.util.Stability.STANDARD_N, 5, 0, 0.15, 3, 0.5);
         CloudModel m = new CloudModel(BlastSource.of(WeaponType.MISSILE, false), wind);
         double last = 0;
-        for (double t : new double[]{20, 60, 120, 180}) {
+        for (double t : new double[]{20, 60, 0.5 * m.life, 0.8 * m.life}) {
             assertTrue(t > m.fireSeconds, "after the fire stage");
             java.util.List<double[]> layers = new java.util.ArrayList<>();
             m.blobs(t, (x, y, z, sh, sv, soot, dust, water, kelvin, rise) -> {
@@ -636,7 +636,7 @@ class CloudModelTest {
             assertTrue(lead > last, t + " s: top leads bottom by " + lead + " m (previously " + last + ")");
             last = lead;
         }
-        assertTrue(last > 20, "after 3 minutes, top leads by " + last + " m");
+        assertTrue(last > 20, "late in its seen life, top leads by " + last + " m");
         CloudModel calm = new CloudModel(BlastSource.of(WeaponType.MISSILE, false), CloudModel.Air.STANDARD);
         calm.blobs(120, (x, y, z, sh, sv, soot, dust, water, kelvin, rise) -> {
             if (soot > 0) assertEquals(calm.driftX(120), x, 1e-9, "in calm air, layers stay directly above each other");
