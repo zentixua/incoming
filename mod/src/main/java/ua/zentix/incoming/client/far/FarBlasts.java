@@ -349,12 +349,13 @@ public final class FarBlasts {
         public double age(double seconds) { return sourceAge(seconds); }
 
         @Override
-        public void maintain(double seconds) { model.maintain(sourceAge(seconds)); }
+        public void maintain(double seconds) { if (capShown) model.maintain(sourceAge(seconds)); }
 
         @Override
         public boolean bounds(double seconds, ua.zentix.incoming.client.fx.smoke.SmokeBounds out) {
             double t = sourceAge(seconds);
-            model.bounds(t, level.getMinBuildHeight() - y, level.getMaxBuildHeight() - y, out);
+            // without the cloud only the fireball's stage is drawn: the cloud's later size must not rank or cull this source
+            if (capShown || t < model.fireSeconds) model.bounds(t, level.getMinBuildHeight() - y, level.getMaxBuildHeight() - y, out);
             model.condensationBounds(t, out);
             if (curtain != null) curtain.bounds(t, out);
             if (water != null) water.bounds(t, out, 0, water.depth, 0);
@@ -372,9 +373,13 @@ public final class FarBlasts {
             double t = sourceAge(seconds);
             // without the cloud a source lives only for its curtain, condensation and water: an empty old cloud must not hold a place
             // among the drawn sources
-            double life = capShown ? model.life : Math.max(curtain == null ? 0 : curtain.life, model.condensationSeconds());
+            double life = capShown ? model.life : Math.max(model.fireSeconds, Math.max(curtain == null ? 0 : curtain.life,
+                    model.condensationSeconds()));
             if (t >= Math.max(life, water == null ? 0 : water.mistLife())) return false;
-            if (capShown && t < model.life) {
+            // without the cloud only the fireball's own soot is drawn, thinning as the cooling ball would hand it to the cloud: the
+            // ball's picture fades by the same share as its smoke shows through (`drawsGlow`)
+            double ballSoot = capShown ? 1 : 1 - model.handoff(t);
+            if (capShown ? t < model.life : t < model.fireSeconds) {
                 double growth = puffGrowth(seconds);
                 // the airburst cloud — its own frames (by the cloud's growth, like a smoke cloud); the dust of a crushed target — frames
                 // of its own matter: loose — ejecta, cohesive — crush (by the share of its life)
@@ -388,18 +393,21 @@ public final class FarBlasts {
                     @Override
                     public void blob(double bx, double by, double bz, double sh, double sv, double soot, double dustKg, double water, double kelvin,
                                      double rise) {
+                        if (ballSoot <= 0) return;
                         out.look(cap, capFrame);
-                        out.blob(x + bx, y + by, z + bz, sh, sv, soot, dustKg, water, cr, cg, cb, kelvin, rise);
+                        out.blob(x + bx, y + by, z + bz, sh, sv, soot * ballSoot, dustKg * ballSoot, water, cr, cg, cb, kelvin, rise);
                     }
 
                     @Override
                     public void ground(double bx, double by, double bz, double sh, double sv, double dustKg, double kelvin) {
+                        if (!capShown) return;
                         out.look(SmokeGrid.Look.SMOKE, 0);
                         out.blob(x + bx, y + by, z + bz, sh, sv, 0, dustKg, 0, dustR, dustG, dustB, kelvin, 0);
                     }
 
                     @Override
                     public void crushed(double bx, double by, double bz, double sh, double sv, double dustKg, double kelvin) {
+                        if (!capShown) return;
                         out.look(crush, crushFrame);
                         out.blob(x + bx, y + by, z + bz, sh, sv, 0, dustKg, 0, matterR, matterG, matterB, kelvin, 0);
                     }
@@ -408,6 +416,7 @@ public final class FarBlasts {
                     @Override
                     public void tube(double ax, double ay, double az, double sa, double massA, double bx, double by, double bz, double sb,
                                      double massB, double kelvin, double rise) {
+                        if (!capShown) return;
                         out.tube(x + ax, y + ay, z + az, sa, sa, 0, massA, x + bx, y + by, z + bz, sb, sb, 0, massB, dustR, dustG, dustB, kelvin, rise,
                                 sa / Math.max(growth, 1));
                     }
