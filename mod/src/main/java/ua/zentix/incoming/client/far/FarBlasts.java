@@ -1033,6 +1033,14 @@ public final class FarBlasts {
     /** Hero cap (`-Dincoming.hero.max`, 0 turns the hero volumes off): HIGH 16 (est., Deterrence's ULTRA). */
     private static int HERO_MAX = Math.max(0, Math.min(16, Integer.getInteger("incoming.hero.max", 16)));
 
+    private static int heroProbe;
+
+    /** Client scenarios: probe channels of the hero shape (bits: roll, billows, shear, stem and skirt off). */
+    public static void scenarioHeroProbe(int mask) {
+        heroProbe = mask;
+        ua.zentix.incoming.client.fx.layer.DustWallDiag.pallHistory = (mask & 16) == 0;
+    }
+
     /** Client scenarios: hero cap (0 draws every cloud by its puffs, the A/B baseline). */
     public static void scenarioHeroMax(int max) {
         HERO_MAX = Math.max(0, Math.min(16, max));
@@ -1129,6 +1137,11 @@ public final class FarBlasts {
             SKIRT_W[0] = e.matterR; SKIRT_W[1] = e.matterG; SKIRT_W[2] = e.matterB;
             int at = row + count * ua.zentix.incoming.client.fx.smoke.HeroShape.TEXELS * 4;
             if (!ua.zentix.incoming.client.fx.smoke.HeroShape.write(e.model, t, CAP_W, STEM_W, SKIRT_W, e.seed, table, at)) continue;
+            // scenario probe channels: 1 no roll, 2 no billows, 4 no shear, 8 no stem/skirt
+            if ((heroProbe & 1) != 0) table[at + 2 * 4 + 2] = 0;
+            if ((heroProbe & 2) != 0) table[at + 2 * 4 + 3] = 0;
+            if ((heroProbe & 4) != 0) { table[at + 2 * 4] = 0; table[at + 2 * 4 + 1] = 0; }
+            if ((heroProbe & 8) != 0) { table[at + 4 * 4 + 3] = 0; table[at + 6 * 4 + 1] = 0; }
             // eye-relative positions (cap, stem ends, skirt, bounds)
             float ox = (float) (e.x - eye.x), oy = (float) (e.y - eye.y), oz = (float) (e.z - eye.z);
             for (int texel : HERO_POSITIONS) {

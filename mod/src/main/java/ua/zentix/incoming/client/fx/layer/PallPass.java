@@ -1171,7 +1171,7 @@ public final class PallPass {
         r.safeGetUniform("InvViewProj").set(INVERSE);
         r.safeGetUniform("PrevViewProj").set(PREVIOUS);
         r.safeGetUniform("PallForward").set(FORWARD.x, FORWARD.y, FORWARD.z);
-        r.safeGetUniform("PallReproject").set(dx, dy, dz, history ? 1f : 0f);
+        r.safeGetUniform("PallReproject").set(dx, dy, dz, history && DustWallDiag.pallHistory ? 1f : 0f);
         r.safeGetUniform("PallFrame").set(0f, 0f, factor, REPROJECT_MAX);
         r.safeGetUniform("PallInterleave").set(n, ox, oy, (float) HISTORY);
         // history moves 1/n of the way to the neighbour-ray bounds each frame: outright without interleaving

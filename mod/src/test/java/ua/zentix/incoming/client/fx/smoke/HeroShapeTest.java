@@ -42,10 +42,10 @@ class HeroShapeTest {
         return m.capDust(t) + (shown ? 0 : stem);
     }
 
-    /** The cap profile's volume falls continuously from the ball (8π/15) as the ring rolls up. */
+    /** The cap profile's volume falls continuously from the plateau ball (3.88 R³) as the ring rolls up. */
     @Test
-    void ballVolumeIsTheParaboloid() {
-        assertEquals(8 * Math.PI / 15, HeroShape.capVolume(0), 0.02);
+    void ballVolumeIsThePlateau() {
+        assertEquals(3.884, HeroShape.capVolume(0), 0.04);
         double last = HeroShape.capVolume(0);
         for (int k = 1; k <= 10; k++) {
             double v = HeroShape.capVolume(k / 10.0);

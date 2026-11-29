@@ -7,8 +7,8 @@ const int HERO_ROW = 6;
 const int HERO_TEXELS = 16;
 const int HERO_MAX = 16;
 // march: at most this many samples per hero along a ray; base step = interval / HERO_SPAN
-const int HERO_STEPS = 48;
-const float HERO_SPAN = 24.0;
+const int HERO_STEPS = 64;
+const float HERO_SPAN = 40.0;
 // HeroShape.RING, DOME_Y, DOME_R, DOME_H
 const float HERO_RING = 0.5;
 const float HERO_DOME_Y = 0.35;
@@ -16,6 +16,15 @@ const float HERO_DOME_R = 0.8;
 const float HERO_DOME_H = 0.65;
 // presentation: billow tile in cap radii (about eight billows across the cap at any charge, self-similar growth)
 const float HERO_TILE = 1.0;
+// presentation: the cap's edge band in cap radii (HeroShape.EDGE). The model's Gaussian is the ensemble mean of a thermal;
+// one thermal at one instant has a sharp turbulent/non-turbulent interface (Westerweel et al. 2005) with nearly even
+// matter inside, so the cap is a plateau with a smooth step at its edge, the same matter
+const float HERO_EDGE = 0.05;
+
+// cap profile at normalised distance d (HeroShape.capProfile)
+float heroCapProfile(float d) {
+    return 1.0 - smoothstep(1.0 - HERO_EDGE, 1.0, d);
+}
 // presentation: billow amplitude in cap radii (the edge moves in and out by this much over the domes), young cap; it falls
 // with the erosion share toward the handoff to puffs
 const float HERO_LOBES = 0.32;
@@ -71,10 +80,10 @@ float heroSkirtD(vec3 p) {
 vec3 heroSmooth(vec3 p) {
     vec3 u = heroCapU(p);
     float d = heroCapD(length(u.xz), u.y, gH[1].y);
-    vec3 s = vec3(gH[1].z * max(1.0 - d * d, 0.0), 0.0, 0.0);
+    vec3 s = vec3(gH[1].z * heroCapProfile(d), 0.0, 0.0);
     if (gH[4].w > 0.0) {
         vec2 st = heroStemAt(p);
-        s.y = gH[4].w * max(1.0 - st.x * st.x, 0.0) * smoothstep(1.0, 0.85, st.y);
+        s.y = gH[4].w * max(1.0 - st.x * st.x, 0.0) * (1.0 - smoothstep(0.85, 1.0, st.y));
     }
     if (gH[6].y > 0.0) {
         float k = heroSkirtD(p);
@@ -103,18 +112,42 @@ float heroErode(float base, float n, float e) {
     return clamp((base - cut) / max(1.0 - cut, 1e-3), 0.0, 1.0);
 }
 
-// cap billow coordinates: the section around the ring turns by the roll angle (up inside, outward over the top, down outside),
-// near the axis the unturned pattern (the rotation has no centre there); the pattern rides with the cap (normalised frame)
-vec3 heroCapNoiseAt(vec3 u) {
+// cap billow coordinates turned by angle a around the ring core (up inside, outward over the top, down outside); near the
+// axis the unturned pattern (the rotation has no centre there)
+vec3 heroCapTurn(vec3 u, float angle) {
     float rho = length(u.xz), a = max(HERO_RING * gH[1].y, 0.35);
     vec2 ax = rho > 1e-4 ? u.xz / rho : vec2(1.0, 0.0);
-    float c = cos(gH[2].z), s = sin(gH[2].z);
+    float c = cos(angle), s = sin(angle);
     vec2 sec = vec2(rho - a, u.y);
     sec = vec2(c * sec.x + s * sec.y, -s * sec.x + c * sec.y);
     vec3 turned = vec3(ax.x * (a + sec.x), sec.y, ax.y * (a + sec.x));
     return mix(u, turned, smoothstep(0.0, a, rho));
 }
 
+// cap billow pattern riding the roll: a rigid turn of the whole section by the accumulated roll stretched the pattern into
+// streaks and drips (probe: roll off removed them), as differential circulation stretches real eddies while turbulence
+// renews them. Two patterns half a roll period apart each turn at most ±HERO_ROLL_SPAN/2 from their birth and crossfade
+// (Neyret 2003, as smokeClumps): the billows overturn without accumulating stretch
+const float HERO_ROLL_SPAN = 0.8;
+
+float heroDomes(vec3 c) {
+    float lobes = texture(PallNoise, c).b - 0.5;
+    return lobes + 0.5 * (texture(PallNoise, c * 2.0 + vec3(0.41, 0.17, 0.83)).b - 0.5);
+}
+
+float heroCapLobes(vec3 u, vec3 seed, out vec3 c0) {
+    float phase = gH[2].z / HERO_ROLL_SPAN, sum = 0.0;
+    c0 = u * (0.5 / HERO_TILE) + seed;
+    for (int k = 0; k < 2; k++) {
+        float f = fract(phase + 0.5 * float(k)), weight = 1.0 - abs(2.0 * f - 1.0);
+        // each pattern is born unturned at its own place in the tile (floor of its cycle)
+        float cycle = floor(phase + 0.5 * float(k));
+        vec3 c = heroCapTurn(u, (f - 0.5) * HERO_ROLL_SPAN) * (0.5 / HERO_TILE) + seed + vec3(0.37, 0.61, 0.19) * cycle;
+        sum += weight * heroDomes(c);
+        if (k == 0) c0 = c;
+    }
+    return sum;
+}
 
 // cap extinction with billows at eye-relative p (1/block): the edge distance shifted by dome noise (mushDense's law for the
 // nuclear cap: a shifted edge, not a thinned density), fine domes on it while the pixel resolves them
@@ -125,13 +158,14 @@ float heroCapAt(vec3 p, float cone) {
     float amp = HERO_LOBES * gH[2].w / 0.55;
     if (dc > 1.0 + amp) return 0.0;
     float seed = gH[6].w * 17.0;
-    vec3 c = heroCapNoiseAt(u) / HERO_TILE + vec3(seed, 0.37 * seed, 0.71 * seed);
-    vec3 n = texture(PallNoise, c).rgb;
-    float lobes = 0.7 * (n.b - 0.5) + 0.3 * (n.r - 0.5);
-    float fine = 1.0 - smoothstep(0.5, 1.0, cone * 24.0 / max(gH[0].w, 1e-3));
-    if (fine > 0.0) lobes += 0.35 * fine * (textureLod(PallNoise, c * 4.0 + vec3(0.53, 0.29, 0.17), 0.0).b - 0.5);
+    // domes: four across the cap's diameter (half a tile per cap radius), a second octave of eight on them; fine edges
+    // only while the pixel resolves a 32nd of the cap
+    vec3 c;
+    float lobes = heroCapLobes(u, vec3(seed, 0.37 * seed, 0.71 * seed), c);
+    float fine = 1.0 - smoothstep(0.5, 1.0, cone * 32.0 / max(gH[0].w, 1e-3));
+    if (fine > 0.0) lobes += 0.2 * fine * (textureLod(PallNoise, c * 4.0 + vec3(0.53, 0.29, 0.17), 0.0).g - 0.5);
     float d = dc - 2.0 * amp * lobes;
-    return gH[1].z * max(1.0 - d * d, 0.0);
+    return gH[1].z * heroCapProfile(d);
 }
 
 // hero sample at eye-relative p: extinction with billows (w) and light per path unit (rgb), as smokeStep returns
@@ -144,7 +178,7 @@ vec4 heroStep(vec3 p, float cone) {
             vec3 q = (p - gH[3].xyz) / gH[3].w;
             vec3 c = vec3(q.x, 0.5 * (q.y * gH[3].w - gH[8].w) / gH[3].w, q.z) * 0.5 + vec3(0.21, 0.63, 0.11) + seed;
             float n = texture(PallNoise, c).r;
-            sig.y = gH[4].w * heroErode(1.0 - st.x * st.x, n, 0.5) * smoothstep(1.0, 0.85, st.y) / 0.75;
+            sig.y = gH[4].w * heroErode(1.0 - st.x * st.x, n, 0.5) * (1.0 - smoothstep(0.85, 1.0, st.y)) / 0.75;
         }
     }
     if (gH[6].y > 0.0) {
@@ -164,15 +198,15 @@ vec4 heroStep(vec3 p, float cone) {
     // depths toward lights: own billow at the point (self-shadow over a tenth of the cap) and the noise-free envelope beyond
     // own billows toward the light: two cap samples with their domes (a sunlit dome top is lit, the fold behind it is not);
     // the envelope beyond them without noise
-    float R = max(gH[0].w, 1.0), h1 = 0.04 * R, h2 = 0.12 * R;
+    float R = max(gH[0].w, 1.0), h1 = 0.05 * R, h2 = 0.15 * R, h3 = 0.3 * R;
     float own = (sig.y + sig.z) * h1;
     float up = own + heroCapAt(p + vec3(0.0, h1, 0.0), cone) * h1 + heroCapAt(p + vec3(0.0, h2, 0.0), cone) * (h2 - h1)
-            + heroSmoothSum(p + vec3(0.0, 0.4 * R, 0.0)) * 0.5 * R + heroSmoothSum(p + vec3(0.0, 1.2 * R, 0.0)) * R;
+            + heroCapAt(p + vec3(0.0, h3, 0.0), cone) * (h3 - h2) + heroSmoothSum(p + vec3(0.0, 0.6 * R, 0.0)) * 0.4 * R + heroSmoothSum(p + vec3(0.0, 1.2 * R, 0.0)) * R;
     float down = own + st * h1 + heroSmoothSum(p - vec3(0.0, 0.4 * R, 0.0)) * 0.6 * R + heroSmoothSum(p - vec3(0.0, 1.2 * R, 0.0)) * R;
     vec3 light = vec3(0.0);
     if (PallSun.w > 0.0) {
         float toSun = own + heroCapAt(p + gSun * h1, cone) * h1 + heroCapAt(p + gSun * h2, cone) * (h2 - h1)
-                + heroSmoothSum(p + gSun * (0.3 * R)) * (0.3 * R) + heroSmoothSum(p + gSun * (0.7 * R)) * (0.5 * R)
+                + heroCapAt(p + gSun * h3, cone) * (h3 - h2) + heroSmoothSum(p + gSun * (0.6 * R)) * (0.5 * R)
                 + heroSmoothSum(p + gSun * (1.4 * R)) * (0.9 * R);
         float away = st * h1 + heroSmoothSum(p - gSun * (0.5 * R)) * R;
         float cs = g * dot(-gDir, gSun);

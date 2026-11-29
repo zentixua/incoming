@@ -10,7 +10,7 @@ import ua.zentix.incoming.nuclear.model.MushroomModel;
  * target dust lying on the ground ({@link GroundDust#moments}). Each part's profile is (1 − d²)₊ in its own normalised
  * coordinates; its peak extinction is the part's matter (soot {@link CloudModel#SOOT_K}, dust {@link SmokeGrid#dustK})
  * divided by the profile's volume, so a ray through the volume meets the same matter as through the model's Gaussians.
- * Sizes match the Gaussians' second moments (ball (1 − d²): variance R²/7 per axis, tube: rs²/6), so the shape is the
+ * Sizes match the Gaussians' second moments (plateau cap: variance 0.1903·R² per axis, tube: rs²/6), so the shape is the
  * model's, with no size of its own. Billows (erosion noise in the cap's normalised frame) are presentation; matter and
  * where it is are the model's.
  * <p>
@@ -36,8 +36,8 @@ public final class HeroShape {
     static final double RING = 0.5;
     /** Dome over the ring at full roll-up: centre height and radii, in cap radii (the cap stays a cap from the side). */
     static final double DOME_Y = 0.35, DOME_R = 0.8, DOME_H = 0.65;
-    /** Ball profile (1 − d²): R = √7·σ has the Gaussian's second moment per axis. */
-    static final double BALL_SIGMAS = Math.sqrt(7);
+    /** Plateau cap profile ({@link #capProfile}): R = 2.29·σ has the Gaussian's second moment per axis (⟨x²⟩ = 0.1903 R²). */
+    static final double BALL_SIGMAS = 2.29;
     /** Tube profile (1 − r²/rs²): rs = √6·σ per axis. */
     static final double TUBE_SIGMAS = Math.sqrt(6);
     /** Torus share at the end of rise: a thermal vortex ring is a cap-shaped ring (Scorer 1957; Turner 1957) (est.). */
@@ -57,13 +57,13 @@ public final class HeroShape {
     static final double SKIRT_VOLUME, SKIRT_RHO2, SKIRT_MEAN_Y;
 
     static {
-        int n = 64;
+        int n = 96;
         for (int k = 0; k < NODES; k++) {
             double torus = (double) k / (NODES - 1), sum = 0, h = 2.4 / n;
             for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) for (int l = 0; l < n; l++) {
                 double x = -1.2 + (i + 0.5) * h, y = -1.2 + (j + 0.5) * h, z = -1.2 + (l + 0.5) * h;
                 double d = capDistance(Math.hypot(x, z), y, torus);
-                if (d < 1) sum += (1 - d * d) * h * h * h;
+                if (d < 1) sum += capProfile(d) * h * h * h;
             }
             CAP_VOLUME[k] = sum;
         }
@@ -83,6 +83,19 @@ public final class HeroShape {
     }
 
     private HeroShape() {}
+
+    /**
+     * presentation: the cap's edge band in cap radii ({@code hero.glsl} HERO_EDGE). The model's Gaussian is the ensemble
+     * mean of a thermal; one thermal at one instant has a sharp turbulent/non-turbulent interface with nearly even matter
+     * inside (Westerweel et al. 2005), so the cap is a plateau with a smooth step at its edge, holding the same matter.
+     */
+    static final double EDGE = 0.05;
+
+    /** Cap profile at normalised distance d: 1 inside, a smoothstep over the edge band to 0 at 1 ({@code heroCapProfile}). */
+    static double capProfile(double d) {
+        double u = Math.max(0, Math.min(1, (d - (1 - EDGE)) / EDGE));
+        return 1 - u * u * (3 - 2 * u);
+    }
 
     /** Polynomial smooth minimum (Quilez), k the blend width. */
     static double smin(double a, double b, double k) {

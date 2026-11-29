@@ -2181,7 +2181,8 @@ public final class ClientScenario {
                 ua.zentix.incoming.client.fx.smoke.CloudModel.Air.of(ua.zentix.incoming.client.fx.ClientAir.now(), 0.5));
         double t = Math.max(age, 0.5);
         double top = age > 0 ? model.height(t) + 1.2 * model.radius(t) : fallbackTop;
-        Vec3 c = target.add(model.driftX(t) * 0.5, 0.5 * top, model.driftZ(t) * 0.5);
+        // the whole cloud from the ground to its top, centred on its drifted column
+        Vec3 c = target.add(model.driftX(t) * 0.7, 0.5 * top, model.driftZ(t) * 0.7);
         eye = new Vec3(target.x, target.y + 40, target.z - distance);
         cmd(String.format(java.util.Locale.ROOT, "tp @s %.1f %.1f %.1f facing %.1f %.1f %.1f", eye.x, eye.y, eye.z, c.x, c.y, c.z));
     }
@@ -2218,6 +2219,8 @@ public final class ClientScenario {
     private double[] heroAges;
     private int heroNext, heroAgeTicks, heroStage = -1, heroWait, heroDone;
     private static final int[] HERO_DISTANCES = {150, 500, 1500};
+    /** Probe channels (FarBlasts.scenarioHeroProbe): roll, billows, shear, stem and skirt, all four. */
+    private static final int[] HERO_PROBES = {16, 1, 2, 4, 8, 15};
 
     /** Client tick: count the cloud's age while unfrozen; at the next age, freeze and start its window. */
     private void heroTick() {
@@ -2248,7 +2251,8 @@ public final class ClientScenario {
             int d = HERO_DISTANCES[k];
             if (heroStage % 2 == 0) {
                 heroLook(d, age, 30);
-                heroWait = k == 0 ? 12 : 8;
+                // the pall history (weight 0.9 a frame) keeps the cloud as it moved before the freeze: 40 frames leave 1.5 %
+                heroWait = 40;
             } else {
                 String name = String.format(java.util.Locale.ROOT, "%s_%ss_%dm", heroName, age < 1 ? "0.3" : String.valueOf((int) age), d);
                 Incoming.LOG.info("SCENARIO hero {} drawn {} pall {} {}", name, ua.zentix.incoming.client.far.FarBlasts.heroesShown(),
@@ -2260,6 +2264,24 @@ public final class ClientScenario {
             heroStage++;
             return;
         }
+        // probe channels (INCOMING_HERO_PROBE=1): the same frozen cloud at 150 m with each shape term off in turn
+        int probe = heroStage - 2 * HERO_DISTANCES.length;
+        if ("1".equals(System.getenv("INCOMING_HERO_PROBE")) && probe < 2 * HERO_PROBES.length) {
+            int mask = HERO_PROBES[probe / 2];
+            if (probe % 2 == 0) {
+                if (probe == 0) heroLook(150, age, 30);
+                ua.zentix.incoming.client.far.FarBlasts.scenarioHeroProbe(mask);
+                heroWait = 40;
+            } else {
+                String name = String.format(java.util.Locale.ROOT, "%s_%ss_150m_probe%d", heroName, age < 1 ? "0.3" : String.valueOf((int) age), mask);
+                Minecraft mc = Minecraft.getInstance();
+                Screenshot.grab(mc.gameDirectory, String.format("%s_%04d.png", name, tick), mc.getMainRenderTarget(), c -> {});
+                heroWait = 1;
+            }
+            heroStage++;
+            return;
+        }
+        ua.zentix.incoming.client.far.FarBlasts.scenarioHeroProbe(0);
         // back to the near view while the cloud ages: its chunks build again before the next window
         heroLook(150, age, 30);
         cmd("tick unfreeze");
