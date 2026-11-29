@@ -251,6 +251,7 @@ public final class ClientScenario {
         else if ("fx".equals(mode) || "fx-night".equals(mode) || "fx-late".equals(mode)) planFx("fx-night".equals(mode), "fx-late".equals(mode));
         else if ("smoke-salvo".equals(mode) || "smoke-salvo-pall".equals(mode) || "smoke-column".equals(mode) || "smoke-fire".equals(mode)
                 || "smoke-war".equals(mode) || "smoke-mass".equals(mode)) planSmoke(mode);
+        else if ("matter".equals(mode)) planMatter();
         else if ("launch".equals(mode)) planLaunch();
         else if ("replay".equals(mode)) {
             replay = true;
@@ -367,6 +368,8 @@ public final class ClientScenario {
         if (city != null) city.tick(tick);
         if (fx != null) fxEvents();
         smokeEvents();
+        matterEvents();
+        matterTick();
         if (onboard != null) onboardEvents();
         // close-up models: exhaust smoke and trail would cover them
         if (models) {
@@ -2104,6 +2107,129 @@ public final class ClientScenario {
             });
         }
         smokeMode = mode;
+    }
+
+    /**
+     * Matter of one strike cloud by age (strike-smoke review, matter round): one strike ({@code INCOMING_MATTER_WEAPON}
+     * drone or missile) on a dry grass field by day; at each age ({@code INCOMING_MATTER_AGES}, default 2…300 s) the world
+     * is frozen ({@code /tick freeze}) and the viewer takes the cloud from 150 and 500 m, frames
+     * {@code matter_<weapon>_<age>s_<distance>m}.
+     */
+    private void planMatter() {
+        String weapon = System.getenv().getOrDefault("INCOMING_MATTER_WEAPON", "drone");
+        matterWeapon = "missile".equals(weapon) ? WeaponType.MISSILE : WeaponType.DRONE;
+        matterName = "matter_" + weapon;
+        String agesEnv = System.getenv("INCOMING_MATTER_AGES");
+        matterAges = agesEnv == null ? new double[]{2, 5, 10, 20, 40, 60, 120, 300}
+                : java.util.Arrays.stream(agesEnv.split(",")).mapToDouble(Double::parseDouble).toArray();
+        at(40, () -> {
+            cmd("time set 6000");
+            cmd("weather clear");
+            cmd("gamerule doDaylightCycle false");
+            Minecraft.getInstance().options.hideGui = true;
+            var server = Minecraft.getInstance().getSingleplayerServer();
+            server.execute(() -> {
+                var found = server.overworld().findClosestBiome3d(b -> b.is(net.minecraft.world.level.biome.Biomes.PLAINS),
+                        BlockPos.ZERO.atY(64), 6400, 32, 64);
+                var at = found == null ? BlockPos.ZERO : found.getFirst();
+                Minecraft.getInstance().execute(() -> cmd(String.format(java.util.Locale.ROOT, "tp @s %d 170 %d 0 40", at.getX(), at.getZ())));
+            });
+        });
+        at(240, () -> {
+            quickFlights();
+            aimAhead(20);
+            // a dry grass field under the strike: the dust colour is the ground's
+            int x0 = (int) Math.floor(target.x), z0 = (int) Math.floor(target.z), y0 = Math.max((int) target.y, 66), half = 48;
+            for (int x = x0 - half; x <= x0 + half; x += 8) {
+                int x1 = Math.min(x + 7, x0 + half);
+                cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:dirt", x, y0 - 4, z0 - half, x1, y0 - 1, z0 + half));
+                cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:grass_block", x, y0, z0 - half, x1, y0, z0 + half));
+                cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", x, y0 + 1, z0 - half, x1, y0 + 24, z0 + half));
+            }
+            target = new Vec3(x0 + 0.5, y0 + 1, z0 + 0.5);
+            Incoming.LOG.info("SCENARIO matter target {}", xyz(target));
+            Minecraft.getInstance().player.getAbilities().flying = true;
+            hover = true;
+            matterLook(150, 0);
+        });
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.ExplosionEvent.Start e) -> {
+            if (!e.getLevel().isClientSide() && matterBlast < 0 && matterArmed && e.getExplosion().center().distanceTo(target) < 80) matterBlast = tick;
+        });
+        at(300, () -> {
+            matterArmed = true;
+            cmd(String.format(java.util.Locale.ROOT, "incoming %s at %.1f %.1f %.1f", weapon, target.x, target.y, target.z));
+        });
+        matterOn = true;
+    }
+
+    private boolean matterOn, matterArmed, matterPlanned;
+    private int matterBlast = -1, matterNext, matterTicks, matterStage = -1, matterWait, matterDone;
+    private double[] matterAges;
+    private String matterName;
+    private WeaponType matterWeapon;
+    private static final int[] MATTER_DISTANCES = {150, 500};
+
+    /** Viewer {@code distance} m from the target toward −Z, 40 m up, looking at the cloud of age {@code age} (whole height). */
+    private void matterLook(double distance, double age) {
+        var model = new ua.zentix.incoming.client.fx.smoke.CloudModel(ua.zentix.incoming.client.fx.BlastSource.of(matterWeapon, false),
+                ua.zentix.incoming.client.fx.smoke.CloudModel.Air.of(ua.zentix.incoming.client.fx.ClientAir.now(), 0.5));
+        double t = Math.max(age, 0.5);
+        double top = age > 0 ? model.height(t) + 1.2 * model.radius(t) : 30;
+        Vec3 c = target.add(model.driftX(t) * 0.7, 0.5 * top, model.driftZ(t) * 0.7);
+        eye = new Vec3(target.x, target.y + 40, target.z - distance);
+        cmd(String.format(java.util.Locale.ROOT, "tp @s %.1f %.1f %.1f facing %.1f %.1f %.1f", eye.x, eye.y, eye.z, c.x, c.y, c.z));
+    }
+
+    private void matterEvents() {
+        if (!matterOn || matterBlast < 0 || matterPlanned) return;
+        matterPlanned = true;
+        Incoming.LOG.info("SCENARIO matter blast at tick {}", matterBlast);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Post e) -> matterFrame());
+    }
+
+    /** Client tick: the cloud's age in unfrozen ticks since the blast; at the next age, freeze and start its window. */
+    private void matterTick() {
+        if (!matterOn || matterBlast < 0 || matterStage >= 0) return;
+        matterTicks++;
+        if (matterNext >= matterAges.length) {
+            if (matterTicks >= 40 + matterDone) {
+                Incoming.LOG.info("SCENARIO done");
+                Minecraft.getInstance().stop();
+            }
+            return;
+        }
+        if (matterTicks / 20.0 >= matterAges[matterNext] - 0.05) {
+            cmd("tick freeze");
+            matterStage = 0;
+            matterWait = 3;
+        }
+    }
+
+    /** Rendered frame: teleport, settle, shot for each distance, then unfreeze (frames drive it: llvmpipe batches ticks). */
+    private void matterFrame() {
+        if (matterStage < 0 || --matterWait > 0) return;
+        double age = matterAges[matterNext];
+        int k = matterStage / 2;
+        if (k < MATTER_DISTANCES.length) {
+            int d = MATTER_DISTANCES[k];
+            if (matterStage % 2 == 0) {
+                matterLook(d, age);
+                matterWait = 12;
+            } else {
+                String name = String.format(java.util.Locale.ROOT, "%s_%ds_%dm", matterName, (int) age, d);
+                Incoming.LOG.info("SCENARIO matter {} at tick {}", name, tick);
+                Minecraft mc = Minecraft.getInstance();
+                Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> {});
+                matterWait = 1;
+            }
+            matterStage++;
+            return;
+        }
+        matterLook(150, age);
+        cmd("tick unfreeze");
+        matterStage = -1;
+        matterNext++;
+        matterDone = matterTicks;
     }
 
     /** Footage {@link #planSmoke} from the first explosion at the target. */
