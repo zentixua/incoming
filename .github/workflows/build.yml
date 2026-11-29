@@ -103,7 +103,7 @@ jobs:
                 tools/release_checks.py|tools/prepare_publish.py|tools/test_release_checks.py|tools/ci_reuse.py|tools/test_ci_reuse.py) mod=true; rig=true ;;
                 # Shaders also go through AMD's compiler (tools/amd_shader_check.py).
                 mod/src/main/resources/assets/incoming/shaders/*) mod=true; amd=true ;;
-                tools/amd_shader_check.py|tools/test_amd_shader_check.py|tools/fixtures/amd_shader_budget.json|tools/heat_shimmer_gl.py|tools/shader_samplers_gl.py) amd=true ;;
+                tools/amd_shader_check.py|tools/test_amd_shader_check.py|tools/fixtures/amd_shader_budget.json|tools/heat_shimmer_gl.py|tools/shader_samplers_gl.py|tools/see_through_gl.py) amd=true ;;
                 mod/*|tools/fetch_runtime_mods.py|tools/paths.py|tools/clean_install.py) mod=true ;;
                 # The sandbox's own start (job Песочница) also follows its scripts (sandbox.sh sources the other two).
                 tools/sandbox.sh|tools/soft_gl.sh|tools/gpu_lease.sh) rig=true; sandbox=true ;;

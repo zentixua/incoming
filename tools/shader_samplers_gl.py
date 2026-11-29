@@ -5,23 +5,27 @@
 
     uv run tools/shader_samplers_gl.py [checkout]
 
-GL 3.2 guarantees 16 texture units for the fragment stage (MAX_TEXTURE_IMAGE_UNITS), 16 for the vertex stage and 48 for
-both together; macOS reports exactly 16 per stage on every GPU. A program whose stage uses more active samplers than the
-implementation's limit fails to link there, and Minecraft's shader loader then stops resource loading. The limits are
-per stage: a program may use more samplers than 16 in all when its stages split them.
+GL 3.2 guarantees 16 texture units for the vertex stage (MAX_VERTEX_TEXTURE_IMAGE_UNITS), 16 for the fragment stage
+(MAX_TEXTURE_IMAGE_UNITS) and 48 for all stages together (MAX_COMBINED_TEXTURE_IMAGE_UNITS, where a sampler used by
+both stages counts twice); macOS reports exactly 16 per stage on every GPU. A program whose stage uses more samplers
+than the implementation allows fails to link there, and Minecraft's shader loader then stops resource loading. The
+limits are per stage: a program may use more than 16 samplers in all when its stages split them.
 
-Links every core program (shaders/core/*.json) and every post program (shaders/program/*.json) on Mesa llvmpipe
-through see_through_gl.py's harness, then each stage beside a stub of the other that keeps all its inputs live, and
-counts the active sampler uniforms the linker keeps in each stage (an array counts its active elements; `both` counts a
-sampler used in both stages once, as one unit). A 17-sampler control checks the counter itself. Exit 1 when a stage
-exceeds 16, both together exceed 48, or a program fails to link."""
+Links every core program (shaders/core/*.json) and every post program (shaders/program/*.json) as shipped on Mesa
+llvmpipe (GL 4.3 core, through see_through_gl.py's harness) and reads each active sampler's stages from the linked
+program itself (GL_REFERENCED_BY_VERTEX_SHADER / FRAGMENT_SHADER, an array counting its active size). A compiler that
+removes less unused code than Mesa may keep every declared sampler, so each stage's declared samplers (includes
+expanded) are held to the same limit. Two 17-sampler controls, one per stage, check the counter itself. Exit 1 when
+a stage's active or declared samplers exceed 16, the combined count exceeds 48, or a program fails to link."""
 from pathlib import Path
 import json
 import re
 import sys
 
-LIMIT = 16      # GL 3.2's guaranteed fragment and vertex units; macOS reports exactly 16
-COMBINED = 48   # GL 3.2's guaranteed MAX_COMBINED_TEXTURE_IMAGE_UNITS (units in both stages together)
+import numpy as np
+
+STAGE = 16      # GL 3.2's guaranteed units per stage; macOS reports exactly 16
+COMBINED = 48   # GL 3.2's guaranteed MAX_COMBINED_TEXTURE_IMAGE_UNITS
 
 root = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
 harness = root / "tools/see_through_gl.py"
@@ -29,13 +33,16 @@ if not harness.exists():
     harness = Path(__file__).resolve().parent / "see_through_gl.py"
 namespace = {"__file__": str(root / "tools/see_through_gl.py")}
 source = harness.read_text().split("\ncontext()\n", 1)[0]
-source = source.replace('"3.3"', '"3.2"').replace("0x30FB, 3", "0x30FB, 2")
+# program interface queries (per-stage references) need GL 4.3; llvmpipe offers it
+if '"3.3"' not in source or "0x30FB, 3" not in source:
+    raise SystemExit("see_through_gl.py's GL version setup moved: shader_samplers_gl.py cannot raise it to 4.3")
+source = source.replace('"3.3"', '"4.3"').replace("0x3098, 3, 0x30FB, 3", "0x3098, 4, 0x30FB, 3")
 exec(compile(source, str(harness), "exec"), namespace)
 g = namespace["g"]
 namespace["context"]()
 expand = namespace["expand"]
 shaders = root / "mod/src/main/resources/assets/incoming/shaders"
-VANILLA_POST_VERTEX = """#version 150
+POST_VERTEX = """#version 150
 in vec4 Position;
 uniform mat4 ProjMat;
 uniform vec2 InSize;
@@ -55,6 +62,7 @@ VANILLA_INCLUDES = {
 }
 SAMPLERS = {g.GL_SAMPLER_2D, g.GL_SAMPLER_3D, g.GL_SAMPLER_2D_ARRAY, g.GL_SAMPLER_CUBE, g.GL_SAMPLER_2D_SHADOW,
             g.GL_INT_SAMPLER_2D, g.GL_UNSIGNED_INT_SAMPLER_2D, g.GL_SAMPLER_BUFFER}
+DECLARED = re.compile(r"^\s*uniform\s+(?:\w+\s+)*[iu]?sampler\w*\s+([^;]+);", re.M)
 
 
 def compile_stage(text, kind):
@@ -64,39 +72,6 @@ def compile_stage(text, kind):
     if not g.glGetShaderiv(shader, g.GL_COMPILE_STATUS):
         raise RuntimeError(g.glGetShaderInfoLog(shader).decode(errors="replace"))
     return shader
-
-
-VARYING = re.compile(r"^\s*((?:flat|smooth|noperspective)\s+)?(in|out)\s+(\w+)\s+(\w+)\s*;", re.M)
-
-
-def scalar(kind, name):
-    """One float out of a varying of any type, so the stub keeps every input alive."""
-    if kind.startswith("mat"):
-        return f"{name}[0][0]"
-    if kind[:-1] in ("vec", "ivec", "uvec", "bvec"):
-        return f"float({name}.x)"
-    return f"float({name})"
-
-
-def stub_vertex(fragment):
-    """A vertex stage writing every input the fragment stage reads from a non-constant attribute (a constant would let the
-compiler fold the fragment stage's samplers away), so the fragment stage links alone."""
-    lines, body = ["#version 150", "in vec4 Position;"], []
-    for qualifier, way, kind, name in VARYING.findall(fragment):
-        if way == "in":
-            lines.append(f"{qualifier or ''}out {kind} {name};")
-            body.append(f"    {name} = {kind}({'Position.x' if not kind.startswith('i') and not kind.startswith('u') else 'int(Position.x)'});")
-    return "\n".join(lines + ["void main() {", "    gl_Position = Position;", *body, "}"]) + "\n"
-
-
-def stub_fragment(vertex):
-    """A fragment stage reading every output of the vertex stage, so the vertex stage keeps all its work."""
-    lines, used = ["#version 150", "out vec4 fragColor;"], []
-    for qualifier, way, kind, name in VARYING.findall(vertex):
-        if way == "out":
-            lines.append(f"{qualifier or ''}in {kind} {name};")
-            used.append(scalar(kind, name))
-    return "\n".join(lines + ["void main() {", f"    fragColor = vec4({' + '.join(used) or '0.0'});", "}"]) + "\n"
 
 
 def link(vertex, fragment):
@@ -110,11 +85,17 @@ def link(vertex, fragment):
 
 
 def stages_of(folder, name):
-    """(vertex, fragment) sources of a program, includes expanded."""
+    """(vertex, fragment) sources of a program, includes expanded; post programs use vanilla's vertex stage."""
     setup = json.loads((folder / (name + ".json")).read_text())
     vfile = folder / (setup["vertex"].split(":")[-1] + ".vsh")
-    vertex = vfile.read_text() if vfile.exists() else VANILLA_POST_VERTEX   # post programs use vanilla's vertex stage
+    if vfile.exists():
+        vertex = vfile.read_text()
+    elif folder.name == "program":
+        vertex = POST_VERTEX
+    else:
+        raise RuntimeError(f"no vertex stage {vfile.name}")
     fragment = (folder / (setup["fragment"].split(":")[-1] + ".fsh")).read_text()
+
     def vanilla(text):
         def include(match):
             if match[1] not in VANILLA_INCLUDES:
@@ -125,55 +106,79 @@ def stages_of(folder, name):
     return vanilla(vertex), vanilla(fragment)
 
 
-def samplers(program):
-    out = []
-    for i in range(g.glGetProgramiv(program, g.GL_ACTIVE_UNIFORMS)):
-        name, size, kind = g.glGetActiveUniform(program, i)
-        if kind in SAMPLERS:
-            out.append((name.decode() if isinstance(name, bytes) else name, int(size)))
+def declared(text):
+    """Units the stage's sampler declarations take (an array its size), whether or not the compiler keeps them."""
+    n = 0
+    for names in DECLARED.findall(text):
+        for name in names.split(","):
+            size = re.search(r"\[(\d+)\]", name)
+            n += int(size[1]) if size else 1
+    return n
+
+
+def referenced(program):
+    """Active samplers by stage from the linked program: ({name: units} vertex, {name: units} fragment)."""
+    out = ({}, {})
+    props = np.array([g.GL_TYPE, g.GL_ARRAY_SIZE, g.GL_REFERENCED_BY_VERTEX_SHADER, g.GL_REFERENCED_BY_FRAGMENT_SHADER],
+                     dtype=np.int32)
+    for i in range(g.glGetProgramInterfaceiv(program, g.GL_UNIFORM, g.GL_ACTIVE_RESOURCES)):
+        vals, length = np.zeros(4, dtype=np.int32), np.zeros(1, dtype=np.int32)
+        g.glGetProgramResourceiv(program, g.GL_UNIFORM, i, 4, props, 4, length, vals)
+        if vals[0] not in SAMPLERS:
+            continue
+        buf, ln = (g.GLchar * 256)(), g.GLsizei(0)
+        g.glGetProgramResourceName(program, g.GL_UNIFORM, i, 256, ln, buf)
+        name = bytes(bytearray(buf)[:ln.value]).decode()
+        for stage, flag in enumerate(vals[2:]):
+            if flag:
+                out[stage][name] = int(vals[1])
     return out
 
 
-def per_stage(vertex, fragment):
-    """Active samplers of each stage: the whole program must link, then each stage beside a stub of the other."""
-    link(vertex, fragment)
-    return samplers(link(vertex, stub_fragment(vertex))), samplers(link(stub_vertex(fragment), fragment))
+def judge(vertex, fragment):
+    """→ (vertex units, fragment units, combined, declared vertex, declared fragment, fragment names)."""
+    vs, fs = referenced(link(vertex, fragment))
+    v, f = sum(vs.values()), sum(fs.values())
+    return v, f, v + f, declared(vertex), declared(fragment), sorted(fs)
 
 
 def control():
-    """The counter itself: a fragment stage reading 17 samplers through stub inputs must count 17, or the check is blind."""
-    names = [f"S{i}" for i in range(LIMIT + 1)]
-    fragment = ("#version 150\nin vec2 uv;\nout vec4 fragColor;\n" + "".join(f"uniform sampler2D {n};\n" for n in names)
-                + "void main() {\n    fragColor = " + " + ".join(f"texture({n}, uv)" for n in names) + ";\n}\n")
-    _, fs = per_stage(stub_vertex(fragment), fragment)
-    if sum(size for _, size in fs) != LIMIT + 1:
-        raise SystemExit(f"control: {len(fs)} of {LIMIT + 1} samplers counted, the check cannot see an excess")
+    """The counter itself: 17 samplers read in one stage must count 17 in that stage, or the check is blind."""
+    names = [f"S{i}" for i in range(STAGE + 1)]
+    uniforms = "".join(f"uniform sampler2D {n};\n" for n in names)
+    reads = " + ".join(f"texture({n}, uv)" for n in names)
+    vertex = f"#version 150\nin vec4 Position;\nout vec4 c;\n{uniforms}void main() {{\n    vec2 uv = Position.xy;\n" \
+             f"    c = {reads};\n    gl_Position = Position;\n}}\n"
+    fragment = "#version 150\nin vec4 c;\nout vec4 o;\nvoid main() { o = c; }\n"
+    if judge(vertex, fragment)[0] != STAGE + 1:
+        raise SystemExit("control: a 17-sampler vertex stage did not count 17: the check is blind")
+    vertex = "#version 150\nin vec4 Position;\nout vec2 uv;\nvoid main() { uv = Position.xy; gl_Position = Position; }\n"
+    fragment = f"#version 150\nin vec2 uv;\nout vec4 o;\n{uniforms}void main() {{\n    o = {reads};\n}}\n"
+    if judge(vertex, fragment)[1] != STAGE + 1:
+        raise SystemExit("control: a 17-sampler fragment stage did not count 17: the check is blind")
 
 
 def main():
-    limit = g.glGetIntegerv(g.GL_MAX_TEXTURE_IMAGE_UNITS)
-    print(f"{g.glGetString(g.GL_RENDERER).decode()}: MAX_TEXTURE_IMAGE_UNITS {limit}, judged against {LIMIT} per stage, "
-          f"{COMBINED} combined")
+    print(f"{g.glGetString(g.GL_RENDERER).decode()}: MAX_TEXTURE_IMAGE_UNITS {g.glGetIntegerv(g.GL_MAX_TEXTURE_IMAGE_UNITS)}, "
+          f"judged against {STAGE} per stage (active and declared), {COMBINED} combined")
     control()
     bad = []
     for folder in (shaders / "core", shaders / "program"):
         for setup in sorted(folder.glob("*.json")):
             name = f"{folder.name}/{setup.stem}"
             try:
-                vs, fs = per_stage(*stages_of(folder, setup.stem))
+                v, f, both, dv, df, names = judge(*stages_of(folder, setup.stem))
             except RuntimeError as err:
                 print(f"FAIL {name}: does not link: {str(err).strip().splitlines()[0]}")
                 bad.append(name)
                 continue
-            counts = [sum(size for _, size in found) for found in (vs, fs)]
-            both = sum(size for _, size in dict(vs + fs).items())
-            over = max(counts) > LIMIT or both > COMBINED
-            print(f"{'FAIL' if over else 'ok  '} {name}: fragment {counts[1]}, vertex {counts[0]}, both {both}: "
-                  + ", ".join(f"{n}[{s}]" if s > 1 else n for n, s in sorted(fs)))
+            over = max(v, f, dv, df) > STAGE or both > COMBINED
+            print(f"{'FAIL' if over else 'ok  '} {name}: fragment {f} (declared {df}), vertex {v} (declared {dv}), "
+                  f"combined {both}: {', '.join(names)}")
             if over:
                 bad.append(name)
     if bad:
-        print(f"over {LIMIT} samplers or not linking: {', '.join(bad)}")
+        print(f"over the limits or not linking: {', '.join(bad)}")
     return 1 if bad else 0
 
 
