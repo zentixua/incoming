@@ -119,9 +119,10 @@ public final class FarBlasts {
      * fire plumes, trails, the condensation cloud and water spray stay.
      */
     private static volatile boolean capShown = false;
-    /** Dev sandbox and scenario A/B: draw the cloud and its dust again (the look before they were switched off). */
+    /** Dev sandbox and scenario A/B: draw the cloud, its dust and the whole launch cloud again (the look before the switch-off). */
     public static void scenarioCap(boolean on) {
         capShown = on;
+        ua.zentix.incoming.client.fx.smoke.LaunchCloud.full = on;
     }
 
     /** One explosion: where, what kind, its cloud (the model or the bomb's former picture), its random seed and the last terrain ray. */

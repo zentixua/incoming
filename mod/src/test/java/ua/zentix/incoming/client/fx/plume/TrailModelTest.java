@@ -60,17 +60,13 @@ class TrailModelTest {
     }
 
     @Test
-    void noTrailFromBatteryOrTurbofanByDay() {
+    void noTrailFromBatteryTurbofanOrPistonInCruise() {
         for (FlightPhase ph : FlightPhase.values()) {
             assertEquals(null, ClientWeaponSpec.of(WeaponType.LOITER).airframe(false).far().stage(ph).trail(), "battery");
         }
-        double[] out = new double[2];
-        Trail fan = trail(WeaponType.MISSILE, FlightPhase.CRUISE), piston = trail(WeaponType.DRONE, FlightPhase.CRUISE);
-        for (Trail t : new Trail[]{fan, piston}) {
-            for (double speed : new double[]{40, 100, 250}) {
-                TrailModel.birth(t, TrailModel.inverseSpeed(speed, 5), 100, 5, DAY, out);
-                assertEquals(0, out[0], 1e-9, t.motor().name() + " on " + speed + " m/s");
-            }
+        // real footage: a Shahed's piston engine and a Tomahawk's turbofan leave no visible trail (Artem, 29.11)
+        for (WeaponType w : new WeaponType[]{WeaponType.MISSILE, WeaponType.DRONE}) {
+            assertEquals(null, ClientWeaponSpec.of(w).airframe(false).far().stage(FlightPhase.CRUISE).trail(), w + " cruise");
         }
     }
 
