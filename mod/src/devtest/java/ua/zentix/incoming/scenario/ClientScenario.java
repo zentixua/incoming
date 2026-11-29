@@ -2149,6 +2149,13 @@ public final class ClientScenario {
                 cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:grass_block", x, y0, z0 - half, x1, y0, z0 + half));
                 cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", x, y0 + 1, z0 - half, x1, y0 + 24, z0 + half));
             }
+            // a field corridor to the viewer (toward −Z, 40 blocks wide, to 200 m): hills and trees between would hide the cloud's foot
+            for (int z = z0 - half - 1; z >= z0 - Math.min(200, matterDistances[0]); z -= 8) {
+                int z1 = Math.max(z - 7, z0 - Math.min(200, matterDistances[0]));
+                cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:dirt", x0 - 20, y0 - 4, z1, x0 + 20, y0 - 1, z));
+                cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:grass_block", x0 - 20, y0, z1, x0 + 20, y0, z));
+                cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", x0 - 20, y0 + 1, z1, x0 + 20, y0 + 40, z));
+            }
             target = new Vec3(x0 + 0.5, y0 + 1, z0 + 0.5);
             Incoming.LOG.info("SCENARIO matter target {}", xyz(target));
             Minecraft.getInstance().player.getAbilities().flying = true;
