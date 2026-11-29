@@ -2125,11 +2125,15 @@ public final class ClientScenario {
         String agesEnv = System.getenv("INCOMING_MATTER_AGES");
         matterAges = agesEnv == null ? new double[]{2, 5, 10, 20, 40, 60, 120, 300}
                 : java.util.Arrays.stream(agesEnv.split(",")).mapToDouble(Double::parseDouble).toArray();
+        String timeEnv = System.getenv().getOrDefault("INCOMING_MATTER_TIME", "6000");
         at(40, () -> {
-            cmd("time set 6000");
+            cmd("time set " + timeEnv);
             cmd("weather clear");
             cmd("gamerule doDaylightCycle false");
             Minecraft.getInstance().options.hideGui = true;
+            // the ground under a far strike is drawn (the game has LODs there; 12 chunks end at 192 m and leave sky under it)
+            if (java.util.Arrays.stream(matterDistances).max().orElse(0) > 150)
+                Minecraft.getInstance().options.renderDistance().set(Math.min(32, java.util.Arrays.stream(matterDistances).max().getAsInt() / 16 + 4));
             var server = Minecraft.getInstance().getSingleplayerServer();
             server.execute(() -> {
                 var found = server.overworld().findClosestBiome3d(b -> b.is(net.minecraft.world.level.biome.Biomes.PLAINS),
@@ -2141,20 +2145,16 @@ public final class ClientScenario {
         at(240, () -> {
             quickFlights();
             aimAhead(20);
-            // a dry grass field under the strike: the dust colour is the ground's
-            int x0 = (int) Math.floor(target.x), z0 = (int) Math.floor(target.z), y0 = Math.max((int) target.y, 66), half = 48;
-            for (int x = x0 - half; x <= x0 + half; x += 8) {
-                int x1 = Math.min(x + 7, x0 + half);
-                cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:dirt", x, y0 - 4, z0 - half, x1, y0 - 1, z0 + half));
-                cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:grass_block", x, y0, z0 - half, x1, y0, z0 + half));
-                cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", x, y0 + 1, z0 - half, x1, y0 + 24, z0 + half));
-            }
-            // a field corridor to the viewer (toward −Z, 40 blocks wide, to 200 m): hills and trees between would hide the cloud's foot
-            for (int z = z0 - half - 1; z >= z0 - Math.min(200, matterDistances[0]); z -= 8) {
-                int z1 = Math.max(z - 7, z0 - Math.min(200, matterDistances[0]));
-                cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:dirt", x0 - 20, y0 - 4, z1, x0 + 20, y0 - 1, z));
-                cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:grass_block", x0 - 20, y0, z1, x0 + 20, y0, z));
-                cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", x0 - 20, y0 + 1, z1, x0 + 20, y0 + 40, z));
+            // a dry grass field under the strike (the dust colour is the ground's), 160 m across: the skirt spreads over it; and a
+            // wedge cleared toward the viewer (toward −Z), widening from 15 m at the eye side to the field: trees between would hide
+            // the cloud's foot and the skirt drifting off the axis
+            int x0 = (int) Math.floor(target.x), z0 = (int) Math.floor(target.z), y0 = Math.max((int) target.y, 66), half = 80;
+            int reach = Math.min(200, matterDistances[0]);
+            for (int z = z0 + half; z >= z0 - reach; z -= 6) {
+                int z1 = Math.max(z - 5, z0 - reach), w = z1 >= z0 - half ? half : (int) Math.round(15 + (half - 15) * (double) (reach - (z0 - z1)) / (reach - half));
+                cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:dirt", x0 - w, y0 - 4, z1, x0 + w, y0 - 1, z));
+                cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:grass_block", x0 - w, y0, z1, x0 + w, y0, z));
+                cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", x0 - w, y0 + 1, z1, x0 + w, y0 + 30, z));
             }
             target = new Vec3(x0 + 0.5, y0 + 1, z0 + 0.5);
             Incoming.LOG.info("SCENARIO matter target {}", xyz(target));
@@ -2165,11 +2165,20 @@ public final class ClientScenario {
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.ExplosionEvent.Start e) -> {
             if (!e.getLevel().isClientSide() && matterBlast < 0 && matterArmed && e.getExplosion().center().distanceTo(target) < 80) matterBlast = tick;
         });
-        // the ground under the strike builds its chunks first (llvmpipe)
-        at(1200, () -> {
-            matterArmed = true;
-            cmd(String.format(java.util.Locale.ROOT, "incoming %s at %.1f %.1f %.1f", weapon, target.x, target.y, target.z));
-        });
+        // the ground under the strike builds its chunks first (llvmpipe: a far view's chunks take minutes), then the strike
+        for (int k = 1200; k < 9000; k += 20) {
+            int at = k;
+            at(k, () -> {
+                if (matterArmed) return;
+                var lr = Minecraft.getInstance().levelRenderer;
+                BlockPos ground = BlockPos.containing(target.x, target.y - 1, target.z);
+                boolean ready = lr.isSectionCompiled(ground) && lr.isSectionCompiled(ground.offset(0, 0, -32)) && lr.isSectionCompiled(ground.offset(0, 0, 32));
+                if (!ready && at < 8980) return;
+                Incoming.LOG.info("SCENARIO matter strike at tick {}, ground drawn {}", at, ready);
+                matterArmed = true;
+                cmd(String.format(java.util.Locale.ROOT, "incoming %s at %.1f %.1f %.1f", weapon, target.x, target.y, target.z));
+            });
+        }
         matterOn = true;
     }
 
@@ -2186,15 +2195,16 @@ public final class ClientScenario {
                 ua.zentix.incoming.client.fx.smoke.CloudModel.Air.of(ua.zentix.incoming.client.fx.ClientAir.now(), 0.5));
         double t = Math.max(age, 0.5);
         double top = age > 0 ? model.height(t) + 1.2 * model.radius(t) : 30;
-        // near: a ground observer in the cleared corridor (as strike footage is filmed); far: above the trees between
-        double up = distance <= 200 ? 8 : 40;
+        // near: above the crowns beside the cleared corridor (side trees within 20 m of the eye fill the frame lower); far: above the trees between
+        double up = distance <= 200 ? 25 : 40;
         eye = new Vec3(target.x, target.y + up, target.z - distance);
         // the whole cloud when it fits, else the foot held at 0.85 of the lower half-frame and as much above as fits
         double half = Math.toRadians(0.5 * Minecraft.getInstance().options.fov().get());
-        double horizontal = Math.hypot(distance + model.driftZ(t) * 0.7, model.driftX(t) * 0.7);
+        double horizontal = Math.hypot(distance + model.driftZ(t) * 0.35, model.driftX(t) * 0.35);
         double foot = Math.atan2(-up, distance), crown = Math.atan2(top - up, horizontal);
         double pitch = Math.min(0.5 * (foot + crown), foot + 0.85 * half);
-        Vec3 c = new Vec3(target.x + model.driftX(t) * 0.7, eye.y + horizontal * Math.tan(pitch), target.z + model.driftZ(t) * 0.7);
+        // the strike's foot in frame, the drifting cloud at half its drift (the frame spans ±1.2 distances)
+        Vec3 c = new Vec3(target.x + model.driftX(t) * 0.35, eye.y + horizontal * Math.tan(pitch), target.z + model.driftZ(t) * 0.35);
         Incoming.LOG.info("SCENARIO matter look {} m, age {} s: top {} m, pitch {} deg", (int) distance, age, (int) top,
                 String.format(java.util.Locale.ROOT, "%.1f", Math.toDegrees(pitch)));
         cmd(String.format(java.util.Locale.ROOT, "tp @s %.1f %.1f %.1f facing %.1f %.1f %.1f", eye.x, eye.y, eye.z, c.x, c.y, c.z));

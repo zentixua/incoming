@@ -2036,16 +2036,22 @@ public final class SmokePuffs {
             // falls smoothly to zero as its contribution nears the threshold, and no puff appears, vanishes or
             // regroups in one frame. Merging in world cells changed its groups whenever a puff crossed a cell
             // edge: 11.6 puffs per frame changed identity in a 100-strike raid (SmokeJitterTest).
-            if (seenAt.length < holding) seenAt = new double[2 * holding];
+            if (seenAt.length < holding) {
+                seenAt = new double[2 * holding];
+                ranked = new double[2 * holding];
+            }
             int n = 0;
             for (int i = 0; i < holding; i++) {
+                if (merged[i]) continue;
                 double seen = seen(i);
                 seenAt[i] = seen;
-                if (n == order.length) order = java.util.Arrays.copyOf(order, 2 * n);
-                order[n++] = (long) Float.floatToIntBits((float) (2 - Math.min(1, seen))) << 32 | i;
+                ranked[n++] = seen;
             }
-            java.util.Arrays.sort(order, 0, n);
-            double floor = seenAt[(int) order[probeBlobs]], total = 0, lost = 0;
+            // the (cap + 1)-th largest in double: a key rounded to float tied neighbours, and puffs a rounding above the
+            // threshold stayed past the cap (2002 of 2000, SmokeRaidTest)
+            if (n <= probeBlobs) return;
+            java.util.Arrays.sort(ranked, 0, n);
+            double floor = ranked[n - 1 - probeBlobs], total = 0, lost = 0;
             for (int i = 0; i < holding; i++) {
                 double w = floor > 0 ? smoothstep(floor, THIN_FADE * floor, seenAt[i]) : seenAt[i] > 0 ? 1 : 0;
                 total += seenAt[i];
@@ -2057,7 +2063,7 @@ public final class SmokePuffs {
             compact();
         }
 
-        private double[] seenAt = new double[64];
+        private double[] seenAt = new double[64], ranked = new double[64];
 
         /** What pending puff i shows: opacity of its middle × its solid angle (as {@link #thin} ranks it). */
         private double seen(int i) {

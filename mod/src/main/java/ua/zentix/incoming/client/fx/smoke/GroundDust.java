@@ -219,9 +219,16 @@ public final class GroundDust {
      * (life-report §3 #2, +8…+16 s): a low light band about a tenth of the ~100 m column (≈ 2–3·W^⅓). Higher numbers measure
      * the skirt with the stem: WES TR EL-85-12 (AD-A169267, §77) dust to 14.5–18.4 m for 9–15 kg TNT at 6–20 s (7·W^⅓),
      * Ebersole et al. 1980 the whole ground cloud 30 m at 0.5 s for 3 × 55 kg (5.5·W^⅓). 4 is the FM 3-50 middle (est. within
-     * 2–5); the layer's σv is top/2.5 as for the wave layer.
+     * 2–5). Every one of these is a seen top, so it is the skirt's visible top ({@link #SKIRT_SEEN}), not the layer's Kuhl top.
      */
     static final double SKIRT_TOP = 4;
+    /**
+     * Visible top of the skirt in its σv: the clump centre 0.8·σv plus the visible edge at τ 0.05 of a layer whose optical depth
+     * through it is 150–560 in its first seconds (√(2·ln(τ/0.05)) = 4.0–4.3σ; ShapeProbeTest). With σv = top/2.5 of the
+     * wave layer's Kuhl top, a 4·W^⅓ skirt was seen 7.2·W^⅓ high (26 m for a Shahed-136), the height measured for skirt and stem
+     * together (WES 7·W^⅓), and read as a brown lens beside the cap.
+     */
+    static final double SKIRT_SEEN = 5;
 
     private GroundDust(double tntKg, double hobM, double ballM, Ground ground, CloudModel.Air air, double skirtKg) {
         this.air = air;
@@ -297,7 +304,8 @@ public final class GroundDust {
                     // skirt reaches ring at same speed even beyond its edge: front does not jump to ring end beyond edge
                     arrival[k][i] = SKIRT_S * lo / Math.max(skirtR, 1e-9);
                     positive[k][i] = Math.max(SKIRT_S * (Math.min(hi, skirtR) - Math.min(lo, skirtR)) / Math.max(skirtR, 1e-9), 0.05);
-                    first[k][i] = SKIRT_TOP * Math.cbrt(Math.max(tntKg, 0));
+                    // the Kuhl-law top whose layer (σv = top/2.5, sigmaV) is seen SKIRT_TOP·W^⅓ high
+                    first[k][i] = 2.5 * SKIRT_TOP * Math.cbrt(Math.max(tntKg, 0)) / SKIRT_SEEN;
                     // breach fines are neither ball-entrained nor stem-drawn: do not count twice
                     stem[k][i] = 0;
                     ball[k][i] = false;

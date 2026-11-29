@@ -130,6 +130,14 @@ class SmokeRaidTest {
                     out.tube(x + ax, ay, z + az, sa, sa, 0, massA, x + bx, by, z + bz, sb, sb, 0, massB, dustR, dustG, dustB, kelvin, rise,
                             sa / Math.max(growth, 1));
                 }
+
+                // the stem with its soot as one tube, as FarBlasts draws it
+                @Override
+                public void stem(double ax, double ay, double az, double sa, double sootA, double massA, double bx, double by, double bz, double sb,
+                                 double sootB, double massB, double kelvin, double rise) {
+                    out.tube(x + ax, ay, z + az, sa, sa, sootA, massA, x + bx, by, z + bz, sb, sb, sootB, massB, dustR, dustG, dustB, kelvin, rise,
+                            sa / Math.max(growth, 1));
+                }
             });
             out.look(SmokeGrid.Look.SMOKE, 0);
             if (curtain != null && t < curtain.life) FarBlasts.curtainClubs(curtain, t, seed, x, 0, z, curtainK, clodR, clodG, clodB, out);

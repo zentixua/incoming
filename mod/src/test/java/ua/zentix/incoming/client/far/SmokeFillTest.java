@@ -86,7 +86,7 @@ class SmokeFillTest {
      * World-space puffs: fill comes from four vertices; opacity comes from ray intersection with the actual plane.
      * quads retains screen metadata for count and size checks; it does not define the measured frame.
      */
-    static final class Screen implements SmokePuffs.Out {
+    static class Screen implements SmokePuffs.Out {
         final FarView view;
         final List<double[]> quads = new ArrayList<>();
         final List<Puff> puffs = new ArrayList<>();

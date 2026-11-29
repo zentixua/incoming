@@ -17,7 +17,7 @@ class MatterProbeTest {
 
     /**
      * The low dust is not a decimetre film under a floating cap: through the first 20 s the skirt holds at least as much
-     * extinction as the cap's dust (COMBIC: skirt 1.875 × cap and stem), stands {@code SKIRT_TOP}·W^⅓ high (FM 3-50: 3.2–5.3·W^⅓
+     * extinction as the cap's dust (COMBIC: skirt 1.875 × cap and stem), is seen {@code SKIRT_TOP}·W^⅓ high (FM 3-50: 3.2–5.3·W^⅓
      * for 155 mm) and the stem joins it to the cloud bottom; the cloud ends at a·W^⅓ (Church, skyline footage), the low dust
      * sooner (Gaza: 300 of 430 s).
      */
@@ -30,8 +30,10 @@ class MatterProbeTest {
                 double[] p = parts(m, t);
                 double capDust = m.capDust(t) * DustModel.K_MIX;
                 assertTrue(p[3] >= capDust, kg + " kg, " + t + " s: skirt " + p[3] + " against cap dust " + capDust);
-                // the turbulence of the air grows the layer later (Briggs): the measured heights are of the first ~10 s
-                if (t <= 10) assertTrue(p[7] >= 2.5 * w && p[7] <= 6 * w, kg + " kg, " + t + " s: skirt top " + p[7] + " m");
+                // the turbulence of the air grows the layer later (Briggs): the measured heights are of the first ~10 s, and they are
+                // seen tops (FM 3-50: 3.2–5.3·W^⅓ for 155 mm), so the skirt's visible edge is held, not its mass top
+                double seen = ShapeProbeTest.skirtSeenTop(m, t);
+                if (t <= 10) assertTrue(seen >= 3.2 * w && seen <= 5.3 * w, kg + " kg, " + t + " s: skirt seen top " + seen + " m");
                 assertTrue(p[1] > 0, kg + " kg, " + t + " s: stem");
             }
             assertTrue(Math.abs(m.capLife - CloudModel.LIFE_SOIL * w) < 1e-6, kg + " kg: life " + m.capLife);
