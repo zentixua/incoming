@@ -117,15 +117,15 @@ public final class FarBlasts {
      * by footage ({@code CloudModel.shownLife}: minutes, not the contrast law's 30–60 min that stacked hundreds of clouds into one
      * opaque layer over a raid). Dev sandbox A/B: off draws only the fireball, ejecta curtain, condensation, water and fire plumes.
      */
-    private static volatile boolean capShown = false;
+    private static volatile boolean capShown = true;
     /**
      * presentation, not physical (Artem, 29.11.2026, guide "Not physical"): until a smoke volume draws them, the billboard puffs of
      * the cloud draw {@link #CLOUD_THIN} of its matter once the fireball has cooled, and the ground and crush dust
      * {@link #GROUND_THIN} of theirs: drawn whole they stood as opaque flat layers. Same share as the thin launch cloud.
      */
-    public static volatile double CLOUD_THIN = 0.25;
+    public static volatile double CLOUD_THIN = 0.15;
     /** presentation, not physical (est.): share of the ground and crush dust drawn. */
-    public static volatile double GROUND_THIN = 0.2;
+    public static volatile double GROUND_THIN = 0.1;
     /** presentation (est.): seconds over which the cloud thins from whole to its share after {@code from}. */
     static final double THIN_SECONDS = 4;
 
