@@ -246,13 +246,14 @@ class SmokeGridTest {
      */
     @Test
     void overflowDropsWholeFarClouds() {
-        Cloud far = new Cloud(300, 200), near = new Cloud(10, 300), mid = new Cloud(100, 250), small = new Cloud(400, 10);
+        int u = SmokeGrid.MAX_BLOBS / 512;
+        Cloud far = new Cloud(300, 200 * u), near = new Cloud(10, 300 * u), mid = new Cloud(100, 250 * u), small = new Cloud(400, 10 * u);
         SmokeGrid.Frame f = frame(0, 0, 0, far, near, mid, small);
         assertEquals(Boolean.TRUE, near.placed);
         assertEquals(Boolean.TRUE, far.placed, "300 + 200 ≤ 512");
         assertEquals(Boolean.FALSE, mid.placed, "closer than the distant one, but 300 + 250 > 512 - it is completely absent");
         assertEquals(Boolean.TRUE, small.placed, "10 billows still fit");
-        assertEquals(510, f.count);
+        assertEquals(510 * u, f.count);
     }
 
     /** The cloud, whose billows have gone beyond all the cascades (blown away by the wind), does not go into the grid at all - it draws itself, and not by cutting it off. */
@@ -401,7 +402,8 @@ class SmokeGridTest {
     /**
      * Clouds of conventional weapons do not declare themselves by grid scale: clouds of explosions ({@code FarBlasts}) and smoke of fires
      *  ({@code FireSmoke}) and launch clouds ({@code LaunchCloud}, and ICBM) do not override {@link SmokeGrid.Source#volume}.
-     * New source of grid scale - deliberately here.
+     * New source of grid scale - deliberately here. The blast cloud's volume matter ({@code FarBlasts} {@code Haze}) declares itself on
+     * purpose: it takes the cell's blur ({@link SmokeGrid.Source#blurs}) and is never drawn as puffs.
      */
     @Test
     void conventionalCloudsAreNotVolume() throws java.io.IOException {
@@ -425,6 +427,6 @@ class SmokeGridTest {
                 }
             }
         }
-        assertEquals(List.of(), volume, "grid scale sources");
+        assertEquals(List.of("client/far/FarBlasts.java"), volume, "grid scale sources");
     }
 }

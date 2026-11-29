@@ -68,7 +68,7 @@ import ua.zentix.incoming.nuclear.model.FuelPool;
  * <b>Optics.</b> Mass extinction: soot {@link #SOOT_K} m²/kg with albedo {@link #SOOT_W} and asymmetry
  * {@link #SOOT_G}; dust {@code DustModel.K_MIX} (geometric optics of nuclear dust grains; as coarse grains settle,
  * extinction follows the fine share, {@code DustModel.extinctionAloft}); condensation drops (5 µm): 3Q/(2ρr) =
- * 600 m²/kg. The cloud stays visible while its transverse optical depth exceeds {@link #SEEN} (Koschmieder contrast threshold).
+ * 600 m²/kg. How long the cloud stays visible is the simple rule {@link #visibleLife}, not this optics.
  */
 public final class CloudModel {
     static final double G = 9.80665, RHO = 1.225, CP = 1005, T_AIR = 288.15;
@@ -432,7 +432,7 @@ public final class CloudModel {
         // skirt follows surrounding surfaces (heights relative to explosion point, as wave dust); at a server-found face, from
         // explosion point, not coarse distant ground height (unknown surface heights mean exactly at the face)
         crushed = GroundDust.skirt(onWater ? 0 : source.chargeKg(), target.atFace() ? 0 : hob, cold, surface, air);
-        life = Math.max(lifeSeconds(), Math.min(LIFE_MAX, Math.max(ground.life, crushed.life)));
+        life = Math.max(visibleLife(source.chargeKg()), Math.max(fireSeconds, 1));
     }
 
     /**
@@ -826,28 +826,45 @@ public final class CloudModel {
         return ua.zentix.incoming.nuclear.model.MushroomModel.STEM_INFLOW * Math.max(0, height(t) - height(from));
     }
 
-    /** Cloud visibility duration, s: while {@link #tau} exceeds {@link #SEEN}, no longer than {@link #LIFE_MAX}. */
-    private double lifeSeconds() {
-        double lo = 0, hi = LIFE_MAX;
-        if (tau(hi) >= SEEN) return hi;
-        if (tau(1) < SEEN) return Math.max(fireSeconds, 1);
-        lo = 1;
-        for (int i = 0; i < 40; i++) {
-            double mid = 0.5 * (lo + hi);
-            if (tau(mid) >= SEEN) lo = mid;
-            else hi = mid;
-        }
-        return lo;
+    /**
+     * Visible life of a conventional blast's cloud and dust, s: {@link #LIFE_REF_S}·(W/{@link #LIFE_REF_KG})^⅓ for W kg TNT
+     * (est.: a simple rule through two observations, not a dispersion law; presentation of how long the strike's air stays seen).
+     * A 155 mm HE burst (~7 kg) obscures for seconds to about a minute, then drifts away as a thin cloud (US Army FM 3-50,
+     * "Smoke Operations", 1990, app. G); the Iowa Army Ammunition Plant blast of 25.11.2026 (2.7–3.2 t TNT equivalent)
+     * left no visible smoke by 6 minutes. The cube root is the blast's own length scale (Hopkinson–Cranz), so cloud size and
+     * its dispersal time scale together. Shahed-136 ~1.7 min, cruise missile ~3.6 min, the B-2's bomb ~6 min.
+     * The Gaussian-puff law with a contrast threshold kept clouds 34–60 minutes, and hundreds of strikes then overlapped into one
+     * opaque layer over a city; with this rule a raid shows its fresh clouds and the fire columns.
+     */
+    public static double visibleLife(double chargeKg) {
+        return LIFE_REF_S * Math.cbrt(Math.max(chargeKg, 0.01) / LIFE_REF_KG);
     }
 
+    /** Reference of {@link #visibleLife}: a ~10 kg charge stays visible about a minute, s and kg TNT. */
+    public static final double LIFE_REF_S = 60, LIFE_REF_KG = 10;
+    /** Share of {@link #life} the cloud keeps its full matter before it starts to dissolve (est., presentation). */
+    public static final double DISSOLVE_FROM = 0.3;
+    /** Ground and crushed dust are heavier and settle first: they are gone by this share of {@link #life} (est., presentation). */
+    public static final double DUST_GONE = 0.5;
+
     /**
-     * Cloud matter share rendered at age t: a cloud thinning to visibility threshold is already invisible at end of life,
-     * so 1; a cloud still dense at {@link #LIFE_MAX} fades smoothly over its final tenth (no jump).
+     * Cloud matter share rendered at age t: whole until {@link #DISSOLVE_FROM} of life, then dissolving smoothly to nothing at
+     * {@link #life} (smoothstep: no step in opacity or its rate).
      */
     double fade(double t) {
-        if (t >= life) return 0;
-        if (life < LIFE_MAX) return 1;
-        return Math.min(1, (life - t) / (0.1 * life));
+        return dissolve(t, DISSOLVE_FROM * life, life);
+    }
+
+    /** Ground and crushed dust share at age t: as {@link #fade}, gone by {@link #DUST_GONE} of life. */
+    double dustFade(double t) {
+        return dissolve(t, DISSOLVE_FROM * DUST_GONE * life, DUST_GONE * life);
+    }
+
+    static double dissolve(double t, double from, double to) {
+        if (t <= from) return 1;
+        if (t >= to) return 0;
+        double u = (t - from) / (to - from);
+        return 1 - u * u * (3 - 2 * u);
     }
 
     /** Young condensation participates in culling too, without generating its shell cells. */
@@ -959,8 +976,9 @@ public final class CloudModel {
             }
         }
         // wave dust layer on surfaces it rose from and where it drained (heights relative to explosion point)
-        ground.blobs(t, fade, (x, y, z, gh, gv, d) -> out.ground(x, y, z, gh, gv, d, inBall(t, x, y, z, T_AIR)));
-        crushed.blobs(t, fade, (x, y, z, gh, gv, d) -> out.crushed(x, y, z, gh, gv, d, inBall(t, x, y, z, T_AIR)));
+        double settle = dustFade(t);
+        ground.blobs(t, settle, (x, y, z, gh, gv, d) -> out.ground(x, y, z, gh, gv, d, inBall(t, x, y, z, T_AIR)));
+        crushed.blobs(t, settle, (x, y, z, gh, gv, d) -> out.crushed(x, y, z, gh, gv, d, inBall(t, x, y, z, T_AIR)));
     }
 
     /** Explosive soot, kg: free detonation carbon surviving ball afterburning ({@link #SOOT_SURVIVES}). */

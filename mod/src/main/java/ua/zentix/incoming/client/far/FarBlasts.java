@@ -15,6 +15,7 @@ import ua.zentix.incoming.client.fx.smoke.BlastTarget;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.client.fx.smoke.Ejecta;
 import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
+import ua.zentix.incoming.client.fx.smoke.VolumeSnapshots;
 import ua.zentix.incoming.client.fx.smoke.WaterBlast;
 import ua.zentix.incoming.client.sound.Acoustics;
 import ua.zentix.incoming.client.sound.BlastSounds;
@@ -111,6 +112,28 @@ public final class FarBlasts {
     private static long lastDelay;
 
     private FarBlasts() {}
+
+    /**
+     * presentation, not physical (Artem, 29.11.2026, guide "Not physical"): the smoke cloud of a conventional blast (cap, stem) and
+     * its ground and crush dust are not drawn. Their billboard puffs, hundreds of clouds over a raid, read as a huge opaque layer of
+     * flat cards that jump on each rebuild; they stay off until a shared smoke volume draws them. The fireball, the ejecta curtain,
+     * fire plumes, trails, the condensation cloud and water spray stay.
+     */
+    private static volatile boolean capShown = false;
+    /** Dev sandbox and scenario A/B: draw the cloud and its dust again (the look before they were switched off). */
+    public static void scenarioCap(boolean on) {
+        capShown = on;
+    }
+
+    /**
+     * The cloud and its dust as matter of the shared smoke volume ({@link Haze}: the camera grid, the pall march with its billow
+     * noise), not puffs. Probe: on by default on this branch, {@code /smokevol on|off} in the dev sandbox.
+     */
+    private static volatile boolean volumeHaze = true;
+    /** Dev sandbox A/B of the volume cloud (only strikes after the switch). */
+    public static void scenarioVolume(boolean on) {
+        volumeHaze = on;
+    }
 
     /** One explosion: where, what kind, its cloud (the model or the bomb's former picture), its random seed and the last terrain ray. */
     private static final class Event implements SmokeGrid.Source {
@@ -358,8 +381,11 @@ public final class FarBlasts {
         public boolean emit(double seconds, SmokeGrid.Sink out) {
             if (!alive || level != Minecraft.getInstance().level) return false;
             double t = sourceAge(seconds);
-            if (t >= Math.max(model.life, water == null ? 0 : water.mistLife())) return false;
-            if (t < model.life) {
+            // without the cloud a source lives only for its curtain, condensation and water: an empty old cloud must not hold a place
+            // among the drawn sources
+            double life = capShown ? model.life : Math.max(curtain == null ? 0 : curtain.life, model.condensationSeconds());
+            if (t >= Math.max(life, water == null ? 0 : water.mistLife())) return false;
+            if (capShown && t < model.life) {
                 double growth = puffGrowth(seconds);
                 // the airburst cloud — its own frames (by the cloud's growth, like a smoke cloud); the dust of a crushed target — frames
                 // of its own matter: loose — ejecta, cohesive — crush (by the share of its life)
@@ -404,6 +430,78 @@ public final class FarBlasts {
             // Jets come out of the surface, even when the charge itself is under it.
             if (water != null) water.blobs(t, out, x, y + water.depth, z);
             return true;
+        }
+
+        /**
+         * The cloud of this blast as volume matter ({@link #volumeHaze}): its cap, stem, ground and crush dust go into the camera smoke
+         * grid as Gaussians and are drawn by the pall march (its billow noise gives the edges), never as puffs. Sampled by
+         * {@link VolumeSnapshots}: refreshed when due within the frame budget, crossfaded between samples. Lives the model's life,
+         * even after the event itself retires ({@link #CAP}): the volume costs the same with more clouds.
+         */
+        final class Haze implements SmokeGrid.Source {
+            private final VolumeSnapshots samples = new VolumeSnapshots();
+
+            @Override
+            public boolean volume() { return true; }
+
+            @Override
+            public boolean blurs() { return true; }
+
+            @Override
+            public boolean ended() {
+                return level != Minecraft.getInstance().level || sourceAge(SmokeGrid.seconds(0)) >= model.life;
+            }
+
+            @Override
+            public double age(double seconds) { return sourceAge(seconds); }
+
+            @Override
+            public long seed() { return seed; }
+
+            @Override
+            public boolean emit(double seconds, SmokeGrid.Sink out) {
+                if (level != Minecraft.getInstance().level) return false;
+                double t = sourceAge(seconds);
+                if (t >= model.life) return false;
+                return samples.emit(seconds, t, SmokeGrid.eyeX(), SmokeGrid.eyeY(), SmokeGrid.eyeZ(), this::sample, out);
+            }
+
+            private boolean sample(double seconds, SmokeGrid.Sink out) {
+                double t = sourceAge(seconds);
+                if (t >= model.life) return false;
+                double share = model.capMatterShare(t);
+                float cr = mix(matterR, dustR, share), cg = mix(matterG, dustG, share), cb = mix(matterB, dustB, share);
+                model.blobs(t, new CloudModel.Blobs() {
+                    @Override
+                    public void blob(double bx, double by, double bz, double sh, double sv, double soot, double dustKg, double water, double kelvin,
+                                     double rise) {
+                        out.blob(x + bx, y + by, z + bz, sh, sv, soot, dustKg, water, cr, cg, cb, kelvin, rise);
+                    }
+
+                    @Override
+                    public void ground(double bx, double by, double bz, double sh, double sv, double dustKg, double kelvin) {
+                        out.blob(x + bx, y + by, z + bz, sh, sv, 0, dustKg, 0, dustR, dustG, dustB, kelvin, 0);
+                    }
+
+                    @Override
+                    public void crushed(double bx, double by, double bz, double sh, double sv, double dustKg, double kelvin) {
+                        out.blob(x + bx, y + by, z + bz, sh, sv, 0, dustKg, 0, matterR, matterG, matterB, kelvin, 0);
+                    }
+
+                    @Override
+                    public void tube(double ax, double ay, double az, double sa, double massA, double bx, double by, double bz, double sb,
+                                     double massB, double kelvin, double rise) {
+                        out.tube(x + ax, y + ay, z + az, sa, sa, 0, massA, x + bx, y + by, z + bz, sb, sb, 0, massB, dustR, dustG, dustB, kelvin,
+                                rise, sa);
+                    }
+                });
+                return true;
+            }
+
+            @Override
+            public String toString() {
+                return "Haze[" + samples.clumps() + " clumps]";
+            }
         }
 
         /** Water follows the pressure history, rather than appearing at the final radius in the first frame. */
@@ -559,6 +657,7 @@ public final class FarBlasts {
             if (old.soundPending) SOUNDS.addLast(old);
         });
         SmokeGrid.add(e);
+        if (!capShown && volumeHaze) SmokeGrid.add(e.new Haze());
         return model;
     }
 

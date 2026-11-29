@@ -51,7 +51,7 @@ public final class SmokeGrid {
      * Maximum frame clumps (clump table width). Overflow removes sources farthest from eye, whole
      * ({@link Source#placed}): they render themselves ({@code FarBlasts} quads), not half a cloud.
      */
-    public static final int MAX_BLOBS = 512;
+    public static final int MAX_BLOBS = 4096;
     /** Maximum clumps sources can emit per frame before layout (overflow excludes source from grid). */
     static final int STAGED = 8 * MAX_BLOBS;
     /** Numbers per staged clump: 16 {@link Sink#segment} parameters and source number. */
@@ -106,6 +106,14 @@ public final class SmokeGrid {
          * Conventional weapon clouds do not: effects-layer quads render them ({@link #quads}).
          */
         default boolean volume() {
+            return false;
+        }
+
+        /**
+         * Volume source whose clumps may be narrower than two cells of their cascade ({@link #RESOLVE}): it takes the cell's blur
+         * and its detail comes from the march's billow noise, not from puffs. Such a source is never drawn by quads.
+         */
+        default boolean blurs() {
             return false;
         }
 
@@ -389,7 +397,7 @@ public final class SmokeGrid {
     public static void quads(java.util.function.Predicate<Source> each) {
         for (var it = SOURCES.iterator(); it.hasNext(); ) {
             Source s = it.next();
-            if (on() && IN_GRID.contains(s)) continue;
+            if (on() && IN_GRID.contains(s) || s.blurs()) continue;
             if (!each.test(s)) {
                 IN_GRID.remove(s);
                 it.remove();
@@ -427,6 +435,7 @@ public final class SmokeGrid {
         frameX = eyeX;
         frameY = eyeY;
         frameZ = eyeZ;
+        VolumeSnapshots.beginFrame();
         f.count = 0;
         Arrays.fill(f.min, Float.MAX_VALUE);
         Arrays.fill(f.max, -Float.MAX_VALUE);
@@ -503,7 +512,7 @@ public final class SmokeGrid {
             // also clump narrower than two cells of its cascade: grid would draw cell, not cloud
             boolean all = true;
             for (int i = first[k]; i < first[k] + count[k] && all; i++) all = resolves(corner, STAGE_BLOBS, i * STAGE);
-            if (!all) continue;
+            if (!all && !sources.get(k).blurs()) continue;
             room -= count[k];
             in[k] = true;
             for (int i = first[k]; i < first[k] + count[k]; i++) {
