@@ -1007,8 +1007,8 @@ class Plan(unittest.TestCase):
 
     def test_strikes_add_up_to_the_scene_totals(self):
         at_c = [s for s in self.salvos() if s["x"] == 1000.0]
-        self.assertEqual([s["expect"] for s in at_c], [1, 15, 24, 60])
-        self.assertEqual(sum(s["expect"] for s in at_c), 100)
+        self.assertEqual([s["expect"] for s in at_c], [1, 15, 24, 60, 200])
+        self.assertEqual(sum(s["expect"] for s in at_c), 300)
 
     def test_one_command_per_strike_at_its_own_point_via_it(self):
         for s in self.salvos():

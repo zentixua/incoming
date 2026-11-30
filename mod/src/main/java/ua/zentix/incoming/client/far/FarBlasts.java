@@ -275,6 +275,22 @@ public final class FarBlasts {
             return !alive || level != Minecraft.getInstance().level;
         }
 
+        double capMatterShare(double t) {
+            return model.capMatterShare(t);
+        }
+
+        /** Hero volume slot share (0..1, {@link #heroes}); its puffs of the hero parts take the rest. */
+        double hero;
+        /** Holds a hero slot (fading in or out). */
+        boolean heroSlot;
+        /** Hero selection wants it this frame. */
+        boolean heroWanted;
+
+        @Override
+        public double heroShare() {
+            return hero;
+        }
+
         @Override
         public long seed() {
             return seed;
@@ -378,18 +394,21 @@ public final class FarBlasts {
                     @Override
                     public void blob(double bx, double by, double bz, double sh, double sv, double soot, double dustKg, double water, double kelvin,
                                      double rise) {
+                        out.hero(true);
                         out.look(cap, capFrame);
                         out.blob(x + bx, y + by, z + bz, sh, sv, soot, dustKg, water, cr, cg, cb, kelvin, rise);
                     }
 
                     @Override
                     public void ground(double bx, double by, double bz, double sh, double sv, double dustKg, double kelvin) {
+                        out.hero(false);
                         out.look(SmokeGrid.Look.SMOKE, 0);
                         out.blob(x + bx, y + by, z + bz, sh, sv, 0, dustKg, 0, dustR, dustG, dustB, kelvin, 0);
                     }
 
                     @Override
                     public void crushed(double bx, double by, double bz, double sh, double sv, double dustKg, double kelvin) {
+                        out.hero(true);
                         out.look(crush, crushFrame);
                         out.blob(x + bx, y + by, z + bz, sh, sv, 0, dustKg, 0, matterR, matterG, matterB, kelvin, 0);
                     }
@@ -407,8 +426,10 @@ public final class FarBlasts {
                         stemRow.add(ax, ay, az, sa, sootA, massA, bx, by, bz, sb, sootB, massB, kelvin, rise);
                     }
                 });
+                out.hero(true);
                 stemRow.flush(out, x, y, z, dustR, dustG, dustB);
             }
+            out.hero(false);
             out.look(SmokeGrid.Look.SMOKE, 0);
             // each group keeps its own numbers ({@link SmokeGrid.Sink#slot}): the cloud's changing count must not renumber them
             if (curtain != null && t < curtain.life) curtainClubs(curtain, t, seed, x, y, z, curtainK, dustR, dustG, dustB, out);
@@ -1084,6 +1105,179 @@ public final class FarBlasts {
             any = true;
         }
         return any;
+    }
+
+    /** Hero cap (`-Dincoming.hero.max`, 0 turns the hero volumes off): HIGH 16 (est., Deterrence's ULTRA). */
+    private static int HERO_MAX = Math.max(0, Math.min(16, Integer.getInteger("incoming.hero.max", 16)));
+
+    private static int heroProbe;
+
+    /** Client scenarios: probe channels of the hero shape (bits: roll, billows, shear, stem and skirt off). */
+    public static void scenarioHeroProbe(int mask) {
+        heroProbe = mask;
+        ua.zentix.incoming.client.fx.layer.DustWallDiag.pallHistory = (mask & 16) == 0;
+    }
+
+    /** Client scenarios: hero cap (0 draws every cloud by its puffs, the A/B baseline). */
+    public static void scenarioHeroMax(int max) {
+        HERO_MAX = Math.max(0, Math.min(16, max));
+    }
+    /** Slot fade in and out, s (a fresh blast takes its slot at once). */
+    static final double HERO_FADE = 0.6;
+    /** A cloud is a hero until its thermal's rise ends, at most this age, s (est.; then its puffs, crossfaded). */
+    static final double HERO_SECONDS = 120;
+    /** Retention: a slotted cloud's priority counts this much more (no flip-flop at equal size). */
+    static final double HERO_KEEP = 1.2;
+    private static long heroNanos;
+    private static final float[] CAP_W = new float[3], STEM_W = new float[3], SKIRT_W = new float[3];
+    private static int heroesShown;
+
+    /** Age at which the cloud stops being a hero, s. */
+    private static double heroEnd(Event e) {
+        return Math.min(e.model.life, Math.min(Math.max(e.model.topSeconds, 30), HERO_SECONDS));
+    }
+
+    /**
+     * Hero volumes of this frame into the pall frame's table row ({@code hero.glsl}): young blast clouds by screen size
+     * (R / (d − R/2), ×0.3 behind the camera), at most {@link #HERO_MAX}; a slot fades in and out over {@link #HERO_FADE}
+     * (a strike younger than one fade takes it at once). Their cap, stem and crushed skirt puffs take the opacity the hero
+     * leaves ({@link Event#heroShare}). Returns the count written.
+     */
+    public static int heroes(Vec3 eye, Vec3 forward, float partial, double sky, float[] table, int row) {
+        long now = System.nanoTime();
+        double dt = heroNanos == 0 ? 0 : Math.min(0.25, (now - heroNanos) * 1e-9);
+        heroNanos = now;
+        ClientLevel level = Minecraft.getInstance().level;
+        int slotted = 0, candidates = 0;
+        heroCalls++;
+        for (Event e : EVENTS) {
+            e.heroWanted = false;
+            if (e.heroSlot) slotted++;
+        }
+        if (HERO_MAX > 0) {
+            // the HERO_MAX largest on screen are wanted (slotted ones by HERO_KEEP), the rest fade out
+            Event[] best = HERO_BEST;
+            double[] score = HERO_SCORE;
+            int n = 0;
+            for (Event e : EVENTS) {
+                candidates++;
+                if (e.level != level || !e.alive || e.water != null) continue;
+                double t = BlastTime.seconds(BlastTime.ticks(), e.born, partial);
+                if (t < 0 || t >= heroEnd(e) - HERO_FADE) continue;
+                double r = Math.max(ua.zentix.incoming.client.fx.smoke.HeroShape.capRadius(e.model, t), 1);
+                double dx = e.x + e.model.driftX(t) - eye.x, dy = e.y + e.model.height(t) - eye.y, dz = e.z + e.model.driftZ(t) - eye.z;
+                double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                double p = r / Math.max(d - 0.5 * r, 0.5 * r);
+                if ((dx * forward.x + dy * forward.y + dz * forward.z) < -r) p *= 0.3;
+                if (e.heroSlot) p *= HERO_KEEP;
+                if (t < HERO_FADE) p += 10;
+                int at = n < HERO_MAX ? n++ : -1;
+                if (at < 0) {
+                    int worst = 0;
+                    for (int i = 1; i < n; i++) if (score[i] < score[worst]) worst = i;
+                    if (p <= score[worst]) continue;
+                    at = worst;
+                }
+                best[at] = e;
+                score[at] = p;
+            }
+            for (int i = 0; i < n; i++) best[i].heroWanted = true;
+            Arrays.fill(best, null);
+        }
+        int count = 0;
+        for (Event e : EVENTS) {
+            if (e.heroWanted && !e.heroSlot) {
+                if (slotted >= HERO_MAX) e.heroWanted = false;
+                else {
+                    e.heroSlot = true;
+                    slotted++;
+                    heroEntered++;
+                    double t = BlastTime.seconds(BlastTime.ticks(), e.born, partial);
+                    e.hero = t < HERO_FADE ? 1 : 0;
+                }
+            }
+            if (!e.heroSlot) {
+                e.hero = 0;
+                continue;
+            }
+            e.hero = Math.clamp(e.hero + (e.heroWanted ? dt : -dt) / HERO_FADE, 0, 1);
+            if (e.hero <= 0 && !e.heroWanted) {
+                e.heroSlot = false;
+                heroLeft++;
+                continue;
+            }
+            if (count >= 16) continue;
+            double t = BlastTime.seconds(BlastTime.ticks(), e.born, partial);
+            double share = e.capMatterShare(t);
+            CAP_W[0] = mix(e.matterR, e.dustR, (float) share);
+            CAP_W[1] = mix(e.matterG, e.dustG, (float) share);
+            CAP_W[2] = mix(e.matterB, e.dustB, (float) share);
+            STEM_W[0] = e.dustR; STEM_W[1] = e.dustG; STEM_W[2] = e.dustB;
+            SKIRT_W[0] = e.matterR; SKIRT_W[1] = e.matterG; SKIRT_W[2] = e.matterB;
+            int at = row + count * ua.zentix.incoming.client.fx.smoke.HeroShape.TEXELS * 4;
+            if (!ua.zentix.incoming.client.fx.smoke.HeroShape.write(e.model, t, CAP_W, STEM_W, SKIRT_W, e.seed, table, at)) continue;
+            // scenario probe channels: 1 no roll, 2 no billows, 4 no shear, 8 no stem/skirt
+            if ((heroProbe & 1) != 0) table[at + 2 * 4 + 2] = 0;
+            if ((heroProbe & 2) != 0) table[at + 2 * 4 + 3] = 0;
+            if ((heroProbe & 4) != 0) { table[at + 2 * 4] = 0; table[at + 2 * 4 + 1] = 0; }
+            if ((heroProbe & 8) != 0) { table[at + 4 * 4 + 3] = 0; table[at + 6 * 4 + 1] = 0; }
+            // eye-relative positions (cap, stem ends, skirt, bounds)
+            float ox = (float) (e.x - eye.x), oy = (float) (e.y - eye.y), oz = (float) (e.z - eye.z);
+            for (int texel : HERO_POSITIONS) {
+                int i = at + texel * 4;
+                table[i] += ox;
+                table[i + 1] += oy;
+                table[i + 2] += oz;
+            }
+            // the glowing ball is the fire body: the cap's smoke shows by the share the body melts (SmokePuffs.smokeShare)
+            double smoke = 1 - CloudModel.glowShare(e.model.kelvin(t), sky);
+            table[at + 7 * 4 + 3] = (float) (e.hero * smoke);
+            count++;
+        }
+        heroesShown = count;
+        heroCandidates = candidates;
+        return count;
+    }
+
+    private static final int[] HERO_POSITIONS = {0, 3, 4, 5, 10, 11};
+    private static final Event[] HERO_BEST = new Event[16];
+    private static final double[] HERO_SCORE = new double[16];
+
+    /** The pall pass did not draw this frame: no hero is on screen, so every cloud's puffs take all of its matter again. */
+    public static void heroesLost() {
+        for (Event e : EVENTS) {
+            e.hero = 0;
+            e.heroSlot = false;
+        }
+        heroesShown = 0;
+    }
+
+    private static int heroCandidates, heroCalls, heroEntered, heroLeft;
+
+    /** Scenario log: calls, events, slotted, written. */
+    public static String heroDescribe() {
+        int slotted = 0;
+        StringBuilder b = new StringBuilder();
+        for (Event e : EVENTS) if (e.heroSlot) slotted++;
+        b.append(String.format(Locale.ROOT, "calls %d events %d slotted %d shown %d max %d entered %d left %d", heroCalls, heroCandidates, slotted,
+                heroesShown, HERO_MAX, heroEntered, heroLeft));
+        if (EVENTS.size() > 4) return b.toString();
+        for (Event e : EVENTS) {
+            double t = BlastTime.seconds(BlastTime.ticks(), e.born, 0);
+            b.append(String.format(Locale.ROOT, " [t %.1f end %.1f life %.1f w %.2f alive %b water %b]", t, heroEnd(e), e.model.life, e.hero, e.alive, e.water != null));
+        }
+        return b.toString();
+    }
+
+    /** Client scenarios: age of the oldest live blast, s (−1: none). */
+    public static double firstAge() {
+        for (Event e : EVENTS) if (e.alive) return BlastTime.seconds(BlastTime.ticks(), e.born, 0);
+        return -1;
+    }
+
+    /** Hero volumes drawn in the last frame (for the scenario log). */
+    public static int heroesShown() {
+        return heroesShown;
     }
 
     /**

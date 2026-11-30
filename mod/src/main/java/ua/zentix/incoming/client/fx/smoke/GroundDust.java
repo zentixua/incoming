@@ -1121,7 +1121,8 @@ public final class GroundDust {
                 mean = e[0];
                 double sh = e[1];
                 if (!levels) {
-                    out.blob(0, 0, 0, sh, v, mass * fade, 0, surface[k][a]);
+                    // terrain-free probes: x carries the clump's mean radius (no heading, path or level)
+                    out.blob(mean, 0, 0, sh, v, mass * fade, 0, surface[k][a]);
                     continue;
                 }
                 double ang = heading[k][a], path = source;
@@ -1460,6 +1461,24 @@ public final class GroundDust {
     public double[] drift(double t, double zc) {
         double lean = air.wind(Math.max(2, zc)) * Math.max(t, 0);
         return new double[]{air.windX() * lean, air.windZ() * lean};
+    }
+
+    /**
+     * Terrain-free moments of the layer at age t for a hero volume's skirt ({@link HeroShape}): {@code out[0]} dust
+     * (extinction in mixture kg), {@code out[1]} mass-mean of ρ² + 2σh² (horizontal second moment about the blast axis,
+     * m²), {@code out[2]} mass-mean σv (m). The wind drift is the caller's ({@link #drift}).
+     */
+    void moments(double t, double[] out) {
+        out[0] = out[1] = out[2] = 0;
+        emit(t, 1, false, (x, y, z, sh, sv, dust, mass, source) -> {
+            out[0] += dust;
+            out[1] += dust * (x * x + 2 * sh * sh);
+            out[2] += dust * sv;
+        });
+        if (out[0] > 0) {
+            out[1] /= out[0];
+            out[2] /= out[0];
+        }
     }
 
     /** Densest layer clump optical depth at age t (horizontal through center). */

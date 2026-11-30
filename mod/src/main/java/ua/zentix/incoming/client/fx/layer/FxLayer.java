@@ -396,6 +396,7 @@ public final class FxLayer {
             if (!pallDrawn) {
                 PallPass.reset();
                 DustWallPass.idle();
+                if (pall != null && pall.heroCount > 0) ua.zentix.incoming.client.far.FarBlasts.heroesLost();
             }
             // clouds whose volume did not fit (pall frame not drawn) are drawn as quads from the next frame
             SmokeGrid.drawn(pall == null || pall.smoke == null || pallDrawn && SmokePass.filled());

@@ -218,11 +218,14 @@ public final class SmokePreparation {
         private int count, nextId;
         private SmokeGrid.Look look = SmokeGrid.Look.SMOKE;
         private double frame;
+        /** The following entries are parts the source's hero volume draws ({@link SmokeGrid.Sink#hero}): kept in the look field. */
+        private boolean hero;
+        private static final int HERO_FLAG = 64;
         /** Seconds between this sample and the one its rates came from (0: none, it stands still). */
         double interval;
         private int[] lookup = new int[0];
 
-        void clear() { count = 0; nextId = 0; look = SmokeGrid.Look.SMOKE; frame = 0; interval = 0; }
+        void clear() { count = 0; nextId = 0; look = SmokeGrid.Look.SMOKE; frame = 0; interval = 0; hero = false; }
 
         void still() {
             interval = 0;
@@ -254,6 +257,7 @@ public final class SmokePreparation {
             return data[i] + rate[i] * ahead;
         }
         @Override public void look(SmokeGrid.Look value, double at) { look = value; frame = at; }
+        @Override public void hero(boolean part) { hero = part; }
         /** Slot entries are kind 2: their identity in the frame field. */
         @Override public void slot(int id) {
             int i = next(false);
@@ -268,7 +272,7 @@ public final class SmokePreparation {
             if (count == ids.length) ids = java.util.Arrays.copyOf(ids, 2 * count);
             ids[count] = nextId++;
             int i = count++ * WIDTH;
-            data[i] = tube ? 1 : 0; data[i + 1] = look.ordinal(); data[i + 2] = frame;
+            data[i] = tube ? 1 : 0; data[i + 1] = look.ordinal() + (hero ? HERO_FLAG : 0); data[i + 2] = frame;
             return i + 3;
         }
 
@@ -317,7 +321,9 @@ public final class SmokePreparation {
                     b = 0;
                     i = 3;
                 }
-                out.look(LOOKS[(int) d[b+1]], d[b+2]);
+                int lookField = (int) d[b+1];
+                out.hero(lookField >= HERO_FLAG);
+                out.look(LOOKS[lookField % HERO_FLAG], d[b+2]);
                 if (d[b] == 0) out.segment(d[i], d[i+1], d[i+2], d[i+3], d[i+4], d[i+5], d[i+6], d[i+7], d[i+16],
                         d[i+8], d[i+9], d[i+10], (float) d[i+11], (float) d[i+12], (float) d[i+13], d[i+14], d[i+15]);
                 else out.tube(d[i], d[i+1], d[i+2], d[i+3], d[i+4], d[i+5], d[i+6], d[i+7], d[i+8], d[i+9],

@@ -2126,6 +2126,10 @@ public final class ClientScenario {
         matterAges = agesEnv == null ? new double[]{2, 5, 10, 20, 40, 60, 120, 300}
                 : java.util.Arrays.stream(agesEnv.split(",")).mapToDouble(Double::parseDouble).toArray();
         String timeEnv = System.getenv().getOrDefault("INCOMING_MATTER_TIME", "6000");
+        // INCOMING_HERO_MAX: the hero volume cap for the whole run (0: puffs only); INCOMING_MATTER_AB=1: each view twice, puffs then hero
+        String heroMax = System.getenv("INCOMING_HERO_MAX");
+        if (heroMax != null) ua.zentix.incoming.client.far.FarBlasts.scenarioHeroMax(Integer.parseInt(heroMax));
+        matterAB = "1".equals(System.getenv("INCOMING_MATTER_AB"));
         at(40, () -> {
             cmd("time set " + timeEnv);
             cmd("weather clear");
@@ -2229,6 +2233,7 @@ public final class ClientScenario {
         matterOn = true;
     }
 
+    private boolean matterAB;
     private boolean matterOn, matterArmed, matterPlanned, matterFilled, matterOut;
     /** Horizontal unit direction from the viewer to the strike ({@link #planMatter}: across the drift). */
     private double matterViewX = 0, matterViewZ = 1;
@@ -2366,19 +2371,33 @@ public final class ClientScenario {
     private void matterFrame() {
         if (matterStage < 0 || --matterWait > 0) return;
         double age = matterAges[matterNext];
-        int k = matterStage / 3;
+        int stages = matterAB ? 4 : 3, k = matterStage / stages;
         if (k < matterDistances.length) {
             int d = matterDistances[k];
             String name = String.format(java.util.Locale.ROOT, "%s_%ds_%dm", matterName, (int) age, d);
             Minecraft mc = Minecraft.getInstance();
-            switch (matterStage % 3) {
+            int stage = matterStage % stages;
+            // A/B: the puffs (hero cap 0) first, then the hero volumes of the same frozen moment and view
+            if (matterAB && stage == 1) {
+                Incoming.LOG.info("SCENARIO matter {}_puffs at tick {} pall {} hero {}", name, tick, ua.zentix.incoming.client.fx.layer.PallPass.describe(),
+                        ua.zentix.incoming.client.far.FarBlasts.heroDescribe());
+                Screenshot.grab(mc.gameDirectory, name + "_puffs.png", mc.getMainRenderTarget(), c -> {});
+                ua.zentix.incoming.client.far.FarBlasts.scenarioHeroMax(16);
+                matterWait = 12;
+                matterStage++;
+                return;
+            }
+            if (matterAB && stage > 1) stage--;
+            switch (stage) {
                 case 0 -> {
+                    if (matterAB) ua.zentix.incoming.client.far.FarBlasts.scenarioHeroMax(0);
                     matterLook(d, age);
                     matterWait = 12;
                 }
                 case 1 -> {
-                    Incoming.LOG.info("SCENARIO matter {} at tick {}", name, tick);
-                    Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> {});
+                    Incoming.LOG.info("SCENARIO matter {} at tick {} pall {} hero {}", name, tick, ua.zentix.incoming.client.fx.layer.PallPass.describe(),
+                            ua.zentix.incoming.client.far.FarBlasts.heroDescribe());
+                    Screenshot.grab(mc.gameDirectory, name + (matterAB ? "_hero" : "") + ".png", mc.getMainRenderTarget(), c -> {});
                     // the same view without distant visuals: the probe's background
                     ua.zentix.incoming.client.far.FarRenderer.scenarioHidden(true);
                     matterWait = 4;
