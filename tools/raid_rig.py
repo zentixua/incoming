@@ -40,14 +40,30 @@ import paths  # noqa: E402
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 
-# Town: the densest built block of the Project Zearth map (building-block sections per 128 m cell, region scan),
-# about 500 m across; strikes land in a disc of STRIKE_R around CENTER.
-CENTER = (3070, 510)
-STRIKE_R = 230
-GROUND_Y = 72  # aim height only: cameras stand at a height above the ground found in the replay (`rise`)
-# the recording player and the street camera: a street canyon (heightmap: open 120 m to the north, towers to 143 m on
-# both sides) 70 m from the town centre, so the strikes are inside the player's loaded chunks
-STREET = (3140, 489)
+# Towns of the Project Zearth map (building-block sections per cell, region scan). Strikes land in a disc of `r` around
+# `center`; `street`: the recording player and the street camera, a street (heightmap: open along the view, buildings
+# on both sides) near the centre, so the strikes are inside the player's loaded chunks; `bearings`: launch directions
+# (degrees from south toward east) keeping launch points inside the map (x -3072..5120, z -4608..3072); `views`: fixed
+# cameras, eye (x, height above the ground under it, z) and aim point, found in the replay (`rise`).
+TOWNS = {
+    # high-rise downtown, about 500 m across, on the coast
+    "downtown": {"center": (3070, 510), "r": 230, "ground": 64, "street": (3140, 489), "street_aim": (3140, 85, 289),
+                 "bearings": (20, 60), "views": {
+                     "high": ((3070, 110, 840), (3070, 64, 360), 70),  # under the vanilla cloud layer (y 192)
+                     "angle-1": ((3070, 60, 1100), (3070, 100, 450), 60),
+                     "angle-2": ((2450, 50, 560), (3070, 95, 520), 60),
+                     "angle-3": ((3600, 70, 1000), (3070, 95, 480), 60)}},
+    # low-rise town at the foot of the volcano in the south-west, about 400 m across
+    "volcano": {"center": (-1440, 2400), "r": 200, "ground": 70, "street": (-1424, 2473), "street_aim": (-1424, 85, 2273),
+                "bearings": (120, 170), "views": {
+                    # east, side-lit, the volcano to the left behind the town
+                    "angle-1": ((-800, 50, 2350), (-1450, 85, 2450), 60),
+                    # north-west, over the low ground, sun ahead-right, the volcano right behind the town
+                    "angle-2": ((-1950, 70, 1950), (-1400, 80, 2450), 60),
+                    # south, from the volcano's foot, front-lit, the town against the northern hills
+                    "angle-3": ((-1300, 50, 2780), (-1440, 80, 2380), 60)}},
+}
+TOWN = TOWNS["volcano"]
 SEED = 20261130
 SHAHEDS, GRADS, MISSILES = 96, 42, 12
 LAUNCH_SPAN_S = 100  # launches spread over this; flights 25-35 s, so hits fall over about two minutes
@@ -56,8 +72,11 @@ RAID_TICKS = 4200  # from the first launch to leaving: the last shot ends at 190
 DAY, DUSK = 6000, 12600
 # Shots: (name, start s after the first launch, seconds, camera, day time). One continuous take per view over the whole
 # raid and the clouds' life after it (each shot replays from the start, so the same window films twice), and the
-# raid's busiest minute from above at dusk.
-SHOTS = [("day-high", 10, 180, "high", DAY), ("day-street", 10, 180, "street", DAY), ("dusk-high", 50, 60, "high", DUSK)]
+# raid's busiest minute at dusk. `--view` picks the side view; `--stills` films 3 s of each view instead.
+def shots(view, stills):
+    if stills:
+        return [(v, 75 + 3 * i, 3, v, DAY) for i, v in enumerate(TOWN["views"])]
+    return [("day-" + view, 10, 180, view, DAY), ("day-street", 10, 180, "street", DAY), ("dusk-" + view, 50, 60, view, DUSK)]
 SIZE = (1280, 720)
 FPS = 30
 BITRATE = 40_000_000  # the export, near lossless at 720p30; the delivered clip is x264 CRF 16 of it
@@ -86,16 +105,15 @@ def raid():
     rng = random.Random(SEED)
     weapons = ["shahed"] * SHAHEDS + ["grad"] * GRADS + ["missile"] * MISSILES
     rng.shuffle(weapons)
-    points = vogel(len(weapons), STRIKE_R, rng.uniform(0, 2 * math.pi))
+    points = vogel(len(weapons), TOWN["r"], rng.uniform(0, 2 * math.pi))
     rng.shuffle(points)
     out = []
-    cx, cz = CENTER
+    cx, cz = TOWN["center"]
     for i, (w, (dx, dz)) in enumerate(zip(weapons, points)):
         tick = round(i * LAUNCH_SPAN_S * 20 / len(weapons))
         px, pz = cx + dx, cz + dz
-        # launch bearing (degrees from south toward east) in the south-east quarter, behind the high camera's right
-        # shoulder, at a distance per weapon inside the map (x < 5120, z < 3072): flights of 20-35 s
-        bearing = math.radians(rng.uniform(20, 60))
+        # launch bearing from the town's range, at a distance per weapon: flights of 20-35 s
+        bearing = math.radians(rng.uniform(*TOWN["bearings"]))
         dist = {"shahed": 1300, "missile": 1800, "grad": 2000}[w] + rng.uniform(-150, 150)
         lx, lz = px + dist * math.sin(bearing), pz + dist * math.cos(bearing)
         via = f" via {px:.0f} {pz:.0f}" if w != "grad" else ""
@@ -127,7 +145,7 @@ def datapack(world):
 
 
 def take_commands(day):
-    sx, sz = STREET
+    sx, sz = TOWN["street"]
     return ";".join([
         "gamemode spectator", "gamerule doDaylightCycle false", "gamerule doWeatherCycle false",
         "weather clear", f"time set {day}", f"tp @s {sx} 200 {sz}", "wait:100",
@@ -135,23 +153,20 @@ def take_commands(day):
         "hud:off", f"wait:{SETTLE_TICKS}", "function raidrig:start", f"wait:{RAID_TICKS}", "leave"])
 
 
-def plan(replay, out, start_tick):
+def plan(replay, out, start_tick, shot_list):
     """replayscan film plan: fixed cameras, no subject checks (the town is the subject)."""
-    cx, cz = CENTER
-    sx, sz = STREET
-    cams = {
-        # 110 m above the ground at the town's south edge, under the vanilla cloud layer (y 192: from 300 m its blocks hid
-        # the town), looking over the town to its far side
-        "high": {"kind": "fixed", "eye": [cx + 0.5, GROUND_Y + 110, cz + 330.5], "aim": [cx, GROUND_Y, cz - 150], "fov": 70, "rise": [110]},
-        # eye height in the street mid-town, looking north along it
-        "street": {"kind": "fixed", "eye": [sx + 0.5, 65, sz + 0.5], "aim": [sx + 0.5, 85, sz - 200], "fov": 70, "rise": [2]},
-    }
+    cx, cz = TOWN["center"]
+    g = TOWN["ground"]
+    sx, sz = TOWN["street"]
+    cams = {"street": {"kind": "fixed", "eye": [sx + 0.5, g + 2, sz + 0.5], "aim": list(TOWN["street_aim"]), "fov": 70, "rise": [2]}}
+    for name, ((ex, h, ez), aim, fov) in TOWN["views"].items():
+        cams[name] = {"kind": "fixed", "eye": [ex + 0.5, g + h, ez + 0.5], "aim": list(aim), "fov": fov, "rise": [h]}
     need = {"subject": 0, "near": 0, "keys": 0, "share": 0, "engine": 0, "loud": -1, "smother": -1}
     shots = []
-    for name, at_s, secs, cam, day in SHOTS:
+    for name, at_s, secs, cam, day in shot_list:
         a = start_tick + at_s * 20
         shots.append({"name": name, "a": a, "b": a + secs * 20 + 40, "warm": 400, "hold": 100, "time": day, "need": need,
-                      "cameras": [cams[cam]], "subject": {"area": {"pos": [cx, GROUND_Y, cz], "size": 2 * STRIKE_R}, "size": 10}})
+                      "cameras": [cams[cam]], "subject": {"area": {"pos": [cx, g, cz], "size": 2 * TOWN["r"]}, "size": 10}})
     return {"replay": replay, "out": out, "width": SIZE[0], "height": SIZE[1], "fps": FPS, "bitrate": BITRATE, "tries": 1,
             "ready": 0, "distance": 12, "shots": shots}
 
@@ -251,7 +266,7 @@ def prepare(a):
     set_flashback(t, False)
     datapack(w)
     # Voxy's store for the whole save, read by every take and its replay (rc-video: `voxy import current`)
-    sx, sz = STREET
+    sx, sz = TOWN["street"]
     cmds = ";".join(["gamemode spectator", f"tp @s {sx} 300 {sz}", "wait:600", "voxy import current"] + ["wait:1200"] * 10 + ["leave"])
     job(a, "raid-rig-prepare", [sys.executable, __file__, "inside-prepare", "--root", a.root, "--cmds", cmds])
 
@@ -271,7 +286,8 @@ def du(p):
 
 
 def run(a):
-    job(a, f"raid-rig-{a.name}", [sys.executable, __file__, "inside-run", "--root", a.root, a.name, a.jar] + (["--shaders"] if a.shaders else []))
+    job(a, f"raid-rig-{a.name}", [sys.executable, __file__, "inside-run", "--root", a.root, a.name, a.jar, "--town", a.town, "--view", a.view]
+        + (["--shaders"] if a.shaders else []) + (["--stills"] if a.stills else []) + (["--reuse"] if a.reuse else []))
 
 
 def job(a, name, cmd):
@@ -284,30 +300,36 @@ def inside_run(a):
     d = os.path.join(a.root, "work", a.name)
     os.makedirs(out, exist_ok=True)
     jar = scenario_jar(a.root, a.jar)
-    log(f"variant {a.name}: {jar}")
-    if os.path.exists(d):
-        shutil.rmtree(d)  # this rig's own work copy of the variant
-    os.makedirs(os.path.dirname(d), exist_ok=True)
-    subprocess.run(["cp", "-a", "--reflink=auto", os.path.join(a.root, "template"), d], check=True)
-    options(d, a.shaders)
-    set_flashback(d, True)
-    datapack(os.path.join(d, "saves", "world"))
-    log("take")
-    t1 = time.time()
-    rc = client(d, "commands", jar, 1200, {"incoming.commands": take_commands(DAY), "incoming.frametimes": "true",
-                                           "lss.test.integratedServer": "true"})
-    take_s = time.time() - t1
-    shutil.copy2(os.path.join(d, "logs", "latest.log"), os.path.join(out, "take.log"))
-    ft = os.path.join(d, "logs", "frametimes.txt")
-    if os.path.exists(ft):
-        shutil.copy2(ft, os.path.join(out, "frametimes.txt"))
+    log(f"variant {a.name}: {jar}, town {a.town}")
+    ft = os.path.join(out, "frametimes.txt")
+    take_s = 0
+    if not a.reuse:  # --reuse: film the variant's existing take again (other views), no new raid
+        if os.path.exists(d):
+            shutil.rmtree(d)  # this rig's own work copy of the variant
+        os.makedirs(os.path.dirname(d), exist_ok=True)
+        subprocess.run(["cp", "-a", "--reflink=auto", os.path.join(a.root, "template"), d], check=True)
+        options(d, a.shaders)
+        set_flashback(d, True)
+        datapack(os.path.join(d, "saves", "world"))
+        log("take")
+        t1 = time.time()
+        rc = client(d, "commands", jar, 1200, {"incoming.commands": take_commands(DAY), "incoming.frametimes": "true",
+                                               "lss.test.integratedServer": "true"})
+        take_s = time.time() - t1
+        shutil.copy2(os.path.join(d, "logs", "latest.log"), os.path.join(out, "take.log"))
+        if os.path.exists(os.path.join(d, "logs", "frametimes.txt")):
+            shutil.copy2(os.path.join(d, "logs", "frametimes.txt"), ft)
+        if rc != 0:
+            sys.exit(f"take failed (client exit {rc}): {out}/take.log")
     replays = sorted(glob.glob(os.path.join(d, "flashback", "replays", "*.zip")), key=os.path.getmtime)
-    if rc != 0 or not replays:
-        sys.exit(f"take failed (client exit {rc}, replays {len(replays)}): {out}/take.log")
+    if not replays:
+        sys.exit(f"no replay in {d}: {out}/take.log")
     start, hits = take_facts(os.path.join(out, "take.log"), ft)
     log(f"take {take_s:.0f} s; raid start at replay tick {start}; orders accepted {hits}")
     plan_file = os.path.join(out, "plan.json")
-    json.dump(plan(replays[-1], os.path.join(d, "film"), start), open(plan_file, "w"), indent=1)
+    shot_list = shots(a.view, a.stills)
+    shutil.rmtree(os.path.join(d, "film"), ignore_errors=True)  # the previous export of this work copy
+    json.dump(plan(replays[-1], os.path.join(d, "film"), start, shot_list), open(plan_file, "w"), indent=1)
     scan = max(glob.glob(os.path.join(TOOLS, "replayscan", "build", "libs", "replayscan-*.jar")), key=os.path.getmtime, default=None)
     if scan is None:
         subprocess.run([os.path.join(paths.MOD, "gradlew"), "-p", os.path.join(TOOLS, "replayscan"), "build", "-q", "--console=plain"],
@@ -323,10 +345,14 @@ def inside_run(a):
     for f in glob.glob(os.path.join(d, "mods", "replayscan-*.jar")):
         os.remove(f)
     clips = []
-    for name, *_ in SHOTS:
+    for name, *_ in shot_list:
         v = sorted(glob.glob(os.path.join(d, "film", name, "*", "video.mkv")))
         if not v:
             log(f"no export for {name}")
+            continue
+        if a.stills:  # a frame 2.5 s in (past the export's settling), full quality
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "2.5", "-i", v[0], "-frames:v", "1", "-q:v", "2",
+                            os.path.join(out, f"{a.town}-{name}.jpg")], check=True)
             continue
         c = os.path.join(out, name + ".mp4")
         # first 2 s: the export settling (rc-video); sound through the limiter live play has (rigs.md: exports lack it)
@@ -393,6 +419,10 @@ def main():
         p.add_argument("name")
         p.add_argument("jar", help="mod jar, scenario jar or git ref")
         p.add_argument("--shaders", action="store_true", help="the instance's shader pack on (vanilla by default)")
+        p.add_argument("--town", default="volcano", choices=sorted(TOWNS))
+        p.add_argument("--view", default="angle-1", help="the side view filmed by day and at dusk (the town's `views`)")
+        p.add_argument("--stills", action="store_true", help="one frame of each of the town's views, 75 s into the raid")
+        p.add_argument("--reuse", action="store_true", help="film the variant's last take again, no new raid")
     sub.add_parser("raid", help="print the strike plan")
     a = ap.parse_args()
     if a.cmd == "raid":
@@ -400,6 +430,8 @@ def main():
             print(t, c)
         return
     a.root = os.path.abspath(a.root)
+    global TOWN
+    TOWN = TOWNS[getattr(a, "town", "volcano")]
     {"prepare": prepare, "inside-prepare": inside_prepare, "run": run, "inside-run": inside_run}[a.cmd](a)
 
 
