@@ -2,7 +2,7 @@
 """Mass raid look rig: the same city raid, filmed the same way, for each Incoming variant.
 
 A real map with the whole pack's far rendering (Voxy through Roxy, LOD Server Support), 150 strikes (Shahed-136,
-Grad, cruise missile) over a town in about two minutes, filmed per variant: the town from 300 m up at its
+Grad, cruise missile) over a town in about two minutes, filmed per variant: the town from 110 m up at its
 edge by day and the street inside it by day, each one continuous 3 min take of the raid and its clouds, and the raid's
 busiest minute from above at dusk. A variant is a jar (or a git ref): the raid, the
 cameras and the export are fixed here, so two variants differ only by the jar.
@@ -45,7 +45,9 @@ TOOLS = os.path.dirname(os.path.abspath(__file__))
 CENTER = (3070, 510)
 STRIKE_R = 230
 GROUND_Y = 72  # aim height only: cameras stand at a height above the ground found in the replay (`rise`)
-STREET = (3075, 515)  # the recording player and the street camera, mid-town: the strikes are inside its loaded chunks
+# the recording player and the street camera: a street canyon (heightmap: open 120 m to the north, towers to 143 m on
+# both sides) 70 m from the town centre, so the strikes are inside the player's loaded chunks
+STREET = (3140, 489)
 SEED = 20261130
 SHAHEDS, GRADS, MISSILES = 96, 42, 12
 LAUNCH_SPAN_S = 100  # launches spread over this; flights 25-35 s, so hits fall over about two minutes
@@ -138,10 +140,11 @@ def plan(replay, out, start_tick):
     cx, cz = CENTER
     sx, sz = STREET
     cams = {
-        # 300 m above the ground at the town's south edge, looking over the town to its far side
-        "high": {"kind": "fixed", "eye": [cx + 0.5, GROUND_Y + 300, cz + 380.5], "aim": [cx, GROUND_Y, cz - 120], "fov": 70, "rise": [300]},
+        # 110 m above the ground at the town's south edge, under the vanilla cloud layer (y 192: from 300 m its blocks hid
+        # the town), looking over the town to its far side
+        "high": {"kind": "fixed", "eye": [cx + 0.5, GROUND_Y + 110, cz + 330.5], "aim": [cx, GROUND_Y, cz - 150], "fov": 70, "rise": [110]},
         # eye height in the street mid-town, looking north along it
-        "street": {"kind": "fixed", "eye": [sx + 0.5, GROUND_Y + 2, sz + 0.5], "aim": [sx, GROUND_Y + 40, sz - 200], "fov": 70, "rise": [2]},
+        "street": {"kind": "fixed", "eye": [sx + 0.5, 65, sz + 0.5], "aim": [sx + 0.5, 85, sz - 200], "fov": 70, "rise": [2]},
     }
     need = {"subject": 0, "near": 0, "keys": 0, "share": 0, "engine": 0, "loud": -1, "smother": -1}
     shots = []

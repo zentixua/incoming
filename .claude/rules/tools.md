@@ -216,7 +216,7 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
     raid_rig.py prepare|run              ← mass raid look rig: the same 150-strike raid (Shahed-136, Grad, cruise missile)
                                            over a Project Zearth town, whole pack with Voxy/LOD Server Support, Flashback take
                                            and replayscan export, 1280x720 CRF 16: per variant one 3 min take each of the town from
-                                           300 m and of the street by day, a minute from 300 m at dusk, the take's frame times;
+                                           110 m and of the street by day, a minute from 110 m at dusk, the take's frame times;
                                            a variant is a jar or git ref; `prepare` once (instance and world copy, Voxy import)
     clip_check.py <video>…               ← every frame of a delivered clip: black, torn and frozen frames, constant frame clock,
                                            whole file, size, fps, audio length and peak (exit 1 on any); test_clip_check.py (CI, rig job)
