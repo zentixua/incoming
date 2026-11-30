@@ -32,14 +32,14 @@ class SmokeSteadinessProbe {
 
     record Metrics(double meanDelta, double meanTruthDelta, double meanResidual, double maxDelta, double p99Delta,
                    double visiblePercent, double meanError, double maxError, double minShare, double maxShare,
-                   double maxShareJump, int levelFlips, int minQuads, int maxQuads, double maxFill) {
+                   double maxShareJump, int minQuads, int maxQuads, double maxFill) {
         String describe(double budget, int camera, Motion motion) {
             return String.format(Locale.ROOT,
                     "%s %s %s: mean |ΔT| %.9f, truth %.9f, residual %.9f, p99 %.9f, max %.9f, >4/255 %.3f%%; "
-                            + "mean |T−truth| %.6f, max %.6f; share %.6f–%.6f (jump %.6f), level flips %d, quads %d–%d, fill %.4f",
+                            + "mean |T−truth| %.6f, max %.6f; share %.6f–%.6f (jump %.6f), quads %d–%d, fill %.4f",
                     Double.isInfinite(budget) ? "unlimited" : String.format(Locale.ROOT, "budget %.0f", budget),
                     SmokeRaidTest.NAMES[camera], motion, meanDelta, meanTruthDelta, meanResidual, p99Delta, maxDelta, visiblePercent,
-                    meanError, maxError, minShare, maxShare, maxShareJump, levelFlips, minQuads, maxQuads, maxFill);
+                    meanError, maxError, minShare, maxShare, maxShareJump, minQuads, maxQuads, maxFill);
         }
     }
 
@@ -63,7 +63,9 @@ class SmokeSteadinessProbe {
                         else if (motion == Motion.YAW) {
                             // Turning keeps the same world-ray origin and direction, so the material itself does not change.
                             assertEquals(0, m.meanTruthDelta, 1e-12, got);
-                            assertTrue(m.meanDelta <= (Double.isInfinite(budget) ? 1e-4 : 1e-3) && m.visiblePercent <= 0.1, got);
+                            // At the budget the fit carries the whole cut (no merging of sources): its fade band (FIT_FADE) follows the
+                            // screen cover, which a turn shifts. Outside view, 0.5° yaw: 0.74 % of rays over 4/255 (edge and inside 0.000 %).
+                            assertTrue(Double.isInfinite(budget) ? m.meanDelta <= 1e-4 && m.visiblePercent <= 0.1 : m.meanDelta <= 1e-3 && m.visiblePercent <= 1, got);
                         } else {
                             // Radial puffs approximate the material: compare the error change on the same rays, not the difference
                             // between two mean |ΔT| values, which would hide changes with opposite signs.
@@ -126,7 +128,7 @@ class SmokeSteadinessProbe {
             double[] previous = null, previousTruth = null, deltas = new double[(STEPS - 1) * rays.length];
             double sum = 0, sumTruth = 0, residual = 0, worst = 0, visible = 0, error = 0, maxError = 0;
             double minShare = 1, maxShare = 0, shareJump = 0, previousShare = Double.NaN, maxFill = 0;
-            int flips = 0, previousLevel = -1, minQuads = Integer.MAX_VALUE, maxQuads = 0, n = 0;
+            int minQuads = Integer.MAX_VALUE, maxQuads = 0, n = 0;
             for (int frame = 0; frame < STEPS; frame++) {
                 FarView view = at(camera, motion, frame);
                 SmokeFillTest.Screen screen = new SmokeFillTest.Screen(view);
@@ -136,9 +138,6 @@ class SmokeSteadinessProbe {
                 maxShare = Math.max(maxShare, share);
                 if (Double.isFinite(previousShare)) shareJump = Math.max(shareJump, Math.abs(share - previousShare));
                 previousShare = share;
-                int level = SmokePuffs.lastLevel();
-                if (previousLevel >= 0 && previousLevel != level) flips++;
-                previousLevel = level;
                 minQuads = Math.min(minQuads, screen.quads.size());
                 maxQuads = Math.max(maxQuads, screen.quads.size());
                 maxFill = Math.max(maxFill, screen.fill());
@@ -166,7 +165,7 @@ class SmokeSteadinessProbe {
             }
             Arrays.sort(deltas);
             return new Metrics(sum / n, sumTruth / n, residual / n, worst, deltas[(int) (0.99 * (deltas.length - 1))], 100 * visible / n,
-                    error / (STEPS * rays.length), maxError, minShare, maxShare, shareJump, flips, minQuads, maxQuads, maxFill);
+                    error / (STEPS * rays.length), maxError, minShare, maxShare, shareJump, minQuads, maxQuads, maxFill);
         } finally {
             SmokePuffs.budget = was;
         }

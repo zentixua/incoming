@@ -10,9 +10,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SmokeSwitchesTest {
     @Test
     void parsesTheList() {
-        assertEquals(new SmokeSwitches(true, false, true, false, false, false), SmokeSwitches.parse("merge, Conceal"));
-        assertEquals(new SmokeSwitches(true, true, true, true, true, true), SmokeSwitches.parse("all"));
-        assertEquals(new SmokeSwitches(true, true, true, true, true, true), SmokeSwitches.parse("unbounded"));
+        assertEquals(new SmokeSwitches(true, true, false, false, false), SmokeSwitches.parse("fit, Conceal"));
+        assertEquals(new SmokeSwitches(true, true, true, true, true), SmokeSwitches.parse("all"));
+        assertEquals(new SmokeSwitches(true, true, true, true, true), SmokeSwitches.parse("unbounded"));
         assertFalse(SmokeSwitches.parse("").any());
         assertEquals("-", SmokeSwitches.NONE.label());
         assertEquals("fit+share", SmokeSwitches.parse("share,fit").label());
@@ -30,13 +30,12 @@ class SmokeSwitchesTest {
         assertTrue(a >= 1e5f && a < 2e5f && b >= 1e5f && b < 2e5f && a != b);
     }
 
-    /** With merging and the fill share off, a mature raid over the budget plans at level 0 and share 1. */
+    /** With the fill share off, a mature raid over the budget plans at share 1. */
     @Test
     void switchesReachThePlan() throws java.io.IOException {
-        System.setProperty(SmokeSwitches.PROPERTY, "merge,share");
+        System.setProperty(SmokeSwitches.PROPERTY, "share");
         try {
             MatureRaidJitterTest.run(150, 150, 0, 1, 3, false, false);
-            assertEquals(0, SmokePuffs.lastLevel());
             assertEquals(1, SmokePuffs.lastShare(), 1e-12);
         } finally {
             System.clearProperty(SmokeSwitches.PROPERTY);

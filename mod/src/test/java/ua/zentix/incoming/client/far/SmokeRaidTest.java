@@ -309,14 +309,14 @@ class SmokeRaidTest {
             double freeFloor = SmokePuffs.lastRaw();
             SmokeFillTest.Screen budget = frame(raid, now, v, SmokePuffs.FILL_BUDGET);
             double raw = SmokePuffs.lastRaw(), floor = SmokePuffs.lastFloor();
-            int level = SmokePuffs.lastLevel(), veils = SmokePuffs.lastVeils(), clusters = SmokePuffs.lastItems();
+            int veils = SmokePuffs.lastVeils(), clusters = SmokePuffs.lastItems();
             double over = worstOverPlan;
             int places = maxPlaces, blobs = maxBlobs;
             double[] real = truth(raid, now, v);
             double worstFree = SmokeFillTest.worstBlock(free, real, prof), worst = SmokeFillTest.worstBlock(budget, real, prof);
             String got = String.format(Locale.ROOT,
-                    "%s: without budget %d squares, %.1f screens (floor %.1f); with budget %d, %.1f (floor %.1f, before merger %.1f, level %d, veil %d of Gaussians, heaps %d); worst part against substance: full %.3f, in budget %.3f%n substance %s%n full %s%n budget %s",
-                    NAMES[c], free.quads.size(), free.fill(), freeFloor, budget.quads.size(), budget.fill(), floor, raw, level, veils, clusters, worstFree,
+                    "%s: without budget %d squares, %.1f screens (floor %.1f); with budget %d, %.1f (floor %.1f, before concealment %.1f, veil %d of Gaussians, heaps %d); worst part against substance: full %.3f, in budget %.3f%n substance %s%n full %s%n budget %s",
+                    NAMES[c], free.quads.size(), free.fill(), freeFloor, budget.quads.size(), budget.fill(), floor, raw, veils, clusters, worstFree,
                     worst, row(real), row(SmokeFillTest.blocks(free, prof)), row(SmokeFillTest.blocks(budget, prof)));
             System.out.println("RAID " + got);
             all.append(got).append('\n');
@@ -426,43 +426,6 @@ class SmokeRaidTest {
         System.out.println("THIN " + got);
         SmokePuffs.resetBudget();
         assertTrue(maxBlobs <= SmokePuffs.BLOBS && !s.quads.isEmpty() && biggest <= most, got);
-    }
-
-    /**
-     * Review #460: near the merge budget boundary, merging switched on and off: floor 8.28↔7.80 as the camera moved,
-     * level 1↔0, clusters 1↔60. Previous frame level stays until the floor falls below 0.8 of budget, then decreases.
-     */
-    @Test
-    void mergeLevelHoldsAtTheBudgetBorder() {
-        // a row of pale billows of different sources across the view: they do not hide each other, but lie on top of each other - merge
-        double now = 0, sigma = 3, ext = 0.5 * 2 * Math.PI * sigma * sigma;
-        List<SmokeGrid.Source> row = new ArrayList<>();
-        for (int i = 0; i < 40; i++) row.add(blob(60, 10, 1.5 * (i - 20), sigma, sigma, ext, 300 + i));
-        FarView v = SmokeFillTest.view(new Vec3(0, 10, 0), new Vector3f(1, 0, 0));
-        double was = SmokePuffs.budget;
-        try {
-            SmokePuffs.budget = Double.POSITIVE_INFINITY;
-            SmokePuffs.resetBudget();
-            SmokeFillTest.Screen s = new SmokeFillTest.Screen(v);
-            step(row, now, v, s);
-            double raw = SmokePuffs.lastRaw();
-            // above budget: merge; just below (floor at 0.95 of budget), hold level; below 0.8, decrease
-            SmokePuffs.budget = raw / 1.3;
-            step(row, now, v, s);
-            int over = SmokePuffs.lastLevel();
-            SmokePuffs.budget = raw / 0.95;
-            step(row, now, v, s);
-            int near = SmokePuffs.lastLevel();
-            SmokePuffs.budget = raw / 0.7;
-            step(row, now, v, s);
-            int under = SmokePuffs.lastLevel();
-            String got = "floor " + raw + ": level above budget " + over + ", on budget " + near + ", under 0,8 - " + under;
-            System.out.println("HYST " + got);
-            assertTrue(over > 0 && near > 0 && under == 0, got);
-        } finally {
-            SmokePuffs.budget = was;
-            SmokePuffs.resetBudget();
-        }
     }
 
     private static void step(List<SmokeGrid.Source> raid, double now, FarView v, SmokeFillTest.Screen s) {

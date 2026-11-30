@@ -617,7 +617,7 @@ class SmokeFillTest {
             }
             double worstFree = worstBlock(free, real, prof), worst = worstBlock(budget, real, prof), meanReal = 0;
             for (double r : real) meanReal += r / real.length;
-            String got = String.format(Locale.ROOT, "eye %s: at budget %.0f floor %.1f (before merging %.1f); free %d quads, %.1f screens, transmittance %.3f; budget %.0f: %d, %.1f (floor %.1f), %.3f; worst region against matter: full %.3f, budgeted %.3f",
+            String got = String.format(Locale.ROOT, "eye %s: at budget %.0f floor %.1f (before concealment %.1f); free %d quads, %.1f screens, transmittance %.3f; budget %.0f: %d, %.1f (floor %.1f), %.3f; worst region against matter: full %.3f, budgeted %.3f",
                     eye, SmokePuffs.FILL_BUDGET, whole, raw, free.quads.size(), free.fill(), meanFree, half, budget.quads.size(), budget.fill(), floor, meanBudget,
                     worstFree, worst);
             System.out.println("FILL " + got);

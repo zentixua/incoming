@@ -249,28 +249,4 @@ class SmokePuffsTest {
         }
         assertTrue(worst < 0.02, "largest step of the wall's transmittance per 5 cm: " + worst);
     }
-
-    /**
-     * Review #460: places of one tube never merge at any level. Group stored only holder's tube; groups A1+B1
-     * (holds A) and A2+B2 (holds B) merged at next level, two places per tube in one clump. Group membership
-     * persists across levels ({@link SmokePuffs.TubeGroups}).
-     */
-    @Test
-    void tubeGroupsKeepEveryTubeAcrossLevels() {
-        SmokePuffs.TubeGroups g = new SmokePuffs.TubeGroups();
-        g.reset();
-        long a = 1, b = 2, c = 3;
-        g.add(0, a);
-        g.add(1, b);
-        g.add(2, a);
-        g.add(3, b);
-        g.add(4, c);
-        assertTrue(g.disjoint(0, 1) && !g.disjoint(0, 2), "level 0: A1 with B1 yes, A1 with A2 no");
-        g.join(0, 1);
-        g.join(3, 2);
-        assertTrue(!g.disjoint(0, 3) && !g.disjoint(3, 0), "level 1: A1+B1 and B2+A2 share tubes");
-        assertTrue(g.disjoint(0, 4), "level 1: A1+B1 and C have different tubes");
-        g.join(0, 4);
-        assertTrue(!g.disjoint(3, 0), "level 2: group A1+B1+C and B2+A2");
-    }
 }

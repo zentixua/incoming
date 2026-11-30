@@ -22,8 +22,7 @@ import java.util.Locale;
  * <p>
  * Frame columns: frame number, wall time (ms since the log opened), frame interval (ms), the frame's smoke clock (s:
  * a Flashback export steps it evenly while wall time does not), whether a newly completed plan
- * was drawn, its planner time (ms), switches, smoke quads drawn, merge level, cluster share, fill, floor and raw floor
- * (screens), the plan's merge counts (joining, fading out, snapped, completed), fit counts (fading in, waiting, fading
+ * was drawn, its planner time (ms), switches, smoke quads drawn, cluster share, fill, floor and raw floor (screens), fit counts (fading in, waiting, fading
  * out, cut at once), quads the drawn recording's trim left out, conceal counts (hidden whole, changed), adjacent
  * order swaps among smoke quads drawn in both frames (far-to-near order), quads of the top 50 not in the last frame's
  * top 50, and a hash of the top 50 (identity, opacity and shade in 1/64).
@@ -53,7 +52,7 @@ final class SmokeFlickLog {
     private SmokeFlickLog(Path path) throws IOException {
         frames = Files.newBufferedWriter(path, StandardCharsets.UTF_8);
         quads = Files.newBufferedWriter(Path.of(path + ".quads.csv"), StandardCharsets.UTF_8);
-        frames.write("frame,ms,dt_ms,smoke_s,new_plan,plan_ms,off,quads,level,share,fill,floor,raw,joining,leaving,snapped,completed,fit_in,fit_waiting,"
+        frames.write("frame,ms,dt_ms,smoke_s,new_plan,plan_ms,off,quads,share,fill,floor,raw,fit_in,fit_waiting,"
                 + "fit_out,fit_cut,trimmed,conceal_hidden,conceal_changed,order_swaps,top_changed,top_hash\n");
         quads.write("frame,rank,id,half_px,depth_m,alpha,shade,sun\n");
         rankWas.defaultReturnValue(-1);
@@ -152,9 +151,9 @@ final class SmokeFlickLog {
         topWas = topNow;
         SmokePuffs.PlanCounts c = SmokePuffs.LAST_COUNTS;
         try {
-            frames.write(String.format(Locale.ROOT, "%d,%.2f,%.2f,%.4f,%d,%.2f,%s,%d,%d,%.4f,%.3f,%.3f,%.3f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%016x%n", frame,
-                    (now - start) / 1e6, dt, seconds, newPlan ? 1 : 0, planNanos / 1e6, SmokeSwitches.current().label(), n, SmokePuffs.lastLevel(),
-                    SmokePuffs.lastShare(), SmokePuffs.lastFill(), SmokePuffs.lastFloor(), SmokePuffs.lastRaw(), c.made, c.leaving, c.snapped, c.completed,
+            frames.write(String.format(Locale.ROOT, "%d,%.2f,%.2f,%.4f,%d,%.2f,%s,%d,%.4f,%.3f,%.3f,%.3f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%016x%n", frame,
+                    (now - start) / 1e6, dt, seconds, newPlan ? 1 : 0, planNanos / 1e6, SmokeSwitches.current().label(), n,
+                    SmokePuffs.lastShare(), SmokePuffs.lastFill(), SmokePuffs.lastFloor(), SmokePuffs.lastRaw(),
                     c.fitIn, c.fitWaiting, c.fitOut, c.fitForced, trimmed, c.concealHidden, c.concealChanged, swaps, changed, hash));
             quads.write(q.toString());
             if (frame % 120 == 0) {

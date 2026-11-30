@@ -324,7 +324,7 @@ class PlumeContinuityTest {
         for (double[] a : axis) {
             FarFlightView.Tube ta = end(view, a[0] - eye.x, a[1] - eye.y, a[2] - eye.z, a[3], e);
             FarFlightView.Tube tb = end(view, a[4] - eye.x, a[5] - eye.y, a[6] - eye.z, a[7], e);
-            int drawn = FarFlightView.line(view, out, ta, tb, 0.5f, 0.5f, 0.5f, 0.6f, 0.6f, 0.6f, 1, 0.5, seed++, 1, joint);
+            int drawn = FarFlightView.line(view, out, ta, tb, 0.5f, 0.5f, 0.5f, 0.6f, 0.6f, 0.6f, 1, 0.5, seed++, joint);
             if (drawn != FarFlightView.RIBBON) joint[0] = Float.NaN;
         }
         return along(name, axis, view, out);

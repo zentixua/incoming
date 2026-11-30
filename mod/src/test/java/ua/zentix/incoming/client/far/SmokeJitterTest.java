@@ -178,7 +178,7 @@ class SmokeJitterTest {
     /** Per-run counts: matched pairs, and those that jumped by each measure; pops; per-frame jump counts. */
     static final class Stats {
         long pairs, triples, stutter, moved, resized, reframed, flipped, faded, turned, popsIn, popsOut, popsChild, popsIdentity;
-        double popAlpha, maxMove, maxPopAlpha, moveSum, pxSum, pxMax, veils, items, held, blobs, levels, fill, lost;
+        double popAlpha, maxMove, maxPopAlpha, moveSum, pxSum, pxMax, veils, items, held, blobs, fill, lost;
         final List<Integer> perFrame = new ArrayList<>();
         final List<Double> moveShare = new ArrayList<>();
         int frames;
@@ -191,8 +191,8 @@ class SmokeJitterTest {
                     pairs / f, moved / f, maxMove, resized / f, reframed / f, flipped / f, faded / f, turned / f, popsIn / f, popsOut / f,
                     popAlpha / f, maxPopAlpha, perFrame.stream().filter(n -> n > 0).count(), frames)
                     + String.format(Locale.ROOT, "; px jerk mean %.3f, >1 px %.2f/frame (max %.1f px)", pxSum / Math.max(1, triples), stutter / f, pxMax)
-                    + String.format(Locale.ROOT, "; pops by cluster count %.2f, by puff identity %.2f /frame; puffs %.0f, after thin %.0f, merge level %.2f, fill %.1f screens, cap faded %.1f%% of what puffs show, veil Gaussians %.0f, kept items %.0f",
-                    popsChild / f, popsIdentity / f, held / f, blobs / f, levels / f, fill / f, 100 * lost / f, veils / f, items / f);
+                    + String.format(Locale.ROOT, "; pops by cluster count %.2f, by puff identity %.2f /frame; puffs %.0f, after thin %.0f, fill %.1f screens, cap faded %.1f%% of what puffs show, veil Gaussians %.0f, kept items %.0f",
+                    popsChild / f, popsIdentity / f, held / f, blobs / f, fill / f, 100 * lost / f, veils / f, items / f);
         }
     }
 
@@ -257,7 +257,7 @@ class SmokeJitterTest {
                             (s, at) -> SmokePuffs.sink(view, out, s, at), () -> CLOCK[0]);
                 } else for (SmokeGrid.Source s : sources) s.emit(seconds, SmokePuffs.sink(view, out, s, seconds));
                 SmokePuffs.flush();
-                if (k >= 0) { st.held += SmokePuffs.lastHeld(); st.blobs += SmokePuffs.lastBlobs(); st.levels += SmokePuffs.lastLevel(); st.fill += SmokePuffs.lastFill(); st.veils += SmokePuffs.lastVeils(); st.items += SmokePuffs.lastItems(); st.lost += SmokePuffs.lastLost(); }
+                if (k >= 0) { st.held += SmokePuffs.lastHeld(); st.blobs += SmokePuffs.lastBlobs(); st.fill += SmokePuffs.lastFill(); st.veils += SmokePuffs.lastVeils(); st.items += SmokePuffs.lastItems(); st.lost += SmokePuffs.lastLost(); }
                 if (k >= 0 && previous != null) compare(before, previous, out.quads, st);
                 before = previous;
                 previous = out.quads;

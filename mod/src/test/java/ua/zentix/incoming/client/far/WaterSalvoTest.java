@@ -29,7 +29,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <ul>
  * <li>Spray clump not elongated: upright spray-frame quad aspect at most {@value #ROUND} (stretched frame made
  * jet a flat strip with straight sides).</li>
- * <li>Eye outside columns: no veil (column wider than law covered camera, veil filled screen).</li>
+ * <li>Eye outside columns: no veil without a budget (column wider than law covered camera, veil filled screen). At the
+ * budget (raw floor 18.3 screens at 6 s) the fit moves the least visible spray into the veil: over half on at most
+ * {@value #BUDGET_VEIL} of the frame (0.30 at 6 s, 0.19 at 12 s); sources' puffs are not merged to fit it.</li>
  * <li>Nine seconds after last burst (water landed, mist in thin layer near water), spray covers less than
  * {@value #FOG_COVER} of frame at least halfway.</li>
  * </ul>
@@ -37,6 +39,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class WaterSalvoTest {
     /** Maximum upright spray-clump aspect ratio. */
     static final double ROUND = 1.25;
+    /** Largest frame share the fit's veil covers more than halfway at the budget. */
+    static final double BUDGET_VEIL = 0.32;
     /** Maximum frame share covered more than halfway by spray nine seconds after last burst. */
     static final double FOG_COVER = 0.1;
 
@@ -81,6 +85,8 @@ class WaterSalvoTest {
         final List<double[]> quads = new ArrayList<>();
         /** Veil at frame eye (grid copy), null if absent. */
         SmokePuffs.Veil veil;
+        /** The plan's floor before concealment and after the fit (screens). */
+        double raw, floor;
 
         Screen(FarView view) {
             this.view = view;
@@ -132,6 +138,18 @@ class WaterSalvoTest {
         /** Veil transmittance at screen point (u right, v up, tangents); 1 if no veil. */
         double through(double u, double v) {
             return veil == null ? 1 : veil.through(-u, v);
+        }
+
+        /** Frame share (48 × 27 grid) where the veil alone covers more than half. */
+        double veilShare() {
+            int n = 0;
+            for (int j = 0; j < 27; j++) {
+                for (int i = 0; i < 48; i++) {
+                    double u = -SmokeFillTest.W + (i + 0.5) * 2 * SmokeFillTest.W / 48, v = -SmokeFillTest.H + (j + 0.5) * 2 * SmokeFillTest.H / 27;
+                    if (through(u, v) < 0.5) n++;
+                }
+            }
+            return n / (48.0 * 27);
         }
 
         /** Maximum veil opacity over frame. */
@@ -204,17 +222,29 @@ class WaterSalvoTest {
     }
 
     static Screen frame(List<Spray> salvo, double now) {
+        return frame(salvo, now, SmokePuffs.FILL_BUDGET);
+    }
+
+    static Screen frame(List<Spray> salvo, double now, double budget) {
         FarView v = SmokeFillTest.view(new Vec3(0, 14, 30), new Vector3f(0, -8, -30));
         Screen s = new Screen(v);
         // two frames: tube cluster share from previous frame
+        double was = SmokePuffs.budget;
+        SmokePuffs.budget = budget;
         SmokePuffs.resetBudget();
-        for (int k = 0; k < 2; k++) {
-            s.quads.clear();
-            s.veil = null;
-            for (Spray b : salvo) b.emit(now, SmokePuffs.sink(v, s, b, now));
-            SmokePuffs.flush();
+        try {
+            for (int k = 0; k < 2; k++) {
+                s.quads.clear();
+                s.veil = null;
+                for (Spray b : salvo) b.emit(now, SmokePuffs.sink(v, s, b, now));
+                SmokePuffs.flush();
+            }
+            s.raw = SmokePuffs.lastRaw();
+            s.floor = SmokePuffs.lastFloor();
+        } finally {
+            SmokePuffs.budget = was;
+            SmokePuffs.resetBudget();
         }
-        SmokePuffs.resetBudget();
         return s;
     }
 
@@ -265,11 +295,13 @@ class WaterSalvoTest {
             }
             double cover = s.covered(alpha);
             double veil = s.veiled();
-            String got = String.format(Locale.ROOT, "%.0f s: %d quads, most elongated spray clump %.2f, veil up to %.3f, more than half covered %.2f of frame",
-                    now, s.quads.size(), worst, veil, cover);
+            String got = String.format(Locale.ROOT, "%.0f s: %d quads, floor %.2f (raw %.2f), most elongated spray clump %.2f, veil up to %.3f (over half on %.2f of frame), more than half covered %.2f of frame",
+                    now, s.quads.size(), s.floor, s.raw, worst, veil, s.veilShare(), cover);
             System.out.println("SALVO " + got);
             assertTrue(worst <= ROUND, got);
-            assertTrue(veil < 0.02, got);
+            double free = frame(salvo, now, Double.POSITIVE_INFINITY).veiled();
+            assertTrue(free < 0.02, got + "; without a budget veil up to " + free);
+            assertTrue(s.veilShare() <= BUDGET_VEIL, got);
             if (now >= 20) assertTrue(cover <= FOG_COVER, got);
         }
     }

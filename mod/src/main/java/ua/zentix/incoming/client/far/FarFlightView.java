@@ -144,8 +144,6 @@ public final class FarFlightView {
     /** Tube at end: width at half centre opacity and cross-section σ, m; extinction per metre, m; albedo; billow seed. */
     private static double[] EW = new double[ENDS], ES = new double[ENDS], EE = new double[ENDS], EO = new double[ENDS];
     private static long[] ESEED = new long[ENDS];
-    /** Point's projectile: its trail tube (places in same tube never merge, {@code SmokePuffs.Draw#mergeLevel}). */
-    private static int[] EOWNER = new int[ENDS];
     /** Frame look belongs to segments ({@link #segment}). */
     @Nullable
     private static FarView seen;
@@ -781,7 +779,6 @@ public final class FarFlightView {
                     trail.z[i] + air.wind().z() * drift + BEND[2] - cam.z, trail.light[i], view, i);
             // billow seed uses point record number: birth tick shifts during world freeze (TrailPoints.hold), causing flicker
             ESEED[i] = s * 0x2545F4914F6CDD1DL + 0x632BE59BD9B4E019L;
-            EOWNER[i] = trail.owner[i];
             if (trail.last[i]) {
                 EA[i] = 0;
                 EE[i] = 0;
@@ -1049,7 +1046,7 @@ public final class FarFlightView {
         double albedo = 0.5 * (EO[a] + EO[b]);
         float c = SmokePuffs.tubeColour(albedo);
         int drawn = line(view, out, TA, TB, (ER[a] + ER[b]) * 0.5f, (EG[a] + EG[b]) * 0.5f, (EB[a] + EB[b]) * 0.5f, c, c, c,
-                SmokePuffs.tubeShade(albedo), style.sigma0(), ESEED[a], EOWNER[a], JOINT);
+                SmokePuffs.tubeShade(albedo), style.sigma0(), ESEED[a], JOINT);
         if (drawn == CLUBS) ACROSS[b] = 0;
         if (drawn != RIBBON) return;
         NX[b] = JOINT[0];
@@ -1092,12 +1089,11 @@ public final class FarFlightView {
      * billows ({@link SmokePuffs#tube}: thick-layer colour (cr, cg, cb), shade exponent shade); narrow uses ribbon
      * colour (r, g, b); smooth between ({@link #puffShare}, actual width at each place and ribbon end: billow and
      * ribbon shares sum to 1). Billows share frame budget ({@link #CLUB_BUDGET}: affects spacing only, not shares),
-     * their places await frame plan ({@code SmokePuffs.flush}); tube identifies tube (projectile trail, source
-     * plume). joint is ribbon cross vector at a (NaN — absent, ribbon start), b on return. Ribbon only where tube
+     * their places await frame plan ({@code SmokePuffs.flush}). joint is ribbon cross vector at a (NaN — absent, ribbon start), b on return. Ribbon only where tube
      * narrower than {@link #PUFFS_FULL} ({@link #ribbonPart}): wider gives a straight-edged strip, one colour across, no shade.
      */
     static int line(FarView view, SmokePuffs.Out out, Tube a, Tube b, float r, float g, float bl, float cr, float cg, float cb, double shade,
-                    double sigma0, long seed, long tube, float[] joint) {
+                    double sigma0, long seed, float[] joint) {
         double tx = b.x - a.x, ty = b.y - a.y, tz = b.z - a.z;
         double gap = FarSprites.distance(a.x, a.y, a.z, tx, ty, tz);
         // billow share at segment's widest onscreen point: zero — only ribbon for segment
@@ -1108,7 +1104,7 @@ public final class FarFlightView {
         double mx = a.x + 0.5 * tx, my = a.y + 0.5 * ty, mz = a.z + 0.5 * tz, md = Math.sqrt(mx * mx + my * my + mz * mz);
         if (puffs > 0 && (md <= reach || inFrame(view, mx, my, mz, md, reach))) {
             int held = SmokePuffs.tube(view, out, a.x, a.y, a.z, a.sigma, a.e, a.width, b.x, b.y, b.z, b.sigma, b.e, b.width, cr, cg, cb, shade,
-                    sigma0, seed, stride, 0.5 * (a.shown + b.shown), tube);
+                    sigma0, seed, stride, 0.5 * (a.shown + b.shown));
             // no frame places ({@code SmokePuffs.PLACES}): segment has no places this frame, requested places count toward budget
             clubs += held < 0 ? -held - 1 : held;
         }
@@ -1441,7 +1437,6 @@ public final class FarFlightView {
         private int[] EL = new int[ENDS];
         private int[] DRAWN = new int[ENDS];
         private int[] ACROSS = new int[ENDS];
-        private int[] EOWNER = new int[ENDS];
         private long[] ESEED = new long[ENDS];
         private ViewRays viewRays = new ViewRays(FarBlasts.TRACES_PER_TICK, 0);
         private FarView seen;
@@ -1497,7 +1492,6 @@ public final class FarFlightView {
             int[] oldEL = FarFlightView.EL; FarFlightView.EL = EL; EL = oldEL;
             int[] oldDRAWN = FarFlightView.DRAWN; FarFlightView.DRAWN = DRAWN; DRAWN = oldDRAWN;
             int[] oldACROSS = FarFlightView.ACROSS; FarFlightView.ACROSS = ACROSS; ACROSS = oldACROSS;
-            int[] oldEOWNER = FarFlightView.EOWNER; FarFlightView.EOWNER = EOWNER; EOWNER = oldEOWNER;
             long[] oldESEED = FarFlightView.ESEED; FarFlightView.ESEED = ESEED; ESEED = oldESEED;
             FarView oldseen = FarFlightView.seen;
             FarFlightView.seen = seen;

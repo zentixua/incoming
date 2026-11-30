@@ -49,18 +49,12 @@ class CloudLightingReviewProbe2 {
     @Test
     void swappingTheDominantSourceByATraceDoesNotFlipMergedLighting() {
         Capture shadedSourceHeavier = frame(NOON, raid(1.0001));
-        int shadedLevel = SmokePuffs.lastLevel();
         double shadedFloor = SmokePuffs.lastRaw();
         reset();
         Capture openSourceHeavier = frame(NOON, raid(0.9999));
-        int openLevel = SmokePuffs.lastLevel();
         double openFloor = SmokePuffs.lastRaw();
-
-        assertTrue(shadedLevel > 0 && openLevel > 0,
-                () -> "Expected budget merge at raw fills " + shadedFloor + " and " + openFloor);
         double shaded = receiverSun(shadedSourceHeavier), open = receiverSun(openSourceHeavier);
-        assertEquals(shaded, open, 0.01, () -> "Raw fill " + shadedFloor + " / " + openFloor + ", merge level "
-                + shadedLevel + " / " + openLevel + ", average direct multiplier " + shaded + " / " + open);
+        assertEquals(shaded, open, 0.01, () -> "Raw fill " + shadedFloor + " / " + openFloor + ", average direct multiplier " + shaded + " / " + open);
     }
 
     @Test

@@ -25,10 +25,10 @@ import java.util.Map;
  * puffs twitched every fraction of a second; the flipbook variant, which never runs over the budget, did not). 150
  * strikes, the last 130 s before the run, each with its crater fuel fire's plume ({@link FireSmoke#lay}), a still camera
  * at the field's edge, 60 frames/s through the game's preparation ({@link SmokePreparation}) and plan: over the budget the
- * frame merges puffs of different sources ({@code Draw.mergeLevel}). A merged puff draws with its look identity
- * ({@link SmokePuffs.Out#identity}: frame, mirror, tint, offsets); one that appears or vanishes between frames is a pop.
- * Merges in cells fixed in the world (84fc24139) re-laid ~4 merged puffs a frame as drifting and growing puffs crossed
- * cell edges and size octaves: 99 frames of 120 had a pop. Dev probe {@code INCOMING_FLICKER=1} ({@code _UNBOUNDED}: no merging):
+ * fit keeps the most visible quads. A quad draws with its look identity ({@link SmokePuffs.Out#identity}: frame, mirror,
+ * tint, offsets); one that appears or vanishes between frames is a pop. The budget is not held by merging puffs of
+ * different sources: membership changes re-lay merged puffs as they drift and grow (in world cells ~4 a frame; held and
+ * crossfaded, the rig's day clip still flickers 0.46 against 0.33 without merging at the same quads and fill, flipbook 0.24). Dev probe {@code INCOMING_FLICKER=1} ({@code _UNBOUNDED}: no budget; {@code _OFF}: {@link SmokeSwitches}):
  * rendered frames ({@code tools/raid_jitter.py}'s numbers on a ray-traced proxy), plan state per frame, plan time.
  */
 class MatureRaidJitterTest {
@@ -164,7 +164,7 @@ class MatureRaidJitterTest {
         SmokePreparation prep = new SmokePreparation();
         SmokePuffs.resetBudget();
         String unbounded = SmokeJitterTest.env("INCOMING_FLICKER_UNBOUNDED");
-        // reference without merges (the flipbook variant never runs over the budget)
+        // reference without a budget (the flipbook variant never runs over it)
         if (unbounded != null) SmokePuffs.budget = 1e9;
         FarFlightView.reset();
         Vec3 eye = new Vec3(-distance, 30, 0);
@@ -199,8 +199,8 @@ class MatureRaidJitterTest {
                 }
                 pops += popped;
                 if (popped > 0) popFrames++;
-                if (verbose) log.append(String.format(Locale.ROOT, "FLICKER frame %d level %d share %.3f fill %.3f floor %.3f raw %.3f quads %d pops %d%n", k,
-                        SmokePuffs.lastLevel(), SmokePuffs.lastShare(), SmokePuffs.lastFill(), SmokePuffs.lastFloor(), SmokePuffs.lastRaw(), out.quads.size(), popped));
+                if (verbose) log.append(String.format(Locale.ROOT, "FLICKER frame %d share %.3f fill %.3f floor %.3f raw %.3f quads %d pops %d%n", k,
+                        SmokePuffs.lastShare(), SmokePuffs.lastFill(), SmokePuffs.lastFloor(), SmokePuffs.lastRaw(), out.quads.size(), popped));
                 if (render) grays.add(out.gray());
                 before = out.quads;
             }
@@ -232,12 +232,11 @@ class MatureRaidJitterTest {
     }
 
     /**
-     * The reproducing case: over the budget (raw fill 43 screens, merge level 3), merged puffs keep their identity frame to frame.
-     * Cells fixed in the world without history: 163 pops in 60 frames, 47 frames with one; snapped held merges: 20 and 16;
-     * merges and fit crossfading: 3 and 3 (no merging at all: 6 and 3).
+     * The reproducing case: over the budget (raw fill 43 screens), drawn quads keep their identity frame to frame, as many
+     * pops as the scene without a budget (6 in 60 frames, 3 frames with one); merging in world cells gave 163 and 47.
      */
     @Test
-    void mergedPuffsKeepTheirLookFrameToFrame() throws java.io.IOException {
+    void quadsKeepTheirLookFrameToFrameOverTheBudget() throws java.io.IOException {
         Run r = run(150, 150, 0, 1, 60, false, false);
         System.out.println("MATURE " + r.describe());
         assertTrue(r.pops() <= 6 && r.popFrames() <= 6, r.describe());

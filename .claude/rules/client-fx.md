@@ -975,7 +975,7 @@ paths:
   BLASTSEQ D09). `FarBlasts.StemRow`
   draws the pieces as one tapered segment row (`Sink.segment` `taper`: foot σ to top σ, 1.2σ of the narrow end apart, kept
   in snapshots; one segment never merges; two rows moved the upper row's puffs). As trail tube places it doubled a 100-strike floor (40 → 79
-  screens: merge level 3, 9 regroups a frame, `SmokeJitterTest`); 8 puffs at 2σ made beads (F5). There is no crater above 0.1 of the radius of the products' ball (`CloudModel.digs`). The
+  screens, `SmokeJitterTest`); 8 puffs at 2σ made beads (F5). There is no crater above 0.1 of the radius of the products' ball (`CloudModel.digs`). The
   rings of the count of one charge — once (a cache). The cloud's source is `SmokeGrid.Source`: explosion clouds (the
   `FarBlasts` event, with the condensation cloud; fuel in the crater — the `FireSmoke.pool` hearth), launch clouds
   (`LaunchCloud`), fire smoke (`fx/FireSmoke`); `SmokeGrid.quads` gives them out, `SmokePuffs` draws them — near and far
@@ -1000,43 +1000,29 @@ paths:
   frame planning).
   Frame cost is bounded at any strike count by `FILL_BUDGET` screens (16, about 4.8 ms on the 4060 at 2560×1600;
   at 8, the edge/inside views of 40 strikes already lost dark spreading clouds and plumes to smooth veil haze).
-  Above that floor, first conceal occluded matter in world directions (`Draw.conceal`), then merge overlapping
-  clumps and places from different sources with the same moment-preserving law at successive levels
-  (`Draw.mergeLevel`: world cells at 0.5/1/2 of the puff's edge by octaves of the edge, in the world, not on screen;
-  the plan's merges are its history (`linksWere`, carried between the alternating `Draw`s): a member stays with last
-  plan's puff while within `HOLD`·2^level of its edge, a puff that held members at this level or above, or was a member
-  above, holds its cell and is not taken (`established`), the rest fill cells in identity order, and a merged puff keeps
-  its first puff's look (`absorbKept`). No membership change is instant: a member joins, leaves or switches by a weight
-  over `BLEND` (0.75 s; matter share `moved`, cubic, so the member's own remainder is invisible at the handoff), both
-  drawn, moment-preserving; only a level the last plan did not use starts at once. `fit`'s shares move the same way by
-  identity (`settleFit`: steady quads first, leaving ones while room remains, entering ones wait), so the budget holds. Without the history, drifting and growing puffs crossed cell edges and size octaves and the heavier
-  member's look took over: a mature 150-strike raid re-laid ~3 merged puffs a frame (`MatureRaidJitterTest`); grouping
-  by reach between puffs instead regrouped whenever a turn of the view added or removed a puff (`SmokeSteadinessProbe`
-  YAW); a share of membership fading at cell edges redrew split puffs every frame;
-  puffs of different looks (`SmokeGrid.Look`: smoke, the ejecta curtain, crushing dust,
-  the burst cloud) and spray with smoke do not merge, spray stays round; places of one tube do not merge at any level —
-  for a group of merged places all its tubes stay in it (`SmokePuffs.TubeGroups`, lives between levels: the group's
-  holder remembered one tube, and the groups A+B and B+A of the next level merged), a cell holds up to `SLOTS` groups;
-  the places of neighbouring tubes converge in pairs; a row of tube places merged along the axis,
-  creates beads or a thick tube and adds opacity at the bottom of a dense plume (`SmokeRaidTest`, edge view));
-  If merging still cannot fit, `Draw.fit` keeps the most visible quads within the floor budget, ranked by their
+  Above that floor, first conceal occluded matter in world directions (`Draw.conceal`); then `Draw.fit` alone holds the
+  budget. Puffs of different sources are never merged to fit it (Artem, 30.11; concept 3): every membership change
+  re-lays a merged puff as puffs drift and grow, in world cells, held or crossfaded alike (rig day clip, 150 strikes:
+  flicker 0.46 with crossfaded merges, 0.33 without at the same quads and fill, flipbook 0.24; `MatureRaidJitterTest`
+  in world cells 163 pops in 60 frames, without merging 1). The cost lands where the floor exceeds the budget even at
+  one quad per Gaussian: near dense matter goes to the veil (water salvo at 6 s, raw 18.3 screens: the veil covers more
+  than half on 0.30 of the frame, `WaterSalvoTest.BUDGET_VEIL`), and a turn moves the fit's fade band (outside view,
+  0.5° yaw: 0.74 % of rays over 4/255, `SmokeSteadinessProbe`).
+  `Draw.fit` keeps the most visible quads within the floor budget, ranked by their
   opacity after nearby cores. A tube place uses the whole tube's axial opacity, otherwise thin dark plumes go first.
   The remainder becomes veil; rejected ribbons are omitted. The final 15% of the budget fades (`FIT_FADE`) before
   overflow: fit runs above 0.85 budget even when every quad still fits. Otherwise crossing 16.093 → 15.986 screens
   restored 573 partially faded clumps at once, jumping ray transmittance by 0.064 (STEADY frozen raid, 0.5° yaw).
-  The 15% band preserves continuity and leaves the 13.16-screen water salvo without budget veil (`WaterSalvoTest`);
-  the former 25% band reached opacity 0.175 there. An earlier visibility band twice the cutoff faded every selected
+  Its shares move toward their target by identity over `BLEND` (0.75 s of smoke time; at once while it stands, so a still
+  frame stays still): steady quads keep their place first, leaving ones fade while room remains, entering ones wait
+  (`settleFit`), so the budget holds. An earlier visibility band twice the cutoff faded every selected
   record in a uniform scene. Trail/plume ribbons also enter the plan and budget
   (`SmokePuffs.ribbon` → `Draw.holdRibbon`: queued for the frame; fill uses the strip vertices, end disc and eye-in-tube
   veil; rendering, planning and tests share `FarSprites.RibbonShape` geometry):
   previously segments beyond the frame's places ran as a ribbon past the budget, and 300 standing tubes 30 m long
   flooded 29.5 screens at 16 (`SmokeRaidTest.ribbonsStayInTheBudget`, and 1000). Previously the largest on screen went
   into the veil — and those are the front puffs, the whole view rests on them: a wall of smoke from the edge became an
-  even brown haze with the edge of a veil cell. Merging stops at two edges (beyond, one cloud
-  spanned the raid). The past frame's
-  level holds while the floor below it does not fall under 0.8 of the budget (`HYSTERESIS`), and also when the floor is
-  just under the budget: otherwise at the budget's border the merge ran across frames, and the clumps flickered
-  (`SmokeRaidTest.mergeLevelHoldsAtTheBudgetBorder`). Then the clumps take fewer puffs (the share `s` — by division by
+  even brown haze with the edge of a veil cell. Then the clumps take fewer puffs (the share `s` — by division by
   estimate), and the plan checks it by what real quads will fill (`Draw.drawnFill`: ⌈clumps⌉ quads — the last with a
   share of alpha fills its whole area, — size 0.8–1.2 and a shift by grain; at a tube's place and a single puff with its
   own size; for a lying one — by the projection of the quad's four vertices onto the horizontal, `polygonFill`: at the
@@ -1081,9 +1067,8 @@ paths:
   Ring sampling stops once the minimum is at most 2, since further rays cannot enable concealment.
   `SmokeOcclusionTest` compares deposited nodes with normalized ray/plane intersections and the conservative
   footprint, including cube seams, poles and overlapping cores.
-  Partial concealment enters the rendering record's visibility (`held`/`places`) and priority before merging.
-  A separate partial-hide flag prevented merging, leaving about two extra screens of floor and giving nearly
-  invisible places their original budget priority.
+  Partial concealment enters the rendering record's visibility (`held`/`places`) and the fit's priority: a separate
+  partial-hide flag gave nearly invisible places their original budget priority.
   Camera yaw cannot rotate these directions. Concealment ramps between one and 1.25 budgets of floor and is absent
   with spare budget; fit priority uses the same strength (`1 - strength * (1 - exp(-depth))`) so crossing the budget
   cannot abruptly reorder selected puffs (`SmokeOcclusionTest`). Flat clumps and matter at the eye are retained.
@@ -1208,8 +1193,7 @@ paths:
 - A cloud's puffs all carry the same six-way maps, so the cloud-scale shadow toward the sun is separate and O(n): each
   source's pending `SMOKE` soot (flat layers by 1 − flatness) forms one envelope Gaussian (`SmokePuffs.Draw.envelopes`),
   and each pending Gaussian takes the sun through it from its own sun-side edge (`shadeHeld`, `SmokePuffs.sunThrough`,
-  soot's two-stream k) into held field 17 before any LOD merge; merges blend it by attenuation (`absorb`): taken on the
-  merged puff, a trace of another source's mass switched its envelope (share 0 → 1). Cluster puffs share their
+  soot's two-stream k) into held field 17 before `thin`; the source's own merge blends it by attenuation (`absorb`). Cluster puffs share their
   Gaussian's share. Tubes: across their axis (`tubeThrough`, the mix's k), soot's share from the tube's matter
   (`P_SOOT`), never from colour (dark dirt is not soot). Ejecta, crushed dust and flat ground layers
   neither cast nor take it: with the ball in one moment-matched Gaussian the skirt under it went black. The sky's
@@ -1221,7 +1205,7 @@ paths:
   only (`FxLayer.daySun`); pair integrals between puffs are not used (`CloudSunTest`).
 - A puff's look (offsets, size, frame, mirror) hashes its source seed and number: groups whose count changes number
   members by `SmokeGrid.Sink.slot` (`*SLOT*`); in emission order a young Shahed-136 renumbered ~20 times in 4 s.
-  Segment rows end in a fractional puff. Still discrete: `MERGE`, `mergeLevel` cells for new merges (`SmokeJitterTest`).
+  Segment rows end in a fractional puff. Still discrete: `MERGE` (`SmokeJitterTest`).
 - Settled smoke (`SmokePuffs.settled`, presentation): share 0→1 from 0.3 of `CloudModel.topSeconds` to the top, in
   the vertex `Look` byte; `fx.fsh` reads `SIX_BLUR` coarser copies (never finer than copy `SIX_BLUR`), clusters drop `SETTLED_CLUSTER` of extra puffs.
   Fire, launch clouds, trails: 0. A/B: scenario `smoke-war`.
@@ -1359,7 +1343,7 @@ paths:
   land at 2H'·sin2θ, with the halo of the falling jet — R; at the apex the column is ~¾R); the test — up to 2 × the rise. An elongated Gaussian layer is
   drawn as a stretched frame — a band with straight sides (the salvo's “sheets”); there are no spray puffs with
   σv ≠ σh except the flat ring (`jetsAreRoundSegments`, `WaterSalvoTest`). Segment puffs wait like point puffs
-  (`SmokePuffs.hold`: merging and the fill budget), and each — with its
+  (`SmokePuffs.hold`: their source's merge and the fill budget), and each — with its
   own frame, reflection and wander, like tube puffs (`vary`): identical frames side by side look like a stack of coins.
   Surface and depth — by the client's chunk (`FarBlasts.water`); with no chunk — a contact charge on deep water; the
   jets start at the surface, not at a submerged charge.
