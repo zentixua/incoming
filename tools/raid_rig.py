@@ -292,7 +292,8 @@ def du(p):
 
 def run(a):
     job(a, f"raid-rig-{a.name}", [sys.executable, __file__, "inside-run", "--root", a.root, a.name, a.jar, "--town", a.town, "--view", a.view]
-        + (["--shaders"] if a.shaders else []) + (["--stills"] if a.stills else []) + (["--reuse"] if a.reuse else []))
+        + (["--shaders"] if a.shaders else []) + (["--stills"] if a.stills else []) + (["--reuse"] if a.reuse else [])
+        + (["--only", a.only] if a.only else []))
 
 
 def job(a, name, cmd):
@@ -332,7 +333,7 @@ def inside_run(a):
     start, hits = take_facts(os.path.join(out, "take.log"), ft)
     log(f"take {take_s:.0f} s; raid start at replay tick {start}; orders accepted {hits}")
     plan_file = os.path.join(out, "plan.json")
-    shot_list = shots(a.view, a.stills)
+    shot_list = [s for s in shots(a.view, a.stills) if not a.only or s[0] in a.only.split(",")]
     shutil.rmtree(os.path.join(d, "film"), ignore_errors=True)  # the previous export of this work copy
     json.dump(plan(replays[-1], os.path.join(d, "film"), start, shot_list), open(plan_file, "w"), indent=1)
     scan = max(glob.glob(os.path.join(TOOLS, "replayscan", "build", "libs", "replayscan-*.jar")), key=os.path.getmtime, default=None)
@@ -428,6 +429,7 @@ def main():
         p.add_argument("--view", default="angle-2", help="the side view filmed by day and at dusk (the town's `views`)")
         p.add_argument("--stills", action="store_true", help="one frame of each of the town's views, 75 s into the raid")
         p.add_argument("--reuse", action="store_true", help="film the variant's last take again, no new raid")
+        p.add_argument("--only", help="comma list of shot names to export (e.g. day-angle-2 for a quick jitter check)")
     sub.add_parser("raid", help="print the strike plan")
     a = ap.parse_args()
     if a.cmd == "raid":
