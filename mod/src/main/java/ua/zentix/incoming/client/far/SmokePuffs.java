@@ -1613,6 +1613,10 @@ public final class SmokePuffs {
             dustA *= visA;
             sootB *= visB;
             dustB *= visB;
+            if (NativeSmoke.ON && look != SmokeGrid.Look.SMOKE && look != SmokeGrid.Look.AIRBURST) {
+                dustA *= NativeSmoke.GROUND;
+                dustB *= NativeSmoke.GROUND;
+            }
             if (sootA + sootB + dustA + dustB <= 0 || !(sha > 0) || !(sva > 0) || !(shb > 0) || !(svb > 0)) {
                 joint[0] = Float.NaN;
                 return;
@@ -1785,6 +1789,7 @@ public final class SmokePuffs {
         /** Source's point puff — into waiting: merge with neighbors and budget — in {@link #flush}. */
         private void hold(double x, double y, double z, double sh, double sv, double soot, double dust, double water, float dr, float dg, float db,
                           int id, double smoke, boolean vary) {
+            if (NativeSmoke.ON && look != SmokeGrid.Look.SMOKE && look != SmokeGrid.Look.AIRBURST) dust *= NativeSmoke.GROUND;
             if (holding * FIELDS + FIELDS > held.length) held = java.util.Arrays.copyOf(held, 2 * held.length);
             int o = holding++ * FIELDS;
             held[o] = x;

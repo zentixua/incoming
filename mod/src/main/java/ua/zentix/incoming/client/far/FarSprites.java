@@ -159,6 +159,13 @@ public final class FarSprites implements SmokePuffs.Out {
     @Override
     public void puff6(double dx, double dy, double dz, double halfA, double halfB, FxAtlas.Sprite sprite, float mix, float shade, float r, float g,
                       float b, float a, float sun, float blur) {
+        if (NativeSmoke.ON) {
+            // presentation: native sprites (NativeSmoke): opacity and tone
+            a *= NativeSmoke.ALPHA;
+            r = NativeSmoke.tone(r);
+            g = NativeSmoke.tone(g);
+            b = NativeSmoke.tone(b);
+        }
         if (a < 0.002f) return;
         double d = Math.sqrt(dx * dx + dy * dy + dz * dz), unfold = FarDraw.fold(d, far);
         FxQuads.Part was = out.part(FxQuads.Part.CLUBS);
@@ -193,6 +200,13 @@ public final class FarSprites implements SmokePuffs.Out {
     @Override
     public void puff6Flat(double dx, double dy, double dz, double halfA, double halfB, double soft, double angle, FxAtlas.Sprite sprite, float mix, float shade,
                           float r, float g, float b, float a, float sun, float blur) {
+        if (NativeSmoke.ON) {
+            // presentation: native sprites (NativeSmoke): opacity and tone
+            a *= NativeSmoke.ALPHA;
+            r = NativeSmoke.tone(r);
+            g = NativeSmoke.tone(g);
+            b = NativeSmoke.tone(b);
+        }
         if (a < 0.002f) return;
         double d = Math.sqrt(dx * dx + dy * dy + dz * dz), unfold = FarDraw.fold(d, far);
         FxQuads.Part was = out.part(FxQuads.Part.CLUBS);

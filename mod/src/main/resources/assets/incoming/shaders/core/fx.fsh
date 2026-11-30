@@ -74,6 +74,10 @@ uniform vec4 FxSix;
 uniform vec3 FxSixLight;
 // tint of sky light at puffs (FarView.sky against its brightness, linear): the puff's vertex colour carries only the brightness
 uniform vec3 FxSkyTint;
+// Minecraft-native strike smoke (prototype, smoke-native): x > 0.5 draws baked-puff quads as pixel-art sprites, y the
+// texel size in metres (16 to 64 texels a quad), lit flat as vanilla particles are (the light map's brightness, no directional maps); z: frame cells that share a
+// sprite (vanilla particles step whole sprites by age); w: the sky light's scale on the flat sprite
+uniform vec4 FxNative;
 
 // Layer pass — colour; glow pass (FxBloom, FxGlowPass.x = 1) — emission that reaches the eye: rgb — linear light
 // (white screen — 1) with premultiplied alpha, alpha — the same as the colour's. Blending is the same: smoke in front of fire dims the emission
@@ -170,6 +174,49 @@ void sixFrames(vec2 uv, vec2 dx, vec2 dy, float m, out vec4 a, out vec3 b) {
 }
 
 // Opacity of a puff frame with the mix — the same places as sixFrames, without light maps: the glow pass only dims smoke
+float nativeHash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float nativeNoise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(nativeHash(i), nativeHash(i + vec2(1.0, 0.0)), u.x),
+            mix(nativeHash(i + vec2(0.0, 1.0)), nativeHash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+
+// presentation: a vanilla-resolution smoke sprite, drawn as Minecraft particle art is (the campfire and explosion
+// sprites, and the reference strike mod's 16-texel puffs): a cumulus of five discs, texels opaque or clear, four grey
+// tones within a quarter of luminance lit from the top left; one of many by its frame cell (vanilla picks a sprite per
+// particle and keeps it). tools/native_sprites.py draws the same sprites. Returns tone and alpha.
+vec2 nativeSprite(vec2 uv, float across) {
+    vec2 tile = FxSix.zw;
+    vec2 cell = floor(vec2(uv.x / tile.x, (uv.y - FxSix.y) / tile.y));
+    vec2 origin = vec2(cell.x * tile.x, FxSix.y + cell.y * tile.y);
+    vec2 local = clamp((uv - origin) / tile, 0.0, 0.9999);
+    // a texel about a block (FxNative.y metres) whatever the quad's size, in whole sprite steps (16, 32, 64 texels):
+    // the reference mod's 12–28 m billboards carry 16 texels of 0.75–1.75 m
+    float n = clamp(exp2(ceil(log2(max(across / FxNative.y, 1.0)))), 16.0, 64.0);
+    vec2 t = floor(local * n);
+    vec2 c = (t + 0.5) / n - 0.5;
+    float seed = floor((cell.x + 8.0 * cell.y) / max(FxNative.z, 1.0));
+    vec2 o = vec2(seed * 7.13, seed * 3.71);
+    float d = 9.0;
+    for (int k = 0; k < 5; k += 1) {
+        float fk = float(k);
+        float ang = 6.283 * nativeHash(o + 0.13 * fk + 0.05);
+        float off = k == 0 ? 0.0 : 0.17 + 0.12 * nativeHash(o + 0.17 * fk + 0.31);
+        float rad = k == 0 ? 0.30 + 0.06 * nativeHash(o + 0.7) : 0.12 + 0.08 * nativeHash(o + 0.19 * fk + 0.53);
+        vec2 ck = vec2(cos(ang), sin(ang) * 0.8 - 0.06) * off;
+        d = min(d, length(c - ck) / rad);
+    }
+    d += 0.18 * (nativeNoise(t * 0.5 + o.yx) - 0.5);
+    float alpha = d < 1.0 ? 1.0 : 0.0;
+    float light = 0.5 - 0.6 * c.y - 0.3 * c.x + 0.4 * (nativeNoise(t * 0.45 + o + 5.0) - 0.5) - 0.5 * max(d - 0.7, 0.0);
+    float tone = light > 0.6 ? 1.0 : light > 0.45 ? 0.91 : light > 0.3 ? 0.83 : 0.76;
+    return vec2(tone, alpha);
+}
+
 float sixAlpha(vec2 uv, vec2 dx, vec2 dy, float m) {
     vec2 uv0, uv1;
     float lod;
@@ -292,6 +339,7 @@ float veilBefore(float scene, float a) {
 void main() {
     // derivatives — before the branch (outside it they are defined for all pixels)
     vec2 dx = dFdx(texCoord0), dy = dFdy(texCoord0);
+    vec3 worldDx = dFdx(worldPos);
     if (FxHalfSplit.x > 0.5) {
         bool behind = quadPlace <= texelFetch(HalfCut, ivec2(gl_FragCoord.xy * FxGlowPass.y / FxHalfSplit.z), 0).r;
         if (behind != (FxHalfSplit.x < 1.5)) discard;
@@ -307,6 +355,23 @@ void main() {
     } else if (nearest > 0.75) {
         soft = nearest < 0.95 ? 1.0 : 0.0;
         tex = particle(texCoord0, dx, dy, soft, lod);
+    } else if (six && FxNative.x > 0.5) {
+        // the quad's world size across: world metres per unit of its frame cell
+        float across = length(worldDx) / max(length(dx) / FxSix.z, 1e-9);
+        vec2 sprite = nativeSprite(texCoord0, across);
+        if (sprite.y < 0.002) discard;
+        if (FxGlowPass.x > 0.5) tex = vec4(sprite.y);
+        else {
+            // vanilla particle light: the light map's brightness (in the vertex colour) with the sky's tint, no sun side;
+            // fireball and flame light on the smoke as the baked path takes it, flat
+            vec3 fire = sixBall;
+            if (-nearest * 127.0 - 13.0 < 0.5) {
+                vec3 bd;
+                fire = ballsToward(worldPos, bd);
+            }
+            sixLit = pow(max(FxSkyTint * FxNative.w + fire, vec3(0.0)), vec3(1.0 / 2.2)) * sprite.x;
+            tex = vec4(vec3(sprite.y), sprite.y);
+        }
     } else if (six && FxGlowPass.x > 0.5) {
         tex = vec4(sixAlpha(texCoord0, dx, dy, opacity));
     } else if (six) {

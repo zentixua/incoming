@@ -252,6 +252,7 @@ public final class ClientScenario {
         else if ("smoke-salvo".equals(mode) || "smoke-salvo-pall".equals(mode) || "smoke-column".equals(mode) || "smoke-fire".equals(mode)
                 || "smoke-war".equals(mode) || "smoke-mass".equals(mode)) planSmoke(mode);
         else if ("matter".equals(mode)) planMatter();
+        else if ("raid".equals(mode)) raidScene = new RaidScene(ClientScenario::cmd);
         else if ("launch".equals(mode)) planLaunch();
         else if ("replay".equals(mode)) {
             replay = true;
@@ -370,6 +371,7 @@ public final class ClientScenario {
         smokeEvents();
         matterEvents();
         matterTick();
+        if (raidScene != null) raidScene.tick(tick);
         if (onboard != null) onboardEvents();
         // close-up models: exhaust smoke and trail would cover them
         if (models) {
@@ -2229,6 +2231,7 @@ public final class ClientScenario {
         matterOn = true;
     }
 
+    private RaidScene raidScene;
     private boolean matterOn, matterArmed, matterPlanned, matterFilled, matterOut;
     /** Horizontal unit direction from the viewer to the strike ({@link #planMatter}: across the drift). */
     private double matterViewX = 0, matterViewZ = 1;
