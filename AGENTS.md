@@ -28,9 +28,9 @@ gets a test or check (`tools/check_knowledge.py` guards this layout). A checkout
 instructions: work in a worktree from `origin/main`.
 
 ## How these rules work: principles first (Artem, 29.11, permanent)
-We work as an experienced modern team does. Knowledge is a few principles from which behaviour follows, the way
-traffic rules follow from a few ideas; a written rule is either a principle or a non-obvious exception or pitfall
-that cannot be derived. Simple and standard beats custom and clever: do as other teams do.
+Knowledge is a few principles from which behaviour follows, the way traffic rules follow from a few ideas; a written
+rule is either a principle or a non-obvious exception or pitfall that cannot be derived. Simple and standard beats
+custom and clever: do as an experienced modern team does.
 - **Apply a rule by its reason.** A step is required only where its reason applies to the case. Checks scale with the
   risk of the change: a small fix gets a small check, a step whose purpose the case does not touch is skipped, and the
   PR says so in one line. No fixed ritual (full measurement, rehearsal, extra review) is added "to be safe".
@@ -38,13 +38,13 @@ that cannot be derived. Simple and standard beats custom and clever: do as other
 - **Artem's remark is a direction:** write the principle it expresses or sharpen an existing one; never turn it into a
   literal gate for every case. A new mandatory step needs a reason that holds in every case it covers.
 - **A rule that demands a pointless step** for the case, or two rules that disagree: follow the principle, finish the
-  task, and fix the rule in the same PR. Duplicates and rules nobody needs are deleted, not kept.
+  task, and fix the rule in the same PR. Duplicates and rules nobody needs are deleted.
 
 ## People and communication
 - Author/host: **Artem**, in-game **ZentixUA**.
 - Chat in Russian, briefly and directly.
-- **Languages (Artem, 26.10).** Everything in the repository is in English: code, comments, log messages, CLAUDE.md,
-  `.claude/rules`, AGENTS.md, internal docs, `tools/`, CI, commits and PRs. English plus Russian, in the same PR, only
+- **Languages (Artem, 26.10).** Everything in the repository is in English: code, comments, log messages, rules,
+  internal docs, `tools/`, CI, commits and PRs. English plus Russian, in the same PR, only
   for what players need: README(.ru).md, `docs/guide`(`/ru`), release notes, store pages (docs/store) and the mod's
   interface (`en_us`/`ru_ru`), English first. No mixing inside one file. Public text: written for players (no
   developer internals), plain and precise, no emoji, advertising, repetition or filler, every claim checked against code. Weapons go by their real names everywhere (Shahed-136, Lancet, Grad;
@@ -97,14 +97,13 @@ Scripts needing numpy/scipy/soundfile/Pillow declare them in `# /// script` (PEP
 `python3 tools/fetch_runtime_mods.py` → `./gradlew runGameTestServer -PmcModsDir=run/ci-mods`.
 CI checks each commit once, on `main` push and PR; branches without PRs get none: open a draft at once.
 Checks follow changed paths (`tools.md`); Итог decides merge, failing if any needed check fails or is canceled.
-Release steps: `tools.md`.
 Versions follow common practice, nothing custom (Artem, 28.11): a release is `X.Y.Z`; after it `main` is the next
 `X.Y.Z-dev`, a test build `X.Y.Z-rc.N`; both get `+<commit>` (`build.gradle`). Network version = mod version: NeoForge
 refuses another build.
 
 ## Architecture (`ua.zentix.incoming` packages)
 Area packages: `strike/` orders/launch, `entity/`/`guidance/` flight, `warhead/` explosion, `nuclear/`, `defense/` air
-defense, `launcher/`, `grid/` blackout, `sound/`, `client/`, `work/` tick budget. Details in area rules. Shared rules:
+defense, `launcher/`, `grid/` blackout, `sound/`, `client/`, `work/` tick budget. Shared rules:
 - **Weapon spec** `WeaponSpec` (`WeaponType.spec()`): weapon-specific numbers belong in the spec.
 - `net/ClientHooks`: client-implemented interface; server never loads client classes.
 - `compat/SubLevels`: all Sable interaction. Mixins in `mixin/<mod or area>/`.
@@ -118,7 +117,7 @@ defense, `launcher/`, `grid/` blackout, `sound/`, `client/`, `work/` tick budget
   `data/incoming/almighty/notes/strikes.md`. Munition recipes use Create with vanilla fallback via `neoforge:mod_loaded`.
 
 ## Principles: picture, physics and settings
-**Concept** (Artem, 19.11, permanent; governs every edit from now on):
+**Concept** (Artem, 19.11, permanent):
 1. **The picture is the judge.** The goal is what players see and hear, beside the best real footage of the
    phenomenon (real test film, then high-end film VFX that stays physically plausible; nuclear blast wave and the
    haze behind it: Silo S3E09, 01:00:26–01:00:37). Spectacle and cinema are the main measure: mesmerizing, never an
@@ -130,7 +129,9 @@ defense, `launcher/`, `grid/` blackout, `sound/`, `client/`, `work/` tick budget
 3. **Model no deeper than the screen shows.** If a simple rule gives the same picture, take it and simplify the deep
    model; precision that never reaches the screen is not a goal. Order: community tools, then a simple rule, then our
    own model; more only when the simpler one fails, shown by a frame or number. Two errors: "childish" (finished
-   objects at the wrong place/time, eyeballed numbers) and "excess" (complexity or cost invisible in game).
+   objects at the wrong place/time, eyeballed numbers) and "excess" (complexity or cost invisible in game). Strike
+   smoke and dust (Artem, 29.11): truth in what is seen, simplicity in the computation; lifetimes and sizes come from
+   real observation (footage, field tests), not hidden heavy physics; effects that disagree are brought to it.
 4. **Presentation is free within plausibility.** Light, colour, contrast, billows, detail, movement, sound and camera
    are strengthened toward the reference footage, marked `presentation:` in code, without changing facts. A size, height
    or shape serving the agreed look is the owner's call, never Artem's question (22.11), as a marked deviation.
@@ -147,7 +148,7 @@ defense, `launcher/`, `grid/` blackout, `sound/`, `client/`, `work/` tick budget
   marked `(est.)`, approximate laws identified.
 - **Picture and performance both** (Artem, 25.10-28.11): laggy pretty and smooth ugly both fail. Optimizing
   never visibly hurts the picture; presets fit PCs, the highest looks best. Each effect holds a frame-cost
-  limit at any strike count; redesign what needs hacks, drop costly unseen detail. Optimize what is visibly
+  limit at any strike count; redesign what needs hacks. Optimize what is visibly
   slow (tick, preparation, memory, saves, frame, network) by measurement unasked: real play, player's pack and
   shaders, heaviest moment, hitches and 1 % lows. We do not ship a known visible slowdown.
 - **Flight/air defense use our own game model** (Artem, 21.10): plausible/serious, not 1:1 real flight specs, guidance,
@@ -169,7 +170,7 @@ defense, `launcher/`, `grid/` blackout, `sound/`, `client/`, `work/` tick budget
   damage) stay real under every setting. Real-speed fast weapons cross the short render range (hundreds of
   blocks) in fractions of a second. Approach speed is game property, not product: two spec numbers
   per weapon (game `WeaponSpec.Airframe`, real sourced `Article.Envelope`), one world `scale.flight_speed`
-  (`strike/FlightScale`, details in `strike.md`). Never derive game speed from render distance: each player's
+  (`strike/FlightScale`). Never derive game speed from render distance: each player's
   differs, server flight is shared.
   `scale_preset`: `GAME` default flight 0/wave 0.35, `REAL` real life, `CUSTOM` uses `flight_speed`,
   `nuclear.wave_speed`, `nuclear.effects_scale` as set.
@@ -181,11 +182,10 @@ defense, `launcher/`, `grid/` blackout, `sound/`, `client/`, `work/` tick budget
   both and ends a show; with someone awake only unseen states (doses, injuries, repairs). No time setting.
 - **Physics deviations** only preset scale, Artem's decision or concept 4's owner call; mark every one “not
   physical” in code and guide deviation list (game flight speeds/heights, wave 0.35; real values in weapon table). No
-  silent deviations. Presentation boosts change no facts, so are not deviations.
-- **Complaints never repeat:** each fix gets a test/check that would catch recurrence; a new model inherits them.
+  silent deviations.
+- **Complaints and CI-missed bugs never repeat:** each fix gets a test/check that would catch recurrence; a new model inherits them.
 
-## Mod boundaries and compatibility
-Artem, 26.10: standard Minecraft mod practice, no extra custom principles.
+## Mod boundaries and compatibility: standard mod practice (Artem, 26.10)
 - **Change only our own:** our weapons/mechanics (strikes/aftermath, blackout, mod wind, nuclear mob panic). General
   game fire, smoke over arbitrary fire, vanilla explosions/world sounds belong to vanilla/overhaul mods (Explosion
   Overhaul, Subtle Effects). Block fire, including strike-ignited,
@@ -195,7 +195,7 @@ Artem, 26.10: standard Minecraft mod practice, no extra custom principles.
   Truly needed integrations are optional `compat/` modules using public APIs, loaded only with that mod. Never adopt
   or disable other mods' mechanics/look (smoke/fire/sound).
 - **A mod conflicts with ours:** first its settings or pack choice (open-skies-friends); its bug gets an issue to author;
-  needed integration goes in optional API `compat/` as above (Sable/DH/Voxy); crash without API gets narrow guard with
+  needed integration as above (Sable/DH/Voxy); crash without API gets narrow guard with
   code reason, removed when fixed upstream; fundamental incompatibility declared in `mods.toml`.
 
 ## Units and scale
@@ -208,8 +208,8 @@ Artem, 26.10: standard Minecraft mod practice, no extra custom principles.
   (`nuclear.md`). World clock (`WorldClock`): 1000 ticks = 1 hour of the day.
 
 ## Workflow
-The repository contains only shared contributor resources. Personal agent launchers, session records and
-machine-specific job notes belong outside version control. Agent skills and knowledge hooks live in the `incoming`
+The repository holds only shared contributor resources; personal launchers, session records and machine job notes
+stay outside it. Agent skills and knowledge hooks live in the `incoming`
 plugin (`.claude/plugins/incoming/`, listed by `.claude-plugin/marketplace.json`; claude.ai syncs it from `main`;
 Project threads do not read `.claude/skills/` or `.claude/settings.json`).
 
@@ -217,13 +217,15 @@ Task → branch → code → the checks the change needs → PR → CI → one r
 - **One owner per task:** the owner implements, validates, handles review and merges; overlapping edits are
   coordinated; unfinished work is handed over with branch/PR, checked commit, measurements, risks and next action.
   The owner chooses the implementation, records a substantial decision in the PR or a design document, and settles
-  disagreements by code, tests or measurements. First principles: derive from how the thing works, fix the real cause.
+  disagreements by code, tests or measurements. First principles: derive from how the thing works.
 - **Ready-made first** (Artem, 22.10): mods, addons, libraries, tools (Modrinth, CurseForge, GitHub; Fabric via
-  Roxy/Sinytra Connector) and the mod's own systems before custom code; a new renderer only with a frame or
-  measurement showing the existing one fails; custom code gets its reason in one PR line. A new mod or library that
+  Roxy/Sinytra Connector) and the mod's own systems before custom code; a part that exists elsewhere is studied there,
+  not reinvented; a new renderer only with a frame or measurement showing the existing one fails; custom code gets its
+  reason in one PR line. A new mod or library that
   clearly helps is welcome: try briefly, tell Artem what it gives and costs; a new required pack mod needs his word.
-- **License** (Artem, 22.10): Incoming is GPL-3.0-only; copy code only under compatible licenses (GPL-3.0, MIT, CC0);
-  from All-Rights-Reserved or closed mods take ideas only.
+- **License** (Artem, 22.10, 29.11): Incoming is GPL-3.0-only. Any mod, of any license, may be downloaded, read and
+  decompiled for reference (Artem's responsibility); code is copied only under compatible licenses (GPL-3.0, MIT,
+  CC0), from others ideas only.
 - **Plan only large changes:** a few PR-description lines of what players see/hear and the law (existing mod law, new
   laws sourced) before coding; small edits directly. A brief gives goal, decisions, references, done numbers, not the implementation. The player outcome
   stays fixed; new outcomes go to a follow-up PR. Split large work.
@@ -259,8 +261,7 @@ Task → branch → code → the checks the change needs → PR → CI → one r
   performance, concurrency and reviews of such changes; low for mechanical work; above high only when high
   demonstrably failed on that task, stated in the PR or report.
 - **The task owner merges** once every condition but Итог holds: `gh pr ready` and `gh pr merge --auto --squash`; it
-  lands on green Итог (sole required check; if behind `main`, `gh pr update-branch`). CI-missed bugs get tests, not
-  manual steps.
+  lands on green Итог (sole required check; if behind `main`, `gh pr update-branch`).
 - End commits with your own agent's name/address in `Co-Authored-By:`, never another agent's.
 - Community standards versus our tools/replacements: `docs/dev-pipeline.md`.
 
@@ -278,7 +279,7 @@ Task → branch → code → the checks the change needs → PR → CI → one r
   (cloud) `xvfb-run`; no host audio, scenario audio to file (`rigs.md`).
 
 ## `.claude/rules/` files
-- `tools.md`: layout, `tools/` scripts, CI.
+- `tools.md`: layout, `tools/` scripts, CI, release steps.
 - `strike.md` (`strike/`, `target/`, `progress/`: orders/spec/launch/virtual flight/areas/hits/credit); `entity.md` (`entity/`,
   `guidance/`: flight/autopilots/virtual projectile/client entity tracking); `work.md` (tick budget, bulk damage in
   units); `warhead.md` (staged blast/glass/crater falls/vanilla-blast particles); `defense.md` (air defense, allowed/

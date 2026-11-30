@@ -66,6 +66,12 @@ public final class FxParticle {
     private boolean onGround, stopped;
     /** World light at the particle (packed, like {@link LevelRenderer#getLightColor}) — once per tick. */
     private int worldLight;
+    /** Block the light was read in ({@link BlockPos#asLong}). */
+    private long lightCell;
+    /** Light reread period within one block, ticks. */
+    private static final int LIGHT_TICKS = 4;
+    /** Light reads happen on the client thread only. */
+    private static final BlockPos.MutableBlockPos LIGHT_POS = new BlockPos.MutableBlockPos();
     boolean dead;
 
     // ---------------------------------------------------------------- frame appearance
@@ -161,7 +167,11 @@ public final class FxParticle {
             xd *= 0.7;
             zd *= 0.7;
         }
-        worldLight = light(level);
+        // block and sky light levels change with blocks and moving lights, not with the particle's age: read again on
+        // entering another block, otherwise every LIGHT_TICKS (LambDynamicLights makes each read a locked lookup over its
+        // light sources, a few percent of the frame for a nuclear wave's flakes and debris)
+        long cell = BlockPos.asLong(Mth.floor(x), Mth.floor(y), Mth.floor(z));
+        if (cell != lightCell || (age + variant) % LIGHT_TICKS == 0) worldLight = light(level);
         if (kind == Fx.Kind.SPARK && trail != null) tail(level, pool);
     }
 
@@ -200,12 +210,13 @@ public final class FxParticle {
     }
 
     private int light(ClientLevel level) {
+        int bx = Mth.floor(x), by = Mth.floor(y), bz = Mth.floor(z);
+        lightCell = BlockPos.asLong(bx, by, bz);
         if (!kind.lit) return LightTexture.FULL_BRIGHT;
-        BlockPos pos = BlockPos.containing(x, y, z);
         // no client chunk (beyond render distance: salvo smoke the viewer moved away from) — open sky, like the trail
         // ribbon ({@code FarFlightView}); vanilla particles are dark there, making billows black beads on a light ribbon
-        return level.getChunkSource().hasChunk(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()))
-                ? LevelRenderer.getLightColor(level, pos) : LightTexture.FULL_SKY;
+        return level.getChunkSource().hasChunk(SectionPos.blockToSectionCoord(bx), SectionPos.blockToSectionCoord(bz))
+                ? LevelRenderer.getLightColor(level, LIGHT_POS.set(bx, by, bz)) : LightTexture.FULL_SKY;
     }
 
     /** Incandescence 0..1: exponential decay over {@code glowTicks}. */

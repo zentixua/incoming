@@ -19,6 +19,8 @@ import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.registry.ModItems;
 
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -93,6 +95,11 @@ public final class TerrainTiles {
     static final long PREFETCH_TICK_NS = 2_000_000L;
     /** No height data (northern neighbour outside the tile and no estimate). */
     private static final int NO_HEIGHT = Integer.MIN_VALUE;
+
+    /** Tile key as one long: level in the top bits, tile coordinates in 29 bits each (±2.6·10⁸ tiles, far beyond the world border). */
+    static long pack(int level, int tx, int tz) {
+        return (long) level << 58 | (tx & 0x1FFFFFFFL) << 29 | (tz & 0x1FFFFFFFL);
+    }
 
     record Key(int level, int tx, int tz) {
         int span() {
@@ -208,8 +215,27 @@ public final class TerrainTiles {
     static final class Layer {
         final String name;
         final TerrainSource source;
-        /** Access order: least recently displayed first. */
+        /** Access order: least recently displayed first. Add tiles through {@link #create}, which keeps {@link #index}. */
         final Map<Key, Tile> tiles = new LinkedHashMap<>(256, 0.75f, true);
+        /**
+         * The same tiles by {@link #pack packed key}: column queries ({@link #height}, {@link #dustGround}, {@link #wet},
+         * {@link #color}) read it thousands of times a tick for the nuclear dust and firestorm surveys, without allocating a
+         * {@link Key} or moving the tile in the display order of {@link #tiles} (an access-ordered get relinks it).
+         */
+        final Long2ObjectOpenHashMap<Tile> index = new Long2ObjectOpenHashMap<>();
+
+        Tile create(Key key) {
+            return tiles.computeIfAbsent(key, k -> {
+                Tile t = new Tile(k);
+                index.put(pack(k.level, k.tx, k.tz), t);
+                return t;
+            });
+        }
+
+        @Nullable
+        Tile peek(int level, int tx, int tz) {
+            return index.get(pack(level, tx, tz));
+        }
         final Queue<Built> done = new ConcurrentLinkedQueue<>();
         /** Tiles prefetched around the player: not evicted. */
         Set<Key> prefetch = Set.of();
@@ -372,7 +398,7 @@ public final class TerrainTiles {
                 if (!layer.source.offThread()) keys.removeIf(k -> !nearPlayer(k));
                 layer.prefetch = new HashSet<>(keys);
                 layer.prefetchOrder = keys;
-                for (Key k : keys) layer.tiles.computeIfAbsent(k, Tile::new);
+                for (Key k : keys) layer.create(k);
                 evict(layer);
                 // While map is shown, background reads serve its view from the centre; it reads around the player itself if visible.
                 if (layer.source.offThread() && !shown) request(current, layer, keys, true);
@@ -552,10 +578,9 @@ public final class TerrainTiles {
             if (!live(layer)) continue;
             TerrainSource.Column now = layer.source.peek(x, z);
             if (now != null) return now.ground();
-            Map<Key, Tile> tiles = layer.tiles;
             for (int l = 0; l <= MAX_LEVEL; l++) {
                 int span = SIZE << l;
-                Tile t = tiles.get(new Key(l, Math.floorDiv(x, span), Math.floorDiv(z, span)));
+                Tile t = layer.peek(l, Math.floorDiv(x, span), Math.floorDiv(z, span));
                 if (t == null || t.columns == null) continue;
                 int px = Math.floorMod(x, span) >> l, pz = Math.floorMod(z, span) >> l;
                 int j = pz * SIZE + px;
@@ -573,10 +598,9 @@ public final class TerrainTiles {
             if (!live(layer)) continue;
             TerrainSource.Column now = layer.source.peek(x, z);
             if (now != null) return OptionalInt.of(water ? now.waterDepth() : now.height());
-            Map<Key, Tile> tiles = layer.tiles;
             for (int l = 0; l <= MAX_LEVEL; l++) {
                 int span = SIZE << l;
-                Tile t = tiles.get(new Key(l, Math.floorDiv(x, span), Math.floorDiv(z, span)));
+                Tile t = layer.peek(l, Math.floorDiv(x, span), Math.floorDiv(z, span));
                 if (t == null || t.columns == null) continue;
                 int px = Math.floorMod(x, span) >> l, pz = Math.floorMod(z, span) >> l;
                 int j = pz * SIZE + px;
@@ -596,10 +620,9 @@ public final class TerrainTiles {
             if (!live(layer)) continue;
             TerrainSource.Column now = layer.source.peek(x, z);
             if (now != null) return wetness(now.color().id, now.waterDepth());
-            Map<Key, Tile> tiles = layer.tiles;
             for (int l = 0; l <= MAX_LEVEL; l++) {
                 int span = SIZE << l;
-                Tile t = tiles.get(new Key(l, Math.floorDiv(x, span), Math.floorDiv(z, span)));
+                Tile t = layer.peek(l, Math.floorDiv(x, span), Math.floorDiv(z, span));
                 if (t == null || t.columns == null) continue;
                 int px = Math.floorMod(x, span) >> l, pz = Math.floorMod(z, span) >> l;
                 int j = pz * SIZE + px;
@@ -620,10 +643,9 @@ public final class TerrainTiles {
             if (!live(layer)) continue;
             TerrainSource.Column now = layer.source.peek(x, z);
             if (now != null) return now.waterDepth() > 0 ? MapColor.WATER.id : now.color().id;
-            Map<Key, Tile> tiles = layer.tiles;
             for (int l = 0; l <= MAX_LEVEL; l++) {
                 int span = SIZE << l;
-                Tile t = tiles.get(new Key(l, Math.floorDiv(x, span), Math.floorDiv(z, span)));
+                Tile t = layer.peek(l, Math.floorDiv(x, span), Math.floorDiv(z, span));
                 if (t == null || t.columns == null) continue;
                 int px = Math.floorMod(x, span) >> l, pz = Math.floorMod(z, span) >> l;
                 int j = pz * SIZE + px;
@@ -812,7 +834,7 @@ public final class TerrainTiles {
     /** @param create create a tile if absent (otherwise draw ready tiles only) */
     private static void draw(GuiGraphics g, MapProjection map, Layer layer, List<Key> keys, boolean create) {
         for (Key key : keys) {
-            Tile t = create ? layer.tiles.computeIfAbsent(key, Tile::new) : layer.tiles.get(key);
+            Tile t = create ? layer.create(key) : layer.tiles.get(key);
             if (t == null) continue;
             t.drawnFrame = frame;
             if (t.id == null) continue;
@@ -1083,6 +1105,7 @@ public final class TerrainTiles {
             if (t.buildingSince != 0 || t.drawnFrame == frame || layer.prefetch.contains(t.key)) continue;
             release(t);
             it.remove();
+            layer.index.remove(pack(t.key.level, t.key.tx, t.key.tz));
         }
     }
 
