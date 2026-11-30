@@ -315,7 +315,8 @@ def du(p):
 def run(a):
     job(a, f"raid-rig-{a.name}", [sys.executable, __file__, "inside-run", "--root", a.root, a.name, a.jar, "--town", a.town, "--view", a.view]
         + (["--shaders"] if a.shaders else []) + (["--stills"] if a.stills else []) + (["--reuse"] if a.reuse else [])
-        + (["--only", a.only] if a.only else []) + [x for p in a.prop for x in ("--prop", p)])
+        + (["--only", a.only] if a.only else []) + [x for p in a.prop for x in ("--prop", p)]
+        + [x for p in a.take_prop for x in ("--take-prop", p)])
 
 
 def job(a, name, cmd):
@@ -342,7 +343,7 @@ def inside_run(a):
         log("take")
         t1 = time.time()
         rc = client(d, "commands", jar, 1200, {"incoming.commands": take_commands(DAY), "incoming.frametimes": "true",
-                                               "lss.test.integratedServer": "true"})
+                                               "lss.test.integratedServer": "true", **dict(p.split("=", 1) for p in a.take_prop)})
         take_s = time.time() - t1
         shutil.copy2(os.path.join(d, "logs", "latest.log"), os.path.join(out, "take.log"))
         if os.path.exists(os.path.join(d, "logs", "frametimes.txt")):
@@ -452,6 +453,8 @@ def main():
         p.add_argument("--stills", action="store_true", help="one frame of each of the town's views, 75 s into the raid")
         p.add_argument("--reuse", action="store_true", help="film the variant's last take again, no new raid")
         p.add_argument("--only", help="comma list of shot names to export (e.g. day-angle-2 for a quick jitter check)")
+        p.add_argument("--take-prop", action="append", default=[], metavar="KEY=VALUE",
+                       help="JVM property of the live take's client (its frame times measure it), repeatable")
         p.add_argument("--prop", action="append", default=[], metavar="KEY=VALUE",
                        help="JVM property of the export client (a variant's diagnostic switch or log), repeatable")
     sub.add_parser("raid", help="print the strike plan")
