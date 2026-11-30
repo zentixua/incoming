@@ -70,6 +70,7 @@ public final class FarRenderer {
         }
         // cloud billows, tube clusters and frame veils share one budget, after projectile trails
         SmokePuffs.flush();
+        SPRITES.voxels();
         // distant fuel-fire flames where flame particles are already absent
         ua.zentix.incoming.client.fx.FireSmoke.far(view, SPRITES);
         // frame entity plume jets: after world, not through entity pipeline, or shader pack recolours them
@@ -158,7 +159,7 @@ public final class FarRenderer {
                 "fill %.2f screens (budget %.0f, one club per gaussian %.2f, before merging %.2f), cluster share %.2f, merge level %d, veil gaussians %d, clusters %d, plan %.2f ms off-thread",
                 SmokePuffs.lastFill(), SmokePuffs.FILL_BUDGET, SmokePuffs.lastFloor(), SmokePuffs.lastRaw(), SmokePuffs.lastShare(),
                 SmokePuffs.lastLevel(), SmokePuffs.lastVeils(), SmokePuffs.lastItems(), SmokePuffs.lastPlanMillis())
-                + ", veil set " + SmokePuffs.lastVeilGaussians();
+                + ", veil set " + SmokePuffs.lastVeilGaussians() + (VoxelSmoke.ON ? ", " + SPRITES.voxel.describe() : "");
     }
 
     /** Saved only for secondary views; swapping leaves the primary draw path and operation order unchanged. */

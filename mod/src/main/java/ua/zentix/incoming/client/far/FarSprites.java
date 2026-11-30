@@ -96,6 +96,8 @@ public final class FarSprites implements SmokePuffs.Out {
 
     /** Model frames in the atlas. */
     final FarModels models = new FarModels();
+    /** Prototype: smoke and dust puffs as cubes ({@link VoxelSmoke}, {@code INCOMING_VOXEL=1}). */
+    final VoxelSmoke voxel = new VoxelSmoke();
     private final float[] tile = new float[FarModels.OUT];
     private FxQuads out;
     private SourceProbes probes;
@@ -115,6 +117,12 @@ public final class FarSprites implements SmokePuffs.Out {
         fz = view.forward().z();
         Arrays.fill(counts, 0);
         models.begin();
+        if (VoxelSmoke.ON) voxel.begin(view);
+    }
+
+    /** Prototype: the frame's cubes after the smoke flush ({@link VoxelSmoke}). */
+    void voxels() {
+        if (VoxelSmoke.ON) voxel.draw(out);
     }
 
     public boolean isEmpty() {
@@ -160,6 +168,11 @@ public final class FarSprites implements SmokePuffs.Out {
     public void puff6(double dx, double dy, double dz, double halfA, double halfB, FxAtlas.Sprite sprite, float mix, float shade, float r, float g,
                       float b, float a, float sun, float blur) {
         if (a < 0.002f) return;
+        if (VoxelSmoke.ON) {
+            voxel.add(dx, dy, dz, halfA * VoxelSmoke.SIGMA, halfB * VoxelSmoke.SIGMA, r, g, b, a, false);
+            counts[0]++;
+            return;
+        }
         double d = Math.sqrt(dx * dx + dy * dy + dz * dz), unfold = FarDraw.fold(d, far);
         FxQuads.Part was = out.part(FxQuads.Part.CLUBS);
         out.sixWay(mix, shade, sun, blur);
@@ -194,6 +207,12 @@ public final class FarSprites implements SmokePuffs.Out {
     public void puff6Flat(double dx, double dy, double dz, double halfA, double halfB, double soft, double angle, FxAtlas.Sprite sprite, float mix, float shade,
                           float r, float g, float b, float a, float sun, float blur) {
         if (a < 0.002f) return;
+        if (VoxelSmoke.ON) {
+            double sh = Math.sqrt(halfA * halfB) * VoxelSmoke.SIGMA;
+            voxel.add(dx, dy, dz, sh, Math.max(0.3, 0.15 * sh), r, g, b, a, true);
+            counts[0]++;
+            return;
+        }
         double d = Math.sqrt(dx * dx + dy * dy + dz * dz), unfold = FarDraw.fold(d, far);
         FxQuads.Part was = out.part(FxQuads.Part.CLUBS);
         out.sixWay(mix, shade, sun, blur);

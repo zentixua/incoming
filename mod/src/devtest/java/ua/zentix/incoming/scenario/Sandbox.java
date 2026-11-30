@@ -585,7 +585,8 @@ final class Sandbox {
                 finish("ok");
             }
             case DW -> {
-                DustWallSteps.apply(c.args().getFirst());
+                String[] kv = c.args().getFirst().split("=", 2);
+                if (!kv[0].startsWith("voxel") || !ua.zentix.incoming.client.far.VoxelSmoke.set(kv[0], Double.parseDouble(kv[1]))) DustWallSteps.apply(c.args().getFirst());
                 finish("ok");
             }
             case HUD -> {
