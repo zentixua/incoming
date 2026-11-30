@@ -9,8 +9,9 @@
 Frames (gray, 320x180) over the window; per pixel the temporal second difference |f(t) - (f(t-1) + f(t+1)) / 2|, which is
 near zero for smooth motion (drift, rise, a camera standing still) and large where a pixel flips and flips back (a puff
 appearing, vanishing, reappearing). `flicker`: mean second difference (0-255) over the frame; `pops`: share of frames in
-which more than 0.5 % of the pixels flip by over 24 levels. A clip with the old puff jitter scores several times the
-no-jitter reference of the same raid and view (raid_rig.py README).
+which more than 0.5 % of the pixels flip by over 24 levels. Gate for sending a variant (day angle-2 clip, 130-178 s): `pops` <= 5 % and
+`pop_px_p95` <= 0.6; `flicker` is reported only (the no-jitter flipbook reference spreads 0.24-0.34 between takes, its
+pops 2.4-4.3 % and p95 0.12-0.45; the puff jitter scores 7-30 % and 1-3).
 """
 import argparse
 import json
