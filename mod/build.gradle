@@ -400,6 +400,8 @@ dependencies {
 // runs with -PtestGroup=rest; -PtestForks spreads classes over JVMs. Gradle hands classes to forks in turn, so a
 // slow class sharing a JVM with the others would queue them behind it. Without these properties: everything, one JVM.
 test {
+    // the native smoke prototype draws by default (client/far/NativeSmoke); tests hold the baked puffs' laws
+    systemProperty 'incoming.smoke.native', 'false'
     useJUnitPlatform {
         if (project.findProperty('testGroup') == 'slow') includeTags 'slow'
         if (project.findProperty('testGroup') == 'rest') excludeTags 'slow'
