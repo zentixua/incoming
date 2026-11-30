@@ -215,18 +215,19 @@ public final class GroundDust {
     /** When skirt reaches its radius, s, and radius in R₀ (Ebersole et al. 1980, DIRTRAN). */
     static final double SKIRT_S = 0.5, SKIRT_R0 = 2;
     /**
-     * Skirt top, m per kg^⅓ TNT: FM 3-50 (1990) app. G, 155 mm (6.6–10.8 kg TNT): skirt 6–10 m (3.2–5.3·W^⅓); Mk-82 drops
-     * (life-report §3 #2, +8…+16 s): a low light band about a tenth of the ~100 m column (≈ 2–3·W^⅓). Higher numbers measure
-     * the skirt with the stem: WES TR EL-85-12 (AD-A169267, §77) dust to 14.5–18.4 m for 9–15 kg TNT at 6–20 s (7·W^⅓),
-     * Ebersole et al. 1980 the whole ground cloud 30 m at 0.5 s for 3 × 55 kg (5.5·W^⅓). 4 is the FM 3-50 middle (est. within
-     * 2–5). Every one of these is a seen top, so it is the skirt's visible top ({@link #SKIRT_SEEN}), not the layer's Kuhl top.
+     * Skirt's seen top, m per kg^⅓ TNT: FM 3-50 (1990), munition dust: "dust skirt … 6 to 10 meters high" for HE munition dust in
+     * general (its 3.2–5.3·W^⅓ for a 155 mm shell's 6.6–10.8 kg TNT is our scaling, est.); Mk-82 drops (life-report §3 #2,
+     * shape-report §R4.1): 0.09–0.18 of the cloud's height. Higher numbers measure the skirt with the stem: WES TR EL-85-12
+     * (AD-A169267, §77) dust to 14.5–18.4 m for 9–15 kg TNT at 6–20 s (7·W^⅓), Ebersole et al. 1980 the whole ground cloud 30 m at
+     * 0.5 s for 3 × 55 kg (5.5·W^⅓). 4 is the FM 3-50 middle (est. within 2–5). The layer's Kuhl top is unchanged, 2·W^⅓
+     * (2.5·SKIRT_TOP/SKIRT_SEEN): the seen top restates it through {@link #SKIRT_SEEN}.
      */
     static final double SKIRT_TOP = 4;
     /**
      * Visible top of the skirt in its σv: the clump centre 0.8·σv plus the visible edge at τ 0.05 of a layer whose optical depth
-     * through it is 150–560 in its first seconds (√(2·ln(τ/0.05)) = 4.0–4.3σ; ShapeProbeTest). With σv = top/2.5 of the
-     * wave layer's Kuhl top, a 4·W^⅓ skirt was seen 7.2·W^⅓ high (26 m for a Shahed-136), the height measured for skirt and stem
-     * together (WES 7·W^⅓), and read as a brown lens beside the cap.
+     * through it is 150–560 in its first seconds (√(2·ln(τ/0.05)) = 4.0–4.3σ; ShapeProbeTest). It inverts the renderer's visible-
+     * edge factor for that τ range: a thinner skirt (hard ground, a small charge) is seen lower than {@link #SKIRT_TOP}·W^⅓
+     * (est.).
      */
     static final double SKIRT_SEEN = 5;
 

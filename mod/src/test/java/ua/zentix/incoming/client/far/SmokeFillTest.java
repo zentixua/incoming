@@ -557,6 +557,9 @@ class SmokeFillTest {
      */
     @Test
     void raidSmokeStaysInTheFillBudgetAtTheSameDensity() throws IOException {
+        // a plan history of its own (merge levels, cluster share, occlusion tier): the tests before it in the JVM left theirs
+        SmokePuffs.reset();
+        SmokePuffs.resetBudget();
         double now = 1000, half = SmokePuffs.FILL_BUDGET / 4;
         List<Blast> raid = raid(now);
         double[][] prof = PlumeContinuityTest.profiles();
@@ -599,10 +602,7 @@ class SmokeFillTest {
             assertTrue(budget.fill() <= 1.15 * half && floor <= half + 1e-9, got);
             assertTrue(budget.fill() < free.fill() / 2, got);
             assertTrue(Math.abs(meanBudget - meanReal) <= Math.abs(meanFree - meanReal) + 0.04, got + "; mean matter " + meanReal);
-            // 0.12: with the sourced matter split (CloudModel.SKIRT_SHARE) a third of the raid's matter lies in broad low skirts, and at a
-            // quarter of the budget the eye above the raid lost 0.22 against 0.12 for the full frame (0.05 held for the old split); at the
-            // real budget the raid still fits unchanged (first assertion)
-            assertTrue(worst <= worstFree + 0.12, got);
+            assertTrue(worst <= worstFree + 0.05, got);
         }
     }
 

@@ -22,7 +22,7 @@ import java.util.Set;
 
 /**
  * Smoke squares frame to frame while time runs (60 frames/s): every square is matched with the same puff of the previous
- * frame by its identity ({@link SmokePuffs#probeKey}), and its step in pixels, size, frame and opacity is compared with
+ * frame by its identity ({@link SmokePuffs.Out#identity}), and its step in pixels, size, frame and opacity is compared with
  * what a still camera over a continuously moving cloud allows. A square without a predecessor (or one that vanished) is
  * a pop. Real cloud models ({@link SmokeRaidTest.Strike}), the production preparation ({@link SmokePreparation}: snapshot
  * refreshes) and the production plan (merges, budget, clusters). Dev probe: {@code INCOMING_JITTER=1}.
@@ -59,6 +59,17 @@ class SmokeJitterTest {
 
         Frames(FarView view) { this.view = view; }
 
+        private long key, seed;
+        private int id, child;
+
+        @Override
+        public void identity(long key, long seed, int id, int child) {
+            this.key = key;
+            this.seed = seed;
+            this.id = id;
+            this.child = child;
+        }
+
         private void add(double dx, double dy, double dz, double halfA, double halfB, FxAtlas.Sprite sprite, float mix, float a, double angle,
                          boolean flat) {
             if (a < 0.002f) return;
@@ -68,12 +79,10 @@ class SmokeJitterTest {
             double u = (dx * l.x + dy * l.y + dz * l.z) / depth * PX, v = (dx * up.x + dy * up.y + dz * up.z) / depth * PX;
             double half = Math.max(halfA, halfB) / depth * PX;
             int frame = frameOf(sprite);
-            Quad q = new Quad(u, v, half, frame + mix, sprite.u0() > sprite.u1(), Math.min(1, a), angle, flat, SmokePuffs.probeSeed, SmokePuffs.probeId,
-                    SmokePuffs.probeChild);
-            long key = SmokePuffs.probeKey * 2 + (flat ? 1 : 0);
-            if (quads.put(key, q) != null) duplicates++;
-            if (TRACE != null && SmokePuffs.probeId == Integer.parseInt(TRACE)) System.out.printf(Locale.ROOT, "JTRACE id %d child %d u %.1f v %.1f half %.1f frame %.2f alpha %.4f flat %b%n",
-                    SmokePuffs.probeId, SmokePuffs.probeChild, u, v, half, frame + mix, a, flat);
+            Quad q = new Quad(u, v, half, frame + mix, sprite.u0() > sprite.u1(), Math.min(1, a), angle, flat, seed, id, child);
+            if (quads.put(key * 2 + (flat ? 1 : 0), q) != null) duplicates++;
+            if (TRACE != null && id == Integer.parseInt(TRACE)) System.out.printf(Locale.ROOT, "JTRACE id %d child %d u %.1f v %.1f half %.1f frame %.2f alpha %.4f flat %b%n",
+                    id, child, u, v, half, frame + mix, a, flat);
         }
 
         @Override
@@ -248,7 +257,7 @@ class SmokeJitterTest {
                             (s, at) -> SmokePuffs.sink(view, out, s, at), () -> CLOCK[0]);
                 } else for (SmokeGrid.Source s : sources) s.emit(seconds, SmokePuffs.sink(view, out, s, seconds));
                 SmokePuffs.flush();
-                if (k >= 0) { st.held += SmokePuffs.probeHeld; st.blobs += SmokePuffs.lastBlobs(); st.levels += SmokePuffs.lastLevel(); st.fill += SmokePuffs.lastFill(); st.veils += SmokePuffs.lastVeils(); st.items += SmokePuffs.lastItems(); st.lost += SmokePuffs.probeHeld > SmokePuffs.probeBlobs ? SmokePuffs.probeLost : 0; }
+                if (k >= 0) { st.held += SmokePuffs.lastHeld(); st.blobs += SmokePuffs.lastBlobs(); st.levels += SmokePuffs.lastLevel(); st.fill += SmokePuffs.lastFill(); st.veils += SmokePuffs.lastVeils(); st.items += SmokePuffs.lastItems(); st.lost += SmokePuffs.lastLost(); }
                 if (k >= 0 && previous != null) compare(before, previous, out.quads, st);
                 before = previous;
                 previous = out.quads;
@@ -323,68 +332,14 @@ class SmokeJitterTest {
     void squaresMoveContinuously() {
         Assumptions.assumeTrue(env("INCOMING_JITTER") != null);
         String only = env("INCOMING_JITTER_ONLY");
-        for (int count : env("INCOMING_JITTER_N") != null ? new int[]{Integer.parseInt(env("INCOMING_JITTER_N"))} : new int[]{1, 16, 100}) for (Camera c : env("INCOMING_JITTER_CAM") != null ? new Camera[]{Camera.valueOf(env("INCOMING_JITTER_CAM"))} : Camera.values()) for (String mode : new String[]{"order", "order-prepared", "base", "prepared", "nomerge", "nobudget", "neither", "nothin", "nothin-prepared", "grid", "grid-prepared", "held-prepared", "nolevels"}) {
+        for (int count : env("INCOMING_JITTER_N") != null ? new int[]{Integer.parseInt(env("INCOMING_JITTER_N"))} : new int[]{1, 16, 100}) for (Camera c : env("INCOMING_JITTER_CAM") != null ? new Camera[]{Camera.valueOf(env("INCOMING_JITTER_CAM"))} : Camera.values()) for (String mode : new String[]{"base", "prepared", "nobudget"}) {
             if (only != null && !mode.matches(only)) continue;
-            double reach = SmokePuffs.probeMergeReach;
-            if (mode.equals("nomerge") || mode.equals("neither")) SmokePuffs.probeMergeReach = 0;
-            SmokePuffs.probeSlots = !mode.startsWith("order");
-            SmokePuffs.probeFractionalRow = !mode.startsWith("order");
-            if (mode.startsWith("nothin")) SmokePuffs.probeBlobs = Integer.MAX_VALUE;
-            if (mode.equals("nolevels")) SmokePuffs.probeLevels = 0;
-            SmokePuffs.probeSoftThin = !mode.startsWith("grid") && !mode.startsWith("order");
-            ua.zentix.incoming.client.fx.smoke.PreparationAccess.extrapolate(!mode.startsWith("held") && !mode.startsWith("order") && !mode.startsWith("grid"));
-            Stats st;
-            try {
-                st = run(count, c, mode.endsWith("prepared"), mode.equals("nobudget") || mode.equals("neither") ? Double.POSITIVE_INFINITY : SmokePuffs.FILL_BUDGET);
-            } finally {
-                SmokePuffs.probeMergeReach = reach;
-                SmokePuffs.probeSlots = true;
-                SmokePuffs.probeBlobs = SmokePuffs.BLOBS;
-                SmokePuffs.probeSoftThin = true;
-                SmokePuffs.probeLevels = SmokePuffs.LEVELS;
-                ua.zentix.incoming.client.fx.smoke.PreparationAccess.extrapolate(true);
-            }
+            Stats st = run(count, c, mode.endsWith("prepared"), mode.equals("nobudget") ? Double.POSITIVE_INFINITY : SmokePuffs.FILL_BUDGET);
             System.out.println("JITTER " + count + " strikes " + c + " " + mode + ": " + st.describe());
             StringBuilder b = new StringBuilder("JITTER   per frame:");
             for (int i = 0; i < Math.min(120, st.perFrame.size()); i++) b.append(' ').append(st.perFrame.get(i));
             System.out.println(b);
         }
-    }
-
-    /** The stand raid's regional transmittance against its matter ({@link SmokeRaidTest}) with and without cross-source merge levels. */
-    @Test
-    void mergeLevelsAgainstMatter() throws java.io.IOException {
-        Assumptions.assumeTrue(env("INCOMING_JITTER") != null && env("INCOMING_JITTER_LEVELS") != null);
-        double now = 1000;
-        List<SmokeGrid.Source> raid = SmokeRaidTest.raid(now);
-        double[][] prof = PlumeContinuityTest.profiles();
-        try {
-            for (int c = 0; c < 3; c++) {
-                FarView v = SmokeRaidTest.view(c);
-                double[] real = SmokeRaidTest.truth(raid, now, v);
-                SmokeFillTest.Screen free = SmokeRaidTest.frame(raid, now, v, Double.POSITIVE_INFINITY);
-                double worstFree = SmokeFillTest.worstBlock(free, real, prof);
-                for (int levels : new int[]{SmokePuffs.LEVELS, 0}) {
-                    SmokePuffs.probeLevels = levels;
-                    SmokeFillTest.Screen b = SmokeRaidTest.frame(raid, now, v, SmokePuffs.FILL_BUDGET);
-                    System.out.printf(Locale.ROOT, "JLEVELS %s levels %d: worst part against matter %.3f (full frame %.3f), level %d, veil %d, fill %.1f, floor %.1f, items %d%n",
-                            SmokeRaidTest.NAMES[c], levels, SmokeFillTest.worstBlock(b, real, prof), worstFree, SmokePuffs.lastLevel(), SmokePuffs.lastVeils(),
-                            b.fill(), SmokePuffs.lastFloor(), SmokePuffs.lastItems());
-                }
-            }
-        } finally {
-            SmokePuffs.probeLevels = SmokePuffs.LEVELS;
-            SmokePuffs.resetBudget();
-            FarFlightView.reset();
-        }
-    }
-
-    /** Every fix of this probe on or off (off: as main draws). */
-    static void fixes(boolean on) {
-        SmokePuffs.probeSlots = on;
-        SmokePuffs.probeFractionalRow = on;
-        SmokePuffs.probeSoftThin = on;
-        ua.zentix.incoming.client.fx.smoke.PreparationAccess.extrapolate(on);
     }
 
     /**
@@ -411,9 +366,8 @@ class SmokeJitterTest {
                 double now = 100;
                 Vector3f fwd = new Vector3f((float) (sc.aim.x - sc.eye.x), (float) (sc.aim.y - sc.eye.y), (float) (sc.aim.z - sc.eye.z));
                 FarView view = SmokeFillTest.view(sc.eye, fwd);
-                java.awt.image.BufferedImage[][] img = new java.awt.image.BufferedImage[2][frames];
-                for (int variant = 0; variant < 2; variant++) {
-                    fixes(variant == 1);
+                java.awt.image.BufferedImage[][] img = new java.awt.image.BufferedImage[1][frames];
+                for (int variant = 0; variant < 1; variant++) {
                     List<SmokeGrid.Source> sources = strikes(sc.count, now);
                     if (sc.count == 1) sources = strikes(1, now - sc.start + 0.5);
                     SmokePreparation prep = new SmokePreparation();
@@ -440,22 +394,16 @@ class SmokeJitterTest {
                     }
                 }
                 for (int k = 0; k < frames; k++) {
-                    java.awt.image.BufferedImage both = new java.awt.image.BufferedImage(2 * w + 4, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
+                    java.awt.image.BufferedImage both = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
                     java.awt.Graphics2D g = both.createGraphics();
-                    g.setColor(java.awt.Color.WHITE);
-                    g.fillRect(0, 0, both.getWidth(), h);
                     g.drawImage(img[0][k], 0, 0, null);
-                    g.drawImage(img[1][k], w + 4, 0, null);
                     g.setColor(java.awt.Color.BLACK);
-                    g.drawString("main", 4, 12);
-                    g.drawString("fixed", w + 8, 12);
                     g.drawString(String.format(Locale.ROOT, "%.3f s", k / FPS), 4, h - 4);
                     g.dispose();
                     javax.imageio.ImageIO.write(both, "png", new java.io.File(out, String.format(Locale.ROOT, "f%03d.png", k)));
                 }
             }
         } finally {
-            fixes(true);
             SmokePuffs.resetBudget();
             FarFlightView.reset();
         }
@@ -465,7 +413,6 @@ class SmokeJitterTest {
     @Test
     void dustTimeline() {
         Assumptions.assumeTrue(env("INCOMING_JITTER") != null && env("INCOMING_JITTER_LIFE") != null);
-        if (env("INCOMING_JITTER_NOMERGE") != null) SmokePuffs.probeMergeReach = 0;
         double now = 0;
         List<SmokeGrid.Source> one = strikes(1, 0.5);
         FarView view = SmokeFillTest.view(new Vec3(-120, 6, 0), new Vector3f(1, 0.02f, 0));
@@ -493,37 +440,25 @@ class SmokeJitterTest {
             if (k % 4 == 0 || seconds < 6) System.out.printf(Locale.ROOT, "JLIFE t %.1f cap %.0f (%d) stem %.0f (%d) ground %.0f (%d) crushed %.0f (%d) curtain %.0f (%d)%n",
                     seconds, g[0], n[0], g[1], n[1], g[2], n[2], g[3], n[3], g[4], n[4]);
         }
-        SmokePuffs.probeMergeReach = SmokePuffs.MERGE;
         SmokePuffs.resetBudget();
         FarFlightView.reset();
     }
 
     /**
-     * Artem's sandbox (29.11): puffs re-placed, re-tilted and re-framed every ~100 ms. Measured causes, each held here with
-     * the fixes off as the failing control: emission-order identity (a young Shahed-136 renumbered its puffs ~20 times in
-     * 4 s, squares jumping up to 18 half-sizes), the 2000-puff cap's world-cell merge (100 strikes: 11.6 puffs a frame
-     * changed identity), the snapshot round (a cloud stood still for ~6 frames and stepped) and the whole-count segment row.
+     * Artem's sandbox (29.11): puffs re-placed, re-tilted and re-framed every ~100 ms. Measured causes (jitter-report: the former
+     * paths gave 3.9 and 16.5 identity pops a frame for one strike and a 100-strike raid): emission-order identity (a young
+     * Shahed-136 renumbered its puffs ~20 times in 4 s, squares jumping up to 18 half-sizes), the 2000-puff cap's world-cell merge
+     * (100 strikes: 11.6 puffs a frame changed identity), the snapshot round (a cloud stood still for ~6 frames and stepped) and the
+     * whole-count segment row.
      */
     @Test
     void puffsKeepTheirPlaceFrameToFrame() {
-        try {
-            fixes(false);
-            Stats oneMain = run(1, Camera.STILL, false, SmokePuffs.FILL_BUDGET, 240);
-            Stats raidMain = run(100, Camera.STILL, true, SmokePuffs.FILL_BUDGET, 90);
-            fixes(true);
-            Stats one = run(1, Camera.STILL, false, SmokePuffs.FILL_BUDGET, 240);
-            Stats raid = run(100, Camera.STILL, true, SmokePuffs.FILL_BUDGET, 90);
-            String got = "one strike, main: " + oneMain.describe() + "\n fixed: " + one.describe() + "\nraid, main: " + raidMain.describe()
-                    + "\n fixed: " + raid.describe();
-            System.out.println("JITTER " + got);
-            // the controls: the measure sees the defect
-            assertTrue(oneMain.popsIdentity / (double) oneMain.frames > 2 && oneMain.maxMove > 5, got);
-            assertTrue(raidMain.popsIdentity / (double) raidMain.frames > 5 && raidMain.stutter / (double) raidMain.frames > 10, got);
-            // fixed: a puff keeps its identity, and steps continue the previous step
-            assertTrue(one.popsIdentity / (double) one.frames < 0.6 && one.maxMove < 0.5, got);
-            assertTrue(raid.popsIdentity / (double) raid.frames < 0.5 && raid.stutter / (double) raid.frames < 2 && raid.maxMove < 1, got);
-        } finally {
-            fixes(true);
-        }
+        Stats one = run(1, Camera.STILL, false, SmokePuffs.FILL_BUDGET, 240);
+        Stats raid = run(100, Camera.STILL, true, SmokePuffs.FILL_BUDGET, 90);
+        String got = "one strike: " + one.describe() + "\nraid: " + raid.describe();
+        System.out.println("JITTER " + got);
+        // a puff keeps its identity, and steps continue the previous step
+        assertTrue(one.popsIdentity / (double) one.frames < 0.6 && one.maxMove < 0.5, got);
+        assertTrue(raid.popsIdentity / (double) raid.frames < 0.5 && raid.stutter / (double) raid.frames < 2 && raid.maxMove < 1, got);
     }
 }

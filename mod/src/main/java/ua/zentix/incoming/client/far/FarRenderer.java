@@ -38,10 +38,6 @@ public final class FarRenderer {
         FarFlightView.tick();
     }
 
-    /**
-     * Distant objects into effects-layer frame; fireballs also light frame particles ({@code lights}); bright
-     * sources get visibility probes for their glare and veil ({@code probes}).
-     */
     private static volatile boolean scenarioHidden;
 
     /** Client scenarios only: true draws no distant visuals (a clean background frame for a frame probe). */
@@ -49,6 +45,10 @@ public final class FarRenderer {
         scenarioHidden = on;
     }
 
+    /**
+     * Distant objects into effects-layer frame; fireballs also light frame particles ({@code lights}); bright
+     * sources get visibility probes for their glare and veil ({@code probes}).
+     */
     public static void collect(FarView view, FxQuads out, FxLights lights, SourceProbes probes) {
         // smoke plans off the client thread (-Dincoming.smoke.inline=true: on it, as before, for comparison)
         if (!smokePlanner && !ua.zentix.incoming.client.fx.layer.FxViews.secondary()) {

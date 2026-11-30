@@ -289,13 +289,9 @@ class PlumeContinuityTest {
         }
         // mean axial opacity follows law (clump takes its tube share; ⚠ frame clump disc is 0.71–0.80 half-size,
         // ±25% by frame, closer averaged over axis)
-        // the infinite-tube law holds only away from a tube's ends: within 2σ of them a finite tube is up to half as deep (a
-        // stem as wide as the cloud, DIRT-I, is only a few σ long)
-        double first = Double.POSITIVE_INFINITY, last = Double.NEGATIVE_INFINITY;
-        for (double[] s : samples) { first = Math.min(first, s[0]); last = Math.max(last, s[0]); }
         double drawn = 0, law = 0;
         for (double[] s : samples) {
-            if (Double.isNaN(s[3]) || s[0] - first < 0.5 * s[2] || last - s[0] < 0.5 * s[2]) continue;
+            if (Double.isNaN(s[3])) continue;
             drawn += s[1];
             law += s[3];
         }

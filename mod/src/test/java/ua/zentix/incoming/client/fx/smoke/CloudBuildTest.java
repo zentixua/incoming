@@ -109,9 +109,9 @@ class CloudBuildTest {
         var ground = new GroundDust.Ground(GroundDust.Ground.filled(1), GroundDust.Ground.filled(0),
                 GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), (x, z) -> Math.abs(x) % 30 < 8 ? 0 : 20);
         var dust = GroundDust.skirt(150, 0, 1000, ground, shelteredAir());
-        // Baseline 341c2ea6f, re-recorded for the skirt top 4·W^⅓ (GroundDust.SKIRT_TOP, was 2·W^⅓), the edge width without the σv
-        // floor, and that top read as the skirt's visible top (GroundDust.SKIRT_SEEN): count, then index-weighted x/y/z,
-        // horizontal/vertical width and extinction mass. Ordered moments exercise all 24 clumps without storing an entire
+        // Baseline 341c2ea6f, re-recorded for the skirt's edge width without the σv floor (x/z moved; the skirt's Kuhl top is
+        // 2·W^⅓ as at the baseline: 2.5·SKIRT_TOP·W^⅓/SKIRT_SEEN): count, then index-weighted x/y/z, horizontal/vertical width and
+        // extinction mass. Ordered moments exercise all 24 clumps without storing an entire
         // reference implementation in CI.
         double[] early = {24.0, 109.22554173936186, 1020.254212495768, -756.6631039259279, 1342.5059173567042, 1275.31776561971,
                 18118.72192713457};

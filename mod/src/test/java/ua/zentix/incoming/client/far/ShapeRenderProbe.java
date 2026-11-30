@@ -235,8 +235,8 @@ class ShapeRenderProbe {
 
     static String row(String what, double[] r) {
         if (r == null) return what + " none";
-        return String.format(Locale.ROOT, "%s h/w %.2f w10 %.2f w25 %.2f w50 %.2f w75 %.2f neck %.2f foot %.2f skirt %.2f | col %.2f cap %.2f col/cap %.2f",
-                what, r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11], r[12]);
+        return String.format(Locale.ROOT, "%s H %.0f W %.0f h/w %.2f w10 %.2f w25 %.2f w50 %.2f w75 %.2f neck %.2f foot %.2f skirt %.2f | col %.2f cap %.2f col/cap %.2f",
+                what, r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11], r[12]);
     }
 
     @Test

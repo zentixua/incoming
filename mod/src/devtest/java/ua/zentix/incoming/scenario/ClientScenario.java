@@ -2290,10 +2290,51 @@ public final class ClientScenario {
         double pitch = Math.min(0.5 * (foot + crown), foot + 0.85 * half);
         double fx = vx * Math.cos(yaw) + rx * Math.sin(yaw), fz = vz * Math.cos(yaw) + rz * Math.sin(yaw);
         Vec3 c = new Vec3(eye.x + 100 * fx, eye.y + 100 * Math.tan(pitch), eye.z + 100 * fz);
+        if (age > 0) matterStemLog(model, t, vx, vz);
         Incoming.LOG.info("SCENARIO matter look {} m, age {} s: top {} m, pitch {} deg, yaw {} deg, cap drift {} {} m", (int) distance, age, (int) top,
                 String.format(java.util.Locale.ROOT, "%.1f", Math.toDegrees(pitch)), String.format(java.util.Locale.ROOT, "%.1f", Math.toDegrees(yaw)),
                 String.format(java.util.Locale.ROOT, "%.0f", dx), String.format(java.util.Locale.ROOT, "%.0f", dz));
         cmd(String.format(java.util.Locale.ROOT, "tp @s %.1f %.1f %.1f facing %.1f %.1f %.1f", eye.x, eye.y, eye.z, c.x, c.y, c.z));
+    }
+
+    /**
+     * The stem as FarBlasts.StemRow draws it (the pieces' first start to last end, length-weighted mean σ, taper top/foot) and the air
+     * it leans in, for the frame probe: the drawn column's width per image row against the row's own σ (shape-report round 6).
+     */
+    private void matterStemLog(ua.zentix.incoming.client.fx.smoke.CloudModel model, double t, double vx, double vz) {
+        double[] row = {Double.NaN, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+        model.blobs(t, new ua.zentix.incoming.client.fx.smoke.CloudModel.Blobs() {
+            @Override
+            public void blob(double x, double y, double z, double sh, double sv, double soot, double dust, double water, double k, double rise) {}
+
+            @Override
+            public void stem(double ax, double ay, double az, double sa, double sootA, double dustA, double bx, double by, double bz, double sb,
+                             double sootB, double dustB, double k, double rise) {
+                double len = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay) + (bz - az) * (bz - az));
+                if (Double.isNaN(row[0])) { row[0] = ax; row[1] = ay; row[2] = az; row[6] = sa; }
+                row[3] = bx; row[4] = by; row[5] = bz; row[7] = sb;
+                row[8] += 0.5 * (sa + sb) * len;
+                row[9] += len;
+            }
+        });
+        var air = ua.zentix.incoming.client.fx.smoke.CloudModel.Air.of(ua.zentix.incoming.client.fx.ClientAir.now(), 0.5);
+        if (Double.isNaN(row[0])) {
+            Incoming.LOG.info("SCENARIO matter stem age {} s: none; wind {} {} m/s class {}", String.format(java.util.Locale.ROOT, "%.0f", t),
+                    String.format(java.util.Locale.ROOT, "%.2f", air.windX()), String.format(java.util.Locale.ROOT, "%.2f", air.windZ()), air.spread());
+            return;
+        }
+        double dx = row[3] - row[0], dy = row[4] - row[1], dz = row[5] - row[2];
+        // lean across the view (the frame's horizontal) and along it, degrees from vertical
+        double rx = vz, rz = -vx, across = dx * rx + dz * rz, along = dx * vx + dz * vz;
+        double leanAcross = Math.toDegrees(Math.atan2(Math.abs(across), dy)), mean = row[8] / Math.max(row[9], 1e-9);
+        Incoming.LOG.info("SCENARIO matter stem age {} s: foot {} {} {} top {} {} {} m, σ foot {} top {} mean {} (taper {}), lean across the view {} deg, along {} m; cap σh {}; wind {} {} m/s at 10 m factor {}, class {}",
+                String.format(java.util.Locale.ROOT, "%.0f", t), String.format(java.util.Locale.ROOT, "%.1f", row[0]), String.format(java.util.Locale.ROOT, "%.1f", row[1]),
+                String.format(java.util.Locale.ROOT, "%.1f", row[2]), String.format(java.util.Locale.ROOT, "%.1f", row[3]), String.format(java.util.Locale.ROOT, "%.1f", row[4]),
+                String.format(java.util.Locale.ROOT, "%.1f", row[5]), String.format(java.util.Locale.ROOT, "%.2f", row[6]), String.format(java.util.Locale.ROOT, "%.2f", row[7]),
+                String.format(java.util.Locale.ROOT, "%.2f", mean), String.format(java.util.Locale.ROOT, "%.2f", row[7] / Math.max(row[6], 1e-9)),
+                String.format(java.util.Locale.ROOT, "%.1f", leanAcross), String.format(java.util.Locale.ROOT, "%.1f", along),
+                String.format(java.util.Locale.ROOT, "%.2f", model.sigmaH(t)), String.format(java.util.Locale.ROOT, "%.2f", air.windX()),
+                String.format(java.util.Locale.ROOT, "%.2f", air.windZ()), String.format(java.util.Locale.ROOT, "%.2f", air.wind(10)), air.spread());
     }
 
     private void matterEvents() {

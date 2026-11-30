@@ -174,7 +174,7 @@ public final class SmokePreparation {
                 // Between refreshes the sample moves on at its last rate, no farther ahead than the interval it was measured
                 // over: a cloud refreshed every few frames (16 refreshes a frame, a round of 100 clouds is ~6 frames, 0.1 s at
                 // 60 frames/s) otherwise stood still and stepped once a round (SmokeJitterTest).
-                double ahead = probeExtrapolate ? Math.min(seconds - e.sampledAt, e.ready.interval) : 0;
+                double ahead = Math.min(seconds - e.sampledAt, e.ready.interval);
                 e.ready.replay(draw.sink(s, e.sampledAt + ahead), ahead);
             }
         }
@@ -207,9 +207,6 @@ public final class SmokePreparation {
     }
 
     /** Reusable raw model output. Camera-dependent selection, lighting and merging still run in the current frame. */
-    /** Tests only: false replays a sample as it was taken (the A/B of the extrapolation). */
-    static volatile boolean probeExtrapolate = true;
-
     private static final class Snapshot implements SmokeGrid.Sink {
         private static final int WIDTH = 23;
         /** Payload numbers of a clump and a tube piece that move with time; their widths and masses (clamped on the way). */

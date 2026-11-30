@@ -483,7 +483,6 @@ public final class FarBlasts {
     /** Clump identities after the cloud model's ({@link CloudModel#SLOTS}): curtain jets, condensation, water. */
     static final int SLOT_CURTAIN = CloudModel.SLOTS, SLOT_CONDENSATION = SLOT_CURTAIN + Ejecta.SLOTS, SLOT_WATER = SLOT_CONDENSATION + 64;
 
-    /** Albedo of a mix of two dusts: share {@code share} of the first (by attenuation). */
     /**
      * The stem of a cloud as one row of Gaussian puffs along its axis ({@code SmokeGrid.Sink#segment}: puffs 1.2σ of its narrow end
      * apart, a fractional last one), from its pieces' foot to their top, with their soot and dust and their mean σ, tapered from
@@ -534,6 +533,7 @@ public final class FarBlasts {
         }
     }
 
+    /** Albedo of a mix of two dusts: share {@code share} of the first (by attenuation). */
     static float mix(float a, float b, double share) {
         return (float) (b + (a - b) * Math.clamp(share, 0, 1));
     }

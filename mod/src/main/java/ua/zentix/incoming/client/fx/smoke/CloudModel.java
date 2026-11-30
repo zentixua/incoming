@@ -121,7 +121,7 @@ public final class CloudModel {
      * the buoyant cap, the stem between cap and ground, and the non-buoyant ground skirt ({@link GroundDust#skirt}): COMBIC
      * (Hoock et al., ARL-TR-1831, AD-A383001, app. B-2.1, table B-9, dry cohesive soil: small-particle “fireball” 0.00253
      * and stem 0.00734 of the apparent crater mass; the skirt is 1.875 times their sum) gives cap 0.089, stem 0.259 and
-     * skirt 0.652; the ratio is the same within 0.02 for every COMBIC soil but wet sand (cap 0.063). WES TR EL-85-12
+     * skirt 0.652; other COMBIC soils give a cap share within 0.023 of it (dry-to-moist sandy 0.067, wet cohesive 0.066, wet sand 0.063). WES TR EL-85-12
      * (AD-A169267, §63, §77) measured it: the upper buoyant part is black burn products with little dust, the dust lies
      * low (14.5–18.4 m for 6.8–11.3 kg C-4 where the visible top is 30 m). Wave dust beyond the fireball is the layer
      * ({@link GroundDust}), not part of this partition.
@@ -188,17 +188,36 @@ public final class CloudModel {
      */
     static final double LIFE_SOIL = 75, LIFE_BUILT = 85, LIFE_AIR = 7;
     /**
+     * Share of a cloud's extinction carried by lofted ground dust (crater, under-ball, wave layer and skirt) at which a burst off
+     * the ground lives as a ground burst ({@link #LIFE_SOIL}, {@link #LIFE_BUILT}); below it the life falls linearly to an
+     * airburst's {@link #LIFE_AIR}. A contact burst keeps its target's class: a street or building hit lofts crushed fines under
+     * much fuel soot (Beirut 77–94·W^⅓). ⚠ est.: below every contact strike's 0.70–0.86 (Lancet, Grad, Shahed-136, cruise missile), so their lives
+     * stand; a SAM burst lofts 0.66–0.74 within 10 m of the ground, 0.24 at 20 m, 0.079 at 24 m, 0.0019 at 26 m (the wave
+     * layer's saltation threshold, {@link GroundDust}) and 0.0004 at 45 m. A switch on any lofted gram stepped the cloud's life 10.7
+     * times between bursts 118 and 127 m up (review1 S1).
+     */
+    static final double LOFT_FULL = 0.5;
+    /**
      * Ground skirt and wave layer life in cloud lives: the low brown skirt at Gaza was gone at 300 s, the black cloud at
-     * 430 s (0.7); DIRT-III (AD-A099742) beam 5 m high 140–150 m downwind cleared at 80–250 s for 2–11 kg shells and charges.
+     * 430 s (0.7); DIRT-III (AD-A099742) beam 5 m high 140–150 m downwind, records of 100–250 s for 2–11 kg shells and charges (clearing within them read from its figures, est.).
      * ⚠ In the Beirut building strike the low dust sheet was the last part (E1): one ratio for every target is an estimate.
      */
     static final double SKIRT_LIFE = 0.7;
     /**
      * Thinning steepness: the measured contrast of ending clouds decays exponentially with an e-fold 0.18–0.24 of the end
      * age (Gaza 0.28 → 0.04 over 243–443 s, Beirut 1.4 → 0.05 over 285–725 s, life2 §3), so the matter share
-     * exp(−L·(t/T)^n) has slope n·L = 1/0.2 at the end T, where L = ln(τ(T)/{@link #SEEN}) (fit to those two curves).
+     * exp(−L·u^n), u = (t − t₀)/(T − t₀), has slope n·L/(1 − t₀/T) = 1/0.2 per T at the end T where it can (n ≥ 1), with
+     * L = ln(τ(T)/{@link #SEEN}) (fit to those two curves).
      */
     static final double THINNING = 5;
+    /**
+     * Thinning starts at this share of the visible end age: from the burst. The measured curves begin at 0.4–0.55 of it (Beirut
+     * 285 of 725 s, Gaza 243 of 443 s); before, the clouds are opaque (τ above 10) and their contrast saturated, so footage
+     * cannot tell a start at the burst from one at half the age. Starting at half kept the mid-life matter and cost the
+     * 100-strike raid 2.7 screens of fill (12.4 → 15.1 of 16), merge level 1 and 4.9 puff regroupings a frame (SmokeJitterTest;
+     * review1 M7, shape-report §R6): the start stays at the burst.
+     */
+    static final double THIN_FROM = 0;
     /** Destroyed-material ground dust skirt ({@link GroundDust#skirt}), separate from dust deposited on surfaces. */
     public final GroundDust crushed;
     /**
@@ -554,10 +573,10 @@ public final class CloudModel {
         double cold = contact ? dustKg + ground.underBall(LIFE_MAX) : 0;
         crushed = GroundDust.skirt(onWater ? 0 : source.chargeKg(), target.atFace() ? 0 : hob, cold * SKIRT_SHARE, surface, air);
         double w = Math.cbrt(Math.max(0, source.chargeKg()));
-        // an airburst that lofts no ground dust (no crater, no wave or under-ball dust) keeps only its products
-        boolean lofts = dustKg > 0 || ground.total > 0 || ground.underBall(LIFE_MAX) > 0;
-        double a = !lofts ? LIFE_AIR
-                : target.family() == BlastTarget.Family.HARD || target.family() == BlastTarget.Family.SLAB ? LIFE_BUILT : LIFE_SOIL;
+        // a burst at a surface lives as its target's class; one off the ground by what it lofts: the ground dust's share of the
+        // cloud's extinction, continuous from an airburst's products alone to a ground burst ({@link #LOFT_FULL})
+        double soil = target.family() == BlastTarget.Family.HARD || target.family() == BlastTarget.Family.SLAB ? LIFE_BUILT : LIFE_SOIL;
+        double a = contact ? soil : LIFE_AIR + (soil - LIFE_AIR) * Math.min(1, loftedShare() / LOFT_FULL);
         capEnd = w > 0 ? a * w : Double.POSITIVE_INFINITY;
         groundEnd = SKIRT_LIFE * capEnd;
         double own = lifeSeconds(), groundOwn = Math.min(LIFE_MAX, Math.max(ground.life, crushed.life));
@@ -1004,9 +1023,10 @@ public final class CloudModel {
 
     /** Matter share left by thinning toward the visible end {@code end} with depth {@code depth} ({@link #THINNING}). */
     static double thin(double t, double end, double depth) {
-        if (depth <= 0 || !(end < Double.POSITIVE_INFINITY) || t <= 0) return 1;
-        double n = Math.max(1, THINNING / depth);
-        return Math.exp(-depth * Math.pow(t / end, n));
+        double from = THIN_FROM * end;
+        if (depth <= 0 || !(end < Double.POSITIVE_INFINITY) || t <= from) return 1;
+        double n = Math.max(1, THINNING * (1 - THIN_FROM) / depth);
+        return Math.exp(-depth * Math.pow((t - from) / (end - from), n));
     }
 
     /** Young condensation participates in culling too, without generating its shell cells. */
@@ -1055,9 +1075,7 @@ public final class CloudModel {
         if (t < 0 || t >= life) return;
         double fade = fade(t);
         if (fade <= 0) {
-            double low = groundFade(t);
-            ground.blobs(t, low, (x, y, z, gh, gv, d) -> out.ground(x, y, z, gh, gv, d, T_AIR));
-            crushed.blobs(t, low, (x, y, z, gh, gv, d) -> out.crushed(x, y, z, gh, gv, d, T_AIR));
+            lowDust(t, out);
             return;
         }
         double cx = driftX(t), cz = driftZ(t), cy = height(t), sh = sigmaH(t), sv = sigmaV(t);
@@ -1140,7 +1158,16 @@ public final class CloudModel {
                 pz = qz;
             }
         }
-        // wave dust layer on surfaces it rose from and where it drained (heights relative to explosion point)
+        lowDust(t, out);
+    }
+
+    /**
+     * The wave layer on surfaces it rose from and where it drained, and the skirt, with their slots and the ball's temperature
+     * ({@link #inBall}) in both branches of {@link #blobs}: emitted without slots after the cap had gone, the low dust renumbered
+     * from 0 in one frame (review1 M2: new offsets, sizes and frames, and the snapshot rates matched to the cap's last layers).
+     */
+    private void lowDust(double t, Blobs out) {
+        // heights relative to explosion point
         double low = groundFade(t);
         if (low <= 0) return;
         ground.blobs(t, low, new GroundDust.Blobs() {
@@ -1165,6 +1192,12 @@ public final class CloudModel {
                 out.slot(SLOT_CRUSHED + id);
             }
         });
+    }
+
+    /** Share of the cloud's extinction carried by lofted ground dust: crater and under-ball dust, wave layer and skirt ({@link #LOFT_FULL}). */
+    double loftedShare() {
+        double lofted = DustModel.K_MIX * (dust + ground.underBall(LIFE_MAX) + ground.total + crushed.total), products = SOOT_K * soot;
+        return lofted + products > 0 ? lofted / (lofted + products) : 0;
     }
 
     /** Explosive soot, kg: free detonation carbon surviving ball afterburning ({@link #SOOT_SURVIVES}). */

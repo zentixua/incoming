@@ -434,10 +434,7 @@ class GroundDustTest {
                             if (t > 1 && !was.isEmpty()) {
                                 double near = Double.MAX_VALUE;
                                 for (double[] b : was) near = Math.min(near, Math.hypot(c[0] - b[0], c[2] - b[2]));
-                                // a billow held behind the skirt's edge moves with it (tens of m/s in the first seconds: the skirt is
-                                // 4·W^⅓ high, its σv bounds the width at the edge); a jump is farther than the edge went in the frame
-                                double edge = Math.max(2, 1.5 * (d.front(t) - d.front(t - 0.05)));
-                                assertTrue(near < edge, where + ", " + t + " s: billows jumped on " + near + " m, " + c[0] + ", " + c[2]);
+                                assertTrue(near < 2, where + ", " + t + " s: billows jumped on " + near + " m, " + c[0] + ", " + c[2]);
                             }
                         }
                         was = now;
