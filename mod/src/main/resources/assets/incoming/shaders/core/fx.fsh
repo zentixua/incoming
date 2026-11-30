@@ -326,7 +326,12 @@ void main() {
         float diffuse = pow(max(skyDome(a.r + a.g + a.b + b.r + b.g + b.b, dot(sixUpDir, tilt)) / FxSixLight.z, 1e-6), shade);
         // the direct light only that reaches the puff through the rest of its cloud (SmokePuffs.sunThrough) — the diffuse sky
         // and fireball light stay whole
-        float sky = sixKey * sixSun * key + (1.0 - sixKey) * diffuse;
+        // presentation: the soot sun gain (SmokePuffs.sootSun, sixSun above 1) lights a dense puff's sunlit body, by the
+        // texel's own opacity: a thin edge texel already carries 2.5-3.5 times the core's sun light per opacity, and with
+        // the gain the cap's sunlit edge drew a white rim against the sky (shape-report round 5: 1303 rim pixels, 9 without
+        // the gain)
+        float sunHere = min(sixSun, 1.0) + max(sixSun - 1.0, 0.0) * a.a;
+        float sky = sixKey * sunHere * key + (1.0 - sixKey) * diffuse;
         vec3 fire = sixBall * pow(max(sixLight(a.rgb, b, sixBallDir) / FxSixLight.z, 1e-6), shade);
         // a puff lying on the horizontal (shadow exponent 0 — the top of the layer lit from above): the balls' light — in this pixel
         if (-nearest * 127.0 - 13.0 < 0.5) {

@@ -221,6 +221,16 @@ public final class SmokeGrid {
                      double water, float dustR, float dustG, float dustB, double kelvin, double rise);
 
         /**
+         * {@link #segment} whose σ (both σh and σv) grows linearly along the row by {@code taper} (σ at +a over σ at −a), keeping
+         * {@code sh}, {@code sv} as the row's mean: a stem narrow at its foot and as wide as the cap under it. Sinks that cannot
+         * vary σ along a row take the mean.
+         */
+        default void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double taper, double soot,
+                             double dust, double water, float dustR, float dustG, float dustB, double kelvin, double rise) {
+            segment(x, y, z, ax, ay, az, sh, sv, soot, dust, water, dustR, dustG, dustB, kelvin, rise);
+        }
+
+        /**
          * Smoke tube piece between ends a and b (world cross-section centers; fire plume, explosion-cloud stem): each end has
          * horizontal and vertical σ, m, soot and dust per piece-axis meter (not downwind path), kg/m; dust albedo ω' by
          * channel; matter-free piece is empty (retains piece number at sink); gas temperature, K; rise, m/s. Grid uses segment with averaged ends; effects layer renders

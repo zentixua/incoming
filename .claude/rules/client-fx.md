@@ -973,8 +973,8 @@ paths:
   grows from the start of suction (`GroundDust.drawnFrom`) at
   the suction rate `STEM_INFLOW` × the cloud's rise and no higher than its base (`stemTop`, `stemRisesFromTheGround`,
   BLASTSEQ D09). `FarBlasts.StemRow`
-  draws the pieces as one segment row of Gaussian puffs from the stem's foot to its top (`Sink.segment`, 1.2σ apart;
-  one segment never merges). As trail tube places it doubled a 100-strike floor (40 → 79
+  draws the pieces as one tapered segment row (`Sink.segment` `taper`: foot σ to top σ, 1.2σ of the narrow end apart, kept
+  in snapshots; one segment never merges; two rows moved the upper row's puffs). As trail tube places it doubled a 100-strike floor (40 → 79
   screens: merge level 3, 9 regroups a frame, `SmokeJitterTest`); 8 puffs at 2σ made beads (F5). There is no crater above 0.1 of the radius of the products' ball (`CloudModel.digs`). The
   rings of the count of one charge — once (a cache). The cloud's source is `SmokeGrid.Source`: explosion clouds (the
   `FarBlasts` event, with the condensation cloud; fuel in the crater — the `FireSmoke.pool` hearth), launch clouds
@@ -1130,10 +1130,8 @@ paths:
   A Gaussian enters the veil while the eye is within its edge, by the fraction its quads do not show
   — the middle to the side, behind, or right at the eye (`SmokePuffs.front`: a quad facing the camera lies entirely at
   the depth of the middle and fades at the near plane, as in `fx.fsh`), and ahead by 1–2.5 σ along the gaze — already
-  puffs (`SmokePuffs.ahead`). Previously the veil was one quad with a thickness by the middle of the screen, and puffs
-  faded as soon as the eye entered the edge of a Gaussian (~3.7σ): a SAM's trail that the wind carries through the
-  camera (the final pass of 3.7.0, sam-burst), from 8 to 10.5 s, gave an even white frame (brightness SD 1.5–3 of 255)
-  and over a tube where the ray does not meet it; `EyeInSmokeTest` — a tube through the eye against the matter by rays
+  puffs (`SmokePuffs.ahead`). A single quad veil, puffs fading at the edge of a Gaussian (~3.7σ), drew a SAM trail through the camera as an
+  even white frame; `EyeInSmokeTest` — a tube through the eye against the matter by rays
   and without jumps. Inside a dense tube the haze stays almost even — and so by the law (thickness across ~2.7): it is
   visible where it is denser (along the tube) and where it ends. color — a thick layer of mixture (`SmokePuffs.thick`:
   R∞ = (1 − s)/(1 + s), s² = (1 − ω')/(1 − ω'g'), closure by the mean of hemispheres — for Eddington soot came out
@@ -1206,7 +1204,8 @@ paths:
   (`P_SOOT`), never from colour (dark dirt is not soot). Ejecta, crushed dust and flat ground layers
   neither cast nor take it: with the ball in one moment-matched Gaussian the skirt under it went black. The sky's
   diffuse light is not shadowed by the envelope (one path through it blacked a back-lit ball out, core sRGB 22 → 4). The share, with the
-  `presentation:` soot gain (`sootSun`), rides the `Emit` byte of baked puffs (`FxQuads.sixWay(mix, shade, sun)`, ×100;
+  `presentation:` soot gain (`sootSun`; its part above 1 scales with texel opacity in `fx.fsh`: on thin edges it drew a
+  white rim), rides the `Emit` byte of baked puffs (`FxQuads.sixWay(mix, shade, sun)`, ×100;
   baked puffs never glow, and `fx.vsh` reads `Emit` as glow only outside the puff band) and multiplies only `sixKey·key`
   in `fx.fsh`: never put it in the vertex colour, which also carries the diffuse sky and the fireballs' light. By day
   only (`FxLayer.daySun`); pair integrals between puffs are not used (`CloudSunTest`).
@@ -1406,7 +1405,8 @@ paths:
   (azimuth and angle from ±10° — by the seed), each with 3 segments by share of volume (equal in logarithm from (0.2)³):
   the substance of one instant — on a chord; the section — the angle's spread over the path travelled, not thinner than
   ¼ of the crater radius; what has fallen (returned to the launch height) — is not drawn. The curtain's light — grains
-  (`Matter.extinction` 3Q/(2ρd) → kg of mixture dust via `SmokeGrid.dustK` by the clods' colour): clods tens of
+  (`Matter.extinction` 3Q/(2ρd) → kg of mixture dust via `SmokeGrid.dustK` by the dust's colour: dry fines, not the block,
+  whose colour drew the jets as black legs): clods tens of
   centimetres across hardly hold light; their share (`Matter.clods`) — particles up close. Mass: in the air + on the
   ground = grains; ejecta + dust = the crater (`EjectaTest`).
 - The puff's look — `SmokeGrid.Look` (smoke, the ejecta curtain, crushing dust, the air-burst cloud): the source tells

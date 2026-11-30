@@ -49,9 +49,9 @@ class ShapeRenderProbe {
             matterR = SmokeGrid.dustAlbedo(m.r);
             matterG = SmokeGrid.dustAlbedo(m.g);
             matterB = SmokeGrid.dustAlbedo(m.b);
-            clodR = SmokeGrid.dustAlbedo(GroundMaterial.DIRT.r);
-            clodG = SmokeGrid.dustAlbedo(GroundMaterial.DIRT.g);
-            clodB = SmokeGrid.dustAlbedo(GroundMaterial.DIRT.b);
+            clodR = dustR;
+            clodG = dustG;
+            clodB = dustB;
             curtain = FarBlasts.curtain(model, source);
             curtainK = curtain == null ? 0 : m.extinction() / SmokeGrid.dustK(clodR, clodG, clodB);
         }

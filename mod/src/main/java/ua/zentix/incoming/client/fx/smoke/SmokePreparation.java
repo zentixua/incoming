@@ -278,10 +278,16 @@ public final class SmokePreparation {
         @Override
         public void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double soot, double dust,
                             double water, float dr, float dg, float db, double kelvin, double rise) {
+            segment(x, y, z, ax, ay, az, sh, sv, 1, soot, dust, water, dr, dg, db, kelvin, rise);
+        }
+
+        @Override
+        public void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double taper, double soot,
+                            double dust, double water, float dr, float dg, float db, double kelvin, double rise) {
             int i = next(false);
             data[i] = x; data[i+1] = y; data[i+2] = z; data[i+3] = ax; data[i+4] = ay; data[i+5] = az;
             data[i+6] = sh; data[i+7] = sv; data[i+8] = soot; data[i+9] = dust; data[i+10] = water;
-            data[i+11] = dr; data[i+12] = dg; data[i+13] = db; data[i+14] = kelvin; data[i+15] = rise;
+            data[i+11] = dr; data[i+12] = dg; data[i+13] = db; data[i+14] = kelvin; data[i+15] = rise; data[i+16] = taper;
         }
 
         @Override
@@ -315,7 +321,7 @@ public final class SmokePreparation {
                     i = 3;
                 }
                 out.look(LOOKS[(int) d[b+1]], d[b+2]);
-                if (d[b] == 0) out.segment(d[i], d[i+1], d[i+2], d[i+3], d[i+4], d[i+5], d[i+6], d[i+7],
+                if (d[b] == 0) out.segment(d[i], d[i+1], d[i+2], d[i+3], d[i+4], d[i+5], d[i+6], d[i+7], d[i+16],
                         d[i+8], d[i+9], d[i+10], (float) d[i+11], (float) d[i+12], (float) d[i+13], d[i+14], d[i+15]);
                 else out.tube(d[i], d[i+1], d[i+2], d[i+3], d[i+4], d[i+5], d[i+6], d[i+7], d[i+8], d[i+9],
                         d[i+10], d[i+11], d[i+12], d[i+13], (float) d[i+14], (float) d[i+15], (float) d[i+16],

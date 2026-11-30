@@ -1653,6 +1653,12 @@ public final class SmokePuffs {
         @Override
         public void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double soot, double dust,
                             double water, float dustR, float dustG, float dustB, double kelvin, double rise) {
+            segment(x, y, z, ax, ay, az, sh, sv, 1, soot, dust, water, dustR, dustG, dustB, kelvin, rise);
+        }
+
+        @Override
+        public void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double taper, double soot,
+                            double dust, double water, float dustR, float dustG, float dustB, double kelvin, double rise) {
             int at = index++;
             // glowing gas — the fire body at the source; as it cools, it shows through as smoke in the same share that
             // the body melts
@@ -1665,14 +1671,18 @@ public final class SmokePuffs {
             // a fractional count: the puffs stand SEGMENT_STEP·σ apart from the start, the last one carries the fraction of a
             // step (its share of the matter and of a puff). A whole count re-laid every puff of the row when the segment
             // stretched by a step (all centres to (k + 0.5)/n), a jump of up to 0.9 of a puff's edge (SmokeJitterTest)
-            double many = Math.clamp(len / (SEGMENT_STEP * Math.min(sh, sv)), 1, SEGMENT_CLUBS);
+            // a tapered row: σ from 2/(1 + taper) to 2·taper/(1 + taper) of the mean along it, puffs spaced by the narrowest end (no beads at
+            // the narrow foot)
+            double t = Math.clamp(taper, 0.1, 10), fromScale = 2 / (1 + t), toScale = 2 * t / (1 + t);
+            double many = Math.clamp(len / (SEGMENT_STEP * Math.min(sh, sv) * Math.min(fromScale, toScale)), 1, SEGMENT_CLUBS);
             if (!probeFractionalRow) many = Math.ceil(many - 1e-9);
             int n = (int) Math.ceil(many - 1e-9);
             double step = 2 / many;
             for (int k = 0; k < n; k++) {
                 double f = n == 1 ? 0 : -1 + step * (k + 0.5), share = (k < n - 1 ? 1 : many - (n - 1)) / many;
-                hold(x + ax * f, y + ay * f, z + az * f, sh, sv, soot * share, dust * share, water * share, dustR, dustG, dustB, at * SEGMENT_CLUBS + k,
-                        smoke, probeFractionalRow ? len > 0 : n > 1);
+                double scale = fromScale + (toScale - fromScale) * 0.5 * (f + 1);
+                hold(x + ax * f, y + ay * f, z + az * f, sh * scale, sv * scale, soot * share, dust * share, water * share, dustR, dustG, dustB,
+                        at * SEGMENT_CLUBS + k, smoke, probeFractionalRow ? len > 0 : n > 1);
             }
         }
 
