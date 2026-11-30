@@ -575,6 +575,17 @@ public final class PallPass {
                     && whirlShape.m01() == 0 && whirlShape.m11() == 0 && whirlShape.m21() == 0 && whirlShape.m31() == 0;
         }
 
+        /**
+         * Nothing but hero volumes in the frame (no nuclear slot, dust wave, mushroom, fire, whirl, Wilson cloud or smoke grid):
+         * the near volume holds no matter (heroes march from the eye in the rays, never in its cells), so its passes are skipped
+         * and its sums read as clear air ({@link #draw}).
+         */
+        boolean heroesOnly() {
+            return heroCount > 0 && smoke == null && mushroomCount == 0 && !dustWall.active && slot0.m13() == 0 && slot1.m13() == 0
+                    && !fire0.on() && !fire1.on() && wilson0.w == 0 && wilson1.w == 0
+                    && whirlShape.m01() == 0 && whirlShape.m11() == 0 && whirlShape.m21() == 0 && whirlShape.m31() == 0;
+        }
+
         private boolean hasLitFoot() {
             for (int k = 0; k < mushroomCount; k++) {
                 int at = k * MushroomField.WIDTH * 4;
@@ -1028,8 +1039,22 @@ public final class PallPass {
         // near volume: the medium of every cell (pass 2), then the pall seen to each slice (fx_pall_froxel_sum); rays last
         int volumeNext = 1 - volumeLatest;
         boolean volumePast = history && volumeHistory;
+        // hero volumes alone: the near volume's sums are clear air (light 0, transmittance 1) and its history is dropped, so the
+        // first frame with pall matter again starts its volume fresh
+        boolean nearEmpty = !warming && f.heroesOnly();
+        if (nearEmpty) {
+            GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, VOLUME_FBOS[2]);
+            RenderSystem.viewport(0, 0, volumeW, volumeH);
+            GL11.glClearColor(0f, 0f, 0f, 1f);
+            GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
+            GL11.glClearColor(0f, 0f, 0f, 0f);
+            volumeHistory = false;
+            stamp(timing, 1);
+            stamp(timing, 2);
+            stamp(timing, 3);
+        }
         for (int pass = 0; pass < 4; pass++) {
-            if (pass == 0 && !litFoot || pass == 1 && !grid) continue;
+            if (pass == 0 && !litFoot || pass == 1 && !grid || pass == 2 && nearEmpty) continue;
             m = pass == 0 ? fl : pass == 1 ? mt : pass == 2 ? fv : ray;
             if (pass == 0) {
                 GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, footFbo);

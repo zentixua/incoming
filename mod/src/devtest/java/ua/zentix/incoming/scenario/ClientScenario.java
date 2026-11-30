@@ -2236,7 +2236,7 @@ public final class ClientScenario {
     private boolean matterAB;
     /** Sweep age (s, NaN none), its steps out (2° each) and back, the start yaw, the step done. */
     private final double matterSweepAge = System.getenv("INCOMING_MATTER_SWEEP") == null ? Double.NaN : Double.parseDouble(System.getenv("INCOMING_MATTER_SWEEP"));
-    private static final int SWEEP_STEPS = 30;
+    private static final int SWEEP_STEPS = 45;
     private float matterSweepYaw;
     private int matterSweep;
     private boolean matterOn, matterArmed, matterPlanned, matterFilled, matterOut;
