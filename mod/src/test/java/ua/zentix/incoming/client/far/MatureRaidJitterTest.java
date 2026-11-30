@@ -28,7 +28,7 @@ import java.util.Map;
  * frame merges puffs of different sources ({@code Draw.mergeLevel}). A merged puff draws with its look identity
  * ({@link SmokePuffs.Out#identity}: frame, mirror, tint, offsets); one that appears or vanishes between frames is a pop.
  * Merges in cells fixed in the world (84fc24139) re-laid ~4 merged puffs a frame as drifting and growing puffs crossed
- * cell edges and size octaves: 99 frames of 120 had a pop. Dev probe {@code INCOMING_FLICKER=1} (alt/jitter2-report.md):
+ * cell edges and size octaves: 99 frames of 120 had a pop. Dev probe {@code INCOMING_FLICKER=1} ({@code _UNBOUNDED}: no merging):
  * rendered frames ({@code tools/raid_jitter.py}'s numbers on a ray-traced proxy), plan state per frame, plan time.
  */
 class MatureRaidJitterTest {
@@ -222,7 +222,8 @@ class MatureRaidJitterTest {
 
     /**
      * The reproducing case: over the budget (raw fill 43 screens, merge level 3), merged puffs keep their identity frame to frame.
-     * Cells fixed in the world: 163 pops in 60 frames, 47 frames with one; merges by the puffs' own places, held: 36 and 10.
+     * Cells fixed in the world without history: 163 pops in 60 frames, 47 frames with one; cells with held merges: 20 and 16
+     * (no merging at all: 6 and 3).
      */
     @Test
     void mergedPuffsKeepTheirLookFrameToFrame() throws java.io.IOException {
