@@ -339,7 +339,7 @@ void main() {
                 float l0 = floor(level);
                 float n1 = tileMetres / (FxDither.y * exp2(l0 + 1.0));
                 float pick = ditherHash(vec3(floor((local - 0.5) * n1), frameId * 3.71 + 11.0));
-                cellMetres = FxDither.y * exp2(l0 + (pick < level - l0 ? 1.0 : 0.0));
+                cellMetres = FxDither.y * exp2(l0 + step(pick, level - l0));
                 // a puff fewer than FxDither.z cells across stays blended
                 ditherShare = smoothstep(FxDither.z, 2.0 * FxDither.z, tileMetres / cellMetres * 0.5);
             }
@@ -352,6 +352,11 @@ void main() {
                 dy = vec2(0.0, tile.y / n);
                 ditherThreshold = ditherHash(vec3(c, frameId * 7.13 + 0.37 + 17.0 * log2(cellMetres)));
             }
+        } else if (FxDither.x > 5.5) {
+            // cutout (mode 6): one threshold for the whole puff, so it is a solid blob with a hard outline (binary-alpha
+            // sprite) instead of independent grains; the threshold varies by puff around FxDither.y
+            ditherThreshold = clamp(FxDither.y + (ditherHash(vec3(frameId, 3.1, 7.7)) - 0.5) * FxDither.z, 0.02, 0.98);
+            ditherShare = 1.0;
         } else if (FxDither.x < 2.5) {
             vec3 w = floor((worldPos + FxEye) / FxDither.y);
             ditherThreshold = ditherHash(w + 0.5);

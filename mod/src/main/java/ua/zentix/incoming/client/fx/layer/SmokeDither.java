@@ -17,6 +17,8 @@ import java.util.Locale;
  * <li>{@code chunky}: as pixel, but a cell doubles in size with distance so it stays at least {@code to} pixels (levels
  * crossfade by coarse cell); a puff fewer than {@code from} cells in radius stays blended;</li>
  * <li>{@code grid}: as chunky, and the cell also halves near the eye: about {@code to}–2·{@code to} pixels everywhere.</li>
+ * <li>{@code cutout}: one threshold per puff ({@code cell} is its middle, {@code from} its spread across puffs): each puff a
+ * solid blob with a hard outline, as binary-alpha sprites draw.</li>
  * </ul>
  * Cells smaller than {@code from} screen pixels go back to blending by {@code to} pixels (a cell under ~2 pixels only
  * shimmers). Read from the system property {@code incoming.smoke.dither} ("mode[,cell[,from,to]]") and, once a second,
@@ -75,6 +77,7 @@ public final class SmokeDither {
             case "fine" -> 3f;
             case "chunky" -> 4f;
             case "grid" -> 5f;
+            case "cutout" -> 6f;
             case "debug" -> 9f;
             default -> 0f;
         };
