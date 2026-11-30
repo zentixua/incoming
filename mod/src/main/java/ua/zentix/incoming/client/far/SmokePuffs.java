@@ -1530,6 +1530,7 @@ public final class SmokePuffs {
         void begin(FarView view, Out out, SmokeGrid.Source source, double seconds) {
             // the past source's puffs merge only among themselves
             close();
+            now = seconds;
             this.view = view;
             this.out = out;
             this.source = source;
@@ -1986,19 +1987,28 @@ public final class SmokePuffs {
             if (lastRaw > budget) conceal(budget);
             int was = level;
             level = 0;
+            double dt = now - linkSeconds;
+            blendStep = dt >= 0 ? Math.min(1, dt / BLEND) : 1;
             // the past frame's level is kept also when the floor is a bit under the budget (down to {@link #HYSTERESIS}
             // of it): otherwise at the budget boundary, from frame to frame, merging went on and off, and the clusters
             // flickered
             if (floor > budget || was > 0 && floor > HYSTERESIS * budget) {
                 // the past frame's level is kept while the floor does not fall noticeably below the budget: otherwise
                 // at the budget boundary merged puffs would separate and reconverge frame by frame
-                while (level < LEVELS && (floor > budget || level < was && floor > HYSTERESIS * budget)) mergeLevel(level++);
+                java.util.Arrays.fill(fading, false);
+                java.util.Arrays.fill(placeFading, false);
+                // a level the last plan did not use starts at once: its puffs had no merges to blend from
+                while (level < LEVELS && (floor > budget || level < was && floor > HYSTERESIS * budget)) {
+                    mergeLevel(level, level >= was);
+                    level++;
+                }
             }
             // this plan's merges hold in the next one ({@link #mergeLevel})
             keepLinks();
             // The last 15% of the budget fades before overflow; otherwise crossing the boundary
             // would enable or remove the entire veil of these entries at once.
             if (floor > FIT_FADE * budget) fit(budget);
+            else fitWere.clear();
             // Detail stays between two fill thresholds. Turning within the remaining capacity does not rebuild
             // clusters; after overflow, leave headroom to the next threshold. The limit is still checked against actual
             // quads in this frame, including transitions between horizontal and upright puffs.
@@ -2603,7 +2613,61 @@ public final class SmokePuffs {
                 planVeil[e] = smoothstep(FIT_FADE * budget, budget, acc);
             }
             floor = sum;
+            settleFit(budget, n);
         }
+
+        /**
+         * {@link #fit}'s shares move toward their target by {@link #blendStep} a frame (by identity, as merges), so no quad
+         * crosses the cut at once: one ranked past a large puff jumped by that puff's cover along the fade, and quads entered
+         * or left at a third of their opacity ({@code MatureRaidJitterTest}). The budget holds: quads drawn last frame keep
+         * their place first, those leaving fade while room remains (else go at once), those entering wait for room.
+         */
+        private void settleFit(double budget, int n) {
+            if (entryId.length < plans) entryId = new long[2 * plans];
+            java.util.Arrays.fill(entryId, 0, plans, 0);
+            for (int i = 0; i < holding; i++) {
+                int e = blobEntry[i];
+                if (!merged[i] && e >= 0) entryId[e] = rowId(i);
+            }
+            for (int q = 0; q < placeCount; q++) {
+                int e = placeEntry[q];
+                if (!placeGone[q] && e >= 0) entryId[e] = ~placeSeed[q];
+            }
+            Links was = fitWere, now = fitNow;
+            double step = blendStep, sum = 0;
+            // order: steady quads (drawn last frame, drawn now), leaving ones, entering ones; each by visible opacity
+            for (int pass = 0; pass < 3; pass++) for (int k = 0; k < n; k++) {
+                int e = (int) order[k];
+                long id = entryId[e];
+                double target = planVeil[e], prev = id != 0 && was.has(id) ? Double.longBitsToDouble(was.get(id)) : target;
+                int kind = prev < 1 ? target < 1 ? 0 : 1 : target < 1 ? 2 : 3;
+                if (kind != pass) continue;
+                double v = Math.clamp(target, prev - step, prev + step);
+                if (v < 1 && sum + planCover0[e] > budget) v = 1;
+                if (v < 1) sum += planCover0[e];
+                planVeil[e] = v;
+                if (id != 0) now.put(id, Double.doubleToRawLongBits(v));
+            }
+            for (int k = 0; k < n; k++) {
+                int e = (int) order[k];
+                if (planVeil[e] < 1 || entryId[e] == 0) continue;
+                now.put(entryId[e], Double.doubleToRawLongBits(1.0));
+            }
+            floor = sum;
+            fitWere = now;
+            fitNow = was;
+            fitNow.clear();
+        }
+
+        /** Look identity of held row i (source seed and puff number): merges and the fit keep their history by it. */
+        private long rowId(int i) {
+            int o = i * FIELDS;
+            return mix(ctxSeed[(int) held[o + 12]] * 0x9E3779B97F4A7C15L + (long) held[o + 11]);
+        }
+
+        /** Fit shares of the last plan and this one by identity ({@link #settleFit}); entries' identities (0: none). */
+        private Links fitWere = new Links(), fitNow = new Links();
+        private long[] entryId = new long[64];
 
         /**
          * Share of the substance of cluster or spot {@link #current} that goes into the veil, not as squares
@@ -2668,40 +2732,40 @@ public final class SmokePuffs {
          * over the budget re-laid about three merged puffs a frame ({@code MatureRaidJitterTest}). Grouping by reach from
          * other puffs instead regrouped puffs whenever a turn of the view added or removed one ({@code SmokeSteadinessProbe}).
          */
-        private void mergeLevel(int level) {
-            double hold = HOLD * (1 << level);
-            Links was = linksWere[level];
+        private void mergeLevel(int level, boolean fresh) {
+            double hold = HOLD * (1 << level), step = fresh ? 1 : blendStep;
+            Links was = linksWere[level], wasWeight = weightsWere[level];
             int dirt = 0;
             if (closed.length < holding) closed = new boolean[2 * holding];
             if (kinds.length < holding) kinds = new int[2 * holding];
             if (identity.length < holding) identity = new long[2 * holding];
-            if (parent.length < holding) parent = new int[2 * holding];
+            if (want.length < holding) want = new int[2 * holding];
             if (kept.length < holding) kept = new boolean[2 * holding];
+            if (busy.length < holding) busy = new boolean[2 * holding];
+            if (fading.length < holding) fading = java.util.Arrays.copyOf(fading, 2 * holding);
             if (start.length < 5 * holding) start = new double[10 * holding];
             rows.clear();
             for (int i = 0; i < holding; i++) {
-                closed[i] = merged[i] || !mergeable(blobEntry[i]);
-                parent[i] = i;
+                closed[i] = merged[i] || fading[i] || !mergeable(blobEntry[i]);
+                want[i] = i;
+                busy[i] = false;
                 if (closed[i]) continue;
                 int o = i * FIELDS;
                 kinds[i] = kind(o, wet(o));
-                identity[i] = mix(ctxSeed[(int) held[o + 12]] * 0x9E3779B97F4A7C15L + (long) held[o + 11]);
+                identity[i] = rowId(i);
                 rows.put(identity[i], i);
                 kept[i] = established(identity[i], level);
                 startAt(i, held, o, blobEntry[i]);
             }
-            // last plan's merges hold while the member stays within HOLD of its reach
+            // last plan's members: held while within the hold of their puff, else they fade out of it
             for (int i = 0; i < holding; i++) {
                 if (closed[i] || !was.has(identity[i])) continue;
                 int r = rows.get(was.get(identity[i]));
-                if (r < 0 || r == i || closed[r] || parent[r] != r || was.has(identity[r]) || kinds[r] != kinds[i] || !near(5 * r, 5 * i, hold))
-                    continue;
-                absorbKept(r, i);
-                closed[i] = merged[i] = true;
-                parent[i] = r;
-                kept[r] = true;
-                drop(blobEntry[i]);
-                dirt = dirty(r, dirt);
+                if (r < 0 || r == i || closed[r] || was.has(identity[r]) || kinds[r] != kinds[i]) continue;
+                if (near(5 * r, 5 * i, hold)) {
+                    want[i] = r;
+                    kept[r] = true;
+                } else busy[i] = true;
             }
             // new merges: puffs left share a world cell of the level ({@link #cell}); a puff that kept its members holds its
             // cell, the rest go in identity order (the first holds it): grouping reads only the puff itself, so puffs entering
@@ -2711,7 +2775,7 @@ public final class SmokePuffs {
             cellsOf.clear();
             for (int pass = 0; pass < 2; pass++) for (int n = 0; n < open; n++) {
                 int i = byId[n];
-                if (closed[i] || kept[i] != (pass == 0)) continue;
+                if (closed[i] || busy[i] || want[i] != i || kept[i] != (pass == 0)) continue;
                 int b = 5 * i;
                 long key = cell(start[b], start[b + 1], start[b + 2], start[b + 3], size, kinds[i]);
                 int first = cellsOf.get(key);
@@ -2720,14 +2784,36 @@ public final class SmokePuffs {
                     continue;
                 }
                 // an established merged puff is not taken by another: it keeps its look
-                if (kept[i]) continue;
-                absorbKept(first, i);
-                closed[i] = merged[i] = true;
-                parent[i] = first;
-                drop(blobEntry[i]);
-                dirt = dirty(first, dirt);
+                if (!kept[i]) want[i] = first;
             }
-            for (int i = 0; i < holding; i++) if (parent[i] != i) link(identity[i], identity[root(i)], level);
+            // each member moves into its puff by its weight, the rest drawn as itself ({@link #BLEND})
+            for (int i = 0; i < holding; i++) {
+                if (closed[i]) continue;
+                int r = busy[i] ? rows.get(was.get(identity[i])) : want[i];
+                if (r == i) continue;
+                double w0 = was.has(identity[i]) && was.get(identity[i]) == identity[r] ? Double.longBitsToDouble(wasWeight.get(identity[i])) : 0;
+                double u = busy[i] ? w0 - step : Math.min(1, w0 + step);
+                if (!(u > 0)) continue;
+                link(identity[i], identity[r], u, level);
+                double w = moved(u);
+                if (u >= 1) {
+                    absorbKept(r, i);
+                    merged[i] = true;
+                    drop(blobEntry[i]);
+                } else {
+                    int scratch = holding, o = i * FIELDS, so = scratch * FIELDS;
+                    if (held.length < so + FIELDS) held = java.util.Arrays.copyOf(held, 2 * (so + FIELDS));
+                    System.arraycopy(held, o, held, so, FIELDS);
+                    for (int c = 5; c <= 7; c++) {
+                        held[so + c] *= w;
+                        held[o + c] *= 1 - w;
+                    }
+                    absorbKept(r, scratch);
+                    fading[i] = true;
+                    dirt = dirty(i, dirt);
+                }
+                dirt = dirty(r, dirt);
+            }
             for (int k = 0; k < dirt; k++) {
                 int i = dirty[k];
                 isDirty[i] = false;
@@ -2738,14 +2824,17 @@ public final class SmokePuffs {
             dirt = 0;
             if (closed.length < placeCount) closed = new boolean[2 * placeCount];
             if (identity.length < placeCount) identity = new long[2 * placeCount];
-            if (parent.length < placeCount) parent = new int[2 * placeCount];
+            if (want.length < placeCount) want = new int[2 * placeCount];
             if (kept.length < placeCount) kept = new boolean[2 * placeCount];
+            if (busy.length < placeCount) busy = new boolean[2 * placeCount];
+            if (placeFading.length < placeCount) placeFading = java.util.Arrays.copyOf(placeFading, 2 * placeCount);
             if (start.length < 5 * placeCount) start = new double[10 * placeCount];
             rows.clear();
             for (int p = 0; p < placeCount; p++) {
                 int o = p * PLACE_FIELDS;
-                closed[p] = placeGone[p] || !mergeable(placeEntry[p]) || places[o + P_MATERIAL] < 0;
-                parent[p] = p;
+                closed[p] = placeGone[p] || placeFading[p] || !mergeable(placeEntry[p]) || places[o + P_MATERIAL] < 0;
+                want[p] = p;
+                busy[p] = false;
                 if (closed[p]) continue;
                 identity[p] = ~placeSeed[p];
                 rows.put(identity[p], p);
@@ -2755,19 +2844,19 @@ public final class SmokePuffs {
             for (int p = 0; p < placeCount; p++) {
                 if (closed[p] || !was.has(identity[p])) continue;
                 int r = rows.get(was.get(identity[p]));
-                if (r < 0 || r == p || closed[r] || parent[r] != r || was.has(identity[r]) || !joins(r, p, hold)) continue;
-                absorbPlaceKept(r, p);
-                closed[p] = placeGone[p] = true;
-                parent[p] = r;
-                kept[r] = true;
-                drop(placeEntry[p]);
-                dirt = dirty(r, dirt);
+                if (r < 0 || r == p || closed[r] || was.has(identity[r]) || places[r * PLACE_FIELDS + P_MATERIAL] != places[p * PLACE_FIELDS + P_MATERIAL]
+                        || !groups.disjoint(r, p)) continue;
+                if (near(5 * r, 5 * p, hold)) {
+                    want[p] = r;
+                    kept[r] = true;
+                    groups.join(r, p);
+                } else busy[p] = true;
             }
             int openPlaces = rank(placeCount);
             cellsOf.clear();
             for (int pass = 0; pass < 2; pass++) for (int n = 0; n < openPlaces; n++) {
                 int p = byId[n];
-                if (closed[p] || kept[p] != (pass == 0)) continue;
+                if (closed[p] || busy[p] || want[p] != p || kept[p] != (pass == 0)) continue;
                 int o = p * PLACE_FIELDS, b = 5 * p;
                 Vec3 cam = placeView[(int) places[o + P_CONTEXT]].camera();
                 long base = cell(cam.x + start[b], cam.y + start[b + 1], cam.z + start[b + 2], start[b + 3], size, 2 + (int) places[o + P_MATERIAL]);
@@ -2780,15 +2869,40 @@ public final class SmokePuffs {
                     }
                     // places of one tube never merge (a group keeps all its tubes): the next slot
                     if (kept[p] || !groups.disjoint(first, p)) continue;
-                    absorbPlaceKept(first, p);
-                    closed[p] = placeGone[p] = true;
-                    parent[p] = first;
-                    drop(placeEntry[p]);
-                    dirt = dirty(first, dirt);
+                    want[p] = first;
+                    groups.join(first, p);
                     break;
                 }
             }
-            for (int p = 0; p < placeCount; p++) if (parent[p] != p) link(identity[p], identity[root(p)], level);
+            for (int p = 0; p < placeCount; p++) {
+                if (closed[p]) continue;
+                int r = busy[p] ? rows.get(was.get(identity[p])) : want[p];
+                if (r == p) continue;
+                double w0 = was.has(identity[p]) && was.get(identity[p]) == identity[r] ? Double.longBitsToDouble(wasWeight.get(identity[p])) : 0;
+                double u = busy[p] ? w0 - step : Math.min(1, w0 + step);
+                if (!(u > 0)) continue;
+                link(identity[p], identity[r], u, level);
+                double w = moved(u);
+                if (u >= 1) {
+                    absorbPlaceKept(r, p);
+                    placeGone[p] = true;
+                    drop(placeEntry[p]);
+                } else {
+                    int scratch = placeCount, o = p * PLACE_FIELDS, so = scratch * PLACE_FIELDS;
+                    if (places.length < so + PLACE_FIELDS) places = java.util.Arrays.copyOf(places, 2 * (so + PLACE_FIELDS));
+                    if (placeSeed.length <= scratch) placeSeed = java.util.Arrays.copyOf(placeSeed, 2 * (scratch + 1));
+                    System.arraycopy(places, o, places, so, PLACE_FIELDS);
+                    placeSeed[scratch] = placeSeed[p];
+                    for (int c = 4; c <= 5; c++) {
+                        places[so + c] *= w;
+                        places[o + c] *= 1 - w;
+                    }
+                    absorbPlaceKept(r, scratch);
+                    placeFading[p] = true;
+                    dirt = dirty(p, dirt);
+                }
+                dirt = dirty(r, dirt);
+            }
             for (int k = 0; k < dirt; k++) {
                 int p = dirty[k];
                 isDirty[p] = false;
@@ -2797,6 +2911,28 @@ public final class SmokePuffs {
                 place(p);
             }
         }
+
+        /**
+         * Time over which a member moves into its merged puff or out of it, s: both drawn at complementary shares of its
+         * matter, so no membership change shows at once. Snapped membership redrew merged puffs a few times a second in a
+         * mature raid ({@code MatureRaidJitterTest}).
+         */
+        static final double BLEND = 0.75;
+
+        /**
+         * Share of a member's matter in its merged puff at blend progress u: 1 − (1 − u)³. Its own puff is drawn with the
+         * rest, and a dense puff's opacity saturates, so a linear share left one still showing at the last step (2 % of a
+         * τ ≈ 5 puff is 10 % opacity); the cubic leaves 1e-5.
+         */
+        static double moved(double u) {
+            double v = 1 - u;
+            return 1 - v * v * v;
+        }
+        /** The frame's share of {@link #BLEND} ({@link #flush}); the frame's time and the last plan's. */
+        private double blendStep = 1, now, linkSeconds = Double.NaN;
+        /** Rows of the level's merge: the row each moves into; fading out of last plan's puff; drawn in part. */
+        private int[] want = new int[64];
+        private boolean[] busy = new boolean[64], fading = new boolean[64], placeFading = new boolean[64];
 
         /**
          * A member stays with the puff it merged into in the last plan while it lies within this many of the smaller one's
@@ -2808,19 +2944,15 @@ public final class SmokePuffs {
 
         /** Merges of the last plan per level (member identity → identity of the puff it merged into), and this plan's. */
         private Links[] linksWere = {new Links(), new Links(), new Links()}, linksNow = {new Links(), new Links(), new Links()};
+        /** Each link's weight (bits of a double), in the last plan and this one. */
+        private Links[] weightsWere = {new Links(), new Links(), new Links()}, weightsNow = {new Links(), new Links(), new Links()};
         /** Puffs that held members per level, in the last plan and this one. */
         private Links[] rootsWere = {new Links(), new Links(), new Links()}, rootsNow = {new Links(), new Links(), new Links()};
-        /** Row of each identity in the level's merge; the row each row merged into; identities. */
+        /** Row of each identity in the level's merge; identities. */
         private final Cells rows = new Cells();
-        private int[] parent = new int[64];
         private long[] identity = new long[64];
         /** Rows that keep members at this level (held last plan's, or established: {@link #established}). */
         private boolean[] kept = new boolean[64];
-
-        private int root(int i) {
-            while (parent[i] != i) i = parent[i];
-            return i;
-        }
 
         /** This plan's merges become the last plan's (end of {@link #flush}). */
         private void keepLinks() {
@@ -2830,8 +2962,13 @@ public final class SmokePuffs {
             t = rootsWere;
             rootsWere = rootsNow;
             rootsNow = t;
+            t = weightsWere;
+            weightsWere = weightsNow;
+            weightsNow = t;
             for (Links l : linksNow) l.clear();
             for (Links l : rootsNow) l.clear();
+            for (Links l : weightsNow) l.clear();
+            linkSeconds = now;
         }
 
         /** The last plan's merges of the other Draw ({@code SmokePuffs.start}): the alternating Draws continue one history. */
@@ -2842,6 +2979,13 @@ public final class SmokePuffs {
             t = rootsWere;
             rootsWere = from.rootsWere;
             from.rootsWere = t;
+            t = weightsWere;
+            weightsWere = from.weightsWere;
+            from.weightsWere = t;
+            Links f = fitWere;
+            fitWere = from.fitWere;
+            from.fitWere = f;
+            linkSeconds = from.linkSeconds;
         }
 
         void forgetLinks() {
@@ -2849,11 +2993,16 @@ public final class SmokePuffs {
             for (Links l : linksNow) l.clear();
             for (Links l : rootsWere) l.clear();
             for (Links l : rootsNow) l.clear();
+            for (Links l : weightsWere) l.clear();
+            for (Links l : weightsNow) l.clear();
+            fitWere.clear();
+            linkSeconds = Double.NaN;
         }
 
-        /** This plan merged the member into the root at the level. */
-        private void link(long member, long root, int level) {
+        /** This plan moved the member into the root at the level by the weight. */
+        private void link(long member, long root, double weight, int level) {
             linksNow[level].put(member, root);
+            weightsNow[level].put(member, Double.doubleToRawLongBits(weight));
             rootsNow[level].put(root, root);
         }
 
@@ -2863,7 +3012,7 @@ public final class SmokePuffs {
          * raid nearly every broken hold was a root newly absorbed one level down ({@code MatureRaidJitterTest}).
          */
         private boolean established(long id, int level) {
-            for (int l = level; l < LEVELS; l++) if (rootsWere[l].has(id)) return true;
+            for (int l = level; l < LEVELS; l++) if (rootsWere[l].has(id) || l > level && linksWere[l].has(id)) return true;
             return false;
         }
 
@@ -2885,7 +3034,6 @@ public final class SmokePuffs {
             int o = a * PLACE_FIELDS;
             double c = places[o + P_CONTEXT];
             absorbPlace(a, b);
-            groups.join(a, b);
             placeSeed[a] = seed;
             places[o + P_CONTEXT] = c;
             double px = places[o], py = places[o + 1], pz = places[o + 2];
@@ -2943,11 +3091,6 @@ public final class SmokePuffs {
             double dx = at[b] - at[a], dy = at[b + 1] - at[a + 1], dz = at[b + 2] - at[a + 2];
             double h = reach * Math.min(at[a + 3], at[b + 3]), v = reach * Math.min(at[a + 4], at[b + 4]);
             return !(dx * dx + dz * dz > h * h || Math.abs(dy) > v);
-        }
-
-        /** Whether place q merges into place p at this reach: one substance, within reach where the level began, no shared tube. */
-        private boolean joins(int p, int q, double reach) {
-            return places[p * PLACE_FIELDS + P_MATERIAL] == places[q * PLACE_FIELDS + P_MATERIAL] && near(5 * p, 5 * q, reach) && groups.disjoint(p, q);
         }
 
         /**

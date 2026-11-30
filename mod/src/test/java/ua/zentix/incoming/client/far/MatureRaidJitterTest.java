@@ -216,6 +216,11 @@ class MatureRaidJitterTest {
                 if (d > 24) over++;
             }
             if (over > 0.005 * b.length) flips++;
+            if (verbose) {
+                double f = 0;
+                for (int i = 0; i < b.length; i++) f += Math.abs(b[i] - 0.5 * (a[i] + c[i]));
+                log.append(String.format(Locale.ROOT, "FLICKER frame %d proxy %.3f over %d%n", k, f / b.length, over));
+            }
         }
         return new Run(pops, popFrames, frames, nanos / 1e6 / frames, render ? sum / Math.max(1, n) : Double.NaN, flips, log.toString());
     }
