@@ -1004,9 +1004,12 @@ paths:
   clumps and places from different sources with the same moment-preserving law at successive levels
   (`Draw.mergeLevel`: world cells at 0.5/1/2 of the puff's edge by octaves of the edge, in the world, not on screen;
   the plan's merges are its history (`linksWere`, carried between the alternating `Draw`s): a member stays with last
-  plan's puff while within `HOLD`·2^level of its edge, a puff that held members at this level or above holds its cell
-  and is not taken (`established`), the rest fill cells in identity order, and a merged puff keeps its first puff's look
-  (`absorbKept`). Without the history, drifting and growing puffs crossed cell edges and size octaves and the heavier
+  plan's puff while within `HOLD`·2^level of its edge, a puff that held members at this level or above, or was a member
+  above, holds its cell and is not taken (`established`), the rest fill cells in identity order, and a merged puff keeps
+  its first puff's look (`absorbKept`). No membership change is instant: a member joins, leaves or switches by a weight
+  over `BLEND` (0.75 s; matter share `moved`, cubic, so the member's own remainder is invisible at the handoff), both
+  drawn, moment-preserving; only a level the last plan did not use starts at once. `fit`'s shares move the same way by
+  identity (`settleFit`: steady quads first, leaving ones while room remains, entering ones wait), so the budget holds. Without the history, drifting and growing puffs crossed cell edges and size octaves and the heavier
   member's look took over: a mature 150-strike raid re-laid ~3 merged puffs a frame (`MatureRaidJitterTest`); grouping
   by reach between puffs instead regrouped whenever a turn of the view added or removed a puff (`SmokeSteadinessProbe`
   YAW); a share of membership fading at cell edges redrew split puffs every frame;

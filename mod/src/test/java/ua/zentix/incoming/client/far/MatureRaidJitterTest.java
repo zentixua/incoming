@@ -189,8 +189,14 @@ class MatureRaidJitterTest {
                 }
                 nanos += System.nanoTime() - t0;
                 int popped = 0;
-                for (var e : out.quads.entrySet()) if (!before.containsKey(e.getKey()) && e.getValue().a() > 0.02 && e.getValue().half() > 1) popped++;
-                for (var e : before.entrySet()) if (!out.quads.containsKey(e.getKey()) && e.getValue().a() > 0.02 && e.getValue().half() > 1) popped++;
+                for (var e : out.quads.entrySet()) if (!before.containsKey(e.getKey()) && e.getValue().a() > 0.02 && e.getValue().half() > 1) {
+                    popped++;
+                    if (verbose) log.append(String.format(Locale.ROOT, "POP frame %d in %s%n", k, e.getValue()));
+                }
+                for (var e : before.entrySet()) if (!out.quads.containsKey(e.getKey()) && e.getValue().a() > 0.02 && e.getValue().half() > 1) {
+                    popped++;
+                    if (verbose) log.append(String.format(Locale.ROOT, "POP frame %d out %s%n", k, e.getValue()));
+                }
                 pops += popped;
                 if (popped > 0) popFrames++;
                 if (verbose) log.append(String.format(Locale.ROOT, "FLICKER frame %d level %d share %.3f fill %.3f floor %.3f raw %.3f quads %d pops %d%n", k,
@@ -227,14 +233,14 @@ class MatureRaidJitterTest {
 
     /**
      * The reproducing case: over the budget (raw fill 43 screens, merge level 3), merged puffs keep their identity frame to frame.
-     * Cells fixed in the world without history: 163 pops in 60 frames, 47 frames with one; cells with held merges: 20 and 16
-     * (no merging at all: 6 and 3).
+     * Cells fixed in the world without history: 163 pops in 60 frames, 47 frames with one; snapped held merges: 20 and 16;
+     * merges and fit crossfading: 3 and 3 (no merging at all: 6 and 3).
      */
     @Test
     void mergedPuffsKeepTheirLookFrameToFrame() throws java.io.IOException {
         Run r = run(150, 150, 0, 1, 60, false, false);
         System.out.println("MATURE " + r.describe());
-        assertTrue(r.pops() < r.frames() && r.popFrames() < 0.3 * r.frames(), r.describe());
+        assertTrue(r.pops() <= 6 && r.popFrames() <= 6, r.describe());
     }
 
     @Test
