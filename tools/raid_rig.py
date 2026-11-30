@@ -53,15 +53,15 @@ TOWNS = {
                      "angle-1": ((3070, 60, 1100), (3070, 100, 450), 60),
                      "angle-2": ((2450, 50, 560), (3070, 95, 520), 60),
                      "angle-3": ((3600, 70, 1000), (3070, 95, 480), 60)}},
-    # low-rise town at the foot of the volcano in the south-west, about 400 m across
-    "volcano": {"center": (-1440, 2400), "r": 200, "ground": 70, "street": (-1424, 2473), "street_aim": (-1424, 85, 2273),
+    # town north-east of the volcano in the south-west (cone x -1504..-1312, z 704..900, peak y 193), about 360 m across
+    "volcano": {"center": (-1050, 450), "r": 180, "ground": 70, "street": (-1067, 507), "street_aim": (-1067, 85, 307),
                 "bearings": (120, 170), "views": {
-                    # east, side-lit, the volcano to the left behind the town
-                    "angle-1": ((-800, 50, 2350), (-1450, 85, 2450), 60),
-                    # north-west, over the low ground, sun ahead-right, the volcano right behind the town
-                    "angle-2": ((-1950, 70, 1950), (-1400, 80, 2450), 60),
-                    # south, from the volcano's foot, front-lit, the town against the northern hills
-                    "angle-3": ((-1300, 50, 2780), (-1440, 80, 2380), 60)}},
+                    # east, side-lit, the volcano left behind the town
+                    "angle-1": ((-500, 50, 520), (-1100, 90, 560), 60),
+                    # north-east, the volcano straight behind the town, sun ahead
+                    "angle-2": ((-660, 60, 110), (-1150, 90, 560), 60),
+                    # south-east, front-lit, the volcano on the left
+                    "angle-3": ((-800, 50, 900), (-1050, 85, 450), 60)}},
 }
 TOWN = TOWNS["volcano"]
 SEED = 20261130
