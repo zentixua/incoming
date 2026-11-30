@@ -123,9 +123,12 @@ public final class SmokePuffs {
      * Puff count from which {@link #merge} finds candidates through a ground-plane cell index: the pairwise scan costs
      * n² pair tests per pass, and a pass repeats after every absorb. Scanned pairwise, breach dust ({@code BlastDust}: up
      * to 256 streaks of up to {@link #SEGMENT_CLUBS} billows, one source) as a 1 Mt wave crosses a city viewer costs the render thread 85–265 ms a
-     * second in {@code Draw.seal} (Zearth Silo, viewer at 3 km, passage-city run 25.11).
+     * second in {@code Draw.seal} (Zearth Silo, viewer at 3 km, passage-city run 25.11). Below it the scan is cheaper: a strike
+     * cloud holds 100–150 puffs (wave layer and skirt clumps, cap, stem row, curtain), and at 64 every strike took the index, whose
+     * map build cost the 100-strike raid's client thread 2.4 ms a frame of merging against the scan's 1.5 (shape-report §R6.6,
+     * PairCpuProbe; bench1: FxLayer render-thread CPU +2.0–2.3 ms against main).
      */
-    static final int INDEX_FROM = 64;
+    static final int INDEX_FROM = 256;
 
     /**
      * The pairwise merge: for each puff in order, later puffs in order are absorbed while close; after an absorb the pass

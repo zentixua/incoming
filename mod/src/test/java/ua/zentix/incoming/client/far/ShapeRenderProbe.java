@@ -24,7 +24,16 @@ import java.util.Locale;
  * core (0.15–0.40 of the height) against the cap core (0.70–0.90). {@code SHAPE_RENDER=1}; PNGs into {@code SHAPE_RENDER_DIR}.
  */
 class ShapeRenderProbe {
-    static final CloudModel.Air AIR = new CloudModel.Air(Stability.STANDARD_N, 3, 0, 0.15, (int) Stability.D, 0.5);
+    static final CloudModel.Air AIR = air();
+
+    /** Pasquill D, 3 m/s across the view; {@code SHAPE_WIND} "speed,class" sets the game run's air (shape-report round 6). */
+    static CloudModel.Air air() {
+        String e = System.getenv("SHAPE_WIND");
+        if (e == null) return new CloudModel.Air(Stability.STANDARD_N, 3, 0, 0.15, (int) Stability.D, 0.5);
+        String[] v = e.split(",");
+        int c = Integer.parseInt(v[1]);
+        return new CloudModel.Air(Stability.brunt(c), Double.parseDouble(v[0]), 0, Stability.alpha(c), c, 0.5);
+    }
 
     /** One strike into dirt at the origin, emitting as {@code FarBlasts.Event.emit} does (stem with its soot in one tube). */
     static final class Shot implements SmokeGrid.Source {

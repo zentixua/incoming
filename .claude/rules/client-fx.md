@@ -900,11 +900,11 @@ paths:
   radiated share; rise — MTT thermals in stable air, α 0.285, the top at π/N; the fuel ball — CCPS; the ball of
   detonation products; soot — free carbon after Kistyakovsky–Wilson and the fuel's yield (the fuel's soot is born along
   the ball's burning, `sootBurnt`, ⚠ an even burn rate; before, all of it was in the cloud from the first frame); dust —
-  the crater; spreading — Briggs; life — a·W^⅓ from strike footage and Church (`LIFE_SOIL` 75, `LIFE_BUILT` 85, `LIFE_AIR` 7
-  for a burst lofting no ground dust; the ground dust `SKIRT_LIFE` 0.7 of it), reached by thinning to the 0.02 threshold
+  the crater; spreading — Briggs; life — a·W^⅓ from strike footage and Church (`LIFE_SOIL` 75, `LIFE_BUILT` 85, `LIFE_AIR` 7;
+  a burst off the ground by its lofted dust's extinction share, full at `LOFT_FULL`, never a switch on any gram; the ground dust `SKIRT_LIFE` 0.7 of it), reached by thinning to the 0.02 threshold
   (`CloudModel.thin`), never a cut); the cloud's puffs are Gaussians of
-  matter mass (`CloudModel.blobs`; dust — by extinction in kg of mix `DustModel.K_MIX`: the coarse settles, but the fine
-  extinguishes, `DustModel.extinctionAloft`; by mass the cloud faded faster than its thickness settled).
+  matter mass (`CloudModel.blobs`; dust — by extinction in kg of mix `DustModel.K_MIX`, `DustModel.extinctionAloft`: the
+  coarse settles, the fine extinguishes).
 - Ground dust — `fx/smoke/GroundDust`: the same law as for the nuke (`DustModel.chemical`: transport by Gaj–Small, the
   Kuhl layer, baskets, suction into the stem, without debris dust; saltation develops over `SALTATION_S` 0.25 s — the
   wave phase for HE is milliseconds, for the nuke the law is steady; surface — by 8 sectors and 5 radii (3–48 m) of the
@@ -1204,8 +1204,8 @@ paths:
   (`P_SOOT`), never from colour (dark dirt is not soot). Ejecta, crushed dust and flat ground layers
   neither cast nor take it: with the ball in one moment-matched Gaussian the skirt under it went black. The sky's
   diffuse light is not shadowed by the envelope (one path through it blacked a back-lit ball out, core sRGB 22 → 4). The share, with the
-  `presentation:` soot gain (`sootSun`; its part above 1 scales with texel opacity in `fx.fsh`: on thin edges it drew a
-  white rim), rides the `Emit` byte of baked puffs (`FxQuads.sixWay(mix, shade, sun)`, ×100;
+  `presentation:` soot gain (`sootSun`; above 1 it scales with texel opacity and the camera-side sun share in `fx.fsh`: back-lit it drew
+  a white silver lining), rides the `Emit` byte of baked puffs (`FxQuads.sixWay(mix, shade, sun)`, ×100;
   baked puffs never glow, and `fx.vsh` reads `Emit` as glow only outside the puff band) and multiplies only `sixKey·key`
   in `fx.fsh`: never put it in the vertex colour, which also carries the diffuse sky and the fireballs' light. By day
   only (`FxLayer.daySun`); pair integrals between puffs are not used (`CloudSunTest`).
