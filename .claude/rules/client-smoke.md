@@ -89,6 +89,11 @@ paths:
   per pixel (4 × the rung's ray steps) among the boxes the ray crosses, never the tile's list (a list change stepped whole
   tiles). Skirt
   and ground dust at `HeroShape.SKIRT_FINE` of their extinction (calibration to footage, foot τ 0.35–0.55 over a meadow).
+  The composite lays the rays' matter in front of a see-through surface (pane, water) when the frame has heroes
+  (`PallHeroes` in `fx_pall_composite` `mediumTo`): heroes are marched from the eye, not from the near volume's end, so
+  the near-volume split laid a street's smoke behind every pane, tinted, in near-volume cells. Light from below a hero is
+  the sunlit ground shaded along the sun's ray from that ground, never the column through the point (a flat black
+  underside over a street camera).
   Veil's GLSL writer drops the semicolon after a statement `x++;`/`x--;` (shader fails only in game): write `x += 1;`.
 
 ## Time

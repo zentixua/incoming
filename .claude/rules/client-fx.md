@@ -159,7 +159,8 @@ paths:
   hundred blocks away would vanish entirely (scenario `occlusion`). A particle up close is drawn as from the Minecraft
   atlas: the nearest pixel of the picture and copies half as small, and anything fainter than 0.1 alpha is not drawn (as in
   the vanilla particle shader; without this the puffs come out soft, and faint halos add up into a murky haze around the
-  cloud). A puff under 32 pixels is smooth, without a cut-off. Smoke and dust particles (`FxQuads.softTexels`) are smooth when a texel is larger than a
+  cloud). A puff under 32 px: smooth. Smoke, dust ring, flames, fireball (`FxParticle.soft`, `FxQuads.softTexels`)
+  are smooth if a texel is larger than a
   screen pixel, read only inside their 64-pixel atlas cell (`SOFT_CELL`), and fade over the 0.1 cut instead of cutting
   (`SoftTexelsGlslTest`); pixel-art pieces keep the nearest texel. A glow (arc flash, halo) that is blocks in size up close uses
   `Spec.smooth()`: with the nearest pixel, a 64-pixel flash picture covering half the screen falls apart into rotated

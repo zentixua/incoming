@@ -1140,9 +1140,10 @@ public final class FarBlasts {
 
     private static int heroProbe;
 
-    /** Client scenarios: probe channels of the hero shape (bits: roll, billows, shear, stem and skirt off). */
+    /** Client scenarios: probe channels of the hero shape (bits: roll, billows, shear, stem and skirt off; 16 no pall history; 32 see-through as without heroes). */
     public static void scenarioHeroProbe(int mask) {
         heroProbe = mask;
+        ua.zentix.incoming.client.fx.layer.PallPass.heroesSeen = (mask & 32) == 0;
         ua.zentix.incoming.client.fx.layer.DustWallDiag.pallHistory = (mask & 16) == 0;
     }
 

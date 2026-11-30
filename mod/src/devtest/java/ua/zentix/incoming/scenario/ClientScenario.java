@@ -2082,7 +2082,11 @@ public final class ClientScenario {
         at(raid ? 600 : 240, () -> {
             quickFlights();
             aimAhead(90);
-            eye = raid ? target.add(0, 40, -300) : salvo ? target.add(0, 10, -30) : fire ? target.add(0, 12, -60) : mass ? target.add(0, 90, -420) : war ? target.add(0, 60, -700) : target.add(0, 25, -120);
+            // INCOMING_RAID_EYE "dx dy dz": the camera from the target (street view inside the raid: "0 2 -40")
+            String raidEye = System.getenv("INCOMING_RAID_EYE");
+            double[] re = raidEye == null ? new double[]{0, 40, -300}
+                    : java.util.Arrays.stream(raidEye.trim().split("\\s+")).mapToDouble(Double::parseDouble).toArray();
+            eye = raid ? target.add(re[0], re[1], re[2]) : salvo ? target.add(0, 10, -30) : fire ? target.add(0, 12, -60) : mass ? target.add(0, 90, -420) : war ? target.add(0, 60, -700) : target.add(0, 25, -120);
             Minecraft.getInstance().player.getAbilities().flying = true;
             hover = true;
             if (fire) {
@@ -2092,9 +2096,36 @@ public final class ClientScenario {
                 cmd("gamerule doFireTick true");
             }
             cmd(String.format(java.util.Locale.ROOT, "tp @s %.1f %.1f %.1f facing %.1f %.1f %.1f", eye.x, eye.y, eye.z, target.x,
-                    target.y + (raid ? 25 : salvo ? 6 : fire ? 20 : mass ? 60 : war ? 100 : 40), target.z));
+                    target.y + (raid ? (raidEye == null ? 25 : re[1] + 6) : salvo ? 6 : fire ? 20 : mass ? 60 : war ? 100 : 40), target.z));
         });
         int start = fire ? 400 : raid ? 900 : 300;
+        if (raid && System.getenv("INCOMING_RAID_WALLS") != null) {
+            // street stand-in: grey concrete walls 30 m high across the view at 25, 45 and 70 m in front of the camera, offset
+            // sideways, so smoke passes in front of, between and behind them
+            at(690, () -> {
+                // the eye on its own column's surface (motion-blocking: leaves and water count), the given height above it
+                var lv = Minecraft.getInstance().level;
+                int top = lv.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(eye.x), (int) Math.floor(eye.z));
+                double[] re = java.util.Arrays.stream(System.getenv("INCOMING_RAID_EYE").trim().split("\\s+")).mapToDouble(Double::parseDouble).toArray();
+                eye = new Vec3(eye.x, top + re[1], eye.z);
+                Incoming.LOG.info("SCENARIO street eye {} (surface {})", eye, top);
+                cmd(String.format(java.util.Locale.ROOT, "tp @s %.1f %.1f %.1f facing %.1f %.1f %.1f", eye.x, eye.y, eye.z, target.x, eye.y + 8, target.z));
+            });
+            at(700, () -> {
+                int[][] walls = {{-14, 25, 6}, {4, 45, 14}, {-30, 70, 20}};
+                for (int[] w : walls) {
+                    int x0 = (int) eye.x + w[0], z0 = (int) eye.z + w[1], y0 = (int) eye.y - 4;
+                    cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:light_gray_concrete", x0, y0, z0, x0 + w[2], y0 + 30, z0 + 1));
+                }
+                // windows in the nearest wall (glass panes, 2 × 2 m every 3 m) and a pool 8–20 m ahead: see-through surfaces
+                int x0 = (int) eye.x + walls[0][0], z0 = (int) eye.z + walls[0][1], y0 = (int) eye.y - 4;
+                for (int wy = 2; wy < 28; wy += 3)
+                    for (int wx = 1; wx + 1 < walls[0][2]; wx += 3)
+                        cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:glass_pane", x0 + wx, y0 + wy, z0, x0 + wx + 1, y0 + wy + 1, z0 + 1));
+                int py = (int) eye.y - 3;
+                cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:water", (int) eye.x - 6, py, (int) eye.z + 8, (int) eye.x + 6, py, (int) eye.z + 20));
+            });
+        }
         if (fire) {
             // wooden house 15×7×15 on target: Shahed hits its roof, the walls remain on fire
             at(340, () -> cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:oak_planks hollow", (int) target.x - 7,
@@ -2526,7 +2557,42 @@ public final class ClientScenario {
             int[] times = mass ? new int[]{60, 180, 300, 420} : new int[]{20, 90, 180, 300};
             String name = mass ? "smoke_mass_" : "smoke_war_";
             if ("smoke-raid".equals(smokeMode)) {
-                for (int s : new int[]{5, 15, 30, 60, 90, 120, 180}) shot(b + 20 * s, "smoke_raid_" + s + "s");
+                for (int s : System.getenv("INCOMING_RAID_EYE") != null ? new int[]{15, 30, 45, 60, 70, 80, 100, 120, 150}
+                        : new int[]{5, 15, 30, 60, 90, 120, 180}) shot(b + 20 * s, "smoke_raid_" + s + "s");
+                // INCOMING_RAID_PUFFS_AT s: from then the clouds are puffs (volumes off), with shots 2 s and 8 s after (A/B)
+                // INCOMING_RAID_DIAG_SWEEP "from to": each second a normal shot, one without the pall's world terms (PallDiag 16)
+                // and one without the pall (PallDiag 4), to place a defect in its pass
+                String sweep = System.getenv("INCOMING_RAID_DIAG_SWEEP");
+                if (sweep != null) {
+                    String[] ft = sweep.trim().split("\\s+");
+                    // a llvmpipe frame takes ~1.5 s: each condition holds a second before its shot
+                    for (int sw = Integer.parseInt(ft[0]); sw <= Integer.parseInt(ft[1]); sw += 3) {
+                        int w0 = b + 20 * sw, sec = sw;
+                        at(w0, () -> ua.zentix.incoming.client.fx.layer.DustWallDiag.composite = 0);
+                        shot(w0 + 18, "sweep_" + sec + "_n");
+                        at(w0 + 20, () -> ua.zentix.incoming.client.fx.layer.DustWallDiag.composite = 16);
+                        shot(w0 + 38, "sweep_" + sec + "_d16");
+                        at(w0 + 40, () -> ua.zentix.incoming.client.fx.layer.DustWallDiag.composite = 4);
+                        shot(w0 + 58, "sweep_" + sec + "_d4");
+                        at(w0 + 60, () -> ua.zentix.incoming.client.fx.layer.DustWallDiag.composite = 0);
+                    }
+                }
+                // INCOMING_RAID_NOHIST_AT s: two seconds without the pall's history (the raw rays), a shot in the middle
+                String noHist = System.getenv("INCOMING_RAID_NOHIST_AT");
+                if (noHist != null) {
+                    int hs = Integer.parseInt(noHist.trim());
+                    at(b + 20 * hs, () -> ua.zentix.incoming.client.far.FarBlasts.scenarioHeroProbe(
+                            System.getenv("INCOMING_RAID_SEE_OLD") != null ? 32 : 16));
+                    shot(b + 20 * hs + 20, "smoke_raid_" + (hs + 1) + (System.getenv("INCOMING_RAID_SEE_OLD") != null ? "s_seeold" : "s_rays"));
+                    at(b + 20 * (hs + 2), () -> ua.zentix.incoming.client.far.FarBlasts.scenarioHeroProbe(0));
+                }
+                String puffsAt = System.getenv("INCOMING_RAID_PUFFS_AT");
+                if (puffsAt != null) {
+                    int ps = Integer.parseInt(puffsAt.trim());
+                    at(b + 20 * ps, () -> ua.zentix.incoming.client.far.FarBlasts.scenarioHeroMax(0));
+                    shot(b + 20 * (ps + 2), "smoke_raid_" + (ps + 2) + "s_puffs");
+                    shot(b + 20 * (ps + 8), "smoke_raid_" + (ps + 8) + "s_puffs");
+                }
                 at(b + 20 * 182, () -> {
                     Incoming.LOG.info("SCENARIO done");
                     Minecraft.getInstance().stop();

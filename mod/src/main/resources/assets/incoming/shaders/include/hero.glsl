@@ -282,7 +282,17 @@ vec4 heroStep(vec3 p, float cone) {
     float cv = g * gMv;
     // sky light by the puffs' law (HeroSky: light on matter under open sky as on blocks there), not the pall's sky colour: with
     // it the hero drew blue in daylight (cap b* −17…−27 at 40–60 s, puffs −3…−14) and a black cut-out at dusk and night
-    vec3 sky = HeroSky, bottom = land * exp(-min((up + down) / gMuS, 30.0));
+    // light from below: the sunlit ground under the point, shaded by the matter between that ground and the sun (three samples
+    // up the sun's ray to the cap's top), not by the column through the point: that put every point under a thick cap in the
+    // ground's full shadow, a flat black underside (street view: sRGB 16 over a quarter of the frame)
+    float groundTau = 0.0;
+    if (gSun.y > 0.05) {
+        vec3 g0 = vec3(p.x, gH[5].y, p.z);
+        float L = max(gH[0].y + gH[1].x - gH[5].y, 1.0) / gSun.y;
+        groundTau = (heroSmoothSum(g0 + gSun * (0.17 * L)) + heroSmoothSum(g0 + gSun * (0.5 * L)) + heroSmoothSum(g0 + gSun * (0.83 * L)))
+                * (L / 3.0);
+    }
+    vec3 sky = HeroSky, bottom = land * exp(-min(groundTau, 30.0));
     vec3 vertical = vec3(pallDiffuse(w.r, g, up, up + down, PALL_LAND, 1.0, 0.0, 1.0, 0.0, sky.r, bottom.r, cv),
             pallDiffuse(w.g, g, up, up + down, PALL_LAND, 1.0, 0.0, 1.0, 0.0, sky.g, bottom.g, cv),
             pallDiffuse(w.b, g, up, up + down, PALL_LAND, 1.0, 0.0, 1.0, 0.0, sky.b, bottom.b, cv));

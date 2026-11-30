@@ -119,6 +119,8 @@ public final class PallPass {
      * at the far boundary, where a cell at 8 pixels of a 1600-pixel frame is 1.7 blocks wide.
      */
     static final float VOLUME_FAR = 256, VOLUME_NEAR = 1;
+    /** Client scenarios: false lays see-through surfaces' pall as without hero volumes (the A/B of fx_pall_composite mediumTo). */
+    public static boolean heroesSeen = true;
     /** Slices and atlas columns (pall.glsl: {@code PALL_FROXEL_SLICES}, {@code PALL_FROXEL_COLUMNS}). */
     static final int VOLUME_SLICES = 64, VOLUME_COLUMNS = 8;
     /** Current point's share of a volume cell each frame (the rest is the cell's reprojected value): about ten points per cell. */
@@ -1263,6 +1265,7 @@ public final class PallPass {
         c.safeGetUniform("PallDiag").set((float) DustWallDiag.composite);
         c.safeGetUniform("PallFroxel").set(tile, VOLUME_NEAR, VOLUME_FAR, 0f);
         c.safeGetUniform("PallLamps").set(lamps ? 1f : 0f);
+        c.safeGetUniform("PallHeroes").set(heroesSeen ? (float) f.heroCount : 0f);
         c.safeGetUniform("InvViewProj").set(INVERSE);
         c.safeGetUniform("PallForward").set(FORWARD.x, FORWARD.y, FORWARD.z);
         c.safeGetUniform("PallSlot0").set(f.slot0);
