@@ -13,7 +13,7 @@ import java.util.Arrays;
  * half-size); its density is deposited into a sparse grid of cubes whose edge is a power of two (0.25–8 m), chosen
  * from the puff's distance (a cube about {@link #CUBE_PX} pixels); a cube's opacity is 1 − e^(−ρs) across it. A cube shows its camera-facing faces, shaded as vanilla shades block
  * faces (top 1, north/south 0.8, east/west 0.6, bottom 0.5) plus the sun through the cubes between it and the sun.
- * Cost is capped: the frame's puffs are kept and deposited at draw; when their estimated cubes exceed {@link #CAP} the whole
+ * Cost is capped: the frame's puffs are kept and deposited at draw; when their cubes exceed {@link #CAP} the whole
  * frame takes cubes twice as large (one size per distance for every cloud: a size chosen per puff would mix grids inside a
  * cloud, and faces of one grid then show through the other as thin slabs).
  * On by default on this prototype branch (the laptop rig films its jar); {@code INCOMING_VOXEL=0} draws the baked puffs
@@ -32,7 +32,7 @@ public final class VoxelSmoke {
     /** Deposit reach in σ; the Gaussian is lowered to zero there (no pop at the cut). */
     static final double REACH = 2.6;
     /** Hard cost cap: cubes a frame. */
-    static volatile int CAP = (int) numberEnv("INCOMING_VOXEL_CAP", 40000);
+    static volatile int CAP = (int) numberEnv("INCOMING_VOXEL_CAP", 16000);
     static final int MIN_LEVEL = -2, MAX_LEVEL = 5;
 
     /** Devtest switch ({@code dw voxel=1}, {@code voxelpx}, {@code voxelsigma}, {@code voxelsteps}, {@code voxelhull}): false — not a voxel key. */
@@ -70,6 +70,8 @@ public final class VoxelSmoke {
     private FarView view;
     /** Cubes and faces of the last frame, refused deposits. */
     int lastCubes, lastFaces, lastRefused, lastBias;
+    /** Deposit time of the last frame, ms. */
+    double lastDepositMs;
 
     void begin(FarView view) {
         this.view = view;
@@ -165,35 +167,32 @@ public final class VoxelSmoke {
         return (int) Math.ceil(Math.log(Math.max(1e-3, d * pixel * CUBE_PX)) / Math.log(2) - 1e-9);
     }
 
-    /** The frame's puffs into the grid: one bias for the whole frame from the estimated cubes against {@link #CAP}. */
+    /**
+     * The frame's puffs into the grid, one cube size per distance for the whole frame: the last frame's bias, one step finer when
+     * that grid (about 8 times the cubes) fits under {@link #CAP}, one step coarser at once while the cap refuses cubes.
+     */
     private void deposit() {
-        if (n > 0) Arrays.fill(keys, 0);
-        n = 0;
-        refused = 0;
-        // estimated cubes at each bias: a puff's ellipsoid of reach in cubes, at least one; each bias step is cubes twice as large
-        double[] est = new double[MAX_LEVEL - MIN_LEVEL + 1];
-        for (int i = 0; i < puffCount; i++) {
-            int o = i * P;
-            double d = Math.sqrt(puffs[o] * puffs[o] + puffs[o + 1] * puffs[o + 1] + puffs[o + 2] * puffs[o + 2]);
-            int l0 = level(d);
-            for (int bias = 0; bias < est.length; bias++) {
-                double s = Math.scalb(1.0, Math.max(MIN_LEVEL, Math.min(MAX_LEVEL, l0 + bias)));
-                double h = REACH * puffs[o + 3] / s, v = REACH * puffs[o + 4] / s;
-                est[bias] += Math.max(1, 4.19 * Math.max(1, h) * Math.max(1, h) * Math.max(1, v));
+        if (lodBias > 0 && 8 * n < 0.8 * CAP) lodBias--;
+        while (true) {
+            if (n > 0) Arrays.fill(keys, 0);
+            n = 0;
+            refused = 0;
+            for (int i = 0; i < puffCount && refused == 0; i++) {
+                int o = i * P;
+                put(puffs[o], puffs[o + 1], puffs[o + 2], puffs[o + 3], puffs[o + 4], puffs[o + 5], puffs[o + 6], puffs[o + 7], puffs[o + 8], puffs[o + 9] > 0);
             }
-        }
-        lodBias = 0;
-        while (lodBias < est.length - 1 && est[lodBias] > CAP) lodBias++;
-        for (int i = 0; i < puffCount; i++) {
-            int o = i * P;
-            put(puffs[o], puffs[o + 1], puffs[o + 2], puffs[o + 3], puffs[o + 4], puffs[o + 5], puffs[o + 6], puffs[o + 7], puffs[o + 8], puffs[o + 9] > 0);
+            if (refused == 0 || lodBias >= MAX_LEVEL - MIN_LEVEL) return;
+            lodBias++;
         }
     }
 
+    /** Peak density of a puff seen at opacity a: a lying puff's opacity is across the layer (vertical), an upright one's across the puff. */
+    private static double rho0(double sh, double sv, double a, boolean lying) {
+        return -Math.log(1 - Math.min(a, 0.995)) / (Math.sqrt(2 * Math.PI) * (lying ? sv : sh));
+    }
+
     private void put(double dx, double dy, double dz, double sh, double sv, double cr, double cg, double cb, double a, boolean lying) {
-        double tau = -Math.log(1 - Math.min(a, 0.995));
-        // a lying puff's opacity is across the layer (vertical), an upright one's across the puff
-        double rho0 = tau / (Math.sqrt(2 * Math.PI) * (lying ? sv : sh));
+        double rho0 = rho0(sh, sv, a, lying);
         double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
         int level = Math.max(MIN_LEVEL, Math.min(MAX_LEVEL, level(d) + lodBias));
         double s = Math.scalb(1.0, level);
@@ -215,7 +214,7 @@ public final class VoxelSmoke {
                     // below 0.1 % opacity across the cube: not a cube of its own
                     if (p * s < 1e-3) continue;
                     int c = find(key(level, ix, iy, iz), true);
-                    if (c < 0) continue;
+                    if (c < 0) return; // over the cap: the frame retries with larger cubes
                     rho[c] += p;
                     r[c] += p * cr;
                     g[c] += p * cg;
@@ -249,10 +248,22 @@ public final class VoxelSmoke {
 
     /** The frame's puffs into cubes, then their faces. */
     void faces(Faces sink) {
+        long t0 = System.nanoTime();
         deposit();
+        lastDepositMs = (System.nanoTime() - t0) / 1e6;
         int faces = 0;
         FarView.Sun sun = view.sun();
         float sw = sun.w();
+        // the sun's step from cube to cube: one cube along its largest component, the others rounded in proportion
+        double m = Math.max(Math.abs(sun.x()), Math.max(Math.abs(sun.y()), Math.abs(sun.z())));
+        if (m > 0) {
+            sunX = (int) Math.round(sun.x() / m);
+            sunY = (int) Math.round(sun.y() / m);
+            sunZ = (int) Math.round(sun.z() / m);
+            sunStep = Math.sqrt(sunX * sunX + sunY * sunY + sunZ * sunZ);
+        }
+        if (memo.length < 4 * n) memo = new double[4 * Math.max(n, 1024)];
+        Arrays.fill(memo, 0, 4 * n, Double.NaN);
         float[] k4 = corners;
         for (int c = 0; c < n; c++) {
             long k = cellKey[c] - 1;
@@ -263,16 +274,11 @@ public final class VoxelSmoke {
             if (STEPS > 0) alpha = Math.round(alpha * STEPS) / STEPS;
             if (alpha < 0.008) continue;
             float cr = (float) (r[c] / rho[c]), cg = (float) (g[c] / rho[c]), cb = (float) (b[c] / rho[c]);
-            // sun through the cubes toward it: up to 8 cubes of the same level along the sun's direction
+            // sun through the cubes toward it, along the sun's direction from cube to cube
             double sunT = 1;
             if (sw > 0) {
-                double tauSun = 0;
-                for (int step = 1; step <= 8; step++) {
-                    int jx = ix + Math.round(sun.x() * step), jy = iy + Math.round(sun.y() * step), jz = iz + Math.round(sun.z() * step);
-                    int o = find(key(level, jx, jy, jz), false);
-                    if (o >= 0) tauSun += rho[o] * s;
-                }
-                sunT = Math.exp(-tauSun);
+                int o = find(key(level, ix + sunX, iy + sunY, iz + sunZ), false);
+                sunT = o >= 0 ? Math.exp(-toSun(o)) : 1;
             }
             double cx = (ix + 0.5) * s - ex, cy = (iy + 0.5) * s - ey, cz = (iz + 0.5) * s - ez;
             double dist = Math.sqrt(cx * cx + cy * cy + cz * cz), unfold = FarDraw.fold(dist, far);
@@ -289,14 +295,8 @@ public final class VoxelSmoke {
                     // hidden behind a dense neighbour toward the eye: no face (vanilla culls faces between translucent blocks)
                     int o = find(key(level, ix + (int) nx, iy + (int) ny, iz + (int) nz), false);
                     if (o >= 0 && 1 - Math.exp(-rho[o] * s) > 0.02) continue;
-                    // the face shows the matter behind it along its axis, up to 16 cubes
-                    double tau = rho[c] * s;
-                    for (int step = 1; step <= 16; step++) {
-                        int b = find(key(level, ix - step * (int) nx, iy - step * (int) ny, iz - step * (int) nz), false);
-                        if (b < 0) break;
-                        tau += rho[b] * s;
-                    }
-                    a = (float) (1 - Math.exp(-tau));
+                    // the face shows the matter behind it along its axis
+                    a = (float) (1 - Math.exp(-behind(c, axis, -sign)));
                     if (STEPS > 0) a = (float) (Math.round(a * STEPS) / STEPS);
                     if (a < 0.008f) continue;
                 }
@@ -323,7 +323,38 @@ public final class VoxelSmoke {
         lastBias = lodBias;
     }
 
+    private int sunX, sunY, sunZ;
+    private double sunStep = 1;
+    /** Per cube: optical depth from it away from the eye along x, y, z (index 3c + axis), and toward the sun (3n + c). */
+    private double[] memo = new double[4096];
+
+    /** Optical depth from cube c through the cubes beyond it along the axis, in direction dir (±1): each cube's once a frame. */
+    private double behind(int c, int axis, int dir) {
+        double t = memo[3 * c + axis];
+        if (!Double.isNaN(t)) return t;
+        long k = cellKey[c] - 1;
+        int level = (int) ((k >>> 55) & 7) + MIN_LEVEL;
+        int ix = (int) ((k >>> 34) & 0x1FFFFF) - (1 << 20), iy = (int) ((k >>> 21) & 0x1FFF) - (1 << 12), iz = (int) (k & 0x1FFFFF) - (1 << 20);
+        int o = find(key(level, ix + (axis == 0 ? dir : 0), iy + (axis == 1 ? dir : 0), iz + (axis == 2 ? dir : 0)), false);
+        t = rho[c] * Math.scalb(1.0, level) + (o >= 0 ? behind(o, axis, dir) : 0);
+        memo[3 * c + axis] = t;
+        return t;
+    }
+
+    /** Optical depth from cube c (itself included) toward the sun, cube to cube by the sun's step. */
+    private double toSun(int c) {
+        double t = memo[3 * n + c];
+        if (!Double.isNaN(t)) return t;
+        long k = cellKey[c] - 1;
+        int level = (int) ((k >>> 55) & 7) + MIN_LEVEL;
+        int ix = (int) ((k >>> 34) & 0x1FFFFF) - (1 << 20), iy = (int) ((k >>> 21) & 0x1FFF) - (1 << 12), iz = (int) (k & 0x1FFFFF) - (1 << 20);
+        int o = find(key(level, ix + sunX, iy + sunY, iz + sunZ), false);
+        t = rho[c] * Math.scalb(1.0, level) * sunStep + (o >= 0 ? toSun(o) : 0);
+        memo[3 * n + c] = t;
+        return t;
+    }
+
     String describe() {
-        return String.format(java.util.Locale.ROOT, "voxel cubes %d faces %d refused %d lod+%d", lastCubes, lastFaces, lastRefused, lastBias);
+        return String.format(java.util.Locale.ROOT, "voxel cubes %d faces %d refused %d lod+%d deposit %.2f ms", lastCubes, lastFaces, lastRefused, lastBias, lastDepositMs);
     }
 }

@@ -75,7 +75,7 @@ class VoxelCostProbe {
         Assumptions.assumeTrue("1".equals(System.getenv("VOXEL_PROBE")));
         double now = 60;
         List<SmokeGrid.Source> raid = SmokeRaidTest.raid(now);
-        VoxelSmoke.CAP = Integer.getInteger("voxel.cap", Integer.parseInt(System.getenv().getOrDefault("VOXEL_CAP", "40000")));
+        VoxelSmoke.CAP = Integer.getInteger("voxel.cap", Integer.parseInt(System.getenv().getOrDefault("VOXEL_CAP", "16000")));
         double[][] variants = {{12, 1}, {7, 0}};
         for (double[] var : variants) {
             double px = var[0];
@@ -100,13 +100,17 @@ class VoxelCostProbe {
                     for (SmokeGrid.Source b : raid) b.emit(now, SmokePuffs.sink(view, s, b, now));
                     SmokePuffs.flush();
                     double[] ff = new double[2];
-                    long t = System.nanoTime();
+                    // thread CPU time (the shared host's load does not count), with a sink that only takes the face
+                    var cpu = java.lang.management.ManagementFactory.getThreadMXBean();
+                    long t = cpu.getCurrentThreadCpuTime();
+                    voxel.faces((key, c, r, g, b, a, unfold) -> ff[0] += a);
+                    long dt = cpu.getCurrentThreadCpuTime() - t;
+                    ff[0] = 0;
                     voxel.faces((key, c, r, g, b, a, unfold) -> {
                         double sc = faceScreens(view, c);
                         ff[0] += sc;
                         ff[1] += sc * a;
                     });
-                    long dt = System.nanoTime() - t;
                     if (frame >= frames - 10) {
                         measured++;
                         fill += s.fill();
@@ -117,9 +121,9 @@ class VoxelCostProbe {
                     }
                 }
                 SmokePuffs.budget = was;
-                System.out.printf(Locale.ROOT, "VOXELCOST hull %.0f cap %d px %.0f %-14s billboard quads %d fill %.2f screens | cubes %d faces %d refused %d lod+%d face fill %.2f screens (alpha-weighted %.2f) | CPU add %.2f ms deposit and faces %.2f ms%n",
+                System.out.printf(Locale.ROOT, "VOXELCOST hull %.0f cap %d px %.0f %-14s billboard quads %d fill %.2f screens | cubes %d faces %d refused %d lod+%d face fill %.2f screens (alpha-weighted %.2f) | CPU add %.2f ms, thread CPU of deposit and faces %.2f ms (last deposit wall %.2f)%n",
                         VoxelSmoke.HULL, VoxelSmoke.CAP, px, SmokeRaidTest.NAMES[cam], s.puffs.size(), fill / measured, voxel.lastCubes, voxel.lastFaces, voxel.lastRefused, voxel.lastBias,
-                        faceFill / measured, faceAlpha / measured, addNanos / 1e6 / measured, faceNanos / 1e6 / measured);
+                        faceFill / measured, faceAlpha / measured, addNanos / 1e6 / measured, faceNanos / 1e6 / measured, voxel.lastDepositMs);
             }
           }
         }
