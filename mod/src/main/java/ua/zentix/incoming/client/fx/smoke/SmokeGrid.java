@@ -90,6 +90,14 @@ public final class SmokeGrid {
     public interface Source {
         boolean emit(double seconds, Sink out);
 
+        /**
+         * Whole-cloud flipbook (prototype, {@code far/FlipbookClouds}): at absolute time, into out — base height (world y), rise
+         * share of the cap (0…1 of its top), age, s. False: the source draws as puffs.
+         */
+        default boolean flipbook(double seconds, double[] out) {
+            return false;
+        }
+
         /** Cheap support at absolute time. False leaves legacy/volume sources on their existing path. */
         default boolean bounds(double seconds, SmokeBounds out) { return false; }
         /** Absolute source age, used only to prioritize rapidly changing young clouds. */

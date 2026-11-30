@@ -780,7 +780,12 @@ public final class SmokePuffs {
         lastOut = out;
         double seconds = SmokeGrid.seconds(view.partial());
         SmokeGrid.quads(seconds, view.camera().x, view.camera().y, view.camera().z,
-                b -> SmokeVisibility.visible(view, b), (s, sampledAt) -> sink(view, out, s, sampledAt));
+                b -> SmokeVisibility.visible(view, b), (s, sampledAt) -> {
+                    // prototype: whole-cloud flipbook sprites instead of puffs (FlipbookClouds)
+                    SmokeGrid.Sink flip = FlipbookClouds.take(view, out, s, sampledAt);
+                    return flip != null ? flip : sink(view, out, s, sampledAt);
+                });
+        FlipbookClouds.finish();
     }
 
     /**

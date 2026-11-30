@@ -1,0 +1,265 @@
+package ua.zentix.incoming.client.far;
+
+import net.minecraft.world.phys.Vec3;
+import ua.zentix.incoming.client.fx.layer.FxAtlas;
+import ua.zentix.incoming.client.fx.smoke.CloudModel;
+import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
+
+/**
+ * Prototype (strike-smoke review, alternative "flipbook"): a conventional blast cloud drawn as a few large baked sprites of a
+ * whole simulated explosion cloud, as studio VFX play an EmberGen/Houdini flipbook, instead of hundreds of puffs. The cloud's
+ * matter law ({@link CloudModel}, {@code GroundDust}) still decides where, how big, how dense, what colour and how long: this
+ * sink receives the same clumps the puffs would get and reduces them to two moments sets, the column (cap and stem) and the
+ * ground dust (skirt, wave layer, ejecta curtain, crushed dust); the column is one upright sprite of {@link FxAtlas#plume},
+ * its frame by the cap's rise share, its box the matter's visible extent; the ground dust is one wide low sprite of the
+ * ejecta frames, lying in the share the eye sees it from above. Opacity is the mean optical depth of the matter over the
+ * sprite's opaque area; colour, six-way shade and sun are the puffs' laws ({@link SmokePuffs#thick}, {@link
+ * SmokePuffs#shade}). Mode by {@code -Dincoming.smoke.flipbook} or {@code INCOMING_FLIPBOOK}: {@code real} (128-pixel frames
+ * blended along motion vectors), {@code pixel} (32 texels, binary opacity, frames step), {@code off}.
+ * <p>
+ * Limits of the prototype: no eye-in-cloud veil, no budget (two quads per cloud), no merge of neighbouring clouds, the
+ * column is one camera-facing card (from high above it shows the side view).
+ */
+public final class FlipbookClouds {
+    public enum Mode { OFF, REAL, PIXEL }
+
+    public static final Mode MODE = switch (System.getProperty("incoming.smoke.flipbook", System.getenv().getOrDefault("INCOMING_FLIPBOOK", "off"))) {
+        case "real" -> Mode.REAL;
+        case "pixel" -> Mode.PIXEL;
+        default -> Mode.OFF;
+    };
+
+    static {
+        if (MODE != Mode.OFF) ua.zentix.incoming.Incoming.LOG.info("Strike smoke: whole-cloud flipbook prototype, mode {}", MODE);
+    }
+
+    private static final Sink SINK = new Sink();
+    private static final double[] INFO = new double[4];
+    /** Quads drawn in the last frame (scenario log). */
+    static int lastQuads, quads;
+
+    private FlipbookClouds() {}
+
+    static boolean on() {
+        return MODE != Mode.OFF;
+    }
+
+    /** The sink for this source, or null: the source draws as puffs. */
+    static SmokeGrid.Sink take(FarView view, SmokePuffs.Out out, SmokeGrid.Source source, double seconds) {
+        if (!on() || !source.flipbook(seconds, INFO)) return null;
+        SINK.finish();
+        SINK.begin(view, out, source, seconds, INFO[0], INFO[1], INFO[2]);
+        return SINK;
+    }
+
+    /** End of the frame's sources. */
+    static void finish() {
+        SINK.finish();
+        lastQuads = quads;
+        quads = 0;
+    }
+
+    /** Matter moments of one part (column or ground): extinction-weighted. */
+    static final class Part {
+        double w, x, y, z, xx, zz, ks, kd, kw, dr, dg, db, top, reach, low;
+
+        void clear() {
+            w = x = y = z = xx = zz = ks = kd = kw = dr = dg = db = 0;
+            top = -1e9;
+            low = 1e9;
+            reach = 0;
+        }
+
+        void add(double px, double py, double pz, double ax, double ay, double az, double sh, double sv, double s, double d, double wt,
+                 float r, float g, float b) {
+            double e = s + d + wt;
+            if (!(e > 0)) return;
+            w += e;
+            x += e * px;
+            y += e * py;
+            z += e * pz;
+            // horizontal second moment: the clump's own σ plus the segment's spread (uniform along ±a: a²/3)
+            xx += e * (px * px + sh * sh + ax * ax / 3);
+            zz += e * (pz * pz + sh * sh + az * az / 3);
+            ks += s;
+            kd += d;
+            kw += wt;
+            dr += d * r;
+            dg += d * g;
+            db += d * b;
+            // visible extent: the clump's edge where its own optical depth falls to the threshold (SmokePuffs.edge)
+            double tau = e / (2 * Math.PI * sh * sv);
+            double edge = SmokePuffs.edge(tau);
+            if (tau > 0.02) {
+                top = Math.max(top, py + Math.abs(ay) + edge * sv);
+                low = Math.min(low, py - Math.abs(ay) - edge * sv);
+            }
+            pending(px, pz, Math.hypot(ax, az) + edge * sh, tau);
+        }
+
+        // reach about the part's centre needs the centre: kept as raw extremes, resolved in reach()
+        double minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
+
+        private void pending(double px, double pz, double r, double tau) {
+            if (tau <= 0.02) return;
+            minX = Math.min(minX, px - r);
+            maxX = Math.max(maxX, px + r);
+            minZ = Math.min(minZ, pz - r);
+            maxZ = Math.max(maxZ, pz + r);
+        }
+
+        void reset() {
+            clear();
+            minX = minZ = 1e9;
+            maxX = maxZ = -1e9;
+        }
+
+        /** Half-width of the visible extent across the view (the larger horizontal half-span). */
+        double halfWidth() {
+            return maxX < minX ? 0 : 0.5 * Math.max(maxX - minX, maxZ - minZ);
+        }
+    }
+
+    static final class Sink implements SmokeGrid.Sink {
+        private FarView view;
+        private SmokePuffs.Out out;
+        private SmokeGrid.Source source;
+        private double seconds, base, rise, age;
+        private int slot;
+        private SmokeGrid.Look look = SmokeGrid.Look.SMOKE;
+        private final Part column = new Part(), ground = new Part();
+        private boolean open;
+
+        void begin(FarView view, SmokePuffs.Out out, SmokeGrid.Source source, double seconds, double base, double rise, double age) {
+            this.view = view;
+            this.out = out;
+            this.source = source;
+            this.seconds = seconds;
+            this.base = base;
+            this.rise = rise;
+            this.age = age;
+            this.slot = 0;
+            this.look = SmokeGrid.Look.SMOKE;
+            column.reset();
+            ground.reset();
+            open = true;
+        }
+
+        @Override
+        public void look(SmokeGrid.Look look, double frame) {
+            this.look = look;
+        }
+
+        @Override
+        public void slot(int id) {
+            slot = id;
+        }
+
+        @Override
+        public void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double soot, double dust,
+                            double water, float dustR, float dustG, float dustB, double kelvin, double rise) {
+            // glowing gas is the fire body (FarBlasts draws it); it shows as smoke in the share the body melts
+            double smoke = SmokePuffs.smokeShare(source.drawsGlow(), kelvin, view.skyLuminance());
+            if (smoke <= 0 || !(sh > 0) || !(sv > 0)) return;
+            double s = SmokeGrid.SOOT_K * soot * smoke, d = SmokeGrid.dustK(dustR, dustG, dustB) * dust * smoke, w = SmokeGrid.DROP_K * water * smoke;
+            boolean low = slot >= CloudModel.SLOT_GROUND || look == SmokeGrid.Look.EJECTA || look == SmokeGrid.Look.CRUSH;
+            (low ? ground : column).add(x, y, z, ax, ay, az, sh, sv, s, d, w, dustR, dustG, dustB);
+            slot++;
+        }
+
+        void finish() {
+            if (!open) return;
+            open = false;
+            long seed = source.seed();
+            drawColumn(seed);
+            drawGround(seed);
+        }
+
+        private void drawColumn(long seed) {
+            Part p = column;
+            if (p.w <= 0 || p.top <= base) return;
+            double cx = p.x / p.w, cz = p.z / p.w;
+            double height = p.top - base, half = p.halfWidth();
+            if (half <= 0) return;
+            double frame = FxAtlas.plumeFrame(rise);
+            int f0 = (int) frame;
+            float mix = MODE == Mode.PIXEL ? 0 : (float) (frame - f0);
+            float[] box = FxAtlas.plumeBox(f0);
+            double quadW = 2 * half / Math.max(box[1] - box[0], 0.05), quadH = height / Math.max(box[3] - box[2], 0.05);
+            // the frame's ground (tile bottom below the matter's bottom by 1 − box bottom) at the base
+            double bottom = base - (1 - box[3]) * quadH, cy = bottom + quadH / 2;
+            // mean optical depth over the opaque area: the matter's extinction over its silhouette (box × solid share ≈ the
+            // silhouette's area; the frame's own mean opacity is FxAtlas.plumeSolid)
+            double area = Math.max(2 * half * height * 0.7, 1e-3);
+            double tau = p.w / area;
+            draw(seed, cx, cy, cz, quadW / 2, quadH / 2, FxAtlas.plume(f0, (seed >>> 7 & 1) == 1), mix, tau, FxAtlas.plumeSolid(f0), p, false);
+        }
+
+        private void drawGround(long seed) {
+            Part p = ground;
+            if (p.w <= 0) return;
+            double cx = p.x / p.w, cz = p.z / p.w;
+            double half = p.halfWidth(), height = Math.max(p.top - base, 0.5);
+            if (half <= 0) return;
+            // ejecta frames (Grenade Dust Impact from above, round): a dust dome; frame by the dust's age over its first minute
+            double frame = Math.min(age / 60 * (FxAtlas.PUFF6_FRAMES - 1), FxAtlas.PUFF6_FRAMES - 1);
+            int f0 = (int) frame;
+            float mix = MODE == Mode.PIXEL ? 0 : (float) (frame - f0);
+            // side view: optical depth through the layer's height band; from above, through its thickness over the disc
+            double tauSide = p.w / Math.max(2 * half * height * 0.7, 1e-3);
+            Vec3 cam = view.camera();
+            double dy = base + height / 2 - cam.y, dx = cx - cam.x, dz = cz - cam.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            double lying = SmokePuffs.lyingShare(half / 2.2, height / 2.2, dy, d);
+            FxAtlas.Sprite sprite = FxAtlas.club(SmokeGrid.Look.EJECTA, f0, (seed >>> 9 & 1) == 1);
+            if (lying < 1)
+                draw(seed + 1, cx, base + height * 0.45, cz, half, height * 0.6, sprite, mix, tauSide, 0.8, p, false, 1 - lying);
+            if (lying > 0) {
+                double tauTop = p.w / Math.max(Math.PI * half * half * 0.7, 1e-3);
+                drawFlat(seed + 2, cx, base + height * 0.3, cz, half, sprite, mix, tauTop, p, lying);
+            }
+        }
+
+        private void draw(long seed, double x, double y, double z, double halfA, double halfB, FxAtlas.Sprite sprite, float mix, double tau,
+                          double solid, Part p, boolean flat) {
+            draw(seed, x, y, z, halfA, halfB, sprite, mix, tau, solid, p, flat, 1);
+        }
+
+        private void draw(long seed, double x, double y, double z, double halfA, double halfB, FxAtlas.Sprite sprite, float mix, double tau,
+                          double solid, Part p, boolean flat, double share) {
+            Vec3 cam = view.camera();
+            double px = x - cam.x, py = y - cam.y, pz = z - cam.z, d = Math.sqrt(px * px + py * py + pz * pz);
+            double air = view.air(d, py);
+            if (air < Sight.THRESHOLD) return;
+            double vis = source.visible(y, Math.max(halfA, halfB));
+            if (vis <= 0) return;
+            float a = (float) Math.min(1, (1 - Math.exp(-tau)) / Math.max(solid, 0.3) * air * vis * share);
+            if (a < 0.003f) return;
+            float lit = (float) (0.94 * view.skyLight());
+            float dw = (float) (p.kd > 0 ? p.dg / p.kd : 0.5);
+            float cr = SmokePuffs.thick(p.ks, p.kd, p.kw, (float) (p.kd > 0 ? p.dr / p.kd : 0.5)) * lit,
+                    cg = SmokePuffs.thick(p.ks, p.kd, p.kw, dw) * lit,
+                    cb = SmokePuffs.thick(p.ks, p.kd, p.kw, (float) (p.kd > 0 ? p.db / p.kd : 0.5)) * lit;
+            float shade = (float) (SmokePuffs.shade(p.ks, p.kd, p.kw, dw) / SmokePuffs.BAKED_K);
+            float sun = (float) SmokePuffs.sootSun(1, p.ks / Math.max(p.ks + p.kd + p.kw, 1e-12), view.sun());
+            float blur = MODE == Mode.PIXEL ? 0 : (float) source.settled(seconds);
+            out.puff6(px, py, pz, halfA, halfB, sprite, mix, shade, cr, cg, cb, a, sun, blur);
+            quads++;
+        }
+
+        private void drawFlat(long seed, double x, double y, double z, double half, FxAtlas.Sprite sprite, float mix, double tau, Part p, double share) {
+            Vec3 cam = view.camera();
+            double px = x - cam.x, py = y - cam.y, pz = z - cam.z, d = Math.sqrt(px * px + py * py + pz * pz);
+            double air = view.air(d, py);
+            if (air < Sight.THRESHOLD) return;
+            float a = (float) Math.min(1, (1 - Math.exp(-tau)) / 0.8 * air * share);
+            if (a < 0.003f) return;
+            float lit = (float) (0.94 * view.skyLight());
+            float dw = (float) (p.kd > 0 ? p.dg / p.kd : 0.5);
+            float cr = SmokePuffs.thick(p.ks, p.kd, p.kw, (float) (p.kd > 0 ? p.dr / p.kd : 0.5)) * lit,
+                    cg = SmokePuffs.thick(p.ks, p.kd, p.kw, dw) * lit,
+                    cb = SmokePuffs.thick(p.ks, p.kd, p.kw, (float) (p.kd > 0 ? p.db / p.kd : 0.5)) * lit;
+            out.puff6Flat(px, py, pz, half, half, Math.max(half * 0.1, 0.5), (seed & 1023) / 1023.0 * Math.PI, sprite, mix, 0, cr, cg, cb, a, 1);
+            quads++;
+        }
+    }
+}

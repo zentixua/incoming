@@ -299,6 +299,17 @@ public final class FarBlasts {
             return SmokePuffs.settled(sourceAge(seconds), model.topSeconds);
         }
 
+        /** Whole-cloud flipbook on land ({@link FlipbookClouds}); a burst on water keeps its spray puffs. */
+        @Override
+        public boolean flipbook(double seconds, double[] out) {
+            if (water != null) return false;
+            double t = sourceAge(seconds);
+            out[0] = y;
+            out[1] = Math.clamp(model.height(t) / Math.max(model.topZ, 1e-6), 0, 1);
+            out[2] = t;
+            return true;
+        }
+
         /** Spray — of an explosion on water. */
         @Override
         public boolean sprayClubs() {
