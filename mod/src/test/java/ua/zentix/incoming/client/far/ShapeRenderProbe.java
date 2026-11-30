@@ -32,6 +32,9 @@ class ShapeRenderProbe {
         final float dustR, dustG, dustB, matterR, matterG, matterB;
         final double born;
         final FarBlasts.StemRow stemRow = new FarBlasts.StemRow();
+        final float clodR, clodG, clodB;
+        final double curtainK;
+        final ua.zentix.incoming.client.fx.smoke.Ejecta curtain;
 
         Shot(WeaponType weapon, double born) {
             BlastSource source = BlastSource.of(weapon, false);
@@ -46,6 +49,11 @@ class ShapeRenderProbe {
             matterR = SmokeGrid.dustAlbedo(m.r);
             matterG = SmokeGrid.dustAlbedo(m.g);
             matterB = SmokeGrid.dustAlbedo(m.b);
+            clodR = SmokeGrid.dustAlbedo(GroundMaterial.DIRT.r);
+            clodG = SmokeGrid.dustAlbedo(GroundMaterial.DIRT.g);
+            clodB = SmokeGrid.dustAlbedo(GroundMaterial.DIRT.b);
+            curtain = FarBlasts.curtain(model, source);
+            curtainK = curtain == null ? 0 : m.extinction() / SmokeGrid.dustK(clodR, clodG, clodB);
         }
 
         @Override
@@ -96,6 +104,9 @@ class ShapeRenderProbe {
                 }
             });
             stemRow.flush(out, 0, 0, 0, dustR, dustG, dustB);
+            out.look(SmokeGrid.Look.SMOKE, 0);
+            // the ejecta curtain as FarBlasts.Event.emit draws it (its fill shares the frame budget with the cloud)
+            if (curtain != null && t < curtain.life) FarBlasts.curtainClubs(curtain, t, 1234, 0, 0, 0, curtainK, clodR, clodG, clodB, out);
             return true;
         }
 

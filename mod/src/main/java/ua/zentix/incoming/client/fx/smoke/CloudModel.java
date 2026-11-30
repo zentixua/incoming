@@ -129,10 +129,25 @@ public final class CloudModel {
     public static final double CAP_SHARE = 0.00253 / ((0.00253 + 0.00734) * 2.875),
             STEM_SHARE = 0.00734 / ((0.00253 + 0.00734) * 2.875), SKIRT_SHARE = 1.875 / 2.875;
     /**
-     * Stem σ in cap σh: DIRT-I fixed cameras (AD-A076337, 3 × 120 lb TNT): stem width 3 m above ground 47 m beside a cloud
-     * width of 51 m when the clouds merged, widening to 111 m against 79–117 m at 60–70 s; 0.9 is the first ratio.
+     * Stem σ in cap σh where the stem meets the cap: DIRT-I fixed cameras (AD-A076337, 3 × 120 lb TNT): stem width 3 m above
+     * ground 47 m beside a cloud width of 51 m when the three clouds merged, widening to 111 m against 79–117 m at 60–70 s;
+     * 0.9 is the first ratio. Three merged stems are as wide as the cloud, so it is the ratio under the cap.
      */
     static final double STEM_WIDTH = 0.9;
+    /**
+     * Stem σ in cap σh at its foot: a single bomb's column stands on the ground narrower than its cloud and widens upward
+     * into it (Mk-82 drop 5, life-report §3 #2, shape-report §1: visible width at 0.1 of the height over the widest row 0.60
+     * at +2 s, 0.45–0.48 at +6…+16 s); between foot and cap σ grows linearly with height, as a plume's width does
+     * (Morton, Taylor &amp; Turner 1956). With σ 0.9 all the way up (the merged DIRT-I ratio) the column was 0.84–0.99 of the
+     * cap's width at 0.15–0.4 of the height and read as one body with the cap at 500 m (shape-report round 3).
+     */
+    static final double STEM_FOOT = 0.45;
+
+    /** Stem σ at height h above the ground for cap σh {@code sh}: {@link #STEM_FOOT} at {@code h0}, {@link #STEM_WIDTH} at the cap's bottom. */
+    static double stemSigma(double sh, double h, double h0, double bottom) {
+        double f = bottom > h0 ? Math.max(0, Math.min(1, (h - h0) / (bottom - h0))) : 1;
+        return Math.max((STEM_FOOT + (STEM_WIDTH - STEM_FOOT) * f) * sh, 1);
+    }
     /**
      * Detonation soot in the stem once the cloud has cooled ({@link #handoff}): COMBIC (app. B-2.2) divides the carbon equally
      * between the buoyant cloud and the stem; Odesa FAB-500 (TNT) footage shows a black column standing on the ground through
@@ -989,11 +1004,11 @@ public final class CloudModel {
                     cz + hand * uz * q * lean, ball + hand * (sh - ball), ball + hand * (SLICE * sv - ball));
         }
         // The stem uses these very same seven cross-sections; no dust mass or terrain is needed for support.
-        double bottom = cy - 1.5 * sv + hob, ss = Math.max(STEM_WIDTH * sh, 1), h0 = Math.min(ss, 0.5 * bottom);
+        double bottom = cy - 1.5 * sv + hob, foot = Math.max(STEM_FOOT * sh, 1), h0 = Math.min(foot, 0.5 * bottom);
         double top = Math.min(bottom, h0 + stemTop(t));
         if (bottom > 2 && top > h0) for (int i = 0; i <= STEM_PIECES; i++) {
-            double h = h0 + (top - h0) * i / STEM_PIECES, lean = air.wind(h) / air.wind(cy + hob);
-            out.puff(cx * lean, h - hob, cz * lean, ss, ss);
+            double h = h0 + (top - h0) * i / STEM_PIECES, lean = air.wind(h) / air.wind(cy + hob), s = stemSigma(sh, h, h0, bottom);
+            out.puff(cx * lean, h - hob, cz * lean, s, s);
         }
         ground.bounds(t, floor, ceiling, out);
         crushed.bounds(t, floor, ceiling, out);
@@ -1029,7 +1044,8 @@ public final class CloudModel {
         double entered = stemEntered(t), stem = Math.max(0, ground.drawn(t) - ground.drawn(entered))
                 + (stemDust + stemBall * ground.underBall(t)) * DustModel.extinctionAloft(t / Math.max(height(t), 1));
         // cloud bottom above ground (airburst ground is hob below explosion point)
-        double bottom = cy - 1.5 * sv + hob, ss = Math.max(STEM_WIDTH * sh, 1), h0 = Math.min(ss, 0.5 * bottom), top = Math.min(bottom, h0 + stemTop(t));
+        double bottom = cy - 1.5 * sv + hob, ss = Math.max(STEM_WIDTH * sh, 1), h0 = Math.min(Math.max(STEM_FOOT * sh, 1), 0.5 * bottom),
+                top = Math.min(bottom, h0 + stemTop(t));
         boolean stemShown = bottom > 2 && stem > 0 && top > h0;
         // the stem's soot lies above the skirt (heights above the ground, as h0 and top): the tube's axis starts a σ over the skirt's
         // top, so its Gaussian edge stays off the street (the street haze 40 m out, HazeAtTheEyeTest)
@@ -1077,7 +1093,8 @@ public final class CloudModel {
             }
         }
         if (stemShown) {
-            // stem is a dust tube up to risen-dust top, no higher than cloud bottom (σ: STEM_WIDTH of cloud σh, DIRT-I), leaning with wind: drift at its height is
+            // stem is a dust tube up to risen-dust top, no higher than cloud bottom (σ from STEM_FOOT at the foot to STEM_WIDTH of cloud σh
+            // under the cap, stemSigma), leaning with wind: drift at its height is
             // a share of cloud drift; dust uniform by height (per segment-axis meter reduced by ratio of axis length to
             // rise). Tube segments, not separate clumps every 2σ: those made beads (F5 frames)
             // stem bottom is its σ above ground: below is wave dust layer (own clumps), while power-profile wind drift falls to
@@ -1093,7 +1110,7 @@ public final class CloudModel {
                 double lo = h - (top - h0) / STEM_PIECES, above = Math.max(0, h - Math.max(lo, sootFloor)) / Math.max((top - h0) / STEM_PIECES, 1e-9);
                 double dust = len > 0 ? perHeight * dy / len : 0, sootM = len > 0 ? sootHeight * above * dy / len : 0, fm = f - 0.5 / STEM_PIECES;
                 out.slot(SLOT_STEM + i - 1);
-                out.stem(px, py, pz, ss, sootM, dust, qx, qy, qz, ss, sootM, dust, inBall(t, 0.5 * (px + qx), 0.5 * (py + qy), 0.5 * (pz + qz),
+                out.stem(px, py, pz, stemSigma(sh, lo, h0, bottom), sootM, dust, qx, qy, qz, stemSigma(sh, h, h0, bottom), sootM, dust, inBall(t, 0.5 * (px + qx), 0.5 * (py + qy), 0.5 * (pz + qz),
                         T_AIR + (k - T_AIR) * fm * 0.5), up * fm);
                 px = qx;
                 py = qy;

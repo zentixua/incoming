@@ -335,7 +335,7 @@ paths:
   previous one. Particles are pulled by the air toward its velocity (`FxParticle`). Engine smoke comes as particles, and the
   trail has no volume either: a smoke grid cell does not resolve a thin trail. Looking along the segment, the tube is seen
   end-on: the ribbon degenerates (the perpendicular to a segment and a ray that are nearly parallel is arbitrary: a fan of
-  stripes with a straight edge, and at the nozzle the flame lights it too: a “stick” in 3.5.0). So a segment shorter than
+  stripes with a straight edge, lit by the nozzle flame: a “stick”). So a segment shorter than
   its width on screen is drawn as a disc of the cross-section with thickness along the view (`FarSprites.ribbon`, `endOn`).
   An eye inside the tube (nearer than half its width to the segment's axis) makes the ribbon (a plane through the eye: a
   gray “sheet” across the sky when an ICBM passes the camera) fade, and the tube's matter lies as a veil across the screen
@@ -368,9 +368,8 @@ paths:
   no wider than the half-chord of the smallest puff's disc, shifted by the wander across the axis (`tubeStep`: every point of
   the axis is under two discs, and shifted along the axis too, under at least one), and the wander is no further than half
   a disc (`meander`). Each puff takes its own share of the tube's opacity (the overlap at the axis is 2 · the disc of its frame
-  / the piece of the axis; at the axis it comes out 0.8–1.2 of the law 1 − e^(−τ), `PlumeContinuityTest`). Previously the edge
-  was computed from the matter of the place (a Gaussian, 0.1–0.5 of the tube's thickness: an edge at 1.2σ, a disc at 0.6–0.9σ),
-  with a step of 1.2σ and wander up to 0.5σ: a thin tube far away came out as beads (the Grad trail at dusk at 1.7 km, VXG).
+  / the piece of the axis; at the axis it comes out 0.8–1.2 of the law 1 − e^(−τ), `PlumeContinuityTest`). An edge from
+  the place's own matter (1.2σ, discs 0.6–0.9σ at a 1.2σ step) makes a thin far tube beads (Grad trail at 1.7 km, VXG).
   Puffs are only near the segment in the frame or near the eye. The budget `CLUB_BUDGET` (3000 places: each waits for the
   frame's plan, ~0.5 µs of CPU; beyond the budget their fills cannot be shown separately) is shared by the trails and the
   trails of fires, and is counted at the start of the frame (`FarFlightView.budget`). Beyond it, the places' step grows
@@ -378,9 +377,8 @@ paths:
   puff's disc leaves gaps between puffs in a pale tube). The matter of a segment at the places is the same: each stands for its
   own piece of the axis (`SmokeRaidTest.strideKeepsTheMatter`). Places are enough from the second frame of a raid
   (`placesHoldFromTheFirstFrame`). The shares of puffs and ribbons come only from the real width (`puffShare`, summing to 1) and
-  do not depend on the budget: before, the width threshold grew, and in a bench raid of 100 it was 28–41 times larger, and the
-  trails went as ribbons up to 8000 px: bright straight stripes across the frame (a RenderDoc snapshot of 25.10,
-  `SmokeRaidTest.ribbonsAreOnlyNarrowTubes`). A ribbon is drawn only where the tube is already `PUFFS_FULL`
+  never from the budget: a budget-grown width threshold sends a 100-strike raid's trails as ribbons up to 8000 px, bright
+  stripes across the frame (`SmokeRaidTest.ribbonsAreOnlyNarrowTubes`). A ribbon is drawn only where the tube is already `PUFFS_FULL`
   (`FarFlightView.ribbonPart`: for a segment with a wide end or a wide middle, the pieces up to the place where the ribbon's
   share falls to zero). The ribbon's share is linear between the vertices, and each vertex takes its own width. The vertices
   are the ends, the widest point (the width on screen w/d is quasi-concave, one greatest value, the golden section), and three
@@ -400,9 +398,8 @@ paths:
   at each nozzle (the B-2 has four trails), and the joint between segments is a shared cross-section (no gap on a bend).
   The trail's width is not Briggs's σ_y·σ_z: those are for a plume averaged over minutes of measurement, together with the
   wobble of the whole plume by large eddies, and the instantaneous trail came out too wide.
-  But the empty SAM frame for 15 s was also explained by the lack of march points: `FlightTracks.interceptors` lived only on the
-  entity, which left the draw before the march regime. Now the distant readings of `FarFlight.INTERCEPTOR` continue the same
-  UUID until the break message (`ended`); `SamTrailScreenTest` goes from the packet to the vertices and the raster alpha of the
+  Distant readings of `FarFlight.INTERCEPTOR` continue the entity's UUID until the break message (`ended`): a track living
+  only on the entity left the draw before the march regime (an empty SAM frame for 15 s); `SamTrailScreenTest` goes from the packet to the vertices and the raster alpha of the
   real textures at 15/30/60 s. The trail is laid all at once as a puff: the width is the relative dispersion of Richardson–
   Obukhov g·ε·t³/6 (ε by class, `TrailModel.dissipation`), not wider than Briggs, and the rest from Briggs is the bends of the
   axis (`TrailModel.wander`: random Fourier modes over the eddy octaves along the point's path, `TrailPoints.clearance`, not
@@ -967,8 +964,10 @@ paths:
   tore off over a slope (`dustFollowsSlopes`); over unknown terrain it hung (`fallingDustOverUnknownReliefStillFalls`).
   `dustNeverHangsOverTheVoid` — a puff over the void lasts no longer and no shorter than the law;
   `roofAndGroundAreOneLaw` — a roof on all sides and bare ground give one layer. The stem (dust of suction from the
-  ground to the cloud's base) — 6 pieces of a dust tube (`CloudModel.Blobs.tube`, `STEM_PIECES`, σ `STEM_WIDTH` 0.9 of the
-  cap's σh after DIRT-I, leans with the wind's shift with height; dust evenly by height); a contact burst's stem dust (crater
+  ground to the cloud's base) — 6 pieces of a dust tube (`CloudModel.Blobs.tube`, `STEM_PIECES`; σ `stemSigma`: `STEM_FOOT`
+  0.45 of the cap's σh at the foot (one bomb's footage), linear with height to `STEM_WIDTH` 0.9 under the cap (DIRT-I);
+  0.9 all the way read as one body with the cap;
+  leans with the wind's shift with height; dust evenly by height); a contact burst's stem dust (crater
   and under-ball share) is the fireball's trail and joins the ground to the cloud base at once; an inflow-only stem's top
   grows from the start of suction (`GroundDust.drawnFrom`) at
   the suction rate `STEM_INFLOW` × the cloud's rise and no higher than its base (`stemTop`, `stemRisesFromTheGround`,
