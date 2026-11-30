@@ -344,6 +344,12 @@ void main() {
         // with the gain a back-lit soot cap drew a white silver lining against the sky (shape-report rounds 5-6: 1303 rim
         // pixels at a 45 degree sun ahead of the camera, 9 without the gain); soot (albedo 0.31) shows almost none
         float sunHere = min(sixSun, 1.0) + max(sixSun - 1.0, 0.0) * a.a * clamp(0.5 + 0.5 * sixKeyDir.z, 0.0, 1.0);
+        if (FxToon.x > 0.5) {
+            // presentation (toon): half the baked relief, in stops around the puff's mean light (the maps are normalised to
+            // it): flat-shaded shapes in a flat-shaded world, not a photographed cloud's deep sunlit/shadowed relief
+            key = pow(key, 0.5);
+            diffuse = pow(diffuse, 0.5);
+        }
         float sky = sixKey * sunHere * key + (1.0 - sixKey) * diffuse;
         if (FxToon.x > 0.5 && FxToon.x < 1.5) {
             // presentation (toon, banded): the light in steps of FxToon.y stops, each step's edge one pixel wide
