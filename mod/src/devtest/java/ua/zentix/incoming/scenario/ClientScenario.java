@@ -2148,19 +2148,21 @@ public final class ClientScenario {
                 Minecraft.getInstance().options.renderDistance().set(Math.min(32, java.util.Arrays.stream(matterDistances).max().getAsInt() / 16 + 4));
             var server = Minecraft.getInstance().getSingleplayerServer();
             server.execute(() -> {
-                BlockPos at;
+                BlockPos at = null;
                 if (matterRaid > 0) {
-                    // a town: the nearest village (alt-toon raid view: strikes spread over houses and trees)
-                    BlockPos v = server.overworld().findNearestMapStructure(net.minecraft.tags.StructureTags.VILLAGE, BlockPos.ZERO, 100, false);
-                    at = v == null ? BlockPos.ZERO : v;
-                    matterVillage = at;
-                    Incoming.LOG.info("SCENARIO matter raid village at {} {}", at.getX(), at.getZ());
-                } else {
+                    // a town: the nearest village (alt-toon raid view: strikes spread over houses and trees), else the open plains
+                    at = server.overworld().findNearestMapStructure(net.minecraft.tags.StructureTags.VILLAGE, BlockPos.ZERO, 100, false);
+                    Incoming.LOG.info("SCENARIO matter raid village {}", at);
+                }
+                if (at != null) matterVillage = at;
+                else {
                     var found = server.overworld().findClosestBiome3d(b -> b.is(net.minecraft.world.level.biome.Biomes.PLAINS),
                             BlockPos.ZERO.atY(64), 6400, 32, 64);
                     at = found == null ? BlockPos.ZERO : found.getFirst();
+                    if (matterRaid > 0) matterVillage = at;
                 }
-                Minecraft.getInstance().execute(() -> cmd(String.format(java.util.Locale.ROOT, "tp @s %d 170 %d 0 40", at.getX(), at.getZ())));
+                final BlockPos atF = at;
+                Minecraft.getInstance().execute(() -> cmd(String.format(java.util.Locale.ROOT, "tp @s %d 170 %d 0 40", atF.getX(), atF.getZ())));
             });
         });
         at(240, () -> {
