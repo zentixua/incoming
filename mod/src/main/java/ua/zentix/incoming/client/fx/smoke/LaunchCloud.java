@@ -353,11 +353,11 @@ public final class LaunchCloud implements SmokeGrid.Source {
         return DustModel.K_MIX * shape[7] / (2 * Math.PI * sa * shape[6]);
     }
 
-    /** Age at which {@code tau} falls below {@link CloudModel#SEEN}, no later than {@link CloudModel#LIFE_MAX}. */
-    private static double seen(java.util.function.DoubleUnaryOperator tau) {
-        double lo = 0, hi = CloudModel.LIFE_MAX;
+    /** Age at which {@code tau} (falling with age) drops below {@link CloudModel#SEEN}, searched up to {@code hi}, s. */
+    private static double seen(java.util.function.DoubleUnaryOperator tau, double hi) {
+        double lo = 0;
         if (tau.applyAsDouble(hi) >= CloudModel.SEEN) return hi;
-        for (int i = 0; i < 40; i++) {
+        for (int i = 0; i < 30; i++) {
             double mid = 0.5 * (lo + hi);
             if (tau.applyAsDouble(mid) >= CloudModel.SEEN) lo = mid;
             else hi = mid;
@@ -379,23 +379,26 @@ public final class LaunchCloud implements SmokeGrid.Source {
         return lofted + products > 0 ? lofted / (lofted + products) : 0;
     }
 
-    /** Visible lives of the cloud and its ground dust: the strike law's end a·W^⅓ where the own threshold lasts longer (class doc). */
+    /**
+     * Visible lives of the cloud and its ground dust: the strike law's end a·W^⅓ where the matter is still seen there (class doc),
+     * else the age its own depth falls below the threshold. The depth falls with age, so one evaluation at the end decides; a
+     * search of the threshold over the whole {@link CloudModel#LIFE_MAX} at every rebuild doubled to tripled a salvo's tick
+     * cost (LaunchCostProbe: 0.18–0.29 ms against 0.03–0.07 ms a tick).
+     */
     private void lives() {
         double a = CloudModel.LIFE_AIR + (CloudModel.LIFE_SOIL - CloudModel.LIFE_AIR) * Math.min(1, loftedShare() / CloudModel.LOFT_FULL);
-        double law = a * Math.cbrt(tntEquivalent());
-        cloudLife = seen(this::tau);
+        double law = Math.min(a * Math.cbrt(tntEquivalent()), CloudModel.LIFE_MAX), atEnd = tau(law);
         end = Double.POSITIVE_INFINITY;
-        if (law < cloudLife) {
-            depth = Math.log(tau(law) / CloudModel.SEEN);
+        if (atEnd >= CloudModel.SEEN) {
+            depth = Math.log(atEnd / CloudModel.SEEN);
             end = cloudLife = law;
-        }
-        groundLife = dust > 0 ? seen(this::groundTau) : 0;
+        } else cloudLife = seen(this::tau, law);
+        double low = CloudModel.SKIRT_LIFE * law, g = dust > 0 ? groundTau(low) : 0;
         groundEnd = Double.POSITIVE_INFINITY;
-        double low = CloudModel.SKIRT_LIFE * law, g = groundLife > 0 ? groundTau(low) : 0;
-        if (low < groundLife && g > CloudModel.SEEN) {
+        if (g >= CloudModel.SEEN) {
             groundDepth = Math.log(g / CloudModel.SEEN);
             groundEnd = groundLife = low;
-        }
+        } else groundLife = dust > 0 ? seen(this::groundTau, low) : 0;
         life = Math.max(cloudLife, groundLife);
     }
 
