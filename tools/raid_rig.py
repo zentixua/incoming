@@ -219,14 +219,36 @@ def merged(root, jar):
 
 # ------------------------------------------------------------------ steps
 
-def client(d, scenario, jar, seconds, props, size="1600x900"):
+def client(d, scenario, jar, seconds, props, size="1600x900", done=None):
     cmd = [sys.executable, os.path.join(TOOLS, "prod_client.py")] + ([scenario] if scenario else []) + [
         "--no-copy", "--dir", d, "--incoming-jar", jar, "--size", size, "--seconds", str(seconds)]
     if scenario:
         cmd += ["--world", "world"]
     for k, v in props.items():
         cmd += ["--prop", f"{k}={v}"]
-    return subprocess.run(cmd, env=java_env()).returncode
+    if done is None:
+        return subprocess.run(cmd, env=java_env()).returncode
+    # the export client can hang for good in the replay server's "Saving worlds" after its work is done: once the log says
+    # so, give it a minute to exit, then stop it (prod_client.py stops its whole process group on TERM)
+    log_file = os.path.join(d, "logs", "latest.log")
+    start = time.time()
+    proc = subprocess.Popen(cmd, env=java_env())
+    seen = None
+    while proc.poll() is None:
+        time.sleep(5)
+        if seen is None and os.path.exists(log_file) and os.path.getmtime(log_file) >= start:
+            with open(log_file, errors="replace") as f:
+                if done in f.read():
+                    seen = time.time()
+        if seen is not None and time.time() - seen > 60:
+            log("export finished but the client did not exit: stopping it")
+            proc.terminate()
+            try:
+                proc.wait(60)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+            return 0
+    return proc.returncode
 
 
 def set_flashback(d, record):
@@ -345,7 +367,7 @@ def inside_run(a):
     set_flashback(d, False)
     log("export")
     t2 = time.time()
-    rc = client(d, None, jar, 2400, {"replayscan.film": plan_file, **dict(p.split("=", 1) for p in a.prop)})
+    rc = client(d, None, jar, 2400, {"replayscan.film": plan_file, **dict(p.split("=", 1) for p in a.prop)}, done="Film: done,")
     film_s = time.time() - t2
     shutil.copy2(os.path.join(d, "logs", "latest.log"), os.path.join(out, "film.log"))
     for f in glob.glob(os.path.join(d, "mods", "replayscan-*.jar")):
