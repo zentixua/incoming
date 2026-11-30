@@ -123,12 +123,12 @@ public final class SmokePuffs {
      * Puff count from which {@link #merge} finds candidates through a ground-plane cell index: the pairwise scan costs
      * n² pair tests per pass, and a pass repeats after every absorb. Scanned pairwise, breach dust ({@code BlastDust}: up
      * to 256 streaks of up to {@link #SEGMENT_CLUBS} billows, one source) as a 1 Mt wave crosses a city viewer costs the render thread 85–265 ms a
-     * second in {@code Draw.seal} (Zearth Silo, viewer at 3 km, passage-city run 25.11). Below it the scan is cheaper: a strike
-     * cloud holds 100–150 puffs (wave layer and skirt clumps, cap, stem row, curtain), and at 64 every strike took the index, whose
-     * map build cost the 100-strike raid's client thread 2.4 ms a frame of merging against the scan's 1.5 (shape-report §R6.6,
-     * PairCpuProbe; bench1: FxLayer render-thread CPU +2.0–2.3 ms against main).
+     * second in {@code Draw.seal} (Zearth Silo, viewer at 3 km, passage-city run 25.11). A steady strike cloud holds 100–150 puffs
+     * (wave layer and skirt clumps, cap, stem row, curtain): scanned, the 100-strike raid's client thread merged in 1.5 ms a frame
+     * against the index's 2.4 (PairCpuProbe). A landing cloud holds about 250 (young skirt and curtain): scanned, 100 strikes
+     * landing at once cost the client thread 2464 ms over the first 5 s against the index's 1693 (LandingProbe, shape-report §R7); 128 lies between the two.
      */
-    static final int INDEX_FROM = 256;
+    static final int INDEX_FROM = 128;
 
     /**
      * The pairwise merge: for each puff in order, later puffs in order are absorbed while close; after an absorb the pass
@@ -2008,7 +2008,12 @@ public final class SmokePuffs {
             double previousFill = shareReady ? drawn(lastShare) : 0;
             double target = shareReady && previousFill > budget ? Math.max(floor, HYSTERESIS * budget) : budget;
             double s = 1;
-            if (planned(1) > target) {
+            // the previous share's fill inside the hysteresis band keeps that share (the rule below: a larger share only fills more):
+            // the search's 16 planned() passes over every item are skipped. At a mature 100-strike raid's 13.8 of 16 screens the
+            // plan thread ran them every frame, 2.5 times main's plan time (shape-report §R7)
+            boolean kept = shareReady && previousFill <= budget && previousFill >= HYSTERESIS * budget;
+            if (kept) s = lastShare;
+            else if (planned(1) > target) {
                 double lo = 0, hi = 1;
                 for (int it = 0; it < 16; it++) {
                     double mid = 0.5 * (lo + hi);
