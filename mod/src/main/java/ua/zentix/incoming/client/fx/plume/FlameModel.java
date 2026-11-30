@@ -163,7 +163,7 @@ public final class FlameModel {
 
         /** Side-view sheath luminance at x (white wall at noon — 1). */
         double luminance(double x) {
-            return emissivity(x) * BlackBody.luminance(temperature(x));
+            return emissivity(x) * Planck.luminance(temperature(x));
         }
 
         /**
@@ -182,7 +182,7 @@ public final class FlameModel {
             double[] l = new double[4];
             for (int i = 0; i < n; i++) {
                 double x = a + (i + 0.5) * dx, s = side(x, w) * dx, e = emissivity(x);
-                BlackBody.light(temperature(x), l);
+                Planck.light(temperature(x), l);
                 flux += e * l[3] * s;
                 area += s;
                 for (int k = 0; k < 3; k++) rgb[k] += e * l[k] * s;
@@ -225,6 +225,55 @@ public final class FlameModel {
                 colors[i] = color(temperature(x[i]));
             }
             return new Flame.Sheath(x, lum, colors);
+        }
+    }
+
+    /**
+     * Black-body light ({@link BlackBody#light}) every kelvin, linearly interpolated, for the sheath means and integrals of
+     * {@link Jet}: a plume is several hundred black-body spectra, and an ICBM climbing through the 50 m altitude steps
+     * needs a new plume several times a second. Within a kelvin the light changes by under 5 % from the Draper point up, so
+     * interpolation differs from the spectrum by under 10⁻³ (colder gas is far below visibility): no change on screen.
+     * Filled in blocks of {@link #BLOCK} kelvin on first use (published whole through the array), exact beyond {@link #MAX}.
+     */
+    static final class Planck {
+        static final int BLOCK = 64, MAX = 8192;
+        private static final java.util.concurrent.atomic.AtomicReferenceArray<double[]> BLOCKS = new java.util.concurrent.atomic.AtomicReferenceArray<>(MAX / BLOCK + 1);
+
+        private Planck() {}
+
+        /** Linear r, g, b and luminance at kelvin into out (4 numbers), as {@link BlackBody#light}. */
+        static void light(double kelvin, double[] out) {
+            if (!(kelvin >= 0 && kelvin < MAX)) {
+                BlackBody.light(kelvin, out);
+                return;
+            }
+            int k = (int) kelvin;
+            double f = kelvin - k;
+            double[] a = block(k / BLOCK), b = block((k + 1) / BLOCK);
+            int i = k % BLOCK * 4, j = (k + 1) % BLOCK * 4;
+            for (int c = 0; c < 4; c++) out[c] = a[i + c] + (b[j + c] - a[i + c]) * f;
+        }
+
+        /** Luminance at kelvin, as {@link BlackBody#luminance}. */
+        static double luminance(double kelvin) {
+            if (!(kelvin >= 0 && kelvin < MAX)) return BlackBody.luminance(kelvin);
+            int k = (int) kelvin;
+            double f = kelvin - k;
+            double a = block(k / BLOCK)[k % BLOCK * 4 + 3], b = block((k + 1) / BLOCK)[(k + 1) % BLOCK * 4 + 3];
+            return a + (b - a) * f;
+        }
+
+        private static double[] block(int n) {
+            double[] b = BLOCKS.get(n);
+            if (b != null) return b;
+            b = new double[BLOCK * 4];
+            double[] l = new double[4];
+            for (int i = 0; i < BLOCK; i++) {
+                BlackBody.light(n * BLOCK + i, l);
+                System.arraycopy(l, 0, b, i * 4, 4);
+            }
+            BLOCKS.compareAndSet(n, null, b);
+            return BLOCKS.get(n);
         }
     }
 
