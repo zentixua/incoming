@@ -811,7 +811,10 @@ public final class SmokePuffs {
      */
     static void flush() {
         Planner p = planner;
+        SmokeSwitches sw = SmokeSwitches.frame();
         if (p == null) {
+            fill.sw = sw;
+            fill.counts.clear();
             fill.flush();
             report(fill, fill);
             return;
@@ -845,6 +848,9 @@ public final class SmokePuffs {
             return;
         }
         if (lastView != null && lastOut != null) shown.replay(lastView, lastOut, VEIL);
+        SmokeFlickLog log = SmokeFlickLog.active();
+        if (log != null) log.frame(collected, shown.trimmed, lastPlanNanos);
+        collected = false;
         if (!ready) {
             fill.forget();
             fill.veilClear();
@@ -866,6 +872,7 @@ public final class SmokePuffs {
         if (made != null && made.complete) {
             planned = shown;
             shown = made;
+            collected = true;
             report(job, VEIL);
             lastPlanNanos = made.nanos;
         }
@@ -881,6 +888,8 @@ public final class SmokePuffs {
         fill.shareReady = job.shareReady;
         fill.adoptOcclusion(job);
         fill.adoptLinks(job);
+        fill.sw = SmokeSwitches.current();
+        fill.counts.clear();
         fill.seal(planned);
         Draw idle = job;
         job = fill;
@@ -904,6 +913,10 @@ public final class SmokePuffs {
     private static double lastFill, lastShare = 1, lastFloor, lastRaw, lastPlaceMatter;
     private static int lastLevel, lastVeils, lastItems, lastBlobs, lastPlaces, lastRefused, lastReused;
     private static long lastPlanNanos;
+    /** Whether this frame drew a newly completed plan ({@link SmokeFlickLog}). */
+    private static boolean collected;
+    /** The counts of the last reported plan ({@link SmokeFlickLog}). */
+    static final PlanCounts LAST_COUNTS = new PlanCounts();
 
     /** Time of the last completed plan on the planner's thread, ms; 0 — planned inline. */
     static double lastPlanMillis() {
@@ -923,6 +936,7 @@ public final class SmokePuffs {
         lastReused = d.lastReused;
         lastPlaceMatter = d.lastPlaceMatter;
         lastVeils = veil.lastVeils;
+        LAST_COUNTS.copy(d.counts);
     }
 
     /**
@@ -1260,7 +1274,7 @@ public final class SmokePuffs {
          */
         boolean trim(FarView view, double budget) {
             trimmed = 0;
-            if (!anchored) return true;
+            if (!anchored || SmokeSwitches.current().fit()) return true;
             Vec3 eye = view.camera();
             org.joml.Vector3f f = view.forward();
             if (eye.x == ex && eye.y == ey && eye.z == ez && f.x == fx && f.y == fy && f.z == fz && view.pixel() == pixel && view.edge() == edge)
@@ -1317,8 +1331,18 @@ public final class SmokePuffs {
                     && dx * dx + dy * dy + dz * dz <= STEP * STEP;
         }
 
+        /** Look identity of each call ({@link Out#identity} before it; 0: none), handed on at replay. */
+        private long[] ids = new long[64];
+        private long pendingId;
+
+        @Override
+        public void identity(long key, long seed, int id, int child) {
+            pendingId = key;
+        }
+
         private int next(FxAtlas.Sprite sprite) {
             if (count == sprites.length) {
+                ids = java.util.Arrays.copyOf(ids, 2 * count);
                 sprites = java.util.Arrays.copyOf(sprites, 2 * count);
                 calls = java.util.Arrays.copyOf(calls, 2 * count * STRIDE);
                 fills = new double[2 * count];
@@ -1326,6 +1350,8 @@ public final class SmokePuffs {
                 left = new boolean[2 * count];
             }
             sprites[count] = sprite;
+            ids[count] = pendingId;
+            pendingId = 0;
             calls[count * STRIDE + 19] = rank;
             return count++ * STRIDE;
         }
@@ -1447,15 +1473,22 @@ public final class SmokePuffs {
             Vec3 cam = view.camera();
             double ox = ex - cam.x, oy = ey - cam.y, oz = ez - cam.z;
             double[] c = calls;
+            boolean still = SmokeSwitches.current().light();
+            SmokeFlickLog log = SmokeFlickLog.active();
+            if (log != null) log.begin(view);
             for (int k = 0; k < count; k++) {
                 if (trimmed > 0 && left[k]) continue;
                 int o = k * STRIDE;
                 int kind = (int) c[o];
+                if (kind != RIBBON && ids[k] != 0) out.identity(ids[k], 0, 0, 0);
+                float shade = still ? 1 : (float) c[o + 7], sun = still ? 1 : (float) c[o + 14];
+                if (log != null && kind != RIBBON) log.quad(ids[k], c[o + 1] + ox, c[o + 2] + oy, c[o + 3] + oz, Math.max(c[o + 4], c[o + 5]), (float) c[o + 11],
+                        shade, sun);
                 if (kind == PUFF) out.puff6(c[o + 1] + ox, c[o + 2] + oy, c[o + 3] + oz, c[o + 4], c[o + 5], sprites[k], (float) c[o + 6],
-                        (float) c[o + 7], (float) c[o + 8], (float) c[o + 9], (float) c[o + 10], (float) c[o + 11], (float) c[o + 14], (float) c[o + 15]);
+                        shade, (float) c[o + 8], (float) c[o + 9], (float) c[o + 10], (float) c[o + 11], sun, (float) c[o + 15]);
                 else if (kind == FLAT) out.puff6Flat(c[o + 1] + ox, c[o + 2] + oy, c[o + 3] + oz, c[o + 4], c[o + 5], c[o + 12], c[o + 13],
-                        sprites[k], (float) c[o + 6], (float) c[o + 7], (float) c[o + 8], (float) c[o + 9], (float) c[o + 10], (float) c[o + 11],
-                        (float) c[o + 14], (float) c[o + 15]);
+                        sprites[k], (float) c[o + 6], shade, (float) c[o + 8], (float) c[o + 9], (float) c[o + 10], (float) c[o + 11],
+                        sun, (float) c[o + 15]);
                 else {
                     joint[0] = (float) c[o + 16];
                     joint[1] = (float) c[o + 17];
@@ -1772,6 +1805,11 @@ public final class SmokePuffs {
          * Gaussians; cluster squares.
          */
         double lastFill, lastFloor, lastRaw, lastShare = 1;
+        /** Diagnostic switches of this plan ({@link SmokeSwitches}) and its discrete-step counts ({@link SmokeFlickLog}). */
+        SmokeSwitches sw = SmokeSwitches.NONE;
+        final PlanCounts counts = new PlanCounts();
+        /** Entries concealed whole in the last plan and this one, by identity (counts only). */
+        private Links concealHistory = new Links(), concealNow = new Links();
         int level, lastVeils, lastItems, lastBlobs, lastPlaces, lastRefused, refused, lastReused;
         double lastPlaceMatter, placeMatter;
         /**
@@ -1984,7 +2022,8 @@ public final class SmokePuffs {
         void flush() {
             plan();
             double budget = SmokePuffs.budget;
-            if (lastRaw > budget) conceal(budget);
+            if (lastRaw > budget && !sw.conceal()) conceal(budget);
+            else concealHistory.clear();
             int was = level;
             level = 0;
             double dt = now - linkSeconds;
@@ -1992,7 +2031,7 @@ public final class SmokePuffs {
             // the past frame's level is kept also when the floor is a bit under the budget (down to {@link #HYSTERESIS}
             // of it): otherwise at the budget boundary, from frame to frame, merging went on and off, and the clusters
             // flickered
-            if (floor > budget || was > 0 && floor > HYSTERESIS * budget) {
+            if (!sw.merge() && (floor > budget || was > 0 && floor > HYSTERESIS * budget)) {
                 // the past frame's level is kept while the floor does not fall noticeably below the budget: otherwise
                 // at the budget boundary merged puffs would separate and reconverge frame by frame
                 java.util.Arrays.fill(fading, false);
@@ -2007,7 +2046,7 @@ public final class SmokePuffs {
             keepLinks();
             // The last 15% of the budget fades before overflow; otherwise crossing the boundary
             // would enable or remove the entire veil of these entries at once.
-            if (floor > FIT_FADE * budget) fit(budget);
+            if (floor > FIT_FADE * budget && !sw.fit()) fit(budget);
             else fitWere.clear();
             // Detail stays between two fill thresholds. Turning within the remaining capacity does not rebuild
             // clusters; after overflow, leave headroom to the next threshold. The limit is still checked against actual
@@ -2019,7 +2058,8 @@ public final class SmokePuffs {
             // the search's 16 planned() passes over every item are skipped. At a mature 100-strike raid's 13.8 of 16 screens the
             // plan thread ran them every frame, 2.5 times main's plan time (shape-report §R7)
             boolean kept = shareReady && previousFill <= budget && previousFill >= HYSTERESIS * budget;
-            if (kept) s = lastShare;
+            if (sw.share()) s = 1;
+            else if (kept) s = lastShare;
             else if (planned(1) > target) {
                 double lo = 0, hi = 1;
                 for (int it = 0; it < 16; it++) {
@@ -2031,8 +2071,8 @@ public final class SmokePuffs {
             }
             // estimate — by the cluster's edge; real squares (their size and spot scatter) — check: above the budget —
             // the share smaller
-            for (int it = 0; it < 24 && s > 0 && drawn(s) > target; it++) s = it < 23 ? 0.8 * s : 0;
-            if (shareReady && previousFill <= budget && (s <= lastShare || drawn(s) > HYSTERESIS * budget)) s = lastShare;
+            for (int it = 0; !sw.share() && it < 24 && s > 0 && drawn(s) > target; it++) s = it < 23 ? 0.8 * s : 0;
+            if (!sw.share() && shareReady && previousFill <= budget && (s <= lastShare || drawn(s) > HYSTERESIS * budget)) s = lastShare;
             planning = false;
             share = s;
             for (int i = 0; i < holding; i++) if (!merged[i]) held(i);
@@ -2445,6 +2485,19 @@ public final class SmokePuffs {
          * the eye are not discarded. Cost is covered angular cells times a bounded number of plan entries.
          */
         private void conceal(double budget) {
+            concealNow.clear();
+            try {
+                concealBody(budget);
+            } finally {
+                // whole-concealed entries that came back: last plan's minus those still concealed
+                counts.concealChanged += concealHistory.size() - (counts.concealHidden - counts.concealChanged);
+                Links t = concealHistory;
+                concealHistory = concealNow;
+                concealNow = t;
+            }
+        }
+
+        private void concealBody(double budget) {
             configureOcclusion();
             java.util.Arrays.fill(occlusionNodes, 0, words(6 * occlusionFace), 0);
             // Occlusion is unnecessary with spare budget; beyond the limit it ramps in smoothly instead of switching
@@ -2480,6 +2533,10 @@ public final class SmokePuffs {
                     hidden = strength * smoothstep(2, 3, least);
                 }
                 if (hidden >= 1) {
+                    counts.concealHidden++;
+                    long cid = planOwner[e] >= 0 ? rowId(planOwner[e]) : ~placeSeed[~planOwner[e]];
+                    concealNow.put(cid, 1);
+                    if (!concealHistory.has(cid)) counts.concealChanged++;
                     drop(e);
                     int owner = planOwner[e];
                     if (owner >= 0) merged[owner] = true;
@@ -2643,7 +2700,15 @@ public final class SmokePuffs {
                 int kind = prev < 1 ? target < 1 ? 0 : 1 : target < 1 ? 2 : 3;
                 if (kind != pass) continue;
                 double v = Math.clamp(target, prev - step, prev + step);
-                if (v < 1 && sum + planCover0[e] > budget) v = 1;
+                boolean room = !(v < 1 && sum + planCover0[e] > budget);
+                if (pass == 1) {
+                    if (room) counts.fitOut++;
+                    else counts.fitForced++;
+                } else if (pass == 2) {
+                    if (room) counts.fitIn++;
+                    else counts.fitWaiting++;
+                }
+                if (!room) v = 1;
                 if (v < 1) sum += planCover0[e];
                 planVeil[e] = v;
                 if (id != 0) now.put(id, Double.doubleToRawLongBits(v));
@@ -2761,7 +2826,10 @@ public final class SmokePuffs {
             for (int i = 0; i < holding; i++) {
                 if (closed[i] || !was.has(identity[i])) continue;
                 int r = rows.get(was.get(identity[i]));
-                if (r < 0 || r == i || closed[r] || was.has(identity[r]) || kinds[r] != kinds[i]) continue;
+                if (r < 0 || r == i || closed[r] || was.has(identity[r]) || kinds[r] != kinds[i]) {
+                    counts.snapped++;
+                    continue;
+                }
                 if (near(5 * r, 5 * i, hold)) {
                     want[i] = r;
                     kept[r] = true;
@@ -2793,6 +2861,9 @@ public final class SmokePuffs {
                 if (r == i) continue;
                 double w0 = was.has(identity[i]) && was.get(identity[i]) == identity[r] ? Double.longBitsToDouble(wasWeight.get(identity[i])) : 0;
                 double u = busy[i] ? w0 - step : Math.min(1, w0 + step);
+                if (busy[i]) counts.leaving++;
+                else if (w0 <= 0) counts.made++;
+                if (u >= 1 && w0 < 1) counts.completed++;
                 if (!(u > 0)) continue;
                 link(identity[i], identity[r], u, level);
                 double w = moved(u);
@@ -2845,7 +2916,10 @@ public final class SmokePuffs {
                 if (closed[p] || !was.has(identity[p])) continue;
                 int r = rows.get(was.get(identity[p]));
                 if (r < 0 || r == p || closed[r] || was.has(identity[r]) || places[r * PLACE_FIELDS + P_MATERIAL] != places[p * PLACE_FIELDS + P_MATERIAL]
-                        || !groups.disjoint(r, p)) continue;
+                        || !groups.disjoint(r, p)) {
+                    counts.snapped++;
+                    continue;
+                }
                 if (near(5 * r, 5 * p, hold)) {
                     want[p] = r;
                     kept[r] = true;
@@ -2880,6 +2954,9 @@ public final class SmokePuffs {
                 if (r == p) continue;
                 double w0 = was.has(identity[p]) && was.get(identity[p]) == identity[r] ? Double.longBitsToDouble(wasWeight.get(identity[p])) : 0;
                 double u = busy[p] ? w0 - step : Math.min(1, w0 + step);
+                if (busy[p]) counts.leaving++;
+                else if (w0 <= 0) counts.made++;
+                if (u >= 1 && w0 < 1) counts.completed++;
                 if (!(u > 0)) continue;
                 link(identity[p], identity[r], u, level);
                 double w = moved(u);
@@ -4641,6 +4718,33 @@ public final class SmokePuffs {
         }
     }
 
+    /** Discrete steps of one plan (diagnostics, {@link SmokeFlickLog}): merges, the fit's cut, concealment. */
+    static final class PlanCounts {
+        /** Members newly joining, fading out of their puff, snapped (their puff gone), fully merged this plan. */
+        int made, leaving, snapped, completed;
+        /** Fit entries fading in, waiting for room, fading out, cut at once. */
+        int fitIn, fitWaiting, fitOut, fitForced;
+        /** Entries concealed whole, and how many changed state since the last plan. */
+        int concealHidden, concealChanged;
+
+        void clear() {
+            made = leaving = snapped = completed = fitIn = fitWaiting = fitOut = fitForced = concealHidden = concealChanged = 0;
+        }
+
+        void copy(PlanCounts o) {
+            made = o.made;
+            leaving = o.leaving;
+            snapped = o.snapped;
+            completed = o.completed;
+            fitIn = o.fitIn;
+            fitWaiting = o.fitWaiting;
+            fitOut = o.fitOut;
+            fitForced = o.fitForced;
+            concealHidden = o.concealHidden;
+            concealChanged = o.concealChanged;
+        }
+    }
+
     /** Key → key, by open addressing (merges of a plan, {@code Draw.mergeLevel}). */
     static final class Links {
         private long[] keys = new long[1024], values = new long[1024];
@@ -4659,6 +4763,10 @@ public final class SmokePuffs {
                 if (!used[i]) return false;
                 if (keys[i] == key) return true;
             }
+        }
+
+        int size() {
+            return size;
         }
 
         long get(long key) {

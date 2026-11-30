@@ -248,8 +248,12 @@ class MatureRaidJitterTest {
         Assumptions.assumeTrue(SmokeJitterTest.env("INCOMING_FLICKER") != null);
         String d = SmokeJitterTest.env("INCOMING_FLICKER_D"), f = SmokeJitterTest.env("INCOMING_FLICKER_FRAMES"), n = SmokeJitterTest.env("INCOMING_FLICKER_N");
         boolean along = SmokeJitterTest.env("INCOMING_FLICKER_ALONG") != null;
+        // the rig's switches (SmokeSwitches), e.g. INCOMING_FLICKER_OFF=fit
+        String off = SmokeJitterTest.env("INCOMING_FLICKER_OFF");
+        if (off != null) System.setProperty(SmokeSwitches.PROPERTY, off);
         Run r = run(n == null ? 150 : Integer.parseInt(n), d == null ? 150 : Double.parseDouble(d), along ? 3 / Math.sqrt(10) : 0, along ? 1 / Math.sqrt(10) : 1,
                 f == null ? 120 : Integer.parseInt(f), SmokeJitterTest.env("INCOMING_FLICKER_RENDER") != null, true);
+        System.clearProperty(SmokeSwitches.PROPERTY);
         System.out.print(r.log());
         System.out.println("FLICKER " + r.describe());
     }
