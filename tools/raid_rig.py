@@ -44,7 +44,8 @@ TOOLS = os.path.dirname(os.path.abspath(__file__))
 # `center`; `street`: the recording player and the street camera, a street (heightmap: open along the view, buildings
 # on both sides; with leaves, so no tree fills the view; at the town's floor height, not an arcade roof) 120-200 m from
 # the centre, looking at it along open ground, chosen from frames of five candidates, so the strikes are inside the
-# player's loaded chunks; `bearings`: launch directions
+# player's loaded chunks; volcano: on the beach 6 m up (street_y), clear of the palm crowns whose burning leaves filled
+# the frame from beside the first spot; `bearings`: launch directions
 # (degrees from south toward east) keeping launch points inside the map (x -3072..5120, z -4608..3072); `views`: fixed
 # cameras, eye (x, height above the ground under it, z) and aim point, found in the replay (`rise`).
 TOWNS = {
@@ -56,7 +57,7 @@ TOWNS = {
                      "angle-2": ((2450, 50, 560), (3070, 95, 520), 60),
                      "angle-3": ((3600, 70, 1000), (3070, 95, 480), 60)}},
     # town north-east of the volcano in the south-west (cone x -1504..-1312, z 704..900, peak y 193), about 360 m across
-    "volcano": {"center": (-1050, 450), "r": 180, "ground": 70, "street": (-1108, 586), "street_y": 73, "street_aim": (-1050, 95, 450),
+    "volcano": {"center": (-1050, 450), "r": 180, "ground": 70, "street": (-1114, 600), "street_y": 70, "street_aim": (-1050, 95, 450),
                 "bearings": (120, 170), "views": {
                     # east, side-lit, the volcano left behind the town
                     "angle-1": ((-500, 50, 520), (-1100, 90, 560), 60),
