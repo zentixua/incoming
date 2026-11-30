@@ -8,7 +8,10 @@ import ua.zentix.incoming.client.nuclear.MushroomField;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Screen tile lists of the hero volumes: nearest first, and a box reaching behind the eye lists only what its front part covers. */
+/**
+ * Screen tile lists of the hero volumes: nearest first, a box reaching behind the eye lists only what its front part covers,
+ * and a cloud's column and ground disc list only the tiles each covers.
+ */
 class HeroTilesTest {
     private static final int BASE = MushroomField.HERO_ROW * MushroomField.WIDTH * 4,
             LISTS = (MushroomField.HERO_ROW + MushroomField.HERO_ROWS) * MushroomField.WIDTH * 4;
@@ -18,6 +21,8 @@ class HeroTilesTest {
         table[at + 7 * 4 + 3] = 1;
         table[at + 40] = x0; table[at + 41] = y0; table[at + 42] = z0;
         table[at + 44] = x1; table[at + 45] = y1; table[at + 46] = z1;
+        // one column filling the box, no low parts
+        table[at + 60] = (x0 + x1) / 2; table[at + 61] = y0; table[at + 62] = (z0 + z1) / 2; table[at + 63] = Math.max(x1 - x0, z1 - z0) / 2;
     }
 
     private static int listed(float[] table) {
@@ -48,5 +53,25 @@ class HeroTilesTest {
         assertEquals(2, table[LISTS + centre], 0, "inside box first");
         assertEquals(1, table[LISTS + centre + 1], 0, "far box second");
         assertEquals(2, table[LISTS], 0, "corner tile lists the box around the eye (cloud 1, id 2)");
+    }
+
+    @Test
+    void columnAndGroundDiscBinApart() {
+        Matrix4f vp = new Matrix4f().perspective((float) Math.toRadians(70), 16 / 9f, 0.05f, 4000f).lookAt(0, 20, 0, 0, 20, -1, 0, 1, 0);
+        float[] table = new float[MushroomField.WIDTH * MushroomField.ROWS * 4];
+        // 400 m ahead, ground 20 m below the eye: a 30 m-wide column to 120 m and a 140 m ground disc 3 m high
+        cloud(table, 0, -70, 0, -470, 70, 120, -330);
+        int at = BASE;
+        table[at + 60] = 0; table[at + 61] = 3; table[at + 62] = -400; table[at + 63] = 15;
+        HeroTiles.bin(table, 1, vp);
+        int n = listed(table);
+        // the union box's rect: every tile from the disc's width up to the column's top
+        float[] one = new float[table.length];
+        cloud(one, 0, -70, 0, -470, 70, 120, -330);
+        HeroTiles.bin(one, 1, vp);
+        int union = listed(one);
+        assertTrue(n > 0 && n < 0.6 * union, "tiles " + n + " of the union's " + union);
+        // the column's tiles over the screen's centre line list the cloud once
+        for (int i = 0; i < HeroTiles.TILES_X * HeroTiles.TILES_Y; i++) assertTrue(table[LISTS + i * HeroTiles.LIST + 1] == 0, "tile " + i + " twice");
     }
 }

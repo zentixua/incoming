@@ -80,10 +80,14 @@ paths:
 - fullvol (`FarBlasts.FULLVOL`, default; `-Dincoming.smoke.fullvol=false` the puffs with young heroes): every land blast cloud
   is the hero volume for its whole life, with the wave-lifted ground dust as a fourth part, up to `VOL_MAX` 256 by screen size;
   its cap/stem/skirt/ground puffs are not emitted while its slot is whole (curtain, condensation, water, fire smoke stay puffs).
-  A shape rebuild (`HeroShape.write`: the model's whole emission) costs 0.1–0.3 ms, so shapes are cached per cloud, rebuilt
-  every 4 % of their age (most overdue first, `volPlan`, ~1 ms a frame) and moved on by their last rate at most 3 intervals,
-  never by the span between rebuilds. Screen tiles (`HeroTiles`, 32 × 18, 64 nearest per tile) feed the ray: the tile's
-  clouds front to back, each with its own air, stopping when opaque; steps shared per pixel (4 × the rung's ray steps). Skirt
+  A shape rebuild (`HeroShape.write`: the model's whole emission) costs 0.1–0.3 ms, so shapes are cached per cloud
+  (`ShapeTrack`), rebuilt every 4 % of their age (most overdue first, `volPlan`, ~1 ms a frame): a rebuild starts from the
+  drawn shape toward the model's one interval ahead, never snaps (snapping an extrapolated shape popped every edge), and a
+  starved track moves on by the rate of its last two model targets, never the drawn rate (that fed corrections back:
+  `ShapeTrackTest`). Screen tiles (`HeroTiles`, 32 × 18, 64 nearest per tile; each cloud binned as its column and its low
+  parts, texel 15) feed the ray: the tile's clouds front to back, each with its own air, stopping when opaque; steps shared
+  per pixel (4 × the rung's ray steps) among the boxes the ray crosses, never the tile's list (a list change stepped whole
+  tiles). Skirt
   and ground dust at `HeroShape.SKIRT_FINE` of their extinction (calibration to footage, foot τ 0.35–0.55 over a meadow).
   Veil's GLSL writer drops the semicolon after a statement `x++;`/`x--;` (shader fails only in game): write `x += 1;`.
 

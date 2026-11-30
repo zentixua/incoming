@@ -347,12 +347,19 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
     ivec2 tile = clamp(ivec2(floor((ndc * 0.5 + 0.5) * vec2(HERO_TILES_X, HERO_TILES_Y))), ivec2(0), ivec2(HERO_TILES_X - 1, HERO_TILES_Y - 1));
     int first = (tile.y * HERO_TILES_X + tile.x) * (HERO_LIST / 4);
     int used = 0, budget = HERO_BUDGET_PER * int(PallFrame.y + 0.5), most = clamp(int(PallFrame.y + 0.5) * HERO_STEPS / 48, HERO_STEPS_MIN, HERO_STEPS);
-    // clouds left in the list (for the step share)
+    // clouds whose box this ray crosses (for the step share): the ray's own, not its tile's list, so a cloud entering or
+    // leaving a tile's list changes no other cloud's steps (counting the list stepped whole tiles at once: raid pops)
     int left = 0;
     for (int j = 0; j < HERO_LIST / 4; j++) {
         int texel = first + j;
         vec4 ids = texelFetch(Sampler7, ivec2(texel % 256, HERO_LIST_ROW + texel / 256), 0);
-        left += int(ids.x > 0.5) + int(ids.y > 0.5) + int(ids.z > 0.5) + int(ids.w > 0.5);
+        for (int c = 0; c < 4; c++) {
+            int k = int(ids[c] + 0.5) - 1;
+            if (k < 0 || k >= n) break;
+            ivec2 at = ivec2((k % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + k / HERO_PER_ROW);
+            vec2 sp = pallBox(dir, texelFetch(Sampler7, at + ivec2(10, 0), 0).xyz, texelFetch(Sampler7, at + ivec2(11, 0), 0).xyz);
+            left += int(min(sp.y, scene) > max(sp.x, 0.0));
+        }
         if (ids.w < 0.5) break;
     }
     for (int j = 0; j < HERO_LIST / 4; j++) {
@@ -361,13 +368,13 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
         for (int c = 0; c < 4; c++) {
             int k = int(ids[c] + 0.5) - 1;
             if (k < 0 || k >= n || gHeroTr < 0.01) return;
-            left -= 1;
             heroLoad(k);
-            if (gH[7].w <= 0.0) continue;
             vec2 sp = pallBox(dir, gH[10].xyz, gH[11].xyz);
             sp.x = max(sp.x, 0.0);
             sp.y = min(sp.y, scene);
             if (sp.y <= sp.x) continue;
+            left -= 1;
+            if (gH[7].w <= 0.0) continue;
             gHeroFine = max(gH[0].w, gH[13].w) > HERO_FINE_PX * max(sp.x, 1.0) * gPixel;
             int steps = clamp((budget - used) / (left + 1), HERO_STEPS_MIN, most);
             vec4 l = heroMarch(k, dir, sp.x, sp.y, jitter, steps, used);

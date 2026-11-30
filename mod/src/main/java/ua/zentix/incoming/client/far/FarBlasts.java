@@ -113,7 +113,7 @@ public final class FarBlasts {
     private FarBlasts() {}
 
     /** One explosion: where, what kind, its cloud (the model or the bomb's former picture), its random seed and the last terrain ray. */
-    private static final class Event implements SmokeGrid.Source {
+    private static final class Event implements SmokeGrid.Source, ShapeTrack.Model {
         final ClientLevel level;
         /** What exploded: the sound by charge. */
         final BlastSource source;
@@ -285,15 +285,27 @@ public final class FarBlasts {
         boolean heroSlot;
         /** Hero selection wants it this frame. */
         boolean heroWanted;
-        /** fullvol: the volume's last two shapes (base-relative, {@link #volShape}) and their ages, s (−1: none). */
-        float[] volA, volB;
-        double volTa = -1, volTb = -1;
+        /** fullvol: the volume's shape over its age (base-relative, {@link #volShape}). */
+        final ShapeTrack vol = new ShapeTrack();
         /** fullvol: among this frame's most overdue rebuilds ({@link #volPlan}). */
         boolean volGo;
 
         @Override
         public double heroShare() {
             return hero;
+        }
+
+        /** fullvol: the model's volume shape at an age ({@link ShapeTrack}). */
+        @Override
+        public boolean write(double age, float[] out) {
+            double share = capMatterShare(age);
+            CAP_W[0] = mix(matterR, dustR, (float) share);
+            CAP_W[1] = mix(matterG, dustG, (float) share);
+            CAP_W[2] = mix(matterB, dustB, (float) share);
+            STEM_W[0] = dustR; STEM_W[1] = dustG; STEM_W[2] = dustB;
+            SKIRT_W[0] = matterR; SKIRT_W[1] = matterG; SKIRT_W[2] = matterB;
+            return ua.zentix.incoming.client.fx.smoke.HeroShape.write(model, age, CAP_W, STEM_W, SKIRT_W, seed, true,
+                    ua.zentix.incoming.client.fx.smoke.HeroShape.SKIRT_FINE, out, 0);
         }
 
         @Override
@@ -1283,88 +1295,50 @@ public final class FarBlasts {
         return count;
     }
 
-    private static final int[] HERO_POSITIONS = {0, 3, 4, 5, 10, 11, 13};
-    private static final int VOL_FLOATS = ua.zentix.incoming.client.fx.smoke.HeroShape.TEXELS * 4;
+    private static final int[] HERO_POSITIONS = {0, 3, 4, 5, 10, 11, 13, 15};
     /**
-     * fullvol shape refresh: a cloud's shape is rebuilt from its model ({@link ua.zentix.incoming.client.fx.smoke.HeroShape#write}:
-     * the model's emission and its moments) at most every {@link #volInterval} of its age, and moved on between by the rate of its
-     * last two shapes, never farther ahead than one interval; at most {@link #VOL_NANOS} of rebuilds a frame, the first
-     * shape of a new cloud always. Measured: one rebuild 20–40 µs on this host, 150 a frame 3–6 ms (fullvol-report).
+     * fullvol shape refresh ({@link ShapeTrack}: from the drawn shape toward the model's one {@link ShapeTrack#interval} ahead,
+     * {@link ua.zentix.incoming.client.fx.smoke.HeroShape#write}: the model's emission and its moments): at most
+     * {@link #VOL_NANOS} of rebuilds a frame, the most overdue first, the first shape of a new cloud always.
+     * Measured: one rebuild 20–40 µs on this host, 150 a frame 3–6 ms (fullvol-report).
      */
     static final long VOL_NANOS = Long.getLong("incoming.vol.nanos", 1_000_000L);
     private static long volSpent, volFrom;
 
-    /** Age step between shape rebuilds, s: the cloud's own times grow with its age (a 1 s cloud doubles in a second, a 60 s one barely moves). */
-    static double volInterval(double t) {
-        return Math.clamp(0.04 * t, 0.0, 1.0);
-    }
 
-    /** fullvol shape of {@code e} at age t into {@code out} at {@code at} (base-relative), from its cached shapes or a rebuild. */
+    /** fullvol shape of {@code e} at age t into {@code out} at {@code at} (base-relative), from its track or a rebuild. */
     private static boolean volShape(Event e, double t, float[] out, int at) {
-        boolean due = e.volB == null || t < e.volTb || t - e.volTb >= volInterval(t);
-        if (due && (e.volB == null || t < e.volTb || e.volGo)) {
+        if (e.vol.fresh(t) || (e.volGo && e.vol.overdue(t, ShapeTrack.interval(t)) >= 0)) {
             long from = System.nanoTime();
-            float[] next = e.volA != null ? e.volA : new float[VOL_FLOATS];
-            double share = e.capMatterShare(t);
-            CAP_W[0] = mix(e.matterR, e.dustR, (float) share);
-            CAP_W[1] = mix(e.matterG, e.dustG, (float) share);
-            CAP_W[2] = mix(e.matterB, e.dustB, (float) share);
-            STEM_W[0] = e.dustR; STEM_W[1] = e.dustG; STEM_W[2] = e.dustB;
-            SKIRT_W[0] = e.matterR; SKIRT_W[1] = e.matterG; SKIRT_W[2] = e.matterB;
-            boolean ok = ua.zentix.incoming.client.fx.smoke.HeroShape.write(e.model, t, CAP_W, STEM_W, SKIRT_W, e.seed, true,
-                    ua.zentix.incoming.client.fx.smoke.HeroShape.SKIRT_FINE, next, 0);
+            boolean ok = e.vol.rebuild(t, ShapeTrack.interval(t), e.model.life, e);
             long took = System.nanoTime() - from;
             volSpent += took;
             volMean += (Math.min(took, 4 * volMean) - volMean) * 0.05;
             volBuilds++;
-            if (!ok) {
-                e.volA = e.volB = null;
-                e.volTa = e.volTb = -1;
-                return false;
-            }
-            // a rewind or the first shape: nothing to move on from
-            boolean fresh = e.volB == null || t < e.volTb;
-            e.volA = fresh ? null : e.volB;
-            e.volTa = fresh ? -1 : e.volTb;
-            e.volB = next;
-            e.volTb = t;
+            if (!ok) return false;
         }
-        if (e.volB == null) return false;
-        float[] b = e.volB, a = e.volA;
-        if (a == null || !(e.volTb > e.volTa)) {
-            System.arraycopy(b, 0, out, at, VOL_FLOATS);
-            return true;
-        }
-        // moved on by the last rate at most VOL_AHEAD intervals of its age (a raid's young clouds wait a few frames for their
-        // rebuild); never by the span between two rebuilds, which a starved cloud stretches (a 35 s span moved bounds 100 s on)
-        double span = e.volTb - e.volTa, u = Math.min(t - e.volTb, VOL_AHEAD * Math.max(volInterval(e.volTb), 0.05)) / span;
-        for (int i = 0; i < VOL_FLOATS; i++) {
-            float v = (float) (b[i] + (b[i] - a[i]) * u);
-            // quantities that are never negative (radii, extinctions, shares) stay so
-            out[at + i] = a[i] >= 0 && b[i] >= 0 ? Math.max(v, 0f) : v;
-        }
+        if (e.vol.empty()) return false;
+        e.vol.draw(t, out, at);
         return true;
     }
 
     private static int volBuilds;
     /** Mean rebuild time, ns (for {@link #volPlan}). */
     private static double volMean = 150_000;
-    /** Extrapolation reach in shape intervals: a linear move over 3 × 4 % of the age is within 1.5 % of the shape. */
-    static final double VOL_AHEAD = 3;
     static final int VOL_MIN_BUILDS = 4;
     private static final long[] VOL_ORDER = new long[1024];
 
     /**
-     * fullvol: this frame's rebuilds are the most overdue shapes (age since their last rebuild over their interval), as many as
+     * fullvol: this frame's rebuilds are the most overdue shapes (age past their target over their interval), as many as
      * fit {@link #VOL_NANOS} at the mean rebuild time; the rest move on by their rates.
      */
     private static void volPlan(float partial) {
         int n = 0;
         for (Event e : EVENTS) {
             e.volGo = false;
-            if (!e.heroSlot || e.volB == null || n >= VOL_ORDER.length) continue;
+            if (!e.heroSlot || e.vol.empty() || n >= VOL_ORDER.length) continue;
             double t = BlastTime.seconds(BlastTime.ticks(), e.born, partial);
-            double over = (t - e.volTb) / Math.max(volInterval(t), 1e-3);
+            double over = 1 + e.vol.overdue(t, ShapeTrack.interval(t));
             if (!(over >= 1)) continue;
             VOL_EVENTS[n] = e;
             VOL_ORDER[n] = ((long) Float.floatToIntBits((float) over) << 32) | n;

@@ -31,6 +31,8 @@ import ua.zentix.incoming.nuclear.model.MushroomModel;
  * 12 stem top radius (m), soot share of the stem's extinction, 0, 0
  * 13 ground dust centre xyz (on the ground), ground dust radius (m)
  * 14 ground dust height (m), ground dust peak extinction (1/m), slot opacity weight (set by FarBlasts.heroes), 0
+ * 15 column (cap and stem) centre x, top of the low parts (skirt, ground dust) y, column centre z, column half width (m; 0:
+ *    no column); the screen tiles ({@code HeroTiles}) bin the column and the low parts as two boxes
  * </pre>
  * The wave-lifted ground dust ({@link CloudModel.Blobs#ground}) is a fourth part, the skirt's flat superellipsoid with that
  * dust's own moments (written only by {@link #write} with {@code ground} true, the whole-life volume of {@code fullvol}).
@@ -220,6 +222,7 @@ public final class HeroShape {
             minZ = Math.min(minZ, Math.min(p.stemA[2], p.stemB[2]) - rm);
             maxZ = Math.max(maxZ, Math.max(p.stemA[2], p.stemB[2]) + rm);
         }
+        double colX0 = minX, colX1 = maxX, colZ0 = minZ, colZ1 = maxZ, lowTop = -Double.MAX_VALUE;
         double skirt = 0;
         if (p.skirtW > 0) {
             double sx = p.skirt[0] / p.skirtW, sz = p.skirt[2] / p.skirtW;
@@ -233,6 +236,7 @@ public final class HeroShape {
             maxX = Math.max(maxX, sx + rs);
             minY = Math.min(minY, sy);
             maxY = Math.max(maxY, sy + hs);
+            lowTop = Math.max(lowTop, sy + hs);
             minZ = Math.min(minZ, sz - rs);
             maxZ = Math.max(maxZ, sz + rs);
         } else {
@@ -251,6 +255,7 @@ public final class HeroShape {
             maxX = Math.max(maxX, gx + rg);
             minY = Math.min(minY, gy);
             maxY = Math.max(maxY, gy + hg);
+            lowTop = Math.max(lowTop, gy + hg);
             minZ = Math.min(minZ, gz - rg);
             maxZ = Math.max(maxZ, gz + rg);
         } else {
@@ -263,6 +268,9 @@ public final class HeroShape {
         put(out, at, 9, skirtW[0], skirtW[1], skirtW[2], t);
         put(out, at, 10, minX, minY, minZ, 0);
         put(out, at, 11, maxX, maxY, maxZ, 0);
+        boolean column = colX1 >= colX0 && colZ1 >= colZ0;
+        put(out, at, 15, column ? 0.5 * (colX0 + colX1) : 0, lowTop > -Double.MAX_VALUE ? lowTop : minY, column ? 0.5 * (colZ0 + colZ1) : 0,
+                column ? 0.5 * Math.max(colX1 - colX0, colZ1 - colZ0) : 0);
         return true;
     }
 

@@ -9,7 +9,8 @@ import java.util.Arrays;
 
 /**
  * Screen tile lists of the hero volumes ({@code hero.glsl} heroSetup): the frame is cut into {@link #TILES_X} × {@link #TILES_Y}
- * tiles in normalised device coordinates; each tile lists the clouds whose bounds' projection covers it, nearest box first, at
+ * tiles in normalised device coordinates; each tile lists the clouds whose column or low parts' box covers it (HeroShape
+ * texel 15), nearest box first, at
  * most {@link #LIST}. A ray marches only its tile's clouds, front to back, and stops once opaque: a raid's 150 clouds cost a
  * pixel the few that are in front of it, not all of them. The lists follow the cloud rows in the mushroom table
  * ({@link MushroomField#HERO_ROW} + {@link MushroomField#HERO_ROWS}), four cloud numbers + 1 per texel (0 ends a list).
@@ -23,7 +24,7 @@ public final class HeroTiles {
     }
 
     private static final int MAX = MushroomField.HERO_ROWS * MushroomField.WIDTH / HeroShape.TEXELS;
-    private static final int[] RECT = new int[MAX * 4];
+    private static final int[] RECT = new int[MAX * 8];
     /** Squared box distance (float bits, order-preserving for non-negative values) above, slot below. */
     private static final long[] ORDER = new long[MAX];
     private static final int[] FILL = new int[TILES_X * TILES_Y];
@@ -54,49 +55,23 @@ public final class HeroTiles {
             if (!(table[at + 7 * 4 + 3] > 0)) continue;
             float x0 = table[at + 40], y0 = table[at + 41], z0 = table[at + 42], x1 = table[at + 44], y1 = table[at + 45], z1 = table[at + 46];
             if (!(x1 >= x0 && y1 >= y0 && z1 >= z0)) continue;
-            double dx = Math.max(Math.max(x0, -x1), 0), dy = Math.max(Math.max(y0, -y1), 0), dz = Math.max(Math.max(z0, -z1), 0);
-            float nx0 = Float.MAX_VALUE, ny0 = Float.MAX_VALUE, nx1 = -Float.MAX_VALUE, ny1 = -Float.MAX_VALUE;
-            boolean inside = x0 <= 0 && x1 >= 0 && y0 <= 0 && y1 >= 0 && z0 <= 0 && z1 >= 0;
-            int front = 0;
-            if (!inside) {
-                for (int c = 0; c < 8; c++) {
-                    V.set((c & 1) == 0 ? x0 : x1, (c & 2) == 0 ? y0 : y1, (c & 4) == 0 ? z0 : z1, 1f);
-                    viewProjection.transform(V);
-                    C[c * 4] = V.x; C[c * 4 + 1] = V.y; C[c * 4 + 2] = V.z; C[c * 4 + 3] = V.w;
-                    if (V.w > NEAR_W) front++;
-                }
-                if (front == 0) continue;
-                // corners in front project as they are; an edge through the eye plane adds its crossing (the box's part in
-                // front of the eye), so a box reaching behind the eye lists only the tiles its front part covers
-                for (int c = 0; c < 8; c++) {
-                    if (C[c * 4 + 3] > NEAR_W) {
-                        float px = C[c * 4] / C[c * 4 + 3], py = C[c * 4 + 1] / C[c * 4 + 3];
-                        nx0 = Math.min(nx0, px); nx1 = Math.max(nx1, px);
-                        ny0 = Math.min(ny0, py); ny1 = Math.max(ny1, py);
-                    }
-                }
-                if (front < 8) {
-                    for (int[] edge : EDGES) {
-                        int a = edge[0] * 4, b = edge[1] * 4;
-                        float wa = C[a + 3], wb = C[b + 3];
-                        if ((wa > NEAR_W) == (wb > NEAR_W)) continue;
-                        float u = (NEAR_W - wa) / (wb - wa);
-                        float px = (C[a] + (C[b] - C[a]) * u) / NEAR_W, py = (C[a + 1] + (C[b + 1] - C[a + 1]) * u) / NEAR_W;
-                        nx0 = Math.min(nx0, px); nx1 = Math.max(nx1, px);
-                        ny0 = Math.min(ny0, py); ny1 = Math.max(ny1, py);
-                    }
-                }
-            }
-            if (inside) {
-                nx0 = ny0 = -1;
-                nx1 = ny1 = 1;
-            } else if (nx1 < -1 || nx0 > 1 || ny1 < -1 || ny0 > 1) continue;
-            int r = n * 4;
-            RECT[r] = tile(nx0, TILES_X);
-            RECT[r + 1] = tile(ny0, TILES_Y);
-            RECT[r + 2] = tile(nx1, TILES_X);
-            RECT[r + 3] = tile(ny1, TILES_Y);
-            ORDER[n] = ((long) Float.floatToIntBits((float) (dx * dx + dy * dy + dz * dz)) << 32) | n;
+            // two boxes: the column (cap and stem) and the low parts (skirt, ground dust), each within the bounds; one box
+            // around both projected a raid's 140 m ground discs and 100 m columns into rects of mostly clear air (full lists)
+            float cx = table[at + 60], low = table[at + 61], cz = table[at + 62], half = table[at + 63];
+            int r = n * 8;
+            boolean any = false;
+            float near = Float.MAX_VALUE;
+            if (half > 0) {
+                float d = rect(Math.max(x0, cx - half), y0, Math.max(z0, cz - half), Math.min(x1, cx + half), y1, Math.min(z1, cz + half),
+                        viewProjection, r);
+                if (d >= 0) { any = true; near = d; } else RECT[r] = -1;
+            } else RECT[r] = -1;
+            if (low > y0) {
+                float d = rect(x0, y0, z0, x1, Math.min(low, y1), z1, viewProjection, r + 4);
+                if (d >= 0) { any = true; near = Math.min(near, d); } else RECT[r + 4] = -1;
+            } else RECT[r + 4] = -1;
+            if (!any) continue;
+            ORDER[n] = ((long) Float.floatToIntBits(near) << 32) | n;
             // RECT is by slot n; keep the cloud number with it
             SLOT[n] = k;
             n++;
@@ -104,23 +79,80 @@ public final class HeroTiles {
         Arrays.sort(ORDER, 0, n);
         int e = 0, lost = 0;
         for (int i = 0; i < n; i++) {
-            int s = (int) ORDER[i], r = s * 4;
+            int s = (int) ORDER[i];
             float id = SLOT[s] + 1;
-            for (int ty = RECT[r + 1]; ty <= RECT[r + 3]; ty++) {
-                for (int tx = RECT[r]; tx <= RECT[r + 2]; tx++) {
-                    int tile = ty * TILES_X + tx;
-                    if (FILL[tile] >= LIST) {
-                        lost++;
-                        continue;
+            for (int b = 0; b < 2; b++) {
+                int r = s * 8 + b * 4;
+                if (RECT[r] < 0) continue;
+                for (int ty = RECT[r + 1]; ty <= RECT[r + 3]; ty++) {
+                    for (int tx = RECT[r]; tx <= RECT[r + 2]; tx++) {
+                        int tile = ty * TILES_X + tx, fill = FILL[tile];
+                        // a tile both boxes cover lists the cloud once (its boxes are binned one after the other)
+                        if (fill > 0 && table[lists + tile * LIST + fill - 1] == id) continue;
+                        if (fill >= LIST) {
+                            lost++;
+                            continue;
+                        }
+                        table[lists + tile * LIST + fill] = id;
+                        FILL[tile] = fill + 1;
+                        e++;
                     }
-                    table[lists + tile * LIST + FILL[tile]++] = id;
-                    e++;
                 }
             }
         }
         listed = n;
         entries = e;
         dropped = lost;
+    }
+
+    /**
+     * Tile rect of an eye-relative box into {@link #RECT} at {@code r} (x0, y0, x1, y1 tiles); its squared distance from the
+     * eye, or −1 when it is off screen or behind the eye.
+     */
+    private static float rect(float x0, float y0, float z0, float x1, float y1, float z1, Matrix4f viewProjection, int r) {
+        if (!(x1 >= x0 && y1 >= y0 && z1 >= z0)) return -1;
+        double dx = Math.max(Math.max(x0, -x1), 0), dy = Math.max(Math.max(y0, -y1), 0), dz = Math.max(Math.max(z0, -z1), 0);
+        float nx0 = Float.MAX_VALUE, ny0 = Float.MAX_VALUE, nx1 = -Float.MAX_VALUE, ny1 = -Float.MAX_VALUE;
+        boolean inside = x0 <= 0 && x1 >= 0 && y0 <= 0 && y1 >= 0 && z0 <= 0 && z1 >= 0;
+        if (inside) {
+            nx0 = ny0 = -1;
+            nx1 = ny1 = 1;
+        } else {
+            int front = 0;
+            for (int c = 0; c < 8; c++) {
+                V.set((c & 1) == 0 ? x0 : x1, (c & 2) == 0 ? y0 : y1, (c & 4) == 0 ? z0 : z1, 1f);
+                viewProjection.transform(V);
+                C[c * 4] = V.x; C[c * 4 + 1] = V.y; C[c * 4 + 2] = V.z; C[c * 4 + 3] = V.w;
+                if (V.w > NEAR_W) front++;
+            }
+            if (front == 0) return -1;
+            // corners in front project as they are; an edge through the eye plane adds its crossing (the box's part in
+            // front of the eye), so a box reaching behind the eye lists only the tiles its front part covers
+            for (int c = 0; c < 8; c++) {
+                if (C[c * 4 + 3] > NEAR_W) {
+                    float px = C[c * 4] / C[c * 4 + 3], py = C[c * 4 + 1] / C[c * 4 + 3];
+                    nx0 = Math.min(nx0, px); nx1 = Math.max(nx1, px);
+                    ny0 = Math.min(ny0, py); ny1 = Math.max(ny1, py);
+                }
+            }
+            if (front < 8) {
+                for (int[] edge : EDGES) {
+                    int a = edge[0] * 4, b = edge[1] * 4;
+                    float wa = C[a + 3], wb = C[b + 3];
+                    if ((wa > NEAR_W) == (wb > NEAR_W)) continue;
+                    float u = (NEAR_W - wa) / (wb - wa);
+                    float px = (C[a] + (C[b] - C[a]) * u) / NEAR_W, py = (C[a + 1] + (C[b + 1] - C[a + 1]) * u) / NEAR_W;
+                    nx0 = Math.min(nx0, px); nx1 = Math.max(nx1, px);
+                    ny0 = Math.min(ny0, py); ny1 = Math.max(ny1, py);
+                }
+            }
+            if (nx1 < -1 || nx0 > 1 || ny1 < -1 || ny0 > 1) return -1;
+        }
+        RECT[r] = tile(nx0, TILES_X);
+        RECT[r + 1] = tile(ny0, TILES_Y);
+        RECT[r + 2] = tile(nx1, TILES_X);
+        RECT[r + 3] = tile(ny1, TILES_Y);
+        return (float) (dx * dx + dy * dy + dz * dz);
     }
 
     private static final int[] SLOT = new int[MAX];
