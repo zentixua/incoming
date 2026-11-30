@@ -157,10 +157,13 @@ public final class Fx {
         Spec trail;
         float trailStep = 0.8f, trailUntil = 0.7f;
         FxBudget budget;
+        /** Drawn in the quiet-smoke look ({@code SoftLook}): smoke and dust rings of conventional strikes and launches. */
+        boolean soft;
 
         Spec(Kind kind) {
             this.kind = kind;
             this.budget = kind.budget;
+            this.soft = kind == Kind.SMOKE || kind == Kind.RING;
         }
 
         public Spec copy() {
@@ -321,6 +324,12 @@ public final class Fx {
         public Spec drift(double ax, double az) {
             driftX = (float) ax;
             driftZ = (float) az;
+            return this;
+        }
+
+        /** Drawn in the quiet-smoke look ({@code SoftLook}); false for the nuclear effects, which keep their own look. */
+        public Spec soft(boolean s) {
+            soft = s;
             return this;
         }
 

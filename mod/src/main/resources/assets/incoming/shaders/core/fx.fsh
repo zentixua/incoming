@@ -60,6 +60,7 @@ in vec3 sixUpDir;
 // share of the direct light that reaches the puff (fx.vsh)
 in float sixSun;
 in float sixBlur;
+in float quiet;
 in vec3 sixBallDir;
 in vec3 worldPos;
 // glow (FxBloom): how many times brighter than shown the light is; 0 — does not glow
@@ -74,7 +75,7 @@ uniform vec4 FxSix;
 uniform vec3 FxSixLight;
 // tint of sky light at puffs (FarView.sky against its brightness, linear): the puff's vertex colour carries only the brightness
 uniform vec3 FxSkyTint;
-// presentation: quiet smoke (SoftLook) for smoke puffs: x — constant share of Minecraft's fog colour laid over the puff's
+// presentation: quiet smoke (SoftLook) for all smoke and dust (puffs and quads marked quiet): x — constant share of Minecraft's fog colour laid over the puff's
 // own light (the air light a viewer sees in front of any distant smoke), y — opacity scale, z — desaturation, w — haze
 // visibility in blocks (0 — none); all zero — off
 uniform vec4 FxSoft;
@@ -377,9 +378,12 @@ void main() {
     float cut = nearest > 0.75 ? particleCut(tex.a * opacity, lod, soft) : 1.0;
     if (cut <= 0.0) discard;
     vec4 color = vec4(vertexColor.rgb * tex.rgb * sixLit, vertexColor.a * tex.a) * cut;
-    if (six && FxGlowPass.x < 0.5 && FxSoft.y > 0.0 && color.a > 0.0) {
-        // presentation: quiet smoke (SoftLook): the puff's light, in linear, toward the air light (the fog colour), as
-        // haze in front of it would; alpha scaled
+    // presentation: quiet smoke (SoftLook) for all smoke and dust — baked puffs and the quads marked quiet (particles,
+    // trail ribbons, the veil): the light, in linear, toward the air light (the fog colour), as haze in front of it
+    // would; alpha scaled, in the glow pass too (smoke in front of fire cuts its halo by the same opacity)
+    if ((six || quiet > 0.5) && FxSoft.y > 0.0 && color.a > 0.0 && FxGlowPass.x > 0.5) {
+        color *= FxSoft.y;
+    } else if ((six || quiet > 0.5) && FxSoft.y > 0.0 && color.a > 0.0) {
         vec3 lit = pow(max(color.rgb / color.a, vec3(0.0)), vec3(2.2));
         float haze = FxSoft.w > 0.0 ? 1.0 - exp(-3.912 * viewDistance / FxSoft.w) : 0.0;
         float lift = 1.0 - (1.0 - FxSoft.x) * (1.0 - haze);

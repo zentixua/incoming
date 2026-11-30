@@ -198,7 +198,7 @@ public final class NukeWater {
             if (RANDOM.nextDouble() < 0.4 + 0.6 * spray) {
                 for (int k = 0; k < 2; k++) {
                     double u = Math.min(SPRAY_SPEED, 0.6 + speed) * (0.4 + 0.6 * RANDOM.nextDouble());
-                    Fx.smoke().vel(cos * u, 0.15 + 0.45 * spray * RANDOM.nextDouble(), sin * u).size(0.1f, 0.16f).life(18 + RANDOM.nextInt(20))
+                    Fx.smoke().soft(false).vel(cos * u, 0.15 + 0.45 * spray * RANDOM.nextDouble(), sin * u).size(0.1f, 0.16f).life(18 + RANDOM.nextInt(20))
                             .color(0xDCE6EC, SPRAY_LIGHT).alpha(0.9f).drag(0.98f).gravity(0.06f).collide().wind(0).fadeIn(0).fadeFrom(0.7f)
                             .budget(FxBudget.SPRAY).spawn(level, x, surface + 0.2 + RANDOM.nextDouble() * Math.min(4, h + 1), z);
                 }

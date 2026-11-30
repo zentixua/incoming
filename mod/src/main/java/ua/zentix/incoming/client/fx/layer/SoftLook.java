@@ -7,7 +7,8 @@ import java.nio.file.Path;
 import java.util.Locale;
 
 /**
- * Presentation: quiet smoke (prototype of the strike-smoke review's alternative "soft", not for release). Smoke puffs
+ * Presentation: quiet smoke (technique "soft" of the strike-smoke review, not for release). All smoke and dust of
+ * conventional strikes and launches (baked puffs, and the quads {@link FxQuads#quiet}: particles, trail ribbons, the veil)
  * take Minecraft's fog colour over their own light as the air light in front of distant smoke (a constant share
  * {@code lift} and Koschmieder haze of visibility {@code haze} blocks: the footage's hazy-city air, 6–10 km, against the
  * world air's 20 km clear day, which lifts smoke 150–500 m away by only 3–9 %), an opacity scale, a desaturation, and a
@@ -15,8 +16,8 @@ import java.util.Locale;
  * dust (the skirt's {@code ground} Gaussians) can be drawn as a thin low haze: wider by {@code dustSpread} across, its
  * optical depth scaled by {@code dustK}.
  * <p>
- * Prototype: the values are reread once a second from the file named by {@code -Dincoming.soft} (default
- * {@code incoming-soft.txt} in the game directory), {@code key=value} pairs separated by spaces or lines; absent keys
+ * The look ships with the defaults below. For tuning only, with {@code -Dincoming.soft=<file>} the values are reread
+ * once a second from that file, {@code key=value} pairs separated by spaces or lines; absent keys
  * keep the prototype's look ({@code LIFT}...); {@code lift=0 opacity=1 desat=0 haze=0 detail=0 dustK=1 dustSpread=1}
  * turns it all off. Dust: the skirt's optical depth at the foot is 2–15 against the footage's 0.35–0.55, so
  * {@code dustK} 0.1 (column depth unchanged by the spread: mass grows with its area).
@@ -54,7 +55,9 @@ public final class SoftLook {
         long now = System.currentTimeMillis();
         if (now - read < 1000) return;
         read = now;
-        Path file = Path.of(System.getProperty("incoming.soft", "incoming-soft.txt"));
+        String name = System.getProperty("incoming.soft");
+        if (name == null) return;
+        Path file = Path.of(name);
         float l = LIFT, o = OPACITY, d = DESAT, h = HAZE, t = DETAIL, dk = DUST_K, ds = DUST_SPREAD;
         if (Files.exists(file)) {
             try {

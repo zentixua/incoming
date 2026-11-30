@@ -224,8 +224,10 @@ public final class FarSprites implements SmokePuffs.Out {
         if (a < 0.002f) return;
         double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
         FxQuads.Part was = out.part(FxQuads.Part.VEIL);
+        boolean quiet = out.quiet(true);
         out.billboard((float) dx, (float) dy, (float) dz, (float) d, (float) half, 0, FxAtlas.white(), Math.min(1, r * a), Math.min(1, g * a),
                 Math.min(1, b * a), Math.min(1, a), 0, 1, light, 0);
+        out.quiet(quiet);
         out.part(was);
         counts[5]++;
     }
@@ -244,6 +246,7 @@ public final class FarSprites implements SmokePuffs.Out {
         int n = SmokePuffs.Veil.N;
         float depth = veil.depth();
         FxQuads.Part was = out.part(FxQuads.Part.VEIL);
+        boolean quiet = out.quiet(true);
         for (int j = 0; j + 1 < n; j++) {
             for (int i = 0; i + 1 < n; i++) {
                 int a = SmokePuffs.Veil.index(i, j), b = SmokePuffs.Veil.index(i + 1, j), c = SmokePuffs.Veil.index(i + 1, j + 1),
@@ -257,6 +260,7 @@ public final class FarSprites implements SmokePuffs.Out {
             }
         }
         out.endVeil();
+        out.quiet(quiet);
         out.part(was);
         counts[5]++;
     }
@@ -532,9 +536,11 @@ public final class FarSprites implements SmokePuffs.Out {
                           float alphaB, int lightB, float r, float g, float b, float[] joint) {
         RibbonShape q = SHAPE;
         FxQuads.Part was = out.part(FxQuads.Part.RIBBONS);
+        boolean quiet = out.quiet(true);
         if (!q.set(far, fx, fy, fz, ax, ay, az, halfA, alphaA, bx, by, bz, halfB, alphaB, joint)) {
             if (q.cap) joint[0] = Float.NaN;
             emitVeilAndCap(q, r, g, b, lightA);
+            out.quiet(quiet);
             out.part(was);
             return false;
         }
@@ -550,6 +556,7 @@ public final class FarSprites implements SmokePuffs.Out {
         out.vertex(q.x1 + q.nx * q.hb, q.y1 + q.ny * q.hb, q.z1 + q.nz * q.hb, s.u1(), v, cr * ab, cg * ab, cb * ab, ab, soft, ub, lightB, 0);
         out.vertex(q.x1 - q.nx * q.hb, q.y1 - q.ny * q.hb, q.z1 - q.nz * q.hb, s.u0(), v, cr * ab, cg * ab, cb * ab, ab, soft, ub, lightB, 0);
         out.glowShape(false);
+        out.quiet(quiet);
         out.part(was);
         counts[3]++;
         joint[0] = q.nx;
