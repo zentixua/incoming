@@ -113,6 +113,7 @@ public final class FxQuads {
         this.up = up;
         n = 0;
         nearest = opacity = emit = sixSun = sixBlur = 0;
+        ditherSeed = 0;
         veiling = false;
         probe = 0;
         part = Part.OTHER;
@@ -237,6 +238,13 @@ public final class FxQuads {
     public static final float SUN_STEP = 100, SUN_MAX = 2.55f;
 
     private byte sixSun, sixBlur;
+    /** Prototype (SmokeDither): the puff's own 16-bit seed in {@code Look} y and z (0 — none), for uncorrelated dither thresholds. */
+    private int ditherSeed;
+
+    /** Seed of the next baked puffs' dither thresholds ({@link SmokeDither}); 0 — none. */
+    public void ditherSeed(int seed) {
+        ditherSeed = seed & 0xFFFF;
+    }
 
     /** Greatest degree of the puffs' map shadow (soot — ~1.3) and steps in the byte band −13…−50 ({@code fx.fsh}). */
     public static final float SHADE_MAX = 1.5f;
@@ -351,7 +359,7 @@ public final class FxQuads {
         MemoryUtil.memPutByte(p + 33, nearest);
         MemoryUtil.memPutByte(p + 34, opacity);
         MemoryUtil.memPutByte(p + 35, emit != 0 ? emit : sixSun);
-        MemoryUtil.memPutInt(p + 36, sixBlur & 255);
+        MemoryUtil.memPutInt(p + 36, sixBlur & 255 | (nearest < -12 && nearest > -51 ? ditherSeed : 0) << 8);
         if (emit != 0) {
             glows = true;
             emits[n - 1] = true;

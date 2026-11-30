@@ -60,6 +60,7 @@ in vec3 sixUpDir;
 // share of the direct light that reaches the puff (fx.vsh)
 in float sixSun;
 in float sixBlur;
+flat in float ditherSeed;
 in vec3 sixBallDir;
 in vec3 worldPos;
 // glow (FxBloom): how many times brighter than shown the light is; 0 — does not glow
@@ -289,9 +290,81 @@ float veilBefore(float scene, float a) {
     return min((1.0 - exp(-depth)) / a, 1.0);
 }
 
+// Prototype (strike-smoke alternative F, SmokeDither): baked puffs as opaque pixels kept or discarded against a stable
+// threshold. x: mode (0 off, 1 pixel cells on the puff's plane, 2 world 3D cells, 3 fine screen noise), y: cell metres,
+// z, w: cell size in screen pixels where the dither starts and where it is whole (smaller cells blend as before)
+uniform vec4 FxDither;
+// camera position (x, z modulo 4096) for world-anchored cells
+uniform vec3 FxEye;
+
+float ditherHash(vec3 p) {
+    p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+    p += dot(p, p.yxz + 33.33);
+    return fract((p.x + p.y) * p.z);
+}
+
 void main() {
     // derivatives — before the branch (outside it they are defined for all pixels)
     vec2 dx = dFdx(texCoord0), dy = dFdy(texCoord0);
+    vec2 uvIn = texCoord0;
+    // dither of a baked puff: threshold, share of the dither (1 whole, 0 blended as before)
+    float ditherThreshold = 0.0, ditherShare = 0.0;
+    bool sixPuff = nearest < -0.1 && nearest > -0.4;
+    // derivatives in uniform control flow
+    vec3 wx = dFdx(worldPos), wy = dFdy(worldPos);
+    if (FxDither.x > 0.5 && sixPuff) {
+        float modeX = FxDither.x > 8.5 ? 1.0 : FxDither.x;
+        // metres per screen pixel and per unit of the sheet (the puff's frame is square, its plane affine)
+        float metresPerPixel = max(max(length(wx), length(wy)), 1e-6);
+        float uvPerPixel = max(max(length(dx), length(dy)), 1e-9);
+        float tileMetres = metresPerPixel / uvPerPixel * FxSix.z;
+        vec2 tile = FxSix.zw;
+        vec2 cellOf = floor(vec2(texCoord0.x / tile.x, (texCoord0.y - FxSix.y) / tile.y));
+        vec2 origin = vec2(cellOf.x * tile.x, FxSix.y + cellOf.y * tile.y);
+        vec2 local = (texCoord0 - origin) / tile;
+        float cellPixels = FxDither.y / metresPerPixel;
+        ditherShare = smoothstep(FxDither.z, FxDither.w, cellPixels);
+        // the puff's own seed (SmokePuffs.ditherSeedOf); without one, its frame
+        float frameId = ditherSeed > 0.5 ? 16.0 + ditherSeed * 0.618034 : cellOf.x + 8.0 * cellOf.y;
+        if (modeX < 1.5 || FxDither.x > 3.5 && FxDither.x < 5.5) {
+            // cells of FxDither.y metres counted from the puff's middle: a cell keeps its place and threshold as the puff grows.
+            // Chunky (mode 4): the cell doubles in size by distance so it stays at least FxDither.w pixels; between two sizes each
+            // coarse cell picks one by its own hash (the grids nest: a coarse cell is 2 × 2 fine ones), so the level crossfades
+            float cellMetres = FxDither.y;
+            if (FxDither.x > 3.5) {
+                // grid (mode 5): the cell also shrinks below FxDither.y near the eye, so it is about FxDither.w pixels at
+                // any distance (a constant screen grain: no confetti of metre cells around the eye)
+                float level = log2(FxDither.w / cellPixels);
+                if (FxDither.x < 4.5) level = max(level, 0.0);
+                float l0 = floor(level);
+                float n1 = tileMetres / (FxDither.y * exp2(l0 + 1.0));
+                float pick = ditherHash(vec3(floor((local - 0.5) * n1), frameId * 3.71 + 11.0));
+                cellMetres = FxDither.y * exp2(l0 + (pick < level - l0 ? 1.0 : 0.0));
+                // a puff fewer than FxDither.z cells across stays blended
+                ditherShare = smoothstep(FxDither.z, 2.0 * FxDither.z, tileMetres / cellMetres * 0.5);
+            }
+            if (ditherShare > 0.0) {
+                float n = tileMetres / cellMetres;
+                vec2 c = floor((local - 0.5) * n);
+                vec2 centre = clamp((c + 0.5) / n + 0.5, 0.0, 1.0);
+                uvIn = origin + centre * tile;
+                dx = vec2(tile.x / n, 0.0);
+                dy = vec2(0.0, tile.y / n);
+                ditherThreshold = ditherHash(vec3(c, frameId * 7.13 + 0.37 + 17.0 * log2(cellMetres)));
+            }
+        } else if (FxDither.x < 2.5) {
+            vec3 w = floor((worldPos + FxEye) / FxDither.y);
+            ditherThreshold = ditherHash(w + 0.5);
+        } else {
+            // one threshold per screen pixel (interleaved gradient noise, Jimenez 2014), rotated by a random offset anchored on
+            // the puff (8 × 8 regions of its frame): overlapping puffs must not share thresholds, or their coverage is the
+            // largest of them instead of 1 − Π(1 − a)
+            vec2 frag = gl_FragCoord.xy * FxGlowPass.y;
+            float ign = fract(52.9829189 * fract(dot(floor(frag), vec2(0.06711056, 0.00583715))));
+            ditherThreshold = fract(ign + ditherHash(vec3(floor(local * 8.0), frameId + 0.5)));
+            ditherShare = 1.0;
+        }
+    }
     if (FxHalfSplit.x > 0.5) {
         bool behind = quadPlace <= texelFetch(HalfCut, ivec2(gl_FragCoord.xy * FxGlowPass.y / FxHalfSplit.z), 0).r;
         if (behind != (FxHalfSplit.x < 1.5)) discard;
@@ -308,11 +381,11 @@ void main() {
         soft = nearest < 0.95 ? 1.0 : 0.0;
         tex = particle(texCoord0, dx, dy, soft, lod);
     } else if (six && FxGlowPass.x > 0.5) {
-        tex = vec4(sixAlpha(texCoord0, dx, dy, opacity));
+        tex = vec4(sixAlpha(uvIn, dx, dy, opacity));
     } else if (six) {
         vec4 a;
         vec3 b;
-        sixFrames(texCoord0, dx, dy, opacity, a, b);
+        sixFrames(uvIn, dx, dy, opacity, a, b);
         // sky light: direct (sun, moon) — by sides, diffuse — sky above and ground reflection below (skyDome); both — against the average over six
         // sides per puff (the vertex colour — a thick layer of matter in diffuse sky light, R∞): towards the sun the translucent
         // edge is brighter, on the sun's side the dense puff is darker (forward scattering). Fireballs — by sides, in fractions of light
@@ -411,6 +484,17 @@ void main() {
     // colour at the draw edge would cover the bands of plume trails and the distant picture of explosions, which particles replace there
     if (!veil) seen *= 1.0 - fog * FxFogColor.a;
     fragColor = color * seen * ColorModulator;
+    if (FxDither.x > 8.5 && sixPuff) {
+        vec3 wx2 = dFdx(worldPos);
+        fragColor = vec4(ditherShare, clamp(FxDither.y / max(max(length(wx), length(wy)), 1e-6) / 10.0, 0.0, 1.0), sixBlur, 1.0) * step(0.02, fragColor.a);
+    }
+    // dithered puff: the pixel is kept whole (its colour without the coverage) or dropped
+    if (ditherShare > 0.0) {
+        float a = fragColor.a;
+        vec4 hard = a > ditherThreshold ? vec4(fragColor.rgb / max(a, 1e-4), 1.0) : vec4(0.0);
+        fragColor = mix(fragColor, hard, ditherShare);
+        if (fragColor.a <= 0.0) discard;
+    }
     // a see-through surface between the eye and this fragment (glass, ice, a portal, water seen from below): the fragment
     // reaches the eye as the world behind the surface does, under the surface's own light (see.glsl); a halo behind it
     // glows by the share it lets through

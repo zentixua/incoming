@@ -34,12 +34,21 @@ import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
  * {@link #tube}).
  */
 public final class SmokePuffs {
+    /** Prototype (SmokeDither): a puff's 16-bit dither seed from its cluster key, never 0 (0 — none). */
+    static int ditherSeedOf(long key) {
+        int s = (int) (key ^ key >>> 21 ^ key >>> 42) & 0xFFFF;
+        return s == 0 ? 1 : s;
+    }
+
     /**
      * Where puffs, veils and ribbons go as squares (frame of the layer — {@link FarSprites}; checks — their own sink).
      */
     interface Out {
         /** Identity of the cluster puff whose square comes next: its key, source seed (−1 for a tube place), number and child (tests). */
         default void identity(long key, long seed, int id, int child) {}
+
+        /** Prototype (SmokeDither): the seed of the next baked puff's dither thresholds (0 — none). */
+        default void ditherSeed(int seed) {}
 
         void puff6(double dx, double dy, double dz, double halfA, double halfB, FxAtlas.Sprite sprite, float mix, float shade, float r, float g,
                    float b, float a);
@@ -1199,6 +1208,14 @@ public final class SmokePuffs {
         static final double PROJECTION = 0.03, STEP = 1;
         private double[] calls = new double[64 * STRIDE];
         private FxAtlas.Sprite[] sprites = new FxAtlas.Sprite[64];
+        /** Prototype (SmokeDither): per record, the dither seed of its puff (0 — none), and the one pending for the next record. */
+        private int[] seeds = new int[64];
+        private int pendingSeed;
+
+        @Override
+        public void identity(long key, long seed, int id, int child) {
+            pendingSeed = ditherSeedOf(key);
+        }
         private int count;
         private double[] veils = new double[8 * VEIL_FIELDS];
         private int veilCount;
@@ -1323,6 +1340,9 @@ public final class SmokePuffs {
                 left = new boolean[2 * count];
             }
             sprites[count] = sprite;
+            if (seeds.length < sprites.length) seeds = java.util.Arrays.copyOf(seeds, sprites.length);
+            seeds[count] = pendingSeed;
+            pendingSeed = 0;
             calls[count * STRIDE + 19] = rank;
             return count++ * STRIDE;
         }
@@ -1448,6 +1468,7 @@ public final class SmokePuffs {
                 if (trimmed > 0 && left[k]) continue;
                 int o = k * STRIDE;
                 int kind = (int) c[o];
+                if (kind != RIBBON) out.ditherSeed(seeds[k]);
                 if (kind == PUFF) out.puff6(c[o + 1] + ox, c[o + 2] + oy, c[o + 3] + oz, c[o + 4], c[o + 5], sprites[k], (float) c[o + 6],
                         (float) c[o + 7], (float) c[o + 8], (float) c[o + 9], (float) c[o + 10], (float) c[o + 11], (float) c[o + 14], (float) c[o + 15]);
                 else if (kind == FLAT) out.puff6Flat(c[o + 1] + ox, c[o + 2] + oy, c[o + 3] + oz, c[o + 4], c[o + 5], c[o + 12], c[o + 13],

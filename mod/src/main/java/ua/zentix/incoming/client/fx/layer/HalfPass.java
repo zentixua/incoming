@@ -197,7 +197,7 @@ final class HalfPass {
 
     /** The half pass can run this frame (shaders loaded, targets not failed, world distance present). */
     private static boolean usable(int scene, int w, int h) {
-        return !failed && depthShader != null && composite != null && scene >= 0 && w >= 4 && h >= 4;
+        return !SmokeDither.on() && !failed && depthShader != null && composite != null && scene >= 0 && w >= 4 && h >= 4;
     }
 
     /** Targets for a w×h frame and the half-resolution world distance from {@code scene}; false — no half pass this frame. */

@@ -76,6 +76,8 @@ out float sixKey;
 out float sixSun;
 // how settled a baked puff's smoke is, 0…1 (SmokePuffs.settled): fx.fsh blurs its frame by it
 out float sixBlur;
+// prototype (SmokeDither): the puff's own dither seed (Look y, z; 0 — none)
+flat out float ditherSeed;
 out vec3 sixBall;
 out vec3 sixKeyDir;
 // world up in the puff's map axes: sky light comes from above, the ground's reflection from below (fx.fsh: skyDome)
@@ -219,6 +221,7 @@ void main() {
     sixKey = 0.0;
     sixSun = 1.0;
     sixBlur = 0.0;
+    ditherSeed = 0.0;
     sixBall = vec3(0.0);
     sixKeyDir = vec3(0.0, 1.0, 0.0);
     sixUpDir = vec3(0.0, 1.0, 0.0);
@@ -232,6 +235,7 @@ void main() {
         sixKey = FxSun.w;
         sixSun = Emit / 100.0;
         sixBlur = Look.x / 255.0;
+        ditherSeed = Look.y + 256.0 * Look.z;
         sixKeyDir = puffDirection(normalize(FxSun.xyz), axes, UV2.y < 0);
         sixBallDir = puffDirection(bd, axes, UV2.y < 0);
         sixUpDir = puffDirection(vec3(0.0, 1.0, 0.0), axes, UV2.y < 0);
