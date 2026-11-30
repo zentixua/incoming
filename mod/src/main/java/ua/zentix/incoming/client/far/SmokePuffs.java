@@ -413,11 +413,10 @@ public final class SmokePuffs {
     /** Budget the frame is built to ({@link #FILL_BUDGET}; checks compare with the frame without a budget). */
     static double budget = FILL_BUDGET;
     /**
-     * Cross-source merge levels ({@link Draw#mergeLevel}): a level-k cell spans {@link #LOD_CELL}·2^k puff edges
-     * (two edges at the last level). Merging farther would turn separate clouds into one spanning the entire raid.
+     * Cross-source merge levels ({@link Draw#mergeLevel}): at level k puffs merge within 2^k of the smaller one's σ, at
+     * most {@link Draw#MERGE_REACH}. Merging farther would turn separate clouds into one spanning the entire raid.
      */
     static final int LEVELS = 3;
-    static final double LOD_CELL = 0.5;
     /**
      * The merge level of the previous frame is kept while the floor one level lower is not less than this share of the
      * budget.
@@ -429,8 +428,6 @@ public final class SmokePuffs {
      * 13.16) into haze.
      */
     static final double FIT_FADE = 0.85;
-    /** Groups in a tube-spot merge cell: spots of one tube — in different groups. */
-    static final int SLOTS = 8;
     /**
      * Veil Gaussians — no more than (thickness along each ray from each of the 13×13 vertices through each: ~0.3 ms of
      * CPU for 48); more — nearby ones merge.
@@ -879,6 +876,7 @@ public final class SmokePuffs {
         fill.lastShare = job.lastShare;
         fill.shareReady = job.shareReady;
         fill.adoptOcclusion(job);
+        fill.adoptLinks(job);
         fill.seal(planned);
         Draw idle = job;
         job = fill;
@@ -1023,6 +1021,7 @@ public final class SmokePuffs {
             d.level = 0;
             d.veilLevel = 0;
             d.shareReady = false;
+            d.forgetLinks();
         }
         VEIL.veilLevel = 0;
     }
@@ -1991,6 +1990,8 @@ public final class SmokePuffs {
                 // at the budget boundary merged puffs would separate and reconverge frame by frame
                 while (level < LEVELS && (floor > budget || level < was && floor > HYSTERESIS * budget)) mergeLevel(level++);
             }
+            // this plan's merges hold in the next one ({@link #mergeLevel})
+            keepLinks();
             // The last 15% of the budget fades before overflow; otherwise crossing the boundary
             // would enable or remove the entire veil of these entries at once.
             if (floor > FIT_FADE * budget) fit(budget);
@@ -2653,34 +2654,72 @@ public final class SmokePuffs {
         }
 
         /**
-         * Merge level of different sources: cloud puffs (and spots of one substance), whose centers are in one cell of
-         * the world at {@link #LOD_CELL}·2^level of their edge (cells — by octaves of the edge: size — to within a
-         * factor of two), merge by the same law as {@link #merge} (mass, center and moments; spots —
-         * {@link #absorbPlace}). Cells — in the world, not on screen: the view's turn does not touch them, and merged
-         * ones do not flicker.
+         * Merge level of different sources: cloud puffs (and tube places of one substance, of different tubes) merge by
+         * the same law as {@link #merge} (mass, centre and moments; places {@link #absorbPlace}). In the frame's order each
+         * puff left takes the later ones that lay within {@code 2^level} of the smaller one's σ (at most
+         * {@link #MERGE_REACH}) when the level began ({@link #start}, {@link #close}'s distances, whatever their colour),
+         * and a member of the last plan's merge stays with the same puff while within {@link #HOLD} of the reach; a merged
+         * puff keeps its first puff's look ({@link #absorbKept}). The rule reads only where puffs are relative to each
+         * other, so matter moving together keeps its merges. Cells fixed in the world (the former rule) changed membership
+         * whenever a drifting or growing puff crossed a cell edge or a size octave, and the merged puff took the look of
+         * whichever member was heavier: a mature 150-strike raid over the budget re-laid about three merged puffs a frame,
+         * 99 frames of 120 had one (alt/jitter2-report.md, {@code MatureRaidJitterTest}).
          */
         private void mergeLevel(int level) {
-            double cell = LOD_CELL * (1 << level);
+            double reach = MERGE_REACH * (1 << level);
+            Links was = linksWere[level], now = linksNow[level];
             int dirt = 0;
-            cells.clear();
+            if (closed.length < holding) closed = new boolean[2 * holding];
+            if (kinds.length < holding) kinds = new int[2 * holding];
+            if (identity.length < holding) identity = new long[2 * holding];
+            if (parent.length < holding) parent = new int[2 * holding];
+            if (kept.length < holding) kept = new boolean[2 * holding];
+            if (start.length < 5 * holding) start = new double[10 * holding];
+            rows.clear();
             for (int i = 0; i < holding; i++) {
-                if (merged[i]) continue;
-                int e = blobEntry[i];
-                if (!mergeable(e)) continue;
+                closed[i] = merged[i] || !mergeable(blobEntry[i]);
+                parent[i] = i;
+                kept[i] = false;
+                if (closed[i]) continue;
                 int o = i * FIELDS;
-                boolean wet = wet(o);
-                long key = cell(held[o], held[o + 1], held[o + 2], Math.max(plan[6 * e + 3], plan[6 * e + 4]), cell, kind(o, wet));
-                int first = cells.get(key);
-                if (first < 0) {
-                    cells.put(key, i);
-                    continue;
-                }
-                absorb(held, first * FIELDS, o, CloudModel.SOOT_K, SmokeGrid.DROP_K);
-                if (wet) round(first * FIELDS);
-                merged[i] = true;
-                drop(e);
-                dirt = dirty(first, dirt);
+                kinds[i] = kind(o, wet(o));
+                identity[i] = mix(ctxSeed[(int) held[o + 12]] * 0x9E3779B97F4A7C15L + (long) held[o + 11]);
+                rows.put(identity[i], i);
+                startAt(i, held, o, blobEntry[i]);
             }
+            // last plan's merges hold while the member stays within HOLD of its reach
+            for (int i = 0; i < holding; i++) {
+                if (closed[i] || !was.has(identity[i])) continue;
+                int r = rows.get(was.get(identity[i]));
+                if (r < 0 || r == i || closed[r] || parent[r] != r || was.has(identity[r]) || kinds[r] != kinds[i] || !near(5 * r, 5 * i, HOLD * reach))
+                    continue;
+                absorbKept(r, i);
+                closed[i] = merged[i] = true;
+                parent[i] = r;
+                kept[r] = true;
+                drop(blobEntry[i]);
+                dirt = dirty(r, dirt);
+            }
+            // new merges: each puff left, in order, takes the later ones within reach of where it stood
+            centres.build(start, 5, holding, closed, reach);
+            for (int i = 0; i < holding; i++) {
+                if (closed[i]) continue;
+                int[] c = centres.candidates(start[5 * i], start[5 * i + 2], reach * start[5 * i + 3], i);
+                int m = c == null ? holding : centres.count;
+                boolean any = false;
+                for (int k = 0; k < m; k++) {
+                    int j = c == null ? k : c[k];
+                    // a puff that kept its members is not taken by another: an established merged puff keeps its look
+                    if (j <= i || closed[j] || kept[j] || kinds[j] != kinds[i] || !near(5 * i, 5 * j, reach)) continue;
+                    absorbKept(i, j);
+                    closed[j] = merged[j] = true;
+                    parent[j] = i;
+                    drop(blobEntry[j]);
+                    any = true;
+                }
+                if (any) dirt = dirty(i, dirt);
+            }
+            for (int i = 0; i < holding; i++) if (parent[i] != i) now.put(identity[i], identity[root(i)]);
             for (int k = 0; k < dirt; k++) {
                 int i = dirty[k];
                 isDirty[i] = false;
@@ -2689,32 +2728,51 @@ public final class SmokePuffs {
                 held(i);
             }
             dirt = 0;
-            cells.clear();
+            if (closed.length < placeCount) closed = new boolean[2 * placeCount];
+            if (identity.length < placeCount) identity = new long[2 * placeCount];
+            if (parent.length < placeCount) parent = new int[2 * placeCount];
+            if (kept.length < placeCount) kept = new boolean[2 * placeCount];
+            if (start.length < 5 * placeCount) start = new double[10 * placeCount];
+            rows.clear();
             for (int p = 0; p < placeCount; p++) {
-                if (placeGone[p]) continue;
-                int e = placeEntry[p], o = p * PLACE_FIELDS;
-                if (!mergeable(e) || places[o + P_MATERIAL] < 0) continue;
-                Vec3 cam = placeView[(int) places[o + P_CONTEXT]].camera();
-                long base = cell(cam.x + places[o], cam.y + places[o + 1], cam.z + places[o + 2], Math.max(plan[6 * e + 3], plan[6 * e + 4]), cell,
-                        2 + (int) places[o + P_MATERIAL]);
-                for (int slot = 0; slot < SLOTS; slot++) {
-                    long key = mix(base + slot);
-                    int first = cells.get(key);
-                    if (first < 0) {
-                        cells.put(key, p);
-                        break;
-                    }
-                    // a tube spot already in the group (and after past levels) — goes to the next: spots of one tube do
-                    // not merge
-                    if (!groups.disjoint(first, p)) continue;
-                    absorbPlace(first, p);
-                    groups.join(first, p);
-                    placeGone[p] = true;
-                    drop(e);
-                    dirt = dirty(first, dirt);
-                    break;
-                }
+                int o = p * PLACE_FIELDS;
+                closed[p] = placeGone[p] || !mergeable(placeEntry[p]) || places[o + P_MATERIAL] < 0;
+                parent[p] = p;
+                kept[p] = false;
+                if (closed[p]) continue;
+                identity[p] = ~placeSeed[p];
+                rows.put(identity[p], p);
+                startAt(p, places, o, placeEntry[p]);
             }
+            for (int p = 0; p < placeCount; p++) {
+                if (closed[p] || !was.has(identity[p])) continue;
+                int r = rows.get(was.get(identity[p]));
+                if (r < 0 || r == p || closed[r] || parent[r] != r || was.has(identity[r]) || !joins(r, p, HOLD * reach)) continue;
+                absorbPlaceKept(r, p);
+                closed[p] = placeGone[p] = true;
+                parent[p] = r;
+                kept[r] = true;
+                drop(placeEntry[p]);
+                dirt = dirty(r, dirt);
+            }
+            centres.build(start, 5, placeCount, closed, reach);
+            for (int p = 0; p < placeCount; p++) {
+                if (closed[p]) continue;
+                int[] c = centres.candidates(start[5 * p], start[5 * p + 2], reach * start[5 * p + 3], p);
+                int m = c == null ? placeCount : centres.count;
+                boolean any = false;
+                for (int k = 0; k < m; k++) {
+                    int q = c == null ? k : c[k];
+                    if (q <= p || closed[q] || kept[q] || !joins(p, q, reach)) continue;
+                    absorbPlaceKept(p, q);
+                    closed[q] = placeGone[q] = true;
+                    parent[q] = p;
+                    drop(placeEntry[q]);
+                    any = true;
+                }
+                if (any) dirt = dirty(p, dirt);
+            }
+            for (int p = 0; p < placeCount; p++) if (parent[p] != p) now.put(identity[p], identity[root(p)]);
             for (int k = 0; k < dirt; k++) {
                 int p = dirty[k];
                 isDirty[p] = false;
@@ -2722,6 +2780,112 @@ public final class SmokePuffs {
                 placeEntry[p] = -1;
                 place(p);
             }
+        }
+
+        /**
+         * A member stays with the puff it merged into in the last plan while it lies within this many of the level's
+         * reach: drifting snapshots (replayed on at their rate, stepped back at each refresh) put pairs on either side of
+         * the reach frame after frame.
+         */
+        static final double HOLD = 2;
+        /**
+         * Reach of the first cross-source level, in the smaller puff's visible edge (its plan's half-size; doubling each
+         * level): a group spans as far as a cell of the former world grid ({@code 0.5·2^level} of the edge by its octave),
+         * so dense spray, whose edge lies 3–4σ out, merges as far as before and thin smoke no farther.
+         */
+        static final double MERGE_REACH = 0.25;
+
+        /** Merges of the last plan per level (member identity → identity of the puff it merged into), and this plan's. */
+        private Links[] linksWere = {new Links(), new Links(), new Links()}, linksNow = {new Links(), new Links(), new Links()};
+        /** Row of each identity in the level's merge; the row each row merged into; identities. */
+        private final Cells rows = new Cells();
+        private int[] parent = new int[64];
+        private long[] identity = new long[64];
+        /** Rows that kept members of the last plan's merge at this level. */
+        private boolean[] kept = new boolean[64];
+
+        private int root(int i) {
+            while (parent[i] != i) i = parent[i];
+            return i;
+        }
+
+        /** This plan's merges become the last plan's (end of {@link #flush}). */
+        private void keepLinks() {
+            Links[] t = linksWere;
+            linksWere = linksNow;
+            linksNow = t;
+            for (Links l : linksNow) l.clear();
+        }
+
+        /** The last plan's merges of the other Draw ({@code SmokePuffs.start}): the alternating Draws continue one history. */
+        void adoptLinks(Draw from) {
+            Links[] t = linksWere;
+            linksWere = from.linksWere;
+            from.linksWere = t;
+        }
+
+        void forgetLinks() {
+            for (Links l : linksWere) l.clear();
+            for (Links l : linksNow) l.clear();
+        }
+
+        /** {@link #absorb} keeping a's look (identity, source, row, frame): a merged puff does not change its look as members' masses cross. */
+        private void absorbKept(int a, int b) {
+            int o = a * FIELDS;
+            double id = held[o + 11], c = held[o + 12], vary = held[o + 14], frame = held[o + 16];
+            absorb(held, o, b * FIELDS, CloudModel.SOOT_K, SmokeGrid.DROP_K);
+            held[o + 11] = id;
+            held[o + 12] = c;
+            held[o + 14] = vary;
+            held[o + 16] = frame;
+            if (wet(o)) round(o);
+        }
+
+        /** {@link #absorbPlace} keeping a's grain and source; places of one tube never merge (groups keep every tube). */
+        private void absorbPlaceKept(int a, int b) {
+            long seed = placeSeed[a];
+            int o = a * PLACE_FIELDS;
+            double c = places[o + P_CONTEXT];
+            absorbPlace(a, b);
+            groups.join(a, b);
+            placeSeed[a] = seed;
+            places[o + P_CONTEXT] = c;
+            double px = places[o], py = places[o + 1], pz = places[o + 2];
+            places[o + P_AIR] = placeView[(int) c].air(Math.sqrt(px * px + py * py + pz * pz), py);
+        }
+
+        private final CentreIndex centres = new CentreIndex();
+        /** Rows the level's merge passes over (merged, not mergeable) and each puff's merge kind ({@link #kind}). */
+        private boolean[] closed = new boolean[64];
+        private int[] kinds = new int[64];
+
+        /**
+         * Each row's place and visible edge where the level began (x, y, z, edge twice): merges are decided on them, so a puff
+         * that absorbs moves and grows without reaching farther (a group spans at most its first puff's reach) and a still
+         * scene regroups exactly as before.
+         */
+        private double[] start = new double[320];
+
+        /** Row i's place (from its numbers at o) and visible edge (its plan entry e) where the level begins. */
+        private void startAt(int i, double[] rows, int o, int e) {
+            int b = 5 * i;
+            start[b] = rows[o];
+            start[b + 1] = rows[o + 1];
+            start[b + 2] = rows[o + 2];
+            start[b + 3] = start[b + 4] = Math.max(plan[6 * e + 3], plan[6 * e + 4]);
+        }
+
+        /** Whether row b lay within reach of row a when the level began ({@link #close}'s distances, any colour); a, b: offsets in {@link #start}. */
+        private boolean near(int a, int b, double reach) {
+            double[] at = start;
+            double dx = at[b] - at[a], dy = at[b + 1] - at[a + 1], dz = at[b + 2] - at[a + 2];
+            double h = reach * Math.min(at[a + 3], at[b + 3]), v = reach * Math.min(at[a + 4], at[b + 4]);
+            return !(dx * dx + dz * dz > h * h || Math.abs(dy) > v);
+        }
+
+        /** Whether place q merges into place p at this reach: one substance, within reach where the level began, no shared tube. */
+        private boolean joins(int p, int q, double reach) {
+            return places[p * PLACE_FIELDS + P_MATERIAL] == places[q * PLACE_FIELDS + P_MATERIAL] && near(5 * p, 5 * q, reach) && groups.disjoint(p, q);
         }
 
         /**
@@ -4215,16 +4379,6 @@ public final class SmokePuffs {
     }
 
     /**
-     * World cell of the merge at a puff at (x, y, z) with edge radius r (m): size — cell·2^octave of the edge; kind —
-     * substance (not mixed).
-     */
-    static long cell(double x, double y, double z, double r, double cell, int kind) {
-        int octave = Math.getExponent(Math.max(r, 1e-3));
-        double size = Math.scalb(cell, octave);
-        return mix(mix(mix(mix(kind * 4096L + octave) + (long) Math.floor(x / size)) + (long) Math.floor(y / size)) + (long) Math.floor(z / size));
-    }
-
-    /**
      * Groups of merged tube places: a group (number — the place that holds it) — all the tubes of its places, and
      * between merge levels too.
      * Two groups merge only if they share no tube: the group's holder keeps one tube, and without the group's
@@ -4269,6 +4423,146 @@ public final class SmokePuffs {
 
         private static long key(int group, long t) {
             return mix(mix(group + 0x5851F42D4C957F2DL) ^ t);
+        }
+    }
+
+    /**
+     * Ground cells for the cross-source merge ({@code Draw.mergeLevel}): each row listed once, in the cell under its centre;
+     * a query scans the cells its own reach square covers. The rule bounds a pair by the smaller σ, so the querying row's
+     * own square holds every partner; {@link MergeIndex} lists each row over its own square, which for tube places (σ from
+     * a metre at the nozzle to tens far down a plume) put the wide ones into every query (68,600 candidate tests a frame in
+     * a mature 150-strike raid). A query wider than {@link #SPAN} cells a side, or a row the rule cannot bound, scans every
+     * row.
+     */
+    static final class CentreIndex {
+        static final int SPAN = 9;
+        double cell;
+        private final it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap cells = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
+        /** Each cell's rows, ascending, as a chain through {@code next} from {@code head}. */
+        private int[] next = new int[64], head = new int[64], out = new int[64];
+        private double[] sample = new double[64];
+        private int n;
+        int count;
+
+        void build(double[] rows, int stride, int n, boolean[] skip, double reach) {
+            this.n = n;
+            cells.clear();
+            cells.defaultReturnValue(-1);
+            int s = 0, step = Math.max(1, n / sample.length);
+            for (int j = 0; j < n && s < sample.length; j += step) {
+                double r = reach * rows[j * stride + 3];
+                if (!skip[j] && r > 0 && Double.isFinite(r)) sample[s++] = r;
+            }
+            java.util.Arrays.sort(sample, 0, s);
+            // cell side: twice the upper-quartile reach (plume places range widely; wide ones scan fewer cells)
+            cell = s == 0 ? 1 : Math.max(2 * sample[3 * s / 4], 1e-3);
+            if (next.length < n) next = new int[2 * n];
+            int cellCount = 0;
+            int[] tail = out.length < n ? new int[2 * n] : out;
+            for (int j = 0; j < n; j++) {
+                if (skip[j]) continue;
+                double x = rows[j * stride], z = rows[j * stride + 2];
+                if (!(Math.abs(x) < 1e15 * cell && Math.abs(z) < 1e15 * cell)) continue;
+                long key = key((long) Math.floor(x / cell), (long) Math.floor(z / cell));
+                int c = cells.get(key);
+                next[j] = -1;
+                if (c < 0) {
+                    c = cellCount++;
+                    cells.put(key, c);
+                    if (head.length <= c) head = java.util.Arrays.copyOf(head, 2 * head.length);
+                    if (tail.length <= c) tail = java.util.Arrays.copyOf(tail, 2 * tail.length);
+                    head[c] = j;
+                } else next[tail[c]] = j;
+                tail[c] = j;
+            }
+            out = tail;
+        }
+
+        /**
+         * Rows after {@code after} whose centre lies within half-side {@code r} of (x, z), ascending, in {@code out[0, count)}; null
+         * when the square is too wide for the cells (the caller scans every row).
+         */
+        int[] candidates(double x, double z, double r, int after) {
+            r *= 1 + 1e-9;
+            double lo = Math.floor((x - r) / cell), hi = Math.floor((x + r) / cell), lz = Math.floor((z - r) / cell), hz = Math.floor((z + r) / cell);
+            if (!(hi - lo < SPAN && hz - lz < SPAN)) return null;
+            int k = 0, lists = 0;
+            for (long cx = (long) lo; cx <= hi; cx++) for (long cz = (long) lz; cz <= hz; cz++) {
+                int c = cells.get(key(cx, cz));
+                if (c < 0) continue;
+                int from = k;
+                for (int j = head[c]; j >= 0; j = next[j]) {
+                    if (j <= after) continue;
+                    if (k == out.length) out = java.util.Arrays.copyOf(out, 2 * k);
+                    out[k++] = j;
+                }
+                if (k > from) lists++;
+            }
+            // each cell's chain is ascending; several are merged by a sort
+            if (lists > 1) java.util.Arrays.sort(out, 0, k);
+            count = k;
+            return out;
+        }
+
+        private static long key(long cx, long cz) {
+            return cx << 32 ^ (cz & 0xFFFFFFFFL);
+        }
+    }
+
+    /** Key → key, by open addressing (merges of a plan, {@code Draw.mergeLevel}). */
+    static final class Links {
+        private long[] keys = new long[1024], values = new long[1024];
+        private boolean[] used = new boolean[1024];
+        private int size;
+
+        void clear() {
+            if (size == 0) return;
+            java.util.Arrays.fill(used, false);
+            size = 0;
+        }
+
+        boolean has(long key) {
+            int mask = keys.length - 1;
+            for (int i = (int) mix(key) & mask; ; i = i + 1 & mask) {
+                if (!used[i]) return false;
+                if (keys[i] == key) return true;
+            }
+        }
+
+        long get(long key) {
+            int mask = keys.length - 1;
+            for (int i = (int) mix(key) & mask; ; i = i + 1 & mask) {
+                if (!used[i]) return 0;
+                if (keys[i] == key) return values[i];
+            }
+        }
+
+        void put(long key, long value) {
+            if (2 * (size + 1) > keys.length) grow();
+            int mask = keys.length - 1;
+            for (int i = (int) mix(key) & mask; ; i = i + 1 & mask) {
+                if (!used[i]) {
+                    used[i] = true;
+                    keys[i] = key;
+                    values[i] = value;
+                    size++;
+                    return;
+                }
+                if (keys[i] == key) {
+                    values[i] = value;
+                    return;
+                }
+            }
+        }
+
+        private void grow() {
+            long[] k = keys, v = values;
+            boolean[] u = used;
+            keys = new long[2 * k.length];
+            values = new long[2 * k.length];
+            used = new boolean[2 * k.length];
+            size = 0;
+            for (int i = 0; i < k.length; i++) if (u[i]) put(k[i], v[i]);
         }
     }
 

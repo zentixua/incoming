@@ -50,8 +50,8 @@ paths:
   121 screens from the old plan). At any other view than its own, the recorded quads and ribbons are measured on the
   current screen by the plan's fill law (`Recording.trim`): a turn brings quads planned beside the old frame into view
   (30°: 20.2 screens of a 13.3-screen plan). Over the budget, the most visible are kept in `fit`'s order while they fit;
-  over by more than the fade share (1 − `FIT_FADE`), the frame is planned at once. Never draw a recording without it. The alternating `Draw`s continue one history: merge level, cluster share and the
-  occlusion grid tier (`adoptOcclusion`). The camera vectors of a frame are copied into the filling `Draw`'s storage
+  over by more than the fade share (1 − `FIT_FADE`), the frame is planned at once. Never draw a recording without it. The alternating `Draw`s continue one history: merge level, the plan's merges
+  (`adoptLinks`), cluster share and the occlusion grid tier (`adoptOcclusion`). The camera vectors of a frame are copied into the filling `Draw`'s storage
   (`cameraBasis`), never into one being planned, and without per-frame allocation.
   The planning `Draw` must read only its own arrays and immutable or frozen inputs: `FarView` holds copies of the camera
   vectors, and a source's `visible` state that ticks change is saved at `begin` (`Source.visibility`). No Level, chunk

@@ -246,6 +246,28 @@ class SmokeFillTest {
             return clear;
         }
 
+        /**
+         * {@link #texturedTransmittanceRay} with colour: each puff's luminance {@code lum} (same order as its quads), mixed by
+         * its share of the ray's opacity (order-independent), over {@code sky}.
+         */
+        double shadedRay(double rx, double ry, double rz, List<Double> lum, double sky) throws IOException {
+            Vector3f f = view.forward(), l = view.left(), up = view.up();
+            double depth = rx * f.x + ry * f.y + rz * f.z;
+            double u = (rx * l.x + ry * l.y + rz * l.z) / depth, v = (rx * up.x + ry * up.y + rz * up.z) / depth;
+            double clear = surroundings(u, v), sum = 0, weight = 0;
+            for (int i = 0; i < puffs.size(); i++) {
+                Puff p = puffs.get(i);
+                double alpha = p.hit(rx, ry, rz, f, hit);
+                if (!(alpha > 0)) continue;
+                double a = alpha * Baked.get(p.sprite).alpha(hit[0], hit[1], p.mix);
+                clear *= 1 - a;
+                sum += a * lum.get(i);
+                weight += a;
+            }
+            double smoke = weight > 0 ? sum / weight : 0.4;
+            return clear * sky + (1 - clear) * smoke;
+        }
+
         private double surroundings(double u, double v) {
             double clear = veil == null ? 1 : veil.through(u, v);
             for (double[] q : faces) if (Math.abs(u - q[0]) <= q[2] && Math.abs(v - q[1]) <= q[3]) clear *= 1 - q[4];

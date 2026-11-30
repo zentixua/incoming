@@ -1002,11 +1002,18 @@ paths:
   at 8, the edge/inside views of 40 strikes already lost dark spreading clouds and plumes to smooth veil haze).
   Above that floor, first conceal occluded matter in world directions (`Draw.conceal`), then merge overlapping
   clumps and places from different sources with the same moment-preserving law at successive levels
-  (`Draw.mergeLevel`: world cells at 0.5/1/2 of the puff's edge by octaves of the edge — not of the screen: turning the
-  gaze does not disturb the merge; puffs of different looks (`SmokeGrid.Look`: smoke, the ejecta curtain, crushing dust,
+  (`Draw.mergeLevel`: in the frame's order each puff takes the later ones that lay within 1σ, 1.6σ, 1.6σ of the smaller
+  one's σ (`MERGE_REACH`; farther groups drew the raid at the wrong regional density, `SmokeFillTest`) where the level
+  began (`start`: a puff that absorbs does not reach farther, a still scene regroups exactly), in the world, not on
+  screen; the plan's merges are its history (`linksWere`, carried between the alternating `Draw`s): a member stays with
+  last plan's puff while within `HOLD` (2) of the reach, and a merged puff keeps its first puff's look (`absorbKept`).
+  Cells fixed in the world re-laid ~3 merged puffs a frame in a mature 150-strike raid as drifting and growing puffs
+  crossed cell edges and size octaves and the heavier member's look took over (`MatureRaidJitterTest`); a share of
+  membership fading at cell edges kept it continuous but redrew split puffs every frame (worse, alt/jitter2-report.md);
+  puffs of different looks (`SmokeGrid.Look`: smoke, the ejecta curtain, crushing dust,
   the burst cloud) and spray with smoke do not merge, spray stays round; places of one tube do not merge at any level —
   for a group of merged places all its tubes stay in it (`SmokePuffs.TubeGroups`, lives between levels: the group's
-  holder remembered one tube, and the groups A+B and B+A of the next level merged), a cell holds up to `SLOTS` groups;
+  holder remembered one tube, and the groups A+B and B+A of the next level merged);
   the places of neighbouring tubes converge in pairs; a row of tube places merged along the axis,
   creates beads or a thick tube and adds opacity at the bottom of a dense plume (`SmokeRaidTest`, edge view));
   If merging still cannot fit, `Draw.fit` keeps the most visible quads within the floor budget, ranked by their
@@ -1211,7 +1218,7 @@ paths:
   only (`FxLayer.daySun`); pair integrals between puffs are not used (`CloudSunTest`).
 - A puff's look (offsets, size, frame, mirror) hashes its source seed and number: groups whose count changes number
   members by `SmokeGrid.Sink.slot` (`*SLOT*`); in emission order a young Shahed-136 renumbered ~20 times in 4 s.
-  Segment rows end in a fractional puff. Still discrete: `MERGE`, `mergeLevel` cells (`SmokeJitterTest`).
+  Segment rows end in a fractional puff. Still discrete: `MERGE` (`SmokeJitterTest`).
 - Settled smoke (`SmokePuffs.settled`, presentation): share 0→1 from 0.3 of `CloudModel.topSeconds` to the top, in
   the vertex `Look` byte; `fx.fsh` reads `SIX_BLUR` coarser copies (never finer than copy `SIX_BLUR`), clusters drop `SETTLED_CLUSTER` of extra puffs.
   Fire, launch clouds, trails: 0. A/B: scenario `smoke-war`.
