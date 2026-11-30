@@ -93,7 +93,8 @@ paths:
   (`PallHeroes` in `fx_pall_composite` `mediumTo`): heroes are marched from the eye, not from the near volume's end, so
   the near-volume split laid a street's smoke behind every pane, tinted, in near-volume cells. Light from below a hero is
   the sunlit ground shaded along the sun's ray from that ground, never the column through the point (a flat black
-  underside over a street camera).
+  underside over a street camera). A high cap shades the sun and its share of the sky dome on points below it
+  (`heroCapAbove`; the light samples reach only 1.2-1.4 cap radii: ground dust under a 200 m cap glowed white).
   Veil's GLSL writer drops the semicolon after a statement `x++;`/`x--;` (shader fails only in game): write `x += 1;`.
 
 ## Time

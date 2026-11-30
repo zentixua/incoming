@@ -214,6 +214,18 @@ float heroCapAt(vec3 p, float cone) {
     return gH[1].z * gH[14].z * heroCapProfile(d);
 }
 
+// the cap's depth on a light path from p along d (d.y > 0) beyond reach blocks: one sample where the path crosses the cap's
+// centre height, over the chord the cap's thickness and width allow. A point under a high cap (a 60-80 s cloud stands
+// 150-300 m up, the light samples reach 1.2-1.4 cap radii) took full sun and sky in its shadow: the ground dust under a
+// black cloud glowed white, brighter than the sunlit sand beside it
+float heroCapAbove(vec3 p, vec3 d, float reach) {
+    if (d.y <= 0.02 || gH[1].z <= 0.0) return 0.0;
+    float s = (gH[0].y - p.y) / d.y;
+    if (s <= reach) return 0.0;
+    float chord = min(2.0 * gH[1].x / d.y, 2.0 * gH[0].w / max(sqrt(1.0 - d.y * d.y), 0.05));
+    return heroSmoothSum(p + d * s) * chord;
+}
+
 // hero sample at eye-relative p: extinction with billows (w) and light per path unit (rgb), as smokeStep returns
 vec4 heroStep(vec3 p, float cone) {
     float seed = gH[6].w * 17.0;
@@ -263,6 +275,13 @@ vec4 heroStep(vec3 p, float cone) {
     if (gHeroFine) up = own + heroCapAt(p + vec3(0.0, h1, 0.0), cone) * h1 + heroCapAt(p + vec3(0.0, h2, 0.0), cone) * (h2 - h1)
             + heroSmoothSum(p + vec3(0.0, h3, 0.0)) * (h3 - h2) + heroSmoothSum(p + vec3(0.0, 0.6 * R, 0.0)) * 0.4 * R + heroSmoothSum(p + vec3(0.0, 1.2 * R, 0.0)) * R;
     else up = own + sig.x * h2 + heroSmoothSum(p + vec3(0.0, h3, 0.0)) * (0.6 * R - h2) + heroSmoothSum(p + vec3(0.0, 1.2 * R, 0.0)) * R;
+    // sky from above: a high cap hides only its share of the dome, R² / (R² + H²) (est.: a disc seen from below), so the sky's
+    // depth takes the cap's depth through that share, not whole (a cap 50 m wide 200 m up hides ~6 % of the sky)
+    float capUp = heroCapAbove(p, vec3(0.0, 1.0, 0.0), 2.2 * R);
+    if (capUp > 0.0) {
+        float H = gH[0].y - p.y, dome = R * R / (R * R + H * H);
+        up += -log(1.0 - dome + dome * exp(-min(capUp, 30.0)));
+    }
     float down = own + st * h1 + heroSmoothSum(p - vec3(0.0, 0.4 * R, 0.0)) * 0.6 * R + heroSmoothSum(p - vec3(0.0, 1.2 * R, 0.0)) * R;
     vec3 light = vec3(0.0);
     if (PallSun.w > 0.0) {
@@ -271,6 +290,7 @@ vec4 heroStep(vec3 p, float cone) {
                 + heroSmoothSum(p + gSun * h3) * (h3 - h2) + heroSmoothSum(p + gSun * (0.6 * R)) * (0.5 * R)
                 + heroSmoothSum(p + gSun * (1.4 * R)) * (0.9 * R);
         else toSun = own + sig.x * h2 + heroSmoothSum(p + gSun * h3) * (0.6 * R - h2) + heroSmoothSum(p + gSun * (1.4 * R)) * (0.9 * R);
+        toSun += heroCapAbove(p, gSun, 2.3 * R);
         float away = st * h1 + heroSmoothSum(p - gSun * (0.5 * R)) * R;
         float cs = g * dot(-gDir, gSun);
         light += vec3(pallDiffuse(w.r, g, toSun, toSun + away, 0.0, 1.0, PallSunLight.r, 1.0, 0.0, 0.0, 0.0, cs),
