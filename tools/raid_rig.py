@@ -293,7 +293,7 @@ def du(p):
 def run(a):
     job(a, f"raid-rig-{a.name}", [sys.executable, __file__, "inside-run", "--root", a.root, a.name, a.jar, "--town", a.town, "--view", a.view]
         + (["--shaders"] if a.shaders else []) + (["--stills"] if a.stills else []) + (["--reuse"] if a.reuse else [])
-        + (["--only", a.only] if a.only else []))
+        + (["--only", a.only] if a.only else []) + [x for p in a.prop for x in ("--prop", p)])
 
 
 def job(a, name, cmd):
@@ -345,7 +345,7 @@ def inside_run(a):
     set_flashback(d, False)
     log("export")
     t2 = time.time()
-    rc = client(d, None, jar, 2400, {"replayscan.film": plan_file})
+    rc = client(d, None, jar, 2400, {"replayscan.film": plan_file, **dict(p.split("=", 1) for p in a.prop)})
     film_s = time.time() - t2
     shutil.copy2(os.path.join(d, "logs", "latest.log"), os.path.join(out, "film.log"))
     for f in glob.glob(os.path.join(d, "mods", "replayscan-*.jar")):
@@ -430,6 +430,8 @@ def main():
         p.add_argument("--stills", action="store_true", help="one frame of each of the town's views, 75 s into the raid")
         p.add_argument("--reuse", action="store_true", help="film the variant's last take again, no new raid")
         p.add_argument("--only", help="comma list of shot names to export (e.g. day-angle-2 for a quick jitter check)")
+        p.add_argument("--prop", action="append", default=[], metavar="KEY=VALUE",
+                       help="JVM property of the export client (a variant's diagnostic switch or log), repeatable")
     sub.add_parser("raid", help="print the strike plan")
     a = ap.parse_args()
     if a.cmd == "raid":
