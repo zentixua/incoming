@@ -58,7 +58,7 @@ TOWNS = {
                 "bearings": (120, 170), "views": {
                     # east, side-lit, the volcano left behind the town
                     "angle-1": ((-500, 50, 520), (-1100, 90, 560), 60),
-                    # north-east, the volcano straight behind the town, sun ahead
+                    # north-east, the volcano straight behind the town, sun ahead (Artem's pick for the comparisons)
                     "angle-2": ((-660, 60, 110), (-1150, 90, 560), 60),
                     # south-east, front-lit, the volcano on the left
                     "angle-3": ((-800, 50, 900), (-1050, 85, 450), 60)}},
@@ -67,7 +67,7 @@ TOWN = TOWNS["volcano"]
 SEED = 20261130
 SHAHEDS, GRADS, MISSILES = 96, 42, 12
 LAUNCH_SPAN_S = 100  # launches spread over this; flights 25-35 s, so hits fall over about two minutes
-SETTLE_TICKS = 900  # after the teleport: chunks, LOD Server Support and Voxy around the town
+SETTLE_TICKS = 2400  # after the teleport: chunks, LOD Server Support and Voxy around the town finish before the raid
 RAID_TICKS = 4200  # from the first launch to leaving: the last shot ends at 190 s
 DAY, DUSK = 6000, 12600
 # Shots: (name, start s after the first launch, seconds, camera, day time). One continuous take per view over the whole
@@ -420,7 +420,7 @@ def main():
         p.add_argument("jar", help="mod jar, scenario jar or git ref")
         p.add_argument("--shaders", action="store_true", help="the instance's shader pack on (vanilla by default)")
         p.add_argument("--town", default="volcano", choices=sorted(TOWNS))
-        p.add_argument("--view", default="angle-1", help="the side view filmed by day and at dusk (the town's `views`)")
+        p.add_argument("--view", default="angle-2", help="the side view filmed by day and at dusk (the town's `views`)")
         p.add_argument("--stills", action="store_true", help="one frame of each of the town's views, 75 s into the raid")
         p.add_argument("--reuse", action="store_true", help="film the variant's last take again, no new raid")
     sub.add_parser("raid", help="print the strike plan")
