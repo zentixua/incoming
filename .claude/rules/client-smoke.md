@@ -65,6 +65,18 @@ paths:
   (a crater changes the inner band). A model costs ~2.5–3 ms to build, live or resent, so resent builds share
   `BUILD_NANOS` (3 ms) a tick, nearest first, each waiting up to `CHUNK_WAIT` for the chunk under it.
 
+- Hero volumes (`fx/smoke/HeroShape`, `hero.glsl` in the general `fx_pall` ray, slots `FarBlasts.heroes`, at most 16 by
+  screen size): a young strike cloud drawn as three analytic densities moment-matched to the very Gaussians `CloudModel.blobs`
+  emits for its puffs (cap layers, the tapered stem pieces with their soot, the crushed skirt; the wave-lifted ground dust
+  stays puffs), so both renderers draw one matter (`HeroShapeTest`: extinction per part, stem foot/top σ and soot share).
+  The puffs of those parts take the opacity the slot leaves (`Sink.hero`, kept in the snapshot's look field). Only while
+  young: to `FarBlasts.HERO_YOUNG` 20 s at 50 kg, W^⅓-scaled, then the puffs over a 0.6 s crossfade (blind judge vs
+  footage: the volume won the young day pairs, the puffs the 40–60 s ones). Light by the puffs' laws, not the pall's: sky
+  light on matter as on open-sky blocks (`PallPass.Frame.heroSky`; the pall's sky colour drew it blue by day and black at
+  dusk), fire light with the puffs' reach (16 r) and on-screen cap (`fx_balls.glsl`; unclipped, a crater fire 80 m below lit
+  the night cap flat orange). Heroes never enter the near volume: a frame with nothing else for the pall
+  (`Frame.heroesOnly`) skips its passes and clears its sums to clear air. `-Dincoming.hero.max=0` turns them off.
+
 ## Time
 - Every conventional cloud, ground dust, smoke source and trail ages on the motion age M (`docs/design/time.md` §8.3
   rule 2): `BlastTime`, the grid clock (`SmokeGrid`) and trail births (`TrailPoints.age`) move by a jump nobody in the
