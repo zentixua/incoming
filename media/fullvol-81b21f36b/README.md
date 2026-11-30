@@ -7,3 +7,7 @@ Frames of fullvol 81b21f36b, raid rig (volcano town, camera shake off, no shader
 - day-angle-2-100s-clean.jpg: the view from 60 m, clean.
 
 Jitter (raid_jitter.py, day 130-178 s): flicker 0.083, pops 0 %, p95 0.
+
+Same take with fullvol off (`-Dincoming.smoke.fullvol=false`, the puffs): street-60s-fullvol-off.jpg,
+street-80s-fullvol-off.jpg, cmp-60s-fullvol-on-left-off-right.jpg. The orange and grey squares near the camera and the
+white beach are there with fullvol off too: they are not drawn by the volume.
