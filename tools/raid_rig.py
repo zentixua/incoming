@@ -42,7 +42,8 @@ TOOLS = os.path.dirname(os.path.abspath(__file__))
 
 # Towns of the Project Zearth map (building-block sections per cell, region scan). Strikes land in a disc of `r` around
 # `center`; `street`: the recording player and the street camera, a street (heightmap: open along the view, buildings
-# on both sides) near the centre, so the strikes are inside the player's loaded chunks; `bearings`: launch directions
+# on both sides; with leaves, so no tree fills the view) 100-170 m from the centre, looking at it along open ground,
+# so the strikes are inside the player's loaded chunks; `bearings`: launch directions
 # (degrees from south toward east) keeping launch points inside the map (x -3072..5120, z -4608..3072); `views`: fixed
 # cameras, eye (x, height above the ground under it, z) and aim point, found in the replay (`rise`).
 TOWNS = {
@@ -54,7 +55,7 @@ TOWNS = {
                      "angle-2": ((2450, 50, 560), (3070, 95, 520), 60),
                      "angle-3": ((3600, 70, 1000), (3070, 95, 480), 60)}},
     # town north-east of the volcano in the south-west (cone x -1504..-1312, z 704..900, peak y 193), about 360 m across
-    "volcano": {"center": (-1050, 450), "r": 180, "ground": 70, "street": (-1067, 507), "street_aim": (-1067, 85, 307),
+    "volcano": {"center": (-1050, 450), "r": 180, "ground": 70, "street": (-1127, 543), "street_aim": (-1050, 95, 450),
                 "bearings": (120, 170), "views": {
                     # east, side-lit, the volcano left behind the town
                     "angle-1": ((-500, 50, 520), (-1100, 90, 560), 60),
