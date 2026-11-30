@@ -28,6 +28,12 @@ public final class HeroTiles {
     private static final long[] ORDER = new long[MAX];
     private static final int[] FILL = new int[TILES_X * TILES_Y];
     private static final Vector4f V = new Vector4f();
+    /** Box corners in clip space. */
+    private static final float[] C = new float[32];
+    /** Clip w of the eye plane the boxes are cut at (blocks in front of the eye). */
+    private static final float NEAR_W = 0.05f;
+    /** Box edges by corner (bit 0 x, 1 y, 2 z). */
+    private static final int[][] EDGES = {{0, 1}, {2, 3}, {4, 5}, {6, 7}, {0, 2}, {1, 3}, {4, 6}, {5, 7}, {0, 4}, {1, 5}, {2, 6}, {3, 7}};
     /** Last binning: clouds listed, tile entries, entries dropped by full lists (scenario log). */
     static int listed, entries, dropped;
 
@@ -50,19 +56,38 @@ public final class HeroTiles {
             if (!(x1 >= x0 && y1 >= y0 && z1 >= z0)) continue;
             double dx = Math.max(Math.max(x0, -x1), 0), dy = Math.max(Math.max(y0, -y1), 0), dz = Math.max(Math.max(z0, -z1), 0);
             float nx0 = Float.MAX_VALUE, ny0 = Float.MAX_VALUE, nx1 = -Float.MAX_VALUE, ny1 = -Float.MAX_VALUE;
-            boolean whole = false;
-            for (int c = 0; c < 8 && !whole; c++) {
-                V.set((c & 1) == 0 ? x0 : x1, (c & 2) == 0 ? y0 : y1, (c & 4) == 0 ? z0 : z1, 1f);
-                viewProjection.transform(V);
-                // a corner behind the eye: the box straddles the eye plane, so its projection is unbounded
-                if (V.w < 1e-3f) whole = true;
-                else {
-                    float px = V.x / V.w, py = V.y / V.w;
-                    nx0 = Math.min(nx0, px); nx1 = Math.max(nx1, px);
-                    ny0 = Math.min(ny0, py); ny1 = Math.max(ny1, py);
+            boolean inside = x0 <= 0 && x1 >= 0 && y0 <= 0 && y1 >= 0 && z0 <= 0 && z1 >= 0;
+            int front = 0;
+            if (!inside) {
+                for (int c = 0; c < 8; c++) {
+                    V.set((c & 1) == 0 ? x0 : x1, (c & 2) == 0 ? y0 : y1, (c & 4) == 0 ? z0 : z1, 1f);
+                    viewProjection.transform(V);
+                    C[c * 4] = V.x; C[c * 4 + 1] = V.y; C[c * 4 + 2] = V.z; C[c * 4 + 3] = V.w;
+                    if (V.w > NEAR_W) front++;
+                }
+                if (front == 0) continue;
+                // corners in front project as they are; an edge through the eye plane adds its crossing (the box's part in
+                // front of the eye), so a box reaching behind the eye lists only the tiles its front part covers
+                for (int c = 0; c < 8; c++) {
+                    if (C[c * 4 + 3] > NEAR_W) {
+                        float px = C[c * 4] / C[c * 4 + 3], py = C[c * 4 + 1] / C[c * 4 + 3];
+                        nx0 = Math.min(nx0, px); nx1 = Math.max(nx1, px);
+                        ny0 = Math.min(ny0, py); ny1 = Math.max(ny1, py);
+                    }
+                }
+                if (front < 8) {
+                    for (int[] edge : EDGES) {
+                        int a = edge[0] * 4, b = edge[1] * 4;
+                        float wa = C[a + 3], wb = C[b + 3];
+                        if ((wa > NEAR_W) == (wb > NEAR_W)) continue;
+                        float u = (NEAR_W - wa) / (wb - wa);
+                        float px = (C[a] + (C[b] - C[a]) * u) / NEAR_W, py = (C[a + 1] + (C[b + 1] - C[a + 1]) * u) / NEAR_W;
+                        nx0 = Math.min(nx0, px); nx1 = Math.max(nx1, px);
+                        ny0 = Math.min(ny0, py); ny1 = Math.max(ny1, py);
+                    }
                 }
             }
-            if (whole) {
+            if (inside) {
                 nx0 = ny0 = -1;
                 nx1 = ny1 = 1;
             } else if (nx1 < -1 || nx0 > 1 || ny1 < -1 || ny0 > 1) continue;

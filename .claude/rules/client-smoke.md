@@ -77,6 +77,16 @@ paths:
   the night cap flat orange). Heroes never enter the near volume: a frame with nothing else for the pall
   (`Frame.heroesOnly`) skips its passes and clears its sums to clear air. `-Dincoming.hero.max=0` turns them off.
 
+- fullvol (`FarBlasts.FULLVOL`, default; `-Dincoming.smoke.fullvol=false` the puffs with young heroes): every land blast cloud
+  is the hero volume for its whole life, with the wave-lifted ground dust as a fourth part, up to `VOL_MAX` 256 by screen size;
+  its cap/stem/skirt/ground puffs are not emitted while its slot is whole (curtain, condensation, water, fire smoke stay puffs).
+  A shape rebuild (`HeroShape.write`: the model's whole emission) costs 0.1–0.3 ms, so shapes are cached per cloud, rebuilt
+  every 4 % of their age (most overdue first, `volPlan`, ~1 ms a frame) and moved on by their last rate at most 3 intervals,
+  never by the span between rebuilds. Screen tiles (`HeroTiles`, 32 × 18, 64 nearest per tile) feed the ray: the tile's
+  clouds front to back, each with its own air, stopping when opaque; steps shared per pixel (4 × the rung's ray steps). Skirt
+  and ground dust at `HeroShape.SKIRT_FINE` of their extinction (calibration to footage, foot τ 0.35–0.55 over a meadow).
+  Veil's GLSL writer drops the semicolon after a statement `x++;`/`x--;` (shader fails only in game): write `x += 1;`.
+
 ## Time
 - Every conventional cloud, ground dust, smoke source and trail ages on the motion age M (`docs/design/time.md` §8.3
   rule 2): `BlastTime`, the grid clock (`SmokeGrid`) and trail births (`TrailPoints.age`) move by a jump nobody in the

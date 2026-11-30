@@ -288,6 +288,8 @@ public final class FarBlasts {
         /** fullvol: the volume's last two shapes (base-relative, {@link #volShape}) and their ages, s (−1: none). */
         float[] volA, volB;
         double volTa = -1, volTb = -1;
+        /** fullvol: among this frame's most overdue rebuilds ({@link #volPlan}). */
+        boolean volGo;
 
         @Override
         public double heroShare() {
@@ -1217,6 +1219,7 @@ public final class FarBlasts {
         int count = 0;
         volSpent = 0;
         volFrom = now;
+        if (FULLVOL) volPlan(partial);
         for (Event e : EVENTS) {
             if (e.heroWanted && !e.heroSlot) {
                 if (slotted >= HERO_MAX) e.heroWanted = false;
@@ -1299,7 +1302,7 @@ public final class FarBlasts {
     /** fullvol shape of {@code e} at age t into {@code out} at {@code at} (base-relative), from its cached shapes or a rebuild. */
     private static boolean volShape(Event e, double t, float[] out, int at) {
         boolean due = e.volB == null || t < e.volTb || t - e.volTb >= volInterval(t);
-        if (due && (e.volB == null || t < e.volTb || volSpent < VOL_NANOS)) {
+        if (due && (e.volB == null || t < e.volTb || e.volGo)) {
             long from = System.nanoTime();
             float[] next = e.volA != null ? e.volA : new float[VOL_FLOATS];
             double share = e.capMatterShare(t);
@@ -1310,7 +1313,9 @@ public final class FarBlasts {
             SKIRT_W[0] = e.matterR; SKIRT_W[1] = e.matterG; SKIRT_W[2] = e.matterB;
             boolean ok = ua.zentix.incoming.client.fx.smoke.HeroShape.write(e.model, t, CAP_W, STEM_W, SKIRT_W, e.seed, true,
                     ua.zentix.incoming.client.fx.smoke.HeroShape.SKIRT_FINE, next, 0);
-            volSpent += System.nanoTime() - from;
+            long took = System.nanoTime() - from;
+            volSpent += took;
+            volMean += (Math.min(took, 4 * volMean) - volMean) * 0.05;
             volBuilds++;
             if (!ok) {
                 e.volA = e.volB = null;
@@ -1330,7 +1335,9 @@ public final class FarBlasts {
             System.arraycopy(b, 0, out, at, VOL_FLOATS);
             return true;
         }
-        double span = e.volTb - e.volTa, u = Math.min(t - e.volTb, span) / span;
+        // moved on by the last rate at most VOL_AHEAD intervals of its age (a raid's young clouds wait a few frames for their
+        // rebuild); never by the span between two rebuilds, which a starved cloud stretches (a 35 s span moved bounds 100 s on)
+        double span = e.volTb - e.volTa, u = Math.min(t - e.volTb, VOL_AHEAD * Math.max(volInterval(e.volTb), 0.05)) / span;
         for (int i = 0; i < VOL_FLOATS; i++) {
             float v = (float) (b[i] + (b[i] - a[i]) * u);
             // quantities that are never negative (radii, extinctions, shares) stay so
@@ -1340,6 +1347,38 @@ public final class FarBlasts {
     }
 
     private static int volBuilds;
+    /** Mean rebuild time, ns (for {@link #volPlan}). */
+    private static double volMean = 150_000;
+    /** Extrapolation reach in shape intervals: a linear move over 3 × 4 % of the age is within 1.5 % of the shape. */
+    static final double VOL_AHEAD = 3;
+    static final int VOL_MIN_BUILDS = 4;
+    private static final long[] VOL_ORDER = new long[1024];
+
+    /**
+     * fullvol: this frame's rebuilds are the most overdue shapes (age since their last rebuild over their interval), as many as
+     * fit {@link #VOL_NANOS} at the mean rebuild time; the rest move on by their rates.
+     */
+    private static void volPlan(float partial) {
+        int n = 0;
+        for (Event e : EVENTS) {
+            e.volGo = false;
+            if (!e.heroSlot || e.volB == null || n >= VOL_ORDER.length) continue;
+            double t = BlastTime.seconds(BlastTime.ticks(), e.born, partial);
+            double over = (t - e.volTb) / Math.max(volInterval(t), 1e-3);
+            if (!(over >= 1)) continue;
+            VOL_EVENTS[n] = e;
+            VOL_ORDER[n] = ((long) Float.floatToIntBits((float) over) << 32) | n;
+            n++;
+        }
+        if (n == 0) return;
+        java.util.Arrays.sort(VOL_ORDER, 0, n);
+        // at least VOL_MIN_BUILDS: a preempted client thread (a loaded host) measures rebuilds tens of times their cost
+        int fit = (int) Math.max(VOL_MIN_BUILDS, VOL_NANOS / Math.max(volMean, 1));
+        for (int i = n - 1; i >= 0 && i >= n - fit; i--) VOL_EVENTS[(int) VOL_ORDER[i]].volGo = true;
+        java.util.Arrays.fill(VOL_EVENTS, 0, n, null);
+    }
+
+    private static final Event[] VOL_EVENTS = new Event[1024];
     private static final Event[] HERO_BEST = new Event[HERO_CAP];
     private static final double[] HERO_SCORE = new double[HERO_CAP];
 

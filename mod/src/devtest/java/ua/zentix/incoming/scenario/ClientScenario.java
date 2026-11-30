@@ -2036,6 +2036,9 @@ public final class ClientScenario {
         // smoke-raid: 150 strikes (Shahed-136, Grad, cruise missile) over a 300 m town-sized area at once, seen from 300 m and 40 m up
         // (INCOMING_RAID_TIME, default day 6000); frames by age, the volume's cost in the per-second lines
         boolean raid = "smoke-raid".equals(mode);
+        // INCOMING_HERO_MAX: volume slots (0: every cloud by its puffs, the baseline)
+        if (raid && System.getenv("INCOMING_HERO_MAX") != null)
+            ua.zentix.incoming.client.far.FarBlasts.scenarioHeroMax(Integer.parseInt(System.getenv("INCOMING_HERO_MAX")));
         boolean fire = "smoke-fire".equals(mode), mass = raid || "smoke-mass".equals(mode), war = mass || "smoke-war".equals(mode);
         boolean salvo = !"smoke-column".equals(mode) && !fire && !war, withPall = "smoke-salvo-pall".equals(mode);
         at(40, () -> {
@@ -2050,11 +2053,23 @@ public final class ClientScenario {
             var server = Minecraft.getInstance().getSingleplayerServer();
             server.execute(() -> {
                 if (raid) {
-                    // a town: the nearest village, its centre 90 m ahead (aimAhead)
-                    var village = server.overworld().findNearestMapStructure(net.minecraft.tags.StructureTags.VILLAGE, net.minecraft.core.BlockPos.ZERO, 100, false);
-                    if (village != null) {
-                        Incoming.LOG.info("SCENARIO raid village at {} {}", village.getX(), village.getZ());
-                        Minecraft.getInstance().execute(() -> cmd(String.format(java.util.Locale.ROOT, "tp @s %d 170 %d 0 40", village.getX(), village.getZ() - 90)));
+                    // dry land: the first plains or forest point whose 800 m square around the raid (camera 300 m north of it) holds no
+                    // ocean, river or beach (biome lookups only, no chunk loads); the target 90 m ahead (aimAhead)
+                    var level = server.overworld();
+                    for (int i = 0; i < 400; i++) {
+                        int cx = (i % 20 - 10) * 512, cz = (i / 20 - 10) * 512;
+                        boolean dry = true;
+                        for (int dx = -400; dx <= 400 && dry; dx += 100) {
+                            for (int dz = -400; dz <= 400 && dry; dz += 100) {
+                                var b = level.getBiome(new net.minecraft.core.BlockPos(cx + dx, 64, cz + dz));
+                                if (b.is(net.minecraft.tags.BiomeTags.IS_OCEAN) || b.is(net.minecraft.tags.BiomeTags.IS_RIVER)
+                                        || b.is(net.minecraft.tags.BiomeTags.IS_BEACH) || b.is(net.minecraft.tags.BiomeTags.IS_MOUNTAIN)) dry = false;
+                            }
+                        }
+                        if (!dry) continue;
+                        int x = cx, z = cz;
+                        Incoming.LOG.info("SCENARIO raid site at {} {}", x, z);
+                        Minecraft.getInstance().execute(() -> cmd(String.format(java.util.Locale.ROOT, "tp @s %d 170 %d 0 40", x, z - 90)));
                         return;
                     }
                 }

@@ -15,10 +15,11 @@ const int HERO_LIST = 64;
 // march: at most this many samples per hero along a ray; base step = interval / HERO_SPAN
 const int HERO_STEPS = 64;
 const float HERO_SPAN = 40.0;
-// all clouds of a pixel share this many samples (a raid's tile can hold dozens): each cloud takes what is left over the clouds
-// still to come, at least HERO_STEPS_MIN
-const int HERO_BUDGET = 192;
-const int HERO_STEPS_MIN = 10;
+// all clouds of a pixel share HERO_BUDGET_PER × the detail rung's ray steps (PallFrame.y: HIGH 48 → 192, MEDIUM 28 → 112, LOW 22
+// → 88; the pall's GPU budget ladder lowers them before it interleaves rays): each cloud takes what is left over the clouds
+// still to come, between HERO_STEPS_MIN and the rung's share of HERO_STEPS
+const int HERO_BUDGET_PER = 4;
+const int HERO_STEPS_MIN = 8;
 // a cloud whose cap spans fewer pixels than this lights its matter from its smooth envelope only (no billow self-shadow:
 // a billow there is under a pixel or two)
 const float HERO_FINE_PX = 40.0;
@@ -257,15 +258,17 @@ vec4 heroStep(vec3 p, float cone) {
     float R = max(gH[0].w, 1.0), h1 = 0.05 * R, h2 = 0.15 * R, h3 = 0.3 * R;
     float own = (sig.y + sig.z + sg) * h1;
     float up;
+    // fullvol: the billows' own shadow from two samples with their domes (h1, h2), the envelope beyond without noise (the third
+    // billow sample at h3 cost a third of the cap's light for a shade the envelope carries)
     if (gHeroFine) up = own + heroCapAt(p + vec3(0.0, h1, 0.0), cone) * h1 + heroCapAt(p + vec3(0.0, h2, 0.0), cone) * (h2 - h1)
-            + heroCapAt(p + vec3(0.0, h3, 0.0), cone) * (h3 - h2) + heroSmoothSum(p + vec3(0.0, 0.6 * R, 0.0)) * 0.4 * R + heroSmoothSum(p + vec3(0.0, 1.2 * R, 0.0)) * R;
+            + heroSmoothSum(p + vec3(0.0, h3, 0.0)) * (h3 - h2) + heroSmoothSum(p + vec3(0.0, 0.6 * R, 0.0)) * 0.4 * R + heroSmoothSum(p + vec3(0.0, 1.2 * R, 0.0)) * R;
     else up = own + sig.x * h2 + heroSmoothSum(p + vec3(0.0, h3, 0.0)) * (0.6 * R - h2) + heroSmoothSum(p + vec3(0.0, 1.2 * R, 0.0)) * R;
     float down = own + st * h1 + heroSmoothSum(p - vec3(0.0, 0.4 * R, 0.0)) * 0.6 * R + heroSmoothSum(p - vec3(0.0, 1.2 * R, 0.0)) * R;
     vec3 light = vec3(0.0);
     if (PallSun.w > 0.0) {
         float toSun;
         if (gHeroFine) toSun = own + heroCapAt(p + gSun * h1, cone) * h1 + heroCapAt(p + gSun * h2, cone) * (h2 - h1)
-                + heroCapAt(p + gSun * h3, cone) * (h3 - h2) + heroSmoothSum(p + gSun * (0.6 * R)) * (0.5 * R)
+                + heroSmoothSum(p + gSun * h3) * (h3 - h2) + heroSmoothSum(p + gSun * (0.6 * R)) * (0.5 * R)
                 + heroSmoothSum(p + gSun * (1.4 * R)) * (0.9 * R);
         else toSun = own + sig.x * h2 + heroSmoothSum(p + gSun * h3) * (0.6 * R - h2) + heroSmoothSum(p + gSun * (1.4 * R)) * (0.9 * R);
         float away = st * h1 + heroSmoothSum(p - gSun * (0.5 * R)) * R;
@@ -343,7 +346,7 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
     if (n <= 0) return;
     ivec2 tile = clamp(ivec2(floor((ndc * 0.5 + 0.5) * vec2(HERO_TILES_X, HERO_TILES_Y))), ivec2(0), ivec2(HERO_TILES_X - 1, HERO_TILES_Y - 1));
     int first = (tile.y * HERO_TILES_X + tile.x) * (HERO_LIST / 4);
-    int used = 0;
+    int used = 0, budget = HERO_BUDGET_PER * int(PallFrame.y + 0.5), most = clamp(int(PallFrame.y + 0.5) * HERO_STEPS / 48, HERO_STEPS_MIN, HERO_STEPS);
     // clouds left in the list (for the step share)
     int left = 0;
     for (int j = 0; j < HERO_LIST / 4; j++) {
@@ -366,7 +369,7 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
             sp.y = min(sp.y, scene);
             if (sp.y <= sp.x) continue;
             gHeroFine = max(gH[0].w, gH[13].w) > HERO_FINE_PX * max(sp.x, 1.0) * gPixel;
-            int steps = clamp((HERO_BUDGET - used) / (left + 1), HERO_STEPS_MIN, HERO_STEPS);
+            int steps = clamp((budget - used) / (left + 1), HERO_STEPS_MIN, most);
             vec4 l = heroMarch(k, dir, sp.x, sp.y, jitter, steps, used);
             if (l.a >= 0.9999) continue;
             float air = pallAir(PallAir, sp.x, dir.y);
