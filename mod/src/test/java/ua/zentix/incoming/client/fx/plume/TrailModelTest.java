@@ -15,6 +15,8 @@ import ua.zentix.incoming.util.Wind;
 import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -60,16 +62,16 @@ class TrailModelTest {
     }
 
     @Test
-    void noTrailFromBatteryOrTurbofanByDay() {
+    void noTrailFromBatteryTurbofanOrPistonInCruise() {
         for (FlightPhase ph : FlightPhase.values()) {
             assertEquals(null, ClientWeaponSpec.of(WeaponType.LOITER).airframe(false).far().stage(ph).trail(), "battery");
         }
-        double[] out = new double[2];
-        Trail fan = trail(WeaponType.MISSILE, FlightPhase.CRUISE), piston = trail(WeaponType.DRONE, FlightPhase.CRUISE);
-        for (Trail t : new Trail[]{fan, piston}) {
-            for (double speed : new double[]{40, 100, 250}) {
-                TrailModel.birth(t, TrailModel.inverseSpeed(speed, 5), 100, 5, DAY, out);
-                assertEquals(0, out[0], 1e-9, t.motor().name() + " on " + speed + " m/s");
+        // Artem 30.11, footage: a Shahed-136's piston engine and a Tomahawk's turbofan leave no visible trail; their solid boosters do
+        for (WeaponType w : new WeaponType[]{WeaponType.MISSILE, WeaponType.DRONE}) {
+            for (FlightPhase ph : FlightPhase.values()) {
+                var stage = ClientWeaponSpec.of(w).airframe(false).far().stage(ph);
+                if (stage.booster()) assertNotNull(stage.trail(), w + " booster in " + ph);
+                else assertNull(stage.trail(), w + " " + ph);
             }
         }
     }

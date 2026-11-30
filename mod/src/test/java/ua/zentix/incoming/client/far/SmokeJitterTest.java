@@ -234,8 +234,37 @@ class SmokeJitterTest {
     }
 
     static Stats run(int count, Camera camera, boolean prepared, double budget, int frames) {
+        return run(strikes(count, 100), camera, prepared, budget, frames);
+    }
+
+    /**
+     * A Grad salvo's launch clouds (launch-report): 40 rockets 0.5 s apart from one launcher at the origin, the last
+     * {@code age} s before the run; each cloud fed as a rocket leaves its tube at 45° (300 m/s², the jet on the ground until
+     * its Morton length), then settled.
+     */
+    static List<SmokeGrid.Source> gradSalvo(double age, double now) {
+        CloudModel.Air air = new CloudModel.Air(Stability.STANDARD_N, 3, 1, 0.15, (int) Stability.D, 0.5);
+        var motor = ua.zentix.incoming.client.ClientWeaponSpec.of(ua.zentix.incoming.strike.WeaponType.ROCKET).airframe(false).far()
+                .stage(ua.zentix.incoming.entity.FlightPhase.BOOST).motor();
+        List<SmokeGrid.Source> out = new ArrayList<>();
+        List<ua.zentix.incoming.client.fx.smoke.LaunchCloud> clouds = new ArrayList<>();
+        double sin = Math.sqrt(0.5), cos = Math.sqrt(0.5);
+        for (int i = 0; i < 40; i++) {
+            double born = now - age - 0.5 * (39 - i), tube = 0.15 * (i % 8) - 0.5, row = 0.15 * (i / 8);
+            var c = new ua.zentix.incoming.client.fx.smoke.LaunchCloud(air, 0, 1, 0.6f, 0.53f, 0.45f, born);
+            for (double t = 0; t < 1.9; t += 0.05) {
+                double d = 150 * t * t;
+                if (!c.feed(motor, 0.05, born + t, d * cos, 2.5 + row + d * sin, tube, -cos, -sin, 0) && t > 0.2) break;
+            }
+            clouds.add(c);
+            out.add(c);
+        }
+        while (ua.zentix.incoming.client.fx.smoke.LaunchCloud.settle(clouds, Double.POSITIVE_INFINITY) != null) {}
+        return out;
+    }
+
+    static Stats run(List<SmokeGrid.Source> sources, Camera camera, boolean prepared, double budget, int frames) {
         double now = 100;
-        List<SmokeGrid.Source> sources = strikes(count, now);
         SmokePreparation prep = new SmokePreparation();
         double was = SmokePuffs.budget;
         SmokePuffs.budget = budget;
@@ -442,6 +471,25 @@ class SmokeJitterTest {
         }
         SmokePuffs.resetBudget();
         FarFlightView.reset();
+    }
+
+    /**
+     * A Grad salvo's 40 launch clouds keep their puffs frame to frame, as strike clouds (slots, snapshot replay): a young
+     * salvo (the last rocket 3 s before) and an old one (40 s), from 260 m and from 75 m, through the game's preparation.
+     */
+    @Test
+    void launchCloudsKeepTheirPlace() {
+        StringBuilder got = new StringBuilder();
+        for (double age : new double[]{3, 40}) for (Camera c : new Camera[]{Camera.STILL, Camera.CLOSE}) {
+            Stats st = run(gradSalvo(age, 100), c, true, SmokePuffs.FILL_BUDGET, 120);
+            String line = "Grad salvo +" + (int) age + " s " + c + ": " + st.describe();
+            System.out.println("JITTER " + line);
+            got.append(line).append('\n');
+            // from 75 m a young salvo fills ~12.6 of 16 screens, inside the cluster share's hysteresis band, where the share search
+            // still steps every puff's size and opacity in one frame (the renderer's fill response, jitter-report C4): the pixel
+            // bound holds from 260 m, identity and motion from both
+            assertTrue(st.popsIdentity / (double) st.frames < 0.5 && st.maxMove < 1 && (c != Camera.STILL || st.stutter / (double) st.frames < 2), got.toString());
+        }
     }
 
     /**

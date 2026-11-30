@@ -18,19 +18,28 @@ import ua.zentix.incoming.nuclear.model.DustModel;
  * hot exhaust forms a buoyant ground cloud during the first seconds around launch, distinct from the trail.
  * Our jet-length criterion is an estimate (est.), not a REEDM formation-height rule; launches can be angled.
  * <p>
- * <b>Heat</b> is engine heat released into air ({@link Motor#heatFlow}), like trail; <b>initial state</b> is jet
- * at ground: radius is its half-width there, temperature is axial excess, ΔT = ΔT₀·{@value #DECAY}·d′/ℓ
+ * <b>Heat</b> is engine heat released into air ({@link Motor#heatFlow}), like trail. The products leave the impact in the
+ * wall jet and stop with the air it has slowed to the surface wind ({@link #build}: V = I/(ρ·U)): the thermal starts as that
+ * warm air, low and wide, never hotter than the jet at the ground, ΔT = ΔT₀·{@value #DECAY}·d′/ℓ
  * (d′ = d·√(ρ_exit/ρ) — variable-density diameter). Su, Helmer and Brownell, “Quantitative planar imaging of
  * turbulent buoyant jet mixing”, J. Fluid Mech. 643 (2010), 59–95, p. 81, doi:10.1017/S0022112009991856,
  * reports Chen and Rodi's scalar-decay coefficient 5 for momentum-driven jets and experiments spanning 3.2–7.
  * Applying it to hot exhaust temperature at ground contact is an estimate (est.). Feed is shorter than rise
- * (fractions of seconds to seconds vs minutes): cloud is
- * one thermal containing all heat since feed start.
+ * (fractions of seconds to seconds vs minutes): cloud is one thermal containing all heat since feed start.
  * <p>
  * <b>Dust</b> is an order-of-magnitude estimate (est.): {@value #DUST_PER_KG} kg dust per kg exhaust striking loose
  * soil (Apollo landings: tonnes of regolith per ~tonne fuel in final tens of seconds, Metzger et al., 2011),
  * × soil looseness (porosity, as for ground sound: stone and concrete 0). Half the dust rises with cloud, half
  * stays near ground — same estimate as blast cloud ({@link CloudModel#CLOUD_SHARE}); settles by {@link DustModel} bins.
+ * <p>
+ * <b>Life</b> is the strike cloud's law ({@link CloudModel#LIFE_SOIL}): visible to a·W^⅓, W the TNT mass whose cloud
+ * carries the same buoyant heat ({@link CloudModel#HE_HEAT}: one {@link Thermal} for both), a from the lofted-dust share
+ * of the extinction exactly as a strike off the ground ({@link CloudModel#LOFT_FULL}: products alone {@link CloudModel#LIFE_AIR},
+ * a dusty launch {@link CloudModel#LIFE_SOIL}); reached by the same thinning ({@link CloudModel#thin}), the ground dust on
+ * the skirt's clock ({@link CloudModel#SKIRT_LIFE}). Applying the strike's measured constant to a launch cloud is an
+ * estimate (est.): launch footage gives lower bounds only (Grad salvo dust still dense at +13 s, a demonstration salvo's
+ * smoke over the line through +30 s, a Tomahawk booster trail standing ≥ 25 s; launch-report §1). Without it the
+ * optical-depth threshold alone held one Grad rocket's cloud 16 minutes and a cruise missile's an hour.
  * <p>
  * <b>Ground dust</b> is carried by wall jet ({@link WallJet}): an oblique jet (Grad, Shahed, missile on inclined
  * rail) carries more forward, along jet horizontal component (Hasson–Peck); vertical jet distributes equally
@@ -65,6 +74,15 @@ public final class LaunchCloud implements SmokeGrid.Source {
     private double[] fanAzimuth = new double[0], fanShare = new double[0];
     private Thermal thermal;
     private double life;
+    /** Thinning ends ({@link CloudModel#thin}) of the cloud and its ground dust, s, and their depths; ∞ — the own threshold ends it. */
+    private double end = Double.POSITIVE_INFINITY, groundEnd = Double.POSITIVE_INFINITY, depth, groundDepth, cloudLife, groundLife;
+    /** Clump identities ({@link SmokeGrid.Sink#slot}): the rising cloud and the wall-jet dust keep their puffs frame to frame. */
+    static final int SLOT_CLOUD = 0, SLOT_GROUND = 1;
+    /**
+     * Shape of the ground dust at an age: centre x, z, height, half-segment along x, z, σ across, σ up, dust kg; then the wall
+     * jet's own offset x, z from the impact, without the wind ({@link #ground}).
+     */
+    private final double[] shape = new double[10];
     private final double[] matter = new double[2];
     private boolean gone;
     /** Heat used at last thermal build and feed start, for rebuild ({@link #REBUILD}). */
@@ -157,6 +175,16 @@ public final class LaunchCloud implements SmokeGrid.Source {
         return true;
     }
 
+    /** Surface wind that stops the wall jet, m/s: at least 1 m/s of eddies in calm air, as the ground dust's spread path. */
+    private double stopWind() {
+        return Math.max(1, Math.hypot(air.windX(), air.windZ()) * air.wind(2));
+    }
+
+    /** Air the wall jet has carried when it stops, m³: V = I/(ρ·U) ({@link #build}). */
+    double stalled() {
+        return Math.max(1e-9, impulse) / (CloudModel.RHO * stopWind());
+    }
+
     /** Variable-density diameter d′ = d·√(ρ_exit/ρ) of all nozzles together, m (Chen, Rodi 1980; Thring, Newby 1953). */
     static double diameter(Motor motor) {
         return 2 * motor.exitRadius() * Math.sqrt(motor.nozzles() * motor.exitDensity() / CloudModel.RHO);
@@ -180,13 +208,22 @@ public final class LaunchCloud implements SmokeGrid.Source {
         return Math.min(1, 1 / Math.max(u * inverseSpeed, 1e-12));
     }
 
-    /** Thermal from all heat fed. */
+    /**
+     * Thermal from all heat fed. The products leave the impact in the wall jet ({@link WallJet}) with the jet's impulse and
+     * mix with the air it pushes; the jet stops carrying them when that air has slowed to the surface wind U: by momentum the
+     * stalled warm air is V = I/(ρ·U) (whatever the share by direction: per radian ρSr³/3 at r³ = 3i/(ρSU)). Frictionless
+     * upper bound, as {@link WallJet#reach} (est.). The thermal starts as that air, its excess g' = B/V, never hotter than the
+     * jet at contact. A thermal started at the jet's own width and contact temperature rose as a ball, 22 m at 10 s for one
+     * Grad rocket, where launch footage shows the smoke lying along the ground at 1–2 launcher heights for tens of seconds
+     * (launch-report §1).
+     */
     private void build() {
-        double t0 = CloudModel.T_AIR + sumT / heat;
-        thermal = new Thermal(Thermal.buoyancy(heat), CloudModel.G * (1 - CloudModel.T_AIR / t0), Math.max(0.5, sumR / heat), air);
+        double t0 = CloudModel.T_AIR + sumT / heat, b = Thermal.buoyancy(heat);
+        double g0 = Math.min(CloudModel.G * (1 - CloudModel.T_AIR / t0), b / stalled());
+        thermal = new Thermal(b, g0, Math.max(0.5, sumR / heat), air);
         builtHeat = heat;
-        life = lifeSeconds();
         fan();
+        lives();
     }
 
     /**
@@ -309,15 +346,69 @@ public final class LaunchCloud implements SmokeGrid.Source {
         return ext / (2 * Math.PI * thermal.sigmaH(t) * thermal.sigmaV(t));
     }
 
-    private double lifeSeconds() {
+    /** Optical depth of the ground dust at age t, seen across its long axis through its centre (raw, before thinning). */
+    double groundTau(double t) {
+        ground(t, 1);
+        double along = Math.hypot(shape[3], shape[4]), sa = Math.sqrt(shape[5] * shape[5] + along * along / 3);
+        return DustModel.K_MIX * shape[7] / (2 * Math.PI * sa * shape[6]);
+    }
+
+    /** Age at which {@code tau} falls below {@link CloudModel#SEEN}, no later than {@link CloudModel#LIFE_MAX}. */
+    private static double seen(java.util.function.DoubleUnaryOperator tau) {
         double lo = 0, hi = CloudModel.LIFE_MAX;
-        if (tau(hi) >= CloudModel.SEEN) return hi;
+        if (tau.applyAsDouble(hi) >= CloudModel.SEEN) return hi;
         for (int i = 0; i < 40; i++) {
             double mid = 0.5 * (lo + hi);
-            if (tau(mid) >= CloudModel.SEEN) lo = mid;
+            if (tau.applyAsDouble(mid) >= CloudModel.SEEN) lo = mid;
             else hi = mid;
         }
         return lo;
+    }
+
+    /**
+     * TNT mass whose strike cloud carries the same buoyant heat, kg: the cloud's {@link Thermal} is the strike's, so its size
+     * at an age is that of this charge's.
+     */
+    double tntEquivalent() {
+        return heat / CloudModel.HE_HEAT;
+    }
+
+    /** Lofted dust's share of the cloud's extinction (products: soot, alumina and droplets), as {@code CloudModel.loftedShare}. */
+    double loftedShare() {
+        double lofted = DustModel.K_MIX * dust, products = CloudModel.SOOT_K * soot + CloudModel.DROP_K * water;
+        return lofted + products > 0 ? lofted / (lofted + products) : 0;
+    }
+
+    /** Visible lives of the cloud and its ground dust: the strike law's end a·W^⅓ where the own threshold lasts longer (class doc). */
+    private void lives() {
+        double a = CloudModel.LIFE_AIR + (CloudModel.LIFE_SOIL - CloudModel.LIFE_AIR) * Math.min(1, loftedShare() / CloudModel.LOFT_FULL);
+        double law = a * Math.cbrt(tntEquivalent());
+        cloudLife = seen(this::tau);
+        end = Double.POSITIVE_INFINITY;
+        if (law < cloudLife) {
+            depth = Math.log(tau(law) / CloudModel.SEEN);
+            end = cloudLife = law;
+        }
+        groundLife = dust > 0 ? seen(this::groundTau) : 0;
+        groundEnd = Double.POSITIVE_INFINITY;
+        double low = CloudModel.SKIRT_LIFE * law, g = groundLife > 0 ? groundTau(low) : 0;
+        if (low < groundLife && g > CloudModel.SEEN) {
+            groundDepth = Math.log(g / CloudModel.SEEN);
+            groundEnd = groundLife = low;
+        }
+        life = Math.max(cloudLife, groundLife);
+    }
+
+    /** Drawn share of the cloud's matter at age t: thinning to its end, or the last tenth's fade of a cloud dense at {@link CloudModel#LIFE_MAX}. */
+    double cloudShare(double t) {
+        if (t >= cloudLife) return 0;
+        return CloudModel.thin(t, end, depth) * (cloudLife < CloudModel.LIFE_MAX ? 1 : Math.min(1, (cloudLife - t) / (0.1 * cloudLife)));
+    }
+
+    /** Drawn share of the ground dust at age t, as {@link #cloudShare} on its own clock. */
+    double groundShare(double t) {
+        if (t >= groundLife) return 0;
+        return CloudModel.thin(t, groundEnd, groundDepth) * (groundLife < CloudModel.LIFE_MAX ? 1 : Math.min(1, (groundLife - t) / (0.1 * groundLife)));
     }
 
     /** No more feed and cloud faded, or world changed ({@link #end}). */
@@ -360,26 +451,47 @@ public final class LaunchCloud implements SmokeGrid.Source {
         if (thermal == null) return true;
         double t = Math.max(0, seconds - born);
         if (t >= life) return false;
-        // cloud still dense at lifetime limit fades over final tenth of life (like blast cloud)
-        double fade = life < CloudModel.LIFE_MAX ? 1 : Math.min(1, (life - t) / (0.1 * life));
-        double cx = sumX / heat + thermal.driftX(t), cz = sumZ / heat + thermal.driftZ(t), cy = groundY + thermal.height(t);
+        double fade = cloudShare(t);
+        ground(t, groundShare(t));
+        // the products travel out with the wall jet's air (its moments, without the wind's lean), then drift as the thermal
+        double cx = sumX / heat + shape[8] + thermal.driftX(t), cz = sumZ / heat + shape[9] + thermal.driftZ(t), cy = groundY + thermal.height(t);
         double cloudDust = CloudModel.CLOUD_SHARE * dust * DustModel.aloft(t, thermal.height(t)) * fade;
+        out.slot(SLOT_CLOUD);
+        out.look(SmokeGrid.Look.SMOKE, 0);
         out.blob(cx, cy, cz, thermal.sigmaH(t), thermal.sigmaV(t), soot * fade, cloudDust, water * fade, dustR, dustG, dustB,
                 thermal.kelvin(t), thermal.rise(t));
-        double ground2 = Math.hypot(air.windX(), air.windZ()) * air.wind(2);
-        double x = Math.max(1, ground2) * t;
+        // the jet's blown soil is the loose skirt's matter and draws with its frames (FarBlasts: a loose target's crushed dust),
+        // which also keeps it from merging with the warm cloud over it: as one SMOKE look they merged and split frame to frame once
+        // the cloud lay low (SmokeJitterTest.launchCloudsKeepTheirPlace: 0.69 identity pops a frame at 75 m)
+        out.slot(SLOT_GROUND);
+        out.look(SmokeGrid.Look.EJECTA, SmokeGrid.lifeFrame.applyAsDouble(SmokeGrid.Look.EJECTA, groundLife > 0 ? t / groundLife : 0));
+        out.segment(shape[0], shape[2], shape[1], shape[3], 0, shape[4], shape[5], shape[6], 0, shape[7], 0, dustR, dustG, dustB, CloudModel.T_AIR, 0);
+        return true;
+    }
+
+    /**
+     * Ground dust at age t into {@link #shape}, its matter × share: the wall jet spreads it along the ground, then the air
+     * disperses it (Briggs, like blast-cloud ground dust) and carries it; settling by bins.
+     */
+    private void ground(double t, double share) {
+        double x = stopWind() * t;
         double s0 = thermal.r0 / Math.sqrt(5);
-        double[] fan = fanMoments(t, sumR / heat, ground2);
+        double[] fan = fanMoments(t, sumR / heat, stopWind());
         // across: puff and Briggs spread; along: also segment stretching, Gaussian σ over segment ±A gives σ² + A²/3
         double bh2 = Math.pow(CloudModel.spreadH(air.spread(), x), 2), along = Math.sqrt(3 * Math.max(0, fan[2] - fan[3]));
         double bh = Math.max(s0, Math.sqrt(fan[3] + bh2));
         // wall-jet thickness at its dust centre is S·r at half speed (Gaussian: half-height 1.18σ)
         double bv = Math.max(s0, Math.hypot(CloudModel.spreadV(air.spread(), x), WallJet.SPREAD * fan[4] / 1.18));
-        double ground = (1 - CloudModel.CLOUD_SHARE) * dust * DustModel.aloft(t, 2 * bv) * fade;
         double lean = air.wind(2) * t;
-        double gx = sumX / heat + aheadX * fan[0] - aheadZ * fan[1] + air.windX() * lean;
-        double gz = sumZ / heat + aheadZ * fan[0] + aheadX * fan[1] + air.windZ() * lean;
-        out.segment(gx, groundY + bv, gz, aheadX * along, 0, aheadZ * along, bh, bv, 0, ground, 0, dustR, dustG, dustB, CloudModel.T_AIR, 0);
-        return true;
+        shape[0] = sumX / heat + aheadX * fan[0] - aheadZ * fan[1] + air.windX() * lean;
+        shape[1] = sumZ / heat + aheadZ * fan[0] + aheadX * fan[1] + air.windZ() * lean;
+        shape[2] = groundY + bv;
+        shape[3] = aheadX * along;
+        shape[4] = aheadZ * along;
+        shape[5] = bh;
+        shape[6] = bv;
+        shape[7] = (1 - CloudModel.CLOUD_SHARE) * dust * DustModel.aloft(t, 2 * bv) * share;
+        shape[8] = aheadX * fan[0] - aheadZ * fan[1];
+        shape[9] = aheadZ * fan[0] + aheadX * fan[1];
     }
 }

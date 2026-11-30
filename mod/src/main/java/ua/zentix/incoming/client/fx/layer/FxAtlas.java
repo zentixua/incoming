@@ -39,6 +39,10 @@ import java.util.Optional;
 public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]> {
     public static final FxAtlas INSTANCE = new FxAtlas();
 
+    static {
+        ua.zentix.incoming.client.fx.smoke.SmokeGrid.lifeFrame = FxAtlas::lifeFrame;
+    }
+
     /** Atlas cell, pixels: smoke particle sprites are whole cells ({@code fx.fsh}: {@code SOFT_CELL}). */
     static final int CELL = 64;
     private static final int COLS = 16, ROWS = 132;

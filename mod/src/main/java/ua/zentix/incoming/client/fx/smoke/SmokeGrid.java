@@ -194,6 +194,13 @@ public final class SmokeGrid {
      */
     public enum Look { SMOKE, EJECTA, CRUSH, AIRBURST }
 
+    /**
+     * Frame of a look at a share (0..1) of its phenomenon's life: the effects atlas's “life” table ({@code FxAtlas.lifeFrame}),
+     * installed with the atlas on the client; 0 before it loads, as the atlas itself answers then. Models without Minecraft
+     * (launch cloud ground dust) name their look by life share through it.
+     */
+    public static volatile java.util.function.ToDoubleBiFunction<Look, Double> lifeFrame = (look, life) -> 0;
+
     /** Where source deposits clumps. */
     public interface Sink {
         /**

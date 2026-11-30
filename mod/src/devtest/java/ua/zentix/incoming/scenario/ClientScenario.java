@@ -252,6 +252,10 @@ public final class ClientScenario {
         else if ("smoke-salvo".equals(mode) || "smoke-salvo-pall".equals(mode) || "smoke-column".equals(mode) || "smoke-fire".equals(mode)
                 || "smoke-war".equals(mode) || "smoke-mass".equals(mode)) planSmoke(mode);
         else if ("matter".equals(mode)) planMatter();
+        else if ("launch-smoke".equals(mode)) {
+            launchSmoke = true;
+            planMatter();
+        }
         else if ("launch".equals(mode)) planLaunch();
         else if ("replay".equals(mode)) {
             replay = true;
@@ -2117,9 +2121,9 @@ public final class ClientScenario {
      * strike rendered: llvmpipe rebuilds the chunks a 350 m jump drops slower than the next age comes.
      */
     private void planMatter() {
-        String weapon = System.getenv().getOrDefault("INCOMING_MATTER_WEAPON", "drone");
-        matterWeapon = "missile".equals(weapon) ? WeaponType.MISSILE : WeaponType.DRONE;
-        matterName = "matter_" + weapon;
+        String weapon = System.getenv().getOrDefault("INCOMING_MATTER_WEAPON", launchSmoke ? "rocket" : "drone");
+        matterWeapon = "missile".equals(weapon) ? WeaponType.MISSILE : "rocket".equals(weapon) ? WeaponType.ROCKET : WeaponType.DRONE;
+        matterName = (launchSmoke ? "launch_" : "matter_") + weapon;
         String distEnv = System.getenv("INCOMING_MATTER_DISTANCES");
         matterDistances = distEnv == null ? new int[]{150, 500} : java.util.Arrays.stream(distEnv.split(",")).mapToInt(Integer::parseInt).toArray();
         String agesEnv = System.getenv("INCOMING_MATTER_AGES");
@@ -2149,6 +2153,16 @@ public final class ClientScenario {
             target = new Vec3(x0 + 0.5, y0 + 1, z0 + 0.5);
             // the viewer stands across the cloud's drift (the footage's view: the column leans across the frame); toward −Z the
             // drift came at the 150 m eye and the cap passed it by 40 s (shape-report G9)
+            if (launchSmoke) {
+                // launch smoke (launch-report): the viewer west of the launcher looking east, the afternoon sun (9000) behind it,
+                // the rounds flying north across the frame
+                matterViewX = 1;
+                matterViewZ = 0;
+                Minecraft.getInstance().player.getAbilities().flying = true;
+                hover = true;
+                Incoming.LOG.info("SCENARIO launch-smoke site {}", xyz(target));
+                return;
+            }
             var drift = new ua.zentix.incoming.client.fx.smoke.CloudModel(ua.zentix.incoming.client.fx.BlastSource.of(matterWeapon, false),
                     ua.zentix.incoming.client.fx.smoke.CloudModel.Air.of(ua.zentix.incoming.client.fx.ClientAir.now(), 0.5));
             double ux = drift.driftX(60), uz = drift.driftZ(60), un = Math.hypot(ux, uz);
@@ -2212,6 +2226,15 @@ public final class ClientScenario {
                 } else if (!ready && at < 8980) return;
                 Incoming.LOG.info("SCENARIO matter strike at tick {}, ground drawn {}", at, ready);
                 matterArmed = true;
+                if (launchSmoke) {
+                    // the launcher on the field, the aim 3 km north: the launch site's smoke alone in the frame
+                    int n = matterWeapon == WeaponType.ROCKET ? Integer.parseInt(System.getenv().getOrDefault("INCOMING_LAUNCH_COUNT", "40")) : 1;
+                    cmd(String.format(java.util.Locale.ROOT, "incoming salvo %s %d 0 at %.1f 70 %.1f from %.1f %.1f", weapon, n, target.x, target.z + 3000,
+                            target.x, target.z));
+                    matterBlast = tick;
+                    Incoming.LOG.info("SCENARIO launch-smoke ordered at tick {}", tick);
+                    return;
+                }
                 cmd(String.format(java.util.Locale.ROOT, "incoming %s at %.1f %.1f %.1f", weapon, target.x, target.y, target.z));
             });
         }
@@ -2230,6 +2253,8 @@ public final class ClientScenario {
     }
 
     private boolean matterOn, matterArmed, matterPlanned, matterFilled, matterOut;
+    /** {@code launch-smoke}: the matter rig on a launch site ({@link #planMatter}). */
+    private boolean launchSmoke;
     /** Horizontal unit direction from the viewer to the strike ({@link #planMatter}: across the drift). */
     private double matterViewX = 0, matterViewZ = 1;
     private int matterOutTick;
@@ -2268,6 +2293,17 @@ public final class ClientScenario {
 
     /** Viewer {@code distance} m from the target toward −Z, 40 m up, looking at the cloud of age {@code age} (whole height). */
     private void matterLook(double distance, double age) {
+        if (launchSmoke) {
+            // launch smoke: the launcher's foot at 0.7 of the lower half-frame, 12 m up near and 25 m far
+            double up = distance <= 200 ? 12 : 25;
+            eye = new Vec3(target.x - distance * matterViewX, target.y + up, target.z - distance * matterViewZ);
+            double half = Math.toRadians(0.5 * Minecraft.getInstance().options.fov().get());
+            double pitch = Math.atan2(-up, distance) + 0.7 * half;
+            Vec3 c = new Vec3(eye.x + 100 * matterViewX, eye.y + 100 * Math.tan(pitch), eye.z + 100 * matterViewZ);
+            Incoming.LOG.info("SCENARIO launch-smoke look {} m, age {} s", (int) distance, age);
+            cmd(String.format(java.util.Locale.ROOT, "tp @s %.1f %.1f %.1f facing %.1f %.1f %.1f", eye.x, eye.y, eye.z, c.x, c.y, c.z));
+            return;
+        }
         var model = new ua.zentix.incoming.client.fx.smoke.CloudModel(ua.zentix.incoming.client.fx.BlastSource.of(matterWeapon, false),
                 ua.zentix.incoming.client.fx.smoke.CloudModel.Air.of(ua.zentix.incoming.client.fx.ClientAir.now(), 0.5));
         double t = Math.max(age, 0.5);

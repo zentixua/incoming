@@ -547,10 +547,13 @@ same up close and far away.
   the rocket has flown the whole 650 blocks (not physical: at game speed the motor would burn out sooner). With
   `scale.flight_speed` 1 the rocket leaves the tubes at full speed (not physical), and the trail ends at 650 blocks while
   the flame still burns.
-- **Launch cloud**: while a rocket's exhaust still hits the ground, its smoke stays at the launcher, together with the
-  dust it blows up, and rises and drifts as one warm cloud. A Shahed leaves a short white puff at the rail, a cruise
-  missile's booster a bigger one. Each Grad rocket adds its own cloud, so a full salvo buries the launcher in smoke and
-  dust that hang and drift downwind. Stone and concrete raise no dust. The ICBM leaves a large cloud at the pad. The
+- **Launch cloud**: while a rocket's exhaust still hits the ground, its smoke and the dust it blows up rush out along
+  the ground with the jet and stop where the jet has slowed to the wind. They lie there low and wide, one or two
+  launcher heights deep, then slowly lift as one warm cloud and drift downwind. The cloud fades by thinning out, the way
+  a strike cloud does, never vanishing at once: the dust along the ground goes first, the cloud within about three
+  minutes for a Shahed or one Grad rocket and about five for a cruise missile, so a full Grad salvo leaves a long low
+  bank of smoke and dust over the launcher that thins away. Stone and concrete raise no dust, and smoke without dust is
+  gone within about half a minute. The ICBM leaves a large cloud at the pad. The
   jet blows the dust along the ground the way it points: from a slanted rail or tube (the Shahed, the Grad, the cruise
   missile) the dust streams out ahead of the jet in a long tongue, from a jet straight down it spreads all around.
 - **From behind**: looking along a trail or straight at a nozzle you see the round end of the smoke and the flame, not a

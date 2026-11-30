@@ -342,7 +342,11 @@ paths:
   with the thickness of the view's path through the tube (`FarSprites.veil`). While the jet hits the ground before its
   Mortonian length (`LaunchCloud.impinges`, `FarFlightView.launch`, on the entity and on the path from packets, only while the
   booster burns: a rocket's turbojet at a slope is not a launch), the products per tick form the launch cloud
-  (`fx/smoke/LaunchCloud`: the thermal `Thermal`, dust by the looseness of the ground; the rebuild happens when the heat has
+  (`fx/smoke/LaunchCloud`: the thermal `Thermal`, started as the air the wall jet has slowed to the surface wind, V = I/(ρU),
+  not as the jet at contact: that rose as a ball where footage shows smoke lying at 1–2 launcher heights; the strike cloud's
+  life a·W^⅓ with W the TNT of equal buoyant heat (`CloudModel.HE_HEAT`), its thinning and the skirt clock for the ground
+  dust, slots `SLOT_CLOUD`/`SLOT_GROUND`; the optical threshold alone held one Grad rocket's cloud 16 min;
+  dust by the looseness of the ground; the rebuild happens when the heat has
   grown 1.25 times; the baked puffs draw it). The dust near the ground is carried by the wall jet `fx/smoke/WallJet`: the
   share by azimuth per Hasson–Peck, equal shares by the inverse Kepler equation, the entrainment r⁴ ∝ ∫i dt (by the flow's
   history: I·t − Σ dI·τ), up to the place
