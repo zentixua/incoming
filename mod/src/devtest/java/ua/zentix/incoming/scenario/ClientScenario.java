@@ -250,7 +250,7 @@ public final class ClientScenario {
         }
         else if ("fx".equals(mode) || "fx-night".equals(mode) || "fx-late".equals(mode)) planFx("fx-night".equals(mode), "fx-late".equals(mode));
         else if ("smoke-salvo".equals(mode) || "smoke-salvo-pall".equals(mode) || "smoke-column".equals(mode) || "smoke-fire".equals(mode)
-                || "smoke-war".equals(mode) || "smoke-mass".equals(mode)) planSmoke(mode);
+                || "smoke-war".equals(mode) || "smoke-mass".equals(mode) || "smoke-raid".equals(mode)) planSmoke(mode);
         else if ("matter".equals(mode)) planMatter();
         else if ("launch".equals(mode)) planLaunch();
         else if ("replay".equals(mode)) {
@@ -2033,11 +2033,15 @@ public final class ClientScenario {
      * Once per second, a {@code SCENARIO smoke} line gives grid sources and billows, and the pall pass.
      */
     private void planSmoke(String mode) {
-        boolean fire = "smoke-fire".equals(mode), mass = "smoke-mass".equals(mode), war = mass || "smoke-war".equals(mode);
+        // smoke-raid: 150 strikes (Shahed-136, Grad, cruise missile) over a 300 m town-sized area at once, seen from 300 m and 40 m up
+        // (INCOMING_RAID_TIME, default day 6000); frames by age, the volume's cost in the per-second lines
+        boolean raid = "smoke-raid".equals(mode);
+        boolean fire = "smoke-fire".equals(mode), mass = raid || "smoke-mass".equals(mode), war = mass || "smoke-war".equals(mode);
         boolean salvo = !"smoke-column".equals(mode) && !fire && !war, withPall = "smoke-salvo-pall".equals(mode);
         at(40, () -> {
             // smoke above a burning house - at night: the flame shines on the smoke from below
-            cmd(war || fire && !"day".equals(System.getenv("INCOMING_SMOKE_FIRE")) ? "time set 18000" : "time set 6000");
+            cmd(raid ? "time set " + System.getenv().getOrDefault("INCOMING_RAID_TIME", "6000")
+                    : war || fire && !"day".equals(System.getenv("INCOMING_SMOKE_FIRE")) ? "time set 18000" : "time set 6000");
             cmd("weather clear");
             cmd("gamerule doDaylightCycle false");
             Minecraft.getInstance().options.hideGui = true;
@@ -2052,7 +2056,7 @@ public final class ClientScenario {
         at(240, () -> {
             quickFlights();
             aimAhead(90);
-            eye = salvo ? target.add(0, 10, -30) : fire ? target.add(0, 12, -60) : mass ? target.add(0, 90, -420) : war ? target.add(0, 60, -700) : target.add(0, 25, -120);
+            eye = raid ? target.add(0, 40, -300) : salvo ? target.add(0, 10, -30) : fire ? target.add(0, 12, -60) : mass ? target.add(0, 90, -420) : war ? target.add(0, 60, -700) : target.add(0, 25, -120);
             Minecraft.getInstance().player.getAbilities().flying = true;
             hover = true;
             if (fire) {
@@ -2062,7 +2066,7 @@ public final class ClientScenario {
                 cmd("gamerule doFireTick true");
             }
             cmd(String.format(java.util.Locale.ROOT, "tp @s %.1f %.1f %.1f facing %.1f %.1f %.1f", eye.x, eye.y, eye.z, target.x,
-                    target.y + (salvo ? 6 : fire ? 20 : mass ? 60 : war ? 100 : 40), target.z));
+                    target.y + (raid ? 25 : salvo ? 6 : fire ? 20 : mass ? 60 : war ? 100 : 40), target.z));
         });
         int start = fire ? 400 : 300;
         if (fire) {
@@ -2077,7 +2081,13 @@ public final class ClientScenario {
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.ExplosionEvent.Start e) -> {
             if (!e.getLevel().isClientSide() && smokeBlastTick < 0 && smokeArmed && e.getExplosion().center().distanceTo(target) < (mass ? 600 : war ? 250 : 60)) smokeBlastTick = tick;
         });
-        if (mass) {
+        if (raid) {
+            at(start + 2, () -> {
+                cmd(String.format(java.util.Locale.ROOT, "incoming salvo drone 60 150 at %.1f %.1f %.1f", target.x, target.y, target.z));
+                cmd(String.format(java.util.Locale.ROOT, "incoming salvo rocket 50 150 at %.1f %.1f %.1f", target.x, target.y, target.z));
+                cmd(String.format(java.util.Locale.ROOT, "incoming salvo missile 40 150 at %.1f %.1f %.1f", target.x, target.y, target.z));
+            });
+        } else if (mass) {
             // total war: 12 Shaheds and 4 missiles over 600 m every 20 s for three minutes (~150 hits)
             for (int k = 0; k < 10; k++) {
                 final int when = start + 2 + k * 400;
@@ -2101,9 +2111,10 @@ public final class ClientScenario {
         });
         for (int t = 20; t <= 20000; t += 20) {
             at(t, () -> {
-                Incoming.LOG.info("SCENARIO smoke sources {}, pall {}, layer {}, {}", ua.zentix.incoming.client.fx.smoke.SmokeGrid.sources(),
+                Incoming.LOG.info("SCENARIO smoke sources {}, pall {}, layer {}, {}, hero {}, {}", ua.zentix.incoming.client.fx.smoke.SmokeGrid.sources(),
                         ua.zentix.incoming.client.fx.layer.PallPass.describe(), ua.zentix.incoming.client.fx.layer.FxLayer.describeTiming(),
-                        ua.zentix.incoming.client.fx.FireSmoke.describe());
+                        ua.zentix.incoming.client.fx.FireSmoke.describe(), ua.zentix.incoming.client.far.FarBlasts.heroDescribe(),
+                        ua.zentix.incoming.client.fx.layer.HeroTiles.describe());
             });
         }
         smokeMode = mode;
@@ -2483,11 +2494,19 @@ public final class ClientScenario {
             });
             return;
         }
-        if ("smoke-war".equals(smokeMode) || "smoke-mass".equals(smokeMode)) {
+        if ("smoke-war".equals(smokeMode) || "smoke-mass".equals(smokeMode) || "smoke-raid".equals(smokeMode)) {
             // each frame, then the same instant with settled smoke drawn as a young billow (A/B of SmokePuffs.settled)
             boolean mass = "smoke-mass".equals(smokeMode);
             int[] times = mass ? new int[]{60, 180, 300, 420} : new int[]{20, 90, 180, 300};
             String name = mass ? "smoke_mass_" : "smoke_war_";
+            if ("smoke-raid".equals(smokeMode)) {
+                for (int s : new int[]{5, 15, 30, 60, 90, 120, 180}) shot(b + 20 * s, "smoke_raid_" + s + "s");
+                at(b + 20 * 182, () -> {
+                    Incoming.LOG.info("SCENARIO done");
+                    Minecraft.getInstance().stop();
+                });
+                return;
+            }
             for (int s : times) {
                 shot(b + 20 * s, name + s + "s");
                 at(b + 20 * s + 2, () -> ua.zentix.incoming.client.far.SmokePuffs.scenarioSettled(false));

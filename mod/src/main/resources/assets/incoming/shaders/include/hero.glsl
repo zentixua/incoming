@@ -309,7 +309,7 @@ vec4 heroMarch(int k, vec3 dir, float ta, float tb, float jitter, int steps, ino
     float t = ta + jitter * base;
     for (int i = 0; i < HERO_STEPS; i++) {
         if (i >= steps || t >= tb || tr < 0.01) break;
-        used++;
+        used += 1;
         vec3 p = dir * t;
         float cone = t * gPixel;
         float gap = heroGap(p);
@@ -358,7 +358,7 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
         for (int c = 0; c < 4; c++) {
             int k = int(ids[c] + 0.5) - 1;
             if (k < 0 || k >= n || gHeroTr < 0.01) return;
-            left--;
+            left -= 1;
             heroLoad(k);
             if (gH[7].w <= 0.0) continue;
             vec2 sp = pallBox(dir, gH[10].xyz, gH[11].xyz);
