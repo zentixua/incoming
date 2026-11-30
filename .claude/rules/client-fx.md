@@ -967,7 +967,8 @@ paths:
   ground to the cloud's base) — 6 pieces of a dust tube (`CloudModel.Blobs.tube`, `STEM_PIECES`; σ `stemSigma`: `STEM_FOOT`
   0.45 of the cap's σh at the foot (one bomb's footage), linear with height to `STEM_WIDTH` 0.9 under the cap (DIRT-I);
   0.9 all the way read as one body with the cap;
-  leans with the wind's shift with height; dust evenly by height); a contact burst's stem dust (crater
+  the dust at height h entered h / `STEM_INFLOW` of rise ago and drifted only since (`stemLean`): the foot stands on the
+  crater, the axis bends over; drifting for the whole age, the foot hung 52 m off its skirt at 10 s; dust evenly by height); a contact burst's stem dust (crater
   and under-ball share) is the fireball's trail and joins the ground to the cloud base at once; an inflow-only stem's top
   grows from the start of suction (`GroundDust.drawnFrom`) at
   the suction rate `STEM_INFLOW` × the cloud's rise and no higher than its base (`stemTop`, `stemRisesFromTheGround`,

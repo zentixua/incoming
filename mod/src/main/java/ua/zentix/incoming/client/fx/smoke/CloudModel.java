@@ -143,6 +143,29 @@ public final class CloudModel {
      */
     static final double STEM_FOOT = 0.45;
 
+    /**
+     * The stem axis's share of the cloud's drift at height h above the ground at age t (cloud centre {@code centre}): stem dust
+     * rises from the ground at {@code MushroomModel.STEM_INFLOW} of the cloud's rise ({@link #stemTop}'s law), so the dust at
+     * height h entered at t_e, height(t_e) = height(t) − h / STEM_INFLOW, and has drifted with the wind at its height for
+     * t − t_e of the age; dust higher than any entering after the burst can reach is the fireball's trail, there since the
+     * start. The foot stands on its source and the axis bends over with height, a plume from a continuous source. With each
+     * height drifting for the whole age the foot of a Shahed-136's stem stood 52 m downwind of the crater at 10 s, 0.75 of the
+     * cap's drift, off the skirt it stands on in footage (Mk-82, Odesa through 16–19 s; shape-report round 4).
+     */
+    double stemLean(double t, double h, double centre) {
+        double drifted = air.wind(h) / air.wind(centre);
+        if (!(t > 0)) return drifted;
+        double want = height(t) - h / ua.zentix.incoming.nuclear.model.MushroomModel.STEM_INFLOW;
+        if (want <= height(0)) return drifted;
+        double lo = 0, hi = t;
+        for (int i = 0; i < 12; i++) {
+            double mid = 0.5 * (lo + hi);
+            if (height(mid) < want) lo = mid;
+            else hi = mid;
+        }
+        return drifted * (t - 0.5 * (lo + hi)) / t;
+    }
+
     /** Stem σ at height h above the ground for cap σh {@code sh}: {@link #STEM_FOOT} at {@code h0}, {@link #STEM_WIDTH} at the cap's bottom. */
     static double stemSigma(double sh, double h, double h0, double bottom) {
         double f = bottom > h0 ? Math.max(0, Math.min(1, (h - h0) / (bottom - h0))) : 1;
@@ -1007,7 +1030,7 @@ public final class CloudModel {
         double bottom = cy - 1.5 * sv + hob, foot = Math.max(STEM_FOOT * sh, 1), h0 = Math.min(foot, 0.5 * bottom);
         double top = Math.min(bottom, h0 + stemTop(t));
         if (bottom > 2 && top > h0) for (int i = 0; i <= STEM_PIECES; i++) {
-            double h = h0 + (top - h0) * i / STEM_PIECES, lean = air.wind(h) / air.wind(cy + hob), s = stemSigma(sh, h, h0, bottom);
+            double h = h0 + (top - h0) * i / STEM_PIECES, lean = stemLean(t, h, cy + hob), s = stemSigma(sh, h, h0, bottom);
             out.puff(cx * lean, h - hob, cz * lean, s, s);
         }
         ground.bounds(t, floor, ceiling, out);
@@ -1100,10 +1123,10 @@ public final class CloudModel {
             // stem bottom is its σ above ground: below is wave dust layer (own clumps), while power-profile wind drift falls to
             // zero only at ground itself; segment from impact to tilted stem base would form a strip along ground
             double perHeight = stem * fade / (top - h0), sootHeight = top > sootFloor ? stemSoot * fade / (top - sootFloor) : 0;
-            double lean0 = air.wind(h0) / air.wind(cy + hob);
+            double lean0 = stemLean(t, h0, cy + hob);
             double px = cx * lean0, py = h0 - hob, pz = cz * lean0;
             for (int i = 1; i <= STEM_PIECES; i++) {
-                double f = (double) i / STEM_PIECES, h = h0 + f * (top - h0), lean = air.wind(h) / air.wind(cy + hob);
+                double f = (double) i / STEM_PIECES, h = h0 + f * (top - h0), lean = stemLean(t, h, cy + hob);
                 double qx = cx * lean, qy = h - hob, qz = cz * lean;
                 double dx = qx - px, dy = qy - py, dz = qz - pz, len = Math.sqrt(dx * dx + dy * dy + dz * dz);
                 // soot over the piece's share above the skirt (per axis meter, the piece's mean)
