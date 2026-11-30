@@ -68,6 +68,15 @@ public final class SmokePuffs {
             puff6(dx, dy, dz, halfA, halfB, sprite, mix, shade, r, g, b, a, sun);
         }
 
+        /**
+         * A whole-cloud card ({@link FlipbookClouds}): {@link #puff6} with its own terrain softness, m (a card tens of metres high
+         * standing on the ground would fade its lower half at the puff's half-size softness).
+         */
+        default void card(double dx, double dy, double dz, double halfA, double halfB, double soft, FxAtlas.Sprite sprite, float mix, float shade,
+                          float r, float g, float b, float a, float sun, float blur) {
+            puff6(dx, dy, dz, halfA, halfB, sprite, mix, shade, r, g, b, a, sun, blur);
+        }
+
         /** {@link #puff6Flat} of smoke settled by share {@code blur} (as {@link #puff6}). */
         default void puff6Flat(double dx, double dy, double dz, double halfA, double halfB, double soft, double angle, FxAtlas.Sprite sprite, float mix,
                                float shade, float r, float g, float b, float a, float sun, float blur) {

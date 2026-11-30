@@ -256,6 +256,17 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
         return at(plumeRise, rise, 0, PUFF6_FRAMES - 1);
     }
 
+    /** Fractional plume frame whose matter box has this height-to-width ratio (the boxes' ratios grow over the frames). */
+    public static double plumeFrameByAspect(double aspect) {
+        float[] r = new float[PUFF6_FRAMES];
+        for (int i = 0; i < PUFF6_FRAMES; i++) {
+            float[] b = plumeBox(i);
+            r[i] = (b[3] - b[2]) / Math.max(b[1] - b[0], 1e-3f);
+            if (i > 0) r[i] = Math.max(r[i], r[i - 1]);
+        }
+        return at(r, aspect, 0, PUFF6_FRAMES - 1);
+    }
+
     /** Matter box of plume frame i: left, right, top, bottom in tile fractions (top-left origin). */
     public static float[] plumeBox(int i) {
         float[] b = plumeBox[Math.clamp(i, 0, PUFF6_FRAMES - 1)];

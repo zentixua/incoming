@@ -12,7 +12,11 @@ import java.util.function.Predicate;
 public final class SmokePreparation {
     /** Presentation limits: retain a full hundred-strike scene, but do not scale preparation with an endless raid. */
     static final int SOURCES = 128, UPDATES = 16;
-    static final long NANOS = 2_000_000;
+    /**
+     * Frame budget, ns. Framing only: {@code INCOMING_SMOKE_PREP_MS} raises it for CPU-rendered takes at 1–3 frames/s, where a young
+     * cloud's snapshot never completed within 2 ms frames before going stale (strike-smoke review, alternative "flipbook").
+     */
+    static final long NANOS = (long) (Double.parseDouble(System.getenv().getOrDefault("INCOMING_SMOKE_PREP_MS", "2")) * 1_000_000);
     static final long SOURCE_NANOS = NANOS / 4;
     static final long MAINTENANCE_NANOS = NANOS / 4, MAINTENANCE_SLICE = MAINTENANCE_NANOS / 4;
     private static final long MIN_RESERVE = 50_000;

@@ -11,11 +11,13 @@ import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
  * matter law ({@link CloudModel}, {@code GroundDust}) still decides where, how big, how dense, what colour and how long: this
  * sink receives the same clumps the puffs would get and reduces them to two moments sets, the column (cap and stem) and the
  * ground dust (skirt, wave layer, ejecta curtain, crushed dust); the column is one upright sprite of {@link FxAtlas#plume},
- * its frame by the cap's rise share, its box the matter's visible extent; the ground dust is one wide low sprite of the
- * ejecta frames, lying in the share the eye sees it from above. Opacity is the mean optical depth of the matter over the
- * sprite's opaque area; colour, six-way shade and sun are the puffs' laws ({@link SmokePuffs#thick}, {@link
+ * as wide and tall as the cap's matter ({@link #EDGE_SIGMAS} σ of its moments) from the ground, its frame the simulation frame
+ * of the same height-to-width ratio; the ground dust is one wide low card of the simulation's young dome, upright as seen from
+ * the side and lying (the ejecta frames, shot from above) in the share the eye sees it from above, its optical depth saturating
+ * at the footage's light dust ({@link #GROUND_TAU}). Opacity is the clumps' opaque area over the sprite's silhouette; colour,
+ * six-way shade and sun are the puffs' laws ({@link SmokePuffs#thick}, {@link
  * SmokePuffs#shade}). Mode by {@code -Dincoming.smoke.flipbook} or {@code INCOMING_FLIPBOOK}: {@code real} (128-pixel frames
- * blended along motion vectors), {@code pixel} (32 texels, binary opacity, frames step), {@code off}.
+ * blended along motion vectors), {@code pixel} (32 texels, binary opacity, frames step), {@code off} (the puffs); this branch defaults to {@code real}.
  * <p>
  * Limits of the prototype: no eye-in-cloud veil, no budget (two quads per cloud), no merge of neighbouring clouds, the
  * column is one camera-facing card (from high above it shows the side view).
@@ -23,7 +25,7 @@ import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
 public final class FlipbookClouds {
     public enum Mode { OFF, REAL, PIXEL }
 
-    public static final Mode MODE = switch (System.getProperty("incoming.smoke.flipbook", System.getenv().getOrDefault("INCOMING_FLIPBOOK", "off"))) {
+    public static final Mode MODE = switch (System.getProperty("incoming.smoke.flipbook", System.getenv().getOrDefault("INCOMING_FLIPBOOK", "real"))) {
         case "real" -> Mode.REAL;
         case "pixel" -> Mode.PIXEL;
         default -> Mode.OFF;
@@ -61,10 +63,10 @@ public final class FlipbookClouds {
 
     /** Matter moments of one part (column or ground): extinction-weighted. */
     static final class Part {
-        double w, x, y, z, xx, zz, ks, kd, kw, dr, dg, db, top, reach, low;
+        double w, x, y, z, xx, zz, yy, ks, kd, kw, dr, dg, db, top, reach, low, cover;
 
         void clear() {
-            w = x = y = z = xx = zz = ks = kd = kw = dr = dg = db = 0;
+            w = x = y = z = xx = zz = yy = ks = kd = kw = dr = dg = db = cover = 0;
             top = -1e9;
             low = 1e9;
             reach = 0;
@@ -81,6 +83,7 @@ public final class FlipbookClouds {
             // horizontal second moment: the clump's own σ plus the segment's spread (uniform along ±a: a²/3)
             xx += e * (px * px + sh * sh + ax * ax / 3);
             zz += e * (pz * pz + sh * sh + az * az / 3);
+            yy += e * (py * py + sv * sv + ay * ay / 3);
             ks += s;
             kd += d;
             kw += wt;
@@ -90,6 +93,10 @@ public final class FlipbookClouds {
             // visible extent: the clump's edge where its own optical depth falls to the threshold (SmokePuffs.edge)
             double tau = e / (2 * Math.PI * sh * sv);
             double edge = SmokePuffs.edge(tau);
+            // opaque area of the clump seen from the side: ∫(1 − e^(−τ₀g)) dA of a Gaussian ≈ 2πσhσv·ln(1 + τ₀) (exact in both limits
+            // up to Euler's constant), plus the segment's length
+            double len = 2 * Math.hypot(ax, az);
+            cover += (2 * Math.PI * sh * sv + len * 2.5 * sv) * Math.log1p(tau);
             if (tau > 0.02) {
                 top = Math.max(top, py + Math.abs(ay) + edge * sv);
                 low = Math.min(low, py - Math.abs(ay) - edge * sv);
@@ -114,11 +121,40 @@ public final class FlipbookClouds {
             maxX = maxZ = -1e9;
         }
 
+        /**
+         * Visible half-width and height from the moments: {@link #EDGE_SIGMAS} σ of the part's whole matter (clumps' own σ and their spread)
+         * about its middle. Extremes of single clumps' edges (a dense clump's 3.7σ) put a Shahed-136 cap at 68 m half-width at 20 s.
+         */
+        double sigmaH() {
+            double mx = x / w, mz = z / w;
+            return Math.sqrt(Math.max(0.5 * (xx / w - mx * mx + zz / w - mz * mz), 0));
+        }
+
+        double sigmaV() {
+            double my = y / w;
+            return Math.sqrt(Math.max(yy / w - my * my, 0));
+        }
+
         /** Half-width of the visible extent across the view (the larger horizontal half-span). */
         double halfWidth() {
             return maxX < minX ? 0 : 0.5 * Math.max(maxX - minX, maxZ - minZ);
         }
     }
+
+    /**
+     * presentation: the ground card's optical depth saturates at the strike footage's dust at the foot (optical depth 0.35–0.55,
+     * lead's launch-report measurement; the matter law gave 2–15 there): ground dust is a light, see-through haze over the
+     * site (client-smoke.md, look reference). Thin dust keeps the law (τ ≪ {@link #GROUND_TAU}: shown τ ≈ τ), so the
+     * card still fades on the law's time. Not a fix of the matter: the skirt partition is shared with the puffs.
+     */
+    static final double GROUND_TAU = 0.5;
+
+    static double groundTau(double tau) {
+        return GROUND_TAU * (1 - Math.exp(-tau / GROUND_TAU));
+    }
+
+    /** The visible edge of a part, in σ of its matter (est.: a Gaussian of a few optical depths fades to the 0.02 threshold near 2.2σ). */
+    static final double EDGE_SIGMAS = 2.2;
 
     static final class Sink implements SmokeGrid.Sink {
         private FarView view;
@@ -127,7 +163,7 @@ public final class FlipbookClouds {
         private double seconds, base, rise, age;
         private int slot;
         private SmokeGrid.Look look = SmokeGrid.Look.SMOKE;
-        private final Part column = new Part(), ground = new Part();
+        private final Part column = new Part(), cap = new Part(), ground = new Part();
         private boolean open;
 
         void begin(FarView view, SmokePuffs.Out out, SmokeGrid.Source source, double seconds, double base, double rise, double age) {
@@ -141,6 +177,7 @@ public final class FlipbookClouds {
             this.slot = 0;
             this.look = SmokeGrid.Look.SMOKE;
             column.reset();
+            cap.reset();
             ground.reset();
             open = true;
         }
@@ -164,6 +201,8 @@ public final class FlipbookClouds {
             double s = SmokeGrid.SOOT_K * soot * smoke, d = SmokeGrid.dustK(dustR, dustG, dustB) * dust * smoke, w = SmokeGrid.DROP_K * water * smoke;
             boolean low = slot >= CloudModel.SLOT_GROUND || look == SmokeGrid.Look.EJECTA || look == SmokeGrid.Look.CRUSH;
             (low ? ground : column).add(x, y, z, ax, ay, az, sh, sv, s, d, w, dustR, dustG, dustB);
+            // the cap alone sets the card's width and place: the stem leans downwind, and its foot widened a whole-cloud card
+            if (!low && slot < CloudModel.SLOT_STEM) cap.add(x, y, z, ax, ay, az, sh, sv, s, d, w, dustR, dustG, dustB);
             slot++;
         }
 
@@ -178,10 +217,14 @@ public final class FlipbookClouds {
         private void drawColumn(long seed) {
             Part p = column;
             if (p.w <= 0 || p.top <= base) return;
-            double cx = p.x / p.w, cz = p.z / p.w;
-            double height = p.top - base, half = p.halfWidth();
-            if (half <= 0) return;
-            double frame = FxAtlas.plumeFrame(rise);
+            Part c = cap.w > 0 ? cap : p;
+            double cx = c.x / c.w, cz = c.z / c.w;
+            // the card: as wide as the cap's visible edge, from the base to the cap's visible top
+            double half = EDGE_SIGMAS * c.sigmaH(), height = c.y / c.w + EDGE_SIGMAS * c.sigmaV() - base;
+            if (half <= 0 || height <= 0) return;
+            // frame by shape: the simulation frame whose matter box has the cloud's height-to-width ratio (the simulated cloud
+            // grows from a wide dome to a tall mushroom; its own time is not the strike's)
+            double frame = FxAtlas.plumeFrameByAspect(height / (2 * half));
             int f0 = (int) frame;
             float mix = MODE == Mode.PIXEL ? 0 : (float) (frame - f0);
             float[] box = FxAtlas.plumeBox(f0);
@@ -191,7 +234,7 @@ public final class FlipbookClouds {
             // mean optical depth over the opaque area: the matter's extinction over its silhouette (box × solid share ≈ the
             // silhouette's area; the frame's own mean opacity is FxAtlas.plumeSolid)
             double area = Math.max(2 * half * height * 0.7, 1e-3);
-            double tau = p.w / area;
+            double tau = p.cover / area;
             draw(seed, cx, cy, cz, quadW / 2, quadH / 2, FxAtlas.plume(f0, (seed >>> 7 & 1) == 1), mix, tau, FxAtlas.plumeSolid(f0), p, false);
         }
 
@@ -199,23 +242,25 @@ public final class FlipbookClouds {
             Part p = ground;
             if (p.w <= 0) return;
             double cx = p.x / p.w, cz = p.z / p.w;
-            double half = p.halfWidth(), height = Math.max(p.top - base, 0.5);
+            double half = EDGE_SIGMAS * p.sigmaH(), height = Math.max(p.y / p.w + EDGE_SIGMAS * p.sigmaV() - base, 0.5);
             if (half <= 0) return;
-            // ejecta frames (Grenade Dust Impact from above, round): a dust dome; frame by the dust's age over its first minute
-            double frame = Math.min(age / 60 * (FxAtlas.PUFF6_FRAMES - 1), FxAtlas.PUFF6_FRAMES - 1);
+            // the simulated cloud's young wide dome (plume frames 0–3), squashed to the dust layer's height: the ground ring and dust
+            // bank seen from the side (the ejecta frames, shot from above, read as hair on an upright card)
+            double frame = Math.min(age / 20 * 3, 3);
             int f0 = (int) frame;
             float mix = MODE == Mode.PIXEL ? 0 : (float) (frame - f0);
             // side view: optical depth through the layer's height band; from above, through its thickness over the disc
-            double tauSide = p.w / Math.max(2 * half * height * 0.7, 1e-3);
+            double tauSide = groundTau(p.cover / Math.max(2 * half * height * 0.7, 1e-3));
             Vec3 cam = view.camera();
             double dy = base + height / 2 - cam.y, dx = cx - cam.x, dz = cz - cam.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
             double lying = SmokePuffs.lyingShare(half / 2.2, height / 2.2, dy, d);
-            FxAtlas.Sprite sprite = FxAtlas.club(SmokeGrid.Look.EJECTA, f0, (seed >>> 9 & 1) == 1);
+            FxAtlas.Sprite sprite = FxAtlas.plume(f0, (seed >>> 9 & 1) == 1);
             if (lying < 1)
-                draw(seed + 1, cx, base + height * 0.45, cz, half, height * 0.6, sprite, mix, tauSide, 0.8, p, false, 1 - lying);
+                draw(seed + 1, cx, base + height * 0.5, cz, half, height * 0.5 / 0.7, sprite, mix, tauSide, 0.8, p, false, 1 - lying);
             if (lying > 0) {
-                double tauTop = p.w / Math.max(Math.PI * half * half * 0.7, 1e-3);
-                drawFlat(seed + 2, cx, base + height * 0.3, cz, half, sprite, mix, tauTop, p, lying);
+                double tauTop = groundTau(p.w / Math.max(Math.PI * half * half * 0.7, 1e-3));
+                // from above: the ejecta frames are shot from above (a round dust dome)
+                drawFlat(seed + 2, cx, base + height * 0.3, cz, half, FxAtlas.club(SmokeGrid.Look.EJECTA, (int) Math.min(age / 4, 15), (seed >>> 9 & 1) == 1), 0, tauTop, p, lying);
             }
         }
 
@@ -241,8 +286,10 @@ public final class FlipbookClouds {
                     cb = SmokePuffs.thick(p.ks, p.kd, p.kw, (float) (p.kd > 0 ? p.db / p.kd : 0.5)) * lit;
             float shade = (float) (SmokePuffs.shade(p.ks, p.kd, p.kw, dw) / SmokePuffs.BAKED_K);
             float sun = (float) SmokePuffs.sootSun(1, p.ks / Math.max(p.ks + p.kd + p.kw, 1e-12), view.sun());
-            float blur = MODE == Mode.PIXEL ? 0 : (float) source.settled(seconds);
-            out.puff6(px, py, pz, halfA, halfB, sprite, mix, shade, cr, cg, cb, a, sun, blur);
+            // presentation: a whole-cloud frame blurred as far as a puff's (SIX_BLUR) is mush; a third of it softens an old cloud
+            float blur = MODE == Mode.PIXEL ? 0 : (float) (0.3 * source.settled(seconds));
+            // terrain softness 2 m (est.): the card stands on the ground; its stem foot must not fade over half the card
+            out.card(px, py, pz, halfA, halfB, 2, sprite, mix, shade, cr, cg, cb, a, sun, blur);
             quads++;
         }
 

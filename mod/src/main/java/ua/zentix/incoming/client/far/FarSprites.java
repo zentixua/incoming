@@ -171,6 +171,22 @@ public final class FarSprites implements SmokePuffs.Out {
         counts[0]++;
     }
 
+    /** Whole-cloud card ({@link SmokePuffs.Out#card}): {@link #puff6} with its own terrain softness. */
+    @Override
+    public void card(double dx, double dy, double dz, double halfA, double halfB, double soft, FxAtlas.Sprite sprite, float mix, float shade, float r,
+                     float g, float b, float a, float sun, float blur) {
+        if (a < 0.002f) return;
+        double d = Math.sqrt(dx * dx + dy * dy + dz * dz), unfold = FarDraw.fold(d, far);
+        FxQuads.Part was = out.part(FxQuads.Part.CLUBS);
+        out.sixWay(mix, shade, sun, blur);
+        out.facePosition((float) (dx * unfold), (float) (dy * unfold), (float) (dz * unfold), (float) d, (float) (halfA * unfold),
+                (float) (halfB * unfold), sprite, Math.min(1, r * a), Math.min(1, g * a), Math.min(1, b * a), Math.min(1, a),
+                (float) soft, (float) unfold, LightTexture.FULL_BRIGHT, 0);
+        out.sixWay(-1);
+        out.part(was);
+        counts[0]++;
+    }
+
     /**
      * Baked puff of a flat Gaussian (ground dust layer), lying horizontally ({@link FxQuads#flat}):
      * {@code halfA} and {@code halfB} are horizontal world half-sizes. Terrain softness {@code soft} is the ray's path
