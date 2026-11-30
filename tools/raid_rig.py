@@ -237,11 +237,15 @@ def client(d, scenario, jar, seconds, props, size="1600x900", done=None):
     while proc.poll() is None:
         time.sleep(5)
         if seen is None and os.path.exists(log_file) and os.path.getmtime(log_file) >= start:
-            with open(log_file, errors="replace") as f:
-                if done in f.read():
+            if callable(done):
+                if done():
                     seen = time.time()
+            else:
+                with open(log_file, errors="replace") as f:
+                    if done in f.read():
+                        seen = time.time()
         if seen is not None and time.time() - seen > 60:
-            log("export finished but the client did not exit: stopping it")
+            log("work finished but the client did not exit: stopping it")
             proc.terminate()
             try:
                 proc.wait(60)
@@ -249,6 +253,23 @@ def client(d, scenario, jar, seconds, props, size="1600x900", done=None):
                 proc.kill()
             return 0
     return proc.returncode
+
+
+def replay_written(d):
+    """The take's replay is complete once a zip in flashback/replays has kept its size for 30 s: the client can hang in its
+    world save after `leave` (it then never logs `SCENARIO left`), so client() stops it a minute later."""
+    state = {"size": -1, "since": 0.0}
+
+    def check():
+        zips = glob.glob(os.path.join(d, "flashback", "replays", "*.zip"))
+        if not zips:
+            return False
+        size = os.path.getsize(max(zips, key=os.path.getmtime))
+        if size != state["size"]:
+            state.update(size=size, since=time.time())
+            return False
+        return time.time() - state["since"] > 30
+    return check
 
 
 def set_flashback(d, record):
@@ -353,7 +374,8 @@ def inside_run(a):
         log("take")
         t1 = time.time()
         rc = client(d, "commands", jar, 1200, {"incoming.commands": take_commands(DAY), "incoming.frametimes": "true",
-                                               "lss.test.integratedServer": "true", **dict(p.split("=", 1) for p in a.take_prop)})
+                                               "lss.test.integratedServer": "true", **dict(p.split("=", 1) for p in a.take_prop)},
+                    done=replay_written(d))
         take_s = time.time() - t1
         shutil.copy2(os.path.join(d, "logs", "latest.log"), os.path.join(out, "take.log"))
         if os.path.exists(os.path.join(d, "logs", "frametimes.txt")):
