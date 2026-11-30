@@ -1134,7 +1134,22 @@ public final class FarBlasts {
 
     /** Age at which the cloud stops being a hero, s. */
     private static double heroEnd(Event e) {
-        return Math.min(e.model.life, Math.min(Math.max(e.model.topSeconds, 30), HERO_SECONDS));
+        double young = HERO_YOUNG * Math.cbrt(Math.max(e.model.source.chargeKg(), 1) / HERO_YOUNG_KG);
+        return Math.min(e.model.life, Math.min(Math.min(Math.max(e.model.topSeconds, 30), HERO_SECONDS), young));
+    }
+
+    /**
+     * presentation: the volume draws a cloud while it is young, to this age at {@link #HERO_YOUNG_KG}, scaled by W^⅓ as the
+     * cloud's own times; then its puffs (crossfaded over {@link #HERO_FADE}). From the blind judge rounds against footage
+     * (hero2-report: the volume won 5 of 6 day pairs at 5–20 s, the puffs all 6 at 40–60 s) (est.)
+     * {@code -Dincoming.hero.young} in seconds.
+     */
+    static double HERO_YOUNG = Double.parseDouble(System.getProperty("incoming.hero.young", "20"));
+    static final double HERO_YOUNG_KG = 50;
+
+    /** Client scenarios: the young-cloud end of the hero volumes at 50 kg, s. */
+    public static void scenarioHeroYoung(double seconds) {
+        HERO_YOUNG = seconds;
     }
 
     /**

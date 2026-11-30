@@ -2129,6 +2129,8 @@ public final class ClientScenario {
         // INCOMING_HERO_MAX: the hero volume cap for the whole run (0: puffs only); INCOMING_MATTER_AB=1: each view twice, puffs then hero
         String heroMax = System.getenv("INCOMING_HERO_MAX");
         if (heroMax != null) matterHeroMax = Integer.parseInt(heroMax);
+        String young = System.getenv("INCOMING_HERO_YOUNG");
+        if (young != null) ua.zentix.incoming.client.far.FarBlasts.scenarioHeroYoung(Double.parseDouble(young));
         ua.zentix.incoming.client.far.FarBlasts.scenarioHeroMax(matterHeroMax);
         matterAB = "1".equals(System.getenv("INCOMING_MATTER_AB"));
         at(40, () -> {
