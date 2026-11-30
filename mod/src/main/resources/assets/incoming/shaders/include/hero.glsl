@@ -5,10 +5,23 @@
 
 const int HERO_ROW = 6;
 const int HERO_TEXELS = 16;
-const int HERO_MAX = 16;
+// clouds per table row (MushroomField.WIDTH / HERO_TEXELS) and the screen tile lists after the cloud rows (PallPass heroTiles):
+// HERO_TILES_X × HERO_TILES_Y tiles over the frame, each HERO_LIST cloud numbers + 1 (0 ends), nearest first, four per texel
+const int HERO_PER_ROW = 16;
+const int HERO_LIST_ROW = HERO_ROW + 16;
+const int HERO_TILES_X = 32;
+const int HERO_TILES_Y = 18;
+const int HERO_LIST = 32;
 // march: at most this many samples per hero along a ray; base step = interval / HERO_SPAN
 const int HERO_STEPS = 64;
 const float HERO_SPAN = 40.0;
+// all clouds of a pixel share this many samples (a raid's tile can hold dozens): each cloud takes what is left over the clouds
+// still to come, at least HERO_STEPS_MIN
+const int HERO_BUDGET = 192;
+const int HERO_STEPS_MIN = 10;
+// a cloud whose cap spans fewer pixels than this lights its matter from its smooth envelope only (no billow self-shadow:
+// a billow there is under a pixel or two)
+const float HERO_FINE_PX = 40.0;
 // HeroShape.RING, DOME_Y, DOME_R, DOME_H
 const float HERO_RING = 0.5;
 const float HERO_DOME_Y = 0.35;
@@ -33,14 +46,18 @@ const float HERO_FIRE_CAP = 0.612;
 const float HERO_LOBES = 0.32;
 
 
-vec4 gH[13] = vec4[13](vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0),
-        vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0));
-vec4 gHeroLight[HERO_MAX] = vec4[HERO_MAX](vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0),
-        vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0));
-float gHeroIn[HERO_MAX] = float[HERO_MAX](1e9, 1e9, 1e9, 1e9, 1e9, 1e9, 1e9, 1e9, 1e9, 1e9, 1e9, 1e9, 1e9, 1e9, 1e9, 1e9);
+vec4 gH[15] = vec4[15](vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0),
+        vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0));
+// every hero of the pixel's tile, composited front to back in list order (nearest box first) with the air between each and the
+// eye (as passMatter): light (already × opacity and air), transmittance, haze share; entered with the nearest (gHeroIn)
+vec3 gHeroLight = vec3(0.0);
+float gHeroTr = 1.0, gHeroHaze = 0.0, gHeroIn = 1e9;
+// this cloud lights its billows (HERO_FINE_PX)
+bool gHeroFine = true;
 
 void heroLoad(int k) {
-    for (int i = 0; i < 13; i++) gH[i] = texelFetch(Sampler7, ivec2(k * HERO_TEXELS + i, HERO_ROW), 0);
+    ivec2 at = ivec2((k % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + k / HERO_PER_ROW);
+    for (int i = 0; i < 15; i++) gH[i] = texelFetch(Sampler7, at + ivec2(i, 0), 0);
 }
 
 float heroSmin(float a, float b, float k) {
@@ -82,19 +99,28 @@ float heroStemPeak(float h) {
     return 2.0 * gH[4].w / (3.14159265 * r * r);
 }
 
-float heroSkirtD(vec3 p) {
-    vec3 q = p - gH[5].xyz;
+float heroFlatD(vec3 p, vec4 c, float h) {
+    vec3 q = p - c.xyz;
     if (q.y < 0.0) return 1e3;
-    vec2 r = vec2(length(q.xz) / max(gH[5].w, 1e-3), q.y / max(gH[6].x, 1e-3));
+    vec2 r = vec2(length(q.xz) / max(c.w, 1e-3), q.y / max(h, 1e-3));
     r *= r;
     return sqrt(sqrt(dot(r, r)));
+}
+
+float heroSkirtD(vec3 p) {
+    return heroFlatD(p, gH[5], gH[6].x);
+}
+
+// wave-lifted ground dust (fullvol): the skirt's shape with its own moments (texels 13, 14)
+float heroGroundD(vec3 p) {
+    return heroFlatD(p, gH[13], gH[14].x);
 }
 
 // noise-free extinction of the hero's three parts (cap, stem, skirt), 1/block
 vec3 heroSmooth(vec3 p) {
     vec3 u = heroCapU(p);
     float d = heroCapD(length(u.xz), u.y, gH[1].y);
-    vec3 s = vec3(gH[1].z * heroCapProfile(d), 0.0, 0.0);
+    vec3 s = vec3(gH[1].z * gH[14].z * heroCapProfile(d), 0.0, 0.0);
     if (gH[4].w > 0.0) {
         vec2 st = heroStemAt(p);
         s.y = heroStemPeak(st.y) * max(1.0 - st.x * st.x, 0.0) * (1.0 - smoothstep(0.85, 1.0, st.y));
@@ -102,6 +128,10 @@ vec3 heroSmooth(vec3 p) {
     if (gH[6].y > 0.0) {
         float k = heroSkirtD(p);
         s.z = gH[6].y * max(1.0 - k * k, 0.0);
+    }
+    if (gH[14].y > 0.0) {
+        float k = heroGroundD(p);
+        s.z += gH[14].y * max(1.0 - k * k, 0.0);
     }
     return s;
 }
@@ -117,6 +147,7 @@ float heroGap(vec3 p) {
     float g = (heroCapD(length(u.xz), u.y, gH[1].y) - 1.0 - HERO_LOBES * gH[2].w / 0.55) * min(gH[0].w, gH[1].x) * 0.6;
     if (gH[4].w > 0.0) g = min(g, (heroStemAt(p).x - 1.0) * min(gH[3].w, gH[12].x) * 0.9);
     if (gH[6].y > 0.0) g = min(g, (heroSkirtD(p) - 1.0) * min(gH[5].w, gH[6].x) * 0.7);
+    if (gH[14].y > 0.0) g = min(g, (heroGroundD(p) - 1.0) * min(gH[13].w, gH[14].x) * 0.7);
     return g;
 }
 
@@ -179,7 +210,7 @@ float heroCapAt(vec3 p, float cone) {
     float fine = 1.0 - smoothstep(0.5, 1.0, cone * 32.0 / max(gH[0].w, 1e-3));
     if (fine > 0.0) lobes += 0.2 * fine * (textureLod(PallNoise, c * 4.0 + vec3(0.53, 0.29, 0.17), 0.0).g - 0.5);
     float d = dc - 2.0 * amp * lobes;
-    return gH[1].z * heroCapProfile(d);
+    return gH[1].z * gH[14].z * heroCapProfile(d);
 }
 
 // hero sample at eye-relative p: extinction with billows (w) and light per path unit (rgb), as smokeStep returns
@@ -204,25 +235,39 @@ vec4 heroStep(vec3 p, float cone) {
             sig.z = gH[6].y * heroErode(1.0 - k * k, n, 0.5) / 0.75;
         }
     }
-    float st = sig.x + sig.y + sig.z;
+    // wave-lifted ground dust: thin, eroded by its own noise riding with it (fullvol), surface dust albedo (the stem's)
+    float sg = 0.0;
+    if (gH[14].y > 0.0) {
+        float k = heroGroundD(p);
+        if (k < 1.0) {
+            vec3 c = (p - gH[13].xyz) / max(2.0 * gH[14].x, 1.0) * 0.5 + vec3(0.29, 0.83, 0.57) + seed;
+            float n = texture(PallNoise, c).g;
+            sg = gH[14].y * heroErode(1.0 - k * k, n, 0.5) / 0.75;
+        }
+    }
+    float st = sig.x + sig.y + sig.z + sg;
     if (st <= 1e-7) return vec4(0.0);
     // material: cap and stem soot (shares gH[1].w, gH[12].y of their extinction) and dust ω' by part
     float capSoot = sig.x * gH[1].w, stemSoot = sig.y * gH[12].y, soot = capSoot + stemSoot;
-    vec3 w = (soot * vec3(SMOKE_SOOT_W) + (sig.x - capSoot) * gH[7].rgb + (sig.y - stemSoot) * gH[8].rgb + sig.z * gH[9].rgb) / st;
+    vec3 w = (soot * vec3(SMOKE_SOOT_W) + (sig.x - capSoot) * gH[7].rgb + (sig.y - stemSoot + sg) * gH[8].rgb + sig.z * gH[9].rgb) / st;
     float g = (soot * SMOKE_SOOT_G + (st - soot) * SMOKE_DUST_G) / st;
     // depths toward lights: own billow at the point (self-shadow over a tenth of the cap) and the noise-free envelope beyond
     // own billows toward the light: two cap samples with their domes (a sunlit dome top is lit, the fold behind it is not);
     // the envelope beyond them without noise
     float R = max(gH[0].w, 1.0), h1 = 0.05 * R, h2 = 0.15 * R, h3 = 0.3 * R;
-    float own = (sig.y + sig.z) * h1;
-    float up = own + heroCapAt(p + vec3(0.0, h1, 0.0), cone) * h1 + heroCapAt(p + vec3(0.0, h2, 0.0), cone) * (h2 - h1)
+    float own = (sig.y + sig.z + sg) * h1;
+    float up;
+    if (gHeroFine) up = own + heroCapAt(p + vec3(0.0, h1, 0.0), cone) * h1 + heroCapAt(p + vec3(0.0, h2, 0.0), cone) * (h2 - h1)
             + heroCapAt(p + vec3(0.0, h3, 0.0), cone) * (h3 - h2) + heroSmoothSum(p + vec3(0.0, 0.6 * R, 0.0)) * 0.4 * R + heroSmoothSum(p + vec3(0.0, 1.2 * R, 0.0)) * R;
+    else up = own + sig.x * h2 + heroSmoothSum(p + vec3(0.0, h3, 0.0)) * (0.6 * R - h2) + heroSmoothSum(p + vec3(0.0, 1.2 * R, 0.0)) * R;
     float down = own + st * h1 + heroSmoothSum(p - vec3(0.0, 0.4 * R, 0.0)) * 0.6 * R + heroSmoothSum(p - vec3(0.0, 1.2 * R, 0.0)) * R;
     vec3 light = vec3(0.0);
     if (PallSun.w > 0.0) {
-        float toSun = own + heroCapAt(p + gSun * h1, cone) * h1 + heroCapAt(p + gSun * h2, cone) * (h2 - h1)
+        float toSun;
+        if (gHeroFine) toSun = own + heroCapAt(p + gSun * h1, cone) * h1 + heroCapAt(p + gSun * h2, cone) * (h2 - h1)
                 + heroCapAt(p + gSun * h3, cone) * (h3 - h2) + heroSmoothSum(p + gSun * (0.6 * R)) * (0.5 * R)
                 + heroSmoothSum(p + gSun * (1.4 * R)) * (0.9 * R);
+        else toSun = own + sig.x * h2 + heroSmoothSum(p + gSun * h3) * (0.6 * R - h2) + heroSmoothSum(p + gSun * (1.4 * R)) * (0.9 * R);
         float away = st * h1 + heroSmoothSum(p - gSun * (0.5 * R)) * R;
         float cs = g * dot(-gDir, gSun);
         light += vec3(pallDiffuse(w.r, g, toSun, toSun + away, 0.0, 1.0, PallSunLight.r, 1.0, 0.0, 0.0, 0.0, cs),
@@ -258,12 +303,13 @@ vec4 heroStep(vec3 p, float cone) {
 }
 
 // one hero along the eye ray dir from ta to tb: light (already × opacity) and transmittance, weighted by its slot share
-vec4 heroMarch(int k, vec3 dir, float ta, float tb, float jitter) {
+vec4 heroMarch(int k, vec3 dir, float ta, float tb, float jitter, int steps, inout int used) {
     vec3 light = vec3(0.0);
-    float tr = 1.0, span = tb - ta, base = span / HERO_SPAN;
+    float tr = 1.0, span = tb - ta, base = span / min(HERO_SPAN, 0.65 * float(steps));
     float t = ta + jitter * base;
     for (int i = 0; i < HERO_STEPS; i++) {
-        if (t >= tb || tr < 0.01) break;
+        if (i >= steps || t >= tb || tr < 0.01) break;
+        used++;
         vec3 p = dir * t;
         float cone = t * gPixel;
         float gap = heroGap(p);
@@ -286,19 +332,48 @@ vec4 heroMarch(int k, vec3 dir, float ta, float tb, float jitter) {
     return vec4(light * wgt, 1.0 - wgt * (1.0 - tr));
 }
 
-// every hero's ray interval and light, merged into the ray when its step reaches the entry (passesBefore)
-void heroSetup(vec3 dir, float scene, float jitter) {
+// the heroes of the pixel's screen tile (nearest box first), marched and composited front to back with the air in front of
+// each; merged into the ray when its step reaches the nearest entry (passesBefore). Stops once the pixel is opaque
+void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
+    gHeroLight = vec3(0.0);
+    gHeroTr = 1.0;
+    gHeroHaze = 0.0;
+    gHeroIn = 1e9;
     int n = int(PallHeroes + 0.5);
-    for (int k = 0; k < HERO_MAX; k++) {
-        gHeroIn[k] = 1e9;
-        if (k >= n) continue;
-        heroLoad(k);
-        if (gH[7].w <= 0.0) continue;
-        vec2 sp = pallBox(dir, gH[10].xyz, gH[11].xyz);
-        sp.x = max(sp.x, 0.0);
-        sp.y = min(sp.y, scene);
-        if (sp.y <= sp.x) continue;
-        gHeroLight[k] = heroMarch(k, dir, sp.x, sp.y, jitter);
-        if (gHeroLight[k].a < 0.9999) gHeroIn[k] = sp.x;
+    if (n <= 0) return;
+    ivec2 tile = clamp(ivec2(floor((ndc * 0.5 + 0.5) * vec2(HERO_TILES_X, HERO_TILES_Y))), ivec2(0), ivec2(HERO_TILES_X - 1, HERO_TILES_Y - 1));
+    int first = (tile.y * HERO_TILES_X + tile.x) * (HERO_LIST / 4);
+    int used = 0;
+    // clouds left in the list (for the step share)
+    int left = 0;
+    for (int j = 0; j < HERO_LIST / 4; j++) {
+        int texel = first + j;
+        vec4 ids = texelFetch(Sampler7, ivec2(texel % 256, HERO_LIST_ROW + texel / 256), 0);
+        left += int(ids.x > 0.5) + int(ids.y > 0.5) + int(ids.z > 0.5) + int(ids.w > 0.5);
+        if (ids.w < 0.5) break;
+    }
+    for (int j = 0; j < HERO_LIST / 4; j++) {
+        int texel = first + j;
+        vec4 ids = texelFetch(Sampler7, ivec2(texel % 256, HERO_LIST_ROW + texel / 256), 0);
+        for (int c = 0; c < 4; c++) {
+            int k = int(ids[c] + 0.5) - 1;
+            if (k < 0 || k >= n || gHeroTr < 0.01) return;
+            left--;
+            heroLoad(k);
+            if (gH[7].w <= 0.0) continue;
+            vec2 sp = pallBox(dir, gH[10].xyz, gH[11].xyz);
+            sp.x = max(sp.x, 0.0);
+            sp.y = min(sp.y, scene);
+            if (sp.y <= sp.x) continue;
+            gHeroFine = max(gH[0].w, gH[13].w) > HERO_FINE_PX * max(sp.x, 1.0) * gPixel;
+            int steps = clamp((HERO_BUDGET - used) / (left + 1), HERO_STEPS_MIN, HERO_STEPS);
+            vec4 l = heroMarch(k, dir, sp.x, sp.y, jitter, steps, used);
+            if (l.a >= 0.9999) continue;
+            float air = pallAir(PallAir, sp.x, dir.y);
+            gHeroLight += gHeroTr * air * l.rgb;
+            gHeroHaze += gHeroTr * (1.0 - air) * (1.0 - l.a);
+            gHeroTr *= l.a;
+            gHeroIn = min(gHeroIn, sp.x);
+        }
     }
 }

@@ -971,13 +971,6 @@ public final class PallPass {
         mushroomBuffer.put(f.mushrooms, 0, MushroomField.WIDTH * MushroomField.MUSHROOMS * 4).flip();
         GlStateManager._bindTexture(mushrooms);
         GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, MushroomField.WIDTH, MushroomField.MUSHROOMS, GL11.GL_RGBA, GL11.GL_FLOAT, mushroomBuffer);
-        // hero volumes' row (HeroVolumes): only while some are drawn, the row is read only up to PallHeroes
-        if (f.heroCount > 0) {
-            int from = MushroomField.HERO_ROW * MushroomField.WIDTH * 4;
-            mushroomBuffer.clear();
-            mushroomBuffer.put(f.mushrooms, from, MushroomField.WIDTH * 4).flip();
-            GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, MushroomField.HERO_ROW, MushroomField.WIDTH, 1, GL11.GL_RGBA, GL11.GL_FLOAT, mushroomBuffer);
-        }
         if (lamps) lightmapRow();
         FIRE_NOW[0] = fire(0, f.fire0);
         FIRE_NOW[1] = fire(1, f.fire1);
@@ -992,6 +985,19 @@ public final class PallPass {
 
         VIEW_PROJECTION.set(projection).mul(view);
         VIEW_PROJECTION.invert(INVERSE);
+        // hero volumes' rows and their screen tile lists (HeroTiles): only while some are drawn, rows read only up to PallHeroes
+        if (f.heroCount > 0) {
+            HeroTiles.bin(f.mushrooms, f.heroCount, VIEW_PROJECTION);
+            int rows = (f.heroCount + 15) / 16, from = MushroomField.HERO_ROW * MushroomField.WIDTH * 4;
+            GlStateManager._bindTexture(mushrooms);
+            mushroomBuffer.clear();
+            mushroomBuffer.put(f.mushrooms, from, MushroomField.WIDTH * rows * 4).flip();
+            GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, MushroomField.HERO_ROW, MushroomField.WIDTH, rows, GL11.GL_RGBA, GL11.GL_FLOAT, mushroomBuffer);
+            int lists = MushroomField.HERO_ROW + MushroomField.HERO_ROWS;
+            mushroomBuffer.clear();
+            mushroomBuffer.put(f.mushrooms, lists * MushroomField.WIDTH * 4, MushroomField.WIDTH * MushroomField.HERO_LIST_ROWS * 4).flip();
+            GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, lists, MushroomField.WIDTH, MushroomField.HERO_LIST_ROWS, GL11.GL_RGBA, GL11.GL_FLOAT, mushroomBuffer);
+        }
         view.positiveZ(FORWARD).negate();
         if (previousEye == null || previousEye.distanceToSqr(eye) > JUMP * JUMP) history = false;
         float dx = (float) (previousEye == null ? 0 : eye.x - previousEye.x), dy = (float) (previousEye == null ? 0 : eye.y - previousEye.y),

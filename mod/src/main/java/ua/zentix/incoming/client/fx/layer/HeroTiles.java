@@ -1,0 +1,111 @@
+package ua.zentix.incoming.client.fx.layer;
+
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
+import ua.zentix.incoming.client.fx.smoke.HeroShape;
+import ua.zentix.incoming.client.nuclear.MushroomField;
+
+import java.util.Arrays;
+
+/**
+ * Screen tile lists of the hero volumes ({@code hero.glsl} heroSetup): the frame is cut into {@link #TILES_X} × {@link #TILES_Y}
+ * tiles in normalised device coordinates; each tile lists the clouds whose bounds' projection covers it, nearest box first, at
+ * most {@link #LIST}. A ray marches only its tile's clouds, front to back, and stops once opaque: a raid's 150 clouds cost a
+ * pixel the few that are in front of it, not all of them. The lists follow the cloud rows in the mushroom table
+ * ({@link MushroomField#HERO_ROW} + {@link MushroomField#HERO_ROWS}), four cloud numbers + 1 per texel (0 ends a list).
+ */
+public final class HeroTiles {
+    /** Tiles across and down (hero.glsl HERO_TILES_X, HERO_TILES_Y) and list length (HERO_LIST). */
+    public static final int TILES_X = 32, TILES_Y = 18, LIST = 32;
+
+    static {
+        if (TILES_X * TILES_Y * LIST / 4 > MushroomField.HERO_LIST_ROWS * MushroomField.WIDTH) throw new IllegalStateException("hero tile lists");
+    }
+
+    private static final int MAX = MushroomField.HERO_ROWS * MushroomField.WIDTH / HeroShape.TEXELS;
+    private static final int[] RECT = new int[MAX * 4];
+    /** Squared box distance (float bits, order-preserving for non-negative values) above, slot below. */
+    private static final long[] ORDER = new long[MAX];
+    private static final int[] FILL = new int[TILES_X * TILES_Y];
+    private static final Vector4f V = new Vector4f();
+    /** Last binning: clouds listed, tile entries, entries dropped by full lists (scenario log). */
+    static int listed, entries, dropped;
+
+    private HeroTiles() {}
+
+    /**
+     * Bins the {@code count} clouds of {@code table} (eye-relative bounds, texels 10 and 11) by {@code viewProjection} (eye-relative
+     * world to clip) into the tile list rows of the same table.
+     */
+    public static void bin(float[] table, int count, Matrix4f viewProjection) {
+        int base = MushroomField.HERO_ROW * MushroomField.WIDTH * 4, lists = (MushroomField.HERO_ROW + MushroomField.HERO_ROWS) * MushroomField.WIDTH * 4;
+        Arrays.fill(table, lists, lists + TILES_X * TILES_Y * LIST, 0f);
+        Arrays.fill(FILL, 0);
+        int n = 0;
+        count = Math.min(count, MAX);
+        for (int k = 0; k < count; k++) {
+            int at = base + k * HeroShape.TEXELS * 4;
+            if (!(table[at + 7 * 4 + 3] > 0)) continue;
+            float x0 = table[at + 40], y0 = table[at + 41], z0 = table[at + 42], x1 = table[at + 44], y1 = table[at + 45], z1 = table[at + 46];
+            if (!(x1 >= x0 && y1 >= y0 && z1 >= z0)) continue;
+            double dx = Math.max(Math.max(x0, -x1), 0), dy = Math.max(Math.max(y0, -y1), 0), dz = Math.max(Math.max(z0, -z1), 0);
+            float nx0 = Float.MAX_VALUE, ny0 = Float.MAX_VALUE, nx1 = -Float.MAX_VALUE, ny1 = -Float.MAX_VALUE;
+            boolean whole = false;
+            for (int c = 0; c < 8 && !whole; c++) {
+                V.set((c & 1) == 0 ? x0 : x1, (c & 2) == 0 ? y0 : y1, (c & 4) == 0 ? z0 : z1, 1f);
+                viewProjection.transform(V);
+                // a corner behind the eye: the box straddles the eye plane, so its projection is unbounded
+                if (V.w < 1e-3f) whole = true;
+                else {
+                    float px = V.x / V.w, py = V.y / V.w;
+                    nx0 = Math.min(nx0, px); nx1 = Math.max(nx1, px);
+                    ny0 = Math.min(ny0, py); ny1 = Math.max(ny1, py);
+                }
+            }
+            if (whole) {
+                nx0 = ny0 = -1;
+                nx1 = ny1 = 1;
+            } else if (nx1 < -1 || nx0 > 1 || ny1 < -1 || ny0 > 1) continue;
+            int r = n * 4;
+            RECT[r] = tile(nx0, TILES_X);
+            RECT[r + 1] = tile(ny0, TILES_Y);
+            RECT[r + 2] = tile(nx1, TILES_X);
+            RECT[r + 3] = tile(ny1, TILES_Y);
+            ORDER[n] = ((long) Float.floatToIntBits((float) (dx * dx + dy * dy + dz * dz)) << 32) | n;
+            // RECT is by slot n; keep the cloud number with it
+            SLOT[n] = k;
+            n++;
+        }
+        Arrays.sort(ORDER, 0, n);
+        int e = 0, lost = 0;
+        for (int i = 0; i < n; i++) {
+            int s = (int) ORDER[i], r = s * 4;
+            float id = SLOT[s] + 1;
+            for (int ty = RECT[r + 1]; ty <= RECT[r + 3]; ty++) {
+                for (int tx = RECT[r]; tx <= RECT[r + 2]; tx++) {
+                    int tile = ty * TILES_X + tx;
+                    if (FILL[tile] >= LIST) {
+                        lost++;
+                        continue;
+                    }
+                    table[lists + tile * LIST + FILL[tile]++] = id;
+                    e++;
+                }
+            }
+        }
+        listed = n;
+        entries = e;
+        dropped = lost;
+    }
+
+    private static final int[] SLOT = new int[MAX];
+
+    private static int tile(float ndc, int tiles) {
+        return Math.clamp((int) Math.floor((Math.clamp(ndc, -1f, 1f) * 0.5f + 0.5f) * tiles), 0, tiles - 1);
+    }
+
+    /** Scenario log. */
+    public static String describe() {
+        return "tiles listed " + listed + " entries " + entries + " dropped " + dropped;
+    }
+}

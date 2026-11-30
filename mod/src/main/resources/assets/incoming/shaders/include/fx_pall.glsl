@@ -875,19 +875,12 @@ void passesBefore(float t, inout vec3 light, inout float transmit, inout float h
         }
     }
 #ifdef PALL_HERO
-    // hero volumes: nearest entry first (their intervals rarely overlap; overlapping ones composite in entry order)
-    for (int j = 0; j < HERO_MAX; j++) {
-        int best = -1;
-        float at = t;
-        for (int k = 0; k < HERO_MAX; k++) {
-            if (gHeroIn[k] <= at) {
-                at = gHeroIn[k];
-                best = k;
-            }
-        }
-        if (best < 0) break;
-        passMatter(gHeroIn[best], gHeroLight[best].rgb, gHeroLight[best].a, light, transmit, haze);
-        gHeroIn[best] = 1e9;
+    // hero volumes: the tile's heroes composited front to back with their own air (heroSetup), entered with the nearest
+    if (gHeroIn <= t) {
+        light += transmit * gHeroLight;
+        haze += transmit * gHeroHaze;
+        transmit *= gHeroTr;
+        gHeroIn = 1e9;
     }
 #endif
 }
@@ -1770,7 +1763,7 @@ void main() {
 #endif
 #ifdef PALL_HERO
     // hero volumes from the eye (never the near volume's: froxel cells do not resolve them), before the world behind the pixel
-    heroSetup(dir, scene, jitter);
+    heroSetup(dir, scene, jitter, ndc);
 #endif
     // Wilson cloud: up to two shell crossings per slot, likewise when step reaches crossing (before world behind pixel)
     vec4 w0 = pallWilson(PallSlot0, PallWilson0, dir, scene), w1 = pallWilson(PallSlot1, PallWilson1, dir, scene);

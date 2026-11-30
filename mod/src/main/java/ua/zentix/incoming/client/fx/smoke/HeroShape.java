@@ -29,7 +29,11 @@ import ua.zentix.incoming.nuclear.model.MushroomModel;
  * 10 bounds min xyz, 0
  * 11 bounds max xyz, 0
  * 12 stem top radius (m), soot share of the stem's extinction, 0, 0
+ * 13 ground dust centre xyz (on the ground), ground dust radius (m)
+ * 14 ground dust height (m), ground dust peak extinction (1/m), slot opacity weight (set by FarBlasts.heroes), 0
  * </pre>
+ * The wave-lifted ground dust ({@link CloudModel.Blobs#ground}) is a fourth part, the skirt's flat superellipsoid with that
+ * dust's own moments (written only by {@link #write} with {@code ground} true, the whole-life volume of {@code fullvol}).
  */
 public final class HeroShape {
     public static final int TEXELS = 16;
@@ -50,6 +54,16 @@ public final class HeroShape {
     static final double ROLL_SHARE = 0.3;
     /** presentation: billow amplitude in cap radii at erosion 0.55 ({@code hero.glsl} HERO_LOBES). */
     static final double LOBES = 0.32;
+    /**
+     * Share of the crushed skirt's dust extinction the volume draws (est., not physical: a calibration to footage pending the
+     * skirt's own size bins). The skirt's mass is crushed target fines lofted by the wall jet; the model gives all of it the fine
+     * dust's mass extinction ({@code DustModel.K_MIX}), so a Shahed-136 skirt on turf seen side-on at its foot has τ 15 at 2 s,
+     * 8.6 at 5 s, 2.2 at 10 s, where the Mk-82 skirt in footage has τ ≈ 0.35–0.55 at +2…+16 s with the same height and width
+     * (launch-report §3: excess is matter per metre). Most of that mass is sand-size grains whose extinction per kilogram is
+     * ∝ 1/d, tens of times below the fines'; this share stands for the fines until COMBIC's size classes are sourced.
+     * {@code -Dincoming.vol.skirtFine}.
+     */
+    public static double SKIRT_FINE = Double.parseDouble(System.getProperty("incoming.vol.skirtFine", "0.05"));
 
     private static final int NODES = 11;
     /** Cap profile volume (in R²·Rv) by torus share, numerically from the same d as the shader. */
@@ -139,11 +153,21 @@ public final class HeroShape {
      * (target matter and lifted dust mixed by the model's share), the stem's and the skirt's. False: nothing to draw.
      */
     public static boolean write(CloudModel m, double t, float[] capW, float[] stemW, float[] skirtW, long seed, float[] out, int at) {
+        return write(m, t, capW, stemW, skirtW, seed, false, 1, out, at);
+    }
+
+    /**
+     * As {@link #write}, and with {@code ground} the wave-lifted ground dust as the fourth part (albedo of the stem: the same
+     * surface dust), the crushed skirt at {@code skirtFine} of its extinction ({@link #SKIRT_FINE}).
+     */
+    public static boolean write(CloudModel m, double t, float[] capW, float[] stemW, float[] skirtW, long seed, boolean ground, double skirtFine,
+                                float[] out, int at) {
         if (t < 0 || t >= m.life) return false;
         java.util.Arrays.fill(out, at, at + TEXELS * 4, 0f);
         Parts p = PARTS.get();
         p.clear(SmokeGrid.dustK(capW[0], capW[1], capW[2]), SmokeGrid.dustK(stemW[0], stemW[1], stemW[2]),
-                SmokeGrid.dustK(skirtW[0], skirtW[1], skirtW[2]), m.hob);
+                skirtFine * SmokeGrid.dustK(skirtW[0], skirtW[1], skirtW[2]), m.hob);
+        p.groundOn = ground;
         double w = Math.hypot(m.air.windX(), m.air.windZ()), ux = w > 0 ? m.air.windX() / w : 0, uz = w > 0 ? m.air.windZ() / w : 0;
         p.ux = ux;
         p.uz = uz;
@@ -211,7 +235,25 @@ public final class HeroShape {
         } else {
             put(out, at, 6, 1, 0, p.kelvin(), (seed >>> 40) / (double) (1L << 24));
         }
-        if (!(sigma > 0 || stemLambda > 0 || skirt > 0)) return false;
+        double wave = 0;
+        if (ground && p.groundW > 0) {
+            double gx = p.ground[0] / p.groundW, gz = p.ground[2] / p.groundW;
+            double rho2 = p.ground[3] / p.groundW - gx * gx - gz * gz + p.ground[4] / p.groundW, h2 = p.ground[5] / p.groundW;
+            double rg = Math.sqrt(Math.max(rho2, 0.25) / SKIRT_RHO2), hg = Math.max(0.5, Math.sqrt(h2 / SKIRT_Y2));
+            double gy = -m.hob;
+            wave = p.groundW / (SKIRT_VOLUME * rg * rg * hg);
+            put(out, at, 13, gx, gy, gz, rg);
+            put(out, at, 14, hg, wave, 1, 0);
+            minX = Math.min(minX, gx - rg);
+            maxX = Math.max(maxX, gx + rg);
+            minY = Math.min(minY, gy);
+            maxY = Math.max(maxY, gy + hg);
+            minZ = Math.min(minZ, gz - rg);
+            maxZ = Math.max(maxZ, gz + rg);
+        } else {
+            put(out, at, 14, 1, 0, 1, 0);
+        }
+        if (!(sigma > 0 || stemLambda > 0 || skirt > 0 || wave > 0)) return false;
         double cy = p.capW > 0 ? p.cap[1] / p.capW : 0;
         put(out, at, 7, capW[0], capW[1], capW[2], 1);
         put(out, at, 8, stemW[0], stemW[1], stemW[2], MushroomModel.STEM_INFLOW * Math.max(0, cy - m.height(0)));
@@ -224,12 +266,17 @@ public final class HeroShape {
     /** Moments of the model's emitted Gaussians by part (extinction-weighted, 1/m·m³ units: SOOT_K·kg, dustK·kg). */
     static final class Parts implements CloudModel.Blobs {
         final double[] cap = new double[9], skirt = new double[6], stemA = new double[4], stemB = new double[4];
-        double capW, capSoot, capDust, stemExt, stemSoot, stemLen, skirtW, skirtDust, kelvinW, kelvinSum;
+        final double[] ground = new double[6];
+        double capW, capSoot, capDust, stemExt, stemSoot, stemLen, skirtW, skirtDust, kelvinW, kelvinSum, groundW;
+        boolean groundOn;
         private double kCap, kStem, kSkirt, hob;
 
         void clear(double kCap, double kStem, double kSkirt, double hob) {
             java.util.Arrays.fill(cap, 0);
             java.util.Arrays.fill(skirt, 0);
+            java.util.Arrays.fill(ground, 0);
+            groundW = 0;
+            groundOn = false;
             capW = capSoot = capDust = stemExt = stemSoot = stemLen = skirtW = skirtDust = kelvinW = kelvinSum = 0;
             this.kCap = kCap;
             this.kStem = kStem;
@@ -260,7 +307,17 @@ public final class HeroShape {
         double ux, uz;
 
         @Override
-        public void ground(double x, double y, double z, double sh, double sv, double dust, double kelvin) {}
+        public void ground(double x, double y, double z, double sh, double sv, double dust, double kelvin) {
+            if (!groundOn) return;
+            double e = kStem * dust;
+            if (!(e > 0)) return;
+            groundW += e;
+            double h = Math.max(y + hob, 0);
+            ground[0] += e * x; ground[2] += e * z;
+            ground[3] += e * (x * x + z * z);
+            ground[4] += e * 2 * sh * sh;
+            ground[5] += e * (h * h + sv * sv);
+        }
 
         @Override
         public void crushed(double x, double y, double z, double sh, double sv, double dust, double kelvin) {

@@ -375,7 +375,9 @@ public final class FarBlasts {
             if (!alive || level != Minecraft.getInstance().level) return false;
             double t = sourceAge(seconds);
             if (t >= Math.max(model.life, water == null ? 0 : water.mistLife())) return false;
-            if (t < model.life) {
+            // fullvol: a cloud whose volume slot is whole draws its cap, stem, skirt and ground dust only as the volume
+            // (hero.glsl); its puffs are not even planned. Curtain, condensation and water stay puffs
+            if (t < model.life && !(FULLVOL && heroSlot && hero >= 1)) {
                 double growth = puffGrowth(seconds);
                 // the airburst cloud — its own frames (by the cloud's growth, like a smoke cloud); the dust of a crushed target — frames
                 // of its own matter: loose — ejecta, cohesive — crush (by the share of its life)
@@ -401,7 +403,7 @@ public final class FarBlasts {
 
                     @Override
                     public void ground(double bx, double by, double bz, double sh, double sv, double dustKg, double kelvin) {
-                        out.hero(false);
+                        out.hero(FULLVOL);
                         out.look(SmokeGrid.Look.SMOKE, 0);
                         out.blob(x + bx, y + by, z + bz, sh, sv, 0, dustKg, 0, dustR, dustG, dustB, kelvin, 0);
                     }
@@ -1107,8 +1109,17 @@ public final class FarBlasts {
         return any;
     }
 
-    /** Hero cap (`-Dincoming.hero.max`, 0 turns the hero volumes off): HIGH 16 (est., Deterrence's ULTRA). */
-    private static int HERO_MAX = Math.max(0, Math.min(16, Integer.getInteger("incoming.hero.max", 16)));
+    /**
+     * fullvol (default; {@code -Dincoming.smoke.fullvol=false}: the puffs, with hero volumes for young clouds): every conventional
+     * blast cloud on land is drawn as an analytic volume for its whole life ({@code hero.glsl}): cap, stem, crushed skirt and the
+     * wave-lifted ground dust, up to {@link #VOL_MAX} clouds by screen size; the rest stay puffs.
+     */
+    public static final boolean FULLVOL = Boolean.parseBoolean(System.getProperty("incoming.smoke.fullvol", "true"));
+    /** Volume slots in fullvol (the table holds {@code MushroomField.HERO_ROWS} rows of 16): a 150-strike raid with margin. */
+    public static final int VOL_MAX = 256;
+    private static final int HERO_CAP = FULLVOL ? VOL_MAX : 16;
+    /** Hero cap (`-Dincoming.hero.max`, 0 turns the hero volumes off): HIGH 16 (est., Deterrence's ULTRA); fullvol {@link #VOL_MAX}. */
+    private static int HERO_MAX = Math.max(0, Math.min(HERO_CAP, Integer.getInteger("incoming.hero.max", HERO_CAP)));
 
     private static int heroProbe;
 
@@ -1120,7 +1131,7 @@ public final class FarBlasts {
 
     /** Client scenarios: hero cap (0 draws every cloud by its puffs, the A/B baseline). */
     public static void scenarioHeroMax(int max) {
-        HERO_MAX = Math.max(0, Math.min(16, max));
+        HERO_MAX = Math.max(0, Math.min(HERO_CAP, max));
     }
     /** Slot fade in and out, s (a fresh blast takes its slot at once). */
     static final double HERO_FADE = 0.6;
@@ -1134,6 +1145,7 @@ public final class FarBlasts {
 
     /** Age at which the cloud stops being a hero, s. */
     private static double heroEnd(Event e) {
+        if (FULLVOL) return e.model.life;
         double young = HERO_YOUNG * Math.cbrt(Math.max(e.model.source.chargeKg(), 1) / HERO_YOUNG_KG);
         return Math.min(e.model.life, Math.min(Math.min(Math.max(e.model.topSeconds, 30), HERO_SECONDS), young));
     }
@@ -1221,7 +1233,7 @@ public final class FarBlasts {
                 heroLeft++;
                 continue;
             }
-            if (count >= 16) continue;
+            if (count >= HERO_CAP) continue;
             double t = BlastTime.seconds(BlastTime.ticks(), e.born, partial);
             double share = e.capMatterShare(t);
             CAP_W[0] = mix(e.matterR, e.dustR, (float) share);
@@ -1230,7 +1242,8 @@ public final class FarBlasts {
             STEM_W[0] = e.dustR; STEM_W[1] = e.dustG; STEM_W[2] = e.dustB;
             SKIRT_W[0] = e.matterR; SKIRT_W[1] = e.matterG; SKIRT_W[2] = e.matterB;
             int at = row + count * ua.zentix.incoming.client.fx.smoke.HeroShape.TEXELS * 4;
-            if (!ua.zentix.incoming.client.fx.smoke.HeroShape.write(e.model, t, CAP_W, STEM_W, SKIRT_W, e.seed, table, at)) continue;
+            if (!ua.zentix.incoming.client.fx.smoke.HeroShape.write(e.model, t, CAP_W, STEM_W, SKIRT_W, e.seed, FULLVOL,
+                    FULLVOL ? ua.zentix.incoming.client.fx.smoke.HeroShape.SKIRT_FINE : 1, table, at)) continue;
             // scenario probe channels: 1 no roll, 2 no billows, 4 no shear, 8 no stem/skirt
             if ((heroProbe & 1) != 0) table[at + 2 * 4 + 2] = 0;
             if ((heroProbe & 2) != 0) table[at + 2 * 4 + 3] = 0;
@@ -1246,7 +1259,11 @@ public final class FarBlasts {
             }
             // the glowing ball is the fire body: the cap's smoke shows by the share the body melts (SmokePuffs.smokeShare)
             double smoke = 1 - CloudModel.glowShare(e.model.kelvin(t), sky);
-            table[at + 7 * 4 + 3] = (float) (e.hero * smoke);
+            if (FULLVOL) {
+                // whole-life volume: the slot's share weighs the whole cloud, the glowing ball melts only the cap's smoke
+                table[at + 7 * 4 + 3] = (float) e.hero;
+                table[at + 14 * 4 + 2] = (float) smoke;
+            } else table[at + 7 * 4 + 3] = (float) (e.hero * smoke);
             count++;
         }
         heroesShown = count;
@@ -1254,9 +1271,9 @@ public final class FarBlasts {
         return count;
     }
 
-    private static final int[] HERO_POSITIONS = {0, 3, 4, 5, 10, 11};
-    private static final Event[] HERO_BEST = new Event[16];
-    private static final double[] HERO_SCORE = new double[16];
+    private static final int[] HERO_POSITIONS = {0, 3, 4, 5, 10, 11, 13};
+    private static final Event[] HERO_BEST = new Event[HERO_CAP];
+    private static final double[] HERO_SCORE = new double[HERO_CAP];
 
     /** The pall pass did not draw this frame: no hero is on screen, so every cloud's puffs take all of its matter again. */
     public static void heroesLost() {

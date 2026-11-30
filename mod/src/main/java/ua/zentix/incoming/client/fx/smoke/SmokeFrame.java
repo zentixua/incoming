@@ -25,7 +25,7 @@ public final class SmokeFrame {
 
     /** This frame's hero row before it goes into the pall frame's table. */
     private static final org.joml.Vector3f HERO_SKY = new org.joml.Vector3f();
-    private static final float[] HERO_PROBE = new float[ua.zentix.incoming.client.nuclear.MushroomField.WIDTH * 4];
+    private static final float[] HERO_PROBE = new float[ua.zentix.incoming.client.nuclear.MushroomField.WIDTH * ua.zentix.incoming.client.nuclear.MushroomField.HERO_ROWS * 4];
 
     /** This frame's grid ({@link #build}). */
     private static SmokeGrid.Frame grid;
@@ -69,7 +69,7 @@ public final class SmokeFrame {
         PallPass.Frame f = pall != null ? pall : NukePall.lightFrame(level, eye, partial);
         int row = ua.zentix.incoming.client.nuclear.MushroomField.HERO_ROW * ua.zentix.incoming.client.nuclear.MushroomField.WIDTH * 4;
         f.heroCount = FarBlasts.heroesShown();
-        System.arraycopy(probe, 0, f.mushrooms, row, ua.zentix.incoming.client.nuclear.MushroomField.WIDTH * 4);
+        System.arraycopy(probe, 0, f.mushrooms, row, Math.min(probe.length, f.heroCount * HeroShape.TEXELS * 4));
         f.smoke = smoke ? grid : null;
         if (f.heroCount > 0) {
             // the puffs' sky light (FarView.sky: open-sky light map, clouds' tint), linear, less the sun on a white horizontal wall

@@ -74,6 +74,47 @@ class HeroShapeTest {
         }
     }
 
+    /**
+     * fullvol: the wave-lifted ground dust is a fourth part holding the model's ground blobs' matter, and the skirt at its fine
+     * share is thin at the foot over a meadow: side-on, 2 m up through its centre, optical depth near the footage's 0.35–0.55
+     * at +2…+16 s and below 1 throughout (launch-report §3: Mk-82 skirt over a field), where the model's whole skirt mass gives 2–15.
+     */
+    @Test
+    void groundDustHeldAndSkirtThinAtTheFoot() {
+        // a meadow: the footage's field (Mk-82 drop 5)
+        CloudModel m = new CloudModel(BlastSource.of(WeaponType.DRONE, false), CloudModel.Air.STANDARD, false, 0, GroundDust.Ground.uniform(0, 1));
+        float[] out = new float[HeroShape.TEXELS * 4];
+        double k = SmokeGrid.dustK(DUST[0], DUST[1], DUST[2]);
+        double peak = 0;
+        for (double t : new double[]{1, 2, 5, 10, 16, 20, 40}) {
+            if (!HeroShape.write(m, t, DUST, DUST, DUST, 1, true, HeroShape.SKIRT_FINE, out, 0)) continue;
+            double[] ground = {0};
+            m.blobs(t, new CloudModel.Blobs() {
+                @Override
+                public void blob(double x, double y, double z, double sh, double sv, double soot, double dust, double water, double kelvin, double rise) {}
+
+                @Override
+                public void ground(double x, double y, double z, double sh, double sv, double dust, double kelvin) {
+                    ground[0] += k * dust;
+                }
+            });
+            double rg = out[13 * 4 + 3], hg = out[14 * 4], kg = out[14 * 4 + 1];
+            if (ground[0] > 0) assertEquals(ground[0], kg * HeroShape.SKIRT_VOLUME * rg * rg * hg, 1e-3 * ground[0], "ground " + t);
+            double rs = out[23], hs = out[24], ks = out[25], tau = 0;
+            if (ks > 0) {
+                double y = 2 / hs, dx = rs / 400;
+                for (double x = -rs; x <= rs; x += dx) {
+                    double d = HeroShape.skirtDistance(Math.abs(x) / rs, y);
+                    if (d < 1) tau += ks * (1 - d * d) * dx;
+                }
+            }
+            peak = Math.max(peak, tau);
+            if (t >= 2 && t <= 16) assertTrue(tau > 0.3 && tau < 0.7, "skirt foot τ at " + t + " s: " + tau);
+            System.out.printf(Locale.ROOT, "fullvol t=%4.0f skirt R %.1f H %.1f foot τ %.2f | ground R %.1f H %.1f σ %.5f%n", t, rs, hs, tau, rg, hg, kg);
+        }
+        assertTrue(peak < 1.0 && peak > 0.2, "skirt foot τ " + peak);
+    }
+
     private static double sq(double x) {
         return x * x;
     }
