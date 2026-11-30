@@ -567,6 +567,12 @@ public final class PallPass {
         public int mushroomCount;
         /** Hero volumes in the table's row {@link MushroomField#HERO_ROW} ({@code HeroVolumes}, {@code hero.glsl}), and count. */
         public int heroCount;
+        /**
+         * Sky light on hero volumes, linear (white horizontal wall = 1): the puffs' law, light on matter under open sky as on
+         * blocks there (FarView.sky: the light map's open-sky value with the clouds' tint) less the sun's share on that wall,
+         * which the hero adds by its own term ({@code SmokeFrame.frame}).
+         */
+        public final Vector3f heroSky = new Vector3f();
 
         /** The single-burst program keeps the general ray's depth order, including Wilson shells, for one dry burst. */
         boolean singleRay(boolean blastSmoke) {
@@ -1131,6 +1137,7 @@ public final class PallPass {
             m.safeGetUniform("PallFroxel").set(tile, VOLUME_NEAR, VOLUME_FAR, 0f);
             m.safeGetUniform("PallRayDiag").set((float) DustWallDiag.rays);
             m.safeGetUniform("PallHeroes").set((float) f.heroCount);
+            m.safeGetUniform("HeroSky").set(f.heroSky.x, f.heroSky.y, f.heroSky.z);
             // the rays end behind the dust's DUST_SEEN_T depth too (fx_pall.glsl), on the dust wave's ray end only
             m.safeGetUniform("PallDustSeen").set(pass == 3 && rayScene != scene && DustWallDiag.dustSeen ? 1f : 0f);
             if (submits(m, warming)) {

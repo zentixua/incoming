@@ -232,7 +232,9 @@ vec4 heroStep(vec3 p, float cone) {
     }
     vec3 land = PallSunLight * (PALL_LAND * max(PallSun.y, 0.0));
     float cv = g * gMv;
-    vec3 sky = PallSkyLight, bottom = land * exp(-min((up + down) / gMuS, 30.0));
+    // sky light by the puffs' law (HeroSky: light on matter under open sky as on blocks there), not the pall's sky colour: with
+    // it the hero drew blue in daylight (cap b* −17…−27 at 40–60 s, puffs −3…−14) and a black cut-out at dusk and night
+    vec3 sky = HeroSky, bottom = land * exp(-min((up + down) / gMuS, 30.0));
     vec3 vertical = vec3(pallDiffuse(w.r, g, up, up + down, PALL_LAND, 1.0, 0.0, 1.0, 0.0, sky.r, bottom.r, cv),
             pallDiffuse(w.g, g, up, up + down, PALL_LAND, 1.0, 0.0, 1.0, 0.0, sky.g, bottom.g, cv),
             pallDiffuse(w.b, g, up, up + down, PALL_LAND, 1.0, 0.0, 1.0, 0.0, sky.b, bottom.b, cv));

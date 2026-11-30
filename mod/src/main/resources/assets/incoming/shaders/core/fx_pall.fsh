@@ -10,4 +10,6 @@ uniform float PallDustSeen;
 // hero volumes of young blast clouds (hero.glsl): the general ray only
 #define PALL_HERO
 uniform float PallHeroes;
+// sky light on hero volumes, linear (PallPass.Frame.heroSky: the puffs' open-sky law)
+uniform vec3 HeroSky;
 #moj_import <incoming:fx_pall.glsl>

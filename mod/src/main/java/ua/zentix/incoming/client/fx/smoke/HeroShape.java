@@ -164,8 +164,9 @@ public final class HeroShape {
             sigma = ext / (capVolume(torus) * r * r * rv);
             double z0 = Math.max(m.height(m.fireSeconds), 1), z = Math.max(cy, z0);
             double roll = ROLL_SHARE * Math.log(z / z0) / (CloudModel.ALPHA * (1 - RING * TORUS_MAX));
-            // erosion: presentation, billows bite deeper while the thermal churns and fade as it settles
-            double erosion = 0.55 * (1 - 0.6 * m.handoff(t)) + 0.25 * torus;
+            // erosion: presentation, billows bite as deep through the cap's whole life as while it churns (judge round 1: a cap
+            // whose billows faded with the handoff read as smooth fog at 20–60 s, footage keeps its cauliflower edge)
+            double erosion = 0.55 + 0.25 * torus;
             put(out, at, 0, cx, cy, cz, r);
             put(out, at, 1, rv, torus, sigma, ext > 0 ? p.capSoot / ext : 0);
             put(out, at, 2, ux * topShift, uz * topShift, roll, Math.min(erosion, 0.85));

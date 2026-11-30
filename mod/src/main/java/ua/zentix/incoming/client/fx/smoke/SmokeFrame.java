@@ -24,6 +24,7 @@ public final class SmokeFrame {
     public static boolean heroOn;
 
     /** This frame's hero row before it goes into the pall frame's table. */
+    private static final org.joml.Vector3f HERO_SKY = new org.joml.Vector3f();
     private static final float[] HERO_PROBE = new float[ua.zentix.incoming.client.nuclear.MushroomField.WIDTH * 4];
 
     /** This frame's grid ({@link #build}). */
@@ -70,6 +71,17 @@ public final class SmokeFrame {
         f.heroCount = FarBlasts.heroesShown();
         System.arraycopy(probe, 0, f.mushrooms, row, ua.zentix.incoming.client.nuclear.MushroomField.WIDTH * 4);
         f.smoke = smoke ? grid : null;
+        if (f.heroCount > 0) {
+            // the puffs' sky light (FarView.sky: open-sky light map, clouds' tint), linear, less the sun on a white horizontal wall
+            org.joml.Vector3f s = ua.zentix.incoming.client.far.FarView.sky(net.minecraft.client.Minecraft.getInstance().gameRenderer.lightTexture(),
+                    level, partial, HERO_SKY);
+            float up = Math.max(f.sun.y, 0);
+            for (int c = 0; c < 3; c++) {
+                float lin = (float) Math.pow(Math.max(s.get(c), 0), 2.2);
+                HERO_SKY.setComponent(c, Math.max(lin - f.sunLight.get(c) * up, 0.1f * lin));
+            }
+            f.heroSky.set(HERO_SKY);
+        }
         float tile = 32;
         double seconds = SmokeGrid.seconds(partial);
         f.smokeNoise.set((float) Math.floorMod((long) Math.floor(eye.x * 1024), (long) tile * 1024) / 1024f,
