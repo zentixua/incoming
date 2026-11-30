@@ -405,6 +405,8 @@ test {
         if (project.findProperty('testGroup') == 'rest') excludeTags 'slow'
     }
     maxParallelForks = (project.findProperty('testForks') ?: '1') as int
+    // alt-toon prototype: the unit tests hold the whole skirt's law (CloudModel.SKIRT_FINES)
+    systemProperty 'incoming.smoke.skirtFines', '1'
 }
 
 // Mod load order for runs from Gradle. simulated, offroad and aeronautics (all of Create Aeronautics) in their own

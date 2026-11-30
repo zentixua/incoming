@@ -115,8 +115,9 @@ public final class CloudModel {
      * Share of the COMBIC skirt that hangs as dust in the base surge (est., alt-toon prototype): the rest is the coarse class
      * that falls back within seconds. Footage at the foot (Mk-82 drop 5: tau 0.35-0.55 at +2...+16 s) against the whole skirt's
      * tau 15 / 8.6 / 2.2 at 2 / 5 / 10 s for a Shahed-136 on turf (launch-report section 3); 0.1 gives 1.5 / 0.9 / 0.2.
+     * Property {@code incoming.smoke.skirtFines} overrides it (the unit tests keep the whole skirt's law at 1).
      */
-    static final double SKIRT_FINES = 0.1;
+    static final double SKIRT_FINES = Double.parseDouble(System.getProperty("incoming.smoke.skirtFines", "0.1"));
     /**
      * Launch cloud ({@link LaunchCloud}): jet-entrained dust share rising with the cloud (the rest stays at ground),
      * est.: no measured partition for launches. Explosion ground dust is the wave layer ({@link GroundDust}).
