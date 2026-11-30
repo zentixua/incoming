@@ -259,6 +259,14 @@ def set_flashback(d, record):
     json.dump(c, open(p, "w"), indent=2)
 
 
+def no_shake(d):
+    """Incoming's camera shake off in the copy: a filmed camera stands still (tools/replayscan README), and the jitter
+    check would count a shaking frame's edges as smoke pops."""
+    p = os.path.join(d, "config", "incoming-client.toml")
+    if os.path.exists(p):
+        open(p, "w").write(re.sub(r"(?m)^camera_shake = .*$", "camera_shake = 0.0", open(p).read()))
+
+
 def options(d, shaders):
     o = os.path.join(d, "options.txt")
     text = open(o).read()
@@ -290,6 +298,7 @@ def prepare(a):
     with open(os.path.join(w, "serverconfig", "incoming-server.toml"), "w") as f:
         f.write("[launch]\n\tdrone_flight_time = 5\n\tmissile_flight_time = 5\n")
     options(t, False)
+    no_shake(t)
     set_flashback(t, False)
     datapack(w)
     # Voxy's store for the whole save, read by every take and its replay (rc-video: `voxy import current`)
@@ -338,6 +347,7 @@ def inside_run(a):
         os.makedirs(os.path.dirname(d), exist_ok=True)
         subprocess.run(["cp", "-a", "--reflink=auto", os.path.join(a.root, "template"), d], check=True)
         options(d, a.shaders)
+        no_shake(d)
         set_flashback(d, True)
         datapack(os.path.join(d, "saves", "world"))
         log("take")
@@ -366,6 +376,7 @@ def inside_run(a):
         scan = max(glob.glob(os.path.join(TOOLS, "replayscan", "build", "libs", "replayscan-*.jar")), key=os.path.getmtime)
     shutil.copy2(scan, os.path.join(d, "mods"))
     set_flashback(d, False)
+    no_shake(d)
     log("export")
     t2 = time.time()
     rc = client(d, None, jar, 2400, {"replayscan.film": plan_file, **dict(p.split("=", 1) for p in a.prop)}, done="Film: done,")
