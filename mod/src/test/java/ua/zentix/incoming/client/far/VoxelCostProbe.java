@@ -76,13 +76,12 @@ class VoxelCostProbe {
         double now = 60;
         List<SmokeGrid.Source> raid = SmokeRaidTest.raid(now);
         VoxelSmoke.CAP = Integer.getInteger("voxel.cap", Integer.parseInt(System.getenv().getOrDefault("VOXEL_CAP", "40000")));
-        double[][] variants = {{4, 12, 1}, {10, 7, 0}};
+        double[][] variants = {{12, 1}, {7, 0}};
         for (double[] var : variants) {
-            double px = var[1], across = var[0];
+            double px = var[0];
             VoxelSmoke.CUBE_PX = px;
-            VoxelSmoke.HULL = var[2];
+            VoxelSmoke.HULL = var[1];
           {
-            VoxelSmoke.ACROSS = across;
             for (int cam = 0; cam < 3; cam++) {
                 FarView view = SmokeRaidTest.view(cam);
                 VoxelSmoke voxel = new VoxelSmoke();
@@ -118,8 +117,8 @@ class VoxelCostProbe {
                     }
                 }
                 SmokePuffs.budget = was;
-                System.out.printf(Locale.ROOT, "VOXELCOST hull %.0f cap %d across %.0f px %.0f %-14s billboard quads %d fill %.2f screens | cubes %d faces %d refused %d lod+%d face fill %.2f screens (alpha-weighted %.2f) | CPU deposit %.2f ms faces %.2f ms%n",
-                        VoxelSmoke.HULL, VoxelSmoke.CAP, across, px, SmokeRaidTest.NAMES[cam], s.puffs.size(), fill / measured, voxel.lastCubes, voxel.lastFaces, voxel.lastRefused, voxel.lastBias,
+                System.out.printf(Locale.ROOT, "VOXELCOST hull %.0f cap %d px %.0f %-14s billboard quads %d fill %.2f screens | cubes %d faces %d refused %d lod+%d face fill %.2f screens (alpha-weighted %.2f) | CPU add %.2f ms deposit and faces %.2f ms%n",
+                        VoxelSmoke.HULL, VoxelSmoke.CAP, px, SmokeRaidTest.NAMES[cam], s.puffs.size(), fill / measured, voxel.lastCubes, voxel.lastFaces, voxel.lastRefused, voxel.lastBias,
                         faceFill / measured, faceAlpha / measured, addNanos / 1e6 / measured, faceNanos / 1e6 / measured);
             }
           }

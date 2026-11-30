@@ -102,7 +102,7 @@ class BlastTargetTest {
     /**
      * Shahed into a meter-long concrete roof, wind 6 m/s, class C: the cold dust of the breach is not a wall. The densest billows through
      *  through the middle to 10 s is less than τ 3 (the houses behind it are visible, as in camera recordings after arrivals: haze, not a curtain), and
-     *  at 30 s it is still visible. With the same share of 0,1 the same billows on 10 s - τ ≈ 35, with the share of 0,005 - ≈ 2,7, at the skirt (wider, and from the
+     *  at 20 s it is still visible (the skirt's coarse grains, {@code CloudModel.SKIRT_COARSE}: Mk-82 footage shows it at the foot to +16 s). With the same share of 0,1 the same billows on 10 s - τ ≈ 35, with the share of 0,005 - ≈ 2,7, at the skirt (wider, and from the
      *  side of impact - only dust crater, {@link BlastTarget#SLAB_FRONT}) - ≈ 0,5.
      */
     @Test
@@ -113,7 +113,7 @@ class BlastTargetTest {
         double breach = BreachModel.Material.ROCK.radius(SHAHED, BreachModel.UNTAMPED);
         var m = new CloudModel(BlastSource.of(WeaponType.DRONE, false), air, BlastTarget.of(GroundMaterial.STONE, false, 1, breach), 0, hard);
         assertTrue(m.crushed.tau(10) < 3, "τ at 10 s " + m.crushed.tau(10));
-        assertTrue(m.crushed.tau(30) > CloudModel.SEEN, "τ at 30 s " + m.crushed.tau(30));
+        assertTrue(m.crushed.tau(20) > CloudModel.SEEN, "τ at 20 s " + m.crushed.tau(20));
     }
 
     /** Dust color: concrete and stone are lighter than soil, slate is darker, wood is ocher (red is more blue). */

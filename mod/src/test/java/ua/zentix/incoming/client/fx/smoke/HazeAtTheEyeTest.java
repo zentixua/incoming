@@ -73,7 +73,7 @@ class HazeAtTheEyeTest {
         CloudModel.Air air = new CloudModel.Air(CALM.n(), CALM.windX(), CALM.windZ(), CALM.shear(), CALM.spread(), CALM.humidity(), site);
         CloudModel street = scene(WeaponType.DRONE, town, air), field = scene(WeaponType.DRONE, town, CALM);
         double held = tau(street, 0, 30, 40);
-        assertTrue(held > 0.4 && held > 3 * tau(field, 0, 30, 40), "30 s: τ in 40 m " + held + ", in the field " + tau(field, 0, 30, 40));
+        assertTrue(held > 0.2 && held > 3 * tau(field, 0, 30, 40), "30 s: τ in 40 m " + held + ", in the field " + tau(field, 0, 30, 40));
         assertTrue(tau(street, 0, 300, 40) < 0.2, "5 minutes: τ in 40 m " + tau(street, 0, 300, 40));
     }
 

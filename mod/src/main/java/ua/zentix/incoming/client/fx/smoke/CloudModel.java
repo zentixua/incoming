@@ -129,6 +129,13 @@ public final class CloudModel {
     public static final double CAP_SHARE = 0.00253 / ((0.00253 + 0.00734) * 2.875),
             STEM_SHARE = 0.00734 / ((0.00253 + 0.00734) * 2.875), SKIRT_SHARE = 1.875 / 2.875;
     /**
+     * Extinction of the skirt's matter per kg of {@code DustModel.K_MIX} mixture: COMBIC's skirt (base surge) is the crater's
+     * large-particle class, geometric optics 3Q/(2ρD) with Q 2, ρ 2650 kg/m³, D 100 µm (⚠ est.: one size for the class) gives
+     * 11.3 m²/kg against the fine mixture's K_MIX. Prototype (voxel branch): footage at the foot (Mk-82 drop 5, τ 0.35–0.55) against
+     * ours with the fine mixture (τ 2–15, launch-report §3); the size bins from COMBIC table B-9 replace this one size.
+     */
+    static final double SKIRT_COARSE = 3 * 2 / (2 * 2650 * 100e-6) / ua.zentix.incoming.nuclear.model.DustModel.K_MIX;
+    /**
      * Stem σ in cap σh where the stem meets the cap: DIRT-I fixed cameras (AD-A076337, 3 × 120 lb TNT): stem width 3 m above
      * ground 47 m beside a cloud width of 51 m when the three clouds merged, widening to 111 m against 79–117 m at 60–70 s;
      * 0.9 is the first ratio. Three merged stems are as wide as the cloud, so it is the ratio under the cap.
@@ -571,7 +578,7 @@ public final class CloudModel {
         stemSootShare = contact ? STEM_SOOT : 0;
         stemBall = contact ? STEM_SHARE : 0;
         double cold = contact ? dustKg + ground.underBall(LIFE_MAX) : 0;
-        crushed = GroundDust.skirt(onWater ? 0 : source.chargeKg(), target.atFace() ? 0 : hob, cold * SKIRT_SHARE, surface, air);
+        crushed = GroundDust.skirt(onWater ? 0 : source.chargeKg(), target.atFace() ? 0 : hob, cold * SKIRT_SHARE * SKIRT_COARSE, surface, air);
         double w = Math.cbrt(Math.max(0, source.chargeKg()));
         // a burst at a surface lives as its target's class; one off the ground by what it lofts: the ground dust's share of the
         // cloud's extinction, continuous from an airburst's products alone to a ground burst ({@link #LOFT_FULL})

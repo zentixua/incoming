@@ -11,18 +11,18 @@ import java.util.Arrays;
  * Prototype (strike-smoke review, alternative "voxel"): the frame's planned smoke and dust puffs drawn as translucent
  * cubes on the world's block grid instead of baked billboards. Each puff is the Gaussian of its matter (σ from its quad
  * half-size); its density is deposited into a sparse grid of cubes whose edge is a power of two (0.25–8 m), chosen
- * from the puff's distance (a cube about {@link #CUBE_PX} pixels) and its size (at most {@link #ACROSS} cubes across);
- * a cube's opacity is 1 − e^(−ρs) across it. A cube shows its camera-facing faces, shaded as vanilla shades block
+ * from the puff's distance (a cube about {@link #CUBE_PX} pixels); a cube's opacity is 1 − e^(−ρs) across it. A cube shows its camera-facing faces, shaded as vanilla shades block
  * faces (top 1, north/south 0.8, east/west 0.6, bottom 0.5) plus the sun through the cubes between it and the sun.
- * Cost is capped: at most {@link #CAP} cubes a frame; over 0.9 of it the next frame takes cubes twice as large.
- * Switched on by the environment variable {@code INCOMING_VOXEL=1} (prototype only, not a setting).
+ * Cost is capped: the frame's puffs are kept and deposited at draw; when their estimated cubes exceed {@link #CAP} the whole
+ * frame takes cubes twice as large (one size per distance for every cloud: a size chosen per puff would mix grids inside a
+ * cloud, and faces of one grid then show through the other as thin slabs).
+ * On by default on this prototype branch (the laptop rig films its jar); {@code INCOMING_VOXEL=0} draws the baked puffs
+ * (prototype only, not a setting).
  */
 public final class VoxelSmoke {
-    static volatile boolean ON = "1".equals(System.getenv("INCOMING_VOXEL"));
+    static volatile boolean ON = !"0".equals(System.getenv("INCOMING_VOXEL"));
     /** Target cube edge on screen, pixels. */
-    static volatile double CUBE_PX = numberEnv("INCOMING_VOXEL_PX", 7);
-    /** At most this many cubes across a puff's 2σ·{@link #REACH} span. */
-    static volatile double ACROSS = numberEnv("INCOMING_VOXEL_ACROSS", 10);
+    static volatile double CUBE_PX = numberEnv("INCOMING_VOXEL_PX", 12);
     /** Puff σ per quad half-size (the baked frame's edge at ~3.7σ reaches 0.88 of the half-size). */
     static volatile double SIGMA = numberEnv("INCOMING_VOXEL_SIGMA", 0.24);
     /** presentation: cube opacity in this many steps (0 — continuous), as a pixel sprite's few alpha levels. */
@@ -35,12 +35,11 @@ public final class VoxelSmoke {
     static volatile int CAP = (int) numberEnv("INCOMING_VOXEL_CAP", 40000);
     static final int MIN_LEVEL = -2, MAX_LEVEL = 5;
 
-    /** Devtest switch ({@code dw voxel=1}, {@code voxelpx}, {@code voxelacross}, {@code voxelsigma}): false — not a voxel key. */
+    /** Devtest switch ({@code dw voxel=1}, {@code voxelpx}, {@code voxelsigma}, {@code voxelsteps}, {@code voxelhull}): false — not a voxel key. */
     public static boolean set(String key, double value) {
         switch (key) {
             case "voxel" -> ON = value != 0;
             case "voxelpx" -> CUBE_PX = value;
-            case "voxelacross" -> ACROSS = value;
             case "voxelsigma" -> SIGMA = value;
             case "voxelsteps" -> STEPS = value;
             case "voxelhull" -> HULL = value;
@@ -63,6 +62,10 @@ public final class VoxelSmoke {
     private double[] rho = new double[4096], r = new double[4096], g = new double[4096], b = new double[4096];
     private long[] cellKey = new long[4096];
     private int lodBias, refused;
+    /** The frame's puffs: x, y, z from the eye, σh, σv, r, g, b, a, lying (1/0). */
+    private static final int P = 10;
+    private double[] puffs = new double[P * 1024];
+    private int puffCount;
     private double ex, ey, ez, far, pixel;
     private FarView view;
     /** Cubes and faces of the last frame, refused deposits. */
@@ -75,9 +78,7 @@ public final class VoxelSmoke {
         ez = view.camera().z;
         far = view.far();
         pixel = view.pixel();
-        if (n > 0) Arrays.fill(keys, 0);
-        n = 0;
-        refused = 0;
+        puffCount = 0;
     }
 
     private static long key(int level, int x, int y, int z) {
@@ -145,15 +146,56 @@ public final class VoxelSmoke {
      */
     void add(double dx, double dy, double dz, double sh, double sv, float cr, float cg, float cb, float a, boolean lying) {
         if (a < 0.002f || sh <= 0 || sv <= 0) return;
+        if ((puffCount + 1) * P > puffs.length) puffs = Arrays.copyOf(puffs, puffs.length * 2);
+        int o = puffCount++ * P;
+        puffs[o] = dx;
+        puffs[o + 1] = dy;
+        puffs[o + 2] = dz;
+        puffs[o + 3] = sh;
+        puffs[o + 4] = sv;
+        puffs[o + 5] = cr;
+        puffs[o + 6] = cg;
+        puffs[o + 7] = cb;
+        puffs[o + 8] = a;
+        puffs[o + 9] = lying ? 1 : 0;
+    }
+
+    /** Cube level of a puff at distance d before the frame's cost bias: a cube about {@link #CUBE_PX} pixels. */
+    private int level(double d) {
+        return (int) Math.ceil(Math.log(Math.max(1e-3, d * pixel * CUBE_PX)) / Math.log(2) - 1e-9);
+    }
+
+    /** The frame's puffs into the grid: one bias for the whole frame from the estimated cubes against {@link #CAP}. */
+    private void deposit() {
+        if (n > 0) Arrays.fill(keys, 0);
+        n = 0;
+        refused = 0;
+        // estimated cubes at each bias: a puff's ellipsoid of reach in cubes, at least one; each bias step is cubes twice as large
+        double[] est = new double[MAX_LEVEL - MIN_LEVEL + 1];
+        for (int i = 0; i < puffCount; i++) {
+            int o = i * P;
+            double d = Math.sqrt(puffs[o] * puffs[o] + puffs[o + 1] * puffs[o + 1] + puffs[o + 2] * puffs[o + 2]);
+            int l0 = level(d);
+            for (int bias = 0; bias < est.length; bias++) {
+                double s = Math.scalb(1.0, Math.max(MIN_LEVEL, Math.min(MAX_LEVEL, l0 + bias)));
+                double h = REACH * puffs[o + 3] / s, v = REACH * puffs[o + 4] / s;
+                est[bias] += Math.max(1, 4.19 * Math.max(1, h) * Math.max(1, h) * Math.max(1, v));
+            }
+        }
+        lodBias = 0;
+        while (lodBias < est.length - 1 && est[lodBias] > CAP) lodBias++;
+        for (int i = 0; i < puffCount; i++) {
+            int o = i * P;
+            put(puffs[o], puffs[o + 1], puffs[o + 2], puffs[o + 3], puffs[o + 4], puffs[o + 5], puffs[o + 6], puffs[o + 7], puffs[o + 8], puffs[o + 9] > 0);
+        }
+    }
+
+    private void put(double dx, double dy, double dz, double sh, double sv, double cr, double cg, double cb, double a, boolean lying) {
         double tau = -Math.log(1 - Math.min(a, 0.995));
         // a lying puff's opacity is across the layer (vertical), an upright one's across the puff
         double rho0 = tau / (Math.sqrt(2 * Math.PI) * (lying ? sv : sh));
         double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        // cube edge: CUBE_PX on screen at this distance, and no more than ACROSS cubes across the puff
-        double want = d * pixel * CUBE_PX;
-        // cost guard only: a puff far larger than its cubes takes larger ones (a cloud keeps one grid otherwise)
-        if (2 * REACH * Math.max(sh, sv) / want > ACROSS * 4) want = 2 * REACH * Math.max(sh, sv) / (ACROSS * 4);
-        int level = Math.max(MIN_LEVEL, Math.min(MAX_LEVEL, (int) Math.ceil(Math.log(want) / Math.log(2) - 1e-9) + lodBias));
+        int level = Math.max(MIN_LEVEL, Math.min(MAX_LEVEL, level(d) + lodBias));
         double s = Math.scalb(1.0, level);
         double wx = ex + dx, wy = ey + dy, wz = ez + dz;
         double rx = REACH * sh, ry = REACH * sv;
@@ -205,8 +247,9 @@ public final class VoxelSmoke {
         out.part(was);
     }
 
-    /** The frame's cube faces, then the cap's level for the next frame. */
+    /** The frame's puffs into cubes, then their faces. */
     void faces(Faces sink) {
+        deposit();
         int faces = 0;
         FarView.Sun sun = view.sun();
         float sw = sun.w();
@@ -278,9 +321,6 @@ public final class VoxelSmoke {
         lastFaces = faces;
         lastRefused = refused;
         lastBias = lodBias;
-        // cost cap: over 0.9 of the cap the next frame takes cubes twice as large; under 0.3, back toward the view's size
-        if (n > 0.9 * CAP || refused > 0) lodBias = Math.min(MAX_LEVEL - MIN_LEVEL, lodBias + 1);
-        else if (n < 0.3 * CAP && lodBias > 0) lodBias--;
     }
 
     String describe() {

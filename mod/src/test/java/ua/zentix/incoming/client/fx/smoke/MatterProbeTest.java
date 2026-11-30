@@ -29,7 +29,8 @@ class MatterProbeTest {
             for (double t : new double[]{2, 5, 10, 20}) {
                 double[] p = parts(m, t);
                 double capDust = m.capDust(t) * DustModel.K_MIX;
-                assertTrue(p[3] >= capDust, kg + " kg, " + t + " s: skirt " + p[3] + " against cap dust " + capDust);
+                // by mass: the skirt's coarse grains carry SKIRT_COARSE of the fine mixture's extinction per kg
+                assertTrue(p[3] / CloudModel.SKIRT_COARSE >= capDust, kg + " kg, " + t + " s: skirt " + p[3] / CloudModel.SKIRT_COARSE + " against cap dust " + capDust);
                 // the turbulence of the air grows the layer later (Briggs): the measured heights are of the first ~10 s, and they are
                 // seen tops (FM 3-50: 3.2–5.3·W^⅓ for 155 mm), so the skirt's visible edge is held, not its mass top
                 double seen = ShapeProbeTest.skirtSeenTop(m, t);

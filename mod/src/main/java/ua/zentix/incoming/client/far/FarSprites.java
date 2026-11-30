@@ -96,7 +96,7 @@ public final class FarSprites implements SmokePuffs.Out {
 
     /** Model frames in the atlas. */
     final FarModels models = new FarModels();
-    /** Prototype: smoke and dust puffs as cubes ({@link VoxelSmoke}, {@code INCOMING_VOXEL=1}). */
+    /** Prototype: smoke and dust puffs as cubes ({@link VoxelSmoke}, on by default on this branch). */
     final VoxelSmoke voxel = new VoxelSmoke();
     private final float[] tile = new float[FarModels.OUT];
     private FxQuads out;

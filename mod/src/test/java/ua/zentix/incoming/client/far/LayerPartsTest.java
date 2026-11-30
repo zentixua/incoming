@@ -25,6 +25,17 @@ class LayerPartsTest {
 
     @Test
     void everyDrawingWritesItsOwnPartAndHandsBackThePrevious() {
+        // the billboard path (the voxel prototype intercepts the puffs into its own grid)
+        boolean voxel = VoxelSmoke.ON;
+        VoxelSmoke.ON = false;
+        try {
+            drawings();
+        } finally {
+            VoxelSmoke.ON = voxel;
+        }
+    }
+
+    private void drawings() {
         FarView view = view();
         quads.begin(view.left(), view.up());
         SourceProbes probes = new SourceProbes();

@@ -97,8 +97,10 @@ class CloudModelTest {
             var m = new CloudModel(source, CloudModel.Air.STANDARD, false, 0, hard);
             double produced = ua.zentix.incoming.nuclear.model.CraterModel.chargeVolume(source.chargeKg(),
                     ua.zentix.incoming.nuclear.model.CraterModel.Soil.DRY) * CloudModel.SOIL_DENSITY * CloudModel.DUST_LOFTED;
-            assertEquals(produced + CloudModel.SKIRT_SHARE * m.ground.underBall(CloudModel.LIFE_MAX), m.dust + m.stemDust + m.crushed.total,
-                    1e-9 * produced, "cap + stem + skirt conserve crushed material (and the skirt share of dust under the fireball)");
+            // the skirt's coarse grains carry SKIRT_COARSE of the fine mixture's extinction per kg
+            double skirt = CloudModel.SKIRT_SHARE * CloudModel.SKIRT_COARSE;
+            assertEquals(produced * (1 - CloudModel.SKIRT_SHARE + skirt) + skirt * m.ground.underBall(CloudModel.LIFE_MAX), m.dust + m.stemDust + m.crushed.total,
+                    1e-9 * produced, "cap + stem + skirt conserve crushed material (and the skirt share of dust under the fireball), skirt by its extinction");
             assertTrue(m.crushed.total > 0 && m.dust > 0);
             assertEquals(0, m.crushed.underBall(60), "cold dust is not counted a second time in the hot cloud");
             double[] optical = {0}, aloft = {0};
