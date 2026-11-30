@@ -16,7 +16,7 @@ import java.util.Arrays;
  */
 public final class HeroTiles {
     /** Tiles across and down (hero.glsl HERO_TILES_X, HERO_TILES_Y) and list length (HERO_LIST). */
-    public static final int TILES_X = 32, TILES_Y = 18, LIST = 32;
+    public static final int TILES_X = 32, TILES_Y = 18, LIST = 64;
 
     static {
         if (TILES_X * TILES_Y * LIST / 4 > MushroomField.HERO_LIST_ROWS * MushroomField.WIDTH) throw new IllegalStateException("hero tile lists");

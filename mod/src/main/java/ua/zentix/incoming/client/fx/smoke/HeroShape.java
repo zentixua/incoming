@@ -158,7 +158,9 @@ public final class HeroShape {
 
     /**
      * As {@link #write}, and with {@code ground} the wave-lifted ground dust as the fourth part (albedo of the stem: the same
-     * surface dust), the crushed skirt at {@code skirtFine} of its extinction ({@link #SKIRT_FINE}).
+     * surface dust); the crushed skirt and the ground dust at {@code skirtFine} of their extinction ({@link #SKIRT_FINE}): both
+     * are surface grains lofted under 10 m, mostly sand-size. On bare soil or sand the whole wave layer drew an opaque bright
+     * sheet some 140 m across and 1–3 m high (raid frames), where footage shows a thin low haze.
      */
     public static boolean write(CloudModel m, double t, float[] capW, float[] stemW, float[] skirtW, long seed, boolean ground, double skirtFine,
                                 float[] out, int at) {
@@ -168,6 +170,7 @@ public final class HeroShape {
         p.clear(SmokeGrid.dustK(capW[0], capW[1], capW[2]), SmokeGrid.dustK(stemW[0], stemW[1], stemW[2]),
                 skirtFine * SmokeGrid.dustK(skirtW[0], skirtW[1], skirtW[2]), m.hob);
         p.groundOn = ground;
+        p.kGround = skirtFine * p.kStem;
         double w = Math.hypot(m.air.windX(), m.air.windZ()), ux = w > 0 ? m.air.windX() / w : 0, uz = w > 0 ? m.air.windZ() / w : 0;
         p.ux = ux;
         p.uz = uz;
@@ -270,6 +273,8 @@ public final class HeroShape {
         double capW, capSoot, capDust, stemExt, stemSoot, stemLen, skirtW, skirtDust, kelvinW, kelvinSum, groundW;
         boolean groundOn;
         private double kCap, kStem, kSkirt, hob;
+        /** Ground dust extinction per kg: the surface dust's, at the skirt's fine share (the same coarse surface grains). */
+        double kGround;
 
         void clear(double kCap, double kStem, double kSkirt, double hob) {
             java.util.Arrays.fill(cap, 0);
@@ -309,7 +314,7 @@ public final class HeroShape {
         @Override
         public void ground(double x, double y, double z, double sh, double sv, double dust, double kelvin) {
             if (!groundOn) return;
-            double e = kStem * dust;
+            double e = kGround * dust;
             if (!(e > 0)) return;
             groundW += e;
             double h = Math.max(y + hob, 0);

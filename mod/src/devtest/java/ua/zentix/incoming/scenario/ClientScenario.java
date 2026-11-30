@@ -2040,6 +2040,8 @@ public final class ClientScenario {
         boolean salvo = !"smoke-column".equals(mode) && !fire && !war, withPall = "smoke-salvo-pall".equals(mode);
         at(40, () -> {
             // smoke above a burning house - at night: the flame shines on the smoke from below
+            // the raid's far edge is 450 m out: the ground under it is drawn
+            if (raid) Minecraft.getInstance().options.renderDistance().set(30);
             cmd(raid ? "time set " + System.getenv().getOrDefault("INCOMING_RAID_TIME", "6000")
                     : war || fire && !"day".equals(System.getenv("INCOMING_SMOKE_FIRE")) ? "time set 18000" : "time set 6000");
             cmd("weather clear");
@@ -2047,13 +2049,22 @@ public final class ClientScenario {
             Minecraft.getInstance().options.hideGui = true;
             var server = Minecraft.getInstance().getSingleplayerServer();
             server.execute(() -> {
+                if (raid) {
+                    // a town: the nearest village, its centre 90 m ahead (aimAhead)
+                    var village = server.overworld().findNearestMapStructure(net.minecraft.tags.StructureTags.VILLAGE, net.minecraft.core.BlockPos.ZERO, 100, false);
+                    if (village != null) {
+                        Incoming.LOG.info("SCENARIO raid village at {} {}", village.getX(), village.getZ());
+                        Minecraft.getInstance().execute(() -> cmd(String.format(java.util.Locale.ROOT, "tp @s %d 170 %d 0 40", village.getX(), village.getZ() - 90)));
+                        return;
+                    }
+                }
                 var found = server.overworld().findClosestBiome3d(b -> b.is(net.minecraft.world.level.biome.Biomes.PLAINS),
                         net.minecraft.core.BlockPos.ZERO.atY(64), 6400, 32, 64);
                 var at = found == null ? net.minecraft.core.BlockPos.ZERO : found.getFirst();
                 Minecraft.getInstance().execute(() -> cmd(String.format(java.util.Locale.ROOT, "tp @s %d 170 %d 0 40", at.getX(), at.getZ())));
             });
         });
-        at(240, () -> {
+        at(raid ? 600 : 240, () -> {
             quickFlights();
             aimAhead(90);
             eye = raid ? target.add(0, 40, -300) : salvo ? target.add(0, 10, -30) : fire ? target.add(0, 12, -60) : mass ? target.add(0, 90, -420) : war ? target.add(0, 60, -700) : target.add(0, 25, -120);
@@ -2068,7 +2079,7 @@ public final class ClientScenario {
             cmd(String.format(java.util.Locale.ROOT, "tp @s %.1f %.1f %.1f facing %.1f %.1f %.1f", eye.x, eye.y, eye.z, target.x,
                     target.y + (raid ? 25 : salvo ? 6 : fire ? 20 : mass ? 60 : war ? 100 : 40), target.z));
         });
-        int start = fire ? 400 : 300;
+        int start = fire ? 400 : raid ? 900 : 300;
         if (fire) {
             // wooden house 15×7×15 on target: Shahed hits its roof, the walls remain on fire
             at(340, () -> cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:oak_planks hollow", (int) target.x - 7,

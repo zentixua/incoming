@@ -75,7 +75,7 @@ class HeroShapeTest {
     }
 
     /**
-     * fullvol: the wave-lifted ground dust is a fourth part holding the model's ground blobs' matter, and the skirt at its fine
+     * fullvol: the wave-lifted ground dust is a fourth part holding the model's ground blobs' matter at the fine share, and the skirt at its fine
      * share is thin at the foot over a meadow: side-on, 2 m up through its centre, optical depth near the footage's 0.35–0.55
      * at +2…+16 s and below 1 throughout (launch-report §3: Mk-82 skirt over a field), where the model's whole skirt mass gives 2–15.
      */
@@ -95,7 +95,7 @@ class HeroShapeTest {
 
                 @Override
                 public void ground(double x, double y, double z, double sh, double sv, double dust, double kelvin) {
-                    ground[0] += k * dust;
+                    ground[0] += HeroShape.SKIRT_FINE * k * dust;
                 }
             });
             double rg = out[13 * 4 + 3], hg = out[14 * 4], kg = out[14 * 4 + 1];

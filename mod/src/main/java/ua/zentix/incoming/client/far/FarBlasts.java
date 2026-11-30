@@ -285,6 +285,9 @@ public final class FarBlasts {
         boolean heroSlot;
         /** Hero selection wants it this frame. */
         boolean heroWanted;
+        /** fullvol: the volume's last two shapes (base-relative, {@link #volShape}) and their ages, s (−1: none). */
+        float[] volA, volB;
+        double volTa = -1, volTb = -1;
 
         @Override
         public double heroShare() {
@@ -1212,6 +1215,8 @@ public final class FarBlasts {
             Arrays.fill(best, null);
         }
         int count = 0;
+        volSpent = 0;
+        volFrom = now;
         for (Event e : EVENTS) {
             if (e.heroWanted && !e.heroSlot) {
                 if (slotted >= HERO_MAX) e.heroWanted = false;
@@ -1242,8 +1247,8 @@ public final class FarBlasts {
             STEM_W[0] = e.dustR; STEM_W[1] = e.dustG; STEM_W[2] = e.dustB;
             SKIRT_W[0] = e.matterR; SKIRT_W[1] = e.matterG; SKIRT_W[2] = e.matterB;
             int at = row + count * ua.zentix.incoming.client.fx.smoke.HeroShape.TEXELS * 4;
-            if (!ua.zentix.incoming.client.fx.smoke.HeroShape.write(e.model, t, CAP_W, STEM_W, SKIRT_W, e.seed, FULLVOL,
-                    FULLVOL ? ua.zentix.incoming.client.fx.smoke.HeroShape.SKIRT_FINE : 1, table, at)) continue;
+            if (FULLVOL ? !volShape(e, t, table, at)
+                    : !ua.zentix.incoming.client.fx.smoke.HeroShape.write(e.model, t, CAP_W, STEM_W, SKIRT_W, e.seed, table, at)) continue;
             // scenario probe channels: 1 no roll, 2 no billows, 4 no shear, 8 no stem/skirt
             if ((heroProbe & 1) != 0) table[at + 2 * 4 + 2] = 0;
             if ((heroProbe & 2) != 0) table[at + 2 * 4 + 3] = 0;
@@ -1268,10 +1273,73 @@ public final class FarBlasts {
         }
         heroesShown = count;
         heroCandidates = candidates;
+        long spent = System.nanoTime() - now;
+        heroSpentNanos += spent;
+        heroSpentMax = Math.max(heroSpentMax, spent);
+        heroSpentCalls++;
         return count;
     }
 
     private static final int[] HERO_POSITIONS = {0, 3, 4, 5, 10, 11, 13};
+    private static final int VOL_FLOATS = ua.zentix.incoming.client.fx.smoke.HeroShape.TEXELS * 4;
+    /**
+     * fullvol shape refresh: a cloud's shape is rebuilt from its model ({@link ua.zentix.incoming.client.fx.smoke.HeroShape#write}:
+     * the model's emission and its moments) at most every {@link #volInterval} of its age, and moved on between by the rate of its
+     * last two shapes, never farther ahead than one interval; at most {@link #VOL_NANOS} of rebuilds a frame, the first
+     * shape of a new cloud always. Measured: one rebuild 20–40 µs on this host, 150 a frame 3–6 ms (fullvol-report).
+     */
+    static final long VOL_NANOS = Long.getLong("incoming.vol.nanos", 1_000_000L);
+    private static long volSpent, volFrom;
+
+    /** Age step between shape rebuilds, s: the cloud's own times grow with its age (a 1 s cloud doubles in a second, a 60 s one barely moves). */
+    static double volInterval(double t) {
+        return Math.clamp(0.04 * t, 0.0, 1.0);
+    }
+
+    /** fullvol shape of {@code e} at age t into {@code out} at {@code at} (base-relative), from its cached shapes or a rebuild. */
+    private static boolean volShape(Event e, double t, float[] out, int at) {
+        boolean due = e.volB == null || t < e.volTb || t - e.volTb >= volInterval(t);
+        if (due && (e.volB == null || t < e.volTb || volSpent < VOL_NANOS)) {
+            long from = System.nanoTime();
+            float[] next = e.volA != null ? e.volA : new float[VOL_FLOATS];
+            double share = e.capMatterShare(t);
+            CAP_W[0] = mix(e.matterR, e.dustR, (float) share);
+            CAP_W[1] = mix(e.matterG, e.dustG, (float) share);
+            CAP_W[2] = mix(e.matterB, e.dustB, (float) share);
+            STEM_W[0] = e.dustR; STEM_W[1] = e.dustG; STEM_W[2] = e.dustB;
+            SKIRT_W[0] = e.matterR; SKIRT_W[1] = e.matterG; SKIRT_W[2] = e.matterB;
+            boolean ok = ua.zentix.incoming.client.fx.smoke.HeroShape.write(e.model, t, CAP_W, STEM_W, SKIRT_W, e.seed, true,
+                    ua.zentix.incoming.client.fx.smoke.HeroShape.SKIRT_FINE, next, 0);
+            volSpent += System.nanoTime() - from;
+            volBuilds++;
+            if (!ok) {
+                e.volA = e.volB = null;
+                e.volTa = e.volTb = -1;
+                return false;
+            }
+            // a rewind or the first shape: nothing to move on from
+            boolean fresh = e.volB == null || t < e.volTb;
+            e.volA = fresh ? null : e.volB;
+            e.volTa = fresh ? -1 : e.volTb;
+            e.volB = next;
+            e.volTb = t;
+        }
+        if (e.volB == null) return false;
+        float[] b = e.volB, a = e.volA;
+        if (a == null || !(e.volTb > e.volTa)) {
+            System.arraycopy(b, 0, out, at, VOL_FLOATS);
+            return true;
+        }
+        double span = e.volTb - e.volTa, u = Math.min(t - e.volTb, span) / span;
+        for (int i = 0; i < VOL_FLOATS; i++) {
+            float v = (float) (b[i] + (b[i] - a[i]) * u);
+            // quantities that are never negative (radii, extinctions, shares) stay so
+            out[at + i] = a[i] >= 0 && b[i] >= 0 ? Math.max(v, 0f) : v;
+        }
+        return true;
+    }
+
+    private static int volBuilds;
     private static final Event[] HERO_BEST = new Event[HERO_CAP];
     private static final double[] HERO_SCORE = new double[HERO_CAP];
 
@@ -1284,15 +1352,22 @@ public final class FarBlasts {
         heroesShown = 0;
     }
 
-    private static int heroCandidates, heroCalls, heroEntered, heroLeft;
+    private static int heroCandidates, heroCalls, heroEntered, heroLeft, heroSpentCalls;
+    /** Client-thread time of {@link #heroes} since the last {@link #heroDescribe}: sum and worst call, ns. */
+    private static long heroSpentNanos, heroSpentMax;
 
     /** Scenario log: calls, events, slotted, written. */
     public static String heroDescribe() {
         int slotted = 0;
         StringBuilder b = new StringBuilder();
         for (Event e : EVENTS) if (e.heroSlot) slotted++;
-        b.append(String.format(Locale.ROOT, "calls %d events %d slotted %d shown %d max %d entered %d left %d", heroCalls, heroCandidates, slotted,
-                heroesShown, HERO_MAX, heroEntered, heroLeft));
+        b.append(String.format(Locale.ROOT, "calls %d events %d slotted %d shown %d max %d entered %d left %d cpu %.2f ms/frame (max %.2f)", heroCalls,
+                heroCandidates, slotted, heroesShown, HERO_MAX, heroEntered, heroLeft, heroSpentCalls > 0 ? heroSpentNanos * 1e-6 / heroSpentCalls : 0,
+                heroSpentMax * 1e-6));
+        b.append(" builds ").append(volBuilds);
+        heroSpentNanos = heroSpentMax = 0;
+        heroSpentCalls = 0;
+        volBuilds = 0;
         if (EVENTS.size() > 4) return b.toString();
         for (Event e : EVENTS) {
             double t = BlastTime.seconds(BlastTime.ticks(), e.born, 0);
