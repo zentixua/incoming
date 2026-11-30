@@ -2128,7 +2128,8 @@ public final class ClientScenario {
         String timeEnv = System.getenv().getOrDefault("INCOMING_MATTER_TIME", "6000");
         // INCOMING_HERO_MAX: the hero volume cap for the whole run (0: puffs only); INCOMING_MATTER_AB=1: each view twice, puffs then hero
         String heroMax = System.getenv("INCOMING_HERO_MAX");
-        if (heroMax != null) ua.zentix.incoming.client.far.FarBlasts.scenarioHeroMax(Integer.parseInt(heroMax));
+        if (heroMax != null) matterHeroMax = Integer.parseInt(heroMax);
+        ua.zentix.incoming.client.far.FarBlasts.scenarioHeroMax(matterHeroMax);
         matterAB = "1".equals(System.getenv("INCOMING_MATTER_AB"));
         at(40, () -> {
             cmd("time set " + timeEnv);
@@ -2234,6 +2235,8 @@ public final class ClientScenario {
     }
 
     private boolean matterAB;
+    /** Hero cap of the run's frames (INCOMING_HERO_MAX, default 16). */
+    private int matterHeroMax = 16;
     /** Sweep age (s, NaN none), its steps out (2° each) and back, the start yaw, the step done. */
     private final double matterSweepAge = System.getenv("INCOMING_MATTER_SWEEP") == null ? Double.NaN : Double.parseDouble(System.getenv("INCOMING_MATTER_SWEEP"));
     private static final int SWEEP_STEPS = 45;
@@ -2403,13 +2406,16 @@ public final class ClientScenario {
                     Incoming.LOG.info("SCENARIO matter {} at tick {} pall {} hero {}", name, tick, ua.zentix.incoming.client.fx.layer.PallPass.describe(),
                             ua.zentix.incoming.client.far.FarBlasts.heroDescribe());
                     Screenshot.grab(mc.gameDirectory, name + (matterAB ? "_hero" : "") + ".png", mc.getMainRenderTarget(), c -> {});
-                    // the same view without distant visuals: the probe's background
+                    // the same view without distant visuals: the probe's background. The hero volumes draw in the pall pass, which
+                    // that switch does not hide: their cap goes to 0 too, for longer than the slot fade (FarBlasts.HERO_FADE, ≤ 0.25 s a frame)
                     ua.zentix.incoming.client.far.FarRenderer.scenarioHidden(true);
-                    matterWait = 4;
+                    ua.zentix.incoming.client.far.FarBlasts.scenarioHeroMax(0);
+                    matterWait = 8;
                 }
                 default -> {
                     Screenshot.grab(mc.gameDirectory, name + "_clean.png", mc.getMainRenderTarget(), c -> {});
                     ua.zentix.incoming.client.far.FarRenderer.scenarioHidden(false);
+                    ua.zentix.incoming.client.far.FarBlasts.scenarioHeroMax(matterHeroMax);
                     matterWait = 1;
                 }
             }
