@@ -74,6 +74,15 @@ uniform vec4 FxSix;
 uniform vec3 FxSixLight;
 // tint of sky light at puffs (FarView.sky against its brightness, linear): the puff's vertex colour carries only the brightness
 uniform vec3 FxSkyTint;
+// presentation: quiet smoke (SoftLook) for smoke puffs: x — constant share of Minecraft's fog colour laid over the puff's
+// own light (the air light a viewer sees in front of any distant smoke), y — opacity scale, z — desaturation, w — haze
+// visibility in blocks (0 — none); all zero — off
+uniform vec4 FxSoft;
+// presentation: quiet smoke (SoftLook): x — the coarsest detail of a puff's frame, blocks per texel (0 — off): a puff
+// reads the copy of its frame whose texel is at least this large, as vanilla's particles draw about one texel a block
+uniform vec4 FxSoftDetail;
+// blocks per frame pixel at this fragment (main): the puff's world footprint for FxSoftDetail
+float gBlockPx = 0.0;
 
 // Layer pass — colour; glow pass (FxBloom, FxGlowPass.x = 1) — emission that reaches the eye: rgb — linear light
 // (white screen — 1) with premultiplied alpha, alpha — the same as the colour's. Blending is the same: smoke in front of fire dims the emission
@@ -147,6 +156,9 @@ void sixPlaces(vec2 uv, vec2 dx, vec2 dy, float m, out vec2 uv0, out vec2 uv1, o
     float blur = SIX_BLUR * clamp(sixBlur, 0.0, 1.0);
     lod = 0.5 * log2(max(max(dot(gx, gx), dot(gy, gy)), 1e-20)) + blur;
     if (blur > 0.0) lod = max(lod, blur);
+    // presentation: quiet smoke — a level-0 texel covers gBlockPx / 2^lod0 blocks; read no finer than FxSoftDetail.x blocks
+    if (FxSoftDetail.x > 0.0 && gBlockPx > 0.0)
+        lod = max(lod, log2(FxSoftDetail.x / gBlockPx) + 0.5 * log2(max(max(dot(gx, gx), dot(gy, gy)), 1e-20)));
     vec4 v = textureLod(Sampler0, uv + vec2(0.0, 2.0 * FxSix.x), lod);
     vec2 flow = (v.rg / max(v.a, 1e-3) - 0.5) * 2.0 * FxSixLight.x * tile;
     vec2 edge = frameInset(exp2(lod)) / size;
@@ -292,6 +304,7 @@ float veilBefore(float scene, float a) {
 void main() {
     // derivatives — before the branch (outside it they are defined for all pixels)
     vec2 dx = dFdx(texCoord0), dy = dFdy(texCoord0);
+    gBlockPx = max(length(dFdx(worldPos)), length(dFdy(worldPos)));
     if (FxHalfSplit.x > 0.5) {
         bool behind = quadPlace <= texelFetch(HalfCut, ivec2(gl_FragCoord.xy * FxGlowPass.y / FxHalfSplit.z), 0).r;
         if (behind != (FxHalfSplit.x < 1.5)) discard;
@@ -364,6 +377,17 @@ void main() {
     float cut = nearest > 0.75 ? particleCut(tex.a * opacity, lod, soft) : 1.0;
     if (cut <= 0.0) discard;
     vec4 color = vec4(vertexColor.rgb * tex.rgb * sixLit, vertexColor.a * tex.a) * cut;
+    if (six && FxGlowPass.x < 0.5 && FxSoft.y > 0.0 && color.a > 0.0) {
+        // presentation: quiet smoke (SoftLook): the puff's light, in linear, toward the air light (the fog colour), as
+        // haze in front of it would; alpha scaled
+        vec3 lit = pow(max(color.rgb / color.a, vec3(0.0)), vec3(2.2));
+        float haze = FxSoft.w > 0.0 ? 1.0 - exp(-3.912 * viewDistance / FxSoft.w) : 0.0;
+        float lift = 1.0 - (1.0 - FxSoft.x) * (1.0 - haze);
+        lit = mix(lit, pow(FxFogColor.rgb, vec3(2.2)), lift);
+        lit = mix(lit, vec3(dot(lit, vec3(0.2126, 0.7152, 0.0722))), FxSoft.z);
+        color.a *= FxSoft.y;
+        color.rgb = pow(lit, vec3(1.0 / 2.2)) * color.a;
+    }
     // frame pixel (for the glow pass — larger)
     vec2 frag = gl_FragCoord.xy * FxGlowPass.y;
     vec3 glow = vec3(0.0);

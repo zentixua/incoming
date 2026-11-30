@@ -385,13 +385,19 @@ public final class FarBlasts {
                     @Override
                     public void ground(double bx, double by, double bz, double sh, double sv, double dustKg, double kelvin) {
                         out.look(SmokeGrid.Look.SMOKE, 0);
-                        out.blob(x + bx, y + by, z + bz, sh, sv, 0, dustKg, 0, dustR, dustG, dustB, kelvin, 0);
+                        // presentation (prototype, SoftLook): the skirt as a thin low haze — wider across, its optical depth scaled
+                        double spread = ua.zentix.incoming.client.fx.layer.SoftLook.dustSpread();
+                        out.blob(x + bx * spread, y + by, z + bz * spread, sh * spread, sv, 0,
+                                dustKg * spread * spread * ua.zentix.incoming.client.fx.layer.SoftLook.dustK(), 0, dustR, dustG, dustB, kelvin, 0);
                     }
 
                     @Override
                     public void crushed(double bx, double by, double bz, double sh, double sv, double dustKg, double kelvin) {
                         out.look(crush, crushFrame);
-                        out.blob(x + bx, y + by, z + bz, sh, sv, 0, dustKg, 0, matterR, matterG, matterB, kelvin, 0);
+                        // presentation (prototype, SoftLook): the crushed-material skirt thinned as the ground dust above
+                        double spread = ua.zentix.incoming.client.fx.layer.SoftLook.dustSpread();
+                        out.blob(x + bx * spread, y + by, z + bz * spread, sh * spread, sv, 0,
+                                dustKg * spread * spread * ua.zentix.incoming.client.fx.layer.SoftLook.dustK(), 0, matterR, matterG, matterB, kelvin, 0);
                     }
 
                     @Override
