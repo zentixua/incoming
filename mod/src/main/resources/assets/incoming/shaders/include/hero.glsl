@@ -25,19 +25,22 @@ const float HERO_EDGE = 0.05;
 float heroCapProfile(float d) {
     return 1.0 - smoothstep(1.0 - HERO_EDGE, 1.0, d);
 }
+// fx_balls.glsl BALL_REACH; FireSmoke.FLAME_ON_SCREEN 0.8 as linear light (0.8^2.2): the puffs' fire-light law
+const float HERO_BALL_REACH = 16.0;
+const float HERO_FIRE_CAP = 0.612;
 // presentation: billow amplitude in cap radii (the edge moves in and out by this much over the domes), young cap; it falls
 // with the erosion share toward the handoff to puffs
 const float HERO_LOBES = 0.32;
 
 
-vec4 gH[12] = vec4[12](vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0),
-        vec4(0.0), vec4(0.0), vec4(0.0));
+vec4 gH[13] = vec4[13](vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0),
+        vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0));
 vec4 gHeroLight[HERO_MAX] = vec4[HERO_MAX](vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0),
         vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0));
 float gHeroIn[HERO_MAX] = float[HERO_MAX](1e9, 1e9, 1e9, 1e9, 1e9, 1e9, 1e9, 1e9, 1e9, 1e9, 1e9, 1e9, 1e9, 1e9, 1e9, 1e9);
 
 void heroLoad(int k) {
-    for (int i = 0; i < 12; i++) gH[i] = texelFetch(Sampler7, ivec2(k * HERO_TEXELS + i, HERO_ROW), 0);
+    for (int i = 0; i < 13; i++) gH[i] = texelFetch(Sampler7, ivec2(k * HERO_TEXELS + i, HERO_ROW), 0);
 }
 
 float heroSmin(float a, float b, float k) {
@@ -61,11 +64,22 @@ vec3 heroCapU(vec3 p) {
     return q / vec3(gH[0].w, gH[1].x, gH[0].w);
 }
 
-// stem: distance across its axis (in stem radii) and share along it (0 base, 1 top)
+// stem radius at share h along its axis: the model's taper, foot radius gH[3].w to top radius gH[12].x (HeroShape)
+float heroStemR(float h) {
+    return max(mix(gH[3].w, gH[12].x, h), 1e-3);
+}
+
+// stem: distance across its axis (in the local stem radius) and share along it (0 base, 1 top)
 vec2 heroStemAt(vec3 p) {
     vec3 a = gH[3].xyz, ab = gH[4].xyz - a;
     float h = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
-    return vec2(length(p - a - ab * h) / max(gH[3].w, 1e-3), h);
+    return vec2(length(p - a - ab * h) / heroStemR(h), h);
+}
+
+// stem peak extinction at share h: the axis' extinction per metre gH[4].w over the profile's area π·r²/2
+float heroStemPeak(float h) {
+    float r = heroStemR(h);
+    return 2.0 * gH[4].w / (3.14159265 * r * r);
 }
 
 float heroSkirtD(vec3 p) {
@@ -83,7 +97,7 @@ vec3 heroSmooth(vec3 p) {
     vec3 s = vec3(gH[1].z * heroCapProfile(d), 0.0, 0.0);
     if (gH[4].w > 0.0) {
         vec2 st = heroStemAt(p);
-        s.y = gH[4].w * max(1.0 - st.x * st.x, 0.0) * (1.0 - smoothstep(0.85, 1.0, st.y));
+        s.y = heroStemPeak(st.y) * max(1.0 - st.x * st.x, 0.0) * (1.0 - smoothstep(0.85, 1.0, st.y));
     }
     if (gH[6].y > 0.0) {
         float k = heroSkirtD(p);
@@ -101,7 +115,7 @@ float heroSmoothSum(vec3 p) {
 float heroGap(vec3 p) {
     vec3 u = heroCapU(p);
     float g = (heroCapD(length(u.xz), u.y, gH[1].y) - 1.0 - HERO_LOBES * gH[2].w / 0.55) * min(gH[0].w, gH[1].x) * 0.6;
-    if (gH[4].w > 0.0) g = min(g, (heroStemAt(p).x - 1.0) * gH[3].w * 0.9);
+    if (gH[4].w > 0.0) g = min(g, (heroStemAt(p).x - 1.0) * min(gH[3].w, gH[12].x) * 0.9);
     if (gH[6].y > 0.0) g = min(g, (heroSkirtD(p) - 1.0) * min(gH[5].w, gH[6].x) * 0.7);
     return g;
 }
@@ -175,10 +189,11 @@ vec4 heroStep(vec3 p, float cone) {
     if (gH[4].w > 0.0) {
         vec2 st = heroStemAt(p);
         if (st.x < 1.0) {
-            vec3 q = (p - gH[3].xyz) / gH[3].w;
-            vec3 c = vec3(q.x, 0.5 * (q.y * gH[3].w - gH[8].w) / gH[3].w, q.z) * 0.5 + vec3(0.21, 0.63, 0.11) + seed;
+            float rr = heroStemR(st.y);
+            vec3 q = (p - gH[3].xyz) / rr;
+            vec3 c = vec3(q.x, 0.5 * (q.y * rr - gH[8].w) / rr, q.z) * 0.5 + vec3(0.21, 0.63, 0.11) + seed;
             float n = texture(PallNoise, c).r;
-            sig.y = gH[4].w * heroErode(1.0 - st.x * st.x, n, 0.5) * (1.0 - smoothstep(0.85, 1.0, st.y)) / 0.75;
+            sig.y = heroStemPeak(st.y) * heroErode(1.0 - st.x * st.x, n, 0.5) * (1.0 - smoothstep(0.85, 1.0, st.y)) / 0.75;
         }
     }
     if (gH[6].y > 0.0) {
@@ -191,9 +206,9 @@ vec4 heroStep(vec3 p, float cone) {
     }
     float st = sig.x + sig.y + sig.z;
     if (st <= 1e-7) return vec4(0.0);
-    // material: cap soot (share gH[1].w of its extinction) and dust ω' by part
-    float soot = sig.x * gH[1].w;
-    vec3 w = (soot * vec3(SMOKE_SOOT_W) + (sig.x - soot) * gH[7].rgb + sig.y * gH[8].rgb + sig.z * gH[9].rgb) / st;
+    // material: cap and stem soot (shares gH[1].w, gH[12].y of their extinction) and dust ω' by part
+    float capSoot = sig.x * gH[1].w, stemSoot = sig.y * gH[12].y, soot = capSoot + stemSoot;
+    vec3 w = (soot * vec3(SMOKE_SOOT_W) + (sig.x - capSoot) * gH[7].rgb + (sig.y - stemSoot) * gH[8].rgb + sig.z * gH[9].rgb) / st;
     float g = (soot * SMOKE_SOOT_G + (st - soot) * SMOKE_DUST_G) / st;
     // depths toward lights: own billow at the point (self-shadow over a tenth of the cap) and the noise-free envelope beyond
     // own billows toward the light: two cap samples with their domes (a sunlit dome top is lit, the fold behind it is not);
@@ -222,14 +237,17 @@ vec4 heroStep(vec3 p, float cone) {
             pallDiffuse(w.g, g, up, up + down, PALL_LAND, 1.0, 0.0, 1.0, 0.0, sky.g, bottom.g, cv),
             pallDiffuse(w.b, g, up, up + down, PALL_LAND, 1.0, 0.0, 1.0, 0.0, sky.b, bottom.b, cv));
     light += max(vertical, vec3(0.0));
-    // frame fireballs (SmokeBalls): illuminance L·R²/d² through the hero's envelope between ball and point (two samples),
-    // single scattering with the phase, as in smokeStep
+    // frame fireballs and crater flames (SmokeBalls): illuminance L·R²/d² through the hero's envelope between ball and point
+    // (two samples), single scattering with the phase, under the puffs' law (fx_balls.glsl ballsToward): no light beyond
+    // HERO_BALL_REACH radii (no shadows of the world), and no brighter than on-screen fire. Without them the crater fire
+    // ~80 m below lit the whole night cap flat orange (R/B 24) where its puffs stayed moonlit (hero-report §4)
     for (int i = 0; i < 4; i++) {
         float r = SmokeBalls[i].w;
         if (r <= 0.0) continue;
         vec3 c = SmokeBalls[i].xyz - p;
-        float d2 = max(dot(c, c), r * r), d = sqrt(d2);
-        vec3 l = SmokeBallLight[i].rgb * (r * r / d2);
+        float d2 = max(dot(c, c), r * r), d = sqrt(d2), reach = HERO_BALL_REACH * r * HERO_BALL_REACH * r;
+        vec3 l = SmokeBallLight[i].rgb * (r * r / d2) * (1.0 - smoothstep(0.25 * reach, reach, d2));
+        l = l / (1.0 + dot(l, vec3(0.2126, 0.7152, 0.0722)) / HERO_FIRE_CAP);
         float gapLen = max(d - r, 0.0);
         float through = (heroSmoothSum(p + 0.25 * c) + heroSmoothSum(p + 0.65 * c)) * 0.5 * gapLen;
         light += l * (0.25 * hg(g, dot(gDir, c / max(d, 1e-3))) * exp(-min(through, 30.0)));

@@ -3,31 +3,32 @@ package ua.zentix.incoming.client.fx.smoke;
 import ua.zentix.incoming.nuclear.model.MushroomModel;
 
 /**
- * Analytic volume of a young blast cloud ({@code hero.glsl}, drawn in the pall ray by {@code client/fx/layer/HeroVolumes}):
- * the cloud model's own parameters at age t laid out as three density functions, not puffs. Cap: an ellipsoid of the
- * thermal (centre, σh, σv and wind shear of {@link CloudModel#blobs}) that rolls up into a torus with a dome as the thermal
- * ages; stem: a tube from the stem base to the top its dust has reached ({@link CloudModel#stemTop}); skirt: the crushed
- * target dust lying on the ground ({@link GroundDust#moments}). Each part's profile is (1 − d²)₊ in its own normalised
- * coordinates; its peak extinction is the part's matter (soot {@link CloudModel#SOOT_K}, dust {@link SmokeGrid#dustK})
- * divided by the profile's volume, so a ray through the volume meets the same matter as through the model's Gaussians.
- * Sizes match the Gaussians' second moments (plateau cap: variance 0.1903·R² per axis, tube: rs²/6), so the shape is the
- * model's, with no size of its own. Billows (erosion noise in the cap's normalised frame) are presentation; matter and
- * where it is are the model's.
+ * Analytic volume of a young blast cloud ({@code hero.glsl}, drawn in the pall ray, slots by {@code FarBlasts.heroes}):
+ * the very Gaussians the cloud model emits for the puffs at age t ({@link CloudModel#blobs}), laid out as three density
+ * functions instead of puffs. Cap: an ellipsoid with the second moments of the cap layers (centre, σh, σv and their wind
+ * shear) that rolls up into a torus with a dome as the thermal ages; stem: a tube tapered as the model's stem pieces (foot σ
+ * to top σ), with their dust and soot; skirt: the crushed target dust lying on the ground. Each part's profile is (1 − d²)₊ in
+ * its own normalised coordinates; its peak extinction is the part's matter (soot {@link CloudModel#SOOT_K}, dust
+ * {@link SmokeGrid#dustK}) divided by the profile's volume, so a ray through the volume meets the same matter as through the
+ * model's Gaussians. Sizes match the Gaussians' second moments (plateau cap: variance 0.1903·R² per axis, tube: rs²/6), so
+ * the shape is the model's, with no size of its own. The wave-lifted ground dust stays puffs. Billows (erosion noise in the
+ * cap's normalised frame) are presentation; matter and where it is are the model's.
  * <p>
  * Layout: {@link #TEXELS} RGBA texels per cloud, positions relative to the blast base point in world axes:
  * <pre>
  * 0  cap centre xyz, R (horizontal, m)
  * 1  Rv (vertical, m), torus share 0..1, cap peak extinction (1/m), soot share of the cap's extinction
  * 2  shear at the cap top x, z (m), roll angle (rad), erosion 0..1
- * 3  stem base xyz, stem radius (m)
- * 4  stem top xyz, stem peak extinction (1/m)
+ * 3  stem foot xyz, foot radius (m)
+ * 4  stem top xyz, stem extinction per metre of axis (1/m · m²)
  * 5  skirt centre xyz (on the ground), skirt radius (m)
  * 6  skirt height (m), skirt peak extinction (1/m), cap gas kelvin, seed fraction
- * 7  cap dust albedo ω' rgb, opacity weight (slot fade × smoke share of the glowing ball, set by HeroVolumes)
+ * 7  cap dust albedo ω' rgb, opacity weight (slot fade × smoke share of the glowing ball, set by FarBlasts.heroes)
  * 8  stem dust albedo ω' rgb, stem matter rise since its birth (m, noise rides with it)
  * 9  skirt dust albedo ω' rgb, age (s)
  * 10 bounds min xyz, 0
  * 11 bounds max xyz, 0
+ * 12 stem top radius (m), soot share of the stem's extinction, 0, 0
  * </pre>
  */
 public final class HeroShape {
@@ -54,7 +55,7 @@ public final class HeroShape {
     /** Cap profile volume (in R²·Rv) by torus share, numerically from the same d as the shader. */
     private static final double[] CAP_VOLUME = new double[NODES];
     /** Skirt profile: volume (in Rs²·Hs) and mean ρ² (in Rs²) and mean height (in Hs) of the half superellipsoid. */
-    static final double SKIRT_VOLUME, SKIRT_RHO2, SKIRT_MEAN_Y;
+    static final double SKIRT_VOLUME, SKIRT_RHO2, SKIRT_MEAN_Y, SKIRT_Y2;
 
     static {
         int n = 96;
@@ -67,7 +68,7 @@ public final class HeroShape {
             }
             CAP_VOLUME[k] = sum;
         }
-        double v = 0, r2 = 0, my = 0, h = 1.2 / n;
+        double v = 0, r2 = 0, my = 0, y2 = 0, h = 1.2 / n;
         for (int i = 0; i < 2 * n; i++) for (int j = 0; j < n; j++) for (int l = 0; l < 2 * n; l++) {
             double x = -1.2 + (i + 0.5) * h, y = (j + 0.5) * h, z = -1.2 + (l + 0.5) * h;
             double d = skirtDistance(Math.hypot(x, z), y);
@@ -76,10 +77,12 @@ public final class HeroShape {
             v += w;
             r2 += w * (x * x + z * z);
             my += w * y;
+            y2 += w * y * y;
         }
         SKIRT_VOLUME = v;
         SKIRT_RHO2 = r2 / v;
         SKIRT_MEAN_Y = my / v;
+        SKIRT_Y2 = y2 / v;
     }
 
     private HeroShape() {}
@@ -130,84 +133,74 @@ public final class HeroShape {
     }
 
     /**
-     * Hero shape of model {@code m} at age t into {@code out} at {@code at} ({@link #TEXELS}×4 floats). Albedos ω': cap
-     * dust (target matter and lifted dust mixed by the model's share), the stem's and the skirt's. False: nothing to draw.
+     * Hero shape of model {@code m} at age t into {@code out} at {@code at} ({@link #TEXELS}×4 floats), moment-matched to the
+     * very Gaussians {@link CloudModel#blobs} emits for the puffs: cap layers ({@code blob}), the tapered stem pieces with their
+     * soot ({@code stem}) and the crushed skirt ({@code crushed}); the wave-lifted ground dust stays puffs. Albedos ω': cap dust
+     * (target matter and lifted dust mixed by the model's share), the stem's and the skirt's. False: nothing to draw.
      */
     public static boolean write(CloudModel m, double t, float[] capW, float[] stemW, float[] skirtW, long seed, float[] out, int at) {
         if (t < 0 || t >= m.life) return false;
         java.util.Arrays.fill(out, at, at + TEXELS * 4, 0f);
-        double fade = m.fade(t);
-        double cx = m.driftX(t), cz = m.driftZ(t), cy = m.height(t), sh = m.sigmaH(t), sv = m.sigmaV(t);
-        double he = m.heBallRadius(t), fuel = m.fuelBallRadius(t);
-        double soot = m.sootBurnt(t), dust = m.capDust(t);
-        double entered = m.stemEntered(t), stem = Math.max(0, m.ground.drawn(t) - m.ground.drawn(entered));
-        double bottom = cy - 1.5 * sv + m.hob, ss = Math.max(0.35 * sh, 1), h0 = Math.min(ss, 0.5 * bottom),
-                top = Math.min(bottom, h0 + m.stemTop(t));
-        boolean stemShown = bottom > 2 && stem > 0 && top > h0;
-        if (!stemShown) dust += stem;
-        double ccx, ccy, ccz, sgh, sgv, lean = 0;
-        if (he > 0 || fuel > 0) {
-            double r = Math.max(he, fuel) / Math.sqrt(5);
-            ccx = cx;
-            ccz = cz;
-            ccy = he > fuel ? m.heBallHeight(t) : m.fuelBallHeight(t);
-            sgh = sgv = r;
-        } else {
-            double hand = m.handoff(t), ball = m.ballRadius(t) / Math.sqrt(5), by = m.ballHeight(t);
-            ccx = cx;
-            ccz = cz;
-            ccy = by + hand * (cy - by);
-            sgh = ball + hand * (sh - ball);
-            // three layers' second moment: SLICE²σv² + (2/6)·q²σv² = σv² (Gauss–Hermite, CloudModel.LAYER_Q)
-            sgv = ball + hand * (sv - ball);
-            lean = hand * m.shear(t);
-        }
-        double torus = torus(m, t);
-        double r = BALL_SIGMAS * sgh, rv = BALL_SIGMAS * sgv;
-        float kd = (float) SmokeGrid.dustK(capW[0], capW[1], capW[2]);
-        double ks = CloudModel.SOOT_K * soot * fade, kdust = kd * dust * fade, ext = ks + kdust;
-        double sigma = ext / (capVolume(torus) * r * r * rv);
+        Parts p = PARTS.get();
+        p.clear(SmokeGrid.dustK(capW[0], capW[1], capW[2]), SmokeGrid.dustK(stemW[0], stemW[1], stemW[2]),
+                SmokeGrid.dustK(skirtW[0], skirtW[1], skirtW[2]), m.hob);
         double w = Math.hypot(m.air.windX(), m.air.windZ()), ux = w > 0 ? m.air.windX() / w : 0, uz = w > 0 ? m.air.windZ() / w : 0;
-        // shear: a layer σv above the centre outruns it by shear(t) (CloudModel.shear); at the cap top (Rv) √7 times that
-        double topShift = lean * BALL_SIGMAS;
-        // roll: ln of the rise since the fire stage over α·(tube radius share)
-        double z0 = Math.max(m.height(m.fireSeconds), 1), z = Math.max(cy, z0);
-        double roll = ROLL_SHARE * Math.log(z / z0) / (CloudModel.ALPHA * (1 - RING * TORUS_MAX));
-        // erosion: presentation, billows bite deeper while the thermal churns and fade as it settles (handoff to puffs)
-        double erosion = 0.55 * (1 - 0.6 * m.handoff(t)) + 0.25 * torus;
-        put(out, at, 0, ccx, ccy, ccz, r);
-        put(out, at, 1, rv, torus, sigma, ext > 0 ? ks / ext : 0);
-        put(out, at, 2, ux * topShift, uz * topShift, roll, Math.min(erosion, 0.85));
-        // billows push the edge out by up to LOBES × erosion / 0.55 cap radii (hero.glsl HERO_LOBES)
-        double pad = 1 + 2 * LOBES * Math.min(erosion, 0.85) / 0.55 * 0.5 + 0.05;
-        double minX = ccx - pad * r - Math.abs(topShift), maxX = ccx + pad * r + Math.abs(topShift), minY = ccy - pad * rv, maxY = ccy + pad * rv,
-                minZ = ccz - pad * r - Math.abs(topShift), maxZ = ccz + pad * r + Math.abs(topShift);
-        if (stemShown) {
-            double kst = SmokeGrid.dustK(stemW[0], stemW[1], stemW[2]);
-            double perHeight = stem * fade / (top - h0), rs = TUBE_SIGMAS * ss;
-            double lean0 = m.air.wind(h0) / m.air.wind(cy + m.hob), lean1 = m.air.wind(top) / m.air.wind(cy + m.hob);
-            double ax = cx * lean0, ay = h0 - m.hob, az = cz * lean0, bx = cx * lean1, by = top - m.hob, bz = cz * lean1;
-            double len = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay) + (bz - az) * (bz - az));
-            // dust per metre of axis (per height × height / axis), tube profile area π·rs²/2
-            double lambda = kst * perHeight * (by - ay) / Math.max(len, 1e-3);
-            put(out, at, 3, ax, ay, az, rs);
-            put(out, at, 4, bx, by, bz, 2 * lambda / (Math.PI * rs * rs));
-            minX = Math.min(minX, Math.min(ax, bx) - rs);
-            maxX = Math.max(maxX, Math.max(ax, bx) + rs);
-            minY = Math.min(minY, Math.min(ay, by) - rs);
-            maxY = Math.max(maxY, Math.max(ay, by) + rs);
-            minZ = Math.min(minZ, Math.min(az, bz) - rs);
-            maxZ = Math.max(maxZ, Math.max(az, bz) + rs);
+        p.ux = ux;
+        p.uz = uz;
+        m.blobs(t, p);
+        double torus = torus(m, t);
+        double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE, minZ = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE,
+                maxZ = -Double.MAX_VALUE;
+        double sigma = 0;
+        if (p.capW > 0) {
+            double cx = p.cap[0] / p.capW, cy = p.cap[1] / p.capW, cz = p.cap[2] / p.capW;
+            double vx = p.cap[3] / p.capW - cx * cx, vy = p.cap[4] / p.capW - cy * cy, vz = p.cap[5] / p.capW - cz * cz;
+            // per axis: the Gaussians' own σ² plus the spread of their centres (a layer stack's second moment)
+            double sgh = Math.sqrt(Math.max(0.5 * (vx + vz) + p.cap[6] / p.capW, 1e-6)), sgv = Math.sqrt(Math.max(vy + p.cap[7] / p.capW, 1e-6));
+            // shear: downwind offset of the layers per metre of height (their regression), at the cap top Rv above the centre
+            double cov = p.cap[8] / p.capW - cy * (cx * ux + cz * uz), slope = vy > 1e-6 ? cov / vy : 0;
+            double r = BALL_SIGMAS * sgh, rv = BALL_SIGMAS * sgv, topShift = slope * rv;
+            double ext = p.capSoot + p.capDust;
+            sigma = ext / (capVolume(torus) * r * r * rv);
+            double z0 = Math.max(m.height(m.fireSeconds), 1), z = Math.max(cy, z0);
+            double roll = ROLL_SHARE * Math.log(z / z0) / (CloudModel.ALPHA * (1 - RING * TORUS_MAX));
+            // erosion: presentation, billows bite deeper while the thermal churns and fade as it settles
+            double erosion = 0.55 * (1 - 0.6 * m.handoff(t)) + 0.25 * torus;
+            put(out, at, 0, cx, cy, cz, r);
+            put(out, at, 1, rv, torus, sigma, ext > 0 ? p.capSoot / ext : 0);
+            put(out, at, 2, ux * topShift, uz * topShift, roll, Math.min(erosion, 0.85));
+            // billows push the edge out by up to LOBES × erosion / 0.55 cap radii (hero.glsl HERO_LOBES)
+            double pad = 1 + 2 * LOBES * Math.min(erosion, 0.85) / 0.55 * 0.5 + 0.05, sx = Math.abs(topShift) * 1.5;
+            minX = cx - pad * r - sx; maxX = cx + pad * r + sx; minY = cy - pad * rv; maxY = cy + pad * rv; minZ = cz - pad * r - sx; maxZ = cz + pad * r + sx;
+        } else {
+            put(out, at, 0, 0, 0, 0, 1);
+            put(out, at, 1, 1, 0, 0, 0);
         }
-        double[] mo = MOMENTS.get();
-        m.crushed.moments(t, mo);
-        if (mo[0] > 0) {
-            double ksk = SmokeGrid.dustK(skirtW[0], skirtW[1], skirtW[2]) * mo[0] * fade;
-            double rs = Math.sqrt(mo[1] / SKIRT_RHO2), hs = Math.max(0.5, 2 * mo[2] * 0.8 / SKIRT_MEAN_Y * 0.5);
-            double[] d = m.crushed.drift(t, 0.8 * mo[2]);
-            double sx = d[0], sy = -m.hob, sz = d[1];
+        double stemLambda = 0;
+        if (p.stemLen > 0 && p.stemExt > 0) {
+            // tapered tube: profile radius rs = √6·σ at each end (second moment per axis), extinction per metre of axis held
+            double ra = TUBE_SIGMAS * p.stemA[3], rb = TUBE_SIGMAS * p.stemB[3];
+            stemLambda = p.stemExt / p.stemLen;
+            put(out, at, 3, p.stemA[0], p.stemA[1], p.stemA[2], ra);
+            put(out, at, 4, p.stemB[0], p.stemB[1], p.stemB[2], stemLambda);
+            put(out, at, 12, rb, p.stemSoot / p.stemExt, 0, 0);
+            double rm = Math.max(ra, rb);
+            minX = Math.min(minX, Math.min(p.stemA[0], p.stemB[0]) - rm);
+            maxX = Math.max(maxX, Math.max(p.stemA[0], p.stemB[0]) + rm);
+            minY = Math.min(minY, Math.min(p.stemA[1], p.stemB[1]) - rm);
+            maxY = Math.max(maxY, Math.max(p.stemA[1], p.stemB[1]) + rm);
+            minZ = Math.min(minZ, Math.min(p.stemA[2], p.stemB[2]) - rm);
+            maxZ = Math.max(maxZ, Math.max(p.stemA[2], p.stemB[2]) + rm);
+        }
+        double skirt = 0;
+        if (p.skirtW > 0) {
+            double sx = p.skirt[0] / p.skirtW, sz = p.skirt[2] / p.skirtW;
+            double rho2 = p.skirt[3] / p.skirtW - sx * sx - sz * sz + p.skirt[4] / p.skirtW, h2 = p.skirt[5] / p.skirtW;
+            double rs = Math.sqrt(Math.max(rho2, 0.25) / SKIRT_RHO2), hs = Math.max(0.5, Math.sqrt(h2 / SKIRT_Y2));
+            double sy = -m.hob;
+            skirt = p.skirtDust / (SKIRT_VOLUME * rs * rs * hs);
             put(out, at, 5, sx, sy, sz, rs);
-            put(out, at, 6, hs, ksk / (SKIRT_VOLUME * rs * rs * hs), m.kelvin(t), (seed >>> 40) / (double) (1L << 24));
+            put(out, at, 6, hs, skirt, p.kelvin(), (seed >>> 40) / (double) (1L << 24));
             minX = Math.min(minX, sx - rs);
             maxX = Math.max(maxX, sx + rs);
             minY = Math.min(minY, sy);
@@ -215,17 +208,93 @@ public final class HeroShape {
             minZ = Math.min(minZ, sz - rs);
             maxZ = Math.max(maxZ, sz + rs);
         } else {
-            put(out, at, 6, 1, 0, m.kelvin(t), (seed >>> 40) / (double) (1L << 24));
+            put(out, at, 6, 1, 0, p.kelvin(), (seed >>> 40) / (double) (1L << 24));
         }
+        if (!(sigma > 0 || stemLambda > 0 || skirt > 0)) return false;
+        double cy = p.capW > 0 ? p.cap[1] / p.capW : 0;
         put(out, at, 7, capW[0], capW[1], capW[2], 1);
         put(out, at, 8, stemW[0], stemW[1], stemW[2], MushroomModel.STEM_INFLOW * Math.max(0, cy - m.height(0)));
         put(out, at, 9, skirtW[0], skirtW[1], skirtW[2], t);
         put(out, at, 10, minX, minY, minZ, 0);
         put(out, at, 11, maxX, maxY, maxZ, 0);
-        return sigma > 0 || out[at + 4 * 4 + 3] > 0 || out[at + 6 * 4 + 1] > 0;
+        return true;
     }
 
-    private static final ThreadLocal<double[]> MOMENTS = ThreadLocal.withInitial(() -> new double[3]);
+    /** Moments of the model's emitted Gaussians by part (extinction-weighted, 1/m·m³ units: SOOT_K·kg, dustK·kg). */
+    static final class Parts implements CloudModel.Blobs {
+        final double[] cap = new double[9], skirt = new double[6], stemA = new double[4], stemB = new double[4];
+        double capW, capSoot, capDust, stemExt, stemSoot, stemLen, skirtW, skirtDust, kelvinW, kelvinSum;
+        private double kCap, kStem, kSkirt, hob;
+
+        void clear(double kCap, double kStem, double kSkirt, double hob) {
+            java.util.Arrays.fill(cap, 0);
+            java.util.Arrays.fill(skirt, 0);
+            capW = capSoot = capDust = stemExt = stemSoot = stemLen = skirtW = skirtDust = kelvinW = kelvinSum = 0;
+            this.kCap = kCap;
+            this.kStem = kStem;
+            this.kSkirt = kSkirt;
+            this.hob = hob;
+        }
+
+        double kelvin() {
+            return kelvinW > 0 ? kelvinSum / kelvinW : CloudModel.T_AIR;
+        }
+
+        @Override
+        public void blob(double x, double y, double z, double sh, double sv, double soot, double dust, double water, double kelvin, double rise) {
+            double ks = CloudModel.SOOT_K * soot, kd = kCap * dust, e = ks + kd;
+            if (!(e > 0)) return;
+            capSoot += ks;
+            capDust += kd;
+            capW += e;
+            cap[0] += e * x; cap[1] += e * y; cap[2] += e * z;
+            cap[3] += e * x * x; cap[4] += e * y * y; cap[5] += e * z * z;
+            cap[6] += e * sh * sh; cap[7] += e * sv * sv;
+            kelvinSum += e * kelvin;
+            kelvinW += e;
+            // downwind offset × height, for the shear regression (wind axis applied by the caller)
+            cap[8] += e * y * (x * ux + z * uz);
+        }
+
+        double ux, uz;
+
+        @Override
+        public void ground(double x, double y, double z, double sh, double sv, double dust, double kelvin) {}
+
+        @Override
+        public void crushed(double x, double y, double z, double sh, double sv, double dust, double kelvin) {
+            double e = kSkirt * dust;
+            if (!(e > 0)) return;
+            skirtDust += e;
+            skirtW += e;
+            double h = Math.max(y + hob, 0);
+            skirt[0] += e * x; skirt[2] += e * z;
+            skirt[3] += e * (x * x + z * z);
+            skirt[4] += e * 2 * sh * sh;
+            skirt[5] += e * (h * h + sv * sv);
+        }
+
+        @Override
+        public void stem(double ax, double ay, double az, double sa, double sootA, double dustA, double bx, double by, double bz, double sb,
+                         double sootB, double dustB, double kelvin, double rise) {
+            double len = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay) + (bz - az) * (bz - az));
+            if (!(len > 0)) return;
+            if (stemLen == 0) { stemA[0] = ax; stemA[1] = ay; stemA[2] = az; stemA[3] = sa; }
+            stemB[0] = bx; stemB[1] = by; stemB[2] = bz; stemB[3] = sb;
+            double ks = CloudModel.SOOT_K * 0.5 * (sootA + sootB) * len, kd = kStem * 0.5 * (dustA + dustB) * len;
+            stemSoot += ks;
+            stemExt += ks + kd;
+            stemLen += len;
+        }
+
+        @Override
+        public void tube(double ax, double ay, double az, double sa, double dustA, double bx, double by, double bz, double sb, double dustB,
+                         double kelvin, double rise) {
+            stem(ax, ay, az, sa, 0, dustA, bx, by, bz, sb, 0, dustB, kelvin, rise);
+        }
+    }
+
+    private static final ThreadLocal<Parts> PARTS = ThreadLocal.withInitial(Parts::new);
 
     private static void put(float[] out, int at, int texel, double a, double b, double c, double d) {
         int i = at + texel * 4;

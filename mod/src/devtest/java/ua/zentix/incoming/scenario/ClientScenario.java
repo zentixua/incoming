@@ -2234,6 +2234,11 @@ public final class ClientScenario {
     }
 
     private boolean matterAB;
+    /** Sweep age (s, NaN none), its steps out (2° each) and back, the start yaw, the step done. */
+    private final double matterSweepAge = System.getenv("INCOMING_MATTER_SWEEP") == null ? Double.NaN : Double.parseDouble(System.getenv("INCOMING_MATTER_SWEEP"));
+    private static final int SWEEP_STEPS = 30;
+    private float matterSweepYaw;
+    private int matterSweep;
     private boolean matterOn, matterArmed, matterPlanned, matterFilled, matterOut;
     /** Horizontal unit direction from the viewer to the strike ({@link #planMatter}: across the drift). */
     private double matterViewX = 0, matterViewZ = 1;
@@ -2409,6 +2414,27 @@ public final class ClientScenario {
                 }
             }
             matterStage++;
+            return;
+        }
+        // the sweep (INCOMING_MATTER_SWEEP=<age>): the camera turns from the cloud's left of the frame out past its right edge and
+        // back in, one frame per step, the client's own yaw (no teleport lag): a cloud entering at the screen edge (hero-report E6)
+        if (Math.abs(age - matterSweepAge) < 1e-6 && matterSweep < 2 * SWEEP_STEPS + 1) {
+            var player = Minecraft.getInstance().player;
+            if (matterSweep == 0) matterSweepYaw = player.getYRot();
+            int i = matterSweep, step = i <= SWEEP_STEPS ? i : 2 * SWEEP_STEPS - i;
+            float yaw = matterSweepYaw - 2f * step;
+            player.setYRot(yaw);
+            player.yRotO = yaw;
+            if (i > 0) {
+                Minecraft mc = Minecraft.getInstance();
+                String name = String.format(java.util.Locale.ROOT, "%s_sweep_f%02d", matterName, i);
+                Incoming.LOG.info("SCENARIO matter {} yaw {} pall {} hero {}", name, String.format(java.util.Locale.ROOT, "%.1f", yaw),
+                        ua.zentix.incoming.client.fx.layer.PallPass.describe(), ua.zentix.incoming.client.far.FarBlasts.heroDescribe());
+                // the frame drawn with the previous step's yaw: this event runs after the frame
+                Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> {});
+            }
+            matterSweep++;
+            matterWait = 1;
             return;
         }
         matterLook(matterDistances[0], age);
