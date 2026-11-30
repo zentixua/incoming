@@ -285,7 +285,8 @@ def no_shake(d):
     check would count a shaking frame's edges as smoke pops."""
     p = os.path.join(d, "config", "incoming-client.toml")
     if os.path.exists(p):
-        open(p, "w").write(re.sub(r"(?m)^camera_shake = .*$", "camera_shake = 0.0", open(p).read()))
+        text = open(p).read()  # read before opening for writing: that truncates the file
+        open(p, "w").write(re.sub(r"(?m)^camera_shake = .*$", "camera_shake = 0.0", text))
 
 
 def options(d, shaders):
