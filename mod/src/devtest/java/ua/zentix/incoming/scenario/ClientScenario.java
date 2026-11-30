@@ -2126,6 +2126,18 @@ public final class ClientScenario {
         matterAges = agesEnv == null ? new double[]{2, 5, 10, 20, 40, 60, 120, 300}
                 : java.util.Arrays.stream(agesEnv.split(",")).mapToDouble(Double::parseDouble).toArray();
         String timeEnv = System.getenv().getOrDefault("INCOMING_MATTER_TIME", "6000");
+        String raidEnv = System.getenv("INCOMING_MATTER_RAID");
+        if (raidEnv != null) {
+            String[] r = raidEnv.split(",");
+            matterRaid = Integer.parseInt(r[0]);
+            matterRaidRadius = r.length > 1 ? Double.parseDouble(r[1]) : 150;
+            matterRaidEvery = r.length > 2 ? Double.parseDouble(r[2]) : 0.5;
+            matterName = "raid_" + weapon;
+        }
+        String timesEnv = System.getenv("INCOMING_MATTER_TIMES");
+        matterTimes = timesEnv == null ? new int[0] : java.util.Arrays.stream(timesEnv.split(",")).mapToInt(Integer::parseInt).toArray();
+        String modesEnv = System.getenv("INCOMING_TOON_SET");
+        matterModes = modesEnv == null ? new String[0] : modesEnv.split(",");
         at(40, () -> {
             cmd("time set " + timeEnv);
             cmd("weather clear");
@@ -2136,15 +2148,29 @@ public final class ClientScenario {
                 Minecraft.getInstance().options.renderDistance().set(Math.min(32, java.util.Arrays.stream(matterDistances).max().getAsInt() / 16 + 4));
             var server = Minecraft.getInstance().getSingleplayerServer();
             server.execute(() -> {
-                var found = server.overworld().findClosestBiome3d(b -> b.is(net.minecraft.world.level.biome.Biomes.PLAINS),
-                        BlockPos.ZERO.atY(64), 6400, 32, 64);
-                var at = found == null ? BlockPos.ZERO : found.getFirst();
+                BlockPos at;
+                if (matterRaid > 0) {
+                    // a town: the nearest village (alt-toon raid view: strikes spread over houses and trees)
+                    BlockPos v = server.overworld().findNearestMapStructure(net.minecraft.tags.StructureTags.VILLAGE, BlockPos.ZERO, 100, false);
+                    at = v == null ? BlockPos.ZERO : v;
+                    matterVillage = at;
+                    Incoming.LOG.info("SCENARIO matter raid village at {} {}", at.getX(), at.getZ());
+                } else {
+                    var found = server.overworld().findClosestBiome3d(b -> b.is(net.minecraft.world.level.biome.Biomes.PLAINS),
+                            BlockPos.ZERO.atY(64), 6400, 32, 64);
+                    at = found == null ? BlockPos.ZERO : found.getFirst();
+                }
                 Minecraft.getInstance().execute(() -> cmd(String.format(java.util.Locale.ROOT, "tp @s %d 170 %d 0 40", at.getX(), at.getZ())));
             });
         });
         at(240, () -> {
             quickFlights();
             aimAhead(20);
+            if (matterVillage != null) {
+                var server = Minecraft.getInstance().getSingleplayerServer();
+                int gy = server.submit(() -> server.overworld().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, matterVillage.getX(), matterVillage.getZ())).join();
+                target = new Vec3(matterVillage.getX(), gy - 1, matterVillage.getZ());
+            }
             int x0 = (int) Math.floor(target.x), z0 = (int) Math.floor(target.z), y0 = Math.max((int) target.y, 66);
             target = new Vec3(x0 + 0.5, y0 + 1, z0 + 0.5);
             // the viewer stands across the cloud's drift (the footage's view: the column leans across the frame); toward −Z the
@@ -2212,7 +2238,8 @@ public final class ClientScenario {
                 } else if (!ready && at < 8980) return;
                 Incoming.LOG.info("SCENARIO matter strike at tick {}, ground drawn {}", at, ready);
                 matterArmed = true;
-                cmd(String.format(java.util.Locale.ROOT, "incoming %s at %.1f %.1f %.1f", weapon, target.x, target.y, target.z));
+                if (matterRaid > 0) matterRaidStart();
+                else cmd(String.format(java.util.Locale.ROOT, "incoming %s at %.1f %.1f %.1f", weapon, target.x, target.y, target.z));
             });
         }
         // the game draws a far strike's ground with LODs past render distance; vanilla's terrain fog here ends at the 32-chunk limit
@@ -2241,6 +2268,12 @@ public final class ClientScenario {
      * cloud's foot and the skirt drifting off the axis. Then the viewer goes to its place.
      */
     private void matterFill() {
+        if (matterRaid > 0) {
+            // the raid keeps the town as it is
+            matterFilled = true;
+            matterLook(Math.min(matterDistances[0], 150), 0);
+            return;
+        }
         int x0 = (int) Math.floor(target.x), z0 = (int) Math.floor(target.z), y0 = (int) target.y - 1, half = 80;
         int reach = Math.min(200, matterDistances[0]);
         for (int z = z0 + half; z >= z0 - half; z -= 6) fillColumn(x0 - half, Math.max(z - 5, z0 - half), x0 + half, z, y0);
@@ -2263,6 +2296,37 @@ public final class ClientScenario {
     private int matterBlast = -1, matterNext, matterTicks, matterStage = -1, matterWait, matterDone;
     private double[] matterAges;
     private String matterName;
+    /** alt-toon: day times and puff styles each age is framed in (INCOMING_MATTER_TIMES, INCOMING_TOON_SET), the raid's strikes. */
+    private int[] matterTimes;
+    private String[] matterModes;
+    private int matterRaid;
+    private double matterRaidRadius, matterRaidEvery;
+    private BlockPos matterVillage;
+    private final java.util.ArrayDeque<Object[]> matterSteps = new java.util.ArrayDeque<>();
+
+    /**
+     * The raid (INCOMING_MATTER_RAID=count,radius,seconds between): client-only blasts through the server packet's entry (as the
+     * sandbox's {@code raid}), random over a disc around the village, each on the ground the client has there; age 0 at the first.
+     */
+    private void matterRaidStart() {
+        java.util.Random rnd = new java.util.Random(7);
+        Minecraft mc = Minecraft.getInstance();
+        for (int i = 0; i < matterRaid; i++) {
+            double a = 2 * Math.PI * rnd.nextDouble(), r = matterRaidRadius * Math.sqrt(rnd.nextDouble());
+            double x = target.x + r * Math.cos(a), z = target.z + r * Math.sin(a);
+            long seed = i + 1;
+            at(tick + 1 + (int) Math.round(i * matterRaidEvery * 20), () -> {
+                int gy = mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(x), (int) Math.floor(z));
+                Vec3 pos = new Vec3(x, gy > mc.level.getMinBuildHeight() + 1 ? gy : target.y, z);
+                var mat = ua.zentix.incoming.warhead.GroundMaterial.sample(mc.level, BlockPos.containing(pos).below());
+                int kind = matterWeapon == WeaponType.MISSILE ? ua.zentix.incoming.net.S2C.Blast.MISSILE : ua.zentix.incoming.net.S2C.Blast.DRONE;
+                ua.zentix.incoming.net.ClientHooks.get().blast(new ua.zentix.incoming.net.S2C.Blast(kind, pos, mat.ordinal(), (float) pos.y, seed,
+                        java.util.Optional.empty(), matterWeapon.id(), ua.zentix.incoming.net.S2C.Blast.DOWN));
+                if (matterBlast < 0) matterBlast = tick;
+            });
+        }
+        Incoming.LOG.info("SCENARIO matter raid of {} over {} m every {} s", matterRaid, matterRaidRadius, matterRaidEvery);
+    }
     private WeaponType matterWeapon;
     private int[] matterDistances;
 
@@ -2274,6 +2338,19 @@ public final class ClientScenario {
         double top = age > 0 ? model.height(t) + 1.2 * model.radius(t) : 30;
         // near: above the crowns beside the cleared corridor (side trees within 20 m of the eye fill the frame lower); far: above the trees between
         double up = distance <= 200 ? 25 : 40;
+        if (matterRaid > 0) {
+            if (distance < 20) {
+                // inside the raid: eye height over the village street, looking across the town
+                eye = new Vec3(target.x + 0.5, target.y + 3.0, target.z + 0.5);
+                cmd(String.format(java.util.Locale.ROOT, "tp @s %.1f %.1f %.1f facing %.1f %.1f %.1f", eye.x, eye.y, eye.z, eye.x + 100 * matterViewX,
+                        eye.y + 12, eye.z + 100 * matterViewZ));
+            } else {
+                eye = new Vec3(target.x - distance * matterViewX, target.y + 60, target.z - distance * matterViewZ);
+                cmd(String.format(java.util.Locale.ROOT, "tp @s %.1f %.1f %.1f facing %.1f %.1f %.1f", eye.x, eye.y, eye.z, target.x, target.y + 40, target.z));
+            }
+            Incoming.LOG.info("SCENARIO matter raid look {} m, age {} s", (int) distance, age);
+            return;
+        }
         double vx = matterViewX, vz = matterViewZ, rx = vz, rz = -vx;
         eye = new Vec3(target.x - distance * vx, target.y + up, target.z - distance * vz);
         // the whole cloud when it fits, else the foot held at 0.85 of the lower half-frame and as much above as fits
@@ -2362,34 +2439,53 @@ public final class ClientScenario {
         }
     }
 
-    /** Rendered frame: teleport, settle, shot for each distance, then unfreeze (frames drive it: llvmpipe batches ticks). */
+    /**
+     * Rendered frame: teleport, settle, shot for each distance (and each day time and puff style when set: alt-toon), then
+     * unfreeze (frames drive it: llvmpipe batches ticks).
+     */
     private void matterFrame() {
         if (matterStage < 0 || --matterWait > 0) return;
         double age = matterAges[matterNext];
-        int k = matterStage / 3;
-        if (k < matterDistances.length) {
-            int d = matterDistances[k];
-            String name = String.format(java.util.Locale.ROOT, "%s_%ds_%dm", matterName, (int) age, d);
-            Minecraft mc = Minecraft.getInstance();
-            switch (matterStage % 3) {
-                case 0 -> {
-                    matterLook(d, age);
-                    matterWait = 12;
-                }
-                case 1 -> {
-                    Incoming.LOG.info("SCENARIO matter {} at tick {}", name, tick);
-                    Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> {});
-                    // the same view without distant visuals: the probe's background
-                    ua.zentix.incoming.client.far.FarRenderer.scenarioHidden(true);
-                    matterWait = 4;
-                }
-                default -> {
-                    Screenshot.grab(mc.gameDirectory, name + "_clean.png", mc.getMainRenderTarget(), c -> {});
-                    ua.zentix.incoming.client.far.FarRenderer.scenarioHidden(false);
-                    matterWait = 1;
+        Minecraft mc = Minecraft.getInstance();
+        if (matterStage == 0) {
+            matterStage = 1;
+            matterSteps.clear();
+            for (int d : matterDistances) {
+                matterSteps.add(new Object[]{(Runnable) () -> matterLook(d, age), 12});
+                int[] times = matterTimes.length == 0 ? new int[]{-1} : matterTimes;
+                for (int time : times) {
+                    if (time >= 0) matterSteps.add(new Object[]{(Runnable) () -> {
+                        cmd("time set " + time);
+                        mc.level.setDayTime(time);
+                    }, 8});
+                    String base = String.format(java.util.Locale.ROOT, "%s_%ds_%dm", matterName, (int) age, d) + (time >= 0 ? "_t" + time : "");
+                    if (matterModes.length == 0) {
+                        matterSteps.add(new Object[]{(Runnable) () -> {
+                            Incoming.LOG.info("SCENARIO matter {} at tick {}", base, tick);
+                            Screenshot.grab(mc.gameDirectory, base + ".png", mc.getMainRenderTarget(), c -> {});
+                            // the same view without distant visuals: the probe's background
+                            FarRenderer.scenarioHidden(true);
+                        }, 4});
+                        matterSteps.add(new Object[]{(Runnable) () -> {
+                            Screenshot.grab(mc.gameDirectory, base + "_clean.png", mc.getMainRenderTarget(), c -> {});
+                            FarRenderer.scenarioHidden(false);
+                        }, 1});
+                    } else for (String m : matterModes) {
+                        matterSteps.add(new Object[]{(Runnable) () -> System.setProperty("incoming.smoke.toon", m),
+                                Integer.parseInt(System.getenv().getOrDefault("INCOMING_TOON_WAIT", "4"))});
+                        matterSteps.add(new Object[]{(Runnable) () -> {
+                            Incoming.LOG.info("SCENARIO matter {}_{} at tick {}: {}; layer {}", base, m, tick, FarRenderer.describeSmoke(),
+                                    ua.zentix.incoming.client.fx.layer.FxLayer.describeTiming());
+                            Screenshot.grab(mc.gameDirectory, base + "_" + m + ".png", mc.getMainRenderTarget(), c -> {});
+                        }, 1});
+                    }
                 }
             }
-            matterStage++;
+        }
+        if (!matterSteps.isEmpty()) {
+            Object[] step = matterSteps.removeFirst();
+            ((Runnable) step[0]).run();
+            matterWait = (int) step[1];
             return;
         }
         matterLook(matterDistances[0], age);

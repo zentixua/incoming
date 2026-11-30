@@ -74,6 +74,18 @@ uniform vec4 FxSix;
 uniform vec3 FxSixLight;
 // tint of sky light at puffs (FarView.sky against its brightness, linear): the puff's vertex colour carries only the brightness
 uniform vec3 FxSkyTint;
+// Stylized ("toon") puffs, prototype (alt-toon, FxToon): x — 0 off, 1 banded light with hard eroded silhouettes, 2 smooth light
+// with dithered eroded silhouettes; y — width of a light band in stops; z — the frame-alpha threshold of the thinnest puff,
+// w — of the densest (alpha erosion: a thinning puff shrinks to its core rather than fading)
+uniform vec4 FxToon;
+
+// 4×4 ordered dither threshold in (0, 1) (Bayer), by frame pixel
+float toonDither(vec2 p) {
+    ivec2 q = ivec2(mod(p, 4.0));
+    int i = q.x + 4 * q.y;
+    int m[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+    return (float(m[i]) + 0.5) / 16.0;
+}
 
 // Layer pass — colour; glow pass (FxBloom, FxGlowPass.x = 1) — emission that reaches the eye: rgb — linear light
 // (white screen — 1) with premultiplied alpha, alpha — the same as the colour's. Blending is the same: smoke in front of fire dims the emission
@@ -333,6 +345,12 @@ void main() {
         // pixels at a 45 degree sun ahead of the camera, 9 without the gain); soot (albedo 0.31) shows almost none
         float sunHere = min(sixSun, 1.0) + max(sixSun - 1.0, 0.0) * a.a * clamp(0.5 + 0.5 * sixKeyDir.z, 0.0, 1.0);
         float sky = sixKey * sunHere * key + (1.0 - sixKey) * diffuse;
+        if (FxToon.x > 0.5 && FxToon.x < 1.5) {
+            // presentation (toon, banded): the light in steps of FxToon.y stops, each step's edge one pixel wide
+            float s = log2(max(sky, 1e-4)) / FxToon.y;
+            float q = floor(s), f = s - q, e = max(fwidth(s), 0.02);
+            sky = exp2((q + smoothstep(0.5 - e, 0.5 + e, f)) * FxToon.y);
+        }
         vec3 fire = sixBall * pow(max(sixLight(a.rgb, b, sixBallDir) / FxSixLight.z, 1e-6), shade);
         // a puff lying on the horizontal (shadow exponent 0 — the top of the layer lit from above): the balls' light — in this pixel
         if (-nearest * 127.0 - 13.0 < 0.5) {
@@ -343,6 +361,26 @@ void main() {
         // has its own (the tint on the fire turned the dust around a ball pink at night)
         sixLit = pow(max(FxSkyTint * sky + fire, vec3(0.0)), vec3(1.0 / 2.2));
         tex = vec4(vec3(a.a), a.a);
+        // a puff lying on the horizontal (the wave layer seen edge-on) stays a soft haze: cut flat it reads as a disc
+        if (FxToon.x > 0.5 && -nearest * 127.0 - 13.0 >= 0.5) {
+            // presentation (toon): the puff is a flat shape cut from its frame's lumpy outline; the puff's opacity sets how much
+            // of the frame's core stands (erosion) and a flat cover, not a soft gradient to its edge; the cover keeps the
+            // puff's own opacity (x1.5: the cut drops the frame's faint rim), so thin dust stays thin
+            float va = clamp(vertexColor.a, 0.0, 1.0);
+            float t = mix(FxToon.z, FxToon.w, clamp(sqrt(4.0 * va), 0.0, 1.0));
+            float c;
+            if (FxToon.x < 1.5) {
+                float w = max(fwidth(a.a), 0.01);
+                c = smoothstep(t - w, t + w, a.a);
+            } else {
+                c = step(toonDither(gl_FragCoord.xy), smoothstep(t - 0.12, t + 0.12, a.a));
+            }
+            float cover = min(1.5 * va, 0.9);
+            // an eroded fragment draws nothing: no blend of a zero
+            if (c <= 0.0) discard;
+            float k = c * cover / max(va, 1e-3);
+            tex = vec4(vec3(k), k);
+        }
     } else if (nearest > 0.55) {
         tex = fireFrames(texCoord0, dx, dy, opacity);
     } else if (nearest < -0.5) {

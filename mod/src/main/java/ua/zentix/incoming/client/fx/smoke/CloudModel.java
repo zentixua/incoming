@@ -112,6 +112,12 @@ public final class CloudModel {
     /** Loose crater-soil share becoming airborne dust finer than ~50 µm, est. (cohesive material: {@code BlastTarget.Matter#fines}). */
     public static final double DUST_LOFTED = 0.02;
     /**
+     * Share of the COMBIC skirt that hangs as dust in the base surge (est., alt-toon prototype): the rest is the coarse class
+     * that falls back within seconds. Footage at the foot (Mk-82 drop 5: tau 0.35-0.55 at +2...+16 s) against the whole skirt's
+     * tau 15 / 8.6 / 2.2 at 2 / 5 / 10 s for a Shahed-136 on turf (launch-report section 3); 0.1 gives 1.5 / 0.9 / 0.2.
+     */
+    static final double SKIRT_FINES = 0.1;
+    /**
      * Launch cloud ({@link LaunchCloud}): jet-entrained dust share rising with the cloud (the rest stays at ground),
      * est.: no measured partition for launches. Explosion ground dust is the wave layer ({@link GroundDust}).
      */
@@ -571,7 +577,7 @@ public final class CloudModel {
         stemSootShare = contact ? STEM_SOOT : 0;
         stemBall = contact ? STEM_SHARE : 0;
         double cold = contact ? dustKg + ground.underBall(LIFE_MAX) : 0;
-        crushed = GroundDust.skirt(onWater ? 0 : source.chargeKg(), target.atFace() ? 0 : hob, cold * SKIRT_SHARE, surface, air);
+        crushed = GroundDust.skirt(onWater ? 0 : source.chargeKg(), target.atFace() ? 0 : hob, cold * SKIRT_SHARE * SKIRT_FINES, surface, air);
         double w = Math.cbrt(Math.max(0, source.chargeKg()));
         // a burst at a surface lives as its target's class; one off the ground by what it lofts: the ground dust's share of the
         // cloud's extinction, continuous from an airburst's products alone to a ground burst ({@link #LOFT_FULL})
