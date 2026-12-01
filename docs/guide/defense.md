@@ -68,7 +68,9 @@ target.
   nothing.
 - An interceptor explodes where it passes closest to its target. If that point is within its fuze radius (6 blocks
   plus half the target's length), the target is shot down. There is no dice roll. If it passes farther away, the target
-  flies on and the interceptor turns back after it until its fuel runs out (15 s).
+  flies on and the interceptor turns back after it until its fuel runs out (15 s). A shot-down drone, missile or B-2
+  falls as its own broken model, on its own momentum: its parts tumble down and, with debris persistence on, stay where
+  they land as a wreck; an airframe that still holds fuel burns on the way down and on the ground until the fuel is gone.
 - It does not shoot down ICBMs or Grad rockets. It does not see players, mobs or aircraft.
 - It needs open sky above it and a player nearby: it does not work in an unloaded chunk.
 - Its own side gets "Air raid alert!" with the direction to the target. Near the SAM, a radar screen appears in the

@@ -70,7 +70,13 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   with pale fresh aggregate, small material chips and an uneven scorched edge, plus nearby cracks.
   Deeper damage exposes a wider fracture and leaves taller chips.
   Up to 256 composite surface displays are shown per dimension near players; only the damage data is saved.
-  The displays return when players revisit. With debris persistence enabled, ground clods remain on loose ground, and large aircraft parts and burning debris can also remain.
+  The displays return when players revisit. With debris persistence enabled, ground clods remain on loose ground, and the weapon's own parts stay lying where they fell.
+- **Debris** follows the crater and the charge. Most of what a blast throws (soil, clods, chips, fragment hits) is drawn
+  and gone; what the world keeps is the crater's clods and the weapon's own parts. A Lancet or a Grad keeps no clods, a
+  Shahed about one, a cruise missile about two. The parts that survive a weapon's own blast fly out whole, as far as
+  their share of its energy throws them: the Shahed's engine and propeller, the cruise missile's engine, the Grad's motor
+  tube, the Lancet's wings and propeller. A hit on a craft throws the craft's own blocks. Debris falls under real gravity
+  and air drag; a light wing flutters down, an engine flies far. Nothing becomes a campfire or a block of embers.
   Small surface chips disperse; ground/charred fallout does not plant metre-sized blocks on intact cohesive paving.
   This approximates a fractured surface; the remaining block keeps its collision shape. A shallow crater cannot open a metre-thick slab.
 - **A slab over a void** (a bridge deck, a roof over a room, the ceiling of a cave) is breached when the charge
@@ -115,7 +121,8 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   breaks away, the fuel drips down to the next surface, so fuel fire never hangs in the air. Planks, logs and anything
   else that burns catch fire from it by the game's own rules. Near the end the flames go out from the edge inward, and
   when the fuel is gone they die, unless something flammable beside them is still burning.
-- The Grad and the Lancet carry no fuel. Burning debris starts a fire only where it lands on something that burns. Fire
+- The Grad and the Lancet carry no fuel. A part soaked in fuel burns in flight and on the ground until that fuel is gone (a
+  Shahed's engine about a minute) and starts a fire only where it lands on or beside something that burns. Fire
   then spreads by the game's own rules. With "Blasts start fires" off, neither the flash nor the fuel leaves fire.
   There are no scripted secondary explosions.
 - **People and mobs** are hurt by the same wave as in a nuclear strike: pressure on the lungs, being thrown into a

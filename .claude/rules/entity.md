@@ -29,7 +29,8 @@ paths:
   real gravity turn `Ascent.pathAngles` to ~65° at burnout; whole 61 s burn at game speed (shorter strikes: `IcbmArrival.boost`, saved `burnout`), ~22 km up and ~8 km downrange,
   flying virtually once off the ticking chunks (seen via `FarFlights`); holds no target area; ahead chunk by ground
   heading, not nose; GameTests launching one remove it after the test, `StrikeGameTests.removeIcbm`), `LauncherEntity` (launcher rack/slots/queue),
-  `SpentBoosterEntity` spent booster, `DebrisEntity` ballistic debris, `InterceptorEntity` SAM missile visual only,
+  `SpentBoosterEntity` spent booster, `DebrisEntity` ballistic debris (a block piece or a real-size
+  `WreckPart` of the weapon's own model, drawn by `DebrisRenderer` with the model mesh of the same name), `InterceptorEntity` SAM missile visual only,
   flight via `defense/Interceptor`, downed projectile `StrikeProjectile.intercepted`, `defense.md`.
   `guidance/FlightController` turns with speed/acceleration limits (inertia; model bank by turn rate with game g 0.08);
   powered-projectile game model numbers in `WeaponSpec.Handling` (phase `Agility`: climb/cruise/dive; climb/descent

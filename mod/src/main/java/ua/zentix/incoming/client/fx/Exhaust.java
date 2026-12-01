@@ -354,6 +354,9 @@ public final class Exhaust {
 
     /** Burning fragment smoke emission every this many flight seconds (puff at the fragment ~0.5 m, at ~10 m/s — about every σ). */
     static final double PUFF_S = 0.1;
+    /** A burning piece's flame particle: one every this many ticks, each living {@value #FLAME_LIFE}: the next appears as the last fades (est.). */
+    static final int FLAME_EVERY = 8, FLAME_LIFE = 10;
+
     /** Fragment flame: wood face, source ~1 m² ({@link FirePlume}). */
     static final FirePlume DEBRIS_FLAME = new FirePlume(1, FirePlume.CALM, 3);
 
@@ -370,10 +373,13 @@ public final class Exhaust {
         boolean moving = e.getDeltaMovement().lengthSqr() > 0.01;
         RandomSource r = level.random;
         if (e.isHot()) {
-            // the flame of a burning piece: Heskestad height of its burning face (DEBRIS_FLAME), its base on the piece
-            float size = Fx.flameSize(DEBRIS_FLAME.flameHeight());
-            Fx.fire().vel(r.nextGaussian() * 0.02, 0.04, r.nextGaussian() * 0.02).size(size, size).life(8 + r.nextInt(6))
-                    .spawn(level, Fx.flameCentre(p.add(0, -0.5, 0), size));
+            // the flame of fuel burning on the piece: Heskestad height L ∝ Q^0.4 of its burning face, the part's face half² m² against the
+            // 1 m² of DEBRIS_FLAME (a block piece: 1 m²); one flame at a time, the next born as the last fades (est.)
+            if ((e.age() + e.getId()) % FLAME_EVERY == 0) {
+                double half = e.part() == null ? 1 : e.part().half;
+                float size = Fx.flameSize(DEBRIS_FLAME.flameHeight() * Math.pow(half * half, 0.4));
+                Fx.fire().vel(0, 0.02, 0).size(size, size).life(FLAME_LIFE).spawn(level, Fx.flameCentre(p.add(0, -0.5, 0), size));
+            }
             double now = SmokeGrid.seconds(0);
             Burning b = BURNING.get(e);
             if (b == null) {

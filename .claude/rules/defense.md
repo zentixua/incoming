@@ -62,8 +62,8 @@ paths:
   dimensions, speed, g-load, zone, warhead, fuze, motor — its mass flow also feeds the client exhaust flame),
   `DefenseWorld` (non-persistent world attachment: flying missiles, pursuit assignments, side alerts; ticks in
   `LevelTickEvent.Post` after `StrikeWorld` — targets have already moved this tick).
-- Shot down: `StrikeProjectile.intercepted` — warhead does not fire; `DebrisSpawner.wreck` inherits target velocity
-  (only in ticking chunks); a projectile outside the world is simply removed; log:
+- Shot down: `StrikeProjectile.intercepted` — warhead does not fire; `DebrisSpawner.wreck`: the projectile's own model parts
+  (`WreckPart.of`, booster while attached) inherit its velocity (only in ticking chunks; a virtual interception leaves none); a projectile outside the world is simply removed; log:
   “Projectiles: … shot down by a SAM at …, SAM x, y, z” (`FlightLog.Event.INTERCEPTED`). Nearby clients get
   `S2C.Intercept` (burst cloud is the warhead-charge cloud model `FarBlasts.airburst`: flash, sphere, effects-layer
   billow cloud, distant roll; nearby sparks and pop `BlastEffects.Airburst`; the downed track ends); friendlies within
