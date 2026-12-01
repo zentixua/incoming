@@ -64,8 +64,10 @@ public final class RibbonNoise {
      */
     public static double alpha(double u, double along, double coarse, double sparse, double seconds, int seed) {
         double t = seconds * BOIL + seed * 7.1, c = u * ACROSS, a1 = along / FINE, a2 = along / COARSE;
-        double n = lerp(fbm(c, a1, t), fbm(c, a2, t + 31), coarse);
-        double w = lerp(value(a1 * 1.3, t, 50), value(a2 * 1.3, t, 81), coarse);
+        // as the shader: a field whose share is under a thousandth is not evaluated
+        double n = coarse < 0.001 ? fbm(c, a1, t) : coarse > 0.999 ? fbm(c, a2, t + 31) : lerp(fbm(c, a1, t), fbm(c, a2, t + 31), coarse);
+        double w = coarse < 0.001 ? value(a1 * 1.3, t, 50) : coarse > 0.999 ? value(a2 * 1.3, t, 81)
+                : lerp(value(a1 * 1.3, t, 50), value(a2 * 1.3, t, 81), coarse);
         double r = Math.min(Math.abs(u + WOBBLE * 2 * (w - 0.5)), 1);
         return halo(r) * clump(n, sparse);
     }

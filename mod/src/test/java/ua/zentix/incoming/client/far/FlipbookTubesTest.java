@@ -106,4 +106,74 @@ class FlipbookTubesTest {
             assertTrue(Math.abs(ve - vs) < 1e-6 || Math.abs(Math.abs(ve - vs) - 1) < 1e-6, "v " + end[9] + " / " + start[8]);
         }
     }
+
+    /**
+     * Technique "ribbon": a wide noisy debris strip pushed past the frame's fill budget by nearer, denser strips fades with its tube
+     * over the budget's settling time, never on one frame (rig, street 74.93 s: a dark strip a third of the frame vanished on one
+     * frame under the puff plan's cut).
+     */
+    @Test
+    void noisyStripOverTheBudgetFadesOverTime() {
+        FarView view = SmokeFillTest.view(new Vec3(0, 100, 0), new Vector3f(0, 0, 1));
+        float[] shown = new float[1];
+        SmokePuffs.Out out = new SmokePuffs.Out() {
+            @Override
+            public void puff6(double dx, double dy, double dz, double halfA, double halfB, FxAtlas.Sprite sprite, float mix, float shade, float r,
+                              float g, float b, float a) {}
+
+            @Override
+            public void puff6Flat(double dx, double dy, double dz, double halfA, double halfB, double soft, double angle, FxAtlas.Sprite sprite,
+                                  float mix, float shade, float r, float g, float b, float a) {}
+
+            @Override
+            public void veil(SmokePuffs.Veil veil, int light) {}
+
+            @Override
+            public boolean ribbon(double ax, double ay, double az, double halfA, float alphaA, int lightA, double bx, double by, double bz,
+                                  double halfB, float alphaB, int lightB, float r, float g, float b, float[] joint) {
+                // the watched strip lies at x = -20
+                if (Math.abs(ax + 20) < 1e-9) shown[0] = alphaA;
+                return true;
+            }
+
+            @Override
+            public void strip(double ax, double ay, double az, double halfA, double bx, double by, double bz, double halfB, float va, float vb,
+                              FxAtlas.Sprite sprite, float mix, float shade, float r, float g, float b, float alphaA, float alphaB, float sun, float blur,
+                              double soft, int kind, float band, double[] across) {}
+        };
+        float[] joint = new float[3];
+        double[] noise = new double[SmokePuffs.NOISE_FIELDS];
+        double dt = 1 / 60.0, last = Double.NaN;
+        int fading = 0;
+        FlipbookTubes.flush();
+        for (int f = 0; f < 150; f++) {
+            double t = 20 + f * dt;
+            shown[0] = 0;
+            FlipbookTubes.begin(view, t);
+            // the watched strip: a wide, half-opaque piece 40 m ahead
+            joint[0] = Float.NaN;
+            SmokePuffs.setNoise(noise, 0, 20, 40, 40, 0, 0, 8, 8, 7);
+            FlipbookTubes.ribbon(view, out, 1, -20, -10, 40, 4, 0.5f, 0, -20, 10, 40, 4, 0.5f, 0, 0.2f, 0.2f, 0.2f, joint, noise);
+            // from the 30th frame, 40 near dense strips of other tubes fill far more than the budget
+            for (int k = 0; f >= 30 && k < 40; k++) {
+                joint[0] = Float.NaN;
+                SmokePuffs.setNoise(noise, 0, 24, 40, 40, 0, 0, 16, 16, 7);
+                FlipbookTubes.ribbon(view, out, 100 + k, -8 + 0.4 * k, -12, 12, 8, 0.95f, 0, -8 + 0.4 * k, 12, 12, 8, 0.95f, 0, 0.2f, 0.2f, 0.2f,
+                        joint, noise);
+            }
+            FlipbookTubes.flush();
+            if (f < 30) assertEquals(0.5, shown[0], 0.02, "frame " + f + ": within the budget the strip is whole");
+            if (!Double.isNaN(last)) {
+                assertTrue(last - shown[0] <= 0.12, "frame " + f + ": " + last + " -> " + shown[0]);
+                if (last - shown[0] > 1e-4) fading++;
+            }
+            last = shown[0];
+        }
+        assertTrue(FlipbookTubes.lastFill > SmokePuffs.FILL_BUDGET * 0.5, "the test fills the budget: " + FlipbookTubes.lastFill);
+        assertTrue(last < 0.05, "over the budget the strip gives way: " + last);
+        assertTrue(fading >= 8, "fades over frames: " + fading);
+        // the budget's threshold settles back for the other tests
+        FlipbookTubes.begin(view, 1000);
+        FlipbookTubes.flush();
+    }
 }

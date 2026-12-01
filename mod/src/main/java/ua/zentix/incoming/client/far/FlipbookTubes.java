@@ -151,8 +151,8 @@ public final class FlipbookTubes {
     private static final int Q = 28;
     private static int[] kinds = new int[1024];
     private static long[] keys = new long[1024];
-    /** Held kinds: a strip, a card facing the eye, a lying card. */
-    private static final int STRIP = 0, CARD = 1, FLAT = 2;
+    /** Held kinds: a strip, a card facing the eye, a lying card, a noisy trail strip (technique "ribbon", {@link #ribbon}). */
+    private static final int STRIP = 0, CARD = 1, FLAT = 2, RIBBON = 3;
     private static double[] held = new double[Q * 1024], fills = new double[1024];
     private static FxAtlas.Sprite[] sprites = new FxAtlas.Sprite[1024];
     private static int[] groupOf = new int[1024];
@@ -337,6 +337,45 @@ public final class FlipbookTubes {
         hold(out, ax, ay, az, ha, bx, by, bz, hb, va, vb, sprite, mix, shade, r, g, bl, aa, ab, kind, band);
     }
 
+    private static final FarSprites.RibbonShape SHAPE = new FarSprites.RibbonShape();
+
+    /**
+     * Technique "ribbon": a noisy strip piece of tube {@code tube} (a cloud source's pieces: its seed, {@link #sourced}) into the
+     * frame's flipbook budget, with the look {@code noise} ({@link SmokePuffs#setNoise} fields) — the same whole-tube fade over
+     * {@link #SETTLE} as the flipbook strips it stands for ({@link #flush}). Under the puff plan's budget a ribbon that does
+     * not fit is dropped on the frame its rank falls past the cut: a wide near debris strip vanished on one frame (rig,
+     * street 74.93 s). Returns whether the strip lies; joint as {@link SmokePuffs.Out#ribbon} (across at b).
+     */
+    static boolean ribbon(FarView view, SmokePuffs.Out out, long tube, double ax, double ay, double az, double halfA, float alphaA, int lightA, double bx,
+                          double by, double bz, double halfB, float alphaB, int lightB, float r, float g, float b, float[] joint, double[] noise) {
+        if (sourced) tube = source;
+        FarSprites.RibbonShape q = SHAPE;
+        org.joml.Vector3f f = view.forward();
+        float j0 = joint[0], j1 = joint[1], j2 = joint[2];
+        boolean strip = q.set(view.far(), f.x, f.y, f.z, ax, ay, az, halfA, alphaA, bx, by, bz, halfB, alphaB, joint);
+        double fill = q.fill(view, strip);
+        if (fill > 0) {
+            int o = slot(out, RIBBON, null, tube);
+            double[] h = held;
+            h[o] = ax; h[o + 1] = ay; h[o + 2] = az; h[o + 3] = bx; h[o + 4] = by; h[o + 5] = bz; h[o + 6] = halfA; h[o + 7] = halfB;
+            h[o + 8] = alphaA; h[o + 9] = alphaB; h[o + 10] = lightA; h[o + 11] = lightB; h[o + 12] = r; h[o + 13] = g; h[o + 14] = b;
+            h[o + 15] = j0; h[o + 16] = j1; h[o + 17] = j2;
+            System.arraycopy(noise, 0, h, o + 18, SmokePuffs.NOISE_FIELDS);
+            double mx = 0.5 * (ax + bx), my = 0.5 * (ay + by), mz = 0.5 * (az + bz);
+            group(tube, fill, Math.max(Math.max(q.alphaA, q.alphaB), Math.max(q.capAlpha, q.veil)), Math.sqrt(mx * mx + my * my + mz * mz));
+        }
+        noise[0] = Double.NaN;
+        if (strip) {
+            joint[0] = q.nx;
+            joint[1] = q.ny;
+            joint[2] = q.nz;
+        } else if (q.cap) joint[0] = Float.NaN;
+        return strip;
+    }
+
+    /** Across at a of the held ribbon being drawn ({@link #flush}). */
+    private static final float[] RIBBON_JOINT = new float[3];
+
     /** Screen share of a strip quad (its corners as {@link FarSprites#strip} lays them, unfolded). */
     private static double fillOf(FarView view, double ax, double ay, double az, double ha, double bx, double by, double bz, double hb) {
         double tx = bx - ax, ty = by - ay, tz = bz - az, mx = 0.5 * (ax + bx), my = 0.5 * (ay + by), mz = 0.5 * (az + bz);
@@ -391,6 +430,16 @@ public final class FlipbookTubes {
             int o = Q * i;
             double[] h = held;
             drawn += fills[i] * w;
+            if (kinds[i] == RIBBON) {
+                float[] j = RIBBON_JOINT;
+                j[0] = (float) h[o + 15];
+                j[1] = (float) h[o + 16];
+                j[2] = (float) h[o + 17];
+                SmokePuffs.ribbonNoise(out, h, o + 18);
+                out.ribbon(h[o], h[o + 1], h[o + 2], h[o + 6], (float) (h[o + 8] * w), (int) h[o + 10], h[o + 3], h[o + 4], h[o + 5], h[o + 7],
+                        (float) (h[o + 9] * w), (int) h[o + 11], (float) h[o + 12], (float) h[o + 13], (float) h[o + 14], j);
+                continue;
+            }
             if (kinds[i] == CARD || kinds[i] == FLAT) {
                 boolean lying = kinds[i] == FLAT;
                 int env = (int) h[o + 18];

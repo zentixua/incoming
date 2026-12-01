@@ -1128,6 +1128,9 @@ public final class FarFlightView {
         return line(view, out, a, b, r, g, bl, cr, cg, cb, shade, sigma0, seed, tube, joint, -1);
     }
 
+    /** A noisy strip's look for {@link FlipbookTubes#ribbon} ({@link SmokePuffs#setNoise} fields). */
+    private static final double[] NOISE = new double[SmokePuffs.NOISE_FIELDS];
+
     /** Noise seed 0…255 of a strip from a stable identity (projectile, source seed). */
     static int noiseSeed(long id) {
         return (int) (id * 0x9E3779B97F4A7C15L >>> 56);
@@ -1141,6 +1144,12 @@ public final class FarFlightView {
     static int line(FarView view, SmokePuffs.Out out, Tube a, Tube b, float r, float g, float bl, float cr, float cg, float cb, double shade,
                     double sigma0, long seed, long tube, float[] joint, int noise) {
         if (noise >= 0) {
+            // with the flipbook budget, the strip fades with its whole tube over the budget's settling time (FlipbookTubes.ribbon)
+            if (FlipbookClouds.on()) {
+                SmokePuffs.setNoise(NOISE, a.along, b.along, a.ticks, b.ticks, (float) a.sparse, (float) b.sparse, a.width, b.width, noise);
+                return FlipbookTubes.ribbon(view, out, tube, a.x, a.y, a.z, a.half, a.alpha, a.light, b.x, b.y, b.z, b.half, b.alpha, b.light, r, g, bl,
+                        joint, NOISE) ? RIBBON : NONE;
+            }
             SmokePuffs.ribbonNoise(a.along, b.along, a.ticks, b.ticks, (float) a.sparse, (float) b.sparse, a.width, b.width, noise);
             return SmokePuffs.ribbon(view, out, a.x, a.y, a.z, a.half, a.alpha, a.light, b.x, b.y, b.z, b.half, b.alpha, b.light, r, g, bl, joint)
                     ? RIBBON : NONE;

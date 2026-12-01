@@ -60,12 +60,15 @@ class TrailRibbonRaidTest {
                     for (int f = 0; f < 13; f++) {
                         Frame frame = new Frame(view);
                         long start = System.nanoTime();
+                        FlipbookTubes.begin(view, seconds + f / 20.0);
                         FarFlightView.collectTrails(view, frame.sprites, 120 + 20 * seconds + f, points, air);
+                        // noisy strips and flipbook strips fill the flipbook budget, billows the puff plan's
+                        if (FlipbookClouds.on()) FlipbookTubes.flush();
                         SmokePuffs.flush();
                         if (f >= 3) nanos += (System.nanoTime() - start) / 10;
                         kinds = frame.kinds();
                     }
-                    double fill = SmokePuffs.lastFill();
+                    double fill = SmokePuffs.lastFill() + (FlipbookClouds.on() ? FlipbookTubes.lastFill : 0);
                     String got = String.format(Locale.ROOT, "%s %.0f s: %.2f ms CPU, quads %d (noisy strips %d, billows %d), fill %.2f screens (budget %.0f)",
                             ribbon ? "ribbon" : "puffs", seconds, nanos / 1e6, kinds[0], kinds[1], kinds[2], fill, SmokePuffs.FILL_BUDGET);
                     System.out.println("TRAIL RAID " + got);

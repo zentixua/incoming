@@ -840,7 +840,10 @@ public final class FxQuads {
             // clubs, the eye veil and glare in the eye (pure light with alpha 0, a smooth halo by formula; sorted by
             // its source's distance, it would otherwise cut every tile it covers — night glare covers most of the
             // frame)
-            boolean soft = part == Part.CLUBS.ordinal() || part == Part.VEIL.ordinal() || part == Part.GLARE.ordinal();
+            // and noisy smoke strips (technique "ribbon"): soft smoke like the clubs and flipbook strips they stand for; at full
+            // resolution a wide strip runs its noise on four times the fragments
+            boolean soft = part == Part.CLUBS.ordinal() || part == Part.VEIL.ordinal() || part == Part.GLARE.ordinal()
+                    || MemoryUtil.memGetByte(q + 33) == RIBBON;
             if (soft && !behind) {
                 // both quad edges wide enough on screen: a lying club seen edge-on is a few pixels thin and would break
                 // into half-resolution steps

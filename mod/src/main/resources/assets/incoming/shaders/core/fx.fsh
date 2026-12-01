@@ -332,8 +332,19 @@ float ribbonAlpha(vec2 uv, float coarse) {
     float sparse = ribbonLook.x, t = ribbonLook.y * RIBBON_BOIL + ribbonLook.z * 7.1;
     float c = uv.x * RIBBON_ACROSS, a1 = uv.y / RIBBON_FINE, a2 = uv.y / RIBBON_COARSE;
     // two fixed noise lengths cross-faded by the trail's width: the pattern grows with the trail and never slides
-    float n = mix(ribbonFbm(vec3(c, a1, t)), ribbonFbm(vec3(c, a2, t + 31.0)), coarse);
-    float w = mix(ribbonValue(vec3(a1 * 1.3, t, 50.0)), ribbonValue(vec3(a2 * 1.3, t, 81.0)), coarse);
+    // a field whose share is under a thousandth is not evaluated (below the 8-bit step: a thin trail is all fine, a wide one all
+    // coarse; half the noise per fragment there; the shares interpolate between vertices, so not exactly 0 or 1)
+    float n, w;
+    if (coarse < 0.001) {
+        n = ribbonFbm(vec3(c, a1, t));
+        w = ribbonValue(vec3(a1 * 1.3, t, 50.0));
+    } else if (coarse > 0.999) {
+        n = ribbonFbm(vec3(c, a2, t + 31.0));
+        w = ribbonValue(vec3(a2 * 1.3, t, 81.0));
+    } else {
+        n = mix(ribbonFbm(vec3(c, a1, t)), ribbonFbm(vec3(c, a2, t + 31.0)), coarse);
+        w = mix(ribbonValue(vec3(a1 * 1.3, t, 50.0)), ribbonValue(vec3(a2 * 1.3, t, 81.0)), coarse);
+    }
     float profile = glowAlpha(min(abs(uv.x + RIBBON_WOBBLE * 2.0 * (w - 0.5)), 1.0));
     float k = RIBBON_CONTRAST + RIBBON_CONTRAST_AGE * sparse, mu = 1.0 - RIBBON_SHIFT * sparse, x = mu / k;
     float mean = mu * ribbonPhi(x) + k * exp(-0.5 * x * x) * 0.39894228;
