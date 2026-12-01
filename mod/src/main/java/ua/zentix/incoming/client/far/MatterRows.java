@@ -302,8 +302,7 @@ public final class MatterRows {
             int ta = at + CAPSULE_TEXELS[2 * j] * 4, tb = at + CAPSULE_TEXELS[2 * j + 1] * 4;
             table[ta] = (float) x; table[ta + 1] = (float) y; table[ta + 2] = (float) z; table[ta + 3] = (float) s;
             table[tb] = (float) ax; table[tb + 1] = (float) ay; table[tb + 2] = (float) az; table[tb + 3] = (float) peak;
-            // the Gaussian's support: three σ around the segment
-            double r = 3 * s;
+            double r = reach(peak, s);
             minX = Math.min(minX, x - Math.abs(ax) - r); maxX = Math.max(maxX, x + Math.abs(ax) + r);
             minY = Math.min(minY, y - Math.abs(ay) - r); maxY = Math.max(maxY, y + Math.abs(ay) + r);
             minZ = Math.min(minZ, z - Math.abs(az) - r); maxZ = Math.max(maxZ, z + Math.abs(az) + r);
@@ -330,6 +329,16 @@ public final class MatterRows {
     public static String describe() {
         return String.format(java.util.Locale.ROOT, "matter sources %d clumps %d rows %d capsules %d shared %d cpu %.2f ms", sources, clumps, rows,
                 capsules, shared, nanos * 1e-6);
+    }
+
+    /**
+     * A capsule's visible reach around its segment, m: where its optical depth across falls to 0.01 (τ across a Gaussian line
+     * √(2π)σ·peak), between 1.5σ and 3σ; a faint plume's 3σ box listed screen tiles of clear air ({@code HeroTiles}).
+     */
+    public static double reach(double peak, double sigma) {
+        double tau = Math.sqrt(2 * Math.PI) * sigma * peak;
+        double k = tau > 0.01 ? Math.sqrt(2 * Math.log(tau / 0.01)) : 0;
+        return sigma * Math.clamp(k, 1.5, 3);
     }
 
     static double sq(double v) {

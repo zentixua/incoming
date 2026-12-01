@@ -83,7 +83,8 @@ paths:
   (`MatterRows`, kind 1 in texel 10.w): the clumps the preparation replays for it (fire plumes, curtain, condensation, water,
   launch clouds, debris smoke, clouds past the cap, a fading slot's parts by `Sink.hero`), binned in emission order at equal
   extinction shares and moment-matched to capsules (Gaussian of σ around a segment), five a row, two rows a source while
-  rows last, then one capsule each, shared; the puffs draw nothing (`MatterRowsTest`). A `?:` inside an expression loses
+  rows last, then one capsule each, shared; the puffs draw nothing (`MatterRowsTest`). A capsule reaches where its
+  τ across falls to 0.01 (1.5–3σ, `MatterRows.reach`); matter rows take 3 to half-share steps, two past twice the budget. A `?:` inside an expression loses
   its parentheses in Veil's writer: give it its own statement.
   A shape rebuild (`HeroShape.write`: the model's whole emission) costs 0.1–0.3 ms, so shapes are cached per cloud
   (`ShapeTrack`), rebuilt every 4 % of their age (most overdue first, `volPlan`, ~1 ms a frame): a rebuild starts from the

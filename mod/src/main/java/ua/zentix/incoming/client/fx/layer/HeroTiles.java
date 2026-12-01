@@ -69,7 +69,7 @@ public final class HeroTiles {
                 for (int j = 0; j < 5; j++) {
                     int ta = at + CAPSULE_A[j] * 4, tb = at + CAPSULE_B[j] * 4;
                     if (!(table[tb + 3] > 0)) continue;
-                    float e = 3 * table[ta + 3], ex = Math.abs(table[tb]) + e, ey = Math.abs(table[tb + 1]) + e, ez = Math.abs(table[tb + 2]) + e;
+                    float e = (float) ua.zentix.incoming.client.far.MatterRows.reach(table[tb + 3], table[ta + 3]), ex = Math.abs(table[tb]) + e, ey = Math.abs(table[tb + 1]) + e, ez = Math.abs(table[tb + 2]) + e;
                     float d = rect(table[ta] - ex, table[ta + 1] - ey, table[ta + 2] - ez, table[ta] + ex, table[ta + 1] + ey, table[ta + 2] + ez,
                             viewProjection, r + j * 4);
                     if (d >= 0) { any = true; near = Math.min(near, d); } else RECT[r + j * 4] = -1;
