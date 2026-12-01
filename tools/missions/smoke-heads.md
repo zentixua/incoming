@@ -6,7 +6,7 @@ groups it is in. `ready` = film now; `wait` = not yet (keep any older takes of i
 |---|---|---|---|---|
 | flipbook | claude/project-thread-skwxs5-flipbook | b9e26b775 | ready | 1 2 3 4 |
 | ribbon | claude/project-thread-skwxs5-ribbon | 2216703d1 | ready | 4 |
-| soft | claude/project-thread-skwxs5-soft | 97e168b5d | ready | 1 2 3 4 |
+| soft | claude/project-thread-skwxs5-soft | 8ae15e58f | ready | 1 2 3 4 |
 | fullvol | claude/project-thread-skwxs5-fullvol | c8fea29c6 | ready | 1 2 3 |
 
 ## Groups (each clip: the three variants listed, in this panel order)
@@ -26,5 +26,7 @@ groups it is in. `ready` = film now; `wait` = not yet (keep any older takes of i
   dust at its law (was 5 %); first raid clouds late = rig timing (first fireball at 48 s in that take), not fullvol.
 - ribbon 2216703d1: flipbook b9e26b775 merged; ribbons fade under the flipbook budget instead of vanishing (street
   74.93 s), wide noisy strips at half resolution and cheaper noise (fps 47 vs 71).
-- soft 97e168b5d: the falling water column is a crown of jets of different heights with bands that bulge and recede
-  (was a flat-topped box); check close-water 12-16 s for visible band steps.
+- soft 8ae15e58f: the in-smoke veil eases each piece of smoke in and out over 0.25 s (street 156.9 s / 158.5 s on-off
+  switch; unit test veil step 0.28 -> 0.05 or less), merged puffs and the stem's dust hand over gradually. Water column
+  crown as in 97e168b5d. Known gap: near the lens, puffs can still show as soft blobs for up to 0.25 s while they fade
+  into the veil (street 155.5-160 s): judge whether it reads as a twitch.

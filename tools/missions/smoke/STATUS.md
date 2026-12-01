@@ -16,6 +16,12 @@ Heads to film go to the rig branch file tools/missions/smoke-heads.md (the lapto
     cheaper noise (CPU 7.5-9.7 -> 3.7-4.0 ms at 6600 strips); flipbook b9e26b775 merged (card shards).
   - soft 97e168b5d: falling water column a crown of jets with bulging bands (outline variation 0.05 -> 0.12 of
     half-width); fog-tint haze removed in d9e01e560 (Group 1 has no fog-tint panel).
+- Round 4 (laptop 16:21 Warsaw): flipbook b9e26b775, fullvol c8fea29c6, ribbon 2216703d1 PASS the frame check. soft
+  97e168b5d FAIL (street 156.9 s / 158.5 s in-smoke veil on/off in one frame). Fix head soft 8ae15e58f (LISTED ready):
+  veil eases each identity over 0.25 s, one veil history for inline and replayed plans, stem dust and merged puffs hand
+  over gradually; unit veil step 0.14-0.4 -> <= 0.038, pixel pops 0.25-0.6 -> <= 0.052. Gap: near-lens blobs during
+  the 0.25 s ease; unit frames-popping 1.4-2.9 % at three strikes in front of the camera. When it passes, all four
+  groups can be composed.
 - Executors: the old container's executors (fullvol, soft3, flipbook, ribbon, jitter2) are gone with it; their
   branches remain. smokelead (holder container, 01.12 07:20 restart) has no executor token, so fix rounds run as its
   own subagents; at most three builds at once (15 GB container).
