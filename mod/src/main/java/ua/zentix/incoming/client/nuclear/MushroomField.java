@@ -49,7 +49,7 @@ public final class MushroomField {
      * Hero volumes of blast clouds ({@code hero.glsl} HERO_ROW): {@link #HERO_ROWS} rows of 16 clouds, then the screen tile
      * lists ({@code fx/layer/HeroTiles}, {@link #HERO_LIST_ROWS} rows).
      */
-    public static final int HERO_ROW = MUSHROOMS + 2, HERO_ROWS = 16, HERO_LIST_ROWS = 36;
+    public static final int HERO_ROW = MUSHROOMS + 2, HERO_ROWS = 32, HERO_LIST_ROWS = 36;
     public static final int ROWS = HERO_ROW + HERO_ROWS + HERO_LIST_ROWS;
     /**
      * Billow edge-displacement amplitude — cap, stem, skirt ({@code MUSH_*_LOBES}), in each part's billow units: cap — smaller

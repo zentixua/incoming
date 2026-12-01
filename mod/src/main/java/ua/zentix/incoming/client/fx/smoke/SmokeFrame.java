@@ -22,9 +22,14 @@ public final class SmokeFrame {
 
     /** Volume passes available in the last frame (scenario log). */
     public static boolean heroOn;
+    /** This frame's volume passes exist ({@link #build}): fullvol draws every source as volume ({@code MatterRows}). */
+    public static boolean volumeOn;
 
     /** This frame's hero row before it goes into the pall frame's table. */
     private static final org.joml.Vector3f HERO_SKY = new org.joml.Vector3f();
+    /** Rows of the volume table: blast clouds first, then matter rows. */
+    private static final int HERO_ROWS_ALL = ua.zentix.incoming.client.nuclear.MushroomField.HERO_ROWS * ua.zentix.incoming.client.nuclear.MushroomField.WIDTH
+            / HeroShape.TEXELS;
     private static final float[] HERO_PROBE = new float[ua.zentix.incoming.client.nuclear.MushroomField.WIDTH * ua.zentix.incoming.client.nuclear.MushroomField.HERO_ROWS * 4];
 
     /** This frame's grid ({@link #build}). */
@@ -37,7 +42,8 @@ public final class SmokeFrame {
      * ({@link SmokeGrid.Source#placed}) draw themselves as quads in same frame.
      */
     public static void build(Vec3 eye, float partial) {
-        SmokeGrid.enable(PallPass.available() && SmokePass.available());
+        volumeOn = PallPass.available() && SmokePass.available();
+        SmokeGrid.enable(volumeOn);
         grid = SmokeGrid.frame(eye.x, eye.y, eye.z, SmokeGrid.seconds(partial));
     }
 
@@ -58,7 +64,11 @@ public final class SmokeFrame {
         double sky = ua.zentix.incoming.client.far.FarView.skyLuminance(level, partial);
         float[] probe = HERO_PROBE;
         heroOn = on;
-        boolean heroes = on && FarBlasts.heroes(eye, forward, partial, sky, probe, 0) > 0;
+        int clouds = on ? FarBlasts.heroes(eye, forward, partial, sky, probe, 0) : 0;
+        // fullvol: every other source's matter in rows after the clouds (MatterRows; the puffs drew it before)
+        int matter = on && ua.zentix.incoming.client.far.MatterRows.on()
+                ? ua.zentix.incoming.client.far.MatterRows.write(eye, probe, 0, FarBlasts.heroesShown(), HERO_ROWS_ALL - FarBlasts.heroesShown()) : 0;
+        boolean heroes = clouds + matter > 0;
         if (!smoke && !heroes) {
             if (pall != null) {
                 pall.smoke = null;
@@ -68,7 +78,7 @@ public final class SmokeFrame {
         }
         PallPass.Frame f = pall != null ? pall : NukePall.lightFrame(level, eye, partial);
         int row = ua.zentix.incoming.client.nuclear.MushroomField.HERO_ROW * ua.zentix.incoming.client.nuclear.MushroomField.WIDTH * 4;
-        f.heroCount = FarBlasts.heroesShown();
+        f.heroCount = FarBlasts.heroesShown() + matter;
         System.arraycopy(probe, 0, f.mushrooms, row, Math.min(probe.length, f.heroCount * HeroShape.TEXELS * 4));
         f.smoke = smoke ? grid : null;
         if (f.heroCount > 0) {

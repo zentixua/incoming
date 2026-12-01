@@ -74,4 +74,25 @@ class HeroTilesTest {
         // the column's tiles over the screen's centre line list the cloud once
         for (int i = 0; i < HeroTiles.TILES_X * HeroTiles.TILES_Y; i++) assertTrue(table[LISTS + i * HeroTiles.LIST + 1] == 0, "tile " + i + " twice");
     }
+
+    @Test
+    void matterRowCapsulesBinApart() {
+        Matrix4f vp = new Matrix4f().perspective((float) Math.toRadians(70), 16 / 9f, 0.05f, 4000f);
+        float[] table = new float[MushroomField.WIDTH * MushroomField.ROWS * 4];
+        // an L-shaped plume 300 m ahead: a capsule rising at the left, one lying along the top to the right
+        int at = BASE;
+        table[at + 28 + 3] = 1;
+        table[at + 40] = -60; table[at + 41] = -30; table[at + 42] = -310; table[at + 43] = 1;
+        table[at + 44] = 120; table[at + 45] = 120; table[at + 46] = -290;
+        table[at + 60] = 30; table[at + 61] = -30; table[at + 62] = -300; table[at + 63] = 90;
+        table[at] = -50; table[at + 1] = 40; table[at + 2] = -300; table[at + 3] = 3; table[at + 4] = 0; table[at + 5] = 60; table[at + 6] = 0; table[at + 7] = 1;
+        table[at + 8] = 40; table[at + 9] = 110; table[at + 10] = -300; table[at + 11] = 3; table[at + 12] = 70; table[at + 13] = 0; table[at + 14] = 0; table[at + 15] = 1;
+        HeroTiles.bin(table, 1, vp);
+        int n = listed(table);
+        // the union box would list the whole rectangle; the two capsules leave its lower right empty
+        float[] one = new float[table.length];
+        cloud(one, 0, -60, -30, -310, 120, 120, -290);
+        HeroTiles.bin(one, 1, vp);
+        assertTrue(n > 0 && n < 0.75 * listed(one), "tiles " + n + " of the union's " + listed(one));
+    }
 }

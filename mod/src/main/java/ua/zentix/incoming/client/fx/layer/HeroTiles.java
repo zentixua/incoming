@@ -24,7 +24,9 @@ public final class HeroTiles {
     }
 
     private static final int MAX = MushroomField.HERO_ROWS * MushroomField.WIDTH / HeroShape.TEXELS;
-    private static final int[] RECT = new int[MAX * 8];
+    /** Rects per row: a cloud's column and low parts (2), a matter row's capsules (5). */
+    private static final int RECTS = 5;
+    private static final int[] RECT = new int[MAX * RECTS * 4];
     /** Squared box distance (float bits, order-preserving for non-negative values) above, slot below. */
     private static final long[] ORDER = new long[MAX];
     private static final int[] FILL = new int[TILES_X * TILES_Y];
@@ -58,18 +60,29 @@ public final class HeroTiles {
             // two boxes: the column (cap and stem) and the low parts (skirt, ground dust), each within the bounds; one box
             // around both projected a raid's 140 m ground discs and 100 m columns into rects of mostly clear air (full lists)
             float cx = table[at + 60], low = table[at + 61], cz = table[at + 62], half = table[at + 63];
-            int r = n * 8;
+            int r = n * RECTS * 4;
+            for (int q = 0; q < RECTS; q++) RECT[r + q * 4] = -1;
             boolean any = false;
             float near = Float.MAX_VALUE;
-            if (half > 0) {
+            if (table[at + 43] > 0.5f) {
+                // a matter row: each capsule's own box (a bent plume's one box listed every tile under its bend)
+                for (int j = 0; j < 5; j++) {
+                    int ta = at + CAPSULE_A[j] * 4, tb = at + CAPSULE_B[j] * 4;
+                    if (!(table[tb + 3] > 0)) continue;
+                    float e = 3 * table[ta + 3], ex = Math.abs(table[tb]) + e, ey = Math.abs(table[tb + 1]) + e, ez = Math.abs(table[tb + 2]) + e;
+                    float d = rect(table[ta] - ex, table[ta + 1] - ey, table[ta + 2] - ez, table[ta] + ex, table[ta + 1] + ey, table[ta + 2] + ez,
+                            viewProjection, r + j * 4);
+                    if (d >= 0) { any = true; near = Math.min(near, d); } else RECT[r + j * 4] = -1;
+                }
+            } else if (half > 0) {
                 float d = rect(Math.max(x0, cx - half), y0, Math.max(z0, cz - half), Math.min(x1, cx + half), y1, Math.min(z1, cz + half),
                         viewProjection, r);
                 if (d >= 0) { any = true; near = d; } else RECT[r] = -1;
             } else RECT[r] = -1;
-            if (low > y0) {
+            if (table[at + 43] <= 0.5f && low > y0) {
                 float d = rect(x0, y0, z0, x1, Math.min(low, y1), z1, viewProjection, r + 4);
                 if (d >= 0) { any = true; near = Math.min(near, d); } else RECT[r + 4] = -1;
-            } else RECT[r + 4] = -1;
+            }
             if (!any) continue;
             ORDER[n] = ((long) Float.floatToIntBits(near) << 32) | n;
             // RECT is by slot n; keep the cloud number with it
@@ -81,8 +94,8 @@ public final class HeroTiles {
         for (int i = 0; i < n; i++) {
             int s = (int) ORDER[i];
             float id = SLOT[s] + 1;
-            for (int b = 0; b < 2; b++) {
-                int r = s * 8 + b * 4;
+            for (int b = 0; b < RECTS; b++) {
+                int r = (s * RECTS + b) * 4;
                 if (RECT[r] < 0) continue;
                 for (int ty = RECT[r + 1]; ty <= RECT[r + 3]; ty++) {
                     for (int tx = RECT[r]; tx <= RECT[r + 2]; tx++) {
@@ -156,6 +169,8 @@ public final class HeroTiles {
     }
 
     private static final int[] SLOT = new int[MAX];
+    /** Matter row capsule texels (MatterRows.CAPSULE_TEXELS): centre and σ, half-axis and peak. */
+    private static final int[] CAPSULE_A = {0, 2, 4, 6, 12}, CAPSULE_B = {1, 3, 5, 8, 13};
 
     private static int tile(float ndc, int tiles) {
         return Math.clamp((int) Math.floor((Math.clamp(ndc, -1f, 1f) * 0.5f + 0.5f) * tiles), 0, tiles - 1);

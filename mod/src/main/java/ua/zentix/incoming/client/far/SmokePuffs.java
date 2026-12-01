@@ -773,14 +773,19 @@ public final class SmokePuffs {
 
     private SmokePuffs() {}
 
+    private static long collectFrame;
+
     /** Clouds whose volume does not draw — into the frame. */
     static void collect(FarView view, FarSprites out) {
         // a frame without smoke inputs still draws the last plan at its own eye
         lastView = view;
         lastOut = out;
         double seconds = SmokeGrid.seconds(view.partial());
+        // fullvol: every source's replayed clumps go to its matter rows, the puffs draw none (MatterRows)
+        boolean matter = MatterRows.on();
+        long frame = ++collectFrame;
         SmokeGrid.quads(seconds, view.camera().x, view.camera().y, view.camera().z,
-                b -> SmokeVisibility.visible(view, b), (s, sampledAt) -> sink(view, out, s, sampledAt));
+                b -> SmokeVisibility.visible(view, b), (s, sampledAt) -> matter ? MatterRows.sink(s, frame) : sink(view, out, s, sampledAt));
     }
 
     /**
@@ -1032,6 +1037,7 @@ public final class SmokePuffs {
      * first.
      */
     static void reset() {
+        MatterRows.reset();
         noVeilGaussians();
         stop();
         for (Draw d : new Draw[]{fill, job}) {
