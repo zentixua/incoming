@@ -1,6 +1,7 @@
 package ua.zentix.incoming.client.far;
 
 import net.minecraft.client.Minecraft;
+import ua.zentix.incoming.client.fx.smoke.HeroShape;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -304,8 +305,7 @@ public final class FarBlasts {
             CAP_W[2] = mix(matterB, dustB, (float) share);
             STEM_W[0] = dustR; STEM_W[1] = dustG; STEM_W[2] = dustB;
             SKIRT_W[0] = matterR; SKIRT_W[1] = matterG; SKIRT_W[2] = matterB;
-            return ua.zentix.incoming.client.fx.smoke.HeroShape.write(model, age, CAP_W, STEM_W, SKIRT_W, seed, true,
-                    ua.zentix.incoming.client.fx.smoke.HeroShape.SKIRT_FINE, out, 0);
+            return HeroShape.write(model, age, CAP_W, STEM_W, SKIRT_W, seed, true, HeroShape.SKIRT_FINE, out, 0);
         }
 
         @Override
@@ -429,7 +429,9 @@ public final class FarBlasts {
                     public void crushed(double bx, double by, double bz, double sh, double sv, double dustKg, double kelvin) {
                         out.hero(true);
                         out.look(crush, crushFrame);
-                        out.blob(x + bx, y + by, z + bz, sh, sv, 0, dustKg, 0, matterR, matterG, matterB, kelvin, 0);
+                        // the skirt's seen share (HeroShape.SKIRT_FINE), as the volume draws it: one drawn matter on every path
+                        // (at the model's whole mass the rows and puffs drew it 20 times denser than the volume)
+                        out.blob(x + bx, y + by, z + bz, sh, sv, 0, dustKg * HeroShape.SKIRT_FINE, 0, matterR, matterG, matterB, kelvin, 0);
                     }
 
                     @Override
@@ -1133,9 +1135,11 @@ public final class FarBlasts {
      * as matter rows of its prepared clumps ({@link MatterRows}).
      */
     public static final int VOL_MAX = 256;
-    private static final int HERO_CAP = VOL_MAX;
+    /** Slots above the cap a fresh strike may take while others fade out (a full raid kept new strikes 0.6–1.2 s as matter rows). */
+    static final int FADE_ROOM = 32;
+    private static final int HERO_CAP = VOL_MAX + FADE_ROOM;
     /** Volume slots in use (client scenarios lower it, 0 draws every cloud as matter rows). */
-    private static int HERO_MAX = HERO_CAP;
+    private static int HERO_MAX = VOL_MAX;
 
     private static int heroProbe;
 
@@ -1148,7 +1152,7 @@ public final class FarBlasts {
 
     /** Client scenarios: volume slot cap (0 draws every cloud as matter rows of its clumps, the A/B baseline). */
     public static void scenarioHeroMax(int max) {
-        HERO_MAX = Math.max(0, Math.min(HERO_CAP, max));
+        HERO_MAX = Math.max(0, Math.min(VOL_MAX, max));
     }
     /** Slot fade in and out, s (a fresh blast takes its slot at once). */
     static final double HERO_FADE = 0.6;
@@ -1160,12 +1164,13 @@ public final class FarBlasts {
 
 
     /**
-     * Hero volumes of this frame into the pall frame's table row ({@code hero.glsl}): young blast clouds by screen size
-     * (R / (d − R/2), ×0.3 behind the camera), at most {@link #HERO_MAX}; a slot fades in and out over {@link #HERO_FADE}
-     * (a strike younger than one fade takes it at once). Their cap, stem and crushed skirt puffs take the opacity the hero
-     * leaves ({@link Event#heroShare}). Returns the count written.
+     * This frame's volume slots, before any source emits (SmokeFrame.build): blast clouds by screen size (R / (d − R/2), ×0.3
+     * behind the camera), at most {@link #HERO_MAX}; a slot fades in and out over {@link #HERO_FADE} (a strike younger than one
+     * fade takes it at once, also into one of {@link #FADE_ROOM} slots above the cap while others fade out). The clumps of a
+     * cloud's parts take the opacity its slot leaves ({@link Event#heroShare}). Chosen after the emission, a fresh strike's
+     * first frame went to the matter rows whole while its volume drew it too: a full-soot capsule over every fireball.
      */
-    public static int heroes(Vec3 eye, Vec3 forward, float partial, double sky, float[] table, int row) {
+    public static void heroSlots(Vec3 eye, Vec3 forward, float partial) {
         long now = System.nanoTime();
         double dt = heroNanos == 0 ? 0 : Math.min(0.25, (now - heroNanos) * 1e-9);
         heroNanos = now;
@@ -1186,7 +1191,7 @@ public final class FarBlasts {
                 if (e.level != level || !e.alive || e.water != null) continue;
                 double t = BlastTime.seconds(BlastTime.ticks(), e.born, partial);
                 if (t < 0 || t >= e.model.life - HERO_FADE) continue;
-                double r = Math.max(ua.zentix.incoming.client.fx.smoke.HeroShape.capRadius(e.model, t), 1);
+                double r = Math.max(HeroShape.capRadius(e.model, t), 1);
                 double dx = e.x + e.model.driftX(t) - eye.x, dy = e.y + e.model.height(t) - eye.y, dz = e.z + e.model.driftZ(t) - eye.z;
                 double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
                 double p = r / Math.max(d - 0.5 * r, 0.5 * r);
@@ -1202,13 +1207,10 @@ public final class FarBlasts {
             for (int i = 0; i < n; i++) best[i].heroWanted = true;
             Arrays.fill(best, null);
         }
-        int count = 0;
-        volSpent = 0;
-        volFrom = now;
-        volPlan(partial);
         for (Event e : EVENTS) {
             if (e.heroWanted && !e.heroSlot) {
-                if (slotted >= HERO_MAX) e.heroWanted = false;
+                double age = BlastTime.seconds(BlastTime.ticks(), e.born, partial);
+                if (slotted >= (age < HERO_FADE ? HERO_CAP : HERO_MAX)) e.heroWanted = false;
                 else {
                     e.heroSlot = true;
                     slotted++;
@@ -1225,11 +1227,29 @@ public final class FarBlasts {
             if (e.hero <= 0 && !e.heroWanted) {
                 e.heroSlot = false;
                 heroLeft++;
-                continue;
             }
+        }
+        heroCandidates = candidates;
+        long spent = System.nanoTime() - now;
+        heroSpentNanos += spent;
+        heroSpentMax = Math.max(heroSpentMax, spent);
+    }
+
+    /**
+     * The slotted clouds' volumes ({@link #heroSlots}) into the pall frame's table row ({@code hero.glsl}). Returns the count
+     * written.
+     */
+    public static int heroes(Vec3 eye, float partial, double sky, float[] table, int row) {
+        long now = System.nanoTime();
+        int count = 0;
+        volSpent = 0;
+        volFrom = now;
+        volPlan(partial);
+        for (Event e : EVENTS) {
+            if (!e.heroSlot || e.hero <= 0) continue;
             if (count >= HERO_CAP) continue;
             double t = BlastTime.seconds(BlastTime.ticks(), e.born, partial);
-            int at = row + count * ua.zentix.incoming.client.fx.smoke.HeroShape.TEXELS * 4;
+            int at = row + count * HeroShape.TEXELS * 4;
             if (!volShape(e, t, table, at)) continue;
             // scenario probe channels: 1 no roll, 2 no billows, 4 no shear, 8 no stem/skirt
             if ((heroProbe & 1) != 0) table[at + 2 * 4 + 2] = 0;
@@ -1252,7 +1272,6 @@ public final class FarBlasts {
             count++;
         }
         heroesShown = count;
-        heroCandidates = candidates;
         long spent = System.nanoTime() - now;
         heroSpentNanos += spent;
         heroSpentMax = Math.max(heroSpentMax, spent);

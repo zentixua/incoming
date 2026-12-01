@@ -26,7 +26,9 @@ paths:
   complete snapshot even when the refresh round is longer at low FPS. Between refreshes a snapshot is replayed moved
   on at each entry's rate from the sample before (matched by identity, `Sink.slot`), no farther ahead than that interval:
   held still, a cloud of a 100-strike round stood for ~6 frames and stepped every 0.1 s (`SmokeJitterTest`).
-  Preserve original source order during replay: puff merging is order-sensitive. Fire and nuclear sources retain their existing paths.
+  Preserve original source order during replay: puff merging is order-sensitive. Nuclear sources (breach streaks, front dust,
+  the flash's smoke) keep their puffs with the volume on (`Source.matterRows` false): hundreds of clumps over kilometres in
+  ten capsules smeared into 300–660 m blobs over clear air (`Review852RoutingTest`).
 - Selection uses distance to the bound centre: broad empty margins must not dominate nearby clouds.
   `GroundDust.support` builds interval bounds from displayed-ring mass moments, monotone lofted fractions and
   entrainment survival; common ring settling cancels. Positive/negative wind sums cover terrain delays.
@@ -69,8 +71,11 @@ paths:
   `VOL_MAX` 256 by screen size): every land blast cloud is drawn for its whole life as four analytic densities
   moment-matched to the very Gaussians `CloudModel.blobs` emits (cap layers, the tapered stem pieces with their soot, the
   crushed skirt, the wave-lifted ground dust), so the volume and its matter rows draw one matter (`HeroShapeTest`:
-  extinction per part, stem foot/top σ and soot share). A slot fades in and out over `HERO_FADE` 0.6 s (a fresh strike takes
-  it at once); while it is not whole the cloud's clumps go to the matter rows at the share the slot leaves (`Sink.hero`).
+  extinction per part, stem foot/top σ and soot share). Slots are chosen before any source emits (`FarBlasts.heroSlots` in
+  `SmokeFrame.build`; chosen after, a fresh strike's first frame went to the matter rows whole as well as to its volume). A
+  slot fades in and out over `HERO_FADE` 0.6 s (a fresh strike takes it at once, also into one of `FADE_ROOM` 32 slots above
+  the cap while others fade out); while it is not whole the cloud's clumps go to the matter rows at the share the slot
+  leaves (`Sink.hero`).
   Light by the open-sky laws, not the pall's: sky light on matter as on open-sky blocks (`PallPass.Frame.heroSky`; the
   pall's sky colour drew it blue by day and black at dusk), fire light with reach 16 r and on-screen cap (`fx_balls.glsl`;
   unclipped, a crater fire 80 m below lit the night cap flat orange). Volumes never enter the near volume: a frame with
@@ -99,11 +104,17 @@ paths:
   135–140 s; past the pool every tile keeps the same most, its nearest) and feed the ray: the tile's clouds front to back, each with its own air, stopping when opaque; steps shared
   per pixel (4 × the rung's ray steps) among the boxes the ray crosses, never the tile's list (a list change stepped whole
   tiles). The crushed skirt
-  at `HeroShape.SKIRT_FINE` of its extinction (calibration to footage, foot τ 0.35–0.55 over a meadow); the wave-lifted ground
+  is drawn at `HeroShape.SKIRT_FINE` of its extinction on every path: the volume (`HeroShape.write`) and the clumps of
+  `FarBlasts.Event.emit` for the matter rows and puffs (calibration to footage, foot τ 0.35–0.55 over a meadow; applied in the
+  volume alone, the rows and puffs drew it 20 times denser, `Review852SkirtPathsTest`); the model keeps the whole mass for its
+  laws and life; the wave-lifted ground
   dust at its law (GroundDust settles it by size bins: at the skirt's share it drew 5 % of the law and differed from its puffs).
   The composite lays the rays' matter in front of a see-through surface (pane, water) when the frame has heroes
   (`PallHeroes` in `fx_pall_composite` `mediumTo`): heroes are marched from the eye, not from the near volume's end, so
-  the near-volume split laid a street's smoke behind every pane, tinted, in near-volume cells. Light from below a hero is
+  the near-volume split laid a street's smoke behind every pane, tinted, in near-volume cells. Their share in front of a
+  surface (pane, water, the nuclear dust wave's entry) is the length of their boxes on the pixel's ray in front of it
+  (`heroBoxesTo`, `hero_list.glsl`), combined with the noiseless field's share: all of it in front laid smoke beyond a pane
+  over the glass and a mushroom inside the dust wave in front of the dust (`Review852FrameOrderTest`). Light from below a hero is
   the sunlit ground shaded along the sun's ray from that ground, never the column through the point (a flat black
   underside over a street camera). A high cap shades the sun and its share of the sky dome on points below it
   (`heroCapAbove`; the light samples reach only 1.2-1.4 cap radii: ground dust under a 200 m cap glowed white).

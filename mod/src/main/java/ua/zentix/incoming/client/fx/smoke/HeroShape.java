@@ -57,7 +57,8 @@ public final class HeroShape {
     /** presentation: billow amplitude in cap radii at erosion 0.55 ({@code hero.glsl} HERO_LOBES). */
     static final double LOBES = 0.32;
     /**
-     * Share of the crushed skirt's dust extinction the volume draws (est., not physical: a calibration to footage pending the
+     * Share of the crushed skirt's dust extinction every path draws (the volume here, the matter rows and puffs through
+     * {@code FarBlasts.Event.emit}; the model keeps the whole mass for its laws) (est., not physical: a calibration to footage pending the
      * skirt's own size bins). The skirt's mass is crushed target fines lofted by the wall jet; the model gives all of it the fine
      * dust's mass extinction ({@code DustModel.K_MIX}), so a Shahed-136 skirt on turf seen side-on at its foot has τ 15 at 2 s,
      * 8.6 at 5 s, 2.2 at 10 s, where the Mk-82 skirt in footage has τ ≈ 0.35–0.55 at +2…+16 s with the same height and width

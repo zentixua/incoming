@@ -4,6 +4,7 @@
 #define PALL_LIGHTMAP_ROW 5
 
 #moj_import <incoming:pall.glsl>
+#moj_import <incoming:hero_list.glsl>
 #moj_import <incoming:mushroom.glsl>
 #moj_import <incoming:smoke.glsl>
 #moj_import <incoming:scene.glsl>
@@ -416,23 +417,29 @@ float mediumDepth(vec3 dir, MediumSpans spans, float start, float end) {
 // to opacity (as upsample does). The mushroom contributes extinction on the same interval. Light and
 // transmittance never exceed the whole ray's (laid): the part in front of the surface is a part of it.
 vec4 mediumTo(float surface, ivec2 full, vec3 dir, float nearEnd, float nearDepth, vec4 nearWorld,
-              vec4 rays, vec4 laid, MediumSpans spans) {
+              vec4 rays, vec4 laid, MediumSpans spans, float world) {
     float axis = max(dot(dir, PallForward), 1e-3), end = surface / axis;
     vec4 beyond = vec4(0.0, 0.0, 0.0, 1.0);
     vec4 near = nearWorld;
     float boundary = min(surface, nearEnd), split = boundary / axis;
     // The opaque surface, wall and pane often end at the same froxel boundary.
     if (PallFroxel.z > 0.0 && boundary != nearDepth) near = froxelNear(Sampler11, PallFroxel, vec2(full) + 0.5, boundary);
-    if (PallHeroes > 0.5) {
-        // hero volumes are marched from the eye (hero.glsl), not from the near volume's end, and none of their fields is in
-        // mediumDepth: the ray's matter counts in front of the surface (clouds stand outside; no smoke behind a window pane
-        // or under water). Cut at the near volume's end, a raid's smoke in front of every pane and pool was laid behind it:
-        // tinted by the glass, in near-volume cells along the panes (street view)
-        beyond = rays;
-    } else if (surface > nearEnd && 1.0 - rays.a > 0.0) {
+    // the rays' share in front of the surface: the noiseless field's (pall, mushrooms, smoke grid), and the conventional
+    // volumes' (hero.glsl, marched from the eye, not in mediumDepth) by the length of their boxes on this ray in front of it.
+    // All of the volumes' matter counted in front laid smoke beyond a pane over the glass and, with any volume in the frame,
+    // a mushroom inside the nuclear dust wave in front of the dust (its "spires"); cut at the near volume's end, a raid's
+    // smoke in front of every pane was laid behind it (street view).
+    float share = 0.0;
+    if (surface > nearEnd && 1.0 - rays.a > 0.0) {
         float tau = max(exp(-mediumDepth(dir, spans, split, end)), rays.a);
-        beyond = vec4(rays.rgb * clamp((1.0 - tau) / max(1.0 - rays.a, 1e-4), 0.0, 1.0), tau);
+        share = clamp((1.0 - tau) / max(1.0 - rays.a, 1e-4), 0.0, 1.0);
     }
+    if (PallHeroes > 0.5 && 1.0 - rays.a > 0.0) {
+        vec2 size = vec2(textureSize(Sampler1, 0));
+        vec2 boxes = heroBoxesTo(Sampler7, dir, (vec2(full) + 0.5) / size * 2.0 - 1.0, end, world, int(PallHeroes + 0.5));
+        if (boxes.y > 0.0) share = 1.0 - (1.0 - share) * (1.0 - boxes.x / boxes.y);
+    }
+    if (share > 0.0) beyond = vec4(rays.rgb * share, 1.0 - share * (1.0 - rays.a));
     vec4 front = beyond;
     if (PallFroxel.z > 0.0) front = froxelOver(near, beyond);
     return vec4(min(front.rgb, max(laid.rgb, vec3(0.0))), max(front.a, laid.a));
@@ -601,7 +608,7 @@ void main() {
             if (!aroundEye && (air.a < 1.0 || any(greaterThan(air.rgb, vec3(0.0))))) {
                 spans = mediumSpans(dir0);
                 haveSpans = true;
-                entry = mediumTo(wall.depth.x, full, dir0, nearEnd, nearDepth, nearWorld, rays, air, spans);
+                entry = mediumTo(wall.depth.x, full, dir0, nearEnd, nearDepth, nearWorld, rays, air, spans, depth / axis);
                 beforeWall = (diag & 1) != 0 ? entry : wallForeground(entry, air, dir0, wall.depth.xy / axis, wall.light.a, spans, wall, axis);
             }
             pall = insertWall(air, beforeWall, wall.light);
@@ -687,7 +694,7 @@ void main() {
         float surface = pallScene(texelFetch(Sampler1, full, 0).g);
         if (seeBehind(depth, surface)) {
             if (!haveSpans) spans = mediumSpans(dir0);
-            vec4 front = mediumTo(surface, full, dir0, nearEnd, nearDepth, nearWorld, rays, wall.light.a < 1.0 ? air : laid, spans);
+            vec4 front = mediumTo(surface, full, dir0, nearEnd, nearDepth, nearWorld, rays, wall.light.a < 1.0 ? air : laid, spans, depth / axis);
             if (wall.light.a < 1.0) {
                 vec4 nearWall = wallTo(wall, surface);
                 vec4 before = beforeWall;

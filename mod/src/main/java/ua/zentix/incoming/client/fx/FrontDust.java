@@ -29,6 +29,12 @@ import java.util.List;
  * Unlike integer-tick particle delays, the source checks fractional-tick arrival: the ring does not appear all at once.
  */
 final class FrontDust implements SmokeGrid.Source {
+    /** Front dust stays puffs ({@link SmokeGrid.Source#matterRows}). */
+    @Override
+    public boolean matterRows() {
+        return false;
+    }
+
     /**
      * Detachment patch: position, blast distance, front arrival and positive phase, grown billow horizontal σ,
      * area, detachment contrast, wind and stability; {@code until} — blast age after which its billow is invisible.

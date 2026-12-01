@@ -313,7 +313,8 @@ public final class SmokePreparation {
                 if (ahead > 0 && interval > 0) {
                     System.arraycopy(data, b, moved, 0, WIDTH);
                     boolean segment = data[b] == 0;
-                    moved[2] = at(b + 2, ahead);
+                    // the atlas frame moves on too, never past the sheet's last frame (nor below the first)
+                    moved[2] = Math.clamp(at(b + 2, ahead), 0, Math.max(data[b + 2], ua.zentix.incoming.client.fx.layer.FxAtlas.PUFF6_FRAMES - 1));
                     for (int f : segment ? SEGMENT_MOVES : TUBE_MOVES) moved[3 + f] = at(i + f, ahead);
                     for (int f : segment ? SEGMENT_WIDTHS : TUBE_WIDTHS) moved[3 + f] = Math.max(moved[3 + f], 0.5 * data[i + f]);
                     for (int f : segment ? SEGMENT_MASSES : TUBE_MASSES) moved[3 + f] = Math.max(moved[3 + f], 0);

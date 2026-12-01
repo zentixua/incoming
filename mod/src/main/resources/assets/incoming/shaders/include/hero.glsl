@@ -3,16 +3,8 @@
 // smoke (smokeStep). Data: mushroom table (Sampler7) row HERO_ROW, HERO_TEXELS texels per hero (layout in HeroShape),
 // eye-relative positions. Included by fx_pall.glsl only in the general ray (PALL_HERO).
 
-const int HERO_ROW = 6;
-const int HERO_TEXELS = 16;
-// clouds per table row (MushroomField.WIDTH / HERO_TEXELS) and the screen tile lists after the cloud rows (HeroTiles):
-// HERO_TILES_X × HERO_TILES_Y tiles over the frame, a header texel each (first entry, count), then from texel HERO_POOL the
-// pool of cloud numbers + 1, four per texel, each tile's nearest first
-const int HERO_PER_ROW = 16;
-const int HERO_LIST_ROW = HERO_ROW + 32;
-const int HERO_TILES_X = 32;
-const int HERO_TILES_Y = 18;
-const int HERO_POOL = 768;
+#moj_import <incoming:hero_list.glsl>
+
 // list entries whose boxes the step share counts (the share is at its floor long before: budget / 3 crossings)
 const int HERO_SHARE_SCAN = 64;
 // march: at most this many samples per hero along a ray; base step = interval / HERO_SPAN
@@ -510,7 +502,7 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
     int scan = min(count, HERO_SHARE_SCAN);
     for (int j = 0; j < scan; j++) {
         int e = HERO_POOL * 4 + first + j;
-        int k = int(texelFetch(Sampler7, ivec2((e / 4) % 256, HERO_LIST_ROW + e / 1024), 0)[e % 4] + 0.5) - 1;
+        int k = heroListEntry(Sampler7, e);
         if (k < 0 || k >= n) continue;
         ivec2 at = ivec2((k % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + k / HERO_PER_ROW);
         vec2 sp = pallBox(dir, texelFetch(Sampler7, at + ivec2(10, 0), 0).xyz, texelFetch(Sampler7, at + ivec2(11, 0), 0).xyz);
@@ -519,7 +511,7 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
     for (int j = 0; j < count; j++) {
         if (gHeroTr < 0.01) return;
         int e = HERO_POOL * 4 + first + j;
-        int k = int(texelFetch(Sampler7, ivec2((e / 4) % 256, HERO_LIST_ROW + e / 1024), 0)[e % 4] + 0.5) - 1;
+        int k = heroListEntry(Sampler7, e);
         if (k < 0 || k >= n) continue;
         // the box before the rest of the cloud (a raid tile lists a few hundred; a ray crosses some)
         ivec2 at = ivec2((k % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + k / HERO_PER_ROW);

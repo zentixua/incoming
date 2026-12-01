@@ -781,11 +781,11 @@ public final class SmokePuffs {
         lastView = view;
         lastOut = out;
         double seconds = SmokeGrid.seconds(view.partial());
-        // every source's replayed clumps go to its matter rows, the puffs draw none (MatterRows)
+        // a conventional source's replayed clumps go to its matter rows (MatterRows); the nuclear sources keep their puffs
         boolean matter = MatterRows.on();
         long frame = ++collectFrame;
         SmokeGrid.quads(seconds, view.camera().x, view.camera().y, view.camera().z,
-                b -> SmokeVisibility.visible(view, b), (s, sampledAt) -> matter ? MatterRows.sink(s, frame) : sink(view, out, s, sampledAt));
+                b -> SmokeVisibility.visible(view, b), (s, sampledAt) -> matter && s.matterRows() ? MatterRows.sink(s, frame) : sink(view, out, s, sampledAt));
     }
 
     /**

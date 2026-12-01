@@ -1,0 +1,44 @@
+// Volume table layout shared (needs pall.glsl's pallBox) by the volume ray (hero.glsl) and the pall composite (fx_pall_composite: the volumes' share in
+// front of a see-through surface): mushroom table (Sampler7) row HERO_ROW, HERO_TEXELS texels per cloud or matter row.
+
+const int HERO_ROW = 6;
+const int HERO_TEXELS = 16;
+// clouds per table row (MushroomField.WIDTH / HERO_TEXELS) and the screen tile lists after the cloud rows (HeroTiles):
+// HERO_TILES_X × HERO_TILES_Y tiles over the frame, a header texel each (first entry, count), then from texel HERO_POOL the
+// pool of cloud numbers + 1, four per texel, each tile's nearest first
+const int HERO_PER_ROW = 16;
+const int HERO_LIST_ROW = HERO_ROW + 32;
+const int HERO_TILES_X = 32;
+const int HERO_TILES_Y = 18;
+const int HERO_POOL = 768;
+
+// the cloud or matter row number at pool entry e of the tile lists (−1: none)
+int heroListEntry(sampler2D table, int e) {
+    vec4 v = texelFetch(table, ivec2((e / 4) % 256, HERO_LIST_ROW + e / 1024), 0);
+    // the component by a mask: a vector indexed at run time goes through scratch memory on AMD's compiler
+    return int(dot(v, vec4(equal(ivec4(e % 4), ivec4(0, 1, 2, 3)))) + 0.5) - 1;
+}
+
+// the volumes' boxes on this pixel's ray (tile of ndc, the first HERO_LIST_SCAN entries, n rows): summed length in front of
+// distance end and in all up to the world at distance world (x, y); the composite splits the volumes' matter at a
+// see-through surface by it (their densities are not in its noiseless field)
+const int HERO_LIST_SCAN = 64;
+vec2 heroBoxesTo(sampler2D table, vec3 dir, vec2 ndc, float end, float world, int n) {
+    vec2 sum = vec2(0.0);
+    if (n <= 0) return sum;
+    ivec2 tile = clamp(ivec2(floor((ndc * 0.5 + 0.5) * vec2(HERO_TILES_X, HERO_TILES_Y))), ivec2(0), ivec2(HERO_TILES_X - 1, HERO_TILES_Y - 1));
+    int tileAt = tile.y * HERO_TILES_X + tile.x;
+    vec4 head = texelFetch(table, ivec2(tileAt % 256, HERO_LIST_ROW + tileAt / 256), 0);
+    int first = int(head.x + 0.5), count = min(int(head.y + 0.5), HERO_LIST_SCAN);
+    for (int j = 0; j < count; j++) {
+        int k = heroListEntry(table, HERO_POOL * 4 + first + j);
+        if (k < 0 || k >= n) continue;
+        ivec2 at = ivec2((k % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + k / HERO_PER_ROW);
+        vec3 lo = texelFetch(table, at + ivec2(10, 0), 0).xyz, hi = texelFetch(table, at + ivec2(11, 0), 0).xyz;
+        vec2 sp = pallBox(dir, lo, hi);
+        float a = sp.x, b = min(sp.y, world);
+        if (b <= a) continue;
+        sum += vec2(max(min(b, end) - a, 0.0), b - a);
+    }
+    return sum;
+}

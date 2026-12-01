@@ -102,6 +102,13 @@ public final class SmokeGrid {
         default boolean budgeted() { return false; }
 
         /**
+         * Drawn by the volume as matter rows while the volume is on ({@code MatterRows}); false keeps the source's puffs: the
+         * nuclear sources (breach streaks, front dust, the flash's smoke) are hundreds of small clumps over kilometres, which
+         * ten capsules in emission order smeared into 300–660 m blobs over clear air.
+         */
+        default boolean matterRows() { return true; }
+
+        /**
          * Source at scale grid volume resolves (cloud hundreds of meters or more): only these enter grid.
          * Conventional weapon clouds do not: effects-layer quads render them ({@link #quads}).
          */
