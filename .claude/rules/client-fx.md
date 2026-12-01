@@ -1002,8 +1002,21 @@ paths:
   at 8, the edge/inside views of 40 strikes already lost dark spreading clouds and plumes to smooth veil haze).
   Above that floor, first conceal occluded matter in world directions (`Draw.conceal`), then merge overlapping
   clumps and places from different sources with the same moment-preserving law at successive levels
-  (`Draw.mergeLevel`: world cells at 0.5/1/2 of the puff's edge by octaves of the edge — not of the screen: turning the
-  gaze does not disturb the merge; puffs of different looks (`SmokeGrid.Look`: smoke, the ejecta curtain, crushing dust,
+  (`Draw.mergeLevel`: world cells at 0.5/1/2 of the puff's edge by octaves of the edge, in the world, not on screen;
+  the plan's merges are its history (`linksWere`, carried between the alternating `Draw`s): a member stays with last
+  plan's puff while within `HOLD`·2^level of its edge, a puff that held members at this level or above, or was a member
+  above, holds its cell and is not taken (`established`), the rest fill cells in identity order, and a merged puff keeps
+  its first puff's look (`absorbKept`). No membership change is instant: a member joins, leaves or switches by a weight
+  over `BLEND` (0.75 s; matter share `moved`, cubic, so the member's own remainder is invisible at the handoff), both
+  drawn, moment-preserving; a level entering blends in, and a level no longer needed lets its members go over the same
+  time (`mergeLevel(…, releasing)`), never at once. `fit` runs every frame (under 0.85 of the budget every target is 0)
+  and its shares move the same way by identity (`settleFit`: steady quads first, leaving ones while room remains,
+  entering ones wait), so the budget holds. Per-place arrays grow together (`growPlaces`: the merge's scratch place grew
+  two alone, AIOOBE 2048 on the rig). Without the history, drifting and growing puffs crossed cell edges and size octaves and the heavier
+  member's look took over: a mature 150-strike raid re-laid ~3 merged puffs a frame (`MatureRaidJitterTest`); grouping
+  by reach between puffs instead regrouped whenever a turn of the view added or removed a puff (`SmokeSteadinessProbe`
+  YAW); a share of membership fading at cell edges redrew split puffs every frame;
+  puffs of different looks (`SmokeGrid.Look`: smoke, the ejecta curtain, crushing dust,
   the burst cloud) and spray with smoke do not merge, spray stays round; places of one tube do not merge at any level —
   for a group of merged places all its tubes stay in it (`SmokePuffs.TubeGroups`, lives between levels: the group's
   holder remembered one tube, and the groups A+B and B+A of the next level merged), a cell holds up to `SLOTS` groups;
@@ -1027,14 +1040,18 @@ paths:
   level holds while the floor below it does not fall under 0.8 of the budget (`HYSTERESIS`), and also when the floor is
   just under the budget: otherwise at the budget's border the merge ran across frames, and the clumps flickered
   (`SmokeRaidTest.mergeLevelHoldsAtTheBudgetBorder`). Then the clumps take fewer puffs (the share `s` — by division by
-  estimate), and the plan checks it by what real quads will fill (`Draw.drawnFill`: ⌈clumps⌉ quads — the last with a
-  share of alpha fills its whole area, — size 0.8–1.2 and a shift by grain; at a tube's place and a single puff with its
+  estimate), and the plan checks it by what real quads will fill (`Draw.drawnFill`: ⌈clumps⌉ quads — the last at its
+  newest-puff size fills its whole area, — size 0.8–1.2 and a shift by grain; at a tube's place and a single puff with its
   own size; for a lying one — by the projection of the quad's four vertices onto the horizontal, `polygonFill`: at the
   depth of the middle the dust layer 40 m below the eye and 5 m high came out at 15.4 screens against 36.7,
   `lyingDustIsMeasuredByItsCorners`);
-  Above budget, reduce the share. Measure the previous share's actual fill once per flush and reuse it for both
-  hysteresis decisions. Keep the previous frame's share while its actual fill fits; detail grows only
-  with 20% headroom, which is also retained after overflow (hysteresis). The old plan used fractional clump counts
+  The share moves (`Draw.pickShare`): toward a fill between 0.8 and 0.9 (`SHARE_AIM`) of the budget by at most one
+  cluster child per `BLEND`; only a share whose real quads overrun the budget drops at once, to the largest that fits; it
+  holds while smoke time stands. A cluster's newest puff grows with its fraction of a puff: √ in area, √ in opacity
+  (`newestSize`, `newestOpacity`), so fill and look are continuous in the share. Re-picked by bisection, and with the
+  newest puff full-size from its first trace (fill 9.4 → 12 screens as the share left 0), the share jumped and every
+  cluster's puffs came or went on one frame (rig, budget on: 6.3 % pop frames, 1.4 % with the share at 1;
+  `MatureRaidJitterTest.shareFollowsTheFillWithoutJumps`: 53 pops on 9 frames against 7 on 7 without a budget, now 7). The old plan used fractional clump counts
   and mean size: 12 overlapping Gaussians planned as 8 screens actually filled 11.3. Now drawn fill never exceeds
   the plan (`SmokeRaidTest.drawnFillNeverExceedsThePlan`). A 16-strike raid fits unchanged (`SmokeFillTest`).
   The 100-strike ground fixture (70 fuel plumes, ground ejecta curtain and crushed stone dust) originally had floors
@@ -1211,7 +1228,7 @@ paths:
   only (`FxLayer.daySun`); pair integrals between puffs are not used (`CloudSunTest`).
 - A puff's look (offsets, size, frame, mirror) hashes its source seed and number: groups whose count changes number
   members by `SmokeGrid.Sink.slot` (`*SLOT*`); in emission order a young Shahed-136 renumbered ~20 times in 4 s.
-  Segment rows end in a fractional puff. Still discrete: `MERGE`, `mergeLevel` cells (`SmokeJitterTest`).
+  Segment rows end in a fractional puff. Still discrete: `MERGE`, `mergeLevel` cells for new merges (`SmokeJitterTest`).
 - Settled smoke (`SmokePuffs.settled`, presentation): share 0→1 from 0.3 of `CloudModel.topSeconds` to the top, in
   the vertex `Look` byte; `fx.fsh` reads `SIX_BLUR` coarser copies (never finer than copy `SIX_BLUR`), clusters drop `SETTLED_CLUSTER` of extra puffs.
   Fire, launch clouds, trails: 0. A/B: scenario `smoke-war`.
