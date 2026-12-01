@@ -5,8 +5,8 @@ groups it is in. `ready` = film now; `wait` = not yet (keep any older takes of i
 | variant | branch | sha | state | groups |
 |---|---|---|---|---|
 | flipbook | claude/project-thread-skwxs5-flipbook | b9e26b775 | ready | 1 2 3 4 |
-| ribbon | claude/project-thread-skwxs5-ribbon | e2d8d55e4 | wait | 4 |
-| soft | claude/project-thread-skwxs5-soft | d9e01e560 | wait | 1 2 3 4 |
+| ribbon | claude/project-thread-skwxs5-ribbon | 2216703d1 | ready | 4 |
+| soft | claude/project-thread-skwxs5-soft | 97e168b5d | ready | 1 2 3 4 |
 | fullvol | claude/project-thread-skwxs5-fullvol | c8fea29c6 | ready | 1 2 3 |
 
 ## Groups (each clip: the three variants listed, in this panel order)
@@ -24,6 +24,7 @@ groups it is in. `ready` = film now; `wait` = not yet (keep any older takes of i
   veil when the camera is inside smoke.
 - fullvol c8fea29c6: water strike capsules follow the matter smoothly (street 99.77 s haze clear), wave-lifted ground
   dust at its law (was 5 %); first raid clouds late = rig timing (first fireball at 48 s in that take), not fullvol.
-- ribbon: waits for the merge of flipbook b9e26b775 (its own fixes are in 036104ef9: ribbons fade under the flipbook
-  budget instead of vanishing; cheaper ribbons for the fps).
-- soft d9e01e560: waits; the falling water column is still a box (fix in progress).
+- ribbon 2216703d1: flipbook b9e26b775 merged; ribbons fade under the flipbook budget instead of vanishing (street
+  74.93 s), wide noisy strips at half resolution and cheaper noise (fps 47 vs 71).
+- soft 97e168b5d: the falling water column is a crown of jets of different heights with bands that bulge and recede
+  (was a flat-topped box); check close-water 12-16 s for visible band steps.

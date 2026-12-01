@@ -4,19 +4,18 @@ Heads to film go to the rig branch file tools/missions/smoke-heads.md (the lapto
 - twitch-free budget base (jitter2): READY, head 9acc152b0 (branch -puffs). AIOOBE fixed (growPlaces), share/merge/fit
   change over 0.75 s; unit probe 7 pops on 7 frames (= no budget) vs 53 on 9 at 00b346d0b. Rig gate runs on soft's takes.
   Puff techniques (soft) merge this head.
-- flipbook groups 1-4: head 6ca5e7a56 (fix round for the laptop review of bae33cb0e: water column foot from the water
-  surface and size blends (close-water pops), soft layer/column cards, edge-on fades, one shared joint per strip; build
-  green, shaders link, FlipbookGeometryTest). LISTED ready. Gaps: no eye-in-smoke veil, cost at 150 unmeasured.
-  Old cards thin by their law (no shared haze).
-- ribbon group 4: head e2d8d55e4 (flipbook 6ca5e7a56 merged; build green, 2524 tests, shaders link). LISTED ready.
-- soft groups 1-4: laptop film of a49f60422 FAILED the frame check (street 84 s veil jump, close-water mist jump and
-  white disc, street flat beige fog). Fix head d9e01e560: water mist keeps frames/slots (unit pops 52.9 % -> 0.0 %,
-  27.1 % -> 0.7 %), mist optical depth 3.2-4.0 -> 0.32-0.40, fog-tint haze REMOVED (vanilla fog is one distance rule,
-  cannot show smoke along the view; old clouds stay puffs). LISTED ready. Group 1 haze comparison is therefore fullvol
-  haze field vs puffs/flipbook, no fog-tint panel.
-- fullvol groups 1-3 + haze field: head d206e5e41: fire plumes carry their law's matter (downwind 6-27 % -> 100 %;
-  even sampling, full soot k), screen tiles share one pool (raid peak dropped 34,000 entries -> 0). LISTED ready. Gaps:
-  AMD scratch over budget (fx_pall 316 vs 212 dwords, already over before), stems draw ~50 % of their matter.
+- Round 3 (laptop frame check of 6ca5e7a56 / d206e5e41 / e2d8d55e4 / d9e01e560: all gate PASS, all frame check FAIL;
+  rig media/smoke-*-<sha>/README.md). New heads, all LISTED ready in smoke-heads.md (unit-tested, not yet re-filmed):
+  - flipbook b9e26b775: debris-trail strips soft across with round free ends (planks, dark quad), column/ejecta cards
+    fade at quad edges (ENV_PLUME), dust side card at the layer's opacity (beige walls), mist lies flat seen from above
+    (dark disc). Gap: no eye-in-smoke veil.
+  - fullvol c8fea29c6: water capsules follow matter smoothly (street 99.77 s clear; unit 0.61 -> 0.27 transmittance
+    step), wave-lifted ground dust at its law (was 5 %). Late first clouds = rig timing. Gaps: other one-frame drop
+    paths (128 nearest sources, heroesLost reset), AMD scratch over budget, stems ~50 % matter.
+  - ribbon 2216703d1: ribbons fade under the flipbook budget (street 74.93 s vanish), wide noisy strips half-res and
+    cheaper noise (CPU 7.5-9.7 -> 3.7-4.0 ms at 6600 strips); flipbook b9e26b775 merged (card shards).
+  - soft 97e168b5d: falling water column a crown of jets with bulging bands (outline variation 0.05 -> 0.12 of
+    half-width); fog-tint haze removed in d9e01e560 (Group 1 has no fog-tint panel).
 - Executors: the old container's executors (fullvol, soft3, flipbook, ribbon, jitter2) are gone with it; their
   branches remain. smokelead (holder container, 01.12 07:20 restart) has no executor token, so fix rounds run as its
   own subagents; at most three builds at once (15 GB container).
