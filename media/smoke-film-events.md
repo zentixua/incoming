@@ -10,3 +10,7 @@
 - 2026-12-01T11:45:16+01:00 No group can be composed: every listed head failed the frame check. Waiting for new heads (owner: smokelead).
 - 2026-12-01T11:45:27+01:00 filming soft d9e01e560 (raid + 3 close-ups)
 - 2026-12-01T12:26:50+01:00 soft d9e01e560: gate pass (0.0 % / 0.0), frame check FAIL on one defect: close-water 13.7-14.3 s the falling spray column is a flat-topped straight-sided box. Earlier soft defects fixed (no veil drop, no mist twitch or disc, no beige fog). fps raid 67.8 / 12.9. media/smoke-soft-d9e01e560/README.md
+- 2026-12-01T13:47:20+01:00 filming flipbook b9e26b775 (raid + 3 close-ups), fullvol c8fea29c6 (raid, close-land, close-launch)
+- 2026-12-01T15:06:12+01:00 flipbook b9e26b775: gate pass (0.42 % / 0.0), frame check PASS (card edges, dust walls and water disc fixed). fps raid 236.5 / 19.1 (p50 jumped 3x from 6ca5e7a56 under the same options: laptop state during the take, not the variant; 1 % low steadier). media/smoke-flipbook-b9e26b775/README.md
+- 2026-12-01T15:06:12+01:00 fullvol c8fea29c6: gate pass (0.14 % / 0.0), frame check PASS (no near haze jump, ground dust visible). fps raid 127.8 / 12.4. media/smoke-fullvol-c8fea29c6/README.md
+- 2026-12-01T15:06:12+01:00 No group composable yet: G1-G3 need soft (wait, box water column), G4 needs ribbon and soft (wait).
