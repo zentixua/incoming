@@ -1,6 +1,12 @@
 package ua.zentix.incoming.client.far;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.layer.FxAtlas;
@@ -41,5 +47,63 @@ class FlipbookTubesTest {
             last = w;
         }
         assertTrue(FlipbookTubes.weight(0.3, 0.5) == 0 && FlipbookTubes.weight(0.7, 0.5) == 1);
+    }
+
+    @Test
+    void piecesMeetAtTheirJoint() {
+        FarView view = SmokeFillTest.view(new Vec3(0, 100, 0), new Vector3f(0, 0, 1));
+        List<double[]> strips = new ArrayList<>();
+        SmokePuffs.Out out = new SmokePuffs.Out() {
+            @Override
+            public void puff6(double dx, double dy, double dz, double halfA, double halfB, FxAtlas.Sprite sprite, float mix, float shade, float r,
+                              float g, float b, float a) {}
+
+            @Override
+            public void puff6Flat(double dx, double dy, double dz, double halfA, double halfB, double soft, double angle, FxAtlas.Sprite sprite,
+                                  float mix, float shade, float r, float g, float b, float a) {}
+
+            @Override
+            public void veil(SmokePuffs.Veil veil, int light) {}
+
+            @Override
+            public boolean ribbon(double ax, double ay, double az, double halfA, float alphaA, int lightA, double bx, double by, double bz,
+                                  double halfB, float alphaB, int lightB, float r, float g, float b, float[] joint) {
+                return false;
+            }
+
+            @Override
+            public void strip(double ax, double ay, double az, double halfA, double bx, double by, double bz, double halfB, float va, float vb,
+                              FxAtlas.Sprite sprite, float mix, float shade, float r, float g, float b, float alphaA, float alphaB, float sun, float blur,
+                              double soft) {
+                strips.add(new double[]{ax, ay, az, halfA, bx, by, bz, halfB, va, vb, alphaA, alphaB, mix, sprite.v0()});
+            }
+        };
+        for (boolean flowing : new boolean[]{false, true}) {
+            strips.clear();
+            FlipbookTubes.begin(view, 12.34);
+            FlipbookTubes.flowing = flowing;
+            FlipbookTubes.source = 99;
+            // a fire plume rising downwind ahead of the eye: a → b → c, widening and thinning
+            FarFlightView.Tube a = new FarFlightView.Tube().set(0, -20, 80, 2, 3, 3, 1.5, 0.6f, 0);
+            FarFlightView.Tube b = new FarFlightView.Tube().set(4, -5, 82, 3, 3, 4, 2, 0.5f, 0);
+            FarFlightView.Tube c = new FarFlightView.Tube().set(9, 12, 85, 4.5, 2.5, 5, 2.5, 0.35f, 0);
+            assertTrue(FlipbookTubes.piece(view, out, a, b, 0.3f, 0.3f, 0.3f, 1, 7));
+            assertTrue(FlipbookTubes.piece(view, out, b, c, 0.3f, 0.3f, 0.3f, 1, 7));
+            FlipbookTubes.flowing = false;
+            FlipbookTubes.flush();
+            // the strip that ends at b and the one that starts at b: same place, width, opacity, frame; the texture continues
+            double[] end = null, start = null;
+            for (double[] q : strips) {
+                if (Math.abs(q[4] - 4) < 1e-9 && Math.abs(q[5] + 5) < 1e-9) end = q;
+                if (Math.abs(q[0] - 4) < 1e-9 && Math.abs(q[1] + 5) < 1e-9) start = q;
+            }
+            assertTrue(end != null && start != null, "joint strips " + strips.size());
+            assertEquals(end[7], start[3], 1e-9, "half-width");
+            assertEquals(end[11], start[10], 1e-6, "opacity");
+            assertEquals(end[12], start[12], 1e-9, "frame mix");
+            assertEquals(end[13], start[13], 1e-9, "frame");
+            double ve = end[9] % 1, vs = start[8] % 1;
+            assertTrue(Math.abs(ve - vs) < 1e-6 || Math.abs(Math.abs(ve - vs) - 1) < 1e-6, "v " + end[9] + " / " + start[8]);
+        }
     }
 }

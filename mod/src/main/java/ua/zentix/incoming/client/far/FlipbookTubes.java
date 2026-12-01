@@ -3,7 +3,7 @@ package ua.zentix.incoming.client.far;
 import ua.zentix.incoming.client.fx.layer.FxAtlas;
 
 /**
- * Smoke tubes in the flipbook technique (strike-smoke review, groups 3 and 4: fire smoke columns, projectile trails, smoke
+ * Smoke tubes in the flipbook technique, and the frame budget of all flipbook smoke ({@link #flush}), (strike-smoke review, groups 3 and 4: fire smoke columns, projectile trails, smoke
  * trails of burning debris): every tube piece is one camera-facing strip of a baked six-way smoke column section
  * ({@link FxAtlas#strip}: periodic along its length, one period a piece), at every width and distance, instead of puffs near
  * and a flat ribbon far. The tube laws are unchanged: where (the piece's ends), how wide (σ and the visible edge of its
@@ -100,13 +100,17 @@ public final class FlipbookTubes {
     // ---------------------------------------------------------------- frame budget
 
     /**
-     * Screens of fill the frame's strips may take (est.: puffs had 16 for all smoke; a strip is one layer, its transparent
-     * sides discarded). Over it, whole tubes fade by their rank ({@link #flush}), never single quads: a tube fades as one.
+     * Screens of fill the frame's flipbook smoke may take, strips and cards together: the puff renderer's {@code
+     * SmokePuffs.FILL_BUDGET} (about 4.8 ms on the RTX 4060 at 2560×1600). Over it, whole tubes and clouds fade by their rank
+     * ({@link #flush}), never single quads: a tube or a cloud fades as one.
      */
-    static final double BUDGET = 6;
+    static final double BUDGET = SmokePuffs.FILL_BUDGET;
     /** Time constant of the budget's threshold, s: a tube crossing it fades over about this long. */
     static final double SETTLE = 0.5;
-    private static final int Q = 17;
+    private static final int Q = 18;
+    private static int[] kinds = new int[1024];
+    /** Held kinds: a strip, a card facing the eye, a lying card. */
+    private static final int STRIP = 0, CARD = 1, FLAT = 2;
     private static double[] held = new double[Q * 1024], fills = new double[1024];
     private static FxAtlas.Sprite[] sprites = new FxAtlas.Sprite[1024];
     private static int[] groupOf = new int[1024];
@@ -128,18 +132,32 @@ public final class FlipbookTubes {
 
     private static void hold(SmokePuffs.Out out, double ax, double ay, double az, double ha, double bx, double by, double bz, double hb, float va,
                              float vb, FxAtlas.Sprite sprite, float mix, float shade, float r, float g, float bl, float aa, float ab) {
+        int o = slot(out, STRIP, sprite);
+        double[] h = held;
+        h[o] = ax; h[o + 1] = ay; h[o + 2] = az; h[o + 3] = ha; h[o + 4] = bx; h[o + 5] = by; h[o + 6] = bz; h[o + 7] = hb;
+        h[o + 8] = va; h[o + 9] = vb; h[o + 10] = mix; h[o + 11] = shade; h[o + 12] = r; h[o + 13] = g; h[o + 14] = bl; h[o + 15] = aa; h[o + 16] = ab;
+        double fill = heldView == null ? 0 : fillOf(heldView, ax, ay, az, ha, bx, by, bz, hb);
+        double d = Math.sqrt(0.25 * ((ax + bx) * (ax + bx) + (ay + by) * (ay + by) + (az + bz) * (az + bz)));
+        group(key, fill, Math.max(aa, ab), d);
+    }
+
+    /** Next held entry of this kind: its offset in {@link #held}. */
+    private static int slot(SmokePuffs.Out out, int kind, FxAtlas.Sprite sprite) {
         if (count == sprites.length) {
             held = java.util.Arrays.copyOf(held, 2 * Q * count);
             fills = java.util.Arrays.copyOf(fills, 2 * count);
             sprites = java.util.Arrays.copyOf(sprites, 2 * count);
             groupOf = java.util.Arrays.copyOf(groupOf, 2 * count);
+            kinds = java.util.Arrays.copyOf(kinds, 2 * count);
         }
         heldOut = out;
-        int o = Q * count;
-        double[] h = held;
-        h[o] = ax; h[o + 1] = ay; h[o + 2] = az; h[o + 3] = ha; h[o + 4] = bx; h[o + 5] = by; h[o + 6] = bz; h[o + 7] = hb;
-        h[o + 8] = va; h[o + 9] = vb; h[o + 10] = mix; h[o + 11] = shade; h[o + 12] = r; h[o + 13] = g; h[o + 14] = bl; h[o + 15] = aa; h[o + 16] = ab;
         sprites[count] = sprite;
+        kinds[count] = kind;
+        return Q * count;
+    }
+
+    /** The held entry joins its tube's or cloud's group: fill and rank (the densest opacity, nearer first). */
+    private static void group(long key, double fill, double alpha, double d) {
         Integer gi = GROUPS.get(key);
         if (gi == null) {
             gi = groups++;
@@ -152,13 +170,53 @@ public final class FlipbookTubes {
             GROUPS.put(key, gi);
         }
         groupOf[count] = gi;
-        double fill = heldView == null ? 0 : fillOf(heldView, ax, ay, az, ha, bx, by, bz, hb);
         fills[count] = fill;
         groupFill[gi] += fill;
-        // rank: the tube's densest opacity, nearer first (est.: a far faint tube is the first to give way)
-        double d = Math.sqrt(0.25 * ((ax + bx) * (ax + bx) + (ay + by) * (ay + by) + (az + bz) * (az + bz)));
-        groupRank[gi] = Math.max(groupRank[gi], Math.max(aa, ab) / (1 + d / 300));
+        // rank: the densest opacity, nearer first (est.: a far faint tube or cloud is the first to give way)
+        groupRank[gi] = Math.max(groupRank[gi], alpha / (1 + d / 300));
         count++;
+    }
+
+    private static final double[] FACE = new double[12];
+
+    /**
+     * A whole-cloud card ({@link SmokePuffs.Out#card}) of cloud {@code key} into the frame's budget: it fades with its cloud
+     * ({@link #flush}).
+     */
+    static void card(SmokePuffs.Out out, long key, double dx, double dy, double dz, double halfA, double halfB, double soft, FxAtlas.Sprite sprite,
+                     float mix, float shade, float r, float g, float b, float a, float sun, float blur) {
+        int o = slot(out, CARD, sprite);
+        double[] h = held;
+        h[o] = dx; h[o + 1] = dy; h[o + 2] = dz; h[o + 3] = halfA; h[o + 4] = halfB; h[o + 5] = soft; h[o + 10] = mix; h[o + 11] = shade;
+        h[o + 12] = r; h[o + 13] = g; h[o + 14] = b; h[o + 15] = a; h[o + 16] = sun; h[o + 17] = blur;
+        double fill = 0;
+        if (heldView != null) {
+            ua.zentix.incoming.client.fx.layer.PuffGeometry.face(dx, dy, dz, halfA, halfB, FACE);
+            fill = SmokePuffs.polygonFill(heldView, FACE);
+        }
+        group(key, fill, a, Math.sqrt(dx * dx + dy * dy + dz * dz));
+    }
+
+    /** A lying card ({@link SmokePuffs.Out#puff6Flat}) of cloud {@code key} into the frame's budget. */
+    static void flat(SmokePuffs.Out out, long key, double dx, double dy, double dz, double halfA, double halfB, double soft, double angle,
+                     FxAtlas.Sprite sprite, float mix, float shade, float r, float g, float b, float a, float sun, float blur) {
+        int o = slot(out, FLAT, sprite);
+        double[] h = held;
+        h[o] = dx; h[o + 1] = dy; h[o + 2] = dz; h[o + 3] = halfA; h[o + 4] = halfB; h[o + 5] = soft; h[o + 6] = angle; h[o + 10] = mix;
+        h[o + 11] = shade; h[o + 12] = r; h[o + 13] = g; h[o + 14] = b; h[o + 15] = a; h[o + 16] = sun; h[o + 17] = blur;
+        double fill = 0;
+        if (heldView != null) {
+            ua.zentix.incoming.client.fx.layer.PuffGeometry.flat(dx, dy, dz, halfA, halfB, angle, FACE);
+            fill = SmokePuffs.polygonFill(heldView, FACE);
+        }
+        group(key, fill, a, Math.sqrt(dx * dx + dy * dy + dz * dz));
+    }
+
+    /** A strip of cloud {@code key} (a water strike's spray column) into the frame's budget. */
+    static void strip(SmokePuffs.Out out, long key, double ax, double ay, double az, double ha, double bx, double by, double bz, double hb, float va,
+                      float vb, FxAtlas.Sprite sprite, float mix, float shade, float r, float g, float bl, float aa, float ab) {
+        FlipbookTubes.key = key;
+        hold(out, ax, ay, az, ha, bx, by, bz, hb, va, vb, sprite, mix, shade, r, g, bl, aa, ab);
     }
 
     /** Screen share of a strip quad (its corners as {@link FarSprites#strip} lays them, unfolded). */
@@ -215,6 +273,16 @@ public final class FlipbookTubes {
             int o = Q * i;
             double[] h = held;
             drawn += fills[i] * w;
+            if (kinds[i] == CARD) {
+                out.card(h[o], h[o + 1], h[o + 2], h[o + 3], h[o + 4], h[o + 5], sprites[i], (float) h[o + 10], (float) h[o + 11], (float) h[o + 12],
+                        (float) h[o + 13], (float) h[o + 14], (float) (h[o + 15] * w), (float) h[o + 16], (float) h[o + 17]);
+                continue;
+            }
+            if (kinds[i] == FLAT) {
+                out.puff6Flat(h[o], h[o + 1], h[o + 2], h[o + 3], h[o + 4], h[o + 5], h[o + 6], sprites[i], (float) h[o + 10], (float) h[o + 11],
+                        (float) h[o + 12], (float) h[o + 13], (float) h[o + 14], (float) (h[o + 15] * w), (float) h[o + 16], (float) h[o + 17]);
+                continue;
+            }
             out.strip(h[o], h[o + 1], h[o + 2], h[o + 3], h[o + 4], h[o + 5], h[o + 6], h[o + 7], (float) h[o + 8], (float) h[o + 9], sprites[i],
                     (float) h[o + 10], (float) h[o + 11], (float) h[o + 12], (float) h[o + 13], (float) h[o + 14], (float) (h[o + 15] * w),
                     (float) (h[o + 16] * w), 1, 0, SOFT);

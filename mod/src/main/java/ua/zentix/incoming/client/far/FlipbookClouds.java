@@ -176,7 +176,7 @@ public final class FlipbookClouds {
         private double seconds, base, rise, age;
         private int slot;
         private SmokeGrid.Look look = SmokeGrid.Look.SMOKE;
-        private final Part column = new Part(), cap = new Part(), ground = new Part(), spray = new Part(), condensation = new Part();
+        private final Part column = new Part(), cap = new Part(), ground = new Part(), spray = new Part(), condensation = new Part(), ejecta = new Part();
         private boolean open;
 
         void begin(FarView view, SmokePuffs.Out out, SmokeGrid.Source source, double seconds, double base, double rise, double age) {
@@ -193,6 +193,7 @@ public final class FlipbookClouds {
             cap.reset();
             ground.reset();
             spray.reset();
+            ejecta.reset();
             condensation.reset();
             open = true;
         }
@@ -220,6 +221,12 @@ public final class FlipbookClouds {
                 slot++;
                 return;
             }
+            // the ejecta curtain is its own card (group 2): soil thrown up by the crater, not the light dust layer
+            if (look == SmokeGrid.Look.EJECTA) {
+                ejecta.add(x, y, z, ax, ay, az, sh, sv, s, d, w, dustR, dustG, dustB);
+                slot++;
+                return;
+            }
             boolean low = slot >= CloudModel.SLOT_GROUND || look == SmokeGrid.Look.EJECTA || look == SmokeGrid.Look.CRUSH;
             (low ? ground : column).add(x, y, z, ax, ay, az, sh, sv, s, d, w, dustR, dustG, dustB);
             // the cap alone sets the card's width and place: the stem leans downwind, and its foot widened a whole-cloud card
@@ -235,6 +242,7 @@ public final class FlipbookClouds {
             drawGround(seed);
             drawWater(seed);
             drawCondensation(seed);
+            drawEjecta(seed);
         }
 
         private void drawColumn(long seed) {
@@ -288,6 +296,28 @@ public final class FlipbookClouds {
         }
 
         /**
+         * The ejecta curtain ({@code Ejecta}: soil and debris dust the crater throws up, and loose crushed dust): one card of the
+         * simulation's early frames standing on the ground, as wide and tall as the curtain's matter, its frame by the matter's
+         * height over width (the young dome first), opacity from its clumps' opaque area (a thrown curtain is dense for its
+         * first seconds: the law's, not the ground layer's light haze).
+         */
+        private void drawEjecta(long seed) {
+            Part p = ejecta;
+            if (p.w <= 0) return;
+            double half = EDGE_SIGMAS * p.sigmaH(), height = p.y / p.w + EDGE_SIGMAS * p.sigmaV() - base;
+            if (!(half > 0) || !(height > 0.3)) return;
+            double frame = Math.min(FxAtlas.plumeFrameByAspect(height / (2 * half)), 6);
+            int f0 = (int) frame;
+            float mix = MODE == Mode.PIXEL ? 0 : (float) (frame - f0);
+            float[] box = FxAtlas.plumeBox(f0);
+            double quadW = 2 * half / Math.max(box[1] - box[0], 0.05), quadH = height / Math.max(box[3] - box[2], 0.05);
+            double bottom = base - (1 - box[3]) * quadH;
+            double tau = p.cover / Math.max(2 * half * height * 0.7, 1e-3);
+            draw(seed + 5, p.x / p.w, bottom + quadH / 2, p.z / p.w, quadW / 2, quadH / 2, FxAtlas.plume(f0, (seed >>> 10 & 1) == 1), mix, tau,
+                    FxAtlas.plumeSolid(f0), p, false);
+        }
+
+        /**
          * A water strike's water ({@code WaterBlast}: jets, crown, then the mist they leave): while the matter stands taller than wide
          * it is the spray column, one upright strip of the column section ({@link FxAtlas#strip}, jets read as its vertical streaks)
          * from the water to the matter's visible top; as the jets fall back and the matter spreads, the low mist card (the
@@ -317,8 +347,8 @@ public final class FlipbookClouds {
                 if (a > 0.003f) {
                     float[] c = colour(p);
                     float shade = (float) (SmokePuffs.shade(p.ks, p.kd, p.kw, c[3]) / SmokePuffs.BAKED_K);
-                    out.strip(px, bottom - cam.y, pz, q, px, top - cam.y, pz, q, 0, 1, FxAtlas.strip(f0, (seed >>> 5 & 1) == 1), mix, shade, c[0], c[1],
-                            c[2], a, a, 1, 0, FlipbookTubes.SOFT);
+                    FlipbookTubes.strip(out, source.seed(), px, bottom - cam.y, pz, q, px, top - cam.y, pz, q, 0, 1, FxAtlas.strip(f0, (seed >>> 5 & 1) == 1),
+                            mix, shade, c[0], c[1], c[2], a, a);
                     quads++;
                 }
             }
@@ -389,7 +419,7 @@ public final class FlipbookClouds {
             // presentation: a whole-cloud frame blurred as far as a puff's (SIX_BLUR) is mush; a third of it softens an old cloud
             float blur = MODE == Mode.PIXEL ? 0 : (float) (0.3 * source.settled(seconds));
             // terrain softness 2 m (est.): the card stands on the ground; its stem foot must not fade over half the card
-            out.card(px, py, pz, halfA, halfB, 2, sprite, mix, shade, cr, cg, cb, a, sun, blur);
+            FlipbookTubes.card(out, source.seed(), px, py, pz, halfA, halfB, 2, sprite, mix, shade, cr, cg, cb, a, sun, blur);
             quads++;
         }
 
@@ -405,7 +435,8 @@ public final class FlipbookClouds {
             float cr = SmokePuffs.thick(p.ks, p.kd, p.kw, (float) (p.kd > 0 ? p.dr / p.kd : 0.5)) * lit,
                     cg = SmokePuffs.thick(p.ks, p.kd, p.kw, dw) * lit,
                     cb = SmokePuffs.thick(p.ks, p.kd, p.kw, (float) (p.kd > 0 ? p.db / p.kd : 0.5)) * lit;
-            out.puff6Flat(px, py, pz, half, half, Math.max(half * 0.1, 0.5), (seed & 1023) / 1023.0 * Math.PI, sprite, mix, 0, cr, cg, cb, a, 1);
+            FlipbookTubes.flat(out, source.seed(), px, py, pz, half, half, Math.max(half * 0.1, 0.5), (seed & 1023) / 1023.0 * Math.PI, sprite, mix, 0,
+                    cr, cg, cb, a, 1, 0);
             quads++;
         }
     }
