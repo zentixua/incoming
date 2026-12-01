@@ -68,6 +68,8 @@ public final class Exhaust {
         Vec3 pad;
         /** Front end of the MLRS tube the rocket exited. */
         Vec3 muzzle;
+        /** The motor's start burst ({@link #burst}) and the rail-exit burst were shown (once each, on the first tick the client sees). */
+        boolean started, exited;
     }
 
     private static final Map<StrikeProjectile, State> STATES = new WeakHashMap<>();
@@ -158,11 +160,13 @@ public final class Exhaust {
         }
         if (ph == FlightPhase.IGNITION) {
             // jet from the tube's rear end: the motor's start burst, blown back along the tube axis
-            if (e.phaseAge() == 0) burst(level, boostFlame(e, level), s.pad, back, 1);
+            if (!s.started && e.phaseAge() < BURST_TICKS) burst(level, boostFlame(e, level), s.pad, back, 1);
+            s.started = true;
             return;
         }
         int age = e.phaseAge();
-        if (age == 0) {
+        if (!s.exited && age < 2) {
+            s.exited = true;
             // launch rail exit: the jet leaves the front end behind the rocket (half the start burst, est.), sparks (est.)
             burst(level, boostFlame(e, level), s.muzzle, back, 0.5);
             for (int i = 0; i < 6; i++) {
@@ -200,9 +204,10 @@ public final class Exhaust {
         FlightPhase ph = e.flightPhase();
         if (ph == FlightPhase.READY) return true;
         if (!ph.boosterLit()) return false;
-        if (ph == FlightPhase.IGNITION && e.phaseAge() == 0) {
+        if (ph == FlightPhase.IGNITION && !s.started) {
+            s.started = true;
             Vec3 back = Local.offset(e.getYRot(), e.getXRot(), 0, 0, -1);
-            burst(level, boostFlame(e, level), at(e, nozzles(e).boosterNozzle()), back, 1);
+            if (e.phaseAge() < BURST_TICKS) burst(level, boostFlame(e, level), at(e, nozzles(e).boosterNozzle()), back, 1);
         }
         return true;
     }
