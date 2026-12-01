@@ -80,7 +80,7 @@ paths:
   line never opens. An uncovered aim's line opens by overflight, so forcing the attack there drives the Shahed into the
   building beside it (`ShahedCityGameTests`). `DroneDiveTest` pins every Shahed city layout's outcome.
   `MissileBuildingGameTests` checks first-pass roof contact for covered points and hits at exposed points.
-  No moving-target lead (Artem, 21.10). Unit test
+  Shahed and missile have no moving-target lead, `Dive.intercept` only for the Lancet dive (Artem, 21.10). Unit test
   `AutopilotPropertiesTest` checks 10 000 random model-terrain flight scenarios.
 
 ## Pitfalls
