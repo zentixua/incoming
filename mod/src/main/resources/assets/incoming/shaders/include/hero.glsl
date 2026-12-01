@@ -405,8 +405,11 @@ vec4 heroMarch(int k, vec3 dir, float ta, float tb, float jitter, int steps, ino
     vec3 light = vec3(0.0);
     float tr = 1.0, span = tb - ta, base = span / min(HERO_SPAN, 0.65 * float(steps));
     float t = ta + jitter * base;
+    // density samples count toward the cloud's steps, the skips to its support only toward the pixel's cost (a skip that
+    // took one of two steps left a cap one sample: old raid clouds drew thin)
+    int samples = 0;
     for (int i = 0; i < HERO_STEPS; i++) {
-        if (i >= steps || t >= tb || tr < 0.01) break;
+        if (samples >= steps || t >= tb || tr < 0.01) break;
         used += 1;
         vec3 p = dir * t;
         float cone = t * gPixel;
@@ -415,6 +418,7 @@ vec4 heroMarch(int k, vec3 dir, float ta, float tb, float jitter, int steps, ino
             t += max(gap, 0.25 * base) + jitter * 0.1 * base;
             continue;
         }
+        samples += 1;
         vec4 r = heroStep(p, cone);
         float ds = r.w > 1e-6 ? clamp(0.5 / r.w, 0.2 * base, base) : 0.5 * base;
         ds = max(ds, 0.35 * cone);
@@ -473,8 +477,8 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
             // a matter row lights from its smooth envelope (its capsules are metres to tens across: billow self-shadow there
             // cost five capsules a sample for a shade under a few pixels)
             gHeroFine = !gMatter && max(gH[0].w, gH[13].w) > HERO_FINE_PX * max(sp.x, 1.0) * gPixel;
-            // a matter row (smooth capsules metres to tens across) needs fewer samples than a cloud's billowed cap; past twice
-            // the pixel's budget every further crossing takes two (a raid's 770 m fire plumes over its clouds crossed a ray
+            // a matter row (smooth capsules metres to tens across) needs fewer samples than a cloud's billowed cap; past three
+            // times the pixel's budget every further crossing takes three samples (a raid's 770 m fire plumes over its clouds crossed a ray
             // dozens of times at eight each: the pall's rays ×2.5)
             int lo = HERO_STEPS_MIN, hi = most;
             if (gMatter) {
@@ -482,7 +486,7 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
                 hi = max(most / 2, 3);
             }
             int steps = clamp((budget - used) / (left + 1), lo, hi);
-            if (used >= 2 * budget) steps = 2;
+            if (used >= 3 * budget) steps = 3;
             vec4 l = heroMarch(k, dir, sp.x, sp.y, jitter, steps, used);
             if (l.a >= 0.9999) continue;
             float air = pallAir(PallAir, sp.x, dir.y);
