@@ -52,6 +52,27 @@ class StrikeLifeLawTest {
         }
     }
 
+    /**
+     * The observed visible lives (life-report §6, a = 75 s·kg^-⅓ on soil): Lancet 108 s, Grad 139 s, Shahed-136 276 s, cruise
+     * missile 398 s; the low dust ends at 0.7 of the cloud's life; the dust a contact burst lifts splits by COMBIC into cap 0.089,
+     * stem 0.259 and skirt 0.652.
+     */
+    @Test
+    void observedLivesAndMatterSplit() {
+        WeaponType[] weapons = {WeaponType.LOITER, WeaponType.ROCKET, WeaponType.DRONE, WeaponType.MISSILE};
+        double[] lives = {108, 139, 276, 398};
+        for (int i = 0; i < weapons.length; i++) {
+            CloudModel m = new CloudModel(BlastSource.of(weapons[i], false), AIR);
+            assertEquals(lives[i], m.capEnd, 1, weapons[i] + " visible life");
+            assertEquals(0.7 * m.capEnd, m.groundEnd, 1e-9, weapons[i] + " low dust life");
+            assertTrue(m.life <= m.capEnd + 1e-9, weapons[i] + " drawn no longer than its observed life: " + m.life);
+        }
+        assertEquals(0.089, CloudModel.CAP_SHARE, 5e-4, "cap share");
+        assertEquals(0.259, CloudModel.STEM_SHARE, 5e-4, "stem share");
+        assertEquals(0.652, CloudModel.SKIRT_SHARE, 5e-4, "skirt share");
+        assertEquals(1, CloudModel.CAP_SHARE + CloudModel.STEM_SHARE + CloudModel.SKIRT_SHARE, 1e-12, "split is whole");
+    }
+
     /** M2: the wave layer and the skirt keep their slots once the cap has gone (synthetic no-fuel charges whose cap ends first). */
     @Test
     void lowDustKeepsItsSlotsAfterTheCap() {

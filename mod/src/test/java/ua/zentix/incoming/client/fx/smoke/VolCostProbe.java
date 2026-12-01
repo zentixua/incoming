@@ -9,7 +9,7 @@ import java.util.Locale;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * fullvol CPU cost (fullvol-report): one volume shape rebuild ({@link HeroShape#write}: the model's emission and its moments)
+ * Volume CPU cost: one volume shape rebuild ({@link HeroShape#write}: the model's emission and its moments)
  * by weapon and age, and a 150-strike raid's rebuilds at once. Prints the times; asserts only that a rebuild stays under 1 ms.
  */
 class VolCostProbe {

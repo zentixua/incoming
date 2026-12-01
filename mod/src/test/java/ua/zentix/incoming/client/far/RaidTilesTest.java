@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * fullvol at a raid's peak: 150 blast clouds of 5–140 s over a 300 m town with their crater-fuel plumes, seen from 100 m up and
+ * Volumes at a raid's peak: 150 blast clouds of 5–140 s over a 300 m town with their crater-fuel plumes, seen from 100 m up and
  * 40° down (the raid view), binned into the screen tiles. Every cloud and capsule box a tile overlaps is listed there: the
  * centre tiles hold more than a fixed per-tile list did (64: the far boxes of the densest tiles were dropped, holes and pops at
  * 135–140 s of the rig's raid), so the lists share one pool.

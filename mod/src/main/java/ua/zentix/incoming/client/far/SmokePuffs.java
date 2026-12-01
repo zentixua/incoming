@@ -781,7 +781,7 @@ public final class SmokePuffs {
         lastView = view;
         lastOut = out;
         double seconds = SmokeGrid.seconds(view.partial());
-        // fullvol: every source's replayed clumps go to its matter rows, the puffs draw none (MatterRows)
+        // every source's replayed clumps go to its matter rows, the puffs draw none (MatterRows)
         boolean matter = MatterRows.on();
         long frame = ++collectFrame;
         SmokeGrid.quads(seconds, view.camera().x, view.camera().y, view.camera().z,

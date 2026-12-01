@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * fullvol matter rows: a source's clumps binned into capsules keep its extinction, place and spread (moments), a bent plume's
+ * Matter rows: a source's clumps binned into capsules keep its extinction, place and spread (moments), a bent plume's
  * capsules follow its axis, a capsule's peak holds its extinction, the volume parts take what the slot leaves, and a raid of
  * sources past the rows shares them instead of dropping any.
  */

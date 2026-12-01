@@ -2197,8 +2197,6 @@ public final class ClientScenario {
         // INCOMING_HERO_MAX: the hero volume cap for the whole run (0: puffs only); INCOMING_MATTER_AB=1: each view twice, puffs then hero
         String heroMax = System.getenv("INCOMING_HERO_MAX");
         if (heroMax != null) matterHeroMax = Integer.parseInt(heroMax);
-        String young = System.getenv("INCOMING_HERO_YOUNG");
-        if (young != null) ua.zentix.incoming.client.far.FarBlasts.scenarioHeroYoung(Double.parseDouble(young));
         ua.zentix.incoming.client.far.FarBlasts.scenarioHeroMax(matterHeroMax);
         matterAB = "1".equals(System.getenv("INCOMING_MATTER_AB"));
         at(40, () -> {
@@ -2306,7 +2304,7 @@ public final class ClientScenario {
 
     private boolean matterAB;
     /** Hero cap of the run's frames (INCOMING_HERO_MAX, default 16). */
-    private int matterHeroMax = 16;
+    private int matterHeroMax = ua.zentix.incoming.client.far.FarBlasts.VOL_MAX;
     /** Sweep age (s, NaN none), its steps out (2° each) and back, the start yaw, the step done. */
     private final double matterSweepAge = System.getenv("INCOMING_MATTER_SWEEP") == null ? Double.NaN : Double.parseDouble(System.getenv("INCOMING_MATTER_SWEEP"));
     private static final int SWEEP_STEPS = 45;
@@ -2460,7 +2458,7 @@ public final class ClientScenario {
                 Incoming.LOG.info("SCENARIO matter {}_puffs at tick {} pall {} hero {}", name, tick, ua.zentix.incoming.client.fx.layer.PallPass.describe(),
                         ua.zentix.incoming.client.far.FarBlasts.heroDescribe());
                 Screenshot.grab(mc.gameDirectory, name + "_puffs.png", mc.getMainRenderTarget(), c -> {});
-                ua.zentix.incoming.client.far.FarBlasts.scenarioHeroMax(16);
+                ua.zentix.incoming.client.far.FarBlasts.scenarioHeroMax(matterHeroMax);
                 matterWait = 12;
                 matterStage++;
                 return;

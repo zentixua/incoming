@@ -9,7 +9,7 @@ import java.util.Locale;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * fullvol matter rows of a 50 kg water strike seen from a beach eye 7.8 m up inside its mist ring (the rig's street camera): the
+ * Matter rows of a 50 kg water strike seen from a beach eye 7.8 m up inside its mist ring (the rig's street camera): the
  * jets land while the ring gathers, and the capsules must move with that matter frame to frame. Binned by whole clumps, the ring
  * regrouped with the landing jets: a ray's transmittance stepped 0.61 in one frame, back and forth (the rig's street twitch).
  */

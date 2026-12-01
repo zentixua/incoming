@@ -22,7 +22,7 @@ public final class SmokeFrame {
 
     /** Volume passes available in the last frame (scenario log). */
     public static boolean heroOn;
-    /** This frame's volume passes exist ({@link #build}): fullvol draws every source as volume ({@code MatterRows}). */
+    /** This frame's volume passes exist ({@link #build}): every source is drawn as volume ({@code MatterRows}). */
     public static boolean volumeOn;
 
     /** This frame's hero row before it goes into the pall frame's table. */
@@ -65,7 +65,7 @@ public final class SmokeFrame {
         float[] probe = HERO_PROBE;
         heroOn = on;
         int clouds = on ? FarBlasts.heroes(eye, forward, partial, sky, probe, 0) : 0;
-        // fullvol: every other source's matter in rows after the clouds (MatterRows; the puffs drew it before)
+        // every other source's matter in rows after the clouds (MatterRows)
         int matter = on && ua.zentix.incoming.client.far.MatterRows.on()
                 ? ua.zentix.incoming.client.far.MatterRows.write(eye, probe, 0, FarBlasts.heroesShown(), HERO_ROWS_ALL - FarBlasts.heroesShown()) : 0;
         boolean heroes = clouds + matter > 0;

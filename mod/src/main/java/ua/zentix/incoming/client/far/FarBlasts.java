@@ -285,9 +285,9 @@ public final class FarBlasts {
         boolean heroSlot;
         /** Hero selection wants it this frame. */
         boolean heroWanted;
-        /** fullvol: the volume's shape over its age (base-relative, {@link #volShape}). */
+        /** The volume's shape over its age (base-relative, {@link #volShape}). */
         final ShapeTrack vol = new ShapeTrack();
-        /** fullvol: among this frame's most overdue rebuilds ({@link #volPlan}). */
+        /** Among this frame's most overdue rebuilds ({@link #volPlan}). */
         boolean volGo;
 
         @Override
@@ -295,7 +295,7 @@ public final class FarBlasts {
             return hero;
         }
 
-        /** fullvol: the model's volume shape at an age ({@link ShapeTrack}). */
+        /** The model's volume shape at an age ({@link ShapeTrack}). */
         @Override
         public boolean write(double age, float[] out) {
             double share = capMatterShare(age);
@@ -392,9 +392,9 @@ public final class FarBlasts {
             if (!alive || level != Minecraft.getInstance().level) return false;
             double t = sourceAge(seconds);
             if (t >= Math.max(model.life, water == null ? 0 : water.mistLife())) return false;
-            // fullvol: a cloud whose volume slot is whole draws its cap, stem, skirt and ground dust only as the volume
-            // (hero.glsl); its puffs are not even planned. Curtain, condensation and water stay puffs
-            if (t < model.life && !(FULLVOL && heroSlot && hero >= 1)) {
+            // a cloud whose volume slot is whole draws its cap, stem, skirt and ground dust only as the volume (hero.glsl); its
+            // clumps are not even planned. Curtain, condensation and water go to the matter rows (MatterRows)
+            if (t < model.life && !(heroSlot && hero >= 1)) {
                 double growth = puffGrowth(seconds);
                 // the airburst cloud — its own frames (by the cloud's growth, like a smoke cloud); the dust of a crushed target — frames
                 // of its own matter: loose — ejecta, cohesive — crush (by the share of its life)
@@ -420,7 +420,7 @@ public final class FarBlasts {
 
                     @Override
                     public void ground(double bx, double by, double bz, double sh, double sv, double dustKg, double kelvin) {
-                        out.hero(FULLVOL);
+                        out.hero(true);
                         out.look(SmokeGrid.Look.SMOKE, 0);
                         out.blob(x + bx, y + by, z + bz, sh, sv, 0, dustKg, 0, dustR, dustG, dustB, kelvin, 0);
                     }
@@ -1127,16 +1127,15 @@ public final class FarBlasts {
     }
 
     /**
-     * fullvol (default; {@code -Dincoming.smoke.fullvol=false}: the puffs, with hero volumes for young clouds): every conventional
-     * blast cloud on land is drawn as an analytic volume for its whole life ({@code hero.glsl}): cap, stem, crushed skirt and the
-     * wave-lifted ground dust, up to {@link #VOL_MAX} clouds by screen size; the rest stay puffs.
+     * Volume slots (the table holds {@code MushroomField.HERO_ROWS} rows of 16): a 150-strike raid with margin. Every
+     * conventional blast cloud on land is drawn as an analytic volume for its whole life ({@code hero.glsl}): cap, stem,
+     * crushed skirt and the wave-lifted ground dust, up to this many clouds by screen size; a cloud past the cap is drawn
+     * as matter rows of its prepared clumps ({@link MatterRows}).
      */
-    public static final boolean FULLVOL = Boolean.parseBoolean(System.getProperty("incoming.smoke.fullvol", "true"));
-    /** Volume slots in fullvol (the table holds {@code MushroomField.HERO_ROWS} rows of 16): a 150-strike raid with margin. */
     public static final int VOL_MAX = 256;
-    private static final int HERO_CAP = FULLVOL ? VOL_MAX : 16;
-    /** Hero cap (`-Dincoming.hero.max`, 0 turns the hero volumes off): HIGH 16 (est., Deterrence's ULTRA); fullvol {@link #VOL_MAX}. */
-    private static int HERO_MAX = Math.max(0, Math.min(HERO_CAP, Integer.getInteger("incoming.hero.max", HERO_CAP)));
+    private static final int HERO_CAP = VOL_MAX;
+    /** Volume slots in use (client scenarios lower it, 0 draws every cloud as matter rows). */
+    private static int HERO_MAX = HERO_CAP;
 
     private static int heroProbe;
 
@@ -1147,40 +1146,18 @@ public final class FarBlasts {
         ua.zentix.incoming.client.fx.layer.DustWallDiag.pallHistory = (mask & 16) == 0;
     }
 
-    /** Client scenarios: hero cap (0 draws every cloud by its puffs, the A/B baseline). */
+    /** Client scenarios: volume slot cap (0 draws every cloud as matter rows of its clumps, the A/B baseline). */
     public static void scenarioHeroMax(int max) {
         HERO_MAX = Math.max(0, Math.min(HERO_CAP, max));
     }
     /** Slot fade in and out, s (a fresh blast takes its slot at once). */
     static final double HERO_FADE = 0.6;
-    /** A cloud is a hero until its thermal's rise ends, at most this age, s (est.; then its puffs, crossfaded). */
-    static final double HERO_SECONDS = 120;
     /** Retention: a slotted cloud's priority counts this much more (no flip-flop at equal size). */
     static final double HERO_KEEP = 1.2;
     private static long heroNanos;
     private static final float[] CAP_W = new float[3], STEM_W = new float[3], SKIRT_W = new float[3];
     private static int heroesShown;
 
-    /** Age at which the cloud stops being a hero, s. */
-    private static double heroEnd(Event e) {
-        if (FULLVOL) return e.model.life;
-        double young = HERO_YOUNG * Math.cbrt(Math.max(e.model.source.chargeKg(), 1) / HERO_YOUNG_KG);
-        return Math.min(e.model.life, Math.min(Math.min(Math.max(e.model.topSeconds, 30), HERO_SECONDS), young));
-    }
-
-    /**
-     * presentation: the volume draws a cloud while it is young, to this age at {@link #HERO_YOUNG_KG}, scaled by W^⅓ as the
-     * cloud's own times; then its puffs (crossfaded over {@link #HERO_FADE}). From the blind judge rounds against footage
-     * (hero2-report: the volume won 5 of 6 day pairs at 5–20 s, the puffs all 6 at 40–60 s) (est.)
-     * {@code -Dincoming.hero.young} in seconds.
-     */
-    static double HERO_YOUNG = Double.parseDouble(System.getProperty("incoming.hero.young", "20"));
-    static final double HERO_YOUNG_KG = 50;
-
-    /** Client scenarios: the young-cloud end of the hero volumes at 50 kg, s. */
-    public static void scenarioHeroYoung(double seconds) {
-        HERO_YOUNG = seconds;
-    }
 
     /**
      * Hero volumes of this frame into the pall frame's table row ({@code hero.glsl}): young blast clouds by screen size
@@ -1208,7 +1185,7 @@ public final class FarBlasts {
                 candidates++;
                 if (e.level != level || !e.alive || e.water != null) continue;
                 double t = BlastTime.seconds(BlastTime.ticks(), e.born, partial);
-                if (t < 0 || t >= heroEnd(e) - HERO_FADE) continue;
+                if (t < 0 || t >= e.model.life - HERO_FADE) continue;
                 double r = Math.max(ua.zentix.incoming.client.fx.smoke.HeroShape.capRadius(e.model, t), 1);
                 double dx = e.x + e.model.driftX(t) - eye.x, dy = e.y + e.model.height(t) - eye.y, dz = e.z + e.model.driftZ(t) - eye.z;
                 double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -1216,13 +1193,9 @@ public final class FarBlasts {
                 if ((dx * forward.x + dy * forward.y + dz * forward.z) < -r) p *= 0.3;
                 if (e.heroSlot) p *= HERO_KEEP;
                 if (t < HERO_FADE) p += 10;
-                int at = n < HERO_MAX ? n++ : -1;
-                if (at < 0) {
-                    int worst = 0;
-                    for (int i = 1; i < n; i++) if (score[i] < score[worst]) worst = i;
-                    if (p <= score[worst]) continue;
-                    at = worst;
-                }
+                int at = slotFor(score, n, HERO_MAX, p);
+                if (at < 0) continue;
+                if (at == n) n++;
                 best[at] = e;
                 score[at] = p;
             }
@@ -1232,7 +1205,7 @@ public final class FarBlasts {
         int count = 0;
         volSpent = 0;
         volFrom = now;
-        if (FULLVOL) volPlan(partial);
+        volPlan(partial);
         for (Event e : EVENTS) {
             if (e.heroWanted && !e.heroSlot) {
                 if (slotted >= HERO_MAX) e.heroWanted = false;
@@ -1256,15 +1229,8 @@ public final class FarBlasts {
             }
             if (count >= HERO_CAP) continue;
             double t = BlastTime.seconds(BlastTime.ticks(), e.born, partial);
-            double share = e.capMatterShare(t);
-            CAP_W[0] = mix(e.matterR, e.dustR, (float) share);
-            CAP_W[1] = mix(e.matterG, e.dustG, (float) share);
-            CAP_W[2] = mix(e.matterB, e.dustB, (float) share);
-            STEM_W[0] = e.dustR; STEM_W[1] = e.dustG; STEM_W[2] = e.dustB;
-            SKIRT_W[0] = e.matterR; SKIRT_W[1] = e.matterG; SKIRT_W[2] = e.matterB;
             int at = row + count * ua.zentix.incoming.client.fx.smoke.HeroShape.TEXELS * 4;
-            if (FULLVOL ? !volShape(e, t, table, at)
-                    : !ua.zentix.incoming.client.fx.smoke.HeroShape.write(e.model, t, CAP_W, STEM_W, SKIRT_W, e.seed, table, at)) continue;
+            if (!volShape(e, t, table, at)) continue;
             // scenario probe channels: 1 no roll, 2 no billows, 4 no shear, 8 no stem/skirt
             if ((heroProbe & 1) != 0) table[at + 2 * 4 + 2] = 0;
             if ((heroProbe & 2) != 0) table[at + 2 * 4 + 3] = 0;
@@ -1280,11 +1246,9 @@ public final class FarBlasts {
             }
             // the glowing ball is the fire body: the cap's smoke shows by the share the body melts (SmokePuffs.smokeShare)
             double smoke = 1 - CloudModel.glowShare(e.model.kelvin(t), sky);
-            if (FULLVOL) {
-                // whole-life volume: the slot's share weighs the whole cloud, the glowing ball melts only the cap's smoke
-                table[at + 7 * 4 + 3] = (float) e.hero;
-                table[at + 14 * 4 + 2] = (float) smoke;
-            } else table[at + 7 * 4 + 3] = (float) (e.hero * smoke);
+            // the slot's share weighs the whole cloud, the glowing ball melts only the cap's smoke
+            table[at + 7 * 4 + 3] = (float) e.hero;
+            table[at + 14 * 4 + 2] = (float) smoke;
             count++;
         }
         heroesShown = count;
@@ -1296,18 +1260,30 @@ public final class FarBlasts {
         return count;
     }
 
+    /**
+     * Where a candidate of screen score p goes among the {@code n} kept so far (scores in {@code score}) when at most {@code max}
+     * clouds hold a volume slot: the next free place, the place of the smallest it beats, or −1 (it stays matter rows).
+     */
+    static int slotFor(double[] score, int n, int max, double p) {
+        if (n < max) return n;
+        if (n == 0) return -1;
+        int worst = 0;
+        for (int i = 1; i < n; i++) if (score[i] < score[worst]) worst = i;
+        return p > score[worst] ? worst : -1;
+    }
+
     private static final int[] HERO_POSITIONS = {0, 3, 4, 5, 10, 11, 13, 15};
     /**
-     * fullvol shape refresh ({@link ShapeTrack}: from the drawn shape toward the model's one {@link ShapeTrack#interval} ahead,
+     * Volume shape refresh ({@link ShapeTrack}: from the drawn shape toward the model's one {@link ShapeTrack#interval} ahead,
      * {@link ua.zentix.incoming.client.fx.smoke.HeroShape#write}: the model's emission and its moments): at most
      * {@link #VOL_NANOS} of rebuilds a frame, the most overdue first, the first shape of a new cloud always.
-     * Measured: one rebuild 20–40 µs on this host, 150 a frame 3–6 ms (fullvol-report).
+     * Measured: one rebuild 20–40 µs on this host, 150 a frame 3–6 ms (`VolCostProbe`).
      */
-    static final long VOL_NANOS = Long.getLong("incoming.vol.nanos", 1_000_000L);
+    static final long VOL_NANOS = 1_000_000L;
     private static long volSpent, volFrom;
 
 
-    /** fullvol shape of {@code e} at age t into {@code out} at {@code at} (base-relative), from its track or a rebuild. */
+    /** Volume shape of {@code e} at age t into {@code out} at {@code at} (base-relative), from its track or a rebuild. */
     private static boolean volShape(Event e, double t, float[] out, int at) {
         if (e.vol.fresh(t) || (e.volGo && e.vol.overdue(t, ShapeTrack.interval(t)) >= 0)) {
             long from = System.nanoTime();
@@ -1330,7 +1306,7 @@ public final class FarBlasts {
     private static final long[] VOL_ORDER = new long[1024];
 
     /**
-     * fullvol: this frame's rebuilds are the most overdue shapes (age past their target over their interval), as many as
+     * This frame's rebuilds are the most overdue shapes (age past their target over their interval), as many as
      * fit {@link #VOL_NANOS} at the mean rebuild time; the rest move on by their rates.
      */
     private static void volPlan(float partial) {
@@ -1385,7 +1361,7 @@ public final class FarBlasts {
         if (EVENTS.size() > 4) return b.toString();
         for (Event e : EVENTS) {
             double t = BlastTime.seconds(BlastTime.ticks(), e.born, 0);
-            b.append(String.format(Locale.ROOT, " [t %.1f end %.1f life %.1f w %.2f alive %b water %b]", t, heroEnd(e), e.model.life, e.hero, e.alive, e.water != null));
+            b.append(String.format(Locale.ROOT, " [t %.1f life %.1f w %.2f alive %b water %b]", t, e.model.life, e.hero, e.alive, e.water != null));
         }
         return b.toString();
     }

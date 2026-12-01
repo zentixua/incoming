@@ -3,7 +3,7 @@ package ua.zentix.incoming.client.far;
 import ua.zentix.incoming.client.fx.smoke.HeroShape;
 
 /**
- * fullvol: one cloud's volume shape over its age ({@link HeroShape} floats). A rebuild at age t takes the shape on screen and
+ * One cloud's volume shape over its age ({@link HeroShape} floats). A rebuild at age t takes the shape on screen and
  * the model's shape one interval ahead, and the frames until then move from the one to the other, so a rebuild never moves
  * what is drawn (extrapolating and then snapping to the model stepped every cloud's edge at each rebuild: raid pops). A
  * starved track moves on past its target by the rate between its last two targets, both the model's own shapes (moving on

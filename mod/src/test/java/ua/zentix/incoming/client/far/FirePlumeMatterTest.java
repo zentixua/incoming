@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * fullvol fire plumes draw the fire law's smoke: a Shahed-136 crater-fuel plume (2.2 MW, 120 s, wind 3 m/s) laid into matter
+ * Fire plumes draw the fire law's smoke: a Shahed-136 crater-fuel plume (2.2 MW, 120 s, wind 3 m/s) laid into matter
  * rows, its optical depth across the axis as the volume draws it on average over its billows ({@code hero.glsl} matterAt: each
  * capsule eroded against its own peak, {@code heroErode} read from the shader) against the law's capsules. Eroded against the
  * row's largest peak, the bent part drew 27 % and 6 % of the law 60 and 120 m downwind.

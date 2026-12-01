@@ -65,21 +65,18 @@ paths:
   (a crater changes the inner band). A model costs ~2.5–3 ms to build, live or resent, so resent builds share
   `BUILD_NANOS` (3 ms) a tick, nearest first, each waiting up to `CHUNK_WAIT` for the chunk under it.
 
-- Hero volumes (`fx/smoke/HeroShape`, `hero.glsl` in the general `fx_pall` ray, slots `FarBlasts.heroes`, at most 16 by
-  screen size): a young strike cloud drawn as three analytic densities moment-matched to the very Gaussians `CloudModel.blobs`
-  emits for its puffs (cap layers, the tapered stem pieces with their soot, the crushed skirt; the wave-lifted ground dust
-  stays puffs), so both renderers draw one matter (`HeroShapeTest`: extinction per part, stem foot/top σ and soot share).
-  The puffs of those parts take the opacity the slot leaves (`Sink.hero`, kept in the snapshot's look field). Only while
-  young: to `FarBlasts.HERO_YOUNG` 20 s at 50 kg, W^⅓-scaled, then the puffs over a 0.6 s crossfade (blind judge vs
-  footage: the volume won the young day pairs, the puffs the 40–60 s ones). Light by the puffs' laws, not the pall's: sky
-  light on matter as on open-sky blocks (`PallPass.Frame.heroSky`; the pall's sky colour drew it blue by day and black at
-  dusk), fire light with the puffs' reach (16 r) and on-screen cap (`fx_balls.glsl`; unclipped, a crater fire 80 m below lit
-  the night cap flat orange). Heroes never enter the near volume: a frame with nothing else for the pall
-  (`Frame.heroesOnly`) skips its passes and clears its sums to clear air. `-Dincoming.hero.max=0` turns them off.
+- Blast cloud volumes (`fx/smoke/HeroShape`, `hero.glsl` in the general `fx_pall` ray, slots `FarBlasts.heroes`, up to
+  `VOL_MAX` 256 by screen size): every land blast cloud is drawn for its whole life as four analytic densities
+  moment-matched to the very Gaussians `CloudModel.blobs` emits (cap layers, the tapered stem pieces with their soot, the
+  crushed skirt, the wave-lifted ground dust), so the volume and its matter rows draw one matter (`HeroShapeTest`:
+  extinction per part, stem foot/top σ and soot share). A slot fades in and out over `HERO_FADE` 0.6 s (a fresh strike takes
+  it at once); while it is not whole the cloud's clumps go to the matter rows at the share the slot leaves (`Sink.hero`).
+  Light by the open-sky laws, not the pall's: sky light on matter as on open-sky blocks (`PallPass.Frame.heroSky`; the
+  pall's sky colour drew it blue by day and black at dusk), fire light with reach 16 r and on-screen cap (`fx_balls.glsl`;
+  unclipped, a crater fire 80 m below lit the night cap flat orange). Volumes never enter the near volume: a frame with
+  nothing else for the pall (`Frame.heroesOnly`) skips its passes and clears its sums to clear air.
 
-- fullvol (`FarBlasts.FULLVOL`, default; `-Dincoming.smoke.fullvol=false` the puffs with young heroes): every land blast cloud
-  is the hero volume for its whole life, with the wave-lifted ground dust as a fourth part, up to `VOL_MAX` 256 by screen size;
-  its cap/stem/skirt/ground puffs are not emitted while its slot is whole. Every other source is matter rows of the same table
+- A cloud's cap/stem/skirt/ground clumps are not emitted while its slot is whole. Every other source is matter rows of the same table
   (`MatterRows`, kind 1 in texel 10.w): the clumps the preparation replays for it (fire plumes, curtain, condensation, water,
   launch clouds, debris smoke, clouds past the cap, a fading slot's parts by `Sink.hero`), binned in emission order at equal
   extinction shares (a clump on a share's boundary split there; a full source always its ten bins: whole clumps or a bin
@@ -111,6 +108,9 @@ paths:
   underside over a street camera). A high cap shades the sun and its share of the sky dome on points below it
   (`heroCapAbove`; the light samples reach only 1.2-1.4 cap radii: ground dust under a 200 m cap glowed white).
   Veil's GLSL writer drops the semicolon after a statement `x++;`/`x--;` (shader fails only in game): write `x += 1;`.
+  The volume ray sits at the pall program's AMD scratch budget (`tools/amd_shader_check.py`, `fx_pall` 208 of 212 dwords): a
+  cloud's texels are read where used (`heroT`), never cached in a `vec4` array, and texel tables are code, not constant arrays
+  indexed in a loop (the array cache and the capsule tables spilled 316).
 
 ## Time
 - Every conventional cloud, ground dust, smoke source and trail ages on the motion age M (`docs/design/time.md` §8.3

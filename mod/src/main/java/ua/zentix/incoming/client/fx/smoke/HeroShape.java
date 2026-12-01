@@ -35,7 +35,7 @@ import ua.zentix.incoming.nuclear.model.MushroomModel;
  *    no column); the screen tiles ({@code HeroTiles}) bin the column and the low parts as two boxes
  * </pre>
  * The wave-lifted ground dust ({@link CloudModel.Blobs#ground}) is a fourth part, the skirt's flat superellipsoid with that
- * dust's own moments (written only by {@link #write} with {@code ground} true, the whole-life volume of {@code fullvol}).
+ * dust's own moments (written only by {@link #write} with {@code ground} true, the whole-life volume).
  */
 public final class HeroShape {
     public static final int TEXELS = 16;
@@ -63,9 +63,8 @@ public final class HeroShape {
      * 8.6 at 5 s, 2.2 at 10 s, where the Mk-82 skirt in footage has τ ≈ 0.35–0.55 at +2…+16 s with the same height and width
      * (launch-report §3: excess is matter per metre). Most of that mass is sand-size grains whose extinction per kilogram is
      * ∝ 1/d, tens of times below the fines'; this share stands for the fines until COMBIC's size classes are sourced.
-     * {@code -Dincoming.vol.skirtFine}.
      */
-    public static double SKIRT_FINE = Double.parseDouble(System.getProperty("incoming.vol.skirtFine", "0.05"));
+    public static final double SKIRT_FINE = 0.05;
 
     private static final int NODES = 11;
     /** Cap profile volume (in R²·Rv) by torus share, numerically from the same d as the shader. */
@@ -149,19 +148,13 @@ public final class HeroShape {
     }
 
     /**
-     * Hero shape of model {@code m} at age t into {@code out} at {@code at} ({@link #TEXELS}×4 floats), moment-matched to the
-     * very Gaussians {@link CloudModel#blobs} emits for the puffs: cap layers ({@code blob}), the tapered stem pieces with their
-     * soot ({@code stem}) and the crushed skirt ({@code crushed}); the wave-lifted ground dust stays puffs. Albedos ω': cap dust
-     * (target matter and lifted dust mixed by the model's share), the stem's and the skirt's. False: nothing to draw.
-     */
-    public static boolean write(CloudModel m, double t, float[] capW, float[] stemW, float[] skirtW, long seed, float[] out, int at) {
-        return write(m, t, capW, stemW, skirtW, seed, false, 1, out, at);
-    }
-
-    /**
-     * As {@link #write}, and with {@code ground} the wave-lifted ground dust as the fourth part (albedo of the stem: the same
-     * surface dust) at its law's extinction (its size bins are the law's, {@code DustModel}); the crushed skirt at {@code skirtFine}
-     * of its extinction ({@link #SKIRT_FINE}: its whole mass has the fines' extinction, most of it sand-size grains).
+     * Volume shape of model {@code m} at age t into {@code out} at {@code at} ({@link #TEXELS}×4 floats), moment-matched to the
+     * very Gaussians {@link CloudModel#blobs} emits: cap layers ({@code blob}), the tapered stem pieces with their soot
+     * ({@code stem}), the crushed skirt ({@code crushed}) at {@code skirtFine} of its extinction ({@link #SKIRT_FINE}: its whole
+     * mass has the fines' extinction, most of it sand-size grains) and, with {@code ground}, the wave-lifted ground dust as the
+     * fourth part (albedo of the stem: the same surface dust) at its law's extinction (its size bins are the law's,
+     * {@code DustModel}). Albedos ω': cap dust (target matter and lifted dust mixed by the model's share), the stem's and the
+     * skirt's. False: nothing to draw.
      */
     public static boolean write(CloudModel m, double t, float[] capW, float[] stemW, float[] skirtW, long seed, boolean ground, double skirtFine,
                                 float[] out, int at) {

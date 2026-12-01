@@ -11,12 +11,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * fullvol: every smoke and dust source that is not a blast cloud's analytic volume ({@link HeroShape}) as matter rows of the
+ * Every smoke and dust source that is not a blast cloud's analytic volume ({@link HeroShape}) as matter rows of the
  * same table ({@code hero.glsl}, kind 1): fire-smoke plumes of crater fuel and substations, the ejecta curtain, condensation,
  * water spray and mist, launch clouds, burning-debris smoke, blast clouds past the volume cap, and a cloud's own parts while
  * its volume slot fades. The matter is the clumps the source emits for its puffs, replayed by the preparation
  * ({@code SmokePreparation}: budgeted refreshes, moved on by each clump's rate between them), so its laws stay the source's;
- * the puffs draw nothing in fullvol.
+ * the puffs draw nothing.
  * <p>
  * A row holds {@link #PER_ROW} capsules (a Gaussian of σ around a segment: the sinks' own segment, tube piece and point
  * clump), each moment-matched to one bin of the source's clumps; the bins split the clumps in emission order at equal shares
@@ -133,9 +133,9 @@ public final class MatterRows {
 
     private MatterRows() {}
 
-    /** fullvol and the volume available: the puffs draw nothing, every source's clumps come here ({@link SmokePuffs#collect}). */
+    /** The volume available: the puffs draw nothing, every source's clumps come here ({@link SmokePuffs#collect}). */
     public static boolean on() {
-        return FarBlasts.FULLVOL && ua.zentix.incoming.client.fx.smoke.SmokeFrame.volumeOn;
+        return ua.zentix.incoming.client.fx.smoke.SmokeFrame.volumeOn;
     }
 
     /** The sink for source s this frame (the preparation replays its clumps into it). */

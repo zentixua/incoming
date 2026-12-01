@@ -13,7 +13,7 @@ import java.util.Random;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * A fullvol cloud frame to frame (60 frames/s) with starved rebuilds (a raid's budget: a due shape waits a random 0–20
+ * A volume cloud frame to frame (60 frames/s) with starved rebuilds (a raid's budget: a due shape waits a random 0–20
  * frames): the drawn cap, stem and skirt move without steps. Measure: the largest frame-to-frame second difference
  * |x(f) − (x(f−1) + x(f+1)) / 2| of the cap centre, cap radius, stem top and the box, over the cap radius; a rebuild that
  * snapped the shape to the model left steps of several per cent of the radius at each rebuild (raid pops).

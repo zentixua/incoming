@@ -42,14 +42,14 @@ class HeroShapeTest {
         }
     }
 
-    /** Integrated extinction of each part (profile × volume) equals the model's Gaussians of that part; the stem keeps its taper. */
+    /** Integrated extinction of each part (profile × volume) equals the model's Gaussians of that part (the skirt at its fine share); the stem keeps its taper. */
     @Test
     void partsHoldTheModelsMatter() {
         for (WeaponType w : new WeaponType[]{WeaponType.DRONE, WeaponType.ROCKET, WeaponType.MISSILE}) {
             CloudModel m = new CloudModel(BlastSource.of(w, false), CloudModel.Air.STANDARD);
             float[] out = new float[HeroShape.TEXELS * 4];
             for (double t : new double[]{0.5, 2, 5, 10, 20, 40, 60, 120}) {
-                if (!HeroShape.write(m, t, DUST, DUST, DUST, 1, out, 0)) continue;
+                if (!HeroShape.write(m, t, DUST, DUST, DUST, 1, true, HeroShape.SKIRT_FINE, out, 0)) continue;
                 Sums sums = new Sums();
                 m.blobs(t, sums);
                 double r = out[3], rv = out[4], torus = out[5], sigma = out[6];
@@ -66,7 +66,7 @@ class HeroShapeTest {
                 }
                 if (sums.skirt > 0) {
                     double rs = out[23], hs = out[24], ks = out[25];
-                    assertEquals(sums.skirt, ks * HeroShape.SKIRT_VOLUME * rs * rs * hs, 1e-3 * sums.skirt, w + " skirt " + t);
+                    assertEquals(HeroShape.SKIRT_FINE * sums.skirt, ks * HeroShape.SKIRT_VOLUME * rs * rs * hs, 1e-3 * HeroShape.SKIRT_FINE * sums.skirt, w + " skirt " + t);
                 }
                 System.out.printf(Locale.ROOT, "%s t=%4.0f cap c(%.0f,%.0f,%.0f) R %.1f Rv %.1f torus %.2f σ %.3f soot %.2f | stem r %.1f→%.1f soot %.2f | skirt R %.1f H %.1f σ %.4f%n",
                         w, t, out[0], out[1], out[2], r, rv, torus, sigma, out[7], out[15], out[48], out[49], out[23], out[24], out[25]);
@@ -75,7 +75,7 @@ class HeroShapeTest {
     }
 
     /**
-     * fullvol: the wave-lifted ground dust is a fourth part holding the model's ground blobs' matter at the fine share, and the skirt at its fine
+     * The wave-lifted ground dust is a fourth part holding the model's ground blobs' matter at the fine share, and the skirt at its fine
      * share is thin at the foot over a meadow: side-on, 2 m up through its centre, optical depth near the footage's 0.35–0.55
      * at +2…+16 s and below 1 throughout (launch-report §3: Mk-82 skirt over a field), where the model's whole skirt mass gives 2–15.
      */
@@ -111,7 +111,7 @@ class HeroShapeTest {
             }
             peak = Math.max(peak, tau);
             if (t >= 2 && t <= 16) assertTrue(tau > 0.3 && tau < 0.7, "skirt foot τ at " + t + " s: " + tau);
-            System.out.printf(Locale.ROOT, "fullvol t=%4.0f skirt R %.1f H %.1f foot τ %.2f | ground R %.1f H %.1f σ %.5f%n", t, rs, hs, tau, rg, hg, kg);
+            System.out.printf(Locale.ROOT, "t=%4.0f skirt R %.1f H %.1f foot τ %.2f | ground R %.1f H %.1f σ %.5f%n", t, rs, hs, tau, rg, hg, kg);
         }
         assertTrue(peak < 1.0 && peak > 0.2, "skirt foot τ " + peak);
     }

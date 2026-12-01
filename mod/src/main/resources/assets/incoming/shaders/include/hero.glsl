@@ -50,8 +50,13 @@ const float HERO_FIRE_CAP = 0.612;
 const float HERO_LOBES = 0.32;
 
 
-vec4 gH[15] = vec4[15](vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0),
-        vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0));
+// the loaded cloud's texel row (heroLoad): its 15 texels are read where used, never held in an array (60 values held through
+// the march, with the capsule tables below, spilled 316 dwords per lane to scratch on AMD's compiler against the pall ray's 212
+// budget: the driver-crash class; read where used and the tables as code, 208)
+ivec2 gHAt = ivec2(0);
+vec4 heroT(int i) {
+    return texelFetch(Sampler7, gHAt + ivec2(i, 0), 0);
+}
 // every hero of the pixel's tile, composited front to back in list order (nearest box first) with the air between each and the
 // eye (as passMatter): light (already × opacity and air), transmittance, haze share; entered with the nearest (gHeroIn)
 vec3 gHeroLight = vec3(0.0);
@@ -61,16 +66,25 @@ bool gHeroFine = true;
 
 // a matter row (FarBlasts MatterRows, kind 1 in texel 10.w): up to five capsules, a Gaussian of σ around a segment, moment-
 // matched to a source's own clumps (fire-smoke plume, ejecta curtain, condensation, spray, launch cloud, debris smoke, clouds
-// past the volume cap). Capsule j: centre and σ in texel MATTER_A[j], half-axis and peak extinction in MATTER_B[j]; 7 the
-// non-soot matter's albedo ω' and the row's weight, 9.x the soot share, 9.y the size (light sample spacing)
-const int MATTER_A[5] = int[5](0, 2, 4, 6, 12);
-const int MATTER_B[5] = int[5](1, 3, 5, 8, 13);
+// past the volume cap). Capsule j: centre and σ in texel matterA(j), half-axis and peak extinction in matterB(j); 7 the
+// non-soot matter's albedo ω' and the row's weight, 9.x the soot share, 9.y the size (light sample spacing). Texels as code,
+// not constant arrays: an array indexed in a loop went to AMD scratch memory
+int matterA(int j) {
+    int a = 2 * j;
+    if (j == 4) a = 12;
+    return a;
+}
+int matterB(int j) {
+    int b = 2 * j + 1;
+    if (j == 3) b = 8;
+    if (j == 4) b = 13;
+    return b;
+}
 bool gMatter = false;
 
 void heroLoad(int k) {
-    ivec2 at = ivec2((k % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + k / HERO_PER_ROW);
-    for (int i = 0; i < 15; i++) gH[i] = texelFetch(Sampler7, at + ivec2(i, 0), 0);
-    gMatter = gH[10].w > 0.5;
+    gHAt = ivec2((k % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + k / HERO_PER_ROW);
+    gMatter = heroT(10).w > 0.5;
 }
 
 // noise-free extinction of a matter row at p, and the largest capsule peak there (for the billows' profile)
@@ -78,7 +92,7 @@ float matterSmooth(vec3 p, out float peak) {
     float sum = 0.0;
     peak = 0.0;
     for (int j = 0; j < 5; j++) {
-        vec4 a = gH[MATTER_A[j]], b = gH[MATTER_B[j]];
+        vec4 a = heroT(matterA(j)), b = heroT(matterB(j));
         if (b.w <= 0.0) continue;
         vec3 q = p - a.xyz;
         float l2 = dot(b.xyz, b.xyz), t = l2 > 1e-6 ? clamp(dot(q, b.xyz) / l2, -1.0, 1.0) : 0.0;
@@ -94,7 +108,7 @@ float matterSmooth(vec3 p, out float peak) {
 float matterGap(vec3 p) {
     float g = 1e9;
     for (int j = 0; j < 5; j++) {
-        vec4 a = gH[MATTER_A[j]], b = gH[MATTER_B[j]];
+        vec4 a = heroT(matterA(j)), b = heroT(matterB(j));
         if (b.w <= 0.0) continue;
         vec3 q = p - a.xyz;
         float l2 = dot(b.xyz, b.xyz), t = l2 > 1e-6 ? clamp(dot(q, b.xyz) / l2, -1.0, 1.0) : 0.0;
@@ -116,30 +130,30 @@ float heroCapD(float rho, float y, float torus) {
     return heroSmin(ring, dome, 0.15 * torus + 1e-3);
 }
 
-// cap normalised coordinates of eye-relative p: sheared with the wind (top downwind by gH[2].xy)
+// cap normalised coordinates of eye-relative p: sheared with the wind (top downwind by heroT(2).xy)
 vec3 heroCapU(vec3 p) {
-    vec3 q = p - gH[0].xyz;
-    float s = clamp(q.y / max(gH[1].x, 1e-3), -1.5, 1.5);
-    q.xz -= gH[2].xy * s;
-    return q / vec3(gH[0].w, gH[1].x, gH[0].w);
+    vec3 q = p - heroT(0).xyz;
+    float s = clamp(q.y / max(heroT(1).x, 1e-3), -1.5, 1.5);
+    q.xz -= heroT(2).xy * s;
+    return q / vec3(heroT(0).w, heroT(1).x, heroT(0).w);
 }
 
-// stem radius at share h along its axis: the model's taper, foot radius gH[3].w to top radius gH[12].x (HeroShape)
+// stem radius at share h along its axis: the model's taper, foot radius heroT(3).w to top radius heroT(12).x (HeroShape)
 float heroStemR(float h) {
-    return max(mix(gH[3].w, gH[12].x, h), 1e-3);
+    return max(mix(heroT(3).w, heroT(12).x, h), 1e-3);
 }
 
 // stem: distance across its axis (in the local stem radius) and share along it (0 base, 1 top)
 vec2 heroStemAt(vec3 p) {
-    vec3 a = gH[3].xyz, ab = gH[4].xyz - a;
+    vec3 a = heroT(3).xyz, ab = heroT(4).xyz - a;
     float h = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
     return vec2(length(p - a - ab * h) / heroStemR(h), h);
 }
 
-// stem peak extinction at share h: the axis' extinction per metre gH[4].w over the profile's area π·r²/2
+// stem peak extinction at share h: the axis' extinction per metre heroT(4).w over the profile's area π·r²/2
 float heroStemPeak(float h) {
     float r = heroStemR(h);
-    return 2.0 * gH[4].w / (3.14159265 * r * r);
+    return 2.0 * heroT(4).w / (3.14159265 * r * r);
 }
 
 float heroFlatD(vec3 p, vec4 c, float h) {
@@ -151,12 +165,12 @@ float heroFlatD(vec3 p, vec4 c, float h) {
 }
 
 float heroSkirtD(vec3 p) {
-    return heroFlatD(p, gH[5], gH[6].x);
+    return heroFlatD(p, heroT(5), heroT(6).x);
 }
 
-// wave-lifted ground dust (fullvol): the skirt's shape with its own moments (texels 13, 14)
+// wave-lifted ground dust: the skirt's shape with its own moments (texels 13, 14)
 float heroGroundD(vec3 p) {
-    return heroFlatD(p, gH[13], gH[14].x);
+    return heroFlatD(p, heroT(13), heroT(14).x);
 }
 
 // noise-free extinction of the hero's three parts (cap, stem, skirt), 1/block
@@ -166,19 +180,19 @@ vec3 heroSmooth(vec3 p) {
         return vec3(matterSmooth(p, pk), 0.0, 0.0);
     }
     vec3 u = heroCapU(p);
-    float d = heroCapD(length(u.xz), u.y, gH[1].y);
-    vec3 s = vec3(gH[1].z * gH[14].z * heroCapProfile(d), 0.0, 0.0);
-    if (gH[4].w > 0.0) {
+    float d = heroCapD(length(u.xz), u.y, heroT(1).y);
+    vec3 s = vec3(heroT(1).z * heroT(14).z * heroCapProfile(d), 0.0, 0.0);
+    if (heroT(4).w > 0.0) {
         vec2 st = heroStemAt(p);
         s.y = heroStemPeak(st.y) * max(1.0 - st.x * st.x, 0.0) * (1.0 - smoothstep(0.85, 1.0, st.y));
     }
-    if (gH[6].y > 0.0) {
+    if (heroT(6).y > 0.0) {
         float k = heroSkirtD(p);
-        s.z = gH[6].y * max(1.0 - k * k, 0.0);
+        s.z = heroT(6).y * max(1.0 - k * k, 0.0);
     }
-    if (gH[14].y > 0.0) {
+    if (heroT(14).y > 0.0) {
         float k = heroGroundD(p);
-        s.z += gH[14].y * max(1.0 - k * k, 0.0);
+        s.z += heroT(14).y * max(1.0 - k * k, 0.0);
     }
     return s;
 }
@@ -192,10 +206,10 @@ float heroSmoothSum(vec3 p) {
 float heroGap(vec3 p) {
     if (gMatter) return matterGap(p);
     vec3 u = heroCapU(p);
-    float g = (heroCapD(length(u.xz), u.y, gH[1].y) - 1.0 - HERO_LOBES * gH[2].w / 0.55) * min(gH[0].w, gH[1].x) * 0.6;
-    if (gH[4].w > 0.0) g = min(g, (heroStemAt(p).x - 1.0) * min(gH[3].w, gH[12].x) * 0.9);
-    if (gH[6].y > 0.0) g = min(g, (heroSkirtD(p) - 1.0) * min(gH[5].w, gH[6].x) * 0.7);
-    if (gH[14].y > 0.0) g = min(g, (heroGroundD(p) - 1.0) * min(gH[13].w, gH[14].x) * 0.7);
+    float g = (heroCapD(length(u.xz), u.y, heroT(1).y) - 1.0 - HERO_LOBES * heroT(2).w / 0.55) * min(heroT(0).w, heroT(1).x) * 0.6;
+    if (heroT(4).w > 0.0) g = min(g, (heroStemAt(p).x - 1.0) * min(heroT(3).w, heroT(12).x) * 0.9);
+    if (heroT(6).y > 0.0) g = min(g, (heroSkirtD(p) - 1.0) * min(heroT(5).w, heroT(6).x) * 0.7);
+    if (heroT(14).y > 0.0) g = min(g, (heroGroundD(p) - 1.0) * min(heroT(13).w, heroT(14).x) * 0.7);
     return g;
 }
 
@@ -208,7 +222,7 @@ float heroErode(float base, float n, float e) {
 // cap billow coordinates turned by angle a around the ring core (up inside, outward over the top, down outside); near the
 // axis the unturned pattern (the rotation has no centre there)
 vec3 heroCapTurn(vec3 u, float angle) {
-    float rho = length(u.xz), a = max(HERO_RING * gH[1].y, 0.35);
+    float rho = length(u.xz), a = max(HERO_RING * heroT(1).y, 0.35);
     vec2 ax = rho > 1e-4 ? u.xz / rho : vec2(1.0, 0.0);
     float c = cos(angle), s = sin(angle);
     vec2 sec = vec2(rho - a, u.y);
@@ -229,7 +243,7 @@ float heroDomes(vec3 c) {
 }
 
 float heroCapLobes(vec3 u, vec3 seed, out vec3 c0) {
-    float phase = gH[2].z / HERO_ROLL_SPAN, sum = 0.0;
+    float phase = heroT(2).z / HERO_ROLL_SPAN, sum = 0.0;
     c0 = u * (0.5 / HERO_TILE) + seed;
     for (int k = 0; k < 2; k++) {
         float f = fract(phase + 0.5 * float(k)), weight = 1.0 - abs(2.0 * f - 1.0);
@@ -254,12 +268,12 @@ float heroCapLobes(vec3 u, vec3 seed, out vec3 c0) {
 const float HERO_KEEP_SECTION = 0.5678;
 const float HERO_KEEP_BALL = 0.4069;
 float matterAt(vec3 p) {
-    float size = max(gH[9].y, 1.0);
-    vec3 c = (p - gH[0].xyz) / (2.0 * size) * 0.5 + vec3(0.41, 0.13, 0.67);
+    float size = max(heroT(9).y, 1.0);
+    vec3 c = (p - heroT(0).xyz) / (2.0 * size) * 0.5 + vec3(0.41, 0.13, 0.67);
     float n = texture(PallNoise, c).r;
     float sum = 0.0;
     for (int j = 0; j < 5; j++) {
-        vec4 a = gH[MATTER_A[j]], b = gH[MATTER_B[j]];
+        vec4 a = heroT(matterA(j)), b = heroT(matterB(j));
         if (b.w <= 0.0) continue;
         vec3 q = p - a.xyz;
         float l2 = dot(b.xyz, b.xyz), t = l2 > 1e-6 ? clamp(dot(q, b.xyz) / l2, -1.0, 1.0) : 0.0;
@@ -276,20 +290,20 @@ float matterAt(vec3 p) {
 float heroCapAt(vec3 p, float cone) {
     // a matter row's billows are matterAt's, read once a sample (heroStep): its light comes from the smooth envelope
     if (gMatter) return 0.0;
-    if (gH[1].z <= 0.0) return 0.0;
+    if (heroT(1).z <= 0.0) return 0.0;
     vec3 u = heroCapU(p);
-    float dc = heroCapD(length(u.xz), u.y, gH[1].y);
-    float amp = HERO_LOBES * gH[2].w / 0.55;
+    float dc = heroCapD(length(u.xz), u.y, heroT(1).y);
+    float amp = HERO_LOBES * heroT(2).w / 0.55;
     if (dc > 1.0 + amp) return 0.0;
-    float seed = gH[6].w * 17.0;
+    float seed = heroT(6).w * 17.0;
     // domes: four across the cap's diameter (half a tile per cap radius), a second octave of eight on them; fine edges
     // only while the pixel resolves a 32nd of the cap
     vec3 c;
     float lobes = heroCapLobes(u, vec3(seed, 0.37 * seed, 0.71 * seed), c);
-    float fine = 1.0 - smoothstep(0.5, 1.0, cone * 32.0 / max(gH[0].w, 1e-3));
+    float fine = 1.0 - smoothstep(0.5, 1.0, cone * 32.0 / max(heroT(0).w, 1e-3));
     if (fine > 0.0) lobes += 0.2 * fine * (textureLod(PallNoise, c * 4.0 + vec3(0.53, 0.29, 0.17), 0.0).g - 0.5);
     float d = dc - 2.0 * amp * lobes;
-    return gH[1].z * gH[14].z * heroCapProfile(d);
+    return heroT(1).z * heroT(14).z * heroCapProfile(d);
 }
 
 // the cap's depth on a light path from p along d (d.y > 0) beyond reach blocks: one sample where the path crosses the cap's
@@ -297,64 +311,64 @@ float heroCapAt(vec3 p, float cone) {
 // 150-300 m up, the light samples reach 1.2-1.4 cap radii) took full sun and sky in its shadow: the ground dust under a
 // black cloud glowed white, brighter than the sunlit sand beside it
 float heroCapAbove(vec3 p, vec3 d, float reach) {
-    if (gMatter || d.y <= 0.02 || gH[1].z <= 0.0) return 0.0;
-    float s = (gH[0].y - p.y) / d.y;
+    if (gMatter || d.y <= 0.02 || heroT(1).z <= 0.0) return 0.0;
+    float s = (heroT(0).y - p.y) / d.y;
     if (s <= reach) return 0.0;
-    float chord = min(2.0 * gH[1].x / d.y, 2.0 * gH[0].w / max(sqrt(1.0 - d.y * d.y), 0.05));
+    float chord = min(2.0 * heroT(1).x / d.y, 2.0 * heroT(0).w / max(sqrt(1.0 - d.y * d.y), 0.05));
     return heroSmoothSum(p + d * s) * chord;
 }
 
 // hero sample at eye-relative p: extinction with billows (w) and light per path unit (rgb), as smokeStep returns
 vec4 heroStep(vec3 p, float cone) {
-    float seed = gH[6].w * 17.0;
+    float seed = heroT(6).w * 17.0;
     vec3 sig = vec3(0.0);
     if (gMatter) sig.x = matterAt(p);
     else sig.x = heroCapAt(p, cone);
-    if (!gMatter && gH[4].w > 0.0) {
+    if (!gMatter && heroT(4).w > 0.0) {
         vec2 st = heroStemAt(p);
         if (st.x < 1.0) {
             float rr = heroStemR(st.y);
-            vec3 q = (p - gH[3].xyz) / rr;
-            vec3 c = vec3(q.x, 0.5 * (q.y * rr - gH[8].w) / rr, q.z) * 0.5 + vec3(0.21, 0.63, 0.11) + seed;
+            vec3 q = (p - heroT(3).xyz) / rr;
+            vec3 c = vec3(q.x, 0.5 * (q.y * rr - heroT(8).w) / rr, q.z) * 0.5 + vec3(0.21, 0.63, 0.11) + seed;
             float n = texture(PallNoise, c).r;
             sig.y = heroStemPeak(st.y) * heroErode(1.0 - st.x * st.x, n, 0.5) * (1.0 - smoothstep(0.85, 1.0, st.y)) / 0.75;
         }
     }
-    if (!gMatter && gH[6].y > 0.0) {
+    if (!gMatter && heroT(6).y > 0.0) {
         float k = heroSkirtD(p);
         if (k < 1.0) {
-            vec3 c = (p - gH[5].xyz) / max(2.0 * gH[6].x, 1.0) * 0.5 + vec3(0.77, 0.19, 0.43) + seed;
+            vec3 c = (p - heroT(5).xyz) / max(2.0 * heroT(6).x, 1.0) * 0.5 + vec3(0.77, 0.19, 0.43) + seed;
             float n = texture(PallNoise, c).b;
-            sig.z = gH[6].y * heroErode(1.0 - k * k, n, 0.5) / 0.75;
+            sig.z = heroT(6).y * heroErode(1.0 - k * k, n, 0.5) / 0.75;
         }
     }
-    // wave-lifted ground dust: thin, eroded by its own noise riding with it (fullvol), surface dust albedo (the stem's)
+    // wave-lifted ground dust: thin, eroded by its own noise riding with it, surface dust albedo (the stem's)
     float sg = 0.0;
-    if (!gMatter && gH[14].y > 0.0) {
+    if (!gMatter && heroT(14).y > 0.0) {
         float k = heroGroundD(p);
         if (k < 1.0) {
-            vec3 c = (p - gH[13].xyz) / max(2.0 * gH[14].x, 1.0) * 0.5 + vec3(0.29, 0.83, 0.57) + seed;
+            vec3 c = (p - heroT(13).xyz) / max(2.0 * heroT(14).x, 1.0) * 0.5 + vec3(0.29, 0.83, 0.57) + seed;
             float n = texture(PallNoise, c).g;
-            sg = gH[14].y * heroErode(1.0 - k * k, n, 0.5) / 0.75;
+            sg = heroT(14).y * heroErode(1.0 - k * k, n, 0.5) / 0.75;
         }
     }
     float st = sig.x + sig.y + sig.z + sg;
     if (st <= 1e-7) return vec4(0.0);
-    // material: cap and stem soot (shares gH[1].w, gH[12].y of their extinction) and dust ω' by part
-    float sootShare = gH[1].w;
-    if (gMatter) sootShare = gH[9].x;
-    float capSoot = sig.x * sootShare, stemSoot = sig.y * gH[12].y, soot = capSoot + stemSoot;
-    vec3 w = (soot * vec3(SMOKE_SOOT_W) + (sig.x - capSoot) * gH[7].rgb + (sig.y - stemSoot + sg) * gH[8].rgb + sig.z * gH[9].rgb) / st;
+    // material: cap and stem soot (shares heroT(1).w, heroT(12).y of their extinction) and dust ω' by part
+    float sootShare = heroT(1).w;
+    if (gMatter) sootShare = heroT(9).x;
+    float capSoot = sig.x * sootShare, stemSoot = sig.y * heroT(12).y, soot = capSoot + stemSoot;
+    vec3 w = (soot * vec3(SMOKE_SOOT_W) + (sig.x - capSoot) * heroT(7).rgb + (sig.y - stemSoot + sg) * heroT(8).rgb + sig.z * heroT(9).rgb) / st;
     float g = (soot * SMOKE_SOOT_G + (st - soot) * SMOKE_DUST_G) / st;
     // depths toward lights: own billow at the point (self-shadow over a tenth of the cap) and the noise-free envelope beyond
     // own billows toward the light: two cap samples with their domes (a sunlit dome top is lit, the fold behind it is not);
     // the envelope beyond them without noise
-    float size = gH[0].w;
-    if (gMatter) size = gH[9].y;
+    float size = heroT(0).w;
+    if (gMatter) size = heroT(9).y;
     float R = max(size, 1.0), h1 = 0.05 * R, h2 = 0.15 * R, h3 = 0.3 * R;
     float own = (sig.y + sig.z + sg) * h1;
     float up;
-    // fullvol: the billows' own shadow from two samples with their domes (h1, h2), the envelope beyond without noise (the third
+    // the billows' own shadow from two samples with their domes (h1, h2), the envelope beyond without noise (the third
     // billow sample at h3 cost a third of the cap's light for a shade the envelope carries)
     if (gHeroFine) up = own + heroCapAt(p + vec3(0.0, h1, 0.0), cone) * h1 + heroCapAt(p + vec3(0.0, h2, 0.0), cone) * (h2 - h1)
             + heroSmoothSum(p + vec3(0.0, h3, 0.0)) * (h3 - h2) + heroSmoothSum(p + vec3(0.0, 0.6 * R, 0.0)) * 0.4 * R + heroSmoothSum(p + vec3(0.0, 1.2 * R, 0.0)) * R;
@@ -363,7 +377,7 @@ vec4 heroStep(vec3 p, float cone) {
     // depth takes the cap's depth through that share, not whole (a cap 50 m wide 200 m up hides ~6 % of the sky)
     float capUp = heroCapAbove(p, vec3(0.0, 1.0, 0.0), 2.2 * R);
     if (capUp > 0.0) {
-        float H = gH[0].y - p.y, dome = R * R / (R * R + H * H);
+        float H = heroT(0).y - p.y, dome = R * R / (R * R + H * H);
         up += -log(1.0 - dome + dome * exp(-min(capUp, 30.0)));
     }
     float down = own + st * h1 + heroSmoothSum(p - vec3(0.0, 0.4 * R, 0.0)) * 0.6 * R + heroSmoothSum(p - vec3(0.0, 1.2 * R, 0.0)) * R;
@@ -391,10 +405,10 @@ vec4 heroStep(vec3 p, float cone) {
     // ground's full shadow, a flat black underside (street view: sRGB 16 over a quarter of the frame)
     float groundTau = 0.0;
     if (!gMatter && gSun.y > 0.05) {
-        float groundY = gH[5].y, topY = gH[0].y + gH[1].x;
+        float groundY = heroT(5).y, topY = heroT(0).y + heroT(1).x;
         if (gMatter) {
-            groundY = gH[10].y;
-            topY = gH[11].y;
+            groundY = heroT(10).y;
+            topY = heroT(11).y;
         }
         vec3 g0 = vec3(p.x, groundY, p.z);
         float L = max(topY - groundY, 1.0) / gSun.y;
@@ -471,7 +485,7 @@ vec4 heroMarch(int k, vec3 dir, float ta, float tb, float jitter, int steps, boo
         }
         t += ds;
     }
-    float wgt = gH[7].w;
+    float wgt = heroT(7).w;
     return vec4(light * wgt, 1.0 - wgt * (1.0 - tr));
 }
 
@@ -515,10 +529,10 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
         if (sp.y <= sp.x) continue;
         if (j < scan) left -= 1;
         heroLoad(k);
-        if (gH[7].w <= 0.0) continue;
+        if (heroT(7).w <= 0.0) continue;
         // a matter row lights from its smooth envelope (its capsules are metres to tens across: billow self-shadow there
         // cost five capsules a sample for a shade under a few pixels)
-        gHeroFine = !gMatter && max(gH[0].w, gH[13].w) > HERO_FINE_PX * max(sp.x, 1.0) * gPixel;
+        gHeroFine = !gMatter && max(heroT(0).w, heroT(13).w) > HERO_FINE_PX * max(sp.x, 1.0) * gPixel;
         // a matter row (smooth capsules metres to tens across) needs fewer samples than a cloud's billowed cap (a raid's 770 m
         // fire plumes over its clouds crossed a ray dozens of times at eight each: the pall's rays ×2.5)
         int lo = HERO_STEPS_MIN, hi = most;
