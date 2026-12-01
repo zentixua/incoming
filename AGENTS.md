@@ -29,8 +29,8 @@ instructions: work in a worktree from `origin/main`.
 
 ## How these rules work: principles first (Artem, 29.11, permanent)
 Knowledge is a few principles from which behaviour follows, the way traffic rules follow from a few ideas; a written
-rule is either a principle or a non-obvious exception or pitfall that cannot be derived. Simple and standard beats
-custom and clever: do as an experienced modern team does.
+rule is either a principle or a non-obvious exception or pitfall that cannot be derived. Do as an experienced modern
+team does.
 - **Apply a rule by its reason.** A step is required only where its reason applies to the case. Checks scale with the
   risk of the change: a small fix gets a small check, a step whose purpose the case does not touch is skipped, and the
   PR says so in one line. No fixed ritual (full measurement, rehearsal, extra review) is added "to be safe".
@@ -117,21 +117,32 @@ defense, `launcher/`, `grid/` blackout, `sound/`, `client/`, `work/` tick budget
   `data/incoming/almighty/notes/strikes.md`. Munition recipes use Create with vanilla fallback via `neoforge:mod_loaded`.
 
 ## Principles: picture, physics and settings
+**Vision** (Artem, 01.12, permanent): real weapons under real names in the Minecraft world. A strike, from launch to the
+last dust cloud, looks and sounds like the best real footage, and the world remembers it.
+- **The picture is the judge:** what players see and hear, beside the best real footage.
+- **Reality is the frame:** everything has a cause, place, time and size; one set of laws everywhere, for everyone.
+  Inside it the picture decides; it never leaves it. Deviations only deliberate and open.
+- **No deeper than the screen:** precision nobody sees or hears is no goal.
+- **Beautiful and smooth, for everyone:** laggy pretty and smooth ugly both fail.
+- **Player sets conditions, world answers:** configure causes, not consequences.
+- **Simple and ready-made beats clever:** alike things work alike, no patches.
+- **One mod among many:** change only our own, get along with other mods.
+- **Never:** a Hollywood fire show, cartoonish, a simulator for numbers' sake, slow, breaking others.
+
 **Concept** (Artem, 19.11, permanent):
-1. **The picture is the judge.** The goal is what players see and hear, beside the best real footage of the
-   phenomenon (real test film, then high-end film VFX that stays physically plausible; nuclear blast wave and the
-   haze behind it: Silo S3E09, 01:00:26–01:00:37). Spectacle and cinema are the main measure: mesmerizing, never an
-   invented Hollywood fire show.
-2. **Physics is the frame, not the goal.** It sets what keeps the world believable and consistent everywhere: cause,
-   order, place, time, scale, what burns and what breaks, the same in every chunk and every case (day/night,
-   field/city, wind, one strike or a hundred). Nothing appears finished: it originates where/when its cause acts, then
-   follows shared world laws (wind, time, gravity).
+1. **Reference footage:** the best real footage of the phenomenon (real test film, then high-end film VFX that stays
+   physically plausible; nuclear blast wave and the haze behind it: Silo S3E09, 01:00:26–01:00:37), mesmerizing as
+   cinema.
+2. **Physics is the frame, not the goal.** It keeps the world believable and consistent: cause, order, place, time,
+   scale, what burns and what breaks, the same in every chunk and every case (day/night, field/city, wind, one strike or
+   a hundred). Nothing appears finished: it originates where/when its cause acts, then follows shared world laws (wind,
+   time, gravity).
 3. **Model no deeper than the screen shows.** If a simple rule gives the same picture, take it and simplify the deep
-   model; precision that never reaches the screen is not a goal. Order: community tools, then a simple rule, then our
-   own model; more only when the simpler one fails, shown by a frame or number. Two errors: "childish" (finished
-   objects at the wrong place/time, eyeballed numbers) and "excess" (complexity or cost invisible in game). Strike
-   smoke and dust (Artem, 29.11): truth in what is seen, simplicity in the computation; lifetimes and sizes come from
-   real observation (footage, field tests), not hidden heavy physics; effects that disagree are brought to it.
+   model. Order: community tools, then a simple rule, then our own model; more only when the simpler one fails, shown by
+   a frame or number. Two errors: "childish" (finished objects at the wrong place/time, eyeballed numbers) and "excess"
+   (complexity or cost invisible in game). Strike smoke and dust (Artem, 29.11): truth in what is seen, simplicity in
+   the computation; lifetimes and sizes come from real observation (footage, field tests), not hidden heavy physics;
+   effects that disagree are brought to it.
 4. **Presentation is free within plausibility.** Light, colour, contrast, billows, detail, movement, sound and camera
    are strengthened toward the reference footage, marked `presentation:` in code, without changing facts. A size, height
    or shape serving the agreed look is the owner's call, never Artem's question (22.11), as a marked deviation.
@@ -146,11 +157,10 @@ defense, `launcher/`, `grid/` blackout, `sound/`, `client/`, `work/` tick budget
 - **Game launch, physical effects at the target.** Craft, press launch; target charge, blast, fragments, destruction
   and damage follow real specs/laws. Each number from `WeaponSpec` or law with nearby source; missing-data values
   marked `(est.)`, approximate laws identified.
-- **Picture and performance both** (Artem, 25.10-28.11): laggy pretty and smooth ugly both fail. Optimizing
-  never visibly hurts the picture; presets fit PCs, the highest looks best. Each effect holds a frame-cost
-  limit at any strike count; redesign what needs hacks. Optimize what is visibly
-  slow (tick, preparation, memory, saves, frame, network) by measurement unasked: real play, player's pack and
-  shaders, heaviest moment, hitches and 1 % lows. We do not ship a known visible slowdown.
+- **Picture and performance both** (Artem, 25.10-28.11): optimizing never visibly hurts the picture; presets fit PCs,
+  the highest looks best. Each effect holds a frame-cost limit at any strike count; redesign what needs hacks. Optimize
+  what is visibly slow (tick, preparation, memory, saves, frame, network) by measurement unasked: real play, player's
+  pack and shaders, heaviest moment, hitches and 1 % lows. We do not ship a known visible slowdown.
 - **Flight/air defense use our own game model** (Artem, 21.10): plausible/serious, not 1:1 real flight specs, guidance,
   radar or damage models. Shared class laws (inertia/bank, altitude-speed trade, gravity/drag/wind for unpowered,
   `guidance/`); game numbers in `WeaponSpec.Handling`, `Ballistic`, marked “not physical”.
@@ -160,12 +170,11 @@ defense, `launcher/`, `grid/` blackout, `sound/`, `client/`, `work/` tick budget
   look fixes on it. Model handoff = crossfade; if the seam shows, the new model owns it all. No condition (water,
   several detonations, a view) and no handoff returns to an older model unless Artem agreed to it.
   Review: either is serious.
-- **Configure causes, not consequences.** Player sets conditions, world computes consequences. Four setting kinds:
-  world rules (phenomena, permissions, salvos, flight time, real-product choices: nuclear yield 1–15 kt, burst height);
-  map time/distance scale (`GAME` default, `REAL`, `CUSTOM`); performance (one work budget/tick, quality); convenience.
-  Laws compute crater size, destruction, kill probability, penetration, audibility, smoke amount/lifetime. Excess
-  setting signals: named after a consequence (“blast power ×”, “kill probability”, “radar range”) or a multiplier
-  without physical meaning.
+- **Settings:** four kinds: world rules (phenomena, permissions, salvos, flight time, real-product choices: nuclear
+  yield 1–15 kt, burst height); map time/distance scale (`GAME` default, `REAL`, `CUSTOM`); performance (one work
+  budget/tick, quality); convenience. Laws compute crater size, destruction, kill probability, penetration, audibility,
+  smoke amount/lifetime. Excess setting signals: named after a consequence (“blast power ×”, “kill probability”, “radar
+  range”) or a multiplier without physical meaning.
 - **Minecraft scale.** Block = meter, so dimensions/everything at target (charge, fragments, crater, penetration,
   damage) stay real under every setting. Real-speed fast weapons cross the short render range (hundreds of
   blocks) in fractions of a second. Approach speed is game property, not product: two spec numbers
@@ -181,8 +190,7 @@ defense, `launcher/`, `grid/` blackout, `sound/`, `client/`, `work/` tick budget
   slower than real, never backward; stopped day keeps its last rate). A jump (sleep, `/time`) with nobody awake moves
   both and ends a show; with someone awake only unseen states (doses, injuries, repairs). No time setting.
 - **Physics deviations** only preset scale, Artem's decision or concept 4's owner call; mark every one “not
-  physical” in code and guide deviation list (game flight speeds/heights, wave 0.35; real values in weapon table). No
-  silent deviations.
+  physical” in code and guide deviation list (game flight speeds/heights, wave 0.35; real values in weapon table).
 - **Complaints and CI-missed bugs never repeat:** each fix gets a test/check that would catch recurrence; a new model inherits them.
 
 ## Mod boundaries and compatibility: standard mod practice (Artem, 26.10)
@@ -299,5 +307,3 @@ Task → branch → code → the checks the change needs → PR → CI → one r
   vanilla explosion breaks them via Sable mixin), Sodium, **host Iris with shaders**, Voxy (via Roxy) with LOD Server
   Support for distance (Distant Horizons is not in the pack; its support stays an optional `compat/` path, `dh.md`),
   Flashback, Essential; the dedicated server uses the pack's `main`. Both server and clients require the mod jar.
-- Shahed/missile have no moving-target lead (`Dive.intercept` only for the Lancet dive): own game flight model
-  (Artem, 21.10).
