@@ -1,0 +1,10 @@
+# Rig facts (laptop, 30.11)
+- Rig: branch claude/project-thread-skwxs5-rig; tools/raid_rig.py run --root <dir> <name> <ref> --town volcano --view angle-2; tools/raid_jitter.py --smoke-mask; camera shake must be 0 (earlier numbers before ~20:30 UTC included camera shake).
+- Gate (shake off, smoke-only, day 130-178 s): pops <= 1.5 %, p95 <= 0.2. References: flipbook 0.4 % / 0.0; fullvol 0.1 % / 0.0; old -shape B 40.6 % / 7.77.
+- jitter2 00b346d0b default (budget on): 3.3 % (cause take) / 6.3 % (puffs take) FAIL. Switches on the puffs take: off=share 1.4 % / 0.12 PASS but fill 30-43 screens vs 16 (bench GPU +37-111 %, landing fps 44->32, Fx CPU +90 %); off=merge 1.6 % / 0.055 but loses the brown dust mass at 100-150 s and cuts a straight edge; off=all 1.5 % / 0.065, fill ~3x. Pop frames (shake on, cause take): a merged group's completed result or a fit entry swapping in on one frame (completed 2.1x, fit_in 2.3x vs other frames).
+- BUG: SmokePuffs$Draw.holdPlace AIOOBE 2048 at placeTube[placeCount]: the merge partial-absorb scratch path grows places/placeSeed alone; holdPlace grows all arrays only when placeCount == placeSeed.length. Fix: grow all per-place arrays together. (Rig had a local patch only.)
+- Live fps (street player, noisy 30-56 / 7-12): fullvol 39 / 9, native 39 / 11, soft 44 / 9.
+- Street camera: beach spot (-1114, 600), eye 7.8 m; the old spot sat in palm crowns that caught fire (the "squares").
+- Beach under haze turns whitish at 60 s in both fullvol and puffs: shared, not yet explained.
+- Held for inherent flicker: 3-volume (near-camera haze flashes one frame), 6-toon (whole-cloud banding jumps), 7-voxel (cubes blink, 21 %), 8-dither (dots shimmer, 18 %).
+For fullvol after round 3 (rig facts at 09e8da4b6): remaining sprite smoke also comes from (1) each cloud's first instant while its volume slot fades in (hero < 1) — puffs then crossfade; (3) smoke trails of burning debris flying out of the blast. Both must go to volume or be removed for "no flat smoke". Vanilla block-fire smoke is not ours.
