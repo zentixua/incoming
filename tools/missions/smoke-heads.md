@@ -6,7 +6,7 @@ groups it is in. `ready` = film now; `wait` = not yet (keep any older takes of i
 |---|---|---|---|---|
 | flipbook | claude/project-thread-skwxs5-flipbook | bae33cb0e | wait | 1 2 3 4 |
 | ribbon | claude/project-thread-skwxs5-ribbon | 56e692b0e | wait | 4 |
-| soft | claude/project-thread-skwxs5-soft | 8dd9e2d48 | ready | 1 2 3 4 |
+| soft | claude/project-thread-skwxs5-soft | a49f60422 | ready | 1 2 3 4 |
 | fullvol | claude/project-thread-skwxs5-fullvol | 339d78f69 | wait | 1 2 3 |
 
 ## Groups (each clip: the three variants listed, in this panel order)
