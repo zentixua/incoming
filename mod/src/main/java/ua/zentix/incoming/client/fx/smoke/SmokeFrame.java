@@ -64,6 +64,10 @@ public final class SmokeFrame {
         double sky = ua.zentix.incoming.client.far.FarView.skyLuminance(level, partial);
         float[] probe = HERO_PROBE;
         heroOn = on;
+        // without the volume (its programs failed, the GPU watchdog turned it off) no cloud holds a slot: the puffs draw them
+        // whole. A single pall frame not drawn keeps the slots (nothing else draws that frame; resetting them crossfaded every
+        // cloud from matter rows back to its volume over the next 0.6 s)
+        if (!on) FarBlasts.heroesLost();
         int clouds = on ? FarBlasts.heroes(eye, forward, partial, sky, probe, 0) : 0;
         // every other source's matter in rows after the clouds (MatterRows)
         int matter = on && ua.zentix.incoming.client.far.MatterRows.on()

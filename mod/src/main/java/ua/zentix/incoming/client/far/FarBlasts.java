@@ -1333,7 +1333,7 @@ public final class FarBlasts {
     private static final Event[] HERO_BEST = new Event[HERO_CAP];
     private static final double[] HERO_SCORE = new double[HERO_CAP];
 
-    /** The pall pass did not draw this frame: no hero is on screen, so every cloud's puffs take all of its matter again. */
+    /** The volume is off ({@code SmokeFrame}): no cloud holds a slot, so every cloud's puffs take all of its matter again. */
     public static void heroesLost() {
         for (Event e : EVENTS) {
             e.hero = 0;
