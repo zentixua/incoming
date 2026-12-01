@@ -68,11 +68,6 @@ class WaterSalvoTest {
         public boolean sprayClubs() {
             return true;
         }
-
-        @Override
-        public boolean sprayClubs(double seconds) {
-            return water.aloft(seconds - born) > 0;
-        }
     }
 
     /** Frame quads on screen (tangents): center, half-sizes, opacity, frame, is spray, is flat; veil. */

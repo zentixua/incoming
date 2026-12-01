@@ -110,17 +110,15 @@ public final class SmokeGrid {
         }
 
         /**
-         * Source has spray: water thrown upward and falling back (water explosion); clumps with more drops than
-         * soot and dust use spray frames ({@code FxAtlas.spray6}). Otherwise all use smoke frames: launch-cloud water
-         * and condensation clouds are mist rising with gas, not falling.
+         * Source has spray: water thrown upward and falling back (water explosion); its segments (the jets) with more
+         * drops than soot and dust use spray frames ({@code FxAtlas.spray6}) for the source's whole life. Its point
+         * clumps (the mist the falling column leaves, condensation) and every other source's clumps use smoke frames:
+         * launch-cloud water and condensation are mist rising with gas, not falling, and spray frames stretched over the
+         * thin mist layer drew white streaks. A property of the matter, never of the source's age: switched when the last
+         * jet returned, the mist changed frames and merge kind on one frame ({@code WaterMistSwitchTest}).
          */
         default boolean sprayClubs() {
             return false;
-        }
-
-        /** At age seconds: after water-explosion jets fall, remaining mist needs clumps without falling streaks. */
-        default boolean sprayClubs(double seconds) {
-            return sprayClubs();
         }
 
         /**
@@ -186,8 +184,8 @@ public final class SmokeGrid {
 
     /**
      * Effects-layer clump appearance (baked simulation frames, {@code FxAtlas}): shape is presentation, matter and
-     * size follow model. {@link #SMOKE}: explosion, fire, launch cloud (cloud-cap frames; source with spray renders drop
-     * clumps as spray, {@link Source#sprayClubs}); {@link #EJECTA}: soil ejecta curtain ({@link Ejecta}: dust-impact
+     * size follow model. {@link #SMOKE}: explosion, fire, launch cloud (cloud-cap frames; source with spray renders its drop
+     * segments as spray, {@link Source#sprayClubs}); {@link #EJECTA}: soil ejecta curtain ({@link Ejecta}: dust-impact
      * frames, JangaFX “Grenade Dust Impact”); {@link #CRUSH}: cohesive crushed dust (concrete, stone, masonry, slab:
      * building-collapse dust frames, “Building Implosion”); {@link #AIRBURST}: airburst cloud (airburst
      * frames, “Mid-Air Explosion”).
