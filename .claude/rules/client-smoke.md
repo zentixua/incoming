@@ -23,8 +23,10 @@ paths:
   priority uses snapshot age in seconds, including time hidden, with young clouds first. Reserve the measured
   source cost plus margin before starting its next emit. Never replay a partial snapshot or one from the future.
   On return from exclusion, discard a snapshot older than 0.25 s until the first fresh update; continuously visible clouds retain their last
-  complete snapshot even when the refresh round is longer at low FPS. Preserve original source order during replay:
-  puff merging is order-sensitive. Fire and nuclear sources retain their existing paths.
+  complete snapshot even when the refresh round is longer at low FPS. Between refreshes a snapshot is replayed moved
+  on at each entry's rate from the sample before (matched by identity, `Sink.slot`), no farther ahead than that interval:
+  held still, a cloud of a 100-strike round stood for ~6 frames and stepped every 0.1 s (`SmokeJitterTest`).
+  Preserve original source order during replay: puff merging is order-sensitive. Fire and nuclear sources retain their existing paths.
 - Selection uses distance to the bound centre: broad empty margins must not dominate nearby clouds.
   `GroundDust.support` builds interval bounds from displayed-ring mass moments, monotone lofted fractions and
   entrainment survival; common ring settling cancels. Positive/negative wind sums cover terrain delays.
@@ -48,8 +50,8 @@ paths:
   121 screens from the old plan). At any other view than its own, the recorded quads and ribbons are measured on the
   current screen by the plan's fill law (`Recording.trim`): a turn brings quads planned beside the old frame into view
   (30°: 20.2 screens of a 13.3-screen plan). Over the budget, the most visible are kept in `fit`'s order while they fit;
-  over by more than the fade share (1 − `FIT_FADE`), the frame is planned at once. Never draw a recording without it. The alternating `Draw`s continue one history: merge level, cluster share and the
-  occlusion grid tier (`adoptOcclusion`). The camera vectors of a frame are copied into the filling `Draw`'s storage
+  over by more than the fade share (1 − `FIT_FADE`), the frame is planned at once. Never draw a recording without it. The alternating `Draw`s continue one history: merge level, the plan's merges
+  (`adoptLinks`), cluster share and the occlusion grid tier (`adoptOcclusion`). The camera vectors of a frame are copied into the filling `Draw`'s storage
   (`cameraBasis`), never into one being planned, and without per-frame allocation.
   The planning `Draw` must read only its own arrays and immutable or frozen inputs: `FarView` holds copies of the camera
   vectors, and a source's `visible` state that ticks change is saved at `begin` (`Source.visibility`). No Level, chunk

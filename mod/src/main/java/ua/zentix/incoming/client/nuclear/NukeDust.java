@@ -112,7 +112,7 @@ public final class NukeDust {
             if (RANDOM.nextFloat() < 0.6f) {
                 // litter scraps: small, dark, heavy — travel farther than dust and fall
                 double u = thrown * (0.4 + 0.7 * RANDOM.nextDouble());
-                Fx.smoke().vel(cos * u, u * (0.2 + 0.4 * RANDOM.nextDouble()), sin * u).size(0.12f, 0.2f).life(30 + RANDOM.nextInt(30))
+                Fx.smoke().soft(false).vel(cos * u, u * (0.2 + 0.4 * RANDOM.nextDouble()), sin * u).size(0.12f, 0.2f).life(30 + RANDOM.nextInt(30))
                         .color(0x2A2420, 0x3A322C).alpha(0.95f).drag(0.97f).gravity(0.05f).collide().wind(0).fadeIn(0).fadeFrom(0.8f).spin(0.3f)
                         .budget(FxBudget.DEBRIS).spawn(level, x, top + 0.5 + RANDOM.nextDouble() * 2, z);
             }

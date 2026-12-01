@@ -136,6 +136,9 @@ public final class SmokePreparation {
                 try {
                     if (!e.source.emit(seconds, e.staging)) { e.dead = true; continue; }
                     Snapshot swap = e.ready; e.ready = e.staging; e.staging = swap;
+                    // the sample before (now in staging) gives each entry its rate of change until the next refresh
+                    if (e.hasSample && swap != null && seconds > e.sampledAt) e.ready.rates(swap, seconds - e.sampledAt);
+                    else e.ready.still();
                     e.sampledAt = seconds;
                     e.hasSample = true;
                     e.returning = false;
@@ -167,8 +170,13 @@ public final class SmokePreparation {
             Entry e = entries.get(s);
             if (e.legacy) {
                 if (!s.emit(seconds, draw.sink(s, seconds))) { entries.remove(s); it.remove(); }
-            } else if (e.selected && e.hasSample && !e.dead && seconds >= e.sampledAt)
-                e.ready.replay(draw.sink(s, e.sampledAt));
+            } else if (e.selected && e.hasSample && !e.dead && seconds >= e.sampledAt) {
+                // Between refreshes the sample moves on at its last rate, no farther ahead than the interval it was measured
+                // over: a cloud refreshed every few frames (16 refreshes a frame, a round of 100 clouds is ~6 frames, 0.1 s at
+                // 60 frames/s) otherwise stood still and stepped once a round (SmokeJitterTest).
+                double ahead = Math.min(seconds - e.sampledAt, e.ready.interval);
+                e.ready.replay(draw.sink(s, e.sampledAt + ahead), ahead);
+            }
         }
     }
 
@@ -182,16 +190,18 @@ public final class SmokePreparation {
         for (Entry e : entries.values()) {
             SmokeBounds o = e.bounds;
             double water = 0, dust = 0, soot = 0;
-            int n = e.ready == null ? 0 : e.ready.count;
+            int n = e.ready == null ? 0 : e.ready.count, slots = 0;
+            for (int k = 0; k < n; k++) if (e.ready.data[k * Snapshot.WIDTH] == 2) slots++;
             for (int k = 0; k < n; k++) {
                 int i = k * Snapshot.WIDTH + 3;
+                if (e.ready.data[k * Snapshot.WIDTH] == 2) continue;
                 if (e.ready.data[k * Snapshot.WIDTH] == 0) { soot += e.ready.data[i + 8]; dust += e.ready.data[i + 9]; water += e.ready.data[i + 10]; }
                 else { soot += e.ready.data[i + 5] + e.ready.data[i + 12]; dust += e.ready.data[i + 6] + e.ready.data[i + 13]; }
             }
             b.append(String.format(java.util.Locale.ROOT, "%n  %s@%x age %.2f bounds %s y %.0f..%.0f w %.0f sel %b sample %s clumps %d water %.3g dust %.3g soot %.3g dead %b",
                     e.source.getClass().getSimpleName(), System.identityHashCode(e.source), e.source.age(seconds), o.empty() ? "empty" : "box",
                     o.minY, o.maxY, Math.max(o.maxX - o.minX, o.maxZ - o.minZ), e.selected,
-                    e.hasSample ? String.format(java.util.Locale.ROOT, "%.2f", seconds - e.sampledAt) : "none", n, water, dust, soot, e.dead));
+                    e.hasSample ? String.format(java.util.Locale.ROOT, "%.2f", seconds - e.sampledAt) : "none", n - slots, water, dust, soot, e.dead));
         }
         return b.toString();
     }
@@ -199,16 +209,64 @@ public final class SmokePreparation {
     /** Reusable raw model output. Camera-dependent selection, lighting and merging still run in the current frame. */
     private static final class Snapshot implements SmokeGrid.Sink {
         private static final int WIDTH = 23;
-        private double[] data = new double[WIDTH * 128];
-        private int count;
+        /** Payload numbers of a clump and a tube piece that move with time; their widths and masses (clamped on the way). */
+        private static final int[] SEGMENT_MOVES = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 14, 15}, TUBE_MOVES = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 17, 18, 19};
+        private static final int[] SEGMENT_WIDTHS = {6, 7}, SEGMENT_MASSES = {8, 9, 10}, TUBE_WIDTHS = {3, 4, 10, 11, 19}, TUBE_MASSES = {5, 6, 12, 13};
+        private double[] data = new double[WIDTH * 128], rate = new double[WIDTH * 128];
+        /** Each entry's identity ({@link SmokeGrid.Sink#slot}, then counting on), as the planner numbers puffs. */
+        private int[] ids = new int[128];
+        private int count, nextId;
         private SmokeGrid.Look look = SmokeGrid.Look.SMOKE;
         private double frame;
+        /** Seconds between this sample and the one its rates came from (0: none, it stands still). */
+        double interval;
+        private int[] lookup = new int[0];
 
-        void clear() { count = 0; look = SmokeGrid.Look.SMOKE; frame = 0; }
+        void clear() { count = 0; nextId = 0; look = SmokeGrid.Look.SMOKE; frame = 0; interval = 0; }
+
+        void still() {
+            interval = 0;
+            java.util.Arrays.fill(rate, 0, count * WIDTH, 0);
+        }
+
+        /** Rates from {@code past}, {@code dt} seconds before: per entry of the same identity, kind and look. */
+        void rates(Snapshot past, double dt) {
+            if (rate.length < data.length) rate = new double[data.length];
+            java.util.Arrays.fill(rate, 0, count * WIDTH, 0);
+            int top = 0;
+            for (int k = 0; k < past.count; k++) if (past.data[k * WIDTH] != 2) top = Math.max(top, past.ids[k] + 1);
+            if (lookup.length < top) lookup = new int[Math.max(top, 2 * lookup.length)];
+            java.util.Arrays.fill(lookup, 0, top, -1);
+            for (int k = 0; k < past.count; k++) if (past.data[k * WIDTH] != 2 && past.ids[k] >= 0) lookup[past.ids[k]] = k;
+            for (int k = 0; k < count; k++) {
+                int b = k * WIDTH, id = ids[k];
+                if (data[b] == 2 || id < 0 || id >= top || lookup[id] < 0) continue;
+                int c = lookup[id] * WIDTH;
+                if (past.data[c] != data[b] || past.data[c + 1] != data[b + 1]) continue;
+                rate[b + 2] = (data[b + 2] - past.data[c + 2]) / dt;
+                for (int f : data[b] == 0 ? SEGMENT_MOVES : TUBE_MOVES) rate[b + 3 + f] = (data[b + 3 + f] - past.data[c + 3 + f]) / dt;
+            }
+            interval = dt;
+        }
+
+        /** Value of entry number {@code i} (absolute index) {@code ahead} seconds after the sample. */
+        private double at(int i, double ahead) {
+            return data[i] + rate[i] * ahead;
+        }
         @Override public void look(SmokeGrid.Look value, double at) { look = value; frame = at; }
+        /** Slot entries are kind 2: their identity in the frame field. */
+        @Override public void slot(int id) {
+            int i = next(false);
+            data[i - 3] = 2;
+            data[i - 1] = id;
+            ids[count - 1] = -1;
+            nextId = id;
+        }
 
         private int next(boolean tube) {
-            if ((count + 1) * WIDTH > data.length) data = java.util.Arrays.copyOf(data, data.length * 2);
+            if ((count + 1) * WIDTH > data.length) { data = java.util.Arrays.copyOf(data, data.length * 2); rate = java.util.Arrays.copyOf(rate, data.length); }
+            if (count == ids.length) ids = java.util.Arrays.copyOf(ids, 2 * count);
+            ids[count] = nextId++;
             int i = count++ * WIDTH;
             data[i] = tube ? 1 : 0; data[i + 1] = look.ordinal(); data[i + 2] = frame;
             return i + 3;
@@ -217,10 +275,16 @@ public final class SmokePreparation {
         @Override
         public void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double soot, double dust,
                             double water, float dr, float dg, float db, double kelvin, double rise) {
+            segment(x, y, z, ax, ay, az, sh, sv, 1, soot, dust, water, dr, dg, db, kelvin, rise);
+        }
+
+        @Override
+        public void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double taper, double soot,
+                            double dust, double water, float dr, float dg, float db, double kelvin, double rise) {
             int i = next(false);
             data[i] = x; data[i+1] = y; data[i+2] = z; data[i+3] = ax; data[i+4] = ay; data[i+5] = az;
             data[i+6] = sh; data[i+7] = sv; data[i+8] = soot; data[i+9] = dust; data[i+10] = water;
-            data[i+11] = dr; data[i+12] = dg; data[i+13] = db; data[i+14] = kelvin; data[i+15] = rise;
+            data[i+11] = dr; data[i+12] = dg; data[i+13] = db; data[i+14] = kelvin; data[i+15] = rise; data[i+16] = taper;
         }
 
         @Override
@@ -234,15 +298,31 @@ public final class SmokePreparation {
         }
 
         private static final SmokeGrid.Look[] LOOKS = SmokeGrid.Look.values();
-        void replay(SmokeGrid.Sink out) {
+        private final double[] moved = new double[WIDTH];
+
+        /** The sample {@code ahead} seconds on (0: as taken): moving numbers at their rates, widths and masses kept positive. */
+        void replay(SmokeGrid.Sink out, double ahead) {
             for (int n = 0; n < count; n++) {
                 int b = n * WIDTH, i = b + 3;
-                out.look(LOOKS[(int) data[b+1]], data[b+2]);
-                if (data[b] == 0) out.segment(data[i], data[i+1], data[i+2], data[i+3], data[i+4], data[i+5], data[i+6], data[i+7],
-                        data[i+8], data[i+9], data[i+10], (float) data[i+11], (float) data[i+12], (float) data[i+13], data[i+14], data[i+15]);
-                else out.tube(data[i], data[i+1], data[i+2], data[i+3], data[i+4], data[i+5], data[i+6], data[i+7], data[i+8], data[i+9],
-                        data[i+10], data[i+11], data[i+12], data[i+13], (float) data[i+14], (float) data[i+15], (float) data[i+16],
-                        data[i+17], data[i+18], data[i+19]);
+                if (data[b] == 2) { out.slot((int) data[b+2]); continue; }
+                double[] d = data;
+                if (ahead > 0 && interval > 0) {
+                    System.arraycopy(data, b, moved, 0, WIDTH);
+                    boolean segment = data[b] == 0;
+                    moved[2] = at(b + 2, ahead);
+                    for (int f : segment ? SEGMENT_MOVES : TUBE_MOVES) moved[3 + f] = at(i + f, ahead);
+                    for (int f : segment ? SEGMENT_WIDTHS : TUBE_WIDTHS) moved[3 + f] = Math.max(moved[3 + f], 0.5 * data[i + f]);
+                    for (int f : segment ? SEGMENT_MASSES : TUBE_MASSES) moved[3 + f] = Math.max(moved[3 + f], 0);
+                    d = moved;
+                    b = 0;
+                    i = 3;
+                }
+                out.look(LOOKS[(int) d[b+1]], d[b+2]);
+                if (d[b] == 0) out.segment(d[i], d[i+1], d[i+2], d[i+3], d[i+4], d[i+5], d[i+6], d[i+7], d[i+16],
+                        d[i+8], d[i+9], d[i+10], (float) d[i+11], (float) d[i+12], (float) d[i+13], d[i+14], d[i+15]);
+                else out.tube(d[i], d[i+1], d[i+2], d[i+3], d[i+4], d[i+5], d[i+6], d[i+7], d[i+8], d[i+9],
+                        d[i+10], d[i+11], d[i+12], d[i+13], (float) d[i+14], (float) d[i+15], (float) d[i+16],
+                        d[i+17], d[i+18], d[i+19]);
             }
         }
     }

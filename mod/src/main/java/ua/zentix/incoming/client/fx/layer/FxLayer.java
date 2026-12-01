@@ -429,6 +429,7 @@ public final class FxLayer {
             SceneDepth.bindSee(s);
             light.turnOnLightLayer();
             s.safeGetUniform("FxFogColor").set(FOG.color[0], FOG.color[1], FOG.color[2], FOG.color[3]);
+            SoftLook.bind(s);
             s.safeGetUniform("FxScene").set(scene >= 0 ? 1f : 0f);
             s.safeGetUniform("FxProbes").set(seen >= 0 ? 1f : 0f);
             FxAtlas.Sprite glow = FxAtlas.glow();

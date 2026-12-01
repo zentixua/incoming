@@ -140,10 +140,12 @@ public final class FarBlasts {
          * cloud — mixed with the first share of {@link CloudModel#capMatterShare}) and the ejecta clods (the curtain — the colour of the material itself:
          * wet clods with humus are darker than dry dust, physics.md front F).
          */
-        final float dustR, dustG, dustB, matterR, matterG, matterB, clodR, clodG, clodB;
+        final float dustR, dustG, dustB, matterR, matterG, matterB;
         /** Curtain of ejecta from loose ground ({@link Ejecta}); null — the target has none. */
         @Nullable
         final Ejecta curtain;
+        /** The stem pieces of the frame being emitted ({@link StemRow}). */
+        private final StemRow stemRow = new StemRow();
         /** Attenuation of the curtain's grains, in kg of mixture dust ({@link SmokeGrid#dustK} by the clods' colour) per kg of grains. */
         final double curtainK;
         boolean soundPending;
@@ -192,12 +194,10 @@ public final class FarBlasts {
             matterR = SmokeGrid.dustAlbedo(m.r);
             matterG = SmokeGrid.dustAlbedo(m.g);
             matterB = SmokeGrid.dustAlbedo(m.b);
-            GroundMaterial gm = model.target.material();
-            clodR = SmokeGrid.dustAlbedo(gm.r);
-            clodG = SmokeGrid.dustAlbedo(gm.g);
-            clodB = SmokeGrid.dustAlbedo(gm.b);
             curtain = curtain(model, source);
-            curtainK = curtain == null ? 0 : m.extinction() / SmokeGrid.dustK(clodR, clodG, clodB);
+            // the curtain is the crater's fine grains (clods are particles, Ejecta), the same dry fines as the dust (dustColour): coloured
+            // as the soil block, its 8 jets read as black legs at 2–5 s, where Mk-82 shows a light dust ring (shape-report round 5)
+            curtainK = curtain == null ? 0 : m.extinction() / SmokeGrid.dustK(dustR, dustG, dustB);
         }
 
         double distanceTo(Vec3 p) {
@@ -299,16 +299,10 @@ public final class FarBlasts {
             return SmokePuffs.settled(sourceAge(seconds), model.topSeconds);
         }
 
-        /** Spray — of an explosion on water. */
+        /** Spray — of an explosion on water (its jets; the mist ring is smoke-framed throughout). */
         @Override
         public boolean sprayClubs() {
             return water != null;
-        }
-
-        @Override
-        public boolean sprayClubs(double seconds) {
-            // After the last jet returns — a suspension of small droplets, not falling spray streaks.
-            return water != null && water.aloft(sourceAge(seconds)) > 0;
         }
 
         /** Above the terrain that blocks the explosion point at a distance (the last ray, {@link #trace}). */
@@ -371,6 +365,11 @@ public final class FarBlasts {
                 float cr = mix(matterR, dustR, share), cg = mix(matterG, dustG, share), cb = mix(matterB, dustB, share);
                 model.blobs(t, new CloudModel.Blobs() {
                     @Override
+                    public void slot(int id) {
+                        out.slot(id);
+                    }
+
+                    @Override
                     public void blob(double bx, double by, double bz, double sh, double sv, double soot, double dustKg, double water, double kelvin,
                                      double rise) {
                         out.look(cap, capFrame);
@@ -380,29 +379,45 @@ public final class FarBlasts {
                     @Override
                     public void ground(double bx, double by, double bz, double sh, double sv, double dustKg, double kelvin) {
                         out.look(SmokeGrid.Look.SMOKE, 0);
-                        out.blob(x + bx, y + by, z + bz, sh, sv, 0, dustKg, 0, dustR, dustG, dustB, kelvin, 0);
+                        // presentation (prototype, SoftLook): the skirt as a thin low haze — wider across, its optical depth scaled
+                        double spread = ua.zentix.incoming.client.fx.layer.SoftLook.dustSpread();
+                        out.blob(x + bx * spread, y + by, z + bz * spread, sh * spread, sv, 0,
+                                dustKg * spread * spread * ua.zentix.incoming.client.fx.layer.SoftLook.dustK(), 0, dustR, dustG, dustB, kelvin, 0);
                     }
 
                     @Override
                     public void crushed(double bx, double by, double bz, double sh, double sv, double dustKg, double kelvin) {
                         out.look(crush, crushFrame);
-                        out.blob(x + bx, y + by, z + bz, sh, sv, 0, dustKg, 0, matterR, matterG, matterB, kelvin, 0);
+                        // presentation (prototype, SoftLook): the crushed-material skirt thinned as the ground dust above
+                        double spread = ua.zentix.incoming.client.fx.layer.SoftLook.dustSpread();
+                        out.blob(x + bx * spread, y + by, z + bz * spread, sh * spread, sv, 0,
+                                dustKg * spread * spread * ua.zentix.incoming.client.fx.layer.SoftLook.dustK(), 0, matterR, matterG, matterB, kelvin, 0);
                     }
 
-                    // the stem — as a tube, like a fire's trail (near and far without beads); its puffs' frame — by the cloud's growth, as for the cap
                     @Override
                     public void tube(double ax, double ay, double az, double sa, double massA, double bx, double by, double bz, double sb,
                                      double massB, double kelvin, double rise) {
-                        out.tube(x + ax, y + ay, z + az, sa, sa, 0, massA, x + bx, y + by, z + bz, sb, sb, 0, massB, dustR, dustG, dustB, kelvin, rise,
-                                sa / Math.max(growth, 1));
+                        stemRow.add(ax, ay, az, sa, 0, massA, bx, by, bz, sb, 0, massB, kelvin, rise);
+                    }
+
+                    // the stem with its soot (CloudModel.STEM_SOOT): one row of both matters ({@link StemRow})
+                    @Override
+                    public void stem(double ax, double ay, double az, double sa, double sootA, double massA, double bx, double by, double bz, double sb,
+                                     double sootB, double massB, double kelvin, double rise) {
+                        stemRow.add(ax, ay, az, sa, sootA, massA, bx, by, bz, sb, sootB, massB, kelvin, rise);
                     }
                 });
+                stemRow.flush(out, x, y, z, dustR, dustG, dustB);
             }
             out.look(SmokeGrid.Look.SMOKE, 0);
-            if (curtain != null && t < curtain.life) curtainClubs(curtain, t, seed, x, y, z, curtainK, clodR, clodG, clodB, out);
+            // each group keeps its own numbers ({@link SmokeGrid.Sink#slot}): the cloud's changing count must not renumber them
+            if (curtain != null && t < curtain.life) curtainClubs(curtain, t, seed, x, y, z, curtainK, dustR, dustG, dustB, out);
+            out.slot(SLOT_CONDENSATION);
             if (t < model.condensationSeconds()) condensation(t, out);
-            // Jets come out of the surface, even when the charge itself is under it.
-            if (water != null) water.blobs(t, out, x, y + water.depth, z);
+            out.slot(SLOT_WATER);
+            // Jets come out of the surface, even when the charge itself is under it; each drawn by the strike's seed (WaterBlast.jetLook, band).
+            // presentation (soft): the base surge on water drawn as thin as the ground's skirt (SoftLook.dustK, the same footage)
+            if (water != null) water.blobs(t, out, x, y + water.depth, z, SLOT_WATER, ua.zentix.incoming.client.fx.layer.SoftLook.dustK(), seed);
             return true;
         }
 
@@ -445,15 +460,78 @@ public final class FarBlasts {
 
     /**
      * Puffs of the ejecta curtain {@code c} at age t with base (x, y, z): jets as segments, grains as dust with the same
-     * attenuation ({@code k} — kg of mixture dust per kg of grains, albedo ω' of the clods), impact frames into dust by the share of the
+     * attenuation ({@code k} — kg of mixture dust per kg of grains, albedo ω' of its dry fine grains, the dust's), impact frames into dust by the share of the
      * curtain's life (up to
      * nine tenths on the ground); then, at the receiver, a smoke cloud again.
      */
     static void curtainClubs(Ejecta c, double t, long seed, double x, double y, double z, double k, float r, float g, float b, SmokeGrid.Sink out) {
         out.look(SmokeGrid.Look.EJECTA, FxAtlas.lifeFrame(SmokeGrid.Look.EJECTA, t / Math.max(c.settled, 1e-3)));
-        c.jets(t, seed, (jx, jy, jz, ax, ay, az, sigma, kg) -> out.segment(x + jx, y + jy, z + jz, ax, ay, az, sigma, sigma, 0, kg * k, 0, r, g, b,
-                CloudModel.T_AIR_K, 0));
+        c.jets(t, seed, new Ejecta.Jets() {
+            @Override
+            public void jet(double jx, double jy, double jz, double ax, double ay, double az, double sigma, double kg) {
+                out.segment(x + jx, y + jy, z + jz, ax, ay, az, sigma, sigma, 0, kg * k, 0, r, g, b, CloudModel.T_AIR_K, 0);
+            }
+
+            // a landed jet must not renumber the ones still flying
+            @Override
+            public void slot(int id) {
+                out.slot(SLOT_CURTAIN + id);
+            }
+        });
         out.look(SmokeGrid.Look.SMOKE, 0);
+    }
+
+    /** Clump identities after the cloud model's ({@link CloudModel#SLOTS}): curtain jets, condensation, water. */
+    static final int SLOT_CURTAIN = CloudModel.SLOTS, SLOT_CONDENSATION = SLOT_CURTAIN + Ejecta.SLOTS, SLOT_WATER = SLOT_CONDENSATION + 64;
+
+    /**
+     * The stem of a cloud as one row of Gaussian puffs along its axis ({@code SmokeGrid.Sink#segment}: puffs 1.2σ of its narrow end
+     * apart, a fractional last one), from its pieces' foot to their top, with their soot and dust and their mean σ, tapered from
+     * the foot's σ to the top's (`CloudModel.stemSigma`): drawn with the mean σ all along, the column was 0.78–0.86 of the cap's
+     * width at a quarter of its height against footage's 0.45–0.60; two rows split at the middle kept the taper but moved the
+     * upper row's puffs as the stem grew (SmokeJitterTest: 0.70 identity pops a frame for one strike, bound 0.6; shape-report
+     * round 5). Drawn as a tube, the trail's places (every half disc, each a cluster) overlapped dozens of times across a column as
+     * wide as the cap: 100 strikes' stems doubled the plan's fill before merging (40 → 79 screens, SmokeRaidTest), the plan went to
+     * merge level 3 and the raid's puffs regrouped 9 times a frame (SmokeJitterTest). The row costs as the cap's puffs do; its puffs
+     * do not merge with one another (one segment).
+     */
+    static final class StemRow {
+        private double ax, ay, az, bx, by, bz, sigma, soot, dust, kelvin, rise, length, foot, top;
+        private int pieces;
+
+        void add(double ax, double ay, double az, double sa, double sootA, double dustA, double bx, double by, double bz, double sb, double sootB,
+                 double dustB, double kelvin, double rise) {
+            double len = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay) + (bz - az) * (bz - az));
+            if (pieces++ == 0) {
+                this.ax = ax;
+                this.ay = ay;
+                this.az = az;
+                sigma = soot = dust = this.kelvin = this.rise = length = 0;
+                foot = sa;
+            }
+            this.bx = bx;
+            this.by = by;
+            this.bz = bz;
+            top = sb;
+            soot += 0.5 * (sootA + sootB) * len;
+            dust += 0.5 * (dustA + dustB) * len;
+            sigma += 0.5 * (sa + sb) * len;
+            this.kelvin += kelvin * len;
+            this.rise += rise * len;
+            length += len;
+        }
+
+        /** The row into {@code out} at the cloud's place (x, y, z), dust of albedo (r, g, b); then empty for the next frame. */
+        void flush(SmokeGrid.Sink out, double x, double y, double z, float r, float g, float b) {
+            if (pieces == 0) return;
+            pieces = 0;
+            if (!(length > 0) || soot + dust <= 0) return;
+            double s = sigma / length, taper = foot > 0 && top > 0 ? top / foot : 1;
+            out.slot(CloudModel.SLOT_STEM);
+            out.look(SmokeGrid.Look.SMOKE, 0);
+            out.segment(x + 0.5 * (ax + bx), y + 0.5 * (ay + by), z + 0.5 * (az + bz), 0.5 * (bx - ax), 0.5 * (by - ay), 0.5 * (bz - az), s, s, taper,
+                    soot, dust, 0, r, g, b, kelvin / length, rise / length);
+        }
     }
 
     /** Albedo of a mix of two dusts: share {@code share} of the first (by attenuation). */

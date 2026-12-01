@@ -46,7 +46,7 @@ class WaterSalvoTest {
         public boolean emit(double seconds, SmokeGrid.Sink out) {
             double t = seconds - born;
             if (t < 0) return true;
-            return water.blobs(t, out, x, y, z);
+            return water.blobs(t, out, x, y, z, 0, 1, seed);
         }
 
         @Override
@@ -68,11 +68,6 @@ class WaterSalvoTest {
         public boolean sprayClubs() {
             return true;
         }
-
-        @Override
-        public boolean sprayClubs(double seconds) {
-            return water.aloft(seconds - born) > 0;
-        }
     }
 
     /** Frame quads on screen (tangents): center, half-sizes, opacity, frame, is spray, is flat; veil. */
@@ -90,7 +85,9 @@ class WaterSalvoTest {
             if (a < 0.002f) return;
             Vector3f f = view.forward(), l = view.left(), up = view.up();
             double depth = dx * f.x + dy * f.y + dz * f.z;
-            if (depth <= 0.3) return;
+            // right at the camera the square melts as fx.fsh melts it (SmokePuffs.NEAR_FROM, NEAR_FADE; the veil takes what melts)
+            a *= (float) Math.clamp((depth - SmokePuffs.NEAR_FROM) / SmokePuffs.NEAR_FADE, 0, 1);
+            if (a < 0.002f) return;
             int frame = -1, spray = 0, mirror = 0;
             for (int i = 0; i < FxAtlas.PUFF6_FRAMES; i++) {
                 for (int m = 0; m < 2; m++) {

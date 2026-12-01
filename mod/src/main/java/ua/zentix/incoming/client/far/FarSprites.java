@@ -137,6 +137,25 @@ public final class FarSprites implements SmokePuffs.Out {
         out.part(was);
     }
 
+    /** Look identity of the next baked puff ({@link SmokePuffs.Out#identity}; 0: none): only the diagnostic fixed order reads it. */
+    private long nextId;
+
+    @Override
+    public void identity(long key, long seed, int id, int child) {
+        nextId = key;
+    }
+
+    private long takeId() {
+        long id = nextId;
+        nextId = 0;
+        return id;
+    }
+
+    /** Sort key of a baked puff: its distance, or with {@code incoming.smoke.off=sort} a fixed place by identity ({@link SmokeSwitches}). */
+    private static float sortKey(long id, double d) {
+        return id != 0 && SmokeSwitches.current().sort() ? SmokeSwitches.orderKey(id) : (float) d;
+    }
+
     /**
      * Baked puff ({@link FxAtlas#puff6}: frame sprite, blend mix with the next frame), centered at (dx, dy, dz) from the camera,
      * with half-sizes halfA across and halfB up. Color (r, g, b) is the material in skylight at the eye; the shader applies
@@ -159,11 +178,12 @@ public final class FarSprites implements SmokePuffs.Out {
     @Override
     public void puff6(double dx, double dy, double dz, double halfA, double halfB, FxAtlas.Sprite sprite, float mix, float shade, float r, float g,
                       float b, float a, float sun, float blur) {
+        long id = takeId();
         if (a < 0.002f) return;
         double d = Math.sqrt(dx * dx + dy * dy + dz * dz), unfold = FarDraw.fold(d, far);
         FxQuads.Part was = out.part(FxQuads.Part.CLUBS);
         out.sixWay(mix, shade, sun, blur);
-        out.facePosition((float) (dx * unfold), (float) (dy * unfold), (float) (dz * unfold), (float) d, (float) (halfA * unfold),
+        out.facePosition((float) (dx * unfold), (float) (dy * unfold), (float) (dz * unfold), sortKey(id, d), (float) (halfA * unfold),
                 (float) (halfB * unfold), sprite, Math.min(1, r * a), Math.min(1, g * a), Math.min(1, b * a), Math.min(1, a),
                 (float) Math.max(halfA, halfB) * FxQuads.SOFT, (float) unfold, LightTexture.FULL_BRIGHT, 0);
         out.sixWay(-1);
@@ -193,11 +213,12 @@ public final class FarSprites implements SmokePuffs.Out {
     @Override
     public void puff6Flat(double dx, double dy, double dz, double halfA, double halfB, double soft, double angle, FxAtlas.Sprite sprite, float mix, float shade,
                           float r, float g, float b, float a, float sun, float blur) {
+        long id = takeId();
         if (a < 0.002f) return;
         double d = Math.sqrt(dx * dx + dy * dy + dz * dz), unfold = FarDraw.fold(d, far);
         FxQuads.Part was = out.part(FxQuads.Part.CLUBS);
         out.sixWay(mix, shade, sun, blur);
-        out.flat((float) (dx * unfold), (float) (dy * unfold), (float) (dz * unfold), (float) d, (float) (halfA * unfold), (float) (halfB * unfold),
+        out.flat((float) (dx * unfold), (float) (dy * unfold), (float) (dz * unfold), sortKey(id, d), (float) (halfA * unfold), (float) (halfB * unfold),
                 angle, sprite, Math.min(1, r * a), Math.min(1, g * a), Math.min(1, b * a), Math.min(1, a),
                 (float) soft, (float) unfold, LightTexture.FULL_BRIGHT, 0);
         out.sixWay(-1);
@@ -224,8 +245,10 @@ public final class FarSprites implements SmokePuffs.Out {
         if (a < 0.002f) return;
         double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
         FxQuads.Part was = out.part(FxQuads.Part.VEIL);
+        boolean quiet = out.quiet(true);
         out.billboard((float) dx, (float) dy, (float) dz, (float) d, (float) half, 0, FxAtlas.white(), Math.min(1, r * a), Math.min(1, g * a),
                 Math.min(1, b * a), Math.min(1, a), 0, 1, light, 0);
+        out.quiet(quiet);
         out.part(was);
         counts[5]++;
     }
@@ -244,6 +267,7 @@ public final class FarSprites implements SmokePuffs.Out {
         int n = SmokePuffs.Veil.N;
         float depth = veil.depth();
         FxQuads.Part was = out.part(FxQuads.Part.VEIL);
+        boolean quiet = out.quiet(true);
         for (int j = 0; j + 1 < n; j++) {
             for (int i = 0; i + 1 < n; i++) {
                 int a = SmokePuffs.Veil.index(i, j), b = SmokePuffs.Veil.index(i + 1, j), c = SmokePuffs.Veil.index(i + 1, j + 1),
@@ -257,6 +281,7 @@ public final class FarSprites implements SmokePuffs.Out {
             }
         }
         out.endVeil();
+        out.quiet(quiet);
         out.part(was);
         counts[5]++;
     }
@@ -532,9 +557,11 @@ public final class FarSprites implements SmokePuffs.Out {
                           float alphaB, int lightB, float r, float g, float b, float[] joint) {
         RibbonShape q = SHAPE;
         FxQuads.Part was = out.part(FxQuads.Part.RIBBONS);
+        boolean quiet = out.quiet(true);
         if (!q.set(far, fx, fy, fz, ax, ay, az, halfA, alphaA, bx, by, bz, halfB, alphaB, joint)) {
             if (q.cap) joint[0] = Float.NaN;
             emitVeilAndCap(q, r, g, b, lightA);
+            out.quiet(quiet);
             out.part(was);
             return false;
         }
@@ -550,6 +577,7 @@ public final class FarSprites implements SmokePuffs.Out {
         out.vertex(q.x1 + q.nx * q.hb, q.y1 + q.ny * q.hb, q.z1 + q.nz * q.hb, s.u1(), v, cr * ab, cg * ab, cb * ab, ab, soft, ub, lightB, 0);
         out.vertex(q.x1 - q.nx * q.hb, q.y1 - q.ny * q.hb, q.z1 - q.nz * q.hb, s.u0(), v, cr * ab, cg * ab, cb * ab, ab, soft, ub, lightB, 0);
         out.glowShape(false);
+        out.quiet(quiet);
         out.part(was);
         counts[3]++;
         joint[0] = q.nx;

@@ -110,17 +110,15 @@ public final class SmokeGrid {
         }
 
         /**
-         * Source has spray: water thrown upward and falling back (water explosion); clumps with more drops than
-         * soot and dust use spray frames ({@code FxAtlas.spray6}). Otherwise all use smoke frames: launch-cloud water
-         * and condensation clouds are mist rising with gas, not falling.
+         * Source has spray: water thrown upward and falling back (water explosion); its segments (the jets) with more
+         * drops than soot and dust use spray frames ({@code FxAtlas.spray6}) for the source's whole life. Its point
+         * clumps (the mist the falling column leaves, condensation) and every other source's clumps use smoke frames:
+         * launch-cloud water and condensation are mist rising with gas, not falling, and spray frames stretched over the
+         * thin mist layer drew white streaks. A property of the matter, never of the source's age: switched when the last
+         * jet returned, the mist changed frames and merge kind on one frame ({@code WaterMistSwitchTest}).
          */
         default boolean sprayClubs() {
             return false;
-        }
-
-        /** At age seconds: after water-explosion jets fall, remaining mist needs clumps without falling streaks. */
-        default boolean sprayClubs(double seconds) {
-            return sprayClubs();
         }
 
         /**
@@ -186,8 +184,8 @@ public final class SmokeGrid {
 
     /**
      * Effects-layer clump appearance (baked simulation frames, {@code FxAtlas}): shape is presentation, matter and
-     * size follow model. {@link #SMOKE}: explosion, fire, launch cloud (cloud-cap frames; source with spray renders drop
-     * clumps as spray, {@link Source#sprayClubs}); {@link #EJECTA}: soil ejecta curtain ({@link Ejecta}: dust-impact
+     * size follow model. {@link #SMOKE}: explosion, fire, launch cloud (cloud-cap frames; source with spray renders its drop
+     * segments as spray, {@link Source#sprayClubs}); {@link #EJECTA}: soil ejecta curtain ({@link Ejecta}: dust-impact
      * frames, JangaFX “Grenade Dust Impact”); {@link #CRUSH}: cohesive crushed dust (concrete, stone, masonry, slab:
      * building-collapse dust frames, “Building Implosion”); {@link #AIRBURST}: airburst cloud (airburst
      * frames, “Mid-Air Explosion”).
@@ -203,6 +201,14 @@ public final class SmokeGrid {
          */
         default void look(Look look, double frame) {}
 
+        /**
+         * Identity of the following matter: the next clump, segment or tube piece is number {@code id} of its source, later
+         * ones count on from it. The identity holds a puff's own look (cluster offsets, sizes, frames, mirroring), so it
+         * must name the same matter every frame: a group whose member count changes (dust sectors the front has not yet
+         * reached, curtain jets that have landed) would otherwise renumber everything after it, and those puffs jump to
+         * other places, sizes and frames in one frame. Without a call, clumps are numbered by emission order.
+         */
+        default void slot(int id) {}
 
         /**
          * Gaussian clump spread over segment center − (ax, ay, az) to center + (ax, ay, az) (see {@link SmokeGrid}):
@@ -211,6 +217,16 @@ public final class SmokeGrid {
          */
         void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double soot, double dust,
                      double water, float dustR, float dustG, float dustB, double kelvin, double rise);
+
+        /**
+         * {@link #segment} whose σ (both σh and σv) grows linearly along the row by {@code taper} (σ at +a over σ at −a), keeping
+         * {@code sh}, {@code sv} as the row's mean: a stem narrow at its foot and as wide as the cap under it. Sinks that cannot
+         * vary σ along a row take the mean.
+         */
+        default void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double taper, double soot,
+                             double dust, double water, float dustR, float dustG, float dustB, double kelvin, double rise) {
+            segment(x, y, z, ax, ay, az, sh, sv, soot, dust, water, dustR, dustG, dustB, kelvin, rise);
+        }
 
         /**
          * Smoke tube piece between ends a and b (world cross-section centers; fire plume, explosion-cloud stem): each end has

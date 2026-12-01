@@ -75,6 +75,8 @@ class SmokePipelineTest {
         Calls c = new Calls();
         FarFlightView.budget();
         for (SmokeGrid.Source b : raid) b.emit(now, SmokePuffs.sink(view, c, b, now));
+        // the plans compare without the drawn veil's history: the inline and the lagging replayed paths drew different pasts
+        SmokePuffs.veilForget();
         SmokePuffs.flush();
         return c;
     }
@@ -277,7 +279,8 @@ class SmokePipelineTest {
             FarFlightView.budget();
             for (SmokeGrid.Source b : raid) b.emit(now, SmokePuffs.sink(zoom, screen, b, now));
             SmokePuffs.flush();
-            assertTrue(screen.fill() <= SmokePuffs.FILL_BUDGET + 1e-9, SmokeRaidTest.NAMES[camera] + ": zoomed fill " + screen.fill());
+            assertTrue(screen.fill() <= SmokePuffs.FILL_BUDGET + 1e-9, SmokeRaidTest.NAMES[camera] + ": zoomed fill " + screen.fill() + " (plan: raw "
+                    + SmokePuffs.lastRaw() + ", floor " + SmokePuffs.lastFloor() + ", share " + SmokePuffs.lastShare() + ", fill " + SmokePuffs.lastFill() + ")");
         }
     }
 

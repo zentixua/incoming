@@ -45,7 +45,7 @@ public final class FxParticle {
     private int fadeIn, fadeAfter;
     private float fadeFrom, glow, glowTicks, drag, rise, gravity, wind, driftX, driftZ;
     private Fx.@org.jetbrains.annotations.Nullable Thermal thermal;
-    private boolean paper, prelit;
+    private boolean paper, prelit, soft;
     /** Emissive overexposure ({@link Fx.Spec#hdr}). */
     private float hdr;
     private boolean collide, smooth;
@@ -105,6 +105,7 @@ public final class FxParticle {
         driftZ = s.driftZ;
         thermal = s.thermal;
         paper = s.paper;
+        soft = s.soft;
         prelit = s.prelit;
         hdr = s.hdr;
         collide = s.collide;
@@ -315,6 +316,7 @@ public final class FxParticle {
         FxQuads.Part was = out.part(budget == FxBudget.DEBRIS ? FxQuads.Part.DEBRIS
                 : kind == Fx.Kind.FIRE || kind == Fx.Kind.FIREBALL ? FxQuads.Part.FIRE : FxQuads.Part.PARTICLES);
         texels(out, kind, smooth);
+        boolean wasQuiet = out.quiet(soft);
         out.opacity(a);
         // emissive matter blooms (FxBloom): fire, sparks, flash, ball; smoke, dust, ring and ash do not
         out.emission(kind.lit ? 0 : hdr);
@@ -336,6 +338,7 @@ public final class FxParticle {
             }
         }
         out.emission(0);
+        out.quiet(wasQuiet);
         out.part(was);
     }
 

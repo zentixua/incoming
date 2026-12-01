@@ -382,12 +382,13 @@ carry only a thin film of settled dust. A leafy canopy is permeable: the surface
 dust. Water gives none: by a shore the dust lies mostly over the land. Dusty air is heavier
 than clean air, so the dust spreads out along the surface it came from and follows the ground up and down gentle
 slopes; where it drifts past an edge (a roof, a cliff) it sinks to the surface below: thick dust in seconds, thin dust
-slower. It climbs gentle slopes but not walls: in a street between houses it stays in the street, in wind or calm. While the cloud rises, a
-thin column of dust is drawn up under it. An interceptor bursting in the air leaves no crater and no dust, unless it
-bursts low over the ground. Some of the fine dust of what a hit crushes rises with the hot gas. The gas carries the
-rest out of the crater or the hole along the surfaces around as a low surge: within half a second it is tens of blocks
-across (about 30 for a Shahed), born at the level of the hit, and from there it settles, drifts and spills over edges
-like the layer above (the split is an estimate: half in each). Walls taller than a person turn the surge into the open
+slower. It climbs gentle slopes but not walls: in a street between houses it stays in the street, in wind or calm. Under the cloud a
+column of dust about as wide as the cloud joins it to the ground, a dark trail of the rising fireball. An interceptor bursting in the air leaves no crater and no dust, unless it
+bursts low over the ground. Of the fine dust a hit crushes, and tears up under its fireball, about a tenth
+rises in the hot cloud and a quarter in the column; the gas carries the rest, two thirds, out of the crater or the hole
+along the surfaces around as a low surge, as measured at explosive tests: within half a second it is tens of blocks
+across (about 30 for a Shahed) and about 15 blocks high for a Shahed, born at the level of the hit, and from there it
+settles, drifts and spills over edges like the layer above. Walls taller than a person turn the surge into the open
 ground, so at a crossroads it runs down the streets, and farther than in a field: the same gas has less room (an estimate). Below the roofs the wind in a street blows
 along it, and the walls hold the dust, so the haze drifts down the street instead of into the houses. Only a small share of crushed stone and concrete is fine
 enough to hang in the air, so a Shahed in a street leaves a grey haze you can see through: thick at a few seconds,
@@ -474,8 +475,10 @@ moves, and you hear it rumble.
 In sufficiently humid air a white condensation shell appears briefly behind the pressure front, after the air expands
 and cools below its dew point. It evaporates as pressure recovers. Rain makes it much easier to see; dry air may give
 no shell. Its negative-phase history and outer extent are estimates. By day the cloud rises higher than at
-night, when cold air near the ground holds it down. A cloud stays visible for minutes, until it has spread too thin to
-see. Sparks, clods of earth, the dust and sparks of fragment hits and, where fuel was left in the tank, burning
+night, when cold air near the ground holds it down. A cloud stays visible for a time that grows with the charge, as in footage of real
+strikes: about 2 minutes for a Lancet or a Grad, 4.5 for a Shahed, 6.5 for a cruise missile, a little longer for a hit on stone or
+a building. It thins out where it drifts and is never cut off at once; the low dust goes a little sooner. A burst in
+the air that lifts no dust from the ground is gone within a minute. Sparks, clods of earth, the dust and sparks of fragment hits and, where fuel was left in the tank, burning
 pieces are particles. A burning piece in flight leaves puffs of grey-black wood smoke that rise with their own heat and
 drift away, and its flame lights the smoke around it. The bomb's blast is drawn the same way: a
 breach gives the cloud of the part of the charge that went into the air, a deeper blast a smaller cloud from the mouth of

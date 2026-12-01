@@ -34,7 +34,8 @@ public final class FxQuads {
             VertexFormatElement.Usage.GENERIC, 1);
     /**
      * Look of a baked puff ({@link #sixWay(float, float, float, float)}): x — how settled its smoke is, 0…255 (the shader
-     * blurs its frame by that share, {@code fx.fsh} {@code SIX_BLUR}); y, z, w — reserved, 0. Unnormalized bytes, its own
+     * blurs its frame by that share, {@code fx.fsh} {@code SIX_BLUR}); y — 255 for smoke that is not a baked puff drawn
+     * in the quiet-smoke look ({@link #quiet}, {@code SoftLook}); z, w — reserved, 0. Unnormalized bytes, its own
      * element under a free number, like {@link #EMIT}; four bytes keep the vertex 4-aligned.
      */
     public static final VertexFormatElement LOOK = VertexFormatElement.register(VertexFormatElement.findNextId(), 0, VertexFormatElement.Type.UBYTE,
@@ -100,6 +101,16 @@ public final class FxQuads {
         final String label = name().toLowerCase(java.util.Locale.ROOT);
     }
 
+    /**
+     * The next quads are smoke or dust that is not a baked puff (particles, trail ribbons, the veil) and take the
+     * quiet-smoke look as the puffs do ({@code SoftLook}, {@code Look.y}); the previous state — returned.
+     */
+    public boolean quiet(boolean on) {
+        boolean was = quiet;
+        quiet = on;
+        return was;
+    }
+
     /** The next quads are part p ({@link Part}); the previous one — returned, to restore it after its own quads. */
     public Part part(Part p) {
         Part was = part;
@@ -114,6 +125,7 @@ public final class FxQuads {
         n = 0;
         nearest = opacity = emit = sixSun = sixBlur = 0;
         veiling = false;
+        quiet = false;
         probe = 0;
         part = Part.OTHER;
         glows = false;
@@ -237,6 +249,7 @@ public final class FxQuads {
     public static final float SUN_STEP = 100, SUN_MAX = 2.55f;
 
     private byte sixSun, sixBlur;
+    private boolean quiet;
 
     /** Greatest degree of the puffs' map shadow (soot — ~1.3) and steps in the byte band −13…−50 ({@code fx.fsh}). */
     public static final float SHADE_MAX = 1.5f;
@@ -351,7 +364,7 @@ public final class FxQuads {
         MemoryUtil.memPutByte(p + 33, nearest);
         MemoryUtil.memPutByte(p + 34, opacity);
         MemoryUtil.memPutByte(p + 35, emit != 0 ? emit : sixSun);
-        MemoryUtil.memPutInt(p + 36, sixBlur & 255);
+        MemoryUtil.memPutInt(p + 36, (sixBlur & 255) | (quiet ? 255 << 8 : 0));
         if (emit != 0) {
             glows = true;
             emits[n - 1] = true;

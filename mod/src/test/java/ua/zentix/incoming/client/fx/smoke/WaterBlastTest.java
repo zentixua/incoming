@@ -314,6 +314,63 @@ class WaterBlastTest {
         assertTrue(windy.mistSigmaV(20) > 2 * windy.mistSigmaV(0), "and the layer grows upward");
     }
 
+    /**
+     * The mist drawn by the soft look ({@code FarBlasts}: {@code SoftLook.dustK}) is a thin layer, as the ground's skirt: at its
+     * densest its column optical depth is 0.32–0.40, no more than the footage's 0.35–0.55 of light dust at the foot (the law's
+     * ring, 3.2–4.0, read as an opaque white disc on the bay, rig close-water 25 s), and the ring is where the law puts it: the
+     * same places and sizes, only thinner.
+     */
+    @Test
+    void softMistIsAThinLayer() {
+        double k = ua.zentix.incoming.client.fx.layer.SoftLook.dustK();
+        CloudModel.Air breeze = new CloudModel.Air(0.012, 0, -4, 0.14, 2, 0.6);
+        for (WeaponType wt : new WeaponType[]{WeaponType.LOITER, WeaponType.ROCKET, WeaponType.DRONE, WeaponType.MISSILE}) {
+            WaterBlast w = new WaterBlast(wt.spec().charge(), 0, DEEP, breeze);
+            double law = 0, soft = 0;
+            for (double t = w.landing() + 0.5; t < w.mistLife(); t += 1) {
+                List<double[]> ring = new ArrayList<>(), thin = new ArrayList<>();
+                w.blobs(t, (x, y, z, ax, ay, az, sh, sv, soot, dust, water, r, g, b, kelvin, rise) -> {
+                    if (ax == 0 && ay == 0 && az == 0) ring.add(new double[]{x, z, sh, CloudModel.DROP_K * water});
+                }, 0, 0, 0);
+                w.blobs(t, (x, y, z, ax, ay, az, sh, sv, soot, dust, water, r, g, b, kelvin, rise) -> {
+                    if (ax == 0 && ay == 0 && az == 0) thin.add(new double[]{x, z, sh, CloudModel.DROP_K * water});
+                }, 0, 0, 0, 0, k);
+                assertEquals(ring.size(), thin.size());
+                for (int i = 0; i < ring.size(); i++) {
+                    assertEquals(ring.get(i)[0], thin.get(i)[0], 1e-9, wt + ": the same place");
+                    assertEquals(ring.get(i)[2], thin.get(i)[2], 1e-9, wt + ": the same size");
+                }
+                law = Math.max(law, column(ring));
+                soft = Math.max(soft, column(thin));
+            }
+            String got = String.format(java.util.Locale.ROOT, "%s: densest mist column, law %.2f, drawn %.2f", wt, law, soft);
+            System.out.println("MIST " + got);
+            assertTrue(soft <= 0.55, got);
+            assertTrue(soft >= 0.1, got + ": still seen");
+        }
+    }
+
+    /** Largest column optical depth of Gaussians {x, z, σh, extinction} on a 1 m grid over their ring. */
+    private static double column(List<double[]> blobs) {
+        double most = 0, reach = 0, cx = 0, cz = 0;
+        for (double[] b : blobs) {
+            cx += b[0] / blobs.size();
+            cz += b[1] / blobs.size();
+        }
+        for (double[] b : blobs) reach = Math.max(reach, Math.hypot(b[0] - cx, b[1] - cz) + 3 * b[2]);
+        for (double x = cx - reach; x <= cx + reach; x += 1) {
+            for (double z = cz - reach; z <= cz + reach; z += 1) {
+                double tau = 0;
+                for (double[] b : blobs) {
+                    double r2 = ((x - b[0]) * (x - b[0]) + (z - b[1]) * (z - b[1])) / (2 * b[2] * b[2]);
+                    tau += b[3] / (2 * Math.PI * b[2] * b[2]) * Math.exp(-r2);
+                }
+                most = Math.max(most, tau);
+            }
+        }
+        return most;
+    }
+
     /** Foam: immediate at the cavity, elsewhere when water lands; fades. Wave: shallow-water limit and dω/dk at finite depth. */
     @Test
     void foamAndWaveOnTheWater() {

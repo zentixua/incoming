@@ -76,6 +76,8 @@ out float sixKey;
 out float sixSun;
 // how settled a baked puff's smoke is, 0…1 (SmokePuffs.settled): fx.fsh blurs its frame by it
 out float sixBlur;
+// smoke that is not a baked puff, drawn in the quiet-smoke look (FxQuads.quiet, byte Look.y: 255): 1 — yes
+out float quiet;
 out vec3 sixBall;
 out vec3 sixKeyDir;
 // world up in the puff's map axes: sky light comes from above, the ground's reflection from below (fx.fsh: skyDome)
@@ -244,6 +246,7 @@ void main() {
     fog = Normal.x;
     nearest = Normal.y;
     opacity = Normal.z;
+    quiet = Look.y > 127.5 ? 1.0 : 0.0;
     emitGain = 0.0;
     emitSpot = 0.0;
     veilNearDepth = 0.0;

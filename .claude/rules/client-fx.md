@@ -335,7 +335,7 @@ paths:
   previous one. Particles are pulled by the air toward its velocity (`FxParticle`). Engine smoke comes as particles, and the
   trail has no volume either: a smoke grid cell does not resolve a thin trail. Looking along the segment, the tube is seen
   end-on: the ribbon degenerates (the perpendicular to a segment and a ray that are nearly parallel is arbitrary: a fan of
-  stripes with a straight edge, and at the nozzle the flame lights it too: a “stick” in 3.5.0). So a segment shorter than
+  stripes with a straight edge, lit by the nozzle flame: a “stick”). So a segment shorter than
   its width on screen is drawn as a disc of the cross-section with thickness along the view (`FarSprites.ribbon`, `endOn`).
   An eye inside the tube (nearer than half its width to the segment's axis) makes the ribbon (a plane through the eye: a
   gray “sheet” across the sky when an ICBM passes the camera) fade, and the tube's matter lies as a veil across the screen
@@ -368,9 +368,8 @@ paths:
   no wider than the half-chord of the smallest puff's disc, shifted by the wander across the axis (`tubeStep`: every point of
   the axis is under two discs, and shifted along the axis too, under at least one), and the wander is no further than half
   a disc (`meander`). Each puff takes its own share of the tube's opacity (the overlap at the axis is 2 · the disc of its frame
-  / the piece of the axis; at the axis it comes out 0.8–1.2 of the law 1 − e^(−τ), `PlumeContinuityTest`). Previously the edge
-  was computed from the matter of the place (a Gaussian, 0.1–0.5 of the tube's thickness: an edge at 1.2σ, a disc at 0.6–0.9σ),
-  with a step of 1.2σ and wander up to 0.5σ: a thin tube far away came out as beads (the Grad trail at dusk at 1.7 km, VXG).
+  / the piece of the axis; at the axis it comes out 0.8–1.2 of the law 1 − e^(−τ), `PlumeContinuityTest`). An edge from
+  the place's own matter (1.2σ, discs 0.6–0.9σ at a 1.2σ step) makes a thin far tube beads (Grad trail at 1.7 km, VXG).
   Puffs are only near the segment in the frame or near the eye. The budget `CLUB_BUDGET` (3000 places: each waits for the
   frame's plan, ~0.5 µs of CPU; beyond the budget their fills cannot be shown separately) is shared by the trails and the
   trails of fires, and is counted at the start of the frame (`FarFlightView.budget`). Beyond it, the places' step grows
@@ -378,9 +377,8 @@ paths:
   puff's disc leaves gaps between puffs in a pale tube). The matter of a segment at the places is the same: each stands for its
   own piece of the axis (`SmokeRaidTest.strideKeepsTheMatter`). Places are enough from the second frame of a raid
   (`placesHoldFromTheFirstFrame`). The shares of puffs and ribbons come only from the real width (`puffShare`, summing to 1) and
-  do not depend on the budget: before, the width threshold grew, and in a bench raid of 100 it was 28–41 times larger, and the
-  trails went as ribbons up to 8000 px: bright straight stripes across the frame (a RenderDoc snapshot of 25.10,
-  `SmokeRaidTest.ribbonsAreOnlyNarrowTubes`). A ribbon is drawn only where the tube is already `PUFFS_FULL`
+  never from the budget: a budget-grown width threshold sends a 100-strike raid's trails as ribbons up to 8000 px, bright
+  stripes across the frame (`SmokeRaidTest.ribbonsAreOnlyNarrowTubes`). A ribbon is drawn only where the tube is already `PUFFS_FULL`
   (`FarFlightView.ribbonPart`: for a segment with a wide end or a wide middle, the pieces up to the place where the ribbon's
   share falls to zero). The ribbon's share is linear between the vertices, and each vertex takes its own width. The vertices
   are the ends, the widest point (the width on screen w/d is quasi-concave, one greatest value, the golden section), and three
@@ -400,9 +398,8 @@ paths:
   at each nozzle (the B-2 has four trails), and the joint between segments is a shared cross-section (no gap on a bend).
   The trail's width is not Briggs's σ_y·σ_z: those are for a plume averaged over minutes of measurement, together with the
   wobble of the whole plume by large eddies, and the instantaneous trail came out too wide.
-  But the empty SAM frame for 15 s was also explained by the lack of march points: `FlightTracks.interceptors` lived only on the
-  entity, which left the draw before the march regime. Now the distant readings of `FarFlight.INTERCEPTOR` continue the same
-  UUID until the break message (`ended`); `SamTrailScreenTest` goes from the packet to the vertices and the raster alpha of the
+  Distant readings of `FarFlight.INTERCEPTOR` continue the entity's UUID until the break message (`ended`): a track living
+  only on the entity left the draw before the march regime (an empty SAM frame for 15 s); `SamTrailScreenTest` goes from the packet to the vertices and the raster alpha of the
   real textures at 15/30/60 s. The trail is laid all at once as a puff: the width is the relative dispersion of Richardson–
   Obukhov g·ε·t³/6 (ε by class, `TrailModel.dissipation`), not wider than Briggs, and the rest from Briggs is the bends of the
   axis (`TrailModel.wander`: random Fourier modes over the eddy octaves along the point's path, `TrailPoints.clearance`, not
@@ -678,17 +675,13 @@ paths:
   the thick layer (inverting the two-stream reflectance R∞: `DUST`, `SMOKE`, `HAZE`, `MIST`, `SOOT` → `PALL_*_W`; dust
   0.87–0.73, smoke ≈ 0.5). Smoke has k > 1, and for a beam with kμ = 1 the denominator of the particular solution,
   k²μ² − 1, vanishes: within ±0.05 the beam is shifted entirely to its edge, both in the solution and in transmission
-  (`pallBeamMu`). A clamped denominator at the same μ was not a solution: near noon, smoke's light in the layer came out
-  several times wrong. g' = g/(1 + g) (dust, smoke and haze g = 0.6, droplets 0.85, soot 0.5). A thick pall takes the
-  colours of the dust wall and spray; a thin one glows over its own thickness (the former “three quarters of light
-  without thickness”, a limit for multiply-scattered light, applied to thick layers too, and thin fog came out as a white
-  wall). In dense dust the light fades as e^(−kτ): brown dusk below, not black and not a flat colour.
+  (`pallBeamMu`). (A clamped denominator is several times wrong near noon.) g' = g/(1 + g) (dust, smoke and haze g = 0.6, droplets 0.85, soot 0.5). A thick pall takes the
+  colours of the dust wall and spray; a thin one glows over its own thickness (a thickness-free light limit draws thin fog as a white wall). In dense dust the light fades as e^(−kτ): brown dusk below, not black and not a flat colour.
   The layer's floor is the terrain under the point (`pallField`: `floorUp` = `pallRelief`, map `PallGround`; the same for
   the ray, the layer's squares and the shadow on the world). In a valley the pall above it is also a layer, with fires
   and ground at the bottom. Above a hill (terrain higher than the ground under the epicentre), the layer rises from its
-  top, as the wind lifts dust up its slope; otherwise a hill a kilometre away stood bare above the pall, and behind it
-  dust hung as a wall. With the floor at the epicentre's level, every point below it (a viewer in a valley, scenario
-  `pall-low`) was “at the bottom” — in full fire light, with no height difference.
+  top, as the wind lifts dust up its slope; otherwise a far hill stands bare above the pall with a dust wall behind it, and a valley viewer (`pall-low`)
+  sits in full fire light.
   Light is computed linearly (transport is linear in radiance), while the Minecraft frame holds screen values (textures,
   light map, sky — sRGB without conversion). On output, `fx_pall` converts the pall's colour as a substance — light
   divided by opacity — into screen space (`pallDisplay`, γ 2.2) and multiplies by opacity; the effects layer takes this
@@ -735,9 +728,7 @@ paths:
   brighter than the fire: dust at the floor came out brighter than 1 on screen, and in the shadow of a puff too; the
   shoulder reduced the frame to a flat orange. There the pall is dust in flame light: at the side, not brighter than the
   flame and not less than 0.6 of it in red (`PallGlslTest`).
-  Sky light on dust at night — at least 0.17 on screen (`FarView.ambient`, `NukePall.nightSky`). Without this, at night
-  the pall behind the front was a black curtain over the lit wall and city: it was lit only by the night sky (four times
-  darker) and by fires, which take a minute to flare up. Local lights — the glow of fires under haze (`PallFireLight`) and
+  Sky light on dust at night — at least 0.17 on screen (`FarView.ambient`, `NukePall.nightSky`). Without it the night pall behind the front is a black curtain (fires take a minute to flare up). Local lights — the glow of fires under haze (`PallFireLight`) and
   of the storm — are a flux from below: the point scatters it as ω'·(1/2 + 3/4·g'·μ) (downward, toward the fire, brighter),
   and in the shadow of puffs beneath it, as e^(−kτ); the surroundings' glow (`fireAround`) fades along the way as e^(−kτ)
   (half as from a bright half-space). In a thick pall the light is seen from a depth of one mean free path (less than a
@@ -903,9 +894,11 @@ paths:
   radiated share; rise — MTT thermals in stable air, α 0.285, the top at π/N; the fuel ball — CCPS; the ball of
   detonation products; soot — free carbon after Kistyakovsky–Wilson and the fuel's yield (the fuel's soot is born along
   the ball's burning, `sootBurnt`, ⚠ an even burn rate; before, all of it was in the cloud from the first frame); dust —
-  the crater; spreading — Briggs; life — while the thickness across exceeds 0.02); the cloud's puffs are Gaussians of
-  matter mass (`CloudModel.blobs`; dust — by extinction in kg of mix `DustModel.K_MIX`: the coarse settles, but the fine
-  extinguishes, `DustModel.extinctionAloft`; by mass the cloud faded faster than its thickness settled).
+  the crater; spreading — Briggs; life — a·W^⅓ from strike footage and Church (`LIFE_SOIL` 75, `LIFE_BUILT` 85, `LIFE_AIR` 7;
+  a burst off the ground by its lofted dust's extinction share, full at `LOFT_FULL`, never a switch on any gram; the ground dust `SKIRT_LIFE` 0.7 of it), reached by thinning to the 0.02 threshold
+  (`CloudModel.thin`), never a cut); the cloud's puffs are Gaussians of
+  matter mass (`CloudModel.blobs`; dust — by extinction in kg of mix `DustModel.K_MIX`, `DustModel.extinctionAloft`: the
+  coarse settles, the fine extinguishes).
 - Ground dust — `fx/smoke/GroundDust`: the same law as for the nuke (`DustModel.chemical`: transport by Gaj–Small, the
   Kuhl layer, baskets, suction into the stem, without debris dust; saltation develops over `SALTATION_S` 0.25 s — the
   wave phase for HE is milliseconds, for the nuke the law is steady; surface — by 8 sectors and 5 radii (3–48 m) of the
@@ -926,8 +919,9 @@ paths:
   stock settled on the surface there is crushed fines right at the strike: `CloudModel.crushed` — a second instance of
   the same `GroundDust`, its mass — what was destroyed at the target (`BlastTarget.mass`: the bowl in the ground of the
   material or the breach of a slab × the bulk density of the substance) × 0.02, not from `HARD`. The total mass is
-  preserved: half — in the hot cloud, half — in the cold ejecta and the reverse fallout (⚠ equal fluxes are an estimate,
-  there is no correlation for HE; G&D 1977 §2.96 and NRC 2005 ch. 5 describe the separate cold flow itself). The initial
+  preserved: the charge's fines (crater fines and, at contact, the dust lifted under the fireball) split by COMBIC's table B-9
+  (`CloudModel.CAP_SHARE` 0.089 cap, `STEM_SHARE` 0.259 stem, `SKIRT_SHARE` 0.652 skirt; WES TR EL-85-12: the buoyant top is
+  burn products, the dust lies low); the skirt is seen `GroundDust.SKIRT_TOP`·W^⅓ (4) high (seen top, `SKIRT_SEEN` 5 σv). The initial
   area — a crater with a rim (2 radii), the shape of a uniform disc — an estimate; further the same drain, settling and
   flow down, without double counting in `underBall` or the stem. On a paved road low dust remains, even when there is
   almost no old settled stock. The dust of the ring rises with the front's arrival by the share `lifted`, in phase — the
@@ -964,17 +958,18 @@ paths:
   tore off over a slope (`dustFollowsSlopes`); over unknown terrain it hung (`fallingDustOverUnknownReliefStillFalls`).
   `dustNeverHangsOverTheVoid` — a puff over the void lasts no longer and no shorter than the law;
   `roofAndGroundAreOneLaw` — a roof on all sides and bare ground give one layer. The stem (dust of suction from the
-  ground to the cloud's base) — 6 pieces of a dust tube (`CloudModel.Blobs.tube`, `STEM_PIECES`, leans with the wind's
-  shift with height; dust evenly by height); the stem's top grows from the start of suction (`GroundDust.drawnFrom`) at
-  the suction rate `STEM_INFLOW` × the cloud's rise and no higher than its base (`stemTop`, `stemRisesFromTheGround`):
-  formerly the column stood its full height while the dust had not yet reached it there (BLASTSEQ D09), it was drawn
-  like a fire's plume and trail; formerly — up to 8 puffs at 2σ, at a height of hundreds of metres — at ~7σ: beads
-  (frames F5). A piece of tube, like a puff, hides behind the terrain of the blast place far away (`Source.visible` at
-  the ends of the piece); the frame of the stem's puffs — by the cloud's growth (sigma0 = σ/`puffGrowth`), as for the
-  cap. The stem and trail puffs go into the common `CLUB_BUDGET` with the trails: dozens of clouds with stems nearby
-  used to turn the distant tubes into ribbons. In 3.5.0 the "ground dust" puff stood from the first frame at the radius
-  of Church's cloud (the final state after tens of seconds) with half of all the dust, and at a SAM's break — in the
-  air: a dark "plate" (F3). There is no crater above 0.1 of the radius of the products' ball (`CloudModel.digs`). The
+  ground to the cloud's base) — 6 pieces of a dust tube (`CloudModel.Blobs.tube`, `STEM_PIECES`; σ `stemSigma`: `STEM_FOOT`
+  0.45 of the cap's σh at the foot (one bomb's footage), linear with height to `STEM_WIDTH` 0.9 under the cap (DIRT-I);
+  0.9 all the way read as one body with the cap;
+  the dust at height h entered h / `STEM_INFLOW` of rise ago and drifted only since (`stemLean`): the foot stands on the
+  crater, the axis bends over; drifting for the whole age, the foot hung 52 m off its skirt at 10 s; dust evenly by height); a contact burst's stem dust (crater
+  and under-ball share) is the fireball's trail and joins the ground to the cloud base at once; an inflow-only stem's top
+  grows from the start of suction (`GroundDust.drawnFrom`) at
+  the suction rate `STEM_INFLOW` × the cloud's rise and no higher than its base (`stemTop`, `stemRisesFromTheGround`,
+  BLASTSEQ D09). `FarBlasts.StemRow`
+  draws the pieces as one tapered segment row (`Sink.segment` `taper`: foot σ to top σ, 1.2σ of the narrow end apart, kept
+  in snapshots; one segment never merges; two rows moved the upper row's puffs). As trail tube places it doubled a 100-strike floor (40 → 79
+  screens: merge level 3, 9 regroups a frame, `SmokeJitterTest`); 8 puffs at 2σ made beads (F5). There is no crater above 0.1 of the radius of the products' ball (`CloudModel.digs`). The
   rings of the count of one charge — once (a cache). The cloud's source is `SmokeGrid.Source`: explosion clouds (the
   `FarBlasts` event, with the condensation cloud; fuel in the crater — the `FireSmoke.pool` hearth), launch clouds
   (`LaunchCloud`), fire smoke (`fx/FireSmoke`); `SmokeGrid.quads` gives them out, `SmokePuffs` draws them — near and far
@@ -1001,8 +996,18 @@ paths:
   at 8, the edge/inside views of 40 strikes already lost dark spreading clouds and plumes to smooth veil haze).
   Above that floor, first conceal occluded matter in world directions (`Draw.conceal`), then merge overlapping
   clumps and places from different sources with the same moment-preserving law at successive levels
-  (`Draw.mergeLevel`: world cells at 0.5/1/2 of the puff's edge by octaves of the edge — not of the screen: turning the
-  gaze does not disturb the merge; puffs of different looks (`SmokeGrid.Look`: smoke, the ejecta curtain, crushing dust,
+  (`Draw.mergeLevel`: world cells at 0.5/1/2 of the puff's edge by octaves of the edge, in the world, not on screen;
+  the plan's merges are its history (`linksWere`, carried between the alternating `Draw`s): a member stays with last
+  plan's puff while within `HOLD`·2^level of its edge, a puff that held members at this level or above, or was a member
+  above, holds its cell and is not taken (`established`), the rest fill cells in identity order, and a merged puff keeps
+  its first puff's look (`absorbKept`). No membership change is instant: a member joins, leaves or switches by a weight
+  over `BLEND` (0.75 s; matter share `moved`, cubic, so the member's own remainder is invisible at the handoff), both
+  drawn, moment-preserving; a level entering blends in, and a level no longer needed lets its members go over the same
+  time (`mergeLevel(…, releasing)`), never at once. `fit` runs every frame (under 0.85 of the budget every target is 0)
+  and its shares move the same way by identity (`settleFit`: steady quads first, leaving ones while room remains,
+  entering ones wait), so the budget holds. Per-place arrays grow together (`growPlaces`). Without history a mature raid re-lays ~3 merged puffs a frame (`MatureRaidJitterTest`); grouping by reach regroups
+  on a turn of the view (`SmokeSteadinessProbe` YAW);
+  puffs of different looks (`SmokeGrid.Look`: smoke, the ejecta curtain, crushing dust,
   the burst cloud) and spray with smoke do not merge, spray stays round; places of one tube do not merge at any level —
   for a group of merged places all its tubes stay in it (`SmokePuffs.TubeGroups`, lives between levels: the group's
   holder remembered one tube, and the groups A+B and B+A of the next level merged), a cell holds up to `SLOTS` groups;
@@ -1011,49 +1016,43 @@ paths:
   If merging still cannot fit, `Draw.fit` keeps the most visible quads within the floor budget, ranked by their
   opacity after nearby cores. A tube place uses the whole tube's axial opacity, otherwise thin dark plumes go first.
   The remainder becomes veil; rejected ribbons are omitted. The final 15% of the budget fades (`FIT_FADE`) before
-  overflow: fit runs above 0.85 budget even when every quad still fits. Otherwise crossing 16.093 → 15.986 screens
-  restored 573 partially faded clumps at once, jumping ray transmittance by 0.064 (STEADY frozen raid, 0.5° yaw).
-  The 15% band preserves continuity and leaves the 13.16-screen water salvo without budget veil (`WaterSalvoTest`);
-  the former 25% band reached opacity 0.175 there. An earlier visibility band twice the cutoff faded every selected
-  record in a uniform scene. Trail/plume ribbons also enter the plan and budget
+  overflow: fit runs above 0.85 budget even when every quad still fits; else crossing 16.09 → 15.99 screens
+  restored 573 faded clumps at once (ray transmittance +0.064, STEADY frozen raid, 0.5° yaw).
+  The 15% band preserves continuity and leaves the 13.16-screen water salvo without budget veil (`WaterSalvoTest`).
+  Trail/plume ribbons also enter the plan and budget
   (`SmokePuffs.ribbon` → `Draw.holdRibbon`: queued for the frame; fill uses the strip vertices, end disc and eye-in-tube
   veil; rendering, planning and tests share `FarSprites.RibbonShape` geometry):
-  previously segments beyond the frame's places ran as a ribbon past the budget, and 300 standing tubes 30 m long
-  flooded 29.5 screens at 16 (`SmokeRaidTest.ribbonsStayInTheBudget`, and 1000). Previously the largest on screen went
-  into the veil — and those are the front puffs, the whole view rests on them: a wall of smoke from the edge became an
-  even brown haze with the edge of a veil cell. Merging beyond two edges is not allowed: clouds in one cell merged over
-  16 edges — a cloud for the whole raid, and outside, the sky at the frame's edges was closed by 40 %. The past frame's
+  segments past the budget flood it (`SmokeRaidTest.ribbonsStayInTheBudget`). The largest on screen never go into the
+  veil: they are the front puffs (a wall of smoke became brown haze with a veil-cell edge). Merging stops at two edges (beyond, one cloud
+  spanned the raid). The past frame's
   level holds while the floor below it does not fall under 0.8 of the budget (`HYSTERESIS`), and also when the floor is
   just under the budget: otherwise at the budget's border the merge ran across frames, and the clumps flickered
   (`SmokeRaidTest.mergeLevelHoldsAtTheBudgetBorder`). Then the clumps take fewer puffs (the share `s` — by division by
-  estimate), and the plan checks it by what real quads will fill (`Draw.drawnFill`: ⌈clumps⌉ quads — the last with a
-  share of alpha fills its whole area, — size 0.8–1.2 and a shift by grain; at a tube's place and a single puff with its
+  estimate), and the plan checks it by what real quads will fill (`Draw.drawnFill`: ⌈clumps⌉ quads — the last at its
+  newest-puff size fills its whole area, — size 0.8–1.2 and a shift by grain; at a tube's place and a single puff with its
   own size; for a lying one — by the projection of the quad's four vertices onto the horizontal, `polygonFill`: at the
   depth of the middle the dust layer 40 m below the eye and 5 m high came out at 15.4 screens against 36.7,
   `lyingDustIsMeasuredByItsCorners`);
-  Above budget, reduce the share. Measure the previous share's actual fill once per flush and reuse it for both
-  hysteresis decisions. Keep the previous frame's share while its actual fill fits; detail grows only
-  with 20% headroom, which is also retained after overflow (hysteresis). The old plan used fractional clump counts
-  and mean size: 12 overlapping Gaussians planned as 8 screens actually filled 11.3. Now drawn fill never exceeds
-  the plan (`SmokeRaidTest.drawnFillNeverExceedsThePlan`). A 16-strike raid fits unchanged (`SmokeFillTest`).
-  The 100-strike ground fixture (70 fuel plumes, ground ejecta curtain and crushed stone dust) originally had floors
-  of 15/29/67 screens outside/edge/inside with budgeted place stride. Before the budget applied to all paths, one
-  clump per Gaussian was the minimum and plumes bypassed planning: 41/104/175 screens. Budgeted fill was 15/16/16;
-  regional transmittance stayed closer to model matter than a uniform full-screen layer (`SmokeRaidTest` errors
-  0.08/0.17/0.08 versus 0.21/0.24/0.29). ⚠ The veil
+  The share moves (`Draw.pickShare`): toward a fill between 0.8 and 0.9 (`SHARE_AIM`) of the budget by at most one
+  cluster child per `BLEND`; only a share whose real quads overrun the budget drops at once, to the largest that fits; it
+  holds while smoke time stands. A cluster's newest puff grows with its fraction of a puff: √ in area, √ in opacity
+  (`newestSize`, `newestOpacity`), so fill and look are continuous in the share. A full-size newest puff steps the fill (9.4 → 12 screens) and a re-picked share jumps: whole clusters on one frame
+  (`MatureRaidJitterTest.shareFollowsTheFillWithoutJumps`). Drawn fill never exceeds the plan (`SmokeRaidTest.drawnFillNeverExceedsThePlan`; fractional clump counts and mean
+  size under-plan overlaps); a 16-strike raid fits unchanged (`SmokeFillTest`). The 100-strike ground fixture (70 fuel
+  plumes, ejecta, crushed dust) fills 15/16/16 screens outside/edge/inside, regional transmittance within 0.08/0.17/0.08
+  of the matter (`SmokeRaidTest`). ⚠ The veil
   lighter and smoother than puffs of the same matter (light without the puff maps, 12×12 cells): what went into it is
-  haze. The plan's work with a raid does not grow by construction, in every frame and in the raid's first frame too:
+  haze. `Draw.ease` (per view, inline and replayed) moves each identity's veil share by ≤ 1 and extinction
+  by ≤ its larger value per `VEIL_EASE` (0.25 s); one moved over half its size is new; a Gaussian over 14° (σ)
+  merges at the last level only (`VEIL_OWN`; `EngulfingCloudVeilTest`). The plan's work with a raid does not grow by construction, in every frame and in the raid's first frame too:
   places of tubes — no more than `PLACES` (= `CLUB_BUDGET`, 3000; beyond that a segment has no places in this frame, its
   places go into the puff budget, and the place step grows), cloud puffs — no more than `BLOBS` (2000; about 8 per
-  strike): beyond that, ones lying on each other merge by the same law no farther than two edges, and the rest is chosen
-  by contribution (opacity × solid angle; formerly the cells grew without end, and a grid of Gaussians σ 1 m at 40 m
-  came out as Gaussians σ 20 m — smoke in the empty gaps, `blobLimitDoesNotSmearOverClearSky`), those waiting — in a row
-  without merged ones (`Draw.thin`, `compact`; a raid of 400 — `SmokeRaidTest`); veil Gaussians — `VEIL_MAX`. ⚠ The
-  cloud model itself (`CloudModel.blobs`, ground dust) is computed each frame for each source: about 2 ms of CPU for 100
-  strikes. A single puff — without size scatter.
-  STEADY replaces the 32×18 screen occlusion grid with a world-direction field. In the original frozen 100-strike
-  ablation, 0.5° yaw gave mean |ΔT| 0.002915 inside; removing only that grid gave 0.000106 (−96.4%) at the same fill cap.
-  The grid also changed veil priority, so merely fading rejected records would not suffice. The new field has
+  strike): beyond that, the least contributing (opacity × solid angle) fade out over `THIN_FADE` of the cap's threshold,
+  never merged in world cells: those regrouped as puffs crossed cell edges (`SmokeJitterTest`) or smeared over clear
+  sky (`blobLimitDoesNotSmearOverClearSky`). Those waiting — in a row (`Draw.thin`, `compact`; 400 strikes — `SmokeRaidTest`); veil Gaussians — `VEIL_MAX`. The
+  cloud model is emitted within `SmokePreparation`'s budget (`client-smoke.md`). A single puff — without size scatter.
+  STEADY replaces the 32×18 screen occlusion grid with a world-direction field (frozen 100-strike raid, 0.5° yaw: mean
+  |ΔT| inside 0.0029 with the grid, 0.0001 without; the grid also changed veil priority). The new field has
   world-aligned cube faces and shared seam nodes. Resolution follows the actual projection's diagonal angle
   (`view.edge`): it targets 24 cells across that diagonal, with a 48-cell minimum and 48/96/192/256-cell tiers.
   Coarsening needs 20% headroom;
@@ -1094,8 +1093,7 @@ paths:
   Gaussians (48: ~0.3 ms of CPU); more — the near ones merge by the same law (direction from the eye through the cube's
   faces, octaves of distance and size, color — the mean over the visible ones).
   Veil coarsening retains the previous level until the finer representation has 20% headroom, while keeping the
-  48-Gaussian cap. A frozen 0.5° yaw changed finer counts from 50 to 48 and previously removed an entire merge pass
-  (24 -> 48 final Gaussians), causing a transmittance jump despite stable quad detail and place spacing.
+  48-Gaussian cap. Without it a 0.5° yaw moving finer counts across 48 jumps a whole merge pass (24 ↔ 48 Gaussians).
   Budget/world reset and an empty veil frame clear this history.
   At a vertex — where its matter lies along the ray (`Veil.split`; `fx.fsh` `veilBefore`, vertex mode `FxQuads.VEIL`):
   the world at view-axis distance x takes the Beer–Lambert share (1 − e^(−τ(x)))/(1 − e^(−τ)) of the vertex's opacity.
@@ -1131,10 +1129,8 @@ paths:
   A Gaussian enters the veil while the eye is within its edge, by the fraction its quads do not show
   — the middle to the side, behind, or right at the eye (`SmokePuffs.front`: a quad facing the camera lies entirely at
   the depth of the middle and fades at the near plane, as in `fx.fsh`), and ahead by 1–2.5 σ along the gaze — already
-  puffs (`SmokePuffs.ahead`). Previously the veil was one quad with a thickness by the middle of the screen, and puffs
-  faded as soon as the eye entered the edge of a Gaussian (~3.7σ): a SAM's trail that the wind carries through the
-  camera (the final pass of 3.7.0, sam-burst), from 8 to 10.5 s, gave an even white frame (brightness SD 1.5–3 of 255)
-  and over a tube where the ray does not meet it; `EyeInSmokeTest` — a tube through the eye against the matter by rays
+  puffs (`SmokePuffs.ahead`). A single quad veil, puffs fading at the edge of a Gaussian (~3.7σ), drew a SAM trail through the camera as an
+  even white frame; `EyeInSmokeTest` — a tube through the eye against the matter by rays
   and without jumps. Inside a dense tube the haze stays almost even — and so by the law (thickness across ~2.7): it is
   visible where it is denser (along the tube) and where it ends. color — a thick layer of mixture (`SmokePuffs.thick`:
   R∞ = (1 − s)/(1 + s), s² = (1 − ω')/(1 − ω'g'), closure by the mean of hemispheres — for Eddington soot came out
@@ -1166,8 +1162,8 @@ paths:
   were taken — flat blurred balls (RV2). All cap frames churn; the frame spread of the clump's and the tube's puffs —
   ±`SmokePuffs.FRAME_SPREAD` around the source's frame, at the end of the sheet — backward (`clubFrame`): for an old
   cloud the source's frame —
-  the last, otherwise all clumps would use one image. Even a single cloud clump uses its seed for frame and mirroring:
-  in the old 100-strike fixture at 3 km, all 335 old single clumps used unmirrored frame 14, repeating the same cut.
+  the last, otherwise all clumps would use one image. Even a single clump takes its seed's frame and mirror (335 alike
+  formed one wall).
   Glowing gas (above the Draper point) in a source that draws the fire body
   (`Source.drawsGlow`: the explosion cloud) — its ball: smoke shows through by the same share as the body melts
   (`CloudModel.glowShare(K, sky)`: 798 → 1200 K and B(T) against the sky's light on the smoke `SMOKE_SEEN`·sky, sky —
@@ -1195,9 +1191,8 @@ paths:
   The smoke grid (`SmokeGrid`, `layer/SmokePass`, the march `smokeStep` in `fx_pall`) takes only a source of a scale
   that its cell resolves (`Source.volume`; at present there are none: explosion clouds, launch clouds, the ICBM's, and
   fire smoke are all puffs), and only if each of its puffs is no narrower than two cells of its cascade
-  (`SmokeGrid.RESOLVE`): in 3.5.0 the clouds of ordinary weapons went into it, and an 8–32 m cell smeared the cloud into
-  metre-sized cubes and soap (`SmokeGridTest.gridRefusesWhatItsCellDoesNotResolve`, `conventionalCloudsAreNotVolume`).
-  The grid is three cascades 64³ around the eye (2, 8, 32 m), the filling and the ray march — as before.
+  (`SmokeGrid.RESOLVE`): an 8–32 m cell smears a conventional cloud into cubes and soap (`SmokeGridTest.gridRefusesWhatItsCellDoesNotResolve`, `conventionalCloudsAreNotVolume`).
+  The grid: three cascades 64³ around the eye (2, 8, 32 m).
 - A cloud's puffs all carry the same six-way maps, so the cloud-scale shadow toward the sun is separate and O(n): each
   source's pending `SMOKE` soot (flat layers by 1 − flatness) forms one envelope Gaussian (`SmokePuffs.Draw.envelopes`),
   and each pending Gaussian takes the sun through it from its own sun-side edge (`shadeHeld`, `SmokePuffs.sunThrough`,
@@ -1207,13 +1202,18 @@ paths:
   (`P_SOOT`), never from colour (dark dirt is not soot). Ejecta, crushed dust and flat ground layers
   neither cast nor take it: with the ball in one moment-matched Gaussian the skirt under it went black. The sky's
   diffuse light is not shadowed by the envelope (one path through it blacked a back-lit ball out, core sRGB 22 → 4). The share, with the
-  `presentation:` soot gain (`sootSun`), rides the `Emit` byte of baked puffs (`FxQuads.sixWay(mix, shade, sun)`, ×100;
+  `presentation:` soot gain (`sootSun`; above 1 it scales with texel opacity and the camera-side sun share in `fx.fsh`: back-lit it drew
+  a white silver lining), rides the `Emit` byte of baked puffs (`FxQuads.sixWay(mix, shade, sun)`, ×100;
   baked puffs never glow, and `fx.vsh` reads `Emit` as glow only outside the puff band) and multiplies only `sixKey·key`
   in `fx.fsh`: never put it in the vertex colour, which also carries the diffuse sky and the fireballs' light. By day
   only (`FxLayer.daySun`); pair integrals between puffs are not used (`CloudSunTest`).
+- A puff's look (offsets, size, frame, mirror) hashes its source seed and number: groups whose count changes number
+  members by `SmokeGrid.Sink.slot` (`*SLOT*`); in emission order a young Shahed-136 renumbered ~20 times in 4 s.
+  Segment rows end in a fractional puff. Still discrete: `MERGE`, `mergeLevel` cells for new merges (`SmokeJitterTest`).
 - Settled smoke (`SmokePuffs.settled`, presentation): share 0→1 from 0.3 of `CloudModel.topSeconds` to the top, in
   the vertex `Look` byte; `fx.fsh` reads `SIX_BLUR` coarser copies (never finer than copy `SIX_BLUR`), clusters drop `SETTLED_CLUSTER` of extra puffs.
-  Fire, launch clouds, trails: 0. A/B: scenario `smoke-war`.
+  Fire, launch clouds, trails: 0. A/B: scenario `smoke-war`. Old clouds stay puffs, never
+  Minecraft's fog (one law for every direction: an even wash).
 - Six-way atlas filtering computes one isotropic LOD from the original perspective UV derivatives and reuses it
   with `textureLod` for all maps (repeated `textureGrad` costs ~0.6 ms per FX draw); keep `frameInset` unchanged
   (`PuffAtlasEdgeGlslTest`). Anisotropy 1; affine UV gradients differ near the eye.
@@ -1224,13 +1224,12 @@ paths:
   `fireball.json`: frame time in fractions of burning and colour temperature). On the atlas sheet — presentation:
   exposure by the fire and a film curve (`pack.py`: `film_exposure`, `film` — ACES per channel; the 95th percentile of
   the burning ball's brightness is at 0.60 of white, one for all frames; above white — channel coupling for bright
-  cores). Measured against the white wall (as in 3.6: 1 − e^(−x) of brightness against a wall tens of times brighter),
-  the whole ball was cut to a flat yellow disc without folds or soot, while our own Mantaflow gave a smooth ball without
-  puffs (`FxAtlasTest.fireballFramesMatchTheBake`: the frame's fire on screen 0.33–0.75). The ball's light on the world
+  cores). Measured against the white wall, 1 − e^(−x) cuts the ball to a flat yellow disc
+  (`FxAtlasTest.fireballFramesMatchTheBake`: the frame's fire on screen 0.33–0.75). The ball's light on the world
   and smoke, glare — still the model's black body, not brighter than the frame's fire on screen. The frame — by the
   model ball's state (`FxAtlas.fireballFrame`: burning — by time, cooling — by temperature), size — the model ball's
   radius at that moment. Frames: 48 — 32 for burning equal in time to the simulation, 16 for cooling down to the last
-  glowing; 10 frames over 2–3 s of burning took ~0.23 s per frame, and the silhouette stood still (review #426).
+  glowing; fewer frames make the silhouette stand still (review #426).
   Frames 256²; the top does not rotate (variety — by mirroring u); the blend of neighbouring frames is one fragment in
   `fx.fsh` (`fireFrames`) along the frame's motion vectors (`fireballv_*`, 128², Farneback, as for the smoke puff), with
   multiplied alpha: two squares with weights would give a brightness dip. The frame holds all the matter
@@ -1248,13 +1247,12 @@ paths:
   `CloudModelTest.sootCoverageChangesContinuouslyFromBallToCloud`); the share of smoke at the fire's body — by the
   puff's and the tube piece's opacity, not by mass, `SmokePuffs.smokeShare`: a ball has hundreds of thicknesses, and
   mass × share gave continuous soot already at a 1 % share — a jump within ~0.1 s and a dark halo in front of a
-  missile's ball by day, `SmokeFillTest.glowShareScalesOpacityNotMass`); in 3.5.0 the light dropped to 0 at the end of
-  burning (`CloudModelTest.fireballFadesWithoutSteps`). The earlier procedural ball (`fx/particle/ball_*`,
+  missile's ball by day, `SmokeFillTest.glowShareScalesOpacityNotMass`); the light fades without a step (`CloudModelTest.fireballFadesWithoutSteps`). The earlier procedural ball (`fx/particle/ball_*`,
   `tools/gen_particles.py`: grows and cools in frames by the share of life) — is the particles of the ball
   (`Fx.fireball`: the air-defence missile's burst). Fuel in the crater (law `nuclear/model/FuelPool`, common with the
   server: fuel share 0.25 — Sandia, for a steep impact in the crater 25–50 %; the crater's area; burn-out
   `FuelPool.Fuel.poolBurn` × 0.2 — a thin layer on the ground, Mealy et al. 2011: a Shahed ~2.5 min at ~2 MW, a missile
-  ~16 min; in 3.5.0 — a 0.1 share by the burn-out of a deep pool, which went out in 12 s) burns with Minecraft fire on
+   ~16 min) burns with Minecraft fire on
   the blocks where the glass also landed (server, `warhead/FuelFires`, Artem's decision, 24.10): it has no flames of
   its own (the earlier `Explosions.pool`) — the world draws the fire itself; from 0.8 of draw distance, where fire
   blocks melt, the body of the flame far away and, at any range, the glare and the veil (`FireSmoke.far`, as for the
@@ -1286,8 +1284,8 @@ paths:
 - Smoke over the fires of a strike — the client's cloud (`fx/FireSmoke`, drawn by `SmokePuffs`): hearths — the fuel of
   craters and the substations' oil. The Minecraft fire on blocks, including one a strike ignited, the mod does not smoke
   or inspect: it is the game's fire, and its look belongs to vanilla or the mod that runs the burning (Artem's decision,
-  26.10: the mod does not change what is not its weapon or its mechanic, and keeps no code for individual mods; earlier
-  smoke rose over any fire in draw distance, with Burnt — two smoke layers). `fx/FireWatch` watches fire only at nuclear
+  26.10: the mod does not change what is not its weapon or its mechanic, and keeps no code for individual mods).
+  `fx/FireWatch` watches fire only at nuclear
   detonations (the hum of a burning city, `NukeAfter`). The Briggs plume (`fx/smoke/FirePlume`: rise along the path, the
   final one by the stability class, spreading by Pasquill–Gifford and by rise, the soot — its own for the fuel), in tube
   pieces (`SmokeGrid.Sink.tube`: σ and soot per metre at each end) — drawn by the same tube segment as the projectile's
@@ -1344,10 +1342,11 @@ paths:
   inside an evenly grey frame (`WaterBlastTest.everyWeaponThrowsAColumnOfTheLawSize`). A jet in one direction is a segment (`Sink.segment`:
   water of one instant at different speeds lies on a line) of round section, `WaterBlast.jet`; the jet's halo is
   `JET_HALO` in radius (est. of the shape), the middle of the fast one — at H − halo. R is the largest visible radius
-  over the whole flight, and the spray goes farthest as it falls: the cone — by the envelope (the outermost fast jets
-  land at 2H'·sin2θ, with the halo of the falling jet — R; at the apex the column is ~¾R); the test — up to 2 × the rise. An elongated Gaussian layer is
+  over the whole flight. An elongated Gaussian layer is
   drawn as a stretched frame — a band with straight sides (the salvo's “sheets”); there are no spray puffs with
-  σv ≠ σh except the flat ring (`jetsAreRoundSegments`, `WaterSalvoTest`). Segment puffs wait like point puffs
+  σv ≠ σh except the flat ring (`jetsAreRoundSegments`, `WaterSalvoTest`). Equal jets
+  draw a box (outline: the outermost puffs' rim); `FarBlasts` draws each jet with its own top and in speed bands
+  whose slices squeeze and shift inside the law's (`WaterBlast.band`, `WaterColumnOutlineTest`). Segment puffs wait like point puffs
   (`SmokePuffs.hold`: merging and the fill budget), and each — with its
   own frame, reflection and wander, like tube puffs (`vary`): identical frames side by side look like a stack of coins.
   Surface and depth — by the client's chunk (`FarBlasts.water`); with no chunk — a contact charge on deep water; the
@@ -1355,15 +1354,14 @@ paths:
   Foam and the wave ring — `WaterDecal` (group speed capped at √(gD)); as it falls, the water spreads in a ring of the
   base wave (the same law as the nuke, `WaterModel.surgeReach/surgeTop`: the visible edge of the ring and the top of the
   layer); the ring's water dust — droplets of 50 µm (Stokes, 0.3 m/s; they settle through the layer's bottom,
-  dM/dt = −v·M/(√(2πe)·σv), `WaterBlast.mistLeft`). Upward per Briggs the layer grows only as far as the eddies at the surface hold droplets: the
+  dM/dt = −v·M/(√(2πe)·σv), `WaterBlast.mistLeft`). Per Briggs the layer grows up only while surface eddies hold droplets: the
   Rouse number v/(κu*), u* = √C_D·U₁₀ (Large, Pond 1981), suspension — at P ≲ 2.5 (van Rijn 1984),
-  `WaterBlast.suspended`; at 6 m/s P ≈ 3.6 the layer does not grow (a layer grown like a gas is a fog wall over a salvo).
-  A blast at the water takes the
-  world's air as on land (`FarBlasts.humidity`), not saturated air: that draws a 40 m Wilson cloud (`WaterBlastAirTest`). Spray — as droplets of the grid with recomputed attenuation (spray puffs — atlas `spray6`
-  at the source with spray, `Source.sprayClubs`, if spray is more than smoke); clods — particles `BlastEffects.splash`.
-  After the last jet returns, `Source.sprayClubs(seconds)` switches the residual mist to `puff6`: fall bands of `spray6`,
-  stretched over the thin layer at the water, looked like white ribbons above the grass. Ordinary foam — lace in the
-  decal's noise, no more opaque than 0.6 (presentation; flag in the profile's B); nuclear whitecaps stay as they were.
+  `WaterBlast.suspended`; at 6 m/s P ≈ 3.6 the layer does not grow (grown like a gas: a fog wall over a salvo).
+  A blast at the water takes the world's air as on land (`FarBlasts.humidity`), not saturated air: that draws a 40 m Wilson cloud (`WaterBlastAirTest`). Spray — as grid droplets, own attenuation (spray puffs — atlas `spray6`
+  for jet segments, `SmokePuffs.spray`); clods — particles `BlastEffects.splash`. The mist ring is `puff6` all its life
+  (`spray6` over the thin layer draws white ribbons), jets and ring keep own `Sink.slot` numbers: a switch by age or
+  renumbering pops 27–53 % of its pixels (`WaterMistSwitchTest`). Soft: ring τ × `SoftLook.dustK`. Ordinary foam — lace in the
+  decal's noise, no more opaque than 0.6 (presentation; flag in the profile's B); nuclear whitecaps unchanged.
   The front of an ordinary wave — `waveRadius`; its dark edge is smooth, without a rise to the column's radius.
 - The blast family by target — `fx/smoke/BlastTarget` (front F, physics.md 25.10): ground, solid, a slab over a void,
   water, air — from what the client knows, not “roof or not” (Artem's decision, 23.10): the packet's material;
@@ -1404,7 +1402,7 @@ paths:
   (azimuth and angle from ±10° — by the seed), each with 3 segments by share of volume (equal in logarithm from (0.2)³):
   the substance of one instant — on a chord; the section — the angle's spread over the path travelled, not thinner than
   ¼ of the crater radius; what has fallen (returned to the launch height) — is not drawn. The curtain's light — grains
-  (`Matter.extinction` 3Q/(2ρd) → kg of mixture dust via `SmokeGrid.dustK` by the clods' colour): clods tens of
+  (`Matter.extinction` 3Q/(2ρd) → kg of mixture dust via `SmokeGrid.dustK` by the dry fines' colour, not the block's): clods tens of
   centimetres across hardly hold light; their share (`Matter.clods`) — particles up close. Mass: in the air + on the
   ground = grains; ejecta + dust = the crater (`EjectaTest`).
 - The puff's look — `SmokeGrid.Look` (smoke, the ejecta curtain, crushing dust, the air-burst cloud): the source tells
