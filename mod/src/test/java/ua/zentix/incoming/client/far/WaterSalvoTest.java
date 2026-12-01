@@ -46,7 +46,7 @@ class WaterSalvoTest {
         public boolean emit(double seconds, SmokeGrid.Sink out) {
             double t = seconds - born;
             if (t < 0) return true;
-            return water.blobs(t, out, x, y, z);
+            return water.blobs(t, out, x, y, z, 0, 1, seed);
         }
 
         @Override

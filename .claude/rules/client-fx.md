@@ -1342,10 +1342,11 @@ paths:
   inside an evenly grey frame (`WaterBlastTest.everyWeaponThrowsAColumnOfTheLawSize`). A jet in one direction is a segment (`Sink.segment`:
   water of one instant at different speeds lies on a line) of round section, `WaterBlast.jet`; the jet's halo is
   `JET_HALO` in radius (est. of the shape), the middle of the fast one — at H − halo. R is the largest visible radius
-  over the whole flight, and the spray goes farthest as it falls: the cone — by the envelope (the outermost fast jets
-  land at 2H'·sin2θ, with the halo of the falling jet — R; at the apex the column is ~¾R); the test — up to 2 × the rise. An elongated Gaussian layer is
+  over the whole flight. An elongated Gaussian layer is
   drawn as a stretched frame — a band with straight sides (the salvo's “sheets”); there are no spray puffs with
-  σv ≠ σh except the flat ring (`jetsAreRoundSegments`, `WaterSalvoTest`). Segment puffs wait like point puffs
+  σv ≠ σh except the flat ring (`jetsAreRoundSegments`, `WaterSalvoTest`). Equal jets
+  draw a box (outline: the outermost puffs' rim); `FarBlasts` draws each jet with its own top and in speed bands
+  whose slices squeeze and shift inside the law's (`WaterBlast.band`, `WaterColumnOutlineTest`). Segment puffs wait like point puffs
   (`SmokePuffs.hold`: merging and the fill budget), and each — with its
   own frame, reflection and wander, like tube puffs (`vary`): identical frames side by side look like a stack of coins.
   Surface and depth — by the client's chunk (`FarBlasts.water`); with no chunk — a contact charge on deep water; the

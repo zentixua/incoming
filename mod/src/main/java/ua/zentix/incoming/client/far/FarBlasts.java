@@ -415,9 +415,9 @@ public final class FarBlasts {
             out.slot(SLOT_CONDENSATION);
             if (t < model.condensationSeconds()) condensation(t, out);
             out.slot(SLOT_WATER);
-            // Jets come out of the surface, even when the charge itself is under it.
+            // Jets come out of the surface, even when the charge itself is under it; each drawn by the strike's seed (WaterBlast.jetLook, band).
             // presentation (soft): the base surge on water drawn as thin as the ground's skirt (SoftLook.dustK, the same footage)
-            if (water != null) water.blobs(t, out, x, y + water.depth, z, SLOT_WATER, ua.zentix.incoming.client.fx.layer.SoftLook.dustK());
+            if (water != null) water.blobs(t, out, x, y + water.depth, z, SLOT_WATER, ua.zentix.incoming.client.fx.layer.SoftLook.dustK(), seed);
             return true;
         }
 
