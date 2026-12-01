@@ -75,8 +75,8 @@ Particles and the effects layer: `client-fx.md`; models: `client-models.md`; sou
   matter as particles (fragments, sparks, fuel-pool flame tongues; smoke/dust/sphere are `FarBlasts` model cloud);
   `BlastSource`: what exploded (explosion-packet weapon: charge, fuel, composition for look/sound); `Exhaust`: plumes,
   ignition fire/flashes, sparks (engine smoke is ribbon), launch cloud `fx/smoke/LaunchCloud`, burning debris;
-  `particle/Fx`: own particles, incandescent smoke, flame, fireball (animation frames, `tools/gen_particles.py`:
-  volumetric render, black-body temperature color), sparks with smoke tails, flash, shock ring, in own `FxPool`
+  `particle/Fx`: own particles, incandescent smoke, flame and fire burst (baked animation frames, `tools/bake_fx`),
+  sparks with smoke tails, arc flash, shock ring, in own `FxPool`
   (slots by `FxBudget` groups, objects reused, tick after world tick, not while frozen); `layer/`: effects layer,
   `FxLayer` in `AFTER_LEVEL` draws particles/all distant visuals in one call, `FxQuads` frame quads in own memory,
   far-to-near radix sort by real distance, 40-byte vertex; `FxAtlas`: 1024×2304 sheet (baked/old procedural fireball

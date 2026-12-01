@@ -250,6 +250,12 @@ public final class FxQuads {
         opacity = mix < 0 ? 0 : (byte) Math.round(Mth.clamp(mix, 0, 1) * 127);
     }
 
+    /** Flame frames ({@code FxAtlas.flame}): a looping blend along motion vectors in the shader, as {@link #fireballMix}; mix &lt; 0 ends it. */
+    public void flameMix(float mix) {
+        nearest = (byte) (mix < 0 ? 0 : 92);
+        opacity = mix < 0 ? 0 : (byte) Math.round(Mth.clamp(mix, 0, 1) * 127);
+    }
+
     public void glowShape(boolean on) {
         nearest = (byte) (on ? 64 : 0);
         opacity = 0;

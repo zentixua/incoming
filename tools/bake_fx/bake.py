@@ -2,6 +2,7 @@
 
   blender --background --factory-startup --python tools/bake_fx/bake.py -- <folder> [fireball|puff|spray|all|nukeball] [--res N] [--draft] [--cpu]
   blender … bake.py -- <folder> fireball-vdb --vdb <.vdb frame folder> [--frames 1,2,…] [--tile N] [--samples N] [--draft] [--cpu]
+  blender … bake.py -- <folder> flame-vdb --vdb <.vdb frame folder> [--first N] [--tile N] [--samples N] [--cpu]
   blender … bake.py -- <folder> puff-vdb --vdb <.vdb frame folder> --frames 60,66,… [--cap] [--tau T] [--tile N] [--samples N]
   blender … bake.py -- <folder> clubs-vdb --vdb <.vdb frame folder> --kind <name> --frames a,b,… [--view side|front|top] [--mirror]
                      [--round] [--wedge DEG] [--tau T] [--tile N] [--samples N] [--draft] [--cpu]
@@ -23,6 +24,8 @@ supplies size and time, and a frame is a fraction of lifetime.
   not stored in the repository). Our Mantaflow produces a smooth ball without billows (incompressible gas, ~70 pixels
   across the ball); EmberGen has billows, tongues and soot of real combustion. Light follows the same emission law;
   time is in burn-time fractions.
+- flame-vdb — flame tongues for fire particles (flame_vdb): JangaFX "Small Campfire" OpenVDB frames (EmberGen, CC0, same
+  page), {FLAME_FRAMES} consecutive frames of its steady looping fire, the same emission law as the fireball.
 - puff-vdb — smoke billow on the mod atlas: cloud cap from a ready-made simulation (JangaFX "Ground Explosion" OpenVDB
   frames, CC0), six suns as for puff (puff_vdb below, source: SOURCES.md).
 - clubs-vdb — the same billow from any other ready-made simulation (soil ejecta, crushing dust, airburst cloud):
@@ -80,6 +83,11 @@ BETA, BURN_RATE, INFLOW = 5.0, 0.5, 0.4
 VDB_TAU = 10.0
 VDB_SMOKE = float(argv[argv.index("--smoke") + 1]) if "--smoke" in argv else 0.3
 VDB_HOT = float(argv[argv.index("--hot") + 1]) if "--hot" in argv else 90.0
+# flame flipbook (flame-vdb): consecutive simulation frames, flame optical depth across the fire's width (est.)
+FLAME_FRAMES = 32
+# simulation frames per second of Small Campfire: its own preview video plays the 200 VDB frames at 29.97 fps
+FLAME_FPS = 30
+FLAME_TAU = float(argv[argv.index("--tau") + 1]) if "--tau" in argv else 1.0
 
 
 def reset(tile):
@@ -97,7 +105,7 @@ def reset(tile):
         sc.cycles.device = "GPU"
     sc.cycles.samples = SAMPLES
     sc.cycles.use_denoising = True
-    if WHAT in ("fireball-vdb", "puff-vdb", "clubs-vdb"):
+    if WHAT in ("fireball-vdb", "flame-vdb", "puff-vdb", "clubs-vdb"):
         # Cycles' denoiser filters radiance, not transparent-volume alpha. Every pixel needs the
         # full sample count before downsampling; adaptive RGB convergence leaves speckled soot.
         sc.cycles.use_adaptive_sampling = False
@@ -238,10 +246,10 @@ def attr(nt, name):
     return n.outputs["Fac"]
 
 
-def fire_material(tmax, soot, flame, smoke=1.0):
+def fire_material(tmax, soot, flame, smoke=1.0, temperature="temperature"):
     """Soot absorbs (σ = soot·(smoke + FLAME_SOOT·flame), per unit length of the scene) and according to Kirchhoff emits the same σ × brightness
      of a black body of its temperature (the field temperature is linear in kelvins: 0 - air, tmax and higher - T_PEAK); flame is the name of the flame field
-    , smoke is the weight of the smoke field against the flame in soot e."""
+    , smoke is the weight of the smoke field against the flame in soot e; temperature names the field read as temperature."""
     mat = bpy.data.materials.new("fireball")
     mat.use_nodes = True
     nt = mat.node_tree
@@ -255,7 +263,7 @@ def fire_material(tmax, soot, flame, smoke=1.0):
     sigma = math_node(nt, "MULTIPLY", math_node(nt, "ADD", math_node(nt, "MULTIPLY", attr(nt, "density"), smoke),
                                                 math_node(nt, "MULTIPLY", attr(nt, flame), FLAME_SOOT)), soot)
     nt.links.new(sigma, absorb.inputs["Density"])
-    kelvin = math_node(nt, "ADD", math_node(nt, "MULTIPLY", math_node(nt, "MINIMUM", attr(nt, "temperature"), tmax), (T_PEAK - T_AIR) / tmax), T_AIR)
+    kelvin = math_node(nt, "ADD", math_node(nt, "MULTIPLY", math_node(nt, "MINIMUM", attr(nt, temperature), tmax), (T_PEAK - T_AIR) / tmax), T_AIR)
     kelvin = math_node(nt, "MAXIMUM", kelvin, T_AIR)
     bb = nt.nodes.new("ShaderNodeBlackbody")
     nt.links.new(kelvin, bb.inputs["Temperature"])
@@ -401,6 +409,76 @@ def fireball_vdb(src):
             "soot_per_voxel": soot, "reference_k": 1490.0, "render_size": TILE, "samples": SAMPLES,
             "adaptive_sampling": False}
     with open(os.path.join(OUT, "fireball", "meta.json"), "w") as fo:
+        json.dump(meta, fo)
+
+
+def flame_stats(files):
+    """Flame bounding box and burning field values over frames (vdb_stats.py): in Blender's process when its build has the openvdb
+    module (official builds), otherwise in its own Python process (VDB_PYTHON, default python3, with openvdb or pyopenvdb)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    try:
+        import openvdb  # noqa: F401
+        import vdb_stats
+        return vdb_stats.stats(files)
+    except ImportError:
+        import subprocess
+        script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vdb_stats.py")
+        out = subprocess.run([os.environ.get("VDB_PYTHON", "python3"), script, *files], check=True, capture_output=True, text=True)
+        return json.loads(out.stdout)
+
+
+def flame_vdb(src):
+    """Flame tongues for fire particles from a ready-made fire simulation (JangaFX "Small Campfire": OpenVDB frames with the
+     fields density and flames, a steady fire looping over its frames): the fireball's soot emission law (fire_material), with the
+     flame field read as temperature (the simulation carries no temperature field: its flame is where the fuel burns, ⚠ estimate:
+     linear in kelvins, the {VDB_HOT}-th share of the burning flame field at T_PEAK). Flame optical depth across the fire's width
+     is {FLAME_TAU} (est.: a small luminous flame, emissivity 1 − e^(−κL) ≈ 0.3–0.6 for flames under a metre, SFPE). {FLAME_FRAMES}
+     consecutive frames from --first (default the middle of the sequence), at the simulation's own time step; one orthographic side
+     view framing the flame of all of them (the frame does not move from frame to frame)."""
+    import glob
+    import re
+
+    files = sorted(glob.glob(os.path.join(src, "*.vdb")), key=lambda f: int(re.findall(r"(\d+)\.vdb$", f)[0]))
+    first = int(argv[argv.index("--first") + 1]) if "--first" in argv else len(files) // 2
+    files = files[first:first + FLAME_FRAMES]
+    st = flame_stats(files)
+    lo, hi = st["lo"], st["hi"]
+    tmax = st["percentiles"][str(int(VDB_HOT))]
+    width = float(max(hi[0] - lo[0], hi[1] - lo[1]) + 1)
+    soot = FLAME_TAU / width
+    sc = reset(TILE)
+    sc.frame_start, sc.frame_end = 1, len(files)
+    vol = bpy.data.volumes.new("flame")
+    vol.filepath = files[0]
+    obj = bpy.data.objects.new("flame", vol)
+    sc.collection.objects.link(obj)
+    # flame only: the smoke above a fire is the mod's own smoke model (FireSmoke, trails), not part of the flame frames
+    vol.materials.append(fire_material(tmax, soot, "flames", 0.0, "flames"))
+    size = 1.1 * max(hi[0] - lo[0], hi[2] - lo[2])
+    cx, cz = (lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2
+    bpy.ops.object.camera_add(location=(cx, lo[1] - 3 * size, cz), rotation=(math.pi / 2, 0, 0))
+    cam = bpy.context.active_object
+    cam.data.type = "ORTHO"
+    cam.data.ortho_scale = size
+    cam.data.clip_end = 10 * size
+    sc.camera = cam
+    vol.grids.load()
+    obj.matrix_world = vol.grids[0].matrix_object.inverted() if len(vol.grids) else obj.matrix_world
+    os.makedirs(os.path.join(OUT, "flame"), exist_ok=True)
+    for i, f in enumerate(files):
+        if os.path.exists(os.path.join(OUT, "flame", f"f_{i + 1:03d}.npy")):
+            continue
+        vol.filepath = f
+        vol.grids.load()
+        exr = os.path.join(OUT, "flame", f"f_{i + 1:03d}.exr")
+        sc.render.filepath = exr
+        bpy.ops.render.render(write_still=True)
+        save_npy(exr, exr[:-4] + ".npy")
+        print("flame frame", i + 1, "/", len(files), flush=True)
+    meta = {"source": src, "first": first, "frames": len(files), "fps": FLAME_FPS, "temperature_max": tmax, "soot_per_voxel": soot,
+            "width_voxels": width, "view_voxels": size, "t_peak": T_PEAK, "t_air": T_AIR, "reference_k": 1490.0,
+            "render_size": TILE, "samples": SAMPLES, "source_frames": [int(re.findall(r"(\d+)\.vdb$", f)[0]) for f in files]}
+    with open(os.path.join(OUT, "flame", "meta.json"), "w") as fo:
         json.dump(meta, fo)
 
 
@@ -877,6 +955,8 @@ if WHAT == "fireball-vdb":
     fireball_vdb(os.path.abspath(argv[argv.index("--vdb") + 1]))
 if WHAT in ("puff", "all"):
     puff()
+if WHAT == "flame-vdb":
+    flame_vdb(os.path.abspath(argv[argv.index("--vdb") + 1]))
 if WHAT == "puff-vdb":
     puff_vdb(os.path.abspath(argv[argv.index("--vdb") + 1]))
 if WHAT == "clubs-vdb":

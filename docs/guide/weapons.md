@@ -476,7 +476,8 @@ and cools below its dew point. It evaporates as pressure recovers. Rain makes it
 no shell. Its negative-phase history and outer extent are estimates. By day the cloud rises higher than at
 night, when cold air near the ground holds it down. A cloud stays visible for minutes, until it has spread too thin to
 see. Sparks, clods of earth, the dust and sparks of fragment hits and, where fuel was left in the tank, burning
-pieces are particles. A burning piece in flight leaves puffs of grey-black wood smoke that rise with their own heat and
+pieces are particles. The sparks grow with the charge: a 3 kg Lancet throws a handful, a 150 kg cruise missile a shower;
+burning drops fly only where there was fuel. Flames are animated fire, rendered from a fire simulation. A burning piece in flight leaves puffs of grey-black wood smoke that rise with their own heat and
 drift away, and its flame lights the smoke around it. The bomb's blast is drawn the same way: a
 breach gives the cloud of the part of the charge that went into the air, a deeper blast a smaller cloud from the mouth of
 the hole; the dust of the impact and of a caved-in pit stays low and drifts.
@@ -526,6 +527,9 @@ same up close and far away.
   cleaned up after 5 seconds on the ground or 20 seconds after separation, whichever comes first. Before cleanup,
   both the body and its glow fade together over 2 seconds, becoming invisible one second before removal. This cleanup
   is **not physical**; the physical cooling model continues beneath the fade, but its longer cooling times are not shown.
+- **Ignition**: when a rocket motor lights, a short burst of fire, about as wide as half its burning flame is long, flares
+  at the nozzle for a split second; the Grad's bursts out of the back of the tube, and again, smaller, at the front as
+  the rocket leaves it. After that only the motor's own flame burns, the SAM's included.
 - **Engines without a flame**: the Shahed's piston engine, the cruise missile's jet engine and the Lancet's electric
   motor show no flame and leave no visible smoke.
 - **Smoke trails**: boosters with aluminium in their fuel and the ICBM leave thick white smoke, and the Grad leaves a

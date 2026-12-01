@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.fx.particle;
 
+import ua.zentix.incoming.client.fx.layer.FxAtlas;
 import org.jetbrains.annotations.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.ParticleStatus;
@@ -48,8 +49,17 @@ public final class Fx {
         return new Spec(Kind.SMOKE);
     }
 
+    /**
+     * Flame: the baked flame loop ({@code FxAtlas.flame}, colour in its frames), size — frame half-size; {@link #flameSize} gives it
+     * from a visible flame height.
+     */
     public static Spec fire() {
-        return new Spec(Kind.FIRE).color(0xFFF0C0, 0x801808).alpha(0.9f).fadeFrom(0.3f);
+        return new Spec(Kind.FIRE).alpha(0.9f).fadeFrom(0.3f);
+    }
+
+    /** Frame half-size of a flame particle whose visible flame is {@code height} blocks tall ({@code flame.json} "half"). */
+    public static float flameSize(double height) {
+        return (float) (height * FxAtlas.flameHalf());
     }
 
     public static Spec spark() {
@@ -65,11 +75,11 @@ public final class Fx {
     }
 
     /**
-     * Fireball: animation frames over particle life, from flash to soot ({@code FxAtlas#fireball}); colour in the frames,
-     * size — frame half-size (ball — 0.7 of it). Fades from midlife: subsequent smoke uses world-lit billows.
+     * Fire burst: the baked fireball's burning frames over particle life, flash to burn-out ({@code FxAtlas#fireballAt}, colour in the
+     * frames), size — frame half-size ({@code FxAtlas.fireballHalf} ball radii). Fades from midlife.
      */
     public static Spec fireball() {
-        return new Spec(Kind.FIREBALL).alpha(1).fadeIn(0).fadeFrom(0.55f).drag(0.94f).wind(0.3f).spin(0.006f);
+        return new Spec(Kind.FIREBALL).alpha(1).fadeIn(0).fadeFrom(0.55f).drag(0.94f).wind(0.3f);
     }
 
     /**

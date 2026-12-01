@@ -6,23 +6,13 @@
 #     "pillow>=10",
 # ]
 # ///
-"""Effect particle textures (smoke, fire, sparks, flash, shock ring) drawn in code; fixed seed.
+"""Effect particle textures (smoke, sparks, flash, shock ring) drawn in code; fixed seed.
 
   uv run tools/gen_particles.py   → mod/src/main/resources/assets/incoming/textures/fx/particle/…
 
   smoke_00…15 — 4 smoke billows × 4 dissipation stages (billow "melts" at the edges), nearly white: particle supplies color;
-  fire_00…07  — flame billows: white core, yellow and orange body, dark red tongues at the edge;
   spark       — 16×16 light point (spark, stretched along velocity), flash — soft 64×64 flash (core and halo, no rays:
                 rays are a lens defect, not seen by the eye), ring — 128×128 shock-wave ring (dust strip, ragged edges);
-  ball_00…15 — 128×128 fireball over its lifetime (old, procedural: bomb breakout and fireball particles — interceptor
-                burst; ordinary explosion fireball is baked, tools/bake_fx): from flash (small white ball) through sooty orange
-                to black smoke with embers. Volumetric render: a ball with periodic-noise bumps, core brightness as in
-                the distant view (flash, then cooling (1 − u)³), color by blackbody temperature (Planck × CIE 1931,
-                in linear sRGB), soot where cooled below ~1450 K and at the edge; channel tone mapping 1 − e⁻ˣ, above white
-                mixed with white (CROSS: the eye saturates in all channels, the flash is whitish rather than lemon yellow),
-                sRGB gamma. Ball radius is 0.7 frame half-size (client/far/FarSprites.FIREBALL); separate seed.
-  ball.json — on-screen fire for each frame (mean over the ball circle, excluding soot): surrounding ball light is no brighter
-                than the ball itself (client/fx/layer/FxAtlas.ballLight).
   ../halo — 64×64 halo; color premultiplied by opacity, drawn additively. (The effects layer renders the exhaust jet
   with model light, render/PlumeRenderer: it has no image.)
   flake, paper — 16×16 ash flakes and a charred paper scrap (ash after the nuclear wave, client/nuclear/NukeAsh):
@@ -35,7 +25,6 @@ The effects layer puts particles, disc and halo on its own atlas with smoothing 
 (client/fx/layer/FxAtlas).
 Requires Pillow and numpy.
 """
-import json
 import os
 import sys
 
@@ -208,130 +197,6 @@ def paper(n=16):
     return rgb, alpha
 
 
-# ---------------------------------------------------------------- fireball
-
-def _cmf(x, mu, s1, s2):
-    s = np.where(x < mu, s1, s2)
-    return np.exp(-0.5 * ((x - mu) / s) ** 2)
-
-
-def blackbody():
-    """Black body 700–4000 K: temperature, ln brightness against 2000 K, color in linear sRGB per unit brightness.
-     Color addition functions CIE 1931 - multi-leaf approximation Wyman, Sloan, Shirley (2013)."""
-    lam = np.arange(380, 781, 2.0)
-    xb = 1.056 * _cmf(lam, 599.8, 37.9, 31.0) + 0.362 * _cmf(lam, 442.0, 16.0, 26.7) - 0.065 * _cmf(lam, 501.1, 20.4, 26.2)
-    yb = 0.821 * _cmf(lam, 568.8, 46.9, 40.5) + 0.286 * _cmf(lam, 530.9, 16.3, 31.1)
-    zb = 1.217 * _cmf(lam, 437.0, 11.8, 36.0) + 0.681 * _cmf(lam, 459.0, 26.0, 13.8)
-    to_rgb = np.array([[3.2406, -1.5372, -0.4986], [-0.9689, 1.8758, 0.0415], [0.0557, -0.2040, 1.0570]])
-    temps = np.linspace(700, 4000, 331)
-    lum, rgb = [], []
-    for t in temps:
-        b = 1 / ((lam * 1e-9) ** 5 * np.expm1(1.4388e-2 / (lam * 1e-9 * t)))
-        xyz = np.array([(b * xb).sum(), (b * yb).sum(), (b * zb).sum()])
-        lum.append(xyz[1])
-        rgb.append(np.clip(to_rgb @ xyz, 0, None) / xyz[1])
-    lum = np.array(lum)
-    return temps, np.log(lum / np.interp(2000, temps, lum)), np.array(rgb)
-
-
-BB_T, BB_LOG, BB_RGB = blackbody()
-# the brightness of the ball in 2000 K against a white screen during the day (like the distant picture: tens of times brighter than the sky)
-BB_DAY = 30.0
-# linear brightness sRGB (Rec. 709); admixture of white per unit of brightness above white - to white brighter than white (fireball)
-LUMA = np.array([0.2126, 0.7152, 0.0722])
-CROSS = 0.15
-
-
-def glow_rgb(e):
-    """Linear color of a hot gas of brightness e (against a white screen): temperature in brightness, color - black body."""
-    t = np.interp(np.log(np.maximum(e, 1e-9) / BB_DAY), BB_LOG, BB_T)
-    c = np.stack([np.interp(t, BB_T, BB_RGB[:, i]) for i in range(3)], -1)
-    y = c @ LUMA
-    return c * (e / np.maximum(y, 1e-12))[..., None]
-
-
-def noise_volume(n, seed, beta=3.6):
-    """Periodic noise n³ spectrum k^(−β/2), without the smallest waves: billows without shear seams."""
-    w = np.random.default_rng(seed).standard_normal((n, n, n))
-    f = np.fft.fftfreq(n)
-    kx, ky, kz = np.meshgrid(f, f, f, indexing="ij")
-    k = np.sqrt(kx ** 2 + ky ** 2 + kz ** 2)
-    k[0, 0, 0] = 1
-    amp = k ** (-beta / 2) * (k < 0.45)
-    amp[0, 0, 0] = 0
-    v = np.real(np.fft.ifftn(np.fft.fftn(w) * amp))
-    return (v - v.mean()) / v.std()
-
-
-def trilinear(vol, x, y, z):
-    """Noise in points (fractions of a period), trilinear, with repetition."""
-    n = vol.shape[0]
-    x, y, z = x * n, y * n, z * n
-    x0, y0, z0 = np.floor(x).astype(int), np.floor(y).astype(int), np.floor(z).astype(int)
-    fx, fy, fz = x - x0, y - y0, z - z0
-    out = 0
-    for xi, wx in ((x0, 1 - fx), (x0 + 1, fx)):
-        for yi, wy in ((y0, 1 - fy), (y0 + 1, fy)):
-            for zi, wz in ((z0, 1 - fz), (z0 + 1, fz)):
-                out = out + vol[xi % n, yi % n, zi % n] * wx * wy * wz
-    return out
-
-
-def fireball(u, vol, n=128, steps=96, cross=CROSS):
-    """Frame of the sphere on the life share u: ray along the view through the volume, emission and absorption (gas and soot)."""
-    # radius in fractions of the half-size of the frame: for the first percent of life - almost all of it, then slowly grows
-    radius = 0.70 * (0.30 + 0.70 * (1 - np.exp(-u / 0.05))) * (1 + 0.06 * u)
-    # core brightness against white screen: flash, then cool down
-    core = 60 * max(0.0, 1 - (u / 0.14) ** 2) + 16 * (1 - u) ** 3 + 0.02
-    lin = np.linspace(-1 + 1 / n, 1 - 1 / n, n)
-    zs = np.linspace(-1, 1, steps)
-    dz = zs[1] - zs[0]
-    yy, xx = np.meshgrid(-lin, lin, indexing="ij")
-    light = np.zeros((n, n, 3))
-    fire = np.zeros((n, n, 3))
-    clear = np.ones((n, n))
-    q = 1 / radius
-    for z in zs:
-        r = np.sqrt(xx ** 2 + yy ** 2 + z ** 2)
-        # the bumps grow along with the ball (noise at a point normalized to the radius) and boil over time
-        big = trilinear(vol, xx * q * 0.17, yy * q * 0.17, z * q * 0.17 + 0.3 * u)
-        fine = trilinear(vol, xx * q * 0.55 + 0.5, yy * q * 0.55 + 0.3, z * q * 0.55 + 0.9 * u)
-        edge = radius * (1 + (0.16 + 0.14 * u) * np.tanh(0.6 * big + 0.3 * fine))
-        soft = 0.03 + 0.09 * u * u
-        dens = smooth(-soft, soft, edge - r) * (1 - 0.45 * u * u * smooth(0.6, 1.0, r / edge))
-        if not dens.any():
-            continue
-        x = np.clip(r / edge, 0, 1)
-        heat = core * (1 - 0.9 * x ** 2) * np.exp(0.7 * np.clip(fine, -2, 2) - 0.25 * big) * (1 - 0.35 * u * x)
-        # soot: where it has cooled (brightness < ~0,5 - below ~1450 K) and at the edge that cools first
-        soot = np.maximum(smooth(0.5, 0.05, heat), 0.8 * smooth(0.82, 1.0, x) * smooth(0.08, 0.35, u)) * (0.3 + 0.7 * smooth(0.1, 0.6, u))
-        gas, smoke = 22.0 * dens, 40.0 * dens * soot
-        total = gas + smoke
-        a = 1 - np.exp(-total * dz)
-        # smoke shines only with its color (light from above, convex is lighter): the ball is drawn without the light of the world
-        shade = np.clip(0.75 + 0.3 * np.clip(yy * q, -1, 1) + 0.35 * np.tanh(big - 0.6 * fine), 0.25, 1.4)
-        w = np.where(total > 0, gas / np.maximum(total, 1e-9), 0)[..., None]
-        glow = glow_rgb(heat * (1 - soot)) * w
-        src = glow + np.array([0.055, 0.05, 0.046]) * shade[..., None] * (1 - w)
-        light += (clear * a)[..., None] * src
-        fire += (clear * a)[..., None] * glow
-        clear *= 1 - a
-    alpha = 1 - clear
-    # color without opacity - average light along the beam; tone on channels 1 − e⁻ˣ, gamma sRGB. Brighter than white - with an admixture of
-    #  white (cross): the eye and film are saturated in all channels, and very bright things of any color are visible as white; without it, the blue
-    #  channel 2000 K (zero) remains zero, and the flash comes out purely lemon
-    lin = light / np.maximum(alpha[..., None], 1e-4)
-    lin = lin + cross * np.maximum(0, lin @ LUMA - 1)[..., None]
-    tone = 1 - np.exp(-lin)
-    srgb = np.where(tone <= 0.0031308, 12.92 * tone, 1.055 * np.power(tone, 1 / 2.4) - 0.055)
-    srgb = np.where(alpha[..., None] > 1e-4, srgb, 0)
-    # fire of a ball on the screen: the share of fire in the light pixel × pixel (with opacity), the average over the circle of the radius of the ball -
-    #  soot only appears to be its color (the ball is drawn without the light of the world), it does not illuminate anything
-    share = (fire @ LUMA) / np.maximum(light @ LUMA, 1e-9)
-    shown = float(((srgb @ LUMA) * alpha * share).sum() / (np.pi * (radius * n / 2) ** 2))
-    return srgb, alpha, shown
-
-
 if __name__ == "__main__":
     if sys.argv[1:] == ["ash"]:
         save(*flake(), "flake")
@@ -341,23 +206,16 @@ if __name__ == "__main__":
     for i in range(4):
         for k, (rgb, a) in enumerate(smoke()):
             save(rgb, a, f"smoke_{i * 4 + k:02d}")
+    # here were the static flame sprites (fire particles play baked flame frames, tools/bake_fx flame-vdb): the same generator
+    # consumption keeps the textures after them
     for i in range(8):
-        save(*fire(), f"fire_{i:02d}")
+        fire()
     save(*spark(), "spark")
     save(*flash(), "flash")
     save(*ring(), "ring")
     save(*halo(), "../halo")
     save(*far_disc(), "../../far/disc")
     save(*far_glow(), "../../far/glow")
-    volume = noise_volume(64, 1945)
-    shown = []
-    for i in range(16):
-        rgb, a, f = fireball((i + 0.5) / 16, volume)
-        save(rgb, a, f"ball_{i:02d}")
-        shown.append(round(f, 4))
-    with open(os.path.join(OUT, "ball.json"), "w", encoding="utf-8") as out:
-        json.dump({"fire": shown}, out)
-        out.write("\n")
     save(*flake(), "flake")
     save(*paper(), "paper")
     print("ok")

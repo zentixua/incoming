@@ -19,6 +19,7 @@ import ua.zentix.incoming.client.fx.plume.TrailModel;
 import ua.zentix.incoming.client.fx.plume.TrailModel.Trail;
 import ua.zentix.incoming.client.fx.particle.Fx;
 import ua.zentix.incoming.client.fx.particle.FxBudget;
+import ua.zentix.incoming.client.fx.layer.FxAtlas;
 import ua.zentix.incoming.client.fx.layer.FxLights;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.client.fx.smoke.FirePlume;
@@ -140,9 +141,9 @@ public final class Exhaust {
     // ---------------------------------------------------------------- MLRS
 
     /**
-     * Grad rocket. Tube ignition (3 ticks): jet exits the rear of the tube — fire and flash (smoke
-     * and dust from its ground impingement below the pack form the launch cloud). Launch rail exit: flash and sparks at the front end. Trail —
-     * ribbon and volume ({@code FarFlightView}).
+     * Grad rocket. Tube ignition (3 ticks): the jet exits the rear of the tube — the motor's start burst ({@link #burst}; smoke and dust
+     * from its ground impingement below the pack form the launch cloud). Launch rail exit: a smaller burst and sparks at the front end.
+     * Trail — ribbon ({@code FarFlightView}).
      */
     private static void rocket(ClientLevel level, RocketEntity e, State s) {
         FlightPhase ph = e.flightPhase();
@@ -156,18 +157,14 @@ public final class Exhaust {
             s.muzzle = e.position().subtract(back.scale(LauncherEntity.TUBE_LENGTH / 2));
         }
         if (ph == FlightPhase.IGNITION) {
-            // jet from the tube's rear end
-            for (int i = 0; i < 4; i++) {
-                Fx.fire().vel(back.scale(0.5 + r.nextDouble() * 0.7).add(r.nextGaussian() * 0.08, r.nextGaussian() * 0.08, r.nextGaussian() * 0.08))
-                        .size(0.4f, 1.5f).life(4 + r.nextInt(4)).alpha(0.9f).drag(0.75f).spawn(level, s.pad);
-            }
-            Fx.flash().size(2.5f, 3.5f).life(2).alpha(0.7f).spawn(level, s.pad);
+            // jet from the tube's rear end: the motor's start burst, blown back along the tube axis
+            if (e.phaseAge() == 0) burst(level, boostFlame(e, level), s.pad, back, 1);
             return;
         }
         int age = e.phaseAge();
-        if (age < 2) {
-            // launch rail exit: fire bursts from the front end behind the rocket, sparks
-            Fx.flash().size(2, 3).life(2).alpha(0.6f).spawn(level, s.muzzle);
+        if (age == 0) {
+            // launch rail exit: the jet leaves the front end behind the rocket (half the start burst, est.), sparks (est.)
+            burst(level, boostFlame(e, level), s.muzzle, back, 0.5);
             for (int i = 0; i < 6; i++) {
                 Fx.spark().vel(back.scale(-0.3 - r.nextDouble() * 0.5).add(r.nextGaussian() * 0.2, r.nextGaussian() * 0.2, r.nextGaussian() * 0.2))
                         .life(6 + r.nextInt(8)).size(0.05f, 0.02f).spawn(level, s.muzzle);
@@ -195,18 +192,17 @@ public final class Exhaust {
     // ---------------------------------------------------------------- launcher launch
 
     /**
-     * Shahed and missile on the launcher and booster: nothing on the rail; ignition — flashes at the booster nozzle (launcher
-     * cloud and white booster trail: {@code FarFlightView}). After separation — normal exhaust (returns
+     * Shahed and missile on the launcher and booster: nothing on the rail; ignition — the motor's start burst at the booster nozzle
+     * ({@link #burst}; launcher cloud and white booster trail: {@code FarFlightView}). After separation — normal exhaust (returns
      * false).
      */
     private static boolean booster(ClientLevel level, StrikeProjectile e, State s) {
         FlightPhase ph = e.flightPhase();
         if (ph == FlightPhase.READY) return true;
         if (!ph.boosterLit()) return false;
-        Vec3 nozzle = at(e, nozzles(e).boosterNozzle());
-        if (ph == FlightPhase.IGNITION && e.phaseAge() % 2 == 0) {
-            float scale = nozzles(e).boosterSmoke();
-            Fx.flash().size(3 * scale, 4 * scale).life(3).alpha(0.5f).spawn(level, nozzle);
+        if (ph == FlightPhase.IGNITION && e.phaseAge() == 0) {
+            Vec3 back = Local.offset(e.getYRot(), e.getXRot(), 0, 0, -1);
+            burst(level, boostFlame(e, level), at(e, nozzles(e).boosterNozzle()), back, 1);
         }
         return true;
     }
@@ -258,19 +254,41 @@ public final class Exhaust {
     // ---------------------------------------------------------------- anti-aircraft missile
 
     /**
-     * Anti-aircraft missile: ignition flash at the pack and fire at the nozzle. Smoke follows the law, as for projectiles: launch cloud while
-     * the jet strikes the ground, and ribbon trail ({@code FarFlightView} along the missile path, {@code ClientWeaponSpec.INTERCEPTOR}).
+     * Anti-aircraft missile: the motor's start burst at the canister ({@link #burst}); its flame in flight is the physical plume alone
+     * ({@code InterceptorRenderer}). Smoke follows the law, as for projectiles: launch cloud while the jet strikes the ground, and ribbon trail
+     * ({@code FarFlightView} along the missile path, {@code ClientWeaponSpec.INTERCEPTOR}).
      */
     public static void interceptor(InterceptorEntity e) {
-        if (!(e.level() instanceof ClientLevel level)) return;
-        RandomSource r = level.random;
+        if (!(e.level() instanceof ClientLevel level) || e.age() > 2 || e.tickCount > 1) return;
         Vec3 back = Local.offset(e.getYRot(), e.getXRot(), 0, 0, -1);
         Vec3 nozzle = e.position().add(back.scale(InterceptorSpec.SAM.noseLength()));
-        if (e.age() <= 2 && e.tickCount <= 1) Fx.flash().size(2.5f, 3.5f).life(3).alpha(0.6f).spawn(level, nozzle);
-        for (int i = 0; i < 2; i++) {
-            Fx.fire().vel(back.scale(0.3 + r.nextDouble() * 0.3).add(r.nextGaussian() * 0.04, r.nextGaussian() * 0.04, r.nextGaussian() * 0.04))
-                    .size(0.25f, 0.6f).life(2 + r.nextInt(2)).alpha(0.85f).drag(0.9f).spawn(level, nozzle);
-        }
+        burst(level, FlameModel.at(ClientWeaponSpec.SAM_BOOST, e.getY() - ua.zentix.incoming.util.Terrain.sea(level)), nozzle, back, 1);
+    }
+
+    /** Ticks of a motor's start burst ({@link #burst}): the ignition transient, igniter and chamber pressure overshoot (est.: 0.15 s). */
+    static final int BURST_TICKS = 3;
+
+    /**
+     * A motor's start, presentation: a burst of the baked fireball's burning frames ({@code Fx.fireball}) at the nozzle exit, centred
+     * a ball radius aft, ball radius {@code share} × half the motor's afterburning flame ({@link Flame#flame}: the reacting part of the jet,
+     * est.) and {@link #BURST_TICKS} long; the plume itself is the physical flame ({@code PlumeRenderer}). Without a motor, nothing.
+     */
+    static void burst(ClientLevel level, @Nullable Flame f, Vec3 nozzle, Vec3 back, double share) {
+        if (f == null) return;
+        double r = burstRadius(f, share);
+        float half = (float) (r * FxAtlas.fireballHalf(0));
+        Fx.fireball().size(half, half * 1.1f).life(BURST_TICKS).spawn(level, nozzle.add(back.scale(r)));
+    }
+
+    /** Start-burst ball radius for a motor's visible jet ({@link #burst}), m. */
+    static double burstRadius(Flame f, double share) {
+        return share * 0.5 * f.flame();
+    }
+
+    /** The boost-stage plume of the projectile's motor at its altitude (start bursts), or null — no boost motor. */
+    @Nullable
+    private static Flame boostFlame(StrikeProjectile e, ClientLevel level) {
+        return nozzles(e).far().stage(FlightPhase.BOOST).flame(e.getY(), ua.zentix.incoming.util.Terrain.sea(level));
     }
 
     // ---------------------------------------------------------------- debris

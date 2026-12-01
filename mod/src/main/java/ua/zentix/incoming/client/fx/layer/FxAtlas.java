@@ -22,8 +22,9 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * All effects layer textures on one 1024×8448 sheet with smaller copies (mip levels): smoke and flame billows,
- * spark, flash, ring, fireball frames (256×256) and their motion vectors (128×128), baked billows of smoke, spray,
+ * All effects layer textures on one 1024×9088 sheet with smaller copies (mip levels): smoke billows,
+ * spark, flash, ring, fireball frames (256×256) and their motion vectors (128×128), flame frames (128×128, {@link #flame}) and
+ * theirs (64×64), baked billows of smoke, spray,
  * soil ejecta, crushing dust and airbursts ({@link #puff6}, {@link #club}: 16 frames each with three maps),
  * distant disc, halo and billows. One sheet — one texture for the entire sorted layer pass
  * (particles mixed with distant visuals); smaller copies prevent a distant ten-pixel billow from shimmering. Sheet colour
@@ -41,7 +42,7 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
 
     /** Atlas cell, pixels: smoke particle sprites are whole cells ({@code fx.fsh}: {@code SOFT_CELL}). */
     static final int CELL = 64;
-    private static final int COLS = 16, ROWS = 132;
+    private static final int COLS = 16, ROWS = 142;
     /** Sheet size, pixels. */
     static final int WIDTH = COLS * CELL, HEIGHT = ROWS * CELL;
     /**
@@ -50,8 +51,6 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
      * appearing doubled; 10 frames over 2–3 s of burning left the silhouette static (review #426).
      */
     public static final int FIREBALL_FRAMES = 48, FIREBALL_BURN = 32;
-    /** Previous procedural ball ({@link #ball}) and its light table — 16 frames. */
-    public static final int BALL_FRAMES = 16;
     public static final int FIREBALL_SIZE = 4 * CELL;
     private static final int PUFF_SIZE = 2 * CELL, FIREBALL_ROW = 36, FIREBALL_FLOW_ROW = FIREBALL_ROW + 12 * 4;
     public static final int FIREBALL_COLUMNS = 4;
@@ -82,7 +81,7 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
     private record Slot(ResourceLocation texture, int x, int y, int w, int h) {}
 
     private static final List<Slot> SLOTS = new ArrayList<>();
-    private static final Sprite[] SMOKE = new Sprite[16], FIRE = new Sprite[8], FIREBALL = new Sprite[FIREBALL_FRAMES],
+    private static final Sprite[] SMOKE = new Sprite[16], FIREBALL = new Sprite[FIREBALL_FRAMES],
             FIREBALL_MIRRORED = new Sprite[FIREBALL_FRAMES];
     private static final Sprite RING, FLASH, GLOW, DISC, SPARK, FLAKE, PAPER;
     /**
@@ -100,12 +99,30 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
     public static final float PUFF6_FLOW = 32;
     private static final Sprite[] PUFF6 = new Sprite[PUFF6_FRAMES], PUFF6_MIRRORED = new Sprite[PUFF6_FRAMES];
     /**
-     * Previous procedural fireball ({@code fx/particle/ball_00…15}, {@code tools/gen_particles.py}: grows and cools in
-     * its frames by life fraction) — used by fireball particles ({@code Fx.fireball}: anti-aircraft missile burst).
+     * Flame frames ({@code fx/particle/flame_00…31}, {@value #FLAME_SIZE}² — {@code tools/bake_fx} flame-vdb: consecutive frames of a
+     * steady fire, JangaFX "Small Campfire", CC0), a loop played at the simulation's own rate ({@code flame.json} "fps"), with their
+     * motion vectors ({@code flamev_00…31}, {@value #FLAME_FLOW_SIZE}²): fire particles ({@code Fx.Kind.FIRE}) blend neighbouring frames
+     * along them, as the fireball does. Frame i at row i / {@value #FLAME_COLUMNS}, column i % {@value #FLAME_COLUMNS} from {@link #FLAME_TOP}.
      */
-    private static final Sprite[] BALL = new Sprite[BALL_FRAMES];
-    private static final ResourceLocation BALL_LIGHT = Incoming.id("textures/fx/particle/ball.json");
-    private static volatile float[] ballShown = linear(1, 1);
+    public static final int FLAME_FRAMES = 32, FLAME_SIZE = 2 * CELL, FLAME_COLUMNS = 8, FLAME_FLOW_SIZE = CELL, FLAME_FLOW_COLUMNS = 16;
+    private static final int FLAME_ROW = 132, FLAME_FLOW_ROW = FLAME_ROW + FLAME_FRAMES / FLAME_COLUMNS * 2;
+    public static final float FLAME_U = (float) FLAME_SIZE / WIDTH, FLAME_V = (float) FLAME_SIZE / HEIGHT,
+            FLAME_TOP = (float) (FLAME_ROW * CELL) / HEIGHT, FLAME_FLOW_U = (float) FLAME_FLOW_SIZE / WIDTH,
+            FLAME_FLOW_V = (float) FLAME_FLOW_SIZE / HEIGHT, FLAME_FLOW_TOP = (float) (FLAME_FLOW_ROW * CELL) / HEIGHT;
+    /** Maximum flame motion-vector displacement, pixels of a {@value #FLAME_SIZE} frame (as written by {@code tools/bake_fx/pack.py}). */
+    public static final float FLAME_FLOW = 16;
+    private static final Sprite[] FLAME = new Sprite[FLAME_FRAMES];
+    private static final ResourceLocation FLAME_DATA = Incoming.id("textures/fx/particle/flame.json");
+    /** Flame frames ({@code flame.json}); fallback until loaded. */
+    private static volatile Flame flame = Flame.FALLBACK;
+
+    /**
+     * Flame flipbook data ({@code tools/bake_fx/pack.py} → {@code flame.json}): simulation frames per second, frame half-size in flame
+     * heights, the flame base below the frame centre in frame half-sizes, on-screen fire per frame (white fraction).
+     */
+    record Flame(float fps, float half, float base, float[] fire) {
+        static final Flame FALLBACK = new Flame(30, 0.55f, 0.9f, linear(0.5f, 0.5f, FLAME_FRAMES));
+    }
     private static final ResourceLocation FIREBALL_LIGHT = Incoming.id("textures/fx/particle/fireball.json"),
             PUFF6_DATA = Incoming.id("textures/fx/particle/puff6.json");
     /** Fireball frames: screen fire ({@link #fireLightAt}), time in burn fractions and temperature; fallbacks until loaded. */
@@ -130,8 +147,8 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
 
     static {
         for (int i = 0; i < SMOKE.length; i++) SMOKE[i] = slot(String.format(Locale.ROOT, "fx/particle/smoke_%02d", i), i * CELL, 0, CELL, CELL);
-        for (int i = 0; i < FIRE.length; i++) FIRE[i] = slot(String.format(Locale.ROOT, "fx/particle/fire_%02d", i), i * CELL, CELL, CELL, CELL);
-        int x = FIRE.length * CELL;
+        // the first eight cells of this row are free
+        int x = 8 * CELL;
         FLASH = slot("fx/particle/flash", x, CELL, CELL, CELL);
         GLOW = slot("far/glow", x + CELL, CELL, CELL, CELL);
         DISC = slot("far/disc", x + 2 * CELL, CELL, 32, 32);
@@ -149,6 +166,12 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
                     FIREBALL_FLOW_ROW * CELL + i / FIREBALL_FLOW_COLUMNS * FIREBALL_FLOW_SIZE, FIREBALL_FLOW_SIZE, FIREBALL_FLOW_SIZE);
             Sprite s = FIREBALL[i];
             FIREBALL_MIRRORED[i] = new Sprite(s.u1, s.v0, s.u0, s.v1);
+        }
+        for (int i = 0; i < FLAME_FRAMES; i++) {
+            FLAME[i] = slot(String.format(Locale.ROOT, "fx/particle/flame_%02d", i), i % FLAME_COLUMNS * FLAME_SIZE,
+                    FLAME_ROW * CELL + i / FLAME_COLUMNS * FLAME_SIZE, FLAME_SIZE, FLAME_SIZE);
+            slot(String.format(Locale.ROOT, "fx/particle/flamev_%02d", i), i % FLAME_FLOW_COLUMNS * FLAME_FLOW_SIZE,
+                    FLAME_FLOW_ROW * CELL + i / FLAME_FLOW_COLUMNS * FLAME_FLOW_SIZE, FLAME_FLOW_SIZE, FLAME_FLOW_SIZE);
         }
     }
 
@@ -279,21 +302,44 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
     /** Last turbulent spray frame ({@link #turbulentLast}). */
     private static volatile int sprayLast = PUFF6_FRAMES - 1;
 
-    static {
-        for (int i = 0; i < BALL_FRAMES; i++) {
-            BALL[i] = slot(String.format(Locale.ROOT, "fx/particle/ball_%02d", i), i % 8 * PUFF_SIZE, 20 * CELL + i / 8 * PUFF_SIZE,
-                    PUFF_SIZE, PUFF_SIZE);
-        }
+    /** Flame frame at fractional loop position {@code frame} (wraps): the lower of the two frames the shader blends. */
+    public static Sprite flame(double frame) {
+        return FLAME[Math.floorMod((int) Math.floor(frame), FLAME_FRAMES)];
     }
 
-    /** Previous ball frame ({@link #BALL}) at life fraction f (0..1): ball grows in the frame from 0.3 to 0.7 half-size. */
-    public static Sprite ball(float f) {
-        return BALL[Math.clamp((int) (f * BALL_FRAMES), 0, BALL_FRAMES - 1)];
+    /** Next-frame weight at fractional loop position {@code frame}: the loop's last frame blends into its first. */
+    public static float flameMix(double frame) {
+        return (float) (frame - Math.floor(frame));
     }
 
-    /** Previous ball screen fire at life fraction f ({@code ball.json}). */
-    public static float ballLight(float f) {
-        return ballShown[Math.clamp((int) (f * BALL_FRAMES), 0, BALL_FRAMES - 1)];
+    /** Flame frames per second of the simulation (loop playback rate). */
+    public static float flameFps() {
+        return flame.fps;
+    }
+
+    /** Frame half-size per visible flame height. */
+    public static float flameHalf() {
+        return flame.half;
+    }
+
+    /** Flame base below the frame centre, in frame half-sizes. */
+    public static float flameBase() {
+        return flame.base;
+    }
+
+    /** On-screen flame fire at fractional loop position {@code frame} (white fraction, as {@link #fireLightAt}). */
+    public static float flameFireAt(double frame) {
+        double f = frame - Math.floor(frame / FLAME_FRAMES) * FLAME_FRAMES;
+        int i = (int) f;
+        float[] fire = flame.fire;
+        return (float) (fire[i] + (fire[(i + 1) % FLAME_FRAMES] - fire[i]) * (f - i));
+    }
+
+    /** Flame data from {@code flame.json}: {@code "fps"}, {@code "half"}, {@code "base"}, {@code "fire"}; motion bound {@code "flow"} as the shader expects. */
+    static Flame parseFlame(Reader in) {
+        var o = JsonParser.parseReader(in).getAsJsonObject();
+        if (!o.has("flow") || o.get("flow").getAsFloat() != FLAME_FLOW) throw new IllegalArgumentException("flame flow " + o.get("flow"));
+        return new Flame(o.get("fps").getAsFloat(), o.get("half").getAsFloat(), o.get("base").getAsFloat(), numbers(o.getAsJsonArray("fire"), FLAME_FRAMES));
     }
 
     private int id = -1;
@@ -308,10 +354,6 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
     /** Smoke billow: 4 billows × 4 dispersal stages. */
     public static Sprite smoke(int i) {
         return SMOKE[i];
-    }
-
-    public static Sprite fire(int i) {
-        return FIRE[i];
     }
 
     public static Sprite spark() {
@@ -476,7 +518,7 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
 
     /** 16 numbers from a to b. */
     private static float[] linear(float a, float b) {
-        return linear(a, b, BALL_FRAMES);
+        return linear(a, b, PUFF6_FRAMES);
     }
 
     private static float[] linear(float a, float b, int n) {
@@ -524,8 +566,7 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
             c.growth = read(resources, c.data, FxAtlas::parseGrowth, linear(1, 3, PUFF6_FRAMES));
             c.last = turbulentLast(read(resources, c.data, FxAtlas::parseDetail, null));
         }
-        ballShown = read(resources, BALL_LIGHT, r -> numbers(JsonParser.parseReader(r).getAsJsonObject().getAsJsonArray("fire"), BALL_FRAMES),
-                linear(1, 1));
+        flame = read(resources, FLAME_DATA, FxAtlas::parseFlame, Flame.FALLBACK);
         puffLight = read(resources, PUFF6_DATA, FxAtlas::parseLight, new float[]{PUFF6_FLOW / 128f, 0.79f, 0.5f});
         emission = emissionTable(sheets[0]);
         NativeImage[] levels = new NativeImage[MIPS + 1];

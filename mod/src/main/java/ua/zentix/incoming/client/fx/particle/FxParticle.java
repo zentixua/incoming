@@ -124,9 +124,12 @@ public final class FxParticle {
         yd = s.vy;
         zd = s.vz;
         age = 0;
-        variant = random.nextInt(kind == Fx.Kind.SMOKE ? 4 : 8);
-        roll = oRoll = random.nextFloat() * Mth.TWO_PI;
-        spin = s.spin * (random.nextFloat() - 0.5f) * 2;
+        // flames start at a random frame of their loop; the fireball's variety is its mirror image
+        variant = random.nextInt(kind == Fx.Kind.SMOKE ? 4 : kind == Fx.Kind.FIRE ? FxAtlas.FLAME_FRAMES : 8);
+        // baked fire frames keep their top up (flames rise, the fireball's soot climbs): no roll
+        boolean upright = kind == Fx.Kind.FIRE || kind == Fx.Kind.FIREBALL;
+        roll = oRoll = upright ? 0 : random.nextFloat() * Mth.TWO_PI;
+        spin = upright ? 0 : s.spin * (random.nextFloat() - 0.5f) * 2;
         onGround = stopped = dead = false;
         worldLight = light(level);
         quadSize = size0;
@@ -316,6 +319,9 @@ public final class FxParticle {
                 : kind == Fx.Kind.FIRE || kind == Fx.Kind.FIREBALL ? FxQuads.Part.FIRE : FxQuads.Part.PARTICLES);
         texels(out, kind, smooth);
         out.opacity(a);
+        // baked fire frames: the shader blends this frame into the next along their motion vectors
+        if (kind == Fx.Kind.FIRE) out.flameMix(FxAtlas.flameMix(flameFrame(partial)));
+        else if (kind == Fx.Kind.FIREBALL) out.fireballMix(FxAtlas.fireballMix(ballFrame(partial)));
         // emissive matter blooms (FxBloom): fire, sparks, flash, ball; smoke, dust, ring and ash do not
         out.emission(kind.lit ? 0 : hdr);
         switch (kind) {
@@ -335,8 +341,20 @@ public final class FxParticle {
                         quadSize * FxQuads.SOFT, 1, light, fog);
             }
         }
+        if (kind == Fx.Kind.FIRE) out.flameMix(-1);
+        else if (kind == Fx.Kind.FIREBALL) out.fireballMix(-1);
         out.emission(0);
         out.part(was);
+    }
+
+    /** Flame loop position: from its random start frame at the simulation's own rate ({@code flame.json} fps, 20 ticks a second). */
+    private double flameFrame(float partial) {
+        return variant + (age + partial) * FxAtlas.flameFps() / 20.0;
+    }
+
+    /** Fireball burning frame over the particle's life: a short burst plays the baked burn from flash to its end. */
+    private double ballFrame(float partial) {
+        return Mth.clamp((age + partial) / life, 0, 1) * (FxAtlas.FIREBALL_BURN - 1);
     }
 
     /**
@@ -352,11 +370,11 @@ public final class FxParticle {
         return switch (kind) {
             // dispersal stage: billow fades in the second half of life
             case SMOKE -> FxAtlas.smoke(variant * 4 + Mth.clamp((int) ((((float) age / life) - 0.35f) / 0.65f * 4), 0, 3));
-            case FIRE -> FxAtlas.fire(variant);
+            case FIRE -> FxAtlas.flame(flameFrame(partial));
             case SPARK -> FxAtlas.spark();
             case FLASH -> FxAtlas.flash();
             case RING -> FxAtlas.ring();
-            case FIREBALL -> FxAtlas.ball((age + partial) / life);
+            case FIREBALL -> FxAtlas.fireballAt(ballFrame(partial), (variant & 1) == 1);
             case FLAKE -> paper ? FxAtlas.paper() : FxAtlas.flake();
         };
     }
