@@ -644,6 +644,23 @@ public final class SmokePuffs {
         return smoothstep(1, 2, many);
     }
 
+    /**
+     * Size factor of a cluster's newest puff at its fraction {@code last} of a puff (0..1]: its area grows as √last and its
+     * opacity ({@link #newestOpacity}) as √last, so its matter is the fraction and both its look and its fill (a quad
+     * costs its whole area, whatever its opacity) grow from zero. At full size from its first trace, every cluster's
+     * second puff cost a whole quad as soon as the share left 0: the fill stepped from 9.4 to 12 screens of a far raid,
+     * and the only share that fit a budget between them was 0, which took every cluster's puffs away on one frame (rig:
+     * the share pick's pops; {@code MatureRaidJitterTest.shareFollowsTheFillWithoutJumps}).
+     */
+    static double newestSize(double last) {
+        return Math.sqrt(Math.sqrt(Math.clamp(last, 0, 1)));
+    }
+
+    /** Opacity factor of a cluster's newest puff at its fraction {@code last} ({@link #newestSize}). */
+    static double newestOpacity(double last) {
+        return Math.sqrt(Math.clamp(last, 0, 1));
+    }
+
     static double clusterSize(double many) {
         return 1 + (Math.min(MAX_SHARE, 1.6 / Math.sqrt(many)) - 1) * clusterBlend(many);
     }
@@ -992,6 +1009,11 @@ public final class SmokePuffs {
     /** No veil this frame: the shot log lists none. */
     static void noVeilGaussians() {
         lastVeilGaussians = NO_VEIL;
+    }
+
+    /** Per-place array capacities of both Draws (checks). */
+    static int[][] placeCapacities() {
+        return new int[][]{fill.placeCapacities(), job.placeCapacities()};
     }
 
     static int lastVeils() {
@@ -1511,8 +1533,8 @@ public final class SmokePuffs {
     static double clusterFill(FarView view, double px, double py, double pz, double ra, double rb, double most, double s) {
         double many = 1 + (most - 1) * s;
         int count = (int) Math.ceil(many - 1e-9);
-        double size = clusterSize(many), reach = 1 + (1 - size) * 0.5;
-        return Math.max(1, count * size * size) * cover(view, px, py, pz, ra * reach, rb * reach);
+        double size = clusterSize(many), reach = 1 + (1 - size) * 0.5, newest = newestSize(many - (count - 1));
+        return Math.max(1, (count - 1 + newest * newest) * size * size) * cover(view, px, py, pz, ra * reach, rb * reach);
     }
 
     /**
@@ -2031,48 +2053,23 @@ public final class SmokePuffs {
             // the past frame's level is kept also when the floor is a bit under the budget (down to {@link #HYSTERESIS}
             // of it): otherwise at the budget boundary, from frame to frame, merging went on and off, and the clusters
             // flickered
+            java.util.Arrays.fill(fading, false);
+            java.util.Arrays.fill(placeFading, false);
             if (!sw.merge() && (floor > budget || was > 0 && floor > HYSTERESIS * budget)) {
                 // the past frame's level is kept while the floor does not fall noticeably below the budget: otherwise
                 // at the budget boundary merged puffs would separate and reconverge frame by frame
-                java.util.Arrays.fill(fading, false);
-                java.util.Arrays.fill(placeFading, false);
-                // a level the last plan did not use starts at once: its puffs had no merges to blend from
-                while (level < LEVELS && (floor > budget || level < was && floor > HYSTERESIS * budget)) {
-                    mergeLevel(level, level >= was);
-                    level++;
-                }
+                while (level < LEVELS && (floor > budget || level < was && floor > HYSTERESIS * budget)) mergeLevel(level++, false);
             }
+            // a level no longer needed lets its members go over the same blend, never at once
+            for (int l = level; l < LEVELS; l++) if (linksWere[l].size() > 0) mergeLevel(l, true);
             // this plan's merges hold in the next one ({@link #mergeLevel})
             keepLinks();
             // The last 15% of the budget fades before overflow; otherwise crossing the boundary
             // would enable or remove the entire veil of these entries at once.
-            if (floor > FIT_FADE * budget && !sw.fit()) fit(budget);
+            // always: under 0.85 of the budget every target is 0, and quads the fit veiled fade back in by their history
+            if (!sw.fit()) fit(budget);
             else fitWere.clear();
-            // Detail stays between two fill thresholds. Turning within the remaining capacity does not rebuild
-            // clusters; after overflow, leave headroom to the next threshold. The limit is still checked against actual
-            // quads in this frame, including transitions between horizontal and upright puffs.
-            double previousFill = shareReady ? drawn(lastShare) : 0;
-            double target = shareReady && previousFill > budget ? Math.max(floor, HYSTERESIS * budget) : budget;
-            double s = 1;
-            // the previous share's fill inside the hysteresis band keeps that share (the rule below: a larger share only fills more):
-            // the search's 16 planned() passes over every item are skipped. At a mature 100-strike raid's 13.8 of 16 screens the
-            // plan thread ran them every frame, 2.5 times main's plan time (shape-report §R7)
-            boolean kept = shareReady && previousFill <= budget && previousFill >= HYSTERESIS * budget;
-            if (sw.share()) s = 1;
-            else if (kept) s = lastShare;
-            else if (planned(1) > target) {
-                double lo = 0, hi = 1;
-                for (int it = 0; it < 16; it++) {
-                    double mid = 0.5 * (lo + hi);
-                    if (planned(mid) > target) hi = mid;
-                    else lo = mid;
-                }
-                s = lo;
-            }
-            // estimate — by the cluster's edge; real squares (their size and spot scatter) — check: above the budget —
-            // the share smaller
-            for (int it = 0; !sw.share() && it < 24 && s > 0 && drawn(s) > target; it++) s = it < 23 ? 0.8 * s : 0;
-            if (!sw.share() && shareReady && previousFill <= budget && (s <= lastShare || drawn(s) > HYSTERESIS * budget)) s = lastShare;
+            double s = sw.share() ? 1 : pickShare(budget, dt);
             planning = false;
             share = s;
             for (int i = 0; i < holding; i++) if (!merged[i]) held(i);
@@ -2276,7 +2273,7 @@ public final class SmokePuffs {
             double rh = ra / grow, f = 0;
             for (int j = 0; j < count; j++) {
                 long hj = mix(planSeed[e] + j * 0x632BE59BD9B4E019L);
-                double k = clubScale(many, hj, planPlace[e]);
+                double k = clubScale(many, hj, planPlace[e]) * newestSize(j == count - 1 ? many - (count - 1) : 1);
                 double ox = clubOffset(planSeed[e], j, 0) * spread * rh * 0.5,
                         oy = (1 - planFlat[e]) * clubOffset(planSeed[e], j, 7) * spread * planOffV[e] * 0.5,
                         oz = clubOffset(planSeed[e], j, 14) * spread * rh * 0.5;
@@ -2657,6 +2654,8 @@ public final class SmokePuffs {
             double sum = 0;
             int cut = 0;
             while (cut < n && sum + planCover0[(int) order[cut]] <= budget) sum += planCover0[(int) order[cut++]];
+            // under the fade band nothing is cut or faded (the targets are 0; the fade of an unbounded budget is no number)
+            boolean fades = floor > FIT_FADE * budget;
             double acc = 0;
             for (int k = 0; k < n; k++) {
                 int e = (int) order[k];
@@ -2667,10 +2666,9 @@ public final class SmokePuffs {
                 // The last 15% of the budget (the least visible selected entries) fades smoothly, so puffs do not pop
                 // at the threshold.
                 acc += planCover0[e];
-                planVeil[e] = smoothstep(FIT_FADE * budget, budget, acc);
+                planVeil[e] = fades ? smoothstep(FIT_FADE * budget, budget, acc) : 0;
             }
-            floor = sum;
-            settleFit(budget, n);
+            settleFit(budget, n, fades);
         }
 
         /**
@@ -2679,7 +2677,7 @@ public final class SmokePuffs {
          * or left at a third of their opacity ({@code MatureRaidJitterTest}). The budget holds: quads drawn last frame keep
          * their place first, those leaving fade while room remains (else go at once), those entering wait for room.
          */
-        private void settleFit(double budget, int n) {
+        private void settleFit(double budget, int n, boolean fades) {
             if (entryId.length < plans) entryId = new long[2 * plans];
             java.util.Arrays.fill(entryId, 0, plans, 0);
             for (int i = 0; i < holding; i++) {
@@ -2691,7 +2689,7 @@ public final class SmokePuffs {
                 if (!placeGone[q] && e >= 0) entryId[e] = ~placeSeed[q];
             }
             Links was = fitWere, now = fitNow;
-            double step = blendStep, sum = 0;
+            double step = blendStep, sum = 0, left = 0;
             // order: steady quads (drawn last frame, drawn now), leaving ones, entering ones; each by visible opacity
             for (int pass = 0; pass < 3; pass++) for (int k = 0; k < n; k++) {
                 int e = (int) order[k];
@@ -2710,6 +2708,7 @@ public final class SmokePuffs {
                 }
                 if (!room) v = 1;
                 if (v < 1) sum += planCover0[e];
+                else left += planCover0[e];
                 planVeil[e] = v;
                 if (id != 0) now.put(id, Double.doubleToRawLongBits(v));
             }
@@ -2718,7 +2717,8 @@ public final class SmokePuffs {
                 if (planVeil[e] < 1 || entryId[e] == 0) continue;
                 now.put(entryId[e], Double.doubleToRawLongBits(1.0));
             }
-            floor = sum;
+            // under the fade band the floor loses only what is left out (ribbons and the rest it does not rank stay counted)
+            floor = fades ? sum : floor - left;
             fitWere = now;
             fitNow = was;
             fitNow.clear();
@@ -2797,8 +2797,8 @@ public final class SmokePuffs {
          * over the budget re-laid about three merged puffs a frame ({@code MatureRaidJitterTest}). Grouping by reach from
          * other puffs instead regrouped puffs whenever a turn of the view added or removed one ({@code SmokeSteadinessProbe}).
          */
-        private void mergeLevel(int level, boolean fresh) {
-            double hold = HOLD * (1 << level), step = fresh ? 1 : blendStep;
+        private void mergeLevel(int level, boolean releasing) {
+            double hold = HOLD * (1 << level), step = blendStep;
             Links was = linksWere[level], wasWeight = weightsWere[level];
             int dirt = 0;
             if (closed.length < holding) closed = new boolean[2 * holding];
@@ -2830,7 +2830,7 @@ public final class SmokePuffs {
                     counts.snapped++;
                     continue;
                 }
-                if (near(5 * r, 5 * i, hold)) {
+                if (!releasing && near(5 * r, 5 * i, hold)) {
                     want[i] = r;
                     kept[r] = true;
                 } else busy[i] = true;
@@ -2841,7 +2841,7 @@ public final class SmokePuffs {
             double size = LOD_CELL * (1 << level);
             int open = rank(holding);
             cellsOf.clear();
-            for (int pass = 0; pass < 2; pass++) for (int n = 0; n < open; n++) {
+            for (int pass = 0; !releasing && pass < 2; pass++) for (int n = 0; n < open; n++) {
                 int i = byId[n];
                 if (closed[i] || busy[i] || want[i] != i || kept[i] != (pass == 0)) continue;
                 int b = 5 * i;
@@ -2920,7 +2920,7 @@ public final class SmokePuffs {
                     counts.snapped++;
                     continue;
                 }
-                if (near(5 * r, 5 * p, hold)) {
+                if (!releasing && near(5 * r, 5 * p, hold)) {
                     want[p] = r;
                     kept[r] = true;
                     groups.join(r, p);
@@ -2928,7 +2928,7 @@ public final class SmokePuffs {
             }
             int openPlaces = rank(placeCount);
             cellsOf.clear();
-            for (int pass = 0; pass < 2; pass++) for (int n = 0; n < openPlaces; n++) {
+            for (int pass = 0; !releasing && pass < 2; pass++) for (int n = 0; n < openPlaces; n++) {
                 int p = byId[n];
                 if (closed[p] || busy[p] || want[p] != p || kept[p] != (pass == 0)) continue;
                 int o = p * PLACE_FIELDS, b = 5 * p;
@@ -2966,8 +2966,7 @@ public final class SmokePuffs {
                     drop(placeEntry[p]);
                 } else {
                     int scratch = placeCount, o = p * PLACE_FIELDS, so = scratch * PLACE_FIELDS;
-                    if (places.length < so + PLACE_FIELDS) places = java.util.Arrays.copyOf(places, 2 * (so + PLACE_FIELDS));
-                    if (placeSeed.length <= scratch) placeSeed = java.util.Arrays.copyOf(placeSeed, 2 * (scratch + 1));
+                    growPlaces(scratch + 1);
                     System.arraycopy(places, o, places, so, PLACE_FIELDS);
                     placeSeed[scratch] = placeSeed[p];
                     for (int c = 4; c <= 5; c++) {
@@ -2988,6 +2987,54 @@ public final class SmokePuffs {
                 place(p);
             }
         }
+
+        /**
+         * The cluster share of this frame. It moves toward a fill between {@link #HYSTERESIS} and {@link #SHARE_AIM} of the
+         * budget by at most one cluster child per {@link #BLEND} (the share spans CLUSTER − 1 children), so a child fades in
+         * or out over the members' time; only a share whose real quads would overrun the budget drops at once, to the
+         * largest that fits. The share is global: re-picked by bisection each time the fill left its band, it jumped and
+         * every cluster's children appeared or vanished on one frame (rig: 6.3 % pop frames with the budget on, 1.4 % with
+         * the share held at 1). While smoke time stands it changes only to fit, so a still frame stays still.
+         */
+        private double pickShare(double budget, double dt) {
+            if (!shareReady) return largestShare(SHARE_AIM * budget, 1);
+            double prev = lastShare, fill = drawn(prev);
+            if (fill > budget) {
+                double s = prev - shareStep(dt);
+                return s > 0 && drawn(s) <= budget ? s : largestShare(budget, Math.max(0, s));
+            }
+            double step = shareStep(dt);
+            if (step <= 0) return prev;
+            if (fill > SHARE_AIM * budget) return Math.max(0, prev - step);
+            if (fill < HYSTERESIS * budget && prev < 1) {
+                double s = Math.min(1, prev + step);
+                return drawn(s) <= SHARE_AIM * budget ? s : prev;
+            }
+            return prev;
+        }
+
+        /** Largest share in [0, hi] whose real quads fill at most {@code target} screens. */
+        private double largestShare(double target, double hi) {
+            if (drawn(hi) <= target) return hi;
+            double lo = 0;
+            for (int it = 0; it < 16; it++) {
+                double mid = 0.5 * (lo + hi);
+                if (planned(mid) > target) hi = mid;
+                else lo = mid;
+            }
+            // the estimate is by the cluster's edge; the real quads (size and spot scatter) check it
+            double s = lo;
+            for (int it = 0; it < 24 && s > 0 && drawn(s) > target; it++) s = it < 23 ? 0.8 * s : 0;
+            return s;
+        }
+
+        /** Share step of a frame dt s long: one cluster child per {@link #BLEND}; none while smoke time stands. */
+        private static double shareStep(double dt) {
+            return dt > 0 ? Math.min(1, dt / (BLEND * (CLUSTER - 1))) : 0;
+        }
+
+        /** Fill the share aims at from below (screens per budget); between {@link #HYSTERESIS} and this it holds. */
+        static final double SHARE_AIM = 0.9;
 
         /**
          * Time over which a member moves into its merged puff or out of it, s: both drawn at complementary shares of its
@@ -3227,6 +3274,25 @@ public final class SmokePuffs {
             return places[o + 4] * Math.sqrt(2 * Math.PI) * places[o + 3] * places[o + 6];
         }
 
+        /**
+         * Room for n places in every per-place array at once: one array grown alone (the merge's scratch place grew
+         * {@code places} and {@code placeSeed}) left the others short, and the next held place ran past them (rig, AIOOBE
+         * 2048 at {@code placeTube[placeCount]}).
+         */
+        /** Capacity of each per-place array (checks: they grow together, {@link #growPlaces}). */
+        int[] placeCapacities() {
+            return new int[]{places.length / PLACE_FIELDS, placeSeed.length, placeTube.length, placeGone.length};
+        }
+
+        private void growPlaces(int n) {
+            if (n <= placeSeed.length && n * PLACE_FIELDS <= places.length && n <= placeTube.length && n <= placeGone.length) return;
+            int size = Math.max(n, 2 * placeSeed.length);
+            places = java.util.Arrays.copyOf(places, size * PLACE_FIELDS);
+            placeSeed = java.util.Arrays.copyOf(placeSeed, size);
+            placeTube = java.util.Arrays.copyOf(placeTube, size);
+            placeGone = java.util.Arrays.copyOf(placeGone, size);
+        }
+
         /** Pending puff i — into {@link #blob} with the look of its source. */
         private void held(int i) {
             int o = i * FIELDS, c = (int) held[o + 12];
@@ -3263,13 +3329,7 @@ public final class SmokePuffs {
             boolean near = d < r;
             if (!near && !FarFlightView.inFrame(view, px, py, pz, d, 2.2 * r)) return 0;
             int ctx = context(view, out);
-            if (placeCount == placeSeed.length) {
-                int n = 2 * placeCount;
-                places = java.util.Arrays.copyOf(places, n * PLACE_FIELDS);
-                placeSeed = java.util.Arrays.copyOf(placeSeed, n);
-                placeTube = java.util.Arrays.copyOf(placeTube, n);
-                placeGone = java.util.Arrays.copyOf(placeGone, n);
-            }
+            growPlaces(placeCount + 1);
             int o = placeCount * PLACE_FIELDS;
             places[o] = px;
             places[o + 1] = py;
@@ -3496,15 +3556,14 @@ public final class SmokePuffs {
                 out.identity(hj, -1, (int) (h >>> 33), j);
                 double ox = clubOffset(h, j, 0) * spread * rh * 0.5, oy = clubOffset(h, j, 7) * spread * rv * 0.5,
                         oz = clubOffset(h, j, 14) * spread * rh * 0.5;
-                double k = clubScale(many, hj, true);
+                double last = j == count - 1 ? many - (count - 1) : 1, k = clubScale(many, hj, true) * newestSize(last);
                 double frame = clusterFrame(age, hj, many, vary);
                 int f0 = (int) frame;
-                float last = j == count - 1 ? (float) (many - (count - 1)) : 1;
                 boolean mirror = vary ? (hj >>> 40 & 1) == 1 : (j & 1) == 1;
                 // the sun through the rest of the tube's section from the puff's sun-side edge ({@link #tubeThrough})
                 float sunlit = (float) sootSun(tubeThrough(ox, oy, oz, k * rh, sh, edgeTau, ax, ay, az, shade * BAKED_K, view.sun()), soot, view.sun());
                 out.puff6(px + ox, py + oy, pz + oz, rh * grow * k, rv * grow * k, FxAtlas.puff6(f0, mirror), (float) (frame - f0), (float) shade,
-                        sr, sg, sb, sub * last, sunlit);
+                        sr, sg, sb, (float) (sub * newestOpacity(last)), sunlit);
             }
         }
 
@@ -3813,12 +3872,11 @@ public final class SmokePuffs {
                         oz = clubOffset(h, j, 14) * spread * rh * 0.5;
                 // size scatter — for cluster puffs (variety); a single puff — the whole Gaussian, without scatter:
                 // otherwise its area, and with it the substance on screen, would wander by ±44 %
-                double k = clubScale(many, hj, false);
+                double last = j == count - 1 ? many - (count - 1) : 1, k = clubScale(many, hj, false) * newestSize(last);
                 // Frame and mirroring belong to each puff, including distant single puffs: in a raid at 3 km, all 335
                 // old single puffs used frame 14 without mirroring, and their identical outlines combined into a wall.
                 double frame = clubFrame(clubAge, unit(hj >>> 28), true);
                 int f0 = (int) frame;
-                float last = j == count - 1 ? (float) (many - (count - 1)) : 1;
                 boolean mirror = (hj >>> 40 & 1) == 1;
                 FxAtlas.Sprite sprite = spray ? FxAtlas.spray6(f0, mirror) : FxAtlas.club(look, f0, mirror);
                 out.identity(hj, seed, id, j);
@@ -3828,9 +3886,9 @@ public final class SmokePuffs {
                 // ray's path in the layer down to the ground (rw / sin e), not the half-size
                 if (lying > 0) out.puff6Flat(px + ox, py + oy, pz + oz, rh * grow * k, rh * grow * k,
                         Math.min(rh, rw * d / Math.max(Math.abs(py), 1e-3)) * ua.zentix.incoming.client.fx.layer.FxQuads.SOFT, clubAngle(hj), sprite,
-                        (float) (frame - f0), py < 0 ? 0 : (spray ? sprayShade : shade), cr, cg, cb, opticalShare(sub * last, lying), sunlit, blur);
+                        (float) (frame - f0), py < 0 ? 0 : (spray ? sprayShade : shade), cr, cg, cb, opticalShare((float) (sub * newestOpacity(last)), lying), sunlit, blur);
                 if (lying < 1) out.puff6(px + ox, py + oy, pz + oz, rh * grow * k, rv * grow * k, sprite, (float) (frame - f0), spray ? sprayShade : shade,
-                        cr, cg, cb, opticalShare(sub * last, 1 - lying), sunlit, blur);
+                        cr, cg, cb, opticalShare((float) (sub * newestOpacity(last)), 1 - lying), sunlit, blur);
             }
             return fill;
         }

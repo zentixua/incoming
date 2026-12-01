@@ -33,7 +33,7 @@ import java.util.Map;
  */
 class MatureRaidJitterTest {
     /** One drawn quad: opacity, shade, sun share, half-size (px). */
-    record Quad(double a, double shade, double sun, double half) {}
+    record Quad(double a, double shade, double sun, double half, int child) {}
 
     /** The frame's quads by identity (a repeated identity numbered on), and a gray proxy frame when rendering. */
     static final class Frame extends SmokeFillTest.Screen {
@@ -49,7 +49,9 @@ class MatureRaidJitterTest {
             this.render = render;
         }
 
-        @Override public void identity(long key, long seed, int id, int child) { this.key = key; }
+        private int child;
+
+        @Override public void identity(long key, long seed, int id, int child) { this.key = key; this.child = child; }
 
         private void add(double dx, double dy, double dz, double halfA, double halfB, float shade, float a, float sun, boolean flat) {
             Vector3f f = view.forward();
@@ -57,7 +59,7 @@ class MatureRaidJitterTest {
             if (depth <= 0.3 || a < 0.002f) return;
             long k = key * 2 + (flat ? 1 : 0);
             while (quads.containsKey(k)) k = k * 31 + 7;
-            quads.put(k, new Quad(a, shade, sun, Math.max(halfA, halfB) / depth / SmokeFillTest.PIXEL));
+            quads.put(k, new Quad(a, shade, sun, Math.max(halfA, halfB) / depth / SmokeFillTest.PIXEL, child));
         }
 
         private void lum(float a, float r, float g, float b, float sun) {
@@ -150,17 +152,28 @@ class MatureRaidJitterTest {
     }
 
     /** One run: identity pops (in and out, opacity > 0.02, wider than a pixel), frames with one, plan time; proxy flicker. */
-    record Run(int pops, int popFrames, int frames, double flushMillis, double flicker, int flickerFrames, String log) {
+    record Run(int pops, int popFrames, int frames, double flushMillis, double flicker, int flickerFrames, double shareStep, String log) {
         String describe() {
-            return String.format(Locale.ROOT, "pops %d (%.2f a frame), frames with a pop %d of %d, plan %.2f ms a frame%s", pops, pops / (double) frames,
-                    popFrames, frames, flushMillis, Double.isNaN(flicker) ? "" : String.format(Locale.ROOT,
+            return String.format(Locale.ROOT, "pops %d (%.2f a frame), frames with a pop %d of %d, plan %.2f ms a frame, largest share step %.3f%s", pops,
+                    pops / (double) frames, popFrames, frames, flushMillis, shareStep, Double.isNaN(flicker) ? "" : String.format(Locale.ROOT,
                             ", proxy flicker %.3f, frames over 24 levels on 0.5 %% of pixels %d of %d", flicker, flickerFrames, frames - 2));
         }
     }
 
     static Run run(int count, double distance, double wx, double wz, int frames, boolean render, boolean verbose) throws java.io.IOException {
+        return run(count, distance, 130, wx, wz, frames, render, verbose);
+    }
+
+    /** lastAgo: seconds since the last strike (negative: the raid goes on, strikes still landing during the run). */
+    static Run run(int count, double distance, double lastAgo, double wx, double wz, int frames, boolean render, boolean verbose) throws java.io.IOException {
+        return run(count, distance, lastAgo, wx, wz, frames, render, verbose, null);
+    }
+
+    /** budgetAt: the fill budget of frame k (null: the game's), as a scene whose fill rises and falls against it. */
+    static Run run(int count, double distance, double lastAgo, double wx, double wz, int frames, boolean render, boolean verbose,
+                   java.util.function.IntToDoubleFunction budgetAt) throws java.io.IOException {
         double now = 1000;
-        List<SmokeGrid.Source> sources = raid(count, now, 130, wx, wz);
+        List<SmokeGrid.Source> sources = raid(count, now, lastAgo, wx, wz);
         SmokePreparation prep = new SmokePreparation();
         SmokePuffs.resetBudget();
         String unbounded = SmokeJitterTest.env("INCOMING_FLICKER_UNBOUNDED");
@@ -172,6 +185,7 @@ class MatureRaidJitterTest {
         Map<Long, Quad> before = null;
         List<float[]> grays = new ArrayList<>();
         int pops = 0, popFrames = 0;
+        double shareStep = 0, shareWas = 1;
         long nanos = 0;
         StringBuilder log = new StringBuilder();
         try {
@@ -179,15 +193,32 @@ class MatureRaidJitterTest {
                 double seconds = now + k / 60.0;
                 Frame out = new Frame(view, render && k >= 0);
                 FarFlightView.budget();
-                ua.zentix.incoming.client.fx.smoke.PreparationAccess.draw(prep, new ArrayList<>(sources), seconds, eye.x, eye.y, eye.z, b -> true,
+                if (budgetAt != null) SmokePuffs.budget = budgetAt.applyAsDouble(Math.max(0, k));
+                // a strike enters the frame's sources when it lands, as in the game
+                // (raid() lays each strike and its fire as a pair, born together)
+                List<SmokeGrid.Source> landed = new ArrayList<>();
+                for (int i = 0; i + 1 < sources.size(); i += 2) {
+                    if (((Fire) sources.get(i + 1)).start > seconds) continue;
+                    landed.add(sources.get(i));
+                    landed.add(sources.get(i + 1));
+                }
+                ua.zentix.incoming.client.fx.smoke.PreparationAccess.draw(prep, landed, seconds, eye.x, eye.y, eye.z, b -> true,
                         (s, at) -> SmokePuffs.sink(view, out, s, at), () -> SmokeJitterTest.CLOCK[0]);
                 long t0 = System.nanoTime();
                 SmokePuffs.flush();
+                // every per-place array grows with the others (rig: the merge's scratch place grew two of them alone, and
+                // the next held place ran past the rest, AIOOBE 2048)
+                for (int[] c : SmokePuffs.placeCapacities())
+                    for (int x : c) if (x != c[0]) throw new AssertionError("per-place capacities differ: " + java.util.Arrays.toString(c));
                 if (k < 0) {
                     before = out.quads;
                     continue;
                 }
                 nanos += System.nanoTime() - t0;
+                if (k > 0) shareStep = Math.max(shareStep, Math.abs(SmokePuffs.lastShare() - shareWas));
+                if (budgetAt != null && SmokePuffs.lastFill() > SmokePuffs.budget + 1e-6)
+                    throw new AssertionError("frame " + k + " fill " + SmokePuffs.lastFill() + " over the budget " + SmokePuffs.budget);
+                shareWas = SmokePuffs.lastShare();
                 int popped = 0;
                 for (var e : out.quads.entrySet()) if (!before.containsKey(e.getKey()) && e.getValue().a() > 0.02 && e.getValue().half() > 1) {
                     popped++;
@@ -205,6 +236,7 @@ class MatureRaidJitterTest {
                 before = out.quads;
             }
         } finally {
+            SmokePuffs.budget = SmokePuffs.FILL_BUDGET;
             SmokePuffs.resetBudget();
             FarFlightView.reset();
         }
@@ -228,7 +260,7 @@ class MatureRaidJitterTest {
                 log.append(String.format(Locale.ROOT, "FLICKER frame %d proxy %.3f over %d%n", k, f / b.length, over));
             }
         }
-        return new Run(pops, popFrames, frames, nanos / 1e6 / frames, render ? sum / Math.max(1, n) : Double.NaN, flips, log.toString());
+        return new Run(pops, popFrames, frames, nanos / 1e6 / frames, render ? sum / Math.max(1, n) : Double.NaN, flips, shareStep, log.toString());
     }
 
     /**
@@ -243,6 +275,24 @@ class MatureRaidJitterTest {
         assertTrue(r.pops() <= 6 && r.popFrames() <= 6, r.describe());
     }
 
+    /**
+     * The rig's cause (00b346d0b, budget on: 6.3 % pop frames; 1.4 % with the share held at 1): the cluster share, re-picked
+     * by bisection whenever the fill left its band, jumped, and every cluster's children appeared or vanished on one frame.
+     * A raid far enough away to draw clusters (fill 10 screens at share 1, 9.4 at share 0), the budget falling from 16 to 9.8
+     * screens and back over 8 s of smoke time as a growing raid's fill would press against it: every frame holds the budget,
+     * and the frames pop no more than the same scene without a budget (7 pops on 7 frames: sources' own events). On
+     * 00b346d0b: 53 pops on 9 frames, a share step of 1.
+     */
+    @Test
+    void shareFollowsTheFillWithoutJumps() throws java.io.IOException {
+        int frames = 480;
+        Run r = run(150, 650, 130, 0, 1, frames, false, false, k -> 16 - 6.2 * Math.sin(Math.PI * k / frames));
+        Run free = run(150, 650, 130, 0, 1, frames, false, false, k -> 1e9);
+        System.out.println("SHARE without a budget " + free.describe());
+        System.out.println("SHARE " + r.describe());
+        assertTrue(r.pops() <= free.pops() + 1 && r.popFrames() <= free.popFrames() + 1, r.describe() + "; without a budget " + free.describe());
+    }
+
     @Test
     void probe() throws java.io.IOException {
         Assumptions.assumeTrue(SmokeJitterTest.env("INCOMING_FLICKER") != null);
@@ -251,7 +301,9 @@ class MatureRaidJitterTest {
         // the rig's switches (SmokeSwitches), e.g. INCOMING_FLICKER_OFF=fit
         String off = SmokeJitterTest.env("INCOMING_FLICKER_OFF");
         if (off != null) System.setProperty(SmokeSwitches.PROPERTY, off);
-        Run r = run(n == null ? 150 : Integer.parseInt(n), d == null ? 150 : Double.parseDouble(d), along ? 3 / Math.sqrt(10) : 0, along ? 1 / Math.sqrt(10) : 1,
+        String ago = SmokeJitterTest.env("INCOMING_FLICKER_AGO");
+        Run r = run(n == null ? 150 : Integer.parseInt(n), d == null ? 150 : Double.parseDouble(d), ago == null ? 130 : Double.parseDouble(ago),
+                along ? 3 / Math.sqrt(10) : 0, along ? 1 / Math.sqrt(10) : 1,
                 f == null ? 120 : Integer.parseInt(f), SmokeJitterTest.env("INCOMING_FLICKER_RENDER") != null, true);
         System.clearProperty(SmokeSwitches.PROPERTY);
         System.out.print(r.log());
