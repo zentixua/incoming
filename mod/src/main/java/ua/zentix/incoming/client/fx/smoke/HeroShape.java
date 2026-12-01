@@ -160,9 +160,8 @@ public final class HeroShape {
 
     /**
      * As {@link #write}, and with {@code ground} the wave-lifted ground dust as the fourth part (albedo of the stem: the same
-     * surface dust); the crushed skirt and the ground dust at {@code skirtFine} of their extinction ({@link #SKIRT_FINE}): both
-     * are surface grains lofted under 10 m, mostly sand-size. On bare soil or sand the whole wave layer drew an opaque bright
-     * sheet some 140 m across and 1–3 m high (raid frames), where footage shows a thin low haze.
+     * surface dust) at its law's extinction (its size bins are the law's, {@code DustModel}); the crushed skirt at {@code skirtFine}
+     * of its extinction ({@link #SKIRT_FINE}: its whole mass has the fines' extinction, most of it sand-size grains).
      */
     public static boolean write(CloudModel m, double t, float[] capW, float[] stemW, float[] skirtW, long seed, boolean ground, double skirtFine,
                                 float[] out, int at) {
@@ -172,7 +171,10 @@ public final class HeroShape {
         p.clear(SmokeGrid.dustK(capW[0], capW[1], capW[2]), SmokeGrid.dustK(stemW[0], stemW[1], stemW[2]),
                 skirtFine * SmokeGrid.dustK(skirtW[0], skirtW[1], skirtW[2]), m.hob);
         p.groundOn = ground;
-        p.kGround = skirtFine * p.kStem;
+        // the wave-lifted ground dust at its law's extinction: GroundDust lofts and settles it by size bins (DustModel), so the
+        // skirt's sand-size share does not apply; at that share the layer drew 5 % of its law (a Shahed-136 over a meadow: foot
+        // τ 0.07 at 2 s, 0.02 at 8 s against the law's 1.5 and 0.38) and differed from the same matter as puffs
+        p.kGround = p.kStem;
         double w = Math.hypot(m.air.windX(), m.air.windZ()), ux = w > 0 ? m.air.windX() / w : 0, uz = w > 0 ? m.air.windZ() / w : 0;
         p.ux = ux;
         p.uz = uz;

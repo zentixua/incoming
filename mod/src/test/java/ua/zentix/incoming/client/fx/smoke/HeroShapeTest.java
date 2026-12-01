@@ -95,7 +95,8 @@ class HeroShapeTest {
 
                 @Override
                 public void ground(double x, double y, double z, double sh, double sv, double dust, double kelvin) {
-                    ground[0] += HeroShape.SKIRT_FINE * k * dust;
+                    // the ground dust at its law (GroundDust's size bins); the skirt's sand-size share is the skirt's alone
+                    ground[0] += k * dust;
                 }
             });
             double rg = out[13 * 4 + 3], hg = out[14 * 4], kg = out[14 * 4 + 1];

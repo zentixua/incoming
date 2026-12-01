@@ -101,8 +101,9 @@ paths:
   peak asks 231 of its densest tile, 53 000 of 95 000, `RaidTilesTest`; fixed lists of 64 dropped the far half at
   135–140 s; past the pool every tile keeps the same most, its nearest) and feed the ray: the tile's clouds front to back, each with its own air, stopping when opaque; steps shared
   per pixel (4 × the rung's ray steps) among the boxes the ray crosses, never the tile's list (a list change stepped whole
-  tiles). Skirt
-  and ground dust at `HeroShape.SKIRT_FINE` of their extinction (calibration to footage, foot τ 0.35–0.55 over a meadow).
+  tiles). The crushed skirt
+  at `HeroShape.SKIRT_FINE` of its extinction (calibration to footage, foot τ 0.35–0.55 over a meadow); the wave-lifted ground
+  dust at its law (GroundDust settles it by size bins: at the skirt's share it drew 5 % of the law and differed from its puffs).
   The composite lays the rays' matter in front of a see-through surface (pane, water) when the frame has heroes
   (`PallHeroes` in `fx_pall_composite` `mediumTo`): heroes are marched from the eye, not from the near volume's end, so
   the near-volume split laid a street's smoke behind every pane, tinted, in near-volume cells. Light from below a hero is
