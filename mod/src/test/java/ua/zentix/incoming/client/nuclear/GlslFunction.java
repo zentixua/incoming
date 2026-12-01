@@ -56,7 +56,7 @@ public record GlslFunction(List<String> tokens, List<String> params, String sour
     }
 
     private static final class Run {
-        private static final Set<String> BUILTIN = Set.of("smoothstep", "clamp", "mix", "min", "max", "exp", "log2", "pow", "abs", "sqrt", "sign", "floor", "fract", "sin", "cos");
+        private static final Set<String> BUILTIN = Set.of("smoothstep", "clamp", "mix", "min", "max", "exp", "log", "log2", "pow", "abs", "sqrt", "sign", "floor", "fract", "sin", "cos");
         private final List<String> t;
         private final Map<String, Double> vars;
         private final String source;
@@ -179,6 +179,7 @@ public record GlslFunction(List<String> tokens, List<String> params, String sour
                 case "min" -> Math.min(a.get(0), a.get(1));
                 case "max" -> Math.max(a.get(0), a.get(1));
                 case "exp" -> Math.exp(a.get(0));
+                case "log" -> Math.log(a.get(0));
                 case "log2" -> Math.log(a.get(0)) / Math.log(2);
                 case "pow" -> Math.pow(a.get(0), a.get(1));
                 case "abs" -> Math.abs(a.get(0));

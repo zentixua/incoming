@@ -168,8 +168,18 @@ public final class FlipbookTubes {
     @org.jetbrains.annotations.Nullable
     private static FarView heldView;
     private static final double[] CORNERS = new double[12];
-    /** Across vectors of the strip being drawn, at a and b ({@link SmokePuffs.Out#strip}). */
-    private static final double[] ACROSS = new double[6];
+    /**
+     * Across vectors of the strip being drawn, at a (0–2) and b (3–5), and its envelope t at a and b (6, 7: the distance to the
+     * tube's free end in visible half-widths, {@link #END_FAR} where none is near) ({@link SmokePuffs.Out#strip}).
+     */
+    private static final double[] ACROSS = new double[8];
+    /**
+     * Envelope t of a strip end that no free tube end is near ({@code fx.fsh} {@code cardEnvelope}: a free end rounds off over
+     * one visible half-width; the envelope byte holds up to about 2.5).
+     */
+    static final double END_FAR = 2.5;
+    /** Across vector in the middle of a one-piece tube ({@link #flush}). */
+    private static final double[] MID = new double[3];
     /** Strips drawn in the last frame, their fill, the threshold (scenario log). */
     static int lastStrips;
     static double lastFill, lastThreshold;
@@ -405,9 +415,42 @@ public final class FlipbookTubes {
             }
             double[] n = ACROSS;
             System.arraycopy(h, o + 20, n, 0, 6);
-            out.strip(h[o], h[o + 1], h[o + 2], h[o + 3], h[o + 4], h[o + 5], h[o + 6], h[o + 7], (float) h[o + 8], (float) h[o + 9], sprites[i],
-                    (float) h[o + 10], (float) h[o + 11], (float) h[o + 12], (float) h[o + 13], (float) h[o + 14], (float) (h[o + 15] * h[o + 26] * w),
-                    (float) (h[o + 16] * h[o + 27] * w), 1, 0, SOFT, (int) h[o + 18], (float) h[o + 19], n);
+            int kind = (int) h[o + 18];
+            float alphaA = (float) (h[o + 15] * h[o + 26] * w), alphaB = (float) (h[o + 16] * h[o + 27] * w);
+            if (kind != FxQuads.ENV_STRIP) {
+                n[6] = -1;
+                n[7] = 1;
+                emit(out, i, h[o], h[o + 1], h[o + 2], h[o + 3], h[o + 4], h[o + 5], h[o + 6], h[o + 7], h[o + 8], h[o + 9], alphaA, alphaB, n);
+                continue;
+            }
+            // a free tube end (no strip of the tube joins it) rounds off over one visible half-width (the quad's half times the
+            // band): cut straight across, a trail's head and tail showed as the square end of a plank
+            boolean freeA = !(i > 0 && joins(i - 1, i)), freeB = !(i + 1 < count && joins(i, i + 1));
+            double len = Math.sqrt(sq(h[o + 4] - h[o]) + sq(h[o + 5] - h[o + 1]) + sq(h[o + 6] - h[o + 2]));
+            double visA = Math.max(h[o + 3] * h[o + 19], 1e-6), visB = Math.max(h[o + 7] * h[o + 19], 1e-6);
+            if (freeA && freeB) {
+                // both ends free (a tube of one piece): two halves meeting in the middle, each rounding off at its own end
+                double mx = 0.5 * (h[o] + h[o + 4]), my = 0.5 * (h[o + 1] + h[o + 5]), mz = 0.5 * (h[o + 2] + h[o + 6]), mh = 0.5 * (h[o + 3] + h[o + 7]);
+                double mv = 0.5 * (h[o + 8] + h[o + 9]);
+                float am = 0.5f * (alphaA + alphaB);
+                double cx = n[0] + n[3], cy = n[1] + n[4], cz = n[2] + n[5], cl = Math.sqrt(cx * cx + cy * cy + cz * cz);
+                double[] m = MID;
+                if (cl > 1e-9) {
+                    m[0] = cx / cl; m[1] = cy / cl; m[2] = cz / cl;
+                } else {
+                    m[0] = n[0]; m[1] = n[1]; m[2] = n[2];
+                }
+                double tm = Math.min(0.5 * len / Math.max(visA, visB), END_FAR);
+                double bx = n[3], by = n[4], bz = n[5];
+                n[3] = m[0]; n[4] = m[1]; n[5] = m[2]; n[6] = 0; n[7] = tm;
+                emit(out, i, h[o], h[o + 1], h[o + 2], h[o + 3], mx, my, mz, mh, h[o + 8], mv, alphaA, am, n);
+                n[0] = m[0]; n[1] = m[1]; n[2] = m[2]; n[3] = bx; n[4] = by; n[5] = bz; n[6] = tm; n[7] = 0;
+                emit(out, i, mx, my, mz, mh, h[o + 4], h[o + 5], h[o + 6], h[o + 7], mv, h[o + 9], am, alphaB, n);
+                continue;
+            }
+            n[6] = freeA ? 0 : freeB ? Math.min(len / visB, END_FAR) : END_FAR;
+            n[7] = freeB ? 0 : freeA ? Math.min(len / visA, END_FAR) : END_FAR;
+            emit(out, i, h[o], h[o + 1], h[o + 2], h[o + 3], h[o + 4], h[o + 5], h[o + 6], h[o + 7], h[o + 8], h[o + 9], alphaA, alphaB, n);
         }
         lastStrips = count;
         lastFill = drawn;
@@ -417,6 +460,26 @@ public final class FlipbookTubes {
         GROUPS.clear();
         heldOut = null;
         java.util.Arrays.fill(sprites, null);
+    }
+
+    /** Held strip i from a to b (eye-relative ends and quad half-widths, sheet v, opacity), across vectors and envelope t {@code n}. */
+    private static void emit(SmokePuffs.Out out, int i, double ax, double ay, double az, double ha, double bx, double by, double bz, double hb,
+                             double va, double vb, float alphaA, float alphaB, double[] n) {
+        int o = Q * i;
+        double[] h = held;
+        out.strip(ax, ay, az, ha, bx, by, bz, hb, (float) va, (float) vb, sprites[i], (float) h[o + 10], (float) h[o + 11], (float) h[o + 12],
+                (float) h[o + 13], (float) h[o + 14], alphaA, alphaB, 1, 0, SOFT, (int) h[o + 18], (float) h[o + 19], n);
+    }
+
+    /** Whether held strip j starts where held strip i of the same tube ends (one joint, {@link #hold}). */
+    private static boolean joins(int i, int j) {
+        if (kinds[i] != STRIP || kinds[j] != STRIP || keys[i] != keys[j]) return false;
+        int p = Q * i, q = Q * j;
+        return near(held[p + 4], held[p + 5], held[p + 6], held[q], held[q + 1], held[q + 2]);
+    }
+
+    private static double sq(double v) {
+        return v * v;
     }
 
     /** A tube's budget weight at rank r against the threshold t: 1 well above it, 0 well below, smooth between. */

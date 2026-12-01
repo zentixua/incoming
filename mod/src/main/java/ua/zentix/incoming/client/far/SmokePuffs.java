@@ -91,7 +91,8 @@ public final class SmokePuffs {
         /**
          * A whole-tube strip ({@link FlipbookClouds}), its opacity shaped by envelope {@code kind} ({@code FxQuads.ENV_STRIP},
          * {@code ENV_COLUMN}) over its visible band, {@code band} of its half-width; {@code across}: unit across vectors at a
-         * (0–2) and b (3–5), shared with the neighbouring strips at the joints; nothing by default.
+         * (0–2) and b (3–5), shared with the neighbouring strips at the joints, and, when it holds eight, the envelope's t at a
+         * and b (6, 7: {@code FxQuads.strip}); nothing by default.
          */
         default void strip(double ax, double ay, double az, double halfA, double bx, double by, double bz, double halfB, float va, float vb,
                            FxAtlas.Sprite sprite, float mix, float shade, float r, float g, float b, float alphaA, float alphaB, float sun, float blur,

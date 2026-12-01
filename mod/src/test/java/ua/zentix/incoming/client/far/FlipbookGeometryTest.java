@@ -79,7 +79,7 @@ class FlipbookGeometryTest {
     }
 
     /** Strips and cards drawn by {@link FlipbookTubes#flush}. */
-    static final class Drawn implements SmokePuffs.Out {
+    static class Drawn implements SmokePuffs.Out {
         final List<double[]> strips = new ArrayList<>();
         final List<double[]> cards = new ArrayList<>();
 
@@ -105,7 +105,7 @@ class FlipbookGeometryTest {
                           FxAtlas.Sprite sprite, float mix, float shade, float r, float g, float b, float alphaA, float alphaB, float sun, float blur,
                           double soft, int kind, float band, double[] across) {
             strips.add(new double[]{ax, ay, az, halfA, bx, by, bz, halfB, va, vb, alphaA, alphaB, mix, sprite.v0(), kind, band, across[0], across[1],
-                    across[2], across[3], across[4], across[5]});
+                    across[2], across[3], across[4], across[5], across.length > 7 ? across[6] : Double.NaN, across.length > 7 ? across[7] : Double.NaN});
         }
 
         @Override
@@ -262,6 +262,36 @@ class FlipbookGeometryTest {
         assertTrue(worst < 0.002, "strip half-width step " + worst);
     }
 
+    /**
+     * A tube's free ends round off (rig 6ca5e7a56, street 176 s: debris trails ended in the square end of a plank): the envelope's
+     * t is 0 at every free end and {@link FlipbookTubes#END_FAR} or the distance in visible half-widths elsewhere, the joint
+     * itself never faded; a one-piece tube is two halves, each rounding off at its own end.
+     */
+    @Test
+    void freeTubeEndsRoundOff() {
+        FarView view = view();
+        Drawn out = new Drawn();
+        FlipbookTubes.begin(view, 5);
+        FarFlightView.Tube a = new FarFlightView.Tube().set(0, -5, 40, 2, 3, 3, 1.5, 0.6f, 0), b = new FarFlightView.Tube().set(3, 5, 41, 2, 3, 3, 1.5, 0.6f, 0),
+                c = new FarFlightView.Tube().set(6, 15, 42, 2, 3, 3, 1.5, 0.6f, 0);
+        FlipbookTubes.piece(view, out, a, b, 0.3f, 0.3f, 0.3f, 1, 12);
+        FlipbookTubes.piece(view, out, b, c, 0.3f, 0.3f, 0.3f, 1, 12);
+        FlipbookTubes.piece(view, out, new FarFlightView.Tube().set(-20, 0, 50, 1, 1, 1, 1, 0.5f, 0),
+                new FarFlightView.Tube().set(-20, 4, 50, 1, 1, 1, 1, 0.5f, 0), 0.3f, 0.3f, 0.3f, 1, 13);
+        FlipbookTubes.flush();
+        assertEquals(4, out.strips.size());
+        double[] first = out.strips.get(0), second = out.strips.get(1);
+        assertEquals(0, first[22], 1e-9, "a tube's start");
+        assertEquals(0, second[23], 1e-9, "a tube's end");
+        assertTrue(first[23] >= 1 && second[22] >= 1, "the joint is whole: " + first[23] + ", " + second[22]);
+        double[] h0 = out.strips.get(2), h1 = out.strips.get(3);
+        assertEquals(0, h0[22], 1e-9);
+        assertEquals(0, h1[23], 1e-9);
+        assertEquals(h0[23], h1[22], 1e-9, "the halves meet at one t");
+        assertTrue(h0[23] > 0.5, "a one-piece tube keeps its middle: " + h0[23]);
+        for (int k = 0; k < 3; k++) assertEquals(h0[4 + k], h1[k], 1e-12, "the halves meet at one point");
+    }
+
     @Test
     void softCardsHaveNoEdge() throws IOException {
         GlslFunction env;
@@ -270,25 +300,54 @@ class FlipbookGeometryTest {
             env = GlslFunction.parse(new String(in.readAllBytes(), StandardCharsets.UTF_8).replaceAll("//[^\n]*", ""), "cardEnvelope");
         }
         // every kind: nothing at the quad's edge, its opacity falling smoothly to it
-        for (int kind = FxQuads.ENV_STRIP; kind <= FxQuads.ENV_DISC; kind++) {
+        for (int kind = FxQuads.ENV_STRIP; kind <= FxQuads.ENV_PLUME; kind++) {
             for (double along = -1; along <= 1.0001; along += 0.05) {
                 // across: s at the edge (a strip's band edge, a card's side)
                 assertEquals(0, call(env, 1, along, kind, 1), 1e-9, "kind " + kind + " side edge at " + along);
                 assertEquals(0, call(env, -1, along, kind, 1), 1e-9, "kind " + kind + " side edge at " + along);
-                if (kind != FxQuads.ENV_STRIP) {
+                if (kind == FxQuads.ENV_STRIP) {
+                    // along: a strip's free end (t 0) at any opacity
+                    assertEquals(0, call(env, along, 0, kind, 1, 0.95), 1e-9, "strip end at " + along);
+                } else if (kind == FxQuads.ENV_PLUME) {
+                    // a plume card: its foot
+                    assertEquals(0, call(env, along, -1, kind, 1), 1e-9, "plume foot at " + along);
+                } else {
                     // along: the top (a column's, a layer's) and, for a disc, its whole rim
                     assertEquals(0, call(env, along, 1, kind, 1), 1e-9, "kind " + kind + " top edge at " + along);
                 }
                 double last = Double.NaN;
                 for (double s = 0; s <= 1.0001; s += 0.01) {
-                    double v = call(env, s, kind == FxQuads.ENV_LAYER ? -1 : 0, kind, 1);
+                    double v = call(env, s, kind == FxQuads.ENV_LAYER ? -1 : kind == FxQuads.ENV_STRIP ? 2.5 : 0, kind, 1);
                     if (!Double.isNaN(last)) assertTrue(v <= last + 1e-12 && last - v < 0.1, "kind " + kind + " step at s " + s + ": " + last + " → " + v);
                     last = v;
                 }
             }
         }
-        // a strip keeps its body (its look inside its visible band); a layer is densest at the ground in its middle
-        assertEquals(1, call(env, 0.5, 0, FxQuads.ENV_STRIP, 1), 1e-9);
+        // a strip is its tube's path length across (rig 6ca5e7a56, street 176 s: thin debris trails drew as translucent planks
+        // with straight sides, the baked section's opaque core times one opacity): full at its axis, a dense tube nearly
+        // flat-topped, a thin one soft from its axis out, every one falling smoothly to nothing well inside its visible edge
+        for (double a : new double[] {0.05, 0.2, 0.5, 0.9, 0.999}) {
+            assertEquals(1, call(env, 0, 2.5, FxQuads.ENV_STRIP, 1, a), 1e-9, "axis at " + a);
+            assertTrue(call(env, 0.9, 2.5, FxQuads.ENV_STRIP, 1, a) < (a < 0.1 ? 0.3 : 0.12), "near the edge at " + a);
+            double last = 1;
+            for (double s = 0; s <= 1.0001; s += 0.01) {
+                double v = call(env, s, 2.5, FxQuads.ENV_STRIP, 1, a);
+                assertTrue(v <= last + 1e-12 && last - v < 0.06, "strip at opacity " + a + " steps at s " + s);
+                last = v;
+            }
+        }
+        assertTrue(call(env, 0.5, 2.5, FxQuads.ENV_STRIP, 1, 0.2) < 0.75, "a thin trail is soft, not a flat band");
+        assertTrue(call(env, 0.5, 2.5, FxQuads.ENV_STRIP, 1, 0.999) > 0.6, "a dense tube keeps its body");
+        // its free end rounds off over one visible half-width, smoothly
+        double end = 0;
+        for (double t = 0; t <= 2.5001; t += 0.02) {
+            double v = call(env, 0, t, FxQuads.ENV_STRIP, 1, 0.6);
+            assertTrue(v >= end - 1e-12 && v - end < 0.06, "strip end at t " + t);
+            end = v;
+        }
+        assertEquals(1, end, 1e-9);
+        // a plume card keeps its middle; a layer is densest at the ground in its middle
+        assertEquals(1, call(env, 0, 0, FxQuads.ENV_PLUME, 1), 1e-9);
         assertEquals(1, call(env, 0, -1, FxQuads.ENV_LAYER, 1), 1e-9);
         assertEquals(1, call(env, 0, 0, FxQuads.ENV_DISC, 1), 1e-9);
         // a lying card fades before the eye sees it grazing, smoothly
@@ -304,7 +363,11 @@ class FlipbookGeometryTest {
     }
 
     private static double call(GlslFunction f, double s, double t, int kind, double graze) {
-        return f.call(Map.of("s", s, "t", t, "kind", (double) kind, "graze", graze));
+        return call(f, s, t, kind, graze, 0.6);
+    }
+
+    private static double call(GlslFunction f, double s, double t, int kind, double graze, double a) {
+        return f.call(Map.of("s", s, "t", t, "kind", (double) kind, "graze", graze, "a", a));
     }
 
     /** A water strike's spray and mist alone, as {@code FarBlasts} emits them. */
@@ -332,6 +395,7 @@ class FlipbookGeometryTest {
         int frames = (int) (life / dt);
         // per frame: column bottom, top, half-width, opacity; mist side card centre height, half-sizes, opacity
         double[][] seen = new double[frames][8];
+        boolean[] lying = new boolean[frames];
         int columns = 0, mists = 0;
         for (int i = 0; i < frames; i++) {
             double t = 0.05 + i * dt;
@@ -349,14 +413,21 @@ class FlipbookGeometryTest {
                 seen[i][3] = q[10];
                 columns++;
             }
+            // the mist's side card and, seen from above, its lying card crossfade (FlipbookClouds.layer): the side card's place and
+            // size are followed, the opacity is the pair's together
+            double clear = 1;
             for (double[] c : out.cards) {
-                if (c[6] != 0) continue;
+                clear *= 1 - c[5];
+                if (c[6] != 0) {
+                    lying[i] = true;
+                    continue;
+                }
                 seen[i][4] = c[1];
                 seen[i][5] = c[3];
                 seen[i][6] = c[4];
-                seen[i][7] = c[5];
                 mists++;
             }
+            if (!out.cards.isEmpty()) seen[i][7] = 1 - clear;
         }
         assertTrue(columns > 30 && mists > 30, "columns " + columns + ", mists " + mists);
         String[] names = {"column foot", "column top", "column half-width", "column opacity", "mist height", "mist half-width", "mist half-height",
@@ -367,7 +438,9 @@ class FlipbookGeometryTest {
             for (int i = 1; i < frames; i++) {
                 // a quad comes and goes only while faint
                 int opacity = k < 4 ? 3 : 7;
-                if (Double.isNaN(seen[i][k]) != Double.isNaN(seen[i - 1][k])) {
+                // the side card may hand the mist to its lying card while that holds it (the pair's opacity is checked whole)
+                boolean handed = k >= 4 && k < 7 && lying[i] && lying[i - 1];
+                if (!handed && Double.isNaN(seen[i][k]) != Double.isNaN(seen[i - 1][k])) {
                     double shown = Double.isNaN(seen[i][k]) ? seen[i - 1][opacity] : seen[i][opacity];
                     assertTrue(shown < 0.03, String.format(Locale.ROOT, "%s %s at %.2f s at opacity %.3f", names[k],
                             Double.isNaN(seen[i][k]) ? "vanishes" : "appears", 0.05 + i * dt, shown));
