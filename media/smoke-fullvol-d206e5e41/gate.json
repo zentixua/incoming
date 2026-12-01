@@ -1,0 +1,143 @@
+{
+ "variant": "fullvol",
+ "sha": "d206e5e41",
+ "gate": {
+  "clip": "day-angle-2 130-178 s",
+  "smoke_pops": 0.0,
+  "smoke_pop_p95": 0.0,
+  "pass": true
+ },
+ "frame_check": "fail (real smoke twitch: day-street 99.77 s near-camera haze clears in one frame)",
+ "jitter_30_120s_default_window": [
+  {
+   "label": "day-angle-2-gate",
+   "frames": 1440,
+   "flicker": 0.109,
+   "pops": 0.0,
+   "pop_px_p95": 0.0,
+   "smoke_share": 0.161,
+   "smoke_flicker": 0.239,
+   "smoke_pops": 0.0,
+   "smoke_pop_p95": 0.0
+  },
+  {
+   "label": "day-street",
+   "frames": 2700,
+   "flicker": 0.436,
+   "pops": 0.1008,
+   "pop_px_p95": 0.865,
+   "smoke_share": 0.085,
+   "smoke_flicker": 0.826,
+   "smoke_pops": 0.116,
+   "smoke_pop_p95": 1.19
+  },
+  {
+   "label": "day-angle-2-all",
+   "frames": 2700,
+   "flicker": 0.081,
+   "pops": 0.0,
+   "pop_px_p95": 0.0,
+   "smoke_share": 0.091,
+   "smoke_flicker": 0.278,
+   "smoke_pops": 0.0,
+   "smoke_pop_p95": 0.01
+  },
+  {
+   "label": "dusk-angle-2",
+   "frames": 900,
+   "flicker": 0.15,
+   "pops": 0.0,
+   "pop_px_p95": 0.005,
+   "smoke_share": 0.126,
+   "smoke_flicker": 0.359,
+   "smoke_pops": 0.0022,
+   "smoke_pop_p95": 0.034
+  },
+  {
+   "label": "close-land",
+   "frames": 900,
+   "flicker": 0.089,
+   "pops": 0.0,
+   "pop_px_p95": 0.005,
+   "smoke_share": 0.065,
+   "smoke_flicker": 0.186,
+   "smoke_pops": 0.0,
+   "smoke_pop_p95": 0.0
+  },
+  {
+   "label": "close-launch",
+   "frames": 450,
+   "flicker": 0.018,
+   "pops": 0.0,
+   "pop_px_p95": 0.0,
+   "smoke_share": 0.051,
+   "smoke_flicker": 0.109,
+   "smoke_pops": 0.0,
+   "smoke_pop_p95": 0.0
+  }
+ ],
+ "jitter_whole_clip": [
+  {
+   "clip": "fullvol/day-street.mp4",
+   "from": 0.0,
+   "to": 180.0,
+   "frames": 5400,
+   "smoke_pops": 0.088,
+   "smoke_pop_p95": 0.972,
+   "smoke_share": 0.077
+  },
+  {
+   "clip": "fullvol/day-angle-2.mp4",
+   "from": 0.0,
+   "to": 180.0,
+   "frames": 5400,
+   "smoke_pops": 0.0,
+   "smoke_pop_p95": 0.0,
+   "smoke_share": 0.099
+  },
+  {
+   "clip": "fullvol/dusk-angle-2.mp4",
+   "from": 0.0,
+   "to": 60.0,
+   "frames": 1800,
+   "smoke_pops": 0.0022,
+   "smoke_pop_p95": 0.013,
+   "smoke_share": 0.065
+  },
+  {
+   "clip": "close-land/fullvol/close.mp4",
+   "from": 0.0,
+   "to": 60.0,
+   "frames": 1800,
+   "smoke_pops": 0.0061,
+   "smoke_pop_p95": 0.0,
+   "smoke_share": 0.05
+  },
+  {
+   "clip": "close-launch/fullvol/close.mp4",
+   "from": 0.0,
+   "to": 45.0,
+   "frames": 1350,
+   "smoke_pops": 0.0082,
+   "smoke_pop_p95": 0.166,
+   "smoke_share": 0.092
+  }
+ ],
+ "fps": {
+  "raid": {
+   "fps_p50": 119.1,
+   "fps_low1": 10.8,
+   "orders": 150
+  },
+  "close-land": {
+   "fps_p50": 94.0,
+   "fps_low1": 31.9,
+   "orders": 1
+  },
+  "close-launch": {
+   "fps_p50": 103.9,
+   "fps_low1": 33.8,
+   "orders": 1
+  }
+ }
+}
