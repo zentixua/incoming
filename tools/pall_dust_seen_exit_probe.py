@@ -43,7 +43,7 @@ for name in ("fx_pall", "fx_pall_single"):
     defaults(p, name)
     for unit in range(12):
         h.bind(p, unit, empty)
-    for unit, sampler in enumerate(("PallNoise", "PallOpen", "SmokeGrid", "PallBall"), 12):
+    for unit, sampler in zip((12, 13, 15), ("PallNoise", "PallOpen", "PallBall")):
         volume(p, unit, sampler, 1)
     g.glUniformMatrix4fv(h.loc(p, "InvViewProj"), 1, True, np.linalg.inv(h.projection))
     g.glUniform4f(h.loc(p, "PallFroxel"), 8, 1, 0, 0)

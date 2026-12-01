@@ -588,8 +588,8 @@ public final class FxQuads {
      * (tile cut texture {@code cut}, tiles of {@code tile} frame pixels).
      */
     /**
-     * Texture unit of the half-resolution tile cuts in the layer program (12 named samplers take 0–11; 13, 14 are
-     * PallOpen, smoke grid).
+     * Texture unit of the half-resolution tile cuts in the layer program (12 named samplers take 0–11; 13 is
+     * PallOpen).
      */
     static final int CUT_UNIT = 12;
     /** Texture unit of the quads' clip rectangles ({@code HalfRect}, vertex shader). */

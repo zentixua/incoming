@@ -72,8 +72,7 @@ import java.util.Map;
  * trail end (tapers there): width, density, buoyancy and lifetime follow trail law ({@link TrailModel}) from
  * projectile speed when laying the point and air (world wind, stability); drifts with world wind and persists
  * after projectile passes or explodes. Occupies no particle slots: hundreds of salvo missiles do not tear trails.
- * Light uses world light map at point (outside loaded world, open sky). No trail volume: smoke grid cell
- * (2–32 m) cannot resolve a thin trail. While booster jet strikes ground ({@link LaunchCloud#impinges}), engine
+ * Light uses world light map at point (outside loaded world, open sky). While booster jet strikes ground ({@link LaunchCloud#impinges}), engine
  * products form launch cloud ({@link LaunchCloud}, baked layer billows): those ticks' ribbon points carry only
  * jet column between nozzle and ground ({@link LaunchCloud#column}); after jet leaves ground, column remains as trail.</li>
  * <li>Behind terrain beyond render distance (depth handles nearer occlusion), {@link Sightline} ray every

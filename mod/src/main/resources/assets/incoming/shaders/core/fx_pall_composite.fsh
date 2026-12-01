@@ -5,7 +5,6 @@
 
 #moj_import <incoming:pall.glsl>
 #moj_import <incoming:mushroom.glsl>
-#moj_import <incoming:smoke.glsl>
 #moj_import <incoming:scene.glsl>
 #moj_import <incoming:see.glsl>
 #moj_import <incoming:wall_layer.glsl>
@@ -136,7 +135,7 @@ vec4 pallOver(vec3 p) {
     return vec4(tau, PALL_HAZE_W.g, PALL_DUST_G, mix(PALL_LAND, PALL_SEA, clamp(water / n, 0.0, 1.0)));
 }
 
-// Pall/mushroom/explosion-smoke shadow (smokeSun: grid depth toward sun) on sunlit world at eye-relative p: overhead light multiplier
+// Pall/mushroom shadow on sunlit world at eye-relative p: overhead light multiplier
 // relative to unobstructed sun/sky. Mushrooms high above pall come first: shadow map gives sunlight share
 // transmitted to point, direct beam through their depth plus forward-scattered light, scaled by cloud visibility
 // from ground (fx_mush_shadow; forward scattering comes from sky near sun, then travels as a beam). Pall at
@@ -148,7 +147,7 @@ vec4 pallOver(vec3 p) {
 float shade(vec3 p, vec4 over) {
     if (PallSun.w <= 0.0) return 1.0;
     float mu = max(PallSun.y, 0.12), sun = PallSunLight.g, sky = PallSkyLight.g;
-    float beam = sun * mushShadow(Sampler7, Sampler8, mushShadowSun(PallSun.xyz), p) * smokeSun(p, PallSun.xyz), skyIn = sky;
+    float beam = sun * mushShadow(Sampler7, Sampler8, mushShadowSun(PallSun.xyz), p), skyIn = sky;
     float down = mu * beam + skyIn;
     if (over.x > 1e-5) {
         down = mu * beam * exp(-over.x / mu) + pallDiffuse(over.y, over.z, over.x, over.x, over.w, mu, beam, 1.0, 0.0, skyIn, 0.0, -0.6666667);
@@ -365,15 +364,14 @@ vec3 ballLitWorld(ivec2 full, vec3 n, float kept, vec3 added) {
 }
 
 // Intersect each body once per ray. The entry, wall interior and glass can then
-// reject a whole interval before fetching mushroom materials or the smoke grid.
+// reject a whole interval before fetching mushroom materials.
 struct MediumSpans {
     vec4 starts;
     vec4 ends;
-    vec2 smoke;
 };
 
 MediumSpans mediumSpans(vec3 dir) {
-    MediumSpans spans = MediumSpans(vec4(1e30), vec4(-1e30), vec2(1e30, -1e30));
+    MediumSpans spans = MediumSpans(vec4(1e30), vec4(-1e30));
     for (int k = 0; k < MUSHROOMS; k++) {
         if (!mushOn(Sampler7, k)) break; // MushroomField packs active rows first.
         vec2 body = mushSpan(mushLoad(Sampler7, k), dir);
@@ -381,7 +379,6 @@ MediumSpans mediumSpans(vec3 dir) {
         spans.starts[k] = body.x;
         spans.ends[k] = body.y;
     }
-    if (smokeOn()) spans.smoke = pallBox(dir, SmokeMin, SmokeMax);
     return spans;
 }
 
@@ -389,13 +386,7 @@ bool mushOverlaps(MediumSpans spans, float start, float end) {
     return any(lessThan(max(spans.starts, vec4(start)), min(spans.ends, vec4(end))));
 }
 
-float smokeDepth(vec3 dir, vec2 span, float start, float end) {
-    float a = max(span.x, start), b = min(span.y, end);
-    if (b <= a) return 0.0;
-    return smokeTau(dir * a, dir, b - a, 6);
-}
-
-// Noiseless optical depth of the pall, the mushrooms and the conventional smoke on [start, end] of the eye ray dir
+// Noiseless optical depth of the pall and the mushrooms on [start, end] of the eye ray dir
 float mediumDepth(vec3 dir, MediumSpans spans, float start, float end) {
     float depth = 0.0;
     if (mushOverlaps(spans, start, end)) {
@@ -405,12 +396,12 @@ float mediumDepth(vec3 dir, MediumSpans spans, float start, float end) {
             mushAddDepth(depth, mushLoad(Sampler7, k), dir, vec2(a, b), 8);
         }
     }
-    return depth + pallTau(dir, start, end) + smokeDepth(dir, spans.smoke, start, end);
+    return depth + pallTau(dir, start, end);
 }
 
 // The pall on this pixel's ray up to a see-through surface at view-axis distance surface: the near volume up to it
 // (froxelNear, exact as the composite takes it to the world), and beyond the volume's end the rays' pall from there to the
-// world (rays) cut at the surface by the noiseless field and the conventional smoke's mean field, light in the same ratio
+// world (rays) cut at the surface by the noiseless field, light in the same ratio
 // to opacity (as upsample does). The mushroom contributes extinction on the same interval. Light and
 // transmittance never exceed the whole ray's (laid): the part in front of the surface is a part of it.
 vec4 mediumTo(float surface, ivec2 full, vec3 dir, float nearEnd, float nearDepth, vec4 nearWorld,
@@ -470,16 +461,6 @@ vec4 wallForeground(vec4 entry, vec4 total, vec3 dir, vec2 span, float t, Medium
             }
             cover = combineWallCover(cover, sum);
         }
-    }
-    float a = max(span.x, spans.smoke.x), b = min(span.y, spans.smoke.y);
-    if (b > a) {
-        float ds = (b - a) / 6.0;
-        vec2 sum = vec2(1.0, 0.0);
-        for (int i = 0; i < 6; i++) {
-            float z = a + (float(i) + 0.5) * ds;
-            wallOcclusionStep(sum, smokeSigma(dir * z) * ds, z, wall, t, axis);
-        }
-        cover = combineWallCover(cover, sum);
     }
     float share = clamp(entry.a * cover.y / (entry.a - total.a), 0.0, 1.0);
     return mix(entry, total, share);

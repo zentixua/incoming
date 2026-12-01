@@ -8,7 +8,7 @@ import org.lwjgl.system.MemoryUtil;
 import java.nio.ByteBuffer;
 
 /**
- * A complete 1×1×1 zero 3D texture for a {@code sampler3D} whose data is absent this frame (no smoke grid, open-air window,
+ * A complete 1×1×1 zero 3D texture for a {@code sampler3D} whose data is absent this frame (no open-air window,
  * solids window or fireball pattern yet). Binding object 0 there leaves an active sampler on an incomplete texture at the
  * draw: legal in GL (it reads 0, 0, 0, 1), but a path drivers treat differently, logged by NVIDIA on every pall draw
  * (229 070 of 229 407 debug messages in one nuke scenario, #656). The shaders already ignore the texture through their own

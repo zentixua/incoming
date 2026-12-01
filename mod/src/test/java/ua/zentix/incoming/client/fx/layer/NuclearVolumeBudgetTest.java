@@ -155,7 +155,7 @@ class NuclearVolumeBudgetTest {
              var glUtil = mockStatic(GlUtil.class); var render = mockStatic(RenderSystem.class);
              var uniforms = mockStatic(Uniform.class); var tess = mockStatic(Tesselator.class);
              var uploader = mockStatic(BufferUploader.class); var air = mockStatic(OpenAir.class);
-             var smoke = mockStatic(SmokePass.class); var ball = mockStatic(NukeBallSurface.class);
+             var ball = mockStatic(NukeBallSurface.class);
              var depth = mockStatic(SceneDepth.class); var nuke = mockStatic(NukePall.class); var replay = mockStatic(FlashbackReplay.class)) {
             storage.swap();
             // the dust march's three outputs at their declared order (light 0, depth span 1, interval split 2)
@@ -358,24 +358,23 @@ class NuclearVolumeBudgetTest {
         f.dustWall.active = true;
         f.slot0.m13(1);
         f.mushroomCount = 1;
-        assertTrue(f.singleRay(false));
-        assertFalse(f.singleRay(true), "conventional smoke in the same frame");
+        assertTrue(f.singleRay());
         f.whirlShape.m31(0.1f);
-        assertFalse(f.singleRay(false), "whirl in the last column");
+        assertFalse(f.singleRay(), "whirl in the last column");
         f.whirlShape.zero();
         f.slot0.m33(1);
-        assertFalse(f.singleRay(false), "water under the pall");
+        assertFalse(f.singleRay(), "water under the pall");
         f.slot0.m33(0);
         f.slot1.m13(1);
-        assertFalse(f.singleRay(false), "second active slot");
+        assertFalse(f.singleRay(), "second active slot");
         f.slot1.zero();
         f.mushroomCount = 2;
-        assertFalse(f.singleRay(false), "second body outside the pall slots");
+        assertFalse(f.singleRay(), "second body outside the pall slots");
         f.mushroomCount = 0;
-        assertFalse(f.singleRay(false), "a wall without a body");
+        assertFalse(f.singleRay(), "a wall without a body");
         f.mushroomCount = 1;
         f.dustWall.active = false;
-        assertFalse(f.singleRay(false), "no dust pass");
+        assertFalse(f.singleRay(), "no dust pass");
     }
 
     @Test

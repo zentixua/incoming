@@ -52,14 +52,14 @@ public final class EdgeGuardGameTests {
         return new Vec3(c.getMiddleBlockX() + 0.5, 90, c.getMiddleBlockZ() + 0.5);
     }
 
-    /** Ring of Fire Rocket: A pillar in an unfinished chunk does not ignite or load. */
+    /** Strike fire at a block of an unfinished chunk (crater fuel at the loaded edge) neither ignites nor loads it. */
     @GameTest(template = "range", batch = "edge_guard_fire")
-    public static void igniteGroundAtUnreadyChunkLoadsNothing(GameTestHelper h) {
+    public static void igniteAtUnreadyChunkLoadsNothing(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        h.assertTrue(IncomingConfig.SERVER.fire.get(), "the fire is turned off in the setting - the ring of fire cannot be checked");
+        h.assertTrue(IncomingConfig.SERVER.fire.get(), "the fire is turned off in the setting - strike fire cannot be checked");
         ChunkPos ring = fresh(h, 45, -55);
-        Warheads.igniteGround(level, middle(ring).x, middle(ring).z);
-        h.assertFalse(Terrain.ready(level, ring.x, ring.z), "setting the earth on fire loaded the chunk " + ring);
+        h.assertFalse(ua.zentix.incoming.warhead.FuelProbe.ignite(level, BlockPos.containing(middle(ring))), "fire placed in an unready chunk");
+        h.assertFalse(Terrain.ready(level, ring.x, ring.z), "setting fire loaded the chunk " + ring);
         h.succeed();
     }
 
