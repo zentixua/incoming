@@ -38,6 +38,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths  # noqa: E402
 
 
+def has_scenarios(jar):
+    """A scenario build (./gradlew scenarioJar layout): the mod with devtest's scenarios."""
+    import zipfile
+    with zipfile.ZipFile(jar) as z:
+        return any(n.startswith("ua/zentix/incoming/scenario/") for n in z.namelist())
+
+
 def maven_path(name):
     """group:artifact:version[:classifier][@ext] → path in the library directory."""
     ext = "jar"
@@ -176,7 +183,7 @@ def main():
     ap.add_argument("--server", help="join an existing multiplayer server (host:port); no local world")
     ap.add_argument("--quickplay", action="store_true", help="immediately enter --world using the game (quickPlaySingleplayer)")
     ap.add_argument("--without-incoming", action="store_true", help="host modpack without Incoming (comparison A/B)")
-    ap.add_argument("--incoming-jar", help="ready-made jar mod (build CI or release) instead of a test build; no scripts")
+    ap.add_argument("--incoming-jar", help="ready-made jar mod (build CI or release) instead of a test build; scripts only from a scenario jar")
     ap.add_argument("--prop", action="append", default=[], metavar="KEY=VALUE", help="property JVM, for example incoming.frametimes=true")
     ap.add_argument("--jvm", action="append", default=[], metavar="ARG",
                     help="argument JVM over the usual ones, for example --jvm=-Xmx12G --jvm=-XX:+UseZGC --jvm=-XX:+ZGenerational")
@@ -190,8 +197,8 @@ def main():
     ap.add_argument("--video", metavar="FILE.mkv",
                     help="record the game window in real time (tools/x11_record.py: pieces FILE.NNN.mkv, marks FILE.jsonl)")
     a = ap.parse_args()
-    if (a.without_incoming or a.incoming_jar) and a.scenario:
-        ap.error("the scripts come from the test assembly Incoming: without it there is no script")
+    if a.scenario and (a.without_incoming or a.incoming_jar and not has_scenarios(a.incoming_jar)):
+        ap.error("the scripts come from the test assembly Incoming (scenarioJar): without it there is no script")
     if a.server and (a.world or a.quickplay):
         ap.error("--server cannot be combined with --world or --quickplay")
     if a.server and a.scenario:
