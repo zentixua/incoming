@@ -1212,7 +1212,8 @@ paths:
   Segment rows end in a fractional puff. Still discrete: `MERGE`, `mergeLevel` cells for new merges (`SmokeJitterTest`).
 - Settled smoke (`SmokePuffs.settled`, presentation): share 0→1 from 0.3 of `CloudModel.topSeconds` to the top, in
   the vertex `Look` byte; `fx.fsh` reads `SIX_BLUR` coarser copies (never finer than copy `SIX_BLUR`), clusters drop `SETTLED_CLUSTER` of extra puffs.
-  Fire, launch clouds, trails: 0. A/B: scenario `smoke-war`.
+  Fire, launch clouds, trails: 0. A/B: scenario `smoke-war`. Old clouds stay puffs, never
+  Minecraft's fog (one law for every direction: an even wash).
 - Six-way atlas filtering computes one isotropic LOD from the original perspective UV derivatives and reuses it
   with `textureLod` for all maps (repeated `textureGrad` costs ~0.6 ms per FX draw); keep `frameInset` unchanged
   (`PuffAtlasEdgeGlslTest`). Anisotropy 1; affine UV gradients differ near the eye.
@@ -1352,15 +1353,14 @@ paths:
   Foam and the wave ring — `WaterDecal` (group speed capped at √(gD)); as it falls, the water spreads in a ring of the
   base wave (the same law as the nuke, `WaterModel.surgeReach/surgeTop`: the visible edge of the ring and the top of the
   layer); the ring's water dust — droplets of 50 µm (Stokes, 0.3 m/s; they settle through the layer's bottom,
-  dM/dt = −v·M/(√(2πe)·σv), `WaterBlast.mistLeft`). Upward per Briggs the layer grows only as far as the eddies at the surface hold droplets: the
+  dM/dt = −v·M/(√(2πe)·σv), `WaterBlast.mistLeft`). Per Briggs the layer grows up only while surface eddies hold droplets: the
   Rouse number v/(κu*), u* = √C_D·U₁₀ (Large, Pond 1981), suspension — at P ≲ 2.5 (van Rijn 1984),
-  `WaterBlast.suspended`; at 6 m/s P ≈ 3.6 the layer does not grow (a layer grown like a gas is a fog wall over a salvo).
-  A blast at the water takes the
-  world's air as on land (`FarBlasts.humidity`), not saturated air: that draws a 40 m Wilson cloud (`WaterBlastAirTest`). Spray — as droplets of the grid with recomputed attenuation (spray puffs — atlas `spray6`
+  `WaterBlast.suspended`; at 6 m/s P ≈ 3.6 the layer does not grow (grown like a gas: a fog wall over a salvo).
+  A blast at the water takes the world's air as on land (`FarBlasts.humidity`), not saturated air: that draws a 40 m Wilson cloud (`WaterBlastAirTest`). Spray — as grid droplets, own attenuation (spray puffs — atlas `spray6`
   for jet segments, `SmokePuffs.spray`); clods — particles `BlastEffects.splash`. The mist ring is `puff6` all its life
-  (`spray6` bands over the thin layer were white ribbons), jets and ring keep own `Sink.slot` numbers: a switch by age or
-  renumbering popped 27–53 % of its pixels in one frame (`WaterMistSwitchTest`). Soft: ring τ × `SoftLook.dustK`. Ordinary foam — lace in the
-  decal's noise, no more opaque than 0.6 (presentation; flag in the profile's B); nuclear whitecaps stay as they were.
+  (`spray6` over the thin layer draws white ribbons), jets and ring keep own `Sink.slot` numbers: a switch by age or
+  renumbering pops 27–53 % of its pixels (`WaterMistSwitchTest`). Soft: ring τ × `SoftLook.dustK`. Ordinary foam — lace in the
+  decal's noise, no more opaque than 0.6 (presentation; flag in the profile's B); nuclear whitecaps unchanged.
   The front of an ordinary wave — `waveRadius`; its dark edge is smooth, without a rise to the column's radius.
 - The blast family by target — `fx/smoke/BlastTarget` (front F, physics.md 25.10): ground, solid, a slab over a void,
   water, air — from what the client knows, not “roof or not” (Artem's decision, 23.10): the packet's material;
