@@ -14,3 +14,7 @@
 - 2026-12-01T15:06:12+01:00 flipbook b9e26b775: gate pass (0.42 % / 0.0), frame check PASS (card edges, dust walls and water disc fixed). fps raid 236.5 / 19.1 (p50 jumped 3x from 6ca5e7a56 under the same options: laptop state during the take, not the variant; 1 % low steadier). media/smoke-flipbook-b9e26b775/README.md
 - 2026-12-01T15:06:12+01:00 fullvol c8fea29c6: gate pass (0.14 % / 0.0), frame check PASS (no near haze jump, ground dust visible). fps raid 127.8 / 12.4. media/smoke-fullvol-c8fea29c6/README.md
 - 2026-12-01T15:06:12+01:00 No group composable yet: G1-G3 need soft (wait, box water column), G4 needs ribbon and soft (wait).
+- 2026-12-01T15:06:24+01:00 filming soft 97e168b5d (raid + 3 close-ups), ribbon 2216703d1 (raid, close-launch, close-water)
+- 2026-12-01T16:21:34+01:00 soft 97e168b5d: gate pass (0.0 % / 0.0), frame check FAIL: day-street 156.9 s and 158.5-158.7 s the near-camera veil switches on/off in single frames while the camera stands in a near strike's cloud. Water column box fixed. fps raid 116.3 / 11.9. media/smoke-soft-97e168b5d/README.md
+- 2026-12-01T16:21:34+01:00 ribbon 2216703d1: gate pass (0.56 % / 0.0), frame check PASS (no vanishing cloud, no card edges). fps raid 62.9 / 11.5. media/smoke-ribbon-2216703d1/README.md
+- 2026-12-01T16:21:34+01:00 Passed heads: flipbook b9e26b775, fullvol c8fea29c6, ribbon 2216703d1. Every group also needs soft, so nothing is composable yet.
