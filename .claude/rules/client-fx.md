@@ -424,9 +424,9 @@ paths:
   adaptation, and a second count made fire on smoke 3–14 times dimmer at night
   (`ShaderSourceTest.fireLightOnSmokeCountsTheNightOnce`). The substance's veil at the eye also takes the frame's fire
   (`FxLights`), as its puffs outside do.
-- Technique "ribbon" (`RibbonNoise.trails`, tests run `puffs`): trails and debris smoke are noisy strips
-  (`FxQuads.RIBBON`, `fx.fsh` = `RibbonNoise`), the noise anchored to the matter (path m, age); how each source feeds
-  them, chains, end-on: `RibbonNoise`, `FxParticle.strip`, `Puffs.ribbon`. Spray, fire, clouds: flipbook.
+- Technique "ribbon" (`RibbonNoise.trails`, tests `puffs`): trails, debris smoke are noisy strips (`FxQuads.RIBBON`,
+  `fx.fsh` = `RibbonNoise`), noise on the matter (path m, age); sources: `FxParticle.strip`, `Puffs.ribbon`. Budget:
+  `FlipbookTubes.ribbon` (puff fit drops one at once); half resolution from `HalfPass.WIDE`.
 - Blast fragment hits — `fx/FragmentHits` (not to be confused with the nuke's `fx/Fragments`): the first `SHOWN` ×
   `Fx.density` rays of the same seed and axis as the server (`warhead/FragmentModel`, `FragmentTrace`), no farther than
   `RANGE` blocks — a puff of block particles, sparks off solid faster than `SPARK_SPEED`, glass shards; on the tick of
