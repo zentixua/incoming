@@ -67,6 +67,21 @@ TOWNS = {
                     "angle-3": ((-800, 50, 900), (-1050, 85, 450), 60)}},
 }
 TOWN = TOWNS["volcano"]
+
+# Scenes (`--scene`): the raid, or one strike close up for an effect group's detail. A close-up's strike flies a short
+# route so it lands a few seconds after launch; its camera stands 90-110 m off with the impact mid-frame; its shot runs
+# `secs` from `at_s` after the launch. Points from the map (heightmap and blocks): a low building by the beach, and water
+# in the bay east of the town.
+SCENES = {
+    "raid": None,
+    # land: a Shahed-136 into the beachfront block (fire, crater fuel, debris trails, ground dust, the cloud)
+    "close-land": {"strikes": [("shahed", (-1080, 540), (-1080 + 300, 540 - 260))], "secs": 60, "at_s": 4, "ticks": 1800,
+                   "camera": ((-1180, 20, 640), (-1080, 78, 540), 60)},
+    # water: a cruise missile into the bay (spray, mist, water column) seen from the beach
+    "close-water": {"strikes": [("missile", (-1000, 650), (-1000 + 900, 650 - 900))], "secs": 50, "at_s": 8, "ticks": 1600,
+                    "camera": ((-1070, 12, 730), (-1000, 72, 650), 60)},
+}
+SCENE = None
 SEED = 20261130
 SHAHEDS, GRADS, MISSILES = 96, 42, 12
 LAUNCH_SPAN_S = 100  # launches spread over this; flights 25-35 s, so hits fall over about two minutes
@@ -77,6 +92,8 @@ DAY, DUSK = 6000, 12600
 # raid and the clouds' life after it (each shot replays from the start, so the same window films twice), and the
 # raid's busiest minute at dusk. `--view` picks the side view; `--stills` films 3 s of each view instead.
 def shots(view, stills):
+    if SCENE:
+        return [("close", SCENE["at_s"], SCENE["secs"], "close", DAY)]
     if stills:
         return [(v, 75 + 3 * i, 3, v, DAY) for i, v in enumerate(TOWN["views"])]
     return [("day-" + view, 10, 180, view, DAY), ("day-street", 10, 180, "street", DAY), ("dusk-" + view, 50, 60, view, DUSK)]
@@ -105,6 +122,9 @@ def vogel(n, radius, turn):
 
 def raid():
     """[(tick, command)] from the first launch: every strike is its own command with spread 0 at a fixed point."""
+    if SCENE:
+        return [(0, f"incoming salvo {w} 1 0 at {px} {pz} from {lx} {lz}" + (f" via {px} {pz}" if w != "grad" else ""))
+                for w, (px, pz), (lx, lz) in SCENE["strikes"]]
     rng = random.Random(SEED)
     weapons = ["shahed"] * SHAHEDS + ["grad"] * GRADS + ["missile"] * MISSILES
     rng.shuffle(weapons)
@@ -153,7 +173,7 @@ def take_commands(day):
         "gamemode spectator", "gamerule doDaylightCycle false", "gamerule doWeatherCycle false",
         "weather clear", f"time set {day}", f"tp @s {sx} 200 {sz}", "wait:100",
         f"execute positioned {sx} 0 {sz} positioned over motion_blocking_no_leaves run tp @s ~ ~2 ~ 180 -5",
-        "hud:off", f"wait:{SETTLE_TICKS}", "function raidrig:start", f"wait:{RAID_TICKS}", "leave"])
+        "hud:off", f"wait:{SETTLE_TICKS}", "function raidrig:start", f"wait:{SCENE['ticks'] if SCENE else RAID_TICKS}", "leave"])
 
 
 def plan(replay, out, start_tick, shot_list):
@@ -165,7 +185,10 @@ def plan(replay, out, start_tick, shot_list):
     sy = TOWN.get("street_y")
     cams = {"street": {"kind": "fixed", "eye": [sx + 0.5, (sy if sy else g) + 1.8, sz + 0.5], "aim": list(TOWN["street_aim"]), "fov": 70,
                        "rise": [0] if sy else [2]}}
-    for name, ((ex, h, ez), aim, fov) in TOWN["views"].items():
+    views = dict(TOWN["views"])
+    if SCENE:
+        views["close"] = SCENE["camera"]
+    for name, ((ex, h, ez), aim, fov) in views.items():
         cams[name] = {"kind": "fixed", "eye": [ex + 0.5, g + h, ez + 0.5], "aim": list(aim), "fov": fov, "rise": [h]}
     need = {"subject": 0, "near": 0, "keys": 0, "share": 0, "engine": 0, "loud": -1, "smother": -1}
     shots = []
@@ -345,7 +368,8 @@ def du(p):
 
 
 def run(a):
-    job(a, f"raid-rig-{a.name}", [sys.executable, __file__, "inside-run", "--root", a.root, a.name, a.jar, "--town", a.town, "--view", a.view]
+    job(a, f"raid-rig-{a.name}", [sys.executable, __file__, "inside-run", "--root", a.root, a.name, a.jar, "--town", a.town, "--view", a.view,
+                                   "--scene", a.scene]
         + (["--shaders"] if a.shaders else []) + (["--stills"] if a.stills else []) + (["--reuse"] if a.reuse else [])
         + (["--only", a.only] if a.only else []) + [x for p in a.prop for x in ("--prop", p)]
         + [x for p in a.take_prop for x in ("--take-prop", p)])
@@ -484,6 +508,7 @@ def main():
         p.add_argument("jar", help="mod jar, scenario jar or git ref")
         p.add_argument("--shaders", action="store_true", help="the instance's shader pack on (vanilla by default)")
         p.add_argument("--town", default="volcano", choices=sorted(TOWNS))
+        p.add_argument("--scene", default="raid", choices=sorted(SCENES), help="the raid, or one strike close up (close-land, close-water)")
         p.add_argument("--view", default="angle-2", help="the side view filmed by day and at dusk (the town's `views`)")
         p.add_argument("--stills", action="store_true", help="one frame of each of the town's views, 75 s into the raid")
         p.add_argument("--reuse", action="store_true", help="film the variant's last take again, no new raid")
@@ -499,8 +524,9 @@ def main():
             print(t, c)
         return
     a.root = os.path.abspath(a.root)
-    global TOWN
+    global TOWN, SCENE
     TOWN = TOWNS[getattr(a, "town", "volcano")]
+    SCENE = SCENES[getattr(a, "scene", "raid")]
     {"prepare": prepare, "inside-prepare": inside_prepare, "run": run, "inside-run": inside_run}[a.cmd](a)
 
 
