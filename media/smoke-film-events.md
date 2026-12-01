@@ -8,3 +8,5 @@
 - 2026-12-01T11:45:16+01:00 fullvol d206e5e41: gate pass (0.0 % / 0.0), frame check FAIL; defects: day-street 99.77 s near-camera haze clears in one frame (same kind as soft 84.17 s), little ground dust/ejecta in close-land; first raid clouds 15-20 s later than other takes (timing). fps raid 119.1 / 10.8. media/smoke-fullvol-d206e5e41/README.md
 - 2026-12-01T11:45:16+01:00 ribbon e2d8d55e4: gate pass (0.56 % / 0.0), frame check FAIL; defects: day-street 74.93 s big dark cloud vanishes in one frame; 177.5 s hard-edged card shards (flipbook base); fps raid 47.1 / 11.4 (flipbook base 71). media/smoke-ribbon-e2d8d55e4/README.md
 - 2026-12-01T11:45:16+01:00 No group can be composed: every listed head failed the frame check. Waiting for new heads (owner: smokelead).
+- 2026-12-01T11:45:27+01:00 filming soft d9e01e560 (raid + 3 close-ups)
+- 2026-12-01T12:26:50+01:00 soft d9e01e560: gate pass (0.0 % / 0.0), frame check FAIL on one defect: close-water 13.7-14.3 s the falling spray column is a flat-topped straight-sided box. Earlier soft defects fixed (no veil drop, no mist twitch or disc, no beige fog). fps raid 67.8 / 12.9. media/smoke-soft-d9e01e560/README.md
