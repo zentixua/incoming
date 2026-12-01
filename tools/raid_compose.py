@@ -38,6 +38,11 @@ def esc(t):
     return t.replace("\\", "\\\\").replace(":", "\\:").replace("'", "’")
 
 
+def title_size(title):
+    """Title font size that keeps the title inside the 960 px cell (DejaVu Sans Bold: about 0.68 em per character)."""
+    return min(44, int((W - 40) / (0.68 * max(1, len(title)))))
+
+
 def part(panels, take_of, clip, title, part_name, fmt, out):
     """One part: the three panels and the title cell, as long as the shortest panel."""
     inputs, filters = [], []
@@ -48,7 +53,7 @@ def part(panels, take_of, clip, title, part_name, fmt, out):
         filters.append(f"[{i}:v]scale={W}:{H},setsar=1,fps=30,drawtext=fontfile={FONT}:expansion=none:text='{text}':x=14:y=12:fontsize=26:"
                        f"fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=8[p{i}]")
     filters.append(f"color=c=0x101418:s={W}x{H}:r=30,drawtext=fontfile={FONT}:expansion=none:text='{esc(title)}':x=(w-text_w)/2:y=h/2-60:"
-                   f"fontsize=44:fontcolor=white,drawtext=fontfile={FONT}:expansion=none:text='{esc(part_name)}':x=(w-text_w)/2:y=h/2+10:"
+                   f"fontsize={title_size(title)}:fontcolor=white,drawtext=fontfile={FONT}:expansion=none:text='{esc(part_name)}':x=(w-text_w)/2:y=h/2+10:"
                    f"fontsize=30:fontcolor=0xc8d0d8[t]")
     filters.append("[p0][p1][p2][t]xstack=inputs=4:layout=0_0|w0_0|0_h0|w0_h0:shortest=1[v]")
     subprocess.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(filters), "-map", "[v]", "-an",
@@ -61,7 +66,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--panel", action="append", required=True, help="label|variant output dir; exactly three")
     ap.add_argument("--raid", default="day-angle-2.mp4", help="the raid clip in each variant dir")
-    ap.add_argument("--close", action="append", default=[], help="root of close-up takes: <close>/<variant dir name>/close.mp4; repeat for more parts")
+    ap.add_argument("--close", action="append", default=[], help="root of close-up takes (<close>/<variant dir name>/close.mp4), optionally 'root|part name'; repeat for more parts")
     ap.add_argument("--raid-name", default="150-strike raid")
     ap.add_argument("--close-name", default="one strike, close")
     ap.add_argument("--fps-text", default="{p50} fps, 1% low {low}", help="fps line template with {p50} and {low}")
@@ -72,10 +77,11 @@ def main():
     with tempfile.TemporaryDirectory(dir=os.path.dirname(os.path.abspath(a.out))) as tmp:
         parts = [os.path.join(tmp, "1.mp4")]
         part(panels, lambda d: d, a.raid, a.title, a.raid_name, a.fps_text, parts[0])
-        for root in a.close:
+        for spec in a.close:
+            root, _, name = spec.partition("|")
             parts.append(os.path.join(tmp, f"{len(parts) + 1}.mp4"))
             part(panels, lambda d, r=root: os.path.join(r, os.path.basename(os.path.normpath(d))), "close.mp4", a.title,
-                 a.close_name, a.fps_text, parts[-1])
+                 name or a.close_name, a.fps_text, parts[-1])
         lst = os.path.join(tmp, "list.txt")
         open(lst, "w").write("".join(f"file '{p}'\n" for p in parts))
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", "-movflags",

@@ -20,3 +20,9 @@
 - 2026-12-01T16:21:34+01:00 Passed heads: flipbook b9e26b775, fullvol c8fea29c6, ribbon 2216703d1. Every group also needs soft, so nothing is composable yet.
 - 2026-12-01T18:23:06+01:00 filming soft 8ae15e58f (raid + 3 close-ups)
 - 2026-12-01T19:05:40+01:00 soft 8ae15e58f: gate pass (0.0 % / 0.0), frame check PASS (water column jets; no strike landed beside the street camera in this take, so the veil fix is not exercised on film). fps raid 73.0 / 12.0. media/smoke-soft-8ae15e58f/README.md. All four groups now have three passed heads: composing G1-G4.
+- 2026-12-01T19:06:29+01:00 composing G1-G4 (unit smoke-compose; clips checked before sending)
+- 2026-12-01T19:16:19+01:00 G1 sent (fullvol c8fea29c6, flipbook b9e26b775, soft 8ae15e58f; raid + close-land; 4:00)
+- 2026-12-01T19:17:12+01:00 G2 sent (soft 8ae15e58f, fullvol c8fea29c6, flipbook b9e26b775; raid + close-land; 4:00)
+- 2026-12-01T19:18:10+01:00 G3 sent (flipbook b9e26b775, fullvol c8fea29c6, soft 8ae15e58f; raid + close-land + close-launch; 4:45)
+- 2026-12-01T19:18:42+01:00 G4 sent (ribbon 2216703d1, flipbook b9e26b775, soft 8ae15e58f; raid + close-launch + close-water; 4:35)
+- 2026-12-01T19:18:50+01:00 DONE: G1-G4 sent with Russian legends; report media/smoke-film-report.md
