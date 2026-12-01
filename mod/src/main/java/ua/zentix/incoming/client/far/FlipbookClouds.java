@@ -291,7 +291,11 @@ public final class FlipbookClouds {
             if (lying > 0) {
                 double tauTop = groundTau(p.w / Math.max(Math.PI * half * half * 0.7, 1e-3));
                 // from above: the ejecta frames are shot from above (a round dust dome)
-                drawFlat(seed + 2, cx, base + height * 0.3, cz, half, FxAtlas.club(SmokeGrid.Look.EJECTA, (int) Math.min(age / 4, 15), (seed >>> 9 & 1) == 1), 0, tauTop, p, lying);
+                // its frame by age, blended along the motion vectors (a step every 4 s would pop the whole layer)
+                double top = Math.min(age / 4, FxAtlas.PUFF6_FRAMES - 1.001);
+                int t0 = (int) top;
+                drawFlat(seed + 2, cx, base + height * 0.3, cz, half, FxAtlas.club(SmokeGrid.Look.EJECTA, t0, (seed >>> 9 & 1) == 1),
+                        MODE == Mode.PIXEL ? 0 : (float) (top - t0), tauTop, p, lying);
             }
         }
 

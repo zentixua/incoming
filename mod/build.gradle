@@ -405,6 +405,8 @@ test {
         if (project.findProperty('testGroup') == 'rest') excludeTags 'slow'
     }
     maxParallelForks = (project.findProperty('testForks') ?: '1') as int
+    // the puff and ribbon renderer's tests run it: the flipbook prototype (on by default on its branch) has its own tests
+    systemProperty 'incoming.smoke.flipbook', 'off'
 }
 
 // Mod load order for runs from Gradle. simulated, offroad and aeronautics (all of Create Aeronautics) in their own
