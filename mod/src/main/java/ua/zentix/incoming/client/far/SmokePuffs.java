@@ -93,6 +93,23 @@ public final class SmokePuffs {
 
         boolean ribbon(double ax, double ay, double az, double halfA, float alphaA, int lightA, double bx, double by, double bz, double halfB,
                        float alphaB, int lightB, float r, float g, float b, float[] joint);
+
+        /**
+         * The next {@link #ribbon} only is a noisy smoke strip ({@code FxQuads.ribbonNoise}, {@code RibbonNoise}), with each end's
+         * place along the matter, m, age, ticks, sparseness 0…1 and trail width, m, and the trail's seed; without the call a
+         * ribbon is the plain halo strip.
+         */
+        default void ribbonNoise(double alongA, double alongB, double ticksA, double ticksB, float sparseA, float sparseB, double widthA,
+                                 double widthB, int seed) {}
+    }
+
+    /** Numbers of a noisy ribbon's look ({@link Out#ribbonNoise}): along, ticks, sparse and width of each end, seed. */
+    static final int NOISE_FIELDS = 9;
+
+    /** {@link Out#ribbonNoise} from fields at {@code o} of {@code v} (NaN at {@code o} — a plain ribbon: no call). */
+    static void ribbonNoise(Out out, double[] v, int o) {
+        if (Double.isNaN(v[o])) return;
+        out.ribbonNoise(v[o], v[o + 1], v[o + 2], v[o + 3], (float) v[o + 4], (float) v[o + 5], v[o + 6], v[o + 7], (int) v[o + 8]);
     }
 
     /**
@@ -462,7 +479,7 @@ public final class SmokePuffs {
      */
     static final int PLACE_FIELDS = 22, P_CONTEXT = 18, P_MATERIAL = 19, P_AIR = 20, P_SOOT = 21;
     /** Numbers per waiting ribbon segment ({@code Draw.holdRibbon}). */
-    static final int RIBBON_FIELDS = 21;
+    static final int RIBBON_FIELDS = 21 + NOISE_FIELDS;
     /** Substances of spots in the frame — no more than (more — spots do not merge). */
     static final int MATERIALS = 32;
     /**
@@ -1212,7 +1229,7 @@ public final class SmokePuffs {
      * the current camera; the plan's choices (merges, clusters, concealment, budget) are the previous frame's.
      */
     static final class Recording implements Out {
-        private static final int PUFF = 0, FLAT = 1, RIBBON = 2, STRIDE = 20;
+        private static final int PUFF = 0, FLAT = 1, RIBBON = 2, NOISE = 20, STRIDE = NOISE + NOISE_FIELDS;
         /**
          * Largest relative change of the pixel angle and frame half-diagonal, and eye step (m), a plan is drawn across.
          */
@@ -1244,6 +1261,8 @@ public final class SmokePuffs {
         volatile boolean complete;
         long nanos;
         private final float[] joint = new float[3];
+        /** The next ribbon's noisy look ({@link Out#ribbonNoise}); NaN at 0 — none. */
+        private final double[] noise = {Double.NaN, 0, 0, 0, 0, 0, 0, 0, 0};
 
         void clear() {
             count = veilCount = trimmed = 0;
@@ -1439,7 +1458,15 @@ public final class SmokePuffs {
             c[o + 16] = joint[0];
             c[o + 17] = joint[1];
             c[o + 18] = joint[2];
+            System.arraycopy(noise, 0, c, o + NOISE, NOISE_FIELDS);
+            noise[0] = Double.NaN;
             return true;
+        }
+
+        @Override
+        public void ribbonNoise(double alongA, double alongB, double ticksA, double ticksB, float sparseA, float sparseB, double widthA,
+                                double widthB, int seed) {
+            setNoise(noise, alongA, alongB, ticksA, ticksB, sparseA, sparseB, widthA, widthB, seed);
         }
 
         /** The plan's veil is laid on the client thread ({@link #replay}). */
@@ -1477,6 +1504,7 @@ public final class SmokePuffs {
                     joint[0] = (float) c[o + 16];
                     joint[1] = (float) c[o + 17];
                     joint[2] = (float) c[o + 18];
+                    SmokePuffs.ribbonNoise(out, c, o + NOISE);
                     out.ribbon(c[o + 1] + ox, c[o + 2] + oy, c[o + 3] + oz, c[o + 4], (float) c[o + 5], (int) c[o + 6], c[o + 7] + ox, c[o + 8] + oy,
                             c[o + 9] + oz, c[o + 10], (float) c[o + 11], (int) c[o + 12], (float) c[o + 13], (float) c[o + 14], (float) c[o + 15], joint);
                 }
@@ -1507,6 +1535,25 @@ public final class SmokePuffs {
      * filled 29.5 screens with a budget of 16. Returns whether the strip lies; joint — as with {@link Out#ribbon}
      * (across at b).
      */
+    /** The next {@link #ribbon} is a noisy smoke strip ({@link Out#ribbonNoise}). */
+    static void ribbonNoise(double alongA, double alongB, double ticksA, double ticksB, float sparseA, float sparseB, double widthA, double widthB,
+                            int seed) {
+        setNoise(fill.noise, alongA, alongB, ticksA, ticksB, sparseA, sparseB, widthA, widthB, seed);
+    }
+
+    static void setNoise(double[] v, double alongA, double alongB, double ticksA, double ticksB, float sparseA, float sparseB, double widthA,
+                         double widthB, int seed) {
+        v[0] = alongA;
+        v[1] = alongB;
+        v[2] = ticksA;
+        v[3] = ticksB;
+        v[4] = sparseA;
+        v[5] = sparseB;
+        v[6] = widthA;
+        v[7] = widthB;
+        v[8] = seed;
+    }
+
     static boolean ribbon(FarView view, Out out, double ax, double ay, double az, double halfA, float alphaA, int lightA, double bx, double by,
                           double bz, double halfB, float alphaB, int lightB, float r, float g, float b, float[] joint) {
         return fill.holdRibbon(view, out, ax, ay, az, halfA, alphaA, lightA, bx, by, bz, halfB, alphaB, lightB, r, g, b, joint);
@@ -1617,6 +1664,22 @@ public final class SmokePuffs {
         public void tube(double ax, double ay, double az, double sha, double sva, double sootA, double dustA, double bx, double by, double bz,
                      double shb, double svb, double sootB, double dustB, float albedoR, float albedoG, float albedoB, double kelvin, double rise,
                      double sigma0) {
+            tube(ax, ay, az, sha, sva, sootA, dustA, bx, by, bz, shb, svb, sootB, dustB, albedoR, albedoG, albedoB, kelvin, rise, sigma0, false, 0, 0, 0, 0,
+                    0, 0);
+        }
+
+        /** A smoke trail's piece as one noisy strip ({@link FarFlightView#line} with ribbon), when the technique is "ribbon". */
+        @Override
+        public void strip(double ax, double ay, double az, double sha, double sva, double sootA, double dustA, double bx, double by, double bz,
+                          double shb, double svb, double sootB, double dustB, float albedoR, float albedoG, float albedoB, double kelvin, double rise,
+                          double sigma0, double alongA, double alongB, double ageA, double ageB, double sparseA, double sparseB) {
+            tube(ax, ay, az, sha, sva, sootA, dustA, bx, by, bz, shb, svb, sootB, dustB, albedoR, albedoG, albedoB, kelvin, rise, sigma0,
+                    ua.zentix.incoming.client.fx.layer.RibbonNoise.trails, alongA, alongB, 20 * ageA, 20 * ageB, sparseA, sparseB);
+        }
+
+        private void tube(double ax, double ay, double az, double sha, double sva, double sootA, double dustA, double bx, double by, double bz,
+                          double shb, double svb, double sootB, double dustB, float albedoR, float albedoG, float albedoB, double kelvin, double rise,
+                          double sigma0, boolean strip, double alongA, double alongB, double ticksA, double ticksB, double sparseA, double sparseB) {
             int at = index++;
             // glowing gas — the fire body at the source; as it cools, it shows through as smoke in the same share that
             // the body melts
@@ -1645,6 +1708,8 @@ public final class SmokePuffs {
             Vec3 cam = view.camera();
             end(a, ax - cam.x, ay - cam.y, az - cam.z, Math.sqrt(sha * sva), ea, smoke);
             end(b, bx - cam.x, by - cam.y, bz - cam.z, Math.sqrt(shb * svb), eb, smoke);
+            a.noise(alongA, ticksA, sparseA);
+            b.noise(alongB, ticksB, sparseB);
             // color and shade — of the thick layer of the mix, as for cloud puffs ({@link #thick}); the ribbon — in the
             // same color as the puff's tone
             float cr = thick(ks, kdust, 0, albedoR), cg = thick(ks, kdust, 0, albedoG), cb = thick(ks, kdust, 0, albedoB);
@@ -1656,7 +1721,7 @@ public final class SmokePuffs {
             FlipbookTubes.flowing = source.flows();
             FlipbookTubes.source = seed;
             int drawn = FarFlightView.line(view, out, a, b, cr * tone, cg * tone, cb * tone, cr, cg, cb, shade, sigma0,
-                    mix(seed * 0x9E3779B97F4A7C15L + at), TUBES + contexts - 1, joint);
+                    mix(seed * 0x9E3779B97F4A7C15L + at), TUBES + contexts - 1, joint, strip ? FarFlightView.noiseSeed(seed) : -1);
             FlipbookTubes.flowing = false;
             placeSoot = 0;
             if (drawn != FarFlightView.RIBBON) joint[0] = Float.NaN;
@@ -1759,6 +1824,8 @@ public final class SmokePuffs {
          * (3), across at a (3), look, fill, visibility.
          */
         private double[] ribbons = new double[16 * RIBBON_FIELDS];
+        /** The next held ribbon's noisy look ({@link SmokePuffs#ribbonNoise}); NaN at 0 — none. */
+        final double[] noise = {Double.NaN, 0, 0, 0, 0, 0, 0, 0, 0};
         private int ribbonCount;
         private int[] ribbonEntry = new int[16];
         private final FarSprites.RibbonShape shape = new FarSprites.RibbonShape();
@@ -2924,8 +2991,10 @@ public final class SmokePuffs {
                 int o = ribbonCount++ * RIBBON_FIELDS;
                 double[] v = {ax, ay, az, bx, by, bz, halfA, halfB, alphaA, alphaB, lightA, lightB, r, g, b, joint[0], joint[1], joint[2],
                         context(view, out), fill, Math.max(Math.max(q.alphaA, q.alphaB), Math.max(q.capAlpha, q.veil))};
-                System.arraycopy(v, 0, ribbons, o, RIBBON_FIELDS);
+                System.arraycopy(v, 0, ribbons, o, 21);
+                System.arraycopy(noise, 0, ribbons, o + 21, NOISE_FIELDS);
             }
+            noise[0] = Double.NaN;
             if (strip) {
                 joint[0] = q.nx;
                 joint[1] = q.ny;
@@ -2966,6 +3035,7 @@ public final class SmokePuffs {
                 ribbonJoint[0] = (float) ribbons[o + 15];
                 ribbonJoint[1] = (float) ribbons[o + 16];
                 ribbonJoint[2] = (float) ribbons[o + 17];
+                SmokePuffs.ribbonNoise(placeOut[(int) ribbons[o + 18]], ribbons, o + 21);
                 placeOut[(int) ribbons[o + 18]].ribbon(ribbons[o], ribbons[o + 1], ribbons[o + 2], ribbons[o + 6], (float) ribbons[o + 8] * keep,
                         (int) ribbons[o + 10], ribbons[o + 3], ribbons[o + 4], ribbons[o + 5], ribbons[o + 7], (float) ribbons[o + 9] * keep,
                         (int) ribbons[o + 11], (float) ribbons[o + 12], (float) ribbons[o + 13], (float) ribbons[o + 14], ribbonJoint);

@@ -76,6 +76,8 @@ out float sixKey;
 out float sixSun;
 // how settled a baked puff's smoke is, 0…1 (SmokePuffs.settled): fx.fsh blurs its frame by it
 out float sixBlur;
+// noisy smoke ribbon (FxQuads.ribbonNoise, Normal.y RIBBON): sparseness 0…1, matter age, s, trail seed 0…255
+out vec3 ribbonLook;
 out vec3 sixBall;
 out vec3 sixKeyDir;
 // world up in the puff's map axes: sky light comes from above, the ground's reflection from below (fx.fsh: skyDome)
@@ -244,6 +246,7 @@ void main() {
     fog = Normal.x;
     nearest = Normal.y;
     opacity = Normal.z;
+    ribbonLook = vec3(Look.x / 255.0, (Look.y + 256.0 * Look.z) / 20.0, Look.w);
     emitGain = 0.0;
     emitSpot = 0.0;
     veilNearDepth = 0.0;

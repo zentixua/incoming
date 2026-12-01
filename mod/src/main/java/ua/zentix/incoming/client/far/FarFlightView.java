@@ -26,6 +26,7 @@ import ua.zentix.incoming.client.flight.FlightTracks;
 import ua.zentix.incoming.client.fx.ClientAir;
 import ua.zentix.incoming.client.fx.layer.FxLights;
 import ua.zentix.incoming.client.fx.layer.HeatPass;
+import ua.zentix.incoming.client.fx.layer.RibbonNoise;
 import ua.zentix.incoming.util.Air;
 import ua.zentix.incoming.client.fx.plume.Flame;
 import ua.zentix.incoming.client.fx.plume.FlameModel;
@@ -143,6 +144,8 @@ public final class FarFlightView {
     private static int[] EL = new int[ENDS], DRAWN = new int[ENDS], ACROSS = new int[ENDS];
     /** Tube at end: width at half centre opacity and cross-section σ, m; extinction per metre, m; albedo; billow seed. */
     private static double[] EW = new double[ENDS], ES = new double[ENDS], EE = new double[ENDS], EO = new double[ENDS];
+    /** Noisy strip at end ({@code RibbonNoise}): place along the projectile's path, m; matter age, ticks; sparseness 0…1. */
+    private static double[] EP = new double[ENDS], ET = new double[ENDS], EK = new double[ENDS];
     private static long[] ESEED = new long[ENDS];
     /** Point's projectile: its trail tube (places in same tube never merge, {@code SmokePuffs.Draw#mergeLevel}). */
     private static int[] EOWNER = new int[ENDS];
@@ -160,6 +163,12 @@ public final class FarFlightView {
      * twelve overlaid ribbons formed a flat straight-edged strip (VXC4 frames, 22.10).
      */
     static final double PUFFS_FROM = 2.4, PUFFS_FULL = 4.8;
+    /**
+     * Shares of a trail point's visible life where its strip starts to break up and where it is half-empty clumps
+     * ({@code RibbonNoise.sparse}; presentation, est.: salvo trail footage is a continuous line for its first seconds,
+     * torn clumps near its end).
+     */
+    static final double SPARSE_FROM = 0.1, SPARSE_TO = 0.6;
     /**
      * Average maximum tube-billow and eye-veil places per frame (performance, not physics): above this, next
      * frame's place spacing grows ({@link #stride}: ratio of requested places to budget, at least ×1.1); all
@@ -677,6 +686,7 @@ public final class FarFlightView {
                     TrailModel.look(trail, 0, POINTS.inverse[ci], POINTS.ice[ci] / 20, POINTS.wind[ci], POINTS.excess[ci], POINTS.rise[ci],
                             POINTS.brunt[ci], POINTS.stability[ci], TrailModel.emerged(0, f.flame), LOOK);
                     end(LOOK, NOZZLE[0] - cam.x, NOZZLE[1] - cam.y, NOZZLE[2] - cam.z, POINTS.light[ci], view, HEAD + j);
+                    noise(HEAD + j, f.framePath, 0, 0);
                     segment(out, TrailPoints.index(c), HEAD + j, trail);
                 }
             }
@@ -782,6 +792,7 @@ public final class FarFlightView {
             // billow seed uses point record number: birth tick shifts during world freeze (TrailPoints.hold), causing flicker
             ESEED[i] = s * 0x2545F4914F6CDD1DL + 0x632BE59BD9B4E019L;
             EOWNER[i] = trail.owner[i];
+            noise(i, trail.path[i], age, RibbonNoise.sparse(age / trail.life[i], SPARSE_FROM, SPARSE_TO));
             if (trail.last[i]) {
                 EA[i] = 0;
                 EE[i] = 0;
@@ -988,6 +999,13 @@ public final class FarFlightView {
         DRAWN[slot] = frame;
     }
 
+    /** Noisy strip numbers at frame-cache end {@code slot}: place along the path, m, age, ticks, sparseness. */
+    private static void noise(int slot, double path, double ticks, double sparse) {
+        EP[slot] = path;
+        ET[slot] = ticks;
+        EK[slot] = sparse;
+    }
+
     /**
      * Trail axis bend at point i aged age ticks into {@link #BEND}: interpolate whole-age bends computed once
      * per tick by point ({@link TrailPoints#bend}). {@link TrailModel#wander} is point's most expensive frame
@@ -1041,15 +1059,15 @@ public final class FarFlightView {
     private static void segment(SmokePuffs.Out out, int a, int b, Trail style) {
         FarView view = seen;
         if (view == null) return;
-        TA.set(EX[a], EY[a], EZ[a], ES[a], EE[a], EW[a], EH[a], EA[a], EL[a]);
-        TB.set(EX[b], EY[b], EZ[b], ES[b], EE[b], EW[b], EH[b], EA[b], EL[b]);
+        TA.set(EX[a], EY[a], EZ[a], ES[a], EE[a], EW[a], EH[a], EA[a], EL[a]).noise(EP[a], ET[a], EK[a]);
+        TB.set(EX[b], EY[b], EZ[b], ES[b], EE[b], EW[b], EH[b], EA[b], EL[b]).noise(EP[b], ET[b], EK[b]);
         JOINT[0] = ACROSS[a] == frame ? NX[a] : Float.NaN;
         JOINT[1] = NY[a];
         JOINT[2] = NZ[a];
         double albedo = 0.5 * (EO[a] + EO[b]);
         float c = SmokePuffs.tubeColour(albedo);
         int drawn = line(view, out, TA, TB, (ER[a] + ER[b]) * 0.5f, (EG[a] + EG[b]) * 0.5f, (EB[a] + EB[b]) * 0.5f, c, c, c,
-                SmokePuffs.tubeShade(albedo), style.sigma0(), ESEED[a], EOWNER[a], JOINT);
+                SmokePuffs.tubeShade(albedo), style.sigma0(), ESEED[a], EOWNER[a], JOINT, RibbonNoise.trails ? noiseSeed(EOWNER[a]) : -1);
         if (drawn == CLUBS) ACROSS[b] = 0;
         if (drawn != RIBBON) return;
         NX[b] = JOINT[0];
@@ -1068,6 +1086,15 @@ public final class FarFlightView {
         int light;
         /** Opacity fraction drawn as smoke (fire body uses {@code SmokePuffs.smokeShare}); {@link #set} sets 1. */
         double shown = 1;
+        /** Noisy strip ({@code RibbonNoise}): place along the matter, m; age, ticks; sparseness 0…1. */
+        double along, ticks, sparse;
+
+        Tube noise(double along, double ticks, double sparse) {
+            this.along = along;
+            this.ticks = ticks;
+            this.sparse = sparse;
+            return this;
+        }
 
         Tube set(double x, double y, double z, double sigma, double e, double width, double half, float alpha, int light) {
             this.x = x;
@@ -1098,6 +1125,26 @@ public final class FarFlightView {
      */
     static int line(FarView view, SmokePuffs.Out out, Tube a, Tube b, float r, float g, float bl, float cr, float cg, float cb, double shade,
                     double sigma0, long seed, long tube, float[] joint) {
+        return line(view, out, a, b, r, g, bl, cr, cg, cb, shade, sigma0, seed, tube, joint, -1);
+    }
+
+    /** Noise seed 0…255 of a strip from a stable identity (projectile, source seed). */
+    static int noiseSeed(long id) {
+        return (int) (id * 0x9E3779B97F4A7C15L >>> 56);
+    }
+
+    /**
+     * {@link #line}; {@code noise} 0…255 — the tube is one noisy strip at any width ({@code RibbonNoise.trails}: the
+     * technique "ribbon") with that noise seed ({@link #noiseSeed}) and the ends' {@link Tube#noise}: no billows, no puff
+     * share; −1 — as {@link #line}.
+     */
+    static int line(FarView view, SmokePuffs.Out out, Tube a, Tube b, float r, float g, float bl, float cr, float cg, float cb, double shade,
+                    double sigma0, long seed, long tube, float[] joint, int noise) {
+        if (noise >= 0) {
+            SmokePuffs.ribbonNoise(a.along, b.along, a.ticks, b.ticks, (float) a.sparse, (float) b.sparse, a.width, b.width, noise);
+            return SmokePuffs.ribbon(view, out, a.x, a.y, a.z, a.half, a.alpha, a.light, b.x, b.y, b.z, b.half, b.alpha, b.light, r, g, bl, joint)
+                    ? RIBBON : NONE;
+        }
         // flipbook technique: the whole tube is strips of a baked column section at every width (FlipbookTubes)
         if (FlipbookClouds.on()) return FlipbookTubes.piece(view, out, a, b, cr, cg, cb, shade, tube) ? CLUBS : NONE;
         double tx = b.x - a.x, ty = b.y - a.y, tz = b.z - a.z;

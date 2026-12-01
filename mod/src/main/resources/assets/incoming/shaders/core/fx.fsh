@@ -252,6 +252,57 @@ float glowAlpha(float r) {
     return exp(-(r / 0.42) * (r / 0.42)) * smoothstep(0.0, 0.25, 1.0 - r) / 0.997147;
 }
 
+// Noisy smoke ribbon (FxQuads.ribbonNoise, RibbonNoise: the same numbers, RibbonNoiseTest): u across −1…1 over the strip's
+// half-width, v along the matter, m; opacity — the coarse noise length's share; ribbonLook — sparseness, age, s, seed.
+// The halo profile across with a wandering edge, times a clump factor of mean 1 that tears the old trail into clumps.
+in vec3 ribbonLook;
+const float RIBBON_MODE = 40.0 / 127.0;
+const float RIBBON_FINE = 4.0, RIBBON_COARSE = 16.0, RIBBON_BOIL = 0.2, RIBBON_ACROSS = 1.2, RIBBON_WOBBLE = 0.12;
+const float RIBBON_CONTRAST = 0.35, RIBBON_CONTRAST_AGE = 1.25, RIBBON_SHIFT = 1.0, RIBBON_SIGMA_N = 0.1366;
+
+float ribbonHash(ivec3 p) {
+    uint h = uint(p.x) * 0x8da6b343u ^ uint(p.y) * 0xd8163841u ^ uint(p.z) * 0xcb1ab31fu;
+    h ^= h >> 16;
+    h *= 0x7feb352du;
+    h ^= h >> 15;
+    h *= 0x846ca68bu;
+    h ^= h >> 16;
+    return float(h) / 4294967295.0;
+}
+
+float ribbonValue(vec3 p) {
+    vec3 i = floor(p), f = p - i;
+    f = f * f * (3.0 - 2.0 * f);
+    ivec3 c = ivec3(i);
+    float x00 = mix(ribbonHash(c), ribbonHash(c + ivec3(1, 0, 0)), f.x), x10 = mix(ribbonHash(c + ivec3(0, 1, 0)), ribbonHash(c + ivec3(1, 1, 0)), f.x);
+    float x01 = mix(ribbonHash(c + ivec3(0, 0, 1)), ribbonHash(c + ivec3(1, 0, 1)), f.x), x11 = mix(ribbonHash(c + ivec3(0, 1, 1)), ribbonHash(c + ivec3(1, 1, 1)), f.x);
+    return mix(mix(x00, x10, f.y), mix(x01, x11, f.y), f.z);
+}
+
+float ribbonFbm(vec3 p) {
+    return 0.65 * ribbonValue(p) + 0.35 * ribbonValue(2.0 * p + 17.3);
+}
+
+// standard normal distribution function (Abramowitz–Stegun 7.1.26)
+float ribbonPhi(float x) {
+    float z = abs(x) * 0.70710678, t = 1.0 / (1.0 + 0.3275911 * z);
+    float erf = 1.0 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * exp(-z * z);
+    if (x < 0.0) erf = -erf;
+    return 0.5 * (1.0 + erf);
+}
+
+float ribbonAlpha(vec2 uv, float coarse) {
+    float sparse = ribbonLook.x, t = ribbonLook.y * RIBBON_BOIL + ribbonLook.z * 7.1;
+    float c = uv.x * RIBBON_ACROSS, a1 = uv.y / RIBBON_FINE, a2 = uv.y / RIBBON_COARSE;
+    // two fixed noise lengths cross-faded by the trail's width: the pattern grows with the trail and never slides
+    float n = mix(ribbonFbm(vec3(c, a1, t)), ribbonFbm(vec3(c, a2, t + 31.0)), coarse);
+    float w = mix(ribbonValue(vec3(a1 * 1.3, t, 50.0)), ribbonValue(vec3(a2 * 1.3, t, 81.0)), coarse);
+    float profile = glowAlpha(min(abs(uv.x + RIBBON_WOBBLE * 2.0 * (w - 0.5)), 1.0));
+    float k = RIBBON_CONTRAST + RIBBON_CONTRAST_AGE * sparse, mu = 1.0 - RIBBON_SHIFT * sparse, x = mu / k;
+    float mean = mu * ribbonPhi(x) + k * exp(-0.5 * x * x) * 0.39894228;
+    return profile * max(0.0, mu + k * (n - 0.5) / RIBBON_SIGMA_N) / mean;
+}
+
 // Emission of fragment c (screen values) in linear light × the overexposure gain the screen clipped, no brighter than the white point
 // (BLOOM_WHITE): for particles and fire frames (cover) the colour is multiplied by opacity — the light of the colour by the same share; for cores and
 // torches the colour is the light itself on top
@@ -343,6 +394,9 @@ void main() {
         // has its own (the tint on the fire turned the dust around a ball pink at night)
         sixLit = pow(max(FxSkyTint * sky + fire, vec3(0.0)), vec3(1.0 / 2.2));
         tex = vec4(vec3(a.a), a.a);
+    } else if (abs(nearest - RIBBON_MODE) < 0.004) {
+        // the strip's opacity no more than full: a clump's peak saturates
+        tex = vec4(min(ribbonAlpha(texCoord0, opacity), 1.0 / max(vertexColor.a, 1e-3)));
     } else if (nearest > 0.55) {
         tex = fireFrames(texCoord0, dx, dy, opacity);
     } else if (nearest < -0.5) {

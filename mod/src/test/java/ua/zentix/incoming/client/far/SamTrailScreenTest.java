@@ -26,6 +26,18 @@ import static org.junit.jupiter.api.Assertions.*;
 class SamTrailScreenTest {
     @Test
     void distantSustainerLeavesAPixelTrailAt15Through60Seconds() throws Exception {
+        boolean was = ua.zentix.incoming.client.fx.layer.RibbonNoise.trails;
+        try {
+            for (boolean ribbon : new boolean[]{false, true}) {
+                ua.zentix.incoming.client.fx.layer.RibbonNoise.trails = ribbon;
+                sustainerTrail();
+            }
+        } finally {
+            ua.zentix.incoming.client.fx.layer.RibbonNoise.trails = was;
+        }
+    }
+
+    private void sustainerTrail() throws Exception {
         UUID id = UUID.randomUUID();
         Air before = FarFlightView.air;
         Air air = new Air(new Wind(-0.733, 10.6), Stability.C, 0.5);
@@ -57,8 +69,11 @@ class SamTrailScreenTest {
                 double peak = 0;
                 int visible = 0;
                 for (double a : screen.alpha) { peak = Math.max(peak, a); if (a >= 0.02) visible++; }
-                System.out.printf("SAM pixels %.0f s: peak alpha %.3f, visible pixels %d, quads %d%n", seconds, peak, visible, screen.quads);
+                System.out.printf("SAM pixels %.0f s: peak alpha %.3f, visible pixels %d, quads %d, noisy ribbons %d, billows %d%n", seconds, peak,
+                        visible, screen.quads, screen.ribbons, screen.puffs);
                 assertTrue(peak > 0.04 && visible >= 30, "the marching trail is visible in many pixels on " + seconds + " s");
+                if (ua.zentix.incoming.client.fx.layer.RibbonNoise.trails)
+                    assertTrue(screen.ribbons > 0 && screen.puffs == 0, "technique ribbon: the trail is noisy strips only, no billows");
             }
         } finally {
             FlightTracks.reset();
@@ -110,7 +125,7 @@ class SamTrailScreenTest {
         final FarView view;
         final FxQuads buffer = new FxQuads();
         final FarSprites sprites = new FarSprites();
-        int quads;
+        int quads, ribbons, puffs;
         Screen(FarView view) {
             this.view = view;
             buffer.begin(view.left(), view.up());
@@ -141,6 +156,10 @@ class SamTrailScreenTest {
                     }
                     if (!front) continue;
                     int kind = MemoryUtil.memGetByte(start + 33);
+                    // noisy ribbon (FxQuads.ribbonNoise): look bytes of its first vertex
+                    int look = MemoryUtil.memGetInt(start + 36);
+                    if (kind == FxQuads.RIBBON) ribbons++;
+                    if (kind < 0) puffs++;
                     double mix = MemoryUtil.memGetByte(start + 34) / 127.0;
                     double minX = W, minY = H, maxX = 0, maxY = 0, midU = 0, midV = 0;
                     for (double[] a : v) {
@@ -155,15 +174,20 @@ class SamTrailScreenTest {
                     }
                     if (kind < 0) assertTrue(frame >= 0, "billows frame found on the sheet");
                     FxAtlas.Sprite tile = frame >= 0 ? FxAtlas.puff6(frame, false) : FxAtlas.glow();
+                    // a noisy ribbon's u, v are its own (across −1…1, along m): no atlas tile
+                    double u0 = kind == FxQuads.RIBBON ? 0 : tile.u0(), du = kind == FxQuads.RIBBON ? 1 : tile.u1() - tile.u0();
+                    double v0 = kind == FxQuads.RIBBON ? 0 : tile.v0(), dv = kind == FxQuads.RIBBON ? 1 : tile.v1() - tile.v0();
                     for (int y = Math.max(0, (int) minY); y <= Math.min(H - 1, (int) maxY + 1); y++) {
                         for (int x = Math.max(0, (int) minX); x <= Math.min(W - 1, (int) maxX + 1); x++) {
                             double[] at = interpolate(v[0], v[1], v[2], x + .5, y + .5);
                             if (at == null) at = interpolate(v[0], v[2], v[3], x + .5, y + .5);
                             if (at == null) continue;
-                            double u = (at[0] - tile.u0()) / (tile.u1() - tile.u0());
-                            double vv = (at[1] - tile.v0()) / (tile.v1() - tile.v0());
+                            double u = (at[0] - u0) / du;
+                            double vv = (at[1] - v0) / dv;
                             double tex;
-                            if (frame >= 0) tex = sample(texture(frame), u, vv) * (1 - mix) + sample(texture(Math.min(frame + 1, FxAtlas.PUFF6_FRAMES - 1)), u, vv) * mix;
+                            if (kind == FxQuads.RIBBON) tex = Math.min(ua.zentix.incoming.client.fx.layer.RibbonNoise.alpha(at[0], at[1], mix,
+                                    (look & 255) / 255.0, (look >>> 8 & 0xFFFF) / 20.0, look >>> 24 & 255), 1 / Math.max(at[2], 1e-3));
+                            else if (frame >= 0) tex = sample(texture(frame), u, vv) * (1 - mix) + sample(texture(Math.min(frame + 1, FxAtlas.PUFF6_FRAMES - 1)), u, vv) * mix;
                             else if (kind > 0) {
                                 double r = Math.hypot((u * 2 - 1) * 64 / 63.0, (vv * 2 - 1) * 64 / 63.0);
                                 double edge = Math.clamp((1 - r) / .25, 0, 1);

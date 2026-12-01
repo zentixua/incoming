@@ -262,6 +262,17 @@ public final class SmokeGrid {
                     0.5 * (dustA + dustB) * len, 0, albedoR, albedoG, albedoB, kelvin, rise);
         }
 
+        /**
+         * {@link #tube} piece of a smoke trail drawn as one noisy strip (technique "ribbon", {@code RibbonNoise}): each end's
+         * place along the trail's matter, m, age, s, and sparseness 0…1 ({@code RibbonNoise.sparse}). The grid and sinks without
+         * strips take the tube.
+         */
+        default void strip(double ax, double ay, double az, double sha, double sva, double sootA, double dustA, double bx, double by, double bz,
+                           double shb, double svb, double sootB, double dustB, float albedoR, float albedoG, float albedoB, double kelvin, double rise,
+                           double sigma0, double alongA, double alongB, double ageA, double ageB, double sparseA, double sparseB) {
+            tube(ax, ay, az, sha, sva, sootA, dustA, bx, by, bz, shb, svb, sootB, dustB, albedoR, albedoG, albedoB, kelvin, rise, sigma0);
+        }
+
         /** Gaussian clump at point (zero-length segment). */
         default void blob(double x, double y, double z, double sh, double sv, double soot, double dust, double water,
                           float dustR, float dustG, float dustB, double kelvin, double rise) {

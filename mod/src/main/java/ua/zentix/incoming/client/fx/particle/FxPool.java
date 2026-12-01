@@ -38,17 +38,19 @@ public final class FxPool {
      * New configured particle at (x, y, z), sizes multiplied (spark tail thins toward its end). Full group —
      * no spawn (counted).
      */
-    void spawn(Fx.Spec spec, ClientLevel level, double x, double y, double z, float sizeScale0, float sizeScale1) {
+    @org.jetbrains.annotations.Nullable
+    FxParticle spawn(Fx.Spec spec, ClientLevel level, double x, double y, double z, float sizeScale0, float sizeScale1) {
         int g = spec.budget.ordinal();
         if (live[g] >= spec.budget.limit) {
             refused[g]++;
-            return;
+            return null;
         }
         FxParticle p = parts[count];
         if (p == null) parts[count] = p = new FxParticle();
         p.init(spec, x, y, z, sizeScale0, sizeScale1, random, level);
         count++;
         live[g]++;
+        return p;
     }
 
     /**
@@ -94,6 +96,8 @@ public final class FxPool {
 
     /** World exit, dimension change, scenarios. */
     public void clear() {
+        // chains held by sources must not link to the cleared particles' reused objects
+        for (int i = 0; i < count; i++) parts[i].dead = true;
         level = null;
         count = settled = 0;
         Arrays.fill(live, 0);

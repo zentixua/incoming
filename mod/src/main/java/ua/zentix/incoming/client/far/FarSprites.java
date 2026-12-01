@@ -4,6 +4,7 @@ import net.minecraft.client.renderer.LightTexture;
 import org.joml.Vector3f;
 import ua.zentix.incoming.client.fx.layer.FxAtlas;
 import ua.zentix.incoming.client.fx.layer.FxQuads;
+import ua.zentix.incoming.client.fx.layer.RibbonNoise;
 import ua.zentix.incoming.client.fx.layer.SourceProbes;
 import ua.zentix.incoming.client.render.FarDraw;
 import ua.zentix.incoming.client.render.FarModels;
@@ -590,6 +591,10 @@ public final class FarSprites implements SmokePuffs.Out {
     public boolean ribbon(double ax, double ay, double az, double halfA, float alphaA, int lightA, double bx, double by, double bz, double halfB,
                           float alphaB, int lightB, float r, float g, float b, float[] joint) {
         RibbonShape q = SHAPE;
+        // the pending noisy look applies to this call only
+        double alongA = noise[0];
+        boolean noisy = !Double.isNaN(alongA);
+        noise[0] = Double.NaN;
         FxQuads.Part was = out.part(FxQuads.Part.RIBBONS);
         if (!q.set(far, fx, fy, fz, ax, ay, az, halfA, alphaA, bx, by, bz, halfB, alphaB, joint)) {
             if (q.cap) joint[0] = Float.NaN;
@@ -601,13 +606,16 @@ public final class FarSprites implements SmokePuffs.Out {
         float aa = Math.min(1, q.alphaA), ab = Math.min(1, q.alphaB), cr = Math.min(1, r), cg = Math.min(1, g), cb = Math.min(1, b);
         float soft = (float) Math.max(halfA, halfB), ua = (float) q.ka, ub = (float) q.kb;
         FxAtlas.Sprite s = FxAtlas.glow();
-        float v = s.vMid();
+        // a noisy strip: u across −1…1, v along the matter, m (RibbonNoise); otherwise the halo's middle row
+        float u0 = noisy ? -1 : s.u0(), u1 = noisy ? 1 : s.u1(), va = noisy ? (float) alongA : s.vMid(), vb = noisy ? (float) noise[1] : s.vMid();
         out.glowShape(true);
         out.quad((float) Math.max(q.da, q.db));
-        out.vertex(q.x0 - q.px * q.ha, q.y0 - q.py * q.ha, q.z0 - q.pz * q.ha, s.u0(), v, cr * aa, cg * aa, cb * aa, aa, soft, ua, lightA, 0);
-        out.vertex(q.x0 + q.px * q.ha, q.y0 + q.py * q.ha, q.z0 + q.pz * q.ha, s.u1(), v, cr * aa, cg * aa, cb * aa, aa, soft, ua, lightA, 0);
-        out.vertex(q.x1 + q.nx * q.hb, q.y1 + q.ny * q.hb, q.z1 + q.nz * q.hb, s.u1(), v, cr * ab, cg * ab, cb * ab, ab, soft, ub, lightB, 0);
-        out.vertex(q.x1 - q.nx * q.hb, q.y1 - q.ny * q.hb, q.z1 - q.nz * q.hb, s.u0(), v, cr * ab, cg * ab, cb * ab, ab, soft, ub, lightB, 0);
+        if (noisy) out.ribbonNoise((float) RibbonNoise.scale(noise[6]), (float) noise[4], noise[2], (int) noise[8]);
+        out.vertex(q.x0 - q.px * q.ha, q.y0 - q.py * q.ha, q.z0 - q.pz * q.ha, u0, va, cr * aa, cg * aa, cb * aa, aa, soft, ua, lightA, 0);
+        out.vertex(q.x0 + q.px * q.ha, q.y0 + q.py * q.ha, q.z0 + q.pz * q.ha, u1, va, cr * aa, cg * aa, cb * aa, aa, soft, ua, lightA, 0);
+        if (noisy) out.ribbonNoise((float) RibbonNoise.scale(noise[7]), (float) noise[5], noise[3], (int) noise[8]);
+        out.vertex(q.x1 + q.nx * q.hb, q.y1 + q.ny * q.hb, q.z1 + q.nz * q.hb, u1, vb, cr * ab, cg * ab, cb * ab, ab, soft, ub, lightB, 0);
+        out.vertex(q.x1 - q.nx * q.hb, q.y1 - q.ny * q.hb, q.z1 - q.nz * q.hb, u0, vb, cr * ab, cg * ab, cb * ab, ab, soft, ub, lightB, 0);
         out.glowShape(false);
         out.part(was);
         counts[3]++;
@@ -618,6 +626,15 @@ public final class FarSprites implements SmokePuffs.Out {
     }
 
     private static final RibbonShape SHAPE = new RibbonShape();
+    /** The next ribbon's noisy look ({@link #ribbonNoise}: along, ticks, sparse, width of each end, seed); NaN at 0 — none. */
+    private final double[] noise = {Double.NaN, 0, 0, 0, 0, 0, 0, 0, 0};
+
+    @Override
+    public void ribbonNoise(double alongA, double alongB, double ticksA, double ticksB, float sparseA, float sparseB, double widthA, double widthB,
+                            int seed) {
+        SmokePuffs.setNoise(noise, alongA, alongB, ticksA, ticksB, sparseA, sparseB, widthA, widthB, seed);
+    }
+
 
     /** The "eye in the tube" veil and the tube's end as a disc ({@link RibbonShape}), if any. */
     private void emitVeilAndCap(RibbonShape q, float r, float g, float b, int lightA) {

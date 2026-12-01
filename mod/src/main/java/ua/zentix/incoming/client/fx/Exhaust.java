@@ -353,8 +353,10 @@ public final class Exhaust {
             Burning b = BURNING.get(e);
             if (b == null) {
                 Puffs puffs = new Puffs(FarBlasts.air(level, p), 0.2f, 0.19f, 0.18f, e.getUUID().getLeastSignificantBits());
-                // flipbook technique: the burning piece's smoke is one tube through its puffs (Puffs.chain)
-                if (ua.zentix.incoming.client.far.FlipbookClouds.on()) puffs.chain();
+                // technique "ribbon": the burning piece's smoke is one noisy strip through its puffs (Puffs.ribbon); flipbook: one
+                // tube (Puffs.chain)
+                if (ua.zentix.incoming.client.fx.layer.RibbonNoise.trails) puffs.ribbon();
+                else if (ua.zentix.incoming.client.far.FlipbookClouds.on()) puffs.chain();
                 b = new Burning(puffs, now);
                 BURNING.put(e, b);
                 SmokeGrid.add(b.smoke);
@@ -368,10 +370,12 @@ public final class Exhaust {
                         FirePlume.SOOT_PER_JOULE * watts, 0, 0, Double.NaN);
                 b.fed = now;
             }
-        } else if (moving && e.blockState().is(BlockTags.MINEABLE_WITH_SHOVEL) && ua.zentix.incoming.client.far.FlipbookClouds.on()) {
+        } else if (moving && e.blockState().is(BlockTags.MINEABLE_WITH_SHOVEL) && !ua.zentix.incoming.client.fx.layer.RibbonNoise.trails
+                && ua.zentix.incoming.client.far.FlipbookClouds.on()) {
             laid(level, e, p, DUST_TRAIL);
         } else if (moving && e.blockState().is(BlockTags.MINEABLE_WITH_SHOVEL)) {
-            segment(level, from, p, Fx.smoke().size(0.2f, 0.8f).life(40).color(0x8A8278, 0xA8A098).alpha(0.35f).fadeFrom(0.3f).budget(FxBudget.DEBRIS), 1.2, r);
+            segment(level, from, p, Fx.smoke().size(0.2f, 0.8f).life(40).color(0x8A8278, 0xA8A098).alpha(0.35f).fadeFrom(0.3f).budget(FxBudget.DEBRIS).ribbon(),
+                    1.2, r, DEBRIS_CHAIN.computeIfAbsent(e, k -> new Fx.Chain()));
         }
     }
 
@@ -394,12 +398,12 @@ public final class Exhaust {
             if (l != null) l.smoke.close();
             return;
         }
-        if (ua.zentix.incoming.client.far.FlipbookClouds.on()) {
+        if (!ua.zentix.incoming.client.fx.layer.RibbonNoise.trails && ua.zentix.incoming.client.far.FlipbookClouds.on()) {
             laid(level, e, p, SPENT_TRAIL);
             return;
         }
-        segment(level, from, p, Fx.smoke().size(0.3f, 1.2f).life(50).color(0x9A948C, 0xB4AEA6).alpha(0.55f).fadeFrom(0.3f).budget(FxBudget.DEBRIS), 1.0,
-                level.random);
+        segment(level, from, p, Fx.smoke().size(0.3f, 1.2f).life(50).color(0x9A948C, 0xB4AEA6).alpha(0.55f).fadeFrom(0.3f).budget(FxBudget.DEBRIS).ribbon(), 1.0,
+                level.random, SPENT_CHAIN.computeIfAbsent(e, k -> new Fx.Chain()));
     }
 
     /** Flipbook technique: one laid smoke trail per piece ({@link DebrisSmoke}), a point a tick, instead of particles along the path. */
@@ -429,15 +433,26 @@ public final class Exhaust {
 
     // ---------------------------------------------------------------- shared
 
-    /** Billows along the segment from the previous nozzle position to the current one every {@code step} blocks (with random offset). */
-    private static Vec3 segment(ClientLevel level, @Nullable Vec3 from, Vec3 to, Fx.Spec puff, double step, RandomSource r) {
-        if (from == null || from.distanceToSqr(to) > 80 * 80) from = to;
+    /** Dust and smoke trail chains of soil clods and spent boosters (technique "ribbon": {@link Fx.Spec#ribbon}). */
+    private static final Map<DebrisEntity, Fx.Chain> DEBRIS_CHAIN = new WeakHashMap<>();
+    private static final Map<SpentBoosterEntity, Fx.Chain> SPENT_CHAIN = new WeakHashMap<>();
+
+    /**
+     * Billows along the segment from the previous nozzle position to the current one every {@code step} blocks (with random offset),
+     * the next nodes of {@code chain} (a {@link Fx.Spec#ribbon} trail).
+     */
+    private static Vec3 segment(ClientLevel level, @Nullable Vec3 from, Vec3 to, Fx.Spec puff, double step, RandomSource r, Fx.Chain chain) {
+        if (from == null || from.distanceToSqr(to) > 80 * 80) {
+            from = to;
+            // the source left tracking and came back elsewhere: a new trail
+            chain.cut();
+        }
         double len = from.distanceTo(to);
         // do not thin the trail even at distance: gaps are more noticeable than extra billows
         int n = Math.max(1, (int) Math.round(len / step));
         for (int i = 0; i < n; i++) {
             double k = (i + r.nextDouble()) / n;
-            puff.spawn(level, Mth.lerp(k, from.x, to.x), Mth.lerp(k, from.y, to.y), Mth.lerp(k, from.z, to.z));
+            puff.spawn(level, Mth.lerp(k, from.x, to.x), Mth.lerp(k, from.y, to.y), Mth.lerp(k, from.z, to.z), chain);
         }
         return to;
     }

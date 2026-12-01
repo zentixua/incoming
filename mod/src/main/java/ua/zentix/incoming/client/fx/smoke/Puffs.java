@@ -36,7 +36,19 @@ public final class Puffs implements SmokeGrid.Source {
     };
 
     private record Puff(double x, double y, double z, double born, double until, Thermal thermal, double soot, double dust,
-                        double life) {}
+                        double life, double along) {}
+
+    /**
+     * Place along a chain per second between puffs, m, besides their distance at birth: the noise coordinate of a source that
+     * stands still (burning debris on the ground puffs at one place; presentation, est.: gas leaves a flame tip at ~2 m/s).
+     */
+    static final double CHAIN_FLOW = 2;
+    /** Shares of a puff's life where its strip starts to break up and where it is half-empty clumps ({@code RibbonNoise.sparse}, est.). */
+    static final double SPARSE_FROM = 0.2, SPARSE_TO = 0.8;
+    /** Technique "ribbon": the chain's pieces are noisy strips ({@link #ribbon}). */
+    private boolean ribbon;
+    /** The newest puff's place along the chain, m, and its birth place and time. */
+    private double lastAlong, lastX = Double.NaN, lastY, lastZ, lastBorn;
 
     private final CloudModel.Air air;
     private final float dustR, dustG, dustB;
@@ -81,6 +93,16 @@ public final class Puffs implements SmokeGrid.Source {
         this.closeWhenQuiet = closeWhenQuiet;
     }
 
+    /**
+     * Technique "ribbon": the {@link #chain} drawn as noisy strips ({@link SmokeGrid.Sink#strip}), each end with its puff's place
+     * along the chain, age and sparseness.
+     */
+    public Puffs ribbon() {
+        chain = true;
+        ribbon = true;
+        return this;
+    }
+
     /** Thermal from buoyancy of {@code heat}, J, with initial {@code kelvin} temperature and radius at least {@code r0}. */
     static Thermal thermal(CloudModel.Air air, double heat, double kelvin, double r0) {
         long kb = Math.round(Math.log(Math.max(heat, 1)) / Math.log(BIN)), kr = Math.round(Math.log(Math.max(r0, 0.05)) / Math.log(BIN));
@@ -104,7 +126,14 @@ public final class Puffs implements SmokeGrid.Source {
         double dust = aerosol * k / SmokeGrid.dustK(dustR, dustG, dustB);
         double life = life(th, soot, dust);
         if (life <= 0) return;
-        puffs.add(new Puff(x, y, z, seconds, until, th, soot, dust, life));
+        double along = Double.isNaN(lastX) ? 0
+                : lastAlong + Math.sqrt((x - lastX) * (x - lastX) + (y - lastY) * (y - lastY) + (z - lastZ) * (z - lastZ)) + CHAIN_FLOW * Math.max(0, seconds - lastBorn);
+        lastAlong = along;
+        lastX = x;
+        lastY = y;
+        lastZ = z;
+        lastBorn = seconds;
+        puffs.add(new Puff(x, y, z, seconds, until, th, soot, dust, life, along));
     }
 
     /** Puff visible duration, s: while centre-crossing optical depth exceeds threshold ({@link CloudModel#SEEN}). */
@@ -209,14 +238,31 @@ public final class Puffs implements SmokeGrid.Source {
             out.slot(i);
             if (next) {
                 int q = o + 7;
-                out.tube(at[o], at[o + 1], at[o + 2], at[o + 3], at[o + 3], at[o + 4] / at[o + 6], at[o + 5] / at[o + 6], at[q], at[q + 1], at[q + 2],
-                        at[q + 3], at[q + 3], at[q + 4] / at[q + 6], at[q + 5] / at[q + 6], dustR, dustG, dustB, CloudModel.T_AIR, 0, at[o + 3]);
+                if (ribbon) {
+                    Puff p = puffs.get(i), r = puffs.get(i + 1);
+                    out.strip(at[o], at[o + 1], at[o + 2], at[o + 3], at[o + 3], at[o + 4] / at[o + 6], at[o + 5] / at[o + 6], at[q], at[q + 1], at[q + 2],
+                            at[q + 3], at[q + 3], at[q + 4] / at[q + 6], at[q + 5] / at[q + 6], dustR, dustG, dustB, CloudModel.T_AIR, 0, at[o + 3],
+                            p.along, r.along, now - p.born, now - r.born, sparse(p, now), sparse(r, now));
+                } else
+                    out.tube(at[o], at[o + 1], at[o + 2], at[o + 3], at[o + 3], at[o + 4] / at[o + 6], at[o + 5] / at[o + 6], at[q], at[q + 1], at[q + 2],
+                            at[q + 3], at[q + 3], at[q + 4] / at[q + 6], at[q + 5] / at[q + 6], dustR, dustG, dustB, CloudModel.T_AIR, 0, at[o + 3]);
             } else if (!prev) {
                 double sg = at[o + 3], len = 2 * sg;
-                out.tube(at[o], at[o + 1] - sg, at[o + 2], sg, sg, at[o + 4] / len, at[o + 5] / len, at[o], at[o + 1] + sg, at[o + 2], sg, sg,
-                        at[o + 4] / len, at[o + 5] / len, dustR, dustG, dustB, CloudModel.T_AIR, 0, sg);
+                if (ribbon) {
+                    Puff p = puffs.get(i);
+                    out.strip(at[o], at[o + 1] - sg, at[o + 2], sg, sg, at[o + 4] / len, at[o + 5] / len, at[o], at[o + 1] + sg, at[o + 2], sg, sg,
+                            at[o + 4] / len, at[o + 5] / len, dustR, dustG, dustB, CloudModel.T_AIR, 0, sg, p.along - sg, p.along + sg, now - p.born,
+                            now - p.born, sparse(p, now), sparse(p, now));
+                } else
+                    out.tube(at[o], at[o + 1] - sg, at[o + 2], sg, sg, at[o + 4] / len, at[o + 5] / len, at[o], at[o + 1] + sg, at[o + 2], sg, sg,
+                            at[o + 4] / len, at[o + 5] / len, dustR, dustG, dustB, CloudModel.T_AIR, 0, sg);
             }
         }
+    }
+
+    /** How far a puff's strip has broken up ({@code RibbonNoise.sparse}). */
+    private static double sparse(Puff p, double now) {
+        return ua.zentix.incoming.client.fx.layer.RibbonNoise.sparse(Math.max(0, now - p.born) / p.life, SPARSE_FROM, SPARSE_TO);
     }
 
     private double gap(int i, int j) {

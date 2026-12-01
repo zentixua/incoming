@@ -73,4 +73,71 @@ class PuffsTest {
         Thermal a = Puffs.thermal(CloudModel.Air.STANDARD, 1.0e5, 800, 0.5), b = Puffs.thermal(CloudModel.Air.STANDARD, 1.1e5, 810, 0.52);
         assertSame(a, b);
     }
+
+    /**
+     * Technique "ribbon": a flying burning fragment's puffs (as {@code Exhaust.debris}: one per 0.1 s at 10 m/s) are drawn as one
+     * noisy strip through them in birth order ({@link Puffs#ribbon}, the {@link Puffs#chain} pieces): every piece a strip, none
+     * across a tracking gap, the matter the puffs' (each over its share of the chain), the noise place along it only growing.
+     */
+    @Test
+    void ribbonLaysOneStripThroughTheFragmentsPuffs() {
+        Puffs p = new Puffs(CloudModel.Air.STANDARD, 0.2f, 0.19f, 0.18f, 4).ribbon();
+        double watts = FirePlume.BLOCK_WATTS * 0.1, soot = FirePlume.SOOT_PER_JOULE * watts;
+        for (int i = 0; i < 10; i++) p.add(i, 10, 0, 0.1 * i, FirePlume.CONVECTIVE * watts, 800, 0.5, soot, 0, 0, Double.NaN);
+        // the fragment comes back into tracking 30 m away
+        for (int i = 0; i < 3; i++) p.add(40 + i, 10, 0, 1.0 + 0.1 * i, FirePlume.CONVECTIVE * watts, 800, 0.5, soot, 0, 0, Double.NaN);
+        List<double[]> pieces = new ArrayList<>();
+        p.emit(1.25, new SmokeGrid.Sink() {
+            @Override
+            public void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double soot, double dust,
+                                double water, float dustR, float dustG, float dustB, double kelvin, double rise) {
+                throw new AssertionError("a ribbon chain draws no clumps");
+            }
+
+            @Override
+            public void tube(double ax, double ay, double az, double sha, double sva, double sootA, double dustA, double bx, double by, double bz,
+                             double shb, double svb, double sootB, double dustB, float albedoR, float albedoG, float albedoB, double kelvin, double rise,
+                             double sigma0) {
+                throw new AssertionError("a ribbon chain draws strips, not plain tubes");
+            }
+
+            @Override
+            public void strip(double ax, double ay, double az, double sha, double sva, double sootA, double dustA, double bx, double by, double bz,
+                              double shb, double svb, double sootB, double dustB, float albedoR, float albedoG, float albedoB, double kelvin, double rise,
+                              double sigma0, double alongA, double alongB, double ageA, double ageB, double sparseA, double sparseB) {
+                double len = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay) + (bz - az) * (bz - az));
+                pieces.add(new double[]{len, sootA, sootB, alongA, alongB, ageA, ageB, sparseA, sparseB});
+            }
+        });
+        assertEquals(9 + 2, pieces.size(), "two strips: 9 and 2 pieces, none across the gap");
+        for (int i = 0; i < 9; i++) {
+            double[] q = pieces.get(i);
+            assertTrue(q[4] > q[3], "the place along the strip grows from old to new");
+            assertTrue(q[5] > q[6], "the older end is older");
+            assertTrue(q[7] >= q[8] && q[7] >= 0 && q[7] <= 1, "sparseness by age");
+        }
+        // the same puffs as a flipbook chain: the same pieces with the same matter, only drawn otherwise
+        Puffs tubes = new Puffs(CloudModel.Air.STANDARD, 0.2f, 0.19f, 0.18f, 4).chain();
+        for (int i = 0; i < 10; i++) tubes.add(i, 10, 0, 0.1 * i, FirePlume.CONVECTIVE * watts, 800, 0.5, soot, 0, 0, Double.NaN);
+        for (int i = 0; i < 3; i++) tubes.add(40 + i, 10, 0, 1.0 + 0.1 * i, FirePlume.CONVECTIVE * watts, 800, 0.5, soot, 0, 0, Double.NaN);
+        List<double[]> plain = new ArrayList<>();
+        tubes.emit(1.25, new SmokeGrid.Sink() {
+            @Override
+            public void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double soot, double dust,
+                                double water, float dustR, float dustG, float dustB, double kelvin, double rise) {
+                throw new AssertionError();
+            }
+
+            @Override
+            public void tube(double ax, double ay, double az, double sha, double sva, double sootA, double dustA, double bx, double by, double bz,
+                             double shb, double svb, double sootB, double dustB, float albedoR, float albedoG, float albedoB, double kelvin, double rise,
+                             double sigma0) {
+                double len = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay) + (bz - az) * (bz - az));
+                plain.add(new double[]{len, sootA, sootB});
+            }
+        });
+        assertEquals(plain.size(), pieces.size());
+        for (int i = 0; i < plain.size(); i++)
+            for (int k = 0; k < 3; k++) assertEquals(plain.get(i)[k], pieces.get(i)[k], 1e-12, "piece " + i + " field " + k);
+    }
 }

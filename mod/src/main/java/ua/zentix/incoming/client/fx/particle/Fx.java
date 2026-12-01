@@ -156,6 +156,8 @@ public final class Fx {
         float streak;
         Spec trail;
         float trailStep = 0.8f, trailUntil = 0.7f;
+        /** Smoke-trail node ({@link #ribbon}): drawn as a strip piece from the previous node of its chain. */
+        boolean ribbon;
         FxBudget budget;
 
         Spec(Kind kind) {
@@ -388,12 +390,47 @@ public final class Fx {
             return this;
         }
 
+        /**
+         * Technique "ribbon" ({@code RibbonNoise.trails}): these billows are the nodes of a smoke trail drawn as one noisy strip
+         * through them ({@link FxParticle}: each node draws the piece from the node before it in its {@link Chain}), with the
+         * billow's own laws (size, opacity, colour, life, drift); otherwise billows as before.
+         */
+        public Spec ribbon() {
+            ribbon = ua.zentix.incoming.client.fx.layer.RibbonNoise.trails;
+            return this;
+        }
+
         public void spawn(Level level, double x, double y, double z) {
             if (level instanceof ClientLevel cl) FxPool.INSTANCE.spawn(this, cl, x, y, z, 1, 1);
         }
 
+        /** {@link #spawn} as the next node of {@code chain} (a {@link #ribbon} trail; other specs ignore the chain). */
+        public void spawn(Level level, double x, double y, double z, Chain chain) {
+            if (!(level instanceof ClientLevel cl)) return;
+            FxParticle p = FxPool.INSTANCE.spawn(this, cl, x, y, z, 1, 1);
+            if (p != null && ribbon) chain.append(p);
+        }
+
         public void spawn(Level level, Vec3 p) {
             spawn(level, p.x, p.y, p.z);
+        }
+    }
+
+    /** The newest node of one smoke trail drawn as a strip ({@link Spec#ribbon}): a source's chain of billows. */
+    public static final class Chain {
+        FxParticle node;
+        int serial;
+
+        /** The next node starts a new chain. */
+        public void cut() {
+            node = null;
+        }
+
+        /** {@code p} follows the chain's newest live node, and becomes it. */
+        void append(FxParticle p) {
+            p.link(FxParticle.live(node, serial) ? node : null);
+            node = p;
+            serial = p.serial;
         }
     }
 }

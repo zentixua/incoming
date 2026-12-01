@@ -113,6 +113,7 @@ public final class FxQuads {
         this.up = up;
         n = 0;
         nearest = opacity = emit = sixSun = sixBlur = 0;
+        ribbonLook = -1;
         veiling = false;
         probe = 0;
         part = Part.OTHER;
@@ -253,7 +254,29 @@ public final class FxQuads {
     public void glowShape(boolean on) {
         nearest = (byte) (on ? 64 : 0);
         opacity = 0;
+        ribbonLook = -1;
     }
+
+    /** Texture mode byte of a noisy smoke ribbon ({@link #ribbonNoise}; {@code fx.fsh} {@code RIBBON_MODE}). */
+    public static final byte RIBBON = 40;
+
+    /**
+     * The next vertices are a noisy smoke ribbon ({@link RibbonNoise}): atlas u is the place across the strip, −1…1 over
+     * its whole half-width (the analytic halo profile across, as {@link #glowShape}), v the place along the trail's matter,
+     * m; {@code scale} — the share of the coarse noise scale (the trail's width, {@link RibbonNoise#scale}), {@code sparse}
+     * — how far the strip has broken up with age, 0…1 ({@link RibbonNoise#sparse}), {@code ticks} — the matter's age, ticks
+     * (the noise evolves on it; up to 65535), {@code seed} — the trail's own noise offset, 0…255. Per vertex: an end's values.
+     * {@link #glowShape}{@code (false)} ends it.
+     */
+    public void ribbonNoise(float scale, float sparse, double ticks, int seed) {
+        nearest = RIBBON;
+        opacity = (byte) Math.round(Mth.clamp(scale, 0, 1) * 127);
+        int t = (int) Math.round(Mth.clamp(ticks, 0, 65535));
+        ribbonLook = Math.round(Mth.clamp(sparse, 0, 1) * 255) | (t & 0xFFFF) << 8 | (seed & 255) << 24;
+    }
+
+    /** Look bytes of a noisy ribbon's next vertices ({@link #ribbonNoise}): x sparse, y–z age ticks, w seed. */
+    private int ribbonLook = -1;
 
     /**
      * Opacity of the next vertices of a particle without a texture (sparks and flashes too, although they only glow):
@@ -351,7 +374,7 @@ public final class FxQuads {
         MemoryUtil.memPutByte(p + 33, nearest);
         MemoryUtil.memPutByte(p + 34, opacity);
         MemoryUtil.memPutByte(p + 35, emit != 0 ? emit : sixSun);
-        MemoryUtil.memPutInt(p + 36, sixBlur & 255);
+        MemoryUtil.memPutInt(p + 36, nearest == RIBBON ? ribbonLook : sixBlur & 255);
         if (emit != 0) {
             glows = true;
             emits[n - 1] = true;
