@@ -60,6 +60,7 @@ in vec3 sixUpDir;
 // share of the direct light that reaches the puff (fx.vsh)
 in float sixSun;
 in float sixBlur;
+in vec3 cardEnv;
 in vec3 sixBallDir;
 in vec3 worldPos;
 // glow (FxBloom): how many times brighter than shown the light is; 0 — does not glow
@@ -107,6 +108,42 @@ float sixLight(vec3 a, vec3 b, vec3 l) {
 // brightly as the sky lights its top
 float skyDome(float sum, float tilt) {
     return (sum + (1.0 - PALL_LAND) / (1.0 + PALL_LAND) * tilt) / 6.0;
+}
+
+// Soft flipbook cards and strips (FxQuads.ENV_*, far/FlipbookClouds, far/FlipbookTubes): the frame's opacity times a smooth
+// function of the fragment's place on its quad, zero at the quad's edge, so a card never shows its edge, a cut frame or
+// a squashed silhouette as a straight line. A ground layer's matter is a Gaussian whose card edge lies at
+// FlipbookClouds.EDGE_SIGMAS (2.2) σ: across it, and up from the ground, its column density is that Gaussian
+// (LAYER_SIGMA = 1/2.2 of the card's half-size); from above, the same radially, and a lying card fades where the eye sees it
+// grazing (GRAZE_FROM, GRAZE_FULL: sines of the ray's angle to its plane, est.; there the side card shows the layer). A strip (a smoke
+// tube's section) only loses what lies beyond its visible edge (STRIP_EDGE: no quad edge shows); a water column thins out over
+// its sides and top and meets the water softly (presentation, est.: jets end in spray, not a cut).
+const float LAYER_SIGMA = 0.4545;
+const float STRIP_EDGE = 0.8;
+const float COLUMN_SIDE = 0.3;
+const float COLUMN_TOP = 0.2;
+const float COLUMN_FOOT = 0.1;
+const float GRAZE_FROM = 0.03;
+const float GRAZE_FULL = 0.09;
+
+float layerProfile(float x) {
+    return exp(-x * x / (2.0 * LAYER_SIGMA * LAYER_SIGMA)) * (1.0 - smoothstep(0.7, 1.0, x));
+}
+
+// (s, t): the fragment's place on its quad, kind: the envelope (cardEnv); graze: the sine of the ray's angle to the quad's plane
+// where it lies (a lying card's)
+float cardEnvelope(float s, float t, float kind, float graze) {
+    if (kind < 0.5) return 1.0;
+    if (kind < 1.5) return 1.0 - smoothstep(STRIP_EDGE, 1.0, abs(s));
+    if (kind < 2.5) return (1.0 - smoothstep(COLUMN_SIDE, 1.0, abs(s))) * (1.0 - smoothstep(COLUMN_TOP, 1.0, t))
+            * smoothstep(-1.0, COLUMN_FOOT * 2.0 - 1.0, t);
+    if (kind < 3.5) return layerProfile(abs(s)) * layerProfile(0.5 * (t + 1.0));
+    return layerProfile(sqrt(s * s + t * t)) * smoothstep(GRAZE_FROM, GRAZE_FULL, graze);
+}
+
+// cardEnvelope of this fragment (its place, kind and ray)
+float fragmentEnvelope() {
+    return cardEnvelope(cardEnv.x, cardEnv.y, cardEnv.z, abs(worldPos.y) / max(length(worldPos), 1e-6));
 }
 
 // Downscaled copies of the sheet (FxAtlas.MIPS)
@@ -308,7 +345,7 @@ void main() {
         soft = nearest < 0.95 ? 1.0 : 0.0;
         tex = particle(texCoord0, dx, dy, soft, lod);
     } else if (six && FxGlowPass.x > 0.5) {
-        tex = vec4(sixAlpha(texCoord0, dx, dy, opacity));
+        tex = vec4(sixAlpha(texCoord0, dx, dy, opacity) * fragmentEnvelope());
     } else if (six) {
         vec4 a;
         vec3 b;
@@ -342,7 +379,7 @@ void main() {
         // sky tint (at night — the lilac light of the moon) — only for sky light: the vertex colour carries its brightness, and the puff's fire
         // has its own (the tint on the fire turned the dust around a ball pink at night)
         sixLit = pow(max(FxSkyTint * sky + fire, vec3(0.0)), vec3(1.0 / 2.2));
-        tex = vec4(vec3(a.a), a.a);
+        tex = vec4(vec3(a.a), a.a) * fragmentEnvelope();
     } else if (nearest > 0.55) {
         tex = fireFrames(texCoord0, dx, dy, opacity);
     } else if (nearest < -0.5) {

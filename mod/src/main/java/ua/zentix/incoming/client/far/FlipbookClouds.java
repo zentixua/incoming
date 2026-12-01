@@ -2,6 +2,7 @@ package ua.zentix.incoming.client.far;
 
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.client.fx.layer.FxAtlas;
+import ua.zentix.incoming.client.fx.layer.FxQuads;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
 
@@ -19,8 +20,8 @@ import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
  * SmokePuffs#shade}). Mode by {@code -Dincoming.smoke.flipbook} or {@code INCOMING_FLIPBOOK}: {@code real} (128-pixel frames
  * blended along motion vectors), {@code pixel} (32 texels, binary opacity, frames step), {@code off} (the puffs); this branch defaults to {@code real}.
  * <p>
- * Limits of the prototype: no eye-in-cloud veil, no budget (two quads per cloud), no merge of neighbouring clouds, the
- * column is one camera-facing card (from high above it shows the side view).
+ * Limits of the prototype: no eye-in-cloud veil, no merge of neighbouring clouds, the column is one camera-facing card (from
+ * high above it shows the side view). Its cards share the frame's flipbook budget ({@link FlipbookTubes#flush}).
  */
 public final class FlipbookClouds {
     public enum Mode { OFF, REAL, PIXEL }
@@ -258,7 +259,9 @@ public final class FlipbookClouds {
             double frame = FxAtlas.plumeFrameByAspect(height / (2 * half));
             int f0 = (int) frame;
             float mix = MODE == Mode.PIXEL ? 0 : (float) (frame - f0);
-            float[] box = FxAtlas.plumeBox(f0);
+            // the matter box of the frames as shown (f0 blended into f0 + 1): the box of f0 alone resized the card by up to a tenth
+            // on the frame the shown frame stepped
+            float[] box = box(f0, mix);
             double quadW = 2 * half / Math.max(box[1] - box[0], 0.05), quadH = height / Math.max(box[3] - box[2], 0.05);
             // the frame's ground (tile bottom below the matter's bottom by 1 − box bottom) at the base
             double bottom = base - (1 - box[3]) * quadH, cy = bottom + quadH / 2;
@@ -266,36 +269,50 @@ public final class FlipbookClouds {
             // silhouette's area; the frame's own mean opacity is FxAtlas.plumeSolid)
             double area = Math.max(2 * half * height * 0.7, 1e-3);
             double tau = p.cover / area;
-            draw(seed, cx, cy, cz, quadW / 2, quadH / 2, FxAtlas.plume(f0, (seed >>> 7 & 1) == 1), mix, tau, FxAtlas.plumeSolid(f0), p, false);
+            draw(seed, cx, cy, cz, quadW / 2, quadH / 2, FxAtlas.plume(f0, (seed >>> 7 & 1) == 1), mix, tau, solid(f0, mix), p, false);
         }
 
         private void drawGround(long seed) {
             Part p = ground;
             if (p.w <= 0) return;
-            double cx = p.x / p.w, cz = p.z / p.w;
             double half = EDGE_SIGMAS * p.sigmaH(), height = Math.max(p.y / p.w + EDGE_SIGMAS * p.sigmaV() - base, 0.5);
-            if (half <= 0) return;
-            // the simulated cloud's young wide dome (plume frames 0–3), squashed to the dust layer's height: the ground ring and dust
-            // bank seen from the side (the ejecta frames, shot from above, read as hair on an upright card)
+            if (!(half > 0)) return;
+            // side view: optical depth through the layer's height band; from above, through its thickness over the disc
+            double tauSide = groundTau(p.cover / Math.max(2 * half * height * 0.7, 1e-3));
+            double tauTop = groundTau(p.w / Math.max(Math.PI * half * half * 0.7, 1e-3));
+            layer(seed, p, p.x / p.w, p.z / p.w, base, half, height, tauSide, tauTop, (seed >>> 9 & 1) == 1, true, 1);
+        }
+
+        /**
+         * A low wide layer standing on the ground (the ground dust, a water strike's mist) from {@code bottom}, {@code half} of
+         * its visible half-width and {@code height} of its visible top over its bottom: as seen from the side, the dense foot of
+         * the simulation's young dome (the lower {@link #LAYER_BAND} of its matter, without the dome's own top silhouette, which
+         * squashed to the layer's height read as a flat disc with a crisp straight top edge), its opacity shaped by the layer's
+         * Gaussian across and up from the ground ({@code FxQuads.ENV_LAYER}: zero at the card's edge, the visible edge {@link
+         * #EDGE_SIGMAS} σ out); from above ({@code lying}, in the share the eye sees it from above), a lying card of the ejecta
+         * frames shot from above, its opacity a radial Gaussian ({@code FxQuads.ENV_DISC}).
+         */
+        private void layer(long seed, Part p, double cx, double cz, double bottom, double half, double height, double tauSide, double tauTop,
+                           boolean mirror, boolean lying, double share) {
+            // the simulated cloud's young wide dome (plume frames 0–3) by the layer's age
             double frame = Math.min(age / 20 * 3, 3);
             int f0 = (int) frame;
             float mix = MODE == Mode.PIXEL ? 0 : (float) (frame - f0);
-            // side view: optical depth through the layer's height band; from above, through its thickness over the disc
-            double tauSide = groundTau(p.cover / Math.max(2 * half * height * 0.7, 1e-3));
             Vec3 cam = view.camera();
-            double dy = base + height / 2 - cam.y, dx = cx - cam.x, dz = cz - cam.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            double lying = SmokePuffs.lyingShare(half / 2.2, height / 2.2, dy, d);
-            FxAtlas.Sprite sprite = FxAtlas.plume(f0, (seed >>> 9 & 1) == 1);
-            if (lying < 1)
-                draw(seed + 1, cx, base + height * 0.5, cz, half, height * 0.5 / 0.7, sprite, mix, tauSide, 0.8, p, false, 1 - lying);
-            if (lying > 0) {
-                double tauTop = groundTau(p.w / Math.max(Math.PI * half * half * 0.7, 1e-3));
-                // from above: the ejecta frames are shot from above (a round dust dome)
+            double dy = bottom + height / 2 - cam.y, dx = cx - cam.x, dz = cz - cam.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            double above = lying ? SmokePuffs.lyingShare(half / EDGE_SIGMAS, height / EDGE_SIGMAS, dy, d) : 0;
+            if (above < 1) {
+                float[] box = box(f0, mix);
+                float v1 = box[3], v0 = box[3] - LAYER_BAND * (box[3] - box[2]);
+                draw(seed + 1, cx, bottom + height / 2, cz, half, height / 2, FxAtlas.plume(f0, mirror), v0, v1, FxQuads.ENV_LAYER, mix, tauSide,
+                        solid(f0, mix), p, (1 - above) * share);
+            }
+            if (above > 0) {
                 // its frame by age, blended along the motion vectors (a step every 4 s would pop the whole layer)
                 double top = Math.min(age / 4, FxAtlas.PUFF6_FRAMES - 1.001);
                 int t0 = (int) top;
-                drawFlat(seed + 2, cx, base + height * 0.3, cz, half, FxAtlas.club(SmokeGrid.Look.EJECTA, t0, (seed >>> 9 & 1) == 1),
-                        MODE == Mode.PIXEL ? 0 : (float) (top - t0), tauTop, p, lying);
+                drawFlat(seed + 2, cx, bottom + height * 0.3, cz, half, FxAtlas.club(SmokeGrid.Look.EJECTA, t0, mirror),
+                        MODE == Mode.PIXEL ? 0 : (float) (top - t0), tauTop, p, above * share);
             }
         }
 
@@ -313,28 +330,31 @@ public final class FlipbookClouds {
             double frame = Math.min(FxAtlas.plumeFrameByAspect(height / (2 * half)), 6);
             int f0 = (int) frame;
             float mix = MODE == Mode.PIXEL ? 0 : (float) (frame - f0);
-            float[] box = FxAtlas.plumeBox(f0);
+            float[] box = box(f0, mix);
             double quadW = 2 * half / Math.max(box[1] - box[0], 0.05), quadH = height / Math.max(box[3] - box[2], 0.05);
             double bottom = base - (1 - box[3]) * quadH;
             double tau = p.cover / Math.max(2 * half * height * 0.7, 1e-3);
             draw(seed + 5, p.x / p.w, bottom + quadH / 2, p.z / p.w, quadW / 2, quadH / 2, FxAtlas.plume(f0, (seed >>> 10 & 1) == 1), mix, tau,
-                    FxAtlas.plumeSolid(f0), p, false);
+                    solid(f0, mix), p, false);
         }
 
         /**
          * A water strike's water ({@code WaterBlast}: jets, crown, then the mist they leave): while the matter stands taller than wide
          * it is the spray column, one upright strip of the column section ({@link FxAtlas#strip}, jets read as its vertical streaks)
-         * from the water to the matter's visible top; as the jets fall back and the matter spreads, the low mist card (the
-         * simulation's young dome, as the ground dust's) takes over by the same shape share ({@link #SPRAY_FROM}…{@link
-         * #SPRAY_FULL} of height over width): one continuous crossfade inside the technique, no step. Width, place, opacity
-         * and colour from the moments (water drops: white, {@link SmokePuffs#thick}).
+         * from the water to the matter's visible top, its sides, top and foot thinning out ({@code FxQuads.ENV_COLUMN}: a jet
+         * column ends in spray, not in a cut); as the jets fall back and the matter spreads, the low mist layer ({@link #layer},
+         * as the ground dust's side view) takes over by the same shape share ({@link #SPRAY_FROM}…{@link #SPRAY_FULL} of height
+         * over width): one continuous crossfade inside the technique, no step. Width, place, height, opacity and colour from the
+         * moments (water drops: white, {@link SmokePuffs#thick}); its foot is the water ({@code base}) or the matter's own lower
+         * edge above it, never the lowest single clump's (clumps crossing their visibility threshold moved it by metres from
+         * one frame to the next, and the whole strip with it).
          */
         private void drawWater(long seed) {
             Part p = spray;
             if (p.w <= 0) return;
             double cx = p.x / p.w, cz = p.z / p.w, sv = p.sigmaV(), my = p.y / p.w;
             double half = EDGE_SIGMAS * Math.max(p.sigmaH(), 0.3), top = my + EDGE_SIGMAS * sv;
-            double bottom = Math.min(p.low < 1e8 ? p.low : my - EDGE_SIGMAS * sv, my);
+            double bottom = Math.max(base, my - EDGE_SIGMAS * sv);
             double height = top - bottom;
             if (!(height > 0.3) || !(half > 0)) return;
             double t = Math.clamp((height / (2 * half) - SPRAY_FROM) / (SPRAY_FULL - SPRAY_FROM), 0, 1), column = t * t * (3 - 2 * t);
@@ -343,28 +363,21 @@ public final class FlipbookClouds {
                 FlipbookTubes.frame(seed, FRAME);
                 int f0 = (int) FRAME[0];
                 float mix = MODE == Mode.PIXEL ? 0 : (float) FRAME[1];
-                double q = half / (2 * FxAtlas.stripWidth(f0));
+                double wf = FlipbookTubes.stripWidth(f0, mix), q = half / (2 * wf);
                 Vec3 cam = view.camera();
                 double px = cx - cam.x, pz = cz - cam.z, d = Math.sqrt(px * px + sq(my - cam.y) + pz * pz);
                 double air = view.air(d, my - cam.y);
-                float a = (float) Math.min(1, (1 - Math.exp(-tau)) / FxAtlas.stripSolid(f0) * air * column);
+                float a = (float) Math.min(1, (1 - Math.exp(-tau)) / FlipbookTubes.stripSolid(f0, mix) * air * column);
                 if (a > 0.003f) {
                     float[] c = colour(p);
                     float shade = (float) (SmokePuffs.shade(p.ks, p.kd, p.kw, c[3]) / SmokePuffs.BAKED_K);
                     FlipbookTubes.strip(out, source.seed(), px, bottom - cam.y, pz, q, px, top - cam.y, pz, q, 0, 1, FxAtlas.strip(f0, (seed >>> 5 & 1) == 1),
-                            mix, shade, c[0], c[1], c[2], a, a);
+                            mix, shade, c[0], c[1], c[2], a, a, FxQuads.ENV_COLUMN, (float) (2 * wf));
                     quads++;
                 }
             }
-            if (column < 1) {
-                // the mist: the young dome frames by its age (as the ground dust), over the water
-                double frame = Math.min(age / 20 * 3, 3);
-                int f0 = (int) frame;
-                float mix = MODE == Mode.PIXEL ? 0 : (float) (frame - f0);
-                double h = Math.max(height, 0.5);
-                draw(seed + 3, cx, bottom + h * 0.5, cz, half, h * 0.5 / 0.7, FxAtlas.plume(f0, (seed >>> 6 & 1) == 1), mix, tau, 0.8, p, false,
-                        1 - column);
-            }
+            // the mist: a low layer over the water, seen from the side
+            if (column < 1) layer(seed + 2, p, cx, cz, bottom, half, Math.max(height, 0.5), tau, tau, (seed >>> 6 & 1) == 1, false, 1 - column);
         }
 
         /**
@@ -400,11 +413,12 @@ public final class FlipbookClouds {
 
         private void draw(long seed, double x, double y, double z, double halfA, double halfB, FxAtlas.Sprite sprite, float mix, double tau,
                           double solid, Part p, boolean flat) {
-            draw(seed, x, y, z, halfA, halfB, sprite, mix, tau, solid, p, flat, 1);
+            draw(seed, x, y, z, halfA, halfB, sprite, 0, 1, FxQuads.ENV_NONE, mix, tau, solid, p, 1);
         }
 
-        private void draw(long seed, double x, double y, double z, double halfA, double halfB, FxAtlas.Sprite sprite, float mix, double tau,
-                          double solid, Part p, boolean flat, double share) {
+        /** A card facing the eye: rows v0…v1 of its frame, envelope {@code kind}, opacity by {@code share}. */
+        private void draw(long seed, double x, double y, double z, double halfA, double halfB, FxAtlas.Sprite sprite, float v0, float v1, int kind,
+                          float mix, double tau, double solid, Part p, double share) {
             Vec3 cam = view.camera();
             double px = x - cam.x, py = y - cam.y, pz = z - cam.z, d = Math.sqrt(px * px + py * py + pz * pz);
             double air = view.air(d, py);
@@ -423,7 +437,7 @@ public final class FlipbookClouds {
             // presentation: a whole-cloud frame blurred as far as a puff's (SIX_BLUR) is mush; a third of it softens an old cloud
             float blur = MODE == Mode.PIXEL ? 0 : (float) (0.3 * source.settled(seconds));
             // terrain softness 2 m (est.): the card stands on the ground; its stem foot must not fade over half the card
-            FlipbookTubes.card(out, source.seed(), px, py, pz, halfA, halfB, 2, sprite, mix, shade, cr, cg, cb, a, sun, blur);
+            FlipbookTubes.card(out, source.seed(), px, py, pz, halfA, halfB, 2, sprite, v0, v1, kind, mix, shade, cr, cg, cb, a, sun, blur);
             quads++;
         }
 
@@ -439,9 +453,29 @@ public final class FlipbookClouds {
             float cr = SmokePuffs.thick(p.ks, p.kd, p.kw, (float) (p.kd > 0 ? p.dr / p.kd : 0.5)) * lit,
                     cg = SmokePuffs.thick(p.ks, p.kd, p.kw, dw) * lit,
                     cb = SmokePuffs.thick(p.ks, p.kd, p.kw, (float) (p.kd > 0 ? p.db / p.kd : 0.5)) * lit;
-            FlipbookTubes.flat(out, source.seed(), px, py, pz, half, half, Math.max(half * 0.1, 0.5), (seed & 1023) / 1023.0 * Math.PI, sprite, mix, 0,
-                    cr, cg, cb, a, 1, 0);
+            FlipbookTubes.flat(out, source.seed(), px, py, pz, half, half, Math.max(half * 0.1, 0.5), (seed & 1023) / 1023.0 * Math.PI, sprite,
+                    FxQuads.ENV_DISC, mix, 0, cr, cg, cb, a, 1, 0);
             quads++;
         }
     }
+
+    private static final float[] BOX = new float[4];
+
+    /** Matter box of plume frame f0 blended by {@code mix} into the next ({@link FxAtlas#plumeBox}). */
+    static float[] box(int f0, float mix) {
+        float[] a = FxAtlas.plumeBox(f0), b = FxAtlas.plumeBox(f0 + 1);
+        for (int i = 0; i < 4; i++) BOX[i] = a[i] + (b[i] - a[i]) * mix;
+        return BOX;
+    }
+
+    /** Opaque share of plume frame f0 blended by {@code mix} into the next ({@link FxAtlas#plumeSolid}). */
+    static double solid(int f0, float mix) {
+        return FxAtlas.plumeSolid(f0) + (FxAtlas.plumeSolid(f0 + 1) - FxAtlas.plumeSolid(f0)) * mix;
+    }
+
+    /**
+     * The share of the young dome's matter height a layer's side card shows, from the matter's foot up (est.: its lower part is
+     * its dense, churning foot, wider than the dome's top; above it the dome's own silhouette would cut the layer straight).
+     */
+    static final float LAYER_BAND = 0.4f;
 }

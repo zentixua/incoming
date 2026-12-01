@@ -74,7 +74,7 @@ class FlipbookTubesTest {
             @Override
             public void strip(double ax, double ay, double az, double halfA, double bx, double by, double bz, double halfB, float va, float vb,
                               FxAtlas.Sprite sprite, float mix, float shade, float r, float g, float b, float alphaA, float alphaB, float sun, float blur,
-                              double soft) {
+                              double soft, int kind, float band, double[] across) {
                 strips.add(new double[]{ax, ay, az, halfA, bx, by, bz, halfB, va, vb, alphaA, alphaB, mix, sprite.v0()});
             }
         };

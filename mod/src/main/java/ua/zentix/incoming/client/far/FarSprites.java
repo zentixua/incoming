@@ -182,22 +182,29 @@ public final class FarSprites implements SmokePuffs.Out {
     @Override
     public void strip(double ax, double ay, double az, double halfA, double bx, double by, double bz, double halfB, float va, float vb,
                       FxAtlas.Sprite sprite, float mix, float shade, float r, float g, float b, float alphaA, float alphaB, float sun, float blur,
-                      double soft) {
+                      double soft, int kind, float band, double[] across) {
         if (alphaA < 0.002f && alphaB < 0.002f) return;
         double da = Math.sqrt(ax * ax + ay * ay + az * az), db = Math.sqrt(bx * bx + by * by + bz * bz);
         double ua = FarDraw.fold(da, far), ub = FarDraw.fold(db, far);
         ax *= ua; ay *= ua; az *= ua; halfA *= ua;
         bx *= ub; by *= ub; bz *= ub; halfB *= ub;
-        double tx = bx - ax, ty = by - ay, tz = bz - az, mx = 0.5 * (ax + bx), my = 0.5 * (ay + by), mz = 0.5 * (az + bz);
-        // across = axis × ray to the middle: the strip faces the eye about its own axis
-        double nx = ty * mz - tz * my, ny = tz * mx - tx * mz, nz = tx * my - ty * mx, nl = Math.sqrt(nx * nx + ny * ny + nz * nz);
-        if (!(nl > 1e-12)) return;
-        nx /= nl; ny /= nl; nz /= nl;
+        double nax, nay, naz, nbx, nby, nbz;
+        if (across != null) {
+            // the caller's across vectors, shared with the neighbouring strips at the joints (FlipbookTubes)
+            nax = across[0]; nay = across[1]; naz = across[2];
+            nbx = across[3]; nby = across[4]; nbz = across[5];
+        } else {
+            double tx = bx - ax, ty = by - ay, tz = bz - az, mx = 0.5 * (ax + bx), my = 0.5 * (ay + by), mz = 0.5 * (az + bz);
+            // across = axis × ray to the middle: the strip faces the eye about its own axis
+            double nx = ty * mz - tz * my, ny = tz * mx - tx * mz, nz = tx * my - ty * mx, nl = Math.sqrt(nx * nx + ny * ny + nz * nz);
+            if (!(nl > 1e-12)) return;
+            nax = nbx = nx / nl; nay = nby = ny / nl; naz = nbz = nz / nl;
+        }
         double[] c = stripCorners;
-        c[0] = ax - nx * halfA; c[1] = ay - ny * halfA; c[2] = az - nz * halfA;
-        c[3] = bx - nx * halfB; c[4] = by - ny * halfB; c[5] = bz - nz * halfB;
-        c[6] = bx + nx * halfB; c[7] = by + ny * halfB; c[8] = bz + nz * halfB;
-        c[9] = ax + nx * halfA; c[10] = ay + ny * halfA; c[11] = az + nz * halfA;
+        c[0] = ax - nax * halfA; c[1] = ay - nay * halfA; c[2] = az - naz * halfA;
+        c[3] = bx - nbx * halfB; c[4] = by - nby * halfB; c[5] = bz - nbz * halfB;
+        c[6] = bx + nbx * halfB; c[7] = by + nby * halfB; c[8] = bz + nbz * halfB;
+        c[9] = ax + nax * halfA; c[10] = ay + nay * halfA; c[11] = az + naz * halfA;
         float[] l = stripLight;
         for (int i = 0; i < 4; i++) {
             float a = Math.min(1, i == 0 || i == 3 ? alphaA : alphaB);
@@ -208,7 +215,7 @@ public final class FarSprites implements SmokePuffs.Out {
         }
         FxQuads.Part was = out.part(FxQuads.Part.CLUBS);
         out.sixWay(mix, shade, sun, blur);
-        out.strip((float) (0.5 * (da + db)), c, sprite, va, vb, l, (float) soft, (float) (0.5 * (ua + ub)), LightTexture.FULL_BRIGHT);
+        out.strip((float) (0.5 * (da + db)), c, sprite, va, vb, l, (float) soft, (float) (0.5 * (ua + ub)), LightTexture.FULL_BRIGHT, kind, band);
         out.sixWay(-1);
         out.part(was);
         counts[0]++;
@@ -225,6 +232,22 @@ public final class FarSprites implements SmokePuffs.Out {
         out.facePosition((float) (dx * unfold), (float) (dy * unfold), (float) (dz * unfold), (float) d, (float) (halfA * unfold),
                 (float) (halfB * unfold), sprite, Math.min(1, r * a), Math.min(1, g * a), Math.min(1, b * a), Math.min(1, a),
                 (float) soft, (float) unfold, LightTexture.FULL_BRIGHT, 0);
+        out.sixWay(-1);
+        out.part(was);
+        counts[0]++;
+    }
+
+    /** Soft flipbook card ({@link SmokePuffs.Out#softCard}): {@link FxQuads#card}. */
+    @Override
+    public void softCard(double dx, double dy, double dz, double halfA, double halfB, double soft, boolean lying, double angle, FxAtlas.Sprite sprite,
+                         float v0, float v1, int kind, float mix, float shade, float r, float g, float b, float a, float sun, float blur) {
+        if (a < 0.002f) return;
+        double d = Math.sqrt(dx * dx + dy * dy + dz * dz), unfold = FarDraw.fold(d, far);
+        FxQuads.Part was = out.part(FxQuads.Part.CLUBS);
+        out.sixWay(mix, shade, sun, blur);
+        out.card((float) (dx * unfold), (float) (dy * unfold), (float) (dz * unfold), (float) d, (float) (halfA * unfold), (float) (halfB * unfold), lying,
+                angle, sprite, v0, v1, Math.min(1, r * a), Math.min(1, g * a), Math.min(1, b * a), Math.min(1, a), (float) soft, (float) unfold,
+                LightTexture.FULL_BRIGHT, kind);
         out.sixWay(-1);
         out.part(was);
         counts[0]++;
