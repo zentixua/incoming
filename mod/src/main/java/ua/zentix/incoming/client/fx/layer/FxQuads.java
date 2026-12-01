@@ -34,7 +34,8 @@ public final class FxQuads {
             VertexFormatElement.Usage.GENERIC, 1);
     /**
      * Look of a baked puff ({@link #sixWay(float, float, float, float)}): x — how settled its smoke is, 0…255 (the shader
-     * blurs its frame by that share, {@code fx.fsh} {@code SIX_BLUR}); y, z, w — reserved, 0. Unnormalized bytes, its own
+     * blurs its frame by that share, {@code fx.fsh} {@code SIX_BLUR}); y, z — the vertex's place on a soft card or strip
+     * ({@link #envelope}), w — its envelope kind (0: none). Unnormalized bytes, its own
      * element under a free number, like {@link #EMIT}; four bytes keep the vertex 4-aligned.
      */
     public static final VertexFormatElement LOOK = VertexFormatElement.register(VertexFormatElement.findNextId(), 0, VertexFormatElement.Type.UBYTE,
@@ -114,6 +115,7 @@ public final class FxQuads {
         n = 0;
         nearest = opacity = emit = sixSun = sixBlur = 0;
         ribbonLook = -1;
+        envelope = 0;
         veiling = false;
         probe = 0;
         part = Part.OTHER;
@@ -374,7 +376,7 @@ public final class FxQuads {
         MemoryUtil.memPutByte(p + 33, nearest);
         MemoryUtil.memPutByte(p + 34, opacity);
         MemoryUtil.memPutByte(p + 35, emit != 0 ? emit : sixSun);
-        MemoryUtil.memPutInt(p + 36, nearest == RIBBON ? ribbonLook : sixBlur & 255);
+        MemoryUtil.memPutInt(p + 36, nearest == RIBBON ? ribbonLook : sixBlur & 255 | envelope);
         if (emit != 0) {
             glows = true;
             emits[n - 1] = true;
@@ -572,15 +574,84 @@ public final class FxQuads {
      * the quad's middle ({@link PuffGeometry#faceLight}).
      */
     public void strip(float key, double[] c, FxAtlas.Sprite s, float va, float vb, float[] rgba, float soft, float unfold, int light) {
+        strip(key, c, s, va, vb, rgba, soft, unfold, light, ENV_NONE, 1);
+    }
+
+    /**
+     * {@link #strip} with envelope {@code kind} ({@link #ENV_STRIP}, {@link #ENV_COLUMN}): {@code band} is the frame's visible
+     * half-width over the quad's half-width (the envelope's s is ±1 at the visible edge), t runs from −1 at a to 1 at b. Sheet v
+     * stays a quarter texel inside the tile ({@link #tileV}).
+     */
+    public void strip(float key, double[] c, FxAtlas.Sprite s, float va, float vb, float[] rgba, float soft, float unfold, int light, int kind, float band) {
         double mx = 0.25 * (c[0] + c[3] + c[6] + c[9]), my = 0.25 * (c[1] + c[4] + c[7] + c[10]), mz = 0.25 * (c[2] + c[5] + c[8] + c[11]);
         if (nearest <= -13 && nearest >= -13 - SHADE_STEPS) light = PuffGeometry.faceLight(mx, my, mz, s.u1() < s.u0());
         quad(key);
-        float v0 = s.v0() + (s.v1() - s.v0()) * va, v1 = s.v0() + (s.v1() - s.v0()) * vb;
+        float v0 = tileV(s, va), v1 = tileV(s, vb), across = 1 / Math.max(band, 0.05f);
         for (int i = 0; i < 4; i++) {
             int k = i == 0 || i == 3 ? 0 : 1;
+            envelope(i < 2 ? -across : across, k == 0 ? -1 : 1, kind);
             vertex((float) c[3 * i], (float) c[3 * i + 1], (float) c[3 * i + 2], i < 2 ? s.u0() : s.u1(), k == 0 ? v0 : v1,
                     rgba[4 * i], rgba[4 * i + 1], rgba[4 * i + 2], rgba[4 * i + 3], soft, unfold, light, 0);
         }
+        envelope = 0;
+    }
+
+    /**
+     * Envelope kinds of a flipbook card or strip ({@code fx.fsh} {@code cardEnvelope}): the shown opacity of the frame is
+     * multiplied by a smooth function of the fragment's place on the quad, so no card or strip shows a hard quad edge, a
+     * cut frame or a squashed silhouette as a straight line. {@link #ENV_STRIP}: across a strip, nothing beyond its visible
+     * edge (s in visible half-widths); {@link #ENV_COLUMN}: a strip standing on the water whose sides and top thin out (t from
+     * −1 at its foot to 1 at its top); {@link #ENV_LAYER}: a ground layer seen from the side (s ±1 at its ends, t −1 at the
+     * ground, 1 at its top); {@link #ENV_DISC}: a ground layer seen from above (s, t ±1 at its rim), faded where the eye sees
+     * it grazing.
+     */
+    public static final int ENV_NONE = 0, ENV_STRIP = 1, ENV_COLUMN = 2, ENV_LAYER = 3, ENV_DISC = 4;
+    /** Envelope coordinate per byte step ({@code fx.vsh}: (byte − 128) / 50), range about ±2.5. */
+    static final float ENV_SCALE = 50;
+    /** Bytes y, z, w of the next vertices' {@code Look} (see {@link #ENV_NONE}). */
+    private int envelope;
+
+    /** The next vertex lies at (s, t) on an envelope of kind {@code kind} ({@link #ENV_NONE} for none). */
+    void envelope(double s, double t, int kind) {
+        if (kind == ENV_NONE) {
+            envelope = 0;
+            return;
+        }
+        int bs = Mth.clamp((int) Math.round(128 + s * ENV_SCALE), 0, 255), bt = Mth.clamp((int) Math.round(128 + t * ENV_SCALE), 0, 255);
+        envelope = bs << 8 | bt << 16 | kind << 24;
+    }
+
+    /**
+     * Sheet v at fraction f (0 top, 1 bottom) of sprite s, a quarter sheet texel inside its tile: a fragment interpolated at the
+     * tile's very edge must never find the neighbouring tile's frame ({@code fx.fsh} {@code sixPlaces} takes the cell by floor
+     * of its v: on a periodic strip, whose texture is opaque at the tile edge, the neighbour's maps drew light and dark tick
+     * marks at every joint).
+     */
+    public static float tileV(FxAtlas.Sprite s, double f) {
+        float lo = Math.min(s.v0(), s.v1()), hi = Math.max(s.v0(), s.v1()), e = 0.25f / FxAtlas.HEIGHT;
+        return Mth.clamp((float) (s.v0() + (s.v1() - s.v0()) * f), lo + e, hi - e);
+    }
+
+    /**
+     * Baked six-way card facing the eye position ({@link #facePosition}) or lying at {@code angle} ({@link #flat} with an
+     * angle), showing rows {@code v0}…{@code v1} of its frame (fractions, 0 its top), its opacity shaped by envelope
+     * {@code kind} ({@link #ENV_NONE}).
+     */
+    public void card(float x, float y, float z, float key, float halfA, float halfB, boolean lying, double angle, FxAtlas.Sprite s, float v0, float v1,
+                     float r, float g, float b, float a, float soft, float unfold, int light, int kind) {
+        if (lying) PuffGeometry.flat(x, y, z, halfA, halfB, angle, puff);
+        else PuffGeometry.face(x, y, z, halfA, halfB, puff);
+        if (nearest <= -13 && nearest >= -13 - SHADE_STEPS)
+            light = lying ? PuffGeometry.flatLight(angle, s.u1() < s.u0()) : PuffGeometry.faceLight(x, y, z, s.u1() < s.u0());
+        float top = tileV(s, v0), bottom = tileV(s, v1);
+        quad(key);
+        for (int i = 0; i < 4; i++) {
+            boolean low = i == 0 || i == 3;
+            envelope(i < 2 ? -1 : 1, low ? -1 : 1, kind);
+            vertex((float) puff[3 * i], (float) puff[3 * i + 1], (float) puff[3 * i + 2], i < 2 ? s.u1() : s.u0(), low ? bottom : top, r, g, b, a, soft,
+                    unfold, light, 0);
+        }
+        envelope = 0;
     }
 
     /** Horizontal puff at a fixed seeded angle; ordinary {@link #flat} retains the axes of its existing callers. */

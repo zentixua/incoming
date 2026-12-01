@@ -78,6 +78,8 @@ out float sixSun;
 out float sixBlur;
 // noisy smoke ribbon (FxQuads.ribbonNoise, Normal.y RIBBON): sparseness 0…1, matter age, s, trail seed 0…255
 out vec3 ribbonLook;
+// place on a soft flipbook card or strip and its envelope kind (FxQuads.envelope: Look y, z as (byte − 128) / 50, w the kind)
+out vec3 cardEnv;
 out vec3 sixBall;
 out vec3 sixKeyDir;
 // world up in the puff's map axes: sky light comes from above, the ground's reflection from below (fx.fsh: skyDome)
@@ -221,6 +223,7 @@ void main() {
     sixKey = 0.0;
     sixSun = 1.0;
     sixBlur = 0.0;
+    cardEnv = vec3((Look.y - 128.0) / 50.0, (Look.z - 128.0) / 50.0, Look.w);
     sixBall = vec3(0.0);
     sixKeyDir = vec3(0.0, 1.0, 0.0);
     sixUpDir = vec3(0.0, 1.0, 0.0);

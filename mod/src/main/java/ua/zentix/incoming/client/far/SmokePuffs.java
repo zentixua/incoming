@@ -77,10 +77,25 @@ public final class SmokePuffs {
             puff6(dx, dy, dz, halfA, halfB, sprite, mix, shade, r, g, b, a, sun, blur);
         }
 
-        /** A whole-tube strip ({@link FlipbookClouds}); nothing by default. */
+        /**
+         * A soft flipbook card ({@link FlipbookClouds}): facing the eye, or lying at {@code angle}; rows {@code v0}…{@code v1} of
+         * its frame (fractions, 0 its top), its opacity shaped by envelope {@code kind} ({@code FxQuads.ENV_LAYER}, {@code ENV_DISC}).
+         */
+        default void softCard(double dx, double dy, double dz, double halfA, double halfB, double soft, boolean lying, double angle,
+                              FxAtlas.Sprite sprite, float v0, float v1, int kind, float mix, float shade, float r, float g, float b, float a,
+                              float sun, float blur) {
+            if (lying) puff6Flat(dx, dy, dz, halfA, halfB, soft, angle, sprite, mix, shade, r, g, b, a, sun, blur);
+            else card(dx, dy, dz, halfA, halfB, soft, sprite, mix, shade, r, g, b, a, sun, blur);
+        }
+
+        /**
+         * A whole-tube strip ({@link FlipbookClouds}), its opacity shaped by envelope {@code kind} ({@code FxQuads.ENV_STRIP},
+         * {@code ENV_COLUMN}) over its visible band, {@code band} of its half-width; {@code across}: unit across vectors at a
+         * (0–2) and b (3–5), shared with the neighbouring strips at the joints; nothing by default.
+         */
         default void strip(double ax, double ay, double az, double halfA, double bx, double by, double bz, double halfB, float va, float vb,
                            FxAtlas.Sprite sprite, float mix, float shade, float r, float g, float b, float alphaA, float alphaB, float sun, float blur,
-                           double soft) {}
+                           double soft, int kind, float band, double[] across) {}
 
         /** {@link #puff6Flat} of smoke settled by share {@code blur} (as {@link #puff6}). */
         default void puff6Flat(double dx, double dy, double dz, double halfA, double halfB, double soft, double angle, FxAtlas.Sprite sprite, float mix,
@@ -1719,10 +1734,12 @@ public final class SmokePuffs {
             // does not tell dark dirt from soot (review r2)
             placeSoot = ks / (ks + kdust);
             FlipbookTubes.flowing = source.flows();
+            FlipbookTubes.sourced = true;
             FlipbookTubes.source = seed;
             int drawn = FarFlightView.line(view, out, a, b, cr * tone, cg * tone, cb * tone, cr, cg, cb, shade, sigma0,
                     mix(seed * 0x9E3779B97F4A7C15L + at), TUBES + contexts - 1, joint, strip ? FarFlightView.noiseSeed(seed) : -1);
             FlipbookTubes.flowing = false;
+            FlipbookTubes.sourced = false;
             placeSoot = 0;
             if (drawn != FarFlightView.RIBBON) joint[0] = Float.NaN;
         }
