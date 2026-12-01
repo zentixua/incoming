@@ -372,31 +372,42 @@ public final class WaterBlast {
      * left.
      */
     public boolean blobs(double t, SmokeGrid.Sink out, double x, double y, double z) {
-        return blobs(t, out, x, y, z, 0, 1);
+        return blobs(t, out, x, y, z, 0, 1, false, 0);
     }
 
     /**
-     * The same, numbered from {@code slot} ({@link SmokeGrid.Sink#slot}: each jet its own number, the mist ring after them, so a
-     * landed jet group does not renumber the ring: renumbered, the ring's puffs took other frames, sizes and offsets on the
+     * The same, numbered from {@code slot} ({@link SmokeGrid.Sink#slot}: each jet piece its own number, the mist ring after them, so a
+     * landed piece does not renumber the ring: renumbered, the ring's puffs took other frames, sizes and offsets on the
      * frame each group landed, the last at the column's return, {@code WaterMistSwitchTest}), the mist ring's optical depth
-     * scaled by {@code mistK} (presentation, {@code SoftLook.dustK}; 1 — the law's).
+     * scaled by {@code mistK} (presentation, {@code SoftLook.dustK}; 1 — the law's). {@code ragged}: the jets as the effects
+     * layer draws them ({@link #PIECES}, {@link #ragged}); false — the law's single segment per jet.
      */
-    public boolean blobs(double t, SmokeGrid.Sink out, double x, double y, double z, int slot, double mistK) {
+    public boolean blobs(double t, SmokeGrid.Sink out, double x, double y, double z, int slot, double mistK, boolean ragged, long seed) {
         if (t < 0) return true;
-        double each = asGridDrops(water) / directions(), drop = 0.5 * G * t * t;
-        for (int k = 0, first = slot; k < TILTS.length; first += AROUND[k], k++) {
+        int pieces = ragged ? PIECES : 1;
+        double each = asGridDrops(water) / directions(), drop = 0.5 * G * t * t, wide = 1 - SPEED_MIN;
+        // how far the column has fallen: 0 up to the apex, 1 when the vertical jet returns
+        double fall = Math.clamp(t / Math.max(rise, 1e-9) - 1, 0, 1);
+        for (int k = 0, first = 0; k < TILTS.length; first += AROUND[k], k++) {
             double a = TILTS[k] * cone, lo = slowest(t, a);
-            if (lo >= 1) continue;
-            double share = (1 - lo) / (1 - SPEED_MIN), up = Math.cos(a), side = Math.sin(a);
-            // segment center and half-segment: water of share s is at s·v·t along jet and −gt²/2 vertically
-            double mid = 0.5 * (1 + lo) * speed * t, half = 0.5 * (1 - lo) * speed * t;
-            double lift = Math.max(0, 0.5 * (1 + lo) * speed * up - G * t);
+            double up = Math.cos(a), side = Math.sin(a);
             for (int i = 0; i < AROUND[k]; i++) {
-                // jets around circle: each angle triplet has own rotation (not a line); no seed needed, shape is shared
+                // jets around circle: each angle triplet has own rotation (not a line)
                 double az = 2 * Math.PI * (i + 0.5 * k) / AROUND[k], ox = side * Math.cos(az), oz = side * Math.sin(az);
-                out.slot(first + i);
-                out.segment(x + mid * ox, y + mid * up - drop, z + mid * oz, half * ox, half * up, half * oz, jet, jet, 0, 0, each * share, 1, 1, 1,
-                        CloudModel.T_AIR_K, lift);
+                for (int p = 0; p < pieces; p++) {
+                    // the piece's water: speed shares from s0 to s1, the landed part cut off; water of share s is at s·v·t along the
+                    // jet and −gt²/2 vertically
+                    double s0 = Math.max(lo, SPEED_MIN + wide * p / pieces), s1 = SPEED_MIN + wide * (p + 1) / pieces;
+                    if (s0 >= s1) continue;
+                    double mid = 0.5 * (s0 + s1) * speed * t, half = 0.5 * (s1 - s0) * speed * t;
+                    double lift = Math.max(0, 0.5 * (s0 + s1) * speed * up - G * t);
+                    double cx = x + mid * ox, cy = y + mid * up - drop, cz = z + mid * oz, sigma = jet;
+                    // presentation: the piece's own section inside the law's jet edge (see {@link #ragged})
+                    if (ragged) sigma *= ragged(unit(mix(seed + p * 0x632BE59BD9B4E019L)), unit(mix(seed + (first + i) * 0x9E3779B97F4A7C15L + p * 0xC2B2AE3D27D4EB4FL)), fall);
+                    out.slot(slot + (first + i) * pieces + p);
+                    out.segment(cx, cy, cz, half * ox, half * up, half * oz, sigma, sigma, 0, 0, each * (s1 - s0) / wide, 1, 1, 1,
+                            CloudModel.T_AIR_K, lift);
+                }
             }
         }
         double since = t - landing();
@@ -407,7 +418,7 @@ public final class WaterBlast {
             double sv = mistSigmaV(since), lean = air.wind(surgeTop()) * since;
             double r = ringCentre(since, CloudModel.DROP_K * mist, sv), sh = mistSigmaH(since, r);
             if (mist > 0) {
-                out.slot(slot + directions());
+                out.slot(slot + directions() * pieces);
                 mist *= mistK;
                 for (int i = 0; i < RING; i++) {
                     double a = 2 * Math.PI * i / RING;
@@ -417,6 +428,45 @@ public final class WaterBlast {
             }
         }
         return true;
+    }
+
+    /**
+     * Pieces of a drawn jet, equal in speed share: each piece is the water of one speed band and moves with it (a landed band
+     * leaves; the bands above it fall on), drawn with its own section and place ({@link #ragged}).
+     */
+    static final int PIECES = 8;
+    /**
+     * Least section of a drawn piece, share of the law's jet σ, from the apex on: the band's share common to all jets (bulges at
+     * the same water across the column) and the jet's own (⚠ est., presentation).
+     */
+    static final double BAND_MIN = 0.6, OWN_MIN = 0.75;
+    /** Share of the scatter a rising column shows; the fall brings the rest. */
+    static final double RISING = 0.4;
+
+    /**
+     * presentation: a drawn jet piece's section, share of the law's σ (at most 1). The law's jets are thirteen equal
+     * Gaussian rows on nearly one axis (cone {@link #cone} under 3°): drawn so, the column was a cylinder with straight
+     * sides and a flat top, a box when it fell (rig close-water, soft d9e01e560). A real column is clumps of water of
+     * every size that break up as they fall: each speed band takes a narrower section ({@code band}: shared by all jets,
+     * {@code own}: the jet's, uniform 0..1 each), more so as the column falls ({@code fall} 0..1). The section only narrows,
+     * so the column's visible radius and top stay within the law's (table R and H), and its water is the law's. The band
+     * share shared by all jets makes the outline: a jet's own share alone is lost in the envelope of thirteen jets.
+     */
+    static double ragged(double band, double own, double fall) {
+        double k = (BAND_MIN + (1 - BAND_MIN) * band) * (OWN_MIN + (1 - OWN_MIN) * own);
+        return 1 - (RISING + (1 - RISING) * fall) * (1 - k);
+    }
+
+    /** SplitMix64 finalizer. */
+    static long mix(long z) {
+        z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+        z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+        return z ^ (z >>> 31);
+    }
+
+    /** Uniform 0..1 from the low 24 bits. */
+    static double unit(long h) {
+        return (h & 0xFFFFFF) / (double) 0x1000000;
     }
 
     /** Column jet count (directions over all angles and circle). */

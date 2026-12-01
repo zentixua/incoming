@@ -45,7 +45,7 @@ class WaterMistSwitchTest {
                     boolean jet = ax != 0 || ay != 0 || az != 0;
                     out.segment(x, y, z, ax, ay, az, sh, sv, soot, dust, jet ? 0 : water, r, g, b, kelvin, rise);
                 }
-            }, 0, 0, 0);
+            }, 0, 0, 0, 0, 1, true, 11);
         }
 
         @Override public double puffGrowth(double seconds) { return 1; }

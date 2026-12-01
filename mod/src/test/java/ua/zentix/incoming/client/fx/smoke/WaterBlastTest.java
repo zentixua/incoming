@@ -334,7 +334,7 @@ class WaterBlastTest {
                 }, 0, 0, 0);
                 w.blobs(t, (x, y, z, ax, ay, az, sh, sv, soot, dust, water, r, g, b, kelvin, rise) -> {
                     if (ax == 0 && ay == 0 && az == 0) thin.add(new double[]{x, z, sh, CloudModel.DROP_K * water});
-                }, 0, 0, 0, 0, k);
+                }, 0, 0, 0, 0, k, true, 1);
                 assertEquals(ring.size(), thin.size());
                 for (int i = 0; i < ring.size(); i++) {
                     assertEquals(ring.get(i)[0], thin.get(i)[0], 1e-9, wt + ": the same place");
