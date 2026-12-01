@@ -18,3 +18,5 @@
 - 2026-12-01T16:21:34+01:00 soft 97e168b5d: gate pass (0.0 % / 0.0), frame check FAIL: day-street 156.9 s and 158.5-158.7 s the near-camera veil switches on/off in single frames while the camera stands in a near strike's cloud. Water column box fixed. fps raid 116.3 / 11.9. media/smoke-soft-97e168b5d/README.md
 - 2026-12-01T16:21:34+01:00 ribbon 2216703d1: gate pass (0.56 % / 0.0), frame check PASS (no vanishing cloud, no card edges). fps raid 62.9 / 11.5. media/smoke-ribbon-2216703d1/README.md
 - 2026-12-01T16:21:34+01:00 Passed heads: flipbook b9e26b775, fullvol c8fea29c6, ribbon 2216703d1. Every group also needs soft, so nothing is composable yet.
+- 2026-12-01T18:23:06+01:00 filming soft 8ae15e58f (raid + 3 close-ups)
+- 2026-12-01T19:05:40+01:00 soft 8ae15e58f: gate pass (0.0 % / 0.0), frame check PASS (water column jets; no strike landed beside the street camera in this take, so the veil fix is not exercised on film). fps raid 73.0 / 12.0. media/smoke-soft-8ae15e58f/README.md. All four groups now have three passed heads: composing G1-G4.
