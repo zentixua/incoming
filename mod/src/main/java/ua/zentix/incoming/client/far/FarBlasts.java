@@ -369,6 +369,8 @@ public final class FarBlasts {
                 double crushFrame = FxAtlas.lifeFrame(crush, model.crushed.life > 0 ? t / model.crushed.life : 0);
                 double share = model.capMatterShare(t);
                 float cr = mix(matterR, dustR, share), cg = mix(matterG, dustG, share), cb = mix(matterB, dustB, share);
+                // presentation (soft): what the cap and stem hand over to the fog-tint haze ({@link #handover}) leaves the puffs
+                double keep = 1 - handover(model, t);
                 model.blobs(t, new CloudModel.Blobs() {
                     @Override
                     public void slot(int id) {
@@ -379,7 +381,7 @@ public final class FarBlasts {
                     public void blob(double bx, double by, double bz, double sh, double sv, double soot, double dustKg, double water, double kelvin,
                                      double rise) {
                         out.look(cap, capFrame);
-                        out.blob(x + bx, y + by, z + bz, sh, sv, soot, dustKg, water, cr, cg, cb, kelvin, rise);
+                        out.blob(x + bx, y + by, z + bz, sh, sv, soot * keep, dustKg * keep, water, cr, cg, cb, kelvin, rise);
                     }
 
                     @Override
@@ -403,14 +405,14 @@ public final class FarBlasts {
                     @Override
                     public void tube(double ax, double ay, double az, double sa, double massA, double bx, double by, double bz, double sb,
                                      double massB, double kelvin, double rise) {
-                        stemRow.add(ax, ay, az, sa, 0, massA, bx, by, bz, sb, 0, massB, kelvin, rise);
+                        stemRow.add(ax, ay, az, sa, 0, massA * keep, bx, by, bz, sb, 0, massB * keep, kelvin, rise);
                     }
 
                     // the stem with its soot (CloudModel.STEM_SOOT): one row of both matters ({@link StemRow})
                     @Override
                     public void stem(double ax, double ay, double az, double sa, double sootA, double massA, double bx, double by, double bz, double sb,
                                      double sootB, double massB, double kelvin, double rise) {
-                        stemRow.add(ax, ay, az, sa, sootA, massA, bx, by, bz, sb, sootB, massB, kelvin, rise);
+                        stemRow.add(ax, ay, az, sa, sootA * keep, massA * keep, bx, by, bz, sb, sootB * keep, massB * keep, kelvin, rise);
                     }
                 });
                 stemRow.flush(out, x, y, z, dustR, dustG, dustB);
@@ -500,6 +502,59 @@ public final class FarBlasts {
      * merge level 3 and the raid's puffs regrouped 9 times a frame (SmokeJitterTest). The row costs as the cap's puffs do; its puffs
      * do not merge with one another (one segment).
      */
+    /**
+     * Presentation (technique "soft", fog-tint haze): the share of a cloud's cap and stem matter that has gone from its puffs
+     * into the shared haze drawn as Minecraft's fog ({@code fx/HazeFog}): 0 until the cap stops rising
+     * ({@code CloudModel.topSeconds}), then smoothly to 1 over {@link #HANDOVER} apex times (est.). The matter, its place,
+     * spread and thinning stay the model's ({@link #haze}); old clouds become haze instead of merging into puff groups.
+     */
+    static double handover(CloudModel m, double t) {
+        double top = Math.max(m.topSeconds, 1), u = (t - top) / (HANDOVER * top);
+        if (u <= 0) return 0;
+        if (u >= 1) return 1;
+        return u * u * (3 - 2 * u);
+    }
+
+    /** Apex times over which a cloud hands its matter over to the haze, after its apex (est.). */
+    static final double HANDOVER = 2;
+
+    /**
+     * The haze ({@link #handover}) of the live clouds of this level at the eye, for the fog ({@code fx/HazeFog}): out[0] —
+     * extinction at the eye, 1/m; out[1] — optical depth from the ground under the eye up to the eye; out[2..4] — the
+     * haze's colour on screen (thick layer of the mix, {@code SmokePuffs.thick}) weighted by the extinction each cloud
+     * gives, and out[5] — the weight. Each cloud's handed matter is its cap's Gaussian ({@code CloudModel.haze}).
+     */
+    public static void haze(ClientLevel level, double ex, double ey, double ez, double ground, float partial, double[] out) {
+        java.util.Arrays.fill(out, 0, 6, 0);
+        if (EVENTS.isEmpty()) return;
+        double seconds = SmokeGrid.seconds(partial);
+        double[] g = HAZE_SCRATCH;
+        for (Event e : EVENTS) {
+            if (!e.alive || e.level != level) continue;
+            double t = e.sourceAge(seconds), h = handover(e.model, t);
+            if (h <= 0) continue;
+            e.model.haze(t, g);
+            double ext = h * (g[5] + g[6]);
+            if (ext <= 0) continue;
+            double sh = Math.max(g[3], 1), sv = Math.max(g[4], 1), dx = ex - (e.x + g[0]), dz = ez - (e.z + g[2]), cy = e.y + g[1];
+            double r2 = (dx * dx + dz * dz) / (2 * sh * sh);
+            if (r2 > 18) continue;
+            double column = ext * Math.exp(-r2) / (2 * Math.PI * sh * sh), dy = (ey - cy) / sv;
+            double at = column * Math.exp(-0.5 * dy * dy) / (Math.sqrt(2 * Math.PI) * sv);
+            double below = ey > ground ? column * 0.5 * (SmokeGrid.erf(dy / Math.sqrt(2)) - SmokeGrid.erf((ground - cy) / sv / Math.sqrt(2))) : 0;
+            out[0] += at;
+            out[1] += below;
+            double w = at + below / Math.max(ey - ground, 1);
+            if (w <= 0) continue;
+            out[2] += w * SmokePuffs.thick(g[5], g[6], 0, e.dustR);
+            out[3] += w * SmokePuffs.thick(g[5], g[6], 0, e.dustG);
+            out[4] += w * SmokePuffs.thick(g[5], g[6], 0, e.dustB);
+            out[5] += w;
+        }
+    }
+
+    private static final double[] HAZE_SCRATCH = new double[7];
+
     static final class StemRow {
         private double ax, ay, az, bx, by, bz, sigma, soot, dust, kelvin, rise, length, foot, top;
         private int pieces;

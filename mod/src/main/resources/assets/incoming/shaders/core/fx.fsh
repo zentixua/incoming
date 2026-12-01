@@ -382,7 +382,9 @@ void main() {
     // trail ribbons, the veil): the light, in linear, toward the air light (the fog colour), as haze in front of it
     // would; alpha scaled, in the glow pass too (smoke in front of fire cuts its halo by the same opacity)
     if ((six || quiet > 0.5) && FxSoft.y > 0.0 && color.a > 0.0 && FxGlowPass.x > 0.5) {
-        color *= FxSoft.y;
+        // smoke has no emission (puffs never glow, quiet quads are written with emission 0): its opacity alone, premultiplied
+        color.rgb *= FxSoft.y;
+        color.a *= FxSoft.y;
     } else if ((six || quiet > 0.5) && FxSoft.y > 0.0 && color.a > 0.0) {
         vec3 lit = pow(max(color.rgb / color.a, vec3(0.0)), vec3(2.2));
         float haze = FxSoft.w > 0.0 ? 1.0 - exp(-3.912 * viewDistance / FxSoft.w) : 0.0;

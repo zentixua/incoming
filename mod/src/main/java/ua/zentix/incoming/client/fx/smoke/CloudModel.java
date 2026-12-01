@@ -992,6 +992,24 @@ public final class CloudModel {
         return ua.zentix.incoming.nuclear.model.MushroomModel.STEM_INFLOW * Math.max(0, height(t) - height(from));
     }
 
+    /**
+     * The cap's matter at age t as one Gaussian (the moments of its {@link #blobs} layers): centre offset from the explosion
+     * point (x, height, z), horizontal σ of the same second moment, with the layers' spread along the wind shear on one axis (q·lean, weights
+     * {@link #LAYER_W}: σ of q 0.527), vertical σ (slice σ and layer offsets together: σv), and the extinction cross-sections of
+     * its soot and dust, m², with the rendered share {@link #fade}. The stem's soot is left out (a few per cent). Used by the
+     * fog-tint haze ({@code client/fx/HazeFog}): out = {x, y, z, σh, σv, soot, dust}.
+     */
+    public void haze(double t, double[] out) {
+        double fade = t < 0 || t >= life ? 0 : fade(t), sh = sigmaH(t), lean = shear(t);
+        out[0] = driftX(t);
+        out[1] = height(t);
+        out[2] = driftZ(t);
+        out[3] = Math.sqrt(sh * sh + 0.5 * 0.277 * lean * lean);
+        out[4] = sigmaV(t);
+        out[5] = fade * SOOT_K * soot;
+        out[6] = fade * DustModel.K_MIX * capDust(t);
+    }
+
     /** Cloud visibility duration, s: while {@link #tau} exceeds {@link #SEEN}, no longer than {@link #LIFE_MAX}. */
     private double lifeSeconds() {
         double lo = 0, hi = LIFE_MAX;

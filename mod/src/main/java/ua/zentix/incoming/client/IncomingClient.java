@@ -147,6 +147,8 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, ua.zentix.incoming.client.nuclear.NukeLight::frame);
         NeoForge.EVENT_BUS.addListener(NukeSky::fogColor);
         NeoForge.EVENT_BUS.addListener(NukeSky::fog);
+        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.fx.HazeFog::fogColor);
+        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.fx.HazeFog::fog);
         NeoForge.EVENT_BUS.addListener(SoundFilters::onSound);
         NeoForge.EVENT_BUS.addListener(SoundFilters::onStream);
         NeoForge.EVENT_BUS.addListener(OwnSources::frame);
