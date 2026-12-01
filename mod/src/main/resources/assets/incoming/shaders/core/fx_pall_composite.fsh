@@ -99,6 +99,8 @@ uniform vec4 PallFaceShade;
 // its distance in Sampler1 (g); FxSee 1 — present this frame
 uniform sampler2D FxGlass;
 uniform float FxSee;
+// hero volumes in this frame's rays (PallPass.Frame.heroCount; fx_pall PallHeroes)
+uniform float PallHeroes;
 
 // as in fx_pall: per-channel brightness; above white (by luma), add this share of excess as white to all channels
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
@@ -421,7 +423,13 @@ vec4 mediumTo(float surface, ivec2 full, vec3 dir, float nearEnd, float nearDept
     float boundary = min(surface, nearEnd), split = boundary / axis;
     // The opaque surface, wall and pane often end at the same froxel boundary.
     if (PallFroxel.z > 0.0 && boundary != nearDepth) near = froxelNear(Sampler11, PallFroxel, vec2(full) + 0.5, boundary);
-    if (surface > nearEnd && 1.0 - rays.a > 0.0) {
+    if (PallHeroes > 0.5) {
+        // hero volumes are marched from the eye (hero.glsl), not from the near volume's end, and none of their fields is in
+        // mediumDepth: the ray's matter counts in front of the surface (clouds stand outside; no smoke behind a window pane
+        // or under water). Cut at the near volume's end, a raid's smoke in front of every pane and pool was laid behind it:
+        // tinted by the glass, in near-volume cells along the panes (street view)
+        beyond = rays;
+    } else if (surface > nearEnd && 1.0 - rays.a > 0.0) {
         float tau = max(exp(-mediumDepth(dir, spans, split, end)), rays.a);
         beyond = vec4(rays.rgb * clamp((1.0 - tau) / max(1.0 - rays.a, 1e-4), 0.0, 1.0), tau);
     }

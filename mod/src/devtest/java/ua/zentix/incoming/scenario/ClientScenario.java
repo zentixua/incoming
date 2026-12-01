@@ -250,7 +250,8 @@ public final class ClientScenario {
         }
         else if ("fx".equals(mode) || "fx-night".equals(mode) || "fx-late".equals(mode)) planFx("fx-night".equals(mode), "fx-late".equals(mode));
         else if ("smoke-salvo".equals(mode) || "smoke-salvo-pall".equals(mode) || "smoke-column".equals(mode) || "smoke-fire".equals(mode)
-                || "smoke-war".equals(mode) || "smoke-mass".equals(mode)) planSmoke(mode);
+                || "smoke-war".equals(mode) || "smoke-mass".equals(mode) || "smoke-raid".equals(mode)) planSmoke(mode);
+        else if ("matter".equals(mode)) planMatter();
         else if ("launch".equals(mode)) planLaunch();
         else if ("replay".equals(mode)) {
             replay = true;
@@ -367,6 +368,8 @@ public final class ClientScenario {
         if (city != null) city.tick(tick);
         if (fx != null) fxEvents();
         smokeEvents();
+        matterEvents();
+        matterTick();
         if (onboard != null) onboardEvents();
         // close-up models: exhaust smoke and trail would cover them
         if (models) {
@@ -2030,26 +2033,60 @@ public final class ClientScenario {
      * Once per second, a {@code SCENARIO smoke} line gives grid sources and billows, and the pall pass.
      */
     private void planSmoke(String mode) {
-        boolean fire = "smoke-fire".equals(mode), mass = "smoke-mass".equals(mode), war = mass || "smoke-war".equals(mode);
+        // smoke-raid: 150 strikes (Shahed-136, Grad, cruise missile) over a 300 m town-sized area at once, seen from 300 m and 40 m up
+        // (INCOMING_RAID_TIME, default day 6000); frames by age, the volume's cost in the per-second lines
+        boolean raid = "smoke-raid".equals(mode);
+        // INCOMING_HERO_MAX: volume slots (0: every cloud by its puffs, the baseline)
+        if (raid && System.getenv("INCOMING_HERO_MAX") != null)
+            ua.zentix.incoming.client.far.FarBlasts.scenarioHeroMax(Integer.parseInt(System.getenv("INCOMING_HERO_MAX")));
+        boolean fire = "smoke-fire".equals(mode), mass = raid || "smoke-mass".equals(mode), war = mass || "smoke-war".equals(mode);
         boolean salvo = !"smoke-column".equals(mode) && !fire && !war, withPall = "smoke-salvo-pall".equals(mode);
         at(40, () -> {
             // smoke above a burning house - at night: the flame shines on the smoke from below
-            cmd(war || fire && !"day".equals(System.getenv("INCOMING_SMOKE_FIRE")) ? "time set 18000" : "time set 6000");
+            // the raid's far edge is 450 m out: the ground under it is drawn
+            if (raid) Minecraft.getInstance().options.renderDistance().set(30);
+            cmd(raid ? "time set " + System.getenv().getOrDefault("INCOMING_RAID_TIME", "6000")
+                    : war || fire && !"day".equals(System.getenv("INCOMING_SMOKE_FIRE")) ? "time set 18000" : "time set 6000");
             cmd("weather clear");
             cmd("gamerule doDaylightCycle false");
             Minecraft.getInstance().options.hideGui = true;
             var server = Minecraft.getInstance().getSingleplayerServer();
             server.execute(() -> {
+                if (raid) {
+                    // dry land: the first plains or forest point whose 800 m square around the raid (camera 300 m north of it) holds no
+                    // ocean, river or beach (biome lookups only, no chunk loads); the target 90 m ahead (aimAhead)
+                    var level = server.overworld();
+                    for (int i = 0; i < 400; i++) {
+                        int cx = (i % 20 - 10) * 512, cz = (i / 20 - 10) * 512;
+                        boolean dry = true;
+                        for (int dx = -400; dx <= 400 && dry; dx += 100) {
+                            for (int dz = -400; dz <= 400 && dry; dz += 100) {
+                                var b = level.getBiome(new net.minecraft.core.BlockPos(cx + dx, 64, cz + dz));
+                                if (b.is(net.minecraft.tags.BiomeTags.IS_OCEAN) || b.is(net.minecraft.tags.BiomeTags.IS_RIVER)
+                                        || b.is(net.minecraft.tags.BiomeTags.IS_BEACH) || b.is(net.minecraft.tags.BiomeTags.IS_MOUNTAIN)) dry = false;
+                            }
+                        }
+                        if (!dry) continue;
+                        int x = cx, z = cz;
+                        Incoming.LOG.info("SCENARIO raid site at {} {}", x, z);
+                        Minecraft.getInstance().execute(() -> cmd(String.format(java.util.Locale.ROOT, "tp @s %d 170 %d 0 40", x, z - 90)));
+                        return;
+                    }
+                }
                 var found = server.overworld().findClosestBiome3d(b -> b.is(net.minecraft.world.level.biome.Biomes.PLAINS),
                         net.minecraft.core.BlockPos.ZERO.atY(64), 6400, 32, 64);
                 var at = found == null ? net.minecraft.core.BlockPos.ZERO : found.getFirst();
                 Minecraft.getInstance().execute(() -> cmd(String.format(java.util.Locale.ROOT, "tp @s %d 170 %d 0 40", at.getX(), at.getZ())));
             });
         });
-        at(240, () -> {
+        at(raid ? 600 : 240, () -> {
             quickFlights();
             aimAhead(90);
-            eye = salvo ? target.add(0, 10, -30) : fire ? target.add(0, 12, -60) : mass ? target.add(0, 90, -420) : war ? target.add(0, 60, -700) : target.add(0, 25, -120);
+            // INCOMING_RAID_EYE "dx dy dz": the camera from the target (street view inside the raid: "0 2 -40")
+            String raidEye = System.getenv("INCOMING_RAID_EYE");
+            double[] re = raidEye == null ? new double[]{0, 40, -300}
+                    : java.util.Arrays.stream(raidEye.trim().split("\\s+")).mapToDouble(Double::parseDouble).toArray();
+            eye = raid ? target.add(re[0], re[1], re[2]) : salvo ? target.add(0, 10, -30) : fire ? target.add(0, 12, -60) : mass ? target.add(0, 90, -420) : war ? target.add(0, 60, -700) : target.add(0, 25, -120);
             Minecraft.getInstance().player.getAbilities().flying = true;
             hover = true;
             if (fire) {
@@ -2059,9 +2096,36 @@ public final class ClientScenario {
                 cmd("gamerule doFireTick true");
             }
             cmd(String.format(java.util.Locale.ROOT, "tp @s %.1f %.1f %.1f facing %.1f %.1f %.1f", eye.x, eye.y, eye.z, target.x,
-                    target.y + (salvo ? 6 : fire ? 20 : mass ? 60 : war ? 100 : 40), target.z));
+                    target.y + (raid ? (raidEye == null ? 25 : re[1] + 6) : salvo ? 6 : fire ? 20 : mass ? 60 : war ? 100 : 40), target.z));
         });
-        int start = fire ? 400 : 300;
+        int start = fire ? 400 : raid ? 900 : 300;
+        if (raid && System.getenv("INCOMING_RAID_WALLS") != null) {
+            // street stand-in: grey concrete walls 30 m high across the view at 25, 45 and 70 m in front of the camera, offset
+            // sideways, so smoke passes in front of, between and behind them
+            at(690, () -> {
+                // the eye on its own column's surface (motion-blocking: leaves and water count), the given height above it
+                var lv = Minecraft.getInstance().level;
+                int top = lv.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(eye.x), (int) Math.floor(eye.z));
+                double[] re = java.util.Arrays.stream(System.getenv("INCOMING_RAID_EYE").trim().split("\\s+")).mapToDouble(Double::parseDouble).toArray();
+                eye = new Vec3(eye.x, top + re[1], eye.z);
+                Incoming.LOG.info("SCENARIO street eye {} (surface {})", eye, top);
+                cmd(String.format(java.util.Locale.ROOT, "tp @s %.1f %.1f %.1f facing %.1f %.1f %.1f", eye.x, eye.y, eye.z, target.x, eye.y + 8, target.z));
+            });
+            at(700, () -> {
+                int[][] walls = {{-14, 25, 6}, {4, 45, 14}, {-30, 70, 20}};
+                for (int[] w : walls) {
+                    int x0 = (int) eye.x + w[0], z0 = (int) eye.z + w[1], y0 = (int) eye.y - 4;
+                    cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:light_gray_concrete", x0, y0, z0, x0 + w[2], y0 + 30, z0 + 1));
+                }
+                // windows in the nearest wall (glass panes, 2 × 2 m every 3 m) and a pool 8–20 m ahead: see-through surfaces
+                int x0 = (int) eye.x + walls[0][0], z0 = (int) eye.z + walls[0][1], y0 = (int) eye.y - 4;
+                for (int wy = 2; wy < 28; wy += 3)
+                    for (int wx = 1; wx + 1 < walls[0][2]; wx += 3)
+                        cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:glass_pane", x0 + wx, y0 + wy, z0, x0 + wx + 1, y0 + wy + 1, z0 + 1));
+                int py = (int) eye.y - 3;
+                cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:water", (int) eye.x - 6, py, (int) eye.z + 8, (int) eye.x + 6, py, (int) eye.z + 20));
+            });
+        }
         if (fire) {
             // wooden house 15×7×15 on target: Shahed hits its roof, the walls remain on fire
             at(340, () -> cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:oak_planks hollow", (int) target.x - 7,
@@ -2074,7 +2138,13 @@ public final class ClientScenario {
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.ExplosionEvent.Start e) -> {
             if (!e.getLevel().isClientSide() && smokeBlastTick < 0 && smokeArmed && e.getExplosion().center().distanceTo(target) < (mass ? 600 : war ? 250 : 60)) smokeBlastTick = tick;
         });
-        if (mass) {
+        if (raid) {
+            at(start + 2, () -> {
+                cmd(String.format(java.util.Locale.ROOT, "incoming salvo drone 60 150 at %.1f %.1f %.1f", target.x, target.y, target.z));
+                cmd(String.format(java.util.Locale.ROOT, "incoming salvo rocket 50 150 at %.1f %.1f %.1f", target.x, target.y, target.z));
+                cmd(String.format(java.util.Locale.ROOT, "incoming salvo missile 40 150 at %.1f %.1f %.1f", target.x, target.y, target.z));
+            });
+        } else if (mass) {
             // total war: 12 Shaheds and 4 missiles over 600 m every 20 s for three minutes (~150 hits)
             for (int k = 0; k < 10; k++) {
                 final int when = start + 2 + k * 400;
@@ -2098,12 +2168,356 @@ public final class ClientScenario {
         });
         for (int t = 20; t <= 20000; t += 20) {
             at(t, () -> {
-                Incoming.LOG.info("SCENARIO smoke sources {}, pall {}, layer {}, {}", ua.zentix.incoming.client.fx.smoke.SmokeGrid.sources(),
+                Incoming.LOG.info("SCENARIO smoke sources {}, pall {}, layer {}, {}, hero {}, {}", ua.zentix.incoming.client.fx.smoke.SmokeGrid.sources(),
                         ua.zentix.incoming.client.fx.layer.PallPass.describe(), ua.zentix.incoming.client.fx.layer.FxLayer.describeTiming(),
-                        ua.zentix.incoming.client.fx.FireSmoke.describe());
+                        ua.zentix.incoming.client.fx.FireSmoke.describe(), ua.zentix.incoming.client.far.FarBlasts.heroDescribe(),
+                        ua.zentix.incoming.client.fx.layer.HeroTiles.describe() + ", " + ua.zentix.incoming.client.far.MatterRows.describe());
             });
         }
         smokeMode = mode;
+    }
+
+    /**
+     * Matter of one strike cloud by age (strike-smoke review, matter round): one strike ({@code INCOMING_MATTER_WEAPON}
+     * drone or missile) on a dry grass field by day; at each age ({@code INCOMING_MATTER_AGES}, default 2…300 s) the world
+     * is frozen ({@code /tick freeze}) and the viewer takes the cloud from each distance ({@code INCOMING_MATTER_DISTANCES},
+     * default 150,500), frames {@code matter_<weapon>_<age>s_<distance>m}. One distance per run keeps the ground under the
+     * strike rendered: llvmpipe rebuilds the chunks a 350 m jump drops slower than the next age comes.
+     */
+    private void planMatter() {
+        String weapon = System.getenv().getOrDefault("INCOMING_MATTER_WEAPON", "drone");
+        matterWeapon = "missile".equals(weapon) ? WeaponType.MISSILE : WeaponType.DRONE;
+        matterName = "matter_" + weapon;
+        String distEnv = System.getenv("INCOMING_MATTER_DISTANCES");
+        matterDistances = distEnv == null ? new int[]{150, 500} : java.util.Arrays.stream(distEnv.split(",")).mapToInt(Integer::parseInt).toArray();
+        String agesEnv = System.getenv("INCOMING_MATTER_AGES");
+        matterAges = agesEnv == null ? new double[]{2, 5, 10, 20, 40, 60, 120, 300}
+                : java.util.Arrays.stream(agesEnv.split(",")).mapToDouble(Double::parseDouble).toArray();
+        String timeEnv = System.getenv().getOrDefault("INCOMING_MATTER_TIME", "6000");
+        // INCOMING_HERO_MAX: the hero volume cap for the whole run (0: puffs only); INCOMING_MATTER_AB=1: each view twice, puffs then hero
+        String heroMax = System.getenv("INCOMING_HERO_MAX");
+        if (heroMax != null) matterHeroMax = Integer.parseInt(heroMax);
+        String young = System.getenv("INCOMING_HERO_YOUNG");
+        if (young != null) ua.zentix.incoming.client.far.FarBlasts.scenarioHeroYoung(Double.parseDouble(young));
+        ua.zentix.incoming.client.far.FarBlasts.scenarioHeroMax(matterHeroMax);
+        matterAB = "1".equals(System.getenv("INCOMING_MATTER_AB"));
+        at(40, () -> {
+            cmd("time set " + timeEnv);
+            cmd("weather clear");
+            cmd("gamerule doDaylightCycle false");
+            Minecraft.getInstance().options.hideGui = true;
+            // the ground under a far strike is drawn (the game has LODs there; 12 chunks end at 192 m and leave sky under it)
+            if (java.util.Arrays.stream(matterDistances).max().orElse(0) > 150)
+                Minecraft.getInstance().options.renderDistance().set(Math.min(32, java.util.Arrays.stream(matterDistances).max().getAsInt() / 16 + 4));
+            var server = Minecraft.getInstance().getSingleplayerServer();
+            server.execute(() -> {
+                var found = server.overworld().findClosestBiome3d(b -> b.is(net.minecraft.world.level.biome.Biomes.PLAINS),
+                        BlockPos.ZERO.atY(64), 6400, 32, 64);
+                var at = found == null ? BlockPos.ZERO : found.getFirst();
+                Minecraft.getInstance().execute(() -> cmd(String.format(java.util.Locale.ROOT, "tp @s %d 170 %d 0 40", at.getX(), at.getZ())));
+            });
+        });
+        at(240, () -> {
+            quickFlights();
+            aimAhead(20);
+            int x0 = (int) Math.floor(target.x), z0 = (int) Math.floor(target.z), y0 = Math.max((int) target.y, 66);
+            target = new Vec3(x0 + 0.5, y0 + 1, z0 + 0.5);
+            // the viewer stands across the cloud's drift (the footage's view: the column leans across the frame); toward −Z the
+            // drift came at the 150 m eye and the cap passed it by 40 s (shape-report G9)
+            var drift = new ua.zentix.incoming.client.fx.smoke.CloudModel(ua.zentix.incoming.client.fx.BlastSource.of(matterWeapon, false),
+                    ua.zentix.incoming.client.fx.smoke.CloudModel.Air.of(ua.zentix.incoming.client.fx.ClientAir.now(), 0.5));
+            double ux = drift.driftX(60), uz = drift.driftZ(60), un = Math.hypot(ux, uz);
+            if (un > 1) {
+                double vx = -uz / un, vz = ux / un;
+                if (vz < 0) { vx = -vx; vz = -vz; }
+                matterViewX = vx;
+                matterViewZ = vz;
+            }
+            Incoming.LOG.info("SCENARIO matter target {}, view toward {} {} (drift at 60 s {} {} m)", xyz(target),
+                    String.format(java.util.Locale.ROOT, "%.2f", matterViewX), String.format(java.util.Locale.ROOT, "%.2f", matterViewZ),
+                    String.format(java.util.Locale.ROOT, "%.0f", ux), String.format(java.util.Locale.ROOT, "%.0f", uz));
+            Minecraft.getInstance().player.getAbilities().flying = true;
+            hover = true;
+        });
+        // the fills wait for the server's chunks under them ("That position is not loaded" otherwise: the 10 s after the teleport
+        // do not generate them on a CPU host), then the viewer goes to its place
+        for (int k = 260; k < 6000; k += 20) at(k, () -> {
+            if (matterFillAsked) return;
+            int half = 80, reach = Math.min(200, matterDistances[0]);
+            int x0 = (int) Math.floor(target.x), z0 = (int) Math.floor(target.z);
+            var server = Minecraft.getInstance().getSingleplayerServer();
+            server.execute(() -> {
+                if (matterFillAsked) return;
+                int ex = (int) Math.floor(target.x - reach * matterViewX), ez = (int) Math.floor(target.z - reach * matterViewZ);
+                for (int cx = (Math.min(x0, ex) - half) >> 4; cx <= (Math.max(x0, ex) + half) >> 4; cx++)
+                    for (int cz = (Math.min(z0, ez) - half) >> 4; cz <= (Math.max(z0, ez) + half) >> 4; cz++) if (!server.overworld().hasChunk(cx, cz)) return;
+                matterFillAsked = true;
+                Minecraft.getInstance().execute(this::matterFill);
+            });
+        });
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.ExplosionEvent.Start e) -> {
+            if (!e.getLevel().isClientSide() && matterBlast < 0 && matterArmed && e.getExplosion().center().distanceTo(target) < 80) matterBlast = tick;
+        });
+        // the ground under the strike builds its chunks first, then the strike. llvmpipe builds a 32-chunk view nearest first and
+        // never reached the far strike's ground in 7.5 min ("ground drawn false": sky under the skirt at 500 m); a far view is
+        // first held at the near spot until the strike's sections are built, then moves out (they stay within render distance)
+        // and waits for the ground between
+        for (int k = 1200; k < 9000; k += 20) {
+            int at = k;
+            at(k, () -> {
+                if (matterArmed || !matterFilled) return;
+                var lr = Minecraft.getInstance().levelRenderer;
+                BlockPos ground = BlockPos.containing(target.x, target.y - 1, target.z);
+                boolean ready = lr.isSectionCompiled(ground) && lr.isSectionCompiled(ground.offset(0, 0, -32)) && lr.isSectionCompiled(ground.offset(0, 0, 32));
+                int d = matterDistances[0];
+                if (d > 200 && !matterOut) {
+                    if (!ready && at < 6000) return;
+                    Incoming.LOG.info("SCENARIO matter strike ground drawn {} at tick {}, viewer out to {} m", ready, at, d);
+                    matterOut = true;
+                    matterOutTick = at;
+                    matterLook(d, 0);
+                    return;
+                }
+                if (d > 200) {
+                    // the terrain between: the field's near edge and half way to the eye
+                    boolean between = ready && lr.isSectionCompiled(ground.offset((int) (-100 * matterViewX), 0, (int) (-100 * matterViewZ)))
+                            && lr.isSectionCompiled(ground.offset((int) (-d / 2 * matterViewX), 0, (int) (-d / 2 * matterViewZ)));
+                    if (!between && at < Math.min(8980, matterOutTick + 4800)) return;
+                    ready = between;
+                } else if (!ready && at < 8980) return;
+                Incoming.LOG.info("SCENARIO matter strike at tick {}, ground drawn {}", at, ready);
+                matterArmed = true;
+                cmd(String.format(java.util.Locale.ROOT, "incoming %s at %.1f %.1f %.1f", weapon, target.x, target.y, target.z));
+            });
+        }
+        // the game draws a far strike's ground with LODs past render distance; vanilla's terrain fog here ends at the 32-chunk limit
+        // and drew the ground at 500 m in the sky's colour: the far view's fog starts past the strike (rig, as the LODs do)
+        if (java.util.Arrays.stream(matterDistances).max().orElse(0) > 200) {
+            double far = java.util.Arrays.stream(matterDistances).max().getAsInt();
+            NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ViewportEvent.RenderFog e) -> {
+                if (e.getMode() != net.minecraft.client.renderer.FogRenderer.FogMode.FOG_TERRAIN) return;
+                e.setNearPlaneDistance((float) (1.2 * far));
+                e.setFarPlaneDistance((float) (1.6 * far));
+                e.setCanceled(true);
+            });
+        }
+        matterOn = true;
+    }
+
+    private boolean matterAB;
+    /** Hero cap of the run's frames (INCOMING_HERO_MAX, default 16). */
+    private int matterHeroMax = 16;
+    /** Sweep age (s, NaN none), its steps out (2° each) and back, the start yaw, the step done. */
+    private final double matterSweepAge = System.getenv("INCOMING_MATTER_SWEEP") == null ? Double.NaN : Double.parseDouble(System.getenv("INCOMING_MATTER_SWEEP"));
+    private static final int SWEEP_STEPS = 45;
+    private float matterSweepYaw;
+    private int matterSweep;
+    private boolean matterOn, matterArmed, matterPlanned, matterFilled, matterOut;
+    /** Horizontal unit direction from the viewer to the strike ({@link #planMatter}: across the drift). */
+    private double matterViewX = 0, matterViewZ = 1;
+    private int matterOutTick;
+    private volatile boolean matterFillAsked;
+
+    /**
+     * A dry grass field under the strike (the dust colour is the ground's), 160 m across: the skirt spreads over it; and a wedge
+     * cleared toward the viewer (toward −Z), widening from 15 m at the eye side to the field: trees between would hide the
+     * cloud's foot and the skirt drifting off the axis. Then the viewer goes to its place.
+     */
+    private void matterFill() {
+        int x0 = (int) Math.floor(target.x), z0 = (int) Math.floor(target.z), y0 = (int) target.y - 1, half = 80;
+        int reach = Math.min(200, matterDistances[0]);
+        for (int z = z0 + half; z >= z0 - half; z -= 6) fillColumn(x0 - half, Math.max(z - 5, z0 - half), x0 + half, z, y0);
+        // the wedge toward the viewer, along the view direction: squares 5 m apart, 15 m half-wide at the eye side
+        for (int d = half; d <= reach; d += 5) {
+            int w = (int) Math.round(15 + (half - 15) * (double) (reach - d) / Math.max(reach - half, 1));
+            int cx = (int) Math.floor(target.x - d * matterViewX), cz = (int) Math.floor(target.z - d * matterViewZ);
+            fillColumn(cx - w, cz - w, cx + w, cz + w, y0);
+        }
+        Incoming.LOG.info("SCENARIO matter field filled at tick {}", tick);
+        matterFilled = true;
+        matterLook(Math.min(matterDistances[0], 150), 0);
+    }
+    /** Dirt under a grass top and air above it over the box (x1, z1)–(x2, z2) at ground row y0. */
+    private void fillColumn(int x1, int z1, int x2, int z2, int y0) {
+        cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:dirt", x1, y0 - 4, z1, x2, y0 - 1, z2));
+        cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:grass_block", x1, y0, z1, x2, y0, z2));
+        cmd(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", x1, y0 + 1, z1, x2, y0 + 30, z2));
+    }
+    private int matterBlast = -1, matterNext, matterTicks, matterStage = -1, matterWait, matterDone;
+    private double[] matterAges;
+    private String matterName;
+    private WeaponType matterWeapon;
+    private int[] matterDistances;
+
+    /** Viewer {@code distance} m from the target toward −Z, 40 m up, looking at the cloud of age {@code age} (whole height). */
+    private void matterLook(double distance, double age) {
+        var model = new ua.zentix.incoming.client.fx.smoke.CloudModel(ua.zentix.incoming.client.fx.BlastSource.of(matterWeapon, false),
+                ua.zentix.incoming.client.fx.smoke.CloudModel.Air.of(ua.zentix.incoming.client.fx.ClientAir.now(), 0.5));
+        double t = Math.max(age, 0.5);
+        double top = age > 0 ? model.height(t) + 1.2 * model.radius(t) : 30;
+        // near: above the crowns beside the cleared corridor (side trees within 20 m of the eye fill the frame lower); far: above the trees between
+        double up = distance <= 200 ? 25 : 40;
+        double vx = matterViewX, vz = matterViewZ, rx = vz, rz = -vx;
+        eye = new Vec3(target.x - distance * vx, target.y + up, target.z - distance * vz);
+        // the whole cloud when it fits, else the foot held at 0.85 of the lower half-frame and as much above as fits
+        double half = Math.toRadians(0.5 * Minecraft.getInstance().options.fov().get());
+        var window = Minecraft.getInstance().getWindow();
+        double across = Math.atan(Math.tan(half) * window.getWidth() / Math.max(1.0, window.getHeight()));
+        double dx = age > 0 ? model.driftX(t) : 0, dz = age > 0 ? model.driftZ(t) : 0;
+        // across the frame: the angle between the foot (the strike) and the drifted cap, its middle held, the foot no nearer the
+        // side than 0.85 of the half-frame (at 0.35 of the drift the cap left a 150 m frame by 20 s, shape-report G9)
+        double lateral = dx * rx + dz * rz, along = dx * vx + dz * vz;
+        double capYaw = Math.atan2(lateral, distance + along), yaw = Math.signum(capYaw) * Math.min(0.5 * Math.abs(capYaw), 0.85 * across);
+        double horizontal = Math.hypot(distance + along, lateral);
+        double foot = Math.atan2(-up, distance), crown = Math.atan2(top - up, horizontal);
+        double pitch = Math.min(0.5 * (foot + crown), foot + 0.85 * half);
+        double fx = vx * Math.cos(yaw) + rx * Math.sin(yaw), fz = vz * Math.cos(yaw) + rz * Math.sin(yaw);
+        Vec3 c = new Vec3(eye.x + 100 * fx, eye.y + 100 * Math.tan(pitch), eye.z + 100 * fz);
+        if (age > 0) matterStemLog(model, t, vx, vz);
+        Incoming.LOG.info("SCENARIO matter look {} m, age {} s: top {} m, pitch {} deg, yaw {} deg, cap drift {} {} m", (int) distance, age, (int) top,
+                String.format(java.util.Locale.ROOT, "%.1f", Math.toDegrees(pitch)), String.format(java.util.Locale.ROOT, "%.1f", Math.toDegrees(yaw)),
+                String.format(java.util.Locale.ROOT, "%.0f", dx), String.format(java.util.Locale.ROOT, "%.0f", dz));
+        cmd(String.format(java.util.Locale.ROOT, "tp @s %.1f %.1f %.1f facing %.1f %.1f %.1f", eye.x, eye.y, eye.z, c.x, c.y, c.z));
+    }
+
+    /**
+     * The stem as FarBlasts.StemRow draws it (the pieces' first start to last end, length-weighted mean σ, taper top/foot) and the air
+     * it leans in, for the frame probe: the drawn column's width per image row against the row's own σ (shape-report round 6).
+     */
+    private void matterStemLog(ua.zentix.incoming.client.fx.smoke.CloudModel model, double t, double vx, double vz) {
+        double[] row = {Double.NaN, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+        model.blobs(t, new ua.zentix.incoming.client.fx.smoke.CloudModel.Blobs() {
+            @Override
+            public void blob(double x, double y, double z, double sh, double sv, double soot, double dust, double water, double k, double rise) {}
+
+            @Override
+            public void stem(double ax, double ay, double az, double sa, double sootA, double dustA, double bx, double by, double bz, double sb,
+                             double sootB, double dustB, double k, double rise) {
+                double len = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay) + (bz - az) * (bz - az));
+                if (Double.isNaN(row[0])) { row[0] = ax; row[1] = ay; row[2] = az; row[6] = sa; }
+                row[3] = bx; row[4] = by; row[5] = bz; row[7] = sb;
+                row[8] += 0.5 * (sa + sb) * len;
+                row[9] += len;
+            }
+        });
+        var air = ua.zentix.incoming.client.fx.smoke.CloudModel.Air.of(ua.zentix.incoming.client.fx.ClientAir.now(), 0.5);
+        if (Double.isNaN(row[0])) {
+            Incoming.LOG.info("SCENARIO matter stem age {} s: none; wind {} {} m/s class {}", String.format(java.util.Locale.ROOT, "%.0f", t),
+                    String.format(java.util.Locale.ROOT, "%.2f", air.windX()), String.format(java.util.Locale.ROOT, "%.2f", air.windZ()), air.spread());
+            return;
+        }
+        double dx = row[3] - row[0], dy = row[4] - row[1], dz = row[5] - row[2];
+        // lean across the view (the frame's horizontal) and along it, degrees from vertical
+        double rx = vz, rz = -vx, across = dx * rx + dz * rz, along = dx * vx + dz * vz;
+        double leanAcross = Math.toDegrees(Math.atan2(Math.abs(across), dy)), mean = row[8] / Math.max(row[9], 1e-9);
+        Incoming.LOG.info("SCENARIO matter stem age {} s: foot {} {} {} top {} {} {} m, σ foot {} top {} mean {} (taper {}), lean across the view {} deg, along {} m; cap σh {}; wind {} {} m/s at 10 m factor {}, class {}",
+                String.format(java.util.Locale.ROOT, "%.0f", t), String.format(java.util.Locale.ROOT, "%.1f", row[0]), String.format(java.util.Locale.ROOT, "%.1f", row[1]),
+                String.format(java.util.Locale.ROOT, "%.1f", row[2]), String.format(java.util.Locale.ROOT, "%.1f", row[3]), String.format(java.util.Locale.ROOT, "%.1f", row[4]),
+                String.format(java.util.Locale.ROOT, "%.1f", row[5]), String.format(java.util.Locale.ROOT, "%.2f", row[6]), String.format(java.util.Locale.ROOT, "%.2f", row[7]),
+                String.format(java.util.Locale.ROOT, "%.2f", mean), String.format(java.util.Locale.ROOT, "%.2f", row[7] / Math.max(row[6], 1e-9)),
+                String.format(java.util.Locale.ROOT, "%.1f", leanAcross), String.format(java.util.Locale.ROOT, "%.1f", along),
+                String.format(java.util.Locale.ROOT, "%.2f", model.sigmaH(t)), String.format(java.util.Locale.ROOT, "%.2f", air.windX()),
+                String.format(java.util.Locale.ROOT, "%.2f", air.windZ()), String.format(java.util.Locale.ROOT, "%.2f", air.wind(10)), air.spread());
+    }
+
+    private void matterEvents() {
+        if (!matterOn || matterBlast < 0 || matterPlanned) return;
+        matterPlanned = true;
+        Incoming.LOG.info("SCENARIO matter blast at tick {}", matterBlast);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Post e) -> matterFrame());
+    }
+
+    /** Client tick: the cloud's age in unfrozen ticks since the blast; at the next age, freeze and start its window. */
+    private void matterTick() {
+        if (!matterOn || matterBlast < 0 || matterStage >= 0) return;
+        matterTicks++;
+        if (matterNext >= matterAges.length) {
+            if (matterTicks >= 40 + matterDone) {
+                Incoming.LOG.info("SCENARIO done");
+                Minecraft.getInstance().stop();
+            }
+            return;
+        }
+        if (matterTicks / 20.0 >= matterAges[matterNext] - 0.05) {
+            cmd("tick freeze");
+            matterStage = 0;
+            matterWait = 3;
+        }
+    }
+
+    /** Rendered frame: teleport, settle, shot for each distance, then unfreeze (frames drive it: llvmpipe batches ticks). */
+    private void matterFrame() {
+        if (matterStage < 0 || --matterWait > 0) return;
+        double age = matterAges[matterNext];
+        int stages = matterAB ? 4 : 3, k = matterStage / stages;
+        if (k < matterDistances.length) {
+            int d = matterDistances[k];
+            String name = String.format(java.util.Locale.ROOT, "%s_%ds_%dm", matterName, (int) age, d);
+            Minecraft mc = Minecraft.getInstance();
+            int stage = matterStage % stages;
+            // A/B: the puffs (hero cap 0) first, then the hero volumes of the same frozen moment and view
+            if (matterAB && stage == 1) {
+                Incoming.LOG.info("SCENARIO matter {}_puffs at tick {} pall {} hero {}", name, tick, ua.zentix.incoming.client.fx.layer.PallPass.describe(),
+                        ua.zentix.incoming.client.far.FarBlasts.heroDescribe());
+                Screenshot.grab(mc.gameDirectory, name + "_puffs.png", mc.getMainRenderTarget(), c -> {});
+                ua.zentix.incoming.client.far.FarBlasts.scenarioHeroMax(16);
+                matterWait = 12;
+                matterStage++;
+                return;
+            }
+            if (matterAB && stage > 1) stage--;
+            switch (stage) {
+                case 0 -> {
+                    if (matterAB) ua.zentix.incoming.client.far.FarBlasts.scenarioHeroMax(0);
+                    matterLook(d, age);
+                    matterWait = 12;
+                }
+                case 1 -> {
+                    Incoming.LOG.info("SCENARIO matter {} at tick {} pall {} hero {}", name, tick, ua.zentix.incoming.client.fx.layer.PallPass.describe(),
+                            ua.zentix.incoming.client.far.FarBlasts.heroDescribe());
+                    Screenshot.grab(mc.gameDirectory, name + (matterAB ? "_hero" : "") + ".png", mc.getMainRenderTarget(), c -> {});
+                    // the same view without distant visuals: the probe's background. The hero volumes draw in the pall pass, which
+                    // that switch does not hide: their cap goes to 0 too, for longer than the slot fade (FarBlasts.HERO_FADE, ≤ 0.25 s a frame)
+                    ua.zentix.incoming.client.far.FarRenderer.scenarioHidden(true);
+                    ua.zentix.incoming.client.far.FarBlasts.scenarioHeroMax(0);
+                    matterWait = 8;
+                }
+                default -> {
+                    Screenshot.grab(mc.gameDirectory, name + "_clean.png", mc.getMainRenderTarget(), c -> {});
+                    ua.zentix.incoming.client.far.FarRenderer.scenarioHidden(false);
+                    ua.zentix.incoming.client.far.FarBlasts.scenarioHeroMax(matterHeroMax);
+                    matterWait = 1;
+                }
+            }
+            matterStage++;
+            return;
+        }
+        // the sweep (INCOMING_MATTER_SWEEP=<age>): the camera turns from the cloud's left of the frame out past its right edge and
+        // back in, one frame per step, the client's own yaw (no teleport lag): a cloud entering at the screen edge (hero-report E6)
+        if (Math.abs(age - matterSweepAge) < 1e-6 && matterSweep < 2 * SWEEP_STEPS + 1) {
+            var player = Minecraft.getInstance().player;
+            if (matterSweep == 0) matterSweepYaw = player.getYRot();
+            int i = matterSweep, step = i <= SWEEP_STEPS ? i : 2 * SWEEP_STEPS - i;
+            float yaw = matterSweepYaw - 2f * step;
+            player.setYRot(yaw);
+            player.yRotO = yaw;
+            if (i > 0) {
+                Minecraft mc = Minecraft.getInstance();
+                String name = String.format(java.util.Locale.ROOT, "%s_sweep_f%02d", matterName, i);
+                Incoming.LOG.info("SCENARIO matter {} yaw {} pall {} hero {}", name, String.format(java.util.Locale.ROOT, "%.1f", yaw),
+                        ua.zentix.incoming.client.fx.layer.PallPass.describe(), ua.zentix.incoming.client.far.FarBlasts.heroDescribe());
+                // the frame drawn with the previous step's yaw: this event runs after the frame
+                Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> {});
+            }
+            matterSweep++;
+            matterWait = 1;
+            return;
+        }
+        matterLook(matterDistances[0], age);
+        cmd("tick unfreeze");
+        matterStage = -1;
+        matterNext++;
+        matterDone = matterTicks;
     }
 
     /** Footage {@link #planSmoke} from the first explosion at the target. */
@@ -2137,11 +2551,54 @@ public final class ClientScenario {
             });
             return;
         }
-        if ("smoke-war".equals(smokeMode) || "smoke-mass".equals(smokeMode)) {
+        if ("smoke-war".equals(smokeMode) || "smoke-mass".equals(smokeMode) || "smoke-raid".equals(smokeMode)) {
             // each frame, then the same instant with settled smoke drawn as a young billow (A/B of SmokePuffs.settled)
             boolean mass = "smoke-mass".equals(smokeMode);
             int[] times = mass ? new int[]{60, 180, 300, 420} : new int[]{20, 90, 180, 300};
             String name = mass ? "smoke_mass_" : "smoke_war_";
+            if ("smoke-raid".equals(smokeMode)) {
+                for (int s : System.getenv("INCOMING_RAID_EYE") != null ? new int[]{15, 30, 45, 60, 70, 80, 100, 120, 150}
+                        : new int[]{5, 15, 30, 60, 90, 120, 180}) shot(b + 20 * s, "smoke_raid_" + s + "s");
+                // INCOMING_RAID_PUFFS_AT s: from then the clouds are puffs (volumes off), with shots 2 s and 8 s after (A/B)
+                // INCOMING_RAID_DIAG_SWEEP "from to": each second a normal shot, one without the pall's world terms (PallDiag 16)
+                // and one without the pall (PallDiag 4), to place a defect in its pass
+                String sweep = System.getenv("INCOMING_RAID_DIAG_SWEEP");
+                if (sweep != null) {
+                    String[] ft = sweep.trim().split("\\s+");
+                    // a llvmpipe frame takes ~1.5 s: each condition holds a second before its shot
+                    for (int sw = Integer.parseInt(ft[0]); sw <= Integer.parseInt(ft[1]); sw += 3) {
+                        int w0 = b + 20 * sw, sec = sw;
+                        at(w0, () -> ua.zentix.incoming.client.fx.layer.DustWallDiag.composite = 0);
+                        shot(w0 + 18, "sweep_" + sec + "_n");
+                        at(w0 + 20, () -> ua.zentix.incoming.client.fx.layer.DustWallDiag.composite = 16);
+                        shot(w0 + 38, "sweep_" + sec + "_d16");
+                        at(w0 + 40, () -> ua.zentix.incoming.client.fx.layer.DustWallDiag.composite = 4);
+                        shot(w0 + 58, "sweep_" + sec + "_d4");
+                        at(w0 + 60, () -> ua.zentix.incoming.client.fx.layer.DustWallDiag.composite = 0);
+                    }
+                }
+                // INCOMING_RAID_NOHIST_AT s: two seconds without the pall's history (the raw rays), a shot in the middle
+                String noHist = System.getenv("INCOMING_RAID_NOHIST_AT");
+                if (noHist != null) {
+                    int hs = Integer.parseInt(noHist.trim());
+                    at(b + 20 * hs, () -> ua.zentix.incoming.client.far.FarBlasts.scenarioHeroProbe(
+                            System.getenv("INCOMING_RAID_SEE_OLD") != null ? 32 : 16));
+                    shot(b + 20 * hs + 20, "smoke_raid_" + (hs + 1) + (System.getenv("INCOMING_RAID_SEE_OLD") != null ? "s_seeold" : "s_rays"));
+                    at(b + 20 * (hs + 2), () -> ua.zentix.incoming.client.far.FarBlasts.scenarioHeroProbe(0));
+                }
+                String puffsAt = System.getenv("INCOMING_RAID_PUFFS_AT");
+                if (puffsAt != null) {
+                    int ps = Integer.parseInt(puffsAt.trim());
+                    at(b + 20 * ps, () -> ua.zentix.incoming.client.far.FarBlasts.scenarioHeroMax(0));
+                    shot(b + 20 * (ps + 2), "smoke_raid_" + (ps + 2) + "s_puffs");
+                    shot(b + 20 * (ps + 8), "smoke_raid_" + (ps + 8) + "s_puffs");
+                }
+                at(b + 20 * 182, () -> {
+                    Incoming.LOG.info("SCENARIO done");
+                    Minecraft.getInstance().stop();
+                });
+                return;
+            }
             for (int s : times) {
                 shot(b + 20 * s, name + s + "s");
                 at(b + 20 * s + 2, () -> ua.zentix.incoming.client.far.SmokePuffs.scenarioSettled(false));

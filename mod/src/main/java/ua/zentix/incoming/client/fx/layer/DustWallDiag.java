@@ -12,6 +12,8 @@ public final class DustWallDiag {
     public static volatile int rung = -1;
     /** False: every frame's march is resolved without the history. */
     public static volatile boolean history = true;
+    /** The pall rays' accumulation (fx_pall_resolve): false takes each frame's rays alone (hero-volume probes). */
+    public static volatile boolean pallHistory = true;
     /** False: every march pixel is traced every frame (no interleaved rays). */
     public static volatile boolean interleave = true;
     /** True: the march's per-frame offsets (ray within its pixel, sample offset along it) stay at frame 0's. */

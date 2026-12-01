@@ -23,8 +23,10 @@ paths:
   priority uses snapshot age in seconds, including time hidden, with young clouds first. Reserve the measured
   source cost plus margin before starting its next emit. Never replay a partial snapshot or one from the future.
   On return from exclusion, discard a snapshot older than 0.25 s until the first fresh update; continuously visible clouds retain their last
-  complete snapshot even when the refresh round is longer at low FPS. Preserve original source order during replay:
-  puff merging is order-sensitive. Fire and nuclear sources retain their existing paths.
+  complete snapshot even when the refresh round is longer at low FPS. Between refreshes a snapshot is replayed moved
+  on at each entry's rate from the sample before (matched by identity, `Sink.slot`), no farther ahead than that interval:
+  held still, a cloud of a 100-strike round stood for ~6 frames and stepped every 0.1 s (`SmokeJitterTest`).
+  Preserve original source order during replay: puff merging is order-sensitive. Fire and nuclear sources retain their existing paths.
 - Selection uses distance to the bound centre: broad empty margins must not dominate nearby clouds.
   `GroundDust.support` builds interval bounds from displayed-ring mass moments, monotone lofted fractions and
   entrainment survival; common ring settling cancels. Positive/negative wind sums cover terrain delays.
@@ -62,6 +64,53 @@ paths:
   (`StrikeClouds.surface`, the client's `overSurface` columns, `Terrain.dustTop`). The dust sectors read today's ground
   (a crater changes the inner band). A model costs ~2.5–3 ms to build, live or resent, so resent builds share
   `BUILD_NANOS` (3 ms) a tick, nearest first, each waiting up to `CHUNK_WAIT` for the chunk under it.
+
+- Hero volumes (`fx/smoke/HeroShape`, `hero.glsl` in the general `fx_pall` ray, slots `FarBlasts.heroes`, at most 16 by
+  screen size): a young strike cloud drawn as three analytic densities moment-matched to the very Gaussians `CloudModel.blobs`
+  emits for its puffs (cap layers, the tapered stem pieces with their soot, the crushed skirt; the wave-lifted ground dust
+  stays puffs), so both renderers draw one matter (`HeroShapeTest`: extinction per part, stem foot/top σ and soot share).
+  The puffs of those parts take the opacity the slot leaves (`Sink.hero`, kept in the snapshot's look field). Only while
+  young: to `FarBlasts.HERO_YOUNG` 20 s at 50 kg, W^⅓-scaled, then the puffs over a 0.6 s crossfade (blind judge vs
+  footage: the volume won the young day pairs, the puffs the 40–60 s ones). Light by the puffs' laws, not the pall's: sky
+  light on matter as on open-sky blocks (`PallPass.Frame.heroSky`; the pall's sky colour drew it blue by day and black at
+  dusk), fire light with the puffs' reach (16 r) and on-screen cap (`fx_balls.glsl`; unclipped, a crater fire 80 m below lit
+  the night cap flat orange). Heroes never enter the near volume: a frame with nothing else for the pall
+  (`Frame.heroesOnly`) skips its passes and clears its sums to clear air. `-Dincoming.hero.max=0` turns them off.
+
+- fullvol (`FarBlasts.FULLVOL`, default; `-Dincoming.smoke.fullvol=false` the puffs with young heroes): every land blast cloud
+  is the hero volume for its whole life, with the wave-lifted ground dust as a fourth part, up to `VOL_MAX` 256 by screen size;
+  its cap/stem/skirt/ground puffs are not emitted while its slot is whole. Every other source is matter rows of the same table
+  (`MatterRows`, kind 1 in texel 10.w): the clumps the preparation replays for it (fire plumes, curtain, condensation, water,
+  launch clouds, debris smoke, clouds past the cap, a fading slot's parts by `Sink.hero`), binned in emission order at equal
+  extinction shares (a clump on a share's boundary split there; a full source always its ten bins: whole clumps or a bin
+  count following the clumps regrouped a water strike's mist ring with its landing jets, a ray's transmittance 0.61 in one
+  frame at the street camera, `WaterMatterSwitchTest`) and moment-matched to capsules (Gaussian of σ around a segment), five
+  a row, two rows a source while rows last, then one capsule each, shared; the puffs draw nothing (`MatterRowsTest`). A capsule reaches where its
+  τ across falls to 0.01 (1.5–3σ, `MatterRows.reach`); matter rows take 3 to half-share steps. Each capsule is eroded against
+  its own peak and divided by the erosion's mean keep (body 0.568, ends 0.407: its matter whole, `FirePlumeMatterTest`);
+  against the row's largest peak a crater plume's bent part drew 6–27 % of its law. Few steps (matter rows, every crossing
+  past three budgets at two samples) are stratified over the whole crossing: the adaptive march's jittered start and
+  its 0.5-τ steps drew a 0.67-τ capsule at 0.50 with three samples. A `?:` inside an expression loses
+  its parentheses in Veil's writer: give it its own statement.
+  A shape rebuild (`HeroShape.write`: the model's whole emission) costs 0.1–0.3 ms, so shapes are cached per cloud
+  (`ShapeTrack`), rebuilt every 4 % of their age (most overdue first, `volPlan`, ~1 ms a frame): a rebuild starts from the
+  drawn shape toward the model's one interval ahead, never snaps (snapping an extrapolated shape popped every edge), and a
+  starved track moves on by the rate of its last two model targets, never the drawn rate (that fed corrections back:
+  `ShapeTrackTest`). Screen tiles (`HeroTiles`, 32 × 18; a matter row by its capsules; each cloud binned as its column and its low parts' own
+  discs, texel 15) list every box they overlap, nearest first, in one shared pool (tile headers, then the entries: a raid
+  peak asks 231 of its densest tile, 53 000 of 95 000, `RaidTilesTest`; fixed lists of 64 dropped the far half at
+  135–140 s; past the pool every tile keeps the same most, its nearest) and feed the ray: the tile's clouds front to back, each with its own air, stopping when opaque; steps shared
+  per pixel (4 × the rung's ray steps) among the boxes the ray crosses, never the tile's list (a list change stepped whole
+  tiles). The crushed skirt
+  at `HeroShape.SKIRT_FINE` of its extinction (calibration to footage, foot τ 0.35–0.55 over a meadow); the wave-lifted ground
+  dust at its law (GroundDust settles it by size bins: at the skirt's share it drew 5 % of the law and differed from its puffs).
+  The composite lays the rays' matter in front of a see-through surface (pane, water) when the frame has heroes
+  (`PallHeroes` in `fx_pall_composite` `mediumTo`): heroes are marched from the eye, not from the near volume's end, so
+  the near-volume split laid a street's smoke behind every pane, tinted, in near-volume cells. Light from below a hero is
+  the sunlit ground shaded along the sun's ray from that ground, never the column through the point (a flat black
+  underside over a street camera). A high cap shades the sun and its share of the sky dome on points below it
+  (`heroCapAbove`; the light samples reach only 1.2-1.4 cap radii: ground dust under a 200 m cap glowed white).
+  Veil's GLSL writer drops the semicolon after a statement `x++;`/`x--;` (shader fails only in game): write `x += 1;`.
 
 ## Time
 - Every conventional cloud, ground dust, smoke source and trail ages on the motion age M (`docs/design/time.md` §8.3

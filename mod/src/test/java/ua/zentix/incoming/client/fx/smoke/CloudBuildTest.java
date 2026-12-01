@@ -93,10 +93,12 @@ class CloudBuildTest {
     @Test
     void cloudShearRetainsEagerMidpointIntegralAndLastNode() {
         var cloud = new CloudModel(BlastSource.of(WeaponType.DRONE, false), shelteredAir());
-        // Eager 0.5 s midpoint integral at 341c2ea6f; includes interpolation and saturation beyond its last node.
+        // Eager 0.5 s midpoint integral at 341c2ea6f; includes interpolation and saturation beyond its last node. The table ends at the
+        // cloud's life: 3600 s at 341c2ea6f, a·W^⅓ = 276 s since the visible-life law (CloudModel.LIFE_SOIL), so the saturated value
+        // is the integral to 276 s (re-recorded; the samples before it are unchanged).
         double[][] samples = {{.25, .07731091024233902}, {.5, .15462182048467804},
                 {.75, .2610780657746321}, {30, 13.329494828586146},
-                {3600.25, 5109.520422393245}, {3600.5, 5110.18916115787}, {3600.75, 5110.18916115787}};
+                {3600.25, 122.19608758184484}, {3600.5, 122.19608758184484}, {3600.75, 122.19608758184484}};
         for (int i : new int[]{0, 1, 2, 3, 4, 5, 6, 0, 3, 2}) {
             assertEquals(samples[i][1], cloud.shear(samples[i][0]), 1e-8, "shear at " + samples[i][0]);
         }
@@ -107,12 +109,14 @@ class CloudBuildTest {
         var ground = new GroundDust.Ground(GroundDust.Ground.filled(1), GroundDust.Ground.filled(0),
                 GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), (x, z) -> Math.abs(x) % 30 < 8 ? 0 : 20);
         var dust = GroundDust.skirt(150, 0, 1000, ground, shelteredAir());
-        // Baseline 341c2ea6f: count, then index-weighted x/y/z, horizontal/vertical width and extinction mass.
-        // Ordered moments exercise all 24 clumps without storing an entire reference implementation in CI.
-        double[] early = {24, 93.96697120363388, 1020.254212495768, -804.5176478102983,
-                1342.5059173567042, 1275.31776561971, 18118.72192713457};
-        double[] late = {24, 486.075663173261, 1104.6254604219735, -3229.9704615442633,
-                3713.2121720790315, 1380.7818255274667, 16855.654055814593};
+        // Baseline 341c2ea6f, re-recorded for the skirt's edge width without the σv floor (x/z moved; the skirt's Kuhl top is
+        // 2·W^⅓ as at the baseline: 2.5·SKIRT_TOP·W^⅓/SKIRT_SEEN): count, then index-weighted x/y/z, horizontal/vertical width and
+        // extinction mass. Ordered moments exercise all 24 clumps without storing an entire
+        // reference implementation in CI.
+        double[] early = {24.0, 109.22554173936186, 1020.254212495768, -756.6631039259279, 1342.5059173567042, 1275.31776561971,
+                18118.72192713457};
+        double[] late = {24.0, 487.17307703888935, 1104.6254604219735, -3182.115917659893, 3713.2121720790315, 1380.7818255274667,
+                16855.654055814593};
         assertArrayEquals(early, streetMoments(dust, 1), 1e-7);
         assertArrayEquals(late, streetMoments(dust, 30), 1e-7);
         assertArrayEquals(early, streetMoments(dust, 1), 1e-7, "rewind after terrain paths have advanced");
