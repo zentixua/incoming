@@ -82,8 +82,10 @@ paths:
   its cap/stem/skirt/ground puffs are not emitted while its slot is whole. Every other source is matter rows of the same table
   (`MatterRows`, kind 1 in texel 10.w): the clumps the preparation replays for it (fire plumes, curtain, condensation, water,
   launch clouds, debris smoke, clouds past the cap, a fading slot's parts by `Sink.hero`), binned in emission order at equal
-  extinction shares and moment-matched to capsules (Gaussian of σ around a segment), five a row, two rows a source while
-  rows last, then one capsule each, shared; the puffs draw nothing (`MatterRowsTest`). A capsule reaches where its
+  extinction shares (a clump on a share's boundary split there; a full source always its ten bins: whole clumps or a bin
+  count following the clumps regrouped a water strike's mist ring with its landing jets, a ray's transmittance 0.61 in one
+  frame at the street camera, `WaterMatterSwitchTest`) and moment-matched to capsules (Gaussian of σ around a segment), five
+  a row, two rows a source while rows last, then one capsule each, shared; the puffs draw nothing (`MatterRowsTest`). A capsule reaches where its
   τ across falls to 0.01 (1.5–3σ, `MatterRows.reach`); matter rows take 3 to half-share steps. Each capsule is eroded against
   its own peak and divided by the erosion's mean keep (body 0.568, ends 0.407: its matter whole, `FirePlumeMatterTest`);
   against the row's largest peak a crater plume's bent part drew 6–27 % of its law. Few steps (matter rows, every crossing

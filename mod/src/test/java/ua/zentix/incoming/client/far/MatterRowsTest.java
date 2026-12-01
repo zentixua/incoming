@@ -109,7 +109,9 @@ class MatterRowsTest {
         }
         int rows = MatterRows.write(Vec3.ZERO, table, 0, 0, 100);
         assertTrue(rows <= 100, "rows " + rows);
-        assertEquals(sources, MatterRows.capsules, "every source keeps a capsule: " + MatterRows.describe());
+        // every source keeps matter: the full ones their two rows' bins (a one-clump source's ten pieces), the rest one each
+        int full = (MatterRows.capsules - MatterRows.shared) / (MatterRows.ROWS_PER_SOURCE * MatterRows.PER_ROW);
+        assertEquals(sources, full + MatterRows.shared, "every source keeps a capsule: " + MatterRows.describe());
         MatterRows.reset();
     }
 }

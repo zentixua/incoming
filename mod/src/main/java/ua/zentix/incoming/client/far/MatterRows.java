@@ -20,7 +20,8 @@ import java.util.Map;
  * <p>
  * A row holds {@link #PER_ROW} capsules (a Gaussian of σ around a segment: the sinks' own segment, tube piece and point
  * clump), each moment-matched to one bin of the source's clumps; the bins split the clumps in emission order at equal shares
- * of extinction, so a bin holds the same matter frame to frame. A source takes {@link #ROWS_PER_SOURCE} rows by screen
+ * of extinction (a clump on a boundary split there), so a bin holds the same matter frame to frame. A source takes
+ * {@link #ROWS_PER_SOURCE} rows by screen
  * size while rows last; past them, sources share rows one capsule each (the far, small ones merged, never dropped to puffs).
  * Render thread only.
  */
@@ -193,7 +194,9 @@ public final class MatterRows {
             int need = ROWS_PER_SOURCE + (left + PER_ROW - 1) / PER_ROW;
             if (need > rowsLeft) break;
             Capture c = ORDER[i];
-            int bins = Math.min(ROWS_PER_SOURCE * PER_ROW, c.n);
+            // always its two rows' bins, however few clumps: a bin count following the clumps (min(10, n)) regrouped the whole
+            // source when n crossed it (a water strike's last jets landing: 10 bins to 8, a ray's transmittance 0.27 in a frame)
+            int bins = ROWS_PER_SOURCE * PER_ROW;
             bin(c, bins, BINS);
             for (int r = 0; r * PER_ROW < bins; r++) {
                 int nr = Math.min(PER_ROW, bins - r * PER_ROW);
@@ -227,31 +230,39 @@ public final class MatterRows {
     /**
      * Source c's clumps in {@code bins} bins at equal shares of extinction in emission order, each moment-matched to a capsule
      * into {@code out} at {@code at}: centre; half-axis along the principal direction of the bin's second moment; σ the mean of
-     * the two across; extinction, soot extinction and colour sums.
+     * the two across; extinction, soot extinction and colour sums. A clump across a share's boundary is split there by its
+     * extinction, so the bins move with the matter: whole clumps jumped from one bin to the next as shares shifted (a water
+     * strike's mist ring regrouped with its landing jets: up to 29 % of the near optical depth in one frame,
+     * {@code WaterMatterSwitchTest}).
      */
     static void bin(Capture c, int bins, double[] out, int at) {
         double total = 0;
         for (int i = 0; i < c.n; i++) total += c.c[i * 12 + 7];
-        double per = total / bins, acc = 0;
+        double per = total / bins, used = 0;
         int i = 0;
         for (int b = 0; b < bins; b++) {
-            double end = b == bins - 1 ? Double.MAX_VALUE : per * (b + 1);
+            boolean last = b == bins - 1;
+            double room = per;
             double w = 0, sx = 0, sy = 0, sz = 0, es = 0, cr = 0, cg = 0, cb = 0;
             double xx = 0, yy = 0, zz = 0, xy = 0, xz = 0, yz = 0, iso = 0;
-            int first = i;
-            // whole clumps until the bin's share is reached (at least one)
-            while (i < c.n && (i == first || acc + c.c[i * 12 + 7] * 0.5 <= end)) {
+            // the bin's share of the extinction, the clump at its boundary split there (used: what earlier bins took of clump i)
+            while (i < c.n && (last || room > 0)) {
                 int q = i * 12;
-                double e = c.c[q + 7];
+                double whole = c.c[q + 7], left = whole - used, e = last ? left : Math.min(left, room);
+                double f = whole > 0 ? e / whole : 0;
                 w += e; sx += e * c.c[q]; sy += e * c.c[q + 1]; sz += e * c.c[q + 2];
                 double ax = c.c[q + 3], ay = c.c[q + 4], az = c.c[q + 5], s2 = c.c[q + 6] * c.c[q + 6];
                 // second moment of a clump about the origin: centre² + σ² (isotropic) + a uniform segment's a²/3 along it
                 xx += e * (c.c[q] * c.c[q] + ax * ax / 3); yy += e * (c.c[q + 1] * c.c[q + 1] + ay * ay / 3); zz += e * (c.c[q + 2] * c.c[q + 2] + az * az / 3);
                 xy += e * (c.c[q] * c.c[q + 1] + ax * ay / 3); xz += e * (c.c[q] * c.c[q + 2] + ax * az / 3); yz += e * (c.c[q + 1] * c.c[q + 2] + ay * az / 3);
                 iso += e * s2;
-                es += c.c[q + 8]; cr += c.c[q + 9]; cg += c.c[q + 10]; cb += c.c[q + 11];
-                acc += e;
-                i++;
+                es += f * c.c[q + 8]; cr += f * c.c[q + 9]; cg += f * c.c[q + 10]; cb += f * c.c[q + 11];
+                room -= e;
+                used += e;
+                if (last || e >= left) {
+                    i++;
+                    used = 0;
+                }
             }
             int o = at + b * 12;
             if (!(w > 0)) {
