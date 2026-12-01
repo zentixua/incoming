@@ -77,10 +77,11 @@ SCENES = {
     # land: a Shahed-136 into the beachfront block (fire, crater fuel, debris trails, ground dust, the cloud)
     "close-land": {"strikes": [("shahed", (-1080, 540), (-1080 + 300, 540 - 260))], "secs": 60, "at_s": 4, "ticks": 1800,
                    "camera": ((-1180, 20, 640), (-1080, 78, 540), 60)},
-    # launch: a Grad salvo (12 rockets in one command) from the hill west of the beach, the camera 40 m beside the launcher;
-    # the rockets fly 2 km off to the north-west, out of frame (the launch cloud and the exhaust trails are the subject)
-    "close-launch": {"strikes": [("grad12", (-2600, -400), (-1190, 650))], "secs": 45, "at_s": -2, "ticks": 1200,
-                     "camera": ((-1150, 3, 660), (-1190, 92, 650), 70)},
+    # launch: a Grad salvo (12 rockets in one command) from the open sand at the west end of the beach, the camera 40 m
+    # east of the launcher over the water, clear line of sight (the first launcher spot on a wooded hill was hidden by
+    # trees); the rockets fly 2.3 km off to the north-west (the launch cloud and the exhaust trails are the subject)
+    "close-launch": {"strikes": [("grad12", (-2600, -400), (-1150, 700))], "secs": 45, "at_s": -2, "ticks": 1200,
+                     "camera": ((-1110, 4, 700), (-1150, 72, 700), 70)},
     # water: a cruise missile into the bay (spray, mist, water column) seen from the beach
     "close-water": {"strikes": [("missile", (-1000, 650), (-1000 + 900, 650 - 900))], "secs": 50, "at_s": 8, "ticks": 1600,
                     "camera": ((-1070, 12, 730), (-1000, 72, 650), 60)},
