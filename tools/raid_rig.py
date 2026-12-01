@@ -77,6 +77,10 @@ SCENES = {
     # land: a Shahed-136 into the beachfront block (fire, crater fuel, debris trails, ground dust, the cloud)
     "close-land": {"strikes": [("shahed", (-1080, 540), (-1080 + 300, 540 - 260))], "secs": 60, "at_s": 4, "ticks": 1800,
                    "camera": ((-1180, 20, 640), (-1080, 78, 540), 60)},
+    # launch: a Grad salvo (12 rockets in one command) from the hill west of the beach, the camera 40 m beside the launcher;
+    # the rockets fly 2 km off to the north-west, out of frame (the launch cloud and the exhaust trails are the subject)
+    "close-launch": {"strikes": [("grad12", (-2600, -400), (-1190, 650))], "secs": 45, "at_s": -2, "ticks": 1200,
+                     "camera": ((-1150, 3, 660), (-1190, 92, 650), 70)},
     # water: a cruise missile into the bay (spray, mist, water column) seen from the beach
     "close-water": {"strikes": [("missile", (-1000, 650), (-1000 + 900, 650 - 900))], "secs": 50, "at_s": 8, "ticks": 1600,
                     "camera": ((-1070, 12, 730), (-1000, 72, 650), 60)},
@@ -123,8 +127,12 @@ def vogel(n, radius, turn):
 def raid():
     """[(tick, command)] from the first launch: every strike is its own command with spread 0 at a fixed point."""
     if SCENE:
-        return [(0, f"incoming salvo {w} 1 0 at {px} {pz} from {lx} {lz}" + (f" via {px} {pz}" if w != "grad" else ""))
-                for w, (px, pz), (lx, lz) in SCENE["strikes"]]
+        out = []
+        for w, (px, pz), (lx, lz) in SCENE["strikes"]:
+            count = 12 if w == "grad12" else 1
+            w = "grad" if w == "grad12" else w
+            out.append((0, f"incoming salvo {w} {count} 0 at {px} {pz} from {lx} {lz}" + (f" via {px} {pz}" if w != "grad" else "")))
+        return out
     rng = random.Random(SEED)
     weapons = ["shahed"] * SHAHEDS + ["grad"] * GRADS + ["missile"] * MISSILES
     rng.shuffle(weapons)
