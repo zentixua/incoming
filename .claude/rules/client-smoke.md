@@ -84,14 +84,20 @@ paths:
   launch clouds, debris smoke, clouds past the cap, a fading slot's parts by `Sink.hero`), binned in emission order at equal
   extinction shares and moment-matched to capsules (Gaussian of σ around a segment), five a row, two rows a source while
   rows last, then one capsule each, shared; the puffs draw nothing (`MatterRowsTest`). A capsule reaches where its
-  τ across falls to 0.01 (1.5–3σ, `MatterRows.reach`); matter rows take 3 to half-share steps, two past twice the budget. A `?:` inside an expression loses
+  τ across falls to 0.01 (1.5–3σ, `MatterRows.reach`); matter rows take 3 to half-share steps. Each capsule is eroded against
+  its own peak and divided by the erosion's mean keep (body 0.568, ends 0.407: its matter whole, `FirePlumeMatterTest`);
+  against the row's largest peak a crater plume's bent part drew 6–27 % of its law. Few steps (matter rows, every crossing
+  past three budgets at two samples) are stratified over the whole crossing: the adaptive march's jittered start and
+  its 0.5-τ steps drew a 0.67-τ capsule at 0.50 with three samples. A `?:` inside an expression loses
   its parentheses in Veil's writer: give it its own statement.
   A shape rebuild (`HeroShape.write`: the model's whole emission) costs 0.1–0.3 ms, so shapes are cached per cloud
   (`ShapeTrack`), rebuilt every 4 % of their age (most overdue first, `volPlan`, ~1 ms a frame): a rebuild starts from the
   drawn shape toward the model's one interval ahead, never snaps (snapping an extrapolated shape popped every edge), and a
   starved track moves on by the rate of its last two model targets, never the drawn rate (that fed corrections back:
-  `ShapeTrackTest`). Screen tiles (`HeroTiles`, 32 × 18, 64 nearest per tile (128 cost a young raid 6× the rays); a matter row by its capsules; each cloud binned as its column and its low
-  parts, texel 15) feed the ray: the tile's clouds front to back, each with its own air, stopping when opaque; steps shared
+  `ShapeTrackTest`). Screen tiles (`HeroTiles`, 32 × 18; a matter row by its capsules; each cloud binned as its column and its low parts' own
+  discs, texel 15) list every box they overlap, nearest first, in one shared pool (tile headers, then the entries: a raid
+  peak asks 231 of its densest tile, 53 000 of 95 000, `RaidTilesTest`; fixed lists of 64 dropped the far half at
+  135–140 s; past the pool every tile keeps the same most, its nearest) and feed the ray: the tile's clouds front to back, each with its own air, stopping when opaque; steps shared
   per pixel (4 × the rung's ray steps) among the boxes the ray crosses, never the tile's list (a list change stepped whole
   tiles). Skirt
   and ground dust at `HeroShape.SKIRT_FINE` of their extinction (calibration to footage, foot τ 0.35–0.55 over a meadow).

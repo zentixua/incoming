@@ -5,13 +5,16 @@
 
 const int HERO_ROW = 6;
 const int HERO_TEXELS = 16;
-// clouds per table row (MushroomField.WIDTH / HERO_TEXELS) and the screen tile lists after the cloud rows (PallPass heroTiles):
-// HERO_TILES_X × HERO_TILES_Y tiles over the frame, each HERO_LIST cloud numbers + 1 (0 ends), nearest first, four per texel
+// clouds per table row (MushroomField.WIDTH / HERO_TEXELS) and the screen tile lists after the cloud rows (HeroTiles):
+// HERO_TILES_X × HERO_TILES_Y tiles over the frame, a header texel each (first entry, count), then from texel HERO_POOL the
+// pool of cloud numbers + 1, four per texel, each tile's nearest first
 const int HERO_PER_ROW = 16;
 const int HERO_LIST_ROW = HERO_ROW + 32;
 const int HERO_TILES_X = 32;
 const int HERO_TILES_Y = 18;
-const int HERO_LIST = 64;
+const int HERO_POOL = 768;
+// list entries whose boxes the step share counts (the share is at its floor long before: budget / 3 crossings)
+const int HERO_SHARE_SCAN = 64;
 // march: at most this many samples per hero along a ray; base step = interval / HERO_SPAN
 const int HERO_STEPS = 64;
 const float HERO_SPAN = 40.0;
@@ -241,19 +244,38 @@ float heroCapLobes(vec3 u, vec3 seed, out vec3 c0) {
 
 // cap extinction with billows at eye-relative p (1/block): the edge distance shifted by dome noise (mushDense's law for the
 // nuclear cap: a shifted edge, not a thinned density), fine domes on it while the pixel resolves them
-// matter row with billows: the smooth sum eroded by noise riding with its first capsule, at the row's size (presentation:
-// billows, as the stem's; the matter and where it is are the source's)
+// matter row with billows: each capsule's profile eroded by noise riding with the row's first capsule, at the row's size
+// (presentation: billows, as the stem's; the matter and where it is are the source's). Each capsule against its own peak:
+// against the row's largest, a bent plume's downwind capsules (peaks 1/5-1/20 of the first) sat in the erosion's tail, where
+// it keeps b²: 27 % and 6 % of the law's optical depth 60 and 120 m downwind of a crater fire (FirePlumeMatterTest). The
+// erosion keeps, on average over the noise, HERO_KEEP_SECTION of a Gaussian cross-section's matter (the capsule's body along
+// its segment) and HERO_KEEP_BALL of a Gaussian ball's (its two ends); each capsule is divided by its own mix, so the eroded
+// capsule carries the source's matter: denser at the core, carved at the edge
+const float HERO_KEEP_SECTION = 0.5678;
+const float HERO_KEEP_BALL = 0.4069;
 float matterAt(vec3 p) {
-    float pk, s = matterSmooth(p, pk);
-    if (s <= 0.0 || pk <= 0.0) return 0.0;
     float size = max(gH[9].y, 1.0);
     vec3 c = (p - gH[0].xyz) / (2.0 * size) * 0.5 + vec3(0.41, 0.13, 0.67);
     float n = texture(PallNoise, c).r;
-    return pk * heroErode(min(s / pk, 1.0), n, 0.5) / 0.75;
+    float sum = 0.0;
+    for (int j = 0; j < 5; j++) {
+        vec4 a = gH[MATTER_A[j]], b = gH[MATTER_B[j]];
+        if (b.w <= 0.0) continue;
+        vec3 q = p - a.xyz;
+        float l2 = dot(b.xyz, b.xyz), t = l2 > 1e-6 ? clamp(dot(q, b.xyz) / l2, -1.0, 1.0) : 0.0;
+        vec3 d = q - b.xyz * t;
+        float g = exp(-min(dot(d, d) / (2.0 * a.w * a.w), 30.0));
+        // body 2a·2πσ², ends (2π)^{3/2}σ³ (MatterRows.writeRow)
+        float body = 2.0 * sqrt(l2), ends = 2.5066283 * a.w;
+        float keep = (body * HERO_KEEP_SECTION + ends * HERO_KEEP_BALL) / (body + ends);
+        sum += b.w * heroErode(g, n, 0.5) / keep;
+    }
+    return sum;
 }
 
 float heroCapAt(vec3 p, float cone) {
-    if (gMatter) return matterAt(p);
+    // a matter row's billows are matterAt's, read once a sample (heroStep): its light comes from the smooth envelope
+    if (gMatter) return 0.0;
     if (gH[1].z <= 0.0) return 0.0;
     vec3 u = heroCapU(p);
     float dc = heroCapD(length(u.xz), u.y, gH[1].y);
@@ -285,7 +307,9 @@ float heroCapAbove(vec3 p, vec3 d, float reach) {
 // hero sample at eye-relative p: extinction with billows (w) and light per path unit (rgb), as smokeStep returns
 vec4 heroStep(vec3 p, float cone) {
     float seed = gH[6].w * 17.0;
-    vec3 sig = vec3(heroCapAt(p, cone), 0.0, 0.0);
+    vec3 sig = vec3(0.0);
+    if (gMatter) sig.x = matterAt(p);
+    else sig.x = heroCapAt(p, cone);
     if (!gMatter && gH[4].w > 0.0) {
         vec2 st = heroStemAt(p);
         if (st.x < 1.0) {
@@ -400,11 +424,16 @@ vec4 heroStep(vec3 p, float cone) {
     return vec4(st * w * light, st);
 }
 
-// one hero along the eye ray dir from ta to tb: light (already × opacity) and transmittance, weighted by its slot share
-vec4 heroMarch(int k, vec3 dir, float ta, float tb, float jitter, int steps, inout int used) {
+// one hero along the eye ray dir from ta to tb: light (already × opacity) and transmittance, weighted by its slot share.
+// Few steps (a matter row, a crossing past the pixel's budget) are stratified: what is left of the crossing in equal cells, one
+// sample at the pixel's jitter in each, the whole crossing integrated. The adaptive march (a step of optical depth 0.5,
+// started a jittered step in) left the crossing's start out and ran out of samples in its core: at three samples a capsule of
+// optical depth 0.67 across drew 0.50, of 3 drew 1.7 (opacity 0.39 for 0.49, 0.81 for 0.95)
+vec4 heroMarch(int k, vec3 dir, float ta, float tb, float jitter, int steps, bool strat, inout int used) {
     vec3 light = vec3(0.0);
     float tr = 1.0, span = tb - ta, base = span / min(HERO_SPAN, 0.65 * float(steps));
     float t = ta + jitter * base;
+    if (strat) t = ta;
     // density samples count toward the cloud's steps, the skips to its support only toward the pixel's cost (a skip that
     // took one of two steps left a cap one sample: old raid clouds drew thin)
     int samples = 0;
@@ -412,17 +441,29 @@ vec4 heroMarch(int k, vec3 dir, float ta, float tb, float jitter, int steps, ino
         if (samples >= steps || t >= tb || tr < 0.01) break;
         used += 1;
         vec3 p = dir * t;
-        float cone = t * gPixel;
         float gap = heroGap(p);
-        if (gap > 0.0) {
+        float cell = (tb - t) / float(steps - samples);
+        if (strat) {
+            // a skip to the support only (the cells after it share what is left); a short gap is sampled instead
+            if (gap > 0.25 * cell) {
+                t += gap;
+                continue;
+            }
+        } else if (gap > 0.0) {
             t += max(gap, 0.25 * base) + jitter * 0.1 * base;
             continue;
         }
         samples += 1;
-        vec4 r = heroStep(p, cone);
-        float ds = r.w > 1e-6 ? clamp(0.5 / r.w, 0.2 * base, base) : 0.5 * base;
-        ds = max(ds, 0.35 * cone);
-        ds = min(ds, tb - t);
+        float ts = t;
+        if (strat) ts = t + jitter * cell;
+        vec4 r = heroStep(dir * ts, ts * gPixel);
+        float ds = cell;
+        if (!strat) {
+            ds = 0.5 * base;
+            if (r.w > 1e-6) ds = clamp(0.5 / r.w, 0.2 * base, base);
+            ds = max(ds, 0.35 * t * gPixel);
+            ds = min(ds, tb - t);
+        }
         if (r.w > 1e-7) {
             float a = exp(-r.w * ds);
             light += tr * r.rgb * (1.0 - a) / r.w;
@@ -444,56 +485,61 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
     int n = int(PallHeroes + 0.5);
     if (n <= 0) return;
     ivec2 tile = clamp(ivec2(floor((ndc * 0.5 + 0.5) * vec2(HERO_TILES_X, HERO_TILES_Y))), ivec2(0), ivec2(HERO_TILES_X - 1, HERO_TILES_Y - 1));
-    int first = (tile.y * HERO_TILES_X + tile.x) * (HERO_LIST / 4);
+    int tileAt = tile.y * HERO_TILES_X + tile.x;
+    vec4 head = texelFetch(Sampler7, ivec2(tileAt % 256, HERO_LIST_ROW + tileAt / 256), 0);
+    int first = int(head.x + 0.5), count = int(head.y + 0.5);
     int used = 0, budget = HERO_BUDGET_PER * int(PallFrame.y + 0.5), most = clamp(int(PallFrame.y + 0.5) * HERO_STEPS / 48, HERO_STEPS_MIN, HERO_STEPS);
     // clouds whose box this ray crosses (for the step share): the ray's own, not its tile's list, so a cloud entering or
     // leaving a tile's list changes no other cloud's steps (counting the list stepped whole tiles at once: raid pops)
+    // (the first HERO_SHARE_SCAN entries: past them the share is at its floor)
     int left = 0;
-    for (int j = 0; j < HERO_LIST / 4; j++) {
-        int texel = first + j;
-        vec4 ids = texelFetch(Sampler7, ivec2(texel % 256, HERO_LIST_ROW + texel / 256), 0);
-        for (int c = 0; c < 4; c++) {
-            int k = int(ids[c] + 0.5) - 1;
-            if (k < 0 || k >= n) break;
-            ivec2 at = ivec2((k % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + k / HERO_PER_ROW);
-            vec2 sp = pallBox(dir, texelFetch(Sampler7, at + ivec2(10, 0), 0).xyz, texelFetch(Sampler7, at + ivec2(11, 0), 0).xyz);
-            left += int(min(sp.y, scene) > max(sp.x, 0.0));
-        }
-        if (ids.w < 0.5) break;
+    int scan = min(count, HERO_SHARE_SCAN);
+    for (int j = 0; j < scan; j++) {
+        int e = HERO_POOL * 4 + first + j;
+        int k = int(texelFetch(Sampler7, ivec2((e / 4) % 256, HERO_LIST_ROW + e / 1024), 0)[e % 4] + 0.5) - 1;
+        if (k < 0 || k >= n) continue;
+        ivec2 at = ivec2((k % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + k / HERO_PER_ROW);
+        vec2 sp = pallBox(dir, texelFetch(Sampler7, at + ivec2(10, 0), 0).xyz, texelFetch(Sampler7, at + ivec2(11, 0), 0).xyz);
+        left += int(min(sp.y, scene) > max(sp.x, 0.0));
     }
-    for (int j = 0; j < HERO_LIST / 4; j++) {
-        int texel = first + j;
-        vec4 ids = texelFetch(Sampler7, ivec2(texel % 256, HERO_LIST_ROW + texel / 256), 0);
-        for (int c = 0; c < 4; c++) {
-            int k = int(ids[c] + 0.5) - 1;
-            if (k < 0 || k >= n || gHeroTr < 0.01) return;
-            heroLoad(k);
-            vec2 sp = pallBox(dir, gH[10].xyz, gH[11].xyz);
-            sp.x = max(sp.x, 0.0);
-            sp.y = min(sp.y, scene);
-            if (sp.y <= sp.x) continue;
-            left -= 1;
-            if (gH[7].w <= 0.0) continue;
-            // a matter row lights from its smooth envelope (its capsules are metres to tens across: billow self-shadow there
-            // cost five capsules a sample for a shade under a few pixels)
-            gHeroFine = !gMatter && max(gH[0].w, gH[13].w) > HERO_FINE_PX * max(sp.x, 1.0) * gPixel;
-            // a matter row (smooth capsules metres to tens across) needs fewer samples than a cloud's billowed cap; past three
-            // times the pixel's budget every further crossing takes three samples (a raid's 770 m fire plumes over its clouds crossed a ray
-            // dozens of times at eight each: the pall's rays ×2.5)
-            int lo = HERO_STEPS_MIN, hi = most;
-            if (gMatter) {
-                lo = 3;
-                hi = max(most / 2, 3);
-            }
-            int steps = clamp((budget - used) / (left + 1), lo, hi);
-            if (used >= 3 * budget) steps = 3;
-            vec4 l = heroMarch(k, dir, sp.x, sp.y, jitter, steps, used);
-            if (l.a >= 0.9999) continue;
-            float air = pallAir(PallAir, sp.x, dir.y);
-            gHeroLight += gHeroTr * air * l.rgb;
-            gHeroHaze += gHeroTr * (1.0 - air) * (1.0 - l.a);
-            gHeroTr *= l.a;
-            gHeroIn = min(gHeroIn, sp.x);
+    for (int j = 0; j < count; j++) {
+        if (gHeroTr < 0.01) return;
+        int e = HERO_POOL * 4 + first + j;
+        int k = int(texelFetch(Sampler7, ivec2((e / 4) % 256, HERO_LIST_ROW + e / 1024), 0)[e % 4] + 0.5) - 1;
+        if (k < 0 || k >= n) continue;
+        // the box before the rest of the cloud (a raid tile lists a few hundred; a ray crosses some)
+        ivec2 at = ivec2((k % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + k / HERO_PER_ROW);
+        vec2 sp = pallBox(dir, texelFetch(Sampler7, at + ivec2(10, 0), 0).xyz, texelFetch(Sampler7, at + ivec2(11, 0), 0).xyz);
+        sp.x = max(sp.x, 0.0);
+        sp.y = min(sp.y, scene);
+        if (sp.y <= sp.x) continue;
+        if (j < scan) left -= 1;
+        heroLoad(k);
+        if (gH[7].w <= 0.0) continue;
+        // a matter row lights from its smooth envelope (its capsules are metres to tens across: billow self-shadow there
+        // cost five capsules a sample for a shade under a few pixels)
+        gHeroFine = !gMatter && max(gH[0].w, gH[13].w) > HERO_FINE_PX * max(sp.x, 1.0) * gPixel;
+        // a matter row (smooth capsules metres to tens across) needs fewer samples than a cloud's billowed cap (a raid's 770 m
+        // fire plumes over its clouds crossed a ray dozens of times at eight each: the pall's rays ×2.5)
+        int lo = HERO_STEPS_MIN, hi = most;
+        if (gMatter) {
+            lo = 3;
+            hi = max(most / 2, 3);
         }
+        int steps = clamp((budget - used) / (max(left, 0) + 1), lo, hi);
+        bool strat = gMatter;
+        // past three budgets every further crossing takes two stratified samples (a peak tile lists ~230: their matter
+        // whole at a bounded cost, 3 budgets + 2 a crossing)
+        if (used >= 3 * budget) {
+            steps = 2;
+            strat = true;
+        }
+        vec4 l = heroMarch(k, dir, sp.x, sp.y, jitter, steps, strat, used);
+        if (l.a >= 0.9999) continue;
+        float air = pallAir(PallAir, sp.x, dir.y);
+        gHeroLight += gHeroTr * air * l.rgb;
+        gHeroHaze += gHeroTr * (1.0 - air) * (1.0 - l.a);
+        gHeroTr *= l.a;
+        gHeroIn = min(gHeroIn, sp.x);
     }
 }

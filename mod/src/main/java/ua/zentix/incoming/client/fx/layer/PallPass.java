@@ -995,10 +995,11 @@ public final class PallPass {
             mushroomBuffer.clear();
             mushroomBuffer.put(f.mushrooms, from, MushroomField.WIDTH * rows * 4).flip();
             GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, MushroomField.HERO_ROW, MushroomField.WIDTH, rows, GL11.GL_RGBA, GL11.GL_FLOAT, mushroomBuffer);
-            int lists = MushroomField.HERO_ROW + MushroomField.HERO_ROWS;
+            // the tile headers and the pool's filled rows (HeroTiles: a raid's peak fills 55 of 96, a lone strike 4)
+            int lists = MushroomField.HERO_ROW + MushroomField.HERO_ROWS, listRows = HeroTiles.rowsUsed();
             mushroomBuffer.clear();
-            mushroomBuffer.put(f.mushrooms, lists * MushroomField.WIDTH * 4, MushroomField.WIDTH * MushroomField.HERO_LIST_ROWS * 4).flip();
-            GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, lists, MushroomField.WIDTH, MushroomField.HERO_LIST_ROWS, GL11.GL_RGBA, GL11.GL_FLOAT, mushroomBuffer);
+            mushroomBuffer.put(f.mushrooms, lists * MushroomField.WIDTH * 4, MushroomField.WIDTH * listRows * 4).flip();
+            GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, lists, MushroomField.WIDTH, listRows, GL11.GL_RGBA, GL11.GL_FLOAT, mushroomBuffer);
         }
         view.positiveZ(FORWARD).negate();
         if (previousEye == null || previousEye.distanceToSqr(eye) > JUMP * JUMP) history = false;

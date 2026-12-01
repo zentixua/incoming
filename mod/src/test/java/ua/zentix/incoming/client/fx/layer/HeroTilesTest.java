@@ -13,8 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * and a cloud's column and ground disc list only the tiles each covers.
  */
 class HeroTilesTest {
-    private static final int BASE = MushroomField.HERO_ROW * MushroomField.WIDTH * 4,
-            LISTS = (MushroomField.HERO_ROW + MushroomField.HERO_ROWS) * MushroomField.WIDTH * 4;
+    private static final int BASE = MushroomField.HERO_ROW * MushroomField.WIDTH * 4;
 
     private static void cloud(float[] table, int k, float x0, float y0, float z0, float x1, float y1, float z1) {
         int at = BASE + k * HeroShape.TEXELS * 4;
@@ -27,7 +26,7 @@ class HeroTilesTest {
 
     private static int listed(float[] table) {
         int n = 0;
-        for (int i = 0; i < HeroTiles.TILES_X * HeroTiles.TILES_Y * HeroTiles.LIST; i++) if (table[LISTS + i] > 0) n++;
+        for (int t = 0; t < HeroTiles.TILES_X * HeroTiles.TILES_Y; t++) n += HeroTiles.count(table, t);
         return n;
     }
 
@@ -43,16 +42,16 @@ class HeroTilesTest {
         assertTrue(n > 0 && n < HeroTiles.TILES_X * HeroTiles.TILES_Y / 2, "tiles " + n);
         // its left edge is right of the screen's centre: no tile of the left half lists it
         for (int ty = 0; ty < HeroTiles.TILES_Y; ty++)
-            for (int tx = 0; tx < HeroTiles.TILES_X / 2; tx++) assertEquals(0, table[LISTS + (ty * HeroTiles.TILES_X + tx) * HeroTiles.LIST], "tile " + tx + "," + ty);
+            for (int tx = 0; tx < HeroTiles.TILES_X / 2; tx++) assertEquals(0, HeroTiles.count(table, ty * HeroTiles.TILES_X + tx), "tile " + tx + "," + ty);
         // the eye inside a box: every tile; and the nearer box first
         java.util.Arrays.fill(table, 0f);
         cloud(table, 0, -500, -50, -900, 500, 300, -600);
         cloud(table, 1, -30, -30, -30, 30, 30, 30);
         HeroTiles.bin(table, 2, vp);
-        int centre = (HeroTiles.TILES_Y / 2 * HeroTiles.TILES_X + HeroTiles.TILES_X / 2) * HeroTiles.LIST;
-        assertEquals(2, table[LISTS + centre], 0, "inside box first");
-        assertEquals(1, table[LISTS + centre + 1], 0, "far box second");
-        assertEquals(2, table[LISTS], 0, "corner tile lists the box around the eye (cloud 1, id 2)");
+        int centre = HeroTiles.TILES_Y / 2 * HeroTiles.TILES_X + HeroTiles.TILES_X / 2;
+        assertEquals(2, HeroTiles.entry(table, centre, 0), 0, "inside box first");
+        assertEquals(1, HeroTiles.entry(table, centre, 1), 0, "far box second");
+        assertEquals(2, HeroTiles.entry(table, 0, 0), 0, "corner tile lists the box around the eye (cloud 1, id 2)");
     }
 
     @Test
@@ -72,7 +71,7 @@ class HeroTilesTest {
         int union = listed(one);
         assertTrue(n > 0 && n < 0.6 * union, "tiles " + n + " of the union's " + union);
         // the column's tiles over the screen's centre line list the cloud once
-        for (int i = 0; i < HeroTiles.TILES_X * HeroTiles.TILES_Y; i++) assertTrue(table[LISTS + i * HeroTiles.LIST + 1] == 0, "tile " + i + " twice");
+        for (int i = 0; i < HeroTiles.TILES_X * HeroTiles.TILES_Y; i++) assertTrue(HeroTiles.count(table, i) <= 1, "tile " + i + " twice");
     }
 
     @Test
@@ -94,5 +93,26 @@ class HeroTilesTest {
         cloud(one, 0, -60, -30, -310, 120, 120, -290);
         HeroTiles.bin(one, 1, vp);
         assertTrue(n > 0 && n < 0.75 * listed(one), "tiles " + n + " of the union's " + listed(one));
+    }
+
+    @Test
+    void pastThePoolEveryTileKeepsItsNearest() {
+        // 512 boxes around the eye, each covering the whole frame: 295 000 entries asked of a pool of 95 000
+        Matrix4f vp = new Matrix4f().perspective((float) Math.toRadians(70), 16 / 9f, 0.05f, 4000f);
+        float[] table = new float[MushroomField.WIDTH * MushroomField.ROWS * 4];
+        int clouds = MushroomField.HERO_ROWS * MushroomField.WIDTH / HeroShape.TEXELS;
+        for (int k = 0; k < clouds; k++) {
+            float r = 10 + k;
+            cloud(table, k, -r, -r, -r, r, r, r);
+        }
+        HeroTiles.bin(table, clouds, vp);
+        int tiles = HeroTiles.TILES_X * HeroTiles.TILES_Y, most = HeroTiles.POOL / tiles;
+        assertTrue(HeroTiles.dropped() > 0, "the pool is full");
+        for (int t = 0; t < tiles; t++) {
+            // the same most in every tile (no tile empty, no seam between tiles), its nearest boxes in order
+            assertEquals(most, HeroTiles.count(table, t), "tile " + t);
+            for (int i = 0; i < most; i++) assertEquals(i + 1, HeroTiles.entry(table, t, i), 0, "tile " + t + " entry " + i);
+        }
+        assertTrue(HeroTiles.rowsUsed() <= MushroomField.HERO_LIST_ROWS, "rows " + HeroTiles.rowsUsed());
     }
 }

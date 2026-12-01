@@ -63,7 +63,9 @@ public final class MatterRows {
             // parts the source's volume draws take what its slot leaves (the puffs' crossfade law, Sink.hero)
             double keep = heroPart ? 1 - share : 1;
             if (!(keep > 0)) return;
-            double es = SmokeGrid.SOOT_K * soot * keep, ed = SmokeGrid.dustK(dustR, dustG, dustB) * dust * keep, ew = SmokeGrid.DROP_K * water * keep;
+            // soot at the law's extinction (FirePlume.tau, the puffs' tubes, the clouds' volume: CloudModel.SOOT_K); the
+            // transport-reduced SmokeGrid.SOOT_K drew a plume 9 % thinner than the clouds beside it
+            double es = ua.zentix.incoming.client.fx.smoke.CloudModel.SOOT_K * soot * keep, ed = SmokeGrid.dustK(dustR, dustG, dustB) * dust * keep, ew = SmokeGrid.DROP_K * water * keep;
             double e = es + ed + ew;
             if (!(e > 0)) return;
             int i = Math.min(n, MAX_CLUMPS - 1);
