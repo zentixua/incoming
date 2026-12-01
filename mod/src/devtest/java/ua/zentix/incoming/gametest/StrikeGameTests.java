@@ -2804,7 +2804,7 @@ public final class StrikeGameTests {
             // of the detonation + GRACE) and nothing is falling: a falling block whose place the slumping has already
             // taken would be counted twice.
             if (loose[0] >= 0 || h.getTick() < 120 || !StrikeWorld.get(level).impacts().isEmpty()
-                    || !level.getEntitiesOfClass(DebrisEntity.class, column).isEmpty()
+                    || !level.getEntitiesOfClass(DebrisEntity.class, column, d -> !d.lying()).isEmpty()
                     || !level.getEntitiesOfClass(FallingBlockEntity.class, box).isEmpty()) return;
             loose[0] = looseCount(level, box);
             settledShelf[0] = CraterFalls.get(level).settled();

@@ -104,10 +104,26 @@ public final class DebrisSpawner {
         return n;
     }
 
-    /** Debris entities this blast may still add at {@code at}: the per-blast limit within the area's. */
+    /**
+     * Debris entities this blast may still add at {@code at}: the per-blast limit within the area's, counting only debris in flight (kept
+     * wrecks lying there do not silence later blasts, review #855); kept wrecks have their own limit ({@link #retire}).
+     */
     static int room(ServerLevel level, Vec3 at, int perBlast) {
-        int near = level.getEntitiesOfClass(DebrisEntity.class, new AABB(at, at).inflate(AREA_RADIUS)).size();
+        retire(level, at);
+        int near = level.getEntitiesOfClass(DebrisEntity.class, new AABB(at, at).inflate(AREA_RADIUS), d -> !d.lying()).size();
         return Math.max(0, Math.min(perBlast, AREA_CAP - near));
+    }
+
+    /** Kept wrecks within {@link #KEPT_RADIUS} blocks of a new blast, at most (est.: entity and render cost); past it the oldest go. */
+    static final int KEPT_CAP = 128;
+    static final double KEPT_RADIUS = 128;
+
+    /** The oldest kept wrecks around {@code at} beyond {@link #KEPT_CAP} are removed, so a battlefield keeps its newest wrecks. */
+    static void retire(ServerLevel level, Vec3 at) {
+        List<DebrisEntity> kept = level.getEntitiesOfClass(DebrisEntity.class, new AABB(at, at).inflate(KEPT_RADIUS), DebrisEntity::lying);
+        if (kept.size() <= KEPT_CAP) return;
+        kept.sort(java.util.Comparator.comparingInt(DebrisEntity::age).reversed());
+        for (int i = 0; i < kept.size() - KEPT_CAP; i++) kept.get(i).discard();
     }
 
     /** Kept clods of a {@code charge} kg TNT crater in {@code mat} ({@link #boulders}), at most {@code room}, by the Housen law. */

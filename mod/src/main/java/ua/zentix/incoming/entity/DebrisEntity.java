@@ -95,7 +95,14 @@ public class DebrisEntity extends Entity {
      * is gone ({@link WreckPart#burnTicks}). Its landing sound is metal's.
      */
     public static DebrisEntity wreck(ServerLevel level, Vec3 pos, WreckPart part, double fuelKg, Vec3 velocity) {
-        DebrisEntity d = create(level, pos, Blocks.IRON_BLOCK.defaultBlockState(), fuelKg > 0, true, velocity);
+        DebrisEntity d = new DebrisEntity(ModEntities.WRECK.get(), level);
+        d.setPos(pos.x, pos.y, pos.z);
+        d.xo = pos.x;
+        d.yo = pos.y;
+        d.zo = pos.z;
+        d.entityData.set(DATA_BLOCK, Blocks.IRON_BLOCK.defaultBlockState());
+        d.entityData.set(DATA_HOT, fuelKg > 0);
+        d.setDeltaMovement(velocity);
         d.entityData.set(DATA_PART, part.ordinal());
         if (fuelKg > 0) d.burnFor = part.burnTicks(fuelKg);
         return d;
@@ -176,11 +183,14 @@ public class DebrisEntity extends Entity {
 
     static final double CHIP_DRAG = 0.0091, CLOD_DRAG = 0.0004;
 
-    /** A model part's culling box spans its model, not the entity's block-sized box. */
+    /**
+     * A model part's culling box spans its model, not the entity's block-sized box: in flight the renderer lifts it by its half-size and
+     * tumbles it about that middle, so it reaches twice its half-size from the entity.
+     */
     @Override
     public net.minecraft.world.phys.AABB getBoundingBoxForCulling() {
         WreckPart p = part();
-        return p == null ? super.getBoundingBoxForCulling() : getBoundingBox().inflate(p.half);
+        return p == null ? super.getBoundingBoxForCulling() : getBoundingBox().inflate(2 * p.half);
     }
 
     @Override
@@ -198,6 +208,11 @@ public class DebrisEntity extends Entity {
 
         if (level().isClientSide) return;
         if (isHot() && age > burnFor) entityData.set(DATA_HOT, false);
+        // below the world (a kept wreck whose floor was dug to the void included): gone, as vanilla's below-world check
+        if (getY() < level().getMinBuildHeight() - 16) {
+            discard();
+            return;
+        }
         if (lying) return;
         ServerLevel level = (ServerLevel) level();
         // Left ticking chunks (beyond the target-area edge): it no longer ticks there and would hang in air until the chunk
@@ -289,9 +304,28 @@ public class DebrisEntity extends Entity {
         return false;
     }
 
+    /** A kept wreck is written to its chunk; flying debris and block pieces never are ({@link ModEntities#DEBRIS}). */
+    @Override
+    public boolean shouldBeSaved() {
+        return part() != null && lying && super.shouldBeSaved();
+    }
+
+    /** A model part can be struck: a player breaks a kept wreck away (it drops nothing); block debris cannot be. */
     @Override
     public boolean isAttackable() {
-        return false;
+        return part() != null;
+    }
+
+    @Override
+    public boolean isPickable() {
+        return part() != null && !isRemoved();
+    }
+
+    @Override
+    public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
+        if (part() == null || level().isClientSide || isRemoved() || !(source.getEntity() instanceof net.minecraft.world.entity.player.Player)) return false;
+        discard();
+        return true;
     }
 
     @Override

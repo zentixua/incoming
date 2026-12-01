@@ -81,6 +81,19 @@ public final class ModEntities {
                     .build(Incoming.MOD_ID + ":debris"));
 
     /**
+     * A real-size model part of a weapon ({@code DebrisEntity.wreck}): the same entity as debris, but saved once it lies as a kept wreck
+     * ({@code DebrisEntity.shouldBeSaved}: a part still in flight is not, for the reason {@link #DEBRIS} is not).
+     */
+    public static final DeferredHolder<EntityType<?>, EntityType<DebrisEntity>> WRECK = REGISTER.register("wreck",
+            () -> EntityType.Builder.<DebrisEntity>of(DebrisEntity::new, MobCategory.MISC)
+                    .sized(0.98f, 0.98f)
+                    .clientTrackingRange(10)
+                    .updateInterval(2)
+                    .fireImmune()
+                    .noSummon()
+                    .build(Incoming.MOD_ID + ":wreck"));
+
+    /**
      * Surface-to-air missile — flight tracked by {@code defense.DefenseWorld}: position every tick (14 blocks/tick),
      * not saved ({@code noSave}): flight lasts seconds, absent after restart.
      */

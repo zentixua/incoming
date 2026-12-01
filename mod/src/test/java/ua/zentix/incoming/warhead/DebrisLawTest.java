@@ -40,13 +40,13 @@ class DebrisLawTest {
         assertTrue(EjectaLaw.speed(r, 0.1) > EjectaLaw.speed(r, 0.9));
     }
 
-    /** A surviving part is thrown by its share of the charge's energy: a Grad barely moves its motor tube, a Shahed throws its engine. */
+    /** A part is thrown by its share of the charge's energy: a Lancet's charge barely moves a 10 kg body, a Shahed throws its engine. */
     @Test
     void survivorsAreThrownByTheCharge() {
         var r = net.minecraft.util.RandomSource.create(3);
-        double grad = DebrisSpawner.thrown(6.4, WreckPart.ROCKET_BODY.kg, r).length() * 20;
+        double lancet = DebrisSpawner.thrown(3, WreckPart.LOITER_BODY.kg, r).length() * 20;
         double shahed = DebrisSpawner.thrown(50, WreckPart.DRONE_PROP.kg, r).length() * 20;
-        assertTrue(grad < 20 && shahed > 30 && shahed <= DebrisSpawner.PART_MAX_SPEED + 1e-9, "Grad " + grad + ", Shahed " + shahed);
+        assertTrue(lancet < 20 && shahed > 30 && shahed <= DebrisSpawner.PART_MAX_SPEED + 1e-9, "Lancet body " + lancet + ", Shahed engine " + shahed);
     }
 
     /** A shot-down projectile falls as its own model parts; the B-2 and its bomb share a weapon but not their parts. */
@@ -59,10 +59,25 @@ class DebrisLawTest {
         assertFalse(WreckPart.survivors(WeaponType.LOITER).contains(WreckPart.LOITER_BODY), "the Lancet's own blast destroys its body");
     }
 
-    /** Every part is drawn by the weapon model of the same name (the client renders it at real size). */
+    /** Every part is drawn by the weapon model of the same name (the client renders it at real size), and its half-size is that model's. */
     @Test
-    void everyPartHasItsMesh() {
-        for (WreckPart p : WreckPart.values()) WeaponModels.Mesh.valueOf(p.name());
+    void everyPartHasItsMesh() throws java.io.IOException {
+        for (WreckPart p : WreckPart.values()) {
+            WeaponModels.Mesh mesh = WeaponModels.Mesh.valueOf(p.name());
+            double[] lo = {1e9, 1e9, 1e9}, hi = {-1e9, -1e9, -1e9};
+            try (var in = DebrisLawTest.class.getResourceAsStream("/assets/incoming/models/weapon/" + mesh.file + ".obj")) {
+                for (String line : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).split("\n")) {
+                    if (!line.startsWith("v ")) continue;
+                    String[] v = line.trim().split("\\s+");
+                    for (int a = 0; a < 3; a++) {
+                        lo[a] = Math.min(lo[a], Double.parseDouble(v[a + 1]));
+                        hi[a] = Math.max(hi[a], Double.parseDouble(v[a + 1]));
+                    }
+                }
+            }
+            double half = Math.max(hi[0] - lo[0], Math.max(hi[1] - lo[1], hi[2] - lo[2])) / 2;
+            assertEquals(half, p.half, 0.05 * half, p + " half-size against its model");
+        }
     }
 
     /** A burning part burns its fuel at a pool's rate over its face: a Shahed's 22.5 kg airframe minutes, a soaked engine about a minute. */

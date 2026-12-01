@@ -340,12 +340,13 @@ paths:
 - Presentation of a partial break: the standard `DisplayRenderer` applies the synchronized transformation; the area of the picture
   is proportional to the saved depth, the height of the chips is `min(0.15, depth * 0.3)`, as in #437. Do not lose the
   transformation in your own renderer. Uneven burn/filler patches are drawn inside the same damaged cell.
-- `DebrisSpawner`: debris entities are only pieces the world keeps or that hurt, capped per blast (16) and per area (64 within
-  48 blocks, counted at spawn, kept wrecks included); the visual mass is the client's particles from the same laws. Kept clods are
+- `DebrisSpawner`: debris entities are only pieces the world keeps or that hurt, capped per blast (16) and per area (64 in flight
+  within 48 blocks; kept wrecks never count, or a pile silences later blasts: `wreck_cap`; their own limit 128 within 128 blocks,
+  oldest retired); the visual mass is the client's particles from the same laws. Kept clods are
   the soil clod share of the crater volume (`CraterModel.chargeVolume`), thrown by the Housen law (`EjectaLaw`, shared with the
   client's `Ejecta`); an intact cohesive face gives chips, large clods settle only on loose ground. The weapon's surviving parts
   (`WreckPart.survivors`) fly by their share of the charge's energy; a shot-down projectile (`wreck`) falls as all its model
-  parts. No campfire, fire, ember or concrete-airframe block is ever thrown (`blast_surface_debris_caps`). A model part lies where it
-  landed under `debris_stay` (saved, `lying`), otherwise it is gone; a fuel-soaked part burns for its fuel at a pool's rate over its
+  parts. No campfire, fire, ember or concrete-airframe block is ever thrown (`blast_surface_debris_caps`). A model part (entity type `incoming:wreck`; block debris stays `noSave`) lies where it landed under `debris_stay`, saved only while
+  `lying` (`shouldBeSaved`, `wreck_save`), a player's hit removes it; otherwise it is gone; a fuel-soaked part burns for its fuel at a pool's rate over its
   face and lights only fuel beside it. Debris falls under real gravity with quadratic drag by size and mass. Do not turn the
   whole debris stream into `chip()`.

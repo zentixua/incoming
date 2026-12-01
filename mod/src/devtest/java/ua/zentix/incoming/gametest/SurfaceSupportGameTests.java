@@ -404,7 +404,7 @@ public final class SurfaceSupportGameTests {
     }
 
     /**
-     * Debris by law and capped: a 3 kg Lancet throws fewer pieces than a 150 kg Tomahawk; no blast throws more than its cap, a 40-rocket Grad
+     * Debris by law and capped: a 3 kg Lancet keeps fewer clods than a 150 kg Tomahawk; no blast throws more than its cap, a 40-rocket Grad
      * salvo on one spot stays within the area cap, and no debris is a campfire, fire or ember block.
      */
     @GameTest(template = "range", timeoutTicks = 40, batch = "blast_surface_debris_caps", skyAccess = true)
@@ -418,7 +418,9 @@ public final class SurfaceSupportGameTests {
                 ua.zentix.incoming.warhead.GroundMaterial.DIRT, false, rules, null);
         int missile = ua.zentix.incoming.warhead.DebrisSpawner.blast(level, ua.zentix.incoming.strike.WeaponType.MISSILE, b.getCenter(),
                 ua.zentix.incoming.warhead.GroundMaterial.DIRT, false, rules, null);
-        h.assertTrue(lancet < missile && missile <= 16, "Lancet " + lancet + ", Tomahawk " + missile);
+        int lancetClods = level.getEntitiesOfClass(ua.zentix.incoming.entity.DebrisEntity.class, new AABB(a).inflate(12), e -> e.part() == null).size();
+        int missileClods = level.getEntitiesOfClass(ua.zentix.incoming.entity.DebrisEntity.class, new AABB(b).inflate(12), e -> e.part() == null).size();
+        h.assertTrue(lancetClods < missileClods && lancet <= 16 && missile <= 16, "clods: Lancet " + lancetClods + ", Tomahawk " + missileClods);
         int salvo = 0;
         for (int i = 0; i < 40; i++) {
             salvo += ua.zentix.incoming.warhead.DebrisSpawner.blast(level, ua.zentix.incoming.strike.WeaponType.ROCKET, a.getCenter(),

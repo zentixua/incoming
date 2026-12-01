@@ -12,6 +12,7 @@
   "entity.incoming.bomber": "B-2",
   "entity.incoming.bunker_buster": "Бетонобойная бомба",
   "entity.incoming.debris": "Обломок",
+  "entity.incoming.wreck": "Обломки аппарата",
   "incoming.weapon.drone": "Шахед",
   "incoming.weapon.drone.desc": "Дрон-камикадзе: мопедный гул, пике, взрыв",
   "incoming.weapon.missile": "Ракета",

@@ -22,6 +22,8 @@ public class DebrisRenderer extends EntityRenderer<DebrisEntity> {
     }
 
     private final WeaponModels.Buffers parts = new WeaponModels.Buffers();
+    /** Mesh bounds, once per mesh (a scan of every vertex: 13k for the B-2). */
+    private final java.util.EnumMap<WeaponModels.Mesh, float[]> bounds = new java.util.EnumMap<>(WeaponModels.Mesh.class);
 
     @Override
     public void render(DebrisEntity e, float entityYaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int packedLight) {
@@ -54,7 +56,7 @@ public class DebrisRenderer extends EntityRenderer<DebrisEntity> {
      */
     private void renderPart(DebrisEntity e, WreckPart part, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
         WeaponModels.Mesh mesh = WeaponModels.Mesh.valueOf(part.name());
-        float[] b = mesh.bounds();
+        float[] b = bounds.computeIfAbsent(mesh, WeaponModels.Mesh::bounds);
         float cx = (b[0] + b[3]) / 2, cy = (b[1] + b[4]) / 2, cz = (b[2] + b[5]) / 2;
         float half = Math.max(b[3] - b[0], Math.max(b[4] - b[1], b[5] - b[2])) / 2;
         shadowRadius = Math.min(4f, 0.6f * half);
