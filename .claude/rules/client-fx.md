@@ -978,8 +978,8 @@ paths:
   in snapshots; one segment never merges; two rows moved the upper row's puffs). As trail tube places it doubled a 100-strike floor (40 → 79
   screens: merge level 3, 9 regroups a frame, `SmokeJitterTest`); 8 puffs at 2σ made beads (F5). There is no crater above 0.1 of the radius of the products' ball (`CloudModel.digs`). The
   rings of the count of one charge — once (a cache). The cloud's source is `SmokeGrid.Source`: explosion clouds (the
-  `FarBlasts` event, with the condensation cloud; fuel in the crater — the `FireSmoke.pool` hearth), launch clouds
-  (`LaunchCloud`), fire smoke (`fx/FireSmoke`); `SmokeGrid.quads` gives them out, `SmokePuffs` draws them — near and far
+  `FarBlasts` event, with the condensation cloud), launch clouds
+  (`LaunchCloud`); fire smoke is a plume row, not a source; `SmokeGrid.quads` gives them out, `SmokePuffs` draws them — near and far
   alike. A Gaussian is a cluster of puffs `FxAtlas.puff6` (the cap of a cloud from the CC0 simulation by JangaFX "Ground
   Explosion", EmberGen, rendered in Blender — `tools/bake_fx` puff-vdb, `SOURCES.md`: our own Mantaflow gave a fluffy
   ball with nearly even maps — clouds like "cotton wool"; the cap — above the cloud's neck, shot from above and squeezed
@@ -1191,8 +1191,8 @@ paths:
   early return on the invisible body is kept: by day the hidden cooling balls do not take FxLights; this is a cut-off of
   presentation, not switching off the flux onto the world (`FarBlastsTest.hiddenCoolingBallsDoNotEnterParticleLights`).
   The smoke grid (`SmokeGrid`, `layer/SmokePass`, the march `smokeStep` in `fx_pall`) takes only a source of a scale
-  that its cell resolves (`Source.volume`; at present there are none: explosion clouds, launch clouds, the ICBM's, and
-  fire smoke are all puffs), and only if each of its puffs is no narrower than two cells of its cascade
+  that its cell resolves (`Source.volume`; at present there are none: explosion clouds, launch clouds, the ICBM's are all
+  puffs), and only if each of its puffs is no narrower than two cells of its cascade
   (`SmokeGrid.RESOLVE`): in 3.5.0 the clouds of ordinary weapons went into it, and an 8–32 m cell smeared the cloud into
   metre-sized cubes and soap (`SmokeGridTest.gridRefusesWhatItsCellDoesNotResolve`, `conventionalCloudsAreNotVolume`).
   The grid is three cascades 64³ around the eye (2, 8, 32 m), the filling and the ray march — as before.
@@ -1285,19 +1285,14 @@ paths:
   wind and stability are taken at the fire's moment, for the whole burning. Fuel smoke and sound are one-off events:
   after a Flashback replay seek (`Replay`: a one-off event from a seek is the past) they do not come back; fire on
   blocks — as recorded.
-- Smoke over the fires of a strike — the client's cloud (`fx/FireSmoke`, drawn by `SmokePuffs`): hearths — the fuel of
+- Smoke over the fires of a strike — the client's plume (`fx/FireSmoke`, a volume plume row): hearths — the fuel of
   craters and the substations' oil. The Minecraft fire on blocks, including one a strike ignited, the mod does not smoke
   or inspect: it is the game's fire, and its look belongs to vanilla or the mod that runs the burning (Artem's decision,
   26.10: the mod does not change what is not its weapon or its mechanic, and keeps no code for individual mods; earlier
   smoke rose over any fire in draw distance, with Burnt — two smoke layers). `fx/FireWatch` watches fire only at nuclear
   detonations (the hum of a burning city, `NukeAfter`). The Briggs plume (`fx/smoke/FirePlume`: rise along the path, the
-  final one by the stability class, spreading by Pasquill–Gifford and by rise, the soot — its own for the fuel), in tube
-  pieces (`SmokeGrid.Sink.tube`: σ and soot per metre at each end) — drawn by the same tube segment as the projectile's
-  trail (`FarFlightView.line`: far away as a ribbon, large — as puffs, `SmokePuffs.tube`), 10 pieces at any range
-  (`FireSmoke.lay`: soot per metre of axis — ṁ/u × path/axis; at the hearth the axis is steeper than the path; empty
-  pieces are also handed out — the piece's number is held by the puffs' seed; the smoke's edge — by the hearth's history
-  inside the piece, `FirePlumeLayTest`; earlier, beyond 256 m from the eye — 4 segments of ≤ 12 puffs each at full
-  opacity, σ of the segment's middle: in calm stable air far away — beads, `PlumeContinuityTest`); it grows from the
+  final one by the stability class, spreading by Pasquill–Gifford and by rise, the soot — its own for the fuel), drawn
+  as a plume row in the volume ray (`client-smoke.md`); it grows from the
   hearth at the wind's speed; an extinguished one lets it go downwind. Hearths whose plumes merge (d ≤ 0.6·(Δh₁ + Δh₂),
   Briggs entrainment β = 0.6) are one fire (`FireSmoke.merge`/`fires`): rise and σ — by the heat of the whole fire,
   soot — its own (a house on a chunk seam gave two to four weak plumes — a low band, `FireMergeTest`).

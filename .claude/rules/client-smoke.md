@@ -82,15 +82,15 @@ paths:
   nothing else for the pall (`Frame.heroesOnly`) skips its passes and clears its sums to clear air.
 
 - A cloud's cap/stem/skirt/ground clumps are not emitted while its slot is whole. Every other source is matter rows of the same table
-  (`MatterRows`, kind 1 in texel 10.w): the clumps the preparation replays for it (fire plumes, curtain, condensation, water,
+  (`MatterRows`, kind 1 in texel 10.w): the clumps the preparation replays for it (curtain, condensation, water,
   launch clouds, debris smoke, clouds past the cap, a fading slot's parts by `Sink.hero`), binned in emission order at equal
   extinction shares (a clump on a share's boundary split there; a full source always its ten bins: whole clumps or a bin
   count following the clumps regrouped a water strike's mist ring with its landing jets, a ray's transmittance 0.61 in one
   frame at the street camera, `WaterMatterSwitchTest`) and moment-matched to capsules (Gaussian of σ around a segment), five
   a row, two rows a source while rows last, then one capsule each, shared; the puffs draw nothing (`MatterRowsTest`). A capsule reaches where its
   τ across falls to 0.01 (1.5–3σ, `MatterRows.reach`); matter rows take 3 to half-share steps. Each capsule is eroded against
-  its own peak and divided by the erosion's mean keep (body 0.568, ends 0.407: its matter whole, `FirePlumeMatterTest`);
-  against the row's largest peak a crater plume's bent part drew 6–27 % of its law. Few steps (matter rows, every crossing
+  its own peak and divided by the erosion's mean keep (body 0.568, ends 0.407: its matter whole, `FirePlumeRowTest`);
+  against the row's largest peak a bent row's far capsules drew 6–27 % of their matter. Few steps (matter rows, every crossing
   past three budgets at two samples) are stratified over the whole crossing: the adaptive march's jittered start and
   its 0.5-τ steps drew a 0.67-τ capsule at 0.50 with three samples. A `?:` inside an expression loses
   its parentheses in Veil's writer: give it its own statement.
@@ -126,6 +126,16 @@ paths:
   underside over a street camera). A high cap shades the sun and its share of the sky dome on points below it
   (`heroCapAbove`; the light samples reach only 1.2-1.4 cap radii: ground dust under a 200 m cap glowed white).
   Veil's GLSL writer drops the semicolon after a statement `x++;`/`x--;` (shader fails only in game): write `x += 1;`.
+  Fire plumes (crater fuel, substation oil) are plume rows (`FireSmoke.rows`, `PlumeShape`, kind 2), written after the
+  clouds and before the matter rows: the Gaussian plume law in the ray, not clumps. Nine knots at far·(k/8)² (rise, σy, σz,
+  λ per metre of path of the source as it was x/u ago, `FireSmoke.knots`), interpolated in √(x/far); the cross-section is
+  taken across the local axis slope, n = (y − h)·cos θ with λ·cos θ, so every metre of path carries λ at any slope
+  (`FirePlumeRowTest`: section exact, axis τ 81–105 % of `FirePlume.tau`). A knot where nothing burned takes the nearest
+  burning knot's plume: the smoke's edges (a put-out source's near edge, the front) are the row's window soft over σy; zero
+  knots thinned the smoke ahead of the edge and stepped at each knot. Billows: the matter rows' erosion over a Gaussian
+  section (`HERO_KEEP_SECTION`), noise of a size fixed per source drifting by a phase the CPU advances with the wind's travel
+  (a size or wind change never jumps the pattern). `HeroTiles` bins a plume by its five path segments (`PlumeShape.SEGMENTS`).
+  `plumeKnot` maps knots to texels as code (AMD scratch, below).
   The volume ray sits at the pall program's AMD scratch budget (`tools/amd_shader_check.py`, `fx_pall` 208 of 212 dwords): a
   cloud's texels are read where used (`heroT`), never cached in a `vec4` array, and texel tables are code, not constant arrays
   indexed in a loop (the array cache and the capsule tables spilled 316).

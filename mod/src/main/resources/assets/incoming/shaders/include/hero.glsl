@@ -73,14 +73,83 @@ int matterB(int j) {
     return b;
 }
 bool gMatter = false;
+// a fire plume (FireSmoke, PlumeShape, kind 2 in texel 10.w): a matter row whose matter is the Gaussian plume law itself
+bool gPlume = false;
 
 void heroLoad(int k) {
     gHAt = ivec2((k % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + k / HERO_PER_ROW);
-    gMatter = heroT(10).w > 0.5;
+    float kind = heroT(10).w;
+    gMatter = kind > 0.5;
+    gPlume = kind > 1.5;
 }
+
+// plume knots (PlumeShape.KNOT_TEXELS): rise above the source, σy, σz, extinction per metre of path; knot k at path far·(k/8)²
+int plumeKnot(int k) {
+    int t = k;
+    if (k == 7) t = 8;
+    if (k == 8) t = 12;
+    return t;
+}
+
+float plumeKnotX(int k, float far) {
+    float f = float(k) / 8.0;
+    return far * f * f;
+}
+
+// the plume's frame at eye-relative p (PlumeShape.extinction, its Java twin): out x downwind, crosswind c, n across the axis in
+// the vertical plane ((y − h)·cos θ, θ the axis slope); returns σy, σz, λ·cos θ·window (the smoke's extent along the path)
+vec3 plumeFrame(vec3 p, out vec3 xcn) {
+    vec4 o = heroT(13);
+    vec2 w = heroT(14).xy;
+    vec3 q = p - o.xyz;
+    float x = dot(q.xz, w), c = q.z * w.x - q.x * w.y;
+    float far = max(o.w, 1e-3);
+    float u = sqrt(clamp(x, 0.0, far) / far) * 8.0;
+    int i = min(int(u), 7);
+    float f = u - float(i);
+    vec4 a = heroT(plumeKnot(i)), b = heroT(plumeKnot(i + 1));
+    vec4 k = mix(a, b, f);
+    // the axis slope: the knots' central slopes, interpolated (continuous across knots)
+    float x0 = plumeKnotX(i, far), x1 = plumeKnotX(i + 1, far);
+    float s = (b.x - a.x) / max(x1 - x0, 1e-3), s0 = s, s1 = s;
+    if (i > 0) s0 = 0.5 * (s + (a.x - heroT(plumeKnot(i - 1)).x) / max(x0 - plumeKnotX(i - 1, far), 1e-3));
+    if (i < 7) s1 = 0.5 * (s + (heroT(plumeKnot(i + 2)).x - b.x) / max(plumeKnotX(i + 2, far) - x1, 1e-3));
+    float slope = mix(s0, s1, f);
+    float cosA = inversesqrt(1.0 + slope * slope);
+    // the smoke's extent: behind the source its own width; a put-out source's near edge and the front soft over σy
+    vec4 m = heroT(9);
+    float e = max(k.y, 1.0);
+    float nearW = 1.0;
+    if (m.z > 0.0) nearW = smoothstep(m.z - e, m.z + e, x);
+    else if (x < 0.0) nearW = exp(-min(x * x / (2.0 * k.y * k.y), 30.0));
+    float win = nearW * (1.0 - smoothstep(m.w - e, m.w + e, x));
+    xcn = vec3(x, c, (q.y - k.x) * cosA);
+    return vec3(k.y, k.z, k.w * cosA * win);
+}
+
+// noise-free plume extinction at p (1/block) and its peak on the axis there
+float plumeSmooth(vec3 p, out float peak) {
+    vec3 xcn;
+    vec3 k = plumeFrame(p, xcn);
+    peak = k.z / (6.2831853 * k.x * k.y);
+    return peak * exp(-min(0.5 * (xcn.y * xcn.y / (k.x * k.x) + xcn.z * xcn.z / (k.y * k.y)), 30.0));
+}
+
+// distance to the plume's support (three σ around the axis, the window's ends), conservative
+float plumeGap(vec3 p) {
+    vec3 xcn;
+    vec3 k = plumeFrame(p, xcn);
+    vec4 m = heroT(9);
+    float s = max(k.x, k.y);
+    float across = length(xcn.yz) - 3.0 * s;
+    float along = max(max(m.z - 3.0 * s - xcn.x, xcn.x - m.w - 3.0 * s), -3.0 * s - xcn.x);
+    return 0.7 * max(across, along);
+}
+
 
 // noise-free extinction of a matter row at p, and the largest capsule peak there (for the billows' profile)
 float matterSmooth(vec3 p, out float peak) {
+    if (gPlume) return plumeSmooth(p, peak);
     float sum = 0.0;
     peak = 0.0;
     for (int j = 0; j < 5; j++) {
@@ -98,6 +167,7 @@ float matterSmooth(vec3 p, out float peak) {
 
 // distance to a matter row's support (three σ around each capsule's segment), conservative
 float matterGap(vec3 p) {
+    if (gPlume) return plumeGap(p);
     float g = 1e9;
     for (int j = 0; j < 5; j++) {
         vec4 a = heroT(matterA(j)), b = heroT(matterB(j));
@@ -259,7 +329,22 @@ float heroCapLobes(vec3 u, vec3 seed, out vec3 c0) {
 // capsule carries the source's matter: denser at the core, carved at the edge
 const float HERO_KEEP_SECTION = 0.5678;
 const float HERO_KEEP_BALL = 0.4069;
+// plume extinction with billows: the cross-section's profile eroded by noise drifting with the wind (texel 14.w the phase in
+// cycles of four noise sizes, 9.y the size), divided by the erosion's mean keep over a Gaussian cross-section, so each metre of
+// path carries the law's matter (presentation: billows; the matter and where it is are the law's)
+float plumeAt(vec3 p) {
+    vec3 xcn;
+    vec3 k = plumeFrame(p, xcn);
+    float peak = k.z / (6.2831853 * k.x * k.y);
+    float g = exp(-min(0.5 * (xcn.y * xcn.y / (k.x * k.x) + xcn.z * xcn.z / (k.y * k.y)), 30.0));
+    float size = max(heroT(9).y, 1.0);
+    vec3 c = vec3(xcn.x / (4.0 * size) - heroT(14).w, xcn.y / (4.0 * size), (p.y - heroT(13).y) / (4.0 * size)) + vec3(0.41, 0.13, 0.67);
+    float n = texture(PallNoise, c).r;
+    return peak * heroErode(g, n, 0.5) / HERO_KEEP_SECTION;
+}
+
 float matterAt(vec3 p) {
+    if (gPlume) return plumeAt(p);
     float size = max(heroT(9).y, 1.0);
     vec3 c = (p - heroT(0).xyz) / (2.0 * size) * 0.5 + vec3(0.41, 0.13, 0.67);
     float n = texture(PallNoise, c).r;

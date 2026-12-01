@@ -69,7 +69,15 @@ public final class HeroTiles {
             for (int q = 0; q < RECTS; q++) RECT[r + q * 4] = -1;
             boolean any = false;
             float near = Float.MAX_VALUE;
-            if (table[at + 43] > 0.5f) {
+            if (table[at + 43] > 1.5f) {
+                // a fire plume: its path's segments' own boxes (PlumeShape.SEGMENTS), as a matter row's capsules
+                for (int j = 0; j < 5; j++) {
+                    int[] seg = ua.zentix.incoming.client.fx.smoke.PlumeShape.SEGMENTS[j];
+                    ua.zentix.incoming.client.fx.smoke.PlumeShape.segmentBox(table, at, seg[0], seg[1], BOX);
+                    float d = rect(BOX[0], BOX[1], BOX[2], BOX[3], BOX[4], BOX[5], viewProjection, r + j * 4);
+                    if (d >= 0) { any = true; near = Math.min(near, d); } else RECT[r + j * 4] = -1;
+                }
+            } else if (table[at + 43] > 0.5f) {
                 // a matter row: each capsule's own box (a bent plume's one box listed every tile under its bend)
                 for (int j = 0; j < 5; j++) {
                     int ta = at + CAPSULE_A[j] * 4, tb = at + CAPSULE_B[j] * 4;
@@ -233,6 +241,7 @@ public final class HeroTiles {
     }
 
     private static final int[] SLOT = new int[MAX];
+    private static final float[] BOX = new float[6];
     /** Matter row capsule texels (MatterRows.CAPSULE_TEXELS): centre and σ, half-axis and peak. */
     private static final int[] CAPSULE_A = {0, 2, 4, 6, 12}, CAPSULE_B = {1, 3, 5, 8, 13};
 

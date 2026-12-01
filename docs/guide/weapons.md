@@ -489,8 +489,8 @@ nearby blocks stay visible and farther ones fade by the cloud's density.
 Fuel left in a crater keeps burning, and so does the oil of a substation the strike knocked out. Over them a column of
 black smoke rises, leans downwind and stretches out with it; a bigger fire sends it higher. Burning craters of a salvo
 and an oil fire next to them are one fire: they send up one tall column, not several weak ones. By day it climbs higher than on a calm night, when
-it stays low and drifts flat. Near or kilometres away, the column is drawn the same way as a smoke trail: one unbroken,
-billowing tube, never a row of separate puffs; where it is narrower than about two pixels it is a thin line. By day its
+it stays low and drifts flat. Near or kilometres away, the column is one soft body of smoke, thickest along its middle,
+never a row of separate puffs; its billows drift along it with the wind. By day its
 underside sees only the ground's reflected light and stays darker than its top. At night the
 flames light the smoke from below. The column grows from the fire at the
 speed of the wind, and when the fire goes out the last of the smoke drifts away. Blocks the blast sets on fire burn as
