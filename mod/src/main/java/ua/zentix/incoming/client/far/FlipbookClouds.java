@@ -269,7 +269,7 @@ public final class FlipbookClouds {
             // silhouette's area; the frame's own mean opacity is FxAtlas.plumeSolid)
             double area = Math.max(2 * half * height * 0.7, 1e-3);
             double tau = p.cover / area;
-            draw(seed, cx, cy, cz, quadW / 2, quadH / 2, FxAtlas.plume(f0, (seed >>> 7 & 1) == 1), mix, tau, solid(f0, mix), p, false);
+            draw(seed, cx, cy, cz, quadW / 2, quadH / 2, FxAtlas.plume(f0, (seed >>> 7 & 1) == 1), 0, 1, FxQuads.ENV_PLUME, mix, tau, solid(f0, mix), p, 1);
         }
 
         private void drawGround(long seed) {
@@ -304,8 +304,11 @@ public final class FlipbookClouds {
             if (above < 1) {
                 float[] box = box(f0, mix);
                 float v1 = box[3], v0 = box[3] - LAYER_BAND * (box[3] - box[2]);
+                // the band is the bake's dense foot: opaque where the envelope peaks (its alpha ~1 there, not the frame's mean solid
+                // share: dividing by that drew the foot at full opacity, a beige wall instead of the footage's light dust), and lit
+                // as deep in the dome's shadow as the bake's optical depth: the layer's own, thin, darkens it that much less
                 draw(seed + 1, cx, bottom + height / 2, cz, half, height / 2, FxAtlas.plume(f0, mirror), v0, v1, FxQuads.ENV_LAYER, mix, tauSide,
-                        solid(f0, mix), p, (1 - above) * share);
+                        1, Math.min(1, tauSide / BAKED_TAU), p, (1 - above) * share);
             }
             if (above > 0) {
                 // its frame by age, blended along the motion vectors (a step every 4 s would pop the whole layer)
@@ -334,8 +337,8 @@ public final class FlipbookClouds {
             double quadW = 2 * half / Math.max(box[1] - box[0], 0.05), quadH = height / Math.max(box[3] - box[2], 0.05);
             double bottom = base - (1 - box[3]) * quadH;
             double tau = p.cover / Math.max(2 * half * height * 0.7, 1e-3);
-            draw(seed + 5, p.x / p.w, bottom + quadH / 2, p.z / p.w, quadW / 2, quadH / 2, FxAtlas.plume(f0, (seed >>> 10 & 1) == 1), mix, tau,
-                    solid(f0, mix), p, false);
+            draw(seed + 5, p.x / p.w, bottom + quadH / 2, p.z / p.w, quadW / 2, quadH / 2, FxAtlas.plume(f0, (seed >>> 10 & 1) == 1), 0, 1,
+                    FxQuads.ENV_PLUME, mix, tau, solid(f0, mix), p, 1);
         }
 
         /**
@@ -376,8 +379,11 @@ public final class FlipbookClouds {
                     quads++;
                 }
             }
-            // the mist: a low layer over the water, seen from the side
-            if (column < 1) layer(seed + 2, p, cx, cz, bottom, half, Math.max(height, 0.5), tau, tau, (seed >>> 6 & 1) == 1, false, 1 - column);
+            // the mist: a low layer over the water, as the ground dust: its side card by its optical depth seen from the side, its
+            // lying card, in the share the eye sees it from above, by its thickness over the disc (the side card alone, seen
+            // from above, showed the side's path length and the bake's shadowed foot: a dark disc on the water around the foot)
+            double tauTop = p.w / Math.max(Math.PI * half * half * 0.7, 1e-3);
+            if (column < 1) layer(seed + 2, p, cx, cz, bottom, half, Math.max(height, 0.5), tau, tauTop, (seed >>> 6 & 1) == 1, true, 1 - column);
         }
 
         /**
@@ -395,7 +401,8 @@ public final class FlipbookClouds {
             float mix = MODE == Mode.PIXEL ? 0 : (float) (frame - f0);
             double tau = p.cover / Math.max(Math.PI * half * halfV * 0.7, 1e-3);
             // the frames' matter fills about 0.7 of the tile (est.): the card is that much larger than the matter's edge
-            draw(seed + 4, p.x / p.w, p.y / p.w, p.z / p.w, half / 0.7, halfV / 0.7, FxAtlas.air(f0, (seed >>> 8 & 1) == 1), mix, tau, 0.7, p, false);
+            draw(seed + 4, p.x / p.w, p.y / p.w, p.z / p.w, half / 0.7, halfV / 0.7, FxAtlas.air(f0, (seed >>> 8 & 1) == 1), 0, 1, FxQuads.ENV_NONE, mix,
+                    tau, 0.7, p, 1);
         }
 
         private final float[] tint = new float[4];
@@ -411,14 +418,19 @@ public final class FlipbookClouds {
             return tint;
         }
 
-        private void draw(long seed, double x, double y, double z, double halfA, double halfB, FxAtlas.Sprite sprite, float mix, double tau,
-                          double solid, Part p, boolean flat) {
-            draw(seed, x, y, z, halfA, halfB, sprite, 0, 1, FxQuads.ENV_NONE, mix, tau, solid, p, 1);
-        }
-
         /** A card facing the eye: rows v0…v1 of its frame, envelope {@code kind}, opacity by {@code share}. */
         private void draw(long seed, double x, double y, double z, double halfA, double halfB, FxAtlas.Sprite sprite, float v0, float v1, int kind,
                           float mix, double tau, double solid, Part p, double share) {
+            draw(seed, x, y, z, halfA, halfB, sprite, v0, v1, kind, mix, tau, solid, 1, p, share);
+        }
+
+        /**
+         * {@link #draw} of a card whose matter is {@code thin} of the bake's optical depth ({@link #BAKED_TAU}): its maps'
+         * self-shadow, the light's attenuation through the baked matter, scales by it in the shade exponent (never under one
+         * step of it: shade 0 is the lying card's lit top, {@code fx.fsh}).
+         */
+        private void draw(long seed, double x, double y, double z, double halfA, double halfB, FxAtlas.Sprite sprite, float v0, float v1, int kind,
+                          float mix, double tau, double solid, double thin, Part p, double share) {
             Vec3 cam = view.camera();
             double px = x - cam.x, py = y - cam.y, pz = z - cam.z, d = Math.sqrt(px * px + py * py + pz * pz);
             double air = view.air(d, py);
@@ -432,7 +444,7 @@ public final class FlipbookClouds {
             float cr = SmokePuffs.thick(p.ks, p.kd, p.kw, (float) (p.kd > 0 ? p.dr / p.kd : 0.5)) * lit,
                     cg = SmokePuffs.thick(p.ks, p.kd, p.kw, dw) * lit,
                     cb = SmokePuffs.thick(p.ks, p.kd, p.kw, (float) (p.kd > 0 ? p.db / p.kd : 0.5)) * lit;
-            float shade = (float) (SmokePuffs.shade(p.ks, p.kd, p.kw, dw) / SmokePuffs.BAKED_K);
+            float shade = (float) Math.max(SmokePuffs.shade(p.ks, p.kd, p.kw, dw) / SmokePuffs.BAKED_K * thin, FxQuads.SHADE_MAX / FxQuads.SHADE_STEPS);
             float sun = (float) SmokePuffs.sootSun(1, p.ks / Math.max(p.ks + p.kd + p.kw, 1e-12), view.sun());
             // presentation: a whole-cloud frame blurred as far as a puff's (SIX_BLUR) is mush; a third of it softens an old cloud
             float blur = MODE == Mode.PIXEL ? 0 : (float) (0.3 * source.settled(seconds));
@@ -478,4 +490,7 @@ public final class FlipbookClouds {
      * its dense, churning foot, wider than the dome's top; above it the dome's own silhouette would cut the layer straight).
      */
     static final float LAYER_BAND = 0.4f;
+
+    /** Optical depth over the silhouette the plume frames are baked at ({@code tools/bake_fx/sixway_np.py} {@code --tau}, default 12). */
+    static final double BAKED_TAU = 12;
 }

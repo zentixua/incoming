@@ -583,13 +583,22 @@ public final class FxQuads {
      * stays a quarter texel inside the tile ({@link #tileV}).
      */
     public void strip(float key, double[] c, FxAtlas.Sprite s, float va, float vb, float[] rgba, float soft, float unfold, int light, int kind, float band) {
+        strip(key, c, s, va, vb, rgba, soft, unfold, light, kind, band, -1, 1);
+    }
+
+    /**
+     * {@link #strip} with the envelope's t at a and b ({@link #ENV_STRIP}: the distance to the tube's free end in visible
+     * half-widths; {@link #ENV_COLUMN}: −1 at the foot, 1 at the top).
+     */
+    public void strip(float key, double[] c, FxAtlas.Sprite s, float va, float vb, float[] rgba, float soft, float unfold, int light, int kind, float band,
+                      float ta, float tb) {
         double mx = 0.25 * (c[0] + c[3] + c[6] + c[9]), my = 0.25 * (c[1] + c[4] + c[7] + c[10]), mz = 0.25 * (c[2] + c[5] + c[8] + c[11]);
         if (nearest <= -13 && nearest >= -13 - SHADE_STEPS) light = PuffGeometry.faceLight(mx, my, mz, s.u1() < s.u0());
         quad(key);
         float v0 = tileV(s, va), v1 = tileV(s, vb), across = 1 / Math.max(band, 0.05f);
         for (int i = 0; i < 4; i++) {
             int k = i == 0 || i == 3 ? 0 : 1;
-            envelope(i < 2 ? -across : across, k == 0 ? -1 : 1, kind);
+            envelope(i < 2 ? -across : across, k == 0 ? ta : tb, kind);
             vertex((float) c[3 * i], (float) c[3 * i + 1], (float) c[3 * i + 2], i < 2 ? s.u0() : s.u1(), k == 0 ? v0 : v1,
                     rgba[4 * i], rgba[4 * i + 1], rgba[4 * i + 2], rgba[4 * i + 3], soft, unfold, light, 0);
         }
@@ -603,9 +612,10 @@ public final class FxQuads {
      * edge (s in visible half-widths); {@link #ENV_COLUMN}: a strip standing on the water whose sides and top thin out (t from
      * −1 at its foot to 1 at its top); {@link #ENV_LAYER}: a ground layer seen from the side (s ±1 at its ends, t −1 at the
      * ground, 1 at its top); {@link #ENV_DISC}: a ground layer seen from above (s, t ±1 at its rim), faded where the eye sees
-     * it grazing.
+     * it grazing; {@link #ENV_PLUME}: a card of the plume frames (a column, an ejecta curtain), whose dome stands on the tile's
+     * bottom row and spreads to its sides, thinning out over its outer sides and its foot.
      */
-    public static final int ENV_NONE = 0, ENV_STRIP = 1, ENV_COLUMN = 2, ENV_LAYER = 3, ENV_DISC = 4;
+    public static final int ENV_NONE = 0, ENV_STRIP = 1, ENV_COLUMN = 2, ENV_LAYER = 3, ENV_DISC = 4, ENV_PLUME = 5;
     /** Envelope coordinate per byte step ({@code fx.vsh}: (byte − 128) / 50), range about ±2.5. */
     static final float ENV_SCALE = 50;
     /** Bytes y, z, w of the next vertices' {@code Look} (see {@link #ENV_NONE}). */

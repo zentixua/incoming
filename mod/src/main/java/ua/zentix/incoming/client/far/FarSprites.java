@@ -216,7 +216,9 @@ public final class FarSprites implements SmokePuffs.Out {
         }
         FxQuads.Part was = out.part(FxQuads.Part.CLUBS);
         out.sixWay(mix, shade, sun, blur);
-        out.strip((float) (0.5 * (da + db)), c, sprite, va, vb, l, (float) soft, (float) (0.5 * (ua + ub)), LightTexture.FULL_BRIGHT, kind, band);
+        double ta = across != null && across.length > 7 ? across[6] : -1, tb = across != null && across.length > 7 ? across[7] : 1;
+        out.strip((float) (0.5 * (da + db)), c, sprite, va, vb, l, (float) soft, (float) (0.5 * (ua + ub)), LightTexture.FULL_BRIGHT, kind, band,
+                (float) ta, (float) tb);
         out.sixWay(-1);
         out.part(was);
         counts[0]++;

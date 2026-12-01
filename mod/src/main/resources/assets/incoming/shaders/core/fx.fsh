@@ -116,8 +116,15 @@ float skyDome(float sum, float tilt) {
 // FlipbookClouds.EDGE_SIGMAS (2.2) σ: across it, and up from the ground, its column density is that Gaussian
 // (LAYER_SIGMA = 1/2.2 of the card's half-size); from above, the same radially, and a lying card fades where the eye sees it
 // grazing (GRAZE_FROM, GRAZE_FULL: sines of the ray's angle to its plane, est.; there the side card shows the layer). A strip (a smoke
-// tube's section) only loses what lies beyond its visible edge (STRIP_EDGE: no quad edge shows); a water column thins out over
-// its sides and top and meets the water softly (presentation, est.: jets end in spray, not a cut).
+// tube's section): its baked section is a dense column (opaque across 0.93 of its band, its edge a few texels wide), so its
+// opacity across follows the tube's own path length instead (tubeProfile: a Gaussian section of the tube's optical depth at
+// its axis, the vertex opacity, falling to the visibility threshold TUBE_EDGE_TAU at the visible edge s = 1, as
+// SmokePuffs.edge sets the strip's width): a thin trail is a soft line, not a flat translucent plank with straight sides;
+// nothing beyond the visible edge (STRIP_EDGE); t is the distance to the tube's free end in visible half-widths
+// (FlipbookTubes.flush, 2.5 where none is near), the end rounding off over one half-width instead of a straight cut. A water
+// column thins out over its sides and top and meets the water softly (presentation, est.: jets end in spray, not a cut). A
+// plume card (a column or an ejecta curtain of the plume frames, whose dome stands on the tile's bottom row and spreads to
+// its sides) thins out over its outer PLUME_SIDE and lowest PLUME_FOOT of the quad.
 const float LAYER_SIGMA = 0.4545;
 const float STRIP_EDGE = 0.8;
 const float COLUMN_SIDE = 0.3;
@@ -125,25 +132,37 @@ const float COLUMN_TOP = 0.2;
 const float COLUMN_FOOT = 0.1;
 const float GRAZE_FROM = 0.03;
 const float GRAZE_FULL = 0.09;
+const float TUBE_EDGE_TAU = 0.02;
+const float PLUME_SIDE = 0.85;
+const float PLUME_FOOT = 0.06;
+
+// Shown opacity across a tube at s visible half-widths from its axis over its opacity a at the axis
+float tubeProfile(float s, float a) {
+    float tau = -log(1.0 - clamp(a, 0.0, 0.999));
+    if (tau <= 0.0) return 0.0;
+    float k = max(log(tau / TUBE_EDGE_TAU), 1.0);
+    return (1.0 - exp(-tau * exp(-k * s * s))) / (1.0 - exp(-tau)) * (1.0 - smoothstep(STRIP_EDGE, 1.0, s));
+}
 
 float layerProfile(float x) {
     return exp(-x * x / (2.0 * LAYER_SIGMA * LAYER_SIGMA)) * (1.0 - smoothstep(0.7, 1.0, x));
 }
 
 // (s, t): the fragment's place on its quad, kind: the envelope (cardEnv); graze: the sine of the ray's angle to the quad's plane
-// where it lies (a lying card's)
-float cardEnvelope(float s, float t, float kind, float graze) {
+// where it lies (a lying card's); a: the vertex opacity (a strip's at its axis)
+float cardEnvelope(float s, float t, float kind, float graze, float a) {
     if (kind < 0.5) return 1.0;
-    if (kind < 1.5) return 1.0 - smoothstep(STRIP_EDGE, 1.0, abs(s));
+    if (kind < 1.5) return tubeProfile(abs(s), a) * smoothstep(0.0, 1.0, t);
     if (kind < 2.5) return (1.0 - smoothstep(COLUMN_SIDE, 1.0, abs(s))) * (1.0 - smoothstep(COLUMN_TOP, 1.0, t))
             * smoothstep(-1.0, COLUMN_FOOT * 2.0 - 1.0, t);
     if (kind < 3.5) return layerProfile(abs(s)) * layerProfile(0.5 * (t + 1.0));
-    return layerProfile(sqrt(s * s + t * t)) * smoothstep(GRAZE_FROM, GRAZE_FULL, graze);
+    if (kind < 4.5) return layerProfile(sqrt(s * s + t * t)) * smoothstep(GRAZE_FROM, GRAZE_FULL, graze);
+    return (1.0 - smoothstep(PLUME_SIDE, 1.0, abs(s))) * smoothstep(-1.0, PLUME_FOOT * 2.0 - 1.0, t);
 }
 
 // cardEnvelope of this fragment (its place, kind and ray)
 float fragmentEnvelope() {
-    return cardEnvelope(cardEnv.x, cardEnv.y, cardEnv.z, abs(worldPos.y) / max(length(worldPos), 1e-6));
+    return cardEnvelope(cardEnv.x, cardEnv.y, cardEnv.z, abs(worldPos.y) / max(length(worldPos), 1e-6), vertexColor.a);
 }
 
 // Downscaled copies of the sheet (FxAtlas.MIPS)
