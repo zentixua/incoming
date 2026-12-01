@@ -134,7 +134,9 @@ public record InterceptorSpec(double radarRange, double engageRange, int railTic
 
     /**
      * 9M96 SAM missile ({@link #M96}). Game model, not physical (slower than the real one so flight is visible):
-     * vertical canister launch as on the S-350 and S-400's 9M96, up to 14 blocks/tick (280 m/s) in one and a half
+     * vertical canister launch as on the S-350 and S-400's 9M96, its motor lit in the canister (not physical: the 9M96 is cold-ejected
+     * to ~30 m and lights there, {@link #M96}; the game keeps the launch a game launch at every flight scale: an unpowered rise of
+     * ~1.4 s would change engagement timing, the shared flight laws and the canister's launch cloud), up to 14 blocks/tick (280 m/s) in one and a half
      * seconds of acceleration at game flight scale (real scale: the 9M96's 1000 m/s and 11 s burn) (~12.5 in vertical climb, the rest gained in sustain mode), 15 s flight, ~4 km;
      * speed follows the same powered-flight law as projectiles ({@link #speed}: vertical climb reduces
      * acceleration through altitude/speed exchange). Lateral acceleration 40 g is not physical: open sources give

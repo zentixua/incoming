@@ -3121,6 +3121,37 @@ public final class StrikeGameTests {
     }
 
     /**
+     * The departing B-2 does not vanish at the ticking-chunk edge, which can lie inside render distance: after its in-world egress
+     * it flies on outside the world while a player can see or hear it ({@code BomberEntity.watched}: far visibility range,
+     * hearing), and is removed only once nobody can.
+     */
+    @GameTest(template = "runway", timeoutTicks = 1400, batch = "bomber_departure", skyAccess = true)
+    public static void bomberDepartsOutOfSightNotAtTheChunkEdge(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        var watcher = new net.neoforged.neoforge.common.util.FakePlayer(level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "watcher"));
+        Vec3 at = top(h, RUNWAY_TARGET);
+        watcher.setPos(at.x, at.y, at.z);
+        level.players().add(watcher);
+        BomberEntity bomber = ModEntities.BOMBER.get().create(level);
+        bomber.launch(top(h, new BlockPos(16, 3, 20)), top(h, RUNWAY_TARGET), null, UUID.randomUUID());
+        bomber.setRoute(null);
+        level.addFreshEntity(bomber);
+        UUID id = bomber.getUUID();
+        boolean[] left = {false}, gone = {false};
+        afterTest(h, () -> level.players().remove(watcher));
+        h.onEachTick(() -> {
+            var virtual = ua.zentix.incoming.strike.FarFlights.flights(level).stream().filter(p -> p.getUUID().equals(id) && p.isVirtual()).findFirst();
+            if (virtual.isPresent() && !left[0]) {
+                // seen off-world past the egress: the watcher leaves the world and nobody can see or hear the B-2 any more
+                level.players().remove(watcher);
+                left[0] = true;
+            }
+            if (left[0] && virtual.isEmpty() && level.getEntity(id) == null) gone[0] = true;
+        });
+        h.succeedWhen(() -> h.assertTrue(gone[0], "the departing B-2 did not go off-world while watched, or stayed after nobody could see it"));
+    }
+
+    /**
      * Without a retarget: a tower 40 blocks above the target that was not in the surface estimate at launch
      * (roof, chunk not ready).
      */

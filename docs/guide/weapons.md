@@ -214,7 +214,7 @@ further away. At 1 the B-2 bomb falls for about 50 seconds after the drop, so it
   closer than its real minimum of about 5 km (not physical: the rockets leave the tubes slower than real ones).
 - **The bomb** falls under gravity and drag; its fins steer it to the aim point. It leaves the B-2 with the bomber's own speed,
   so the B-2 releases it about 145 blocks before the target (at 12 km up, about 10 km), and it comes down almost
-  vertically. The wind barely moves it. Towards real speeds the drag of the Grad rocket and the bomb also goes from
+  vertically. The wind barely moves it; the B-2 turns away, climbs and flies on until it is out of everyone's sight and hearing. Towards real speeds the drag of the Grad rocket and the bomb also goes from
   the game value to the real one, with the rise near the speed of sound.
 
 ## Shahed
@@ -571,7 +571,8 @@ same up close and far away.
   ([not physical](not-physical.md) under longer days). Near the ground it is weaker, most of all at night.
 - **Contrails**: the B-2 leaves a contrail only where the air is cold enough for one to form. At the height it flies
   now the air is too warm, so it leaves none. The falling bomb leaves no trail. A white vapour collar forms around a body
-  only near the speed of sound in humid air; the bomb falls slower in the game, so it has none.
+  only near the speed of sound in humid air; the bomb and the cruise missile's dive are slower in the game, so they have
+  none (at real speeds a fast dive in humid air can show one).
 
 ## No room for the launcher
 

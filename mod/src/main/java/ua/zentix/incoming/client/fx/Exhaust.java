@@ -179,20 +179,18 @@ public final class Exhaust {
 
     // ---------------------------------------------------------------- cruise missile
 
-    /** Turbofan produces no fire or smoke (its trail follows the law, {@code TrailModel}); in a dive — body vapour (transonic condensation). */
+    /**
+     * Turbofan produces no fire or smoke (its trail follows the law, {@code TrailModel}); a vapour collar only where the air
+     * condenses around the body near the speed of sound ({@link #collar}: never at the game's flight speed, at the real scale in
+     * a fast humid dive). Visible only externally: on board it is right at the lens.
+     */
     private static void missile(ClientLevel level, CruiseMissileEntity e, State s) {
         if (!e.isActive() || booster(level, e, s)) return;
-        RandomSource r = level.random;
-        // the vapour collar around the body is visible only externally; on board it is right at the lens
-        if (e.flightPhase() == FlightPhase.TERMINAL && !s.onboard) {
-            for (int i = 0; i < 3; i++) {
-                double a = r.nextDouble() * Mth.TWO_PI;
-                Vec3 p = Local.at(e.position(), e.getYRot(), e.getXRot(), Math.cos(a) * 0.35, Math.sin(a) * 0.35, 0.8 - r.nextDouble() * 1.6);
-                Fx.smoke().size(0.3f, 1.2f).life(8).color(0xF4F6F8, 0xFFFFFF).alpha(0.45f).fadeIn(1).fadeFrom(0.2f).drag(0.8f)
-                        .wind(0).spawn(level, p);
-            }
-        }
+        if (!s.onboard) collar(level, e, MISSILE_COLLAR_R, 0.8);
     }
+
+    /** Tomahawk body radius, m (0.52 m diameter, Wikipedia "Tomahawk (missile)"). */
+    static final double MISSILE_COLLAR_R = 0.26;
 
     // ---------------------------------------------------------------- launcher launch
 
@@ -243,20 +241,26 @@ public final class Exhaust {
      * ground entry dust — model cloud ({@link BlastEffects#bunkerImpact}).
      */
     private static void bomb(ClientLevel level, BunkerBusterEntity e, State s) {
-        RandomSource r = level.random;
         // underground — nothing: entry ejecta dust is the model cloud (BlastEffects.bunkerImpact)
         if (e.isDrilling()) return;
-        Vec3 at = e.position();
+        collar(level, e, 1.1, 2);
+    }
+
+    /**
+     * Vapour collar around a body of radius {@code radius} m near the speed of sound in humid air ({@link VapourCollar#forms}: the
+     * same gate for the bomb and the cruise missile), puffs on a ring {@code ahead} m forward of the centre.
+     */
+    private static void collar(ClientLevel level, StrikeProjectile e, double radius, double ahead) {
+        RandomSource r = level.random;
         // humidity from the world atmosphere (weather), as for trails and clouds
         ua.zentix.incoming.util.Air air = ua.zentix.incoming.util.Air.of(level);
-        double mach = VapourCollar.mach(e.speed() * 20, at.y - air.sea());
-        if (VapourCollar.forms(mach, air.humidity())) {
-            for (int i = 0; i < 4; i++) {
-                double a = r.nextDouble() * Mth.TWO_PI;
-                Vec3 p = Local.at(e.position(), e.getYRot(), e.getXRot(), Math.cos(a) * 1.1, Math.sin(a) * 1.1, 2 - r.nextDouble());
-                Fx.smoke().size(0.5f, 1.6f).life(7).color(0xF6F8FA, 0xFFFFFF).alpha(0.5f).fadeIn(1).fadeFrom(0.15f).drag(0.7f)
-                        .wind(0).spawn(level, p);
-            }
+        double mach = VapourCollar.mach(e.speed() * 20, e.getY() - air.sea());
+        if (!VapourCollar.forms(mach, air.humidity())) return;
+        for (int i = 0; i < 4; i++) {
+            double a = r.nextDouble() * Mth.TWO_PI;
+            Vec3 p = Local.at(e.position(), e.getYRot(), e.getXRot(), Math.cos(a) * radius, Math.sin(a) * radius, ahead - r.nextDouble());
+            Fx.smoke().size((float) (0.45 * radius), (float) (1.45 * radius)).life(7).color(0xF6F8FA, 0xFFFFFF).alpha(0.5f).fadeIn(1).fadeFrom(0.15f)
+                    .drag(0.7f).wind(0).spawn(level, p);
         }
     }
 
