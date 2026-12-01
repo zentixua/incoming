@@ -118,10 +118,10 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
 
     /**
      * Flame flipbook data ({@code tools/bake_fx/pack.py} → {@code flame.json}): simulation frames per second, frame half-size in flame
-     * heights, the flame base below the frame centre in frame half-sizes, on-screen fire per frame (white fraction).
+     * heights, the flame base below the frame centre in frame half-sizes.
      */
-    record Flame(float fps, float half, float base, float[] fire) {
-        static final Flame FALLBACK = new Flame(30, 0.55f, 0.9f, linear(0.5f, 0.5f, FLAME_FRAMES));
+    record Flame(float fps, float half, float base) {
+        static final Flame FALLBACK = new Flame(30, 0.55f, 0.9f);
     }
     private static final ResourceLocation FIREBALL_LIGHT = Incoming.id("textures/fx/particle/fireball.json"),
             PUFF6_DATA = Incoming.id("textures/fx/particle/puff6.json");
@@ -327,19 +327,11 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
         return flame.base;
     }
 
-    /** On-screen flame fire at fractional loop position {@code frame} (white fraction, as {@link #fireLightAt}). */
-    public static float flameFireAt(double frame) {
-        double f = frame - Math.floor(frame / FLAME_FRAMES) * FLAME_FRAMES;
-        int i = (int) f;
-        float[] fire = flame.fire;
-        return (float) (fire[i] + (fire[(i + 1) % FLAME_FRAMES] - fire[i]) * (f - i));
-    }
-
-    /** Flame data from {@code flame.json}: {@code "fps"}, {@code "half"}, {@code "base"}, {@code "fire"}; motion bound {@code "flow"} as the shader expects. */
+    /** Flame data from {@code flame.json}: {@code "fps"}, {@code "half"}, {@code "base"}; motion bound {@code "flow"} as the shader expects. */
     static Flame parseFlame(Reader in) {
         var o = JsonParser.parseReader(in).getAsJsonObject();
         if (!o.has("flow") || o.get("flow").getAsFloat() != FLAME_FLOW) throw new IllegalArgumentException("flame flow " + o.get("flow"));
-        return new Flame(o.get("fps").getAsFloat(), o.get("half").getAsFloat(), o.get("base").getAsFloat(), numbers(o.getAsJsonArray("fire"), FLAME_FRAMES));
+        return new Flame(o.get("fps").getAsFloat(), o.get("half").getAsFloat(), o.get("base").getAsFloat());
     }
 
     private int id = -1;

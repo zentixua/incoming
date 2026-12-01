@@ -125,7 +125,9 @@ public final class FxParticle {
         zd = s.vz;
         age = 0;
         // flames start at a random frame of their loop; the fireball's variety is its mirror image
-        variant = random.nextInt(kind == Fx.Kind.SMOKE ? 4 : kind == Fx.Kind.FIRE ? FxAtlas.FLAME_FRAMES : 8);
+        // a flame starts where its whole life fits before the loop's end: the baked frames are consecutive simulation frames, and
+        // the loop's last frame does not lead into its first (a cut, not a step)
+        variant = random.nextInt(kind == Fx.Kind.SMOKE ? 4 : kind == Fx.Kind.FIRE ? flameStarts(life) : 8);
         // baked fire frames keep their top up (flames rise, the fireball's soot climbs): no roll
         boolean upright = kind == Fx.Kind.FIRE || kind == Fx.Kind.FIREBALL;
         roll = oRoll = upright ? 0 : random.nextFloat() * Mth.TWO_PI;
@@ -345,6 +347,11 @@ public final class FxParticle {
         else if (kind == Fx.Kind.FIREBALL) out.fireballMix(-1);
         out.emission(0);
         out.part(was);
+    }
+
+    /** Start frames from which a flame living {@code life} ticks never reaches the loop's end (at least one). */
+    static int flameStarts(int life) {
+        return Math.max(1, FxAtlas.FLAME_FRAMES - 1 - (int) Math.ceil(life * FxAtlas.flameFps() / 20.0));
     }
 
     /** Flame loop position: from its random start frame at the simulation's own rate ({@code flame.json} fps, 20 ticks a second). */

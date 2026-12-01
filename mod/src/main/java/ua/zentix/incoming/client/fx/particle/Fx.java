@@ -62,6 +62,11 @@ public final class Fx {
         return (float) (height * FxAtlas.flameHalf());
     }
 
+    /** Where a flame particle of frame half-size {@code size} stands so its flame's base is at {@code base} (the frame is centred higher). */
+    public static Vec3 flameCentre(Vec3 base, float size) {
+        return base.add(0, FxAtlas.flameBase() * size, 0);
+    }
+
     public static Spec spark() {
         return new Spec(Kind.SPARK).color(0xFFF4D0, 0xB02800).size(0.12f, 0.08f).fadeFrom(0.5f).streak(2);
     }

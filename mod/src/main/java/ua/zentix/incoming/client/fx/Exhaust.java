@@ -39,6 +39,7 @@ import ua.zentix.incoming.entity.RocketEntity;
 import ua.zentix.incoming.entity.SpentBoosterEntity;
 import ua.zentix.incoming.entity.StrikeProjectile;
 import ua.zentix.incoming.util.Local;
+import ua.zentix.incoming.util.Terrain;
 
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -101,7 +102,7 @@ public final class Exhaust {
         ClientWeaponSpec.ClientAirframe a = nozzles(e);
         // booster thrust share follows the curve (rise, decay toward separation), with fractional ticks: plume fades without steps
         ClientWeaponSpec.Stage stage = a.far().stage(e.flightPhase(), e.phaseAge() + partial, e.airframe().thrust());
-        Flame f = stage.flame(e.getY(), ua.zentix.incoming.util.Terrain.sea(level));
+        Flame f = stage.flame(e.getY(), Terrain.sea(level));
         if (f == null) return null;
         ClientWeaponSpec.At n = a.nozzle(stage);
         return new Plume((float) n.y(), (float) n.z(), f, 1);
@@ -225,8 +226,11 @@ public final class Exhaust {
         if (age < 50) {
             Vec3 pad = s.pad;
             for (int i = 0; i < 4; i++) {
-                Fx.fire().vel(r.nextGaussian() * 0.15, 0.3 + r.nextDouble() * 0.5, r.nextGaussian() * 0.15).size(1.5f, 3.5f)
-                        .life(10 + r.nextInt(8)).spawn(level, pad.x + r.nextGaussian(), pad.y + 1, pad.z + r.nextGaussian());
+                // flames 2–5 m tall at the silo head (est.), their base on the pad
+                float size = Fx.flameSize(2 + 3 * r.nextDouble());
+                Vec3 at = Fx.flameCentre(new Vec3(pad.x + r.nextGaussian(), pad.y + 1, pad.z + r.nextGaussian()), size);
+                Fx.fire().vel(r.nextGaussian() * 0.15, 0.3 + r.nextDouble() * 0.5, r.nextGaussian() * 0.15).size(size, size)
+                        .life(10 + r.nextInt(8)).spawn(level, at);
             }
             if (age % 2 == 0) Fx.flash().size(10, 12).life(3).alpha(0.5f).spawn(level, pad.add(0, 3, 0));
         }
@@ -267,7 +271,7 @@ public final class Exhaust {
         if (!(e.level() instanceof ClientLevel level) || e.age() > 2 || e.tickCount > 1) return;
         Vec3 back = Local.offset(e.getYRot(), e.getXRot(), 0, 0, -1);
         Vec3 nozzle = e.position().add(back.scale(InterceptorSpec.SAM.noseLength()));
-        burst(level, FlameModel.at(ClientWeaponSpec.SAM_BOOST, e.getY() - ua.zentix.incoming.util.Terrain.sea(level)), nozzle, back, 1);
+        burst(level, FlameModel.at(ClientWeaponSpec.SAM_BOOST, e.getY() - Terrain.sea(level)), nozzle, back, 1);
     }
 
     /** Ticks of a motor's start burst ({@link #burst}): the ignition transient, igniter and chamber pressure overshoot (est.: 0.15 s). */
@@ -293,7 +297,7 @@ public final class Exhaust {
     /** The boost-stage plume of the projectile's motor at its altitude (start bursts), or null — no boost motor. */
     @Nullable
     private static Flame boostFlame(StrikeProjectile e, ClientLevel level) {
-        return nozzles(e).far().stage(FlightPhase.BOOST).flame(e.getY(), ua.zentix.incoming.util.Terrain.sea(level));
+        return nozzles(e).far().stage(FlightPhase.BOOST).flame(e.getY(), Terrain.sea(level));
     }
 
     // ---------------------------------------------------------------- debris
@@ -366,7 +370,10 @@ public final class Exhaust {
         boolean moving = e.getDeltaMovement().lengthSqr() > 0.01;
         RandomSource r = level.random;
         if (e.isHot()) {
-            Fx.fire().vel(r.nextGaussian() * 0.02, 0.04, r.nextGaussian() * 0.02).size(0.35f, 0.6f).life(8 + r.nextInt(6)).spawn(level, p);
+            // the flame of a burning piece: Heskestad height of its burning face (DEBRIS_FLAME), its base on the piece
+            float size = Fx.flameSize(DEBRIS_FLAME.flameHeight());
+            Fx.fire().vel(r.nextGaussian() * 0.02, 0.04, r.nextGaussian() * 0.02).size(size, size).life(8 + r.nextInt(6))
+                    .spawn(level, Fx.flameCentre(p.add(0, -0.5, 0), size));
             double now = SmokeGrid.seconds(0);
             Burning b = BURNING.get(e);
             if (b == null) {

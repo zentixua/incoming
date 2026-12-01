@@ -64,7 +64,9 @@ final class Explosions {
     static void cookoff(ClientLevel level, Vec3 p, float r, RandomSource rnd) {
         for (int i = 0; i < 8; i++) {
             Vec3 d = dir(rnd, 0.3);
-            Fx.fire().vel(d.scale(r * 0.08)).size(r * 0.25f, r * 0.6f).growFast().life(8 + rnd.nextInt(8)).drag(0.8f).spawn(level, p.add(0, r * 0.3, 0));
+            // flame tongues of the burning fuel, 0.4–1 of the burst radius tall (est.), based at the burst
+            float size = Fx.flameSize(r * (0.4 + 0.6 * rnd.nextDouble()));
+            Fx.fire().vel(d.scale(r * 0.08)).size(size, size).growFast().life(8 + rnd.nextInt(8)).drag(0.8f).spawn(level, Fx.flameCentre(p, size));
         }
         for (int i = 0; i < 25; i++) {
             Fx.spark().vel(dir(rnd, 0.2).scale(0.3 + rnd.nextDouble())).life(10 + rnd.nextInt(20)).gravity(0.04f).spawn(level, p.add(0, 0.5, 0));
