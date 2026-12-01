@@ -327,7 +327,7 @@ public final class FxParticle {
         // emissive matter blooms (FxBloom): fire, sparks, flash, ball; smoke, dust, ring and ash do not
         out.emission(kind.lit ? 0 : hdr);
         switch (kind) {
-            case SPARK -> streak(out, sprite, (float) px, (float) py, (float) pz, (float) d, r, g, b, light, fog);
+            case SPARK, DROP -> streak(out, sprite, (float) px, (float) py, (float) pz, (float) d, r, g, b, cover, light, fog);
             case FLAKE -> {
                 // tumbling: one quad axis alternates between full width and edge-on
                 float turn = Mth.lerp(partial, oRoll, roll);
@@ -378,7 +378,7 @@ public final class FxParticle {
             // dispersal stage: billow fades in the second half of life
             case SMOKE -> FxAtlas.smoke(variant * 4 + Mth.clamp((int) ((((float) age / life) - 0.35f) / 0.65f * 4), 0, 3));
             case FIRE -> FxAtlas.flame(flameFrame(partial));
-            case SPARK -> FxAtlas.spark();
+            case SPARK, DROP -> FxAtlas.spark();
             case FLASH -> FxAtlas.flash();
             case RING -> FxAtlas.ring();
             case FIREBALL -> FxAtlas.fireballAt(ballFrame(partial), (variant & 1) == 1);
@@ -387,12 +387,13 @@ public final class FxParticle {
     }
 
     /** Spark: backward streak over {@code streak} ticks' path, fading tail; short streak — normal quad. */
-    private void streak(FxQuads out, FxAtlas.Sprite sprite, float px, float py, float pz, float d, float r, float g, float b,
+    /** Spark or drop streak; {@code cover} — opacity of the head (0: a spark only glows; a drop covers). */
+    private void streak(FxQuads out, FxAtlas.Sprite sprite, float px, float py, float pz, float d, float r, float g, float b, float cover,
                         int light, float fog) {
         Vector3f dir = new Vector3f((float) xd, (float) yd, (float) zd).mul(-streak);
         float len = dir.length(), w = quadSize;
         if (len < w * 1.5f) {
-            out.billboard(px, py, pz, d, w, 0, sprite, r, g, b, 0, w, 1, light, fog);
+            out.billboard(px, py, pz, d, w, 0, sprite, r, g, b, cover, w, 1, light, fog);
             return;
         }
         Vector3f side = new Vector3f(dir).cross(-px, -py, -pz);
@@ -401,9 +402,9 @@ public final class FxParticle {
         float tx = px + dir.x, ty = py + dir.y, tz = pz + dir.z;
         float u0 = sprite.u0(), u1 = sprite.u1(), v0 = sprite.v0(), v1 = sprite.v1(), um = (u0 + u1) / 2;
         out.quad(d);
-        out.vertex(px - side.x, py - side.y, pz - side.z, u0, v1, r, g, b, 0, w, 1, light, fog);
-        out.vertex(px + side.x, py + side.y, pz + side.z, u0, v0, r, g, b, 0, w, 1, light, fog);
-        // tail thinner than the head and fading: luminous trail
+        out.vertex(px - side.x, py - side.y, pz - side.z, u0, v1, r, g, b, cover, w, 1, light, fog);
+        out.vertex(px + side.x, py + side.y, pz + side.z, u0, v0, r, g, b, cover, w, 1, light, fog);
+        // tail thinner than the head and fading: a spark's luminous trail, a drop's motion blur
         out.opacity(0);
         out.vertex(tx + side.x * 0.3f, ty + side.y * 0.3f, tz + side.z * 0.3f, um, v0, 0, 0, 0, 0, w, 1, light, fog);
         out.vertex(tx - side.x * 0.3f, ty - side.y * 0.3f, tz - side.z * 0.3f, um, v1, 0, 0, 0, 0, w, 1, light, fog);

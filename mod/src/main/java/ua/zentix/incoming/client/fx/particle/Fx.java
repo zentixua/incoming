@@ -29,7 +29,9 @@ public final class Fx {
         SMOKE(true, false, FxBudget.CLOUD), FIRE(false, false, FxBudget.CLOUD), SPARK(false, true, FxBudget.SPARK),
         FLASH(false, true, FxBudget.FLASH), RING(true, false, FxBudget.GROUND), FIREBALL(false, false, FxBudget.CLOUD),
         /** Ash flakes and paper scraps: flat, tumbling (compressed axis), lit by the world. */
-        FLAKE(true, false, FxBudget.ASH);
+        FLAKE(true, false, FxBudget.ASH),
+        /** Water drops and clumps of a water blast: lit by the world, covering, drawn as a streak along their motion. */
+        DROP(true, false, FxBudget.SPRAY);
 
         /** World-lit (smoke, dust), or emissive (fire, sparks, flash, ball — also receive {@code FxBloom}). */
         final boolean lit;
@@ -69,6 +71,15 @@ public final class Fx {
 
     public static Spec spark() {
         return new Spec(Kind.SPARK).color(0xFFF4D0, 0xB02800).size(0.12f, 0.08f).fadeFrom(0.5f).streak(2);
+    }
+
+    /**
+     * Water drop or clump: white-blue under world light (thick water spray scatters nearly all light, R∞ ≈ 0.9: as the mod's spray,
+     * {@code CloudPuffs.SPRAY}), real gravity, a streak of its last tick's path (motion blur).
+     */
+    public static Spec drop() {
+        return new Spec(Kind.DROP).color(0xE6EEF2, 0xF2F5F7).alpha(0.9f).fadeIn(0).fadeFrom(0.85f).gravity((float) (9.80665 / 400)).wind(0)
+                .streak(1).collide().budget(FxBudget.SPRAY);
     }
 
     public static Spec flash() {
@@ -128,6 +139,7 @@ public final class Fx {
                 case SMOKE -> smoke().size(1, 4).life(120).rise(0.004f);
                 case FIRE -> fire().size(0.8f, 1.6f).life(20).rise(0.01f);
                 case SPARK -> spark().life(30).gravity(0.04f);
+                case DROP -> drop().life(30);
                 case FLASH -> flash().size(4, 6).life(4);
                 case RING -> ring().size(1, 20).life(20);
                 case FIREBALL -> fireball().size(5, 5.5f).life(16);
