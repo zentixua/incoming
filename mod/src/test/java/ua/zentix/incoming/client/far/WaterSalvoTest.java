@@ -85,7 +85,9 @@ class WaterSalvoTest {
             if (a < 0.002f) return;
             Vector3f f = view.forward(), l = view.left(), up = view.up();
             double depth = dx * f.x + dy * f.y + dz * f.z;
-            if (depth <= 0.3) return;
+            // right at the camera the square melts as fx.fsh melts it (SmokePuffs.NEAR_FROM, NEAR_FADE; the veil takes what melts)
+            a *= (float) Math.clamp((depth - SmokePuffs.NEAR_FROM) / SmokePuffs.NEAR_FADE, 0, 1);
+            if (a < 0.002f) return;
             int frame = -1, spray = 0, mirror = 0;
             for (int i = 0; i < FxAtlas.PUFF6_FRAMES; i++) {
                 for (int m = 0; m < 2; m++) {

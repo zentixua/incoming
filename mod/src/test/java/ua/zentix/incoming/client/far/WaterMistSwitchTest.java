@@ -115,8 +115,14 @@ class WaterMistSwitchTest {
                     double a = (u - q[0]) / q[2], b = (v - q[1]) / q[3];
                     if (Math.abs(a) >= 1 || Math.abs(b) >= 1) continue;
                     if (q[7] > 0.5) a = -a;
-                    int tx = (int) Math.min(127, (a + 1) / 2 * 128), ty = (int) Math.min(127, (1 - b) / 2 * 128);
-                    clear *= 1 - q[4] * alpha[(int) q[6]][(int) q[5]][ty * 128 + tx];
+                    // bilinear, as the layer samples its frames: the nearest texel of a moving quad stepped 0.5-1 % of the
+                    // smoke pixels of a near cloud every frame by more than 0.1
+                    float[] t = alpha[(int) q[6]][(int) q[5]];
+                    double fx = Math.clamp((a + 1) / 2 * 128 - 0.5, 0, 127), fy = Math.clamp((1 - b) / 2 * 128 - 0.5, 0, 127);
+                    int x0 = (int) fx, y0 = (int) fy, x1 = Math.min(127, x0 + 1), y1 = Math.min(127, y0 + 1);
+                    double wx = fx - x0, wy = fy - y0;
+                    double texel = (1 - wy) * ((1 - wx) * t[y0 * 128 + x0] + wx * t[y0 * 128 + x1]) + wy * ((1 - wx) * t[y1 * 128 + x0] + wx * t[y1 * 128 + x1]);
+                    clear *= 1 - q[4] * texel;
                 }
                 out[j * w + i] = (float) (1 - clear);
             }

@@ -398,7 +398,7 @@ public final class CloudModel {
     static final int LAYERS = 3;
     /**
      * Clump identities of one cloud ({@link Blobs#slot}): cap (the burning balls, then the layers, the middle layer continuing
-     * the first ball), stem pieces, ground dust, crushed dust. The groups after the model (curtain, condensation, water) start
+     * the ball that burned last), stem pieces, ground dust, crushed dust. The groups after the model (curtain, condensation, water) start
      * at {@link #SLOTS}.
      */
     public static final int SLOT_CAP = 0, SLOT_STEM = 8, SLOT_GROUND = 16, SLOT_CRUSHED = SLOT_GROUND + GroundDust.SLOTS,
@@ -1088,10 +1088,14 @@ public final class CloudModel {
         double bottom = cy - 1.5 * sv + hob, ss = Math.max(STEM_WIDTH * sh, 1), h0 = Math.min(Math.max(STEM_FOOT * sh, 1), 0.5 * bottom),
                 top = Math.min(bottom, h0 + stemTop(t));
         boolean stemShown = bottom > 2 && stem > 0 && top > h0;
+        // the stem takes its dust from the cap as it grows to a trail's width and its cloud's bottom clears the ground, as its
+        // soot does (below): a whole stem's dust leaving the cap in one frame moved 11 kg from 11 m up to the ground
+        // (EngulfingCloudVeilTest, strike 6,6 at 1.15 s: a quarter of the smoke on screen in one frame)
+        double stemTook = stemShown ? smooth((top - h0) / ss) * smooth((bottom - 2) / ss) : 0;
         // the stem's soot lies above the skirt (heights above the ground, as h0 and top): the tube's axis starts a σ over the skirt's
         // top, so its Gaussian edge stays off the street (the street haze 40 m out, HazeAtTheEyeTest)
         double sootFloor = Math.max(h0, GroundDust.SKIRT_TOP * Math.cbrt(Math.max(source.chargeKg(), 0)) + ss);
-        double cloudDust = capDust(t) + (stemShown ? 0 : stem), stemSoot = 0;
+        double cloudDust = capDust(t) + (1 - stemTook) * stem, stemSoot = 0;
         // fire stage: balls shine at their radius and temperature; detonation-product ball (all explosive soot from
         // detonation), fuel ball (soot from fuel already burnt, {@link #sootBurnt}); cloud dust is in the larger ball
         double he = heBallRadius(t), fuel = fuelBallRadius(t);
@@ -1124,11 +1128,15 @@ public final class CloudModel {
             // appearing under a low cloud takes no soot in one step)
             double grown = stemShown ? Math.max(0, Math.min(1, (top - sootFloor) / ss)) : 0;
             stemSoot = stemSootShare * heSoot() * hand * grown * grown * (3 - 2 * grown);
+            // the middle layer continues the ball that burned last (the fuel ball outlives the detonation products' one): a
+            // Shahed-136 cloud whose fuel ball handed over to a middle layer of another identity changed its look in one frame
+            // (EngulfingCloudVeilTest, strike 6,6 at 1.28 s)
+            int last = source.fuelKg() > 0 && fuelBallSeconds >= heBallSeconds ? 1 : 0;
             for (int i = 0; i < LAYERS; i++) {
                 int j = LAYER_ORDER[i];
                 double q = LAYER_Q[j], m = LAYER_W[j] * fade;
                 double sx = hand * ux * q * lean, sz = hand * uz * q * lean, y = by + hand * (cy + q * sv - by);
-                out.slot(SLOT_CAP + i);
+                out.slot(SLOT_CAP + (i == 0 ? last : i == last ? 0 : i));
                 out.blob(cx + sx, y, cz + sz, ball + hand * (sh - ball), ball + hand * (SLICE * sv - ball), (soot - stemSoot) * m, cloudDust * m, 0,
                         k, up);
             }
@@ -1140,7 +1148,7 @@ public final class CloudModel {
             // rise). Tube segments, not separate clumps every 2σ: those made beads (F5 frames)
             // stem bottom is its σ above ground: below is wave dust layer (own clumps), while power-profile wind drift falls to
             // zero only at ground itself; segment from impact to tilted stem base would form a strip along ground
-            double perHeight = stem * fade / (top - h0), sootHeight = top > sootFloor ? stemSoot * fade / (top - sootFloor) : 0;
+            double perHeight = stemTook * stem * fade / (top - h0), sootHeight = top > sootFloor ? stemSoot * fade / (top - sootFloor) : 0;
             double lean0 = stemLean(t, h0, cy + hob);
             double px = cx * lean0, py = h0 - hob, pz = cz * lean0;
             for (int i = 1; i <= STEM_PIECES; i++) {
@@ -1159,6 +1167,12 @@ public final class CloudModel {
             }
         }
         lowDust(t, out);
+    }
+
+    /** Smoothstep from 0 to 1 over x in [0, 1]. */
+    private static double smooth(double x) {
+        double u = Math.clamp(x, 0, 1);
+        return u * u * (3 - 2 * u);
     }
 
     /**

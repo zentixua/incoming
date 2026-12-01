@@ -1016,11 +1016,10 @@ paths:
   If merging still cannot fit, `Draw.fit` keeps the most visible quads within the floor budget, ranked by their
   opacity after nearby cores. A tube place uses the whole tube's axial opacity, otherwise thin dark plumes go first.
   The remainder becomes veil; rejected ribbons are omitted. The final 15% of the budget fades (`FIT_FADE`) before
-  overflow: fit runs above 0.85 budget even when every quad still fits. Otherwise crossing 16.093 → 15.986 screens
-  restored 573 partially faded clumps at once, jumping ray transmittance by 0.064 (STEADY frozen raid, 0.5° yaw).
-  The 15% band preserves continuity and leaves the 13.16-screen water salvo without budget veil (`WaterSalvoTest`);
-  the former 25% band reached opacity 0.175 there. An earlier visibility band twice the cutoff faded every selected
-  record in a uniform scene. Trail/plume ribbons also enter the plan and budget
+  overflow: fit runs above 0.85 budget even when every quad still fits; else crossing 16.09 → 15.99 screens
+  restored 573 faded clumps at once (ray transmittance +0.064, STEADY frozen raid, 0.5° yaw).
+  The 15% band preserves continuity and leaves the 13.16-screen water salvo without budget veil (`WaterSalvoTest`).
+  Trail/plume ribbons also enter the plan and budget
   (`SmokePuffs.ribbon` → `Draw.holdRibbon`: queued for the frame; fill uses the strip vertices, end disc and eye-in-tube
   veil; rendering, planning and tests share `FarSprites.RibbonShape` geometry):
   segments past the budget flood it (`SmokeRaidTest.ribbonsStayInTheBudget`). The largest on screen never go into the
@@ -1043,16 +1042,17 @@ paths:
   plumes, ejecta, crushed dust) fills 15/16/16 screens outside/edge/inside, regional transmittance within 0.08/0.17/0.08
   of the matter (`SmokeRaidTest`). ⚠ The veil
   lighter and smoother than puffs of the same matter (light without the puff maps, 12×12 cells): what went into it is
-  haze. The plan's work with a raid does not grow by construction, in every frame and in the raid's first frame too:
+  haze. `Draw.ease` (per view, inline and replayed) moves each identity's veil share by ≤ 1 and extinction
+  by ≤ its larger value per `VEIL_EASE` (0.25 s); one moved over half its size is new; a Gaussian over 14° (σ)
+  merges at the last level only (`VEIL_OWN`; `EngulfingCloudVeilTest`). The plan's work with a raid does not grow by construction, in every frame and in the raid's first frame too:
   places of tubes — no more than `PLACES` (= `CLUB_BUDGET`, 3000; beyond that a segment has no places in this frame, its
   places go into the puff budget, and the place step grows), cloud puffs — no more than `BLOBS` (2000; about 8 per
   strike): beyond that, the least contributing (opacity × solid angle) fade out over `THIN_FADE` of the cap's threshold,
   never merged in world cells: those regrouped as puffs crossed cell edges (`SmokeJitterTest`) or smeared over clear
   sky (`blobLimitDoesNotSmearOverClearSky`). Those waiting — in a row (`Draw.thin`, `compact`; 400 strikes — `SmokeRaidTest`); veil Gaussians — `VEIL_MAX`. The
   cloud model is emitted within `SmokePreparation`'s budget (`client-smoke.md`). A single puff — without size scatter.
-  STEADY replaces the 32×18 screen occlusion grid with a world-direction field. In the original frozen 100-strike
-  ablation, 0.5° yaw gave mean |ΔT| 0.002915 inside; removing only that grid gave 0.000106 (−96.4%) at the same fill cap.
-  The grid also changed veil priority, so merely fading rejected records would not suffice. The new field has
+  STEADY replaces the 32×18 screen occlusion grid with a world-direction field (frozen 100-strike raid, 0.5° yaw: mean
+  |ΔT| inside 0.0029 with the grid, 0.0001 without; the grid also changed veil priority). The new field has
   world-aligned cube faces and shared seam nodes. Resolution follows the actual projection's diagonal angle
   (`view.edge`): it targets 24 cells across that diagonal, with a 48-cell minimum and 48/96/192/256-cell tiers.
   Coarsening needs 20% headroom;
@@ -1284,8 +1284,8 @@ paths:
 - Smoke over the fires of a strike — the client's cloud (`fx/FireSmoke`, drawn by `SmokePuffs`): hearths — the fuel of
   craters and the substations' oil. The Minecraft fire on blocks, including one a strike ignited, the mod does not smoke
   or inspect: it is the game's fire, and its look belongs to vanilla or the mod that runs the burning (Artem's decision,
-  26.10: the mod does not change what is not its weapon or its mechanic, and keeps no code for individual mods; earlier
-  smoke rose over any fire in draw distance, with Burnt — two smoke layers). `fx/FireWatch` watches fire only at nuclear
+  26.10: the mod does not change what is not its weapon or its mechanic, and keeps no code for individual mods).
+  `fx/FireWatch` watches fire only at nuclear
   detonations (the hum of a burning city, `NukeAfter`). The Briggs plume (`fx/smoke/FirePlume`: rise along the path, the
   final one by the stability class, spreading by Pasquill–Gifford and by rise, the soot — its own for the fuel), in tube
   pieces (`SmokeGrid.Sink.tube`: σ and soot per metre at each end) — drawn by the same tube segment as the projectile's

@@ -438,6 +438,11 @@ public final class SmokePuffs {
      */
     static final int VEIL_MAX = 48;
     /**
+     * A veil Gaussian whose σ is above this share of its distance (14°, several veil cells: {@link #VEIL_CELLS}) is merged
+     * with others only at the veil's last level ({@code Draw.veilMerge}).
+     */
+    static final double VEIL_OWN = 0.25;
+    /**
      * Narrowest width of the veil's matter along a ray, blocks ({@link Veil#width}): above the 1/16 packing step; a
      * narrower Gaussian is a sheet at its middle either way.
      */
@@ -797,6 +802,7 @@ public final class SmokePuffs {
         lastView = view;
         lastOut = out;
         double seconds = SmokeGrid.seconds(view.partial());
+        frameSeconds = seconds;
         SmokeGrid.quads(seconds, view.camera().x, view.camera().y, view.camera().z,
                 b -> SmokeVisibility.visible(view, b), (s, sampledAt) -> sink(view, out, s, sampledAt));
     }
@@ -1054,13 +1060,21 @@ public final class SmokePuffs {
         return lastPlaceMatter;
     }
 
+    /**
+     * The next veil is laid without the drawn one's history, its ease ({@code Draw.ease}) and merge level ({@code
+     * Draw.veilMerge}): tests comparing the inline and replayed plans, whose drawn pasts differ.
+     */
+    static void veilForget() {
+        VEIL.easeForget();
+        VEIL.veilLevel = 0;
+    }
+
     /** Budget anew: plan and merge level (checks that build frames with different budgets in a row). */
     static void resetBudget() {
         for (Draw d : new Draw[]{fill, job}) {
             d.plans = 0;
             d.level = 0;
             d.veilLevel = 0;
-            d.easeForget();
             d.shareReady = false;
             d.forgetLinks();
         }
@@ -1079,7 +1093,6 @@ public final class SmokePuffs {
             d.merges.clear();
             d.forget();
             d.veilClear();
-            d.easeForget();
         }
         VEIL.veilClear();
         VEIL.easeForget();
@@ -1557,13 +1570,13 @@ public final class SmokePuffs {
         return fill.holdRibbon(view, out, ax, ay, az, halfA, alphaA, lightA, bx, by, bz, halfB, alphaB, lightB, r, g, b, joint);
     }
 
+    /** Smoke time of the frame being filled (client thread), for the veil's {@code Draw.ease}. */
+    private static double frameSeconds;
+
     /**
      * Sink of the source's puffs source in frame view at moment seconds: puffs — as squares into out (one per frame
      * stream).
      */
-    /** Smoke time of the frame being filled (client thread), for the veil's {@code Draw.ease}. */
-    private static double frameSeconds;
-
     static SmokeGrid.Sink sink(FarView view, Out out, SmokeGrid.Source source, double seconds) {
         frameSeconds = seconds;
         fill.begin(view, out, source, seconds);
@@ -1831,12 +1844,15 @@ public final class SmokePuffs {
         private boolean[] veilGone = new boolean[8];
         private int veilCount, veilLevel;
         /**
-         * The veil's amounts (extinction × share) by identity as last drawn ({@link #ease}): amount, the span its ramp
-         * moves by, and the Gaussian (world centre) to fade out with when its identity is laid no more.
+         * The veil by identity as last drawn ({@link #ease}): its share and extinction, and the Gaussian (world centre) it
+         * fades out with when its identity is laid no more; this frame's sums (extinction, extinction × share, the largest
+         * Gaussian's amount) while it is eased.
          */
         private long[] easeIds = new long[16], easeIdsNext = new long[16];
-        private double[] easeAmount = new double[16], easeAmountNext = new double[16], easeSpan = new double[16], easeSpanNext = new double[16],
-                easeFields = new double[16 * VEIL_FIELDS], easeFieldsNext = new double[16 * VEIL_FIELDS], easeTarget = new double[16];
+        private double[] easeShare = new double[16], easeShareNext = new double[16], easeExt = new double[16], easeExtNext = new double[16],
+                easeFields = new double[16 * VEIL_FIELDS], easeFieldsNext = new double[16 * VEIL_FIELDS], easeSumExt = new double[16],
+                easeSumAmount = new double[16], easeBest = new double[16];
+        private boolean[] easeMoved = new boolean[16];
         private int easeCount;
         private double easeSeconds = Double.NaN;
         private final it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap easeWas = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap(),
@@ -2112,7 +2128,7 @@ public final class SmokePuffs {
                 veilView = frameView();
             }
             forget();
-            veilFlush(frameSeconds);
+            veilFlush();
         }
 
         /**
@@ -3685,6 +3701,10 @@ public final class SmokePuffs {
          * Frame veil — one grid over the screen ({@link Veil}): at each vertex the thickness along its ray through all
          * the veil's Gaussians; if there are more than {@link #VEIL_MAX} — the close ones merge ({@link #veilMerge}).
          */
+        private void veilFlush() {
+            veilFlush(frameSeconds);
+        }
+
         private void veilFlush(double seconds) {
             if (record != null) {
                 // the veil is laid at the eye of the frame that draws the plan (Recording.replay)
@@ -3694,8 +3714,12 @@ public final class SmokePuffs {
                 veilClear();
                 return;
             }
-            if (veilOut != null && veilView != null) ease(seconds);
-            else easeForget();
+            // one history for the inline plan and the replayed one, that of the veil drawn at this view's eye: its ease and
+            // its merge level
+            Draw drawn = SmokePuffs.VEIL;
+            if (veilOut != null && veilView != null) drawn.ease(this, seconds);
+            else drawn.easeForget();
+            veilLevel = drawn.veilLevel;
             if (veilOut != null && veilCount > 0) {
                 if (veilCount > VEIL_MAX || veilLevel > 0) veilMerge();
                 veil.fill(veilView, veils, veilCount);
@@ -3704,6 +3728,7 @@ public final class SmokePuffs {
                 veilLevel = 0;
                 noVeilGaussians();
             }
+            drawn.veilLevel = veilLevel;
             lastVeils = veilOut != null ? veilCount : 0;
             veilClear();
         }
@@ -3729,6 +3754,10 @@ public final class SmokePuffs {
                 for (int c = 0; c < veilCount; c++) {
                     int o = c * VEIL_FIELDS;
                     double px = veils[o], py = veils[o + 1], pz = veils[o + 2], s = Math.max(veils[o + 3], veils[o + 4]);
+                    // a Gaussian several veil cells across shapes the veil at the eye by itself: merged with a neighbour it
+                    // thinned the veil by 0.11 of the screen on the frame the coarsening came on (EngulfingCloudVeilTest,
+                    // strike 6,6, budget 4, 1.67 s); only the last level, one per cube face, takes it
+                    if (!last && s > VEIL_OWN * Math.sqrt(px * px + py * py + pz * pz)) continue;
                     double ax = Math.abs(px), ay = Math.abs(py), az = Math.abs(pz), m = Math.max(ax, Math.max(ay, az));
                     int face;
                     double u, v;
@@ -3775,96 +3804,113 @@ public final class SmokePuffs {
         }
 
         /**
-         * The veil's matter by identity moves to this frame's amount at no more than its whole span per {@link #VEIL_EASE}:
-         * a Gaussian that enters the veil at once (the fit's cut, a merge completing, a puff passing to or from the eye's
-         * side, a plan's turn) fades in, one that leaves it fades out where it was last laid, and steady or slowly changing
-         * matter follows exactly. The decisions upstream stay discrete; what reaches the screen does not jump.
+         * The veil by identity moves to this frame's at a limited rate: its share by at most 1 per {@link #VEIL_EASE}, its
+         * extinction by at most its larger value per {@link #VEIL_EASE}. A Gaussian that enters the veil at once (the fit's
+         * cut, a puff passing to the eye's side, a plan's turn) fades in, one that leaves it fades out where it was last
+         * laid, a merge completing thickens it, and steady or slowly changing matter follows exactly. Share and thickness
+         * move apart: a thick Gaussian around the eye shows its share, so the merged mass entering it as a lower share
+         * thinned the veil by 0.12 of the screen in one frame (EngulfingCloudVeilTest, strike 6,6, budget 4, 1.57 s).
          */
-        private void ease(double seconds) {
+        private void ease(Draw d, double seconds) {
             double dt = seconds - easeSeconds;
             easeSeconds = seconds;
             // the first frame, a seek or a long pause: laid as it is
             double rate = dt >= 0 && dt < 4 * VEIL_EASE ? dt / VEIL_EASE : 1;
-            Vec3 eye = veilView.camera();
+            Vec3 eye = d.veilView.camera();
             easeNow.clear();
             int next = 0;
-            for (int c = 0; c < veilCount; c++) {
-                long id = veilIds[c];
+            for (int c = 0; c < d.veilCount; c++) {
+                long id = d.veilIds[c];
                 if (id == 0) continue;
                 int o = c * VEIL_FIELDS;
-                double amount = veils[o + 5] * veils[o + 9];
+                double ext = d.veils[o + 5], amount = ext * d.veils[o + 9];
                 int k = easeNow.getOrDefault(id, -1);
                 if (k < 0) {
                     if (next == easeIdsNext.length) growEase(2 * next);
                     k = next++;
                     easeNow.put(id, k);
                     easeIdsNext[k] = id;
-                    easeTarget[k] = 0;
-                    easeSpanNext[k] = -1;
+                    easeSumExt[k] = easeSumAmount[k] = 0;
+                    easeBest[k] = -1;
                 }
                 // the identity's largest Gaussian is the one it fades out with
-                if (amount > easeSpanNext[k]) {
-                    easeSpanNext[k] = amount;
-                    System.arraycopy(veils, o, easeFieldsNext, k * VEIL_FIELDS, VEIL_FIELDS);
+                if (amount > easeBest[k]) {
+                    easeBest[k] = amount;
+                    System.arraycopy(d.veils, o, easeFieldsNext, k * VEIL_FIELDS, VEIL_FIELDS);
                     easeFieldsNext[k * VEIL_FIELDS] += eye.x;
                     easeFieldsNext[k * VEIL_FIELDS + 1] += eye.y;
                     easeFieldsNext[k * VEIL_FIELDS + 2] += eye.z;
                 }
-                easeTarget[k] += amount;
+                easeSumExt[k] += ext;
+                easeSumAmount[k] += amount;
             }
+            if (easeMoved.length < easeIds.length) easeMoved = new boolean[easeIds.length];
+            java.util.Arrays.fill(easeMoved, 0, easeCount, false);
             for (int k = 0; k < next; k++) {
                 int w = easeWas.getOrDefault(easeIdsNext[k], -1);
-                double target = easeTarget[k], prev = w < 0 ? 0 : easeAmount[w];
-                double span = Math.max(prev, target), shown = Math.clamp(target, prev - rate * span, prev + rate * span);
-                easeAmountNext[k] = shown;
-                easeSpanNext[k] = span;
-                easeTarget[k] = target > 0 ? shown / target : 0;
-            }
-            for (int c = 0; c < veilCount; c++) {
-                if (veilIds[c] == 0) continue;
-                int o = c * VEIL_FIELDS;
-                double share = veils[o + 9] * easeTarget[easeNow.get(veilIds[c])];
-                if (share > 1) {
-                    veils[o + 5] *= share;
-                    share = 1;
+                if (w >= 0) {
+                    // an identity that moved by more than half its size in one frame (a merged puff keeping its smaller first
+                    // puff's identity jumped 9 m up to the cap it absorbed) is another Gaussian: the old fades out where it
+                    // was, the new fades in
+                    int o = w * VEIL_FIELDS, n = k * VEIL_FIELDS;
+                    double dx = easeFieldsNext[n] - easeFields[o], dy = easeFieldsNext[n + 1] - easeFields[o + 1], dz = easeFieldsNext[n + 2] - easeFields[o + 2];
+                    double size = 0.5 * Math.max(Math.max(easeFields[o + 3], easeFields[o + 4]), Math.max(easeFieldsNext[n + 3], easeFieldsNext[n + 4]));
+                    if (dx * dx + dy * dy + dz * dz > size * size) {
+                        easeMoved[w] = true;
+                        w = -1;
+                    }
                 }
-                veils[o + 9] = share;
+                double ext = easeSumExt[k], share = ext > 0 ? easeSumAmount[k] / ext : 0;
+                double wasShare = w < 0 ? 0 : easeShare[w], wasExt = w < 0 ? ext : easeExt[w], span = rate * Math.max(wasExt, ext);
+                double shownShare = Math.clamp(share, wasShare - rate, wasShare + rate), shownExt = Math.clamp(ext, wasExt - span, wasExt + span);
+                easeShareNext[k] = shownShare;
+                easeExtNext[k] = shownExt;
+                easeFieldsNext[k * VEIL_FIELDS + 5] = shownExt;
+                // this frame's factors on its Gaussians
+                easeSumAmount[k] = share > 0 ? shownShare / share : 0;
+                easeSumExt[k] = ext > 0 ? shownExt / ext : 0;
             }
-            // identities laid no more fade out over the same span, as they were last laid
-            int laid = veilCount;
+            for (int c = 0; c < d.veilCount; c++) {
+                if (d.veilIds[c] == 0) continue;
+                int o = c * VEIL_FIELDS, k = easeNow.get(d.veilIds[c]);
+                d.veils[o + 5] *= easeSumExt[k];
+                d.veils[o + 9] = Math.min(1, d.veils[o + 9] * easeSumAmount[k]);
+            }
+            // identities laid no more fade out over the same ramp, as they were last laid
+            int laid = d.veilCount;
             for (int w = 0; w < easeCount; w++) {
                 long id = easeIds[w];
-                if (easeNow.containsKey(id)) continue;
-                double shown = easeAmount[w] - rate * easeSpan[w];
+                if (easeNow.containsKey(id) && !easeMoved[w]) continue;
+                double shown = easeShare[w] - rate;
                 if (!(shown > 0)) continue;
                 if (next == easeIdsNext.length) growEase(2 * next);
                 int k = next++;
-                easeIdsNext[k] = id;
-                easeAmountNext[k] = shown;
-                easeSpanNext[k] = easeSpan[w];
+                // a moved identity's old Gaussian fades out under an identity of its own
+                easeIdsNext[k] = easeMoved[w] ? mix(id ^ 0x5DEECE66DL) : id;
+                easeShareNext[k] = shown;
+                easeExtNext[k] = easeExt[w];
                 System.arraycopy(easeFields, w * VEIL_FIELDS, easeFieldsNext, k * VEIL_FIELDS, VEIL_FIELDS);
-                if ((laid + 1) * VEIL_FIELDS > veils.length) veils = java.util.Arrays.copyOf(veils, 2 * veils.length);
-                if (laid >= veilIds.length) veilIds = java.util.Arrays.copyOf(veilIds, 2 * veilIds.length);
+                if ((laid + 1) * VEIL_FIELDS > d.veils.length) d.veils = java.util.Arrays.copyOf(d.veils, 2 * d.veils.length);
+                if (laid >= d.veilIds.length) d.veilIds = java.util.Arrays.copyOf(d.veilIds, 2 * d.veilIds.length);
                 int o = laid * VEIL_FIELDS;
-                System.arraycopy(easeFields, w * VEIL_FIELDS, veils, o, VEIL_FIELDS);
-                veils[o] -= eye.x;
-                veils[o + 1] -= eye.y;
-                veils[o + 2] -= eye.z;
-                veils[o + 5] = Math.max(veils[o + 5], shown);
-                veils[o + 9] = shown / veils[o + 5];
-                veilIds[laid++] = id;
+                System.arraycopy(easeFields, w * VEIL_FIELDS, d.veils, o, VEIL_FIELDS);
+                d.veils[o] -= eye.x;
+                d.veils[o + 1] -= eye.y;
+                d.veils[o + 2] -= eye.z;
+                d.veils[o + 9] = shown;
+                d.veilIds[laid++] = easeIdsNext[k];
             }
-            veilCount = laid;
+            d.veilCount = laid;
             // this frame's state becomes the last one
             long[] ids = easeIds;
             easeIds = easeIdsNext;
             easeIdsNext = ids;
-            double[] a = easeAmount;
-            easeAmount = easeAmountNext;
-            easeAmountNext = a;
-            a = easeSpan;
-            easeSpan = easeSpanNext;
-            easeSpanNext = a;
+            double[] a = easeShare;
+            easeShare = easeShareNext;
+            easeShareNext = a;
+            a = easeExt;
+            easeExt = easeExtNext;
+            easeExtNext = a;
             a = easeFields;
             easeFields = easeFieldsNext;
             easeFieldsNext = a;
@@ -3876,11 +3922,13 @@ public final class SmokePuffs {
         private void growEase(int n) {
             easeIds = java.util.Arrays.copyOf(easeIds, n);
             easeIdsNext = java.util.Arrays.copyOf(easeIdsNext, n);
-            easeAmount = java.util.Arrays.copyOf(easeAmount, n);
-            easeAmountNext = java.util.Arrays.copyOf(easeAmountNext, n);
-            easeSpan = java.util.Arrays.copyOf(easeSpan, n);
-            easeSpanNext = java.util.Arrays.copyOf(easeSpanNext, n);
-            easeTarget = java.util.Arrays.copyOf(easeTarget, n);
+            easeShare = java.util.Arrays.copyOf(easeShare, n);
+            easeShareNext = java.util.Arrays.copyOf(easeShareNext, n);
+            easeExt = java.util.Arrays.copyOf(easeExt, n);
+            easeExtNext = java.util.Arrays.copyOf(easeExtNext, n);
+            easeSumExt = java.util.Arrays.copyOf(easeSumExt, n);
+            easeSumAmount = java.util.Arrays.copyOf(easeSumAmount, n);
+            easeBest = java.util.Arrays.copyOf(easeBest, n);
             easeFields = java.util.Arrays.copyOf(easeFields, n * VEIL_FIELDS);
             easeFieldsNext = java.util.Arrays.copyOf(easeFieldsNext, n * VEIL_FIELDS);
         }

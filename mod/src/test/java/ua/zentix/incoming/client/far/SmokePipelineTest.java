@@ -75,6 +75,8 @@ class SmokePipelineTest {
         Calls c = new Calls();
         FarFlightView.budget();
         for (SmokeGrid.Source b : raid) b.emit(now, SmokePuffs.sink(view, c, b, now));
+        // the plans compare without the drawn veil's history: the inline and the lagging replayed paths drew different pasts
+        SmokePuffs.veilForget();
         SmokePuffs.flush();
         return c;
     }
