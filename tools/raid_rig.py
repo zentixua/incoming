@@ -400,7 +400,11 @@ def inside_run(a):
         if os.path.exists(d):
             shutil.rmtree(d)  # this rig's own work copy of the variant
         os.makedirs(os.path.dirname(d), exist_ok=True)
-        subprocess.run(["cp", "-a", "--reflink=auto", os.path.join(a.root, "template"), d], check=True)
+        # the template itself, not a link to it: a scene root links ../template, and copying the link would make the work
+        # copy that link and the take would play in (and write) the template
+        subprocess.run(["cp", "-a", "--reflink=auto", os.path.realpath(os.path.join(a.root, "template")), d], check=True)
+        if os.path.islink(d) or os.path.realpath(d) == os.path.realpath(os.path.join(a.root, "template")):
+            sys.exit(f"{d} is the template, not a copy")
         options(d, a.shaders)
         no_shake(d)
         set_flashback(d, True)
