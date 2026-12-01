@@ -917,7 +917,7 @@ public final class FarSprites implements SmokePuffs.Out {
      * half-width of the tube halfWidth: longer than two widths — all of it; shorter than the width — a disc of the end
      * ({@link #ribbon}), between — smoothly.
      */
-    static double endOn(double across, double halfWidth) {
+    public static double endOn(double across, double halfWidth) {
         double u = Math.max(0, Math.min(1, (across / Math.max(2 * halfWidth, 1e-9) - 1)));
         return u * u * (3 - 2 * u);
     }

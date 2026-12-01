@@ -84,7 +84,7 @@ class PuffsTest {
         Puffs p = new Puffs(CloudModel.Air.STANDARD, 0.2f, 0.19f, 0.18f, 4).ribbon();
         double watts = FirePlume.BLOCK_WATTS * 0.1, soot = FirePlume.SOOT_PER_JOULE * watts;
         for (int i = 0; i < 10; i++) p.add(i, 10, 0, 0.1 * i, FirePlume.CONVECTIVE * watts, 800, 0.5, soot, 0, 0, Double.NaN);
-        // the fragment comes back into tracking 30 m away
+        // the fragment comes back into tracking 30 m away (past Puffs.RIBBON_GAP)
         for (int i = 0; i < 3; i++) p.add(40 + i, 10, 0, 1.0 + 0.1 * i, FirePlume.CONVECTIVE * watts, 800, 0.5, soot, 0, 0, Double.NaN);
         List<double[]> pieces = new ArrayList<>();
         p.emit(1.25, new SmokeGrid.Sink() {
@@ -139,5 +139,30 @@ class PuffsTest {
         assertEquals(plain.size(), pieces.size());
         for (int i = 0; i < plain.size(); i++)
             for (int k = 0; k < 3; k++) assertEquals(plain.get(i)[k], pieces.get(i)[k], 1e-12, "piece " + i + " field " + k);
+    }
+
+    /** A fast burning piece (50 m/s: puffs 5 m apart) is one strip in the ribbon technique, not lone puffs that read as beads. */
+    @Test
+    void ribbonJoinsAFastPiecesPuffs() {
+        Puffs p = new Puffs(CloudModel.Air.STANDARD, 0.2f, 0.19f, 0.18f, 5).ribbon();
+        double watts = FirePlume.BLOCK_WATTS * 0.1, soot = FirePlume.SOOT_PER_JOULE * watts;
+        for (int i = 0; i < 6; i++) p.add(5 * i, 10, 0, 0.1 * i, FirePlume.CONVECTIVE * watts, 800, 0.5, soot, 0, 0, Double.NaN);
+        int[] strips = new int[1];
+        p.emit(0.6, new SmokeGrid.Sink() {
+            @Override
+            public void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double soot, double dust,
+                                double water, float dustR, float dustG, float dustB, double kelvin, double rise) {
+                throw new AssertionError();
+            }
+
+            @Override
+            public void strip(double ax, double ay, double az, double sha, double sva, double sootA, double dustA, double bx, double by, double bz,
+                              double shb, double svb, double sootB, double dustB, float albedoR, float albedoG, float albedoB, double kelvin, double rise,
+                              double sigma0, double alongA, double alongB, double ageA, double ageB, double sparseA, double sparseB) {
+                assertTrue(Math.abs(by - ay) < 5, "a piece between puffs, not a lone vertical piece");
+                strips[0]++;
+            }
+        });
+        assertEquals(5, strips[0], "one strip through six puffs");
     }
 }

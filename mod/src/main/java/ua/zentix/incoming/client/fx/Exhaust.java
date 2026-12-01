@@ -450,9 +450,11 @@ public final class Exhaust {
         double len = from.distanceTo(to);
         // do not thin the trail even at distance: gaps are more noticeable than extra billows
         int n = Math.max(1, (int) Math.round(len / step));
+        // a still source lays its billows on one spot: one billow's own spacing (step) is its matter per metre there
+        double spacing = len > 0 ? len / n : step;
         for (int i = 0; i < n; i++) {
             double k = (i + r.nextDouble()) / n;
-            puff.spawn(level, Mth.lerp(k, from.x, to.x), Mth.lerp(k, from.y, to.y), Mth.lerp(k, from.z, to.z), chain);
+            puff.spawn(level, Mth.lerp(k, from.x, to.x), Mth.lerp(k, from.y, to.y), Mth.lerp(k, from.z, to.z), chain, spacing);
         }
         return to;
     }

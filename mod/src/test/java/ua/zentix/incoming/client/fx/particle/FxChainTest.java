@@ -17,9 +17,9 @@ class FxChainTest {
     void chainLinksItsNodesAndForgetsReusedOnes() {
         Fx.Chain chain = new Fx.Chain();
         FxParticle a = node(1, 0), b = node(2, 0.5), c = node(3, 1.25);
-        chain.append(a);
-        chain.append(b);
-        chain.append(c);
+        chain.append(a, 0.45);
+        chain.append(b, 0.45);
+        chain.append(c, 0.45);
         assertTrue(FxParticle.live(chain.node, chain.serial));
         assertSame(c, chain.node);
         // the pool reuses b's object for another particle: c's link to it is dead, and so is a chain that held it
@@ -29,7 +29,7 @@ class FxChainTest {
         assertFalse(FxParticle.live(a, 1), "a dead node ends its chain");
         chain.cut();
         FxParticle d = node(4, 40);
-        chain.append(d);
+        chain.append(d, 0.45);
         assertSame(d, chain.node, "after a cut the next node starts a chain");
     }
 

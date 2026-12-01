@@ -404,11 +404,14 @@ public final class Fx {
             if (level instanceof ClientLevel cl) FxPool.INSTANCE.spawn(this, cl, x, y, z, 1, 1);
         }
 
-        /** {@link #spawn} as the next node of {@code chain} (a {@link #ribbon} trail; other specs ignore the chain). */
-        public void spawn(Level level, double x, double y, double z, Chain chain) {
+        /**
+         * {@link #spawn} as the next node of {@code chain} (a {@link #ribbon} trail; other specs ignore the chain), billows laid
+         * {@code spacing} m apart on average (the matter per metre of the strip there).
+         */
+        public void spawn(Level level, double x, double y, double z, Chain chain, double spacing) {
             if (!(level instanceof ClientLevel cl)) return;
             FxParticle p = FxPool.INSTANCE.spawn(this, cl, x, y, z, 1, 1);
-            if (p != null && ribbon) chain.append(p);
+            if (p != null && ribbon) chain.append(p, spacing);
         }
 
         public void spawn(Level level, Vec3 p) {
@@ -426,9 +429,9 @@ public final class Fx {
             node = null;
         }
 
-        /** {@code p} follows the chain's newest live node, and becomes it. */
-        void append(FxParticle p) {
-            p.link(FxParticle.live(node, serial) ? node : null);
+        /** {@code p} follows the chain's newest live node, and becomes it; its billows {@code spacing} m apart on average. */
+        void append(FxParticle p, double spacing) {
+            p.link(FxParticle.live(node, serial) ? node : null, spacing);
             node = p;
             serial = p.serial;
         }

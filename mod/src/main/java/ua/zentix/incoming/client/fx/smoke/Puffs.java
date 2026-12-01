@@ -272,8 +272,16 @@ public final class Puffs implements SmokeGrid.Source {
     }
 
     private boolean joined(int i, int j) {
-        return gap(i, j) <= 3 * (at[7 * i + 3] + at[7 * j + 3]);
+        // a strip joins a fast piece's puffs (tens of m/s: metres apart at one a tenth of a second) and breaks only where the
+        // piece left tracking and came back elsewhere ({@link #RIBBON_GAP}); lone puffs would read as beads along it
+        return gap(i, j) <= Math.max(3 * (at[7 * i + 3] + at[7 * j + 3]), ribbon ? RIBBON_GAP : 0);
     }
+
+    /**
+     * Technique "ribbon": puffs of one chain this far apart, m, still form one strip (est.: the fastest debris, ~60 m/s, over two
+     * fire steps of {@code Exhaust.PUFF_S}).
+     */
+    static final double RIBBON_GAP = 12;
 
     @Override
     public boolean ended() {

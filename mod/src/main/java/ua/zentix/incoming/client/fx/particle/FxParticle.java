@@ -67,7 +67,7 @@ public final class FxParticle {
     @org.jetbrains.annotations.Nullable
     private FxParticle prev, next;
     private int prevSerial, nextSerial;
-    /** Place along the chain's matter, m (its noise coordinate), billow spacing to the node before at birth, m, and the chain's noise seed. */
+    /** Place along the chain's matter, m (its noise coordinate), mean billow spacing where it was laid, m, and the chain's noise seed. */
     private float along, gap;
     private int seed;
     /** A spark's newest tail node ({@link #tail}). */
@@ -79,7 +79,8 @@ public final class FxParticle {
     }
 
     /** This node follows {@code before} in its chain (null — it starts one). */
-    void link(@org.jetbrains.annotations.Nullable FxParticle before) {
+    void link(@org.jetbrains.annotations.Nullable FxParticle before, double spacing) {
+        gap = (float) spacing;
         if (before == null) {
             seed = serial * 0x9E3779B1 >>> 24;
             return;
@@ -89,8 +90,7 @@ public final class FxParticle {
         before.next = this;
         before.nextSerial = serial;
         double dx = x - before.x, dy = y - before.y, dz = z - before.z;
-        gap = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
-        along = before.along + gap;
+        along = before.along + (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
         seed = before.seed;
     }
 
@@ -215,10 +215,11 @@ public final class FxParticle {
         if (f > trailUntil) return;
         double dx = x - xo, dy = y - yo, dz = z - zo;
         int n = Mth.clamp((int) (Math.sqrt(dx * dx + dy * dy + dz * dz) / trailStep), 1, 6);
+        double spacing = Math.max(Math.sqrt(dx * dx + dy * dy + dz * dz) / n, 1e-3);
         for (int i = 0; i < n; i++) {
             double k = (i + pool.random.nextDouble()) / n;
             FxParticle p = pool.spawn(trail, level, xo + dx * k, yo + dy * k, zo + dz * k, 1 - 0.6f * f, 1 - 0.5f * f);
-            if (p != null && trail.ribbon) tailChain.append(p);
+            if (p != null && trail.ribbon) tailChain.append(p, spacing);
         }
     }
 
@@ -345,7 +346,7 @@ public final class FxParticle {
     static final double SPARSE_FROM = 0.2, SPARSE_TO = 0.8;
 
     /**
-     * Strip opacity at a node of billow opacity a, half-size size, spaced gap from the node before at birth: the billows' cover
+     * Strip opacity at a node of billow opacity a, half-size size, billows laid gap apart on average: the billows' cover
      * where 2·{@link #DENSE}·size / gap of them overlap each point of the path (at least one).
      */
     static float stripAlpha(float a, float size, float gap) {
@@ -366,6 +367,10 @@ public final class FxParticle {
         FxParticle a = prev;
         update(partial);
         a.update(partial);
+        // a chain's ends are round, as a tube's: the strip fades to nothing at an end node, and a soft disc of the strip's width
+        // centred there carries its opacity (a straight cut across a wide old tail reads as a cut edge; the piece is a billow
+        // spacing long, far shorter than such a tail is wide)
+        boolean start = !live(a.prev, a.prevSerial), end = !live(next, nextSerial);
         float aa = a.endAlpha(frame, partial), ab = endAlpha(frame, partial);
         if (aa <= 0.004f && ab <= 0.004f) return;
         float ax = (float) (Mth.lerp(partial, a.xo, a.x) - frame.cam.x), ay = (float) (Mth.lerp(partial, a.yo, a.y) - frame.cam.y),
@@ -379,10 +384,40 @@ public final class FxParticle {
         TB.set((float) (Mth.lerp(partial, after.xo, after.x) - frame.cam.x), (float) (Mth.lerp(partial, after.yo, after.y) - frame.cam.y),
                 (float) (Mth.lerp(partial, after.zo, after.z) - frame.cam.z)).sub(ax, ay, az);
         float ha = a.quadSize * STRIP, hb = quadSize * STRIP;
-        if (!side(TA, ax, ay, az, ha) || !side(TB, bx, by, bz, hb)) return;
         float da = (float) Math.sqrt(ax * ax + ay * ay + az * az), db = (float) Math.sqrt(bx * bx + by * by + bz * bz);
+        // seen along the piece, a strip degenerates into a fan of bands: the tube is seen end-on, a disc of its cross-section with the
+        // piece's length as its thickness, as FarSprites.ribbon draws a trail's (endOn)
+        float sx = bx - ax, sy = by - ay, sz = bz - az, mx = (ax + bx) / 2, my = (ay + by) / 2, mz = (az + bz) / 2;
+        float md = (float) Math.sqrt(mx * mx + my * my + mz * mz), seg = (float) Math.sqrt(sx * sx + sy * sy + sz * sz);
+        SIDE.set(sx, sy, sz).cross(mx, my, mz);
+        double hv = 0.5 * (ha + hb) / ua.zentix.incoming.client.far.FarSprites.RIBBON;
+        // end-on only when the piece is nearly along the ray (sine to 0.35, smoothly to 0.5): from the side a short piece of a wide
+        // tail is a strip, or the discs of neighbouring pieces would lie over each other as beads (FarSprites.RibbonShape)
+        double across = SIDE.length() / Math.max(md, 1e-6f), tilt = Math.clamp((across / Math.max(seg, 1e-6f) - 0.35) / 0.15, 0, 1);
+        float side = (float) Math.max(ua.zentix.incoming.client.far.FarSprites.endOn(across, hv), tilt * tilt * (3 - 2 * tilt));
         FxQuads.Part was = out.part(FxQuads.Part.DEBRIS);
         out.emission(0);
+        if (side < 1) {
+            float am = 0.5f * (aa + ab);
+            float cap = (float) ((1 - side) * (1 - Math.pow(1 - Math.min(am, 0.999f), seg / Math.max(2 * hv, 1e-6))));
+            if (cap > 0.004f) {
+                out.glowShape(true);
+                out.billboard(mx, my, mz, md, (float) (hv * ua.zentix.incoming.client.far.FarSprites.GLOW), 0, ua.zentix.incoming.client.fx.layer.FxAtlas.glow(),
+                        0.5f * (a.rCol + rCol) * cap, 0.5f * (a.gCol + gCol) * cap, 0.5f * (a.bCol + bCol) * cap, cap, 0.5f * (a.quadSize + quadSize) * FxQuads.SOFT, 1,
+                        lightColor(partial), frame.fog(mx, my, mz));
+                out.glowShape(false);
+            }
+            aa *= side;
+            ab *= side;
+        }
+        if (start) cap(out, a, frame, partial, ax, ay, az, da, ha, aa);
+        if (end) cap(out, this, frame, partial, bx, by, bz, db, hb, ab);
+        if (start) aa = 0;
+        if (end) ab = 0;
+        if ((aa <= 0.004f && ab <= 0.004f) || !side(TA, ax, ay, az, ha) || !side(TB, bx, by, bz, hb)) {
+            out.part(was);
+            return;
+        }
         out.quad(Math.max(da, db));
         int la = a.lightColor(partial), lb = lightColor(partial);
         float fa = frame.fog(ax, ay, az), fb = frame.fog(bx, by, bz), sa = a.quadSize * FxQuads.SOFT, sb = quadSize * FxQuads.SOFT;
@@ -394,6 +429,15 @@ public final class FxParticle {
         out.vertex(bx - TB.x, by - TB.y, bz - TB.z, -1, along, rCol * ab, gCol * ab, bCol * ab, ab, sb, 1, lb, fb);
         out.glowShape(false);
         out.part(was);
+    }
+
+    /** Round end of a chain at node n (camera-relative p, eye distance d): a soft disc of the strip's half-width h and opacity a. */
+    private static void cap(FxQuads out, FxParticle n, FxFrame frame, float partial, float px, float py, float pz, float d, float h, float a) {
+        if (a <= 0.004f) return;
+        out.glowShape(true);
+        out.billboard(px, py, pz, d, h, 0, ua.zentix.incoming.client.fx.layer.FxAtlas.glow(), n.rCol * a, n.gCol * a, n.bCol * a, a,
+                n.quadSize * FxQuads.SOFT, 1, n.lightColor(partial), frame.fog(px, py, pz));
+        out.glowShape(false);
     }
 
     /** Tangent t at a node (camera-relative p) → its across vector of half-width h (perpendicular to t and the view ray); false — end-on. */
@@ -410,9 +454,7 @@ public final class FxParticle {
         if (aCol <= 0) return 0;
         double px = Mth.lerp(partial, xo, x) - frame.cam.x, py = Mth.lerp(partial, yo, y) - frame.cam.y, pz = Mth.lerp(partial, zo, z) - frame.cam.z;
         double d = Math.sqrt(px * px + py * py + pz * pz);
-        // the spacing of the chain's start node: that of the node after it
-        float g = gap > 0 ? gap : live(next, nextSerial) ? next.gap : 0;
-        return stripAlpha(aCol, quadSize, g) * frame.haze(d, py) * frame.near(d);
+        return stripAlpha(aCol, quadSize, gap) * frame.haze(d, py) * frame.near(d);
     }
 
     /** How far this node's strip has broken up ({@code RibbonNoise.sparse}). */

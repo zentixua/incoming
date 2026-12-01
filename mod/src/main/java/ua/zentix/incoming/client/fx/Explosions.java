@@ -34,7 +34,8 @@ final class Explosions {
     static void solids(ClientLevel level, Vec3 c, float r, boolean fuel, RandomSource rnd) {
         float k = Fx.density(c);
         int n;
-        if (fuel && ua.zentix.incoming.client.far.FlipbookClouds.on()) {
+        // technique "ribbon" (RibbonNoise.trails): the particle tails below, drawn as noisy strips through their billows
+        if (fuel && !ua.zentix.incoming.client.fx.layer.RibbonNoise.trails && ua.zentix.incoming.client.far.FlipbookClouds.on()) {
             // flipbook technique: the burning pieces' smoky tails are tubes of their own source (DebrisSmoke, the strips)
             n = Math.round(9 * r / 4 * k) + 3;
             DebrisSmoke smoke = new DebrisSmoke(FarBlasts.air(level, c), rnd.nextLong());

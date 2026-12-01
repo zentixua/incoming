@@ -355,8 +355,7 @@ paths:
   points overwrites the oldest. The ribbon is turned toward the camera, and when you look along the trail it fades to nothing.
   The ribbon is drawn only where the tube on screen is already between `FarFlightView.PUFFS_FROM` and `PUFFS_FULL` (2.4–4.8 px,
   the sigma of the cross-section from one to two pixels, the width at the point of the segment nearer the eye): wider, it
-  is a flat strip with straight edges and one color across it, and at the camera a plane across the frame (the SAM trail,
-  complaint 22.10; with a 6–12 px threshold a salvo of Grad at 1.7 km went in ribbons: a strip of twelve ribbons, VXC4). A large
+  is a flat strip with straight edges and one color across it, and at the camera a plane across the frame. A large
   tube is drawn by the baked puffs of clouds (`SmokePuffs.tube`: places at ≤ 1.2σ, 2^k per segment (no more than 128), with the
   new places fading in by a share as σ grows, without jumps; each puff has its own frame, reflection and wander, otherwise a
   stack of coins), and the eye in the tube gets their veil (below). A puff on screen is an almost flat disc (the radius of the
@@ -383,9 +382,7 @@ paths:
   share falls to zero). The ribbon's share is linear between the vertices, and each vertex takes its own width. The vertices
   are the ends, the widest point (the width on screen w/d is quasi-concave, one greatest value, the golden section), and three
   on each side of it at 0.3/0.9/2 of its distance (`knots`): near it the width changes quadratically, and the cut's place moves
-  as √Δw. With a vertex only at it, the share at a quarter of the segment jumped by 0.016 over 0.005 px; with one band across
-  the ends it went from 0.39 to 0.01 right at the threshold (review #466, `SmokeRaidTest.ribbonShareIsContinuous`: a step of
-  no more than 0.0031). The thickness of the puffs is the full attenuation, as for the ribbon; the color and shadow are two
+  as √Δw. `SmokeRaidTest.ribbonShareIsContinuous` holds the share's step under 0.0031. The thickness of the puffs is the full attenuation, as for the ribbon; the color and shadow are two
   streams after the delta-Eddington, as for clouds. Matter at a point closer to the nozzle than the visible torch
   (`TrailModel.emerged`: the path the projectile has flown since the point's birth, against the length of the flame now, not
   age × speed at birth, since a rocket accelerating above a SAM launch cloud would leave a hole) is still the flame: smoke
@@ -427,6 +424,9 @@ paths:
   adaptation, and a second count made fire on smoke 3–14 times dimmer at night
   (`ShaderSourceTest.fireLightOnSmokeCountsTheNightOnce`). The substance's veil at the eye also takes the frame's fire
   (`FxLights`), as its puffs outside do.
+- Technique "ribbon" (`RibbonNoise.trails`, tests run `puffs`): trails and debris smoke are noisy strips
+  (`FxQuads.RIBBON`, `fx.fsh` = `RibbonNoise`), the noise anchored to the matter (path m, age); how each source feeds
+  them, chains, end-on: `RibbonNoise`, `FxParticle.strip`, `Puffs.ribbon`. Spray, fire, clouds: flipbook.
 - Blast fragment hits — `fx/FragmentHits` (not to be confused with the nuke's `fx/Fragments`): the first `SHOWN` ×
   `Fx.density` rays of the same seed and axis as the server (`warhead/FragmentModel`, `FragmentTrace`), no farther than
   `RANGE` blocks — a puff of block particles, sparks off solid faster than `SPARK_SPEED`, glass shards; on the tick of
