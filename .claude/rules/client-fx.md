@@ -1245,14 +1245,12 @@ paths:
   puff's and the tube piece's opacity, not by mass, `SmokePuffs.smokeShare`: a ball has hundreds of thicknesses, and
   mass × share gave continuous soot already at a 1 % share — a jump within ~0.1 s and a dark halo in front of a
   missile's ball by day, `SmokeFillTest.glowShareScalesOpacityNotMass`); in 3.5.0 the light dropped to 0 at the end of
-  burning (`CloudModelTest.fireballFadesWithoutSteps`). Fire and flash particles are baked animation only (no static flame
-  or flash sprite for fire): `Fx.fire` plays the flame loop (`FxAtlas.flame`: JangaFX "Small Campfire", CC0, `tools/bake_fx`
-  flame-vdb; 32 frames at the simulation's 30 fps from a random start, blended along their motion vectors, `FxQuads.flameMix`,
-  upright), `Fx.fireball` a burst of the fireball's burning frames over its life (upright, mirrored for variety). A motor's
-  start (booster ignition, Grad tube rear and rail exit, SAM canister) is one such burst sized by its motor
-  (`Exhaust.burst`: ball radius half the afterburning flame, `Flame.flame`); the SAM's flame in flight is its plume alone.
-  `Fx.flash` stays only for electric arcs. Product sparks scale with the charge (`Explosions.sparks`, W^⅔), lava pops only
-  with fuel in the ball (`BlastEffects.fuelDrops`); `FireFramesTest`. Fuel in the crater (law `nuclear/model/FuelPool`, common with the
+  burning (`CloudModelTest.fireballFadesWithoutSteps`). Fire particles are baked animation only: `Fx.fire` plays the flame loop
+  (`FxAtlas.flame`, JangaFX "Small Campfire", CC0, `tools/bake_fx` flame-vdb: 32 frames at 30 fps from a random start, blended
+  along motion vectors, `FxQuads.flameMix`, upright), `Fx.fireball` the fireball's burning frames over its life. A motor's start
+  (booster ignition, Grad tube rear and exit, SAM canister) is one burst sized by its motor (`Exhaust.burst`: ball radius half the
+  afterburning flame); the SAM's flight flame is its plume alone. `Fx.flash` is for electric arcs only. Sparks scale with the
+  charge (`Explosions.sparks`, W^⅔), lava pops only with fuel (`BlastEffects.fuelDrops`); `FireFramesTest`. Fuel in the crater (law `nuclear/model/FuelPool`, common with the
   server: fuel share 0.25 — Sandia, for a steep impact in the crater 25–50 %; the crater's area; burn-out
   `FuelPool.Fuel.poolBurn` × 0.2 — a thin layer on the ground, Mealy et al. 2011: a Shahed ~2.5 min at ~2 MW, a missile
   ~16 min; in 3.5.0 — a 0.1 share by the burn-out of a deep pool, which went out in 12 s) burns with Minecraft fire on
