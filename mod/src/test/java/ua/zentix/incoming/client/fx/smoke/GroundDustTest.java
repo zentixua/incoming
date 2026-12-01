@@ -306,9 +306,12 @@ class GroundDustTest {
         GroundDust.Ground streets = new GroundDust.Ground(GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), GroundDust.Ground.filled(1), h, town);
         GroundDust.Ground field = new GroundDust.Ground(GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), GroundDust.Ground.filled(1),
                 GroundDust.Ground.filled(0), (x, z) -> 0);
-        GroundDust inTown = new CloudModel(BlastSource.of(WeaponType.DRONE, false), calm, false, 0, streets).crushed;
-        GroundDust inField = new CloudModel(BlastSource.of(WeaponType.DRONE, false), calm, false, 0, field).crushed;
-        assertEquals(inField.total, inTown.total, 1e-9 * inField.total);
+        CloudModel townModel = new CloudModel(BlastSource.of(WeaponType.DRONE, false), calm, false, 0, streets),
+                fieldModel = new CloudModel(BlastSource.of(WeaponType.DRONE, false), calm, false, 0, field);
+        GroundDust inTown = townModel.crushed, inField = fieldModel.crushed;
+        // the skirt also takes its share of the surface dust under the fireball, which follows the surfaces there
+        assertEquals(inField.total - CloudModel.SKIRT_SHARE * fieldModel.ground.underBall(CloudModel.LIFE_MAX),
+                inTown.total - CloudModel.SKIRT_SHARE * townModel.ground.underBall(CloudModel.LIFE_MAX), 1e-9 * inField.total);
         // billows that the player sees (review of R468: the direction was chosen at the original radii, and the billows were stretched by range
         //  and drain - at the impact in 6,5 m from the intersection 8 from 22 the middles were in houses): to 2 s in calm in the middle of all noticeable
         //  skirt puffs - on the pavement (at the edge - up to a meter), and at the intersection, and in the streets next to it

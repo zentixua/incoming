@@ -1098,6 +1098,8 @@ public final class FarFlightView {
      */
     static int line(FarView view, SmokePuffs.Out out, Tube a, Tube b, float r, float g, float bl, float cr, float cg, float cb, double shade,
                     double sigma0, long seed, long tube, float[] joint) {
+        // flipbook technique: the whole tube is strips of a baked column section at every width (FlipbookTubes)
+        if (FlipbookClouds.on()) return FlipbookTubes.piece(view, out, a, b, cr, cg, cb, shade, tube) ? CLUBS : NONE;
         double tx = b.x - a.x, ty = b.y - a.y, tz = b.z - a.z;
         double gap = FarSprites.distance(a.x, a.y, a.z, tx, ty, tz);
         // billow share at segment's widest onscreen point: zero — only ribbon for segment

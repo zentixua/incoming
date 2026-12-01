@@ -7,6 +7,8 @@ import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.client.far.FarBlasts;
 import ua.zentix.incoming.client.far.FarSprites;
 import ua.zentix.incoming.client.fx.particle.Fx;
+import ua.zentix.incoming.client.fx.smoke.DebrisSmoke;
+import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
 import ua.zentix.incoming.client.fx.particle.FxBudget;
 import ua.zentix.incoming.warhead.GroundMaterial;
 
@@ -32,7 +34,21 @@ final class Explosions {
     static void solids(ClientLevel level, Vec3 c, float r, boolean fuel, RandomSource rnd) {
         float k = Fx.density(c);
         int n;
-        if (fuel) {
+        if (fuel && ua.zentix.incoming.client.far.FlipbookClouds.on()) {
+            // flipbook technique: the burning pieces' smoky tails are tubes of their own source (DebrisSmoke, the strips)
+            n = Math.round(9 * r / 4 * k) + 3;
+            DebrisSmoke smoke = new DebrisSmoke(FarBlasts.air(level, c), rnd.nextLong());
+            DebrisSmoke.Style style = new DebrisSmoke.Style(r * 0.12, r * 0.55, 7, 0.55, 0.35, 0.7, 0.5f);
+            double now = SmokeGrid.seconds(0);
+            for (int i = 0; i < n; i++) {
+                Vec3 d = dir(rnd, 0.35), v = d.scale(0.9 + rnd.nextDouble() * 1.1);
+                int life = 28 + rnd.nextInt(24);
+                Fx.spark().vel(v).size(0.16f, 0.08f).life(life).gravity(0.045f).drag(0.985f).streak(1.5f).spawn(level, c.add(0, r * 0.3, 0));
+                tail(smoke, smoke.line(style), c.add(0, r * 0.3, 0), v, life, now);
+            }
+            smoke.close();
+            SmokeGrid.add(smoke);
+        } else if (fuel) {
             Fx.Spec tail = Fx.smoke().size(r * 0.12f, r * 0.55f).life(140).color(0x3A3430, 0x8A8279).alpha(0.55f).glow(0.6f, 5).drag(0.93f)
                     .rise(0.003f).fadeIn(1).fadeFrom(0.35f).budget(FxBudget.DEBRIS);
             n = Math.round(9 * r / 4 * k) + 3;
@@ -50,6 +66,30 @@ final class Explosions {
         }
     }
 
+
+    /**
+     * The tail of a burning piece as its spark flies ({@code FxParticle.tick}: gravity, then the move, then drag; no wind on a
+     * spark): a point every {@link #TAIL_TICKS} ticks while the spark lays its tail (to {@code 0.85} of its life, {@code Fx.Spec.trail}), fainter
+     * as it burns out (1 − 0.6 of the life share, as the particle tail).
+     */
+    static final int TAIL_TICKS = 3;
+
+    private static void tail(DebrisSmoke smoke, int line, Vec3 at, Vec3 v, int life, double now) {
+        double x = at.x, y = at.y, z = at.z, vx = v.x, vy = v.y, vz = v.z;
+        int end = (int) (0.85 * life);
+        for (int t = 0; t <= end; t++) {
+            // a point every TAIL_TICKS (the strips are smooth between them) and the last one
+            if (t % TAIL_TICKS == 0 || t == end) smoke.point(line, x, y, z, now + t / 20.0, 1 - 0.6 * t / (double) life);
+            vy -= 0.045;
+            x += vx;
+            y += vy;
+            z += vz;
+            vx *= 0.985;
+            vy *= 0.985;
+            vz *= 0.985;
+        }
+        smoke.close(line);
+    }
 
     /**
      * Fireball of radius {@code radius}, glowing for {@code ticks} ticks: main ball above the blast point (hemisphere for a surface blast,

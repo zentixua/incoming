@@ -90,6 +90,22 @@ public final class SmokeGrid {
     public interface Source {
         boolean emit(double seconds, Sink out);
 
+        /**
+         * Whole-cloud flipbook (prototype, {@code far/FlipbookClouds}): at absolute time, into out — base height (world y), rise
+         * share of the cap (0…1 of its top), age, s. False: the source draws as puffs.
+         */
+        default boolean flipbook(double seconds, double[] out) {
+            return false;
+        }
+
+        /**
+         * Whether the source's tubes are re-laid from a source every frame (a fire plume: the flipbook's strips scroll up it)
+         * rather than laid in the world (a debris trail).
+         */
+        default boolean flows() {
+            return true;
+        }
+
         /** Cheap support at absolute time. False leaves legacy/volume sources on their existing path. */
         default boolean bounds(double seconds, SmokeBounds out) { return false; }
         /** Absolute source age, used only to prioritize rapidly changing young clouds. */
@@ -203,6 +219,14 @@ public final class SmokeGrid {
          */
         default void look(Look look, double frame) {}
 
+        /**
+         * Identity of the following matter: the next clump, segment or tube piece is number {@code id} of its source, later
+         * ones count on from it. The identity holds a puff's own look (cluster offsets, sizes, frames, mirroring), so it
+         * must name the same matter every frame: a group whose member count changes (dust sectors the front has not yet
+         * reached, curtain jets that have landed) would otherwise renumber everything after it, and those puffs jump to
+         * other places, sizes and frames in one frame. Without a call, clumps are numbered by emission order.
+         */
+        default void slot(int id) {}
 
         /**
          * Gaussian clump spread over segment center − (ax, ay, az) to center + (ax, ay, az) (see {@link SmokeGrid}):
@@ -211,6 +235,16 @@ public final class SmokeGrid {
          */
         void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double soot, double dust,
                      double water, float dustR, float dustG, float dustB, double kelvin, double rise);
+
+        /**
+         * {@link #segment} whose σ (both σh and σv) grows linearly along the row by {@code taper} (σ at +a over σ at −a), keeping
+         * {@code sh}, {@code sv} as the row's mean: a stem narrow at its foot and as wide as the cap under it. Sinks that cannot
+         * vary σ along a row take the mean.
+         */
+        default void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double taper, double soot,
+                             double dust, double water, float dustR, float dustG, float dustB, double kelvin, double rise) {
+            segment(x, y, z, ax, ay, az, sh, sv, soot, dust, water, dustR, dustG, dustB, kelvin, rise);
+        }
 
         /**
          * Smoke tube piece between ends a and b (world cross-section centers; fire plume, explosion-cloud stem): each end has

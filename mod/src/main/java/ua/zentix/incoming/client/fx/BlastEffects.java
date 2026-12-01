@@ -375,7 +375,8 @@ public final class BlastEffects {
          */
         void splash(ClientLevel level, double tntKg) {
             ua.zentix.incoming.client.fx.smoke.WaterBlast w = FarBlasts.water(level, pos, tntKg, FarBlasts.air(level, pos));
-            if (w.height <= 0) return;
+            // flipbook technique: the thrown water is the spray column's card (FlipbookClouds.drawWater), not particle clods
+            if (w.height <= 0 || ua.zentix.incoming.client.far.FlipbookClouds.on()) return;
             int n = (int) Math.min(MAX_CLODS, Math.round(w.water / SPLASH_PER_KG * Fx.density(pos)));
             double v0 = w.speed / 20;
             for (int i = 0; i < n; i++) {

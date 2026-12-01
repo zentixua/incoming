@@ -60,6 +60,7 @@ in vec3 sixUpDir;
 // share of the direct light that reaches the puff (fx.vsh)
 in float sixSun;
 in float sixBlur;
+in vec3 cardEnv;
 in vec3 sixBallDir;
 in vec3 worldPos;
 // glow (FxBloom): how many times brighter than shown the light is; 0 — does not glow
@@ -107,6 +108,61 @@ float sixLight(vec3 a, vec3 b, vec3 l) {
 // brightly as the sky lights its top
 float skyDome(float sum, float tilt) {
     return (sum + (1.0 - PALL_LAND) / (1.0 + PALL_LAND) * tilt) / 6.0;
+}
+
+// Soft flipbook cards and strips (FxQuads.ENV_*, far/FlipbookClouds, far/FlipbookTubes): the frame's opacity times a smooth
+// function of the fragment's place on its quad, zero at the quad's edge, so a card never shows its edge, a cut frame or
+// a squashed silhouette as a straight line. A ground layer's matter is a Gaussian whose card edge lies at
+// FlipbookClouds.EDGE_SIGMAS (2.2) σ: across it, and up from the ground, its column density is that Gaussian
+// (LAYER_SIGMA = 1/2.2 of the card's half-size); from above, the same radially, and a lying card fades where the eye sees it
+// grazing (GRAZE_FROM, GRAZE_FULL: sines of the ray's angle to its plane, est.; there the side card shows the layer). A strip (a smoke
+// tube's section): its baked section is a dense column (opaque across 0.93 of its band, its edge a few texels wide), so its
+// opacity across follows the tube's own path length instead (tubeProfile: a Gaussian section of the tube's optical depth at
+// its axis, the vertex opacity, falling to the visibility threshold TUBE_EDGE_TAU at the visible edge s = 1, as
+// SmokePuffs.edge sets the strip's width): a thin trail is a soft line, not a flat translucent plank with straight sides;
+// nothing beyond the visible edge (STRIP_EDGE); t is the distance to the tube's free end in visible half-widths
+// (FlipbookTubes.flush, 2.5 where none is near), the end rounding off over one half-width instead of a straight cut. A water
+// column thins out over its sides and top and meets the water softly (presentation, est.: jets end in spray, not a cut). A
+// plume card (a column or an ejecta curtain of the plume frames, whose dome stands on the tile's bottom row and spreads to
+// its sides) thins out over its outer PLUME_SIDE and lowest PLUME_FOOT of the quad.
+const float LAYER_SIGMA = 0.4545;
+const float STRIP_EDGE = 0.8;
+const float COLUMN_SIDE = 0.3;
+const float COLUMN_TOP = 0.2;
+const float COLUMN_FOOT = 0.1;
+const float GRAZE_FROM = 0.03;
+const float GRAZE_FULL = 0.09;
+const float TUBE_EDGE_TAU = 0.02;
+const float PLUME_SIDE = 0.85;
+const float PLUME_FOOT = 0.06;
+
+// Shown opacity across a tube at s visible half-widths from its axis over its opacity a at the axis
+float tubeProfile(float s, float a) {
+    float tau = -log(1.0 - clamp(a, 0.0, 0.999));
+    if (tau <= 0.0) return 0.0;
+    float k = max(log(tau / TUBE_EDGE_TAU), 1.0);
+    return (1.0 - exp(-tau * exp(-k * s * s))) / (1.0 - exp(-tau)) * (1.0 - smoothstep(STRIP_EDGE, 1.0, s));
+}
+
+float layerProfile(float x) {
+    return exp(-x * x / (2.0 * LAYER_SIGMA * LAYER_SIGMA)) * (1.0 - smoothstep(0.7, 1.0, x));
+}
+
+// (s, t): the fragment's place on its quad, kind: the envelope (cardEnv); graze: the sine of the ray's angle to the quad's plane
+// where it lies (a lying card's); a: the vertex opacity (a strip's at its axis)
+float cardEnvelope(float s, float t, float kind, float graze, float a) {
+    if (kind < 0.5) return 1.0;
+    if (kind < 1.5) return tubeProfile(abs(s), a) * smoothstep(0.0, 1.0, t);
+    if (kind < 2.5) return (1.0 - smoothstep(COLUMN_SIDE, 1.0, abs(s))) * (1.0 - smoothstep(COLUMN_TOP, 1.0, t))
+            * smoothstep(-1.0, COLUMN_FOOT * 2.0 - 1.0, t);
+    if (kind < 3.5) return layerProfile(abs(s)) * layerProfile(0.5 * (t + 1.0));
+    if (kind < 4.5) return layerProfile(sqrt(s * s + t * t)) * smoothstep(GRAZE_FROM, GRAZE_FULL, graze);
+    return (1.0 - smoothstep(PLUME_SIDE, 1.0, abs(s))) * smoothstep(-1.0, PLUME_FOOT * 2.0 - 1.0, t);
+}
+
+// cardEnvelope of this fragment (its place, kind and ray)
+float fragmentEnvelope() {
+    return cardEnvelope(cardEnv.x, cardEnv.y, cardEnv.z, abs(worldPos.y) / max(length(worldPos), 1e-6), vertexColor.a);
 }
 
 // Downscaled copies of the sheet (FxAtlas.MIPS)
@@ -308,7 +364,7 @@ void main() {
         soft = nearest < 0.95 ? 1.0 : 0.0;
         tex = particle(texCoord0, dx, dy, soft, lod);
     } else if (six && FxGlowPass.x > 0.5) {
-        tex = vec4(sixAlpha(texCoord0, dx, dy, opacity));
+        tex = vec4(sixAlpha(texCoord0, dx, dy, opacity) * fragmentEnvelope());
     } else if (six) {
         vec4 a;
         vec3 b;
@@ -326,7 +382,13 @@ void main() {
         float diffuse = pow(max(skyDome(a.r + a.g + a.b + b.r + b.g + b.b, dot(sixUpDir, tilt)) / FxSixLight.z, 1e-6), shade);
         // the direct light only that reaches the puff through the rest of its cloud (SmokePuffs.sunThrough) — the diffuse sky
         // and fireball light stay whole
-        float sky = sixKey * sixSun * key + (1.0 - sixKey) * diffuse;
+        // presentation: the soot sun gain (SmokePuffs.sootSun, sixSun above 1, by the puff's soot share) lifts the sunlit tops
+        // of a dense black cloud seen from the sun's side, so only by the texel's opacity and by the share of the sun on the
+        // camera's side of the puff (map z toward the eye): the baked maps' transmitted light is an albedo-0.55 medium's, and
+        // with the gain a back-lit soot cap drew a white silver lining against the sky (shape-report rounds 5-6: 1303 rim
+        // pixels at a 45 degree sun ahead of the camera, 9 without the gain); soot (albedo 0.31) shows almost none
+        float sunHere = min(sixSun, 1.0) + max(sixSun - 1.0, 0.0) * a.a * clamp(0.5 + 0.5 * sixKeyDir.z, 0.0, 1.0);
+        float sky = sixKey * sunHere * key + (1.0 - sixKey) * diffuse;
         vec3 fire = sixBall * pow(max(sixLight(a.rgb, b, sixBallDir) / FxSixLight.z, 1e-6), shade);
         // a puff lying on the horizontal (shadow exponent 0 — the top of the layer lit from above): the balls' light — in this pixel
         if (-nearest * 127.0 - 13.0 < 0.5) {
@@ -336,7 +398,7 @@ void main() {
         // sky tint (at night — the lilac light of the moon) — only for sky light: the vertex colour carries its brightness, and the puff's fire
         // has its own (the tint on the fire turned the dust around a ball pink at night)
         sixLit = pow(max(FxSkyTint * sky + fire, vec3(0.0)), vec3(1.0 / 2.2));
-        tex = vec4(vec3(a.a), a.a);
+        tex = vec4(vec3(a.a), a.a) * fragmentEnvelope();
     } else if (nearest > 0.55) {
         tex = fireFrames(texCoord0, dx, dy, opacity);
     } else if (nearest < -0.5) {

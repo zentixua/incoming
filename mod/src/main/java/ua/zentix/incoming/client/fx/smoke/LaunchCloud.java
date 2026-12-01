@@ -345,6 +345,20 @@ public final class LaunchCloud implements SmokeGrid.Source {
         return due;
     }
 
+    /**
+     * Flipbook technique ({@code far/FlipbookClouds}): the thermal as the whole-cloud card standing on the launcher's ground,
+     * low and wide at first, lifting and thinning by its own moments; the wall jet's dust as the ground card.
+     */
+    @Override
+    public boolean flipbook(double seconds, double[] out) {
+        if (gone || thermal == null) return false;
+        double t = Math.max(0, seconds - born);
+        out[0] = groundY;
+        out[1] = 0;
+        out[2] = t;
+        return true;
+    }
+
     /** Cloud no longer drawn (world change, rewind). */
     public void end() {
         gone = true;
@@ -364,6 +378,8 @@ public final class LaunchCloud implements SmokeGrid.Source {
         double fade = life < CloudModel.LIFE_MAX ? 1 : Math.min(1, (life - t) / (0.1 * life));
         double cx = sumX / heat + thermal.driftX(t), cz = sumZ / heat + thermal.driftZ(t), cy = groundY + thermal.height(t);
         double cloudDust = CloudModel.CLOUD_SHARE * dust * DustModel.aloft(t, thermal.height(t)) * fade;
+        // the thermal is the cloud, the wall jet's dust the ground layer (numbers as the blast cloud's: the flipbook's cards)
+        out.slot(0);
         out.blob(cx, cy, cz, thermal.sigmaH(t), thermal.sigmaV(t), soot * fade, cloudDust, water * fade, dustR, dustG, dustB,
                 thermal.kelvin(t), thermal.rise(t));
         double ground2 = Math.hypot(air.windX(), air.windZ()) * air.wind(2);
@@ -379,6 +395,7 @@ public final class LaunchCloud implements SmokeGrid.Source {
         double lean = air.wind(2) * t;
         double gx = sumX / heat + aheadX * fan[0] - aheadZ * fan[1] + air.windX() * lean;
         double gz = sumZ / heat + aheadZ * fan[0] + aheadX * fan[1] + air.windZ() * lean;
+        out.slot(CloudModel.SLOT_GROUND);
         out.segment(gx, groundY + bv, gz, aheadX * along, 0, aheadZ * along, bh, bv, 0, ground, 0, dustR, dustG, dustB, CloudModel.T_AIR, 0);
         return true;
     }
