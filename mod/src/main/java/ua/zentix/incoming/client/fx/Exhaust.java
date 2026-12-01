@@ -132,7 +132,7 @@ public final class Exhaust {
 
     // ---------------------------------------------------------------- Shahed
 
-    /** Booster launch; afterwards, thin bluish piston-engine exhaust as a ribbon only. */
+    /** Booster launch; the piston engine afterwards leaves no visible trail. */
     private static void drone(ClientLevel level, DroneEntity e, State s) {
         booster(level, e, s);
     }
@@ -177,7 +177,7 @@ public final class Exhaust {
 
     // ---------------------------------------------------------------- cruise missile
 
-    /** Turbofan produces no fire or smoke (its trail follows the law, {@code TrailModel}); in a dive — body vapour (transonic condensation). */
+    /** Turbofan produces no fire, smoke or trail; in a dive — body vapour (transonic condensation). */
     private static void missile(ClientLevel level, CruiseMissileEntity e, State s) {
         if (!e.isActive() || booster(level, e, s)) return;
         RandomSource r = level.random;

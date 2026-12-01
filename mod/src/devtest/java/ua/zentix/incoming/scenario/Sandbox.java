@@ -443,6 +443,16 @@ final class Sandbox {
             }
             return 1;
         })));
+        // live A/B of the conventional blast cloud: `/blastcloud on` draws it again, `/blastcloud off` is the shipped look
+        e.getDispatcher().register(Commands.literal("blastcloud").then(Commands.literal("on").executes(ctx -> {
+            ua.zentix.incoming.client.far.FarBlasts.scenarioCap(true);
+            ctx.getSource().sendSuccess(() -> Component.literal("blast cloud: on"), false);
+            return 1;
+        })).then(Commands.literal("off").executes(ctx -> {
+            ua.zentix.incoming.client.far.FarBlasts.scenarioCap(false);
+            ctx.getSource().sendSuccess(() -> Component.literal("blast cloud: off"), false);
+            return 1;
+        })));
     }
 
     /**

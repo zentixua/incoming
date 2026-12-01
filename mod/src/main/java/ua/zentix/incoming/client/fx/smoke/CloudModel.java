@@ -516,7 +516,7 @@ public final class CloudModel {
      * ⚠ Joining two approximations: cloud MTT thermal starts at explosion, cooling ball at burn end, and their centers
      * diverge by then (~17 m for bomb); while the ball glows, actual soot is in it.
      */
-    double handoff(double t) {
+    public double handoff(double t) {
         if (t <= burnSeconds) return 0;
         if (t >= fireSeconds || fireSeconds <= burnSeconds) return 1;
         double u = (t - burnSeconds) / (fireSeconds - burnSeconds);

@@ -244,6 +244,26 @@ public final class LaunchCloud implements SmokeGrid.Source {
         return out;
     }
 
+    /**
+     * presentation, not physical (Artem, 29.11.2026, guide "Not physical"): until a shared smoke volume draws it, the launch
+     * cloud's billboard puffs show a quarter of its matter for {@link #THIN_SHOWN} seconds and fade out over
+     * {@link #THIN_FADE}: drawn whole and for minutes, the clouds of a few launches stood as huge opaque white layers.
+     */
+    static final double THIN = 0.25;
+    /** presentation, not physical (est.): seconds the thinned launch cloud is shown before it fades. */
+    static final double THIN_SHOWN = 20;
+    /** presentation, not physical (est.): seconds of its fade. */
+    static final double THIN_FADE = 20;
+    /** Dev sandbox A/B ({@code FarBlasts.scenarioCap}): the whole cloud for its whole life. */
+    public static volatile boolean full = false;
+
+    /** Share of the cloud's matter drawn at age t (s). */
+    static double thin(double t) {
+        if (full) return 1;
+        double f = Math.clamp((t - THIN_SHOWN) / THIN_FADE, 0, 1);
+        return THIN * (1 - f * f * (3 - 2 * f));
+    }
+
     /** The cloud is emitted within the shared preparation budget and drawn from its last complete snapshot. */
     @Override
     public boolean budgeted() {
@@ -359,9 +379,9 @@ public final class LaunchCloud implements SmokeGrid.Source {
         if (gone) return false;
         if (thermal == null) return true;
         double t = Math.max(0, seconds - born);
-        if (t >= life) return false;
+        if (t >= (full ? life : Math.min(life, THIN_SHOWN + THIN_FADE))) return false;
         // cloud still dense at lifetime limit fades over final tenth of life (like blast cloud)
-        double fade = life < CloudModel.LIFE_MAX ? 1 : Math.min(1, (life - t) / (0.1 * life));
+        double fade = (life < CloudModel.LIFE_MAX ? 1 : Math.min(1, (life - t) / (0.1 * life))) * thin(t);
         double cx = sumX / heat + thermal.driftX(t), cz = sumZ / heat + thermal.driftZ(t), cy = groundY + thermal.height(t);
         double cloudDust = CloudModel.CLOUD_SHARE * dust * DustModel.aloft(t, thermal.height(t)) * fade;
         out.blob(cx, cy, cz, thermal.sigmaH(t), thermal.sigmaV(t), soot * fade, cloudDust, water * fade, dustR, dustG, dustB,

@@ -310,34 +310,31 @@ Everything about it is in [Nuclear strike](nuke.md).
 
 ## What a blast looks like
 
-Blast clouds outside your view or hidden by atmospheric haze keep their age and wind drift without rebuilding their smoke
-each frame. When you turn back, they resume at their current age. In a dense raid, nearby and large clouds get
-priority. Visible clouds stay on screen between updates; turning back does not replay their old off-screen position.
+Smoke outside your view or hidden by atmospheric haze keeps its age and wind drift without being rebuilt each frame.
+When you turn back, it resumes at its current age. In a dense raid, nearby and large smoke gets priority. Visible smoke
+stays on screen between updates; turning back does not replay its old off-screen position.
 
-A blast's clouds and smoke run in real time, at the pace of the game's ticks. A paused game, `/tick freeze` and a
-paused Flashback replay hold its clouds, crater smoke, ground shake and the shimmer of hot air where they are;
+A blast's smoke runs in real time, at the pace of the game's ticks. A paused game, `/tick freeze` and a
+paused Flashback replay hold its smoke, ground shake and the shimmer of hot air where they are;
 `/tick step` moves them on, a slower `/tick rate` slows them with the world, and an exported Flashback video plays
 them at the replay's pace.
 
-Clouds and crater fires belong to the world, not to whoever watched the hit: a player who joins later, comes back from
-another dimension or respawns sees those still up at their age, carried as far as the wind has taken them, and a
-Flashback replay shows them after a jump forward or back. Leaving the world or restarting the server clears the clouds still in the air; the
-crater fires burn on.
+Crater fires belong to the world, not to whoever watched the hit: a player who joins later, comes back from another
+dimension or respawns sees those still burning at their age, their smoke carried as far as the wind has taken it, and a
+Flashback replay shows them after a jump forward or back.
 
-The size, rise, colour and light of every blast come from the charge and the fuel left in the tanks; the smoke and the
-fireball are drawn from simulations of real gas, baked in Blender, the same way up close and far away. A film curve
+The size, colour and light of every blast come from the charge and the fuel left in the tanks; the fireball is drawn
+from simulations of real gas, baked in Blender, the same way up close and far away. A film curve
 keeps the bright fireball's folds and dark soot visible as it billows and cools. This changes how its light is shown,
 not its physical size, lifetime or heat. The sun lights
 the smoke from its side and shines through its thin edges, and a fireball lights the smoke around it. A thick cloud
 shades itself: by day the sun lights the clumps on its side, and the side away from it gets only the sky's light, so black
 smoke shows grey sunlit tops over a near-black core, while white smoke lets the light through and stays bright. When the fuel has
 burnt, the fireball does not switch off: it cools as it mixes with air, from yellow through orange and dark red into
-smoke. You see it as fire while its glow outshines the light on its smoke, so by day it turns into smoke sooner than at
-night: the bomb's ball is smoke by day 3 s after the blast and still glows at night. A growing cloud keeps its billowing
-clumps the whole time, near and far. The air mixes the cloud from the first second, so it widens and thins as it rises.
-The wind is stronger higher up: the top of the cloud runs ahead of its base, and the cloud leans and stretches downwind
-instead of drifting as one ball. Once the cloud stops rising, its smoke settles into soft, smooth masses: the crisp
-billows belong to the young rising cloud, while minutes-old smoke drifts as a few large blurred patches.
+smoke. You see it as fire while its glow outshines the daylight, so by day it fades sooner than at night: the bomb's ball
+has faded by day 3 s after the blast and still glows at night. The blast draws no rising smoke cloud and no
+dust haze (see [Not physical](not-physical.md)): earth thrown out of a crater falls back, and tall black smoke rises only from
+what keeps burning.
 
 Turning your head leaves the smoke clumps and ground dust anchored in the world. Their detail changes gradually as
 you approach, and distant clumps keep their own shapes instead of repeating the same outline across a raid.
@@ -365,34 +362,16 @@ over hills (Taylor and Lee 1984); the numbers are estimates. A projectile in fli
   burns for about 2.5 minutes as ordinary fire on about five blocks of the crater floor; at night it lights the ground
   around with an orange glow. Far away, where the fire blocks fade out, the fire is a glowing spot of the same colour
   and brightness, with a glare at night. Its black smoke rises from the fire the whole time and leans downwind: in a stiff breeze it
-  trails low, in calm air it stands taller. The smoke of the ball, with the dust
-  torn up under it, rises a few hundred blocks as a dark cloud.
+  trails low, in calm air it stands taller. The soot of the ball thins out as
+  it cools.
 - **Cruise missile**: a bigger flash and a fuel ball about 34 blocks across that burns for about 2.7 seconds; the fuel left
-  in the crater burns for about a quarter of an hour on about nine blocks. Its own charge gives little soot, so the smoke is mostly from the burning fuel,
-  with a lot of dust.
-- **Grad**: a flash and a small grey-black puff with dust, no fuel ball. A salvo leaves a field of puffs that merge and
-  drift downwind, over a carpet of dust from all the hits.
-- **Lancet**: a small flash and a cloud a few tens of blocks high.
+  in the crater burns for about a quarter of an hour on about nine blocks. Its own charge gives little soot, so its smoke is mostly
+  from the burning fuel.
+- **Grad**: a flash and a small grey-black puff that thins out within seconds, no fuel ball.
+- **Lancet**: a small flash and a short dark puff.
 
-The blast wind tears dust off every surface it reaches, ground, roof or hillside alike, the same way as the wave of a
-nuclear strike does. Bare dirt, sand, gravel and snow give it up easily: a low ring of light dust races out with the
-wave, a few tens of blocks for a Shahed, then thickens to several blocks, hangs for minutes and drifts with the wind near
-the ground. Grass holds the soil, so on a meadow the dust rises only around the crater; stone, brick and planks
-carry only a thin film of settled dust. A leafy canopy is permeable: the surface beneath it supplies the forest
-dust. Water gives none: by a shore the dust lies mostly over the land. Dusty air is heavier
-than clean air, so the dust spreads out along the surface it came from and follows the ground up and down gentle
-slopes; where it drifts past an edge (a roof, a cliff) it sinks to the surface below: thick dust in seconds, thin dust
-slower. It climbs gentle slopes but not walls: in a street between houses it stays in the street, in wind or calm. While the cloud rises, a
-thin column of dust is drawn up under it. An interceptor bursting in the air leaves no crater and no dust, unless it
-bursts low over the ground. Some of the fine dust of what a hit crushes rises with the hot gas. The gas carries the
-rest out of the crater or the hole along the surfaces around as a low surge: within half a second it is tens of blocks
-across (about 30 for a Shahed), born at the level of the hit, and from there it settles, drifts and spills over edges
-like the layer above (the split is an estimate: half in each). Walls taller than a person turn the surge into the open
-ground, so at a crossroads it runs down the streets, and farther than in a field: the same gas has less room (an estimate). Below the roofs the wind in a street blows
-along it, and the walls hold the dust, so the haze drifts down the street instead of into the houses. Only a small share of crushed stone and concrete is fine
-enough to hang in the air, so a Shahed in a street leaves a grey haze you can see through: thick at a few seconds,
-faint by 10–20 s in a breeze, longer in calm air. The wave can also lift dust from the street below where it is still
-strong enough there.
+The dust a blast raises, from the blast wind over the ground and from what the charge crushes, is not drawn (see
+[Not physical](not-physical.md)).
 
 What the blast looks like depends on what it hits, not on whether it is a roof, a road or a field: the server goes
 from the face the warhead struck straight into the block, square to that face, with the same breach rule it uses for
@@ -403,18 +382,14 @@ a slab the charge cannot break looks like a hit on solid ground.
   it is slow: for a Shahed nine tenths is back on the ground within about 1.7 seconds, and at one second the curtain
   stands about as high as the crater is wide. Sand gives a light, dense curtain, gravel a sparse one of lumps. The
   curtain is drawn at any distance, not only as particles up close.
-- **Stone, concrete, brick or planks on solid ground:** no cone of earth. The crater in rock is smaller, and what the
-  charge crushes rises as dust of its own colour: light grey from stone and concrete, darker from deepslate, the colour
-  of mortar from masonry, ochre sawdust from planks. Chips fly on short arcs; fragments strike sparks on stone.
+- **Stone, concrete, brick or planks on solid ground:** no cone of earth. The crater in rock is smaller. Chips fly on short arcs; fragments strike sparks on stone.
 - **A slab over empty space** (a roof, a bridge deck, a floor) that the charge breaks through: pieces fly off the face
   that was hit, and the back of the slab is punched straight out of its far side into the space behind, at any angle
-  of the hit (down under a roof, sideways through a wall): the blast pushes the plate square to its face. Dust of the
-  slab's material comes out of the hole. Rear-piece speeds use an estimate from the upper bound of the Gurney formula. Only the crater on the face that was hit sends its dust
-  out of the hole (about a third, an estimate from tests on concrete slabs); the dust of the back goes into the room
-  behind. Where the hot gas and that dust go inside a room is not modelled.
+  of the hit (down under a roof, sideways through a wall): the blast pushes the plate square to its face. Rear-piece speeds use an estimate from the
+  upper bound of the Gurney formula. Where the hot gas goes inside a room is not modelled.
 - **Water:** the column of spray below.
 - **In the air** (an interceptor, a hit high above the ground): a ball of hot gas centred where it burst, with no
-  crater, no earth and no column of dust under it.
+  crater and no earth.
 
 The masses of crushed material, the grain size that
 makes the curtain visible, the share thrown as clods and the split of slab pieces up and down are estimates; the
@@ -455,7 +430,7 @@ moves only a few tenths of a block, so nothing is carried far. A Shahed tears th
 missile within about 85, a Lancet within about 20. Pale puffs from the torn turf mark the travelling ring, then drift
 and settle over seconds. They stay in the air after the pressure pulse has passed.
 Refraction, clump size, lift and contrast are emphasised for presentation; the ring keeps the pressure front’s radius
-and timing. The shimmer shifts the image by no more than three pixels. Bare soil, sand and snow give dust instead.
+and timing. The shimmer shifts the image by no more than three pixels.
 
 When the front reaches you, you feel it. It throws your head back for a moment and the picture shakes briefly.
 Everything light within about 16 blocks of you, grass, leaves, grit and fine dust, jumps and is blown away from the
@@ -473,13 +448,9 @@ moves, and you hear it rumble.
 
 In sufficiently humid air a white condensation shell appears briefly behind the pressure front, after the air expands
 and cools below its dew point. It evaporates as pressure recovers. Rain makes it much easier to see; dry air may give
-no shell. Its negative-phase history and outer extent are estimates. By day the cloud rises higher than at
-night, when cold air near the ground holds it down. A cloud stays visible for minutes, until it has spread too thin to
-see. Sparks, clods of earth, the dust and sparks of fragment hits and, where fuel was left in the tank, burning
+no shell. Its negative-phase history and outer extent are estimates. Sparks, clods of earth, the dust and sparks of fragment hits and, where fuel was left in the tank, burning
 pieces are particles. A burning piece in flight leaves puffs of grey-black wood smoke that rise with their own heat and
-drift away, and its flame lights the smoke around it. The bomb's blast is drawn the same way: a
-breach gives the cloud of the part of the charge that went into the air, a deeper blast a smaller cloud from the mouth of
-the hole; the dust of the impact and of a caved-in pit stays low and drifts.
+drift away, and its flame lights the smoke around it. The bomb's blast is drawn the same way.
 Smoke and dust puffs right beside you stay soft and smooth, without square pixels at their edges. Inside a thick cloud,
 nearby blocks stay visible and farther ones fade by the cloud's density.
 
@@ -546,8 +517,8 @@ same up close and far away.
   the flame still burns.
 - **Launch cloud**: while a rocket's exhaust still hits the ground, its smoke stays at the launcher, together with the
   dust it blows up, and rises and drifts as one warm cloud. A Shahed leaves a short white puff at the rail, a cruise
-  missile's booster a bigger one. Each Grad rocket adds its own cloud, so a full salvo buries the launcher in smoke and
-  dust that hang and drift downwind. Stone and concrete raise no dust. The ICBM leaves a large cloud at the pad. The
+  missile's booster a bigger one. Each Grad rocket adds its own cloud. The cloud is drawn thin and is gone within 40
+  seconds ([not physical](not-physical.md)). Stone and concrete raise no dust. The ICBM leaves a large cloud at the pad. The
   jet blows the dust along the ground the way it points: from a slanted rail or tube (the Shahed, the Grad, the cruise
   missile) the dust streams out ahead of the jet in a long tongue, from a jet straight down it spreads all around.
 - **From behind**: looking along a trail or straight at a nozzle you see the round end of the smoke and the flame, not a
