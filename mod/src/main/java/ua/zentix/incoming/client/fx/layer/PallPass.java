@@ -119,6 +119,8 @@ public final class PallPass {
      * at the far boundary, where a cell at 8 pixels of a 1600-pixel frame is 1.7 blocks wide.
      */
     static final float VOLUME_FAR = 256, VOLUME_NEAR = 1;
+    /** Client scenarios: false lays see-through surfaces' pall as without hero volumes (the A/B of fx_pall_composite mediumTo). */
+    public static boolean heroesSeen = true;
     /** Slices and atlas columns (pall.glsl: {@code PALL_FROXEL_SLICES}, {@code PALL_FROXEL_COLUMNS}). */
     static final int VOLUME_SLICES = 64, VOLUME_COLUMNS = 8;
     /** Current point's share of a volume cell each frame (the rest is the cell's reprojected value): about ten points per cell. */
@@ -565,11 +567,30 @@ public final class PallPass {
          */
         public final float[] mushrooms = new float[MushroomField.WIDTH * MushroomField.ROWS * 4];
         public int mushroomCount;
+        /** Hero volumes in the table's row {@link MushroomField#HERO_ROW} ({@code HeroVolumes}, {@code hero.glsl}), and count. */
+        public int heroCount;
+        /**
+         * Sky light on hero volumes, linear (white horizontal wall = 1): the puffs' law, light on matter under open sky as on
+         * blocks there (FarView.sky: the light map's open-sky value with the clouds' tint) less the sun's share on that wall,
+         * which the hero adds by its own term ({@code SmokeFrame.frame}).
+         */
+        public final Vector3f heroSky = new Vector3f();
 
         /** The single-burst program keeps the general ray's depth order, including Wilson shells, for one dry burst. */
         boolean singleRay(boolean blastSmoke) {
             return dustWall.active && slot0.m13() > 0.5f && slot1.m13() == 0 && !fire1.on()
-                    && slot0.m33() == 0 && mushroomCount == 1 && !blastSmoke
+                    && slot0.m33() == 0 && mushroomCount == 1 && !blastSmoke && heroCount == 0
+                    && whirlShape.m01() == 0 && whirlShape.m11() == 0 && whirlShape.m21() == 0 && whirlShape.m31() == 0;
+        }
+
+        /**
+         * Nothing but hero volumes in the frame (no nuclear slot, dust wave, mushroom, fire, whirl, Wilson cloud or smoke grid):
+         * the near volume holds no matter (heroes march from the eye in the rays, never in its cells), so its passes are skipped
+         * and its sums read as clear air ({@link #draw}).
+         */
+        boolean heroesOnly() {
+            return heroCount > 0 && smoke == null && mushroomCount == 0 && !dustWall.active && slot0.m13() == 0 && slot1.m13() == 0
+                    && !fire0.on() && !fire1.on() && wilson0.w == 0 && wilson1.w == 0
                     && whirlShape.m01() == 0 && whirlShape.m11() == 0 && whirlShape.m21() == 0 && whirlShape.m31() == 0;
         }
 
@@ -966,6 +987,20 @@ public final class PallPass {
 
         VIEW_PROJECTION.set(projection).mul(view);
         VIEW_PROJECTION.invert(INVERSE);
+        // hero volumes' rows and their screen tile lists (HeroTiles): only while some are drawn, rows read only up to PallHeroes
+        if (f.heroCount > 0) {
+            HeroTiles.bin(f.mushrooms, f.heroCount, VIEW_PROJECTION);
+            int rows = (f.heroCount + 15) / 16, from = MushroomField.HERO_ROW * MushroomField.WIDTH * 4;
+            GlStateManager._bindTexture(mushrooms);
+            mushroomBuffer.clear();
+            mushroomBuffer.put(f.mushrooms, from, MushroomField.WIDTH * rows * 4).flip();
+            GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, MushroomField.HERO_ROW, MushroomField.WIDTH, rows, GL11.GL_RGBA, GL11.GL_FLOAT, mushroomBuffer);
+            // the tile headers and the pool's filled rows (HeroTiles: a raid's peak fills 55 of 96, a lone strike 4)
+            int lists = MushroomField.HERO_ROW + MushroomField.HERO_ROWS, listRows = HeroTiles.rowsUsed();
+            mushroomBuffer.clear();
+            mushroomBuffer.put(f.mushrooms, lists * MushroomField.WIDTH * 4, MushroomField.WIDTH * listRows * 4).flip();
+            GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, lists, MushroomField.WIDTH, listRows, GL11.GL_RGBA, GL11.GL_FLOAT, mushroomBuffer);
+        }
         view.positiveZ(FORWARD).negate();
         if (previousEye == null || previousEye.distanceToSqr(eye) > JUMP * JUMP) history = false;
         float dx = (float) (previousEye == null ? 0 : eye.x - previousEye.x), dy = (float) (previousEye == null ? 0 : eye.y - previousEye.y),
@@ -1019,8 +1054,22 @@ public final class PallPass {
         // near volume: the medium of every cell (pass 2), then the pall seen to each slice (fx_pall_froxel_sum); rays last
         int volumeNext = 1 - volumeLatest;
         boolean volumePast = history && volumeHistory;
+        // hero volumes alone: the near volume's sums are clear air (light 0, transmittance 1) and its history is dropped, so the
+        // first frame with pall matter again starts its volume fresh
+        boolean nearEmpty = !warming && f.heroesOnly();
+        if (nearEmpty) {
+            GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, VOLUME_FBOS[2]);
+            RenderSystem.viewport(0, 0, volumeW, volumeH);
+            GL11.glClearColor(0f, 0f, 0f, 1f);
+            GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
+            GL11.glClearColor(0f, 0f, 0f, 0f);
+            volumeHistory = false;
+            stamp(timing, 1);
+            stamp(timing, 2);
+            stamp(timing, 3);
+        }
         for (int pass = 0; pass < 4; pass++) {
-            if (pass == 0 && !litFoot || pass == 1 && !grid) continue;
+            if (pass == 0 && !litFoot || pass == 1 && !grid || pass == 2 && nearEmpty) continue;
             m = pass == 0 ? fl : pass == 1 ? mt : pass == 2 ? fv : ray;
             if (pass == 0) {
                 GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, footFbo);
@@ -1096,6 +1145,8 @@ public final class PallPass {
             m.safeGetUniform("SmokeBallLight").set(f.smokeBallLight);
             m.safeGetUniform("PallFroxel").set(tile, VOLUME_NEAR, VOLUME_FAR, 0f);
             m.safeGetUniform("PallRayDiag").set((float) DustWallDiag.rays);
+            m.safeGetUniform("PallHeroes").set((float) f.heroCount);
+            m.safeGetUniform("HeroSky").set(f.heroSky.x, f.heroSky.y, f.heroSky.z);
             // the rays end behind the dust's DUST_SEEN_T depth too (fx_pall.glsl), on the dust wave's ray end only
             m.safeGetUniform("PallDustSeen").set(pass == 3 && rayScene != scene && DustWallDiag.dustSeen ? 1f : 0f);
             if (submits(m, warming)) {
@@ -1161,7 +1212,7 @@ public final class PallPass {
         r.safeGetUniform("InvViewProj").set(INVERSE);
         r.safeGetUniform("PrevViewProj").set(PREVIOUS);
         r.safeGetUniform("PallForward").set(FORWARD.x, FORWARD.y, FORWARD.z);
-        r.safeGetUniform("PallReproject").set(dx, dy, dz, history ? 1f : 0f);
+        r.safeGetUniform("PallReproject").set(dx, dy, dz, history && DustWallDiag.pallHistory ? 1f : 0f);
         r.safeGetUniform("PallFrame").set(0f, 0f, factor, REPROJECT_MAX);
         r.safeGetUniform("PallInterleave").set(n, ox, oy, (float) HISTORY);
         // history moves 1/n of the way to the neighbour-ray bounds each frame: outright without interleaving
@@ -1215,6 +1266,7 @@ public final class PallPass {
         c.safeGetUniform("PallDiag").set((float) DustWallDiag.composite);
         c.safeGetUniform("PallFroxel").set(tile, VOLUME_NEAR, VOLUME_FAR, 0f);
         c.safeGetUniform("PallLamps").set(lamps ? 1f : 0f);
+        c.safeGetUniform("PallHeroes").set(heroesSeen ? (float) f.heroCount : 0f);
         c.safeGetUniform("InvViewProj").set(INVERSE);
         c.safeGetUniform("PallForward").set(FORWARD.x, FORWARD.y, FORWARD.z);
         c.safeGetUniform("PallSlot0").set(f.slot0);

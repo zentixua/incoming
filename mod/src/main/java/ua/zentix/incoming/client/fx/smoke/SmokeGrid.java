@@ -132,6 +132,11 @@ public final class SmokeGrid {
             return false;
         }
 
+        /** Share of its hero parts the source's hero volume draws now (0..1, slot fade): their puffs take the rest of the opacity. */
+        default double heroShare() {
+            return 0;
+        }
+
         /** Clump seed: effects-layer child quad positions and frames. */
         default long seed() {
             return 0;
@@ -203,6 +208,21 @@ public final class SmokeGrid {
          */
         default void look(Look look, double frame) {}
 
+        /**
+         * Identity of the following matter: the next clump, segment or tube piece is number {@code id} of its source, later
+         * ones count on from it. The identity holds a puff's own look (cluster offsets, sizes, frames, mirroring), so it
+         * must name the same matter every frame: a group whose member count changes (dust sectors the front has not yet
+         * reached, curtain jets that have landed) would otherwise renumber everything after it, and those puffs jump to
+         * other places, sizes and frames in one frame. Without a call, clumps are numbered by emission order.
+         */
+        default void slot(int id) {}
+
+        /**
+         * The following matter is a part the source's hero volume draws ({@code HeroVolumes}: cap, stem, crushed skirt): the
+         * sink shows it at the opacity share the hero leaves ({@link Source#heroShare}).
+         */
+        default void hero(boolean part) {}
+
 
         /**
          * Gaussian clump spread over segment center − (ax, ay, az) to center + (ax, ay, az) (see {@link SmokeGrid}):
@@ -211,6 +231,16 @@ public final class SmokeGrid {
          */
         void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double soot, double dust,
                      double water, float dustR, float dustG, float dustB, double kelvin, double rise);
+
+        /**
+         * {@link #segment} whose σ (both σh and σv) grows linearly along the row by {@code taper} (σ at +a over σ at −a), keeping
+         * {@code sh}, {@code sv} as the row's mean: a stem narrow at its foot and as wide as the cap under it. Sinks that cannot
+         * vary σ along a row take the mean.
+         */
+        default void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double taper, double soot,
+                             double dust, double water, float dustR, float dustG, float dustB, double kelvin, double rise) {
+            segment(x, y, z, ax, ay, az, sh, sv, soot, dust, water, dustR, dustG, dustB, kelvin, rise);
+        }
 
         /**
          * Smoke tube piece between ends a and b (world cross-section centers; fire plume, explosion-cloud stem): each end has
