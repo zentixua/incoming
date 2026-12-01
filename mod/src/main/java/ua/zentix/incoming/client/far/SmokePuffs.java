@@ -77,6 +77,11 @@ public final class SmokePuffs {
             puff6(dx, dy, dz, halfA, halfB, sprite, mix, shade, r, g, b, a, sun, blur);
         }
 
+        /** A whole-tube strip ({@link FlipbookClouds}); nothing by default. */
+        default void strip(double ax, double ay, double az, double halfA, double bx, double by, double bz, double halfB, float va, float vb,
+                           FxAtlas.Sprite sprite, float mix, float shade, float r, float g, float b, float alphaA, float alphaB, float sun, float blur,
+                           double soft) {}
+
         /** {@link #puff6Flat} of smoke settled by share {@code blur} (as {@link #puff6}). */
         default void puff6Flat(double dx, double dy, double dz, double halfA, double halfB, double soft, double angle, FxAtlas.Sprite sprite, float mix,
                                float shade, float r, float g, float b, float a, float sun, float blur) {
@@ -788,6 +793,7 @@ public final class SmokePuffs {
         lastView = view;
         lastOut = out;
         double seconds = SmokeGrid.seconds(view.partial());
+        FlipbookTubes.begin(view, seconds);
         SmokeGrid.quads(seconds, view.camera().x, view.camera().y, view.camera().z,
                 b -> SmokeVisibility.visible(view, b), (s, sampledAt) -> {
                     // prototype: whole-cloud flipbook sprites instead of puffs (FlipbookClouds)
@@ -1647,8 +1653,11 @@ public final class SmokePuffs {
             // soot's share of the tube's attenuation for the sun's gain on its puffs ({@link #sootSun}): its colour
             // does not tell dark dirt from soot (review r2)
             placeSoot = ks / (ks + kdust);
+            FlipbookTubes.flowing = source.flows();
+            FlipbookTubes.source = seed;
             int drawn = FarFlightView.line(view, out, a, b, cr * tone, cg * tone, cb * tone, cr, cg, cb, shade, sigma0,
                     mix(seed * 0x9E3779B97F4A7C15L + at), TUBES + contexts - 1, joint);
+            FlipbookTubes.flowing = false;
             placeSoot = 0;
             if (drawn != FarFlightView.RIBBON) joint[0] = Float.NaN;
         }
@@ -2831,8 +2840,9 @@ public final class SmokePuffs {
             boolean near = d < r;
             if (!near && !FarFlightView.inFrame(view, px, py, pz, d, 2.2 * r)) return 0;
             int ctx = context(view, out);
-            if (placeCount == placeSeed.length) {
-                int n = 2 * placeCount;
+            // every per-place array grows together (a path that grows some alone overran placeTube: rig, AIOOBE 2048)
+            if (placeCount >= Math.min(Math.min(placeSeed.length, placeTube.length), Math.min(placeGone.length, places.length / PLACE_FIELDS))) {
+                int n = 2 * Math.max(placeCount, 32);
                 places = java.util.Arrays.copyOf(places, n * PLACE_FIELDS);
                 placeSeed = java.util.Arrays.copyOf(placeSeed, n);
                 placeTube = java.util.Arrays.copyOf(placeTube, n);

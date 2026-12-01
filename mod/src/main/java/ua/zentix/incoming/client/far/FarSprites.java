@@ -171,6 +171,49 @@ public final class FarSprites implements SmokePuffs.Out {
         counts[0]++;
     }
 
+    private final double[] stripCorners = new double[12];
+    private final float[] stripLight = new float[16];
+
+    /**
+     * Whole-tube strip ({@link SmokePuffs.Out#strip}): a quad from a to b (eye-relative), turned about its axis to face the
+     * eye, half-widths at its ends, sheet v at its ends, light and opacity at its ends (r, g, b not yet multiplied by
+     * opacity).
+     */
+    @Override
+    public void strip(double ax, double ay, double az, double halfA, double bx, double by, double bz, double halfB, float va, float vb,
+                      FxAtlas.Sprite sprite, float mix, float shade, float r, float g, float b, float alphaA, float alphaB, float sun, float blur,
+                      double soft) {
+        if (alphaA < 0.002f && alphaB < 0.002f) return;
+        double da = Math.sqrt(ax * ax + ay * ay + az * az), db = Math.sqrt(bx * bx + by * by + bz * bz);
+        double ua = FarDraw.fold(da, far), ub = FarDraw.fold(db, far);
+        ax *= ua; ay *= ua; az *= ua; halfA *= ua;
+        bx *= ub; by *= ub; bz *= ub; halfB *= ub;
+        double tx = bx - ax, ty = by - ay, tz = bz - az, mx = 0.5 * (ax + bx), my = 0.5 * (ay + by), mz = 0.5 * (az + bz);
+        // across = axis × ray to the middle: the strip faces the eye about its own axis
+        double nx = ty * mz - tz * my, ny = tz * mx - tx * mz, nz = tx * my - ty * mx, nl = Math.sqrt(nx * nx + ny * ny + nz * nz);
+        if (!(nl > 1e-12)) return;
+        nx /= nl; ny /= nl; nz /= nl;
+        double[] c = stripCorners;
+        c[0] = ax - nx * halfA; c[1] = ay - ny * halfA; c[2] = az - nz * halfA;
+        c[3] = bx - nx * halfB; c[4] = by - ny * halfB; c[5] = bz - nz * halfB;
+        c[6] = bx + nx * halfB; c[7] = by + ny * halfB; c[8] = bz + nz * halfB;
+        c[9] = ax + nx * halfA; c[10] = ay + ny * halfA; c[11] = az + nz * halfA;
+        float[] l = stripLight;
+        for (int i = 0; i < 4; i++) {
+            float a = Math.min(1, i == 0 || i == 3 ? alphaA : alphaB);
+            l[4 * i] = Math.min(1, r * a);
+            l[4 * i + 1] = Math.min(1, g * a);
+            l[4 * i + 2] = Math.min(1, b * a);
+            l[4 * i + 3] = a;
+        }
+        FxQuads.Part was = out.part(FxQuads.Part.CLUBS);
+        out.sixWay(mix, shade, sun, blur);
+        out.strip((float) (0.5 * (da + db)), c, sprite, va, vb, l, (float) soft, (float) (0.5 * (ua + ub)), LightTexture.FULL_BRIGHT);
+        out.sixWay(-1);
+        out.part(was);
+        counts[0]++;
+    }
+
     /** Whole-cloud card ({@link SmokePuffs.Out#card}): {@link #puff6} with its own terrain softness. */
     @Override
     public void card(double dx, double dy, double dz, double halfA, double halfB, double soft, FxAtlas.Sprite sprite, float mix, float shade, float r,

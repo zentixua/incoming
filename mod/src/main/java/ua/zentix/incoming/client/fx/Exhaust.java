@@ -20,6 +20,7 @@ import ua.zentix.incoming.client.fx.plume.TrailModel.Trail;
 import ua.zentix.incoming.client.fx.particle.Fx;
 import ua.zentix.incoming.client.fx.particle.FxBudget;
 import ua.zentix.incoming.client.fx.layer.FxLights;
+import ua.zentix.incoming.client.fx.smoke.DebrisSmoke;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.client.fx.smoke.FirePlume;
 import ua.zentix.incoming.client.fx.smoke.Puffs;
@@ -182,7 +183,9 @@ public final class Exhaust {
         if (!e.isActive() || booster(level, e, s)) return;
         RandomSource r = level.random;
         // the vapour collar around the body is visible only externally; on board it is right at the lens
-        if (e.flightPhase() == FlightPhase.TERMINAL && !s.onboard) {
+        if (e.flightPhase() == FlightPhase.TERMINAL && !s.onboard && ua.zentix.incoming.client.far.FlipbookClouds.on()) {
+            laid(level, e, e.position(), COLLAR_MISSILE);
+        } else if (e.flightPhase() == FlightPhase.TERMINAL && !s.onboard) {
             for (int i = 0; i < 3; i++) {
                 double a = r.nextDouble() * Mth.TWO_PI;
                 Vec3 p = Local.at(e.position(), e.getYRot(), e.getXRot(), Math.cos(a) * 0.35, Math.sin(a) * 0.35, 0.8 - r.nextDouble() * 1.6);
@@ -245,7 +248,9 @@ public final class Exhaust {
         // humidity from the world atmosphere (weather), as for trails and clouds
         ua.zentix.incoming.util.Air air = ua.zentix.incoming.util.Air.of(level);
         double mach = VapourCollar.mach(e.speed() * 20, at.y - air.sea());
-        if (VapourCollar.forms(mach, air.humidity())) {
+        if (VapourCollar.forms(mach, air.humidity()) && ua.zentix.incoming.client.far.FlipbookClouds.on()) {
+            laid(level, e, at, COLLAR_BOMB);
+        } else if (VapourCollar.forms(mach, air.humidity())) {
             for (int i = 0; i < 4; i++) {
                 double a = r.nextDouble() * Mth.TWO_PI;
                 Vec3 p = Local.at(e.position(), e.getYRot(), e.getXRot(), Math.cos(a) * 1.1, Math.sin(a) * 1.1, 2 - r.nextDouble());
@@ -347,7 +352,10 @@ public final class Exhaust {
             double now = SmokeGrid.seconds(0);
             Burning b = BURNING.get(e);
             if (b == null) {
-                b = new Burning(new Puffs(FarBlasts.air(level, p), 0.2f, 0.19f, 0.18f, e.getUUID().getLeastSignificantBits()), now);
+                Puffs puffs = new Puffs(FarBlasts.air(level, p), 0.2f, 0.19f, 0.18f, e.getUUID().getLeastSignificantBits());
+                // flipbook technique: the burning piece's smoke is one tube through its puffs (Puffs.chain)
+                if (ua.zentix.incoming.client.far.FlipbookClouds.on()) puffs.chain();
+                b = new Burning(puffs, now);
                 BURNING.put(e, b);
                 SmokeGrid.add(b.smoke);
             }
@@ -360,6 +368,8 @@ public final class Exhaust {
                         FirePlume.SOOT_PER_JOULE * watts, 0, 0, Double.NaN);
                 b.fed = now;
             }
+        } else if (moving && e.blockState().is(BlockTags.MINEABLE_WITH_SHOVEL) && ua.zentix.incoming.client.far.FlipbookClouds.on()) {
+            laid(level, e, p, DUST_TRAIL);
         } else if (moving && e.blockState().is(BlockTags.MINEABLE_WITH_SHOVEL)) {
             segment(level, from, p, Fx.smoke().size(0.2f, 0.8f).life(40).color(0x8A8278, 0xA8A098).alpha(0.35f).fadeFrom(0.3f).budget(FxBudget.DEBRIS), 1.2, r);
         }
@@ -379,9 +389,42 @@ public final class Exhaust {
         if (!(e.level() instanceof ClientLevel level)) return;
         Vec3 p = e.position();
         Vec3 from = SPENT.put(e, p);
-        if (e.age() >= SPENT_SMOKE_TICKS || e.landed()) return;
+        if (e.age() >= SPENT_SMOKE_TICKS || e.landed()) {
+            Laid l = LAID.remove(e);
+            if (l != null) l.smoke.close();
+            return;
+        }
+        if (ua.zentix.incoming.client.far.FlipbookClouds.on()) {
+            laid(level, e, p, SPENT_TRAIL);
+            return;
+        }
         segment(level, from, p, Fx.smoke().size(0.3f, 1.2f).life(50).color(0x9A948C, 0xB4AEA6).alpha(0.55f).fadeFrom(0.3f).budget(FxBudget.DEBRIS), 1.0,
                 level.random);
+    }
+
+    /** Flipbook technique: one laid smoke trail per piece ({@link DebrisSmoke}), a point a tick, instead of particles along the path. */
+    private record Laid(DebrisSmoke smoke, int line) {}
+
+    private static final Map<Object, Laid> LAID = new WeakHashMap<>();
+    /** Dust shed by a flying soil clod and the smoulder of a spent booster: the particles' look ({@link #segment} callers). */
+    static final DebrisSmoke.Style DUST_TRAIL = new DebrisSmoke.Style(0.2, 0.8, 2, 0.35, 0.3, 0, 0.55f),
+            SPENT_TRAIL = new DebrisSmoke.Style(0.3, 1.2, 2.5, 0.55, 0.3, 0.3, 0.6f);
+    /**
+     * Vapour collar laid along the body (a dive's transonic condensation, the bomb's collar): the particles' look, their ring
+     * of radius 0.35 / 1.1 m around the body included in the size; white droplets.
+     */
+    static final DebrisSmoke.Style COLLAR_MISSILE = new DebrisSmoke.Style(0.65, 1.55, 0.4, 0.45, 0.2, 0, 0.97f),
+            COLLAR_BOMB = new DebrisSmoke.Style(1.6, 2.7, 0.35, 0.5, 0.15, 0, 0.97f);
+
+    private static void laid(ClientLevel level, Object owner, Vec3 p, DebrisSmoke.Style style) {
+        Laid l = LAID.get(owner);
+        if (l == null) {
+            DebrisSmoke smoke = new DebrisSmoke(FarBlasts.air(level, p), level.random.nextLong());
+            l = new Laid(smoke, smoke.line(style));
+            LAID.put(owner, l);
+            SmokeGrid.add(smoke);
+        }
+        l.smoke.point(l.line, p.x, p.y, p.z, SmokeGrid.seconds(0), 1);
     }
 
     // ---------------------------------------------------------------- shared

@@ -98,6 +98,14 @@ public final class SmokeGrid {
             return false;
         }
 
+        /**
+         * Whether the source's tubes are re-laid from a source every frame (a fire plume: the flipbook's strips scroll up it)
+         * rather than laid in the world (a debris trail).
+         */
+        default boolean flows() {
+            return true;
+        }
+
         /** Cheap support at absolute time. False leaves legacy/volume sources on their existing path. */
         default boolean bounds(double seconds, SmokeBounds out) { return false; }
         /** Absolute source age, used only to prioritize rapidly changing young clouds. */

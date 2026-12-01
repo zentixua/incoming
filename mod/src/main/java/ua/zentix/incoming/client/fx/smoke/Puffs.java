@@ -50,6 +50,9 @@ public final class Puffs implements SmokeGrid.Source {
     private double lastFed = Double.NaN;
     static final double QUIET = 1;
     private boolean gone;
+    /** Flipbook technique: the puffs are drawn as one chain of tube pieces ({@link #chain()}). */
+    private boolean chain;
+    private double[] at = new double[0];
 
     /**
      * @param air    local air
@@ -144,6 +147,10 @@ public final class Puffs implements SmokeGrid.Source {
         double now = clock.applyAsDouble(seconds);
         if (closeWhenQuiet && now - lastFed > QUIET) closed = true;
         puffs.removeIf(p -> now - p.born >= p.life || !Double.isNaN(p.until) && now >= p.until);
+        if (chain) {
+            emitChain(now, out);
+            return !puffs.isEmpty() || !closed;
+        }
         for (Puff p : puffs) {
             double t = Math.max(0, now - p.born);
             Thermal th = p.thermal;
@@ -153,6 +160,73 @@ public final class Puffs implements SmokeGrid.Source {
                     dustR, dustG, dustB, th.kelvin(t), th.rise(t));
         }
         return !puffs.isEmpty() || !closed;
+    }
+
+    /**
+     * Draw the puffs as a chain ({@code far/FlipbookTubes}, the flipbook technique): the trail of a flying burning piece is one
+     * smoke tube through its puffs in the order of birth, not a row of billows. Each puff's matter lies along its share of the
+     * chain (half the gaps to its neighbours, at least its σ), so the matter is the puffs'; a gap wider than three σ of both
+     * ends breaks the chain, and a puff alone is a vertical piece ±σ.
+     */
+    public Puffs chain() {
+        chain = true;
+        return this;
+    }
+
+    /** Chain pieces never scroll: the trail is laid in the world. */
+    @Override
+    public boolean flows() {
+        return !chain;
+    }
+
+    private void emitChain(double now, SmokeGrid.Sink out) {
+        int n = puffs.size();
+        if (at.length < 7 * n) at = new double[7 * n + 28];
+        for (int i = 0; i < n; i++) {
+            Puff p = puffs.get(i);
+            double t = Math.max(0, now - p.born);
+            Thermal th = p.thermal;
+            double fade = p.life < CloudModel.LIFE_MAX ? 1 : Math.min(1, (p.life - t) / (0.1 * p.life));
+            int o = 7 * i;
+            at[o] = p.x + th.driftX(t);
+            at[o + 1] = p.y + th.height(t);
+            at[o + 2] = p.z + th.driftZ(t);
+            at[o + 3] = Math.sqrt(th.sigmaH(t) * th.sigmaV(t));
+            at[o + 4] = p.soot * fade;
+            at[o + 5] = p.dust * fade;
+        }
+        // each puff's share of the chain's length
+        for (int i = 0; i < n; i++) {
+            int o = 7 * i;
+            double gaps = 0;
+            if (i > 0 && joined(i - 1, i)) gaps += gap(i - 1, i);
+            if (i + 1 < n && joined(i, i + 1)) gaps += gap(i, i + 1);
+            at[o + 6] = Math.max(gaps / 2, at[o + 3]);
+        }
+        for (int i = 0; i < n; i++) {
+            int o = 7 * i;
+            boolean next = i + 1 < n && joined(i, i + 1), prev = i > 0 && joined(i - 1, i);
+            out.slot(i);
+            if (next) {
+                int q = o + 7;
+                out.tube(at[o], at[o + 1], at[o + 2], at[o + 3], at[o + 3], at[o + 4] / at[o + 6], at[o + 5] / at[o + 6], at[q], at[q + 1], at[q + 2],
+                        at[q + 3], at[q + 3], at[q + 4] / at[q + 6], at[q + 5] / at[q + 6], dustR, dustG, dustB, CloudModel.T_AIR, 0, at[o + 3]);
+            } else if (!prev) {
+                double sg = at[o + 3], len = 2 * sg;
+                out.tube(at[o], at[o + 1] - sg, at[o + 2], sg, sg, at[o + 4] / len, at[o + 5] / len, at[o], at[o + 1] + sg, at[o + 2], sg, sg,
+                        at[o + 4] / len, at[o + 5] / len, dustR, dustG, dustB, CloudModel.T_AIR, 0, sg);
+            }
+        }
+    }
+
+    private double gap(int i, int j) {
+        int a = 7 * i, b = 7 * j;
+        double dx = at[b] - at[a], dy = at[b + 1] - at[a + 1], dz = at[b + 2] - at[a + 2];
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    private boolean joined(int i, int j) {
+        return gap(i, j) <= 3 * (at[7 * i + 3] + at[7 * j + 3]);
     }
 
     @Override

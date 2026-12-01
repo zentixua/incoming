@@ -68,6 +68,8 @@ public final class FarRenderer {
             FarBlasts.collect(view, SPRITES, lights);
             FarFlightView.collect(view, SPRITES, lights);
         }
+        // flipbook technique: the frame's tube strips under their own fill budget
+        if (FlipbookClouds.on()) FlipbookTubes.flush();
         // cloud billows, tube clusters and frame veils share one budget, after projectile trails
         SmokePuffs.flush();
         // distant fuel-fire flames where flame particles are already absent
@@ -158,7 +160,9 @@ public final class FarRenderer {
                 "fill %.2f screens (budget %.0f, one club per gaussian %.2f, before merging %.2f), cluster share %.2f, merge level %d, veil gaussians %d, clusters %d, plan %.2f ms off-thread",
                 SmokePuffs.lastFill(), SmokePuffs.FILL_BUDGET, SmokePuffs.lastFloor(), SmokePuffs.lastRaw(), SmokePuffs.lastShare(),
                 SmokePuffs.lastLevel(), SmokePuffs.lastVeils(), SmokePuffs.lastItems(), SmokePuffs.lastPlanMillis())
-                + ", veil set " + SmokePuffs.lastVeilGaussians();
+                + ", veil set " + SmokePuffs.lastVeilGaussians()
+                + (FlipbookClouds.on() ? String.format(java.util.Locale.ROOT, "; flipbook strips %d, fill %.2f screens (budget %.0f, threshold %.3f), cards %d",
+                FlipbookTubes.lastStrips, FlipbookTubes.lastFill, FlipbookTubes.BUDGET, FlipbookTubes.lastThreshold, FlipbookClouds.lastQuads) : "");
     }
 
     /** Saved only for secondary views; swapping leaves the primary draw path and operation order unchanged. */

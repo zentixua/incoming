@@ -542,6 +542,24 @@ public final class FxQuads {
         puff(key, s, r, g, b, a, soft, unfold, light, fog);
     }
 
+    /**
+     * Strip quad of a baked six-way frame (whole-tube flipbook, {@code far/FlipbookClouds}): four eye-relative corners c in UV
+     * order (u0 v0, u0 v1, u1 v1, u1 v0: −across at a, −across at b, +across at b, +across at a), per-vertex light already
+     * multiplied by opacity (rgba, four floats a vertex), sheet v at a and b. Six-way light takes the eye-facing basis of
+     * the quad's middle ({@link PuffGeometry#faceLight}).
+     */
+    public void strip(float key, double[] c, FxAtlas.Sprite s, float va, float vb, float[] rgba, float soft, float unfold, int light) {
+        double mx = 0.25 * (c[0] + c[3] + c[6] + c[9]), my = 0.25 * (c[1] + c[4] + c[7] + c[10]), mz = 0.25 * (c[2] + c[5] + c[8] + c[11]);
+        if (nearest <= -13 && nearest >= -13 - SHADE_STEPS) light = PuffGeometry.faceLight(mx, my, mz, s.u1() < s.u0());
+        quad(key);
+        float v0 = s.v0() + (s.v1() - s.v0()) * va, v1 = s.v0() + (s.v1() - s.v0()) * vb;
+        for (int i = 0; i < 4; i++) {
+            int k = i == 0 || i == 3 ? 0 : 1;
+            vertex((float) c[3 * i], (float) c[3 * i + 1], (float) c[3 * i + 2], i < 2 ? s.u0() : s.u1(), k == 0 ? v0 : v1,
+                    rgba[4 * i], rgba[4 * i + 1], rgba[4 * i + 2], rgba[4 * i + 3], soft, unfold, light, 0);
+        }
+    }
+
     /** Horizontal puff at a fixed seeded angle; ordinary {@link #flat} retains the axes of its existing callers. */
     public void flat(float x, float y, float z, float key, float halfA, float halfB, double angle, FxAtlas.Sprite s, float r, float g, float b, float a,
                      float soft, float unfold, int light, float fog) {

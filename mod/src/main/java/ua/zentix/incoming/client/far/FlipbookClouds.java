@@ -42,7 +42,7 @@ public final class FlipbookClouds {
 
     private FlipbookClouds() {}
 
-    static boolean on() {
+    public static boolean on() {
         return MODE != Mode.OFF;
     }
 
@@ -153,6 +153,19 @@ public final class FlipbookClouds {
         return GROUND_TAU * (1 - Math.exp(-tau / GROUND_TAU));
     }
 
+    /**
+     * Water's shape share, height over width: below {@link #SPRAY_FROM} the mist card alone, above {@link #SPRAY_FULL} the
+     * spray column alone (presentation, est.: jets stand several times taller than wide, the mist lies wider than tall).
+     */
+    static final double SPRAY_FROM = 0.6, SPRAY_FULL = 1.4;
+    /** Condensation frames a second of its age (est.: the shell forms and thins within about two seconds). */
+    static final double CONDENSATION_FRAMES = 6;
+    private static final double[] FRAME = new double[2];
+
+    private static double sq(double v) {
+        return v * v;
+    }
+
     /** The visible edge of a part, in σ of its matter (est.: a Gaussian of a few optical depths fades to the 0.02 threshold near 2.2σ). */
     static final double EDGE_SIGMAS = 2.2;
 
@@ -163,7 +176,7 @@ public final class FlipbookClouds {
         private double seconds, base, rise, age;
         private int slot;
         private SmokeGrid.Look look = SmokeGrid.Look.SMOKE;
-        private final Part column = new Part(), cap = new Part(), ground = new Part();
+        private final Part column = new Part(), cap = new Part(), ground = new Part(), spray = new Part(), condensation = new Part();
         private boolean open;
 
         void begin(FarView view, SmokePuffs.Out out, SmokeGrid.Source source, double seconds, double base, double rise, double age) {
@@ -179,6 +192,8 @@ public final class FlipbookClouds {
             column.reset();
             cap.reset();
             ground.reset();
+            spray.reset();
+            condensation.reset();
             open = true;
         }
 
@@ -199,6 +214,12 @@ public final class FlipbookClouds {
             double smoke = SmokePuffs.smokeShare(source.drawsGlow(), kelvin, view.skyLuminance());
             if (smoke <= 0 || !(sh > 0) || !(sv > 0)) return;
             double s = SmokeGrid.SOOT_K * soot * smoke, d = SmokeGrid.dustK(dustR, dustG, dustB) * dust * smoke, w = SmokeGrid.DROP_K * water * smoke;
+            // a water strike's jets, crown and mist, and the condensation cloud, are their own cards (group 4: water)
+            if (slot >= FarBlasts.SLOT_WATER || slot >= FarBlasts.SLOT_CONDENSATION) {
+                (slot >= FarBlasts.SLOT_WATER ? spray : condensation).add(x, y, z, ax, ay, az, sh, sv, s, d, w, dustR, dustG, dustB);
+                slot++;
+                return;
+            }
             boolean low = slot >= CloudModel.SLOT_GROUND || look == SmokeGrid.Look.EJECTA || look == SmokeGrid.Look.CRUSH;
             (low ? ground : column).add(x, y, z, ax, ay, az, sh, sv, s, d, w, dustR, dustG, dustB);
             // the cap alone sets the card's width and place: the stem leans downwind, and its foot widened a whole-cloud card
@@ -212,6 +233,8 @@ public final class FlipbookClouds {
             long seed = source.seed();
             drawColumn(seed);
             drawGround(seed);
+            drawWater(seed);
+            drawCondensation(seed);
         }
 
         private void drawColumn(long seed) {
@@ -262,6 +285,83 @@ public final class FlipbookClouds {
                 // from above: the ejecta frames are shot from above (a round dust dome)
                 drawFlat(seed + 2, cx, base + height * 0.3, cz, half, FxAtlas.club(SmokeGrid.Look.EJECTA, (int) Math.min(age / 4, 15), (seed >>> 9 & 1) == 1), 0, tauTop, p, lying);
             }
+        }
+
+        /**
+         * A water strike's water ({@code WaterBlast}: jets, crown, then the mist they leave): while the matter stands taller than wide
+         * it is the spray column, one upright strip of the column section ({@link FxAtlas#strip}, jets read as its vertical streaks)
+         * from the water to the matter's visible top; as the jets fall back and the matter spreads, the low mist card (the
+         * simulation's young dome, as the ground dust's) takes over by the same shape share ({@link #SPRAY_FROM}…{@link
+         * #SPRAY_FULL} of height over width): one continuous crossfade inside the technique, no step. Width, place, opacity
+         * and colour from the moments (water drops: white, {@link SmokePuffs#thick}).
+         */
+        private void drawWater(long seed) {
+            Part p = spray;
+            if (p.w <= 0) return;
+            double cx = p.x / p.w, cz = p.z / p.w, sv = p.sigmaV(), my = p.y / p.w;
+            double half = EDGE_SIGMAS * Math.max(p.sigmaH(), 0.3), top = my + EDGE_SIGMAS * sv;
+            double bottom = Math.min(p.low < 1e8 ? p.low : my - EDGE_SIGMAS * sv, my);
+            double height = top - bottom;
+            if (!(height > 0.3) || !(half > 0)) return;
+            double t = Math.clamp((height / (2 * half) - SPRAY_FROM) / (SPRAY_FULL - SPRAY_FROM), 0, 1), column = t * t * (3 - 2 * t);
+            double tau = p.cover / Math.max(2 * half * height * 0.7, 1e-3);
+            if (column > 0) {
+                FlipbookTubes.frame(seed, FRAME);
+                int f0 = (int) FRAME[0];
+                float mix = MODE == Mode.PIXEL ? 0 : (float) FRAME[1];
+                double q = half / (2 * FxAtlas.stripWidth(f0));
+                Vec3 cam = view.camera();
+                double px = cx - cam.x, pz = cz - cam.z, d = Math.sqrt(px * px + sq(my - cam.y) + pz * pz);
+                double air = view.air(d, my - cam.y);
+                float a = (float) Math.min(1, (1 - Math.exp(-tau)) / FxAtlas.stripSolid(f0) * air * column);
+                if (a > 0.003f) {
+                    float[] c = colour(p);
+                    float shade = (float) (SmokePuffs.shade(p.ks, p.kd, p.kw, c[3]) / SmokePuffs.BAKED_K);
+                    out.strip(px, bottom - cam.y, pz, q, px, top - cam.y, pz, q, 0, 1, FxAtlas.strip(f0, (seed >>> 5 & 1) == 1), mix, shade, c[0], c[1],
+                            c[2], a, a, 1, 0, FlipbookTubes.SOFT);
+                    quads++;
+                }
+            }
+            if (column < 1) {
+                // the mist: the young dome frames by its age (as the ground dust), over the water
+                double frame = Math.min(age / 20 * 3, 3);
+                int f0 = (int) frame;
+                float mix = MODE == Mode.PIXEL ? 0 : (float) (frame - f0);
+                double h = Math.max(height, 0.5);
+                draw(seed + 3, cx, bottom + h * 0.5, cz, half, h * 0.5 / 0.7, FxAtlas.plume(f0, (seed >>> 6 & 1) == 1), mix, tau, 0.8, p, false,
+                        1 - column);
+            }
+        }
+
+        /**
+         * The condensation cloud (droplets the blast's rarefaction condenses in humid air, {@code CloudModel.condensation}): one
+         * card of the mid-air cloud frames ({@link FxAtlas#air}) over its moments, its frame by its age (it lives under a second
+         * or two: frames blend along their motion vectors).
+         */
+        private void drawCondensation(long seed) {
+            Part p = condensation;
+            if (p.w <= 0) return;
+            double half = EDGE_SIGMAS * p.sigmaH(), halfV = EDGE_SIGMAS * p.sigmaV();
+            if (!(half > 0) || !(halfV > 0)) return;
+            double frame = Math.min(age * CONDENSATION_FRAMES, FxAtlas.PUFF6_FRAMES - 1.001);
+            int f0 = (int) frame;
+            float mix = MODE == Mode.PIXEL ? 0 : (float) (frame - f0);
+            double tau = p.cover / Math.max(Math.PI * half * halfV * 0.7, 1e-3);
+            // the frames' matter fills about 0.7 of the tile (est.): the card is that much larger than the matter's edge
+            draw(seed + 4, p.x / p.w, p.y / p.w, p.z / p.w, half / 0.7, halfV / 0.7, FxAtlas.air(f0, (seed >>> 8 & 1) == 1), mix, tau, 0.7, p, false);
+        }
+
+        private final float[] tint = new float[4];
+
+        /** Thick-layer colour of a part in the sky's light (r, g, b) and the dust's green albedo. */
+        private float[] colour(Part p) {
+            float lit = (float) (0.94 * view.skyLight());
+            float dw = (float) (p.kd > 0 ? p.dg / p.kd : 0.5);
+            tint[0] = SmokePuffs.thick(p.ks, p.kd, p.kw, (float) (p.kd > 0 ? p.dr / p.kd : 0.5)) * lit;
+            tint[1] = SmokePuffs.thick(p.ks, p.kd, p.kw, dw) * lit;
+            tint[2] = SmokePuffs.thick(p.ks, p.kd, p.kw, (float) (p.kd > 0 ? p.db / p.kd : 0.5)) * lit;
+            tint[3] = dw;
+            return tint;
         }
 
         private void draw(long seed, double x, double y, double z, double halfA, double halfB, FxAtlas.Sprite sprite, float mix, double tau,

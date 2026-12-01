@@ -41,7 +41,7 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
 
     /** Atlas cell, pixels: smoke particle sprites are whole cells ({@code fx.fsh}: {@code SOFT_CELL}). */
     static final int CELL = 64;
-    private static final int COLS = 16, ROWS = 144;
+    private static final int COLS = 16, ROWS = 156;
     /** Sheet size, pixels. */
     static final int WIDTH = COLS * CELL, HEIGHT = ROWS * CELL;
     /**
@@ -242,6 +242,39 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
      */
     static final Clubs PLUME = new Clubs(System.getProperty("incoming.smoke.flipbook", System.getenv().getOrDefault("INCOMING_FLIPBOOK", "off"))
             .equals("pixel") ? "plumepx" : "plume", 132);
+    /**
+     * Whole-tube flipbook ({@code far/FlipbookClouds}): a smoke column section from the same simulation, periodic along the
+     * tile's height (one period a tile), seen from the side ({@code tools/bake_fx/sixway_tile.py strip}); "strip6.json"
+     * "width": visible half-width over the tile width by frame.
+     */
+    static final Clubs STRIP = new Clubs("strip", 144);
+    private static volatile float[] stripWidth = linear(0.23f, 0.23f, PUFF6_FRAMES), stripSolid = linear(0.93f, 0.93f, PUFF6_FRAMES);
+
+    /** Strip frame i ({@link #STRIP}): the tube runs along the tile's v. */
+    public static Sprite strip(int i, boolean mirror) {
+        return (mirror ? STRIP.mirrored : STRIP.frames)[Math.clamp(i, 0, PUFF6_FRAMES - 1)];
+    }
+
+    /** Visible half-width of strip frame i over the tile width. */
+    public static float stripWidth(int i) {
+        return Math.max(stripWidth[Math.clamp(i, 0, PUFF6_FRAMES - 1)], 0.05f);
+    }
+
+    /** Mean opacity inside strip frame i's silhouette. */
+    public static float stripSolid(int i) {
+        return stripSolid[Math.clamp(i, 0, PUFF6_FRAMES - 1)];
+    }
+
+    /** Mid-air cloud frame i ({@link #AIR}) whole: the flipbook's free cloud card. */
+    public static Sprite air(int i, boolean mirror) {
+        return (mirror ? AIR.mirrored : AIR.frames)[Math.clamp(i, 0, PUFF6_FRAMES - 1)];
+    }
+
+    /** Ejecta frame i ({@link #EJECT}, shot from above). */
+    public static Sprite eject(int i, boolean mirror) {
+        return (mirror ? EJECT.mirrored : EJECT.frames)[Math.clamp(i, 0, PUFF6_FRAMES - 1)];
+    }
+
     /** Plume frames: matter box in tile fractions (left, right, top, bottom) and opaque share of the box, rise over the last frame. */
     private static volatile float[][] plumeBox = new float[PUFF6_FRAMES][];
     private static volatile float[] plumeRise = linear(0.3f, 1, PUFF6_FRAMES), plumeSolid = linear(0.6f, 0.6f, PUFF6_FRAMES);
@@ -526,6 +559,11 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
         return puffLight;
     }
 
+    /** A per-frame table, or one number for every frame. */
+    private static float[] perFrame(com.google.gson.JsonElement e) {
+        return e.isJsonArray() ? numbers(e.getAsJsonArray(), PUFF6_FRAMES) : linear(e.getAsFloat(), e.getAsFloat(), PUFF6_FRAMES);
+    }
+
     private static float[] numbers(JsonArray a, int n) {
         if (a == null || a.size() != n) throw new IllegalArgumentException("frames " + (a == null ? 0 : a.size()) + ", expected " + n);
         float[] out = new float[n];
@@ -585,6 +623,12 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
         sprayLast = turbulentLast(read(resources, SPRAY6_DATA, FxAtlas::parseDetail, null));
         read(resources, PLUME.data, r -> {
             parsePlume(r);
+            return Boolean.TRUE;
+        }, Boolean.FALSE);
+        read(resources, STRIP.data, r -> {
+            var o = JsonParser.parseReader(r).getAsJsonObject();
+            if (o.has("width")) stripWidth = perFrame(o.get("width"));
+            if (o.has("solid")) stripSolid = perFrame(o.get("solid"));
             return Boolean.TRUE;
         }, Boolean.FALSE);
         for (Clubs c : new Clubs[]{EJECT, CRUSH, AIR}) {
