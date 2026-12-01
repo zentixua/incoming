@@ -1595,7 +1595,7 @@ public final class SmokePuffs {
             this.settled = settledLook ? Math.clamp(source.settled(seconds), 0, 1) : 0;
             this.seed = source.seed();
             this.glow = source.drawsGlow();
-            this.sprays = source.sprayClubs(seconds);
+            this.sprays = source.sprayClubs();
             this.index = 0;
             this.look = SmokeGrid.Look.SMOKE;
             this.lookFrame = 0;
@@ -2756,13 +2756,10 @@ public final class SmokePuffs {
             return 2 * (int) held[o + 15] + (wet ? 1 : 0);
         }
 
-        /**
-         * Whether the puff with o is spray: a source with spray has more droplets than smoke and dust — own frames,
-         * does not merge with smoke.
-         */
+        /** Whether the puff with o is spray ({@link SmokePuffs#spray}): own frames, does not merge with smoke, merged — round. */
         private boolean wet(int o) {
-            return ctxSprays[(int) held[o + 12]] && SmokeGrid.DROP_K * held[o + 7] > CloudModel.SOOT_K * held[o + 5]
-                    + SmokeGrid.dustK((float) held[o + 8], (float) held[o + 9], (float) held[o + 10]) * held[o + 6];
+            return spray(ctxSprays[(int) held[o + 12]], held[o + 14] > 0.5, CloudModel.SOOT_K * held[o + 5],
+                    SmokeGrid.dustK((float) held[o + 8], (float) held[o + 9], (float) held[o + 10]) * held[o + 6], SmokeGrid.DROP_K * held[o + 7]);
         }
 
         /**
@@ -3855,7 +3852,7 @@ public final class SmokePuffs {
             // at a source with spray (a burst on water) the substance is more droplet than smoke and dust: spray puffs;
             // a puff of its own look (emission curtain, crushing dust, a cloud burst in the air) — with its own frames
             // and its own source frame
-            boolean own = look != SmokeGrid.Look.SMOKE, spray = !own && sprays && kw > ks + kd;
+            boolean own = look != SmokeGrid.Look.SMOKE, spray = !own && spray(sprays, vary, ks, kd, kw);
             double clubAge = own ? lookFrame : spray ? sprayAge : age;
             // each puff takes its share: by the cluster's area on average this many layers overlap — together the same
             // transmittance on average (SmokeFillTest; the cluster covers the middle of a cloud more densely — the
@@ -3892,6 +3889,16 @@ public final class SmokePuffs {
             }
             return fill;
         }
+    }
+
+    /**
+     * Whether a puff is drawn with spray frames: a puff of a segment (a water jet, {@code WaterBlast.blobs}) of a source
+     * with spray ({@link SmokeGrid.Source#sprayClubs}) whose drops outweigh its soot and dust (attenuations ks, kd, kw).
+     * Fixed by the matter for its whole life: the mist ring (point clumps) keeps smoke frames before and after the last
+     * jet returns ({@code WaterMistSwitchTest}).
+     */
+    static boolean spray(boolean sourceSprays, boolean segment, double ks, double kd, double kw) {
+        return sourceSprays && segment && kw > ks + kd;
     }
 
     /**

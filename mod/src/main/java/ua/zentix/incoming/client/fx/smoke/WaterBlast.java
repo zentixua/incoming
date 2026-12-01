@@ -372,9 +372,19 @@ public final class WaterBlast {
      * left.
      */
     public boolean blobs(double t, SmokeGrid.Sink out, double x, double y, double z) {
+        return blobs(t, out, x, y, z, 0, 1);
+    }
+
+    /**
+     * The same, numbered from {@code slot} ({@link SmokeGrid.Sink#slot}: each jet its own number, the mist ring after them, so a
+     * landed jet group does not renumber the ring: renumbered, the ring's puffs took other frames, sizes and offsets on the
+     * frame each group landed, the last at the column's return, {@code WaterMistSwitchTest}), the mist ring's optical depth
+     * scaled by {@code mistK} (presentation, {@code SoftLook.dustK}; 1 — the law's).
+     */
+    public boolean blobs(double t, SmokeGrid.Sink out, double x, double y, double z, int slot, double mistK) {
         if (t < 0) return true;
         double each = asGridDrops(water) / directions(), drop = 0.5 * G * t * t;
-        for (int k = 0; k < TILTS.length; k++) {
+        for (int k = 0, first = slot; k < TILTS.length; first += AROUND[k], k++) {
             double a = TILTS[k] * cone, lo = slowest(t, a);
             if (lo >= 1) continue;
             double share = (1 - lo) / (1 - SPEED_MIN), up = Math.cos(a), side = Math.sin(a);
@@ -384,6 +394,7 @@ public final class WaterBlast {
             for (int i = 0; i < AROUND[k]; i++) {
                 // jets around circle: each angle triplet has own rotation (not a line); no seed needed, shape is shared
                 double az = 2 * Math.PI * (i + 0.5 * k) / AROUND[k], ox = side * Math.cos(az), oz = side * Math.sin(az);
+                out.slot(first + i);
                 out.segment(x + mid * ox, y + mid * up - drop, z + mid * oz, half * ox, half * up, half * oz, jet, jet, 0, 0, each * share, 1, 1, 1,
                         CloudModel.T_AIR_K, lift);
             }
@@ -396,6 +407,8 @@ public final class WaterBlast {
             double sv = mistSigmaV(since), lean = air.wind(surgeTop()) * since;
             double r = ringCentre(since, CloudModel.DROP_K * mist, sv), sh = mistSigmaH(since, r);
             if (mist > 0) {
+                out.slot(slot + directions());
+                mist *= mistK;
                 for (int i = 0; i < RING; i++) {
                     double a = 2 * Math.PI * i / RING;
                     out.blob(x + r * Math.cos(a) + air.windX() * lean, y + sv, z + r * Math.sin(a) + air.windZ() * lean, sh, sv, 0, 0, mist, 1, 1, 1,

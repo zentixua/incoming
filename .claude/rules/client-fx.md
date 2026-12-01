@@ -1357,9 +1357,9 @@ paths:
   `WaterBlast.suspended`; at 6 m/s P ≈ 3.6 the layer does not grow (a layer grown like a gas is a fog wall over a salvo).
   A blast at the water takes the
   world's air as on land (`FarBlasts.humidity`), not saturated air: that draws a 40 m Wilson cloud (`WaterBlastAirTest`). Spray — as droplets of the grid with recomputed attenuation (spray puffs — atlas `spray6`
-  at the source with spray, `Source.sprayClubs`, if spray is more than smoke); clods — particles `BlastEffects.splash`.
-  After the last jet returns, `Source.sprayClubs(seconds)` switches the residual mist to `puff6`: fall bands of `spray6`,
-  stretched over the thin layer at the water, looked like white ribbons above the grass. Ordinary foam — lace in the
+  for jet segments, `SmokePuffs.spray`); clods — particles `BlastEffects.splash`. The mist ring is `puff6` all its life
+  (`spray6` bands over the thin layer were white ribbons), jets and ring keep own `Sink.slot` numbers: a switch by age or
+  renumbering popped 27–53 % of its pixels in one frame (`WaterMistSwitchTest`). Soft: ring τ × `SoftLook.dustK`. Ordinary foam — lace in the
   decal's noise, no more opaque than 0.6 (presentation; flag in the profile's B); nuclear whitecaps stay as they were.
   The front of an ordinary wave — `waveRadius`; its dark edge is smooth, without a rise to the column's radius.
 - The blast family by target — `fx/smoke/BlastTarget` (front F, physics.md 25.10): ground, solid, a slab over a void,

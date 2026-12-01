@@ -299,16 +299,10 @@ public final class FarBlasts {
             return SmokePuffs.settled(sourceAge(seconds), model.topSeconds);
         }
 
-        /** Spray — of an explosion on water. */
+        /** Spray — of an explosion on water (its jets; the mist ring is smoke-framed throughout). */
         @Override
         public boolean sprayClubs() {
             return water != null;
-        }
-
-        @Override
-        public boolean sprayClubs(double seconds) {
-            // After the last jet returns — a suspension of small droplets, not falling spray streaks.
-            return water != null && water.aloft(sourceAge(seconds)) > 0;
         }
 
         /** Above the terrain that blocks the explosion point at a distance (the last ray, {@link #trace}). */
@@ -424,7 +418,8 @@ public final class FarBlasts {
             if (t < model.condensationSeconds()) condensation(t, out);
             out.slot(SLOT_WATER);
             // Jets come out of the surface, even when the charge itself is under it.
-            if (water != null) water.blobs(t, out, x, y + water.depth, z);
+            // presentation (soft): the base surge on water drawn as thin as the ground's skirt (SoftLook.dustK, the same footage)
+            if (water != null) water.blobs(t, out, x, y + water.depth, z, SLOT_WATER, ua.zentix.incoming.client.fx.layer.SoftLook.dustK());
             return true;
         }
 
