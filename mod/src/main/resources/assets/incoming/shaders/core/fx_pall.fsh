@@ -12,4 +12,7 @@ uniform float PallDustSeen;
 uniform float PallHeroes;
 // sky light on hero volumes, linear (PallPass.Frame.heroSky: the puffs' open-sky law)
 uniform vec3 HeroSky;
+// the volumes' light cache (hero.glsl heroLit, PallPass.HERO_LIGHT_UNIT) and whether it holds this frame's
+uniform sampler2D HeroLight;
+uniform float HeroLightReady;
 #moj_import <incoming:fx_pall.glsl>

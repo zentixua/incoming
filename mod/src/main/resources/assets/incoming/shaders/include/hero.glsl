@@ -5,8 +5,6 @@
 
 #moj_import <incoming:hero_list.glsl>
 
-// list entries whose boxes the step share counts (the share is at its floor long before: budget / 3 crossings)
-const int HERO_SHARE_SCAN = 64;
 // march: at most this many samples per hero along a ray; base step = interval / HERO_SPAN
 const int HERO_STEPS = 64;
 const float HERO_SPAN = 40.0;
@@ -15,6 +13,9 @@ const float HERO_SPAN = 40.0;
 // still to come, between HERO_STEPS_MIN and the rung's share of HERO_STEPS
 const int HERO_BUDGET_PER = 4;
 const int HERO_STEPS_MIN = 8;
+// past the pixel's budget every further crossing (the crowd behind the nearest clouds) takes this many stratified samples, lit
+// from the light cache alone (no billow light samples): its matter whole at a bounded cost a crossing
+const int HERO_CROWD_STEPS = 2;
 // a cloud whose cap spans fewer pixels than this lights its matter from its smooth envelope only (no billow self-shadow:
 // a billow there is under a pixel or two)
 const float HERO_FINE_PX = 40.0;
@@ -46,6 +47,8 @@ const float HERO_LOBES = 0.32;
 // the march, with the capsule tables below, spilled 316 dwords per lane to scratch on AMD's compiler against the pall ray's 212
 // budget: the driver-crash class; read where used and the tables as code, 208)
 ivec2 gHAt = ivec2(0);
+// the loaded cloud's number (its light cache block, heroLit)
+int gHK = 0;
 vec4 heroT(int i) {
     return texelFetch(Sampler7, gHAt + ivec2(i, 0), 0);
 }
@@ -75,6 +78,7 @@ int matterB(int j) {
 bool gMatter = false;
 
 void heroLoad(int k) {
+    gHK = k;
     gHAt = ivec2((k % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + k / HERO_PER_ROW);
     gMatter = heroT(10).w > 0.5;
 }
@@ -310,6 +314,98 @@ float heroCapAbove(vec3 p, vec3 d, float reach) {
     return heroSmoothSum(p + d * s) * chord;
 }
 
+// Light cache (fx_hero_light, PallPass): every volume's light depths of its smooth envelope, baked once a frame at
+// HERO_LIGHT_N³ nodes over its box, read by every ray sample with two bilinear reads a group. The envelope is noise-free and
+// changes over tenths of the cloud's size, so a node every ~1/11 of the box draws what each sample's own ~22 envelope sums drew
+// (67 % of the volume ray's time at 100 strikes); the billows' own shadow next to the sample (heroCapAt at h1, h2) stays live.
+// Groups: 0 (sun, up, down, away: the envelope beyond the billow samples toward each light), 1 (ground: the sunlit ground's
+// shade, fire balls 0-2: depth toward each), 2 (fire ball 3)
+const int HERO_LIGHT_N = 12;
+const int HERO_LIGHT_GROUPS = 3;
+// (HeroLight: the cache, on PallPass.HERO_LIGHT_UNIT; HeroLightReady 1: it holds this frame's cache, 0: none, each sample
+// computes its depths, heroLightDepths. Declared by the programs that include this file: fx_pall, fx_hero_light)
+
+// the size the light samples scale with (cap radius, or a matter row's size)
+float heroLightR() {
+    float size = heroT(0).w;
+    if (gMatter) size = heroT(9).y;
+    return max(size, 1.0);
+}
+
+// envelope depths at eye-relative p of the loaded cloud for group g (cache layout above)
+vec4 heroLightDepths(vec3 p, int g) {
+    float R = heroLightR(), h2 = 0.15 * R, h3 = 0.3 * R;
+    if (g == 0) {
+        float sun = 0.0, away = 0.0;
+        if (PallSun.w > 0.0) {
+            sun = heroSmoothSum(p + gSun * h3) * (h3 - h2) + heroSmoothSum(p + gSun * (0.6 * R)) * (0.5 * R)
+                    + heroSmoothSum(p + gSun * (1.4 * R)) * (0.9 * R) + heroCapAbove(p, gSun, 2.3 * R);
+            away = heroSmoothSum(p - gSun * (0.5 * R)) * R;
+        }
+        float up = heroSmoothSum(p + vec3(0.0, h3, 0.0)) * (h3 - h2) + heroSmoothSum(p + vec3(0.0, 0.6 * R, 0.0)) * (0.4 * R)
+                + heroSmoothSum(p + vec3(0.0, 1.2 * R, 0.0)) * R;
+        // sky from above: a high cap hides only its share of the dome, R² / (R² + H²) (est.: a disc seen from below), so the
+        // sky's depth takes the cap's depth through that share, not whole (a cap 50 m wide 200 m up hides ~6 % of the sky)
+        float capUp = heroCapAbove(p, vec3(0.0, 1.0, 0.0), 2.2 * R);
+        if (capUp > 0.0) {
+            float H = heroT(0).y - p.y, dome = R * R / (R * R + H * H);
+            up += -log(1.0 - dome + dome * exp(-min(capUp, 30.0)));
+        }
+        float down = heroSmoothSum(p - vec3(0.0, 0.4 * R, 0.0)) * (0.6 * R) + heroSmoothSum(p - vec3(0.0, 1.2 * R, 0.0)) * R;
+        return vec4(sun, up, down, away);
+    }
+    vec4 d = vec4(0.0);
+    if (g == 1 && !gMatter && gSun.y > 0.05) {
+        // light from below: the sunlit ground under the point, shaded by the matter between that ground and the sun (three
+        // samples up the sun's ray to the cap's top), not by the column through the point: that put every point under a thick
+        // cap in the ground's full shadow, a flat black underside (street view: sRGB 16 over a quarter of the frame)
+        float groundY = heroT(5).y, topY = heroT(0).y + heroT(1).x;
+        vec3 g0 = vec3(p.x, groundY, p.z);
+        float L = max(topY - groundY, 1.0) / gSun.y;
+        d.x = (heroSmoothSum(g0 + gSun * (0.17 * L)) + heroSmoothSum(g0 + gSun * (0.5 * L)) + heroSmoothSum(g0 + gSun * (0.83 * L)))
+                * (L / 3.0);
+    }
+    // fire balls (SmokeBalls): the envelope between ball and point, two samples
+    for (int i = 0; i < 4; i++) {
+        float r = SmokeBalls[i].w;
+        if (r <= 0.0) continue;
+        if (g == 1 && i == 3 || g == 2 && i < 3) continue;
+        vec3 c = SmokeBalls[i].xyz - p;
+        float gapLen = max(length(c) - r, 0.0);
+        float through = (heroSmoothSum(p + 0.25 * c) + heroSmoothSum(p + 0.65 * c)) * 0.5 * gapLen;
+        if (i == 0) d.y = through;
+        if (i == 1) d.z = through;
+        if (i == 2) d.w = through;
+        if (i == 3) d.x = through;
+    }
+    return d;
+}
+
+// node coordinates of eye-relative p in the loaded cloud's box (0 … HERO_LIGHT_N − 1 on each axis)
+vec3 heroLightCell(vec3 p) {
+    vec3 lo = heroT(10).xyz, hi = heroT(11).xyz;
+    return clamp((p - lo) / max(hi - lo, vec3(1e-3)), 0.0, 1.0) * float(HERO_LIGHT_N - 1);
+}
+
+// eye-relative point of node c of the loaded cloud (heroLightCell inverted)
+vec3 heroLightPoint(vec3 c) {
+    vec3 lo = heroT(10).xyz, hi = heroT(11).xyz;
+    return lo + (hi - lo) * c / float(HERO_LIGHT_N - 1);
+}
+
+// envelope depths of group g at eye-relative p: the cache, trilinear (bilinear in the two nearest height layers, never across
+// a layer's edge), or computed here without one
+vec4 heroLit(vec3 p, int g) {
+    if (HeroLightReady < 0.5) return heroLightDepths(p, g);
+    vec3 c = heroLightCell(p);
+    float layer = min(floor(c.y), float(HERO_LIGHT_N - 2));
+    vec2 size = vec2(textureSize(HeroLight, 0));
+    vec2 block = vec2(float((gHK % HERO_PER_ROW) * HERO_LIGHT_N * HERO_LIGHT_N),
+            float(((gHK / HERO_PER_ROW) * HERO_LIGHT_GROUPS + g) * HERO_LIGHT_N));
+    vec2 uv = (block + vec2(layer * float(HERO_LIGHT_N) + c.x + 0.5, c.z + 0.5)) / size;
+    return mix(texture(HeroLight, uv), texture(HeroLight, uv + vec2(float(HERO_LIGHT_N) / size.x, 0.0)), c.y - layer);
+}
+
 // hero sample at eye-relative p: extinction with billows (w) and light per path unit (rgb), as smokeStep returns
 vec4 heroStep(vec3 p, float cone) {
     float seed = heroT(6).w * 17.0;
@@ -352,36 +448,25 @@ vec4 heroStep(vec3 p, float cone) {
     float capSoot = sig.x * sootShare, stemSoot = sig.y * heroT(12).y, soot = capSoot + stemSoot;
     vec3 w = (soot * vec3(SMOKE_SOOT_W) + (sig.x - capSoot) * heroT(7).rgb + (sig.y - stemSoot + sg) * heroT(8).rgb + sig.z * heroT(9).rgb) / st;
     float g = (soot * SMOKE_SOOT_G + (st - soot) * SMOKE_DUST_G) / st;
-    // depths toward lights: own billow at the point (self-shadow over a tenth of the cap) and the noise-free envelope beyond
-    // own billows toward the light: two cap samples with their domes (a sunlit dome top is lit, the fold behind it is not);
-    // the envelope beyond them without noise
-    float size = heroT(0).w;
-    if (gMatter) size = heroT(9).y;
-    float R = max(size, 1.0), h1 = 0.05 * R, h2 = 0.15 * R, h3 = 0.3 * R;
+    // depths toward lights: own billow at the point (self-shadow over a tenth of the cap), the billows' own shadow toward the
+    // sun and the sky from two cap samples with their domes (a sunlit dome top is lit, the fold behind it is not; a cloud too
+    // small on screen for them takes its own billow over both), the noise-free envelope beyond them from the light cache
+    float R = heroLightR(), h1 = 0.05 * R, h2 = 0.15 * R;
     float own = (sig.y + sig.z + sg) * h1;
-    float up;
-    // the billows' own shadow from two samples with their domes (h1, h2), the envelope beyond without noise (the third
-    // billow sample at h3 cost a third of the cap's light for a shade the envelope carries)
-    if (gHeroFine) up = own + heroCapAt(p + vec3(0.0, h1, 0.0), cone) * h1 + heroCapAt(p + vec3(0.0, h2, 0.0), cone) * (h2 - h1)
-            + heroSmoothSum(p + vec3(0.0, h3, 0.0)) * (h3 - h2) + heroSmoothSum(p + vec3(0.0, 0.6 * R, 0.0)) * 0.4 * R + heroSmoothSum(p + vec3(0.0, 1.2 * R, 0.0)) * R;
-    else up = own + sig.x * h2 + heroSmoothSum(p + vec3(0.0, h3, 0.0)) * (0.6 * R - h2) + heroSmoothSum(p + vec3(0.0, 1.2 * R, 0.0)) * R;
-    // sky from above: a high cap hides only its share of the dome, R² / (R² + H²) (est.: a disc seen from below), so the sky's
-    // depth takes the cap's depth through that share, not whole (a cap 50 m wide 200 m up hides ~6 % of the sky)
-    float capUp = heroCapAbove(p, vec3(0.0, 1.0, 0.0), 2.2 * R);
-    if (capUp > 0.0) {
-        float H = heroT(0).y - p.y, dome = R * R / (R * R + H * H);
-        up += -log(1.0 - dome + dome * exp(-min(capUp, 30.0)));
+    vec4 env = heroLit(p, 0);
+    float up = own + env.y, toSun = own + env.x;
+    if (gHeroFine) {
+        up += heroCapAt(p + vec3(0.0, h1, 0.0), cone) * h1 + heroCapAt(p + vec3(0.0, h2, 0.0), cone) * (h2 - h1);
+        if (PallSun.w > 0.0) toSun += heroCapAt(p + gSun * h1, cone) * h1 + heroCapAt(p + gSun * h2, cone) * (h2 - h1);
+    } else {
+        up += sig.x * h2;
+        toSun += sig.x * h2;
     }
-    float down = own + st * h1 + heroSmoothSum(p - vec3(0.0, 0.4 * R, 0.0)) * 0.6 * R + heroSmoothSum(p - vec3(0.0, 1.2 * R, 0.0)) * R;
+    float down = own + st * h1 + env.z;
     vec3 light = vec3(0.0);
+    vec4 lit = heroLit(p, 1);
     if (PallSun.w > 0.0) {
-        float toSun;
-        if (gHeroFine) toSun = own + heroCapAt(p + gSun * h1, cone) * h1 + heroCapAt(p + gSun * h2, cone) * (h2 - h1)
-                + heroSmoothSum(p + gSun * h3) * (h3 - h2) + heroSmoothSum(p + gSun * (0.6 * R)) * (0.5 * R)
-                + heroSmoothSum(p + gSun * (1.4 * R)) * (0.9 * R);
-        else toSun = own + sig.x * h2 + heroSmoothSum(p + gSun * h3) * (0.6 * R - h2) + heroSmoothSum(p + gSun * (1.4 * R)) * (0.9 * R);
-        toSun += heroCapAbove(p, gSun, 2.3 * R);
-        float away = st * h1 + heroSmoothSum(p - gSun * (0.5 * R)) * R;
+        float away = st * h1 + env.w;
         float cs = g * dot(-gDir, gSun);
         light += vec3(pallDiffuse(w.r, g, toSun, toSun + away, 0.0, 1.0, PallSunLight.r, 1.0, 0.0, 0.0, 0.0, cs),
                 pallDiffuse(w.g, g, toSun, toSun + away, 0.0, 1.0, PallSunLight.g, 1.0, 0.0, 0.0, 0.0, cs),
@@ -392,21 +477,8 @@ vec4 heroStep(vec3 p, float cone) {
     float cv = g * gMv;
     // sky light by the puffs' law (HeroSky: light on matter under open sky as on blocks there), not the pall's sky colour: with
     // it the hero drew blue in daylight (cap b* −17…−27 at 40–60 s, puffs −3…−14) and a black cut-out at dusk and night
-    // light from below: the sunlit ground under the point, shaded by the matter between that ground and the sun (three samples
-    // up the sun's ray to the cap's top), not by the column through the point: that put every point under a thick cap in the
-    // ground's full shadow, a flat black underside (street view: sRGB 16 over a quarter of the frame)
-    float groundTau = 0.0;
-    if (!gMatter && gSun.y > 0.05) {
-        float groundY = heroT(5).y, topY = heroT(0).y + heroT(1).x;
-        if (gMatter) {
-            groundY = heroT(10).y;
-            topY = heroT(11).y;
-        }
-        vec3 g0 = vec3(p.x, groundY, p.z);
-        float L = max(topY - groundY, 1.0) / gSun.y;
-        groundTau = (heroSmoothSum(g0 + gSun * (0.17 * L)) + heroSmoothSum(g0 + gSun * (0.5 * L)) + heroSmoothSum(g0 + gSun * (0.83 * L)))
-                * (L / 3.0);
-    }
+    // light from below: the sunlit ground under the point, shaded along the sun's ray from that ground (heroLightDepths)
+    float groundTau = lit.x;
     vec3 sky = HeroSky, bottom = land * exp(-min(groundTau, 30.0));
     vec3 vertical = vec3(pallDiffuse(w.r, g, up, up + down, PALL_LAND, 1.0, 0.0, 1.0, 0.0, sky.r, bottom.r, cv),
             pallDiffuse(w.g, g, up, up + down, PALL_LAND, 1.0, 0.0, 1.0, 0.0, sky.g, bottom.g, cv),
@@ -423,8 +495,10 @@ vec4 heroStep(vec3 p, float cone) {
         float d2 = max(dot(c, c), r * r), d = sqrt(d2), reach = HERO_BALL_REACH * r * HERO_BALL_REACH * r;
         vec3 l = SmokeBallLight[i].rgb * (r * r / d2) * (1.0 - smoothstep(0.25 * reach, reach, d2));
         l = l / (1.0 + dot(l, vec3(0.2126, 0.7152, 0.0722)) / HERO_FIRE_CAP);
-        float gapLen = max(d - r, 0.0);
-        float through = (heroSmoothSum(p + 0.25 * c) + heroSmoothSum(p + 0.65 * c)) * 0.5 * gapLen;
+        float through = lit.y;
+        if (i == 1) through = lit.z;
+        if (i == 2) through = lit.w;
+        if (i == 3) through = heroLit(p, 2).x;
         light += l * (0.25 * hg(g, dot(gDir, c / max(d, 1e-3))) * exp(-min(through, 30.0)));
     }
     return vec4(st * w * light, st);
@@ -495,19 +569,6 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
     vec4 head = texelFetch(Sampler7, ivec2(tileAt % 256, HERO_LIST_ROW + tileAt / 256), 0);
     int first = int(head.x + 0.5), count = int(head.y + 0.5);
     int used = 0, budget = HERO_BUDGET_PER * int(PallFrame.y + 0.5), most = clamp(int(PallFrame.y + 0.5) * HERO_STEPS / 48, HERO_STEPS_MIN, HERO_STEPS);
-    // clouds whose box this ray crosses (for the step share): the ray's own, not its tile's list, so a cloud entering or
-    // leaving a tile's list changes no other cloud's steps (counting the list stepped whole tiles at once: raid pops)
-    // (the first HERO_SHARE_SCAN entries: past them the share is at its floor)
-    int left = 0;
-    int scan = min(count, HERO_SHARE_SCAN);
-    for (int j = 0; j < scan; j++) {
-        int e = HERO_POOL * 4 + first + j;
-        int k = heroListEntry(Sampler7, e);
-        if (k < 0 || k >= n) continue;
-        ivec2 at = ivec2((k % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + k / HERO_PER_ROW);
-        vec2 sp = pallBox(dir, texelFetch(Sampler7, at + ivec2(10, 0), 0).xyz, texelFetch(Sampler7, at + ivec2(11, 0), 0).xyz);
-        left += int(min(sp.y, scene) > max(sp.x, 0.0));
-    }
     for (int j = 0; j < count; j++) {
         if (gHeroTr < 0.01) return;
         int e = HERO_POOL * 4 + first + j;
@@ -519,7 +580,6 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
         sp.x = max(sp.x, 0.0);
         sp.y = min(sp.y, scene);
         if (sp.y <= sp.x) continue;
-        if (j < scan) left -= 1;
         heroLoad(k);
         if (heroT(7).w <= 0.0) continue;
         // a matter row lights from its smooth envelope (its capsules are metres to tens across: billow self-shadow there
@@ -532,13 +592,17 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
             lo = 3;
             hi = max(most / 2, 3);
         }
-        int steps = clamp((budget - used) / (max(left, 0) + 1), lo, hi);
+        // each crossing takes half of what is left of the pixel's budget, within its bounds: the nearest cloud most, a lone
+        // cloud all its steps, and only the ray's own crossings in front decide (counting the tile's list stepped whole tiles
+        // when a cloud entered or left it: raid pops)
+        int steps = clamp((budget - used) / 2, lo, hi);
         bool strat = gMatter;
-        // past three budgets every further crossing takes two stratified samples (a peak tile lists ~230: their matter
-        // whole at a bounded cost, 3 budgets + 2 a crossing)
-        if (used >= 3 * budget) {
-            steps = 2;
+        // past the budget every further crossing takes HERO_CROWD_STEPS stratified samples lit from the cache alone (a peak
+        // tile lists ~230: their matter whole at a bounded cost)
+        if (used >= budget) {
+            steps = HERO_CROWD_STEPS;
             strat = true;
+            gHeroFine = false;
         }
         vec4 l = heroMarch(k, dir, sp.x, sp.y, jitter, steps, strat, used);
         if (l.a >= 0.9999) continue;

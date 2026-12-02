@@ -165,7 +165,7 @@ uniform mat4 SmokeBallLight;
 #endif
 
 out vec4 fragColor;
-#ifdef PALL_HERO
+#if defined(PALL_HERO) && !defined(PALL_HERO_LIGHT)
 // the conventional volumes alone on this ray (hero.glsl: their light with the air in front of each, linear, and their
 // transmittance), beside the whole ray in fragColor: the composite splits each matter at a surface by its own share
 out vec4 heroColor;
@@ -1690,7 +1690,7 @@ vec4 whirlCell(vec3 q, float t, vec3 flame) {
 
 #if !defined(PALL_FROXEL) && !defined(PALL_FROXEL_SUM)
 #ifndef PALL_MUSH_TAUS
-#ifndef PALL_FOOT_CACHE
+#if !defined(PALL_FOOT_CACHE) && !defined(PALL_HERO_LIGHT)
 void main() {
     // ray-frame pixel of this target pixel: one per n × n block, the block's pixel taken this frame
     vec2 low = floor(gl_FragCoord.xy) * PallInterleave.x + PallInterleave.yz + 0.5;
@@ -1976,6 +1976,24 @@ void main() {
 #endif
 }
 
+#elif defined(PALL_HERO_LIGHT)
+// The volumes' light cache (hero.glsl heroLit): rows are (cloud row, group, z node), columns (cloud, height layer, x node); each
+// texel one node's envelope depths of its group, once a frame for every ray sample to read
+void main() {
+    ivec2 at = ivec2(gl_FragCoord.xy);
+    int k = (at.y / (HERO_LIGHT_GROUPS * HERO_LIGHT_N)) * HERO_PER_ROW + at.x / (HERO_LIGHT_N * HERO_LIGHT_N);
+    int g = (at.y / HERO_LIGHT_N) % HERO_LIGHT_GROUPS;
+    if (k >= int(PallHeroes + 0.5)) {
+        fragColor = vec4(0.0);
+        return;
+    }
+    heroLoad(k);
+    vec3 c = vec3(float(at.x % HERO_LIGHT_N), float((at.x / HERO_LIGHT_N) % HERO_LIGHT_N), float(at.y % HERO_LIGHT_N));
+    vec3 p = heroLightPoint(c);
+    pallLighting(p / max(length(p), 1e-3));
+    // half-float target: depths beyond 6·10⁴ pass no light anyway
+    fragColor = min(heroLightDepths(p, g), vec4(6.0e4));
+}
 #else
 // One table per frame, not one lighting calculation per ray step. The integration reads it only in carried dust.
 void main() {

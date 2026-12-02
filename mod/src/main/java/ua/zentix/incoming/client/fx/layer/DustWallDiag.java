@@ -53,6 +53,8 @@ public final class DustWallDiag {
      * storm frame, 4 smoke steps, 8 pall steps; 0 as shipped.
      */
     public static volatile int rays;
+    /** False: the volume rays compute their light depths at every sample, as without the light cache (a cost split). */
+    public static volatile boolean heroCache = true;
     /** False: the pall rays ignore the depth where the dust lets DUST_SEEN_T through (fx_pall.glsl PALL_DUST_SEEN). */
     public static volatile boolean dustSeen = true;
     /** Above 0: the pall rays take this many steps instead of the rung's (a cost split of a lower floor); 0 as shipped. */

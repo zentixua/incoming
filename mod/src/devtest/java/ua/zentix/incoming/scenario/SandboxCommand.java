@@ -191,7 +191,7 @@ record SandboxCommand(Verb verb, List<String> args) {
                 need(0, water() ? 5 : 4);
                 if (args.size() > 3 && !(args.size() == 4 && water())) weaponAt(3);
                 if (water() && number(1, 120) > POND / 2.0) throw new IllegalArgumentException("into the pond — radius up to " + POND / 2 + " m");
-                if (number(0, 16) < 1 || number(0, 16) > 40) throw new IllegalArgumentException("explosions 1–40");
+                if (number(0, 16) < 1 || number(0, 16) > 150) throw new IllegalArgumentException("explosions 1–150");
                 if (number(1, 120) < 10 || number(1, 120) > 400) throw new IllegalArgumentException("radius 10–400 m");
                 if (number(2, 3) < 0 || number(2, 3) > 30) throw new IllegalArgumentException("between explosions 0–30 s");
             }

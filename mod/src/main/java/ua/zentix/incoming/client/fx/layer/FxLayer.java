@@ -165,6 +165,12 @@ public final class FxLayer {
             Incoming.LOG.error("Mushroom depth grid shader failed to load: mushroom ray steps compute their depths themselves", ex);
         }
         try {
+            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_hero_light"), DefaultVertexFormat.POSITION), s -> PallPass.heroLight = s);
+        } catch (IOException ex) {
+            PallPass.heroLight = null;
+            Incoming.LOG.error("Volume light cache shader failed to load: the volume rays compute their light depths themselves", ex);
+        }
+        try {
             e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_mush_shadow"), DefaultVertexFormat.POSITION), s -> PallPass.shadow = s);
         } catch (IOException ex) {
             PallPass.shadow = null;
