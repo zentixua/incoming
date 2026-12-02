@@ -4,6 +4,7 @@ import net.minecraft.client.renderer.LightTexture;
 import org.joml.Vector3f;
 import ua.zentix.incoming.client.fx.layer.FxAtlas;
 import ua.zentix.incoming.client.fx.layer.FxQuads;
+import ua.zentix.incoming.client.fx.layer.RibbonNoise;
 import ua.zentix.incoming.client.fx.layer.SourceProbes;
 import ua.zentix.incoming.client.render.FarDraw;
 import ua.zentix.incoming.client.render.FarModels;
@@ -85,8 +86,6 @@ public final class FarSprites implements SmokePuffs.Out {
     static final double EYE_DEPTH = 0.1;
     /** A halo in the air ({@link #glow}) — not nearer than this many blocks along the view axis. */
     static final double AIR_NEAR = 1.5;
-    /** Half-width of a ribbon for half the trail: the middle of {@code far/glow} across covers 0.365 of the width. */
-    public static final double RIBBON = 2.74;
     /**
      * Softness of the edge at terrain: a puff — {@link FxQuads#SOFT} of the half-size, a body — a quarter of the
      * radius.
@@ -496,47 +495,154 @@ public final class FarSprites implements SmokePuffs.Out {
     }
 
     /**
-     * A segment of a trail as a ribbon facing the camera: from (ax..) to (bx..), half-widths (already with {@link
-     * #RIBBON}), opacity and
-     * the world light of the ends (packed, for the light map), its own colour. Across the ribbon — a perpendicular to
-     * the segment and to the view
-     * ray (any point on it gives the same); joint on input — across at end a, common with the previous segment of the
-     * same ribbon
-     * (NaN in [0] — none: by this segment), on output — across at end b.
-     * <p>
-     * Looking along the segment, the smoke tube is seen end-on: on screen it is shorter than its width, and the ribbon
-     * degenerates —
-     * the perpendicular to a segment and a ray almost parallel is random; neighbouring segments lie in a fan of bands
-     * with a straight edge
-     * (near the nozzle they are also lit by the torch). But the cross-section of the tube is seen — a disc of its
-     * width, while the thickness along the view is the segment's length
-     * against its width. Shorter than the width on screen, the segment is drawn as a disc (the halo of the same trail)
-     * of that thickness; longer —
-     * as a ribbon; between, smoothly ({@link #endOn}).
-     *
-     * @return the segment is written as a ribbon (joint — new)
+     * One end of a ribbon piece ({@link #ribbon}), camera-relative: the trail's tube there and how its strip looks. Callers fill it
+     * through {@link Ribbons#end}.
      */
-    public boolean ribbon(double ax, double ay, double az, double halfA, float alphaA, int lightA, double bx, double by, double bz, double halfB,
-                          float alphaB, int lightB, float r, float g, float b, float[] joint) {
+    public static final class End {
+        public double x, y, z;
+        /** Drawn cross-section σ, m, and centre optical depth across (the pixel floor in, {@link Ribbons#end}). */
+        public double sigma, tau;
+        /** Share of the strip that reaches the eye (the air's haze), the matter's colour per opacity (sRGB), packed world light. */
+        public float share, r, g, b;
+        public int light;
+        /** Place along the trail's matter, m; its age, ticks; how far it is torn, 0…1; its law width, m (noise scale). */
+        public double along, ticks, sparse, width;
+
+        /** Opacity at the strip's centre as the eye gets it. */
+        float alpha() {
+            return (float) (share * (1 - Math.exp(-tau)));
+        }
+
+        /** Half-width of the strip's quad, m: where its depth falls to {@link RibbonNoise#EDGE_TAU} (the code the shader decodes). */
+        double half() {
+            return sigma * RibbonNoise.edge(RibbonNoise.tau(RibbonNoise.code(tau)));
+        }
+
+        public End copy(End o) {
+            x = o.x; y = o.y; z = o.z; sigma = o.sigma; tau = o.tau; share = o.share; r = o.r; g = o.g; b = o.b; light = o.light;
+            along = o.along; ticks = o.ticks; sparse = o.sparse; width = o.width;
+            return this;
+        }
+    }
+
+    /** Half-width of a Gaussian tube at half its peak depth, σ: √(2 ln 2). */
+    static final double HALF_DEPTH = Math.sqrt(2 * Math.log(2));
+
+    /** Ribbon ends from a trail's law ({@link End}): one rule for projectile trails and the strips of smoke sources. */
+    public static final class Ribbons {
+        private Ribbons() {}
+
+        /**
+         * End at (x, y, z) from the eye d away of a Gaussian tube of cross-section σ, m, and extinction e per metre of axis (the law's
+         * matter: centre depth across τ₀ = e/(√(2π)σ)); colour per opacity (r, g, b) on screen (sRGB, {@link #colour}), share of it
+         * the air passes to the eye, world light, place along the matter, m, its age, ticks; pixel angle pixel, rad. A tube
+         * narrower than {@link Sight#MIN_PIXELS} on screen is drawn that wide with its depth lowered by as much: the same matter
+         * across, as for every subpixel body ({@link Sight}). Break-up is the law's ({@code TrailModel.torn} of τ₀).
+         */
+        public static End end(End out, double x, double y, double z, double sigma, double e, float r, float g, float b, double share, int light,
+                              double along, double ticks, double pixel) {
+            double d = Math.sqrt(x * x + y * y + z * z), tau = sigma > 0 ? e / (Math.sqrt(2 * Math.PI) * sigma) : 0;
+            double floor = Sight.MIN_PIXELS * pixel * d / (2 * HALF_DEPTH), drawn = Math.max(sigma, floor);
+            out.x = x;
+            out.y = y;
+            out.z = z;
+            out.sigma = drawn;
+            out.tau = drawn > 0 ? tau * sigma / drawn : 0;
+            out.share = (float) share;
+            out.r = r;
+            out.g = g;
+            out.b = b;
+            out.light = light;
+            out.along = along;
+            out.ticks = ticks;
+            out.sparse = ua.zentix.incoming.client.fx.plume.TrailModel.torn(tau);
+            out.width = 2 * HALF_DEPTH * sigma;
+            return out;
+        }
+
+        /** Screen colour of a grey matter of albedo ω and depth tau across ({@code Smoke.perOpacity}, to sRGB). */
+        public static float colour(double albedo, double tau) {
+            return (float) Math.pow(ua.zentix.incoming.client.fx.plume.Smoke.perOpacity(albedo, tau), 1 / 2.2);
+        }
+
+        /** Numbers one end takes in a flat record ({@link #write}, {@link #read}). */
+        public static final int FIELDS = 14;
+
+        static void write(End e, double[] c, int o) {
+            c[o] = e.x;
+            c[o + 1] = e.y;
+            c[o + 2] = e.z;
+            c[o + 3] = e.sigma;
+            c[o + 4] = e.tau;
+            c[o + 5] = e.share;
+            c[o + 6] = e.r;
+            c[o + 7] = e.g;
+            c[o + 8] = e.b;
+            c[o + 9] = e.light;
+            c[o + 10] = e.along;
+            c[o + 11] = e.ticks;
+            c[o + 12] = e.sparse;
+            c[o + 13] = e.width;
+        }
+
+        /** End from a flat record, moved by (ox, oy, oz) (a plan replayed at another eye) and its share scaled by keep. */
+        static End read(End e, double[] c, int o, double ox, double oy, double oz, double keep) {
+            e.x = c[o] + ox;
+            e.y = c[o + 1] + oy;
+            e.z = c[o + 2] + oz;
+            e.sigma = c[o + 3];
+            e.tau = c[o + 4];
+            e.share = (float) (c[o + 5] * keep);
+            e.r = (float) c[o + 6];
+            e.g = (float) c[o + 7];
+            e.b = (float) c[o + 8];
+            e.light = (int) c[o + 9];
+            e.along = c[o + 10];
+            e.ticks = c[o + 11];
+            e.sparse = c[o + 12];
+            e.width = c[o + 13];
+            return e;
+        }
+    }
+
+    /**
+     * A piece of a trail as a strip facing the camera from end a to end b ({@link End}): across it the law's Gaussian tube seen
+     * across, with the matter's noise ({@link RibbonNoise}, seed 0…255 of the trail). Across: a perpendicular to the piece and
+     * to the view ray; joint on input — across at end a, shared with the previous piece of the same trail (NaN in [0] — none),
+     * on output — across at end b.
+     * <p>
+     * Looking along the piece, the tube is seen end-on: on screen it is shorter than its width, and a strip would degenerate
+     * (the perpendicular to a piece and a ray almost parallel is arbitrary; neighbouring pieces lie in a fan of bands with a
+     * straight edge). Its cross-section is seen instead: a disc of its width, the piece's length as its thickness along the view.
+     * Shorter than the width on screen, the piece is that disc; longer, a strip; between, smoothly ({@link #endOn}). The matter
+     * of a tube around the eye is the frame's veil, ray by ray ({@code SmokePuffs.Draw.holdRibbon}), not the strip
+     * ({@link RibbonShape#inside}).
+     *
+     * @return the piece is written as a strip (joint — new)
+     */
+    public boolean ribbon(End a, End b, int seed, float[] joint) {
         RibbonShape q = SHAPE;
         FxQuads.Part was = out.part(FxQuads.Part.RIBBONS);
-        if (!q.set(far, fx, fy, fz, ax, ay, az, halfA, alphaA, bx, by, bz, halfB, alphaB, joint)) {
+        if (!q.set(far, fx, fy, fz, a, b, joint)) {
             if (q.cap) joint[0] = Float.NaN;
-            emitVeilAndCap(q, r, g, b, lightA);
+            emitCap(q, a);
             out.part(was);
             return false;
         }
-        emitVeilAndCap(q, r, g, b, lightA);
-        float aa = Math.min(1, q.alphaA), ab = Math.min(1, q.alphaB), cr = Math.min(1, r), cg = Math.min(1, g), cb = Math.min(1, b);
-        float soft = (float) Math.max(halfA, halfB), ua = (float) q.ka, ub = (float) q.kb;
-        FxAtlas.Sprite s = FxAtlas.glow();
-        float v = s.vMid();
-        out.glowShape(true);
+        emitCap(q, a);
+        float soft = (float) Math.max(q.ha / q.ka, q.hb / q.kb), ka = (float) q.ka, kb = (float) q.kb;
+        float sa = Math.min(1, q.keepA), sb = Math.min(1, q.keepB);
         out.quad((float) Math.max(q.da, q.db));
-        out.vertex(q.x0 - q.px * q.ha, q.y0 - q.py * q.ha, q.z0 - q.pz * q.ha, s.u0(), v, cr * aa, cg * aa, cb * aa, aa, soft, ua, lightA, 0);
-        out.vertex(q.x0 + q.px * q.ha, q.y0 + q.py * q.ha, q.z0 + q.pz * q.ha, s.u1(), v, cr * aa, cg * aa, cb * aa, aa, soft, ua, lightA, 0);
-        out.vertex(q.x1 + q.nx * q.hb, q.y1 + q.ny * q.hb, q.z1 + q.nz * q.hb, s.u1(), v, cr * ab, cg * ab, cb * ab, ab, soft, ub, lightB, 0);
-        out.vertex(q.x1 - q.nx * q.hb, q.y1 - q.ny * q.hb, q.z1 - q.nz * q.hb, s.u0(), v, cr * ab, cg * ab, cb * ab, ab, soft, ub, lightB, 0);
+        out.ribbon(q.tauA, (float) RibbonNoise.scale(a.width), (float) a.sparse, a.ticks, seed);
+        out.vertex(q.x0 - q.px * q.ha, q.y0 - q.py * q.ha, q.z0 - q.pz * q.ha, -1, (float) a.along, Math.min(1, a.r) * sa, Math.min(1, a.g) * sa,
+                Math.min(1, a.b) * sa, sa, soft, ka, a.light, 0);
+        out.vertex(q.x0 + q.px * q.ha, q.y0 + q.py * q.ha, q.z0 + q.pz * q.ha, 1, (float) a.along, Math.min(1, a.r) * sa, Math.min(1, a.g) * sa,
+                Math.min(1, a.b) * sa, sa, soft, ka, a.light, 0);
+        out.ribbon(q.tauB, (float) RibbonNoise.scale(b.width), (float) b.sparse, b.ticks, seed);
+        out.vertex(q.x1 + q.nx * q.hb, q.y1 + q.ny * q.hb, q.z1 + q.nz * q.hb, 1, (float) b.along, Math.min(1, b.r) * sb, Math.min(1, b.g) * sb,
+                Math.min(1, b.b) * sb, sb, soft, kb, b.light, 0);
+        out.vertex(q.x1 - q.nx * q.hb, q.y1 - q.ny * q.hb, q.z1 - q.nz * q.hb, -1, (float) b.along, Math.min(1, b.r) * sb, Math.min(1, b.g) * sb,
+                Math.min(1, b.b) * sb, sb, soft, kb, b.light, 0);
         out.glowShape(false);
         out.part(was);
         counts[3]++;
@@ -548,55 +654,52 @@ public final class FarSprites implements SmokePuffs.Out {
 
     private static final RibbonShape SHAPE = new RibbonShape();
 
-    /** The "eye in the tube" veil and the tube's end as a disc ({@link RibbonShape}), if any. */
-    private void emitVeilAndCap(RibbonShape q, float r, float g, float b, int lightA) {
-        if (q.veil > 0.004f) veil(fx * VEIL_AT, fy * VEIL_AT, fz * VEIL_AT, VEIL_AT * 4, Math.min(1, r), Math.min(1, g), Math.min(1, b), q.veil, lightA);
+    /** The tube's end as a disc ({@link RibbonShape}), if any, in end a's colour and light. */
+    private void emitCap(RibbonShape q, End a) {
+        float r = Math.min(1, a.r), g = Math.min(1, a.g), b = Math.min(1, a.b);
         if (q.capAlpha > 0) {
             float k = q.capAlpha;
             out.glowShape(true);
             // softness of the edge at the world — in real blocks, as for all squares (halfW — in those moved nearer)
-            out.billboard(q.mx, q.my, q.mz, (float) (0.5 * (q.da + q.db)), (float) (q.halfW * GLOW), 0, FxAtlas.glow(), Math.min(1, r) * k,
-                    Math.min(1, g) * k, Math.min(1, b) * k, k, (float) q.softCap, (float) (0.5 * (q.ka + q.kb)), lightA, 0);
+            out.billboard(q.mx, q.my, q.mz, (float) (0.5 * (q.da + q.db)), (float) (q.halfW * GLOW), 0, FxAtlas.glow(), r * k, g * k, b * k, k,
+                    (float) q.softCap, (float) (0.5 * (q.ka + q.kb)), a.light, 0);
             out.glowShape(false);
             counts[3]++;
         }
     }
 
     /**
-     * What the ribbon segment ({@link #ribbon}) will draw — one geometry for drawing, the frame's plan ({@code
-     * SmokePuffs}: filling the ribbon
-     * is within the budget) and checks: ends (moved nearer, {@link FarDraw#fold}), cross-sections at the ends,
-     * half-widths,
-     * the "eye in the tube" veil and the disc of the end with their opacity, the strip's opacities; {@link #set} —
-     * whether the strip will be laid.
+     * What a ribbon piece ({@link #ribbon}) draws — one geometry for drawing and checks: ends (moved nearer,
+     * {@link FarDraw#fold}), cross-sections at the ends, quad half-widths, the end disc's opacity, the share of the piece's matter
+     * around the eye ({@link #inside}, the frame's veil draws it), the share of the strip each end keeps; {@link #set} — whether the
+     * strip is laid.
      */
     static final class RibbonShape {
-        float x0, y0, z0, x1, y1, z1, mx, my, mz, px, py, pz, nx, ny, nz, ha, hb, alphaA, alphaB, veil, capAlpha;
-        double da, db, ka, kb, halfW, softCap;
-        /** The segment entirely end-on (a disc without a strip): no cross-section at b. */
+        float x0, y0, z0, x1, y1, z1, mx, my, mz, px, py, pz, nx, ny, nz, ha, hb, keepA, keepB, inside, capAlpha;
+        double da, db, ka, kb, halfW, softCap, tauA, tauB;
+        /** The piece entirely end-on (a disc without a strip): no cross-section at b. */
         boolean cap;
 
-        /**
-         * Geometry of the segment from (ax..) to (bx..) when looking at (fx, fy, fz) with the move far; joint — across
-         * at a (does not change).
-         */
-        boolean set(double far, float fx, float fy, float fz, double ax, double ay, double az, double halfA, float alphaA, double bx, double by,
-                    double bz, double halfB, float alphaB, float[] joint) {
-            veil = capAlpha = 0;
+        /** Geometry of the piece a–b when looking at (fx, fy, fz) with the move far; joint — across at a (does not change). */
+        boolean set(double far, float fx, float fy, float fz, End a, End b, float[] joint) {
+            inside = capAlpha = 0;
             cap = false;
-            this.alphaA = alphaA;
-            this.alphaB = alphaB;
+            keepA = a.share;
+            keepB = b.share;
+            tauA = RibbonNoise.tau(RibbonNoise.code(a.tau));
+            tauB = RibbonNoise.tau(RibbonNoise.code(b.tau));
+            float alphaA = a.alpha(), alphaB = b.alpha();
             if (alphaA < 0.002f && alphaB < 0.002f) return false;
-            da = Math.sqrt(ax * ax + ay * ay + az * az);
-            db = Math.sqrt(bx * bx + by * by + bz * bz);
+            da = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z);
+            db = Math.sqrt(b.x * b.x + b.y * b.y + b.z * b.z);
             ka = FarDraw.fold(da, far);
             kb = FarDraw.fold(db, far);
-            x0 = (float) (ax * ka);
-            y0 = (float) (ay * ka);
-            z0 = (float) (az * ka);
-            x1 = (float) (bx * kb);
-            y1 = (float) (by * kb);
-            z1 = (float) (bz * kb);
+            x0 = (float) (a.x * ka);
+            y0 = (float) (a.y * ka);
+            z0 = (float) (a.z * ka);
+            x1 = (float) (b.x * kb);
+            y1 = (float) (b.y * kb);
+            z1 = (float) (b.z * kb);
             float tx = x1 - x0, ty = y1 - y0, tz = z1 - z0;
             mx = (x0 + x1) * 0.5f;
             my = (y0 + y1) * 0.5f;
@@ -605,46 +708,40 @@ public final class FarSprites implements SmokePuffs.Out {
             ny = tz * mx - tx * mz;
             nz = tx * my - ty * mx;
             float len = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
-            // length of the segment on screen (across the ray to its midpoint) against its width: end-on — a disc
+            // length of the piece on screen (across the ray to its midpoint) against its width: end-on — a disc
             double seg = Math.sqrt(tx * tx + ty * ty + tz * tz), across = len / Math.max(Math.sqrt(mx * mx + my * my + mz * mz), 1e-9);
-            // the eye in the tube itself (nearer than the half-width to the segment's axis, from the half-width —
-            // smoothly): the ribbon is a plane through the eye; its
-            // substance around the eye — as a veil: thickness along the view — the path in the tube (the segment's
-            // length or its width times the sine of the angle to it)
-            // in widths
-            double hw = 0.5 * (halfA * ka + halfB * kb) / RIBBON, gap = distance(x0, y0, z0, tx, ty, tz);
-            double inside = 1 - smoothstep(0.5 * hw, hw, gap);
-            if (inside > 0) {
-                double sin = Math.sqrt(Math.max(0, 1 - sq((tx * fx + ty * fy + tz * fz) / Math.max(seg, 1e-9))));
-                double path = Math.min(seg, 2 * hw / Math.max(sin, 0.1));
-                double a = 0.5 * (Math.min(1, this.alphaA) + Math.min(1, this.alphaB));
-                // thickness — the path of this segment in widths, without the floor: for neighbouring segments the
-                // paths add up to the true view path
-                veil = (float) (inside * (1 - Math.pow(1 - Math.min(a, 0.999), path / (2 * Math.max(hw, 1e-6)))));
-                this.alphaA *= (float) (1 - inside);
-                this.alphaB *= (float) (1 - inside);
-                if (this.alphaA < 0.002f && this.alphaB < 0.002f) return false;
+            // the tube's half-width at half its depth, in the moved-nearer frame
+            double hw = HALF_DEPTH * 0.5 * (a.sigma * ka + b.sigma * kb), gap = distance(x0, y0, z0, tx, ty, tz);
+            // the eye in the tube (within the strip's visible half-width of the piece's axis, smoothly from it): rays from the eye
+            // cross the tube at every slant and a strip through its axis cannot stand for them, so this share of its matter is the
+            // frame's veil instead, ray by ray through it (as the puffs of a cloud around the eye)
+            double reach = 0.5 * (a.half() * ka + b.half() * kb), in = 1 - smoothstep(0.5 * reach, reach, gap);
+            if (in > 0) {
+                inside = (float) in;
+                keepA *= 1 - inside;
+                keepB *= 1 - inside;
+                alphaA *= 1 - inside;
+                alphaB *= 1 - inside;
+                if (alphaA < 0.002f && alphaB < 0.002f) return false;
             }
-            // end-on — only when the segment and the ray are almost parallel (sin up to 0.35, toward 0.5 — smoothly to
-            // the ribbon): sideways a short segment
-            // of a wide old trail is a ribbon, otherwise the discs of neighbouring segments would lie over each other
-            // and thicken the trail
+            // end-on — only when the piece and the ray are almost parallel (sine up to 0.35, toward 0.5 smoothly to the strip):
+            // from the side a short piece of a wide old trail is a strip, or the discs of neighbouring pieces would lie over each
+            // other and thicken the trail
             double tilt = Math.max(0, Math.min(1, (across / Math.max(seg, 1e-9) - 0.35) / 0.15));
-            double side = Math.max(endOn(across, 0.5 * (halfA * ka + halfB * kb) / RIBBON), tilt * tilt * (3 - 2 * tilt));
+            double side = Math.max(endOn(across, hw), tilt * tilt * (3 - 2 * tilt));
             if (side < 1) {
-                // end of the tube: a disc of its width, thickness along the view — the segment's length in widths (the
-                // ribbon's opacity — across)
-                halfW = 0.5 * (halfA * ka + halfB * kb) / RIBBON;
-                softCap = 0.5 * (halfA + halfB) / RIBBON;
-                double a = 0.5 * (Math.min(1, this.alphaA) + Math.min(1, this.alphaB));
-                double along = 1 - Math.pow(1 - Math.min(a, 0.999), seg / (2 * Math.max(halfW, 1e-6)));
+                // the tube's end: a disc of its width, thickness along the view the piece's length in widths
+                halfW = hw;
+                softCap = HALF_DEPTH * 0.5 * (a.sigma + b.sigma);
+                double am = 0.5 * (Math.min(1, alphaA) + Math.min(1, alphaB));
+                double along = 1 - Math.pow(1 - Math.min(am, 0.999), seg / (2 * Math.max(halfW, 1e-6)));
                 capAlpha = (float) ((1 - side) * along);
                 if (side <= 0 || len < 1e-6f) {
                     cap = true;
                     return false;
                 }
-                this.alphaA *= (float) side;
-                this.alphaB *= (float) side;
+                keepA *= (float) side;
+                keepB *= (float) side;
             }
             if (len < 1e-6f) return false;
             nx /= len;
@@ -658,21 +755,23 @@ public final class FarSprites implements SmokePuffs.Out {
                 py = joint[1];
                 pz = joint[2];
             }
-            ha = (float) (halfA * ka);
-            hb = (float) (halfB * kb);
+            ha = (float) (a.half() * ka);
+            hb = (float) (b.half() * kb);
             return true;
         }
 
+        /** Most visible opacity this piece shows: the strip's centre, the end disc or the veil (the plan's rank). */
+        double shown(End a, End b) {
+            double strip = Math.max(keepA * (1 - Math.exp(-a.tau)), keepB * (1 - Math.exp(-b.tau)));
+            return Math.max(strip, capAlpha);
+        }
+
         /**
-         * How many screens the segment's squares fill in the view view: the "eye in the tube" veil (square at the eye),
-         * the disc of the end,
-         * the strip ({@code drawn} — {@link #set} returned true) — each by its own vertices on screen ({@code
-         * SmokePuffs.polygonFill}).
+         * How many screens the piece's quads fill in the view: the "eye in the tube" veil (a quad at the eye), the end disc, the
+         * strip ({@code drawn} — {@link #set} returned true) — each by its own vertices on screen ({@code SmokePuffs.polygonFill}).
          */
         double fill(FarView view, boolean drawn) {
             double f = 0;
-            org.joml.Vector3f fw = view.forward();
-            if (veil > 0.004f) f += SmokePuffs.cover(view, fw.x * VEIL_AT, fw.y * VEIL_AT, fw.z * VEIL_AT, VEIL_AT * 4, VEIL_AT * 4);
             if (capAlpha > 0) f += SmokePuffs.cover(view, mx, my, mz, halfW * GLOW, halfW * GLOW);
             if (drawn) {
                 double[] q = strip;

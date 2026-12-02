@@ -33,8 +33,8 @@ class LayerPartsTest {
         expect(EnumSet.of(FxQuads.Part.CLUBS), () -> sprites.puff6(0, 2, -40, 4, 3, FxAtlas.puff6(0, false), 0, 1, 0.5f, 0.5f, 0.5f, 0.8f));
         expect(EnumSet.of(FxQuads.Part.CLUBS), () -> sprites.puff6Flat(0, -3, -30, 6, 6, 2, 0, FxAtlas.puff6(1, false), 0, 1, 0.5f, 0.5f, 0.5f, 0.6f));
         expect(EnumSet.of(FxQuads.Part.VEIL), () -> sprites.veil(0, 0, -1, 4, 0.5f, 0.5f, 0.5f, 0.5f));
-        expect(EnumSet.of(FxQuads.Part.RIBBONS), () -> sprites.ribbon(-30, 5, -80, 1.5, 0.6f, LightTexture.FULL_BRIGHT, 30, 8, -90, 1.5, 0.6f,
-                LightTexture.FULL_BRIGHT, 0.7f, 0.7f, 0.7f, new float[]{Float.NaN, 0, 0}));
+        expect(EnumSet.of(FxQuads.Part.RIBBONS), () -> sprites.ribbon(ribbonEnd(view, -30, 5, -80), ribbonEnd(view, 30, 8, -90), 7,
+                new float[]{Float.NaN, 0, 0}));
         expect(EnumSet.of(FxQuads.Part.FIRE), () -> sprites.glowDisc(0, 0, -20, 0.3, 1, 0.6f, 0.2f, 0, 2));
         expect(EnumSet.of(FxQuads.Part.FIRE), () -> sprites.glowPlate(new Vector3f(0, 0, -15), new Vector3f(0.3f, 0, 0), new Vector3f(0, 0.3f, 0),
                 1, 0.6f, 0.2f, 15, 2));
@@ -56,6 +56,11 @@ class LayerPartsTest {
         for (int k = 0; k < 4; k++) quads.vertex(k % 2, k / 2, -1, 0, 0, 0, 0, 0, 0, 0, 1, LightTexture.FULL_BRIGHT, 0);
         assertEquals(FxQuads.Part.OTHER, quads.partOf(quads.size() - 1), "previous part restored after drawing");
         assertTrue(quads.size() > from + 1, "drawing wrote quads");
+    }
+
+    /** A trail's ribbon end at (x, y, z) from the eye: σ 1.5 m, centre depth across ~0.9. */
+    private static FarSprites.End ribbonEnd(FarView view, double x, double y, double z) {
+        return FarSprites.Ribbons.end(new FarSprites.End(), x, y, z, 1.5, 3.5, 0.7f, 0.7f, 0.7f, 1, LightTexture.FULL_BRIGHT, 0, 0, view.pixel());
     }
 
     private static FarView view() {

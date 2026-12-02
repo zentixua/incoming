@@ -25,13 +25,14 @@ class MatterRowsTest {
         };
     }
 
-    /** A bent plume: 20 tube pieces rising and bending downwind (x), σ growing with path. */
+    /** A bent plume: 20 segments rising and bending downwind (x), σ growing with path, soot 0.002 kg per metre. */
     static MatterRows.Capture plume(MatterRows.Capture c) {
         c.begin();
         for (int i = 0; i < 20; i++) {
             double s0 = i * 6, s1 = (i + 1) * 6;
             double ax = s0, ay = 20 * Math.sqrt(s0 / 6 + 1), bx = s1, by = 20 * Math.sqrt(s1 / 6 + 1);
-            c.tube(ax, ay, 0, 1 + 0.1 * s0, 1 + 0.1 * s0, 0.002, 0, bx, by, 0, 1 + 0.1 * s1, 1 + 0.1 * s1, 0.002, 0, W, W, W, 300, 1, 1);
+            double hx = 0.5 * (bx - ax), hy = 0.5 * (by - ay), len = 2 * Math.hypot(hx, hy), sigma = 1 + 0.05 * (s0 + s1);
+            c.segment(ax + hx, ay + hy, 0, hx, hy, 0, sigma, sigma, 0.002 * len, 0, 0, W, W, W, 300, 1);
         }
         return c;
     }

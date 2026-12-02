@@ -51,7 +51,6 @@ class LandingProbe {
                 double seconds = now + k / 60.0;
                 FarView view = SmokeFillTest.view(eye, new Vector3f((float) -eye.x, (float) (20 - eye.y) * 0.02f, (float) -eye.z));
                 PairCpuProbe.Nothing out = new PairCpuProbe.Nothing();
-                FarFlightView.budget();
                 long t0 = System.nanoTime();
                 ua.zentix.incoming.client.fx.smoke.PreparationAccess.draw(prep, new ArrayList<>(sources), seconds, eye.x, eye.y, eye.z, b -> true,
                         (s, at) -> SmokePuffs.sink(view, out, s, at), System::nanoTime);

@@ -7,8 +7,7 @@ import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
 
 /**
- * Sunlight on a puff through the rest of its cloud ({@link SmokePuffs#sunThrough}, {@link SmokePuffs#tubeThrough},
- * {@link SmokePuffs#sootSun}): the closed forms against the Gaussian integrated along the ray, a black cloud's sun
+ * Sunlight on a puff through the rest of its cloud ({@link SmokePuffs#sunThrough}, {@link SmokePuffs#sootSun}): the closed forms against the Gaussian integrated along the ray, a black cloud's sun
  * side lit and far side dark, white matter and lone clouds unchanged, nothing at night, the gain only on dark smoke.
  */
 class CloudSunTest {
@@ -50,22 +49,6 @@ class CloudSunTest {
     }
 
     @Test
-    void tubeClosedFormIsTheCylinderAlongTheRay() {
-        // a vertical tube, sun at 35°: a 2-D Gaussian across the axis
-        double sigma = 6, tau = 10;
-        double[][] points = {{0, 0, 0}, {5, 3, -2}, {-8, -4, 6}};
-        for (double[] o : points) {
-            double sum = 0, dt = 0.005;
-            for (double t = dt / 2; t < 200; t += dt) {
-                double x = o[0] + SUN.x() * t, z = o[2] + SUN.z() * t;
-                sum += tau / (Math.sqrt(2 * Math.PI) * sigma) * Math.exp(-0.5 * (x * x + z * z) / (sigma * sigma)) * dt;
-            }
-            double got = SmokePuffs.tubeThrough(o[0], o[1], o[2], 0, sigma, tau, 0, 1, 0, 1, SUN);
-            assertEquals(Math.exp(-sum), got, 1e-4 + 1e-3 * Math.exp(-sum), "point " + java.util.Arrays.toString(o));
-        }
-    }
-
-    @Test
     void blackCloudSunSideLitFarSideDark() {
         double sh = 15, sv = 15, ext = SmokeGrid.SOOT_K * 4.0;
         double tau = ext / (2 * Math.PI * sh * sv);
@@ -87,7 +70,6 @@ class CloudSunTest {
         double sootExt = SmokeGrid.SOOT_K * 2.0, tau = sootExt / (2 * Math.PI * 10 * 10), edge = SmokePuffs.edge(tau);
         assertTrue(SmokePuffs.sunThrough(0, 0, 0, edge * 10, edge * 10, 10, 10, sootExt, SOOT, SUN) > 0.9, "a lone clump keeps the sun");
         assertEquals(1, SmokePuffs.sunThrough(-20, -10, 0, 0, 0, 10, 10, 1e5, SOOT, FarView.NO_SUN), 0, "night: the moon's light is a lone puff's");
-        assertEquals(1, SmokePuffs.tubeThrough(-20, -10, 0, 0, 5, 50, 0, 1, 0, SOOT, FarView.NO_SUN), 0);
     }
 
     @Test

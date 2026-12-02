@@ -49,6 +49,7 @@ public final class MatterRows {
 
         void begin() {
             n = 0;
+            joint[0] = Float.NaN;
             heroPart = false;
             share = Math.clamp(source.heroShare(), 0, 1);
         }
@@ -95,14 +96,25 @@ public final class MatterRows {
             c[at + 7] = w; c[at + 8] += es; c[at + 9] += r; c[at + 10] += g; c[at + 11] += b;
         }
 
+        /** Ribbons of the frame this source's strips go to ({@link #strip}); null — none (unit tests capturing clumps only). */
+        FarView view;
+        SmokePuffs.Out out;
+        private final float[] joint = new float[3];
+        private final FarSprites.End a = new FarSprites.End(), b = new FarSprites.End();
+
+        /**
+         * A smoke trail's piece (debris smoke, a spent booster) is a trail, drawn as every trail is: a ribbon
+         * ({@code SmokePuffs.strip}), never a capsule of the volume (one mechanism per phenomenon).
+         */
         @Override
-        public void tube(double ax, double ay, double az, double sha, double sva, double sootA, double dustA, double bx, double by, double bz,
-                         double shb, double svb, double sootB, double dustB, float albedoR, float albedoG, float albedoB, double kelvin, double rise,
-                         double sigma0) {
-            double hx = 0.5 * (bx - ax), hy = 0.5 * (by - ay), hz = 0.5 * (bz - az), len = 2 * Math.sqrt(hx * hx + hy * hy + hz * hz);
-            if (sootA + sootB + dustA + dustB <= 0) return;
-            segment(ax + hx, ay + hy, az + hz, hx, hy, hz, 0.5 * (sha + shb), 0.5 * (sva + svb), 0.5 * (sootA + sootB) * len,
-                    0.5 * (dustA + dustB) * len, 0, albedoR, albedoG, albedoB, kelvin, rise);
+        public void strip(double ax, double ay, double az, double sha, double sva, double sootA, double dustA, double bx, double by, double bz,
+                          double shb, double svb, double sootB, double dustB, float albedoR, float albedoG, float albedoB, double kelvin, double rise,
+                          double alongA, double alongB, double ageA, double ageB) {
+            if (view == null) return;
+            double visA = source.visible(ay, 3 * Math.max(sha, sva)), visB = source.visible(by, 3 * Math.max(shb, svb));
+            if (!SmokePuffs.strip(view, out, ax, ay, az, Math.sqrt(sha * sva), sootA * visA, dustA * visA, bx, by, bz, Math.sqrt(shb * svb),
+                    sootB * visB, dustB * visB, albedoR, albedoG, albedoB, 1, alongA, alongB, ageA, ageB, SmokePuffs.noiseSeed(source.seed()), joint, a, b))
+                joint[0] = Float.NaN;
         }
 
         /** Projected size from eye e: extent over distance (row priority). */
@@ -138,8 +150,16 @@ public final class MatterRows {
         return ua.zentix.incoming.client.fx.smoke.SmokeFrame.volumeOn;
     }
 
-    /** The sink for source s this frame (the preparation replays its clumps into it). */
-    static SmokeGrid.Sink sink(SmokeGrid.Source s, long frame) {
+    /** The sink for source s this frame (the preparation replays its clumps into it); its strips go to the frame's ribbons. */
+    static SmokeGrid.Sink sink(SmokeGrid.Source s, long frame, FarView view, SmokePuffs.Out out) {
+        Capture c = sink(s, frame);
+        c.view = view;
+        c.out = out;
+        return c;
+    }
+
+    /** The sink for source s this frame, clumps only. */
+    static Capture sink(SmokeGrid.Source s, long frame) {
         if (frame != frameId) {
             frameId = frame;
             FRAME.clear();

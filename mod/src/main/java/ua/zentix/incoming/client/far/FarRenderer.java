@@ -60,8 +60,6 @@ public final class FarRenderer {
             SPRITES.counts(LAST_FRAME);
             return;
         }
-        // smoke-tube billow budget shared by projectile trails and fire plumes
-        FarFlightView.budget();
         // clouds (blast, launch, fire) use baked billows near and far
         SmokePuffs.collect(view, SPRITES);
         if (!FarBlasts.isEmpty() || !FarFlightView.isEmpty()) {

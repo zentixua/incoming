@@ -3,7 +3,6 @@ package ua.zentix.incoming.client.far;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
-import ua.zentix.incoming.client.fx.plume.TrailModel;
 import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
 
 import java.io.IOException;
@@ -13,10 +12,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Eye in the Smoke (complaint 24.10, final pass 3.7.0, scene sam-burst: the wind carries the SAM trail through the camera). The frame - squares
- *  of billows and a veil of a layer ({@link SmokePuffs}, the same piece of tube as the trace, {@link FarFlightView#line}) - should
- *  repeat the substance itself: passing a beam from the eye through a Gaussian tube. Previously, billows tubes melted as soon as the eye
- *  entered their edge (~3,7σ), and the substance went into one veil with a thickness in the middle of the screen: the entire frame is a smooth white pall, and above the
- *  tube, where the beam does not meet it, too.
+ *  of the trail's ribbon and its eye-in-the-tube veil ({@link SmokePuffs#ribbon}, the same pieces as the trail's, {@link FarSprites.RibbonShape}) -
+ *  should repeat the substance itself: passing a beam from the eye through a Gaussian tube. One veil of the whole tube's thickness in the middle
+ *  of the screen made the entire frame a smooth white pall, and above the tube, where the beam does not meet it, too.
  */
 class EyeInSmokeTest {
     /** SAM trace tube on ~9 s: σ 5 m, thickness across the middle 2,7 (opacity 0,93, {@code TrailModel.look}). */
@@ -31,12 +29,11 @@ class EyeInSmokeTest {
      * 0,1σ; two glances - straight at the axis and 40° above (the tube goes to the bottom of the frame, the top looks past it into the sky). Frame - 18
      * parts (6 × 3), transmission of the part - average over 64 rays.
      * <ul>
-     * <li>Eye in the tube (|d| ≤ σ: its billows have melted, the substance is a veil) - each part is no further than 0,15 from the substance (billows of
-     * tubes walk on ~0,3σ - detail, not error).</li>
+     * <li>Eye in the tube (|d| ≤ σ: its strip has faded, the substance is a veil) - each part is no further than 0,15 from the substance.</li>
      * <li>Where the substance is lighter at the top of the frame than at the bottom (tube in the lower part) than on 0,1, the frame is also lighter at the top - not
      *  less than half of this difference without 0,03: the veil with one square gave one thing everywhere (before - smooth white pall and above the
      *  tube).</li>
-     * <li>In a step, no part changes more than on 0,12: billows changes the veil without a jump.</li>
+     * <li>In a step, no part changes more than on 0,12: the strip changes into the veil without a jump.</li>
      * </ul>
      */
     @Test
@@ -107,24 +104,19 @@ class EyeInSmokeTest {
         SmokeFillTest.Screen screen = new SmokeFillTest.Screen(view);
         SmokePuffs.resetBudget();
         float[] joint = {Float.NaN, 0, 0};
-        long seed = 91;
         for (double z = -LEN; z < LEN; z += STEP) {
-            FarFlightView.Tube a = end(view, d, 0, z), b = end(view, d, 0, z + STEP);
-            int drawn = FarFlightView.line(view, screen, a, b, 0.9f, 0.9f, 0.9f, 0.9f, 0.9f, 0.9f, 1, 0.6, seed++, 1, joint);
-            if (drawn != FarFlightView.RIBBON) joint[0] = Float.NaN;
+            FarSprites.End a = end(view, d, 0, z), b = end(view, d, 0, z + STEP);
+            if (!SmokePuffs.ribbon(view, screen, a, b, 91, joint)) joint[0] = Float.NaN;
         }
         SmokePuffs.flush();
         SmokePuffs.resetBudget();
         return screen;
     }
 
-    /** The end of the tube at (dx, dy, dz) from the eye is like the mark ({@code FarFlightView.end}). */
-    private static FarFlightView.Tube end(FarView view, double dx, double dy, double dz) {
-        double tau = E / (Math.sqrt(2 * Math.PI) * SIGMA), d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        double width = TrailModel.width(tau, SIGMA);
-        double[] rib = new double[2];
-        FarFlightView.ribbon(width, d, view.pixel(), rib);
-        return new FarFlightView.Tube().set(dx, dy, dz, SIGMA, E, width, rib[0], (float) ((1 - Math.exp(-tau)) * rib[1] * view.air(d, dy)), 0);
+    /** The end of the tube at (dx, dy, dz) from the eye, as the trail's ({@code FarFlightView.end}, {@link FarSprites.Ribbons#end}). */
+    private static FarSprites.End end(FarView view, double dx, double dy, double dz) {
+        double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        return FarSprites.Ribbons.end(new FarSprites.End(), dx, dy, dz, SIGMA, E, 0.9f, 0.9f, 0.9f, view.air(d, dy), 0, dz + LEN, 0, view.pixel());
     }
 
     /**

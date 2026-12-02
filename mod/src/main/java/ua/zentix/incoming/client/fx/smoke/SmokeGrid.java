@@ -186,15 +186,16 @@ public final class SmokeGrid {
         }
 
         /**
-         * Smoke tube piece between ends a and b (world cross-section centers; fire plume, explosion-cloud stem): each end has
-         * horizontal and vertical σ, m, soot and dust per piece-axis meter (not downwind path), kg/m; dust albedo ω' by
-         * channel; matter-free piece is empty (retains piece number at sink); gas temperature, K; rise, m/s. A sink without tubes takes a segment with averaged ends; effects layer renders
-         * a tube like projectile trail ({@code FarFlightView.line}): σ and matter vary smoothly along axis; distant view uses
-         * ribbon. sigma0 is cross-section σ at source itself (clump frame follows σ growth from it).
+         * Smoke strip piece between ends a and b (world cross-section centres of a trail of smoke: burning debris, a spent booster,
+         * a fire plume with the volume off): each end has horizontal and vertical σ, m, soot and dust per piece-axis metre (not
+         * downwind path), kg/m; dust albedo ω' by channel; a matter-free piece is empty (retains its number at the sink); gas
+         * temperature, K; rise, m/s; each end's place along the trail's matter, m, and its age, s (the strip's noise moves with
+         * them). The effects layer draws it as a projectile's trail is drawn, a ribbon ({@code SmokePuffs.strip}); a sink without
+         * strips takes a segment with averaged ends.
          */
-        default void tube(double ax, double ay, double az, double sha, double sva, double sootA, double dustA, double bx, double by, double bz,
-                     double shb, double svb, double sootB, double dustB, float albedoR, float albedoG, float albedoB, double kelvin, double rise,
-                     double sigma0) {
+        default void strip(double ax, double ay, double az, double sha, double sva, double sootA, double dustA, double bx, double by, double bz,
+                           double shb, double svb, double sootB, double dustB, float albedoR, float albedoG, float albedoB, double kelvin, double rise,
+                           double alongA, double alongB, double ageA, double ageB) {
             double hx = 0.5 * (bx - ax), hy = 0.5 * (by - ay), hz = 0.5 * (bz - az), len = 2 * Math.sqrt(hx * hx + hy * hy + hz * hz);
             if (sootA + sootB + dustA + dustB <= 0) return;
             segment(ax + hx, ay + hy, az + hz, hx, hy, hz, 0.5 * (sha + shb), 0.5 * (sva + svb), 0.5 * (sootA + sootB) * len,

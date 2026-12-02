@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Review probes (Codex, round 1) for the cloud's shadow on its puffs ({@link SmokePuffs#sunThrough}): moonlight
- * unchanged, soot shades what lies under it, merged flat dust, a tube's light across its axis, world-border precision, and
+ * unchanged, soot shades what lies under it, merged flat dust, world-border precision, and
  * the planning worker's replay of the light shares.
  */
 class CloudLightingReviewProbe {
@@ -58,9 +58,7 @@ class CloudLightingReviewProbe {
         public void veil(SmokePuffs.Veil veil, int light) {}
 
         @Override
-        public boolean ribbon(double ax, double ay, double az, double halfA, float alphaA, int lightA, double bx,
-                              double by, double bz, double halfB, float alphaB, int lightB, float r, float g,
-                              float b, float[] joint) {
+        public boolean ribbon(FarSprites.End a, FarSprites.End b, int seed, float[] joint) {
             return true;
         }
     }
@@ -77,18 +75,6 @@ class CloudLightingReviewProbe {
         var puffs = frame(FarView.NO_SUN, SmokeRaidTest.blob(0, 0, Z, 2, 2, 100, 1));
         assertFalse(puffs.isEmpty());
         assertEquals(1, puffs.getFirst().sun(), 0, "The shader still uses the direct channel for moonlight");
-    }
-
-    @Test
-    void sootTubeRetainsTheOriginalMoonlight() {
-        SmokeGrid.Source tube = (seconds, out) -> {
-            out.tube(-4, 0, 30, 2, 2, 0.015, 0, 4, 0, 30, 2, 2, 0.015, 0,
-                    0.55f, 0.55f, 0.55f, 300, 0, 2);
-            return true;
-        };
-        var puffs = frame(FarView.NO_SUN, tube);
-        assertFalse(puffs.isEmpty());
-        assertEquals(1, puffs.getFirst().sun(), 1e-6, "The shader still uses the direct channel for moonlight");
     }
 
     @Test
@@ -111,15 +97,6 @@ class CloudLightingReviewProbe {
         // the clump the dust joined (σh/σv 1.7 → 2.9: a partly flat caster casts by 1 − flatness); before soot-only
         // casting: 0.682 → 0.173
         assertEquals(clear.sun(), dusty.sun(), 0.15, "Flat dust must be excluded even when close enough to merge");
-    }
-
-    @Test
-    void tubeLightIsContinuousAsTheSunCrossesItsAxis() {
-        float step = 1e-6f;
-        double k = SmokePuffs.shade(1, 0, 0, 0.55f);
-        double left = SmokePuffs.tubeThrough(3, 0, 0, 3, 6, 0.45, 0, 1, 0, k, new FarView.Sun(-step, 1, 0, 0.8f));
-        double right = SmokePuffs.tubeThrough(3, 0, 0, 3, 6, 0.45, 0, 1, 0, k, new FarView.Sun(step, 1, 0, 0.8f));
-        assertEquals(left, right, 1e-4, "Sun angles on either side of local noon, vertical tube");
     }
 
     @Test
@@ -157,7 +134,6 @@ class CloudLightingReviewProbe {
                 0, 1000, 0.002, 1, 1, 1, new Vector3f(1, 1, 1), 20_000, 192, 192, 0,
                 Sight.Air.at(0, 20_000), sun);
         Capture capture = new Capture();
-        FarFlightView.budget();
         source.emit(1000, SmokePuffs.sink(view, capture, source, 1000));
         SmokePuffs.flush();
         return capture.puffs;

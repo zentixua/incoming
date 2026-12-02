@@ -32,14 +32,11 @@ import ua.zentix.incoming.client.fx.plume.FlameModel;
 import ua.zentix.incoming.client.fx.plume.Motor;
 import ua.zentix.incoming.client.fx.plume.TrailModel;
 import ua.zentix.incoming.client.fx.plume.TrailModel.Trail;
-import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.client.fx.smoke.LaunchCloud;
-import ua.zentix.incoming.client.fx.smoke.Matter;
 import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
 import ua.zentix.incoming.warhead.GroundMaterial;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
-import ua.zentix.incoming.util.Wind;
 import ua.zentix.incoming.client.render.FarModels;
 import ua.zentix.incoming.client.render.ProjectilePose;
 import ua.zentix.incoming.client.render.WeaponModels;
@@ -87,12 +84,6 @@ public final class FarFlightView {
     static final double HIDDEN = 0.5;
     /** Maximum per-tick visibility change behind terrain. */
     private static final float FADE = 0.25f;
-    /**
-     * Ribbon tone relative to colour: near smoke billow ({@code fx/particle/smoke_*}) averages 0.76 of its colour
-     * due to shading inside its image, while ribbon halo centre is 1. With the same tone, volume billows lie on
-     * ribbon as its irregularities, not dark beads ({@code FarFlightViewTest}).
-     */
-    static final float TONE = 0.76f;
     /** Maximum trail nozzles per flight entity (B-2 has four). */
     static final int MAX_NOZZLES = 4;
     /** Nozzle ribbon-end positions in frame cache (after point positions). */
@@ -132,50 +123,18 @@ public final class FarFlightView {
     private static final ProjectilePose POSE = new ProjectilePose();
     private static final BlockPos.MutableBlockPos PROBE = new BlockPos.MutableBlockPos();
     /**
-     * Ribbon ends in frame: position (camera-relative), half-width, opacity, colour, world light; ribbon cross
-     * vector (shared at segment joints); frame numbers in which end and cross vector were computed.
+     * Ribbon ends in frame ({@link FarSprites.End}, camera-relative; made on first use); ribbon cross vector (shared at segment
+     * joints); frame numbers in which end and cross vector were computed.
      */
     private static final int ENDS = HEAD + MAX_NOZZLES;
-    private static double[] EX = new double[ENDS], EY = new double[ENDS], EZ = new double[ENDS], EH = new double[ENDS];
-    private static float[] EA = new float[ENDS], ER = new float[ENDS], EG = new float[ENDS], EB = new float[ENDS];
+    private static FarSprites.End[] END = new FarSprites.End[ENDS];
     private static float[] NX = new float[ENDS], NY = new float[ENDS], NZ = new float[ENDS];
-    private static int[] EL = new int[ENDS], DRAWN = new int[ENDS], ACROSS = new int[ENDS];
-    /** Tube at end: width at half centre opacity and cross-section σ, m; extinction per metre, m; albedo; billow seed. */
-    private static double[] EW = new double[ENDS], ES = new double[ENDS], EE = new double[ENDS], EO = new double[ENDS];
-    private static long[] ESEED = new long[ENDS];
-    /** Point's projectile: its trail tube (places in same tube never merge, {@code SmokePuffs.Draw#mergeLevel}). */
+    private static int[] DRAWN = new int[ENDS], ACROSS = new int[ENDS];
+    /** Point's projectile: its trail's noise seed ({@code SmokePuffs.noiseSeed}). */
     private static int[] EOWNER = new int[ENDS];
     /** Frame look belongs to segments ({@link #segment}). */
     @Nullable
     private static FarView seen;
-    /**
-     * Tube wider than this many screen pixels (at half centre opacity) uses billows like clouds
-     * ({@link SmokePuffs#tube}), narrower uses ribbon, smooth between. Ribbon is a camera-facing plane with one
-     * colour across: tube appearance while cross-section is subpixel; wider becomes straight-edged, unshaded
-     * strip (at eye, a plane through frame). Billows are same matter as Gaussians with six-way light: round tube
-     * with lit and shaded sides, eye inside gets a veil along sight path. Crosswise light is resolved when
-     * cross-section σ is a pixel or more: half-opacity width is 2.355σ, from 2.4 px; from 4.8 px (σ two pixels),
-     * billows only. With 6–12 px threshold (F2b), a Grad salvo at 1.7 km (3–11 m tubes, 2–7 px) was all ribbons:
-     * twelve overlaid ribbons formed a flat straight-edged strip (VXC4 frames, 22.10).
-     */
-    static final double PUFFS_FROM = 2.4, PUFFS_FULL = 4.8;
-    /**
-     * Average maximum tube-billow and eye-veil places per frame (performance, not physics): above this, next
-     * frame's place spacing grows ({@link #stride}: ratio of requested places to budget, at least ×1.1); all
-     * tubes stay billows, only sparser (⚠ spacing wider than billow disk leaves gaps in faint tubes); below half,
-     * spacing smoothly returns (/1.02 per frame). Billow/ribbon shares ignore budget ({@link #line}): formerly
-     * width threshold grew; in the 100-strike bench raid, 90–180 px trails became ribbons — bright straight strips
-     * across frame (RenderDoc 25.10). A near Grad salvo or binocular tubes would otherwise yield tens of thousands
-     * of quads. Each place awaits frame plan ({@code SmokePuffs.flush}: ~0.5 µs CPU); beyond fill budget they cannot
-     * be shown separately: 100-strike raid at 6000 took 8 ms CPU for smoke, at 3000, 6.5 ({@code SmokeRaidTest}).
-     */
-    static final int CLUB_BUDGET = 3000;
-    /**
-     * Tube-billow place spacing as multiple of law ({@code SmokePuffs.tubeStep}; 1 — law, at most 2^7: one place
-     * per segment then), and places requested by tubes this frame.
-     */
-    private static double stride = 1;
-    private static int clubs;
     private static final float[] JOINT = new float[3];
     private static int frame;
 
@@ -675,8 +634,8 @@ public final class FarFlightView {
                     // trail matter at nozzle is still plume (projectile without plume: already smoke)
                     TrailModel.look(trail, 0, POINTS.inverse[ci], POINTS.ice[ci] / 20, POINTS.wind[ci], POINTS.excess[ci], POINTS.rise[ci],
                             POINTS.brunt[ci], POINTS.stability[ci], TrailModel.emerged(0, f.flame), LOOK);
-                    end(LOOK, NOZZLE[0] - cam.x, NOZZLE[1] - cam.y, NOZZLE[2] - cam.z, POINTS.light[ci], view, HEAD + j);
-                    segment(out, TrailPoints.index(c), HEAD + j, trail);
+                    end(LOOK, NOZZLE[0] - cam.x, NOZZLE[1] - cam.y, NOZZLE[2] - cam.z, POINTS.light[ci], view, HEAD + j, f.framePath, 0);
+                    segment(out, TrailPoints.index(c), HEAD + j);
                 }
             }
             // entity present: its model draws body, PlumeRenderer plume jet; plume light here
@@ -776,18 +735,14 @@ public final class FarFlightView {
             // launch-cloud point stays in its cloud (wind drifts it, trail vortices do not bend it)
             if (cloud != null) BEND[0] = BEND[1] = BEND[2] = 0;
             else bend(trail, i, style, age);
+            // the last point of a trail tapers it to nothing
+            if (trail.last[i]) LOOK[5] = 0;
             end(LOOK, trail.x[i] + air.wind().x() * drift + BEND[0] - cam.x, trail.y[i] + LOOK[2] + BEND[1] - cam.y,
-                    trail.z[i] + air.wind().z() * drift + BEND[2] - cam.z, trail.light[i], view, i);
-            // billow seed uses point record number: birth tick shifts during world freeze (TrailPoints.hold), causing flicker
-            ESEED[i] = s * 0x2545F4914F6CDD1DL + 0x632BE59BD9B4E019L;
+                    trail.z[i] + air.wind().z() * drift + BEND[2] - cam.z, trail.light[i], view, i, trail.path[i], age);
             EOWNER[i] = trail.owner[i];
-            if (trail.last[i]) {
-                EA[i] = 0;
-                EE[i] = 0;
-            }
             points++;
             long p = trail.prev[i];
-            if (trail.holds(p) && DRAWN[TrailPoints.index(p)] == frame) segment(out, TrailPoints.index(p), i, style);
+            if (trail.holds(p) && DRAWN[TrailPoints.index(p)] == frame) segment(out, TrailPoints.index(p), i);
         }
     }
 
@@ -963,27 +918,16 @@ public final class FarFlightView {
     }
 
     /**
-     * Ribbon end into frame cache slot: position (camera-relative), half-width with pixel floor, opacity with
-     * haze, colour, world light.
+     * Ribbon end into frame cache slot ({@link FarSprites.Ribbons#end}): position (camera-relative), the law's tube (σ, extinction per
+     * metre; below the visibility threshold none), its colour per opacity ({@code Smoke.perOpacity} of its albedo and depth), the
+     * air's share to the eye, world light, place along the projectile's path, m, and age, ticks.
      */
-    private static void end(double[] look, double dx, double dy, double dz, int light, FarView view, int slot) {
-        double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        double t = view.air(d, dy);
-        ribbon(look[0], d, view.pixel(), OUT);
-        float grey = (float) FlameModel.srgb(look[3]) * TONE;
-        EX[slot] = dx;
-        EY[slot] = dy;
-        EZ[slot] = dz;
-        EH[slot] = OUT[0];
-        EA[slot] = (float) (look[1] * OUT[1] * t);
-        ER[slot] = grey;
-        EG[slot] = grey;
-        EB[slot] = grey;
-        EL[slot] = light;
-        EW[slot] = look[0];
-        ES[slot] = look[4];
-        EE[slot] = look[5];
-        EO[slot] = look[6];
+    private static void end(double[] look, double dx, double dy, double dz, int light, FarView view, int slot, double along, double ticks) {
+        double d = Math.sqrt(dx * dx + dy * dy + dz * dz), sigma = look[4], e = look[1] > 0 ? look[5] : 0;
+        float c = FarSprites.Ribbons.colour(look[6], sigma > 0 ? look[5] / (Math.sqrt(2 * Math.PI) * sigma) : 0);
+        FarSprites.End end = END[slot];
+        if (end == null) END[slot] = end = new FarSprites.End();
+        FarSprites.Ribbons.end(end, dx, dy, dz, sigma, e, c, c, c, view.air(d, dy), light, along, ticks, view.pixel());
         DRAWN[slot] = frame;
     }
 
@@ -1030,244 +974,21 @@ public final class FarFlightView {
         return Math.sqrt(sq(trail.x[i] - trail.x[j]) + sq(trail.y[i] - trail.y[j]) + sq(trail.z[i] - trail.z[j]));
     }
 
-    /** Trail tube segment ends ({@link #segment}). */
-    private static final Tube TA = new Tube(), TB = new Tube();
-
     /**
-     * Ribbon segment between frame-cache ends a and b; colour midway between theirs. Cross vector at a matches
-     * previous segment in ribbon (gapless bend joint); b's is saved for next segment.
+     * Ribbon piece between frame-cache ends a and b ({@code SmokePuffs.ribbon}: into the frame's plan and fill budget). Cross vector
+     * at a matches the previous piece of the ribbon (gapless bend joint); b's is saved for the next piece.
      */
-    private static void segment(SmokePuffs.Out out, int a, int b, Trail style) {
+    private static void segment(SmokePuffs.Out out, int a, int b) {
         FarView view = seen;
         if (view == null) return;
-        TA.set(EX[a], EY[a], EZ[a], ES[a], EE[a], EW[a], EH[a], EA[a], EL[a]);
-        TB.set(EX[b], EY[b], EZ[b], ES[b], EE[b], EW[b], EH[b], EA[b], EL[b]);
         JOINT[0] = ACROSS[a] == frame ? NX[a] : Float.NaN;
         JOINT[1] = NY[a];
         JOINT[2] = NZ[a];
-        double albedo = 0.5 * (EO[a] + EO[b]);
-        float c = SmokePuffs.tubeColour(albedo);
-        int drawn = line(view, out, TA, TB, (ER[a] + ER[b]) * 0.5f, (EG[a] + EG[b]) * 0.5f, (EB[a] + EB[b]) * 0.5f, c, c, c,
-                SmokePuffs.tubeShade(albedo), style.sigma0(), ESEED[a], EOWNER[a], JOINT);
-        if (drawn == CLUBS) ACROSS[b] = 0;
-        if (drawn != RIBBON) return;
+        if (!SmokePuffs.ribbon(view, out, END[a], END[b], SmokePuffs.noiseSeed(EOWNER[a]), JOINT)) return;
         NX[b] = JOINT[0];
         NY[b] = JOINT[1];
         NZ[b] = JOINT[2];
         ACROSS[b] = frame;
-    }
-
-    /**
-     * Smoke tube segment end (projectile trail, fire plume), camera-relative: cross-section σ, m; extinction per
-     * metre, m; half-centre-opacity width, m; ribbon half-width and opacity (pixel floor and haze included), world light.
-     */
-    static final class Tube {
-        double x, y, z, sigma, e, width, half;
-        float alpha;
-        int light;
-        /** Opacity fraction drawn as smoke (fire body uses {@code SmokePuffs.smokeShare}); {@link #set} sets 1. */
-        double shown = 1;
-
-        Tube set(double x, double y, double z, double sigma, double e, double width, double half, float alpha, int light) {
-            this.x = x;
-            this.y = y;
-            this.z = z;
-            this.sigma = sigma;
-            this.e = e;
-            this.width = width;
-            this.half = half;
-            this.alpha = alpha;
-            this.light = light;
-            this.shown = 1;
-            return this;
-        }
-    }
-
-    /** {@link #line} result: tube drawn only by billows; ribbon not laid (faint); ribbon laid (b cross vector in joint). */
-    static final int CLUBS = 0, NONE = 1, RIBBON = 2;
-
-    /**
-     * Smoke tube segment between ends a and b — shared by projectile trails and fire plumes: large onscreen uses
-     * billows ({@link SmokePuffs#tube}: thick-layer colour (cr, cg, cb), shade exponent shade); narrow uses ribbon
-     * colour (r, g, b); smooth between ({@link #puffShare}, actual width at each place and ribbon end: billow and
-     * ribbon shares sum to 1). Billows share frame budget ({@link #CLUB_BUDGET}: affects spacing only, not shares),
-     * their places await frame plan ({@code SmokePuffs.flush}); tube identifies tube (projectile trail, source
-     * plume). joint is ribbon cross vector at a (NaN — absent, ribbon start), b on return. Ribbon only where tube
-     * narrower than {@link #PUFFS_FULL} ({@link #ribbonPart}): wider gives a straight-edged strip, one colour across, no shade.
-     */
-    static int line(FarView view, SmokePuffs.Out out, Tube a, Tube b, float r, float g, float bl, float cr, float cg, float cb, double shade,
-                    double sigma0, long seed, long tube, float[] joint) {
-        double tx = b.x - a.x, ty = b.y - a.y, tz = b.z - a.z;
-        double gap = FarSprites.distance(a.x, a.y, a.z, tx, ty, tz);
-        // billow share at segment's widest onscreen point: zero — only ribbon for segment
-        double puffs = puffShare(Math.max(a.width, b.width), gap, view.pixel());
-        // billows only for segment in frame (segment sphere including billow quads: up to ~9σ from axis) or at eye
-        // (eye in sphere: matter forms veil, while segment centre may be behind)
-        double reach = 0.5 * Math.sqrt(tx * tx + ty * ty + tz * tz) + 9 * Math.max(a.sigma, b.sigma);
-        double mx = a.x + 0.5 * tx, my = a.y + 0.5 * ty, mz = a.z + 0.5 * tz, md = Math.sqrt(mx * mx + my * my + mz * mz);
-        if (puffs > 0 && (md <= reach || inFrame(view, mx, my, mz, md, reach))) {
-            int held = SmokePuffs.tube(view, out, a.x, a.y, a.z, a.sigma, a.e, a.width, b.x, b.y, b.z, b.sigma, b.e, b.width, cr, cg, cb, shade,
-                    sigma0, seed, stride, 0.5 * (a.shown + b.shown), tube);
-            // no frame places ({@code SmokePuffs.PLACES}): segment has no places this frame, requested places count toward budget
-            clubs += held < 0 ? -held - 1 : held;
-        }
-        // wholly narrower than {@link #PUFFS_FROM}: one strip without billows
-        int drawn = puffs <= 0 ? strip(view, out, a, b, r, g, bl, joint) : ribbonPart(view, out, a, b, r, g, bl, joint);
-        return drawn == NONE && puffs >= 1 ? CLUBS : drawn;
-    }
-
-    /** Eye distance to point u (0 — a, 1 — b) on segment a–b. */
-    private static double distanceAt(Tube a, Tube b, double u) {
-        double x = a.x + (b.x - a.x) * u, y = a.y + (b.y - a.y) * u, z = a.z + (b.z - a.z) * u;
-        return Math.sqrt(x * x + y * y + z * z);
-    }
-
-    /** Tube screen width at point u on segment a–b, pixels (width linear between ends). */
-    private static double pixelsAt(Tube a, Tube b, double u, double pixel) {
-        return (a.width + (b.width - a.width) * u) / Math.max(distanceAt(a, b, u) * pixel, 1e-9);
-    }
-
-    /**
-     * Segment a–b ribbon only where tube screen width is narrower than {@link #PUFFS_FULL} (actual width): for
-     * narrow/wide ends (or wide middle near eye), strip across wide part would be hundreds of pixels wide
-     * ({@code SmokeRaidTest.mixedRibbonEndsAreCut}); piece ends where ribbon share vanishes (zero exactly at
-     * {@link #PUFFS_FULL}: no opacity cut). Ribbon share along strip is linear between vertices, each from its
-     * width ({@link #knots}): one end-to-end strip held wide middle to threshold then dropped from 0.39 to 0.01
-     * beyond it (review #466); with a vertex only at widest point, cut moving away as √Δw changed share a quarter
-     * along segment by 0.016 over 0.005 px ({@code SmokeRaidTest.ribbonShareIsContinuous}). Returns {@link #RIBBON}
-     * if ribbon reached b (joint is b cross vector), otherwise {@link #NONE}.
-     */
-    private static int ribbonPart(FarView view, SmokePuffs.Out out, Tube a, Tube b, float r, float g, float bl, float[] joint) {
-        double pixel = view.pixel();
-        // narrowest segment point is an end (screen width quasiconcave, {@link #knots}): both wider than PUFFS_FULL — all wider
-        if (pixelsAt(a, b, 0, pixel) >= PUFFS_FULL && pixelsAt(a, b, 1, pixel) >= PUFFS_FULL) return NONE;
-        int n = knots(a, b, pixel), drawn = NONE;
-        Tube prev = null;
-        for (int i = 0; i < n; i++) {
-            double u = KNOT_U[i];
-            Tube here = KNOT_P[i] < PUFFS_FULL ? knot(a, b, u, pixel, i) : null;
-            if (i > 0 && (prev != null || here != null)) {
-                double was = KNOT_U[i - 1];
-                if (prev == null) {
-                    // wide to narrow: strip starts where tube becomes narrower than PUFFS_FULL
-                    joint[0] = Float.NaN;
-                    prev = cut(a, b, crossing(a, b, u, was, pixel), pixel, KNOT_TUBES[KNOT_TUBES.length - 1]);
-                }
-                Tube end = here != null ? here : cut(a, b, crossing(a, b, was, u, pixel), pixel, KNOT_TUBES[KNOT_TUBES.length - 1]);
-                drawn = strip(view, out, prev, end, r, g, bl, joint);
-                if (here == null || drawn != RIBBON) joint[0] = Float.NaN;
-            }
-            prev = here;
-        }
-        return prev != null ? drawn : NONE;
-    }
-
-    /** Maximum segment ribbon vertices: ends, widest point and three on each side. */
-    private static final int KNOTS = 9;
-    /** Ribbon vertices this many eye-distances from widest point ({@link #knots}). */
-    private static final double[] KNOT_STEPS = {0.3, 0.9, 2};
-    private static final double[] KNOT_U = new double[KNOTS], KNOT_P = new double[KNOTS];
-    private static final Tube[] KNOT_TUBES = new Tube[KNOTS + 1];
-    private static final double[] CUT_HALF = new double[2];
-
-    static {
-        for (int i = 0; i < KNOT_TUBES.length; i++) KNOT_TUBES[i] = new Tube();
-    }
-
-    /**
-     * Segment a–b ribbon vertices into {@link #KNOT_U} (ascending segment fractions) and {@link #KNOT_P} (screen
-     * width there, pixels); returns count. Screen width w/d is quasiconcave (w linear along segment, d convex:
-     * {w ≥ k·d} is an interval), with one widest point found by golden-section search. Near it, width changes
-     * quadratically; point where tube becomes wider than {@link #PUFFS_FULL} moves away as √Δw: vertices at
-     * 0.3, 0.9 and 2 times its eye distance along segment ({@link #KNOT_STEPS}) hold ribbon share where it moves
-     * (nearest has width 4 % below maximum, ribbon share there when maximum reaches threshold is 0.02). Short
-     * distant segment needs none: width nearly constant along it.
-     */
-    private static int knots(Tube a, Tube b, double pixel) {
-        double lo = 0, hi = 1, g = (Math.sqrt(5) - 1) / 2;
-        double m1 = hi - g * (hi - lo), m2 = lo + g * (hi - lo), p1 = pixelsAt(a, b, m1, pixel), p2 = pixelsAt(a, b, m2, pixel);
-        for (int i = 0; i < 40; i++) {
-            if (p1 < p2) {
-                lo = m1;
-                m1 = m2;
-                p1 = p2;
-                m2 = lo + g * (hi - lo);
-                p2 = pixelsAt(a, b, m2, pixel);
-            } else {
-                hi = m2;
-                m2 = m1;
-                p2 = p1;
-                m1 = hi - g * (hi - lo);
-                p1 = pixelsAt(a, b, m1, pixel);
-            }
-        }
-        double widest = 0.5 * (lo + hi), len = Math.sqrt(sq(b.x - a.x) + sq(b.y - a.y) + sq(b.z - a.z));
-        double reach = distanceAt(a, b, widest) / Math.max(len, 1e-9);
-        int n = 0;
-        KNOT_U[n++] = 0;
-        for (int k = KNOT_STEPS.length - 1; k >= 0; k--) n = knot(n, widest - KNOT_STEPS[k] * reach);
-        n = knot(n, widest);
-        for (double step : KNOT_STEPS) n = knot(n, widest + step * reach);
-        n = knot(n, 1);
-        if (KNOT_U[n - 1] < 1) KNOT_U[n - 1] = 1;
-        for (int i = 0; i < n; i++) KNOT_P[i] = pixelsAt(a, b, KNOT_U[i], pixel);
-        return n;
-    }
-
-    /** Vertex u after n previous ones if inside segment and not near an existing one (within {@link #KNOT_GAP} — one). */
-    private static int knot(int n, double u) {
-        if (u <= KNOT_U[n - 1] + KNOT_GAP || u > 1) return n;
-        if (u > 1 - KNOT_GAP) u = 1;
-        KNOT_U[n] = u;
-        return n + 1;
-    }
-
-    /** Ribbon vertices closer than this segment fraction count as one. */
-    private static final double KNOT_GAP = 1e-4;
-
-    /** Ribbon vertex u on a–b: end itself, otherwise segment point ({@link #cut}) in its pool slot. */
-    private static Tube knot(Tube a, Tube b, double u, double pixel, int i) {
-        return u <= 0 ? a : u >= 1 ? b : cut(a, b, u, pixel, KNOT_TUBES[i]);
-    }
-
-    /** Point between narrow from and wide wide on a–b where screen tube width is {@link #PUFFS_FULL} (bisection). */
-    private static double crossing(Tube a, Tube b, double from, double wide, double pixel) {
-        double lo = from, hi = wide;
-        for (int i = 0; i < 20; i++) {
-            double mid = 0.5 * (lo + hi);
-            if (pixelsAt(a, b, mid, pixel) < PUFFS_FULL) lo = mid;
-            else hi = mid;
-        }
-        return lo;
-    }
-
-    /** Segment a–b point u as ribbon end in out: position, σ, extinction, width, opacity linearly between ends. */
-    private static Tube cut(Tube a, Tube b, double u, double pixel, Tube out) {
-        double x = a.x + (b.x - a.x) * u, y = a.y + (b.y - a.y) * u, z = a.z + (b.z - a.z) * u, w = a.width + (b.width - a.width) * u;
-        ribbon(w, Math.sqrt(x * x + y * y + z * z), pixel, CUT_HALF);
-        out.set(x, y, z, a.sigma + (b.sigma - a.sigma) * u, a.e + (b.e - a.e) * u, w, CUT_HALF[0], a.alpha + (b.alpha - a.alpha) * (float) u,
-                u < 0.5 ? a.light : b.light).shown = a.shown + (b.shown - a.shown) * u;
-        return out;
-    }
-
-    /** Ribbon from a to b, each end's ribbon share from actual width ({@link #puffShare}). */
-    private static int strip(FarView view, SmokePuffs.Out out, Tube a, Tube b, float r, float g, float bl, float[] joint) {
-        double pixel = view.pixel();
-        double keepA = 1 - puffShare(a.width, Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z), pixel);
-        double keepB = 1 - puffShare(b.width, Math.sqrt(b.x * b.x + b.y * b.y + b.z * b.z), pixel);
-        if (keepA <= 0 && keepB <= 0) return NONE;
-        // ribbon enters frame plan like billows: fill within budget ({@code SmokePuffs.ribbon})
-        return SmokePuffs.ribbon(view, out, a.x, a.y, a.z, a.half, a.alpha * (float) keepA, a.light, b.x, b.y, b.z, b.half,
-                b.alpha * (float) keepB, b.light, r, g, bl, joint) ? RIBBON : NONE;
-    }
-
-    /** Tube-billow budget from previous frame, at frame start before any tube drawing ({@code FarRenderer}). */
-    static void budget() {
-        // places per segment ~1/spacing: requested/budget ratio thins by same factor (immediately, or first raid frames
-        // leave some segments without billows); at least one place per segment
-        if (clubs > CLUB_BUDGET) stride = Math.min(stride * Math.max(1.1, (double) clubs / CLUB_BUDGET), 1 << SmokePuffs.TUBE_LEVELS);
-        else if (clubs < CLUB_BUDGET / 2) stride = Math.max(1, stride / 1.02);
-        clubs = 0;
     }
 
     // ---------------------------------------------------------------- pure visibility geometry (unit tests)
@@ -1288,26 +1009,6 @@ public final class FarFlightView {
      */
     static void body(double area, double d, double pixel, double[] out) {
         Sight.body(Math.sqrt(area / Math.PI), d, pixel, out);
-    }
-
-    /**
-     * Share of tube segment width width (at half centre opacity, m) drawn by billows when nearest point is
-     * gap blocks from eye ({@link #PUFFS_FROM}, {@link #PUFFS_FULL}); pixel is pixel angle, rad.
-     */
-    static double puffShare(double width, double gap, double pixel) {
-        double px = width / Math.max(gap * pixel, 1e-9);
-        double t = Math.clamp((px - PUFFS_FROM) / (PUFFS_FULL - PUFFS_FROM), 0, 1);
-        return t * t * (3 - 2 * t);
-    }
-
-    /**
-     * Ribbon width width at range d: half-width for {@link FarSprites#ribbon} and opacity fraction. Below a pixel
-     * it remains, drawn at one and a half pixels proportionally fainter: ribbon covers as much sky as trail.
-     */
-    static void ribbon(double width, double d, double pixel, double[] out) {
-        double half = width / 2, floor = 0.5 * Sight.MIN_PIXELS * pixel * d;
-        out[0] = Math.max(half, floor) * FarSprites.RIBBON;
-        out[1] = half >= floor ? 1 : half / floor;
     }
 
     private static double sq(double v) {
@@ -1364,10 +1065,11 @@ public final class FarFlightView {
             if (DRAWN[i] != frame || POINTS.style[i] == null) continue;
             if (POINTS.style[i].motor() == ClientWeaponSpec.SAM_SUSTAIN) {
                 sustain++;
-                double d = Math.sqrt(sq(EX[i]) + sq(EY[i]) + sq(EZ[i]));
-                if (seen != null && d > 0 && inFrame(seen, EX[i], EY[i], EZ[i], d, 0)) {
+                FarSprites.End e = END[i];
+                double d = Math.sqrt(sq(e.x) + sq(e.y) + sq(e.z));
+                if (seen != null && d > 0 && inFrame(seen, e.x, e.y, e.z, d, 0)) {
                     sustainInCone++;
-                    sustainAlpha = Math.max(sustainAlpha, EA[i]);
+                    sustainAlpha = Math.max(sustainAlpha, e.alpha());
                 }
             }
             if (POINTS.style[i].motor() == ClientWeaponSpec.SAM_BOOST) boost++;
@@ -1381,8 +1083,6 @@ public final class FarFlightView {
         flamesAtEye = 0;
         lit = 0;
         litEye = 0;
-        stride = 1;
-        clubs = 0;
         FARS.clear();
         BY_TRACK.clear();
         BY_OWNER.clear();
@@ -1422,30 +1122,15 @@ public final class FarFlightView {
                 double p = f.framePath; f.framePath = framePath; framePath = p;
             }
         }
-        private double[] EX = new double[ENDS];
-        private double[] EY = new double[ENDS];
-        private double[] EZ = new double[ENDS];
-        private double[] EH = new double[ENDS];
-        private double[] EW = new double[ENDS];
-        private double[] ES = new double[ENDS];
-        private double[] EE = new double[ENDS];
-        private double[] EO = new double[ENDS];
-        private float[] EA = new float[ENDS];
-        private float[] ER = new float[ENDS];
-        private float[] EG = new float[ENDS];
-        private float[] EB = new float[ENDS];
         private float[] NX = new float[ENDS];
         private float[] NY = new float[ENDS];
         private float[] NZ = new float[ENDS];
-        private int[] EL = new int[ENDS];
         private int[] DRAWN = new int[ENDS];
         private int[] ACROSS = new int[ENDS];
         private int[] EOWNER = new int[ENDS];
-        private long[] ESEED = new long[ENDS];
         private ViewRays viewRays = new ViewRays(FarBlasts.TRACES_PER_TICK, 0);
         private FarView seen;
-        private double stride = 1;
-        private int clubs;
+        private FarSprites.End[] END = new FarSprites.End[ENDS];
         private int frame;
         private int[] COUNT = new int[SAM + 1];
         private int flights;
@@ -1478,35 +1163,16 @@ public final class FarFlightView {
             ViewRays oldRays = FarFlightView.viewRays; FarFlightView.viewRays = viewRays; viewRays = oldRays;
             optics.keySet().removeIf(f -> f.seen != pass);
             for (Far f : FARS) optics.computeIfAbsent(f, ignored -> new Optics()).swap(f);
-            double[] oldEX = FarFlightView.EX; FarFlightView.EX = EX; EX = oldEX;
-            double[] oldEY = FarFlightView.EY; FarFlightView.EY = EY; EY = oldEY;
-            double[] oldEZ = FarFlightView.EZ; FarFlightView.EZ = EZ; EZ = oldEZ;
-            double[] oldEH = FarFlightView.EH; FarFlightView.EH = EH; EH = oldEH;
-            double[] oldEW = FarFlightView.EW; FarFlightView.EW = EW; EW = oldEW;
-            double[] oldES = FarFlightView.ES; FarFlightView.ES = ES; ES = oldES;
-            double[] oldEE = FarFlightView.EE; FarFlightView.EE = EE; EE = oldEE;
-            double[] oldEO = FarFlightView.EO; FarFlightView.EO = EO; EO = oldEO;
-            float[] oldEA = FarFlightView.EA; FarFlightView.EA = EA; EA = oldEA;
-            float[] oldER = FarFlightView.ER; FarFlightView.ER = ER; ER = oldER;
-            float[] oldEG = FarFlightView.EG; FarFlightView.EG = EG; EG = oldEG;
-            float[] oldEB = FarFlightView.EB; FarFlightView.EB = EB; EB = oldEB;
             float[] oldNX = FarFlightView.NX; FarFlightView.NX = NX; NX = oldNX;
             float[] oldNY = FarFlightView.NY; FarFlightView.NY = NY; NY = oldNY;
             float[] oldNZ = FarFlightView.NZ; FarFlightView.NZ = NZ; NZ = oldNZ;
-            int[] oldEL = FarFlightView.EL; FarFlightView.EL = EL; EL = oldEL;
             int[] oldDRAWN = FarFlightView.DRAWN; FarFlightView.DRAWN = DRAWN; DRAWN = oldDRAWN;
             int[] oldACROSS = FarFlightView.ACROSS; FarFlightView.ACROSS = ACROSS; ACROSS = oldACROSS;
             int[] oldEOWNER = FarFlightView.EOWNER; FarFlightView.EOWNER = EOWNER; EOWNER = oldEOWNER;
-            long[] oldESEED = FarFlightView.ESEED; FarFlightView.ESEED = ESEED; ESEED = oldESEED;
             FarView oldseen = FarFlightView.seen;
             FarFlightView.seen = seen;
             seen = oldseen;
-            double oldstride = FarFlightView.stride;
-            FarFlightView.stride = stride;
-            stride = oldstride;
-            int oldclubs = FarFlightView.clubs;
-            FarFlightView.clubs = clubs;
-            clubs = oldclubs;
+            FarSprites.End[] oldEND = FarFlightView.END; FarFlightView.END = END; END = oldEND;
             int oldframe = FarFlightView.frame;
             FarFlightView.frame = frame;
             frame = oldframe;

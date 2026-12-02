@@ -40,7 +40,6 @@ class RenderCpuProbe {
                 double seconds = now + k / SmokeJitterTest.FPS;
                 FarView view = SmokeJitterTest.view(SmokeJitterTest.Camera.STILL, Math.max(k, 0));
                 SmokeJitterTest.Frames out = new SmokeJitterTest.Frames(view);
-                FarFlightView.budget();
                 Vec3 e = view.camera();
                 long t0 = System.nanoTime();
                 ua.zentix.incoming.client.fx.smoke.PreparationAccess.draw(prep, new ArrayList<>(sources), seconds, e.x, e.y, e.z, b -> true,

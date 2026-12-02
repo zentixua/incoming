@@ -75,6 +75,13 @@ out float sixKey;
 out float sixSun;
 // how settled a baked puff's smoke is, 0…1 (SmokePuffs.settled): fx.fsh blurs its frame by it
 out float sixBlur;
+// smoke ribbon (FxQuads.ribbon, Normal.y RIBBON_MODE): break-up 0…1, matter age, s, trail seed 0…255; centre optical depth across
+// (RibbonNoise.tau of the Emit byte) and the strip's half-width in σ (RibbonNoise.edge)
+out vec3 ribbonLook;
+out float ribbonTau;
+out float ribbonEdge;
+const float RIBBON_MODE = 40.0 / 127.0;
+const float RIBBON_TAU_MIN = 0.002, RIBBON_TAU_STEP = 0.045327, RIBBON_EDGE_TAU = 0.004, RIBBON_EDGE_MIN = 3.0, RIBBON_EDGE_MAX = 5.0;
 out vec3 sixBall;
 out vec3 sixKeyDir;
 // world up in the puff's map axes: sky light comes from above, the ground's reflection from below (fx.fsh: skyDome)
@@ -185,6 +192,7 @@ void main() {
     gl_ClipDistance[3] = clip.w;
     texCoord0 = UV0;
     bool veil = abs(Normal.y - VEIL_MODE) < 0.004;
+    bool ribbon = abs(Normal.y - RIBBON_MODE) < 0.004;
     float unfold = max(float(UV1.y) / 32767.0, 1e-4);
     bool six = Normal.y < -0.1 && Normal.y > -0.4;
     vec4 light;
@@ -195,8 +203,10 @@ void main() {
         // Glow-spot UV2 stores its light (FxBloom.magnitude), not lightmap coordinates; the veil's, where its matter
         // lies (its light is open sky)
         ivec2 lightmap = veil ? ivec2(0, 240) : UV2;
-        light = Normal.y < -0.5 || Emit > 129.5 ? vec4(1.0) : texelFetch(Sampler2, lightmap / 16, 0);
-        if (Normal.y > -0.5 && Emit < 129.5 && any(lessThan(lightmap, ivec2(240)))) {
+        float glows = Emit;
+        if (ribbon) glows = 0.0;
+        light = Normal.y < -0.5 || glows > 129.5 ? vec4(1.0) : texelFetch(Sampler2, lightmap / 16, 0);
+        if (Normal.y > -0.5 && glows < 129.5 && any(lessThan(lightmap, ivec2(240)))) {
             // Sky share at this point (sky 0..15): tint it like material under open sky, leaving block light unchanged.
             light.rgb *= mix(vec3(1.0), FxSkyFix, float(lightmap.y) / 240.0);
             // Add fireball light to the lightmap relative to open-sky light on screen, capped at daylight brightness.
@@ -244,6 +254,14 @@ void main() {
     opacity = Normal.z;
     emitGain = 0.0;
     emitSpot = 0.0;
+    ribbonLook = vec3(0.0);
+    ribbonTau = 0.0;
+    ribbonEdge = 1.0;
+    if (ribbon) {
+        ribbonLook = vec3(Look.x / 255.0, (Look.y + 256.0 * Look.z) / 20.0, Look.w);
+        if (Emit > 0.5) ribbonTau = RIBBON_TAU_MIN * exp((Emit - 1.0) * RIBBON_TAU_STEP);
+        ribbonEdge = clamp(sqrt(2.0 * log(max(ribbonTau, RIBBON_EDGE_TAU) / RIBBON_EDGE_TAU)), RIBBON_EDGE_MIN, RIBBON_EDGE_MAX);
+    }
     veilNearDepth = 0.0;
     veilAheadDepth = 0.0;
     veilNearWidth = 0.0;
@@ -257,19 +275,19 @@ void main() {
         veilMiddle = float(UV2.x) / 4.0 * veilAheadDepth;
         veilWidth = float(UV2.y) / 4.0 * veilAheadDepth;
     }
-    if (!six && Emit > 129.5) {
+    if (!six && !ribbon && Emit > 129.5) {
         emitSpot = 1.0;
         emitGain = 1.0;
         // spot light is linear: hue — in the vertex colour, magnitude — in UV2.x, covered share — in UV2.y
         // (FxBloom.magnitude)
         vertexColor = vec4(Color.rgb * bloomMag(float(UV2.x)), bloomMag(float(UV2.y)));
-    } else if (!six && Emit > 1.5) {
+    } else if (!six && !ribbon && Emit > 1.5) {
         emitGain = bloomGain(Emit - 2.0);
     }
     // a spot — only in the glow pass; a square that glows by spots — only in the layer: the other one is beyond the
     // frame
     bool glowPass = FxGlowPass.x > 0.5;
-    if (!six && ((Emit > 129.5 && !glowPass) || (Emit > 0.5 && Emit < 1.5 && glowPass))) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    if (!six && !ribbon && ((Emit > 129.5 && !glowPass) || (Emit > 0.5 && Emit < 1.5 && glowPass))) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     // glare and veil with a probe: the pall and mushrooms in front of the source — already in it (fx_probe, up to the
     // source itself); at the corners
     // of the square at the eye they must not be counted — light at the eye comes from the source, and the glare's

@@ -64,16 +64,20 @@ class FarFlightViewTest {
         assertEquals(1, out[1], 1e-12);
     }
 
+    /**
+     * A trail narrower than {@link Sight#MIN_PIXELS} on screen is drawn that wide ({@link FarSprites.Ribbons#end}: its width at half
+     * depth one and a half pixels) and paler by the same amount: the same matter across, τ·σ.
+     */
     @Test
     void thinTrailKeepsItsCoverage() {
-        double[] out = new double[2];
-        FarFlightView.ribbon(4, 100, PIXEL, out);
-        assertEquals(2 * FarSprites.RIBBON, out[0], 1e-9, "close - its width");
-        assertEquals(1, out[1], 1e-12);
-        FarFlightView.ribbon(1, 5000, PIXEL, out);
-        double drawn = out[0] / FarSprites.RIBBON;
-        assertEquals(0.75 * PIXEL * 5000, drawn, 1e-9, "already a pixel - one and a half pixels");
-        assertEquals(1, 2 * drawn * out[1], 1e-9, "and paler by the same amount");
+        FarSprites.End end = new FarSprites.End();
+        double sigma = 1.7, e = 0.8, tau = e / (Math.sqrt(2 * Math.PI) * sigma);
+        FarSprites.Ribbons.end(end, 0, 0, 100, sigma, e, 1, 1, 1, 1, 0, 0, 0, PIXEL);
+        assertEquals(sigma, end.sigma, 1e-12, "close - its width");
+        assertEquals(tau, end.tau, 1e-12);
+        FarSprites.Ribbons.end(end, 0, 0, 5000, 0.4, e, 1, 1, 1, 1, 0, 0, 0, PIXEL);
+        assertEquals(Sight.MIN_PIXELS * PIXEL * 5000, 2 * FarSprites.HALF_DEPTH * end.sigma, 1e-9, "already a pixel - one and a half pixels");
+        assertEquals(e / Math.sqrt(2 * Math.PI), end.tau * end.sigma, 1e-12, "and paler by the same amount");
     }
 
     @Test
@@ -143,30 +147,6 @@ class FarFlightViewTest {
         static double at(Flame flame, double d) {
             double r = flame.lightRadius();
             return flame.brightness() * r * r / Math.max(d * d, r * r);
-        }
-    }
-
-    /**
-     * SAM trace close up (complaint 22.10: “a flat tape with straight edges, the camera has a plane across the frame”): the tube, large on the
-     *  screen, is drawn by billows like clouds, and the tape remains where the tube is - a line of several pixels. The width is at the
-     *  point of the segment closest to the eye: the segment that passes near the camera itself is only billows.
-     */
-    @Test
-    void wideTubeOnScreenIsPuffsNotARibbon() {
-        double width = 5;
-        assertEquals(1, FarFlightView.puffShare(width, 30, PIXEL), 1e-12, "5 m in 30 blocks – billows");
-        assertEquals(1, FarFlightView.puffShare(width, 0.5, PIXEL), 1e-12, "eye at the tube - billows and veil, not a plane");
-        assertEquals(0, FarFlightView.puffShare(width, 2000, PIXEL), 1e-12, "for 2 km - line: tape");
-        // salvo "Grad" for 1,7 km (frames VXC4, 22.10): trail in 10 s - 11 m (5,7 px) - billows, not a strip of tapes; in 1 s - 3 m
-        //  (1,6 px, cross-section narrower than a pixel) - tape
-        assertEquals(1, FarFlightView.puffShare(11, 1700, PIXEL), 1e-12, "trail \"Grad\" in 10 s for 1,7 km - billows");
-        assertEquals(0, FarFlightView.puffShare(3, 1700, PIXEL), 1e-12, "trail in 1 s for 1,7 km - tape");
-        double prev = 1;
-        for (double gap = 10; gap < 3000; gap *= 1.05) {
-            double s = FarFlightView.puffShare(width, gap, PIXEL);
-            assertTrue(s <= prev + 1e-12, "further - less billows, no jumps");
-            assertTrue(prev - s < 0.2, "smooth transition: " + gap);
-            prev = s;
         }
     }
 
@@ -293,28 +273,6 @@ class FarFlightViewTest {
         p.add(0, 100, 0, 41, trail, 0, 1, TrailPoints.NONE, 0.01f, 1200, 0, 5, 0, 0, 0.01f, 3);
         p.expire(42);
         assertFalse(p.isEmpty(), "a point laid after the night");
-    }
-
-    @Test
-    void ribbonToneMatchesSmokeTextures() throws java.io.IOException {
-        // volume billows lie on the tape: with the same average tone they are its irregularities, not dark beads
-        double light = 0, cover = 0;
-        for (int k = 0; k < 16; k++) {
-            String path = String.format(java.util.Locale.ROOT, "/assets/incoming/textures/fx/particle/smoke_%02d.png", k);
-            try (java.io.InputStream in = FarFlightViewTest.class.getResourceAsStream(path)) {
-                assertNotNull(in, path);
-                java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(in);
-                for (int y = 0; y < img.getHeight(); y++) {
-                    for (int x = 0; x < img.getWidth(); x++) {
-                        int argb = img.getRGB(x, y);
-                        double a = (argb >>> 24) / 255.0;
-                        light += a * ((argb >> 16 & 255) + (argb >> 8 & 255) + (argb & 255)) / (3 * 255.0);
-                        cover += a;
-                    }
-                }
-            }
-        }
-        assertEquals(FarFlightView.TONE, light / cover, 0.03);
     }
 
     @Test

@@ -73,7 +73,6 @@ class CapTraceProbe {
             FarFlightView.reset();
             for (int frame = 0; frame < 3; frame++) {
                 screen = new Trace(view);
-                FarFlightView.budget();
                 shot.emit(now, SmokePuffs.sink(view, screen, shot, now));
                 SmokePuffs.flush();
             }

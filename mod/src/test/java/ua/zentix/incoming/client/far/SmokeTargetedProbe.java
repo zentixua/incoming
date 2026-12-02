@@ -38,7 +38,6 @@ class SmokeTargetedProbe {
             SmokeFillTest.Screen s = new SmokeFillTest.Screen(view);
             for (int i = 0; i < 3; i++) {
                 s.clear();
-                FarFlightView.budget();
                 source.emit(0, SmokePuffs.sink(view, s, source, 0));
                 SmokePuffs.flush();
             }
