@@ -631,6 +631,12 @@ public final class PallPass {
     @Nullable
     static ShaderInstance singleMarch, march, resolve, composite, shadow, footLighting, mushTaus, froxel, froxelSum, mix, heroLight;
     /**
+     * The conventional volumes alone ({@code fx_pall_hero}), for a frame with nothing else for the pall ({@link Frame#heroesOnly}):
+     * the same volumes as the general ray without the nuclear parts' registers (null: the general ray draws them).
+     */
+    @Nullable
+    static ShaderInstance heroMarch;
+    /**
      * The conventional volumes' light cache ({@code fx_hero_light}, hero.glsl {@code heroLit}): {@link #HERO_LIGHT_N}³ nodes of
      * each volume's box in {@link #HERO_LIGHT_GROUPS} groups of four envelope depths, packed as (volume, height layer, x) ×
      * (volume row, group, z), linear within a layer. Baked once a frame before the rays, by every view for itself (the views
@@ -1044,6 +1050,9 @@ public final class PallPass {
 
         ShaderInstance ray = march;
         if (singleMarch != null && (warming ? submits(singleMarch, true) : f.singleRay())) ray = singleMarch;
+        if (heroMarch != null && (warming ? submits(heroMarch, true) : f.heroesOnly())) ray = heroMarch;
+        // the ray draws the conventional volumes (the general ray or the volumes' own)
+        boolean heroRay = ray == march || ray == heroMarch;
 
         // 0. mushroom sun shadow map — frame mushroom tiles stacked vertically
         if (shade) {
@@ -1055,7 +1064,7 @@ public final class PallPass {
         }
 
         // 0b. the volumes' light cache: every volume's envelope depths at its nodes, once, for every ray sample (fx_hero_light)
-        boolean heroLit = heroLight != null && heroLightMap() && (warming || f.heroCount > 0 && ray == march);
+        boolean heroLit = heroLight != null && heroLightMap() && (warming || f.heroCount > 0 && heroRay);
         if (heroLit) {
             ShaderInstance hl = heroLight;
             int count = Math.max(1, f.heroCount), perRow = MushroomField.WIDTH / 16;
@@ -1241,7 +1250,7 @@ public final class PallPass {
         r.safeGetUniform("PallHalf").set(0f, 2f);
         quad(r, false, warming);
         // the volumes alone, by the same rules into the history's right half (their own history only if it holds last frame's)
-        boolean volumes = f.heroCount > 0 && ray == march;
+        boolean volumes = f.heroCount > 0 && heroRay;
         if (volumes) {
             RenderSystem.viewport(lowW, 0, lowW, lowH);
             RenderSystem.setShaderTexture(0, TEXTURES[HERO_RAYS]);
@@ -1372,7 +1381,7 @@ public final class PallPass {
     private static final class Prepared {
         private static final List<Supplier<ShaderInstance>> PROGRAMS = List.of(
                 () -> shadow, () -> footLighting, () -> mushTaus, () -> froxel, () -> froxelSum, () -> heroLight, () -> march,
-                () -> resolve, () -> mix, () -> composite, () -> singleMarch, () -> DustWallPass.march,
+                () -> heroMarch, () -> resolve, () -> mix, () -> composite, () -> singleMarch, () -> DustWallPass.march,
                 () -> DustWallPass.pack, () -> DustWallPass.resolve, () -> DustWallPass.limit, () -> composite, () -> composite);
         private final ShaderInstance[] shaders = new ShaderInstance[PROGRAMS.size()];
         private final int[] ids = new int[shaders.length];
@@ -1381,7 +1390,7 @@ public final class PallPass {
 
         // Base stages end with the no-wall display. The wall then supplies its atlas to the
         // unblended RGBA16F layer composite and the blended display composite on separate loading frames.
-        private static final int BASE_STAGES = 10;
+        private static final int BASE_STAGES = 11;
 
         boolean wallStage() {
             return stage >= BASE_STAGES;
@@ -1473,7 +1482,7 @@ public final class PallPass {
             Uniform.uploadInteger(Uniform.glGetUniformLocation(s.getId(), "PallNoise"), NOISE_UNIT);
             // fireball surface pattern is also 3D, on its own unit
             NukeBallSurface.bind(s);
-            if (s == march && heroLightMap >= 0) {
+            if ((s == march || s == heroMarch) && heroLightMap >= 0) {
                 GlStateManager._activeTexture(GL13.GL_TEXTURE0 + HERO_LIGHT_UNIT);
                 GL11.glBindTexture(GL11.GL_TEXTURE_2D, heroLightMap);
                 GlStateManager._activeTexture(unit);
@@ -1485,7 +1494,7 @@ public final class PallPass {
         if (withNoise) {
             GlStateManager._activeTexture(GL13.GL_TEXTURE0 + NOISE_UNIT);
             GL11.glBindTexture(GL12.GL_TEXTURE_3D, 0);
-            if (s == march) {
+            if (s == march || s == heroMarch) {
                 GlStateManager._activeTexture(GL13.GL_TEXTURE0 + HERO_LIGHT_UNIT);
                 GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
             }

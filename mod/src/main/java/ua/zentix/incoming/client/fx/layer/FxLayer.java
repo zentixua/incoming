@@ -134,6 +134,15 @@ public final class FxLayer {
             Incoming.LOG.error("Nuclear dust pall shaders failed to load: no dust pall", ex);
         }
         try {
+            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_pall_hero"), DefaultVertexFormat.POSITION), s -> {
+                // ShaderInstance logs a link failure and still returns a program.
+                PallPass.heroMarch = GlStateManager.glGetProgrami(s.getId(), GL20.GL_LINK_STATUS) != 0 ? s : null;
+            });
+        } catch (IOException ex) {
+            PallPass.heroMarch = null;
+            Incoming.LOG.error("Blast cloud volume ray shader failed to load: the general pall ray draws the volumes", ex);
+        }
+        try {
             e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_pall_single"), DefaultVertexFormat.POSITION), s -> {
                 // ShaderInstance logs a link failure and still returns a program.
                 PallPass.singleMarch = GlStateManager.glGetProgrami(s.getId(), GL20.GL_LINK_STATUS) != 0 ? s : null;

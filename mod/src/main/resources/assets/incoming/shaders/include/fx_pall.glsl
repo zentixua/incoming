@@ -1587,7 +1587,7 @@ vec4 whirlCell(vec3 q, float t, vec3 flame) {
 
 #if !defined(PALL_FROXEL) && !defined(PALL_FROXEL_SUM)
 #ifndef PALL_MUSH_TAUS
-#if !defined(PALL_FOOT_CACHE) && !defined(PALL_HERO_LIGHT)
+#if !defined(PALL_FOOT_CACHE) && !defined(PALL_HERO_LIGHT) && !defined(PALL_HERO_ONLY)
 void main() {
     // ray-frame pixel of this target pixel: one per n × n block, the block's pixel taken this frame
     vec2 low = floor(gl_FragCoord.xy) * PallInterleave.x + PallInterleave.yz + 0.5;
@@ -1823,6 +1823,35 @@ void main() {
 #ifdef PALL_HERO
     heroColor = vec4(min(gHeroLight, vec3(6.0e4)), clamp(gHeroTr, 0.0, 1.0));
 #endif
+}
+
+#elif defined(PALL_HERO_ONLY)
+// The conventional volumes alone (fx_pall_hero, PallPass.Frame.heroesOnly): the general ray's result where it has no pall, mushroom,
+// fire, whirl, Wilson cloud or dust wave, which ends with its volumes merged after its empty loop (passesBefore at 1e8)
+void main() {
+    vec2 low = floor(gl_FragCoord.xy) * PallInterleave.x + PallInterleave.yz + 0.5;
+    ivec2 full = ivec2((floor(low) + 0.5) * PallFrame.z);
+    ivec2 size = textureSize(Sampler0, 0);
+    float depth = texelFetch(Sampler0, clamp(full, ivec2(0), size - 1), 0).r;
+    vec2 ndc = (vec2(full) + 0.5) / vec2(size) * 2.0 - 1.0;
+    vec4 farPoint = InvViewProj * vec4(ndc, 1.0, 1.0);
+    vec3 dir = normalize(farPoint.xyz / farPoint.w);
+    vec4 nextPoint = InvViewProj * vec4(ndc + vec2(0.0, 2.0 * PallFrame.z / float(size.y)), 1.0, 1.0);
+    gPixel = length(normalize(nextPoint.xyz / nextPoint.w) - dir);
+    float axis = max(dot(dir, PallForward), 1e-3);
+    // no world behind the pixel: with no detonation slot the general ray finds no pall terrain either (pallFloor: 1e9)
+    float scene = pallScene(depth);
+    if (scene < 1e8) scene /= axis;
+    float jitter = fract(texelFetch(Sampler2, ivec2(mod(low, 64.0)), 0).r + PallFrame.x * 0.618034);
+    gJitter = jitter;
+    pallLighting(dir);
+    heroSetup(dir, scene, jitter, ndc);
+    float transmit = gHeroTr, haze = gHeroHaze;
+    float cover = max(1.0 - transmit - haze, 0.0);
+    vec3 shown = pallShown(gHeroLight, cover) + haze * pallAirLight(dir);
+    vec4 res = vec4(shown, min(transmit, 1.0));
+    fragColor = pallValid(res) ? res : vec4(0.0, 0.0, 0.0, -1.0);
+    heroColor = vec4(min(gHeroLight, vec3(6.0e4)), clamp(gHeroTr, 0.0, 1.0));
 }
 
 #elif defined(PALL_HERO_LIGHT)
