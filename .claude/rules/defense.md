@@ -105,7 +105,10 @@ paths:
   `shootsDownHostileDrones`); a single angular speed has the same problem.
 - Cold ejection: gas throws the missile up at `InterceptorSpec.ejectSpeed` so it coasts to `EJECT_HEIGHT` (30 m) at
   `launchSpeed`, unpowered (phase READY, synced through the age: `ejectTicks`, ~27). Every motor clock (rail, boost,
-  fuel, fuze arming, plume, sound, ignition flash) counts `litAge`, from ignition; READY draws no flame and is silent.
+  fuel, fuze arming, plume, sound, ignition flash) counts `litAge`, from ignition; READY draws no flame and no motor sound;
+  presentation: the gas pop (`InterceptorSound.POP`, catapult recording) and the canister puff (`Exhaust.canisterPuff`) at launch, the
+  start burst at ignition (`Exhaust.igniting`, `FireFramesTest`). Minimum range: closer than ~35 blocks at launch a Shahed gets
+  through (`SamPopUpProbeTest`, stated in the guide).
 - The motor follows the flight scale like speed does (`boostAccel(x)`, `boostTicks(x)`). Real top speed reached in
   the game's 1.5 s would be ~70 g axial: the missile lights at 9 blocks/tick and keeps accelerating through
   its pitch-over while its turn rate falls (ω = a/v), so it climbs ~800 blocks before it can level off, above any

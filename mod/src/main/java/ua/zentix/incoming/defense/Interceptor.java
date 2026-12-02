@@ -12,6 +12,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.entity.InterceptorEntity;
 import ua.zentix.incoming.entity.StrikeProjectile;
+import ua.zentix.incoming.guidance.Ballistics;
 import ua.zentix.incoming.guidance.Homing;
 import ua.zentix.incoming.target.Sides;
 import ua.zentix.incoming.util.Terrain;
@@ -200,7 +201,7 @@ public final class Interceptor {
         if (lit <= 0) {
             // cold ejection: thrown straight up by the gas generator, unpowered, slowing under gravity until the motor lights
             // (InterceptorSpec.ejectTicks: at 30 m, moving at the rail exit speed)
-            speed = Math.max(0, spec.ejectSpeed() - age * ua.zentix.incoming.guidance.Ballistics.GRAVITY);
+            speed = Math.max(0, spec.ejectSpeed() - age * Ballistics.GRAVITY);
             return pos.add(dir.scale(speed));
         }
         if (lit > spec.railTicks()) {

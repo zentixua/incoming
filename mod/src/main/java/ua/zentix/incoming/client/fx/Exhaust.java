@@ -280,12 +280,20 @@ public final class Exhaust {
      */
     public static void interceptor(InterceptorEntity e) {
         if (!(e.level() instanceof ClientLevel level)) return;
-        int age = e.age(), lit = InterceptorSpec.SAM.litAge(age);
+        int age = e.age(), lit = InterceptorSpec.SAM.litAge(e.age());
         Vec3 back = Local.offset(e.getYRot(), e.getXRot(), 0, 0, -1);
-        if (age <= 2 && EJECTED.putIfAbsent(e, Boolean.TRUE) == null) canisterPuff(level, e, back, age);
-        if (lit < 0 || lit >= BURST_TICKS || IGNITED.putIfAbsent(e, Boolean.TRUE) != null) return;
+        if (age <= PUFF_TICKS && EJECTED.putIfAbsent(e, Boolean.TRUE) == null) canisterPuff(level, e, back, age);
+        if (!igniting(lit) || IGNITED.putIfAbsent(e, Boolean.TRUE) != null) return;
         Vec3 nozzle = e.position().add(back.scale(InterceptorSpec.SAM.noseLength()));
         burst(level, FlameModel.at(ClientWeaponSpec.SAM_BOOST, e.getY() - Terrain.sea(level)), nozzle, back, 1);
+    }
+
+    /** Ticks after launch within which a client seeing the missile shows the canister puff (later: met in flight, no puff). */
+    static final int PUFF_TICKS = 2;
+
+    /** The SAM motor's start burst window, ticks since ignition ({@code InterceptorSpec.litAge}): never in the canister or the unpowered rise. */
+    static boolean igniting(int lit) {
+        return lit >= 0 && lit < BURST_TICKS;
     }
 
     /**

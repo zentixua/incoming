@@ -19,12 +19,15 @@ import ua.zentix.incoming.guidance.FlightController;
 import ua.zentix.incoming.strike.Waypoints;
 import java.util.ArrayList;
 import ua.zentix.incoming.registry.ModEntities;
+import ua.zentix.incoming.strike.FarFlights;
 import ua.zentix.incoming.strike.FlightScale;
+import ua.zentix.incoming.strike.Hearing;
 import ua.zentix.incoming.strike.VirtualFlights;
 import ua.zentix.incoming.strike.RoundEnd;
 import ua.zentix.incoming.strike.WeaponSpec;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.target.Target;
+import ua.zentix.incoming.util.Air;
 import ua.zentix.incoming.util.Terrain;
 
 import java.util.UUID;
@@ -88,11 +91,11 @@ public class BomberEntity extends StrikeProjectile {
      * projectiles are sent, {@code FarFlights.range}) or hear it ({@code Hearing.audible}): it flies on until nobody can.
      */
     private boolean watched(ServerLevel level) {
-        double reach2 = ua.zentix.incoming.strike.FarFlights.range() * ua.zentix.incoming.strike.FarFlights.range();
-        var weather = ua.zentix.incoming.util.Air.weather(level);
+        double reach2 = FarFlights.range() * FarFlights.range();
+        var weather = Air.weather(level);
         for (var player : level.players()) {
             if (player.position().subtract(position()).horizontalDistanceSqr() <= reach2
-                    || ua.zentix.incoming.strike.Hearing.audible(this, player.position(), weather)) return true;
+                    || Hearing.audible(this, player.position(), weather)) return true;
         }
         return false;
     }

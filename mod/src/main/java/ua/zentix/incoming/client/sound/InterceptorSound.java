@@ -31,8 +31,16 @@ public final class InterceptorSound {
      * Recording shift within ±25 %. Presentation.
      */
     static final double VOICE = 1.2;
-    /** Launch rail exit sound is audible only if engine sound reached the ear from the first boost ticks (presentation). */
+    /** The pop and the ignition are heard only if their sound reached the ear within this many ticks of them (presentation). */
     static final int IGNITION_HEARD = 10;
+    /**
+     * presentation: the cold launch's gas pop out of the canister, A-weighted sound power, dBA (est.: louder than the Lancet's 120 dBA
+     * pneumatic catapult, {@code WeaponSpec.LOITER_NOISE}: the gas generator throws the 9M96, ~330 kg, out at ~29 m/s, ~140 kJ). Played
+     * with the catapult recording ({@code loiter.launch}), a lower voice for the larger tube.
+     */
+    static final double POP = 130;
+    /** Pop recording voice (presentation). */
+    static final float POP_VOICE = 0.8f;
     /**
      * Body from spec for the N-wave when missile is supersonic ({@link Booms}: flight scale up to real 9M96 speed).
      * SAM has no airflow layer: recording pitch ({@code reference}) is unnecessary.
@@ -66,16 +74,27 @@ public final class InterceptorSound {
     }
 
     /**
-     * Engine first audible at the ear: if it is the launch rail exit sound (not mid-flight — missile appeared on
-     * client already travelling), ignition impact works like projectile boosters ({@code EngineSound.launchEvents}):
-     * booster launch recording ({@code launch.booster}) with volume from full-thrust boost-engine sound power and
-     * path to ear, with that engine's voice.
+     * A new phase at the ear ({@code prev}: the phase heard before, −1 none). The ejection heard from its start: the canister pop
+     * ({@link #POP}). The motor heard from its first ticks (not a missile met mid-flight): the ignition impact, like projectile boosters
+     * ({@code EngineSound.launchEvents}): booster launch recording ({@code launch.booster}) with volume from full-thrust boost-engine
+     * sound power and path to ear, with that engine's voice.
      */
-    static void heard(Emission e) {
-        if (!FlightPhase.byId(e.phase()).boosterLit() || e.phaseAge() >= IGNITION_HEARD) return;
+    static void heard(Emission e, int prev) {
+        FlightPhase ph = FlightPhase.byId(e.phase());
+        Vec3 at = new Vec3(e.x(), e.y(), e.z());
+        if (ph == FlightPhase.READY) {
+            if (prev < 0 && e.phaseAge() < IGNITION_HEARD) {
+                double[] bands = new double[Propagation.BANDS];
+                double level = Propagation.level(POP - Spectra.LOITER_LAUNCH.aWeighting(), Spectra.LOITER_LAUNCH, e.path(e.distance()), bands);
+                double v = Loudness.gain(level, Propagation.margin(bands, e.weather()));
+                if (v > 0.01) ClientSounds.atEar(ModSounds.LOITER_LAUNCH.get(), at, Loudness.volume(v, Loudness.ENGINE_LUFS), POP_VOICE);
+            }
+            return;
+        }
+        if (!ph.boosterLit() || e.phaseAge() >= IGNITION_HEARD) return;
         double[] bands = new double[Propagation.BANDS];
         double level = Propagation.level(BOOST.power(FlightPhase.BOOST, 0), Spectra.LAUNCH_BOOSTER, e.path(e.distance()), bands);
         double v = Loudness.gain(level, Propagation.margin(bands, e.weather()));
-        if (v > 0.01) ClientSounds.atEar(ModSounds.LAUNCH_BOOSTER.get(), new Vec3(e.x(), e.y(), e.z()), Loudness.motor(v), (float) VOICE);
+        if (v > 0.01) ClientSounds.atEar(ModSounds.LAUNCH_BOOSTER.get(), at, Loudness.motor(v), (float) VOICE);
     }
 }
