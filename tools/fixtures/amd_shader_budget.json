@@ -92,6 +92,12 @@
    "memory_mb": 102,
    "scratch": 0
   },
+  "fx_hero_light": {
+   "code_vert": 476,
+   "code_frag": 63788,
+   "memory_mb": 159,
+   "scratch": 0
+  },
   "fx_mush_shadow": {
    "code_vert": 476,
    "code_frag": 7508,
@@ -132,6 +138,12 @@
    "code_vert": 476,
    "code_frag": 7296,
    "memory_mb": 68,
+   "scratch": 0
+  },
+  "fx_pall_hero": {
+   "code_vert": 476,
+   "code_frag": 88332,
+   "memory_mb": 382,
    "scratch": 0
   },
   "fx_pall_mix": {

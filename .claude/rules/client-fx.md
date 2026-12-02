@@ -1313,7 +1313,8 @@ paths:
   it fails to parse or crashes — an ERROR “Couldn't load vanilla shader … skipping” in the log, and Veil does not
   recompile the shader. That happened to `fx_pall` in 3.7.0–3.8.0: a “#” in a comment (“review #441”) the parser takes
   as a node label; with a label, printing takes the hash of each function, and the hash of a `return;` without a value
-  is an NPE (`GlslReturnNode.hashCode`). Imports — only `#moj_import <incoming:name>` from `shaders/include`
+  is an NPE (`GlslReturnNode.hashCode`). A function prototype (a declaration before its definition) makes the parser fail the same way (`this.body` null):
+  define a function before its first call. Imports — only `#moj_import <incoming:name>` from `shaders/include`
   (`everyImportIsAnInclude`): a quoted import is looked up by NeoForge next to the shader; Forgified Fabric API (Fabric
   Rendering, present in the pack) prefixes the shader's namespace once more (`incoming:incoming:…` — the program is not
   created; `fx_pall_foot` did not load that way in 3.8.0); and Veil glues it to the file's own path.
