@@ -467,9 +467,8 @@ public final class FarBlasts {
             if (curtain != null && t < curtain.life) curtainClubs(curtain, t, seed, x, y, z, curtainK, dustR, dustG, dustB, out);
             out.slot(SLOT_CONDENSATION);
             if (t < model.condensationSeconds()) condensation(t, out);
-            out.slot(SLOT_WATER);
             // Jets come out of the surface, even when the charge itself is under it.
-            if (water != null) water.blobs(t, out, x, y + water.depth, z);
+            if (water != null) water.blobs(t, out, x, y + water.depth, z, SLOT_WATER);
             return true;
         }
 
@@ -533,7 +532,7 @@ public final class FarBlasts {
         out.look(SmokeGrid.Look.SMOKE, 0);
     }
 
-    /** Clump identities after the cloud model's ({@link CloudModel#SLOTS}): curtain jets, condensation, water. */
+    /** Clump identities after the cloud model's ({@link CloudModel#SLOTS}): curtain jets, condensation, water ({@link WaterBlast#SLOTS}). */
     static final int SLOT_CURTAIN = CloudModel.SLOTS, SLOT_CONDENSATION = SLOT_CURTAIN + Ejecta.SLOTS, SLOT_WATER = SLOT_CONDENSATION + 64;
 
     /**

@@ -24,7 +24,8 @@ paths:
   source cost plus margin before starting its next emit. Never replay a partial snapshot or one from the future.
   On return from exclusion, discard a snapshot older than 0.25 s until the first fresh update; continuously visible clouds retain their last
   complete snapshot even when the refresh round is longer at low FPS. Between refreshes a snapshot is replayed moved
-  on at each entry's rate from the sample before (matched by identity, `Sink.slot`), no farther ahead than that interval:
+  on at each entry's rate from the sample before (matched by identity, `Sink.slot`: every group whose count changes takes
+  its own numbers, or the matter after it moves at another entry's rate, `WaterReplayTest`), no farther ahead than that interval:
   held still, a cloud of a 100-strike round stood for ~6 frames and stepped every 0.1 s (`SmokeJitterTest`).
   Preserve original source order during replay: puff merging is order-sensitive. Nuclear sources (breach streaks, front dust,
   the flash's smoke) keep their puffs with the volume on (`Source.matterRows` false): hundreds of clumps over kilometres in

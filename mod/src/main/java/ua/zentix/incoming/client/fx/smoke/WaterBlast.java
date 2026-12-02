@@ -94,6 +94,8 @@ public final class WaterBlast {
     static final double FOAM_S = 15;
     /** Base-surge ring clumps. */
     static final int RING = 8;
+    /** Clump identities of one burst's spray ({@link #blobs}): its jet directions, then the ring. */
+    public static final int SLOTS = directions() + RING;
 
     /** Column height and radius, m; rise time to apex, s; water, kg; charge depth and water depth below it, m. */
     public final double height, radius, rise, water, depth, waterDepth;
@@ -370,11 +372,16 @@ public final class WaterBlast {
      * from slowest still-airborne water to fastest, round cross-section σ {@link #jet}; landed water is no longer
      * airborne. Mist forms base-surge ring during and after fall, near water, drifting with wind. false means no spray
      * left.
+     * <p>
+     * Identities ({@link SmokeGrid.Sink#slot}) from {@code slot} on, {@link #SLOTS} of them: one per jet direction, then the
+     * ring's clumps. Numbered in emission order, the ring renumbered when the jets landed and the preparation moved each
+     * ring clump on at the rate of the landed jet that had held its number: the mist flew across its ring, its drawn
+     * extinction +75 % and a street ray's transmittance 0.54 → 0.67 → 0.33 within a refresh round ({@code WaterReplayTest}).
      */
-    public boolean blobs(double t, SmokeGrid.Sink out, double x, double y, double z) {
+    public boolean blobs(double t, SmokeGrid.Sink out, double x, double y, double z, int slot) {
         if (t < 0) return true;
         double each = asGridDrops(water) / directions(), drop = 0.5 * G * t * t;
-        for (int k = 0; k < TILTS.length; k++) {
+        for (int k = 0, first = slot; k < TILTS.length; first += AROUND[k], k++) {
             double a = TILTS[k] * cone, lo = slowest(t, a);
             if (lo >= 1) continue;
             double share = (1 - lo) / (1 - SPEED_MIN), up = Math.cos(a), side = Math.sin(a);
@@ -384,6 +391,7 @@ public final class WaterBlast {
             for (int i = 0; i < AROUND[k]; i++) {
                 // jets around circle: each angle triplet has own rotation (not a line); no seed needed, shape is shared
                 double az = 2 * Math.PI * (i + 0.5 * k) / AROUND[k], ox = side * Math.cos(az), oz = side * Math.sin(az);
+                out.slot(first + i);
                 out.segment(x + mid * ox, y + mid * up - drop, z + mid * oz, half * ox, half * up, half * oz, jet, jet, 0, 0, each * share, 1, 1, 1,
                         CloudModel.T_AIR_K, lift);
             }
@@ -396,6 +404,7 @@ public final class WaterBlast {
             double sv = mistSigmaV(since), lean = air.wind(surgeTop()) * since;
             double r = ringCentre(since, CloudModel.DROP_K * mist, sv), sh = mistSigmaH(since, r);
             if (mist > 0) {
+                out.slot(slot + directions());
                 for (int i = 0; i < RING; i++) {
                     double a = 2 * Math.PI * i / RING;
                     out.blob(x + r * Math.cos(a) + air.windX() * lean, y + sv, z + r * Math.sin(a) + air.windZ() * lean, sh, sv, 0, 0, mist, 1, 1, 1,

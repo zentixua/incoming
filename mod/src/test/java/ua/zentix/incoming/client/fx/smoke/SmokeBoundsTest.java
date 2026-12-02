@@ -86,7 +86,7 @@ class SmokeBoundsTest {
                 var bound = new SmokeBounds(); water.bounds(t, bound, 0, 0, 0); String at = "water " + wind + " age " + t;
                 water.blobs(t, (x,y,z,ax,ay,az,sh,sv,s,d,w,r,g,b,k,rise) -> {
                     contains(bound,x-ax,y-ay,z-az,sh,sv,at); contains(bound,x+ax,y+ay,z+az,sh,sv,at);
-                }, 0, 0, 0);
+                }, 0, 0, 0, 0);
             }
         }
     }
