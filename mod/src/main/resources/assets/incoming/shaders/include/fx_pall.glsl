@@ -159,7 +159,7 @@ uniform mat4 SmokeBallLight;
 #endif
 
 out vec4 fragColor;
-#ifdef PALL_HERO
+#if defined(PALL_HERO) && !defined(PALL_HERO_LIGHT)
 // the conventional volumes alone on this ray (hero.glsl: their light with the air in front of each, linear, and their
 // transmittance), beside the whole ray in fragColor: the composite splits each matter at a surface by its own share
 out vec4 heroColor;
@@ -1587,7 +1587,7 @@ vec4 whirlCell(vec3 q, float t, vec3 flame) {
 
 #if !defined(PALL_FROXEL) && !defined(PALL_FROXEL_SUM)
 #ifndef PALL_MUSH_TAUS
-#ifndef PALL_FOOT_CACHE
+#if !defined(PALL_FOOT_CACHE) && !defined(PALL_HERO_LIGHT) && !defined(PALL_HERO_ONLY)
 void main() {
     // ray-frame pixel of this target pixel: one per n × n block, the block's pixel taken this frame
     vec2 low = floor(gl_FragCoord.xy) * PallInterleave.x + PallInterleave.yz + 0.5;
@@ -1822,9 +1822,55 @@ void main() {
     fragColor = pallValid(res) ? res : vec4(0.0, 0.0, 0.0, -1.0);
 #ifdef PALL_HERO
     heroColor = vec4(min(gHeroLight, vec3(6.0e4)), clamp(gHeroTr, 0.0, 1.0));
+    if ((gHeroDiag & 128) != 0) heroColor = vec4(gHeroLive, gHeroSamples, gHeroCross, gHeroCount);
 #endif
 }
 
+#elif defined(PALL_HERO_ONLY)
+// The conventional volumes alone (fx_pall_hero, PallPass.Frame.heroesOnly): the general ray's result where it has no pall, mushroom,
+// fire, whirl, Wilson cloud or dust wave, which ends with its volumes merged after its empty loop (passesBefore at 1e8)
+void main() {
+    vec2 low = floor(gl_FragCoord.xy) * PallInterleave.x + PallInterleave.yz + 0.5;
+    ivec2 full = ivec2((floor(low) + 0.5) * PallFrame.z);
+    ivec2 size = textureSize(Sampler0, 0);
+    float depth = texelFetch(Sampler0, clamp(full, ivec2(0), size - 1), 0).r;
+    vec2 ndc = (vec2(full) + 0.5) / vec2(size) * 2.0 - 1.0;
+    vec4 farPoint = InvViewProj * vec4(ndc, 1.0, 1.0);
+    vec3 dir = normalize(farPoint.xyz / farPoint.w);
+    vec4 nextPoint = InvViewProj * vec4(ndc + vec2(0.0, 2.0 * PallFrame.z / float(size.y)), 1.0, 1.0);
+    gPixel = length(normalize(nextPoint.xyz / nextPoint.w) - dir);
+    float axis = max(dot(dir, PallForward), 1e-3);
+    // no world behind the pixel: with no detonation slot the general ray finds no pall terrain either (pallFloor: 1e9)
+    float scene = pallScene(depth);
+    if (scene < 1e8) scene /= axis;
+    float jitter = fract(texelFetch(Sampler2, ivec2(mod(low, 64.0)), 0).r + PallFrame.x * 0.618034);
+    gJitter = jitter;
+    pallLighting(dir);
+    heroSetup(dir, scene, jitter, ndc);
+    vec4 res = vec4(pallShown(gHeroLight, max(1.0 - gHeroTr - gHeroHaze, 0.0)) + gHeroHaze * pallAirLight(dir), min(gHeroTr, 1.0));
+    fragColor = pallValid(res) ? res : vec4(0.0, 0.0, 0.0, -1.0);
+    heroColor = vec4(min(gHeroLight, vec3(6.0e4)), clamp(gHeroTr, 0.0, 1.0));
+    if ((gHeroDiag & 128) != 0) heroColor = vec4(gHeroLive, gHeroSamples, gHeroCross, gHeroCount);
+}
+
+#elif defined(PALL_HERO_LIGHT)
+// The volumes' light cache (hero.glsl heroLit): rows are (cloud row, group, z node), columns (cloud, height layer, x node); each
+// texel one node's envelope depths of its group, once a frame for every ray sample to read
+void main() {
+    ivec2 at = ivec2(gl_FragCoord.xy);
+    int k = (at.y / (HERO_LIGHT_GROUPS * HERO_LIGHT_N)) * HERO_PER_ROW + at.x / (HERO_LIGHT_N * HERO_LIGHT_N);
+    int g = (at.y / HERO_LIGHT_N) % HERO_LIGHT_GROUPS;
+    if (k >= int(PallHeroes + 0.5)) {
+        fragColor = vec4(0.0);
+        return;
+    }
+    heroLoad(k);
+    vec3 c = vec3(float(at.x % HERO_LIGHT_N), float((at.x / HERO_LIGHT_N) % HERO_LIGHT_N), float(at.y % HERO_LIGHT_N));
+    vec3 p = heroLightPoint(c);
+    pallLighting(p / max(length(p), 1e-3));
+    // half-float target: depths beyond 6·10⁴ pass no light anyway
+    fragColor = min(heroLightDepths(p, g), vec4(6.0e4));
+}
 #else
 // One table per frame, not one lighting calculation per ray step. The integration reads it only in carried dust.
 void main() {

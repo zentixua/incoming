@@ -132,7 +132,7 @@ class HeroShapeTest {
         }
     }
 
-    /** hero.glsl's soot and dust constants are the Java matter's ({@link SmokeGrid#SOOT_W}, {@code SOOT_G}, {@code DUST_G}). */
+    /** hero.glsl's soot and dust constants are the Java matter's ({@link SmokeGrid#SOOT_W}, {@code SOOT_G}, {@code DUST_G}), its skirt chord the shape's. */
     @Test
     void shaderMatterIsTheJavaMatter() throws java.io.IOException {
         String glsl;
@@ -140,10 +140,12 @@ class HeroShapeTest {
             glsl = new String(java.util.Objects.requireNonNull(in).readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
         }
         var c = new java.util.HashMap<String, Double>();
-        var m = java.util.regex.Pattern.compile("const\\s+float\\s+(SMOKE_\\w+)\\s*=\\s*([-0-9.eE]+)\\s*;").matcher(glsl);
+        var m = java.util.regex.Pattern.compile("const\\s+float\\s+((?:SMOKE|HERO)_\\w+)\\s*=\\s*([-0-9.eE]+)\\s*;").matcher(glsl);
         while (m.find()) c.put(m.group(1), Double.parseDouble(m.group(2)));
         assertEquals(SmokeGrid.SOOT_W, c.get("SMOKE_SOOT_W"), 1e-6);
         assertEquals(SmokeGrid.SOOT_G, c.get("SMOKE_SOOT_G"), 1e-6);
         assertEquals(SmokeGrid.DUST_G, c.get("SMOKE_DUST_G"), 1e-6);
+        assertEquals(HeroShape.SKIRT_EQUIVALENT, c.get("HERO_SKIRT_EQ"), 1e-5);
+        assertEquals(Math.pow(2, 0.25), c.get("HERO_SKIRT_BOUND"), 1e-6);
     }
 }
