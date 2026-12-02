@@ -13,7 +13,7 @@ public final class Spectra {
     public static final Spectrum MISSILE_ENGINE = Spectrum.of(-19.6, -9.5, -8.5, -9.4, -7.1, -3.9, 0.0, -9.9);
     public static final Spectrum MISSILE_ENGINE_REAR = Spectrum.of(-10.8, -0.4, 0.0, -5.4, -9.0, -11.8, -10.9, -20.6);
     public static final Spectrum BOMBER_ENGINE = Spectrum.of(-4.9, -1.0, 0.0, -1.2, -2.7, -3.5, -3.4, -7.7);
-    public static final Spectrum BOMB_FALL = Spectrum.of(-24.2, -17.9, -9.7, -3.0, 0.0, -5.4, -12.2, -16.3);
+    public static final Spectrum BOMB_FALL = Spectrum.of(-37.6, -21.2, -10.2, -2.9, 0.0, -5.7, -15.0, -22.0);
     public static final Spectrum BOOSTER_ENGINE = Spectrum.of(0.0, -1.5, -6.4, -10.4, -11.1, -8.5, -15.8, -33.0);
     public static final Spectrum ROCKET_INCOMING = Spectrum.of(-18.8, -8.5, -0.9, 0.0, -0.0, -4.8, -15.7, -23.6);
     public static final Spectrum BOMB_DRILL = Spectrum.of(0.0, -5.0, -3.7, -3.9, -7.6, -11.8, -23.7, -47.6);

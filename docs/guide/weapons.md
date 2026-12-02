@@ -268,7 +268,8 @@ The B-2 accepts up to five map/command route points over a path of up to 30 km. 
 ![B-2 in flight](img/weapon-b2.jpg)
 
 A B-2 arrives from far away and drops a GBU-57 bunker buster. Use it on bunkers and underground bases. SAM radar
-detects the B-2 very late. Can carry a nuclear warhead.
+detects the B-2 very late. Can carry a nuclear warhead. The falling bomb is heard as tearing, rushing air; a smooth
+bomb body does not whistle.
 
 **How deep it goes.** The bomb hits the ground with the speed and angle its fall gives it and keeps going in a straight
 line. How far depends on that speed, on the bomb (13.6 t, 0.8 m across, a pointed nose) and on what it goes through:

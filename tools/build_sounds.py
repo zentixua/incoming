@@ -28,7 +28,7 @@ tools/.sound-cache/; lossless originals (src(…, orig=True); Freesound login re
 in tools/.sound-cache/orig/.
 
 How each sound is built:
-- motor loops (Shahed, missile, B-2, bomb whistle, wind, rain): a stationary recording segment looped seamlessly
+- motor loops (Shahed, missile, B-2, falling bomb, wind, rain): a stationary recording segment looped seamlessly
   (tail crossfaded into the start); the client loops it indefinitely and controls volume, pitch and Doppler;
 - explosions (blasts section): originals in near, mid, far and low-hit perspectives; the client mixes by pressure
   and air at the ear, pitch by charge (client/sound/BlastMix), terrain echoes (client/sound/BlastEchoes). No soft limiter:
@@ -788,12 +788,12 @@ def bomber():
     write("bomber_engine", engine(loop(near, 10.0, 1.0), MOTOR_LUFS, "bomber_engine"), "bomber.engine", "subtitles.incoming.bomber")
     write("bomber_engine_far", engine(loop(air(near, FAR_M), 10.0, 1.0), MOTOR_LUFS, "bomber_engine_far"), "bomber.engine.far",
           "subtitles.incoming.bomber")
-    # falling bomb: tearing air (flow) plus overhead projectile howl
+    # falling bomb: tearing air (flow) plus overhead projectile howl, both recorded; a smooth ogive body in flight has no
+    # tonal whistle (no synthesized tone over them)
     wind = np.tile(cut(src(162417), 0, 6.2), 3)
     sh = cut(src(483296), 1.6, 18.3)
     sh = pad(np.tile(sh, 2), len(wind))
-    fall = mix((F(wind, lo=200, hi=12000, bells=[(1100, 6, 0.4)]), 1.0), (F(sh, lo=400, hi=9000), 0.7),
-               (syn.bomb_fall(len(wind) / SR)[:len(wind)], 0.35))
+    fall = mix((F(wind, lo=200, hi=12000, bells=[(1100, 6, 0.4)]), 1.0), (F(sh, lo=400, hi=9000), 0.7))
     # wind/projectile-flyby splice varies by ~1.2 dB in loudness (no steady falling-bomb recording)
     write("bomb_fall", engine(loop(fall, 8.0), MOTOR_LUFS, "bomb_fall", False), "bomb.fall", "subtitles.incoming.bomb.fall")
     write("bomb_fall_far", engine(loop(air(fall, FAR_M), 8.0), MOTOR_LUFS, "bomb_fall_far", False), "bomb.fall.far",

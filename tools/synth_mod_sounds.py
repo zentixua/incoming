@@ -68,61 +68,6 @@ def loop(sig, seconds, fade=0.5):
     return out
 
 
-# ---------------------------------------------------------------- Shahed: two-stroke "moped" and pusher propeller
-
-def drone_engine(dur=7.0, f_rot=100.0):
-    n = int(dur * SR)
-    t = np.arange(n) / SR
-    fr = f_rot * (1 + 0.018 * np.sin(2 * np.pi * 0.55 * t) + 0.008 * np.sin(2 * np.pi * 1.7 * t + 1))
-    ph = np.cumsum(fr) / SR
-    out = np.zeros(n)
-    pulse_len = int(0.012 * SR)
-    tp = np.arange(pulse_len) / SR
-    gains = [1.0, 0.82, 0.93, 0.76]
-    edges = np.nonzero(np.diff(np.floor(ph * 4).astype(int)))[0]
-    for j, e in enumerate(edges):
-        e2 = e + int(rng.normal(0, 0.00012) * SR)
-        if e2 < 0 or e2 + pulse_len >= n:
-            continue
-        f_ex = rng.uniform(520, 700)
-        p = np.sin(2 * np.pi * f_ex * tp) * np.exp(-tp / 0.0028) + 0.9 * rng.standard_normal(pulse_len) * np.exp(-tp / 0.0012)
-        out[e2:e2 + pulse_len] += p * gains[j % 4] * rng.uniform(0.85, 1.1)
-    out = F(out, lo=60, hi=4200, bells=[(104, 4, 0.4), (208, 6, 0.5), (416, 7, 0.4), (1250, 3, 0.7)])
-    bp = 2 * ph
-    prop = F(2 * (bp - np.floor(bp + 0.5)), lo=80, hi=2500) * 0.55
-    mech = F(rng.standard_normal(n), lo=1500, hi=4500) * 0.06 * (1 + 0.5 * np.sin(2 * np.pi * ph * 4))
-    x = out / np.std(out) + prop / np.std(prop) * 0.6 + mech / np.std(mech) * 0.25
-    return F(np.tanh(x * 1.6), lo=55, hi=5000)
-
-
-# ---------------------------------------------------------------- cruise missile: turbojet
-
-def turbojet(dur=7.0, tone=3100.0, whine_amt=1.0, roar_amt=1.0, hiss_amt=0.4):
-    n = int(dur * SR)
-    t = np.arange(n) / SR
-    ph = np.cumsum(tone * (1 + 0.004 * np.sin(2 * np.pi * 0.3 * t) + 0.002 * np.sin(2 * np.pi * 2.1 * t))) / SR
-    whine = np.sin(2 * np.pi * ph) + 0.45 * np.sin(2 * np.pi * 2 * ph + 0.3) + 0.2 * np.sin(2 * np.pi * 1.5 * ph) + 0.15 * np.sin(2 * np.pi * 0.5 * ph)
-    whine *= 1 + 0.15 * F(rng.standard_normal(n), hi=20) / 0.05
-    band = F(rng.standard_normal(n), bells=[(tone, 30, 0.06)], lo=tone * 0.8, hi=tone * 1.25)
-    roar = F(rng.standard_normal(n), lo=40, hi=5000, bells=[(350, 10, 1.2), (120, 6, 0.8)])
-    crackle = F((rng.random(n) < 0.0015) * rng.standard_normal(n), lo=800, hi=6000)
-    hiss = F(rng.standard_normal(n), lo=2500, hi=9000)
-    x = (whine / np.std(whine)) * 0.55 * whine_amt + (band / np.std(band)) * 0.6 * whine_amt + (roar / np.std(roar)) * roar_amt \
-        + (crackle / max(np.std(crackle), 1e-9)) * 0.15 * roar_amt + (hiss / np.std(hiss)) * hiss_amt
-    return np.tanh(x * 0.9)
-
-
-def whistle(dur=6.0, f0=1150.0):
-    """Falling munition whistle: wavering tone and air "breathing"; client changes pitch."""
-    n = int(dur * SR)
-    t = np.arange(n) / SR
-    vib = 1 + 0.006 * np.sin(2 * np.pi * 5.3 * t) + 0.004 * F(rng.standard_normal(n), hi=6) / 0.02
-    ph = np.cumsum(f0 * vib) / SR
-    tone = np.sin(2 * np.pi * ph) + 0.35 * np.sin(2 * np.pi * 2 * ph) + 0.1 * np.sin(2 * np.pi * 3 * ph)
-    air = F(rng.standard_normal(n), lo=f0 * 0.7, hi=f0 * 2.2) * env_noise(n, 9, 0.4)
-    return tone / np.std(tone) + 0.5 * air / np.std(air)
-
-
 # ---------------------------------------------------------------- B-2 and bomb
 
 def jet(dur=8.0):
@@ -130,16 +75,6 @@ def jet(dur=8.0):
     roar = F(rng.standard_normal(n), lo=30, hi=2200, bells=[(90, 8, 0.9), (250, 5, 1.0)])
     wh = np.sin(2 * np.pi * np.cumsum(1450 * (1 + 0.003 * np.sin(2 * np.pi * 0.2 * np.arange(n) / SR))) / SR)
     return roar / np.std(roar) * env_noise(n, 1.5, 0.35) + 0.12 * wh
-
-
-def bomb_fall(dur=7.0):
-    n = int(dur * SR)
-    t = np.arange(n) / SR
-    tear = F(rng.standard_normal(n), lo=300, hi=9000, bells=[(1100, 9, 0.35), (2600, 6, 0.5)])
-    mod = 1 + 0.01 * np.sin(2 * np.pi * 3.1 * t)
-    tone = np.sin(2 * np.pi * np.cumsum(880 * mod) / SR) + 0.4 * np.sin(2 * np.pi * np.cumsum(1760 * mod) / SR)
-    rumble = F(rng.standard_normal(n), lo=40, hi=400)
-    return tear / np.std(tear) * env_noise(n, 8, 0.4) + 0.35 * tone + 0.6 * rumble / np.std(rumble)
 
 
 def drill(dur=6.0):
@@ -153,56 +88,6 @@ def drill(dur=6.0):
 
 
 # ---------------------------------------------------------------- one-shots
-
-def blast_near(dur=4.0):
-    n = int(dur * SR)
-    t = np.arange(n) / SR
-    crack = F(rng.standard_normal(n), lo=60, hi=9000) * np.exp(-t / 0.012)
-    boom = np.sin(2 * np.pi * (48 * t - 10 * t * t)) * np.exp(-t / 0.45) * 1.8
-    body = F(rng.standard_normal(n), lo=30, hi=900) * np.exp(-t / 0.5)
-    debris = F(rng.standard_normal(n), lo=900, hi=6000) * np.exp(-t / 1.3) * (rng.random(n) < 0.02)
-    x = crack * 1.1 + boom + 0.8 * body / np.std(body) + 0.25 * debris / max(np.std(debris), 1e-9)
-    return norm(reverb(x, t60=1.6, mix=0.3), -8, 0.95)
-
-
-def blast_sub(dur=5.0):
-    n = int(dur * SR)
-    t = np.arange(n) / SR
-    crack = rng.standard_normal(n) * np.exp(-t / 0.015)
-    thump = np.sin(2 * np.pi * (55 * t - 12 * t * t)) * np.exp(-t / 0.35) * 1.6
-    rumble = F(rng.standard_normal(n), lo=20, hi=220) * np.exp(-t / 1.4)
-    return norm(F(crack, lo=30, hi=8000) * 0.8 + thump + rumble / np.std(rumble) * 0.7, -9, 0.95)
-
-
-def blast_far(dur=8.0):
-    n = int(dur * SR)
-    t = np.arange(n) / SR
-    boom = F(rng.standard_normal(n), lo=25, hi=400) * np.exp(-t / 0.5)
-    x = boom.copy()
-    for d, g in [(0.35, 0.5), (0.8, 0.35), (1.4, 0.28), (2.3, 0.2), (3.5, 0.12)]:  # echoes from terrain and buildings
-        k = int(d * SR)
-        x[k:] += g * F(boom, hi=250)[:n - k]
-    x = reverb(x, t60=3.0, mix=0.5)
-    return norm(x * np.minimum(1, t / 0.03 + 0.05), -11, 0.95)
-
-
-def siren(dur=13.0):
-    """Mechanical air-raid siren: rotor spin-up, wavering howl, decay; street echoes."""
-    n = int(dur * SR)
-    t = np.arange(n) / SR
-    rise, hold = 3.5, 4.5
-    f = np.where(t < rise, 150 + 330 * (1 - np.exp(-t / 1.1)) / (1 - np.exp(-rise / 1.1)),
-                 np.where(t < rise + hold, 480 + 6 * np.sin(2 * np.pi * 0.35 * (t - rise)),
-                          480 - 290 * (1 - np.exp(-(t - rise - hold) / 2.2))))
-    ph = np.cumsum(f) / SR
-    # rotor produces an almost square wave: odd harmonics; second rotor forms a 6:5 "chord"
-    tone = sum(np.sin(2 * np.pi * k * ph) / k for k in (1, 3, 5, 7, 9))
-    tone += 0.55 * sum(np.sin(2 * np.pi * k * 1.2 * ph) / k for k in (1, 3, 5, 7))
-    amp = np.minimum(1, t / 0.6) * np.minimum(1, (dur - t) / 2.5)
-    x = F(tone * amp, lo=140, hi=2600)
-    x = reverb(x, t60=2.6, mix=0.5, pre=0.06, hi=2500)
-    return norm(x, -14, 0.8)
-
 
 def bomb_impact():
     n = int(3.5 * SR)
@@ -259,47 +144,6 @@ def lock_beep():
 
 # ---------------------------------------------------------------- nuclear strike
 
-def nuke_alarm(cycles=3, cyc=10.0, tail=2.5):
-    """Civil-defense "missile attack" siren: lower than the air-raid siren, three spin-up–howl–decay cycles;
-rotors a minor third apart and a sub-octave create anxious "trembling"; street echoes."""
-    n = int((cycles * cyc + tail) * SR)
-    t = np.arange(n) / SR
-    tc = np.mod(t, cyc)
-    lo, hi, rise, hold = 120.0, 360.0, 3.2, 3.8
-    up = lo + (hi - lo) * (1 - np.exp(-tc / 1.0)) / (1 - np.exp(-rise / 1.0))
-    top = hi + 6 * np.sin(np.pi * (tc - rise) / hold)
-    down = hi - (hi - lo) * (1 - np.exp(-(tc - rise - hold) / 1.3)) / (1 - np.exp(-(cyc - rise - hold) / 1.3))
-    f = np.where(tc < rise, up, np.where(tc < rise + hold, top, down))
-    lvl = 0.25 + 0.75 * np.clip((f - lo) / (hi - lo), 0, 1)  # slow rotor is quieter
-    ph = np.cumsum(f * (1 + 0.01 * np.sin(2 * np.pi * 5.5 * t))) / SR
-    tone = sum(np.sin(2 * np.pi * k * ph) / k for k in (1, 3, 5, 7, 9))
-    tone += 0.6 * sum(np.sin(2 * np.pi * k * 1.194 * ph) / k for k in (1, 3, 5, 7))  # second rotor slightly detuned: beats
-    tone += 0.35 * sum(np.sin(2 * np.pi * k * 0.5 * ph) / k for k in (1, 3, 5))
-    amp = np.minimum(1, t / 0.8) * np.clip(cycles * cyc - t, 0, 1) * (1 + 0.25 * np.sin(2 * np.pi * 7.3 * t))
-    x = F(tone * lvl * amp, lo=90, hi=2200)
-    dull = F(x, hi=1500)
-    for d, g in [(0.23, 0.35), (0.51, 0.25), (0.94, 0.18)]:  # building reflections
-        k = int(d * SR)
-        x[k:] += g * dull[:n - k]
-    return norm(reverb(x, t60=3.0, mix=0.5, pre=0.07, hi=2000), -14, 0.85)
-
-
-def nuke_launch(dur=22.0):
-    """ICBM launch: roaring, crackling solid-fuel stage; missile climbs away, quieter and duller over ~20 s."""
-    n = int(dur * SR)
-    t = np.arange(n) / SR
-    roar = F(rng.standard_normal(n), lo=25, hi=6000, bells=[(80, 8, 1.0), (250, 5, 1.2)])
-    roar = roar / np.std(roar) * env_noise(n, 4, 0.35)
-    imp = (rng.random(n) < 300 / SR) * rng.lognormal(0, 0.8, n) * np.sign(rng.standard_normal(n))
-    crackle = F(imp, lo=700, hi=9000)
-    full = roar + 0.6 * crackle / np.std(crackle)
-    near = np.exp(-np.maximum(0, t - 2) / 4)  # full-spectrum fraction: distance absorbs treble
-    g = np.exp(-np.maximum(0, t - 2.5) / 5.5) * np.clip((dur - t) / 2, 0, 1) * np.minimum(1, t / 0.15)
-    ign = np.sin(2 * np.pi * (40 * t - 8 * t * t)) * np.exp(-t / 0.5)
-    x = (near * full + (1 - near) * 1.3 * F(full, hi=350)) * g + 1.2 * ign
-    return norm(reverb(x, t60=2.5, mix=0.35), -10, 0.7)
-
-
 def nuke_crack(dur=6.5):
     """Front arrival nearby: Friedlander impact, clang, huge bass; deliberately overloaded (clipping)."""
     n = int(dur * SR)
@@ -348,26 +192,6 @@ def hurricane(dur=9.0):
     return x + 0.7 * rumble / np.std(rumble) * env_noise(n, 1.0, 0.4) + 0.2 * hiss / np.std(hiss) * env_noise(n, 2, 0.6)
 
 
-def nuke_glass(dur=3.0, count=180):
-    """Swarm of breaking glass: overall crackle and hundreds of shards (inharmonic high overtones), increasingly sparse."""
-    n = int(dur * SR)
-    t = np.arange(n) / SR
-    x = F(rng.standard_normal(n), lo=1500, hi=12000) * np.exp(-t / 0.08) * 0.5
-    L = int(0.15 * SR)
-    tt = np.arange(L) / SR
-    for t0 in rng.exponential(0.5, count):
-        k = int(t0 * SR)
-        if k + L >= n:
-            continue
-        base = rng.uniform(2000, 5500)
-        shard = sum(np.sin(2 * np.pi * base * r * tt + rng.uniform(0, 6.3)) * np.exp(-tt / rng.uniform(0.01, 0.06))
-                    for r in (1, rng.uniform(1.3, 1.5), rng.uniform(1.7, 2.0), rng.uniform(2.2, 2.5)))
-        shard += 2 * rng.standard_normal(L) * np.exp(-tt / 0.002)
-        x[k:k + L] += shard * rng.uniform(0.2, 1) * np.exp(-t0 / 1.2)
-    x = F(x, lo=800) * np.clip((dur - t) / 0.3, 0, 1)
-    return norm(reverb(x, t60=0.8, mix=0.2, hi=8000), -15, 0.7)
-
-
 def nuke_tinnitus(dur=10.0):
     """Tinnitus loop: pure 4870 Hz tone (near the post-impulse threshold-shift notch, 4 kHz), with slight wobble and
 beating, steady; the game controls loudness by threshold shift. With dur = 10 s, the tone, beats and wobble (0.1 Hz)
@@ -396,16 +220,6 @@ def black_rain(dur=7.0):
     small = F((rng.random(n) < 250 / SR) * rng.lognormal(-1, 0.6, n), lo=1200, hi=9000)
     wash = F(rng.standard_normal(n), lo=400, hi=7000, bells=[(2500, 3, 1)]) * env_noise(n, 0.7, 0.2)
     return F(heavy / np.std(heavy) + 0.5 * small / np.std(small) + 0.5 * wash / np.std(wash), lo=60)
-
-
-def geiger_click():
-    """One Geiger–Müller counter click: ~15 ms and a tiny tail."""
-    n = int(0.025 * SR)
-    t = np.arange(n) / SR
-    x = np.sin(2 * np.pi * 2900 * t) * np.exp(-t / 0.0012) + 0.6 * np.sin(2 * np.pi * 1100 * t) * np.exp(-t / 0.003) \
-        + rng.standard_normal(n) * np.exp(-t / 0.0008) + 0.1 * rng.standard_normal(n) * np.exp(-t / 0.006)
-    x[:2] += (1, -0.6)
-    return norm(x * np.clip((0.025 - t) / 0.003, 0, 1), -18, 0.85)
 
 
 # ---------------------------------------------------------------- after the impact: distant bang, burning city
