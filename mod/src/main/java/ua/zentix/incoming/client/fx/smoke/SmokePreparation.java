@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Set;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 
@@ -55,12 +54,12 @@ public final class SmokePreparation {
 
     public void reset() { entries.clear(); selected.clear(); nearest.clear(); maintenance.clear(); }
 
-    public void draw(List<SmokeGrid.Source> sources, Set<SmokeGrid.Source> inGrid, double seconds,
+    public void draw(List<SmokeGrid.Source> sources, double seconds,
                      double x, double y, double z, Predicate<SmokeBounds> visible, Draw draw) {
-        draw(sources, inGrid, seconds, x, y, z, visible, draw, System::nanoTime);
+        draw(sources, seconds, x, y, z, visible, draw, System::nanoTime);
     }
 
-    void draw(List<SmokeGrid.Source> sources, Set<SmokeGrid.Source> inGrid, double seconds,
+    void draw(List<SmokeGrid.Source> sources, double seconds,
               double x, double y, double z, Predicate<SmokeBounds> visible, Draw draw, LongSupplier timer) {
         frame++;
         long frameDeadline = timer.getAsLong() + NANOS;
@@ -76,7 +75,6 @@ public final class SmokePreparation {
             e.wasSelected = e.selected;
             e.legacy = e.selected = e.bounded = false;
             if (s.ended() || e.dead) { entries.remove(s); it.remove(); continue; }
-            if (inGrid.contains(s)) continue;
             e.bounds.clear();
             boolean bounded = s.bounds(seconds, e.bounds);
             e.bounded = bounded;

@@ -7,8 +7,7 @@
 
 Links every program the see-through path touches and counts its samplers (the pall composite must stay within 16, the
 GL minimum); runs fx_depth on synthetic captures (a pane is looked through, an opaque or depth-only surface and what is
-drawn later hide the layer as before), the half-resolution distance reduction (a pair from one frame pixel) and the pall
-split with conventional smoke wholly in front of a far pane. Exit 1 on a failed check. Known limit printed, not checked:
+drawn later hide the layer as before) and the half-resolution distance reduction (a pair from one frame pixel). Exit 1 on a failed check. Known limit printed, not checked:
 two coplanar panes of different transmittance mix across half a half-resolution pixel."""
 import ctypes
 import sys
@@ -264,74 +263,6 @@ def half_edges():
           "smoke at a window's edge beside a wall takes the window's tint and stays hidden by the wall")
 
 
-def far_smoke_in_front():
-    source = expand((CORE / "fx_pall_composite.fsh").read_text())
-    fragment = source[:source.index("void main() {")] + """
-void main() {
-    // Smoke at 280 m is wholly in front of a pane at 300 m.
-    vec4 rays = vec4(0.3, 0.3, 0.3, 0.5);
-    vec3 dir = vec3(0, 0, -1);
-    vec4 near = froxelNear(Sampler11, PallFroxel, vec2(0.5), 256.0);
-    MediumSpans spans = mediumSpans(dir);
-    surfaceTerms(dir, vec2(0.0), spans, 256.0, 1e9, -1.0, 300.0, rays.a, 1.0);
-    vec4 front = mediumTo(300.0, ivec2(0), dir, 256.0, 256.0, near, rays, rays, gSeeFrontT, 1.0, gBoxesSee);
-    float frame = 0.1 + 0.5 * 0.6;
-    float branch = seeMediumLight(rays.r, rays.a, front.r, front.a, 0.1, 0.5) + rays.a * frame;
-    float exact = rays.r + rays.a * frame;
-    fragColor = vec4(front.r, front.a, branch, exact);
-}
-"""
-    program = compileProgram(compileShader((CORE / "fx_depth.vsh").read_text(), g.GL_VERTEX_SHADER),
-                             compileShader(fragment, g.GL_FRAGMENT_SHADER), validate=False)
-    target(1, 1, [(g.GL_RGBA32F, g.GL_RGBA)])
-    g.glUseProgram(program)
-    bind(program, 11, texture(g.GL_RGBA32F, g.GL_RGBA, 8, 8, [(0, 0, 0, 1)] * 64))
-    g.glUniform4f(loc(program, "PallFroxel"), 4, 1, 256, 0)
-    g.glUniform3f(loc(program, "PallForward"), 0, 0, -1)
-    g.glUniform1i(loc(program, "PallOpen"), 13)
-    g.glActiveTexture(g.GL_TEXTURE0 + 13)
-    t = g.glGenTextures(1)
-    g.glBindTexture(g.GL_TEXTURE_3D, t)
-    g.glTexParameteri(g.GL_TEXTURE_3D, g.GL_TEXTURE_MIN_FILTER, g.GL_NEAREST)
-    g.glTexImage3D(g.GL_TEXTURE_3D, 0, g.GL_RGBA32F, 1, 1, 1, 0, g.GL_RGBA, g.GL_FLOAT,
-                   np.array([0, 0, 0, 0], dtype=np.float32))
-    # every 3D sampler on its own unit with an empty texture (a 2D and a 3D sampler on one unit is invalid)
-    unit = 20
-    for i in range(g.glGetProgramiv(program, g.GL_ACTIVE_UNIFORMS)):
-        name, size, kind = g.glGetActiveUniform(program, i)
-        if kind == g.GL_SAMPLER_3D:
-            g.glUniform1i(g.glGetUniformLocation(program, name), unit)
-            g.glActiveTexture(g.GL_TEXTURE0 + unit)
-            t3 = g.glGenTextures(1)
-            g.glBindTexture(g.GL_TEXTURE_3D, t3)
-            g.glTexParameteri(g.GL_TEXTURE_3D, g.GL_TEXTURE_MIN_FILTER, g.GL_NEAREST)
-            g.glTexImage3D(g.GL_TEXTURE_3D, 0, g.GL_RGBA32F, 1, 1, 1, 0, g.GL_RGBA, g.GL_FLOAT, np.zeros(4, dtype=np.float32))
-            unit += 1
-    # conventional smoke: one cascade box from 270 to 290 m ahead, density giving transmittance 0.5 over 20 m
-    sigma = np.log(2.0) / 20.0
-    g.glActiveTexture(g.GL_TEXTURE0 + unit)
-    ts = g.glGenTextures(1)
-    g.glBindTexture(g.GL_TEXTURE_3D, ts)
-    g.glTexParameteri(g.GL_TEXTURE_3D, g.GL_TEXTURE_MIN_FILTER, g.GL_NEAREST)
-    g.glTexParameteri(g.GL_TEXTURE_3D, g.GL_TEXTURE_MAG_FILTER, g.GL_NEAREST)
-    g.glTexImage3D(g.GL_TEXTURE_3D, 0, g.GL_RGBA32F, 1, 1, 1, 0, g.GL_RGBA, g.GL_FLOAT, np.array([sigma, 0, 0, 0], dtype=np.float32))
-    g.glUniform1i(loc(program, "SmokeGrid"), unit)
-    cascade = np.zeros((4, 4), dtype=np.float32)
-    cascade[0] = (-32, -32, -320, 1); cascade[1] = (-32, -32, -320, 1); cascade[2] = (-32, -32, -320, 1); cascade[3] = (1, 0, 0, 0)
-    g.glUniformMatrix4fv(loc(program, "SmokeCascade"), 1, g.GL_FALSE, cascade)
-    lo = np.zeros((4, 4), dtype=np.float32); hi = np.zeros((4, 4), dtype=np.float32)
-    lo[0] = (-10, -10, -290, 1); hi[0] = (10, 10, -270, 0)
-    g.glUniformMatrix4fv(loc(program, "SmokeLo"), 1, g.GL_FALSE, lo)
-    g.glUniformMatrix4fv(loc(program, "SmokeHi"), 1, g.GL_FALSE, hi)
-    g.glUniform3f(loc(program, "SmokeMin"), -10, -10, -290)
-    g.glUniform3f(loc(program, "SmokeMax"), 10, 10, -270)
-    quad(program)
-    result = read(1, 1)[0, 0]
-    print("near pall empty, smoke at 280 m and pane at 300 m: "
-          f"estimated front light/T {result[0]:.2f}/{result[1]:.2f}, branch/reference {result[2]:.2f}/{result[3]:.2f}")
-    check(abs(result[1] - 0.5) < 0.02 and abs(result[2] - result[3]) < 0.01, "smoke in front of a far pane is not tinted by it")
-
-
 context()
 programs = {}
 for name in ("fx_see", "fx_depth", "fx_half_depth", "fx_half_composite", "fx_pall_composite", "fx", "fx_heat", "fx_probe", "fx_water"):
@@ -346,6 +277,5 @@ for name in ("fx_see", "fx_depth", "fx_half_depth", "fx_half_composite", "fx_pal
 depth_cases(programs["fx_see"], programs["fx_depth"])
 half_cases(programs["fx_half_depth"], programs["fx_half_composite"])
 half_edges()
-far_smoke_in_front()
 if FAILED:
     sys.exit(f"see-through GL check failed: {len(FAILED)}")

@@ -77,7 +77,7 @@ paths:
   Dust OFF prepares only the mushroom and pall programs. With dust enabled, the lattice and wall targets are ready
   at first use. The single-burst pall ray warms on a separate loading frame. It reads one mushroom body from draw
   uniforms. Water, multiple bodies,
-  a second slot, fire whirls or an active conventional smoke grid use the general ray. The wall march writes three RGBA16F attachments. The pack and both history targets are three times the march width.
+  a second slot or fire whirls use the general ray. The wall march writes three RGBA16F attachments. The pack and both history targets are three times the march width.
   The shared composite warms the unblended layer target and blended display in separate loading frames. Terrain and fire maps upload when a real frame supplies them.
   Verify first use in a fresh process with the driver cache disabled. A second detonation uses compiled programs;
   a one-pixel dummy pass with placeholder textures misses first-use specialization on the real targets.
@@ -334,7 +334,7 @@ paths:
   edge of the street is `out`. Walls are counted from the ground around (`GroundDust.floor`: an impact into a crater or a pit
   does not make the edges and the field around them walls). In the open field (everything open) it is bit for bit the
   previous one. Particles are pulled by the air toward its velocity (`FxParticle`). Engine smoke comes as particles, and the
-  trail has no volume either: a smoke grid cell does not resolve a thin trail. Looking along the segment, the tube is seen
+  trail has no volume either. Looking along the segment, the tube is seen
   end-on: the ribbon degenerates (the perpendicular to a segment and a ray that are nearly parallel is arbitrary: a fan of
   stripes with a straight edge, lit by the nozzle flame: a “stick”). So a segment shorter than
   its width on screen is drawn as a disc of the cross-section with thickness along the view (`FarSprites.ribbon`, `endOn`).
@@ -1190,12 +1190,8 @@ paths:
   the common cooling tail if the fuel burned last. The sizes and times of the geometry do not change. For particles the
   early return on the invisible body is kept: by day the hidden cooling balls do not take FxLights; this is a cut-off of
   presentation, not switching off the flux onto the world (`FarBlastsTest.hiddenCoolingBallsDoNotEnterParticleLights`).
-  The smoke grid (`SmokeGrid`, `layer/SmokePass`, the march `smokeStep` in `fx_pall`) takes only a source of a scale
-  that its cell resolves (`Source.volume`; at present there are none: explosion clouds, launch clouds, the ICBM's are all
-  puffs), and only if each of its puffs is no narrower than two cells of its cascade
-  (`SmokeGrid.RESOLVE`): in 3.5.0 the clouds of ordinary weapons went into it, and an 8–32 m cell smeared the cloud into
-  metre-sized cubes and soap (`SmokeGridTest.gridRefusesWhatItsCellDoesNotResolve`, `conventionalCloudsAreNotVolume`).
-  The grid is three cascades 64³ around the eye (2, 8, 32 m), the filling and the ray march — as before.
+  `SmokeGrid` is only the cloud sources' registry and clock; there is no eye-centred voxel grid. A volume for conventional
+  smoke must not use fixed-size cells around the eye: 8–32 m cells smear a cloud metres wide into cubes and soap.
 - A cloud's puffs all carry the same six-way maps, so the cloud-scale shadow toward the sun is separate and O(n): each
   source's pending `SMOKE` soot (flat layers by 1 − flatness) forms one envelope Gaussian (`SmokePuffs.Draw.envelopes`),
   and each pending Gaussian takes the sun through it from its own sun-side edge (`shadeHeld`, `SmokePuffs.sunThrough`,

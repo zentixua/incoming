@@ -615,7 +615,7 @@ public final class FarBlasts {
 
     /**
      * An explosion packet arrived (light at once, sound when it arrives): the cloud by the model ({@link BlastSource}, air — by the light of
-     * day, weather and biome at the explosion's place) — the smoke grid's source near the camera and the picture here. An underground bomb —
+     * day, weather and biome at the explosion's place) — a cloud source near the camera and the picture here. An underground bomb —
      * the former picture.
      * The model's cloud — for whoever draws the explosion up close (null — the bomb, or no world).
      */
@@ -1104,8 +1104,7 @@ public final class FarBlasts {
     private static final org.joml.Vector4f COLUMN = new org.joml.Vector4f();
 
     /**
-     * Fireballs that light the grid's smoke and the world ({@code fx_pall}: {@code SmokeBalls}, output per frame:
-     * {@code PallBalls}): up to four of the most visible balls of the model's clouds (light at the eye — brightness × R²/d²) into the free
+     * Fireballs that light conventional smoke drawn in the pall pass's volume: up to four of the most visible balls of the model's clouds (light at the eye — brightness × R²/d²) into the free
      * columns {@code centres} (occupied ones — the nuke's balls — are left alone) — centre from the eye and radius; in {@code light} — the light
      * of the fire at the surface ({@link CloudModel#emittedLight}: the source in its own energy budget)
      * (linear, a white wall at noon — 1) × {@code exposure}, in w — {@code air} (attenuation

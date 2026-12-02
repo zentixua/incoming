@@ -29,7 +29,7 @@ h.context()
 program = h.link("fx_pall_froxel")
 g.glUseProgram(program)
 w.defaults(program, "fx_pall_froxel")
-for unit, sampler in enumerate(("PallNoise", "PallOpen", "SmokeGrid", "PallBall"), 12):
+for unit, sampler in zip((12, 13, 15), ("PallNoise", "PallOpen", "PallBall")):
     w.volume(program, unit, sampler, 1)
 empty = h.texture(*h.rgba, 4, 4, np.zeros((4, 4, 4), np.float32))
 for unit in range(12):

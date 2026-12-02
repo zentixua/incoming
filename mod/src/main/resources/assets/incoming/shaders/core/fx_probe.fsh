@@ -7,7 +7,6 @@
 // here too, inside/outside frame (pall_front.glsl, as for layer quads; layer no longer clips glare/veil by them).
 #moj_import <incoming:pall.glsl>
 #moj_import <incoming:mushroom.glsl>
-#moj_import <incoming:smoke.glsl>
 #moj_import <incoming:pall_front.glsl>
 #moj_import <incoming:see.glsl>
 
@@ -90,7 +89,6 @@ void main() {
     // pall to source front, mushrooms to center excluding own cap (no pall/mushrooms in frame:
     // PallAmbient.w = 0)
     float len = length(center);
-    if (PallAmbient.w > 0.5 && len > radius) seen *= pallThrough(Sampler0, center / len, len - radius) * probeMush(Sampler11, center, radius)
-            * smokeThrough(center / len, len - radius);
+    if (PallAmbient.w > 0.5 && len > radius) seen *= pallThrough(Sampler0, center / len, len - radius) * probeMush(Sampler11, center, radius);
     fragColor = vec4(seen, 0.0, 0.0, 1.0);
 }

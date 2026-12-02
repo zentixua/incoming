@@ -1,14 +1,11 @@
 #moj_import <incoming:pall.glsl>
 #moj_import <incoming:mushroom.glsl>
-#ifndef PALL_SINGLE
-#moj_import <incoming:smoke.glsl>
-#endif
 
 // Post-blast pall (client/fx/layer/PallPass): eye ray through a low-resolution pixel to the world behind it (SceneDepth,
 // including Distant Horizons LODs; no world — terrain under pall, PallGround), or pall bounds exit. Steps denser near
 // the start (quadratic), offset by blue noise across frames (accumulation smooths grain, fx_pall_resolve). The pall's matter
 // is the fire-zone haze (tabulated burst field × wind-carried 3D noise billows: coarse, with fine detail where the ray resolves
-// it), firestorm smoke columns and whirls, the Wilson shell, the mushrooms and conventional blast smoke; the ground dust,
+// it), firestorm smoke columns and whirls, the Wilson shell and the mushrooms; the ground dust,
 // spray and base surge are the dust pass's (DustWallPass). Light (client/nuclear/PallLight): pall above/below point is a flat
 // slab, with Eddington two-stream transfer after delta-Eddington: sun and ball light (black body, as mushroom body) as beams
 // from above, sky above, fires below from below, ground beneath slab; local billows of the dust the stem's foot inflow lifts
@@ -154,12 +151,9 @@ const float BALL_P_MAX = 2.0;
 uniform float PallExposure;
 // Firebody film exposure remains independent of the camera light at the eye.
 uniform float PallBodyExposure;
-// conventional blast smoke (smoke.glsl): eye position within billow noise tile modulo SMOKE_TILE (xyz), time s (w);
-// smoke wind, blocks/s (xyz, at matter altitude of hundreds of blocks), two-phase noise period s (w); fireballs lighting
-// smoke (as FxLights): column i eye-relative center/radius (0 absent), surface white-wall light (rgb, linear, eye-adapted)
+// fireballs lighting the conventional volumes (hero.glsl, as FxLights): column i eye-relative center/radius (0 absent), surface
+// white-wall light (rgb, linear, eye-adapted)
 #ifndef PALL_SINGLE
-uniform vec4 SmokeNoise;
-uniform vec4 SmokeWind;
 uniform mat4 SmokeBalls;
 uniform mat4 SmokeBallLight;
 #endif
@@ -1491,103 +1485,6 @@ vec4 mushStep(float t, float cone, out float gap, out vec3 heat, out vec3 glow, 
     return sum;
 }
 
-// ---------------------------------------------------------------- conventional blast smoke (smoke.glsl)
-// Smoke billow tile, blocks, and fine tile (four times smaller)
-#ifndef PALL_SINGLE
-const float SMOKE_TILE = 32.0;
-
-// Smoke billows at eye-relative p: density multiplier averaging 1 (pallShape, pallDetail: same noise as pall).
-// Noise follows matter: two-phase update (Neyret 2003), two samples advected at matter velocity v (wind and rise from
-// grid) by period fraction, offset by half-period, triangular phase weights: neither sample travels beyond
-// period × speed, weights sum to 1. Fine billows only while resolved (cone — pixel width or third of step).
-float smokeClumps(vec3 p, vec3 v, float cone) {
-    float period = SmokeWind.w, phase = SmokeNoise.w / period;
-    vec3 base = (p + SmokeNoise.xyz) / SMOKE_TILE;
-    float sum = 0.0;
-    for (int k = 0; k < 2; k++) {
-        float f = fract(phase + 0.5 * float(k));
-        float weight = 1.0 - abs(2.0 * f - 1.0);
-        vec3 q = base - v * (f * period / SMOKE_TILE) + vec3(0.37, 0.13, 0.71) * float(k);
-        vec3 n = texture(PallNoise, q).rgb;
-        float shape = pallShape(n.rg, 0.5);
-        if (cone < SMOKE_TILE / 32.0) shape *= pallDetail(textureLod(PallNoise, q * 4.0 + vec3(0.53, 0.29, 0.17), 0.0).r);
-        sum += weight * shape;
-    }
-    return sum;
-}
-
-// Smoke step at ray t: extinction (w), light per path unit (rgb), source function × extinction. Material is grid soot,
-// dust, droplets (albedo/asymmetry weighted by extinction), noisy billows; light as mushroom body (mushAt): Eddington
-// two streams along sun (mean grid depths toward/away sun, four samples), vertically (sky above, ground below), direct
-// sun beam with Henyey–Greenstein phase; frame fireball light (L·R²/d²) with phase; own emission by Kirchhoff:
-// (1 − ω')·B(T), black body at local gas temperature (body row of mushroom table). No underground smoke (tunnel, house):
-// outdoor-air share in eye window. gap is empty distance to next sample (0 — matter here, smokeGap); cell cascade cell there.
-vec4 smokeStep(float t, float cone, out float gap, out float cell) {
-    vec3 p = gDir * t;
-    vec4 a = smokeFetch(p, 0.0);
-    float sigma = a.x + a.y + a.z;
-    if (sigma < 1e-5) {
-        gap = smokeGap(p, gDir, cell);
-        return vec4(0.0);
-    }
-    gap = 0.0;
-    cell = smokeCell(p);
-    float open = 1.0;
-    if (PallOpenAt.w > 0.5) {
-        vec3 o = p - PallOpenAt.xyz;
-        if (all(greaterThanEqual(o, vec3(0.0))) && all(lessThan(o, PALL_OPEN_SIZE))) open = pallOpenHere(p);
-    }
-    if (open <= 0.0) return vec4(0.0);
-    vec4 b = smokeFetch(p, 1.0);
-    float rise = b.w / sigma;
-    vec3 v = vec3(SmokeWind.x, SmokeWind.y + rise, SmokeWind.z);
-    float clumps = smokeClumps(p, v, cone);
-    float st = sigma * clumps * open;
-    if (st <= 1e-7) return vec4(0.0);
-    vec3 dustW = b.rgb / max(a.y, 1e-7);
-    vec3 w = (a.x * SMOKE_SOOT_W + a.y * dustW + a.z * SMOKE_DROP_W) / sigma;
-    float g = (a.x * SMOKE_SOOT_G + a.y * SMOKE_DUST_G + a.z * SMOKE_DROP_G) / sigma;
-    // mean grid depths toward light: local point includes its billows (self-shadow), farther samples use mean field
-    float h = 2.0 * cell;
-    float self = st * h;
-    float up = self + smokeSigma(p + vec3(0.0, 3.0 * h, 0.0)) * 5.0 * h;
-    float down = self + smokeSigma(p - vec3(0.0, 3.0 * h, 0.0)) * 5.0 * h;
-    vec3 light = vec3(0.0);
-    if (PallSun.w > 0.0) {
-        float toSun = self + smokeSigma(p + gSun * h) * 1.5 * h + smokeSigma(p + gSun * 4.0 * h) * 4.5 * h;
-        float away = self + smokeSigma(p - gSun * 3.0 * h) * 5.0 * h;
-        float cs = g * dot(-gDir, gSun);
-        light += vec3(pallDiffuse(w.r, g, toSun, toSun + away, 0.0, 1.0, PallSunLight.r, 1.0, 0.0, 0.0, 0.0, cs),
-                pallDiffuse(w.g, g, toSun, toSun + away, 0.0, 1.0, PallSunLight.g, 1.0, 0.0, 0.0, 0.0, cs),
-                pallDiffuse(w.b, g, toSun, toSun + away, 0.0, 1.0, PallSunLight.b, 1.0, 0.0, 0.0, 0.0, cs));
-        light += PallSunLight * (0.25 * hg(g, gC) * exp(-toSun));
-    }
-    vec3 land = PallSunLight * (PALL_LAND * max(PallSun.y, 0.0));
-    float cv = g * gMv;
-    vec3 sky = PallSkyLight, bottom = land * exp(-min((up + down) / gMuS, 30.0));
-    vec3 vertical = vec3(pallDiffuse(w.r, g, up, up + down, PALL_LAND, 1.0, 0.0, 1.0, 0.0, sky.r, bottom.r, cv),
-            pallDiffuse(w.g, g, up, up + down, PALL_LAND, 1.0, 0.0, 1.0, 0.0, sky.g, bottom.g, cv),
-            pallDiffuse(w.b, g, up, up + down, PALL_LAND, 1.0, 0.0, 1.0, 0.0, sky.b, bottom.b, cv));
-    light += max(vertical, vec3(0.0));
-    // frame fireballs: Lambertian sphere radius R radiates L·R²/max(d², R²), through smoke at half-path (single scattering;
-    // cloud shines from within by its own emission below)
-    for (int i = 0; i < 4; i++) {
-        float r = SmokeBalls[i].w;
-        if (r <= 0.0) continue;
-        vec3 c = SmokeBalls[i].xyz - p;
-        float d2 = max(dot(c, c), r * r), d = sqrt(d2);
-        vec3 l = SmokeBallLight[i].rgb * (r * r / d2);
-        float through = smokeSigma(p + 0.5 * c) * max(d - r, 0.0);
-        light += l * (0.25 * hg(g, dot(gDir, c / max(d, 1e-3))) * exp(-min(through, 30.0)));
-    }
-    // gas emission: Kirchhoff — absorbed share emits black-body light at its temperature
-    float kelvin = SMOKE_AIR_K + a.w * 1000.0 / sigma;
-    vec3 bb = kelvin > 600.0 ? mushBlackBody(Sampler7, kelvin) * PallExposure : vec3(0.0);
-    return vec4(st * (w * light + (1.0 - w) * bb), st);
-}
-
-#endif
-
 // Mushrooms on the eye ray dir (scene: world distance along it, 1e9 none): each one's ray interval (gMushSpan, gMushes) and
 // the carpet field interval (gFoot*); returns the combined interval of matter (empty: x > y)
 vec2 mushSetup(vec3 dir, float scene) {
@@ -1829,65 +1726,17 @@ void main() {
         dsMax = max((m1 - m0) / 6.0, dsMin);
         tm = m0 + jitter * dsMin;
     }
-    // conventional smoke marches its grid (smoke.glsl): by local cascade cell and density, through empty space to next cell,
-    // no finer than pixel; interval is smoke bounds before world behind pixel
-    // empty-cell steps within cascade boxes counted separately (at most three box crossings of N cells): otherwise empty
-    // space between salvo clouds would consume steps, leaving smoke beyond undrawn
-#ifdef PALL_SINGLE
-    const int sSteps = 0, sEmpty = 0;
-#else
-    int sk = 0, sSteps = steps + 16, se = 0, sEmpty = 3 * SMOKE_N;
-#ifdef PALL_RAY_DIAG
-    if ((rayDiag & 4) != 0) sSteps = 0;
-#endif
-    float s0 = 1e9, s1 = -1.0, ts = 1e9;
-    if (smokeOn()) {
-        vec2 ss = pallBox(dir, SmokeMin, SmokeMax);
-        s0 = max(ss.x, nearT);
-        s1 = min(ss.y, scene);
-        if (s1 > s0) ts = s0 + jitter * min(smokeCell(dir * s0), 0.25 * (s1 - s0));
-    }
-#endif
-    for (int it = 0; it < pallSteps + mSteps + sSteps + sEmpty; it++) {
+    for (int it = 0; it < pallSteps + mSteps; it++) {
         bool pallLeft = i < pallSteps && ta < t1;
         // mushroom behind a ray nearly opaque to itself is invisible even in haze (light weighted by transmit)
         bool mushLeft = mk < mSteps && tm < m1 && transmit >= 0.005;
-#ifdef PALL_SINGLE
-        const bool smokeLeft = false;
-#else
-        bool smokeLeft = sk < sSteps && se < sEmpty && ts < s1 && transmit >= 0.005;
-#endif
-        if (!pallLeft && !mushLeft && !smokeLeft) break;
+        if (!pallLeft && !mushLeft) break;
         // behind the dust's DUST_SEEN_T depth what the ray would still gather reaches the eye under RAY_EXIT: the dust in front
         // (drawn by the composite) hides it; the rest of the pixel stays the ray's transmittance, seen through that dust. The
         // nearest sample still to come decides (a long pall step across the depth left matter in front of it untaken:
         // tools/pall_dust_seen_probe.py)
         float ahead = min(pallLeft ? ta : 1e9, mushLeft ? tm : 1e9);
-#ifndef PALL_SINGLE
-        ahead = min(ahead, smokeLeft ? ts : 1e9);
-#endif
         if (ahead > seenT && transmit * DUST_SEEN_T < RAY_EXIT) break;
-#ifndef PALL_SINGLE
-        if (smokeLeft && (!pallLeft || ts < ta) && (!mushLeft || ts < tm)) {
-            float cone = max(ts * gPixel, 0.0);
-            float gap, cell;
-            vec4 r = smokeStep(ts, cone, gap, cell);
-            // empty space to next cascade cell/box, frame-jittered by cell fraction; matter by half optical depth,
-            // half to two cells, no finer than pixel
-            float ds = gap > 0.0 ? gap + jitter * cell : clamp(0.5 / max(r.w, 1e-6), 0.5 * cell, 2.0 * cell);
-            ds = min(max(ds, 0.35 * cone), max(s1 - ts, 1e-3));
-            if (r.w > 1e-7) {
-                passesBefore(ts, light, transmit, haze);
-                float tr = exp(-r.w * ds), air = pallAir(PallAir, ts, dir.y);
-                light += transmit * air * r.rgb * (1.0 - tr) / r.w;
-                haze += transmit * (1.0 - air) * (1.0 - tr);
-                transmit *= tr;
-            }
-            ts += ds;
-            if (gap > 0.0) se += 1;
-            else sk += 1;
-        } else
-#endif
         if (pallLeft && (!mushLeft || ta <= tm)) {
             // step end: ordinary boundary or storm interval entry; inside, nearest of its grid boundary (or exit) and ordinary
             // boundary: near eye ordinary steps are denser
@@ -2122,7 +1971,7 @@ void main() {
         vec4 matter = pallSource(p, cone, vec4(0.0), dustLight);
         if (matter.w > 1e-7) cur = matter * open;
     }
-    // mushrooms and explosion smoke here (mushStep, smokeStep), as a ray step takes them: their incandescence (heat) joins the
+    // mushrooms here (mushStep), as a ray step takes them: their incandescence (heat) joins the
     // light as it does in the ray's display (fx_pall main), the fireball's film curve stays with the rays (a ball nearer than
     // the far boundary is a rare few seconds, drawn in the plain display)
     if (t >= mm.x && t <= mm.y) {
@@ -2131,14 +1980,6 @@ void main() {
         vec3 hot, glowing;
         vec4 r = mushStep(t, cone, gap, hot, glowing, film);
         if (r.w > 1e-7) cur += vec4(r.rgb + hot, r.w);
-    }
-    if (smokeOn()) {
-        vec2 ss = pallBox(dir, SmokeMin, SmokeMax);
-        if (t >= ss.x && t <= ss.y) {
-            float gap, cell;
-            vec4 r = smokeStep(t, cone, gap, cell);
-            if (r.w > 1e-7) cur += r;
-        }
     }
     // fire whirls likewise: the rays would add a whirl nearer than the far boundary behind this volume's whole depth
     whirlSetup(dir, 1e9, t);

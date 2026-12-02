@@ -2,7 +2,6 @@
 
 #moj_import <incoming:pall.glsl>
 #moj_import <incoming:mushroom.glsl>
-#moj_import <incoming:smoke.glsl>
 #moj_import <incoming:pall_front.glsl>
 #moj_import <incoming:fx_balls.glsl>
 #moj_import <incoming:bloom.glsl>
@@ -158,16 +157,15 @@ vec3 firelight(sampler2D map, mat4 S, mat4 F, vec3 p) {
     return F[3].rgb * (0.5 * F[1].w * flame * exp(-max(h, 0.0) / F[0].z));
 }
 
-// Pall, mushrooms and explosion smoke in front of point p (the real one, from the eye): the pall's volume is already on
+// Pall and mushrooms in front of point p (the real one, from the eye): the pall's volume is already on
 // the frame (PallPass) — up to the world behind
 // the pixel; a square nearer than the world must be behind that part of them which is between it and the eye
-// (pallThrough; mushrooms — likewise, by their own
-// noise-free field, smoke — by grid, smokeThrough)
+// (pallThrough; mushrooms — likewise, by their own noise-free field)
 float pall(vec3 p) {
     float len = length(p);
     if (PallAmbient.w < 0.5 || len < 1e-3) return 1.0;
     vec3 dir = p / len;
-    return pallThrough(Sampler1, dir, len) * mushTransmit(Sampler11, dir, len, 6) * smokeThrough(dir, len);
+    return pallThrough(Sampler1, dir, len) * mushTransmit(Sampler11, dir, len, 6);
 }
 
 void main() {
