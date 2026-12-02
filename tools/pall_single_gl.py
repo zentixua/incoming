@@ -23,7 +23,7 @@ for name in ("fx_pall", "fx_pall_single"):
     defaults(program, name)
     for unit in range(12):
         h.bind(program, unit, empty)
-    for unit, sampler in enumerate(("PallNoise", "PallOpen", "SmokeGrid", "PallBall"), 12):
+    for unit, sampler in zip((12, 13, 15), ("PallNoise", "PallOpen", "PallBall")):
         volume(program, unit, sampler, 1)
     h.bind(program, 0, scene)
     h.bind(program, 3, fire)

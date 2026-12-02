@@ -32,7 +32,6 @@ import org.lwjgl.opengl.GL33;
 import org.lwjgl.opengl.GLCapabilities;
 import org.lwjgl.system.MemoryUtil;
 import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
 import ua.zentix.incoming.client.nuclear.MushroomField;
 import ua.zentix.incoming.compat.FlashbackReplay;
 
@@ -577,19 +576,19 @@ public final class PallPass {
         public final Vector3f heroSky = new Vector3f();
 
         /** The single-burst program keeps the general ray's depth order, including Wilson shells, for one dry burst. */
-        boolean singleRay(boolean blastSmoke) {
+        boolean singleRay() {
             return dustWall.active && slot0.m13() > 0.5f && slot1.m13() == 0 && !fire1.on()
-                    && slot0.m33() == 0 && mushroomCount == 1 && !blastSmoke && heroCount == 0
+                    && slot0.m33() == 0 && mushroomCount == 1 && heroCount == 0
                     && whirlShape.m01() == 0 && whirlShape.m11() == 0 && whirlShape.m21() == 0 && whirlShape.m31() == 0;
         }
 
         /**
-         * Nothing but hero volumes in the frame (no nuclear slot, dust wave, mushroom, fire, whirl, Wilson cloud or smoke grid):
+         * Nothing but hero volumes in the frame (no nuclear slot, dust wave, mushroom, fire, whirl, Wilson cloud):
          * the near volume holds no matter (heroes march from the eye in the rays, never in its cells), so its passes are skipped
          * and its sums read as clear air ({@link #draw}).
          */
         boolean heroesOnly() {
-            return heroCount > 0 && smoke == null && mushroomCount == 0 && !dustWall.active && slot0.m13() == 0 && slot1.m13() == 0
+            return heroCount > 0 && mushroomCount == 0 && !dustWall.active && slot0.m13() == 0 && slot1.m13() == 0
                     && !fire0.on() && !fire1.on() && wilson0.w == 0 && wilson1.w == 0
                     && whirlShape.m01() == 0 && whirlShape.m11() == 0 && whirlShape.m21() == 0 && whirlShape.m31() == 0;
         }
@@ -622,14 +621,10 @@ public final class PallPass {
          * in the world pixel; composite removes it from the block colour under fireball light.
          */
         public final Vector4f faceShade = new Vector4f(1, 0.5f, 0.8f, 0.6f);
-        /** This frame's conventional blast smoke grid ({@code client/fx/smoke}); null — no smoke. */
-        @Nullable
-        public SmokeGrid.Frame smoke;
         /**
-         * Smoke billow noise ({@code fx_pall}: {@code SmokeNoise}, {@code SmokeWind}) and fireballs lighting smoke
-         * ({@code SmokeBalls}, {@code SmokeBallLight}).
+         * Fireballs lighting the conventional volumes ({@code fx_pall}: {@code SmokeBalls}, {@code SmokeBallLight};
+         * {@code FarBlasts.fireballs}, {@code FireSmoke.lights}).
          */
-        public final Vector4f smokeNoise = new Vector4f(), smokeWind = new Vector4f(0, 0, 0, 2);
         public final Matrix4f smokeBalls = new Matrix4f().zero(), smokeBallLight = new Matrix4f().zero();
     }
 
@@ -745,7 +740,7 @@ public final class PallPass {
     // the entire frame while F3 GPU load is displayed (TimerQuery) — a nested query would not start
     private static final int RING = 4;
     /**
-     * Timestamps per frame: start, after preparation (smoke grid, shadow map, foot light), after the near volume's medium,
+     * Timestamps per frame: start, after preparation (shadow map, foot light), after the near volume's medium,
      * after its sums, rays, accumulation, wall march, atlas pack, wall resolve and shared composites.
      */
     private static final int STAMPS = 10;
@@ -874,7 +869,6 @@ public final class PallPass {
         s.safeGetUniform("PallWilson0").set(front.wilson0.x, front.wilson0.y, front.wilson0.z, front.wilson0.w);
         s.safeGetUniform("PallWilson1").set(front.wilson1.x, front.wilson1.y, front.wilson1.z, front.wilson1.w);
         OpenAir.bind(s, drawn);
-        SmokePass.bind(s, drawn ? f.smoke : null);
     }
 
     /**
@@ -1048,12 +1042,8 @@ public final class PallPass {
             RenderSystem.disableBlend();
         }
 
-        // conventional blast smoke grid before rays (read by every pass)
-        SmokePass.begin();
-        if (f.smoke != null) SmokePass.fill(f.smoke);
-
         ShaderInstance ray = march;
-        if (singleMarch != null && (warming ? submits(singleMarch, true) : f.singleRay(SmokePass.filled()))) ray = singleMarch;
+        if (singleMarch != null && (warming ? submits(singleMarch, true) : f.singleRay())) ray = singleMarch;
 
         // 0. mushroom sun shadow map — frame mushroom tiles stacked vertically
         if (shade) {
@@ -1174,8 +1164,6 @@ public final class PallPass {
             m.safeGetUniform("PallFloorFrom").set(f.floorFrom);
             m.safeGetUniform("PallExposure").set(f.exposure);
             m.safeGetUniform("PallBodyExposure").set(f.bodyExposure);
-            m.safeGetUniform("SmokeNoise").set(f.smokeNoise.x, f.smokeNoise.y, f.smokeNoise.z, f.smokeNoise.w);
-            m.safeGetUniform("SmokeWind").set(f.smokeWind.x, f.smokeWind.y, f.smokeWind.z, f.smokeWind.w);
             m.safeGetUniform("SmokeBalls").set(f.smokeBalls);
             m.safeGetUniform("SmokeBallLight").set(f.smokeBallLight);
             m.safeGetUniform("PallFroxel").set(tile, VOLUME_NEAR, VOLUME_FAR, 0f);
@@ -1185,10 +1173,7 @@ public final class PallPass {
             m.safeGetUniform("HeroLightReady").set(heroCache ? 1f : 0f);
             // the rays end behind the dust's DUST_SEEN_T depth too (fx_pall.glsl), on the dust wave's ray end only
             m.safeGetUniform("PallDustSeen").set(pass == 3 && rayScene != scene && DustWallDiag.dustSeen ? 1f : 0f);
-            if (submits(m, warming)) {
-                OpenAir.bind(m, open, warming);
-                SmokePass.bind(m, f.smoke);
-            }
+            if (submits(m, warming)) OpenAir.bind(m, open, warming);
             if (pass == 2) {
                 // the previous medium volume in place of world distances (the volume knows no world); the point in each cell
                 // moves every frame
@@ -1254,7 +1239,6 @@ public final class PallPass {
         // history moves 1/n of the way to the neighbour-ray bounds each frame: outright without interleaving
         r.safeGetUniform("PallClamp").set(1f / n);
         r.safeGetUniform("PallHalf").set(0f, 2f);
-        if (submits(r, warming)) SmokePass.bind(r, f.smoke);
         quad(r, false, warming);
         // the volumes alone, by the same rules into the history's right half (their own history only if it holds last frame's)
         boolean volumes = f.heroCount > 0 && ray == march;
@@ -1340,7 +1324,6 @@ public final class PallPass {
         c.safeGetUniform("PallFaceShade").set(f.faceShade.x, f.faceShade.y, f.faceShade.z, f.faceShade.w);
         if (submits(c, warming)) {
             OpenAir.bind(c, open, warming);
-            SmokePass.bind(c, f.smoke);
             SceneDepth.bindSee(c);
         }
         if (f.dustWall.active && (!warming || prepared.layerStage())) {

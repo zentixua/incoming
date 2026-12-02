@@ -42,7 +42,7 @@ import java.util.function.Supplier;
  * @param route target path: flight time, final straight leg, launcher standoff
  * @param tracking whether follows a moving target sighted by player ({@code target.Target.Sighted})
  * @param rack launcher rack near shooter; null means no player-side launcher start
- * @param blast ground explosion visuals and secondary detonations ({@code Warheads})
+ * @param blast ground explosion kind: client visuals and debris ({@code Warheads})
  * @param penetrates strikes at point depth (bomb seeks cave beneath target), rather than surface
  * @param confirmPitch designator click pitch on accepted launch
  * @param airframe weapon flight entity (B-2 bomber itself)
@@ -178,7 +178,7 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     public enum Blast {
         /** Shahed explosion: main detonation and fireball. */
         DRONE,
-        /** Cruise missile explosion: stronger fireball, fire ring, secondary detonations, own debris. */
+        /** Cruise missile explosion: own client visuals and debris. */
         MISSILE,
         /** MLRS rocket explosion. */
         ROCKET,
@@ -984,7 +984,7 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * Lancet-3 ({@link #LOITER_MOTOR}): 110 km/h = 30.6 m/s (Wikipedia “ZALA Lancet”); blades ~300 Hz.
      * Class-based loudness: hobby to heavy multicopters, hover sound power 72.8–97.5 dB (eight-type measurements,
      * Korea); ~0.8 kW near upper end, 95 dBA (est.). Catapult 0.85 nominal RPM, dive spinup to 1.15 (est.). Body
-     * ~0.2 × 1.65 m (est.); dive recording RC aircraft pass ~40 m/s (est.). Catapult ~120 dBA (est.).
+     * ~0.2 × 1.65 m (est.); dive sound: a jet airflow loop (KC-135 wind noise) as the flow of a ~40 m/s pass (est.). Catapult ~120 dBA (est.).
      */
     static final Noise LOITER_NOISE = new Noise(new Noise.Propeller(LOITER_MOTOR.power(), LOITER_MOTOR.rpm(), LOITER_MOTOR.blades(), LOITER_ARTICLE.real().cruise(), 0.85, 1.15,
             95, 800, Spectra.LOITER_ENGINE), null, new Noise.Body(LOITER_ARTICLE.diameter(), LOITER_ARTICLE.length(), 40, Spectra.LOITER_DIVE), Double.NaN, 120, Double.NaN);
@@ -1047,7 +1047,7 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     /**
      * Shahed-136 kamikaze drone ({@link #DRONE_ARTICLE}). Game (not physical): ≈150 km/h, cruise 45 blocks above
      * terrain, dive acceleration to 3 blocks/tick. Booster burns ~2 s (real ~2.5 s), then drops. Warhead 50 kg
-     * TNT: glass shattering to ~70 blocks. Operator waypoints up to 30 km (~12 minutes), triple default
+     * TNT. Operator waypoints up to 30 km (~12 minutes), triple default
      * designator map. Satellite/inertial navigation: per-axis miss standard deviation 3 blocks (mean ~3.5 from
      * target). Salvo wave ({@link Lanes}, game, not physical): lanes up to ±32 blocks (route spacing 42–84),
      * entry over 100 blocks, convergence over final 300.
@@ -1065,7 +1065,7 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * slower so approach visible; terrain-hugging 12 blocks, popup/dive to 5 blocks/tick. Booster brings speed to
      * ~3.4, below cruise; turbine accelerates afterward without downward jump. Final 256 blocks in-world, beyond
      * 12-chunk render distance, making approach visible from its edge even with lower simulation distance.
-     * Warhead ~150 kg TNT (WDU-36/B): glass to ~105 blocks. Operator route up to 30 km (~6 minutes). More
+     * Warhead ~150 kg TNT (WDU-36/B). Operator route up to 30 km (~6 minutes). More
      * accurate than Shahed (terrain/camera matching on approach): per-axis miss standard deviation 1.5 blocks.
      * Salvo wave ({@link Lanes}, game, not physical): lanes ±48 blocks (spacing 60–120), entry over 300 (point
      * capture radius 120), convergence over final 500-block leg.
@@ -1120,7 +1120,7 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * half-second launch sequence; no single fire, designator defaults to 12 over 15-block spread. Without nearby
      * shooter, rack 600 blocks from target (game, not physical: real range 5–20.4 km). Game dispersion, not
      * physical: per-axis standard deviation 1% range; 9M22U maximum range 1/130 range, 1/200 direction (Wikipedia
-     * Russian “Grad (MLRS)”), no public short-range tables. Charge 6.4 kg explosive: glass to ~37 blocks.
+     * Russian “Grad (MLRS)”), no public short-range tables. Charge 6.4 kg explosive.
      * Munition pack covers all 40 tubes (BM-21 reload); salvo spends rounds individually. No impact fuel: motor
      * burns out a second or two after launch rail exit.
      */
@@ -1134,7 +1134,7 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     /**
      * Lancet-3 loitering munition ({@link #LOITER_ARTICLE}). Game (not physical): ≈115 km/h, catapult
      * (half-second impulse, no flame) to target, orbit 45 blocks above it (real 600–800 m), dive acceleration to
-     * 4 blocks/tick; without nearby shooter, afar from 500 blocks. Warhead 3 kg: glass to ~29 blocks. Operator
+     * 4 blocks/tick; without nearby shooter, afar from 500 blocks. Warhead 3 kg. Operator
      * route up to 15 km (~8 minutes): short-range weapon, half Shahed reach. Camera guidance (operator/own): no
      * miss. No fuel, electric battery motor. Salvo wave ({@link Lanes}, game, not physical): lanes ±32 blocks
      * (spacing 64–96), entry 80, convergence to orbit 150; no lane on direct path shorter than 230 (from arming

@@ -225,7 +225,7 @@ class NukeExposureTest {
                     glow = hot * (PallBodyExposure / max(PallExposure, 1e-9)) * mushBallGain(key, PallBodyExposure); float roll = clamp(m.ringR / max(MUSH_RING * m.capR, 1.0), 0.0, 1.0);
                     film = dot(hot, LUMA) * mushFilmShareLit(roll, key / max(PallBodyExposure, 1e-9)); return vec4(st * source, st); }
                     """),
-            new Block("mushStep", "vec4 mushStep(", "// ----", """
+            new Block("mushStep", "vec4 mushStep(", "// Mushrooms on the eye ray dir", """
                     vec4 mushStep(float t, float cone, out float gap, out vec3 heat, out vec3 glow, out float film) { vec4 sum = vec4(0.0);
                     heat = vec3(0.0); glow = vec3(0.0); film = 0.0; gap = 1e9; vec3 p = gDir * t; float open = -1.0;
                     for (int k = 0; k < gMushes; k++) {
