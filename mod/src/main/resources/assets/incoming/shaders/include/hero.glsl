@@ -79,8 +79,6 @@ int matterB(int j) {
 bool gMatter = false;
 // a fire plume (FireSmoke, PlumeShape, kind 2 in texel 10.w): a matter row whose matter is the Gaussian plume law itself
 bool gPlume = false;
-// the axis slope at the last plumeFrame point (heroChord: the ray's rate across the axis)
-float gPlumeSlope = 0.0;
 
 void heroLoad(int k) {
     gHK = k;
@@ -122,7 +120,6 @@ vec3 plumeFrame(vec3 p, out vec3 xcn) {
     if (i > 0) s0 = 0.5 * (s + (a.x - heroT(plumeKnot(i - 1)).x) / max(x0 - plumeKnotX(i - 1, far), 1e-3));
     if (i < 7) s1 = 0.5 * (s + (heroT(plumeKnot(i + 2)).x - b.x) / max(plumeKnotX(i + 2, far) - x1, 1e-3));
     float slope = mix(s0, s1, f);
-    gPlumeSlope = slope;
     float cosA = inversesqrt(1.0 + slope * slope);
     // the smoke's extent: behind the source its own width; a put-out source's near edge and the front soft over σy
     vec4 m = heroT(9);
@@ -506,44 +503,11 @@ void heroChord(vec3 dir, float lo, float hi) {
     gChKind = 0.0;
     gChSig = 0.0;
     if (gPlume) {
-        // a fire plume (plumeFrame): its axis is straight in plan, downwind w from o, so the ray crosses its vertical plane once,
-        // at ts; there the Gaussian section σy (crosswind), σz (across the axis) integrates in closed form along the ray's local
-        // line (the knots' rise, widths and window taken at the crossing)
-        vec4 o = heroT(13);
-        vec2 w = heroT(14).xy;
-        float cd = dir.z * w.x - dir.x * w.y, c0 = o.x * w.y - o.z * w.x;
-        float ts = abs(cd) > 1e-6 ? -c0 / cd : 0.5 * (lo + hi);
-        vec3 xcn;
-        vec3 k = plumeFrame(dir * clamp(ts, lo, hi), xcn);
-        float sy = max(k.x, 1e-3), sz = max(k.y, 1e-3);
-        vec4 last = heroT(plumeKnot(8)), win = heroT(9);
-        float sm = max(max(last.y, last.z), max(sy, sz));
-        // a ray near the wind's direction (within a quarter of the plume's path of its plane over the band of its widest section)
-        // or crossing the plane outside the smoke's window (upwind of the source, past its front) meets the smoke far from the
-        // crossing, where one place's frame says nothing: its span is the box's, its depth unknown (gChTau −1: marched). Seen
-        // from downwind, 77 % of the rays through a plume lost up to all of it to a crossing past its end (review probe)
-        if (6.0 * sm > 0.25 * max(o.w, 1.0) * abs(cd) || xcn.x < max(win.z, 0.0) || xcn.x > win.w) {
-            heroChordPart(vec2(lo, hi), 0.0, 0.0, 0.0, 0.0);
-            gChTau = -1.0;
-            return;
-        }
-        if (k.z <= 0.0) return;
-        // the ray's rate across the axis in the vertical plane: n = (y − h(x))·cos θ, h' the axis slope (plumeFrame)
-        float cosA = inversesqrt(1.0 + gPlumeSlope * gPlumeSlope), n0 = xcn.z;
-        float nd = (dir.y - gPlumeSlope * dot(dir.xz, w)) * cosA;
-        float A = cd * cd / (sy * sy) + nd * nd / (sz * sz), B = n0 * nd / (sz * sz), C = n0 * n0 / (sz * sz);
-        float resid = max(C - B * B / A, 0.0), peak = k.z / (6.2831853 * sy * sz);
-        // its support: where the ray is within three σ of the axis (plumeGap), by the plume's widest σ (its last knot: the
-        // section grows downwind, and the crossing's own σ cut a ray that met the plume at a wider place)
-        float Am = (cd * cd + nd * nd) / (sm * sm), Bm = n0 * nd / (sm * sm), Rm = max(n0 * n0 / (sm * sm) - Bm * Bm / Am, 0.0);
-        if (Rm >= 9.0) return;
-        float span = sqrt((9.0 - Rm) / Am);
-        vec2 bound = vec2(max(lo, ts - Bm / Am - span), min(hi, ts - Bm / Am + span));
-        if (bound.y <= bound.x) return;
-        // ∫ exp(−(A·(t − tc)² + resid) / 2) over the ray's span [lo, hi] (the world behind it cuts it)
-        float tc = ts - B / A, k2 = sqrt(0.5 * A), tm = clamp(tc, bound.x, bound.y);
-        float tau = peak * exp(-min(0.5 * resid, 30.0)) * 0.88622693 / k2 * (heroErf(k2 * (hi - tc)) - heroErf(k2 * (lo - tc)));
-        heroChordPart(bound, tau, tau * tm, 0.0, peak * exp(-min(0.5 * resid, 30.0)));
+        // a fire plume: its span is the box's, its depth unknown (gChTau −1: marched, two stratified samples past the pixel's
+        // samples). A closed form at the ray's crossing of its plane is local: its section widens downwind as fast as the ray
+        // runs along it (σy at the end ≥ 0.04 of the path in every class), so a ray met the smoke far from its crossing
+        heroChordPart(vec2(lo, hi), 0.0, 0.0, 0.0, 0.0);
+        gChTau = -1.0;
         return;
     }
     if (gMatter) {
