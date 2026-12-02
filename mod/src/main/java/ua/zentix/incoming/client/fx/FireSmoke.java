@@ -34,7 +34,7 @@ import java.util.Locale;
  * Each source carries its own soot but rises in the whole fire's plume. Nuclear-detonation fires are outside this system:
  * their smoke belongs to the firestorm ({@code FireStorm}).
  */
-public final class FireSmoke {
+public final class FireSmoke implements SmokeGrid.Source {
     /** Sources are reassessed every this many ticks. */
     static final int PERIOD = 20;
     /** Maximum downwind plume path, m (0.75 of the last grid cascade's half-side: ~0.8 km). */
@@ -295,6 +295,7 @@ public final class FireSmoke {
         f.air();
         OIL_FIRES.put(key, f);
         PLUMES.add(f);
+        SmokeGrid.add(f);
     }
 
     /**
@@ -347,6 +348,7 @@ public final class FireSmoke {
         POOLS.add(f);
         columns();
         PLUMES.add(f);
+        SmokeGrid.add(f);
         return f;
     }
 
@@ -369,40 +371,126 @@ public final class FireSmoke {
 
     /** Noise size of this plume's billows, m (fixed for its life: a changing size would shift the drifting pattern), and phase. */
     private double noise = Double.NaN, phase, phaseAt = Double.NaN;
-    private static final double[] RISE = new double[PlumeShape.KNOTS], SY = new double[PlumeShape.KNOTS], SZ = new double[PlumeShape.KNOTS],
-            LAMBDA = new double[PlumeShape.KNOTS];
+    /** This plume's knots ({@link #knots}) as last built: path length, grid clock, and whether any burned. */
+    private final double[] rise = new double[PlumeShape.KNOTS], sy = new double[PlumeShape.KNOTS], sz = new double[PlumeShape.KNOTS],
+            lambda = new double[PlumeShape.KNOTS];
+    private double knotsFar, knotsAt = Double.NaN;
+    private boolean knotsBurnt;
+    /**
+     * Knots are rebuilt every {@link #KNOTS_EVERY} s, at most {@link #KNOT_BUILDS} plumes a frame (a new plume at once): the plume
+     * law's knots for every plume every frame were outside the preparation's budget; the smoke moves u·0.25 s ≈ 1 m between.
+     */
+    static final double KNOTS_EVERY = 0.25;
+    static final int KNOT_BUILDS = 8;
+    private static int knotBuilds;
+    private static final java.util.ArrayList<FireSmoke> ORDER = new java.util.ArrayList<>();
 
     /**
      * This frame's plume rows into {@code table} at {@code row} (row numbers {@code from} on, at most {@code max}), eye-relative, at
-     * grid clock {@code seconds}: the number written. Plumes whose smoke has drifted off leave the list here.
+     * grid clock {@code seconds}, the largest on screen first (its reach over its distance; behind the eye a tenth): the number
+     * written. Plumes whose smoke has drifted off leave the list here.
      */
-    public static int rows(Vec3 eye, double seconds, float[] table, int row, int from, int max) {
+    public static int rows(Vec3 eye, Vec3 forward, double seconds, float[] table, int row, int from, int max) {
         PLUMES.removeIf(f -> f.gone || f.ended(seconds));
+        knotBuilds = 0;
+        ORDER.clear();
+        ORDER.addAll(PLUMES);
+        for (FireSmoke f : ORDER) f.score = f.score(eye, forward);
+        ORDER.sort((a, b) -> Double.compare(b.score, a.score));
         int written = 0;
-        for (FireSmoke f : PLUMES) {
+        for (FireSmoke f : ORDER) {
             if (written >= max) break;
             if (f.row(eye, seconds, table, row + (from + written) * ua.zentix.incoming.client.fx.smoke.HeroShape.TEXELS * 4)) written++;
         }
+        ORDER.clear();
         return written;
+    }
+
+    private double score;
+
+    /** Screen priority: the plume's reach over its distance from the eye, a tenth when wholly behind the eye. */
+    private double score(Vec3 eye, Vec3 forward) {
+        double reach = Math.max(visible, 1), cx = x + 0.5 * wx * reach - eye.x, cy = y - eye.y, cz = z + 0.5 * wz * reach - eye.z;
+        double d = Math.sqrt(cx * cx + cy * cy + cz * cz), p = reach / Math.max(d, 1);
+        if (cx * forward.x + cy * forward.y + cz * forward.z < -reach) p *= 0.1;
+        return p;
+    }
+
+    /** The knots at seconds, rebuilt when due and within this frame's builds (a new plume always). False: nothing burned. */
+    private boolean knots(double seconds) {
+        double u = plume.wind;
+        double far = Math.min(visible, u * (seconds - start));
+        boolean fresh = Double.isNaN(knotsAt);
+        if (fresh || seconds - knotsAt >= KNOTS_EVERY && knotBuilds < KNOT_BUILDS) {
+            if (!fresh) knotBuilds++;
+            if (!(far > 0)) return false;
+            knotsBurnt = knots(fuel, u, plume.stability, far, plume.size, path -> blocksAt(seconds - path / u), path -> fireAt(seconds - path / u), rise, sy,
+                    sz, lambda);
+            knotsFar = far;
+            knotsAt = seconds;
+        }
+        return knotsBurnt && knotsFar > 0;
     }
 
     /**
      * This plume at seconds as one row: from the source to the path its smoke has travelled since ignition, no farther than the
-     * strongest source's visible plume; the near edge where a put-out source's last smoke now is.
+     * strongest source's visible plume (its knots' length); the near edge where a put-out source's last smoke now is.
      */
     private boolean row(Vec3 eye, double seconds, float[] table, int at) {
-        double u = plume.wind, stability = plume.stability;
-        double far = Math.min(visible, u * (seconds - start));
-        if (!(far > 0)) return false;
+        double u = plume.wind;
+        if (!knots(seconds)) return false;
+        double to = Math.min(knotsFar, Math.min(visible, u * (seconds - start)));
         double from = Double.isNaN(end) ? 0 : u * (seconds - end);
-        if (from >= far) return false;
-        if (!knots(fuel, u, stability, far, plume.size, path -> blocksAt(seconds - path / u), path -> fireAt(seconds - path / u), RISE, SY, SZ, LAMBDA))
-            return false;
+        if (!(to > from)) return false;
         if (Double.isNaN(noise)) noise = noiseSize(plume);
         // the billows ride with the wind: the phase advances by the air's travel, never jumps when the wind changes
         if (!Double.isNaN(phaseAt)) phase = (phase + u * Math.max(seconds - phaseAt, 0) / (4 * noise)) % 1.0;
         phaseAt = seconds;
-        return PlumeShape.write(x - eye.x, y - eye.y, z - eye.z, wx, wz, far, RISE, SY, SZ, LAMBDA, from, far, noise, phase, table, at);
+        return PlumeShape.write(x - eye.x, y - eye.y, z - eye.z, wx, wz, knotsFar, rise, sy, sz, lambda, from, to, noise, phase, table, at);
+    }
+
+    /**
+     * With the volume off (its programs failed, the GPU watchdog turned it off) the plume is the puffs' tube pieces between its
+     * knots, as the clouds fall back to their puffs (until the one fallback of the whole volume is settled): soot per metre of
+     * axis λ/K_soot × path/axis, none at a knot outside the smoke's extent. With the volume on it emits nothing (its plume row).
+     */
+    @Override
+    public boolean emit(double seconds, SmokeGrid.Sink out) {
+        if (gone) return false;
+        if (ua.zentix.incoming.client.fx.smoke.SmokeFrame.volumeOn) return true;
+        if (!knots(seconds)) return true;
+        double u = plume.wind, to = Math.min(knotsFar, Math.min(visible, u * (seconds - start))), from = Double.isNaN(end) ? 0 : u * (seconds - end);
+        tubes(x, y, z, wx, wz, knotsFar, rise, sy, sz, lambda, from, to, plume.size, out);
+        return true;
+    }
+
+    /** A plume's knots as the puffs' tube pieces (the volume-off fallback, {@link #emit}), source at (x, y, z), wind (wx, wz). */
+    static void tubes(double x, double y, double z, double wx, double wz, double far, double[] rise, double[] sy, double[] sz, double[] lambda,
+                      double from, double to, double sigma0, SmokeGrid.Sink out) {
+        for (int k = 1; k < PlumeShape.KNOTS; k++) {
+            double xa = PlumeShape.knotX(k - 1, far), xb = PlumeShape.knotX(k, far);
+            double dx = xb - xa, dh = rise[k] - rise[k - 1], along = dx / Math.max(Math.sqrt(dx * dx + dh * dh), 1e-6);
+            double sa = xa >= from && xa <= to ? lambda[k - 1] / CloudModel.SOOT_K * along : 0;
+            double sb = xb >= from && xb <= to ? lambda[k] / CloudModel.SOOT_K * along : 0;
+            out.tube(x + wx * xa, y + rise[k - 1], z + wz * xa, sy[k - 1], sz[k - 1], sa, 0, x + wx * xb, y + rise[k], z + wz * xb, sy[k], sz[k], sb, 0,
+                    1, 1, 1, CloudModel.T_AIR_K, 0, sigma0);
+        }
+    }
+
+    /** Never matter rows: with the volume on the plume is its own row. */
+    @Override
+    public boolean matterRows() {
+        return false;
+    }
+
+    @Override
+    public long seed() {
+        return Double.doubleToLongBits(start) * 31 + Double.doubleToLongBits(x) * 17 + Double.doubleToLongBits(z);
+    }
+
+    @Override
+    public boolean budgeted() {
+        return true;
     }
 
     /** Billow size of a plume, m: its spread where its rise ends (presentation: billows the size of the plume's own body). */
@@ -452,7 +540,8 @@ public final class FireSmoke {
     }
 
     /** As {@link #ended(double)} now. */
-    boolean ended() {
+    @Override
+    public boolean ended() {
         return ended(SmokeGrid.seconds(0));
     }
 

@@ -135,6 +135,10 @@ paths:
   knots thinned the smoke ahead of the edge and stepped at each knot. Billows: the matter rows' erosion over a Gaussian
   section (`HERO_KEEP_SECTION`), noise of a size fixed per source drifting by a phase the CPU advances with the wind's travel
   (a size or wind change never jumps the pattern). `HeroTiles` bins a plume by its five path segments (`PlumeShape.SEGMENTS`).
+  Rows go largest on screen first (reach over distance, a tenth behind the eye: insertion order dropped the newest fires); knots
+  are rebuilt every `KNOTS_EVERY` 0.25 s, at most `KNOT_BUILDS` 8 plumes a frame. With the volume off a plume is a puff source
+  that lays its knots as tube pieces (`FireSmoke.tubes`), as clouds fall back to their puffs (without it fire smoke was drawn
+  nowhere, `Review856FireSmokeVolumeOffTest`); with the volume on it emits nothing.
   `plumeKnot` maps knots to texels as code (AMD scratch, below).
   The volume ray sits at the pall program's AMD scratch budget (`tools/amd_shader_check.py`, `fx_pall` 208 of 212 dwords): a
   cloud's texels are read where used (`heroT`), never cached in a `vec4` array, and texel tables are code, not constant arrays
