@@ -12,6 +12,7 @@
   "entity.incoming.bomber": "B-2",
   "entity.incoming.bunker_buster": "Bunker Buster",
   "entity.incoming.debris": "Debris",
+  "entity.incoming.wreck": "Wreckage",
   "incoming.weapon.drone": "Shahed",
   "incoming.weapon.drone.desc": "Kamikaze drone: moped buzz, dive, blast",
   "incoming.weapon.missile": "Missile",

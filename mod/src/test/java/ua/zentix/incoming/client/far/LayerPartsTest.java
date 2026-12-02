@@ -40,7 +40,7 @@ class LayerPartsTest {
                 1, 0.6f, 0.2f, 15, 2));
         expect(EnumSet.of(FxQuads.Part.GLARE), () -> sprites.glow(10, 4, -200, 8, 20, 1, 0.5f, 0.2f, 0.5f));
         // fireball: body is fire, eye glare and veil are glare
-        expect(EnumSet.of(FxQuads.Part.FIRE, FxQuads.Part.GLARE), () -> sprites.shaped(0, 5, -120, 6, FxAtlas.ball(0.2f), 7, 0, 3, 1, view.pixel(),
+        expect(EnumSet.of(FxQuads.Part.FIRE, FxQuads.Part.GLARE), () -> sprites.shaped(0, 5, -120, 6, FxAtlas.fireballAt(5, false), 7, 0, 3, 1, view.pixel(),
                 1, 0.7f, 0.3f, 1, 1, 1, 2, light));
         expect(EnumSet.of(FxQuads.Part.OTHER), () -> sprites.disc(-5, 3, -300, 1, 0.2f, 0.2f, 0.2f, 1));
     }

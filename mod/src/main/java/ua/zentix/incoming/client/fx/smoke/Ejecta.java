@@ -1,6 +1,7 @@
 package ua.zentix.incoming.client.fx.smoke;
 
 import net.minecraft.world.phys.Vec3;
+import ua.zentix.incoming.warhead.EjectaLaw;
 
 /**
  * Ballistic ejecta from a loose-soil crater: jet curtain rising from crater and falling back, without Minecraft.
@@ -29,13 +30,13 @@ import net.minecraft.world.phys.Vec3;
  * travelled path, no thinner than a quarter crater radius.
  */
 public final class Ejecta {
-    /** Housen et al. 1983 law for dry soil: μ and C₂ (est.). */
-    public static final double MU = 0.41, C2 = 0.55;
+    /** Housen et al. 1983 law for dry soil: μ and C₂ (est.), shared with the server's kept clods ({@link EjectaLaw}). */
+    public static final double MU = EjectaLaw.MU, C2 = EjectaLaw.C2;
     /** No ejecta inside this fraction of crater radius from centre (est.). */
-    public static final double FROM = 0.2;
+    public static final double FROM = EjectaLaw.FROM;
     /** Ejection angle above horizontal and spread to either side, degrees (est.). */
-    public static final double ANGLE_DEG = 45, SPREAD_DEG = 10;
-    static final double G = 9.80665;
+    public static final double ANGLE_DEG = EjectaLaw.ANGLE_DEG, SPREAD_DEG = EjectaLaw.SPREAD_DEG;
+    static final double G = EjectaLaw.G;
     /** Curtain jets around circle and segments per jet. */
     public static final int JETS = 8, BANDS = 3;
     /** Segment identities of one curtain: one per jet and band ({@link Jets#slot}). */
@@ -59,7 +60,7 @@ public final class Ejecta {
         this.radius = Math.max(0, radius);
         this.mass = Math.max(0, mass);
         this.grains = this.mass * (1 - Math.clamp(clods, 0, 1));
-        vRim = C2 * Math.sqrt(G * this.radius);
+        vRim = EjectaLaw.rim(this.radius);
         uMin = FROM * FROM * FROM;
         vMax = speed(uMin);
         settled = flight(speed(uMin + 0.1 * (1 - uMin)), Math.toRadians(ANGLE_DEG));

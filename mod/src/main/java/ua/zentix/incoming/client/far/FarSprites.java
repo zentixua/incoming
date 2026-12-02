@@ -33,9 +33,9 @@ import java.util.Arrays;
  * <p>
  * Textures ({@code tools/gen_particles.py}, on the layer's sheet): disc {@code far/disc} — solid, soft edge; halo
  * {@code far/glow} — Gaussian, without core; ribbons — its middle row; fireball — frames {@code fx/particle/fireball},
- * flame — {@code fx/particle/fire}. How much of the square the texture covers is how much light it carries — the
+ * fire — baked frames. How much of the square the texture covers is how much light it carries — the
  * factors
- * {@link #DISC}, {@link #GLOW}, {@link #FIREBALL}, {@link #FIRE} convert the radius of a disc of the same luminous flux
+ * {@link #DISC}, {@link #GLOW}, {@link #FIREBALL} convert the radius of a disc of the same luminous flux
  * into the square's half-size ({@code FarSpritesTest}).
  */
 public final class FarSprites implements SmokePuffs.Out {
@@ -48,10 +48,9 @@ public final class FarSprites implements SmokePuffs.Out {
     /**
      * Half-size of the fireball frame per its radius: a glowing ball in the frame is 0.72–0.79 half-size (later the
      * smoke
-     * bumps are wider). A flame puff covers 0.27 of a
-     * square.
+     * bumps are wider).
      */
-    public static final double FIREBALL = 1.3, FIRE = 1.7;
+    public static final double FIREBALL = 1.3;
     /**
      * A fireball is a volume: its frame stands this many radii nearer than the middle, at the front half ({@link
      * #front}).

@@ -94,7 +94,8 @@ public final class ClaimGameTests {
         });
         h.succeedWhen(() -> {
             h.assertTrue(done[0], "strikes still running");
-            h.assertTrue(level.getEntitiesOfClass(DebrisEntity.class, RuleGameTests.overPlatform(h)).isEmpty(), "debris still falling");
+            // a landed model part lies as a kept wreck (debris_stay); only debris still in flight would change blocks later
+            h.assertTrue(level.getEntitiesOfClass(DebrisEntity.class, RuleGameTests.overPlatform(h), d -> !d.lying()).isEmpty(), "debris still falling");
             List<String> inClaim = new ArrayList<>();
             int outside = 0, glass = 0;
             for (var e : was.entrySet()) {
@@ -155,7 +156,8 @@ public final class ClaimGameTests {
         boolean[] logged = {false};
         h.succeedWhen(() -> {
             h.assertTrue(done[0], "strikes still running");
-            h.assertTrue(level.getEntitiesOfClass(DebrisEntity.class, RuleGameTests.overPlatform(h)).isEmpty(), "debris still falling");
+            // a landed model part lies as a kept wreck (debris_stay); only debris still in flight would change blocks later
+            h.assertTrue(level.getEntitiesOfClass(DebrisEntity.class, RuleGameTests.overPlatform(h), d -> !d.lying()).isEmpty(), "debris still falling");
             List<String> stray = new ArrayList<>();
             int outside = 0, real = 0;
             for (var e : was.entrySet()) {

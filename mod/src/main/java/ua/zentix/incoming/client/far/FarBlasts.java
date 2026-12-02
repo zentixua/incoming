@@ -457,7 +457,8 @@ public final class FarBlasts {
             out.slot(SLOT_CONDENSATION);
             if (t < model.condensationSeconds()) condensation(t, out);
             // Jets come out of the surface, even when the charge itself is under it.
-            if (water != null) water.blobs(t, out, x, y + water.depth, z, SLOT_WATER);
+            // each jet drawn by the strike's seed (WaterBlast.jetLook, band): a crown, not a box
+            if (water != null) water.blobs(t, out, x, y + water.depth, z, seed, SLOT_WATER);
             return true;
         }
 

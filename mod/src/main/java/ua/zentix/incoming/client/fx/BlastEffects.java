@@ -371,7 +371,8 @@ public final class BlastEffects {
          * Water blast: spray column and mist are the model cloud ({@link ua.zentix.incoming.client.fx.smoke.WaterBlast}
          * at the {@code FarBlasts} event); here — jets and water clumps as particles: launch at up to √(2gH) (H — the column top
          * from the same law), from a cavity of half the column radius, within the law's jet cone, with real gravity. One clump per
-         * {@link #SPLASH_PER_KG} kg of column water (E: jets visible on screen, rather than droplets), at most {@link #MAX_CLODS}.
+         * {@link #SPLASH_PER_KG} kg of column water (E: jets visible on screen, rather than droplets), at most {@link #MAX_CLODS}: water
+         * drops ({@code Fx.drop}) as loose clusters ({@link #SPLASH_RADIUS}), never smoke and never the bed's blocks.
          */
         void splash(ClientLevel level, double tntKg) {
             ua.zentix.incoming.client.fx.smoke.WaterBlast w = FarBlasts.water(level, pos, tntKg, FarBlasts.air(level, pos));
@@ -382,20 +383,26 @@ public final class BlastEffects {
                 double u = random.nextDouble(), v = v0 * Math.sqrt(0.1 + 0.9 * u), az = random.nextDouble() * Math.PI * 2;
                 double tilt = w.cone * Math.sqrt(random.nextDouble()), r = 0.5 * w.radius * Math.sqrt(random.nextDouble());
                 Vec3 at = pos.add(Math.cos(az) * r, w.depth + 0.3, Math.sin(az) * r);
-                Fx.smoke().vel(Math.cos(az) * Math.sin(tilt) * v, Math.cos(tilt) * v, Math.sin(az) * Math.sin(tilt) * v).size(0.3f, 0.7f)
-                        .life((int) Math.ceil(2 * v / GRAVITY) + 10).color(0xDCE6EC, 0xF2F5F7).alpha(0.9f).drag(0.995f).gravity((float) GRAVITY)
-                        .collide().wind(0).fadeIn(0).fadeFrom(0.8f).budget(FxBudget.SPRAY).spawn(level, at);
+                Fx.drop().vel(Math.cos(az) * Math.sin(tilt) * v, Math.cos(tilt) * v, Math.sin(az) * Math.sin(tilt) * v)
+                        .size(SPLASH_RADIUS, SPLASH_RADIUS * 1.4f).life((int) Math.ceil(2 * v / GRAVITY) + 10).drag(0.995f).spawn(level, at);
             }
         }
 
         /** Column water per clump particle, kg (est.). */
         static final double SPLASH_PER_KG = 5;
+        /**
+         * Half-size of a clump's drops in flight, m: that water as one ball would be ∛(3m/(4πρ)) ≈ 0.11 m, but a clump thrown out of the
+         * column is a loose cluster of drops spread several times wider (est. 0.3 m; presentation: a 0.1 m ball is under a pixel past 40 m).
+         */
+        static final float SPLASH_RADIUS = 0.3f;
 
         /** Soil fountain at bomb ground entry (the bunker buster uses its own law in S5). */
         void spray(ClientLevel level, int scale) {
-            Particles.burst(level, FxParticles.block(mat), pos.add(0, 1, 0), 1.5, 1.5, 1.5, scale == 1 ? 0.9 : 1.3, scale == 1 ? 350 : 900);
-            Particles.burst(level, FxParticles.block(mat), pos.add(0, 3, 0), 4, 3, 4, 0.4, scale == 1 ? 150 : 400);
-            if (mat.isWater()) {
+            if (!mat.isWater()) {
+                // a bomb entering water throws water, not the bed under it
+                Particles.burst(level, FxParticles.block(mat), pos.add(0, 1, 0), 1.5, 1.5, 1.5, scale == 1 ? 0.9 : 1.3, scale == 1 ? 350 : 900);
+                Particles.burst(level, FxParticles.block(mat), pos.add(0, 3, 0), 4, 3, 4, 0.4, scale == 1 ? 150 : 400);
+            } else {
                 Particles.burst(level, ParticleTypes.SPLASH, pos.add(0, 1, 0), 3, 3, 3, 0.8, scale == 1 ? 700 : 1800);
                 Particles.burst(level, ParticleTypes.BUBBLE_POP, pos.add(0, 1, 0), 4, 2, 4, 0.3, scale == 1 ? 150 : 400);
             }
@@ -471,9 +478,9 @@ public final class BlastEffects {
             fragments.tick(level, t, random);
             if (t == 0) {
                 flash(level, model);
-                Explosions.solids(level, pos, radius(), model.source.fuelKg() > 0, random);
+                Explosions.solids(level, pos, radius(), model.source.fuelKg() > 0, model.source.chargeKg(), random);
                 litter(level, model);
-                Particles.burst(level, ParticleTypes.LAVA, pos.add(0, 1, 0), 2, 1, 2, 0, 30);
+                fuelDrops(level, pos, model.source.fuelKg());
                 return true;
             }
             if (t == 1) ejecta(level, model);
@@ -483,6 +490,25 @@ public final class BlastEffects {
             return t < 240;
         }
 
+    }
+
+    /** Burning fuel drops a Shahed-136's 22.5 kg in its fireball throws (vanilla lava pops, est.); {@link #fuelDrops} scales from it. */
+    static final int DROPS_SHAHED = 30;
+    static final double FUEL_SHAHED_KG = 22.5;
+
+    /**
+     * Burning fuel drops thrown from the fuel fireball (vanilla lava pops): only where the tank held fuel, by the ball's surface
+     * (CCPS D ∝ M^⅓, surface ∝ M^⅔) from {@link #DROPS_SHAHED} (est.); a dry charge throws none.
+     */
+    static void fuelDrops(ClientLevel level, Vec3 pos, double fuelKg) {
+        int n = fuelDrops(fuelKg);
+        double spread = Math.sqrt(n / (double) DROPS_SHAHED);
+        if (n > 0) Particles.burst(level, ParticleTypes.LAVA, pos.add(0, 1, 0), 2 * spread, spread, 2 * spread, 0, n);
+    }
+
+    /** Drop count for {@code fuelKg} kg of fuel in the ball ({@link #fuelDrops}). */
+    static int fuelDrops(double fuelKg) {
+        return fuelKg <= 0 ? 0 : (int) Math.round(DROPS_SHAHED * Math.pow(fuelKg / FUEL_SHAHED_KG, 2.0 / 3));
     }
 
     /**
@@ -517,8 +543,8 @@ public final class BlastEffects {
         boolean run(ClientLevel level, int t) {
             if (t == 0) {
                 flash(level, model);
-                // warhead casing fragments as sparks
-                for (int i = 0; i < 30; i++) {
+                // product sparks of the warhead charge
+                for (int i = 0, n = Explosions.sparks(CHARGE_KG); i < n; i++) {
                     Fx.spark().vel(Explosions.dir(random, -1).scale(0.6 + random.nextDouble() * 1.2)).life(8 + random.nextInt(14)).gravity(0.03f)
                             .spawn(level, pos);
                 }
@@ -553,9 +579,9 @@ public final class BlastEffects {
             fragments.tick(level, t, random);
             if (t == 0) {
                 flash(level, model);
-                Explosions.solids(level, pos, radius(), model.source.fuelKg() > 0, random);
+                Explosions.solids(level, pos, radius(), model.source.fuelKg() > 0, model.source.chargeKg(), random);
                 litter(level, model);
-                Particles.burst(level, ParticleTypes.LAVA, pos.add(0, 1, 0), 4, 2, 4, 0, 80);
+                fuelDrops(level, pos, model.source.fuelKg());
                 return true;
             }
             if (t == 1) ejecta(level, model);

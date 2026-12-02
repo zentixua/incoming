@@ -461,6 +461,9 @@ public final class FxLayer {
             s.safeGetUniform("FxFireball").set(FxAtlas.FIREBALL_U, FxAtlas.FIREBALL_V, FxAtlas.FIREBALL_TOP, (float) FxAtlas.FIREBALL_FRAMES);
             s.safeGetUniform("FxFireFlow").set(FxAtlas.FIREBALL_FLOW_U, FxAtlas.FIREBALL_FLOW_V, FxAtlas.FIREBALL_FLOW_TOP,
                     FxAtlas.FIREBALL_FLOW / FxAtlas.FIREBALL_SIZE);
+            s.safeGetUniform("FxFlame").set(FxAtlas.FLAME_U, FxAtlas.FLAME_V, FxAtlas.FLAME_TOP, (float) FxAtlas.FLAME_FRAMES);
+            s.safeGetUniform("FxFlameFlow").set(FxAtlas.FLAME_FLOW_U, FxAtlas.FLAME_FLOW_V, FxAtlas.FLAME_FLOW_TOP,
+                    FxAtlas.FLAME_FLOW / FxAtlas.FLAME_SIZE);
             s.safeGetUniform("FxBallLight").set(LIGHTS.light);
             s.safeGetUniform("PallFire0").set(fire0 >= 0 ? front.fire0.params : PallPass.empty().fire0.params);
             s.safeGetUniform("PallFire1").set(fire1 >= 0 ? front.fire1.params : PallPass.empty().fire1.params);
