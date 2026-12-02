@@ -164,21 +164,20 @@ paths:
   `heroLit`): the ~22 envelope sums a sample took were 67 % of the ray; the billows' own shadow next to the sample stays live.
   Every crossing first takes its parts' closed-form bounds (`heroChord`: each part a quadric of its normalised
   distance; the cap's unit ball padded by its billows, the stem's tube past its rounded ends, the skirt and ground
-  dust within 2^¼ of their radii, matter capsules 3σ around their segments; a fire plume where the ray crosses its
-  vertical plane, its section along the ray's local line, bounded by its widest knot, and marched by the box span
-  where the ray runs within a quarter of the plume's path of its plane or crosses it outside the smoke's window): a
-  ray beside every part's bounds takes nothing and the march takes only their span (the box span drew grain over the
-  empty part). A pixel's samples are `PallHeroBudget` (`Quality.heroSamples` × the rung's steps: LOW 2, MEDIUM and
-  HIGH 4), each crossing two thirds of what is left; past them a cloud takes two stratified samples lit from the
-  cache, a matter row its noise-free Gaussian law integrated along the ray and lit once (`heroCrowd`; one light call
-  in the program: a second inlined copy took `fx_pall` past its AMD compiler memory). A cloud's crowd is never a
-  noise-free chord: caps drew as smooth hard-edged balloons. A matter row marched within the samples computes its own
-  light depths (`gRowLive`): the cache's nodes over a plume's box (every 64 m on 770 m) lost the shade across a fire's
-  column. These volumes alone keep their own GPU budget in the detail ladder (`Quality.heroBudget`, LOW 3 / MEDIUM 5 /
-  HIGH 8 ms; a change of the frames' kind restarts the window, `PallDetailTest.volumesAloneKeepTheirOwnBudget`); the
-  budget does not hold in a raid: at 100 strikes, 2560×1600 the floor rung costs 15 / 14 / 24 ms of pall outside /
-  edge / inside (scene bench), mostly ~30 billowed samples a ray at ~1 ns (5 noise reads for the cap, 16 more for its
-  billows' shadow near the camera) and ~20 crossings a ray inside a raid.
+  dust within 2^¼ of their radii, matter capsules 3σ around their segments; a fire plume its box: its section widens
+  along its path as fast as a ray runs along it, so no crossing's closed form holds): a ray beside every part's bounds
+  takes nothing and the march takes only their span (the box span drew grain over the empty part). A pixel's samples
+  are `PallHeroBudget` (`Quality.heroSamples` × the rung's steps: LOW 2, MEDIUM and HIGH 4), each crossing two thirds
+  of what is left; past them a cloud takes two stratified samples lit from the cache, a matter row its noise-free
+  Gaussian law integrated along the ray and lit once (`heroCrowd`; one light call in the program: a second inlined
+  copy took `fx_pall` past its AMD compiler memory). A cloud's crowd is never a noise-free chord: caps drew as smooth
+  hard-edged balloons. A matter row marched within the samples computes its own light depths (`gRowLive`): the cache's
+  nodes over a plume's box (every 64 m on 770 m) lost the shade across a fire's column. These volumes alone keep their
+  own GPU budget in the detail ladder (`Quality.heroBudget`, LOW 3 / MEDIUM 5 / HIGH 8 ms; a change of the frames'
+  kind restarts the window, `PallDetailTest.volumesAloneKeepTheirOwnBudget`); the budget does not hold in a raid: at
+  100 strikes, 2560×1600 the floor rung costs 15 / 14 / 24 ms of pall outside / edge / inside (scene bench), mostly
+  ~30 billowed samples a ray at ~1 ns (5 noise reads for the cap, 16 more for its billows' shadow near the camera) and
+  ~20 crossings a ray inside a raid.
   The volume ray sits at the pall program's AMD scratch budget (`tools/amd_shader_check.py`, `fx_pall` 200 of 212 dwords): a
   cloud's texels are read where used (`heroT`), never cached in a `vec4` array, and texel tables are code, not constant arrays
   indexed in a loop (the array cache and the capsule tables spilled 316).
