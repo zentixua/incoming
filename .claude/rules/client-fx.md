@@ -903,9 +903,8 @@ paths:
   the ball's burning, `sootBurnt`, ⚠ an even burn rate; before, all of it was in the cloud from the first frame); dust —
   the crater; spreading — Briggs; life — a·W^⅓ from strike footage and Church (`LIFE_SOIL` 75, `LIFE_BUILT` 85, `LIFE_AIR` 7;
   a burst off the ground by its lofted dust's extinction share, full at `LOFT_FULL`, never a switch on any gram; the ground dust `SKIRT_LIFE` 0.7 of it), reached by thinning to the 0.02 threshold
-  (`CloudModel.thin`), never a cut); the cloud's puffs are Gaussians of
-  matter mass (`CloudModel.blobs`; dust — by extinction in kg of mix `DustModel.K_MIX`, `DustModel.extinctionAloft`: the
-  coarse settles, the fine extinguishes).
+  (`CloudModel.thin`), never a cut); the cloud's puffs are Gaussians of mass (`CloudModel.blobs`; dust by extinction
+  in kg of mix `DustModel.K_MIX`, `DustModel.extinctionAloft`: coarse settles, fine extinguishes).
 - Ground dust — `fx/smoke/GroundDust`: the same law as for the nuke (`DustModel.chemical`: transport by Gaj–Small, the
   Kuhl layer, baskets, suction into the stem, without debris dust; saltation develops over `SALTATION_S` 0.25 s — the
   wave phase for HE is milliseconds, for the nuke the law is steady; surface — by 8 sectors and 5 radii (3–48 m) of the
