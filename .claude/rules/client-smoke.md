@@ -99,7 +99,7 @@ paths:
 
 - Every other source is matter rows of the same table
   (`MatterRows`, kind 1 in texel 10.w): the clumps the preparation replays for it (curtain, condensation, water,
-  launch clouds, debris smoke), binned in emission order at equal
+  launch clouds; a trail's strip pieces, `Sink.strip`, go on to the ribbons, `client-fx.md`), binned in emission order at equal
   extinction shares (a clump on a share's boundary split there; a full source always its ten bins: whole clumps or a bin
   count following the clumps regrouped a water strike's mist ring with its landing jets, a ray's transmittance 0.61 in one
   frame at the street camera, `WaterMatterSwitchTest`) and moment-matched to capsules (Gaussian of σ around a segment), five
@@ -152,9 +152,9 @@ paths:
   section (`HERO_KEEP_SECTION`), noise of a size fixed per source drifting by a phase the CPU advances with the wind's travel
   (a size or wind change never jumps the pattern). `HeroTiles` bins a plume by its five path segments (`PlumeShape.SEGMENTS`).
   Rows go largest on screen first (reach over distance, a tenth behind the eye: insertion order dropped the newest fires); knots
-  are rebuilt every `KNOTS_EVERY` 0.25 s, at most `KNOT_BUILDS` 8 plumes a frame. With the volume off a plume is a puff source
-  that lays its knots as tube pieces (`FireSmoke.tubes`), as clouds fall back to their puffs (without it fire smoke was drawn
-  nowhere, `Review856FireSmokeVolumeOffTest`); with the volume on it emits nothing.
+  are rebuilt every `KNOTS_EVERY` 0.25 s, at most `KNOT_BUILDS` 8 plumes a frame. With the volume off a plume is a source
+  that lays its knots as strip pieces drawn as ribbons (`FireSmoke.tubes`), as clouds fall back to their puffs (without it fire
+  smoke would be drawn nowhere, `Review856FireSmokeVolumeOffTest`); with the volume on it emits nothing.
   `plumeKnot` maps knots to texels as code (AMD scratch, below).
   Cost (`fx_pall_hero`, `PallPass.heroMarch`): a frame whose pall holds only these volumes (`Frame.heroesOnly`, all non-nuclear
   play) takes the volumes' own ray program, the same `hero.glsl` without the nuclear parts: inside the general ray (AMD 256
