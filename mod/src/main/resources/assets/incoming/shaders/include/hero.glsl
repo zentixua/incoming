@@ -488,8 +488,9 @@ void heroChord(vec3 dir, float lo, float hi) {
     if (heroT(4).w > 0.0) {
         float de, ae, len;
         vec2 slab;
-        vec3 qr = heroTubeQuadric(dir, heroT(3).xyz, heroT(4).xyz - heroT(3).xyz, slab, 0.0, lo, hi, de, ae, len);
+        // (heroStemAt rounds the segment's ends: the slab reaches the larger radius past both)
         float rm = max(heroT(3).w, heroT(12).x);
+        vec3 qr = heroTubeQuadric(dir, heroT(3).xyz, heroT(4).xyz - heroT(3).xyz, slab, rm, lo, hi, de, ae, len);
         vec2 bound = heroInside(vec3(qr.x / (rm * rm), qr.y, qr.z / (rm * rm)), slab.x, slab.y);
         if (bound.y > bound.x) {
             // the taper at the axis' share nearest the ray, its profile (1 − r²/R²) and peak there
@@ -816,7 +817,7 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
         // the parts' span on the ray (a ray through the box beside them takes nothing)
         heroChord(dir, sp.x, sp.y);
         if (gChOut <= gChIn) continue;
-        sp = vec2(gChIn, gChOut);
+        if ((gHeroDiag & 2048) == 0) sp = vec2(gChIn, gChOut);
         // a matter row lights from its smooth envelope (its capsules are metres to tens across: billow self-shadow there
         // cost five capsules a sample for a shade under a few pixels)
         gHeroFine = !gMatter && max(heroT(0).w, heroT(13).w) > HERO_FINE_PX * max(sp.x, 1.0) * gPixel;
