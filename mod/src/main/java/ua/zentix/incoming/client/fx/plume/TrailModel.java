@@ -260,6 +260,24 @@ public final class TrailModel {
         return 2 * sigma * Math.sqrt(-2 * Math.log(g));
     }
 
+    /**
+     * Centre depth across, τ₀, at which a trail still reads as one continuous body ({@link #torn}; est.: footage of rocket and
+     * contrail trails stays continuous while dense and breaks into clumps as it fades toward invisibility).
+     */
+    public static final double INTACT = 0.5;
+
+    /**
+     * How far a trail of centre depth tau across has broken into clumps, 0…1 ({@code RibbonNoise}): eddies of the trail's own size
+     * move its matter around a mean that is the law's depth; while the trail is well above the visibility threshold the clumps
+     * and the gaps between them both stay visible as one body, and as its mean depth falls toward the threshold
+     * ({@link #THRESHOLD}) the gaps drop below it first, so what is seen of the trail is its clumps. 0 at {@link #INTACT} and
+     * deeper, 1 at the threshold, logarithmic between (the depth falls as 1/σ while σ grows with age by the law above).
+     */
+    public static double torn(double tau) {
+        if (!(tau > THRESHOLD)) return 1;
+        return Math.clamp(1 - Math.log(tau / THRESHOLD) / Math.log(INTACT / THRESHOLD), 0, 1);
+    }
+
     /** Cross-section σ at age seconds and lift metres rise, m. */
     public static double sigma(Trail t, double age, double stability, double wind, double lift) {
         double th = ALPHA * lift / 2;
