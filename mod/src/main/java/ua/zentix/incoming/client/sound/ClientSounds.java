@@ -218,9 +218,9 @@ public final class ClientSounds {
             if (e != null && t.launchEvents && e.phase() != t.heardPhase) {
                 EngineSound.launchEvents(track, e, t.heardPhase);
                 t.heardPhase = e.phase();
-            } else if (e != null && track.weapon == null && t.heardPhase < 0) {
-                // SAM: ignition is heard if engine sound began at the ear from the very launch rail exit
-                InterceptorSound.heard(e);
+            } else if (e != null && track.weapon == null && e.phase() != t.heardPhase) {
+                // SAM: the canister pop and the ignition, each heard if its moment reached the ear (not a missile met mid-flight)
+                InterceptorSound.heard(e, t.heardPhase);
                 t.heardPhase = e.phase();
             }
             for (Voice v : t.voices) {

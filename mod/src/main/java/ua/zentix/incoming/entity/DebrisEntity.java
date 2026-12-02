@@ -39,9 +39,10 @@ import ua.zentix.incoming.registry.ModEntities;
 import java.util.UUID;
 
 /**
- * Explosion debris: ground block, casing piece, or glowing ember. Flies ballistically (like falling_block),
- * injures those it hits; with {@code debris_stay}, boulders settle on loose ground, large parts remain as blocks,
- * chips scatter. Hot debris leaves a fire/smoke trail and may ignite its landing site.
+ * Explosion debris the world keeps or that hurts: a ground clod or chip, a piece of a hit craft, or a real-size part of the weapon's
+ * own model ({@link WreckPart}). Flies ballistically (like falling_block), injures those it hits; with {@code debris_stay}, clods
+ * settle on loose ground as blocks, model parts stay lying as they landed (a wreck), chips scatter. A hot (fuel-soaked) part burns in
+ * flight (client flame and smoke) and lights only fuel it lands on or beside.
  */
 public class DebrisEntity extends Entity {
     /** {@code Direction.values()} copies its array on every call; loops over neighbours read this one. */
@@ -49,10 +50,16 @@ public class DebrisEntity extends Entity {
     private static final EntityDataAccessor<BlockState> DATA_BLOCK = SynchedEntityData.defineId(DebrisEntity.class, EntityDataSerializers.BLOCK_STATE);
     private static final EntityDataAccessor<Boolean> DATA_HOT = SynchedEntityData.defineId(DebrisEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DATA_CHIP = SynchedEntityData.defineId(DebrisEntity.class, EntityDataSerializers.BOOLEAN);
+    /** Model part ({@link WreckPart} ordinal), −1 — a block piece. */
+    private static final EntityDataAccessor<Integer> DATA_PART = SynchedEntityData.defineId(DebrisEntity.class, EntityDataSerializers.INT);
     private static final int MAX_AGE = 600;
 
     private int age;
     private boolean hurtsEntities = true;
+    /** A model part that landed under {@code debris_stay}: it lies as a wreck the world keeps (saved, no age limit). */
+    private boolean lying;
+    /** Ticks a burning part's fuel lasts ({@link WreckPart#burnTicks}); then it is cold. Server only. */
+    private int burnFor = Integer.MAX_VALUE;
     /** Ground/charred material, as distinct from an actual large piece of the airframe. Server only. */
     private boolean groundMaterial;
     /** World rules of the strike that threw it ({@code world.debris_stay}, {@code world.fire}); the config's when spawned otherwise. */
@@ -81,6 +88,35 @@ public class DebrisEntity extends Entity {
         d.hurtsEntities = hurts;
         d.setDeltaMovement(velocity);
         return d;
+    }
+
+    /**
+     * A real-size part of the weapon's model ({@link WreckPart}) carrying {@code fuelKg} kg of fuel: above zero it burns until the fuel
+     * is gone ({@link WreckPart#burnTicks}). Its landing sound is metal's.
+     */
+    public static DebrisEntity wreck(ServerLevel level, Vec3 pos, WreckPart part, double fuelKg, Vec3 velocity) {
+        DebrisEntity d = new DebrisEntity(ModEntities.WRECK.get(), level);
+        d.setPos(pos.x, pos.y, pos.z);
+        d.xo = pos.x;
+        d.yo = pos.y;
+        d.zo = pos.z;
+        d.entityData.set(DATA_BLOCK, Blocks.IRON_BLOCK.defaultBlockState());
+        d.entityData.set(DATA_HOT, fuelKg > 0);
+        d.setDeltaMovement(velocity);
+        d.entityData.set(DATA_PART, part.ordinal());
+        if (fuelKg > 0) d.burnFor = part.burnTicks(fuelKg);
+        return d;
+    }
+
+    /** Model part, or null for a block piece. */
+    @Nullable
+    public WreckPart part() {
+        return WreckPart.byId(entityData.get(DATA_PART));
+    }
+
+    /** A model part lying where it landed (a kept wreck). */
+    public boolean lying() {
+        return lying;
     }
 
     /** Small fragments, not a whole block. Large ground clods, airframe pieces and burning debris use create(). */
@@ -129,9 +165,32 @@ public class DebrisEntity extends Entity {
         return age;
     }
 
+    /** Real gravity, 9.81 m/s² in blocks per tick² (vanilla falling blocks use 0.04). */
     @Override
     protected double getDefaultGravity() {
-        return 0.04;
+        return 9.80665 / 400;
+    }
+
+    /**
+     * Quadratic air drag coefficient, 1/m (per tick a speed v in blocks/tick loses k·v²): a model part by its size and mass
+     * ({@link WreckPart#drag}); a centimetre chip k = ρ·A/(2m) for a 5 cm stone piece (2700 kg/m³) ≈ {@value #CHIP_DRAG}; a block clod
+     * (1600 kg) ≈ {@value #CLOD_DRAG}.
+     */
+    double drag() {
+        WreckPart p = part();
+        return p != null ? p.drag() : isChip() ? CHIP_DRAG : CLOD_DRAG;
+    }
+
+    static final double CHIP_DRAG = 0.0091, CLOD_DRAG = 0.0004;
+
+    /**
+     * A model part's culling box spans its model, not the entity's block-sized box: in flight the renderer lifts it by its half-size and
+     * tumbles it about that middle, so it reaches twice its half-size from the entity.
+     */
+    @Override
+    public net.minecraft.world.phys.AABB getBoundingBoxForCulling() {
+        WreckPart p = part();
+        return p == null ? super.getBoundingBoxForCulling() : getBoundingBox().inflate(2 * p.half);
     }
 
     @Override
@@ -144,9 +203,17 @@ public class DebrisEntity extends Entity {
         Vec3 before = getDeltaMovement();
         applyGravity();
         move(MoverType.SELF, getDeltaMovement());
-        setDeltaMovement(getDeltaMovement().scale(0.98));
+        Vec3 v = getDeltaMovement();
+        setDeltaMovement(v.scale(Math.max(0, 1 - drag() * v.length())));
 
         if (level().isClientSide) return;
+        if (isHot() && age > burnFor) entityData.set(DATA_HOT, false);
+        // below the world (a kept wreck whose floor was dug to the void included): gone, as vanilla's below-world check
+        if (getY() < level().getMinBuildHeight() - 16) {
+            discard();
+            return;
+        }
+        if (lying) return;
         ServerLevel level = (ServerLevel) level();
         // Left ticking chunks (beyond the target-area edge): it no longer ticks there and would hang in air until the chunk
         // unloads; scatter immediately, without placing a block where the world does not tick.
@@ -182,6 +249,17 @@ public class DebrisEntity extends Entity {
             level.sendParticles(ParticleTypes.POOF, getX(), getY(), getZ(), 5, 0.3, 0.1, 0.3, 0.03);
             if (isHot()) level.sendParticles(ParticleTypes.LAVA, getX(), getY(), getZ(), 3, 0.2, 0.1, 0.2, 0);
         }
+        if (part() != null) {
+            // a model part lies where it landed under debris_stay (a wreck), otherwise it is gone; burning, it lights only fuel
+            if (isHot()) ignite(level, pos);
+            if (rules.debrisStay()) {
+                lying = true;
+                setDeltaMovement(Vec3.ZERO);
+                return;
+            }
+            discard();
+            return;
+        }
         if (rules.debrisStay()) {
             // Loose fallout can accumulate on earth, not turn an intact cohesive face into metre-sized cubes.
             boolean looseFloor = !ua.zentix.incoming.warhead.SurfaceBlocks.cohesive(level.getBlockState(pos.below()));
@@ -196,9 +274,6 @@ public class DebrisEntity extends Entity {
         boolean replaceable = here.canBeReplaced(new DirectionalPlaceContext(level, pos, Direction.DOWN, ItemStack.EMPTY, Direction.UP));
         boolean supported = state.canSurvive(level, pos) && !FallingBlock.isFree(level.getBlockState(pos.below()));
         if (!replaceable || !supported) return;
-        // Burning debris ignites only fuel it lands on or beside; on stone and ground it burns out by itself. With doFireTick
-        // off it would never go out, so it lights nothing.
-        if (state.is(Blocks.FIRE) && (!rules.fire() || !ua.zentix.incoming.strike.StrikeRules.fireBurnsOut(level) || !touchesFuel(level, pos))) return;
         // claim protection where it lands, attributed to the debris itself (it outlives its strike)
         if (!Claims.allows(level, new ClaimQuery(level, this,
                 ModDamageTypes.source(level, ModDamageTypes.DEBRIS, this, null), position()), pos)) return;
@@ -206,6 +281,18 @@ public class DebrisEntity extends Entity {
             state = state.setValue(BlockStateProperties.WATERLOGGED, true);
         }
         level.setBlock(pos, state, 3);
+    }
+
+    /**
+     * Burning part landed: fire at its place only where it touches fuel and the world's fire burns out (doFireTick), with fire
+     * allowed by the strike's rules and the claim where it lands; on stone and ground it burns out by itself.
+     */
+    private void ignite(ServerLevel level, BlockPos pos) {
+        if (!rules.fire() || !StrikeRules.fireBurnsOut(level) || !touchesFuel(level, pos) || !level.getBlockState(pos).isAir()) return;
+        BlockState fire = net.minecraft.world.level.block.BaseFireBlock.getState(level, pos);
+        if (!fire.canSurvive(level, pos)) return;
+        if (!Claims.allows(level, new ClaimQuery(level, this, ModDamageTypes.source(level, ModDamageTypes.DEBRIS, this, null), position()), pos)) return;
+        level.setBlock(pos, fire, 3);
     }
 
     /** Fuel nearby: fire here will keep burning rather than go out by itself. */
@@ -217,9 +304,32 @@ public class DebrisEntity extends Entity {
         return false;
     }
 
+    /** A kept wreck is written to its chunk; flying debris and block pieces never are ({@link ModEntities#DEBRIS}). */
+    @Override
+    public boolean shouldBeSaved() {
+        return part() != null && lying && super.shouldBeSaved();
+    }
+
+    /** A model part can be struck: a player breaks a kept wreck away (it drops nothing); block debris cannot be. */
     @Override
     public boolean isAttackable() {
-        return false;
+        return part() != null;
+    }
+
+    @Override
+    public boolean isPickable() {
+        return part() != null && !isRemoved();
+    }
+
+    @Override
+    public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
+        if (part() == null || !lying || !(level() instanceof ServerLevel level) || isRemoved()) return false;
+        // one law for everyone: only a player's own hand clears a kept part; blasts, fire and projectiles never do, whoever launched them
+        if (!(source.getDirectEntity() instanceof net.minecraft.world.entity.player.Player player) || source.getEntity() != player) return false;
+        // claim protection where it lies, attributed to that player (claim mods answer Detonate, as for every Incoming write)
+        if (!Claims.allows(level, new ClaimQuery(level, player, source, position()), blockPosition())) return false;
+        discard();
+        return true;
     }
 
     @Override
@@ -227,6 +337,7 @@ public class DebrisEntity extends Entity {
         builder.define(DATA_BLOCK, Blocks.GRAVEL.defaultBlockState());
         builder.define(DATA_HOT, false);
         builder.define(DATA_CHIP, false);
+        builder.define(DATA_PART, -1);
     }
 
     @Override
@@ -237,6 +348,9 @@ public class DebrisEntity extends Entity {
         age = tag.getInt("age");
         entityData.set(DATA_CHIP, tag.getBoolean("chip"));
         groundMaterial = tag.getBoolean("ground_material");
+        entityData.set(DATA_PART, tag.contains("part", Tag.TAG_INT) ? tag.getInt("part") : -1);
+        lying = tag.getBoolean("lying");
+        burnFor = tag.contains("burn_for", Tag.TAG_INT) ? tag.getInt("burn_for") : Integer.MAX_VALUE;
         // saved before world rules were captured: the config's at load
         rules = tag.contains("rules", Tag.TAG_INT) ? StrikeRules.of(tag.getInt("rules")) : StrikeRules.live();
         owner = tag.hasUUID("owner") ? tag.getUUID("owner") : null;
@@ -250,6 +364,9 @@ public class DebrisEntity extends Entity {
         tag.putInt("age", age);
         tag.putBoolean("chip", isChip());
         tag.putBoolean("ground_material", groundMaterial);
+        tag.putInt("part", entityData.get(DATA_PART));
+        tag.putBoolean("lying", lying);
+        if (burnFor != Integer.MAX_VALUE) tag.putInt("burn_for", burnFor);
         tag.putInt("rules", rules.bits());
         if (owner != null) tag.putUUID("owner", owner);
     }

@@ -61,11 +61,16 @@ public final class Radar {
         return !ph.onLauncher() && ph != FlightPhase.DRILL;
     }
 
+    /** Distance from {@code at} to a target at {@code pos} moving {@code velocity} per tick when a missile launched now lights. */
+    static double atIgnition(Vec3 pos, Vec3 velocity, Vec3 at) {
+        return pos.add(velocity.scale(InterceptorSpec.SAM.ejectTicks())).distanceTo(at);
+    }
+
     /**
      * What radar sees at {@code at}, nearest first: within range and not behind terrain.
      *
      * @param range radar range, blocks (closer for low signatures, per spec)
-     * @param engageRange engagement range, blocks
+     * @param engageRange engagement range, blocks, where the target will be at the missile's ignition ({@link #atIgnition})
      * @param owner radar owner (null means unowned: everyone is hostile)
      */
     public static List<Track> scan(ServerLevel level, Vec3 at, double range, double engageRange, @Nullable UUID owner) {
@@ -81,8 +86,10 @@ public final class Radar {
             if (d > range * sig.visibility()) continue;
             if (!LineOfSight.clear(level, at, p.position())) continue;
             boolean hostile = !Sides.friendly(server, owner, p.ownerId());
-            // A projectile with a rider is not a target: the SAM missile does not pursue anything carrying someone.
-            boolean engageable = hostile && sig.intercept() && !p.isVehicle() && d <= engageRange;
+            // A projectile with a rider is not a target: the SAM missile does not pursue anything carrying someone. The engagement range
+            // holds where the target will be when the missile's motor lights after the cold ejection (InterceptorSpec.ejectTicks), as a
+            // real engagement zone counts the meeting, not the launch: at real speed a cruise missile flies ~340 blocks meanwhile.
+            boolean engageable = hostile && sig.intercept() && !p.isVehicle() && atIgnition(p.position(), p.velocity(), at) <= engageRange;
             out.add(new Track(p, d, hostile, engageable));
         }
         out.sort(Comparator.comparingDouble(Track::distance));

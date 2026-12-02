@@ -120,7 +120,7 @@ public final class FireTickGameTests {
     }
 
     /**
-     * Burning debris (a fire block thrown by the strike, {@code DebrisSpawner}) falls beside a hay bale, where it would keep
+     * Burning debris (a fuel-soaked Shahed airframe, {@code DebrisSpawner}) falls beside a hay bale, where it would keep
      * burning: with {@code doFireTick} off it lights nothing ({@code frozenLit} false), with fire chosen as with the rule on it
      * stays as fire (control).
      */
@@ -140,11 +140,12 @@ public final class FireTickGameTests {
             level.setBlock(spot, Blocks.AIR.defaultBlockState(), 2);
         });
         h.assertTrue(level.getBlockState(spot).isAir(), "the landing spot is not air: " + level.getBlockState(spot));
-        DebrisEntity debris = DebrisEntity.create(level, Vec3.atBottomCenterOf(spot).add(0, 2.5, 0), Blocks.FIRE.defaultBlockState(), true, false,
-                new Vec3(0, -0.3, 0)).under(StrikeRules.ALL, null);
+        DebrisEntity debris = DebrisEntity.wreck(level, Vec3.atBottomCenterOf(spot).add(0, 2.5, 0), ua.zentix.incoming.entity.WreckPart.DRONE_BODY,
+                22.5, new Vec3(0, -0.3, 0)).under(StrikeRules.ALL, null);
         level.addFreshEntity(debris);
+        StrikeGameTests.afterTest(h, debris::discard);
         h.succeedWhen(() -> {
-            h.assertTrue(debris.isRemoved(), "the debris has not landed");
+            h.assertTrue(debris.isRemoved() || debris.lying(), "the debris has not landed");
             boolean fire = level.getBlockState(spot).getBlock() instanceof BaseFireBlock;
             String got = "doFireTick off, frozen-fire override " + frozenLit + ": burning debris beside hay left fire " + fire;
             Incoming.LOG.info("FIRETICK {}", got);

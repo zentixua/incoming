@@ -1,142 +1,178 @@
 package ua.zentix.incoming.warhead;
 
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.world.level.block.Block;
-import net.neoforged.neoforge.registries.datamaps.DataMapType;
-import ua.zentix.incoming.registry.ModDataMaps;
-import ua.zentix.incoming.strike.StrikeRules;
-import org.jetbrains.annotations.Nullable;
 import net.minecraft.core.BlockPos;
-import ua.zentix.incoming.util.Terrain;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.compat.SubLevels;
 import ua.zentix.incoming.entity.DebrisEntity;
+import ua.zentix.incoming.entity.WreckPart;
+import ua.zentix.incoming.nuclear.model.CraterModel;
+import ua.zentix.incoming.strike.StrikeRules;
+import ua.zentix.incoming.strike.WeaponType;
+import ua.zentix.incoming.util.Terrain;
 
 import java.util.List;
 import java.util.UUID;
-import java.util.Comparator;
-import java.util.ArrayList;
 
 /**
- * Explosion debris: crater soil, charred pieces, burning brands, casing parts. Shahed throws 55–75 blocks
- * (horizontal up to 1.5 blocks/tick), missile 90–120 (up to 2.1).
+ * Debris entities: only pieces the world keeps or that hurt, capped per blast ({@value #PER_BLAST}) and per area ({@value #AREA_CAP}
+ * within {@value #AREA_RADIUS} blocks); the visual mass of a blast (curtain grains, clods, dust, fragment hits, litter) is the
+ * client's particles from the same laws ({@code BlastEffects}).
+ * <ul>
+ * <li><b>Ground</b>: the crater's kept clods — the clod share {@value #BOULDER_SHARE} (est.) of its ejected mass (crater volume
+ * {@link CraterModel#chargeVolume} × {@value #SOIL_KG_M3} kg/m³ bulk soil) in pieces of a block ({@value #SOIL_KG_M3} kg), thrown by the
+ * Housen law ({@link EjectaLaw}); an intact cohesive face gives chips. Water gives none.</li>
+ * <li><b>A craft hit</b> throws the craft's own blocks as chips (at most {@value #CRAFT_CHIPS}, est.), never ground.</li>
+ * <li><b>The weapon's own parts</b> that survive its blast ({@link WreckPart#survivors}: an engine, a light wing set, a motor tube),
+ * kinetic energy the share {@value #PART_ENERGY} of the charge's (est.), fuel-soaked (burning) where the tank held fuel.</li>
+ * <li><b>A shot-down projectile</b> ({@link #wreck}) falls as all its model parts on its own momentum.</li>
+ * </ul>
+ * No campfires, fire blocks, embers of magma or coal, or metre blocks of concrete for airframe.
  */
 public final class DebrisSpawner {
-    private static List<BlockState> burnStates;
+    /** Debris entities one blast may add, and the most within {@link #AREA_RADIUS} blocks of it (est.: entity and network cost). */
+    static final int PER_BLAST = 16, AREA_CAP = 64;
+    static final double AREA_RADIUS = 48;
+    /**
+     * Share of the crater's ejected mass in clods (soil, as the client's nearby clods, {@code BlastTarget.Matter}: est.), each kept
+     * block standing for a block's worth of them, and the bulk soil density (dry, kg/m³).
+     */
+    static final double BOULDER_SHARE = 0.5, SOIL_KG_M3 = 1600;
+    /** Craft blocks one hit throws as chips (est.). */
+    static final int CRAFT_CHIPS = 4;
+    /** Share of the charge's energy (TNT 4.184 MJ/kg) a surviving part takes as kinetic energy (est.), and the fastest it flies, m/s. */
+    static final double PART_ENERGY = 1e-4, PART_MAX_SPEED = 60;
+    static final double TNT_J_KG = 4.184e6;
+    /** Fuel a surviving engine part carries out of a fuelled weapon's blast, soaked (est.). */
+    static final double SOAKED_KG = 1;
+    /** Ticks per second: law speeds (m/s) to blocks per tick. */
+    private static final double TPS = 20;
 
     private DebrisSpawner() {}
 
-    /** Resolve current data on each burst so reloads and server changes cannot leave stale palettes. */
-    public static List<BlockState> palette(ServerLevel level, DataMapType<Block, List<Integer>> type) {
-        var blocks = level.registryAccess().registryOrThrow(Registries.BLOCK);
-        record Piece(int slot, String block, BlockState state) {}
-        List<Piece> pieces = new ArrayList<>();
-        blocks.getDataMap(type).forEach((key, slots) -> {
-            BlockState state = blocks.get(key).defaultBlockState();
-            for (int slot : slots) pieces.add(new Piece(slot, key.location().toString(), state));
-        });
-        // The block ID breaks ties for datapacks that add a block to an existing slot.
-        pieces.sort(Comparator.comparingInt(Piece::slot).thenComparing(Piece::block));
-        return pieces.stream().map(Piece::state).toList();
-    }
-
-    private static List<BlockState> burning() {
-        if (burnStates == null) {
-            BlockState campfire = Blocks.CAMPFIRE.defaultBlockState();
-            if (campfire.hasProperty(BlockStateProperties.LIT)) campfire = campfire.setValue(BlockStateProperties.LIT, true);
-            burnStates = List.of(campfire, Blocks.FIRE.defaultBlockState(), Blocks.FIRE.defaultBlockState());
-        }
-        return burnStates;
-    }
-
-    /** Shahed debris; returns count. */
-    public static int drone(ServerLevel level, Vec3 at, GroundMaterial mat, StrikeRules rules, @Nullable UUID owner) {
-        return spawnGround(level, at, mat.debris(), false, 1.5, 0.5, 1.6, rules, owner)
-                + spawnGround(level, at, mat.debris(), false, 1.5, 0.5, 1.6, rules, owner)
-                + spawnCharred(level, at, 1.5, 0.5, 1.6, rules, owner)
-                + spawn(level, at, palette(level, ModDataMaps.DEBRIS_DRONE), false, 1.5, 0.5, 1.6, rules, owner)
-                + spawnBurning(level, at, 1.5, 0.5, 1.6, rules, owner);
-    }
-
-    /** Missile debris; returns count. */
-    public static int missile(ServerLevel level, Vec3 at, GroundMaterial mat, StrikeRules rules, @Nullable UUID owner) {
-        int n = 0;
-        for (int i = 0; i < 4; i++) n += spawnGround(level, at, mat.debris(), false, 2.1, 0.6, 2.2, rules, owner);
-        return n + spawnCharred(level, at, 2.1, 0.6, 2.2, rules, owner)
-                + spawnCharred(level, at, 2.1, 0.6, 2.2, rules, owner)
-                + spawn(level, at, palette(level, ModDataMaps.DEBRIS_MISSILE), false, 2.1, 0.6, 2.2, rules, owner)
-                + spawnBurning(level, at, 2.1, 0.6, 2.2, rules, owner)
-                + spawnBurning(level, at, 2.1, 0.6, 2.2, rules, owner);
-    }
-
     /**
-     * Debris of projectile shot down in air by interceptor: casing parts, burning/charred pieces continue along
-     * target heading at its speed (pieces retain body momentum; burst gives small random-direction addition),
-     * lose speed to air, and fall in a heading-aligned strip, longer for faster targets. Count follows body size
-     * ({@code noseLength}): Lancet/Shahed handful, missile more, B-2 rain of parts. No ground: burst airborne.
-     * The pieces carry the projectile's owner ({@code owner}): its body is what falls; the interceptor only chose where.
-     * Returns debris count.
+     * Debris of a ground blast of {@code weapon} at {@code at} on {@code mat} ({@code onCraft}: the warhead hit a Sable craft); returns
+     * the entity count.
      */
-    public static int wreck(ServerLevel level, Vec3 at, Vec3 velocity, double noseLength, StrikeRules rules, @Nullable UUID owner) {
+    public static int blast(ServerLevel level, WeaponType weapon, Vec3 at, GroundMaterial mat, boolean onCraft, StrikeRules rules,
+                            @Nullable UUID owner) {
+        int room = room(level, at, PER_BLAST);
+        if (room <= 0) return 0;
         RandomSource r = level.random;
-        List<BlockState> parts = noseLength > 2.5 ? palette(level, ModDataMaps.DEBRIS_MISSILE) : palette(level, ModDataMaps.DEBRIS_DRONE);
-        int rounds = noseLength > 5 ? 3 : 1;
-        Vec3 drift = velocity;
-        double spread = Math.min(2.5, 0.4 + noseLength * 0.3);
+        double charge = weapon.spec().charge();
         int n = 0;
-        for (int k = 0; k < rounds; k++) {
-            for (BlockState s : parts) n += wreckPiece(level, at, s, false, true, drift, spread, r, rules, owner);
-            for (BlockState s : palette(level, ModDataMaps.DEBRIS_EMBERS)) n += wreckPiece(level, at, s, true, true, drift, spread, r, rules, owner);
-            for (BlockState s : burning()) n += wreckPiece(level, at, s, true, false, drift, spread, r, rules, owner);
+        if (onCraft) {
+            n += craft(level, at, Math.min(room, CRAFT_CHIPS), rules, owner, r);
+        } else if (mat != GroundMaterial.WATER) {
+            n += clods(level, at, mat, charge, room - n, rules, owner, r);
+        }
+        double soaked = weapon.spec().fuelAtImpact() > 0 ? SOAKED_KG : 0;
+        for (WreckPart p : WreckPart.survivors(weapon)) {
+            if (n >= room) break;
+            Vec3 v = thrown(charge, p.kg, r);
+            level.addFreshEntity(DebrisEntity.wreck(level, at.add(0, 1, 0), p, soaked, v).under(rules, owner));
+            n++;
         }
         return n;
     }
 
-    private static int wreckPiece(ServerLevel level, Vec3 at, BlockState s, boolean hot, boolean hurts, Vec3 drift, double spread, RandomSource r, StrikeRules rules, @Nullable UUID owner) {
-        Vec3 p = at.add((r.nextDouble() - 0.5) * spread * 2, (r.nextDouble() - 0.5) * spread, (r.nextDouble() - 0.5) * spread * 2);
-        level.addFreshEntity(DebrisEntity.create(level, p, s, hot, hurts, drift.add(velocity(r, 0.45, -0.15, 0.35))).under(rules, owner));
-        return 1;
-    }
-
-    private static int spawn(ServerLevel level, Vec3 at, List<BlockState> states, boolean hot, double horizontal, double upMin, double upMax, StrikeRules rules, @Nullable UUID owner) {
-        for (BlockState s : states) {
-            level.addFreshEntity(DebrisEntity.create(level, start(level.random, at), s, hot, true, velocity(level.random, horizontal, upMin, upMax)).under(rules, owner));
+    /**
+     * A projectile shot down in the air: all its model parts ({@link WreckPart#of}, the booster only while attached) fall on its own
+     * momentum {@code velocity} (blocks/tick) with the burst's small spread (est. ±0.15 blocks/tick); fuel-soaked parts burn while
+     * the weapon carried fuel. No ground: the burst is airborne. The parts carry the projectile's owner ({@code owner}): its body is what
+     * falls; the interceptor only chose where. Capped like a blast. Returns the count.
+     */
+    public static int wreck(ServerLevel level, WeaponType weapon, boolean boosterAttached, boolean bomb, Vec3 at, Vec3 velocity,
+                            StrikeRules rules, @Nullable UUID owner) {
+        List<WreckPart> parts = WreckPart.of(weapon, boosterAttached, bomb);
+        int room = room(level, at, Math.max(PER_BLAST, parts.size()));
+        double fuel = weapon.spec().fuelAtImpact();
+        RandomSource r = level.random;
+        int n = 0;
+        for (WreckPart p : parts) {
+            if (n >= room) break;
+            Vec3 v = velocity.add((r.nextDouble() - 0.5) * 0.3, (r.nextDouble() - 0.5) * 0.3, (r.nextDouble() - 0.5) * 0.3);
+            // the airframe holds the tank: it burns with the fuel left (the impact load, est.); engines, wings and doors fall cold
+            boolean tank = p == WreckPart.DRONE_BODY || p == WreckPart.MISSILE_BODY;
+            level.addFreshEntity(DebrisEntity.wreck(level, at, p, tank ? fuel : 0, v).under(rules, owner));
+            n++;
         }
-        return states.size();
+        return n;
     }
 
-    /** Material from a cohesive face that remains intact is chips; ejected loose ground retains its blocks. */
-    private static int spawnGround(ServerLevel level, Vec3 at, List<BlockState> states, boolean hot, double horizontal, double upMin, double upMax, StrikeRules rules, @Nullable UUID owner) {
+    /**
+     * Debris entities this blast may still add at {@code at}: the per-blast limit within the area's, counting only debris in flight (kept
+     * wrecks lying there do not silence later blasts, review #855); kept wrecks have their own limit ({@link #retire}).
+     */
+    static int room(ServerLevel level, Vec3 at, int perBlast) {
+        retire(level, at);
+        int near = level.getEntitiesOfClass(DebrisEntity.class, new AABB(at, at).inflate(AREA_RADIUS), d -> !d.lying()).size();
+        return Math.max(0, Math.min(perBlast, AREA_CAP - near));
+    }
+
+    /** Kept wrecks within {@link #KEPT_RADIUS} blocks of a new blast, at most (est.: entity and render cost); past it the oldest go. */
+    static final int KEPT_CAP = 128;
+    static final double KEPT_RADIUS = 128;
+
+    /** The oldest kept wrecks around {@code at} beyond {@link #KEPT_CAP} are removed, so a battlefield keeps its newest wrecks. */
+    static void retire(ServerLevel level, Vec3 at) {
+        List<DebrisEntity> kept = level.getEntitiesOfClass(DebrisEntity.class, new AABB(at, at).inflate(KEPT_RADIUS), DebrisEntity::lying);
+        if (kept.size() <= KEPT_CAP) return;
+        kept.sort(java.util.Comparator.comparingInt(DebrisEntity::age).reversed());
+        for (int i = 0; i < kept.size() - KEPT_CAP; i++) kept.get(i).discard();
+    }
+
+    /** Kept clods of a {@code charge} kg TNT crater in {@code mat} ({@link #boulders}), at most {@code room}, by the Housen law. */
+    private static int clods(ServerLevel level, Vec3 at, GroundMaterial mat, double charge, int room, StrikeRules rules,
+                             @Nullable UUID owner, RandomSource r) {
+        int n = Math.min(room, boulders(charge, mat.soil()));
+        if (n <= 0) return 0;
+        List<BlockState> states = mat.debris();
         BlockPos face = BlockPos.containing(at.add(0, -1e-5, 0));
         boolean small = Terrain.ready(level, face) && SurfaceBlocks.solid(level, face, level.getBlockState(face))
                 && SurfaceBlocks.cohesive(level.getBlockState(face));
-        for (BlockState state : states) {
-            level.addFreshEntity(DebrisEntity.ground(level, start(level.random, at), state, hot, true,
-                    velocity(level.random, horizontal, upMin, upMax), small).under(rules, owner));
+        double radius = CraterModel.chargeRadius(charge, mat.soil());
+        double[] piece = new double[4];
+        for (int i = 0; i < n; i++) {
+            EjectaLaw.piece(radius, r::nextDouble, piece);
+            double cos = Math.cos(piece[3]), sin = Math.sin(piece[3]);
+            Vec3 p = at.add(cos * piece[0], 0.5, sin * piece[0]);
+            Vec3 v = new Vec3(cos * piece[1] / TPS, piece[2] / TPS, sin * piece[1] / TPS);
+            level.addFreshEntity(DebrisEntity.ground(level, p, states.get(r.nextInt(states.size())), false, true, v, small).under(rules, owner));
         }
-        return states.size();
+        return n;
     }
 
-    private static int spawnCharred(ServerLevel level, Vec3 at, double horizontal, double upMin, double upMax, StrikeRules rules, @Nullable UUID owner) {
-        return spawnGround(level, at, palette(level, ModDataMaps.DEBRIS_EMBERS), true, horizontal, upMin, upMax, rules, owner) + spawnGround(level, at, palette(level, ModDataMaps.DEBRIS_ASH), false, horizontal, upMin, upMax, rules, owner);
+    /** Kept clods of a {@code charge} kg TNT crater in {@code soil}: its boulder share in block-sized pieces ({@link DebrisSpawner}). */
+    static int boulders(double charge, CraterModel.Soil soil) {
+        return (int) Math.round(CraterModel.chargeVolume(charge, soil) * BOULDER_SHARE);
     }
 
-    private static int spawnBurning(ServerLevel level, Vec3 at, double horizontal, double upMin, double upMax, StrikeRules rules, @Nullable UUID owner) {
-        for (BlockState s : burning()) {
-            level.addFreshEntity(DebrisEntity.create(level, start(level.random, at), s, true, false, velocity(level.random, horizontal, upMin, upMax)).under(rules, owner));
+    /** Exit velocity of a surviving {@code kg} kg part of a {@code charge} kg blast, blocks/tick: its energy share, upward (est. 20–70°). */
+    static Vec3 thrown(double charge, double kg, RandomSource r) {
+        double v = Math.min(PART_MAX_SPEED, Math.sqrt(2 * PART_ENERGY * charge * TNT_J_KG / Math.max(kg, 0.1))) / TPS;
+        double el = Math.toRadians(20 + 50 * r.nextDouble()), az = r.nextDouble() * 2 * Math.PI;
+        return new Vec3(Math.cos(az) * Math.cos(el) * v, Math.sin(el) * v, Math.sin(az) * Math.cos(el) * v);
+    }
+
+    /** The hit craft's own blocks at {@code at} as chips, at most {@code n}, thrown up to 0.4/0.7 blocks/tick (est.); nothing if its plot is not ready. */
+    private static int craft(ServerLevel level, Vec3 at, int n, StrikeRules rules, @Nullable UUID owner, RandomSource r) {
+        List<BlockPos> cells = SubLevels.plotBlocksAt(level, at);
+        int out = 0;
+        for (BlockPos cell : cells) {
+            if (!Terrain.ready(level, cell)) continue;
+            BlockState s = level.getBlockState(cell);
+            if (s.isAir()) continue;
+            for (; out < n; out++) {
+                Vec3 v = new Vec3((r.nextDouble() - 0.5) * 0.8, 0.2 + r.nextDouble() * 0.5, (r.nextDouble() - 0.5) * 0.8);
+                level.addFreshEntity(DebrisEntity.chip(level, at.add(0, 0.5, 0), s, false, true, v).under(rules, owner));
+            }
+            break;
         }
-        return burning().size();
-    }
-
-    private static Vec3 start(RandomSource r, Vec3 at) {
-        return at.add((r.nextDouble() - 0.5) * 2.4, 1.5 + r.nextDouble() * 1.5, (r.nextDouble() - 0.5) * 2.4);
-    }
-
-    private static Vec3 velocity(RandomSource r, double horizontal, double upMin, double upMax) {
-        return new Vec3((r.nextDouble() * 2 - 1) * horizontal, upMin + r.nextDouble() * (upMax - upMin), (r.nextDouble() * 2 - 1) * horizontal);
+        return out;
     }
 }

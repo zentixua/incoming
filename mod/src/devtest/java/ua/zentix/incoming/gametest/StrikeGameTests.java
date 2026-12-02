@@ -2804,7 +2804,7 @@ public final class StrikeGameTests {
             // of the detonation + GRACE) and nothing is falling: a falling block whose place the slumping has already
             // taken would be counted twice.
             if (loose[0] >= 0 || h.getTick() < 120 || !StrikeWorld.get(level).impacts().isEmpty()
-                    || !level.getEntitiesOfClass(DebrisEntity.class, column).isEmpty()
+                    || !level.getEntitiesOfClass(DebrisEntity.class, column, d -> !d.lying()).isEmpty()
                     || !level.getEntitiesOfClass(FallingBlockEntity.class, box).isEmpty()) return;
             loose[0] = looseCount(level, box);
             settledShelf[0] = CraterFalls.get(level).settled();
@@ -3117,6 +3117,80 @@ public final class StrikeGameTests {
             if (release[0] == null) release[0] = here;
             h.assertTrue(here.getChessboardDistance(release[0]) >= 2, "B-2 still at the release point");
             h.assertTrue(ChunkTickets.holds(level, id, here.toLong()), "B-2 does not hold its chunk after release " + here);
+        });
+    }
+
+    /**
+     * The departing B-2 does not vanish at the ticking-chunk edge, which can lie inside render distance: after its in-world egress
+     * it flies on outside the world while a player can see or hear it ({@code BomberEntity.watched}: far visibility range,
+     * hearing), and is removed only once nobody can.
+     */
+    @GameTest(template = "runway", timeoutTicks = 1400, batch = "bomber_departure", skyAccess = true)
+    public static void bomberDepartsOutOfSightNotAtTheChunkEdge(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        var watcher = new net.neoforged.neoforge.common.util.FakePlayer(level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "watcher"));
+        Vec3 at = top(h, RUNWAY_TARGET);
+        watcher.setPos(at.x, at.y, at.z);
+        level.players().add(watcher);
+        BomberEntity bomber = ModEntities.BOMBER.get().create(level);
+        bomber.launch(top(h, new BlockPos(16, 3, 20)), top(h, RUNWAY_TARGET), null, UUID.randomUUID());
+        bomber.setRoute(null);
+        level.addFreshEntity(bomber);
+        UUID id = bomber.getUUID();
+        boolean[] left = {false}, gone = {false};
+        afterTest(h, () -> level.players().remove(watcher));
+        h.onEachTick(() -> {
+            var virtual = ua.zentix.incoming.strike.FarFlights.flights(level).stream().filter(p -> p.getUUID().equals(id) && p.isVirtual()).findFirst();
+            if (virtual.isPresent() && !left[0]) {
+                // seen off-world past the egress: the watcher leaves the world and nobody can see or hear the B-2 any more
+                level.players().remove(watcher);
+                left[0] = true;
+            }
+            if (left[0] && virtual.isEmpty() && level.getEntity(id) == null) gone[0] = true;
+        });
+        h.succeedWhen(() -> h.assertTrue(gone[0], "the departing B-2 did not go off-world while watched, or stayed after nobody could see it"));
+    }
+
+    /**
+     * A player who stays at the target watches the B-2 depart: it flies on in the world and then off-world past its egress, and is never
+     * removed while that player could still see it (horizontally within {@code far_range}) or hear it.
+     */
+    @GameTest(template = "runway", timeoutTicks = 1400, batch = "bomber_stays", skyAccess = true)
+    public static void bomberIsNeverRemovedInSightOfAPlayerWhoStays(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        var watcher = new net.neoforged.neoforge.common.util.FakePlayer(level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "stayer"));
+        Vec3 at = top(h, RUNWAY_TARGET);
+        watcher.setPos(at.x, at.y, at.z);
+        level.players().add(watcher);
+        afterTest(h, () -> level.players().remove(watcher));
+        BomberEntity bomber = ModEntities.BOMBER.get().create(level);
+        bomber.launch(top(h, new BlockPos(16, 3, 20)), top(h, RUNWAY_TARGET), null, UUID.randomUUID());
+        bomber.setRoute(null);
+        level.addFreshEntity(bomber);
+        UUID id = bomber.getUUID();
+        StrikeProjectile[] last = {bomber};
+        int[] offWorld = {0};
+        String[] fault = {null};
+        var weather = ua.zentix.incoming.util.Air.weather(level);
+        h.onEachTick(() -> {
+            if (fault[0] != null) return;
+            StrikeProjectile seen = level.getEntity(id) instanceof StrikeProjectile p ? p
+                    : ua.zentix.incoming.strike.FarFlights.flights(level).stream().filter(p -> p.getUUID().equals(id)).findFirst().orElse(null);
+            if (seen != null) {
+                last[0] = seen;
+                if (seen.isVirtual()) offWorld[0]++;
+                return;
+            }
+            double far = ua.zentix.incoming.strike.FarFlights.range();
+            boolean inSight = watcher.position().subtract(last[0].position()).horizontalDistanceSqr() <= far * far;
+            if (inSight || ua.zentix.incoming.strike.Hearing.audible(last[0], watcher.position(), weather))
+                fault[0] = String.format(java.util.Locale.ROOT, "the B-2 was removed %.0f blocks from a player who stays (far_range %.0f)",
+                        Math.sqrt(watcher.position().subtract(last[0].position()).horizontalDistanceSqr()), far);
+        });
+        // the departure is watched off-world for 200 ticks (2,400 blocks at 12 blocks/tick) without a removal
+        h.succeedWhen(() -> {
+            h.assertTrue(fault[0] == null, String.valueOf(fault[0]));
+            h.assertTrue(offWorld[0] >= 200, "the departing B-2 is not yet watched off-world for 200 ticks");
         });
     }
 

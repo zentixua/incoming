@@ -188,7 +188,7 @@ paths:
   layer's shader, as (r/d)² against the light around the eye, not brighter than day; without it, at night the dust near a
   fireball is lit only by the moon, blue, and over a yellow fireball the puffs come out lilac). The fireball's light around
   it, on smoke, glare, veil and glow, is not brighter than the fire of its frame on screen (`FxAtlas.fireLightAt`, table
-  `fireball.json` from `tools/bake_fx/pack.py`; for the previous fireball, `ball.json` from `gen_particles.py`): otherwise
+  `fireball.json` from `tools/bake_fx/pack.py`): otherwise
   at night ×1200 light keeps the dust under the fireball, already black with soot, in an orange ring. Minecraft fog dims a
   particle rather than tinting it its own color: opaque patches of the fog color at the draw-distance edge would lie on the
   ribbons as bright beads and cover the distant picture of the explosion, which there replaces the particles. But it
@@ -1246,15 +1246,17 @@ paths:
   `CloudModelTest.sootCoverageChangesContinuouslyFromBallToCloud`); the share of smoke at the fire's body — by the
   puff's and the tube piece's opacity, not by mass, `SmokePuffs.smokeShare`: a ball has hundreds of thicknesses, and
   mass × share gave continuous soot already at a 1 % share — a jump within ~0.1 s and a dark halo in front of a
-  missile's ball by day, `SmokeFillTest.glowShareScalesOpacityNotMass`); in 3.5.0 the light dropped to 0 at the end of
-  burning (`CloudModelTest.fireballFadesWithoutSteps`). The earlier procedural ball (`fx/particle/ball_*`,
-  `tools/gen_particles.py`: grows and cools in frames by the share of life) — is the particles of the ball
-  (`Fx.fireball`: the air-defence missile's burst). Fuel in the crater (law `nuclear/model/FuelPool`, common with the
+  missile's ball by day, `SmokeFillTest.glowShareScalesOpacityNotMass`; `CloudModelTest.fireballFadesWithoutSteps`). Fire particles are baked animation only: `Fx.fire` plays the flame loop
+  (`FxAtlas.flame`, JangaFX "Small Campfire", CC0, `tools/bake_fx` flame-vdb: 32 frames at 30 fps from a random start, blended
+  along motion vectors, `FxQuads.flameMix`, upright), `Fx.fireball` the fireball's burning frames over its life. A motor's start
+  (booster ignition, Grad tube rear and exit, SAM canister) is one burst sized by its motor (`Exhaust.burst`: ball radius half the
+  afterburning flame); the SAM's flight flame is its plume alone. `Fx.flash` is for electric arcs only. Sparks scale with the
+  charge (`Explosions.sparks`, W^⅔), lava pops only with fuel (`BlastEffects.fuelDrops`); `FireFramesTest`. Fuel in the crater (law `nuclear/model/FuelPool`, common with the
   server: fuel share 0.25 — Sandia, for a steep impact in the crater 25–50 %; the crater's area; burn-out
   `FuelPool.Fuel.poolBurn` × 0.2 — a thin layer on the ground, Mealy et al. 2011: a Shahed ~2.5 min at ~2 MW, a missile
-  ~16 min; in 3.5.0 — a 0.1 share by the burn-out of a deep pool, which went out in 12 s) burns with Minecraft fire on
+  ~16 min) burns with Minecraft fire on
   the blocks where the glass also landed (server, `warhead/FuelFires`, Artem's decision, 24.10): it has no flames of
-  its own (the earlier `Explosions.pool`) — the world draws the fire itself; from 0.8 of draw distance, where fire
+  its own — the world draws the fire itself; from 0.8 of draw distance, where fire
   blocks melt, the body of the flame far away and, at any range, the glare and the veil (`FireSmoke.far`, as for the
   substations' oil); the flame's light on the world — still `HeatPass` (`FireSmoke.heat`: the light of block 15 dies out
   over ~14 blocks, while a 2–3 MW flame lights the surroundings for tens of metres at night; without it the frame is
@@ -1339,7 +1341,8 @@ paths:
   water of one instant at different speeds lies on a line) of round section, `WaterBlast.jet`; the jet's halo is
   `JET_HALO` in radius (est. of the shape), the middle of the fast one — at H − halo. R is the largest visible radius
   over the whole flight, and the spray goes farthest as it falls: the cone — by the envelope (the outermost fast jets
-  land at 2H'·sin2θ, with the halo of the falling jet — R; at the apex the column is ~¾R); the test — up to 2 × the rise. An elongated Gaussian layer is
+  land at 2H'·sin2θ, with the halo of the falling jet — R; at the apex the column is ~¾R); the test — up to 2 × the rise. The seed draws a
+  crown (presentation, `WaterBlast.jetLook`, `band`: inside the law's slices, its water, `WaterCrownTest`); clumps are `Fx.drop`. An elongated Gaussian layer is
   drawn as a stretched frame — a band with straight sides (the salvo's “sheets”); there are no spray puffs with
   σv ≠ σh except the flat ring (`jetsAreRoundSegments`, `WaterSalvoTest`). Segment puffs wait like point puffs
   (`SmokePuffs.hold`: merging and the fill budget), and each — with its

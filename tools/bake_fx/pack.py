@@ -22,6 +22,14 @@ Frame temperature comes from the brightest flame brightness in that frame: in th
 (Wien at 555 nm), giving T. Bake color uses the same temperature: output checks surface emission during burning is of the
 order of CCPS 275 kW/m².
 
+Flame (bake.py flame-vdb): flame_00…31 ({FLAME_TILE}², straight alpha), their motion vectors flamev_00…31 ({FLAME_FLOW_TILE}²,
+displacement ±{FLAME_FLOW} frame pixels) and flame.json: consecutive frames of a steady fire played as a loop (the mod advances
+them at the simulation's own frame rate, "fps"); one exposure for all frames (film_exposure: its {FLAME_KEY}-th brightness at
+{FILM_TOP} white) and one frame for all (the flame's extent over every frame, centred on its base);
+"half" is the frame half-size in flame heights (the flame particle's size is its visible flame height, client Fx.flameSpec),
+"base" the flame base's height below the frame centre in frame half-sizes, "fire" each frame's mean on-screen fire over its
+opaque part (as the fireball's).
+
 Billows from other ready-made simulations (bake.py clubs-vdb --kind <name>): <name>6a/b/v_* and <name>6.json in the same
 order as the smoke billow, with maps on its scale; json also has "life", the simulation lifetime fraction for each frame
 (the mod selects a frame by its own phenomenon lifetime fraction), source frames and how they were captured.
@@ -77,6 +85,10 @@ FIREBALL = 1.3
 # edge of the ball's substance - in density: thinner than this opacity haze fade to nothing smoothly
 EDGE_ALPHA = 0.05
 FLOW = 32.0
+# flame flipbook: frame and motion-vector tiles, displacement limit in frame pixels
+FLAME_TILE, FLAME_FLOW_TILE, FLAME_FLOW = 128, 64, 16.0
+# flame exposure key (film_exposure): presentation, the yellow-white core at the brightest share, tongues orange and red
+FLAME_KEY = 90
 DRAPER = 798.0
 C2, LAMBDA, T_REF = 1.4388e-2, 555e-9, 1490.0
 SIGMA = 5.670374e-8
@@ -125,7 +137,7 @@ def film(x):
     return np.clip(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0, 1)
 
 
-def film_exposure(burning):
+def film_exposure(burning, key_share=FILM_KEY):
     """Exposure to the ball is a presentation, not physics: the camera in the cinema places it on the fire, and not on the white wall. The brightness of the ball
      against a white wall is dozens of times (black body ~1700 K against daylight), and the frame against the white wall cut the entire
      ball into an even yellow disk - no folds, tongues or soot are visible. Here the {FILM_KEY}-th share of the brightness of the burning ball (on
@@ -135,7 +147,7 @@ def film_exposure(burning):
      of the black body does not leave overexposure lemon-yellow. The light of the ball in the model is still a black body, but the light around it (flare, veil, glow, light on the smoke) is not
      brighter than the fire of the frame on the screen (“fire”, FxAtlas.fireLightAt) - and it follows this exposure: ~0,37 white, and not ~0,87."""
     lit = np.concatenate([d[2][d[1] > 0.5] for d in burning]) if burning else np.ones(1)
-    key = float(np.percentile(lit, FILM_KEY)) if lit.size else 1.0
+    key = float(np.percentile(lit, key_share)) if lit.size else 1.0
     # film(x) = FILM_TOP - solution to the quadratic equation of a curve
     a, b, c, d, e = 2.51, 0.03, 2.43, 0.59, 0.14
     t = FILM_TOP
@@ -318,6 +330,72 @@ def fireball(src, out):
     print("fireball frames", [int(files[i][2:5]) for i in picks], "\n  burn", burn, "\n  kelvin", kelv, "\n  fire", fire,
           "\n  half", half, "\n  flow p99", [round(v, 1) for v in flows],
           f"\n  surface power in burning ~{sep:.0f} kW/m² (CCPS 200–350)")
+
+
+def flame(src, out):
+    meta = json.load(open(os.path.join(src, "meta.json")))
+    files = sorted(f for f in os.listdir(src) if f.startswith("f_") and f.endswith(".npy"))
+    data = []
+    for f in files:
+        a = load(os.path.join(src, f))
+        # a flame is optically thin (alpha well under 1): what the eye gets is its emitted light along the ray, the render's
+        # premultiplied colour, not that light divided by the little opacity (the fireball's opaque-surface view whitens it)
+        data.append((np.clip(a[..., :3], 0, None), a[..., 3]))
+    # one exposure for every frame (presentation, as the fireball's film_exposure): the {FLAME_KEY}-th brightness where flame is seen
+    # at {FILM_TOP} white; the yellow-white core is the brightest share, tongues orange and red
+    lit = np.concatenate([(rgb @ np.array([0.2126, 0.7152, 0.0722]))[alpha > 0.02] for rgb, alpha in data])
+    exposure = film_exposure([(None, np.ones(1), np.array([np.percentile(lit, FLAME_KEY)]))])
+    shown = []
+    for rgb, alpha in data:
+        exposed = rgb * exposure
+        disp = film(exposed)
+        white = 0.35 * (1 - np.exp(-np.maximum(exposed.max(axis=-1) - 1, 0)))
+        disp += (1 - disp) * white[..., None]
+        a = np.maximum(alpha, disp ** (1 / 2.2) @ np.array([0.2126, 0.7152, 0.0722]))
+        u = np.clip(a / EDGE_ALPHA, 0, 1)
+        shown.append((disp, a * u * u * (3 - 2 * u)))
+    # one frame for every frame: the flame's extent over all of them (opaque than 1/255), square, centred horizontally on the
+    # flame and vertically on its middle; the base (lowest flame row) and height give the particle's size
+    union = np.max([a for _, a in shown], axis=0) > 1 / 255
+    ys, xs = np.nonzero(union)
+    x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max()
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    height = float(y1 - y0 + 1)
+    half = 1.04 * max(x1 - x0 + 1, y1 - y0 + 1) / 2 + 2
+    tiles, fire = [], []
+    side = np.minimum(np.arange(FLAME_TILE), np.arange(FLAME_TILE)[::-1])
+    for k, (disp, a) in enumerate(shown):
+        tile = crop(np.concatenate([disp * a[..., None], a[..., None]], -1), cx, cy, half, FLAME_TILE)
+        pa = np.clip(tile[..., 3], 0, 1) * np.clip((np.minimum(side[None, :], side[:, None]) + 0.5) / 2, 0, 1)
+        col = np.clip(np.clip(tile[..., :3], 0, None) / np.maximum(tile[..., 3:4], 1e-6), 0, 1)
+        screen = col ** (1 / 2.2)
+        thin = np.clip(pa / 0.85, 0, 1)
+        screen[..., 1] *= thin
+        screen[..., 2] *= thin * thin
+        luminance = screen @ np.array([0.2126, 0.7152, 0.0722])
+        screen *= np.minimum(1, pa / np.maximum(luminance, 1e-9))[..., None]
+        tiles.append((screen, pa))
+        lit = (screen * pa[..., None]) @ np.array([0.2126, 0.7152, 0.0722])
+        fire.append(round(float(lit[pa > 0.5].mean()) if (pa > 0.5).any() else 0.0, 4))
+        save_rgba(screen, pa, os.path.join(out, f"flame_{k:02d}.png"))
+    grey = [np.clip(((sc * pa[..., None]) @ np.array([0.2126, 0.7152, 0.0722]) + 0.5 * (1 - pa)) * 255, 0, 255).astype(np.uint8)
+            for sc, pa in tiles]
+    flows = []
+    for k in range(len(tiles)):
+        # a loop: the last frame flows into the first
+        flow = cv2.calcOpticalFlowFarneback(grey[k], grey[(k + 1) % len(tiles)], None, 0.5, 3, 15, 5, 7, 1.5, 0)
+        moving = tiles[k][1] > 0.05
+        flows.append(float(np.percentile(np.hypot(flow[..., 0], flow[..., 1])[moving], 99)) if moving.any() else 0.0)
+        small = np.clip(cv2.resize(flow, (FLAME_FLOW_TILE, FLAME_FLOW_TILE), interpolation=cv2.INTER_AREA), -FLAME_FLOW, FLAME_FLOW)
+        enc = np.stack([0.5 + small[..., 0] / (2 * FLAME_FLOW), 0.5 + small[..., 1] / (2 * FLAME_FLOW), np.full(small.shape[:2], 0.5)], -1)
+        save_rgba(enc, np.ones(small.shape[:2]), os.path.join(out, f"flamev_{k:02d}.png"))
+    with open(os.path.join(out, "flame.json"), "w", encoding="utf-8") as f:
+        json.dump({"tile": FLAME_TILE, "frames": len(tiles), "fps": meta.get("fps", 30), "fire": fire,
+                   "half": round(half / height, 4), "base": round((y1 + 0.5 - cy) / half, 4), "flow": FLAME_FLOW,
+                   "flow_tile": FLAME_FLOW_TILE, "source_frames": meta.get("source_frames"), "render": meta.get("render_size"),
+                   "samples": meta.get("samples")}, f)
+    print("flame frames", meta.get("source_frames"), "\n  fire", fire, "\n  half", round(half / height, 4),
+          "\n  flow p99", [round(v, 1) for v in flows])
 
 
 SIDES_A = ("right", "top", "back")
@@ -567,13 +645,15 @@ if __name__ == "__main__":
     dest = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(__file__), "../../mod/src/main/resources/assets/incoming/textures/fx/particle")
     if os.path.isdir(os.path.join(bake, "fireball")):
         fireball(os.path.join(bake, "fireball"), dest)
+    if os.path.isdir(os.path.join(bake, "flame")):
+        flame(os.path.join(bake, "flame"), dest)
     if os.path.isdir(os.path.join(bake, "puff")):
         puff(os.path.join(bake, "puff"), dest)
     if os.path.isdir(os.path.join(bake, "nukeball")):
         nukeball(os.path.join(bake, "nukeball"), os.path.join(dest, ".."), os.environ.get("NUKEBALL_PREVIEW"))
     # billows from other ready-made simulations (bake.py clubs-vdb --kind <name>): frames <name>6a/b/v_* and <name>6.json, maps - to a limited extent smoke
     for kind in sorted(os.listdir(bake)):
-        if kind in ("fireball", "puff", "spray", "nukeball") or not os.path.exists(os.path.join(bake, kind, "meta.json")):
+        if kind in ("fireball", "flame", "puff", "spray", "nukeball") or not os.path.exists(os.path.join(bake, kind, "meta.json")):
             continue
         if "view" in json.load(open(os.path.join(bake, kind, "meta.json"))):
             puff(os.path.join(bake, kind), dest, kind + "6", json.load(open(os.path.join(dest, "puff6.json"))))

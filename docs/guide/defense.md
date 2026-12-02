@@ -55,8 +55,10 @@ projectiles of the player who placed it, and of that player's team, alone ([who 
 target's owner joins the team while a missile chases it, the missile blows itself up in the air.
 
 The block itself is the radar cabin. Four missile canisters stand upright on top of it, so the whole SAM is about five
-and a half blocks tall. An interceptor leaves its canister straight up, then turns in a short arc toward the point where it will meet the
-target.
+and a half blocks tall. An interceptor is thrown out of its canister straight up by gas with a loud pop and a puff of grey gas, unpowered; about 30 m up its
+motor lights in the air, and it turns in a short arc toward the point where it will meet the target. The motor lights 1.35 s after
+launch, so the SAM has a minimum range: a Shahed it first fires on when the Shahed is already within about 35 blocks (popping up from
+behind a hill straight at it) gets through.
 
 ![A SAM launches interceptors from a city square](img/sam.webp)
 
@@ -68,7 +70,9 @@ target.
   nothing.
 - An interceptor explodes where it passes closest to its target. If that point is within its fuze radius (6 blocks
   plus half the target's length), the target is shot down. There is no dice roll. If it passes farther away, the target
-  flies on and the interceptor turns back after it until its fuel runs out (15 s).
+  flies on and the interceptor turns back after it until its fuel runs out (15 s). A shot-down drone, missile or B-2
+  falls as its own broken model, on its own momentum: its parts tumble down and, with debris persistence on, stay where
+  they land as a wreck; an airframe that still holds fuel burns on the way down and on the ground until the fuel is gone.
 - It does not shoot down ICBMs or Grad rockets. It does not see players, mobs or aircraft.
 - It needs open sky above it and a player nearby: it does not work in an unloaded chunk.
 - Its own side gets "Air raid alert!" with the direction to the target. Near the SAM, a radar screen appears in the
@@ -76,10 +80,10 @@ target.
 - RMB on it with an empty hand shows how many missiles are ready and how many are in stock.
 
 How often it shoots targets down follows from the game model; nothing is tuned. In a batch of 400 simulated raids per
-target over flat ground, with the target point up to 600 blocks from the SAM, every interceptor it fired hit:
-all Shaheds, cruise missiles and Lancets were shot down, and 78 % of B-2s. The other B-2s never came within the 450
-blocks at which the radar sees them. With real flight speeds (`REAL`) the same raids bring down all Shaheds and Lancets
-and 99.5 % of cruise missiles; the B-2 then flies at 12 km, out of the radar's sight. In a real game targets get
+target over flat ground, with the target point up to 600 blocks from the SAM, all Shaheds, cruise missiles and Lancets
+were shot down, each by its first interceptor, and 70 % of B-2s. Nine in ten interceptors fired at a B-2 hit; most of the
+B-2s that got through never came within the 450 blocks at which the radar sees them. With real flight speeds (`REAL`) the same raids
+bring down all Shaheds, Lancets and cruise missiles; the B-2 then flies at 12 km, out of the radar's sight. In a real game targets get
 through behind hills, in salvos larger than its four rails while it reloads, and when it runs out of missiles.
 
 A cruise missile flies 12 blocks above the treetops (40 with `REAL`). From a SAM among trees or in hills the radar

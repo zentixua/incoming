@@ -147,3 +147,24 @@ The renders were made on the CPU (the GPU was busy), 160×160 at 96 samples with
 clubs, substance, color and opacity - from the mod. “life” in json is the share of simulation life of the frame: the curtain and dust of
  crushing take the frame according to the share of their life, the rupture cloud - by height. Render on the processor (the video card was busy),
 160×160, 96 samples without adaptive sampling.
+
+# Flame source and reproduction
+
+`flame_00.png` through `flame_31.png` (and their motion vectors `flamev_00.png` through `flamev_31.png`) are rendered from
+JangaFX's **Small Campfire** OpenVDB sequence (200 frames of a steady, looping fire with `density` and `flames` fields),
+generated with EmberGen, CC0 (same download page; `LICENSE.txt` in the archive). Frames 100–131 are taken consecutively; the
+fire particles play them as a loop at the simulation's own rate (its preview video runs the 200 frames at 29.97 fps).
+
+```sh
+VDB_PYTHON=/usr/bin/python3 blender --background --factory-startup --python tools/bake_fx/bake.py -- \
+  /path/to/bake flame-vdb --vdb /path/to/smallCampfire/smallCampfireVDB --first 100 --tile 256 --samples 64 [--cpu]
+uv run tools/bake_fx/pack.py /path/to/bake
+```
+
+The simulation has no temperature field: the flame field stands in for it (linear in kelvins, its 90th burning percentile
+at 1800 K, an approximation), with the fireball's emission law; flame optical depth across the fire's width is 1 (est.).
+Blender's own builds without the `openvdb` Python module read the frame statistics through `tools/bake_fx/vdb_stats.py` in
+a separate Python (`VDB_PYTHON`, with OpenVDB's `openvdb` or a distribution's `pyopenvdb`). A flame is optically thin, so
+the atlas keeps its emitted light rather than that light over its opacity, with one exposure for all frames (its 90th
+brightness where flame is seen at 0.60 white, presentation). Rendered on the CPU: 32 frames at 256² and 64 samples took
+9 minutes on four cores.

@@ -32,7 +32,7 @@ class InterceptorFlightTest {
     private static int fly(Vec3 start, Vec3 velocity, double halfLength) {
         Interceptor f = new Interceptor(SPEC, UUID.randomUUID(), null, "test", RAIL, Interceptor.railDirection(RAIL, start, SPEC));
         Vec3 t = start;
-        for (int tick = 1; tick <= SPEC.fuelTicks(); tick++) {
+        for (int tick = 1; tick <= SPEC.ejectTicks() + SPEC.fuelTicks(); tick++) {
             Vec3 prev = t;
             t = t.add(velocity);
             Vec3 next = f.steer(t, t.subtract(prev));
@@ -118,11 +118,13 @@ class InterceptorFlightTest {
     @Test
     void catchesTargetPassingOverhead() {
         WeaponSpec.Airframe a = WeaponType.DRONE.spec().airframe();
-        for (double z0 = -50; z0 <= 0; z0 += 0.5) {
+        // the window holds where the Shahed is when the motor lights (the SAM fires on that: Radar.atIgnition)
+        double ejected = a.cruiseSpeed() * SPEC.ejectTicks();
+        for (double z0 = -50 - ejected; z0 <= -ejected; z0 += 0.5) {
             Interceptor f = new Interceptor(SPEC, UUID.randomUUID(), null, "test", RAIL, Interceptor.railDirection(RAIL, overhead(z0, 0, 45, a.cruiseSpeed(),
                     a.diveSpeed()), SPEC));
             int hit = -1;
-            for (int tick = 1; tick <= SPEC.fuelTicks(); tick++) {
+            for (int tick = 1; tick <= SPEC.ejectTicks() + SPEC.fuelTicks(); tick++) {
                 Vec3 prev = overhead(z0, tick - 1, 45, a.cruiseSpeed(), a.diveSpeed()), t = overhead(z0, tick, 45, a.cruiseSpeed(), a.diveSpeed());
                 if (t.y <= RAIL.y) break;
                 Vec3 next = f.steer(t, t.subtract(prev));
@@ -132,7 +134,7 @@ class InterceptorFlightTest {
                 }
                 f.moveTo(next);
             }
-            assertTrue(hit > 0, "shahed in " + (int) -z0 + " blocks to SAM: the missile did not hit it to the ground");
+            assertTrue(hit > 0, "shahed in " + (int) -(z0 + ejected) + " blocks to SAM at ignition: the missile did not hit it to the ground");
         }
     }
 
@@ -155,7 +157,7 @@ class InterceptorFlightTest {
                 Interceptor f = new Interceptor(SPEC, UUID.randomUUID(), null, "test", RAIL, Interceptor.railDirection(RAIL, aside, SPEC));
                 Vec3 t = aside;
                 double miss = Double.NaN;
-                for (int tick = 1; tick <= SPEC.fuelTicks() && Double.isNaN(miss); tick++) {
+                for (int tick = 1; tick <= SPEC.ejectTicks() + SPEC.fuelTicks() && Double.isNaN(miss); tick++) {
                     Vec3 prev = t;
                     t = t.add(v);
                     Vec3 next = f.steer(t, v);
@@ -170,14 +172,14 @@ class InterceptorFlightTest {
 
     /**
       * From a vertical launch to a target far and low on the horizon, the rocket lies in an arc: each tick turn is no
-      * steeper than the lateral acceleration spec at the speed of this tick (immediately after the rail - ~20°/tick),
-      * and 10° above the horizon the course passes beyond 5–10 tick (0,25–0,5 s) after it.
+      * steeper than the lateral acceleration spec at the speed of this tick. It lights slow, at the top of the cold ejection, so it
+      * turns over fast (~70°/tick at 0.8 blocks/tick): 10° above the horizon within 1–4 ticks (0.05–0.2 s) of ignition.
      */
     @Test
     void pitchOverIsAnArc() {
         Vec3 target = RAIL.add(1500, 100, 0);
         Interceptor f = new Interceptor(SPEC, UUID.randomUUID(), null, "test", RAIL, Interceptor.railDirection(RAIL, target, SPEC));
-        for (int i = 1; i <= SPEC.railTicks(); i++) f.moveTo(f.steer(target, Vec3.ZERO));
+        for (int i = 1; i <= SPEC.ejectTicks() + SPEC.railTicks(); i++) f.moveTo(f.steer(target, Vec3.ZERO));
         int level = -1;
         for (int i = 1; i <= 40 && level < 0; i++) {
             Vec3 dir = f.direction();
@@ -189,7 +191,7 @@ class InterceptorFlightTest {
             assertTrue(turn <= byG + 1e-9, i + "-th tick after launch rail exit: turn " + turn + "° cooler " + SPEC.lateralG() + " g");
             if (Math.toDegrees(Math.asin(f.direction().y)) <= 10) level = i;
         }
-        assertTrue(level >= 5 && level <= 10, "10° above the horizon - at " + level + "-m tick after rail");
+        assertTrue(level >= 1 && level <= 4, "10° above the horizon - at " + level + "-m tick after ignition");
     }
 
     /**
@@ -213,11 +215,13 @@ class InterceptorFlightTest {
     @Test
     void catchesDivingTargetOverhead() {
         WeaponSpec.Airframe a = WeaponType.DRONE.spec().airframe();
-        for (double z0 = -96; z0 <= 15; z0 += 0.5) {
+        // the window holds where the Shahed is when the motor lights (the SAM fires on that: Radar.atIgnition)
+        double ejected = a.cruiseSpeed() * SPEC.ejectTicks();
+        for (double z0 = -96 - ejected; z0 <= 15 - ejected; z0 += 0.5) {
             Interceptor f = new Interceptor(SPEC, UUID.randomUUID(), null, "test", RAIL,
                     Interceptor.railDirection(RAIL, diving(z0, 0, a.cruiseSpeed(), a.diveSpeed()), SPEC));
             int hit = -1;
-            for (int tick = 1; tick <= SPEC.fuelTicks(); tick++) {
+            for (int tick = 1; tick <= SPEC.ejectTicks() + SPEC.fuelTicks(); tick++) {
                 Vec3 prev = diving(z0, tick - 1, a.cruiseSpeed(), a.diveSpeed()), t = diving(z0, tick, a.cruiseSpeed(), a.diveSpeed());
                 if (t.y <= RAIL.y) break;
                 Vec3 next = f.steer(t, t.subtract(prev));
@@ -227,7 +231,7 @@ class InterceptorFlightTest {
                 }
                 f.moveTo(next);
             }
-            assertTrue(hit > 0, "shahed in " + z0 + " blocks from SAM on course: the missile did not hit it to the ground");
+            assertTrue(hit > 0, "shahed in " + (z0 + ejected) + " blocks from SAM on course at ignition: the missile did not hit it to the ground");
         }
     }
 
@@ -236,7 +240,7 @@ class InterceptorFlightTest {
     void fuzeIsSafeOnTheRail() {
         Interceptor f = new Interceptor(SPEC, UUID.randomUUID(), null, "test", RAIL, new Vec3(0, 1, 0));
         Vec3 t = RAIL.add(1, 1, 0);
-        for (int i = 1; i <= SPEC.railTicks(); i++) {
+        for (int i = 1; i <= SPEC.ejectTicks() + SPEC.railTicks(); i++) {
             Vec3 next = f.steer(t, Vec3.ZERO);
             assertEquals(-1, f.fuze(next, t, t, 2), 0, "the fuse went off " + i + "-m tick launch");
             f.moveTo(next);
@@ -254,7 +258,7 @@ class InterceptorFlightTest {
     void fuzeFiresAtClosestApproachWithinRadius() {
         Interceptor f = new Interceptor(SPEC, UUID.randomUUID(), null, "test", RAIL, new Vec3(1, 0, 0));
         // the fuse is cocked behind the rail
-        for (int i = 1; i <= SPEC.railTicks() + 1; i++) f.moveTo(f.steer(RAIL.add(1000, 0, 0), Vec3.ZERO));
+        for (int i = 1; i <= SPEC.ejectTicks() + SPEC.railTicks() + 1; i++) f.moveTo(f.steer(RAIL.add(1000, 0, 0), Vec3.ZERO));
         Vec3 p0 = f.position(), step = new Vec3(14, 0, 0);
         Vec3 near = p0.add(16, 3, 0), wide = p0.add(16, SPEC.fuse() + 2, 0);
         // end of tick - 3,6 block from the target, but approach is still in progress: wait
@@ -283,6 +287,15 @@ class InterceptorFlightTest {
         Interceptor f = new Interceptor(SPEC, UUID.randomUUID(), null, "test", RAIL, dir);
         Vec3 rail = f.direction();
         double speed = f.speed();
+        // cold ejection: up the rail course, unpowered, slowing under gravity, lit 30 m up at the rail exit speed
+        for (int i = 1; i <= SPEC.ejectTicks(); i++) {
+            f.moveTo(f.steer(target, Vec3.ZERO));
+            assertEquals(rail, f.direction(), "ejection course");
+            assertTrue(f.speed() < speed, "unpowered ejection slows");
+            speed = f.speed();
+        }
+        assertEquals(RAIL.y + InterceptorSpec.EJECT_HEIGHT, f.position().y, 1.5, "lit about 30 m up");
+        assertEquals(SPEC.launchSpeed(), f.speed(), 2 * Ballistics.GRAVITY, "lit at the rail exit speed");
         for (int i = 1; i <= SPEC.railTicks(); i++) {
             f.moveTo(f.steer(target, Vec3.ZERO));
             assertEquals(rail, f.direction(), "rail course");

@@ -94,8 +94,8 @@ public final class WaterBlast {
     static final double FOAM_S = 15;
     /** Base-surge ring clumps. */
     static final int RING = 8;
-    /** Clump identities of one burst's spray ({@link #blobs}): its jet directions, then the ring. */
-    public static final int SLOTS = directions() + RING;
+    /** Clump identities of one burst's spray ({@link #blobs}): {@link #PIECES} for each jet direction, then the ring. */
+    public static final int SLOTS = directions() * WaterBlast.PIECES + RING;
 
     /** Column height and radius, m; rise time to apex, s; water, kg; charge depth and water depth below it, m. */
     public final double height, radius, rise, water, depth, waterDepth;
@@ -373,27 +373,65 @@ public final class WaterBlast {
      * airborne. Mist forms base-surge ring during and after fall, near water, drifting with wind. false means no spray
      * left.
      * <p>
-     * Identities ({@link SmokeGrid.Sink#slot}) from {@code slot} on, {@link #SLOTS} of them: one per jet direction, then the
-     * ring's clumps. Numbered in emission order, the ring renumbered when the jets landed and the preparation moved each
+     * Identities ({@link SmokeGrid.Sink#slot}) from {@code slot} on, {@link #SLOTS} of them: one per piece of each jet direction,
+     * then the ring's clumps. Numbered in emission order, the ring renumbered when the jets landed and the preparation moved each
      * ring clump on at the rate of the landed jet that had held its number: the mist flew across its ring, its drawn
      * extinction +75 % and a street ray's transmittance 0.54 → 0.67 → 0.33 within a refresh round ({@code WaterReplayTest}).
      */
+    public boolean blobs(double t, SmokeGrid.Sink out, double x, double y, double z) {
+        return blobs(t, out, x, y, z, LAW_JETS, 0);
+    }
+
+    /** The law's jets, identities from {@code slot} on. */
     public boolean blobs(double t, SmokeGrid.Sink out, double x, double y, double z, int slot) {
+        return blobs(t, out, x, y, z, LAW_JETS, slot);
+    }
+
+    /** Each jet drawn by the strike's {@code seed}, identities from 0. */
+    public boolean blobs(double t, SmokeGrid.Sink out, double x, double y, double z, long seed) {
+        return blobs(t, out, x, y, z, seed, 0);
+    }
+
+    /**
+     * The same, each jet drawn by the strike's {@code seed} ({@link #jetLook}, {@link #band}; {@link #LAW_JETS} — the law's thirteen
+     * equal jets): a crown of spikes of different heights with bulging sides instead of a box. Water, slices and landing stay the law's.
+     */
+    public boolean blobs(double t, SmokeGrid.Sink out, double x, double y, double z, long seed, int slot) {
         if (t < 0) return true;
         double each = asGridDrops(water) / directions(), drop = 0.5 * G * t * t;
-        for (int k = 0, first = slot; k < TILTS.length; first += AROUND[k], k++) {
-            double a = TILTS[k] * cone, lo = slowest(t, a);
-            if (lo >= 1) continue;
-            double share = (1 - lo) / (1 - SPEED_MIN), up = Math.cos(a), side = Math.sin(a);
-            // segment center and half-segment: water of share s is at s·v·t along jet and −gt²/2 vertically
-            double mid = 0.5 * (1 + lo) * speed * t, half = 0.5 * (1 - lo) * speed * t;
-            double lift = Math.max(0, 0.5 * (1 + lo) * speed * up - G * t);
+        boolean law = seed == LAW_JETS;
+        int pieces = law ? 1 : PIECES;
+        double[] own = {1, 0}, piece = {0, 0, 0};
+        for (int k = 0, first = 0; k < TILTS.length; first += AROUND[k], k++) {
+            double a = TILTS[k] * cone, up = Math.cos(a), side = Math.sin(a), lo = slowest(t, a);
             for (int i = 0; i < AROUND[k]; i++) {
-                // jets around circle: each angle triplet has own rotation (not a line); no seed needed, shape is shared
-                double az = 2 * Math.PI * (i + 0.5 * k) / AROUND[k], ox = side * Math.cos(az), oz = side * Math.sin(az);
-                out.slot(first + i);
-                out.segment(x + mid * ox, y + mid * up - drop, z + mid * oz, half * ox, half * up, half * oz, jet, jet, 0, 0, each * share, 1, 1, 1,
-                        CloudModel.T_AIR_K, lift);
+                int j = first + i;
+                if (!law) jetLook(seed, j, own);
+                // the jet's water: speed shares from SPEED_MIN to its top, uniform; the landed part cut off
+                double top = own[0], wide = top - SPEED_MIN;
+                if (lo >= top) continue;
+                // jets around circle: each angle triplet has own rotation (not a line)
+                double az = 2 * Math.PI * (i + 0.5 * k + own[1]) / AROUND[k], ox = side * Math.cos(az), oz = side * Math.sin(az);
+                for (int p = 0; p < pieces; p++) {
+                    // the piece's water: one speed band, the same speeds in every jet (band), cut at the jet's top and at the
+                    // landed share; water of share s is at s·v·t along the jet and −gt²/2 vertically
+                    double s0 = Math.max(lo, SPEED_MIN + (1 - SPEED_MIN) * p / pieces), s1 = Math.min(top, SPEED_MIN + (1 - SPEED_MIN) * (p + 1) / pieces);
+                    if (s0 >= s1) continue;
+                    double mid = 0.5 * (s0 + s1) * speed * t, half = 0.5 * (s1 - s0) * speed * t;
+                    double lift = Math.max(0, 0.5 * (s0 + s1) * speed * up - G * t);
+                    double px = mid * ox, pz = mid * oz;
+                    // each piece its own identity: a landed piece never renumbers the rest
+                    out.slot(slot + j * PIECES + p);
+                    if (!law) {
+                        // the band's slice squeezed by c and shifted by up to c times its reach (the outer ring's offset)
+                        band(seed, p, piece);
+                        double c = piece[0], reach = mid * Math.sin(cone);
+                        px = (1 - c) * px + c * reach * piece[1];
+                        pz = (1 - c) * pz + c * reach * piece[2];
+                    }
+                    out.segment(x + px, y + mid * up - drop, z + pz, half * ox, half * up, half * oz, jet, jet, 0, 0, each * (s1 - s0) / wide, 1, 1, 1,
+                            CloudModel.T_AIR_K, lift);
+                }
             }
         }
         double since = t - landing();
@@ -404,7 +442,7 @@ public final class WaterBlast {
             double sv = mistSigmaV(since), lean = air.wind(surgeTop()) * since;
             double r = ringCentre(since, CloudModel.DROP_K * mist, sv), sh = mistSigmaH(since, r);
             if (mist > 0) {
-                out.slot(slot + directions());
+                out.slot(slot + directions() * PIECES);
                 for (int i = 0; i < RING; i++) {
                     double a = 2 * Math.PI * i / RING;
                     out.blob(x + r * Math.cos(a) + air.windX() * lean, y + sv, z + r * Math.sin(a) + air.windZ() * lean, sh, sv, 0, 0, mist, 1, 1, 1,
@@ -413,6 +451,61 @@ public final class WaterBlast {
             }
         }
         return true;
+    }
+
+    /** {@link #blobs} seed of the law's jets: thirteen equal jets on the cone's lines. */
+    public static final long LAW_JETS = Long.MIN_VALUE;
+    /** Least top speed share of a drawn side jet (the vertical one keeps the full speed: the column's top; ⚠ est., presentation). */
+    static final double TOP_MIN = 0.7;
+    /** Azimuth scatter of a drawn jet, share of the spacing of its ring, either way (presentation). */
+    static final double TURN = 0.35;
+    /** Pieces of a drawn jet, equal speed bands of the law's speeds ({@link #band}). */
+    static final int PIECES = 8;
+    /** Squeeze of a band's slice of the column, least and most (presentation, {@link #band}). */
+    static final double SQUEEZE_MIN = 0.4, SQUEEZE_MAX = 0.9;
+    /** Golden angle, turns. */
+    static final double GOLDEN = 0.3819660112501051;
+
+    /**
+     * presentation: a drawn jet's own look, constant over the strike, from its {@code seed}: {@code out} = top speed share and
+     * azimuth turn (share of its ring's spacing). The law's thirteen jets are equal Gaussian rows on nearly one axis (cone
+     * under 3°): drawn so, the column had a flat top and straight sides, a box as it fell (rig close-water). A real column is a
+     * crown of separate spikes of different heights. Each drawn jet reaches its own height within the law's speed spread (top
+     * speed share from {@link #TOP_MIN}; the vertical jet keeps the column's top, H), its water uniform over its speeds and
+     * landing as the law's (earlier for a lower top).
+     */
+    static void jetLook(long seed, int j, double[] out) {
+        long h = seed * 0x9E3779B97F4A7C15L + (j + 1) * 0xC2B2AE3D27D4EB4FL;
+        out[0] = j == 0 ? 1 : TOP_MIN + (1 - TOP_MIN) * unit(mix(h));
+        out[1] = j == 0 ? 0 : TURN * (2 * unit(mix(h + 1)) - 1);
+    }
+
+    /**
+     * presentation: how speed band {@code p} ({@link #PIECES}) of the drawn column stands, constant over the strike:
+     * {@code out} = squeeze c and the direction (x, z) of its shift. A band is one speed range in every jet, so its pieces stand
+     * at one height and move together: its slice of the column is squeezed toward its middle by c and shifted by up to c times
+     * the slice's reach, so the side bulges and recedes along the height, as a real column's clumps break up as they fly, and
+     * every piece stays inside the law's slice (the column within the table's R and H, its water the law's). Successive bands
+     * turn by the golden angle: seen from any side, neighbouring bands stand off to different sides.
+     */
+    static void band(long seed, int p, double[] out) {
+        long h = mix(seed * 0x632BE59BD9B4E019L + (p + 1) * 0xD1B54A32D192ED03L);
+        out[0] = SQUEEZE_MIN + (SQUEEZE_MAX - SQUEEZE_MIN) * unit(mix(h));
+        double turn = 2 * Math.PI * (unit(mix(seed * 0x632BE59BD9B4E019L)) + GOLDEN * p + 0.1 * (2 * unit(mix(h + 1)) - 1));
+        out[1] = Math.cos(turn);
+        out[2] = Math.sin(turn);
+    }
+
+    /** SplitMix64 finalizer. */
+    static long mix(long z) {
+        z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+        z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+        return z ^ (z >>> 31);
+    }
+
+    /** Uniform 0..1 from the low 24 bits. */
+    static double unit(long h) {
+        return (h & 0xFFFFFF) / (double) 0x1000000;
     }
 
     /** Column jet count (directions over all angles and circle). */

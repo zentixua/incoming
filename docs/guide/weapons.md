@@ -70,7 +70,14 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   with pale fresh aggregate, small material chips and an uneven scorched edge, plus nearby cracks.
   Deeper damage exposes a wider fracture and leaves taller chips.
   Up to 256 composite surface displays are shown per dimension near players; only the damage data is saved.
-  The displays return when players revisit. With debris persistence enabled, ground clods remain on loose ground, and large aircraft parts and burning debris can also remain.
+  The displays return when players revisit. With debris persistence enabled, ground clods remain on loose ground, and the weapon's own parts stay lying where they fell.
+- **Debris** follows the crater and the charge. Most of what a blast throws (soil, clods, chips, fragment hits) is drawn
+  and gone; what the world keeps is the crater's clods and the weapon's own parts. A Lancet or a Grad keeps no clods, a
+  Shahed about one, a cruise missile about two. The parts that survive a weapon's own blast fly out whole, as far as
+  their share of its energy throws them: the Shahed's engine and propeller, the Lancet's wings and propeller. A hit on a
+  craft throws the craft's own blocks. Debris falls under real gravity and air drag; a light wing flutters down, an engine
+  flies far. Nothing becomes a campfire or a block of embers. A wreck lying in the world is saved with it; hit it by hand
+  to clear it away (not inside a claim that protects against you; blasts never clear it). Near each new blast at most 128 wrecks are kept, the oldest go first.
   Small surface chips disperse; ground/charred fallout does not plant metre-sized blocks on intact cohesive paving.
   This approximates a fractured surface; the remaining block keeps its collision shape. A shallow crater cannot open a metre-thick slab.
 - **A slab over a void** (a bridge deck, a roof over a room, the ceiling of a cave) is breached when the charge
@@ -115,7 +122,8 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   breaks away, the fuel drips down to the next surface, so fuel fire never hangs in the air. Planks, logs and anything
   else that burns catch fire from it by the game's own rules. Near the end the flames go out from the edge inward, and
   when the fuel is gone they die, unless something flammable beside them is still burning.
-- The Grad and the Lancet carry no fuel. Burning debris starts a fire only where it lands on something that burns. Fire
+- The Grad and the Lancet carry no fuel. A part soaked in fuel burns in flight and on the ground until that fuel is gone (a
+  Shahed's engine about a minute) and starts a fire only where it lands on or beside something that burns. Fire
   then spreads by the game's own rules. With "Blasts start fires" off, neither the flash nor the fuel leaves fire.
   There are no scripted secondary explosions.
 - **People and mobs** are hurt by the same wave as in a nuclear strike: pressure on the lungs, being thrown into a
@@ -206,7 +214,7 @@ further away. At 1 the B-2 bomb falls for about 50 seconds after the drop, so it
   closer than its real minimum of about 5 km (not physical: the rockets leave the tubes slower than real ones).
 - **The bomb** falls under gravity and drag; its fins steer it to the aim point. It leaves the B-2 with the bomber's own speed,
   so the B-2 releases it about 145 blocks before the target (at 12 km up, about 10 km), and it comes down almost
-  vertically. The wind barely moves it. Towards real speeds the drag of the Grad rocket and the bomb also goes from
+  vertically. The wind barely moves it; the B-2 turns away, climbs and flies on until it is out of everyone's sight and hearing. Towards real speeds the drag of the Grad rocket and the bomb also goes from
   the game value to the real one, with the rise near the speed of sound.
 
 ## Shahed
@@ -424,12 +432,13 @@ sources give no measurements for these targets and charges.
 A blast on water throws up a white column of spray instead of dust. A surface hit gives about 78 blocks for the Shahed,
 113 for the missile and 39 for Grad, estimated from Swisdak's conventional-charge plume table with its safety margin
 reduced. These are the visible top and width of the spray, as in the table; the Shahed's column is about 47 blocks
-wide at its widest, as the spray falls back (about three quarters of that at the top). Charge depth changes the height and width. The column is a bundle of jets, each a chain of round spray puffs. The
+wide at its widest, as the spray falls back (about three quarters of that at the top). Charge depth changes the height and width. The column is a crown of jets of different heights, its sides bulging and receding as the spray breaks into clumps; it
+stays within the table's height and width. The
 Shahed's column reaches its top in under four seconds and is back in the water by about seven and a half; slower jets
 fall earlier, leaving foam and a low ring of water mist. The mist droplets are about 0.1 mm across and settle at
 0.3 m/s, and an ordinary wind over water cannot hold them up: the mist stays a thin layer on the water, drifts
 downwind and thins out: half of it settles in about 5 seconds for Grad and 10 for the Shahed. Only a gale lifts it higher. A wave ring spreads across the water at a
-speed that depends on water depth. Clumps of water fly as particles. Fuel that lands on water spreads too
+speed that depends on water depth. Clumps of water fly as drops of water, never as mud or stones from the bottom. Fuel that lands on water spreads too
 thin to keep burning, so no fire is left after the ball.
 
 The fireball lights the ground and walls around it, like the fireball of a nuclear strike: at night an orange glow
@@ -479,7 +488,8 @@ night, when cold air near the ground holds it down. A cloud stays visible for a 
 strikes: about 2 minutes for a Lancet or a Grad, 4.5 for a Shahed, 6.5 for a cruise missile, a little longer for a hit on stone or
 a building. It thins out where it drifts and is never cut off at once; the low dust goes a little sooner. A burst in
 the air that lifts no dust from the ground is gone within a minute. Sparks, clods of earth, the dust and sparks of fragment hits and, where fuel was left in the tank, burning
-pieces are particles. A burning piece in flight leaves puffs of grey-black wood smoke that rise with their own heat and
+pieces are particles. The sparks grow with the charge: a 3 kg Lancet throws a handful, a 150 kg cruise missile a shower;
+burning drops fly only where there was fuel. Flames are animated fire, rendered from a fire simulation. A burning piece in flight leaves puffs of grey-black wood smoke that rise with their own heat and
 drift away, and its flame lights the smoke around it. The bomb's blast is drawn the same way: a
 breach gives the cloud of the part of the charge that went into the air, a deeper blast a smaller cloud from the mouth of
 the hole; the dust of the impact and of a caved-in pit stays low and drifts.
@@ -529,6 +539,9 @@ same up close and far away.
   cleaned up after 5 seconds on the ground or 20 seconds after separation, whichever comes first. Before cleanup,
   both the body and its glow fade together over 2 seconds, becoming invisible one second before removal. This cleanup
   is **not physical**; the physical cooling model continues beneath the fade, but its longer cooling times are not shown.
+- **Ignition**: when a rocket motor lights, a short burst of fire, about as wide as half its burning flame is long, flares
+  at the nozzle for a split second; the Grad's bursts out of the back of the tube, and again, smaller, at the front as
+  the rocket leaves it. After that only the motor's own flame burns, the SAM's included.
 - **Engines without a flame**: the Shahed's piston engine, the cruise missile's jet engine and the Lancet's electric
   motor show no flame and leave no visible smoke.
 - **Smoke trails**: boosters with aluminium in their fuel and the ICBM leave thick white smoke, and the Grad leaves a
@@ -562,7 +575,8 @@ same up close and far away.
   ([not physical](not-physical.md) under longer days). Near the ground it is weaker, most of all at night.
 - **Contrails**: the B-2 leaves a contrail only where the air is cold enough for one to form. At the height it flies
   now the air is too warm, so it leaves none. The falling bomb leaves no trail. A white vapour collar forms around a body
-  only near the speed of sound in humid air; the bomb falls slower in the game, so it has none.
+  only near the speed of sound in humid air; the bomb and the cruise missile's dive are slower in the game, so they have
+  none (at real speeds a fast dive in humid air can show one).
 
 ## No room for the launcher
 
