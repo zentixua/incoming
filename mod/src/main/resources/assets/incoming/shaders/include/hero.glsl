@@ -438,6 +438,15 @@ float heroErf(float x) {
 float gChTau = 0.0, gChTauT = 0.0, gChIn = 1e9, gChOut = -1e9, gChTop = 0.0, gChAt = 0.0, gChKind = 0.0, gChSig = 0.0;
 // this crossing is past the pixel's samples (heroCrowd): heroStep takes these extinctions at the chord's place
 bool gCrowd = false;
+// light rate (heroMarch): where what lies in front lets less than HERO_LIGHT_HALF through, a sample lights itself every second
+// time, under HERO_LIGHT_THIRD every third, alternating by pixel; between, a sample takes the last lit sample's light per unit
+// extinction with its own extinction (gReuse, gLastS). The light varies over the billows' size, sampled more finely than that,
+// and what is dim behind matter shows its error dimmed (est.; IOI's Smolder, SIGGRAPH 2026, lights dense smoke at a lower rate)
+const float HERO_LIGHT_HALF = 0.6;
+const float HERO_LIGHT_THIRD = 0.3;
+bool gReuse = false;
+bool gHaveS = false;
+vec3 gLastS = vec3(0.0);
 // a matter row marched within the pixel's samples and large on screen (HERO_FINE_PX) computes its own light depths
 // (heroLightDepths): its matter is metres to tens across in a box of hundreds, where the cache's nodes (a 770 m plume's every
 // 64 m) lose the shade across a fire's column (sun transmittance off by 0.22 on average at a 6 m base, review); every row live
@@ -767,7 +776,13 @@ vec4 heroStep(vec3 p, float cone) {
             }
         }
     }
-    return heroShade(p, sig, sg, cone);
+    if (gReuse && gHaveS) return vec4(gLastS * (sig.x + sig.y + sig.z + sg), sig.x + sig.y + sig.z + sg);
+    vec4 r = heroShade(p, sig, sg, cone);
+    if (r.w > 1e-7) {
+        gLastS = r.rgb / r.w;
+        gHaveS = true;
+    }
+    return r;
 }
 
 // one hero along the eye ray dir from ta to tb: light (already × opacity) and transmittance, weighted by its slot share.
@@ -783,6 +798,8 @@ vec4 heroMarch(int k, vec3 dir, float ta, float tb, float jitter, int steps, boo
     // density samples count toward the cloud's steps, the skips to its support only toward the pixel's cost (a skip that
     // took one of two steps left a cap one sample: old raid clouds drew thin)
     int samples = 0;
+    gHaveS = false;
+    int parity = int(jitter * 3.0);
     for (int i = 0; i < HERO_STEPS; i++) {
         if (samples >= steps || t >= tb || tr < 0.01) break;
         used += 1;
@@ -804,6 +821,12 @@ vec4 heroMarch(int k, vec3 dir, float ta, float tb, float jitter, int steps, boo
         float ts = t;
         if (strat) ts = t + jitter * cell;
         if (gCrowd) ts = gChAt;
+        // the light rate by what lies in front of the sample (this pixel's crossings before, this one's matter so far)
+        float front = gHeroTr * tr;
+        int rate = 1;
+        if (front < HERO_LIGHT_HALF) rate = 2;
+        if (front < HERO_LIGHT_THIRD) rate = 3;
+        gReuse = !gCrowd && (samples + parity) % rate != 0;
         vec4 r = heroStep(dir * ts, ts * gPixel);
         float ds = cell;
         // the crowd's one sample stands for the whole noise-free chord
