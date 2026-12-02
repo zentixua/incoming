@@ -243,7 +243,7 @@ class SoundAssetsTest {
         Matcher q = Pattern.compile("\"([a-z.]+)\"").matcher(m.group(1));
         while (q.find()) motor.add(q.group(1));
         assertTrue(motor.contains("launch.booster") && motor.contains("booster.engine") && motor.size() > 15, "MOTOR: " + motor);
-        Set<String> oneShots = Set.of("launch.booster", "rocket.launch", "booster.separate", "loiter.launch");
+        Set<String> oneShots = Set.of("launch.booster", "rocket.launch", "booster.separate", "loiter.launch", "sam.launch");
         Set<String> checked = new HashSet<>(motor);
         checked.addAll(oneShots);
         for (String ev : checked) {

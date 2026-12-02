@@ -258,7 +258,8 @@ take the hit when the aim point is inside a closed building. Use the bomb to rea
 ![Grad launcher](img/weapon-grad.jpg)
 
 A trailer with 40 tubes fires a ripple of unguided rockets. It covers an area, a SAM cannot shoot it down, and the
-siren at the target sounds only 8 seconds before impact.
+siren at the target sounds only 8 seconds before impact. Each rocket leaves its tube with the hiss and crackle of a
+real BM-21 Grad launch, half a second after the one before.
 
 ## Bomb (B-2)
 
@@ -530,7 +531,8 @@ same up close and far away.
   nearby along its whole length above the ground, from the nozzle to the end of the glowing tail, and blocks cast shadows
   from it. A booster does not switch off: in its last moments the remaining propellant burns out and the pressure in the
   motor falls, so the flame shortens and dims and the roar fades over about half a second on the cruise missile (about a
-  tenth of a second on the Shahed's small booster) before the empty booster drops away. The nozzle stays hot after
+  tenth of a second on the Shahed's small booster) before the empty booster drops away with the pop of its separation
+  charge. The nozzle stays hot after
   that: seen from behind, the cruise missile's spent booster glows yellow-white in the nozzle as it separates, then
   reddens as it cools. The Shahed's booster burns for only 2.5 seconds and its nozzle is small, so it fades within a few
   seconds. By day the glow is visible only in the first seconds; at night it stays visible longer. Empty boosters are

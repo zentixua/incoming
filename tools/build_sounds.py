@@ -22,8 +22,9 @@
   uv run tools/build_sounds.py --previews drone → no Freesound login (cloud): previews instead of originals
                                             (lossy ogg); originals at home give the same numbers with cleaner sound
 
-Recordings must permit redistribution: CC0 (public domain) or CC BY (attribution in SOUND-CREDITS.md at the root
-and credits.txt beside sounds in the jar). List: SOURCES below. Freesound previews (lossy ogg) are cached in
+Recordings must permit redistribution: CC0 or public domain (US government works) or CC BY (attribution in
+SOUND-CREDITS.md at the root and credits.txt beside sounds in the jar). List: SOURCES (Freesound) and EXTERNAL (public
+archives without login, Wikimedia Commons) below. Freesound previews (lossy ogg) are cached in
 tools/.sound-cache/; lossless originals (src(…, orig=True); Freesound login required, see tools/freesound.py)
 in tools/.sound-cache/orig/.
 
@@ -69,6 +70,7 @@ PREVIEWS = False  # --previews: originals unavailable, use previews instead
 CC0 = "CC0 1.0"
 BY4 = "CC BY 4.0"
 BY3 = "CC BY 3.0"
+PD = "Public domain"
 
 # Freesound id → (author, title, license, preview)
 SOURCES = {
@@ -83,8 +85,7 @@ SOURCES = {
     774270: ("TheLittleCrow", "Rocket Launch Boost and Burning (Version B)", CC0, "774/774270_5672786"),
     613855: ("felix.blume", "Rocket Launch Rumble at Canaveral", CC0, "613/613855_1661766"),
     675750: ("craigsmith", "S32-27 Titan missile launch; long.wav", CC0, "675/675750_2524442"),
-    # MLRS: rocket launch (HIMARS, US Department of Defense), incoming rocket whine, bursts
-    854476: ("qubodup", "M142 HIMARS Rocket Launch 8 [US DoD]", CC0, "854/854476_71257"),
+    # MLRS: incoming rocket whine, bursts (launch: EXTERNAL BM-21 recordings)
     241837: ("Zagge28", "Incoming mortar 4", CC0, "241/241837_4404989"),
     241838: ("Zagge28", "Incoming mortar 3", CC0, "241/241838_4404989"),
     241839: ("Zagge28", "Incoming mortar 2", CC0, "241/241839_4404989"),
@@ -105,7 +106,6 @@ SOURCES = {
     125937: ("alienistcog", "merrimack-st-demolition.aif", CC0, "125/125937_296888"),
     82682: ("juskiddink", "Quarry blasting.wav", BY4, "82/82682_649468"),
     866989: ("tim.kahn", "EXPLReal_Centennial Mills Watertower Demolition", BY4, "866/866989_7037"),
-    182431: ("qubodup", "Explosive 1 v2 [DOD 130303].flac", CC0, "182/182431_71257"),
     741174: ("qubodup", "Huge Explosion", CC0, "741/741174_71257"),
     741175: ("qubodup", "Massive Explosion", CC0, "741/741175_71257"),
     486018: ("craigsmith", "R12-02-Large Explosions.wav", CC0, "486/486018_2524442"),
@@ -119,6 +119,8 @@ SOURCES = {
     750751: ("WeenyBeany", "Rail Cars Slam Hard and Couple Together Air Released", BY4, "750/750751_15119557"),
     407323: ("kyles", "metal heavy dungeon prison door unlatch open close thud rattle and hatch open close slide squeak various "
                       "ext perspective on offmic +bg hostel kitchen sounds2.wav", CC0, "407/407323_612689"),
+    # booster separation: a single firecracker bang (a small pyrotechnic charge, as the separation squib is)
+    417524: ("SamuelGremaud", "FIRECRACKER", CC0, "417/417524_8031303"),
     # crater-fire roar (fire section): previews, since Freesound requires login for originals; 483323 supplies loop audio,
     # 483304 supplies its spectrum (accepted roar of the former loop)
     483323: ("craigsmith", "R30-09-Fires Burns Wood and Metal Crackling.wav", CC0, "483/483323_2524442"),
@@ -155,6 +157,24 @@ SOURCES = {
     262509: ("OBXJohn", "Gym Lights Powering Up", CC0, "262/262509_3719168"),
 }
 USED = set()
+# Recordings from public archives other than Freesound, downloadable without login: key → (author, title, license, page,
+# media URL). The media is a video or audio file; its audio track is decoded with ffmpeg (lossy, like Freesound previews).
+EXTERNAL = {
+    # Grad: BM-21 salvos at Yavoriv, 2017 (US Army, Joint Multinational Training Group-Ukraine, DVIDS 516356)
+    "bm21_yavoriv": ("Kayla Christopher, U.S. Army", "JMTG-U Ukrainian BM-21 Rocket Launcher B-Roll", PD,
+                     "https://commons.wikimedia.org/wiki/File:JMTG-U_Ukrainian_BM-21_Rocket_Launcher_B-Roll.ogv",
+                     "https://upload.wikimedia.org/wikipedia/commons/8/82/JMTG-U_Ukrainian_BM-21_Rocket_Launcher_B-Roll.ogv"),
+    "bm21_west": ("Operational Command West (Armed Forces of Ukraine)", "Ukr bm-21 hrad firing", BY4,
+                  "https://commons.wikimedia.org/wiki/File:Ukr_bm-21_hrad_firing.webm",
+                  "https://upload.wikimedia.org/wikipedia/commons/e/e1/Ukr_bm-21_hrad_firing.webm"),
+    # SAM: Patriot launches at Crete (US Army) and S-400 launches at Ashuluk (Ministry of Defence of the Russian Federation)
+    "patriot_crete": ("Anthony Sweeney, U.S. Army", "Patriot Live Fire (563866)", PD,
+                      "https://commons.wikimedia.org/wiki/File:Patriot_Live_Fire_(563866).webm",
+                      "https://upload.wikimedia.org/wikipedia/commons/8/8e/Patriot_Live_Fire_%28563866%29.webm"),
+    "s400_ashuluk": ("Ministry of Defence of the Russian Federation", "S-400 firing at the Ashuluk Training Ground (2020-09-15)", BY4,
+                     "https://commons.wikimedia.org/wiki/File:S-400_firing_at_the_Ashuluk_Training_Ground_(2020-09-15).webm",
+                     "https://upload.wikimedia.org/wikipedia/commons/7/74/S-400_firing_at_the_Ashuluk_Training_Ground_%282020-09-15%29.webm"),
+}
 
 
 def preview(fid):
@@ -178,11 +198,41 @@ def preview(fid):
     sys.exit(f"preview of recording {fid} could not be downloaded")
 
 
+def external(key):
+    """Audio of an EXTERNAL recording as a wav in tools/.sound-cache/ext/ (downloaded and decoded once, ffmpeg)."""
+    d = os.path.join(CACHE, "ext")
+    os.makedirs(d, exist_ok=True)
+    wav = os.path.join(d, f"{key}.wav")
+    if os.path.exists(wav):
+        return wav
+    url = EXTERNAL[key][4]
+    media = os.path.join(d, key + os.path.splitext(url.split("?")[0])[1])
+    if not os.path.exists(media):
+        print("  downloading", url)
+        req = urllib.request.Request(url, headers={"User-Agent": "incoming-build-sounds/1.0 (sound asset build)"})
+        for wait in (10, 30, 90, None):  # Wikimedia answers 429 to quick repeated downloads
+            try:
+                with urllib.request.urlopen(req, timeout=120) as r, open(media + ".part", "wb") as fh:
+                    fh.write(r.read())
+                break
+            except urllib.error.HTTPError as e:
+                if e.code != 429 or wait is None:
+                    raise
+                time.sleep(wait)
+        os.replace(media + ".part", media)
+    import subprocess
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", media, "-vn", "-c:a", "pcm_f32le", wav + ".part.wav"], check=True)
+    os.replace(wav + ".part.wav", wav)
+    return wav
+
+
 def src(fid, orig=False, stereo=False):
     """Recording at SR, float64: mono, or two channels (n×2) for stereo. orig uses a lossless original (tools/freesound.py),
-    otherwise a Freesound preview (ogg); cache: tools/.sound-cache."""
+    otherwise a Freesound preview (ogg); cache: tools/.sound-cache. A string id is an EXTERNAL recording."""
     USED.add(fid)
-    if orig and not PREVIEWS:
+    if isinstance(fid, str):
+        path = external(fid)
+    elif orig and not PREVIEWS:
         path = freesound.original(fid)
     else:
         os.makedirs(CACHE, exist_ok=True)
@@ -444,7 +494,8 @@ ROCKET_LAUNCH_LUFS = MOTOR_LUFS - 2
 # 6 dB deep), and neither exceeds Loudness.REF even at a meter (~125 and ~120 dBA sound power: 117 and 112 dBA; LoudnessTest).
 MOTOR = {"drone.engine", "drone.engine.far", "missile.engine", "missile.engine.rear", "missile.dive", "missile.engine.far",
          "missile.whistle", "launch.booster", "booster.engine", "bomber.engine", "bomber.engine.far", "bomb.fall",
-         "bomb.fall.far", "bomb.drill", "rocket.launch", "rocket.incoming", "loiter.engine", "loiter.engine.far", "loiter.dive"}
+         "bomb.fall.far", "bomb.drill", "rocket.launch", "rocket.incoming", "loiter.engine", "loiter.engine.far", "loiter.dive",
+         "sam.engine", "sam.launch"}
 # Far loops are near loops through this many meters of air (client/sound/EngineSound.FAR_AIR): at a distance, a near recording
 # with EFX no longer resembles distant sound; EFX cuts highs with one shelf, air attenuates by octave.
 FAR_M = 500
@@ -527,7 +578,7 @@ def write(name, x, event=None, subtitle=None, level=0.35):
 # audibility and the client volume from them; rebuilding a recording automatically rewrites its spectrum there.
 SPECTRA = {"drone.engine", "loiter.engine", "loiter.dive", "missile.engine", "missile.engine.rear", "bomber.engine",
            "bomb.fall", "booster.engine", "rocket.incoming", "bomb.drill", "launch.booster", "rocket.launch",
-           "loiter.launch", "booster.separate"}
+           "loiter.launch", "booster.separate", "sam.engine", "sam.launch"}
 SPECTRA_GOT = {}
 # World one-shots and loops with volume from the source law (client/sound/Sources: spec sound power, ISO 9613 path,
 # client/sound/Loudness), rather than manual range: Spectra.java stores their spectrum and file loudness
@@ -704,18 +755,34 @@ def launch():
     boost = mix((F(burn, lo=40, hi=14000), 1.0), (pad(crackle, len(burn)), 0.45))
     write("booster_engine", engine(loop(boost, 9.0), MOTOR_LUFS, "booster_engine"), "booster.engine", "subtitles.incoming.launch")
 
-    # booster separation: squib pop and metal latch clank
+    # booster separation: the separation squib's pop (a single firecracker bang, a pyrotechnic charge of the same order) and
+    # the release thud of heavy steel (a steel door's latch slamming), both at native speed
+    pop = cut(src(417524, orig=True), 2.75, 3.6)
     sep = []
-    for r, f0 in [(1.7, 620), (1.9, 740)]:
-        pop = speed(cut(src(182431), 0, 1.4), r, "⚠ not physical: squib pop from an explosion recording, pitch raised by eye "
-                                                   "— replace with a squib recording (S8)")
+    for a in (13.93, 1.40):  # thuds whose peak leaves headroom for the pop at the separation loudness
+        clank = cut(src(407323, orig=True), a - 0.01, a + 0.9)
         n = int(1.2 * SR)
-        tt = np.arange(n) / SR
-        clang = sum(a * np.sin(2 * np.pi * f0 * k * tt) * np.exp(-tt / (0.25 / k ** 0.5))
-                    for k, a in [(1, 1), (1.51, 0.7), (2.23, 0.5), (3.07, 0.35), (4.2, 0.2)])
-        clang *= np.minimum(1, tt / 0.001)
-        sep.append(master(fade(mix((pad(pop, n), 1.0), (clang, 0.5)), 0.001, 0.3), ENGINE_LUFS))
+        sep.append(master(fade(mix((pad(onset(pop), n), 1.0), (pad(np.pad(onset(clank), (int(0.04 * SR), 0)), n), 0.8)), 0.001, 0.3),
+                          ENGINE_LUFS))
     variants("booster.separate", "subtitles.incoming.launch.separate", "booster_separate", level(sep, ENGINE_LUFS))
+
+
+# ================================================================ air defense missile
+
+def sam():
+    """SAM interceptor: its own launch and motor, recorded at Patriot (Crete) and S-400 (Ashuluk) live fire, at native
+    speed. Launch: the motor lighting and the roar of its first seconds. Motor loop: steady noise with the mean
+    spectrum of the launch roars (the recordings recede with Doppler and a moving ground-reflection comb, so no segment
+    loops steadily); the client controls volume, pitch and Doppler."""
+    pt, s4 = src("patriot_crete"), src("s400_ashuluk")
+    sigs = []
+    for x, a, b in [(pt, 0.40, 6.0), (pt, 11.15, 17.0), (s4, 5.0, 11.9), (s4, 37.5, 42.9), (s4, 80.5, 85.9)]:
+        y = onset(cut(x, a, b), -26, 0.002)
+        sigs.append(master(fade(F(y, lo=30), 0.001, 0.8), MOTOR_LUFS))
+    variants("sam.launch", "subtitles.incoming.sam", "sam_launch", sigs)
+    roar = [F(cut(x, a, b), lo=30, hi=16000) for x, a, b in [(pt, 1.5, 6.0), (pt, 12.0, 16.5), (s4, 6.0, 11.5), (s4, 38.0, 42.5),
+                                                              (s4, 81.0, 85.5)]]
+    write("sam_engine", engine(noise_loop(roar, 9.0), MOTOR_LUFS, "sam_engine"), "sam.engine", "subtitles.incoming.sam")
 
 
 # ================================================================ debris landing
@@ -742,21 +809,17 @@ def landing():
 # ================================================================ Grad MLRS
 
 def rocket():
-    """Multiple-launch rocket system: each rocket leaves its tube with a sharp crackling "fsh-sh" (HIMARS launch,
-    higher and shorter for the smaller 122 mm caliber); half-second launch intervals merge into a continuous roar.
+    """Multiple-launch rocket system: each rocket leaves its tube with a sharp crackling "fsh-sh" (BM-21 Grad salvos,
+    recorded); half-second launch intervals merge into a continuous roar.
     Incoming rockets howl (mortar rounds and projectiles overhead). Bursts are in the blasts section."""
-    hm = src(854476)
-    decay = cut(hm, 4.1, 5.85)
+    # BM-21 salvos at native speed: each variant is one salvo's first launch (the first half second is that rocket alone)
+    # joined to a salvo's receding tail; the client plays one per rocket, half a second apart, as the launcher does
+    ya, we = src("bm21_yavoriv"), src("bm21_west")
+    decay = cut(ya, 42.7, 44.45)
     sigs = []
-    for a, r in [(0.0, 1.32), (0.9, 1.45), (1.8, 1.38), (2.6, 1.52), (3.1, 1.28)]:
-        body = join(cut(hm, a, a + 1.6), decay, 0.7)
-        n = len(body)
-        tt = np.arange(n) / SR
-        # ignition pop: preview loses the attack; restore a short crackle and thump
-        crack = F(rng.standard_normal(n), lo=900, hi=12000) * np.exp(-tt / 0.018)
-        x = mix((body, 1.0), (crack, 0.5), (sub_thump(n / SR, 60, 20, 0.12), 0.3))
-        sigs.append(master(fade(speed(x, r, "⚠ not physical: HIMARS launch (227 mm) pitch raised for Grad (122 mm) by "
-                                       "eye; replace with an unshifted launch recording (S8)"), 0.001, 0.4), ROCKET_LAUNCH_LUFS))
+    for x, a in [(ya, 9.32), (ya, 34.02), (ya, 75.86), (we, 0.1), (we, 10.25)]:
+        body = join(onset(cut(x, a - 0.05, a + 1.6), -26, 0.002), decay, 0.7)
+        sigs.append(master(fade(F(body, lo=30), 0.001, 0.4), ROCKET_LAUNCH_LUFS))
     variants("rocket.launch", "subtitles.incoming.rocket", "rocket_launch", level(sigs, ROCKET_LAUNCH_LUFS))
 
     # approach howl: steady noise with the spectrum of overhead projectiles (middle of recordings, without start or burst);
@@ -1263,7 +1326,8 @@ def sonic():
 
 # ---------------------------------------------------------------- sounds.json and credits
 
-ORDER = ["drone.engine", "drone.engine.far", "launch.booster", "booster.engine", "booster.separate", "missile.engine",
+ORDER = ["drone.engine", "drone.engine.far", "launch.booster", "booster.engine", "booster.separate", "sam.engine", "sam.launch",
+         "missile.engine",
          "missile.engine.rear", "missile.dive", "missile.engine.far", "missile.whistle", "bomber.engine",
          "bomber.engine.far", "bomb.fall", "bomb.fall.far", "bomb.drill", "siren", "blast.near", "blast.sub",
          "blast.far", "blast.mid", "debris.fall", "debris.land", "debris.land_metal", "blast.fire", "blast.rumble", "bomb.impact", "bomb.quake", "bomb.deep", "bomb.vent", "bomb.cave",
@@ -1298,11 +1362,16 @@ def write_json(old=None):
 
 def write_credits():
     rows = []
-    for fid in sorted(USED, key=lambda i: (SOURCES[i][0].lower(), i)):
+    for fid in sorted(USED, key=lambda i: ((EXTERNAL[i] if isinstance(i, str) else SOURCES[i])[0].lower(), str(i))):
+        if isinstance(fid, str):
+            author, title, lic, page, _ = EXTERNAL[fid]
+            rows.append((author, title, lic, page))
+            continue
         author, title, lic, _ = SOURCES[fid]
         rows.append((author, title, lic, f"https://freesound.org/s/{fid}/"))
     lic_url = {CC0: "https://creativecommons.org/publicdomain/zero/1.0/",
-               BY4: "https://creativecommons.org/licenses/by/4.0/", BY3: "https://creativecommons.org/licenses/by/3.0/"}
+               BY4: "https://creativecommons.org/licenses/by/4.0/", BY3: "https://creativecommons.org/licenses/by/3.0/",
+               PD: "https://commons.wikimedia.org/wiki/Template:PD-USGov"}
     md = ["# Sound credits", "",
           "The mod's sounds are built by `tools/build_sounds.py` from the recordings below (cut, mixed, filtered,",
           "resampled) and from synthesis (`tools/synth_mod_sounds.py`). CC0 recordings are in the public domain;",
@@ -1352,7 +1421,8 @@ def relevel():
 
 
 if __name__ == "__main__":
-    PARTS = (drone, missile, launch, bomber, blasts, fire, rumble, bunker, sirens, nuke, after, misc, landing, rocket, loiter, grid, sonic)
+    PARTS = (drone, missile, launch, bomber, blasts, fire, rumble, bunker, sirens, nuke, after, misc, sam, landing, rocket, loiter, grid,
+             sonic)
     args = sys.argv[1:]
     if args == ["--measure"]:
         measure()

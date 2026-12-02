@@ -10,6 +10,7 @@ CC BY recordings are used with attribution and modified. Thanks to the authors.
 | AlanCat | [RockFall1b.wav](https://freesound.org/s/381645/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | AlanCat | [rockfall2a.wav](https://freesound.org/s/389303/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | alienistcog | [merrimack-st-demolition.aif](https://freesound.org/s/125937/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Anthony Sweeney, U.S. Army | [Patriot Live Fire (563866)](https://commons.wikimedia.org/wiki/File:Patriot_Live_Fire_(563866).webm) | [Public domain](https://commons.wikimedia.org/wiki/Template:PD-USGov) |
 | bastipictures | [peal of thunder - distant](https://freesound.org/s/243782/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | craigsmith | [G09-18-Constant Jet Noise.wav](https://freesound.org/s/437910/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | craigsmith | [G10-02-Constant Jet Noise.wav](https://freesound.org/s/437917/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
@@ -35,6 +36,7 @@ CC BY recordings are used with attribution and modified. Thanks to the authors.
 | jensfelger | [Jacob's ladder.wav](https://freesound.org/s/367456/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | jessepash | [Switch.Big.Power.wav](https://freesound.org/s/139970/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | juskiddink | [Quarry blasting.wav](https://freesound.org/s/82682/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Kayla Christopher, U.S. Army | [JMTG-U Ukrainian BM-21 Rocket Launcher B-Roll](https://commons.wikimedia.org/wiki/File:JMTG-U_Ukrainian_BM-21_Rocket_Launcher_B-Roll.ogv) | [Public domain](https://commons.wikimedia.org/wiki/Template:PD-USGov) |
 | KVV_Audio | [ALRMMisc_Air Raid Siren In Time Of War_KVV AUDIO_FREE](https://freesound.org/s/727588/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | KVV_Audio | [RAIN_Heavy Rain Outdoor 01_KVV_FREE](https://freesound.org/s/860133/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | kyles | [metal heavy dungeon prison door unlatch open close thud rattle and hatch open close slide squeak various ext perspective on offmic +bg hostel kitchen sounds2.wav](https://freesound.org/s/407323/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
@@ -42,19 +44,20 @@ CC BY recordings are used with attribution and modified. Thanks to the authors.
 | kyles | [neon tube smash explode shatter glass debris.flac](https://freesound.org/s/453499/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | LukaCafuka | [Glass panel shattering](https://freesound.org/s/758207/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | minian89 | [four_jet_engines.wav](https://freesound.org/s/152567/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Ministry of Defence of the Russian Federation | [S-400 firing at the Ashuluk Training Ground (2020-09-15)](https://commons.wikimedia.org/wiki/File:S-400_firing_at_the_Ashuluk_Training_Ground_(2020-09-15).webm) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | nicotep | [EDF_Electrical_substation](https://freesound.org/s/547900/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Nox_Sound | [Foley_Stones_Falls_Debris_Stereo_DR05.wav](https://freesound.org/s/550342/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | OBXJohn | [Gym Lights Powering Up](https://freesound.org/s/262509/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Operational Command West (Armed Forces of Ukraine) | [Ukr bm-21 hrad firing](https://commons.wikimedia.org/wiki/File:Ukr_bm-21_hrad_firing.webm) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Profispiesser | [FX SaSc Glass Tiles Shatter Crash.wav](https://freesound.org/s/583065/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | qubodup | [Jet Plane Wind Noise Loop of a KC-135 Stratotanker 1.flac](https://freesound.org/s/162417/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| qubodup | [Explosive 1 v2 [DOD 130303].flac](https://freesound.org/s/182431/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | qubodup | [Rocket Launch.flac](https://freesound.org/s/182794/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | qubodup | [Launching Anti-Tank Missiles.flac [US DoD]](https://freesound.org/s/184274/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | qubodup | [Huge Explosion](https://freesound.org/s/741174/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | qubodup | [Massive Explosion](https://freesound.org/s/741175/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | qubodup | [Quadcopter Drone Flyby](https://freesound.org/s/854352/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| qubodup | [M142 HIMARS Rocket Launch 8 [US DoD]](https://freesound.org/s/854476/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Romaner66 | [Air raid siren in Kyiv](https://freesound.org/s/676589/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| SamuelGremaud | [FIRECRACKER](https://freesound.org/s/417524/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Sanderboah | [Geiger counter (dry)](https://freesound.org/s/674113/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Sclolex | [highvoltagearc.wav](https://freesound.org/s/210878/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | sidohzen | [Explosion with debris - authentic. 4kg TNT](https://freesound.org/s/165808/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |

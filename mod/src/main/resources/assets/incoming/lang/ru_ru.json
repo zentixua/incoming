@@ -220,6 +220,7 @@
   "subtitles.incoming.designator.lock": "Захват цели",
   "subtitles.incoming.launch": "Рёв стартового ускорителя",
   "subtitles.incoming.launch.separate": "Отделение ускорителя",
+  "subtitles.incoming.sam": "Пуск зенитной ракеты",
   "subtitles.incoming.loiter": "Жужжит «Ланцет»",
   "subtitles.incoming.loiter.launch": "Пуск с катапульты",
   "subtitles.incoming.rocket": "Пуск реактивного снаряда",

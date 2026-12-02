@@ -51,6 +51,34 @@
       }
     ]
   },
+  "sam.engine": {
+    "subtitle": "subtitles.incoming.sam",
+    "sounds": [
+      {
+        "name": "incoming:sam_engine"
+      }
+    ]
+  },
+  "sam.launch": {
+    "subtitle": "subtitles.incoming.sam",
+    "sounds": [
+      {
+        "name": "incoming:sam_launch_1"
+      },
+      {
+        "name": "incoming:sam_launch_2"
+      },
+      {
+        "name": "incoming:sam_launch_3"
+      },
+      {
+        "name": "incoming:sam_launch_4"
+      },
+      {
+        "name": "incoming:sam_launch_5"
+      }
+    ]
+  },
   "missile.engine": {
     "subtitle": "subtitles.incoming.missile",
     "sounds": [

@@ -29,6 +29,8 @@ public final class ModSounds {
     // One-shots (explosions have multiple sounds.json variants; the game chooses randomly).
     public static final DeferredHolder<SoundEvent, SoundEvent> LAUNCH_BOOSTER = register("launch.booster");
     public static final DeferredHolder<SoundEvent, SoundEvent> BOOSTER_SEPARATE = register("booster.separate");
+    /** SAM motor loop and launch: recordings of surface-to-air missile launches, not the Shahed booster's. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> SAM_ENGINE = register("sam.engine"), SAM_LAUNCH = register("sam.launch");
     public static final DeferredHolder<SoundEvent, SoundEvent> ROCKET_LAUNCH = register("rocket.launch");
     public static final DeferredHolder<SoundEvent, SoundEvent> ROCKET_INCOMING = register("rocket.incoming");
     /** Supersonic projectile N-wave: short (dry crack) and long (double boom). */
