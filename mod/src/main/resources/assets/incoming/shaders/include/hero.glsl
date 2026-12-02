@@ -404,14 +404,11 @@ float heroCapAbove(vec3 p, vec3 d, float reach) {
 }
 
 // Noise-free chords along the eye ray (heroChord): each part of the loaded cloud as a quadric of its normalised distance² along
-// t·dir, Q(t) = a·(t − tm)² + k2 (1 at the part's edge), whose profile integrates in closed form over any interval. A ray that
-// crosses a cloud's box but none of its parts' bounds is skipped without a sample (a 100-strike raid's ray crossed ~76 boxes, ~16
-// of them with 1 % opacity); the march takes only the parts' span; past the pixel's samples a crossing is its noise-free depth
-// lit once (heroCrowd)
-// the skirt's and ground dust's superellipsoid (ρ⁴ + y⁴)^¼ < 1 lies within 2^¼ of its radii; the ellipsoid of HERO_SKIRT_EQ of
-// them holds its profile's volume (HeroShape.SKIRT_EQUIVALENT)
+// t·dir, Q(t) = a·(t − tm)² + k2 (1 at the part's edge). A ray that crosses a cloud's box but none of its parts' bounds is skipped
+// without a sample; the march takes only the parts' span (the box span drew grain over its empty part); past the pixel's samples a
+// matter row is its noise-free depth (its Gaussian law integrates in closed form) lit once (heroCrowd)
+// the skirt's and ground dust's superellipsoid (ρ⁴ + y⁴)^¼ < 1 lies within 2^¼ of its radii
 const float HERO_SKIRT_BOUND = 1.1892071;
-const float HERO_SKIRT_EQ = 1.0944713;
 // a matter capsule's support: HERO_MATTER_REACH σ around its segment (matterGap); its two Gaussian ends as the tube's own
 // extension by √(π/2)·σ each (the ends' matter (2π)^{3/2}σ³ is the tube's 2πσ² over √(2π)·σ)
 const float HERO_MATTER_REACH = 3.0;
@@ -431,17 +428,10 @@ vec2 heroInside(vec3 q, float lo, float hi) {
     return vec2(max(q.y - hw, lo), min(q.y + hw, hi));
 }
 
-// a parabolic profile (1 − Q) over interval c inside the edge: its depth per unit peak (x) and that depth × its mean t (y)
-vec2 heroParabola(vec3 q, vec2 c) {
-    if (c.y <= c.x) return vec2(0.0);
-    float s0 = c.x - q.y, s1 = c.y - q.y, e = 1.0 - q.z;
-    float i0 = e * (s1 - s0) - q.x * (s1 * s1 * s1 - s0 * s0 * s0) / 3.0;
-    float i1 = 0.5 * e * (s1 * s1 - s0 * s0) - 0.25 * q.x * (s1 * s1 * s1 * s1 - s0 * s0 * s0 * s0);
-    return vec2(i0, i1 + q.y * i0);
-}
-
 // erf(x) (Winitzki 2008, within 1.3·10⁻⁴)
 float heroErf(float x) {
+    // near 0 its own form rounds to 0 in float32 (1 − exp(−1.27x²) below x ~2·10⁻⁴): the series' first term
+    if (abs(x) < 1e-2) return 1.1283792 * x;
     float x2 = x * x, k = 0.147 * x2;
     return sign(x) * sqrt(1.0 - exp(-x2 * (1.2732395 + k) / (1.0 + k)));
 }
@@ -451,6 +441,10 @@ float heroErf(float x) {
 float gChTau = 0.0, gChTauT = 0.0, gChIn = 1e9, gChOut = -1e9, gChTop = 0.0, gChAt = 0.0, gChKind = 0.0, gChSig = 0.0;
 // this crossing is past the pixel's samples (heroCrowd): heroStep takes these extinctions at the chord's place
 bool gCrowd = false;
+// a matter row marched within the pixel's samples computes its own light depths (heroLightDepths): its matter is metres to tens
+// across in a box of hundreds, where the cache's nodes (a 770 m plume's every 64 m) lose the shade across a fire's column (sun
+// transmittance off by 0.22 on average at a 6 m base, review)
+bool gRowLive = false;
 vec3 gCrowdSig = vec3(0.0);
 float gCrowdSg = 0.0;
 
@@ -485,7 +479,7 @@ vec3 heroTubeQuadric(vec3 dir, vec3 a, vec3 ab, out vec2 slab, float ext, float 
     return heroQuadric(dir - de * e, a - ae * e);
 }
 
-// the skirt or the ground dust (centre on the ground and radius c, height hgt, peak extinction peak; the half above the ground)
+// the bounds of the skirt or the ground dust (centre on the ground and radius c, height hgt; the half above the ground)
 void heroFlatChord(vec3 dir, vec4 c, float hgt, float peak, float kind, float lo, float hi) {
     if (peak <= 0.0) return;
     vec2 slab = vec2(lo, hi);
@@ -497,13 +491,7 @@ void heroFlatChord(vec3 dir, vec4 c, float hgt, float peak, float kind, float lo
         return;
     }
     vec3 inv = 1.0 / max(vec3(c.w, hgt, c.w), vec3(1e-3));
-    vec3 m = dir * inv, n = c.xyz * inv;
-    vec2 bound = heroInside(heroQuadric(m / HERO_SKIRT_BOUND, n / HERO_SKIRT_BOUND), slab.x, slab.y);
-    if (bound.y <= bound.x) return;
-    vec3 q = heroQuadric(m / HERO_SKIRT_EQ, n / HERO_SKIRT_EQ);
-    vec2 d = heroParabola(q, heroInside(q, slab.x, slab.y));
-    float at = d.x > 0.0 ? d.y / d.x : 0.5 * (bound.x + bound.y);
-    heroChordPart(bound, peak * d.x, peak * d.y, kind, peak * max(1.0 - (q.z + q.x * (at - q.y) * (at - q.y)), 0.0));
+    heroChordPart(heroInside(heroQuadric(dir * inv / HERO_SKIRT_BOUND, c.xyz * inv / HERO_SKIRT_BOUND), slab.x, slab.y), 0.0, 0.0, kind, 0.0);
 }
 
 // the loaded cloud's noise-free chord along t·dir within [lo, hi] (gCh*): its depth, its parts' bounds (the billows' reach
@@ -524,16 +512,21 @@ void heroChord(vec3 dir, float lo, float hi) {
         vec4 o = heroT(13);
         vec2 w = heroT(14).xy;
         float cd = dir.z * w.x - dir.x * w.y, c0 = o.x * w.y - o.z * w.x;
-        if (abs(cd) < 1e-3) {
-            // the ray runs along the plume's plane: its span is the box's, its depth unknown (gChTau −1: marched)
+        float ts = abs(cd) > 1e-6 ? -c0 / cd : 0.5 * (lo + hi);
+        vec3 xcn;
+        vec3 k = plumeFrame(dir * clamp(ts, lo, hi), xcn);
+        float sy = max(k.x, 1e-3), sz = max(k.y, 1e-3);
+        vec4 last = heroT(plumeKnot(8)), win = heroT(9);
+        float sm = max(max(last.y, last.z), max(sy, sz));
+        // a ray near the wind's direction (within a quarter of the plume's path of its plane over the band of its widest section)
+        // or crossing the plane outside the smoke's window (upwind of the source, past its front) meets the smoke far from the
+        // crossing, where one place's frame says nothing: its span is the box's, its depth unknown (gChTau −1: marched). Seen
+        // from downwind, 77 % of the rays through a plume lost up to all of it to a crossing past its end (review probe)
+        if (6.0 * sm > 0.25 * max(o.w, 1.0) * abs(cd) || xcn.x < max(win.z, 0.0) || xcn.x > win.w) {
             heroChordPart(vec2(lo, hi), 0.0, 0.0, 0.0, 0.0);
             gChTau = -1.0;
             return;
         }
-        float ts = -c0 / cd;
-        vec3 xcn;
-        vec3 k = plumeFrame(dir * clamp(ts, lo, hi), xcn);
-        float sy = max(k.x, 1e-3), sz = max(k.y, 1e-3);
         if (k.z <= 0.0) return;
         // the ray's rate across the axis in the vertical plane: n = (y − h(x))·cos θ, h' the axis slope (plumeFrame)
         float cosA = inversesqrt(1.0 + gPlumeSlope * gPlumeSlope), n0 = xcn.z;
@@ -542,8 +535,6 @@ void heroChord(vec3 dir, float lo, float hi) {
         float resid = max(C - B * B / A, 0.0), peak = k.z / (6.2831853 * sy * sz);
         // its support: where the ray is within three σ of the axis (plumeGap), by the plume's widest σ (its last knot: the
         // section grows downwind, and the crossing's own σ cut a ray that met the plume at a wider place)
-        vec4 last = heroT(plumeKnot(8));
-        float sm = max(max(last.y, last.z), max(sy, sz));
         float Am = (cd * cd + nd * nd) / (sm * sm), Bm = n0 * nd / (sm * sm), Rm = max(n0 * n0 / (sm * sm) - Bm * Bm / Am, 0.0);
         if (Rm >= 9.0) return;
         float span = sqrt((9.0 - Rm) / Am);
@@ -597,14 +588,7 @@ void heroChord(vec3 dir, float lo, float hi) {
         // bounds: the unit ball holds the ring and the dome; billows push the edge out by the box's pad (HeroShape.write)
         float pad = 1.05 + HERO_LOBES * heroT(2).w / 0.55;
         vec2 bound = heroInside(heroQuadric(m / pad, n / pad), lo, hi);
-        if (bound.y > bound.x) {
-            // depth: the plateau over the ellipsoid of the cap's volume around its centroid (HeroShape.capEquivalentHeight)
-            float ry = max(heroT(11).w, 0.05), yc = heroT(14).w, peak = heroT(1).z * heroT(14).z;
-            vec3 q = heroQuadric(vec3(m.x, m.y / ry, m.z), vec3(n.x, (n.y + yc) / ry, n.z));
-            vec2 inside = heroInside(q, lo, hi);
-            float len = max(inside.y - inside.x, 0.0);
-            heroChordPart(bound, peak * len, peak * len * 0.5 * (inside.x + inside.y), 0.0, peak);
-        }
+        heroChordPart(bound, 0.0, 0.0, 0.0, 0.0);
     }
     if (heroT(4).w > 0.0) {
         float de, ae, len;
@@ -613,13 +597,7 @@ void heroChord(vec3 dir, float lo, float hi) {
         float rm = max(heroT(3).w, heroT(12).x);
         vec3 qr = heroTubeQuadric(dir, heroT(3).xyz, heroT(4).xyz - heroT(3).xyz, slab, rm, lo, hi, de, ae, len);
         vec2 bound = heroInside(vec3(qr.x / (rm * rm), qr.y, qr.z / (rm * rm)), slab.x, slab.y);
-        if (bound.y > bound.x) {
-            // the taper at the axis' share nearest the ray, its profile (1 − r²/R²) and peak there
-            float hc = clamp((clamp(qr.y, bound.x, bound.y) * de - ae) / len, 0.0, 1.0), r = heroStemR(hc), peak = heroStemPeak(hc);
-            vec3 q = vec3(qr.x / (r * r), qr.y, qr.z / (r * r));
-            vec2 d = heroParabola(q, heroInside(q, slab.x, slab.y));
-            heroChordPart(bound, peak * d.x, peak * d.y, 1.0, peak * max(1.0 - q.z, 0.0));
-        }
+        heroChordPart(bound, 0.0, 0.0, 1.0, 0.0);
     }
     heroFlatChord(dir, heroT(5), heroT(6).x, heroT(6).y, 2.0, lo, hi);
     heroFlatChord(dir, heroT(13), heroT(14).x, heroT(14).y, 3.0, lo, hi);
@@ -707,7 +685,7 @@ vec3 heroLightPoint(vec3 c) {
 // envelope depths of group g at eye-relative p: the cache, trilinear (bilinear in the two nearest height layers, never across
 // a layer's edge), or computed here without one
 vec4 heroLit(vec3 p, int g) {
-    if (HeroLightReady < 0.5) return heroLightDepths(p, g);
+    if (HeroLightReady < 0.5 || gRowLive) return heroLightDepths(p, g);
     vec3 c = heroLightCell(p);
     float layer = min(floor(c.y), float(HERO_LIGHT_N - 2));
     vec2 size = vec2(textureSize(HeroLight, 0));
@@ -938,19 +916,21 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
             lo = 3;
             hi = max(most / 2, 3);
         }
-        // each crossing takes half of what is left of the pixel's budget, within its bounds: the nearest cloud most, a lone
-        // cloud all its steps, and only the ray's own crossings in front decide (counting the tile's list stepped whole tiles
-        // when a cloud entered or left it: raid pops)
-        int steps = clamp((budget - used) / 2, lo, hi);
+        // each crossing takes two thirds of what is left of the pixel's budget, within its bounds: the nearest cloud most (a lone
+        // cloud its rung's steps at MEDIUM and HIGH: 2/3 of 2 × 28 is MEDIUM's 37), and only the ray's own crossings in front
+        // decide (counting the tile's list stepped whole tiles when a cloud entered or left it: raid pops)
+        int steps = clamp((budget - used) * 2 / 3, lo, hi);
         // past the pixel's budget (the crowd behind the nearest crossings: a peak tile lists ~230) every crossing takes a bounded
         // cost: its matter whole
         gCrowd = false;
+        gRowLive = gMatter;
         bool strat = gMatter;
         if (used >= budget) {
             if (gMatter && gChTau >= 0.0) {
                 // a matter row past the pixel's samples: its noise-free Gaussian law along the ray, lit once
                 if (gChTau <= 1e-5) continue;
                 heroCrowd();
+                gRowLive = false;
                 steps = 1;
             } else {
                 // a cloud past them: two stratified samples over its parts' span, lit by the light cache alone (its billows

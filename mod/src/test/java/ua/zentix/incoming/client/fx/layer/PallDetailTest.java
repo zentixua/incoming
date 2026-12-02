@@ -84,7 +84,6 @@ class PallDetailTest {
         }
     }
 
-    /** Each interleave order visits every pixel of its n × n block once per n² frames. */
     /**
      * Frames with the conventional volumes alone keep their own GPU budget (Quality.heroBudget): a MEDIUM raid at 8 ms drops
      * toward the floor where a nuclear frame at 8 ms keeps its rung; a lower setting has the smaller budget and the fewer samples a
@@ -106,8 +105,17 @@ class PallDetailTest {
             if (alone) assertTrue(d.level > PallPass.Quality.MEDIUM.step(), "volumes alone at 8 ms step down from MEDIUM");
             else assertEquals(PallPass.Quality.MEDIUM.step(), d.level, "a nuclear frame at 8 ms keeps MEDIUM");
         }
+        // a nuclear pall ending in a raid: the window of its 12 ms frames is not judged against the volumes' budget
+        PallPass.Detail d = new PallPass.Detail();
+        long[] clock = {0};
+        d.setting(PallPass.Quality.MEDIUM);
+        frames(d, 12, 20, clock);
+        d.heroes(true);
+        frames(d, 4, 2000, clock);
+        assertEquals(PallPass.Quality.MEDIUM.step(), d.level, "volumes at 4 ms after a nuclear pall keep MEDIUM");
     }
 
+    /** Each interleave order visits every pixel of its n × n block once per n² frames. */
     @Test
     void interleaveOrderVisitsEveryBlockPixelOnce() {
         for (int n = 1; n <= PallPass.ORDER.length; n++) {

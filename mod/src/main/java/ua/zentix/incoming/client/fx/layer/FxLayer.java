@@ -174,7 +174,11 @@ public final class FxLayer {
             Incoming.LOG.error("Mushroom depth grid shader failed to load: mushroom ray steps compute their depths themselves", ex);
         }
         try {
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_hero_light"), DefaultVertexFormat.POSITION), s -> PallPass.heroLight = s);
+            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_hero_light"), DefaultVertexFormat.POSITION), s -> {
+                // ShaderInstance logs a link failure and still returns a program: a cache never baked would light every volume as
+                // if nothing shaded it
+                PallPass.heroLight = GlStateManager.glGetProgrami(s.getId(), GL20.GL_LINK_STATUS) != 0 ? s : null;
+            });
         } catch (IOException ex) {
             PallPass.heroLight = null;
             Incoming.LOG.error("Volume light cache shader failed to load: the volume rays compute their light depths themselves", ex);
