@@ -48,7 +48,7 @@ public final class FarSprites implements SmokePuffs.Out {
     /**
      * Half-size of the fireball frame per its radius: a glowing ball in the frame is 0.72–0.79 half-size (later the
      * smoke
-     * bumps are wider); near, particles take the same size ({@code Explosions#fireball}). A flame puff covers 0.27 of a
+     * bumps are wider). A flame puff covers 0.27 of a
      * square.
      */
     public static final double FIREBALL = 1.3, FIRE = 1.7;
@@ -124,17 +124,6 @@ public final class FarSprites implements SmokePuffs.Out {
     /** How much of each (puffs, discs, lights, ribbons, models) is in the frame — in out, without allocating memory. */
     void counts(int[] into) {
         System.arraycopy(counts, 0, into, 0, counts.length);
-    }
-
-    /**
-     * A smoke or dust puff (frame tex from the 4×2 {@code nuke/puffs.png}) centred at (dx, dy, dz) from the camera: its
-     * own colour
-     * (r, g, b) with opacity a (already with the air's haze).
-     */
-    public void puff(double dx, double dy, double dz, double half, float rot, int tex, float r, float g, float b, float a) {
-        FxQuads.Part was = out.part(FxQuads.Part.CLUBS);
-        if (billboard(dx, dy, dz, half, rot, FxAtlas.puff(tex), r * a, g * a, b * a, a, (float) half * FxQuads.SOFT)) counts[0]++;
-        out.part(was);
     }
 
     /**

@@ -174,7 +174,7 @@ HALF = {"on": False}
 
 
 def composite(program, scene, samples, glass=None, cloud=None, rays=None, mushroom=None, layer_frame=False,
-              young=True, haze=0, smoke_span=None, ground_origin=(100, 0)):
+              young=True, haze=0, ground_origin=(100, 0)):
     # Run the shipped pack and resolve before the full-resolution pall composite.
     light, depth = samples[0], samples[1]
     split = samples[2] if len(samples) > 2 else split_of(depth)
@@ -216,25 +216,8 @@ def composite(program, scene, samples, glass=None, cloud=None, rays=None, mushro
     g.glUniformMatrix4fv(loc(program, "PallSlot0"), 1, True, slot)
     if mushroom is not None:
         bind(program, 7, texture(*rgba, 20, 4, mushroom))
-    for name in ("SmokeGrid", "PallNoise", "PallOpen"):
+    for name in ("PallNoise", "PallOpen"):
         g.glUniform1i(loc(program, name), 13)
-    cascade = np.zeros((4, 4), dtype=np.float32)
-    if smoke_span is not None:
-        near, far = smoke_span
-        lo, hi = np.zeros_like(cascade), np.zeros_like(cascade)
-        lo[:, 0], hi[:, 0] = (-20, -20, -far, 1), (20, 20, -near, 0)
-        cascade[:, 0], cascade[0, 3] = (-20, -20, -far, 1), 1
-        g.glUniform3f(loc(program, "SmokeMin"), *lo[:3, 0])
-        g.glUniform3f(loc(program, "SmokeMax"), *hi[:3, 0])
-        for name, matrix in (("SmokeLo", lo), ("SmokeHi", hi)):
-            g.glUniformMatrix4fv(loc(program, name), 1, True, matrix)
-        g.glUniform1i(loc(program, "SmokeGrid"), 14)
-        g.glActiveTexture(g.GL_TEXTURE0 + 14)
-        g.glBindTexture(g.GL_TEXTURE_3D, g.glGenTextures(1))
-        g.glTexParameteri(g.GL_TEXTURE_3D, g.GL_TEXTURE_MIN_FILTER, g.GL_NEAREST)
-        g.glTexImage3D(g.GL_TEXTURE_3D, 0, g.GL_R32F, 1, 1, 1, 0, g.GL_RED, g.GL_FLOAT,
-                       np.ones(1, dtype=np.float32))
-    g.glUniformMatrix4fv(loc(program, "SmokeCascade"), 1, True, cascade)
     g.glUniform4f(loc(program, "PallFrame"), 0, 0, 4, 0)
     g.glUniformMatrix4fv(loc(program, "InvViewProj"), 1, True, np.linalg.inv(projection).astype(np.float32))
     g.glUniform3f(loc(program, "PallForward"), 0, 0, -1)
@@ -601,34 +584,13 @@ def foreground_volume(march_program, program):
     base = composite(program, scene, samples, rays=dark)[6, 6, 0]
     check(base > .05, f"wall over dark rays: {base:.5f}")
 
-    # A smoke grid in front retains its measured near-volume light. Moving the cloud behind the wall exposes it.
-    for span, expected in (((22, 38), 0.0), ((280, 300), base)):
-        shown = composite(program, scene, samples, rays=dark, smoke_span=span)[6, 6, 0]
-        check(abs(shown - expected) < .001, f"smoke at {span}: {shown:.5f} vs {expected:.5f}")
-
 
 def crossing_volume(program):
-    # A narrow, opaque slice moves along a black 100-block wall. Its outgoing
-    # light reaches the eye through the part of the wall between it and the eye.
+    # A narrow, opaque cap moves along a black 100-block wall. It can only
+    # hide dust behind its own depth band.
     scene = make_scene(400)
     samples = slab(100, 200, .25)
     rays = np.broadcast_to((.6, .6, .6, 0), (low, low, 4))
-    for z in (95, 100, 110, 125, 150, 175, 190, 200):
-        thickness = 8
-        shown = composite(program, scene, samples, rays=rays, smoke_span=(z, z + thickness))[6, 6, 0]
-        # The grid density is one per block. Integrate the two media together
-        # on a fine CPU grid, including the zero-extinction regions at each end.
-        dz = .01
-        positions = z + (np.arange(thickness / dz) + .5) * dz
-        wall_t = .25 ** np.clip((positions - 100) / 100, 0, 1)
-        expected = .6 * np.sum(np.exp(-(positions - z)) * wall_t * dz)
-        # Rays include the fully opaque remainder behind the smoke slice.
-        expected += .6 * np.exp(-thickness) * .25
-        check(abs(shown - expected) < .004,
-              f"smoke crossing wall at {z}: red {shown:.5f}, integrated {expected:.5f}")
-
-    # Both opaque volumes occupy the same narrow depth band. They can only
-    # hide dust behind that band, including when they overlap each other.
     cap = np.zeros((4, 20, 4), dtype=np.float32)
     cap[0, 1] = (0, 0, 5, 3)
     cap[0, 2] = (2, 2, 1, 5)
@@ -638,19 +600,8 @@ def crossing_volume(program):
         cap[0, 0] = (0, -z, -2, 1)
         near = .6 * .25 ** ((z - 3 - 100) / 100)
         far = .6 * .25 ** ((z + 3 - 100) / 100)
-        for smoke in (None, (z - 2, z + 2)):
-            red = composite(program, scene, samples, rays=rays, mushroom=cap, smoke_span=smoke)[6, 6, 0]
-            check(far <= red <= near, f"cap at {z}, smoke {smoke}: {far:.5f} <= {red:.5f} <= {near:.5f}")
-
-    # The pane truncates both the wall and the interval in which smoke covers
-    # it. Smoke beyond the pane cannot obscure the pane's own light.
-    glass = texture(*rgba, size, size, [(.4, .4, .4, .5)] * (size * size))
-    for z in (120, 155):
-        red = composite(program, make_scene(400, 150), samples, glass, rays=rays,
-                        smoke_span=(z, z + 8))[6, 6, 0]
-        smoke = composite(program, scene, samples, rays=rays, smoke_span=(z, z + 8))[6, 6, 0]
-        expected = smoke if z < 150 else .5 * smoke + .4 * .5
-        check(abs(red - expected) < .002, f"crossing smoke at {z}, pane at 150: {red:.5f} vs {expected:.5f}")
+        red = composite(program, scene, samples, rays=rays, mushroom=cap)[6, 6, 0]
+        check(far <= red <= near, f"cap at {z}: {far:.5f} <= {red:.5f} <= {near:.5f}")
 
 
 def terrain_occluder(march_program):

@@ -1,7 +1,6 @@
 package ua.zentix.incoming.client.fx.smoke;
 
 import java.util.List;
-import java.util.Set;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 
@@ -11,6 +10,6 @@ public final class PreparationAccess {
 
     public static void draw(SmokePreparation p, List<SmokeGrid.Source> sources, double seconds, double x, double y, double z,
                             Predicate<SmokeBounds> visible, SmokePreparation.Draw draw, LongSupplier timer) {
-        p.draw(sources, Set.of(), seconds, x, y, z, visible, draw, timer);
+        p.draw(sources, seconds, x, y, z, visible, draw, timer);
     }
 }

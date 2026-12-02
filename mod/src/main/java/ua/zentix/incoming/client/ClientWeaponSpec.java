@@ -78,7 +78,7 @@ public record ClientWeaponSpec(ClientAirframe airframe, @Nullable ClientAirframe
 
     /** Sound of the launch booster (or motor) while burning. */
     public enum BoosterVoice {
-        /** Catapult, without fire: only a one-shot thump and whistle ({@link LaunchCue#CATAPULT}). */
+        /** No booster: catapult (only a one-shot thump and whistle, {@link LaunchCue#CATAPULT}) or the B-2 arriving in flight. */
         NONE(1),
         /** Shahed booster: over the one-shot launch roar at the launcher, moves away with the projectile. */
         SOLID(1),
@@ -103,7 +103,7 @@ public record ClientWeaponSpec(ClientAirframe airframe, @Nullable ClientAirframe
 
     /** One-shot ignition sound when its front reaches the ear. */
     public enum LaunchCue {
-        /** None (the ICBM has its own launch sound, {@code NukeSounds}). */
+        /** None: the B-2 arrives in flight, the ICBM has its own launch sound ({@code NukeSounds}). */
         NONE,
         /** Shahed booster roar at the launcher. */
         BOOSTER,
@@ -369,7 +369,7 @@ public record ClientWeaponSpec(ClientAirframe airframe, @Nullable ClientAirframe
                     null, 0, BOMBER_FAR),
             new ClientAirframe(WeaponModels::bomb, List.of(EngineSound.Layer.BOMB_NEAR, EngineSound.Layer.BOMB_FAR, EngineSound.Layer.BOMB_DRILL),
                     List.of(new At(0, 0, -5.2)), null, 0, BOMB_FAR),
-            BoosterVoice.SOLID, LaunchCue.BOOSTER, true, null, Explosive.TNT, Loudness.CEILING_LUFS);
+            BoosterVoice.NONE, LaunchCue.NONE, false, null, Explosive.TNT, Loudness.CEILING_LUFS);
 
     public static final ClientWeaponSpec NUKE = new ClientWeaponSpec(
             new ClientAirframe(WeaponModels::icbm, List.of(EngineSound.Layer.BOOSTER), List.of(new At(0, 0, -10)), null, 0, ICBM_FAR),

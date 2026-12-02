@@ -73,7 +73,7 @@ import java.util.function.ToIntFunction;
 
 /**
  * Warheads. Server timeline handles destruction/damage: main vanilla {@link Explosion} (claims respected, Sable
- * pushes craft itself), secondary detonations, glass, debris, sonic-speed blast wave. Client builds all
+ * pushes craft itself), crater, crater fuel, glass, debris, casing fragments, sonic-speed blast wave. Client builds all
  * visuals/sound from {@link S2C.Blast}: particles, flash, distance-delayed sound, shake.
  */
 public final class Warheads {
@@ -462,17 +462,6 @@ public final class Warheads {
     static final int EDGE = 2;
     /** Loaded-edge change: clients, no neighbor shapes/updates. */
     static final int EDGE_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
-
-    /**
-     * Ignite ground: fire on column top (like fallen fireballs). Ready chunks only: missile fire ring 7 blocks
-     * from impact reached still-generating chunks at loaded edge; {@code igniteAt} block read would load inside
-     * tick, already-loading height/block reads wait in {@code managedBlock}. The caller holds {@code world.fire}.
-     */
-    public static void igniteGround(ServerLevel level, double x, double z) {
-        if (!Terrain.readyAround(level, new Vec3(x, 0, z), EDGE)) return;
-        BlockPos top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, BlockPos.containing(x, 0, z));
-        igniteAt(level, top);
-    }
 
     /**
      * Fire at block if air and survives. Require block chunk/all neighbors ready: {@code setBlock} updates

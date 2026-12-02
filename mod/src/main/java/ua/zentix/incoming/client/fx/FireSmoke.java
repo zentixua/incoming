@@ -41,8 +41,12 @@ public final class FireSmoke implements SmokeGrid.Source {
     static final int SEGMENTS = 10;
     /** Sources are reassessed every this many ticks. */
     static final int PERIOD = 20;
-    /** Maximum downwind plume path, m (0.75 of the last grid cascade's half-side: ~0.8 km). */
-    public static final double REACH = 0.75 * 0.5 * SmokeGrid.N * SmokeGrid.CELL[SmokeGrid.CASCADES - 1];
+    /**
+     * Maximum downwind plume path drawn, m: a drawing bound, not physical. The plume's own end is its Koschmieder visibility
+     * ({@link FirePlume#visible}); a plume still above that threshold here is cut short (the length plumes have always been drawn
+     * with).
+     */
+    public static final double REACH = 768;
 
     /** Burning oil of failed substations by block position ({@link #substation}). */
     private static final Long2ObjectOpenHashMap<FireSmoke> OIL_FIRES = new Long2ObjectOpenHashMap<>();
@@ -478,7 +482,7 @@ public final class FireSmoke implements SmokeGrid.Source {
     }
 
     /**
-     * Flame lights smoke from below in free grid-light slots (explosion/nuclear balls take the others), most noticeable first
+     * Flame lights smoke from below in free volume-light slots (explosion/nuclear balls take the others), most noticeable first
      * (brightness × R²/d²): a visible-flame sphere ({@link FirePlume#flameLight}) of half flame-height radius above source; linear light
      * × exposure, air in w.
      */

@@ -654,7 +654,7 @@ def drone():
 # ================================================================ cruise missile
 
 def missile():
-    """Turbofan (Kh-101 uses TRDD-50): fan and compressor whine in front, jet roar behind; higher pitch and flow noise
+    """Turbofan (Tomahawk uses the Williams F107): fan and compressor whine in front, jet roar behind; higher pitch and flow noise
     in a dive; far away, same engine through half a kilometer of air, steady muted rumble; approach whine audible
     from afar. All from steady stationary jet-engine recordings (G09-18 whine, G10-02 roar): flyby recordings have
     Doppler pitch drift, so a loop jumps back in pitch every few seconds; the client computes Doppler itself.

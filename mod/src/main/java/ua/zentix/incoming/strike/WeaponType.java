@@ -16,20 +16,20 @@ import java.util.function.IntFunction;
 
 /** Weapon types: number, name, spec ({@link WeaponSpec}), everything distinguishing weapons. */
 public enum WeaponType implements StringRepresentable {
-    /** Shahed-136-style kamikaze drone: ≈150 km/h, cruise above terrain, target dive. */
+    /** Shahed-136 kamikaze drone: ≈150 km/h, cruise above terrain, target dive. */
     DRONE(0, "drone", WeaponSpec.DRONE),
-    /** Cruise missile: terrain-hugging, popup, dive; 80 m/s slower than real so approach visible. */
+    /** Tomahawk cruise missile: terrain-hugging, popup, dive; 80 m/s slower than real so approach visible. */
     MISSILE(1, "missile", WeaponSpec.MISSILE),
     /** B-2 and bunker-buster: penetrates ground, detonates underground. */
     BUNKER(2, "bunker", WeaponSpec.BUNKER),
     /** Intercontinental ballistic missile with nuclear warhead (see nuclear package). */
     NUKE(3, "nuke", WeaponSpec.NUKE),
     /**
-     * BM-21 Grad-style MLRS: unguided ballistic rockets from 40-tube rack, half-second launch sequence. {@link
+     * BM-21 Grad MLRS: unguided ballistic rockets from 40-tube rack, half-second launch sequence. {@link
      * #id} follows enum order ({@code values()} indices equal ids).
      */
     ROCKET(4, "rocket", WeaponSpec.ROCKET),
-    /** Lancet-style loitering munition: circles above target, dives on command or loiter timeout. */
+    /** Lancet loitering munition: circles above target, dives on command or loiter timeout. */
     LOITER(5, "loiter", WeaponSpec.LOITER);
 
     public static final Codec<WeaponType> CODEC = StringRepresentable.fromEnum(WeaponType::values);
