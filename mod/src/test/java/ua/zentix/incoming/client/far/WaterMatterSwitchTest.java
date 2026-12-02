@@ -47,7 +47,7 @@ class WaterMatterSwitchTest {
         for (int f = 60; f < 60 * 12; f++) {
             double t = f / 60.0;
             c.begin();
-            w.blobs(t, c, 0, 0, 0);
+            w.blobs(t, c, 0, 0, 0, 0);
             int nb = MatterRows.ROWS_PER_SOURCE * MatterRows.PER_ROW;
             MatterRows.bin(c, nb, bins, 0);
             for (int r = 0; r < RAYS.length; r++) {
