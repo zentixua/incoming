@@ -149,8 +149,10 @@ paths:
   `heroLit`): the ~22 envelope sums a sample took were 67 % of the ray; the billows' own shadow next to the sample stays live.
   Every crossing first takes its parts' closed-form bounds (`heroChord`: each part a quadric of its normalised
   distance; the cap's unit ball padded by its billows, the stem's tube past its rounded ends, the skirt and ground
-  dust within 2^¼ of their radii, matter capsules 3σ around their segments; a fire plume its box: its section widens
-  along its path as fast as a ray runs along it, so no crossing's closed form holds): a ray beside every part's bounds
+  dust within 2^¼ of their radii, matter capsules 3σ around their segments; a fire plume the boxes of its eight path
+  pieces in its own frame, 3σ around the axis with the slope's widening (`plumeSpan`, Java twin `PlumeShape.span`,
+  `PlumeSpanTest`): its section widens along its path as fast as a ray runs along it, so no crossing's closed form holds,
+  and its whole box made every plume crossing march ~770 m): a ray beside every part's bounds
   takes nothing and the march takes only their span (the box span drew grain over the empty part). A pixel's samples
   are `PallHeroBudget` (`Quality.heroSamples` × the rung's steps: LOW 2, MEDIUM and HIGH 4, half below LOW), each
   crossing two thirds of what is left; past them a cloud takes two stratified samples lit from the cache, a matter row
