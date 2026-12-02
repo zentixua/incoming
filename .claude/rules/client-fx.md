@@ -187,7 +187,7 @@ paths:
   layer's shader, as (r/d)² against the light around the eye, not brighter than day; without it, at night the dust near a
   fireball is lit only by the moon, blue, and over a yellow fireball the puffs come out lilac). The fireball's light around
   it, on smoke, glare, veil and glow, is not brighter than the fire of its frame on screen (`FxAtlas.fireLightAt`, table
-  `fireball.json` from `tools/bake_fx/pack.py`; for the previous fireball, `ball.json` from `gen_particles.py`): otherwise
+  `fireball.json` from `tools/bake_fx/pack.py`): otherwise
   at night ×1200 light keeps the dust under the fireball, already black with soot, in an orange ring. Minecraft fog dims a
   particle rather than tinting it its own color: opaque patches of the fog color at the draw-distance edge would lie on the
   ribbons as bright beads and cover the distant picture of the explosion, which there replaces the particles. But it
@@ -1245,9 +1245,12 @@ paths:
   puff's and the tube piece's opacity, not by mass, `SmokePuffs.smokeShare`: a ball has hundreds of thicknesses, and
   mass × share gave continuous soot already at a 1 % share — a jump within ~0.1 s and a dark halo in front of a
   missile's ball by day, `SmokeFillTest.glowShareScalesOpacityNotMass`); in 3.5.0 the light dropped to 0 at the end of
-  burning (`CloudModelTest.fireballFadesWithoutSteps`). The earlier procedural ball (`fx/particle/ball_*`,
-  `tools/gen_particles.py`: grows and cools in frames by the share of life) — is the particles of the ball
-  (`Fx.fireball`: the air-defence missile's burst). Fuel in the crater (law `nuclear/model/FuelPool`, common with the
+  burning (`CloudModelTest.fireballFadesWithoutSteps`). Fire particles are baked animation only: `Fx.fire` plays the flame loop
+  (`FxAtlas.flame`, JangaFX "Small Campfire", CC0, `tools/bake_fx` flame-vdb: 32 frames at 30 fps from a random start, blended
+  along motion vectors, `FxQuads.flameMix`, upright), `Fx.fireball` the fireball's burning frames over its life. A motor's start
+  (booster ignition, Grad tube rear and exit, SAM canister) is one burst sized by its motor (`Exhaust.burst`: ball radius half the
+  afterburning flame); the SAM's flight flame is its plume alone. `Fx.flash` is for electric arcs only. Sparks scale with the
+  charge (`Explosions.sparks`, W^⅔), lava pops only with fuel (`BlastEffects.fuelDrops`); `FireFramesTest`. Fuel in the crater (law `nuclear/model/FuelPool`, common with the
   server: fuel share 0.25 — Sandia, for a steep impact in the crater 25–50 %; the crater's area; burn-out
   `FuelPool.Fuel.poolBurn` × 0.2 — a thin layer on the ground, Mealy et al. 2011: a Shahed ~2.5 min at ~2 MW, a missile
   ~16 min; in 3.5.0 — a 0.1 share by the burn-out of a deep pool, which went out in 12 s) burns with Minecraft fire on

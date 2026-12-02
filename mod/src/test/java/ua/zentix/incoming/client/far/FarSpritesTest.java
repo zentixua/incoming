@@ -81,32 +81,11 @@ class FarSpritesTest {
         }
     }
 
-    /**
-     * The former procedural ball ({@code fx/particle/ball_*}: ball particles) grows in its frames - the radius is a fraction of the full, as
-     *  writes {@code tools/gen_particles.py}: 0,3 + 0,7 · (1 − e^(−u/0,05)), to the end of +6%.
-     */
-    @Test
-    void proceduralBallFramesMatchItsGrowth() throws IOException {
-        for (int i = 0; i < FxAtlas.BALL_FRAMES / 2; i++) {
-            BufferedImage img = image(String.format(Locale.ROOT, "textures/fx/particle/ball_%02d.png", i));
-            double radius = Math.sqrt(4 * opaque(img) / Math.PI) * FarSprites.FIREBALL;
-            double f = (i + 0.5) / FxAtlas.BALL_FRAMES;
-            assertEquals((0.3 + 0.7 * (1 - Math.exp(-f / 0.05))) * (1 + 0.06 * f), radius, 0.08, "frame " + i);
-        }
-    }
-
     /** The thermal frame has an upside: a random full rotation would send the flame into the ground. */
     @Test
     void bakedFireballCannotTurnItsFlameDown() {
         assertTrue(Math.abs(FarSprites.fireballRotation()) <= Math.toRadians(10));
         assertEquals(0, FarSprites.fireballRotation(), "variety - reflection of u, not thermal tilt");
-    }
-
-    @Test
-    void flameFactorMatchesTextures() throws IOException {
-        double sum = 0;
-        for (int i = 0; i < 8; i++) sum += coverage(String.format(Locale.ROOT, "textures/fx/particle/fire_%02d.png", i));
-        assertEquals(FarSprites.FIRE, factor(sum / 8), 0.1, "bills of flame");
     }
 
     @Test

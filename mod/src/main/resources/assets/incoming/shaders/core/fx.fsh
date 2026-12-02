@@ -24,6 +24,9 @@ uniform vec4 FxGlow;
 uniform vec4 FxFireball;
 // motion vectors of the ball's frames: map size (u, v), start (v), displacement limit — share of a frame (FxAtlas.FIREBALL_FLOW / 256)
 uniform vec4 FxFireFlow;
+// Flame frames (fire particles, FxAtlas.flame): as FxFireball and FxFireFlow; a loop (the last frame blends into the first)
+uniform vec4 FxFlame;
+uniform vec4 FxFlameFlow;
 
 uniform vec4 ColorModulator;
 uniform vec2 ScreenSize;
@@ -181,21 +184,23 @@ float sixAlpha(vec2 uv, vec2 dx, vec2 dy, float m) {
 // the mix share m (k — back by m, k + 1 — forward by 1 − m), mixed in one fragment with premultiplied alpha (mixing frames
 // with motion vectors is a common flipbook technique: Unity VFX Graph, Unreal Niagara). Fire flows between frames instead of
 // showing doubled; two squares with weights would give 0.75 opacity halfway instead of 1, and a pulse of brightness
-vec4 fireFrames(vec2 uv, vec2 dx, vec2 dy, float m) {
-    vec2 tile = FxFireball.xy;
-    float columns = floor(1.0 / tile.x + 0.5), frames = FxFireball.w;
-    vec2 cell = clamp(floor((uv - vec2(0.0, FxFireball.z)) / tile), vec2(0.0), vec2(columns - 1.0, ceil(frames / columns) - 1.0));
+// Frames from sheet (frame size u, v; start v; count) with motion vectors flowSheet (map size u, v; start v; displacement limit — share
+// of a frame); loop — the last frame blends into the first (flames), otherwise it stays (the fireball's last cooling frame).
+vec4 fireFrames(vec2 uv, vec2 dx, vec2 dy, float m, vec4 sheet, vec4 flowSheet, bool loop) {
+    vec2 tile = sheet.xy;
+    float columns = floor(1.0 / tile.x + 0.5), frames = sheet.w;
+    vec2 cell = clamp(floor((uv - vec2(0.0, sheet.z)) / tile), vec2(0.0), vec2(columns - 1.0, ceil(frames / columns) - 1.0));
     float index = cell.y * columns + cell.x;
-    vec2 origin = vec2(cell.x * tile.x, FxFireball.z + cell.y * tile.y);
-    float nextIndex = min(index + 1.0, frames - 1.0);
-    vec2 next = vec2(mod(nextIndex, columns) * tile.x, FxFireball.z + floor(nextIndex / columns) * tile.y);
+    vec2 origin = vec2(cell.x * tile.x, sheet.z + cell.y * tile.y);
+    float nextIndex = loop ? mod(index + 1.0, frames) : min(index + 1.0, frames - 1.0);
+    vec2 next = vec2(mod(nextIndex, columns) * tile.x, sheet.z + floor(nextIndex / columns) * tile.y);
     vec2 local = uv - origin;
-    // motion vectors of frame k: its own 128² map (FxFireFlow: size, start, displacement limit — share of a frame)
-    float flowColumns = floor(1.0 / FxFireFlow.x + 0.5);
-    vec2 flowAt = vec2(mod(index, flowColumns) * FxFireFlow.x, FxFireFlow.z + floor(index / flowColumns) * FxFireFlow.y);
-    vec2 toFlow = FxFireFlow.xy / tile;
+    // motion vectors of frame k: its own map (flowSheet: size, start, displacement limit — share of a frame)
+    float flowColumns = floor(1.0 / flowSheet.x + 0.5);
+    vec2 flowAt = vec2(mod(index, flowColumns) * flowSheet.x, flowSheet.z + floor(index / flowColumns) * flowSheet.y);
+    vec2 toFlow = flowSheet.xy / tile;
     vec4 v = textureGrad(Sampler0, flowAt + local * toFlow, dx * toFlow, dy * toFlow);
-    vec2 flow = (v.rg / max(v.a, 1e-3) - 0.5) * 2.0 * FxFireFlow.w * tile;
+    vec2 flow = (v.rg / max(v.a, 1e-3) - 0.5) * 2.0 * flowSheet.w * tile;
     vec2 size = vec2(textureSize(Sampler0, 0)), gx = dx * size, gy = dy * size;
     vec2 edge = frameInset(sqrt(max(dot(gx, gx), dot(gy, gy)))) / size;
     vec2 uv0 = clamp(origin + local - flow * m, origin + edge, origin + tile - edge);
@@ -337,8 +342,11 @@ void main() {
         // has its own (the tint on the fire turned the dust around a ball pink at night)
         sixLit = pow(max(FxSkyTint * sky + fire, vec3(0.0)), vec3(1.0 / 2.2));
         tex = vec4(vec3(a.a), a.a);
+    } else if (nearest > 0.68) {
+        // flame frames (FxQuads.flameMix)
+        tex = fireFrames(texCoord0, dx, dy, opacity, FxFlame, FxFlameFlow, true);
     } else if (nearest > 0.55) {
-        tex = fireFrames(texCoord0, dx, dy, opacity);
+        tex = fireFrames(texCoord0, dx, dy, opacity, FxFireball, FxFireFlow, false);
     } else if (nearest < -0.5) {
         tex = textureGrad(Sampler3, texCoord0, dx, dy);
     } else {

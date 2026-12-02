@@ -471,9 +471,9 @@ public final class BlastEffects {
             fragments.tick(level, t, random);
             if (t == 0) {
                 flash(level, model);
-                Explosions.solids(level, pos, radius(), model.source.fuelKg() > 0, random);
+                Explosions.solids(level, pos, radius(), model.source.fuelKg() > 0, model.source.chargeKg(), random);
                 litter(level, model);
-                Particles.burst(level, ParticleTypes.LAVA, pos.add(0, 1, 0), 2, 1, 2, 0, 30);
+                fuelDrops(level, pos, model.source.fuelKg());
                 return true;
             }
             if (t == 1) ejecta(level, model);
@@ -483,6 +483,25 @@ public final class BlastEffects {
             return t < 240;
         }
 
+    }
+
+    /** Burning fuel drops a Shahed-136's 22.5 kg in its fireball throws (vanilla lava pops, est.); {@link #fuelDrops} scales from it. */
+    static final int DROPS_SHAHED = 30;
+    static final double FUEL_SHAHED_KG = 22.5;
+
+    /**
+     * Burning fuel drops thrown from the fuel fireball (vanilla lava pops): only where the tank held fuel, by the ball's surface
+     * (CCPS D ∝ M^⅓, surface ∝ M^⅔) from {@link #DROPS_SHAHED} (est.); a dry charge throws none.
+     */
+    static void fuelDrops(ClientLevel level, Vec3 pos, double fuelKg) {
+        int n = fuelDrops(fuelKg);
+        double spread = Math.sqrt(n / (double) DROPS_SHAHED);
+        if (n > 0) Particles.burst(level, ParticleTypes.LAVA, pos.add(0, 1, 0), 2 * spread, spread, 2 * spread, 0, n);
+    }
+
+    /** Drop count for {@code fuelKg} kg of fuel in the ball ({@link #fuelDrops}). */
+    static int fuelDrops(double fuelKg) {
+        return fuelKg <= 0 ? 0 : (int) Math.round(DROPS_SHAHED * Math.pow(fuelKg / FUEL_SHAHED_KG, 2.0 / 3));
     }
 
     /**
@@ -517,8 +536,8 @@ public final class BlastEffects {
         boolean run(ClientLevel level, int t) {
             if (t == 0) {
                 flash(level, model);
-                // warhead casing fragments as sparks
-                for (int i = 0; i < 30; i++) {
+                // product sparks of the warhead charge
+                for (int i = 0, n = Explosions.sparks(CHARGE_KG); i < n; i++) {
                     Fx.spark().vel(Explosions.dir(random, -1).scale(0.6 + random.nextDouble() * 1.2)).life(8 + random.nextInt(14)).gravity(0.03f)
                             .spawn(level, pos);
                 }
@@ -553,9 +572,9 @@ public final class BlastEffects {
             fragments.tick(level, t, random);
             if (t == 0) {
                 flash(level, model);
-                Explosions.solids(level, pos, radius(), model.source.fuelKg() > 0, random);
+                Explosions.solids(level, pos, radius(), model.source.fuelKg() > 0, model.source.chargeKg(), random);
                 litter(level, model);
-                Particles.burst(level, ParticleTypes.LAVA, pos.add(0, 1, 0), 4, 2, 4, 0, 80);
+                fuelDrops(level, pos, model.source.fuelKg());
                 return true;
             }
             if (t == 1) ejecta(level, model);

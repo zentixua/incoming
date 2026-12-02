@@ -24,7 +24,7 @@ final class Explosions {
      * do not glow (≈500–700 K, {@code warhead.FragmentModel}) or smoke — nothing to burn: they are visible through hits
      * ({@link FragmentHits}). Burning piece and spark counts follow fireball radius r (est.) (as previously by visual radius).
      */
-    static void solids(ClientLevel level, Vec3 c, float r, boolean fuel, RandomSource rnd) {
+    static void solids(ClientLevel level, Vec3 c, float r, boolean fuel, double chargeKg, RandomSource rnd) {
         float k = Fx.density(c);
         int n;
         if (fuel) {
@@ -37,7 +37,7 @@ final class Explosions {
                         .streak(1.5f).trail(tail, 0.45f, 0.85f).spawn(level, c.add(0, r * 0.3, 0));
             }
         }
-        n = Math.round(60 * r / 4 * k) + 10;
+        n = Math.round(sparks(chargeKg) * k);
         for (int i = 0; i < n; i++) {
             Vec3 d = dir(rnd, 0.0);
             Fx.spark().vel(d.scale(0.4 + rnd.nextDouble() * 1.3)).life(10 + rnd.nextInt(30)).gravity(0.04f).drag(0.96f)
@@ -46,6 +46,17 @@ final class Explosions {
     }
 
 
+    /** Product sparks of a 50 kg TNT charge (Shahed-136), the count {@link #sparks} scales from (est.). */
+    static final double SPARKS_50KG = 70;
+
+    /**
+     * Glowing product sparks thrown out of a {@code chargeKg} kg TNT burst: by the detonation products' fireball surface, ∝ W^⅔ (its radius
+     * ∝ W^⅓), from {@link #SPARKS_50KG} at 50 kg (est.): Lancet 3 kg ≈ 11, Grad 6.4 kg ≈ 18, Tomahawk 150 kg ≈ 146.
+     */
+    static int sparks(double chargeKg) {
+        return chargeKg <= 0 ? 0 : (int) Math.round(SPARKS_50KG * Math.pow(chargeKg / 50, 2.0 / 3));
+    }
+
     /**
      * Secondary crater explosion (ammunition, fuel): flame tongues and sparks; its smoke and heat belong to the blast cloud
      * (fuel burning inside it is already in the cloud model).
@@ -53,7 +64,9 @@ final class Explosions {
     static void cookoff(ClientLevel level, Vec3 p, float r, RandomSource rnd) {
         for (int i = 0; i < 8; i++) {
             Vec3 d = dir(rnd, 0.3);
-            Fx.fire().vel(d.scale(r * 0.08)).size(r * 0.25f, r * 0.6f).growFast().life(8 + rnd.nextInt(8)).drag(0.8f).spawn(level, p.add(0, r * 0.3, 0));
+            // flame tongues of the burning fuel, 0.4–1 of the burst radius tall (est.), based at the burst
+            float size = Fx.flameSize(r * (0.4 + 0.6 * rnd.nextDouble()));
+            Fx.fire().vel(d.scale(r * 0.08)).size(size, size).growFast().life(8 + rnd.nextInt(8)).drag(0.8f).spawn(level, Fx.flameCentre(p, size));
         }
         for (int i = 0; i < 25; i++) {
             Fx.spark().vel(dir(rnd, 0.2).scale(0.3 + rnd.nextDouble())).life(10 + rnd.nextInt(20)).gravity(0.04f).spawn(level, p.add(0, 0.5, 0));
