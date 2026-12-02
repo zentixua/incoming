@@ -347,6 +347,6 @@ paths:
   client's `Ejecta`); an intact cohesive face gives chips, large clods settle only on loose ground. The weapon's surviving parts
   (`WreckPart.survivors`) fly by their share of the charge's energy; a shot-down projectile (`wreck`) falls as all its model
   parts. No campfire, fire, ember or concrete-airframe block is ever thrown (`blast_surface_debris_caps`). A model part (entity type `incoming:wreck`; block debris stays `noSave`) lies where it landed under `debris_stay`, saved only while
-  `lying` (`shouldBeSaved`, `wreck_save`), a player's hit removes it; otherwise it is gone; a fuel-soaked part burns for its fuel at a pool's rate over its
+  `lying` (`shouldBeSaved`, `wreck_save`), only a player's own hand removes it (blasts never, whoever launched; claim asked as that player: `wreck_remove`); otherwise it is gone; a fuel-soaked part burns for its fuel at a pool's rate over its
   face and lights only fuel beside it. Debris falls under real gravity with quadratic drag by size and mass. Do not turn the
   whole debris stream into `chip()`.

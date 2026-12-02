@@ -76,8 +76,8 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   Shahed about one, a cruise missile about two. The parts that survive a weapon's own blast fly out whole, as far as
   their share of its energy throws them: the Shahed's engine and propeller, the Lancet's wings and propeller. A hit on a
   craft throws the craft's own blocks. Debris falls under real gravity and air drag; a light wing flutters down, an engine
-  flies far. Nothing becomes a campfire or a block of embers. A wreck lying in the world is saved with it; strike it to
-  clear it away. Near each new blast at most 128 wrecks are kept, the oldest go first.
+  flies far. Nothing becomes a campfire or a block of embers. A wreck lying in the world is saved with it; hit it by hand
+  to clear it away (not inside a claim that protects against you; blasts never clear it). Near each new blast at most 128 wrecks are kept, the oldest go first.
   Small surface chips disperse; ground/charred fallout does not plant metre-sized blocks on intact cohesive paving.
   This approximates a fractured surface; the remaining block keeps its collision shape. A shallow crater cannot open a metre-thick slab.
 - **A slab over a void** (a bridge deck, a roof over a room, the ceiling of a cave) is breached when the charge

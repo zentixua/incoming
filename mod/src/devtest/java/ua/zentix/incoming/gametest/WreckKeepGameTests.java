@@ -48,6 +48,43 @@ public final class WreckKeepGameTests {
     }
 
     /**
+     * One law for removal: a blast never clears a kept part, whether its owner is online or not; a player's hand does, except inside a
+     * claim that refuses that player (review #855 round 2).
+     */
+    @GameTest(template = "range", timeoutTicks = 100, batch = "wreck_remove", skyAccess = true)
+    public static void onlyAPlayersHandClearsAWreckOutsideClaims(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos floor = h.absolutePos(new BlockPos(8, 15, 16));
+        // 32 blocks east: always another chunk, the claimed one
+        BlockPos floor2 = h.absolutePos(new BlockPos(40, 15, 16));
+        level.setBlock(floor, Blocks.DIRT.defaultBlockState(), 2);
+        level.setBlock(floor2, Blocks.DIRT.defaultBlockState(), 2);
+        DebrisEntity open = DebrisEntity.wreck(level, floor.above(2).getCenter(), WreckPart.DRONE_PROP, 0, new Vec3(0, -0.2, 0)).under(StrikeRules.ALL, null);
+        DebrisEntity claimed = DebrisEntity.wreck(level, floor2.above(2).getCenter(), WreckPart.DRONE_PROP, 0, new Vec3(0, -0.2, 0)).under(StrikeRules.ALL, null);
+        level.addFreshEntity(open);
+        level.addFreshEntity(claimed);
+        StrikeGameTests.afterTest(h, () -> {
+            open.discard();
+            claimed.discard();
+        });
+        var player = new net.neoforged.neoforge.common.util.FakePlayer(level, new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "wrecker"));
+        h.succeedWhen(() -> {
+            h.assertTrue(open.lying() && claimed.lying(), "wrecks still falling");
+            // a strike blast naming an online owner as attacker, and the same blast with no attacker
+            h.assertFalse(open.hurt(level.damageSources().explosion(null, player), 100), "a blast credited to an online player cleared the wreck");
+            h.assertFalse(open.hurt(level.damageSources().explosion(null, null), 100), "a blast cleared the wreck");
+            h.assertFalse(open.isRemoved(), "the wreck is gone after blasts");
+            var claims = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+            claims.add(net.minecraft.world.level.ChunkPos.asLong(claimed.blockPosition().getX() >> 4, claimed.blockPosition().getZ() >> 4));
+            ClaimGameTests.Handler.install(h, claims);
+            h.assertFalse(claimed.hurt(level.damageSources().playerAttack(player), 1), "a player cleared a wreck in a claim that refuses them");
+            h.assertFalse(claimed.isRemoved(), "the claimed wreck is gone");
+            h.assertTrue(open.hurt(level.damageSources().playerAttack(player), 1), "a player's hand did not clear the wreck");
+            h.assertTrue(open.isRemoved(), "the wreck stays after a player's hit");
+        });
+    }
+
+    /**
      * The area cap must not let kept wrecks silence later blasts: with 64 kept parts lying within ~8 m, a Tomahawk hitting the same spot
      * still throws its clods and a Shahed shot down low over it still falls as its two parts.
      */

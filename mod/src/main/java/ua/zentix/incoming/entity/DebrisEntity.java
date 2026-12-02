@@ -323,7 +323,11 @@ public class DebrisEntity extends Entity {
 
     @Override
     public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
-        if (part() == null || level().isClientSide || isRemoved() || !(source.getEntity() instanceof net.minecraft.world.entity.player.Player)) return false;
+        if (part() == null || !lying || !(level() instanceof ServerLevel level) || isRemoved()) return false;
+        // one law for everyone: only a player's own hand clears a kept part; blasts, fire and projectiles never do, whoever launched them
+        if (!(source.getDirectEntity() instanceof net.minecraft.world.entity.player.Player player) || source.getEntity() != player) return false;
+        // claim protection where it lies, attributed to that player (claim mods answer Detonate, as for every Incoming write)
+        if (!Claims.allows(level, new ClaimQuery(level, player, source, position()), blockPosition())) return false;
         discard();
         return true;
     }
