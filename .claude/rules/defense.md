@@ -43,7 +43,7 @@ paths:
   (`MOTION_BLOCKING_NO_LEAVES`, unready chunks do not occlude); hostile means not `Sides.friendly` by owner UUID
   (one side key per player, `strike.md`);
   ownerless projectiles are hostile to everyone; engage if hostile, `Signature.intercept`, unridden, within
-  `InterceptorSpec.engageRange`), `FireControl` (nearest target not pursued by anyone's missile: one missile per target
+  `InterceptorSpec.engageRange` where the target will be at the missile's ignition, `Radar.atIgnition`), `FireControl` (nearest target not pursued by anyone's missile: one missile per target
   across the world, a miss releases it), `AirAlert` (alerts the side to a new hostile target: direction and distance
   line to all friendlies in the world, signal at most once per 5 s; a target unseen by the side's radars for 10 s is
   forgotten), `Interceptor` (flight is an object without a world: leaves the rail toward the target at the spec's angle
@@ -97,14 +97,17 @@ paths:
   chunks; block ray stops at the first unready chunk (`Terrain.readyUntil`); beyond it, only ready-chunk heightmaps
   count as ground: sea level is a guess, and targets can be below it (GameTest `loadsNoChunks`).
 - Turn limit is lateral acceleration, not a single angular speed: `InterceptorSpec.lateralG` 40 g (open sources give
-  “over 20 g” for the 9M96 at altitudes up to 35 km), ω = a / v. After rail exit this is ~18°/tick, an arc from vertical
-  to horizontal in ~0.3 s (`InterceptorFlightTest.pitchOverIsAnArc`), at full speed 4°/tick. It cannot be lower: a missile
+  “over 20 g” for the 9M96 at altitudes up to 35 km), ω = a / v. At ignition (0.8 blocks/tick, top of the cold ejection) this is ~70°/tick, an arc from vertical
+  to horizontal in ~0.1 s (`InterceptorFlightTest.pitchOverIsAnArc`), at full speed 4°/tick. It cannot be lower: a missile
   leaving the rail toward a Shahed passing directly over the SAM would turn behind it and follow the diving target
   into the ground (`catchesTargetPassingOverhead`, `catchesDivingTargetOverhead`; at 30 g it misses if the Shahed is
   18 blocks short of the SAM at launch or already overhead, as with the second missile in GameTest
   `shootsDownHostileDrones`); a single angular speed has the same problem.
+- Cold ejection: gas throws the missile up at `InterceptorSpec.ejectSpeed` so it coasts to `EJECT_HEIGHT` (30 m) at
+  `launchSpeed`, unpowered (phase READY, synced through the age: `ejectTicks`, ~27). Every motor clock (rail, boost,
+  fuel, fuze arming, plume, sound, ignition flash) counts `litAge`, from ignition; READY draws no flame and is silent.
 - The motor follows the flight scale like speed does (`boostAccel(x)`, `boostTicks(x)`). Real top speed reached in
-  the game's 1.5 s would be ~70 g axial: the missile leaves the canister at 9 blocks/tick and keeps accelerating through
+  the game's 1.5 s would be ~70 g axial: the missile lights at 9 blocks/tick and keeps accelerating through
   its pitch-over while its turn rate falls (ω = a/v), so it climbs ~800 blocks before it can level off, above any
   cruise missile (40 m at REAL). At real speeds pure pursuit passes crossing targets 10–40 blocks away; lead to the
   intercept point hits them. `InterceptShareTest` runs at flight scale 0, 0.5 and 1; `SamCruiseGameTests` checks the world case.

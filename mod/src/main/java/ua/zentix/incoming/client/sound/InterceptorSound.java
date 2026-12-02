@@ -45,8 +45,9 @@ public final class InterceptorSound {
         return new Noise.Rocket(m.thrust(), m.exhaust(), Spectra.BOOSTER_ENGINE);
     }
 
-    /** Engine sound power at emission, dB: boost engine during acceleration, sustain afterward. */
+    /** Engine sound power at emission, dB: boost engine during acceleration, sustain afterward; silent before ignition (cold ejection). */
     static double power(Emission e) {
+        if (FlightPhase.byId(e.phase()) == FlightPhase.READY) return Noise.SILENT;
         Noise.Rocket motor = FlightPhase.byId(e.phase()).boosterLit() ? BOOST : SUSTAIN;
         return motor.power(FlightPhase.BOOST, e.phaseAge());
     }

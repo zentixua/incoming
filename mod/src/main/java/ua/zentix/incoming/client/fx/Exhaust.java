@@ -27,6 +27,7 @@ import ua.zentix.incoming.client.fx.smoke.Puffs;
 import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
 import ua.zentix.incoming.defense.InterceptorSpec;
 import ua.zentix.incoming.entity.BomberEntity;
+import ua.zentix.incoming.guidance.Ballistics;
 import ua.zentix.incoming.entity.BunkerBusterEntity;
 import ua.zentix.incoming.entity.CruiseMissileEntity;
 import ua.zentix.incoming.entity.DebrisEntity;
@@ -266,16 +267,43 @@ public final class Exhaust {
 
     // ---------------------------------------------------------------- anti-aircraft missile
 
+    /** Interceptors whose motor start burst was shown (once each, on the first client tick of the ignition window). */
+    private static final Map<InterceptorEntity, Boolean> IGNITED = new WeakHashMap<>();
+    /** Interceptors whose canister puff was shown (once each, seen at the launch). */
+    private static final Map<InterceptorEntity, Boolean> EJECTED = new WeakHashMap<>();
+
     /**
-     * Anti-aircraft missile: the motor's start burst at the canister ({@link #burst}); its flame in flight is the physical plume alone
-     * ({@code InterceptorRenderer}). Smoke follows the law, as for projectiles: launch cloud while the jet strikes the ground, and ribbon trail
-     * ({@code FarFlightView} along the missile path, {@code ClientWeaponSpec.INTERCEPTOR}).
+     * Anti-aircraft missile: the gas generator's puff at the canister mouth ({@link #canisterPuff}); unpowered it rises ~30 m and the
+     * motor lights there ({@code InterceptorSpec.ejectTicks}) with its start burst ({@link #burst}); its flame in flight is the physical
+     * plume alone ({@code InterceptorRenderer}). Smoke follows the law, as for projectiles: launch cloud while the jet strikes the ground,
+     * and ribbon trail ({@code FarFlightView} along the missile path, {@code ClientWeaponSpec.INTERCEPTOR}).
      */
     public static void interceptor(InterceptorEntity e) {
-        if (!(e.level() instanceof ClientLevel level) || e.age() > 2 || e.tickCount > 1) return;
+        if (!(e.level() instanceof ClientLevel level)) return;
+        int age = e.age(), lit = InterceptorSpec.SAM.litAge(age);
         Vec3 back = Local.offset(e.getYRot(), e.getXRot(), 0, 0, -1);
+        if (age <= 2 && EJECTED.putIfAbsent(e, Boolean.TRUE) == null) canisterPuff(level, e, back, age);
+        if (lit < 0 || lit >= BURST_TICKS || IGNITED.putIfAbsent(e, Boolean.TRUE) != null) return;
         Vec3 nozzle = e.position().add(back.scale(InterceptorSpec.SAM.noseLength()));
         burst(level, FlameModel.at(ClientWeaponSpec.SAM_BOOST, e.getY() - Terrain.sea(level)), nozzle, back, 1);
+    }
+
+    /**
+     * presentation: the cold launch's gas puff, the gas generator's products blown out of the canister mouth behind the missile and
+     * spreading over the launcher (white-grey, a few metres, ~2 s; est. from launch footage: the products are cool gas with no flame).
+     * The mouth is where the missile was {@code age} ticks ago on its ejection path.
+     */
+    private static void canisterPuff(ClientLevel level, InterceptorEntity e, Vec3 back, int age) {
+        InterceptorSpec spec = InterceptorSpec.SAM;
+        double risen = spec.ejectSpeed() * age - 0.5 * Ballistics.GRAVITY * age * age;
+        Vec3 mouth = e.position().add(back.scale(risen + spec.noseLength()));
+        RandomSource r = level.random;
+        for (int i = 0; i < 8; i++) {
+            double a = r.nextDouble() * Mth.TWO_PI, out = 0.15 + r.nextDouble() * 0.2;
+            Vec3 v = new Vec3(Math.cos(a) * out, 0.05 + r.nextDouble() * 0.25, Math.sin(a) * out);
+            Fx.smoke().vel(v).size(0.6f, 2.4f + r.nextFloat()).life(30 + r.nextInt(14)).color(0xD9DCDF, 0xF2F3F4).alpha(0.55f).fadeIn(1)
+                    .fadeFrom(0.3f).drag(0.82f).spawn(level, mouth);
+        }
     }
 
     /** Ticks of a motor's start burst ({@link #burst}): the ignition transient, igniter and chamber pressure overshoot (est.: 0.15 s). */

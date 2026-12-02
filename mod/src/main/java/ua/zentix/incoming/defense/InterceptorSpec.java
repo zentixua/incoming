@@ -19,8 +19,8 @@ import ua.zentix.incoming.util.Air;
  * seen closer, per their spec ({@code WeaponSpec.Signature.visibility}); a hill or building between radar and
  * target hides it ({@link Radar})
  * @param engageRange engagement range, blocks (game value): the SAM launches at targets within it
- * @param railTicks first ticks after launch rail exit when the nose holds the rail angle without turning toward
- * the target
+ * @param railTicks first ticks after ignition when the nose holds the rail angle without turning toward the target
+ * (0 for a cold ejection: out of the canister before ignition)
  * @param elevation rail angle above the horizon, degrees: the missile leaves upward toward the target (90 is
  * vertical)
  * @param launchSpeed launch rail exit speed, blocks/tick
@@ -134,24 +134,24 @@ public record InterceptorSpec(double radarRange, double engageRange, int railTic
 
     /**
      * 9M96 SAM missile ({@link #M96}). Game model, not physical (slower than the real one so flight is visible):
-     * vertical canister launch as on the S-350 and S-400's 9M96, its motor lit in the canister (not physical: the 9M96 is cold-ejected
-     * to ~30 m and lights there, {@link #M96}; the game keeps the launch a game launch at every flight scale: an unpowered rise of
-     * ~1.4 s would change engagement timing, the shared flight laws and the canister's launch cloud), up to 14 blocks/tick (280 m/s) in one and a half
+     * vertical canister launch as on the S-350 and S-400's 9M96: cold ejection by gas to {@value #EJECT_HEIGHT} m, the motor lit there
+     * ({@link #ejectTicks}), then up to 14 blocks/tick (280 m/s) in one and a half
      * seconds of acceleration at game flight scale (real scale: the 9M96's 1000 m/s and 11 s burn) (~12.5 in vertical climb, the rest gained in sustain mode), 15 s flight, ~4 km;
      * speed follows the same powered-flight law as projectiles ({@link #speed}: vertical climb reduces
      * acceleration through altitude/speed exchange). Lateral acceleration 40 g is not physical: open sources give
      * “over 20 g” for 9M96 at altitudes up to 30–35 km (FAS, “S-400 SA-20 Triumf”,
      * https://nuke.fas.org/guide/russia/airdef/s-400.htm); denser air near the ground allows sharper maneuvers.
      * This number is a game limit: at 30 g the missile cannot catch a Shahed already above the SAM at launch and
-     * diving at a target behind it ({@code InterceptorFlightTest.catchesDivingTargetOverhead}). After launch rail
-     * exit (~2.7 blocks/tick), turn is ~20°/tick, arcing from vertical toward a target on the horizon in ~0.25 s;
+     * diving at a target behind it ({@code InterceptorFlightTest.catchesDivingTargetOverhead}). The cold ejection replaces the rail
+     * (rail ticks 0): the missile turns from its ignition at the top of the ejection, as the 9M96 tips over by gas-dynamic control
+     * while slow (0.8 blocks/tick, ~70°/tick), toward a target on the horizon in ~0.1 s;
      * at full speed, 4°/tick (radius ~200 blocks). Fuze radius is 6 blocks (game value): it passes a Shahed at 2
      * blocks/tick within one tick with margin. Radar range is 3000 blocks, engagement range 1500 (game values,
      * not physical: a real system reaches tens and hundreds of kilometers, beyond game visibility; former world
      * settings {@code radar_range} and {@code engage_range} used these defaults): a Shahed takes over 30 s to
      * reach the SAM from the engagement boundary, an oncoming missile takes 5–6 s.
      */
-    public static final InterceptorSpec SAM = new InterceptorSpec(3000, 1500, 5, 90, 0.8, 30, 0.45, 14, 40, 300, 6, 2.0, M96);
+    public static final InterceptorSpec SAM = new InterceptorSpec(3000, 1500, 0, 90, 0.8, 30, 0.45, 14, 40, 300, 6, 2.0, M96);
 
     /**
      * Speed after flight tick {@code age} under the powered-flight law ({@link WeaponSpec.Handling#speed}: engine
@@ -164,6 +164,28 @@ public record InterceptorSpec(double radarRange, double engageRange, int railTic
         double boost = boostAccel();
         double accel = age <= boostTicks() ? boost : boost * passport.sustain().thrust() / passport.boost().thrust();
         return WeaponSpec.Handling.speed(speed, maxSpeed(), climbSine, accel, 1);
+    }
+
+    /** Cold ejection height, m (9M96 spec text above: "ejects it by gas to ~30 m, then ignition"). */
+    public static final double EJECT_HEIGHT = 30;
+
+    /**
+     * Ejection speed out of the canister, blocks/tick: unpowered, it rises {@value #EJECT_HEIGHT} m under gravity and lights moving at the
+     * launch rail exit speed ({@link #launchSpeed}), so the powered flight goes on from there as before: v₀ = √(v₁² + 2gh) (est.: the gas
+     * generator's impulse is unpublished; 29 m/s for 16 m/s at 30 m).
+     */
+    public double ejectSpeed() {
+        return Math.sqrt(launchSpeed * launchSpeed + 2 * Ballistics.GRAVITY * EJECT_HEIGHT);
+    }
+
+    /** Ticks from ejection to ignition: (v₀ − v₁)/g, about 27 (1.3 s). */
+    public int ejectTicks() {
+        return (int) Math.round((ejectSpeed() - launchSpeed) / Ballistics.GRAVITY);
+    }
+
+    /** Ticks since ignition at flight age {@code age} (negative while still rising unpowered after the cold ejection). */
+    public int litAge(int age) {
+        return age - ejectTicks();
     }
 
     /**

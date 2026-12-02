@@ -3152,6 +3152,49 @@ public final class StrikeGameTests {
     }
 
     /**
+     * A player who stays at the target watches the B-2 depart: it flies on in the world and then off-world past its egress, and is never
+     * removed while that player could still see it (horizontally within {@code far_range}) or hear it.
+     */
+    @GameTest(template = "runway", timeoutTicks = 1400, batch = "bomber_stays", skyAccess = true)
+    public static void bomberIsNeverRemovedInSightOfAPlayerWhoStays(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        var watcher = new net.neoforged.neoforge.common.util.FakePlayer(level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "stayer"));
+        Vec3 at = top(h, RUNWAY_TARGET);
+        watcher.setPos(at.x, at.y, at.z);
+        level.players().add(watcher);
+        afterTest(h, () -> level.players().remove(watcher));
+        BomberEntity bomber = ModEntities.BOMBER.get().create(level);
+        bomber.launch(top(h, new BlockPos(16, 3, 20)), top(h, RUNWAY_TARGET), null, UUID.randomUUID());
+        bomber.setRoute(null);
+        level.addFreshEntity(bomber);
+        UUID id = bomber.getUUID();
+        StrikeProjectile[] last = {bomber};
+        int[] offWorld = {0};
+        String[] fault = {null};
+        var weather = ua.zentix.incoming.util.Air.weather(level);
+        h.onEachTick(() -> {
+            if (fault[0] != null) return;
+            StrikeProjectile seen = level.getEntity(id) instanceof StrikeProjectile p ? p
+                    : ua.zentix.incoming.strike.FarFlights.flights(level).stream().filter(p -> p.getUUID().equals(id)).findFirst().orElse(null);
+            if (seen != null) {
+                last[0] = seen;
+                if (seen.isVirtual()) offWorld[0]++;
+                return;
+            }
+            double far = ua.zentix.incoming.strike.FarFlights.range();
+            boolean inSight = watcher.position().subtract(last[0].position()).horizontalDistanceSqr() <= far * far;
+            if (inSight || ua.zentix.incoming.strike.Hearing.audible(last[0], watcher.position(), weather))
+                fault[0] = String.format(java.util.Locale.ROOT, "the B-2 was removed %.0f blocks from a player who stays (far_range %.0f)",
+                        Math.sqrt(watcher.position().subtract(last[0].position()).horizontalDistanceSqr()), far);
+        });
+        // the departure is watched off-world for 200 ticks (2,400 blocks at 12 blocks/tick) without a removal
+        h.succeedWhen(() -> {
+            h.assertTrue(fault[0] == null, String.valueOf(fault[0]));
+            h.assertTrue(offWorld[0] >= 200, "the departing B-2 is not yet watched off-world for 200 ticks");
+        });
+    }
+
+    /**
      * Without a retarget: a tower 40 blocks above the target that was not in the surface estimate at launch
      * (roof, chunk not ready).
      */
