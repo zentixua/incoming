@@ -19,12 +19,12 @@ int heroListEntry(sampler2D table, int e) {
     return int(dot(v, vec4(equal(ivec4(e % 4), ivec4(0, 1, 2, 3)))) + 0.5) - 1;
 }
 
-// the volumes' boxes on this pixel's ray (tile of ndc, the first HERO_LIST_SCAN entries, n rows): summed length in front of
-// distance end and in all up to the world at distance world (x, y); the composite splits the volumes' matter at a
-// see-through surface by it (their densities are not in its noiseless field)
+// the volumes' boxes on this pixel's ray (tile of ndc, the first HERO_LIST_SCAN entries, n rows): their summed length in front
+// of distances endA and endB and in all, up to the world at distance world (x, y, z); the composite splits the volumes' matter
+// at a surface by it (their densities are not in its noiseless field). One loop for both of a pixel's surfaces
 const int HERO_LIST_SCAN = 64;
-vec2 heroBoxesTo(sampler2D table, vec3 dir, vec2 ndc, float end, float world, int n) {
-    vec2 sum = vec2(0.0);
+vec4 heroBoxesTo(sampler2D table, vec3 dir, vec2 ndc, float endA, float endB, float world, int n) {
+    vec4 sum = vec4(0.0);
     if (n <= 0) return sum;
     ivec2 tile = clamp(ivec2(floor((ndc * 0.5 + 0.5) * vec2(HERO_TILES_X, HERO_TILES_Y))), ivec2(0), ivec2(HERO_TILES_X - 1, HERO_TILES_Y - 1));
     int tileAt = tile.y * HERO_TILES_X + tile.x;
@@ -38,7 +38,7 @@ vec2 heroBoxesTo(sampler2D table, vec3 dir, vec2 ndc, float end, float world, in
         vec2 sp = pallBox(dir, lo, hi);
         float a = sp.x, b = min(sp.y, world);
         if (b <= a) continue;
-        sum += vec2(max(min(b, end) - a, 0.0), b - a);
+        sum += vec4(max(min(b, endA) - a, 0.0), max(min(b, endB) - a, 0.0), b - a, 0.0);
     }
     return sum;
 }

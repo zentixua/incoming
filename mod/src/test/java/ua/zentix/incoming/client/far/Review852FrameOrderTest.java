@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -14,9 +15,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <li>4: the volume slots are chosen before any source emits (SmokeFrame.build → FarBlasts.heroSlots, before
  * FarRenderer.collect): chosen after the emission, a fresh strike's first frame went to the matter rows whole while its volume
  * drew it too, a full-soot capsule over every fireball.</li>
- * <li>2: the pall composite splits the conventional volumes at a surface by their boxes in front of it (heroBoxesTo), never all
- * of the rays' matter in front whenever a volume is in the frame (smoke beyond a pane laid over the glass; a mushroom inside
- * the nuclear dust wave in front of the dust).</li>
+ * <li>2: the pall composite splits the rays at a surface by each matter's own share (frontOpacity, frontLight: the field's
+ * from its noiseless depth, the volumes' from their boxes, heroBoxesTo), never one share on the whole ray (smoke beyond a pane
+ * laid over the glass; a mushroom inside the nuclear dust wave in front of the dust, Review852Round2CompositeTest).</li>
  * </ul>
  */
 class Review852FrameOrderTest {
@@ -42,7 +43,13 @@ class Review852FrameOrderTest {
         int a = comp.indexOf("vec4 mediumTo("), b = comp.indexOf("\n}\n", a);
         String body = comp.substring(a, b);
         assertFalse(body.matches("(?s).*beyond\\s*=\\s*rays\\s*;.*"), "no unconditional 'beyond = rays'");
-        assertTrue(body.contains("heroBoxesTo("), "the volumes' share by their boxes in front of the surface");
-        assertTrue(body.contains("mediumDepth("), "the noiseless field's share stays");
+        assertTrue(body.contains("frontOpacity(") && body.contains("frontLight("), "each matter's own share (frontOpacity, frontLight)");
+        int t = comp.indexOf("void surfaceTerms("), te = comp.indexOf("\n}\n", t);
+        String terms = comp.substring(t, te);
+        assertTrue(terms.contains("heroBoxesTo(") && terms.contains("mediumDepthBins("), "the volumes' boxes and the field's depth, once a pixel");
+        // one copy each: the field's whole-ray pass and the boxes' loop (each inlined copy costs AMD's compiler hundreds of MB)
+        assertEquals(1, comp.split("mediumDepthBins\\(", -1).length - 2, "mediumDepthBins called once");
+        assertEquals(1, comp.split("heroBoxesTo\\(", -1).length - 1, "heroBoxesTo called once");
+        assertEquals(1, comp.split("surfaceTerms\\(", -1).length - 2, "surfaceTerms called once");
     }
 }

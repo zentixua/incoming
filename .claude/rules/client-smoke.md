@@ -111,10 +111,14 @@ paths:
   dust at its law (GroundDust settles it by size bins: at the skirt's share it drew 5 % of the law and differed from its puffs).
   The composite lays the rays' matter in front of a see-through surface (pane, water) when the frame has heroes
   (`PallHeroes` in `fx_pall_composite` `mediumTo`): heroes are marched from the eye, not from the near volume's end, so
-  the near-volume split laid a street's smoke behind every pane, tinted, in near-volume cells. Their share in front of a
-  surface (pane, water, the nuclear dust wave's entry) is the length of their boxes on the pixel's ray in front of it
-  (`heroBoxesTo`, `hero_list.glsl`), combined with the noiseless field's share: all of it in front laid smoke beyond a pane
-  over the glass and a mushroom inside the dust wave in front of the dust (`Review852FrameOrderTest`). Light from below a hero is
+  the near-volume split laid a street's smoke behind every pane, tinted, in near-volume cells. The rays hold the
+  volumes and the field (pall, mushrooms) composited together, so a split at a surface (pane, water, the nuclear dust wave's
+  entry) gives each matter its own share (`frontOpacity`, `frontLight`): the field's transmittance on the ray from its
+  noiseless depth, the volumes' the rest of the ray's; the field's share by its depth in front, the volumes' by the length of
+  their boxes in front (`heroBoxesTo`, `hero_list.glsl`). One share on the whole ray laid a mushroom behind the dust wave's
+  entry in front of it whenever a volume's box was in front (opacity 0.86 for the volume's 0.3, `Review852Round2CompositeTest`).
+  Both surfaces' terms come from one pass a pixel (`surfaceTerms`: `mediumDepthBins` bins the field's samples in front of each
+  surface and in all; each inlined copy of a whole-ray field pass cost AMD's compiler ~540 MB, `Review852FrameOrderTest`). Light from below a hero is
   the sunlit ground shaded along the sun's ray from that ground, never the column through the point (a flat black
   underside over a street camera). A high cap shades the sun and its share of the sky dome on points below it
   (`heroCapAbove`; the light samples reach only 1.2-1.4 cap radii: ground dust under a 200 m cap glowed white).
