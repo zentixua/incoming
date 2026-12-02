@@ -151,7 +151,8 @@ public final class PallPass {
          * Density samples a pixel of the conventional volumes takes in all, per ray step of the rung ({@code hero.glsl}
          * {@code PallHeroBudget}); past them every crossing takes a bounded cost: a lower setting is cheaper on every rung, the
          * floor included. MEDIUM and HIGH keep the whole-life volumes' own four (at 2 a raid's street drew the crowd's two samples
-         * where the four drew its clouds: speckle and a denser haze in exported frames, which follow the setting's rung).
+         * where the four drew its clouds: speckle and a denser haze in exported frames, which follow the setting's rung); the rungs
+         * below LOW take half ({@link #draw}).
          */
         final double heroSamples;
 
@@ -1223,7 +1224,10 @@ public final class PallPass {
             m.safeGetUniform("PallFroxel").set(tile, VOLUME_NEAR, VOLUME_FAR, 0f);
             m.safeGetUniform("PallRayDiag").set((float) DustWallDiag.rays);
             m.safeGetUniform("PallHeroes").set((float) f.heroCount);
-            m.safeGetUniform("PallHeroBudget").set((float) Math.max(1, Math.round(f.quality.heroSamples * (DustWallDiag.raySteps > 0 ? DustWallDiag.raySteps : step.steps))));
+            // below LOW (the rungs a raid takes when the budget does not hold) half of them: four a step there cost a
+            // 100-strike raid 25.8 / 40.2 / 51.2 ms of GPU against 17.7 / 16.3 / 26.8 at two (scene bench)
+            double perStep = f.quality.heroSamples * (DETAIL.level > Quality.LOW.step() ? 0.5 : 1);
+            m.safeGetUniform("PallHeroBudget").set((float) Math.max(1, Math.round(perStep * (DustWallDiag.raySteps > 0 ? DustWallDiag.raySteps : step.steps))));
             m.safeGetUniform("HeroSky").set(f.heroSky.x, f.heroSky.y, f.heroSky.z);
             m.safeGetUniform("HeroLightReady").set(heroCache ? 1f : 0f);
             // the rays end behind the dust's DUST_SEEN_T depth too (fx_pall.glsl), on the dust wave's ray end only
