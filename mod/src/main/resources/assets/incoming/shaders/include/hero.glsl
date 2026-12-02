@@ -545,12 +545,18 @@ void heroChord(vec3 dir, float lo, float hi) {
         float nd = (dir.y - gPlumeSlope * dot(dir.xz, w)) * cosA;
         float A = cd * cd / (sy * sy) + nd * nd / (sz * sz), B = n0 * nd / (sz * sz), C = n0 * n0 / (sz * sz);
         float resid = max(C - B * B / A, 0.0), peak = k.z / (6.2831853 * sy * sz);
-        // its support: where the ray is within three σ of the axis (plumeGap)
-        if (resid >= 9.0) return;
-        float span = sqrt((9.0 - resid) / A);
-        vec2 bound = vec2(max(lo, ts - B / A - span), min(hi, ts - B / A + span));
+        // its support: where the ray is within three σ of the axis (plumeGap), by the plume's widest σ (its last knot: the
+        // section grows downwind, and the crossing's own σ cut a ray that met the plume at a wider place)
+        vec4 last = heroT(plumeKnot(8));
+        float sm = max(max(last.y, last.z), max(sy, sz));
+        float Am = (cd * cd + nd * nd) / (sm * sm), Bm = n0 * nd / (sm * sm), Rm = max(n0 * n0 / (sm * sm) - Bm * Bm / Am, 0.0);
+        if (Rm >= 9.0) return;
+        float span = sqrt((9.0 - Rm) / Am);
+        vec2 bound = vec2(max(lo, ts - Bm / Am - span), min(hi, ts - Bm / Am + span));
         if (bound.y <= bound.x) return;
-        float tau = peak * sqrt(6.2831853 / A) * exp(-min(0.5 * resid, 30.0)), tm = clamp(ts - B / A, bound.x, bound.y);
+        // ∫ exp(−(A·(t − tc)² + resid) / 2) over the ray's span [lo, hi] (the world behind it cuts it)
+        float tc = ts - B / A, k2 = sqrt(0.5 * A), tm = clamp(tc, bound.x, bound.y);
+        float tau = peak * exp(-min(0.5 * resid, 30.0)) * 0.88622693 / k2 * (heroErf(k2 * (hi - tc)) - heroErf(k2 * (lo - tc)));
         heroChordPart(bound, tau, tau * tm, 0.0, peak * exp(-min(0.5 * resid, 30.0)));
         return;
     }
@@ -608,8 +614,9 @@ void heroChord(vec3 dir, float lo, float hi) {
     if (heroT(4).w > 0.0) {
         float de, ae, len;
         vec2 slab;
-        vec3 qr = heroTubeQuadric(dir, heroT(3).xyz, heroT(4).xyz - heroT(3).xyz, slab, 0.0, lo, hi, de, ae, len);
+        // (heroStemAt rounds the segment's ends: the slab reaches the larger radius past both)
         float rm = max(heroT(3).w, heroT(12).x);
+        vec3 qr = heroTubeQuadric(dir, heroT(3).xyz, heroT(4).xyz - heroT(3).xyz, slab, rm, lo, hi, de, ae, len);
         vec2 bound = heroInside(vec3(qr.x / (rm * rm), qr.y, qr.z / (rm * rm)), slab.x, slab.y);
         if (bound.y > bound.x) {
             // the taper at the axis' share nearest the ray, its profile (1 − r²/R²) and peak there
@@ -936,7 +943,7 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
         // the parts' span on the ray (a ray through the box beside them takes nothing)
         heroChord(dir, sp.x, sp.y);
         if (gChOut <= gChIn) continue;
-        sp = vec2(gChIn, gChOut);
+        if ((gHeroDiag & 2048) == 0) sp = vec2(gChIn, gChOut);
         // a matter row lights from its smooth envelope (its capsules are metres to tens across: billow self-shadow there
         // cost five capsules a sample for a shade under a few pixels)
         gHeroFine = !gMatter && max(heroT(0).w, heroT(13).w) > HERO_FINE_PX * max(sp.x, 1.0) * gPixel;
