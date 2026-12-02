@@ -8,6 +8,9 @@ import ua.zentix.incoming.Incoming;
  * scenario's {@code dw:} steps and the dev client's {@code dw} line (DevHands) set the same switches.
  */
 final class DustWallSteps {
+    /** Measurement: the next frame is written to fx/out/a1cost/<snap>.png (Sandbox.onFrame), then cleared. */
+    static volatile String snap;
+
     private DustWallSteps() {}
 
     private static int logEvery, logTick;
@@ -39,6 +42,9 @@ final class DustWallSteps {
             case "split" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.split = !v.equals("0");
             case "halfwall" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.halfWall = !v.equals("0");
             case "rays" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.rays = Integer.parseInt(v);
+            case "snap" -> snap = v;
+            case "herostats" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.heroStats = v.equals("1");
+            case "heroray" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.heroRay = !v.equals("0");
             case "herocache" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.heroCache = !v.equals("0");
             case "dustseen" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.dustSeen = !v.equals("0");
             case "raysteps" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.raySteps = Integer.parseInt(v);

@@ -13,6 +13,8 @@ uniform float PallDustSeen;
 #define PALL_HERO
 #define PALL_HERO_ONLY
 uniform float PallHeroes;
+// density samples a pixel of the conventional volumes takes in all (PallPass.Quality.heroSamples × the rung's ray steps)
+uniform float PallHeroBudget;
 // sky light on hero volumes, linear (PallPass.Frame.heroSky: the puffs' open-sky law)
 uniform vec3 HeroSky;
 // the volumes' light cache (hero.glsl heroLit, PallPass.HERO_LIGHT_UNIT) and whether it holds this frame's

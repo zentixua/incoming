@@ -101,7 +101,8 @@ uniform sampler2D FxGlass;
 uniform float FxSee;
 // hero volumes in this frame's rays (PallPass.Frame.heroCount; fx_pall PallHeroes)
 uniform float PallHeroes;
-// 1: the rays' history holds the volumes alone in its right half (PallPass); 0: the rays only (test harnesses)
+// 1: the rays' history holds the volumes alone in its right half (PallPass); 2: the rays are the volumes alone (the volumes'
+// own ray, fx_pall_hero); 0: the rays only (test harnesses)
 uniform float PallHeroHalf;
 // halves of the rays' history side by side (PallPass: 2)
 uniform float PallHistoryHalves;
@@ -610,7 +611,7 @@ void main() {
     if (PallLayerFrame != 0) rays = texelFetch(Sampler0, ivec2(gl_FragCoord.xy), 0);
     // the volumes' light and transmittance on this pixel's ray (their own, beside the whole ray): none without them
     vec4 volumes = vec4(0.0, 0.0, 0.0, 1.0);
-    if (PallHeroHalf > 0.5 && PallHeroes > 0.5) {
+    if (PallHeroHalf > 0.5 && PallHeroHalf < 1.5 && PallHeroes > 0.5) {
         ivec2 lp = clamp(ivec2((vec2(full) + 0.5) / PallFrame.z), ivec2(0), lowSize - 1);
         if (PallLayerFrame != 0) lp = ivec2(gl_FragCoord.xy);
         volumes = texelFetch(Sampler0, lp + ivec2(lowSize.x, 0), 0);
@@ -624,6 +625,7 @@ void main() {
     if (PallLayerFrame == 0)
         rays = upsample(full, fullSize, lowSize, depth, dir0, nearEnd, DwDiv > 0.0 && DwHalf > 0.5 && !pane, hr);
     vec4 pall = rays;
+    if (PallHeroHalf > 1.5) volumes = rays;
     // near pall in front of the rays, at this pixel's own depth: a block's edge cuts the volume at the block, with no ray of
     // another place and no history from it (the halos and trails of screen-space accumulation); world behind the volume's
     // end, sky — all of it up to there

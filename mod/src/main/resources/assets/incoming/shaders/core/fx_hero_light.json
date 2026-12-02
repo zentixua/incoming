@@ -17,6 +17,7 @@
     ],
     "uniforms": [
         { "name": "PallHeroes", "type": "float", "count": 1, "values": [0.0] },
+        { "name": "PallHeroBudget", "type": "float", "count": 1, "values": [24.0] },
         { "name": "HeroSky", "type": "float", "count": 3, "values": [0.0, 0.0, 0.0] },
         { "name": "HeroLightReady", "type": "float", "count": 1, "values": [0.0] },
         { "name": "PallLamps", "type": "float", "count": 1, "values": [0.0] },
