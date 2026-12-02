@@ -94,7 +94,8 @@ class PallDetailTest {
         PallPass.Quality[] q = {PallPass.Quality.LOW, PallPass.Quality.MEDIUM, PallPass.Quality.HIGH};
         for (int i = 0; i < q.length; i++) {
             assertTrue(q[i].heroBudget < q[i].budget, q[i] + ": the volumes alone cost less than the nuclear pall may");
-            if (i > 0) assertTrue(q[i - 1].heroBudget < q[i].heroBudget && q[i - 1].heroSamples < q[i].heroSamples, q[i - 1] + " is cheaper than " + q[i]);
+            if (i > 0) assertTrue(q[i - 1].heroBudget < q[i].heroBudget && q[i - 1].heroSamples <= q[i].heroSamples, q[i - 1] + " is cheaper than " + q[i]);
+        assertTrue(PallPass.Quality.LOW.heroSamples < PallPass.Quality.MEDIUM.heroSamples, "LOW takes fewer samples a pixel");
         }
         for (boolean alone : new boolean[] {false, true}) {
             PallPass.Detail d = new PallPass.Detail();

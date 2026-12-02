@@ -130,7 +130,7 @@ public final class PallPass {
      * costs what the former LOW (quarter frame, 20 steps) did: half frame, a quarter of its rays per frame.
      */
     public enum Quality {
-        OFF(0, 0, 1, 0, 0, 0, 0), LOW(2, 22, 2, 16, 7, 3, 1.5), MEDIUM(2, 28, 1, 12, 15, 5, 2), HIGH(2, 48, 1, 8, 24, 8, 3);
+        OFF(0, 0, 1, 0, 0, 0, 0), LOW(2, 22, 2, 16, 7, 3, 2), MEDIUM(2, 28, 1, 12, 15, 5, 4), HIGH(2, 48, 1, 8, 24, 8, 4);
 
         final int factor, steps, interleave;
         /** Near volume cell width in full-frame pixels ({@link #VOLUME_FAR}). */
@@ -150,7 +150,8 @@ public final class PallPass {
         /**
          * Density samples a pixel of the conventional volumes takes in all, per ray step of the rung ({@code hero.glsl}
          * {@code PallHeroBudget}); past them every crossing takes a bounded cost: a lower setting is cheaper on every rung, the
-         * floor included.
+         * floor included. MEDIUM and HIGH keep the whole-life volumes' own four (at 2 a raid's street drew the crowd's two samples
+         * where the four drew its clouds: speckle and a denser haze in exported frames, which follow the setting's rung).
          */
         final double heroSamples;
 
