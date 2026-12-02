@@ -7,7 +7,6 @@ import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.util.LocalWind;
 
 import java.util.ArrayList;
-import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 // One of the three slowest unit test classes (1–3 min): CI runs each in its own JVM (build.gradle, testGroup).
@@ -58,7 +57,7 @@ class CloudReturnTest {
         var sources = new ArrayList<SmokeGrid.Source>(); sources.add(blast);
         var prep = new SmokePreparation();
         blast.reads = 0; long before = clock[0];
-        for (int f = 0; f < 60; f++) prep.draw(sources, Set.of(), f / 60.0, 0, 0, 0,
+        for (int f = 0; f < 60; f++) prep.draw(sources, f / 60.0, 0, 0, 0,
                 b -> b.minX < 50_000, (s,t) -> { fail("hidden young cloud was drawn"); return DISCARD; }, () -> clock[0]);
         assertEquals(0, blast.reads);
         assertEquals(before, clock[0], "real CloudModel.emit must not be called for a hidden young source");
@@ -102,7 +101,7 @@ class CloudReturnTest {
             var prep = new SmokePreparation();
             for (int f = 0; f < 8; f++) {
                 long before = blast.reads;
-                prep.draw(sources, Set.of(), age, 0, 0, 0, b -> true, (s,t) -> DISCARD, () -> clock[0]);
+                prep.draw(sources, age, 0, 0, 0, b -> true, (s,t) -> DISCARD, () -> clock[0]);
                 // A completed fine path node can finish just beyond the cooperative boundary.
                 assertTrue(blast.reads - before <= 30_000, "unbounded return work at age " + age);
             }
@@ -123,14 +122,14 @@ class CloudReturnTest {
         };
         for (int f = 0; f < 250 * 60; f++) {
             double t = f / 60.0;
-            prep.draw(sources, Set.of(), t, 0, 0, 0, b -> t < 130 || b.minX < 50_000, draw, () -> clock[0]);
+            prep.draw(sources, t, 0, 0, 0, b -> t < 130 || b.minX < 50_000, draw, () -> clock[0]);
         }
         var fresh = new Blast(WeaponType.MISSILE, 2, 250, 0, clock);
         sources.add(fresh); blasts.add(fresh);
         for (int f = 0; f < 180; f++) {
             double t = 250 + f / 60.0;
             blasts.forEach(b -> b.drawn = false);
-            prep.draw(sources, Set.of(), t, 0, 0, 0, b -> true, draw, () -> clock[0]);
+            prep.draw(sources, t, 0, 0, 0, b -> true, draw, () -> clock[0]);
             assertTrue(fresh.drawn, "new strike must be shown immediately");
             for (var b : blasts) {
                 if (b.drawn) assertTrue(t - b.sampled <= SmokePreparation.MAX_SAMPLE_AGE);

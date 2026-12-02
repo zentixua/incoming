@@ -198,12 +198,6 @@ public final class FxLayer {
             HalfPass.depthShader = HalfPass.composite = null;
             Incoming.LOG.error("Half-resolution smoke shaders failed to load: smoke at full resolution", ex);
         }
-        try {
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_smoke_fill"), DefaultVertexFormat.POSITION), s -> SmokePass.fill = s);
-        } catch (IOException ex) {
-            SmokePass.fill = null;
-            Incoming.LOG.error("Blast smoke grid shader failed to load: blast smoke is drawn as flat puffs", ex);
-        }
     }
 
     /** GPU time of the whole layer: water decal, pall, probes, quads. */
@@ -360,7 +354,7 @@ public final class FxLayer {
             QUADS.seenBy(0);
         }
         PallPass.Frame pall = NukePall.frame(level, view.camera(), view.partial(), FRUSTUM);
-        // ordinary blast smoke — in the same pass: with the nuke or without it
+        // conventional blast cloud volumes in the same pass: with the nuke or without it
         pall = SmokeFrame.frame(level, view.camera(), view.partial(), pall);
         // In-place recompilation can happen outside a resource reload. Stage it on primary frames as well.
         if (!VolumeReload.active() && PallPass.cold()) pall = PallPass.warmupFrame();
@@ -397,8 +391,6 @@ public final class FxLayer {
                 PallPass.reset();
                 DustWallPass.idle();
             }
-            // clouds whose volume did not fit (pall frame not drawn) are drawn as quads from the next frame
-            SmokeGrid.drawn(pall == null || pall.smoke == null || pallDrawn && SmokePass.filled());
             PallPass.Frame front = pallDrawn ? pall : PallPass.empty();
             LayerTimes.mark(LayerTimes.Pass.PALL);
             // light on the world and shimmer — on the pall frame, before the quads: the layer's smoke and fire lie over
@@ -474,7 +466,6 @@ public final class FxLayer {
             LayerTimes.end();
         } finally {
             light.turnOffLightLayer();
-            SmokePass.unbind();
             SceneDepth.unbindLayer();
             FarDraw.end();
         }

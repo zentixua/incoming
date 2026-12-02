@@ -8,7 +8,6 @@ import ua.zentix.incoming.util.Stability;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 
 /**
  * Review1: a contact strike whose cap ends before its ground dust (capLife < groundLife) loses the ground clumps' identity at
@@ -88,7 +87,7 @@ class Review1CapGoneProbe {
         for (double s = end - 3; s < end + 3; s += 1 / 60.0) {
             double[] high = {Double.NEGATIVE_INFINITY};
             boolean after = s - watched.born >= end;
-            prep.draw(new ArrayList<>(sources), Set.of(), s, 0, 100, -500, b -> true, (src, at) -> new SmokeGrid.Sink() {
+            prep.draw(new ArrayList<>(sources), s, 0, 100, -500, b -> true, (src, at) -> new SmokeGrid.Sink() {
                 @Override
                 public void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double soot, double dust,
                                     double water, float r, float g, float b, double kelvin, double rise) {

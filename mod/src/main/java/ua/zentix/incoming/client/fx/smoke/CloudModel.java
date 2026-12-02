@@ -12,8 +12,8 @@ import ua.zentix.incoming.nuclear.model.FuelPool;
 
 /**
  * Conventional explosion cloud from laws, without Minecraft: what rises, where, and how long it stays visible follow charge, fuel, ground
- * and air. Meters, seconds, kilograms; a block is a meter. Rendered by the smoke grid ({@link SmokeGrid}: the cloud is
- * Gaussian clumps {@link #blobs}), the flash and distant view ({@code FarBlasts}).
+ * and air. Meters, seconds, kilograms; a block is a meter. Rendered as a cloud source ({@link SmokeGrid.Source}: the cloud
+ * is Gaussian clumps {@link #blobs}, drawn as baked billows), the flash and distant view ({@code FarBlasts}).
  * <p>
  * <b>Heat.</b> The cloud rises from heat left in the gas: {@link #HE_HEAT} per kg TNT for explosives; for fuel,
  * heat of combustion minus the fireball's radiated share ({@link #RADIANT}). Buoyancy of total heat Q is

@@ -106,7 +106,7 @@ def main(mode):
     march = programs[WALL[0]]
     g.glUseProgram(march)
     wall_noise = volume(march, 12, "DwNoise", 128)
-    for unit, sampler in enumerate(("PallNoise", "PallOpen", "SmokeGrid", "PallBall"), 12):
+    for unit, sampler in zip((12, 13, 15), ("PallNoise", "PallOpen", "PallBall")):
         texture = volume(march, unit, sampler, 1)
         if unit == 12:
             pall_noise = texture
@@ -114,7 +114,7 @@ def main(mode):
         g.glUseProgram(program)
         if name in PALL or name == SINGLE:
             defaults(program, name)
-        for unit, sampler in enumerate(("PallNoise", "PallOpen", "SmokeGrid", "PallBall"), 12):
+        for unit, sampler in zip((12, 13, 15), ("PallNoise", "PallOpen", "PallBall")):
             g.glUniform1i(h.loc(program, sampler), unit)
         g.glUniform1i(h.loc(program, "FxGlass"), 16)
         g.glUniform1f(h.loc(program, "DwDiv"), 4)

@@ -5,6 +5,11 @@
 
 #moj_import <incoming:hero_list.glsl>
 
+// soot and dust after delta-Eddington (SmokeGrid.SOOT_W, SOOT_G, DUST_G: HeroShapeTest checks them)
+const float SMOKE_SOOT_W = 0.31034483;
+const float SMOKE_SOOT_G = 0.33333334;
+const float SMOKE_DUST_G = 0.375;
+
 // list entries whose boxes the step share counts (the share is at its floor long before: budget / 3 crossings)
 const int HERO_SHARE_SCAN = 64;
 // march: at most this many samples per hero along a ray; base step = interval / HERO_SPAN

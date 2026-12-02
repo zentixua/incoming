@@ -22,7 +22,7 @@ import ua.zentix.incoming.target.Target;
 import java.util.UUID;
 
 /**
- * Lancet-style loitering munition: small electric drone with two cruciform wing sets. Catapult launch (pneumatic
+ * Lancet loitering munition: small electric drone with two cruciform wing sets. Catapult launch (pneumatic
  * impulse, no booster), wings unfold in air, then straight to the target and circles above it at spec cruise
  * height ({@link FlightPhase#LOITER}) while waiting. The orbit follows a moving target (a sighted target only
  * while held in the operator's camera frame, {@code strike.CameraLink}). Loiter time is {@code loiter_time} from
