@@ -402,7 +402,8 @@ public final class FarBlasts {
             if (curtain != null && t < curtain.life) curtainClubs(curtain, t, seed, x, y, z, curtainK, clodR, clodG, clodB, out);
             if (t < model.condensationSeconds()) condensation(t, out);
             // Jets come out of the surface, even when the charge itself is under it.
-            if (water != null) water.blobs(t, out, x, y + water.depth, z);
+            // each jet drawn by the strike's seed (WaterBlast.jetLook, band): a crown, not a box
+            if (water != null) water.blobs(t, out, x, y + water.depth, z, seed);
             return true;
         }
 
