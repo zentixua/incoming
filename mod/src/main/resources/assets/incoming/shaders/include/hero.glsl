@@ -995,7 +995,7 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
         // past the pixel's budget (the crowd behind the nearest crossings: a peak tile lists ~230) every crossing takes a bounded
         // cost: its matter whole
         gCrowd = false;
-        gRowLive = gMatter && heroLightR() > HERO_FINE_PX * max(sp.x, 1.0) * gPixel;
+        gRowLive = gMatter && !gHaze && heroLightR() > HERO_FINE_PX * max(sp.x, 1.0) * gPixel;
         bool strat = gMatter;
         if (used >= budget) {
             if (gMatter && gChTau >= 0.0) {
