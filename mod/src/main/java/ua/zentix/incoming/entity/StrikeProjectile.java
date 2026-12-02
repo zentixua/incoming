@@ -1673,7 +1673,10 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         }
         Vec3 v = getDeltaMovement();
         discard();
-        if (level.isPositionEntityTicking(BlockPos.containing(at))) DebrisSpawner.wreck(level, at, v, noseLength(), rules, ownerId());
+        if (level.isPositionEntityTicking(BlockPos.containing(at))) {
+            DebrisSpawner.wreck(level, weapon(), flightPhase().ordinal() <= FlightPhase.BOOST.ordinal(), this instanceof BunkerBusterEntity, at, v,
+                    rules, ownerId());
+        }
     }
 
     // ---------------------------------------------------------------- synchronization and interpolation

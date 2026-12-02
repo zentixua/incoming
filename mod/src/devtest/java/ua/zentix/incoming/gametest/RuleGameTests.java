@@ -252,7 +252,7 @@ public final class RuleGameTests {
             if (!held[0]) {
                 h.assertTrue(bomb.isRemoved(), "the bomb has not gone off");
                 h.assertTrue(struck[0], "strikes still running");
-                h.assertTrue(level.getEntitiesOfClass(DebrisEntity.class, overPlatform(h)).isEmpty(), "debris still falling");
+                h.assertTrue(level.getEntitiesOfClass(DebrisEntity.class, overPlatform(h), d -> !d.lying()).isEmpty(), "debris still falling");
                 h.assertTrue(PowerGrid.get(level).downOutage(node.id(), level.getGameTime()).isEmpty(), "the substation was knocked out");
                 List<String> changed = changes(h, was);
                 h.assertTrue(changed.isEmpty(), changed.size() + " blocks changed, first " + changed.subList(0, Math.min(8, changed.size())));
@@ -329,7 +329,7 @@ public final class RuleGameTests {
             // the checks once (the cleanup below changes what they read), then the cleanup and its waits
             if (!held[0]) {
                 h.assertTrue(bomb.isRemoved() && StrikeWorld.get(level).idle(), "the bomb has not gone off");
-                h.assertTrue(level.getEntitiesOfClass(DebrisEntity.class, overPlatform(h)).isEmpty(), "debris still falling");
+                h.assertTrue(level.getEntitiesOfClass(DebrisEntity.class, overPlatform(h), d -> !d.lying()).isEmpty(), "debris still falling");
                 long bore = 0, wreck = 0;
                 for (var e : was.entrySet()) {
                     if (h.getBlockState(e.getKey()).equals(e.getValue())) continue;

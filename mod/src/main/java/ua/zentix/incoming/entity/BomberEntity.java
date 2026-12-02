@@ -19,12 +19,15 @@ import ua.zentix.incoming.guidance.FlightController;
 import ua.zentix.incoming.strike.Waypoints;
 import java.util.ArrayList;
 import ua.zentix.incoming.registry.ModEntities;
+import ua.zentix.incoming.strike.FarFlights;
 import ua.zentix.incoming.strike.FlightScale;
+import ua.zentix.incoming.strike.Hearing;
 import ua.zentix.incoming.strike.VirtualFlights;
 import ua.zentix.incoming.strike.RoundEnd;
 import ua.zentix.incoming.strike.WeaponSpec;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.target.Target;
+import ua.zentix.incoming.util.Air;
 import ua.zentix.incoming.util.Terrain;
 
 import java.util.UUID;
@@ -74,12 +77,27 @@ public class BomberEntity extends StrikeProjectile {
     /**
      * Keeps chunks like other projectiles, including departure after release: without its own ticket it enters a
      * chunk ticking on an oncoming salvo B-2's ticket; that aircraft leaves and this B-2 freezes in a non-ticking
-     * chunk, logging “unloaded with chunk in flight” twice at one point (B-2 ×30 salvos). No virtual flight after
-     * release: nobody would see departure, so it disappears at the ticking-chunk edge.
+     * chunk, logging “unloaded with chunk in flight” twice at one point (B-2 ×30 salvos). The departure goes on outside the
+     * world past the ticking-chunk edge, which can lie inside render distance: players far away keep seeing and hearing it
+     * ({@code FarFlights}) until it is beyond all of them ({@link #watched}).
      */
     @Override
     protected boolean fliesVirtually() {
-        return !released;
+        return true;
+    }
+
+    /**
+     * Some player in this world can still see the departing B-2 (horizontally within {@code visibility.far_range}, as distant
+     * projectiles are sent, {@code FarFlights.range}) or hear it ({@code Hearing.audible}): it flies on until nobody can.
+     */
+    private boolean watched(ServerLevel level) {
+        double reach2 = FarFlights.range() * FarFlights.range();
+        var weather = Air.weather(level);
+        for (var player : level.players()) {
+            if (player.position().subtract(position()).horizontalDistanceSqr() <= reach2
+                    || Hearing.audible(this, player.position(), weather)) return true;
+        }
+        return false;
     }
 
     @Override
@@ -204,9 +222,14 @@ public class BomberEntity extends StrikeProjectile {
             Incoming.LOG.warn("B-2 {} ran out of endurance without dropping its bomb, removed at {} (aim point {}, off-world {})", getUUID(),
                     blockPosition(), BlockPos.containing(aim), isVirtual());
         }
-        // No reason to fly outside the world after release: nobody would see departure.
-        if (exhausted() || released && (phaseAge() >= BOMBING.egressTicks() || isVirtual())) {
+        // the departure goes on outside the world after its in-world egress (no chunks held for nobody) and ends once nobody can
+        // see or hear it: removed in the world, it vanished in view at the ticking-chunk edge
+        if (exhausted() || released && isVirtual() && !watched(level)) {
             discard();
+            return;
+        }
+        if (released && !isVirtual() && phaseAge() >= BOMBING.egressTicks()) {
+            VirtualFlights.park(level, this);
             return;
         }
         WeaponSpec.Agility egress = AIR.handling().climb(), cruise = AIR.handling().cruise();

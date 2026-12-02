@@ -144,12 +144,12 @@ class InterceptShareTest {
             Vec3 prev = t.pos;
             if (!t.step()) return new int[] {0, missiles, 0};
             Vec3 now = t.pos;
-            if (f == null && (tick + sweep) % SamBlockEntity.SWEEP == 0 && seen(a, now)) {
+            if (f == null && (tick + sweep) % SamBlockEntity.SWEEP == 0 && seen(a, now, now.subtract(prev))) {
                 f = new Interceptor(SPEC, UUID.randomUUID(), null, "test", RAIL, Interceptor.railDirection(RAIL, now, SPEC));
                 missiles++;
             }
             if (f == null) continue;
-            if (f.age() >= SPEC.fuelTicks()) {
+            if (SPEC.litAge(f.age()) >= SPEC.fuelTicks()) {
                 f = null;
                 continue;
             }
@@ -162,9 +162,8 @@ class InterceptShareTest {
     }
 
     /** SAM fires at the target: closer to the firing range and closer than it can be seen ({@link Radar#scan}). */
-    private static boolean seen(WeaponSpec.Airframe a, Vec3 p) {
-        double d = p.distanceTo(ANTENNA);
-        return d <= SPEC.radarRange() * a.radar().visibility() && d <= SPEC.engageRange();
+    private static boolean seen(WeaponSpec.Airframe a, Vec3 p, Vec3 velocity) {
+        return p.distanceTo(ANTENNA) <= SPEC.radarRange() * a.radar().visibility() && Radar.atIgnition(p, velocity, ANTENNA) <= SPEC.engageRange();
     }
 
     /** Target over level ground. */

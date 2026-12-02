@@ -18,4 +18,17 @@ class VapourCollarTest {
         assertFalse(VapourCollar.forms(VapourCollar.mach(250, 0), 1), "subsonic");
         assertFalse(VapourCollar.forms(VapourCollar.mach(511, 0), 1), "supersonic");
     }
+
+    /**
+     * The cruise missile's dive vapour goes through the same gate as the bomb's: at the game's dive speed (5 blocks/tick, ≈Mach 0.3) never,
+     * even in saturated air; at its real dive speed (the article's envelope) only where it nears the speed of sound.
+     */
+    @Test
+    void missileDiveVapourOnlyNearSound() {
+        var spec = ua.zentix.incoming.strike.WeaponType.MISSILE.spec();
+        assertFalse(VapourCollar.forms(VapourCollar.mach(5 * 20, 0), 1), "game dive speed");
+        double real = spec.airframe().article().real().dive();
+        assertEquals(VapourCollar.forms(VapourCollar.mach(real, 0), 1), VapourCollar.mach(real, 0) >= VapourCollar.MACH_MIN && VapourCollar.mach(real, 0) <= VapourCollar.MACH_MAX,
+                "real dive " + real + " m/s, Mach " + VapourCollar.mach(real, 0));
+    }
 }

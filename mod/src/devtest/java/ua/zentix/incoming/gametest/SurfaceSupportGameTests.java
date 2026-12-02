@@ -343,26 +343,35 @@ public final class SurfaceSupportGameTests {
         StrikeGameTests.afterTest(h, () -> IncomingConfig.SERVER.debrisStay.set(old));
         List<BlockPos> floors = new java.util.ArrayList<>();
         List<ua.zentix.incoming.entity.DebrisEntity> pieces = new java.util.ArrayList<>();
+        // a clod on earth, a clod on concrete, a gravel chip, a cold engine part, a burning airframe part on earth
         List<BlockState> states = List.of(Blocks.COARSE_DIRT.defaultBlockState(), Blocks.COARSE_DIRT.defaultBlockState(),
-                Blocks.GRAVEL.defaultBlockState(), Blocks.IRON_BLOCK.defaultBlockState(), Blocks.CAMPFIRE.defaultBlockState());
-        for (int i = 0; i < states.size(); i++) {
+                Blocks.GRAVEL.defaultBlockState());
+        for (int i = 0; i < 5; i++) {
             BlockPos floor = h.absolutePos(new BlockPos(20 + i * 4, C.getY() + 3, 32));
             floors.add(floor);
-            level.setBlock(floor, (i == 1 || i == 3 ? Blocks.BLACK_CONCRETE : Blocks.DIRT).defaultBlockState(), 2);
+            level.setBlock(floor, (i == 1 ? Blocks.BLACK_CONCRETE : Blocks.DIRT).defaultBlockState(), 2);
             Vec3 start = floor.above(2).getCenter(), velocity = new Vec3(0, -0.2, 0);
             var piece = i < 3 ? ua.zentix.incoming.entity.DebrisEntity.ground(level, start, states.get(i), false, true, velocity, i == 2)
-                    : ua.zentix.incoming.entity.DebrisEntity.create(level, start, states.get(i), i == 4, false, velocity);
+                    : ua.zentix.incoming.entity.DebrisEntity.wreck(level, start, i == 3 ? ua.zentix.incoming.entity.WreckPart.DRONE_PROP
+                    : ua.zentix.incoming.entity.WreckPart.DRONE_BODY, i == 4 ? 22.5 : 0, velocity);
             pieces.add(piece);
             level.addFreshEntity(piece);
         }
         StrikeGameTests.afterTest(h, () -> pieces.forEach(net.minecraft.world.entity.Entity::discard));
         h.runAtTickTime(40, () -> {
-            h.assertTrue(pieces.stream().noneMatch(net.minecraft.world.entity.Entity::isAlive), "debris did not land");
-            for (int i = 0; i < states.size(); i++) {
-                boolean placed = stay && (i == 0 || i >= 3);
+            for (int i = 0; i < 5; i++) {
+                var piece = pieces.get(i);
                 BlockState landed = level.getBlockState(floors.get(i).above());
-                h.assertTrue(placed ? landed.getBlock() == states.get(i).getBlock() : landed.isAir(),
-                        "debris_stay=" + stay + " case " + i + " left " + landed);
+                if (i < 3) {
+                    h.assertFalse(piece.isAlive(), "block debris " + i + " did not land");
+                    boolean placed = stay && i == 0;
+                    h.assertTrue(placed ? landed.getBlock() == states.get(i).getBlock() : landed.isAir(), "debris_stay=" + stay + " case " + i + " left " + landed);
+                } else {
+                    // a model part lies where it landed as a wreck under debris_stay, otherwise it is gone; it never places a block, a
+                    // burning one lights nothing on bare earth
+                    h.assertTrue(stay ? piece.isAlive() && piece.lying() : !piece.isAlive(), "debris_stay=" + stay + " part " + i);
+                    h.assertTrue(landed.isAir(), "part " + i + " left " + landed);
+                }
             }
             h.succeed();
         });
@@ -375,17 +384,53 @@ public final class SurfaceSupportGameTests {
         BlockPos paving = earth.east(10), wreck = earth.west(8);
         level.setBlock(earth, Blocks.DIRT.defaultBlockState(), 2);
         level.setBlock(paving, Blocks.BLACK_CONCRETE.defaultBlockState(), 2);
-        ua.zentix.incoming.warhead.DebrisSpawner.drone(level, earth.getCenter(), ua.zentix.incoming.warhead.GroundMaterial.DIRT, ua.zentix.incoming.strike.StrikeRules.live(), null);
-        ua.zentix.incoming.warhead.DebrisSpawner.drone(level, paving.getCenter(), ua.zentix.incoming.warhead.GroundMaterial.STONE, ua.zentix.incoming.strike.StrikeRules.live(), null);
-        ua.zentix.incoming.warhead.DebrisSpawner.wreck(level, wreck.getCenter(), Vec3.ZERO, 12, ua.zentix.incoming.strike.StrikeRules.live(), null);
-        var clods = level.getEntitiesOfClass(ua.zentix.incoming.entity.DebrisEntity.class, new AABB(earth).inflate(3));
-        var chips = level.getEntitiesOfClass(ua.zentix.incoming.entity.DebrisEntity.class, new AABB(paving).inflate(3));
+        var rules = ua.zentix.incoming.strike.StrikeRules.live();
+        ua.zentix.incoming.warhead.DebrisSpawner.blast(level, ua.zentix.incoming.strike.WeaponType.MISSILE, earth.getCenter(),
+                ua.zentix.incoming.warhead.GroundMaterial.DIRT, false, rules, null);
+        ua.zentix.incoming.warhead.DebrisSpawner.blast(level, ua.zentix.incoming.strike.WeaponType.MISSILE, paving.getCenter(),
+                ua.zentix.incoming.warhead.GroundMaterial.STONE, false, rules, null);
+        ua.zentix.incoming.warhead.DebrisSpawner.wreck(level, ua.zentix.incoming.strike.WeaponType.BUNKER, false, false, wreck.getCenter(),
+                Vec3.ZERO, rules, null);
+        var clods = level.getEntitiesOfClass(ua.zentix.incoming.entity.DebrisEntity.class, new AABB(earth).inflate(3), e -> e.part() == null);
+        var chips = level.getEntitiesOfClass(ua.zentix.incoming.entity.DebrisEntity.class, new AABB(paving).inflate(3), e -> e.part() == null);
         var aircraft = level.getEntitiesOfClass(ua.zentix.incoming.entity.DebrisEntity.class, new AABB(wreck).inflate(3));
         h.assertTrue(!clods.isEmpty() && clods.stream().noneMatch(ua.zentix.incoming.entity.DebrisEntity::isChip), "expected nonempty earth debris containing only large clods");
         h.assertTrue(chips.stream().anyMatch(ua.zentix.incoming.entity.DebrisEntity::isChip), "expected small chips from intact paving");
-        h.assertTrue(!aircraft.isEmpty() && aircraft.stream().noneMatch(ua.zentix.incoming.entity.DebrisEntity::isChip), "expected nonempty B-2 wreckage containing only large pieces");
+        h.assertTrue(aircraft.size() == ua.zentix.incoming.entity.WreckPart.of(ua.zentix.incoming.strike.WeaponType.BUNKER, false, false).size()
+                && aircraft.stream().allMatch(e -> e.part() != null && e.part().name().startsWith("BOMBER")), "expected the B-2 to fall as its model parts: " + aircraft);
         StrikeGameTests.afterTest(h, () -> level.getEntitiesOfClass(ua.zentix.incoming.entity.DebrisEntity.class,
                 h.getBounds().inflate(4)).forEach(net.minecraft.world.entity.Entity::discard));
+        h.succeed();
+    }
+
+    /**
+     * Debris by law and capped: a 3 kg Lancet keeps fewer clods than a 150 kg Tomahawk; no blast throws more than its cap, a 40-rocket Grad
+     * salvo on one spot stays within the area cap, and no debris is a campfire, fire or ember block.
+     */
+    @GameTest(template = "range", timeoutTicks = 40, batch = "blast_surface_debris_caps", skyAccess = true)
+    public static void debrisFollowsTheChargeAndStaysCapped(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos a = h.absolutePos(new BlockPos(16, C.getY() + 3, 16)), b = a.east(20);
+        level.setBlock(a, Blocks.DIRT.defaultBlockState(), 2);
+        level.setBlock(b, Blocks.DIRT.defaultBlockState(), 2);
+        var rules = ua.zentix.incoming.strike.StrikeRules.live();
+        int lancet = ua.zentix.incoming.warhead.DebrisSpawner.blast(level, ua.zentix.incoming.strike.WeaponType.LOITER, a.getCenter(),
+                ua.zentix.incoming.warhead.GroundMaterial.DIRT, false, rules, null);
+        int missile = ua.zentix.incoming.warhead.DebrisSpawner.blast(level, ua.zentix.incoming.strike.WeaponType.MISSILE, b.getCenter(),
+                ua.zentix.incoming.warhead.GroundMaterial.DIRT, false, rules, null);
+        int lancetClods = level.getEntitiesOfClass(ua.zentix.incoming.entity.DebrisEntity.class, new AABB(a).inflate(12), e -> e.part() == null).size();
+        int missileClods = level.getEntitiesOfClass(ua.zentix.incoming.entity.DebrisEntity.class, new AABB(b).inflate(12), e -> e.part() == null).size();
+        h.assertTrue(lancetClods < missileClods && lancet <= 16 && missile <= 16, "clods: Lancet " + lancetClods + ", Tomahawk " + missileClods);
+        int salvo = 0;
+        for (int i = 0; i < 40; i++) {
+            salvo += ua.zentix.incoming.warhead.DebrisSpawner.blast(level, ua.zentix.incoming.strike.WeaponType.ROCKET, a.getCenter(),
+                    ua.zentix.incoming.warhead.GroundMaterial.DIRT, false, rules, null);
+        }
+        var all = level.getEntitiesOfClass(ua.zentix.incoming.entity.DebrisEntity.class, new AABB(a).inflate(48));
+        h.assertTrue(all.size() <= 64, "40 Grad hits left " + all.size() + " debris entities (" + salvo + " from the salvo)");
+        h.assertTrue(all.stream().noneMatch(e -> e.blockState().is(Blocks.CAMPFIRE) || e.blockState().is(Blocks.FIRE)
+                || e.blockState().is(Blocks.MAGMA_BLOCK) || e.blockState().is(Blocks.COAL_BLOCK)), "a campfire, fire or ember among the debris");
+        StrikeGameTests.afterTest(h, () -> all.forEach(net.minecraft.world.entity.Entity::discard));
         h.succeed();
     }
 

@@ -25,26 +25,6 @@ import java.util.List;
 public final class SpecBoundaryGameTests {
     private SpecBoundaryGameTests() {}
 
-    @GameTest(template = "range", batch = "spec_boundaries")
-    public static void debrisKeepsPieceCountsAndOrder(GameTestHelper h) {
-        palette(h, ModDataMaps.DEBRIS_DRONE, "gray_concrete", "light_gray_concrete", "create:metal_girder",
-                "black_concrete", "iron_trapdoor", "chain", "create:metal_girder", "light_gray_concrete");
-        palette(h, ModDataMaps.DEBRIS_MISSILE, "light_gray_concrete", "light_gray_concrete", "light_gray_concrete",
-                "create:industrial_iron_block", "create:metal_girder", "create:metal_girder", "create:metal_girder",
-                "iron_bars", "iron_bars", "iron_trapdoor", "iron_trapdoor", "gray_concrete", "chain", "black_concrete");
-        palette(h, ModDataMaps.DEBRIS_EMBERS, "blackstone", "basalt", "magma_block", "coal_block", "blackstone", "magma_block");
-        palette(h, ModDataMaps.DEBRIS_ASH, "supplementaries:ash", "supplementaries:ash");
-        h.succeed();
-    }
-
-    private static void palette(GameTestHelper h, DataMapType<Block, List<Integer>> type, String... oldIds) {
-        var blocks = h.getLevel().registryAccess().registryOrThrow(Registries.BLOCK);
-        List<BlockState> expected = Arrays.stream(oldIds).map(ResourceLocation::parse)
-                .flatMap(id -> blocks.getOptional(id).stream()).map(Block::defaultBlockState).toList();
-        List<BlockState> actual = DebrisSpawner.palette(h.getLevel(), type);
-        h.assertTrue(actual.equals(expected), type.id() + ": expected " + expected + ", got " + actual);
-    }
-
     @GameTest(template = "range", batch = "spec_weather")
     public static void weatherMatchesThePreviousWorldSampling(GameTestHelper h) {
         ServerLevel level = h.getLevel();

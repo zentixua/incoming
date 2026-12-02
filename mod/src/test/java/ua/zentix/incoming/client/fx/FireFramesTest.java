@@ -6,6 +6,7 @@ import ua.zentix.incoming.client.fx.layer.FxAtlas;
 import ua.zentix.incoming.client.fx.layer.FxAtlasAccess;
 import ua.zentix.incoming.client.fx.plume.Flame;
 import ua.zentix.incoming.client.fx.plume.FlameModel;
+import ua.zentix.incoming.defense.InterceptorSpec;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.strike.WeaponType;
 
@@ -94,5 +95,14 @@ class FireFramesTest {
             assertNotNull(in, name);
             return ImageIO.read(in);
         }
+    }
+
+    /** The SAM's start burst plays at ignition, 30 m up after the cold ejection, never at the canister or during the unpowered rise. */
+    @Test
+    void samBurstsAtIgnitionNotInTheCanister() {
+        InterceptorSpec spec = InterceptorSpec.SAM;
+        for (int age = 0; age < spec.ejectTicks(); age++) assertTrue(!Exhaust.igniting(spec.litAge(age)), "burst at age " + age + " before ignition");
+        assertTrue(Exhaust.igniting(spec.litAge(spec.ejectTicks())), "no burst at ignition");
+        assertTrue(Exhaust.PUFF_TICKS < spec.ejectTicks(), "the canister puff is the launch, not the ignition");
     }
 }

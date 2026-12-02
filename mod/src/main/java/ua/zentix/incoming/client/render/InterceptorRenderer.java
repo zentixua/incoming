@@ -49,7 +49,10 @@ public class InterceptorRenderer extends EntityRenderer<InterceptorEntity> {
      */
     @Nullable
     static Exhaust.Plume plume(InterceptorEntity e, float partial) {
-        boolean boost = e.age() + partial <= InterceptorSpec.SAM.boostTicks();
+        float lit = InterceptorSpec.SAM.litAge(e.age()) + partial;
+        // no flame while it rises unpowered after the cold ejection
+        if (lit < 0) return null;
+        boolean boost = lit <= InterceptorSpec.SAM.boostTicks();
         Flame f = FlameModel.at(boost ? ClientWeaponSpec.SAM_BOOST : ClientWeaponSpec.SAM_SUSTAIN, e.getY() - ua.zentix.incoming.util.Terrain.sea(e.level()));
         if (f == null || !(e.level() instanceof ClientLevel level)) return null;
         return new Exhaust.Plume(0, (float) -InterceptorSpec.SAM.noseLength(), f, 1);

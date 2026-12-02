@@ -21,7 +21,8 @@ paths:
   `Pursuit` camera line: target in frame or flying to last seen point), `FlightPhase` (synced: on launcher → ignition
   → boost → climb → route → pop-up → attack; drives effects/sound), `DroneEntity`, `LoiterEntity` (Lancet: catapult,
   `LOITER` circle over target, dive by time or camera target), `CruiseMissileEntity`, `RocketEntity` (MLRS ballistics
-  from rack tube), `BomberEntity` + `BunkerBusterEntity` (Young penetration: on entry, block-path `plan` with medium from
+  from rack tube), `BomberEntity` (after release: in-world egress, then off-world departure until no player can see or hear it,
+  `watched`, `bomber_departure`) + `BunkerBusterEntity` (Young penetration: on entry, block-path `plan` with medium from
   `incoming:penetration` data map (`registry/ModDataMaps`, law `warhead/Penetration`); entity follows in time, channel
   one axial block, void sensor after 4 m solid once bomb fully entered; unready chunk ahead means in-place detonation;
   path not saved, replans after load at same speed), `IcbmEntity` (first-stage boost only: Minuteman III thrust/mass,
@@ -29,7 +30,8 @@ paths:
   real gravity turn `Ascent.pathAngles` to ~65° at burnout; whole 61 s burn at game speed (shorter strikes: `IcbmArrival.boost`, saved `burnout`), ~22 km up and ~8 km downrange,
   flying virtually once off the ticking chunks (seen via `FarFlights`); holds no target area; ahead chunk by ground
   heading, not nose; GameTests launching one remove it after the test, `StrikeGameTests.removeIcbm`), `LauncherEntity` (launcher rack/slots/queue),
-  `SpentBoosterEntity` spent booster, `DebrisEntity` ballistic debris, `InterceptorEntity` SAM missile visual only,
+  `SpentBoosterEntity` spent booster, `DebrisEntity` ballistic debris (a block piece or a real-size
+  `WreckPart` of the weapon's own model, drawn by `DebrisRenderer` with the model mesh of the same name), `InterceptorEntity` SAM missile visual only,
   flight via `defense/Interceptor`, downed projectile `StrikeProjectile.intercepted`, `defense.md`.
   `guidance/FlightController` turns with speed/acceleration limits (inertia; model bank by turn rate with game g 0.08);
   powered-projectile game model numbers in `WeaponSpec.Handling` (phase `Agility`: climb/cruise/dive; climb/descent

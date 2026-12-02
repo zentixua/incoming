@@ -27,6 +27,7 @@ import ua.zentix.incoming.client.fx.smoke.Puffs;
 import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
 import ua.zentix.incoming.defense.InterceptorSpec;
 import ua.zentix.incoming.entity.BomberEntity;
+import ua.zentix.incoming.guidance.Ballistics;
 import ua.zentix.incoming.entity.BunkerBusterEntity;
 import ua.zentix.incoming.entity.CruiseMissileEntity;
 import ua.zentix.incoming.entity.DebrisEntity;
@@ -179,20 +180,18 @@ public final class Exhaust {
 
     // ---------------------------------------------------------------- cruise missile
 
-    /** Turbofan produces no fire or smoke (its trail follows the law, {@code TrailModel}); in a dive — body vapour (transonic condensation). */
+    /**
+     * Turbofan produces no fire or smoke (its trail follows the law, {@code TrailModel}); a vapour collar only where the air
+     * condenses around the body near the speed of sound ({@link #collar}: never at the game's flight speed, at the real scale in
+     * a fast humid dive). Visible only externally: on board it is right at the lens.
+     */
     private static void missile(ClientLevel level, CruiseMissileEntity e, State s) {
         if (!e.isActive() || booster(level, e, s)) return;
-        RandomSource r = level.random;
-        // the vapour collar around the body is visible only externally; on board it is right at the lens
-        if (e.flightPhase() == FlightPhase.TERMINAL && !s.onboard) {
-            for (int i = 0; i < 3; i++) {
-                double a = r.nextDouble() * Mth.TWO_PI;
-                Vec3 p = Local.at(e.position(), e.getYRot(), e.getXRot(), Math.cos(a) * 0.35, Math.sin(a) * 0.35, 0.8 - r.nextDouble() * 1.6);
-                Fx.smoke().size(0.3f, 1.2f).life(8).color(0xF4F6F8, 0xFFFFFF).alpha(0.45f).fadeIn(1).fadeFrom(0.2f).drag(0.8f)
-                        .wind(0).spawn(level, p);
-            }
-        }
+        if (!s.onboard) collar(level, e, MISSILE_COLLAR_R, 0.8);
     }
+
+    /** Tomahawk body radius, m (0.52 m diameter, Wikipedia "Tomahawk (missile)"). */
+    static final double MISSILE_COLLAR_R = 0.26;
 
     // ---------------------------------------------------------------- launcher launch
 
@@ -243,35 +242,76 @@ public final class Exhaust {
      * ground entry dust — model cloud ({@link BlastEffects#bunkerImpact}).
      */
     private static void bomb(ClientLevel level, BunkerBusterEntity e, State s) {
-        RandomSource r = level.random;
         // underground — nothing: entry ejecta dust is the model cloud (BlastEffects.bunkerImpact)
         if (e.isDrilling()) return;
-        Vec3 at = e.position();
+        collar(level, e, 1.1, 2);
+    }
+
+    /**
+     * Vapour collar around a body of radius {@code radius} m near the speed of sound in humid air ({@link VapourCollar#forms}: the
+     * same gate for the bomb and the cruise missile), puffs on a ring {@code ahead} m forward of the centre.
+     */
+    private static void collar(ClientLevel level, StrikeProjectile e, double radius, double ahead) {
+        RandomSource r = level.random;
         // humidity from the world atmosphere (weather), as for trails and clouds
         ua.zentix.incoming.util.Air air = ua.zentix.incoming.util.Air.of(level);
-        double mach = VapourCollar.mach(e.speed() * 20, at.y - air.sea());
-        if (VapourCollar.forms(mach, air.humidity())) {
-            for (int i = 0; i < 4; i++) {
-                double a = r.nextDouble() * Mth.TWO_PI;
-                Vec3 p = Local.at(e.position(), e.getYRot(), e.getXRot(), Math.cos(a) * 1.1, Math.sin(a) * 1.1, 2 - r.nextDouble());
-                Fx.smoke().size(0.5f, 1.6f).life(7).color(0xF6F8FA, 0xFFFFFF).alpha(0.5f).fadeIn(1).fadeFrom(0.15f).drag(0.7f)
-                        .wind(0).spawn(level, p);
-            }
+        double mach = VapourCollar.mach(e.speed() * 20, e.getY() - air.sea());
+        if (!VapourCollar.forms(mach, air.humidity())) return;
+        for (int i = 0; i < 4; i++) {
+            double a = r.nextDouble() * Mth.TWO_PI;
+            Vec3 p = Local.at(e.position(), e.getYRot(), e.getXRot(), Math.cos(a) * radius, Math.sin(a) * radius, ahead - r.nextDouble());
+            Fx.smoke().size((float) (0.45 * radius), (float) (1.45 * radius)).life(7).color(0xF6F8FA, 0xFFFFFF).alpha(0.5f).fadeIn(1).fadeFrom(0.15f)
+                    .drag(0.7f).wind(0).spawn(level, p);
         }
     }
 
     // ---------------------------------------------------------------- anti-aircraft missile
 
+    /** Interceptors whose motor start burst was shown (once each, on the first client tick of the ignition window). */
+    private static final Map<InterceptorEntity, Boolean> IGNITED = new WeakHashMap<>();
+    /** Interceptors whose canister puff was shown (once each, seen at the launch). */
+    private static final Map<InterceptorEntity, Boolean> EJECTED = new WeakHashMap<>();
+
     /**
-     * Anti-aircraft missile: the motor's start burst at the canister ({@link #burst}); its flame in flight is the physical plume alone
-     * ({@code InterceptorRenderer}). Smoke follows the law, as for projectiles: launch cloud while the jet strikes the ground, and ribbon trail
-     * ({@code FarFlightView} along the missile path, {@code ClientWeaponSpec.INTERCEPTOR}).
+     * Anti-aircraft missile: the gas generator's puff at the canister mouth ({@link #canisterPuff}); unpowered it rises ~30 m and the
+     * motor lights there ({@code InterceptorSpec.ejectTicks}) with its start burst ({@link #burst}); its flame in flight is the physical
+     * plume alone ({@code InterceptorRenderer}). Smoke follows the law, as for projectiles: launch cloud while the jet strikes the ground,
+     * and ribbon trail ({@code FarFlightView} along the missile path, {@code ClientWeaponSpec.INTERCEPTOR}).
      */
     public static void interceptor(InterceptorEntity e) {
-        if (!(e.level() instanceof ClientLevel level) || e.age() > 2 || e.tickCount > 1) return;
+        if (!(e.level() instanceof ClientLevel level)) return;
+        int age = e.age(), lit = InterceptorSpec.SAM.litAge(e.age());
         Vec3 back = Local.offset(e.getYRot(), e.getXRot(), 0, 0, -1);
+        if (age <= PUFF_TICKS && EJECTED.putIfAbsent(e, Boolean.TRUE) == null) canisterPuff(level, e, back, age);
+        if (!igniting(lit) || IGNITED.putIfAbsent(e, Boolean.TRUE) != null) return;
         Vec3 nozzle = e.position().add(back.scale(InterceptorSpec.SAM.noseLength()));
         burst(level, FlameModel.at(ClientWeaponSpec.SAM_BOOST, e.getY() - Terrain.sea(level)), nozzle, back, 1);
+    }
+
+    /** Ticks after launch within which a client seeing the missile shows the canister puff (later: met in flight, no puff). */
+    static final int PUFF_TICKS = 2;
+
+    /** The SAM motor's start burst window, ticks since ignition ({@code InterceptorSpec.litAge}): never in the canister or the unpowered rise. */
+    static boolean igniting(int lit) {
+        return lit >= 0 && lit < BURST_TICKS;
+    }
+
+    /**
+     * presentation: the cold launch's gas puff, the gas generator's products blown out of the canister mouth behind the missile and
+     * spreading over the launcher (white-grey, a few metres, ~2 s; est. from launch footage: the products are cool gas with no flame).
+     * The mouth is where the missile was {@code age} ticks ago on its ejection path.
+     */
+    private static void canisterPuff(ClientLevel level, InterceptorEntity e, Vec3 back, int age) {
+        InterceptorSpec spec = InterceptorSpec.SAM;
+        double risen = spec.ejectSpeed() * age - 0.5 * Ballistics.GRAVITY * age * age;
+        Vec3 mouth = e.position().add(back.scale(risen + spec.noseLength()));
+        RandomSource r = level.random;
+        for (int i = 0; i < 8; i++) {
+            double a = r.nextDouble() * Mth.TWO_PI, out = 0.15 + r.nextDouble() * 0.2;
+            Vec3 v = new Vec3(Math.cos(a) * out, 0.05 + r.nextDouble() * 0.25, Math.sin(a) * out);
+            Fx.smoke().vel(v).size(0.6f, 2.4f + r.nextFloat()).life(30 + r.nextInt(14)).color(0xD9DCDF, 0xF2F3F4).alpha(0.55f).fadeIn(1)
+                    .fadeFrom(0.3f).drag(0.82f).spawn(level, mouth);
+        }
     }
 
     /** Ticks of a motor's start burst ({@link #burst}): the ignition transient, igniter and chamber pressure overshoot (est.: 0.15 s). */
@@ -354,6 +394,9 @@ public final class Exhaust {
 
     /** Burning fragment smoke emission every this many flight seconds (puff at the fragment ~0.5 m, at ~10 m/s — about every σ). */
     static final double PUFF_S = 0.1;
+    /** A burning piece's flame particle: one every this many ticks, each living {@value #FLAME_LIFE}: the next appears as the last fades (est.). */
+    static final int FLAME_EVERY = 8, FLAME_LIFE = 10;
+
     /** Fragment flame: wood face, source ~1 m² ({@link FirePlume}). */
     static final FirePlume DEBRIS_FLAME = new FirePlume(1, FirePlume.CALM, 3);
 
@@ -370,10 +413,13 @@ public final class Exhaust {
         boolean moving = e.getDeltaMovement().lengthSqr() > 0.01;
         RandomSource r = level.random;
         if (e.isHot()) {
-            // the flame of a burning piece: Heskestad height of its burning face (DEBRIS_FLAME), its base on the piece
-            float size = Fx.flameSize(DEBRIS_FLAME.flameHeight());
-            Fx.fire().vel(r.nextGaussian() * 0.02, 0.04, r.nextGaussian() * 0.02).size(size, size).life(8 + r.nextInt(6))
-                    .spawn(level, Fx.flameCentre(p.add(0, -0.5, 0), size));
+            // the flame of fuel burning on the piece: Heskestad height L ∝ Q^0.4 of its burning face, the part's face half² m² against the
+            // 1 m² of DEBRIS_FLAME (a block piece: 1 m²); one flame at a time, the next born as the last fades (est.)
+            if ((e.age() + e.getId()) % FLAME_EVERY == 0) {
+                double half = e.part() == null ? 1 : e.part().half;
+                float size = Fx.flameSize(DEBRIS_FLAME.flameHeight() * Math.pow(half * half, 0.4));
+                Fx.fire().vel(0, 0.02, 0).size(size, size).life(FLAME_LIFE).spawn(level, Fx.flameCentre(p.add(0, -0.5, 0), size));
+            }
             double now = SmokeGrid.seconds(0);
             Burning b = BURNING.get(e);
             if (b == null) {
