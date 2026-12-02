@@ -1793,7 +1793,7 @@ public final class PallPass {
 
     /**
      * The volumes' light cache target ({@link #heroLight}), made at first use: all volume rows ({@code MushroomField.HERO_ROWS}),
-     * half floats (depths beyond 6·10⁴ pass no light). false: not made, the rays compute their depths themselves.
+     * half floats (depths beyond 6·10⁴ pass no light). false: not made, the volumes draw without their envelope's shade.
      */
     private static boolean heroLightMap() {
         if (heroLightMap >= 0) return true;
@@ -1814,7 +1814,7 @@ public final class PallPass {
         boolean ok = GlStateManager.glCheckFramebufferStatus(GlConst.GL_FRAMEBUFFER) == GlConst.GL_FRAMEBUFFER_COMPLETE;
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, previous);
         if (!ok) {
-            Incoming.LOG.error("Volume light cache not created: the volume rays compute their light depths themselves");
+            Incoming.LOG.error("Volume light cache not created: the volumes draw without their envelope's shade");
             GlStateManager._glDeleteFramebuffers(heroLightFbo);
             GlStateManager._deleteTexture(heroLightMap);
             heroLightMap = -1;

@@ -487,8 +487,8 @@ void heroChord(vec3 dir, float lo, float hi) {
 // shade, fire balls 0-2: depth toward each), 2 (fire ball 3)
 const int HERO_LIGHT_N = 12;
 const int HERO_LIGHT_GROUPS = 3;
-// (HeroLight: the cache, on PallPass.HERO_LIGHT_UNIT; HeroLightReady 1: it holds this frame's cache, 0: none, each sample
-// computes its depths, heroLightDepths. Declared by the programs that include this file: fx_pall, fx_hero_light)
+// (HeroLight: the cache, on PallPass.HERO_LIGHT_UNIT; HeroLightReady 1: it holds this frame's cache, 0: none, no envelope shade.
+// Declared by the programs that include this file: fx_pall, fx_hero_light)
 
 // the size the light samples scale with (cap radius, or a matter row's size)
 float heroLightR() {
