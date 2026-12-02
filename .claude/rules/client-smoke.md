@@ -75,10 +75,11 @@ paths:
   `SmokeFrame.build`; chosen after, a fresh strike's first frame went to the matter rows whole as well as to its volume). A
   slot fades in and out over `HERO_FADE` 0.6 s (a fresh strike takes it at once, also into one of `FADE_ROOM` 32 slots above
   the cap while others fade out). Each cloud's shares are set before it emits
-  (`FarBlasts.shares`, summing to 1): its volume (its slot's share, less what it hands over), the raid's haze, and matter rows for
-  whatever neither draws. An old cloud hands over between `HANDOVER` 0.5 and 0.6 of its visible life (presentation) only where
-  the haze's grid covers it (`HazeField.coverage`: full within 300 m of the eye along x or z, none past 450 m); a cloud past the
-  grid keeps its volume or matter rows to the end (a Shahed-136 at 3 km had vanished at 0.6 of its life, `Review856HazeTest`).
+  (`FarBlasts.shares`, summing to 1): its volume (its slot's share), the raid's haze (what the slot leaves, where the haze's grid
+  covers it: `HazeField.coverage`, full within 300 m of the eye along x or z, none past 450 m), and matter rows for whatever
+  neither draws. Handover by need, never by age: a slotted cloud keeps its volume to the end (an age handover near the eye
+  turned the clouds players look at into 16 m haze at half their life while far ones kept their billows), and a cloud past the
+  grid keeps its volume or matter rows (a Shahed-136 at 3 km had vanished at 0.6 of its life, `Review856HazeTest`).
   The haze (`HazeField`, `FarBlasts.haze`) lays each such cloud's cached shape on one 64² grid of fixed 16 m cells centred on
   the eye on whole world cells (a cell following the farthest contributor jumped 8 → 64 m when a far cloud joined, a near
   column ×0.38), three layers per cell (cap, stem, low dust: column extinction, mean height, σv, soot) plus albedo and the

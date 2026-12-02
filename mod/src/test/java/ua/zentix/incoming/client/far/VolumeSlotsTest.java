@@ -37,21 +37,23 @@ class VolumeSlotsTest {
     }
 
     /**
-     * The handover to the haze: none before {@link FarBlasts#HANDOVER} of a cloud's visible life, all of it after the fade, smooth
-     * and monotone between (the matter is conserved: the haze draws 1 − the volume's share, {@code FarBlasts.haze}).
+     * Handover by need: a slotted cloud keeps its whole volume at any age, near the eye or far (an age handover turned the near
+     * clouds into haze at half their life while far ones kept their billows); only what its slot leaves goes to the haze within
+     * the grid's cover, the rest to its matter rows, always whole.
      */
     @Test
-    void oldCloudsHandOverSmoothly() {
-        double life = 276, prev = 0;
-        assertEquals(0, FarBlasts.handedOver(life, FarBlasts.HANDOVER * life - 1e-6), 0);
-        assertEquals(1, FarBlasts.handedOver(life, (FarBlasts.HANDOVER + FarBlasts.HANDOVER_FADE) * life + 1e-6), 0);
-        for (double t = 0; t <= life; t += 0.05) {
-            double h = FarBlasts.handedOver(life, t);
-            // a smoothstep's steepest step: 1.5 · dt / its span (no jump anywhere)
-            org.junit.jupiter.api.Assertions.assertTrue(h >= prev && h - prev <= 1.5 * 0.05 / (FarBlasts.HANDOVER_FADE * life) + 1e-9,
-                    "smooth and monotone at " + t + " s");
-            prev = h;
+    void aSlottedCloudKeepsItsVolumeAtAnyAge() {
+        for (double cover : new double[]{0, 0.5, 1}) {
+            double[] s = FarBlasts.shares(1, cover, true);
+            assertEquals(1, s[0], 0, "slotted: its volume whole (cover " + cover + ")");
+            assertEquals(0, s[1], 0, "no haze for a slotted cloud");
         }
+        for (double slot = 0; slot <= 1; slot += 0.1)
+            for (double cover : new double[]{0, 0.3, 1}) {
+                double[] s = FarBlasts.shares(slot, cover, true);
+                assertEquals(1, s[0] + s[1] + s[2], 1e-12, "matter whole");
+                assertEquals((1 - slot) * cover, s[1], 1e-12, "the haze draws what the fading slot leaves");
+            }
     }
 
     @Test

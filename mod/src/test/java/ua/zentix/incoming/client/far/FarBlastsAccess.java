@@ -4,11 +4,7 @@ package ua.zentix.incoming.client.far;
 public final class FarBlastsAccess {
     private FarBlastsAccess() {}
 
-    public static double handedOver(double life, double t) {
-        return FarBlasts.handedOver(life, t);
-    }
-
-    public static double[] shares(double slot, double handed, double cover, boolean hazeOk) {
-        return FarBlasts.shares(slot, handed, cover, hazeOk);
+    public static double[] shares(double slot, double cover, boolean hazeOk) {
+        return FarBlasts.shares(slot, cover, hazeOk);
     }
 }

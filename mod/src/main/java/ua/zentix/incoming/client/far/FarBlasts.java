@@ -1201,7 +1201,7 @@ public final class FarBlasts {
                 candidates++;
                 if (e.level != level || !e.alive || e.water != null) continue;
                 double t = BlastTime.seconds(BlastTime.ticks(), e.born, partial);
-                if (t < 0 || t >= e.model.life - HERO_FADE || handedOver(e, t) * cover(e, t, eye) >= 1) continue;
+                if (t < 0 || t >= e.model.life - HERO_FADE) continue;
                 double r = Math.max(HeroShape.capRadius(e.model, t), 1);
                 double dx = e.x + e.model.driftX(t) - eye.x, dy = e.y + e.model.height(t) - eye.y, dz = e.z + e.model.driftZ(t) - eye.z;
                 double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -1240,8 +1240,8 @@ public final class FarBlasts {
                 heroLeft++;
             }
         }
-        // this frame's shares, before any cloud emits: volume, haze (where its grid covers the cloud and its shape is there or a
-        // new one fits this frame's builds), the rest matter rows
+        // this frame's shares, before any cloud emits: volume (its slot), haze (what the slot leaves, where its grid covers the cloud
+        // and its shape is there or a new one fits this frame's builds), the rest matter rows
         int fresh = 0;
         for (Event e : EVENTS) {
             e.volumeShare = e.hazeShare = 0;
@@ -1250,8 +1250,9 @@ public final class FarBlasts {
             double t = BlastTime.seconds(BlastTime.ticks(), e.born, partial);
             if (t < 0 || t >= e.model.life) continue;
             double c = cover(e, t, eye);
-            e.hazeOk = c > 0 && (!e.vol.empty() || fresh++ < HAZE_NEW_PER_FRAME);
-            double[] sh = shares(e.heroSlot ? e.hero : 0, handedOver(e, t), c, e.hazeOk);
+            double slot = e.heroSlot ? e.hero : 0;
+            e.hazeOk = c > 0 && slot < 1 && (!e.vol.empty() || fresh++ < HAZE_NEW_PER_FRAME);
+            double[] sh = shares(slot, c, e.hazeOk);
             e.volumeShare = sh[0];
             e.hazeShare = sh[1];
         }
@@ -1328,40 +1329,22 @@ public final class FarBlasts {
     private static long volSpent, volFrom;
 
 
-    /**
-     * presentation (est.): an old cloud hands its matter to the raid's haze ({@link HazeField}) between {@link #HANDOVER} and
-     * {@link #HANDOVER} + {@link #HANDOVER_FADE} of its visible life, by crossfade: by then it is thin haze itself, and its slot
-     * goes to a younger cloud. The matter is the same at every share (the haze draws the model's matter at the cloud's age).
-     */
-    static final double HANDOVER = 0.5, HANDOVER_FADE = 0.1;
-
-    /** The share of a cloud handed to the haze by age (0..1, smooth). */
-    static double handedOver(Event e, double t) {
-        return handedOver(e.model.capLife, t);
-    }
-
-    /** As {@link #handedOver(Event, double)} for a cloud of visible life {@code life}, s. */
-    static double handedOver(double life, double t) {
-        double u = Math.clamp((t / Math.max(life, 1e-3) - HANDOVER) / HANDOVER_FADE, 0, 1);
-        return u * u * (3 - 2 * u);
-    }
-
     /** The haze grid's coverage of the cloud's centre at age t ({@link HazeField#coverage}). */
     private static double cover(Event e, double t, Vec3 eye) {
         return HazeField.coverage(e.x + e.model.driftX(t) - eye.x, e.z + e.model.driftZ(t) - eye.z);
     }
 
     /**
-     * A cloud's shares this frame (volume, haze, matter rows; they sum to 1, its matter whole): its slot's share {@code slot},
-     * less what it hands to the haze, which it does only where the haze's grid covers it ({@code cover}; handover × cover), and
-     * the haze the rest within its cover if it may draw it ({@code hazeOk}); whatever neither draws is matter rows. A cloud
-     * past the grid never hands over and is never dropped: a Shahed-136 seen from 3 km had vanished at 0.6 of its life
-     * (Review856HazeTest).
+     * A cloud's shares this frame (volume, haze, matter rows; they sum to 1, its matter whole): its slot's share {@code slot}, the
+     * haze what the slot leaves within the haze grid's cover ({@code cover}) if it may draw it ({@code hazeOk}), matter rows the
+     * rest. Handover by need: only a cloud past the {@link #VOL_MAX} largest on screen, or fading out of its slot, goes to the
+     * haze; a slotted cloud keeps its volume to the end at any age and distance. A handover by age near the eye turned the clouds
+     * players look at into 16 m haze at half their life while far ones kept their billows (review of A4), and the haze dropping
+     * far matter made a Shahed-136 seen from 3 km vanish at 0.6 of its life (Review856HazeTest).
      */
-    static double[] shares(double slot, double handed, double cover, boolean hazeOk) {
-        double volume = slot * (1 - handed * cover);
-        double haze = hazeOk ? (1 - volume) * cover : 0;
-        return new double[]{volume, haze, Math.max(1 - volume - haze, 0)};
+    static double[] shares(double slot, double cover, boolean hazeOk) {
+        double haze = hazeOk ? (1 - slot) * cover : 0;
+        return new double[]{slot, haze, Math.max(1 - slot - haze, 0)};
     }
 
     /** A land cloud of this world, alive: drawn by its volume and the haze (water strikes' clouds are clumps). */
