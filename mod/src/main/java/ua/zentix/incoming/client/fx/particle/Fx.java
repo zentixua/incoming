@@ -75,11 +75,12 @@ public final class Fx {
 
     /**
      * Water drop or clump: white-blue under world light (thick water spray scatters nearly all light, R∞ ≈ 0.9: as the mod's spray,
-     * {@code CloudPuffs.SPRAY}), real gravity, a streak of its last tick's path (motion blur).
+     * {@code CloudPuffs.SPRAY}), real gravity, a streak of its last tick's path (motion blur). Smooth at any size: up close the 16-texel
+     * spark sprite at 0.3–0.4 m would show 5 cm squares.
      */
     public static Spec drop() {
         return new Spec(Kind.DROP).color(0xE6EEF2, 0xF2F5F7).alpha(0.9f).fadeIn(0).fadeFrom(0.85f).gravity((float) (9.80665 / 400)).wind(0)
-                .streak(1).collide().budget(FxBudget.SPRAY);
+                .streak(1).collide().smooth().budget(FxBudget.SPRAY);
     }
 
     public static Spec flash() {
