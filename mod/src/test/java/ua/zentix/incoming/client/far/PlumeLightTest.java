@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * A fire plume's light cache ({@code hero.glsl} plumeLightCell, plumeLightPoint; {@link PlumeShape#lightCell}): its nodes lie in
  * the plume's own frame, so the cache keeps the shade across the column. Review of the cost work: with nodes over the plume's
- * box the sun transmittance inside a fire's column was off by 0.22 on average at its 6 m base (one interpolated value across its
+ * box the sun transmittance inside a fire's column is off by 0.08–0.15 on average at its base (one interpolated value across its
  * sunlit and shaded sides). Here the sun depth of {@code heroLightDepths} (group 0, a row: three samples toward the sun at 0.3,
  * 0.6, 1.4 noise sizes) at points spread over the plume as its matter, against the cache's trilinear read of the same depths at
  * its nodes, in the plume's frame and, for comparison, over its box.

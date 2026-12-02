@@ -101,8 +101,6 @@ float plumeKnotX(int k, float far) {
     return far * f * f;
 }
 
-// the plume's frame at eye-relative p (PlumeShape.extinction, its Java twin): out x downwind, crosswind c, n across the axis in
-// the vertical plane ((y − h)·cos θ, θ the axis slope); returns σy, σz, λ·cos θ·window (the smoke's extent along the path)
 // the axis at path x: rise, σy, σz, λ (knots interpolated in √(x/far)) and cos θ of its slope
 vec4 plumeAxis(float x, out float cosA) {
     float far = max(heroT(13).w, 1e-3);
@@ -121,6 +119,8 @@ vec4 plumeAxis(float x, out float cosA) {
     return k;
 }
 
+// the plume's frame at eye-relative p (PlumeShape.extinction, its Java twin): out x downwind, crosswind c, n across the axis in
+// the vertical plane ((y − h)·cos θ, θ the axis slope); returns σy, σz, λ·cos θ·window (the smoke's extent along the path)
 vec3 plumeFrame(vec3 p, out vec3 xcn) {
     vec4 o = heroT(13);
     vec2 w = heroT(14).xy;
@@ -345,7 +345,7 @@ const float HERO_KEEP_BALL = 0.4069;
 const int HERO_LIGHT_N = 12;
 // A fire plume's light cache nodes lie in its own frame (heroLightCell, heroLightPoint): along the path in √(x/far) as its knots,
 // across within 3σy and 3σz of the axis. Over its box (every 64 m on a 770 m plume) the nodes lost the shade across a fire's
-// column, a few metres between its sunlit and shaded sides (sun transmittance off by 0.22 on average at a 6 m base); live
+// column, a few metres between its sunlit and shaded sides (sun transmittance off by 0.08-0.15 on average at its base, PlumeLightTest); live
 // depths in the ray instead cost its registers (heroLit). PlumeLightTest: the cache against each point's own depths.
 // The node coordinates of the plume's last density sample (plumeAt), for its light at the same point
 vec3 gPlumeCell = vec3(0.0);
@@ -724,6 +724,7 @@ vec4 heroLightDepths(vec3 p, int g) {
 
 // node coordinates of eye-relative p in the loaded cloud's box (0 … HERO_LIGHT_N − 1 on each axis)
 vec3 heroLightCell(vec3 p) {
+    // a plume's cell is its last density sample's (plumeAt): every heroLit call follows plumeAt at the same point
     if (gPlume) return gPlumeCell;
     vec3 lo = heroT(10).xyz, hi = heroT(11).xyz;
     return clamp((p - lo) / max(hi - lo, vec3(1e-3)), 0.0, 1.0) * float(HERO_LIGHT_N - 1);
