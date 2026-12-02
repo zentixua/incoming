@@ -158,7 +158,10 @@ paths:
   crossing two thirds of what is left; past them a cloud takes two stratified samples lit from the cache, a matter row
   its noise-free Gaussian law integrated along the ray and lit once (`heroCrowd`; one light call in the program: a
   second inlined copy took `fx_pall` past its AMD compiler memory). A cloud's crowd is never a noise-free chord: caps
-  drew as smooth hard-edged balloons. The ray never computes light depths itself (`heroLit`: the
+  drew as smooth hard-edged balloons. A fire plume's cache nodes lie in its own frame (`plumeLightCell`,
+  `plumeLightPoint`, Java twin `PlumeShape.lightCell`, `PlumeLightTest`): along its path as its knots, across within 3σ of the
+  axis; over its box (every 64 m on 770 m) the nodes lost the shade across a fire's column (sun transmittance off by 0.08-0.15 on
+  average at the base, 0.01-0.02 in its frame). The ray never computes light depths itself (`heroLit`: the
   cache, or none when its program or target failed): `heroLightDepths` inlined in the volume ray (live depths for rows large
   on screen) held `fx_pall_hero` at 168 AMD VGPRs against 128 without, and at that occupancy a 100-strike raid cost 2.2× the
   GPU time (scene bench inside 54 → 25 ms): the ray's cost follows its registers, not its arithmetic (taking the two-stream

@@ -103,12 +103,9 @@ float plumeKnotX(int k, float far) {
 
 // the plume's frame at eye-relative p (PlumeShape.extinction, its Java twin): out x downwind, crosswind c, n across the axis in
 // the vertical plane ((y − h)·cos θ, θ the axis slope); returns σy, σz, λ·cos θ·window (the smoke's extent along the path)
-vec3 plumeFrame(vec3 p, out vec3 xcn) {
-    vec4 o = heroT(13);
-    vec2 w = heroT(14).xy;
-    vec3 q = p - o.xyz;
-    float x = dot(q.xz, w), c = q.z * w.x - q.x * w.y;
-    float far = max(o.w, 1e-3);
+// the axis at path x: rise, σy, σz, λ (knots interpolated in √(x/far)) and cos θ of its slope
+vec4 plumeAxis(float x, out float cosA) {
+    float far = max(heroT(13).w, 1e-3);
     float u = sqrt(clamp(x, 0.0, far) / far) * 8.0;
     int i = min(int(u), 7);
     float f = u - float(i);
@@ -120,7 +117,17 @@ vec3 plumeFrame(vec3 p, out vec3 xcn) {
     if (i > 0) s0 = 0.5 * (s + (a.x - heroT(plumeKnot(i - 1)).x) / max(x0 - plumeKnotX(i - 1, far), 1e-3));
     if (i < 7) s1 = 0.5 * (s + (heroT(plumeKnot(i + 2)).x - b.x) / max(plumeKnotX(i + 2, far) - x1, 1e-3));
     float slope = mix(s0, s1, f);
-    float cosA = inversesqrt(1.0 + slope * slope);
+    cosA = inversesqrt(1.0 + slope * slope);
+    return k;
+}
+
+vec3 plumeFrame(vec3 p, out vec3 xcn) {
+    vec4 o = heroT(13);
+    vec2 w = heroT(14).xy;
+    vec3 q = p - o.xyz;
+    float x = dot(q.xz, w), c = q.z * w.x - q.x * w.y;
+    float cosA;
+    vec4 k = plumeAxis(x, cosA);
     // the smoke's extent: behind the source its own width; a put-out source's near edge and the front soft over σy
     vec4 m = heroT(9);
     float e = max(k.y, 1.0);
@@ -334,12 +341,41 @@ float heroCapLobes(vec3 u, vec3 seed, out vec3 c0) {
 // capsule carries the source's matter: denser at the core, carved at the edge
 const float HERO_KEEP_SECTION = 0.5678;
 const float HERO_KEEP_BALL = 0.4069;
+// light cache nodes on each axis of a volume (PallPass.HERO_LIGHT_N; the cache below, heroLit)
+const int HERO_LIGHT_N = 12;
+// A fire plume's light cache nodes lie in its own frame (heroLightCell, heroLightPoint): along the path in √(x/far) as its knots,
+// across within 3σy and 3σz of the axis. Over its box (every 64 m on a 770 m plume) the nodes lost the shade across a fire's
+// column, a few metres between its sunlit and shaded sides (sun transmittance off by 0.22 on average at a 6 m base); live
+// depths in the ray instead cost its registers (heroLit). PlumeLightTest: the cache against each point's own depths.
+// The node coordinates of the plume's last density sample (plumeAt), for its light at the same point
+vec3 gPlumeCell = vec3(0.0);
+
+// node coordinates of frame point xcn (path, crosswind, across the axis) with the axis' σy, σz there
+vec3 plumeLightCell(vec3 xcn, float sy, float sz) {
+    float far = max(heroT(13).w, 1e-3);
+    float along = sqrt(clamp(xcn.x, 0.0, far) / far);
+    vec2 across = clamp(xcn.yz / (6.0 * vec2(max(sy, 1e-3), max(sz, 1e-3))) + 0.5, 0.0, 1.0);
+    return vec3(across.x, across.y, along) * float(HERO_LIGHT_N - 1);
+}
+
+// eye-relative point of node c of the loaded plume (plumeLightCell inverted)
+vec3 plumeLightPoint(vec3 c) {
+    vec4 o = heroT(13);
+    vec2 w = heroT(14).xy;
+    vec3 s = c / float(HERO_LIGHT_N - 1);
+    float x = max(o.w, 1e-3) * s.z * s.z, cosA;
+    vec4 k = plumeAxis(x, cosA);
+    float across = (s.x - 0.5) * 6.0 * k.y, n = (s.y - 0.5) * 6.0 * k.z;
+    return o.xyz + vec3(w.x * x - w.y * across, k.x + n / cosA, w.y * x + w.x * across);
+}
+
 // plume extinction with billows: the cross-section's profile eroded by noise drifting with the wind (texel 14.w the phase in
 // cycles of four noise sizes, 9.y the size), divided by the erosion's mean keep over a Gaussian cross-section, so each metre of
 // path carries the law's matter (presentation: billows; the matter and where it is are the law's)
 float plumeAt(vec3 p) {
     vec3 xcn;
     vec3 k = plumeFrame(p, xcn);
+    gPlumeCell = plumeLightCell(xcn, k.x, k.y);
     float peak = k.z / (6.2831853 * k.x * k.y);
     float g = exp(-min(0.5 * (xcn.y * xcn.y / (k.x * k.x) + xcn.z * xcn.z / (k.y * k.y)), 30.0));
     float size = max(heroT(9).y, 1.0);
@@ -626,7 +662,6 @@ void heroChord(vec3 dir, float lo, float hi) {
 // (67 % of the volume ray's time at 100 strikes); the billows' own shadow next to the sample (heroCapAt at h1, h2) stays live.
 // Groups: 0 (sun, up, down, away: the envelope beyond the billow samples toward each light), 1 (ground: the sunlit ground's
 // shade, fire balls 0-2: depth toward each), 2 (fire ball 3)
-const int HERO_LIGHT_N = 12;
 const int HERO_LIGHT_GROUPS = 3;
 // (HeroLight: the cache, on PallPass.HERO_LIGHT_UNIT; HeroLightReady 1: it holds this frame's cache, 0: none, each sample
 // computes its depths, heroLightDepths. Declared by the programs that include this file: fx_pall, fx_hero_light)
@@ -689,12 +724,14 @@ vec4 heroLightDepths(vec3 p, int g) {
 
 // node coordinates of eye-relative p in the loaded cloud's box (0 … HERO_LIGHT_N − 1 on each axis)
 vec3 heroLightCell(vec3 p) {
+    if (gPlume) return gPlumeCell;
     vec3 lo = heroT(10).xyz, hi = heroT(11).xyz;
     return clamp((p - lo) / max(hi - lo, vec3(1e-3)), 0.0, 1.0) * float(HERO_LIGHT_N - 1);
 }
 
 // eye-relative point of node c of the loaded cloud (heroLightCell inverted)
 vec3 heroLightPoint(vec3 c) {
+    if (gPlume) return plumeLightPoint(c);
     vec3 lo = heroT(10).xyz, hi = heroT(11).xyz;
     return lo + (hi - lo) * c / float(HERO_LIGHT_N - 1);
 }
