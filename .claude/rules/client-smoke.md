@@ -127,7 +127,24 @@ paths:
   underside over a street camera). A high cap shades the sun and its share of the sky dome on points below it
   (`heroCapAbove`; the light samples reach only 1.2-1.4 cap radii: ground dust under a 200 m cap glowed white).
   Veil's GLSL writer drops the semicolon after a statement `x++;`/`x--;` (shader fails only in game): write `x += 1;`.
-  The volume ray sits at the pall program's AMD scratch budget (`tools/amd_shader_check.py`, `fx_pall` 208 of 212 dwords): a
+  Cost (`fx_pall_hero`, `PallPass.heroMarch`): a frame whose pall holds only these volumes (`Frame.heroesOnly`, all non-nuclear
+  play) takes the volumes' own ray program, the same `hero.glsl` without the nuclear parts: inside the general ray (AMD 256
+  VGPRs, 200 dwords spilled) the list walk and texture reads ran at its occupancy, 2.3× slower (100 strikes inside, 2560×1600,
+  floor rung). Its one history half is resolved alone and the composite takes the rays as the volumes (`PallHeroHalf` 2). Each
+  volume's noise-free envelope depths toward its lights are baked once a frame into `HERO_LIGHT_N`³ nodes (`fx_hero_light`,
+  `heroLit`): the ~22 envelope sums a sample took were 67 % of the ray; the billows' own shadow next to the sample stays live.
+  Every crossing first takes its parts' closed-form chord (`heroChord`: each part a quadric of its normalised distance; cap
+  ball and volume-equivalent ellipsoid, `HeroShape.capEquivalentHeight`/`capMeanY` in texels 11.w/14.w; stem tube past its
+  rounded ends; skirt and ground dust ellipsoids `SKIRT_EQUIVALENT`; matter capsules as Gaussian tubes): a ray beside every
+  part's bounds takes nothing, the march takes only their span (the box span drew grain over the empty part). A pixel's
+  samples are `PallHeroBudget` (`Quality.heroSamples` × the rung's steps); past them a cloud takes two stratified samples lit
+  from the cache, a matter row its noise-free chord lit once (`heroCrowd`, one light call in the program: a second inlined
+  copy of the light took `fx_pall` past its AMD compiler memory). A cloud's crowd is never its noise-free chord: caps drew as
+  smooth hard-edged balloons. These volumes alone keep their own GPU budget in the detail ladder (`Quality.heroBudget`, LOW
+  3 / MEDIUM 5 / HIGH 8 ms, `PallDetailTest.volumesAloneKeepTheirOwnBudget`). Cost at 100 strikes, scene bench (A4 head,
+  floor rung): pall 15 / 14 / 24 ms outside / edge / inside, mostly ~30 billowed samples a ray
+  at ~1 ns (5 noise reads for the cap, 16 more for its billows' shadow near the camera) and ~20 crossings a ray inside a raid.
+  The volume ray sits at the pall program's AMD scratch budget (`tools/amd_shader_check.py`, `fx_pall` 200 of 212 dwords): a
   cloud's texels are read where used (`heroT`), never cached in a `vec4` array, and texel tables are code, not constant arrays
   indexed in a loop (the array cache and the capsule tables spilled 316).
 

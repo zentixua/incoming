@@ -85,6 +85,29 @@ class PallDetailTest {
     }
 
     /** Each interleave order visits every pixel of its n × n block once per n² frames. */
+    /**
+     * Frames with the conventional volumes alone keep their own GPU budget (Quality.heroBudget): a MEDIUM raid at 8 ms drops
+     * toward the floor where a nuclear frame at 8 ms keeps its rung; a lower setting has the smaller budget and the fewer samples a
+     * pixel, so it is cheaper on every rung.
+     */
+    @Test
+    void volumesAloneKeepTheirOwnBudget() {
+        PallPass.Quality[] q = {PallPass.Quality.LOW, PallPass.Quality.MEDIUM, PallPass.Quality.HIGH};
+        for (int i = 0; i < q.length; i++) {
+            assertTrue(q[i].heroBudget < q[i].budget, q[i] + ": the volumes alone cost less than the nuclear pall may");
+            if (i > 0) assertTrue(q[i - 1].heroBudget < q[i].heroBudget && q[i - 1].heroSamples < q[i].heroSamples, q[i - 1] + " is cheaper than " + q[i]);
+        }
+        for (boolean alone : new boolean[] {false, true}) {
+            PallPass.Detail d = new PallPass.Detail();
+            long[] clock = {0};
+            d.setting(PallPass.Quality.MEDIUM);
+            d.heroes(alone);
+            frames(d, 8, 2000, clock);
+            if (alone) assertTrue(d.level > PallPass.Quality.MEDIUM.step(), "volumes alone at 8 ms step down from MEDIUM");
+            else assertEquals(PallPass.Quality.MEDIUM.step(), d.level, "a nuclear frame at 8 ms keeps MEDIUM");
+        }
+    }
+
     @Test
     void interleaveOrderVisitsEveryBlockPixelOnce() {
         for (int n = 1; n <= PallPass.ORDER.length; n++) {

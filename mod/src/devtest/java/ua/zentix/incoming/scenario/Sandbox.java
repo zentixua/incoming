@@ -1589,18 +1589,6 @@ final class Sandbox {
     }
 
     private void onFrame(RenderFrameEvent.Post e) {
-        String snap = DustWallSteps.snap;
-        if (snap != null) {
-            DustWallSteps.snap = null;
-            Path to = dir.resolve("out").resolve("a1cost").resolve(snap + ".png");
-            try (NativeImage image = Screenshot.takeScreenshot(Minecraft.getInstance().getMainRenderTarget())) {
-                Files.createDirectories(to.getParent());
-                image.writeToFile(to);
-                Incoming.LOG.info("SANDBOX snap {} pall: {}", to, ua.zentix.incoming.client.nuclear.NukePall.describe());
-            } catch (IOException ex) {
-                Incoming.LOG.error("SANDBOX snap {} not written", to, ex);
-            }
-        }
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || !ready) return;
         float partial = e.getPartialTick().getGameTimeDeltaPartialTick(true);

@@ -1080,7 +1080,7 @@ public final class PallPass {
 
         ShaderInstance ray = march;
         if (singleMarch != null && (warming ? submits(singleMarch, true) : f.singleRay())) ray = singleMarch;
-        if (heroMarch != null && (warming ? submits(heroMarch, true) : f.heroesOnly() && DustWallDiag.heroRay)) ray = heroMarch;
+        if (heroMarch != null && (warming ? submits(heroMarch, true) : f.heroesOnly())) ray = heroMarch;
         // the ray draws the conventional volumes (the general ray or the volumes' own)
         boolean heroRay = ray == march || ray == heroMarch;
 
@@ -1107,7 +1107,7 @@ public final class PallPass {
             hl.safeGetUniform("SmokeBalls").set(f.smokeBalls);
             quad(hl, false, warming);
         }
-        boolean heroCache = heroLit && !warming && DustWallDiag.heroCache;
+        boolean heroCache = heroLit && !warming;
 
         boolean litFoot = fl != null && footMap >= 0 && (warming || f.hasLitFoot());
         // base light in a separate small table; main pass only samples it
@@ -1206,8 +1206,7 @@ public final class PallPass {
             m.safeGetUniform("SmokeBalls").set(f.smokeBalls);
             m.safeGetUniform("SmokeBallLight").set(f.smokeBallLight);
             m.safeGetUniform("PallFroxel").set(tile, VOLUME_NEAR, VOLUME_FAR, 0f);
-            boolean heroStats = pass == 3 && !warming && DustWallDiag.heroStats;
-            m.safeGetUniform("PallRayDiag").set((float) (DustWallDiag.rays | (heroStats ? 128 : 0)));
+            m.safeGetUniform("PallRayDiag").set((float) DustWallDiag.rays);
             m.safeGetUniform("PallHeroes").set((float) f.heroCount);
             m.safeGetUniform("PallHeroBudget").set((float) Math.max(1, Math.round(f.quality.heroSamples * (DustWallDiag.raySteps > 0 ? DustWallDiag.raySteps : step.steps))));
             m.safeGetUniform("HeroSky").set(f.heroSky.x, f.heroSky.y, f.heroSky.z);
@@ -1228,10 +1227,6 @@ public final class PallPass {
                 stamp(timing, 1);
             }
             quad(m, true, warming);
-            if (heroStats) {
-                DustWallDiag.heroStats = false;
-                heroStats(f.heroCount, ray == heroMarch);
-            }
             if (pass == 2) {
                 volumeLatest = volumeNext;
                 volumeHistory = true;
@@ -1976,37 +1971,6 @@ public final class PallPass {
         }
         if (buffers[0] == GL11.GL_NONE && buffers[1] == GL11.GL_NONE) buffers[0] = GL30.GL_COLOR_ATTACHMENT0;
         GL20.glDrawBuffers(buffers);
-    }
-
-    /** Diagnostics ({@code dw herostats=1}): the volume counts of this frame's rays read back once and logged. Stalls the GPU. */
-    private static void heroStats(int heroes, boolean own) {
-        int n = cellsW * cellsH;
-        FloatBuffer px = MemoryUtil.memAllocFloat(n * 4);
-        try {
-            GL11.glReadBuffer(GL30.GL_COLOR_ATTACHMENT1);
-            GL11.glReadPixels(0, 0, cellsW, cellsH, GL11.GL_RGBA, GL11.GL_FLOAT, px);
-            GL11.glReadBuffer(GL30.GL_COLOR_ATTACHMENT0);
-            float[][] v = new float[4][n];
-            int any = 0;
-            for (int i = 0; i < n; i++) {
-                for (int c = 0; c < 4; c++) v[c][i] = px.get(i * 4 + c);
-                if (v[3][i] > 0) any++;
-            }
-            StringBuilder b = new StringBuilder(String.format(java.util.Locale.ROOT, "SCENARIO hero-stats %d×%d rays, %d volumes, %s ray, %.1f %% with a list;",
-                    cellsW, cellsH, heroes, own ? "own" : "general", 100.0 * any / Math.max(n, 1)));
-            String[] names = {"live", "samples", "crossed", "rows crossed"};
-            for (int c = 0; c < 4; c++) {
-                float[] a = v[c];
-                double sum = 0;
-                for (float x : a) sum += x;
-                java.util.Arrays.sort(a);
-                b.append(String.format(java.util.Locale.ROOT, " %s mean %.1f p50 %.0f p95 %.0f max %.0f;", names[c], sum / Math.max(n, 1),
-                        a[n / 2], a[(int) (n * 0.95)], a[n - 1]));
-            }
-            Incoming.LOG.info(b.append(" ").append(ua.zentix.incoming.client.far.MatterRows.describe()).toString());
-        } finally {
-            MemoryUtil.memFree(px);
-        }
     }
 
     /** Ray target for interleave n: one pixel per n × n block of the ray frame; history stays (same frame size). */
