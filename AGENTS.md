@@ -123,8 +123,7 @@ last dust cloud, looks and sounds like the best real footage, and the world reme
 - **Reality is the frame:** everything has a cause, place, time and size; one set of laws everywhere, for everyone.
   Inside it the picture decides; it never leaves it. Deviations only deliberate and open.
 - **No deeper than the screen:** precision nobody sees or hears is no goal.
-- **Beautiful and smooth, for everyone** (Artem, 02.12): frame cost is judged by what is seen, not by the last
-  version; no fixed FPS floor. Laggy pretty and smooth ugly both fail.
+- **Beautiful and smooth, for everyone** (Artem, 02.12): laggy pretty and smooth ugly both fail; no fixed FPS floor.
 - **Player sets conditions, world answers:** configure causes, not consequences.
 - **Simple and ready-made beats clever:** alike things work alike, no patches.
 - **One mod among many:** change only our own, get along with other mods.
@@ -150,8 +149,8 @@ last dust cloud, looks and sounds like the best real footage, and the world reme
    Never add what reality lacks (fire on every block, smoke from nowhere, impossible colour/flight, 200 m craters,
    "space" effects).
 - **Vanilla first** (Artem, 20.11): the look is built and accepted without shaders first; under a shader pack (Iris)
-  every effect works and looks at least as good, never broken. Accept: vanilla frames, then one GPU shader-pack check
-  on the last head.
+  every effect works and looks at least as good, never broken. Accept in both: vanilla frames, then one GPU
+  shader-pack check on the last head.
 - **Not done by design** (Artem, 19.11): consequence sliders (damage ×), Hollywood craters, pixel smoke, a small
   "game-size" nuke default, smoke or fire shorter than its law.
 - **Every weapon, the nuke included,** has a realistic and cinematic launch, flight and impact (Artem, 07.11).
@@ -159,10 +158,10 @@ last dust cloud, looks and sounds like the best real footage, and the world reme
   and damage follow real specs/laws. Each number from `WeaponSpec` or law with nearby source; missing-data values
   marked `(est.)`, approximate laws identified.
 - **Picture and performance both** (Artem, 25.10-02.12): optimizing never visibly hurts the picture; presets fit PCs,
-  the top looks best. A visibly better technique (volume over sprites) may cost more; unseen cost is cut. Each
-  effect holds a frame-cost limit at any strike count; redesign what needs hacks. Optimize what is visibly slow (tick,
-  memory, saves, frame, network) by measurement unasked: real play, player's pack and shaders, heaviest moment
-  smooth, hitches and 1 % lows.
+  the highest looks best. Frames buy what is seen: a visibly better technique may cost a bit more, unseen cost is
+  cut, no slowdown ships without visible gain. Each effect holds a frame-cost limit at any strike count;
+  redesign what needs hacks. Optimize what is visibly slow (tick, preparation, memory, saves, frame, network) by
+  measurement unasked: real play, player's pack and shaders, heaviest moment, hitches and 1 % lows.
 - **Flight/air defense use our own game model** (Artem, 21.10): plausible/serious, not 1:1 real flight specs, guidance,
   radar or damage models. Shared class laws (inertia/bank, altitude-speed trade, gravity/drag/wind for unpowered,
   `guidance/`); game numbers in `WeaponSpec.Handling`, `Ballistic`, marked “not physical”.
