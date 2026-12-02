@@ -569,6 +569,8 @@ public final class PallPass {
         public int mushroomCount;
         /** Hero volumes in the table's row {@link MushroomField#HERO_ROW} ({@code HeroVolumes}, {@code hero.glsl}), and count. */
         public int heroCount;
+        /** The raid's haze cells are in {@link #mushrooms} ({@code MushroomField.HAZE_ROW}) this frame. */
+        public boolean haze;
         /**
          * Sky light on hero volumes, linear (white horizontal wall = 1): the puffs' law, light on matter under open sky as on
          * blocks there (FarView.sky: the light map's open-sky value with the clouds' tint) less the sun's share on that wall,
@@ -1010,6 +1012,14 @@ public final class PallPass {
             mushroomBuffer.clear();
             mushroomBuffer.put(f.mushrooms, lists * MushroomField.WIDTH * 4, MushroomField.WIDTH * listRows * 4).flip();
             GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, lists, MushroomField.WIDTH, listRows, GL11.GL_RGBA, GL11.GL_FLOAT, mushroomBuffer);
+            // the raid's haze cells (HazeField), only while the haze row is in the frame
+            if (f.haze) {
+                int hazeRows = ua.zentix.incoming.client.fx.smoke.HazeField.ROWS;
+                mushroomBuffer.clear();
+                mushroomBuffer.put(f.mushrooms, MushroomField.HAZE_ROW * MushroomField.WIDTH * 4, MushroomField.WIDTH * hazeRows * 4).flip();
+                GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, MushroomField.HAZE_ROW, MushroomField.WIDTH, hazeRows, GL11.GL_RGBA, GL11.GL_FLOAT,
+                        mushroomBuffer);
+            }
         }
         view.positiveZ(FORWARD).negate();
         if (previousEye == null || previousEye.distanceToSqr(eye) > JUMP * JUMP) history = false;

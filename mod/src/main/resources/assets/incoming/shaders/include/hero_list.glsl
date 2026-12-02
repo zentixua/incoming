@@ -11,6 +11,9 @@ const int HERO_LIST_ROW = HERO_ROW + 32;
 const int HERO_TILES_X = 32;
 const int HERO_TILES_Y = 18;
 const int HERO_POOL = 768;
+// the raid's haze cells (HazeField) after the tile lists: HAZE_N² cells of 5 texels (cap, stem, low layers, albedo, combined)
+const int HAZE_ROW = HERO_LIST_ROW + 96;
+const int HAZE_N = 64;
 
 // the cloud or matter row number at pool entry e of the tile lists (−1: none)
 int heroListEntry(sampler2D table, int e) {

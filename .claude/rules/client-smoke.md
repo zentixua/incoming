@@ -74,16 +74,25 @@ paths:
   extinction per part, stem foot/top σ and soot share). Slots are chosen before any source emits (`FarBlasts.heroSlots` in
   `SmokeFrame.build`; chosen after, a fresh strike's first frame went to the matter rows whole as well as to its volume). A
   slot fades in and out over `HERO_FADE` 0.6 s (a fresh strike takes it at once, also into one of `FADE_ROOM` 32 slots above
-  the cap while others fade out); while it is not whole the cloud's clumps go to the matter rows at the share the slot
-  leaves (`Sink.hero`).
+  the cap while others fade out). The share no slot draws (past the cap, a slot fading, an old cloud handed over between
+  `HANDOVER` 0.5 and 0.6 of its visible life, presentation) is the raid's haze (`HazeField`, `FarBlasts.haze`): each such
+  cloud's cached shape laid on one world-anchored 64² grid of power-of-two cells (4–64 m, hysteresis), three layers per cell
+  (cap, stem, low dust: column extinction, mean height, σv, soot) plus albedo and the layers combined, drawn in the ray as a
+  row of kind 3 (cells in the table's `HAZE_ROW` rows). Matter whole (`HazeFieldTest`: grid exact, drawn field within 1 %,
+  300 clouds all in), no life of its own: it ends with each cloud's model; overlapping clouds add, no merging. With the volume
+  on a land cloud emits no cap/stem/skirt/ground clumps at all (matter rows and puffs take them only with the volume off, and
+  for water strikes). The density sample reads the four nearest cells bilinearly, the light's samples the nearest cell's
+  combined layers (the bilinear read in every light sample took `fx_pall` past its AMD compiler budget); the fire-light
+  balls' loop has a bound the compiler cannot fold (unrolled, its eight envelope samples inlined every kind's density:
+  compiler memory 1126 → 910 MB).
   Light by the open-sky laws, not the pall's: sky light on matter as on open-sky blocks (`PallPass.Frame.heroSky`; the
   pall's sky colour drew it blue by day and black at dusk), fire light with reach 16 r and on-screen cap (`fx_balls.glsl`;
   unclipped, a crater fire 80 m below lit the night cap flat orange). Volumes never enter the near volume: a frame with
   nothing else for the pall (`Frame.heroesOnly`) skips its passes and clears its sums to clear air.
 
-- A cloud's cap/stem/skirt/ground clumps are not emitted while its slot is whole. Every other source is matter rows of the same table
+- Every other source is matter rows of the same table
   (`MatterRows`, kind 1 in texel 10.w): the clumps the preparation replays for it (curtain, condensation, water,
-  launch clouds, debris smoke, clouds past the cap, a fading slot's parts by `Sink.hero`), binned in emission order at equal
+  launch clouds, debris smoke), binned in emission order at equal
   extinction shares (a clump on a share's boundary split there; a full source always its ten bins: whole clumps or a bin
   count following the clumps regrouped a water strike's mist ring with its landing jets, a ray's transmittance 0.61 in one
   frame at the street camera, `WaterMatterSwitchTest`) and moment-matched to capsules (Gaussian of σ around a segment), five

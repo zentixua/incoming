@@ -34,6 +34,10 @@ public final class SmokeFrame {
             / HeroShape.TEXELS;
     private static final float[] HERO_PROBE = new float[MushroomField.WIDTH * MushroomField.HERO_ROWS * 4];
 
+    /** The raid's haze and its cells ({@link HazeField}: the table's haze rows). */
+    private static final HazeField HAZE = new HazeField();
+    private static final float[] HAZE_CELLS = new float[HazeField.ROWS * MushroomField.WIDTH * 4];
+
     /** This frame's grid ({@link #build}). */
     private static SmokeGrid.Frame grid;
 
@@ -78,6 +82,10 @@ public final class SmokeFrame {
         org.joml.Vector3f look = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getLookVector();
         int plumes = on ? ua.zentix.incoming.client.fx.FireSmoke.rows(eye, new Vec3(look.x(), look.y(), look.z()), SmokeGrid.seconds(partial), probe, 0, shown,
                 HERO_ROWS_ALL - shown) : 0;
+        // the raid's haze (the cloud matter no slot draws) as one row and its cells (HazeField), then the matter rows
+        boolean haze = on && shown + plumes < HERO_ROWS_ALL && FarBlasts.haze(eye, partial, HAZE) > 0
+                && HAZE.write(probe, (shown + plumes) * HeroShape.TEXELS * 4, HAZE_CELLS, 0);
+        plumes += haze ? 1 : 0;
         int matter = on && MatterRows.on() ? MatterRows.write(eye, probe, 0, shown + plumes, HERO_ROWS_ALL - shown - plumes) : 0;
         matter += plumes;
         boolean heroes = clouds + matter > 0;
@@ -85,6 +93,7 @@ public final class SmokeFrame {
             if (pall != null) {
                 pall.smoke = null;
                 pall.heroCount = 0;
+                pall.haze = false;
             }
             return pall;
         }
@@ -92,6 +101,8 @@ public final class SmokeFrame {
         int row = MushroomField.HERO_ROW * MushroomField.WIDTH * 4;
         f.heroCount = FarBlasts.heroesShown() + matter;
         System.arraycopy(probe, 0, f.mushrooms, row, Math.min(probe.length, f.heroCount * HeroShape.TEXELS * 4));
+        f.haze = haze;
+        if (haze) System.arraycopy(HAZE_CELLS, 0, f.mushrooms, MushroomField.HAZE_ROW * MushroomField.WIDTH * 4, HAZE_CELLS.length);
         f.smoke = smoke ? grid : null;
         if (f.heroCount > 0) {
             // the puffs' sky light (FarView.sky: open-sky light map, clouds' tint), linear, less the sun on a white horizontal wall

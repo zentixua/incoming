@@ -75,12 +75,72 @@ int matterB(int j) {
 bool gMatter = false;
 // a fire plume (FireSmoke, PlumeShape, kind 2 in texel 10.w): a matter row whose matter is the Gaussian plume law itself
 bool gPlume = false;
+// the raid's haze (HazeField, kind 3): the cloud matter no slot draws, on one grid; the material of its last sample (matterAt)
+bool gHaze = false;
+float gHazeSoot = 0.0;
+vec3 gHazeW = vec3(0.5);
 
 void heroLoad(int k) {
     gHAt = ivec2((k % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + k / HERO_PER_ROW);
     float kind = heroT(10).w;
     gMatter = kind > 0.5;
-    gPlume = kind > 1.5;
+    gPlume = kind > 1.5 && kind < 2.5;
+    gHaze = kind > 2.5;
+}
+
+// texel l of haze cell (i, j): layers 0–2 (column extinction per m², mean height, σv, soot share), 3 the albedo, 4 the layers combined
+vec4 hazeCell(int i, int j, int l) {
+    int idx = (j * HAZE_N + i) * 5 + l;
+    return texelFetch(Sampler7, ivec2(idx % 256, HAZE_ROW + idx / 256), 0);
+}
+
+// the haze's extinction at p from its nearest cell's combined layers alone: the light's samples (an envelope a cell or more away; the bilinear read
+// at every one of them took the volume program past its AMD compiler budget)
+float hazeNear(vec3 p) {
+    vec4 o = heroT(0);
+    int n = int(o.w + 0.5);
+    int i = int(floor((p.x - o.x) / o.z)), j = int(floor((p.z - o.y) / o.z));
+    if (i < 0 || j < 0 || i >= n || j >= n) return 0.0;
+    vec4 c = hazeCell(i, j, 4);
+    float sd = max(c.z, 0.5);
+    return c.x / (2.5066283 * sd) * exp(-min((p.y - c.y) * (p.y - c.y) / (2.0 * sd * sd), 30.0));
+}
+
+// noise-free haze extinction at eye-relative p (HazeField.extinction, its Java twin): each layer's column, mean height and σv
+// bilinear between the four nearest cell centres, weighted by their columns; with material, the soot share and the nearest
+// cell's albedo into gHazeSoot, gHazeW
+float hazeSmooth(vec3 p, bool material) {
+    vec4 o = heroT(0);
+    float u = (p.x - o.x) / o.z - 0.5, v = (p.z - o.y) / o.z - 0.5;
+    int i0 = int(floor(u)), j0 = int(floor(v)), n = int(o.w + 0.5);
+    float fu = u - float(i0), fv = v - float(j0);
+    float sum = 0.0, soot = 0.0;
+    for (int l = 0; l < 3; l++) {
+        float e = 0.0, m = 0.0, m2 = 0.0, s = 0.0;
+        for (int k = 0; k < 4; k++) {
+            int i = i0 + k % 2, j = j0 + k / 2;
+            if (i < 0 || j < 0 || i >= n || j >= n) continue;
+            float wu = 1.0 - fu, wv = 1.0 - fv;
+            if (k % 2 == 1) wu = fu;
+            if (k / 2 == 1) wv = fv;
+            vec4 c = hazeCell(i, j, l);
+            float ce = c.x * wu * wv;
+            e += ce;
+            m += ce * c.y;
+            m2 += ce * (c.y * c.y + c.z * c.z);
+            s += ce * c.w;
+        }
+        if (e <= 0.0) continue;
+        float mean = m / e, sd = sqrt(max(m2 / e - mean * mean, 0.25));
+        float d = e / (2.5066283 * sd) * exp(-min((p.y - mean) * (p.y - mean) / (2.0 * sd * sd), 30.0));
+        sum += d;
+        soot += d * s / e;
+    }
+    if (material && sum > 0.0) {
+        gHazeSoot = soot / sum;
+        gHazeW = hazeCell(clamp(int(floor(u + 0.5)), 0, n - 1), clamp(int(floor(v + 0.5)), 0, n - 1), 3).rgb;
+    }
+    return sum;
 }
 
 // plume knots (PlumeShape.KNOT_TEXELS): rise above the source, σy, σz, extinction per metre of path; knot k at path far·(k/8)²
@@ -150,6 +210,11 @@ float plumeGap(vec3 p) {
 // noise-free extinction of a matter row at p, and the largest capsule peak there (for the billows' profile)
 float matterSmooth(vec3 p, out float peak) {
     if (gPlume) return plumeSmooth(p, peak);
+    if (gHaze) {
+        float h = hazeNear(p);
+        peak = h;
+        return h;
+    }
     float sum = 0.0;
     peak = 0.0;
     for (int j = 0; j < 5; j++) {
@@ -168,6 +233,8 @@ float matterSmooth(vec3 p, out float peak) {
 // distance to a matter row's support (three σ around each capsule's segment), conservative
 float matterGap(vec3 p) {
     if (gPlume) return plumeGap(p);
+    // the haze fills its box (the ray's box crossing bounds it)
+    if (gHaze) return 0.0;
     float g = 1e9;
     for (int j = 0; j < 5; j++) {
         vec4 a = heroT(matterA(j)), b = heroT(matterB(j));
@@ -345,6 +412,7 @@ float plumeAt(vec3 p) {
 
 float matterAt(vec3 p) {
     if (gPlume) return plumeAt(p);
+    if (gHaze) return hazeSmooth(p, true);
     float size = max(heroT(9).y, 1.0);
     vec3 c = (p - heroT(0).xyz) / (2.0 * size) * 0.5 + vec3(0.41, 0.13, 0.67);
     float n = texture(PallNoise, c).r;
@@ -434,8 +502,13 @@ vec4 heroStep(vec3 p, float cone) {
     // material: cap and stem soot (shares heroT(1).w, heroT(12).y of their extinction) and dust ω' by part
     float sootShare = heroT(1).w;
     if (gMatter) sootShare = heroT(9).x;
+    vec3 dustW = heroT(7).rgb;
+    if (gHaze) {
+        sootShare = gHazeSoot;
+        dustW = gHazeW;
+    }
     float capSoot = sig.x * sootShare, stemSoot = sig.y * heroT(12).y, soot = capSoot + stemSoot;
-    vec3 w = (soot * vec3(SMOKE_SOOT_W) + (sig.x - capSoot) * heroT(7).rgb + (sig.y - stemSoot + sg) * heroT(8).rgb + sig.z * heroT(9).rgb) / st;
+    vec3 w = (soot * vec3(SMOKE_SOOT_W) + (sig.x - capSoot) * dustW + (sig.y - stemSoot + sg) * heroT(8).rgb + sig.z * heroT(9).rgb) / st;
     float g = (soot * SMOKE_SOOT_G + (st - soot) * SMOKE_DUST_G) / st;
     // depths toward lights: own billow at the point (self-shadow over a tenth of the cap) and the noise-free envelope beyond
     // own billows toward the light: two cap samples with their domes (a sunlit dome top is lit, the fold behind it is not);
@@ -501,7 +574,10 @@ vec4 heroStep(vec3 p, float cone) {
     // (two samples), single scattering with the phase, under the puffs' law (fx_balls.glsl ballsToward): no light beyond
     // HERO_BALL_REACH radii (no shadows of the world), and no brighter than on-screen fire. Without them the crater fire
     // ~80 m below lit the whole night cap flat orange (R/B 24) where its puffs stayed moonlit (hero-report §4)
-    for (int i = 0; i < 4; i++) {
+    // the balls' loop is not unrolled (a bound the compiler cannot fold): unrolled, its eight envelope samples were each inlined
+    // with every kind's density, the volume program's AMD compiler memory past its budget
+    int balls = 4 + int(min(PallHeroes, 0.0));
+    for (int i = 0; i < balls; i++) {
         float r = SmokeBalls[i].w;
         if (r <= 0.0) continue;
         vec3 c = SmokeBalls[i].xyz - p;

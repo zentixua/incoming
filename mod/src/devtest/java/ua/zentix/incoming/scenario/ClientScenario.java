@@ -2036,7 +2036,7 @@ public final class ClientScenario {
         // smoke-raid: 150 strikes (Shahed-136, Grad, cruise missile) over a 300 m town-sized area at once, seen from 300 m and 40 m up
         // (INCOMING_RAID_TIME, default day 6000); frames by age, the volume's cost in the per-second lines
         boolean raid = "smoke-raid".equals(mode);
-        // INCOMING_HERO_MAX: volume slots (0: every cloud by its puffs, the baseline)
+        // INCOMING_HERO_MAX: volume slots (0: every cloud as the raid's haze)
         if (raid && System.getenv("INCOMING_HERO_MAX") != null)
             ua.zentix.incoming.client.far.FarBlasts.scenarioHeroMax(Integer.parseInt(System.getenv("INCOMING_HERO_MAX")));
         boolean fire = "smoke-fire".equals(mode), mass = raid || "smoke-mass".equals(mode), war = mass || "smoke-war".equals(mode);
@@ -2557,7 +2557,8 @@ public final class ClientScenario {
             if ("smoke-raid".equals(smokeMode)) {
                 for (int s : System.getenv("INCOMING_RAID_EYE") != null ? new int[]{15, 30, 45, 60, 70, 80, 100, 120, 150}
                         : new int[]{5, 15, 30, 60, 90, 120, 180}) shot(b + 20 * s, "smoke_raid_" + s + "s");
-                // INCOMING_RAID_PUFFS_AT s: from then the clouds are puffs (volumes off), with shots 2 s and 8 s after (A/B)
+                // INCOMING_RAID_PUFFS_AT s: from then no cloud holds a volume slot (every cloud is the raid's haze), with shots 2 s
+                // and 8 s after (A/B of the haze against the volumes)
                 // INCOMING_RAID_DIAG_SWEEP "from to": each second a normal shot, one without the pall's world terms (PallDiag 16)
                 // and one without the pall (PallDiag 4), to place a defect in its pass
                 String sweep = System.getenv("INCOMING_RAID_DIAG_SWEEP");
@@ -2588,8 +2589,8 @@ public final class ClientScenario {
                 if (puffsAt != null) {
                     int ps = Integer.parseInt(puffsAt.trim());
                     at(b + 20 * ps, () -> ua.zentix.incoming.client.far.FarBlasts.scenarioHeroMax(0));
-                    shot(b + 20 * (ps + 2), "smoke_raid_" + (ps + 2) + "s_puffs");
-                    shot(b + 20 * (ps + 8), "smoke_raid_" + (ps + 8) + "s_puffs");
+                    shot(b + 20 * (ps + 2), "smoke_raid_" + (ps + 2) + "s_haze");
+                    shot(b + 20 * (ps + 8), "smoke_raid_" + (ps + 8) + "s_haze");
                 }
                 at(b + 20 * 182, () -> {
                     Incoming.LOG.info("SCENARIO done");

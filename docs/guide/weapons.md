@@ -478,7 +478,9 @@ no shell. Its negative-phase history and outer extent are estimates. By day the 
 night, when cold air near the ground holds it down. A cloud stays visible for a time that grows with the charge, as in footage of real
 strikes: about 2 minutes for a Lancet or a Grad, 4.5 for a Shahed, 6.5 for a cruise missile, a little longer for a hit on stone or
 a building. It thins out where it drifts and is never cut off at once; the low dust goes a little sooner. A burst in
-the air that lifts no dust from the ground is gone within a minute. Sparks, clods of earth, the dust and sparks of fragment hits and, where fuel was left in the tank, burning
+the air that lifts no dust from the ground is gone within a minute. In a raid, clouds past half their time, and any beyond
+the 256 largest on screen, are drawn as one haze drifting over the area: where clouds overlap their dust adds up, and each
+cloud's share still thins and ends on its own time. Sparks, clods of earth, the dust and sparks of fragment hits and, where fuel was left in the tank, burning
 pieces are particles. A burning piece in flight leaves puffs of grey-black wood smoke that rise with their own heat and
 drift away, and its flame lights the smoke around it. The bomb's blast is drawn the same way: a
 breach gives the cloud of the part of the charge that went into the air, a deeper blast a smaller cloud from the mouth of

@@ -69,7 +69,11 @@ public final class HeroTiles {
             for (int q = 0; q < RECTS; q++) RECT[r + q * 4] = -1;
             boolean any = false;
             float near = Float.MAX_VALUE;
-            if (table[at + 43] > 1.5f) {
+            if (table[at + 43] > 2.5f) {
+                // the raid's haze: its grid's box (HazeField)
+                float d = rect(x0, y0, z0, x1, y1, z1, viewProjection, r);
+                if (d >= 0) { any = true; near = d; } else RECT[r] = -1;
+            } else if (table[at + 43] > 1.5f) {
                 // a fire plume: its path's segments' own boxes (PlumeShape.SEGMENTS), as a matter row's capsules
                 for (int j = 0; j < 5; j++) {
                     int[] seg = ua.zentix.incoming.client.fx.smoke.PlumeShape.SEGMENTS[j];
