@@ -383,6 +383,8 @@ public final class FireSmoke implements SmokeGrid.Source {
     static final double KNOTS_EVERY = 0.25;
     static final int KNOT_BUILDS = 8;
     private static int knotBuilds;
+    /** The grid clock of this frame's builds: the count restarts whenever it moves (both paths: rows with the volume on, emit off). */
+    private static double knotFrame = Double.NaN;
     private static final java.util.ArrayList<FireSmoke> ORDER = new java.util.ArrayList<>();
 
     /**
@@ -392,7 +394,6 @@ public final class FireSmoke implements SmokeGrid.Source {
      */
     public static int rows(Vec3 eye, Vec3 forward, double seconds, float[] table, int row, int from, int max) {
         PLUMES.removeIf(f -> f.gone || f.ended(seconds));
-        knotBuilds = 0;
         ORDER.clear();
         ORDER.addAll(PLUMES);
         for (FireSmoke f : ORDER) f.score = f.score(eye, forward);
@@ -420,6 +421,12 @@ public final class FireSmoke implements SmokeGrid.Source {
     private boolean knots(double seconds) {
         double u = plume.wind;
         double far = Math.min(visible, u * (seconds - start));
+        // a new frame (its grid clock) restarts the builds on both paths: reset only by the rows (the volume on), the fallback froze
+        // every plume after eight builds a session (front 6.1 m of 30 at 10 s, Review856FallbackFreezeTest)
+        if (seconds != knotFrame) {
+            knotFrame = seconds;
+            knotBuilds = 0;
+        }
         boolean fresh = Double.isNaN(knotsAt);
         if (fresh || seconds - knotsAt >= KNOTS_EVERY && knotBuilds < KNOT_BUILDS) {
             if (!fresh) knotBuilds++;
