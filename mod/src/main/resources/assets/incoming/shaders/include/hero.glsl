@@ -353,9 +353,10 @@ float heroErf(float x) {
 float gChTau = 0.0, gChTauT = 0.0, gChIn = 1e9, gChOut = -1e9, gChTop = 0.0, gChAt = 0.0, gChKind = 0.0, gChSig = 0.0;
 // this crossing is past the pixel's samples (heroCrowd): heroStep takes these extinctions at the chord's place
 bool gCrowd = false;
-// a matter row marched within the pixel's samples computes its own light depths (heroLightDepths): its matter is metres to tens
-// across in a box of hundreds, where the cache's nodes (a 770 m plume's every 64 m) lose the shade across a fire's column (sun
-// transmittance off by 0.22 on average at a 6 m base, review)
+// a matter row marched within the pixel's samples and large on screen (HERO_FINE_PX) computes its own light depths
+// (heroLightDepths): its matter is metres to tens across in a box of hundreds, where the cache's nodes (a 770 m plume's every
+// 64 m) lose the shade across a fire's column (sun transmittance off by 0.22 on average at a 6 m base, review); every row live
+// cost a raid the cache's whole gain back
 bool gRowLive = false;
 vec3 gCrowdSig = vec3(0.0);
 float gCrowdSg = 0.0;
@@ -794,7 +795,7 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
         // past the pixel's budget (the crowd behind the nearest crossings: a peak tile lists ~230) every crossing takes a bounded
         // cost: its matter whole
         gCrowd = false;
-        gRowLive = gMatter;
+        gRowLive = gMatter && heroLightR() > HERO_FINE_PX * max(sp.x, 1.0) * gPixel;
         bool strat = gMatter;
         if (used >= budget) {
             if (gMatter) {

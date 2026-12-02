@@ -137,10 +137,10 @@ paths:
   cap's unit ball padded by its billows, the stem's tube past its rounded ends, the skirt and ground dust within 2^¼ of their
   radii, matter capsules 3σ around their segments): a ray beside every part's bounds takes nothing and the march takes only
   their span (the box span drew grain over the empty part). A pixel's samples are `PallHeroBudget` (`Quality.heroSamples` × the
-  rung's steps: LOW 2, MEDIUM and HIGH 4), each crossing two thirds of what is left; past them a cloud takes two stratified samples lit from the cache, a
+  rung's steps: LOW 2, MEDIUM and HIGH 4, half below LOW), each crossing two thirds of what is left; past them a cloud takes two stratified samples lit from the cache, a
   matter row its noise-free Gaussian law integrated along the ray and lit once (`heroCrowd`; one light call in the program: a
   second inlined copy took `fx_pall` past its AMD compiler memory). A cloud's crowd is never a noise-free chord: caps drew as
-  smooth hard-edged balloons. A matter row marched within the samples computes its own light depths (`gRowLive`): the cache's
+  smooth hard-edged balloons. A matter row marched within the samples and large on screen computes its own light depths (`gRowLive`): the cache's
   nodes over a plume's box (every 64 m on 770 m) lost the shade across a fire's column. These volumes alone keep their own GPU
   budget in the detail ladder (`Quality.heroBudget`, LOW 3 / MEDIUM 5 / HIGH 8 ms; a change of the frames' kind restarts the
   window, `PallDetailTest.volumesAloneKeepTheirOwnBudget`); the budget does not hold in a raid: at 100 strikes, 2560×1600 the
