@@ -1341,7 +1341,7 @@ public final class FarBlasts {
      * {@code h}, after {@link #heroes} (its rebuild plan covers these clouds). Returns the clouds added.
      */
     public static int haze(Vec3 eye, float partial, HazeField h) {
-        h.begin();
+        h.begin(eye.x, eye.z);
         int added = 0, fresh = 0;
         for (Event e : EVENTS) {
             if (!drawn(e)) continue;
@@ -1428,7 +1428,7 @@ public final class FarBlasts {
         b.append(String.format(Locale.ROOT, "calls %d events %d slotted %d shown %d max %d entered %d left %d cpu %.2f ms/frame (max %.2f)", heroCalls,
                 heroCandidates, slotted, heroesShown, HERO_MAX, heroEntered, heroLeft, heroSpentCalls > 0 ? heroSpentNanos * 1e-6 / heroSpentCalls : 0,
                 heroSpentMax * 1e-6));
-        b.append(" builds ").append(volBuilds);
+        b.append(" builds ").append(volBuilds).append(' ').append(ua.zentix.incoming.client.fx.smoke.SmokeFrame.hazeDescribe());
         heroSpentNanos = heroSpentMax = 0;
         heroSpentCalls = 0;
         volBuilds = 0;

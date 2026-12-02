@@ -119,6 +119,26 @@ class HazeFieldTest {
         assertEquals(wide, h.cell(), 1e-9, "a raid 60 % as wide keeps the cell");
     }
 
+    /** The grid sits on world cells: the eye moving by a fraction of a cell leaves every cell's matter where it was. */
+    @Test
+    void gridDoesNotSwimWithTheEye() {
+        float[] s = new float[HeroShape.TEXELS * 4];
+        HeroShape.write(cloud(0), 30, DUST, DUST, DUST, 1, true, HeroShape.SKIRT_FINE, s, 0);
+        float[] rowA = new float[HeroShape.TEXELS * 4], rowB = new float[HeroShape.TEXELS * 4];
+        float[] a = new float[HazeField.ROWS * 256 * 4], b = new float[HazeField.ROWS * 256 * 4];
+        HazeField h = new HazeField();
+        double ex = 1000.37, ez = -2000.81, dx = 1.3, dz = 0.7;
+        h.begin(ex, ez);
+        h.add(s, 0, 1, 500, -10, 300);
+        h.write(rowA, 0, a, 0);
+        h.begin(ex + dx, ez + dz);
+        h.add(s, 0, 1, 500 - dx, -10, 300 - dz);
+        h.write(rowB, 0, b, 0);
+        assertEquals(rowA[0] + ex, rowB[0] + ex + dx, 1e-3, "the grid's world corner x");
+        assertEquals(rowA[1] + ez, rowB[1] + ez + dz, 1e-3, "the grid's world corner z");
+        for (int i = 0; i < a.length; i += 4) assertEquals(a[i], b[i], 1e-6 * (1 + Math.abs(a[i])), "cell column " + i);
+    }
+
     static double sq(double v) {
         return v * v;
     }

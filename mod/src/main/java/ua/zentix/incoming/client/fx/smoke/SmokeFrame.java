@@ -38,6 +38,11 @@ public final class SmokeFrame {
     private static final HazeField HAZE = new HazeField();
     private static final float[] HAZE_CELLS = new float[HazeField.ROWS * MushroomField.WIDTH * 4];
 
+    /** Scenario log: the raid's haze. */
+    public static String hazeDescribe() {
+        return HAZE.describe();
+    }
+
     /** This frame's grid ({@link #build}). */
     private static SmokeGrid.Frame grid;
 

@@ -42,9 +42,24 @@ public final class HazeField {
     private double cell = CELL_MIN, originX, originZ;
     private double minY, maxY;
 
-    /** Clears this frame's parts (the grid keeps its cell size). */
-    public void begin() {
+    /** The eye's world x, z (the grid's cells sit on whole world cells: it does not swim as the eye moves). */
+    private double eyeX, eyeZ;
+
+    /** Clears this frame's parts (the grid keeps its cell size); the eye at world (x, z). */
+    public void begin(double x, double z) {
         count = 0;
+        eyeX = x;
+        eyeZ = z;
+    }
+
+    /** As {@link #begin(double, double)} with the eye at the world's origin (tests). */
+    public void begin() {
+        begin(0, 0);
+    }
+
+    /** Scenario log: parts, cell, the grid's corner (eye-relative) and the extinction it holds. */
+    public String describe() {
+        return String.format(java.util.Locale.ROOT, "haze parts %d cell %.0f corner %.0f %.0f", count, cell, originX, originZ);
     }
 
     /** Parts collected this frame. */
@@ -127,8 +142,9 @@ public final class HazeField {
         while (cell < CELL_MAX && extent > N * cell) cell *= 2;
         while (cell > CELL_MIN && extent < 0.25 * N * cell) cell /= 2;
         double cx = 0.5 * (x0 + x1), cz = 0.5 * (z0 + z1);
-        originX = Math.floor(cx / cell - 0.5 * N) * cell;
-        originZ = Math.floor(cz / cell - 0.5 * N) * cell;
+        // the corner on whole world cells (positions are eye-relative)
+        originX = Math.floor((cx + eyeX) / cell - 0.5 * N) * cell - eyeX;
+        originZ = Math.floor((cz + eyeZ) / cell - 0.5 * N) * cell - eyeZ;
         Arrays.fill(sums, 0);
         Arrays.fill(colour, 0);
         double[] wx = new double[N], wz = new double[N];
