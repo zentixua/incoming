@@ -1315,13 +1315,12 @@ paths:
   `GlslParser.parse(…).toSourceString()` from glsl-processor (a jar inside Veil's jar inside Sable's jar).
   `ShaderSourceTest.veilPrintsEveryProgram` runs every `core` program this way (glsl-processor 0.2.3 is in the tests): if
   it fails to parse or crashes — an ERROR “Couldn't load vanilla shader … skipping” in the log, and Veil does not
-  recompile the shader. That happened to `fx_pall` in 3.7.0–3.8.0: a “#” in a comment (“review #441”) the parser takes
-  as a node label; with a label, printing takes the hash of each function, and the hash of a `return;` without a value
-  is an NPE (`GlslReturnNode.hashCode`). A function prototype (a declaration before its definition) makes the parser fail the same way (`this.body` null):
+  recompile the shader. A “#” in a comment (“review #441”) is a node label to the parser; with a label, printing hashes
+  each function, and a `return;` without a value hashes to an NPE (`GlslReturnNode.hashCode`). A function prototype (a declaration before its definition) makes the parser fail the same way (`this.body` null):
   define a function before its first call. Imports — only `#moj_import <incoming:name>` from `shaders/include`
   (`everyImportIsAnInclude`): a quoted import is looked up by NeoForge next to the shader; Forgified Fabric API (Fabric
   Rendering, present in the pack) prefixes the shader's namespace once more (`incoming:incoming:…` — the program is not
-  created; `fx_pall_foot` did not load that way in 3.8.0); and Veil glues it to the file's own path.
+  created); and Veil glues it to the file's own path.
 - Smoke of short ejections — `fx/smoke/Puffs` (the cloud source, drawn by the `SmokePuffs` puffs): an ejection is a
   thermal `Thermal` of its own heat; its life — by the thickness across ({@code CloudModel.SEEN}); thermals of one
   buoyancy and radius (to within √2) are one calculation (`Puffs.thermal`: ~2.7 ms per thermal). Burning debris in
