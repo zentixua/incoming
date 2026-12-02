@@ -37,6 +37,15 @@ class Review852FrameOrderTest {
         assertFalse(frame.substring(end).contains("heroSlots("), "frame only writes the slotted volumes");
     }
 
+    /** The history is two halves in every frame: the composite halves its width always, not only with volumes (a 1–2 px column). */
+    @Test
+    void historyIsHalvedInEveryFrame() throws Exception {
+        String comp = read("src/main/resources/assets/incoming/shaders/core/fx_pall_composite.fsh");
+        assertTrue(comp.contains("lowSize.x /= max(int(PallHistoryHalves + 0.5), 1);"), "lowSize by the history's halves");
+        String pass = read("src/main/java/ua/zentix/incoming/client/fx/layer/PallPass.java");
+        assertTrue(pass.contains("c.safeGetUniform(\"PallHistoryHalves\").set(2f);"), "PallPass: two halves, every frame");
+    }
+
     @Test
     void compositeSplitsTheVolumesAtTheSurface() throws Exception {
         String comp = read("src/main/resources/assets/incoming/shaders/core/fx_pall_composite.fsh");

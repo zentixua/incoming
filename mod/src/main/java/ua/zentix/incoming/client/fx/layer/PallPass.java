@@ -1292,6 +1292,7 @@ public final class PallPass {
         c.safeGetUniform("PallHeroes").set(heroesSeen ? (float) f.heroCount : 0f);
         // the history's right half holds the volumes alone (only when this frame resolved them)
         c.safeGetUniform("PallHeroHalf").set(heroHistory ? 1f : 0f);
+        c.safeGetUniform("PallHistoryHalves").set(2f);
         c.safeGetUniform("InvViewProj").set(INVERSE);
         c.safeGetUniform("PallForward").set(FORWARD.x, FORWARD.y, FORWARD.z);
         c.safeGetUniform("PallSlot0").set(f.slot0);

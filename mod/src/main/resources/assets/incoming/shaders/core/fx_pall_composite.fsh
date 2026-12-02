@@ -104,6 +104,8 @@ uniform float FxSee;
 uniform float PallHeroes;
 // 1: the rays' history holds the volumes alone in its right half (PallPass); 0: the rays only (test harnesses)
 uniform float PallHeroHalf;
+// halves of the rays' history side by side (PallPass: 2)
+uniform float PallHistoryHalves;
 
 // as in fx_pall: per-channel brightness; above white (by luma), add this share of excess as white to all channels
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
@@ -589,8 +591,9 @@ vec3 flashVeil(vec3 dir, float behind) {
 
 void main() {
     ivec2 fullSize = textureSize(Sampler1, 0), lowSize = textureSize(Sampler0, 0);
-    // the history's second half: the conventional volumes alone on each ray (PallPass, fx_pall heroColor)
-    if (PallHeroHalf > 0.5) lowSize.x /= 2;
+    // the history's halves (the game's: 2, the whole ray and the volumes alone, PallPass HERO_RAYS; test harnesses: 1), in every
+    // frame (halved only with volumes, the right edge's upsample read the stale half: a 1–2 px column)
+    lowSize.x /= max(int(PallHistoryHalves + 0.5), 1);
     ivec2 full = ivec2(gl_FragCoord.xy);
     if (PallLayerFrame != 0) full = rayPixel(full, fullSize);
     float depth = pallScene(texelFetch(Sampler1, clamp(full, ivec2(0), fullSize - 1), 0).r);
