@@ -132,7 +132,7 @@ class HeroShapeTest {
         }
     }
 
-    /** hero.glsl's soot and dust constants are the Java matter's ({@link SmokeGrid#SOOT_W}, {@code SOOT_G}, {@code DUST_G}), its skirt chord the shape's. */
+    /** hero.glsl's soot and dust constants are the Java matter's ({@link SmokeGrid#SOOT_W}, {@code SOOT_G}, {@code DUST_G}), its skirt bound the superellipsoid's. */
     @Test
     void shaderMatterIsTheJavaMatter() throws java.io.IOException {
         String glsl;
@@ -145,7 +145,6 @@ class HeroShapeTest {
         assertEquals(SmokeGrid.SOOT_W, c.get("SMOKE_SOOT_W"), 1e-6);
         assertEquals(SmokeGrid.SOOT_G, c.get("SMOKE_SOOT_G"), 1e-6);
         assertEquals(SmokeGrid.DUST_G, c.get("SMOKE_DUST_G"), 1e-6);
-        assertEquals(HeroShape.SKIRT_EQUIVALENT, c.get("HERO_SKIRT_EQ"), 1e-5);
         assertEquals(Math.pow(2, 0.25), c.get("HERO_SKIRT_BOUND"), 1e-6);
     }
 }
