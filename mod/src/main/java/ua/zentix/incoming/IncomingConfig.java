@@ -369,11 +369,12 @@ public final class IncomingConfig {
             zoom = b.comment("Designator binocular zoom.")
                     .translation("incoming.config.zoom").defineInRange("zoom", 4.0, 1.5, 10.0);
             nukeDustQuality = b.comment("Fireball, mushroom cloud (with the water column of a burst on water), the dust wall of a nuclear blast wave and",
-                            "the dust and smoke pall after it (over water, spray and the base surge), as a volume: OFF / LOW / MEDIUM / HIGH.",
+                            "the dust and smoke pall after it (over water, spray and the base surge), and the smoke and dust of every other strike,",
+                            "as a volume: OFF / LOW / MEDIUM / HIGH.",
                             "LOW is lighter on a weak graphics card; each setting lowers its own detail (below LOW too) while the volume takes more",
-                            "than about 2 ms of graphics card time a frame, but not while Flashback exports a video.",
+                            "graphics card time a frame than the setting allows, but not while Flashback exports a video.",
                             "OFF leaves only the dust close around you and falling ash: no dust wall, no pall or base surge, and it does not muffle",
-                            "sounds. The fireball, the mushroom cloud and the water column stay, at LOW.")
+                            "sounds. The fireball, the mushroom cloud, the water column and the smoke of other strikes stay, at LOW.")
                     .translation("incoming.config.nuke_dust_quality").defineEnum("nuke_dust_quality", DustQuality.MEDIUM);
             bloom = b.comment("Glow around fire, fireballs, flashes and rocket flames: light scattered by the air around them; smoke in front",
                             "of the fire dims it. OFF / FAST / FULL. FAST works out the glow from a coarser image and is cheaper (about 0.25-0.4 ms a",

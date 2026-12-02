@@ -59,11 +59,6 @@ vec3 gHeroLight = vec3(0.0);
 float gHeroTr = 1.0, gHeroHaze = 0.0, gHeroIn = 1e9;
 // this cloud lights its billows (HERO_FINE_PX)
 bool gHeroFine = true;
-// cost-split diagnostics (PallRayDiag): 16 light without shadow samples, 32 no march (lists and boxes only), 64 no volumes,
-// 256 at most 24 density samples a pixel, 128 the ray's counts in heroColor (crossings with 1 % opacity, density samples, boxes
-// crossed, list length); 0 as shipped
-int gHeroDiag = 0;
-float gHeroSamples = 0.0, gHeroCross = 0.0, gHeroLive = 0.0, gHeroCount = 0.0;
 
 // a matter row (FarBlasts MatterRows, kind 1 in texel 10.w): up to five capsules, a Gaussian of σ around a segment, moment-
 // matched to a source's own clumps (fire-smoke plume, ejecta curtain, condensation, spray, launch cloud, debris smoke, clouds
@@ -824,7 +819,6 @@ vec4 heroLit(vec3 p, int g) {
 vec4 heroShade(vec3 p, vec3 sig, float sg, float cone) {
     float st = sig.x + sig.y + sig.z + sg;
     if (st <= 1e-7) return vec4(0.0);
-    if ((gHeroDiag & 16) != 0) return vec4(st * (HeroSky + 0.3 * PallSunLight) * 0.5, st);
     // material: cap and stem soot (shares heroT(1).w, heroT(12).y of their extinction) and dust ω' by part
     float sootShare = heroT(1).w;
     if (gMatter) sootShare = heroT(9).x;
@@ -969,7 +963,6 @@ vec4 heroMarch(int k, vec3 dir, float ta, float tb, float jitter, int steps, boo
             continue;
         }
         samples += 1;
-        gHeroSamples += 1.0;
         float ts = t;
         if (strat) ts = t + jitter * cell;
         if (gCrowd) ts = gChAt;
@@ -1017,22 +1010,14 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
     gHeroHaze = 0.0;
     gHeroIn = 1e9;
     int n = int(PallHeroes + 0.5);
-#ifdef PALL_RAY_DIAG
-    gHeroDiag = int(PallRayDiag + 0.5);
-    if ((gHeroDiag & 64) != 0) return;
-#endif
     if (n <= 0) return;
     ivec2 tile = clamp(ivec2(floor((ndc * 0.5 + 0.5) * vec2(HERO_TILES_X, HERO_TILES_Y))), ivec2(0), ivec2(HERO_TILES_X - 1, HERO_TILES_Y - 1));
     int tileAt = tile.y * HERO_TILES_X + tile.x;
     vec4 head = texelFetch(Sampler7, ivec2(tileAt % 256, HERO_LIST_ROW + tileAt / 256), 0);
     int first = int(head.x + 0.5), count = int(head.y + 0.5);
-    gHeroCount = 0.0;
-    // diagnostics: 512 no crowd (every crossing marched)
-    int budgetDiag = (gHeroDiag & 512) != 0 ? 100000 : 0;
     int used = 0, budget = int(PallHeroBudget + 0.5), most = clamp(int(PallFrame.y + 0.5) * HERO_STEPS / 48, HERO_STEPS_MIN, HERO_STEPS);
     for (int j = 0; j < count; j++) {
         if (gHeroTr < 0.01) return;
-        if ((gHeroDiag & 256) != 0 && gHeroSamples >= 24.0) return;
         int e = HERO_POOL * 4 + first + j;
         int k = heroListEntry(Sampler7, e);
         if (k < 0 || k >= n) continue;
@@ -1044,11 +1029,10 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
         if (sp.y <= sp.x) continue;
         heroLoad(k);
         if (heroT(7).w <= 0.0) continue;
-        if ((gHeroDiag & 1024) != 0 && gMatter) continue;
         // the parts' span on the ray (a ray through the box beside them takes nothing)
         heroChord(dir, sp.x, sp.y);
         if (gChOut <= gChIn) continue;
-        if ((gHeroDiag & 2048) == 0) sp = vec2(gChIn, gChOut);
+        sp = vec2(gChIn, gChOut);
         // a matter row lights from its smooth envelope (its capsules are metres to tens across: billow self-shadow there
         // cost five capsules a sample for a shade under a few pixels)
         gHeroFine = !gMatter && max(heroT(0).w, heroT(13).w) > HERO_FINE_PX * max(sp.x, 1.0) * gPixel;
@@ -1063,14 +1047,11 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
         // cloud all its steps, and only the ray's own crossings in front decide (counting the tile's list stepped whole tiles
         // when a cloud entered or left it: raid pops)
         int steps = clamp((budget - used) / 2, lo, hi);
-        gHeroCross += 1.0;
-        if (gMatter) gHeroCount += 1.0;
-        if ((gHeroDiag & 32) != 0) continue;
         // past the pixel's budget (the crowd behind the nearest crossings: a peak tile lists ~230) every crossing takes a bounded
         // cost: its matter whole
         gCrowd = false;
         bool strat = gMatter;
-        if (used >= budget && budgetDiag == 0) {
+        if (used >= budget) {
             if (gMatter && gChTau >= 0.0) {
                 // a matter row past the pixel's samples: its noise-free Gaussian law along the ray, lit once
                 if (gChTau <= 1e-5) continue;
@@ -1085,7 +1066,6 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
             strat = true;
         }
         vec4 l = heroMarch(k, dir, sp.x, sp.y, jitter, steps, strat, used);
-        if (l.a < 0.99) gHeroLive += 1.0;
         if (l.a >= 0.9999) continue;
         float air = pallAir(PallAir, sp.x, dir.y);
         gHeroLight += gHeroTr * air * l.rgb;

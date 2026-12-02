@@ -1822,7 +1822,6 @@ void main() {
     fragColor = pallValid(res) ? res : vec4(0.0, 0.0, 0.0, -1.0);
 #ifdef PALL_HERO
     heroColor = vec4(min(gHeroLight, vec3(6.0e4)), clamp(gHeroTr, 0.0, 1.0));
-    if ((gHeroDiag & 128) != 0) heroColor = vec4(gHeroLive, gHeroSamples, gHeroCross, gHeroCount);
 #endif
 }
 
@@ -1850,7 +1849,6 @@ void main() {
     vec4 res = vec4(pallShown(gHeroLight, max(1.0 - gHeroTr - gHeroHaze, 0.0)) + gHeroHaze * pallAirLight(dir), min(gHeroTr, 1.0));
     fragColor = pallValid(res) ? res : vec4(0.0, 0.0, 0.0, -1.0);
     heroColor = vec4(min(gHeroLight, vec3(6.0e4)), clamp(gHeroTr, 0.0, 1.0));
-    if ((gHeroDiag & 128) != 0) heroColor = vec4(gHeroLive, gHeroSamples, gHeroCross, gHeroCount);
 }
 
 #elif defined(PALL_HERO_LIGHT)
