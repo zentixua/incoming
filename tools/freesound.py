@@ -7,8 +7,8 @@ Freesound previews are lossy ogg; originals are served only after Freesound logi
   2. FREESOUND_CLIENT_ID=… FREESOUND_CLIENT_SECRET=… python3 tools/freesound.py login
      — prints a login URL; after login Freesound shows a code to paste here.
 
-Login is stored outside the repository: ~/.config/incoming/freesound.json (or the FREESOUND_AUTH file). The token lasts
-a day and refreshes automatically if FREESOUND_CLIENT_ID and FREESOUND_CLIENT_SECRET are set. Downloaded originals
+Login is stored outside the repository: ~/.config/incoming/freesound.json (or the FREESOUND_AUTH file, mode 600), with
+the API key it was made with. The token lasts a day and refreshes itself from that file, so one login serves for good. Downloaded originals
 are in tools/.sound-cache/orig/<id>.<type>; no login is needed once the original has been downloaded.
 
   python3 tools/freesound.py fetch 251401 475780   — download originals (for checking and analyzing recordings)
@@ -27,19 +27,22 @@ ORIG = os.path.join(ROOT, "tools", ".sound-cache", "orig")
 AUTH = os.environ.get("FREESOUND_AUTH") or os.path.expanduser("~/.config/incoming/freesound.json")
 
 
-def _client():
-    cid, secret = os.environ.get("FREESOUND_CLIENT_ID"), os.environ.get("FREESOUND_CLIENT_SECRET")
+def _client(saved=None):
+    saved = saved or {}
+    cid = os.environ.get("FREESOUND_CLIENT_ID") or saved.get("client_id")
+    secret = os.environ.get("FREESOUND_CLIENT_SECRET") or saved.get("client_secret")
     if not cid or not secret:
         sys.exit("need FREESOUND_CLIENT_ID and FREESOUND_CLIENT_SECRET (key API: https://freesound.org/apiv2/apply)")
     return cid, secret
 
 
-def _grant(**fields):
-    cid, secret = _client()
+def _grant(saved=None, **fields):
+    cid, secret = _client(saved)
     body = urllib.parse.urlencode(dict(client_id=cid, client_secret=secret, **fields)).encode()
     with urllib.request.urlopen(API + "oauth2/access_token/", body) as r:
         tok = json.load(r)
     tok["expires_at"] = time.time() + tok["expires_in"] - 60
+    tok["client_id"], tok["client_secret"] = cid, secret
     os.makedirs(os.path.dirname(AUTH), exist_ok=True)
     fd = os.open(AUTH, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as fh:
@@ -62,7 +65,7 @@ def _token():
     with open(AUTH) as fh:
         tok = json.load(fh)
     if time.time() > tok.get("expires_at", 0):
-        tok = _grant(grant_type="refresh_token", refresh_token=tok["refresh_token"])
+        tok = _grant(tok, grant_type="refresh_token", refresh_token=tok["refresh_token"])
     return tok["access_token"]
 
 
