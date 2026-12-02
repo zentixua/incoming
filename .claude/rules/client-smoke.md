@@ -74,17 +74,22 @@ paths:
   extinction per part, stem foot/top σ and soot share). Slots are chosen before any source emits (`FarBlasts.heroSlots` in
   `SmokeFrame.build`; chosen after, a fresh strike's first frame went to the matter rows whole as well as to its volume). A
   slot fades in and out over `HERO_FADE` 0.6 s (a fresh strike takes it at once, also into one of `FADE_ROOM` 32 slots above
-  the cap while others fade out). The share no slot draws (past the cap, a slot fading, an old cloud handed over between
-  `HANDOVER` 0.5 and 0.6 of its visible life, presentation) is the raid's haze (`HazeField`, `FarBlasts.haze`): each such
-  cloud's cached shape laid on one world-anchored 64² grid of power-of-two cells (4–64 m, hysteresis), three layers per cell
-  (cap, stem, low dust: column extinction, mean height, σv, soot) plus albedo and the layers combined, drawn in the ray as a
-  row of kind 3 (cells in the table's `HAZE_ROW` rows). Matter whole (`HazeFieldTest`: grid exact, drawn field within 1 %,
-  300 clouds all in), no life of its own: it ends with each cloud's model; overlapping clouds add, no merging. With the volume
-  on a land cloud emits no cap/stem/skirt/ground clumps at all (matter rows and puffs take them only with the volume off, and
-  for water strikes). The density sample reads the four nearest cells bilinearly, the light's samples the nearest cell's
-  combined layers (the bilinear read in every light sample took `fx_pall` past its AMD compiler budget); the fire-light
-  balls' loop has a bound the compiler cannot fold (unrolled, its eight envelope samples inlined every kind's density:
-  compiler memory 1126 → 910 MB).
+  the cap while others fade out). Each cloud's shares are set before it emits
+  (`FarBlasts.shares`, summing to 1): its volume (its slot's share, less what it hands over), the raid's haze, and matter rows for
+  whatever neither draws. An old cloud hands over between `HANDOVER` 0.5 and 0.6 of its visible life (presentation) only where
+  the haze's grid covers it (`HazeField.coverage`: full within 300 m of the eye along x or z, none past 450 m); a cloud past the
+  grid keeps its volume or matter rows to the end (a Shahed-136 at 3 km had vanished at 0.6 of its life, `Review856HazeTest`).
+  The haze (`HazeField`, `FarBlasts.haze`) lays each such cloud's cached shape on one 64² grid of fixed 16 m cells centred on
+  the eye on whole world cells (a cell following the farthest contributor jumped 8 → 64 m when a far cloud joined, a near
+  column ×0.38), three layers per cell (cap, stem, low dust: column extinction, mean height, σv, soot) plus albedo and the
+  layers combined, drawn in the ray as a row of kind 3 (cells in the table's `HAZE_ROW` rows). Matter whole (`HazeFieldTest`),
+  no life of its own: it ends with each cloud's model; overlapping clouds add, no merging. A land cloud wholly drawn by its
+  volume and the haze emits no cap/stem/skirt/ground clumps; otherwise they go to the matter rows at the share those leave
+  (`heroShare`); a cloud waiting for its first shape (`HAZE_NEW_PER_FRAME`) is drawn by its rows meanwhile. The density sample
+  and the colour read the four nearest cells bilinearly, the light's samples the nearest cell's combined layers (a bilinear read
+  in every light sample took `fx_pall` to 990 MB of AMD compiler memory); the march skips by `hazeGap` (above or below a cell's
+  combined layer). The fire-light balls' loop has a bound the compiler cannot fold (unrolled, its eight envelope samples inlined
+  every kind's density: compiler memory 1126 → 910 MB).
   Light by the open-sky laws, not the pall's: sky light on matter as on open-sky blocks (`PallPass.Frame.heroSky`; the
   pall's sky colour drew it blue by day and black at dusk), fire light with reach 16 r and on-screen cap (`fx_balls.glsl`;
   unclipped, a crater fire 80 m below lit the night cap flat orange). Volumes never enter the near volume: a frame with

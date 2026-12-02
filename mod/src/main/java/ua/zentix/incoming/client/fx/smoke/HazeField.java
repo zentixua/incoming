@@ -13,8 +13,8 @@ import java.util.Arrays;
  * the second moments of its profile: the cap (plateau ellipsoid, variance 0.1903·R² per axis), the stem (tube pieces along its
  * axis), the crushed skirt and the wave-lifted ground dust (flat discs). A cell holds three layers (cap, stem, low dust), each
  * its column extinction per square metre, mean height and vertical σ and soot share, the cell's albedo of non-soot matter, and
- * the three layers' combined moments (the light's samples): {@link #TEXELS_PER_CELL} texels. The grid has {@link #N}² cells of a power-of-two size covering the haze's matter around the
- * eye, its origin on whole cells (the grid does not swim as the eye moves); its cell grows or shrinks with hysteresis.
+ * the three layers' combined moments (the light's samples): {@link #TEXELS_PER_CELL} texels. The grid has {@link #N}² cells of
+ * {@link #CELL} around the eye, its origin on whole world cells (the grid does not swim as the eye moves).
  */
 public final class HazeField {
     /** Cells per side. */
@@ -23,10 +23,23 @@ public final class HazeField {
     public static final int TEXELS_PER_CELL = 5;
     /** Table rows the grid takes (256 texels a row). */
     public static final int ROWS = N * N * TEXELS_PER_CELL / 256;
-    /** Smallest and largest cell, m (a town's raid: 4–16 m; the far edge of a field of strikes ~4 km across). */
-    static final double CELL_MIN = 4, CELL_MAX = 64;
-    /** Matter farther than this from the eye is left out, m (the grid's half-side at the largest cell). */
-    static final double REACH = 0.5 * N * CELL_MAX;
+    /**
+     * The cell, m: fixed, so a cloud's haze never depends on which other clouds are in it (a cell following the farthest
+     * contributor jumped 8 → 64 m when a far cloud joined, the near cloud's column ×0.38: Review856HazeTest). The grid, 1 km,
+     * centred on the eye on whole world cells, covers a town's raid; a cloud outside it keeps its volume or matter rows.
+     */
+    public static final double CELL = 16;
+    /** Coverage of a cloud by the grid (its centre's distance from the eye along x or z, m): whole within, none past. */
+    static final double COVER_FROM = 300, COVER_TO = 450;
+
+    /**
+     * The share of a cloud the haze may draw by its place (eye-relative x, z of its centre): 1 well inside the grid, falling
+     * smoothly to 0 before its edge (a cloud drifting out hands back to its volume or matter rows without a step).
+     */
+    public static double coverage(double dx, double dz) {
+        double d = Math.max(Math.abs(dx), Math.abs(dz)), u = Math.clamp((d - COVER_FROM) / (COVER_TO - COVER_FROM), 0, 1);
+        return 1 - u * u * (3 - 2 * u);
+    }
     /** Plateau ellipsoid variance per axis in units of its half-axis² (HeroShape: cap). */
     static final double CAP_VAR = 0.1903;
     /** Pieces a stem is laid in along its axis. */
@@ -39,7 +52,8 @@ public final class HazeField {
     private int count;
     /** Sums per cell and layer: e, e·h, e·(h² + σv²), e·soot; per cell: e·r, e·g, e·b of the non-soot matter. */
     private final double[] sums = new double[N * N * 3 * 4], colour = new double[N * N * 3];
-    private double cell = CELL_MIN, originX, originZ;
+    private final double cell = CELL;
+    private double originX, originZ;
     private double minY, maxY;
 
     /** The eye's world x, z (the grid's cells sit on whole world cells: it does not swim as the eye moves). */
@@ -112,7 +126,7 @@ public final class HazeField {
     }
 
     private void part(double x, double z, double sh, double e, double y, double sv, double soot, float[] s, int albedo, int layer) {
-        if (!(e > 0) || x * x + z * z > REACH * REACH) return;
+        if (!(e > 0) || Math.max(Math.abs(x), Math.abs(z)) > 0.5 * N * CELL) return;
         if ((count + 1) * 11 > parts.length) parts = Arrays.copyOf(parts, parts.length * 2);
         int o = count * 11;
         parts[o] = x; parts[o + 1] = z; parts[o + 2] = Math.max(sh, 0.5); parts[o + 3] = e; parts[o + 4] = y; parts[o + 5] = Math.max(sv, 0.5);
@@ -137,14 +151,9 @@ public final class HazeField {
             z0 = Math.min(z0, parts[o + 1] - reach); z1 = Math.max(z1, parts[o + 1] + reach);
             minY = Math.min(minY, parts[o + 4] - 3 * parts[o + 5]); maxY = Math.max(maxY, parts[o + 4] + 3 * parts[o + 5]);
         }
-        double extent = Math.max(x1 - x0, z1 - z0);
-        // the cell: a power of two holding the extent in N cells; grows at once, shrinks only below a quarter (no flicker)
-        while (cell < CELL_MAX && extent > N * cell) cell *= 2;
-        while (cell > CELL_MIN && extent < 0.25 * N * cell) cell /= 2;
-        double cx = 0.5 * (x0 + x1), cz = 0.5 * (z0 + z1);
-        // the corner on whole world cells (positions are eye-relative)
-        originX = Math.floor((cx + eyeX) / cell - 0.5 * N) * cell - eyeX;
-        originZ = Math.floor((cz + eyeZ) / cell - 0.5 * N) * cell - eyeZ;
+        // centred on the eye, the corner on whole world cells (positions are eye-relative)
+        originX = Math.floor(eyeX / cell - 0.5 * N) * cell - eyeX;
+        originZ = Math.floor(eyeZ / cell - 0.5 * N) * cell - eyeZ;
         Arrays.fill(sums, 0);
         Arrays.fill(colour, 0);
         double[] wx = new double[N], wz = new double[N];

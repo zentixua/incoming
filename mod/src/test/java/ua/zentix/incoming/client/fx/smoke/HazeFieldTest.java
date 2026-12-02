@@ -75,7 +75,7 @@ class HazeFieldTest {
         assertTrue(late < mid, "thinner near the end (" + late + " against " + mid + ")");
     }
 
-    /** 300 clouds at once over a 1.5 km field: every one's matter is in the haze, none dropped. */
+    /** 300 clouds at once over the grid's covered square (600 m, a town's raid): every one's matter is in the haze, none dropped. */
     @Test
     void threeHundredCloudsAllDrawn() {
         Random r = new Random(300);
@@ -90,7 +90,7 @@ class HazeFieldTest {
             double t = 5 + 150 * r.nextDouble();
             if (!HeroShape.write(m, t, DUST, DUST, DUST, i, true, HeroShape.SKIRT_FINE, s, 0)) continue;
             total += shapeMatter(s);
-            h.add(s, 0, 1, -750 + 1500 * r.nextDouble(), -30, 100 + 1500 * r.nextDouble());
+            h.add(s, 0, 1, -300 + 600 * r.nextDouble(), -30, -300 + 600 * r.nextDouble());
             clouds++;
         }
         assertTrue(h.write(row, 0, cells, 0));
@@ -101,23 +101,6 @@ class HazeFieldTest {
         assertEquals(total, grid, 1e-3 * total, "every cloud's matter is in the haze");
     }
 
-    /** The grid's cell changes with hysteresis: a shrinking raid keeps its cell until it fills under a quarter of the grid. */
-    @Test
-    void cellHasHysteresis() {
-        HazeField h = new HazeField();
-        float[] s = new float[HeroShape.TEXELS * 4], row = new float[HeroShape.TEXELS * 4], cells = new float[HazeField.ROWS * 256 * 4];
-        HeroShape.write(cloud(0), 30, DUST, DUST, DUST, 1, true, HeroShape.SKIRT_FINE, s, 0);
-        h.begin();
-        h.add(s, 0, 1, -1000, 0, 0);
-        h.add(s, 0, 1, 1000, 0, 0);
-        h.write(row, 0, cells, 0);
-        double wide = h.cell();
-        h.begin();
-        h.add(s, 0, 1, -600, 0, 0);
-        h.add(s, 0, 1, 600, 0, 0);
-        h.write(row, 0, cells, 0);
-        assertEquals(wide, h.cell(), 1e-9, "a raid 60 % as wide keeps the cell");
-    }
 
     /** The grid sits on world cells: the eye moving by a fraction of a cell leaves every cell's matter where it was. */
     @Test

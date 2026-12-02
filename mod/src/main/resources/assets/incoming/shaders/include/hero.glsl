@@ -94,8 +94,8 @@ vec4 hazeCell(int i, int j, int l) {
     return texelFetch(Sampler7, ivec2(idx % 256, HAZE_ROW + idx / 256), 0);
 }
 
-// the haze's extinction at p from its nearest cell's combined layers alone: the light's samples (an envelope a cell or more away; the bilinear read
-// at every one of them took the volume program past its AMD compiler budget)
+// the haze's extinction at p from its nearest cell's combined layers (the light's samples: a bilinear read in every one of them
+// took the volume program toward its AMD compiler budget; light varies slowly across a 16 m cell)
 float hazeNear(vec3 p) {
     vec4 o = heroT(0);
     int n = int(o.w + 0.5);
@@ -104,6 +104,19 @@ float hazeNear(vec3 p) {
     vec4 c = hazeCell(i, j, 4);
     float sd = max(c.z, 0.5);
     return c.x / (2.5066283 * sd) * exp(-min((p.y - c.y) * (p.y - c.y) / (2.0 * sd * sd), 30.0));
+}
+
+// distance to the haze's matter, conservative: above or below its cell's combined layer by more than three σ (a ray moves at
+// least as far as it climbs), a quarter cell where the cell and its row's neighbour hold none (the march skipped nothing in a
+// box kilometres long: two stratified samples a crossing gave speckle)
+float hazeGap(vec3 p) {
+    vec4 o = heroT(0);
+    int n = int(o.w + 0.5);
+    int i = int(floor((p.x - o.x) / o.z)), j = int(floor((p.z - o.y) / o.z));
+    if (i < 0 || j < 0 || i >= n || j >= n) return 0.0;
+    vec4 c = hazeCell(i, j, 4);
+    if (c.x <= 0.0) return 0.0;
+    return 0.7 * max(abs(p.y - c.y) - 3.0 * max(c.z, 0.5) - o.z, 0.0);
 }
 
 // noise-free haze extinction at eye-relative p (HazeField.extinction, its Java twin): each layer's column, mean height and σv
@@ -138,7 +151,18 @@ float hazeSmooth(vec3 p, bool material) {
     }
     if (material && sum > 0.0) {
         gHazeSoot = soot / sum;
-        gHazeW = hazeCell(clamp(int(floor(u + 0.5)), 0, n - 1), clamp(int(floor(v + 0.5)), 0, n - 1), 3).rgb;
+        // the albedo bilinear between the four nearest cells (the nearest alone stepped the colour on the grid)
+        vec3 w = vec3(0.0);
+        float ws = 0.0;
+        for (int k = 0; k < 4; k++) {
+            int i = clamp(i0 + k % 2, 0, n - 1), j = clamp(j0 + k / 2, 0, n - 1);
+            float wu = 1.0 - fu, wv = 1.0 - fv;
+            if (k % 2 == 1) wu = fu;
+            if (k / 2 == 1) wv = fv;
+            w += wu * wv * hazeCell(i, j, 3).rgb;
+            ws += wu * wv;
+        }
+        gHazeW = w / max(ws, 1e-4);
     }
     return sum;
 }
@@ -233,8 +257,7 @@ float matterSmooth(vec3 p, out float peak) {
 // distance to a matter row's support (three σ around each capsule's segment), conservative
 float matterGap(vec3 p) {
     if (gPlume) return plumeGap(p);
-    // the haze fills its box (the ray's box crossing bounds it)
-    if (gHaze) return 0.0;
+    if (gHaze) return hazeGap(p);
     float g = 1e9;
     for (int j = 0; j < 5; j++) {
         vec4 a = heroT(matterA(j)), b = heroT(matterB(j));
