@@ -9,8 +9,8 @@ import java.util.Iterator;
 import java.util.List;
 
 /**
- * Destruction sound at the listener — glass and debris the wave actually tore off nearby (without Minecraft,
- * covered by a unit test). Each event has a position, time the front reached it, and sound power from source law
+ * Destruction sound at the listener — glass and debris a wave actually tore off nearby, a collapse's fallen material,
+ * debris landing (without Minecraft, covered by a unit test); one mechanism for the nuclear and conventional strikes. Each event has a position, time the front reached it, and sound power from source law
  * ({@link #watts}: a fraction of the torn material's mechanical energy); sound travels to the ear at sound speed,
  * along an ISO 9613 path ({@link Propagation}: spreading, air, ground, daytime shadow). Volume uses {@link Loudness},
  * as for all world sounds.
@@ -23,8 +23,11 @@ import java.util.List;
  * by the strength of its contributions.
  */
 public final class Clatter {
-    /** Destruction kinds: each has its own sound and recording. */
-    public static final int GLASS = 0, DEBRIS = 1, KINDS = 2;
+    /**
+     * Destruction kinds: each has its own sound and recording. The nuclear wave tears off {@link #KINDS} (glass, debris); a
+     * conventional strike adds single pieces landing: a clod or stone ({@link #LANDING}), a metal part ({@link #METAL}).
+     */
+    public static final int GLASS = 0, DEBRIS = 1, KINDS = 2, LANDING = 2, METAL = 3;
     static final int QUADRANTS = 4;
     /** A quarter and kind play at most once per this many ticks; intervening arrivals play next (0.5 s). */
     static final int HOLD = 10;
@@ -69,10 +72,9 @@ public final class Clatter {
 
     private final Spectrum[] spectra;
     private final List<Event> pending = new ArrayList<>();
-    private final Bin[] bins = new Bin[KINDS * QUADRANTS];
+    private final Bin[] bins;
     private final double[] scratch = new double[Propagation.BANDS];
 
-    /** {@code spectra} — octave spectrum of each kind's recording ({@link ua.zentix.incoming.sound.Spectra}). */
     /** Gravitational acceleration, m/s². */
     static final double G = 9.81;
     /** Torn material falls from at least half a metre: material torn near the ground still falls and strikes. */
@@ -96,13 +98,16 @@ public final class Clatter {
         return Sources.IMPACT_EFFICIENCY * kg * (speed * speed / 2 + G * h) / seconds(h);
     }
 
+    /** {@code spectra} — octave spectrum of each kind's recording ({@link ua.zentix.incoming.sound.Spectra}), by kind. */
     public Clatter(Spectrum[] spectra) {
-        if (spectra.length != KINDS) throw new IllegalArgumentException("each kind needs a spectrum");
+        if (spectra.length < KINDS) throw new IllegalArgumentException("each kind needs a spectrum");
         this.spectra = spectra;
+        bins = new Bin[spectra.length * QUADRANTS];
         for (int i = 0; i < bins.length; i++) bins[i] = new Bin();
     }
 
     public void add(Event e) {
+        if (e.kind < 0 || e.kind >= spectra.length) throw new IllegalArgumentException("no recording for kind " + e.kind);
         if (e.lw > Noise.SILENT) pending.add(e);
     }
 

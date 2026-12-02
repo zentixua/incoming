@@ -15,6 +15,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.registry.ModEntities;
 import ua.zentix.incoming.strike.WeaponType;
+import ua.zentix.incoming.strike.Article;
+import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.util.Local;
 
 /**
@@ -93,7 +95,10 @@ public class SpentBoosterEntity extends Entity {
         if (onGround() && landedAt < 0) {
             landedAt = age();
             entityData.set(DATA_REMOVE_AT, Math.min(entityData.get(DATA_REMOVE_AT), level().getGameTime() + BoosterLifetime.LIE_TICKS));
-            level().playSound(null, BlockPos.containing(position()), SoundEvents.ANVIL_LAND, SoundSource.NEUTRAL, 1.2f, 0.5f);
+            // the empty motor case lands as metal debris does (strike clatter law: case mass at its landing speed)
+            Article.SolidMotor motor = weapon().spec().striker().article().booster();
+            if (motor != null && level() instanceof ServerLevel server)
+                DebrisEntity.landed(server, position(), S2C.Clatter.METAL, motor.jettison(), 20 * v.length());
         }
         // Below world bottom, same smooth cleanup: a spectator can still see the nozzle.
         if (getY() < level().getMinBuildHeight() - 32) {

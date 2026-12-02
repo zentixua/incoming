@@ -4533,8 +4533,8 @@ public final class StrikeGameTests {
 
     /**
      * The ringing of glass comes from the knocked-out windows, not from the blast point (BLASTSEQ D13): two windows on
-     * opposite sides, 10 blocks apart, each from its own place, volume is √ of the pane count in the batch, and there
-     * is no sound at the blast point itself.
+     * opposite sides, 10 blocks apart, each one clatter source from its own place with its own glass mass, and there is
+     * no sound at the blast point itself.
      */
     @GameTest(template = "range", timeoutTicks = 20, batch = "glass_sound", skyAccess = true)
     public static void glassSoundsFromItsWindow(GameTestHelper h) {
@@ -4545,24 +4545,18 @@ public final class StrikeGameTests {
         List<BlockPos> east = List.of(c.offset(10, -1, 0), c.offset(10, 0, 0), c.offset(10, 1, 0)), west = List.of(c.offset(-10, 0, 0));
         for (BlockPos p : east) level.setBlock(p, Blocks.GLASS.defaultBlockState(), 3);
         for (BlockPos p : west) level.setBlock(p, Blocks.GLASS_PANE.defaultBlockState(), 3);
-        List<net.neoforged.neoforge.event.PlayLevelSoundEvent.AtPosition> heard = new ArrayList<>();
-        java.util.function.Consumer<net.neoforged.neoforge.event.PlayLevelSoundEvent.AtPosition> ear = e -> {
-            if (e.getLevel() == level && e.getPosition().distanceTo(centre) < 30) heard.add(e);
-        };
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(ear);
-        try {
-            int glass = Warheads.shatterGlass(level, centre, 0.3);
-            h.assertTrue(glass == 4, "glass knocked out " + glass + " of 4");
-        } finally {
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.unregister(ear);
-        }
+        List<ua.zentix.incoming.net.S2C.Clatter> heard = new ArrayList<>();
+        int glass = Warheads.shatterGlass(level, centre, 0.3, heard);
+        h.assertTrue(glass == 4, "glass knocked out " + glass + " of 4");
+        // each window is one clatter source in its middle: its glass mass, thrown by the wave, falling to what is below it
         h.assertTrue(heard.size() == 2, "glass sounds " + heard.size() + " instead of two windows");
         for (var e : heard) {
-            h.assertTrue(e.getPosition().distanceTo(centre) > 9, "glass sounds at the blast place: " + e.getPosition());
-            boolean three = e.getPosition().x > centre.x;
+            h.assertTrue(e.kind() == ua.zentix.incoming.net.S2C.Clatter.GLASS, "not glass: " + e);
+            boolean three = e.pos().x > centre.x;
             Vec3 window = three ? Vec3.atCenterOf(c.offset(10, 0, 0)) : Vec3.atCenterOf(c.offset(-10, 0, 0));
-            h.assertTrue(e.getPosition().distanceTo(window) < 0.01, "sound not from the middle of the knocked-out window: " + e.getPosition() + " instead of " + window);
-            h.assertTrue(Math.abs(e.getNewVolume() - Math.sqrt(three ? 3 : 1)) < 1e-4, "volume " + e.getNewVolume() + " for a window of " + (three ? 3 : 1));
+            h.assertTrue(e.pos().distanceTo(window) < 0.01, "sound not from the middle of the knocked-out window: " + e.pos() + " instead of " + window);
+            h.assertTrue(three ? Math.abs(e.kg() - 75) < 1e-3 : e.kg() > 0 && e.kg() < 25, "mass " + e.kg() + " kg for a window of " + (three ? 3 : 1));
+            h.assertTrue(e.speed() > 0 && e.height() >= 1, "thrown at " + e.speed() + " m/s, falling " + e.height() + " m");
         }
         h.succeed();
     }

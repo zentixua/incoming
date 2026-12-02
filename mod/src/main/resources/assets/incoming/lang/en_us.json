@@ -226,6 +226,7 @@
   "subtitles.incoming.rocket.incoming": "Rockets incoming",
   "subtitles.incoming.sonic": "Sonic boom cracks",
   "subtitles.incoming.debris": "Debris falls",
+  "subtitles.incoming.debris.land": "Debris lands",
   "subtitles.incoming.fire": "Fire roars",
   "item.incoming.geiger_counter": "Geiger Counter",
   "item.incoming.geiger_counter.tip": "In hand: clicks and dose rate above the hotbar",

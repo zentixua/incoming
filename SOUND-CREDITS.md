@@ -7,6 +7,8 @@ CC BY recordings are used with attribution and modified. Thanks to the authors.
 | Author | Recording | License |
 |---|---|---|
 | 221Beimesche | [Glass Shattering and Falling](https://freesound.org/s/336425/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| AlanCat | [RockFall1b.wav](https://freesound.org/s/381645/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| AlanCat | [rockfall2a.wav](https://freesound.org/s/389303/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | alienistcog | [merrimack-st-demolition.aif](https://freesound.org/s/125937/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | bastipictures | [peal of thunder - distant](https://freesound.org/s/243782/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | craigsmith | [G09-18-Constant Jet Noise.wav](https://freesound.org/s/437910/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
@@ -35,6 +37,7 @@ CC BY recordings are used with attribution and modified. Thanks to the authors.
 | juskiddink | [Quarry blasting.wav](https://freesound.org/s/82682/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | KVV_Audio | [ALRMMisc_Air Raid Siren In Time Of War_KVV AUDIO_FREE](https://freesound.org/s/727588/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | KVV_Audio | [RAIN_Heavy Rain Outdoor 01_KVV_FREE](https://freesound.org/s/860133/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| kyles | [metal heavy dungeon prison door unlatch open close thud rattle and hatch open close slide squeak various ext perspective on offmic +bg hostel kitchen sounds2.wav](https://freesound.org/s/407323/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | kyles | [switch big breaker metal click on, off](https://freesound.org/s/451933/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | kyles | [neon tube smash explode shatter glass debris.flac](https://freesound.org/s/453499/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | LukaCafuka | [Glass panel shattering](https://freesound.org/s/758207/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
@@ -60,6 +63,7 @@ CC BY recordings are used with attribution and modified. Thanks to the authors.
 | TheLittleCrow | [Rocket Launch Boost and Burning (Version B)](https://freesound.org/s/774270/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | tim.kahn | [EXPLReal_Centennial Mills Watertower Demolition](https://freesound.org/s/866989/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | TRP | [Fridge hum whirl stops loud clunk bang](https://freesound.org/s/573936/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| WeenyBeany | [Rail Cars Slam Hard and Couple Together Air Released](https://freesound.org/s/750751/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | YleArkisto | [Tulipalo, talo palaa / Big fire, a house burning, flames humming and crackling](https://freesound.org/s/257371/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Yoyodaman234 | [Thunder2](https://freesound.org/s/267551/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Zagge28 | [Incoming mortar 4](https://freesound.org/s/241837/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |

@@ -226,6 +226,7 @@
   "subtitles.incoming.rocket.incoming": "Вой снарядов на подлёте",
   "subtitles.incoming.sonic": "Хлопок ударной волны снаряда",
   "subtitles.incoming.debris": "Сыплются обломки",
+  "subtitles.incoming.debris.land": "Падает обломок",
   "subtitles.incoming.fire": "Гудит пожар",
   "item.incoming.geiger_counter": "Счётчик Гейгера",
   "item.incoming.geiger_counter.tip": "В руке — щелчки и мощность дозы над хотбаром",

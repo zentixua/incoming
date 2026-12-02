@@ -347,17 +347,49 @@ public final class S2C {
     }
 
     /**
-     * Roof above cavity collapsed: surface subsidence.
+     * Fallen material: a strike's collapse (what lost support fell, {@code fall} above 0) or the surface subsiding into a
+     * bomb's cavity ({@code fall} 0).
      *
-     * @param volume ground volume lost into subsidence, m³ (cavity volume; recordings predating field: {@link #OLD_VOLUME})
+     * @param volume material volume, m³ (cavity volume for subsidence; recordings predating field: {@link #OLD_VOLUME})
+     * @param fall   mean height the collapse's material fell, m; 0 for subsidence and recordings predating the field
      */
-    public record Collapse(Vec3 pos, int material, float volume) implements CustomPacketPayload {
+    public record Collapse(Vec3 pos, int material, float volume, float fall) implements CustomPacketPayload {
         public static final Type<Collapse> TYPE = new Type<>(Incoming.id("collapse"));
         /** Volume for recordings predating field: 2.4 t cavity (3.4 m radius), m³. */
         public static final float OLD_VOLUME = 160;
         public static final StreamCodec<ByteBuf, Collapse> CODEC = StreamCodec.composite(
                 StreamCodecs.VEC3, Collapse::pos, ByteBufCodecs.VAR_INT, Collapse::material,
-                StreamCodecs.trailing(ByteBufCodecs.FLOAT, OLD_VOLUME), Collapse::volume, Collapse::new);
+                StreamCodecs.trailing(ByteBufCodecs.FLOAT, OLD_VOLUME), Collapse::volume,
+                StreamCodecs.trailing(ByteBufCodecs.FLOAT, 0f), Collapse::fall, Collapse::new);
+
+        /** Subsidence into a cavity (nothing fell through air). */
+        public Collapse(Vec3 pos, int material, float volume) {
+            this(pos, material, volume, 0);
+        }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * A conventional destruction sound source ({@code client.sound.Clatter}): glass a charge's wave broke ({@code Shatter})
+     * or a debris piece landing ({@code DebrisEntity}). The client turns it into sound power by the clatter law and sums
+     * arrivals at its ear by power.
+     *
+     * @param kind   {@link #GLASS}, {@link #LANDING} (clod, stone, chip) or {@link #METAL} (a weapon part); the same numbers as
+     *               {@code Clatter}'s kinds
+     * @param kg     mass, kg
+     * @param speed  speed the wave threw it at (glass) or it struck the ground at (landing), m/s
+     * @param height height it falls before landing, m (0: it landed)
+     */
+    public record Clatter(Vec3 pos, int kind, float kg, float speed, float height) implements CustomPacketPayload {
+        public static final int GLASS = 0, LANDING = 2, METAL = 3;
+        public static final Type<Clatter> TYPE = new Type<>(Incoming.id("clatter"));
+        public static final StreamCodec<ByteBuf, Clatter> CODEC = StreamCodec.composite(
+                StreamCodecs.VEC3, Clatter::pos, ByteBufCodecs.VAR_INT, Clatter::kind, ByteBufCodecs.FLOAT, Clatter::kg,
+                ByteBufCodecs.FLOAT, Clatter::speed, ByteBufCodecs.FLOAT, Clatter::height, Clatter::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

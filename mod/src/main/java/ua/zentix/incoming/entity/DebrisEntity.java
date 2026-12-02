@@ -29,6 +29,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.api.ClaimQuery;
 import ua.zentix.incoming.claim.Claims;
 import ua.zentix.incoming.strike.StrikeOwner;
@@ -229,6 +230,24 @@ public class DebrisEntity extends Entity {
         }
     }
 
+    /** A chip's mass, kg: the 5 cm stone piece its drag stands for ({@link #CHIP_DRAG}), 2700 kg/m³ × π/6 × (0.05 m)³. */
+    static final double CHIP_KG = 0.18;
+
+    /** Mass, kg: a weapon part's own ({@link WreckPart#kg}), a chip's ({@link #CHIP_KG}), a clod's block (block = meter). */
+    double mass(ServerLevel level, BlockPos pos) {
+        WreckPart p = part();
+        return p != null ? p.kg : isChip() ? CHIP_KG : ua.zentix.incoming.nuclear.radiation.Shielding.density(level, pos, blockState());
+    }
+
+    /**
+     * A piece of {@code kg} kg landed at {@code at} at {@code speed} m/s: its sound source for nearby clients' strike clatter
+     * ({@link S2C.Clatter}, {@code client.sound.StrikeClatter}), heard by the same law as a strike's glass and collapses.
+     */
+    public static void landed(ServerLevel level, Vec3 at, int kind, double kg, double speed) {
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayersNear(level, null, at.x, at.y, at.z,
+                ua.zentix.incoming.IncomingConfig.SERVER.farRange.get(), new S2C.Clatter(at, kind, (float) kg, (float) speed, 0));
+    }
+
     /** Like falling_block: 2 damage per block fallen, capped at 16; once per victim. */
     private void hurtWhoIsHit(ServerLevel level, Vec3 v) {
         for (Entity e : level.getEntities(this, getBoundingBox().expandTowards(v).inflate(0.2), e -> e instanceof LivingEntity && e.isAlive())) {
@@ -241,11 +260,8 @@ public class DebrisEntity extends Entity {
     private void land(ServerLevel level, Vec3 impactVelocity) {
         BlockPos pos = blockPosition();
         if (impactVelocity.y <= -0.05) {
-            // Impact uses its material's sound (vanilla block sounds: metal, wood, stone, ground), rather than always gravel and
-            // stone; volume unchanged: representative debris has no mass yet (shared blast material accounting is still ahead).
-            SoundType sound = blockState().getSoundType(level, pos, this);
-            level.playSound(null, pos, sound.getBreakSound(), SoundSource.BLOCKS, 2.0f * sound.getVolume(), 0.6f * sound.getPitch());
-            level.playSound(null, pos, sound.getPlaceSound(), SoundSource.BLOCKS, 1.5f * sound.getVolume(), 0.7f * sound.getPitch());
+            // its landing clatters by the strike clatter law: a weapon part as metal, a clod or chip as earth and stone
+            landed(level, position(), part() != null ? S2C.Clatter.METAL : S2C.Clatter.LANDING, mass(level, pos), 20 * impactVelocity.length());
             level.sendParticles(ParticleTypes.POOF, getX(), getY(), getZ(), 5, 0.3, 0.1, 0.3, 0.03);
             if (isHot()) level.sendParticles(ParticleTypes.LAVA, getX(), getY(), getZ(), 3, 0.2, 0.1, 0.2, 0);
         }

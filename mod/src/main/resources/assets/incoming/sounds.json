@@ -256,6 +256,43 @@
       }
     ]
   },
+  "debris.land": {
+    "subtitle": "subtitles.incoming.debris.land",
+    "sounds": [
+      {
+        "name": "incoming:debris_land_1"
+      },
+      {
+        "name": "incoming:debris_land_2"
+      },
+      {
+        "name": "incoming:debris_land_3"
+      },
+      {
+        "name": "incoming:debris_land_4"
+      },
+      {
+        "name": "incoming:debris_land_5"
+      }
+    ]
+  },
+  "debris.land_metal": {
+    "subtitle": "subtitles.incoming.debris.land",
+    "sounds": [
+      {
+        "name": "incoming:debris_land_metal_1"
+      },
+      {
+        "name": "incoming:debris_land_metal_2"
+      },
+      {
+        "name": "incoming:debris_land_metal_3"
+      },
+      {
+        "name": "incoming:debris_land_metal_4"
+      }
+    ]
+  },
   "blast.fire": {
     "subtitle": "subtitles.incoming.fire",
     "sounds": [

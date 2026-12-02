@@ -112,6 +112,13 @@ SOURCES = {
     438693: ("craigsmith", "G43-14-25 Distant Explosions.wav", CC0, "438/438693_2524442"),
     438538: ("craigsmith", "G33-32-Distant Bomb Explosion.wav", CC0, "438/438538_2524442"),
     550342: ("Nox_Sound", "Foley_Stones_Falls_Debris_Stereo_DR05.wav", CC0, "550/550342_9250976"),
+    # debris landing (strike clatter): rocks down a cliff and boulders down a slope (single impacts); heavy metal: rail
+    # car couplers slamming, a heavy steel door's thud
+    389303: ("AlanCat", "rockfall2a.wav", CC0, "389/389303_5486695"),
+    381645: ("AlanCat", "RockFall1b.wav", CC0, "381/381645_5486695"),
+    750751: ("WeenyBeany", "Rail Cars Slam Hard and Couple Together Air Released", BY4, "750/750751_15119557"),
+    407323: ("kyles", "metal heavy dungeon prison door unlatch open close thud rattle and hatch open close slide squeak various "
+                      "ext perspective on offmic +bg hostel kitchen sounds2.wav", CC0, "407/407323_612689"),
     # crater-fire roar (fire section): previews, since Freesound requires login for originals; 483323 supplies loop audio,
     # 483304 supplies its spectrum (accepted roar of the former loop)
     483323: ("craigsmith", "R30-09-Fires Burns Wood and Metal Crackling.wav", CC0, "483/483323_2524442"),
@@ -527,7 +534,7 @@ SPECTRA_GOT = {}
 # (maximum momentary, LUFS), used by the client to normalize to ENGINE_LUFS, the shared reference for all source sounds.
 # No file rebuild needed: --measure measures built files.
 SOURCES_AT = {"siren", "nuke.alarm", "nuke.launch", "grid.fail", "grid.spark", "grid.hum", "grid.power_down",
-              "grid.power_up", "nuke.collapse", "debris.fall", "blast.fire", "nuke.glass", "nuke.fire"}
+              "grid.power_up", "nuke.collapse", "debris.fall", "debris.land", "debris.land_metal", "blast.fire", "nuke.glass", "nuke.fire"}
 LUFS_GOT = {}
 # Loops whose source law gives mean power (fire roar: Sources.poolFlame is a fraction of flame heat release) use
 # mean loop loudness rather than maximum momentary: a crackling recording's loudest 400 ms exceeds its mean by 3–7 dB,
@@ -709,6 +716,27 @@ def launch():
         clang *= np.minimum(1, tt / 0.001)
         sep.append(master(fade(mix((pad(pop, n), 1.0), (clang, 0.5)), 0.001, 0.3), ENGINE_LUFS))
     variants("booster.separate", "subtitles.incoming.launch.separate", "booster_separate", level(sep, ENGINE_LUFS))
+
+
+# ================================================================ debris landing
+
+# Single hits of falling stones (onset s): isolated, the next hit within 0.4 s at least 6 dB quieter
+LAND_STONE = [(389303, 7.13), (389303, 10.16), (389303, 5.25), (381645, 21.43), (381645, 0.75)]
+# Heavy steel striking (onset s): a steel door's thuds, rail-car couplers slamming
+LAND_METAL = [(407323, 13.95), (407323, 8.98), (407323, 0.16), (750751, 6.85)]
+# Landing file loudness, LUFS (maximum momentary): all variants alike, so the clatter law, not the variant, sets the level; the
+# loudest every impact reaches with its peak at −1 dBFS and at most 6 dB of limiting
+LAND_LUFS = -23.0
+
+
+def landing():
+    """A single debris piece landing (client/sound/StrikeClatter: a clod or stone, a weapon's metal part, a spent booster):
+    one recorded impact each, native speed; level from the clatter law, so the files carry only timbre."""
+    for event, name, hits, length in [("debris.land", "debris_land", LAND_STONE, 0.6), ("debris.land_metal", "debris_land_metal",
+                                                                                         LAND_METAL, 1.2)]:
+        sigs = [master(fade(F(onset(cut(src(fid, orig=True), a - 0.02, a + length), -26, 0.001), lo=30), 0.001, 0.25), LAND_LUFS)
+                for fid, a in hits]
+        variants(event, "subtitles.incoming.debris.land", name, level(sigs, LAND_LUFS))
 
 
 # ================================================================ Grad MLRS
@@ -1238,7 +1266,7 @@ def sonic():
 ORDER = ["drone.engine", "drone.engine.far", "launch.booster", "booster.engine", "booster.separate", "missile.engine",
          "missile.engine.rear", "missile.dive", "missile.engine.far", "missile.whistle", "bomber.engine",
          "bomber.engine.far", "bomb.fall", "bomb.fall.far", "bomb.drill", "siren", "blast.near", "blast.sub",
-         "blast.far", "blast.mid", "debris.fall", "blast.fire", "blast.rumble", "bomb.impact", "bomb.quake", "bomb.deep", "bomb.vent", "bomb.cave",
+         "blast.far", "blast.mid", "debris.fall", "debris.land", "debris.land_metal", "blast.fire", "blast.rumble", "bomb.impact", "bomb.quake", "bomb.deep", "bomb.vent", "bomb.cave",
          "designator.lock", "silent", "nuke.alarm", "nuke.launch", "nuke.crack", "nuke.boom_far",
          "nuke.wind", "nuke.glass", "nuke.tinnitus", "nuke.rain", "nuke.crack_far", "nuke.fire",
          "nuke.fire_wind", "nuke.collapse", "geiger.click", "rocket.launch",
@@ -1324,7 +1352,7 @@ def relevel():
 
 
 if __name__ == "__main__":
-    PARTS = (drone, missile, launch, bomber, blasts, fire, rumble, bunker, sirens, nuke, after, misc, rocket, loiter, grid, sonic)
+    PARTS = (drone, missile, launch, bomber, blasts, fire, rumble, bunker, sirens, nuke, after, misc, landing, rocket, loiter, grid, sonic)
     args = sys.argv[1:]
     if args == ["--measure"]:
         measure()

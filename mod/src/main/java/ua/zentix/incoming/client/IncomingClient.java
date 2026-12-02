@@ -78,6 +78,7 @@ import ua.zentix.incoming.client.sound.BlastSounds;
 import ua.zentix.incoming.client.sound.ClientSounds;
 import ua.zentix.incoming.client.sound.OwnSources;
 import ua.zentix.incoming.client.sound.SoundFilters;
+import ua.zentix.incoming.client.sound.StrikeClatter;
 import ua.zentix.incoming.entity.DebrisEntity;
 import ua.zentix.incoming.entity.SpentBoosterEntity;
 import ua.zentix.incoming.entity.InterceptorEntity;
@@ -446,6 +447,14 @@ public final class IncomingClient {
                 if (!live) return;
                 if (ownBlasts()) BlastEffects.collapse(p);
                 ClientStrikeClouds.live(p);
+            });
+        }
+
+        /** Conventional glass and landing debris: a one-shot sound source for the strike clatter ({@link StrikeClatter}). */
+        @Override
+        public void clatter(S2C.Clatter p) {
+            Replay.event("clatter", live -> {
+                if (live && ownBlasts()) StrikeClatter.add(p);
             });
         }
 

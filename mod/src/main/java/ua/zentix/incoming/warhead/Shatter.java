@@ -19,9 +19,14 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.compat.DhUpdates;
+import ua.zentix.incoming.net.S2C;
+import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.BlastModel;
+import ua.zentix.incoming.nuclear.radiation.Shielding;
 import ua.zentix.incoming.nuclear.world.BlockResponse;
 import ua.zentix.incoming.registry.ModTags;
 import ua.zentix.incoming.strike.ImpactCost;
@@ -196,6 +201,9 @@ final class Shatter implements UnitQueue.Job {
     @Nullable
     private BlockState pane;
     private int x0, y0, z0, x1, y1, z1;
+    /** Glass sound sources sent, collected for tests ({@link #now}); null in play. */
+    @Nullable
+    private List<S2C.Clatter> sent;
 
     /**
      * @param area strike area held until work ends; null without area/queue ({@link #now})
@@ -212,7 +220,13 @@ final class Shatter implements UnitQueue.Job {
 
     /** Break immediately without queue/area, same portions/sound/particles (tests). @return broken count */
     static int now(ServerLevel level, Vec3 centre, Zone zone) {
+        return now(level, centre, zone, null);
+    }
+
+    /** {@link #now}, collecting the glass sound sources it sends into {@code sent} (tests). */
+    static int now(ServerLevel level, Vec3 centre, Zone zone, @Nullable List<S2C.Clatter> sent) {
         Shatter job = new Shatter(null, List.of(), centre, zone);
+        job.sent = sent;
         int broken = 0;
         while (job.hasNext(level)) {
             int n = job.nextPortion(level, PORTION);
@@ -363,20 +377,47 @@ final class Shatter implements UnitQueue.Job {
     }
 
     /**
-     * Sound/fragments for last portion's {@code n} blocks: first block break sound (glass ring, foliage rustle),
-     * at broken-bounds center, volume √n; n identical sources heard equally loud √n farther (intensities sum,
-     * 1/r² falloff; Minecraft volume v heard to 16·v blocks). Block particles across bounds: {@link
-     * #PANE_PARTICLES} per block, capped at {@link #BURST_PARTICLES} (vanilla full-block break count); particles
-     * signify fragments, not their count. Visible nearby (server particles within 32 blocks), like normal block
-     * breaking.
+     * Sound/fragments for last portion's {@code n} blocks at broken-bounds center. Glass the wave broke sounds as the nuclear
+     * ruins' glass does ({@link S2C.Clatter} to the clients' {@code StrikeClatter}): the panes' mass thrown by the wave's
+     * dynamic pressure at their window ({@link Detonation#throwSpeed}) and falling to what stands below them. Foliage
+     * keeps its block break sound, volume √n (n identical sources heard equally loud √n farther; Minecraft volume v is
+     * heard to 16·v blocks). Block particles across bounds: {@link #PANE_PARTICLES} per block, capped at
+     * {@link #BURST_PARTICLES} (vanilla full-block break count); particles signify fragments, not their count. Visible
+     * nearby (server particles within 32 blocks), like normal block breaking.
      */
     private void burst(ServerLevel level, int n) {
         BlockState st = pane;
         double x = 0.5 * (x0 + x1) + 0.5, y = 0.5 * (y0 + y1) + 0.5, z = 0.5 * (z0 + z1) + 0.5;
-        var sound = st.getSoundType(level, BlockPos.containing(x, y, z), null);
-        level.playSound(null, x, y, z, sound.getBreakSound(), SoundSource.BLOCKS, (float) Math.sqrt(n), sound.getPitch() * (0.9f + 0.2f * level.random.nextFloat()));
+        BlockPos at = BlockPos.containing(x, y, z);
+        if (zone instanceof Wave w) {
+            double kpa = BlastModel.surfaceOverpressureKpa(w.centre().distanceTo(new Vec3(x, y, z)), w.tntKg());
+            double speed = 20 * Detonation.throwSpeed(BlastModel.dynamicPressureKpa(kpa));
+            double kg = n * Shielding.density(level, at, st);
+            var packet = new S2C.Clatter(new Vec3(x, y, z), S2C.Clatter.GLASS, (float) kg, (float) speed, (float) (y0 - landing(level, x0, y0, z0)));
+            PacketDistributor.sendToPlayersNear(level, null, x, y, z, IncomingConfig.SERVER.farRange.get(), packet);
+            if (sent != null) sent.add(packet);
+        } else {
+            var sound = st.getSoundType(level, at, null);
+            level.playSound(null, x, y, z, sound.getBreakSound(), SoundSource.BLOCKS, (float) Math.sqrt(n), sound.getPitch() * (0.9f + 0.2f * level.random.nextFloat()));
+        }
         level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, st), x, y, z, Math.min(BURST_PARTICLES, PANE_PARTICLES * n),
                 0.25 * (x1 - x0 + 1), 0.25 * (y1 - y0 + 1), 0.25 * (z1 - z0 + 1), 0.15);
+    }
+
+    /** Blocks searched below a broken window for what its glass lands on (beyond: it falls that far). */
+    static final int FALL_SCAN = 64;
+
+    /**
+     * Height glass broken at ({@code x}, {@code y}, {@code z}) lands at: top of the first non-air block below it (a sill,
+     * floor or street) in a ready chunk; an unready chunk or {@link #FALL_SCAN} blocks of air: one block below.
+     */
+    private double landing(ServerLevel level, int x, int y, int z) {
+        LevelChunk chunk = level.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z));
+        if (chunk == null) return y - 1;
+        for (int k = y - 1, end = Math.max(level.getMinBuildHeight(), y - FALL_SCAN); k >= end; k--) {
+            if (!chunk.getBlockState(probe.set(x, k, z)).isAir()) return k + 1;
+        }
+        return y - FALL_SCAN;
     }
 
     /** Particles per broken block: vanilla pane break count (4×4 shape cells, ¼ block each). */

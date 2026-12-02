@@ -2,6 +2,8 @@ Incoming sounds are built from the recordings below (cut, mixed, filtered, resam
 plus synthesis. CC0 = public domain; CC BY = used with attribution, modified.
 
 221Beimesche - "Glass Shattering and Falling" - CC0 1.0 - https://freesound.org/s/336425/ - https://creativecommons.org/publicdomain/zero/1.0/
+AlanCat - "RockFall1b.wav" - CC0 1.0 - https://freesound.org/s/381645/ - https://creativecommons.org/publicdomain/zero/1.0/
+AlanCat - "rockfall2a.wav" - CC0 1.0 - https://freesound.org/s/389303/ - https://creativecommons.org/publicdomain/zero/1.0/
 alienistcog - "merrimack-st-demolition.aif" - CC0 1.0 - https://freesound.org/s/125937/ - https://creativecommons.org/publicdomain/zero/1.0/
 bastipictures - "peal of thunder - distant" - CC0 1.0 - https://freesound.org/s/243782/ - https://creativecommons.org/publicdomain/zero/1.0/
 craigsmith - "G09-18-Constant Jet Noise.wav" - CC0 1.0 - https://freesound.org/s/437910/ - https://creativecommons.org/publicdomain/zero/1.0/
@@ -30,6 +32,7 @@ jessepash - "Switch.Big.Power.wav" - CC0 1.0 - https://freesound.org/s/139970/ -
 juskiddink - "Quarry blasting.wav" - CC BY 4.0 - https://freesound.org/s/82682/ - https://creativecommons.org/licenses/by/4.0/
 KVV_Audio - "ALRMMisc_Air Raid Siren In Time Of War_KVV AUDIO_FREE" - CC0 1.0 - https://freesound.org/s/727588/ - https://creativecommons.org/publicdomain/zero/1.0/
 KVV_Audio - "RAIN_Heavy Rain Outdoor 01_KVV_FREE" - CC BY 4.0 - https://freesound.org/s/860133/ - https://creativecommons.org/licenses/by/4.0/
+kyles - "metal heavy dungeon prison door unlatch open close thud rattle and hatch open close slide squeak various ext perspective on offmic +bg hostel kitchen sounds2.wav" - CC0 1.0 - https://freesound.org/s/407323/ - https://creativecommons.org/publicdomain/zero/1.0/
 kyles - "switch big breaker metal click on, off" - CC0 1.0 - https://freesound.org/s/451933/ - https://creativecommons.org/publicdomain/zero/1.0/
 kyles - "neon tube smash explode shatter glass debris.flac" - CC0 1.0 - https://freesound.org/s/453499/ - https://creativecommons.org/publicdomain/zero/1.0/
 LukaCafuka - "Glass panel shattering" - CC0 1.0 - https://freesound.org/s/758207/ - https://creativecommons.org/publicdomain/zero/1.0/
@@ -55,6 +58,7 @@ Spennnyyy - "Extremely Close THUNDER! (no rain)" - CC BY 4.0 - https://freesound
 TheLittleCrow - "Rocket Launch Boost and Burning (Version B)" - CC0 1.0 - https://freesound.org/s/774270/ - https://creativecommons.org/publicdomain/zero/1.0/
 tim.kahn - "EXPLReal_Centennial Mills Watertower Demolition" - CC BY 4.0 - https://freesound.org/s/866989/ - https://creativecommons.org/licenses/by/4.0/
 TRP - "Fridge hum whirl stops loud clunk bang" - CC0 1.0 - https://freesound.org/s/573936/ - https://creativecommons.org/publicdomain/zero/1.0/
+WeenyBeany - "Rail Cars Slam Hard and Couple Together Air Released" - CC BY 4.0 - https://freesound.org/s/750751/ - https://creativecommons.org/licenses/by/4.0/
 YleArkisto - "Tulipalo, talo palaa / Big fire, a house burning, flames humming and crackling" - CC BY 4.0 - https://freesound.org/s/257371/ - https://creativecommons.org/licenses/by/4.0/
 Yoyodaman234 - "Thunder2" - CC0 1.0 - https://freesound.org/s/267551/ - https://creativecommons.org/publicdomain/zero/1.0/
 Zagge28 - "Incoming mortar 4" - CC0 1.0 - https://freesound.org/s/241837/ - https://creativecommons.org/publicdomain/zero/1.0/

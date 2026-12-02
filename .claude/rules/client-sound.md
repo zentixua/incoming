@@ -308,6 +308,9 @@ file changes.
   file normalized to reference `Loudness.ENGINE_LUFS` using its loudness from `Spectra`, no louder than ceiling
   (`*_LUFS`, measured by `build_sounds.py --measure` on built files, without Freesound); sound arrives at sound speed.
   No manual ranges (`ClientSounds.at` with volume > 1). Bomb sounds belong to S5, SAM sounds to S6.
+- Conventional strike glass (`Shatter`), collapse falls (`S2C.Collapse.fall`) and landing debris/boosters
+  (`S2C.Clatter`) go through the nuclear `Clatter` (`StrikeClatter`, conventional ceiling), not vanilla block sounds at
+  manual ranges; cavity subsidence (`fall` 0) keeps the ground quake.
 - Nuclear destruction near the listener (`Clatter`) and burning-city roar (`FireRoar`) use a source law without
   Minecraft: sound power is a fraction of dislodged energy (`Clatter.watts`: m(v²/2 + g·h) × `IMPACT_EFFICIENCY` over
   √(2h/g)) or flame heat (`FLAME_EFFICIENCY`), path `Propagation`, volume `Loudness` with nuclear ceiling. Thousands of

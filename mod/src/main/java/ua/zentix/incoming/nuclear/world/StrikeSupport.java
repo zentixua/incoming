@@ -469,7 +469,7 @@ public final class StrikeSupport {
                 : Integer.compare(BlockPos.getY(at.getLong(a)), BlockPos.getY(at.getLong(b))));
         long[] pos = new long[n];
         BlockState[] states = new BlockState[n], into = new BlockState[n], rubble = new BlockState[n];
-        double sx = 0, sz = 0;
+        double sx = 0, sy = 0, sz = 0;
         int base = Integer.MAX_VALUE, mass = 0;
         Reference2IntOpenHashMap<BlockState> kinds = new Reference2IntOpenHashMap<>();
         for (int k = 0; k < n; k++) {
@@ -488,6 +488,7 @@ public final class StrikeSupport {
             if (into[k].isAir() && props.rubble() && RuinPlanner.hash(x, y, z, 71) < Debris.SOLID_SHARE) rubble[k] = Collapse.rubbleOf(st, props, x, y, z);
             mass++;
             sx += x + 0.5;
+            sy += y;
             sz += z + 0.5;
             base = Math.min(base, y);
             kinds.addTo(st, 1);
@@ -505,7 +506,8 @@ public final class StrikeSupport {
             if (!peer.indices.isEmpty()) claims.add(new PeerClaims(peer.sources, peer.indices.toIntArray()));
         }
         return new Result(pos, states, into, rubble, fluid.toLongArray(), watch, solved, mass,
-                mass > 0 ? new net.minecraft.world.phys.Vec3(sx / mass, base, sz / mass) : null, common, List.copyOf(claims), fractured);
+                mass > 0 ? new net.minecraft.world.phys.Vec3(sx / mass, base, sz / mass) : null, mass > 0 ? sy / mass - base : 0, common,
+                List.copyOf(claims), fractured);
     }
 
     private record PeerWindow(List<StrikeRemovals.Source> sources, IntArrayList indices) {}
@@ -517,14 +519,15 @@ public final class StrikeSupport {
      * Positions the law drops in fall order ({@link BlockPos#asLong}), their states as the world stood, what replaces them
      * (air, water beside water), what lands as rubble (null: turns to dust), fluid positions to tick, the cells beside
      * them that bore nothing in the solve ({@code watch}: a load-bearing block there now means the plan is stale), chunks solved,
-     * load-bearing blocks fallen, the base of their mass (mean x/z, lowest y) and their most common state.
+     * load-bearing blocks fallen, the base of their mass (mean x/z, lowest y), their mean height above that base ({@code fall}, m)
+     * and their most common state.
      */
     public record Result(long[] at, BlockState[] was, BlockState[] to, @Nullable BlockState[] rubble, long[] fluidTicks,
                          it.unimi.dsi.fastutil.longs.LongSet watch, int solved,
-                         int mass, net.minecraft.world.phys.@Nullable Vec3 base, @Nullable BlockState common,
+                         int mass, net.minecraft.world.phys.@Nullable Vec3 base, double fall, @Nullable BlockState common,
                          List<PeerClaims> peerClaims, LongSet lostPositions) {
         public static final Result EMPTY = new Result(new long[0], new BlockState[0], new BlockState[0], new BlockState[0], new long[0],
-                LongSets.EMPTY_SET, 0, 0, null, null, List.of(), LongSets.EMPTY_SET);
+                LongSets.EMPTY_SET, 0, 0, null, 0, null, List.of(), LongSets.EMPTY_SET);
     }
 
     /**

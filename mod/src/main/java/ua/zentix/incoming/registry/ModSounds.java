@@ -43,6 +43,8 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> BLAST_MID = register("blast.mid");
     public static final DeferredHolder<SoundEvent, SoundEvent> BLAST_FAR = register("blast.far");
     public static final DeferredHolder<SoundEvent, SoundEvent> DEBRIS_FALL = register("debris.fall");
+    /** A single debris piece landing: clod or stone, metal weapon part ({@code client.sound.StrikeClatter}). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> DEBRIS_LAND = register("debris.land"), DEBRIS_LAND_METAL = register("debris.land_metal");
     public static final DeferredHolder<SoundEvent, SoundEvent> BLAST_FIRE = register("blast.fire");
     public static final DeferredHolder<SoundEvent, SoundEvent> BLAST_RUMBLE = register("blast.rumble");
     public static final DeferredHolder<SoundEvent, SoundEvent> BOMB_IMPACT = register("bomb.impact");

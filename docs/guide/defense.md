@@ -29,6 +29,10 @@ An explosion is heard as far as its charge carries: on a quiet night even a Lanc
 kilometres away, up to 32 km, the farthest the mod sends anything; by day, behind hills and in rain much less. A small
 charge sounds short and sharp, a big one low and long; its echo comes back from the hills after the blast itself.
 
+Nearby you also hear what a blast breaks: windows bursting where they stand, a collapsing building's walls and floors
+coming down, clods, stones, wreck parts and spent boosters landing where they fall. Each is as loud as the mass it moves
+and its speed, and reaches you from where it happens at the speed of sound.
+
 ## Cover
 
 A blast hits everyone within its radius, you included, and debris flies far.

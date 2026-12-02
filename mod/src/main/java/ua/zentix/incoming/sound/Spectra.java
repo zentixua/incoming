@@ -25,6 +25,10 @@ public final class Spectra {
     public static final double BLAST_FIRE_LUFS = -13.5;
     public static final Spectrum DEBRIS_FALL = Spectrum.of(-6.7, -5.2, -3.1, -2.3, 0.0, -2.2, -3.4, -4.8);
     public static final double DEBRIS_FALL_LUFS = -11.9;
+    public static final Spectrum DEBRIS_LAND = Spectrum.of(-2.7, -1.7, -0.5, 0.0, -0.1, -0.8, -14.9, -22.3);
+    public static final double DEBRIS_LAND_LUFS = -23.1;
+    public static final Spectrum DEBRIS_LAND_METAL = Spectrum.of(-7.4, 0.0, -1.9, -3.8, -0.5, -2.7, -4.5, -6.9);
+    public static final double DEBRIS_LAND_METAL_LUFS = -23.0;
     public static final Spectrum GRID_FAIL = Spectrum.of(-8.5, -4.4, 0.0, -0.4, -4.0, -5.4, -11.9, -14.6);
     public static final double GRID_FAIL_LUFS = -8.2;
     public static final Spectrum GRID_HUM = Spectrum.of(-15.0, -9.2, 0.0, -3.7, -4.2, -15.0, -39.1, -48.3);
