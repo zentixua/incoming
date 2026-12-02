@@ -665,9 +665,19 @@ public final class PallPass {
      * frame ({@link #HALF}: a three-layer array, light, the medium in front of its entry, the share behind the media;
      * fx_pall_composite DwHalfRead). Framebuffer {@link #HALF} draws 3 and the array's layers at once (the layer-frame composite).
      */
-    private static int[] TEXTURES = {-1, -1, -1, -1, -1}, FBOS = {-1, -1, -1, -1, -1};
+    private static int[] TEXTURES = {-1, -1, -1, -1, -1, -1}, FBOS = {-1, -1, -1, -1, -1};
     /** The ray frame's 2D targets (TEXTURES[0..3]) and the index of the dust's ray-frame read and its framebuffer. */
     private static final int RAY_TARGETS = 4, HALF = 4;
+    /**
+     * The ray pass's second output (fx_pall heroColor: the conventional volumes alone on each ray, their light and transmittance),
+     * its target beside TEXTURES[0]; the history (TEXTURES[1], [2]) holds it resolved in its right half, so the composite reads
+     * the volumes' own transmittance with no sampler more (fx_pall_composite PallHeroHalf) and splits each matter at a surface
+     * by its own share. A share on the whole ray, then a volume transmittance guessed from it, drew the nuclear field in front
+     * of the dust wave for a volume's box (Review852CompositeSplitTest).
+     */
+    private static final int HERO_RAYS = 5;
+    /** The history's right half holds the volumes of the previous frame (else the volumes' resolve starts fresh). */
+    private static boolean heroHistory;
     /** Unit of the dust's ray-frame read in the display composite (after the glass's 16): one unit, the composite's sixteenth sampler. */
     static final int HALF_UNIT = 17;
     /** A 1 × 1 three-layer array bound in place of the read when the display does not take it (never object 0, never attached). */
@@ -1082,6 +1092,7 @@ public final class PallPass {
                 RenderSystem.viewport(0, 0, volumeW, volumeH);
             } else {
                 GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, FBOS[0]);
+                rayBuffers(m);
                 RenderSystem.viewport(0, 0, cellsW, cellsH);
             }
             RenderSystem.setShaderTexture(9, pass >= 2 && litFoot ? footMap : table);
@@ -1217,8 +1228,20 @@ public final class PallPass {
         r.safeGetUniform("PallInterleave").set(n, ox, oy, (float) HISTORY);
         // history moves 1/n of the way to the neighbour-ray bounds each frame: outright without interleaving
         r.safeGetUniform("PallClamp").set(1f / n);
+        r.safeGetUniform("PallHalf").set(0f, 2f);
         if (submits(r, warming)) SmokePass.bind(r, f.smoke);
         quad(r, false, warming);
+        // the volumes alone, by the same rules into the history's right half (their own history only if it holds last frame's)
+        boolean volumes = f.heroCount > 0 && ray == march;
+        if (volumes) {
+            RenderSystem.viewport(lowW, 0, lowW, lowH);
+            RenderSystem.setShaderTexture(0, TEXTURES[HERO_RAYS]);
+            r.safeGetUniform("PallHalf").set(1f, 2f);
+            r.safeGetUniform("PallReproject").set(dx, dy, dz, history && heroHistory && DustWallDiag.pallHistory ? 1f : 0f);
+            quad(r, false, warming);
+            RenderSystem.viewport(0, 0, lowW, lowH);
+        }
+        heroHistory = volumes;
         latest = next - 1;
         // the whole pall in front of the world at each reduced-frame pixel, for layer quads (frame())
         if (!f.dustWall.active) {
@@ -1267,6 +1290,8 @@ public final class PallPass {
         c.safeGetUniform("PallFroxel").set(tile, VOLUME_NEAR, VOLUME_FAR, 0f);
         c.safeGetUniform("PallLamps").set(lamps ? 1f : 0f);
         c.safeGetUniform("PallHeroes").set(heroesSeen ? (float) f.heroCount : 0f);
+        // the history's right half holds the volumes alone (only when this frame resolved them)
+        c.safeGetUniform("PallHeroHalf").set(heroHistory ? 1f : 0f);
         c.safeGetUniform("InvViewProj").set(INVERSE);
         c.safeGetUniform("PallForward").set(FORWARD.x, FORWARD.y, FORWARD.z);
         c.safeGetUniform("PallSlot0").set(f.slot0);
@@ -1754,6 +1779,7 @@ public final class PallPass {
         lowW = Math.max(1, (w + f - 1) / f);
         lowH = Math.max(1, (h + f - 1) / f);
         history = false;
+        heroHistory = false;
         // measurements at the previous frame size represent a different cost
         DETAIL.restart();
         int previous = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
@@ -1766,7 +1792,9 @@ public final class PallPass {
             GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_LINEAR);
             GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_S, GlConst.GL_CLAMP_TO_EDGE);
             GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_T, GlConst.GL_CLAMP_TO_EDGE);
-            GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, lowW, lowH, 0, GL11.GL_RGBA, GL11.GL_FLOAT, null);
+            // the history (1, 2) twice as wide: the whole ray, and the volumes alone in its right half (HERO_RAYS)
+            int width = i == 1 || i == 2 ? 2 * lowW : lowW;
+            GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, width, lowH, 0, GL11.GL_RGBA, GL11.GL_FLOAT, null);
             GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, FBOS[i]);
             GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GlConst.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, TEXTURES[i], 0);
             ok &= GlStateManager.glCheckFramebufferStatus(GlConst.GL_FRAMEBUFFER) == GlConst.GL_FRAMEBUFFER_COMPLETE;
@@ -1836,6 +1864,21 @@ public final class PallPass {
         GL20.glDrawBuffers(buffers);
     }
 
+    /**
+     * The ray framebuffer's draw buffers in program {@code m}'s output order: fragColor to the ray target, heroColor (the general
+     * ray only) to the volumes' (GLSL 150 leaves output locations to the linker).
+     */
+    private static void rayBuffers(ShaderInstance m) {
+        int[] buffers = {GL11.GL_NONE, GL11.GL_NONE};
+        String[] outputs = {"fragColor", "heroColor"};
+        for (int o = 0; o < 2; o++) {
+            int location = GL30.glGetFragDataLocation(m.getId(), outputs[o]);
+            if (location >= 0 && location < 2) buffers[location] = GL30.GL_COLOR_ATTACHMENT0 + o;
+        }
+        if (buffers[0] == GL11.GL_NONE && buffers[1] == GL11.GL_NONE) buffers[0] = GL30.GL_COLOR_ATTACHMENT0;
+        GL20.glDrawBuffers(buffers);
+    }
+
     /** Ray target for interleave n: one pixel per n × n block of the ray frame; history stays (same frame size). */
     private static boolean rays(int n) {
         interleave = n;
@@ -1846,6 +1889,16 @@ public final class PallPass {
         GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, cellsW, cellsH, 0, GL11.GL_RGBA, GL11.GL_FLOAT, null);
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, FBOS[0]);
         GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GlConst.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, TEXTURES[0], 0);
+        // the volumes alone on each ray (fx_pall heroColor), beside it
+        if (TEXTURES[HERO_RAYS] < 0) TEXTURES[HERO_RAYS] = GlStateManager._genTexture();
+        GlStateManager._bindTexture(TEXTURES[HERO_RAYS]);
+        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GlConst.GL_NEAREST);
+        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_NEAREST);
+        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_S, GlConst.GL_CLAMP_TO_EDGE);
+        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_T, GlConst.GL_CLAMP_TO_EDGE);
+        GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, cellsW, cellsH, 0, GL11.GL_RGBA, GL11.GL_FLOAT, null);
+        GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT1, GlConst.GL_TEXTURE_2D, TEXTURES[HERO_RAYS], 0);
+        heroHistory = false;
         boolean ok = GlStateManager.glCheckFramebufferStatus(GlConst.GL_FRAMEBUFFER) == GlConst.GL_FRAMEBUFFER_COMPLETE;
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, previous);
         if (!ok) {
@@ -2096,8 +2149,9 @@ public final class PallPass {
         private int interleave = 1;
         private int cellsW;
         private int cellsH;
-        private int[] TEXTURES = {-1, -1, -1, -1, -1};
+        private int[] TEXTURES = {-1, -1, -1, -1, -1, -1};
         private int[] FBOS = {-1, -1, -1, -1, -1};
+        private boolean heroHistory;
         private int[] VOLUME = {-1, -1, -1, -1};
         private int[] VOLUME_FBOS = {-1, -1, -1, -1};
         private int volumeW;
@@ -2235,6 +2289,9 @@ public final class PallPass {
             boolean oldvolumeHistory = PallPass.volumeHistory;
             PallPass.volumeHistory = volumeHistory;
             volumeHistory = oldvolumeHistory;
+            boolean oldheroHistory = PallPass.heroHistory;
+            PallPass.heroHistory = heroHistory;
+            heroHistory = oldheroHistory;
             int oldlatest = PallPass.latest;
             PallPass.latest = latest;
             latest = oldlatest;

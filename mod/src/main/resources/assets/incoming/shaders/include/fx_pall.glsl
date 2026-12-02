@@ -165,6 +165,11 @@ uniform mat4 SmokeBallLight;
 #endif
 
 out vec4 fragColor;
+#ifdef PALL_HERO
+// the conventional volumes alone on this ray (hero.glsl: their light with the air in front of each, linear, and their
+// transmittance), beside the whole ray in fragColor: the composite splits each matter at a surface by its own share
+out vec4 heroColor;
+#endif
 
 // Thick-layer color (determines material albedo, pall.glsl: PALL_DUST_W etc.): dust as dust wall (reference dry loamy soil under
 // grass and forest; desert sand dust SAND — from AERONET desert-dust single-scattering albedo ω 0.92 at 440 nm, 0.97 at 670 nm,
@@ -1966,6 +1971,9 @@ void main() {
     // float32 fraction sum may exceed 1 by an ulp — pallValid would reject the pixel
     vec4 res = vec4(shown, min(transmit, 1.0));
     fragColor = pallValid(res) ? res : vec4(0.0, 0.0, 0.0, -1.0);
+#ifdef PALL_HERO
+    heroColor = vec4(min(gHeroLight, vec3(6.0e4)), clamp(gHeroTr, 0.0, 1.0));
+#endif
 }
 
 #else

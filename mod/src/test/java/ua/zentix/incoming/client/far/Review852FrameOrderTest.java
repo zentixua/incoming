@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * drew it too, a full-soot capsule over every fireball.</li>
  * <li>2: the pall composite splits the rays at a surface by each matter's own share (frontOpacity, frontLight: the field's
  * from its noiseless depth, the volumes' from their boxes, heroBoxesTo), never one share on the whole ray (smoke beyond a pane
- * laid over the glass; a mushroom inside the nuclear dust wave in front of the dust, Review852Round2CompositeTest).</li>
+ * laid over the glass; a mushroom inside the nuclear dust wave in front of the dust, Review852CompositeSplitTest).</li>
  * </ul>
  */
 class Review852FrameOrderTest {
