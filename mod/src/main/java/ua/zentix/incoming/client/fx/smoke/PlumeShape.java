@@ -102,6 +102,54 @@ public final class PlumeShape {
         }
     }
 
+    /**
+     * The plume's support along the eye ray t·(dx, dy, dz) within [lo, hi], as {@code hero.glsl} plumeSpan: the union of the
+     * ray's crossings of its eight path pieces' boxes in the plume's frame (downwind x over the piece, behind the source the
+     * first knot's 3σ_y and past the path's end the last knot's σ_y, cut at the smoke's edges; crosswind within 3σ_y; height
+     * within 3σ_z·√(1 + slope²) of the axis' lowest and highest knot, the slope the largest chord slope beside the piece).
+     * Returns {in, out}; empty: in ≥ out.
+     */
+    public static double[] span(float[] t, int at, double dx, double dy, double dz, double lo, double hi) {
+        double ox = t[at + 52], oy = t[at + 53], oz = t[at + 54], far = Math.max(t[at + 55], 1e-3), wx = t[at + 56], wz = t[at + 57];
+        double from = t[at + 38], to = t[at + 39];
+        double[] e = {-(ox * wx + oz * wz), ox * wz - oz * wx, -oy};
+        double[] d = {dx * wx + dz * wz, dz * wx - dx * wz, dy};
+        double in = 1e9, out = -1e9;
+        double sPrev = 0, sCur = (knot(t, at, 1, 0) - knot(t, at, 0, 0)) / Math.max(knotX(1, far), 1e-3);
+        for (int i = 0; i < KNOTS - 1; i++) {
+            double x0 = knotX(i, far), x1 = knotX(i + 1, far), sNext = sCur;
+            if (i < KNOTS - 2) sNext = (knot(t, at, i + 2, 0) - knot(t, at, i + 1, 0)) / Math.max(knotX(i + 2, far) - x1, 1e-3);
+            double sy = Math.max(knot(t, at, i, 1), knot(t, at, i + 1, 1)), sz = Math.max(knot(t, at, i, 2), knot(t, at, i + 1, 2));
+            double edge = Math.max(sy, 1), slope = Math.max(Math.abs(sCur), Math.max(i > 0 ? Math.abs(sPrev) : 0, i < KNOTS - 2 ? Math.abs(sNext) : 0));
+            double xa = i == 0 ? -3 * knot(t, at, 0, 1) : x0, xb = i == KNOTS - 2 ? far + edge : x1;
+            if (from > 0) xa = Math.max(xa, from - edge);
+            xb = Math.min(xb, to + edge);
+            double up = 3 * sz * Math.sqrt(1 + slope * slope);
+            double ha = knot(t, at, i, 0), hb = knot(t, at, i + 1, 0);
+            double[] min = {xa, -3 * sy, Math.min(ha, hb) - up}, max = {xb, 3 * sy, Math.max(ha, hb) + up};
+            if (Math.max(knot(t, at, i, 3), knot(t, at, i + 1, 3)) > 0 && xb > xa) {
+                double tn = lo, tf = hi;
+                for (int k = 0; k < 3; k++) {
+                    double inv = 1 / (Math.abs(d[k]) > 1e-6 ? d[k] : 1e-6), a = (min[k] - e[k]) * inv, b = (max[k] - e[k]) * inv;
+                    tn = Math.max(tn, Math.min(a, b));
+                    tf = Math.min(tf, Math.max(a, b));
+                }
+                if (tf > tn) {
+                    in = Math.min(in, tn);
+                    out = Math.max(out, tf);
+                }
+            }
+            sPrev = sCur;
+            sCur = sNext;
+        }
+        return new double[]{in, out};
+    }
+
+    /** Knot k's value v (0 rise, 1 σ_y, 2 σ_z, 3 λ). */
+    static double knot(float[] t, int at, int k, int v) {
+        return t[at + KNOT_TEXELS[k] * 4 + v];
+    }
+
     /** Segments the tiles bin (knot ranges): the first ones short (the source's bend), the last ones long and straight. */
     public static final int[][] SEGMENTS = {{0, 3}, {3, 5}, {5, 6}, {6, 7}, {7, 8}};
 
@@ -123,6 +171,27 @@ public final class PlumeShape {
         double win = window(t, at, x, sigY);
         double g = Math.exp(-Math.min(c * c / (2 * sigY * sigY) + n * n / (2 * sigZ * sigZ), 30));
         return lambda * win * cos / (2 * Math.PI * sigY * sigZ) * g;
+    }
+
+    /**
+     * Squared distance from the smoke at eye-relative p in its σ: (c/σ_y)² + (n/σ_z)² across the axis, plus (x/σ_y)² behind a
+     * burning source; infinite beyond the smoke's hard edges ({@link #window}). The law's Gaussian exponent × 2.
+     */
+    public static double across(float[] t, int at, double px, double py, double pz) {
+        double sx = t[at + 52], sy = t[at + 53], sz = t[at + 54], far = Math.max(t[at + 55], 1e-3), wx = t[at + 56], wz = t[at + 57];
+        double qx = px - sx, qy = py - sy, qz = pz - sz;
+        double x = qx * wx + qz * wz, c = qz * wx - qx * wz;
+        double u = Math.sqrt(Math.clamp(x, 0, far) / far) * (KNOTS - 1);
+        int i = Math.min((int) u, KNOTS - 2);
+        double f = u - i;
+        int a = at + KNOT_TEXELS[i] * 4, b = at + KNOT_TEXELS[i + 1] * 4;
+        double h = mix(t[a], t[b], f), sigY = mix(t[a + 1], t[b + 1], f), sigZ = mix(t[a + 2], t[b + 2], f);
+        double n = (qy - h) / Math.sqrt(1 + sq(slope(t, at, i, f, far)));
+        double from = t[at + 38], to = t[at + 39], e = Math.max(sigY, 1), along = 0;
+        if (from > 0 && x <= from - e) return Double.POSITIVE_INFINITY;
+        if (x >= to + e) return Double.POSITIVE_INFINITY;
+        if (from <= 0 && x < 0) along = x * x / (sigY * sigY);
+        return c * c / (sigY * sigY) + n * n / (sigZ * sigZ) + along;
     }
 
     /** Axis slope dh/dx at segment i, fraction f: the knots' central slopes, interpolated (continuous across knots). */

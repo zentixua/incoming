@@ -47,6 +47,20 @@ final class QuadMesh {
         this.tint = tint;
     }
 
+    /** Axis-aligned bounds of the mesh vertices: min x, y, z, max x, y, z (zeros for an empty mesh). */
+    float[] bounds() {
+        float[] b = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
+        float[] v = vertices;
+        if (v.length == 0) return new float[6];
+        for (int i = 0; i < v.length; i += STRIDE) {
+            for (int a = 0; a < 3; a++) {
+                b[a] = Math.min(b[a], v[i + a]);
+                b[a + 3] = Math.max(b[a + 3], v[i + a]);
+            }
+        }
+        return b;
+    }
+
     /**
      * Draw in current coordinate system.
      *

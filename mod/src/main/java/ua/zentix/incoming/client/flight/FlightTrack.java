@@ -85,10 +85,11 @@ public final class FlightTrack implements Acoustics.Path {
      */
     public void record(long tick, InterceptorEntity e) {
         Vec3 v = e.position().subtract(e.xo, e.yo, e.zo);
-        int age = e.age();
-        boolean boost = age <= InterceptorSpec.SAM.boostTicks();
-        append(tick, new Sample(e.position(), v, e.getYRot(), e.getXRot(), 0, (boost ? FlightPhase.BOOST : FlightPhase.CRUISE).ordinal(),
-                boost ? age : age - InterceptorSpec.SAM.boostTicks(), e.position().add(v.scale(Hearing.MAX_DELAY)), false));
+        // ticks since the motor lit: negative while it rises unpowered after the cold ejection (READY: no flame, sound or trail)
+        int age = InterceptorSpec.SAM.litAge(e.age());
+        boolean boost = age >= 0 && age <= InterceptorSpec.SAM.boostTicks();
+        append(tick, new Sample(e.position(), v, e.getYRot(), e.getXRot(), 0, (age < 0 ? FlightPhase.READY : boost ? FlightPhase.BOOST : FlightPhase.CRUISE).ordinal(),
+                age < 0 ? e.age() : boost ? age : age - InterceptorSpec.SAM.boostTicks(), e.position().add(v.scale(Hearing.MAX_DELAY)), false));
         fromEntity = true;
         slack = 1;
     }

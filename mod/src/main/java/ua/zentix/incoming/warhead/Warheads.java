@@ -685,7 +685,6 @@ public final class Warheads {
 
         @Override
         public boolean tick(ServerLevel level) {
-            boolean missile = weapon.spec().blast() == WeaponSpec.Blast.MISSILE;
             // Post-main work only if explosion happened: claim-canceled blast neither digs nor ignites.
             if (main.isEmpty()) return false;
             if (area.rules().blockDamage() && !onCraft) {
@@ -705,7 +704,7 @@ public final class Warheads {
                 });
             }
             unit(level, area, main, ImpactCost.Kind.DEBRIS, "Debris",
-                    l -> !happened() ? 0 : missile ? DebrisSpawner.missile(l, pos, mat, area.rules(), owner) : DebrisSpawner.drone(l, pos, mat, area.rules(), owner));
+                    l -> !happened() ? 0 : DebrisSpawner.blast(l, weapon, pos, mat, onCraft, area.rules(), owner));
             FragmentModel fragments = FragmentModel.of(weapon.spec());
             // In Sable plot grid, rays would hit craft blocks: fragments do not break craft.
             if (fragments != null && !inPlots) FragmentStrike.queue(level, area, main, this::happened, fragments, pos, axis, seed, direct, owner,

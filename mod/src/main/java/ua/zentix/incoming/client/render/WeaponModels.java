@@ -98,6 +98,11 @@ public final class WeaponModels {
             mesh(coarse).draw(pose.last(), vc, QuadMesh.white(alpha), light, OverlayTexture.NO_OVERLAY);
         }
 
+        /** Bounds of the full mesh in its model axes (nose +Z): min x, y, z, max x, y, z. */
+        public float[] bounds() {
+            return mesh(false).bounds();
+        }
+
         /** Full copy, opaque (launchers, spent booster). */
         public void draw(PoseStack pose, MultiBufferSource buffers, int light) {
             draw(pose, buffers.getBuffer(SOLID), light, 1, false);

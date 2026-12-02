@@ -12,6 +12,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.entity.InterceptorEntity;
 import ua.zentix.incoming.entity.StrikeProjectile;
+import ua.zentix.incoming.guidance.Ballistics;
 import ua.zentix.incoming.guidance.Homing;
 import ua.zentix.incoming.target.Sides;
 import ua.zentix.incoming.util.Terrain;
@@ -87,7 +88,7 @@ public final class Interceptor {
         this.site = site;
         this.pos = rail;
         this.dir = dir.normalize();
-        this.speed = spec.launchSpeed();
+        this.speed = spec.ejectSpeed();
     }
 
     public UUID id() {
@@ -166,7 +167,7 @@ public final class Interceptor {
             world.burst(level, this, pos, null, End.FRIENDLY);
             return;
         }
-        if (age >= spec.fuelTicks()) {
+        if (spec.litAge(age) >= spec.fuelTicks()) {
             world.burst(level, this, pos, null, End.FUEL);
             return;
         }
@@ -196,13 +197,20 @@ public final class Interceptor {
      */
     Vec3 steer(Vec3 targetNow, Vec3 targetVelocity) {
         age++;
-        if (age > spec.railTicks()) {
+        int lit = spec.litAge(age);
+        if (lit <= 0) {
+            // cold ejection: thrown straight up by the gas generator, unpowered, slowing under gravity until the motor lights
+            // (InterceptorSpec.ejectTicks: at 30 m, moving at the rail exit speed)
+            speed = Math.max(0, spec.ejectSpeed() - age * Ballistics.GRAVITY);
+            return pos.add(dir.scale(speed));
+        }
+        if (lit > spec.railTicks()) {
             // lead from the target's tick-start position: the same instant as this missile's position (the fuze compares
             // this tick's segments of both; aiming from the end-of-tick position led one target step too far)
             Vec3 to = Homing.lead(pos, speed, targetNow.subtract(targetVelocity), targetVelocity).subtract(pos);
             if (to.lengthSqr() > 1.0e-6) dir = Homing.turn(dir, to.normalize(), spec.turnLimit(speed));
         }
-        speed = spec.speed(speed, age, dir.y);
+        speed = spec.speed(speed, lit, dir.y);
         return pos.add(dir.scale(speed));
     }
 
@@ -214,7 +222,7 @@ public final class Interceptor {
      * approach. The fuze is not armed on the rail.
      */
     double fuze(Vec3 next, Vec3 tPrev, Vec3 tNow, double targetHalfLength) {
-        if (age <= spec.railTicks()) return -1;
+        if (spec.litAge(age) <= spec.railTicks()) return -1;
         double s = Homing.closest(pos, next, tPrev, tNow);
         if (s >= 1) return -1;
         return Homing.distanceAt(pos, next, tPrev, tNow, s) <= spec.fuse() + targetHalfLength ? s : -1;

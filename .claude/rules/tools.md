@@ -178,7 +178,9 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
                                            accumulation, launches nearby, a 300 kt nuke and two seen from inside the dust;
                                            CPU and GPU frame time by stage, hitches, server tick, frames; run.sh <name> <jar> [--against <jar>] — runs by pack (Sodium,
                                            Iris; without a pack, Complementary, Photon by the build's sha512); with --against, a pair
-                                           A1, B, A2 in one session; stand.py pr <PR> [--post] — PR against main: the pair's verdict,
+                                           A1, B, A2 in one session (run.sh takes the GPU through its own laptop_job.sh --gpu --wait:
+                                           never wrap it in another GPU job, the inner one refuses with 75; INCOMING_* variables reach
+                                           the client); stand.py pr <PR> [--post] — PR against main: the pair's verdict,
                                            the `Стенд сцен` status and a comment; stand.py release ci:<SHA> --post — the
                                            performance target (target.json, target.py) on a release candidate, status
                                            `Цель производительности` (when the release can change frame cost); report.py — tables, frame sheets; gate
