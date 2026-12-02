@@ -788,8 +788,8 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
             hi = max(most / 2, 3);
         }
         // each crossing takes two thirds of what is left of the pixel's budget, within its bounds: the nearest cloud most (a lone
-        // cloud its rung's steps at MEDIUM and HIGH: 2/3 of 2 × 28 is MEDIUM's 37), and only the ray's own crossings in front
-        // decide (counting the tile's list stepped whole tiles when a cloud entered or left it: raid pops)
+        // cloud its rung's steps), and only the ray's own crossings in front decide (counting the tile's list stepped whole tiles
+        // when a cloud entered or left it: raid pops)
         int steps = clamp((budget - used) * 2 / 3, lo, hi);
         // past the pixel's budget (the crowd behind the nearest crossings: a peak tile lists ~230) every crossing takes a bounded
         // cost: its matter whole
