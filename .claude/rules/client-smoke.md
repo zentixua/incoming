@@ -167,9 +167,10 @@ paths:
   GPU time (scene bench inside 54 → 25 ms): the ray's cost follows its registers, not its arithmetic (taking the two-stream
   math out of every sample changed nothing). These volumes alone keep their own GPU budget in the detail ladder (`Quality.heroBudget`, LOW 3 / MEDIUM 5 /
   HIGH 8 ms; a change of the frames' kind restarts the window, `PallDetailTest.volumesAloneKeepTheirOwnBudget`); the
-  budget does not hold in a raid: at 100 strikes, 2560×1600 the floor rung costs 15 / 14 / 24 ms of pall outside /
-  edge / inside (scene bench), mostly ~30 billowed samples a ray at ~1 ns (5 noise reads for the cap, 16 more for its
-  billows' shadow near the camera) and ~20 crossings a ray inside a raid.
+  budget does not hold in a raid: at 100 strikes, 2560×1600 the floor rung costs 14.5 / 25 / 28 ms of pall outside /
+  edge / inside (scene bench, with the fire plumes), the crossings past the pixel's samples ~14 ms of it inside and the 100
+  crater fires' plumes 13–17 ms at edge and inside; the billows' own shadow, the light's arithmetic, half the samples and the
+  volume slot cap each measured no gain.
   The volume ray sits at the pall program's AMD scratch budget (`tools/amd_shader_check.py`, `fx_pall` 200 of 212 dwords): a
   cloud's texels are read where used (`heroT`), never cached in a `vec4` array, and texel tables are code, not constant arrays
   indexed in a loop (the array cache and the capsule tables spilled 316).
