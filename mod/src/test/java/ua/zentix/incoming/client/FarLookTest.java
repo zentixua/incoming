@@ -68,6 +68,23 @@ class FarLookTest {
     }
 
     @Test
+    void shahedAndCruiseMissileLeaveOnlyTheirBoosterSmoke() {
+        for (WeaponType w : List.of(WeaponType.DRONE, WeaponType.MISSILE)) {
+            FarLook look = far(w);
+            assertNotNull(look.stage(FlightPhase.BOOST).trail(), w + ": the booster's 2–3 s of smoke is a trail");
+            for (FlightPhase ph : List.of(FlightPhase.CRUISE, FlightPhase.TERMINAL, FlightPhase.EGRESS))
+                assertNull(look.stage(ph).trail(), w + ": no trail in " + ph);
+            // and the law agrees: no contrail anywhere it really flies, even in saturated air at its real ceiling
+            ua.zentix.incoming.client.fx.plume.Motor m = look.stage(FlightPhase.CRUISE).motor();
+            assertNotNull(m, w + ": its cruise engine still burns (sound, light)");
+            ua.zentix.incoming.client.fx.plume.TrailModel.Trail t = ua.zentix.incoming.client.fx.plume.TrailModel.Trail.of(m, 4);
+            for (double h = 0; h <= ClientWeaponSpec.CRUISE_CEILING; h += 250)
+                assertTrue(!ua.zentix.incoming.client.fx.plume.TrailModel.contrail(t, Air.SEA + h,
+                        new Air(new ua.zentix.incoming.util.Wind(0, 0), ua.zentix.incoming.util.Stability.D, 1)), w + " contrail at " + h + " m");
+        }
+    }
+
+    @Test
     void icbmBurnsWholeFlight() {
         FarLook icbm = far(WeaponType.NUKE);
         for (FlightPhase ph : List.of(FlightPhase.IGNITION, FlightPhase.BOOST)) {
