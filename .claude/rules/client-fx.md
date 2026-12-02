@@ -1221,9 +1221,8 @@ paths:
   `fireball.json`: frame time in fractions of burning and colour temperature). On the atlas sheet — presentation:
   exposure by the fire and a film curve (`pack.py`: `film_exposure`, `film` — ACES per channel; the 95th percentile of
   the burning ball's brightness is at 0.60 of white, one for all frames; above white — channel coupling for bright
-  cores). Measured against the white wall (as in 3.6: 1 − e^(−x) of brightness against a wall tens of times brighter),
-  the whole ball was cut to a flat yellow disc without folds or soot, while our own Mantaflow gave a smooth ball without
-  puffs (`FxAtlasTest.fireballFramesMatchTheBake`: the frame's fire on screen 0.33–0.75). The ball's light on the world
+  cores). Exposed by 1 − e^(−x) against a white wall tens of times brighter, the ball cuts to a flat yellow disc without
+  folds or soot; a Mantaflow bake gives a smooth ball without puffs (`FxAtlasTest.fireballFramesMatchTheBake`: the frame's fire on screen 0.33–0.75). The ball's light on the world
   and smoke, glare — still the model's black body, not brighter than the frame's fire on screen. The frame — by the
   model ball's state (`FxAtlas.fireballFrame`: burning — by time, cooling — by temperature), size — the model ball's
   radius at that moment. Frames: 48 — 32 for burning equal in time to the simulation, 16 for cooling down to the last
