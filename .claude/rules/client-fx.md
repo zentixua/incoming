@@ -1240,12 +1240,10 @@ paths:
   Burning is over — the ball cools by drawing in air (`CloudModel.cooling`: MTT thermal with the ball's radius and
   temperature at the end of burning; the radius — from the CCPS ball to the volume that holds heat, for cooling,
   `CloudModel.handoff`); the light — the black body of this temperature, down to the Draper point; the soot of the
-  cooling ball — in it, and it passes into the layers of the cloud-thermal over the same cooling (in 3.6 — all at once
-  at the end of burning: a dark dome in a tick, the middle of the soot 17 m higher for a bomb,
-  `CloudModelTest.sootCoverageChangesContinuouslyFromBallToCloud`); the share of smoke at the fire's body — by the
-  puff's and the tube piece's opacity, not by mass, `SmokePuffs.smokeShare`: a ball has hundreds of thicknesses, and
-  mass × share gave continuous soot already at a 1 % share — a jump within ~0.1 s and a dark halo in front of a
-  missile's ball by day, `SmokeFillTest.glowShareScalesOpacityNotMass`; `CloudModelTest.fireballFadesWithoutSteps`). Fire particles are baked animation only: `Fx.fire` plays the flame loop
+  cooling ball — in it, passing into the cloud-thermal's layers over the same cooling (all at once at the end of burning
+  drew a dark dome in a tick, `CloudModelTest.sootCoverageChangesContinuouslyFromBallToCloud`); the smoke share at the
+  fire's body by opacity, not mass (`SmokePuffs.smokeShare`: by mass a 1 % share was already solid soot, a dark halo before
+  a missile's ball, `SmokeFillTest.glowShareScalesOpacityNotMass`; `CloudModelTest.fireballFadesWithoutSteps`). Fire particles are baked animation only: `Fx.fire` plays the flame loop
   (`FxAtlas.flame`, JangaFX "Small Campfire", CC0, `tools/bake_fx` flame-vdb: 32 frames at 30 fps from a random start, blended
   along motion vectors, `FxQuads.flameMix`, upright), `Fx.fireball` the fireball's burning frames over its life. A motor's start
   (booster ignition, Grad tube rear and exit, SAM canister) is one burst sized by its motor (`Exhaust.burst`: ball radius half the
