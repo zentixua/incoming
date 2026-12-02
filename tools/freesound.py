@@ -13,8 +13,11 @@ are in tools/.sound-cache/orig/<id>.<type>; no login is needed once the original
 
   python3 tools/freesound.py fetch 251401 475780   — download originals (for checking and analyzing recordings)
 """
+import base64
+import hashlib
 import json
 import os
+import secrets
 import sys
 import time
 import urllib.error
@@ -52,10 +55,15 @@ def _grant(saved=None, **fields):
 
 def login():
     cid, _ = _client()
+    # Freesound requires PKCE (RFC 7636, S256) on the authorization request
+    verifier = secrets.token_urlsafe(64)
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    query = urllib.parse.urlencode(dict(client_id=cid, response_type="code", code_challenge=challenge,
+                                        code_challenge_method="S256"))
     print("Log in to Freesound and allow access:")
-    print(f"  {API}oauth2/authorize/?client_id={cid}&response_type=code")
+    print(f"  {API}oauth2/authorize/?{query}")
     code = input("code from page Freesound: ").strip()
-    _grant(grant_type="authorization_code", code=code)
+    _grant(grant_type="authorization_code", code=code, code_verifier=verifier)
     print("done, login saved in", AUTH)
 
 
