@@ -182,8 +182,9 @@ public final class Fx {
         boolean collide, smooth;
         float chainX, chainY, chainZ, chainGap;
         float streak;
-        Spec trail;
-        float trailStep = 0.8f, trailUntil = 0.7f;
+        /** Smoke the particle sheds as a trail ({@link #smoke}): soot, kg/s, convected heat, W, until this share of its life. */
+        double smokeSoot, smokeHeat;
+        float smokeUntil;
         FxBudget budget;
 
         Spec(Kind kind) {
@@ -406,13 +407,13 @@ public final class Fx {
         }
 
         /**
-         * Spark leaves a smoky tail of these billows every {@code step} blocks until life fraction {@code until}.
-         * Spark tail template used as is (no snapshot): do not modify after launch.
+         * The particle burns and sheds smoke as one trail ({@code Puffs.trail}, drawn as a ribbon like every smoke trail): soot
+         * {@code soot} kg/s and convected heat {@code heat} W until life fraction {@code until}.
          */
-        public Spec trail(Spec puff, float step, float until) {
-            trail = puff;
-            trailStep = step;
-            trailUntil = until;
+        public Spec smoke(double soot, double heat, float until) {
+            smokeSoot = soot;
+            smokeHeat = heat;
+            smokeUntil = until;
             return this;
         }
 

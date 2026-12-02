@@ -52,9 +52,11 @@ public final class FxParticle {
     /** Billow chain ({@link Fx.Spec#chain}): path direction and billow spacing; step 0 — no chain. */
     private float chainX, chainY, chainZ, chainGap;
     private float streak;
-    /** Spark tail template: shared by all salvo sparks, immutable after launch. */
-    private Fx.Spec trail;
-    private float trailStep, trailUntil;
+    /** Smoke the particle sheds ({@link Fx.Spec#smoke}): soot, kg/s, heat, W, until share of life; its trail (made at the first puff). */
+    private double smokeSoot, smokeHeat;
+    private float smokeUntil;
+    @org.jetbrains.annotations.Nullable
+    private ua.zentix.incoming.client.fx.smoke.Puffs smoke;
 
     // ---------------------------------------------------------------- state
     double x, y, z, xo, yo, zo;
@@ -114,9 +116,10 @@ public final class FxParticle {
         chainZ = s.chainZ;
         chainGap = s.chainGap;
         streak = s.streak;
-        trail = s.trail;
-        trailStep = s.trailStep;
-        trailUntil = s.trailUntil;
+        smokeSoot = s.smokeSoot;
+        smokeHeat = s.smokeHeat;
+        smokeUntil = s.smokeUntil;
+        smoke = null;
         x = xo = px;
         y = yo = py;
         z = zo = pz;
@@ -177,20 +180,25 @@ public final class FxParticle {
         // light sources, a few percent of the frame for a nuclear wave's flakes and debris)
         long cell = BlockPos.asLong(Mth.floor(x), Mth.floor(y), Mth.floor(z));
         if (cell != lightCell || (age + variant) % LIGHT_TICKS == 0) worldLight = light(level);
-        if (kind == Fx.Kind.SPARK && trail != null) tail(level, pool);
+        if (smokeSoot > 0 && (age & 1) == 0 && (float) age / life <= smokeUntil) smoke(level);
     }
 
-    /** Spark smoke tail: billows along one tick's path while the fragment is hot. */
-    private void tail(ClientLevel level, FxPool pool) {
-        float f = (float) age / life;
-        if (f > trailUntil) return;
-        double dx = x - xo, dy = y - yo, dz = z - zo;
-        int n = Mth.clamp((int) (Math.sqrt(dx * dx + dy * dy + dz * dz) / trailStep), 1, 6);
-        for (int i = 0; i < n; i++) {
-            double k = (i + pool.random.nextDouble()) / n;
-            pool.spawn(trail, level, xo + dx * k, yo + dy * k, zo + dz * k, 1 - 0.6f * f, 1 - 0.5f * f);
+    /**
+     * A puff of the particle's smoke trail every two ticks, holding what it shed since the last ({@link Fx.Spec#smoke}); the trail
+     * ends by itself a second after the last puff ({@code Puffs}).
+     */
+    private void smoke(ClientLevel level) {
+        double now = ua.zentix.incoming.client.fx.smoke.SmokeGrid.seconds(0), dt = 2 / 20.0;
+        if (smoke == null) {
+            smoke = new ua.zentix.incoming.client.fx.smoke.Puffs(ua.zentix.incoming.client.far.FarBlasts.air(level, new net.minecraft.world.phys.Vec3(x, y, z)),
+                    0.23f, 0.2f, 0.19f, Double.doubleToLongBits(x * 31 + z) ^ variant).trail();
+            ua.zentix.incoming.client.fx.smoke.SmokeGrid.add(smoke);
         }
+        smoke.add(x, y, z, now, smokeHeat * dt, SMOKE_KELVIN, 0.3, smokeSoot * dt, 0, 0, Double.NaN);
     }
+
+    /** Gas of a burning drop's flame as it leaves it, K (est.: a small flame's tip, as {@code FirePlume.excess} near its top). */
+    private static final double SMOKE_KELVIN = 600;
 
     /** Like {@code Particle.move}: 0.2-block bounds, block collisions; vertical collision stops all further motion. */
     private void move(ClientLevel level, double dx, double dy, double dz) {
