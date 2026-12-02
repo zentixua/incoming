@@ -312,8 +312,12 @@ public final class PallPass {
          * nuclear matter the setting's.
          */
         void heroes(boolean alone) {
+            if (alone == heroes) return;
             heroes = alone;
             budget = alone ? quality.heroBudget : quality.budget;
+            // the window holds the other kind's frames: judged against this budget, a nuclear pall's last frames dropped a raid's
+            // rung at once and it climbed back for seconds
+            restart();
         }
 
         /** Setting: its rung (ceiling) and budget; a new rung — switch to it immediately. */
