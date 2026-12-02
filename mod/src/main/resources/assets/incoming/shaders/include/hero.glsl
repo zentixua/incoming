@@ -362,11 +362,6 @@ const float HERO_LIGHT_THIRD = 0.3;
 bool gReuse = false;
 bool gHaveS = false;
 vec3 gLastS = vec3(0.0);
-// a matter row marched within the pixel's samples and large on screen (HERO_FINE_PX) computes its own light depths
-// (heroLightDepths): its matter is metres to tens across in a box of hundreds, where the cache's nodes (a 770 m plume's every
-// 64 m) lose the shade across a fire's column (sun transmittance off by 0.22 on average at a 6 m base, review); every row live
-// cost a raid the cache's whole gain back
-bool gRowLive = false;
 vec3 gCrowdSig = vec3(0.0);
 float gCrowdSg = 0.0;
 
@@ -564,9 +559,11 @@ vec3 heroLightPoint(vec3 c) {
 }
 
 // envelope depths of group g at eye-relative p: the cache, trilinear (bilinear in the two nearest height layers, never across
-// a layer's edge), or computed here without one
+// a layer's edge); without one (its program or target failed) none. The ray never computes them itself: heroLightDepths inlined
+// in the volume ray held it at 168 AMD VGPRs (128 without), and the rays at that occupancy cost a raid 2.2× their GPU time
+// (scene bench, 100 strikes inside: 54 → 25 ms)
 vec4 heroLit(vec3 p, int g) {
-    if (HeroLightReady < 0.5 || gRowLive) return heroLightDepths(p, g);
+    if (HeroLightReady < 0.5) return vec4(0.0);
     vec3 c = heroLightCell(p);
     float layer = min(floor(c.y), float(HERO_LIGHT_N - 2));
     vec2 size = vec2(textureSize(HeroLight, 0));
@@ -818,14 +815,12 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
         // past the pixel's budget (the crowd behind the nearest crossings: a peak tile lists ~230) every crossing takes a bounded
         // cost: its matter whole
         gCrowd = false;
-        gRowLive = gMatter && heroLightR() > HERO_FINE_PX * max(sp.x, 1.0) * gPixel;
         bool strat = gMatter;
         if (used >= budget) {
             if (gMatter) {
                 // a matter row past the pixel's samples: its noise-free Gaussian capsules (its law), lit once
                 if (gChTau <= 1e-5) continue;
                 heroCrowd();
-                gRowLive = false;
                 steps = 1;
             } else {
                 // a cloud past them: two stratified samples over its parts' span, lit by the light cache alone (its billows
