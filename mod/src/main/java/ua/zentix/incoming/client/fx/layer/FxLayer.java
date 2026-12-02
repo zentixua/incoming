@@ -181,7 +181,7 @@ public final class FxLayer {
             });
         } catch (IOException ex) {
             PallPass.heroLight = null;
-            Incoming.LOG.error("Volume light cache shader failed to load: the volume rays compute their light depths themselves", ex);
+            Incoming.LOG.error("Volume light cache shader failed to load: the volumes draw without their envelope's shade", ex);
         }
         try {
             e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_mush_shadow"), DefaultVertexFormat.POSITION), s -> PallPass.shadow = s);
