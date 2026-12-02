@@ -79,7 +79,7 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
     see_through.py <dir> [--min/--max case=share] [--sheet] ← the visible share per pane case of those frames, and a sheet
     see_through_gl.py                    ← the see-through shaders on Mesa llvmpipe without a game: sampler counts (the pall
                                            composite within 16), fx_depth on synthetic captures, the half-resolution
-                                           pair, the pall split with smoke in front of a far pane; exit 1 on a failed check
+                                           pair; exit 1 on a failed check
     shader_samplers_gl.py [checkout]     ← every core and post program linked as shipped on Mesa llvmpipe (GL 4.3): each stage's
                                            active samplers (the program's per-stage references) and declared ones against GL 3.2's
                                            guaranteed units (16 per stage: macOS has exactly 16; 48 combined), 17-sampler controls

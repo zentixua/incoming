@@ -45,8 +45,8 @@ import java.util.WeakHashMap;
 /**
  * Engines in flight: plume (drawn by {@link ua.zentix.incoming.client.render.StrikeProjectileRenderer} from
  * {@link #plume}), fire and flashes on ignition and launch rail exit, sparks. Engine smoke is not drawn as particles: the trail is a ribbon along path
- * points and smoke grid volume near the eye ({@code client.far.FarFlightView}, law — {@link TrailModel}); the launch cloud is a volume
- * ({@code fx/smoke/LaunchCloud}: products while the jet strikes the ground, and dust it lifts).
+ * points, baked puffs where it is wide on screen ({@code client.far.FarFlightView}, law — {@link TrailModel}); the launch cloud is a
+ * cloud source ({@code fx/smoke/LaunchCloud}: products while the jet strikes the ground, and dust it lifts).
  */
 public final class Exhaust {
     /**
@@ -196,7 +196,7 @@ public final class Exhaust {
 
     /**
      * Shahed and missile on the launcher and booster: nothing on the rail; ignition — flashes at the booster nozzle (launcher
-     * cloud and white booster trail as a volume, {@code FarFlightView}). After separation — normal exhaust (returns
+     * cloud and white booster trail: {@code FarFlightView}). After separation — normal exhaust (returns
      * false).
      */
     private static boolean booster(ClientLevel level, StrikeProjectile e, State s) {
@@ -214,8 +214,8 @@ public final class Exhaust {
     // ---------------------------------------------------------------- ICBM
 
     /**
-     * Solid-fuel first stage: on launch from the silo — fire at the silo head and flashes (launch cloud and white trail —
-     * as a volume, {@code FarFlightView}).
+     * Solid-fuel first stage: on launch from the silo — fire at the silo head and flashes (launch cloud and white trail:
+     * {@code FarFlightView}).
      */
     private static void icbm(ClientLevel level, IcbmEntity e, State s) {
         RandomSource r = level.random;

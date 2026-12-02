@@ -82,7 +82,7 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
     private record Slot(ResourceLocation texture, int x, int y, int w, int h) {}
 
     private static final List<Slot> SLOTS = new ArrayList<>();
-    private static final Sprite[] SMOKE = new Sprite[16], FIRE = new Sprite[8], PUFFS = new Sprite[8], FIREBALL = new Sprite[FIREBALL_FRAMES],
+    private static final Sprite[] SMOKE = new Sprite[16], FIRE = new Sprite[8], FIREBALL = new Sprite[FIREBALL_FRAMES],
             FIREBALL_MIRRORED = new Sprite[FIREBALL_FRAMES];
     private static final Sprite RING, FLASH, GLOW, DISC, SPARK, FLAKE, PAPER;
     /**
@@ -139,13 +139,6 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
         // ash and paper scrap (nuclear pall)
         FLAKE = slot("fx/particle/flake", x + 3 * CELL, CELL, 16, 16);
         PAPER = slot("fx/particle/paper", x + 3 * CELL + 16, CELL, 16, 16);
-        // distant smoke billows: 4×2 frames in one image
-        Sprite puffs = slot("nuke/puffs", 0, 2 * CELL, 4 * CELL, 2 * CELL);
-        float du = (puffs.u1 - puffs.u0) / 4, dv = (puffs.v1 - puffs.v0) / 2;
-        for (int i = 0; i < PUFFS.length; i++) {
-            float u = puffs.u0 + i % 4 * du, v = puffs.v0 + i / 4 * dv;
-            PUFFS[i] = new Sprite(u, v, u + du, v + dv);
-        }
         RING = slot("fx/particle/ring", 4 * CELL, 2 * CELL, 2 * CELL, 2 * CELL);
         // fireball: 12 rows of four 256² frames (4 cells high each) below the other maps, followed by their 128² motion
         // vectors, 8 per row
@@ -490,11 +483,6 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
         float[] out = new float[n];
         for (int i = 0; i < out.length; i++) out[i] = a + (b - a) * i / (out.length - 1);
         return out;
-    }
-
-    /** Distant billow frame (4×2, {@code nuke/puffs}). */
-    public static Sprite puff(int i) {
-        return PUFFS[i];
     }
 
     /** Solid disc with a soft edge (body, fireball, distant flash core). */

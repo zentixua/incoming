@@ -4,8 +4,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
-import ua.zentix.incoming.client.far.FarBlasts;
-import ua.zentix.incoming.client.far.FarSprites;
 import ua.zentix.incoming.client.fx.particle.Fx;
 import ua.zentix.incoming.client.fx.particle.FxBudget;
 import ua.zentix.incoming.warhead.GroundMaterial;
@@ -20,12 +18,9 @@ import ua.zentix.incoming.warhead.GroundMaterial;
 final class Explosions {
     private Explosions() {}
 
-    /** Bulges around the main fireball. */
-    static final int LOBES = 4;
-
     /**
      * Instantaneous part of a surface blast (t = 0) — solids: explosive products sparks and, if the tank held fuel, fuel-soaked burning
-     * casing pieces with smoky tails (their smoke is thinner than a grid cell — particles). Warhead casing fragments themselves
+     * casing pieces with smoky tails. Warhead casing fragments themselves
      * do not glow (≈500–700 K, {@code warhead.FragmentModel}) or smoke — nothing to burn: they are visible through hits
      * ({@link FragmentHits}). Burning piece and spark counts follow fireball radius r (est.) (as previously by visual radius).
      */
@@ -52,30 +47,8 @@ final class Explosions {
 
 
     /**
-     * Fireball of radius {@code radius}, glowing for {@code ticks} ticks: main ball above the blast point (hemisphere for a surface blast,
-     * its bottom below ground), and edge bulges that cool a little earlier. It grows and cools in animation
-     * frames; the ball itself rises slowly, like hot gas.
-     */
-    static void fireball(ClientLevel level, Vec3 c, float radius, int ticks, RandomSource rnd) {
-        float half = (float) (radius * FarSprites.FIREBALL);
-        Vec3 at = c.add(0, radius * FarBlasts.BALL_LIFT, 0);
-        Fx.fireball().vel(0, radius * 0.012, 0).size(half, half * 1.08f).life(ticks).spawn(level, at);
-        for (int i = 0; i < LOBES; i++) {
-            Vec3 d = dir(rnd, 0.1);
-            float s = half * (0.5f + 0.2f * rnd.nextFloat());
-            Fx.fireball().vel(d.scale(radius * 0.015).add(0, radius * 0.01, 0)).size(s, s * 1.12f).life(Math.max(3, ticks - rnd.nextInt(ticks / 4 + 1)))
-                    .spawn(level, at.add(d.scale(radius * 0.55)));
-        }
-    }
-
-    /** Smoke billow count in a blast fireball of radius {@code r} at particle share {@code k} ({@link Fx#density}). */
-    static int ballSmoke(float r, float k) {
-        return Math.round(22 * r / 4 * k) + 4;
-    }
-
-    /**
-     * Secondary crater explosion (ammunition, fuel): flame tongues and sparks; its smoke and heat belong to the blast cloud in the smoke
-     * grid (fuel burning inside it is already in the cloud model).
+     * Secondary crater explosion (ammunition, fuel): flame tongues and sparks; its smoke and heat belong to the blast cloud
+     * (fuel burning inside it is already in the cloud model).
      */
     static void cookoff(ClientLevel level, Vec3 p, float r, RandomSource rnd) {
         for (int i = 0; i < 8; i++) {

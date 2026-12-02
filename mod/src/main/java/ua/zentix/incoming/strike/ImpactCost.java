@@ -26,7 +26,7 @@ public final class ImpactCost {
         GLASS("glass"),
         /** Debris entities. */
         DEBRIS("debris"),
-        /** Other: fire ring, rubble, bomb roof collapse. */
+        /** Other: crater, crater fuel fire, bomb cavity and roof collapse. */
         GROUND("fire and ground"),
         /** Vanilla explosions: entity collection, {@code ExplosionEvent.Detonate}, damage, knockback. */
         HITS("explosions: Detonate and damage"),

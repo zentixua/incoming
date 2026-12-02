@@ -53,7 +53,7 @@ public final class Solids {
     static final int REFRESH = 8;
     /** Maximum block-reading time per frame, ns. */
     static final long FILL_NANOS = 1_000_000;
-    /** Custom texture unit (12 — pall noise, 13 — {@link OpenAir}, 14 — {@code SmokePass}). */
+    /** Custom texture unit (12 — pall noise, 13 — {@link OpenAir}). */
     static final int UNIT = 15;
 
     private static int texture = -1;

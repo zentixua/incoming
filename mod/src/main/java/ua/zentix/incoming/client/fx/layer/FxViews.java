@@ -17,7 +17,6 @@ import org.lwjgl.opengl.GL45;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.far.FarRenderer;
 import ua.zentix.incoming.client.far.SmokePuffs;
-import ua.zentix.incoming.client.fx.smoke.SmokeFrame;
 import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
 import ua.zentix.incoming.client.nuclear.NukeLight;
 import ua.zentix.incoming.client.render.PlumeRenderer;
@@ -253,11 +252,9 @@ public final class FxViews {
         final HeatPass.ViewState heat = new HeatPass.ViewState();
         final OpenAir.ViewState air = new OpenAir.ViewState();
         final Solids.ViewState solids = new Solids.ViewState();
-        final SmokePass.ViewState smoke = new SmokePass.ViewState();
         final FxLayer.ViewState layer = new FxLayer.ViewState();
         final WaterDecal.ViewState water = new WaterDecal.ViewState();
         final SmokeGrid.ViewState grid = new SmokeGrid.ViewState();
-        final SmokeFrame.ViewState smokeFrame = new SmokeFrame.ViewState();
         final FarRenderer.ViewState far = new FarRenderer.ViewState();
         final SmokePuffs.ViewState puffs = new SmokePuffs.ViewState();
         final PlumeRenderer.ViewState plumes = new PlumeRenderer.ViewState();
@@ -265,13 +262,13 @@ public final class FxViews {
 
         void swap() {
             timing.swap(); flight.swap(); blasts.swap();
-            depth.swap(); pall.swap(); half.swap(); bloom.swap(); heat.swap(); air.swap(); solids.swap(); smoke.swap();
-            layer.swap(); water.swap(); grid.swap(); smokeFrame.swap(); far.swap(); puffs.swap(); plumes.swap(); light.swap();
+            depth.swap(); pall.swap(); half.swap(); bloom.swap(); heat.swap(); air.swap(); solids.swap();
+            layer.swap(); water.swap(); grid.swap(); far.swap(); puffs.swap(); plumes.swap(); light.swap();
         }
 
         void close() {
             timing.close();
-            depth.close(); pall.close(); half.close(); bloom.close(); heat.close(); air.close(); solids.close(); smoke.close();
+            depth.close(); pall.close(); half.close(); bloom.close(); heat.close(); air.close(); solids.close();
             layer.close(); water.close();
         }
     }

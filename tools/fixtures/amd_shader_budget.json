@@ -164,12 +164,6 @@
    "memory_mb": 61,
    "scratch": 0
   },
-  "fx_smoke_fill": {
-   "code_vert": 472,
-   "code_frag": 1140,
-   "memory_mb": 61,
-   "scratch": 0
-  },
   "fx_water": {
    "code_vert": 476,
    "code_frag": 8616,

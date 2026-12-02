@@ -38,8 +38,8 @@ import ua.zentix.incoming.warhead.GroundMaterial;
 
 /**
  * What players see and hear in nearby explosions: flash from the cloud model ({@link CloudModel}), solid matter as particles —
- * fragments, sparks, soil clods, tongues of flame while fuel burns; fireball, smoke, dust and condensation cloud — the smoke
- * grid volume (the model cloud is a grid source, managed by {@link FarBlasts}). Sound, hearing effects and body impulse arrive together
+ * fragments, sparks, soil clods, tongues of flame while fuel burns; fireball, smoke, dust and condensation cloud — the model
+ * cloud's baked billows (a cloud source managed by {@link FarBlasts}, drawn by {@code SmokePuffs}). Sound, hearing effects and body impulse arrive together
  * with the shock front (17 blocks per tick). Underground bombs retain their previous visuals.
  */
 public final class BlastEffects {
@@ -53,7 +53,7 @@ public final class BlastEffects {
         // the strike's show holds the hearing it harms (Deafness)
         var level = Minecraft.getInstance().level;
         if (level != null) Deafness.announce(p.seed(), level.getGameTime(), p.pos().x, p.pos().z, p.show());
-        // one cloud per blast: shared by the volume, distant visuals and the flash with particles here
+        // one cloud per blast: shared by the billows, distant visuals and the flash with particles here
         CloudModel cloud = FarBlasts.add(p);
         // crater fuel: the server sends its block fire in a separate packet (fuelFire); in replays recorded before that packet and for
         // a blast without a server (sandbox), smoke and rumble remain at the impact point as before

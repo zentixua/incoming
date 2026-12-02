@@ -6,7 +6,6 @@ import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.strike.WeaponType;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Regression cases from review R483 round 2; source cost uses a deterministic clock for CI. */
@@ -66,7 +65,7 @@ class R483Round2Test {
             for (; s < raidEnd; s += dt) {
                 for (Blast b : blasts) b.drawn = false;
                 long t0 = System.nanoTime();
-                prep.draw(sources, Set.of(), s, 0, 0, 0, visible, draw, () -> clock[0]);
+                prep.draw(sources, s, 0, 0, 0, visible, draw, () -> clock[0]);
                 double ns = System.nanoTime() - t0;
                 if (s > raidEnd - 20) {
                     frames++; prepNs += ns; prepMax = Math.max(prepMax, ns);
@@ -78,14 +77,14 @@ class R483Round2Test {
             assertEquals(0, blinks, "continuously visible clouds must be drawn every frame: n=" + n + ", fps=" + fps);
             // hide the far half for 120 s, then turn back
             behind[0] = false;
-            for (double end = s + 120; s < end; s += dt) prep.draw(sources, Set.of(), s, 0, 0, 0, visible, draw, () -> clock[0]);
+            for (double end = s + 120; s < end; s += dt) prep.draw(sources, s, 0, 0, 0, visible, draw, () -> clock[0]);
             behind[0] = true;
             double turnedAt = s;
             int allBack = -1; double worstStale = 0; double turnMax = 0;
             for (int f = 0; f < (int) (5 * fps); f++, s += dt) {
                 for (Blast b : blasts) b.drawn = false;
                 long t0 = System.nanoTime();
-                prep.draw(sources, Set.of(), s, 0, 0, 0, visible, draw, () -> clock[0]);
+                prep.draw(sources, s, 0, 0, 0, visible, draw, () -> clock[0]);
                 turnMax = Math.max(turnMax, System.nanoTime() - t0);
                 int missing = 0;
                 for (Blast b : blasts) {

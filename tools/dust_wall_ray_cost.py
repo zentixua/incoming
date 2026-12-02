@@ -44,7 +44,7 @@ def main():
     empty = h.texture(*h.rgba, 32, 4, np.zeros((4, 32, 4), np.float32))
     for unit in range(12):
         h.bind(program, unit, empty)
-    for unit, name in enumerate(("PallNoise", "PallOpen", "SmokeGrid", "PallBall"), 12):
+    for unit, name in zip((12, 13, 15), ("PallNoise", "PallOpen", "PallBall")):
         volume(program, unit, name, 32 if unit == 12 else 1)
     h.bind(program, 0, h.make_scene(np.float32(680)))
     jitter = np.random.default_rng(730).random((64, 64), dtype=np.float32)

@@ -2,7 +2,6 @@
 
 #moj_import <incoming:pall.glsl>
 #moj_import <incoming:mushroom.glsl>
-#moj_import <incoming:smoke.glsl>
 
 // Pall temporal accumulation (client/fx/layer/PallPass). Current ray has blue-noise offset, producing grain; previous
 // frames at same world position (reprojected by pixel world depth, no farther than pall bounds) smooth it. History
@@ -14,7 +13,7 @@
 // uses history; invalid history restarts pixel from current frame. Otherwise one NaN would spread through history via
 // neighbors/history sampling and turn pall black within seconds. Mushroom ahead of world on ray
 // reprojects by own distance (segment midpoint): a cloud kilometers away reprojected by nearby position would
-// trail during eye motion. Explosion smoke (smoke.glsl) uses its ray-bounds midpoint, like mushroom.
+// trail during eye motion.
 
 // Interleaved rays (PallPass.Step.interleave n): each frame traces one pixel of every n × n block (Sampler0 holds only those,
 // block by block), the rest keep their reprojected history, clamped to the traced neighbours at the same place — the
@@ -163,12 +162,6 @@ void main() {
         vec2 sp = mushSpan(mushLoad(Sampler3, k), dir);
         sp.y = min(sp.y, scene);
         if (sp.y > sp.x) near = min(near, 0.5 * (sp.x + sp.y));
-    }
-    // explosion smoke on ray: likewise its bounds midpoint (cloud hundreds of blocks away against sky)
-    if (smokeOn()) {
-        vec2 ss = pallBox(dir, SmokeMin, SmokeMax);
-        ss.y = min(ss.y, scene);
-        if (ss.y > ss.x) near = min(near, 0.5 * (ss.x + ss.y));
     }
     if (near < 1e8) t = near;
     vec4 prev = PrevViewProj * vec4(dir * t + PallReproject.xyz, 1.0);

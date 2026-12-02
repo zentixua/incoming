@@ -18,7 +18,6 @@
   block/fixed_launcher_* — 16×16 fixed launcher (pedestal with hatch, top with turntable ring, bottom);
   block/sam_* — 16×16 SAM (chassis with louvers, container side, end with four tube covers, top, radar grid);
   item/interceptor — 16×16 interceptor missile;
-  nuke/puffs — 4×2 atlas of mushroom billows, 64×64 each (nearly gray: renderer supplies color),
   nuke/rain — 64×256 black-rain drop sheet (vertically seamless); circular glow is a formula in the nuke_flare shader.
 Requires Pillow and numpy.
 """
@@ -651,10 +650,9 @@ if __name__ == "__main__":
     save(trefoil(), "mob_effect/radiation_sickness")
     paint(BURNS_ICON, "mob_effect/burns")
     save(trinitite(), "block/trinitite")
-    atlas = Image.new("RGBA", (256, 128))
-    for i in range(8):
-        atlas.paste(puff(), ((i % 4) * 64, (i // 4) * 64))
-    save(atlas, "nuke/puffs")
+    # here were the distant billows (nuke/puffs, no longer drawn): the same generator consumption keeps the textures after it
+    for _ in range(8):
+        puff()
     # here was the plasma of a nuclear ball (the ball is the volume of the mushroom in the pall passage): the same generator consumption - the drops are the same
     pnoise(128, 1.8)
     pnoise(128, 1.3)
