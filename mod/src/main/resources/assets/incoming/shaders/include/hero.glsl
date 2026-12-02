@@ -114,8 +114,7 @@ float hazeNear(vec3 p) {
 }
 
 // distance to the haze's matter, conservative: above or below its cell's combined layer by more than three σ (a ray moves at
-// least as far as it climbs), a quarter cell where the cell and its row's neighbour hold none (the march skipped nothing in a
-// box kilometres long: two stratified samples a crossing gave speckle)
+// least as far as it climbs), no farther than the cell's edge; 0 (a sample) in an empty cell or outside the grid
 float hazeGap(vec3 p) {
     vec4 o = heroT(0);
     int n = int(o.w + 0.5);
@@ -123,7 +122,10 @@ float hazeGap(vec3 p) {
     if (i < 0 || j < 0 || i >= n || j >= n) return 0.0;
     vec4 c = hazeCell(i, j, 4);
     if (c.x <= 0.0) return 0.0;
-    return 0.7 * max(abs(p.y - c.y) - 3.0 * max(c.z, 0.5) - o.z, 0.0);
+    // no farther than this cell's edge: its neighbour's layer may stand at the ray's height (a skip of 48 m crossed three cells)
+    float x0 = o.x + float(i) * o.z, z0 = o.y + float(j) * o.z;
+    float edge = min(min(p.x - x0, x0 + o.z - p.x), min(p.z - z0, z0 + o.z - p.z));
+    return min(0.7 * max(abs(p.y - c.y) - 3.0 * max(c.z, 0.5) - o.z, 0.0), max(edge, 0.0));
 }
 
 // noise-free haze extinction at eye-relative p (HazeField.extinction, its Java twin): each layer's column, mean height and σv
