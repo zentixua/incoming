@@ -145,6 +145,38 @@ public final class PlumeShape {
         return new double[]{in, out};
     }
 
+    /**
+     * Light cache node coordinates (0 … n − 1 each) of eye-relative p, as {@code hero.glsl} plumeLightCell: crosswind within 3σ_y,
+     * across the axis within 3σ_z (n = (y − h)·cos θ), along the path in √(x/far).
+     */
+    public static double[] lightCell(float[] t, int at, int n, double px, double py, double pz) {
+        double sx = t[at + 52], sy = t[at + 53], sz = t[at + 54], far = Math.max(t[at + 55], 1e-3), wx = t[at + 56], wz = t[at + 57];
+        double qx = px - sx, qy = py - sy, qz = pz - sz;
+        double x = qx * wx + qz * wz, c = qz * wx - qx * wz;
+        double[] axis = axis(t, at, x);
+        double across = Math.clamp(c / (6 * Math.max(axis[1], 1e-3)) + 0.5, 0, 1);
+        double up = Math.clamp((qy - axis[0]) * axis[3] / (6 * Math.max(axis[2], 1e-3)) + 0.5, 0, 1);
+        return new double[]{across * (n - 1), up * (n - 1), Math.sqrt(Math.clamp(x, 0, far) / far) * (n - 1)};
+    }
+
+    /** Eye-relative point of light cache node (cx, cy, cz) of n a side, as {@code hero.glsl} plumeLightPoint. */
+    public static double[] lightPoint(float[] t, int at, int n, double cx, double cy, double cz) {
+        double sx = t[at + 52], sy = t[at + 53], sz = t[at + 54], far = Math.max(t[at + 55], 1e-3), wx = t[at + 56], wz = t[at + 57];
+        double ux = cx / (n - 1), uy = cy / (n - 1), uz = cz / (n - 1), x = far * uz * uz;
+        double[] axis = axis(t, at, x);
+        double across = (ux - 0.5) * 6 * axis[1], up = (uy - 0.5) * 6 * axis[2];
+        return new double[]{sx + wx * x - wz * across, sy + axis[0] + up / axis[3], sz + wz * x + wx * across};
+    }
+
+    /** The axis at path x: rise, σ_y, σ_z and cos θ of its slope. */
+    static double[] axis(float[] t, int at, double x) {
+        double far = Math.max(t[at + 55], 1e-3), u = Math.sqrt(Math.clamp(x, 0, far) / far) * (KNOTS - 1);
+        int i = Math.min((int) u, KNOTS - 2);
+        double f = u - i;
+        int a = at + KNOT_TEXELS[i] * 4, b = at + KNOT_TEXELS[i + 1] * 4;
+        return new double[]{mix(t[a], t[b], f), mix(t[a + 1], t[b + 1], f), mix(t[a + 2], t[b + 2], f), 1 / Math.sqrt(1 + sq(slope(t, at, i, f, far)))};
+    }
+
     /** Knot k's value v (0 rise, 1 σ_y, 2 σ_z, 3 λ). */
     static double knot(float[] t, int at, int k, int v) {
         return t[at + KNOT_TEXELS[k] * 4 + v];
