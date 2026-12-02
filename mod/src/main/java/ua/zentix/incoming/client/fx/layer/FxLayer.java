@@ -134,6 +134,15 @@ public final class FxLayer {
             Incoming.LOG.error("Nuclear dust pall shaders failed to load: no dust pall", ex);
         }
         try {
+            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_pall_hero"), DefaultVertexFormat.POSITION), s -> {
+                // ShaderInstance logs a link failure and still returns a program.
+                PallPass.heroMarch = GlStateManager.glGetProgrami(s.getId(), GL20.GL_LINK_STATUS) != 0 ? s : null;
+            });
+        } catch (IOException ex) {
+            PallPass.heroMarch = null;
+            Incoming.LOG.error("Blast cloud volume ray shader failed to load: the general pall ray draws the volumes", ex);
+        }
+        try {
             e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_pall_single"), DefaultVertexFormat.POSITION), s -> {
                 // ShaderInstance logs a link failure and still returns a program.
                 PallPass.singleMarch = GlStateManager.glGetProgrami(s.getId(), GL20.GL_LINK_STATUS) != 0 ? s : null;
@@ -163,6 +172,12 @@ public final class FxLayer {
         } catch (IOException ex) {
             PallPass.mushTaus = null;
             Incoming.LOG.error("Mushroom depth grid shader failed to load: mushroom ray steps compute their depths themselves", ex);
+        }
+        try {
+            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_hero_light"), DefaultVertexFormat.POSITION), s -> PallPass.heroLight = s);
+        } catch (IOException ex) {
+            PallPass.heroLight = null;
+            Incoming.LOG.error("Volume light cache shader failed to load: the volume rays compute their light depths themselves", ex);
         }
         try {
             e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_mush_shadow"), DefaultVertexFormat.POSITION), s -> PallPass.shadow = s);

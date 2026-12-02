@@ -340,8 +340,10 @@ public final class MatterRows {
 
     /** Scenario log. */
     public static String describe() {
-        return String.format(java.util.Locale.ROOT, "matter sources %d clumps %d rows %d capsules %d shared %d cpu %.2f ms", sources, clumps, rows,
-                capsules, shared, nanos * 1e-6);
+        java.util.Map<String, Integer> kinds = new java.util.TreeMap<>();
+        for (Capture c : CAPTURES.values()) if (c.n > 0) kinds.merge(c.source.getClass().getSimpleName(), 1, Integer::sum);
+        return String.format(java.util.Locale.ROOT, "matter sources %d clumps %d rows %d capsules %d shared %d cpu %.2f ms %s", sources, clumps, rows,
+                capsules, shared, nanos * 1e-6, kinds);
     }
 
     /**

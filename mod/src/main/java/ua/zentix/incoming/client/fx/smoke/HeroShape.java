@@ -27,10 +27,12 @@ import ua.zentix.incoming.nuclear.model.MushroomModel;
  * 8  stem dust albedo ω' rgb, stem matter rise since its birth (m, noise rides with it)
  * 9  skirt dust albedo ω' rgb, age (s)
  * 10 bounds min xyz, 0
- * 11 bounds max xyz, 0
+ * 11 bounds max xyz, the cap's volume-equivalent half height in Rv (an ellipsoid of radii R, this·Rv, R holds its profile's
+ *    volume: {@code hero.glsl heroChord})
  * 12 stem top radius (m), soot share of the stem's extinction, 0, 0
  * 13 ground dust centre xyz (on the ground), ground dust radius (m)
- * 14 ground dust height (m), ground dust peak extinction (1/m), slot opacity weight (set by FarBlasts.heroes), 0
+ * 14 ground dust height (m), ground dust peak extinction (1/m), slot opacity weight (set by FarBlasts.heroes), the cap's centroid
+ *    height in Rv above its centre (the equivalent ellipsoid's centre)
  * 15 column (cap and stem) centre x, top of the low parts (skirt, ground dust) y, column centre z, column half width (m; 0:
  *    no column); the screen tiles ({@code HeroTiles}) bin the column and the low parts as two boxes
  * </pre>
@@ -70,19 +72,25 @@ public final class HeroShape {
     private static final int NODES = 11;
     /** Cap profile volume (in R²·Rv) by torus share, numerically from the same d as the shader. */
     private static final double[] CAP_VOLUME = new double[NODES];
+    /** Cap profile centroid height (in Rv above the centre) by torus share, from the same integration. */
+    private static final double[] CAP_MEAN_Y = new double[NODES];
     /** Skirt profile: volume (in Rs²·Hs) and mean ρ² (in Rs²) and mean height (in Hs) of the half superellipsoid. */
     static final double SKIRT_VOLUME, SKIRT_RHO2, SKIRT_MEAN_Y, SKIRT_Y2;
 
     static {
         int n = 96;
         for (int k = 0; k < NODES; k++) {
-            double torus = (double) k / (NODES - 1), sum = 0, h = 2.4 / n;
+            double torus = (double) k / (NODES - 1), sum = 0, ys = 0, h = 2.4 / n;
             for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) for (int l = 0; l < n; l++) {
                 double x = -1.2 + (i + 0.5) * h, y = -1.2 + (j + 0.5) * h, z = -1.2 + (l + 0.5) * h;
                 double d = capDistance(Math.hypot(x, z), y, torus);
-                if (d < 1) sum += capProfile(d) * h * h * h;
+                if (d < 1) {
+                    sum += capProfile(d) * h * h * h;
+                    ys += capProfile(d) * y * h * h * h;
+                }
             }
             CAP_VOLUME[k] = sum;
+            CAP_MEAN_Y[k] = ys / sum;
         }
         double v = 0, r2 = 0, my = 0, y2 = 0, h = 1.2 / n;
         for (int i = 0; i < 2 * n; i++) for (int j = 0; j < n; j++) for (int l = 0; l < 2 * n; l++) {
@@ -100,6 +108,12 @@ public final class HeroShape {
         SKIRT_MEAN_Y = my / v;
         SKIRT_Y2 = y2 / v;
     }
+
+    /**
+     * The skirt's superellipsoid as the ellipsoid of this many of its radii holding the same profile volume ({@code hero.glsl}
+     * HERO_SKIRT_EQ: its noise-free chord past the pixel's samples): (1 − r²) over a half ball holds 4π/15 of its radius³.
+     */
+    static final double SKIRT_EQUIVALENT = Math.cbrt(SKIRT_VOLUME / (4 * Math.PI / 15));
 
     private HeroShape() {}
 
@@ -136,9 +150,26 @@ public final class HeroShape {
     }
 
     static double capVolume(double torus) {
+        return node(CAP_VOLUME, torus);
+    }
+
+    /** Cap centroid height in Rv above its centre by torus share. */
+    static double capMeanY(double torus) {
+        return node(CAP_MEAN_Y, torus);
+    }
+
+    /**
+     * The cap's volume-equivalent half height in Rv: an ellipsoid of radii R, this·Rv, R around the centroid holds the profile's
+     * volume ({@code hero.glsl heroChord}: the noise-free chord of a cap past the pixel's samples).
+     */
+    static double capEquivalentHeight(double torus) {
+        return capVolume(torus) / (4 * Math.PI / 3);
+    }
+
+    private static double node(double[] table, double torus) {
         double f = Math.max(0, Math.min(1, torus)) * (NODES - 1);
         int i = (int) Math.min(NODES - 2, Math.floor(f));
-        return CAP_VOLUME[i] + (CAP_VOLUME[i + 1] - CAP_VOLUME[i]) * (f - i);
+        return table[i] + (table[i + 1] - table[i]) * (f - i);
     }
 
     /** Torus share at age t: from the end of the fire stage, the thermal's vortex rolls up over its rise (est.). */
@@ -246,7 +277,7 @@ public final class HeroShape {
             double gy = -m.hob;
             wave = p.groundW / (SKIRT_VOLUME * rg * rg * hg);
             put(out, at, 13, gx, gy, gz, rg);
-            put(out, at, 14, hg, wave, 1, 0);
+            put(out, at, 14, hg, wave, 1, capMeanY(torus));
             minX = Math.min(minX, gx - rg);
             maxX = Math.max(maxX, gx + rg);
             minY = Math.min(minY, gy);
@@ -255,7 +286,7 @@ public final class HeroShape {
             minZ = Math.min(minZ, gz - rg);
             maxZ = Math.max(maxZ, gz + rg);
         } else {
-            put(out, at, 14, 1, 0, 1, 0);
+            put(out, at, 14, 1, 0, 1, capMeanY(torus));
         }
         if (!(sigma > 0 || stemLambda > 0 || skirt > 0 || wave > 0)) return false;
         double cy = p.capW > 0 ? p.cap[1] / p.capW : 0;
@@ -263,7 +294,7 @@ public final class HeroShape {
         put(out, at, 8, stemW[0], stemW[1], stemW[2], MushroomModel.STEM_INFLOW * Math.max(0, cy - m.height(0)));
         put(out, at, 9, skirtW[0], skirtW[1], skirtW[2], t);
         put(out, at, 10, minX, minY, minZ, 0);
-        put(out, at, 11, maxX, maxY, maxZ, 0);
+        put(out, at, 11, maxX, maxY, maxZ, capEquivalentHeight(torus));
         boolean column = colX1 >= colX0 && colZ1 >= colZ0;
         put(out, at, 15, column ? 0.5 * (colX0 + colX1) : 0, lowTop > -Double.MAX_VALUE ? lowTop : minY, column ? 0.5 * (colZ0 + colZ1) : 0,
                 column ? 0.5 * Math.max(colX1 - colX0, colZ1 - colZ0) : 0);

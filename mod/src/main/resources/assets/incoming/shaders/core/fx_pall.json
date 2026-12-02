@@ -18,9 +18,11 @@
     "uniforms": [
         { "name": "PallRayDiag", "type": "float", "count": 1, "values": [0.0] },
         { "name": "PallHeroes", "type": "float", "count": 1, "values": [0.0] },
+        { "name": "PallHeroBudget", "type": "float", "count": 1, "values": [24.0] },
         { "name": "SmokeBalls", "type": "matrix4x4", "count": 16, "values": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] },
         { "name": "SmokeBallLight", "type": "matrix4x4", "count": 16, "values": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] },
         { "name": "HeroSky", "type": "float", "count": 3, "values": [0.0, 0.0, 0.0] },
+        { "name": "HeroLightReady", "type": "float", "count": 1, "values": [0.0] },
         { "name": "PallDustSeen", "type": "float", "count": 1, "values": [0.0] },
         { "name": "PallLamps", "type": "float", "count": 1, "values": [0.0] },
         { "name": "PallFootReady", "type": "int", "count": 1, "values": [0] },
