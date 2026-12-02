@@ -501,6 +501,53 @@ void heroFlatChord(vec3 dir, vec4 c, float hgt, float peak, float kind, float lo
     heroChordPart(heroInside(heroQuadric(dir * inv / HERO_SKIRT_BOUND, c.xyz * inv / HERO_SKIRT_BOUND), slab.x, slab.y), 0.0, 0.0, kind, 0.0);
 }
 
+// the support of the loaded fire plume along t·dir within [lo, hi] (PlumeShape.span, its Java twin): each piece of the path
+// between two knots holds its smoke in a box of the plume's frame (downwind x, crosswind c, height above the source): x over the
+// piece (behind the source the first knot's 3σy, past the end of the path the last knot's σy, both cut at the smoke's edges),
+// c within 3σy and the height within 3σz / cos θ of the axis (n = (y − h)·cos θ: the vertical cut widens on a steep axis), the
+// larger σ, the slope's largest and the axis' lowest and highest of its two knots (σ, h and the central slopes are linear in
+// √(x/far) between knots; a central slope lies between the chord slopes beside it). Three σ: the march's own support (plumeGap).
+// The plume's whole box made every plume crossing march 770 m: the raid's rays ×2
+void plumeSpan(vec3 dir, float lo, float hi) {
+    vec4 o = heroT(13), m = heroT(9);
+    vec2 w = heroT(14).xy;
+    float far = max(o.w, 1e-3);
+    // the ray in the plume's frame from the eye (eye-relative source o)
+    vec3 e = vec3(-dot(o.xz, w), o.x * w.y - o.z * w.x, -o.y);
+    vec3 d = vec3(dot(dir.xz, w), dir.z * w.x - dir.x * w.y, dir.y);
+    vec3 inv = 1.0 / vec3(abs(d.x) > 1e-6 ? d.x : 1e-6, abs(d.y) > 1e-6 ? d.y : 1e-6, abs(d.z) > 1e-6 ? d.z : 1e-6);
+    // knots i, i + 1, i + 2 and the chord slopes of pieces i − 1, i, i + 1
+    vec4 a = heroT(plumeKnot(0)), b = heroT(plumeKnot(1));
+    float sPrev = 0.0, sCur = (b.x - a.x) / max(plumeKnotX(1, far), 1e-3);
+    int pieces = 8 + int(min(PallHeroes, 0.0));
+    for (int i = 0; i < pieces; i++) {
+        float x0 = plumeKnotX(i, far), x1 = plumeKnotX(i + 1, far), sNext = sCur;
+        vec4 c = b;
+        if (i < 7) {
+            c = heroT(plumeKnot(i + 2));
+            sNext = (c.x - b.x) / max(plumeKnotX(i + 2, far) - x1, 1e-3);
+        }
+        float sy = max(a.y, b.y), sz = max(a.z, b.z), edge = max(sy, 1.0);
+        float slope = max(abs(sCur), max(i > 0 ? abs(sPrev) : 0.0, i < 7 ? abs(sNext) : 0.0));
+        float xa = x0, xb = x1;
+        if (i == 0) xa = -3.0 * a.y;
+        if (i == 7) xb = far + edge;
+        if (m.z > 0.0) xa = max(xa, m.z - edge);
+        xb = min(xb, m.w + edge);
+        float up = 3.0 * sz * sqrt(1.0 + slope * slope);
+        vec3 bmin = vec3(xa, -3.0 * sy, min(a.x, b.x) - up), bmax = vec3(xb, 3.0 * sy, max(a.x, b.x) + up);
+        if (max(a.w, b.w) > 0.0 && xb > xa) {
+            vec3 t0 = (bmin - e) * inv, t1 = (bmax - e) * inv;
+            vec3 tn = min(t0, t1), tf = max(t0, t1);
+            heroChordPart(vec2(max(max(tn.x, tn.y), max(tn.z, lo)), min(min(tf.x, tf.y), min(tf.z, hi))), 0.0, 0.0, 0.0, 0.0);
+        }
+        a = b;
+        b = c;
+        sPrev = sCur;
+        sCur = sNext;
+    }
+}
+
 // the loaded cloud's noise-free chord along t·dir within [lo, hi] (gCh*): its depth, its parts' bounds (the billows' reach
 // included) and its deepest part
 void heroChord(vec3 dir, float lo, float hi) {
@@ -513,10 +560,11 @@ void heroChord(vec3 dir, float lo, float hi) {
     gChKind = 0.0;
     gChSig = 0.0;
     if (gPlume) {
-        // a fire plume: its span is the box's, its depth unknown (gChTau −1: marched, two stratified samples past the pixel's
-        // samples). A closed form at the ray's crossing of its plane is local: its section widens downwind as fast as the ray
-        // runs along it (σy at the end ≥ 0.04 of the path in every class), so a ray met the smoke far from its crossing
-        heroChordPart(vec2(lo, hi), 0.0, 0.0, 0.0, 0.0);
+        // a fire plume: its span is where the ray crosses its eight path pieces' boxes (plumeSpan), its depth unknown (gChTau −1:
+        // marched, two stratified samples past the pixel's samples). A closed form at the ray's crossing of its plane is local: its
+        // section widens downwind as fast as the ray runs along it (σy at the end ≥ 0.04 of the path in every class), so a ray met
+        // the smoke far from its crossing
+        plumeSpan(dir, lo, hi);
         gChTau = -1.0;
         return;
     }
