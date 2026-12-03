@@ -302,7 +302,7 @@ public final class NearLitter {
         // drag halves velocity per tick: millisecond phase displacement is spread over the first ticks as v·(1 + ½ + ¼ …) = 2v, while
         // terminal speed is g·d/(1 − d) = g — settling at its own speed
         double shift = lift.airDisplacementM() / 2;
-        dustWisps = Wisps.shared(dustWisps, 0x6E4CL).burst();
+        dustWisps = Wisps.shared(dustWisps, 0x6E4CL, false).burst();
         Wisps.spec().vel(ox * shift, lift.verticalMps() / 40, oz * shift).size(size, size * PUFF_GROWTH).life(PUFF_LIFE + rnd.nextInt(PUFF_LIFE_SPREAD))
                 .color(c[0], c[1], c[2]).alpha(alpha).drag(0.5).gravity(DUST_SETTLE_MPS / 20).wind(1).fadeIn(1, delay).fadeFrom(0.5)
                 .add(dustWisps, x, y - 0.6, z, ClientAir.now());

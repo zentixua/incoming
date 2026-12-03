@@ -111,37 +111,39 @@ class FrontDustTest {
      *  of the disruption ring is within 2σ from the middle of the drawn billows. As long as there is someone to thin out, everyone has dust.
      */
     /**
-     * Each part ({@code SmokeGrid.Sink.part}) is a few neighbouring patches of the ring, so its capsule lies on the ring: its
-     * patches within two arc steps and two ring steps of each other, two along the inner ring by two rings (up to six: the outer
-     * ring has more spokes).
+     * The patches go out around the ring by angle, so the matter rows' ten capsules (equal extinction shares in emission order) are
+     * ten sectors of it, each centred out on the ring; ring by ring, a capsule ran through the blast's centre.
      */
     @Test
-    void partsAreNeighbouringPatches() {
+    void emittedAroundTheRingSoCapsulesAreSectors() {
         FrontDust.Ground grass = (bx, bz) -> new FrontDust.Cover(63, false);
         for (double kg : new double[]{18, 50, 450}) {
             ChemicalFront front = ChemicalFront.cached(kg, true);
             double[] ring = FrontLitter.tearRing(front, 1, 0);
             FrontDust d = FrontDust.layout(null, new Vec3(0, 64, 0), front, ring[0], ring[1], 0, Air.CALM, grass, 0);
             assertNotNull(d);
-            java.util.List<java.util.List<double[]>> parts = new java.util.ArrayList<>();
-            d.emitAt(1e-3, new ua.zentix.incoming.client.fx.smoke.SmokeGrid.Sink() {
-                @Override public void part() { parts.add(new java.util.ArrayList<>()); }
+            java.util.List<double[]> at = new java.util.ArrayList<>();
+            d.emitAt(1e3, new ua.zentix.incoming.client.fx.smoke.SmokeGrid.Sink() {
                 @Override public void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double soot,
                                               double dust, double water, float r, float g, float b, double k, double rise) {
-                    parts.getLast().add(new double[]{x, z});
+                    at.add(new double[]{x, z});
                 }
             });
-            int patches = 0;
-            double step = FrontDust.arc(ring[0], ring[1]), dr = (ring[1] - ring[0]) / FrontDust.rings(ring[0], ring[1]);
-            for (java.util.List<double[]> part : parts) {
-                patches += part.size();
-                assertTrue(part.size() <= 6, kg + " kg: part of " + part.size());
-                for (double[] a : part)
-                    for (double[] b : part)
-                        assertTrue(Math.hypot(a[0] - b[0], a[1] - b[1]) <= 2.2 * Math.hypot(step, dr), kg + " kg: patches of one part "
-                                + Math.hypot(a[0] - b[0], a[1] - b[1]) + " m apart");
+            double last = -Math.PI - 1e-9;
+            for (double[] p : at) {
+                double a = Math.atan2(p[1], p[0]);
+                assertTrue(a >= last - 1e-9, kg + " kg: emitted out of angle order");
+                last = a;
             }
-            assertEquals(d.shown().length, patches, "every patch in a part");
+            // ten equal runs of the emitted patches: each one's centre lies out on the ring, not at the blast
+            int n = at.size();
+            for (int b = 0; b < 10; b++) {
+                double sx = 0, sz = 0;
+                int from = b * n / 10, to = (b + 1) * n / 10;
+                for (int i = from; i < to; i++) { sx += at.get(i)[0]; sz += at.get(i)[1]; }
+                double r = Math.hypot(sx / (to - from), sz / (to - from));
+                assertTrue(r > 0.8 * ring[0], kg + " kg: sector " + b + " centre " + r + " m out, ring from " + ring[0]);
+            }
         }
     }
 

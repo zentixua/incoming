@@ -258,7 +258,7 @@ public final class Exhaust {
         double mach = VapourCollar.mach(e.speed() * 20, e.getY() - air.sea());
         if (!VapourCollar.forms(mach, air.humidity())) return;
         // the tick's ring of condensation is one capsule of the volume's matter (Wisps)
-        collarWisps = Wisps.shared(collarWisps, 0xC011A2L).burst();
+        collarWisps = Wisps.shared(collarWisps, 0xC011A2L, true).burst();
         for (int i = 0; i < 4; i++) {
             double a = r.nextDouble() * Mth.TWO_PI;
             Vec3 p = Local.at(e.position(), e.getYRot(), e.getXRot(), Math.cos(a) * radius, Math.sin(a) * radius, ahead - r.nextDouble());
@@ -311,7 +311,7 @@ public final class Exhaust {
         double risen = spec.ejectSpeed() * age - 0.5 * Ballistics.GRAVITY * age * age;
         Vec3 mouth = e.position().add(back.scale(risen + spec.noseLength()));
         RandomSource r = level.random;
-        canisterWisps = Wisps.shared(canisterWisps, 0xCA2157L).burst();
+        canisterWisps = Wisps.shared(canisterWisps, 0xCA2157L, true).burst();
         for (int i = 0; i < 8; i++) {
             double a = r.nextDouble() * Mth.TWO_PI, out = 0.15 + r.nextDouble() * 0.2;
             Wisps.spec().vel(Math.cos(a) * out, 0.05 + r.nextDouble() * 0.25, Math.sin(a) * out).size(0.6, 2.4 + r.nextFloat()).life(30 + r.nextInt(14))

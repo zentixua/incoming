@@ -11,8 +11,8 @@ import java.util.List;
  * velocity scaled by its drag; closed form, so any time can be asked), grows from one size to another over its life and
  * fades in and out; its matter is the Gaussian whose centre optical depth is the wisp's opacity, of half-size twice σ.
  * <p>
- * One source holds many bursts ({@link #shared}); each burst ({@link Spec#add} after {@link #burst}) is a part of a scattered
- * source ({@link SmokeGrid.Source#scattered}), its own capsule.
+ * One source holds many bursts ({@link #shared}); in a scattered one each burst ({@link Spec#add} after {@link #burst}) is a part
+ * ({@link SmokeGrid.Source#scattered}), its own capsule.
  */
 public final class Wisps implements SmokeGrid.Source {
     /** Wisp half-size per σ of its Gaussian: a soft billow's edge at two σ. */
@@ -28,15 +28,21 @@ public final class Wisps implements SmokeGrid.Source {
     private int nextId;
     private boolean burst;
     private final long seed;
+    private final boolean scattered;
 
-    private Wisps(long seed) {
+    private Wisps(long seed, boolean scattered) {
         this.seed = seed;
+        this.scattered = scattered;
     }
 
-    /** {@code current} while it still draws, else a new source in the grid. */
-    public static Wisps shared(Wisps current, long seed) {
+    /**
+     * {@code current} while it still draws, else a new source in the grid. {@code scattered}: each burst its own capsule (rare small
+     * bursts far apart: collars, canister puffs); else the source's ten capsules in emission order (many bursts near the eye, which
+     * as a row per five would take the volumes' near slots from the clouds).
+     */
+    public static Wisps shared(Wisps current, long seed, boolean scattered) {
         if (current != null && !current.ended() && SmokeGrid.holds(current)) return current;
-        Wisps w = new Wisps(seed);
+        Wisps w = new Wisps(seed, scattered);
         SmokeGrid.add(w);
         return w;
     }
@@ -145,7 +151,7 @@ public final class Wisps implements SmokeGrid.Source {
 
     @Override
     public boolean scattered() {
-        return true;
+        return scattered;
     }
 
     @Override

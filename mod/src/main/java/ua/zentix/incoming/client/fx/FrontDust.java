@@ -30,17 +30,10 @@ import java.util.List;
  */
 final class FrontDust implements SmokeGrid.Source {
     /**
-     * The ring's patches are parts of the matter rows ({@link SmokeGrid.Source#scattered}), {@link #PART_LEVEL}'s groups (two
-     * patches along the arc by two rings, or a thinned level's groups) one capsule each: ten capsules in emission order cut
-     * across the ring.
+     * Emitted around the ring ({@link #order}): the matter rows' ten capsules (two rows, as any source's) are ten sectors of the
+     * ring. A capsule per few patches took a row per five near the eye: a Shahed-136's ring filled the volumes' near slots and
+     * pushed its own cloud into the screen grid, drawn as a soft ball (sandbox frames).
      */
-    @Override
-    public boolean scattered() {
-        return true;
-    }
-
-    /** Thinning level ({@link #group}) whose groups are the capsules: two patches along the arc by two rings. */
-    static final int PART_LEVEL = 2;
 
     /**
      * Detachment patch: position, blast distance, front arrival and positive phase, grown billow horizontal σ,
@@ -58,16 +51,15 @@ final class FrontDust implements SmokeGrid.Source {
     /**
      * presentation: patch grid discretizes the ring, rather than counting soil particles. Same step along and across the ring,
      * {@link #STEP} m, wider for a large charge — at most {@link #PATCHES} patches (for a salvo — {@link #share}); a
-     * grown patch billow has σ = {@link #SPREAD} steps: neighbours overlap, no beads in the layer. Cost: a capsule of the matter rows
-     * per {@link #PART_LEVEL} group (a quarter of the patches).
+     * grown patch billow has σ = {@link #SPREAD} steps: neighbours overlap, no beads in the layer. Cost: the source's two matter rows.
      */
     static final double STEP = 5.6, SPREAD = 0.6;
     static final int PATCHES = 400;
     /**
      * presentation: at most {@link #ALL_PATCHES} visible patches across all blasts ({@link #share}): beyond that,
      * blasts are thinned (first those above an equal share, oldest among them, then farthest) — a group's patches merge
-     * into one wider patch with the same mass, keeping the ring covered ({@link #thin}). The cap bounds the volume's capsules for
-     * this dust (a quarter of it, {@link #PART_LEVEL}) however many blasts tear the ground at once.
+     * into one wider patch with the same mass, keeping the ring covered ({@link #thin}): the preparation's work per blast stays bounded
+     * however many blasts tear the ground at once.
      */
     static final int ALL_PATCHES = 800;
     /** Blasts with patches still visible (for the shared cap). */
@@ -110,9 +102,8 @@ final class FrontDust implements SmokeGrid.Source {
     private double end;
     /** Groups at each level (−1 — not computed yet). */
     private final int[] groupCount = new int[LEVELS + 2];
-    /** Patch indices in emission order, part by part ({@link #parts}); where a part starts in that order. */
-    private int[] order = new int[0];
-    private boolean[] starts = new boolean[0];
+    /** Patch indices in emission order: around the ring by angle from the blast ({@link #order}). */
+    private final int[] order;
 
     private FrontDust(@Nullable ClientLevel level, ChemicalFront front, Vec3 pos, long born, List<Patch> patches, List<Integer> rings,
                       int[] spokes, double[] radius, double dr) {
@@ -128,6 +119,7 @@ final class FrontDust implements SmokeGrid.Source {
         this.radius = radius;
         this.dr = dr;
         java.util.Arrays.fill(groupCount, -1);
+        order = order(this.patches, cx, cz);
         show(this.patches);
     }
 
@@ -284,24 +276,20 @@ final class FrontDust implements SmokeGrid.Source {
         double last = 0;
         for (Patch p : shown) if (p != null) last = Math.max(last, p.until);
         end = last;
-        parts();
     }
 
     /**
-     * Emission order by capsule ({@link #scattered}): the patches of each group of level max({@link #PART_LEVEL}, thinning) together,
-     * groups in their first patch's order; a thinned group's merged patch and its empty members stay in one part.
+     * Patch indices by their angle around (cx, cz), from −π: the matter rows bin a source's clumps in emission order at equal
+     * extinction shares, so its ten capsules are ten sectors of the ring, not rings (ring by ring, a capsule through the centre).
+     * A thinned group keeps its merged patch at its first member's place in this order.
      */
-    private void parts() {
-        int level = Math.max(PART_LEVEL, thinned), n = patches.length;
-        java.util.Map<Long, List<Integer>> members = new java.util.LinkedHashMap<>();
-        for (int i = 0; i < n; i++) members.computeIfAbsent(group(i, level), g -> new ArrayList<>()).add(i);
-        order = new int[n];
-        starts = new boolean[n];
-        int k = 0;
-        for (List<Integer> g : members.values()) {
-            starts[k] = true;
-            for (int i : g) order[k++] = i;
-        }
+    static int[] order(Patch[] patches, double cx, double cz) {
+        Integer[] idx = new Integer[patches.length];
+        for (int i = 0; i < idx.length; i++) idx[i] = i;
+        java.util.Arrays.sort(idx, java.util.Comparator.comparingDouble(i -> Math.atan2(patches[i].z - cz, patches[i].x - cx)));
+        int[] out = new int[idx.length];
+        for (int i = 0; i < out.length; i++) out[i] = idx[i];
+        return out;
     }
 
     /** Level {@code thinned} step along the arc (a) and across rings (b): alternate doubling. */
@@ -429,13 +417,12 @@ final class FrontDust implements SmokeGrid.Source {
         return true;
     }
 
-    /** The patches at blast age {@code elapsed}, part by part ({@link #parts}). */
+    /** The patches at blast age {@code elapsed}, around the ring ({@link #order}). */
     void emitAt(double elapsed, SmokeGrid.Sink out) {
         double radius = front.radiusAt(elapsed);
         for (int k = 0; k < order.length; k++) {
             int i = order[k];
-            if (starts[k]) out.part();
-            // each patch its own identity, as the parts' order is not the patches'
+            // each patch its own identity, as the emission order is not the patches'
             out.slot(i);
             Patch p = shown[i];
             // undrawn member of a thinned group — empty billow: its identity stays

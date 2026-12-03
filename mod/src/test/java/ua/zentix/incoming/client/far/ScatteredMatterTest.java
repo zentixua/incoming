@@ -14,7 +14,7 @@ import java.util.Random;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Scattered sources in the matter rows ({@link SmokeGrid.Source#scattered}): breach streaks, front dust and the flash's wisps are
+ * Scattered sources in the matter rows ({@link SmokeGrid.Source#scattered}): breach streaks and the flash's wisps are
  * hundreds of small clumps over a city; ten capsules in emission order smeared 256 streaks into 304–660 m blobs (clear air 300 m
  * inside the breach ring at τ 0.14). Each part is its own capsule instead, its matter and place exact.
  */
@@ -27,7 +27,7 @@ class ScatteredMatterTest {
     @Test
     void sourcesSayWhetherTheyAreScattered() throws Exception {
         assertTrue(scattered("ua.zentix.incoming.client.nuclear.BlastDust"), "breach streaks");
-        assertTrue(scattered("ua.zentix.incoming.client.fx.FrontDust"), "front dust");
+        assertFalse(scattered("ua.zentix.incoming.client.fx.FrontDust"), "front dust: ten sectors of its ring (FrontDustTest)");
         assertTrue(new Puffs(CloudModel.Air.STANDARD, 0.7f, 0.7f, 0.7f, 1, s -> s).spread().scattered(), "the flash's smoke");
         assertFalse(new Puffs(CloudModel.Air.STANDARD, 0.2f, 0.2f, 0.2f, 1).scattered(), "burning debris smoke");
         assertFalse(scattered("ua.zentix.incoming.client.fx.smoke.LaunchCloud"), "launch clouds");

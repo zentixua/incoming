@@ -43,7 +43,7 @@ class WispsTest {
 
     @Test
     void opacityIsTheCentreDepthAndBurstsArePartsAndDelaysHide() {
-        Wisps w = Wisps.shared(null, 1);
+        Wisps w = Wisps.shared(null, 1, true);
         double t0 = SmokeGrid.seconds(0);
         w.burst();
         Wisps.spec().size(1, 1).life(40).alpha(0.5).fadeFrom(0.9).color(0xC0B0A0).add(w, 0, 70, 0, Air.CALM);

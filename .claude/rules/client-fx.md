@@ -1308,8 +1308,7 @@ paths:
   (`FrontDustTest.sharedLimitHoldsWithoutLosingTheRings`: volleys of up to 40 blasts, every spot of the ring within 2σ
   of a billow). If there is no one to thin, a new one draws no dust. A patch fainter than 0.004 at its centre gives up an
   empty billow, and the source ends with the last one (~10 s, not 20 s of settling down to 10⁻⁵). The patches are
-  volume matter of a scattered source (client-smoke.md): a capsule per `FrontDust.PART_LEVEL` group (two patches along by
-  two rings), so the cap bounds the capsules too. Colour is albedo from the screen colour (`SmokeGrid.dustAlbedo`), as
+  volume matter: the source's ten capsules are ten sectors of the ring (`FrontDust.order`, client-smoke.md). Colour is albedo from the screen colour (`SmokeGrid.dustAlbedo`), as
   for all sources: using the screen colour instead of albedo gave a grey thick layer with dark centres
   (“doughnuts”); the colour is dry light soil dust, ω' ≈ 0.9 (est.). Wind is the air's, at the moment of stripping; the
   dust does not outrun the front: the tick fraction, the sod threshold and the arrival of `ChemicalFront`;
