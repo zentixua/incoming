@@ -261,10 +261,11 @@ public final class TrailModel {
     }
 
     /**
-     * Centre depth across, τ₀, at which a trail still reads as one continuous body ({@link #torn}; est.: footage of rocket and
-     * contrail trails stays continuous while dense and breaks into clumps as it fades toward invisibility).
+     * Centre depth across, τ₀, down to which a trail still reads as one continuous body ({@link #torn}; est.: BM-21 launch footage
+     * shows the salvo's trails as continuous columns for their first ~10 s, breaking into clumps only as they fade toward
+     * invisibility; the Grad's trail is at τ₀ 0.21 at 10 s, 0.13 at 20 s, and from 0.5 its break-up had begun by 8 s).
      */
-    public static final double INTACT = 0.5;
+    public static final double INTACT = 0.1;
 
     /**
      * How far a trail of centre depth tau across has broken into clumps, 0…1 ({@code RibbonNoise}): eddies of the trail's own size
