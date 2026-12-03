@@ -2732,6 +2732,8 @@ public final class SmokePuffs {
             into.tau = tau * RibbonNoise.endShare(k, tau);
             into.along += sign * x;
             into.miterX = Float.NaN;
+            into.miterIn = 0;
+            into.tanX = Float.NaN;
             return into;
         }
 

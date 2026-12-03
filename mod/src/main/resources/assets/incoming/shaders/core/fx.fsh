@@ -266,7 +266,7 @@ float glowAlpha(float r) {
 in vec3 ribbonLook;
 in float ribbonTau;
 in float ribbonEdge;
-in vec2 ribbonSunAcross;
+in vec3 ribbonSunAcross;
 const float RIBBON_MODE = 40.0 / 127.0;
 const float RIBBON_LENGTH = 4.0, RIBBON_STEP = 4.0, RIBBON_LEVELS = 4.0, RIBBON_BOIL = 0.2, RIBBON_ACROSS = 0.4246609, RIBBON_WOBBLE = 0.4;
 const float RIBBON_CONTRAST = 0.35, RIBBON_CONTRAST_AGE = 1.25, RIBBON_SHIFT = 1.0;
@@ -365,6 +365,52 @@ float ribbonAlpha(vec2 uv, float scale, vec3 look, float tau, float edge, vec2 p
     return 1.0 - exp(-tau * profile * mix(1.0, clump, detail));
 }
 
+// The clump factor half a noise cell toward the direct light (RibbonNoise.sunLump, the same numbers): sun — the light's direction in
+// the strip's plane, along its across vector and along the trail; the first octave only, fading as ribbonAlpha's clumps do. Its
+// share of the depth the light crosses (ribbonSun's lump) lights a lump's sunward flank and shades its far side.
+vec2 ribbonSunLump(vec2 uv, float scale, vec3 look, float edge, vec2 sun, vec2 px) {
+    float sparse = look.x, t = look.y * RIBBON_BOIL + look.z * 7.1;
+    float y = uv.x * edge, level = scale * (RIBBON_LEVELS - 1.0);
+    float base = min(floor(level), RIBBON_LEVELS - 2.0), coarse = level - base;
+    float n = 0.0;
+    float spread = 0.0;
+    float here = 0.0;
+    float spreadHere = 0.0;
+    float detail = 0.0;
+    int first = 0;
+    int last = 2;
+    if (coarse < 0.001) last = 1;
+    if (coarse > 0.999) first = 1;
+    for (int k = first; k < last; k++) {
+        float share = 1.0 - coarse;
+        if (k == 1) share = coarse;
+        float kf = base + float(k);
+        float span = RIBBON_LENGTH * pow(RIBBON_STEP, kf);
+        float across = RIBBON_ACROSS * pow(RIBBON_STEP, level - kf);
+        float cells = max(px.x / span, px.y * across);
+        vec3 q0 = vec3(y * across + 0.5, uv.y / span, t + 31.0 * kf);
+        vec3 q = q0 + vec3(0.5 * sun.x, 0.5 * sun.y, 0.0);
+        n += share * 0.65 * (ribbonValue(q) - 0.5);
+        spread += share * share * 0.4225 * ribbonValueVar(q);
+        here += share * 0.65 * (ribbonValue(q0) - 0.5);
+        spreadHere += share * share * 0.4225 * ribbonValueVar(q0);
+        detail += share * ribbonOctave(cells);
+    }
+    float kept = 1.0;
+    if (coarse < 0.001) kept = 1.0 - coarse;
+    if (coarse > 0.999) kept = coarse;
+    n /= kept;
+    here /= kept;
+    detail /= kept;
+    spread = sqrt(spread) / kept;
+    spreadHere = sqrt(spreadHere) / kept;
+    float k = RIBBON_CONTRAST + RIBBON_CONTRAST_AGE * sparse, mu = 1.0 - RIBBON_SHIFT * sparse, x = mu / k;
+    float mean = mu * ribbonPhi(x) + k * exp(-0.5 * x * x) * 0.39894228;
+    float toward = mix(1.0, max(0.0, mu + k * n / spread) / mean, detail);
+    float at = mix(1.0, max(0.0, mu + k * here / spreadHere) / mean, detail);
+    return vec2(toward, toward - at);
+}
+
 // The share of the direct light (sun or moon) that reaches the matter a ribbon fragment shows (RibbonNoise.sunShare, the same
 // numbers): y — the place across in σ; tau — the tube's centre depth across; sp, sv — the sun's direction across the tube's axis,
 // unit, along the strip's across vector and along the view ray (away from the eye); f — the length of that part of the sun's
@@ -376,14 +422,17 @@ float ribbonAlpha(vec2 uv, float scale, vec3 look, float tau, float edge, vec2 p
 // depth is the slab's two-stream transmission, so white smoke's far side is grey, soot's dark
 const float RIBBON_SUN_DEPTH = 0.5;
 const float RIBBON_SUN_G = 0.4117647;
+const float RIBBON_RELIEF = 0.5;
 
-float ribbonSun(float y, float tau, float sp, float sv, float f, float s) {
+float ribbonSun(float y, float tau, float sp, float sv, float f, float s, float lump, float rise) {
     float ty = max(tau * exp(-0.5 * y * y), 0.001);
     float x = log2(2.0 / (1.0 + exp(-ty))) * 0.6931472 / ty;
     float z = log2(x / (1.0 - x)) * 0.6931472 / 1.702;
     float q = y * sp + z * sv;
     float b2 = max(y * y + z * z - q * q, 0.0);
-    float depth = RIBBON_SUN_DEPTH * tau * exp(-0.5 * b2) / (1.0 + exp(1.702 * q)) / max(f, 0.2);
+    // presentation: the lump toward the light holds more or less than the matter shown (rise), a part RIBBON_RELIEF of the local
+    // column's depth: a lump's far flank in its shade, its sunward flank lit
+    float depth = max(0.0, RIBBON_SUN_DEPTH * (tau * exp(-0.5 * b2) / (1.0 + exp(1.702 * q)) / max(f, 0.2) * lump + RIBBON_RELIEF * ty * rise));
     float r = (1.0 - s) / (1.0 + s), k = 2.0 * s * (1.0 - RIBBON_SUN_G) / (1.0 - s * s * RIBBON_SUN_G), e = exp(-k * depth);
     if (s < 0.001) return 1.0 / (1.0 + (1.0 - RIBBON_SUN_G) * depth);
     return (1.0 - r * r) * e / (1.0 - r * r * e * e);
@@ -483,8 +532,12 @@ void main() {
     } else if (abs(nearest - RIBBON_MODE) < 0.004) {
         float alpha = ribbonAlpha(texCoord0, opacity, ribbonLook, ribbonTau, ribbonEdge, vec2(fwidth(texCoord0.y), fwidth(texCoord0.x) * ribbonEdge));
         // the direct light's part across the tube in the strip's axes, interpolated from its vertices (FarSprites.sunWord)
-        float f = length(ribbonSunAcross), lit = 1.0;
-        if (FxSun.w > 0.0 && f > 1e-4) lit = 1.0 - FxSun.w + FxSun.w * ribbonSun(texCoord0.x * ribbonEdge, ribbonTau, ribbonSunAcross.x / f, ribbonSunAcross.y / f, min(f, 1.0), fog);
+        float f = length(ribbonSunAcross.xy), lit = 1.0;
+        if (FxSun.w > 0.0 && f > 1e-4) {
+            vec2 px = vec2(fwidth(texCoord0.y), fwidth(texCoord0.x) * ribbonEdge);
+            vec2 lump = ribbonSunLump(texCoord0, opacity, ribbonLook, ribbonEdge, vec2(ribbonSunAcross.x, ribbonSunAcross.z), px);
+            lit = 1.0 - FxSun.w + FxSun.w * ribbonSun(texCoord0.x * ribbonEdge, ribbonTau, ribbonSunAcross.x / f, ribbonSunAcross.y / f, min(f, 1.0), fog, lump.x, lump.y);
+        }
         tex = vec4(vec3(alpha * lit), alpha);
     } else if (nearest > 0.68) {
         // flame frames (FxQuads.flameMix)

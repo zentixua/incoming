@@ -102,6 +102,8 @@ public final class FarSprites implements SmokePuffs.Out {
     private float fx, fy, fz;
     /** Toward the frame's direct light (sun, moon at night: {@code FxSun}), unit; a ribbon's shading takes it per vertex. */
     private float lx, ly = 1, lz;
+    /** The direct light's share of the sky's ({@code FxSun.w} by day; 0 at night here). */
+    private float lw;
     /** How many puffs, discs, lights, ribbons, models and substance veils at the eye are recorded in this frame. */
     private final int[] counts = new int[6];
 
@@ -114,6 +116,7 @@ public final class FarSprites implements SmokePuffs.Out {
         fy = view.forward().y();
         fz = view.forward().z();
         FarView.Sun sun = view.sun();
+        lw = sun.w();
         float sl = (float) Math.sqrt(sun.x() * sun.x() + sun.y() * sun.y() + sun.z() * sun.z());
         if (sl > 1e-6f) {
             lx = sun.x() / sl;
@@ -530,6 +533,13 @@ public final class FarSprites implements SmokePuffs.Out {
          * (1/cos of half the turn: as wide across each piece as elsewhere).
          */
         public float miterX = Float.NaN, miterY, miterZ;
+        /**
+         * A mitred node's side inside the turn, shortened to keep the pieces' inner sides from folding: the share of the half-width
+         * it keeps, signed by the side (+ along the mitre vector, − against it); 0 — both whole.
+         */
+        public float miterIn;
+        /** The trail's direction at a mitred node (the pieces' mean, unit; {@code NaN} in x — the piece's own): its shading. */
+        public float tanX = Float.NaN, tanY, tanZ;
 
         /** Opacity at the strip's centre as the eye gets it. */
         float alpha() {
@@ -544,10 +554,18 @@ public final class FarSprites implements SmokePuffs.Out {
         public End copy(End o) {
             x = o.x; y = o.y; z = o.z; sigma = o.sigma; tau = o.tau; share = o.share; r = o.r; g = o.g; b = o.b; light = o.light;
             along = o.along; ticks = o.ticks; sparse = o.sparse; width = o.width; albedo = o.albedo;
-            miterX = o.miterX; miterY = o.miterY; miterZ = o.miterZ;
+            miterX = o.miterX; miterY = o.miterY; miterZ = o.miterZ; miterIn = o.miterIn;
+            tanX = o.tanX; tanY = o.tanY; tanZ = o.tanZ;
             return this;
         }
     }
+
+    /**
+     * Sine of the angle between a piece and the view ray from which it is a strip whatever its length on screen ({@link RibbonShape#set}),
+     * from {@code TILT_FROM} smoothly: from the side a short piece of a wide old trail is a strip, or the discs of neighbouring
+     * pieces would lie over each other and thicken the trail.
+     */
+    static final double TILT_FROM = 0.35, TILT_TO = 0.5;
 
     /** Least cosine between a piece's across vector and the previous piece's for the joint to be shared ({@link RibbonShape#set}). */
     static final double JOINT_COS = Math.sqrt(0.5);
@@ -586,6 +604,8 @@ public final class FarSprites implements SmokePuffs.Out {
             out.along = along;
             out.ticks = ticks;
             out.miterX = Float.NaN;
+            out.miterIn = 0;
+            out.tanX = Float.NaN;
             out.sparse = ua.zentix.incoming.client.fx.plume.TrailModel.torn(tau);
             out.width = 2 * HALF_DEPTH * sigma;
             return out;
@@ -601,7 +621,7 @@ public final class FarSprites implements SmokePuffs.Out {
         }
 
         /** Numbers one end takes in a flat record ({@link #write}, {@link #read}). */
-        public static final int FIELDS = 18;
+        public static final int FIELDS = 22;
 
         static void write(End e, double[] c, int o) {
             c[o] = e.x;
@@ -622,6 +642,10 @@ public final class FarSprites implements SmokePuffs.Out {
             c[o + 15] = e.miterX;
             c[o + 16] = e.miterY;
             c[o + 17] = e.miterZ;
+            c[o + 18] = e.miterIn;
+            c[o + 19] = e.tanX;
+            c[o + 20] = e.tanY;
+            c[o + 21] = e.tanZ;
         }
 
         /** End from a flat record, moved by (ox, oy, oz) (a plan replayed at another eye) and its share scaled by keep. */
@@ -644,6 +668,10 @@ public final class FarSprites implements SmokePuffs.Out {
             e.miterX = (float) c[o + 15];
             e.miterY = (float) c[o + 16];
             e.miterZ = (float) c[o + 17];
+            e.miterIn = (float) c[o + 18];
+            e.tanX = (float) c[o + 19];
+            e.tanY = (float) c[o + 20];
+            e.tanZ = (float) c[o + 21];
             return e;
         }
     }
@@ -677,17 +705,19 @@ public final class FarSprites implements SmokePuffs.Out {
         float sa = Math.min(1, q.keepA), sb = Math.min(1, q.keepB);
         out.quad((float) Math.max(q.da, q.db));
         float tx = q.x1 - q.x0, ty = q.y1 - q.y0, tz = q.z1 - q.z0;
-        int la = sunWord(a.light, q.px, q.py, q.pz, tx, ty, tz, q.x0, q.y0, q.z0, lx, ly, lz);
-        int lb = sunWord(b.light, q.nx, q.ny, q.nz, tx, ty, tz, q.x1, q.y1, q.z1, lx, ly, lz);
+        boolean ta = !Float.isNaN(a.tanX), tb = !Float.isNaN(b.tanX);
+        int la = sunWord(a.light, q.px, q.py, q.pz, ta ? a.tanX : tx, ta ? a.tanY : ty, ta ? a.tanZ : tz, q.x0, q.y0, q.z0, lx, ly, lz);
+        int lb = sunWord(b.light, q.nx, q.ny, q.nz, tb ? b.tanX : tx, tb ? b.tanY : ty, tb ? b.tanZ : tz, q.x1, q.y1, q.z1, lx, ly, lz);
+        float am = q.ha * q.uaM, ap = q.ha * q.uaP, bp = q.hb * q.ubP, bm = q.hb * q.ubM;
         out.ribbon(q.tauA, (float) RibbonNoise.scale(a.width), (float) a.sparse, a.ticks, seed);
-        out.vertex(q.x0 - q.px * q.ha, q.y0 - q.py * q.ha, q.z0 - q.pz * q.ha, -1, (float) a.along, Math.min(1, a.r) * sa, Math.min(1, a.g) * sa,
+        out.vertex(q.x0 - q.px * am, q.y0 - q.py * am, q.z0 - q.pz * am, -q.uaM, (float) a.along, Math.min(1, a.r) * sa, Math.min(1, a.g) * sa,
                 Math.min(1, a.b) * sa, sa, soft, ka, la, shadeCode(a.albedo));
-        out.vertex(q.x0 + q.px * q.ha, q.y0 + q.py * q.ha, q.z0 + q.pz * q.ha, 1, (float) a.along, Math.min(1, a.r) * sa, Math.min(1, a.g) * sa,
+        out.vertex(q.x0 + q.px * ap, q.y0 + q.py * ap, q.z0 + q.pz * ap, q.uaP, (float) a.along, Math.min(1, a.r) * sa, Math.min(1, a.g) * sa,
                 Math.min(1, a.b) * sa, sa, soft, ka, la, shadeCode(a.albedo));
         out.ribbon(q.tauB, (float) RibbonNoise.scale(b.width), (float) b.sparse, b.ticks, seed);
-        out.vertex(q.x1 + q.nx * q.hb, q.y1 + q.ny * q.hb, q.z1 + q.nz * q.hb, 1, (float) b.along, Math.min(1, b.r) * sb, Math.min(1, b.g) * sb,
+        out.vertex(q.x1 + q.nx * bp, q.y1 + q.ny * bp, q.z1 + q.nz * bp, q.ubP, (float) b.along, Math.min(1, b.r) * sb, Math.min(1, b.g) * sb,
                 Math.min(1, b.b) * sb, sb, soft, kb, lb, shadeCode(b.albedo));
-        out.vertex(q.x1 - q.nx * q.hb, q.y1 - q.ny * q.hb, q.z1 - q.nz * q.hb, -1, (float) b.along, Math.min(1, b.r) * sb, Math.min(1, b.g) * sb,
+        out.vertex(q.x1 - q.nx * bm, q.y1 - q.ny * bm, q.z1 - q.nz * bm, -q.ubM, (float) b.along, Math.min(1, b.r) * sb, Math.min(1, b.g) * sb,
                 Math.min(1, b.b) * sb, sb, soft, kb, lb, shadeCode(b.albedo));
         out.glowShape(false);
         out.part(was);
@@ -712,8 +742,8 @@ public final class FarSprites implements SmokePuffs.Out {
     /**
      * A ribbon vertex's light word ({@code UV2}, decoded in {@code fx.vsh}): its world light levels (block, sky: 4 bits each) and
      * the direct light's part across the tube in the strip's own axes at this end, the shading's geometry ({@code fx.fsh}
-     * {@code ribbonSun}): low short bits 8–15 its part toward the eye's far side (signed byte), high short its part along the
-     * strip's across vector (u = +1, signed short). The axes are this end's across vector {@code s} (shared with the neighbouring
+     * {@code ribbonSun}, {@code ribbonSunLump}): signed bytes, bits 8–15 its part toward the eye's far side, 16–23 along the
+     * strip's across vector (u = +1), 24–31 along the trail. The axes are this end's across vector {@code s} (shared with the neighbouring
      * piece at a joint), the piece's direction {@code t} and the vector across both pointing away from the eye; the parts
      * interpolate smoothly over the quad. Taken from the screen derivatives of each fragment, the axes differed between the
      * quad's two triangles wherever its ends differ in width or across vector: the shading stepped along every quad's diagonal
@@ -722,19 +752,31 @@ public final class FarSprites implements SmokePuffs.Out {
     static int sunWord(int light, float sx, float sy, float sz, float tx, float ty, float tz, float vx, float vy, float vz, float lx, float ly,
                        float lz) {
         double wx = sy * tz - sz * ty, wy = sz * tx - sx * tz, wz = sx * ty - sy * tx, w = Math.sqrt(wx * wx + wy * wy + wz * wz);
-        double across = lx * sx + ly * sy + lz * sz, away = 0;
+        double across = lx * sx + ly * sy + lz * sz, away = 0, tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
+        double along = tl > 1e-9 ? (lx * tx + ly * ty + lz * tz) / tl : 0;
         if (w > 1e-9) {
             if (wx * vx + wy * vy + wz * vz < 0) w = -w;
             away = (lx * wx + ly * wy + lz * wz) / w;
         }
         int block = Math.clamp((light & 0xFFFF) >> 4, 0, 15), sky = Math.clamp((light >>> 16 & 0xFFFF) >> 4, 0, 15);
-        int toward = (int) Math.round(Math.clamp(away, -1, 1) * 127), side = (int) Math.round(Math.clamp(across, -1, 1) * 32767);
-        return (block | sky << 4 | (toward & 0xFF) << 8) | (side & 0xFFFF) << 16;
+        return block | sky << 4 | (signedByte(away) & 0xFF) << 8 | (signedByte(across) & 0xFF) << 16 | (signedByte(along) & 0xFF) << 24;
     }
 
-    /** The tube's end as a disc ({@link RibbonShape}), if any, in end a's colour and light. */
+    /** A part of a unit vector, −1…1, as a signed byte (×127). */
+    private static int signedByte(double v) {
+        return (int) Math.round(Math.clamp(v, -1, 1) * 127);
+    }
+
+    /**
+     * The tube's end as a disc ({@link RibbonShape}), if any, in end a's colour and light, shaded as the strip's centre would be
+     * seen along the tube ({@link RibbonNoise#sunShare}: the direct light across the tube, its share lw of the sky's): drawn at full
+     * light it was a bright flat spot beside the shaded strips of a trail seen end-on.
+     */
     private void emitCap(RibbonShape q, End a) {
-        float r = Math.min(1, a.r), g = Math.min(1, a.g), b = Math.min(1, a.b);
+        double tx = q.x1 - q.x0, ty = q.y1 - q.y0, tz = q.z1 - q.z0, tl = Math.sqrt(tx * tx + ty * ty + tz * tz), along = tl > 1e-9 ? (lx * tx + ly * ty + lz * tz) / tl : 0;
+        double f = Math.sqrt(Math.max(0, 1 - along * along));
+        float lit = (float) (1 - lw + lw * RibbonNoise.sunShare(0, a.tau, 1, 0, f, shadeCode(a.albedo), 1, 0));
+        float r = Math.min(1, a.r) * lit, g = Math.min(1, a.g) * lit, b = Math.min(1, a.b) * lit;
         if (q.capAlpha > 0) {
             float k = q.capAlpha;
             out.glowShape(true);
@@ -754,6 +796,8 @@ public final class FarSprites implements SmokePuffs.Out {
      */
     static final class RibbonShape {
         float x0, y0, z0, x1, y1, z1, mx, my, mz, px, py, pz, nx, ny, nz, ha, hb, keepA, keepB, inside, capAlpha;
+        /** Share of the half-width each corner keeps (a −, a +, b +, b −), its across coordinate's magnitude: 1 but inside a turn. */
+        float uaM = 1, uaP = 1, ubP = 1, ubM = 1;
         double da, db, ka, kb, halfW, softCap, tauA, tauB;
         /** The piece entirely end-on (a disc without a strip): no cross-section at b. */
         boolean cap;
@@ -807,8 +851,7 @@ public final class FarSprites implements SmokePuffs.Out {
             // end-on — only when the piece and the ray are almost parallel (sine up to 0.35, toward 0.5 smoothly to the strip):
             // from the side a short piece of a wide old trail is a strip, or the discs of neighbouring pieces would lie over each
             // other and thicken the trail
-            double tilt = Math.max(0, Math.min(1, (across / Math.max(seg, 1e-9) - 0.35) / 0.15));
-            double side = Math.max(endOn(across, hw), tilt * tilt * (3 - 2 * tilt));
+            double side = stripShare(across, seg, hw);
             if (side < 1) {
                 // the tube's end: a disc of its width, thickness along the view the piece's length in widths
                 halfW = hw;
@@ -854,7 +897,37 @@ public final class FarSprites implements SmokePuffs.Out {
             }
             ha = (float) (a.half() * ka * wa);
             hb = (float) (b.half() * kb * wb);
+            uaM = uaP = ubP = ubM = 1;
+            if (!Float.isNaN(a.miterX) && a.miterIn != 0) {
+                if (a.miterIn > 0) uaP = a.miterIn;
+                else uaM = -a.miterIn;
+            }
+            if (!Float.isNaN(b.miterX) && b.miterIn != 0) {
+                if (b.miterIn > 0) ubP = b.miterIn;
+                else ubM = -b.miterIn;
+            }
             return true;
+        }
+
+        /**
+         * Share of a piece drawn as a strip against its end-on disc: its length on screen across the view ray {@code across}, its
+         * length {@code seg} and the tube's half-width at half depth {@code hw}, all in the moved-nearer frame ({@link #endOn}, and a
+         * strip whatever its length from {@link #TILT_FROM} of the sine to the ray).
+         */
+        static double stripShare(double across, double seg, double hw) {
+            double tilt = Math.max(0, Math.min(1, (across / Math.max(seg, 1e-9) - TILT_FROM) / (TILT_TO - TILT_FROM)));
+            return Math.max(endOn(across, hw), tilt * tilt * (3 - 2 * tilt));
+        }
+
+        /** {@link #stripShare} of the piece a–b seen from the eye with the move far, as {@link #set} takes it. */
+        static double stripShare(double far, End a, End b) {
+            double da = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z), db = Math.sqrt(b.x * b.x + b.y * b.y + b.z * b.z);
+            double ka = FarDraw.fold(da, far), kb = FarDraw.fold(db, far);
+            double x0 = a.x * ka, y0 = a.y * ka, z0 = a.z * ka, x1 = b.x * kb, y1 = b.y * kb, z1 = b.z * kb;
+            double tx = x1 - x0, ty = y1 - y0, tz = z1 - z0, mx = 0.5 * (x0 + x1), my = 0.5 * (y0 + y1), mz = 0.5 * (z0 + z1);
+            double nx = ty * mz - tz * my, ny = tz * mx - tx * mz, nz = tx * my - ty * mx;
+            double across = Math.sqrt(nx * nx + ny * ny + nz * nz) / Math.max(Math.sqrt(mx * mx + my * my + mz * mz), 1e-9);
+            return stripShare(across, Math.sqrt(tx * tx + ty * ty + tz * tz), HALF_DEPTH * 0.5 * (a.sigma * ka + b.sigma * kb));
         }
 
         /** Most visible opacity this piece shows: the strip's centre, the end disc or the veil (the plan's rank). */
@@ -872,18 +945,20 @@ public final class FarSprites implements SmokePuffs.Out {
             if (capAlpha > 0) f += SmokePuffs.cover(view, mx, my, mz, halfW * GLOW, halfW * GLOW);
             if (drawn) {
                 double[] q = strip;
-                q[0] = x0 - px * ha;
-                q[1] = y0 - py * ha;
-                q[2] = z0 - pz * ha;
-                q[3] = x0 + px * ha;
-                q[4] = y0 + py * ha;
-                q[5] = z0 + pz * ha;
-                q[6] = x1 + nx * hb;
-                q[7] = y1 + ny * hb;
-                q[8] = z1 + nz * hb;
-                q[9] = x1 - nx * hb;
-                q[10] = y1 - ny * hb;
-                q[11] = z1 - nz * hb;
+                // the corners as {@link FarSprites#ribbon} lays them, the same float products
+                float am = ha * uaM, ap = ha * uaP, bp = hb * ubP, bm = hb * ubM;
+                q[0] = x0 - px * am;
+                q[1] = y0 - py * am;
+                q[2] = z0 - pz * am;
+                q[3] = x0 + px * ap;
+                q[4] = y0 + py * ap;
+                q[5] = z0 + pz * ap;
+                q[6] = x1 + nx * bp;
+                q[7] = y1 + ny * bp;
+                q[8] = z1 + nz * bp;
+                q[9] = x1 - nx * bm;
+                q[10] = y1 - ny * bm;
+                q[11] = z1 - nz * bm;
                 f += SmokePuffs.polygonFill(view, q);
             }
             return f;

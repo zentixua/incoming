@@ -54,6 +54,8 @@ final class TrailPoints {
      * remains as trail).
      */
     final float[] column = new float[CAPACITY];
+    /** Launch-cloud point's share of its products the ground took ({@code LaunchCloud.groundShare}); the rest is its trail's. */
+    final float[] ground = new float[CAPACITY];
     /** Previous point record number in same ribbon, or {@link #NONE}. */
     final long[] prev = new long[CAPACITY];
     /**
@@ -99,6 +101,7 @@ final class TrailPoints {
         this.prev[i] = prev;
         cloud[i] = null;
         column[i] = 0;
+        ground[i] = 0;
         clearance[i] = Float.POSITIVE_INFINITY;
         bendAge[i] = -1;
         last[i] = false;

@@ -1,7 +1,7 @@
 # /// script
 # dependencies = ["pyopengl", "numpy"]
 # ///
-"""The smoke ribbon's fragment law as shipped: fx.fsh ribbonAlpha with the fx.vsh decode of the vertex bytes, on Mesa llvmpipe
+"""The smoke ribbon's fragment law as shipped: fx.fsh ribbonAlpha and ribbonSunLump with the fx.vsh decode of the vertex bytes, on Mesa llvmpipe
 (EGL, GL 3.3 core), no game or GPU, against tools/fixtures/ribbon_noise.tsv (written by RibbonFixtureTest from RibbonNoise,
 the Java twin the unit tests hold to the trail law).
 
@@ -29,6 +29,8 @@ from OpenGL import EGL as e, GL as g
 from OpenGL.GL.shaders import compileProgram, compileShader
 
 TOLERANCE = 2e-3
+# the clump factor (0…~3) toward the light: float against double over the same lattice
+LUMP_TOLERANCE = 5e-3
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--checkout", default=str(Path(__file__).resolve().parents[1]))
@@ -84,7 +86,8 @@ void main() {{
     float ribbonTau = 0.0;
     float ribbonEdge = 1.0;
 {decode}
-    fragColor = vec4(ribbonAlpha(vec2(b.z, b.w), b.y / 127.0, ribbonLook, ribbonTau, ribbonEdge, c.xy), 0.0, 0.0, 1.0);
+    fragColor = vec4(ribbonAlpha(vec2(b.z, b.w), b.y / 127.0, ribbonLook, ribbonTau, ribbonEdge, c.xy),
+                     ribbonSunLump(vec2(b.z, b.w), b.y / 127.0, ribbonLook, ribbonEdge, c.zw, c.xy), 1.0);
 }}
 """
     return compileProgram(compileShader(vertex, g.GL_VERTEX_SHADER), compileShader(fragment, g.GL_FRAGMENT_SHADER), validate=False)
@@ -108,7 +111,7 @@ def main():
     full = np.vstack([rows, pad])
     a = full[:, 0:4].reshape(h, w, 4)
     b = np.stack([full[:, 4], full[:, 5], full[:, 6], full[:, 7]], -1).reshape(h, w, 4)
-    c = np.stack([full[:, 8], full[:, 9], np.zeros(len(full)), np.zeros(len(full))], -1).reshape(h, w, 4)
+    c = np.stack([full[:, 8], full[:, 9], full[:, 11], full[:, 12]], -1).reshape(h, w, 4)
     context()
     prog = program(*ribbon_source())
     g.glUseProgram(prog)
@@ -131,8 +134,13 @@ def main():
     g.glVertexAttribPointer(pos, 3, g.GL_FLOAT, False, 0, None)
     g.glEnableVertexAttribArray(pos)
     g.glDrawArrays(g.GL_TRIANGLE_STRIP, 0, 4)
-    out = np.frombuffer(g.glReadPixels(0, 0, w, h, g.GL_RGBA, g.GL_FLOAT), np.float32).reshape(-1, 4)[:n, 0]
+    pixels = np.frombuffer(g.glReadPixels(0, 0, w, h, g.GL_RGBA, g.GL_FLOAT), np.float32).reshape(-1, 4)[:n]
+    out = pixels[:, 0]
     diff = np.abs(out - rows[:, 10])
+    lump = np.maximum(np.abs(pixels[:, 1] - rows[:, 13]), np.abs(pixels[:, 2] - rows[:, 14]))
+    print(f"ribbon lumps toward the light: shader against RibbonNoise.sunLump: mean |Δ| {lump.mean():.2e}, max {lump.max():.2e}")
+    if lump.max() > LUMP_TOLERANCE:
+        sys.exit(f"FAILED: fx.fsh ribbonSunLump departs from RibbonNoise.sunLump by {lump.max():.4f} (> {LUMP_TOLERANCE})")
     worst = int(np.argmax(diff))
     print(f"ribbon noise: {n} samples, shader against RibbonNoise: mean |Δα| {diff.mean():.2e}, max {diff.max():.2e} "
           f"(sample {worst}: shader {out[worst]:.5f}, Java {rows[worst, 10]:.5f})")

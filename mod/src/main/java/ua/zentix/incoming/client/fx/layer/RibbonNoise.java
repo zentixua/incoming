@@ -133,6 +133,43 @@ public final class RibbonNoise {
         return gw[0];
     }
 
+    /**
+     * The clump factor half a noise cell toward the direct light from a place and its rise over the place's own ({@code fx.fsh}
+     * {@code ribbonSunLump}, x and y): the light's direction in the strip's plane, unit sun, {@code sunAcross} along its across
+     * vector and {@code sunAlong} along the trail; only the first octave (the lumps' own size), fading as {@link #depth}'s clumps
+     * do. The matter the light crosses on its way to a place lies there: behind a lump the light comes through more of it, on a
+     * lump's sunward flank through less ({@link #sunShare}'s {@code lump}, {@code rise}). Without it a thick trail drew a smooth
+     * soft tube where real ones are billowed (look round 2).
+     */
+    public static double[] sunLump(double y, double along, double scale, double sparse, double seconds, int seed, double sunAcross, double sunAlong,
+                                   double pxAlong, double pxAcross) {
+        double t = seconds * BOIL + seed * 7.1, level = scale * (LEVELS - 1);
+        int base = Math.min((int) Math.floor(level), LEVELS - 2);
+        double coarse = level - base;
+        int first = coarse > 0.999 ? 1 : 0, last = coarse < 0.001 ? 1 : 2;
+        double n = 0, var = 0, here = 0, varHere = 0, detail = 0;
+        for (int f = first; f < last; f++) {
+            int kk = base + f;
+            double share = f == 0 ? 1 - coarse : coarse, span = LENGTH * Math.pow(STEP, kk), a = along / span + 0.5 * sunAlong, z = t + 31 * kk;
+            double across = ACROSS * Math.pow(STEP, level - kk);
+            double cells = Math.max(pxAlong / span, pxAcross * across);
+            double c = y * across + 0.5, a0 = along / span;
+            n += share * 0.65 * (value(c + 0.5 * sunAcross, a, z) - 0.5);
+            var += share * share * 0.65 * 0.65 * valueVariance(c + 0.5 * sunAcross, a, z);
+            here += share * 0.65 * (value(c, a0, z) - 0.5);
+            varHere += share * share * 0.65 * 0.65 * valueVariance(c, a0, z);
+            detail += share * octave(cells);
+        }
+        double kept = first == 1 ? coarse : last == 1 ? 1 - coarse : 1;
+        n /= kept;
+        here /= kept;
+        detail /= kept;
+        var /= kept * kept;
+        varHere /= kept * kept;
+        double toward = 1 + detail * (clump(n / Math.sqrt(var), sparse) - 1), at = 1 + detail * (clump(here / Math.sqrt(varHere), sparse) - 1);
+        return new double[]{toward, toward - at};
+    }
+
     /** Clump factor and axis wander noise at a place ({@link #depth}) into out[0], out[1]. */
     private static void field(double y, double along, double scale, double sparse, double seconds, int seed, double pxAlong, double pxAcross,
                               double[] out) {
@@ -164,6 +201,8 @@ public final class RibbonNoise {
         out[1] = w;
     }
 
+    /** presentation: the share of the local column's depth a lump's rise toward the light adds to it ({@link #sunShare}). */
+    public static final double RELIEF = 0.5;
     /** Delta-Eddington share of the depth the sun's beam meets in the trail's smoke ({@link #sunShare}; white smoke, est.). */
     public static final double SUN_DEPTH = 0.5;
     /** Asymmetry after delta-Eddington of the trail's smoke, g/(1 + g) at g 0.7 ({@code Smoke.ASYMMETRY}; {@link #sunShare}). */
@@ -179,13 +218,16 @@ public final class RibbonNoise {
      * albedo (s = √((1 − ω')/(1 − ω'g')), {@link #SUN_G}: R∞ = (1 − s)/(1 + s), k = 2s(1 − g')/(1 − s²g'),
      * T = (1 − R∞²)e^(−kτ)/(1 − R∞²e^(−2kτ))): white smoke passes most of it on scattered and its far side is grey, soot's is dark.
      * With the beam alone the far side of a white SAM trail went near black (frames round 2). A thick trail's sunlit side is bright,
-     * its far side and core in its own shade; a thin one is lit through.
+     * its far side and core in its own shade; a thin one is lit through. {@code lump}: the clumps' share of that depth, {@code rise}
+     * the lump's toward the light over the matter shown ({@link #sunLump}): the lumps' own relief.
      */
-    public static double sunShare(double y, double tau, double sp, double sv, double f, double s) {
+    public static double sunShare(double y, double tau, double sp, double sv, double f, double s, double lump, double rise) {
         double ty = Math.max(tau * Math.exp(-0.5 * y * y), 0.001);
         double x = Math.log(2 / (1 + Math.exp(-ty))) / ty, z = Math.log(x / (1 - x)) / 1.702;
         double q = y * sp + z * sv, b2 = Math.max(y * y + z * z - q * q, 0);
-        double depth = SUN_DEPTH * tau * Math.exp(-0.5 * b2) / (1 + Math.exp(1.702 * q)) / Math.max(f, 0.2);
+        // presentation: next to the matter shown, the lump the light crosses holds (rise) more or less than the matter shown, a part
+        // RELIEF of the local column's depth: a lump's far flank lies in its shade, its sunward flank is lit
+        double depth = Math.max(0, SUN_DEPTH * (tau * Math.exp(-0.5 * b2) / (1 + Math.exp(1.702 * q)) / Math.max(f, 0.2) * lump + RELIEF * ty * rise));
         double r = (1 - s) / (1 + s), k = 2 * s * (1 - SUN_G) / (1 - s * s * SUN_G), e = Math.exp(-k * depth);
         // conservative scattering (s → 0): R∞ → 1, T → 1/(1 + (1 − g')·τ)
         if (s < 1e-3) return 1 / (1 + (1 - SUN_G) * depth);

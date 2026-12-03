@@ -122,6 +122,7 @@ class RibbonNoiseTest {
         assertEquals(RibbonNoise.LEVELS, constant(fsh, "RIBBON_LEVELS"));
         assertEquals(RibbonNoise.SUN_DEPTH, constant(fsh, "RIBBON_SUN_DEPTH"));
         assertEquals(RibbonNoise.SUN_G, constant(fsh, "RIBBON_SUN_G"), 1e-6);
+        assertEquals(RibbonNoise.RELIEF, constant(fsh, "RIBBON_RELIEF"));
         assertEquals(RibbonNoise.BOIL, constant(fsh, "RIBBON_BOIL"));
         assertEquals(RibbonNoise.ACROSS, constant(fsh, "RIBBON_ACROSS"), 1e-6);
         assertEquals(RibbonNoise.WOBBLE, constant(fsh, "RIBBON_WOBBLE"));

@@ -417,7 +417,7 @@ public final class FarFlightView {
         Vec3 fwd = f.track.forward(t);
         // flow at current thrust share (ramp-up, decay to separation)
         Motor motor = stage.flow();
-        if (motor == null || !LaunchCloud.impinges(motor, NOZZLE[1] - ground, -fwd.y)) return;
+        if (motor == null || !(LaunchCloud.groundShare(motor, NOZZLE[1] - ground, -fwd.y) > 0)) return;
         if (f.cloud == null || f.cloud.ended()) {
             // top block under nozzle: soil gives looseness and colour; non-soil (concrete, smooth stone, mod blocks) — no dust
             BlockPos at = BlockPos.containing(NOZZLE[0], ground - 0.5, NOZZLE[2]);
@@ -479,6 +479,7 @@ public final class FarFlightView {
             // jet strikes ground: point matter belongs to launch cloud, ribbon only carries nozzle jet column
             int at = TrailPoints.index(f.chain[k]);
             points.cloud[at] = f.impinging ? f.cloud : null;
+            points.ground[at] = f.impinging ? (float) f.cloud.share() : 0;
             points.column[at] = f.impinging && f.cloudMotor != null ? (float) LaunchCloud.column(f.cloudMotor, 0, inv) : 0;
             points.path[TrailPoints.index(f.chain[k])] = f.path;
             ClientLevel lv = level;
@@ -734,7 +735,7 @@ public final class FarFlightView {
             LaunchCloud cloud = trail.cloud[i];
             if (cloud != null && owner != null && owner.cloud == cloud && owner.impinging && owner.cloudMotor != null)
                 trail.column[i] = (float) LaunchCloud.column(owner.cloudMotor, owner.framePath - trail.path[i], trail.inverse[i]);
-            double mass = cloud == null ? 1 : trail.column[i];
+            double mass = cloud == null ? 1 : LaunchCloud.pointMatter(trail.ground[i], trail.column[i]);
             TrailModel.look(style, age / 20, trail.inverse[i], trail.ice[i] / 20, trail.wind[i], trail.excess[i], trail.rise[i],
                     trail.brunt[i], trail.stability[i], mass * smoke, LOOK);
             double drift = trail.wind[i] * Math.max(0, age - LAG) / 20;
@@ -1068,14 +1069,13 @@ public final class FarFlightView {
     }
 
     /**
-     * Node a between the waiting piece p–a and the new piece a–b: a mitre where the strips allow it (each piece's inner side keeps
-     * at least half its length: the quad's half-width × tan of half the turn ≤ {@link #FOLD} of the shorter piece), else each
-     * piece ends there as a tube does (a turn sharper than the strip is wide folds it).
+     * Node a between the waiting piece p–a and the new piece a–b: a mitre ({@link #mitre}), but at a hairpin each piece ends there
+     * as a tube does.
      */
     private static void join(SmokePuffs.Out out, int p, int a, int b) {
         FarSprites.End e0 = END[p], e1 = END[a], e2 = END[b];
         PEND[a] = -1;
-        if (mitre(e0, e1, e2)) {
+        if (mitre(e0, e1, e2, seen.far())) {
             draw(out, p, a);
             return;
         }
@@ -1100,26 +1100,55 @@ public final class FarFlightView {
     }
 
     /**
-     * Mitres node e1 between pieces e0–e1 and e1–e2 ({@link FarSprites.End#miterX}) unless the turn folds a strip ({@link #join});
-     * whether it did.
+     * Mitres node e1 between pieces e0–e1 and e1–e2 ({@link FarSprites.End#miterX}): both take the bisector of their across vectors
+     * and the trail's mean direction for their shading; the side inside a sharp turn is shortened so neither piece's inner side
+     * folds (each keeps at least {@link #FOLD} of its length), as a bent tube's inner side crowds. With each piece ending as a
+     * tube where the strip would fold, the two ends crossed at a booster's climb turning to cruise, two layers shaded apart: thin
+     * straight lines across the trail's far end (frames round 8, SAM 5–30 s). False — a hairpin ({@link #HAIRPIN}).
      */
     static boolean mitre(FarSprites.End e0, FarSprites.End e1, FarSprites.End e2) {
+        return mitre(e0, e1, e2, 1e9);
+    }
+
+    /** {@link #mitre} seen with the move far. */
+    static boolean mitre(FarSprites.End e0, FarSprites.End e1, FarSprites.End e2, double far) {
         double[] n1 = N1, n2 = N2;
         double l1 = across(e0, e1, n1), l2 = across(e1, e2, n2), c = n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2];
-        if (!(c > 0 && l1 > 1e-6 && l2 > 1e-6)) return false;
+        if (!(c > HAIRPIN && l1 > 1e-6 && l2 > 1e-6)) return false;
         double mx = n1[0] + n2[0], my = n1[1] + n2[1], mz = n1[2] + n2[2], m = Math.sqrt(mx * mx + my * my + mz * mz);
-        double half = (mx * n1[0] + my * n1[1] + mz * n1[2]) / m, tan = Math.sqrt(Math.max(0, 1 - half * half)) / half;
-        if (e1.half() * tan > FOLD * Math.min(l1, l2)) return false;
-        e1.miterX = (float) (mx / m / half);
-        e1.miterY = (float) (my / m / half);
-        e1.miterZ = (float) (mz / m / half);
+        mx /= m;
+        my /= m;
+        mz /= m;
+        double half = mx * n1[0] + my * n1[1] + mz * n1[2], sin = Math.sqrt(Math.max(0, 1 - half * half));
+        // as wide across each piece as elsewhere, the outer corner bevelled past a right angle
+        double scale = Math.min(1 / half, MITER_MAX);
+        e1.miterX = (float) (mx * scale);
+        e1.miterY = (float) (my * scale);
+        e1.miterZ = (float) (mz * scale);
+        // the side inside the turn (the trail turns toward it) keeps what leaves each piece's inner side at least half its length
+        double t1x = (e1.x - e0.x) / l1, t1y = (e1.y - e0.y) / l1, t1z = (e1.z - e0.z) / l1;
+        double t2x = (e2.x - e1.x) / l2, t2y = (e2.y - e1.y) / l2, t2z = (e2.z - e1.z) / l2;
+        double toward = (t2x - t1x) * mx + (t2y - t1y) * my + (t2z - t1z) * mz, reach = e1.half() * scale;
+        double keep = sin > 1e-9 && reach > 0 ? Math.min(1, FOLD * Math.min(l1, l2) / (sin * reach)) : 1;
+        e1.miterIn = keep < 1 ? (float) (toward >= 0 ? keep : -keep) : 0;
+        double tx = t1x + t2x, ty = t1y + t2y, tz = t1z + t2z, tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
+        if (tl > 1e-9) {
+            e1.tanX = (float) (tx / tl);
+            e1.tanY = (float) (ty / tl);
+            e1.tanZ = (float) (tz / tl);
+        }
         return true;
     }
+
+    /** Least cosine between two pieces' across vectors that a mitre joins; a sharper turn (a hairpin) ends both as tubes do. */
+    static final double HAIRPIN = -0.5;
+    /** Most a mitred node widens its edge, ×: past a right angle the outer corner is bevelled. */
+    static final double MITER_MAX = Math.sqrt(2);
 
     /** {@link #mitre}'s scratch (the render thread). */
     private static final double[] N1 = new double[3], N2 = new double[3];
 
-    /** A mitre keeps each piece's inner side at least this share of its length ({@link #join}). */
+    /** A mitre keeps each piece's inner side at least this share of its length ({@link #mitre}). */
     static final double FOLD = 0.5;
 
     /** The piece a–b's own across vector (its direction × the ray to its middle, unit) into n; its length, m (0 — none). */

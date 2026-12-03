@@ -152,9 +152,11 @@ class SmokeFillTest {
                 // [12] the strip's mean opacity, [13], [14] the ends' (linear between along the strip): the Gaussian across of the
                 // shader's ribbon, noise-free, averaged over the quad's width, as a uniform strip of the same matter across
                 double oa = Math.min(1, q.keepA) * across(q.tauA), ob = Math.min(1, q.keepB) * across(q.tauB);
-                polygons.add(new double[]{q.x0 - q.px * q.ha, q.y0 - q.py * q.ha, q.z0 - q.pz * q.ha, q.x0 + q.px * q.ha, q.y0 + q.py * q.ha,
-                        q.z0 + q.pz * q.ha, q.x1 + q.nx * q.hb, q.y1 + q.ny * q.hb, q.z1 + q.nz * q.hb, q.x1 - q.nx * q.hb, q.y1 - q.ny * q.hb,
-                        q.z1 - q.nz * q.hb, 0.5 * (oa + ob), oa, ob, q.tauA, q.tauB, Math.min(1, q.keepA), Math.min(1, q.keepB)});
+                // the corners as laid: a side inside a mitred turn keeps its share of the half-width
+                float am = q.ha * q.uaM, ap = q.ha * q.uaP, bp = q.hb * q.ubP, bm = q.hb * q.ubM;
+                polygons.add(new double[]{q.x0 - q.px * am, q.y0 - q.py * am, q.z0 - q.pz * am, q.x0 + q.px * ap, q.y0 + q.py * ap,
+                        q.z0 + q.pz * ap, q.x1 + q.nx * bp, q.y1 + q.ny * bp, q.z1 + q.nz * bp, q.x1 - q.nx * bm, q.y1 - q.ny * bm,
+                        q.z1 - q.nz * bm, 0.5 * (oa + ob), oa, ob, q.tauA, q.tauB, Math.min(1, q.keepA), Math.min(1, q.keepB)});
                 joint[0] = q.nx;
                 joint[1] = q.ny;
                 joint[2] = q.nz;

@@ -23,7 +23,7 @@ class RibbonFixtureTest {
 
     static String samples() {
         Random r = new Random(20261203);
-        StringBuilder b = new StringBuilder("# look.x look.y look.z look.w emit coarseByte u along pxAlong pxAcross alpha\n");
+        StringBuilder b = new StringBuilder("# look.x look.y look.z look.w emit coarseByte u along pxAlong pxAcross alpha sunAcross sunAlong lump rise\n");
         for (int i = 0; i < 512; i++) {
             int sparse = r.nextInt(256), ticks = r.nextInt(24000), seed = r.nextInt(256), code = 1 + r.nextInt(255);
             int coarse = i % 4 == 0 ? 0 : i % 4 == 1 ? 127 : r.nextInt(128);
@@ -33,8 +33,10 @@ class RibbonFixtureTest {
             double tau = RibbonNoise.tau(code);
             double alpha = 1 - Math.exp(-RibbonNoise.depth(u, RibbonNoise.edge(tau), tau, along, coarse / 127.0, sparse / 255.0,
                     ticks / 20.0, seed, pxAlong, pxAcross));
-            b.append(String.format(Locale.ROOT, "%d %d %d %d %d %d %.6f %.4f %.6f %.6f %.6f%n", sparse, ticks & 255, ticks >> 8, seed, code, coarse, u,
-                    along, pxAlong, pxAcross, alpha));
+            double sa = round(r.nextDouble() * 2 - 1, 1e3), sl = round((r.nextDouble() * 2 - 1) * Math.sqrt(1 - sa * sa), 1e3);
+            double[] lump = RibbonNoise.sunLump(u * RibbonNoise.edge(tau), along, coarse / 127.0, sparse / 255.0, ticks / 20.0, seed, sa, sl, pxAlong, pxAcross);
+            b.append(String.format(Locale.ROOT, "%d %d %d %d %d %d %.6f %.4f %.6f %.6f %.6f %.3f %.3f %.6f %.6f%n", sparse, ticks & 255, ticks >> 8, seed, code, coarse, u,
+                    along, pxAlong, pxAcross, alpha, sa, sl, lump[0], lump[1]));
         }
         return b.toString();
     }

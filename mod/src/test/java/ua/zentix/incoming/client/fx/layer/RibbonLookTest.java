@@ -25,7 +25,7 @@ class RibbonLookTest {
 
     /** The light on the matter shown, against a white wall's, at the clear day's direct share 0.8 ({@code FxLayer.DAY_DIRECT}). */
     private static double light(double y, double tau, double sp, double sv, double s) {
-        return 0.2 + 0.8 * RibbonNoise.sunShare(y, tau, sp, sv, 1, s);
+        return 0.2 + 0.8 * RibbonNoise.sunShare(y, tau, sp, sv, 1, s, 1, 0);
     }
 
     @Test
@@ -56,9 +56,53 @@ class RibbonLookTest {
         for (int i = 0; i < 400; i++) {
             double y = r.nextDouble() * 8 - 4, tau = Math.exp(r.nextDouble() * 10 - 6), a = r.nextDouble() * 2 * Math.PI, f = 0.05 + 0.95 * r.nextDouble();
             double sp = Math.cos(a), sv = Math.sin(a), s = i % 7 == 0 ? 0 : r.nextDouble();
-            double got = sun.call(Map.of("y", y, "tau", tau, "sp", sp, "sv", sv, "f", f, "s", s));
-            assertEquals(RibbonNoise.sunShare(y, tau, sp, sv, f, s), got, 1e-6, "y " + y + " tau " + tau + " s " + s);
+            double lump = 0.2 + 1.6 * r.nextDouble(), rise = r.nextDouble() * 2 - 1;
+            double got = sun.call(Map.of("y", y, "tau", tau, "sp", sp, "sv", sv, "f", f, "s", s, "lump", lump, "rise", rise));
+            assertEquals(RibbonNoise.sunShare(y, tau, sp, sv, f, s, lump, rise), got, 1e-6, "y " + y + " tau " + tau + " s " + s);
         }
+    }
+
+    /**
+     * A thick trail's lumps are lit on their sunward flanks and shaded on their far sides (look round 2: the base's billowed relief
+     * against a smooth soft tube): along the core of a dense SAM-like trail 40 m wide (τ₀ 6), sun across it, the light the matter
+     * gets varies by lump, by at least an eighth of its mean (a smooth tube: 0), and the relief is the lumps' own size, not streaks.
+     */
+    @Test
+    void lumpsAreLitOnTheirSunwardFlanks() {
+        double w = 40, sigma = w / (2 * Math.sqrt(2 * Math.log(2))), scale = RibbonNoise.scale(w), tau = 6, y = 0;
+        double sum = 0, sq = 0, alongChange = 0, acrossChange = 0;
+        int n = 4000;
+        Random r = new Random(9);
+        for (int i = 0; i < n; i++) {
+            double along = r.nextDouble() * 5000, t = r.nextDouble() * 300, lag = 0.25 * w;
+            int seed = r.nextInt(256);
+            double l = lit(y, along, scale, t, seed, tau), la = relief(y, along + lag, scale, t, seed, tau), lc = relief(y + lag / sigma, along, scale, t, seed, tau);
+            sum += l;
+            sq += l * l;
+            l = relief(y, along, scale, t, seed, tau);
+            alongChange += (l - la) * (l - la);
+            acrossChange += (l - lc) * (l - lc);
+        }
+        double mean = sum / n, sd = Math.sqrt(sq / n - mean * mean);
+        assertTrue(sd > 0.125 * mean, "the lumps' relief: light " + mean + " ± " + sd);
+        // light across isotropic lumps: a directional derivative of isotropic noise changes ∫kx⁴/∫kx²ky² = 3 times faster across
+        // than along at small lags; lumps three times longer than wide would give ~27
+        double ratio = acrossChange / alongChange;
+        assertTrue(ratio > 1.5 && ratio < 4.5, "lit relief of round lumps, not streaks: across/along " + ratio);
+    }
+
+    /** The light on the matter shown at y σ, sun across the strip in its plane, with the lumps' relief ({@link RibbonNoise#sunLump}). */
+    private static double lit(double y, double along, double scale, double t, int seed, double tau) {
+        double[] lump = RibbonNoise.sunLump(y, along, scale, 0, t, seed, 1, 0, 0, 0);
+        return 0.2 + 0.8 * RibbonNoise.sunShare(y, tau, 1, 0, 1, WHITE, lump[0], lump[1]);
+    }
+
+    /**
+     * The relief's own variation (the light minus the smooth tube's at the place) changes alike a quarter of the trail's width
+     * along and across: lumps, not streaks.
+     */
+    private static double relief(double y, double along, double scale, double t, int seed, double tau) {
+        return lit(y, along, scale, t, seed, tau) - (0.2 + 0.8 * RibbonNoise.sunShare(y, tau, 1, 0, 1, WHITE, 1, 0));
     }
 
     /** Mean square difference of the clump factor between places {@code lag} m apart, along or across, on a trail w m wide. */

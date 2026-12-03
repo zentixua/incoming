@@ -80,9 +80,9 @@ out float sixBlur;
 out vec3 ribbonLook;
 out float ribbonTau;
 out float ribbonEdge;
-// the direct light's part across the ribbon's tube in its own axes (FarSprites.sunWord in UV2): x along the strip's across
-// vector (u = +1), y toward the eye's far side
-out vec2 ribbonSunAcross;
+// the direct light's direction in the ribbon's own axes (FarSprites.sunWord in UV2): x along the strip's across vector (u = +1),
+// y toward the eye's far side, z along the trail
+out vec3 ribbonSunAcross;
 const float RIBBON_MODE = 40.0 / 127.0;
 const float RIBBON_TAU_MIN = 0.002, RIBBON_TAU_STEP = 0.045327, RIBBON_EDGE_TAU = 0.004, RIBBON_EDGE_MIN = 3.0, RIBBON_EDGE_MAX = 5.0;
 out vec3 sixBall;
@@ -262,13 +262,13 @@ void main() {
     ribbonLook = vec3(0.0);
     ribbonTau = 0.0;
     ribbonEdge = 1.0;
-    ribbonSunAcross = vec2(0.0);
+    ribbonSunAcross = vec3(0.0);
     if (ribbon) {
         ribbonLook = vec3(Look.x / 255.0, (Look.y + 256.0 * Look.z) / 20.0, Look.w);
         if (Emit > 0.5) ribbonTau = RIBBON_TAU_MIN * exp((Emit - 1.0) * RIBBON_TAU_STEP);
         ribbonEdge = clamp(sqrt(2.0 * log(max(ribbonTau, RIBBON_EDGE_TAU) / RIBBON_EDGE_TAU)), RIBBON_EDGE_MIN, RIBBON_EDGE_MAX);
     }
-    if (ribbon) ribbonSunAcross = vec2(float(UV2.y) / 32767.0, float(UV2.x >> 8) / 127.0);
+    if (ribbon) ribbonSunAcross = vec3(float(((UV2.y & 255) ^ 128) - 128) / 127.0, float(UV2.x >> 8) / 127.0, float(UV2.y >> 8) / 127.0);
     veilNearDepth = 0.0;
     veilAheadDepth = 0.0;
     veilNearWidth = 0.0;
