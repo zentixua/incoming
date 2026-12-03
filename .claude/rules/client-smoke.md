@@ -114,7 +114,8 @@ paths:
   only where the walk stopped early (`GRID_FOUND` reached, `GRID_CARVE` bounds or `GRID_ENVELOPED` crossings with envelope
   checked) after a crossing with envelope, else it is blur past their silhouettes and goes (a ray beside a raid's smoke crosses
   dozens of bounds; with a cap and no such rule the blur stayed). Cost splits on the scene bench: `INCOMING_DIAG_NEAR` (near
-  count, 0 all in the grid) and `INCOMING_DIAG_RAYS` (65536: no carve) are read from the client's environment.
+  count, 0 all in the grid), `INCOMING_DIAG_RAYS` (65536: no carve) and `INCOMING_DIAG_RUNG` (−2: a client scenario follows the
+  GPU budget as in play instead of pinning the setting) are read from the client's environment.
   GLSL: `smooth` is a reserved word (a variable named so failed the program in game, not in AMD's compiler check). Carving only the front-most volume left merged raid clouds with box-straight edges, holes and arcs (45 s frames).
   Records of each cell's strongest volumes (per cell, then per column) failed by frames: a cell's samples miss thin envelopes most
   frames, so records were sparse and left halos and cell-sized holes. The volumes' ray reads the grid's sums in depth order
