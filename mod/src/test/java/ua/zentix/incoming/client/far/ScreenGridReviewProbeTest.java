@@ -19,17 +19,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Review probes of the screen grid (fxgrid). Each test fails on the reviewed head and states the defect it shows.
+ * The screen grid's review (fxgrid): each test reproduced a defect on the reviewed head and guards its fix.
  */
 class ScreenGridReviewProbeTest {
     static final int BASE = MushroomField.HERO_ROW * MushroomField.WIDTH * 4;
 
     /**
-     * The composite splits the volumes' matter at a see-through surface (pane, water) by the length of their boxes in front of it,
-     * read from the ray's tile lists ({@code hero_list.glsl heroBoxesTo}). With the grid on, the volumes' ray output also holds
-     * every grid volume (heroGridTo), but the ray's tile lists hold only the near few: a tile where only grid volumes lie gives
-     * heroBoxesTo no box (b.z = 0, gBoxesSee = 0), so all of that matter is laid behind the surface, e.g. a raid's clouds in
-     * front of a lake drawn under its water; where a near volume is listed, the grid's matter takes that volume's share.
+     * The composite splits the volumes' matter at a see-through surface (pane, water) by the length of their boxes in front of it
+     * ({@code hero_list.glsl heroBoxesTo}). The volumes' ray output holds every grid volume too (heroGridTo), so the split reads the
+     * ray's tile lists and the grid's clusters of the pixel's tile: every volume the ray draws is seen by it (with the ray's lists
+     * alone, 83 % of a raid's volume-tile pairs were not, and grid clouds in front of a pane were laid behind it).
      */
     @Test
     void theSurfaceSplitSeesEveryVolumeTheRayDraws() {
@@ -51,6 +50,14 @@ class ScreenGridReviewProbeTest {
         HeroTilesAccess.reset();
         HeroTilesAccess.bin(table, n, view, 10, true, false);
         Set<Integer>[] ray = lists(table, tiles);
+        // the grid's clusters of each tile's grid tile (two by two of the ray's), any bin
+        for (int t = 0; t < tiles; t++) {
+            int gx = (t % HeroTiles.TILES_X) / 2, gy = (t / HeroTiles.TILES_X) / 2;
+            for (int bin = 0; bin < HeroTiles.BINS; bin++) {
+                int c = (bin * HeroTiles.GRID_TY + gy) * HeroTiles.GRID_TX + gx;
+                for (int i = 0; i < HeroTilesAccess.gridCount(table, c); i++) ray[t].add((int) HeroTilesAccess.gridEntry(table, c, i));
+            }
+        }
         int blind = 0, partial = 0, missing = 0, drawn = 0, covered = 0;
         for (int t = 0; t < tiles; t++) {
             int unseen = 0;
@@ -82,14 +89,14 @@ class ScreenGridReviewProbeTest {
 
     /**
      * Mirror of {@code hero.glsl heroCarve} + {@code heroGridTo} on one grid stretch (no near crossing on the ray), with the cells
-     * holding each volume's matter exactly (no blur, no history): a volume counts as found only past GRID_VISIBLE (its noise-free
-     * envelope, three samples summed, and its billowed mean); when the walk saw every grid volume on the ray (gCarveAll) the rest of
-     * the stretch is set to 0. Many thin volumes (an old raid's spread haze, each under GRID_VISIBLE on the ray) are all dropped.
+     * holding each volume's matter exactly (no blur, no history): a volume is found past GRID_VISIBLE, one with envelope under it
+     * is kept as the cells hold it, and the rest of the stretch is dropped only where nothing was kept. Many thin volumes (an old
+     * raid's spread haze, each under GRID_VISIBLE on the ray) must keep their matter (they were all dropped).
      */
     @Test
     void theCarveKeepsThinVolumesMatter() throws IOException {
         String list = Files.readString(Path.of("src/main/resources/assets/incoming/shaders/include/hero_list.glsl"));
-        double visible = constant(list, "GRID_VISIBLE"), opaqueSeen = constant(list, "GRID_OPAQUE_SEEN");
+        double visible = constant(list, "GRID_VISIBLE"), opaqueSeen = constant(list, "GRID_OPAQUE_SEEN"), trace = constant(list, "GRID_TRACE");
         int foundMost = (int) constant(list, "GRID_FOUND");
         double[][] cases = {
                 {0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025},
@@ -102,7 +109,7 @@ class ScreenGridReviewProbeTest {
             double seen = Math.exp(-tau);
             double drawn = seen;
             if (seen <= 0.999 && seen >= opaqueSeen) {
-                int found = 0;
+                int found = 0, kept = 0, enveloped = 0;
                 boolean stopped = false;
                 double own = 0, blur = 0;
                 for (double v : taus) {
@@ -111,12 +118,18 @@ class ScreenGridReviewProbeTest {
                         break;
                     }
                     // heroCarve: env is three envelope samples summed (x span), h their billowed mean (x span); uniform density
-                    if (3 * v <= visible || v <= visible) continue;
+                    if (3 * v <= trace) continue;
+                    if (3 * v <= visible || v <= visible) {
+                        kept++;
+                        continue;
+                    }
+                    enveloped++;
                     own += v;
                     blur += v;
                     found++;
                 }
-                double rest = stopped ? Math.max(tau - blur, 0) : 0;
+                boolean all = enveloped == 0 && kept == 0 || !stopped && kept == 0;
+                double rest = all ? 0 : Math.max(tau - blur, 0);
                 drawn = Math.exp(-(rest + own));
             }
             System.out.printf(Locale.ROOT, "%d volumes, optical depth %.3f: transmittance %.3f, carved %.3f%n", taus.length, tau, seen, drawn);
@@ -126,17 +139,19 @@ class ScreenGridReviewProbeTest {
     }
 
     /**
-     * Mirror of the ray/grid crossfade: the ray draws a crossfading volume at its weight w as an opacity share
-     * ({@code heroMarch}: 1 − w·(1 − T)), the grid at 1 − w of its density ({@code heroGridCell}). Their product is not the
-     * volume's transmittance: across the band a cloud thins (τ 1: 0.415 for 0.368; τ 3: 0.117 for 0.050 at w 0.5).
+     * Mirror of the ray/grid crossfade: the ray draws a crossfading volume at its weight w of its depth ({@code heroMarch}: T^w),
+     * the grid at 1 − w of its density ({@code heroGridCell}): their product is the volume's whole transmittance (an opacity share
+     * in the ray thinned a cloud across the band: τ 3 at w 0.5 let 0.117 through for 0.050).
      */
     @Test
-    void theCrossfadeKeepsAVolumeWhole() {
+    void theCrossfadeKeepsAVolumeWhole() throws IOException {
+        String hero = Files.readString(Path.of("src/main/resources/assets/incoming/shaders/include/hero.glsl"));
+        assertTrue(hero.contains("trn = pow(max(tr, 1e-6), near)"), "heroMarch scales the volume's depth by its ray weight");
         StringBuilder bad = new StringBuilder();
         for (double tau : new double[]{0.3, 1, 3}) {
             double t = Math.exp(-tau);
             for (double w = 0; w <= 1.0001; w += 0.25) {
-                double both = (1 - w * (1 - t)) * Math.exp(-(1 - w) * tau);
+                double both = Math.pow(t, w) * Math.exp(-(1 - w) * tau);
                 if (Math.abs(both - t) > 0.02) bad.append(String.format(Locale.ROOT, " [tau %.1f w %.2f: %.3f for %.3f]", tau, w, both, t));
             }
         }

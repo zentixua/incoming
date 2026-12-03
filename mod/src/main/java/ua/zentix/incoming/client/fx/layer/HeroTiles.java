@@ -239,8 +239,9 @@ public final class HeroTiles {
     }
 
     /**
-     * A grid list entry: volume number + 1 (at most {@code MushroomField.HERO_ROWS} × 16 = 512) and the first and last slice its
-     * boxes reach in the cluster's tile, exact in a float (hero.glsl heroGridEntry): number + 1024 · first + 65536 · last.
+     * A grid list entry: volume number + 1 (at most {@code MushroomField.HERO_ROWS} × 16 = 512) and the first and last slice of
+     * the depth its boxes over the cluster span (each box's whole depth), exact in a float (hero.glsl heroGridEntry): number +
+     * 1024 · first + 65536 · last.
      */
     static float packed(int id, int first, int last) {
         return id + 1024f * first + 65536f * last;
@@ -407,7 +408,7 @@ public final class HeroTiles {
 
     /**
      * Size on screen of an eye-relative box: its half-diagonal over its distance from the eye (the nearest point, 0 inside) plus a
-     * twentieth of the half-diagonal and a hundredth of the centre's distance, a third behind the eye. Over the centre's distance
+     * twentieth of the half-diagonal and a hundredth of the centre's distance, × 0.3 behind the eye. Over the centre's distance
      * less half the size (as {@code FarBlasts.heroSlots} scores a cloud) every box around the eye scored the same 2: a raid seen
      * from 100 m up sits inside dozens of tall clouds' boxes, and the ray took all of them.
      */

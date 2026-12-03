@@ -1134,15 +1134,14 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
 
 #ifdef PALL_HERO_GRID
 
-// One cell of the screen grid (fx_hero_froxel): every grid volume of its cluster (its screen tile and the depth bin of slice k) on
-// the cell's ray between t0 and t1, at the weight the per-pixel ray leaves it (texel 11.w): extinction and light per unit length
+// One cell of the screen grid (fx_hero_froxel): the grid volumes of its cluster (its screen tile and the depth bin of slice k) on
+// the cell's ray between t0 and t1, at the weight the per-pixel ray leaves them (texel 11.w): extinction and light per unit length
 // along the ray (rgb: light per path unit × extinction, as heroStep; a: extinction), the cell's mean. Each volume within its parts'
 // span inside the cell (heroChord): a matter row its Gaussian law over the span exactly, lit at its deepest place; a cloud or a
-// plume one sample at the cell's jitter over the span, times the span (thin plumes in deep slices: the span, not the slice, is
-// sampled, so a slice 130 m deep at 1 km holds a 10 m plume whole every frame, no hit or miss; Hillaire 2015 integrates each
-// froxel's depth analytically for the same reason). Billows finer than the cell average out over frames (the cone: the cell's
-// width), the light from the volumes' cache (heroLit) without billow self-shadow
-
+// plume its noise-free envelope at GRID_ENVELOPE jittered places over the span (its depth here) and the billows at the densest of
+// them (thin plumes in deep slices: the span, not the slice, is sampled, so a slice 130 m deep at 1 km holds a 10 m plume whole
+// every frame, no hit or miss; Hillaire 2015 integrates each froxel's depth analytically for the same reason). Billows finer than
+// the cell average out over frames (the cone: the cell's width), the light from the volumes' cache (heroLit)
 vec4 heroGridCell(vec3 dir, float t0, float t1, float jitter, vec2 ndc, int k) {
     ivec2 tile = clamp(ivec2(floor((ndc * 0.5 + 0.5) * vec2(GRID_TX, GRID_TY))), ivec2(0), ivec2(GRID_TX - 1, GRID_TY - 1));
     int c = ((k / (PALL_FROXEL_SLICES / GRID_BINS)) * GRID_TY + tile.y) * GRID_TX + tile.x;
@@ -1189,7 +1188,7 @@ vec4 heroGridCell(vec3 dir, float t0, float t1, float jitter, vec2 ndc, int k) {
             tau = gChTau;
             gCrowd = false;
         } else {
-            // the noise-free envelope at three places over the span (thirds, jittered): its depth here, and the billowed sample at
+            // the noise-free envelope at GRID_ENVELOPE places over the span (jittered): its depth here, and the billowed sample at
             // the densest of them times the envelope's depth over its envelope there (a control variate: the span's bounds are
             // padded by the billows' reach and the parts' shapes, so one billowed sample over the span was empty most frames)
             float len = gChOut - gChIn, best = 0.0, at = 0.5 * (gChIn + gChOut), env = 0.0;
