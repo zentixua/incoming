@@ -95,11 +95,14 @@ paths:
   ray its billows; the grid suits what is a few dozen cells across or less. Grid cells light a cloud's billows (their own
   shadow) when it is `HERO_FINE_PX` pixels across. Scene bench (floor rung, 2560 × 1600, near count 10): the ray's near volumes
   cost 4–8 ms, the grid's cells 2–4, its carve 1–4, the light cache 0.2–1.4 from 16 to 300 strikes.
-  The grid's lists are one per screen tile (`HeroTiles`, `MushroomField.GRID_ROW`), each entry the volume and the slices its
-  boxes reach there packed in one float (`HeroTiles.packed`): a cell skips a volume outside its slice without reading it (depth
-  bins of 16 slices asked 160 000 entries at a 150-strike raid seen from 100 m up and dropped a pool's worth at 300; per-entry
-  slices ask 52 000 / 106 000, `ScreenGridSplitTest`). A cell takes each volume within its parts' span inside the cell (`heroChord`):
-  a matter row its Gaussian law over the span exactly; a cloud or plume its noise-free envelope at `GRID_ENVELOPE` 6 jittered places
+  The grid's lists are clusters, as clustered lighting's (`HeroTiles.gridLists`, `MushroomField.GRID_ROW`): 16 × 9 screen tiles ×
+  `BINS` 16 depth bins of the grid's slices, each entry the volume and the slices its boxes reach there packed in one float
+  (`HeroTiles.packed`); a cell skips an entry outside its slice unread. A cell walks its cluster's first `GRID_WALK` 24 entries
+  whole and samples `GRID_MOST` 4 of the rest evenly at its jitter, each weighed by the rest's length over 4 (unbiased; the cells'
+  blend averages it): one list a tile walked whole cost a 300-strike raid 8-18 ms of cells (every cell read hundreds of plume
+  entries), a hard cap on volumes a cell (8) dropped the fire-plume canopy overhead (bench frames, edge and inside cameras). A
+  raid of 300 strikes asks ~270 000 entries (`ScreenGridSplitTest`, binning 0.6-1.8 ms of CPU). A cell takes each volume within its parts' span inside the cell (`heroChord`):
+  a matter row its Gaussian law over the span exactly; a cloud or plume its noise-free envelope at `GRID_ENVELOPE` jittered places
   (the depth) and the billows at the densest (a control variate: the parts' bounds are padded by the billows' reach and an old
   cloud's rolled-up cap and thin stem fill a fifth of them, so one billowed sample over the span was empty most frames), lit from
   the light cache (a cloud `HERO_FINE_PX` pixels across with its billows' own shadow). The cells' envelope reaches the billows'
@@ -108,8 +111,11 @@ paths:
   for the first `GRID_FOUND` 3 volumes with visible matter on its own ray (three billowed samples over the span, depth over
   `GRID_VISIBLE`) and gives each, in the grid's stretch holding its span's middle, its own depth there in place of the cells'
   blur of it (its envelope at the span's middle and four places a half cell aside); what the cells hold past the found ones stays
-  only where the walk stopped early (`GRID_FOUND` reached or `GRID_CARVE` bounds checked), else it is blur past their silhouettes
-  and goes. Carving only the front-most volume left merged raid clouds with box-straight edges, holes and arcs (45 s frames).
+  only where the walk stopped early (`GRID_FOUND` reached, `GRID_CARVE` bounds or `GRID_ENVELOPED` crossings with envelope
+  checked) after a crossing with envelope, else it is blur past their silhouettes and goes (a ray beside a raid's smoke crosses
+  dozens of bounds; with a cap and no such rule the blur stayed). Cost splits on the scene bench: `INCOMING_DIAG_NEAR` (near
+  count, 0 all in the grid) and `INCOMING_DIAG_RAYS` (65536: no carve) are read from the client's environment.
+  GLSL: `smooth` is a reserved word (a variable named so failed the program in game, not in AMD's compiler check). Carving only the front-most volume left merged raid clouds with box-straight edges, holes and arcs (45 s frames).
   Records of each cell's strongest volumes (per cell, then per column) failed by frames: a cell's samples miss thin envelopes most
   frames, so records were sparse and left halos and cell-sized holes. The volumes' ray reads the grid's sums in depth order
   (`heroGridTo`): before each crossing the grid between the last point and the crossing's entry, after the last to the world, as
