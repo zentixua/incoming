@@ -447,7 +447,12 @@ public final class Warheads {
      * @return shattered glass count
      */
     public static int shatterGlass(ServerLevel level, Vec3 center, double tntKg) {
-        return Shatter.now(level, center, Shatter.Wave.of(center, tntKg));
+        return shatterGlass(level, center, tntKg, null);
+    }
+
+    /** {@link #shatterGlass}, collecting the glass sound sources sent into {@code sent} (tests). */
+    public static int shatterGlass(ServerLevel level, Vec3 center, double tntKg, @Nullable List<S2C.Clatter> sent) {
+        return Shatter.now(level, center, Shatter.Wave.of(center, tntKg), sent);
     }
 
     /** Glass-shattering reach of {@code tntKg} kg TNT wave, blocks. */
@@ -653,7 +658,7 @@ public final class Warheads {
                 // the ground under the point before the crater: a late joiner's client builds the cloud over it, not over the crater
                 StrikeClouds.send(level, pos, reach,
                         new S2C.Blast(kind, pos, mat.ordinal(), (float) pos.y, seed, Optional.ofNullable(direct).map(Entity::getUUID), weapon.id(), axis,
-                                true, support, show), StrikeClouds.surface(level, pos));
+                                true, support, show, StrikeClouds.around(level, pos)), StrikeClouds.surface(level, pos));
                 // Warhead bursts at impact face: breaches slab over void (SlabBreach); craft
                 // hull is not world obstacle.
                 main = spec.charge() > 0 ? List.of(charge(level, area, pos, spec.charge(),
@@ -784,7 +789,7 @@ public final class Warheads {
                 area.show(level.getGameTime() + show);
                 StrikeClouds.send(level, pos, reach,
                         new S2C.Blast(S2C.Blast.BUNKER, pos, mat.ordinal(), cover, level.random.nextLong(), Optional.ofNullable(direct).map(Entity::getUUID),
-                                WeaponType.BUNKER.id(), S2C.Blast.DOWN, false, Optional.empty(), show));
+                                WeaponType.BUNKER.id(), S2C.Blast.DOWN, false, Optional.empty(), show, StrikeClouds.around(level, pos)));
 
                 // One charge: in voids around charge, fraction not escaped to air; above ground, escaped share (at surface,
                 // entire charge as surface wave).

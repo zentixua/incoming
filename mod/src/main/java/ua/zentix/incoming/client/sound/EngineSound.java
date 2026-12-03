@@ -69,7 +69,7 @@ public final class EngineSound extends AbstractTickableSoundInstance implements 
         LOITER_FAR(() -> ModSounds.LOITER_ENGINE_FAR.get(), Noise.Part.ENGINE, FAR_AIR),
         LOITER_DIVE(() -> ModSounds.LOITER_DIVE.get(), Noise.Part.BODY, 0),
         /** SAM missile engine: no weapon assigned, law from SAM spec ({@link InterceptorSound}). */
-        SAM(() -> ModSounds.BOOSTER_ENGINE.get(), Noise.Part.MOTOR, 0);
+        SAM(() -> ModSounds.SAM_ENGINE.get(), Noise.Part.MOTOR, 0);
 
         /** Registry sound is fetched only when a layer starts: volume and pitch also compute without registries (unit tests). */
         final Supplier<SoundEvent> event;

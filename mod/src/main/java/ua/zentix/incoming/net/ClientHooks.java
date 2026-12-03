@@ -16,6 +16,8 @@ public interface ClientHooks {
 
     default void collapse(S2C.Collapse p) {}
 
+    default void clatter(S2C.Clatter p) {}
+
     default void quake(S2C.Quake p) {}
 
     default void gridFailure(S2C.GridFailure p) {}

@@ -159,7 +159,7 @@ uniform mat4 SmokeBallLight;
 #endif
 
 out vec4 fragColor;
-#if defined(PALL_HERO) && !defined(PALL_HERO_LIGHT)
+#if defined(PALL_HERO) && !defined(PALL_HERO_LIGHT) && !defined(PALL_HERO_GRID)
 // the conventional volumes alone on this ray (hero.glsl: their light with the air in front of each, linear, and their
 // transmittance), beside the whole ray in fragColor: the composite splits each matter at a surface by its own share
 out vec4 heroColor;
@@ -1587,7 +1587,7 @@ vec4 whirlCell(vec3 q, float t, vec3 flame) {
 
 #if !defined(PALL_FROXEL) && !defined(PALL_FROXEL_SUM)
 #ifndef PALL_MUSH_TAUS
-#if !defined(PALL_FOOT_CACHE) && !defined(PALL_HERO_LIGHT) && !defined(PALL_HERO_ONLY)
+#if !defined(PALL_FOOT_CACHE) && !defined(PALL_HERO_LIGHT) && !defined(PALL_HERO_ONLY) && !defined(PALL_HERO_GRID)
 void main() {
     // ray-frame pixel of this target pixel: one per n × n block, the block's pixel taken this frame
     vec2 low = floor(gl_FragCoord.xy) * PallInterleave.x + PallInterleave.yz + 0.5;
@@ -1845,10 +1845,82 @@ void main() {
     float jitter = fract(texelFetch(Sampler2, ivec2(mod(low, 64.0)), 0).r + PallFrame.x * 0.618034);
     gJitter = jitter;
     pallLighting(dir);
+    heroCarve(dir, scene, axis, ndc);
+    // the volumes and, between and behind them, the screen grid (heroSetup's last pass: to the world)
     heroSetup(dir, scene, jitter, ndc);
     vec4 res = vec4(pallShown(gHeroLight, max(1.0 - gHeroTr - gHeroHaze, 0.0)) + gHeroHaze * pallAirLight(dir), min(gHeroTr, 1.0));
     fragColor = pallValid(res) ? res : vec4(0.0, 0.0, 0.0, -1.0);
     heroColor = vec4(min(gHeroLight, vec3(6.0e4)), clamp(gHeroTr, 0.0, 1.0));
+}
+
+#elif defined(PALL_HERO_GRID)
+// The screen grid's medium (fx_hero_froxel, PallPass: the near volume's atlases in frames of the conventional volumes alone): each
+// cell's volumes (hero.glsl heroGridCell) at a point jittered across the cell by blue noise and frame, blended into the previous
+// medium reprojected in world space, as the pall's near volume (PALL_FROXEL below, Wronski 2014, Frostbite): an average of many
+// points of the cell without noise. Its slicing reaches the grid's far boundary (PallFroxel.z, HeroTiles.gridFar), the previous
+// volume's its own (HeroGridPrev.x): a boundary moved by a far strike keeps the history. Sampler0 the previous medium, Sampler2 blue
+// noise, Sampler7 the volume table and the grid's lists
+void main() {
+    ivec2 at = ivec2(gl_FragCoord.xy);
+    int width = int(PallFroxel.x + 0.5);
+    ivec2 tile = (ivec2(PallFroxelFrame.xy + 0.5) + width - 1) / width;
+    ivec2 cell = at % tile;
+    int k = (at.y / tile.y) * PALL_FROXEL_COLUMNS + at.x / tile.x;
+    float b = texelFetch(Sampler2, (cell + ivec2(17, 29) * k) % 64, 0).r;
+    vec3 j = fract(b + PallFrame.x * vec3(0.8191725, 0.6710436, 0.5497005));
+    vec2 pixel = (vec2(cell) + j.xy) * PallFroxel.x;
+    vec2 ndc = pixel / PallFroxelFrame.xy * 2.0 - 1.0;
+    vec4 farPoint = InvViewProj * vec4(ndc, 1.0, 1.0);
+    vec3 dir = normalize(farPoint.xyz / farPoint.w);
+    float axis = max(dot(dir, PallForward), 1e-3);
+    float z0 = froxelBoundary(PallFroxel, float(k)), z1 = froxelBoundary(PallFroxel, float(k + 1));
+    float t0 = z0 / axis, t1 = z1 / axis;
+    vec3 p = dir * mix(t0, t1, j.z);
+    vec4 before = vec4(-1.0);
+    if (PallFroxelFrame.w > 0.5) {
+        vec4 clip = PrevViewProj * vec4(p + PallReproject.xyz, 1.0);
+        if (clip.w > 1e-3) {
+            // the previous volume in its own cells and slicing (PallReproject.w: its cell width; HeroGridPrev.x: its far boundary)
+            ivec2 tileBefore = textureSize(Sampler0, 0) / ivec2(PALL_FROXEL_COLUMNS, PALL_FROXEL_SLICES / PALL_FROXEL_COLUMNS);
+            vec2 was = (clip.xy / clip.w * 0.5 + 0.5) * PallFroxelFrame.xy / PallReproject.w - 0.5;
+            vec4 F0 = vec4(PallReproject.w, PallFroxel.y, HeroGridPrev.x, 0.0);
+            float first = froxelBoundary(F0, 1.0);
+            float s = clip.w < first ? 0.0 : log(clip.w / F0.y) / froxelGrowth(F0) - 0.5;
+            if (all(greaterThanEqual(was, vec2(-0.5))) && all(lessThanEqual(was, vec2(tileBefore) - 0.5)) && s <= float(PALL_FROXEL_SLICES) - 0.5) {
+                vec4 b0 = froxelLerp(Sampler0, was, s);
+                if (pallValid(vec4(b0.rgb, 0.0)) && b0.w >= 0.0 && b0.w < 6.0e4) before = b0;
+            }
+        }
+    }
+    // interleaved slices on the coarse rungs (PallFroxel.w), as the pall's near volume
+    int every = int(PallFroxel.w + 0.5);
+    if (every > 1 && before.w >= 0.0 && (k + int(PallFrame.x)) % every != 0) {
+        fragColor = before;
+        return;
+    }
+    // a cell the grid's own matter hid last frame (its previous sums, Sampler3, seen to this cell's front under GRID_HIDDEN) keeps
+    // its value: a ray stops where it is opaque, and so does the grid (a raid seen from inside its smoke hides most cells)
+    if (before.w >= 0.0 && HeroGridPrev.y > 0.5) {
+        vec4 clip = PrevViewProj * vec4(dir * t0 + PallReproject.xyz, 1.0);
+        if (clip.w > 1e-3) {
+            vec2 was = (clip.xy / clip.w * 0.5 + 0.5) * PallFroxelFrame.xy;
+            vec4 F0 = vec4(PallReproject.w, PallFroxel.y, HeroGridPrev.x, 0.0);
+            if (all(greaterThanEqual(was, vec2(0.0))) && all(lessThan(was, PallFroxelFrame.xy))
+                    && froxelNear(Sampler3, F0, was, clip.w).a < GRID_HIDDEN) {
+                fragColor = before;
+                return;
+            }
+        }
+    }
+    pallLighting(dir);
+    // the cell's width at distance 1: billows finer than the cell average out (heroStep's cone)
+    vec4 farNext = InvViewProj * vec4(((pixel + vec2(0.0, PallFroxel.x)) / PallFroxelFrame.xy) * 2.0 - 1.0, 1.0, 1.0);
+    gPixel = length(normalize(farNext.xyz / farNext.w) - dir);
+    gJitter = j.z;
+    vec4 cur = heroGridCell(dir, t0, t1, j.z, ndc, k);
+    if (all(equal(cur.rgb, cur.rgb))) cur.rgb = min(cur.rgb, vec3(5.0e4));
+    if (!pallValid(vec4(cur.rgb, 0.0)) || !(cur.w >= 0.0 && cur.w < 6.0e4)) cur = vec4(0.0);
+    fragColor = before.w >= 0.0 ? mix(before, cur, PallFroxelFrame.z) : cur;
 }
 
 #elif defined(PALL_HERO_LIGHT)

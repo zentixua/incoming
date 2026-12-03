@@ -29,6 +29,8 @@ public final class ModSounds {
     // One-shots (explosions have multiple sounds.json variants; the game chooses randomly).
     public static final DeferredHolder<SoundEvent, SoundEvent> LAUNCH_BOOSTER = register("launch.booster");
     public static final DeferredHolder<SoundEvent, SoundEvent> BOOSTER_SEPARATE = register("booster.separate");
+    /** SAM motor loop and launch: recordings of surface-to-air missile launches, not the Shahed booster's. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> SAM_ENGINE = register("sam.engine"), SAM_LAUNCH = register("sam.launch");
     public static final DeferredHolder<SoundEvent, SoundEvent> ROCKET_LAUNCH = register("rocket.launch");
     public static final DeferredHolder<SoundEvent, SoundEvent> ROCKET_INCOMING = register("rocket.incoming");
     /** Supersonic projectile N-wave: short (dry crack) and long (double boom). */
@@ -43,6 +45,8 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> BLAST_MID = register("blast.mid");
     public static final DeferredHolder<SoundEvent, SoundEvent> BLAST_FAR = register("blast.far");
     public static final DeferredHolder<SoundEvent, SoundEvent> DEBRIS_FALL = register("debris.fall");
+    /** A single debris piece landing: clod or stone, metal weapon part ({@code client.sound.StrikeClatter}). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> DEBRIS_LAND = register("debris.land"), DEBRIS_LAND_METAL = register("debris.land_metal");
     public static final DeferredHolder<SoundEvent, SoundEvent> BLAST_FIRE = register("blast.fire");
     public static final DeferredHolder<SoundEvent, SoundEvent> BLAST_RUMBLE = register("blast.rumble");
     public static final DeferredHolder<SoundEvent, SoundEvent> BOMB_IMPACT = register("bomb.impact");

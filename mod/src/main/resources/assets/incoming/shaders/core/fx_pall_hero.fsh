@@ -20,4 +20,10 @@ uniform vec3 HeroSky;
 // the volumes' light cache (hero.glsl heroLit, PallPass.HERO_LIGHT_UNIT) and whether it holds this frame's
 uniform sampler2D HeroLight;
 uniform float HeroLightReady;
+// the screen grid's sums (fx_pall_froxel_sum over fx_hero_froxel) on Sampler10 (the mushrooms' depth grid, which a frame of the
+// volumes alone has none of: a sampler of its own took the program to 17, past the 16 every driver has), its slicing as PallFroxel
+// (cell width, first boundary, far boundary) and whether this frame has one (hero.glsl heroGridTo)
+#define HeroGrid Sampler10
+uniform vec4 HeroGridF;
+uniform float HeroGridOn;
 #moj_import <incoming:fx_pall.glsl>

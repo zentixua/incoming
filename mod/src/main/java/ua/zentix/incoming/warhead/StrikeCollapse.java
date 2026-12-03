@@ -129,16 +129,20 @@ final class StrikeCollapse implements UnitQueue.Job {
 
     private record Landing(BlockPos from, BlockState state) {}
 
-    /** Material this fall removed in one chunk. Other falls can consume candidates between portions. */
+    /** Least mean fall a collapse reports, m: above 0, which marks subsidence ({@link S2C.Collapse#fall}). */
+    static final double FALL_MIN = 0.5;
+
+    /** Material this fall removed in one chunk, with how far it fell. Other falls can consume candidates between portions. */
     private static final class Dust {
         private final Reference2IntOpenHashMap<BlockState> kinds = new Reference2IntOpenHashMap<>();
         private int blocks, bottom = Integer.MAX_VALUE, most;
-        private double x, z;
+        private double x, z, fell;
         private @Nullable BlockState common;
 
-        void add(BlockPos p, BlockState state) {
+        void add(BlockPos p, BlockState state, int fall) {
             blocks++;
             x += p.getX() + 0.5;
+            fell += fall;
             z += p.getZ() + 0.5;
             bottom = Math.min(bottom, p.getY());
             int count = kinds.addTo(state, 1) + 1;
@@ -405,24 +409,29 @@ final class StrikeCollapse implements UnitQueue.Job {
         }
         prepared = true;
         support.releaseCapture();
-        if (sharedDust == null) announce(level, result.base(), result.common(), result.mass());
+        if (sharedDust == null) announce(level, result.base(), result.fall(), result.common(), result.mass());
     }
 
     /** Each local cloud starts over its chunk's fallen material. Packet fan-out shares the fall deadline. */
     private void announceShared(ServerLevel level, LongSupplier watch, long start) {
         while (!sharedDust.isEmpty()) {
             Dust dust = sharedDust.removeFirst();
-            announce(level, new Vec3(dust.x / dust.blocks, dust.bottom, dust.z / dust.blocks), dust.common, dust.blocks);
+            announce(level, new Vec3(dust.x / dust.blocks, dust.bottom, dust.z / dust.blocks), dust.fell / dust.blocks, dust.common,
+                    dust.blocks);
             if (watch.getAsLong() - start >= PORTION_NANOS) return;
         }
     }
 
-    private void announce(ServerLevel level, @Nullable Vec3 base, @Nullable BlockState common, int mass) {
+    /**
+     * Dust and sound of the fallen material: a block of wall or floor stands for {@link StrikeSupport#MATERIAL} m³ of real
+     * material, falling {@code fall} m on average (at least the half metre the clatter law takes for material falling at all).
+     */
+    private void announce(ServerLevel level, @Nullable Vec3 base, double fall, @Nullable BlockState common, int mass) {
         if (base != null) {
             GroundMaterial m = common == null ? null : GroundMaterial.of(common);
-            // dust from the fallen material: a block of wall or floor stands for StrikeSupport.MATERIAL m³ of real material
             ua.zentix.incoming.strike.StrikeClouds.send(level, base, IncomingConfig.SERVER.farRange.get(),
-                    new S2C.Collapse(base, (m == null ? GroundMaterial.BRICK : m).ordinal(), (float) (mass * StrikeSupport.MATERIAL)));
+                    new S2C.Collapse(base, (m == null ? GroundMaterial.BRICK : m).ordinal(), (float) (mass * StrikeSupport.MATERIAL),
+                            (float) Math.max(FALL_MIN, fall)));
         }
     }
 
@@ -530,7 +539,8 @@ final class StrikeCollapse implements UnitQueue.Job {
                 boolean item = remove(level, p, st, result.to()[i]);
                 if (sharedDust != null && StrikeSupport.bearing(st)) {
                     long chunk = ChunkPos.asLong(p.getX() >> 4, p.getZ() >> 4);
-                    sharedDust.computeIfAbsent(chunk, key -> new Dust()).add(p, st);
+                    // removed bottom-up: what it falls onto now is where it comes to rest
+                    sharedDust.computeIfAbsent(chunk, key -> new Dust()).add(p, st, p.getY() - rest(level, p.getX(), p.getY(), p.getZ(), m) - 1);
                 }
                 droppedAt.add(at[i]);
                 droppedWas.add(st);

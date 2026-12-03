@@ -33,6 +33,8 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
     deploy.sh                            ← build → mods/ of an instance and dist/ (--test, --dry; --jar F: a ready jar from CI/release);
                                            does not touch an instance with pack auto-update: packwiz-installer would bring back the pack's jar
     logscan.py                           ← digest of logs/latest.log
+    headless_mods.py <mods dir>...       ← mods left out of every game copy for frames, takes and clips (Essential: its update and login prompt blocks a headless start),
+                                           by mod id from the jar, each with its reason; prod_client.py prunes its copy (also --no-copy); never the player's mods/; test_headless_mods.py
     check_knowledge.py                   ← CI job “Знания” (every run): agent knowledge layout (CLAUDE.md = @AGENTS.md, AGENTS.md
                                            ≤ 28 KiB, every rule ≤ 64 KiB (an oversized one's ceiling only falls), has live `paths:` and is listed, plugin hooks exist, no private
                                            facts); test_check_knowledge.py also tests the plugin's hooks/knowledge.py
@@ -224,7 +226,8 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
                                            whole file, size, fps, audio length and peak (exit 1 on any); test_clip_check.py (CI, rig job)
     stress.sh                            ← load bench (cloud, xvfb): a dedicated server with a director (src/devtest/.../stress) and three players
                                            without windows; salvos of 30, exit/entry, Nether, nuke, “Abort”; the summary is the STRESS lines in the log
-    build_sounds.py [sections]           ← all sounds: CC0/CC BY recordings from Freesound (cache tools/.sound-cache) + synthesis
+    build_sounds.py [sections]           ← all sounds: CC0/CC BY recordings from Freesound and public-domain/CC BY archive media
+                                           (`EXTERNAL`: Wikimedia Commons, audio by ffmpeg; cache tools/.sound-cache) + synthesis
                                            synth_mod_sounds.py; writes sounds.json and SOUND-CREDITS.md (numpy, scipy, soundfile);
                                            blasts and motor loops — from the originals without loss, loudness by EBU R128 (the blast's angles
                                            are exactly `BlastMix`; loops are quieter than their own projectile's blast; evenness is checked)

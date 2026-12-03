@@ -187,10 +187,10 @@ class GateTest(unittest.TestCase):
     def test_hooks_must_run_the_script(self):
         hooks = self.repo.root / ".claude/plugins/incoming/hooks/hooks.json"
         text = hooks.read_text()
-        hooks.write_text(text.replace('"python3 ', '"true ').replace("Grep|Glob|Bash", "Grep|Glob"))
+        hooks.write_text(text.replace('"python3 ', '"true ').replace("NotebookEdit|Bash", "NotebookEdit"))
         found = self.problems()
         self.assertEqual(sum("does not run hooks/knowledge.py" in p for p in found), 4)
-        hooks.write_text(text.replace("Grep|Glob|Bash", "Grep|Glob"))
+        hooks.write_text(text.replace("NotebookEdit|Bash", "NotebookEdit"))
         self.assertTrue(any("matcher lacks Bash" in p for p in self.problems()))
 
     def test_malformed_description_is_unscoped(self):
@@ -275,11 +275,23 @@ class HookTest(unittest.TestCase):
         self.assertIn(".claude/rules/area.md", self.context(out))
         self.assertIsNone(self.tool("Edit", file_path=str(self.repo.root / "src/a/B.java")))
 
-    def test_shell_and_grep_paths(self):
+    def test_shell_reads_point_searches_do_not(self):
+        # a rule costs thousands of tokens: pointed to where its files are printed or changed, not where they are found
+        self.assertIsNone(self.tool("Bash", command="ls src/a; grep -rn class src/a; git log -- src/a/B.java"))
+        self.assertIsNone(self.tool("Grep", pattern="class", path=str(self.repo.root / "src/a")))
         out = self.tool("Bash", command="cd src; sed -n 1,20p a/B.java | head")
         self.assertIn("area.md", self.context(out))
-        self.data = Path(self.tmp.name) / "data2"  # fresh session state
-        self.assertIn("area.md", self.context(self.tool("Grep", pattern="class", path=str(self.repo.root / "src/a"))))
+
+    def test_shell_writes_and_diffs_point(self):
+        # shell edits and reviews by `git diff` work on the area's files as much as a Read does
+        for command in ["echo x >> src/a/B.java", "echo x >src/a/B.java", "cp /dev/null src/a/B.java",
+                        "git diff origin/main -- src/a/B.java", f"git -C {self.repo.root} show HEAD -- src/a/B.java",
+                        "diff src/a/B.java /dev/null", "perl -pi -e s/a/b/ src/a/B.java"]:
+            self.data = Path(self.tmp.name) / ("d" + str(abs(hash(command))))  # fresh session state
+            self.assertIn("area.md", self.context(self.tool("Bash", command=command)), command)
+
+    def test_first_write_points(self):
+        self.assertIn("area.md", self.context(self.tool("Write", file_path=str(self.repo.root / "src/a/New.java"))))
 
     def test_git_show_rev_path(self):
         out = self.tool("Bash", command=f"git -C {self.repo.root} show origin/main:tools/y.py")

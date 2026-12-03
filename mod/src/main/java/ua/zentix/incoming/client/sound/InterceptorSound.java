@@ -14,8 +14,8 @@ import ua.zentix.incoming.strike.Article;
  * fraction of jet mechanical power from spec thrust and exhaust velocity ({@link Noise.Rocket}: boost engine
  * during acceleration, sustain afterward); path to ear is {@link Propagation} (spreading, octave air, ground,
  * daytime shadow, background), game volume is {@link Loudness}; audible range follows naturally: while any octave
- * exceeds background. Recording is the booster loop ({@code booster.engine}, one for all solid rocket motors),
- * voice from engine size.
+ * exceeds background. Recordings are its own: a surface-to-air missile's motor ({@code sam.engine}) and launch
+ * ({@code sam.launch}), at native speed.
  * <p>
  * Plays as {@link EngineSound.Layer#SAM} in shared engine management ({@link ClientSounds}): path from air-defense
  * tracks ({@link ua.zentix.incoming.client.flight.FlightTracks#interceptors}: entity and server packets), emission
@@ -25,12 +25,6 @@ public final class InterceptorSound {
     private static final InterceptorSpec SPEC = InterceptorSpec.SAM;
     /** Boost and sustain engine (game sustain, not physical — {@link InterceptorSpec.Passport#sustain}). */
     static final Noise.Rocket BOOST = rocket(SPEC.passport().boost()), SUSTAIN = rocket(SPEC.passport().sustain());
-    /**
-     * Recording voice: one recording for all solid rocket motors, pitch from engine size (as for
-     * {@link EngineSound.Layer#BOOSTER}: Shahed and missile booster 1, Grad rocket 1.3); 9M96 (Ø 0.24 m) lies between.
-     * Recording shift within ±25 %. Presentation.
-     */
-    static final double VOICE = 1.2;
     /** The pop and the ignition are heard only if their sound reached the ear within this many ticks of them (presentation). */
     static final int IGNITION_HEARD = 10;
     /**
@@ -50,7 +44,7 @@ public final class InterceptorSound {
     private InterceptorSound() {}
 
     private static Noise.Rocket rocket(Article.SolidMotor m) {
-        return new Noise.Rocket(m.thrust(), m.exhaust(), Spectra.BOOSTER_ENGINE);
+        return new Noise.Rocket(m.thrust(), m.exhaust(), Spectra.SAM_ENGINE);
     }
 
     /** Engine sound power at emission, dB: boost engine during acceleration, sustain afterward; silent before ignition (cold ejection). */
@@ -66,18 +60,18 @@ public final class InterceptorSound {
         if (lw == Noise.SILENT) return EngineSound.Tone.SILENT;
         Propagation.Path path = e.path(e.distance());
         double[] bands = new double[Propagation.BANDS];
-        double level = Propagation.level(lw, Spectra.BOOSTER_ENGINE, path, bands);
+        double level = Propagation.level(lw, Spectra.SAM_ENGINE, path, bands);
         double gain = Loudness.gain(level, Propagation.margin(bands, e.weather()));
         // Minecraft pitch limit is 0.5…2 (SoundEngine)
-        double pitch = Math.max(0.5, Math.min(2, VOICE * e.doppler()));
-        return new EngineSound.Tone(gain, pitch, Emission.highs(lw, Spectra.BOOSTER_ENGINE, path));
+        double pitch = Math.max(0.5, Math.min(2, e.doppler()));
+        return new EngineSound.Tone(gain, pitch, Emission.highs(lw, Spectra.SAM_ENGINE, path));
     }
 
     /**
      * A new phase at the ear ({@code prev}: the phase heard before, −1 none). The ejection heard from its start: the canister pop
      * ({@link #POP}). The motor heard from its first ticks (not a missile met mid-flight): the ignition impact, like projectile boosters
-     * ({@code EngineSound.launchEvents}): booster launch recording ({@code launch.booster}) with volume from full-thrust boost-engine
-     * sound power and path to ear, with that engine's voice.
+     * ({@code EngineSound.launchEvents}): the SAM launch recording ({@code sam.launch}) with volume from full-thrust boost-engine
+     * sound power and path to ear.
      */
     static void heard(Emission e, int prev) {
         FlightPhase ph = FlightPhase.byId(e.phase());
@@ -93,8 +87,8 @@ public final class InterceptorSound {
         }
         if (!ph.boosterLit() || e.phaseAge() >= IGNITION_HEARD) return;
         double[] bands = new double[Propagation.BANDS];
-        double level = Propagation.level(BOOST.power(FlightPhase.BOOST, 0), Spectra.LAUNCH_BOOSTER, e.path(e.distance()), bands);
+        double level = Propagation.level(BOOST.power(FlightPhase.BOOST, 0), Spectra.SAM_LAUNCH, e.path(e.distance()), bands);
         double v = Loudness.gain(level, Propagation.margin(bands, e.weather()));
-        if (v > 0.01) ClientSounds.atEar(ModSounds.LAUNCH_BOOSTER.get(), at, Loudness.motor(v), (float) VOICE);
+        if (v > 0.01) ClientSounds.atEar(ModSounds.SAM_LAUNCH.get(), at, Loudness.motor(v), 1);
     }
 }

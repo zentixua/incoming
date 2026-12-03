@@ -75,27 +75,76 @@ paths:
   extinction per part, stem foot/top σ and soot share). Slots are chosen before any source emits (`FarBlasts.heroSlots` in
   `SmokeFrame.build`; chosen after, a fresh strike's first frame went to the matter rows whole as well as to its volume). A
   slot fades in and out over `HERO_FADE` 0.6 s (a fresh strike takes it at once, also into one of `FADE_ROOM` 32 slots above
-  the cap while others fade out). Each cloud's shares are set before it emits
-  (`FarBlasts.shares`, summing to 1): its volume (its slot's share), the raid's haze (what the slot leaves, where the haze's grid
-  covers it: `HazeField.coverage`, full within 300 m of the eye along x or z, none past 450 m), and matter rows for whatever
-  neither draws. Handover by need, never by age: a slotted cloud keeps its volume to the end (an age handover near the eye
-  turned the clouds players look at into 16 m haze at half their life while far ones kept their billows), and a cloud past the
-  grid keeps its volume or matter rows (a Shahed-136 at 3 km had vanished at 0.6 of its life, `Review856HazeTest`).
-  The haze (`HazeField`, `FarBlasts.haze`) lays each such cloud's cached shape on one 64² grid of fixed 16 m cells centred on
-  the eye on whole world cells (a cell following the farthest contributor jumped 8 → 64 m when a far cloud joined, a near
-  column ×0.38), three layers per cell (cap, stem, low dust: column extinction, mean height, σv, soot) plus albedo and the
-  layers combined, drawn in the ray as a row of kind 3 (cells in the table's `HAZE_ROW` rows). Matter whole (`HazeFieldTest`),
-  no life of its own: it ends with each cloud's model; overlapping clouds add, no merging. A land cloud wholly drawn by its
-  volume and the haze emits no cap/stem/skirt/ground clumps; otherwise they go to the matter rows at the share those leave
-  (`heroShare`); a cloud waiting for its first shape (`HAZE_NEW_PER_FRAME`) is drawn by its rows meanwhile. The density sample
-  and the colour read the four nearest cells bilinearly, the light's samples the nearest cell's combined layers (a bilinear read
-  in every light sample took `fx_pall` to 990 MB of AMD compiler memory); the march skips by `hazeGap` (above or below a cell's
-  combined layer). The fire-light balls' loop has a bound the compiler cannot fold (unrolled, its eight envelope samples inlined
-  every kind's density: compiler memory 1126 → 910 MB).
+  the cap while others fade out). Each cloud's shares are set before it emits (`FarBlasts.shares`, summing to 1): its volume
+  (its slot's share) and matter rows for the rest. Handover by need, never by age: a slotted cloud keeps its volume to the end
+  (an age handover near the eye turned the clouds players look at into 16 m haze at half their life while far ones kept their
+  billows). A land cloud wholly drawn by its volume emits no cap/stem/skirt/ground clumps; otherwise they go to the matter rows
+  at the share it leaves (`heroShare`). The fire-light balls' loop has a bound the compiler cannot fold (unrolled, its eight
+  envelope samples inlined every kind's density: compiler memory 1126 → 910 MB).
+  Near and far, as current engines draw many smoke volumes (Frostbite's and Unreal's local fog volumes and particles in the
+  froxel fog, Hillaire 2015; Wronski 2014): in a frame of these volumes alone (`Frame.heroesOnly`) the per-pixel ray marches
+  only the `Quality.heroNear` (LOW 4, MEDIUM 6, HIGH 10; half below LOW, `PallPass.nearCount`) largest on screen (`HeroTiles.score`: half-diagonal over the box's
+  nearest distance plus a twentieth of its size and a hundredth of its centre's distance; over the centre's distance less half
+  the size every box around the eye scored the same, and a raid seen from inside took dozens), and every other volume of the
+  table goes to the screen grid: the near volume's froxels (`fx_hero_froxel`, `hero.glsl` `heroGridCell`; the pall's own atlases,
+  reprojection and sums, idle in such frames) sliced to `HeroTiles.gridFar` (the farthest grid volume's far depth, a power of two
+  in 256–16384 blocks; the previous volume keeps its own slicing, `HeroGridPrev`). A volume's ray weight (texel 11.w) rises
+  smoothly across ±15 % of the size threshold, which follows the `heroNear`-th size over `NEAR_SETTLE` 0.3 s, so it crossfades
+  between ray and grid, never pops; the ray never takes more than 1.5 `heroNear` (the threshold's lag after a jump). A cloud
+  close by stays in the ray: the grid drew a young cap 80 m away as a smooth black ball and its bounds as a ring (frames), the
+  ray its billows; the grid suits what is a few dozen cells across or less. Grid cells light a cloud's billows (their own
+  shadow) when it is `HERO_FINE_PX` pixels across. Scene bench (floor rung, 2560 × 1600, near count 10): the ray's near volumes
+  cost 4–8 ms, the grid's cells 2–4, its carve 1–4, the light cache 0.2–1.4 from 16 to 300 strikes.
+  The grid's lists are clusters, as clustered lighting's (`HeroTiles.gridLists`, `MushroomField.GRID_ROW`): 16 × 9 screen tiles ×
+  `BINS` 16 depth bins of the grid's slices, each entry the volume and the slices its boxes reach there packed in one float
+  (`HeroTiles.packed`); a cell skips an entry outside its slice unread. A cell walks its cluster's first `GRID_WALK` 24 entries
+  whole and samples `GRID_MOST` 4 of the rest evenly at its jitter, each weighed by the rest's length over 4 (unbiased; the cells'
+  blend averages it): one list a tile walked whole cost a 300-strike raid 8-18 ms of cells (every cell read hundreds of plume
+  entries), a hard cap on volumes a cell (8) dropped the fire-plume canopy overhead (bench frames, edge and inside cameras). A
+  raid of 300 strikes asks ~270 000 entries (`ScreenGridSplitTest`, binning 0.6-1.8 ms of CPU). A cell takes each volume within its parts' span inside the cell (`heroChord`):
+  a matter row its Gaussian law over the span exactly; a cloud or plume its noise-free envelope at `GRID_ENVELOPE` jittered places
+  (the depth) and the billows at the densest (a control variate: the parts' bounds are padded by the billows' reach and an old
+  cloud's rolled-up cap and thin stem fill a fifth of them, so one billowed sample over the span was empty most frames), lit from
+  the light cache (a cloud `HERO_FINE_PX` pixels across with its billows' own shadow). The cells' envelope reaches the billows'
+  extent (`gReach`: the plateau's sphere ended it and drew an outline). The cells alone draw a cloud metres wide as a soft blob
+  (12–16 px cells: soap, by frames), so the volumes' ray restores detail at the pixel (`heroCarve`): it walks its tile's grid lists
+  front to back and every crossing it sees takes its own depth at the pixel in place of the cells' blur of it; where it saw every
+  crossing the cells are not drawn at all (a crossing whose billows miss the ray, a silhouette's edge or a gap between billows,
+  adds nothing: any share of the cells' blur kept there drew a halo, on 43–55 % of every grid cloud's envelope disc). Thin
+  matter (under `GRID_VISIBLE`) takes its smooth envelope's depth, a crossing with more its billowed depth over three samples.
+  The first `GRID_CUTS` 4 near crossings' entries on the ray (`heroCuts`, the same crossings in `heroSetup`'s order through
+  `heroCrossing`) cut it into the stretches `heroGridTo` reads, and each crossing's depth goes into them exactly by its span's
+  share, so it keeps its side of every near volume (five review rounds found rays where a bounded summary of the crossings,
+  records, a weighted place, depth-group moments, drew a halo or put matter on the wrong side). Past the fourth cut the rest
+  is laid by the walk's own depth moments there (the cells' layout drew nothing where they held nothing; on raid rays
+  crossing five or more near volumes both give a worst stretch error 99th percentile 0.13-0.14 against 0.04 under five).
+  The walk is bounded (`GRID_CARVE_READS` 640 entries, `GRID_CARVE` 160 bounds, `GRID_ENVELOPED` 16 crossings with envelope);
+  where a bound stops it, the cells' depth from the depth bin it stopped in (`gStopZ`) stays for the crossings it did not see,
+  less the blur of all it saw that runs past there: the stop bin's and, carried by stretch, the previous bin's exactly, older
+  bins' as moments (a stop kept the halo of every margin it had seen; moments mixing a found cloud with thin gaps drew a seam).
+  Limit: that blur is estimated by the pixel's envelope, the cells hold a cell's average (`ScreenGridRev6ProbeTest`).
+  `ScreenGridCarveFuzzTest` holds the rule's error over 20 000 random rays split by up to six near crossings (99th percentile of
+  the worst stretch 0.049 seen whole, 0.085 stopped), and `CarveMirror` is the rule step by step for it and the probes
+  (`ScreenGrid*ProbeTest`). A grid letting more than `GRID_CLEAR` 0.99 through is
+  not carved; a ray the cells hold opaque is (they fill the gaps between a young raid's columns: left to them its base and
+  flanks are one smooth mass with a flat bottom; `ScreenGridOpaqueGapTest`). Tighter walk bounds draw a halo and blocks where
+  they stop (16, 24, 40 by frames against the all-ray reference; 80 is no cheaper on the bench). Under a 300-strike raid's base a bound stops 10 % of rays. `heroGridTo` is read at one place, `heroSetup`'s last pass
+  (inlined twice it doubled its code in the volumes' ray). The composite's surface split
+  (`heroBoxesTo`) walks the grid's clusters too, bounded by entries read (`GRID_SPLIT_READS`): a volume is listed in every bin
+  its boxes reach, and counted only when taken a pixel inside a raid read 450 entries (939 at most). Cost splits on the scene bench: `INCOMING_DIAG_NEAR` (near
+  count, 0 all in the grid), `INCOMING_DIAG_RAYS` (65536: no carve) and `INCOMING_DIAG_RUNG` (−2: a client scenario follows the
+  GPU budget as in play instead of pinning the setting) are read from the client's environment.
+  GLSL: `smooth` is a reserved word (a variable named so failed the program in game, not in AMD's compiler check). Carving only the front-most volume left merged raid clouds with box-straight edges, holes and arcs (45 s frames).
+  Records of each cell's strongest volumes (per cell, then per column) failed by frames: a cell's samples miss thin envelopes most
+  frames, so records were sparse and left halos and cell-sized holes. The volumes' ray reads the grid's sums in depth order
+  (`heroGridTo`): before each crossing the grid between the last point and the crossing's entry, after the last to the world, as
+  differences of the sums (light and share seen from the eye), so both composite front to back as one medium; the composite and
+  the layer's mix then find the near volume cleared (the ray holds it). Frames with nuclear matter keep every volume in the
+  general ray (no grid there).
   Light by the open-sky laws, not the pall's: sky light on matter as on open-sky blocks (`PallPass.Frame.heroSky`; the
   pall's sky colour drew it blue by day and black at dusk), fire light with reach 16 r and on-screen cap (`fx_balls.glsl`;
-  unclipped, a crater fire 80 m below lit the night cap flat orange). Volumes never enter the near volume: a frame with
-  nothing else for the pall (`Frame.heroesOnly`) skips its passes and clears its sums to clear air.
+  unclipped, a crater fire 80 m below lit the night cap flat orange). Volumes enter the near volume only as the screen grid: a
+  frame with nothing else for the pall and nothing in the grid skips its passes and clears its sums to clear air.
 
 - Every other source is matter rows of the same table
   (`MatterRows`, kind 1 in texel 10.w): the clumps the preparation replays for it (curtain, condensation, water,

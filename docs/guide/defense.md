@@ -19,7 +19,7 @@ Projectiles can be seen from up to 8 km away. How far you hear one depends on it
 night a Shahed is heard about 12 km away (its two-stroke has no muffler), a Lancet only a few hundred blocks away, and a cruise missile's turbine or a
 burning rocket motor many kilometres away. By day the warm ground bends sound upwards, and in rain the noise hides it,
 so you hear everything from closer. Damp air takes less of the high notes: in rain a distant engine sounds brighter,
-even though you lose it sooner. An air defence missile's motor is heard by the same law, far away too. Sound travels at the speed of sound: a distant flash shows up before you hear the
+even though you lose it sooner. An air defence missile's motor is heard by the same law, far away too; its ignition is recorded at real air defence launches. Sound travels at the speed of sound: a distant flash shows up before you hear the
 explosion, and you hear a fast projectile only shortly before it arrives. A projectile faster than sound is not heard
 until its shock wave reaches you: first comes the crack, then its own sound. At GAME speeds, a Grad rocket fired from a fixed launcher at a target more than about 7 km away can already be
 supersonic: its exit speed is solved for the distance (about 480 m/s at 10 km). With REAL, or CUSTOM toward real
@@ -28,6 +28,10 @@ speed, Grad rockets, SAM interceptors and B-2 bombs can be supersonic too, so th
 An explosion is heard as far as its charge carries: on a quiet night even a Lancet or a Grad rocket rumbles tens of
 kilometres away, up to 32 km, the farthest the mod sends anything; by day, behind hills and in rain much less. A small
 charge sounds short and sharp, a big one low and long; its echo comes back from the hills after the blast itself.
+
+Nearby you also hear what a blast breaks: windows bursting where they stand, a collapsing building's walls and floors
+coming down, clods, stones, wreck parts and spent boosters landing where they fall. Each is as loud as the mass it moves
+and its speed, and reaches you from where it happens at the speed of sound.
 
 ## Cover
 

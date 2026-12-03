@@ -10,95 +10,65 @@ paths:
 
 # Flashback replay
 
+Flashback (0.39.10 is the last for 1.21.1; ARR, never redistribute) with Flashback NeoForge Fixed ("the fix mod").
+
 ## Pitfalls
-- Flashback replay: during seeking, the replay server applies a recording-chunk snapshot and reads packets to the
-  destination in one tick, delivering mod packets to the client immediately as read, all at once; Flashback NeoForge
-  Fixed also puts the last packet of each mod type into every snapshot. One-shot event packets (explosion, sound,
-  flash, shake) must pass through `Replay.event` in `IncomingClient.Hooks`, otherwise they repeat on every seek.
-  A replay-server end-of-tick marker decides whether an event is live (`compat/FlashbackReplay` in `ServerTickEvent.Post`:
-  recording position, `doClientRendering`, and `fastForwarding` during video export): the client processes one
-  connection's packets in order (Flashback wraps mod packets; Forgified Fabric API and NeoForge decode the wrapper and
-  inner packet on the game thread without a second queue). Live only after three consecutive advancing markers
-  (`Replay.Markers.SETTLE`): Flashback NeoForge Fixed accumulates packets from snapshot start and delivers them at replay
-  server tick end (`catchUpNewViewers`), after markers for all seek reads; with one marker, seek explosions would reach
-  the next tick as live. Client ticks cannot identify a seek: the client ticks during it (Flashback only suppresses
-  rendering, and on pause also ticks the client from a packet); during video export the server stops between steps
-  without clearing the snapshot marker. The nuclear show uses the editor's fractional replay position
-  (`getPartialReplayTick`) or the export frame's exact start tick plus fractional progress. A paused editor
-  supplies its held tick. Both render and tick consumers read that position on demand. Export draws directly
-  between client frame events. The integer marker identifies live packet births and seek membership. A detonation
-  packet judged live is the burst only within `Markers.STEP` of its original packet's recording tick once the archive
-  is indexed (`Replay.born`): an export's pre-roll reads such a packet thousands of ticks later and judges it live.
-  `RecordedBursts` scans the UUID-matched archive in the background from replay open. Cold seeks display an
-  estimate until the original packet outside snapshots supplies its exact birth. Shows predating the archive
-  use its initial world time. World exit interrupts the reader. Check: `replay` scenario (`SCENARIO replay seek` lines); replay-server model:
-  `ReplayTest`.
-  Conventional effects follow the replay through the client tick (`ClientTicks`, `client.md`): Flashback paces the
-  client timer by the replay speed and pauses by freezing the level's tick rate, so clouds, smoke, shake and shimmer
-  hold on pause and keep the replay's pace; a seek clears them (`IncomingClient.rewound`). `ClientTicks.pre` calls that
-  hooked method once more per tick; on a freeze-with-delay tick-rate keyframe the hook's first call of a freeze sets
-  the client's frozen steps, so when the keyframe falls between the frame's timer call and our pre-tick, the slowdown
-  starts one tick earlier (rare, cosmetic; accepted limit).
-- Flashback NeoForge Fixed retains batched material checkpoints by source UUID. A viewer retiring the effects
-  acknowledges that UUID. The server releases only that viewer's transfer and replaces its recorded batch with a
-  one-byte tombstone. The replaceable `NukeMaterialSources` manifest contains the viewer's current sources.
-  `ReplayMaterialDelivery` checks the snapshot's geometry, sync and material against this manifest before forwarding
-  them. It sends the nearest source first, one part per 50 ms, including while paused. The local play-connection
-  probe passes 40 recorded sources through Minecraft's encoder, NeoForge filters and compression and checks all 17
-  active checkpoints at the receiver. The material format and legacy lookup live in `nuclear.md`.
-- Chunk-state packets (`S2C.NukeFlashMarks`, flash traces): a Flashback snapshot contains only the last packet of a
-  type, not one per chunk, so unloading chunks during seek would erase marks absent from the snapshot. Thus replay
-  clients retain marks on chunk unload and show the detonation layer by their own clock (`FlashMarksClient.index`:
-  layer time no later than clock + 20 ticks): seeking before detonation hides traces, forward shows them. Seeking far
-  ahead to a recording section where the chunk arrived before the snapshot may fail to show them (known gap).
-- Video export draws its frames without `RenderFrameEvent`: per-frame state reset only by that event stays at its
-  pre-export value through the whole export (`NukeLight.fresh` samples the nuclear light by game time). Diagnostics during an export: `incoming.dev.inbox` (devtest `DevHands`: `age`,
-  `light`, `dw`) works there too.
-- Video export (`FlashbackReplay.exporting`: `Flashback.EXPORT_JOB` non-null): frames are not real-time, so frame-budget
-  controls do not reduce quality (nuclear pall detail pinned to the setting, `PallPass.Detail.pin`). During export, the
-  game frame has the video's dimensions (Flashback 0.39: `ExportJob` resizes the frame and provides it as the window);
-  everything using frame size uses that: pall targets, `SceneDepth`, effects-layer shader `ScreenSize` (headless check:
-  `INCOMING_EXPORT`, `client-scenario.md`).
-- A Flashback (0.39.10 is the last for 1.21.1; ARR, do not redistribute) or Replay Mod recording holds only the
-  recording client's server→client packets: nothing beyond its view, no server-only facts, no FOV, screens or
-  aim-down-sights. A camera beyond recorded chunks shows holes with caves, so film paths stay over recorded ground;
-  players'-eyes film moves the viewer on Flashback's server (`tools/replayscan` `Film.spectate`), otherwise nearby sounds vanish.
-
-- Conventional strike state (`S2C.StrikeClouds`, server `strike/StrikeClouds`, client `client/far/ClientStrikeClouds`):
-  live cloud events (`Blast`, `BunkerImpact`, `Vent`, `Collapse`, `Intercept`) are one-shots, dropped in a seek, so
-  their clouds and the crater fires also come as one full-state list per player, sent on join and at most once a second
-  after new events: the snapshot's last packet is the whole state. The client applies it through `Replay.event` and
-  keeps the last list across the seek reset (`IncomingClient.rewound` → `ClientStrikeClouds.rewound`), so the order of
-  reset and seek-read list does not matter; it builds each listed cloud at the replay position's motion age, skips
-  those born later (they come live) and those seen live (keyed by the live packet). A strike in the last second before
-  the seek position is missing until the next recorded list. Each cloud and its packet are framed
-  (`StreamCodecs.framed`): the nested packets keep their trailing fields, an unknown kind is skipped.
-
-- Recording cost: Flashback records every packet the client receives (`Connection.genericsFtw`); Flashback NeoForge
-  Fixed copies each mod payload's bytes into one heap buffer that grows by copying in 4 MiB steps, and the save zips it
-  at level 1 on the render thread. Neither has a public way to keep a payload out (Flashback's "Ignored Custom
-  Payloads" applies at playback only; the fix mod's transient list is fixed in its code), so a bulk stream a replay
-  never uses still costs heap, allocation and save time in proportion: Voxy LOD chunks (not ingested in a replay;
-  the fix mod points Voxy at the recording client's live store) go trimmed and deflated (`voxy.md`). Measure a
-  recording's bytes per payload with `tools/replay_payloads.py`.
+- Seeking: the replay server applies a snapshot and reads packets up to the destination in one tick, delivering mod
+  packets at once; the fix mod also puts the last packet of each mod type into every snapshot. One-shot event packets
+  (explosion, sound, flash, shake) must pass `Replay.event` in `IncomingClient.Hooks`, else they repeat on every seek.
+- Liveness: a replay-server end-of-tick marker (`compat/FlashbackReplay`, `ServerTickEvent.Post`) decides liveness; one
+  connection's packets arrive in order. Live only after three consecutive advancing markers (`Replay.Markers.SETTLE`):
+  the fix mod delivers packets gathered since snapshot start at replay-server tick end (`catchUpNewViewers`), after the
+  markers of all seek reads, so one marker lets seek explosions through as live. Client ticks cannot detect a seek (the
+  client ticks during it); in export the server stops between steps without clearing the snapshot marker.
+- Position: the nuclear show uses the editor's fractional position (`getPartialReplayTick`), or in export the frame's
+  exact start tick plus fraction; a paused editor gives its held tick; render and tick consumers read it on demand. The
+  integer marker only identifies live births and seek membership. A detonation packet judged live is the burst only
+  within `Markers.STEP` of its original packet's recording tick once the archive is indexed (`Replay.born`): an export's
+  pre-roll reads it thousands of ticks later and judges it live. `RecordedBursts` indexes the archive in the background;
+  cold seeks show an estimate until the original packet gives the birth. Checks: `replay` scenario (`SCENARIO replay
+  seek` lines), `ReplayTest`.
+- Conventional effects follow the replay through the client tick (`ClientTicks`, `client.md`): Flashback paces the
+  client timer by replay speed and pauses by freezing the tick rate, so clouds, smoke, shake and shimmer hold and keep
+  pace; a seek clears them (`IncomingClient.rewound`). Accepted limit: a freeze-with-delay keyframe between the timer
+  call and our pre-tick starts the slowdown a tick early.
+- Nuclear material: the fix mod retains batched material checkpoints by source UUID; a viewer retiring the effects
+  acknowledges it, and the server releases only that viewer's transfer and replaces its recorded batch with a one-byte
+  tombstone. `ReplayMaterialDelivery` checks snapshot geometry, sync and material against the replaceable
+  `NukeMaterialSources` manifest (the viewer's current sources), sends the nearest first, one part per 50 ms, also when
+  paused. Format and legacy lookup: `nuclear.md`.
+- Chunk-state packets (`S2C.NukeFlashMarks`): a snapshot holds only a type's last packet, so replay clients keep marks
+  on chunk unload and show the layer by their own clock (`FlashMarksClient.index`: layer time ≤ clock + 20 ticks). Known
+  gap: a far seek to where the chunk arrived before the snapshot may miss them.
+- Conventional strike state (`S2C.StrikeClouds`, `strike/StrikeClouds`, `client/far/ClientStrikeClouds`): live cloud
+  events (`Blast`, `BunkerImpact`, `Vent`, `Collapse`, `Intercept`) drop in a seek, so clouds and crater fires also go
+  as one full-state list per player, on join and at most once a second after new events. The client keeps the last list
+  across the seek reset (`ClientStrikeClouds.rewound`), so reset/read order does not matter, and builds each cloud at
+  the replay position's age, skipping later-born and live-seen ones. A strike in the last second before the seek point
+  is missing until the next list. Clouds and packet are framed (`StreamCodecs.framed`): trailing fields survive, unknown
+  kinds are skipped.
+- Video export draws frames without `RenderFrameEvent`: state reset only there keeps its pre-export value
+  (`NukeLight.fresh` samples by game time). Export (`FlashbackReplay.exporting`, `Flashback.EXPORT_JOB` non-null) is not
+  real-time, so frame-budget controls must not lower quality (`PallPass.Detail.pin`). The frame has the video's size
+  (`ExportJob` resizes it): pall targets, `SceneDepth`, shader `ScreenSize` use it (headless: `INCOMING_EXPORT`,
+  `client-scenario.md`). Diagnostics: `incoming.dev.inbox` (`DevHands`) works in export.
+- A recording (Flashback or Replay Mod) holds only the recording client's server→client packets: nothing beyond its
+  view, no server-only facts, FOV, screens or aim-down-sights. A camera past recorded chunks shows holes, so film paths
+  stay over recorded ground; players'-eyes film moves the viewer on Flashback's server (`tools/replayscan`
+  `Film.spectate`), else nearby sounds vanish.
+- Recording cost: every received payload is copied into one heap buffer (grows in 4 MiB copies), zipped on the render
+  thread at save. No public way keeps a payload out (Flashback's "Ignored Custom Payloads" acts at playback; the fix
+  mod's transient list is hardcoded), so an unused bulk stream costs heap and save time: Voxy LOD chunks go trimmed and
+  deflated (`voxy.md`). Measure per payload with `tools/replay_payloads.py`.
 
 ## Server → client packet format
-- Flashback stores each mod packet as bytes and reads it across versions with the current codec. One frame is exactly
-  one packet (`ReplayReader` splits recordings by action length; connections use Netty frames; a mod packet extends to
-  frame end, and vanilla checks for no remaining bytes after decoding), so a packet format shipped to players can
-  only grow at the end, like protobuf. Append fields with `StreamCodecs.trailing(codec, pre-field default)`: old
-  replays have no bytes, so use the default. Not at the end of a nested record followed by other packet fields
-  (detonations in the `NukeSync` list): records have no length and bytes would misalign — append such fields at the
-  packet's end instead (wall speed and detonation time of day in `NukeSync` are trailing lists). Removing fields or
-  changing type/order requires a new packet ID; keep the old one registered on the client with its codec decoding
-  into the new record. Appending a field also changes the live connection format (old clients disconnect on extra
-  bytes): connections need the same mod version anyway (`IncomingNetwork.version`).
-- Guard: `S2CGoldenTest`: each client packet has byte samples for every format (`src/test/resources/s2c-golden`,
-  `<id>.<n>.hex`, last is current; if current file is absent, the test writes it and fails: verify and commit it).
-  The current codec must decode each to the expected value and write exactly the latest. Never edit or delete a
-  shipped format's sample: the test would replace a deleted one with the current codec's output and miss a break —
-  a changed or deleted `.hex` in the diff is itself a format break.
-- Before this rule (after 3.1.0), `wave_speed` inserted `wave` inside detonations in the `NukeSync` list; fixed before
-  release: the list is again 3.1.0 detonations, `wave` a trailing list. Replays of `main` builds from #296 (16.10) carrying
-  detonations in `NukeSync` (world entry, dimension change, respawn during an active detonation) cannot be read:
-  unreleased-build formats are unsupported; this rule covers shipped releases.
+- Flashback stores mod packets as bytes and reads them with the current codec; one frame is one packet extending to
+  frame end, and vanilla rejects leftover bytes. So a shipped format only grows at the end: append with
+  `StreamCodecs.trailing(codec, default)`. Never at the end of a nested record followed by other fields (detonations in
+  `NukeSync`): records have no length, so append at the packet end (`NukeSync` wall speed and time of day are trailing
+  lists). Removing, retyping or reordering needs a new packet ID, the old one kept on the client decoding into the new
+  record. Live connections need the same mod version anyway (`IncomingNetwork.version`).
+- Guard `S2CGoldenTest`: byte samples per format in `src/test/resources/s2c-golden/<id>.<n>.hex` (last = current; if
+  absent the test writes it and fails: verify and commit). The codec must decode each and write exactly the latest.
+  Never edit or delete a shipped sample: a changed or deleted `.hex` in the diff is a format break. Only shipped
+  releases are covered; formats of unreleased builds are unsupported.

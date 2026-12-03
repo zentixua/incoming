@@ -647,6 +647,57 @@ class GroundDustTest {
     }
 
     /**
+     * A hit on a far tower's roof keeps no disc at the roof's height. The raid takes' TV tower (Project Zearth): an observation roof
+     * 27 m across, 110 m over the street, a Shahed-136 on it, seen from beyond the client's chunks with no map tile there. With the
+     * surroundings unknown the dust lay on a flat surface at the roof's height and spread there (at 170 s, 11 kg of crushed fines
+     * in a disc 158 m out at the roof's height: the flat grey disc of the takes' frames); with the server's columns around the
+     * blast ({@code S2C.Blast.around}) it drains over the roof's edges like dust over a roof the client sees: at 170 s none is
+     * left within 20 m of the roof's height, in calm air and in wind.
+     */
+    @Test
+    void aFarRoofsDustDrainsOverItsEdges() {
+        double y = 192, roof = 13.5;
+        short[] cells = new short[GroundDust.SECTORS * GroundDust.BANDS.length];
+        for (int k = 0; k < GroundDust.SECTORS; k++)
+            for (int b = 0; b < GroundDust.BANDS.length; b++)
+                cells[k * GroundDust.BANDS.length + b] = ua.zentix.incoming.util.DustGround.pack(GroundDust.BANDS[b] < roof ? 192 : 82,
+                        ua.zentix.incoming.util.DustGround.HARD);
+        double[] tiles = new double[cells.length];
+        java.util.Arrays.fill(tiles, Double.NaN);
+        GroundDust.Relief none = (x, z) -> Double.NaN;
+        for (double wind : new double[]{0.5, 2, 5}) {
+            CloudModel.Air air = new CloudModel.Air(CloudModel.N_STANDARD, wind, 0, 0.1, (int) Stability.D, 0.5);
+            CloudModel model = new CloudModel(BlastSource.of(WeaponType.DRONE, false), air, false, 0, GroundDust.Ground.read(cells, tiles, y, none, cells));
+            for (GroundDust dust : List.of(model.ground, model.crushed)) {
+                double high = 0, all = 0;
+                for (double[] b : layer(dust, 170)) {
+                    all += b[6];
+                    if (b[1] - 0.8 * b[4] > -20) high += b[6];
+                }
+                assertTrue(all > 0, "wind " + wind + ": dust lifted");
+                assertTrue(high <= 1e-3 * all, String.format(java.util.Locale.ROOT, "wind %.1f: %.2f of %.2f kg within 20 m of the roof's height at 170 s",
+                        wind, high, all));
+            }
+        }
+    }
+
+    /** The surroundings' columns by the nearest read one: direction by sector, radius by the band nearest in log space. */
+    @Test
+    void nearestColumnByDirectionAndBand() {
+        short[] cells = new short[GroundDust.SECTORS * GroundDust.BANDS.length];
+        for (int k = 0; k < GroundDust.SECTORS; k++)
+            for (int b = 0; b < GroundDust.BANDS.length; b++) cells[k * GroundDust.BANDS.length + b] = ua.zentix.incoming.util.DustGround.pack(100 * k + b, 1);
+        cells[3 * GroundDust.BANDS.length + 2] = ua.zentix.incoming.util.DustGround.UNKNOWN;
+        assertEquals(0, ua.zentix.incoming.util.DustGround.nearest(cells, 1, 0.1));
+        assertEquals(4, ua.zentix.incoming.util.DustGround.nearest(cells, 500, 1));
+        assertEquals(701, ua.zentix.incoming.util.DustGround.nearest(cells, 7, -1));
+        assertEquals(402, ua.zentix.incoming.util.DustGround.nearest(cells, -10, -1));
+        assertTrue(Double.isNaN(ua.zentix.incoming.util.DustGround.nearest(cells, -10, 1)), "unknown column");
+        assertEquals(-64, ua.zentix.incoming.util.DustGround.surface(ua.zentix.incoming.util.DustGround.pack(-64, 3)));
+        assertEquals(3, ua.zentix.incoming.util.DustGround.kind(ua.zentix.incoming.util.DustGround.pack(-64, 3)));
+    }
+
+    /**
      * How much dust is based on the material, and not “ground or building”: on solid (stone, brick) - only settled dust
      *  ({@code Surface.HARD}, 0,6 g/m²), tens of times less than on bare ground.
      */

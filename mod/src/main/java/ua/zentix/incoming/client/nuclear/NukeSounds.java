@@ -211,7 +211,7 @@ public final class NukeSounds {
         private final Map<Clatter.Event, WaveEvents.Receipt> traced = ClientNuclear.DIAG ? new IdentityHashMap<>() : null;
         private final Clatter.ArrivalTrace arrivalTrace = ClientNuclear.DIAG ? this::traceArrival : null;
         private final List<Clatter.Play> plays = new ArrayList<>();
-        private final int[] heardClatter = new int[Clatter.KINDS];
+        private final int[] heardClatter = new int[Clatter.WAVE_KINDS];
         private final double[] loudestClatter = {Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY};
         /** Terrain echo, live only. */
         @Nullable
@@ -276,8 +276,8 @@ public final class NukeSounds {
         private void clatter(ClientLevel level, Ruins ruins) {
             var batch = ruins.batch;
             double weight = batch.packet().weight();
-            double[] watts = new double[Clatter.KINDS], seconds = new double[Clatter.KINDS], x = new double[Clatter.KINDS],
-                    y = new double[Clatter.KINDS], z = new double[Clatter.KINDS];
+            double[] watts = new double[Clatter.WAVE_KINDS], seconds = new double[Clatter.WAVE_KINDS], x = new double[Clatter.WAVE_KINDS],
+                    y = new double[Clatter.WAVE_KINDS], z = new double[Clatter.WAVE_KINDS];
             for (S2C.NukeDebris.Piece piece : ruins.pieces) {
                 BlockPos pos = piece.pos();
                 double kg = Shielding.density(level, pos, piece.state());
@@ -293,7 +293,7 @@ public final class NukeSounds {
                 y[kind] += w * c.y;
                 z[kind] += w * c.z;
             }
-            for (int k = 0; k < Clatter.KINDS; k++) {
+            for (int k = 0; k < Clatter.WAVE_KINDS; k++) {
                 if (watts[k] <= 0) continue;
                 Vec3 at = new Vec3(x[k] / watts[k], y[k] / watts[k], z[k] / watts[k]);
                 double start = d.arrivalTicks(at.distanceTo(d.burst()));

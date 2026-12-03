@@ -46,6 +46,39 @@ public final class StrikeCloudsGameTests {
     }
 
     /**
+     * The surroundings a blast carries ({@link StrikeClouds#around}) are the columns the client reads: a hit on the roof of a stone
+     * block 7 × 7 m and 6 m high in a grass field reads the roof (hard, its top) at 3 m and the grass (under sod, 6 m lower) from
+     * 6 m out to the site's edge, in every direction. The client's dust drains over the roof's edges by them where it has no chunk of its own.
+     */
+    @GameTest(template = "range", timeoutTicks = 20, batch = "strike_clouds_around", skyAccess = true)
+    public static void aBlastCarriesTheColumnsAroundIt(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        for (int dx = -3; dx <= 3; dx++)
+            for (int dz = -3; dz <= 3; dz++)
+                for (int dy = 0; dy < 6; dy++) h.setBlock(CENTER.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.STONE);
+        Vec3 roof = Vec3.atBottomCenterOf(h.absolutePos(CENTER.above(6)));
+        short[] cells = StrikeClouds.around(level, roof).orElseThrow().cells();
+        int bands = ua.zentix.incoming.util.DustGround.BANDS.length;
+        for (int k = 0; k < ua.zentix.incoming.util.DustGround.SECTORS; k++)
+            for (int b = 0; b < bands; b++) {
+                short cell = cells[k * bands + b];
+                // the site is 64 m across: 48 m out lies past it (read, its ground not the site's)
+                if (ua.zentix.incoming.util.DustGround.BANDS[b] > 30) {
+                    h.assertTrue(ua.zentix.incoming.util.DustGround.known(cell), "direction " + k + ", 48 m: not read");
+                    continue;
+                }
+                boolean onRoof = b == 0;
+                int surface = onRoof ? (int) roof.y : (int) roof.y - 6;
+                int kind = onRoof ? ua.zentix.incoming.util.DustGround.HARD : ua.zentix.incoming.util.DustGround.COVERED;
+                h.assertTrue(ua.zentix.incoming.util.DustGround.known(cell) && ua.zentix.incoming.util.DustGround.surface(cell) == surface
+                                && ua.zentix.incoming.util.DustGround.kind(cell) == kind,
+                        "direction " + k + ", " + ua.zentix.incoming.util.DustGround.BANDS[b] + " m: surface " + ua.zentix.incoming.util.DustGround.surface(cell)
+                                + " kind " + ua.zentix.incoming.util.DustGround.kind(cell) + ", expected " + surface + " kind " + kind);
+            }
+        h.succeed();
+    }
+
+    /**
      * A Shahed hits; ten minutes later a friend joins next to it. The friend's client gets the very packet the watchers got
      * live, ten minutes old, in the air of its moment, over the ground as it was before the crater; and the crater fire
      * still burning. A friend beyond the packet's reach gets nothing of it. A watcher present has the list within a
@@ -97,6 +130,7 @@ public final class StrikeCloudsGameTests {
                 h.assertTrue(Math.abs(age - expected) < 1e-9, "age " + age + " s, expected " + expected);
                 h.assertTrue(age >= 600, "younger than ten minutes: " + age);
                 h.assertTrue(c.surface() == (float) at.y, "ground before the crater " + c.surface() + ", the grass top " + at.y);
+                h.assertTrue(sent.around().isPresent(), "the live blast carries no surroundings");
                 h.assertTrue(Math.abs(c.air().wind().direction() - air.wind().direction()) < 1e-3
                         && Math.abs(c.air().wind().speed() - air.wind().speed()) < 1e-3, "not the air of its moment: " + c.air() + " against " + air);
                 h.assertTrue(joiner.got.getFirst().clouds().stream().anyMatch(x -> x.kind() == S2C.StrikeClouds.FUEL

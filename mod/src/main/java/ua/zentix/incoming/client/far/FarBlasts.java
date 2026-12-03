@@ -1,7 +1,6 @@
 package ua.zentix.incoming.client.far;
 
 import net.minecraft.client.Minecraft;
-import ua.zentix.incoming.client.fx.smoke.HazeField;
 import ua.zentix.incoming.client.fx.smoke.HeroShape;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.phys.Vec3;
@@ -22,6 +21,7 @@ import ua.zentix.incoming.client.sound.Acoustics;
 import ua.zentix.incoming.client.sound.BlastSounds;
 import ua.zentix.incoming.client.sound.Outdoor;
 import ua.zentix.incoming.net.S2C;
+import ua.zentix.incoming.util.DustGround;
 import ua.zentix.incoming.nuclear.model.BlackBody;
 import ua.zentix.incoming.nuclear.model.ChemicalFront;
 import ua.zentix.incoming.nuclear.model.ShockOptics;
@@ -292,15 +292,13 @@ public final class FarBlasts {
         /** Among this frame's most overdue rebuilds ({@link #volPlan}). */
         boolean volGo;
 
-        /** This frame's shares of the cloud (set before it emits, {@link #heroSlots}): its volume, the haze; the rest is matter rows. */
-        double volumeShare, hazeShare;
-        /** The haze may draw it this frame (its shape exists or a new one fits this frame's builds). */
-        boolean hazeOk;
+        /** This frame's share of the cloud its volume draws (set before it emits, {@link #heroSlots}); the rest is matter rows. */
+        double volumeShare;
 
-        /** The share its volume and the haze draw: its clumps go to the matter rows at the rest ({@code Sink.hero}). */
+        /** The share its volume draws: its clumps go to the matter rows at the rest ({@code Sink.hero}). */
         @Override
         public double heroShare() {
-            return volumeShare + hazeShare;
+            return volumeShare;
         }
 
         /** The model's volume shape at an age ({@link ShapeTrack}). */
@@ -399,13 +397,11 @@ public final class FarBlasts {
             if (!alive || level != Minecraft.getInstance().level) return false;
             double t = sourceAge(seconds);
             if (t >= Math.max(model.life, water == null ? 0 : water.mistLife())) return false;
-            // with the volume on, a land cloud's cap, stem, skirt and ground dust are drawn only as its volume (hero.glsl) and
-            // the haze (HazeField: the share no slot draws); their clumps are not even planned. Curtain, condensation and water
-            // go to the matter rows (MatterRows); a water strike's cloud, and every cloud with the volume off, as clumps
-            // with the volume on, a land cloud wholly drawn by its volume and the haze emits no cap, stem, skirt or ground clumps;
-            // otherwise they go to the matter rows at the share those leave (heroShare), so a cloud past both (beyond the haze's
-            // grid without a slot) is drawn for its whole life. A water strike's cloud, and every cloud with the volume off, as clumps
-            if (t < model.life && !(water == null && ua.zentix.incoming.client.fx.smoke.SmokeFrame.volumeOn && volumeShare + hazeShare >= 1 - 1e-4)) {
+            // with the volume on, a land cloud wholly drawn by its volume (hero.glsl) emits no cap, stem, skirt or ground clumps;
+            // otherwise they go to the matter rows at the share it leaves (heroShare: a slot fading, a cloud past the slot cap), so
+            // the cloud is drawn for its whole life. Curtain, condensation and water go to the matter rows (MatterRows); a water
+            // strike's cloud, and every cloud with the volume off, as clumps
+            if (t < model.life && !(water == null && ua.zentix.incoming.client.fx.smoke.SmokeFrame.volumeOn && volumeShare >= 1 - 1e-4)) {
                 double growth = puffGrowth(seconds);
                 // the airburst cloud — its own frames (by the cloud's growth, like a smoke cloud); the dust of a crushed target — frames
                 // of its own matter: loose — ejecta, cohesive — crush (by the share of its life)
@@ -646,7 +642,7 @@ public final class FarBlasts {
             ua.zentix.incoming.warhead.BuriedBlast law = BlastSource.law(pos.y, p.surfaceY());
             if (!law.breaches()) return null;
             Vec3 top = new Vec3(pos.x, p.surfaceY(), pos.z);
-            CloudModel model = CloudModel.buried(source, air(level, pos, resent), law, ground.isWater(), ground(level, top));
+            CloudModel model = CloudModel.buried(source, air(level, pos, resent), law, ground.isWater(), ground(level, top, p.around()));
             return cloud(level, source, model, top, ground, p.seed(), source, resent);
         }
         // The impact is on whatever is under the point (ground, roof, wall — it does not matter; above a craft in the air — the terrain far below): what
@@ -654,7 +650,7 @@ public final class FarBlasts {
         // breach along the axis of impact (the support in the packet, target)
         double hob = overSurface(level, pos, resent);
         BlastTarget target = target(p, ground, source.chargeKg(), hob);
-        return cloud(level, source, new CloudModel(source, air(level, pos, resent), target, hob, ground(level, pos)), pos, ground, p.seed(),
+        return cloud(level, source, new CloudModel(source, air(level, pos, resent), target, hob, ground(level, pos, p.around())), pos, ground, p.seed(),
                 source, resent);
     }
 
@@ -730,49 +726,36 @@ public final class FarBlasts {
         if (level == null) return null;
         double hob = heightAbove(level, pos);
         return cloud(level, source, new CloudModel(source, air(level, pos, resent), BlastTarget.of(GroundMaterial.STONE, source.chargeKg(), hob), hob,
-                ground(level, pos)), pos, GroundMaterial.STONE, seed, source, resent);
+                ground(level, pos, java.util.Optional.empty())), pos, GroundMaterial.STONE, seed, source, resent);
     }
 
     /**
-     * What lies around the place {@code pos} by sectors ({@code GroundDust.SECTORS}) and radii ({@code GroundDust.BANDS}, up to
-     * 48 m): the top block of the {@code MOTION_BLOCKING} heightmap (grass without collision does not hold the map; the top is sod) in
-     * the middle of the sector at this radius — its material and the height of its top above {@code pos}: a roof, a street or a slope.
-     * Loose: ground without sod, sand, gravel, snow, farmland; sod and foliage hold the ground under them; the rest (stone,
-     * brick, planks, metal) — hard: on it only settled dust; water — no dust. The terrain the layer runs down to is the same
-     * top anywhere ({@link FarTerrain}: the client's chunks, farther out the map tiles). Where the client has no chunk — as for
-     * the nuke: bare ground ({@code Surface.REFERENCE}) at the map tile's height, and if there is none, the height is unknown (a flat
-     * surface at the blast's height above what is under the point, lower; ⚠ a hit on a roof beyond the drawing range without a terrain map —
-     * dust at the roof's height: the client does not see it). Permeable foliage does not stand in for the forest floor: in a finished chunk under the canopy
-     * the first solid surface is sought ({@code FarTerrain.dustY}); it gives dust by its own material. Logs, roofs,
-     * rock and water stop the flow alike; unknown terrain of the map remains an approximation.
+     * What lies around the place {@code pos} by sectors and radii ({@link DustGround}, up to 48 m): the column's dust top (the
+     * {@code MOTION_BLOCKING} top; under a canopy the first solid below it: permeable foliage does not stand in for the forest
+     * floor) in the middle of the sector at this radius, its class and the height of its top above {@code pos}: a roof, a street or
+     * a slope. Loose: ground without sod, sand, gravel, snow, farmland; sod and foliage hold the ground under them; the rest
+     * (stone, brick, planks, metal): hard, on it only settled dust; water: no dust. Read from the client's chunk; where it has
+     * none, from the server's measurement of the same columns at the blast ({@code around}: beyond the client's view and in a
+     * replay); where neither, as for the nuke: bare ground ({@code Surface.REFERENCE}) at the map tile's height, or unknown (a flat
+     * surface at the blast's height above what is under the point, lower). The terrain the layer runs down to anywhere is the
+     * same top ({@link FarTerrain}: the client's chunks, farther out the map tiles), and where those are unknown the server's
+     * nearest measured column. Logs, roofs, rock and water stop the flow alike.
      */
-    static ua.zentix.incoming.client.fx.smoke.GroundDust.Ground ground(ClientLevel level, Vec3 pos) {
-        int n = ua.zentix.incoming.client.fx.smoke.GroundDust.SECTORS;
-        double[] bands = ua.zentix.incoming.client.fx.smoke.GroundDust.BANDS;
-        double[][] loose = new double[n][bands.length], covered = new double[n][bands.length], hard = new double[n][bands.length],
-                height = new double[n][bands.length];
+    static ua.zentix.incoming.client.fx.smoke.GroundDust.Ground ground(ClientLevel level, Vec3 pos, java.util.Optional<S2C.Blast.Around> around) {
+        int bands = DustGround.BANDS.length;
+        short[] measured = around.map(S2C.Blast.Around::cells).filter(c -> c.length == DustGround.SECTORS * bands).orElse(null);
+        short[] cells = new short[DustGround.SECTORS * bands];
+        double[] tiles = new double[cells.length];
         Sightline.Heights relief = FarTerrain.dust(level);
-        for (int k = 0; k < n; k++) {
-            double a = 2 * Math.PI * (k + 0.5) / n;
-            for (int b = 0; b < bands.length; b++) {
-                int x = (int) Math.floor(pos.x + bands[b] * Math.cos(a)), z = (int) Math.floor(pos.z + bands[b] * Math.sin(a));
+        for (int k = 0; k < DustGround.SECTORS; k++)
+            for (int b = 0; b < bands; b++) {
+                int x = DustGround.x(pos, k, b), z = DustGround.z(pos, k, b), i = k * bands + b;
                 net.minecraft.world.level.chunk.LevelChunk chunk = level.getChunkSource().getChunk(x >> 4, z >> 4, false);
-                if (chunk == null) {
-                    loose[k][b] = 1;
-                    height[k][b] = relief.at(x, z) - pos.y;
-                    continue;
-                }
-                int y = FarTerrain.dustY(chunk, x, z);
-                height[k][b] = y + 1 - pos.y;
-                net.minecraft.world.level.block.state.BlockState top = chunk.getBlockState(new net.minecraft.core.BlockPos(x, y, z));
-                if (!top.getFluidState().isEmpty()) continue;
-                if (loose(top)) loose[k][b] = 1;
-                else if (sod(top)) covered[k][b] = 1;
-                else hard[k][b] = 1;
+                cells[i] = chunk != null ? DustGround.read(chunk, x, z) : measured != null ? measured[i] : DustGround.UNKNOWN;
+                tiles[i] = DustGround.known(cells[i]) ? Double.NaN : relief.at(x, z);
             }
-        }
-        return new ua.zentix.incoming.client.fx.smoke.GroundDust.Ground(loose, covered, hard, height,
-                (dx, dz) -> relief.at((int) Math.floor(pos.x + dx), (int) Math.floor(pos.z + dz)) - pos.y);
+        return ua.zentix.incoming.client.fx.smoke.GroundDust.Ground.read(cells, tiles, pos.y,
+                (dx, dz) -> relief.at((int) Math.floor(pos.x + dx), (int) Math.floor(pos.z + dz)), measured);
     }
 
     /** Ground under sod on top: dust is there below, but the sod holds it (tear-off from 3 m/s). */
@@ -835,7 +818,7 @@ public final class FarBlasts {
         if (level == null) return new CloudModel(source, CloudModel.Air.STANDARD, BlastTarget.of(mat, source.chargeKg(), 0), 0,
                 ua.zentix.incoming.client.fx.smoke.GroundDust.Ground.BARE);
         double hob = overSurface(level, p.pos());
-        return new CloudModel(source, air(level, p.pos()), target(p, mat, source.chargeKg(), hob), hob, ground(level, p.pos()));
+        return new CloudModel(source, air(level, p.pos()), target(p, mat, source.chargeKg(), hob), hob, ground(level, p.pos(), p.around()));
     }
 
     /**
@@ -1239,21 +1222,13 @@ public final class FarBlasts {
                 heroLeft++;
             }
         }
-        // this frame's shares, before any cloud emits: volume (its slot), haze (what the slot leaves, where its grid covers the cloud
-        // and its shape is there or a new one fits this frame's builds), the rest matter rows
-        int fresh = 0;
+        // this frame's shares, before any cloud emits: volume (its slot), the rest matter rows
         for (Event e : EVENTS) {
-            e.volumeShare = e.hazeShare = 0;
-            e.hazeOk = false;
+            e.volumeShare = 0;
             if (!drawn(e)) continue;
             double t = BlastTime.seconds(BlastTime.ticks(), e.born, partial);
             if (t < 0 || t >= e.model.life) continue;
-            double c = cover(e, t, eye);
-            double slot = e.heroSlot ? e.hero : 0;
-            e.hazeOk = c > 0 && slot < 1 && (!e.vol.empty() || fresh++ < HAZE_NEW_PER_FRAME);
-            double[] sh = shares(slot, c, e.hazeOk);
-            e.volumeShare = sh[0];
-            e.hazeShare = sh[1];
+            e.volumeShare = shares(e.heroSlot ? e.hero : 0)[0];
         }
         heroCandidates = candidates;
         long spent = System.nanoTime() - now;
@@ -1328,51 +1303,20 @@ public final class FarBlasts {
     private static long volSpent, volFrom;
 
 
-    /** The haze grid's coverage of the cloud's centre at age t ({@link HazeField#coverage}). */
-    private static double cover(Event e, double t, Vec3 eye) {
-        return HazeField.coverage(e.x + e.model.driftX(t) - eye.x, e.z + e.model.driftZ(t) - eye.z);
-    }
-
     /**
-     * A cloud's shares this frame (volume, haze, matter rows; they sum to 1, its matter whole): its slot's share {@code slot}, the
-     * haze what the slot leaves within the haze grid's cover ({@code cover}) if it may draw it ({@code hazeOk}), matter rows the
-     * rest. Handover by need: only a cloud past the {@link #VOL_MAX} largest on screen, or fading out of its slot, goes to the
-     * haze; a slotted cloud keeps its volume to the end at any age and distance. A handover by age near the eye turned the clouds
-     * players look at into 16 m haze at half their life while far ones kept their billows (review of A4), and the haze dropping
-     * far matter made a Shahed-136 seen from 3 km vanish at 0.6 of its life (Review856HazeTest).
+     * A cloud's shares this frame (volume, matter rows; they sum to 1, its matter whole): its slot's share {@code slot}, matter rows
+     * the rest. Handover by need: only a cloud past the {@link #VOL_MAX} largest on screen, or fading out of its slot, goes to the
+     * matter rows; a slotted cloud keeps its volume to the end at any age and distance (the pall pass draws it in the per-pixel
+     * ray or the screen grid by its size on screen, {@code HeroTiles}). A handover by age near the eye turned the clouds players
+     * look at into 16 m haze at half their life while far ones kept their billows (review of A4).
      */
-    static double[] shares(double slot, double cover, boolean hazeOk) {
-        double haze = hazeOk ? (1 - slot) * cover : 0;
-        return new double[]{slot, haze, Math.max(1 - slot - haze, 0)};
+    static double[] shares(double slot) {
+        return new double[]{slot, Math.max(1 - slot, 0)};
     }
 
-    /** A land cloud of this world, alive: drawn by its volume and the haze (water strikes' clouds are clumps). */
+    /** A land cloud of this world, alive: drawn by its volume (water strikes' clouds are clumps). */
     private static boolean drawn(Event e) {
         return e.alive && e.water == null && e.level == Minecraft.getInstance().level;
-    }
-
-    /**
-     * New shapes the haze builds a frame beyond the volume plan (a burst of resent clouds spreads over frames); a cloud still
-     * waiting is drawn by its matter rows meanwhile, never missing.
-     */
-    static final int HAZE_NEW_PER_FRAME = 8;
-    private static final float[] HAZE_SHAPE = new float[HeroShape.TEXELS * 4];
-
-    /**
-     * The share of every land cloud no volume draws (slots past the cap, a slot fading, the handover) into the raid's haze
-     * {@code h}, after {@link #heroes} (its rebuild plan covers these clouds). Returns the clouds added.
-     */
-    public static int haze(Vec3 eye, float partial, HazeField h) {
-        h.begin(eye.x, eye.z);
-        int added = 0;
-        for (Event e : EVENTS) {
-            if (!e.hazeOk || !(e.hazeShare > 1e-4)) continue;
-            double t = BlastTime.seconds(BlastTime.ticks(), e.born, partial);
-            if (!volShape(e, t, HAZE_SHAPE, 0)) continue;
-            h.add(HAZE_SHAPE, 0, e.hazeShare, e.x - eye.x, e.y - eye.y, e.z - eye.z);
-            added++;
-        }
-        return added;
     }
 
     /** Volume shape of {@code e} at age t into {@code out} at {@code at} (base-relative), from its track or a rebuild. */
@@ -1430,8 +1374,7 @@ public final class FarBlasts {
         for (Event e : EVENTS) {
             e.hero = 0;
             e.heroSlot = false;
-            e.volumeShare = e.hazeShare = 0;
-            e.hazeOk = false;
+            e.volumeShare = 0;
         }
         heroesShown = 0;
     }
@@ -1448,7 +1391,7 @@ public final class FarBlasts {
         b.append(String.format(Locale.ROOT, "calls %d events %d slotted %d shown %d max %d entered %d left %d cpu %.2f ms/frame (max %.2f)", heroCalls,
                 heroCandidates, slotted, heroesShown, HERO_MAX, heroEntered, heroLeft, heroSpentCalls > 0 ? heroSpentNanos * 1e-6 / heroSpentCalls : 0,
                 heroSpentMax * 1e-6));
-        b.append(" builds ").append(volBuilds).append(' ').append(ua.zentix.incoming.client.fx.smoke.SmokeFrame.hazeDescribe());
+        b.append(" builds ").append(volBuilds);
         heroSpentNanos = heroSpentMax = 0;
         heroSpentCalls = 0;
         volBuilds = 0;

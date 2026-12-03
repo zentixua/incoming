@@ -22,6 +22,7 @@ import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.client.fx.smoke.Ejecta;
 import ua.zentix.incoming.client.sound.BlastEchoes;
 import ua.zentix.incoming.client.sound.BlastSounds;
+import ua.zentix.incoming.client.sound.StrikeClatter;
 import ua.zentix.incoming.client.sound.OwnSources;
 import ua.zentix.incoming.defense.InterceptorSpec;
 import ua.zentix.incoming.net.S2C;
@@ -762,14 +763,21 @@ public final class BlastEffects {
     }
 
     /**
-     * The roof above the cavity collapsed to the surface: dust above the collapse (cavity-volume soil, no heat — near the ground, with the wind; drawn
-     * by the layer) and collapse rumble.
+     * Fallen material: dust above it (its volume of material, no heat — near the ground, with the wind; drawn by the layer)
+     * and its sound. A strike's collapse ({@code fall} above 0) clatters as the nuclear ruins do ({@link StrikeClatter}: its
+     * mass falling its mean height); the surface subsiding into a bomb's cavity is a ground rumble.
      */
     public static void collapse(S2C.Collapse p) {
         Vec3 pos = p.pos();
         GroundMaterial mat = GroundMaterial.byId(p.material());
-        double tnt = BuriedBlast.collapseTnt(p.volume());
         collapseCloud(p, null);
+        if (p.fall() > 0) {
+            ClientLevel world = Minecraft.getInstance().level;
+            if (world != null) StrikeClatter.collapse(pos, p.volume() * ua.zentix.incoming.nuclear.radiation.Shielding.material(world,
+                    BlockPos.containing(pos), mat.particleBlock()), p.fall());
+            return;
+        }
+        double tnt = BuriedBlast.collapseTnt(p.volume());
         if (!FarBlasts.near(pos)) return;
         Effects.add(new Timeline(pos, mat, 0, null) {
             @Override

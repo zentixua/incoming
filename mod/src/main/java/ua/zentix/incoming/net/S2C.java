@@ -55,7 +55,7 @@ public final class S2C {
      * ({@link #NO_WEAPON}) — infer from kind as kind was chosen then ({@link #weaponType}).
      */
     public record Blast(int kind, Vec3 pos, int material, float surfaceY, long seed, Optional<UUID> projectile, int weapon, Vec3 axis,
-                        boolean fuelApart, Optional<Support> support, int show) implements CustomPacketPayload {
+                        boolean fuelApart, Optional<Support> support, int show, Optional<Around> around) implements CustomPacketPayload {
         public static final int DRONE = 0, MISSILE = 1, BUNKER = 2, ROCKET = 3;
         /** No weapon in packet (recording predates this field). */
         public static final int NO_WEAPON = -1;
@@ -80,6 +80,8 @@ public final class S2C {
          */
         private static final StreamCodec<ByteBuf, Integer> SHOW = StreamCodecs.trailing(ByteBufCodecs.VAR_INT.map(v -> v - 1, v -> v + 1),
                 ua.zentix.incoming.warhead.StrikeShow.NONE);
+        /** No surroundings (recording predates the field; serverless explosion): the client reads only its own chunks. */
+        private static final StreamCodec<ByteBuf, Optional<Around>> AROUND = StreamCodecs.trailing(ByteBufCodecs.optional(Around.CODEC), Optional.empty());
         public static final StreamCodec<ByteBuf, Blast> CODEC = StreamCodec.of((b, p) -> {
             ByteBufCodecs.VAR_INT.encode(b, p.kind);
             StreamCodecs.VEC3.encode(b, p.pos);
@@ -92,9 +94,48 @@ public final class S2C {
             FUEL_APART.encode(b, p.fuelApart);
             SUPPORT.encode(b, p.support);
             SHOW.encode(b, p.show);
+            AROUND.encode(b, p.around);
         }, b -> new Blast(ByteBufCodecs.VAR_INT.decode(b), StreamCodecs.VEC3.decode(b), ByteBufCodecs.VAR_INT.decode(b),
                 ByteBufCodecs.FLOAT.decode(b), ByteBufCodecs.VAR_LONG.decode(b), PROJECTILE.decode(b), WEAPON.decode(b), AXIS.decode(b),
-                FUEL_APART.decode(b), SUPPORT.decode(b), SHOW.decode(b)));
+                FUEL_APART.decode(b), SUPPORT.decode(b), SHOW.decode(b), AROUND.decode(b)));
+
+        /** Explosion without surroundings ({@link Around}): the client reads only its own chunks. */
+        public Blast(int kind, Vec3 pos, int material, float surfaceY, long seed, Optional<UUID> projectile, int weapon, Vec3 axis,
+                     boolean fuelApart, Optional<Support> support, int show) {
+            this(kind, pos, material, surfaceY, seed, projectile, weapon, axis, fuelApart, support, show, Optional.empty());
+        }
+
+        /**
+         * The surface around the blast as the server measured it at the blast ({@link ua.zentix.incoming.util.DustGround#sample}:
+         * every direction and band, packed): the client's dust lies on it where the client has no chunk of its own.
+         */
+        public record Around(short[] cells) {
+            public static final StreamCodec<ByteBuf, Around> CODEC = StreamCodec.of((b, a) -> {
+                ByteBufCodecs.VAR_INT.encode(b, a.cells.length);
+                for (short c : a.cells) b.writeShort(c);
+            }, b -> {
+                int n = ByteBufCodecs.VAR_INT.decode(b);
+                if (n < 0 || 2L * n > b.readableBytes()) throw new io.netty.handler.codec.DecoderException("surroundings of " + n + " columns");
+                short[] cells = new short[n];
+                for (int i = 0; i < n; i++) cells[i] = b.readShort();
+                return new Around(cells);
+            });
+
+            @Override
+            public boolean equals(Object o) {
+                return o instanceof Around a && java.util.Arrays.equals(cells, a.cells);
+            }
+
+            @Override
+            public int hashCode() {
+                return java.util.Arrays.hashCode(cells);
+            }
+
+            @Override
+            public String toString() {
+                return "Around" + java.util.Arrays.toString(cells);
+            }
+        }
 
         /** Explosion without a show ({@code StrikeShow.NONE}). */
         public Blast(int kind, Vec3 pos, int material, float surfaceY, long seed, Optional<UUID> projectile, int weapon, Vec3 axis,
@@ -347,17 +388,49 @@ public final class S2C {
     }
 
     /**
-     * Roof above cavity collapsed: surface subsidence.
+     * Fallen material: a strike's collapse (what lost support fell, {@code fall} above 0) or the surface subsiding into a
+     * bomb's cavity ({@code fall} 0).
      *
-     * @param volume ground volume lost into subsidence, m³ (cavity volume; recordings predating field: {@link #OLD_VOLUME})
+     * @param volume material volume, m³ (cavity volume for subsidence; recordings predating field: {@link #OLD_VOLUME})
+     * @param fall   mean height the collapse's material fell, m; 0 for subsidence and recordings predating the field
      */
-    public record Collapse(Vec3 pos, int material, float volume) implements CustomPacketPayload {
+    public record Collapse(Vec3 pos, int material, float volume, float fall) implements CustomPacketPayload {
         public static final Type<Collapse> TYPE = new Type<>(Incoming.id("collapse"));
         /** Volume for recordings predating field: 2.4 t cavity (3.4 m radius), m³. */
         public static final float OLD_VOLUME = 160;
         public static final StreamCodec<ByteBuf, Collapse> CODEC = StreamCodec.composite(
                 StreamCodecs.VEC3, Collapse::pos, ByteBufCodecs.VAR_INT, Collapse::material,
-                StreamCodecs.trailing(ByteBufCodecs.FLOAT, OLD_VOLUME), Collapse::volume, Collapse::new);
+                StreamCodecs.trailing(ByteBufCodecs.FLOAT, OLD_VOLUME), Collapse::volume,
+                StreamCodecs.trailing(ByteBufCodecs.FLOAT, 0f), Collapse::fall, Collapse::new);
+
+        /** Subsidence into a cavity (nothing fell through air). */
+        public Collapse(Vec3 pos, int material, float volume) {
+            this(pos, material, volume, 0);
+        }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * A conventional destruction sound source ({@code client.sound.Clatter}): glass a charge's wave broke ({@code Shatter})
+     * or a debris piece landing ({@code DebrisEntity}). The client turns it into sound power by the clatter law and sums
+     * arrivals at its ear by power.
+     *
+     * @param kind   {@link #GLASS}, {@link #LANDING} (clod, stone, chip) or {@link #METAL} (a weapon part); the same numbers as
+     *               {@code Clatter}'s kinds
+     * @param kg     mass, kg
+     * @param speed  speed the wave threw it at (glass) or it struck the ground at (landing), m/s
+     * @param height height it falls before landing, m (0: it landed)
+     */
+    public record Clatter(Vec3 pos, int kind, float kg, float speed, float height) implements CustomPacketPayload {
+        public static final int GLASS = 0, LANDING = 2, METAL = 3;
+        public static final Type<Clatter> TYPE = new Type<>(Incoming.id("clatter"));
+        public static final StreamCodec<ByteBuf, Clatter> CODEC = StreamCodec.composite(
+                StreamCodecs.VEC3, Clatter::pos, ByteBufCodecs.VAR_INT, Clatter::kind, ByteBufCodecs.FLOAT, Clatter::kg,
+                ByteBufCodecs.FLOAT, Clatter::speed, ByteBufCodecs.FLOAT, Clatter::height, Clatter::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

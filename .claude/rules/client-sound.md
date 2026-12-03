@@ -300,6 +300,13 @@ file changes.
   (`SoundEngine.tickNonPaused`), while `isActive` still says “playing” based on the start record (same for `SirenSound`);
   master volume 0 does not remove channels (listener gain), only prevents new engine sounds. Do not start while
   category volume is zero (`canStartSilent` would hold a silent channel).
+- Committed sound files are not bit-reproducible: rebuilding unchanged code leaves a residual of −12 to −22 dB re the
+  committed file (B-2 loop −12.5, falling bomb −19.4, measured on `bomber`), from the inputs outside the tree (Freesound
+  downloads, library versions). `EXTERNAL` media are pinned by SHA-256; Freesound files are not. A section build
+  rewrites every file of the section: commit the files your change targets and `git checkout` the rest with their
+  `Spectra` lines. Synthesis draws from its section's generator in call order (`syn.rng`): removing or adding a call
+  changes the take of every later synthesis in that section; a new take must pass `SoundAssetsTest` like any file
+  (`bomb.drill` measures −14.3 LUFS circular in a fresh take, against −13.5 ± 0.5).
 - Synthesis without Freesound recordings (cloud, Freesound unavailable):
   `uv run tools/build_sounds.py --alone <sections>` builds only these sections, preserving other `sounds.json` events
   and credits; sections using recordings cannot be built this way.
@@ -308,6 +315,9 @@ file changes.
   file normalized to reference `Loudness.ENGINE_LUFS` using its loudness from `Spectra`, no louder than ceiling
   (`*_LUFS`, measured by `build_sounds.py --measure` on built files, without Freesound); sound arrives at sound speed.
   No manual ranges (`ClientSounds.at` with volume > 1). Bomb sounds belong to S5, SAM sounds to S6.
+- Conventional strike glass (`Shatter`), collapse falls (`S2C.Collapse.fall`) and landing debris/boosters
+  (`S2C.Clatter`) go through the nuclear `Clatter` (`StrikeClatter`, conventional ceiling), not vanilla block sounds at
+  manual ranges; cavity subsidence (`fall` 0) keeps the ground quake.
 - Nuclear destruction near the listener (`Clatter`) and burning-city roar (`FireRoar`) use a source law without
   Minecraft: sound power is a fraction of dislodged energy (`Clatter.watts`: m(v²/2 + g·h) × `IMPACT_EFFICIENCY` over
   √(2h/g)) or flame heat (`FLAME_EFFICIENCY`), path `Propagation`, volume `Loudness` with nuclear ceiling. Thousands of
