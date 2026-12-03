@@ -52,6 +52,19 @@ uniform vec4 PallInterleave;
 uniform float PallClamp;
 
 out vec4 fragColor;
+// the history holds PallHalf.y halves side by side (1: the whole ray; 2: and the conventional volumes alone, fx_pall heroColor);
+// this draw resolves half PallHalf.x, its rays in Sampler0, the same rules for both
+uniform vec2 PallHalf;
+
+// one half's size and its offset in the history
+ivec2 historySize() {
+    ivec2 s = textureSize(Sampler1, 0);
+    return ivec2(s.x / max(int(PallHalf.y + 0.5), 1), s.y);
+}
+
+ivec2 historyAt() {
+    return ivec2(int(PallHalf.x + 0.5) * historySize().x, 0);
+}
 
 // History at history-frame lattice point at (bilinear between its four pixels), only from the pixels that saw the same place
 // as this pixel: each pixel's world distance in the previous frame (Sampler4 at its ray pixel, carried to the history point
@@ -61,7 +74,7 @@ out vec4 fragColor;
 // away only 1/n per frame, a trail behind every silhouette. Taken weight: how much of the bilinear footprint was the same
 // place (0: none — the pixel restarts from its rays).
 vec4 placed(vec2 at, vec2 point, ivec2 fullSize, float expect, bool far, out float taken) {
-    ivec2 size = textureSize(Sampler1, 0);
+    ivec2 size = historySize(), off = historyAt();
     vec2 b = floor(at), f = at - b;
     vec4 sum = vec4(0.0);
     taken = 0.0;
@@ -69,7 +82,7 @@ vec4 placed(vec2 at, vec2 point, ivec2 fullSize, float expect, bool far, out flo
         for (int i = 0; i <= 1; i++) {
             ivec2 t = clamp(ivec2(b) + ivec2(i, j), ivec2(0), size - 1);
             float w = mix(1.0 - f.x, f.x, float(i)) * mix(1.0 - f.y, f.y, float(j));
-            vec4 v = texelFetch(Sampler1, t, 0);
+            vec4 v = texelFetch(Sampler1, t + off, 0);
             if (w <= 0.0 || !pallValid(v)) continue;
             ivec2 q = clamp(ivec2((vec2(t) + 0.5) * PallFrame.z), ivec2(0), fullSize - 1);
             float d = pallScene(texelFetch(Sampler4, q, 0).r);
@@ -83,7 +96,7 @@ vec4 placed(vec2 at, vec2 point, ivec2 fullSize, float expect, bool far, out flo
 }
 
 void main() {
-    ivec2 px = ivec2(gl_FragCoord.xy);
+    ivec2 px = ivec2(gl_FragCoord.xy) - historyAt();
     int n = int(PallInterleave.x + 0.5);
     ivec2 o = ivec2(PallInterleave.yz + 0.5);
     ivec2 cells = textureSize(Sampler0, 0);
@@ -181,7 +194,8 @@ void main() {
     if (seen && byWorld) {
         past = placed(lattice, uv * vec2(fullSize), fullSize, prev.w, scene >= PallFrame.w, taken);
     } else if (seen) {
-        past = texture(Sampler1, (lattice + 0.5) / vec2(textureSize(Sampler1, 0)));
+        vec2 inHalf = clamp(lattice, vec2(0.0), vec2(historySize() - 1));
+        past = texture(Sampler1, (inHalf + 0.5 + vec2(historyAt())) / vec2(textureSize(Sampler1, 0)));
     }
     bool pastOk = seen && taken > 0.0 && pallValid(past) && all(lessThanEqual(lo, hi));
     float pull = PallClamp;

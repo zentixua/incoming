@@ -60,6 +60,18 @@ class SoftTexelsGlslTest {
     }
 
     @Test
+    void matterAndLightKindsAreSoftSolidPiecesCrisp() {
+        // a street camera inside a raid drew the 36 m dust ring and the fireballs as texel squares 10-30 pixels wide
+        for (var k : new ua.zentix.incoming.client.fx.particle.Fx.Kind[]{ua.zentix.incoming.client.fx.particle.Fx.Kind.SMOKE,
+                ua.zentix.incoming.client.fx.particle.Fx.Kind.RING, ua.zentix.incoming.client.fx.particle.Fx.Kind.FIRE,
+                ua.zentix.incoming.client.fx.particle.Fx.Kind.FIREBALL})
+            assertTrue(ua.zentix.incoming.client.fx.particle.FxParticle.soft(k), k.name());
+        for (var k : new ua.zentix.incoming.client.fx.particle.Fx.Kind[]{ua.zentix.incoming.client.fx.particle.Fx.Kind.SPARK,
+                ua.zentix.incoming.client.fx.particle.Fx.Kind.FLAKE})
+            assertTrue(!ua.zentix.incoming.client.fx.particle.FxParticle.soft(k), k.name());
+    }
+
+    @Test
     void smoothReadStaysInsideTheSpritesCell() throws IOException {
         // fx.fsh clamps the smooth read into a SOFT_CELL square: every smoke sprite must be exactly one such atlas cell
         String fsh = Files.readString(FX);

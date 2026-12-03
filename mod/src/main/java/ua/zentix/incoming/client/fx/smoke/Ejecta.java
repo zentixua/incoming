@@ -39,6 +39,8 @@ public final class Ejecta {
     static final double G = EjectaLaw.G;
     /** Curtain jets around circle and segments per jet. */
     public static final int JETS = 8, BANDS = 3;
+    /** Segment identities of one curtain: one per jet and band ({@link Jets#slot}). */
+    public static final int SLOTS = JETS * BANDS;
 
     /** Crater radius, m; ballistic ejecta, kg (excluding airborne dust); curtain grains within it, kg. */
     public final double radius, mass, grains;
@@ -134,6 +136,9 @@ public final class Ejecta {
     /** Jet receiver: segment centre − a to centre + a (explosion-relative, m; y up), circular cross-section σ, grains kg. */
     public interface Jets {
         void jet(double x, double y, double z, double ax, double ay, double az, double sigma, double kg);
+
+        /** The next jet segment is band b of jet k, number k·{@link #BANDS} + b ({@code SmokeGrid.Sink#slot}). */
+        default void slot(int id) {}
     }
 
     /** Jet k elevation (rad) from explosion seed: uniform within ±{@link #SPREAD_DEG}° about {@link #ANGLE_DEG}°. */
@@ -170,6 +175,7 @@ public final class Ejecta {
                 double mx = 0.5 * (ra + rb), my = Math.max(0, 0.5 * (ya + yb)), hx = 0.5 * (ra - rb), hy = 0.5 * (ya - yb);
                 double sigma = Math.max(spread * speed(Math.sqrt(ua * ub)) * t, 0.25 * radius);
                 double kg = grains / JETS * (ub - ua) / (1 - uMin);
+                out.slot(k * BANDS + b);
                 out.jet(mx * cx, my, mx * cz, hx * cx, hy, hx * cz, sigma, kg);
             }
         }

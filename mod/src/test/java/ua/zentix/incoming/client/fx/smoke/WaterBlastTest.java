@@ -23,7 +23,7 @@ class WaterBlastTest {
     /** Spray top (center of the highest billow) at age t, m. */
     private static double topBlob(WaterBlast w, double t) {
         double[] top = {0};
-        w.blobs(t, (x, y, z, ax, ay, az, sh, sv, soot, dust, water, r, g, b, k, rise) -> top[0] = Math.max(top[0], y), 0, 0, 0);
+        w.blobs(t, (x, y, z, ax, ay, az, sh, sv, soot, dust, water, r, g, b, k, rise) -> top[0] = Math.max(top[0], y), 0, 0, 0, 0);
         return top[0];
     }
 
@@ -41,7 +41,7 @@ class WaterBlastTest {
                 double f = (i + 0.5) / n * 2 - 1;
                 p.add(new double[]{x + ax * f, y + ay * f, z + az * f, sh, sv, CloudModel.DROP_K * water / n});
             }
-        }, 0, 0, 0);
+        }, 0, 0, 0, 0);
         return p;
     }
 
@@ -214,7 +214,7 @@ class WaterBlastTest {
                 w.blobs(t, (x, y, z, ax, ay, az, sh, sv, soot, dust, wet, r, g, b, k, rise) -> {
                     if (sh == sv) water[0] += wet;
                     else assertTrue(sh > 3 * sv, wt.name() + " at " + time + " s: stretched spray billow σh " + sh + ", σv " + sv);
-                }, 0, 0, 0);
+                }, 0, 0, 0, 0);
                 assertEquals(WaterBlast.asGridDrops(w.water) * w.aloft(t), water[0], 1e-6 * WaterBlast.asGridDrops(w.water), wt.name());
             }
         }
@@ -257,7 +257,7 @@ class WaterBlastTest {
         // center of the outer jet segment at its apex is H'·sin2θ·(1 + slow share)/2 to the side: position is linear in speed
         w.blobs(w.rise * Math.cos(w.cone), (x, y, z, ax, ay, az, sh, sv, soot, dust, water, r, g, b, k, rise) -> {
             if (sh == sv) wide[0] = Math.max(wide[0], Math.hypot(x + ax, z + az));
-        }, 0, 0, 0);
+        }, 0, 0, 0, 0);
         double apex = w.speed * w.speed * Math.sin(2 * w.cone) / (2 * 9.80665);
         assertEquals(apex, wide[0], 0.02 * w.radius, "fast end of the outer jet at its apex: H'·sin2θ");
         assertEquals(1, w.aloft(0.5 * w.rise), 0);
@@ -276,12 +276,12 @@ class WaterBlastTest {
         double t = 2 * w.rise;
         List<Double> taus = new ArrayList<>();
         w.blobs(t, (x, y, z, ax, ay, az, sh, sv, soot, dust, water, r, g, b, k, rise) -> taus.add(CloudModel.DROP_K * water / (2 * Math.PI * sh * sv)), 0, 0,
-                0);
+                0, 0);
         assertEquals(WaterBlast.RING, taus.size(), "after landing, only the spray ring remains");
         assertTrue(taus.getFirst() > 3 * CloudModel.SEEN, "spray ring visible: optical depth " + taus.getFirst());
         double life = w.mistLife() - t;
         assertTrue(life > 3 && life < 120, "spray after column landing " + life + " s");
-        assertFalse(w.blobs(w.mistLife() + 1, (x, y, z, ax, ay, az, sh, sv, soot, dust, water, r, g, b, k, rise) -> {}, 0, 0, 0));
+        assertFalse(w.blobs(w.mistLife() + 1, (x, y, z, ax, ay, az, sh, sv, soot, dust, water, r, g, b, k, rise) -> {}, 0, 0, 0, 0));
     }
 
     /**
@@ -303,7 +303,7 @@ class WaterBlastTest {
             double[] top = {0};
             w.blobs(t, (x, y, z, ax, ay, az, sh, sv, soot, dust, water, r, g, b, k, rise) -> {
                 if (sh > 3 * sv) top[0] = Math.max(top[0], y + WaterBlast.visible(CloudModel.DROP_K * water / (2 * Math.PI * sh * sv)) * sv);
-            }, 0, 0, 0);
+            }, 0, 0, 0, 0);
             assertTrue(top[0] <= 1.001 * w.surgeTop(), "after " + since + " s, visible spray top " + top[0] + " above wave " + w.surgeTop());
         }
         double h = Math.sqrt(2 * Math.PI * Math.E) * w.mistSigmaV(0);

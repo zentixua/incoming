@@ -24,6 +24,12 @@ import java.util.List;
  * the dust of the model over level ground; debris dust is the smaller part of the layer: wind lofts kilograms of soil).
  */
 final class BlastDust implements SmokeGrid.Source {
+    /** Breach streaks stay puffs (scattered clumps over the city: {@link SmokeGrid.Source#matterRows}). */
+    @Override
+    public boolean matterRows() {
+        return false;
+    }
+
     /**
      * Fraction of demolished masonry mass (brick, cobblestone, concrete, dressed stone) lofted as fine dust: the model's 0.1 kg/m² of debris
      * dust represents clay walls and plaster in a city where houses occupy half the land and contain ~400 kg of clay, plaster and tile

@@ -118,6 +118,8 @@ public final class PallPass {
      * at the far boundary, where a cell at 8 pixels of a 1600-pixel frame is 1.7 blocks wide.
      */
     static final float VOLUME_FAR = 256, VOLUME_NEAR = 1;
+    /** Client scenarios: false lays see-through surfaces' pall as without hero volumes (the A/B of fx_pall_composite mediumTo). */
+    public static boolean heroesSeen = true;
     /** Slices and atlas columns (pall.glsl: {@code PALL_FROXEL_SLICES}, {@code PALL_FROXEL_COLUMNS}). */
     static final int VOLUME_SLICES = 64, VOLUME_COLUMNS = 8;
     /** Current point's share of a volume cell each frame (the rest is the cell's reprojected value): about ten points per cell. */
@@ -128,7 +130,7 @@ public final class PallPass {
      * costs what the former LOW (quarter frame, 20 steps) did: half frame, a quarter of its rays per frame.
      */
     public enum Quality {
-        OFF(0, 0, 1, 0, 0), LOW(2, 22, 2, 16, 7), MEDIUM(2, 28, 1, 12, 15), HIGH(2, 48, 1, 8, 24);
+        OFF(0, 0, 1, 0, 0, 0, 0, 0), LOW(2, 22, 2, 16, 7, 3, 2, 4), MEDIUM(2, 28, 1, 12, 15, 5, 4, 6), HIGH(2, 48, 1, 8, 24, 8, 4, 10);
 
         final int factor, steps, interleave;
         /** Near volume cell width in full-frame pixels ({@link #VOLUME_FAR}). */
@@ -139,13 +141,36 @@ public final class PallPass {
          * The dust wave's pass also contributes to each measured window when it is in view.
          */
         final double budget;
+        /**
+         * GPU budget in ms for a frame whose pall holds only the conventional blast cloud volumes ({@link Frame#heroesOnly}): their
+         * frame cost justified by what they show (Artem 02.12: a small cost for volume smoke is fine, the FPS must be justified)
+         * against main's puffs at 2.7–4.6 ms of the whole layer at 100 strikes (scene bench, 2560×1600) (est.).
+         */
+        final double heroBudget;
+        /**
+         * Density samples a pixel of the conventional volumes takes in all, per ray step of the rung ({@code hero.glsl}
+         * {@code PallHeroBudget}); past them every crossing takes a bounded cost: a lower setting is cheaper on every rung, the
+         * floor included. MEDIUM and HIGH keep the whole-life volumes' own four (at 2 a raid's street drew the crowd's two samples
+         * where the four drew its clouds: speckle and a denser haze in exported frames, which follow the setting's rung); the rungs
+         * below LOW take half ({@link #draw}).
+         */
+        final double heroSamples;
+        /**
+         * The conventional volumes the per-pixel ray marches in a frame of them alone, the largest on screen ({@code HeroTiles}):
+         * every other one is drawn by the screen grid (the near volume's froxels). The ray's cost stays with these few whatever
+         * the number of strikes; a raid's ~100 crater-fire plumes crossed every ray one by one (13-17 ms at 2560 × 1600).
+         */
+        final int heroNear;
 
-        Quality(int factor, int steps, int interleave, int tile, double budget) {
+        Quality(int factor, int steps, int interleave, int tile, double budget, double heroBudget, double heroSamples, int heroNear) {
             this.factor = factor;
             this.steps = steps;
             this.interleave = interleave;
             this.tile = tile;
             this.budget = budget;
+            this.heroBudget = heroBudget;
+            this.heroSamples = heroSamples;
+            this.heroNear = heroNear;
         }
 
         /** {@link #LADDER} rung for this quality (OFF — −1). */
@@ -209,6 +234,15 @@ public final class PallPass {
      * the slices a frame cost 2.44–2.49 ms against 5.28 for all of them, MEDIUM (0.29); 5.1–5.2 against 12.2, HIGH (0.23).
      */
     static final double VOLUME_KEEP = 0.3;
+
+    /**
+     * The conventional volumes the per-pixel ray marches on rung {@code level} of {@code q}: the setting's below its own rung, half
+     * of it below LOW (the rungs a raid takes when the budget does not hold: there the ray's share of the frame is what the
+     * ladder cuts first, and the grid draws the rest).
+     */
+    static int nearCount(Quality q, int level) {
+        return level > Quality.LOW.step() ? Math.max(q.heroNear / 2, 2) : q.heroNear;
+    }
 
     /** A near-volume cell's share for its new point when it takes one every {@code n}-th frame: the same e-fold time per frame. */
     static float volumeShare(int n) {
@@ -287,9 +321,27 @@ public final class PallPass {
         /** Near volume cell width of the setting ({@link Quality#tile}): the rungs' near-volume costs scale by its cells. */
         int tile = Quality.MEDIUM.tile;
 
+        /** The setting ({@link #setting}) and whether the measured frames hold the conventional volumes alone ({@link #heroes}). */
+        private Quality quality = Quality.MEDIUM;
+        private boolean heroes;
+
+        /**
+         * The frames' kind: the conventional volumes alone take their own budget ({@link Quality#heroBudget}); a frame with
+         * nuclear matter the setting's.
+         */
+        void heroes(boolean alone) {
+            if (alone == heroes) return;
+            heroes = alone;
+            budget = alone ? quality.heroBudget : quality.budget;
+            // the window holds the other kind's frames: judged against this budget, a nuclear pall's last frames dropped a raid's
+            // rung at once and it climbed back for seconds
+            restart();
+        }
+
         /** Setting: its rung (ceiling) and budget; a new rung — switch to it immediately. */
         void setting(Quality q) {
-            budget = q.budget;
+            quality = q;
+            budget = heroes ? q.heroBudget : q.budget;
             tile = q.tile;
             int c = q.step();
             if (c == ceiling) return;
@@ -564,11 +616,30 @@ public final class PallPass {
          */
         public final float[] mushrooms = new float[MushroomField.WIDTH * MushroomField.ROWS * 4];
         public int mushroomCount;
+        /** Hero volumes in the table's row {@link MushroomField#HERO_ROW} ({@code HeroVolumes}, {@code hero.glsl}), and count. */
+        public int heroCount;
+        /**
+         * Sky light on hero volumes, linear (white horizontal wall = 1): the puffs' law, light on matter under open sky as on
+         * blocks there (FarView.sky: the light map's open-sky value with the clouds' tint) less the sun's share on that wall,
+         * which the hero adds by its own term ({@code SmokeFrame.frame}).
+         */
+        public final Vector3f heroSky = new Vector3f();
 
         /** The single-burst program keeps the general ray's depth order, including Wilson shells, for one dry burst. */
         boolean singleRay() {
             return dustWall.active && slot0.m13() > 0.5f && slot1.m13() == 0 && !fire1.on()
-                    && slot0.m33() == 0 && mushroomCount == 1
+                    && slot0.m33() == 0 && mushroomCount == 1 && heroCount == 0
+                    && whirlShape.m01() == 0 && whirlShape.m11() == 0 && whirlShape.m21() == 0 && whirlShape.m31() == 0;
+        }
+
+        /**
+         * Nothing but hero volumes in the frame (no nuclear slot, dust wave, mushroom, fire, whirl, Wilson cloud):
+         * the near volume holds no matter (heroes march from the eye in the rays, never in its cells), so its passes are skipped
+         * and its sums read as clear air ({@link #draw}).
+         */
+        boolean heroesOnly() {
+            return heroCount > 0 && mushroomCount == 0 && !dustWall.active && slot0.m13() == 0 && slot1.m13() == 0
+                    && !fire0.on() && !fire1.on() && wilson0.w == 0 && wilson1.w == 0
                     && whirlShape.m01() == 0 && whirlShape.m11() == 0 && whirlShape.m21() == 0 && whirlShape.m31() == 0;
         }
 
@@ -600,10 +671,45 @@ public final class PallPass {
          * in the world pixel; composite removes it from the block colour under fireball light.
          */
         public final Vector4f faceShade = new Vector4f(1, 0.5f, 0.8f, 0.6f);
+        /**
+         * Fireballs lighting the conventional volumes ({@code fx_pall}: {@code SmokeBalls}, {@code SmokeBallLight};
+         * {@code FarBlasts.fireballs}, {@code FireSmoke.lights}).
+         */
+        public final Matrix4f smokeBalls = new Matrix4f().zero(), smokeBallLight = new Matrix4f().zero();
     }
 
     @Nullable
-    static ShaderInstance singleMarch, march, resolve, composite, shadow, footLighting, mushTaus, froxel, froxelSum, mix;
+    static ShaderInstance singleMarch, march, resolve, composite, shadow, footLighting, mushTaus, froxel, froxelSum, mix, heroLight;
+    /**
+     * The conventional volumes alone ({@code fx_pall_hero}), for a frame with nothing else for the pall ({@link Frame#heroesOnly}):
+     * the same volumes as the general ray without the nuclear parts' registers (null: the general ray draws them).
+     */
+    @Nullable
+    static ShaderInstance heroMarch;
+    /**
+     * The screen grid's medium ({@code fx_hero_froxel}): in frames of the conventional volumes alone every volume but the
+     * {@link Quality#heroNear} largest on screen goes into the near volume's froxels, summed by {@link #froxelSum} and read by the
+     * volumes' ray in depth order ({@code hero.glsl} heroGridTo); null: every volume in the ray.
+     */
+    static ShaderInstance heroFroxel;
+    /**
+     * The medium volume holds the screen grid's cells (else the pall's): a frame of the other kind starts its volume fresh. The
+     * grid's far boundary of the frame that wrote it ({@code HeroTiles.gridFar}): the next reads it in its own slicing.
+     */
+    private static boolean volumeGrid;
+    /** The screen grid's sums ({@link #gridSum}) hold the last frame's. */
+    private static boolean sumsGrid;
+    /** The screen grid's sums: the near volume's sum atlas of its own (VOLUME[2] stays clear air in such frames), size of VOLUME[2]. */
+    private static int gridSum = -1, gridSumFbo = -1, gridSumW, gridSumH;
+    private static float volumeGridFar = HeroTiles.GRID_FAR_MIN;
+    /**
+     * The conventional volumes' light cache ({@code fx_hero_light}, hero.glsl {@code heroLit}): {@link #HERO_LIGHT_N}³ nodes of
+     * each volume's box in {@link #HERO_LIGHT_GROUPS} groups of four envelope depths, packed as (volume, height layer, x) ×
+     * (volume row, group, z), linear within a layer. Baked once a frame before the rays, by every view for itself (the views
+     * draw one after another), so it is one texture, not one a view.
+     */
+    static final int HERO_LIGHT_N = 12, HERO_LIGHT_GROUPS = 3, HERO_LIGHT_UNIT = 18;
+    private static int heroLightMap = -1, heroLightFbo = -1;
     static final int FOOT_LIGHT_AZ = 64, FOOT_LIGHT_R = 16, FOOT_LIGHT_H = 32;
     /** Mushroom mean depth grid ({@code fx_mush_taus}): cells across x and z and height layers per mushroom, two blocks each. */
     static final int MUSH_TAU_N = 48;
@@ -634,9 +740,19 @@ public final class PallPass {
      * frame ({@link #HALF}: a three-layer array, light, the medium in front of its entry, the share behind the media;
      * fx_pall_composite DwHalfRead). Framebuffer {@link #HALF} draws 3 and the array's layers at once (the layer-frame composite).
      */
-    private static int[] TEXTURES = {-1, -1, -1, -1, -1}, FBOS = {-1, -1, -1, -1, -1};
+    private static int[] TEXTURES = {-1, -1, -1, -1, -1, -1}, FBOS = {-1, -1, -1, -1, -1};
     /** The ray frame's 2D targets (TEXTURES[0..3]) and the index of the dust's ray-frame read and its framebuffer. */
     private static final int RAY_TARGETS = 4, HALF = 4;
+    /**
+     * The ray pass's second output (fx_pall heroColor: the conventional volumes alone on each ray, their light and transmittance),
+     * its target beside TEXTURES[0]; the history (TEXTURES[1], [2]) holds it resolved in its right half, so the composite reads
+     * the volumes' own transmittance with no sampler more (fx_pall_composite PallHeroHalf) and splits each matter at a surface
+     * by its own share. A share on the whole ray, then a volume transmittance guessed from it, drew the nuclear field in front
+     * of the dust wave for a volume's box (Review852CompositeSplitTest).
+     */
+    private static final int HERO_RAYS = 5;
+    /** The history's right half holds the volumes of the previous frame (else the volumes' resolve starts fresh). */
+    private static boolean heroHistory;
     /** Unit of the dust's ray-frame read in the display composite (after the glass's 16): one unit, the composite's sixteenth sampler. */
     static final int HALF_UNIT = 17;
     /** A 1 × 1 three-layer array bound in place of the read when the display does not take it (never object 0, never attached). */
@@ -846,6 +962,7 @@ public final class PallPass {
     public static void leaveWorld() {
         DETAIL = new Detail();
         gameMode = null;
+        HeroTiles.resetThreshold();
         reset();
     }
 
@@ -906,6 +1023,8 @@ public final class PallPass {
         Minecraft mc = Minecraft.getInstance();
         int w = FxViews.width(mc.getMainRenderTarget().width), h = FxViews.height(mc.getMainRenderTarget().height);
         if (FxViews.secondary()) f.quality = Quality.LOW;
+        // the conventional volumes alone keep their own GPU budget (Quality.heroBudget)
+        if (!warming) DETAIL.heroes(f.heroesOnly());
         Step step = LADDER[DETAIL.level];
         int tile = step.volumeTile(f.quality.tile);
         if (!ensure(w, h, step.factor, step.interleave) || !volume(w, h, tile)) return false;
@@ -955,6 +1074,33 @@ public final class PallPass {
 
         VIEW_PROJECTION.set(projection).mul(view);
         VIEW_PROJECTION.invert(INVERSE);
+        // hero volumes' rows and their screen tile lists (HeroTiles): only while some are drawn, rows read only up to PallHeroes. In
+        // a frame of them alone the near few go to the ray's lists, the rest to the screen grid's (gridOn)
+        boolean gridOn = false;
+        if (f.heroCount > 0) {
+            boolean gridAllowed = !warming && heroFroxel != null && heroMarch != null && gridSumFbo != -2 && f.heroesOnly();
+            HeroTiles.bin(f.mushrooms, f.heroCount, VIEW_PROJECTION, DustWallDiag.heroNear >= 0 ? DustWallDiag.heroNear : nearCount(f.quality, DETAIL.level), gridAllowed,
+                    !FxViews.secondary());
+            gridOn = HeroTiles.gridFar() > 0;
+            int rows = (f.heroCount + 15) / 16, from = MushroomField.HERO_ROW * MushroomField.WIDTH * 4;
+            GlStateManager._bindTexture(mushrooms);
+            mushroomBuffer.clear();
+            mushroomBuffer.put(f.mushrooms, from, MushroomField.WIDTH * rows * 4).flip();
+            GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, MushroomField.HERO_ROW, MushroomField.WIDTH, rows, GL11.GL_RGBA, GL11.GL_FLOAT, mushroomBuffer);
+            // the tile headers and the pool's filled rows (HeroTiles: a raid's peak fills 55 of 96, a lone strike 4)
+            int lists = MushroomField.HERO_ROW + MushroomField.HERO_ROWS, listRows = HeroTiles.rowsUsed();
+            mushroomBuffer.clear();
+            mushroomBuffer.put(f.mushrooms, lists * MushroomField.WIDTH * 4, MushroomField.WIDTH * listRows * 4).flip();
+            GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, lists, MushroomField.WIDTH, listRows, GL11.GL_RGBA, GL11.GL_FLOAT, mushroomBuffer);
+            {
+                // the grid's cluster headers (empty without a grid: the composite reads them) and its pool's filled rows
+                int gridRows = HeroTiles.gridRowsUsed();
+                mushroomBuffer.clear();
+                mushroomBuffer.put(f.mushrooms, MushroomField.GRID_ROW * MushroomField.WIDTH * 4, MushroomField.WIDTH * gridRows * 4).flip();
+                GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, MushroomField.GRID_ROW, MushroomField.WIDTH, gridRows, GL11.GL_RGBA, GL11.GL_FLOAT,
+                        mushroomBuffer);
+            }
+        }
         view.positiveZ(FORWARD).negate();
         if (previousEye == null || previousEye.distanceToSqr(eye) > JUMP * JUMP) history = false;
         float dx = (float) (previousEye == null ? 0 : eye.x - previousEye.x), dy = (float) (previousEye == null ? 0 : eye.y - previousEye.y),
@@ -986,6 +1132,9 @@ public final class PallPass {
 
         ShaderInstance ray = march;
         if (singleMarch != null && (warming ? submits(singleMarch, true) : f.singleRay())) ray = singleMarch;
+        if (heroMarch != null && (warming ? submits(heroMarch, true) : f.heroesOnly())) ray = heroMarch;
+        // the ray draws the conventional volumes (the general ray or the volumes' own)
+        boolean heroRay = ray == march || ray == heroMarch;
 
         // 0. mushroom sun shadow map — frame mushroom tiles stacked vertically
         if (shade) {
@@ -996,6 +1145,22 @@ public final class PallPass {
             quad(sh, false, warming);
         }
 
+        // 0b. the volumes' light cache: every volume's envelope depths at its nodes, once, for every ray sample (fx_hero_light)
+        boolean heroLit = heroLight != null && heroLightMap() && (warming || f.heroCount > 0 && heroRay);
+        if (heroLit) {
+            ShaderInstance hl = heroLight;
+            int count = Math.max(1, f.heroCount), perRow = MushroomField.WIDTH / 16;
+            GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, heroLightFbo);
+            RenderSystem.viewport(0, 0, Math.min(count, perRow) * HERO_LIGHT_N * HERO_LIGHT_N,
+                    (count + perRow - 1) / perRow * HERO_LIGHT_GROUPS * HERO_LIGHT_N);
+            RenderSystem.setShaderTexture(7, mushrooms);
+            hl.safeGetUniform("PallHeroes").set((float) f.heroCount);
+            hl.safeGetUniform("PallSun").set(f.sun.x, f.sun.y, f.sun.z, f.sun.w);
+            hl.safeGetUniform("SmokeBalls").set(f.smokeBalls);
+            quad(hl, false, warming);
+        }
+        boolean heroCache = heroLit && !warming;
+
         boolean litFoot = fl != null && footMap >= 0 && (warming || f.hasLitFoot());
         // base light in a separate small table; main pass only samples it
         // shared source textures and parameters: same pallSource, without a second inlined ray call
@@ -1003,10 +1168,32 @@ public final class PallPass {
         boolean grid = mt != null && tauMap >= 0 && f.mushroomCount > 0;
         // near volume: the medium of every cell (pass 2), then the pall seen to each slice (fx_pall_froxel_sum); rays last
         int volumeNext = 1 - volumeLatest;
-        boolean volumePast = history && volumeHistory;
+        // the near volume's medium: the pall's (fx_pall_froxel) or, in a frame of the conventional volumes alone, the screen grid's
+        // (fx_hero_froxel; the warm-up compiles both in their own stages); each starts fresh after a frame of the other
+        ShaderInstance volumeProgram = gridOn ? heroFroxel : fv;
+        if (warming && heroFroxel != null && submits(heroFroxel, true)) volumeProgram = heroFroxel;
+        boolean gridVolume = volumeProgram == heroFroxel;
+        boolean volumePast = history && volumeHistory && volumeGrid == gridVolume;
+        // the volume's slicing: the pall's to VOLUME_FAR, the grid's to the farthest grid volume (HeroTiles.gridFar)
+        float volumeFar = gridVolume ? Math.max(HeroTiles.gridFar(), HeroTiles.GRID_FAR_MIN) : VOLUME_FAR;
+        // hero volumes alone with none in the grid: the near volume's sums are clear air (light 0, transmittance 1) and its history
+        // is dropped, so the first frame with pall or grid matter again starts its volume fresh
+        boolean nearEmpty = !warming && f.heroesOnly() && !gridOn;
+        if (nearEmpty) {
+            GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, VOLUME_FBOS[2]);
+            RenderSystem.viewport(0, 0, volumeW, volumeH);
+            GL11.glClearColor(0f, 0f, 0f, 1f);
+            GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
+            GL11.glClearColor(0f, 0f, 0f, 0f);
+            volumeHistory = false;
+            sumsGrid = false;
+            stamp(timing, 1);
+            stamp(timing, 2);
+            stamp(timing, 3);
+        }
         for (int pass = 0; pass < 4; pass++) {
-            if (pass == 0 && !litFoot || pass == 1 && !grid) continue;
-            m = pass == 0 ? fl : pass == 1 ? mt : pass == 2 ? fv : ray;
+            if (pass == 0 && !litFoot || pass == 1 && !grid || pass == 2 && nearEmpty) continue;
+            m = pass == 0 ? fl : pass == 1 ? mt : pass == 2 ? volumeProgram : ray;
             if (pass == 0) {
                 GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, footFbo);
                 RenderSystem.viewport(0, 0, FOOT_LIGHT_AZ + 1, FOOT_LIGHT_H * FOOT_LIGHT_R * f.mushroomCount);
@@ -1018,11 +1205,14 @@ public final class PallPass {
                 RenderSystem.viewport(0, 0, volumeW, volumeH);
             } else {
                 GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, FBOS[0]);
+                rayBuffers(m);
                 RenderSystem.viewport(0, 0, cellsW, cellsH);
             }
             RenderSystem.setShaderTexture(9, pass >= 2 && litFoot ? footMap : table);
             m.safeGetUniform("PallFootReady").set(litFoot ? 1 : 0);
             RenderSystem.setShaderTexture(10, pass >= 2 && grid ? tauMap : table);
+            // the volumes' ray reads the screen grid's sums on Sampler10 (it has no mushroom depth grid: fx_pall_hero HeroGrid)
+            if (pass == 3 && m == heroMarch && gridOn && gridSum >= 0) RenderSystem.setShaderTexture(10, gridSum);
             m.safeGetUniform("PallTauReady").set(pass >= 2 && grid ? 1 : 0);
             RenderSystem.setShaderTexture(0, pass == 3 ? rayScene : scene);
             RenderSystem.setShaderTexture(1, table);
@@ -1075,8 +1265,21 @@ public final class PallPass {
             m.safeGetUniform("PallFloorFrom").set(f.floorFrom);
             m.safeGetUniform("PallExposure").set(f.exposure);
             m.safeGetUniform("PallBodyExposure").set(f.bodyExposure);
+            m.safeGetUniform("SmokeBalls").set(f.smokeBalls);
+            m.safeGetUniform("SmokeBallLight").set(f.smokeBallLight);
             m.safeGetUniform("PallFroxel").set(tile, VOLUME_NEAR, VOLUME_FAR, 0f);
             m.safeGetUniform("PallRayDiag").set((float) DustWallDiag.rays);
+            m.safeGetUniform("PallHeroes").set((float) f.heroCount);
+            // below LOW (the rungs a raid takes when the budget does not hold) half of them: four a step there cost a
+            // 100-strike raid 25.8 / 40.2 / 51.2 ms of GPU against 17.7 / 16.3 / 26.8 at two (scene bench)
+            double perStep = f.quality.heroSamples * (DETAIL.level > Quality.LOW.step() ? 0.5 : 1);
+            m.safeGetUniform("PallHeroBudget").set((float) Math.max(1, Math.round(perStep * (DustWallDiag.raySteps > 0 ? DustWallDiag.raySteps : step.steps))));
+            m.safeGetUniform("HeroSky").set(f.heroSky.x, f.heroSky.y, f.heroSky.z);
+            m.safeGetUniform("HeroLightReady").set(heroCache ? 1f : 0f);
+            // the screen grid's sums for the volumes' ray (bound in quad), its slicing as the volume's
+            // (none when its target failed this frame: Sampler10 would still hold the mushroom table)
+            m.safeGetUniform("HeroGridOn").set(gridOn && gridSum >= 0 ? 1f : 0f);
+            m.safeGetUniform("HeroGridF").set(tile, VOLUME_NEAR, volumeFar, 0f);
             // the rays end behind the dust's DUST_SEEN_T depth too (fx_pall.glsl), on the dust wave's ray end only
             m.safeGetUniform("PallDustSeen").set(pass == 3 && rayScene != scene && DustWallDiag.dustSeen ? 1f : 0f);
             if (submits(m, warming)) OpenAir.bind(m, open, warming);
@@ -1085,7 +1288,11 @@ public final class PallPass {
                 // moves every frame
                 RenderSystem.setShaderTexture(0, VOLUME[volumeLatest]);
                 m.safeGetUniform("PallFrame").set((float) (frame % 4096), step.steps, factor, f.eyeDust.x);
-                m.safeGetUniform("PallFroxel").set(tile, VOLUME_NEAR, VOLUME_FAR, warming ? 1f : (float) step.volume());
+                m.safeGetUniform("PallFroxel").set(tile, VOLUME_NEAR, volumeFar, warming ? 1f : (float) step.volume());
+                // the previous frame's sums for the cells they hid (Sampler3: the grid reads no fire map)
+                boolean sumsPast = gridVolume && volumePast && sumsGrid && gridSum >= 0;
+                if (sumsPast) RenderSystem.setShaderTexture(3, gridSum);
+                m.safeGetUniform("HeroGridPrev").set(volumeGridFar, sumsPast ? 1f : 0f, 0f, 0f);
                 m.safeGetUniform("PallFroxelFrame").set(w, h, warming ? VOLUME_CURRENT : volumeShare(step.volume()), volumePast ? 1f : 0f);
                 m.safeGetUniform("PrevViewProj").set(PREVIOUS);
                 // (w: the previous volume's cell width, its own across a floor rung's wider cells)
@@ -1096,6 +1303,8 @@ public final class PallPass {
             if (pass == 2) {
                 volumeLatest = volumeNext;
                 volumeHistory = true;
+                volumeGrid = gridVolume;
+                volumeGridFar = volumeFar;
                 stamp(timing, 2);
                 RenderSystem.setShaderTexture(0, VOLUME[volumeLatest]);
                 fs.safeGetUniform("InvViewProj").set(INVERSE);
@@ -1103,7 +1312,7 @@ public final class PallPass {
                 fs.safeGetUniform("PallAir").set(f.air.x, f.air.y, f.air.z, f.air.w);
                 fs.safeGetUniform("PallAirSky").set(f.airSky.x, f.airSky.y, f.airSky.z);
                 fs.safeGetUniform("PallAirFog").set(f.airFog.x, f.airFog.y, f.airFog.z, f.airFog.w);
-                fs.safeGetUniform("PallFroxel").set(tile, VOLUME_NEAR, VOLUME_FAR, 0f);
+                fs.safeGetUniform("PallFroxel").set(tile, VOLUME_NEAR, volumeFar, 0f);
                 fs.safeGetUniform("PallFroxelFrame").set(w, h, VOLUME_CURRENT, 0f);
                 // the blocks' sums, then each cell from the blocks in front of it and its own block's slices (one draw while
                 // warming: the staged warm-up compiles the program once on the sums' target)
@@ -1115,13 +1324,25 @@ public final class PallPass {
                     RenderSystem.viewport(0, 0, volumeW, volumeH);
                     RenderSystem.setShaderTexture(1, VOLUME[3]);
                 }
-                GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, VOLUME_FBOS[2]);
+                // the grid's sums in their own target (the near volume stays clear air for the composite; they stay for the next
+                // frame's hidden cells)
+                GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, gridVolume && !warming && gridSum() ? gridSumFbo : VOLUME_FBOS[2]);
                 fs.safeGetUniform("PallSumBlocks").set(warming ? 0f : 2f);
                 quad(fs, false, warming);
+                sumsGrid = gridVolume && !warming && gridSum >= 0;
                 stamp(timing, 3);
             }
         }
         stamp(timing, 4);
+        if (gridOn) {
+            // the volumes' ray holds the screen grid (heroGridTo, its sums in GRID_SUM): the composite and the layer's mix find the
+            // near volume clear air
+            GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, VOLUME_FBOS[2]);
+            RenderSystem.viewport(0, 0, volumeW, volumeH);
+            GL11.glClearColor(0f, 0f, 0f, 1f);
+            GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
+            GL11.glClearColor(0f, 0f, 0f, 0f);
+        }
 
         // 2. accumulation: from previous history into the other frame
         int next = 1 + (1 - latest);
@@ -1139,12 +1360,26 @@ public final class PallPass {
         r.safeGetUniform("InvViewProj").set(INVERSE);
         r.safeGetUniform("PrevViewProj").set(PREVIOUS);
         r.safeGetUniform("PallForward").set(FORWARD.x, FORWARD.y, FORWARD.z);
-        r.safeGetUniform("PallReproject").set(dx, dy, dz, history ? 1f : 0f);
+        r.safeGetUniform("PallReproject").set(dx, dy, dz, history && DustWallDiag.pallHistory ? 1f : 0f);
         r.safeGetUniform("PallFrame").set(0f, 0f, factor, REPROJECT_MAX);
         r.safeGetUniform("PallInterleave").set(n, ox, oy, (float) HISTORY);
         // history moves 1/n of the way to the neighbour-ray bounds each frame: outright without interleaving
         r.safeGetUniform("PallClamp").set(1f / n);
+        r.safeGetUniform("PallHalf").set(0f, 2f);
         quad(r, false, warming);
+        // the volumes alone, by the same rules into the history's right half (their own history only if it holds last frame's)
+        // (the volumes' own ray holds nothing else: its whole ray is the volumes, no second half to resolve)
+        boolean volumes = f.heroCount > 0 && ray == march;
+        boolean volumesAlone = f.heroCount > 0 && ray == heroMarch;
+        if (volumes) {
+            RenderSystem.viewport(lowW, 0, lowW, lowH);
+            RenderSystem.setShaderTexture(0, TEXTURES[HERO_RAYS]);
+            r.safeGetUniform("PallHalf").set(1f, 2f);
+            r.safeGetUniform("PallReproject").set(dx, dy, dz, history && heroHistory && DustWallDiag.pallHistory ? 1f : 0f);
+            quad(r, false, warming);
+            RenderSystem.viewport(0, 0, lowW, lowH);
+        }
+        heroHistory = volumes;
         latest = next - 1;
         // the whole pall in front of the world at each reduced-frame pixel, for layer quads (frame())
         if (!f.dustWall.active) {
@@ -1192,6 +1427,10 @@ public final class PallPass {
         c.safeGetUniform("PallDiag").set((float) DustWallDiag.composite);
         c.safeGetUniform("PallFroxel").set(tile, VOLUME_NEAR, VOLUME_FAR, 0f);
         c.safeGetUniform("PallLamps").set(lamps ? 1f : 0f);
+        c.safeGetUniform("PallHeroes").set(heroesSeen ? (float) f.heroCount : 0f);
+        // the history's right half holds the volumes alone (only when this frame resolved them)
+        c.safeGetUniform("PallHeroHalf").set(heroHistory ? 1f : volumesAlone ? 2f : 0f);
+        c.safeGetUniform("PallHistoryHalves").set(2f);
         c.safeGetUniform("InvViewProj").set(INVERSE);
         c.safeGetUniform("PallForward").set(FORWARD.x, FORWARD.y, FORWARD.z);
         c.safeGetUniform("PallSlot0").set(f.slot0);
@@ -1261,8 +1500,8 @@ public final class PallPass {
 
     private static final class Prepared {
         private static final List<Supplier<ShaderInstance>> PROGRAMS = List.of(
-                () -> shadow, () -> footLighting, () -> mushTaus, () -> froxel, () -> froxelSum, () -> march,
-                () -> resolve, () -> mix, () -> composite, () -> singleMarch, () -> DustWallPass.march,
+                () -> shadow, () -> footLighting, () -> mushTaus, () -> froxel, () -> froxelSum, () -> heroFroxel, () -> heroLight, () -> march,
+                () -> heroMarch, () -> resolve, () -> mix, () -> composite, () -> singleMarch, () -> DustWallPass.march,
                 () -> DustWallPass.pack, () -> DustWallPass.resolve, () -> DustWallPass.limit, () -> composite, () -> composite);
         private final ShaderInstance[] shaders = new ShaderInstance[PROGRAMS.size()];
         private final int[] ids = new int[shaders.length];
@@ -1271,7 +1510,7 @@ public final class PallPass {
 
         // Base stages end with the no-wall display. The wall then supplies its atlas to the
         // unblended RGBA16F layer composite and the blended display composite on separate loading frames.
-        private static final int BASE_STAGES = 9;
+        private static final int BASE_STAGES = 12;
 
         boolean wallStage() {
             return stage >= BASE_STAGES;
@@ -1363,12 +1602,22 @@ public final class PallPass {
             Uniform.uploadInteger(Uniform.glGetUniformLocation(s.getId(), "PallNoise"), NOISE_UNIT);
             // fireball surface pattern is also 3D, on its own unit
             NukeBallSurface.bind(s);
+            if ((s == march || s == heroMarch || s == heroFroxel) && heroLightMap >= 0) {
+                GlStateManager._activeTexture(GL13.GL_TEXTURE0 + HERO_LIGHT_UNIT);
+                GL11.glBindTexture(GL11.GL_TEXTURE_2D, heroLightMap);
+                GlStateManager._activeTexture(unit);
+                Uniform.uploadInteger(Uniform.glGetUniformLocation(s.getId(), "HeroLight"), HERO_LIGHT_UNIT);
+            }
         }
         BufferUploader.draw(mesh);
         s.clear();
         if (withNoise) {
             GlStateManager._activeTexture(GL13.GL_TEXTURE0 + NOISE_UNIT);
             GL11.glBindTexture(GL12.GL_TEXTURE_3D, 0);
+            if (s == march || s == heroMarch || s == heroFroxel) {
+                GlStateManager._activeTexture(GL13.GL_TEXTURE0 + HERO_LIGHT_UNIT);
+                GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+            }
             GlStateManager._activeTexture(unit);
             NukeBallSurface.unbind();
         }
@@ -1620,6 +1869,39 @@ public final class PallPass {
         }
     }
 
+    /**
+     * The volumes' light cache target ({@link #heroLight}), made at first use: all volume rows ({@code MushroomField.HERO_ROWS}),
+     * half floats (depths beyond 6·10⁴ pass no light). false: not made, the volumes draw without their envelope's shade.
+     */
+    private static boolean heroLightMap() {
+        if (heroLightMap >= 0) return true;
+        if (heroLightFbo == -2) return false;
+        int previous = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+        heroLightMap = GlStateManager._genTexture();
+        GlStateManager._bindTexture(heroLightMap);
+        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GlConst.GL_LINEAR);
+        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_LINEAR);
+        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_S, GlConst.GL_CLAMP_TO_EDGE);
+        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_T, GlConst.GL_CLAMP_TO_EDGE);
+        int perRow = MushroomField.WIDTH / 16;
+        GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, perRow * HERO_LIGHT_N * HERO_LIGHT_N,
+                MushroomField.HERO_ROWS * HERO_LIGHT_GROUPS * HERO_LIGHT_N, 0, GL11.GL_RGBA, GL11.GL_FLOAT, null);
+        heroLightFbo = GlStateManager.glGenFramebuffers();
+        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, heroLightFbo);
+        GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GlConst.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, heroLightMap, 0);
+        boolean ok = GlStateManager.glCheckFramebufferStatus(GlConst.GL_FRAMEBUFFER) == GlConst.GL_FRAMEBUFFER_COMPLETE;
+        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, previous);
+        if (!ok) {
+            Incoming.LOG.error("Volume light cache not created: the volumes draw without their envelope's shade");
+            GlStateManager._glDeleteFramebuffers(heroLightFbo);
+            GlStateManager._deleteTexture(heroLightMap);
+            heroLightMap = -1;
+            heroLightFbo = -2;
+            return false;
+        }
+        return true;
+    }
+
     /** 3D lighting table packed as azimuth × (radius, height, mushroom); two bilinear reads interpolate height. */
     private static void footMap() {
         int previous = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
@@ -1678,6 +1960,7 @@ public final class PallPass {
         lowW = Math.max(1, (w + f - 1) / f);
         lowH = Math.max(1, (h + f - 1) / f);
         history = false;
+        heroHistory = false;
         // measurements at the previous frame size represent a different cost
         DETAIL.restart();
         int previous = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
@@ -1690,7 +1973,9 @@ public final class PallPass {
             GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_LINEAR);
             GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_S, GlConst.GL_CLAMP_TO_EDGE);
             GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_T, GlConst.GL_CLAMP_TO_EDGE);
-            GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, lowW, lowH, 0, GL11.GL_RGBA, GL11.GL_FLOAT, null);
+            // the history (1, 2) twice as wide: the whole ray, and the volumes alone in its right half (HERO_RAYS)
+            int width = i == 1 || i == 2 ? 2 * lowW : lowW;
+            GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, width, lowH, 0, GL11.GL_RGBA, GL11.GL_FLOAT, null);
             GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, FBOS[i]);
             GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GlConst.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, TEXTURES[i], 0);
             ok &= GlStateManager.glCheckFramebufferStatus(GlConst.GL_FRAMEBUFFER) == GlConst.GL_FRAMEBUFFER_COMPLETE;
@@ -1760,6 +2045,21 @@ public final class PallPass {
         GL20.glDrawBuffers(buffers);
     }
 
+    /**
+     * The ray framebuffer's draw buffers in program {@code m}'s output order: fragColor to the ray target, heroColor (the general
+     * ray only) to the volumes' (GLSL 150 leaves output locations to the linker).
+     */
+    private static void rayBuffers(ShaderInstance m) {
+        int[] buffers = {GL11.GL_NONE, GL11.GL_NONE};
+        String[] outputs = {"fragColor", "heroColor"};
+        for (int o = 0; o < 2; o++) {
+            int location = GL30.glGetFragDataLocation(m.getId(), outputs[o]);
+            if (location >= 0 && location < 2) buffers[location] = GL30.GL_COLOR_ATTACHMENT0 + o;
+        }
+        if (buffers[0] == GL11.GL_NONE && buffers[1] == GL11.GL_NONE) buffers[0] = GL30.GL_COLOR_ATTACHMENT0;
+        GL20.glDrawBuffers(buffers);
+    }
+
     /** Ray target for interleave n: one pixel per n × n block of the ray frame; history stays (same frame size). */
     private static boolean rays(int n) {
         interleave = n;
@@ -1770,6 +2070,16 @@ public final class PallPass {
         GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, cellsW, cellsH, 0, GL11.GL_RGBA, GL11.GL_FLOAT, null);
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, FBOS[0]);
         GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GlConst.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, TEXTURES[0], 0);
+        // the volumes alone on each ray (fx_pall heroColor), beside it
+        if (TEXTURES[HERO_RAYS] < 0) TEXTURES[HERO_RAYS] = GlStateManager._genTexture();
+        GlStateManager._bindTexture(TEXTURES[HERO_RAYS]);
+        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GlConst.GL_NEAREST);
+        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_NEAREST);
+        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_S, GlConst.GL_CLAMP_TO_EDGE);
+        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_T, GlConst.GL_CLAMP_TO_EDGE);
+        GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, cellsW, cellsH, 0, GL11.GL_RGBA, GL11.GL_FLOAT, null);
+        GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT1, GlConst.GL_TEXTURE_2D, TEXTURES[HERO_RAYS], 0);
+        heroHistory = false;
         boolean ok = GlStateManager.glCheckFramebufferStatus(GlConst.GL_FRAMEBUFFER) == GlConst.GL_FRAMEBUFFER_COMPLETE;
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, previous);
         if (!ok) {
@@ -1825,6 +2135,37 @@ public final class PallPass {
             Arrays.fill(VOLUME_TILES, 0);
         }
         return ok;
+    }
+
+    /** The screen grid's sums target at the near volume's size, made or resized at first use; false: it failed (no grid). */
+    private static boolean gridSum() {
+        if (gridSumFbo == -2) return false;
+        if (gridSum >= 0 && gridSumW == volumeW && gridSumH == volumeH) return true;
+        int previous = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+        if (gridSum < 0) gridSum = GlStateManager._genTexture();
+        if (gridSumFbo < 0) gridSumFbo = GlStateManager.glGenFramebuffers();
+        GlStateManager._bindTexture(gridSum);
+        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GlConst.GL_LINEAR);
+        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_LINEAR);
+        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_S, GlConst.GL_CLAMP_TO_EDGE);
+        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_T, GlConst.GL_CLAMP_TO_EDGE);
+        GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, volumeW, volumeH, 0, GL11.GL_RGBA, GL11.GL_FLOAT, null);
+        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, gridSumFbo);
+        GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GlConst.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, gridSum, 0);
+        boolean ok = GlStateManager.glCheckFramebufferStatus(GlConst.GL_FRAMEBUFFER) == GlConst.GL_FRAMEBUFFER_COMPLETE;
+        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, previous);
+        if (!ok) {
+            Incoming.LOG.error("Volume screen grid: sums {}×{} not created, every volume is marched per pixel", volumeW, volumeH);
+            GlStateManager._glDeleteFramebuffers(gridSumFbo);
+            GlStateManager._deleteTexture(gridSum);
+            gridSum = -1;
+            gridSumFbo = -2;
+            return false;
+        }
+        gridSumW = volumeW;
+        gridSumH = volumeH;
+        sumsGrid = false;
+        return true;
     }
 
     /**
@@ -2020,8 +2361,9 @@ public final class PallPass {
         private int interleave = 1;
         private int cellsW;
         private int cellsH;
-        private int[] TEXTURES = {-1, -1, -1, -1, -1};
+        private int[] TEXTURES = {-1, -1, -1, -1, -1, -1};
         private int[] FBOS = {-1, -1, -1, -1, -1};
+        private boolean heroHistory;
         private int[] VOLUME = {-1, -1, -1, -1};
         private int[] VOLUME_FBOS = {-1, -1, -1, -1};
         private int volumeW;
@@ -2031,6 +2373,9 @@ public final class PallPass {
         private int[] VOLUME_TILES = {0, 0, 0, 0};
         private int volumeLatest;
         private boolean volumeHistory;
+        private boolean volumeGrid, sumsGrid;
+        private float volumeGridFar = HeroTiles.GRID_FAR_MIN;
+        private int gridSum = -1, gridSumFbo = -1, gridSumW, gridSumH;
         private int latest;
         private int table = -1;
         private int mushrooms = -1;
@@ -2085,8 +2430,8 @@ public final class PallPass {
         void close() {
             dust.close();
             FxViews.textures(TEXTURES); FxViews.textures(VOLUME); FxViews.textures(FIRE); FxViews.textures(GROUND);
-            FxViews.textures(table, mushrooms, noise, blue, shadowMap, footMap, tauMap, frameCopy);
-            FxViews.framebuffers(FBOS); FxViews.framebuffers(VOLUME_FBOS); FxViews.framebuffers(shadowFbo, footFbo, tauFbo);
+            FxViews.textures(table, mushrooms, noise, blue, shadowMap, footMap, tauMap, frameCopy, gridSum);
+            FxViews.framebuffers(FBOS); FxViews.framebuffers(VOLUME_FBOS); FxViews.framebuffers(shadowFbo, footFbo, tauFbo, gridSumFbo);
             for (int query : QUERIES) if (query > 0) org.lwjgl.opengl.GL15.glDeleteQueries(query);
             org.lwjgl.system.MemoryUtil.memFree(groundBuffer); org.lwjgl.system.MemoryUtil.memFree(fireBuffer);
             org.lwjgl.system.MemoryUtil.memFree(tableBuffer); org.lwjgl.system.MemoryUtil.memFree(mushroomBuffer);
@@ -2159,6 +2504,30 @@ public final class PallPass {
             boolean oldvolumeHistory = PallPass.volumeHistory;
             PallPass.volumeHistory = volumeHistory;
             volumeHistory = oldvolumeHistory;
+            boolean oldvolumeGrid = PallPass.volumeGrid;
+            PallPass.volumeGrid = volumeGrid;
+            volumeGrid = oldvolumeGrid;
+            boolean oldsumsGrid = PallPass.sumsGrid;
+            PallPass.sumsGrid = sumsGrid;
+            sumsGrid = oldsumsGrid;
+            float oldvolumeGridFar = PallPass.volumeGridFar;
+            PallPass.volumeGridFar = volumeGridFar;
+            volumeGridFar = oldvolumeGridFar;
+            int oldgridSum = PallPass.gridSum;
+            PallPass.gridSum = gridSum;
+            gridSum = oldgridSum;
+            int oldgridSumFbo = PallPass.gridSumFbo;
+            PallPass.gridSumFbo = gridSumFbo;
+            gridSumFbo = oldgridSumFbo;
+            int oldgridSumW = PallPass.gridSumW;
+            PallPass.gridSumW = gridSumW;
+            gridSumW = oldgridSumW;
+            int oldgridSumH = PallPass.gridSumH;
+            PallPass.gridSumH = gridSumH;
+            gridSumH = oldgridSumH;
+            boolean oldheroHistory = PallPass.heroHistory;
+            PallPass.heroHistory = heroHistory;
+            heroHistory = oldheroHistory;
             int oldlatest = PallPass.latest;
             PallPass.latest = latest;
             latest = oldlatest;

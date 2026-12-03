@@ -4,6 +4,7 @@
 #define PALL_LIGHTMAP_ROW 5
 
 #moj_import <incoming:pall.glsl>
+#moj_import <incoming:hero_list.glsl>
 #moj_import <incoming:mushroom.glsl>
 #moj_import <incoming:scene.glsl>
 #moj_import <incoming:see.glsl>
@@ -98,6 +99,13 @@ uniform vec4 PallFaceShade;
 // its distance in Sampler1 (g); FxSee 1 — present this frame
 uniform sampler2D FxGlass;
 uniform float FxSee;
+// hero volumes in this frame's rays (PallPass.Frame.heroCount; fx_pall PallHeroes)
+uniform float PallHeroes;
+// 1: the rays' history holds the volumes alone in its right half (PallPass); 2: the rays are the volumes alone (the volumes'
+// own ray, fx_pall_hero); 0: the rays only (test harnesses)
+uniform float PallHeroHalf;
+// halves of the rays' history side by side (PallPass: 2)
+uniform float PallHistoryHalves;
 
 // as in fx_pall: per-channel brightness; above white (by luma), add this share of excess as white to all channels
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
@@ -211,22 +219,24 @@ float pallOpenHere(vec3 p) {
 
 // Noiseless pall depth on eye ray dir over [ta, tb]: six steps through both slots' haze (like pall before layer quads,
 // pall_front.glsl: pallThrough), scaled by outdoor-air share (pallOpen); no Wilson cloud (thin shell lasting seconds)
+// the pall's noiseless extinction at eye-relative q: both slots' haze, scaled by the outdoor-air share
+float pallSigmaAt(vec3 q) {
+    float s = 0.0;
+    if (PallSlot0[1].w > 0.5) {
+        PallAt f = pallField(Sampler2, Sampler5, PallSlot0, PallGround0, q, pallRelief(Sampler5, PallSlot0, PallGround0, q.xz));
+        s += f.sigma;
+    }
+    if (PallSlot1[1].w > 0.5) {
+        PallAt f = pallField(Sampler2, Sampler5, PallSlot1, PallGround1, q, pallRelief(Sampler5, PallSlot1, PallGround1, q.xz));
+        s += f.sigma;
+    }
+    return s * pallOpenHere(q);
+}
+
 float pallTau(vec3 dir, float ta, float tb) {
     float tau = 0.0;
     float ds = (tb - ta) / 6.0;
-    for (int i = 0; i < 6; i++) {
-        vec3 q = dir * (ta + (float(i) + 0.5) * ds);
-        float s = 0.0;
-        if (PallSlot0[1].w > 0.5) {
-            PallAt f = pallField(Sampler2, Sampler5, PallSlot0, PallGround0, q, pallRelief(Sampler5, PallSlot0, PallGround0, q.xz));
-            s += f.sigma;
-        }
-        if (PallSlot1[1].w > 0.5) {
-            PallAt f = pallField(Sampler2, Sampler5, PallSlot1, PallGround1, q, pallRelief(Sampler5, PallSlot1, PallGround1, q.xz));
-            s += f.sigma;
-        }
-        tau += s * pallOpenHere(q) * ds;
-    }
+    for (int i = 0; i < 6; i++) tau += pallSigmaAt(dir * (ta + (float(i) + 0.5) * ds)) * ds;
     return tau;
 }
 
@@ -386,39 +396,103 @@ bool mushOverlaps(MediumSpans spans, float start, float end) {
     return any(lessThan(max(spans.starts, vec4(start)), min(spans.ends, vec4(end))));
 }
 
-// Noiseless optical depth of the pall and the mushrooms on [start, end] of the eye ray dir
-float mediumDepth(vec3 dir, MediumSpans spans, float start, float end) {
-    float depth = 0.0;
-    if (mushOverlaps(spans, start, end)) {
-        for (int k = 0; k < MUSHROOMS; k++) {
-            float a = max(start, spans.starts[k]), b = min(end, spans.ends[k]);
-            if (b <= a) continue;
-            mushAddDepth(depth, mushLoad(Sampler7, k), dir, vec2(a, b), 8);
-        }
-    }
-    return depth + pallTau(dir, start, end);
+// The rays hold two matters composited together: the field (pall, mushrooms: its noiseless optical depth is
+// mediumDepthBins) and the conventional volumes (hero.glsl, marched from the eye), whose own transmittance the ray pass writes
+// beside the ray (fx_pall heroColor, the history's second half). Transmittances multiply whatever the order, so the field's on
+// the ray is the ray's over the volumes'; a share of the ray in front of a surface applies to each matter by its own share: the
+// field's by its noiseless depth in front (no more than the field the ray holds), the volumes' by the length of their boxes in
+// front (heroBoxesTo). One share on the whole ray, then a volume transmittance guessed from the ray over a noiseless field, laid
+// a mushroom behind the dust wave's entry in front of it, a billow lobe outside the noiseless envelope in front of the dust and
+// a cloud in front of a cut ray behind it (opacity 0.86, 0.70 and 0.00 for 0.30, 0 and 0.30: Review852CompositeSplitTest).
+// rayT: the rays' transmittance; fieldFrontT: the field's noiseless transmittance in front of the surface; volumeT: the volumes'
+// transmittance on the ray; boxes: their share in front. The field's transmittance on the ray (where the volumes are opaque
+// nothing tells it: no field there):
+float fieldOnRay(float rayT, float volumeT) {
+    return mix(clamp(rayT / max(volumeT, 1e-4), 0.0, 1.0), 1.0, 1.0 - clamp(volumeT * 1e4, 0.0, 1.0));
+}
+// the opacity in front of the surface
+float frontOpacity(float rayT, float fieldFrontT, float volumeT, float boxes) {
+    float field = max(min(1.0 - fieldFrontT, 1.0 - fieldOnRay(rayT, volumeT)), 0.0);
+    return 1.0 - (1.0 - field) * (1.0 - (1.0 - volumeT) * boxes);
+}
+// and the share of the rays' light in front of it (each matter's light by its opacity)
+float frontLight(float rayT, float fieldFrontT, float volumeT, float boxes) {
+    float fieldT = fieldOnRay(rayT, volumeT);
+    float field = max(min(1.0 - fieldFrontT, 1.0 - fieldT), 0.0);
+    float volume = (1.0 - volumeT) * boxes;
+    return clamp((field + volume) / max(2.0 - fieldT - volumeT, 1e-4), 0.0, 1.0);
 }
 
 // The pall on this pixel's ray up to a see-through surface at view-axis distance surface: the near volume up to it
-// (froxelNear, exact as the composite takes it to the world), and beyond the volume's end the rays' pall from there to the
-// world (rays) cut at the surface by the noiseless field, light in the same ratio
-// to opacity (as upsample does). The mushroom contributes extinction on the same interval. Light and
-// transmittance never exceed the whole ray's (laid): the part in front of the surface is a part of it.
+// (froxelNear, exact as the composite takes it to the world), and beyond the volume's end the rays' matter in front of the
+// surface (frontOpacity, frontLight; fieldFrontT and boxes: this pixel's surface terms, surfaceTerms; volumeT the volumes' on the
+// ray). Light and transmittance never exceed the whole ray's (laid): the part in front of the surface is a part of it.
 vec4 mediumTo(float surface, ivec2 full, vec3 dir, float nearEnd, float nearDepth, vec4 nearWorld,
-              vec4 rays, vec4 laid, MediumSpans spans) {
+              vec4 rays, vec4 laid, float fieldFrontT, float volumeT, float boxes) {
     float axis = max(dot(dir, PallForward), 1e-3), end = surface / axis;
-    vec4 beyond = vec4(0.0, 0.0, 0.0, 1.0);
     vec4 near = nearWorld;
     float boundary = min(surface, nearEnd), split = boundary / axis;
     // The opaque surface, wall and pane often end at the same froxel boundary.
     if (PallFroxel.z > 0.0 && boundary != nearDepth) near = froxelNear(Sampler11, PallFroxel, vec2(full) + 0.5, boundary);
-    if (surface > nearEnd && 1.0 - rays.a > 0.0) {
-        float tau = max(exp(-mediumDepth(dir, spans, split, end)), rays.a);
-        beyond = vec4(rays.rgb * clamp((1.0 - tau) / max(1.0 - rays.a, 1e-4), 0.0, 1.0), tau);
-    }
+    vec4 beyond = vec4(rays.rgb * frontLight(rays.a, fieldFrontT, volumeT, boxes), 1.0 - frontOpacity(rays.a, fieldFrontT, volumeT, boxes));
     vec4 front = beyond;
     if (PallFroxel.z > 0.0) front = froxelOver(near, beyond);
     return vec4(min(front.rgb, max(laid.rgb, vec3(0.0))), max(front.a, laid.a));
+}
+
+// The noiseless field's optical depth in front of two surfaces (view-axis distances cutA, cutB along the eye ray dir, from the
+// rays' start), one pass (one copy of its samples in the program: each inlined copy of a field pass cost AMD's compiler hundreds
+// of MB): six to eight samples up to the farther surface, each cell's depth to the bins by its overlap with each.
+// a sample's cell [t − ds/2, t + ds/2] in front of the cuts: its overlap share with each (piecewise-constant density)
+vec2 binShare(float t, float ds, float cutA, float cutB) {
+    float lo = t - 0.5 * ds;
+    return vec2(clamp((cutA - lo) / ds, 0.0, 1.0), clamp((cutB - lo) / ds, 0.0, 1.0));
+}
+vec2 mediumDepthBins(vec3 dir, MediumSpans spans, float start, float cutA, float cutB) {
+    vec2 depth = vec2(0.0);
+    float front = max(max(cutA, cutB), start);
+    if (front <= start) return depth;
+    if (mushOverlaps(spans, start, front)) {
+        for (int k = 0; k < MUSHROOMS; k++) {
+            float a = max(start, spans.starts[k]), b = min(front, spans.ends[k]);
+            if (b <= a) continue;
+            Mush m = mushLoad(Sampler7, k);
+            float ds = (b - a) / 8.0;
+            for (int i = 0; i < 8; i++) {
+                float t = a + (float(i) + 0.5) * ds;
+                depth += binShare(t, ds, cutA, cutB) * (mushDepthAt(m, mushLocal(m, dir * t)) * ds);
+            }
+        }
+    }
+    float ps = (front - start) / 6.0;
+    for (int i = 0; i < 6; i++) {
+        float t = start + (float(i) + 0.5) * ps;
+        depth += binShare(t, ps, cutA, cutB) * (pallSigmaAt(dir * t) * ps);
+    }
+    return depth;
+}
+
+// This pixel's surface terms, once (one copy of their loops in the program): the field's noiseless transmittance in front of
+// the dust wave's entry and of the see-through surface (view-axis depths; negative: none) and the volumes' box shares in front
+// of both.
+float gWallFrontT = 1.0, gSeeFrontT = 1.0, gBoxesWall = 0.0, gBoxesSee = 0.0;
+void surfaceTerms(vec3 dir, vec2 ndc, MediumSpans spans, float nearEnd, float world, float wallAt, float seeAt, float rayT, float volumeT) {
+    gWallFrontT = 1.0;
+    gSeeFrontT = 1.0;
+    gBoxesWall = 0.0;
+    gBoxesSee = 0.0;
+    if (rayT >= 1.0) return;
+    float axis = max(dot(dir, PallForward), 1e-3);
+    float cutA = max(wallAt, 0.0) / axis, cutB = max(seeAt, 0.0) / axis;
+    vec2 depth = mediumDepthBins(dir, spans, nearEnd / axis, cutA, cutB);
+    gWallFrontT = exp(-depth.x);
+    gSeeFrontT = exp(-depth.y);
+    if (volumeT >= 1.0) return;
+    vec4 b = heroBoxesTo(Sampler7, dir, ndc, cutA, cutB, world, int(PallHeroes + 0.5));
+    if (b.z > 0.0) {
+        gBoxesWall = b.x / b.z;
+        gBoxesSee = b.y / b.z;
+    }
 }
 
 // Only the wall opacity behind a volume sample can be obscured by it. Integrate visible sample opacity from front to back. A
@@ -499,6 +573,9 @@ vec3 flashVeil(vec3 dir, float behind) {
 
 void main() {
     ivec2 fullSize = textureSize(Sampler1, 0), lowSize = textureSize(Sampler0, 0);
+    // the history's halves (the game's: 2, the whole ray and the volumes alone, PallPass HERO_RAYS; test harnesses: 1), in every
+    // frame (halved only with volumes, the right edge's upsample read the stale half: a 1–2 px column)
+    lowSize.x /= max(int(PallHistoryHalves + 0.5), 1);
     ivec2 full = ivec2(gl_FragCoord.xy);
     if (PallLayerFrame != 0) full = rayPixel(full, fullSize);
     float depth = pallScene(texelFetch(Sampler1, clamp(full, ivec2(0), fullSize - 1), 0).r);
@@ -532,6 +609,14 @@ void main() {
     if (PallFroxel.z > 0.0) nearEnd = PallFroxel.z;
     vec4 rays;
     if (PallLayerFrame != 0) rays = texelFetch(Sampler0, ivec2(gl_FragCoord.xy), 0);
+    // the volumes' light and transmittance on this pixel's ray (their own, beside the whole ray): none without them
+    vec4 volumes = vec4(0.0, 0.0, 0.0, 1.0);
+    if (PallHeroHalf > 0.5 && PallHeroHalf < 1.5 && PallHeroes > 0.5) {
+        ivec2 lp = clamp(ivec2((vec2(full) + 0.5) / PallFrame.z), ivec2(0), lowSize - 1);
+        if (PallLayerFrame != 0) lp = ivec2(gl_FragCoord.xy);
+        volumes = texelFetch(Sampler0, lp + ivec2(lowSize.x, 0), 0);
+        if (!(volumes.a >= 0.0 && volumes.a <= 1.0)) volumes = vec4(0.0, 0.0, 0.0, 1.0);
+    }
     // a pixel behind a see-through surface splits the dust at the surface (its intervals): it reads the dust itself, as does a
     // pixel no ray tap matches; one call of wallLayer in the program (each inlined copy costs AMD's compiler its whole gather)
     bool pane = FxSee > 0.5 && seeBehind(depth, pallScene(texelFetch(Sampler1, full, 0).g));
@@ -540,6 +625,7 @@ void main() {
     if (PallLayerFrame == 0)
         rays = upsample(full, fullSize, lowSize, depth, dir0, nearEnd, DwDiv > 0.0 && DwHalf > 0.5 && !pane, hr);
     vec4 pall = rays;
+    if (PallHeroHalf > 1.5) volumes = rays;
     // near pall in front of the rays, at this pixel's own depth: a block's edge cuts the volume at the block, with no ray of
     // another place and no history from it (the halos and trails of screen-space accumulation); world behind the volume's
     // end, sky — all of it up to there
@@ -556,7 +642,7 @@ void main() {
     vec4 entry = beforeWall;
     float axis = max(dot(dir0, PallForward), 1e-3);
     MediumSpans spans;
-    bool haveSpans = false;
+    bool haveSpans = false, layerWall = false;
     int diag = int(PallDiag + 0.5);
     if ((diag & 4) != 0) pall = air = vec4(0.0, 0.0, 0.0, 1.0);
     if (DwDiv > 0.0 && (diag & 8) == 0 && hr.total > 0.0) {
@@ -569,12 +655,27 @@ void main() {
         }
     } else if (DwDiv > 0.0 && (diag & 8) == 0) {
         wall = wallLayer(Sampler6, Sampler1, vec2(full) + 0.5, depth, DwDiv);
+        layerWall = true;
+    }
+    // the surfaces this pixel splits at (the dust wave's entry, a see-through surface) and the volumes' terms for both, once
+    float seeAt = -1.0;
+    if (FxSee > 0.5 && pallValid(pall)) {
+        float surface = pallScene(texelFetch(Sampler1, full, 0).g);
+        if (seeBehind(depth, surface)) seeAt = surface;
+    }
+    float wallAt = layerWall && wall.light.a < 1.0 ? wall.depth.x : -1.0;
+    if (wallAt >= 0.0 || seeAt >= 0.0) {
+        spans = mediumSpans(dir0);
+        haveSpans = true;
+        surfaceTerms(dir0, ndc0, spans, nearEnd, depth / axis, wallAt, seeAt, rays.a, volumes.a);
+    }
+    if (layerWall) {
         if (wall.light.a < 1.0) {
             bool aroundEye = DwHazeOnly > 0.5 && wall.depth.x < DW_HAZE_AT_EYE || (diag & 2) != 0;
             if (!aroundEye && (air.a < 1.0 || any(greaterThan(air.rgb, vec3(0.0))))) {
-                spans = mediumSpans(dir0);
+                if (!haveSpans) spans = mediumSpans(dir0);
                 haveSpans = true;
-                entry = mediumTo(wall.depth.x, full, dir0, nearEnd, nearDepth, nearWorld, rays, air, spans);
+                entry = mediumTo(wall.depth.x, full, dir0, nearEnd, nearDepth, nearWorld, rays, air, gWallFrontT, volumes.a, gBoxesWall);
                 beforeWall = (diag & 1) != 0 ? entry : wallForeground(entry, air, dir0, wall.depth.xy / axis, wall.light.a, spans, wall, axis);
             }
             pall = insertWall(air, beforeWall, wall.light);
@@ -656,11 +757,11 @@ void main() {
     vec4 laid = pallValid(pall) ? pall : vec4(0.0, 0.0, 0.0, 1.0);
     // a see-through surface in front of the world: the pall in front of it is laid as it is; the pall behind it, its shadow,
     // flames and the ball's light on the world behind reach the eye as that world does, under the surface (see.glsl)
-    if (FxSee > 0.5 && pallValid(pall)) {
-        float surface = pallScene(texelFetch(Sampler1, full, 0).g);
-        if (seeBehind(depth, surface)) {
+    if (seeAt >= 0.0) {
+        float surface = seeAt;
+        {
             if (!haveSpans) spans = mediumSpans(dir0);
-            vec4 front = mediumTo(surface, full, dir0, nearEnd, nearDepth, nearWorld, rays, wall.light.a < 1.0 ? air : laid, spans);
+            vec4 front = mediumTo(surface, full, dir0, nearEnd, nearDepth, nearWorld, rays, wall.light.a < 1.0 ? air : laid, gSeeFrontT, volumes.a, gBoxesSee);
             if (wall.light.a < 1.0) {
                 vec4 nearWall = wallTo(wall, surface);
                 vec4 before = beforeWall;

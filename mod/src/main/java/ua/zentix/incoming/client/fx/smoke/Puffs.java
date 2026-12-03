@@ -50,6 +50,19 @@ public final class Puffs implements SmokeGrid.Source {
     private double lastFed = Double.NaN;
     static final double QUIET = 1;
     private boolean gone;
+    /** Drawn as matter rows ({@link SmokeGrid.Source#matterRows}); the flash's smoke over a nuclear city keeps its puffs. */
+    private boolean rows = true;
+
+    /** Keeps this source's puffs while the volume is on (the nuclear flash's smoke, {@link SmokeGrid.Source#matterRows}). */
+    public Puffs puffsOnly() {
+        rows = false;
+        return this;
+    }
+
+    @Override
+    public boolean matterRows() {
+        return rows;
+    }
 
     /**
      * @param air    local air

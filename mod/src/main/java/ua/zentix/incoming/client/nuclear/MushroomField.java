@@ -44,7 +44,18 @@ public final class MushroomField {
      * sky, the lightmap's bytes / 255, filled each frame by {@code PallPass}; the pall composite reads it there, its sixteenth
      * sampler being the dust's ray-frame read: {@code pall.glsl} PALL_LIGHTMAP_ROW).
      */
-    public static final int WIDTH = BB_NODES, ROWS = MUSHROOMS + 2, BB_ROW = MUSHROOMS, LIGHTMAP_ROW = MUSHROOMS + 1;
+    public static final int WIDTH = BB_NODES, BB_ROW = MUSHROOMS, LIGHTMAP_ROW = MUSHROOMS + 1;
+    /**
+     * Hero volumes of blast clouds ({@code hero.glsl} HERO_ROW): {@link #HERO_ROWS} rows of 16 clouds, then the screen tile
+     * lists ({@code fx/layer/HeroTiles}, {@link #HERO_LIST_ROWS} rows).
+     */
+    public static final int HERO_ROW = MUSHROOMS + 2, HERO_ROWS = 32, HERO_LIST_ROWS = 96;
+    /**
+     * The screen grid's cluster lists ({@code fx/layer/HeroTiles}, {@code hero_list.glsl} GRID_ROW): {@link #GRID_ROWS} rows after
+     * the tile lists.
+     */
+    public static final int GRID_ROW = HERO_ROW + HERO_ROWS + HERO_LIST_ROWS, GRID_ROWS = 288;
+    public static final int ROWS = GRID_ROW + GRID_ROWS;
     /**
      * Billow edge-displacement amplitude — cap, stem, skirt ({@code MUSH_*_LOBES}), in each part's billow units: cap — smaller
      * semiaxis of the ring cross-section; stem — radius at that height; skirt — smaller semiaxis of its cross-section. Cap billows are

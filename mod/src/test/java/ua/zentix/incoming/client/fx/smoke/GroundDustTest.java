@@ -306,9 +306,12 @@ class GroundDustTest {
         GroundDust.Ground streets = new GroundDust.Ground(GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), GroundDust.Ground.filled(1), h, town);
         GroundDust.Ground field = new GroundDust.Ground(GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), GroundDust.Ground.filled(1),
                 GroundDust.Ground.filled(0), (x, z) -> 0);
-        GroundDust inTown = new CloudModel(BlastSource.of(WeaponType.DRONE, false), calm, false, 0, streets).crushed;
-        GroundDust inField = new CloudModel(BlastSource.of(WeaponType.DRONE, false), calm, false, 0, field).crushed;
-        assertEquals(inField.total, inTown.total, 1e-9 * inField.total);
+        CloudModel townModel = new CloudModel(BlastSource.of(WeaponType.DRONE, false), calm, false, 0, streets),
+                fieldModel = new CloudModel(BlastSource.of(WeaponType.DRONE, false), calm, false, 0, field);
+        GroundDust inTown = townModel.crushed, inField = fieldModel.crushed;
+        // the skirt also takes its share of the surface dust under the fireball, which follows the surfaces there
+        assertEquals(inField.total - CloudModel.SKIRT_SHARE * fieldModel.ground.underBall(CloudModel.LIFE_MAX),
+                inTown.total - CloudModel.SKIRT_SHARE * townModel.ground.underBall(CloudModel.LIFE_MAX), 1e-9 * inField.total);
         // billows that the player sees (review of R468: the direction was chosen at the original radii, and the billows were stretched by range
         //  and drain - at the impact in 6,5 m from the intersection 8 from 22 the middles were in houses): to 2 s in calm in the middle of all noticeable
         //  skirt puffs - on the pavement (at the edge - up to a meter), and at the intersection, and in the streets next to it
@@ -641,6 +644,57 @@ class GroundDustTest {
                 if (roof >= 30 && (!crushed || wind > 0)) assertTrue(fell > 0, "house " + roof + ", wind " + wind + ", crushed " + crushed + ": dust from the roof reached the street");
             }
         }
+    }
+
+    /**
+     * A hit on a far tower's roof keeps no disc at the roof's height. The raid takes' TV tower (Project Zearth): an observation roof
+     * 27 m across, 110 m over the street, a Shahed-136 on it, seen from beyond the client's chunks with no map tile there. With the
+     * surroundings unknown the dust lay on a flat surface at the roof's height and spread there (at 170 s, 11 kg of crushed fines
+     * in a disc 158 m out at the roof's height: the flat grey disc of the takes' frames); with the server's columns around the
+     * blast ({@code S2C.Blast.around}) it drains over the roof's edges like dust over a roof the client sees: at 170 s none is
+     * left within 20 m of the roof's height, in calm air and in wind.
+     */
+    @Test
+    void aFarRoofsDustDrainsOverItsEdges() {
+        double y = 192, roof = 13.5;
+        short[] cells = new short[GroundDust.SECTORS * GroundDust.BANDS.length];
+        for (int k = 0; k < GroundDust.SECTORS; k++)
+            for (int b = 0; b < GroundDust.BANDS.length; b++)
+                cells[k * GroundDust.BANDS.length + b] = ua.zentix.incoming.util.DustGround.pack(GroundDust.BANDS[b] < roof ? 192 : 82,
+                        ua.zentix.incoming.util.DustGround.HARD);
+        double[] tiles = new double[cells.length];
+        java.util.Arrays.fill(tiles, Double.NaN);
+        GroundDust.Relief none = (x, z) -> Double.NaN;
+        for (double wind : new double[]{0.5, 2, 5}) {
+            CloudModel.Air air = new CloudModel.Air(CloudModel.N_STANDARD, wind, 0, 0.1, (int) Stability.D, 0.5);
+            CloudModel model = new CloudModel(BlastSource.of(WeaponType.DRONE, false), air, false, 0, GroundDust.Ground.read(cells, tiles, y, none, cells));
+            for (GroundDust dust : List.of(model.ground, model.crushed)) {
+                double high = 0, all = 0;
+                for (double[] b : layer(dust, 170)) {
+                    all += b[6];
+                    if (b[1] - 0.8 * b[4] > -20) high += b[6];
+                }
+                assertTrue(all > 0, "wind " + wind + ": dust lifted");
+                assertTrue(high <= 1e-3 * all, String.format(java.util.Locale.ROOT, "wind %.1f: %.2f of %.2f kg within 20 m of the roof's height at 170 s",
+                        wind, high, all));
+            }
+        }
+    }
+
+    /** The surroundings' columns by the nearest read one: direction by sector, radius by the band nearest in log space. */
+    @Test
+    void nearestColumnByDirectionAndBand() {
+        short[] cells = new short[GroundDust.SECTORS * GroundDust.BANDS.length];
+        for (int k = 0; k < GroundDust.SECTORS; k++)
+            for (int b = 0; b < GroundDust.BANDS.length; b++) cells[k * GroundDust.BANDS.length + b] = ua.zentix.incoming.util.DustGround.pack(100 * k + b, 1);
+        cells[3 * GroundDust.BANDS.length + 2] = ua.zentix.incoming.util.DustGround.UNKNOWN;
+        assertEquals(0, ua.zentix.incoming.util.DustGround.nearest(cells, 1, 0.1));
+        assertEquals(4, ua.zentix.incoming.util.DustGround.nearest(cells, 500, 1));
+        assertEquals(701, ua.zentix.incoming.util.DustGround.nearest(cells, 7, -1));
+        assertEquals(402, ua.zentix.incoming.util.DustGround.nearest(cells, -10, -1));
+        assertTrue(Double.isNaN(ua.zentix.incoming.util.DustGround.nearest(cells, -10, 1)), "unknown column");
+        assertEquals(-64, ua.zentix.incoming.util.DustGround.surface(ua.zentix.incoming.util.DustGround.pack(-64, 3)));
+        assertEquals(3, ua.zentix.incoming.util.DustGround.kind(ua.zentix.incoming.util.DustGround.pack(-64, 3)));
     }
 
     /**

@@ -959,7 +959,7 @@ final class Sandbox {
         long seed = n > 1 ? c.seedAt(1) : 1;
         // the same entry as the server's packet (ClientHooks): the blast picture and sound — as in the game
         ClientHooks.get().blast(new S2C.Blast(kind, pos, mat.ordinal(), (float) ground.y, seed, Optional.empty(), w.id(), S2C.Blast.DOWN, false,
-                supportOnServer(pos, w.spec().charge())));
+                supportOnServer(pos, w.spec().charge()), ua.zentix.incoming.warhead.StrikeShow.NONE, aroundOnServer(pos)));
         begin();
     }
 
@@ -973,6 +973,20 @@ final class Sandbox {
         try {
             return server.submit(() -> ua.zentix.incoming.warhead.Warheads.support(server.overworld(), pos, tnt, S2C.Blast.DOWN, null))
                     .get(2, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (Exception e) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * The surroundings the server sends with a blast ({@code StrikeClouds.around}: the columns around it as the server has them;
+     * the client's own chunks first): at the integrated server — its task; without it — none.
+     */
+    private static Optional<S2C.Blast.Around> aroundOnServer(Vec3 pos) {
+        net.minecraft.client.server.IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
+        if (server == null) return Optional.empty();
+        try {
+            return server.submit(() -> ua.zentix.incoming.strike.StrikeClouds.around(server.overworld(), pos)).get(2, java.util.concurrent.TimeUnit.SECONDS);
         } catch (Exception e) {
             return Optional.empty();
         }

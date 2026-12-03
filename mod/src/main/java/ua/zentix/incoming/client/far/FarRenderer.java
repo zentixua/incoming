@@ -38,6 +38,13 @@ public final class FarRenderer {
         FarFlightView.tick();
     }
 
+    private static volatile boolean scenarioHidden;
+
+    /** Client scenarios only: true draws no distant visuals (a clean background frame for a frame probe). */
+    public static void scenarioHidden(boolean on) {
+        scenarioHidden = on;
+    }
+
     /**
      * Distant objects into effects-layer frame; fireballs also light frame particles ({@code lights}); bright
      * sources get visibility probes for their glare and veil ({@code probes}).
@@ -49,6 +56,10 @@ public final class FarRenderer {
             if (!Boolean.getBoolean("incoming.smoke.inline")) SmokePuffs.planner(SmokePuffs.worker());
         }
         SPRITES.begin(view, out, probes);
+        if (scenarioHidden) {
+            SPRITES.counts(LAST_FRAME);
+            return;
+        }
         // smoke-tube billow budget shared by projectile trails and fire plumes
         FarFlightView.budget();
         // clouds (blast, launch, fire) use baked billows near and far

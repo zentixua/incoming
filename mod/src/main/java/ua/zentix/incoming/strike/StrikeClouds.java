@@ -114,6 +114,16 @@ public final class StrikeClouds {
     }
 
     /**
+     * The surface around an explosion point as the client's dust reads it ({@link ua.zentix.incoming.util.DustGround}): ready
+     * chunks only; empty if none is ready. Sent with the blast for clients without those chunks.
+     */
+    public static java.util.Optional<S2C.Blast.Around> around(ServerLevel level, Vec3 pos) {
+        short[] cells = ua.zentix.incoming.util.DustGround.sample(pos, (x, z) -> level.getChunkSource().getChunkNow(x, z));
+        for (short c : cells) if (ua.zentix.incoming.util.DustGround.known(c)) return java.util.Optional.of(new S2C.Blast.Around(cells));
+        return java.util.Optional.empty();
+    }
+
+    /**
      * Motion age M of {@code c} at game time {@code now} with {@code counted} jumps, seconds: real age plus the jumps counted
      * since ({@code util/StrikeClock#motion}); the client reads the same.
      */

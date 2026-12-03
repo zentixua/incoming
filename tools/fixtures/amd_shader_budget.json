@@ -92,6 +92,18 @@
    "memory_mb": 102,
    "scratch": 0
   },
+  "fx_hero_froxel": {
+   "code_vert": 476,
+   "code_frag": 32736,
+   "memory_mb": 164,
+   "scratch": 0
+  },
+  "fx_hero_light": {
+   "code_vert": 476,
+   "code_frag": 64424,
+   "memory_mb": 167,
+   "scratch": 0
+  },
   "fx_mush_shadow": {
    "code_vert": 476,
    "code_frag": 7508,
@@ -106,9 +118,9 @@
   },
   "fx_pall": {
    "code_vert": 476,
-   "code_frag": 433848,
-   "memory_mb": 938,
-   "scratch": 212
+   "code_frag": 393472,
+   "memory_mb": 1109,
+   "scratch": 200
   },
   "fx_pall_composite": {
    "code_vert": 476,
@@ -132,6 +144,12 @@
    "code_vert": 476,
    "code_frag": 7296,
    "memory_mb": 68,
+   "scratch": 0
+  },
+  "fx_pall_hero": {
+   "code_vert": 476,
+   "code_frag": 48320,
+   "memory_mb": 220,
    "scratch": 0
   },
   "fx_pall_mix": {

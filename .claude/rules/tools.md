@@ -123,6 +123,8 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
                                            wayland-incoming-soft-<name> socket, else xvfb-run); details: client-scenario.md, “Vanilla rendering”
     laptop_job.sh [--gpu|--light|--soft] [--full --acceptance] <name> -- <command> ← heavy job on the host's laptop: its own temporary systemd service
                                            (not in the Claude group), the laptop does not sleep, everything of it is stopped on exit; no queue;
+                                           Gradle in a job or unit runs --no-daemon: a daemon an agent's own turn started dies with that
+                                           turn, and a build that joined it fails ("daemon disappeared unexpectedly");
                                            --gpu [--wait] takes the GPU lease of its session (another session's: refusal 75; with
                                            --wait, in the lease queue) and waits until Artem's game is closed; his game started during the
                                            job (polled every second) stops it: “Artem's game started at T: job stopped”, exit 75;
@@ -180,7 +182,9 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
                                            accumulation, launches nearby, a 300 kt nuke and two seen from inside the dust;
                                            CPU and GPU frame time by stage, hitches, server tick, frames; run.sh <name> <jar> [--against <jar>] — runs by pack (Sodium,
                                            Iris; without a pack, Complementary, Photon by the build's sha512); with --against, a pair
-                                           A1, B, A2 in one session; stand.py pr <PR> [--post] — PR against main: the pair's verdict,
+                                           A1, B, A2 in one session (run.sh takes the GPU through its own laptop_job.sh --gpu --wait:
+                                           never wrap it in another GPU job, the inner one refuses with 75; INCOMING_* variables reach
+                                           the client); stand.py pr <PR> [--post] — PR against main: the pair's verdict,
                                            the `Стенд сцен` status and a comment; stand.py release ci:<SHA> --post — the
                                            performance target (target.json, target.py) on a release candidate, status
                                            `Цель производительности` (when the release can change frame cost); report.py — tables, frame sheets; gate

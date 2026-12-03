@@ -365,12 +365,19 @@ public final class FxParticle {
     }
 
     /**
-     * Texture mode of a particle's quads: smoke and dust billows are smooth when magnified (a texel square beside the eye
-     * is not smoke), pixel-art pieces stay crisp, {@code smooth} particles are smooth at any size.
+     * Texture mode of a particle's quads: smoke, the ground's dust ring, flames and the fireball are smooth when magnified (a
+     * texel square beside the eye is none of them: a street camera inside a raid drew the 36 m dust ring and the fireballs as
+     * texel squares 10–30 pixels wide), solid pieces (sparks, flakes, scraps) stay crisp, {@code smooth} particles are smooth
+     * at any size.
      */
     public static void texels(FxQuads out, Fx.Kind kind, boolean smooth) {
-        if (!smooth && kind == Fx.Kind.SMOKE) out.softTexels();
+        if (!smooth && soft(kind)) out.softTexels();
         else out.nearestTexels(!smooth);
+    }
+
+    /** Kinds that are matter or light, not a solid piece: sampled smoothly when a texel is larger than a pixel. */
+    public static boolean soft(Fx.Kind kind) {
+        return kind == Fx.Kind.SMOKE || kind == Fx.Kind.RING || kind == Fx.Kind.FIRE || kind == Fx.Kind.FIREBALL;
     }
 
     private FxAtlas.Sprite sprite(float partial) {

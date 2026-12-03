@@ -151,8 +151,19 @@ const float BALL_P_MAX = 2.0;
 uniform float PallExposure;
 // Firebody film exposure remains independent of the camera light at the eye.
 uniform float PallBodyExposure;
+// fireballs lighting the conventional volumes (hero.glsl, as FxLights): column i eye-relative center/radius (0 absent), surface
+// white-wall light (rgb, linear, eye-adapted)
+#ifndef PALL_SINGLE
+uniform mat4 SmokeBalls;
+uniform mat4 SmokeBallLight;
+#endif
 
 out vec4 fragColor;
+#if defined(PALL_HERO) && !defined(PALL_HERO_LIGHT) && !defined(PALL_HERO_GRID)
+// the conventional volumes alone on this ray (hero.glsl: their light with the air in front of each, linear, and their
+// transmittance), beside the whole ray in fragColor: the composite splits each matter at a surface by its own share
+out vec4 heroColor;
+#endif
 
 // Thick-layer color (determines material albedo, pall.glsl: PALL_DUST_W etc.): dust as dust wall (reference dry loamy soil under
 // grass and forest; desert sand dust SAND — from AERONET desert-dust single-scattering albedo ω 0.92 at 440 nm, 0.97 at 670 nm,
@@ -829,6 +840,9 @@ float gTauEye = 0.0;
 // near sunward billow depth of mushroom gSunK last traced at ray distance gSunAt (mushSunTau); −1: none yet on this ray
 int gSunK = -1;
 float gSunAt = 0.0, gSunNear = 0.0;
+#ifdef PALL_HERO
+#moj_import <incoming:hero.glsl>
+#endif
 
 // Airlight along view direction dir (pallAirLightOf, pall.glsl) from the frame's sky and fog colours
 vec3 pallAirLight(vec3 dir) {
@@ -859,6 +873,15 @@ void passesBefore(float t, inout vec3 light, inout float transmit, inout float h
             gWilsonIn[k] = 1e9;
         }
     }
+#ifdef PALL_HERO
+    // hero volumes: the tile's heroes composited front to back with their own air (heroSetup), entered with the nearest
+    if (gHeroIn <= t) {
+        light += transmit * gHeroLight;
+        haze += transmit * gHeroHaze;
+        transmit *= gHeroTr;
+        gHeroIn = 1e9;
+    }
+#endif
 }
 
 
@@ -1564,7 +1587,7 @@ vec4 whirlCell(vec3 q, float t, vec3 flame) {
 
 #if !defined(PALL_FROXEL) && !defined(PALL_FROXEL_SUM)
 #ifndef PALL_MUSH_TAUS
-#ifndef PALL_FOOT_CACHE
+#if !defined(PALL_FOOT_CACHE) && !defined(PALL_HERO_LIGHT) && !defined(PALL_HERO_ONLY) && !defined(PALL_HERO_GRID)
 void main() {
     // ray-frame pixel of this target pixel: one per n × n block, the block's pixel taken this frame
     vec2 low = floor(gl_FragCoord.xy) * PallInterleave.x + PallInterleave.yz + 0.5;
@@ -1639,6 +1662,10 @@ void main() {
         gWhirlLight[i] = whirl(i, dir, a, gWhirlSpan[i].y, jitter, gWhirlLit[i].rgb, gWhirlFire[i].rgb, whirlFlame);
         gWhirlIn[i] = a;
     }
+#endif
+#ifdef PALL_HERO
+    // hero volumes from the eye (never the near volume's: froxel cells do not resolve them), before the world behind the pixel
+    heroSetup(dir, scene, jitter, ndc);
 #endif
     // Wilson cloud: up to two shell crossings per slot, likewise when step reaches crossing (before world behind pixel)
     vec4 w0 = pallWilson(PallSlot0, PallWilson0, dir, scene), w1 = pallWilson(PallSlot1, PallWilson1, dir, scene);
@@ -1793,8 +1820,127 @@ void main() {
     // float32 fraction sum may exceed 1 by an ulp — pallValid would reject the pixel
     vec4 res = vec4(shown, min(transmit, 1.0));
     fragColor = pallValid(res) ? res : vec4(0.0, 0.0, 0.0, -1.0);
+#ifdef PALL_HERO
+    heroColor = vec4(min(gHeroLight, vec3(6.0e4)), clamp(gHeroTr, 0.0, 1.0));
+#endif
 }
 
+#elif defined(PALL_HERO_ONLY)
+// The conventional volumes alone (fx_pall_hero, PallPass.Frame.heroesOnly): the general ray's result where it has no pall, mushroom,
+// fire, whirl, Wilson cloud or dust wave, which ends with its volumes merged after its empty loop (passesBefore at 1e8)
+void main() {
+    vec2 low = floor(gl_FragCoord.xy) * PallInterleave.x + PallInterleave.yz + 0.5;
+    ivec2 full = ivec2((floor(low) + 0.5) * PallFrame.z);
+    ivec2 size = textureSize(Sampler0, 0);
+    float depth = texelFetch(Sampler0, clamp(full, ivec2(0), size - 1), 0).r;
+    vec2 ndc = (vec2(full) + 0.5) / vec2(size) * 2.0 - 1.0;
+    vec4 farPoint = InvViewProj * vec4(ndc, 1.0, 1.0);
+    vec3 dir = normalize(farPoint.xyz / farPoint.w);
+    vec4 nextPoint = InvViewProj * vec4(ndc + vec2(0.0, 2.0 * PallFrame.z / float(size.y)), 1.0, 1.0);
+    gPixel = length(normalize(nextPoint.xyz / nextPoint.w) - dir);
+    float axis = max(dot(dir, PallForward), 1e-3);
+    // no world behind the pixel: with no detonation slot the general ray finds no pall terrain either (pallFloor: 1e9)
+    float scene = pallScene(depth);
+    if (scene < 1e8) scene /= axis;
+    float jitter = fract(texelFetch(Sampler2, ivec2(mod(low, 64.0)), 0).r + PallFrame.x * 0.618034);
+    gJitter = jitter;
+    pallLighting(dir);
+    heroCarve(dir, scene, axis, ndc);
+    // the volumes and, between and behind them, the screen grid (heroSetup's last pass: to the world)
+    heroSetup(dir, scene, jitter, ndc);
+    vec4 res = vec4(pallShown(gHeroLight, max(1.0 - gHeroTr - gHeroHaze, 0.0)) + gHeroHaze * pallAirLight(dir), min(gHeroTr, 1.0));
+    fragColor = pallValid(res) ? res : vec4(0.0, 0.0, 0.0, -1.0);
+    heroColor = vec4(min(gHeroLight, vec3(6.0e4)), clamp(gHeroTr, 0.0, 1.0));
+}
+
+#elif defined(PALL_HERO_GRID)
+// The screen grid's medium (fx_hero_froxel, PallPass: the near volume's atlases in frames of the conventional volumes alone): each
+// cell's volumes (hero.glsl heroGridCell) at a point jittered across the cell by blue noise and frame, blended into the previous
+// medium reprojected in world space, as the pall's near volume (PALL_FROXEL below, Wronski 2014, Frostbite): an average of many
+// points of the cell without noise. Its slicing reaches the grid's far boundary (PallFroxel.z, HeroTiles.gridFar), the previous
+// volume's its own (HeroGridPrev.x): a boundary moved by a far strike keeps the history. Sampler0 the previous medium, Sampler2 blue
+// noise, Sampler7 the volume table and the grid's lists
+void main() {
+    ivec2 at = ivec2(gl_FragCoord.xy);
+    int width = int(PallFroxel.x + 0.5);
+    ivec2 tile = (ivec2(PallFroxelFrame.xy + 0.5) + width - 1) / width;
+    ivec2 cell = at % tile;
+    int k = (at.y / tile.y) * PALL_FROXEL_COLUMNS + at.x / tile.x;
+    float b = texelFetch(Sampler2, (cell + ivec2(17, 29) * k) % 64, 0).r;
+    vec3 j = fract(b + PallFrame.x * vec3(0.8191725, 0.6710436, 0.5497005));
+    vec2 pixel = (vec2(cell) + j.xy) * PallFroxel.x;
+    vec2 ndc = pixel / PallFroxelFrame.xy * 2.0 - 1.0;
+    vec4 farPoint = InvViewProj * vec4(ndc, 1.0, 1.0);
+    vec3 dir = normalize(farPoint.xyz / farPoint.w);
+    float axis = max(dot(dir, PallForward), 1e-3);
+    float z0 = froxelBoundary(PallFroxel, float(k)), z1 = froxelBoundary(PallFroxel, float(k + 1));
+    float t0 = z0 / axis, t1 = z1 / axis;
+    vec3 p = dir * mix(t0, t1, j.z);
+    vec4 before = vec4(-1.0);
+    if (PallFroxelFrame.w > 0.5) {
+        vec4 clip = PrevViewProj * vec4(p + PallReproject.xyz, 1.0);
+        if (clip.w > 1e-3) {
+            // the previous volume in its own cells and slicing (PallReproject.w: its cell width; HeroGridPrev.x: its far boundary)
+            ivec2 tileBefore = textureSize(Sampler0, 0) / ivec2(PALL_FROXEL_COLUMNS, PALL_FROXEL_SLICES / PALL_FROXEL_COLUMNS);
+            vec2 was = (clip.xy / clip.w * 0.5 + 0.5) * PallFroxelFrame.xy / PallReproject.w - 0.5;
+            vec4 F0 = vec4(PallReproject.w, PallFroxel.y, HeroGridPrev.x, 0.0);
+            float first = froxelBoundary(F0, 1.0);
+            float s = clip.w < first ? 0.0 : log(clip.w / F0.y) / froxelGrowth(F0) - 0.5;
+            if (all(greaterThanEqual(was, vec2(-0.5))) && all(lessThanEqual(was, vec2(tileBefore) - 0.5)) && s <= float(PALL_FROXEL_SLICES) - 0.5) {
+                vec4 b0 = froxelLerp(Sampler0, was, s);
+                if (pallValid(vec4(b0.rgb, 0.0)) && b0.w >= 0.0 && b0.w < 6.0e4) before = b0;
+            }
+        }
+    }
+    // interleaved slices on the coarse rungs (PallFroxel.w), as the pall's near volume
+    int every = int(PallFroxel.w + 0.5);
+    if (every > 1 && before.w >= 0.0 && (k + int(PallFrame.x)) % every != 0) {
+        fragColor = before;
+        return;
+    }
+    // a cell the grid's own matter hid last frame (its previous sums, Sampler3, seen to this cell's front under GRID_HIDDEN) keeps
+    // its value: a ray stops where it is opaque, and so does the grid (a raid seen from inside its smoke hides most cells)
+    if (before.w >= 0.0 && HeroGridPrev.y > 0.5) {
+        vec4 clip = PrevViewProj * vec4(dir * t0 + PallReproject.xyz, 1.0);
+        if (clip.w > 1e-3) {
+            vec2 was = (clip.xy / clip.w * 0.5 + 0.5) * PallFroxelFrame.xy;
+            vec4 F0 = vec4(PallReproject.w, PallFroxel.y, HeroGridPrev.x, 0.0);
+            if (all(greaterThanEqual(was, vec2(0.0))) && all(lessThan(was, PallFroxelFrame.xy))
+                    && froxelNear(Sampler3, F0, was, clip.w).a < GRID_HIDDEN) {
+                fragColor = before;
+                return;
+            }
+        }
+    }
+    pallLighting(dir);
+    // the cell's width at distance 1: billows finer than the cell average out (heroStep's cone)
+    vec4 farNext = InvViewProj * vec4(((pixel + vec2(0.0, PallFroxel.x)) / PallFroxelFrame.xy) * 2.0 - 1.0, 1.0, 1.0);
+    gPixel = length(normalize(farNext.xyz / farNext.w) - dir);
+    gJitter = j.z;
+    vec4 cur = heroGridCell(dir, t0, t1, j.z, ndc, k);
+    if (all(equal(cur.rgb, cur.rgb))) cur.rgb = min(cur.rgb, vec3(5.0e4));
+    if (!pallValid(vec4(cur.rgb, 0.0)) || !(cur.w >= 0.0 && cur.w < 6.0e4)) cur = vec4(0.0);
+    fragColor = before.w >= 0.0 ? mix(before, cur, PallFroxelFrame.z) : cur;
+}
+
+#elif defined(PALL_HERO_LIGHT)
+// The volumes' light cache (hero.glsl heroLit): rows are (cloud row, group, z node), columns (cloud, height layer, x node); each
+// texel one node's envelope depths of its group, once a frame for every ray sample to read
+void main() {
+    ivec2 at = ivec2(gl_FragCoord.xy);
+    int k = (at.y / (HERO_LIGHT_GROUPS * HERO_LIGHT_N)) * HERO_PER_ROW + at.x / (HERO_LIGHT_N * HERO_LIGHT_N);
+    int g = (at.y / HERO_LIGHT_N) % HERO_LIGHT_GROUPS;
+    if (k >= int(PallHeroes + 0.5)) {
+        fragColor = vec4(0.0);
+        return;
+    }
+    heroLoad(k);
+    vec3 c = vec3(float(at.x % HERO_LIGHT_N), float((at.x / HERO_LIGHT_N) % HERO_LIGHT_N), float(at.y % HERO_LIGHT_N));
+    vec3 p = heroLightPoint(c);
+    pallLighting(p / max(length(p), 1e-3));
+    // half-float target: depths beyond 6·10⁴ pass no light anyway
+    fragColor = min(heroLightDepths(p, g), vec4(6.0e4));
+}
 #else
 // One table per frame, not one lighting calculation per ray step. The integration reads it only in carried dust.
 void main() {

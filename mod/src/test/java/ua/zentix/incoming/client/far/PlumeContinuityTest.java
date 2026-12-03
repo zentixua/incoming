@@ -4,10 +4,8 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.BlastSource;
-import ua.zentix.incoming.client.fx.FireSmoke;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.client.fx.layer.FxAtlas;
-import ua.zentix.incoming.client.fx.smoke.FirePlume;
 import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.util.Stability;
@@ -25,8 +23,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Fire plume is one continuous column at any range (22.10 complaint: fuel-pool smoke from 1–3 km was a chain of separate
- * clumps). Same game code lays plume ({@link FireSmoke#lay}), same effects-layer sink renders it
+ * A column of puffs (a blast cloud's stem, a projectile trail) is one continuous column at any range (22.10 complaint: fuel-pool
+ * smoke from 1–3 km was a chain of separate clumps; fire plumes are now plume rows, their axis held by
+ * {@code FirePlumeRowTest}). The effects-layer sink renders it
  * ({@link SmokePuffs#sink}: ribbons and clumps, as projectile trail); custom sink writes quads, from which screen-axis
  * opacity is composed: clump uses its baked-frame radial opacity profile; ribbon uses
  * axial opacity. A gap is a valley: axial opacity below half the smaller of the
@@ -178,39 +177,6 @@ class PlumeContinuityTest {
             return 12345;
         }
     };
-
-    /**
-     * Plume of strength-1 fuel source (long steady burn), wind u, stability class stability, side view (crosswind) from range
-     * meters at 2 m above source: true means no screen-axis gaps.
-     */
-    private static boolean continuous(String name, FireSmoke.Fuel fuel, double u, double stability, double range) throws IOException {
-        FirePlume plume = new FirePlume(fuel.watts(), Math.sqrt(fuel.area() / Math.PI), fuel.sootPerJoule(), u, stability);
-        double far = plume.visible(FireSmoke.REACH);
-        // plume axis: tube-piece ends as FireSmoke lays them; source at (0, 0, 0), wind toward +z
-        List<double[]> axis = new ArrayList<>();
-        SmokeGrid.Sink ends = new SmokeGrid.Sink() {
-            @Override
-            public void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double soot, double dust,
-                                double water, float dustR, float dustG, float dustB, double kelvin, double rise) {}
-
-            @Override
-            public void tube(double ax, double ay, double az, double sha, double sva, double sootA, double dustA, double bx, double by, double bz,
-                     double shb, double svb, double sootB, double dustB, float albedoR, float albedoG, float albedoB, double kelvin, double rise,
-                     double sigma0) {
-                double k = ua.zentix.incoming.client.fx.smoke.CloudModel.SOOT_K;
-                axis.add(new double[]{ax, ay, az, Math.sqrt(sha * sva), bx, by, bz, Math.sqrt(shb * svb), k * sootA, k * sootB});
-            }
-        };
-        FireSmoke.lay(fuel, 0, 0, 0, 0, 1, u, stability, far, plume.size, x -> 1, x -> 1, ends);
-        assertTrue(axis.size() > 3, name + ": plume made of pieces");
-        // eye beside center of visible plume portion (nearby frame contains only part of plume)
-        double look = Math.min(0.5 * far, 0.5 * range);
-        FarView view = view(new Vec3(-range, 2, look), at(axis, look));
-        Record out = new Record();
-        SmokeGrid.Sink sink = SmokePuffs.sink(view, out, SOURCE, 100);
-        FireSmoke.lay(fuel, 0, 0, 0, 0, 1, u, stability, far, plume.size, x -> 1, x -> 1, sink);
-        return along(name, axis, view, out);
-    }
 
     /** View from eye toward mid: 70° over 1080 rows, clear air. */
     private static FarView view(Vec3 eye, double[] mid) {
@@ -369,24 +335,6 @@ class PlumeContinuityTest {
 
     private static double sq(double v) {
         return v * v;
-    }
-
-    /** Shahed crater fuel: ~2.2 MW gasoline over 2 m radius (as {@code FireSmoke.pool}: gasoline soot 0.04 kg/kg, 43.4 MJ/kg). */
-    private static final FireSmoke.Fuel POOL = new FireSmoke.Fuel(2.2e6, Math.PI * 4, 0.04 / 43.4e6);
-    /** Burning house: 160 fire blocks (~28 MW). */
-    private static final FireSmoke.Fuel HOUSE = new FireSmoke.Fuel(160 * FirePlume.BLOCK_WATTS, 160, FirePlume.SOOT_PER_JOULE);
-
-    @Test
-    void fuelFireIsOneColumnFromAnyDistance() throws IOException {
-        boolean ok = true;
-        for (double range : new double[]{50, 300, 1000, 3000}) {
-            ok &= continuous("pool, wind 5 m/s, D, " + range + " m", POOL, 5, Stability.D, range);
-            ok &= continuous("pool, calm 1.5 m/s, E, " + range + " m", POOL, 1.5, Stability.E, range);
-            ok &= continuous("pool, evening 1 m/s, F, " + range + " m", POOL, 1, Stability.F, range);
-            ok &= continuous("substation oil, 3 m/s, D, " + range + " m", FireSmoke.OIL, 3, Stability.D, range);
-            ok &= continuous("house, 4.9 m/s, D, " + range + " m", HOUSE, 4.9, Stability.D, range);
-        }
-        assertTrue(ok, "plume has gaps; details above");
     }
 
     /**

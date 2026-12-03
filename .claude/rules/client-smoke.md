@@ -23,8 +23,13 @@ paths:
   priority uses snapshot age in seconds, including time hidden, with young clouds first. Reserve the measured
   source cost plus margin before starting its next emit. Never replay a partial snapshot or one from the future.
   On return from exclusion, discard a snapshot older than 0.25 s until the first fresh update; continuously visible clouds retain their last
-  complete snapshot even when the refresh round is longer at low FPS. Preserve original source order during replay:
-  puff merging is order-sensitive. Fire and nuclear sources retain their existing paths.
+  complete snapshot even when the refresh round is longer at low FPS. Between refreshes a snapshot is replayed moved
+  on at each entry's rate from the sample before (matched by identity, `Sink.slot`: every group whose count changes takes
+  its own numbers, or the matter after it moves at another entry's rate, `WaterReplayTest`), no farther ahead than that interval:
+  held still, a cloud of a 100-strike round stood for ~6 frames and stepped every 0.1 s (`SmokeJitterTest`).
+  Preserve original source order during replay: puff merging is order-sensitive. Nuclear sources (breach streaks, front dust,
+  the flash's smoke) keep their puffs with the volume on (`Source.matterRows` false): hundreds of clumps over kilometres in
+  ten capsules smeared into 300–660 m blobs over clear air (`Review852RoutingTest`).
 - Selection uses distance to the bound centre: broad empty margins must not dominate nearby clouds.
   `GroundDust.support` builds interval bounds from displayed-ring mass moments, monotone lofted fractions and
   entrainment survival; common ring settling cancels. Positive/negative wind sums cover terrain delays.
@@ -62,6 +67,177 @@ paths:
   (`StrikeClouds.surface`, the client's `overSurface` columns, `Terrain.dustTop`). The dust sectors read today's ground
   (a crater changes the inner band). A model costs ~2.5–3 ms to build, live or resent, so resent builds share
   `BUILD_NANOS` (3 ms) a tick, nearest first, each waiting up to `CHUNK_WAIT` for the chunk under it.
+
+- Blast cloud volumes (`fx/smoke/HeroShape`, `hero.glsl` in the general `fx_pall` ray, slots `FarBlasts.heroes`, up to
+  `VOL_MAX` 256 by screen size): every land blast cloud is drawn for its whole life as four analytic densities
+  moment-matched to the very Gaussians `CloudModel.blobs` emits (cap layers, the tapered stem pieces with their soot, the
+  crushed skirt, the wave-lifted ground dust), so the volume and its matter rows draw one matter (`HeroShapeTest`:
+  extinction per part, stem foot/top σ and soot share). Slots are chosen before any source emits (`FarBlasts.heroSlots` in
+  `SmokeFrame.build`; chosen after, a fresh strike's first frame went to the matter rows whole as well as to its volume). A
+  slot fades in and out over `HERO_FADE` 0.6 s (a fresh strike takes it at once, also into one of `FADE_ROOM` 32 slots above
+  the cap while others fade out). Each cloud's shares are set before it emits (`FarBlasts.shares`, summing to 1): its volume
+  (its slot's share) and matter rows for the rest. Handover by need, never by age: a slotted cloud keeps its volume to the end
+  (an age handover near the eye turned the clouds players look at into 16 m haze at half their life while far ones kept their
+  billows). A land cloud wholly drawn by its volume emits no cap/stem/skirt/ground clumps; otherwise they go to the matter rows
+  at the share it leaves (`heroShare`). The fire-light balls' loop has a bound the compiler cannot fold (unrolled, its eight
+  envelope samples inlined every kind's density: compiler memory 1126 → 910 MB).
+  Near and far, as current engines draw many smoke volumes (Frostbite's and Unreal's local fog volumes and particles in the
+  froxel fog, Hillaire 2015; Wronski 2014): in a frame of these volumes alone (`Frame.heroesOnly`) the per-pixel ray marches
+  only the `Quality.heroNear` (LOW 4, MEDIUM 6, HIGH 10; half below LOW, `PallPass.nearCount`) largest on screen (`HeroTiles.score`: half-diagonal over the box's
+  nearest distance plus a twentieth of its size and a hundredth of its centre's distance; over the centre's distance less half
+  the size every box around the eye scored the same, and a raid seen from inside took dozens), and every other volume of the
+  table goes to the screen grid: the near volume's froxels (`fx_hero_froxel`, `hero.glsl` `heroGridCell`; the pall's own atlases,
+  reprojection and sums, idle in such frames) sliced to `HeroTiles.gridFar` (the farthest grid volume's far depth, a power of two
+  in 256–16384 blocks; the previous volume keeps its own slicing, `HeroGridPrev`). A volume's ray weight (texel 11.w) rises
+  smoothly across ±15 % of the size threshold, which follows the `heroNear`-th size over `NEAR_SETTLE` 0.3 s, so it crossfades
+  between ray and grid, never pops; the ray never takes more than 1.5 `heroNear` (the threshold's lag after a jump). A cloud
+  close by stays in the ray: the grid drew a young cap 80 m away as a smooth black ball and its bounds as a ring (frames), the
+  ray its billows; the grid suits what is a few dozen cells across or less. Grid cells light a cloud's billows (their own
+  shadow) when it is `HERO_FINE_PX` pixels across. Scene bench (floor rung, 2560 × 1600, near count 10): the ray's near volumes
+  cost 4–8 ms, the grid's cells 2–4, its carve 1–4, the light cache 0.2–1.4 from 16 to 300 strikes.
+  The grid's lists are clusters, as clustered lighting's (`HeroTiles.gridLists`, `MushroomField.GRID_ROW`): 16 × 9 screen tiles ×
+  `BINS` 16 depth bins of the grid's slices, each entry the volume and the slices its boxes reach there packed in one float
+  (`HeroTiles.packed`); a cell skips an entry outside its slice unread. A cell walks its cluster's first `GRID_WALK` 24 entries
+  whole and samples `GRID_MOST` 4 of the rest evenly at its jitter, each weighed by the rest's length over 4 (unbiased; the cells'
+  blend averages it): one list a tile walked whole cost a 300-strike raid 8-18 ms of cells (every cell read hundreds of plume
+  entries), a hard cap on volumes a cell (8) dropped the fire-plume canopy overhead (bench frames, edge and inside cameras). A
+  raid of 300 strikes asks ~270 000 entries (`ScreenGridSplitTest`, binning 0.6-1.8 ms of CPU). A cell takes each volume within its parts' span inside the cell (`heroChord`):
+  a matter row its Gaussian law over the span exactly; a cloud or plume its noise-free envelope at `GRID_ENVELOPE` jittered places
+  (the depth) and the billows at the densest (a control variate: the parts' bounds are padded by the billows' reach and an old
+  cloud's rolled-up cap and thin stem fill a fifth of them, so one billowed sample over the span was empty most frames), lit from
+  the light cache (a cloud `HERO_FINE_PX` pixels across with its billows' own shadow). The cells' envelope reaches the billows'
+  extent (`gReach`: the plateau's sphere ended it and drew an outline). The cells alone draw a cloud metres wide as a soft blob
+  (12–16 px cells: soap, by frames), so the volumes' ray restores detail at the pixel (`heroCarve`): it walks its tile's grid lists
+  front to back and every crossing it sees takes its own depth at the pixel in place of the cells' blur of it; where it saw every
+  crossing the cells are not drawn at all (a crossing whose billows miss the ray, a silhouette's edge or a gap between billows,
+  adds nothing: any share of the cells' blur kept there drew a halo, on 43–55 % of every grid cloud's envelope disc). Thin
+  matter (under `GRID_VISIBLE`) takes its smooth envelope's depth, a crossing with more its billowed depth over three samples.
+  The first `GRID_CUTS` 4 near crossings' entries on the ray (`heroCuts`, the same crossings in `heroSetup`'s order through
+  `heroCrossing`) cut it into the stretches `heroGridTo` reads, and each crossing's depth goes into them exactly by its span's
+  share, so it keeps its side of every near volume (five review rounds found rays where a bounded summary of the crossings,
+  records, a weighted place, depth-group moments, drew a halo or put matter on the wrong side). Past the fourth cut the rest
+  is laid by the walk's own depth moments there (the cells' layout drew nothing where they held nothing; on raid rays
+  crossing five or more near volumes both give a worst stretch error 99th percentile 0.13-0.14 against 0.04 under five).
+  The walk is bounded (`GRID_CARVE_READS` 640 entries, `GRID_CARVE` 160 bounds, `GRID_ENVELOPED` 16 crossings with envelope);
+  where a bound stops it, the cells' depth from the depth bin it stopped in (`gStopZ`) stays for the crossings it did not see,
+  less the blur of all it saw that runs past there: the stop bin's and, carried by stretch, the previous bin's exactly, older
+  bins' as moments (a stop kept the halo of every margin it had seen; moments mixing a found cloud with thin gaps drew a seam).
+  Limit: that blur is estimated by the pixel's envelope, the cells hold a cell's average (`ScreenGridRev6ProbeTest`).
+  `ScreenGridCarveFuzzTest` holds the rule's error over 20 000 random rays split by up to six near crossings (99th percentile of
+  the worst stretch 0.049 seen whole, 0.085 stopped), and `CarveMirror` is the rule step by step for it and the probes
+  (`ScreenGrid*ProbeTest`). A grid letting more than `GRID_CLEAR` 0.99 through is
+  not carved; a ray the cells hold opaque is (they fill the gaps between a young raid's columns: left to them its base and
+  flanks are one smooth mass with a flat bottom; `ScreenGridOpaqueGapTest`). Tighter walk bounds draw a halo and blocks where
+  they stop (16, 24, 40 by frames against the all-ray reference; 80 is no cheaper on the bench). Under a 300-strike raid's base a bound stops 10 % of rays. `heroGridTo` is read at one place, `heroSetup`'s last pass
+  (inlined twice it doubled its code in the volumes' ray). The composite's surface split
+  (`heroBoxesTo`) walks the grid's clusters too, bounded by entries read (`GRID_SPLIT_READS`): a volume is listed in every bin
+  its boxes reach, and counted only when taken a pixel inside a raid read 450 entries (939 at most). Cost splits on the scene bench: `INCOMING_DIAG_NEAR` (near
+  count, 0 all in the grid), `INCOMING_DIAG_RAYS` (65536: no carve) and `INCOMING_DIAG_RUNG` (−2: a client scenario follows the
+  GPU budget as in play instead of pinning the setting) are read from the client's environment.
+  GLSL: `smooth` is a reserved word (a variable named so failed the program in game, not in AMD's compiler check). Carving only the front-most volume left merged raid clouds with box-straight edges, holes and arcs (45 s frames).
+  Records of each cell's strongest volumes (per cell, then per column) failed by frames: a cell's samples miss thin envelopes most
+  frames, so records were sparse and left halos and cell-sized holes. The volumes' ray reads the grid's sums in depth order
+  (`heroGridTo`): before each crossing the grid between the last point and the crossing's entry, after the last to the world, as
+  differences of the sums (light and share seen from the eye), so both composite front to back as one medium; the composite and
+  the layer's mix then find the near volume cleared (the ray holds it). Frames with nuclear matter keep every volume in the
+  general ray (no grid there).
+  Light by the open-sky laws, not the pall's: sky light on matter as on open-sky blocks (`PallPass.Frame.heroSky`; the
+  pall's sky colour drew it blue by day and black at dusk), fire light with reach 16 r and on-screen cap (`fx_balls.glsl`;
+  unclipped, a crater fire 80 m below lit the night cap flat orange). Volumes enter the near volume only as the screen grid: a
+  frame with nothing else for the pall and nothing in the grid skips its passes and clears its sums to clear air.
+
+- Every other source is matter rows of the same table
+  (`MatterRows`, kind 1 in texel 10.w): the clumps the preparation replays for it (curtain, condensation, water,
+  launch clouds, debris smoke), binned in emission order at equal
+  extinction shares (a clump on a share's boundary split there; a full source always its ten bins: whole clumps or a bin
+  count following the clumps regrouped a water strike's mist ring with its landing jets, a ray's transmittance 0.61 in one
+  frame at the street camera, `WaterMatterSwitchTest`) and moment-matched to capsules (Gaussian of σ around a segment), five
+  a row, two rows a source while rows last, then one capsule each, shared; the puffs draw nothing (`MatterRowsTest`). A capsule reaches where its
+  τ across falls to 0.01 (1.5–3σ, `MatterRows.reach`); matter rows take 3 to half-share steps. Each capsule is eroded against
+  its own peak and divided by the erosion's mean keep (body 0.568, ends 0.407: its matter whole, `FirePlumeRowTest`);
+  against the row's largest peak a bent row's far capsules drew 6–27 % of their matter. Few steps (matter rows, every crossing
+  past three budgets at two samples) are stratified over the whole crossing: the adaptive march's jittered start and
+  its 0.5-τ steps drew a 0.67-τ capsule at 0.50 with three samples. A `?:` inside an expression loses
+  its parentheses in Veil's writer: give it its own statement.
+  A shape rebuild (`HeroShape.write`: the model's whole emission) costs 0.1–0.3 ms, so shapes are cached per cloud
+  (`ShapeTrack`), rebuilt every 4 % of their age (most overdue first, `volPlan`, ~1 ms a frame): a rebuild starts from the
+  drawn shape toward the model's one interval ahead, never snaps (snapping an extrapolated shape popped every edge), and a
+  starved track moves on by the rate of its last two model targets, never the drawn rate (that fed corrections back:
+  `ShapeTrackTest`). Screen tiles (`HeroTiles`, 32 × 18; a matter row by its capsules; each cloud binned as its column and its low parts' own
+  discs, texel 15) list every box they overlap, nearest first, in one shared pool (tile headers, then the entries: a raid
+  peak asks 231 of its densest tile, 53 000 of 95 000, `RaidTilesTest`; fixed lists of 64 dropped the far half at
+  135–140 s; past the pool every tile keeps the same most, its nearest) and feed the ray: the tile's clouds front to back, each with its own air, stopping when opaque; steps shared
+  per pixel (4 × the rung's ray steps) among the boxes the ray crosses, never the tile's list (a list change stepped whole
+  tiles). The crushed skirt
+  is drawn at `HeroShape.SKIRT_FINE` of its extinction on every path: the volume (`HeroShape.write`) and the clumps of
+  `FarBlasts.Event.emit` for the matter rows and puffs (calibration to footage, foot τ 0.35–0.55 over a meadow; applied in the
+  volume alone, the rows and puffs drew it 20 times denser, `Review852SkirtPathsTest`); the model keeps the whole mass for its
+  laws and life; the wave-lifted ground
+  dust at its law (GroundDust settles it by size bins: at the skirt's share it drew 5 % of the law and differed from its puffs).
+  The composite lays the rays' matter in front of a see-through surface (pane, water) when the frame has heroes
+  (`PallHeroes` in `fx_pall_composite` `mediumTo`): heroes are marched from the eye, not from the near volume's end, so
+  the near-volume split laid a street's smoke behind every pane, tinted, in near-volume cells. The rays hold the
+  volumes and the field (pall, mushrooms) composited together, so the ray pass also writes the volumes alone (`fx_pall`
+  `heroColor`: their light and transmittance), resolved by the same rules into the right half of a double-width history
+  (`PallPass.HERO_RAYS`, resolve `PallHalf`; the composite reads it with no sampler more, `PallHeroHalf`). At a surface (pane,
+  water, the dust wave's entry) each matter takes its own share (`frontOpacity`, `frontLight`): the field's transmittance on
+  the ray is the ray's over the volumes' (transmittances multiply in any order), split by its noiseless depth in front; the
+  volumes' by the length of their boxes in front (`heroBoxesTo`, `hero_list.glsl`). One share on the whole ray, then a volume
+  transmittance guessed from the ray over a noiseless field, drew a mushroom behind the entry in front (0.86 for 0.30), a billow
+  lobe in front of the dust (0.70 for 0) and a cloud in front of a cut ray behind it (0.00 for 0.30;
+  `Review852CompositeSplitTest`). Both surfaces' terms come from one pass a pixel (`surfaceTerms`: `mediumDepthBins`, one box
+  loop; each inlined copy of a field pass cost AMD's compiler hundreds of MB, `Review852FrameOrderTest`). Light from below a hero is
+  the sunlit ground shaded along the sun's ray from that ground, never the column through the point (a flat black
+  underside over a street camera). A high cap shades the sun and its share of the sky dome on points below it
+  (`heroCapAbove`; the light samples reach only 1.2-1.4 cap radii: ground dust under a 200 m cap glowed white).
+  Veil's GLSL writer drops the semicolon after a statement `x++;`/`x--;` (shader fails only in game): write `x += 1;`.
+  Fire plumes (crater fuel, substation oil) are plume rows (`FireSmoke.rows`, `PlumeShape`, kind 2), written after the
+  clouds and before the matter rows: the Gaussian plume law in the ray, not clumps. Nine knots at far·(k/8)² (rise, σy, σz,
+  λ per metre of path of the source as it was x/u ago, `FireSmoke.knots`), interpolated in √(x/far); the cross-section is
+  taken across the local axis slope, n = (y − h)·cos θ with λ·cos θ, so every metre of path carries λ at any slope
+  (`FirePlumeRowTest`: section exact, axis τ 81–105 % of `FirePlume.tau`). A knot where nothing burned takes the nearest
+  burning knot's plume: the smoke's edges (a put-out source's near edge, the front) are the row's window soft over σy; zero
+  knots thinned the smoke ahead of the edge and stepped at each knot. Billows: the matter rows' erosion over a Gaussian
+  section (`HERO_KEEP_SECTION`), noise of a size fixed per source drifting by a phase the CPU advances with the wind's travel
+  (a size or wind change never jumps the pattern). `HeroTiles` bins a plume by its five path segments (`PlumeShape.SEGMENTS`).
+  Rows go largest on screen first (reach over distance, a tenth behind the eye: insertion order dropped the newest fires); knots
+  are rebuilt every `KNOTS_EVERY` 0.25 s, at most `KNOT_BUILDS` 8 plumes a frame. With the volume off a plume is a puff source
+  that lays its knots as tube pieces (`FireSmoke.tubes`), as clouds fall back to their puffs (without it fire smoke was drawn
+  nowhere, `Review856FireSmokeVolumeOffTest`); with the volume on it emits nothing.
+  `plumeKnot` maps knots to texels as code (AMD scratch, below).
+  Cost (`fx_pall_hero`, `PallPass.heroMarch`): a frame whose pall holds only these volumes (`Frame.heroesOnly`, all non-nuclear
+  play) takes the volumes' own ray program, the same `hero.glsl` without the nuclear parts: inside the general ray (AMD 256
+  VGPRs, 200 dwords spilled) the list walk and texture reads ran at its occupancy, 2.3× slower (100 strikes inside, 2560×1600,
+  floor rung). Its one history half is resolved alone and the composite takes the rays as the volumes (`PallHeroHalf` 2). Each
+  volume's noise-free envelope depths toward its lights are baked once a frame into `HERO_LIGHT_N`³ nodes (`fx_hero_light`,
+  `heroLit`): the ~22 envelope sums a sample took were 67 % of the ray; the billows' own shadow next to the sample stays live.
+  Every crossing first takes its parts' closed-form bounds (`heroChord`: each part a quadric of its normalised
+  distance; the cap's unit ball padded by its billows, the stem's tube past its rounded ends, the skirt and ground
+  dust within 2^¼ of their radii, matter capsules 3σ around their segments; a fire plume the boxes of its eight path
+  pieces in its own frame, 3σ around the axis with the slope's widening (`plumeSpan`, Java twin `PlumeShape.span`,
+  `PlumeSpanTest`): its section widens along its path as fast as a ray runs along it, so no crossing's closed form holds,
+  and its whole box made every plume crossing march ~770 m): a ray beside every part's bounds
+  takes nothing and the march takes only their span (the box span drew grain over the empty part). A pixel's samples
+  are `PallHeroBudget` (`Quality.heroSamples` × the rung's steps: LOW 2, MEDIUM and HIGH 4, half below LOW), each
+  crossing two thirds of what is left; past them a cloud takes two stratified samples lit from the cache, a matter row
+  its noise-free Gaussian law integrated along the ray and lit once (`heroCrowd`; one light call in the program: a
+  second inlined copy took `fx_pall` past its AMD compiler memory). A cloud's crowd is never a noise-free chord: caps
+  drew as smooth hard-edged balloons. A fire plume's cache nodes lie in its own frame (`plumeLightCell`,
+  `plumeLightPoint`, Java twin `PlumeShape.lightCell`, `PlumeLightTest`): along its path as its knots, across within 3σ of the
+  axis; over its box (every 64 m on 770 m) the nodes lost the shade across a fire's column (sun transmittance off by 0.08-0.15 on
+  average at the base, 0.01-0.02 in its frame). The ray never computes light depths itself (`heroLit`: the
+  cache, or none when its program or target failed): `heroLightDepths` inlined in the volume ray (live depths for rows large
+  on screen) held `fx_pall_hero` at 168 AMD VGPRs against 128 without, and at that occupancy a 100-strike raid cost 2.2× the
+  GPU time (scene bench inside 54 → 25 ms): the ray's cost follows its registers, not its arithmetic (taking the two-stream
+  math out of every sample changed nothing). These volumes alone keep their own GPU budget in the detail ladder (`Quality.heroBudget`, LOW 3 / MEDIUM 5 /
+  HIGH 8 ms; a change of the frames' kind restarts the window, `PallDetailTest.volumesAloneKeepTheirOwnBudget`); the
+  budget does not hold in a raid: at 100 strikes, 2560×1600 the floor rung costs 14.5 / 25 / 28 ms of pall outside /
+  edge / inside (scene bench, with the fire plumes), the crossings past the pixel's samples ~14 ms of it inside and the 100
+  crater fires' plumes 13–17 ms at edge and inside; the billows' own shadow, the light's arithmetic, half the samples and the
+  volume slot cap each measured no gain.
+  The volume ray sits at the pall program's AMD scratch budget (`tools/amd_shader_check.py`, `fx_pall` 200 of 212 dwords): a
+  cloud's texels are read where used (`heroT`), never cached in a `vec4` array, and texel tables are code, not constant arrays
+  indexed in a loop (the array cache and the capsule tables spilled 316).
 
 ## Time
 - Every conventional cloud, ground dust, smoke source and trail ages on the motion age M (`docs/design/time.md` §8.3

@@ -94,6 +94,8 @@ public final class WaterBlast {
     static final double FOAM_S = 15;
     /** Base-surge ring clumps. */
     static final int RING = 8;
+    /** Clump identities of one burst's spray ({@link #blobs}): {@link #PIECES} for each jet direction, then the ring. */
+    public static final int SLOTS = directions() * WaterBlast.PIECES + RING;
 
     /** Column height and radius, m; rise time to apex, s; water, kg; charge depth and water depth below it, m. */
     public final double height, radius, rise, water, depth, waterDepth;
@@ -370,16 +372,31 @@ public final class WaterBlast {
      * from slowest still-airborne water to fastest, round cross-section σ {@link #jet}; landed water is no longer
      * airborne. Mist forms base-surge ring during and after fall, near water, drifting with wind. false means no spray
      * left.
+     * <p>
+     * Identities ({@link SmokeGrid.Sink#slot}) from {@code slot} on, {@link #SLOTS} of them: one per piece of each jet direction,
+     * then the ring's clumps. Numbered in emission order, the ring renumbered when the jets landed and the preparation moved each
+     * ring clump on at the rate of the landed jet that had held its number: the mist flew across its ring, its drawn
+     * extinction +75 % and a street ray's transmittance 0.54 → 0.67 → 0.33 within a refresh round ({@code WaterReplayTest}).
      */
     public boolean blobs(double t, SmokeGrid.Sink out, double x, double y, double z) {
-        return blobs(t, out, x, y, z, LAW_JETS);
+        return blobs(t, out, x, y, z, LAW_JETS, 0);
+    }
+
+    /** The law's jets, identities from {@code slot} on. */
+    public boolean blobs(double t, SmokeGrid.Sink out, double x, double y, double z, int slot) {
+        return blobs(t, out, x, y, z, LAW_JETS, slot);
+    }
+
+    /** Each jet drawn by the strike's {@code seed}, identities from 0. */
+    public boolean blobs(double t, SmokeGrid.Sink out, double x, double y, double z, long seed) {
+        return blobs(t, out, x, y, z, seed, 0);
     }
 
     /**
      * The same, each jet drawn by the strike's {@code seed} ({@link #jetLook}, {@link #band}; {@link #LAW_JETS} — the law's thirteen
      * equal jets): a crown of spikes of different heights with bulging sides instead of a box. Water, slices and landing stay the law's.
      */
-    public boolean blobs(double t, SmokeGrid.Sink out, double x, double y, double z, long seed) {
+    public boolean blobs(double t, SmokeGrid.Sink out, double x, double y, double z, long seed, int slot) {
         if (t < 0) return true;
         double each = asGridDrops(water) / directions(), drop = 0.5 * G * t * t;
         boolean law = seed == LAW_JETS;
@@ -403,6 +420,8 @@ public final class WaterBlast {
                     double mid = 0.5 * (s0 + s1) * speed * t, half = 0.5 * (s1 - s0) * speed * t;
                     double lift = Math.max(0, 0.5 * (s0 + s1) * speed * up - G * t);
                     double px = mid * ox, pz = mid * oz;
+                    // each piece its own identity: a landed piece never renumbers the rest
+                    out.slot(slot + j * PIECES + p);
                     if (!law) {
                         // the band's slice squeezed by c and shifted by up to c times its reach (the outer ring's offset)
                         band(seed, p, piece);
@@ -423,6 +442,7 @@ public final class WaterBlast {
             double sv = mistSigmaV(since), lean = air.wind(surgeTop()) * since;
             double r = ringCentre(since, CloudModel.DROP_K * mist, sv), sh = mistSigmaH(since, r);
             if (mist > 0) {
+                out.slot(slot + directions() * PIECES);
                 for (int i = 0; i < RING; i++) {
                     double a = 2 * Math.PI * i / RING;
                     out.blob(x + r * Math.cos(a) + air.windX() * lean, y + sv, z + r * Math.sin(a) + air.windZ() * lean, sh, sv, 0, 0, mist, 1, 1, 1,

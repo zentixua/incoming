@@ -49,10 +49,10 @@ import ua.zentix.incoming.nuclear.model.MushroomModel;
  */
 public final class GroundDust {
     /** Directional sectors from impact point: each has its own surface ({@link Ground}). */
-    public static final int SECTORS = 8;
+    public static final int SECTORS = ua.zentix.incoming.util.DustGround.SECTORS;
 
     /** Known surface radii ({@link Ground}), m: ring uses nearest in log space. */
-    public static final double[] BANDS = {3, 6, 12, 24, 48};
+    public static final double[] BANDS = ua.zentix.incoming.util.DustGround.BANDS;
 
     /**
      * Surrounding relief: surface height (first air above top block) above explosion point at relative (x, z), m;
@@ -74,6 +74,40 @@ public final class GroundDust {
     public record Ground(double[][] loose, double[][] covered, double[][] hard, double[][] height, Relief relief) {
         /** Bare soil everywhere, as in nuke ({@code Surface.REFERENCE}); also where client knows nothing. */
         public static final Ground BARE = uniform(1, 0);
+
+        /**
+         * Surroundings read by column ({@link ua.zentix.incoming.util.DustGround}: {@code cells}, packed, by direction and band;
+         * unknown ones bare soil at {@code tiles}' height, NaN unknown) around an explosion at height {@code y}; terrain anywhere
+         * from {@code terrain} (absolute height, NaN unknown), where it is unknown the nearest of {@code measured} (the server's
+         * columns around the blast; null none): a far roof's dust drains over its edges instead of resting on unknown ground at the
+         * roof's height.
+         */
+        public static Ground read(short[] cells, double[] tiles, double y, Relief terrain, short[] measured) {
+            int bands = BANDS.length;
+            double[][] loose = new double[SECTORS][bands], covered = new double[SECTORS][bands], hard = new double[SECTORS][bands],
+                    height = new double[SECTORS][bands];
+            for (int k = 0; k < SECTORS; k++)
+                for (int b = 0; b < bands; b++) {
+                    short cell = cells[k * bands + b];
+                    if (!ua.zentix.incoming.util.DustGround.known(cell)) {
+                        loose[k][b] = 1;
+                        height[k][b] = tiles[k * bands + b] - y;
+                        continue;
+                    }
+                    height[k][b] = ua.zentix.incoming.util.DustGround.surface(cell) - y;
+                    switch (ua.zentix.incoming.util.DustGround.kind(cell)) {
+                        case ua.zentix.incoming.util.DustGround.LOOSE -> loose[k][b] = 1;
+                        case ua.zentix.incoming.util.DustGround.COVERED -> covered[k][b] = 1;
+                        case ua.zentix.incoming.util.DustGround.HARD -> hard[k][b] = 1;
+                        default -> { }
+                    }
+                }
+            return new Ground(loose, covered, hard, height, (dx, dz) -> {
+                double h = terrain.at(dx, dz);
+                if (Double.isNaN(h) && measured != null) h = ua.zentix.incoming.util.DustGround.nearest(measured, dx, dz);
+                return h - y;
+            });
+        }
 
         /** Loose soil and turf by sectors, flat surface one burst height below, no relief. */
         public Ground(double[][] loose, double[][] covered) {
@@ -202,9 +236,9 @@ public final class GroundDust {
      * Ground dust skirt (base surge): {@code kg} kg destroyed fines carried by explosion gas from breach or
      * crater along surrounding surfaces, rather than a complete layer at impact. Ebersole, Vaglio-Laurin, Dvore, ASL-CR-80-32
      * (1980): after {@value #SKIRT_S} s, skirt spans tens of meters (3×6.8 kg: 44×17 m, 3×55 kg: 54×30 m); radius is
-     * {@value #SKIRT_R0}·R₀, R₀ = 2·W^⅓ m (DIRTRAN approximations there). Ring gets mass by area and rises when
-     * skirt reaches it; afterward follows wave-dust law (wind, settling, draining over edges). ⚠ Est.: skirt top is
-     * R₀ (measurements cover whole cloud including rising part), uniform area distribution.
+     * {@value #SKIRT_R0}·R₀, R₀ = 2·W^⅓ m (DIRTRAN approximations there), top {@link #SKIRT_TOP}·W^⅓. Ring gets mass by area
+     * and rises when skirt reaches it; afterward follows wave-dust law (wind, settling, draining over edges). ⚠ Est.: uniform
+     * area distribution.
      */
     static GroundDust skirt(double tntKg, double hobM, double kg, Ground ground, CloudModel.Air air) {
         // skirt starts at impact: each ring is born at its height, draining over edges (roof, cliff) by layer law
@@ -214,6 +248,22 @@ public final class GroundDust {
 
     /** When skirt reaches its radius, s, and radius in R₀ (Ebersole et al. 1980, DIRTRAN). */
     static final double SKIRT_S = 0.5, SKIRT_R0 = 2;
+    /**
+     * Skirt's seen top, m per kg^⅓ TNT: FM 3-50 (1990), munition dust: "dust skirt … 6 to 10 meters high" for HE munition dust in
+     * general (its 3.2–5.3·W^⅓ for a 155 mm shell's 6.6–10.8 kg TNT is our scaling, est.); Mk-82 drops (life-report §3 #2,
+     * shape-report §R4.1): 0.09–0.18 of the cloud's height. Higher numbers measure the skirt with the stem: WES TR EL-85-12
+     * (AD-A169267, §77) dust to 14.5–18.4 m for 9–15 kg TNT at 6–20 s (7·W^⅓), Ebersole et al. 1980 the whole ground cloud 30 m at
+     * 0.5 s for 3 × 55 kg (5.5·W^⅓). 4 is the FM 3-50 middle (est. within 2–5). The layer's Kuhl top is unchanged, 2·W^⅓
+     * (2.5·SKIRT_TOP/SKIRT_SEEN): the seen top restates it through {@link #SKIRT_SEEN}.
+     */
+    static final double SKIRT_TOP = 4;
+    /**
+     * Visible top of the skirt in its σv: the clump centre 0.8·σv plus the visible edge at τ 0.05 of a layer whose optical depth
+     * through it is 150–560 in its first seconds (√(2·ln(τ/0.05)) = 4.0–4.3σ; ShapeProbeTest). It inverts the renderer's visible-
+     * edge factor for that τ range: a thinner skirt (hard ground, a small charge) is seen lower than {@link #SKIRT_TOP}·W^⅓
+     * (est.).
+     */
+    static final double SKIRT_SEEN = 5;
 
     private GroundDust(double tntKg, double hobM, double ballM, Ground ground, CloudModel.Air air, double skirtKg) {
         this.air = air;
@@ -289,7 +339,8 @@ public final class GroundDust {
                     // skirt reaches ring at same speed even beyond its edge: front does not jump to ring end beyond edge
                     arrival[k][i] = SKIRT_S * lo / Math.max(skirtR, 1e-9);
                     positive[k][i] = Math.max(SKIRT_S * (Math.min(hi, skirtR) - Math.min(lo, skirtR)) / Math.max(skirtR, 1e-9), 0.05);
-                    first[k][i] = r0;
+                    // the Kuhl-law top whose layer (σv = top/2.5, sigmaV) is seen SKIRT_TOP·W^⅓ high
+                    first[k][i] = 2.5 * SKIRT_TOP * Math.cbrt(Math.max(tntKg, 0)) / SKIRT_SEEN;
                     // breach fines are neither ball-entrained nor stem-drawn: do not count twice
                     stem[k][i] = 0;
                     ball[k][i] = false;
@@ -941,7 +992,13 @@ public final class GroundDust {
     /** Layer clump sink (center relative to explosion, m). */
     public interface Blobs {
         void blob(double x, double y, double z, double sh, double sv, double dust);
+
+        /** The next clump is sector k of annulus a, number a·{@link #SECTORS} + k of {@link #SLOTS} ({@code SmokeGrid.Sink#slot}). */
+        default void slot(int id) {}
     }
+
+    /** Clump identities of one dust layer: one per annulus and sector. */
+    public static final int SLOTS = BANDS.length * SECTORS;
 
     /**
      * Display rings at age t: sector clumps (mass by sector surface), σ in quadrature with Briggs
@@ -949,7 +1006,17 @@ public final class GroundDust {
      * center height, descends over drops toward surface below. {@code fade} is rendered share.
      */
     public void blobs(double t, double fade, Blobs out) {
-        emit(t, fade, true, (x, y, z, sh, sv, dust, mass, source) -> out.blob(x, y, z, sh, sv, dust));
+        emit(t, fade, true, new Probe() {
+            @Override
+            public void blob(double x, double y, double z, double sh, double sv, double dust, double mass, double source) {
+                out.blob(x, y, z, sh, sv, dust);
+            }
+
+            @Override
+            public void slot(int id) {
+                out.slot(id);
+            }
+        });
         preparedNode = pathNode(t);
     }
 
@@ -1000,6 +1067,8 @@ public final class GroundDust {
     /** Layer clump for checks: both dust mass, kg (for layer gravity), and source surface, m. */
     interface Probe {
         void blob(double x, double y, double z, double sh, double sv, double dust, double mass, double source);
+
+        default void slot(int id) {}
     }
 
     /** Clumps at age t with mass ({@link Probe}). */
@@ -1086,7 +1155,8 @@ public final class GroundDust {
                 mean = e[0];
                 double sh = e[1];
                 if (!levels) {
-                    out.blob(0, 0, 0, sh, v, mass * fade, 0, surface[k][a]);
+                    // terrain-free probes: x carries the clump's mean radius (no heading, path or level)
+                    out.blob(mean, 0, 0, sh, v, mass * fade, 0, surface[k][a]);
                     continue;
                 }
                 double ang = heading[k][a], path = source;
@@ -1106,6 +1176,7 @@ public final class GroundDust {
                     x = p[0];
                     z = p[1];
                 }
+                out.slot(a * SECTORS + k);
                 out.blob(x, at[0] + zc, z, sh, v, mass * fade, aloft[a][k], surface[k][a]);
             }
         }
@@ -1117,7 +1188,9 @@ public final class GroundDust {
      */
     private static double[] edge(double mean, double sh, double own, double v, double front) {
         if (mean + EDGE_SIGMAS * sh > front) {
-            sh = Math.max((front - mean) / EDGE_SIGMAS, Math.min(sh, Math.max(own, v)));
+            // the layer's height does not widen it at the edge: a skirt 4·W^⅓ high (SKIRT_TOP) is a σv of metres at a front still
+            // tens of metres out, and that floor held its billows at the front, running with it through the houses
+            sh = Math.max((front - mean) / EDGE_SIGMAS, Math.min(sh, own));
             mean = Math.max(0, Math.min(mean, front - EDGE_SIGMAS * sh));
             // front still at crater: clumps near center, no wider than front
             if (mean + EDGE_SIGMAS * sh > front) sh = Math.max(front / EDGE_SIGMAS, v);
@@ -1385,7 +1458,9 @@ public final class GroundDust {
                 tr.falling = true;
                 tr.from = tr.level;
                 tr.since = t0 + (u - 0.5 / n) * (t1 - t0);
-                tr.r0 = radius(width(show, tr.since, own), at(sv[show], tr.since));
+                // the clump's drawn size there: held within the front ({@link #edge}) as {@link #emit} draws it
+                double sv0 = at(sv[show], tr.since);
+                tr.r0 = radius(edge(source * stretch(tr.since), width(show, tr.since, own), own, sv0, front(sector, tr.since))[1], sv0);
                 tr.f = buoyancy(airborne(sector, show, tr.since));
             }
             fallTo(tr, below, tau, lee);
@@ -1420,6 +1495,24 @@ public final class GroundDust {
     public double[] drift(double t, double zc) {
         double lean = air.wind(Math.max(2, zc)) * Math.max(t, 0);
         return new double[]{air.windX() * lean, air.windZ() * lean};
+    }
+
+    /**
+     * Terrain-free moments of the layer at age t for a hero volume's skirt ({@link HeroShape}): {@code out[0]} dust
+     * (extinction in mixture kg), {@code out[1]} mass-mean of ρ² + 2σh² (horizontal second moment about the blast axis,
+     * m²), {@code out[2]} mass-mean σv (m). The wind drift is the caller's ({@link #drift}).
+     */
+    void moments(double t, double[] out) {
+        out[0] = out[1] = out[2] = 0;
+        emit(t, 1, false, (x, y, z, sh, sv, dust, mass, source) -> {
+            out[0] += dust;
+            out[1] += dust * (x * x + 2 * sh * sh);
+            out[2] += dust * sv;
+        });
+        if (out[0] > 0) {
+            out[1] /= out[0];
+            out[2] /= out[0];
+        }
     }
 
     /** Densest layer clump optical depth at age t (horizontal through center). */

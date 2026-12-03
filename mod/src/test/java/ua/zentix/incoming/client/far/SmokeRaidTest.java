@@ -27,11 +27,86 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Price of smoke raid from 100 impacts (scene bench 25.10, scene “100”: filling 41/104/175 screens outside/from the edge/inside with
  *  budget 4, GPU 13,5/39,4/55,5 ms vs 2,9/5,8/6,4 for 3.4.1): 100 Shahed by Vogel's sunflower in the circle 120 m,
  *  through 1,5 s, windows - through 35 s after the last one; fuel in the crater burns 150 s - 70 trail fires; wind 4 m/s,
- * class D. Clouds - model ({@link CloudModel}: cap, stem tube, dust near the ground), trail - {@link FireSmoke#lay}; frame
+ * class D. Clouds - model ({@link CloudModel}: cap, stem tube, dust near the ground), fire plume - tube pieces ({@link #lay}); frame
  *  lays out the same layer receiver as in the game ({@link SmokePuffs}), three cameras of the stand. Half of the frame (one billows per
  *  gauss and tube place) - 18/70/153 screen, up to 10 times higher than the budget (before the budget did not apply here at all).
  */
 class SmokeRaidTest {
+    /**
+     * A fire plume as the puffs' tube pieces (fixture of the puff budget tests only: fire plumes draw as plume rows,
+     * {@code FirePlumeRowTest}): ten pieces between axis positions at path far·(k/10)², soot per metre of axis, the smoke's edge
+     * from the source history inside a piece.
+     */
+    static void lay(FireSmoke.Fuel fuel, double x, double y, double z, double wx, double wz, double u, double stability, double far, double sigma0,
+                    java.util.function.DoubleUnaryOperator blocks, java.util.function.DoubleUnaryOperator fire, SmokeGrid.Sink out) {
+        int n = 10 + 1;
+        double[] path = new double[n], b = new double[n];
+        for (int k = 0; k < n; k++) {
+            double f = (double) k / 10;
+            path[k] = far * f * f;
+            b[k] = blocks.applyAsDouble(path[k]);
+        }
+        FirePlume[] plume = new FirePlume[n];
+        for (int k = 0; k < n; k++) if (b[k] > 0) plume[k] = new FirePlume(Math.max(fire.applyAsDouble(path[k]), b[k]) * fuel.watts(), Math.sqrt(Math.max(fire.applyAsDouble(path[k]), b[k]) * fuel.area() / Math.PI), fuel.sootPerJoule() * b[k] / Math.max(fire.applyAsDouble(path[k]), b[k]), u, stability);
+        // where nothing burned: no soot, geometry from nearest burning position (matter falls to zero along segment)
+        for (int k = 0; k < n; k++) {
+            if (plume[k] != null) continue;
+            for (int j = 1; j < n && plume[k] == null; j++) {
+                if (k - j >= 0 && b[k - j] > 0) plume[k] = plume[k - j];
+                else if (k + j < n && b[k + j] > 0) plume[k] = plume[k + j];
+            }
+            if (plume[k] == null) return;
+        }
+        sigma0 = Math.max(sigma0, 0.25);
+        for (int k = 1; k < n; k++) {
+            boolean burnA = b[k - 1] > 0, burnB = b[k] > 0;
+            // always submit the segment (empty means no soot): segment index seeds its billows at the sink; dropping a segment must not
+            // shift billows throughout the plume farther downwind
+            if (!burnA && !burnB) {
+                empty(out, x, y, z, wx, wz, path[k - 1], path[k], plume[k - 1], plume[k], sigma0);
+                continue;
+            }
+            double xa = path[k - 1], xb = path[k];
+            FirePlume pa = plume[k - 1], pb = plume[k];
+            // smoke edge (source ignited/extinguished within segment) follows source history: segment starts there, with full matter to
+            // the edge; edge travels steadily downwind instead of ramping node to node and snapping as it crosses a node
+            if (burnA != burnB) {
+                double lo = xa, hi = xb;
+                for (int i = 0; i < 24; i++) {
+                    double m = 0.5 * (lo + hi);
+                    if (blocks.applyAsDouble(m) > 0 == burnA) lo = m;
+                    else hi = m;
+                }
+                if (burnA) {
+                    xb = lo;
+                    pb = pa;
+                } else {
+                    xa = hi;
+                    pa = pb;
+                }
+            }
+            // center optical depth at both ends below visibility threshold: segment invisible
+            if (Math.max(pa.tau(xa), pb.tau(xb)) < CloudModel.SEEN) {
+                empty(out, x, y, z, wx, wz, xa, xb, pa, pb, sigma0);
+                continue;
+            }
+            double ha = pa.rise(xa), hb = pb.rise(xb), mid = 0.5 * (xa + xb);
+            // plume soot is ṁ/u per downwind path meter; per segment-axis meter, reduced by axis/path length ratio
+            // (near source where plume rises steeply)
+            double dx = xb - xa, len = Math.sqrt(dx * dx + (hb - ha) * (hb - ha)), along = len > 0 ? dx / len : 1;
+            double kelvin = CloudModel.T_AIR_K + pb.excess(0.5 * (ha + hb));
+            out.tube(x + wx * xa, y + ha, z + wz * xa, pa.sigmaY(xa), pa.sigmaZ(xa), pa.sootPerMetre() * along, 0, x + wx * xb, y + hb,
+                    z + wz * xb, pb.sigmaY(xb), pb.sigmaZ(xb), pb.sootPerMetre() * along, 0, 1, 1, 1, kelvin, pb.riseSpeed(mid), sigma0);
+        }
+    }
+
+    /** Soot-free plume segment (nothing burned or invisible): only segment index at the sink. */
+    static void empty(SmokeGrid.Sink out, double x, double y, double z, double wx, double wz, double xa, double xb, FirePlume pa,
+                              FirePlume pb, double sigma0) {
+        out.tube(x + wx * xa, y + pa.rise(xa), z + wz * xa, pa.sigmaY(xa), pa.sigmaZ(xa), 0, 0, x + wx * xb, y + pb.rise(xb), z + wz * xb,
+                pb.sigmaY(xb), pb.sigmaZ(xb), 0, 0, 1, 1, 1, CloudModel.T_AIR_K, 0, sigma0);
+    }
+
     /**
      * Fuel fire in a Shahed crater (as in {@code PlumeContinuityTest.POOL}): burns for 150 s after impact.
      */
@@ -43,7 +118,7 @@ class SmokeRaidTest {
         public boolean emit(double seconds, SmokeGrid.Sink out) {
             double age = seconds - born;
             FirePlume plume = new FirePlume(POOL.watts(), Math.sqrt(POOL.area() / Math.PI), POOL.sootPerJoule(), WIND, Stability.D);
-            FireSmoke.lay(POOL, x, 0, z, 1, 0, WIND, Stability.D, plume.visible(FireSmoke.REACH), plume.size,
+            lay(POOL, x, 0, z, 1, 0, WIND, Stability.D, plume.visible(FireSmoke.REACH), plume.size,
                     p -> age - p / WIND > 0 && age - p / WIND < BURNS ? 1 : 0, p -> 1, out);
             return true;
         }
@@ -65,6 +140,7 @@ class SmokeRaidTest {
         final Ejecta curtain;
         final double curtainK, x, z, born;
         final long seed;
+        final FarBlasts.StemRow stemRow = new FarBlasts.StemRow();
         final float dustR, dustG, dustB, matterR, matterG, matterB, clodR, clodG, clodB;
 
         Strike(CloudModel.Air air, GroundMaterial material, double x, double z, double born, long seed) {
@@ -102,6 +178,11 @@ class SmokeRaidTest {
             float cr = FarBlasts.mix(matterR, dustR, share), cg = FarBlasts.mix(matterG, dustG, share), cb = FarBlasts.mix(matterB, dustB, share);
             model.blobs(t, new CloudModel.Blobs() {
                 @Override
+                public void slot(int id) {
+                    out.slot(id);
+                }
+
+                @Override
                 public void blob(double bx, double by, double bz, double sh, double sv, double soot, double dustKg, double water, double kelvin, double rise) {
                     out.look(SmokeGrid.Look.SMOKE, 0);
                     out.blob(x + bx, by, z + bz, sh, sv, soot, dustKg, water, cr, cg, cb, kelvin, rise);
@@ -122,10 +203,17 @@ class SmokeRaidTest {
                 @Override
                 public void tube(double ax, double ay, double az, double sa, double massA, double bx, double by, double bz, double sb, double massB,
                                  double kelvin, double rise) {
-                    out.tube(x + ax, ay, z + az, sa, sa, 0, massA, x + bx, by, z + bz, sb, sb, 0, massB, dustR, dustG, dustB, kelvin, rise,
-                            sa / Math.max(growth, 1));
+                    stemRow.add(ax, ay, az, sa, 0, massA, bx, by, bz, sb, 0, massB, kelvin, rise);
+                }
+
+                // the stem as FarBlasts draws it: one row of puffs
+                @Override
+                public void stem(double ax, double ay, double az, double sa, double sootA, double massA, double bx, double by, double bz, double sb,
+                                 double sootB, double massB, double kelvin, double rise) {
+                    stemRow.add(ax, ay, az, sa, sootA, massA, bx, by, bz, sb, sootB, massB, kelvin, rise);
                 }
             });
+            stemRow.flush(out, x, 0, z, dustR, dustG, dustB);
             out.look(SmokeGrid.Look.SMOKE, 0);
             if (curtain != null && t < curtain.life) FarBlasts.curtainClubs(curtain, t, seed, x, 0, z, curtainK, clodR, clodG, clodB, out);
             return true;
