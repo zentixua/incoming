@@ -77,7 +77,7 @@ class ScreenGridReviewProbeTest {
         return missing;
     }
 
-    @SuppressWarnings("unchecked")
+    @SuppressWarnings({"unchecked", "rawtypes"})
     private static Set<Integer>[] lists(float[] table, int tiles) {
         Set<Integer>[] s = new Set[tiles];
         for (int t = 0; t < tiles; t++) {

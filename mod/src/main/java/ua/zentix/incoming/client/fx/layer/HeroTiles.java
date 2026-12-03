@@ -79,8 +79,8 @@ public final class HeroTiles {
     /** The threshold follows the {@code near}-th size on screen over this time, s (a new strike close by moves it in steps). */
     static final double NEAR_SETTLE = 0.3;
     private static final int[] GRID_DEMAND = new int[GRID_CLUSTERS], GRID_LAST = new int[GRID_CLUSTERS];
-    /** Entries a cluster's scratch list holds (a raid's densest cluster asks a few hundred). */
-    static final int GRID_SCRATCH = 1024;
+    /** Entries a cluster's scratch list holds: a cluster lists a volume once, so every volume the table holds at most. */
+    static final int GRID_SCRATCH = MAX;
     private static final int[] SCRATCH = new int[GRID_CLUSTERS * GRID_SCRATCH];
     /** The size threshold this frame (negative: none yet) and the time of the last binning. */
     private static double theta = -1;

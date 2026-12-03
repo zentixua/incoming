@@ -30,6 +30,8 @@ const int GRID_MOST = 4;
 const int GRID_CARVE = 64;
 // volumes with matter a pixel's carve takes at most (heroCarve: past them the cells' depth stays)
 const int GRID_FOUND = 3;
+// crossings with envelope on its ray but no billows (a silhouette's edge) whose cells' blur a pixel's carve replaces at most
+const int GRID_GAPS = 4;
 // crossings with noise-free envelope on its ray a pixel's carve checks at most (their billows are its cost)
 const int GRID_ENVELOPED = 16;
 // a ray whose grid lets less than this through is not carved (its front shows, not its depth)
@@ -53,6 +55,8 @@ int heroListEntry(sampler2D table, int e) {
 // of distances endA and endB and in all, up to the world at distance world (x, y, z); the composite splits the volumes' matter
 // at a surface by it (their densities are not in its noiseless field). One loop for both of a pixel's surfaces
 const int HERO_LIST_SCAN = 64;
+// grid list entries a pixel's surface split reads at most (twice the volumes it takes)
+const int GRID_SPLIT_READS = 128;
 vec4 heroBoxesTo(sampler2D table, vec3 dir, vec2 ndc, float endA, float endB, float world, int n) {
     vec4 sum = vec4(0.0);
     if (n <= 0) return sum;
@@ -73,13 +77,17 @@ vec4 heroBoxesTo(sampler2D table, vec3 dir, vec2 ndc, float endA, float endB, fl
     // and the screen grid's volumes (the ray holds them in frames of the volumes alone, HeroTiles): its clusters of this pixel's
     // tile, each volume once, in the bin its boxes begin in (blind to them, the split laid grid clouds in front of a pane behind it)
     ivec2 gt = clamp(ivec2(floor((ndc * 0.5 + 0.5) * vec2(GRID_TX, GRID_TY))), ivec2(0), ivec2(GRID_TX - 1, GRID_TY - 1));
-    int scanned = 0;
+    // bounded by entries read, not only by volumes taken: a volume is listed in every bin its boxes reach, and inside a raid the
+    // re-listed ones skipped in later bins ran to 450 reads a pixel (939 at most); the front bins come first, the ones a surface
+    // splits
+    int scanned = 0, read = 0;
     for (int bin = 0; bin < GRID_BINS; bin++) {
         int c = (bin * GRID_TY + gt.y) * GRID_TX + gt.x;
         vec4 gh = texelFetch(table, ivec2(c % 256, GRID_ROW + c / 256), 0);
         int gFirst = int(gh.x + 0.5), gCount = int(gh.y + 0.5);
         for (int j = 0; j < gCount; j++) {
-            if (scanned >= HERO_LIST_SCAN) return sum;
+            if (scanned >= HERO_LIST_SCAN || read >= GRID_SPLIT_READS) return sum;
+            read += 1;
             int e = GRID_POOL * 4 + gFirst + j;
             vec4 v = texelFetch(table, ivec2((e / 4) % 256, GRID_ROW + e / 1024), 0);
             int x = int(dot(v, vec4(equal(ivec4(e % 4), ivec4(0, 1, 2, 3)))) + 0.5);
@@ -87,7 +95,10 @@ vec4 heroBoxesTo(sampler2D table, vec3 dir, vec2 ndc, float endA, float endB, fl
             if (k < 0 || k >= n || ((x >> 10) & 63) / (64 / GRID_BINS) != bin) continue;
             scanned += 1;
             ivec2 at = ivec2((k % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + k / HERO_PER_ROW);
-            vec2 sp = pallBox(dir, texelFetch(table, at + ivec2(10, 0), 0).xyz, texelFetch(table, at + ivec2(11, 0), 0).xyz);
+            vec4 hi = texelFetch(table, at + ivec2(11, 0), 0);
+            // a volume crossfading between the ray and the grid (ray weight in hi.w) is in the ray's lists too: counted there
+            if (hi.w > 0.0) continue;
+            vec2 sp = pallBox(dir, texelFetch(table, at + ivec2(10, 0), 0).xyz, hi.xyz);
             float a = sp.x, b = min(sp.y, world);
             if (b <= a) continue;
             sum += vec4(max(min(b, endA) - a, 0.0), max(min(b, endB) - a, 0.0), b - a, 0.0);

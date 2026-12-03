@@ -981,13 +981,17 @@ ivec3 heroGridEntry(int e) {
 // depth) give a stretch's own light and transmittance as differences, so the grid and the ray's volumes composite front to back
 // as one medium (transmittances multiply in any order; a stretch's light is what it adds over what lay in front of it). The grid's
 // light holds its own air (fx_pall_froxel_sum: airlight in place of the matter behind haze), as linear light like the volumes'
-// (HeroGrid on PallPass.HERO_GRID_UNIT, HeroGridF its slicing as PallFroxel, HeroGridOn 0: no grid this frame)
+// (HeroGrid on Sampler10, HeroGridF its slicing as PallFroxel, HeroGridOn 0: no grid this frame)
 vec4 gGridSeen = vec4(0.0, 0.0, 0.0, 1.0);
 float gGridT = 0.0;
 // the grid's detail on this pixel (heroCarve): up to GRID_FOUND volumes with matter on this ray, each at its span's middle (x),
 // its optical depth as the cells hold it (y: their blur of it) and at this pixel (z); w 1 while the walk saw every grid volume on
 // the ray (what the cells hold past the found ones is their blur: none of it stays), 0 when it stopped early (it stays)
 vec4 gCarve0 = vec4(-1.0), gCarve1 = vec4(-1.0), gCarve2 = vec4(-1.0);
+// up to GRID_GAPS crossings whose envelope reaches this ray while their billows miss it (a silhouette's edge, a gap between
+// billows): their place (x), the cells' blur of them (y) and their matter here (z), replaced as the found ones are
+vec3 gGap0 = vec3(-1.0), gGap1 = vec3(-1.0), gGap2 = vec3(-1.0), gGap3 = vec3(-1.0);
+int gGaps = 0;
 bool gCarveOn = false, gCarveAll = false;
 void heroGridTo(vec3 dir, float t) {
     if (HeroGridOn < 0.5 || t <= gGridT) return;
@@ -1008,6 +1012,10 @@ void heroGridTo(vec3 dir, float t) {
         if (gCarve0.x >= from && gCarve0.x < t) { blur += gCarve0.y; own += gCarve0.z; }
         if (gCarve1.x >= from && gCarve1.x < t) { blur += gCarve1.y; own += gCarve1.z; }
         if (gCarve2.x >= from && gCarve2.x < t) { blur += gCarve2.y; own += gCarve2.z; }
+        if (gGap0.x >= from && gGap0.x < t) { blur += gGap0.y; own += gGap0.z; }
+        if (gGap1.x >= from && gGap1.x < t) { blur += gGap1.y; own += gGap1.z; }
+        if (gGap2.x >= from && gGap2.x < t) { blur += gGap2.y; own += gGap2.z; }
+        if (gGap3.x >= from && gGap3.x < t) { blur += gGap3.y; own += gGap3.z; }
         float rest = max(tau - blur, 0.0);
         if (gCarveAll) rest = 0.0;
         float carved = exp(-min(rest + own, 30.0));
@@ -1101,10 +1109,6 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
         }
         enveloped += 1;
         float h = heroCarveHere(dir, a, b);
-        if (h * (b - a) <= GRID_VISIBLE) {
-            kept += 1;
-            continue;
-        }
         // the cells' blur of it: the noise-free envelope at the span's middle and four places a half cell aside (HeroGridF.x
         // full-frame pixels a cell; gPixel is one ray pixel, PallFrame.z full-frame ones)
         float tm = 0.5 * (a + b), w = 0.5 * tm * gPixel * HeroGridF.x / max(PallFrame.z, 1.0), mean = heroSmoothSum(dir * tm);
@@ -1117,6 +1121,20 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
         }
         float wgt = heroT(7).w * (1.0 - heroT(11).w);
         vec4 v = vec4(tm, wgt * 0.2 * mean * (b - a), wgt * h * (b - a), 1.0);
+        // envelope on the ray, no billows: the cells' blur here is a halo past its silhouette or across a gap between billows,
+        // replaced by its own matter (none) as a found one's; past GRID_GAPS of them the cells' depth stays
+        if (h * (b - a) <= GRID_VISIBLE) {
+            if (gGaps >= GRID_GAPS) {
+                kept += 1;
+                continue;
+            }
+            if (gGaps == 0) gGap0 = v.xyz;
+            if (gGaps == 1) gGap1 = v.xyz;
+            if (gGaps == 2) gGap2 = v.xyz;
+            if (gGaps == 3) gGap3 = v.xyz;
+            gGaps += 1;
+            continue;
+        }
         if (found == 0) gCarve0 = v;
         if (found == 1) gCarve1 = v;
         if (found == 2) gCarve2 = v;
@@ -1124,10 +1142,10 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
     }
     }
     gCarveOn = true;
-    // what the cells hold past the found ones is their blur only where every crossing with matter on this ray was found and
+    // what the cells hold past the found ones and the gaps is their blur only where every crossing with matter on this ray was
     // replaced (none too thin to carve, none past a cap), or where no crossing had any (a ray outside the raid's matter crosses
-    // dozens of bounds: their blur goes). Thin crossings left uncarved keep the cells' depth: an old raid's spread haze, twelve
-    // volumes of depth 0.025 each, drew nothing when every crossing under the threshold counted as blur
+    // dozens of bounds: their blur goes). Thin crossings left uncarved keep the cells' depth less the replaced ones' blur: an old
+    // raid's spread haze, twelve volumes of depth 0.025 each, drew nothing when every crossing under the threshold counted as blur
     gCarveAll = enveloped == 0 && kept == 0 || !stopped && kept == 0;
 }
 #endif
@@ -1154,7 +1172,6 @@ vec4 heroGridCell(vec3 dir, float t0, float t1, float jitter, vec2 ndc, int k) {
     // rest, evenly spaced at the cell's jitter, each weighed by the rest's length over GRID_MOST (an unbiased estimate of their sum
     // the cells' blend averages over frames). A cell overhead in a raid lies in a cluster of a hundred fire plumes and more:
     // walking all of it cost 8-17 ms of cells, a hard cap on volumes left the canopy out
-    // the list's first GRID_WALK entries walked whole, past them GRID_MOST evenly spaced ones at the cell's jitter stand for the rest
     int walk = min(count, GRID_WALK), samples = min(count - walk, GRID_MOST);
     float stride = float(count - walk) / float(max(samples, 1));
     for (int q = 0; q < walk + samples; q++) {
