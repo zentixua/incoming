@@ -32,8 +32,11 @@ public final class MatterRows {
     static final int[] CAPSULE_TEXELS = {0, 1, 2, 3, 4, 5, 6, 8, 12, 13};
     /** Rows a source takes while rows last: ten capsules (a plume's 20–40 tube pieces at two to four each). */
     static final int ROWS_PER_SOURCE = 2;
-    /** Most clumps captured per source per frame (a larger source's clumps beyond it share the last bin). */
-    static final int MAX_CLUMPS = 512;
+    /**
+     * Most clumps captured per source per frame (a larger source's clumps beyond it share the last bin): a blast's site dust beside
+     * the eye reaches about a thousand puffs, and at 512 its later half merged into one wide capsule.
+     */
+    static final int MAX_CLUMPS = 2048;
     /** Most parts of a scattered source per frame ({@link SmokeGrid.Source#scattered}; parts past it are not drawn). */
     static final int MAX_PARTS = 2048;
     /** Share of the rows scattered sources' parts take at most: small matter never pushes the clouds' rows out. */
