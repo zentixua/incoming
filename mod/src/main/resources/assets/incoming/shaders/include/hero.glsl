@@ -1006,17 +1006,16 @@ float gGridT = 0.0;
 // the near crossings' entries on this pixel's ray (heroCarve's heroCuts: heroSetup's crossings, each entered past the last), the
 // first GRID_CUTS (1e30 past the last): they cut the ray into the stretches heroGridTo reads, the last from the fourth on
 vec4 gCutA = vec4(1e30);
-// every grid crossing the walk saw: its own depth at this pixel in each stretch by its span's share (gOwnA the first four, gOwnRest
+// every grid crossing the walk saw: its own depth at this pixel in each stretch by its span's share (gOwnA the first four, gOwnRestM
 // from the last cut on): each keeps its side of every near volume, exactly
 vec4 gOwnA = vec4(0.0);
-float gOwnRest = 0.0;
 // where the walk stopped: the cells' blur past the stop bin's start of what it saw in that bin and the one before, a stretch
 // (gBinA, gBinRest), and of what it saw in the bins before those, as moments (heroMoments)
 vec4 gBinA = vec4(0.0);
 float gBinRest = 0.0;
 vec3 gPastBefore = vec3(0.0);
-// the cells' optical depth from the last cut to the world (the last stretch's own depth follows the cells within it)
-float gRestDepth = 0.0;
+// the walk's own depth from the last cut on, as moments: the stretches past the last cut take it by their share of them
+vec3 gOwnRestM = vec3(0.0);
 // the stretch heroGridTo reads next
 int gStretch = 0;
 bool gCarveOn = false;
@@ -1067,14 +1066,14 @@ void heroGridTo(vec3 dir, float t) {
     vec3 light = max(g.rgb - gGridSeen.rgb, vec3(0.0)) / before;
     float seen = clamp(g.a / before, 0.0, 1.0);
     if (gCarveOn) {
-        // every crossing the walk saw takes its own depth at this pixel in this stretch (the last stretches share what lies past the
-        // last cut as the cells lay it); the cells' blur of them is not drawn (a silhouette's edge stays clear, no halo)
-        float cellsDepth = -log(max(seen, 1e-6));
+        // every crossing the walk saw takes its own depth at this pixel in this stretch (the stretches past the last cut share what
+        // lies there by its moments); the cells' blur of them is not drawn (a silhouette's edge stays clear, no halo)
         vec4 mask = vec4(equal(ivec4(k), ivec4(0, 1, 2, 3)));
         float rest = 1.0, ownHere = dot(gOwnA, mask), binHere = dot(gBinA, mask);
         if (k >= GRID_CUTS) {
-            rest = cellsDepth / max(gRestDepth, 1e-6);
-            ownHere = gOwnRest;
+            // by the own depth's moments (the cells' layout drew none where they held nothing, a volume new to the grid)
+            rest = heroMomentShare(gOwnRestM, from, t);
+            ownHere = gOwnRestM.x;
             binHere = gBinRest;
         }
         float depth = ownHere * rest;
@@ -1168,7 +1167,6 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
     if (seenAll > GRID_CLEAR) return;
     if (seenAll < GRID_OPAQUE_SEEN) return;
     heroCuts(dir, scene, ndc);
-    if (gCutA.w < 1e29) gRestDepth = max(log(max(froxelNear(HeroGrid, HeroGridF, pixel, min(gCutA.w * axis, far)).a, 1e-6)) - log(max(seenAll, 1e-6)), 0.0);
     int taken = 0, enveloped = 0, reads = 0, perBin = PALL_FROXEL_SLICES / GRID_BINS;
     bool stopped = false;
     // the cells' blur of the crossings seen: past the current bin's start by stretch (its own and the previous bin's carried
@@ -1234,7 +1232,7 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
         vec4 s = heroCutShares(a, b);
         float r = heroCutRest(a, b);
         gOwnA += own * s;
-        gOwnRest += own * r;
+        if (r > 0.0) gOwnRestM = heroMoments(gOwnRestM, own * r, max(a, gCutA.w), b);
         blurBin += smoothDepth * s;
         blurBinRest += smoothDepth * r;
         float lo = max(a, next), hi = min(b, after);

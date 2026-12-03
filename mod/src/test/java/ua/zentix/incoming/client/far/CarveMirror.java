@@ -63,12 +63,12 @@ final class CarveMirror {
             "if (reads >= GRID_CARVE_READS || taken >= GRID_CARVE) {",
             "if (enveloped >= GRID_ENVELOPED) {",
             "float own = smoothDepth;\n        if (smoothDepth > GRID_VISIBLE) {",
-            "vec4 s = heroCutShares(a, b);\n        float r = heroCutRest(a, b);\n        gOwnA += own * s;\n        gOwnRest += own * r;\n        blurBin += smoothDepth * s;\n        blurBinRest += smoothDepth * r;",
+            "vec4 s = heroCutShares(a, b);\n        float r = heroCutRest(a, b);\n        gOwnA += own * s;\n        if (r > 0.0) gOwnRestM = heroMoments(gOwnRestM, own * r, max(a, gCutA.w), b);\n        blurBin += smoothDepth * s;\n        blurBinRest += smoothDepth * r;",
             "if (stopped) gStopZ = bin == 0 ? 0.0 : froxelBoundary(HeroGridF, float(bin * perBin));",
             "blurBefore += blurMoments;\n    blurMoments = vec3(0.0);\n    blurBin = carryA;\n    blurBinRest = carryRest;\n    carryA = vec4(0.0);\n    carryRest = 0.0;",
             "if (hi > lo) {\n            float w = smoothDepth * (hi - lo) / max(b - a, 1e-3);\n            carryA += w * heroCutShares(lo, hi);\n            carryRest += w * heroCutRest(lo, hi);\n        }\n        if (b > after) blurMoments = heroMoments(blurMoments, smoothDepth * (b - after) / max(b - a, 1e-3), max(a, after), b);",
             "if (mean + reach > cut) gPastBefore = heroMoments(vec3(0.0), blurBefore.x * heroMomentShare(blurBefore, cut, mean + reach),\n                max(mean - reach, cut), mean + reach);",
-            "if (k >= GRID_CUTS) {\n            rest = cellsDepth / max(gRestDepth, 1e-6);",
+            "if (k >= GRID_CUTS) {\n            // by the own depth's moments (the cells' layout drew none where they held nothing, a volume new to the grid)\n            rest = heroMomentShare(gOwnRestM, from, t);\n            ownHere = gOwnRestM.x;",
             "depth += max(-log(max(pastSeen, 1e-6)) - blur, 0.0);",
             "float mean = m.y / m.x, reach = sqrt(3.0 * max(m.z / m.x - mean * mean, 0.0)) + 0.5;"};
 
@@ -93,7 +93,9 @@ final class CarveMirror {
     double[] own = new double[0], pastBin = new double[0];
     /** gPastBefore: the blur seen two bins or more before the stop's that runs past it, as moments. */
     double[] pastBefore = new double[3];
-    double stopZ = NONE, restDepth, gridT;
+    double stopZ = NONE, gridT;
+    /** gOwnRestM: the own depth from the last cut on as moments. */
+    double[] ownRestM = new double[3];
     int stretch;
     boolean on, stopped;
     List<Vol> vols;
@@ -123,7 +125,7 @@ final class CarveMirror {
         double seenAll = cells(scene * AXIS);
         on = seenAll <= clear && seenAll >= opaqueSeen;
         if (!on) return;
-        restDepth = -Math.log(Math.max(seenAll, 1e-6)) + Math.log(Math.max(cells(Math.min(cuts[cutsMost - 1], scene) * AXIS), 1e-6));
+        ownRestM = new double[3];
         List<Vol> order = new ArrayList<>(vols);
         order.sort(Comparator.comparingInt(Vol::bin).thenComparingDouble(Vol::a));
         int taken = 0, enveloped = 0, reads = 0, bin = 0;
@@ -161,6 +163,7 @@ final class CarveMirror {
             double lo = Math.max(v.a, next), hi = Math.min(v.b, after);
             double[] c = hi > lo ? shares(lo, hi) : new double[cutsMost + 1];
             double w = hi > lo ? v.env * (hi - lo) / len : 0;
+            if (s[cutsMost] > 0) moments(ownRestM, o * s[cutsMost], Math.max(v.a, cuts[cutsMost - 1]), v.b);
             for (int k = 0; k <= cutsMost; k++) {
                 own[k] += o * s[k];
                 pastBin[k] += v.env * s[k];
@@ -198,8 +201,7 @@ final class CarveMirror {
         double before = cells(from * AXIS), g = cells(t * AXIS), seen = Math.clamp(g / before, 0, 1);
         if (!on) return seen;
         int k = Math.min(stretch, cutsMost);
-        double cellsDepth = -Math.log(Math.max(seen, 1e-6));
-        double rest = stretch >= cutsMost ? cellsDepth / Math.max(restDepth, 1e-6) : 1;
+        double rest = stretch < cutsMost ? 1 : momentShare(ownRestM, from, t);
         stretch++;
         double depth = own[k] * rest;
         double cut = Math.clamp(stopZ / AXIS, from, t);

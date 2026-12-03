@@ -116,13 +116,15 @@ paths:
   `heroCrossing`) cut it into the stretches `heroGridTo` reads, and each crossing's depth goes into them exactly by its span's
   share, so it keeps its side of every near volume (five review rounds found rays where a bounded summary of the crossings,
   records, a weighted place, depth-group moments, drew a halo or put matter on the wrong side). Past the fourth cut the rest
-  follows the cells' layout (rays crossing five or more near volumes: worst stretch error 99th percentile 0.08 against 0.04).
+  is laid by the walk's own depth moments there (the cells' layout drew nothing where they held nothing; on raid rays
+  crossing five or more near volumes both give a worst stretch error 99th percentile 0.13-0.14 against 0.04 under five).
   The walk is bounded (`GRID_CARVE_READS` 640 entries, `GRID_CARVE` 160 bounds, `GRID_ENVELOPED` 16 crossings with envelope);
   where a bound stops it, the cells' depth from the depth bin it stopped in (`gStopZ`) stays for the crossings it did not see,
   less the blur of all it saw that runs past there: the stop bin's and, carried by stretch, the previous bin's exactly, older
   bins' as moments (a stop kept the halo of every margin it had seen; moments mixing a found cloud with thin gaps drew a seam).
+  Limit: that blur is estimated by the pixel's envelope, the cells hold a cell's average (`ScreenGridRev6ProbeTest`).
   `ScreenGridCarveFuzzTest` holds the rule's error over 20 000 random rays split by up to six near crossings (99th percentile of
-  the worst stretch 0.050 seen whole, 0.084 stopped), and `CarveMirror` is the rule step by step for it and the probes
+  the worst stretch 0.049 seen whole, 0.085 stopped), and `CarveMirror` is the rule step by step for it and the probes
   (`ScreenGrid*ProbeTest`). A grid letting more than `GRID_CLEAR` 0.99 through is
   not carved. Under a 300-strike raid's base a bound stops 10 % of rays. `heroGridTo` is read at one place, `heroSetup`'s last pass
   (inlined twice it doubled its code in the volumes' ray). The composite's surface split
