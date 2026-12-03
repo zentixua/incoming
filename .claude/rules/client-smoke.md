@@ -126,7 +126,9 @@ paths:
   `ScreenGridCarveFuzzTest` holds the rule's error over 20 000 random rays split by up to six near crossings (99th percentile of
   the worst stretch 0.049 seen whole, 0.085 stopped), and `CarveMirror` is the rule step by step for it and the probes
   (`ScreenGrid*ProbeTest`). A grid letting more than `GRID_CLEAR` 0.99 through is
-  not carved. Under a 300-strike raid's base a bound stops 10 % of rays. `heroGridTo` is read at one place, `heroSetup`'s last pass
+  not carved; a ray the cells hold opaque is (they fill the gaps between a young raid's columns: left to them its base and
+  flanks are one smooth mass with a flat bottom; `ScreenGridOpaqueGapTest`). Tighter walk bounds draw a halo and blocks where
+  they stop (16, 24, 40 by frames against the all-ray reference; 80 is no cheaper on the bench). Under a 300-strike raid's base a bound stops 10 % of rays. `heroGridTo` is read at one place, `heroSetup`'s last pass
   (inlined twice it doubled its code in the volumes' ray). The composite's surface split
   (`heroBoxesTo`) walks the grid's clusters too, bounded by entries read (`GRID_SPLIT_READS`): a volume is listed in every bin
   its boxes reach, and counted only when taken a pixel inside a raid read 450 entries (939 at most). Cost splits on the scene bench: `INCOMING_DIAG_NEAR` (near

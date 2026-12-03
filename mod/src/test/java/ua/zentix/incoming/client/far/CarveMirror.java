@@ -40,7 +40,7 @@ final class CarveMirror {
         }
     }
 
-    final double visible, trace, clear, opaqueSeen;
+    final double visible, trace, clear;
     final int carveMost, envelopedMost, readsMost, cutsMost;
 
     CarveMirror() throws IOException {
@@ -50,7 +50,6 @@ final class CarveMirror {
         visible = constant(list, "GRID_VISIBLE");
         trace = constant(list, "GRID_TRACE");
         clear = constant(list, "GRID_CLEAR");
-        opaqueSeen = constant(list, "GRID_OPAQUE_SEEN");
         carveMost = (int) constant(list, "GRID_CARVE");
         envelopedMost = (int) constant(list, "GRID_ENVELOPED");
         readsMost = (int) constant(list, "GRID_CARVE_READS");
@@ -123,7 +122,7 @@ final class CarveMirror {
         own = new double[cutsMost + 1];
         pastBin = new double[cutsMost + 1];
         double seenAll = cells(scene * AXIS);
-        on = seenAll <= clear && seenAll >= opaqueSeen;
+        on = seenAll <= clear;
         if (!on) return;
         ownRestM = new double[3];
         List<Vol> order = new ArrayList<>(vols);
