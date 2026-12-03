@@ -23,6 +23,7 @@ const int GRID_ENVELOPE = 6;
 // number of strikes (what a cell holds past them is hidden in a cell that deep, or behind the first few)
 const int GRID_MOST = 8;
 const int GRID_CHECKS = 40;
+const float GRID_SPARE = 0.25;
 const int GRID_CARVE = 32;
 // volumes with matter a pixel's carve takes at most (heroCarve: past them the cells' depth stays)
 const int GRID_FOUND = 3;

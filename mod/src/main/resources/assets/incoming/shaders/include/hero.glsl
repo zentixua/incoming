@@ -1128,14 +1128,20 @@ vec4 heroGridCell(vec3 dir, float t0, float t1, float jitter, vec2 ndc, int k) {
         vec2 sp = pallBox(dir, texelFetch(Sampler7, at + ivec2(10, 0), 0).xyz, texelFetch(Sampler7, at + ivec2(11, 0), 0).xyz);
         sp = vec2(max(sp.x, t0), min(sp.y, t1));
         if (sp.y <= sp.x) continue;
+        // a bounded cost a cell: past GRID_MOST volumes with matter, each further one is taken at GRID_SPARE odds and weighed by
+        // their inverse (the cells' blend over frames averages them; a cell overhead in a raid crosses dozens of fire plumes,
+        // and a hard cap at 8 left the canopy out, none cost 9-10 ms of cells), at most GRID_CHECKS, or until opaque
+        float odds = 1.0;
+        if (taken >= GRID_MOST) {
+            if (fract(sin(float(i) * 12.9898 + PallFrame.x * 78.233 + float(k) * 37.719 + ndc.x * 4375.85) * 43758.5453) >= GRID_SPARE) continue;
+            odds = GRID_SPARE;
+        }
+        if (checked >= GRID_CHECKS || sum.w > GRID_OPAQUE) break;
         heroLoad(e);
-        float wgt = heroT(7).w * (1.0 - heroT(11).w);
+        float wgt = heroT(7).w * (1.0 - heroT(11).w) / odds;
         if (wgt <= 0.0) continue;
         heroChord(dir, sp.x, sp.y);
         if (gChOut <= gChIn) continue;
-        // a bounded cost a cell: GRID_MOST volumes with matter here (by first slice), GRID_CHECKS whose bounds it crosses, or until
-        // it is opaque (padded bounds overlap far more than matter: a cap on bounds alone left the cells' matter out)
-        if (taken >= GRID_MOST || checked >= GRID_CHECKS || sum.w > GRID_OPAQUE) break;
         checked += 1;
         float tau;
         vec4 r;
