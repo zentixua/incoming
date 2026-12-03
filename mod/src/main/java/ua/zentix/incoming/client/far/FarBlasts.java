@@ -21,6 +21,7 @@ import ua.zentix.incoming.client.sound.Acoustics;
 import ua.zentix.incoming.client.sound.BlastSounds;
 import ua.zentix.incoming.client.sound.Outdoor;
 import ua.zentix.incoming.net.S2C;
+import ua.zentix.incoming.util.DustGround;
 import ua.zentix.incoming.nuclear.model.BlackBody;
 import ua.zentix.incoming.nuclear.model.ChemicalFront;
 import ua.zentix.incoming.nuclear.model.ShockOptics;
@@ -641,7 +642,7 @@ public final class FarBlasts {
             ua.zentix.incoming.warhead.BuriedBlast law = BlastSource.law(pos.y, p.surfaceY());
             if (!law.breaches()) return null;
             Vec3 top = new Vec3(pos.x, p.surfaceY(), pos.z);
-            CloudModel model = CloudModel.buried(source, air(level, pos, resent), law, ground.isWater(), ground(level, top));
+            CloudModel model = CloudModel.buried(source, air(level, pos, resent), law, ground.isWater(), ground(level, top, p.around()));
             return cloud(level, source, model, top, ground, p.seed(), source, resent);
         }
         // The impact is on whatever is under the point (ground, roof, wall — it does not matter; above a craft in the air — the terrain far below): what
@@ -649,7 +650,7 @@ public final class FarBlasts {
         // breach along the axis of impact (the support in the packet, target)
         double hob = overSurface(level, pos, resent);
         BlastTarget target = target(p, ground, source.chargeKg(), hob);
-        return cloud(level, source, new CloudModel(source, air(level, pos, resent), target, hob, ground(level, pos)), pos, ground, p.seed(),
+        return cloud(level, source, new CloudModel(source, air(level, pos, resent), target, hob, ground(level, pos, p.around())), pos, ground, p.seed(),
                 source, resent);
     }
 
@@ -725,49 +726,36 @@ public final class FarBlasts {
         if (level == null) return null;
         double hob = heightAbove(level, pos);
         return cloud(level, source, new CloudModel(source, air(level, pos, resent), BlastTarget.of(GroundMaterial.STONE, source.chargeKg(), hob), hob,
-                ground(level, pos)), pos, GroundMaterial.STONE, seed, source, resent);
+                ground(level, pos, java.util.Optional.empty())), pos, GroundMaterial.STONE, seed, source, resent);
     }
 
     /**
-     * What lies around the place {@code pos} by sectors ({@code GroundDust.SECTORS}) and radii ({@code GroundDust.BANDS}, up to
-     * 48 m): the top block of the {@code MOTION_BLOCKING} heightmap (grass without collision does not hold the map; the top is sod) in
-     * the middle of the sector at this radius — its material and the height of its top above {@code pos}: a roof, a street or a slope.
-     * Loose: ground without sod, sand, gravel, snow, farmland; sod and foliage hold the ground under them; the rest (stone,
-     * brick, planks, metal) — hard: on it only settled dust; water — no dust. The terrain the layer runs down to is the same
-     * top anywhere ({@link FarTerrain}: the client's chunks, farther out the map tiles). Where the client has no chunk — as for
-     * the nuke: bare ground ({@code Surface.REFERENCE}) at the map tile's height, and if there is none, the height is unknown (a flat
-     * surface at the blast's height above what is under the point, lower; ⚠ a hit on a roof beyond the drawing range without a terrain map —
-     * dust at the roof's height: the client does not see it). Permeable foliage does not stand in for the forest floor: in a finished chunk under the canopy
-     * the first solid surface is sought ({@code FarTerrain.dustY}); it gives dust by its own material. Logs, roofs,
-     * rock and water stop the flow alike; unknown terrain of the map remains an approximation.
+     * What lies around the place {@code pos} by sectors and radii ({@link DustGround}, up to 48 m): the column's dust top (the
+     * {@code MOTION_BLOCKING} top; under a canopy the first solid below it: permeable foliage does not stand in for the forest
+     * floor) in the middle of the sector at this radius, its class and the height of its top above {@code pos}: a roof, a street or
+     * a slope. Loose: ground without sod, sand, gravel, snow, farmland; sod and foliage hold the ground under them; the rest
+     * (stone, brick, planks, metal): hard, on it only settled dust; water: no dust. Read from the client's chunk; where it has
+     * none, from the server's measurement of the same columns at the blast ({@code around}: beyond the client's view and in a
+     * replay); where neither, as for the nuke: bare ground ({@code Surface.REFERENCE}) at the map tile's height, or unknown (a flat
+     * surface at the blast's height above what is under the point, lower). The terrain the layer runs down to anywhere is the
+     * same top ({@link FarTerrain}: the client's chunks, farther out the map tiles), and where those are unknown the server's
+     * nearest measured column. Logs, roofs, rock and water stop the flow alike.
      */
-    static ua.zentix.incoming.client.fx.smoke.GroundDust.Ground ground(ClientLevel level, Vec3 pos) {
-        int n = ua.zentix.incoming.client.fx.smoke.GroundDust.SECTORS;
-        double[] bands = ua.zentix.incoming.client.fx.smoke.GroundDust.BANDS;
-        double[][] loose = new double[n][bands.length], covered = new double[n][bands.length], hard = new double[n][bands.length],
-                height = new double[n][bands.length];
+    static ua.zentix.incoming.client.fx.smoke.GroundDust.Ground ground(ClientLevel level, Vec3 pos, java.util.Optional<S2C.Blast.Around> around) {
+        int bands = DustGround.BANDS.length;
+        short[] measured = around.map(S2C.Blast.Around::cells).filter(c -> c.length == DustGround.SECTORS * bands).orElse(null);
+        short[] cells = new short[DustGround.SECTORS * bands];
+        double[] tiles = new double[cells.length];
         Sightline.Heights relief = FarTerrain.dust(level);
-        for (int k = 0; k < n; k++) {
-            double a = 2 * Math.PI * (k + 0.5) / n;
-            for (int b = 0; b < bands.length; b++) {
-                int x = (int) Math.floor(pos.x + bands[b] * Math.cos(a)), z = (int) Math.floor(pos.z + bands[b] * Math.sin(a));
+        for (int k = 0; k < DustGround.SECTORS; k++)
+            for (int b = 0; b < bands; b++) {
+                int x = DustGround.x(pos, k, b), z = DustGround.z(pos, k, b), i = k * bands + b;
                 net.minecraft.world.level.chunk.LevelChunk chunk = level.getChunkSource().getChunk(x >> 4, z >> 4, false);
-                if (chunk == null) {
-                    loose[k][b] = 1;
-                    height[k][b] = relief.at(x, z) - pos.y;
-                    continue;
-                }
-                int y = FarTerrain.dustY(chunk, x, z);
-                height[k][b] = y + 1 - pos.y;
-                net.minecraft.world.level.block.state.BlockState top = chunk.getBlockState(new net.minecraft.core.BlockPos(x, y, z));
-                if (!top.getFluidState().isEmpty()) continue;
-                if (loose(top)) loose[k][b] = 1;
-                else if (sod(top)) covered[k][b] = 1;
-                else hard[k][b] = 1;
+                cells[i] = chunk != null ? DustGround.read(chunk, x, z) : measured != null ? measured[i] : DustGround.UNKNOWN;
+                tiles[i] = DustGround.known(cells[i]) ? Double.NaN : relief.at(x, z);
             }
-        }
-        return new ua.zentix.incoming.client.fx.smoke.GroundDust.Ground(loose, covered, hard, height,
-                (dx, dz) -> relief.at((int) Math.floor(pos.x + dx), (int) Math.floor(pos.z + dz)) - pos.y);
+        return ua.zentix.incoming.client.fx.smoke.GroundDust.Ground.read(cells, tiles, pos.y,
+                (dx, dz) -> relief.at((int) Math.floor(pos.x + dx), (int) Math.floor(pos.z + dz)), measured);
     }
 
     /** Ground under sod on top: dust is there below, but the sod holds it (tear-off from 3 m/s). */
@@ -830,7 +818,7 @@ public final class FarBlasts {
         if (level == null) return new CloudModel(source, CloudModel.Air.STANDARD, BlastTarget.of(mat, source.chargeKg(), 0), 0,
                 ua.zentix.incoming.client.fx.smoke.GroundDust.Ground.BARE);
         double hob = overSurface(level, p.pos());
-        return new CloudModel(source, air(level, p.pos()), target(p, mat, source.chargeKg(), hob), hob, ground(level, p.pos()));
+        return new CloudModel(source, air(level, p.pos()), target(p, mat, source.chargeKg(), hob), hob, ground(level, p.pos(), p.around()));
     }
 
     /**

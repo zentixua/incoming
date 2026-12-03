@@ -73,7 +73,9 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`.
   follow-up writer asks claims (`claims.md`). No secondary detonations, fire ring or knockback belts.
 - `S2C.Blast.surfaceY` for a ground blast is the strike point: the server does not decide where the ground is (Artem,
   23.10: "the universe does not check whether this is a roof or not"); the client reads surfaces itself
-  (`FarBlasts.ground`, `client-fx.md`). For a bomb: the top above the charge (`BunkerCover`).
+  (`FarBlasts.ground`, `client-fx.md`); the packet also carries the columns around the point as the server reads them
+  (`S2C.Blast.around`: measurement, not a decision), for clients without those chunks. For a bomb: the top above the charge
+  (`BunkerCover`).
 - Tests: `BlastGameTests` (Jarrett radii on grass, room, crater, fire, bodies); in-flight detonations via `BlastLog`.
 
 ## Glass (`Shatter`)

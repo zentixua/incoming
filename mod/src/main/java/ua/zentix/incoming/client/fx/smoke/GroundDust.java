@@ -49,10 +49,10 @@ import ua.zentix.incoming.nuclear.model.MushroomModel;
  */
 public final class GroundDust {
     /** Directional sectors from impact point: each has its own surface ({@link Ground}). */
-    public static final int SECTORS = 8;
+    public static final int SECTORS = ua.zentix.incoming.util.DustGround.SECTORS;
 
     /** Known surface radii ({@link Ground}), m: ring uses nearest in log space. */
-    public static final double[] BANDS = {3, 6, 12, 24, 48};
+    public static final double[] BANDS = ua.zentix.incoming.util.DustGround.BANDS;
 
     /**
      * Surrounding relief: surface height (first air above top block) above explosion point at relative (x, z), m;
@@ -74,6 +74,40 @@ public final class GroundDust {
     public record Ground(double[][] loose, double[][] covered, double[][] hard, double[][] height, Relief relief) {
         /** Bare soil everywhere, as in nuke ({@code Surface.REFERENCE}); also where client knows nothing. */
         public static final Ground BARE = uniform(1, 0);
+
+        /**
+         * Surroundings read by column ({@link ua.zentix.incoming.util.DustGround}: {@code cells}, packed, by direction and band;
+         * unknown ones bare soil at {@code tiles}' height, NaN unknown) around an explosion at height {@code y}; terrain anywhere
+         * from {@code terrain} (absolute height, NaN unknown), where it is unknown the nearest of {@code measured} (the server's
+         * columns around the blast; null none): a far roof's dust drains over its edges instead of resting on unknown ground at the
+         * roof's height.
+         */
+        public static Ground read(short[] cells, double[] tiles, double y, Relief terrain, short[] measured) {
+            int bands = BANDS.length;
+            double[][] loose = new double[SECTORS][bands], covered = new double[SECTORS][bands], hard = new double[SECTORS][bands],
+                    height = new double[SECTORS][bands];
+            for (int k = 0; k < SECTORS; k++)
+                for (int b = 0; b < bands; b++) {
+                    short cell = cells[k * bands + b];
+                    if (!ua.zentix.incoming.util.DustGround.known(cell)) {
+                        loose[k][b] = 1;
+                        height[k][b] = tiles[k * bands + b] - y;
+                        continue;
+                    }
+                    height[k][b] = ua.zentix.incoming.util.DustGround.surface(cell) - y;
+                    switch (ua.zentix.incoming.util.DustGround.kind(cell)) {
+                        case ua.zentix.incoming.util.DustGround.LOOSE -> loose[k][b] = 1;
+                        case ua.zentix.incoming.util.DustGround.COVERED -> covered[k][b] = 1;
+                        case ua.zentix.incoming.util.DustGround.HARD -> hard[k][b] = 1;
+                        default -> { }
+                    }
+                }
+            return new Ground(loose, covered, hard, height, (dx, dz) -> {
+                double h = terrain.at(dx, dz);
+                if (Double.isNaN(h) && measured != null) h = ua.zentix.incoming.util.DustGround.nearest(measured, dx, dz);
+                return h - y;
+            });
+        }
 
         /** Loose soil and turf by sectors, flat surface one burst height below, no relief. */
         public Ground(double[][] loose, double[][] covered) {

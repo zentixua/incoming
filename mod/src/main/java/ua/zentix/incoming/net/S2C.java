@@ -55,7 +55,7 @@ public final class S2C {
      * ({@link #NO_WEAPON}) — infer from kind as kind was chosen then ({@link #weaponType}).
      */
     public record Blast(int kind, Vec3 pos, int material, float surfaceY, long seed, Optional<UUID> projectile, int weapon, Vec3 axis,
-                        boolean fuelApart, Optional<Support> support, int show) implements CustomPacketPayload {
+                        boolean fuelApart, Optional<Support> support, int show, Optional<Around> around) implements CustomPacketPayload {
         public static final int DRONE = 0, MISSILE = 1, BUNKER = 2, ROCKET = 3;
         /** No weapon in packet (recording predates this field). */
         public static final int NO_WEAPON = -1;
@@ -80,6 +80,8 @@ public final class S2C {
          */
         private static final StreamCodec<ByteBuf, Integer> SHOW = StreamCodecs.trailing(ByteBufCodecs.VAR_INT.map(v -> v - 1, v -> v + 1),
                 ua.zentix.incoming.warhead.StrikeShow.NONE);
+        /** No surroundings (recording predates the field; serverless explosion): the client reads only its own chunks. */
+        private static final StreamCodec<ByteBuf, Optional<Around>> AROUND = StreamCodecs.trailing(ByteBufCodecs.optional(Around.CODEC), Optional.empty());
         public static final StreamCodec<ByteBuf, Blast> CODEC = StreamCodec.of((b, p) -> {
             ByteBufCodecs.VAR_INT.encode(b, p.kind);
             StreamCodecs.VEC3.encode(b, p.pos);
@@ -92,9 +94,48 @@ public final class S2C {
             FUEL_APART.encode(b, p.fuelApart);
             SUPPORT.encode(b, p.support);
             SHOW.encode(b, p.show);
+            AROUND.encode(b, p.around);
         }, b -> new Blast(ByteBufCodecs.VAR_INT.decode(b), StreamCodecs.VEC3.decode(b), ByteBufCodecs.VAR_INT.decode(b),
                 ByteBufCodecs.FLOAT.decode(b), ByteBufCodecs.VAR_LONG.decode(b), PROJECTILE.decode(b), WEAPON.decode(b), AXIS.decode(b),
-                FUEL_APART.decode(b), SUPPORT.decode(b), SHOW.decode(b)));
+                FUEL_APART.decode(b), SUPPORT.decode(b), SHOW.decode(b), AROUND.decode(b)));
+
+        /** Explosion without surroundings ({@link Around}): the client reads only its own chunks. */
+        public Blast(int kind, Vec3 pos, int material, float surfaceY, long seed, Optional<UUID> projectile, int weapon, Vec3 axis,
+                     boolean fuelApart, Optional<Support> support, int show) {
+            this(kind, pos, material, surfaceY, seed, projectile, weapon, axis, fuelApart, support, show, Optional.empty());
+        }
+
+        /**
+         * The surface around the blast as the server measured it at the blast ({@link ua.zentix.incoming.util.DustGround#sample}:
+         * every direction and band, packed): the client's dust lies on it where the client has no chunk of its own.
+         */
+        public record Around(short[] cells) {
+            public static final StreamCodec<ByteBuf, Around> CODEC = StreamCodec.of((b, a) -> {
+                ByteBufCodecs.VAR_INT.encode(b, a.cells.length);
+                for (short c : a.cells) b.writeShort(c);
+            }, b -> {
+                int n = ByteBufCodecs.VAR_INT.decode(b);
+                if (n < 0 || 2L * n > b.readableBytes()) throw new io.netty.handler.codec.DecoderException("surroundings of " + n + " columns");
+                short[] cells = new short[n];
+                for (int i = 0; i < n; i++) cells[i] = b.readShort();
+                return new Around(cells);
+            });
+
+            @Override
+            public boolean equals(Object o) {
+                return o instanceof Around a && java.util.Arrays.equals(cells, a.cells);
+            }
+
+            @Override
+            public int hashCode() {
+                return java.util.Arrays.hashCode(cells);
+            }
+
+            @Override
+            public String toString() {
+                return "Around" + java.util.Arrays.toString(cells);
+            }
+        }
 
         /** Explosion without a show ({@code StrikeShow.NONE}). */
         public Blast(int kind, Vec3 pos, int material, float surfaceY, long seed, Optional<UUID> projectile, int weapon, Vec3 axis,
