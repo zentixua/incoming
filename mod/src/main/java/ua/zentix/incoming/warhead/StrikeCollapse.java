@@ -129,20 +129,20 @@ final class StrikeCollapse implements UnitQueue.Job {
 
     private record Landing(BlockPos from, BlockState state) {}
 
-    /** Material this fall removed in one chunk. Other falls can consume candidates between portions. */
     /** Least mean fall a collapse reports, m: above 0, which marks subsidence ({@link S2C.Collapse#fall}). */
     static final double FALL_MIN = 0.5;
 
+    /** Material this fall removed in one chunk, with how far it fell. Other falls can consume candidates between portions. */
     private static final class Dust {
         private final Reference2IntOpenHashMap<BlockState> kinds = new Reference2IntOpenHashMap<>();
         private int blocks, bottom = Integer.MAX_VALUE, most;
-        private double x, y, z;
+        private double x, z, fell;
         private @Nullable BlockState common;
 
-        void add(BlockPos p, BlockState state) {
+        void add(BlockPos p, BlockState state, int fall) {
             blocks++;
             x += p.getX() + 0.5;
-            y += p.getY();
+            fell += fall;
             z += p.getZ() + 0.5;
             bottom = Math.min(bottom, p.getY());
             int count = kinds.addTo(state, 1) + 1;
@@ -416,7 +416,7 @@ final class StrikeCollapse implements UnitQueue.Job {
     private void announceShared(ServerLevel level, LongSupplier watch, long start) {
         while (!sharedDust.isEmpty()) {
             Dust dust = sharedDust.removeFirst();
-            announce(level, new Vec3(dust.x / dust.blocks, dust.bottom, dust.z / dust.blocks), dust.y / dust.blocks - dust.bottom, dust.common,
+            announce(level, new Vec3(dust.x / dust.blocks, dust.bottom, dust.z / dust.blocks), dust.fell / dust.blocks, dust.common,
                     dust.blocks);
             if (watch.getAsLong() - start >= PORTION_NANOS) return;
         }
@@ -539,7 +539,8 @@ final class StrikeCollapse implements UnitQueue.Job {
                 boolean item = remove(level, p, st, result.to()[i]);
                 if (sharedDust != null && StrikeSupport.bearing(st)) {
                     long chunk = ChunkPos.asLong(p.getX() >> 4, p.getZ() >> 4);
-                    sharedDust.computeIfAbsent(chunk, key -> new Dust()).add(p, st);
+                    // removed bottom-up: what it falls onto now is where it comes to rest
+                    sharedDust.computeIfAbsent(chunk, key -> new Dust()).add(p, st, p.getY() - rest(level, p.getX(), p.getY(), p.getZ(), m) - 1);
                 }
                 droppedAt.add(at[i]);
                 droppedWas.add(st);

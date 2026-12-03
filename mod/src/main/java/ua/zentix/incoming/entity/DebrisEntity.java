@@ -13,7 +13,6 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -23,7 +22,6 @@ import net.minecraft.world.item.context.DirectionalPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FallingBlock;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluids;
@@ -230,6 +228,15 @@ public class DebrisEntity extends Entity {
         }
     }
 
+    /**
+     * What a landing piece sounds as in the strike clatter ({@link S2C.Clatter}): a weapon part as metal, a hit craft's chip
+     * as a single piece; none (−1) for the crater's own clods and chips, whose fall the client already sounds with the whole
+     * crater's ejecta ({@code BlastSounds.debris}): one model for one fall.
+     */
+    static int landingKind(boolean ground, boolean part) {
+        return part ? S2C.Clatter.METAL : ground ? -1 : S2C.Clatter.LANDING;
+    }
+
     /** A chip's mass, kg: the 5 cm stone piece its drag stands for ({@link #CHIP_DRAG}), 2700 kg/m³ × π/6 × (0.05 m)³. */
     static final double CHIP_KG = 0.18;
 
@@ -260,8 +267,8 @@ public class DebrisEntity extends Entity {
     private void land(ServerLevel level, Vec3 impactVelocity) {
         BlockPos pos = blockPosition();
         if (impactVelocity.y <= -0.05) {
-            // its landing clatters by the strike clatter law: a weapon part as metal, a clod or chip as earth and stone
-            landed(level, position(), part() != null ? S2C.Clatter.METAL : S2C.Clatter.LANDING, mass(level, pos), 20 * impactVelocity.length());
+            int kind = landingKind(groundMaterial, part() != null);
+            if (kind >= 0) landed(level, position(), kind, mass(level, pos), 20 * impactVelocity.length());
             level.sendParticles(ParticleTypes.POOF, getX(), getY(), getZ(), 5, 0.3, 0.1, 0.3, 0.03);
             if (isHot()) level.sendParticles(ParticleTypes.LAVA, getX(), getY(), getZ(), 3, 0.2, 0.1, 0.2, 0);
         }

@@ -24,10 +24,12 @@ import java.util.List;
  */
 public final class Clatter {
     /**
-     * Destruction kinds: each has its own sound and recording. The nuclear wave tears off {@link #KINDS} (glass, debris); a
-     * conventional strike adds single pieces landing: a clod or stone ({@link #LANDING}), a metal part ({@link #METAL}).
+     * Destruction kinds: each has its own sound and recording. The nuclear wave tears off glass and debris ({@link #WAVE_KINDS}
+     * kinds); a conventional strike adds single pieces landing: a stone or chip ({@link #LANDING}), a metal part ({@link #METAL}).
      */
-    public static final int GLASS = 0, DEBRIS = 1, KINDS = 2, LANDING = 2, METAL = 3;
+    public static final int GLASS = 0, DEBRIS = 1, LANDING = 2, METAL = 3;
+    /** Kinds a nuclear wave tears off: {@link #GLASS} and {@link #DEBRIS}. */
+    public static final int WAVE_KINDS = 2;
     static final int QUADRANTS = 4;
     /** A quarter and kind play at most once per this many ticks; intervening arrivals play next (0.5 s). */
     static final int HOLD = 10;
@@ -36,7 +38,7 @@ public final class Clatter {
 
     /**
      * Destruction event: position, start time (caller clock ticks), sound power level L<sub>W</sub>, dB (not A),
-     * duration, s, kind ({@link #GLASS}, {@link #DEBRIS}).
+     * duration, s, kind ({@link #GLASS}, {@link #DEBRIS}, {@link #LANDING}, {@link #METAL}).
      */
     public record Event(double x, double y, double z, double startTick, double lw, double seconds, int kind) {}
 
@@ -100,7 +102,7 @@ public final class Clatter {
 
     /** {@code spectra} — octave spectrum of each kind's recording ({@link ua.zentix.incoming.sound.Spectra}), by kind. */
     public Clatter(Spectrum[] spectra) {
-        if (spectra.length < KINDS) throw new IllegalArgumentException("each kind needs a spectrum");
+        if (spectra.length < WAVE_KINDS) throw new IllegalArgumentException("each kind needs a spectrum");
         this.spectra = spectra;
         bins = new Bin[spectra.length * QUADRANTS];
         for (int i = 0; i < bins.length; i++) bins[i] = new Bin();

@@ -5,7 +5,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.net.S2C;
-import ua.zentix.incoming.registry.ModSounds;
 import ua.zentix.incoming.sound.Spectra;
 import ua.zentix.incoming.sound.Spectrum;
 
@@ -20,8 +19,9 @@ import java.util.List;
  * bounded number of channels. Volume up to the conventional ceiling ({@link Sources#GLASS}).
  */
 public final class StrikeClatter {
-    /** Recording and source of each kind, in {@link Clatter}'s kind order. */
-    private static final Sources.Source[] SOURCES = {Sources.GLASS, Sources.CLATTER, Sources.LANDING, Sources.LANDING_METAL};
+    /** Source and sound event (path) of each kind, in {@link Clatter}'s kind order. */
+    static final Sources.Source[] SOURCES = {Sources.GLASS, Sources.CLATTER, Sources.LANDING, Sources.LANDING_METAL};
+    static final String[] EVENTS = {"nuke.glass", "debris.fall", "debris.land", "debris.land_metal"};
     private static final Clatter CLATTER = new Clatter(spectra());
     private static final List<Clatter.Play> PLAYS = new ArrayList<>();
     /** Own clock, client ticks: events start on it, {@link Clatter} measures travel on it. */
@@ -49,7 +49,7 @@ public final class StrikeClatter {
     }
 
     static void add(Vec3 pos, int kind, double kg, double speed, double height) {
-        if (!(kg > 0) || kind < 0 || kind >= SOURCES.length) return;
+        if (!(kg > 0) || kind < 0 || kind >= EVENTS.length) return;
         double watts = Clatter.watts(kg, speed, height);
         CLATTER.add(new Clatter.Event(pos.x, pos.y, pos.z, ticks, Sources.lw(watts), Clatter.seconds(height), kind));
     }
@@ -73,12 +73,7 @@ public final class StrikeClatter {
     }
 
     private static SoundEvent event(int kind) {
-        return switch (kind) {
-            case Clatter.GLASS -> ModSounds.NUKE_GLASS.get();
-            case Clatter.DEBRIS -> ModSounds.DEBRIS_FALL.get();
-            case Clatter.LANDING -> ModSounds.DEBRIS_LAND.get();
-            default -> ModSounds.DEBRIS_LAND_METAL.get();
-        };
+        return net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.get(ua.zentix.incoming.Incoming.id(EVENTS[kind]));
     }
 
     /** World left, engine restarted or replay seek: nothing pending sounds. */

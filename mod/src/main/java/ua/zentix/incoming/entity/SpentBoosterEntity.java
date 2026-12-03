@@ -6,8 +6,6 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MoverType;
@@ -48,6 +46,11 @@ public class SpentBoosterEntity extends Entity {
         b.setDeltaMovement(v);
         b.entityData.set(DATA_WEAPON, (byte) from.weapon().id());
         level.addFreshEntity(b);
+    }
+
+    /** Mass of the empty case that lands, kg: the jettisoned booster less the propellant it burned. */
+    static double caseMass(Article.SolidMotor motor) {
+        return motor.jettison() - motor.propellant();
     }
 
     public WeaponType weapon() {
@@ -98,7 +101,7 @@ public class SpentBoosterEntity extends Entity {
             // the empty motor case lands as metal debris does (strike clatter law: case mass at its landing speed)
             Article.SolidMotor motor = weapon().spec().striker().article().booster();
             if (motor != null && level() instanceof ServerLevel server)
-                DebrisEntity.landed(server, position(), S2C.Clatter.METAL, motor.jettison(), 20 * v.length());
+                DebrisEntity.landed(server, position(), S2C.Clatter.METAL, caseMass(motor), 20 * v.length());
         }
         // Below world bottom, same smooth cleanup: a spectator can still see the nozzle.
         if (getY() < level().getMinBuildHeight() - 32) {

@@ -379,7 +379,8 @@ final class Shatter implements UnitQueue.Job {
     /**
      * Sound/fragments for last portion's {@code n} blocks at broken-bounds center. Glass the wave broke sounds as the nuclear
      * ruins' glass does ({@link S2C.Clatter} to the clients' {@code StrikeClatter}): the panes' mass thrown by the wave's
-     * dynamic pressure at their window ({@link Detonation#throwSpeed}) and falling to what stands below them. Foliage
+     * dynamic pressure at their window ({@link Detonation#throwSpeed}) away from the charge, falling from the window's middle
+     * to what stands below a block beyond it. Foliage
      * keeps its block break sound, volume √n (n identical sources heard equally loud √n farther; Minecraft volume v is
      * heard to 16·v blocks). Block particles across bounds: {@link #PANE_PARTICLES} per block, capped at
      * {@link #BURST_PARTICLES} (vanilla full-block break count); particles signify fragments, not their count. Visible
@@ -393,7 +394,12 @@ final class Shatter implements UnitQueue.Job {
             double kpa = BlastModel.surfaceOverpressureKpa(w.centre().distanceTo(new Vec3(x, y, z)), w.tntKg());
             double speed = 20 * Detonation.throwSpeed(BlastModel.dynamicPressureKpa(kpa));
             double kg = n * Shielding.density(level, at, st);
-            var packet = new S2C.Clatter(new Vec3(x, y, z), S2C.Clatter.GLASS, (float) kg, (float) speed, (float) (y0 - landing(level, x0, y0, z0)));
+            // the wave throws the shards away from the charge: they come down a block beyond the window, not on its sill
+            Vec3 away = new Vec3(x - w.centre().x, 0, z - w.centre().z);
+            int lx = Mth.floor(x) + (Math.abs(away.x) >= Math.abs(away.z) ? (int) Math.signum(away.x) : 0);
+            int lz = Mth.floor(z) + (Math.abs(away.x) >= Math.abs(away.z) ? 0 : (int) Math.signum(away.z));
+            var packet = new S2C.Clatter(new Vec3(x, y, z), S2C.Clatter.GLASS, (float) kg, (float) speed,
+                    (float) Math.max(0, y - landing(level, lx, y0, lz)));
             PacketDistributor.sendToPlayersNear(level, null, x, y, z, IncomingConfig.SERVER.farRange.get(), packet);
             if (sent != null) sent.add(packet);
         } else {
@@ -408,13 +414,14 @@ final class Shatter implements UnitQueue.Job {
     static final int FALL_SCAN = 64;
 
     /**
-     * Height glass broken at ({@code x}, {@code y}, {@code z}) lands at: top of the first non-air block below it (a sill,
-     * floor or street) in a ready chunk; an unready chunk or {@link #FALL_SCAN} blocks of air: one block below.
+     * Height glass falling in column ({@code x}, {@code z}) from the window's bottom row {@code y} lands at: top of the first
+     * non-air block at or below that row (a floor or the street) in a ready chunk; an unready chunk: that row; {@link #FALL_SCAN}
+     * blocks of air: that far down.
      */
     private double landing(ServerLevel level, int x, int y, int z) {
         LevelChunk chunk = level.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z));
-        if (chunk == null) return y - 1;
-        for (int k = y - 1, end = Math.max(level.getMinBuildHeight(), y - FALL_SCAN); k >= end; k--) {
+        if (chunk == null) return y;
+        for (int k = y, end = Math.max(level.getMinBuildHeight(), y - FALL_SCAN); k >= end; k--) {
             if (!chunk.getBlockState(probe.set(x, k, z)).isAir()) return k + 1;
         }
         return y - FALL_SCAN;

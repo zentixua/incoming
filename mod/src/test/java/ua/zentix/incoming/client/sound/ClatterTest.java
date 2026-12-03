@@ -151,4 +151,23 @@ class ClatterTest {
         assertEquals(ua.zentix.incoming.net.S2C.Clatter.LANDING, Clatter.LANDING);
         assertEquals(ua.zentix.incoming.net.S2C.Clatter.METAL, Clatter.METAL);
     }
+
+    /**
+     * The conventional clatter plays each kind with its own recording: glass the windows, a collapse the debris fall, a stone or
+     * chip a stone hit, a part a steel hit; each event is registered and built ({@code sounds.json}), its spectrum is its file's.
+     */
+    @Test
+    void strikeClatterKindsPlayTheirOwnEvents() throws java.io.IOException {
+        assertEquals(List.of("nuke.glass", "debris.fall", "debris.land", "debris.land_metal"), List.of(StrikeClatter.EVENTS));
+        int[] kinds = {Clatter.GLASS, Clatter.DEBRIS, Clatter.LANDING, Clatter.METAL};
+        for (int k = 0; k < kinds.length; k++) assertEquals(k, kinds[k], "kind order");
+        assertEquals(List.of(Spectra.NUKE_GLASS, Spectra.DEBRIS_FALL, Spectra.DEBRIS_LAND, Spectra.DEBRIS_LAND_METAL),
+                java.util.Arrays.stream(StrikeClatter.SOURCES).map(Sources.Source::spectrum).toList());
+        String json = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/resources/assets/incoming/sounds.json"));
+        String registry = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/ua/zentix/incoming/registry/ModSounds.java"));
+        for (String e : StrikeClatter.EVENTS) {
+            assertTrue(json.contains("\"" + e + "\": {"), e + " built");
+            assertTrue(registry.contains("register(\"" + e + "\")"), e + " registered");
+        }
+    }
 }

@@ -4545,6 +4545,9 @@ public final class StrikeGameTests {
         List<BlockPos> east = List.of(c.offset(10, -1, 0), c.offset(10, 0, 0), c.offset(10, 1, 0)), west = List.of(c.offset(-10, 0, 0));
         for (BlockPos p : east) level.setBlock(p, Blocks.GLASS.defaultBlockState(), 3);
         for (BlockPos p : west) level.setBlock(p, Blocks.GLASS_PANE.defaultBlockState(), 3);
+        // the east window sits in a wall: stone below it (its sill) down to the ground; its glass still falls beyond it
+        for (BlockPos p = c.offset(10, -2, 0); p.getY() > h.absolutePos(RANGE_CENTER).getY() - 1; p = p.below())
+            level.setBlock(p, Blocks.STONE.defaultBlockState(), 3);
         List<ua.zentix.incoming.net.S2C.Clatter> heard = new ArrayList<>();
         int glass = Warheads.shatterGlass(level, centre, 0.3, heard);
         h.assertTrue(glass == 4, "glass knocked out " + glass + " of 4");
@@ -4556,7 +4559,13 @@ public final class StrikeGameTests {
             Vec3 window = three ? Vec3.atCenterOf(c.offset(10, 0, 0)) : Vec3.atCenterOf(c.offset(-10, 0, 0));
             h.assertTrue(e.pos().distanceTo(window) < 0.01, "sound not from the middle of the knocked-out window: " + e.pos() + " instead of " + window);
             h.assertTrue(three ? Math.abs(e.kg() - 75) < 1e-3 : e.kg() > 0 && e.kg() < 25, "mass " + e.kg() + " kg for a window of " + (three ? 3 : 1));
-            h.assertTrue(e.speed() > 0 && e.height() >= 1, "thrown at " + e.speed() + " m/s, falling " + e.height() + " m");
+            // thrown by the wave's dynamic pressure at the window (the nuclear ruins' law), falling from the window to the ground
+            double kpa = ua.zentix.incoming.nuclear.model.BlastModel.surfaceOverpressureKpa(e.pos().distanceTo(centre), 0.3);
+            double speed = 20 * ua.zentix.incoming.nuclear.Detonation.throwSpeed(ua.zentix.incoming.nuclear.model.BlastModel.dynamicPressureKpa(kpa));
+            h.assertTrue(Math.abs(e.speed() - speed) < 1e-3, "thrown at " + e.speed() + " m/s, the law gives " + speed);
+            double ground = h.absolutePos(RANGE_CENTER).getY();
+            h.assertTrue(e.height() > window.y - ground - 2, "falling " + e.height() + " m from " + (window.y - ground) + " m above the ground"
+                    + (three ? " (onto its sill?)" : ""));
         }
         h.succeed();
     }
