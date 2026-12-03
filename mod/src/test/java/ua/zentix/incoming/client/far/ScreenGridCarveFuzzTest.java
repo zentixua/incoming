@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The carve's rule ({@link CarveMirror}) on random rays: grid crossings of every kind the walk tells apart (a cloud's margin with no
- * billows on the ray, thin haze, clouds whose billows here are denser or thinner than the cells' blur), split by up to three near
+ * billows on the ray, thin haze, clouds whose billows here are denser or thinner than the cells' blur), split by up to six near
  * (ray-marched) crossings. Each stretch's drawn grid transmittance against the truth (each crossing's own depth even over its span).
  * Four review rounds found hand-built rays where a part of the rule drew a halo or put matter on the wrong side of a near volume;
  * this holds the rule's error over many rays at once. Where a bound stops the walk, the crossings it never saw keep the cells' blur
@@ -49,13 +49,14 @@ class ScreenGridCarveFuzzTest {
                 vols.add(new CarveMirror.Vol(a, b, blur * scale, own * scale, blur * scale));
             }
             double scene = 4000;
-            m.carve(vols, scene);
-            if (!m.on) continue;
-            double[] cuts = new double[2 + random.nextInt(4)];
+            // up to six near crossings: past the fourth (GRID_CUTS) the stretches share the rest as the cells lay it
+            double[] cuts = new double[2 + random.nextInt(7)];
             cuts[0] = 0;
             cuts[cuts.length - 1] = scene;
             for (int k = 1; k < cuts.length - 1; k++) cuts[k] = 20 + random.nextDouble() * 2500;
             Arrays.sort(cuts);
+            m.carve(vols, scene, Arrays.copyOfRange(cuts, 1, cuts.length - 1));
+            if (!m.on) continue;
             double worst = 0;
             for (int k = 0; k + 1 < cuts.length; k++) {
                 double drawn = m.gridTo(cuts[k], cuts[k + 1]), truth = Math.exp(-truthSeen(m, vols, cuts[k], cuts[k + 1]));

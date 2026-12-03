@@ -14,11 +14,12 @@ import java.util.regex.Pattern;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The screen grid's carve ({@code hero.glsl heroCarve} + {@code heroGridTo}) step by step on one pixel's ray, for the review probes:
- * the walk's order (bins front to back, nearest first), its bounds and the bin it stopped in, the found volumes' records, the other
- * crossings' own depth and blur, the gains on the residual, and the stretches between near crossings. The cells hold each grid
- * volume's blur on this ray spread evenly over its span; the truth is each volume's own depth spread evenly over its span. The
- * rule's constants are read from the shader sources, and the sources are checked to hold the rule as mirrored.
+ * The screen grid's carve ({@code hero.glsl heroCarve} + {@code heroGridTo}) step by step on one pixel's ray, for the review probes
+ * and the random rays: the near crossings' entries that cut the ray into stretches, the walk's order (bins front to back, nearest
+ * first), its bounds and the bin it stopped in, each crossing's own depth into the stretches by its span's share, the blur the walk
+ * saw past a stop, and the stretches as {@code heroSetup} reads them. The cells hold each grid volume's blur on this ray spread
+ * evenly over its span; the truth is each volume's own depth spread evenly over its span. The rule's constants are read from the
+ * shader sources, and the sources are checked to hold the rule as mirrored.
  */
 final class CarveMirror {
     static final String HERO = "src/main/resources/assets/incoming/shaders/include/hero.glsl";
@@ -26,11 +27,12 @@ final class CarveMirror {
     /** The grid's slicing (HeroTiles: 64 slices, 4 a bin) at a raid's far boundary, and the view axis of the ray. */
     static final double FAR = 2048, AXIS = 0.9;
     static final int SLICES = 64, PER_BIN = SLICES / HeroTiles.BINS;
+    /** No cut (hero.glsl: 1e30). */
+    static final double NONE = 1e30;
 
     /**
      * A grid volume on the ray: its parts' span [a, b] (ray distance), its noise-free envelope's depth there (env, with its grid
-     * weight), its billowed depth at this pixel (own, the truth) and the cells' blur of it at this pixel (blur; the found ones'
-     * record of it, heroCarve's five envelope samples, is taken as it).
+     * weight), its billowed depth at this pixel (own, the truth) and the cells' blur of it at this pixel (blur).
      */
     record Vol(double a, double b, double env, double own, double blur) {
         int bin() {
@@ -39,35 +41,36 @@ final class CarveMirror {
     }
 
     final double visible, trace, clear, opaqueSeen;
-    final int foundMost, carveMost, envelopedMost, readsMost, groups;
+    final int carveMost, envelopedMost, readsMost, cutsMost;
 
     CarveMirror() throws IOException {
         String list = Files.readString(Path.of(LIST)), hero = Files.readString(Path.of(HERO));
-        for (String line : new String[]{
-                "if (reads >= GRID_CARVE_READS || taken >= GRID_CARVE) {",
-                "if (smoothDepth <= GRID_VISIBLE) {\n            heroThin(bin, smoothDepth, a, b);\n            blurBin = heroMoments(blurBin, smoothDepth, a, b);",
-                "if (enveloped >= GRID_ENVELOPED) {",
-                "if (own <= GRID_VISIBLE) {\n            heroThin(bin, own, a, b);\n            blurBin = heroMoments(blurBin, smoothDepth, a, b);",
-                "if (found < GRID_FOUND || own > least) {",
-                "if (vBin < bin) blurBefore = heroMoments(blurBefore, v.z, v.x, v.y);\n            else blurBin = heroMoments(blurBin, v.z, v.x, v.y);",
-                "int group = bin * GRID_THIN_GROUPS / GRID_BINS;",
-                "if (stopped) gStopZ = bin == 0 ? 0.0 : froxelBoundary(HeroGridF, float(bin * perBin));",
-                "blurBefore += blurBin;\n    blurBin = vec3(0.0);",
-                "if (mean + reach > cut) gPastBlur = heroMoments(gPastBlur, blurBefore.x * heroMomentShare(blurBefore, cut, mean + reach),\n                max(mean - reach, cut), mean + reach);",
-                "+ gCarve2.w * heroCarveShare(gCarve2, from, t) + gThin0.x * heroMomentShare(gThin0, from, t)",
-                "+ gCarve2.z * heroCarveShare(gCarve2, cut, t) + gPastBlur.x * heroMomentShare(gPastBlur, cut, t);\n            depth += max(-log(max(pastSeen, 1e-6)) - blur, 0.0);",
-                "float mean = m.y / m.x, reach = sqrt(3.0 * max(m.z / m.x - mean * mean, 0.0)) + 0.5;"})
+        for (String line : SHADER)
             assertTrue(hero.contains(line), "the carve's rule as mirrored: " + line);
         visible = constant(list, "GRID_VISIBLE");
         trace = constant(list, "GRID_TRACE");
         clear = constant(list, "GRID_CLEAR");
         opaqueSeen = constant(list, "GRID_OPAQUE_SEEN");
-        foundMost = (int) constant(list, "GRID_FOUND");
         carveMost = (int) constant(list, "GRID_CARVE");
         envelopedMost = (int) constant(list, "GRID_ENVELOPED");
         readsMost = (int) constant(list, "GRID_CARVE_READS");
-        groups = (int) constant(list, "GRID_THIN_GROUPS");
+        cutsMost = (int) constant(list, "GRID_CUTS");
     }
+
+    /** The shader's lines this mirror follows step by step. */
+    static final String[] SHADER = {
+            "if (t > last && cuts < GRID_CUTS) {",
+            "if (reads >= GRID_CARVE_READS || taken >= GRID_CARVE) {",
+            "if (enveloped >= GRID_ENVELOPED) {",
+            "float own = smoothDepth;\n        if (smoothDepth > GRID_VISIBLE) {",
+            "vec4 s = heroCutShares(a, b);\n        float r = heroCutRest(a, b);\n        gOwnA += own * s;\n        gOwnRest += own * r;\n        blurBin += smoothDepth * s;\n        blurBinRest += smoothDepth * r;",
+            "if (stopped) gStopZ = bin == 0 ? 0.0 : froxelBoundary(HeroGridF, float(bin * perBin));",
+            "blurBefore += blurMoments;\n    blurMoments = vec3(0.0);\n    blurBin = carryA;\n    blurBinRest = carryRest;\n    carryA = vec4(0.0);\n    carryRest = 0.0;",
+            "if (hi > lo) {\n            float w = smoothDepth * (hi - lo) / max(b - a, 1e-3);\n            carryA += w * heroCutShares(lo, hi);\n            carryRest += w * heroCutRest(lo, hi);\n        }\n        if (b > after) blurMoments = heroMoments(blurMoments, smoothDepth * (b - after) / max(b - a, 1e-3), max(a, after), b);",
+            "if (mean + reach > cut) gPastBefore = heroMoments(vec3(0.0), blurBefore.x * heroMomentShare(blurBefore, cut, mean + reach),\n                max(mean - reach, cut), mean + reach);",
+            "if (k >= GRID_CUTS) {\n            rest = cellsDepth / max(gRestDepth, 1e-6);",
+            "depth += max(-log(max(pastSeen, 1e-6)) - blur, 0.0);",
+            "float mean = m.y / m.x, reach = sqrt(3.0 * max(m.z / m.x - mean * mean, 0.0)) + 0.5;"};
 
     static double growth() {
         return Math.log(FAR) / SLICES;
@@ -84,37 +87,57 @@ final class CarveMirror {
     }
 
     // the carve's state (hero.glsl globals)
-    List<double[]> carve = new ArrayList<>();
-    double stopZ = 1e30;
-    /** gThin0..3 (by group) and gPastBlur: depth, first and second moments in ray distance. */
-    double[] pastBlur = new double[3];
-    double[][] thinOwn = new double[0][];
+    /** gCutA: the near crossings' entries cutting the ray (NONE past the last). */
+    double[] cuts = new double[0];
+    /** gOwnA/gOwnRest: own depth a stretch, the last from the last cut on; gBinA/gBinRest: blur seen past the stop bin's start a stretch. */
+    double[] own = new double[0], pastBin = new double[0];
+    /** gPastBefore: the blur seen two bins or more before the stop's that runs past it, as moments. */
+    double[] pastBefore = new double[3];
+    double stopZ = NONE, restDepth, gridT;
+    int stretch;
     boolean on, stopped;
     List<Vol> vols;
     /** The crossings the walk took (the probes' truth for the rest past a stop is the cells' blur). */
     final List<Vol> walked = new ArrayList<>();
 
-    /** heroCarve on a ray crossing these grid volumes, the world at ray distance scene. */
-    void carve(List<Vol> vols, double scene) {
+    /** heroCarve on a ray crossing these grid volumes, the world at ray distance scene, the near crossings entered at entries. */
+    void carve(List<Vol> vols, double scene, double... entries) {
         this.vols = vols;
-        carve.clear();
         walked.clear();
-        stopZ = 1e30;
-        thinOwn = new double[groups][3];
-        pastBlur = new double[3];
+        stopZ = NONE;
+        pastBefore = new double[3];
         stopped = false;
+        gridT = 0;
+        stretch = 0;
+        // heroCuts: the entries as heroSetup reaches them (each past the last), the first GRID_CUTS
+        cuts = new double[cutsMost];
+        java.util.Arrays.fill(cuts, NONE);
+        int n = 0;
+        double last = 0;
+        for (double t : entries) {
+            if (t > last && n < cutsMost) cuts[n++] = t;
+            last = Math.max(last, t);
+        }
+        own = new double[cutsMost + 1];
+        pastBin = new double[cutsMost + 1];
         double seenAll = cells(scene * AXIS);
         on = seenAll <= clear && seenAll >= opaqueSeen;
         if (!on) return;
+        restDepth = -Math.log(Math.max(seenAll, 1e-6)) + Math.log(Math.max(cells(Math.min(cuts[cutsMost - 1], scene) * AXIS), 1e-6));
         List<Vol> order = new ArrayList<>(vols);
         order.sort(Comparator.comparingInt(Vol::bin).thenComparingDouble(Vol::a));
-        int taken = 0, enveloped = 0, reads = 0, bin = -1;
-        double[] blurBefore = new double[3], blurBin = new double[3];
+        int taken = 0, enveloped = 0, reads = 0, bin = 0;
+        // the blur seen: in the current bin by stretch (with the previous bin's carried past its start), the current bin's carried
+        // into the next, and past that as moments (the current bin's apart until the next)
+        double[] blurBefore = new double[3], blurMoments = new double[3], carry = new double[cutsMost + 1];
+        pastBin = new double[cutsMost + 1];
         for (Vol v : order) {
-            if (v.bin() != bin) {
-                bin = v.bin();
-                for (int k = 0; k < 3; k++) blurBefore[k] += blurBin[k];
-                blurBin = new double[3];
+            while (bin < v.bin()) {
+                bin++;
+                for (int k = 0; k < 3; k++) blurBefore[k] += blurMoments[k];
+                blurMoments = new double[3];
+                pastBin = carry;
+                carry = new double[cutsMost + 1];
             }
             if (reads >= readsMost || taken >= carveMost) {
                 stopped = true;
@@ -124,61 +147,74 @@ final class CarveMirror {
             taken++;
             walked.add(v);
             if (v.env <= trace) continue;
-            if (v.env <= visible) {
-                moments(thinOwn[v.bin() * groups / HeroTiles.BINS], v.env, v.a, v.b);
-                moments(blurBin, v.env, v.a, v.b);
-                continue;
+            double o = v.env;
+            if (v.env > visible) {
+                if (enveloped >= envelopedMost) {
+                    stopped = true;
+                    break;
+                }
+                enveloped++;
+                o = v.own;
             }
-            if (enveloped >= envelopedMost) {
-                stopped = true;
-                break;
+            double[] s = shares(v.a, v.b);
+            double next = boundary((bin + 1) * PER_BIN) / AXIS, after = boundary((bin + 2) * PER_BIN) / AXIS, len = Math.max(v.b - v.a, 1e-3);
+            double lo = Math.max(v.a, next), hi = Math.min(v.b, after);
+            double[] c = hi > lo ? shares(lo, hi) : new double[cutsMost + 1];
+            double w = hi > lo ? v.env * (hi - lo) / len : 0;
+            for (int k = 0; k <= cutsMost; k++) {
+                own[k] += o * s[k];
+                pastBin[k] += v.env * s[k];
+                carry[k] += w * c[k];
             }
-            enveloped++;
-            if (v.own <= visible) {
-                moments(thinOwn[v.bin() * groups / HeroTiles.BINS], v.own, v.a, v.b);
-                moments(blurBin, v.env, v.a, v.b);
-                continue;
-            }
-            if (carve.size() < foundMost) {
-                carve.add(new double[]{v.a, v.b, v.blur, v.own});
-                continue;
-            }
-            // the records keep the largest own: the least of them and the new one goes to the moments (the new one with its
-            // envelope's blur: its cells' blur is taken only for a record)
-            double[] out = {v.a, v.b, v.env, v.own};
-            int least = 0;
-            for (int k = 1; k < carve.size(); k++) if (carve.get(k)[3] < carve.get(least)[3]) least = k;
-            if (carve.get(least)[3] < v.own) out = carve.set(least, new double[]{v.a, v.b, v.blur, v.own});
-            int outBin = Math.min(slice(out[0] * AXIS) / PER_BIN, HeroTiles.BINS - 1);
-            moments(thinOwn[outBin * groups / HeroTiles.BINS], out[3], out[0], out[1]);
-            moments(outBin < bin ? blurBefore : blurBin, out[2], out[0], out[1]);
+            if (v.b > after) moments(blurMoments, v.env * (v.b - after) / len, Math.max(v.a, after), v.b);
         }
         if (!stopped) return;
         stopZ = bin == 0 ? 0 : boundary(bin * PER_BIN);
         double cut = stopZ / AXIS;
-        pastBlur = blurBin.clone();
         if (blurBefore[0] > 1e-6) {
             double mean = blurBefore[1] / blurBefore[0], reach = Math.sqrt(3 * Math.max(blurBefore[2] / blurBefore[0] - mean * mean, 0)) + 0.5;
-            if (mean + reach > cut) moments(pastBlur, blurBefore[0] * momentShare(blurBefore, cut, mean + reach), Math.max(mean - reach, cut),
+            if (mean + reach > cut) moments(pastBefore, blurBefore[0] * momentShare(blurBefore, cut, mean + reach), Math.max(mean - reach, cut),
                     mean + reach);
         }
     }
 
-    /** heroGridTo on stretch [from, t): the grid's drawn transmittance there. */
+    /** heroCutShares: shares of span [a, b] in each stretch between the cuts (the last from the last cut on). */
+    double[] shares(double a, double b) {
+        double[] s = new double[cutsMost + 1];
+        double lo = 0, len = Math.max(b - a, 1e-3);
+        for (int k = 0; k <= cutsMost; k++) {
+            double hi = k < cutsMost ? cuts[k] : NONE;
+            s[k] = Math.max(Math.min(b, hi) - Math.max(a, lo), 0) / len;
+            lo = hi;
+        }
+        return s;
+    }
+
+    /** heroGridTo on the next stretch [gridT, t): the grid's drawn transmittance there. */
     double gridTo(double from, double t) {
+        assertTrue(Math.abs(from - gridT) < 1e-9, "stretches in order");
+        if (t <= gridT) return 1;
+        gridT = t;
         double before = cells(from * AXIS), g = cells(t * AXIS), seen = Math.clamp(g / before, 0, 1);
         if (!on) return seen;
-        double depth = 0;
-        for (double[] g0 : thinOwn) depth += g0[0] * momentShare(g0, from, t);
-        for (double[] c : carve) depth += c[3] * share(c, from, t);
+        int k = Math.min(stretch, cutsMost);
+        double cellsDepth = -Math.log(Math.max(seen, 1e-6));
+        double rest = stretch >= cutsMost ? cellsDepth / Math.max(restDepth, 1e-6) : 1;
+        stretch++;
+        double depth = own[k] * rest;
         double cut = Math.clamp(stopZ / AXIS, from, t);
         if (cut < t) {
             double pastSeen = cut > from ? Math.clamp(g / Math.max(cells(cut * AXIS), 1e-6), 0, 1) : seen;
-            double blur = pastBlur[0] * momentShare(pastBlur, cut, t);
-            for (double[] c : carve) blur += c[2] * share(c, cut, t);
+            double blur = pastBin[k] * rest + pastBefore[0] * momentShare(pastBefore, cut, t);
             depth += Math.max(-Math.log(Math.max(pastSeen, 1e-6)) - blur, 0);
         }
         return Math.exp(-Math.min(depth, 30));
+    }
+
+    /** The grid's drawn transmittance on the whole ray (no near crossing), and the truth. */
+    double[] whole(List<Vol> vols, double scene) {
+        carve(vols, scene);
+        return new double[]{gridTo(0, scene), Math.exp(-truth(vols, 0, scene))};
     }
 
     /** heroMoments: matter of depth d even over [a, b] added to moments m. */
@@ -194,18 +230,6 @@ final class CarveMirror {
         if (m[0] <= 1e-6) return 0;
         double mean = m[1] / m[0], reach = Math.sqrt(3 * Math.max(m[2] / m[0] - mean * mean, 0)) + 0.5;
         return Math.clamp((t - mean + reach) / (2 * reach), 0, 1) - Math.clamp((from - mean + reach) / (2 * reach), 0, 1);
-    }
-
-    /** The grid's drawn transmittance on the whole ray (no near crossing), and the truth. */
-    double[] whole(List<Vol> vols, double scene) {
-        carve(vols, scene);
-        return new double[]{gridTo(0, scene), Math.exp(-truth(vols, 0, scene))};
-    }
-
-    /** heroCarveShare: share of a record's span between ray distances from and t. */
-    static double share(double[] c, double from, double t) {
-        double len = Math.max(c[1] - c[0], 1e-3);
-        return Math.clamp((t - c[0]) / len, 0, 1) - Math.clamp((from - c[0]) / len, 0, 1);
     }
 
     /** The cells' transmittance from the eye to view depth z (froxelNear's a): each volume's blur spread over its span. */

@@ -16,8 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@link ScreenGridCarveFuzzTest} draws its crossings log-uniform over 20-2520 m and its near crossings anywhere: few rays hold many
  * crossings of one depth group on both sides of a near crossing. A raid's ray does: its smoke is one cluster a few hundred metres
  * deep (clouds, fire plumes, spread haze), the near (ray-marched) volumes are the largest of that same cluster, so they sit inside
- * it, and every grid crossing past the three records is one group's moments, drawn even over the moments' mean ± √3σ whatever
- * side of the near crossing it lies on.
+ * it, and a summary of the grid crossings by depth (moments drawn even over their mean ± √3σ) put them on the wrong side of the
+ * near crossing.
  */
 class ScreenGridRev5ProbeTest {
     /**
@@ -35,7 +35,7 @@ class ScreenGridRev5ProbeTest {
         for (int i = 0; i < 4; i++) vols.add(new CarveMirror.Vol(400 + 15 * i, 412 + 15 * i, 0.25, 0.25, 0.25));
         for (int i = 0; i < 4; i++) vols.add(new CarveMirror.Vol(1100 + 25 * i, 1120 + 25 * i, 0.25, 0.25, 0.25));
         double entry = 470, next = 1090, scene = 3000;
-        m.carve(vols, scene);
+        m.carve(vols, scene, entry, next);
         double front = m.gridTo(0, entry), frontTrue = Math.exp(-CarveMirror.truth(vols, 0, entry));
         double gap = m.gridTo(entry, next), gapTrue = Math.exp(-CarveMirror.truth(vols, entry, next));
         double back = m.gridTo(next, scene), backTrue = Math.exp(-CarveMirror.truth(vols, next, scene));
@@ -81,12 +81,12 @@ class ScreenGridRev5ProbeTest {
                 vols.add(new CarveMirror.Vol(a, b, blur * scale, own * scale, blur * scale));
             }
             double scene = 4000;
-            m.carve(vols, scene);
-            if (!m.on) continue;
             double[] cuts = new double[3 + random.nextInt(3)];
             cuts[cuts.length - 1] = scene;
             for (int k = 1; k < cuts.length - 1; k++) cuts[k] = d + random.nextDouble() * (far - d);
             Arrays.sort(cuts);
+            m.carve(vols, scene, Arrays.copyOfRange(cuts, 1, cuts.length - 1));
+            if (!m.on) continue;
             double worst = 0;
             for (int k = 0; k + 1 < cuts.length; k++) {
                 double drawn = m.gridTo(cuts[k], cuts[k + 1]);

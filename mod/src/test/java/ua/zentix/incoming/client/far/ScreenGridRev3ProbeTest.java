@@ -107,7 +107,7 @@ class ScreenGridRev3ProbeTest {
         for (int i = 0; i < 5; i++) vols.add(new CarveMirror.Vol(200 + 40 * i, 230 + 40 * i, 0.025, 0.025, 0.025));
         for (int i = 0; i < 7; i++) vols.add(new CarveMirror.Vol(700 + 40 * i, 730 + 40 * i, 0.025, 0.025, 0.025));
         double entry = 500, scene = 2000;
-        m.carve(vols, scene);
+        m.carve(vols, scene, entry);
         double front = m.gridTo(0, entry), frontTrue = Math.exp(-CarveMirror.truth(vols, 0, entry));
         double back = m.gridTo(entry, scene), backTrue = Math.exp(-CarveMirror.truth(vols, entry, scene));
         System.out.printf(Locale.ROOT, "haze in front of a near cloud at %.0f m: grid transmittance drawn %.3f, true %.3f; behind it %.3f, true %.3f%n",

@@ -60,7 +60,7 @@ class ScreenGridRev4ProbeTest {
         vols.add(new CarveMirror.Vol(200, 300, 0.5, 0, 0.5));
         for (int i = 0; i < 4; i++) vols.add(new CarveMirror.Vol(700 + 100 * i, 760 + 100 * i, 0.4, 0.4, 0.4));
         double entry = 500, scene = 2000;
-        m.carve(vols, scene);
+        m.carve(vols, scene, entry);
         double front = m.gridTo(0, entry), frontTrue = Math.exp(-CarveMirror.truth(vols, 0, entry));
         double back = m.gridTo(entry, scene), backTrue = Math.exp(-CarveMirror.truth(vols, entry, scene));
         System.out.printf(Locale.ROOT, "margin in front of a near cloud, four grid clouds behind: in front drawn %.3f, true %.3f; behind %.3f, true %.3f"
@@ -84,7 +84,7 @@ class ScreenGridRev4ProbeTest {
         vols.add(new CarveMirror.Vol(s12 + 10, s12 + 40, 0.5, 0, 0.5));
         vols.add(new CarveMirror.Vol(s12 + 80, s12 + 140, 1.0, 1.0, 1.0));
         double entry = s12 + 60, scene = 2000;
-        m.carve(vols, scene);
+        m.carve(vols, scene, entry);
         double front = m.gridTo(0, entry), frontTrue = Math.exp(-CarveMirror.truth(vols, 0, entry));
         double back = m.gridTo(entry, scene), backTrue = Math.exp(-CarveMirror.truth(vols, entry, scene));
         System.out.printf(Locale.ROOT, "stop bin's margin in front of a near cloud: in front drawn %.3f, true %.3f; behind %.3f, true %.3f"
