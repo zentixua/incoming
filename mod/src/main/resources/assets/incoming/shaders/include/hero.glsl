@@ -389,10 +389,14 @@ float plumeAt(vec3 p) {
     return peak * heroErode(g, n, 0.5) / HERO_KEEP_SECTION;
 }
 
+// presentation: a matter row's noise tile in row sizes (the tile holds about four billows across: each billow a quarter of
+// this)
+const float HERO_MATTER_BILLOW = 4.0;
+
 float matterAt(vec3 p) {
     if (gPlume) return plumeAt(p);
     float size = max(heroT(9).y, 1.0);
-    vec3 c = (p - heroT(0).xyz) / (2.0 * size) * 0.5 + vec3(0.41, 0.13, 0.67);
+    vec3 c = (p - heroT(0).xyz) / (HERO_MATTER_BILLOW * size) + vec3(0.41, 0.13, 0.67);
     float n = texture(PallNoise, c).r;
     float sum = 0.0;
     for (int j = 0; j < 5; j++) {
@@ -411,8 +415,8 @@ float matterAt(vec3 p) {
 }
 
 float heroCapAt(vec3 p, float cone) {
-    // a matter row's billows are matterAt's, read once a sample (heroStep): its light comes from the smooth envelope
-    if (gMatter) return 0.0;
+    // a matter row's own billows toward the light (heroFine: never a fire plume's, whose light cache holds its column's shade)
+    if (gMatter) return gPlume ? 0.0 : matterAt(p);
     if (heroT(1).z <= 0.0) return 0.0;
     vec3 u = heroCapU(p);
     float dc = heroCapD(length(u.xz), u.y, heroT(1).y);
@@ -676,6 +680,14 @@ float heroLightR() {
     float size = heroT(0).w;
     if (gMatter) size = heroT(9).y;
     return max(size, 1.0);
+}
+
+// the loaded volume lights its billows (their own shadow toward the sun and the sky) once it spans HERO_FINE_PX pixels at a
+// pixel of `pixel` blocks: a cloud by its cap or plume, a matter row by its size (a fire plume's matter row never: its light
+// cache holds its column's shade, and its billows run along hundreds of metres)
+bool heroFine(float pixel) {
+    if (gMatter) return !gPlume && heroT(9).y > HERO_FINE_PX * pixel;
+    return max(heroT(0).w, heroT(13).w) > HERO_FINE_PX * pixel;
 }
 
 // envelope depths at eye-relative p of the loaded cloud for group g (cache layout above)
@@ -1336,7 +1348,7 @@ vec4 heroGridCell(vec3 dir, float t0, float t1, float jitter, vec2 ndc, int k) {
             float tauEnv = env * len / float(GRID_ENVELOPE);
             // a cloud large on screen lights its billows (their own shadow toward the sun and the sky, as the ray does past
             // HERO_FINE_PX pixels; gPixel here is a cell, PallFroxel.x pixels wide)
-            gHeroFine = !gMatter && max(heroT(0).w, heroT(13).w) > HERO_FINE_PX * max(at, 1.0) * gPixel / max(PallFroxel.x, 1.0);
+            gHeroFine = heroFine(max(at, 1.0) * gPixel / max(PallFroxel.x, 1.0));
             r = heroStep(dir * at, at * gPixel);
             gHeroFine = false;
             tau = tauEnv * r.w / best;
@@ -1383,9 +1395,8 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
         heroGridTo(dir, sp.x);
         if (gHeroTr < 0.01 || j == count) return;
 #endif
-        // a matter row lights from its smooth envelope (its capsules are metres to tens across: billow self-shadow there
-        // cost five capsules a sample for a shade under a few pixels)
-        gHeroFine = !gMatter && max(heroT(0).w, heroT(13).w) > HERO_FINE_PX * max(sp.x, 1.0) * gPixel;
+        // a cloud or matter row large on screen lights its billows (heroFine)
+        gHeroFine = heroFine(max(sp.x, 1.0) * gPixel);
         // a matter row (smooth capsules metres to tens across) needs fewer samples than a cloud's billowed cap (a raid's 770 m
         // fire plumes over its clouds crossed a ray dozens of times at eight each: the pall's rays ×2.5)
         int lo = HERO_STEPS_MIN, hi = most;
