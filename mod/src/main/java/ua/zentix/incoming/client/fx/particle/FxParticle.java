@@ -52,11 +52,14 @@ public final class FxParticle {
     /** Billow chain ({@link Fx.Spec#chain}): path direction and billow spacing; step 0 — no chain. */
     private float chainX, chainY, chainZ, chainGap;
     private float streak;
-    /** Smoke the particle sheds ({@link Fx.Spec#smoke}): soot, kg/s, heat, W, until share of life; its trail (made at the first puff). */
+    /** Smoke the particle sheds ({@link Fx.Spec#smoke}): its source and trail in it, soot, kg/s, heat, W, until share of life. */
     private double smokeSoot, smokeHeat;
     private float smokeUntil;
     @org.jetbrains.annotations.Nullable
     private ua.zentix.incoming.client.fx.smoke.Puffs smoke;
+    private int smokeChain;
+    /** Trail numbers within a shared source ({@link Fx.Spec#smoke}). */
+    private static int chains;
 
     // ---------------------------------------------------------------- state
     double x, y, z, xo, yo, zo;
@@ -119,7 +122,8 @@ public final class FxParticle {
         smokeSoot = s.smokeSoot;
         smokeHeat = s.smokeHeat;
         smokeUntil = s.smokeUntil;
-        smoke = null;
+        smoke = s.smokeTrail;
+        smokeChain = chains++;
         x = xo = px;
         y = yo = py;
         z = zo = pz;
@@ -180,22 +184,23 @@ public final class FxParticle {
         // light sources, a few percent of the frame for a nuclear wave's flakes and debris)
         long cell = BlockPos.asLong(Mth.floor(x), Mth.floor(y), Mth.floor(z));
         if (cell != lightCell || (age + variant) % LIGHT_TICKS == 0) worldLight = light(level);
-        if (smokeSoot > 0 && (age & 1) == 0 && (float) age / life <= smokeUntil) smoke(level);
+        if (smoke != null && smokeSoot > 0 && age % SMOKE_EVERY == 0 && (float) age / life <= smokeUntil) smoke();
     }
 
     /**
-     * A puff of the particle's smoke trail every two ticks, holding what it shed since the last ({@link Fx.Spec#smoke}); the trail
-     * ends by itself a second after the last puff ({@code Puffs}).
+     * A puff of the particle's smoke trail every {@link #SMOKE_EVERY} ticks, holding what it shed since the last
+     * ({@link Fx.Spec#smoke}); its source ends by itself a second after its last puff ({@code Puffs}).
      */
-    private void smoke(ClientLevel level) {
-        double now = ua.zentix.incoming.client.fx.smoke.SmokeGrid.seconds(0), dt = 2 / 20.0;
-        if (smoke == null) {
-            smoke = new ua.zentix.incoming.client.fx.smoke.Puffs(ua.zentix.incoming.client.far.FarBlasts.air(level, new net.minecraft.world.phys.Vec3(x, y, z)),
-                    0.23f, 0.2f, 0.19f, Double.doubleToLongBits(x * 31 + z) ^ variant).trail();
-            ua.zentix.incoming.client.fx.smoke.SmokeGrid.add(smoke);
-        }
-        smoke.add(x, y, z, now, smokeHeat * dt, SMOKE_KELVIN, 0.3, smokeSoot * dt, 0, 0, Double.NaN);
+    private void smoke() {
+        double now = ua.zentix.incoming.client.fx.smoke.SmokeGrid.seconds(0), dt = SMOKE_EVERY / 20.0;
+        smoke.add(smokeChain, x, y, z, now, smokeHeat * dt, SMOKE_KELVIN, 0.3, smokeSoot * dt, 0, 0, Double.NaN);
     }
+
+    /**
+     * Ticks between a burning particle's smoke puffs: a ribbon needs no denser nodes (a drop at 20–40 m/s lays a piece of 4–8 m,
+     * its noise gives the detail), and every node is a ribbon piece the frame holds and plans.
+     */
+    static final int SMOKE_EVERY = 4;
 
     /** Gas of a burning drop's flame as it leaves it, K (est.: a small flame's tip, as {@code FirePlume.excess} near its top). */
     private static final double SMOKE_KELVIN = 600;

@@ -251,6 +251,7 @@ public final class SmokeGrid {
     /** World change, replay seek: no sources. */
     public static void reset() {
         SOURCES.clear();
+        Puffs.forgetTrails();
         PREPARATION.reset();
     }
 

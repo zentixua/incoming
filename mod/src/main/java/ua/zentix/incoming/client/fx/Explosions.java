@@ -6,6 +6,8 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.client.fx.particle.Fx;
 import ua.zentix.incoming.client.fx.smoke.FirePlume;
+import ua.zentix.incoming.client.fx.smoke.Puffs;
+import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
 import ua.zentix.incoming.warhead.GroundMaterial;
 
 /**
@@ -29,10 +31,14 @@ final class Explosions {
         int n;
         if (fuel) {
             n = Math.round(9 * r / 4 * k) + 3;
+            // one smoke source for the strike's drops, a trail each (a source per drop was a source per smoke trail, ~2000 in a
+            // 100-strike raid)
+            Puffs drops = new Puffs(ua.zentix.incoming.client.far.FarBlasts.air(level, c), 0.23f, 0.2f, 0.19f, rnd.nextLong()).trail();
+            SmokeGrid.add(drops);
             for (int i = 0; i < n; i++) {
                 Vec3 d = dir(rnd, 0.35);
                 Fx.spark().vel(d.scale(0.9 + rnd.nextDouble() * 1.1)).size(0.16f, 0.08f).life(28 + rnd.nextInt(24)).gravity(0.045f).drag(0.985f)
-                        .streak(1.5f).smoke(FUEL_DROP_BURN * FUEL_SOOT, FUEL_DROP_BURN * FUEL_HEAT * FirePlume.CONVECTIVE, 0.85f)
+                        .streak(1.5f).smoke(drops, FUEL_DROP_BURN * FUEL_SOOT, FUEL_DROP_BURN * FUEL_HEAT * FirePlume.CONVECTIVE, 0.85f)
                         .spawn(level, c.add(0, r * 0.3, 0));
             }
         }

@@ -182,7 +182,11 @@ public final class Fx {
         boolean collide, smooth;
         float chainX, chainY, chainZ, chainGap;
         float streak;
-        /** Smoke the particle sheds as a trail ({@link #smoke}): soot, kg/s, convected heat, W, until this share of its life. */
+        /**
+         * Smoke the particle sheds as a trail ({@link #smoke}): the source it sheds into, soot, kg/s, convected heat, W, until this
+         * share of its life.
+         */
+        ua.zentix.incoming.client.fx.smoke.Puffs smokeTrail;
         double smokeSoot, smokeHeat;
         float smokeUntil;
         FxBudget budget;
@@ -407,10 +411,12 @@ public final class Fx {
         }
 
         /**
-         * The particle burns and sheds smoke as one trail ({@code Puffs.trail}, drawn as a ribbon like every smoke trail): soot
-         * {@code soot} kg/s and convected heat {@code heat} W until life fraction {@code until}.
+         * The particle burns and sheds smoke as its own trail of {@code into} (a {@code Puffs.trail} source one strike's pieces
+         * share, drawn as a ribbon like every smoke trail): soot {@code soot} kg/s and convected heat {@code heat} W until life
+         * fraction {@code until}.
          */
-        public Spec smoke(double soot, double heat, float until) {
+        public Spec smoke(ua.zentix.incoming.client.fx.smoke.Puffs into, double soot, double heat, float until) {
+            smokeTrail = into;
             smokeSoot = soot;
             smokeHeat = heat;
             smokeUntil = until;
