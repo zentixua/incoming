@@ -9,11 +9,11 @@ import ua.zentix.incoming.client.nuclear.MushroomField;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -88,19 +88,13 @@ class ScreenGridReviewProbeTest {
     }
 
     /**
-     * Mirror of {@code hero.glsl heroCarve} + {@code heroGridTo} on one grid stretch (no near crossing on the ray), with the cells
-     * holding each volume's matter exactly (no blur, no history): where the walk sees every crossing the stretch's depth is each
-     * volume's own (a found one's billows, a thin one's envelope, gHaze); where a cap stops it in the front bin the cells' depth
-     * less the found ones' stays. Many thin volumes (an old raid's spread haze, each under GRID_VISIBLE on the ray) must keep their
-     * matter (they were all dropped).
+     * Many thin volumes on a ray (an old raid's spread haze, each under GRID_VISIBLE) keep their matter (they were all dropped),
+     * alone, behind a found cloud, and past GRID_FOUND found ones ({@link CarveMirror}; the cells hold each volume's matter exactly:
+     * no blur, no history).
      */
     @Test
     void theCarveKeepsThinVolumesMatter() throws IOException {
-        String list = Files.readString(Path.of("src/main/resources/assets/incoming/shaders/include/hero_list.glsl"));
-        String hero = Files.readString(Path.of("src/main/resources/assets/incoming/shaders/include/hero.glsl"));
-        assertTrue(hero.contains("gHaze = vec2(") && hero.contains("if (!stopped) gStopZ = 1e30;"), "the carve's rule as mirrored here");
-        double visible = constant(list, "GRID_VISIBLE"), opaqueSeen = constant(list, "GRID_OPAQUE_SEEN"), trace = constant(list, "GRID_TRACE");
-        int foundMost = (int) constant(list, "GRID_FOUND");
+        CarveMirror m = new CarveMirror();
         double[][] cases = {
                 {0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025},
                 {0.5, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025},
@@ -108,39 +102,11 @@ class ScreenGridReviewProbeTest {
         };
         StringBuilder bad = new StringBuilder();
         for (double[] taus : cases) {
-            double tau = 0;
-            for (double v : taus) tau += v;
-            double seen = Math.exp(-tau);
-            double drawn = seen;
-            if (seen <= 0.999 && seen >= opaqueSeen) {
-                int found = 0;
-                boolean stopped = false;
-                double own = 0, blur = 0, haze = 0;
-                for (double v : taus) {
-                    if (found >= foundMost) {
-                        stopped = true;
-                        break;
-                    }
-                    // heroCarve: env is three envelope samples summed (x span), h their billowed mean (x span); uniform density
-                    if (3 * v <= trace) continue;
-                    if (3 * v <= visible) {
-                        haze += v;
-                        continue;
-                    }
-                    if (v <= visible) {
-                        haze += v;
-                        continue;
-                    }
-                    own += v;
-                    blur += v;
-                    found++;
-                }
-                // all crossings in the front bin: a stop keeps the cells' depth less the found ones', and no haze of its own
-                double rest = stopped ? Math.max(tau - blur, 0) : 0;
-                drawn = Math.exp(-(rest + own + (stopped ? 0 : haze)));
-            }
-            System.out.printf(Locale.ROOT, "%d volumes, optical depth %.3f: transmittance %.3f, carved %.3f%n", taus.length, tau, seen, drawn);
-            if (Math.abs(drawn - seen) > 0.02) bad.append(String.format(Locale.ROOT, " [%.3f drawn %.3f]", seen, drawn));
+            List<CarveMirror.Vol> vols = new ArrayList<>();
+            for (int i = 0; i < taus.length; i++) vols.add(new CarveMirror.Vol(100 + 30 * i, 120 + 30 * i, taus[i], taus[i], taus[i]));
+            double[] r = m.whole(vols, 2000);
+            System.out.printf(Locale.ROOT, "%d volumes: transmittance %.3f, carved %.3f%n", taus.length, r[1], r[0]);
+            if (Math.abs(r[0] - r[1]) > 0.02) bad.append(String.format(Locale.ROOT, " [%.3f drawn %.3f]", r[1], r[0]));
         }
         assertTrue(bad.isEmpty(), "carved transmittance off the cells' matter:" + bad);
     }
@@ -183,11 +149,5 @@ class ScreenGridReviewProbeTest {
             }
             System.out.printf(Locale.ROOT, "%d strikes (%d volumes): binning %.2f ms without the grid, %.2f ms with it%n", strikes, n, ms[0], ms[1]);
         }
-    }
-
-    private static double constant(String source, String name) {
-        Matcher m = Pattern.compile("const (?:int|float) " + name + " = ([0-9.]+);").matcher(source);
-        assertTrue(m.find(), name);
-        return Double.parseDouble(m.group(1));
     }
 }

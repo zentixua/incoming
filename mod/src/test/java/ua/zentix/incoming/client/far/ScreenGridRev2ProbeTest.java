@@ -8,6 +8,7 @@ import ua.zentix.incoming.client.nuclear.MushroomField;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -23,36 +24,20 @@ class ScreenGridRev2ProbeTest {
     static final String LIST = "src/main/resources/assets/incoming/shaders/include/hero_list.glsl";
 
     /**
-     * Mirror of {@code hero.glsl heroCarve} + {@code heroGridTo} on one grid stretch at a pixel inside a grid cloud's noise-free
-     * envelope (which reaches the billows' extent, gReach: 1.32 cap radii at erosion 0.55) but where its billowed matter is not
-     * (the margin past the billows, a gap between them): heroCarveHere gives h = 0. The truth on this ray is clear air; the cells
-     * hold their blur of the cloud there (a cell 12-16 px wide straddles the silhouette). The fix of the thin-matter finding counts
-     * such a crossing as "kept" (h under GRID_VISIBLE) kept the cells' whole depth: every grid cloud got back the cell-sized halo the
-     * carve exists to remove (in the margin ring alone, 43-55 % of its envelope's disc). Such a crossing adds nothing.
+     * A pixel inside a grid cloud's noise-free envelope (which reaches the billows' extent, gReach: 1.32 cap radii at erosion 0.55)
+     * but where its billowed matter is not (the margin past the billows, a gap between them): heroCarveHere gives no depth. The
+     * truth on this ray is clear air; the cells hold their blur of the cloud there (a cell 12-16 px wide straddles the silhouette).
+     * Counted as thin matter with the cells' whole depth kept, every grid cloud got back the cell-sized halo the carve exists to
+     * remove (in the margin ring alone, 43-55 % of its envelope's disc). Such a crossing adds nothing ({@link CarveMirror}).
      */
     @Test
     void theCarveKeepsSilhouettesSharp() throws IOException {
-        String hero = Files.readString(Path.of(HERO)), list = Files.readString(Path.of(LIST));
-        double visible = constant(list, "GRID_VISIBLE"), trace = constant(list, "GRID_TRACE"), opaqueSeen = constant(list, "GRID_OPAQUE_SEEN");
-        // the shader's branch after the billowed check: a crossing with envelope and no billows here adds nothing and stops nothing
-        boolean gapSkipped = hero.contains("if (h * (b - a) <= GRID_VISIBLE) {\n            float d = wgt * h * (b - a)");
-        boolean wholeWhereSeen = hero.contains("if (!stopped) gStopZ = 1e30;");
-        assertTrue(gapSkipped && wholeWhereSeen, "the carve's rule as mirrored here");
-        // one grid cloud on the ray: envelope depth on the ray 0.6 (env, three samples summed x span = 1.8), billowed depth 0;
-        // the cells' depth at this pixel (their blur of the cloud's billows in a cell straddling the silhouette) 0.5
-        double envSum = 3 * 0.6, h = 0, cells = 0.5;
-        double seen = Math.exp(-cells);
-        double drawn = seen;
-        if (seen <= 0.999 && seen >= opaqueSeen) {
-            double own = 0;
-            // its own billowed depth here (none), found or thin
-            if (envSum > trace && envSum > visible) own += h;
-            // the walk saw every crossing: the stretch's depth is each volume's own
-            drawn = Math.exp(-own);
-        }
+        CarveMirror m = new CarveMirror();
+        // one grid cloud on the ray: envelope depth on the ray 0.6, billowed depth 0, the cells' blur of it at this pixel 0.5
+        double[] r = m.whole(List.of(new CarveMirror.Vol(300, 360, 0.6, 0, 0.5)), 2000);
         System.out.printf(Locale.ROOT, "pixel in a grid cloud's envelope margin, no billows on its ray: cells' transmittance %.3f, drawn %.3f"
-                + " (clear air 1.000)%n", seen, drawn);
-        assertTrue(drawn > 0.98, String.format(Locale.ROOT, "the cells' blur kept beside the billows: transmittance %.3f for 1.000", drawn));
+                + " (clear air %.3f)%n", Math.exp(-0.5), r[0], r[1]);
+        assertTrue(r[0] > 0.98, String.format(Locale.ROOT, "the cells' blur kept beside the billows: transmittance %.3f for 1.000", r[0]));
     }
 
     /**

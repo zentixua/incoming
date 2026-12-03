@@ -29,8 +29,16 @@ const int GRID_WALK = 24;
 const int GRID_MOST = 4;
 // grid volumes whose bounds a pixel's carve crosses at most (a ray under a raid's base crosses more than 64 plumes' bounds)
 const int GRID_CARVE = 160;
-// volumes with matter a pixel's carve takes at most (heroCarve: past them the cells' depth stays)
+// grid list entries a pixel's carve reads at most, four times the volumes it takes (a volume is listed in every bin its boxes reach;
+// inside a 300-strike raid a ray's clusters held 1601 entries on average, 3426 at most)
+const int GRID_CARVE_READS = 640;
+// volumes with matter a pixel's carve takes at its own place on the ray at most (heroCarve: the others' own depth spreads over
+// the residual)
 const int GRID_FOUND = 3;
+// most the residual is scaled up to hold the other crossings' own depth in front of a stop (heroCarve)
+const float GRID_THIN_GAIN = 4.0;
+// a grid letting more than this through is not carved (its blur is under a hundredth of opacity)
+const float GRID_CLEAR = 0.99;
 // crossings with noise-free envelope on its ray a pixel's carve checks at most (their billows are its cost)
 const int GRID_ENVELOPED = 16;
 // a ray whose grid lets less than this through is not carved (its front shows, not its depth)
