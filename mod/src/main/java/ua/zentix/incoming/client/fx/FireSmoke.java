@@ -34,7 +34,7 @@ import java.util.Locale;
  * Each source carries its own soot but rises in the whole fire's plume. Nuclear-detonation fires are outside this system:
  * their smoke belongs to the firestorm ({@code FireStorm}).
  */
-public final class FireSmoke implements SmokeGrid.Source {
+public final class FireSmoke {
     /** Sources are reassessed every this many ticks. */
     static final int PERIOD = 20;
     /**
@@ -299,7 +299,6 @@ public final class FireSmoke implements SmokeGrid.Source {
         f.air();
         OIL_FIRES.put(key, f);
         PLUMES.add(f);
-        SmokeGrid.add(f);
     }
 
     /**
@@ -352,7 +351,6 @@ public final class FireSmoke implements SmokeGrid.Source {
         POOLS.add(f);
         columns();
         PLUMES.add(f);
-        SmokeGrid.add(f);
         return f;
     }
 
@@ -460,20 +458,9 @@ public final class FireSmoke implements SmokeGrid.Source {
         return PlumeShape.write(x - eye.x, y - eye.y, z - eye.z, wx, wz, knotsFar, rise, sy, sz, lambda, from, to, noise, phase, table, at);
     }
 
-    /** Emits nothing: the plume is its own row of the volume ({@link #rows}); with the volume off it is not drawn. */
-    @Override
-    public boolean emit(double seconds, SmokeGrid.Sink out) {
-        return !gone;
-    }
-
-    @Override
+    /** The plume's own seed (its place and start). */
     public long seed() {
         return Double.doubleToLongBits(start) * 31 + Double.doubleToLongBits(x) * 17 + Double.doubleToLongBits(z);
-    }
-
-    @Override
-    public boolean budgeted() {
-        return true;
     }
 
     /** Billow size of a plume, m: its spread where its rise ends (presentation: billows the size of the plume's own body). */
@@ -523,7 +510,6 @@ public final class FireSmoke implements SmokeGrid.Source {
     }
 
     /** As {@link #ended(double)} now. */
-    @Override
     public boolean ended() {
         return ended(SmokeGrid.seconds(0));
     }

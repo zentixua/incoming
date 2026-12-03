@@ -189,8 +189,8 @@ paths:
   section (`HERO_KEEP_SECTION`), noise of a size fixed per source drifting by a phase the CPU advances with the wind's travel
   (a size or wind change never jumps the pattern). `HeroTiles` bins a plume by its five path segments (`PlumeShape.SEGMENTS`).
   Rows go largest on screen first (reach over distance, a tenth behind the eye: insertion order dropped the newest fires); knots
-  are rebuilt every `KNOTS_EVERY` 0.25 s, at most `KNOT_BUILDS` 8 plumes a frame. A plume source emits nothing: its row is the
-  plume; with the volume off it is not drawn.
+  are rebuilt every `KNOTS_EVERY` 0.25 s, at most `KNOT_BUILDS` 8 plumes a frame. A plume is no smoke source of the preparation
+  (`FireSmoke.PLUMES` holds it; its row is the plume): it takes no refresh turns; with the volume off it is not drawn.
   `plumeKnot` maps knots to texels as code (AMD scratch, below).
   Cost (`fx_pall_hero`, `PallPass.heroMarch`): a frame whose pall holds only these volumes (`Frame.heroesOnly`, all non-nuclear
   play) takes the volumes' own ray program, the same `hero.glsl` without the nuclear parts: inside the general ray (AMD 256
