@@ -32,7 +32,7 @@ public final class MatterRows {
     /** Rows a source takes while rows last: ten capsules (a plume's 20–40 tube pieces at two to four each). */
     static final int ROWS_PER_SOURCE = 2;
     /** Most clumps captured per source per frame (a debris-smoke source's puffs beyond it share the last bin). */
-    static final int MAX_CLUMPS = 512;
+    static final int MAX_CLUMPS = 1024;
 
     /** One source's clumps this frame: capsule data per clump (centre, half-axis, σ, extinction-weighted, colour sums). */
     static final class Capture implements SmokeGrid.Sink {
@@ -42,9 +42,12 @@ public final class MatterRows {
         int n;
         boolean heroPart;
         double share;
+        /** Each clump its own capsule ({@link SmokeGrid.Source#matterExact}): scattered clumps that no shared capsule may join. */
+        final boolean exact;
 
         Capture(SmokeGrid.Source source) {
             this.source = source;
+            this.exact = source.matterExact();
         }
 
         void begin() {
@@ -98,13 +101,13 @@ public final class MatterRows {
 
         /** Ribbons of the frame this source's strips go to ({@link #strip}); null — none (unit tests capturing clumps only). */
         FarView view;
-        SmokePuffs.Out out;
-        private final SmokePuffs.StripJoint joint = new SmokePuffs.StripJoint();
+        SmokeRibbons.Out out;
+        private final SmokeRibbons.StripJoint joint = new SmokeRibbons.StripJoint();
         private final FarSprites.End a = new FarSprites.End(), b = new FarSprites.End();
 
         /**
          * A smoke trail's piece (debris smoke, a spent booster) is a trail, drawn as every trail is: a ribbon
-         * ({@code SmokePuffs.strip}), never a capsule of the volume (one mechanism per phenomenon).
+         * ({@code SmokeRibbons.strip}), never a capsule of the volume (one mechanism per phenomenon).
          */
         @Override
         public void strip(double ax, double ay, double az, double sha, double sva, double sootA, double dustA, double bx, double by, double bz,
@@ -112,8 +115,8 @@ public final class MatterRows {
                           double alongA, double alongB, double ageA, double ageB) {
             if (view == null) return;
             double visA = source.visible(ay, 3 * Math.max(sha, sva)), visB = source.visible(by, 3 * Math.max(shb, svb));
-            SmokePuffs.strip(view, out, ax, ay, az, Math.sqrt(sha * sva), sootA * visA, dustA * visA, bx, by, bz, Math.sqrt(shb * svb),
-                    sootB * visB, dustB * visB, albedoR, albedoG, albedoB, 1, alongA, alongB, ageA, ageB, SmokePuffs.noiseSeed(source.seed()), joint, a, b);
+            SmokeRibbons.strip(view, out, ax, ay, az, Math.sqrt(sha * sva), sootA * visA, dustA * visA, bx, by, bz, Math.sqrt(shb * svb),
+                    sootB * visB, dustB * visB, albedoR, albedoG, albedoB, 1, alongA, alongB, ageA, ageB, SmokeRibbons.noiseSeed(source.seed()), joint, a, b);
         }
 
         /** Projected size from eye e: extent over distance (row priority). */
@@ -144,13 +147,13 @@ public final class MatterRows {
 
     private MatterRows() {}
 
-    /** The volume available: the puffs draw nothing, every source's clumps come here ({@link SmokePuffs#collect}). */
+    /** The volume available: the puffs draw nothing, every source's clumps come here ({@link SmokeRibbons#collect}). */
     public static boolean on() {
         return ua.zentix.incoming.client.fx.smoke.SmokeFrame.volumeOn;
     }
 
     /** The sink for source s this frame (the preparation replays its clumps into it); its strips go to the frame's ribbons. */
-    static SmokeGrid.Sink sink(SmokeGrid.Source s, long frame, FarView view, SmokePuffs.Out out) {
+    static SmokeGrid.Sink sink(SmokeGrid.Source s, long frame, FarView view, SmokeRibbons.Out out) {
         Capture c = sink(s, frame);
         c.view = view;
         c.out = out;
@@ -175,7 +178,8 @@ public final class MatterRows {
         FRAME.clear();
     }
 
-    private static final double[] BINS = new double[ROWS_PER_SOURCE * PER_ROW * 12];
+    private static final double[] BINS = new double[MAX_CLUMPS * 12];
+    private static final long[] PLACE = new long[MAX_CLUMPS];
     private static final Capture[] ORDER = new Capture[4096];
     private static final double[] PRIO = new double[4096];
 
@@ -209,14 +213,19 @@ public final class MatterRows {
         // full sources while the rest can still share rows one capsule each
         int i = 0;
         for (; i < k; i++) {
-            int left = k - i - 1, rowsLeft = max - written;
-            int need = ROWS_PER_SOURCE + (left + PER_ROW - 1) / PER_ROW;
-            if (need > rowsLeft) break;
+            int left = k - i - 1, rowsLeft = max - written, share = (left + PER_ROW - 1) / PER_ROW;
             Capture c = ORDER[i];
             // always its two rows' bins, however few clumps: a bin count following the clumps (min(10, n)) regrouped the whole
-            // source when n crossed it (a water strike's last jets landing: 10 bins to 8, a ray's transmittance 0.27 in a frame)
+            // source when n crossed it (a water strike's last jets landing: 10 bins to 8, a ray's transmittance 0.27 in a frame).
+            // An exact source's clumps are scattered (breach streaks over a city): each its own capsule while rows last, then
+            // as many emission-order bins as the rows left hold (never one capsule smeared over all of them)
             int bins = ROWS_PER_SOURCE * PER_ROW;
-            bin(c, bins, BINS);
+            if (c.exact) bins = Math.min(c.n, Math.max(rowsLeft - share, ROWS_PER_SOURCE) * PER_ROW);
+            int need = (bins + PER_ROW - 1) / PER_ROW + share;
+            if (need > rowsLeft) break;
+            if (c.exact && bins == c.n) {
+                exact(c, BINS);
+            } else bin(c, bins, BINS);
             for (int r = 0; r * PER_ROW < bins; r++) {
                 int nr = Math.min(PER_ROW, bins - r * PER_ROW);
                 writeRow(table, row + (from + written) * HeroShape.TEXELS * 4, BINS, r * PER_ROW, nr, eye, c);
@@ -240,6 +249,42 @@ public final class MatterRows {
         shared = merged;
         nanos = System.nanoTime() - t0;
         return written;
+    }
+
+    /**
+     * Source c's clumps each as its own capsule into {@code out} (a clump is a capsule already: its segment and σ), ordered
+     * along a Z-curve of their horizontal places so a row's five capsules lie together and its bounds stay small
+     * ({@code HeroTiles}, the ray's crossings).
+     */
+    static void exact(Capture c, double[] out) {
+        int n = c.n;
+        double minX = Double.MAX_VALUE, minZ = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, maxZ = -Double.MAX_VALUE;
+        for (int i = 0; i < n; i++) {
+            minX = Math.min(minX, c.c[i * 12]); maxX = Math.max(maxX, c.c[i * 12]);
+            minZ = Math.min(minZ, c.c[i * 12 + 2]); maxZ = Math.max(maxZ, c.c[i * 12 + 2]);
+        }
+        double span = Math.max(Math.max(maxX - minX, maxZ - minZ), 1e-6);
+        for (int i = 0; i < n; i++) {
+            long qx = (long) ((c.c[i * 12] - minX) / span * 65535), qz = (long) ((c.c[i * 12 + 2] - minZ) / span * 65535);
+            PLACE[i] = morton(qx) | morton(qz) << 1;
+            PLACE[i] = PLACE[i] << 16 | i;
+        }
+        Arrays.sort(PLACE, 0, n);
+        for (int j = 0; j < n; j++) {
+            int q = (int) (PLACE[j] & 0xFFFF) * 12, o = j * 12;
+            System.arraycopy(c.c, q, out, o, 12);
+            out[o + 6] = Math.max(out[o + 6], 0.25);
+        }
+    }
+
+    /** The bits of a 16-bit v spread to every second place (a Z-curve coordinate). */
+    private static long morton(long v) {
+        v &= 0xFFFF;
+        v = (v | v << 8) & 0x00FF00FFL;
+        v = (v | v << 4) & 0x0F0F0F0FL;
+        v = (v | v << 2) & 0x33333333L;
+        v = (v | v << 1) & 0x55555555L;
+        return v;
     }
 
     private static void bin(Capture c, int bins, double[] out) {

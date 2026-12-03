@@ -65,7 +65,7 @@ class FlashAftermathClockTest {
         Puffs smoke = probeHay(clock, new Vec3(0, 64, 0), distance -> 205, 11);
         assertEquals(1, smoke.size(), "hay still emits at the lead brake with the front arriving at 205");
 
-        double width = smoke.puffGrowth(SmokeGrid.seconds(0));
+        double width = width(smoke);
         for (int tick = 0; tick < 40; tick++) {
             clock.tick();
             SmokeGrid.tick();
@@ -73,7 +73,7 @@ class FlashAftermathClockTest {
         SmokeGrid.Sink sink = mock(SmokeGrid.Sink.class);
         smoke.emit(SmokeGrid.seconds(0), sink);
         assertEquals(1, smoke.size(), "the local smoke clock ran two more seconds during the stall");
-        assertEquals(width, smoke.puffGrowth(SmokeGrid.seconds(0)), 1e-9);
+        assertEquals(width, width(smoke), 1e-9);
 
         for (int anchor = 1; anchor <= 200 && clock.shown() < 205; anchor++) {
             clock.anchor(anchor);
@@ -216,5 +216,18 @@ class FlashAftermathClockTest {
             random.nextDouble();
             if (!random.nextBoolean()) return seed;
         }
+    }
+
+    /** The horizontal σ of the first puff the smoke emits now: it grows only with the smoke's own clock. */
+    private static double width(Puffs smoke) {
+        double[] w = {Double.NaN};
+        smoke.emit(SmokeGrid.seconds(0), new SmokeGrid.Sink() {
+            @Override
+            public void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double soot, double dust,
+                                double water, float dustR, float dustG, float dustB, double kelvin, double rise) {
+                if (Double.isNaN(w[0])) w[0] = sh;
+            }
+        });
+        return w[0];
     }
 }

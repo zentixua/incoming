@@ -22,7 +22,7 @@ class CloudModelTest {
      * by day, soot coverage around the fireball changes through cooling in 0.05 s by no more than a normal burning step.
      * All mass is retained. ⚠ At night, soot emerges over ~0.1 s as the fireball cools below ~1200 K; likewise by day
      * during explosive-fireball burning (Grad at 0.3–0.4 s, bomb at 2.3–2.4 s): {@link CloudModel#glowShare} multiplies soot
-     * mass in {@code SmokePuffs}, and the fireball's hundreds of optical depths are opaque even at a one-percent share.
+     * mass in {@code SmokeRibbons}, and the fireball's hundreds of optical depths are opaque even at a one-percent share.
      * That concerns smoke rendering, not this transition.
      */
     @Test
@@ -60,7 +60,7 @@ class CloudModelTest {
 
     /**
      * Cloud soot and dust coverage (1 − e^(−τ)) on a fixed plane spanning 6×6 burnout fireball radii around its center:
-     * the share visible as smoke matches {@code SmokePuffs} (the fire body is not smoke, {@link CloudModel#glowShare});
+     * the share visible as smoke matches {@code SmokeRibbons} (the fire body is not smoke, {@link CloudModel#glowShare});
      * ground-level wave dust has its own transition and is excluded.
      */
     static double[] sootImage(CloudModel model, double t, double sky) {

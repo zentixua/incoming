@@ -86,8 +86,8 @@ public final class Puffs implements SmokeGrid.Source {
     private double lastFed = Double.NaN;
     static final double QUIET = 1;
     private boolean gone;
-    /** Drawn as matter rows ({@link SmokeGrid.Source#matterRows}); the flash's smoke over a nuclear city keeps its puffs. */
-    private boolean rows = true;
+    /** Each puff its own capsule ({@link #exact}). */
+    private boolean exact;
 
     /**
      * The puffs are the nodes of one trail of smoke left by a moving thing, drawn as a strip through them in birth order
@@ -114,15 +114,15 @@ public final class Puffs implements SmokeGrid.Source {
         if (trail && counted == generation) trailPuffs = Math.max(0, trailPuffs + delta);
     }
 
-    /** Keeps this source's puffs while the volume is on (the nuclear flash's smoke, {@link SmokeGrid.Source#matterRows}). */
-    public Puffs puffsOnly() {
-        rows = false;
+    /** Each puff its own capsule (the nuclear flash's smoke over the city, {@link SmokeGrid.Source#matterExact}). */
+    public Puffs exact() {
+        exact = true;
         return this;
     }
 
     @Override
-    public boolean matterRows() {
-        return rows;
+    public boolean matterExact() {
+        return exact;
     }
 
     /**
@@ -460,14 +460,5 @@ public final class Puffs implements SmokeGrid.Source {
     @Override
     public long seed() {
         return seed;
-    }
-
-    /** Billow frame from youngest puff's growth (old billows already large, their frame barely changes). */
-    @Override
-    public double puffGrowth(double seconds) {
-        if (puffs.isEmpty()) return 2;
-        Puff p = puffs.getLast();
-        Thermal th = p.thermal;
-        return th.sigmaH(Math.max(0, clock.applyAsDouble(seconds) - p.born)) / Math.max(th.sigmaH(0), 1e-6);
     }
 }

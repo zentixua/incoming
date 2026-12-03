@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Eye in the Smoke (complaint 24.10, final pass 3.7.0, scene sam-burst: the wind carries the SAM trail through the camera). The frame - squares
- *  of the trail's ribbon and its eye-in-the-tube veil ({@link SmokePuffs#ribbon}, the same pieces as the trail's, {@link FarSprites.RibbonShape}) -
+ *  of the trail's ribbon and its eye-in-the-tube veil ({@link SmokeRibbons#ribbon}, the same pieces as the trail's, {@link FarSprites.RibbonShape}) -
  *  should repeat the substance itself: passing a beam from the eye through a Gaussian tube. One veil of the whole tube's thickness in the middle
  *  of the screen made the entire frame a smooth white pall, and above the tube, where the beam does not meet it, too.
  */
@@ -38,23 +38,22 @@ class EyeInSmokeTest {
      */
     @Test
     void tubeThroughTheEyeIsSeenRayByRay() throws IOException {
-        double[][] prof = PlumeContinuityTest.profiles();
         for (double pitch : new double[]{0, 40}) {
             double inside = 0, jump = 0, flat = Double.POSITIVE_INFINITY;
             String insideAt = "", jumpAt = "", flatAt = "";
             double[] last = null;
             for (double d = 4 * SIGMA; d >= -SIGMA - 1e-9; d -= 0.1 * SIGMA) {
                 Vector3f fwd = new Vector3f((float) Math.cos(Math.toRadians(pitch)), (float) Math.sin(Math.toRadians(pitch)), 0);
-                FarView view = SmokeFillTest.view(new Vec3(0, 100, 0), fwd);
-                SmokeFillTest.Screen screen = frame(view, d);
+                FarView view = RibbonFrame.view(new Vec3(0, 100, 0), fwd);
+                RibbonFrame.Screen screen = frame(view, d);
                 double[] got = new double[COLS * ROWS], real = new double[COLS * ROWS];
                 for (int i = 0; i < COLS; i++) {
                     for (int j = 0; j < ROWS; j++) {
                         for (int a = 0; a < SAMPLES; a++) {
                             for (int b = 0; b < SAMPLES; b++) {
-                                double u = -SmokeFillTest.W + (i * SAMPLES + a + 0.5) * 2 * SmokeFillTest.W / (COLS * SAMPLES);
-                                double v = -SmokeFillTest.H + (j * SAMPLES + b + 0.5) * 2 * SmokeFillTest.H / (ROWS * SAMPLES);
-                                got[i * ROWS + j] += screen.transmittance(u, v, prof) / (SAMPLES * SAMPLES);
+                                double u = -RibbonFrame.W + (i * SAMPLES + a + 0.5) * 2 * RibbonFrame.W / (COLS * SAMPLES);
+                                double v = -RibbonFrame.H + (j * SAMPLES + b + 0.5) * 2 * RibbonFrame.H / (ROWS * SAMPLES);
+                                got[i * ROWS + j] += screen.transmittance(u, v) / (SAMPLES * SAMPLES);
                                 real[i * ROWS + j] += truth(view, d, u, v) / (SAMPLES * SAMPLES);
                             }
                         }
@@ -100,16 +99,16 @@ class EyeInSmokeTest {
     }
 
     /** Frame: a tube with an axis along z in d m in front of the eye, horizontally across it, with the same section of the tube as the track. */
-    private static SmokeFillTest.Screen frame(FarView view, double d) {
-        SmokeFillTest.Screen screen = new SmokeFillTest.Screen(view);
-        SmokePuffs.resetBudget();
+    private static RibbonFrame.Screen frame(FarView view, double d) {
+        RibbonFrame.Screen screen = new RibbonFrame.Screen(view);
+        SmokeRibbons.resetBudget();
         float[] joint = {Float.NaN, 0, 0};
         for (double z = -LEN; z < LEN; z += STEP) {
             FarSprites.End a = end(view, d, 0, z), b = end(view, d, 0, z + STEP);
-            if (!SmokePuffs.ribbon(view, screen, a, b, 91, joint)) joint[0] = Float.NaN;
+            if (!SmokeRibbons.ribbon(view, screen, a, b, 91, joint)) joint[0] = Float.NaN;
         }
-        SmokePuffs.flush();
-        SmokePuffs.resetBudget();
+        SmokeRibbons.flush();
+        SmokeRibbons.resetBudget();
         return screen;
     }
 

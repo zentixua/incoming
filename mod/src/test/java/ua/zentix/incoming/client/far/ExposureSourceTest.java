@@ -48,10 +48,4 @@ class ExposureSourceTest {
      *  and not {@link FarView#ambient}: with it, white smoke at night came out darker than the moonlit stone nearby (night trail of ZRK
      *  billows, 22.10).
      */
-    @Test
-    void puffsTakeTheWorldsSkyLight() throws IOException {
-        String text = Files.readString(CLIENT.resolve("far/SmokePuffs.java"));
-        assertEquals(false, text.contains("view.ambient()"), "SmokePuffs: sky light billows - FarView.sky, not ambient");
-        assertEquals(true, text.contains("view.skyLight()"), "SmokePuffs: sky light billows – FarView.sky");
-    }
 }

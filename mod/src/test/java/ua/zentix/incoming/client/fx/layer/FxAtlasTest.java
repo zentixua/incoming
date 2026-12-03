@@ -203,7 +203,7 @@ class FxAtlasTest {
         }
     }
 
-    /** The reflection does not flip the top; 256² cells do not intersect smoke maps and each other. */
+    /** The reflection does not flip the top; 256² cells do not intersect the sprites above them and each other. */
     @Test
     void fireballSlotsKeepTheTopAndTheirOwnSpace() {
         for (int i = 0; i < FxAtlas.FIREBALL_FRAMES; i++) {
@@ -216,7 +216,7 @@ class FxAtlasTest {
             assertEquals(FxAtlas.FIREBALL_U, a.u1() - a.u0(), 1e-6);
             assertEquals(FxAtlas.FIREBALL_V, a.v1() - a.v0(), 1e-6);
             assertTrue(a.v0() >= FxAtlas.FIREBALL_TOP && a.v1() <= 1);
-            assertTrue(FxAtlas.spray6(15, false).v1() + 2 * FxAtlas.PUFF6_STEP <= a.v0() + 1e-6);
+            assertTrue(FxAtlas.ring().v1() <= a.v0() + 1e-6, "below the ring");
             // frame movement vectors - under the frames, in their cells
             float fu = i % FxAtlas.FIREBALL_FLOW_COLUMNS * FxAtlas.FIREBALL_FLOW_U,
                     fv = FxAtlas.FIREBALL_FLOW_TOP + i / FxAtlas.FIREBALL_FLOW_COLUMNS * FxAtlas.FIREBALL_FLOW_V;
@@ -227,6 +227,18 @@ class FxAtlasTest {
                 assertTrue(a.u0() >= c.u1() || a.u1() <= c.u0() || a.v0() >= c.v1() || a.v1() <= c.v0());
             }
         }
+    }
+
+    /** Flame frames and their motion vectors lie below the fireball's vectors and inside the sheet, without overlapping. */
+    @Test
+    void flameSlotsFitBelowTheFireball() {
+        float fireEnd = FxAtlas.FIREBALL_FLOW_TOP + (FxAtlas.FIREBALL_FRAMES + FxAtlas.FIREBALL_FLOW_COLUMNS - 1) / FxAtlas.FIREBALL_FLOW_COLUMNS
+                * FxAtlas.FIREBALL_FLOW_V;
+        assertTrue(FxAtlas.FLAME_TOP >= fireEnd - 1e-6, "flame frames below the fireball's vectors");
+        var last = FxAtlas.flame(FxAtlas.FLAME_FRAMES - 1);
+        assertTrue(FxAtlas.FLAME_FLOW_TOP >= last.v1() - 1e-6, "flame vectors below the flame frames");
+        float flowEnd = FxAtlas.FLAME_FLOW_TOP + (FxAtlas.FLAME_FRAMES + FxAtlas.FLAME_FLOW_COLUMNS - 1) / FxAtlas.FLAME_FLOW_COLUMNS * FxAtlas.FLAME_FLOW_V;
+        assertTrue(flowEnd <= 1 + 1e-6, "inside the sheet: " + flowEnd);
     }
 
     /** At the border of the frames, the weight of the mixture reaches the next one, without resetting the brightness or opacity. */
@@ -241,346 +253,6 @@ class FxAtlasTest {
         assertEquals(0, FxAtlas.fireballMix(FxAtlas.FIREBALL_FRAMES - 1));
         assertEquals(0, FxAtlas.fireballMix(FxAtlas.FIREBALL_FRAMES + 3));
         assertEquals(0, FxAtlas.fireballMix(-1));
-    }
-
-    /** billows: 16 frames of three maps 128, edge growth is from 1 and growing, the limit of motion vectors is what the shader expects. */
-    @Test
-    void puffFramesMatchTheBake() throws IOException {
-        JsonObject o = json("puff6.json");
-        int tile = o.get("tile").getAsInt();
-        assertEquals(FxAtlas.PUFF6_FRAMES, o.get("frames").getAsInt());
-        assertEquals("abv", o.get("maps").getAsString());
-        assertEquals(FxAtlas.PUFF6_FLOW, o.get("flow").getAsFloat(), 1e-6);
-        assertEquals((float) tile / 1024, FxAtlas.PUFF6_U, 1e-6, "frame location on the sheet - baking frame size");
-        assertEquals((float) tile / FxAtlas.HEIGHT, FxAtlas.PUFF6_V, 1e-6);
-        for (int i = 0; i < FxAtlas.PUFF6_FRAMES; i++) {
-            for (char m : "abv".toCharArray()) image(String.format(Locale.ROOT, "puff6%c_%02d.png", m, i), tile);
-        }
-        float[] growth;
-        try (Reader r = open("puff6.json")) {
-            growth = FxAtlas.parseGrowth(r);
-        }
-        assertEquals(1, growth[0], 1e-6);
-        for (int i = 1; i < growth.length; i++) assertTrue(growth[i] >= growth[i - 1], "billows is growing: frame " + i);
-        try (Reader r = open("puff6.json")) {
-            float[] light = FxAtlas.parseLight(r);
-            assertTrue(light[1] > 0 && light[2] > 0, "dense light in front and medium - yes");
-        }
-    }
-
-    /**
-     * The cloud takes only swirling frames ({@link FxAtlas#turbulentLast}): in the baked billows, by the end of the simulation the fine
-     *  structure goes away (the final billows dissipates), and the clouds at 150–300 m were smooth blurry balls (look gate RV2).
-     * The last frame - with a fine structure not less than 2/3 largest; Even shots of the end are not taken.
-     */
-    @Test
-    void cloudsKeepTheirClumps() throws IOException {
-        for (String name : new String[]{"puff6.json", "spray6.json"}) {
-            float[] detail;
-            try (Reader r = open(name)) {
-                detail = FxAtlas.parseDetail(r);
-            }
-            assertNotNull(detail, name + ": fine frame structure exists (tools/bake_fx/pack.py --detail)");
-            int last = FxAtlas.turbulentLast(detail);
-            float top = 0;
-            for (float v : detail) top = Math.max(top, v);
-            for (int i = 0; i <= last; i++) assertTrue(detail[i] >= FxAtlas.TURBULENT * top || i < 2, name + ": frame " + i + " swirls");
-            assertTrue(last < FxAtlas.PUFF6_FRAMES - 1 || detail[FxAtlas.PUFF6_FRAMES - 1] >= FxAtlas.TURBULENT * top, name);
-        }
-        float[] smoke;
-        try (Reader r = open("puff6.json")) {
-            smoke = FxAtlas.parseDetail(r);
-        }
-        // billows of smoke - cap of the cloud of explosion EmberGen (tools/bake_fx, puff-vdb): her footage swirls to the end, and the cloud takes everything
-        assertEquals(FxAtlas.PUFF6_FRAMES - 1, FxAtlas.turbulentLast(smoke), "at the cap the clouds are swirling all the frames");
-        assertEquals(FxAtlas.PUFF6_FRAMES - 1, FxAtlas.turbulentLast(null), "no data - all frames");
-    }
-
-    /**
-     * billows of smoke - billows, not “cotton wool”: in the opaque core of each frame (opacity greater than 0,6) the light from above (map A,
-     * green) departs from its smoothing over 9×9 pixels on average by 12 % or more. The former billows of his Mantaflow —
-     *  fluffy ball with smooth maps (0,01–0,08 in the frames that the clouds took): the clouds in the game were smooth dark balls
-     *  without the light tops of the billows; cloud cap EmberGen from above - 0,13–0,19.
-     */
-    @Test
-    void puffFramesHaveBillowsInTheirLight() throws IOException {
-        for (int f = 0; f < FxAtlas.PUFF6_FRAMES; f++) {
-            String name = String.format(Locale.ROOT, "puff6a_%02d.png", f);
-            try (InputStream in = FxAtlasTest.class.getResourceAsStream(DIR + name)) {
-                assertNotNull(in, name);
-                BufferedImage img = ImageIO.read(in);
-                int n = img.getWidth();
-                double[] top = new double[n * n];
-                boolean[] core = new boolean[n * n];
-                for (int y = 0; y < n; y++) {
-                    for (int x = 0; x < n; x++) {
-                        int argb = img.getRGB(x, y);
-                        top[y * n + x] = Math.pow((argb >> 8 & 255) / 255.0, 2.2);
-                        core[y * n + x] = (argb >>> 24) > 0.6 * 255;
-                    }
-                }
-                double dev = 0, sum = 0;
-                int count = 0;
-                for (int y = 0; y < n; y++) {
-                    for (int x = 0; x < n; x++) {
-                        if (!core[y * n + x]) continue;
-                        double blur = 0;
-                        for (int dy = -4; dy <= 4; dy++) {
-                            for (int dx = -4; dx <= 4; dx++) blur += top[Math.clamp(y + dy, 0, n - 1) * n + Math.clamp(x + dx, 0, n - 1)];
-                        }
-                        dev += Math.abs(top[y * n + x] - blur / 81);
-                        sum += top[y * n + x];
-                        count++;
-                    }
-                }
-                assertTrue(count > 0.1 * n * n, name + ": billows has an opaque core");
-                double fine = dev / sum;
-                assertTrue(fine >= 0.12, name + ": billows in the light from above " + fine);
-            }
-        }
-    }
-
-    /**
-     * Frames of billows clouds (smoke and splashes) do not have a straight edge of the alpha: billows are placed in any rotation - standing, reflected and
-     *  lying on the ground (dust near the ground), and the straight edge of any frame stands up as a wall somewhere (review #443: cutting the cap of a cloud
-     *  with a plane when baking gave a straight bottom at frames, and dust deposited on 55 s a sheer wall). The measure is according to a real
-     *  two-dimensional alpha ({@link #straightEdge}): a silhouette along the rays from the middle, and the longest piece of it that lies on the straight line
-     *  (within the {@link #STRAIGHT_TOL} diameter) is no more than {@link #STRAIGHT} diameter. At the swirling edge - 0,11–0,29
-     *  (former billows, splashes, cap on top), at the bottom of the previous frames cut off by a plane - up to 0,46, at the frame with the cropped side
-     *  - from 0,66.
-     * The average over the rings (as with opacity profiles) loses its directional boundary. fireball is not included here: the bottom of the
-     *  frame is cut off near the ground on purpose ({@code pack.py}: DOWN), the ball stands on it and does not lie down.
-     */
-    @Test
-    void cloudFramesHaveNoStraightEdge() throws IOException {
-        for (String prefix : new String[]{"puff6a", "spray6a", "eject6a", "crush6a", "air6a"}) {
-            for (int f = 0; f < FxAtlas.PUFF6_FRAMES; f++) {
-                String name = String.format(Locale.ROOT, "%s_%02d.png", prefix, f);
-                double edge = straightEdge(alpha(name));
-                assertTrue(edge <= STRAIGHT, name + ": straight piece of silhouette on " + edge + " diameter");
-            }
-        }
-        // a frame with a cropped side (a third on the right is empty) and with a cut corner, the test catches
-        double[][] side = alpha("puff6a_05.png"), corner = alpha("puff6a_09.png");
-        int n = side.length;
-        for (double[] row : side) Arrays.fill(row, n - n * 35 / 100, n, 0);
-        for (int y = 0; y < n; y++) {
-            for (int x = 0; x < n; x++) if (x + y > 5 * n / 4) corner[y][x] = 0;
-        }
-        assertTrue(straightEdge(side) > STRAIGHT, "cut side: " + straightEdge(side));
-        assertTrue(straightEdge(corner) > STRAIGHT, "cut corner: " + straightEdge(corner));
-    }
-
-    /**
-     * The smoke billows frame is round: billows is a Gaussian model with square axes (σh across, σv up), and the shape of the cloud is determined by the square,
-     * , and not the picture. The cap of the explosion cloud from above is elongated (the alpha inertia axis 1,4–1,7: 1), and the frame, reflected and lying on the
-     *  ground, laid the Gauss in an oblique stripe with long straight sides - a large billow of dust had a coating around the eye wall
-     *  (review #443). The ratio of the alpha inertia axes of each frame is no more than {@link #PUFF_AXES} (the previous billows were 1,0–1,2,
-     * , the cap on top, compressed during baking along the major axis, was 1,05–1,15).
-     */
-    @Test
-    void puffFramesAreRound() throws IOException {
-        for (int k = 0; k < 4 * FxAtlas.PUFF6_FRAMES; k++) {
-            String name = String.format(Locale.ROOT, "%s6a_%02d.png", CLUB_SETS[k / FxAtlas.PUFF6_FRAMES], k % FxAtlas.PUFF6_FRAMES);
-            double[][] a = alpha(name);
-            double w = 0, cx = 0, cy = 0;
-            for (int y = 0; y < a.length; y++) {
-                for (int x = 0; x < a.length; x++) {
-                    w += a[y][x];
-                    cx += x * a[y][x];
-                    cy += y * a[y][x];
-                }
-            }
-            cx /= w;
-            cy /= w;
-            double xx = 0, yy = 0, xy = 0;
-            for (int y = 0; y < a.length; y++) {
-                for (int x = 0; x < a.length; x++) {
-                    xx += (x - cx) * (x - cx) * a[y][x] / w;
-                    yy += (y - cy) * (y - cy) * a[y][x] / w;
-                    xy += (x - cx) * (y - cy) * a[y][x] / w;
-                }
-            }
-            double mid = (xx + yy) / 2, diff = Math.sqrt((xx - yy) * (xx - yy) / 4 + xy * xy);
-            double axes = Math.sqrt((mid + diff) / (mid - diff));
-            assertTrue(axes <= PUFF_AXES, name + ": alpha axis " + axes);
-        }
-    }
-
-    /** Sets of billows that are placed by Gaussian models: smoke and billows of other ready-made simulations (emission, crushing, air). */
-    static final String[] CLUB_SETS = {"puff", "eject", "crush", "air"};
-
-    /**
-     * An atlas frame of any billow kind matches pixel for pixel: frame extent (including mirrored) in u and v is exactly
-     * the baked image size ({@code <name>6.json} "tile") in atlas pixels {@link FxAtlas#WIDTH}×{@link FxAtlas#HEIGHT},
-     * starting at an integer pixel. This scale determines the billow mip level by pixels per texel (FxQuads, FPS thread,
-     * #455): a frame at another scale would choose the wrong level.
-     */
-    @Test
-    void clubFramesMapOneTexelToOneSheetPixel() throws IOException {
-        for (ua.zentix.incoming.client.fx.smoke.SmokeGrid.Look look : ua.zentix.incoming.client.fx.smoke.SmokeGrid.Look.values()) {
-            String name = switch (look) {
-                case SMOKE -> "puff6.json";
-                case EJECTA -> "eject6.json";
-                case CRUSH -> "crush6.json";
-                case AIRBURST -> "air6.json";
-            };
-            int tile = json(name).get("tile").getAsInt();
-            for (int i = 0; i < FxAtlas.PUFF6_FRAMES; i++) {
-                for (boolean mirror : new boolean[]{false, true}) {
-                    FxAtlas.Sprite f = FxAtlas.club(look, i, mirror);
-                    String what = look + " " + i + (mirror ? " reflected" : "");
-                    assertEquals(tile, Math.abs(f.u1() - f.u0()) * FxAtlas.WIDTH, 1e-3, what + ": by u");
-                    assertEquals(tile, Math.abs(f.v1() - f.v0()) * FxAtlas.HEIGHT, 1e-3, what + ": by v");
-                    double x = Math.min(f.u0(), f.u1()) * FxAtlas.WIDTH, y = Math.min(f.v0(), f.v1()) * FxAtlas.HEIGHT;
-                    assertEquals(Math.rint(x), x, 1e-3, what + ": start at u - not on the pixel");
-                    assertEquals(Math.rint(y), y, 1e-3, what + ": start at v - not on the pixel");
-                    assertEquals(mirror, f.u1() < f.u0(), what + ": reflection - reverse u");
-                }
-            }
-        }
-    }
-
-    /**
-     * billows of other ready-made simulations ({@code bake.py clubs-vdb}): the same 16 frames of three maps 128, that of smoke, in the amount of smoke
-     *  (one normalization of maps for all billows of the layer); growth from 1 does not decrease; the share of life - from 0 to 1 does not decrease (phenomenon frame -
-     * {@link FxAtlas#lifeFrame}); there is a fine structure; places on the sheet - one shader frame step from the beginning of the smoke frames and not
-     *  overlap with neighbors.
-     */
-    @Test
-    void clubSetsMatchTheBake() throws IOException {
-        JsonObject smoke = json("puff6.json");
-        for (FxAtlas.Clubs c : new FxAtlas.Clubs[]{FxAtlas.EJECT, FxAtlas.CRUSH, FxAtlas.AIR}) {
-            JsonObject o = json(c.prefix + "6.json");
-            int tile = o.get("tile").getAsInt();
-            assertEquals(FxAtlas.PUFF6_FRAMES, o.get("frames").getAsInt(), c.prefix);
-            assertEquals("abv", o.get("maps").getAsString());
-            assertEquals(FxAtlas.PUFF6_FLOW, o.get("flow").getAsFloat(), 1e-6, c.prefix + ": the limit of motion vectors is what the shader expects");
-            assertEquals(smoke.get("diffuse").getAsFloat(), o.get("diffuse").getAsFloat(), 1e-6, c.prefix + ": maps - to the extent of smoke");
-            for (int i = 0; i < FxAtlas.PUFF6_FRAMES; i++) {
-                for (char m : "abv".toCharArray()) image(String.format(Locale.ROOT, "%s6%c_%02d.png", c.prefix, m, i), tile);
-            }
-            float[] growth, life, detail;
-            try (Reader r = open(c.prefix + "6.json")) {
-                growth = FxAtlas.parseGrowth(r);
-            }
-            try (Reader r = open(c.prefix + "6.json")) {
-                life = FxAtlas.parseLife(r);
-            }
-            try (Reader r = open(c.prefix + "6.json")) {
-                detail = FxAtlas.parseDetail(r);
-            }
-            assertEquals(1, growth[0], 1e-6);
-            assertEquals(0, life[0], 1e-6);
-            assertEquals(1, life[FxAtlas.PUFF6_FRAMES - 1], 1e-6);
-            for (int i = 1; i < FxAtlas.PUFF6_FRAMES; i++) {
-                assertTrue(growth[i] >= growth[i - 1], c.prefix + ": height, frame " + i);
-                assertTrue(life[i] > life[i - 1], c.prefix + ": life share, frame " + i);
-            }
-            assertNotNull(detail, c.prefix);
-            // frame location: in shader frame step (FxSix: start of smoke frames + integer number of frames) and after previous sets
-            float rows = (c.frames[0].v0() - FxAtlas.PUFF6_TOP) / FxAtlas.PUFF6_V;
-            assertEquals(Math.round(rows), rows, 1e-3, c.prefix + ": frame - in shader frame step");
-            assertTrue(c.row >= 96 && c.row + 12 <= FxAtlas.HEIGHT / 64, c.prefix + ": below the previous places, inside the sheet");
-        }
-        assertEquals(12, FxAtlas.CRUSH.row - FxAtlas.EJECT.row);
-        assertEquals(12, FxAtlas.AIR.row - FxAtlas.CRUSH.row);
-        // frame of the phenomenon according to the share of life - from the first frame to the last, without return
-        double prev = -1;
-        for (double f = 0; f <= 1.0001; f += 0.05) {
-            double k = FxAtlas.lifeFrame(ua.zentix.incoming.client.fx.smoke.SmokeGrid.Look.EJECTA, f);
-            assertTrue(k >= prev, "the frame does not go backwards according to the share of life");
-            prev = k;
-        }
-    }
-
-    /** The ratio of the alpha axes of inertia of the billows frame is no more than ({@link #puffFramesAreRound}). */
-    static final double PUFF_AXES = 1.25;
-
-    /** The longest straight piece of the silhouette is no more than this fraction of the diameter ({@link #straightEdge}). */
-    static final double STRAIGHT = 0.32;
-    /** Straight - within this fraction of the diameter from the chord. */
-    static final double STRAIGHT_TOL = 0.012;
-    /** The silhouette is texels with no less opacity (thick smoke can also be seen as pale). */
-    static final double SILHOUETTE = 0.2;
-
-    private static double[][] alpha(String name) throws IOException {
-        try (InputStream in = FxAtlasTest.class.getResourceAsStream(DIR + name)) {
-            assertNotNull(in, name);
-            BufferedImage img = ImageIO.read(in);
-            double[][] a = new double[img.getHeight()][img.getWidth()];
-            for (int y = 0; y < img.getHeight(); y++) {
-                for (int x = 0; x < img.getWidth(); x++) a[y][x] = (img.getRGB(x, y) >>> 24) / 255.0;
-            }
-            return a;
-        }
-    }
-
-    /**
-     * Longest straight section of the alpha silhouette as a fraction of its diameter: 360 rays from the
-     * middle (alpha centroid), each takes the farthest texel no more transparent than {@link #SILHOUETTE}
-     * (half-texel step). A section is consecutive ray points all within {@link #STRAIGHT_TOL} diameters of the
-     * chord between its ends; diameter is twice the mean silhouette radius.
-     */
-    static double straightEdge(double[][] a) {
-        int n = a.length, rays = 360;
-        double w = 0, cx = 0, cy = 0;
-        for (int y = 0; y < n; y++) {
-            for (int x = 0; x < n; x++) {
-                w += a[y][x];
-                cx += x * a[y][x];
-                cy += y * a[y][x];
-            }
-        }
-        cx /= w;
-        cy /= w;
-        double[] px = new double[rays], py = new double[rays];
-        double mean = 0;
-        for (int i = 0; i < rays; i++) {
-            double t = 2 * Math.PI * i / rays, dx = Math.cos(t), dy = Math.sin(t), r = 0;
-            for (double s = 0; s < n; s += 0.5) {
-                double x = cx + s * dx, y = cy + s * dy;
-                if (x < 0 || y < 0 || x > n - 1 || y > n - 1) break;
-                if (a[(int) Math.round(y)][(int) Math.round(x)] >= SILHOUETTE) r = s;
-            }
-            px[i] = cx + r * dx;
-            py[i] = cy + r * dy;
-            mean += r / rays;
-        }
-        double diameter = 2 * mean, best = 0;
-        for (int i = 0; i < rays; i++) {
-            for (int len = 3; len < rays / 2; len++) {
-                int j = (i + len) % rays;
-                double ax = px[i], ay = py[i], bx = px[j] - ax, by = py[j] - ay, chord = Math.hypot(bx, by);
-                if (chord < 1e-6) continue;
-                boolean straight = true;
-                for (int k = 1; k < len && straight; k++) {
-                    int m = (i + k) % rays;
-                    straight = Math.abs((px[m] - ax) * by - (py[m] - ay) * bx) / chord <= STRAIGHT_TOL * diameter;
-                }
-                if (!straight) break;
-                best = Math.max(best, chord / diameter);
-            }
-        }
-        return best;
-    }
-
-    /** billows of splashes: the same 16 frames of three maps as for smoke, in the amount of smoke (one normalization of maps for all billows of the layer). */
-    @Test
-    void sprayFramesMatchTheBake() throws IOException {
-        JsonObject o = json("spray6.json"), smoke = json("puff6.json");
-        int tile = o.get("tile").getAsInt();
-        assertEquals(FxAtlas.PUFF6_FRAMES, o.get("frames").getAsInt());
-        assertEquals("abv", o.get("maps").getAsString());
-        assertEquals(smoke.get("diffuse").getAsFloat(), o.get("diffuse").getAsFloat(), 1e-6, "splash maps - to the extent of smoke");
-        for (int i = 0; i < FxAtlas.PUFF6_FRAMES; i++) {
-            for (char m : "abv".toCharArray()) image(String.format(Locale.ROOT, "spray6%c_%02d.png", m, i), tile);
-        }
-        try (Reader r = open("spray6.json")) {
-            float[] growth = FxAtlas.parseGrowth(r);
-            assertEquals(1, growth[0], 1e-6);
-            for (int i = 1; i < growth.length; i++) assertTrue(growth[i] >= growth[i - 1], "billows is growing: frame " + i);
-        }
     }
 
     /** Everything baked and drawn with the code for the effects layer in jar is no heavier than {@link #JAR_BUDGET}. */

@@ -166,13 +166,30 @@ public final class FxBloom {
         return FIRST + (int) Math.max(0, Math.round(Math.log(height / (double) REFERENCE) / Math.log(2)));
     }
 
-    /** Quality from the player's settings ({@code bloom}); without settings (checks) — {@code FAST}. */
-    static IncomingConfig.Client.Bloom quality() {
+    /** The glow's detail: none, cheaper (the pyramid's first level), finer (an octave finer, {@link #glowLevel}). */
+    public enum Glow {
+        OFF, FAST, FULL
+    }
+
+    /**
+     * Detail from the player's effects quality ({@code effects_quality}: OFF — none, LOW and MEDIUM — {@code FAST}, HIGH —
+     * {@code FULL}); without settings (checks) — {@code FAST}.
+     */
+    static Glow quality() {
         try {
-            return IncomingConfig.CLIENT.bloom.get();
+            return glow(IncomingConfig.CLIENT.effectsQuality.get());
         } catch (IllegalStateException | NullPointerException e) {
-            return IncomingConfig.Client.Bloom.FAST;
+            return Glow.FAST;
         }
+    }
+
+    /** The glow's detail at effects quality q. */
+    static Glow glow(IncomingConfig.Client.EffectsQuality q) {
+        return switch (q) {
+            case OFF -> Glow.OFF;
+            case LOW, MEDIUM -> Glow.FAST;
+            case HIGH -> Glow.FULL;
+        };
     }
 
     /**
@@ -181,8 +198,8 @@ public final class FxBloom {
      * 1600 — a quarter), {@code FAST} — the first level itself (four times fewer fragments; small things — as spots of
      * the same size in its pixels, {@link #spots}).
      */
-    static int glowLevel(int height, IncomingConfig.Client.Bloom quality) {
-        return first(height) - (quality == IncomingConfig.Client.Bloom.FULL ? 1 : 0);
+    static int glowLevel(int height, Glow quality) {
+        return first(height) - (quality == Glow.FULL ? 1 : 0);
     }
 
     /**
@@ -190,8 +207,8 @@ public final class FxBloom {
      * — no glow.
      */
     static double texel(double pixel, int height) {
-        IncomingConfig.Client.Bloom q = quality();
-        if (q == IncomingConfig.Client.Bloom.OFF || !ready()) return 0;
+        Glow q = quality();
+        if (q == Glow.OFF || !ready()) return 0;
         return pixel * (1 << glowLevel(height, q));
     }
 
@@ -492,8 +509,8 @@ public final class FxBloom {
      * not load, or the targets cannot be set up — nothing is done.
      */
     static void draw(FxQuads quads, ShaderInstance fx, Matrix4f viewProjection) {
-        IncomingConfig.Client.Bloom q = quality();
-        if (q == IncomingConfig.Client.Bloom.OFF || !quads.glows() || !ready()) return;
+        Glow q = quality();
+        if (q == Glow.OFF || !quads.glows() || !ready()) return;
         int frame = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         GL11.glGetIntegerv(GL11.GL_VIEWPORT, VIEWPORT);
         int w = VIEWPORT[0] + VIEWPORT[2], h = VIEWPORT[1] + VIEWPORT[3];

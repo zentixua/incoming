@@ -29,10 +29,10 @@ import java.util.List;
  * Unlike integer-tick particle delays, the source checks fractional-tick arrival: the ring does not appear all at once.
  */
 final class FrontDust implements SmokeGrid.Source {
-    /** Front dust stays puffs ({@link SmokeGrid.Source#matterRows}). */
+    /** Front dust patches lie in a ring: each its own capsule ({@link SmokeGrid.Source#matterExact}). */
     @Override
-    public boolean matterRows() {
-        return false;
+    public boolean matterExact() {
+        return true;
     }
 
     /**
@@ -51,8 +51,8 @@ final class FrontDust implements SmokeGrid.Source {
     /**
      * presentation: patch grid discretizes the ring, rather than counting soil particles. Same step along and across the ring,
      * {@link #STEP} m, wider for a large charge — at most {@link #PATCHES} patches (for a salvo — {@link #share}); a
-     * grown patch billow has σ = {@link #SPREAD} steps: neighbours overlap, no beads in the layer. Cost: {@code SmokePuffs}
-     * merges a source's billows every frame (pairwise below {@code SmokePuffs.INDEX_FROM} billows); the previous 24 × 64 grid (864 billows for Shahed, cross-ring step
+     * grown patch billow has σ = {@link #SPREAD} steps: neighbours overlap, no beads in the layer. Cost: {@code SmokeRibbons}
+     * merges a source's billows every frame (pairwise below {@code SmokeRibbons.INDEX_FROM} billows); the previous 24 × 64 grid (864 billows for Shahed, cross-ring step
      * 2.2 m versus 5.6 along) cost ~1 ms of frame time per blast, multiplied for a salvo.
      */
     static final double STEP = 5.6, SPREAD = 0.6;
@@ -68,7 +68,7 @@ final class FrontDust implements SmokeGrid.Source {
     private static final List<FrontDust> LIVE = new ArrayList<>();
     /** Maximum thinning levels: each halves the count along arcs or across rings. */
     static final int LEVELS = 24;
-    /** {@code SmokePuffs} does not draw a billow below this opacity (centre opacity 0.004): its patch is no longer needed. */
+    /** {@code SmokeRibbons} does not draw a billow below this opacity (centre opacity 0.004): its patch is no longer needed. */
     static final double FAINTEST = 0.004;
     /**
      * presentation: mixed-layer height, vertical optical depth of lifted matter (stock per source area), and maximum optical depth

@@ -631,7 +631,7 @@ public final class CloudModel {
 
     /**
      * Thick cloud smoke light on screen at noon, white wall is 1: soot reflects R∞ ~0.03, dust ~0.3 (two streams,
-     * {@code SmokePuffs.thick}); ⚠ est.: geometric mean 0.1. Cooling-ball glow is seen against it.
+     * {@code SmokeRibbons.thick}); ⚠ est.: geometric mean 0.1. Cooling-ball glow is seen against it.
      */
     public static final double SMOKE_SEEN = 0.1;
 
@@ -1117,7 +1117,7 @@ public final class CloudModel {
             // Cooling-ball soot remains in the ball (its center and size); cloud thermal accepts it over cooling:
             // one substance in two approximations (CloudModel.cooling while ball glows, thermal afterward). Instant swap at
             // burn end created a dark dome in one tick (review #426: missile edge +32%, bomb center 17 m higher).
-            // Middle layer first: clump number keeps its SmokePuffs child seeds; merging retains the same ball clump.
+            // Middle layer first: clump number keeps its SmokeRibbons child seeds; merging retains the same ball clump.
             double hand = handoff(t), ball = ballRadius(t) / Math.sqrt(5), by = ballHeight(t);
             // the stem takes its soot as the ball cools into the cloud (the same handoff: no step at burn end)
             // above the skirt (WES TR EL-85-12: black above, brown dust below), as that part grows to the trail's width (a stem

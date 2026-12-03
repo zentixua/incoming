@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Breach dust near the camera — a client cloud source (drawn by baked effects-layer billows, {@code far/SmokePuffs}): where
+ * Breach dust near the camera — a client cloud source (drawn by baked effects-layer billows, {@code far/SmokeRibbons}): where
  * the wave demolished blocks ({@code S2C.NukeDebris}), wind behind the front carries the pulverized material ({@link BlastGust}).
  * Dust leaves the breach while the positive-phase wind blows, more with stronger wind (fraction removed by a time is
  * the fraction of air displacement, {@link BlastWall#carriedShare}), forming a downwind streak: earliest dust travels farthest, by the air displacement since
@@ -24,10 +24,10 @@ import java.util.List;
  * the dust of the model over level ground; debris dust is the smaller part of the layer: wind lofts kilograms of soil).
  */
 final class BlastDust implements SmokeGrid.Source {
-    /** Breach streaks stay puffs (scattered clumps over the city: {@link SmokeGrid.Source#matterRows}). */
+    /** Breach streaks are scattered over the city: each its own capsule ({@link SmokeGrid.Source#matterExact}). */
     @Override
-    public boolean matterRows() {
-        return false;
+    public boolean matterExact() {
+        return true;
     }
 
     /**
@@ -218,13 +218,4 @@ final class BlastDust implements SmokeGrid.Source {
         return a.d.seed() ^ 0xD057L;
     }
 
-    /** Billow frame follows the youngest streak's growth (older streaks already have large billows). */
-    @Override
-    public double puffGrowth(double seconds) {
-        if (streaks.isEmpty()) return 2;
-        Streak s = streaks.getLast();
-        double t = a.airTicks(0) + (seconds - SmokeGrid.seconds(0)) * 20;
-        parcel(s.gust, s.gust.arrival, t, parcel);
-        return Math.max(1, (s.r0 + parcel[3]) / s.r0);
-    }
 }

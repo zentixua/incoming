@@ -89,7 +89,7 @@ public final class NukePall {
 
     /** Quality from player settings. */
     public static PallPass.Quality quality() {
-        return switch (IncomingConfig.CLIENT.nukeDustQuality.get()) {
+        return switch (IncomingConfig.CLIENT.effectsQuality.get()) {
             case OFF -> PallPass.Quality.OFF;
             case LOW -> PallPass.Quality.LOW;
             case MEDIUM -> PallPass.Quality.MEDIUM;

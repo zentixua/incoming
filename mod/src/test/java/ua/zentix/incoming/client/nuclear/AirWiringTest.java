@@ -48,7 +48,6 @@ class AirWiringTest {
         reads("nuclear/DustSources.java", "private static double seconds(ClientNuclear.Active a, float partial)", "a.airSeconds(partial)", "a.seconds(");
         reads("nuclear/CloudPuffs.java", "boolean pallLightNow(ClientNuclear.Active a", "a.airSeconds(0)", "a.seconds(");
         reads("nuclear/BlastDust.java", "public boolean emit(double seconds", "a.motionTicksAt(shown)", "a.ticks(0) + (");
-        reads("nuclear/BlastDust.java", "public double puffGrowth(double seconds)", "a.airTicks(0)", "a.ticks(0) + (");
         String nuke = Files.readString(Path.of(ROOT + "nuclear/ClientNuclear.java"));
         assertTrue(nuke.contains("this.pall.motion(this::motionTicksAt);"), "the pall's dust is not on M");
         assertTrue(nuke.contains("current.motionTicksAt(current.clock.at(partial))"), "scorch smoke is not on M");

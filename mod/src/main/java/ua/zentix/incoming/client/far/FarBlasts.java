@@ -37,7 +37,7 @@ import java.util.Locale;
  * An explosion packet is one event: the cloud is the explosion model ({@link CloudModel}: charge, fuel, ground and air), the same
  * up close and far away. The event is the client's cloud source ({@link SmokeGrid.Source}): the model's puffs and the condensation cloud
  * (fuel in the crater burns as fire on the server's blocks, its smoke is one fire among the client's fires, {@code FireSmoke.pool});
- * the effects layer draws them as baked puffs ({@link SmokePuffs}), the grid's volume does not (a cell
+ * the effects layer draws them as baked puffs ({@link SmokeRibbons}), the grid's volume does not (a cell
  * of 2–32 m cannot resolve a cloud of metres to tens of metres). The fireball — frames of {@code fx/particle/fireball} (a combustion
  * simulation in Blender, colour — black body of the temperature field), sized and timed by the model's ball (the fuel ball by CCPS,
  * or the ball of detonation products, then cooling as air is drawn in), brightness — black body at its temperature ({@link BlackBody}): by day
@@ -323,31 +323,6 @@ public final class FarBlasts {
             return true;
         }
 
-        /** How many times the cloud has grown since the start (σ horizontally) — the frame of a baked puff. */
-        @Override
-        public double puffGrowth(double seconds) {
-            double t = sourceAge(seconds);
-            return model.sigmaH(t) / Math.max(model.sigmaH(0), 1e-6);
-        }
-
-        /** The cloud's smoke settles as its thermal stops rising ({@link SmokePuffs#settled}). */
-        @Override
-        public double settled(double seconds) {
-            return SmokePuffs.settled(sourceAge(seconds), model.topSeconds);
-        }
-
-        /** Spray — of an explosion on water. */
-        @Override
-        public boolean sprayClubs() {
-            return water != null;
-        }
-
-        @Override
-        public boolean sprayClubs(double seconds) {
-            // After the last jet returns — a suspension of small droplets, not falling spray streaks.
-            return water != null && water.aloft(sourceAge(seconds)) > 0;
-        }
-
         /** Above the terrain that blocks the explosion point at a distance (the last ray, {@link #trace}). */
         @Override
         public double visible(double wy, double r) {
@@ -399,15 +374,9 @@ public final class FarBlasts {
             // with the volume on, a land cloud wholly drawn by its volume (hero.glsl) emits no cap, stem, skirt or ground clumps;
             // otherwise they go to the matter rows at the share it leaves (heroShare: a slot fading, a cloud past the slot cap), so
             // the cloud is drawn for its whole life. Curtain, condensation and water go to the matter rows (MatterRows); a water
-            // strike's cloud, and every cloud with the volume off, as clumps
-            if (t < model.life && !(water == null && ua.zentix.incoming.client.fx.smoke.SmokeFrame.volumeOn && volumeShare >= 1 - 1e-4)) {
-                double growth = puffGrowth(seconds);
-                // the airburst cloud — its own frames (by the cloud's growth, like a smoke cloud); the dust of a crushed target — frames
-                // of its own matter: loose — ejecta, cohesive — crush (by the share of its life)
-                boolean air = model.target.family() == BlastTarget.Family.AIR, loose = model.target.matter().loose;
-                SmokeGrid.Look cap = air ? SmokeGrid.Look.AIRBURST : SmokeGrid.Look.SMOKE, crush = loose ? SmokeGrid.Look.EJECTA : SmokeGrid.Look.CRUSH;
-                double capFrame = air ? FxAtlas.growthFrame(cap, growth) : 0;
-                double crushFrame = FxAtlas.lifeFrame(crush, model.crushed.life > 0 ? t / model.crushed.life : 0);
+            // strike's cloud as clumps. Without the volume passes nothing draws clumps (SmokeRibbons.sink): none are emitted
+            if (!ua.zentix.incoming.client.fx.smoke.SmokeFrame.volumeOn) return true;
+            if (t < model.life && !(water == null && volumeShare >= 1 - 1e-4)) {
                 double share = model.capMatterShare(t);
                 float cr = mix(matterR, dustR, share), cg = mix(matterG, dustG, share), cb = mix(matterB, dustB, share);
                 model.blobs(t, new CloudModel.Blobs() {
@@ -420,21 +389,18 @@ public final class FarBlasts {
                     public void blob(double bx, double by, double bz, double sh, double sv, double soot, double dustKg, double water, double kelvin,
                                      double rise) {
                         out.hero(true);
-                        out.look(cap, capFrame);
                         out.blob(x + bx, y + by, z + bz, sh, sv, soot, dustKg, water, cr, cg, cb, kelvin, rise);
                     }
 
                     @Override
                     public void ground(double bx, double by, double bz, double sh, double sv, double dustKg, double kelvin) {
                         out.hero(true);
-                        out.look(SmokeGrid.Look.SMOKE, 0);
                         out.blob(x + bx, y + by, z + bz, sh, sv, 0, dustKg, 0, dustR, dustG, dustB, kelvin, 0);
                     }
 
                     @Override
                     public void crushed(double bx, double by, double bz, double sh, double sv, double dustKg, double kelvin) {
                         out.hero(true);
-                        out.look(crush, crushFrame);
                         // the skirt's seen share (HeroShape.SKIRT_FINE), as the volume draws it: one drawn matter on every path
                         // (at the model's whole mass the rows and puffs drew it 20 times denser than the volume)
                         out.blob(x + bx, y + by, z + bz, sh, sv, 0, dustKg * HeroShape.SKIRT_FINE, 0, matterR, matterG, matterB, kelvin, 0);
@@ -457,7 +423,6 @@ public final class FarBlasts {
                 stemRow.flush(out, x, y, z, dustR, dustG, dustB);
             }
             out.hero(false);
-            out.look(SmokeGrid.Look.SMOKE, 0);
             // each group keeps its own numbers ({@link SmokeGrid.Sink#slot}): the cloud's changing count must not renumber them
             if (curtain != null && t < curtain.life) curtainClubs(curtain, t, seed, x, y, z, curtainK, dustR, dustG, dustB, out);
             out.slot(SLOT_CONDENSATION);
@@ -512,7 +477,6 @@ public final class FarBlasts {
      * nine tenths on the ground); then, at the receiver, a smoke cloud again.
      */
     static void curtainClubs(Ejecta c, double t, long seed, double x, double y, double z, double k, float r, float g, float b, SmokeGrid.Sink out) {
-        out.look(SmokeGrid.Look.EJECTA, FxAtlas.lifeFrame(SmokeGrid.Look.EJECTA, t / Math.max(c.settled, 1e-3)));
         c.jets(t, seed, new Ejecta.Jets() {
             @Override
             public void jet(double jx, double jy, double jz, double ax, double ay, double az, double sigma, double kg) {
@@ -525,7 +489,6 @@ public final class FarBlasts {
                 out.slot(SLOT_CURTAIN + id);
             }
         });
-        out.look(SmokeGrid.Look.SMOKE, 0);
     }
 
     /** Clump identities after the cloud model's ({@link CloudModel#SLOTS}): curtain jets, condensation, water ({@link WaterBlast#SLOTS}). */
@@ -575,7 +538,6 @@ public final class FarBlasts {
             if (!(length > 0) || soot + dust <= 0) return;
             double s = sigma / length, taper = foot > 0 && top > 0 ? top / foot : 1;
             out.slot(CloudModel.SLOT_STEM);
-            out.look(SmokeGrid.Look.SMOKE, 0);
             out.segment(x + 0.5 * (ax + bx), y + 0.5 * (ay + by), z + 0.5 * (az + bz), 0.5 * (bx - ax), 0.5 * (by - ay), 0.5 * (bz - az), s, s, taper,
                     soot, dust, 0, r, g, b, kelvin / length, rise / length);
         }
@@ -655,7 +617,7 @@ public final class FarBlasts {
 
     /**
      * The cloud of model {@code model} of explosion {@code source} with its base at {@code at}: an event — the client's cloud source (its
-     * baked puffs of the layer draw it, {@link SmokePuffs}), its ball and light, the rumble far away. Returns the model.
+     * baked puffs of the layer draw it, {@link SmokeRibbons}), its ball and light, the rumble far away. Returns the model.
      */
     public static CloudModel cloud(ClientLevel level, BlastSource source, CloudModel model, Vec3 at, GroundMaterial ground, long seed) {
         return cloud(level, source, model, at, ground, seed, source);
@@ -1277,7 +1239,7 @@ public final class FarBlasts {
                 table[i + 1] += oy;
                 table[i + 2] += oz;
             }
-            // the glowing ball is the fire body: the cap's smoke shows by the share the body melts (SmokePuffs.smokeShare)
+            // the glowing ball is the fire body: the cap's smoke shows by the share the body melts (SmokeRibbons.smokeShare)
             double smoke = 1 - CloudModel.glowShare(e.model.kelvin(t), sky);
             // the slot's share weighs the whole cloud, the glowing ball melts only the cap's smoke
             table[at + 7 * 4 + 3] = (float) e.volumeShare;

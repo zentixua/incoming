@@ -130,7 +130,7 @@ public final class FarFlightView {
     private static FarSprites.End[] END = new FarSprites.End[ENDS];
     private static float[] NX = new float[ENDS], NY = new float[ENDS], NZ = new float[ENDS];
     private static int[] DRAWN = new int[ENDS], ACROSS = new int[ENDS];
-    /** Point's projectile: its trail's noise seed ({@code SmokePuffs.noiseSeed}). */
+    /** Point's projectile: its trail's noise seed ({@code SmokeRibbons.noiseSeed}). */
     private static int[] EOWNER = new int[ENDS];
     /**
      * The end the ribbon's open piece starts from at each point ({@link #anchor}): the point itself where it closes a piece, else the
@@ -716,7 +716,7 @@ public final class FarFlightView {
     }
 
     /** Full trail-point pass into frame quads; without OpenGL, same entry used by screen check. */
-    static void collectTrails(FarView view, SmokePuffs.Out out, double t, TrailPoints trail, Air air) {
+    static void collectTrails(FarView view, SmokeRibbons.Out out, double t, TrailPoints trail, Air air) {
         frame++;
         seen = view;
         points = 0;
@@ -1026,13 +1026,13 @@ public final class FarFlightView {
     private static int[] START = new int[ENDS];
 
     /**
-     * A drawn end of the trail at end s, its piece running to end b, as a tube's end ({@code SmokePuffs.taper}: its depth falls along
+     * A drawn end of the trail at end s, its piece running to end b, as a tube's end ({@code SmokeRibbons.taper}: its depth falls along
      * it as across it): {@code start} — the trail's old end, laid before s; otherwise its last point, laid after s. A depth cut
      * straight across the strip's full width read as a flat slab at the launcher (frames round 2, missile 6 s); the last point's
      * depth set to nothing tapered over whatever its last piece measured, metres across a 40 m wide trail: a spike (frames round
      * 3, SAM 15 s).
      */
-    private static void cap(SmokePuffs.Out out, int s, int b, boolean start) {
+    private static void cap(SmokeRibbons.Out out, int s, int b, boolean start) {
         FarView view = seen;
         FarSprites.End a = END[s], to = END[b];
         double dx = a.x - to.x, dy = a.y - to.y, dz = a.z - to.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -1043,7 +1043,7 @@ public final class FarFlightView {
             JOINT[1] = NY[s];
             JOINT[2] = NZ[s];
         }
-        SmokePuffs.taper(view, out, a, dx / d, dy / d, dz / d, start, SmokePuffs.noiseSeed(EOWNER[s]), JOINT);
+        SmokeRibbons.taper(view, out, a, dx / d, dy / d, dz / d, start, SmokeRibbons.noiseSeed(EOWNER[s]), JOINT);
         if (start && !Float.isNaN(JOINT[0])) {
             NX[s] = JOINT[0];
             NY[s] = JOINT[1];
@@ -1053,13 +1053,13 @@ public final class FarFlightView {
     }
 
     /**
-     * Ribbon piece between frame-cache ends a and b ({@code SmokePuffs.ribbon}: into the frame's plan and fill budget), drawn once the
+     * Ribbon piece between frame-cache ends a and b ({@code SmokeRibbons.ribbon}: into the frame's plan and fill budget), drawn once the
      * piece out of b is known or the frame's trails are done ({@link #flush}): at a node both pieces take the bisector of their own
      * across vectors (a mitre, {@link #join}), so a bend skews neither. With the previous piece's own across vector at the joint,
      * a 44° bend skewed the next piece, as long as the strip is wide, into a triangle across the trail whose overlap with its
      * neighbour drew a bright needle (frames round 6, missile 6 s).
      */
-    private static void segment(SmokePuffs.Out out, int a, int b) {
+    private static void segment(SmokeRibbons.Out out, int a, int b) {
         if (seen == null) return;
         if (PEND_AT[a] == frame && PEND[a] >= 0) join(out, PEND[a], a, b);
         PEND[b] = a;
@@ -1072,7 +1072,7 @@ public final class FarFlightView {
      * Node a between the waiting piece p–a and the new piece a–b: a mitre ({@link #mitre}), but at a hairpin each piece ends there
      * as a tube does.
      */
-    private static void join(SmokePuffs.Out out, int p, int a, int b) {
+    private static void join(SmokeRibbons.Out out, int p, int a, int b) {
         FarSprites.End e0 = END[p], e1 = END[a], e2 = END[b];
         PEND[a] = -1;
         if (mitre(e0, e1, e2, seen.far())) {
@@ -1085,11 +1085,11 @@ public final class FarFlightView {
             JOINT[0] = NX[a];
             JOINT[1] = NY[a];
             JOINT[2] = NZ[a];
-            SmokePuffs.taper(seen, out, e1, (e1.x - e0.x) / l1, (e1.y - e0.y) / l1, (e1.z - e0.z) / l1, false, SmokePuffs.noiseSeed(EOWNER[a]), JOINT);
+            SmokeRibbons.taper(seen, out, e1, (e1.x - e0.x) / l1, (e1.y - e0.y) / l1, (e1.z - e0.z) / l1, false, SmokeRibbons.noiseSeed(EOWNER[a]), JOINT);
         }
         ACROSS[a] = 0;
         if (l2 > 1e-6) {
-            SmokePuffs.taper(seen, out, e1, (e1.x - e2.x) / l2, (e1.y - e2.y) / l2, (e1.z - e2.z) / l2, true, SmokePuffs.noiseSeed(EOWNER[a]), JOINT);
+            SmokeRibbons.taper(seen, out, e1, (e1.x - e2.x) / l2, (e1.y - e2.y) / l2, (e1.z - e2.z) / l2, true, SmokeRibbons.noiseSeed(EOWNER[a]), JOINT);
             if (!Float.isNaN(JOINT[0])) {
                 NX[a] = JOINT[0];
                 NY[a] = JOINT[1];
@@ -1164,7 +1164,7 @@ public final class FarFlightView {
 
 
     /** The piece waiting into b, if any, drawn now (its across vector at b its own). */
-    private static void settle(SmokePuffs.Out out, int b) {
+    private static void settle(SmokeRibbons.Out out, int b) {
         if (PEND_AT[b] != frame || PEND[b] < 0) return;
         int a = PEND[b];
         PEND[b] = -1;
@@ -1172,19 +1172,19 @@ public final class FarFlightView {
     }
 
     /** Every piece still waiting ({@link #segment}). */
-    private static void flush(SmokePuffs.Out out) {
+    private static void flush(SmokeRibbons.Out out) {
         for (int k = 0; k < pendings; k++) settle(out, PENDING[k]);
         pendings = 0;
     }
 
     /** Ribbon piece a–b now: its across vector at a shared with the piece before it, b's saved for the piece after it. */
-    private static void draw(SmokePuffs.Out out, int a, int b) {
+    private static void draw(SmokeRibbons.Out out, int a, int b) {
         FarView view = seen;
         if (view == null) return;
         JOINT[0] = ACROSS[a] == frame ? NX[a] : Float.NaN;
         JOINT[1] = NY[a];
         JOINT[2] = NZ[a];
-        if (!SmokePuffs.ribbon(view, out, END[a], END[b], SmokePuffs.noiseSeed(EOWNER[a]), JOINT)) return;
+        if (!SmokeRibbons.ribbon(view, out, END[a], END[b], SmokeRibbons.noiseSeed(EOWNER[a]), JOINT)) return;
         NX[b] = JOINT[0];
         NY[b] = JOINT[1];
         NZ[b] = JOINT[2];

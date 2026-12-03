@@ -13,17 +13,16 @@ import java.util.Arrays;
 
 /**
  * Quads for the effects-layer frame: accumulated in reusable off-heap memory, then sorted far to near by their true
- * camera distance and submitted in one draw call. Transparency blends correctly only in this order: a near puff covers
+ * camera distance and submitted in one draw call. Transparency blends correctly only in this order: a near quad covers
  * a distant one, regardless of which was created later. <p> A vertex is 40 bytes ({@link #FORMAT}): camera-relative
  * position, atlas coordinates, premultiplied color, terrain softness or source probe ({@link #seenBy}) and near-fold
- * factor ({@code UV1}), world light ({@code UV2}; baked puffs store their lighting basis instead, {@link
- * PuffGeometry#faceLight}), Minecraft fog ({@code Normal.x}), texture mode ({@code Normal.y}: 1 for nearest-texel
+ * factor ({@code UV1}), world light ({@code UV2}; a ribbon its light levels and its direct light across the tube,
+ * {@code FarSprites.sunWord}), Minecraft fog ({@code Normal.x}), texture mode ({@code Normal.y}: 1 for nearest-texel
  * particles, {@link #nearestTexels}; 112/127 for smoke particles smooth when magnified, {@link #softTexels}; −1 for
  * distant-model atlas tiles, {@link #modelTiles}; ½ for analytic glow, {@link
- * #glowShape}; −¼ for baked puffs with six-way lighting, {@link #sixWay}; ⅝ for blended fire frames, {@link
- * #fireballMix}; 0 for smooth effects-atlas sampling), and particle opacity before texturing or puff-frame blend
- * ({@code Normal.z}, {@link #opacity}), plus emission ({@code Emit}, {@link #emission}) and a baked puff's look
- * ({@code Look}, {@link #LOOK}).
+ * #glowShape}; ⅝ for blended fire frames, {@link #fireballMix}; 40/127 for smoke ribbons; 0 for smooth effects-atlas
+ * sampling), and particle opacity before texturing or fire-frame blend ({@code Normal.z}, {@link #opacity}), plus
+ * emission ({@code Emit}, {@link #emission}) and a ribbon's look ({@code Look}, {@link #LOOK}).
  */
 public final class FxQuads {
     /**
@@ -33,9 +32,8 @@ public final class FxQuads {
     public static final VertexFormatElement EMIT = VertexFormatElement.register(VertexFormatElement.findNextId(), 0, VertexFormatElement.Type.UBYTE,
             VertexFormatElement.Usage.GENERIC, 1);
     /**
-     * Look of a baked puff ({@link #sixWay(float, float, float, float)}): x — how settled its smoke is, 0…255 (the shader
-     * blurs its frame by that share, {@code fx.fsh} {@code SIX_BLUR}); y, z, w — reserved, 0. Unnormalized bytes, its own
-     * element under a free number, like {@link #EMIT}; four bytes keep the vertex 4-aligned.
+     * Look of a smoke ribbon (break-up, matter age, trail seed: {@code fx.vsh} {@code ribbonLook}); 0 for other quads.
+     * Unnormalized bytes, its own element under a free number, like {@link #EMIT}; four bytes keep the vertex 4-aligned.
      */
     public static final VertexFormatElement LOOK = VertexFormatElement.register(VertexFormatElement.findNextId(), 0, VertexFormatElement.Type.UBYTE,
             VertexFormatElement.Usage.GENERIC, 4);
@@ -51,7 +49,7 @@ public final class FxQuads {
             .build();
     public static final int VERTEX = 40;
     private static final int QUAD = 4 * VERTEX;
-    /** Softness of the puff's edge at the ground and walls — a fraction of its half-size. */
+    /** Softness of a quad's edge at the ground and walls — a fraction of its half-size. */
     public static final float SOFT = 0.5f;
 
     private long stage;
@@ -77,8 +75,6 @@ public final class FxQuads {
     private final FarFirst sort = new FarFirst();
     private final ByteBufferBuilder out = new ByteBufferBuilder(QUAD * 256);
     private Vector3f left = new Vector3f(1, 0, 0), up = new Vector3f(0, 1, 0);
-    /** Puff vertices in world axes; one scratch buffer for the whole frame, as with other quads. */
-    private final double[] puff = new double[12];
     private byte nearest, opacity, emit;
     private short probe;
     /** The frame has quads with glow ({@link #emission}). */
@@ -90,12 +86,12 @@ public final class FxQuads {
     private int[] drawn = new int[0];
 
     /**
-     * The layer part a quad belongs to — for GPU time by parts ({@link LayerTimes}): puffs of smoke and dust, the
-     * substance veil near the eye, trails of plumes, fire and flame, glare and halos in the eye, particles, smoke tails
-     * of debris, other (distant models, rings, the nuke).
+     * The layer part a quad belongs to — for GPU time by parts ({@link LayerTimes}): the substance veil near the eye,
+     * smoke ribbons, fire and flame, glare and halos in the eye, particles, smoke tails of debris, other (distant models,
+     * rings, the nuke).
      */
     public enum Part {
-        CLUBS, VEIL, RIBBONS, FIRE, GLARE, PARTICLES, DEBRIS, OTHER;
+        VEIL, RIBBONS, FIRE, GLARE, PARTICLES, DEBRIS, OTHER;
 
         final String label = name().toLowerCase(java.util.Locale.ROOT);
     }
@@ -112,7 +108,7 @@ public final class FxQuads {
         this.left = left;
         this.up = up;
         n = 0;
-        nearest = opacity = emit = sixSun = sixBlur = 0;
+        nearest = opacity = emit = 0;
         ribbonLook = ribbonTau = 0;
         veiling = false;
         probe = 0;
@@ -144,10 +140,10 @@ public final class FxQuads {
     }
 
     /**
-     * The next vertices are the veil of matter at the eye ({@code SmokePuffs.Veil}, {@code fx.fsh} {@code veilBefore}:
+     * The next vertices are the veil of matter at the eye ({@code SmokeRibbons.Veil}, {@code fx.fsh} {@code veilBefore}:
      * Beer–Lambert share before the world, the white sprite, open-sky light): {@code near} — the share of the ray's depth
      * in the matter around the eye ({@code Normal.z}); their light word and softness carry where the matter lies
-     * ({@code SmokePuffs.Veil.packed}, {@code nearWidth}). {@link #endVeil} returns the previous mode.
+     * ({@code SmokeRibbons.Veil.packed}, {@code nearWidth}). {@link #endVeil} returns the previous mode.
      */
     public void veil(float near) {
         if (!veiling) {
@@ -197,52 +193,6 @@ public final class FxQuads {
      * one picture pixel (25 screen pixels each: a kink in the sample at each, and 8 bits in the pale tail). Smaller —
      * from the picture and its reduced copies (smooth).
      */
-    /**
-     * The next quads are the baked puff with six-sided light ({@link FxAtlas#puff6}, {@code Normal.y} = −¼): sunlight
-     * or moonlight, of sun or moon, sky and fireballs — by its maps in the shader; between a frame and the next — a mix
-     * by the motion vectors ({@code Normal.z}). Below zero — as usual again.
-     */
-    public void sixWay(float mix) {
-        sixWay(mix, 1);
-    }
-
-    /**
-     * The same with the shadow of the maps in the shade power (0…{@link #SHADE_MAX}, {@code SmokePuffs.shade}): it is
-     * in {@code Normal.y} within the band of baked puffs (−0.4…−0.1), {@link #SHADE_STEPS} steps.
-     */
-    public void sixWay(float mix, float shade) {
-        sixWay(mix, shade, 1);
-    }
-
-    /**
-     * The same with the share of the direct light that reaches the puff ({@code SmokePuffs.sootSun}: 0 … {@link
-     * #SUN_MAX}): in the {@code Emit} byte, ×{@link #SUN_STEP} — a baked puff never glows, and {@code fx.vsh} reads the
-     * byte as glow only outside the puff band.
-     */
-    public void sixWay(float mix, float shade, float sun) {
-        sixWay(mix, shade, sun, 0);
-    }
-
-    /**
-     * The same with how settled the puff's smoke is (0 — a young billow, 1 — old smoke drawn soft:
-     * {@code SmokePuffs.settled}): in the {@code Look} byte, ×255.
-     */
-    public void sixWay(float mix, float shade, float sun, float blur) {
-        sixBlur = mix < 0 ? 0 : (byte) Math.round(Mth.clamp(blur, 0, 1) * 255);
-        nearest = (byte) (mix < 0 ? 0 : -13 - Math.round(Mth.clamp(shade / SHADE_MAX, 0, 1) * SHADE_STEPS));
-        opacity = mix < 0 ? 0 : (byte) Math.round(Mth.clamp(mix, 0, 1) * 127);
-        sixSun = mix < 0 ? 0 : (byte) Math.round(Mth.clamp(sun, 0, SUN_MAX) * SUN_STEP);
-    }
-
-    /** Steps of the direct-light share per unit in the {@code Emit} byte of a baked puff, and its largest value. */
-    public static final float SUN_STEP = 100, SUN_MAX = 2.55f;
-
-    private byte sixSun, sixBlur;
-
-    /** Greatest degree of the puffs' map shadow (soot — ~1.3) and steps in the byte band −13…−50 ({@code fx.fsh}). */
-    public static final float SHADE_MAX = 1.5f;
-    public static final int SHADE_STEPS = 37;
-
     /**
      * Fire frames — a blend in the shader with multiplied alpha, not two quads with a brightness dip between frames.
      */
@@ -383,8 +333,8 @@ public final class FxQuads {
         MemoryUtil.memPutByte(p + 33, nearest);
         MemoryUtil.memPutByte(p + 34, opacity);
         boolean ribbon = nearest == RIBBON;
-        MemoryUtil.memPutByte(p + 35, ribbon ? ribbonTau : emit != 0 ? emit : sixSun);
-        MemoryUtil.memPutInt(p + 36, ribbon ? ribbonLook : sixBlur & 255);
+        MemoryUtil.memPutByte(p + 35, ribbon ? ribbonTau : emit);
+        MemoryUtil.memPutInt(p + 36, ribbon ? ribbonLook : 0);
         if (emit != 0 && !ribbon) {
             glows = true;
             emits[n - 1] = true;
@@ -538,57 +488,6 @@ public final class FxQuads {
         vertex(x - ax + bx, y - ay + by, z - az + bz, s.u1(), s.v0(), r, g, b, a, soft, unfold, light, fog);
         vertex(x + ax + bx, y + ay + by, z + az + bz, s.u0(), s.v0(), r, g, b, a, soft, unfold, light, fog);
         vertex(x + ax - bx, y + ay - by, z + az - bz, s.u0(), s.v1(), r, g, b, a, soft, unfold, light, fog);
-    }
-
-    /**
-     * A quad lying in the horizontal plane, with centre (x, y, z) from the camera: the axes — the screen's “left”, laid
-     * on the horizontal, and the horizontal across it (from the camera), half-sizes {@code halfA} and {@code halfB}. A
-     * flat puff (a layer of dust at the ground) — such a quad: a quad facing the camera had its lower half going into
-     * the ground, and its upper half stood as a wall above it; for a lying one each point is at its own depth, and the
-     * soft edge at the relief is computed from that.
-     */
-    public void flat(float x, float y, float z, float key, float halfA, float halfB, FxAtlas.Sprite s, float r, float g, float b, float a,
-                     float soft, float unfold, int light, float fog) {
-        float lx = left.x, lz = left.z, len = Mth.sqrt(lx * lx + lz * lz);
-        if (len < 1e-6f) {
-            lx = 1;
-            lz = 0;
-        } else {
-            lx /= len;
-            lz /= len;
-        }
-        float ax = lx * halfA, az = lz * halfA, bx = -lz * halfB, bz = lx * halfB;
-        quad(key);
-        vertex(x - ax - bx, y, z - az - bz, s.u1(), s.v1(), r, g, b, a, soft, unfold, light, fog);
-        vertex(x - ax + bx, y, z - az + bz, s.u1(), s.v0(), r, g, b, a, soft, unfold, light, fog);
-        vertex(x + ax + bx, y, z + az + bz, s.u0(), s.v0(), r, g, b, a, soft, unfold, light, fog);
-        vertex(x + ax - bx, y, z + az - bz, s.u0(), s.v1(), r, g, b, a, soft, unfold, light, fog);
-    }
-
-    /**
-     * Puff facing the eye position with world up ({@link PuffGeometry#face}); turning the camera does not rotate it.
-     */
-    public void facePosition(float x, float y, float z, float key, float halfA, float halfB, FxAtlas.Sprite s, float r, float g, float b, float a,
-                             float soft, float unfold, int light, float fog) {
-        PuffGeometry.face(x, y, z, halfA, halfB, puff);
-        if (nearest <= -13 && nearest >= -13 - SHADE_STEPS) light = PuffGeometry.faceLight(x, y, z, s.u1() < s.u0());
-        puff(key, s, r, g, b, a, soft, unfold, light, fog);
-    }
-
-    /** Horizontal puff at a fixed seeded angle; ordinary {@link #flat} retains the axes of its existing callers. */
-    public void flat(float x, float y, float z, float key, float halfA, float halfB, double angle, FxAtlas.Sprite s, float r, float g, float b, float a,
-                     float soft, float unfold, int light, float fog) {
-        PuffGeometry.flat(x, y, z, halfA, halfB, angle, puff);
-        if (nearest <= -13 && nearest >= -13 - SHADE_STEPS) light = PuffGeometry.flatLight(angle, s.u1() < s.u0());
-        puff(key, s, r, g, b, a, soft, unfold, light, fog);
-    }
-
-    private void puff(float key, FxAtlas.Sprite s, float r, float g, float b, float a, float soft, float unfold, int light, float fog) {
-        quad(key);
-        for (int i = 0; i < 4; i++) {
-            vertex((float) puff[3 * i], (float) puff[3 * i + 1], (float) puff[3 * i + 2], i < 2 ? s.u1() : s.u0(),
-                    i == 0 || i == 3 ? s.v1() : s.v0(), r, g, b, a, soft, unfold, light, fog);
-        }
     }
 
     /**
@@ -763,7 +662,7 @@ public final class FxQuads {
             // frame)
             // and ribbons (smoke strips, their end discs and veils): a wide strip runs its noise on four times the fragments at full
             // resolution
-            boolean soft = part == Part.CLUBS.ordinal() || part == Part.VEIL.ordinal() || part == Part.GLARE.ordinal() || part == Part.RIBBONS.ordinal();
+            boolean soft = part == Part.VEIL.ordinal() || part == Part.GLARE.ordinal() || part == Part.RIBBONS.ordinal();
             if (soft && !behind) soft = wideOnScreen(part == Part.RIBBONS.ordinal(), px, py, wide);
             half[k] = soft;
         }

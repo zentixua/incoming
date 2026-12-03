@@ -7,7 +7,7 @@ import java.util.List;
 /**
  * Client cloud sources and their clock. A source ({@link Source}: explosion cloud, launch cloud, fire smoke, {@link #add})
  * emits Gaussian matter clumps by its law ({@link Sink}); the effects layer draws them as baked clumps
- * ({@code far/SmokePuffs}, {@link #quads}). Without Minecraft or OpenGL.
+ * ({@code far/SmokeRibbons}, {@link #quads}). Without Minecraft or OpenGL.
  * <p>
  * <b>Matter</b> uses {@link CloudModel} optics: soot (albedo 0.25, asymmetry 0.5), dust (albedo from soil color,
  * asymmetry 0.6), drops (albedo ~1, asymmetry 0.85).
@@ -52,25 +52,17 @@ public final class SmokeGrid {
         default boolean budgeted() { return false; }
 
         /**
-         * Drawn by the volume as matter rows while the volume is on ({@code MatterRows}); false keeps the source's puffs: the
-         * nuclear sources (breach streaks, front dust, the flash's smoke) are hundreds of small clumps over kilometres, which
-         * ten capsules in emission order smeared into 300–660 m blobs over clear air.
+         * Drawn by the volume as matter rows while the volume is on ({@code MatterRows}); false: the source has a row of its own
+         * (a fire plume, {@code FireSmoke.rows}) and emits only its strips here.
          */
         default boolean matterRows() { return true; }
 
         /**
-         * Source has spray: water thrown upward and falling back (water explosion); clumps with more drops than
-         * soot and dust use spray frames ({@code FxAtlas.spray6}). Otherwise all use smoke frames: launch-cloud water
-         * and condensation clouds are mist rising with gas, not falling.
+         * Each clump its own capsule of the matter rows while rows last ({@code MatterRows.exact}), not ten emission-order bins:
+         * the nuclear sources (breach streaks, front dust, the flash's smoke) are hundreds of small clumps over kilometres,
+         * which ten capsules smeared into 300–660 m blobs over clear air.
          */
-        default boolean sprayClubs() {
-            return false;
-        }
-
-        /** At age seconds: after water-explosion jets fall, remaining mist needs clumps without falling streaks. */
-        default boolean sprayClubs(double seconds) {
-            return sprayClubs();
-        }
+        default boolean matterExact() { return false; }
 
         /**
          * Source draws glowing gas itself as fire body (explosion cloud as fireball); effects layer does not draw hot clumps
@@ -81,29 +73,13 @@ public final class SmokeGrid {
             return false;
         }
 
-        /** Share of its hero parts the source's hero volume draws now (0..1, slot fade): their puffs take the rest of the opacity. */
+        /** Share of its hero parts the source's hero volume draws now (0..1, slot fade): its matter rows take the rest. */
         default double heroShare() {
             return 0;
         }
 
-        /** Clump seed: effects-layer child quad positions and frames. */
+        /** The source's identity: its strips' ribbon noise ({@code SmokeRibbons.noiseSeed}). */
         default long seed() {
-            return 0;
-        }
-
-        /**
-         * Growth factor since emission (current σ against initial σ): baked effects-layer clump frame
-         * where simulation grew by same factor ({@code FxAtlas.puffFrame}).
-         */
-        default double puffGrowth(double seconds) {
-            return 2;
-        }
-
-        /**
-         * How settled its smoke is at this time, 0…1 ({@code SmokePuffs.settled}): 0 — a young buoyant cloud, drawn with
-         * the baked billow's folds; 1 — passive drifting smoke, drawn soft. A source without a rising thermal stays 0.
-         */
-        default double settled(double seconds) {
             return 0;
         }
 
@@ -132,37 +108,21 @@ public final class SmokeGrid {
         }
     }
 
-    /**
-     * Effects-layer clump appearance (baked simulation frames, {@code FxAtlas}): shape is presentation, matter and
-     * size follow model. {@link #SMOKE}: explosion, fire, launch cloud (cloud-cap frames; source with spray renders drop
-     * clumps as spray, {@link Source#sprayClubs}); {@link #EJECTA}: soil ejecta curtain ({@link Ejecta}: dust-impact
-     * frames, JangaFX “Grenade Dust Impact”); {@link #CRUSH}: cohesive crushed dust (concrete, stone, masonry, slab:
-     * building-collapse dust frames, “Building Implosion”); {@link #AIRBURST}: airburst cloud (airburst
-     * frames, “Mid-Air Explosion”).
-     */
-    public enum Look { SMOKE, EJECTA, CRUSH, AIRBURST }
-
     /** Where source deposits clumps. */
     public interface Sink {
         /**
-         * Following source clumps use {@code look} and {@code frame} (fractional; {@link Look#SMOKE} frame
-         * follows source growth, {@link Source#puffGrowth}, ignoring {@code frame}). Before first
-         * call, each source uses {@link Look#SMOKE}.
-         */
-        default void look(Look look, double frame) {}
-
-        /**
          * Identity of the following matter: the next clump, segment or tube piece is number {@code id} of its source, later
-         * ones count on from it. The identity holds a puff's own look (cluster offsets, sizes, frames, mirroring), so it
-         * must name the same matter every frame: a group whose member count changes (dust sectors the front has not yet
-         * reached, curtain jets that have landed) would otherwise renumber everything after it, and those puffs jump to
-         * other places, sizes and frames in one frame. Without a call, clumps are numbered by emission order.
+         * ones count on from it. The preparation moves a replayed entry on at the rate of the entry of the same identity in
+         * the sample before ({@code SmokePreparation}), so it must name the same matter every frame: a group whose member
+         * count changes (dust sectors the front has not yet reached, curtain jets that have landed) would otherwise
+         * renumber everything after it, and those clumps move at other clumps' rates. Without a call, clumps are numbered
+         * by emission order.
          */
         default void slot(int id) {}
 
         /**
          * The following matter is a part the source's hero volume draws ({@code HeroVolumes}: cap, stem, crushed skirt): the
-         * sink shows it at the opacity share the hero leaves ({@link Source#heroShare}).
+         * sink shows it at the share the hero leaves ({@link Source#heroShare}).
          */
         default void hero(boolean part) {}
 
@@ -190,7 +150,7 @@ public final class SmokeGrid {
          * a fire plume with the volume off): each end has horizontal and vertical σ, m, soot and dust per piece-axis metre (not
          * downwind path), kg/m; dust albedo ω' by channel; a matter-free piece is empty (retains its number at the sink); gas
          * temperature, K; rise, m/s; each end's place along the trail's matter, m, and its age, s (the strip's noise moves with
-         * them). The effects layer draws it as a projectile's trail is drawn, a ribbon ({@code SmokePuffs.strip}); a sink without
+         * them). The effects layer draws it as a projectile's trail is drawn, a ribbon ({@code SmokeRibbons.strip}); a sink without
          * strips takes a segment with averaged ends.
          */
         default void strip(double ax, double ay, double az, double sha, double sva, double sootA, double dustA, double bx, double by, double bz,
@@ -274,7 +234,7 @@ public final class SmokeGrid {
 
     /**
      * Dust albedo ω' from soil color (r, g, b on screen): inversion of thick-layer two-stream reflectance R∞ = (1 − s)/(1 + s),
-     * s² = (1 − ω')/(1 − ω'g') (hemispheric-mean closure, as effects-layer clump color, {@code SmokePuffs.thick}).
+     * s² = (1 − ω')/(1 − ω'g') (hemispheric-mean closure, as effects-layer clump color, {@code SmokeRibbons.thick}).
      */
     public static float dustAlbedo(float display) {
         double r = Math.pow(Math.max(display, 0), 2.2);
