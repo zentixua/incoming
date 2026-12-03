@@ -12,125 +12,86 @@ paths:
 # Air defense (`defense/`)
 
 ## Structure
-- `SamBlock` + `SamBlockEntity` — SAM: the block is a 1×1×1 radar cabin (block model); above it,
-  `client/render/SamRenderer` draws a rack of four vertical tubes at real scale (`WeaponModels.Mesh.SAM_PACK` from
-  `tools/gen_models.py`, sam: tube 0.62 × 4.3 m, top ~5.4 m; rack numbers match `SamBlockEntity`, render bounds are
-  `PACK_HALF_WIDTH`, `PACK_TOP`); the rack is visual only, no collisions; item icon is a miniature
-  (`models/item/sam.json`). The missile sits in a tube (`SamBlockEntity.rail`: center of the rail's tube) and leaves
-  vertically (`InterceptorSpec.SAM.elevation` 90, like the 9M96). Owner is the placer (`setPlacedBy`), side is
-  `target/Sides`; stock is `util/Magazine` (same as the fixed launcher), 2 slots of 16 interceptors each; external access
-  (`Capabilities.ItemHandler.BLOCK`: hopper, Create funnel) inserts only, no extraction; rails (`rails`) fill from stock one at
-  a time per `reload_seconds`; sky sweeps every `SWEEP` ticks, staggered by block position; no firing under a roof
-  (its ready chunk's heightmap is above the block); broken or exploded, it drops stock and rail missiles (`onRemove`),
-  the block itself drops by loot table (`survives_explosion`); comparator reads stock. Redstone alarm
-  (block state `SamBlock.ALARM`, so the chunk saves it and observers see it): weak power 15 from every face while the
-  latest sweep saw any hostile track (engageable or not; a roof blinds the radar, so no alarm under one); the state
-  changes without neighbour updates and `util/SignalEdge` tells the neighbours once every chunk within its reach is
-  ready (a circuit would otherwise load one from the tick; `server-chunks.md`); removal while on rechecks them too (ruin
+- `SamBlock`/`SamBlockEntity`: radar cabin block; `SamRenderer` draws the real-scale tube rack (`SAM_PACK`,
+  `tools/gen_models.py`; visual only). Missile leaves its tube (`rail`) vertically (`InterceptorSpec.SAM.elevation` 90,
+  like the 9M96). Owner = placer, side `target/Sides`; stock `util/Magazine` (2 × 16), external handlers insert only;
+  rails refill one per `reload_seconds`; sweep every `SWEEP` ticks staggered by position; no firing or alarm under a
+  roof (ready-chunk heightmap above the block); `onRemove` drops stock and rail missiles.
+- Redstone alarm: block state `SamBlock.ALARM`, weak 15 every face while the latest sweep saw any hostile track; set
+  without neighbour updates, notified via `util/SignalEdge` (`server-chunks.md`), rechecked on removal while on (ruin
   writes suppress updates); frozen with its chunk (`RedstoneGameTests`, `RedstoneReviewGameTests`).
-- The sweep keeps `tracks`, `hostile`, `nearestHostile`, `covered` (Jade lines, computer tables) and calls the SAM's
-  `Watcher`s (not saved; copy-on-write list, attach may come from a computer thread) on every sweep with a hostile
-  track, the alarm's condition (`AutomationGameTests.alertOnlyWhileItsSamTracks`): CC:Tweaked's `SamPeripheral` watches
-  while a computer is attached and queues `incoming_alert` to those computers only (`PeripheralsTest`). A computer
-  shutting down detaches from its own thread mid-alert: its access throws `NotAttachedException`, caught per computer,
-  or the SAM's tick crashes the server (`SamPeripheralDetachTest`); never hold the peripheral's lock while calling a
-  computer (its detach locks itself, then ours).
-- Air defense uses its own game model (Artem's decision, 21.10): ranges, missile flight and fuze are game numbers in
-  `InterceptorSpec`, not data or laws of a real system (guidance, radar equation and kill probability are not modeled).
-- Separate parts, reusable by a portable SAM: `Radar` (only world projectiles in `StrikeWorld.projectiles`, one snapshot
-  per tick in `DefenseWorld`; visible within the SAM spec's radar range (`InterceptorSpec.radarRange`) ×
-  `WeaponSpec.Signature.visibility`, and only in line of sight — `util/LineOfSight` over ready-chunk heightmaps
-  (`MOTION_BLOCKING_NO_LEAVES`, unready chunks do not occlude); hostile means not `Sides.friendly` by owner UUID
-  (one side key per player, `strike.md`);
-  ownerless projectiles are hostile to everyone; engage if hostile, `Signature.intercept`, unridden, within
-  `InterceptorSpec.engageRange` where the target will be at the missile's ignition, `Radar.atIgnition`), `FireControl` (nearest target not pursued by anyone's missile: one missile per target
-  across the world, a miss releases it), `AirAlert` (alerts the side to a new hostile target: direction and distance
-  line to all friendlies in the world, signal at most once per 5 s; a target unseen by the side's radars for 10 s is
-  forgotten), `Interceptor` (flight is an object without a world: leaves the rail toward the target at the spec's angle
-  (vertically for SAM), speed follows the S2 powered-flight law (`WeaponSpec.Handling.speed` via `InterceptorSpec.speed`:
-  motor toward maximum speed, boost increment `boostAccel`, lower in cruise by the spec's thrust ratio; exchange altitude
-  for speed); then heads each tick toward the predicted intercept point (`guidance/Homing.lead`: the target flying
-  straight on at its last tick's travel; a missile not yet faster than its target aims at it), with `guidance/Homing` turn limit from lateral
-  acceleration, `InterceptorSpec.turnLimit`: tighter on boost; fuze at closest approach (closest point of the missile's
-  and target's tick segments within the tick, not its end: if still closing, wait a tick) within `fuse` + target
-  half-length: detonation means target down, no dice roll; if it passes farther away, it turns after the target while
-  fueled; target gone, ridden, friendly to the SAM's owner (a side change mid-flight, `End.FRIENDLY`), or fuel exhausted
-  means self-destruct; ground contact means detonation; kill shares by
-  target class: `InterceptShareTest`, numbers in `docs/guide/defense.md`), `InterceptorSpec` (flight numbers are for the
-  game, not physical; flight scale brings maximum speed `maxSpeed()` and the boost motor (`boostAccel()`,
-  `boostTicks()`: mean Tsiolkovsky acceleration over the 9M96's 11 s burn) to real values, no flight above `ceiling()`, the 9M96 zone's altitude ceiling; real 9M96E2 specs in `passport`: mass,
-  dimensions, speed, g-load, zone, warhead, fuze, motor — its mass flow also feeds the client exhaust flame),
-  `DefenseWorld` (non-persistent world attachment: flying missiles, pursuit assignments, side alerts; ticks in
-  `LevelTickEvent.Post` after `StrikeWorld` — targets have already moved this tick).
-- Shot down: `StrikeProjectile.intercepted` — warhead does not fire; `DebrisSpawner.wreck`: the projectile's own model parts
-  (`WreckPart.of`, booster while attached) inherit its velocity (only in ticking chunks; a virtual interception leaves none); a projectile outside the world is simply removed; log:
-  “Projectiles: … shot down by a SAM at …, SAM x, y, z” (`FlightLog.Event.INTERCEPTED`). Nearby clients get
-  `S2C.Intercept` (burst cloud is the warhead-charge cloud model `FarBlasts.airburst`: flash, sphere, effects-layer
-  billow cloud, distant roll; nearby sparks and pop `BlastEffects.Airburst`; the downed track ends); friendlies within
-  48 blocks get `S2C.RadarScope` (`client/hud/RadarScope` screen); hostile radar targets go on the side's map
-  (`Sightings.spot`, `Source.RADAR`; friendlies are not marked — the map draws marked targets as hostile).
-- Look and sound: `entity/InterceptorEntity` exists only over ready, ticking chunks, is placed at the flight position
-  each tick, is not saved; model `interceptor_body` (`tools/gen_models.py`, far away `FarFlightView`), plume:
-  `PlumeRenderer` (`InterceptorRenderer`), ignition flash and nozzle fire: `Exhaust.interceptor`. Client track:
-  `FlightTrack` without a weapon (`FlightTracks.interceptors`, separate from projectile tracks: it has no weapon), from
-  the entity or distant `S2C.FarFlights` (`weapon = FarFlight.INTERCEPTOR`, flight UUID stays constant across all its
-  entities). Distant tracks every 4 ticks continue the cruise trail beyond entity tracking range; without them the SAM
-  missile left tracking range during boost, so the model's cruise smoke was absent on screen. Terminal sample
-  `FarFlight.ended` closes the track at the burst; a late sample cannot revive it. Transmission loads no chunks. Along
-  the track: launch cloud (`LaunchCloud`, while the jet hits ground) and ribbon trail (`FarFlightView`, appearance:
-  `ClientWeaponSpec.INTERCEPTOR`) by the same law as projectiles; motor is `EngineSound.Layer.SAM` in the shared
-  `ClientSounds` engine system (law: `client/sound/InterceptorSound`, solid rocket source `Noise.Rocket` from spec thrust
-  and exhaust, path `Propagation`, volume `Loudness`; booster loop, pitch 1.2). The air-defense track
-  (`FlightTracks.interceptors`) starts sound, not the entity tick: a distant missile driven only by server packets
-  sounds the same; channels share `VoiceBudget`, restarting after F3+T, device and slider changes like projectile
-  motors (engine channel, `ClientSounds.playing`); a visual returning to the client with the same UUID gets a new track
-  and its own sound. Ignition hit occurs when the motor is first heard from rail exit itself (`InterceptorSound.heard`:
-  `launch.booster` from boost motor power, like projectile boosters); the server sends no launch sound. Look-gate
-  scenes: `sam-*` in `ProbeScenario` (SAM on a platform above the forest: otherwise terrain occludes the Shahed
-  differently in the new version and 3.4.1).
+- Unsaved copy-on-write `Watcher`s run on every sweep with a hostile track
+  (`AutomationGameTests.alertOnlyWhileItsSamTracks`); CC:Tweaked `SamPeripheral` queues `incoming_alert` to attached
+  computers only (`PeripheralsTest`).
+- Game model (Artem, 21.10; `entity.md`): ranges, flight, fuze are game numbers in `InterceptorSpec`; guidance, radar
+  equation and kill probability are not modeled.
+- Parts reusable by a portable SAM:
+  - `Radar`: only `StrikeWorld.projectiles`, one snapshot per tick in `DefenseWorld`; range `InterceptorSpec.radarRange`
+    × `WeaponSpec.Signature.visibility`, line of sight via `util/LineOfSight` over ready-chunk
+    `MOTION_BLOCKING_NO_LEAVES` (unready chunks do not occlude). Hostile = not `Sides.friendly` by owner UUID; ownerless
+    is hostile to all. Engage if hostile, `Signature.intercept`, unridden, and within `engageRange` where the target
+    will be at ignition (`Radar.atIgnition`).
+  - `FireControl`: nearest target not pursued by any missile in the world; a miss releases it.
+  - `AirAlert`: new hostile target → direction/distance line to all friendlies, at most once per 5 s; forgotten after 10
+    s unseen by the side's radars.
+  - `Interceptor` (worldless flight): leaves the rail at the spec angle; speed by the powered-flight law
+    (`WeaponSpec.Handling.speed` via `InterceptorSpec.speed`: boost `boostAccel`, cruise lower by thrust ratio,
+    altitude-speed trade); steers to `guidance/Homing.lead` (target straight on at last tick's travel; a missile not yet
+    faster aims at the target) with turn limit `InterceptorSpec.turnLimit`. Fuze at closest approach of both tick
+    segments (still closing: wait a tick) within `fuse` + target half-length = target down, no dice roll; a miss turns
+    after it while fueled. Target gone/ridden/now friendly (`End.FRIENDLY`) or fuel out → self-destruct; ground →
+    detonation. Kill shares: `InterceptShareTest`, `docs/guide/defense.md`.
+  - `InterceptorSpec`: flight numbers not physical; flight scale brings `maxSpeed()`, `boostAccel()`, `boostTicks()`
+    (mean Tsiolkovsky acceleration over the 9M96's 11 s burn) to real values; `ceiling()` = 9M96 zone ceiling. Real
+    9M96E2 data in `passport` (its mass flow feeds the client exhaust flame).
+  - `DefenseWorld`: non-persistent attachment (missiles, pursuits, alerts); ticks in `LevelTickEvent.Post` after
+    `StrikeWorld`, so targets have already moved.
+- Shot down: `StrikeProjectile.intercepted` (warhead does not fire); `DebrisSpawner.wreck` throws the projectile's own
+  `WreckPart`s with its velocity, only in ticking chunks; log `FlightLog.Event.INTERCEPTED`. `S2C.Intercept` to nearby
+  clients (cloud `FarBlasts.airburst`, sparks/pop `BlastEffects.Airburst`, track ends); friendlies within 48 blocks get
+  `S2C.RadarScope`; hostile tracks go on the side's map (`Sightings.spot`, `Source.RADAR`; friendlies never: the map
+  draws marks as hostile).
+- Look and sound: `InterceptorEntity` only over ready ticking chunks, placed at the flight position, unsaved; flame
+  `Exhaust.interceptor`. Client track `FlightTracks.interceptors` (no weapon) from the entity or `S2C.FarFlights`
+  (`FarFlight.INTERCEPTOR`, constant UUID); far samples every 4 ticks carry the cruise trail past entity range (boost
+  already leaves it); `FarFlight.ended` closes the track and a late sample cannot revive it. Motor
+  `EngineSound.Layer.SAM` (`client/sound/InterceptorSound`, `Noise.Rocket`), started by the track, not the entity, so
+  server-only missiles sound the same; voices share `VoiceBudget` and restart like projectile motors; ignition from
+  `InterceptorSound.heard`; no server launch sound. Look scenes: `sam-*` in `ProbeScenario` (SAM on a platform above the
+  forest).
 
 ## Pitfalls
-- Targets are only mod projectiles (Artem's decision: air defense against mod strikes). SAM does not target players,
-  mobs, ridden projectiles or Sable/Create Aeronautics craft; targets are found by UUID among mod projectiles
-  (`DefenseWorld.find`).
-- Load no chunks: radar uses projectile lists and ready-chunk heightmaps; missile visuals only in ready, ticking
-  chunks; block ray stops at the first unready chunk (`Terrain.readyUntil`); beyond it, only ready-chunk heightmaps
-  count as ground: sea level is a guess, and targets can be below it (GameTest `loadsNoChunks`).
-- Turn limit is lateral acceleration, not a single angular speed: `InterceptorSpec.lateralG` 40 g (open sources give
-  “over 20 g” for the 9M96 at altitudes up to 35 km), ω = a / v. At ignition (0.8 blocks/tick, top of the cold ejection) this is ~70°/tick, an arc from vertical
-  to horizontal in ~0.1 s (`InterceptorFlightTest.pitchOverIsAnArc`), at full speed 4°/tick. It cannot be lower: a missile
-  leaving the rail toward a Shahed passing directly over the SAM would turn behind it and follow the diving target
-  into the ground (`catchesTargetPassingOverhead`, `catchesDivingTargetOverhead`; at 30 g it misses if the Shahed is
-  18 blocks short of the SAM at launch or already overhead, as with the second missile in GameTest
-  `shootsDownHostileDrones`); a single angular speed has the same problem.
-- Cold ejection: gas throws the missile up at `InterceptorSpec.ejectSpeed` so it coasts to `EJECT_HEIGHT` (30 m) at
-  `launchSpeed`, unpowered (phase READY, synced through the age: `ejectTicks`, ~27). Every motor clock (rail, boost,
-  fuel, fuze arming, plume, sound, ignition flash) counts `litAge`, from ignition; READY draws no flame and no motor sound;
-  presentation: the gas pop (`InterceptorSound.POP`, catapult recording) and the canister puff (`Exhaust.canisterPuff`) at launch, the
-  start burst at ignition (`Exhaust.igniting`, `FireFramesTest`). Minimum range: closer than ~35 blocks at launch a Shahed gets
-  through (`SamPopUpProbeTest`, stated in the guide).
-- The motor follows the flight scale like speed does (`boostAccel(x)`, `boostTicks(x)`). Real top speed reached in
-  the game's 1.5 s would be ~70 g axial: the missile lights at 9 blocks/tick and keeps accelerating through
-  its pitch-over while its turn rate falls (ω = a/v), so it climbs ~800 blocks before it can level off, above any
-  cruise missile (40 m at REAL). At real speeds pure pursuit passes crossing targets 10–40 blocks away; lead to the
-  intercept point hits them. `InterceptShareTest` runs at flight scale 0, 0.5 and 1; `SamCruiseGameTests` checks the world case.
-- In-world tests against a low target need a site without GameTest barrier walls (they hide it from the radar):
-  `SamCruiseGameTests` holds its own chunks millions of blocks out, one site per test, 16 384 blocks apart; a
-  real-scale case gets its own batch (`StrikeGameTests.flightScale` restores the value it found, so two such tests in
-  one batch leave the scale changed).
-- A cruise missile flies 12 blocks above the treetops (`MOTION_BLOCKING`); the radar's line of sight ignores leaves
-  but not trunks, from an antenna 1.5 blocks above the SAM's ground. Among trees or hills it sees the missile only
-  close (model forests 95–320 blocks, hills ~100 or never; numbers in the `SamCruiseGameTests` javadoc): a missile aimed a few hundred blocks off the SAM can dive onto its aim before an
-  interceptor gets there. Works as designed; the guide advises open high ground. Such late-sight cases are no
-  regression tests: whether the shot is in time depends on the sweep phase (`SWEEP` 10 ticks, 40 blocks of missile
-  flight); a shot 9 ticks after first sight in hills overhead misses.
-- Interceptor flight is not saved: after a server restart mid-intercept, the missile is gone, the target keeps flying.
-- A nuclear warhead on a cruise missile or B-2 is intercepted like a conventional one (signature belongs to the carrier);
-  an ICBM is not.
-- GameTest servers have no profile cache: `Sides` finds the owner's vanilla team by UUID only if the player is “online” —
-  `SamGameTests.listener` puts a `FakePlayer` into `PlayerList.playersByUUID` via reflection. The SAM would shoot down
-  other tests' missiles: each SAM test has its own batch, and its SAM is removed afterward (`SamGameTests.sam`); old
-  test structures remain, and a loaded SAM ticking beside the next structure would shoot at its projectiles too.
-- GameTest surrounds the structure with a barrier wall as tall as the template: it hides low targets behind it from
-  a SAM radar on the platform (for “runway”, the wall top is 3.5 blocks above the antenna, 16 blocks toward ±X). Distant
-  test targets must be above the wall or toward +Z (wall 156 blocks away); −Z and −X contain previous batches' structures.
+- Targets are only mod projectiles (Artem's decision): never players, mobs, ridden projectiles or Sable craft; found by
+  UUID (`DefenseWorld.find`).
+- Load no chunks: block ray stops at the first unready chunk (`Terrain.readyUntil`); beyond it only ready heightmaps
+  count as ground, sea level is a guess (`loadsNoChunks`).
+- A computer shutting down detaches from its own thread mid-alert and throws `NotAttachedException`: catch per computer
+  or the SAM tick crashes the server (`SamPeripheralDetachTest`); never hold the peripheral's lock while calling a
+  computer (its detach locks itself, then ours).
+- Turn limit is lateral acceleration (ω = a/v), never one angular speed: `lateralG` 40 g (sources: "over 20 g" for the
+  9M96 up to 35 km). At ignition (0.8 blocks/tick) ~70°/tick, vertical to horizontal in ~0.1 s
+  (`InterceptorFlightTest.pitchOverIsAnArc`); 4°/tick at full speed. Lower fails a Shahed passing overhead: the missile
+  turns behind it into the ground (`catchesTargetPassingOverhead`, `catchesDivingTargetOverhead`; 30 g misses 18 blocks
+  short or overhead, the second missile in `shootsDownHostileDrones`).
+- Cold ejection: gas throws the missile at `ejectSpeed` to coast unpowered to `EJECT_HEIGHT` 30 m (phase READY,
+  `ejectTicks` ~27, synced via age). Every motor clock (rail, boost, fuel, arming, plume, sound, flash) counts `litAge`
+  from ignition; READY has no flame or motor sound. Presentation: gas pop `InterceptorSound.POP`,
+  `Exhaust.canisterPuff`, ignition burst `Exhaust.igniting` (`FireFramesTest`). Minimum range ~35 blocks
+  (`SamPopUpProbeTest`, in the guide).
+- The motor scales with flight scale like speed. Real top speed in the game's 1.5 s would be ~70 g: lit at 9
+  blocks/tick, it climbs ~800 blocks before levelling, above any cruise missile. At real speeds pure pursuit misses
+  crossing targets by 10–40 blocks; lead hits. `InterceptShareTest` runs scales 0, 0.5, 1; `SamCruiseGameTests` the
+  world case.
+- Cruise missiles fly 12 blocks over treetops; radar LOS (antenna 1.5 blocks above ground) ignores leaves, not trunks:
+  among trees/hills it sees them only close (forest 95–320, hills ~100 or never; `SamCruiseGameTests` javadoc) and may
+  be late. By design; the guide advises open high ground. Late-sight cases are no regression tests: timing depends on
+  sweep phase (`SWEEP` 10 ticks = 40 blocks of flight).
+- Interceptor flight is unsaved: after a restart mid-intercept the missile is gone, the target flies on.
+- A nuke on a cruise missile or B-2 is intercepted like a conventional one (signature is the carrier's); an ICBM is not.
+- GameTests: no profile cache, so `Sides` finds a team only for an online owner: `SamGameTests.listener` puts a
+  `FakePlayer` into `PlayerList.playersByUUID` via reflection. Each SAM test has its own batch and removes its SAM
+  (`SamGameTests.sam`), else it shoots other tests' projectiles.
+- The GameTest barrier wall (template height) hides low targets from a platform radar ("runway": wall top 3.5 blocks
+  above the antenna, 16 blocks toward ±X); put far targets above it or toward +Z (wall 156 blocks); −Z/−X hold earlier
+  batches. Low-target tests use `SamCruiseGameTests` sites millions of blocks out, 16 384 apart, one per test; a
+  real-scale case gets its own batch (`StrikeGameTests.flightScale` restores the value it found).
