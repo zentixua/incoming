@@ -356,22 +356,20 @@ paths:
   points overwrites the oldest. The ribbon is turned toward the camera, and when you look along the trail it fades to nothing.
   The ribbon is the trail at every width (`FarSprites.ribbon`, `fx/layer/RibbonNoise`, `fx.fsh` `ribbonAlpha`): a
   camera-facing strip whose fragments draw the law's Gaussian tube seen across, τ(y) = τ₀·e^(−y²/2σ²), out to where the
-  depth falls to `RibbonNoise.EDGE_TAU` (2–5σ; τ₀ rides the vertex `Emit` byte in log steps 2.3 % apart). One mechanism per
-  phenomenon: a puff split above a few pixels drew stripes at its threshold and coin stacks along wide tubes. presentation: a clump factor of mean 1 (two
-  value-noise octaves over across, along/L and age; L 4 m thin, 16 m wide, two fixed fields cross-faded so the pattern
-  never slides; each sample standardized by the noise's own local spread, `fbmSpread`) moves matter, never adds it
-  (`RibbonNoiseTest`: mean depth across within 5 % of √(2π)τ₀ at any break-up). Break-up with
+  depth falls to `RibbonNoise.EDGE_TAU` (3–5σ; τ₀ rides the vertex `Emit` byte, 2.3 % steps). presentation: a clump
+  factor of mean 1 (value noise over across, along/L and age; L 4 m thin, 16 m wide, cross-faded so it never slides; each
+  sample standardized by the noise's local spread; an octave finer than two pixels fades to its mean) moves matter,
+  never adds it (`RibbonNoiseTest`: within 5 % at any break-up; `tools/ribbon_noise_gl.py` runs the shader against it). Break-up with
   age is the law's (`TrailModel.torn`: 0 while τ₀ ≥ `INTACT` 0.5, 1 at the visibility threshold, logarithmic between;
   `RibbonNoise.clump` shifts its mean so a fully torn trail is half clear air). Colour per opacity is the finite slab's
-  in two streams (`Smoke.perOpacity`: thin → ω', thick → R∞): in the thick layer's R∞ a thin Grad trail of white salts
-  showed a quarter of the light it scatters (`GradRibbonTest`: opacity 0.65/0.42/0.19/0.12 at
-  0/2/10/20 s, 0.8–0.9 of white). A tube narrower than `Sight.MIN_PIXELS` is drawn that wide with its depth
-  lowered by as much (`FarSprites.Ribbons.end`: matter whole). Ribbon pieces enter the plan and fill
-  budget (below); wide ones draw at half resolution (`FxQuads` part `RIBBONS`). Smoke a moving thing sheds (burning debris, a spent booster's smouldering nozzle, a loose clod's dust:
-  `Puffs.trail`) and a fire plume with the volume off (`FireSmoke.tubes`) are the same ribbons through `Sink.strip`
-  (`SmokePuffs.strip`); `MatterRows` passes strips on, never capsules them. The Shahed-136 and the cruise missile lay a
-  trail only while their booster burns (`ClientWeaponSpec.CRUISE_CEILING`: no cruise smoke or contrail
-  where they fly, `FarLookTest`).
+  in two streams (`Smoke.perOpacity`: thin → ω', thick → R∞; R∞ drew a thin Grad trail at a quarter of its light,
+  `GradRibbonTest`). A tube narrower than `Sight.MIN_PIXELS` is drawn that wide with its depth
+  lowered by as much, and fades out over the last doubling of depth before the threshold (`FarSprites.Ribbons.end`; at the
+  cut a torn trail's clumps blinked off, `RibbonFadeTest`). Pieces enter the plan and fill budget (below); wide ones draw at
+  half resolution. Puff trails (`Puffs.trail`, below) and a plume with the volume off (`FireSmoke.tubes`) are the same
+  ribbons through `Sink.strip` (`SmokePuffs.strip`; `StripJoint`: a run's first piece takes no other run's across vector;
+  `MatterRows` never capsules them). The Shahed-136 and the cruise missile lay a trail only while their booster burns
+  (`FarLookTest`).
   Matter at a point closer to the nozzle than the visible torch
   (`TrailModel.emerged`: the path the projectile has flown since the point's birth, against the length of the flame now, not
   age × speed at birth, since a rocket accelerating above a SAM launch cloud would leave a hole) is still the flame: smoke
@@ -1294,10 +1292,12 @@ paths:
   created); and Veil glues it to the file's own path.
 - Smoke of short ejections — `fx/smoke/Puffs` (a cloud source): an ejection is a thermal `Thermal` of its own heat; its
   life — by the thickness across (`CloudModel.SEEN`); thermals of one buoyancy and radius (to within √2) are one
-  calculation (`Puffs.thermal`: ~2.7 ms per thermal). What a moving thing sheds is one trail of its puffs (`Puffs.trail`,
-  `Sink.strip` pieces between neighbours in birth order, matter per metre each puff's mass over half its neighbours'
-  distances, place along the matter by path and `CHAIN_FLOW`), drawn as a ribbon (above): burning debris
-  (`Exhaust.debris`: a tree's face `FirePlume.BLOCK_WATTS` per each 0.1 s of path), a loose clod's dust (only
+  calculation (`Puffs.thermal`: ~2.7 ms per thermal). What a moving thing sheds is a trail of its puffs (`Puffs.trail`,
+  `Sink.strip` pieces between neighbours of one chain, matter per metre each puff's mass over its share of the axis, place
+  along by path and `CHAIN_FLOW`; a run ends in 2σ caps tapering to nothing, a puff's matter fades over its last
+  `END_FADE` of life: a dense strip's end was cut at depth 3 every 0.1 s; all trails hold at most `TRAIL_PUFFS` 2560, a
+  strike's burning drops one source; 100 strikes: 34 000 pieces, 35 ms → 2 845, 2.4–3.7 ms), drawn as a ribbon (above): burning debris
+  (`Exhaust.debris`: a tree's face `FirePlume.BLOCK_WATTS` per 0.1 s of path), a loose clod's dust (only
   `BlockTags.MINEABLE_WITH_SHOVEL`: stone and planks have no detachable dust, BLASTSEQ D12; `Exhaust.CLOD_DUST_PER_M`, est.)
   and a spent booster's smouldering nozzle (`Exhaust.SPENT_SMOKE_PER_S`, est., its first 3.5 s); `PuffsTrailTest`. The
   smoke wisps of a nuclear flash are puffs (`FlashAftermath.Smoke`: pyrolysis — the mass of
