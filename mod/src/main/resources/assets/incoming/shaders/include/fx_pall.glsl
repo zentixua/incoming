@@ -1845,6 +1845,7 @@ void main() {
     float jitter = fract(texelFetch(Sampler2, ivec2(mod(low, 64.0)), 0).r + PallFrame.x * 0.618034);
     gJitter = jitter;
     pallLighting(dir);
+    heroCarve(dir, scene, axis, ndc);
     heroSetup(dir, scene, jitter, ndc);
     // the screen grid behind the last crossing, to the world
     if (gHeroTr >= 0.01) heroGridTo(dir, scene);

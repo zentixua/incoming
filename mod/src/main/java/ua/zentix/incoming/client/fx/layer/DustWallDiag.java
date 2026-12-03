@@ -48,6 +48,9 @@ public final class DustWallDiag {
      * shadow, lamps, fireball light); 0 as shipped.
      */
     public static volatile int composite;
+    /** Diagnostics: the conventional volumes the per-pixel ray marches (−1: the setting's {@code Quality.heroNear}; 0: all in the screen grid). */
+    public static volatile int heroNear = -1;
+
     /**
      * The pall ray's terms left out for a cost split (fx_pall / fx_pall_single PallRayDiag): a sum of 1 mushroom steps, 2 the
      * storm frame, 4 smoke steps, 8 pall steps; 0 as shipped.

@@ -824,12 +824,10 @@ vec4 heroShade(vec3 p, vec3 sig, float sg, float cone) {
 }
 
 // hero sample at eye-relative p: extinction with billows (w) and light per path unit (rgb), as smokeStep returns
-vec4 heroStep(vec3 p, float cone) {
-    // a crossing past the pixel's samples (gCrowd): its deepest part's noise-free matter, lit as any sample (one call of the
-    // light: a second inlined copy took the general ray's AMD compiler memory past its budget)
-    vec3 sig = gCrowdSig;
-    float sg = gCrowdSg;
-    if (!gCrowd) {
+// the loaded volume's extinction with billows at eye-relative p: cap or a matter row, stem, skirt (xyz) and ground dust (sg)
+vec3 heroSig(vec3 p, float cone, out float sg) {
+    vec3 sig;
+    {
         float seed = heroT(6).w * 17.0;
         sig = vec3(0.0);
         if (gMatter) sig.x = matterAt(p);
@@ -863,6 +861,15 @@ vec4 heroStep(vec3 p, float cone) {
             }
         }
     }
+    return sig;
+}
+
+vec4 heroStep(vec3 p, float cone) {
+    // a crossing past the pixel's samples (gCrowd): its deepest part's noise-free matter, lit as any sample (one call of the
+    // light: a second inlined copy took the general ray's AMD compiler memory past its budget)
+    vec3 sig = gCrowdSig;
+    float sg = gCrowdSg;
+    if (!gCrowd) sig = heroSig(p, cone, sg);
     if (gReuse && gHaveS) return vec4(gLastS * (sig.x + sig.y + sig.z + sg), sig.x + sig.y + sig.z + sg);
     vec4 r = heroShade(p, sig, sg, cone);
     if (r.w > 1e-7) {
@@ -951,6 +958,13 @@ void heroCrowd() {
     gHeroFine = false;
 }
 
+// pool entry e of the grid's lists: (the volume's number, −1 none; its first slice; its last slice)
+ivec3 heroGridEntry(int e) {
+    vec4 v = texelFetch(Sampler7, ivec2((e / 4) % 256, GRID_ROW + e / 1024), 0);
+    int x = int(dot(v, vec4(equal(ivec4(e % 4), ivec4(0, 1, 2, 3)))) + 0.5);
+    return ivec3((x & 1023) - 1, (x >> 10) & 63, x >> 16);
+}
+
 #ifdef PALL_HERO_ONLY
 // The screen grid (HeroTiles: every volume but the near few, PallPass: the near volume's froxels, fx_hero_froxel) read along this
 // pixel's ray in depth order with the near volumes: before each crossing the grid's matter between the last point taken and the
@@ -961,8 +975,12 @@ void heroCrowd() {
 // (HeroGrid on PallPass.HERO_GRID_UNIT, HeroGridF its slicing as PallFroxel, HeroGridOn 0: no grid this frame)
 vec4 gGridSeen = vec4(0.0, 0.0, 0.0, 1.0);
 float gGridT = 0.0;
+// the grid's detail on this pixel (heroCarve): the stretch holding distance gCarveT takes gCarveF of the share gCarveTau of its
+// optical depth (the volume's own, as the cells hold it); gCarveT < 0: every stretch takes gCarveF of all of it
+float gCarveT = 1e9, gCarveF = 1.0, gCarveTau = 0.0;
 void heroGridTo(vec3 dir, float t) {
     if (HeroGridOn < 0.5 || t <= gGridT) return;
+    float from = gGridT;
     gGridT = t;
     float before = gGridSeen.a;
     if (before < 1e-4) return;
@@ -970,18 +988,93 @@ void heroGridTo(vec3 dir, float t) {
     vec2 low = floor(gl_FragCoord.xy) * PallInterleave.x + PallInterleave.yz + 0.5;
     vec2 pixel = floor((floor(low) + 0.5) * PallFrame.z) + 0.5;
     vec4 g = froxelNear(HeroGrid, HeroGridF, pixel, min(t * max(dot(dir, PallForward), 1e-3), HeroGridF.z));
-    gHeroLight += gHeroTr * max(g.rgb - gGridSeen.rgb, vec3(0.0)) / before;
-    gHeroTr *= clamp(g.a / before, 0.0, 1.0);
+    vec3 light = max(g.rgb - gGridSeen.rgb, vec3(0.0)) / before;
+    float seen = clamp(g.a / before, 0.0, 1.0);
+    if (gCarveT < 0.0 || gCarveT >= from && gCarveT < t) {
+        float tau = -log(max(seen, 1e-6)), share = 1.0;
+        if (gCarveT >= 0.0) share = clamp(gCarveTau / max(tau, 1e-6), 0.0, 1.0);
+        float carved = pow(max(seen, 1e-6), 1.0 - share + share * gCarveF);
+        light *= (1.0 - carved) / max(1.0 - seen, 1e-5);
+        seen = carved;
+    }
+    gHeroLight += gHeroTr * light;
+    gHeroTr *= seen;
     gGridSeen = g;
+}
+
+// a grid volume's billowed matter on this pixel's ray over its parts' span [a, b]: three places, stratified at the pixel's jitter
+// (the ray's history averages them, as it does a crowd crossing's two samples)
+float heroCarveHere(vec3 dir, float a, float b) {
+    float sum = 0.0, sg;
+    for (int q = 0; q < 3 + int(min(PallHeroes, 0.0)); q++) {
+        float tq = mix(a, b, (float(q) + gJitter) / 3.0);
+        vec3 sq = heroSig(dir * tq, tq * gPixel, sg);
+        sum += sq.x + sq.y + sq.z + sg;
+    }
+    return sum / 3.0;
+}
+
+// The grid's detail at this pixel. The cells hold each volume's matter averaged over a cell: blurred past its silhouette (a halo of
+// thin matter, drawn as airlight far off) and its billows smoothed. The pixel's tile lists its grid volumes (each with the slices
+// its boxes reach there): the nearest whose billowed matter this ray crosses (heroCarveHere) takes, in the grid's stretch holding
+// its span's middle, its share of that stretch's depth times its matter here over its mean across the cell (the envelope's blur:
+// four places a half cell aside), so its silhouette and billows are its own, as the ray draws them; the rest of the stretch
+// (others behind or beside) stays. A ray crossing no grid volume's matter takes none of the grid: what the cells hold there is their
+// blur. One list walk a pixel, of entries a box test each (the rays run at a fraction of the frame's pixels on every rung)
+void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
+    if (HeroGridOn < 0.5 || (int(PallRayDiag + 0.5) & 65536) != 0) return;
+    ivec2 tile = clamp(ivec2(floor((ndc * 0.5 + 0.5) * vec2(HERO_TILES_X, HERO_TILES_Y))), ivec2(0), ivec2(HERO_TILES_X - 1, HERO_TILES_Y - 1));
+    int c = tile.y * HERO_TILES_X + tile.x;
+    vec4 head = texelFetch(Sampler7, ivec2(c % 256, GRID_ROW + c / 256), 0);
+    int first = int(head.x + 0.5), count = int(head.y + 0.5), n = int(PallHeroes + 0.5);
+    // the slice of the world behind the pixel: a volume whose boxes here begin past it is hidden
+    float far = min(scene * axis, HeroGridF.z), firstZ = froxelBoundary(HeroGridF, 1.0);
+    int last = far < firstZ ? 0 : min(int(floor(log(far / HeroGridF.y) / froxelGrowth(HeroGridF))), PALL_FROXEL_SLICES - 1);
+    int best = -1;
+    float bestIn = 1e9, bestOut = 0.0, here = 0.0;
+    for (int i = 0; i < count; i++) {
+        ivec3 en = heroGridEntry(GRID_POOL * 4 + first + i);
+        int e = en.x;
+        if (e < 0 || e >= n || en.y > last) continue;
+        ivec2 at = ivec2((e % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + e / HERO_PER_ROW);
+        vec2 sp = pallBox(dir, texelFetch(Sampler7, at + ivec2(10, 0), 0).xyz, texelFetch(Sampler7, at + ivec2(11, 0), 0).xyz);
+        sp = vec2(max(sp.x, 0.0), min(sp.y, scene));
+        if (sp.y <= sp.x || sp.x >= bestIn) continue;
+        heroLoad(e);
+        if (heroT(7).w * (1.0 - heroT(11).w) <= 0.0) continue;
+        heroChord(dir, sp.x, sp.y);
+        if (gChOut <= gChIn || gChIn >= bestIn) continue;
+        float h = heroCarveHere(dir, gChIn, gChOut);
+        if (h <= 1e-7) continue;
+        best = e;
+        bestIn = gChIn;
+        bestOut = gChOut;
+        here = h;
+    }
+    if (best < 0) {
+        gCarveT = -1.0;
+        gCarveF = 0.0;
+        return;
+    }
+    heroLoad(best);
+    float tm = 0.5 * (bestIn + bestOut);
+    // the cell's width at that distance (HeroGridF.x full-frame pixels; gPixel is one ray pixel, PallFrame.z full-frame ones)
+    float w = 0.5 * tm * gPixel * HeroGridF.x / max(PallFrame.z, 1.0), mean = heroSmoothSum(dir * tm);
+    vec3 right = normalize(cross(dir, vec3(0.0, 1.0, 0.0)) + vec3(1e-5, 0.0, 0.0)), up = cross(right, dir);
+    for (int k = 0; k < 4 + int(min(PallHeroes, 0.0)); k++) {
+        vec3 o = right;
+        if (k >= 2) o = up;
+        if (k % 2 == 1) o = -o;
+        mean += heroSmoothSum(dir * tm + o * w);
+    }
+    mean *= 0.2;
+    gCarveT = tm;
+    gCarveF = clamp(here / max(mean, 1e-6), 0.0, 4.0);
+    gCarveTau = mean * (bestOut - bestIn);
 }
 #endif
 
 #ifdef PALL_HERO_GRID
-// pool entry e of the grid's cluster lists: the volume's number (−1: none)
-int heroGridEntry(int e) {
-    vec4 v = texelFetch(Sampler7, ivec2((e / 4) % 256, GRID_ROW + e / 1024), 0);
-    return int(dot(v, vec4(equal(ivec4(e % 4), ivec4(0, 1, 2, 3)))) + 0.5) - 1;
-}
 
 // One cell of the screen grid (fx_hero_froxel): every grid volume of its cluster (its screen tile and the depth bin of slice k) on
 // the cell's ray between t0 and t1, at the weight the per-pixel ray leaves it (texel 11.w): extinction and light per unit length
@@ -991,17 +1084,23 @@ int heroGridEntry(int e) {
 // sampled, so a slice 130 m deep at 1 km holds a 10 m plume whole every frame, no hit or miss; Hillaire 2015 integrates each
 // froxel's depth analytically for the same reason). Billows finer than the cell average out over frames (the cone: the cell's
 // width), the light from the volumes' cache (heroLit) without billow self-shadow
+// noise-free envelope samples a grid volume's span takes in a cell (stratified, jittered): an old cloud's rolled-up cap and thin
+// stem fill a fifth of their parts' bounds, and three samples found none in most frames over most of a raid's cloud
+const int GRID_ENVELOPE = 6;
+
 vec4 heroGridCell(vec3 dir, float t0, float t1, float jitter, vec2 ndc, int k) {
     ivec2 tile = clamp(ivec2(floor((ndc * 0.5 + 0.5) * vec2(HERO_TILES_X, HERO_TILES_Y))), ivec2(0), ivec2(HERO_TILES_X - 1, HERO_TILES_Y - 1));
-    int c = ((k / (PALL_FROXEL_SLICES / GRID_BINS)) * HERO_TILES_Y + tile.y) * HERO_TILES_X + tile.x;
+    int c = tile.y * HERO_TILES_X + tile.x;
     vec4 head = texelFetch(Sampler7, ivec2(c % 256, GRID_ROW + c / 256), 0);
     int first = int(head.x + 0.5), count = int(head.y + 0.5), n = int(PallHeroes + 0.5);
     vec4 sum = vec4(0.0);
     gHeroFine = false;
     gReuse = false;
     for (int i = 0; i < count; i++) {
-        int e = heroGridEntry(GRID_POOL * 4 + first + i);
-        if (e < 0 || e >= n) continue;
+        ivec3 en = heroGridEntry(GRID_POOL * 4 + first + i);
+        int e = en.x;
+        // outside the slices its boxes reach over this tile: not read
+        if (e < 0 || e >= n || k < en.y || k > en.z) continue;
         ivec2 at = ivec2((e % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + e / HERO_PER_ROW);
         vec2 sp = pallBox(dir, texelFetch(Sampler7, at + ivec2(10, 0), 0).xyz, texelFetch(Sampler7, at + ivec2(11, 0), 0).xyz);
         sp = vec2(max(sp.x, t0), min(sp.y, t1));
@@ -1022,9 +1121,22 @@ vec4 heroGridCell(vec3 dir, float t0, float t1, float jitter, vec2 ndc, int k) {
             tau = gChTau;
             gCrowd = false;
         } else {
-            float ts = mix(gChIn, gChOut, jitter);
-            r = heroStep(dir * ts, ts * gPixel);
-            tau = r.w * (gChOut - gChIn);
+            // the noise-free envelope at three places over the span (thirds, jittered): its depth here, and the billowed sample at
+            // the densest of them times the envelope's depth over its envelope there (a control variate: the span's bounds are
+            // padded by the billows' reach and the parts' shapes, so one billowed sample over the span was empty most frames)
+            float len = gChOut - gChIn, best = 0.0, at = 0.5 * (gChIn + gChOut), env = 0.0;
+            for (int q = 0; q < GRID_ENVELOPE + int(min(PallHeroes, 0.0)); q++) {
+                float tq = gChIn + len * (float(q) + jitter) / float(GRID_ENVELOPE), sq = heroSmoothSum(dir * tq);
+                env += sq;
+                if (sq > best) {
+                    best = sq;
+                    at = tq;
+                }
+            }
+            if (best <= 0.0) continue;
+            float tauEnv = env * len / float(GRID_ENVELOPE);
+            r = heroStep(dir * at, at * gPixel);
+            tau = tauEnv * r.w / best;
         }
         if (r.w <= 1e-7 || tau <= 0.0) continue;
         sum += wgt * vec4(r.rgb / r.w, 1.0) * tau;

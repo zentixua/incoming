@@ -60,7 +60,7 @@ class ScreenGridSplitTest {
         int tiles = ua.zentix.incoming.client.fx.layer.HeroTiles.TILES_X * ua.zentix.incoming.client.fx.layer.HeroTiles.TILES_Y;
         for (int t = 0; t < tiles; t++)
             for (int i = 0; i < HeroTilesAccess.count(table, t); i++) inRay[(int) HeroTilesAccess.entry(table, t, i) - 1] = true;
-        for (int c = 0; c < ua.zentix.incoming.client.fx.layer.HeroTiles.GRID_HEADER; c++)
+        for (int c = 0; c < tiles; c++)
             for (int i = 0; i < HeroTilesAccess.gridCount(table, c); i++) inGrid[(int) HeroTilesAccess.gridEntry(table, c, i) - 1] = true;
         int onScreen = 0;
         for (int k = 0; k < n; k++) {
@@ -84,18 +84,30 @@ class ScreenGridSplitTest {
         assertEquals(0, HeroTilesAccess.gridFar(), 0, "no grid");
     }
 
-    /** Depth bins follow the grid's slices: monotonic in depth, the first and last bins at the grid's ends. */
+    /** Slices follow the grid's boundaries (pall.glsl froxelBoundary), and a packed entry holds its number and slices exactly. */
     @Test
-    void depthBinsFollowTheSlices() {
+    void entriesHoldTheirSlices() {
         float far = 4096;
         int last = -1;
+        double growth = Math.log(far) / 64;
         for (float w = 0; w < far * 1.5f; w += 0.5f + w * 0.01f) {
-            int b = HeroTilesAccess.depthBin(w, far);
-            assertTrue(b >= last, "monotonic at " + w);
-            last = b;
+            int k = HeroTilesAccess.slice(w, far);
+            assertTrue(k >= last, "monotonic at " + w);
+            last = k;
+            if (w > 1.2f && w < far) {
+                assertTrue(Math.exp(k * growth) <= w * 1.0001 && w < Math.exp((k + 1) * growth) * 1.0001, "slice " + k + " holds depth " + w);
+            }
         }
-        assertEquals(0, HeroTilesAccess.depthBin(0.5f, far));
-        assertEquals(ua.zentix.incoming.client.fx.layer.HeroTiles.BINS - 1, HeroTilesAccess.depthBin(far * 2, far));
+        assertEquals(0, HeroTilesAccess.slice(0.5f, far));
+        assertEquals(63, HeroTilesAccess.slice(far * 2, far));
+        for (int id : new int[]{1, 300, 512})
+            for (int a = 0; a < 64; a += 7)
+                for (int b = a; b < 64; b += 5) {
+                    int v = (int) HeroTilesAccess.packed(id, a, b);
+                    assertEquals(id, v & 1023);
+                    assertEquals(a, (v >> 10) & 63);
+                    assertEquals(b, v >> 16);
+                }
         assertEquals(256, HeroTilesAccess.farBoundary(10), 0);
         assertEquals(4096, HeroTilesAccess.farBoundary(3000), 0);
         assertEquals(16384, HeroTilesAccess.farBoundary(1e6f), 0);

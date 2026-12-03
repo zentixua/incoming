@@ -75,27 +75,35 @@ paths:
   extinction per part, stem foot/top σ and soot share). Slots are chosen before any source emits (`FarBlasts.heroSlots` in
   `SmokeFrame.build`; chosen after, a fresh strike's first frame went to the matter rows whole as well as to its volume). A
   slot fades in and out over `HERO_FADE` 0.6 s (a fresh strike takes it at once, also into one of `FADE_ROOM` 32 slots above
-  the cap while others fade out). Each cloud's shares are set before it emits
-  (`FarBlasts.shares`, summing to 1): its volume (its slot's share), the raid's haze (what the slot leaves, where the haze's grid
-  covers it: `HazeField.coverage`, full within 300 m of the eye along x or z, none past 450 m), and matter rows for whatever
-  neither draws. Handover by need, never by age: a slotted cloud keeps its volume to the end (an age handover near the eye
-  turned the clouds players look at into 16 m haze at half their life while far ones kept their billows), and a cloud past the
-  grid keeps its volume or matter rows (a Shahed-136 at 3 km had vanished at 0.6 of its life, `Review856HazeTest`).
-  The haze (`HazeField`, `FarBlasts.haze`) lays each such cloud's cached shape on one 64² grid of fixed 16 m cells centred on
-  the eye on whole world cells (a cell following the farthest contributor jumped 8 → 64 m when a far cloud joined, a near
-  column ×0.38), three layers per cell (cap, stem, low dust: column extinction, mean height, σv, soot) plus albedo and the
-  layers combined, drawn in the ray as a row of kind 3 (cells in the table's `HAZE_ROW` rows). Matter whole (`HazeFieldTest`),
-  no life of its own: it ends with each cloud's model; overlapping clouds add, no merging. A land cloud wholly drawn by its
-  volume and the haze emits no cap/stem/skirt/ground clumps; otherwise they go to the matter rows at the share those leave
-  (`heroShare`); a cloud waiting for its first shape (`HAZE_NEW_PER_FRAME`) is drawn by its rows meanwhile. The density sample
-  and the colour read the four nearest cells bilinearly, the light's samples the nearest cell's combined layers (a bilinear read
-  in every light sample took `fx_pall` to 990 MB of AMD compiler memory); the march skips by `hazeGap` (above or below a cell's
-  combined layer). The fire-light balls' loop has a bound the compiler cannot fold (unrolled, its eight envelope samples inlined
-  every kind's density: compiler memory 1126 → 910 MB).
+  the cap while others fade out). Each cloud's shares are set before it emits (`FarBlasts.shares`, summing to 1): its volume
+  (its slot's share) and matter rows for the rest. Handover by need, never by age: a slotted cloud keeps its volume to the end
+  (an age handover near the eye turned the clouds players look at into 16 m haze at half their life while far ones kept their
+  billows). A land cloud wholly drawn by its volume emits no cap/stem/skirt/ground clumps; otherwise they go to the matter rows
+  at the share it leaves (`heroShare`). The fire-light balls' loop has a bound the compiler cannot fold (unrolled, its eight
+  envelope samples inlined every kind's density: compiler memory 1126 → 910 MB).
+  Near and far, as current engines draw many smoke volumes (Frostbite's and Unreal's local fog volumes and particles in the
+  froxel fog, Hillaire 2015; Wronski 2014): in a frame of these volumes alone (`Frame.heroesOnly`) the per-pixel ray marches
+  only the `Quality.heroNear` (LOW 6, MEDIUM 10, HIGH 16) largest on screen (`HeroTiles.score`: half-diagonal over the box's
+  nearest distance plus a twentieth of its size and a hundredth of its centre's distance; over the centre's distance less half
+  the size every box around the eye scored the same, and a raid seen from inside took dozens), and every other volume of the
+  table goes to the screen grid: the near volume's froxels (`fx_hero_froxel`, `hero.glsl` `heroGridCell`; the pall's own atlases,
+  reprojection and sums, idle in such frames) sliced to `HeroTiles.gridFar` (the farthest grid volume's far depth, a power of two
+  in 256–16384 blocks; the previous volume keeps its own slicing, `HeroGridPrev`). A volume's ray weight (texel 11.w) rises
+  smoothly across ±15 % of the size threshold, which follows the `heroNear`-th size over `NEAR_SETTLE` 0.3 s, so it crossfades
+  between ray and grid, never pops; the ray never takes more than twice `heroNear` (the threshold's lag after a jump).
+  The grid's cells walk cluster lists (`HeroTiles` tiles × `BINS` 4 depth bins of 16 slices, `MushroomField.GRID_ROW`, a raid of
+  150 strikes seen from 100 m up asks 160 000 entries with 4 bins, 280 000 with 8: `ScreenGridSplitTest`); each volume within its
+  parts' span inside the cell (`heroChord`): a matter row its Gaussian law over the span exactly, a cloud or plume one sample at
+  the cell's jitter over the span times the span (a 10 m plume in a 130 m slice is whole every frame, no hit or miss), lit from
+  the light cache without billow self-shadow, billows finer than the cell averaged by the jitter over frames. The volumes' ray
+  reads the grid's sums in depth order (`heroGridTo`): before each crossing the grid between the last point and the crossing's
+  entry, after the last to the world, as differences of the sums (light and share seen from the eye), so both composite front
+  to back as one medium; the composite and the layer's mix then find the near volume cleared (the ray holds it). Frames with
+  nuclear matter keep every volume in the general ray (no grid there).
   Light by the open-sky laws, not the pall's: sky light on matter as on open-sky blocks (`PallPass.Frame.heroSky`; the
   pall's sky colour drew it blue by day and black at dusk), fire light with reach 16 r and on-screen cap (`fx_balls.glsl`;
-  unclipped, a crater fire 80 m below lit the night cap flat orange). Volumes never enter the near volume: a frame with
-  nothing else for the pall (`Frame.heroesOnly`) skips its passes and clears its sums to clear air.
+  unclipped, a crater fire 80 m below lit the night cap flat orange). Volumes enter the near volume only as the screen grid: a
+  frame with nothing else for the pall and nothing in the grid skips its passes and clears its sums to clear air.
 
 - Every other source is matter rows of the same table
   (`MatterRows`, kind 1 in texel 10.w): the clumps the preparation replays for it (curtain, condensation, water,

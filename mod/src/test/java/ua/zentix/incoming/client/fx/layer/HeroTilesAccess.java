@@ -47,8 +47,12 @@ public final class HeroTilesAccess {
         return HeroTiles.score(t[at + 40], t[at + 41], t[at + 42], t[at + 44], t[at + 45], t[at + 46], vp);
     }
 
-    public static int depthBin(float w, float far) {
-        return HeroTiles.depthBin(w, far);
+    public static int slice(float w, float far) {
+        return HeroTiles.slice(w, far);
+    }
+
+    public static float packed(int id, int first, int last) {
+        return HeroTiles.packed(id, first, last);
     }
 
     public static float farBoundary(float far) {

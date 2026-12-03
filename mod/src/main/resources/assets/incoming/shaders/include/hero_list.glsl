@@ -11,12 +11,11 @@ const int HERO_LIST_ROW = HERO_ROW + 32;
 const int HERO_TILES_X = 32;
 const int HERO_TILES_Y = 18;
 const int HERO_POOL = 768;
-// the screen grid's cluster lists (HeroTiles, the volumes the grid draws: hero.glsl heroGrid) after the tile lists: HERO_TILES_X ×
-// HERO_TILES_Y tiles × GRID_BINS depth bins, a header texel each (first entry, count), from texel GRID_POOL the pool of numbers + 1
-// four a texel, each cluster's nearest first
+// the screen grid's lists (HeroTiles, the volumes the grid draws: hero.glsl heroGridCell) after the tile lists: HERO_TILES_X ×
+// HERO_TILES_Y tiles, a header texel each (first entry, count), from texel GRID_POOL the pool of entries four a texel, each
+// tile's nearest first; an entry is the volume's number + 1 + 1024 · its first slice there + 65536 · its last (HeroTiles.packed)
 const int GRID_ROW = HERO_LIST_ROW + 96;
-const int GRID_BINS = 4;
-const int GRID_POOL = 2304;
+const int GRID_POOL = 768;
 
 // the cloud or matter row number at pool entry e of the tile lists (−1: none)
 int heroListEntry(sampler2D table, int e) {

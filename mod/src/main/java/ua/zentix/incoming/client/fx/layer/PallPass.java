@@ -951,6 +951,7 @@ public final class PallPass {
     public static void leaveWorld() {
         DETAIL = new Detail();
         gameMode = null;
+        HeroTiles.resetThreshold();
         reset();
     }
 
@@ -1067,7 +1068,8 @@ public final class PallPass {
         boolean gridOn = false;
         if (f.heroCount > 0) {
             boolean gridAllowed = !warming && heroFroxel != null && heroMarch != null && f.heroesOnly();
-            HeroTiles.bin(f.mushrooms, f.heroCount, VIEW_PROJECTION, f.quality.heroNear, gridAllowed, !FxViews.secondary());
+            HeroTiles.bin(f.mushrooms, f.heroCount, VIEW_PROJECTION, DustWallDiag.heroNear >= 0 ? DustWallDiag.heroNear : f.quality.heroNear, gridAllowed,
+                    !FxViews.secondary());
             gridOn = HeroTiles.gridFar() > 0;
             int rows = (f.heroCount + 15) / 16, from = MushroomField.HERO_ROW * MushroomField.WIDTH * 4;
             GlStateManager._bindTexture(mushrooms);
