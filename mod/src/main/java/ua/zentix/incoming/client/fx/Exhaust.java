@@ -450,7 +450,8 @@ public final class Exhaust {
             }
             double now = SmokeGrid.seconds(0);
             Burning b = BURNING.get(e);
-            if (b == null) {
+            // a world change or replay seek cleared the grid: the piece's smoke starts a new source
+            if (b == null || b.smoke.forgotten()) {
                 b = new Burning(new Puffs(FarBlasts.air(level, p), 0.2f, 0.19f, 0.18f, e.getUUID().getLeastSignificantBits()).trail(), now);
                 BURNING.put(e, b);
                 SmokeGrid.add(b.smoke);
@@ -505,7 +506,7 @@ public final class Exhaust {
     /** The trail of {@code key} (made at its first call, at p, in colour {@code rgb}). */
     private static <K> Shed shed(Map<K, Shed> trails, K key, ClientLevel level, Vec3 p, float[] rgb, long seed) {
         Shed s = trails.get(key);
-        if (s == null) {
+        if (s == null || s.smoke.forgotten()) {
             double now = SmokeGrid.seconds(0);
             s = new Shed(new Puffs(FarBlasts.air(level, p), rgb[0], rgb[1], rgb[2], seed).trail(), now, p);
             trails.put(key, s);

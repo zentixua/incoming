@@ -2,18 +2,16 @@ package ua.zentix.incoming.client.fx.particle;
 
 /**
  * Effects particle pool slots ({@link FxPool}). Each particle belongs to a group; a full group rejects new particles:
- * important effects (blast clouds, flashes) do not share slots with long-lived details (ground dust, trails, fragment
- * tails), and long-lived first-impact clouds are not evicted by later ones. The pool counts particles denied slots
+ * important effects (fire, flashes) do not share slots with long-lived details (spray, ash, sparks, litter), and a
+ * long-lived first impact's particles are not evicted by later ones. The pool counts particles denied slots
  * per group ({@link FxPool#refused}).
  */
 public enum FxBudget {
-    /** Blast clouds and fire: fireball cooling to smoke, residual burning — visible from behind structures too. */
+    /** Fire: flames, fireball bursts — visible from behind structures too. */
     CLOUD(5120),
-    /** Ground billows: blast dust roll, launcher exhaust and cloud, shock rings, collapse and shock-wave dust. */
+    /** Shock rings on the ground. */
     GROUND(3584),
-    /** Projectile trail volume billows (trail itself is a path-point ribbon, using no slots). */
-    TRAIL(5120),
-    /** Smoky fragment and debris tails. */
+    /** Litter scraps torn by a nuclear wave ({@code NukeDust}). */
     DEBRIS(2560),
     /**
      * Spray behind the nuclear front over water: crest droplets and fallback mist billows. Separate group: the front arc
