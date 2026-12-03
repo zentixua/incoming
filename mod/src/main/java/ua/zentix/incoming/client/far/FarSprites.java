@@ -537,7 +537,10 @@ public final class FarSprites implements SmokePuffs.Out {
          * matter: centre depth across τ₀ = e/(√(2π)σ)); colour per opacity (r, g, b) on screen (sRGB, {@link #colour}), share of it
          * the air passes to the eye, world light, place along the matter, m, its age, ticks; pixel angle pixel, rad. A tube
          * narrower than {@link Sight#MIN_PIXELS} on screen is drawn that wide with its depth lowered by as much: the same matter
-         * across, as for every subpixel body ({@link Sight}). Break-up is the law's ({@code TrailModel.torn} of τ₀).
+         * across, as for every subpixel body ({@link Sight}). Break-up is the law's ({@code TrailModel.torn} of τ₀). presentation:
+         * over its last doubling of depth before the visibility threshold ({@code TrailModel.THRESHOLD}…2×) the strip fades to
+         * nothing ({@link #FADE_FROM}): there a fully torn trail's clumps carry up to five times the mean depth, and each point
+         * crossing the threshold took its clumps off in one frame (centre opacity up to 0.17, `RibbonFadeTest`).
          */
         public static End end(End out, double x, double y, double z, double sigma, double e, float r, float g, float b, double share, int light,
                               double along, double ticks, double pixel) {
@@ -547,7 +550,7 @@ public final class FarSprites implements SmokePuffs.Out {
             out.y = y;
             out.z = z;
             out.sigma = drawn;
-            out.tau = drawn > 0 ? tau * sigma / drawn : 0;
+            out.tau = drawn > 0 ? tau * sigma / drawn * smoothstep(THRESHOLD, FADE_FROM * THRESHOLD, tau) : 0;
             out.share = (float) share;
             out.r = r;
             out.g = g;
@@ -559,6 +562,10 @@ public final class FarSprites implements SmokePuffs.Out {
             out.width = 2 * HALF_DEPTH * sigma;
             return out;
         }
+
+        private static final double THRESHOLD = ua.zentix.incoming.client.fx.plume.TrailModel.THRESHOLD;
+        /** The strip's depth fades in from the visibility threshold to this many times it ({@link #end}). */
+        public static final double FADE_FROM = 2;
 
         /** Screen colour of a grey matter of albedo ω and depth tau across ({@code Smoke.perOpacity}, to sRGB). */
         public static float colour(double albedo, double tau) {

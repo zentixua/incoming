@@ -194,10 +194,11 @@ class PlumeContinuityTest {
             }
             for (double[] rb : out.ribbons) clear *= 1 - ribbonAt(rb, su, sv, fwd, left, up);
             // axis law is 1 − e^(−τ), τ = e/(√(2π)σ), with haze; only where the column is resolved on screen (narrower, the pixel
-            // floor of its puffs spreads its matter over more sky than its width)
+            // floor spreads its matter over more sky than its width) and above the fade before the visibility threshold (the marked
+            // presentation band of FarSprites.Ribbons.end)
             double tau = p[4] / (Math.sqrt(2 * Math.PI) * sigma);
             double law = ua.zentix.incoming.client.fx.plume.TrailModel.width(tau, sigma) >= RESOLVED * PIXEL * d
-                    ? (1 - Math.exp(-tau)) * view.air(d, py) : Double.NaN;
+                    && tau >= FarSprites.Ribbons.FADE_FROM * Sight.THRESHOLD ? (1 - Math.exp(-tau)) * view.air(d, py) : Double.NaN;
             samples.add(new double[]{path, 1 - clear, Math.max(4 * sigma, 8 * PIXEL * d), law});
         }
         assertTrue(samples.size() > 20, name + ": plume in frame");
@@ -254,6 +255,38 @@ class PlumeContinuityTest {
         double k = ua.zentix.incoming.client.fx.layer.RibbonNoise.edge(tau), u = off / Math.max(k * sigma, 1e-12);
         if (u >= 1) return 0;
         return share * (1 - Math.exp(-tau * ua.zentix.incoming.client.fx.layer.RibbonNoise.profile(u * k, u)));
+    }
+
+    /**
+     * A trail is one line from any distance: a 160 m tube widening from σ 0.5 to 10 m with extinction 0.3, 3 and 30 per metre
+     * (centre depth across from ~0.01 to ~24) through the sink's strip pieces of 4 m, seen across from 50 m to 3 km: no gap along
+     * its axis at the pieces' joints, the end-on blend or the pixel floor, and its axis opacity the law's where resolved.
+     */
+    @Test
+    void trailIsOneLineFromAnyDistance() throws IOException {
+        float albedo = 0.8f;
+        double k = SmokeGrid.dustK(albedo, albedo, albedo);
+        boolean ok = true;
+        for (double e : new double[]{0.3, 3, 30}) {
+            List<double[]> axis = new ArrayList<>();
+            for (double x = -80; x < 80; x += 4) {
+                double sa = 0.5 + 9.5 * (x + 80) / 160, sb = 0.5 + 9.5 * (x + 84) / 160;
+                axis.add(new double[]{x, 40, 0, sa, x + 4, 40, 0, sb, e, e});
+            }
+            for (double range : new double[]{50, 300, 1000, 1670, 3000}) {
+                FarView view = view(new Vec3(0, 2, -range), at(axis, 0.5 * pathLength(axis)));
+                Record out = new Record();
+                SmokeGrid.Sink sink = SmokePuffs.sink(view, out, GLOWING, 100);
+                double path = 0;
+                for (double[] s : axis) {
+                    sink.strip(s[0], s[1], s[2], s[3], s[3], 0, s[8] / k, s[4], s[5], s[6], s[7], s[7], 0, s[9] / k, albedo, albedo, albedo,
+                            CloudModel.T_AIR_K, 0, path, path + 4, 5, 5);
+                    path += 4;
+                }
+                ok &= along("trail, e " + e + ", " + range + " m", axis, view, out);
+            }
+        }
+        assertTrue(ok, "trail has gaps or its axis leaves the law; details above");
     }
 
     /** Axis point at path distance along pieces: x, y, z, σ and extinction per axis meter. */
