@@ -719,7 +719,8 @@ public final class FxQuads {
      * Screen of sorted quads (after {@link #prepare}) in a w×h frame: viewProjection maps their eye-relative vertices
      * to clip space. Per sorted place k: {@code half[k]} — a club or veil quad at least {@code wide} pixels across
      * along both edges on screen; {@code tiles[4k..4k+3]} — tiles of {@code tile} pixels it covers (x0, y0, x1, y1
-     * inclusive; x0 > x1 off screen). A quad reaching behind the eye covers the whole frame.
+     * inclusive; x0 > x1 off screen). A quad reaching behind the eye covers what its part in front of the near plane does
+     * ({@link #screenRect}).
      */
     void screen(org.joml.Matrix4fc viewProjection, int w, int h, int tile, double wide, boolean[] half, int[] tiles) {
         int tx = (w + tile - 1) / tile - 1, ty = (h + tile - 1) / tile - 1;
@@ -729,33 +730,31 @@ public final class FxQuads {
             int i = drawn[k];
             long q = stage + (long) i * QUAD;
             boolean behind = false;
-            float x0 = Float.MAX_VALUE, y0 = Float.MAX_VALUE, x1 = -Float.MAX_VALUE, y1 = -Float.MAX_VALUE;
+            float[] cx = CLIP_X, cy = CLIP_Y, cw = CLIP_W;
             for (int j = 0; j < 4; j++) {
                 long p = q + (long) j * VERTEX;
                 viewProjection.transform(c.set(MemoryUtil.memGetFloat(p), MemoryUtil.memGetFloat(p + 4), MemoryUtil.memGetFloat(p + 8), 1));
-                if (!(c.w > 1e-5f)) {
-                    behind = true;
-                    continue;
+                cx[j] = c.x;
+                cy[j] = c.y;
+                cw[j] = c.w;
+                if (!(c.w > NEAR)) behind = true;
+                else {
+                    px[j] = (c.x / c.w + 1) * 0.5f * w;
+                    py[j] = (c.y / c.w + 1) * 0.5f * h;
                 }
-                px[j] = (c.x / c.w + 1) * 0.5f * w;
-                py[j] = (c.y / c.w + 1) * 0.5f * h;
-                x0 = Math.min(x0, px[j]);
-                y0 = Math.min(y0, py[j]);
-                x1 = Math.max(x1, px[j]);
-                y1 = Math.max(y1, py[j]);
             }
+            float[] r = RECT;
             int o = 4 * k;
-            if (behind) {
-                tiles[o] = 0;
+            if (!screenRect(cx, cy, cw, w, h, r) || r[2] < 0 || r[3] < 0 || r[0] >= w || r[1] >= h) {
+                tiles[o] = tx + 1;
                 tiles[o + 1] = 0;
                 tiles[o + 2] = tx;
                 tiles[o + 3] = ty;
             } else {
-                tiles[o] = Math.max(0, (int) Math.floor(x0 / tile));
-                tiles[o + 1] = Math.max(0, (int) Math.floor(y0 / tile));
-                tiles[o + 2] = Math.min(tx, (int) Math.floor(x1 / tile));
-                tiles[o + 3] = Math.min(ty, (int) Math.floor(y1 / tile));
-                if (x1 < 0 || y1 < 0 || x0 >= w || y0 >= h) tiles[o] = tx + 1;
+                tiles[o] = Math.max(0, (int) Math.floor(r[0] / tile));
+                tiles[o + 1] = Math.max(0, (int) Math.floor(r[1] / tile));
+                tiles[o + 2] = Math.min(tx, (int) Math.floor(r[2] / tile));
+                tiles[o + 3] = Math.min(ty, (int) Math.floor(r[3] / tile));
             }
             int part = parts[i];
             // clubs, the eye veil and glare in the eye (pure light with alpha 0, a smooth halo by formula; sorted by
@@ -783,6 +782,52 @@ public final class FxQuads {
 
     private static final org.joml.Vector4f SCREEN = new org.joml.Vector4f();
     private static final float[] SCREEN_X = new float[4], SCREEN_Y = new float[4];
+    private static final float[] CLIP_X = new float[4], CLIP_Y = new float[4], CLIP_W = new float[4], RECT = new float[4];
+    /** View depth of the camera's near plane, blocks (Minecraft's projection: 0.05): nothing nearer is rasterised. */
+    static final float NEAR = 0.05f;
+
+    /**
+     * Screen rectangle (x0, y0, x1, y1 in pixels of a w×h frame, into r) of a quad with clip-space corners (cx, cy, cw): the
+     * quad clipped at the near plane ({@link #NEAR}), so one reaching behind the eye covers only what its front part
+     * projects to (fire around the camera in a burning street reaches behind the eye: taken as the whole frame, each such
+     * quad would cut every tile and pull all smoke behind it to full resolution). false — nothing of it in front of the near
+     * plane.
+     */
+    static boolean screenRect(float[] cx, float[] cy, float[] cw, int w, int h, float[] r) {
+        float x0 = Float.MAX_VALUE, y0 = Float.MAX_VALUE, x1 = -Float.MAX_VALUE, y1 = -Float.MAX_VALUE;
+        boolean any = false;
+        for (int j = 0; j < 4; j++) {
+            int k = (j + 1) & 3;
+            float wa = cw[j], wb = cw[k];
+            boolean ina = wa > NEAR, inb = wb > NEAR;
+            for (int e = 0; e < 2; e++) {
+                float x, y, ww;
+                if (e == 0) {
+                    if (!ina) continue;
+                    x = cx[j];
+                    y = cy[j];
+                    ww = wa;
+                } else {
+                    if (ina == inb) continue;
+                    float t = (NEAR - wa) / (wb - wa);
+                    x = cx[j] + t * (cx[k] - cx[j]);
+                    y = cy[j] + t * (cy[k] - cy[j]);
+                    ww = NEAR;
+                }
+                float sx = (x / ww + 1) * 0.5f * w, sy = (y / ww + 1) * 0.5f * h;
+                x0 = Math.min(x0, sx);
+                y0 = Math.min(y0, sy);
+                x1 = Math.max(x1, sx);
+                y1 = Math.max(y1, sy);
+                any = true;
+            }
+        }
+        r[0] = x0;
+        r[1] = y0;
+        r[2] = x1;
+        r[3] = y1;
+        return any;
+    }
 
     /**
      * Start of the glow pass in the order order (from the far ones): the first quad no farther than {@link #glowReach}.
