@@ -83,14 +83,18 @@ paths:
   envelope samples inlined every kind's density: compiler memory 1126 → 910 MB).
   Near and far, as current engines draw many smoke volumes (Frostbite's and Unreal's local fog volumes and particles in the
   froxel fog, Hillaire 2015; Wronski 2014): in a frame of these volumes alone (`Frame.heroesOnly`) the per-pixel ray marches
-  only the `Quality.heroNear` (LOW 6, MEDIUM 10, HIGH 16) largest on screen (`HeroTiles.score`: half-diagonal over the box's
+  only the `Quality.heroNear` (LOW 4, MEDIUM 6, HIGH 10; half below LOW, `PallPass.nearCount`) largest on screen (`HeroTiles.score`: half-diagonal over the box's
   nearest distance plus a twentieth of its size and a hundredth of its centre's distance; over the centre's distance less half
   the size every box around the eye scored the same, and a raid seen from inside took dozens), and every other volume of the
   table goes to the screen grid: the near volume's froxels (`fx_hero_froxel`, `hero.glsl` `heroGridCell`; the pall's own atlases,
   reprojection and sums, idle in such frames) sliced to `HeroTiles.gridFar` (the farthest grid volume's far depth, a power of two
   in 256–16384 blocks; the previous volume keeps its own slicing, `HeroGridPrev`). A volume's ray weight (texel 11.w) rises
   smoothly across ±15 % of the size threshold, which follows the `heroNear`-th size over `NEAR_SETTLE` 0.3 s, so it crossfades
-  between ray and grid, never pops; the ray never takes more than twice `heroNear` (the threshold's lag after a jump).
+  between ray and grid, never pops; the ray never takes more than 1.5 `heroNear` (the threshold's lag after a jump). A cloud
+  close by stays in the ray: the grid drew a young cap 80 m away as a smooth black ball and its bounds as a ring (frames), the
+  ray its billows; the grid suits what is a few dozen cells across or less. Grid cells light a cloud's billows (their own
+  shadow) when it is `HERO_FINE_PX` pixels across. Scene bench (floor rung, 2560 × 1600, near count 10): the ray's near volumes
+  cost 4–8 ms, the grid's cells 2–4, its carve 1–4, the light cache 0.2–1.4 from 16 to 300 strikes.
   The grid's lists are one per screen tile (`HeroTiles`, `MushroomField.GRID_ROW`), each entry the volume and the slices its
   boxes reach there packed in one float (`HeroTiles.packed`): a cell skips a volume outside its slice without reading it (depth
   bins of 16 slices asked 160 000 entries at a 150-strike raid seen from 100 m up and dropped a pool's worth at 300; per-entry
