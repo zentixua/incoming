@@ -112,7 +112,6 @@ done
 client() {
   local name=$1
   mkdir -p "$RUN/$name/logs"
-  python3 "$ROOT/tools/essential_loader.py" "$RUN/$name"
   ln -sfn ../mods "$RUN/$name/mods"
   cat > "$RUN/$name/options.txt" <<OPT
 onboardAccessibility:false

@@ -239,7 +239,6 @@ sample-type = int16
 file = $RUN/audio.wav
 CONF
   client_options "$RUN/options.txt"
-  python3 "$ROOT/tools/essential_loader.py" "$RUN"
   mkdir -p "$RUN/config"
   if [ -n "$sodium" ]; then
     # Sodium's renderer with Iris loaded and no shader pack (the vanilla picture through Sodium)

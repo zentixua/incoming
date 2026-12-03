@@ -12,7 +12,6 @@ import shlex
 import shutil
 import signal
 import subprocess
-import sys
 import threading
 import time
 import uuid
@@ -20,9 +19,6 @@ from pathlib import Path
 
 import plan
 import results
-
-sys.path.append(str(Path(__file__).resolve().parent.parent))
-import essential_loader  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
@@ -106,7 +102,6 @@ def prepare_game(game, jar, pack_file, mods, scenes_sel):
     # NeoForge 21.1 server settings live in game config/ (world serverconfig only overrides them)
     (game / "config" / "incoming-server.toml").write_text(server_toml(scenes.get("server_config", {})))
     (game / "options.txt").write_text(OPTIONS)
-    essential_loader.disable_auto_update(str(game))
     (game / "alsoft.conf").write_text(f"[general]\ndrivers = wave\nfrequency = 48000\nchannels = stereo\nsample-type = int16\n"
                                       f"[wave]\nfile = {game / 'audio.wav'}\n")
     p = plan.build(scenes, scenes_sel)
