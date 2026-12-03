@@ -1,7 +1,6 @@
 package ua.zentix.incoming.client.fx.layer;
 
 import org.junit.jupiter.api.Test;
-import ua.zentix.incoming.IncomingConfig.Client.Bloom;
 import ua.zentix.incoming.client.nuclear.GlslFunction;
 
 import java.io.IOException;
@@ -53,16 +52,25 @@ class FxBloomTest {
      * pyramid edge — 35 %; round (diagonal the same, as along the axes: without level squares), falls off without steps
      * or bands, energy — the same as the source's.
      */
+    /** The one effects setting picks the glow: none at OFF, the first level at LOW and MEDIUM, one octave finer at HIGH. */
+    @Test
+    void effectsQualityPicksTheGlow() {
+        assertEquals(FxBloom.Mode.OFF, FxBloom.mode(ua.zentix.incoming.IncomingConfig.Client.EffectsQuality.OFF));
+        assertEquals(FxBloom.Mode.FAST, FxBloom.mode(ua.zentix.incoming.IncomingConfig.Client.EffectsQuality.LOW));
+        assertEquals(FxBloom.Mode.FAST, FxBloom.mode(ua.zentix.incoming.IncomingConfig.Client.EffectsQuality.MEDIUM));
+        assertEquals(FxBloom.Mode.FULL, FxBloom.mode(ua.zentix.incoming.IncomingConfig.Client.EffectsQuality.HIGH));
+    }
+
     @Test
     void haloFollowsTheEyeScatterLaw() {
         int w = 2560, h = 1600, cx = 1280, cy = 800;
         assertEquals(3, FxBloom.first(h), "levels as in the pack: one octave deeper than 1080");
-        assertEquals(2, FxBloom.glowLevel(h, Bloom.FULL), "FULL: emission pass one octave finer than the first level");
-        assertEquals(3, FxBloom.glowLevel(h, Bloom.FAST), "FAST: emission pass — the first level itself");
+        assertEquals(2, FxBloom.glowLevel(h, FxBloom.Mode.FULL), "FULL: emission pass one octave finer than the first level");
+        assertEquals(3, FxBloom.glowLevel(h, FxBloom.Mode.FAST), "FAST: emission pass — the first level itself");
         int levels = FxBloom.last(w, h) - FxBloom.first(h) + 1;
         assertEquals(FxBloom.LEVELS, levels);
         double law = 1 / (levels * 2 * Math.PI * Math.log(2));
-        for (Bloom q : new Bloom[]{Bloom.FULL, Bloom.FAST}) {
+        for (FxBloom.Mode q : new FxBloom.Mode[]{FxBloom.Mode.FULL, FxBloom.Mode.FAST}) {
             int g = FxBloom.glowLevel(h, q);
             FxBloom.Image b = FxBloom.halo(point(w, h, g, cx, cy), w, h, g);
             assertEquals(1, b.sum(), 0.03, q + ": halo energy — source energy");
@@ -96,7 +104,7 @@ class FxBloomTest {
         GlslFunction curve = GlslFunction.parse(read("include/bloom.glsl"), "bloomCurve");
         int levels = FxBloom.last(w, h) - FxBloom.first(h) + 1;
         double law = 1 / (levels * 2 * Math.PI * Math.log(2));
-        for (Bloom q : new Bloom[]{Bloom.FULL, Bloom.FAST}) {
+        for (FxBloom.Mode q : new FxBloom.Mode[]{FxBloom.Mode.FULL, FxBloom.Mode.FAST}) {
             int g = FxBloom.glowLevel(h, q);
             // fireball with a radius of 30 pixels at the white point
             double energy = Math.PI * 30 * 30 * FxBloom.WHITE;
@@ -132,7 +140,7 @@ class FxBloomTest {
         GlslFunction covers = GlslFunction.parse(glsl, "bloomCovers"), through = GlslFunction.parse(glsl, "bloomThrough");
         int w = 2560, h = 1600, cx = 1280, cy = 800, r = 120, band0 = cx + 40, band1 = cx + 200;
         double smoke = 0.8, fire = FxBloom.WHITE;
-        for (Bloom q : new Bloom[]{Bloom.FULL, Bloom.FAST}) {
+        for (FxBloom.Mode q : new FxBloom.Mode[]{FxBloom.Mode.FULL, FxBloom.Mode.FAST}) {
             int g = FxBloom.glowLevel(h, q), k = 1 << g, gw = FxBloom.size(w, g), gh = FxBloom.size(h, g);
             FxBloom.Image[] emission = {FxBloom.Image.of(gw, gh), FxBloom.Image.of(gw, gh)};
             FxBloom.Image[] covered = {FxBloom.Image.of(gw, gh), FxBloom.Image.of(gw, gh)};
@@ -194,7 +202,7 @@ class FxBloomTest {
     @Test
     void movingSourceKeepsItsHalo() {
         int w = 2560, h = 1600;
-        for (Bloom q : new Bloom[]{Bloom.FULL, Bloom.FAST}) {
+        for (FxBloom.Mode q : new FxBloom.Mode[]{FxBloom.Mode.FULL, FxBloom.Mode.FAST}) {
             int g = FxBloom.glowLevel(h, q);
             FxBloom.Image ref = FxBloom.halo(point(w, h, g, 1000, 700), w, h, g);
             double near = ref.at(1040, 700), far = ref.at(1300, 700);

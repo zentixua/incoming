@@ -8,7 +8,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 import org.jetbrains.annotations.Nullable;
 
 /** NeoForge's spec correction hook runs before load events and before unknown keys are removed. */
-public record ServerConfigMigration(ModConfigSpec delegate) implements IConfigSpec {
+public record ServerConfigMigration(ModConfigSpec delegate) implements IConfigSpec, ConfigMigration {
     private static final String OLD = "world.siren", CURRENT = "world.early_warning";
     /**
      * Substation repair time was real minutes; it is game hours now (on the world clock): 15 minutes were 18 000 ticks,

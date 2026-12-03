@@ -675,7 +675,7 @@ public final class ClientScenario {
         pall = true;
         at(40, () -> {
             String q = System.getenv().getOrDefault("INCOMING_PALL", "LOW");
-            ua.zentix.incoming.IncomingConfig.CLIENT.nukeDustQuality.set(ua.zentix.incoming.IncomingConfig.Client.DustQuality.valueOf(q));
+            ua.zentix.incoming.IncomingConfig.CLIENT.effectsQuality.set(ua.zentix.incoming.IncomingConfig.Client.EffectsQuality.valueOf(q));
             cmd("time set 6000");
             cmd("weather clear");
             cmd("tp @s 0 200 2500 180 0");
@@ -757,7 +757,7 @@ public final class ClientScenario {
             at(20, () -> mushroomYaw = landYaw(BELOW_M));
             at(40, () -> {
                 String q = System.getenv().getOrDefault("INCOMING_PALL", "MEDIUM");
-                ua.zentix.incoming.IncomingConfig.CLIENT.nukeDustQuality.set(ua.zentix.incoming.IncomingConfig.Client.DustQuality.valueOf(q));
+                ua.zentix.incoming.IncomingConfig.CLIENT.effectsQuality.set(ua.zentix.incoming.IncomingConfig.Client.EffectsQuality.valueOf(q));
                 ua.zentix.incoming.IncomingConfig.SERVER.scalePreset.set(ua.zentix.incoming.IncomingConfig.ScalePreset.CUSTOM);
                 ua.zentix.incoming.IncomingConfig.SERVER.nukeWaveSpeed.set(0.5);
                 ua.zentix.incoming.IncomingConfig.SERVER.nukeMaxYield.set(1000);
@@ -784,7 +784,7 @@ public final class ClientScenario {
             at(20, () -> mushroomYaw = landYaw(BLANKET_M));
             at(40, () -> {
                 String q = System.getenv().getOrDefault("INCOMING_PALL", "MEDIUM");
-                ua.zentix.incoming.IncomingConfig.CLIENT.nukeDustQuality.set(ua.zentix.incoming.IncomingConfig.Client.DustQuality.valueOf(q));
+                ua.zentix.incoming.IncomingConfig.CLIENT.effectsQuality.set(ua.zentix.incoming.IncomingConfig.Client.EffectsQuality.valueOf(q));
                 // as on the host servers: the distant wave is slower than the real one
                 ua.zentix.incoming.IncomingConfig.SERVER.scalePreset.set(ua.zentix.incoming.IncomingConfig.ScalePreset.CUSTOM);
                 ua.zentix.incoming.IncomingConfig.SERVER.nukeWaveSpeed.set(Double.parseDouble(System.getenv().getOrDefault("INCOMING_WAVE_SPEED", "0.2")));
@@ -837,7 +837,7 @@ public final class ClientScenario {
             at(20, () -> mushroomYaw = landYaw(FILM_M));
             at(40, () -> {
                 String q = System.getenv().getOrDefault("INCOMING_PALL", "MEDIUM");
-                ua.zentix.incoming.IncomingConfig.CLIENT.nukeDustQuality.set(ua.zentix.incoming.IncomingConfig.Client.DustQuality.valueOf(q));
+                ua.zentix.incoming.IncomingConfig.CLIENT.effectsQuality.set(ua.zentix.incoming.IncomingConfig.Client.EffectsQuality.valueOf(q));
                 var level = Minecraft.getInstance().getSingleplayerServer().overworld();
                 int ground = level.getChunkSource().getGenerator().getBaseHeight(0, 0, Heightmap.Types.WORLD_SURFACE_WG, level,
                         level.getChunkSource().randomState());
@@ -861,7 +861,7 @@ public final class ClientScenario {
         at(20, () -> mushroomYaw = landYaw(far));
         at(40, () -> {
             String q = System.getenv().getOrDefault("INCOMING_PALL", "MEDIUM");
-            ua.zentix.incoming.IncomingConfig.CLIENT.nukeDustQuality.set(ua.zentix.incoming.IncomingConfig.Client.DustQuality.valueOf(q));
+            ua.zentix.incoming.IncomingConfig.CLIENT.effectsQuality.set(ua.zentix.incoming.IncomingConfig.Client.EffectsQuality.valueOf(q));
             cmd(night ? "time set 18000" : "time set 1500");
             cmd("weather clear");
             cmd("tp @s 0.5 270 0.5 " + mushroomYaw + " " + System.getenv().getOrDefault("INCOMING_MUSHROOM_PITCH", "-14"));
@@ -1124,7 +1124,7 @@ public final class ClientScenario {
         hover = true;
         at(40, () -> {
             String q = System.getenv().getOrDefault("INCOMING_PALL", "MEDIUM");
-            ua.zentix.incoming.IncomingConfig.CLIENT.nukeDustQuality.set(ua.zentix.incoming.IncomingConfig.Client.DustQuality.valueOf(q));
+            ua.zentix.incoming.IncomingConfig.CLIENT.effectsQuality.set(ua.zentix.incoming.IncomingConfig.Client.EffectsQuality.valueOf(q));
             cmd("time set 4000");
             cmd("weather clear");
             pickEpicentre();
@@ -1674,7 +1674,7 @@ public final class ClientScenario {
         int[] towersZ = {-1560, -1440};
         at(40, () -> {
             String q = System.getenv().getOrDefault("INCOMING_PALL", "MEDIUM");
-            ua.zentix.incoming.IncomingConfig.CLIENT.nukeDustQuality.set(ua.zentix.incoming.IncomingConfig.Client.DustQuality.valueOf(q));
+            ua.zentix.incoming.IncomingConfig.CLIENT.effectsQuality.set(ua.zentix.incoming.IncomingConfig.Client.EffectsQuality.valueOf(q));
             Minecraft.getInstance().options.fov().set(50);
             cmd(frontMine ? "time set 6000" : "time set 18000");
             cmd("weather clear");
@@ -1848,11 +1848,11 @@ public final class ClientScenario {
 
     /** The same, the picture is done using {@code wait} tick (with the shader pack on the software OpenGL the frame is drawn less often). */
     private void offShot(int t, String name, int wait) {
-        var quality = ua.zentix.incoming.IncomingConfig.CLIENT.nukeDustQuality;
-        var was = new Object() { ua.zentix.incoming.IncomingConfig.Client.DustQuality q; };
+        var quality = ua.zentix.incoming.IncomingConfig.CLIENT.effectsQuality;
+        var was = new Object() { ua.zentix.incoming.IncomingConfig.Client.EffectsQuality q; };
         at(t + 2, () -> {
             was.q = quality.get();
-            quality.set(ua.zentix.incoming.IncomingConfig.Client.DustQuality.OFF);
+            quality.set(ua.zentix.incoming.IncomingConfig.Client.EffectsQuality.OFF);
         });
         shot(t + 2 + wait, "pall_" + name);
         at(t + 3 + wait, () -> quality.set(was.q));
@@ -4199,8 +4199,8 @@ public final class ClientScenario {
                     ua.zentix.incoming.IncomingConfig.SERVER.scalePreset.set(ua.zentix.incoming.IncomingConfig.ScalePreset.CUSTOM);
                     ua.zentix.incoming.IncomingConfig.SERVER.nukeWaveSpeed.set(Double.parseDouble(step.arg()));
                 });
-                case PALL -> at(step.tick(), () -> ua.zentix.incoming.IncomingConfig.CLIENT.nukeDustQuality.set(
-                        ua.zentix.incoming.IncomingConfig.Client.DustQuality.valueOf(step.arg())));
+                case PALL -> at(step.tick(), () -> ua.zentix.incoming.IncomingConfig.CLIENT.effectsQuality.set(
+                        ua.zentix.incoming.IncomingConfig.Client.EffectsQuality.valueOf(step.arg())));
                 case PAIR -> {
                     shot(step.tick(), step.arg());
                     offShot(step.tick() + 1, step.arg() + "_off", 3);

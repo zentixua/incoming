@@ -12,11 +12,11 @@ import net.neoforged.fml.config.ModConfigs;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen.ConfigurationSectionScreen;
 import net.neoforged.neoforge.common.ModConfigSpec;
-import ua.zentix.incoming.ServerConfigMigration;
+import ua.zentix.incoming.ConfigMigration;
 
 import java.util.List;
 
-/** Standard NeoForge editor with the server's migration decorator unwrapped for value widgets. */
+/** Standard NeoForge editor with the configs' migration decorators unwrapped for value widgets. */
 public final class IncomingConfigScreen extends OptionsSubScreen {
     private final ModContainer mod;
 
@@ -30,7 +30,7 @@ public final class IncomingConfigScreen extends OptionsSubScreen {
         for (ModConfig.Type type : ModConfig.Type.values()) {
             for (ModConfig config : ModConfigs.getConfigSet(type)) {
                 if (!config.getModId().equals(mod.getModId())) continue;
-                ModConfigSpec spec = config.getSpec() instanceof ServerConfigMigration migration
+                ModConfigSpec spec = config.getSpec() instanceof ConfigMigration migration
                         ? migration.delegate() : (ModConfigSpec) config.getSpec();
                 Component title = Component.translatable("neoforge.configuration.uitext.type." + type.extension(), mod.getModInfo().getDisplayName());
                 Button button = Button.builder(title, b -> minecraft.setScreen(new Section(this, config, spec, title)))
