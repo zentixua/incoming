@@ -78,8 +78,10 @@ public final class HeroTiles {
     static final double NEAR_BAND = 0.15;
     /** The threshold follows the {@code near}-th size on screen over this time, s (a new strike close by moves it in steps). */
     static final double NEAR_SETTLE = 0.3;
-    private static final int[] GRID_DEMAND = new int[GRID_CLUSTERS], GRID_START = new int[GRID_CLUSTERS], GRID_FILL = new int[GRID_CLUSTERS];
-    private static final int[] GRID_LAST = new int[GRID_CLUSTERS];
+    private static final int[] GRID_DEMAND = new int[GRID_CLUSTERS], GRID_LAST = new int[GRID_CLUSTERS];
+    /** Entries a cluster's scratch list holds (a raid's densest cluster asks a few hundred). */
+    static final int GRID_SCRATCH = 1024;
+    private static final int[] SCRATCH = new int[GRID_CLUSTERS * GRID_SCRATCH];
     /** The size threshold this frame (negative: none yet) and the time of the last binning. */
     private static double theta = -1;
     private static long thetaNanos;
@@ -323,73 +325,64 @@ public final class HeroTiles {
 
     /**
      * The grid's cluster lists of the listed rows whose ray weight is below 1, nearest box first, into {@code table} at {@code
-     * lists}: {@link #GRID_HEADER} cluster headers, then the pool. Each entry is the volume with the slices its boxes reach in the
-     * cluster's tile (a grid to {@code far}); its boxes over one cluster make one entry, their slices joined. Returns the entries
-     * written.
+     * lists}: {@link #GRID_HEADER} cluster headers, then the pool. Each entry is the volume with the slices its boxes over the
+     * cluster span (each box's whole depth); its boxes over one cluster make one entry, their slices joined. One pass over the
+     * boxes into each cluster's scratch list (at most {@link #GRID_SCRATCH}, nearest first), then the pool's share of each
+     * (water filling past the pool) copied: two passes over the boxes were the render thread's largest cost of the mod at a raid's
+     * peak (JFR, 150 strikes). Returns the entries written.
      */
     private static int gridLists(float[] table, int lists, int n, float far) {
         Arrays.fill(GRID_DEMAND, 0);
-        Arrays.fill(GRID_FILL, 0);
+        Arrays.fill(GRID_LAST, 0);
+        int perBin = SLICES / BINS, lost = 0;
         long demand = 0;
-        int perBin = SLICES / BINS, most = Integer.MAX_VALUE, e = 0, lost = 0, at = lists + GRID_HEADER * 4;
-        for (int pass = 0; pass < 2; pass++) {
-            if (pass == 1) {
-                most = waterLevel(GRID_DEMAND, GRID_CLUSTERS, demand, GRID_POOL);
-                int offset = 0, densest = 0;
-                for (int c = 0; c < GRID_CLUSTERS; c++) {
-                    int take = Math.min(GRID_DEMAND[c], most);
-                    GRID_START[c] = offset;
-                    table[lists + c * 4] = offset;
-                    table[lists + c * 4 + 1] = take;
-                    table[lists + c * 4 + 2] = 0;
-                    table[lists + c * 4 + 3] = 0;
-                    offset += take;
-                    densest = Math.max(densest, GRID_DEMAND[c]);
-                }
-                lastDensest = densest;
-            }
-            Arrays.fill(GRID_LAST, 0);
-            for (int i = 0; i < n; i++) {
-                int s = (int) ORDER[i];
-                if (WEIGHT[s] >= 1) continue;
-                int id = SLOT[s] + 1;
-                for (int b = 0; b < RECTS; b++) {
-                    int r = (s * RECTS + b) * 4;
-                    if (RECT[r] < 0) continue;
-                    int s0 = slice(DEPTH[(s * RECTS + b) * 2], far), s1 = slice(DEPTH[(s * RECTS + b) * 2 + 1], far);
-                    for (int bin = s0 / perBin; bin <= s1 / perBin; bin++)
-                        for (int ty = RECT[r + 1] / 2; ty <= RECT[r + 3] / 2; ty++)
-                            for (int tx = RECT[r] / 2; tx <= RECT[r + 2] / 2; tx++) {
-                                int c = (bin * GRID_TY + ty) * GRID_TX + tx;
-                                if (GRID_LAST[c] == id) {
-                                    // the row's earlier box over this cluster: one entry, the slices joined
-                                    if (pass == 1 && GRID_FILL[c] > 0 && GRID_FILL[c] <= most) {
-                                        int k = at + GRID_START[c] + GRID_FILL[c] - 1;
-                                        int v = (int) table[k], f0 = (v >> 10) & 63, f1 = v >> 16;
-                                        if ((v & 1023) == id) table[k] = packed(id, Math.min(f0, s0), Math.max(f1, s1));
-                                    }
-                                    continue;
+        for (int i = 0; i < n; i++) {
+            int s = (int) ORDER[i];
+            if (WEIGHT[s] >= 1) continue;
+            int id = SLOT[s] + 1;
+            for (int b = 0; b < RECTS; b++) {
+                int r = (s * RECTS + b) * 4;
+                if (RECT[r] < 0) continue;
+                int s0 = slice(DEPTH[(s * RECTS + b) * 2], far), s1 = slice(DEPTH[(s * RECTS + b) * 2 + 1], far);
+                int y0 = RECT[r + 1] / 2, y1 = RECT[r + 3] / 2, x0 = RECT[r] / 2, x1 = RECT[r + 2] / 2;
+                for (int bin = s0 / perBin; bin <= s1 / perBin; bin++)
+                    for (int ty = y0; ty <= y1; ty++) {
+                        int row = (bin * GRID_TY + ty) * GRID_TX;
+                        for (int tx = x0; tx <= x1; tx++) {
+                            int c = row + tx, k = GRID_DEMAND[c];
+                            if (GRID_LAST[c] == id) {
+                                // the row's earlier box over this cluster: one entry, the slices joined
+                                if (k > 0 && k <= GRID_SCRATCH) {
+                                    int at = c * GRID_SCRATCH + k - 1, v = SCRATCH[at];
+                                    if ((v & 1023) == id) SCRATCH[at] = id + 1024 * Math.min((v >> 10) & 63, s0) + 65536 * Math.max(v >> 16, s1);
                                 }
-                                GRID_LAST[c] = id;
-                                if (pass == 0) {
-                                    GRID_DEMAND[c]++;
-                                    demand++;
-                                    continue;
-                                }
-                                if (GRID_FILL[c] >= most) {
-                                    lost++;
-                                    continue;
-                                }
-                                table[at + GRID_START[c] + GRID_FILL[c]] = packed(id, s0, s1);
-                                GRID_FILL[c]++;
-                                e++;
+                                continue;
                             }
-                }
+                            GRID_LAST[c] = id;
+                            GRID_DEMAND[c] = k + 1;
+                            demand++;
+                            if (k < GRID_SCRATCH) SCRATCH[c * GRID_SCRATCH + k] = id + 1024 * s0 + 65536 * s1;
+                        }
+                    }
             }
         }
+        int most = Math.min(waterLevel(GRID_DEMAND, GRID_CLUSTERS, demand, GRID_POOL), GRID_SCRATCH);
+        int offset = 0, densest = 0, at = lists + GRID_HEADER * 4;
+        for (int c = 0; c < GRID_CLUSTERS; c++) {
+            int take = Math.min(GRID_DEMAND[c], most);
+            table[lists + c * 4] = offset;
+            table[lists + c * 4 + 1] = take;
+            table[lists + c * 4 + 2] = 0;
+            table[lists + c * 4 + 3] = 0;
+            for (int k = 0; k < take; k++) table[at + offset + k] = SCRATCH[c * GRID_SCRATCH + k];
+            offset += take;
+            lost += GRID_DEMAND[c] - take;
+            densest = Math.max(densest, GRID_DEMAND[c]);
+        }
+        lastDensest = densest;
         lastLost = lost;
         lastDemand = demand;
-        return e;
+        return offset;
     }
 
     /** The water level of the pool's share: all each list asks while the pool holds the frame's demand, else the same most for every list. */
