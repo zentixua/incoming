@@ -254,6 +254,7 @@ public final class Puffs implements SmokeGrid.Source {
             Thermal th = p.thermal;
             double fade = fade(p, t);
             // its own identity: the replay's rates and a scattered source's parts follow each puff, not the emission order
+            if (scattered) out.part();
             out.slot(p.id());
             out.blob(p.x + th.driftX(t), p.y + th.height(t), p.z + th.driftZ(t), th.sigmaH(t), th.sigmaV(t), p.soot * fade, p.dust * fade, 0,
                     dustR, dustG, dustB, th.kelvin(t), th.rise(t));

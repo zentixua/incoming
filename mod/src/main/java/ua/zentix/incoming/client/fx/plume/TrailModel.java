@@ -226,7 +226,7 @@ public final class TrailModel {
     }
 
     /**
-     * Same for fraction mass of point matter (the remainder drawn otherwise, as baked puffs): depth — mass × smoke and ice depths
+     * Same for fraction mass of point matter (the remainder drawn otherwise): depth — mass × smoke and ice depths
      * (including ice from entrained-air vapour); same cross-section and rise.
      */
     public static void look(Trail t, double age, double inverseSpeed, double iceLife, double wind, double excess, double riseScale, double brunt,

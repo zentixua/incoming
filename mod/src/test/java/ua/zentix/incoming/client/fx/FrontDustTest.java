@@ -106,11 +106,6 @@ class FrontDustTest {
     }
 
     /**
-     * General limit: after each explosion of a salvo or series of visible areas, everyone has no more than {@code ALL_PATCHES}; thinning
-     *  does not lose or create mass (Σ area × contrast is the same for each explosion) and does not open the ring: each point
-     *  of the disruption ring is within 2σ from the middle of the drawn billows. As long as there is someone to thin out, everyone has dust.
-     */
-    /**
      * The patches go out around the ring by angle, so the matter rows' ten capsules (equal extinction shares in emission order) are
      * ten sectors of it, each centred out on the ring; ring by ring, a capsule ran through the blast's centre.
      */
@@ -147,6 +142,11 @@ class FrontDustTest {
         }
     }
 
+    /**
+     * General limit: after each explosion of a salvo or series of visible areas, everyone has no more than {@code ALL_PATCHES}; thinning
+     *  does not lose or create mass (Σ area × contrast is the same for each explosion) and does not open the ring: each point
+     *  of the disruption ring is within 2σ from the middle of the drawn billows. As long as there is someone to thin out, everyone has dust.
+     */
     @Test
     void sharedLimitHoldsWithoutLosingTheRings() {
         FrontDust.Ground grass = (bx, bz) -> new FrontDust.Cover(63, false);

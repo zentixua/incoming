@@ -201,6 +201,7 @@ final class BlastDust implements SmokeGrid.Source {
             drawn++;
             tauMax = Math.max(tauMax, tau);
             massDrawn += mass;
+            out.part();
             out.slot(s.id);
             out.segment(s.x + 0.5 * (hx + tx), s.y + 0.5 * (hy + ty), s.z + 0.5 * (hz + tz), 0.5 * (hx - tx), 0.5 * (hy - ty), 0.5 * (hz - tz),
                     sigma, sigma, 0, mass * DustModel.K_MIX / dustK, 0, dustR, dustG, dustB, CloudModel.T_AIR_K, 0);

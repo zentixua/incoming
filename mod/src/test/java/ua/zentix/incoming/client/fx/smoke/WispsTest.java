@@ -64,4 +64,18 @@ class WispsTest {
         assertTrue(emitted(w, t0 + 2.1).isEmpty(), "gone at the end of its life");
         assertTrue(w.ended());
     }
+
+    /** A burst stays its own part when its first wisp has ended: two launches far apart never share a capsule. */
+    @Test
+    void aBurstStaysItsOwnPartAfterItsFirstWispEnds() {
+        Wisps w = Wisps.shared(null, 2, true);
+        double t0 = SmokeGrid.seconds(0);
+        w.burst();
+        Wisps.spec().life(40).add(w, 0, 70, 0, Air.CALM);
+        w.burst();
+        Wisps.spec().life(10).add(w, 500, 70, 0, Air.CALM);
+        Wisps.spec().life(40).add(w, 501, 70, 0, Air.CALM);
+        List<Object> at = emitted(w, t0 + 1);
+        assertEquals(List.of("part", Blob.class, "part", Blob.class), at.stream().map(o -> o instanceof Blob ? Blob.class : o).toList());
+    }
 }

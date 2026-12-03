@@ -191,6 +191,8 @@ public final class MatterRows {
         if (frame != frameId) {
             frameId = frame;
             FRAME.clear();
+            // here, not in write: with the volume off no rows are written, yet sources still pass their strips on
+            CAPTURES.values().removeIf(c -> c.source.ended());
         }
         Capture c = CAPTURES.computeIfAbsent(s, Capture::new);
         c.begin();
@@ -214,7 +216,6 @@ public final class MatterRows {
      */
     public static int write(Vec3 eye, float[] table, int row, int from, int max) {
         long t0 = System.nanoTime();
-        CAPTURES.values().removeIf(c -> c.source.ended());
         int k = 0;
         clumps = 0;
         int scatteredRows = 0, budget = (int) (SCATTERED_ROWS * max), written = 0, caps = 0;

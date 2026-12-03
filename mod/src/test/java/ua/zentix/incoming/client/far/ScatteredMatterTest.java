@@ -112,4 +112,36 @@ class ScatteredMatterTest {
         }
         assertEquals(1, c.parts);
     }
+
+    /**
+     * A nuke over a raid: scattered matter at its full share and 1000 ordinary sources besides; every ordinary source still gets
+     * a capsule (one capsule each, five a row, in the other half of the rows).
+     */
+    @Test
+    void scatteredShareLeavesEveryOtherSourceACapsule() {
+        long frame = 77;
+        SmokeGrid.Source city = new SmokeGrid.Source() {
+            @Override public boolean emit(double seconds, SmokeGrid.Sink out) { return true; }
+            @Override public boolean scattered() { return true; }
+        };
+        MatterRows.Capture c = MatterRows.sink(city, frame);
+        for (int i = 0; i < 2000; i++) {
+            c.part();
+            c.blob(i, 70, 50, 1, 1, 0, 0.1, 0, 0.6f, 0.6f, 0.6f, CloudModel.T_AIR_K, 0);
+        }
+        for (int i = 0; i < 1000; i++) {
+            MatterRows.Capture o = MatterRows.sink(MatterRowsTest.source(0), frame);
+            o.blob(3 * i, 70, -50, 2, 2, 0, 0.1, 0, 0.6f, 0.6f, 0.6f, CloudModel.T_AIR_K, 0);
+        }
+        float[] table = new float[512 * HeroShape.TEXELS * 4];
+        int rows = MatterRows.write(new Vec3(0, 70, 0), table, 0, 0, 512);
+        assertEquals(512, rows);
+        java.util.Set<Long> drawn = new java.util.HashSet<>();
+        for (int r = 0; r < rows; r++)
+            for (int j = 0; j < MatterRows.PER_ROW; j++) {
+                int ta = r * HeroShape.TEXELS * 4 + MatterRows.CAPSULE_TEXELS[2 * j] * 4, tb = r * HeroShape.TEXELS * 4 + MatterRows.CAPSULE_TEXELS[2 * j + 1] * 4;
+                if (table[tb + 3] > 0 && table[ta + 2] < 0) drawn.add(Math.round(table[ta] / 3.0));
+            }
+        assertEquals(1000, drawn.size(), "every ordinary source drawn");
+    }
 }

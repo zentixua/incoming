@@ -284,14 +284,14 @@ public final class NearLitter {
         return lift.releaseShare() > 0 && Math.hypot(lift.horizontalMps(), lift.verticalMps()) >= MIN_KICK_MPS;
     }
 
+    /** The site dust's billows (volume matter, {@link Wisps}: the source's ten capsules in emission order). */
+    private static Wisps dustWisps;
+
     /**
      * Site fine dust: a puff shifted away from the blast by phase air over {@link LocalLitter.Lift#airDisplacementM}
      * (quickly, during the phase); then barely settling ({@link #DUST_SETTLE_MPS}), spreading and drifting. Opacity — optical depth of lifted mass
      * over puff area ({@link DustModel#K_MIX}), capped at {@link #PUFF_ALPHA} (presentation).
      */
-    /** The site dust's billows, one capsule each (volume matter, {@link Wisps}). */
-    private static Wisps dustWisps;
-
     private static boolean dust(ClientLevel level, LocalLitter.Lift lift, BlockState cover, double x, double y, double z, double ox, double oz,
                                 int delay, RandomSource rnd) {
         if (!(lift.massKgPerM2() > 0)) return false;

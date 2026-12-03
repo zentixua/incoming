@@ -1125,10 +1125,10 @@ paths:
   (`Exhaust.debris`: a tree's face `FirePlume.BLOCK_WATTS` per 0.1 s of path), a loose clod's dust (only
   `BlockTags.MINEABLE_WITH_SHOVEL`: stone and planks have no detachable dust, BLASTSEQ D12; `Exhaust.CLOD_DUST_PER_M`, est.)
   and a spent booster's smouldering nozzle (`Exhaust.SPENT_SMOKE_PER_S`, est., its first 3.5 s); `PuffsTrailTest`. The
-  smoke wisps of a nuclear flash are puffs (`FlashAftermath.Smoke`: pyrolysis — the mass of
-  volatiles by light above a threshold and the heat of gasification of wood; the wave sweeps the wisp away — the
-  ejection's lifetime). An aerosol with its own attenuation goes as dust with the same attenuation (`SmokeGrid.dustK`).
-  The puff frame at the source is one — by the growth of the youngest ejection.
+  smoke wisps of a nuclear flash are `Puffs.spread` (a scattered source, client-smoke.md: a capsule each;
+  `FlashAftermath.Smoke`: pyrolysis — the mass of volatiles by light above a threshold and the heat of gasification of
+  wood; the wave sweeps the wisp away — the ejection's lifetime). An aerosol with its own attenuation goes as dust with the
+  same attenuation (`SmokeGrid.dustK`).
 - A knocked-out substation — a transformer-oil hearth in `FireSmoke` (`FireSmoke.Fuel.OIL`, ~3.6 MW), while the block is
   knocked out (`SubstationBlock.out`; for a player who joined later — by the block's random tick, `ClientHooks.substation`).
   Fire hearths — with fuel (`FireSmoke.Fuel`); Minecraft fire on blocks is not a mod hearth. The flames of hearths and

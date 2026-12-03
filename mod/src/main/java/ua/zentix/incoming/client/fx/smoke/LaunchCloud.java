@@ -6,7 +6,7 @@ import ua.zentix.incoming.nuclear.model.DustModel;
 /**
  * Launch cloud at launcher: engine products while jet strikes ground and the dust it raises form one warm
  * cloud ({@link Thermal}, same law as blast cloud): rises, drifts with wind and spreads like any client cloud
- * (drawn by baked effects-layer billows, {@code far/SmokeRibbons}; those ticks' trail ribbon points carry only
+ * (drawn by the volume as matter rows, {@code far/MatterRows}; those ticks' trail ribbon points carry only
  * nozzle-to-ground jet column, {@link #column}). Without Minecraft: caller supplies ground position, soil and air.
  * <p>
  * <b>When products form a cloud rather than trail.</b> A jet remains a jet while momentum carries it: at Morton

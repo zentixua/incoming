@@ -22,11 +22,12 @@ public final class Wisps implements SmokeGrid.Source {
 
     private record Wisp(int id, double born, double x, double y, double z, double vx, double vy, double vz, double ax, double ay,
                         double az, double drag, double size0, double size1, double life, double delay, double fadeIn, double fadeFrom,
-                        double opacity, float r, float g, float b, boolean water, boolean starts) {}
+                        double opacity, float r, float g, float b, boolean water, int burst) {}
 
     private final List<Wisp> wisps = new ArrayList<>();
     private int nextId;
-    private boolean burst;
+    /** The burst the wisps added next belong to ({@link #burst}). */
+    private int burst;
     private final long seed;
     private final boolean scattered;
 
@@ -49,7 +50,7 @@ public final class Wisps implements SmokeGrid.Source {
 
     /** The wisps added next are one burst: one capsule. */
     public Wisps burst() {
-        burst = true;
+        burst++;
         return this;
     }
 
@@ -145,7 +146,6 @@ public final class Wisps implements SmokeGrid.Source {
             double born = SmokeGrid.seconds(0) * 20;
             to.wisps.add(new Wisp(to.nextId++, born, x, y, z, vx, vy, vz, air.wind().x() * push, -gravity, air.wind().z() * push, drag,
                     size0, size1, life, delay, fadeIn, fadeFrom, Math.min(alpha, MOST_OPACITY), r, g, b, water, to.burst));
-            to.burst = false;
         }
     }
 
@@ -158,10 +158,11 @@ public final class Wisps implements SmokeGrid.Source {
     public boolean emit(double seconds, SmokeGrid.Sink out) {
         double now = seconds * 20;
         wisps.removeIf(w -> now - w.born >= w.life);
-        boolean open = false;
+        int last = Integer.MIN_VALUE;
         for (Wisp w : wisps) {
-            if (w.starts || !open) out.part();
-            open = true;
+            // a burst's wisps are emitted together (added together, kept in order) and are one part however many have ended
+            if (w.burst != last) out.part();
+            last = w.burst;
             out.slot(w.id);
             double t = Math.max(now - w.born, 0);
             if (t < w.delay) {

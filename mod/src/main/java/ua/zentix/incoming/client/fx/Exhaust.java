@@ -48,7 +48,7 @@ import java.util.WeakHashMap;
 /**
  * Engines in flight: plume (drawn by {@link ua.zentix.incoming.client.render.StrikeProjectileRenderer} from
  * {@link #plume}), fire and flashes on ignition and launch rail exit, sparks. Engine smoke is not drawn as particles: the trail is a ribbon along path
- * points, baked puffs where it is wide on screen ({@code client.far.FarFlightView}, law — {@link TrailModel}); the launch cloud is a
+ * points at every width ({@code client.far.FarFlightView}, law — {@link TrailModel}); the launch cloud is a
  * cloud source ({@code fx/smoke/LaunchCloud}: products while the jet strikes the ground, and dust it lifts).
  */
 public final class Exhaust {

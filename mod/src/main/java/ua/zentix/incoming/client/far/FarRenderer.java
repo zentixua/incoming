@@ -60,7 +60,7 @@ public final class FarRenderer {
             SPRITES.counts(LAST_FRAME);
             return;
         }
-        // clouds (blast, launch, fire) use baked billows near and far
+        // every smoke source's matter to its matter rows, its strips to the ribbons
         SmokeRibbons.collect(view, SPRITES);
         if (!FarBlasts.isEmpty() || !FarFlightView.isEmpty()) {
             FarBlasts.collect(view, SPRITES, lights);
