@@ -345,6 +345,7 @@ public final class BlastSounds {
         FIRES.removeIf(fire -> !fire.tick(Minecraft.getInstance()));
         FIRE_RAYS.tick(FIRES, ear(), SoundFilters.WORLD, FIRE);
         fireLoops();
+        StrikeClatter.tick();
         MIX.at(ticks);
         // sound actually started after its tick — mix starts at the actual start, like its echoes and impact at the ear
         LATE.removeIf(l -> {
@@ -517,6 +518,7 @@ public final class BlastSounds {
 
     /** All-clear, replay rewind, world exit: forget pending echoes ({@link OwnSources#reset} removes their voices). */
     static void reset() {
+        StrikeClatter.reset();
         ECHOES.forEach(BlastEchoes::stop);
         ECHOES.clear();
         MIX.reset();
