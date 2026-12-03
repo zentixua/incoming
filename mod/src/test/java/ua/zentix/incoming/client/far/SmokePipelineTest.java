@@ -56,12 +56,24 @@ class SmokePipelineTest {
         }
 
         @Override
-        public boolean ribbon(double ax, double ay, double az, double halfA, float alphaA, int lightA, double bx, double by, double bz, double halfB,
-                              float alphaB, int lightB, float r, float g, float b, float[] joint) {
-            calls.add(new double[]{2, ax, ay, az, halfA, alphaA, lightA, bx, by, bz, halfB, alphaB, lightB, r, g, b, joint[0], joint[1], joint[2]});
+        public boolean ribbon(FarSprites.End a, FarSprites.End b, int seed, float[] joint) {
+            // kind, the ends (a's position at 1–3, b's at B…B + 2), seed, across at a
+            int n = FarSprites.Ribbons.FIELDS;
+            double[] c = new double[2 * n + 5];
+            c[0] = 2;
+            FarSprites.Ribbons.write(a, c, 1);
+            FarSprites.Ribbons.write(b, c, B);
+            c[2 * n + 1] = seed;
+            c[2 * n + 2] = joint[0];
+            c[2 * n + 3] = joint[1];
+            c[2 * n + 4] = joint[2];
+            calls.add(c);
             sprites.add(null);
             return true;
         }
+
+        /** Where a ribbon call's end b and its across at a start. */
+        static final int B = 1 + FarSprites.Ribbons.FIELDS, JOINT = 2 * FarSprites.Ribbons.FIELDS + 2;
     }
 
     @AfterEach
@@ -73,7 +85,6 @@ class SmokePipelineTest {
 
     private static Calls frame(List<SmokeGrid.Source> raid, double now, FarView view) {
         Calls c = new Calls();
-        FarFlightView.budget();
         for (SmokeGrid.Source b : raid) b.emit(now, SmokePuffs.sink(view, c, b, now));
         SmokePuffs.flush();
         return c;
@@ -98,9 +109,12 @@ class SmokePipelineTest {
             double[] e = expected.calls.get(k), a = actual.calls.get(k);
             if (e.length != a.length || expected.sprites.get(k) != actual.sprites.get(k)) return "call " + k + " differs in kind or sprite";
             for (int i = 0; i < e.length; i++) {
-                int axis = e[0] == 2 && (i == 1 || i == 7) ? 0 : e[0] == 2 && (i == 2 || i == 8) ? 1 : e[0] == 2 && (i == 3 || i == 9) ? 2
-                        : e[0] < 2 && i >= 1 && i <= 3 ? i - 1 : -1;
+                int axis = e[0] == 2 && (i == 1 || i == Calls.B) ? 0 : e[0] == 2 && (i == 2 || i == Calls.B + 1) ? 1
+                        : e[0] == 2 && (i == 3 || i == Calls.B + 2) ? 2 : e[0] < 2 && i >= 1 && i <= 3 ? i - 1 : -1;
                 double shift = axis == 0 ? ox : axis == 1 ? oy : axis == 2 ? oz : 0;
+                if (Double.isNaN(e[i]) && Double.isNaN(a[i])) continue;
+                // across at a with NaN first: no joint, the other two numbers unread
+                if (e[0] == 2 && i > Calls.JOINT && Double.isNaN(e[Calls.JOINT]) && Double.isNaN(a[Calls.JOINT])) continue;
                 if (!(Math.abs(e[i] + shift - a[i]) <= tolerance)) return "call " + k + " field " + i + ": " + (e[i] + shift) + " vs " + a[i];
             }
         }
@@ -274,7 +288,6 @@ class SmokePipelineTest {
             FarFlightView.reset();
             for (int k = 0; k < 8; k++) frame(raid, now, wide);
             SmokeFillTest.Screen screen = new SmokeFillTest.Screen(zoom);
-            FarFlightView.budget();
             for (SmokeGrid.Source b : raid) b.emit(now, SmokePuffs.sink(zoom, screen, b, now));
             SmokePuffs.flush();
             assertTrue(screen.fill() <= SmokePuffs.FILL_BUDGET + 1e-9, SmokeRaidTest.NAMES[camera] + ": zoomed fill " + screen.fill());
@@ -306,7 +319,6 @@ class SmokePipelineTest {
                 FarFlightView.reset();
                 for (int f = 0; f < 8; f++) frame(raid, now, base);
                 SmokeFillTest.Screen screen = new SmokeFillTest.Screen(v);
-                FarFlightView.budget();
                 for (SmokeGrid.Source b : raid) b.emit(now, SmokePuffs.sink(v, screen, b, now));
                 SmokePuffs.flush();
                 assertTrue(screen.fill() <= SmokePuffs.FILL_BUDGET + 1e-9, String.format(Locale.ROOT, "%s, forward %s, pixel %.3g: drawn fill %.3f",

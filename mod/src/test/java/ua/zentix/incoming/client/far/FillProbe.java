@@ -64,8 +64,7 @@ class FillProbe {
         public void veil(SmokePuffs.Veil veil, int light) {}
 
         @Override
-        public boolean ribbon(double ax, double ay, double az, double halfA, float alphaA, int lightA, double bx, double by, double bz, double halfB,
-                              float alphaB, int lightB, float r, float g, float b, float[] joint) { return true; }
+        public boolean ribbon(FarSprites.End a, FarSprites.End b, int seed, float[] joint) { return true; }
     }
 
     @Test
@@ -91,7 +90,6 @@ class FillProbe {
             Area out = null;
             for (int k = 0; k < 3; k++) {
                 out = new Area(view);
-                FarFlightView.budget();
                 for (SmokeGrid.Source s : sources) s.emit(now + t, SmokePuffs.sink(view, out, s, now + t));
                 SmokePuffs.flush();
             }

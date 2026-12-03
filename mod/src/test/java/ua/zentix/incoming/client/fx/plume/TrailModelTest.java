@@ -65,7 +65,9 @@ class TrailModelTest {
             assertEquals(null, ClientWeaponSpec.of(WeaponType.LOITER).airframe(false).far().stage(ph).trail(), "battery");
         }
         double[] out = new double[2];
-        Trail fan = trail(WeaponType.MISSILE, FlightPhase.CRUISE), piston = trail(WeaponType.DRONE, FlightPhase.CRUISE);
+        // the cruise stages lay no trail at all (FarLookTest); their engines' law agrees: no visible smoke at any speed
+        Trail fan = Trail.of(ClientWeaponSpec.of(WeaponType.MISSILE).airframe(false).far().stage(FlightPhase.CRUISE).motor(), 4),
+                piston = Trail.of(ClientWeaponSpec.of(WeaponType.DRONE).airframe(false).far().stage(FlightPhase.CRUISE).motor(), 4);
         for (Trail t : new Trail[]{fan, piston}) {
             for (double speed : new double[]{40, 100, 250}) {
                 TrailModel.birth(t, TrailModel.inverseSpeed(speed, 5), 100, 5, DAY, out);

@@ -327,12 +327,16 @@ public record ClientWeaponSpec(ClientAirframe airframe, @Nullable ClientAirframe
     public static final ClientAirframe INTERCEPTOR = new ClientAirframe(WeaponModels::interceptor, List.of(),
             List.of(new At(0, 0, -InterceptorSpec.SAM.noseLength())), null, 0, SAM_FAR);
 
-    /** Shahed: 3.6 m, span 2.6; delta wing ~4.7 m² and body Ø 0.45. */
+    /**
+     * Shahed: 3.6 m, span 2.6; delta wing ~4.7 m² and body Ø 0.45. The booster's 2–3 s of alumina smoke is its trail; the piston
+     * engine leaves none in cruise: no visible smoke, and no contrail at the heights it flies ({@code FarLookTest}).
+     */
     private static final FarLook DRONE_FAR = new FarLook(3.6, 3.6, 0x3C3E42, null, Stage.burning(DRONE_BOOSTER, true, 2),
-            Stage.burning(DRONE_ENGINE, false, 4), null);
-    /** Tomahawk: 5.9 m, with booster 6.2, Ø 0.52, span 2.7. */
+            new Stage(DRONE_ENGINE, false, null), null);
+    /** Tomahawk: 5.9 m, with booster 6.2, Ø 0.52, span 2.7; the booster's smoke is its trail, the turbofan leaves none in cruise. */
     private static final FarLook MISSILE_FAR = new FarLook(6.2, 3.1, 0x6E7276, null, Stage.burning(MISSILE_BOOSTER, true, 2),
-            Stage.burning(MISSILE_SUSTAINER, false, 4), null);
+            new Stage(MISSILE_SUSTAINER, false, null), null);
+
     /** B-2: span 52 m, wing planform 478 m²; each of four engines leaves a contrail when conditions allow. */
     private static final FarLook BOMBER_FAR = new FarLook(52, 250, 0x2E3034, null, Stage.NONE, Stage.burning(BOMBER_ENGINE, false, 4), null);
     /** GBU-57: 6.2 m, Ø 0.8; no motor, so no fire or trail. */

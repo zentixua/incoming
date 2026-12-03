@@ -3,6 +3,7 @@ package ua.zentix.incoming.client.far;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.client.fx.layer.RibbonNoise;
 import ua.zentix.incoming.client.fx.layer.FxAtlas;
 import ua.zentix.incoming.client.fx.plume.Smoke;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
@@ -29,16 +30,15 @@ import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
  * </ul>
  * Glowing gas (hotter than the Draper point) at the source, which the fire body draws
  * ({@link SmokeGrid.Source#drawsGlow}: a blast cloud as a fireball), is not drawn here: smoke shows through in the same
- * share as the body melts. A cloud segment ({@link SmokeGrid.Sink#segment}) — puffs along it every ~σ; a piece of tube
- * ({@link SmokeGrid.Sink#tube}: the fire's trail) — like a projectile's trail ({@link FarFlightView#line},
- * {@link #tube}).
+ * share as the body melts. A cloud segment ({@link SmokeGrid.Sink#segment}) — puffs along it every ~σ; a strip piece
+ * ({@link SmokeGrid.Sink#strip}: a trail of smoke) — a ribbon like a projectile's trail ({@link #strip}, {@link #ribbon}).
  */
 public final class SmokePuffs {
     /**
      * Where puffs, veils and ribbons go as squares (frame of the layer — {@link FarSprites}; checks — their own sink).
      */
     interface Out {
-        /** Identity of the cluster puff whose square comes next: its key, source seed (−1 for a tube place), number and child (tests). */
+        /** Identity of the cluster puff whose square comes next: its key, source seed, number and child (tests). */
         default void identity(long key, long seed, int id, int child) {}
 
         void puff6(double dx, double dy, double dz, double halfA, double halfB, FxAtlas.Sprite sprite, float mix, float shade, float r, float g,
@@ -77,8 +77,8 @@ public final class SmokePuffs {
         /** Veil of the substance at the eye on screen ({@link Veil}) with world light `light` (packed). */
         void veil(Veil veil, int light);
 
-        boolean ribbon(double ax, double ay, double az, double halfA, float alphaA, int lightA, double bx, double by, double bz, double halfB,
-                       float alphaB, int lightB, float r, float g, float b, float[] joint);
+        /** A trail piece as a smoke strip ({@link FarSprites#ribbon}); joint — across at a in, at b out. */
+        boolean ribbon(FarSprites.End a, FarSprites.End b, int seed, float[] joint);
     }
 
     /**
@@ -398,11 +398,11 @@ public final class SmokePuffs {
     }
 
     /**
-     * How many screens the puff squares and tube spots can cover per frame (the sum of their screen areas, with
+     * How many screens the puff squares and ribbons can cover per frame (the sum of their screen areas, with
      * overlap) for any number of strikes: what is seen through smoke is the thickness along the view ray, Στ, not the
      * number of layers. Over budget, clusters take fewer puffs (larger) with the same middle opacity; not even one puff
-     * per Gaussian (the floor) is enough — a large one on screen melts into the veil, and puffs lying on top of each
-     * other and spots of different sources merge ({@link Draw#flush}). Complaint 23.10: in the smoke of a raid, 8 fps;
+     * per Gaussian (the floor) is enough — a large one on screen melts into the veil, and puffs of different sources lying on
+     * top of each other merge ({@link Draw#flush}). Complaint 23.10: in the smoke of a raid, 8 fps;
      * bench 25.10, a raid of 100 Shaheds: the floor was 41/104/175 screens outside/from the edge/inside (the budget did
      * not work), ~0.3 ms of GPU time per screen (RTX 4060, 2560×1600). ⚠ The number is an estimate: 16 screens ≈ 4.8
      * ms; a raid of 16 strikes lands in them without merging ({@code SmokeFillTest}), from 100 — with it
@@ -429,8 +429,6 @@ public final class SmokePuffs {
      * 13.16) into haze.
      */
     static final double FIT_FADE = 0.85;
-    /** Groups in a tube-spot merge cell: spots of one tube — in different groups. */
-    static final int SLOTS = 8;
     /**
      * Veil Gaussians — no more than (thickness along each ray from each of the 13×13 vertices through each: ~0.3 ms of
      * CPU for 48); more — nearby ones merge.
@@ -441,30 +439,13 @@ public final class SmokePuffs {
      * narrower Gaussian is a sheet at its middle either way.
      */
     static final double VEIL_SCALE_MIN = 0.1;
-    /**
-     * Numbers per waiting tube spot: center from the eye (3), σ, thickness of puffs and of the whole tube across the
-     * axis, piece of axis, color (3), shadow level, puff frame, visible share, puffs in the cluster, whether its own
-     * frame, axis (3), look, substance, haze of air before it.
-     */
-    static final int PLACE_FIELDS = 22, P_CONTEXT = 18, P_MATERIAL = 19, P_AIR = 20, P_SOOT = 21;
-    /** Numbers per waiting ribbon segment ({@code Draw.holdRibbon}). */
-    static final int RIBBON_FIELDS = 21;
-    /** Substances of spots in the frame — no more than (more — spots do not merge). */
-    static final int MATERIALS = 32;
+    /** Numbers per waiting ribbon piece ({@code Draw.holdRibbon}): two ends, seed, across at a (3), context, fill, visibility. */
+    static final int RIBBON_FIELDS = 2 * FarSprites.Ribbons.FIELDS + 7;
     /**
      * Puffs of clouds in the frame — no more than (plan, merge and squares — CPU per each): a raid of 100 strikes —
      * ~800 after merging inside sources; beyond that they merge before the plan ({@code Draw.thin}).
      */
     static final int BLOBS = 2000;
-    /**
-     * Tube spots in the frame — no more than (plan, merge and squares — CPU per each): beyond that the segment has no
-     * spots in this frame ({@link #tube}); on average they are kept at {@code FarFlightView.CLUB_BUDGET} by a step of
-     * spots from past frames, and this is in each frame, and in the first frame of a raid too.
-     */
-    static final int PLACES = FarFlightView.CLUB_BUDGET;
-    /** Cloud tube numbers in the frame start from this (for trails — the projectile's number). */
-    static final long TUBES = 1L << 40;
-
     /**
      * Screen share under a square with half-sizes {@code radius} across and {@code tall} up (m, facing the camera) with
      * a center (px, py, pz) from the eye, cropped by the frame: the frame is 16:9 with half-diagonal
@@ -698,46 +679,6 @@ public final class SmokePuffs {
         return glow ? 1 - CloudModel.glowShare(kelvin, sky) : 1;
     }
 
-    /**
-     * How many puffs of the tube's cluster ({@link #club}) cover its middle — the tube's axis (with the last one's
-     * share, not less than 1): puff j — with the offset and size from the same grain as its square, the disc —
-     * {@link #puffDisc} of its frame; the middle is under it if the offset across the view (for a lying one —
-     * horizontally) is less than the disc (smoothly within ±20 %). For a tube the law is by the axis (thickness across
-     * the axis, {@code PlumeContinuityTest}); before, a puff's share came from the layers on average over the cluster's
-     * area (many × size²), but almost all of the cluster's puffs cover the axis (their offset is ~0.1 of the edge): a
-     * thin trail nearby overshot the law at the axis by up to 1.4× (review #443). A cloud's cluster ({@code blob})
-     * keeps the average over the area (SmokeFillTest: the budget does not change the transmittance on average).
-     */
-    static double centreCover(double px, double py, double pz, double d, long h, int count, double many, double size, double spread, double rh,
-                              double rv, double rw, double grow, boolean lying, double age, boolean vary) {
-        if (count <= 1) return 1;
-        double vx = px / d, vy = py / d, vz = pz / d;
-        // axes of the square facing the camera: across — the horizontal perpendicular to the view, up — across both
-        double hx = -vz, hz = vx, hn = Math.hypot(hx, hz);
-        if (hn < 1e-6) {
-            hx = 1;
-            hz = 0;
-            hn = 1;
-        }
-        hx /= hn;
-        hz /= hn;
-        double ux = -vy * hz, uy = vz * hx - vx * hz, uz = vy * hx;
-        double sum = 0;
-        for (int j = 0; j < count; j++) {
-            long hj = mix(h + j * 0x632BE59BD9B4E019L);
-            double ox = clubOffset(h, j, 0) * spread * rh * 0.5, oy = lying ? 0 : clubOffset(h, j, 7) * spread * rw * 0.5,
-                    oz = clubOffset(h, j, 14) * spread * rh * 0.5;
-            double k = clubScale(many, hj, true) * grow;
-            double disc = puffDisc(clusterFrame(age, hj, many, vary));
-            double rho;
-            if (lying) rho = Math.hypot(ox, oz) / (disc * rh * k);
-            else rho = Math.hypot((ox * hx + oz * hz) / (disc * rh * k), (ox * ux + oy * uy + oz * uz) / (disc * rv * k));
-            double t = Math.clamp((1.2 - rho) / 0.4, 0, 1);
-            sum += t * t * (3 - 2 * t) * (j == count - 1 ? many - (count - 1) : 1);
-        }
-        return Math.max(1, sum);
-    }
-
     /** Puff frame (with a fraction) at the source with frame age; u — puff grain 0..1; vary — with scatter. */
     static double clubFrame(double age, double u, boolean vary) {
         double last = FxAtlas.PUFF6_FRAMES - 1.001;
@@ -746,8 +687,7 @@ public final class SmokePuffs {
     }
 
     /**
-     * The render thread fills one instance with the frame's puffs, places and ribbons ({@link #sink}, {@link #tube},
-     * {@link #ribbon}). With a {@link Planner} the other instance meanwhile plans the previous frame off the client
+     * The render thread fills one instance with the frame's puffs and ribbons ({@link #sink}, {@link #ribbon}). With a {@link Planner} the other instance meanwhile plans the previous frame off the client
      * thread, and each frame draws the last completed plan at its own eye ({@link #flush}); without one the filled
      * instance plans and draws at once.
      */
@@ -785,7 +725,7 @@ public final class SmokePuffs {
         boolean matter = MatterRows.on();
         long frame = ++collectFrame;
         SmokeGrid.quads(seconds, view.camera().x, view.camera().y, view.camera().z,
-                b -> SmokeVisibility.visible(view, b), (s, sampledAt) -> matter && s.matterRows() ? MatterRows.sink(s, frame) : sink(view, out, s, sampledAt));
+                b -> SmokeVisibility.visible(view, b), (s, sampledAt) -> matter && s.matterRows() ? MatterRows.sink(s, frame, view, out) : sink(view, out, s, sampledAt));
     }
 
     /**
@@ -904,8 +844,8 @@ public final class SmokePuffs {
     }
 
     /** Statistics of the last plan (description lines, tests). */
-    private static double lastFill, lastShare = 1, lastFloor, lastRaw, lastPlaceMatter;
-    private static int lastLevel, lastVeils, lastItems, lastBlobs, lastPlaces, lastRefused, lastReused;
+    private static double lastFill, lastShare = 1, lastFloor, lastRaw;
+    private static int lastLevel, lastVeils, lastItems, lastBlobs, lastRibbons, lastReused;
     private static long lastPlanNanos;
 
     /** Time of the last completed plan on the planner's thread, ms; 0 — planned inline. */
@@ -921,10 +861,8 @@ public final class SmokePuffs {
         lastLevel = d.level;
         lastItems = d.lastItems;
         lastBlobs = d.lastBlobs;
-        lastPlaces = d.lastPlaces;
-        lastRefused = d.lastRefused;
+        lastRibbons = d.lastRibbons;
         lastReused = d.lastReused;
-        lastPlaceMatter = d.lastPlaceMatter;
         lastVeils = veil.lastVeils;
     }
 
@@ -940,7 +878,7 @@ public final class SmokePuffs {
         return lastShare;
     }
 
-    /** Frame floor — one puff per Gaussian and tube spot that stayed as squares, in screens: not above the budget. */
+    /** Frame floor — one puff per Gaussian and each ribbon piece that stayed as squares, in screens: not above the budget. */
     static double lastFloor() {
         return lastFloor;
     }
@@ -952,7 +890,7 @@ public final class SmokePuffs {
 
     /**
      * Merge level of different sources ({@link #LEVELS}; 0 — no merge), veil Gaussians, frame's cloud squares
-     * (Gaussians and spots).
+     * (Gaussians).
      */
     static int lastLevel() {
         return lastLevel;
@@ -991,34 +929,19 @@ public final class SmokePuffs {
         return lastItems;
     }
 
-    /**
-     * Cloud puffs in the plan of the last frame (after merging inside sources and {@link #BLOBS}) and tube spots
-     * ({@link #PLACES}).
-     */
+    /** Cloud puffs in the plan of the last frame (after merging inside sources and {@link #BLOBS}). */
     static int lastBlobs() {
         return lastBlobs;
     }
 
-    static int lastPlaces() {
-        return lastPlaces;
-    }
-
-    /** Tube spots that the last frame did not give ({@link #PLACES}): their segments had no puff share in the frame. */
-    static int lastRefused() {
-        return lastRefused;
+    /** Ribbon pieces the last frame's plan took. */
+    static int lastRibbons() {
+        return lastRibbons;
     }
 
     /** Sources whose puffs in the last frame were the same as at their previous merge and took its result. */
     static int lastReused() {
         return lastReused;
-    }
-
-    /**
-     * Substance of the last frame's tube spots: attenuation of all the puffs' mass, m² (thickness across the axis ×
-     * √(2π)σ × piece of axis).
-     */
-    static double lastPlaceMatter() {
-        return lastPlaceMatter;
     }
 
     /** Budget anew: plan and merge level (checks that build frames with different budgets in a row). */
@@ -1033,7 +956,7 @@ public final class SmokePuffs {
     }
 
     /**
-     * Leaving the world, change of dimension: waiting puffs and spots, plan, veil — anew; the running plan is drained
+     * Leaving the world, change of dimension: waiting puffs and ribbons, plan, veil — anew; the running plan is drained
      * first.
      */
     static void reset() {
@@ -1223,6 +1146,11 @@ public final class SmokePuffs {
         int trimmed;
         private final double[] corners = new double[12];
         private final FarSprites.RibbonShape shape = new FarSprites.RibbonShape();
+        /** Ribbon pieces' ends, seed and across at a ({@link #RIBBON_DATA} numbers each; a ribbon call holds its index). */
+        private double[] ribbonData = new double[16 * RIBBON_DATA];
+        private int ribbonCount;
+        private static final int RIBBON_DATA = 2 * FarSprites.Ribbons.FIELDS + 4;
+        private final FarSprites.End endA = new FarSprites.End(), endB = new FarSprites.End();
         /**
          * Set by the plan when it finished; an unfinished or failed plan is not drawn. Its time on the planner's
          * thread.
@@ -1232,7 +1160,7 @@ public final class SmokePuffs {
         private final float[] joint = new float[3];
 
         void clear() {
-            count = veilCount = trimmed = 0;
+            count = veilCount = trimmed = ribbonCount = 0;
             anchored = complete = false;
             java.util.Arrays.fill(sprites, null);
         }
@@ -1275,11 +1203,9 @@ public final class SmokePuffs {
                 int kind = (int) c[o];
                 double fill = 0;
                 if (kind == RIBBON) {
-                    joint[0] = (float) c[o + 16];
-                    joint[1] = (float) c[o + 17];
-                    joint[2] = (float) c[o + 18];
-                    boolean strip = shape.set(view.far(), f.x, f.y, f.z, c[o + 1] + ox, c[o + 2] + oy, c[o + 3] + oz, c[o + 4], (float) c[o + 5],
-                            c[o + 7] + ox, c[o + 8] + oy, c[o + 9] + oz, c[o + 10], (float) c[o + 11], joint);
+                    int r = (int) c[o + 1];
+                    readRibbon(r, ox, oy, oz);
+                    boolean strip = shape.set(view.far(), f.x, f.y, f.z, endA, endB, joint);
                     fill = shape.fill(view, strip);
                 } else if ((float) c[o + 11] >= 0.002f) {
                     // drawn quads only (the layer skips fainter)
@@ -1402,30 +1328,30 @@ public final class SmokePuffs {
         }
 
         @Override
-        public boolean ribbon(double ax, double ay, double az, double halfA, float alphaA, int lightA, double bx, double by, double bz,
-                              double halfB, float alphaB, int lightB, float r, float g, float b, float[] joint) {
+        public boolean ribbon(FarSprites.End a, FarSprites.End b, int seed, float[] joint) {
             int o = next(null);
-            double[] c = calls;
-            c[o] = RIBBON;
-            c[o + 1] = ax;
-            c[o + 2] = ay;
-            c[o + 3] = az;
-            c[o + 4] = halfA;
-            c[o + 5] = alphaA;
-            c[o + 6] = lightA;
-            c[o + 7] = bx;
-            c[o + 8] = by;
-            c[o + 9] = bz;
-            c[o + 10] = halfB;
-            c[o + 11] = alphaB;
-            c[o + 12] = lightB;
-            c[o + 13] = r;
-            c[o + 14] = g;
-            c[o + 15] = b;
-            c[o + 16] = joint[0];
-            c[o + 17] = joint[1];
-            c[o + 18] = joint[2];
+            calls[o] = RIBBON;
+            calls[o + 1] = ribbonCount;
+            if ((ribbonCount + 1) * RIBBON_DATA > ribbonData.length) ribbonData = java.util.Arrays.copyOf(ribbonData, 2 * ribbonData.length);
+            int r = ribbonCount++ * RIBBON_DATA, n = FarSprites.Ribbons.FIELDS;
+            FarSprites.Ribbons.write(a, ribbonData, r);
+            FarSprites.Ribbons.write(b, ribbonData, r + n);
+            ribbonData[r + 2 * n] = seed;
+            ribbonData[r + 2 * n + 1] = joint[0];
+            ribbonData[r + 2 * n + 2] = joint[1];
+            ribbonData[r + 2 * n + 3] = joint[2];
             return true;
+        }
+
+        /** Recorded ribbon r into {@link #endA}, {@link #endB} and {@link #joint}, moved by the eye's step; its seed. */
+        private int readRibbon(int r, double ox, double oy, double oz) {
+            int o = r * RIBBON_DATA, n = FarSprites.Ribbons.FIELDS;
+            FarSprites.Ribbons.read(endA, ribbonData, o, ox, oy, oz, 1);
+            FarSprites.Ribbons.read(endB, ribbonData, o + n, ox, oy, oz, 1);
+            joint[0] = (float) ribbonData[o + 2 * n + 1];
+            joint[1] = (float) ribbonData[o + 2 * n + 2];
+            joint[2] = (float) ribbonData[o + 2 * n + 3];
+            return (int) ribbonData[o + 2 * n];
         }
 
         /** The plan's veil is laid on the client thread ({@link #replay}). */
@@ -1460,11 +1386,8 @@ public final class SmokePuffs {
                         sprites[k], (float) c[o + 6], (float) c[o + 7], (float) c[o + 8], (float) c[o + 9], (float) c[o + 10], (float) c[o + 11],
                         (float) c[o + 14], (float) c[o + 15]);
                 else {
-                    joint[0] = (float) c[o + 16];
-                    joint[1] = (float) c[o + 17];
-                    joint[2] = (float) c[o + 18];
-                    out.ribbon(c[o + 1] + ox, c[o + 2] + oy, c[o + 3] + oz, c[o + 4], (float) c[o + 5], (int) c[o + 6], c[o + 7] + ox, c[o + 8] + oy,
-                            c[o + 9] + oz, c[o + 10], (float) c[o + 11], (int) c[o + 12], (float) c[o + 13], (float) c[o + 14], (float) c[o + 15], joint);
+                    int seed = readRibbon((int) c[o + 1], ox, oy, oz);
+                    out.ribbon(endA, endB, seed, joint);
                 }
             }
             veil.lay(view, out, veils, veilCount, ox, oy, oz);
@@ -1486,16 +1409,95 @@ public final class SmokePuffs {
     }
 
     /**
-     * A segment of a trail or plume ({@code FarFlightView.line}) — into the wait for the frame, like tube spots: the
-     * ribbon also fills the screen ({@link FarSprites.RibbonShape#fill}: a strip by its own vertices, the disc of the
-     * end, a veil “eye in the tube”), and its fill — in the plan and the budget ({@link Draw#fit}: does not fit — not
-     * drawn, the least visible — first). Before, ribbons went past the plan, and 300 tubes beyond the frame's spots
-     * filled 29.5 screens with a budget of 16. Returns whether the strip lies; joint — as with {@link Out#ribbon}
-     * (across at b).
+     * A piece of a trail or a source's smoke strip — into the wait for the frame: the ribbon fills the screen
+     * ({@link FarSprites.RibbonShape#fill}: a strip by its own vertices, the disc of the end, a veil “eye in the tube”), and its
+     * fill is in the plan and the budget ({@link Draw#fit}: what does not fit is not drawn, the least visible first): 300
+     * standing trails 30 m long would otherwise flood 29.5 screens of a 16-screen budget. Returns whether the strip lies; joint —
+     * as with {@link Out#ribbon} (across at b).
      */
-    static boolean ribbon(FarView view, Out out, double ax, double ay, double az, double halfA, float alphaA, int lightA, double bx, double by,
-                          double bz, double halfB, float alphaB, int lightB, float r, float g, float b, float[] joint) {
-        return fill.holdRibbon(view, out, ax, ay, az, halfA, alphaA, lightA, bx, by, bz, halfB, alphaB, lightB, r, g, b, joint);
+    static boolean ribbon(FarView view, Out out, FarSprites.End a, FarSprites.End b, int seed, float[] joint) {
+        return fill.holdRibbon(view, out, a, b, seed, joint);
+    }
+
+    /** A tube's drawn end at s ({@link Draw#taper}) into the frame's plan, as {@link #ribbon}. */
+    static void taper(FarView view, Out out, FarSprites.End s, double ux, double uy, double uz, boolean leading, int seed, float[] joint) {
+        fill.taper(view, out, s, ux, uy, uz, leading, seed, joint);
+    }
+
+    /**
+     * A smoke source's strip piece (debris smoke, a spent booster, a plume with the volume off) between world cross-section centres
+     * a and b, each with section σ, m, soot and dust per metre of axis, kg/m, dust albedo ω' by channel (after delta-Eddington,
+     * {@link SmokeGrid#dustAlbedo}), the share of it that is smoke (not the fire body), places along the matter, m, and ages, s;
+     * noise seed; joint and the ends' storage as for {@link #ribbon}. Optics as the trail's ({@code TrailModel}): soot at the law's
+     * extinction ({@code CloudModel.SOOT_K}, as the clouds' volume), dust at {@link SmokeGrid#dustK}; colour per opacity of the
+     * mixture by channel ({@code Smoke.perOpacity} in delta-Eddington terms). False — the piece lays no strip.
+     */
+    static boolean strip(FarView view, Out out, double ax, double ay, double az, double sa, double sootA, double dustA, double bx, double by,
+                         double bz, double sb, double sootB, double dustB, float wr, float wg, float wb, double smoke, double alongA, double alongB,
+                         double ageA, double ageB, int seed, StripJoint joint, FarSprites.End a, FarSprites.End b) {
+        float[] across = joint.from(ax, ay, az);
+        joint.to(bx, by, bz);
+        if (!(sootA + sootB + dustA + dustB > 0) || !(sa > 0) || !(sb > 0)) {
+            across[0] = Float.NaN;
+            return false;
+        }
+        Vec3 cam = view.camera();
+        stripEnd(view, a, ax - cam.x, ay - cam.y, az - cam.z, sa, sootA, dustA, wr, wg, wb, smoke, alongA, ageA);
+        stripEnd(view, b, bx - cam.x, by - cam.y, bz - cam.z, sb, sootB, dustB, wr, wg, wb, smoke, alongB, ageB);
+        if (ribbon(view, out, a, b, seed, across)) return true;
+        across[0] = Float.NaN;
+        return false;
+    }
+
+    /**
+     * The across vector a source's strip pieces share at their joints ({@link #strip}): kept only from a piece whose end b is the
+     * next piece's end a. A source lays several runs (breaks, lone puffs, the trails of a strike's burning drops), and a run's
+     * first piece took the last run's across vector, its first edge skewed or collapsed to a triangle.
+     */
+    static final class StripJoint {
+        final float[] across = {Float.NaN, 0, 0};
+        private double x = Double.NaN, y, z;
+
+        /** The across vector for a piece starting at (ax, ay, az): none unless the last piece ended there. */
+        float[] from(double ax, double ay, double az) {
+            if (ax != x || ay != y || az != z) across[0] = Float.NaN;
+            return across;
+        }
+
+        void to(double bx, double by, double bz) {
+            x = bx;
+            y = by;
+            z = bz;
+        }
+
+        void reset() {
+            across[0] = Float.NaN;
+            x = Double.NaN;
+        }
+    }
+
+    /** One end of {@link #strip}. */
+    private static void stripEnd(FarView view, FarSprites.End e, double x, double y, double z, double sigma, double soot, double dust, float wr,
+                                 float wg, float wb, double smoke, double along, double age) {
+        double kd = SmokeGrid.dustK(wr, wg, wb), es = SmokeGrid.SOOT_K * soot, ed = kd * dust, scaled = es + ed;
+        double ext = CloudModel.SOOT_K * soot + kd * dust, d = Math.sqrt(x * x + y * y + z * z);
+        double g = scaled > 0 ? (es * SmokeGrid.SOOT_G + ed * SmokeGrid.DUST_G) / scaled : SmokeGrid.DUST_G;
+        double tau = scaled / (Math.sqrt(2 * Math.PI) * sigma);
+        float r = channel(es, ed, wr, g, tau), gr = channel(es, ed, wg, g, tau), bl = channel(es, ed, wb, g, tau);
+        FarSprites.Ribbons.end(e, x, y, z, sigma, ext, r, gr, bl, smoke * view.air(d, y), OPEN_SKY, along, 20 * age, view.pixel());
+        // the mixture's albedo after delta-Eddington, its green channel (the sun's shade, FarSprites.End#albedo)
+        e.albedo = (float) (scaled > 0 ? (es * SmokeGrid.SOOT_W + ed * wg) / scaled : wg);
+    }
+
+    /** Screen colour per opacity of one channel of a soot and dust mixture ({@link #stripEnd}). */
+    private static float channel(double es, double ed, float dustW, double g, double tau) {
+        double w = es + ed > 0 ? (es * SmokeGrid.SOOT_W + ed * dustW) / (es + ed) : dustW;
+        return (float) Math.pow(ua.zentix.incoming.client.fx.plume.Smoke.perOpacity(w, g, tau), 1 / 2.2);
+    }
+
+    /** Noise seed 0…255 of a strip from a stable identity (projectile, source seed). */
+    static int noiseSeed(long id) {
+        return (int) (mix(id) >>> 56);
     }
 
     /**
@@ -1580,7 +1582,7 @@ public final class SmokePuffs {
             ctxSprays[contexts] = sprays;
             contexts++;
             from = holding;
-            joint[0] = Float.NaN;
+            joint.reset();
         }
 
         @Override
@@ -1594,75 +1596,28 @@ public final class SmokePuffs {
             index = id;
         }
 
-        /**
-         * Ends of a tube piece, and across the ribbon at the end of this source's previous piece (NaN — there was no
-         * ribbon).
-         */
-        private final FarFlightView.Tube a = new FarFlightView.Tube(), b = new FarFlightView.Tube();
-        private final float[] joint = new float[3];
+        /** Ends of a strip piece, and across the ribbon at the end of this source's previous piece (NaN — there was no ribbon). */
+        private final FarSprites.End a = new FarSprites.End(), b = new FarSprites.End();
+        private final StripJoint joint = new StripJoint();
 
         /**
-         * Trail — a tube, like a projectile's trail ({@link FarFlightView#line}): a Gaussian section σ = √(σh·σv)
-         * (average geometric mean, as for the plume's thickness {@code FirePlume.tau}; ⚠ the plume's section in σh/σv
-         * is up to 2 times wider than tall), soot attenuation per meter at each end; narrow on screen — as a ribbon,
-         * large — as puffs every ≤ 1.2σ. Pieces of one source go in a row — the ribbon without a gap at the joint.
+         * A source's smoke strip piece ({@link SmokeGrid.Sink#strip}): a ribbon like a projectile's trail ({@link SmokePuffs#strip}),
+         * glowing gas left to the fire body ({@link #smokeShare}), each end above the relief that hides a distant source
+         * ({@link SmokeGrid.Source#visible}). Pieces of one source go in a row: the ribbon has no gap at the joint.
          */
         @Override
-        public void tube(double ax, double ay, double az, double sha, double sva, double sootA, double dustA, double bx, double by, double bz,
-                     double shb, double svb, double sootB, double dustB, float albedoR, float albedoG, float albedoB, double kelvin, double rise,
-                     double sigma0) {
-            int at = index++;
-            // glowing gas — the fire body at the source; as it cools, it shows through as smoke in the same share that
-            // the body melts
+        public void strip(double ax, double ay, double az, double sha, double sva, double sootA, double dustA, double bx, double by, double bz,
+                          double shb, double svb, double sootB, double dustB, float albedoR, float albedoG, float albedoB, double kelvin, double rise,
+                          double alongA, double alongB, double ageA, double ageB) {
+            index++;
             double smoke = smokeShare(glow, kelvin, view.skyLuminance()) * (1 - heroCut);
-            if (smoke <= 0) {
-                joint[0] = Float.NaN;
-                return;
-            }
-            // above the relief that covers the source's place far away (as for a puff,
-            // {@link SmokeGrid.Source#visible}): at each end by its height and span of the section, along the piece —
-            // between them
             double visA = source.visible(ay, 3 * Math.max(sha, sva)), visB = source.visible(by, 3 * Math.max(shb, svb));
-            sootA *= visA;
-            dustA *= visA;
-            sootB *= visB;
-            dustB *= visB;
-            if (sootA + sootB + dustA + dustB <= 0 || !(sha > 0) || !(sva > 0) || !(shb > 0) || !(svb > 0)) {
-                joint[0] = Float.NaN;
+            if (!(smoke > 0)) {
+                joint.reset();
                 return;
             }
-            // attenuation per meter: soot — full (as the plume's thickness and visibility threshold, FirePlume.tau),
-            // dust — as for the puffs of clouds (SmokeGrid.dustK by its albedo)
-            double kd = SmokeGrid.dustK(albedoR, albedoG, albedoB);
-            double ea = CloudModel.SOOT_K * sootA + kd * dustA, eb = CloudModel.SOOT_K * sootB + kd * dustB;
-            double ks = CloudModel.SOOT_K * (sootA + sootB), kdust = kd * (dustA + dustB);
-            Vec3 cam = view.camera();
-            end(a, ax - cam.x, ay - cam.y, az - cam.z, Math.sqrt(sha * sva), ea, smoke);
-            end(b, bx - cam.x, by - cam.y, bz - cam.z, Math.sqrt(shb * svb), eb, smoke);
-            // color and shade — of the thick layer of the mix, as for cloud puffs ({@link #thick}); the ribbon — in the
-            // same color as the puff's tone
-            float cr = thick(ks, kdust, 0, albedoR), cg = thick(ks, kdust, 0, albedoG), cb = thick(ks, kdust, 0, albedoB);
-            float tone = FarFlightView.TONE;
-            double shade = shade(ks, kdust, 0, albedoG) / BAKED_K;
-            // soot's share of the tube's attenuation for the sun's gain on its puffs ({@link #sootSun}): its colour
-            // does not tell dark dirt from soot (review r2)
-            placeSoot = ks / (ks + kdust);
-            int drawn = FarFlightView.line(view, out, a, b, cr * tone, cg * tone, cb * tone, cr, cg, cb, shade, sigma0,
-                    mix(seed * 0x9E3779B97F4A7C15L + at), TUBES + contexts - 1, joint);
-            placeSoot = 0;
-            if (drawn != FarFlightView.RIBBON) joint[0] = Float.NaN;
-        }
-
-        /**
-         * The end of the tube (from the camera): width at half of the middle's opacity, and the ribbon — as for a trail
-         * ({@code TrailModel.width}); smoke — smoke share in the opacity ({@link #smokeShare}).
-         */
-        private void end(FarFlightView.Tube t, double dx, double dy, double dz, double sigma, double e, double smoke) {
-            double tau = e / (Math.sqrt(2 * Math.PI) * sigma), d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            double width = ua.zentix.incoming.client.fx.plume.TrailModel.width(tau, sigma);
-            FarFlightView.ribbon(width, d, view.pixel(), point);
-            float alpha = width > 0 ? (float) (smoke * (1 - Math.exp(-tau)) * point[1] * view.air(d, dy)) : 0;
-            t.set(dx, dy, dz, sigma, e, width, point[0], alpha, OPEN_SKY).shown = smoke;
+            SmokePuffs.strip(view, out, ax, ay, az, Math.sqrt(sha * sva), sootA * visA, dustA * visA, bx, by, bz, Math.sqrt(shb * svb), sootB * visB,
+                    dustB * visB, albedoR, albedoG, albedoB, smoke, alongA, alongB, ageA, ageB, noiseSeed(seed), joint, a, b);
         }
 
         @Override
@@ -1681,7 +1636,7 @@ public final class SmokePuffs {
             if (smoke <= 0 || soot + dust + water <= 0 || !(sh > 0) || !(sv > 0)) return;
             double len = 2 * Math.sqrt(ax * ax + ay * ay + az * az);
             // the segment's puffs wait, like point puffs: merge and the frame fill budget — for all ({@link #flush});
-            // they go side by side another, so each — with its own frame, reflection and wander, as the tube's puffs
+            // they go side by side another, so each — with its own frame, reflection and wander
             // (identical — a stack of coins)
             // a fractional count: the puffs stand SEGMENT_STEP·σ apart from the start, the last one carries the fraction of a
             // step (its share of the matter and of a puff). A whole count re-laid every puff of the row when the segment
@@ -1724,8 +1679,6 @@ public final class SmokePuffs {
          * attenuation of the whole mass — {@link #ENV} numbers per source context.
          */
         private double[] env = new double[8 * ENV];
-        /** Soot's share of the tube piece being laid ({@link #tube}; other trails — 0): into its places, {@link #P_SOOT}. */
-        private double placeSoot;
         /** Each source's first pending puff ({@link #envelopes}: moments about it). */
         private double[] origin = new double[8 * 3];
         /** Non-null while this instance plans a frame for the planner: its draw calls and veil go there. */
@@ -1733,38 +1686,23 @@ public final class SmokePuffs {
         Recording record;
         /** Camera vectors of the frame this instance fills ({@link #cameraBasis}). */
         final org.joml.Vector3f[] basis = {new org.joml.Vector3f(), new org.joml.Vector3f(), new org.joml.Vector3f()};
-        /**
-         * Tube spots of the frame waiting for the plan: {@link #PLACE_FIELDS} numbers each; puff grain and tube —
-         * separately.
-         */
-        private double[] places = new double[64 * PLACE_FIELDS];
-        private long[] placeSeed = new long[64], placeTube = new long[64];
-        private boolean[] placeGone = new boolean[64];
-        private int placeCount;
-        /** Looks and sinks of spots (in the game all of the frame's spots are the same). */
-        private FarView[] placeView = new FarView[4];
-        private Out[] placeOut = new Out[4];
-        private int placeContexts;
-        /**
-         * Ribbons of the frame waiting for the plan: ends (6), half-widths (2), opacities (2), world light (2), color
-         * (3), across at a (3), look, fill, visibility.
-         */
+        /** Looks and sinks of ribbons (in the game all of the frame's ribbons are the same). */
+        private FarView[] ribbonView = new FarView[4];
+        private Out[] ribbonOut = new Out[4];
+        private int ribbonContexts;
+        /** Ribbons of the frame waiting for the plan: {@link #RIBBON_FIELDS} numbers each. */
         private double[] ribbons = new double[16 * RIBBON_FIELDS];
         private int ribbonCount;
         private int[] ribbonEntry = new int[16];
         private final FarSprites.RibbonShape shape = new FarSprites.RibbonShape();
         private final float[] ribbonJoint = new float[3];
-        /** Substances of the frame's spots — color and shade level ({@link #material}). */
-        private final float[] materials = new float[4 * MATERIALS];
-        private int materialCount;
-        /** Plan record of a cloud puff and of a spot (−1 — no squares). */
-        private int[] blobEntry = new int[16], placeEntry = new int[64];
+        private final FarSprites.End ribbonA = new FarSprites.End(), ribbonB = new FarSprites.End();
+        /** Plan record of a cloud puff (−1 — no squares). */
+        private int[] blobEntry = new int[16];
         /** Survivors of the level's merge — their plan anew. */
         private int[] dirty = new int[64];
         private boolean[] isDirty = new boolean[64];
         private final Cells cells = new Cells();
-        /** Tubes in the groups of the frame's merged spots ({@link #mergeLevel}). */
-        private final TubeGroups groups = new TubeGroups();
         /**
          * Veil of the frame: substance Gaussians at the eye ({@link #VEIL_FIELDS} numbers per Gaussian); the thickness
          * along rays is computed by {@link #veilFlush}.
@@ -1777,13 +1715,12 @@ public final class SmokePuffs {
         private FarView veilView;
         private final Veil veil = new Veil();
         /**
-         * Measurement of the last frame: fill by squares, in screens; floor — one per Gaussian and spot that stayed as
+         * Measurement of the last frame: fill by squares, in screens; floor — one per Gaussian and ribbon piece that stayed as
          * squares (not above the budget), and the floor before merging and veil; share of clusters; merge level; veil
          * Gaussians; cluster squares.
          */
         double lastFill, lastFloor, lastRaw, lastShare = 1;
-        int level, lastVeils, lastItems, lastBlobs, lastPlaces, lastRefused, refused, lastReused;
-        double lastPlaceMatter, placeMatter;
+        int level, lastVeils, lastItems, lastBlobs, lastRibbons, lastReused;
         /**
          * Mode of the {@link #blob} and {@link #club} pass: plan (cost only) or squares with the cluster share
          * {@link #share}.
@@ -1791,9 +1728,9 @@ public final class SmokePuffs {
         private boolean planning;
         private double share = 1;
         private boolean shareReady;
-        /** Whose plan is written ({@link #planCluster}): cloud cluster i — i, spot p — ~p. */
+        /** Whose plan is written ({@link #planCluster}): cloud cluster i — i, a ribbon — {@code Integer.MIN_VALUE}. */
         private int current;
-        /** Floor of the frame — sum of plan records that stayed as squares (one per Gaussian and spot), in screens. */
+        /** Floor of the frame — sum of plan records that stayed as squares (one per Gaussian and ribbon piece), in screens. */
         private double floor;
 
         /** Source's point puff — into waiting: merge with neighbors and budget — in {@link #flush}. */
@@ -1945,7 +1882,7 @@ public final class SmokePuffs {
         }
 
         /**
-         * Plan of the frame: pending puffs of the last source merged, the cloud puff limit, and each puff and place's
+         * Plan of the frame: pending puffs of the last source merged, the cloud puff limit, and each puff and ribbon's
          * quads.
          */
         private void plan() {
@@ -1959,31 +1896,24 @@ public final class SmokePuffs {
             shadeHeld();
             thin();
             if (blobEntry.length < holding) blobEntry = new int[2 * holding];
-            if (placeEntry.length < placeCount) placeEntry = new int[2 * placeCount];
             java.util.Arrays.fill(blobEntry, 0, holding, -1);
-            java.util.Arrays.fill(placeEntry, 0, placeCount, -1);
-            groups.reset();
-            for (int p = 0; p < placeCount; p++) groups.add(p, placeTube[p]);
-            // plan: for each puff and spot — its squares on screen and the full number of puffs in the cluster
+            // plan: for each puff — its squares on screen and the full number of puffs in the cluster
             planning = true;
             floor = 0;
             plans = 0;
             for (int i = 0; i < holding; i++) if (!merged[i]) held(i);
-            for (int p = 0; p < placeCount; p++) place(p);
             planRibbons();
             lastRaw = floor;
             lastBlobs = holding;
-            lastPlaces = placeCount;
-            lastRefused = refused;
-            lastPlaceMatter = placeMatter;
+            lastRibbons = ribbonCount;
         }
 
         /**
-         * Frame: pending cloud puffs and tube places draw as quads within {@link #FILL_BUDGET}, regardless of their
-         * count. The plan estimates how many screens each puff or place covers with one quad (the floor) and with a
+         * Frame: pending cloud puffs and ribbons draw as quads within {@link #FILL_BUDGET}, regardless of their
+         * count. The plan estimates how many screens each puff or ribbon piece covers with one quad (the floor) and with a
          * cluster. If the floor exceeds the budget:
          * <ol>
-         * <li>overlapping puffs and places from different sources merge in levels using the same mass-and-moment law as
+         * <li>overlapping puffs from different sources merge in levels using the same mass-and-moment law as
          * {@link #merge}, until the floor fits ({@link #mergeLevel});</li>
          * <li>if it still does not fit, less opaque puffs fade into the near-eye veil with the same optical depth along
          * rays ({@link Veil}), just enough for the rest to fit ({@link #fit}); the whole veil costs one screen.</li>
@@ -2035,7 +1965,6 @@ public final class SmokePuffs {
             planning = false;
             share = s;
             for (int i = 0; i < holding; i++) if (!merged[i]) held(i);
-            for (int p = 0; p < placeCount; p++) if (!placeGone[p]) place(p);
             drawRibbons();
             lastFill = drawn(s);
             lastFloor = floor;
@@ -2115,21 +2044,20 @@ public final class SmokePuffs {
             return k;
         }
 
-        /** Pending puffs, spots, sources and plan — anew (end of frame, leaving the world). */
+        /** Pending puffs, ribbons, sources and plan — anew (end of frame, leaving the world). */
         void forget() {
-            holding = from = contexts = placeCount = placeContexts = materialCount = plans = ribbonCount = refused = 0;
-            placeMatter = 0;
+            holding = from = contexts = ribbonContexts = plans = ribbonCount = 0;
             java.util.Arrays.fill(ctxSource, null);
             java.util.Arrays.fill(ctxOut, null);
             java.util.Arrays.fill(ctxView, null);
             java.util.Arrays.fill(planView, null);
-            java.util.Arrays.fill(placeView, null);
-            java.util.Arrays.fill(placeOut, null);
+            java.util.Arrays.fill(ribbonView, null);
+            java.util.Arrays.fill(ribbonOut, null);
         }
 
         /**
-         * Plan entries: kind, position from the eye, edge half-axes (m), full puff count; entry floor, opacity
-         * (for a tube place, the entire tube on its axis, used by {@link #fit}), veil share, near-eye and merged flags.
+         * Plan entries: kind, position from the eye, edge half-axes (m), full puff count; entry floor, opacity (used by
+         * {@link #fit}), veil share, near-eye and merged flags.
          */
         private FarView[] planView = new FarView[64];
         private double[] plan = new double[64 * 6], planCover0 = new double[64], planShown = new double[64],
@@ -2139,21 +2067,19 @@ public final class SmokePuffs {
         /**
          * How the cluster's squares of a record will land on screen ({@link #drawnFill}): puff grain, growth of the
          * square by pixel (half-size on screen / edge in world), scatter of the middle vertically (m, for a cloud puff
-         * — by the layer's thickness), whether the puff lies, whether a tube spot (and a single puff — with its own
-         * size 0.8–1.2).
+         * — by the layer's thickness), whether the puff lies.
          */
         private long[] planSeed = new long[64];
         private double[] planGrow = new double[64], planOffV = new double[64], planFlat = new double[64];
-        private boolean[] planPlace = new boolean[64];
         private int plans;
 
         /**
-         * Add the cluster of puff or place {@link #current} to the frame plan: position from the eye, edge half-axes
+         * Add the cluster of puff (or a ribbon piece) {@link #current} to the frame plan: position from the eye, edge half-axes
          * (m), full puff count. near means the eye is within its edge (some material is in the veil; these entries do
-         * not merge); shown is opacity (for a tube place, the entire tube on its axis).
+         * not merge); shown is opacity.
          */
         private void planCluster(FarView view, double px, double py, double pz, double ra, double rb, double most, boolean near,
-                                 double opacity, double shown, long seed, double grow, double offV, double lying, boolean place) {
+                                 double opacity, double shown, long seed, double grow, double offV, double lying) {
             if (plans == planView.length) {
                 int n = 2 * plans;
                 planView = java.util.Arrays.copyOf(planView, n);
@@ -2170,7 +2096,6 @@ public final class SmokePuffs {
                 planGrow = java.util.Arrays.copyOf(planGrow, n);
                 planOffV = java.util.Arrays.copyOf(planOffV, n);
                 planFlat = java.util.Arrays.copyOf(planFlat, n);
-                planPlace = java.util.Arrays.copyOf(planPlace, n);
             }
             planView[plans] = view;
             int o = 6 * plans;
@@ -2184,7 +2109,6 @@ public final class SmokePuffs {
             planGrow[plans] = grow;
             planOffV[plans] = offV;
             planFlat[plans] = lying;
-            planPlace[plans] = place;
             double c = drawnFill(plans, 0);
             planCover0[plans] = c;
             planShown[plans] = shown;
@@ -2195,12 +2119,11 @@ public final class SmokePuffs {
             planNear[plans] = near;
             planDead[plans] = false;
             if (current >= 0) blobEntry[current] = plans;
-            else if (current != Integer.MIN_VALUE) placeEntry[~current] = plans;
             floor += c;
             plans++;
         }
 
-        /** Record e is no longer drawn (its puff or spot is merged; the survivor's plan — anew). */
+        /** Record e is no longer drawn (its puff is merged; the survivor's plan — anew). */
         private void drop(int e) {
             if (e < 0 || planDead[e]) return;
             planDead[e] = true;
@@ -2235,7 +2158,7 @@ public final class SmokePuffs {
             double rh = ra / grow, f = 0;
             for (int j = 0; j < count; j++) {
                 long hj = mix(planSeed[e] + j * 0x632BE59BD9B4E019L);
-                double k = clubScale(many, hj, planPlace[e]);
+                double k = clubScale(many, hj, false);
                 double ox = clubOffset(planSeed[e], j, 0) * spread * rh * 0.5,
                         oy = (1 - planFlat[e]) * clubOffset(planSeed[e], j, 7) * spread * planOffV[e] * 0.5,
                         oz = clubOffset(planSeed[e], j, 14) * spread * rh * 0.5;
@@ -2399,8 +2322,7 @@ public final class SmokePuffs {
             double fx = x / d, fy = y / d, fz = z / d;
             double hx = h > 1e-9 ? z / h : 1, hz = h > 1e-9 ? -x / h : 0;
             double ux = fy * hz, uy = fz * hx - fx * hz, uz = -fy * hx;
-            double size = planPlace[e] ? clubScale(1, mix(planSeed[e]), true) : 1;
-            double ra = OCCLUSION_CORE * plan[o + 3] * size, rb = OCCLUSION_CORE * plan[o + 4] * size;
+            double ra = OCCLUSION_CORE * plan[o + 3], rb = OCCLUSION_CORE * plan[o + 4];
             double[] f = concealFrame;
             f[g] = x;
             f[g + 1] = y;
@@ -2480,18 +2402,14 @@ public final class SmokePuffs {
                 }
                 if (hidden >= 1) {
                     drop(e);
-                    int owner = planOwner[e];
-                    if (owner >= 0) merged[owner] = true;
-                    else placeGone[~owner] = true;
+                    merged[planOwner[e]] = true;
                     continue;
                 }
                 if (hidden > 0) {
                     // Visibility belongs to the draw entry, so both merging and budget selection account for it.
-                    // Otherwise nearly hidden places kept their full budget priority and prevented their own merging.
+                    // Otherwise nearly hidden puffs would keep their full budget priority and prevent their own merging.
                     double keep = 1 - hidden;
-                    int owner = planOwner[e];
-                    if (owner >= 0) held[owner * FIELDS + 13] *= keep;
-                    else places[~owner * PLACE_FIELDS + 12] *= keep;
+                    held[planOwner[e] * FIELDS + 13] *= keep;
                     planShown[e] *= keep;
                 }
                 if (!(ra > 0) || !(rb > 0) || planFlat[e] > 0) continue;
@@ -2578,14 +2496,12 @@ public final class SmokePuffs {
         }
 
         /**
-         * If the floor remains above budget after merging, keep the most opaque entries as quads ({@link #planShown};
-         * for a tube place, the entire tube on its axis: a thin dark trail is visible even when each place contributes
-         * little) while their floor fits. The rest enters the near-eye veil with the same optical depth along rays;
+         * If the floor remains above budget after merging, keep the most opaque entries as quads ({@link #planShown})
+         * while their floor fits. The rest enters the near-eye veil with the same optical depth along rays;
          * ribbons are not drawn. Entries selected in the last 15% of the budget ({@link #FIT_FADE}) fade into the veil
-         * smoothly, without a jump at the threshold. Previously the band spanned twice the visibility threshold, so a
-         * uniform scene (1000 identical tubes) faded every selected entry and spent its budget on invisible geometry.
-         * Dense foreground puffs retain the cloud's appearance; previously the largest entries entered the veil,
-         * turning the edge of a smoke wall into uniform haze. The fill limit therefore holds by construction.
+         * smoothly, without a jump at the threshold; a band twice the visibility threshold wide would fade every selected entry of
+         * a uniform scene (1000 identical trails) and spend the budget on invisible geometry. Dense foreground puffs retain the
+         * cloud's appearance; sending the largest entries into the veil would turn the edge of a smoke wall into uniform haze. The fill limit therefore holds by construction.
          */
         private void fit(double budget) {
             int n = 0;
@@ -2615,15 +2531,15 @@ public final class SmokePuffs {
         }
 
         /**
-         * Share of the substance of cluster or spot {@link #current} that goes into the veil, not as squares
+         * Share of the substance of cluster {@link #current} that goes into the veil, not as squares
          * ({@link #fit}).
          */
         private double veilShare() {
-            int e = current >= 0 ? blobEntry[current] : placeEntry[~current];
+            int e = current >= 0 ? blobEntry[current] : -1;
             return e < 0 ? 0 : planVeil[e];
         }
 
-        /** Whether to merge the puff or spot into record e: a square exists, not merged, the eye not at its edge. */
+        /** Whether to merge the puff into record e: a square exists, not merged, the eye not at its edge. */
         private boolean mergeable(int e) {
             return e >= 0 && !planDead[e] && !planNear[e] && planVeil[e] == 0;
         }
@@ -2667,10 +2583,9 @@ public final class SmokePuffs {
         }
 
         /**
-         * Merge level of different sources: cloud puffs (and spots of one substance), whose centers are in one cell of
-         * the world at {@link #LOD_CELL}·2^level of their edge (cells — by octaves of the edge: size — to within a
-         * factor of two), merge by the same law as {@link #merge} (mass, center and moments; spots —
-         * {@link #absorbPlace}). Cells — in the world, not on screen: the view's turn does not touch them, and merged
+         * Merge level of different sources: cloud puffs whose centers are in one cell of the world at {@link #LOD_CELL}·2^level
+         * of their edge (cells — by octaves of the edge: size — to within a factor of two) merge by the same law as
+         * {@link #merge} (mass, center and moments). Cells — in the world, not on screen: the view's turn does not touch them, and merged
          * ones do not flicker.
          */
         private void mergeLevel(int level) {
@@ -2702,97 +2617,6 @@ public final class SmokePuffs {
                 blobEntry[i] = -1;
                 held(i);
             }
-            dirt = 0;
-            cells.clear();
-            for (int p = 0; p < placeCount; p++) {
-                if (placeGone[p]) continue;
-                int e = placeEntry[p], o = p * PLACE_FIELDS;
-                if (!mergeable(e) || places[o + P_MATERIAL] < 0) continue;
-                Vec3 cam = placeView[(int) places[o + P_CONTEXT]].camera();
-                long base = cell(cam.x + places[o], cam.y + places[o + 1], cam.z + places[o + 2], Math.max(plan[6 * e + 3], plan[6 * e + 4]), cell,
-                        2 + (int) places[o + P_MATERIAL]);
-                for (int slot = 0; slot < SLOTS; slot++) {
-                    long key = mix(base + slot);
-                    int first = cells.get(key);
-                    if (first < 0) {
-                        cells.put(key, p);
-                        break;
-                    }
-                    // a tube spot already in the group (and after past levels) — goes to the next: spots of one tube do
-                    // not merge
-                    if (!groups.disjoint(first, p)) continue;
-                    absorbPlace(first, p);
-                    groups.join(first, p);
-                    placeGone[p] = true;
-                    drop(e);
-                    dirt = dirty(first, dirt);
-                    break;
-                }
-            }
-            for (int k = 0; k < dirt; k++) {
-                int p = dirty[k];
-                isDirty[p] = false;
-                drop(placeEntry[p]);
-                placeEntry[p] = -1;
-                place(p);
-            }
-        }
-
-        /**
-         * Spot b — into spot a: neighboring tubes of one substance (trails of neighboring fires, a salvo's trails) —
-         * one tube: attenuation — by sum, center — average over it, axis — average; σ² — average σ² plus half of the
-         * spread of centers across the axis (the section is round), piece of axis — from the larger of the pieces to
-         * their sum by the offset along the axis; thickness across — by them; frame of the puff and visible share —
-         * averages by attenuation; grain, look and tube — that of the one with more substance.
-         */
-        private void absorbPlace(int pa, int pb) {
-            int a = pa * PLACE_FIELDS, b = pb * PLACE_FIELDS;
-            double ea = placeExt(a), eb = placeExt(b), w = ea + eb;
-            if (!(w > 0)) return;
-            double fa = ea / w, fb = eb / w;
-            double turn = places[a + 15] * places[b + 15] + places[a + 16] * places[b + 16] + places[a + 17] * places[b + 17] < 0 ? -fb : fb;
-            double ax = fa * places[a + 15] + turn * places[b + 15], ay = fa * places[a + 16] + turn * places[b + 16],
-                    az = fa * places[a + 17] + turn * places[b + 17], an = Math.sqrt(ax * ax + ay * ay + az * az);
-            if (an > 0) {
-                ax /= an;
-                ay /= an;
-                az /= an;
-            }
-            double dx = places[b] - places[a], dy = places[b + 1] - places[a + 1], dz = places[b + 2] - places[a + 2];
-            double d2 = dx * dx + dy * dy + dz * dz, par = Math.abs(dx * ax + dy * ay + dz * az), perp2 = Math.max(0, d2 - par * par);
-            double sa = places[a + 3], sb = places[b + 3], la = places[a + 6], lb = places[b + 6];
-            // across the axis, the middles are offset from the common one by fb·d and fa·d
-            double sigma = Math.sqrt(fa * (sa * sa + 0.5 * fb * fb * perp2) + fb * (sb * sb + 0.5 * fa * fa * perp2));
-            double len = Math.clamp(par + 0.5 * (la + lb), Math.max(la, lb), la + lb);
-            // the share of puffs in the whole tube thickness (the rest — the ribbon) — average: the edge — by the
-            // thickness of the whole tube
-            double clubs = fa * places[a + 4] / places[a + 5] + fb * places[b + 4] / places[b + 5];
-            double tau = w / (Math.sqrt(2 * Math.PI) * sigma * len);
-            if (eb > ea) {
-                placeSeed[pa] = placeSeed[pb];
-                places[a + P_CONTEXT] = places[b + P_CONTEXT];
-            }
-            places[a] += fb * dx;
-            places[a + 1] += fb * dy;
-            places[a + 2] += fb * dz;
-            places[a + 3] = sigma;
-            places[a + 4] = tau;
-            places[a + 5] = tau / clubs;
-            places[a + 6] = len;
-            places[a + 11] = fa * places[a + 11] + fb * places[b + 11];
-            places[a + 12] = fa * places[a + 12] + fb * places[b + 12];
-            places[a + 13] = Math.max(places[a + 13], places[b + 13]);
-            places[a + 14] = Math.max(places[a + 14], places[b + 14]);
-            places[a + 15] = ax;
-            places[a + 16] = ay;
-            places[a + 17] = az;
-            double px = places[a], py = places[a + 1], pz = places[a + 2];
-            places[a + P_AIR] = placeView[(int) places[a + P_CONTEXT]].air(Math.sqrt(px * px + py * py + pz * pz), py);
-        }
-
-        /** Attenuation of the substance of spot with o, m²: thickness across the axis × √(2π)σ × its piece of axis. */
-        private double placeExt(int o) {
-            return places[o + 4] * Math.sqrt(2 * Math.PI) * places[o + 3] * places[o + 6];
         }
 
         /** Pending puff i — into {@link #blob} with the look of its source. */
@@ -2814,114 +2638,142 @@ public final class SmokePuffs {
                     (float) held[o + 9], (float) held[o + 10], (int) held[o + 11], held[o + 13], held[o + 14] > 0.5, held[o + 17]);
         }
 
-        /**
-         * Tube spot — into the wait for the frame: middle (px, py, pz) from the eye, section σ, thickness across the
-         * axis that the puffs draw (tau), and of the whole tube (edgeTau), piece of axis along, color of the thick
-         * layer, shade level, puff frame, grain h, visible share vis, puffs in the cluster — not more than most, vary —
-         * own frame and reflection for a single one; axis (ax, ay, az); tube — the tube (its spots do not merge among
-         * themselves). 0 — spot not visible (pale, in haze, out of frame and not at the eye), otherwise 1 (and one
-         * more, if the eye is at its edge: veil) — for the budget of tube puffs ({@code FarFlightView.CLUB_BUDGET}).
-         */
-        int holdPlace(FarView view, Out out, double px, double py, double pz, double sigma, double tau, double edgeTau, double along, float cr,
-                      float cg, float cb, double shade, double age, long h, double vis, int most, boolean vary, double ax, double ay, double az,
-                      long tube) {
-            if (1 - Math.exp(-tau) < 0.004) return 0;
-            double r = edge(edgeTau) * sigma, d = Math.sqrt(px * px + py * py + pz * pz), air = view.air(d, py);
-            if (air < Sight.THRESHOLD) return 0;
-            boolean near = d < r;
-            if (!near && !FarFlightView.inFrame(view, px, py, pz, d, 2.2 * r)) return 0;
-            int ctx = context(view, out);
-            if (placeCount == placeSeed.length) {
-                int n = 2 * placeCount;
-                places = java.util.Arrays.copyOf(places, n * PLACE_FIELDS);
-                placeSeed = java.util.Arrays.copyOf(placeSeed, n);
-                placeTube = java.util.Arrays.copyOf(placeTube, n);
-                placeGone = java.util.Arrays.copyOf(placeGone, n);
-            }
-            int o = placeCount * PLACE_FIELDS;
-            places[o] = px;
-            places[o + 1] = py;
-            places[o + 2] = pz;
-            places[o + 3] = sigma;
-            places[o + 4] = tau;
-            places[o + 5] = edgeTau;
-            places[o + 6] = along;
-            places[o + 7] = cr;
-            places[o + 8] = cg;
-            places[o + 9] = cb;
-            places[o + 10] = shade;
-            places[o + 11] = age;
-            places[o + 12] = vis;
-            places[o + 13] = most;
-            places[o + 14] = vary ? 1 : 0;
-            places[o + 15] = ax;
-            places[o + 16] = ay;
-            places[o + 17] = az;
-            places[o + P_CONTEXT] = ctx;
-            places[o + P_MATERIAL] = material(cr, cg, cb, shade);
-            places[o + P_AIR] = air;
-            places[o + P_SOOT] = placeSoot;
-            placeSeed[placeCount] = h;
-            placeTube[placeCount] = tube;
-            placeGone[placeCount] = false;
-            placeCount++;
-            placeMatter += tau * Math.sqrt(2 * Math.PI) * sigma * along;
-            return near ? 2 : 1;
-        }
-
-        /**
-         * Index of the frame's spot substance with color (cr, cg, cb) and shade level shade; −1 — more substances than
-         * {@link #MATERIALS} (does not merge).
-         */
-        private int material(float cr, float cg, float cb, double shade) {
-            float s = (float) shade;
-            for (int m = 0; m < materialCount; m++) {
-                int o = 4 * m;
-                if (materials[o] == cr && materials[o + 1] == cg && materials[o + 2] == cb && materials[o + 3] == s) return m;
-            }
-            if (materialCount == MATERIALS) return -1;
-            int o = 4 * materialCount;
-            materials[o] = cr;
-            materials[o + 1] = cg;
-            materials[o + 2] = cb;
-            materials[o + 3] = s;
-            return materialCount++;
-        }
-
-        /** Look and sink of the frame's spots and ribbons (in the game all are the same): number. */
+        /** Look and sink of the frame's ribbons (in the game all are the same): number. */
         private int context(FarView view, Out out) {
-            if (placeContexts == 0 || placeView[placeContexts - 1] != view || placeOut[placeContexts - 1] != out) {
-                if (placeContexts == placeView.length) {
-                    placeView = java.util.Arrays.copyOf(placeView, 2 * placeContexts);
-                    placeOut = java.util.Arrays.copyOf(placeOut, 2 * placeContexts);
+            if (ribbonContexts == 0 || ribbonView[ribbonContexts - 1] != view || ribbonOut[ribbonContexts - 1] != out) {
+                if (ribbonContexts == ribbonView.length) {
+                    ribbonView = java.util.Arrays.copyOf(ribbonView, 2 * ribbonContexts);
+                    ribbonOut = java.util.Arrays.copyOf(ribbonOut, 2 * ribbonContexts);
                 }
-                placeView[placeContexts] = view;
-                placeOut[placeContexts] = out;
-                placeContexts++;
+                ribbonView[ribbonContexts] = view;
+                ribbonOut[ribbonContexts] = out;
+                ribbonContexts++;
             }
-            return placeContexts - 1;
+            return ribbonContexts - 1;
         }
 
-        /** Segment of a ribbon — into the wait for the frame ({@link SmokePuffs#ribbon}). */
-        boolean holdRibbon(FarView view, Out out, double ax, double ay, double az, double halfA, float alphaA, int lightA, double bx, double by,
-                           double bz, double halfB, float alphaB, int lightB, float r, float g, float b, float[] joint) {
+        /** A ribbon piece — into the wait for the frame ({@link SmokePuffs#ribbon}). */
+        boolean holdRibbon(FarView view, Out out, FarSprites.End a, FarSprites.End b, int seed, float[] joint) {
             FarSprites.RibbonShape q = shape;
             org.joml.Vector3f f = view.forward();
-            boolean strip = q.set(view.far(), f.x, f.y, f.z, ax, ay, az, halfA, alphaA, bx, by, bz, halfB, alphaB, joint);
+            float jx = joint[0], jy = joint[1], jz = joint[2];
+            boolean strip = q.set(view.far(), f.x, f.y, f.z, a, b, joint), broke = q.broke;
+            if (q.inside > 0) veilPiece(out, view, a, b, q.inside, AROUND_EYE);
             double fill = q.fill(view, strip);
             if (fill > 0) {
                 if ((ribbonCount + 1) * RIBBON_FIELDS > ribbons.length) ribbons = java.util.Arrays.copyOf(ribbons, 2 * ribbons.length);
-                int o = ribbonCount++ * RIBBON_FIELDS;
-                double[] v = {ax, ay, az, bx, by, bz, halfA, halfB, alphaA, alphaB, lightA, lightB, r, g, b, joint[0], joint[1], joint[2],
-                        context(view, out), fill, Math.max(Math.max(q.alphaA, q.alphaB), Math.max(q.capAlpha, q.veil))};
-                System.arraycopy(v, 0, ribbons, o, RIBBON_FIELDS);
+                int o = ribbonCount++ * RIBBON_FIELDS, n = FarSprites.Ribbons.FIELDS;
+                FarSprites.Ribbons.write(a, ribbons, o);
+                FarSprites.Ribbons.write(b, ribbons, o + n);
+                ribbons[o + 2 * n] = seed;
+                ribbons[o + 2 * n + 1] = joint[0];
+                ribbons[o + 2 * n + 2] = joint[1];
+                ribbons[o + 2 * n + 3] = joint[2];
+                ribbons[o + 2 * n + 4] = context(view, out);
+                ribbons[o + 2 * n + 5] = fill;
+                ribbons[o + 2 * n + 6] = q.shown(a, b);
             }
             if (strip) {
                 joint[0] = q.nx;
                 joint[1] = q.ny;
                 joint[2] = q.nz;
             } else if (q.cap) joint[0] = Float.NaN;
+            if (broke && !tapering) elbow(view, out, a, b, seed, jx, jy, jz);
             return strip;
+        }
+
+        /**
+         * A bend too sharp for the pieces to share their across vector at end a ({@code RibbonShape.broke}): each piece ends there
+         * as a trail's end does ({@link #taper}), the previous one on along its own direction (across the ray: the node × its
+         * across vector (px, py, pz), which is the previous piece's direction × the ray, normalised), this one back from b (cut
+         * straight across their full widths, the two pieces meet at the turn of a booster's climb as a hard-edged wedge).
+         */
+        private void elbow(FarView view, Out out, FarSprites.End a, FarSprites.End b, int seed, float px, float py, float pz) {
+            double ex = a.y * pz - a.z * py, ey = a.z * px - a.x * pz, ez = a.x * py - a.y * px, el = Math.sqrt(ex * ex + ey * ey + ez * ez);
+            if (el > 1e-9) {
+                elbowJoint[0] = px;
+                elbowJoint[1] = py;
+                elbowJoint[2] = pz;
+                taper(view, out, a, ex / el, ey / el, ez / el, false, seed, elbowJoint);
+            }
+            double dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (d > 1e-9) taper(view, out, a, dx / d, dy / d, dz / d, true, seed, elbowJoint);
+        }
+
+        /**
+         * A tube's drawn end at end s, outward along the unit (ux, uy, uz) ({@link RibbonNoise#END_PIECES}): {@code leading} — the
+         * trail runs on from s and its end lies before it (laid outer node first; joint out — the across vector at s for the piece
+         * after it), else the trail ran into s (joint in — the across vector at s).
+         */
+        void taper(FarView view, Out out, FarSprites.End s, double ux, double uy, double uz, boolean leading, int seed, float[] joint) {
+            boolean outer = tapering;
+            tapering = true;
+            try {
+                taperNodes(view, out, s, ux, uy, uz, leading, seed, joint);
+            } finally {
+                tapering = outer;
+            }
+        }
+
+        private void taperNodes(FarView view, Out out, FarSprites.End s, double ux, double uy, double uz, boolean leading, int seed,
+                                float[] joint) {
+            double tau = s.tau, sigma = s.sigma;
+            if (leading) joint[0] = Float.NaN;
+            FarSprites.End prev = leading ? endNode(taperA, s, RibbonNoise.END_PIECES, tau, sigma, ux, uy, uz, -1) : s;
+            for (int i = 1; i <= RibbonNoise.END_PIECES; i++) {
+                int k = leading ? RibbonNoise.END_PIECES - i : i;
+                FarSprites.End next = k == 0 ? s : endNode(prev == taperA ? taperB : taperA, s, k, tau, sigma, ux, uy, uz, leading ? -1 : 1);
+                holdRibbon(view, out, prev, next, seed, joint);
+                prev = next;
+            }
+        }
+
+        /** Node k of {@link #taper}'s end from s: moved k·step along u, its depth the end's share, its place along moved ({@code sign}). */
+        private static FarSprites.End endNode(FarSprites.End into, FarSprites.End s, int k, double tau, double sigma, double ux, double uy, double uz,
+                                              int sign) {
+            double x = RibbonNoise.endAt(k, tau) * sigma;
+            into.copy(s);
+            into.x += ux * x;
+            into.y += uy * x;
+            into.z += uz * x;
+            into.tau = tau * RibbonNoise.endShare(k, tau);
+            into.along += sign * x;
+            into.miterX = Float.NaN;
+            into.miterIn = 0;
+            into.tanX = Float.NaN;
+            return into;
+        }
+
+        /** {@link #taper}'s nodes and {@link #elbow}'s joint (client thread, the filling Draw). */
+        private final FarSprites.End taperA = new FarSprites.End(), taperB = new FarSprites.End();
+        private final float[] elbowJoint = new float[3];
+        /**
+         * Inside {@link #taper}: an end's pieces never elbow (they share its scratch nodes, and a cap shares its piece's across
+         * vector); a bend in a cap's piece is drawn as is.
+         */
+        private boolean tapering;
+
+        /** Veil Gaussians of a ribbon piece around the eye, most ({@link #veilPiece}; {@link #VEIL_MAX} merges beyond). */
+        static final int AROUND_EYE = 32;
+
+        /**
+         * The share {@code inside} of a ribbon piece's matter around the eye ({@code FarSprites.RibbonShape#inside}) into the frame's
+         * veil, ray by ray ({@link #veilAdd}): Gaussians of the tube's σ no farther apart than σ along the piece, each holding its
+         * stretch of the axis (∫τ across · length). One quad of the whole tube's thickness laid an even pall over the frame, also
+         * where the rays pass beside the tube (a SAM trail drifting through the camera, {@code EyeInSmokeTest}).
+         */
+        private void veilPiece(Out out, FarView view, FarSprites.End a, FarSprites.End b, double inside, int most) {
+            double dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            double sigma = 0.5 * (a.sigma + b.sigma), across = Math.sqrt(2 * Math.PI) * 0.5 * (a.tau * a.sigma + b.tau * b.sigma);
+            if (!(sigma > 0) || !(across > 0)) return;
+            // at most `most` a piece: around the eye one a σ of a long piece (an ICBM's 100 m pieces at four are beads 25 m
+            // apart along the gaze), far away four (a thin piece the budget turned away is haze); each as wide as its stretch needs
+            int n = Math.clamp((long) Math.ceil(len / sigma), 1, most);
+            double share = inside * 0.5 * (a.share + b.share), wide = Math.sqrt(sigma * sigma + sq(len / n) / 12);
+            for (int k = 0; k < n; k++) {
+                double u = (k + 0.5) / n;
+                veilAdd(out, view, a.x + dx * u, a.y + dy * u, a.z + dz * u, wide, wide, across * len / n, a.r, a.g, a.b, share);
+            }
         }
 
         /**
@@ -2930,150 +2782,54 @@ public final class SmokePuffs {
          */
         private void planRibbons() {
             if (ribbonEntry.length < ribbonCount) ribbonEntry = new int[2 * ribbonCount];
+            int n = FarSprites.Ribbons.FIELDS;
             for (int k = 0; k < ribbonCount; k++) {
                 int o = k * RIBBON_FIELDS;
-                FarView v = placeView[(int) ribbons[o + 18]];
+                FarView v = ribbonView[(int) ribbons[o + 2 * n + 4]];
                 current = Integer.MIN_VALUE;
-                double mx = 0.5 * (ribbons[o] + ribbons[o + 3]), my = 0.5 * (ribbons[o + 1] + ribbons[o + 4]), mz = 0.5 * (ribbons[o + 2] + ribbons[o + 5]);
+                double mx = 0.5 * (ribbons[o] + ribbons[o + n]), my = 0.5 * (ribbons[o + 1] + ribbons[o + n + 1]), mz = 0.5 * (ribbons[o + 2] + ribbons[o + n + 2]);
                 ribbonEntry[k] = plans;
-                planCluster(v, mx, my, mz, 0, 0, 1, true, 0, ribbons[o + 20], 0, 1, 0, 0, false);
+                planCluster(v, mx, my, mz, 0, 0, 1, true, 0, ribbons[o + 2 * n + 6], 0, 1, 0, 0);
                 floor -= planCover0[ribbonEntry[k]];
-                planCover0[ribbonEntry[k]] = ribbons[o + 19];
-                floor += ribbons[o + 19];
+                planCover0[ribbonEntry[k]] = ribbons[o + 2 * n + 5];
+                floor += ribbons[o + 2 * n + 5];
             }
         }
 
         /**
-         * Ribbons that stayed within the budget — into the frame in order (across at a — as the previous segment of the
-         * same ribbon gave it).
+         * Ribbons that stayed within the budget — into the frame in order (across at a — as the previous piece of the
+         * same ribbon gave it), the budget's fading share off their opacity; that share of their matter goes to the veil, as the
+         * puffs' does ({@link #fit}): turned away, a piece's matter would vanish, and the view's turn changes what fits.
          */
         private void drawRibbons() {
+            int n = FarSprites.Ribbons.FIELDS;
             for (int k = 0; k < ribbonCount; k++) {
                 int e = ribbonEntry[k], o = k * RIBBON_FIELDS;
+                if (planVeil[e] > 0) {
+                    int c = (int) ribbons[o + 2 * n + 4];
+                    FarSprites.Ribbons.read(ribbonA, ribbons, o, 0, 0, 0, 1);
+                    FarSprites.Ribbons.read(ribbonB, ribbons, o + n, 0, 0, 0, 1);
+                    veilPiece(ribbonOut[c], ribbonView[c], ribbonA, ribbonB, planVeil[e], 4);
+                }
                 if (planVeil[e] >= 1) continue;
-                float keep = (float) (1 - planVeil[e]);
+                double keep = 1 - planVeil[e];
                 if (record != null) record.rank = (float) (planShown[e] * planSeen[e]);
-                ribbonJoint[0] = (float) ribbons[o + 15];
-                ribbonJoint[1] = (float) ribbons[o + 16];
-                ribbonJoint[2] = (float) ribbons[o + 17];
-                placeOut[(int) ribbons[o + 18]].ribbon(ribbons[o], ribbons[o + 1], ribbons[o + 2], ribbons[o + 6], (float) ribbons[o + 8] * keep,
-                        (int) ribbons[o + 10], ribbons[o + 3], ribbons[o + 4], ribbons[o + 5], ribbons[o + 7], (float) ribbons[o + 9] * keep,
-                        (int) ribbons[o + 11], (float) ribbons[o + 12], (float) ribbons[o + 13], (float) ribbons[o + 14], ribbonJoint);
+                ribbonJoint[0] = (float) ribbons[o + 2 * n + 1];
+                ribbonJoint[1] = (float) ribbons[o + 2 * n + 2];
+                ribbonJoint[2] = (float) ribbons[o + 2 * n + 3];
+                FarSprites.Ribbons.read(ribbonA, ribbons, o, 0, 0, 0, keep);
+                FarSprites.Ribbons.read(ribbonB, ribbons, o + n, 0, 0, 0, keep);
+                ribbonOut[(int) ribbons[o + 2 * n + 4]].ribbon(ribbonA, ribbonB, (int) ribbons[o + 2 * n], ribbonJoint);
             }
         }
 
         /**
-         * Tags the recorded quads of the current puff or place with its entry's visible opacity
-         * ({@link Recording#rank}).
+         * Tags the recorded quads of the current puff with its entry's visible opacity ({@link Recording#rank}).
          */
         private void rankRecord() {
             if (record == null) return;
-            int e = current >= 0 ? blobEntry[current] : placeEntry[~current];
+            int e = current >= 0 ? blobEntry[current] : -1;
             record.rank = e < 0 ? 0 : (float) (planShown[e] * planSeen[e]);
-        }
-
-        /** Waiting spot p — into {@link #club}. */
-        private void place(int p) {
-            int o = p * PLACE_FIELDS, c = (int) places[o + P_CONTEXT];
-            current = ~p;
-            club(placeView[c], placeOut[c], places[o], places[o + 1], places[o + 2], places[o + 3], places[o + 4], places[o + 5], places[o + 6],
-                    (float) places[o + 7], (float) places[o + 8], (float) places[o + 9], places[o + 10], places[o + 11], placeSeed[p], places[o + 12],
-                    (int) places[o + 13], places[o + 14] > 0.5, places[o + P_AIR], places[o + 15], places[o + 16], places[o + 17], places[o + P_SOOT]);
-        }
-
-        /**
-         * Tube puff with center (px, py, pz) from the eye — a spot on the axis that stands along meters of axis:
-         * section σ, tube thickness across the axis tau, which the puffs draw (not one Gaussian: opacity at the axis —
-         * of the tube), visible edge — by the thickness of the whole tube edgeTau (part of its substance may be drawn
-         * by a ribbon) — as a cluster of baked puffs: color of the thick layer (cr, cg, cb; before sky light at the
-         * eye), shade level of the shade maps, puff frame age (with a fraction), grain h, visible share vis, puffs in
-         * the cluster — not more than most; vary — a single puff also takes its own frame and reflection by grain (the
-         * tube's puffs lie next to each other: identical ones would lie like a stack of coins). A puff on screen — an
-         * almost flat disc with radius {@link #puffDisc} of the square's half-size (not a Gaussian): at the axis its
-         * neighbors overlap it (2·disc / along), and each takes its share of the tube's opacity — together at the axis
-         * they give 1 − e^(−τ). The eye inside the tube — a veil ({@link #veil}). air — air haze up to the spot
-         * ({@link FarView#air}). In the plan pass — only the plan record.
-         */
-        private void club(FarView view, Out out, double px, double py, double pz, double sigma, double tau, double edgeTau, double along,
-                          float cr, float cg, float cb, double shade, double age, long h, double vis, int most, boolean vary, double air, double ax,
-                          double ay, double az, double soot) {
-            double sh = sigma, sv = sigma;
-            double a = 1 - Math.exp(-tau);
-            if (a < 0.004) return;
-            double edge = edge(edgeTau);
-            double rh = edge * sh, rv = edge * sv, r = Math.max(rh, rv);
-            double d = Math.sqrt(px * px + py * py + pz * pz);
-            if (air < Sight.THRESHOLD) return;
-            // the eye enters the puff — the puff's squares melt (a square tens of blocks wide right at the camera would
-            // fill the screen with its edge), except the puff whose center is ahead ({@link #ahead}); the substance
-            // that the square does not show (behind the eye, to the side, right at the eye) — a veil ({@link Veil}:
-            // thickness along rays from the eye through the Gaussian); outside the edge at the eye it is absent (for a
-            // Gaussian behind the eye, the thickness along the ray forward past the edge is thousandths)
-            double gate = smoothstep(0.5 * r, r, d), outside = gate + (1 - gate) * ahead(view, px, py, pz, sh, sv);
-            double veiled = gate < 1 ? 1 - front(view, px, py, pz) * outside : 0;
-            // frame floor above the budget — the barely visible goes into the veil at the share the plan gave it
-            // ({@link #fit})
-            double whole = planning ? 0 : veilShare();
-            if (!planning && (veiled > 0 || whole > 0)) {
-                // substance of the spot — the tube's thickness across the axis × √(2π)σ × its piece of axis
-                double ext = tau * Math.sqrt(2 * Math.PI * sh * sv) * along;
-                veilAdd(out, view, px, py, pz, sh, sv, ext, cr, cg, cb, (veiled + (1 - veiled) * whole) * vis * air);
-            }
-            if (outside <= 0 || whole >= 1) return;
-            // out of frame — not needed: the ball of the whole puff square (a puff — up to 1.2 radius, its spot — up to
-            // ~0.9 from the middle)
-            if (!FarFlightView.inFrame(view, px, py, pz, d, 2.2 * r)) return;
-            Sight.point(rh, 1, 1, d, view.pixel(), point);
-            double grow = point[0] / rh;
-            // cluster: the larger the Gaussian on screen, the more puffs and the smaller they are (the 128-pixel frame
-            // does not stretch to half the screen); the fractional part of the number — the share of the last one,
-            // without a jump
-            double pixels = point[0] / Math.max(d * view.pixel(), 1e-12);
-            // larger than the screen — detail beyond its edge is not visible, and fill is costly: puffs fewer by as
-            // many times as the Gaussian is larger than the screen in area (the frame's half-diagonal, pixels)
-            double screen = view.edge() / Math.max(view.pixel(), 1e-12);
-            double full = Math.clamp(Math.min(pixels / CLUSTER_PIXELS, most * Math.min(1, screen * screen / (pixels * pixels))), 1, most);
-            if (planning) {
-                double shown = a * vis * point[1] * air * outside;
-                double along3 = Math.max(1, 2 * puffDisc(clubFrame(age, 0.5, vary)) * point[0] / along);
-                planCluster(view, px, py, pz, rh * grow, rv * grow, full, veiled > 0,
-                        1 - Math.pow(1 - Math.min(shown, 0.999), 1 / along3), shown, h,
-                        grow, rv, 0, true);
-                return;
-            }
-            // sky light — brightness of FarView.sky with the puff's scatter; the tint — in the shader for sky light
-            // only (FxSkyTint)
-            float lit = (float) ((0.88 + 0.24 * unit(h)) * view.skyLight());
-            float sr = cr * lit, sg = cg * lit, sb = cb * lit;
-            float shown = (float) (a * vis * point[1] * air * outside * (1 - whole));
-            // frame fill budget ({@link #FILL_BUDGET}): a cluster — between one puff and the full one
-            double many = 1 + (full - 1) * share;
-            int count = (int) Math.ceil(many - 1e-9);
-            double size = clusterSize(many);
-            // at the middle of the cluster this many puffs overlap, and at the axis — also neighboring spots of the
-            // tube (the puff's disc on screen — with the floor at a pixel, as it is drawn): each takes its share,
-            // together — the same transmittance
-            double disc = puffDisc(clusterFrame(age, h, many, vary));
-            double spread = 1 - size;
-            double overlap = centreCover(px, py, pz, d, h, count, many, size, spread, rh, rv, rv, grow, false, age, vary)
-                    * Math.max(1, 2 * disc * point[0] / along);
-            float sub = (float) (1 - Math.pow(1 - Math.min(shown, 0.999), 1 / overlap));
-            rankRecord();
-            for (int j = 0; j < count; j++) {
-                long hj = mix(h + j * 0x632BE59BD9B4E019L);
-                out.identity(hj, -1, (int) (h >>> 33), j);
-                double ox = clubOffset(h, j, 0) * spread * rh * 0.5, oy = clubOffset(h, j, 7) * spread * rv * 0.5,
-                        oz = clubOffset(h, j, 14) * spread * rh * 0.5;
-                double k = clubScale(many, hj, true);
-                double frame = clusterFrame(age, hj, many, vary);
-                int f0 = (int) frame;
-                float last = j == count - 1 ? (float) (many - (count - 1)) : 1;
-                boolean mirror = vary ? (hj >>> 40 & 1) == 1 : (j & 1) == 1;
-                // the sun through the rest of the tube's section from the puff's sun-side edge ({@link #tubeThrough})
-                float sunlit = (float) sootSun(tubeThrough(ox, oy, oz, k * rh, sh, edgeTau, ax, ay, az, shade * BAKED_K, view.sun()), soot, view.sun());
-                out.puff6(px + ox, py + oy, pz + oz, rh * grow * k, rv * grow * k, FxAtlas.puff6(f0, mirror), (float) (frame - f0), (float) shade,
-                        sr, sg, sb, sub * last, sunlit);
-            }
         }
 
         /**
@@ -3113,12 +2869,12 @@ public final class SmokePuffs {
         /** View and receiver of this frame's inputs (all contexts share them in the game); null — no inputs. */
         @Nullable
         FarView frameView() {
-            return contexts > 0 ? ctxView[0] : placeContexts > 0 ? placeView[0] : null;
+            return contexts > 0 ? ctxView[0] : ribbonContexts > 0 ? ribbonView[0] : null;
         }
 
         @Nullable
         Out frameOut() {
-            return contexts > 0 ? ctxOut[0] : placeContexts > 0 ? placeOut[0] : null;
+            return contexts > 0 ? ctxOut[0] : ribbonContexts > 0 ? ribbonOut[0] : null;
         }
 
         /**
@@ -3132,7 +2888,7 @@ public final class SmokePuffs {
             if (v != null) rec.anchor(v);
             record = rec;
             for (int c = 0; c < contexts; c++) ctxOut[c] = rec;
-            for (int c = 0; c < placeContexts; c++) placeOut[c] = rec;
+            for (int c = 0; c < ribbonContexts; c++) ribbonOut[c] = rec;
         }
 
         /**
@@ -3266,7 +3022,7 @@ public final class SmokePuffs {
         /**
          * Puff: in the plan pass ({@link #planning}) — only how many screens the cluster will close at share
          * {@link #share}; otherwise — squares and veil. vary — a segment's puff: its own frame, reflection and wander
-         * of the center, as with tube puffs ({@link Draw#club}). Returns the fill, in screens.
+         * of the center (identical neighbours would read as a stack of coins). Returns the fill, in screens.
          */
         private double blob(double x, double y, double z, double sh, double sv, double soot, double dust, double water, float dr, float dg, float db,
                             int id, double smoke, boolean vary, double sunShare) {
@@ -3356,7 +3112,7 @@ public final class SmokePuffs {
             double reach = 1 + (1 - size) * 0.5;
             double ra = rh * grow, rb = rv * grow;
             if (planning) {
-                planCluster(view, px, py, pz, ra, rb, most, veiled > 0, shown, shown, h, grow, rw, lying, false);
+                planCluster(view, px, py, pz, ra, rb, most, veiled > 0, shown, shown, h, grow, rw, lying);
                 return 0;
             }
             double fill = overlap * cover(view, px, py, pz, ra * reach, rb * reach);
@@ -3437,74 +3193,18 @@ public final class SmokePuffs {
     }
 
     /**
-     * Subdivision level of a segment of length len with the smallest section σ sigma: 2^level puffs, laid every
-     * {@link #SEGMENT_STEP}·σ.
+     * A baked puff on screen is an almost flat disc: the radius of a flat disc with the same coverage along the chord through the
+     * middle, in fractions of the square's half-size, of the narrowest frame (a cloud's cap seen from above: 0.71–0.80 by frame).
      */
-    static double tubeLevel(double len, double sigma) {
-        return Math.clamp(Math.log(Math.max(1, len / (SEGMENT_STEP * sigma))) / Math.log(2), 0, TUBE_LEVELS);
-    }
-
-    /** Puffs on a segment of level level: 2 to this power. */
-    static int tubeDepth(double level) {
-        return (int) Math.ceil(level - 1e-9);
-    }
-
-    /**
-     * Share of spot j (of 2^{@link #tubeDepth}) at level level: even ones are whole; odd ones of the top level appear
-     * with the level's fraction.
-     */
-    static double tubeWeight(int j, double level) {
-        int k = tubeDepth(level);
-        return k > 0 && (j & 1) == 1 ? level - (k - 1) : 1;
-    }
-
-    /** Sum of the shares of spots of level level: the spot's substance — its share of it. */
-    static double tubeTotal(double level) {
-        int k = tubeDepth(level);
-        return k == 0 ? 1 : (1 << (k - 1)) * (1 + level - (k - 1));
-    }
-
-    /** Tube puffs per segment — no more than 2 to this power. */
-    static final int TUBE_LEVELS = 7;
-    /**
-     * A baked puff on screen — an almost flat disc: the radius of a flat disc with the same coverage along the chord
-     * through the middle (∫ opacity over the radius / opacity of the middle, in fractions of the square's half-size),
-     * by frames ({@code PlumeContinuityTest} measures by pictures): a cloud's cap seen from above — 0.71–0.80. Puff
-     * overlap at the tube's axis is the coverage along the chord, not the radius of half-opacity: for frames with a
-     * soft tail the latter is 5–8 % smaller, and at the axis of a thin trail nearby it reached 1.4× the law. Not a
-     * Gaussian: Gaussians 1.2σ apart merge into an even tube, while discs of radius 0.5–0.9σ (the edge of a thin tube's
-     * puff — 1.2σ) — into beads.
-     */
-    static final double[] PUFF_DISCS = {0.71, 0.72, 0.72, 0.74, 0.75, 0.76, 0.76, 0.76, 0.77, 0.77, 0.77, 0.78, 0.78, 0.79, 0.79, 0.80};
-    /** Disc of the narrowest frame. */
     static final double PUFF_DISC_MIN = 0.71;
-
-    /** Disc of a puff (fraction of the half-size) for frame frame, with fraction. */
-    static double puffDisc(double frame) {
-        double f = Math.clamp(frame, 0, PUFF_DISCS.length - 1);
-        int i = Math.min((int) f, PUFF_DISCS.length - 2);
-        return PUFF_DISCS[i] + (PUFF_DISCS[i + 1] - PUFF_DISCS[i]) * (f - i);
-    }
-    /** Range of the size of cluster and tube puffs: half-size × 0.8–1.2. */
+    /** Range of the size of cluster and segment puffs: half-size × 0.8–1.2. */
     static final double SIZE_LOW = 0.8;
 
     /**
-     * Tube spot step σ with thickness across the axis tau: no wider than {@link #SEGMENT_STEP}·σ (the substance's
-     * Gaussians merge) and no wider than the disc of the smallest puff — each spot of the axis under two discs
-     * ({@link #PUFF_DISC_MIN} × {@link #SIZE_LOW} × edge).
-     */
-    static double tubeStep(double sigma, double tau) {
-        double disc = PUFF_DISC_MIN * SIZE_LOW * edge(tau) * sigma, off = MEANDER_MAX * meander(sigma, tau);
-        // the axis crosses the disc of a puff shifted by the wander by off, with the chord 2√(disc² − off²); the step
-        // is half of it
-        return Math.min(SEGMENT_STEP * sigma, Math.sqrt(disc * disc - off * off));
-    }
-
-    /**
-     * Wander of the middle of a tube's puff, m: {@link #TUBE_MEANDER}·σ, but no farther than half the disc of the
-     * smallest puff from the axis (across the screen — up to {@link #MEANDER_MAX} wanders): puffs wander each on their
-     * own, and one shifted farther would open the axis — a thin tube would break into beads. ⚠ The wander is an
-     * estimate (trail eddies of the order of its width).
+     * Wander of the middle of a segment's puff, m: {@link #TUBE_MEANDER}·σ, but no farther than half the disc of the smallest puff
+     * from the axis (across the screen — up to {@link #MEANDER_MAX} wanders): puffs wander each on their own, and one shifted
+     * farther would open the axis — a thin row would break into beads. ⚠ The wander is an estimate (eddies of the order of the
+     * row's width).
      */
     static double meander(double sigma, double tau) {
         return Math.min(TUBE_MEANDER * sigma, 0.5 * PUFF_DISC_MIN * SIZE_LOW * edge(tau) * sigma / MEANDER_MAX);
@@ -3516,81 +3216,10 @@ public final class SmokePuffs {
      */
     static final double MEANDER_MAX = 1.725 * Math.sqrt(2);
     /**
-     * The middle of a tube's puff wanders this many σ: large trail eddies are of the order of its width, and the trail
+     * The middle of a segment's puff wanders this many σ: large eddies are of the order of its width, and the trail
      * itself winds by fractions of its width (⚠ estimate).
      */
     static final double TUBE_MEANDER = 0.3;
-    /** Puffs in a cluster of a tube's puff — no more than: detail along the tube comes from neighboring puffs. */
-    static final int TUBE_CLUSTER = 3;
-
-    /**
-     * A segment of trail tube ({@code TrailModel}: Gaussian section σ, attenuation per meter e — at ends a and b, from
-     * the eye) — with puffs along the axis, like clouds: a tube of Gaussians of the same section through ≤
-     * {@link #SEGMENT_STEP}·σ (up to {@code 2^}{@link #TUBE_LEVELS} per segment, beyond that the step is wider), each
-     * with the substance of its own piece of the axis (the sum of the Gaussians along the axis gives the tube's
-     * thickness across the middle e/(√(2π)·σ)). Puffs per segment — 2^k ({@link #TUBE_LEVELS}): spots of level k are
-     * part of the spots of level k + 1, and new (odd) ones appear with a share while the tube narrows on screen — no
-     * jumps as σ grows.
-     *
-     * @param wa     tube width at end a ({@code FarFlightView.puffShare}: at half opacity), at b — wb: the share
-     *               of the substance that the puffs draw — each puff by its width and distance (the rest is the
-     *               ribbon, whose share at the ends is the same); the spot budget does not change the share
-     * @param cr     color of the thick layer of the substance on screen by channel (cr, cg, cb; {@link #thick};
-     *               for a trail — gray {@link #tubeColour})
-     * @param shade  shade level of the puff maps ({@link #shade}; for a trail — {@link #tubeShade})
-     * @param sigma0 σ at the trail's birth: the puff frame — by the growth of σ from it ({@link FxAtlas#puffFrame})
-     * @param stride spot step — as many times wider than the law ({@link #tubeStep}; ≥ 1, spot budget
-     *               {@code FarFlightView.CLUB_BUDGET}): fewer spots per segment; the segment's substance is the same
-     *               at them — each stands for its own, longer piece of the axis
-     * @param tube   tube (a projectile's trail, a source's plume): its spots wait for the frame's plan
-     *               ({@link Draw#holdPlace}) and among themselves do not merge
-     * @return spots of puffs and veils (the puff spot budget); the frame's spots are already gone
-     *         ({@link #PLACES}) — −(segment spots + 1): no spots taken, the puffs' share of the segment is absent
-     *         in this frame (the budget in the next frames grows the step)
-     */
-    static int tube(FarView view, Out out, double ax, double ay, double az, double sa, double ea, double wa, double bx, double by, double bz,
-                    double sb, double eb, double wb, float cr, float cg, float cb, double shade, double sigma0, long seed, double stride, double shown,
-                    long tube) {
-        if (ea + eb <= 0 || !(sa > 0) || !(sb > 0)) return 0;
-        double tx = bx - ax, ty = by - ay, tz = bz - az, len = Math.sqrt(tx * tx + ty * ty + tz * tz);
-        if (!(len > 0)) return 0;
-        // spots — no sparser than the puff discs overlapping the axis twice at each end ({@link #tubeStep}); with the
-        // spot budget — stride times sparser; the edge of a puff — of the whole tube (ribbon and puffs draw one
-        // substance; the visible width is its), the share of puffs — only in opacity
-        double step = Math.min(tubeStep(sa, ea / (Math.sqrt(2 * Math.PI) * sa)), tubeStep(sb, eb / (Math.sqrt(2 * Math.PI) * sb))) * stride;
-        double level = tubeLevel(len, step / SEGMENT_STEP);
-        int k = tubeDepth(level), n = 1 << k;
-        // no more frame spots can be taken ({@link #PLACES}): the segment has no spots, and its spots go to the tube
-        // puff budget, and in the next frames the spot step grows
-        if (fill.placeCount + n > PLACES) {
-            fill.refused += n;
-            return -(n + 1);
-        }
-        double total = tubeTotal(level);
-        int drawn = 0;
-        for (int j = 0; j < n; j++) {
-            double weight = tubeWeight(j, level);
-            if (weight <= 0) continue;
-            double u = (double) j / n, sigma = sa + (sb - sa) * u, e = ea + (eb - ea) * u;
-            double cx = ax + tx * u, cy = ay + ty * u, cz = az + tz * u;
-            double share = FarFlightView.puffShare(wa + (wb - wa) * u, Math.sqrt(cx * cx + cy * cy + cz * cz), view.pixel());
-            if (share <= 0) continue;
-            // thickness of the tube across the axis — e/(√(2π)σ) (the share of puffs — share); a spot stands for its
-            // piece of the axis len/total (with the spot's share)
-            double full = e / (Math.sqrt(2 * Math.PI) * sigma), tau = share * full, along = len * weight / total;
-            if (!(tau > 0) || !(along > 0)) continue;
-            double age = FxAtlas.puffFrame(sigma / Math.max(sigma0, 1e-6));
-            // grain — by the spot at the finest level: the puff stays the same when the level changes
-            long h = mix(seed * 0x9E3779B97F4A7C15L + ((long) j << (TUBE_LEVELS - k)));
-            // trail eddies — of the order of σ: the middle of the puff wanders ({@link #meander}, ⚠ estimate),
-            // otherwise — an even row
-            double m = meander(sigma, tau);
-            drawn += fill.holdPlace(view, out, cx + m * gauss(h >>> 3), cy + m * gauss(h >>> 11), cz + m * gauss(h >>> 19), sigma, tau, full, along,
-                    cr, cg, cb, shade, age, h, shown, TUBE_CLUSTER, true, tx / len, ty / len, tz / len, tube);
-        }
-        return drawn;
-    }
-
     /** Numbers per source's cloud Gaussian ({@code Draw.envelopes}). */
     static final int ENV = 6;
 
@@ -3618,42 +3247,8 @@ public final class SmokePuffs {
         return Math.exp(-k * tau);
     }
 
-    /**
-     * {@link #sunThrough} for a tube (axis (ax, ay, az), section σ, thickness across the axis tau): a 2-D Gaussian
-     * across the axis, τ = tau·e^(−b²/2)·erfc(q/√2)/(2·|s⊥|), s⊥ — the sun's direction across the axis; from the puff's
-     * sun-side edge r. Along the axis the piece is finite: |s⊥| is not taken below {@value #TUBE_ALONG} (⚠ a sun
-     * along the axis, est.).
-     */
-    static double tubeThrough(double ox, double oy, double oz, double r, double sigma, double tau, double ax, double ay, double az, double k,
-                              FarView.Sun sun) {
-        if (!(sun.w() > 0) || !(tau > 0) || !(sigma > 0)) return 1;
-        double an = Math.sqrt(ax * ax + ay * ay + az * az);
-        if (an > 0) {
-            ax /= an;
-            ay /= an;
-            az /= an;
-        }
-        double along = sun.x() * ax + sun.y() * ay + sun.z() * az;
-        double sx = sun.x() - along * ax, sy = sun.y() - along * ay, sz = sun.z() - along * az;
-        double across = Math.max(Math.sqrt(sx * sx + sy * sy + sz * sz), TUBE_ALONG);
-        double po = ox * ax + oy * ay + oz * az;
-        double px = ox - po * ax + sun.x() * r, py = oy - po * ay + sun.y() * r, pz = oz - po * az + sun.z() * r;
-        double pa = px * ax + py * ay + pz * az;
-        px -= pa * ax;
-        py -= pa * ay;
-        pz -= pa * az;
-        // over the clamped length, not the unit direction: a sun near the axis gives q → 0 from either side
-        double q = (px * sx + py * sy + pz * sz) / (across * sigma);
-        double b2 = Math.max(0, (px * px + py * py + pz * pz) / (sigma * sigma) - q * q);
-        double t = tau * Math.exp(-0.5 * b2) * (1 - SmokeGrid.erf(q * SQRT_HALF)) / (2 * across);
-        return Math.exp(-k * t);
-    }
-
     /** Two-stream attenuation of soot per unit of its thickness: the envelope's shadow is soot's ({@code Draw.envelopes}). */
     static final double SOOT_SHADOW = twoStream(SmokeGrid.SOOT_W, SmokeGrid.SOOT_G);
-
-    /** Least share of the sun's direction across a tube's axis ({@link #tubeThrough}). */
-    static final double TUBE_ALONG = 0.2;
 
     private static double sq(double v) {
         return v * v;
@@ -3676,24 +3271,6 @@ public final class SmokePuffs {
 
     /** {@link #sootSun}'s gain on the sun (presentation). */
     static final double SOOT_SUN = 2;
-
-    /**
-     * Color of the substance of a trail with single-scattering albedo albedo (up to delta-Eddington, asymmetry
-     * {@link Smoke#ASYMMETRY}): by two streams after delta-Eddington (f = g²), as for clouds ({@link SmokeGrid}). The
-     * tube's thickness — the full attenuation, as for the ribbon and the trail's visibility threshold (Koschmieder):
-     * forward-scattered by small (~µm) particles it leaves at tens of degrees and does not carry the picture behind the
-     * smoke.
-     */
-    static float tubeColour(double albedo) {
-        double g = Smoke.ASYMMETRY, f = g * g;
-        return thick((1 - f) * albedo / (1 - f * albedo), g / (1 + g));
-    }
-
-    /** Shade level of the puff maps for the trail's substance with albedo albedo ({@link #tubeColour}). */
-    static double tubeShade(double albedo) {
-        double g = Smoke.ASYMMETRY, f = g * g;
-        return twoStream((1 - f) * albedo / (1 - f * albedo), g / (1 + g)) / BAKED_K;
-    }
 
     /**
      * Middle of a Gaussian ahead along the view, in σ along the view: from this point puffs begin to replace the veil,
@@ -4238,54 +3815,6 @@ public final class SmokePuffs {
         return mix(mix(mix(mix(kind * 4096L + octave) + (long) Math.floor(x / size)) + (long) Math.floor(y / size)) + (long) Math.floor(z / size));
     }
 
-    /**
-     * Groups of merged tube places: a group (number — the place that holds it) — all the tubes of its places, and
-     * between merge levels too.
-     * Two groups merge only if they share no tube: the group's holder keeps one tube, and without the group's
-     * membership A+B and
-     * group B+A of the next level would merge, placing one tube's places in one puff.
-     */
-    static final class TubeGroups {
-        private long[] tube = new long[64];
-        private int[] next = new int[64], tail = new int[64];
-        private final Cells owners = new Cells();
-
-        void reset() {
-            owners.clear();
-        }
-
-        /** Place p of tube t — a group of one. */
-        void add(int p, long t) {
-            if (p >= tube.length) {
-                int n = Math.max(2 * tube.length, p + 1);
-                tube = java.util.Arrays.copyOf(tube, n);
-                next = java.util.Arrays.copyOf(next, n);
-                tail = java.util.Arrays.copyOf(tail, n);
-            }
-            tube[p] = t;
-            next[p] = -1;
-            tail[p] = p;
-            owners.put(key(p, t), p);
-        }
-
-        /** Whether groups a and b share a tube. */
-        boolean disjoint(int a, int b) {
-            for (int m = b; m >= 0; m = next[m]) if (owners.get(key(a, tube[m])) >= 0) return false;
-            return true;
-        }
-
-        /** Group b — into group a. */
-        void join(int a, int b) {
-            for (int m = b; m >= 0; m = next[m]) owners.put(key(a, tube[m]), a);
-            next[tail[a]] = b;
-            tail[a] = tail[b];
-        }
-
-        private static long key(int group, long t) {
-            return mix(mix(group + 0x5851F42D4C957F2DL) ^ t);
-        }
-    }
-
     /** Key → number, by open addressing (merge cells, no objects per frame). Numbers are not less than zero. */
     private static final class Cells {
         private long[] keys = new long[1024];
@@ -4376,14 +3905,12 @@ public final class SmokePuffs {
         private double lastShare = 1;
         private double lastFloor;
         private double lastRaw;
-        private double lastPlaceMatter;
         private int lastLevel;
         private int lastVeils;
         private double[] lastVeilGaussians = new double[0];
         private int lastItems;
         private int lastBlobs;
-        private int lastPlaces;
-        private int lastRefused;
+        private int lastRibbons;
         private int lastReused;
         private long lastPlanNanos;
 
@@ -4427,9 +3954,6 @@ public final class SmokePuffs {
             double oldlastRaw = SmokePuffs.lastRaw;
             SmokePuffs.lastRaw = lastRaw;
             lastRaw = oldlastRaw;
-            double oldlastPlaceMatter = SmokePuffs.lastPlaceMatter;
-            SmokePuffs.lastPlaceMatter = lastPlaceMatter;
-            lastPlaceMatter = oldlastPlaceMatter;
             int oldlastLevel = SmokePuffs.lastLevel;
             SmokePuffs.lastLevel = lastLevel;
             lastLevel = oldlastLevel;
@@ -4445,12 +3969,9 @@ public final class SmokePuffs {
             int oldlastBlobs = SmokePuffs.lastBlobs;
             SmokePuffs.lastBlobs = lastBlobs;
             lastBlobs = oldlastBlobs;
-            int oldlastPlaces = SmokePuffs.lastPlaces;
-            SmokePuffs.lastPlaces = lastPlaces;
-            lastPlaces = oldlastPlaces;
-            int oldlastRefused = SmokePuffs.lastRefused;
-            SmokePuffs.lastRefused = lastRefused;
-            lastRefused = oldlastRefused;
+            int oldlastRibbons = SmokePuffs.lastRibbons;
+            SmokePuffs.lastRibbons = lastRibbons;
+            lastRibbons = oldlastRibbons;
             int oldlastReused = SmokePuffs.lastReused;
             SmokePuffs.lastReused = lastReused;
             lastReused = oldlastReused;

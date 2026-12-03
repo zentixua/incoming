@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * per-frame build counter (knotBuilds, at most KNOT_BUILDS = 8) is reset only in FireSmoke.rows, which runs only with the
  * volume on. With the volume off, after 8 rebuilds in the session no plume ever rebuilds again: its front stops growing, a
  * put-out or re-lit source and a wind change no longer show. This probe burns one crater-fuel plume in wind 3 m/s with the
- * volume off, emits it every 1/60 s for 10 s and reads the drawn front (the last tube's far end). Expected: the front at
+ * volume off, emits it every 1/60 s for 10 s and reads the drawn front (the last strip piece's far end). Expected: the front at
  * 10 s is near u·10 s = 30 m (or its visible reach); it froze near u·2 s while the build count reset only with the volume on.
  */
 class Review856FallbackFreezeTest {
@@ -46,9 +46,9 @@ class Review856FallbackFreezeTest {
                                 float dustR, float dustG, float dustB, double kelvin, double rise) {}
 
             @Override
-            public void tube(double ax, double ay, double az, double sha, double sva, double sootA, double dustA, double bx, double by, double bz,
-                             double shb, double svb, double sootB, double dustB, float albedoR, float albedoG, float albedoB, double kelvin, double rise,
-                             double sigma0) {
+            public void strip(double ax, double ay, double az, double sha, double sva, double sootA, double dustA, double bx, double by, double bz,
+                              double shb, double svb, double sootB, double dustB, float albedoR, float albedoG, float albedoB, double kelvin, double rise,
+                              double alongA, double alongB, double ageA, double ageB) {
                 if (sootB > 0) front[0] = Math.max(front[0], bx);
             }
         };

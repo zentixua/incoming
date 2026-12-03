@@ -63,6 +63,38 @@ class LaunchCloudTest {
     }
 
     /**
+     * The ground's share of the products falls smoothly over the jet-to-plume transition (a factor 5 of reach over the Morton length,
+     * Papanicolaou and List 1988), half at L_M: a switch there leaves a hole in the missile's trail where the jet leaves the
+     * ground (the last cloud point carries 0.031 of the trail's matter, the next the whole of it). The cloud holds about what the
+     * switch gives it.
+     */
+    @Test
+    void theGroundsShareFallsSmoothlyThroughTheTransition() {
+        for (WeaponType w : new WeaponType[]{WeaponType.ROCKET, WeaponType.MISSILE, WeaponType.DRONE}) {
+            Motor m = motor(w);
+            double lm = LaunchCloud.mortonLength(m), sin = Math.sin(Math.toRadians(35)), cos = Math.cos(Math.toRadians(35));
+            double k = sin + LaunchCloud.SPREAD * cos, h0 = 2;
+            assertEquals(1, LaunchCloud.groundShare(m, lm / Math.sqrt(5) * k * 0.99, -sin), 1e-9, w + ": jet-like, all to the ground");
+            assertEquals(0.5, LaunchCloud.groundShare(m, lm * k, -sin), 1e-9, w + ": half at the Morton length");
+            assertEquals(0, LaunchCloud.groundShare(m, lm * Math.sqrt(5) * k * 1.01, -sin), 1e-9, w + ": plume-like, none");
+            double last = LaunchCloud.groundShare(m, h0, -sin), fed = 0, step = 0.25, switched = 0;
+            for (double s = step; s < 400; s += step) {
+                double g = LaunchCloud.groundShare(m, h0 + s * sin, -sin);
+                assertTrue(g <= last + 1e-12, w + ": never rises on the climb");
+                assertTrue(last - g < 0.03, w + ": no switch at path " + s + " m: " + last + " → " + g);
+                // a point laid here carries what the ground does not take: never a hole against its neighbour
+                assertTrue(Math.abs(LaunchCloud.pointMatter(g, 0) - LaunchCloud.pointMatter(last, 0)) < 0.03);
+                fed += g * step;
+                if (LaunchCloud.impinges(m, h0 + s * sin, -sin)) switched += step;
+                last = g;
+            }
+            assertEquals(switched, fed, 0.3 * switched, w + ": the cloud holds about what the switch at L_M gave it (path fed, m)");
+        }
+        assertEquals(1, LaunchCloud.pointMatter(0, 0.03), 1e-12, "past the transition: the whole trail");
+        assertEquals(0.03, LaunchCloud.pointMatter(1, 0.03), 1e-12, "jet-like: the jet column only");
+    }
+
+    /**
      * While the jet hits the ground, its products are a cloud near the ground, but between the nozzle and the ground they are carried by the jet itself: under the rocket a
      *  column is visible to the cloud (launch frame from behind, F4: in 3.5.x on 1,5 s under the rocket it was empty - all points of the trail before ~38 m heights
      *  were given over entirely to the cloud). Column - substance per meter ṁ/u(x), u(x) = u₀·B·d′/x: does not depend on how quickly

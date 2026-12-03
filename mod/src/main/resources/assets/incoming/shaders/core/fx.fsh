@@ -77,6 +77,8 @@ uniform vec4 FxSix;
 uniform vec3 FxSixLight;
 // tint of sky light at puffs (FarView.sky against its brightness, linear): the puff's vertex colour carries only the brightness
 uniform vec3 FxSkyTint;
+// direction to the sun by day or the moon by night, w — share of direct light in the sky light (FxLayer.sun; the ribbon's shade)
+uniform vec4 FxSun;
 
 // Layer pass — colour; glow pass (FxBloom, FxGlowPass.x = 1) — emission that reaches the eye: rgb — linear light
 // (white screen — 1) with premultiplied alpha, alpha — the same as the colour's. Blending is the same: smoke in front of fire dims the emission
@@ -257,6 +259,185 @@ float glowAlpha(float r) {
     return exp(-(r / 0.42) * (r / 0.42)) * smoothstep(0.0, 0.25, 1.0 - r) / 0.997147;
 }
 
+// Smoke ribbon (FxQuads.ribbon, RibbonNoise: the same numbers, RibbonNoiseTest): u across −1…1 of the strip's half-width
+// ribbonEdge σ, v along the matter, m; opacity — the coarse noise length's share; ribbonLook — break-up, age, s, seed;
+// ribbonTau — the tube's centre optical depth across. The view ray's depth is the law's Gaussian tube times a clump factor of
+// mean 1 that tears a torn trail into clumps; the opacity is 1 − e^(−depth).
+in vec3 ribbonLook;
+in float ribbonTau;
+in float ribbonEdge;
+in vec3 ribbonSunAcross;
+const float RIBBON_MODE = 40.0 / 127.0;
+const float RIBBON_LENGTH = 4.0, RIBBON_STEP = 4.0, RIBBON_LEVELS = 4.0, RIBBON_BOIL = 0.2, RIBBON_ACROSS = 0.4246609, RIBBON_WOBBLE = 0.4;
+const float RIBBON_CONTRAST = 0.35, RIBBON_CONTRAST_AGE = 1.25, RIBBON_SHIFT = 1.0;
+
+float ribbonHash(ivec3 p) {
+    uint h = uint(p.x) * 0x8da6b343u ^ uint(p.y) * 0xd8163841u ^ uint(p.z) * 0xcb1ab31fu;
+    h ^= h >> 16;
+    h *= 0x7feb352du;
+    h ^= h >> 15;
+    h *= 0x846ca68bu;
+    h ^= h >> 16;
+    return float(h) / 4294967295.0;
+}
+
+float ribbonValue(vec3 p) {
+    vec3 i = floor(p), f = p - i;
+    f = f * f * (3.0 - 2.0 * f);
+    ivec3 c = ivec3(i);
+    float x00 = mix(ribbonHash(c), ribbonHash(c + ivec3(1, 0, 0)), f.x), x10 = mix(ribbonHash(c + ivec3(0, 1, 0)), ribbonHash(c + ivec3(1, 1, 0)), f.x);
+    float x01 = mix(ribbonHash(c + ivec3(0, 0, 1)), ribbonHash(c + ivec3(1, 0, 1)), f.x), x11 = mix(ribbonHash(c + ivec3(0, 1, 1)), ribbonHash(c + ivec3(1, 1, 1)), f.x);
+    return mix(mix(x00, x10, f.y), mix(x01, x11, f.y), f.z);
+}
+
+// variance of ribbonValue at its place (RibbonNoise.valueVariance): uniform lattice values (1/12) under the smoothstep weights
+float ribbonValueVar(vec3 p) {
+    vec3 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    vec3 w = (1.0 - f) * (1.0 - f) + f * f;
+    return w.x * w.y * w.z / 12.0;
+}
+
+// weight of a noise octave whose cells span `cells` per pixel (RibbonNoise.octave): finer than two pixels a cell shimmers as the
+// noise boils, so it fades to its mean
+float ribbonOctave(float cells) {
+    return 1.0 - smoothstep(0.25, 0.5, cells);
+}
+
+// standard normal distribution function (Abramowitz–Stegun 7.1.26)
+float ribbonPhi(float x) {
+    float z = abs(x) * 0.70710678, t = 1.0 / (1.0 + 0.3275911 * z);
+    float erf = 1.0 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * exp(-z * z);
+    if (x < 0.0) erf = -erf;
+    return 0.5 * (1.0 + erf);
+}
+
+// px: the pixel's footprint, metres along the matter and σ across (fwidth of the strip's coordinates); look, tau, edge: the
+// vertex's ribbonLook, ribbonTau, ribbonEdge (passed in: tools/ribbon_noise_gl.py runs this function as shipped)
+// scale: the noise level as a share of the top one (RibbonNoise.scale: lengths ×RIBBON_STEP from RIBBON_LENGTH m by the width)
+float ribbonAlpha(vec2 uv, float scale, vec3 look, float tau, float edge, vec2 px) {
+    float sparse = look.x, t = look.y * RIBBON_BOIL + look.z * 7.1;
+    float y = uv.x * edge, level = scale * (RIBBON_LEVELS - 1.0);
+    float base = min(floor(level), RIBBON_LEVELS - 2.0), coarse = level - base;
+    // two fixed noise lengths cross-faded by the trail's width: the pattern grows with the trail and never slides. A field whose
+    // share is under a thousandth is not evaluated (below the 8-bit step: a thin trail is all fine, a wide one all coarse). One
+    // loop body over the fields with bounds the compiler cannot fold: three inlined copies of the noise doubled the program's
+    // AMD code (tools/amd_shader_check.py)
+    float n = 0.0;
+    float w = 0.0;
+    float spread = 0.0;
+    float detail = 0.0;
+    int first = 0;
+    int last = 2;
+    if (coarse < 0.001) last = 1;
+    if (coarse > 0.999) first = 1;
+    for (int k = first; k < last; k++) {
+        float share = 1.0 - coarse;
+        if (k == 1) share = coarse;
+        float kf = base + float(k);
+        float span = RIBBON_LENGTH * pow(RIBBON_STEP, kf), a = uv.y / span;
+        // across cells per σ: the trail's width over this field's length, a lump as wide as long; the axis at a cell's middle
+        float across = RIBBON_ACROSS * pow(RIBBON_STEP, level - kf);
+        float cells = max(px.x / span, px.y * across);
+        float fine = ribbonOctave(2.0 * cells);
+        vec3 q = vec3(y * across + 0.5, a, t + 31.0 * kf);
+        vec3 q2 = 2.0 * q + 17.3;
+        n += share * (0.65 * (ribbonValue(q) - 0.5) + 0.35 * fine * (ribbonValue(q2) - 0.5));
+        spread += share * share * (0.4225 * ribbonValueVar(q) + 0.1225 * fine * fine * ribbonValueVar(q2));
+        w += share * ribbonValue(vec3(a * 1.3, t, 50.0 + 31.0 * kf));
+        detail += share * ribbonOctave(cells);
+    }
+    // a field left out carries a share under a thousandth: the kept one stands for the whole
+    float kept = 1.0;
+    if (coarse < 0.001) kept = 1.0 - coarse;
+    if (coarse > 0.999) kept = coarse;
+    n /= kept;
+    w /= kept;
+    detail /= kept;
+    spread = sqrt(spread) / kept;
+    float yw = y + RIBBON_WOBBLE * 2.0 * (w - 0.5);
+    float e = clamp((1.0 - abs(uv.x)) / 0.25, 0.0, 1.0);
+    float profile = exp(-0.5 * yw * yw) * e * e * (3.0 - 2.0 * e);
+    float k = RIBBON_CONTRAST + RIBBON_CONTRAST_AGE * sparse, mu = 1.0 - RIBBON_SHIFT * sparse, x = mu / k;
+    float mean = mu * ribbonPhi(x) + k * exp(-0.5 * x * x) * 0.39894228;
+    // the clumps where the first octave resolves; their mean, 1, where it is finer than the pixel
+    float clump = max(0.0, mu + k * n / spread) / mean;
+    return 1.0 - exp(-tau * profile * mix(1.0, clump, detail));
+}
+
+// The clump factor half a noise cell toward the direct light (RibbonNoise.sunLump, the same numbers): sun — the light's direction in
+// the strip's plane, along its across vector and along the trail; the first octave only, fading as ribbonAlpha's clumps do. Its
+// share of the depth the light crosses (ribbonSun's lump) lights a lump's sunward flank and shades its far side.
+vec2 ribbonSunLump(vec2 uv, float scale, vec3 look, float edge, vec2 sun, vec2 px) {
+    float sparse = look.x, t = look.y * RIBBON_BOIL + look.z * 7.1;
+    float y = uv.x * edge, level = scale * (RIBBON_LEVELS - 1.0);
+    float base = min(floor(level), RIBBON_LEVELS - 2.0), coarse = level - base;
+    float n = 0.0;
+    float spread = 0.0;
+    float here = 0.0;
+    float spreadHere = 0.0;
+    float detail = 0.0;
+    int first = 0;
+    int last = 2;
+    if (coarse < 0.001) last = 1;
+    if (coarse > 0.999) first = 1;
+    for (int k = first; k < last; k++) {
+        float share = 1.0 - coarse;
+        if (k == 1) share = coarse;
+        float kf = base + float(k);
+        float span = RIBBON_LENGTH * pow(RIBBON_STEP, kf);
+        float across = RIBBON_ACROSS * pow(RIBBON_STEP, level - kf);
+        float cells = max(px.x / span, px.y * across);
+        vec3 q0 = vec3(y * across + 0.5, uv.y / span, t + 31.0 * kf);
+        vec3 q = q0 + vec3(0.5 * sun.x, 0.5 * sun.y, 0.0);
+        n += share * 0.65 * (ribbonValue(q) - 0.5);
+        spread += share * share * 0.4225 * ribbonValueVar(q);
+        here += share * 0.65 * (ribbonValue(q0) - 0.5);
+        spreadHere += share * share * 0.4225 * ribbonValueVar(q0);
+        detail += share * ribbonOctave(cells);
+    }
+    float kept = 1.0;
+    if (coarse < 0.001) kept = 1.0 - coarse;
+    if (coarse > 0.999) kept = coarse;
+    n /= kept;
+    here /= kept;
+    detail /= kept;
+    spread = sqrt(spread) / kept;
+    spreadHere = sqrt(spreadHere) / kept;
+    float k = RIBBON_CONTRAST + RIBBON_CONTRAST_AGE * sparse, mu = 1.0 - RIBBON_SHIFT * sparse, x = mu / k;
+    float mean = mu * ribbonPhi(x) + k * exp(-0.5 * x * x) * 0.39894228;
+    float toward = mix(1.0, max(0.0, mu + k * n / spread) / mean, detail);
+    float at = mix(1.0, max(0.0, mu + k * here / spreadHere) / mean, detail);
+    return vec2(toward, toward - at);
+}
+
+// The share of the direct light (sun or moon) that reaches the matter a ribbon fragment shows (RibbonNoise.sunShare, the same
+// numbers): y — the place across in σ; tau — the tube's centre depth across; sp, sv — the sun's direction across the tube's axis,
+// unit, along the strip's across vector and along the view ray (away from the eye); f — the length of that part of the sun's
+// direction. The matter shown is the view ray's half-opacity depth z (σ, toward the eye in a thick tube), and the light reaches
+// it through the Gaussian tube's depth toward the sun, τ₀·e^(−b²/2)·Φ(−q)/f (q along the sun's direction, b across it; Φ as
+// the logistic 1/(1 + e^(1.702 q))), in delta-Eddington depth (RIBBON_SUN_DEPTH): a thick trail's sunlit side bright, its far
+// side and core in its own shade; a thin one lit through.
+// s — the smoke's two-stream parameter √((1 − ω')/(1 − ω'g')) (the vertex's fog byte, FarSprites.shadeCode): the light passing that
+// depth is the slab's two-stream transmission, so white smoke's far side is grey, soot's dark
+const float RIBBON_SUN_DEPTH = 0.5;
+const float RIBBON_SUN_G = 0.4117647;
+const float RIBBON_RELIEF = 0.5;
+
+float ribbonSun(float y, float tau, float sp, float sv, float f, float s, float lump, float rise) {
+    float ty = max(tau * exp(-0.5 * y * y), 0.001);
+    float x = log2(2.0 / (1.0 + exp(-ty))) * 0.6931472 / ty;
+    float z = log2(x / (1.0 - x)) * 0.6931472 / 1.702;
+    float q = y * sp + z * sv;
+    float b2 = max(y * y + z * z - q * q, 0.0);
+    // presentation: the lump toward the light holds more or less than the matter shown (rise), a part RIBBON_RELIEF of the local
+    // column's depth: a lump's far flank in its shade, its sunward flank lit
+    float depth = max(0.0, RIBBON_SUN_DEPTH * (tau * exp(-0.5 * b2) / (1.0 + exp(1.702 * q)) / max(f, 0.2) * lump + RIBBON_RELIEF * ty * rise));
+    float r = (1.0 - s) / (1.0 + s), k = 2.0 * s * (1.0 - RIBBON_SUN_G) / (1.0 - s * s * RIBBON_SUN_G), e = exp(-k * depth);
+    if (s < 0.001) return 1.0 / (1.0 + (1.0 - RIBBON_SUN_G) * depth);
+    return (1.0 - r * r) * e / (1.0 - r * r * e * e);
+}
+
 // Emission of fragment c (screen values) in linear light × the overexposure gain the screen clipped, no brighter than the white point
 // (BLOOM_WHITE): for particles and fire frames (cover) the colour is multiplied by opacity — the light of the colour by the same share; for cores and
 // torches the colour is the light itself on top
@@ -348,6 +529,16 @@ void main() {
         // has its own (the tint on the fire turned the dust around a ball pink at night)
         sixLit = pow(max(FxSkyTint * sky + fire, vec3(0.0)), vec3(1.0 / 2.2));
         tex = vec4(vec3(a.a), a.a);
+    } else if (abs(nearest - RIBBON_MODE) < 0.004) {
+        float alpha = ribbonAlpha(texCoord0, opacity, ribbonLook, ribbonTau, ribbonEdge, vec2(fwidth(texCoord0.y), fwidth(texCoord0.x) * ribbonEdge));
+        // the direct light's part across the tube in the strip's axes, interpolated from its vertices (FarSprites.sunWord)
+        float f = length(ribbonSunAcross.xy), lit = 1.0;
+        if (FxSun.w > 0.0 && f > 1e-4) {
+            vec2 px = vec2(fwidth(texCoord0.y), fwidth(texCoord0.x) * ribbonEdge);
+            vec2 lump = ribbonSunLump(texCoord0, opacity, ribbonLook, ribbonEdge, vec2(ribbonSunAcross.x, ribbonSunAcross.z), px);
+            lit = 1.0 - FxSun.w + FxSun.w * ribbonSun(texCoord0.x * ribbonEdge, ribbonTau, ribbonSunAcross.x / f, ribbonSunAcross.y / f, min(f, 1.0), fog, lump.x, lump.y);
+        }
+        tex = vec4(vec3(alpha * lit), alpha);
     } else if (nearest > 0.68) {
         // flame frames (FxQuads.flameMix)
         tex = fireFrames(texCoord0, dx, dy, opacity, FxFlame, FxFlameFlow, true);
@@ -417,7 +608,8 @@ void main() {
     if (!veil) seen *= clamp((viewDistance - 0.3) / 1.2, 0.0, 1.0);
     // Minecraft fog dims a particle rather than painting it its own colour: the world behind it is in fog anyway, and an opaque spot of the fog's
     // colour at the draw edge would cover the bands of plume trails and the distant picture of explosions, which particles replace there
-    if (!veil) seen *= 1.0 - fog * FxFogColor.a;
+    // a ribbon's fog byte is its smoke's two-stream parameter (ribbonSun): ribbons take no Minecraft fog
+    if (!veil && abs(nearest - RIBBON_MODE) >= 0.004) seen *= 1.0 - fog * FxFogColor.a;
     fragColor = color * seen * ColorModulator;
     // a see-through surface between the eye and this fragment (glass, ice, a portal, water seen from below): the fragment
     // reaches the eye as the world behind the surface does, under the surface's own light (see.glsl); a halo behind it

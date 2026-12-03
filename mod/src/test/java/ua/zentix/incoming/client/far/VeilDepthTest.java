@@ -46,7 +46,7 @@ class VeilDepthTest {
         FxQuads quads = new FxQuads();
         FarSprites sprites = new FarSprites();
         quads.begin(view.left(), view.up());
-        sprites.begin(view, quads, new SourceProbes());
+        sprites.begin(view, quads, new SourceProbes(), view.sun().w());
         sprites.veil(veil, LightTexture.FULL_BRIGHT);
         assertTrue(quads.size() > 4, "veil cells " + quads.size());
         for (int i = 0; i < quads.size(); i++) assertEquals(veil.depth(), quads.key(i), "cell " + i);

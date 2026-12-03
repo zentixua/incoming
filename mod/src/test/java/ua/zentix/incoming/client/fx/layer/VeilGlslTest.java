@@ -48,7 +48,8 @@ class VeilGlslTest {
         assertTrue(fsh.contains("if (veil) seen *= veilBefore(scene, vertexColor.a);"), "fx.fsh veil branch");
         assertTrue(fsh.contains("float depth = veilNearDepth * clamp(scene / w0, 0.0, 1.0) + veilAheadDepth * beyond;"), "fx.fsh two parts");
         assertTrue(fsh.contains("float beyond = clamp((scene - from) / max(to - from, 0.25), 0.0, 1.0);"), "fx.fsh part ahead");
-        assertTrue(fsh.contains("if (!veil) seen *= 1.0 - fog * FxFogColor.a;"), "the veil's fog byte is its depth, not Minecraft fog");
+        // the veil's fog byte is its depth, a ribbon's its smoke's two-stream parameter (FarSprites.shadeCode): neither is Minecraft fog
+        assertTrue(fsh.contains("if (!veil && abs(nearest - RIBBON_MODE) >= 0.004) seen *= 1.0 - fog * FxFogColor.a;"), "the veil's fog byte is its depth, not Minecraft fog");
         assertTrue(fsh.contains("if (!veil) seen *= clamp((viewDistance - 0.3) / 1.2, 0.0, 1.0);"), "near-plane fade spares the veil");
         // the hand is left alone, at the same distance as the pall's (SmokePuffs.HAND)
         assertTrue(fsh.contains("|| pallHand(scene)) return 0.0;"), "the hand");

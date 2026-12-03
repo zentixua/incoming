@@ -461,9 +461,10 @@ public final class FireSmoke implements SmokeGrid.Source {
     }
 
     /**
-     * With the volume off (its programs failed, the GPU watchdog turned it off) the plume is the puffs' tube pieces between its
-     * knots, as the clouds fall back to their puffs (until the one fallback of the whole volume is settled): soot per metre of
-     * axis λ/K_soot × path/axis, none at a knot outside the smoke's extent. With the volume on it emits nothing (its plume row).
+     * With the volume off (its programs failed, the GPU watchdog turned it off) the plume is strip pieces between its knots
+     * ({@link SmokeGrid.Sink#strip}), as the clouds fall back to their puffs (until the one fallback of the whole volume is settled):
+     * soot per metre of axis λ/K_soot × path/axis, none at a knot outside the smoke's extent. With the volume on it emits nothing
+     * (its plume row).
      */
     @Override
     public boolean emit(double seconds, SmokeGrid.Sink out) {
@@ -471,20 +472,24 @@ public final class FireSmoke implements SmokeGrid.Source {
         if (ua.zentix.incoming.client.fx.smoke.SmokeFrame.volumeOn) return true;
         if (!knots(seconds)) return true;
         double u = plume.wind, to = Math.min(knotsFar, Math.min(visible, u * (seconds - start))), from = Double.isNaN(end) ? 0 : u * (seconds - end);
-        tubes(x, y, z, wx, wz, knotsFar, rise, sy, sz, lambda, from, to, plume.size, out);
+        tubes(x, y, z, wx, wz, knotsFar, rise, sy, sz, lambda, from, to, u, seconds - start, out);
         return true;
     }
 
-    /** A plume's knots as the puffs' tube pieces (the volume-off fallback, {@link #emit}), source at (x, y, z), wind (wx, wz). */
+    /**
+     * A plume's knots as strip pieces (the volume-off fallback, {@link #emit}), source at (x, y, z), wind (wx, wz) at u m/s, burning
+     * for {@code burning} s: the smoke at x downwind left the source x/u ago, and its place along the matter rides with it.
+     */
     static void tubes(double x, double y, double z, double wx, double wz, double far, double[] rise, double[] sy, double[] sz, double[] lambda,
-                      double from, double to, double sigma0, SmokeGrid.Sink out) {
+                      double from, double to, double u, double burning, SmokeGrid.Sink out) {
         for (int k = 1; k < PlumeShape.KNOTS; k++) {
             double xa = PlumeShape.knotX(k - 1, far), xb = PlumeShape.knotX(k, far);
             double dx = xb - xa, dh = rise[k] - rise[k - 1], along = dx / Math.max(Math.sqrt(dx * dx + dh * dh), 1e-6);
             double sa = xa >= from && xa <= to ? lambda[k - 1] / CloudModel.SOOT_K * along : 0;
             double sb = xb >= from && xb <= to ? lambda[k] / CloudModel.SOOT_K * along : 0;
-            out.tube(x + wx * xa, y + rise[k - 1], z + wz * xa, sy[k - 1], sz[k - 1], sa, 0, x + wx * xb, y + rise[k], z + wz * xb, sy[k], sz[k], sb, 0,
-                    1, 1, 1, CloudModel.T_AIR_K, 0, sigma0);
+            double wind = Math.max(u, 1e-3), ride = wind * burning;
+            out.strip(x + wx * xa, y + rise[k - 1], z + wz * xa, sy[k - 1], sz[k - 1], sa, 0, x + wx * xb, y + rise[k], z + wz * xb, sy[k], sz[k], sb, 0,
+                    1, 1, 1, CloudModel.T_AIR_K, 0, ride - xa, ride - xb, xa / wind, xb / wind);
         }
     }
 

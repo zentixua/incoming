@@ -181,7 +181,7 @@ public final class SmokePreparation {
     /**
      * Every source's state at grid time {@code seconds}, one line each (dev diagnostics): kind, age, bounds (empty, size),
      * culled, selected, sample age, clumps and their summed drop, dust and soot masses in the drawn sample (blobs in kg,
-     * tubes in kg per metre at their two ends: a mixed sum, for a pop's onset, not a balance).
+     * strips in kg per metre at their two ends: a mixed sum, for a pop's onset, not a balance).
      */
     public String describe(double seconds) {
         StringBuilder b = new StringBuilder();
@@ -206,10 +206,11 @@ public final class SmokePreparation {
 
     /** Reusable raw model output. Camera-dependent selection, lighting and merging still run in the current frame. */
     private static final class Snapshot implements SmokeGrid.Sink {
-        private static final int WIDTH = 23;
-        /** Payload numbers of a clump and a tube piece that move with time; their widths and masses (clamped on the way). */
-        private static final int[] SEGMENT_MOVES = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 14, 15}, TUBE_MOVES = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 17, 18, 19};
-        private static final int[] SEGMENT_WIDTHS = {6, 7}, SEGMENT_MASSES = {8, 9, 10}, TUBE_WIDTHS = {3, 4, 10, 11, 19}, TUBE_MASSES = {5, 6, 12, 13};
+        private static final int WIDTH = 26;
+        /** Payload numbers of a clump and a strip piece that move with time; their widths and masses (clamped on the way). */
+        private static final int[] SEGMENT_MOVES = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 14, 15},
+                TUBE_MOVES = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 17, 18, 19, 20, 21, 22};
+        private static final int[] SEGMENT_WIDTHS = {6, 7}, SEGMENT_MASSES = {8, 9, 10}, TUBE_WIDTHS = {3, 4, 10, 11}, TUBE_MASSES = {5, 6, 12, 13};
         private double[] data = new double[WIDTH * 128], rate = new double[WIDTH * 128];
         /** Each entry's identity ({@link SmokeGrid.Sink#slot}, then counting on), as the planner numbers puffs. */
         private int[] ids = new int[128];
@@ -290,13 +291,14 @@ public final class SmokePreparation {
         }
 
         @Override
-        public void tube(double ax, double ay, double az, double sha, double sva, double sootA, double dustA,
-                         double bx, double by, double bz, double shb, double svb, double sootB, double dustB,
-                         float dr, float dg, float db, double kelvin, double rise, double sigma0) {
+        public void strip(double ax, double ay, double az, double sha, double sva, double sootA, double dustA,
+                          double bx, double by, double bz, double shb, double svb, double sootB, double dustB,
+                          float dr, float dg, float db, double kelvin, double rise, double alongA, double alongB, double ageA, double ageB) {
             int i = next(true);
             data[i] = ax; data[i+1] = ay; data[i+2] = az; data[i+3] = sha; data[i+4] = sva; data[i+5] = sootA; data[i+6] = dustA;
             data[i+7] = bx; data[i+8] = by; data[i+9] = bz; data[i+10] = shb; data[i+11] = svb; data[i+12] = sootB; data[i+13] = dustB;
-            data[i+14] = dr; data[i+15] = dg; data[i+16] = db; data[i+17] = kelvin; data[i+18] = rise; data[i+19] = sigma0;
+            data[i+14] = dr; data[i+15] = dg; data[i+16] = db; data[i+17] = kelvin; data[i+18] = rise;
+            data[i+19] = alongA; data[i+20] = alongB; data[i+21] = ageA; data[i+22] = ageB;
         }
 
         private static final SmokeGrid.Look[] LOOKS = SmokeGrid.Look.values();
@@ -325,9 +327,9 @@ public final class SmokePreparation {
                 out.look(LOOKS[lookField % HERO_FLAG], d[b+2]);
                 if (d[b] == 0) out.segment(d[i], d[i+1], d[i+2], d[i+3], d[i+4], d[i+5], d[i+6], d[i+7], d[i+16],
                         d[i+8], d[i+9], d[i+10], (float) d[i+11], (float) d[i+12], (float) d[i+13], d[i+14], d[i+15]);
-                else out.tube(d[i], d[i+1], d[i+2], d[i+3], d[i+4], d[i+5], d[i+6], d[i+7], d[i+8], d[i+9],
+                else out.strip(d[i], d[i+1], d[i+2], d[i+3], d[i+4], d[i+5], d[i+6], d[i+7], d[i+8], d[i+9],
                         d[i+10], d[i+11], d[i+12], d[i+13], (float) d[i+14], (float) d[i+15], (float) d[i+16],
-                        d[i+17], d[i+18], d[i+19]);
+                        d[i+17], d[i+18], d[i+19], d[i+20], d[i+21], d[i+22]);
             }
         }
     }

@@ -86,6 +86,9 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
                                            active samplers (the program's per-stage references) and declared ones against GL 3.2's
                                            guaranteed units (16 per stage: macOS has exactly 16; 48 combined), 17-sampler controls
                                            per stage; exit 1 past a limit or on a link failure. CI “Компилятор AMD”
+    ribbon_noise_gl.py [--checkout D]    ← the smoke ribbon's fx.fsh ribbonAlpha with fx.vsh's byte decode on Mesa llvmpipe against
+                                           tools/fixtures/ribbon_noise.tsv (RibbonFixtureTest writes it from RibbonNoise,
+                                           INCOMING_RECORD=1); exit 1 past 0.002 in opacity. CI “Компилятор AMD”
     nuclear_volume_warmup_gl.py           ← Mesa cold-cache nuclear volume timings for the pall and wall programs: batch (one frame), staged
                                            (one draw per loading frame, including both wall composite targets), cold (unprepared burst). dust_wall_gl.py runs staged
     dust_wall_gl.py                      ← the young nuclear dust wall's shaders on Mesa llvmpipe (see_through_gl.py's

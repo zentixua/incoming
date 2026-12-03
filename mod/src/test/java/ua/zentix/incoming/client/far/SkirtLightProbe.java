@@ -77,7 +77,6 @@ class SkirtLightProbe {
                 FarFlightView.reset();
                 for (int frame = 0; frame < 3; frame++) {
                     screen = new Lit(view, up, column);
-                    FarFlightView.budget();
                     shot.emit(now, SmokePuffs.sink(view, screen, shot, now));
                     SmokePuffs.flush();
                 }
