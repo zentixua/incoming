@@ -101,8 +101,7 @@ class SmokeJitterTest {
         public void veil(SmokePuffs.Veil veil, int light) {}
 
         @Override
-        public boolean ribbon(double ax, double ay, double az, double halfA, float alphaA, int lightA, double bx, double by, double bz,
-                              double halfB, float alphaB, int lightB, float r, float g, float b, float[] joint) {
+        public boolean ribbon(FarSprites.End a, FarSprites.End b, int seed, float[] joint) {
             return true;
         }
     }
@@ -142,9 +141,10 @@ class SmokeJitterTest {
                                               double water, float dr, float dg, float db, double kelvin, double rise) {
                     n[0]++; out.segment(x, y, z, ax, ay, az, sh, sv, soot, dust, water, dr, dg, db, kelvin, rise);
                 }
-                @Override public void tube(double ax, double ay, double az, double sha, double sva, double sootA, double dustA, double bx, double by, double bz,
-                                           double shb, double svb, double sootB, double dustB, float dr, float dg, float db, double kelvin, double rise, double sigma0) {
-                    n[1]++; out.tube(ax, ay, az, sha, sva, sootA, dustA, bx, by, bz, shb, svb, sootB, dustB, dr, dg, db, kelvin, rise, sigma0);
+                @Override public void strip(double ax, double ay, double az, double sha, double sva, double sootA, double dustA, double bx, double by, double bz,
+                                            double shb, double svb, double sootB, double dustB, float dr, float dg, float db, double kelvin, double rise,
+                                            double alongA, double alongB, double ageA, double ageB) {
+                    n[1]++; out.strip(ax, ay, az, sha, sva, sootA, dustA, bx, by, bz, shb, svb, sootB, dustB, dr, dg, db, kelvin, rise, alongA, alongB, ageA, ageB);
                 }
             };
             boolean alive = s.emit(seconds, counting);
@@ -248,7 +248,6 @@ class SmokeJitterTest {
                 double seconds = now + k / FPS;
                 FarView view = view(camera, Math.max(k, 0));
                 Frames out = new Frames(view);
-                FarFlightView.budget();
                 if (prepared) {
                     Vec3 e = view.camera();
                     // the game's preparation cost (est. 40 µs a cloud, 2 ms frame budget: the 16-refresh count binds, as on a fast
@@ -376,7 +375,6 @@ class SmokeJitterTest {
                     for (int k = -30; k < frames; k++) {
                         double seconds = now + k / FPS;
                         SmokeFillTest.Screen screen = new SmokeFillTest.Screen(view);
-                        FarFlightView.budget();
                         Vec3 e = view.camera();
                         ua.zentix.incoming.client.fx.smoke.PreparationAccess.draw(prep, new ArrayList<>(sources), seconds, e.x, e.y, e.z, b -> true,
                                 (s, at) -> SmokePuffs.sink(view, screen, s, at), () -> CLOCK[0]);
@@ -422,7 +420,6 @@ class SmokeJitterTest {
         for (int k = 1; k <= Integer.parseInt(env("INCOMING_JITTER_LIFE")) * 2; k++) {
             double seconds = k * 0.5;
             Frames out = new Frames(view);
-            FarFlightView.budget();
             for (SmokeGrid.Source s : one) s.emit(seconds, SmokePuffs.sink(view, out, s, seconds));
             SmokePuffs.flush();
             double[] g = new double[5];

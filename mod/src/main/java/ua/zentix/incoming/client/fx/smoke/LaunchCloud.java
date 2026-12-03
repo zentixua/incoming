@@ -111,17 +111,51 @@ public final class LaunchCloud implements SmokeGrid.Source {
         return Math.max(0, height) / down;
     }
 
-    /** Engine jet strikes ground before becoming a plume: products form launch cloud rather than trail. */
+    /** Engine jet strikes ground before becoming a plume: most of its products form the launch cloud ({@link #groundShare}). */
     public static boolean impinges(Motor motor, double height, double jetY) {
-        return reach(height, jetY) <= mortonLength(motor);
+        return groundShare(motor, height, jetY) >= 0.5;
     }
 
     /**
-     * Another dt seconds of engine motor with nozzle at (x, y, z), jet unit direction (jx, jy, jz): strikes
-     * ground before Morton length — products and dust enter cloud, true; otherwise false (trail).
+     * Share of the jet's products the ground takes into the launch cloud, the rest laid as trail: a jet is jet-like below its Morton
+     * length and plume-like beyond five of them (Papanicolaou and List, J. Fluid Mech. 195 (1988) 341–391), so the share falls
+     * smoothly over a factor {@value #TRANSITION} of reach/L_M, centred on L_M (est.: where the jet then struck the ground or not,
+     * the cloud holds about what that step gave it). A switch at L_M left a hole in the trail where the jet left the ground: the
+     * last cloud point carried the jet column only (0.031 of the trail's matter) and the next one the whole trail.
+     */
+    public static double groundShare(Motor motor, double height, double jetY) {
+        double l = reach(height, jetY);
+        if (!(l < Double.POSITIVE_INFINITY)) return 0;
+        if (l <= 0) return 1;
+        double x = Math.clamp(Math.log(l / mortonLength(motor)) / Math.log(TRANSITION) + 0.5, 0, 1);
+        return 1 - x * x * (3 - 2 * x);
+    }
+
+    /** Width of the jet-to-plume transition in reach over Morton length ({@link #groundShare}). */
+    static final double TRANSITION = 5;
+
+    /**
+     * Matter of a trail point laid while the ground takes share {@code ground} of the products, of the trail's: what the ground does
+     * not take, and of what it takes the jet column carrying it there ({@link #column}).
+     */
+    public static double pointMatter(double ground, double column) {
+        return 1 - ground + ground * column;
+    }
+
+    /**
+     * Another dt seconds of engine motor with nozzle at (x, y, z), jet unit direction (jx, jy, jz): the ground's share of
+     * products and dust enter cloud ({@link #groundShare}), true; none — false (trail).
      */
     public boolean feed(Motor motor, double dt, double x, double y, double z, double jx, double jy, double jz) {
         return feed(motor, dt, SmokeGrid.seconds(0), x, y, z, jx, jy, jz);
+    }
+
+    /** Ground's share of the last feed's products ({@link #groundShare}); 0 — none. */
+    private double share;
+
+    /** {@link #share}. */
+    public double share() {
+        return share;
     }
 
     /**
@@ -130,7 +164,10 @@ public final class LaunchCloud implements SmokeGrid.Source {
      */
     public boolean feed(Motor motor, double dt, double seconds, double x, double y, double z, double jx, double jy, double jz) {
         double l = reach(y - groundY, jy);
-        if (!(l <= mortonLength(motor)) || dt <= 0) return false;
+        share = groundShare(motor, y - groundY, jy);
+        if (!(share > 0) || dt <= 0) return false;
+        // the ground's share of these ticks' products, heat, dust and push
+        dt *= share;
         double q = motor.heatFlow() * dt;
         if (motor.smoke() != null) {
             Matter.of(motor.smoke(), motor.smokeFlow() * dt, matter);

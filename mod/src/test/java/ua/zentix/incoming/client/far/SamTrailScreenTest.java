@@ -50,7 +50,7 @@ class SamTrailScreenTest {
             for (double seconds : new double[]{15, 30, 60}) {
                 Screen screen = new Screen(view);
                 FarFlightView.collectTrails(view, screen.sprites, 120 + 20 * seconds, points, air);
-                // billows trail locations waiting for frame plan: frame over
+                // trail ribbons waiting for the frame plan: frame over
                 SmokePuffs.flush();
                 if (seconds == 30) secondaryCannotReplaceTrailCache(points, air);
                 screen.raster();
@@ -68,11 +68,11 @@ class SamTrailScreenTest {
     }
 
     private static void secondaryCannotReplaceTrailCache(TrailPoints points, Air air) throws Exception {
-        var x = FarFlightView.class.getDeclaredField("EX");
+        var x = FarFlightView.class.getDeclaredField("END");
         var drawn = FarFlightView.class.getDeclaredField("DRAWN");
         var across = FarFlightView.class.getDeclaredField("ACROSS");
         x.setAccessible(true); drawn.setAccessible(true); across.setAccessible(true);
-        double[] expectedX = ((double[]) x.get(null)).clone();
+        double[] expectedX = ends((FarSprites.End[]) x.get(null));
         int[] expectedDrawn = ((int[]) drawn.get(null)).clone(), expectedAcross = ((int[]) across.get(null)).clone();
         var trail = new FarFlightView.ViewState();
         var smoke = new SmokePuffs.ViewState();
@@ -86,9 +86,20 @@ class SamTrailScreenTest {
         } finally {
             smoke.swap(); trail.swap();
         }
-        assertArrayEquals(expectedX, (double[]) x.get(null), "primary camera-relative trail endpoints");
+        assertArrayEquals(expectedX, ends((FarSprites.End[]) x.get(null)), "primary camera-relative trail endpoints");
         assertArrayEquals(expectedDrawn, (int[]) drawn.get(null), "primary trail frame stamps");
         assertArrayEquals(expectedAcross, (int[]) across.get(null), "primary ribbon-joint stamps");
+    }
+
+    /** Every ribbon end of the frame cache as numbers ({@link FarSprites.Ribbons#write}; an empty slot as NaN). */
+    private static double[] ends(FarSprites.End[] ends) {
+        int n = FarSprites.Ribbons.FIELDS;
+        double[] out = new double[ends.length * n];
+        for (int i = 0; i < ends.length; i++) {
+            if (ends[i] == null) java.util.Arrays.fill(out, i * n, (i + 1) * n, Double.NaN);
+            else FarSprites.Ribbons.write(ends[i], out, i * n);
+        }
+        return out;
     }
 
     private static FarView view() {
@@ -124,7 +135,9 @@ class SamTrailScreenTest {
             quads = buffer.size();
             try {
                 for (int q = 0; q < quads; q++) {
-                    double[][] v = new double[4][6];
+                    // per vertex: screen x, y; u, v, alpha, 1/depth; a ribbon's centre depth, half-width in σ, coarse share, break-up,
+                    // age (s) and seed (fx.vsh)
+                    double[][] v = new double[4][12];
                     long start = data + q * 4L * ua.zentix.incoming.client.fx.layer.FxQuads.VERTEX;
                     boolean front = true;
                     for (int k = 0; k < 4; k++) {
@@ -138,6 +151,14 @@ class SamTrailScreenTest {
                         v[k][3] = MemoryUtil.memGetFloat(p + 16);
                         v[k][4] = (MemoryUtil.memGetByte(p + 23) & 255) / 255.0;
                         v[k][5] = 1 / d;
+                        double tau = ua.zentix.incoming.client.fx.layer.RibbonNoise.tau(MemoryUtil.memGetByte(p + 35) & 255);
+                        int look = MemoryUtil.memGetInt(p + 36);
+                        v[k][6] = tau;
+                        v[k][7] = ua.zentix.incoming.client.fx.layer.RibbonNoise.edge(tau);
+                        v[k][8] = MemoryUtil.memGetByte(p + 34) / 127.0;
+                        v[k][9] = (look & 255) / 255.0;
+                        v[k][10] = ((look >>> 8) & 0xFFFF) / 20.0;
+                        v[k][11] = look >>> 24;
                     }
                     if (!front) continue;
                     int kind = MemoryUtil.memGetByte(start + 33);
@@ -163,7 +184,9 @@ class SamTrailScreenTest {
                             double u = (at[0] - tile.u0()) / (tile.u1() - tile.u0());
                             double vv = (at[1] - tile.v0()) / (tile.v1() - tile.v0());
                             double tex;
-                            if (frame >= 0) tex = sample(texture(frame), u, vv) * (1 - mix) + sample(texture(Math.min(frame + 1, FxAtlas.PUFF6_FRAMES - 1)), u, vv) * mix;
+                            if (kind == FxQuads.RIBBON) tex = ua.zentix.incoming.client.fx.layer.RibbonNoise.alpha(at[0], at[4], at[3], at[1], at[5], at[6],
+                                    at[7], (int) Math.round(at[8]));
+                            else if (frame >= 0) tex = sample(texture(frame), u, vv) * (1 - mix) + sample(texture(Math.min(frame + 1, FxAtlas.PUFF6_FRAMES - 1)), u, vv) * mix;
                             else if (kind > 0) {
                                 double r = Math.hypot((u * 2 - 1) * 64 / 63.0, (vv * 2 - 1) * 64 / 63.0);
                                 double edge = Math.clamp((1 - r) / .25, 0, 1);
@@ -185,7 +208,10 @@ class SamTrailScreenTest {
             }
         }
 
-        /** Perspective interpolation of UV and alpha of the real frame triangle. */
+        /**
+         * Perspective interpolation of the real frame triangle's vertex values: UV, alpha, then (from index 3) a ribbon's centre depth,
+         * half-width in σ, coarse share, break-up, age and seed.
+         */
         private static double[] interpolate(double[] a, double[] b, double[] c, double x, double y) {
             double den = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
             if (Math.abs(den) < 1e-12) return null;
@@ -193,9 +219,12 @@ class SamTrailScreenTest {
             double v = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / den, w = 1 - u - v;
             if (Math.min(u, Math.min(v, w)) < -1e-8) return null;
             double d = u * a[5] + v * b[5] + w * c[5];
-            return new double[]{(u * a[2] * a[5] + v * b[2] * b[5] + w * c[2] * c[5]) / d,
-                    (u * a[3] * a[5] + v * b[3] * b[5] + w * c[3] * c[5]) / d,
-                    (u * a[4] * a[5] + v * b[4] * b[5] + w * c[4] * c[5]) / d};
+            double[] out = new double[a.length - 3];
+            for (int i = 2; i < a.length; i++) {
+                if (i == 5) continue;
+                out[i < 5 ? i - 2 : i - 3] = (u * a[i] * a[5] + v * b[i] * b[5] + w * c[i] * c[5]) / d;
+            }
+            return out;
         }
     }
 

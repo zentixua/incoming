@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code Draw.conceal} (LEAN, 27.10: the pass took 3.0–3.6 ms of the 100-strike raid frame) against the algorithm it
  * replaced ({@link Reference}, copied from 3.9.0): the same frame plan of 100- and 400-strike raids from the stand
  * cameras, at full and partial concealment strength and through 4× binoculars, must give the same visibility, partial
- * hiding, drops and opacity scaling of every puff and place.
+ * hiding, drops and opacity scaling of every puff.
  */
 class SmokeConcealTest {
     @Test
@@ -45,11 +45,10 @@ class SmokeConcealTest {
             for (Object[] scene : scenes) {
                 @SuppressWarnings("unchecked") List<SmokeGrid.Source> raid = (List<SmokeGrid.Source>) scene[1];
                 FarView view = (FarView) scene[2];
-                // Settle the place stride and merge level of this view, then plan one more frame without drawing it.
+                // Settle the merge level of this view, then plan one more frame without drawing it.
                 SmokeRaidTest.frame(raid, now, view, SmokePuffs.FILL_BUDGET);
                 SmokePuffs.budget = SmokePuffs.FILL_BUDGET;
                 SmokeFillTest.Screen screen = new SmokeFillTest.Screen(view);
-                FarFlightView.budget();
                 for (SmokeGrid.Source b : raid) b.emit(now, SmokePuffs.sink(view, screen, b, now));
                 p.call("plan");
                 double raw = p.d("lastRaw");
@@ -81,7 +80,7 @@ class SmokeConcealTest {
         assertTrue(ok, all.toString());
     }
 
-    /** 400 strikes in a 240 m circle with every second fuel fire burning: places and clouds both at their frame limits. */
+    /** 400 strikes in a 240 m circle with every second fuel fire burning: clouds at their frame limit, ribbons of the fires beside them. */
     static List<SmokeGrid.Source> raid400(double now) {
         CloudModel.Air air = new CloudModel.Air(Stability.STANDARD_N, SmokeRaidTest.Fire.WIND, 0, 0.15, (int) Stability.D, 0.5);
         List<SmokeGrid.Source> raid = new ArrayList<>();
@@ -137,31 +136,27 @@ class SmokeConcealTest {
         }
 
         State capture() throws ReflectiveOperationException {
-            int plans = i("plans"), holding = i("holding"), places = i("placeCount");
+            int plans = i("plans"), holding = i("holding");
             return new State(Arrays.copyOf((double[]) get("planSeen"), plans), Arrays.copyOf((double[]) get("planShown"), plans),
                     Arrays.copyOf((boolean[]) get("planDead"), plans), Arrays.copyOf((double[]) get("held"), holding * SmokePuffs.FIELDS),
-                    Arrays.copyOf((double[]) get("places"), places * SmokePuffs.PLACE_FIELDS), Arrays.copyOf((boolean[]) get("merged"), holding),
-                    Arrays.copyOf((boolean[]) get("placeGone"), places), d("floor"));
+                    Arrays.copyOf((boolean[]) get("merged"), holding), d("floor"));
         }
     }
 
-    /** What conceal changes: visibility and shown opacity of plan entries, drops, the frame floor, puff and place opacity. */
-    record State(double[] seen, double[] shown, boolean[] dead, double[] held, double[] places, boolean[] merged, boolean[] gone, double floor) {
+    /** What conceal changes: visibility and shown opacity of plan entries, drops, the frame floor, puff opacity. */
+    record State(double[] seen, double[] shown, boolean[] dead, double[] held, boolean[] merged, double floor) {
         void restore(Plan p) throws ReflectiveOperationException {
             System.arraycopy(seen, 0, p.get("planSeen"), 0, seen.length);
             System.arraycopy(shown, 0, p.get("planShown"), 0, shown.length);
             System.arraycopy(dead, 0, p.get("planDead"), 0, dead.length);
             System.arraycopy(held, 0, p.get("held"), 0, held.length);
-            System.arraycopy(places, 0, p.get("places"), 0, places.length);
             System.arraycopy(merged, 0, p.get("merged"), 0, merged.length);
-            System.arraycopy(gone, 0, p.get("placeGone"), 0, gone.length);
             p.field("floor").setDouble(p.draw, floor);
         }
 
         boolean same(State o) {
             return Arrays.equals(seen, o.seen) && Arrays.equals(shown, o.shown) && Arrays.equals(dead, o.dead) && Arrays.equals(held, o.held)
-                    && Arrays.equals(places, o.places) && Arrays.equals(merged, o.merged) && Arrays.equals(gone, o.gone)
-                    && Double.compare(floor, o.floor) == 0;
+                    && Arrays.equals(merged, o.merged) && Double.compare(floor, o.floor) == 0;
         }
 
         int dropped() {
@@ -180,11 +175,9 @@ class SmokeConcealTest {
             double worst = Math.abs(floor - o.floor);
             for (int e = 0; e < seen.length; e++) worst = Math.max(worst, Math.max(Math.abs(seen[e] - o.seen[e]), Math.abs(shown[e] - o.shown[e])));
             for (int k = 0; k < held.length; k++) worst = Math.max(worst, Math.abs(held[k] - o.held[k]));
-            for (int k = 0; k < places.length; k++) worst = Math.max(worst, Math.abs(places[k] - o.places[k]));
             int flips = 0;
             for (int e = 0; e < dead.length; e++) if (dead[e] != o.dead[e]) flips++;
             for (int k = 0; k < merged.length; k++) if (merged[k] != o.merged[k]) flips++;
-            for (int k = 0; k < gone.length; k++) if (gone[k] != o.gone[k]) flips++;
             return String.format(Locale.ROOT, "%d entries, %d dropped, %d partly hidden; max |difference| %.3g, drop flips %d, identical %b",
                     seen.length, dropped(), partial(), worst, flips, same(o));
         }
@@ -197,10 +190,9 @@ class SmokeConcealTest {
                 RING_Y = {0, 0.7071067811865476, 1, 0.7071067811865476, 0, -0.7071067811865476, -1, -0.7071067811865476};
         final Plan p;
         final int cells, side, faceSize, plans;
-        final double[] plan, planFlat, planOpacity, planSeen, planShown, planVeil, planCover0, held, places, occlusion, rays;
-        final boolean[] planNear, planPlace, planDead, merged, placeGone;
+        final double[] plan, planFlat, planOpacity, planSeen, planShown, planVeil, planCover0, held, occlusion, rays;
+        final boolean[] planNear, planDead, merged;
         final int[] planOwner;
-        final long[] planSeed;
         final java.util.BitSet nodes = new java.util.BitSet();
         final double lastRaw;
         double floor;
@@ -219,14 +211,10 @@ class SmokeConcealTest {
             planVeil = (double[]) p.get("planVeil");
             planCover0 = (double[]) p.get("planCover0");
             held = (double[]) p.get("held");
-            places = (double[]) p.get("places");
             planNear = (boolean[]) p.get("planNear");
-            planPlace = (boolean[]) p.get("planPlace");
             planDead = (boolean[]) p.get("planDead");
             merged = (boolean[]) p.get("merged");
-            placeGone = (boolean[]) p.get("placeGone");
             planOwner = (int[]) p.get("planOwner");
-            planSeed = (long[]) p.get("planSeed");
             lastRaw = p.d("lastRaw");
             floor = p.d("floor");
             occlusion = new double[6 * faceSize];
@@ -267,8 +255,7 @@ class SmokeConcealTest {
             double h = Math.hypot(x, z), d = Math.hypot(h, y), fx = x / d, fy = y / d, fz = z / d;
             double hx = h > 1e-9 ? z / h : 1, hz = h > 1e-9 ? -x / h : 0;
             double ux = fy * hz, uy = fz * hx - fx * hz, uz = -fy * hx;
-            double size = planPlace[e] ? SmokePuffs.clubScale(1, mix(planSeed[e]), true) : 1;
-            double ra = CORE * plan[o + 3] * size, rb = CORE * plan[o + 4] * size;
+            double ra = CORE * plan[o + 3], rb = CORE * plan[o + 4];
             for (int j = 0; j < 8; j++) {
                 double a = ra * RING_X[j], b = rb * RING_Y[j];
                 occlusion(x + a * hx + b * ux, y + b * uy, z + a * hz + b * uz, true);
@@ -300,8 +287,7 @@ class SmokeConcealTest {
                 double fx = x / d, fy = y / d, fz = z / d;
                 double hx = h > 1e-9 ? z / h : 1, hz = h > 1e-9 ? -x / h : 0;
                 double ux = fy * hz, uy = fz * hx - fx * hz, uz = -fy * hx;
-                double size = planPlace[e] ? SmokePuffs.clubScale(1, mix(planSeed[e]), true) : 1;
-                double ra = CORE * plan[o + 3] * size, rb = CORE * plan[o + 4] * size;
+                double ra = CORE * plan[o + 3], rb = CORE * plan[o + 4];
                 double least = occlusion(x, y, z, false);
                 planSeen[e] = 1 - strength * (1 - Math.exp(-least));
                 double hidden = 0;
@@ -314,17 +300,13 @@ class SmokeConcealTest {
                 }
                 if (hidden >= 1) {
                     drop(e);
-                    int owner = planOwner[e];
-                    if (owner >= 0) merged[owner] = true;
-                    else placeGone[~owner] = true;
+                    merged[planOwner[e]] = true;
                     continue;
                 }
                 double tau = -Math.log1p(-Math.min(planOpacity[e], 0.999)) * (1 - hidden);
                 if (hidden > 0) {
                     double keep = 1 - hidden;
-                    int owner = planOwner[e];
-                    if (owner >= 0) held[owner * SmokePuffs.FIELDS + 13] *= keep;
-                    else places[~owner * SmokePuffs.PLACE_FIELDS + 12] *= keep;
+                    held[planOwner[e] * SmokePuffs.FIELDS + 13] *= keep;
                     planShown[e] *= keep;
                 }
                 if (!(tau > 0) || !(ra > 0) || !(rb > 0) || planFlat[e] > 0) continue;
@@ -369,12 +351,6 @@ class SmokeConcealTest {
                 }
             }
             p.field("floor").setDouble(p.draw, floor);
-        }
-
-        static long mix(long z) {
-            z = (z ^ z >>> 30) * 0xBF58476D1CE4E5B9L;
-            z = (z ^ z >>> 27) * 0x94D049BB133111EBL;
-            return z ^ z >>> 31;
         }
 
         static double smoothstep(double a, double b, double x) {

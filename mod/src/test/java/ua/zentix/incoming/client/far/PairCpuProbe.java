@@ -35,8 +35,7 @@ class PairCpuProbe {
         public void veil(SmokePuffs.Veil veil, int light) {}
 
         @Override
-        public boolean ribbon(double ax, double ay, double az, double halfA, float alphaA, int lightA, double bx, double by, double bz, double halfB,
-                              float alphaB, int lightB, float r, float g, float b, float[] joint) { return true; }
+        public boolean ribbon(FarSprites.End a, FarSprites.End b, int seed, float[] joint) { return true; }
     }
 
     static double mean(long[] a) { double s = 0; for (long v : a) s += v; return s / a.length / 1e6; }
@@ -72,7 +71,6 @@ class PairCpuProbe {
                 double seconds = now + k / 60.0;
                 FarView view = SmokeFillTest.view(new Vec3(-260, 25, 0), new Vector3f(1, -0.02f, 0));
                 Nothing out = new Nothing();
-                FarFlightView.budget();
                 long t0 = System.nanoTime();
                 ua.zentix.incoming.client.fx.smoke.PreparationAccess.draw(prep, new ArrayList<>(sources), seconds, -260, 25, 0, b -> true,
                         (s, at) -> SmokePuffs.sink(view, out, s, at), System::nanoTime);

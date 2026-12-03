@@ -35,6 +35,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PlumeContinuityTest {
     /** Pixel angle: 70° over 1080 rows. */
     private static final double PIXEL = Math.toRadians(70) / 1080;
+    /** Screen width of a column, px, from which its axis is held to the law ({@link #along}). */
+    private static final double RESOLVED = 4.8;
     /** Clump radial opacity-profile step (quad half-size share). */
     static final double BIN = 0.02;
 
@@ -94,48 +96,11 @@ class PlumeContinuityTest {
         }
     }
 
-    /**
-     * Baked clump on screen is nearly uniform disc: uniform disc radius with same coverage along center chord
-     * (∫ ring-mean opacity over radius up to 1.2 half-size / center opacity) for frames rendering
-     * tubes is {@link SmokePuffs#PUFF_DISCS} per frame; narrowest is {@link SmokePuffs#PUFF_DISC_MIN}. These set tube-place
-     * spacing and clump opacity share: new simulation frames require new numbers.
-     */
-    @Test
-    void puffDiscMatchesTheBakedFrames() throws IOException {
-        double min = 1;
-        for (int f = SmokePuffs.FIRST_FRAME; f < FxAtlas.PUFF6_FRAMES; f++) {
-            BufferedImage img = image(String.format(Locale.ROOT, "textures/fx/particle/puff6a_%02d.png", f));
-            int n = img.getWidth(), bins = 60;
-            double[] a = new double[bins], c = new double[bins];
-            double centre = 0, cn = 0;
-            for (int y = 0; y < n; y++) {
-                for (int x = 0; x < n; x++) {
-                    double r = Math.hypot(x + 0.5 - n / 2.0, y + 0.5 - n / 2.0) / (n / 2.0), v = (img.getRGB(x, y) >>> 24) / 255.0;
-                    if (r < 0.15) {
-                        centre += v;
-                        cn++;
-                    }
-                    int k = (int) (r * 50);
-                    if (k < bins) {
-                        a[k] += v;
-                        c[k]++;
-                    }
-                }
-            }
-            centre /= cn;
-            double half = 0;
-            for (int k = 0; k < bins; k++) if (c[k] > 0) half += a[k] / c[k] / centre / 50;
-            min = Math.min(min, half);
-            assertEquals(SmokePuffs.PUFF_DISCS[f], half, 0.021, "frame " + f);
-        }
-        assertEquals(SmokePuffs.PUFF_DISC_MIN, min, 0.021, "narrowest frame");
-    }
-
-    /** Frame quads: clumps (eye-relative center, half-sizes, opacity) and ribbons (ends, half-widths, opacities). */
+    /** Frame quads: clumps (eye-relative center, half-sizes, opacity) and ribbons (ends, drawn σ, centre depths, shares). */
     private static final class Record implements SmokePuffs.Out {
         /** Camera-facing clumps, horizontal clumps (ground dust layer, {@code FxQuads.flat}), and ribbons. */
         final List<double[]> puffs = new ArrayList<>(), flats = new ArrayList<>(), ribbons = new ArrayList<>();
-        /** Frame veil: large on-screen tube places (frame exceeds fill budget) enter it, same ray optical depth. */
+        /** Frame veil: what the plan leaves out of quads (frame exceeds fill budget) enters it, same ray optical depth. */
         SmokePuffs.Veil veil;
 
         @Override
@@ -156,10 +121,9 @@ class PlumeContinuityTest {
         }
 
         @Override
-        public boolean ribbon(double ax, double ay, double az, double halfA, float alphaA, int lightA, double bx, double by, double bz, double halfB,
-                              float alphaB, int lightB, float r, float g, float b, float[] joint) {
-            if (alphaA < 0.002f && alphaB < 0.002f) return false;
-            ribbons.add(new double[]{ax, ay, az, halfA / FarSprites.RIBBON, alphaA, bx, by, bz, halfB / FarSprites.RIBBON, alphaB});
+        public boolean ribbon(FarSprites.End a, FarSprites.End b, int seed, float[] joint) {
+            if (a.alpha() < 0.002f && b.alpha() < 0.002f) return false;
+            ribbons.add(new double[]{a.x, a.y, a.z, a.sigma, a.tau, a.share, b.x, b.y, b.z, b.sigma, b.tau, b.share});
             joint[0] = 0;
             return true;
         }
@@ -191,7 +155,7 @@ class PlumeContinuityTest {
      * frame gaps.
      */
     private static boolean along(String name, List<double[]> axis, FarView view, Record out) throws IOException {
-        // tube-place clumps wait for frame plan: frame ended
+        // clumps wait for the frame plan: frame ended
         SmokePuffs.resetBudget();
         SmokePuffs.flush();
         Vec3 eye = view.camera();
@@ -229,10 +193,12 @@ class PlumeContinuityTest {
                 if (k < prof[0].length) clear *= 1 - q[5] * prof[(int) q[6]][k];
             }
             for (double[] rb : out.ribbons) clear *= 1 - ribbonAt(rb, su, sv, fwd, left, up);
-            // axis law is 1 − e^(−τ), τ = e/(√(2π)σ), with haze; only where clumps alone draw tube (wider than ribbon threshold)
+            // axis law is 1 − e^(−τ), τ = e/(√(2π)σ), with haze; only where the column is resolved on screen (narrower, the pixel
+            // floor spreads its matter over more sky than its width) and above the fade before the visibility threshold (the marked
+            // presentation band of FarSprites.Ribbons.end)
             double tau = p[4] / (Math.sqrt(2 * Math.PI) * sigma);
-            double law = ua.zentix.incoming.client.fx.plume.TrailModel.width(tau, sigma) >= FarFlightView.PUFFS_FULL * PIXEL * d
-                    ? (1 - Math.exp(-tau)) * view.air(d, py) : Double.NaN;
+            double law = ua.zentix.incoming.client.fx.plume.TrailModel.width(tau, sigma) >= RESOLVED * PIXEL * d
+                    && tau >= FarSprites.Ribbons.FADE_FROM * Sight.THRESHOLD ? (1 - Math.exp(-tau)) * view.air(d, py) : Double.NaN;
             samples.add(new double[]{path, 1 - clear, Math.max(4 * sigma, 8 * PIXEL * d), law});
         }
         assertTrue(samples.size() > 20, name + ": plume in frame");
@@ -272,51 +238,55 @@ class PlumeContinuityTest {
     }
 
     /**
-     * Projectile trail with same tube segment ({@link FarFlightView#line}): straight, 40° above horizon, 160 m (Grad burning
-     * at game speed), σ from 0.5 to 10 m toward tail, extinction per meter e; side view from range meters.
+     * Ribbon opacity at screen point (su, sv): the noise-free strip of {@code RibbonNoise} (the Gaussian tube seen across, depth
+     * τ₀·e^(−y²/2σ²)), σ, τ₀ and share linear along the piece.
      */
-    private static boolean trail(String name, double e, double range) throws IOException {
-        List<double[]> axis = new ArrayList<>();
-        double step = 8, len = 160, cos = Math.cos(Math.toRadians(40)), sin = Math.sin(Math.toRadians(40));
-        for (double s = 0; s < len; s += step) {
-            axis.add(new double[]{0, s * sin, s * cos, 0.5 + 9.5 * (1 - s / len), 0, (s + step) * sin, (s + step) * cos, 0.5 + 9.5 * (1 - (s + step) / len),
-                    e, e});
-        }
-        FarView view = view(new Vec3(-range, 2, 0.5 * len * cos), at(axis, 0.5 * len));
-        Record out = new Record();
-        Vec3 eye = view.camera();
-        float[] joint = {Float.NaN, 0, 0};
-        long seed = 77;
-        for (double[] a : axis) {
-            FarFlightView.Tube ta = end(view, a[0] - eye.x, a[1] - eye.y, a[2] - eye.z, a[3], e);
-            FarFlightView.Tube tb = end(view, a[4] - eye.x, a[5] - eye.y, a[6] - eye.z, a[7], e);
-            int drawn = FarFlightView.line(view, out, ta, tb, 0.5f, 0.5f, 0.5f, 0.6f, 0.6f, 0.6f, 1, 0.5, seed++, 1, joint);
-            if (drawn != FarFlightView.RIBBON) joint[0] = Float.NaN;
-        }
-        return along(name, axis, view, out);
-    }
-
-    /** Tube end of cross-section σ with extinction e per meter at eye-relative (dx, dy, dz), as trail ({@code FarFlightView.end}). */
-    private static FarFlightView.Tube end(FarView view, double dx, double dy, double dz, double sigma, double e) {
-        double tau = e / (Math.sqrt(2 * Math.PI) * sigma), d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        double width = ua.zentix.incoming.client.fx.plume.TrailModel.width(tau, sigma);
-        double[] rib = new double[2];
-        FarFlightView.ribbon(width, d, view.pixel(), rib);
-        return new FarFlightView.Tube().set(dx, dy, dz, sigma, e, width, rib[0], (float) ((1 - Math.exp(-tau)) * rib[1] * view.air(d, dy)), 0);
-    }
-
-    /** Ribbon opacity at screen point (su, sv): local axial opacity along segment, transverse half-opacity at half-width. */
     private static double ribbonAt(double[] rb, double su, double sv, Vector3f fwd, Vector3f left, Vector3f up) {
-        double ad = rb[0] * fwd.x + rb[1] * fwd.y + rb[2] * fwd.z, bd = rb[5] * fwd.x + rb[6] * fwd.y + rb[7] * fwd.z;
+        double ad = rb[0] * fwd.x + rb[1] * fwd.y + rb[2] * fwd.z, bd = rb[6] * fwd.x + rb[7] * fwd.y + rb[8] * fwd.z;
         if (ad <= 0 || bd <= 0) return 0;
         double au = (rb[0] * left.x + rb[1] * left.y + rb[2] * left.z) / ad, av = (rb[0] * up.x + rb[1] * up.y + rb[2] * up.z) / ad;
-        double bu = (rb[5] * left.x + rb[6] * left.y + rb[7] * left.z) / bd, bv = (rb[5] * up.x + rb[6] * up.y + rb[7] * up.z) / bd;
+        double bu = (rb[6] * left.x + rb[7] * left.y + rb[8] * left.z) / bd, bv = (rb[6] * up.x + rb[7] * up.y + rb[8] * up.z) / bd;
         double tu = bu - au, tv = bv - av, len2 = tu * tu + tv * tv;
-        double t = len2 > 0 ? Math.clamp(((su - au) * tu + (sv - av) * tv) / len2, 0, 1) : 0;
+        // the strip is a quad between its ends: no cap past them (the next piece takes over at the joint)
+        double t = len2 > 0 ? ((su - au) * tu + (sv - av) * tv) / len2 : 0;
+        if (t < 0 || t >= 1) return 0;
         double off = Math.hypot(su - au - t * tu, sv - av - t * tv);
-        double half = (rb[3] / ad) * (1 - t) + (rb[8] / bd) * t, alpha = rb[4] * (1 - t) + rb[9] * t;
-        // transverse Gaussian with half opacity at half-width (ribbon width measured at half center opacity)
-        return alpha * Math.exp(-Math.log(2) * sq(off / Math.max(half, 1e-9)));
+        double sigma = (rb[3] / ad) * (1 - t) + (rb[9] / bd) * t, tau = rb[4] * (1 - t) + rb[10] * t, share = rb[5] * (1 - t) + rb[11] * t;
+        double k = ua.zentix.incoming.client.fx.layer.RibbonNoise.edge(tau), u = off / Math.max(k * sigma, 1e-12);
+        if (u >= 1) return 0;
+        return share * (1 - Math.exp(-tau * ua.zentix.incoming.client.fx.layer.RibbonNoise.profile(u * k, u)));
+    }
+
+    /**
+     * A trail is one line from any distance: a 160 m tube widening from σ 0.5 to 10 m with extinction 0.3, 3 and 30 per metre
+     * (centre depth across from ~0.01 to ~24) through the sink's strip pieces of 4 m, seen across from 50 m to 3 km: no gap along
+     * its axis at the pieces' joints, the end-on blend or the pixel floor, and its axis opacity the law's where resolved.
+     */
+    @Test
+    void trailIsOneLineFromAnyDistance() throws IOException {
+        float albedo = 0.8f;
+        double k = SmokeGrid.dustK(albedo, albedo, albedo);
+        boolean ok = true;
+        for (double e : new double[]{0.3, 3, 30}) {
+            List<double[]> axis = new ArrayList<>();
+            for (double x = -80; x < 80; x += 4) {
+                double sa = 0.5 + 9.5 * (x + 80) / 160, sb = 0.5 + 9.5 * (x + 84) / 160;
+                axis.add(new double[]{x, 40, 0, sa, x + 4, 40, 0, sb, e, e});
+            }
+            for (double range : new double[]{50, 300, 1000, 1670, 3000}) {
+                FarView view = view(new Vec3(0, 2, -range), at(axis, 0.5 * pathLength(axis)));
+                Record out = new Record();
+                SmokeGrid.Sink sink = SmokePuffs.sink(view, out, GLOWING, 100);
+                double path = 0;
+                for (double[] s : axis) {
+                    sink.strip(s[0], s[1], s[2], s[3], s[3], 0, s[8] / k, s[4], s[5], s[6], s[7], s[7], 0, s[9] / k, albedo, albedo, albedo,
+                            CloudModel.T_AIR_K, 0, path, path + 4, 5, 5);
+                    path += 4;
+                }
+                ok &= along("trail, e " + e + ", " + range + " m", axis, view, out);
+            }
+        }
+        assertTrue(ok, "trail has gaps or its axis leaves the law; details above");
     }
 
     /** Axis point at path distance along pieces: x, y, z, σ and extinction per axis meter. */
@@ -338,8 +308,9 @@ class PlumeContinuityTest {
     }
 
     /**
-     * Same class: explosion-cloud stem (dust from ground to cloud bottom, {@code CloudModel.blobs}): missile, neutral air
-     * with 3 m/s wind, after 10, 20 and 40 s, from 300 m, 1 and 3 km.
+     * Same class: a column of smoke through the sink's strip pieces ({@link SmokeGrid.Sink#strip}, drawn as ribbons), on the
+     * geometry of an explosion-cloud stem (dust from ground to cloud bottom, {@code CloudModel.blobs}): missile, neutral air with
+     * 3 m/s wind, after 10, 20 and 40 s, from 300 m, 1 and 3 km.
      */
     @Test
     void blastStemIsOneColumnFromAnyDistance() throws IOException {
@@ -366,6 +337,7 @@ class PlumeContinuityTest {
                 FarView view = view(new Vec3(0, 2, -range), at(axis, 0.5 * pathLength(axis)));
                 Record out = new Record();
                 SmokeGrid.Sink sink = SmokePuffs.sink(view, out, GLOWING, 100);
+                double[] path = {0};
                 model.blobs(t, new CloudModel.Blobs() {
                     @Override
                     // cloud and ground dust layer have own clumps and matter: here only stem continuity
@@ -375,7 +347,10 @@ class PlumeContinuityTest {
                     @Override
                     public void tube(double ax, double ay, double az, double sa, double dustA, double bx, double by, double bz, double sb,
                                      double dustB, double kelvin, double rise) {
-                        sink.tube(ax, ay, az, sa, sa, 0, dustA, bx, by, bz, sb, sb, 0, dustB, albedo, albedo, albedo, kelvin, rise, sa);
+                        double len = Math.sqrt(sq(bx - ax) + sq(by - ay) + sq(bz - az));
+                        sink.strip(ax, ay, az, sa, sa, 0, dustA, bx, by, bz, sb, sb, 0, dustB, albedo, albedo, albedo, kelvin, rise, path[0],
+                                path[0] + len, t, t);
+                        path[0] += len;
                     }
                 });
                 ok &= along("stem after " + t + " s (top " + Math.round(top[5]) + " m), " + range + " m", axis, view, out);
@@ -406,15 +381,5 @@ class PlumeContinuityTest {
         double total = 0;
         for (double[] s : axis) total += Math.sqrt(sq(s[4] - s[0]) + sq(s[5] - s[1]) + sq(s[6] - s[2]));
         return total;
-    }
-
-    /** Same class: projectile trail tube from thin (axial τ ~0.05) to thick (~10), at any range. */
-    @Test
-    void trailIsOneLineFromAnyDistance() throws IOException {
-        boolean ok = true;
-        for (double range : new double[]{50, 300, 1000, 1670, 3000}) {
-            for (double e : new double[]{0.3, 3, 30}) ok &= trail("trail, e " + e + ", " + range + " m", e, range);
-        }
-        assertTrue(ok, "trail has gaps; details above");
     }
 }

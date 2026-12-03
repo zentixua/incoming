@@ -151,7 +151,7 @@ class SmokeOcclusionTest {
             field(type, "view").set(draw, view);
             cluster = type.getDeclaredMethod("planCluster", FarView.class, double.class, double.class, double.class, double.class,
                     double.class, double.class, boolean.class, double.class, double.class, long.class, double.class,
-                    double.class, double.class, boolean.class);
+                    double.class, double.class);
             cluster.setAccessible(true);
         }
 
@@ -159,7 +159,7 @@ class SmokeOcclusionTest {
             int entry = count++;
             field(type, "current").setInt(draw, entry);
             ((double[]) field(type, "held").get(draw))[entry * SmokePuffs.FIELDS + 13] = 1;
-            cluster.invoke(draw, view, x, y, z, radius, radius, 1.0, false, opacity, opacity, 100L + entry, 1.0, 0.0, 0.0, false);
+            cluster.invoke(draw, view, x, y, z, radius, radius, 1.0, false, opacity, opacity, 100L + entry, 1.0, 0.0, 0.0);
             return entry;
         }
 

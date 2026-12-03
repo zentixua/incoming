@@ -100,43 +100,6 @@ class SmokePuffsTest {
     }
 
     /**
-     * Trail tube as clumps ({@link SmokePuffs#tube}): entire segment matter (place shares sum to 1 at every level),
-     * clumps spaced no farther than {@link SmokePuffs#SEGMENT_STEP}·σ until maximum level; matter at each place changes
-     * without jumps as σ grows and level changes (clumps do not jump). Transverse center optical depth of Gaussian tube
-     * equals trail-law tube depth, e/(√(2π)·σ).
-     */
-    @Test
-    void tubeKeepsItsMatterAndSpacing() {
-        double len = 28;
-        double[] last = null;
-        for (double sigma = 0.3; sigma < 40; sigma *= 1.01) {
-            double level = SmokePuffs.tubeLevel(len, sigma), total = SmokePuffs.tubeTotal(level);
-            int n = 1 << SmokePuffs.tubeDepth(level);
-            double sum = 0;
-            for (int j = 0; j < n; j++) sum += SmokePuffs.tubeWeight(j, level);
-            assertEquals(total, sum, 1e-9, "whole matter at σ " + sigma);
-            if (level < SmokePuffs.TUBE_LEVELS) assertTrue(len / n <= SmokePuffs.SEGMENT_STEP * sigma * 1.0001, "step at σ " + sigma);
-            // place matter at finest level
-            int fine = 1 << SmokePuffs.TUBE_LEVELS;
-            double[] mass = new double[fine];
-            for (int j = 0; j < n; j++) mass[j * (fine / n)] = SmokePuffs.tubeWeight(j, level) / total;
-            if (last != null) {
-                for (int j = 0; j < fine; j++) assertTrue(Math.abs(mass[j] - last[j]) < 0.05, "place " + j + " at σ " + sigma);
-            }
-            last = mass;
-        }
-        // transverse center optical depth: Gaussians spaced along axis
-        double sigma = 0.5, e = 0.4, level = SmokePuffs.tubeLevel(len, sigma), total = SmokePuffs.tubeTotal(level);
-        int n = 1 << SmokePuffs.tubeDepth(level);
-        double tau = 0, at = len / 2;
-        for (int j = 0; j < n; j++) {
-            double x = len * j / n - at, k = e * len * SmokePuffs.tubeWeight(j, level) / total;
-            tau += k / (2 * Math.PI * sigma * sigma) * Math.exp(-x * x / (2 * sigma * sigma));
-        }
-        assertEquals(e / (Math.sqrt(2 * Math.PI) * sigma), tau, 0.05 * tau, "transverse tube optical depth");
-    }
-
-    /**
      * Veil before the world ({@link SmokePuffs.Veil#before}, {@code fx.fsh} {@code veilBefore}): the share of a vertex's
      * opacity in front of a world point at S must be within 0.2 of (1 − e^(−τ(S)))/(1 − e^(−τ)), τ(S) the ray's optical depth to S (here
      * numerical from the Gaussian density), and the world's transmittance e^(−τ(S)) within 20 % where it still shows
@@ -248,29 +211,5 @@ class SmokePuffsTest {
             was = t;
         }
         assertTrue(worst < 0.02, "largest step of the wall's transmittance per 5 cm: " + worst);
-    }
-
-    /**
-     * Review #460: places of one tube never merge at any level. Group stored only holder's tube; groups A1+B1
-     * (holds A) and A2+B2 (holds B) merged at next level, two places per tube in one clump. Group membership
-     * persists across levels ({@link SmokePuffs.TubeGroups}).
-     */
-    @Test
-    void tubeGroupsKeepEveryTubeAcrossLevels() {
-        SmokePuffs.TubeGroups g = new SmokePuffs.TubeGroups();
-        g.reset();
-        long a = 1, b = 2, c = 3;
-        g.add(0, a);
-        g.add(1, b);
-        g.add(2, a);
-        g.add(3, b);
-        g.add(4, c);
-        assertTrue(g.disjoint(0, 1) && !g.disjoint(0, 2), "level 0: A1 with B1 yes, A1 with A2 no");
-        g.join(0, 1);
-        g.join(3, 2);
-        assertTrue(!g.disjoint(0, 3) && !g.disjoint(3, 0), "level 1: A1+B1 and B2+A2 share tubes");
-        assertTrue(g.disjoint(0, 4), "level 1: A1+B1 and C have different tubes");
-        g.join(0, 4);
-        assertTrue(!g.disjoint(3, 0), "level 2: group A1+B1+C and B2+A2");
     }
 }

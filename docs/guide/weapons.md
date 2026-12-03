@@ -494,8 +494,8 @@ largest clouds on screen keep their own shape to the end. Within about half a ki
 drawn as one haze drifting over the area: where clouds overlap their dust adds up, and each cloud still thins and ends on its
 own time. Sparks, clods of earth, the dust and sparks of fragment hits and, where fuel was left in the tank, burning
 pieces are particles. The sparks grow with the charge: a 3 kg Lancet throws a handful, a 150 kg cruise missile a shower;
-burning drops fly only where there was fuel. Flames are animated fire, rendered from a fire simulation. A burning piece in flight leaves puffs of grey-black wood smoke that rise with their own heat and
-drift away, and its flame lights the smoke around it. The bomb's blast is drawn the same way: a
+burning drops fly only where there was fuel. Flames are animated fire, rendered from a fire simulation. A burning piece in flight leaves a thin trail of grey-black wood smoke that rises with
+its own heat and drifts away, and its flame lights the smoke around it; a flying clod of loose earth leaves a thin trail of dust. The bomb's blast is drawn the same way: a
 breach gives the cloud of the part of the charge that went into the air, a deeper blast a smaller cloud from the mouth of
 the hole; the dust of the impact and of a caved-in pit stays low and drifts.
 Smoke and dust puffs right beside you stay soft and smooth, without square pixels at their edges. Inside a thick cloud,
@@ -541,7 +541,7 @@ same up close and far away.
   charge. The nozzle stays hot after
   that: seen from behind, the cruise missile's spent booster glows yellow-white in the nozzle as it separates, then
   reddens as it cools. The Shahed's booster burns for only 2.5 seconds and its nozzle is small, so it fades within a few
-  seconds. By day the glow is visible only in the first seconds; at night it stays visible longer. Empty boosters are
+  seconds. For its first 3.5 seconds of falling a spent booster trails thin grey smoke from its smouldering nozzle. By day the glow is visible only in the first seconds; at night it stays visible longer. Empty boosters are
   cleaned up after 5 seconds on the ground or 20 seconds after separation, whichever comes first. Before cleanup,
   both the body and its glow fade together over 2 seconds, becoming invisible one second before removal. This cleanup
   is **not physical**; the physical cooling model continues beneath the fade, but its longer cooling times are not shown.
@@ -549,15 +549,20 @@ same up close and far away.
   at the nozzle for a split second; the Grad's bursts out of the back of the tube, and again, smaller, at the front as
   the rocket leaves it. After that only the motor's own flame burns, the SAM's included.
 - **Engines without a flame**: the Shahed's piston engine, the cruise missile's jet engine and the Lancet's electric
-  motor show no flame and leave no visible smoke.
+  motor show no flame and leave no visible smoke. So the Shahed and the cruise missile leave a trail only from their
+  booster, a short one for its 2–3 seconds of burning; in cruise they leave none, and the air at the heights they really
+  fly is too warm for a contrail.
 - **Smoke trails**: boosters with aluminium in their fuel and the ICBM leave thick white smoke, and the Grad leaves a
   greyer trail. A slower rocket leaves a denser trail. The hot trail rises a little. By day it spreads and fades sooner;
   on a calm night it stays narrow and hangs much longer. Turbulence bends its axis while the smoke itself spreads more
   slowly: a SAM trail remains visible for tens of seconds by day and minutes on a calm night, drifting with the wind
   at its height. The SAM's trail continues beyond entity tracking distance, including its sustainer section.
-  A trail is a round, billowing tube of smoke, lit by the sun and
-  by the flame, near and kilometres away alike, unbroken along its length; only where it is narrower than about two
-  pixels is it a thin line. At
+  A trail is one soft band of smoke, densest along its middle and fading to its edges, lit by the sun and by the flame,
+  near and kilometres away alike, its smoke drifting and churning along it. While it is dense it is unbroken; as it
+  thins out toward invisibility it breaks up into clumps with clear sky between them. Thin smoke scatters back nearly
+  all the light it stops, so a fresh thin trail of white smoke is almost white against the sky; only a thick column of
+  the same smoke turns grey, bright on its sunlit side and darker in its own shade, its billows lit on the side facing
+  the sun, and both of its ends round off as its sides do. A booster's trail rises unbroken out of its launch cloud. At
   dusk and at night it takes the light of the open sky the way the clouds do: grey at sunset, pale lilac under the moon.
   The smoke starts where the visible flame ends: closer to the nozzle the exhaust is still the flame itself.
   A Grad trail covers the real burn path at any `scale.flight_speed`: a real 9M22U speeds up to about 690 m/s over its

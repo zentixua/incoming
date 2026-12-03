@@ -58,4 +58,34 @@ public enum Smoke {
         double s = Math.sqrt((1 - albedo) / (1 - albedo * ASYMMETRY));
         return (1 - s) / (1 + s);
     }
+
+    /**
+     * Light a smoke layer of single-scattering albedo ω and optical depth τ across sends back per unit of its opacity, in sky
+     * light (linear, a white wall under the same light — 1): {@link #perOpacity(double, double, double)} after delta-Eddington
+     * scaling with {@link #ASYMMETRY} (f = g², ω' = (1 − f)ω/(1 − fω), g' = g/(1 + g), τ' = (1 − ωf)τ).
+     */
+    public static double perOpacity(double albedo, double tau) {
+        double f = ASYMMETRY * ASYMMETRY;
+        return perOpacity((1 - f) * albedo / (1 - f * albedo), ASYMMETRY / (1 + ASYMMETRY), (1 - albedo * f) * tau);
+    }
+
+    /**
+     * The same for a layer already in delta-Eddington terms (ω', g', τ'): a finite slab in two streams with the hemispheric-mean
+     * closure (γ₁ = 2 − ω'(1 + g'), γ₂ = ω'(1 − g'), k = √(γ₁² − γ₂²), R∞ = (γ₁ − k)/γ₂ — the thick layer of
+     * {@link #reflectance}) lit by diffuse light on its side: reflected R = R∞(1 − e^(−2kτ'))/(1 − R∞²e^(−2kτ')) and transmitted
+     * T = (1 − R∞²)e^(−kτ')/(1 − R∞²e^(−2kτ')); what it scatters, R + T less the unscattered e^(−2τ'), over its hemispheric opacity
+     * 1 − e^(−2τ'). A thin layer gives ω' (each extinguished photon is scattered with probability ω'), a thick one R∞: a thin trail
+     * of white salts is near white where a thick column of the same smoke is grey, as real trails against the sky are.
+     */
+    public static double perOpacity(double w, double g, double tau) {
+        double a = Math.max(0, 1 - w), b = 1 - w * g;
+        if (!(tau > 1e-6)) return w;
+        double clear = Math.exp(-2 * tau);
+        // conservative scattering: R + T = 1, all extinguished light comes back out
+        if (a < 1e-12) return 1;
+        double k = 2 * Math.sqrt(a * b), rInf = (Math.sqrt(b) - Math.sqrt(a)) / (Math.sqrt(b) + Math.sqrt(a));
+        double e1 = Math.exp(-k * tau), e2 = e1 * e1, den = 1 - rInf * rInf * e2;
+        double r = rInf * (1 - e2) / den, t = (1 - rInf * rInf) * e1 / den;
+        return Math.clamp((r + t - clear) / (1 - clear), 0, 1);
+    }
 }
