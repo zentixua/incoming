@@ -1036,10 +1036,8 @@ float heroCarveHere(vec3 dir, float a, float b) {
 // blur. One list walk a pixel, of entries a box test each (the rays run at a fraction of the frame's pixels on every rung)
 void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
     if (HeroGridOn < 0.5 || (int(PallRayDiag + 0.5) & 65536) != 0) return;
-    ivec2 tile = clamp(ivec2(floor((ndc * 0.5 + 0.5) * vec2(HERO_TILES_X, HERO_TILES_Y))), ivec2(0), ivec2(HERO_TILES_X - 1, HERO_TILES_Y - 1));
-    int c = tile.y * HERO_TILES_X + tile.x;
-    vec4 head = texelFetch(Sampler7, ivec2(c % 256, GRID_ROW + c / 256), 0);
-    int first = int(head.x + 0.5), count = int(head.y + 0.5), n = int(PallHeroes + 0.5);
+    ivec2 tile = clamp(ivec2(floor((ndc * 0.5 + 0.5) * vec2(GRID_TX, GRID_TY))), ivec2(0), ivec2(GRID_TX - 1, GRID_TY - 1));
+    int n = int(PallHeroes + 0.5);
     // the slice of the world behind the pixel: a volume whose boxes here begin past it is hidden
     float far = min(scene * axis, HeroGridF.z), firstZ = froxelBoundary(HeroGridF, 1.0);
     int last = far < firstZ ? 0 : min(int(floor(log(far / HeroGridF.y) / froxelGrowth(HeroGridF))), PALL_FROXEL_SLICES - 1);
@@ -1050,22 +1048,25 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
     float seenAll = froxelNear(HeroGrid, HeroGridF, pixel, far).a;
     if (seenAll > 0.999) return;
     if (seenAll < GRID_OPAQUE_SEEN) return;
-    int found = 0, taken = 0;
+    int found = 0, taken = 0, perBin = PALL_FROXEL_SLICES / GRID_BINS;
     bool stopped = false;
+    // the tile's clusters front to back, to the world's slice; a volume is taken in the bin its boxes begin in (it is listed in
+    // every bin they reach)
+    for (int bin = 0; bin <= last / perBin; bin++) {
+    if (stopped) break;
+    int c = (bin * GRID_TY + tile.y) * GRID_TX + tile.x;
+    vec4 head = texelFetch(Sampler7, ivec2(c % 256, GRID_ROW + c / 256), 0);
+    int first = int(head.x + 0.5), count = int(head.y + 0.5);
     for (int i = 0; i < count; i++) {
         ivec3 en = heroGridEntry(GRID_POOL * 4 + first + i);
         int e = en.x;
-        // the list goes by first slice: past the world's none of the rest is in front of it
-        if (en.y > last) break;
-        if (e < 0 || e >= n) continue;
+        if (e < 0 || e >= n || en.y > last || en.y / perBin != bin) continue;
         ivec2 at = ivec2((e % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + e / HERO_PER_ROW);
         vec2 sp = pallBox(dir, texelFetch(Sampler7, at + ivec2(10, 0), 0).xyz, texelFetch(Sampler7, at + ivec2(11, 0), 0).xyz);
         sp = vec2(max(sp.x, 0.0), min(sp.y, scene));
         if (sp.y <= sp.x) continue;
         heroLoad(e);
         if (heroT(7).w * (1.0 - heroT(11).w) <= 0.0) continue;
-        heroChord(dir, sp.x, sp.y);
-        if (gChOut <= gChIn) continue;
         // a bounded cost a pixel: GRID_CARVE volumes whose bounds it crosses, GRID_FOUND with visible matter (stopped there, the
         // cells' depth past them stays)
         if (taken >= GRID_CARVE || found >= GRID_FOUND) {
@@ -1073,7 +1074,16 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
             break;
         }
         taken += 1;
-        float a = gChIn, b = gChOut, h = heroCarveHere(dir, a, b);
+        heroChord(dir, sp.x, sp.y);
+        if (gChOut <= gChIn) continue;
+        // its noise-free envelope (to the billows' reach) on this ray first, three places: none, and it is not the one (a ray beside
+        // a raid's smoke crosses dozens of bounds; the billowed samples are the carve's cost)
+        float a = gChIn, b = gChOut, env = 0.0;
+        gReach = true;
+        for (int q = 0; q < 3 + int(min(PallHeroes, 0.0)); q++) env += heroSmoothSum(dir * mix(a, b, (float(q) + 0.5) / 3.0));
+        gReach = false;
+        if (env * (b - a) <= GRID_VISIBLE) continue;
+        float h = heroCarveHere(dir, a, b);
         if (h * (b - a) <= GRID_VISIBLE) continue;
         // the cells' blur of it: the noise-free envelope at the span's middle and four places a half cell aside (HeroGridF.x
         // full-frame pixels a cell; gPixel is one ray pixel, PallFrame.z full-frame ones)
@@ -1092,6 +1102,7 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
         if (found == 2) gCarve2 = v;
         found += 1;
     }
+    }
     gCarveOn = true;
     gCarveAll = !stopped;
 }
@@ -1109,8 +1120,8 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
 // width), the light from the volumes' cache (heroLit) without billow self-shadow
 
 vec4 heroGridCell(vec3 dir, float t0, float t1, float jitter, vec2 ndc, int k) {
-    ivec2 tile = clamp(ivec2(floor((ndc * 0.5 + 0.5) * vec2(HERO_TILES_X, HERO_TILES_Y))), ivec2(0), ivec2(HERO_TILES_X - 1, HERO_TILES_Y - 1));
-    int c = tile.y * HERO_TILES_X + tile.x;
+    ivec2 tile = clamp(ivec2(floor((ndc * 0.5 + 0.5) * vec2(GRID_TX, GRID_TY))), ivec2(0), ivec2(GRID_TX - 1, GRID_TY - 1));
+    int c = ((k / (PALL_FROXEL_SLICES / GRID_BINS)) * GRID_TY + tile.y) * GRID_TX + tile.x;
     vec4 head = texelFetch(Sampler7, ivec2(c % 256, GRID_ROW + c / 256), 0);
     int first = int(head.x + 0.5), count = int(head.y + 0.5), n = int(PallHeroes + 0.5);
     vec4 sum = vec4(0.0);
@@ -1123,8 +1134,7 @@ vec4 heroGridCell(vec3 dir, float t0, float t1, float jitter, vec2 ndc, int k) {
     int candidates = 0;
     for (int i = 0; i < count; i++) {
         ivec3 en = heroGridEntry(GRID_POOL * 4 + first + i);
-        if (en.y > k) break;
-        if (en.x < 0 || en.x >= n || k > en.z) continue;
+        if (en.x < 0 || en.x >= n || k < en.y || k > en.z) continue;
         ivec2 at = ivec2((en.x % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + en.x / HERO_PER_ROW);
         vec2 sp = pallBox(dir, texelFetch(Sampler7, at + ivec2(10, 0), 0).xyz, texelFetch(Sampler7, at + ivec2(11, 0), 0).xyz);
         if (min(sp.y, t1) > max(sp.x, t0)) candidates += 1;
@@ -1134,10 +1144,8 @@ vec4 heroGridCell(vec3 dir, float t0, float t1, float jitter, vec2 ndc, int k) {
     for (int i = 0; i < count; i++) {
         ivec3 en = heroGridEntry(GRID_POOL * 4 + first + i);
         int e = en.x;
-        // the list goes by first slice: past this cell's, none of the rest reaches it; before, one whose boxes end in front is
-        // not read
-        if (en.y > k) break;
-        if (e < 0 || e >= n || k > en.z) continue;
+        // outside the slices its boxes reach over this tile: not read
+        if (e < 0 || e >= n || k < en.y || k > en.z) continue;
         ivec2 at = ivec2((e % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + e / HERO_PER_ROW);
         vec2 sp = pallBox(dir, texelFetch(Sampler7, at + ivec2(10, 0), 0).xyz, texelFetch(Sampler7, at + ivec2(11, 0), 0).xyz);
         sp = vec2(max(sp.x, t0), min(sp.y, t1));

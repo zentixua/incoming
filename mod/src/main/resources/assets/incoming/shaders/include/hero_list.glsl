@@ -11,18 +11,22 @@ const int HERO_LIST_ROW = HERO_ROW + 32;
 const int HERO_TILES_X = 32;
 const int HERO_TILES_Y = 18;
 const int HERO_POOL = 768;
-// the screen grid's lists (HeroTiles, the volumes the grid draws: hero.glsl heroGridCell) after the tile lists: HERO_TILES_X ×
-// HERO_TILES_Y tiles, a header texel each (first entry, count), from texel GRID_POOL the pool of entries four a texel, each
-// tile's nearest first; an entry is the volume's number + 1 + 1024 · its first slice there + 65536 · its last (HeroTiles.packed)
+// the screen grid's clusters (HeroTiles, the volumes the grid draws: hero.glsl heroGridCell) after the tile lists: GRID_TX ×
+// GRID_TY tiles (two by two of the ray's) × GRID_BINS depth bins of the grid's slices, a header texel each (first entry, count),
+// from texel GRID_POOL the pool of entries four a texel, nearest first; an entry is the volume's number + 1 + 1024 · its first
+// slice in the cluster's tile + 65536 · its last (HeroTiles.packed)
 const int GRID_ROW = HERO_LIST_ROW + 96;
-const int GRID_POOL = 768;
+const int GRID_TX = 16;
+const int GRID_TY = 9;
+const int GRID_BINS = 16;
+const int GRID_POOL = 2304;
 // noise-free envelope samples a grid volume's span takes in a cell (stratified, jittered): an old cloud's rolled-up cap and thin
 // stem fill a fifth of their parts' bounds, and three samples found none in most frames over most of a raid's cloud
 const int GRID_ENVELOPE = 6;
 // volumes a cell evaluates at most, and the cell's optical depth past which it takes no more: its cost stays bounded at any
 // number of strikes (what a cell holds past them is hidden in a cell that deep, or behind the first few)
 const int GRID_MOST = 12;
-const int GRID_CARVE = 32;
+const int GRID_CARVE = 64;
 // volumes with matter a pixel's carve takes at most (heroCarve: past them the cells' depth stays)
 const int GRID_FOUND = 3;
 // a ray whose grid lets less than this through is not carved (its front shows, not its depth)
