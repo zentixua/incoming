@@ -330,7 +330,13 @@ def options(d, shaders):
     open(o, "w").write(text)
     i = os.path.join(d, "config", "iris.properties")
     if os.path.exists(i):
-        open(i, "w").write(re.sub(r"(?m)^enableShaders=.*$", f"enableShaders={'true' if shaders else 'false'}", open(i).read()))
+        text = re.sub(r"(?m)^enableShaders=.*$", f"enableShaders={'true' if shaders else 'false'}", open(i).read())
+        # the pack Artem plays with (his instance's selection, read only): a copy with an empty shaderPack renders vanilla under Iris
+        own = os.path.join(paths.MC, "config", "iris.properties")
+        pack = re.search(r"(?m)^shaderPack=(.+)$", open(own).read()) if os.path.exists(own) else None
+        if shaders and pack:
+            text = re.sub(r"(?m)^shaderPack=.*$", "shaderPack=" + pack.group(1).strip(), text)
+        open(i, "w").write(text)
 
 
 def prepare(a):
@@ -381,7 +387,7 @@ def run(a):
                                    "--scene", a.scene]
         + (["--shaders"] if a.shaders else []) + (["--stills"] if a.stills else []) + (["--reuse"] if a.reuse else [])
         + (["--only", a.only] if a.only else []) + [x for p in a.prop for x in ("--prop", p)]
-        + [x for p in a.take_prop for x in ("--take-prop", p)])
+        + [x for p in a.take_prop for x in ("--take-prop", p)] + ["--take-size", a.take_size] + (["--take-only"] if a.take_only else []) + ["--film-seconds", str(a.film_seconds)])
 
 
 def job(a, name, cmd):
@@ -414,7 +420,7 @@ def inside_run(a):
         t1 = time.time()
         rc = client(d, "commands", jar, 1200, {"incoming.commands": take_commands(DAY), "incoming.frametimes": "true",
                                                "lss.test.integratedServer": "true", **dict(p.split("=", 1) for p in a.take_prop)},
-                    done=replay_written(d))
+                    size=a.take_size, done=replay_written(d))
         take_s = time.time() - t1
         shutil.copy2(os.path.join(d, "logs", "latest.log"), os.path.join(out, "take.log"))
         if os.path.exists(os.path.join(d, "logs", "frametimes.txt")):
@@ -426,6 +432,12 @@ def inside_run(a):
         sys.exit(f"no replay in {d}: {out}/take.log")
     start, hits = take_facts(os.path.join(out, "take.log"), ft)
     log(f"take {take_s:.0f} s; raid start at replay tick {start}; orders accepted {hits}")
+    if a.take_only:  # live frame rate alone: no export
+        summary = {"variant": a.name, "jar": jar, "shaders": a.shaders, "take_size": a.take_size, "orders": hits, "take_s": round(take_s),
+                   "frames": frame_stats(ft, start)}
+        json.dump(summary, open(os.path.join(out, "summary.json"), "w"), indent=1)
+        log(json.dumps(summary))
+        return
     plan_file = os.path.join(out, "plan.json")
     shot_list = [s for s in shots(a.view, a.stills) if not a.only or s[0] in a.only.split(",")]
     shutil.rmtree(os.path.join(d, "film"), ignore_errors=True)  # the previous export of this work copy
@@ -436,11 +448,12 @@ def inside_run(a):
                        check=True, env=java_env())
         scan = max(glob.glob(os.path.join(TOOLS, "replayscan", "build", "libs", "replayscan-*.jar")), key=os.path.getmtime)
     shutil.copy2(scan, os.path.join(d, "mods"))
+    options(d, a.shaders)  # the export's own pack setting: --reuse --shaders films the kept take under the pack
     set_flashback(d, False)
     no_shake(d)
     log("export")
     t2 = time.time()
-    rc = client(d, None, jar, 2400, {"replayscan.film": plan_file, **dict(p.split("=", 1) for p in a.prop)}, done="Film: done,")
+    rc = client(d, None, jar, a.film_seconds, {"replayscan.film": plan_file, **dict(p.split("=", 1) for p in a.prop)}, done="Film: done,")
     film_s = time.time() - t2
     shutil.copy2(os.path.join(d, "logs", "latest.log"), os.path.join(out, "film.log"))
     for f in glob.glob(os.path.join(d, "mods", "replayscan-*.jar")):
@@ -528,6 +541,9 @@ def main():
         p.add_argument("--only", help="comma list of shot names to export (e.g. day-angle-2 for a quick jitter check)")
         p.add_argument("--take-prop", action="append", default=[], metavar="KEY=VALUE",
                        help="JVM property of the live take's client (its frame times measure it), repeatable")
+        p.add_argument("--take-size", default="1600x900", help="the live take's window (its frame times measure that size)")
+        p.add_argument("--take-only", action="store_true", help="the live take and its frame rate only, no export")
+        p.add_argument("--film-seconds", type=int, default=2400, help="the export client's time limit")
         p.add_argument("--prop", action="append", default=[], metavar="KEY=VALUE",
                        help="JVM property of the export client (a variant's diagnostic switch or log), repeatable")
     sub.add_parser("raid", help="print the strike plan")
