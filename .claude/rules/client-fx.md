@@ -880,12 +880,11 @@ paths:
   top blocks around, `FarBlasts.ground`: each has its material and the height of its top above the blast point, without
   "ground or a building" (Artem's decision 23.10); loose `Surface.FIELD` 0.34 m/s, turf `Surface.COVERED` 3 m/s, solid
   (stone, brick, planks — roof or rock) `Surface.HARD`: only settled dust, 0.6 g/m² after AP-42; water — no dust). Under
-  a permeable crown the client looks for the forest floor (`FarTerrain.dustY`: only foliage and air let through; solid
-  wood/stone/water hold the same way). Its material determines the source and the terrain of the cold flow;
-  `FarTerrain.dust` caches the samples for the current tick, including on a rewind; no chunk — soil at the tile's
-  ground under canopy; no tile either — the height is unknown: exactly at the blast's height above what is under the
-  point, lower: without this the SAM's break far away would lie on contact with the ground — a "plate" of dust in the
-  air), the power — nuclear of the same pressure at the surface (`CloudModel.equivalentKt`: W/0.5, the share of energy
+  a permeable crown: the forest floor (`FarTerrain.dustY`: only foliage and air pass). Material sets the source and the
+  cold flow's terrain; `FarTerrain.dust` caches samples per tick (rewinds too); no chunk — the server's columns
+  (`S2C.Blast.around`: beyond view, replays; unknown, a far roof's dust lay in a disc at roof height), the layer's terrain:
+  the nearest where chunks and tiles are unknown; else soil at the tile's ground; no tile — unknown: at the blast's height
+  above what is under the point, lower (else a far SAM break's dust lies as a "plate" in air), the power — nuclear of the same pressure at the surface (`CloudModel.equivalentKt`: W/0.5, the share of energy
   in the wave for the nuke — half; Broad against Kinney–Graham — within a third, `GroundDustTest`), the blast height
   above each surface — its height (a hit into a surface — `CloudModel.hob` 0; a SAM's break — above the terrain,
   `FarBlasts.heightAbove`; contact — by what is directly under the point, `FarBlasts.overSurface`: roof and wall — 0, an

@@ -100,6 +100,31 @@ class ScreenGridSplitTest {
         assertTrue(checked > 10000, "entries " + checked);
     }
 
+    /**
+     * A raid seen from 3 km (the far clouds the raid haze once dropped: a Shahed-136 cloud vanished at 0.6 of its life): every
+     * volume on screen is listed where it is drawn, nothing is dropped, and the grid reaches past the farthest.
+     */
+    @Test
+    void farCloudsStayDrawn() {
+        float[] table = new float[MushroomField.WIDTH * MushroomField.ROWS * 4];
+        int n = RaidTilesTest.raid(table, 150, 5, new net.minecraft.world.phys.Vec3(0, 40, -3000));
+        org.joml.Matrix4f view = new org.joml.Matrix4f().perspective((float) Math.toRadians(70), 16 / 9f, 0.05f, 8000f)
+                .lookAt(0, 0, 0, 0, -0.01f, 1, 0, 1, 0);
+        HeroTilesAccess.reset();
+        HeroTilesAccess.bin(table, n, view, 10, true, false);
+        assertTrue(HeroTilesAccess.gridFar() >= 3200, "grid far " + HeroTilesAccess.gridFar());
+        assertEquals(0, HeroTilesAccess.gridDropped(), "grid entries dropped");
+        boolean[] listed = new boolean[n];
+        int tiles = ua.zentix.incoming.client.fx.layer.HeroTiles.TILES_X * ua.zentix.incoming.client.fx.layer.HeroTiles.TILES_Y;
+        for (int t = 0; t < tiles; t++)
+            for (int i = 0; i < HeroTilesAccess.count(table, t); i++) listed[(int) HeroTilesAccess.entry(table, t, i) - 1] = true;
+        for (int c = 0; c < ua.zentix.incoming.client.fx.layer.HeroTiles.GRID_CLUSTERS; c++)
+            for (int i = 0; i < HeroTilesAccess.gridCount(table, c); i++) listed[(int) HeroTilesAccess.gridEntry(table, c, i) - 1] = true;
+        int drawn = 0;
+        for (int k = 0; k < n; k++) if (listed[k]) drawn++;
+        assertTrue(drawn > 0.9 * n, "volumes listed from 3 km: " + drawn + " of " + n);
+    }
+
     /** No near volume (a setting or rung that draws every one in the grid): all in the grid, none in the ray, nothing out of bounds. */
     @Test
     void noNearVolumesPutsAllInTheGrid() {

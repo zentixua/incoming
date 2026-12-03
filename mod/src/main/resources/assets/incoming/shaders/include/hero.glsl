@@ -943,9 +943,13 @@ vec4 heroMarch(int k, vec3 dir, float ta, float tb, float jitter, int steps, boo
         }
         t += ds;
     }
-    // the slot's share and the ray's weight (HeroTiles: the rest is the screen grid's)
-    float wgt = heroT(7).w * heroT(11).w;
-    return vec4(light * wgt, 1.0 - wgt * (1.0 - tr));
+    // the ray's weight scales the volume's depth, as the screen grid takes the rest of it (HeroTiles): the two transmittances
+    // multiply to the volume's whole (scaling the ray's opacity instead drew a volume crossing the size threshold thinner: depth 3
+    // at weight 0.5 let 0.117 through for 0.050); then the slot's share
+    float near = heroT(11).w, trn = pow(max(tr, 1e-6), near);
+    light *= 1.0 - tr > 1e-5 ? (1.0 - trn) / (1.0 - tr) : near;
+    float wgt = heroT(7).w;
+    return vec4(light * wgt, 1.0 - wgt * (1.0 - trn));
 }
 
 // a crossing past the pixel's samples (gCrowd): the loaded cloud's noise-free depth along the ray (heroChord) in one sample at its
@@ -963,6 +967,25 @@ void heroCrowd() {
     gHeroFine = false;
 }
 
+// the ray's crossing at tile list pool entry e: its parts' span on the ray and its number (x, y, k; y <= x: none), loaded
+// (heroLoad). heroSetup marches these; heroCuts takes their entries
+vec3 heroCrossing(int e, int n, vec3 dir, float scene) {
+    int k = heroListEntry(Sampler7, e);
+    if (k < 0 || k >= n) return vec3(1.0, 0.0, -1.0);
+    // the box before the rest of the cloud (a raid tile lists a few hundred; a ray crosses some)
+    ivec2 at = ivec2((k % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + k / HERO_PER_ROW);
+    vec2 sp = pallBox(dir, texelFetch(Sampler7, at + ivec2(10, 0), 0).xyz, texelFetch(Sampler7, at + ivec2(11, 0), 0).xyz);
+    sp.x = max(sp.x, 0.0);
+    sp.y = min(sp.y, scene);
+    if (sp.y <= sp.x) return vec3(1.0, 0.0, -1.0);
+    heroLoad(k);
+    if (heroT(7).w <= 0.0 || heroT(11).w <= 0.0) return vec3(1.0, 0.0, -1.0);
+    // the parts' span on the ray (a ray through the box beside them takes nothing)
+    heroChord(dir, sp.x, sp.y);
+    if (gChOut <= gChIn) return vec3(1.0, 0.0, -1.0);
+    return vec3(gChIn, gChOut, float(k));
+}
+
 // pool entry e of the grid's lists: (the volume's number, −1 none; its first slice; its last slice)
 ivec3 heroGridEntry(int e) {
     vec4 v = texelFetch(Sampler7, ivec2((e / 4) % 256, GRID_ROW + e / 1024), 0);
@@ -977,37 +1000,98 @@ ivec3 heroGridEntry(int e) {
 // depth) give a stretch's own light and transmittance as differences, so the grid and the ray's volumes composite front to back
 // as one medium (transmittances multiply in any order; a stretch's light is what it adds over what lay in front of it). The grid's
 // light holds its own air (fx_pall_froxel_sum: airlight in place of the matter behind haze), as linear light like the volumes'
-// (HeroGrid on PallPass.HERO_GRID_UNIT, HeroGridF its slicing as PallFroxel, HeroGridOn 0: no grid this frame)
+// (HeroGrid on Sampler10, HeroGridF its slicing as PallFroxel, HeroGridOn 0: no grid this frame)
 vec4 gGridSeen = vec4(0.0, 0.0, 0.0, 1.0);
 float gGridT = 0.0;
-// the grid's detail on this pixel (heroCarve): up to GRID_FOUND volumes with matter on this ray, each at its span's middle (x),
-// its optical depth as the cells hold it (y: their blur of it) and at this pixel (z); w 1 while the walk saw every grid volume on
-// the ray (what the cells hold past the found ones is their blur: none of it stays), 0 when it stopped early (it stays)
-vec4 gCarve0 = vec4(-1.0), gCarve1 = vec4(-1.0), gCarve2 = vec4(-1.0);
-bool gCarveOn = false, gCarveAll = false;
+// the near crossings' entries on this pixel's ray (heroCarve's heroCuts: heroSetup's crossings, each entered past the last), the
+// first GRID_CUTS (1e30 past the last): they cut the ray into the stretches heroGridTo reads, the last from the fourth on
+vec4 gCutA = vec4(1e30);
+// every grid crossing the walk saw: its own depth at this pixel in each stretch by its span's share (gOwnA the first four, gOwnRestM
+// from the last cut on): each keeps its side of every near volume, exactly
+vec4 gOwnA = vec4(0.0);
+// where the walk stopped: the cells' blur past the stop bin's start of what it saw in that bin and the one before, a stretch
+// (gBinA, gBinRest), and of what it saw in the bins before those, as moments (heroMoments)
+vec4 gBinA = vec4(0.0);
+float gBinRest = 0.0;
+vec3 gPastBefore = vec3(0.0);
+// the walk's own depth from the last cut on, as moments: the stretches past the last cut take it by their share of them
+vec3 gOwnRestM = vec3(0.0);
+// the stretch heroGridTo reads next
+int gStretch = 0;
+bool gCarveOn = false;
+// the view depth from which the carve's walk saw no more (it stopped at a bound in the depth bin beginning there; 1e30: it saw
+// every crossing): past it the cells' depth stays, less what the walk saw there
+float gStopZ = 1e30;
+// the grid on this pixel's whole ray (heroCarve): its light per opacity is the colour of a stretch the cells barely hold
+vec4 gGridAll = vec4(0.0, 0.0, 0.0, 1.0);
+
+// matter of depth d spread evenly over the ray's span [a, b] added to moments m (depth, its first and second moments in ray
+// distance): many crossings in three numbers
+vec3 heroMoments(vec3 m, float d, float a, float b) {
+    float c = 0.5 * (a + b), h = b - a;
+    return m + d * vec3(1.0, c, c * c + h * h / 12.0);
+}
+
+// share of the matter in moments m between ray distances from and t, taken as even over the span of the same mean and spread (a
+// lone crossing's own span)
+float heroMomentShare(vec3 m, float from, float t) {
+    if (m.x <= 1e-6) return 0.0;
+    float mean = m.y / m.x, reach = sqrt(3.0 * max(m.z / m.x - mean * mean, 0.0)) + 0.5;
+    return clamp((t - mean + reach) / (2.0 * reach), 0.0, 1.0) - clamp((from - mean + reach) / (2.0 * reach), 0.0, 1.0);
+}
+
+// shares of the span [a, b] in the first GRID_CUTS stretches (before each cut), and from the last cut on (heroCutRest)
+vec4 heroCutShares(float a, float b) {
+    vec4 lo = vec4(0.0, gCutA.xyz), len = vec4(max(b - a, 1e-3));
+    return max(min(vec4(b), gCutA) - max(vec4(a), lo), vec4(0.0)) / len;
+}
+
+float heroCutRest(float a, float b) {
+    return max(b - max(a, gCutA.w), 0.0) / max(b - a, 1e-3);
+}
+
 void heroGridTo(vec3 dir, float t) {
     if (HeroGridOn < 0.5 || t <= gGridT) return;
     float from = gGridT;
     gGridT = t;
+    int k = gStretch;
+    gStretch += 1;
     float before = gGridSeen.a;
     if (before < 1e-4) return;
     // this pixel's full-frame place (as the main's) and depth: recomputed here, not held through the crossings' march
     vec2 low = floor(gl_FragCoord.xy) * PallInterleave.x + PallInterleave.yz + 0.5;
     vec2 pixel = floor((floor(low) + 0.5) * PallFrame.z) + 0.5;
-    vec4 g = froxelNear(HeroGrid, HeroGridF, pixel, min(t * max(dot(dir, PallForward), 1e-3), HeroGridF.z));
+    float axis = max(dot(dir, PallForward), 1e-3);
+    vec4 g = froxelNear(HeroGrid, HeroGridF, pixel, min(t * axis, HeroGridF.z));
     vec3 light = max(g.rgb - gGridSeen.rgb, vec3(0.0)) / before;
     float seen = clamp(g.a / before, 0.0, 1.0);
     if (gCarveOn) {
-        // this stretch's found volumes take their own depth at this pixel in place of the cells' blur of them; the rest stays only
-        // where the walk stopped early (else it is blur past their silhouettes)
-        float tau = -log(max(seen, 1e-6)), blur = 0.0, own = 0.0;
-        if (gCarve0.x >= from && gCarve0.x < t) { blur += gCarve0.y; own += gCarve0.z; }
-        if (gCarve1.x >= from && gCarve1.x < t) { blur += gCarve1.y; own += gCarve1.z; }
-        if (gCarve2.x >= from && gCarve2.x < t) { blur += gCarve2.y; own += gCarve2.z; }
-        float rest = max(tau - blur, 0.0);
-        if (gCarveAll) rest = 0.0;
-        float carved = exp(-min(rest + own, 30.0));
-        light *= (1.0 - carved) / max(1.0 - seen, 1e-5);
+        // every crossing the walk saw takes its own depth at this pixel in this stretch (the stretches past the last cut share what
+        // lies there by its moments); the cells' blur of them is not drawn (a silhouette's edge stays clear, no halo)
+        vec4 mask = vec4(equal(ivec4(k), ivec4(0, 1, 2, 3)));
+        float rest = 1.0, ownHere = dot(gOwnA, mask), binHere = dot(gBinA, mask);
+        if (k >= GRID_CUTS) {
+            // by the own depth's moments (the cells' layout drew none where they held nothing, a volume new to the grid)
+            rest = heroMomentShare(gOwnRestM, from, t);
+            ownHere = gOwnRestM.x;
+            binHere = gBinRest;
+        }
+        float depth = ownHere * rest;
+        // past where the walk stopped, the cells' depth less their blur of what it saw there (the crossings it did not see)
+        float cut = clamp(gStopZ / axis, from, t);
+        if (cut < t) {
+            float pastSeen = seen;
+            if (cut > from) pastSeen = clamp(g.a / max(froxelNear(HeroGrid, HeroGridF, pixel, min(cut * axis, HeroGridF.z)).a, 1e-6), 0.0, 1.0);
+            float blur = binHere * rest + gPastBefore.x * heroMomentShare(gPastBefore, cut, t);
+            depth += max(-log(max(pastSeen, 1e-6)) - blur, 0.0);
+        }
+        float carved = exp(-min(depth, 30.0)), op = 1.0 - seen;
+        // the stretch's light per opacity (its colour) with the carved opacity. A stretch the cells barely hold (a crossing's
+        // billows past the cells' blur, converging or subsampled cells) has no colour of its own: a ratio of half-float
+        // differences, it ran to 1e5 and, capped, drew pale outlines along silhouettes; there it takes the colour of the grid on
+        // the whole ray
+        vec3 colour = mix(gGridAll.rgb / max(1.0 - gGridAll.a, 1e-3), light / max(op, 1e-5), clamp(op / GRID_COLOURED, 0.0, 1.0));
+        light = colour * (1.0 - carved);
         seen = carved;
     }
     gHeroLight += gHeroTr * light;
@@ -1027,13 +1111,45 @@ float heroCarveHere(vec3 dir, float a, float b) {
     return sum / 3.0;
 }
 
+// The near crossings' entries on this pixel's ray, as heroSetup will reach them (the same crossings, heroCrossing, in the same
+// order; an entry not past the last one reads no stretch of its own): the first GRID_CUTS cut the ray into the stretches the grid is
+// read in. The ray's tile lists hold only the near few, so this costs a few box tests
+void heroCuts(vec3 dir, float scene, vec2 ndc) {
+    gCutA = vec4(1e30);
+    int n = int(PallHeroes + 0.5);
+    if (n <= 0) return;
+    ivec2 tile = clamp(ivec2(floor((ndc * 0.5 + 0.5) * vec2(HERO_TILES_X, HERO_TILES_Y))), ivec2(0), ivec2(HERO_TILES_X - 1, HERO_TILES_Y - 1));
+    int tileAt = tile.y * HERO_TILES_X + tile.x;
+    vec4 head = texelFetch(Sampler7, ivec2(tileAt % 256, HERO_LIST_ROW + tileAt / 256), 0);
+    int first = int(head.x + 0.5), count = int(head.y + 0.5), cuts = 0;
+    float last = 0.0;
+    for (int j = 0; j < count; j++) {
+        if (cuts >= GRID_CUTS) break;
+        vec3 c = heroCrossing(HERO_POOL * 4 + first + j, n, dir, scene);
+        if (c.y <= c.x) continue;
+        float t = c.x;
+        if (t > last && cuts < GRID_CUTS) {
+            if (cuts == 0) gCutA.x = t;
+            if (cuts == 1) gCutA.y = t;
+            if (cuts == 2) gCutA.z = t;
+            if (cuts == 3) gCutA.w = t;
+            cuts += 1;
+        }
+        last = max(last, t);
+    }
+}
+
 // The grid's detail at this pixel. The cells hold each volume's matter averaged over a cell: blurred past its silhouette (a halo of
 // thin matter, drawn as airlight far off) and its billows smoothed. The pixel's tile lists its grid volumes (each with the slices
-// its boxes reach there): the nearest whose billowed matter this ray crosses (heroCarveHere) takes, in the grid's stretch holding
-// its span's middle, its share of that stretch's depth times its matter here over its mean across the cell (the envelope's blur:
-// four places a half cell aside), so its silhouette and billows are its own, as the ray draws them; the rest of the stretch
-// (others behind or beside) stays. A ray crossing no grid volume's matter takes none of the grid: what the cells hold there is their
-// blur. One list walk a pixel, of entries a box test each (the rays run at a fraction of the frame's pixels on every rung)
+// its boxes reach there), walked front to back: every crossing it sees takes its own depth at this pixel (its billows; thin matter
+// its smooth envelope) in place of the cells' blur of it, so silhouettes and billows are their own, as the ray draws them; the cells
+// are not drawn where the walk saw every crossing (a crossing whose billows miss the ray, a silhouette's edge, adds nothing: kept as
+// the cells hold it, it drew a halo on 43-55 % of every grid cloud's envelope disc). Each crossing's depth goes into the stretches
+// between the near crossings by its span's share (heroCuts), so it keeps its side of every near volume (four review rounds found
+// rays where a bounded summary of the crossings, records, a shared gain, a weighted place, moments, put a cloud's halo or matter on
+// the wrong side of a near one). One list walk a pixel, bounded (GRID_CARVE_READS entries, GRID_CARVE boxes, GRID_ENVELOPED
+// crossings with envelope): where a bound stops it, the cells' depth from the depth bin it stopped in stays, less their blur of
+// every crossing it saw there (a cloud's margin from the bin before running past the stop kept its halo)
 void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
     if (HeroGridOn < 0.5 || (int(PallRayDiag + 0.5) & 65536) != 0) return;
     ivec2 tile = clamp(ivec2(floor((ndc * 0.5 + 0.5) * vec2(GRID_TX, GRID_TY))), ivec2(0), ivec2(GRID_TX - 1, GRID_TY - 1));
@@ -1042,22 +1158,44 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
     float far = min(scene * axis, HeroGridF.z), firstZ = froxelBoundary(HeroGridF, 1.0);
     int last = far < firstZ ? 0 : min(int(floor(log(far / HeroGridF.y) / froxelGrowth(HeroGridF))), PALL_FROXEL_SLICES - 1);
     // nothing of the grid on this ray, or so much that the stretch is opaque: no carve (an opaque mass shows its front's light, not
-    // its depth; the carve's walk is the pixel's cost)
+    // its depth; the carve's walk is the pixel's cost). A grid letting more than GRID_CLEAR through is not carved either: its blur
+    // is under a hundredth of opacity, and its colour (light over 1 - a, a in half floats near 1) is noise
     vec2 low = floor(gl_FragCoord.xy) * PallInterleave.x + PallInterleave.yz + 0.5;
     vec2 pixel = floor((floor(low) + 0.5) * PallFrame.z) + 0.5;
-    float seenAll = froxelNear(HeroGrid, HeroGridF, pixel, far).a;
-    if (seenAll > 0.999) return;
+    gGridAll = froxelNear(HeroGrid, HeroGridF, pixel, far);
+    float seenAll = gGridAll.a;
+    if (seenAll > GRID_CLEAR) return;
     if (seenAll < GRID_OPAQUE_SEEN) return;
-    int found = 0, taken = 0, enveloped = 0, perBin = PALL_FROXEL_SLICES / GRID_BINS;
+    heroCuts(dir, scene, ndc);
+    int taken = 0, enveloped = 0, reads = 0, perBin = PALL_FROXEL_SLICES / GRID_BINS;
     bool stopped = false;
+    // the cells' blur of the crossings seen: past the current bin's start by stretch (its own and the previous bin's carried
+    // over), the current bin's past the next one's start by stretch (carried), and past the start of the one after as moments
+    // (blurBefore: the bins before the current one; a cloud's span reaches at most a bin or two on)
+    vec3 blurBefore = vec3(0.0), blurMoments = vec3(0.0);
+    vec4 blurBin = vec4(0.0), carryA = vec4(0.0);
+    float blurBinRest = 0.0, carryRest = 0.0;
     // the tile's clusters front to back, to the world's slice; a volume is taken in the bin its boxes begin in (it is listed in
     // every bin they reach)
     for (int bin = 0; bin <= last / perBin; bin++) {
     if (stopped) break;
+    blurBefore += blurMoments;
+    blurMoments = vec3(0.0);
+    blurBin = carryA;
+    blurBinRest = carryRest;
+    carryA = vec4(0.0);
+    carryRest = 0.0;
+    float next = froxelBoundary(HeroGridF, float((bin + 1) * perBin)) / axis, after = froxelBoundary(HeroGridF, float((bin + 2) * perBin)) / axis;
     int c = (bin * GRID_TY + tile.y) * GRID_TX + tile.x;
     vec4 head = texelFetch(Sampler7, ivec2(c % 256, GRID_ROW + c / 256), 0);
     int first = int(head.x + 0.5), count = int(head.y + 0.5);
     for (int i = 0; i < count; i++) {
+        // a bounded cost a pixel: GRID_CARVE_READS entries, GRID_CARVE volumes whose bounds it crosses (stopped there)
+        if (reads >= GRID_CARVE_READS || taken >= GRID_CARVE) {
+            stopped = true;
+            break;
+        }
+        reads += 1;
         ivec3 en = heroGridEntry(GRID_POOL * 4 + first + i);
         int e = en.x;
         if (e < 0 || e >= n || en.y > last || en.y / perBin != bin) continue;
@@ -1067,12 +1205,6 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
         if (sp.y <= sp.x) continue;
         heroLoad(e);
         if (heroT(7).w * (1.0 - heroT(11).w) <= 0.0) continue;
-        // a bounded cost a pixel: GRID_CARVE volumes whose bounds it crosses, GRID_FOUND with visible matter (stopped there, the
-        // cells' depth past them stays)
-        if (taken >= GRID_CARVE || found >= GRID_FOUND) {
-            stopped = true;
-            break;
-        }
         taken += 1;
         heroChord(dir, sp.x, sp.y);
         if (gChOut <= gChIn) continue;
@@ -1082,51 +1214,65 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
         gReach = true;
         for (int q = 0; q < 3 + int(min(PallHeroes, 0.0)); q++) env += heroSmoothSum(dir * mix(a, b, (float(q) + 0.5) / 3.0));
         gReach = false;
-        if (env * (b - a) <= GRID_VISIBLE) continue;
-        // GRID_FOUND with visible matter, GRID_ENVELOPED with envelope on the ray: stopped there, the cells' depth past them stays
-        if (enveloped >= GRID_ENVELOPED) {
-            stopped = true;
-            break;
+        float wgt = heroT(7).w * (1.0 - heroT(11).w), smoothDepth = wgt * env * (b - a) / 3.0;
+        if (smoothDepth <= GRID_TRACE) continue;
+        // matter too thin to carve (an old raid's spread haze) is its smooth envelope's depth (smooth matter has no billows to
+        // sample); a crossing with more envelope its billows' depth here (none at a silhouette's edge or a gap between billows),
+        // within GRID_ENVELOPED such crossings (their billows are the carve's cost: stopped there)
+        float own = smoothDepth;
+        if (smoothDepth > GRID_VISIBLE) {
+            if (enveloped >= GRID_ENVELOPED) {
+                stopped = true;
+                break;
+            }
+            enveloped += 1;
+            own = wgt * heroCarveHere(dir, a, b) * (b - a);
         }
-        enveloped += 1;
-        float h = heroCarveHere(dir, a, b);
-        if (h * (b - a) <= GRID_VISIBLE) continue;
-        // the cells' blur of it: the noise-free envelope at the span's middle and four places a half cell aside (HeroGridF.x
-        // full-frame pixels a cell; gPixel is one ray pixel, PallFrame.z full-frame ones)
-        float tm = 0.5 * (a + b), w = 0.5 * tm * gPixel * HeroGridF.x / max(PallFrame.z, 1.0), mean = heroSmoothSum(dir * tm);
-        vec3 right = normalize(cross(dir, vec3(0.0, 1.0, 0.0)) + vec3(1e-5, 0.0, 0.0)), up = cross(right, dir);
-        for (int k = 0; k < 4 + int(min(PallHeroes, 0.0)); k++) {
-            vec3 o = right;
-            if (k >= 2) o = up;
-            if (k % 2 == 1) o = -o;
-            mean += heroSmoothSum(dir * tm + o * w);
+        // its own depth into the stretches between the near crossings, the cells' blur of it (its envelope's) alike
+        vec4 s = heroCutShares(a, b);
+        float r = heroCutRest(a, b);
+        gOwnA += own * s;
+        if (r > 0.0) gOwnRestM = heroMoments(gOwnRestM, own * r, max(a, gCutA.w), b);
+        blurBin += smoothDepth * s;
+        blurBinRest += smoothDepth * r;
+        float lo = max(a, next), hi = min(b, after);
+        if (hi > lo) {
+            float w = smoothDepth * (hi - lo) / max(b - a, 1e-3);
+            carryA += w * heroCutShares(lo, hi);
+            carryRest += w * heroCutRest(lo, hi);
         }
-        float wgt = heroT(7).w * (1.0 - heroT(11).w);
-        vec4 v = vec4(tm, wgt * 0.2 * mean * (b - a), wgt * h * (b - a), 1.0);
-        if (found == 0) gCarve0 = v;
-        if (found == 1) gCarve1 = v;
-        if (found == 2) gCarve2 = v;
-        found += 1;
+        if (b > after) blurMoments = heroMoments(blurMoments, smoothDepth * (b - after) / max(b - a, 1e-3), max(a, after), b);
     }
+    if (stopped) gStopZ = bin == 0 ? 0.0 : froxelBoundary(HeroGridF, float(bin * perBin));
     }
     gCarveOn = true;
-    // stopped early: what the cells hold past the found ones stays, unless none of the crossings checked had envelope on this ray
-    // (a ray outside the raid's matter crosses dozens of bounds: their blur goes)
-    gCarveAll = !stopped || enveloped == 0;
+    if (!stopped) {
+        gStopZ = 1e30;
+        return;
+    }
+    // the blur past the stop of what the walk saw: the stop bin's and the previous bin's carried by stretch, the moments of the bins
+    // before those truncated at the stop
+    gBinA = blurBin;
+    gBinRest = blurBinRest;
+    float cut = gStopZ / axis;
+    if (blurBefore.x > 1e-6) {
+        float mean = blurBefore.y / blurBefore.x, reach = sqrt(3.0 * max(blurBefore.z / blurBefore.x - mean * mean, 0.0)) + 0.5;
+        if (mean + reach > cut) gPastBefore = heroMoments(vec3(0.0), blurBefore.x * heroMomentShare(blurBefore, cut, mean + reach),
+                max(mean - reach, cut), mean + reach);
+    }
 }
 #endif
 
 #ifdef PALL_HERO_GRID
 
-// One cell of the screen grid (fx_hero_froxel): every grid volume of its cluster (its screen tile and the depth bin of slice k) on
-// the cell's ray between t0 and t1, at the weight the per-pixel ray leaves it (texel 11.w): extinction and light per unit length
+// One cell of the screen grid (fx_hero_froxel): the grid volumes of its cluster (its screen tile and the depth bin of slice k) on
+// the cell's ray between t0 and t1, at the weight the per-pixel ray leaves them (texel 11.w): extinction and light per unit length
 // along the ray (rgb: light per path unit × extinction, as heroStep; a: extinction), the cell's mean. Each volume within its parts'
 // span inside the cell (heroChord): a matter row its Gaussian law over the span exactly, lit at its deepest place; a cloud or a
-// plume one sample at the cell's jitter over the span, times the span (thin plumes in deep slices: the span, not the slice, is
-// sampled, so a slice 130 m deep at 1 km holds a 10 m plume whole every frame, no hit or miss; Hillaire 2015 integrates each
-// froxel's depth analytically for the same reason). Billows finer than the cell average out over frames (the cone: the cell's
-// width), the light from the volumes' cache (heroLit) without billow self-shadow
-
+// plume its noise-free envelope at GRID_ENVELOPE jittered places over the span (its depth here) and the billows at the densest of
+// them (thin plumes in deep slices: the span, not the slice, is sampled, so a slice 130 m deep at 1 km holds a 10 m plume whole
+// every frame, no hit or miss; Hillaire 2015 integrates each froxel's depth analytically for the same reason). Billows finer than
+// the cell average out over frames (the cone: the cell's width), the light from the volumes' cache (heroLit)
 vec4 heroGridCell(vec3 dir, float t0, float t1, float jitter, vec2 ndc, int k) {
     ivec2 tile = clamp(ivec2(floor((ndc * 0.5 + 0.5) * vec2(GRID_TX, GRID_TY))), ivec2(0), ivec2(GRID_TX - 1, GRID_TY - 1));
     int c = ((k / (PALL_FROXEL_SLICES / GRID_BINS)) * GRID_TY + tile.y) * GRID_TX + tile.x;
@@ -1139,7 +1285,6 @@ vec4 heroGridCell(vec3 dir, float t0, float t1, float jitter, vec2 ndc, int k) {
     // rest, evenly spaced at the cell's jitter, each weighed by the rest's length over GRID_MOST (an unbiased estimate of their sum
     // the cells' blend averages over frames). A cell overhead in a raid lies in a cluster of a hundred fire plumes and more:
     // walking all of it cost 8-17 ms of cells, a hard cap on volumes left the canopy out
-    // the list's first GRID_WALK entries walked whole, past them GRID_MOST evenly spaced ones at the cell's jitter stand for the rest
     int walk = min(count, GRID_WALK), samples = min(count - walk, GRID_MOST);
     float stride = float(count - walk) / float(max(samples, 1));
     for (int q = 0; q < walk + samples; q++) {
@@ -1173,7 +1318,7 @@ vec4 heroGridCell(vec3 dir, float t0, float t1, float jitter, vec2 ndc, int k) {
             tau = gChTau;
             gCrowd = false;
         } else {
-            // the noise-free envelope at three places over the span (thirds, jittered): its depth here, and the billowed sample at
+            // the noise-free envelope at GRID_ENVELOPE places over the span (jittered): its depth here, and the billowed sample at
             // the densest of them times the envelope's depth over its envelope there (a control variate: the span's bounds are
             // padded by the billows' reach and the parts' shapes, so one billowed sample over the span was empty most frames)
             float len = gChOut - gChIn, best = 0.0, at = 0.5 * (gChIn + gChOut), env = 0.0;
@@ -1217,27 +1362,26 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
     vec4 head = texelFetch(Sampler7, ivec2(tileAt % 256, HERO_LIST_ROW + tileAt / 256), 0);
     int first = int(head.x + 0.5), count = int(head.y + 0.5);
     int used = 0, budget = int(PallHeroBudget + 0.5), most = clamp(int(PallFrame.y + 0.5) * HERO_STEPS / 48, HERO_STEPS_MIN, HERO_STEPS);
-    for (int j = 0; j < count; j++) {
-        if (gHeroTr < 0.01) return;
-        int e = HERO_POOL * 4 + first + j;
-        int k = heroListEntry(Sampler7, e);
-        if (k < 0 || k >= n) continue;
-        // the box before the rest of the cloud (a raid tile lists a few hundred; a ray crosses some)
-        ivec2 at = ivec2((k % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + k / HERO_PER_ROW);
-        vec2 sp = pallBox(dir, texelFetch(Sampler7, at + ivec2(10, 0), 0).xyz, texelFetch(Sampler7, at + ivec2(11, 0), 0).xyz);
-        sp.x = max(sp.x, 0.0);
-        sp.y = min(sp.y, scene);
-        if (sp.y <= sp.x) continue;
-        heroLoad(k);
-        if (heroT(7).w <= 0.0 || heroT(11).w <= 0.0) continue;
-        // the parts' span on the ray (a ray through the box beside them takes nothing)
-        heroChord(dir, sp.x, sp.y);
-        if (gChOut <= gChIn) continue;
-        sp = vec2(gChIn, gChOut);
 #ifdef PALL_HERO_ONLY
-        // the screen grid's matter in front of this crossing first
-        heroGridTo(dir, sp.x);
+    // one pass more than the list: the screen grid behind the last crossing, to the world. heroGridTo is read at this one place
+    // (inlined in the loop and again after it, the volumes' ray took 256 AMD VGPRs, at one place 242)
+    int passes = count + 1;
+#else
+    int passes = count;
+#endif
+    for (int j = 0; j < passes; j++) {
         if (gHeroTr < 0.01) return;
+        vec3 c = vec3(scene, scene, -1.0);
+        if (j < count) {
+            c = heroCrossing(HERO_POOL * 4 + first + j, n, dir, scene);
+            if (c.y <= c.x) continue;
+        }
+        int k = int(c.z);
+        vec2 sp = c.xy;
+#ifdef PALL_HERO_ONLY
+        // the screen grid's matter in front of this crossing first (the last pass: to the world)
+        heroGridTo(dir, sp.x);
+        if (gHeroTr < 0.01 || j == count) return;
 #endif
         // a matter row lights from its smooth envelope (its capsules are metres to tens across: billow self-shadow there
         // cost five capsules a sample for a shade under a few pixels)

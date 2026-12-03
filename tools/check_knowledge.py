@@ -36,7 +36,7 @@ RULE_OVERSIZE = {"client-fx.md": 156_032}  # bytes; lower it when the rule shrin
 RULE_SLACK = 1024  # an oversized rule may sit this far under its ceiling; further shrinking must lower the ceiling
 HOOK_EVENTS = {"SessionStart", "InstructionsLoaded", "PostToolUse", "Stop"}
 HOOK_COMMAND = 'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/knowledge.py"'
-POST_TOOLS = {"Read", "Edit", "Write", "MultiEdit", "NotebookEdit", "Grep", "Glob", "Bash"}
+POST_TOOLS = {"Read", "Edit", "Write", "MultiEdit", "NotebookEdit", "Bash"}
 PLUGIN = Path(".claude/plugins/incoming")
 # home file -> (anchor regex, the rule it guards)
 ANCHORS = {

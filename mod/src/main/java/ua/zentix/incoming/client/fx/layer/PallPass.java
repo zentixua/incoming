@@ -1092,8 +1092,8 @@ public final class PallPass {
             mushroomBuffer.clear();
             mushroomBuffer.put(f.mushrooms, lists * MushroomField.WIDTH * 4, MushroomField.WIDTH * listRows * 4).flip();
             GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, lists, MushroomField.WIDTH, listRows, GL11.GL_RGBA, GL11.GL_FLOAT, mushroomBuffer);
-            if (gridOn) {
-                // the grid's cluster headers and its pool's filled rows
+            {
+                // the grid's cluster headers (empty without a grid: the composite reads them) and its pool's filled rows
                 int gridRows = HeroTiles.gridRowsUsed();
                 mushroomBuffer.clear();
                 mushroomBuffer.put(f.mushrooms, MushroomField.GRID_ROW * MushroomField.WIDTH * 4, MushroomField.WIDTH * gridRows * 4).flip();
@@ -1277,7 +1277,8 @@ public final class PallPass {
             m.safeGetUniform("HeroSky").set(f.heroSky.x, f.heroSky.y, f.heroSky.z);
             m.safeGetUniform("HeroLightReady").set(heroCache ? 1f : 0f);
             // the screen grid's sums for the volumes' ray (bound in quad), its slicing as the volume's
-            m.safeGetUniform("HeroGridOn").set(gridOn ? 1f : 0f);
+            // (none when its target failed this frame: Sampler10 would still hold the mushroom table)
+            m.safeGetUniform("HeroGridOn").set(gridOn && gridSum >= 0 ? 1f : 0f);
             m.safeGetUniform("HeroGridF").set(tile, VOLUME_NEAR, volumeFar, 0f);
             // the rays end behind the dust's DUST_SEEN_T depth too (fx_pall.glsl), on the dust wave's ray end only
             m.safeGetUniform("PallDustSeen").set(pass == 3 && rayScene != scene && DustWallDiag.dustSeen ? 1f : 0f);
@@ -1607,7 +1608,6 @@ public final class PallPass {
                 GlStateManager._activeTexture(unit);
                 Uniform.uploadInteger(Uniform.glGetUniformLocation(s.getId(), "HeroLight"), HERO_LIGHT_UNIT);
             }
-
         }
         BufferUploader.draw(mesh);
         s.clear();
@@ -1618,7 +1618,6 @@ public final class PallPass {
                 GlStateManager._activeTexture(GL13.GL_TEXTURE0 + HERO_LIGHT_UNIT);
                 GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
             }
-
             GlStateManager._activeTexture(unit);
             NukeBallSurface.unbind();
         }

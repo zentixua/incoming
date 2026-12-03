@@ -123,13 +123,29 @@ paths:
   cloud's rolled-up cap and thin stem fill a fifth of them, so one billowed sample over the span was empty most frames), lit from
   the light cache (a cloud `HERO_FINE_PX` pixels across with its billows' own shadow). The cells' envelope reaches the billows'
   extent (`gReach`: the plateau's sphere ended it and drew an outline). The cells alone draw a cloud metres wide as a soft blob
-  (12–16 px cells: soap, by frames), so the volumes' ray restores detail at the pixel (`heroCarve`): it walks its tile's grid list
-  for the first `GRID_FOUND` 3 volumes with visible matter on its own ray (three billowed samples over the span, depth over
-  `GRID_VISIBLE`) and gives each, in the grid's stretch holding its span's middle, its own depth there in place of the cells'
-  blur of it (its envelope at the span's middle and four places a half cell aside); what the cells hold past the found ones stays
-  only where the walk stopped early (`GRID_FOUND` reached, `GRID_CARVE` bounds or `GRID_ENVELOPED` crossings with envelope
-  checked) after a crossing with envelope, else it is blur past their silhouettes and goes (a ray beside a raid's smoke crosses
-  dozens of bounds; with a cap and no such rule the blur stayed). Cost splits on the scene bench: `INCOMING_DIAG_NEAR` (near
+  (12–16 px cells: soap, by frames), so the volumes' ray restores detail at the pixel (`heroCarve`): it walks its tile's grid lists
+  front to back and every crossing it sees takes its own depth at the pixel in place of the cells' blur of it; where it saw every
+  crossing the cells are not drawn at all (a crossing whose billows miss the ray, a silhouette's edge or a gap between billows,
+  adds nothing: any share of the cells' blur kept there drew a halo, on 43–55 % of every grid cloud's envelope disc). Thin
+  matter (under `GRID_VISIBLE`) takes its smooth envelope's depth, a crossing with more its billowed depth over three samples.
+  The first `GRID_CUTS` 4 near crossings' entries on the ray (`heroCuts`, the same crossings in `heroSetup`'s order through
+  `heroCrossing`) cut it into the stretches `heroGridTo` reads, and each crossing's depth goes into them exactly by its span's
+  share, so it keeps its side of every near volume (five review rounds found rays where a bounded summary of the crossings,
+  records, a weighted place, depth-group moments, drew a halo or put matter on the wrong side). Past the fourth cut the rest
+  is laid by the walk's own depth moments there (the cells' layout drew nothing where they held nothing; on raid rays
+  crossing five or more near volumes both give a worst stretch error 99th percentile 0.13-0.14 against 0.04 under five).
+  The walk is bounded (`GRID_CARVE_READS` 640 entries, `GRID_CARVE` 160 bounds, `GRID_ENVELOPED` 16 crossings with envelope);
+  where a bound stops it, the cells' depth from the depth bin it stopped in (`gStopZ`) stays for the crossings it did not see,
+  less the blur of all it saw that runs past there: the stop bin's and, carried by stretch, the previous bin's exactly, older
+  bins' as moments (a stop kept the halo of every margin it had seen; moments mixing a found cloud with thin gaps drew a seam).
+  Limit: that blur is estimated by the pixel's envelope, the cells hold a cell's average (`ScreenGridRev6ProbeTest`).
+  `ScreenGridCarveFuzzTest` holds the rule's error over 20 000 random rays split by up to six near crossings (99th percentile of
+  the worst stretch 0.049 seen whole, 0.085 stopped), and `CarveMirror` is the rule step by step for it and the probes
+  (`ScreenGrid*ProbeTest`). A grid letting more than `GRID_CLEAR` 0.99 through is
+  not carved. Under a 300-strike raid's base a bound stops 10 % of rays. `heroGridTo` is read at one place, `heroSetup`'s last pass
+  (inlined twice it doubled its code in the volumes' ray). The composite's surface split
+  (`heroBoxesTo`) walks the grid's clusters too, bounded by entries read (`GRID_SPLIT_READS`): a volume is listed in every bin
+  its boxes reach, and counted only when taken a pixel inside a raid read 450 entries (939 at most). Cost splits on the scene bench: `INCOMING_DIAG_NEAR` (near
   count, 0 all in the grid), `INCOMING_DIAG_RAYS` (65536: no carve) and `INCOMING_DIAG_RUNG` (−2: a client scenario follows the
   GPU budget as in play instead of pinning the setting) are read from the client's environment.
   GLSL: `smooth` is a reserved word (a variable named so failed the program in game, not in AMD's compiler check). Carving only the front-most volume left merged raid clouds with box-straight edges, holes and arcs (45 s frames).

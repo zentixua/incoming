@@ -8,9 +8,11 @@ elsewhere and never blocks a tool. One file for every event (hooks/hooks.json):
                       inject what changed there (sessions start in a shared checkout that is often days old). Also
                       records the checkout's state, so Stop can see changes made by shell commands.
   InstructionsLoaded  remember rule files Claude Code loaded natively, so the pointer below does not repeat them.
-  PostToolUse         a tool touched a file covered by an area rule (`.claude/rules/*.md` `paths:`) that this session
-                      has neither loaded nor been pointed to: one line naming the rule. Covers shell reads and
-                      Grep/Glob, which never load path rules, and readers without path-rule loading. Also notes edits
+  PostToolUse         a tool printed or edited a file covered by an area rule (`.claude/rules/*.md` `paths:`) that this
+                      session has neither loaded nor been pointed to: one line naming the rule. Covers shell reads
+                      (`cat`, `sed`, `git show REV:path`), which never load path rules natively. Searches, listings and
+                      commands that only name a path or a directory get no pointer: a rule costs thousands of tokens and
+                      is needed where its files are read or changed, not where they are merely found. Also notes edits
                       of tracked files and lints Claude memory files (frontmatter, sizes).
   Stop                once per session that changed tracked files (edit tools, or the checkout's HEAD/status moved):
                       refuse the first stop with the routing checklist, so new knowledge lands in its one home.
@@ -47,7 +49,9 @@ MEMORY_FILE_MAX = 4096  # B: recall shows the first 4 KB of a memory topic file 
 MEMORY_INDEX_MAX = 25_000  # B: auto memory loads the first 25 KB / 200 lines of MEMORY.md (docs: memory)
 MEMORY_TYPES = {"user", "feedback", "project", "reference"}
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
-SHOW_COMMANDS = {"cat", "head", "tail", "sed", "less", "more", "bat", "nl", "awk"}  # print the file, not matches
+SHOW_COMMANDS = {"cat", "head", "tail", "sed", "less", "more", "bat", "nl", "awk", "diff", "tee", "cp", "mv", "perl",
+                 "patch"}  # print or write the file
+GIT_SHOW = {"diff", "show", "blame", "checkout", "restore"}  # git subcommands that print or write files
 
 CHECKLIST = (
     "Knowledge check before you finish (asked once per session). Did this session learn something a future agent "
@@ -249,12 +253,6 @@ def glob_regex(glob: str) -> re.Pattern:
     return re.compile(out + r"\Z")
 
 
-def static_prefix(glob: str) -> str:
-    m = re.search(r"[*?{\[]", glob)
-    head = glob[: m.start()] if m else glob
-    return head.rsplit("/", 1)[0] if m and "/" in head else ("" if m else head)
-
-
 HEADER_LINE = re.compile(
     r"^(?:paths:\s*|\s+-\s+(?:\"[^\"]+\"|'[^']+'|[^\s\"'#\[{][^#]*?)\s*"
     r"|description:\s+(?:\"[^\"]*\"|'[^']*'|[^\s\"'\[{&*!|>%@`][^#]*?)\s*|)$")
@@ -306,19 +304,8 @@ def rules_of(root: Path) -> list[tuple[Path, list[str], int]]:
     return _rules[root]
 
 
-def covering(root: Path, rel: str, is_dir: bool) -> list[tuple[Path, int]]:
-    hits = []
-    for f, globs, lines in rules_of(root):
-        for g in globs:
-            if is_dir:
-                prefix = static_prefix(g)
-                ok = bool(prefix) and (rel == prefix or rel.startswith(prefix + "/"))
-            else:
-                ok = bool(glob_regex(g).match(rel))
-            if ok:
-                hits.append((f, lines))
-                break
-    return hits
+def covering(root: Path, rel: str) -> list[tuple[Path, int]]:
+    return [(f, lines) for f, globs, lines in rules_of(root) if any(glob_regex(g).match(rel) for g in globs)]
 
 
 PATHLIKE = re.compile(r"^[\w.@~+-]*[/.][\w./@~+*{},-]*$")
@@ -326,19 +313,26 @@ PATHLIKE = re.compile(r"^[\w.@~+-]*[/.][\w./@~+*{},-]*$")
 
 def shell_paths(command: str, cwd: Path) -> list[tuple[Path, bool]]:
     """(path, shown) for path-like words of a shell command, resolved against `cd`/`git -C` dirs as they change;
-    shown = the word is an argument of a command that prints file content."""
+    shown = the word is an argument of a command that prints or writes the file, or a redirect target."""
     try:
         tokens = shlex.split(command, comments=True, posix=True)
     except ValueError:
         tokens = command.split()
     out: list[tuple[Path, bool]] = []
-    here, cmd, git_c, i = cwd, None, None, 0
+    here, cmd, git_c, git_sub, redirect, i = cwd, None, None, None, False, 0
     while i < len(tokens):
         t = tokens[i]
         if t in ("&&", "||", ";", "|", "&"):
-            cmd, git_c = None, None
+            cmd, git_c, git_sub = None, None, None
             i += 1
             continue
+        if t.startswith((">", "1>", "2>")) and cmd is not None:  # `> f`, `>> f`, `>f`
+            rest = t.lstrip("12").lstrip(">")
+            if not rest:
+                redirect = True
+                i += 1
+                continue
+            t, redirect = rest, True
         ends = t.endswith(";")  # `cd dir; …`: the separator sticks to the word
         t = t.rstrip(";")
         i += 1
@@ -352,11 +346,14 @@ def shell_paths(command: str, cwd: Path) -> list[tuple[Path, bool]]:
                 i += 1
                 cmd = None
             if ends:
-                cmd, git_c = None, None
+                cmd, git_c, git_sub = None, None, None
             continue
         if cmd == "git" and t == "-C" and i < len(tokens):
             git_c = tokens[i]
             i += 1
+            continue
+        if cmd == "git" and git_sub is None and not t.startswith("-"):
+            git_sub = t
             continue
         word = t.split(":", 1)[1] if ":" in t and not t.startswith(("http", "/")) else t  # git show REV:path
         if PATHLIKE.match(word) and not word.startswith("-"):
@@ -364,9 +361,11 @@ def shell_paths(command: str, cwd: Path) -> list[tuple[Path, bool]]:
             base = Path(git_c) if git_c else here
             if not base.is_absolute():
                 base = here / base
-            out.append((p if p.is_absolute() else base / p, cmd in SHOW_COMMANDS or (cmd == "git" and word != t)))
+            shown = redirect or cmd in SHOW_COMMANDS or (cmd == "git" and (word != t or git_sub in GIT_SHOW))
+            out.append((p if p.is_absolute() else base / p, shown))
+        redirect = False
         if ends:
-            cmd, git_c = None, None
+            cmd, git_c, git_sub = None, None, None
     return out
 
 
@@ -375,8 +374,6 @@ def tool_paths(tool: str, ti: dict, cwd: Path) -> list[tuple[Path, bool]]:
     for key in ("file_path", "notebook_path", "path"):
         if isinstance(ti.get(key), str):
             out.append((Path(ti[key]), tool == "Read"))
-    if tool == "Glob" and isinstance(ti.get("pattern"), str):
-        out.append((Path(ti.get("path") or ".") / (static_prefix(ti["pattern"]) or "."), False))
     if tool == "Bash" and isinstance(ti.get("command"), str):
         out += shell_paths(ti["command"], cwd)
     return [(p if p.is_absolute() else cwd / p, shown) for p, shown in out]
@@ -386,7 +383,8 @@ def area_pointers(event: dict, st: State) -> list[str]:
     cwd = Path(event.get("cwd") or os.getcwd())
     seen = st.rules()
     notes, new = [], []
-    for p, shown in tool_paths(event.get("tool_name", ""), event.get("tool_input") or {}, cwd)[:40]:
+    tool = event.get("tool_name", "")
+    for p, shown in tool_paths(tool, event.get("tool_input") or {}, cwd)[:40]:
         try:
             p = p.resolve()
         except OSError:
@@ -400,12 +398,14 @@ def area_pointers(event: dict, st: State) -> list[str]:
                 seen.add(str(p))
                 new.append(str(p))  # the session printed the rule itself
             continue
-        for f, lines in covering(root, rel, p.is_dir()):
+        if p.is_dir() or not (shown or tool in EDIT_TOOLS):
+            continue  # found or named, not read or changed
+        for f, lines in covering(root, rel):
             if str(f) not in seen:
                 seen.add(str(f))
                 new.append(str(f))
-                notes.append(f"Area rule .claude/rules/{f.name} ({lines} lines) covers {rel}: read it in full before "
-                             "changing this area; its pitfalls are not in AGENTS.md.")
+                notes.append(f"Area rule .claude/rules/{f.name} ({lines} lines) covers {rel}: read it before changing "
+                             "files there.")
     st.add_rules(new)
     return notes
 

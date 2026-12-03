@@ -34,11 +34,15 @@ class RaidTilesTest {
 
     /** The raid's volume table (clouds, then the plume rows) at eye-relative positions; returns rows written. */
     static int raid(float[] table, int strikes, long seed) {
+        return raid(table, strikes, seed, new Vec3(0, 100, 0));
+    }
+
+    /** The raid's volume table seen from {@code eye} (the strikes lie at x −150..150, z 60..360 on the ground at y 0). */
+    static int raid(float[] table, int strikes, long seed, Vec3 eye) {
         Random r = new Random(seed);
         WeaponType[] weapons = {WeaponType.DRONE, WeaponType.ROCKET, WeaponType.MISSILE};
         double u = 3, stab = Stability.D;
         CloudModel.Air air = new CloudModel.Air(Stability.STANDARD_N, u, 0, 0.15, (int) stab, 0.5);
-        Vec3 eye = new Vec3(0, 100, 0);
         int rows = MushroomField.HERO_ROWS * MushroomField.WIDTH / HeroShape.TEXELS, clouds = 0, plumes = 0;
         float[] plumeRows = new float[rows * HeroShape.TEXELS * 4];
         for (int i = 0; i < strikes; i++) {

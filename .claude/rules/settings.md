@@ -1,0 +1,26 @@
+---
+paths:
+  - "mod/src/main/java/ua/zentix/incoming/IncomingConfig.java"
+  - "mod/src/main/java/ua/zentix/incoming/*ConfigMigration.java"
+  - "mod/src/main/java/ua/zentix/incoming/client/screen/IncomingConfigScreen.java"
+  - "mod/src/main/java/ua/zentix/incoming/strike/FlightScale.java"
+  - "mod/src/main/java/ua/zentix/incoming/command/RuleCommand.java"
+  - "docs/guide/settings.md"
+  - "docs/guide/ru/settings.md"
+---
+
+# Settings and map scale
+
+- **Four kinds of settings** (AGENTS.md "Player sets conditions, world answers"): world rules (phenomena, permissions,
+  salvos, flight time, real-product choices such as nuclear yield 1–15 kt and burst height); map time/distance scale;
+  performance (one work budget per tick, quality); convenience. Laws compute crater size, destruction, kill
+  probability, penetration, audibility, smoke amount and lifetime. Signs of an excess setting: named after a
+  consequence ("blast power ×", "kill probability", "radar range") or a multiplier without physical meaning.
+- **Map scale** `scale_preset`: `GAME` default (flight 0, wave 0.35), `REAL` real life, `CUSTOM` uses `flight_speed`,
+  `nuclear.wave_speed` and `nuclear.effects_scale` as set. Block = meter, so everything at the target (charge,
+  fragments, crater, penetration, damage) stays real under every setting.
+- **Approach speed is a game property, not the product's:** two spec numbers per weapon (game `WeaponSpec.Airframe`,
+  real sourced `Article.Envelope`) and one world `scale.flight_speed` (`strike/FlightScale`). Real-speed fast weapons
+  would cross the render range (a few hundred blocks) in fractions of a second. Never derive game speed from render
+  distance: each player's differs, server flight is shared.
+- No time setting (AGENTS.md "Time").
