@@ -15,7 +15,7 @@ paths:
   or clump positions. Settling is common to an annulus at a given age: compute it once, not once per ring/sector.
   `CloudBuildTest` checks terrain-free lifetime probes, independent wind histories and out-of-order age queries;
   frozen eager-model samples cover sheltered shear, apex/table boundaries and street emission across a rewind.
-- Blast sources provide `Source.bounds` before `emit`: absolute age, growth and wind, without puffs or terrain reads.
+- Blast sources provide `Source.bounds` before `emit`: absolute age, growth and wind, without clumps or terrain reads.
   Include young ejecta, condensation and water. `SmokeVisibility` uses the actual layer matrix (bob and zoom), side
   planes (distant effects fold in front of the far plane), and haze at the nearest/highest bound edge.
 - `SmokePreparation` selects at most 128 nearby/large sources with 20% retention hysteresis and refreshes at most
@@ -26,10 +26,8 @@ paths:
   complete snapshot even when the refresh round is longer at low FPS. Between refreshes a snapshot is replayed moved
   on at each entry's rate from the sample before (matched by identity, `Sink.slot`: every group whose count changes takes
   its own numbers, or the matter after it moves at another entry's rate, `WaterReplayTest`), no farther ahead than that interval:
-  held still, a cloud of a 100-strike round stood for ~6 frames and stepped every 0.1 s (`SmokeJitterTest`).
-  Preserve original source order during replay: puff merging is order-sensitive. Nuclear sources (breach streaks, front dust,
-  the flash's smoke) keep their puffs with the volume on (`Source.matterRows` false): hundreds of clumps over kilometres in
-  ten capsules smeared into 300–660 m blobs over clear air (`Review852RoutingTest`).
+  held still, a cloud of a 100-strike round stood for ~6 frames and stepped every 0.1 s (`SmokePreparationTest.matterMovesEveryFrameBetweenRefreshes`).
+  Preserve original source order during replay: the matter rows bin clumps in emission order.
 - Selection uses distance to the bound centre: broad empty margins must not dominate nearby clouds.
   `GroundDust.support` builds interval bounds from displayed-ring mass moments, monotone lofted fractions and
   entrainment survival; common ring settling cancels. Positive/negative wind sums cover terrain delays.
@@ -41,25 +39,43 @@ paths:
 - `FarTerrain.dust` shares one weakly world-owned cell cache across strikes, before every `TerrainTiles` backend
   (LSS, Voxy, DH): loaded columns for one tick, distant columns for one second, including absent heights. Switching
   to loaded chunks or rewinding invalidates cells immediately. Cache values must not retain the weak world key.
-- Frame planning runs off the client thread (`SmokePuffs.flush` with a `Planner`; the game's is one daemon thread
-  "Incoming Smoke", started by its first plan, drained and stopped by `SmokePuffs.reset` on world exit and replay seek;
-  `-Dincoming.smoke.inline=true` plans on the client thread). The client thread fills one `Draw` (snapshot replay, trail
-  places and ribbons), seals it (last source merge, outputs to a `Recording`) and hands it over; the other `Draw` plans
-  the previous frame (plan, conceal, merges, fit, clusters). Each frame draws the last completed plan: recorded quads
-  and ribbons re-anchored at the current eye, so billboards face the current camera; the veil is merged and laid on the
-  client thread (`VEIL`). The plan lags one frame; an unfinished plan after `WAIT_NANOS` keeps the previous one drawn.
+- Every source goes to its matter rows (`SmokeRibbons.collect` → `MatterRows.sink`): its clumps for the volume's rows, its
+  strips into the frame's ribbons. With the volume off (its programs failed, the GPU watch turned it off, the first
+  seconds before it is ready) the rows are not drawn and strike smoke is absent; ribbons still draw.
+- Ribbon planning runs off the client thread (`SmokeRibbons.flush` with a `Planner`; the game's is one daemon thread
+  "Incoming Smoke", started by its first plan, drained and stopped by `SmokeRibbons.reset` on world exit and replay seek;
+  `-Dincoming.smoke.inline=true` plans on the client thread). The client thread fills one `Draw` (the frame's ribbon
+  pieces and veil Gaussians), seals it (outputs to a `Recording`) and hands it over; the other `Draw` plans the previous
+  frame (fill, `fit`). Each frame draws the last completed plan: recorded ribbons re-anchored at the current eye, so they
+  face the current camera; the veil is merged and laid on the client thread (`VEIL`). The plan lags one frame; an unfinished plan after `WAIT_NANOS` keeps the previous one drawn.
   A plan is drawn only across a small change of projection and eye (`Recording.fits`: 3% pixel angle and half-diagonal,
   1 m): after a zoom or a jump the frame is planned at once on the worker and drawn in the same frame (a 4× zoom drew
-  121 screens from the old plan). At any other view than its own, the recorded quads and ribbons are measured on the
-  current screen by the plan's fill law (`Recording.trim`): a turn brings quads planned beside the old frame into view
-  (30°: 20.2 screens of a 13.3-screen plan). Over the budget, the most visible are kept in `fit`'s order while they fit;
-  over by more than the fade share (1 − `FIT_FADE`), the frame is planned at once. Never draw a recording without it. The alternating `Draw`s continue one history: merge level, cluster share and the
-  occlusion grid tier (`adoptOcclusion`). The camera vectors of a frame are copied into the filling `Draw`'s storage
-  (`cameraBasis`), never into one being planned, and without per-frame allocation.
-  The planning `Draw` must read only its own arrays and immutable or frozen inputs: `FarView` holds copies of the camera
-  vectors, and a source's `visible` state that ticks change is saved at `begin` (`Source.visibility`). No Level, chunk
-  or BlockState access in planning; emits (terrain) stay on the client thread. `SmokePipelineTest`: the planned frame
-  k + 1 draws exactly the inline frame k on the 100-strike raid, also on a real thread, and world exit mid-plan drains it.
+  121 screens from the old plan). At any other view than its own, the recorded ribbons are measured on the current
+  screen by the plan's fill law (`Recording.trim`): a turn brings pieces planned beside the old frame into view (30°:
+  20.2 screens of a 13.3-screen plan). Over the budget, the most visible are kept in `fit`'s order while they fit;
+  over by more than the fade share (1 − `FIT_FADE`), the frame is planned at once. Never draw a recording without it.
+  The camera vectors of a frame are copied into the filling `Draw`'s storage (`cameraBasis`), never into one being
+  planned, and without per-frame allocation. The planning `Draw` reads only its own arrays and immutable or frozen inputs
+  (`FarView` holds copies of the camera vectors); a strip's terrain visibility is taken on the client thread when it is
+  laid. No Level, chunk or BlockState access in planning; emits (terrain) stay on the client thread. `SmokePipelineTest`:
+  the planned frame k + 1 draws exactly the inline frame k on the 100-strike raid, also on a real thread, and world exit
+  mid-plan drains it.
+
+- Scattered sources (`Source.scattered`: nuclear `BlastDust` breach streaks, the flash's smoke `Puffs.spread`, collar and
+  canister `Wisps`) are many small clumps far apart: each part (from one `Sink.part` to the next; the snapshot keeps it
+  as kind 3 without an identity) is one capsule moment-matched to its clumps, five a row in Z-order of 16 m cells
+  (`MatterRows.morton`), within `SCATTERED_ROWS` (half) of the rows, past it the parts nearest the eye. Ten capsules in
+  emission order smeared 256 streaks over a city into 304–660 m blobs (`ScatteredMatterTest`). A part's grouping and its
+  clumps' identities are separate calls: `slot` numbers matter for the replay's rates. Near the eye in conventional play
+  each row of five is a volume that competes for the near slots (`HeroTiles`): a Shahed-136's torn-turf ring as a capsule
+  per four patches (~15 rows) pushed its own cloud into the screen grid (a soft ball, sandbox frames), so `FrontDust` and
+  `NearLitter`'s site dust are ordinary sources (ten capsules in emission order; front dust emits by angle, `FrontDust.order`,
+  so they are ten sectors of its ring).
+- `Wisps` (fx/smoke): small short billows a thing throws (site dust beside the eye `NearLitter.dust`, vapour collars, the SAM
+  canister puff), moving as the effects particles do (per tick: push added, moved, velocity × drag; closed form
+  `Wisps.moved`), half-size two σ, opacity the Gaussian's centre depth (`WispsTest`); one shared source per use
+  (`Wisps.shared`, made anew after a world change), scattered (a capsule per burst) except the site dust. Solids stay particles (nuclear litter scraps
+  `Fx.flake`, crest drops `Fx.drop`); there is no smoke particle.
 
 - A strike the client did not see (`ClientStrikeClouds`: late join, dimension change, replay seek) is built by the same
   paths with `FarBlasts.Resent`: born its motion age ago, silent, in the world air of its moment (wind, stability,
@@ -152,7 +168,7 @@ paths:
   extinction shares (a clump on a share's boundary split there; a full source always its ten bins: whole clumps or a bin
   count following the clumps regrouped a water strike's mist ring with its landing jets, a ray's transmittance 0.61 in one
   frame at the street camera, `WaterMatterSwitchTest`) and moment-matched to capsules (Gaussian of σ around a segment), five
-  a row, two rows a source while rows last, then one capsule each, shared; the puffs draw nothing (`MatterRowsTest`). A capsule reaches where its
+  a row, two rows a source while rows last, then one capsule each, shared (`MatterRowsTest`). A capsule reaches where its
   τ across falls to 0.01 (1.5–3σ, `MatterRows.reach`); matter rows take 3 to half-share steps. Each capsule is eroded against
   its own peak and divided by the erosion's mean keep (body 0.568, ends 0.407: its matter whole, `FirePlumeRowTest`);
   against the row's largest peak a bent row's far capsules drew 6–27 % of their matter. Few steps (matter rows, every crossing
@@ -170,10 +186,10 @@ paths:
   per pixel (4 × the rung's ray steps) among the boxes the ray crosses, never the tile's list (a list change stepped whole
   tiles). The crushed skirt
   is drawn at `HeroShape.SKIRT_FINE` of its extinction on every path: the volume (`HeroShape.write`) and the clumps of
-  `FarBlasts.Event.emit` for the matter rows and puffs (calibration to footage, foot τ 0.35–0.55 over a meadow; applied in the
-  volume alone, the rows and puffs drew it 20 times denser, `Review852SkirtPathsTest`); the model keeps the whole mass for its
+  `FarBlasts.Event.emit` for the matter rows (calibration to footage, foot τ 0.35–0.55 over a meadow; applied in the
+  volume alone, the rows drew it 20 times denser, `Review852SkirtPathsTest`); the model keeps the whole mass for its
   laws and life; the wave-lifted ground
-  dust at its law (GroundDust settles it by size bins: at the skirt's share it drew 5 % of the law and differed from its puffs).
+  dust at its law (GroundDust settles it by size bins: at the skirt's share it drew 5 % of the law).
   The composite lays the rays' matter in front of a see-through surface (pane, water) when the frame has heroes
   (`PallHeroes` in `fx_pall_composite` `mediumTo`): heroes are marched from the eye, not from the near volume's end, so
   the near-volume split laid a street's smoke behind every pane, tinted, in near-volume cells. The rays hold the
@@ -201,9 +217,8 @@ paths:
   section (`HERO_KEEP_SECTION`), noise of a size fixed per source drifting by a phase the CPU advances with the wind's travel
   (a size or wind change never jumps the pattern). `HeroTiles` bins a plume by its five path segments (`PlumeShape.SEGMENTS`).
   Rows go largest on screen first (reach over distance, a tenth behind the eye: insertion order dropped the newest fires); knots
-  are rebuilt every `KNOTS_EVERY` 0.25 s, at most `KNOT_BUILDS` 8 plumes a frame. With the volume off a plume is a source
-  that lays its knots as strip pieces drawn as ribbons (`FireSmoke.tubes`), as clouds fall back to their puffs (without it fire
-  smoke would be drawn nowhere, `Review856FireSmokeVolumeOffTest`); with the volume on it emits nothing.
+  are rebuilt every `KNOTS_EVERY` 0.25 s, at most `KNOT_BUILDS` 8 plumes a frame. A plume is no smoke source of the preparation
+  (`FireSmoke.PLUMES` holds it; its row is the plume): it takes no refresh turns; with the volume off it is not drawn.
   `plumeKnot` maps knots to texels as code (AMD scratch, below).
   Cost (`fx_pall_hero`, `PallPass.heroMarch`): a frame whose pall holds only these volumes (`Frame.heroesOnly`, all non-nuclear
   play) takes the volumes' own ray program, the same `hero.glsl` without the nuclear parts: inside the general ray (AMD 256

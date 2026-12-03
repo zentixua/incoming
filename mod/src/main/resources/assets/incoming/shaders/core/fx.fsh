@@ -1,7 +1,6 @@
 #version 330
 
 #moj_import <incoming:pall.glsl>
-#moj_import <incoming:fx_balls.glsl>
 #moj_import <incoming:bloom.glsl>
 #moj_import <incoming:see.glsl>
 
@@ -56,27 +55,11 @@ in float fog;
 in float nearest;
 in float opacity;
 in float pallFront;
-in float sixKey;
-in vec3 sixBall;
-in vec3 sixKeyDir;
-in vec3 sixUpDir;
-// share of the direct light that reaches the puff (fx.vsh)
-in float sixSun;
-in float sixBlur;
-in vec3 sixBallDir;
-in vec3 worldPos;
 // glow (FxBloom): how many times brighter than shown the light is; 0 — does not glow
 in float emitGain;
 // 1 — a spot of small glow (FxBloom.spots): halo far/glow by the formula at any size, colour — linear light
 in float emitSpot;
 
-// baked puff (FxAtlas.puff6): x — step of the maps across the sheet (v), y — start of the frames (v), z and w — frame size (u, v)
-uniform vec4 FxSix;
-// x — largest displacement of the motion vectors, share of a frame; y and z — the puff's average light from the front and the average over the six
-// sides in linear (puff6.json); the maps are brought to the six-side average
-uniform vec3 FxSixLight;
-// tint of sky light at puffs (FarView.sky against its brightness, linear): the puff's vertex colour carries only the brightness
-uniform vec3 FxSkyTint;
 // direction to the sun by day or the moon by night, w — share of direct light in the sky light (FxLayer.sun; the ribbon's shade)
 uniform vec4 FxSun;
 
@@ -91,98 +74,19 @@ layout(location = 1) out vec4 fragCover;
 // the world — by distance to the world, it has no hardware depth); y — how many times larger the glow pass pixel is than the frame pixel
 uniform vec2 FxGlowPass;
 
-// Six-way lighting: a contains right/top/back maps, b left/bottom/front (linear puff light from a sun on that side,
-// tools/bake_fx). Light direction l points toward the source in map axes; weights are squared cosines and sum to 1
-// for every direction. Unsquared cosines would make a sun at 45° sqrt(2) times brighter than one directly to the side.
-// The map basis used to obtain l already includes horizontal mirroring.
-float sixLight(vec3 a, vec3 b, vec3 l) {
-    vec3 q = l * l;
-    float side = l.x > 0.0 ? a.r : b.r;
-    float vertical = l.y > 0.0 ? a.g : b.g;
-    float depth = l.z < 0.0 ? a.b : b.b;
-    return side * q.x + vertical * q.y + depth * q.z;
-}
-
-// Diffuse light of the puff's six maps (sum — of all six, tilt — the top-minus-bottom difference along world up in map
-// axes): an isotropic sky over the upper hemisphere and the ground's reflection under it (Liu & Jordan 1963: a face
-// tilted by θ sees (1 + cos θ)/2 of the sky and (1 − cos θ)/2 of the ground). On a map axis e with cos c to the
-// vertical the squared-cosine weight is (1 + c)/6 from the sky and (1 − c)/6·albedo from the ground (exact at c = 0, ±1),
-// normalised to the six-side mean for uniform light. Ground reflectance — PALL_LAND (pall.glsl), the land albedo of the
-// nuclear pall's light from below. The plain six-side mean lights the underside of black smoke as
-// brightly as the sky lights its top
-float skyDome(float sum, float tilt) {
-    return (sum + (1.0 - PALL_LAND) / (1.0 + PALL_LAND) * tilt) / 6.0;
-}
-
 // Downscaled copies of the sheet (FxAtlas.MIPS)
 const float FRAME_LEVELS = 4.0;
 
-// presentation: settled smoke (sixBlur 1, SmokePuffs.settled) reads its frame this many copies coarser, and never a
-// finer copy than this one, however close: the baked billow's folds and crisp rim belong to the young buoyant cap,
-// while minutes-old drifting smoke is smooth and soft-edged (est.: copy 3 leaves a 128-pixel frame 16 texels across,
-// its outline without its folds; a floor is needed because a near puff is magnified, so a relative step alone still
-// reads the full-size frame)
-const float SIX_BLUR = 3.0;
-
-// Inset of the sample from the edge of the puff and fire frames (sixFrames, fireFrames), in sheet texels: half a texel of the coarsest copy the sample reads (level —
+// Inset of the sample from the edge of the fire frames (fireFrames), in sheet texels: half a texel of the coarsest copy the sample reads (level —
 // up from log2 of the sample step span, sheet texels per pixel; that is how OpenGL chooses; ceil — through floor: that is how it is computed
 // and in PuffAtlasEdgeGlslTest). With an inset of half a sheet texel, the sample reaches the neighbouring frame already on the first copy, and on
-// copies 3–4 its edge shows: distant puffs and a flat puff seen edge-on came out as thin lines across the frame (dust
-// of torn-up sod, WV)
+// copies 3–4 its edge shows: a distant frame came out with thin lines of its neighbour across it
 float frameInset(float span) {
     float level = clamp(-floor(-0.5 * log2(max(span * span, 1.0))), 0.0, FRAME_LEVELS);
     return 0.5 * pow(2.0, level);
 }
 
-// The puff's frame k and the next, shifted along the motion vectors by the mix share m (frame k — back by m, k + 1 — forward by
-// 1 − m): the puff flows instead of showing doubled. Maps a and b — in linear light, alpha — in a.w
-// Places of the puff's frame k and the next on the sheet, shifted along the motion vectors by the mix share m (shared by sixFrames and
-// sixAlpha)
-void sixPlaces(vec2 uv, vec2 dx, vec2 dy, float m, out vec2 uv0, out vec2 uv1, out float lod) {
-    vec2 tile = FxSix.zw;
-    vec2 cell = floor(vec2(uv.x / tile.x, (uv.y - FxSix.y) / tile.y));
-    vec2 origin = vec2(cell.x * tile.x, FxSix.y + cell.y * tile.y);
-    vec2 next = origin + vec2(tile.x, 0.0);
-    if (cell.x > 6.5) next = vec2(0.0, origin.y + tile.y);
-    vec2 local = uv - origin;
-    // Isotropic atlas: reuse the original perspective footprint for all six-way samples.
-    vec2 size = vec2(textureSize(Sampler0, 0)), gx = dx * size, gy = dy * size;
-    // The lower bound only avoids log2(0); retain negative LOD for sampler magnification.
-    // settled smoke reads coarser copies (SIX_BLUR); the inset follows the copy actually read
-    float blur = SIX_BLUR * clamp(sixBlur, 0.0, 1.0);
-    lod = 0.5 * log2(max(max(dot(gx, gx), dot(gy, gy)), 1e-20)) + blur;
-    if (blur > 0.0) lod = max(lod, blur);
-    vec4 v = textureLod(Sampler0, uv + vec2(0.0, 2.0 * FxSix.x), lod);
-    vec2 flow = (v.rg / max(v.a, 1e-3) - 0.5) * 2.0 * FxSixLight.x * tile;
-    vec2 edge = frameInset(exp2(lod)) / size;
-    uv0 = clamp(origin + local - flow * m, origin + edge, origin + tile - edge);
-    uv1 = clamp(next + local + flow * (1.0 - m), next + edge, next + tile - edge);
-}
-
-void sixFrames(vec2 uv, vec2 dx, vec2 dy, float m, out vec4 a, out vec3 b) {
-    vec2 uv0, uv1;
-    float lod;
-    sixPlaces(uv, dx, dy, m, uv0, uv1, lod);
-    vec4 a0 = textureLod(Sampler0, uv0, lod), a1 = textureLod(Sampler0, uv1, lod);
-    // transparent edge of the frame (half of the puff's square) — without the second map and light: the layer's cost is the fill of large puffs
-    if (mix(a0.a, a1.a, m) < 0.002) discard;
-    vec4 b0 = textureLod(Sampler0, uv0 + vec2(0.0, FxSix.x), lod), b1 = textureLod(Sampler0, uv1 + vec2(0.0, FxSix.x), lod);
-    // on the sheet — premultiplied alpha and an exponent of 1/2.2
-    vec3 la0 = pow(a0.rgb / max(a0.a, 1e-3), vec3(2.2)), la1 = pow(a1.rgb / max(a1.a, 1e-3), vec3(2.2));
-    vec3 lb0 = pow(b0.rgb / max(b0.a, 1e-3), vec3(2.2)), lb1 = pow(b1.rgb / max(b1.a, 1e-3), vec3(2.2));
-    a = vec4(mix(la0, la1, m), mix(a0.a, a1.a, m));
-    b = mix(lb0, lb1, m);
-}
-
-// Opacity of a puff frame with the mix — the same places as sixFrames, without light maps: the glow pass only dims smoke
-float sixAlpha(vec2 uv, vec2 dx, vec2 dy, float m) {
-    vec2 uv0, uv1;
-    float lod;
-    sixPlaces(uv, dx, dy, m, uv0, uv1, lod);
-    return mix(textureLod(Sampler0, uv0, lod).a, textureLod(Sampler0, uv1, lod).a, m);
-}
-
-// Fire frames — as for the baked puff (sixFrames): frame k and the next, shifted along the motion vectors of frame k by
+// Fire frames: frame k and the next, shifted along the motion vectors of frame k by
 // the mix share m (k — back by m, k + 1 — forward by 1 − m), mixed in one fragment with premultiplied alpha (mixing frames
 // with motion vectors is a common flipbook technique: Unity VFX Graph, Unreal Niagara). Fire flows between frames instead of
 // showing doubled; two squares with weights would give 0.75 opacity halfway instead of 1, and a pulse of brightness
@@ -230,7 +134,7 @@ float particleCut(float a, float lod, float soft) {
 }
 
 // Particle up close — as from the Minecraft atlas (NEAREST_MIPMAP_LINEAR): the nearest pixel of the picture and its copy half
-// the size, mixed between them; smoothed, it would come out soapy. Copies half that size or smaller (a puff of 32 pixels and less) —
+// the size, mixed between them; smoothed, it would come out soapy. Copies half that size or smaller (a particle of 32 pixels and less) —
 // smooth, like everything distant: the steps only shimmer there. The copy level — as in OpenGL, by derivatives.
 vec4 particle(vec2 uv, vec2 dx, vec2 dy, float soft, out float lod) {
     vec2 size = vec2(textureSize(Sampler0, 0));
@@ -452,11 +356,11 @@ vec3 bloomLight(vec4 c, float cover, float gain) {
     return light * min(1.0, BLOOM_WHITE / max(max(light.r, max(light.g, light.b)), 1e-6)) * a;
 }
 
-// The veil of matter at the eye (SmokePuffs.Veil, FxQuads.VEIL in Normal.y): the share of the vertex's opacity a that lies in
+// The veil of matter at the eye (SmokeRibbons.Veil, FxQuads.VEIL in Normal.y): the share of the vertex's opacity a that lies in
 // front of the world at view-axis distance scene. Its ray's matter in two parts (fx.vsh: depths, each part's numbers × its
 // depth), each even: around the eye over 0…w0 (density: the extinction at the eye), ahead over m ± √3 w cut at the eye.
 // Optical depth to the world: near·clamp(scene/w0) + ahead·clamp((scene − from)/(to − from)). Beer–Lambert: a near block keeps e^(−σd) of its contrast, the sky takes the whole veil.
-// Nearer than the mesh (SmokePuffs.MESH_AT, 0.1 m) or the hand (PALL_HAND) nothing.
+// Nearer than the mesh (SmokeRibbons.MESH_AT, 0.1 m) or the hand (PALL_HAND) nothing.
 in float veilNearDepth;
 in float veilAheadDepth;
 in float veilNearWidth;
@@ -484,8 +388,6 @@ void main() {
     }
     float lod = 0.0, soft = 0.0;
     vec4 tex;
-    bool six = nearest < -0.1 && nearest > -0.4;
-    vec3 sixLit = vec3(1.0);
     if (emitSpot > 0.5) {
         // the spot — always by formula: sampling at pixel middles carries the same energy at any shift (FxBloomTest)
         vec2 local = ((texCoord0 - FxGlow.xy) / (FxGlow.zw - FxGlow.xy) * 2.0 - 1.0) * (64.0 / 63.0);
@@ -493,42 +395,6 @@ void main() {
     } else if (nearest > 0.75) {
         soft = nearest < 0.95 ? 1.0 : 0.0;
         tex = particle(texCoord0, dx, dy, soft, lod);
-    } else if (six && FxGlowPass.x > 0.5) {
-        tex = vec4(sixAlpha(texCoord0, dx, dy, opacity));
-    } else if (six) {
-        vec4 a;
-        vec3 b;
-        sixFrames(texCoord0, dx, dy, opacity, a, b);
-        // sky light: direct (sun, moon) — by sides, diffuse — sky above and ground reflection below (skyDome); both — against the average over six
-        // sides per puff (the vertex colour — a thick layer of matter in diffuse sky light, R∞): towards the sun the translucent
-        // edge is brighter, on the sun's side the dense puff is darker (forward scattering). Fireballs — by sides, in fractions of light
-        // at the eye, and not brighter than the fire on screen (FxLights). The sum — in linear, to the screen — exponent 1/2.2
-        // map shadow — for baked matter; for this one — in the exponent of its light attenuation against the baked (SmokePuffs.shade,
-        // byte −13…−50 in Normal.y: FxQuads.sixWay)
-        // exponent not below 0.001 and the base not zero: pow(0, 0) is undefined in GLSL (NaN — a black pixel in blending)
-        float shade = max((-nearest * 127.0 - 13.0) / 37.0 * 1.5, 0.001);
-        float key = pow(max(sixLight(a.rgb, b, sixKeyDir) / FxSixLight.z, 1e-6), shade);
-        vec3 tilt = vec3(a.r - b.r, a.g - b.g, b.b - a.b);
-        float diffuse = pow(max(skyDome(a.r + a.g + a.b + b.r + b.g + b.b, dot(sixUpDir, tilt)) / FxSixLight.z, 1e-6), shade);
-        // the direct light only that reaches the puff through the rest of its cloud (SmokePuffs.sunThrough) — the diffuse sky
-        // and fireball light stay whole
-        // presentation: the soot sun gain (SmokePuffs.sootSun, sixSun above 1, by the puff's soot share) lifts the sunlit tops
-        // of a dense black cloud seen from the sun's side, so only by the texel's opacity and by the share of the sun on the
-        // camera's side of the puff (map z toward the eye): the baked maps' transmitted light is an albedo-0.55 medium's, and
-        // with the gain a back-lit soot cap drew a white silver lining against the sky (shape-report rounds 5-6: 1303 rim
-        // pixels at a 45 degree sun ahead of the camera, 9 without the gain); soot (albedo 0.31) shows almost none
-        float sunHere = min(sixSun, 1.0) + max(sixSun - 1.0, 0.0) * a.a * clamp(0.5 + 0.5 * sixKeyDir.z, 0.0, 1.0);
-        float sky = sixKey * sunHere * key + (1.0 - sixKey) * diffuse;
-        vec3 fire = sixBall * pow(max(sixLight(a.rgb, b, sixBallDir) / FxSixLight.z, 1e-6), shade);
-        // a puff lying on the horizontal (shadow exponent 0 — the top of the layer lit from above): the balls' light — in this pixel
-        if (-nearest * 127.0 - 13.0 < 0.5) {
-            vec3 bd;
-            fire = ballsToward(worldPos, bd);
-        }
-        // sky tint (at night — the lilac light of the moon) — only for sky light: the vertex colour carries its brightness, and the puff's fire
-        // has its own (the tint on the fire turned the dust around a ball pink at night)
-        sixLit = pow(max(FxSkyTint * sky + fire, vec3(0.0)), vec3(1.0 / 2.2));
-        tex = vec4(vec3(a.a), a.a);
     } else if (abs(nearest - RIBBON_MODE) < 0.004) {
         float alpha = ribbonAlpha(texCoord0, opacity, ribbonLook, ribbonTau, ribbonEdge, vec2(fwidth(texCoord0.y), fwidth(texCoord0.x) * ribbonEdge));
         // the direct light's part across the tube in the strip's axes, interpolated from its vertices (FarSprites.sunWord)
@@ -558,11 +424,11 @@ void main() {
             }
         }
     }
-    // a particle up close fainter than 0.1 is not drawn, as in the vanilla particle shader: otherwise the faint halos of puffs add up
-    // into a murky haze around the cloud. Far away (a puff smaller than 16 pixels) — without the cut: distant smoke is faint anyway
+    // a particle up close fainter than 0.1 is not drawn, as in the vanilla particle shader: otherwise the faint halos of particles
+    // add up into a murky haze. Far away (smaller than 16 pixels) — without the cut: distant ones are faint anyway
     float cut = nearest > 0.75 ? particleCut(tex.a * opacity, lod, soft) : 1.0;
     if (cut <= 0.0) discard;
-    vec4 color = vec4(vertexColor.rgb * tex.rgb * sixLit, vertexColor.a * tex.a) * cut;
+    vec4 color = vec4(vertexColor.rgb * tex.rgb, vertexColor.a * tex.a) * cut;
     // frame pixel (for the glow pass — larger)
     vec2 frag = gl_FragCoord.xy * FxGlowPass.y;
     vec3 glow = vec3(0.0);
@@ -577,7 +443,7 @@ void main() {
     if (PallAmbient.w > 0.5) {
         // the pall in front of the square: its light is dimmed, and what it covers is already its light up to it (a pall on the frame — up to the world).
         // The square is nearer than the world: in front of it there is no more pall than on the frame up to the world — and its light up to it is the pall's light share
-        // by the share of attenuation on the frame. The average light only fits where there is almost no pall on the frame: otherwise a puff behind a
+        // by the share of attenuation on the frame. The average light only fits where there is almost no pall on the frame: otherwise a square behind a
         // dense pall would come out as a spot of another colour (far away — as light dots on a dark pall)
         vec4 frame = texture(Sampler6, frag / ScreenSize);
         // invalid pall pixel (NaN, infinity) — there is no pall in front of the square: NaN would give a black square
@@ -591,7 +457,7 @@ void main() {
     float seen = 1.0;
     bool veil = abs(nearest - VEIL_MODE) < 0.004;
     if (FxScene > 0.5 && (softness > 0.0 || veil || FxGlowPass.x > 0.5 || FxHalf > 0.5)) {
-        // the puff melts as it enters the ground and walls, and vanishes behind terrain (and behind Distant Horizons LOD)
+        // the square melts as it enters the ground and walls, and vanishes behind terrain (and behind Distant Horizons LOD)
         // invalid distance (NaN, behind the eye) — there is no world behind the pixel, as for the sky
         float scene = pallScene(texture(Sampler1, frag / ScreenSize).r);
         if (veil) seen *= veilBefore(scene, vertexColor.a);
@@ -602,9 +468,8 @@ void main() {
         // glow pass without hardware depth: what lies behind the world neither glows nor dims (for the layer, the frame's depth cuts it)
         if (FxGlowPass.x > 0.5 && scene < viewDistance * 0.999 - 0.05) discard;
     }
-    // right at the camera the square does not cut the screen with the near-plane edge (the same numbers — SmokePuffs.NEAR_FROM, NEAR_FADE: what
-    // melts here gives to the veil)
-    // (the veil's own mesh lies at the eye on purpose: its matter starts there)
+    // right at the camera the square does not cut the screen with the near-plane edge: it melts from 0.3 m over 1.2 m (the veil's
+    // own mesh lies at the eye on purpose: its matter starts there)
     if (!veil) seen *= clamp((viewDistance - 0.3) / 1.2, 0.0, 1.0);
     // Minecraft fog dims a particle rather than painting it its own colour: the world behind it is in fog anyway, and an opaque spot of the fog's
     // colour at the draw edge would cover the bands of plume trails and the distant picture of explosions, which particles replace there
@@ -625,7 +490,7 @@ void main() {
     }
     // the half-resolution target is float: clamp as the 8-bit frame does before blending (NaN — nothing)
     if (FxHalf > 0.5) fragColor = any(isnan(fragColor)) ? vec4(0.0) : clamp(fragColor, 0.0, 1.0);
-    // 8-bit frame: the smooth veil of matter at the eye (the ray grid, SmokePuffs.Veil) and the faint edges of puffs without mixed-in
+    // 8-bit frame: the smooth veil of matter at the eye (the ray grid, SmokeRibbons.Veil) and the faint edges of halos without mixed-in
     // noise come in steps — noise at half a step (Jimenez 2014, as for the halo), in the share of what the square lays down
     if (FxGlowPass.x < 0.5 && FxHalf < 0.5) {
         float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));

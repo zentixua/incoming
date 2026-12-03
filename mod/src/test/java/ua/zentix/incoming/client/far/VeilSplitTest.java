@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Review #716 probe (Codex): the veil's matter split moves continuously and keeps its slopes. */
 final class VeilSplitTest {
-    private static final int CENTER = SmokePuffs.Veil.index(SmokePuffs.Veil.N / 2, SmokePuffs.Veil.N / 2);
+    private static final int CENTER = SmokeRibbons.Veil.index(SmokeRibbons.Veil.N / 2, SmokeRibbons.Veil.N / 2);
 
     @Test
     void partiallyJoinedCloudKeepsItsEyeSlope() {
@@ -27,10 +27,10 @@ final class VeilSplitTest {
     void crossingTwoAlmostEqualStartsDoesNotJumpTheVeil() {
         // A local broad haze, then two clumps of different widths on either side of the gaze.
         // Their moment intervals start at the same distance (11.21 m) at yaw zero.
-        double[] data = new double[3 * SmokePuffs.VEIL_FIELDS];
-        System.arraycopy(gaussian(0, 0, 5, 0.4), 0, data, 0, SmokePuffs.VEIL_FIELDS);
-        System.arraycopy(gaussian(1, 14.674014537168407, 2, 6), 0, data, SmokePuffs.VEIL_FIELDS, SmokePuffs.VEIL_FIELDS);
-        System.arraycopy(gaussian(-1, 16.406063144264124, 3, 1), 0, data, 2 * SmokePuffs.VEIL_FIELDS, SmokePuffs.VEIL_FIELDS);
+        double[] data = new double[3 * SmokeRibbons.VEIL_FIELDS];
+        System.arraycopy(gaussian(0, 0, 5, 0.4), 0, data, 0, SmokeRibbons.VEIL_FIELDS);
+        System.arraycopy(gaussian(1, 14.674014537168407, 2, 6), 0, data, SmokeRibbons.VEIL_FIELDS, SmokeRibbons.VEIL_FIELDS);
+        System.arraycopy(gaussian(-1, 16.406063144264124, 3, 1), 0, data, 2 * SmokeRibbons.VEIL_FIELDS, SmokeRibbons.VEIL_FIELDS);
         Sample a = atWall(data, -0.001, 8);
         Sample b = atWall(data, 0.001, 8);
         System.out.printf(Locale.ROOT,
@@ -48,13 +48,13 @@ final class VeilSplitTest {
 
     private static Sample atWall(double[] data, double yaw, double wall) {
         Vector3f forward = new Vector3f((float) Math.sin(yaw), 0, (float) Math.cos(yaw));
-        FarView view = SmokeFillTest.view(new Vec3(0, 100, 0), forward);
-        SmokePuffs.Veil veil = new SmokePuffs.Veil();
-        veil.fill(view, data, data.length / SmokePuffs.VEIL_FIELDS);
+        FarView view = LayerScreen.view(new Vec3(0, 100, 0), forward);
+        SmokeRibbons.Veil veil = new SmokeRibbons.Veil();
+        veil.fill(view, data, data.length / SmokeRibbons.VEIL_FIELDS);
 
         double tau = 0, eyeSigma = 0;
         int steps = (int) (wall * 1000);
-        for (int off = 0; off < data.length; off += SmokePuffs.VEIL_FIELDS) {
+        for (int off = 0; off < data.length; off += SmokeRibbons.VEIL_FIELDS) {
             double gx = data[off], gz = data[off + 2], w = data[off + 3], ext = data[off + 5];
             double density = ext / (Math.pow(2 * Math.PI, 1.5) * w * w * w);
             eyeSigma += density * Math.exp(-0.5 * (gx * gx + gz * gz) / (w * w));
@@ -64,10 +64,10 @@ final class VeilSplitTest {
                 tau += density * Math.exp(-0.5 * (dx * dx + dz * dz) / (w * w)) * wall / steps;
             }
         }
-        double alpha = SmokePuffs.Veil.byteAlpha(veil.alpha(CENTER));
-        double share = SmokePuffs.Veil.byteShare(veil.near[CENTER]);
-        double width = SmokePuffs.Veil.sixteenths(veil.nearWidth[CENTER], 1.0 / 16) / 16.0;
-        double slope = SmokePuffs.Veil.shaderTau(alpha) * SmokePuffs.Veil.byteDeeper(veil.deeper[CENTER]) * share / width;
+        double alpha = SmokeRibbons.Veil.byteAlpha(veil.alpha(CENTER));
+        double share = SmokeRibbons.Veil.byteShare(veil.near[CENTER]);
+        double width = SmokeRibbons.Veil.sixteenths(veil.nearWidth[CENTER], 1.0 / 16) / 16.0;
+        double slope = SmokeRibbons.Veil.shaderTau(alpha) * SmokeRibbons.Veil.byteDeeper(veil.deeper[CENTER]) * share / width;
         return new Sample(Math.exp(-tau), 1 - alpha * veil.before(CENTER, wall), eyeSigma, slope, share, width);
     }
 }

@@ -13,8 +13,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.client.far.FarBlasts;
-import ua.zentix.incoming.client.fx.particle.Fx;
-import ua.zentix.incoming.client.fx.particle.FxBudget;
+import ua.zentix.incoming.client.fx.smoke.Wisps;
 import ua.zentix.incoming.nuclear.model.DustModel;
 import ua.zentix.incoming.nuclear.model.LocalLitter;
 import ua.zentix.incoming.nuclear.model.ShockAtBody;
@@ -285,6 +284,9 @@ public final class NearLitter {
         return lift.releaseShare() > 0 && Math.hypot(lift.horizontalMps(), lift.verticalMps()) >= MIN_KICK_MPS;
     }
 
+    /** The site dust's billows (volume matter, {@link Wisps}: the source's ten capsules in emission order). */
+    private static Wisps dustWisps;
+
     /**
      * Site fine dust: a puff shifted away from the blast by phase air over {@link LocalLitter.Lift#airDisplacementM}
      * (quickly, during the phase); then barely settling ({@link #DUST_SETTLE_MPS}), spreading and drifting. Opacity — optical depth of lifted mass
@@ -300,9 +302,10 @@ public final class NearLitter {
         // drag halves velocity per tick: millisecond phase displacement is spread over the first ticks as v·(1 + ½ + ¼ …) = 2v, while
         // terminal speed is g·d/(1 − d) = g — settling at its own speed
         double shift = lift.airDisplacementM() / 2;
-        Fx.smoke().vel(ox * shift, lift.verticalMps() / 40, oz * shift).size(size, size * PUFF_GROWTH).life(PUFF_LIFE + rnd.nextInt(PUFF_LIFE_SPREAD))
-                .color(c, c).alpha(alpha).drag(0.5f).gravity((float) (DUST_SETTLE_MPS / 20)).wind(1).fadeIn(1, delay).fadeFrom(0.5f)
-                .budget(FxBudget.GROUND).spawn(level, new Vec3(x, y - 0.6, z));
+        dustWisps = Wisps.shared(dustWisps, 0x6E4CL, false).burst();
+        Wisps.spec().vel(ox * shift, lift.verticalMps() / 40, oz * shift).size(size, size * PUFF_GROWTH).life(PUFF_LIFE + rnd.nextInt(PUFF_LIFE_SPREAD))
+                .color(c[0], c[1], c[2]).alpha(alpha).drag(0.5).gravity(DUST_SETTLE_MPS / 20).wind(1).fadeIn(1, delay).fadeFrom(0.5)
+                .add(dustWisps, x, y - 0.6, z, ClientAir.now());
         return true;
     }
 }

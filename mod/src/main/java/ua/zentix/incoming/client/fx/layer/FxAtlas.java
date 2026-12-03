@@ -22,27 +22,24 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * All effects layer textures on one 1024×9088 sheet with smaller copies (mip levels): smoke billows,
- * spark, flash, ring, fireball frames (256×256) and their motion vectors (128×128), flame frames (128×128, {@link #flame}) and
- * theirs (64×64), baked billows of smoke, spray,
- * soil ejecta, crushing dust and airbursts ({@link #puff6}, {@link #club}: 16 frames each with three maps),
- * distant disc, halo and billows. One sheet — one texture for the entire sorted layer pass
- * (particles mixed with distant visuals); smaller copies prevent a distant ten-pixel billow from shimmering. Sheet colour
+ * All effects layer textures on one 1024×4736 sheet with smaller copies (mip levels): spark, flash, ring, fireball frames (256×256) and their motion vectors (128×128), flame frames (128×128, {@link #flame}) and
+ * theirs (64×64), distant disc and halo. One sheet — one texture for the entire sorted layer pass
+ * (particles mixed with distant visuals); smaller copies prevent a distant ten-pixel sprite from shimmering. Sheet colour
  * is premultiplied by opacity, matching layer blending.
  * <p>
- * Each image retains its own size (billows 64×64): nearby particles use nearest texels, like the Minecraft atlas
+ * Each image retains its own size: nearby particles use nearest texels, like the Minecraft atlas
  * ({@link FxQuads#nearestTexels}), and a sheet pixel must be an image pixel. Copies average four pixels
  * with premultiplied alpha: edges fade without dark rims. Neither the Minecraft atlas nor its {@code MipmapGenerator}: that clears
- * alpha below 96 out of 255 in mip levels (for foliage), which covers most of a smoke billow — smoke behind a wall
- * a hundred blocks away would vanish entirely. Sheet slots are fixed and multiples of 16 — neighbouring slot mips do not mix;
+ * alpha below 96 out of 255 in mip levels (for foliage), which covers most of a soft sprite (the dust ring, a flame's edge):
+ * one a hundred blocks away would vanish entirely. Sheet slots are fixed and multiples of 16 — neighbouring slot mips do not mix;
  * the sheet resizes differently sized images (resource packs) to the slot.
  */
 public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]> {
     public static final FxAtlas INSTANCE = new FxAtlas();
 
-    /** Atlas cell, pixels: smoke particle sprites are whole cells ({@code fx.fsh}: {@code SOFT_CELL}). */
+    /** Atlas cell, pixels ({@code fx.fsh}: {@code SOFT_CELL}). */
     static final int CELL = 64;
-    private static final int COLS = 16, ROWS = 142;
+    private static final int COLS = 16, ROWS = 74;
     /** Sheet size, pixels. */
     static final int WIDTH = COLS * CELL, HEIGHT = ROWS * CELL;
     /**
@@ -52,7 +49,7 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
      */
     public static final int FIREBALL_FRAMES = 48, FIREBALL_BURN = 32;
     public static final int FIREBALL_SIZE = 4 * CELL;
-    private static final int PUFF_SIZE = 2 * CELL, FIREBALL_ROW = 36, FIREBALL_FLOW_ROW = FIREBALL_ROW + 12 * 4;
+    private static final int FIREBALL_ROW = 4, FIREBALL_FLOW_ROW = FIREBALL_ROW + 12 * 4;
     public static final int FIREBALL_COLUMNS = 4;
     public static final float FIREBALL_U = (float) FIREBALL_SIZE / WIDTH, FIREBALL_V = (float) FIREBALL_SIZE / HEIGHT,
             FIREBALL_TOP = (float) (FIREBALL_ROW * CELL) / HEIGHT;
@@ -81,23 +78,9 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
     private record Slot(ResourceLocation texture, int x, int y, int w, int h) {}
 
     private static final List<Slot> SLOTS = new ArrayList<>();
-    private static final Sprite[] SMOKE = new Sprite[16], FIREBALL = new Sprite[FIREBALL_FRAMES],
+    private static final Sprite[] FIREBALL = new Sprite[FIREBALL_FRAMES],
             FIREBALL_MIRRORED = new Sprite[FIREBALL_FRAMES];
     private static final Sprite RING, FLASH, GLOW, DISC, SPARK, FLAKE, PAPER;
-    /**
-     * Baked smoke billow ({@code tools/bake_fx}: Blender Mantaflow gas), {@value #PUFF6_FRAMES} expansion frames, each with
-     * three 128×128 maps stacked vertically at sheet step {@link #PUFF6_STEP}: A — sunlight from right, top, back (r, g, b) and
-     * opacity; B — left, bottom, front and the same opacity; V — displacement to the next frame (motion vectors,
-     * r and g; ±{@link #PUFF6_FLOW} frame pixels). Frame i at row i / 8, column i % 8, rows start at {@link #PUFF6_TOP}.
-     */
-    public static final int PUFF6_FRAMES = 16;
-    /** Frames per row, sheet frame start (height fraction), map step (height fraction), frame size (sheet fractions). */
-    public static final int PUFF6_COLUMNS = 8;
-    public static final float PUFF6_TOP = (float) (8 * CELL) / HEIGHT, PUFF6_STEP = (float) (4 * CELL) / HEIGHT,
-            PUFF6_U = (float) (2 * CELL) / WIDTH, PUFF6_V = (float) (2 * CELL) / HEIGHT;
-    /** Maximum V-map displacement, pixels of a 128 frame (as written by {@code tools/bake_fx/pack.py}). */
-    public static final float PUFF6_FLOW = 32;
-    private static final Sprite[] PUFF6 = new Sprite[PUFF6_FRAMES], PUFF6_MIRRORED = new Sprite[PUFF6_FRAMES];
     /**
      * Flame frames ({@code fx/particle/flame_00…31}, {@value #FLAME_SIZE}² — {@code tools/bake_fx} flame-vdb: consecutive frames of a
      * steady fire, JangaFX "Small Campfire", CC0), a loop played at the simulation's own rate ({@code flame.json} "fps"), with their
@@ -105,7 +88,7 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
      * along them, as the fireball does. Frame i at row i / {@value #FLAME_COLUMNS}, column i % {@value #FLAME_COLUMNS} from {@link #FLAME_TOP}.
      */
     public static final int FLAME_FRAMES = 32, FLAME_SIZE = 2 * CELL, FLAME_COLUMNS = 8, FLAME_FLOW_SIZE = CELL, FLAME_FLOW_COLUMNS = 16;
-    private static final int FLAME_ROW = 132, FLAME_FLOW_ROW = FLAME_ROW + FLAME_FRAMES / FLAME_COLUMNS * 2;
+    private static final int FLAME_ROW = FIREBALL_FLOW_ROW + 12, FLAME_FLOW_ROW = FLAME_ROW + FLAME_FRAMES / FLAME_COLUMNS * 2;
     public static final float FLAME_U = (float) FLAME_SIZE / WIDTH, FLAME_V = (float) FLAME_SIZE / HEIGHT,
             FLAME_TOP = (float) (FLAME_ROW * CELL) / HEIGHT, FLAME_FLOW_U = (float) FLAME_FLOW_SIZE / WIDTH,
             FLAME_FLOW_V = (float) FLAME_FLOW_SIZE / HEIGHT, FLAME_FLOW_TOP = (float) (FLAME_FLOW_ROW * CELL) / HEIGHT;
@@ -123,18 +106,9 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
     record Flame(float fps, float half, float base) {
         static final Flame FALLBACK = new Flame(30, 0.55f, 0.9f);
     }
-    private static final ResourceLocation FIREBALL_LIGHT = Incoming.id("textures/fx/particle/fireball.json"),
-            PUFF6_DATA = Incoming.id("textures/fx/particle/puff6.json");
+    private static final ResourceLocation FIREBALL_LIGHT = Incoming.id("textures/fx/particle/fireball.json");
     /** Fireball frames: screen fire ({@link #fireLightAt}), time in burn fractions and temperature; fallbacks until loaded. */
     private static volatile Fireball fireball = Fireball.FALLBACK;
-    /** Billow growth per frame (matter edge size relative to the first); fallback until loaded. */
-    private static volatile float[] puffGrowth = linear(1, 3);
-    /**
-     * Billow map light ({@code puff6.json}): maximum motion-vector displacement (frame fraction), dense-region light
-     * from the front and six-side mean (linear) — shader normalizes maps to these.
-     */
-    private static volatile float[] puffLight = {PUFF6_FLOW / 128f, 0.79f, 0.5f};
-
     /**
      * Fireball frames ({@code tools/bake_fx/pack.py} → {@code fireball.json}): screen frame fire (white fraction),
      * frame time in simulation burn fractions, flame colour temperature, K (0 when extinguished), frame half-size in
@@ -146,8 +120,7 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
     }
 
     static {
-        for (int i = 0; i < SMOKE.length; i++) SMOKE[i] = slot(String.format(Locale.ROOT, "fx/particle/smoke_%02d", i), i * CELL, 0, CELL, CELL);
-        // the first eight cells of this row are free
+        // row 0 and the first eight cells of row 1 are free
         int x = 8 * CELL;
         FLASH = slot("fx/particle/flash", x, CELL, CELL, CELL);
         GLOW = slot("far/glow", x + CELL, CELL, CELL, CELL);
@@ -158,7 +131,7 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
         PAPER = slot("fx/particle/paper", x + 3 * CELL + 16, CELL, 16, 16);
         RING = slot("fx/particle/ring", 4 * CELL, 2 * CELL, 2 * CELL, 2 * CELL);
         // fireball: 12 rows of four 256² frames (4 cells high each) below the other maps, followed by their 128² motion
-        // vectors, 8 per row
+        // vectors, 8 per row; then the flame frames and theirs
         for (int i = 0; i < FIREBALL_FRAMES; i++) {
             FIREBALL[i] = slot(String.format(Locale.ROOT, "fx/particle/fireball_%02d", i), i % FIREBALL_COLUMNS * FIREBALL_SIZE,
                     FIREBALL_ROW * CELL + i / FIREBALL_COLUMNS * FIREBALL_SIZE, FIREBALL_SIZE, FIREBALL_SIZE);
@@ -174,133 +147,6 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
                     FLAME_FLOW_ROW * CELL + i / FLAME_FLOW_COLUMNS * FLAME_FLOW_SIZE, FLAME_FLOW_SIZE, FLAME_FLOW_SIZE);
         }
     }
-
-    static {
-        for (int i = 0; i < PUFF6_FRAMES; i++) {
-            int x = i % PUFF6_COLUMNS * PUFF_SIZE, y = 8 * CELL + i / PUFF6_COLUMNS * PUFF_SIZE;
-            PUFF6[i] = slot(String.format(Locale.ROOT, "fx/particle/puff6a_%02d", i), x, y, PUFF_SIZE, PUFF_SIZE);
-            PUFF6_MIRRORED[i] = new Sprite(PUFF6[i].u1, PUFF6[i].v0, PUFF6[i].u0, PUFF6[i].v1);
-            slot(String.format(Locale.ROOT, "fx/particle/puff6b_%02d", i), x, y + 4 * CELL, PUFF_SIZE, PUFF_SIZE);
-            slot(String.format(Locale.ROOT, "fx/particle/puff6v_%02d", i), x, y + 8 * CELL, PUFF_SIZE, PUFF_SIZE);
-        }
-    }
-
-    /**
-     * Baked billow frame i (map A, {@link #PUFF6_FRAMES}); {@code mirror} — horizontal reflection: right and left
-     * maps swap in the shader ({@code fx.fsh} — by the sign of the u derivative).
-     */
-    public static Sprite puff6(int i, boolean mirror) {
-        return (mirror ? PUFF6_MIRRORED : PUFF6)[Math.clamp(i, 0, PUFF6_FRAMES - 1)];
-    }
-
-    /**
-     * Baked spray billow ({@code tools/bake_fx}: heavy droplet gas thrown upward falls back; albedo 0.99,
-     * droplet asymmetry 0.85) — same 16 frames with three maps and same sheet steps as smoke, from row {@link #SPRAY6_ROW}:
-     * six-way lighting shader ({@code fx.fsh}: {@code sixFrames}) reads them without its own numbers; maps use smoke normalization
-     * ({@code pack.py}: smoke “diffuse”).
-     */
-    public static final int SPRAY6_ROW = 24;
-    private static final Sprite[] SPRAY6 = new Sprite[PUFF6_FRAMES], SPRAY6_MIRRORED = new Sprite[PUFF6_FRAMES];
-    private static final ResourceLocation SPRAY6_DATA = Incoming.id("textures/fx/particle/spray6.json");
-    private static volatile float[] sprayGrowth = linear(1, 3);
-
-    static {
-        for (int i = 0; i < PUFF6_FRAMES; i++) {
-            int x = i % PUFF6_COLUMNS * PUFF_SIZE, y = SPRAY6_ROW * CELL + i / PUFF6_COLUMNS * PUFF_SIZE;
-            SPRAY6[i] = slot(String.format(Locale.ROOT, "fx/particle/spray6a_%02d", i), x, y, PUFF_SIZE, PUFF_SIZE);
-            SPRAY6_MIRRORED[i] = new Sprite(SPRAY6[i].u1, SPRAY6[i].v0, SPRAY6[i].u0, SPRAY6[i].v1);
-            slot(String.format(Locale.ROOT, "fx/particle/spray6b_%02d", i), x, y + 4 * CELL, PUFF_SIZE, PUFF_SIZE);
-            slot(String.format(Locale.ROOT, "fx/particle/spray6v_%02d", i), x, y + 8 * CELL, PUFF_SIZE, PUFF_SIZE);
-        }
-    }
-
-    /** Baked spray billow frame i ({@link #puff6}). */
-    public static Sprite spray6(int i, boolean mirror) {
-        return (mirror ? SPRAY6_MIRRORED : SPRAY6)[Math.clamp(i, 0, PUFF6_FRAMES - 1)];
-    }
-
-    /**
-     * Billows from other ready-made simulations ({@code tools/bake_fx/bake.py clubs-vdb}, {@code SOURCES.md}) — same 16 frames with three
-     * maps and same sheet steps as smoke; each set spans 12 cell rows from {@link Clubs#row}: the six-way lighting
-     * shader reads them without its own numbers (frame slots from {@link #PUFF6_TOP} at frame steps); maps use smoke normalization
-     * ({@code pack.py}: smoke “diffuse”). Frame follows its phenomenon's life fraction ({@code <name>6.json} “life”: simulation life fraction at
-     * the frame), no later than the last turbulent frame (“detail”).
-     */
-    static final class Clubs {
-        final String prefix;
-        final int row;
-        final Sprite[] frames = new Sprite[PUFF6_FRAMES], mirrored = new Sprite[PUFF6_FRAMES];
-        final ResourceLocation data;
-        volatile float[] life = linear(0, 1, PUFF6_FRAMES), growth = linear(1, 3, PUFF6_FRAMES);
-        volatile int last = PUFF6_FRAMES - 1;
-
-        Clubs(String prefix, int row) {
-            this.prefix = prefix;
-            this.row = row;
-            this.data = Incoming.id("textures/fx/particle/" + prefix + "6.json");
-            for (int i = 0; i < PUFF6_FRAMES; i++) {
-                int x = i % PUFF6_COLUMNS * PUFF_SIZE, y = row * CELL + i / PUFF6_COLUMNS * PUFF_SIZE;
-                frames[i] = slot(String.format(Locale.ROOT, "fx/particle/%s6a_%02d", prefix, i), x, y, PUFF_SIZE, PUFF_SIZE);
-                mirrored[i] = new Sprite(frames[i].u1, frames[i].v0, frames[i].u0, frames[i].v1);
-                slot(String.format(Locale.ROOT, "fx/particle/%s6b_%02d", prefix, i), x, y + 4 * CELL, PUFF_SIZE, PUFF_SIZE);
-                slot(String.format(Locale.ROOT, "fx/particle/%s6v_%02d", prefix, i), x, y + 8 * CELL, PUFF_SIZE, PUFF_SIZE);
-            }
-        }
-    }
-
-    /** Soil ejecta (Grenade Dust Impact from above), crushing dust (Building Implosion from above), airburst (Mid-Air from the side). */
-    static final Clubs EJECT = new Clubs("eject", 96), CRUSH = new Clubs("crush", 108), AIR = new Clubs("air", 120);
-
-    private static Clubs clubs(ua.zentix.incoming.client.fx.smoke.SmokeGrid.Look look) {
-        return switch (look) {
-            case EJECTA -> EJECT;
-            case CRUSH -> CRUSH;
-            case AIRBURST -> AIR;
-            case SMOKE -> null;
-        };
-    }
-
-    /** Baked billow frame i for {@code look} ({@link #puff6} for smoke). */
-    public static Sprite club(ua.zentix.incoming.client.fx.smoke.SmokeGrid.Look look, int i, boolean mirror) {
-        Clubs c = clubs(look);
-        if (c == null) return puff6(i, mirror);
-        return (mirror ? c.mirrored : c.frames)[Math.clamp(i, 0, PUFF6_FRAMES - 1)];
-    }
-
-    /**
-     * Fractional frame of billow kind {@code look} at life fraction {@code life} (0..1) of its phenomenon — by simulation life fraction at
-     * frames ({@code <name>6.json} “life”). All frames: for a phenomenon with its own lifespan (ejecta curtain: clods around a dust billow,
-     * then dust), changing fine structure is the phenomenon itself, rather than dispersal of a finite simulated puff, as for a growing
-     * cloud ({@link #growthFrame}).
-     */
-    public static double lifeFrame(ua.zentix.incoming.client.fx.smoke.SmokeGrid.Look look, double life) {
-        Clubs c = clubs(look);
-        if (c == null) return 0;
-        return at(c.life, Math.clamp(life, 0, 1), 0, PUFF6_FRAMES - 1);
-    }
-
-    /**
-     * Fractional frame of billow kind {@code look} whose matter edge grew by this factor from the first frame ({@code <name>6.json}
-     * “growth”) — a growing cloud, like smoke ({@link #puffFrame}); no later than the last turbulent frame.
-     */
-    public static double growthFrame(ua.zentix.incoming.client.fx.smoke.SmokeGrid.Look look, double growth) {
-        Clubs c = clubs(look);
-        if (c == null) return puffFrame(growth);
-        return Math.min(at(c.growth, growth, 0, PUFF6_FRAMES - 1), c.last);
-    }
-
-    /** Frame simulation life fractions from a set's {@code <name>6.json}: {@code "life"} (16 nondecreasing numbers). */
-    static float[] parseLife(Reader in) {
-        return numbers(JsonParser.parseReader(in).getAsJsonObject().getAsJsonArray("life"), PUFF6_FRAMES);
-    }
-
-    /** Fractional spray billow frame whose matter edge grew by this factor from the first frame — up to the last turbulent one. */
-    public static double sprayFrame(double growth) {
-        return Math.min(at(sprayGrowth, growth, 0, PUFF6_FRAMES - 1), sprayLast);
-    }
-
-    /** Last turbulent spray frame ({@link #turbulentLast}). */
-    private static volatile int sprayLast = PUFF6_FRAMES - 1;
 
     /** Flame frame at fractional loop position {@code frame} (wraps): the lower of the two frames the shader blends. */
     public static Sprite flame(double frame) {
@@ -343,11 +189,7 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
         return new Sprite((float) x / WIDTH, (float) y / HEIGHT, (float) (x + w) / WIDTH, (float) (y + h) / HEIGHT);
     }
 
-    /** Smoke billow: 4 billows × 4 dispersal stages. */
-    public static Sprite smoke(int i) {
-        return SMOKE[i];
-    }
-
+    
     public static Sprite spark() {
         return SPARK;
     }
@@ -420,38 +262,6 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
         return at(fireball.half, frame);
     }
 
-    /**
-     * Fractional baked billow frame whose matter edge grew by this factor from the first — no later than the last
-     * turbulent frame ({@link #turbulentLast}): after that the cloud grows but the frame stays fixed.
-     */
-    public static double puffFrame(double growth) {
-        return Math.min(at(puffGrowth, growth, 0, PUFF6_FRAMES - 1), puffLast);
-    }
-
-    /**
-     * Fine frame structure (puff6.json “detail”, {@code tools/bake_fx/pack.py}) in a turbulent frame is at least this fraction
-     * of its maximum (est.) (later frames look like a smooth blurry ball).
-     */
-    static final double TURBULENT = 2.0 / 3;
-
-    /**
-     * Last turbulent frame: the simulation is a finite puff that disperses and loses fine structure toward its end (puff6 frame
-     * 15 has 0.42 of maximum), while a real growing cloud remains turbulent — the thermal is self-similar, billows
-     * grow with it (Scorer 1957; Morton, Taylor, Turner 1956). Clouds at 150–300 m in 10–30 s used late frames by
-     * growth — smooth blurry balls without billows (look gate RV2). Last frame after peak structure that retains at least
-     * {@link #TURBULENT}; no data — all frames.
-     */
-    static int turbulentLast(float[] detail) {
-        if (detail == null || detail.length == 0) return PUFF6_FRAMES - 1;
-        int peak = 0;
-        for (int i = 1; i < detail.length; i++) if (detail[i] > detail[peak]) peak = i;
-        for (int i = peak + 1; i < detail.length; i++) if (detail[i] < TURBULENT * detail[peak]) return i - 1;
-        return detail.length - 1;
-    }
-
-    /** Last billow frame used by {@link #puffFrame}. */
-    private static volatile int puffLast = PUFF6_FRAMES - 1;
-
     /** Table a value at fractional index x (edge value outside bounds). */
     private static double at(float[] a, double x) {
         double c = Math.max(0, Math.min(a.length - 1, x));
@@ -479,38 +289,11 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
                 numbers(o.getAsJsonArray("kelvin"), FIREBALL_FRAMES), numbers(o.getAsJsonArray("half"), FIREBALL_FRAMES));
     }
 
-    /** Fine frame structure from {@code puff6.json}: {@code "detail"}; null if absent. */
-    static float[] parseDetail(Reader in) {
-        var o = JsonParser.parseReader(in).getAsJsonObject();
-        return o.has("detail") ? numbers(o.getAsJsonArray("detail"), PUFF6_FRAMES) : null;
-    }
-
-    /** Billow growth from {@code puff6.json}: {@code {"growth": [16 numbers]}}. */
-    static float[] parseGrowth(Reader in) {
-        return numbers(JsonParser.parseReader(in).getAsJsonObject().getAsJsonArray("growth"), PUFF6_FRAMES);
-    }
-
-    /** Billow map light from {@code puff6.json}: {@code "flow"} (pixels of frame {@code "tile"}), {@code "front"}, {@code "diffuse"}. */
-    static float[] parseLight(Reader in) {
-        var o = JsonParser.parseReader(in).getAsJsonObject();
-        return new float[]{o.get("flow").getAsFloat() / o.get("tile").getAsFloat(), o.get("front").getAsFloat(), o.get("diffuse").getAsFloat()};
-    }
-
-    /** Billow map light: motion-vector displacement (frame fraction), dense front light and side mean (linear). */
-    public static float[] puff6Light() {
-        return puffLight;
-    }
-
     private static float[] numbers(JsonArray a, int n) {
         if (a == null || a.size() != n) throw new IllegalArgumentException("frames " + (a == null ? 0 : a.size()) + ", expected " + n);
         float[] out = new float[n];
         for (int i = 0; i < n; i++) out[i] = a.get(i).getAsFloat();
         return out;
-    }
-
-    /** 16 numbers from a to b. */
-    private static float[] linear(float a, float b) {
-        return linear(a, b, PUFF6_FRAMES);
     }
 
     private static float[] linear(float a, float b, int n) {
@@ -549,17 +332,7 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
         for (int l = 0; l <= MIPS; l++) sheets[l] = new int[(WIDTH >> l) * (HEIGHT >> l)];
         for (Slot s : SLOTS) place(resources, s, sheets);
         fireball = read(resources, FIREBALL_LIGHT, FxAtlas::parseFire, Fireball.FALLBACK);
-        puffGrowth = read(resources, PUFF6_DATA, FxAtlas::parseGrowth, linear(1, 3));
-        puffLast = turbulentLast(read(resources, PUFF6_DATA, FxAtlas::parseDetail, null));
-        sprayGrowth = read(resources, SPRAY6_DATA, FxAtlas::parseGrowth, linear(1, 3));
-        sprayLast = turbulentLast(read(resources, SPRAY6_DATA, FxAtlas::parseDetail, null));
-        for (Clubs c : new Clubs[]{EJECT, CRUSH, AIR}) {
-            c.life = read(resources, c.data, FxAtlas::parseLife, linear(0, 1, PUFF6_FRAMES));
-            c.growth = read(resources, c.data, FxAtlas::parseGrowth, linear(1, 3, PUFF6_FRAMES));
-            c.last = turbulentLast(read(resources, c.data, FxAtlas::parseDetail, null));
-        }
         flame = read(resources, FLAME_DATA, FxAtlas::parseFlame, Flame.FALLBACK);
-        puffLight = read(resources, PUFF6_DATA, FxAtlas::parseLight, new float[]{PUFF6_FLOW / 128f, 0.79f, 0.5f});
         emission = emissionTable(sheets[0]);
         NativeImage[] levels = new NativeImage[MIPS + 1];
         for (int l = 0; l <= MIPS; l++) levels[l] = image(sheets[l], WIDTH >> l, HEIGHT >> l);

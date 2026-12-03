@@ -14,8 +14,8 @@ import ua.zentix.incoming.client.render.WeaponModels;
 import java.util.Arrays;
 
 /**
- * All distant things are squares in the shared frame of the effects layer ({@link FxQuads}): trails (as ribbons), smoke
- * puffs, projectile models
+ * All distant things are squares in the shared frame of the effects layer ({@link FxQuads}): trails (as ribbons), projectile
+ * models
  * (atlas tiles {@link FarModels}), fireballs and fires — as animation frames and flame puffs; bodies smaller than a few
  * pixels — as circles (projectile bodies smaller than the model, distant balls and torches); light — as halos (glare
  * and veil
@@ -39,7 +39,7 @@ import java.util.Arrays;
  * {@link #DISC}, {@link #GLOW}, {@link #FIREBALL} convert the radius of a disc of the same luminous flux
  * into the square's half-size ({@code FarSpritesTest}).
  */
-public final class FarSprites implements SmokePuffs.Out {
+public final class FarSprites implements SmokeRibbons.Out {
     /**
      * Half-size of the square per radius of a disc of the same flux: the disc {@code far/disc} covers 0.632 of a square
      * (√(π/(4·0.632))),
@@ -105,7 +105,7 @@ public final class FarSprites implements SmokePuffs.Out {
     /** Direct light's share of the sky's, the ribbons' {@code FxSun.w} (the moon's at night): an end disc shades as its strip. */
     private float lw;
     /** How many puffs, discs, lights, ribbons, models and substance veils at the eye are recorded in this frame. */
-    private final int[] counts = new int[6];
+    private final int[] counts = new int[5];
 
     /** New frame: quads to out, bright sources to probes; direct: the ribbons' {@code FxSun.w} ({@code FxLayer.sunLight}). */
     void begin(FarView view, FxQuads out, SourceProbes probes, float direct) {
@@ -131,125 +131,32 @@ public final class FarSprites implements SmokePuffs.Out {
     }
 
     public boolean isEmpty() {
-        return counts[0] + counts[1] + counts[2] + counts[3] + counts[4] + counts[5] == 0;
+        return counts[0] + counts[1] + counts[2] + counts[3] + counts[4] == 0;
     }
 
-    /** How much of each (puffs, discs, lights, ribbons, models) is in the frame — in out, without allocating memory. */
+    /** How much of each (discs, lights, ribbons, models, veils) is in the frame — in out, without allocating memory. */
     void counts(int[] into) {
         System.arraycopy(counts, 0, into, 0, counts.length);
     }
 
     /**
-     * Baked puff ({@link FxAtlas#puff6}: frame sprite, blend mix with the next frame), centered at (dx, dy, dz) from the camera,
-     * with half-sizes halfA across and halfB up. Color (r, g, b) is the material in skylight at the eye; the shader applies
-     * its directional light from the frame maps, raising their shadows to shade ({@link SmokePuffs#shade}). Opacity a
-     * already includes atmospheric haze. The plane faces the eye position with world up; map axes follow its geometry.
-     */
-    public void puff6(double dx, double dy, double dz, double halfA, double halfB, FxAtlas.Sprite sprite, float mix, float shade, float r, float g,
-                      float b, float a) {
-        puff6(dx, dy, dz, halfA, halfB, sprite, mix, shade, r, g, b, a, 1);
-    }
-
-    /** {@link #puff6} with the share of the direct light that reaches it ({@code SmokePuffs.sootSun}). */
-    @Override
-    public void puff6(double dx, double dy, double dz, double halfA, double halfB, FxAtlas.Sprite sprite, float mix, float shade, float r, float g,
-                      float b, float a, float sun) {
-        puff6(dx, dy, dz, halfA, halfB, sprite, mix, shade, r, g, b, a, sun, 0);
-    }
-
-    /** {@link #puff6} of smoke settled by share {@code blur} ({@code SmokePuffs.settled}; the shader blurs its frame). */
-    @Override
-    public void puff6(double dx, double dy, double dz, double halfA, double halfB, FxAtlas.Sprite sprite, float mix, float shade, float r, float g,
-                      float b, float a, float sun, float blur) {
-        if (a < 0.002f) return;
-        double d = Math.sqrt(dx * dx + dy * dy + dz * dz), unfold = FarDraw.fold(d, far);
-        FxQuads.Part was = out.part(FxQuads.Part.CLUBS);
-        out.sixWay(mix, shade, sun, blur);
-        out.facePosition((float) (dx * unfold), (float) (dy * unfold), (float) (dz * unfold), (float) d, (float) (halfA * unfold),
-                (float) (halfB * unfold), sprite, Math.min(1, r * a), Math.min(1, g * a), Math.min(1, b * a), Math.min(1, a),
-                (float) Math.max(halfA, halfB) * FxQuads.SOFT, (float) unfold, LightTexture.FULL_BRIGHT, 0);
-        out.sixWay(-1);
-        out.part(was);
-        counts[0]++;
-    }
-
-    /**
-     * Baked puff of a flat Gaussian (ground dust layer), lying horizontally ({@link FxQuads#flat}):
-     * {@code halfA} and {@code halfB} are horizontal world half-sizes. Terrain softness {@code soft} is the ray's path
-     * through the layer to the ground: the gap behind a horizontal quad is the same across its area, so softness based
-     * on its half-size would fade the entire layer. Its horizontal angle is fixed by the puff's seed.
-     */
-    public void puff6Flat(double dx, double dy, double dz, double halfA, double halfB, double soft, double angle, FxAtlas.Sprite sprite, float mix, float shade,
-                          float r, float g, float b, float a) {
-        puff6Flat(dx, dy, dz, halfA, halfB, soft, angle, sprite, mix, shade, r, g, b, a, 1);
-    }
-
-    /** {@link #puff6Flat} with the share of the direct light that reaches it ({@code SmokePuffs.sootSun}). */
-    @Override
-    public void puff6Flat(double dx, double dy, double dz, double halfA, double halfB, double soft, double angle, FxAtlas.Sprite sprite, float mix, float shade,
-                          float r, float g, float b, float a, float sun) {
-        puff6Flat(dx, dy, dz, halfA, halfB, soft, angle, sprite, mix, shade, r, g, b, a, sun, 0);
-    }
-
-    /** {@link #puff6Flat} of smoke settled by share {@code blur} (as {@link #puff6}). */
-    @Override
-    public void puff6Flat(double dx, double dy, double dz, double halfA, double halfB, double soft, double angle, FxAtlas.Sprite sprite, float mix, float shade,
-                          float r, float g, float b, float a, float sun, float blur) {
-        if (a < 0.002f) return;
-        double d = Math.sqrt(dx * dx + dy * dy + dz * dz), unfold = FarDraw.fold(d, far);
-        FxQuads.Part was = out.part(FxQuads.Part.CLUBS);
-        out.sixWay(mix, shade, sun, blur);
-        out.flat((float) (dx * unfold), (float) (dy * unfold), (float) (dz * unfold), (float) d, (float) (halfA * unfold), (float) (halfB * unfold),
-                angle, sprite, Math.min(1, r * a), Math.min(1, g * a), Math.min(1, b * a), Math.min(1, a),
-                (float) soft, (float) unfold, LightTexture.FULL_BRIGHT, 0);
-        out.sixWay(-1);
-        out.part(was);
-        counts[0]++;
-    }
-
-    /**
-     * Substance veil around the eye (the cloud the camera is in, {@link SmokePuffs}): a flat square of half-size half
-     * facing
-     * the camera at (dx, dy, dz) from it — its own colour (r, g, b) with opacity a, without a soft edge at the world
-     * (what is nearer —
-     * is nearer than the square anyway).
-     */
-    public void veil(double dx, double dy, double dz, double half, float r, float g, float b, float a) {
-        veil(dx, dy, dz, half, r, g, b, a, LightTexture.FULL_BRIGHT);
-    }
-
-    /**
-     * The same with the world's light {@code light} (packed, for the light map): the substance of the trail's ribbon
-     * lights the world at the eye.
-     */
-    public void veil(double dx, double dy, double dz, double half, float r, float g, float b, float a, int light) {
-        if (a < 0.002f) return;
-        double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        FxQuads.Part was = out.part(FxQuads.Part.VEIL);
-        out.billboard((float) dx, (float) dy, (float) dz, (float) d, (float) half, 0, FxAtlas.white(), Math.min(1, r * a), Math.min(1, g * a),
-                Math.min(1, b * a), Math.min(1, a), 0, 1, light, 0);
-        out.part(was);
-        counts[5]++;
-    }
-
-    /**
-     * Veil of cloud material near the eye ({@link SmokePuffs.Veil}): a full-screen grid at one depth, with opacity,
+     * Veil of cloud material near the eye ({@link SmokeRibbons.Veil}): a full-screen grid at one depth, with opacity,
      * color (optical depth along its ray) and terrain softness (material location along the ray) at each vertex,
      * interpolated linearly; empty cells are not drawn. The mesh blends at the material's depth, not the nearby grid's
      * depth (otherwise the veil from distant budget entries erased the lighting and texture of puffs in front of them),
-     * one depth for all its cells ({@link SmokePuffs.Veil#depth}).
+     * one depth for all its cells ({@link SmokeRibbons.Veil#depth}).
      */
     @Override
-    public void veil(SmokePuffs.Veil veil, int light) {
+    public void veil(SmokeRibbons.Veil veil, int light) {
         FxAtlas.Sprite w = FxAtlas.white();
         float u = (w.u0() + w.u1()) / 2, v = (w.v0() + w.v1()) / 2;
-        int n = SmokePuffs.Veil.N;
+        int n = SmokeRibbons.Veil.N;
         float depth = veil.depth();
         FxQuads.Part was = out.part(FxQuads.Part.VEIL);
         for (int j = 0; j + 1 < n; j++) {
             for (int i = 0; i + 1 < n; i++) {
-                int a = SmokePuffs.Veil.index(i, j), b = SmokePuffs.Veil.index(i + 1, j), c = SmokePuffs.Veil.index(i + 1, j + 1),
-                        d = SmokePuffs.Veil.index(i, j + 1);
+                int a = SmokeRibbons.Veil.index(i, j), b = SmokeRibbons.Veil.index(i + 1, j), c = SmokeRibbons.Veil.index(i + 1, j + 1),
+                        d = SmokeRibbons.Veil.index(i, j + 1);
                 if (Math.max(Math.max(veil.alpha(a), veil.alpha(b)), Math.max(veil.alpha(c), veil.alpha(d))) < 0.002f) continue;
                 out.quad(depth);
                 veilCorner(veil, i, j, a, u, v);
@@ -260,22 +167,22 @@ public final class FarSprites implements SmokePuffs.Out {
         }
         out.endVeil();
         out.part(was);
-        counts[5]++;
+        counts[4]++;
     }
 
     /**
-     * A veil vertex: opacity and colour, where its matter lies along the ray ({@link SmokePuffs.Veil#middle}: the light
+     * A veil vertex: opacity and colour, where its matter lies along the ray ({@link SmokeRibbons.Veil#middle}: the light
      * word, the mode byte and the softness; {@code fx.vsh} for {@link FxQuads#veil}).
      */
-    private void veilCorner(SmokePuffs.Veil veil, int i, int j, int k, float u, float v) {
+    private void veilCorner(SmokeRibbons.Veil veil, int i, int j, int k, float u, float v) {
         float a = Math.min(1, veil.alpha(k));
-        // the veil's light is open sky (the only light its caller gives, SmokePuffs.OPEN_SKY): fx.vsh takes it for the
+        // the veil's light is open sky (the only light its caller gives, SmokeRibbons.OPEN_SKY): fx.vsh takes it for the
         // veil mode, whose light word carries where the matter ahead lies; the near part's share in the mode's byte, its
         // width in the softness, the ray's depth beyond the opacity byte in the fog byte
         out.veil(veil.near[k]);
         out.vertex((float) veil.place(i, j, 0), (float) veil.place(i, j, 1), (float) veil.place(i, j, 2), u, v, Math.min(1, veil.r[k] * a),
-                Math.min(1, veil.g[k] * a), Math.min(1, veil.b[k] * a), a, SmokePuffs.Veil.sixteenths(veil.nearWidth[k], 1 / 16.0) / 16f, 1,
-                veil.packed(k), (float) SmokePuffs.Veil.deeperByte(veil.deeper[k]));
+                Math.min(1, veil.g[k] * a), Math.min(1, veil.b[k] * a), a, SmokeRibbons.Veil.sixteenths(veil.nearWidth[k], 1 / 16.0) / 16f, 1,
+                veil.packed(k), (float) SmokeRibbons.Veil.deeperByte(veil.deeper[k]));
     }
 
     /**
@@ -305,7 +212,7 @@ public final class FarSprites implements SmokePuffs.Out {
         out.vertex(x + rx + ux, y + ry + uy, z + rz + uz, u1, v1, c, c, c, c, soft, unfold, light, 0);
         out.vertex(x - rx + ux, y - ry + uy, z - rz + uz, u0, v1, c, c, c, c, soft, unfold, light, 0);
         out.modelTiles(false);
-        counts[4]++;
+        counts[3]++;
         return true;
     }
 
@@ -315,7 +222,7 @@ public final class FarSprites implements SmokePuffs.Out {
      * what is behind it: a projectile body, a fireball, a flash core.
      */
     public void disc(double dx, double dy, double dz, double radius, float r, float g, float b, float a) {
-        if (billboard(dx, dy, dz, radius * DISC, 0, FxAtlas.disc(), r * a, g * a, b * a, a, (float) radius * BODY_SOFT)) counts[1]++;
+        if (billboard(dx, dy, dz, radius * DISC, 0, FxAtlas.disc(), r * a, g * a, b * a, a, (float) radius * BODY_SOFT)) counts[0]++;
     }
 
     /**
@@ -341,12 +248,12 @@ public final class FarSprites implements SmokePuffs.Out {
         FxQuads.Part was = out.part(FxQuads.Part.GLARE);
         out.glowShape(true);
         if (front >= d) {
-            if (billboard(dx, dy, dz, radius * GLOW, 0, FxAtlas.glow(), r * a, g * a, b * a, 0, 0)) counts[2]++;
+            if (billboard(dx, dy, dz, radius * GLOW, 0, FxAtlas.glow(), r * a, g * a, b * a, 0, 0)) counts[1]++;
         } else {
             double unfold = FarDraw.fold(front, far), k = front / d * unfold;
             out.billboard((float) (dx * k), (float) (dy * k), (float) (dz * k), (float) d, (float) (radius * GLOW * k), 0, FxAtlas.glow(), Math.min(1, r * a),
                     Math.min(1, g * a), Math.min(1, b * a), 0, (float) (d - front), (float) unfold, LightTexture.FULL_BRIGHT, 0);
-            counts[2]++;
+            counts[1]++;
         }
         out.glowShape(false);
         out.part(was);
@@ -405,7 +312,7 @@ public final class FarSprites implements SmokePuffs.Out {
         FxQuads.Part was = this.out.part(FxQuads.Part.FIRE);
         this.out.fireballMix(mix);
         this.out.emission((float) Math.max(1, hdr));
-        if (shape > 0 && billboard(dx, dy, dz, half, fireballRotation(), sprite, a, a, a, a, (float) (radius * BODY_SOFT), BALL_FRONT * radius)) counts[1]++;
+        if (shape > 0 && billboard(dx, dy, dz, half, fireballRotation(), sprite, a, a, a, a, (float) (radius * BODY_SOFT), BALL_FRONT * radius)) counts[0]++;
         this.out.emission(0);
         this.out.fireballMix(-1);
         this.out.part(was);
@@ -456,7 +363,7 @@ public final class FarSprites implements SmokePuffs.Out {
         // glows (FxBloom) with its own overexposure: the screen showed it white
         FxQuads.Part was = out.part(FxQuads.Part.FIRE);
         out.emission((float) Math.max(1, s));
-        if (billboard(dx, dy, dz, o[0] * DISC, 0, FxAtlas.disc(), c[0], c[1], c[2], a, (float) (o[0] * BODY_SOFT))) counts[1]++;
+        if (billboard(dx, dy, dz, o[0] * DISC, 0, FxAtlas.disc(), c[0], c[1], c[2], a, (float) (o[0] * BODY_SOFT))) counts[0]++;
         out.emission(0);
         out.part(was);
     }
@@ -501,7 +408,7 @@ public final class FarSprites implements SmokePuffs.Out {
                 Math.min(1, g * a), Math.min(1, b * a), 0, 0, (float) k, LightTexture.FULL_BRIGHT, 0);
         out.glowShape(false);
         out.seenBy(0);
-        counts[2]++;
+        counts[1]++;
     }
 
     private static double smoothstep(double a, double b, double x) {
@@ -686,7 +593,7 @@ public final class FarSprites implements SmokePuffs.Out {
      * (the perpendicular to a piece and a ray almost parallel is arbitrary; neighbouring pieces lie in a fan of bands with a
      * straight edge). Its cross-section is seen instead: a disc of its width, the piece's length as its thickness along the view.
      * Shorter than the width on screen, the piece is that disc; longer, a strip; between, smoothly ({@link #endOn}). The matter
-     * of a tube around the eye is the frame's veil, ray by ray ({@code SmokePuffs.Draw.holdRibbon}), not the strip
+     * of a tube around the eye is the frame's veil, ray by ray ({@code SmokeRibbons.Draw.holdRibbon}), not the strip
      * ({@link RibbonShape#inside}).
      *
      * @return the piece is written as a strip (joint — new)
@@ -721,7 +628,7 @@ public final class FarSprites implements SmokePuffs.Out {
                 Math.min(1, b.b) * sb, sb, soft, kb, lb, shadeCode(b.albedo));
         out.glowShape(false);
         out.part(was);
-        counts[3]++;
+        counts[2]++;
         joint[0] = q.nx;
         joint[1] = q.ny;
         joint[2] = q.nz;
@@ -784,7 +691,7 @@ public final class FarSprites implements SmokePuffs.Out {
             out.billboard(q.mx, q.my, q.mz, (float) (0.5 * (q.da + q.db)), (float) (q.halfW * GLOW), 0, FxAtlas.glow(), r * k, g * k, b * k, k,
                     (float) q.softCap, (float) (0.5 * (q.ka + q.kb)), a.light, 0);
             out.glowShape(false);
-            counts[3]++;
+            counts[2]++;
         }
     }
 
@@ -938,11 +845,11 @@ public final class FarSprites implements SmokePuffs.Out {
 
         /**
          * How many screens the piece's quads fill in the view: the "eye in the tube" veil (a quad at the eye), the end disc, the
-         * strip ({@code drawn} — {@link #set} returned true) — each by its own vertices on screen ({@code SmokePuffs.polygonFill}).
+         * strip ({@code drawn} — {@link #set} returned true) — each by its own vertices on screen ({@code SmokeRibbons.polygonFill}).
          */
         double fill(FarView view, boolean drawn) {
             double f = 0;
-            if (capAlpha > 0) f += SmokePuffs.cover(view, mx, my, mz, halfW * GLOW, halfW * GLOW);
+            if (capAlpha > 0) f += SmokeRibbons.cover(view, mx, my, mz, halfW * GLOW, halfW * GLOW);
             if (drawn) {
                 double[] q = strip;
                 // the corners as {@link FarSprites#ribbon} lays them, the same float products
@@ -959,7 +866,7 @@ public final class FarSprites implements SmokePuffs.Out {
                 q[9] = x1 - nx * bm;
                 q[10] = y1 - ny * bm;
                 q[11] = z1 - nz * bm;
-                f += SmokePuffs.polygonFill(view, q);
+                f += SmokeRibbons.polygonFill(view, q);
             }
             return f;
         }
@@ -1008,7 +915,7 @@ public final class FarSprites implements SmokePuffs.Out {
         out.vertex(d.x * kd, d.y * kd, d.z * kd, s.u0(), v, r1, g1, b1, 0, soft, kd, LightTexture.FULL_BRIGHT, 0);
         out.emission(0);
         out.glowShape(false);
-        counts[2]++;
+        counts[1]++;
     }
 
     /**
@@ -1035,7 +942,7 @@ public final class FarSprites implements SmokePuffs.Out {
     public void glowDisc(double dx, double dy, double dz, double radius, float r, float g, float b, float soft, float hdr) {
         FxQuads.Part was = out.part(FxQuads.Part.FIRE);
         out.emission(Math.max(1, hdr));
-        if (billboard(dx, dy, dz, radius * DISC, 0, FxAtlas.disc(), r, g, b, 0, soft)) counts[2]++;
+        if (billboard(dx, dy, dz, radius * DISC, 0, FxAtlas.disc(), r, g, b, 0, soft)) counts[1]++;
         out.emission(0);
         out.part(was);
     }
@@ -1066,7 +973,7 @@ public final class FarSprites implements SmokePuffs.Out {
         plateCorner(c, a, b, 1, -1, s.u1(), s.v0(), r, g, bl);
         out.emission(0);
         out.part(was);
-        counts[2]++;
+        counts[1]++;
     }
 
     private void plateCorner(Vector3f c, Vector3f a, Vector3f b, float sa, float sb, float u, float v, float r, float g, float bl) {
@@ -1078,9 +985,9 @@ public final class FarSprites implements SmokePuffs.Out {
 
     /**
      * The veil of the trail's tube around the eye — this many blocks in front of it (as for clouds, {@link
-     * SmokePuffs#VEIL_AT}).
+     * SmokeRibbons#VEIL_AT}).
      */
-    static final double VEIL_AT = SmokePuffs.VEIL_AT;
+    static final double VEIL_AT = SmokeRibbons.VEIL_AT;
 
     /** Distance from the eye (the origin) to a segment from (x0, y0, z0) of length (tx, ty, tz). */
     static double distance(double x0, double y0, double z0, double tx, double ty, double tz) {

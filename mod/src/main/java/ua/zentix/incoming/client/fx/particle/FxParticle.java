@@ -134,7 +134,7 @@ public final class FxParticle {
         // flames start at a random frame of their loop; the fireball's variety is its mirror image
         // a flame starts where its whole life fits before the loop's end: the baked frames are consecutive simulation frames, and
         // the loop's last frame does not lead into its first (a cut, not a step)
-        variant = random.nextInt(kind == Fx.Kind.SMOKE ? 4 : kind == Fx.Kind.FIRE ? flameStarts(life) : 8);
+        variant = random.nextInt(kind == Fx.Kind.FIRE ? flameStarts(life) : 8);
         // baked fire frames keep their top up (flames rise, the fireball's soot climbs): no roll
         boolean upright = kind == Fx.Kind.FIRE || kind == Fx.Kind.FIREBALL;
         roll = oRoll = upright ? 0 : random.nextFloat() * Mth.TWO_PI;
@@ -390,13 +390,11 @@ public final class FxParticle {
 
     /** Kinds that are matter or light, not a solid piece: sampled smoothly when a texel is larger than a pixel. */
     public static boolean soft(Fx.Kind kind) {
-        return kind == Fx.Kind.SMOKE || kind == Fx.Kind.RING || kind == Fx.Kind.FIRE || kind == Fx.Kind.FIREBALL;
+        return kind == Fx.Kind.RING || kind == Fx.Kind.FIRE || kind == Fx.Kind.FIREBALL;
     }
 
     private FxAtlas.Sprite sprite(float partial) {
         return switch (kind) {
-            // dispersal stage: billow fades in the second half of life
-            case SMOKE -> FxAtlas.smoke(variant * 4 + Mth.clamp((int) ((((float) age / life) - 0.35f) / 0.65f * 4), 0, 3));
             case FIRE -> FxAtlas.flame(flameFrame(partial));
             case SPARK, DROP -> FxAtlas.spark();
             case FLASH -> FxAtlas.flash();

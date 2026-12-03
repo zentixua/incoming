@@ -33,19 +33,16 @@ class Review1CapGoneProbe {
 
                 @Override
                 public void blob(double bx, double by, double bz, double sh, double sv, double soot, double dust, double water, double k, double rise) {
-                    out.look(SmokeGrid.Look.SMOKE, 0);
                     out.blob(x + bx, by, bz, sh, sv, soot, dust, water, 0.5f, 0.5f, 0.5f, k, rise);
                 }
 
                 @Override
                 public void ground(double bx, double by, double bz, double sh, double sv, double dust, double k) {
-                    out.look(SmokeGrid.Look.SMOKE, 0);
                     out.blob(x + bx, by, bz, sh, sv, 0, dust, 0, 0.6f, 0.5f, 0.4f, k, 0);
                 }
 
                 @Override
                 public void crushed(double bx, double by, double bz, double sh, double sv, double dust, double k) {
-                    out.look(SmokeGrid.Look.CRUSH, 0);
                     out.blob(x + bx, by, bz, sh, sv, 0, dust, 0, 0.6f, 0.5f, 0.4f, k, 0);
                 }
             });

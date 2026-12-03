@@ -32,7 +32,6 @@ class WaterReplayTest {
         return new SmokeGrid.Source() {
             @Override public boolean emit(double seconds, SmokeGrid.Sink out) {
                 out.hero(false);
-                out.look(SmokeGrid.Look.SMOKE, 0);
                 out.slot(FarBlasts.SLOT_CONDENSATION);
                 w.blobs(seconds, out, 0, 0, 0, FarBlasts.SLOT_WATER);
                 return true;

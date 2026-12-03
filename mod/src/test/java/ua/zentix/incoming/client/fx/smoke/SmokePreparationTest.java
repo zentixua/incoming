@@ -23,6 +23,51 @@ class SmokePreparationTest {
         }
     }
 
+    /** A scattered source's parts survive the snapshot and its replay, and take no identity: clumps keep their numbers. */
+    @Test void partsReplayWithoutTakingIdentities() {
+        var prep = new SmokePreparation();
+        SmokeGrid.Source parts = new Source(0) {
+            @Override public boolean emit(double seconds, SmokeGrid.Sink out) {
+                for (int i = 0; i < 3; i++) {
+                    out.part();
+                    out.blob(i, seconds, 0, 1, 1, 1, 0, 0, 1, 1, 1, 300, 0);
+                }
+                return true;
+            }
+        };
+        StringBuilder log = new StringBuilder();
+        SmokeGrid.Sink record = new SmokeGrid.Sink() {
+            @Override public void part() { log.append('|'); }
+            @Override public void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double soot,
+                                          double dust, double water, float r, float g, float b, double k, double rise) { log.append('o'); }
+        };
+        for (int frame = 0; frame < 3; frame++) prep.draw(List.of(parts), frame, 0, 0, 0, b -> true, (s, t) -> record, () -> 0);
+        assertTrue(log.toString().endsWith("|o|o|o"), log.toString());
+    }
+
+    /**
+     * Between refreshes a snapshot is moved on at each entry's rate: with 128 sources at 16 refreshes a frame, a cloud refreshed
+     * every eighth frame still moves every frame (held still, it stood for ~6 frames and then stepped).
+     */
+    @Test void matterMovesEveryFrameBetweenRefreshes() {
+        var prep = new SmokePreparation();
+        var sources = new ArrayList<SmokeGrid.Source>();
+        for (int i = 0; i < SmokePreparation.SOURCES; i++) sources.add(new Source(i * 100));
+        double[] y = {Double.NaN};
+        SmokeGrid.Sink first = (x, yy, z, ax, ay, az, sh, sv, soot, d, w, r, g, b, k, rise) -> y[0] = yy;
+        int refreshes = 0;
+        for (int frame = 0; frame < 180; frame++) {
+            double t = frame / 60.0;
+            int before = ((Source) sources.getFirst()).calls;
+            y[0] = Double.NaN;
+            prep.draw(sources, t, 0, 0, 0, b -> true, (s, sampled) -> s == sources.getFirst() ? first : DISCARD, () -> 0);
+            if (((Source) sources.getFirst()).calls > before) refreshes++;
+            // the source's matter rises at 1 m/s: after two refreshes (its rate) it is where the law has it every frame
+            if (refreshes >= 2) assertEquals(t, y[0], 1e-6, "frame " + frame);
+        }
+        assertTrue(refreshes < 180 / 4, "refreshed on " + refreshes + " of 180 frames");
+    }
+
     @Test void invisibleHistoryDoesNotEmitAndReentryUsesAbsoluteAge() {
         for (int hidden : new int[]{0, 100, 10_000}) {
             var prep = new SmokePreparation();

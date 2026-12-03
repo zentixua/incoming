@@ -84,10 +84,12 @@ public final class Puffs implements SmokeGrid.Source {
     private boolean closed;
     /** Source time of last puff: no new ones beyond {@link #QUIET} exhausts source itself (debris fell or vanished). */
     private double lastFed = Double.NaN;
+    /** Source time of the first draw: the quiet interval of a source never fed counts from it. */
+    private double firstDrawn = Double.NaN;
     static final double QUIET = 1;
     private boolean gone;
-    /** Drawn as matter rows ({@link SmokeGrid.Source#matterRows}); the flash's smoke over a nuclear city keeps its puffs. */
-    private boolean rows = true;
+    /** Each puff is its own capsule of the matter rows ({@link SmokeGrid.Source#scattered}): the flash's wisps over a nuclear city. */
+    private boolean scattered;
 
     /**
      * The puffs are the nodes of one trail of smoke left by a moving thing, drawn as a strip through them in birth order
@@ -110,19 +112,24 @@ public final class Puffs implements SmokeGrid.Source {
         generation++;
     }
 
+    /** A world change or replay seek has cleared the grid since this source was made ({@link #forgetTrails}): it is drawn no more. */
+    public boolean forgotten() {
+        return counted != generation;
+    }
+
     private void counted(int delta) {
         if (trail && counted == generation) trailPuffs = Math.max(0, trailPuffs + delta);
     }
 
-    /** Keeps this source's puffs while the volume is on (the nuclear flash's smoke, {@link SmokeGrid.Source#matterRows}). */
-    public Puffs puffsOnly() {
-        rows = false;
+    /** The puffs lie far apart, each its own capsule ({@link SmokeGrid.Source#scattered}): the nuclear flash's smoke over a city. */
+    public Puffs spread() {
+        scattered = true;
         return this;
     }
 
     @Override
-    public boolean matterRows() {
-        return rows;
+    public boolean scattered() {
+        return scattered;
     }
 
     /**
@@ -230,7 +237,11 @@ public final class Puffs implements SmokeGrid.Source {
     public boolean emit(double seconds, SmokeGrid.Sink out) {
         if (gone) return false;
         double now = clock.applyAsDouble(seconds);
-        if (closeWhenQuiet && now - lastFed > QUIET) closed = true;
+        if (closeWhenQuiet) {
+            // a source never fed (its thing stopped or vanished before its first puff) ends a quiet interval after it was first drawn
+            if (Double.isNaN(lastFed) && Double.isNaN(firstDrawn)) firstDrawn = now;
+            if (now - (Double.isNaN(lastFed) ? firstDrawn : lastFed) > QUIET) closed = true;
+        }
         int was = puffs.size();
         puffs.removeIf(p -> now - p.born >= p.life || !Double.isNaN(p.until) && now >= p.until);
         counted(puffs.size() - was);
@@ -242,6 +253,9 @@ public final class Puffs implements SmokeGrid.Source {
             double t = Math.max(0, now - p.born);
             Thermal th = p.thermal;
             double fade = fade(p, t);
+            // its own identity: the replay's rates and a scattered source's parts follow each puff, not the emission order
+            if (scattered) out.part();
+            out.slot(p.id());
             out.blob(p.x + th.driftX(t), p.y + th.height(t), p.z + th.driftZ(t), th.sigmaH(t), th.sigmaV(t), p.soot * fade, p.dust * fade, 0,
                     dustR, dustG, dustB, th.kelvin(t), th.rise(t));
         }
@@ -265,7 +279,10 @@ public final class Puffs implements SmokeGrid.Source {
      */
     private double[] at = new double[7 * 16];
     private int[] ahead = new int[16], behind = new int[16];
-    private final java.util.Map<Integer, Integer> tails = new java.util.HashMap<>();
+    /** Each trail's newest puff so far ({@link #strips}): chain ids and puff indices, open addressing without boxing. */
+    private int[] tailChain = new int[32], tailPuff = new int[32];
+    /** A run end's direction ({@link #unit}). */
+    private final double[] unit = new double[3];
 
     /**
      * Each trail as strip pieces between neighbouring puffs ({@link #trail}): each node its puff's centre and section, its matter
@@ -281,7 +298,12 @@ public final class Puffs implements SmokeGrid.Source {
             ahead = new int[2 * n];
             behind = new int[2 * n];
         }
-        tails.clear();
+        int slots = Integer.highestOneBit(Math.max(4 * n, 16));
+        if (tailChain.length < slots) {
+            tailChain = new int[slots];
+            tailPuff = new int[slots];
+        }
+        java.util.Arrays.fill(tailPuff, 0, slots, -1);
         for (int i = n - 1; i >= 0; i--) {
             Puff p = puffs.get(i);
             double t = Math.max(0, now - p.born), fade = trailFade(p, t);
@@ -294,8 +316,11 @@ public final class Puffs implements SmokeGrid.Source {
             at[o + 4] = th.sigmaV(t);
             at[o + 5] = p.soot * fade;
             at[o + 6] = p.dust * fade;
-            Integer after = tails.put(p.chain, i);
-            ahead[i] = after == null ? -1 : after;
+            int h = (p.chain * 0x9E3779B9 >>> 8) & (slots - 1);
+            while (tailPuff[h] >= 0 && tailChain[h] != p.chain) h = (h + 1) & (slots - 1);
+            ahead[i] = tailPuff[h];
+            tailChain[h] = p.chain;
+            tailPuff[h] = i;
             behind[i] = -1;
         }
         for (int i = 0; i < n; i++) {
@@ -308,7 +333,8 @@ public final class Puffs implements SmokeGrid.Source {
             if (!keep[i]) continue;
             Puff p = puffs.get(i);
             int j = ahead[i];
-            out.slot(3 * p.id());
+            // each node lays at most two ends of END_PIECES pieces and one piece on: its own identities, never the next node's
+            out.slot((2 * RibbonNoise.END_PIECES + 1) * p.id());
             double sg = sigma(i);
             double share = share(i);
             if (behind[i] < 0 && j < 0) {
@@ -423,7 +449,12 @@ public final class Puffs implements SmokeGrid.Source {
     /** Unit direction from puff i to puff j (upright if they coincide). */
     private double[] unit(int i, int j) {
         double dx = at[7 * j] - at[7 * i], dy = at[7 * j + 1] - at[7 * i + 1], dz = at[7 * j + 2] - at[7 * i + 2], d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        return d > 1e-9 ? new double[]{dx / d, dy / d, dz / d} : new double[]{0, 1, 0};
+        if (d > 1e-9) {
+            unit[0] = dx / d; unit[1] = dy / d; unit[2] = dz / d;
+        } else {
+            unit[0] = 0; unit[1] = 1; unit[2] = 0;
+        }
+        return unit;
     }
 
     /**
@@ -460,14 +491,5 @@ public final class Puffs implements SmokeGrid.Source {
     @Override
     public long seed() {
         return seed;
-    }
-
-    /** Billow frame from youngest puff's growth (old billows already large, their frame barely changes). */
-    @Override
-    public double puffGrowth(double seconds) {
-        if (puffs.isEmpty()) return 2;
-        Puff p = puffs.getLast();
-        Thermal th = p.thermal;
-        return th.sigmaH(Math.max(0, clock.applyAsDouble(seconds) - p.born)) / Math.max(th.sigmaH(0), 1e-6);
     }
 }

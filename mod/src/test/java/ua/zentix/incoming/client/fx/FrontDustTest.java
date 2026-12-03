@@ -106,6 +106,43 @@ class FrontDustTest {
     }
 
     /**
+     * The patches go out around the ring by angle, so the matter rows' ten capsules (equal extinction shares in emission order) are
+     * ten sectors of it, each centred out on the ring; ring by ring, a capsule ran through the blast's centre.
+     */
+    @Test
+    void emittedAroundTheRingSoCapsulesAreSectors() {
+        FrontDust.Ground grass = (bx, bz) -> new FrontDust.Cover(63, false);
+        for (double kg : new double[]{18, 50, 450}) {
+            ChemicalFront front = ChemicalFront.cached(kg, true);
+            double[] ring = FrontLitter.tearRing(front, 1, 0);
+            FrontDust d = FrontDust.layout(null, new Vec3(0, 64, 0), front, ring[0], ring[1], 0, Air.CALM, grass, 0);
+            assertNotNull(d);
+            java.util.List<double[]> at = new java.util.ArrayList<>();
+            d.emitAt(1e3, new ua.zentix.incoming.client.fx.smoke.SmokeGrid.Sink() {
+                @Override public void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double soot,
+                                              double dust, double water, float r, float g, float b, double k, double rise) {
+                    at.add(new double[]{x, z});
+                }
+            });
+            double last = -Math.PI - 1e-9;
+            for (double[] p : at) {
+                double a = Math.atan2(p[1], p[0]);
+                assertTrue(a >= last - 1e-9, kg + " kg: emitted out of angle order");
+                last = a;
+            }
+            // ten equal runs of the emitted patches: each one's centre lies out on the ring, not at the blast
+            int n = at.size();
+            for (int b = 0; b < 10; b++) {
+                double sx = 0, sz = 0;
+                int from = b * n / 10, to = (b + 1) * n / 10;
+                for (int i = from; i < to; i++) { sx += at.get(i)[0]; sz += at.get(i)[1]; }
+                double r = Math.hypot(sx / (to - from), sz / (to - from));
+                assertTrue(r > 0.8 * ring[0], kg + " kg: sector " + b + " centre " + r + " m out, ring from " + ring[0]);
+            }
+        }
+    }
+
+    /**
      * General limit: after each explosion of a salvo or series of visible areas, everyone has no more than {@code ALL_PATCHES}; thinning
      *  does not lose or create mass (Σ area × contrast is the same for each explosion) and does not open the ring: each point
      *  of the disruption ring is within 2σ from the middle of the drawn billows. As long as there is someone to thin out, everyone has dust.

@@ -8,7 +8,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import ua.zentix.incoming.Incoming;
 
 /**
- * Effect particles. Types are only needed by {@code /particle incoming:smoke}, producing a default particle. Client
+ * Effect particles. Types are only needed by {@code /particle incoming:fire} and the like, producing a default particle. Client
  * spawns configured particles (size, lifetime color, incandescence, buoyancy) in its own pool and renders its own layer —
  * {@code client/fx/particle/Fx}, {@code client/fx/layer/FxLayer}; textures in {@code textures/fx/particle}
  * ({@code tools/gen_particles.py}) on its own atlas.
@@ -16,8 +16,6 @@ import ua.zentix.incoming.Incoming;
 public final class ModParticles {
     public static final DeferredRegister<ParticleType<?>> REGISTER = DeferredRegister.create(Registries.PARTICLE_TYPE, Incoming.MOD_ID);
 
-    /** Smoke, dust, steam billow (4 billows × 4 dissipation stages). */
-    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> SMOKE = register("smoke");
     /** Flame billow. */
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> FIRE = register("fire");
     /** Spark, incandescent fragment (stretched along velocity). */

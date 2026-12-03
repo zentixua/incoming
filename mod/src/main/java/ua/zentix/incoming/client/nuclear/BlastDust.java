@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Breach dust near the camera — a client cloud source (drawn by baked effects-layer billows, {@code far/SmokePuffs}): where
+ * Breach dust near the camera — a client cloud source (each streak a capsule of the volume's matter rows, {@code far/MatterRows}): where
  * the wave demolished blocks ({@code S2C.NukeDebris}), wind behind the front carries the pulverized material ({@link BlastGust}).
  * Dust leaves the breach while the positive-phase wind blows, more with stronger wind (fraction removed by a time is
  * the fraction of air displacement, {@link BlastWall#carriedShare}), forming a downwind streak: earliest dust travels farthest, by the air displacement since
@@ -24,10 +24,10 @@ import java.util.List;
  * the dust of the model over level ground; debris dust is the smaller part of the layer: wind lofts kilograms of soil).
  */
 final class BlastDust implements SmokeGrid.Source {
-    /** Breach streaks stay puffs (scattered clumps over the city: {@link SmokeGrid.Source#matterRows}). */
+    /** Each breach streak is its own capsule of the matter rows: streaks lie scattered over the city ({@link SmokeGrid.Source#scattered}). */
     @Override
-    public boolean matterRows() {
-        return false;
+    public boolean scattered() {
+        return true;
     }
 
     /**
@@ -46,10 +46,12 @@ final class BlastDust implements SmokeGrid.Source {
     /** Dust from a one-block breach forms a billow of this half-size, blocks. */
     static final double R0 = 0.5;
     /**
-     * Maximum streaks per detonation (each contributes up to 12 layer billows per frame): if no slots remain, a new streak closer to the camera
+     * Maximum streaks per detonation (each one capsule of the matter rows): if no slots remain, a new streak closer to the camera
      * replaces the farthest; otherwise it is not added — the wave approaches the camera, so the nearest breaches arrive last.
      */
     static final int MAX_STREAKS = 256;
+    /** The next streak's identity. */
+    private int nextId;
 
     /** Streak from one breach or a cluster: position, local wind, dust mass in kg, initial σ, distance from ground zero in m. */
     private static final class Streak {
@@ -63,8 +65,11 @@ final class BlastDust implements SmokeGrid.Source {
         /** The dust wave's drawn top over the streak's place, blocks: the layer it merges into ({@link #apart}). */
         double drawnTop = 1;
         long tick = Long.MIN_VALUE;
+        /** Its identity ({@link SmokeGrid.Sink#slot}): the same streak every frame while others end or are replaced. */
+        final int id;
 
-        Streak(double x, double y, double z, BlastGust gust, double mass, double r0, double groundM) {
+        Streak(double x, double y, double z, BlastGust gust, double mass, double r0, double groundM, int id) {
+            this.id = id;
             this.x = x;
             this.y = y;
             this.z = z;
@@ -129,7 +134,7 @@ final class BlastDust implements SmokeGrid.Source {
         }
         Detonation d = a.d;
         streaks.add(new Streak(at.x, at.y, at.z, BlastGust.at(a, at), mass, Math.max(R0, r0),
-                d.metres(Math.hypot(at.x - d.burst().x, at.z - d.burst().z))));
+                d.metres(Math.hypot(at.x - d.burst().x, at.z - d.burst().z)), nextId++));
     }
 
     /** World change, seek: dust disappears immediately. */
@@ -196,6 +201,8 @@ final class BlastDust implements SmokeGrid.Source {
             drawn++;
             tauMax = Math.max(tauMax, tau);
             massDrawn += mass;
+            out.part();
+            out.slot(s.id);
             out.segment(s.x + 0.5 * (hx + tx), s.y + 0.5 * (hy + ty), s.z + 0.5 * (hz + tz), 0.5 * (hx - tx), 0.5 * (hy - ty), 0.5 * (hz - tz),
                     sigma, sigma, 0, mass * DustModel.K_MIX / dustK, 0, dustR, dustG, dustB, CloudModel.T_AIR_K, 0);
             return false;
@@ -216,15 +223,5 @@ final class BlastDust implements SmokeGrid.Source {
     @Override
     public long seed() {
         return a.d.seed() ^ 0xD057L;
-    }
-
-    /** Billow frame follows the youngest streak's growth (older streaks already have large billows). */
-    @Override
-    public double puffGrowth(double seconds) {
-        if (streaks.isEmpty()) return 2;
-        Streak s = streaks.getLast();
-        double t = a.airTicks(0) + (seconds - SmokeGrid.seconds(0)) * 20;
-        parcel(s.gust, s.gust.arrival, t, parcel);
-        return Math.max(1, (s.r0 + parcel[3]) / s.r0);
     }
 }

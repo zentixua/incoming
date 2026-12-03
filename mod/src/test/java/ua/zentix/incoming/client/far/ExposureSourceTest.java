@@ -43,15 +43,4 @@ class ExposureSourceTest {
         assertEquals(List.of(), bad, "light of conventional weapons with night addictive, past addictive frame");
     }
 
-    /**
-     * billows of the smoke layer shines the same sky light as the blocks and particles in the open air ({@link FarView#sky}, light map),
-     *  and not {@link FarView#ambient}: with it, white smoke at night came out darker than the moonlit stone nearby (night trail of ZRK
-     *  billows, 22.10).
-     */
-    @Test
-    void puffsTakeTheWorldsSkyLight() throws IOException {
-        String text = Files.readString(CLIENT.resolve("far/SmokePuffs.java"));
-        assertEquals(false, text.contains("view.ambient()"), "SmokePuffs: sky light billows - FarView.sky, not ambient");
-        assertEquals(true, text.contains("view.skyLight()"), "SmokePuffs: sky light billows – FarView.sky");
-    }
 }

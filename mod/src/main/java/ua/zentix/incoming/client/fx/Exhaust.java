@@ -20,6 +20,7 @@ import ua.zentix.incoming.client.fx.plume.TrailModel.Trail;
 import ua.zentix.incoming.client.fx.particle.Fx;
 import ua.zentix.incoming.client.fx.layer.FxAtlas;
 import ua.zentix.incoming.client.fx.layer.FxLights;
+import ua.zentix.incoming.client.fx.smoke.Wisps;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.client.fx.smoke.FirePlume;
 import ua.zentix.incoming.client.fx.smoke.Puffs;
@@ -47,7 +48,7 @@ import java.util.WeakHashMap;
 /**
  * Engines in flight: plume (drawn by {@link ua.zentix.incoming.client.render.StrikeProjectileRenderer} from
  * {@link #plume}), fire and flashes on ignition and launch rail exit, sparks. Engine smoke is not drawn as particles: the trail is a ribbon along path
- * points, baked puffs where it is wide on screen ({@code client.far.FarFlightView}, law — {@link TrailModel}); the launch cloud is a
+ * points at every width ({@code client.far.FarFlightView}, law — {@link TrailModel}); the launch cloud is a
  * cloud source ({@code fx/smoke/LaunchCloud}: products while the jet strikes the ground, and dust it lifts).
  */
 public final class Exhaust {
@@ -256,13 +257,18 @@ public final class Exhaust {
         ua.zentix.incoming.util.Air air = ua.zentix.incoming.util.Air.of(level);
         double mach = VapourCollar.mach(e.speed() * 20, e.getY() - air.sea());
         if (!VapourCollar.forms(mach, air.humidity())) return;
+        // the tick's ring of condensation is one capsule of the volume's matter (Wisps)
+        collarWisps = Wisps.shared(collarWisps, 0xC011A2L, true).burst();
         for (int i = 0; i < 4; i++) {
             double a = r.nextDouble() * Mth.TWO_PI;
             Vec3 p = Local.at(e.position(), e.getYRot(), e.getXRot(), Math.cos(a) * radius, Math.sin(a) * radius, ahead - r.nextDouble());
-            Fx.smoke().size((float) (0.45 * radius), (float) (1.45 * radius)).life(7).color(0xF6F8FA, 0xFFFFFF).alpha(0.5f).fadeIn(1).fadeFrom(0.15f)
-                    .drag(0.7f).wind(0).spawn(level, p);
+            Wisps.spec().size(0.45 * radius, 1.45 * radius).life(7).color(0xFBFCFD).water().alpha(0.5).fadeIn(1, 0).fadeFrom(0.15)
+                    .drag(0.7).add(collarWisps, p.x, p.y, p.z, air);
         }
     }
+
+    /** Vapour collars' and canister puffs' billows ({@link Wisps}: volume matter, a capsule per burst). */
+    private static Wisps collarWisps, canisterWisps;
 
     // ---------------------------------------------------------------- anti-aircraft missile
 
@@ -305,11 +311,11 @@ public final class Exhaust {
         double risen = spec.ejectSpeed() * age - 0.5 * Ballistics.GRAVITY * age * age;
         Vec3 mouth = e.position().add(back.scale(risen + spec.noseLength()));
         RandomSource r = level.random;
+        canisterWisps = Wisps.shared(canisterWisps, 0xCA2157L, true).burst();
         for (int i = 0; i < 8; i++) {
             double a = r.nextDouble() * Mth.TWO_PI, out = 0.15 + r.nextDouble() * 0.2;
-            Vec3 v = new Vec3(Math.cos(a) * out, 0.05 + r.nextDouble() * 0.25, Math.sin(a) * out);
-            Fx.smoke().vel(v).size(0.6f, 2.4f + r.nextFloat()).life(30 + r.nextInt(14)).color(0xD9DCDF, 0xF2F3F4).alpha(0.55f).fadeIn(1)
-                    .fadeFrom(0.3f).drag(0.82f).spawn(level, mouth);
+            Wisps.spec().vel(Math.cos(a) * out, 0.05 + r.nextDouble() * 0.25, Math.sin(a) * out).size(0.6, 2.4 + r.nextFloat()).life(30 + r.nextInt(14))
+                    .color(0xE6E8EA).alpha(0.55).fadeIn(1, 0).fadeFrom(0.3).drag(0.82).wind(1).add(canisterWisps, mouth.x, mouth.y, mouth.z, ClientAir.now());
         }
     }
 
@@ -444,7 +450,8 @@ public final class Exhaust {
             }
             double now = SmokeGrid.seconds(0);
             Burning b = BURNING.get(e);
-            if (b == null) {
+            // a world change or replay seek cleared the grid: the piece's smoke starts a new source
+            if (b == null || b.smoke.forgotten()) {
                 b = new Burning(new Puffs(FarBlasts.air(level, p), 0.2f, 0.19f, 0.18f, e.getUUID().getLeastSignificantBits()).trail(), now);
                 BURNING.put(e, b);
                 SmokeGrid.add(b.smoke);
@@ -499,7 +506,7 @@ public final class Exhaust {
     /** The trail of {@code key} (made at its first call, at p, in colour {@code rgb}). */
     private static <K> Shed shed(Map<K, Shed> trails, K key, ClientLevel level, Vec3 p, float[] rgb, long seed) {
         Shed s = trails.get(key);
-        if (s == null) {
+        if (s == null || s.smoke.forgotten()) {
             double now = SmokeGrid.seconds(0);
             s = new Shed(new Puffs(FarBlasts.air(level, p), rgb[0], rgb[1], rgb[2], seed).trail(), now, p);
             trails.put(key, s);

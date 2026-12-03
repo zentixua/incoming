@@ -6,11 +6,10 @@
 #     "pillow>=10",
 # ]
 # ///
-"""Effect particle textures (smoke, sparks, flash, shock ring) drawn in code; fixed seed.
+"""Effect particle textures (sparks, flash, shock ring, ash) drawn in code; fixed seed.
 
   uv run tools/gen_particles.py   → mod/src/main/resources/assets/incoming/textures/fx/particle/…
 
-  smoke_00…15 — 4 smoke billows × 4 dissipation stages (billow "melts" at the edges), nearly white: particle supplies color;
   spark       — 16×16 light point (spark, stretched along velocity), flash — soft 64×64 flash (core and halo, no rays:
                 rays are a lens defect, not seen by the eye), ring — 128×128 shock-wave ring (dust strip, ragged edges);
   ../halo — 64×64 halo; color premultiplied by opacity, drawn additively. (The effects layer renders the exhaust jet
@@ -91,7 +90,7 @@ def blur(a, radius):
 
 
 def smoke(n=64):
-    """billows of smoke and 4 stage: illuminated from above-left, shadow below, edges in shreds; towards the last stage there is a sparse haze."""
+    """Generator consumption only (smoke is volume matter, no sprite): billows of smoke and 4 stage: illuminated from above-left, shadow below, edges in shreds; towards the last stage there is a sparse haze."""
     d, u, v = blobs(n, rng.integers(7, 12), 0.5, 0.26)
     detail = fbm(n, 4, 3)
     dens = blur(d * (0.7 + 0.45 * detail), 1.2)
@@ -203,11 +202,10 @@ if __name__ == "__main__":
         save(*paper(), "paper")
         print("ok")
         sys.exit(0)
+    # the smoke billows and static flame sprites are no textures (smoke is volume matter; fire particles play baked flame frames,
+    # tools/bake_fx flame-vdb): their generator consumption keeps the textures after them
     for i in range(4):
-        for k, (rgb, a) in enumerate(smoke()):
-            save(rgb, a, f"smoke_{i * 4 + k:02d}")
-    # here were the static flame sprites (fire particles play baked flame frames, tools/bake_fx flame-vdb): the same generator
-    # consumption keeps the textures after them
+        smoke()
     for i in range(8):
         fire()
     save(*spark(), "spark")

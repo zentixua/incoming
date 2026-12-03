@@ -16,7 +16,7 @@ import org.lwjgl.opengl.GL32;
 import org.lwjgl.opengl.GL45;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.far.FarRenderer;
-import ua.zentix.incoming.client.far.SmokePuffs;
+import ua.zentix.incoming.client.far.SmokeRibbons;
 import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
 import ua.zentix.incoming.client.nuclear.NukeLight;
 import ua.zentix.incoming.client.render.PlumeRenderer;
@@ -256,7 +256,7 @@ public final class FxViews {
         final WaterDecal.ViewState water = new WaterDecal.ViewState();
         final SmokeGrid.ViewState grid = new SmokeGrid.ViewState();
         final FarRenderer.ViewState far = new FarRenderer.ViewState();
-        final SmokePuffs.ViewState puffs = new SmokePuffs.ViewState();
+        final SmokeRibbons.ViewState puffs = new SmokeRibbons.ViewState();
         final PlumeRenderer.ViewState plumes = new PlumeRenderer.ViewState();
         final NukeLight.ViewState light = new NukeLight.ViewState();
 
