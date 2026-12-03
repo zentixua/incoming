@@ -9,6 +9,7 @@ uniform float PallHeroBudget;
 uniform vec3 HeroSky;
 uniform sampler2D HeroLight;
 uniform float HeroLightReady;
-// the previous medium volume's far boundary (its own slicing: HeroTiles.gridFar of the previous frame)
+// the previous medium volume's far boundary (its own slicing: HeroTiles.gridFar of the previous frame), and y 1 when the previous
+// frame's sums (Sampler3) are the grid's: its cells hidden behind them keep their value
 uniform vec4 HeroGridPrev;
 #moj_import <incoming:fx_pall.glsl>

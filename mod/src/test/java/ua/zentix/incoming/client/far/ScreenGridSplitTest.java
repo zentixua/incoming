@@ -73,6 +73,30 @@ class ScreenGridSplitTest {
         assertTrue(onScreen > 100, "volumes on screen " + onScreen);
     }
 
+    /** Every tile's grid list goes by its entries' first slice (a cell stops at the first past its own; a pixel's carve likewise). */
+    @Test
+    void gridListsGoByFirstSlice() {
+        float[] table = new float[MushroomField.WIDTH * MushroomField.ROWS * 4];
+        int n = RaidTilesTest.raid(table, 150, 7);
+        HeroTilesAccess.reset();
+        HeroTilesAccess.bin(table, n, RaidTilesTest.view(), 10, true, false);
+        int lists = MushroomField.GRID_ROW * MushroomField.WIDTH * 4, pool = lists + ua.zentix.incoming.client.fx.layer.HeroTiles.GRID_HEADER * 4;
+        int tiles = ua.zentix.incoming.client.fx.layer.HeroTiles.TILES_X * ua.zentix.incoming.client.fx.layer.HeroTiles.TILES_Y, checked = 0;
+        for (int t = 0; t < tiles; t++) {
+            int first = (int) table[lists + t * 4], count = (int) table[lists + t * 4 + 1], last = -1;
+            java.util.Set<Integer> seen = new java.util.HashSet<>();
+            for (int i = 0; i < count; i++) {
+                int v = (int) table[pool + first + i], s0 = (v >> 10) & 63, s1 = v >> 16;
+                assertTrue(s0 >= last, "tile " + t + " entry " + i + " first slice " + s0 + " after " + last);
+                assertTrue(s1 >= s0, "tile " + t + " entry " + i + " slices " + s0 + ".." + s1);
+                assertTrue(seen.add(v & 1023), "tile " + t + " lists volume " + (v & 1023) + " once");
+                last = s0;
+                checked++;
+            }
+        }
+        assertTrue(checked > 10000, "entries " + checked);
+    }
+
     /** Without the grid (a frame with nuclear matter) every volume keeps the ray at weight 1, as before the grid. */
     @Test
     void withoutTheGridEveryVolumeIsInTheRay() {

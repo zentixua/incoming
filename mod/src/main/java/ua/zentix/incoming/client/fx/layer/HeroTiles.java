@@ -44,6 +44,13 @@ public final class HeroTiles {
     private static final int[] RECT = new int[MAX * RECTS * 4];
     /** Squared box distance (float bits, order-preserving for non-negative values) above, slot below. */
     private static final long[] ORDER = new long[MAX];
+    /**
+     * The grid's order: a volume's first slice anywhere (its nearest box's) above, its place in {@link #ORDER} below. Its entries
+     * carry that first slice, so every tile's list is sorted by it: a cell stops at the first entry past its slice, a pixel's
+     * carve at the first that begins behind its nearest volume with matter.
+     */
+    private static final long[] GRID_ORDER = new long[MAX];
+    private static final int[] GRID_FIRST = new int[MAX];
     /** Each listed row's rects' view depths (near, far; clip w) for the grid's slices. */
     private static final float[] DEPTH = new float[MAX * RECTS * 2];
     /** Each listed row's size on screen ({@link #score}) and ray weight ({@link #near}). */
@@ -224,8 +231,8 @@ public final class HeroTiles {
     }
 
     /**
-     * A grid list entry: volume number + 1 (at most {@code MushroomField.HERO_ROWS} × 16 = 512) and its first and last slice
-     * there, exact in a float (hero.glsl heroGridEntry): number + 1024 · first + 65536 · last.
+     * A grid list entry: volume number + 1 (at most {@code MushroomField.HERO_ROWS} × 16 = 512), its first slice (anywhere: the
+     * lists' order) and its last slice there, exact in a float (hero.glsl heroGridEntry): number + 1024 · first + 65536 · last.
      */
     static float packed(int id, int first, int last) {
         return id + 1024f * first + 65536f * last;
@@ -243,6 +250,19 @@ public final class HeroTiles {
     private static int lists(float[] table, int lists, int header, int pool, int n, float far, boolean gridSide) {
         int[] demandOf = gridSide ? GRID_DEMAND : DEMAND, start = gridSide ? GRID_START : START, fill = gridSide ? GRID_FILL : FILL;
         float[] last = gridSide ? GRID_LAST : LAST;
+        long[] order = ORDER;
+        if (gridSide) {
+            // by each volume's first slice, then nearest box first
+            for (int i = 0; i < n; i++) {
+                int s = (int) ORDER[i], k = SLICES - 1;
+                for (int b = 0; b < RECTS; b++) if (RECT[(s * RECTS + b) * 4] >= 0) k = Math.min(k, slice(DEPTH[(s * RECTS + b) * 2], far));
+                GRID_FIRST[s] = k;
+                GRID_ORDER[i] = ((long) k << 32) | i;
+            }
+            Arrays.sort(GRID_ORDER, 0, n);
+            for (int i = 0; i < n; i++) GRID_ORDER[i] = ORDER[(int) GRID_ORDER[i]];
+            order = GRID_ORDER;
+        }
         int tiles = TILES_X * TILES_Y;
         Arrays.fill(demandOf, 0, tiles, 0);
         Arrays.fill(fill, 0, tiles, 0);
@@ -250,7 +270,7 @@ public final class HeroTiles {
         Arrays.fill(last, 0, tiles, 0f);
         long demand = 0;
         for (int i = 0; i < n; i++) {
-            int s = (int) ORDER[i];
+            int s = (int) order[i];
             if (gridSide ? WEIGHT[s] >= 1 : WEIGHT[s] <= 0) continue;
             float id = SLOT[s] + 1;
             for (int b = 0; b < RECTS; b++) {
@@ -295,15 +315,16 @@ public final class HeroTiles {
         int at = lists + header * 4, e = 0, lost = 0;
         Arrays.fill(last, 0, tiles, 0f);
         for (int i = 0; i < n; i++) {
-            int s = (int) ORDER[i];
+            int s = (int) order[i];
             if (gridSide ? WEIGHT[s] >= 1 : WEIGHT[s] <= 0) continue;
             int id = SLOT[s] + 1;
             for (int b = 0; b < RECTS; b++) {
                 int r = (s * RECTS + b) * 4;
                 if (RECT[r] < 0) continue;
+                // the volume's first slice anywhere (the lists' order) and this box's last
                 int s0 = 0, s1 = 0;
                 if (gridSide) {
-                    s0 = slice(DEPTH[(s * RECTS + b) * 2], far);
+                    s0 = GRID_FIRST[s];
                     s1 = slice(DEPTH[(s * RECTS + b) * 2 + 1], far);
                 }
                 for (int ty = RECT[r + 1]; ty <= RECT[r + 3]; ty++)

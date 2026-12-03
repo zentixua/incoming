@@ -1032,10 +1032,14 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
     int last = far < firstZ ? 0 : min(int(floor(log(far / HeroGridF.y) / froxelGrowth(HeroGridF))), PALL_FROXEL_SLICES - 1);
     int best = -1;
     float bestIn = 1e9, bestOut = 0.0, here = 0.0;
+    int taken = 0;
+    bool capped = false;
     for (int i = 0; i < count; i++) {
         ivec3 en = heroGridEntry(GRID_POOL * 4 + first + i);
         int e = en.x;
-        if (e < 0 || e >= n || en.y > last) continue;
+        // the list goes by first slice: past the world's, or beginning behind the nearest found, none of the rest is nearer
+        if (en.y > last || froxelBoundary(HeroGridF, float(en.y)) / axis >= bestIn) break;
+        if (e < 0 || e >= n) continue;
         ivec2 at = ivec2((e % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + e / HERO_PER_ROW);
         vec2 sp = pallBox(dir, texelFetch(Sampler7, at + ivec2(10, 0), 0).xyz, texelFetch(Sampler7, at + ivec2(11, 0), 0).xyz);
         sp = vec2(max(sp.x, 0.0), min(sp.y, scene));
@@ -1044,6 +1048,13 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
         if (heroT(7).w * (1.0 - heroT(11).w) <= 0.0) continue;
         heroChord(dir, sp.x, sp.y);
         if (gChOut <= gChIn || gChIn >= bestIn) continue;
+        // a bounded cost a pixel: GRID_CARVE volumes whose bounds it crosses (capped without finding matter, it keeps the cells'). A
+        // ray beside a raid's smoke crosses the padded bounds of dozens before (or without) one with matter: 16 left the blur
+        if (taken >= GRID_CARVE) {
+            capped = true;
+            break;
+        }
+        taken += 1;
         float h = heroCarveHere(dir, gChIn, gChOut);
         if (h <= 1e-7) continue;
         best = e;
@@ -1052,6 +1063,7 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
         here = h;
     }
     if (best < 0) {
+        if (capped) return;
         gCarveT = -1.0;
         gCarveF = 0.0;
         return;
@@ -1084,9 +1096,6 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
 // sampled, so a slice 130 m deep at 1 km holds a 10 m plume whole every frame, no hit or miss; Hillaire 2015 integrates each
 // froxel's depth analytically for the same reason). Billows finer than the cell average out over frames (the cone: the cell's
 // width), the light from the volumes' cache (heroLit) without billow self-shadow
-// noise-free envelope samples a grid volume's span takes in a cell (stratified, jittered): an old cloud's rolled-up cap and thin
-// stem fill a fifth of their parts' bounds, and three samples found none in most frames over most of a raid's cloud
-const int GRID_ENVELOPE = 6;
 
 vec4 heroGridCell(vec3 dir, float t0, float t1, float jitter, vec2 ndc, int k) {
     ivec2 tile = clamp(ivec2(floor((ndc * 0.5 + 0.5) * vec2(HERO_TILES_X, HERO_TILES_Y))), ivec2(0), ivec2(HERO_TILES_X - 1, HERO_TILES_Y - 1));
@@ -1096,11 +1105,14 @@ vec4 heroGridCell(vec3 dir, float t0, float t1, float jitter, vec2 ndc, int k) {
     vec4 sum = vec4(0.0);
     gHeroFine = false;
     gReuse = false;
+    int taken = 0, checked = 0;
     for (int i = 0; i < count; i++) {
         ivec3 en = heroGridEntry(GRID_POOL * 4 + first + i);
         int e = en.x;
-        // outside the slices its boxes reach over this tile: not read
-        if (e < 0 || e >= n || k < en.y || k > en.z) continue;
+        // the list goes by first slice: past this cell's, none of the rest reaches it; before, one whose boxes end in front is
+        // not read
+        if (en.y > k) break;
+        if (e < 0 || e >= n || k > en.z) continue;
         ivec2 at = ivec2((e % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + e / HERO_PER_ROW);
         vec2 sp = pallBox(dir, texelFetch(Sampler7, at + ivec2(10, 0), 0).xyz, texelFetch(Sampler7, at + ivec2(11, 0), 0).xyz);
         sp = vec2(max(sp.x, t0), min(sp.y, t1));
@@ -1110,12 +1122,17 @@ vec4 heroGridCell(vec3 dir, float t0, float t1, float jitter, vec2 ndc, int k) {
         if (wgt <= 0.0) continue;
         heroChord(dir, sp.x, sp.y);
         if (gChOut <= gChIn) continue;
+        // a bounded cost a cell: GRID_MOST volumes with matter here (by first slice), GRID_CHECKS whose bounds it crosses, or until
+        // it is opaque (padded bounds overlap far more than matter: a cap on bounds alone left the cells' matter out)
+        if (taken >= GRID_MOST || checked >= GRID_CHECKS || sum.w > GRID_OPAQUE) break;
+        checked += 1;
         float tau;
         vec4 r;
         gCrowd = false;
         if (gMatter && !gPlume) {
             // a matter row: its noise-free law over the span, lit once at its deepest place (heroCrowd, as past a pixel's samples)
             if (gChTau <= 1e-6) continue;
+            taken += 1;
             heroCrowd();
             r = heroStep(dir * gChAt, gChAt * gPixel);
             tau = gChTau;
@@ -1134,6 +1151,7 @@ vec4 heroGridCell(vec3 dir, float t0, float t1, float jitter, vec2 ndc, int k) {
                 }
             }
             if (best <= 0.0) continue;
+            taken += 1;
             float tauEnv = env * len / float(GRID_ENVELOPE);
             r = heroStep(dir * at, at * gPixel);
             tau = tauEnv * r.w / best;

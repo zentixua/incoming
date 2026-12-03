@@ -91,15 +91,25 @@ paths:
   in 256–16384 blocks; the previous volume keeps its own slicing, `HeroGridPrev`). A volume's ray weight (texel 11.w) rises
   smoothly across ±15 % of the size threshold, which follows the `heroNear`-th size over `NEAR_SETTLE` 0.3 s, so it crossfades
   between ray and grid, never pops; the ray never takes more than twice `heroNear` (the threshold's lag after a jump).
-  The grid's cells walk cluster lists (`HeroTiles` tiles × `BINS` 4 depth bins of 16 slices, `MushroomField.GRID_ROW`, a raid of
-  150 strikes seen from 100 m up asks 160 000 entries with 4 bins, 280 000 with 8: `ScreenGridSplitTest`); each volume within its
-  parts' span inside the cell (`heroChord`): a matter row its Gaussian law over the span exactly, a cloud or plume one sample at
-  the cell's jitter over the span times the span (a 10 m plume in a 130 m slice is whole every frame, no hit or miss), lit from
-  the light cache without billow self-shadow, billows finer than the cell averaged by the jitter over frames. The volumes' ray
-  reads the grid's sums in depth order (`heroGridTo`): before each crossing the grid between the last point and the crossing's
-  entry, after the last to the world, as differences of the sums (light and share seen from the eye), so both composite front
-  to back as one medium; the composite and the layer's mix then find the near volume cleared (the ray holds it). Frames with
-  nuclear matter keep every volume in the general ray (no grid there).
+  The grid's lists are one per screen tile (`HeroTiles`, `MushroomField.GRID_ROW`), each entry the volume and the slices its
+  boxes reach there packed in one float (`HeroTiles.packed`): a cell skips a volume outside its slice without reading it (depth
+  bins of 16 slices asked 160 000 entries at a 150-strike raid seen from 100 m up and dropped a pool's worth at 300; per-entry
+  slices ask 52 000 / 106 000, `ScreenGridSplitTest`). A cell takes each volume within its parts' span inside the cell (`heroChord`):
+  a matter row its Gaussian law over the span exactly; a cloud or plume its noise-free envelope at `GRID_ENVELOPE` 6 jittered places
+  (the depth) and the billows at the densest (a control variate: the parts' bounds are padded by the billows' reach and an old
+  cloud's rolled-up cap and thin stem fill a fifth of them, so one billowed sample over the span was empty most frames), lit from
+  the light cache without billow self-shadow. The cells alone draw a cloud metres wide as a soft blob (12–16 px cells: soap, by
+  frames), so the volumes' ray restores detail at the pixel (`heroCarve`): it walks its tile's grid list for the nearest volume
+  whose billowed matter its own ray crosses (three samples over the span) and gives the grid's stretch holding that span's middle
+  that volume's share of the stretch's depth times its matter here over its envelope's mean across the cell (four places a half
+  cell aside): its silhouette and billows are its own, as the ray draws them; others behind or beside stay as the cells hold them;
+  a ray crossing no grid volume's matter takes none of the grid (the cells' blur past their silhouettes, drawn as airlight far off).
+  Records of each cell's strongest volumes (per-cell, then per-column) failed by frames: a cell's samples miss thin envelopes most
+  frames, so records were sparse and left halos and cell-sized holes. The volumes' ray reads the grid's sums in depth order
+  (`heroGridTo`): before each crossing the grid between the last point and the crossing's entry, after the last to the world, as
+  differences of the sums (light and share seen from the eye), so both composite front to back as one medium; the composite and
+  the layer's mix then find the near volume cleared (the ray holds it). Frames with nuclear matter keep every volume in the
+  general ray (no grid there).
   Light by the open-sky laws, not the pall's: sky light on matter as on open-sky blocks (`PallPass.Frame.heroSky`; the
   pall's sky colour drew it blue by day and black at dusk), fire light with reach 16 r and on-screen cap (`fx_balls.glsl`;
   unclipped, a crater fire 80 m below lit the night cap flat orange). Volumes enter the near volume only as the screen grid: a

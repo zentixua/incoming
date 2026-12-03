@@ -690,6 +690,10 @@ public final class PallPass {
      * grid's far boundary of the frame that wrote it ({@code HeroTiles.gridFar}): the next reads it in its own slicing.
      */
     private static boolean volumeGrid;
+    /** The screen grid's sums ({@link #gridSum}) hold the last frame's. */
+    private static boolean sumsGrid;
+    /** The screen grid's sums: the near volume's sum atlas of its own (VOLUME[2] stays clear air in such frames), size of VOLUME[2]. */
+    private static int gridSum = -1, gridSumFbo = -1, gridSumW, gridSumH;
     private static float volumeGridFar = HeroTiles.GRID_FAR_MIN;
     /**
      * The conventional volumes' light cache ({@code fx_hero_light}, hero.glsl {@code heroLit}): {@link #HERO_LIGHT_N}³ nodes of
@@ -1067,7 +1071,7 @@ public final class PallPass {
         // a frame of them alone the near few go to the ray's lists, the rest to the screen grid's (gridOn)
         boolean gridOn = false;
         if (f.heroCount > 0) {
-            boolean gridAllowed = !warming && heroFroxel != null && heroMarch != null && f.heroesOnly();
+            boolean gridAllowed = !warming && heroFroxel != null && heroMarch != null && gridSumFbo != -2 && f.heroesOnly();
             HeroTiles.bin(f.mushrooms, f.heroCount, VIEW_PROJECTION, DustWallDiag.heroNear >= 0 ? DustWallDiag.heroNear : f.quality.heroNear, gridAllowed,
                     !FxViews.secondary());
             gridOn = HeroTiles.gridFar() > 0;
@@ -1175,6 +1179,7 @@ public final class PallPass {
             GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
             GL11.glClearColor(0f, 0f, 0f, 0f);
             volumeHistory = false;
+            sumsGrid = false;
             stamp(timing, 1);
             stamp(timing, 2);
             stamp(timing, 3);
@@ -1274,7 +1279,10 @@ public final class PallPass {
                 RenderSystem.setShaderTexture(0, VOLUME[volumeLatest]);
                 m.safeGetUniform("PallFrame").set((float) (frame % 4096), step.steps, factor, f.eyeDust.x);
                 m.safeGetUniform("PallFroxel").set(tile, VOLUME_NEAR, volumeFar, warming ? 1f : (float) step.volume());
-                m.safeGetUniform("HeroGridPrev").set(volumeGridFar, 0f, 0f, 0f);
+                // the previous frame's sums for the cells they hid (Sampler3: the grid reads no fire map)
+                boolean sumsPast = gridVolume && volumePast && sumsGrid && gridSum >= 0;
+                if (sumsPast) RenderSystem.setShaderTexture(3, gridSum);
+                m.safeGetUniform("HeroGridPrev").set(volumeGridFar, sumsPast ? 1f : 0f, 0f, 0f);
                 m.safeGetUniform("PallFroxelFrame").set(w, h, warming ? VOLUME_CURRENT : volumeShare(step.volume()), volumePast ? 1f : 0f);
                 m.safeGetUniform("PrevViewProj").set(PREVIOUS);
                 // (w: the previous volume's cell width, its own across a floor rung's wider cells)
@@ -1306,15 +1314,19 @@ public final class PallPass {
                     RenderSystem.viewport(0, 0, volumeW, volumeH);
                     RenderSystem.setShaderTexture(1, VOLUME[3]);
                 }
-                GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, VOLUME_FBOS[2]);
+                // the grid's sums in their own target (the near volume stays clear air for the composite; they stay for the next
+                // frame's hidden cells)
+                GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, gridVolume && !warming && gridSum() ? gridSumFbo : VOLUME_FBOS[2]);
                 fs.safeGetUniform("PallSumBlocks").set(warming ? 0f : 2f);
                 quad(fs, false, warming);
+                sumsGrid = gridVolume && !warming && gridSum >= 0;
                 stamp(timing, 3);
             }
         }
         stamp(timing, 4);
         if (gridOn) {
-            // the volumes' ray holds the screen grid (heroGridTo): the composite and the layer's mix must not lay its sums again
+            // the volumes' ray holds the screen grid (heroGridTo, its sums in GRID_SUM): the composite and the layer's mix find the
+            // near volume clear air
             GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, VOLUME_FBOS[2]);
             RenderSystem.viewport(0, 0, volumeW, volumeH);
             GL11.glClearColor(0f, 0f, 0f, 1f);
@@ -1589,7 +1601,7 @@ public final class PallPass {
             if (s == heroMarch && VOLUME[2] >= 0) {
                 // the screen grid's sums (read only while HeroGridOn)
                 GlStateManager._activeTexture(GL13.GL_TEXTURE0 + HERO_GRID_UNIT);
-                GL11.glBindTexture(GL11.GL_TEXTURE_2D, VOLUME[2]);
+                GL11.glBindTexture(GL11.GL_TEXTURE_2D, gridSum >= 0 ? gridSum : VOLUME[2]);
                 GlStateManager._activeTexture(unit);
                 Uniform.uploadInteger(Uniform.glGetUniformLocation(s.getId(), "HeroGrid"), HERO_GRID_UNIT);
             }
@@ -2124,6 +2136,37 @@ public final class PallPass {
             Arrays.fill(VOLUME_TILES, 0);
         }
         return ok;
+    }
+
+    /** The screen grid's sums target at the near volume's size, made or resized at first use; false: it failed (no grid). */
+    private static boolean gridSum() {
+        if (gridSumFbo == -2) return false;
+        if (gridSum >= 0 && gridSumW == volumeW && gridSumH == volumeH) return true;
+        int previous = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+        if (gridSum < 0) gridSum = GlStateManager._genTexture();
+        if (gridSumFbo < 0) gridSumFbo = GlStateManager.glGenFramebuffers();
+        GlStateManager._bindTexture(gridSum);
+        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GlConst.GL_LINEAR);
+        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_LINEAR);
+        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_S, GlConst.GL_CLAMP_TO_EDGE);
+        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_T, GlConst.GL_CLAMP_TO_EDGE);
+        GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, volumeW, volumeH, 0, GL11.GL_RGBA, GL11.GL_FLOAT, null);
+        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, gridSumFbo);
+        GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GlConst.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, gridSum, 0);
+        boolean ok = GlStateManager.glCheckFramebufferStatus(GlConst.GL_FRAMEBUFFER) == GlConst.GL_FRAMEBUFFER_COMPLETE;
+        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, previous);
+        if (!ok) {
+            Incoming.LOG.error("Volume screen grid: sums {}×{} not created, every volume is marched per pixel", volumeW, volumeH);
+            GlStateManager._glDeleteFramebuffers(gridSumFbo);
+            GlStateManager._deleteTexture(gridSum);
+            gridSum = -1;
+            gridSumFbo = -2;
+            return false;
+        }
+        gridSumW = volumeW;
+        gridSumH = volumeH;
+        sumsGrid = false;
+        return true;
     }
 
     /**

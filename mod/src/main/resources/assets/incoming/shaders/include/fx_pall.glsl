@@ -1899,6 +1899,20 @@ void main() {
         fragColor = before;
         return;
     }
+    // a cell the grid's own matter hid last frame (its previous sums, Sampler3, seen to this cell's front under GRID_HIDDEN) keeps
+    // its value: a ray stops where it is opaque, and so does the grid (a raid seen from inside its smoke hides most cells)
+    if (before.w >= 0.0 && HeroGridPrev.y > 0.5) {
+        vec4 clip = PrevViewProj * vec4(dir * t0 + PallReproject.xyz, 1.0);
+        if (clip.w > 1e-3) {
+            vec2 was = (clip.xy / clip.w * 0.5 + 0.5) * PallFroxelFrame.xy;
+            vec4 F0 = vec4(PallReproject.w, PallFroxel.y, HeroGridPrev.x, 0.0);
+            if (all(greaterThanEqual(was, vec2(0.0))) && all(lessThan(was, PallFroxelFrame.xy))
+                    && froxelNear(Sampler3, F0, was, clip.w).a < GRID_HIDDEN) {
+                fragColor = before;
+                return;
+            }
+        }
+    }
     pallLighting(dir);
     // the cell's width at distance 1: billows finer than the cell average out (heroStep's cone)
     vec4 farNext = InvViewProj * vec4(((pixel + vec2(0.0, PallFroxel.x)) / PallFroxelFrame.xy) * 2.0 - 1.0, 1.0, 1.0);

@@ -16,6 +16,17 @@ const int HERO_POOL = 768;
 // tile's nearest first; an entry is the volume's number + 1 + 1024 · its first slice there + 65536 · its last (HeroTiles.packed)
 const int GRID_ROW = HERO_LIST_ROW + 96;
 const int GRID_POOL = 768;
+// noise-free envelope samples a grid volume's span takes in a cell (stratified, jittered): an old cloud's rolled-up cap and thin
+// stem fill a fifth of their parts' bounds, and three samples found none in most frames over most of a raid's cloud
+const int GRID_ENVELOPE = 6;
+// volumes a cell evaluates at most, and the cell's optical depth past which it takes no more: its cost stays bounded at any
+// number of strikes (what a cell holds past them is hidden in a cell that deep, or behind the first few)
+const int GRID_MOST = 6;
+const int GRID_CHECKS = 16;
+const int GRID_CARVE = 48;
+const float GRID_OPAQUE = 6.0;
+// a cell behind less than this share of what lies in front still seen is hidden (fx_hero_froxel keeps its value)
+const float GRID_HIDDEN = 0.02;
 
 // the cloud or matter row number at pool entry e of the tile lists (−1: none)
 int heroListEntry(sampler2D table, int e) {
