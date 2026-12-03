@@ -97,6 +97,17 @@ class ScreenGridSplitTest {
         assertTrue(checked > 10000, "entries " + checked);
     }
 
+    /** No near volume (a setting or rung that draws every one in the grid): all in the grid, none in the ray, nothing out of bounds. */
+    @Test
+    void noNearVolumesPutsAllInTheGrid() {
+        float[] table = new float[MushroomField.WIDTH * MushroomField.ROWS * 4];
+        int n = RaidTilesTest.raid(table, 150, 7);
+        HeroTilesAccess.reset();
+        HeroTilesAccess.bin(table, n, RaidTilesTest.view(), 0, true, true);
+        for (int k = 0; k < n; k++) assertEquals(0, weight(table, k), 0, "volume " + k);
+        assertTrue(HeroTilesAccess.gridFar() >= 256);
+    }
+
     /** Without the grid (a frame with nuclear matter) every volume keeps the ray at weight 1, as before the grid. */
     @Test
     void withoutTheGridEveryVolumeIsInTheRay() {

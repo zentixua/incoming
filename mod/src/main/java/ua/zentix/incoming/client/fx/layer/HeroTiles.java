@@ -388,6 +388,12 @@ public final class HeroTiles {
             if (settle) theta = grid ? 0 : -1;
             return;
         }
+        if (near <= 0) {
+            // every volume in the grid
+            Arrays.fill(WEIGHT, 0, n, 0f);
+            nearListed = 0;
+            return;
+        }
         System.arraycopy(SCORE, 0, SORTED, 0, n);
         Arrays.sort(SORTED, 0, n);
         // between the near-th and the next largest

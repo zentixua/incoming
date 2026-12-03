@@ -2374,6 +2374,9 @@ public final class PallPass {
         private int[] VOLUME_TILES = {0, 0, 0, 0};
         private int volumeLatest;
         private boolean volumeHistory;
+        private boolean volumeGrid, sumsGrid;
+        private float volumeGridFar = HeroTiles.GRID_FAR_MIN;
+        private int gridSum = -1, gridSumFbo = -1, gridSumW, gridSumH;
         private int latest;
         private int table = -1;
         private int mushrooms = -1;
@@ -2428,8 +2431,8 @@ public final class PallPass {
         void close() {
             dust.close();
             FxViews.textures(TEXTURES); FxViews.textures(VOLUME); FxViews.textures(FIRE); FxViews.textures(GROUND);
-            FxViews.textures(table, mushrooms, noise, blue, shadowMap, footMap, tauMap, frameCopy);
-            FxViews.framebuffers(FBOS); FxViews.framebuffers(VOLUME_FBOS); FxViews.framebuffers(shadowFbo, footFbo, tauFbo);
+            FxViews.textures(table, mushrooms, noise, blue, shadowMap, footMap, tauMap, frameCopy, gridSum);
+            FxViews.framebuffers(FBOS); FxViews.framebuffers(VOLUME_FBOS); FxViews.framebuffers(shadowFbo, footFbo, tauFbo, gridSumFbo);
             for (int query : QUERIES) if (query > 0) org.lwjgl.opengl.GL15.glDeleteQueries(query);
             org.lwjgl.system.MemoryUtil.memFree(groundBuffer); org.lwjgl.system.MemoryUtil.memFree(fireBuffer);
             org.lwjgl.system.MemoryUtil.memFree(tableBuffer); org.lwjgl.system.MemoryUtil.memFree(mushroomBuffer);
@@ -2502,6 +2505,27 @@ public final class PallPass {
             boolean oldvolumeHistory = PallPass.volumeHistory;
             PallPass.volumeHistory = volumeHistory;
             volumeHistory = oldvolumeHistory;
+            boolean oldvolumeGrid = PallPass.volumeGrid;
+            PallPass.volumeGrid = volumeGrid;
+            volumeGrid = oldvolumeGrid;
+            boolean oldsumsGrid = PallPass.sumsGrid;
+            PallPass.sumsGrid = sumsGrid;
+            sumsGrid = oldsumsGrid;
+            float oldvolumeGridFar = PallPass.volumeGridFar;
+            PallPass.volumeGridFar = volumeGridFar;
+            volumeGridFar = oldvolumeGridFar;
+            int oldgridSum = PallPass.gridSum;
+            PallPass.gridSum = gridSum;
+            gridSum = oldgridSum;
+            int oldgridSumFbo = PallPass.gridSumFbo;
+            PallPass.gridSumFbo = gridSumFbo;
+            gridSumFbo = oldgridSumFbo;
+            int oldgridSumW = PallPass.gridSumW;
+            PallPass.gridSumW = gridSumW;
+            gridSumW = oldgridSumW;
+            int oldgridSumH = PallPass.gridSumH;
+            PallPass.gridSumH = gridSumH;
+            gridSumH = oldgridSumH;
             boolean oldheroHistory = PallPass.heroHistory;
             PallPass.heroHistory = heroHistory;
             heroHistory = oldheroHistory;
