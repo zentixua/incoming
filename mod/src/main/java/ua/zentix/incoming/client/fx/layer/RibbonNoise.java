@@ -69,8 +69,8 @@ public final class RibbonNoise {
     /**
      * Pieces of a tube's drawn end (a trail's ends, both sides of a bend too sharp to share a joint, a puff run's ends): its depth
      * falls along it as across it, the law's Gaussian e^(−x²/2σ²), out to the strip's half-width {@link #edge}·σ, laid as this many
-     * pieces in line with depth linear between their nodes. Linear from τ₀ to nothing over 2σ, a trail of τ₀ 5 reached opacity 0.63 a
-     * fifth of the way in: a hard edge across it (frames round 5, missile 3 s).
+     * pieces in line with depth linear between their nodes. Linear from τ₀ to nothing over 2σ, a trail of τ₀ 5 reaches opacity
+     * 0.63 a fifth of the way in: a hard edge across it.
      */
     public static final int END_PIECES = 4;
 
@@ -138,8 +138,8 @@ public final class RibbonNoise {
      * {@code ribbonSunLump}, x and y): the light's direction in the strip's plane, unit sun, {@code sunAcross} along its across
      * vector and {@code sunAlong} along the trail; only the first octave (the lumps' own size), fading as {@link #depth}'s clumps
      * do. The matter the light crosses on its way to a place lies there: behind a lump the light comes through more of it, on a
-     * lump's sunward flank through less ({@link #sunShare}'s {@code lump}, {@code rise}). Without it a thick trail drew a smooth
-     * soft tube where real ones are billowed (look round 2).
+     * lump's sunward flank through less ({@link #sunShare}'s {@code lump}, {@code rise}). Without it a thick trail draws a smooth
+     * soft tube where real ones are billowed.
      */
     public static double[] sunLump(double y, double along, double scale, double sparse, double seconds, int seed, double sunAcross, double sunAlong,
                                    double pxAlong, double pxAcross) {
@@ -217,7 +217,7 @@ public final class RibbonNoise {
      * 1/(1 + e^(−1.702x)); what of the sun's light passes that depth is the two-stream slab's transmission of the smoke's own
      * albedo (s = √((1 − ω')/(1 − ω'g')), {@link #SUN_G}: R∞ = (1 − s)/(1 + s), k = 2s(1 − g')/(1 − s²g'),
      * T = (1 − R∞²)e^(−kτ)/(1 − R∞²e^(−2kτ))): white smoke passes most of it on scattered and its far side is grey, soot's is dark.
-     * With the beam alone the far side of a white SAM trail went near black (frames round 2). A thick trail's sunlit side is bright,
+     * With the beam alone the far side of a white SAM trail goes near black. A thick trail's sunlit side is bright,
      * its far side and core in its own shade; a thin one is lit through. {@code lump}: the clumps' share of that depth, {@code rise}
      * the lump's toward the light over the matter shown ({@link #sunLump}): the lumps' own relief.
      */

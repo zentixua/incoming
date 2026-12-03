@@ -10,9 +10,9 @@ import java.util.Random;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * A fading trail leaves without a blink (review round 1, {@code TornTrailCutProbe}): at the visibility threshold its break-up is
- * total and its clumps carry several times the mean depth, so a point dropped there took up to 0.17 of centre opacity off in one
- * frame (p90 0.063). The strip fades to nothing over the last doubling of depth ({@link FarSprites.Ribbons#end}).
+ * A fading trail leaves without a blink: at the visibility threshold its break-up is total and its clumps carry several times
+ * the mean depth, so a point dropped there takes up to 0.17 of centre opacity off in one frame (p90 0.063). The strip fades to
+ * nothing over the last doubling of depth ({@link FarSprites.Ribbons#end}).
  */
 class RibbonFadeTest {
     private static final double PIXEL = Math.toRadians(70) / 1080;

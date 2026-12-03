@@ -49,13 +49,13 @@ public final class FarRenderer {
      * Distant objects into effects-layer frame; fireballs also light frame particles ({@code lights}); bright
      * sources get visibility probes for their glare and veil ({@code probes}).
      */
-    public static void collect(FarView view, FxQuads out, FxLights lights, SourceProbes probes) {
+    public static void collect(FarView view, FxQuads out, FxLights lights, SourceProbes probes, float direct) {
         // smoke plans off the client thread (-Dincoming.smoke.inline=true: on it, as before, for comparison)
         if (!smokePlanner && !ua.zentix.incoming.client.fx.layer.FxViews.secondary()) {
             smokePlanner = true;
             if (!Boolean.getBoolean("incoming.smoke.inline")) SmokePuffs.planner(SmokePuffs.worker());
         }
-        SPRITES.begin(view, out, probes);
+        SPRITES.begin(view, out, probes, direct);
         if (scenarioHidden) {
             SPRITES.counts(LAST_FRAME);
             return;

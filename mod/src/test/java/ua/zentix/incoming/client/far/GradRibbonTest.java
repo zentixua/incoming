@@ -91,7 +91,7 @@ class GradRibbonTest {
         assertEquals(0, TrailModel.torn(TrailModel.INTACT), 1e-12);
         assertEquals(1, TrailModel.torn(TrailModel.THRESHOLD), 1e-12);
         assertEquals(0, TrailModel.torn(look(0)[0]), 1e-12, "a fresh Grad trail is whole");
-        // BM-21 footage: the salvo's trails stay continuous columns for their first ~10 s (frames round 1: torn into wisps by 8 s)
+        // BM-21 footage: the salvo's trails stay continuous columns for their first ~10 s, never torn into wisps by 8 s
         assertEquals(0, TrailModel.torn(look(10)[0]), 1e-12, "whole at 10 s");
         assertEquals(0, TrailModel.torn(look(20)[0]), 1e-12, "whole at 20 s, faint");
     }

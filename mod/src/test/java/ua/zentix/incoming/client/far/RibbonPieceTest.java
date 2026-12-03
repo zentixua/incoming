@@ -6,9 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * A projectile trail's ribbon pieces are never shorter than the trail is wide ({@link FarFlightView#anchor}, frames round 1:
- * the missile's booster trail at the launcher and a SAM trail turning toward the camera fanned into white spikes, slivers of
- * pieces metres long across a strip 3–5σ wide each side); the grid is fixed on the path, so pieces do not slide as the trail ages.
+ * A projectile trail's ribbon pieces are never shorter than the trail is wide ({@link FarFlightView#anchor}: pieces metres long
+ * across a strip 3–5σ wide each side are slivers, which fan into white spikes at a booster's launcher or where a SAM trail turns
+ * toward the camera); the grid is fixed on the path, so pieces do not slide as the trail ages.
  */
 class RibbonPieceTest {
     @Test

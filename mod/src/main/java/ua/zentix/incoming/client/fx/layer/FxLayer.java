@@ -351,7 +351,7 @@ public final class FxLayer {
         FxPool.INSTANCE.collect(new FxFrame(view, FRUSTUM, FOG), QUADS, view.partial());
         QUADS.nearestTexels(false);
         SmokeFrame.build(view.camera(), view.partial());
-        FarRenderer.collect(view, QUADS, LIGHTS, PROBES);
+        FarRenderer.collect(view, QUADS, LIGHTS, PROBES, sunLight(level, view.partial(), SUN)[3]);
         // flames of fires and burning debris light the smoke and particles around
         ua.zentix.incoming.client.fx.FireSmoke.lights(view, LIGHTS);
         ua.zentix.incoming.client.fx.Exhaust.lights(view, LIGHTS);

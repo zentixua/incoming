@@ -28,7 +28,7 @@ class LayerPartsTest {
         FarView view = view();
         quads.begin(view.left(), view.up());
         SourceProbes probes = new SourceProbes();
-        sprites.begin(view, quads, probes);
+        sprites.begin(view, quads, probes, view.sun().w());
         double[] light = new double[5];
         expect(EnumSet.of(FxQuads.Part.CLUBS), () -> sprites.puff6(0, 2, -40, 4, 3, FxAtlas.puff6(0, false), 0, 1, 0.5f, 0.5f, 0.5f, 0.8f));
         expect(EnumSet.of(FxQuads.Part.CLUBS), () -> sprites.puff6Flat(0, -3, -30, 6, 6, 2, 0, FxAtlas.puff6(1, false), 0, 1, 0.5f, 0.5f, 0.5f, 0.6f));
