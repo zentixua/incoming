@@ -44,7 +44,8 @@ LEAD_S = 30  # the player stands at the launch site this long before the first l
 STATION_REACH = 160  # blocks from the player within which a camera has the world (render distance 12 = 192, less a margin)
 DAY = 6000
 # where the mod set the launcher up for an order from LAUNCH (show_check.py, launcher entity position), per weapon
-LAUNCHERS = {}
+LAUNCHERS = {"lancet": (-2369.5, 69, 546.5), "shahed": (-2370.5, 69, 546.5), "grad": (2428.5, 64, 484.5),
+             "missile": (2428.5, 64, 484.5)}
 
 # Cameras of the ground strikes: eye (absolute), aim point, vertical fov. Eyes 1.7 m over open water at the beach's edge
 # (sea surface y 64); rays to their subject points are clear of every block (`sight_targets`, tools/raid_rig.py check).
@@ -58,10 +59,15 @@ CAMS = {
     # under the incoming path 100 m short of the target, 30 m off it over the water, looking up 12° toward the launch:
     # the projectile grows against the sky and passes over the camera (farther west the shore's trees hide its last 350 m)
     "approach": ((-1157.5, 65.7, 589.6), (-1458, 130, 559), 70),
-    "launch": ((-2300.0, 71.0, 600.0), (-2350, 75, 560), 60),  # replaced from the launcher's place (show_check)
+    # 55 m beside the western catapults (the Shahed's -2370.5 546.5, the Lancet's -2369.5 546.5; both fire east), south
+    # of them, square to the line of fire, eye 1.7 m: the catapult, the launch and the first 200 m of the climb
+    "launch": ((-2366.5, 68.7, 491.5), (-2339.5, 81.0, 546.5), 60),  # 3 m east: a grass knoll 13 m short hid the Shahed's rail
     # the eastern approach: 100 m short of the target, 30 m off the path over the water, looking up toward the east; a
     # house 450 m out hides the path beyond (the last 350 m are in view)
     "approach-east": ((-957.5, 65.7, 589.5), (-658, 130, 559), 70),
+    # 45 m beside the eastern launcher (2428.5 64 484.5, the Grad's and the missile's), north of it, square to its line of
+    # fire west, eye 1.7 m: the launcher, the launch cloud and the first 200 m in clear view
+    "launch-east": ((2419.4, 65.7, 529.7), (2398.5, 76.0, 485.1), 60),
 }
 
 
@@ -90,7 +96,9 @@ SHOWS = {
     # Shahed-136 from its catapult on the coast west of the town, along the shore at cruise height, a dive onto the beach.
     "show-shahed": {
         "weapon": "shahed", "launch_at": LAUNCH_SHAHED, "orders": [(0, "incoming salvo shahed 1 0 at {tx} {tz} from {lx} {lz} via {tx} {tz}")],
-        "hit_s": 35, "end_s": 191, "back_s": 12,
+        # show_check: the dive comes down 17-30 m past the aim point (two runs: the sand at -1041 66 566 at 38.0 s from the
+        # first launch point, a palm crown at -1035 80 552 at 35.8 s from this one); both in the impact camera's frame
+        "hit_s": 35.8, "end_s": 191, "back_s": 12, "impacts": [(-1041, 66, 566), (-1035, 80, 552)],
         "shots": [("launch", "-2", "10", "launch"), ("approach", "hit-14", "hit-5", "approach"), ("impact", "hit-4", "hit+70", "impact"),
                   ("end", "end-40", "end+5", "impact")],
     },
@@ -100,9 +108,9 @@ SHOWS = {
     # Arrival over the target about 43 s after launch, then loiter_time 25 s ±20 % (random per round) and the dive: the
     # impact falls at 65-75 s, so the impact shot runs from the arrival to the last dust of the latest dive.
     "show-lancet": {
-        "weapon": "lancet", "target": (-1112, 64, 590), "orbit": 40, "cruise_y": 110,
+        "weapon": "lancet", "target": (-1112, 64, 590), "orbit": 47, "cruise_y": 110,
         "orders": [(0, "incoming salvo lancet 1 0 at {tx} {tz} from {lx} {lz} via {tx} {tz}")],
-        "hit_s": 70, "end_s": 49, "back_s": 10,
+        "hit_s": 71.5, "end_s": 49, "back_s": 10,  # show_check: over the target at 43 s, circling 47 m out, the dive 71.5 s
         # 110 m upwind on the wind axis, over the water: the impact, the column and the whole orbit in clear view
         "cams": {"impact": ((-1071.8, 65.7, 693.1), (-1112, 95, 590), 60),
                  # on the shore 80 m short of its target, 10 m off its path, eye 1.7 m: the shore's trees stay below its line
@@ -115,16 +123,18 @@ SHOWS = {
     "show-grad": {
         "weapon": "grad", "launch_at": LAUNCH_EAST, "station": EAST_STATION, "orders": [(0, "incoming salvo grad 40 30 at {tx} {tz} from {lx} {lz}")],
         "config": {"max_salvo": 40},  # the BM-21's 40 tubes (world rule: largest salvo)
-        "hit_s": 40, "end_s": 69 + 20, "back_s": 21,
-        "cams": {"approach": ((-957.5, 65.7, 589.5), (-758, 230, 559), 70)},  # the eastern approach eye looking 29° up
-        "shots": [("launch", "-3", "20.5", "launch"), ("approach", "hit-8", "hit-1", "approach"), ("impact", "hit-2", "end+6", "wide")],
+        # show_check: the first rockets land 33 s after the first launch, the last at 51 s (ground dust 69 s after that)
+        "hit_s": 33, "end_s": 18 + 69, "back_s": 21,
+        "cams": {"approach": ((-957.5, 65.7, 589.5), (-758, 230, 559), 70),  # the eastern approach eye looking 29° up
+                 "launch": CAMS["launch-east"]},
+        "shots": [("launch", "-3", "20.5", "launch"), ("approach", "hit-4", "hit+1", "approach"), ("impact", "hit-1", "end+6", "wide")],
     },
     # Cruise missile from its launcher on the land to the east: 12 m over the ground and the shore, pop-up and dive.
     "show-missile": {
         "weapon": "missile", "launch_at": LAUNCH_EAST, "station": EAST_STATION,
-        "cams": {"approach": CAMS["approach-east"]},
+        "cams": {"approach": CAMS["approach-east"], "launch": CAMS["launch-east"]},
         "orders": [(0, "incoming salvo missile 1 0 at {tx} {tz} from {lx} {lz} via {tx} {tz}")],
-        "hit_s": 25, "end_s": 941, "back_s": 9,
+        "hit_s": 47.3, "end_s": 941, "back_s": 9,  # show_check: impact 47.3 s after launch
         "shots": [("launch", "-2", "8", "launch"), ("approach", "hit-9", "hit-2", "approach"), ("impact", "hit-3", "hit+90", "impact"),
                   ("burn", "hit+300", "hit+330", "impact"), ("end", "end-40", "end+5", "impact")],
     },
@@ -146,9 +156,11 @@ SHOWS = {
         "weapon": "shahed", "launch_at": LAUNCH_SHAHED, "orders": [(0, "incoming salvo shahed 1 0 at {tx} {tz} from {lx} {lz} via {tx} {tz}")],
         "commands": [(-LEAD_S * 20, "setblock {sx} {sy} {sz} incoming:sam"), ("arm", "data merge block {sx} {sy} {sz} {{ready:2}}")],
         "sam": (-1037, 64, 575), "arm_s": 26,  # open sand at the water's edge, open sky (under a roof it would not fire)
-        # show_check: interceptor off the rail 29.9 s, the drone shot down at 32.4 s, 233 m west of the SAM, 116 m up; the
+        # show_check: interceptor off the rail 27.3 s, the drone shot down at 30 s, 230 m west of the SAM, 116 m up; the
         # wreck falls onto the beach (end_s: its fall and the burst cloud's first half minute)
-        "hit_s": 32.4, "end_s": 30, "back_s": 10, "intercept": (-1267, 116, 537),
+        "hit_s": 30, "end_s": 30, "back_s": 10, "intercept": (-1264, 116, 557),
+        # 40 m east of the SAM over the water, eye 1.7 m, looking west 9° up: the rack in the left foreground, the drone's
+        # path 250-600 m out and the intercept (230 m out, 116 m up) mid-frame (rays checked)
         "cams": {"sam": ((-1000.5, 65.7, 590.5), (-1400, 130, 560), 60)},
         "shots": [("launch", "-2", "8", "launch"), ("intercept", "hit-10", "end+5", "sam")],
     },
@@ -293,6 +305,7 @@ def sight_targets(show, cam):
         return pts
     # the blast's core 1.5 m over the surface (a beach fence post 12 m short of the target hides the bare sand line from 185 m)
     pts = [("impact", (tx + 0.5, ty + 1.5, tz + 0.5))] + [(f"up{h}", (tx + 0.5, ty + h, tz + 0.5)) for h in (5, 10, 20, 40, 80)]
+    pts += [(f"impact{i}", (x + 0.5, y + 1.5, z + 0.5)) for i, (x, y, z) in enumerate(show.get("impacts", []))]
     if cam == "wide":  # a salvo's spread around the target; Grad and the B-2's bomb fall steeply, no low path to see
         return pts + [(f"spread{dx},{dz}", (tx + dx + 0.5, ty + 3, tz + dz + 0.5)) for dx, dz in ((-15, 0), (15, 0), (0, -15), (0, 15))]
     if show.get("orbit"):  # a loitering munition circles over the target and dives from there: its circle, no low path

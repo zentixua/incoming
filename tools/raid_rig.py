@@ -626,7 +626,8 @@ def frame_stats(ft, start):
     if not rows:
         return None
     g0 = int(rows[0][0])
-    ms = sorted(float(r[1]) for r in rows if len(r) == 2 and start <= int(r[0]) - g0 <= start + RAID_TICKS)
+    span = showcase.take_ticks(show()) if show() else RAID_TICKS
+    ms = sorted(float(r[1]) for r in rows if len(r) == 2 and start <= int(r[0]) - g0 <= start + span)
     if not ms:
         return None
     pick = lambda q: ms[min(len(ms) - 1, int(q * len(ms)))]  # noqa: E731
