@@ -23,7 +23,7 @@ const int GRID_ENVELOPE = 6;
 // number of strikes (what a cell holds past them is hidden in a cell that deep, or behind the first few)
 const int GRID_MOST = 6;
 const int GRID_CHECKS = 16;
-const int GRID_CARVE = 48;
+const int GRID_CARVE = 32;
 const float GRID_OPAQUE = 6.0;
 // a cell behind less than this share of what lies in front still seen is hidden (fx_hero_froxel keeps its value)
 const float GRID_HIDDEN = 0.02;

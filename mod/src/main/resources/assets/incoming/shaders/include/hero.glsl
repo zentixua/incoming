@@ -1081,7 +1081,9 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
     }
     mean *= 0.2;
     gCarveT = tm;
-    gCarveF = clamp(here / max(mean, 1e-6), 0.0, 4.0);
+    // (at most twice the cells' depth: past the envelope's edge its mean falls to nothing while a billow's tip still has matter,
+    // and a larger factor drew the parts' bounds as a dark ring)
+    gCarveF = clamp(here / max(mean, 1e-6), 0.0, 2.0);
     gCarveTau = mean * (bestOut - bestIn);
 }
 #endif
@@ -1153,7 +1155,11 @@ vec4 heroGridCell(vec3 dir, float t0, float t1, float jitter, vec2 ndc, int k) {
             if (best <= 0.0) continue;
             taken += 1;
             float tauEnv = env * len / float(GRID_ENVELOPE);
+            // a cloud large on screen lights its billows (their own shadow toward the sun and the sky, as the ray does past
+            // HERO_FINE_PX pixels; gPixel here is a cell, PallFroxel.x pixels wide)
+            gHeroFine = !gMatter && max(heroT(0).w, heroT(13).w) > HERO_FINE_PX * max(at, 1.0) * gPixel / max(PallFroxel.x, 1.0);
             r = heroStep(dir * at, at * gPixel);
+            gHeroFine = false;
             tau = tauEnv * r.w / best;
         }
         if (r.w <= 1e-7 || tau <= 0.0) continue;

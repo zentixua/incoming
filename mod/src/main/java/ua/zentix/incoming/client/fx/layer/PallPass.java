@@ -130,7 +130,7 @@ public final class PallPass {
      * costs what the former LOW (quarter frame, 20 steps) did: half frame, a quarter of its rays per frame.
      */
     public enum Quality {
-        OFF(0, 0, 1, 0, 0, 0, 0, 0), LOW(2, 22, 2, 16, 7, 3, 2, 6), MEDIUM(2, 28, 1, 12, 15, 5, 4, 10), HIGH(2, 48, 1, 8, 24, 8, 4, 16);
+        OFF(0, 0, 1, 0, 0, 0, 0, 0), LOW(2, 22, 2, 16, 7, 3, 2, 4), MEDIUM(2, 28, 1, 12, 15, 5, 4, 6), HIGH(2, 48, 1, 8, 24, 8, 4, 10);
 
         final int factor, steps, interleave;
         /** Near volume cell width in full-frame pixels ({@link #VOLUME_FAR}). */
@@ -234,6 +234,15 @@ public final class PallPass {
      * the slices a frame cost 2.44–2.49 ms against 5.28 for all of them, MEDIUM (0.29); 5.1–5.2 against 12.2, HIGH (0.23).
      */
     static final double VOLUME_KEEP = 0.3;
+
+    /**
+     * The conventional volumes the per-pixel ray marches on rung {@code level} of {@code q}: the setting's below its own rung, half
+     * of it below LOW (the rungs a raid takes when the budget does not hold: there the ray's share of the frame is what the
+     * ladder cuts first, and the grid draws the rest).
+     */
+    static int nearCount(Quality q, int level) {
+        return level > Quality.LOW.step() ? Math.max(q.heroNear / 2, 2) : q.heroNear;
+    }
 
     /** A near-volume cell's share for its new point when it takes one every {@code n}-th frame: the same e-fold time per frame. */
     static float volumeShare(int n) {
@@ -1072,7 +1081,7 @@ public final class PallPass {
         boolean gridOn = false;
         if (f.heroCount > 0) {
             boolean gridAllowed = !warming && heroFroxel != null && heroMarch != null && gridSumFbo != -2 && f.heroesOnly();
-            HeroTiles.bin(f.mushrooms, f.heroCount, VIEW_PROJECTION, DustWallDiag.heroNear >= 0 ? DustWallDiag.heroNear : f.quality.heroNear, gridAllowed,
+            HeroTiles.bin(f.mushrooms, f.heroCount, VIEW_PROJECTION, DustWallDiag.heroNear >= 0 ? DustWallDiag.heroNear : nearCount(f.quality, DETAIL.level), gridAllowed,
                     !FxViews.secondary());
             gridOn = HeroTiles.gridFar() > 0;
             int rows = (f.heroCount + 15) / 16, from = MushroomField.HERO_ROW * MushroomField.WIDTH * 4;

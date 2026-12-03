@@ -80,8 +80,6 @@ public final class HeroTiles {
     static final double NEAR_BAND = 0.15;
     /** The threshold follows the {@code near}-th size on screen over this time, s (a new strike close by moves it in steps). */
     static final double NEAR_SETTLE = 0.3;
-    /** The ray never takes more than this many times {@code near} at once (the threshold's lag after a jump); the smallest go to the grid whole. */
-    static final int NEAR_MOST = 2;
     private static final int[] GRID_DEMAND = new int[TILES_X * TILES_Y], GRID_START = new int[TILES_X * TILES_Y], GRID_FILL = new int[TILES_X * TILES_Y];
     private static final float[] GRID_LAST = new float[TILES_X * TILES_Y];
     /** The size threshold this frame (negative: none yet) and the time of the last binning. */
@@ -376,7 +374,8 @@ public final class HeroTiles {
     /**
      * Ray weights of the {@code n} listed rows ({@link #WEIGHT}): with {@code grid}, by each one's size on screen against the
      * threshold θ, the {@code near}-th largest's size followed over {@link #NEAR_SETTLE}: 0 below (1 − band)·θ, 1 above
-     * (1 + band)·θ, smooth between; at most {@link #NEAR_MOST}·near above 0. Without, all 1.
+     * (1 + band)·θ, smooth between; at most 1.5·near above 0 (the threshold's lag after a jump: the smallest go to the
+     * grid whole). Without, all 1.
      */
     static void near(int n, int near, boolean grid, boolean settle) {
         long now = System.nanoTime();
@@ -407,7 +406,7 @@ public final class HeroTiles {
             WEIGHT[s] = (float) (x * x * (3 - 2 * x));
             if (WEIGHT[s] > 0) on++;
         }
-        int most = NEAR_MOST * near;
+        int most = near + Math.max(near / 2, 1);
         if (on > most) {
             // the threshold lags a jump: the smallest above it go to the grid whole
             double cut = SORTED[n - most];
