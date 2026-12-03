@@ -39,7 +39,7 @@ class VeilDepthTest {
      */
     @Test
     void everyCellSortsWithOneKey() {
-        FarView view = SmokeFillTest.view(Vec3.ZERO, new Vector3f(0, 0, 1));
+        FarView view = LayerScreen.view(Vec3.ZERO, new Vector3f(0, 0, 1));
         SmokePuffs.Veil veil = new SmokePuffs.Veil();
         double ext = 2 * 2 * Math.PI * 25;
         veil.fill(view, new double[]{-6, 0, 20, 5, 5, ext, 0.4, 0.3, 0.2, 1, 6, 0, 80, 5, 5, ext, 0.4, 0.3, 0.2, 1}, 2);
@@ -67,7 +67,7 @@ class VeilDepthTest {
     }
 
     private static SmokePuffs.Veil veil(double z, double sigma, double tau) {
-        FarView view = SmokeFillTest.view(Vec3.ZERO, new Vector3f(0, 0, 1));
+        FarView view = LayerScreen.view(Vec3.ZERO, new Vector3f(0, 0, 1));
         SmokePuffs.Veil veil = new SmokePuffs.Veil();
         double ext = tau * 2 * Math.PI * sigma * sigma;
         veil.fill(view, new double[]{0, 0, z, sigma, sigma, ext, 0.4, 0.3, 0.2, 1}, 1);

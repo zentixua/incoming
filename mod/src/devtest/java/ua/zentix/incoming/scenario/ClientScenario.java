@@ -2550,7 +2550,6 @@ public final class ClientScenario {
             return;
         }
         if ("smoke-war".equals(smokeMode) || "smoke-mass".equals(smokeMode) || "smoke-raid".equals(smokeMode)) {
-            // each frame, then the same instant with settled smoke drawn as a young billow (A/B of SmokePuffs.settled)
             boolean mass = "smoke-mass".equals(smokeMode);
             int[] times = mass ? new int[]{60, 180, 300, 420} : new int[]{20, 90, 180, 300};
             String name = mass ? "smoke_mass_" : "smoke_war_";
@@ -2598,12 +2597,7 @@ public final class ClientScenario {
                 });
                 return;
             }
-            for (int s : times) {
-                shot(b + 20 * s, name + s + "s");
-                at(b + 20 * s + 2, () -> ua.zentix.incoming.client.far.SmokePuffs.scenarioSettled(false));
-                shot(b + 20 * s + 12, name + s + "s_billow");
-                at(b + 20 * s + 14, () -> ua.zentix.incoming.client.far.SmokePuffs.scenarioSettled(true));
-            }
+            for (int s : times) shot(b + 20 * s, name + s + "s");
             at(b + 20 * (times[times.length - 1] + 2), () -> {
                 Incoming.LOG.info("SCENARIO done");
                 Minecraft.getInstance().stop();

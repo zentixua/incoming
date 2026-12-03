@@ -491,13 +491,4 @@ public final class Puffs implements SmokeGrid.Source {
     public long seed() {
         return seed;
     }
-
-    /** Billow frame from youngest puff's growth (old billows already large, their frame barely changes). */
-    @Override
-    public double puffGrowth(double seconds) {
-        if (puffs.isEmpty()) return 2;
-        Puff p = puffs.getLast();
-        Thermal th = p.thermal;
-        return th.sigmaH(Math.max(0, clock.applyAsDouble(seconds) - p.born)) / Math.max(th.sigmaH(0), 1e-6);
-    }
 }

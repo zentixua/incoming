@@ -455,18 +455,10 @@ public final class FxLayer {
             s.safeGetUniform("FxGlow").set(glow.u0(), glow.v0(), glow.u1(), glow.v1());
             s.safeGetUniform("FxBalls").set(LIGHTS.balls);
             sun(s, level, view.partial());
-            s.safeGetUniform("FxAmbient").set(view.skyLight());
-            // tint of sky light at the puffs: channel against brightness, in linear
-            float skyLuma = Math.max(view.skyLight(), 1e-3f);
-            s.safeGetUniform("FxSkyTint").set((float) Math.pow(view.sky().x() / skyLuma, 2.2), (float) Math.pow(view.sky().y() / skyLuma, 2.2),
-                    (float) Math.pow(view.sky().z() / skyLuma, 2.2));
             // particles and ribbons take world light from the light map: at its sky share — the substance's tint in air
             // (FarView.sky)
             Vector3f fix = FarView.fix(view.sky(), FarView.lightmap(light, SKY_MAP), SKY_FIX);
             s.safeGetUniform("FxSkyFix").set(fix.x(), fix.y(), fix.z());
-            float[] six = FxAtlas.puff6Light();
-            s.safeGetUniform("FxSix").set(FxAtlas.PUFF6_STEP, FxAtlas.PUFF6_TOP, FxAtlas.PUFF6_U, FxAtlas.PUFF6_V);
-            s.safeGetUniform("FxSixLight").set(six[0], six[1], six[2]);
             s.safeGetUniform("FxFireball").set(FxAtlas.FIREBALL_U, FxAtlas.FIREBALL_V, FxAtlas.FIREBALL_TOP, (float) FxAtlas.FIREBALL_FRAMES);
             s.safeGetUniform("FxFireFlow").set(FxAtlas.FIREBALL_FLOW_U, FxAtlas.FIREBALL_FLOW_V, FxAtlas.FIREBALL_FLOW_TOP,
                     FxAtlas.FIREBALL_FLOW / FxAtlas.FIREBALL_SIZE);
@@ -521,7 +513,7 @@ public final class FxLayer {
     static final float DAY_DIRECT = 0.8f;
 
     /**
-     * Direct light on the baked puffs ({@code FxSun}): the direction to the sun by day or the moon by night in the
+     * Direct light on the smoke ribbons ({@code FxSun}): the direction to the sun by day or the moon by night in the
      * world, and the share of direct light in sky light — 0.8 on a clear day (direct against diffuse sky on a
      * horizontal patch: hourly diffuse fraction 0.17–0.2 at clearness index 0.75–0.8, Erbs, Klein & Duffie 1982; less
      * toward the horizon), at night from the moon — 0.5 (⚠ estimate), in rain — a fifth (clouds scatter).
@@ -555,8 +547,7 @@ public final class FxLayer {
     }
 
     /**
-     * {@link #sunLight} by day; at night none (w = 0). The puffs' shadow in their own cloud ({@code
-     * SmokePuffs.sunThrough}) is the sun's: the moon's direct share (0.5) stays a lone puff's.
+     * {@link #sunLight} by day; at night none (w = 0): the ribbons' shade across their tube ({@code FarSprites}) is the sun's.
      */
     public static ua.zentix.incoming.client.far.FarView.Sun daySun(ClientLevel level, float partial) {
         float[] s = sunLight(level, partial, new float[4]);

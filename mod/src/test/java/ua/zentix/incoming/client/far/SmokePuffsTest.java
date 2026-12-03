@@ -7,66 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Clump quad is visible Gaussian edge; thick soot layer color is dark gray, not a black hole. */
 class SmokePuffsTest {
-    /** Edge where optical depth drops to 0.05: ~3.7σ for dense clump; thin (τ₀ below threshold) gets minimum edge, not NaN. */
-    @Test
-    void edgeOfThinAndThickClouds() {
-        assertEquals(Math.sqrt(2 * Math.log(42 / SmokePuffs.EDGE_TAU)), SmokePuffs.edge(42), 1e-9);
-        for (double tau : new double[]{0, 0.004, 0.01, 0.049, 0.05}) {
-            double e = SmokePuffs.edge(tau);
-            assertTrue(Double.isFinite(e) && e == 1.2, "τ₀ " + tau + ": edge " + e);
-        }
-    }
-
-    /** Thick soot layer (ω' ≈ 0.2) reflects ~4%, ~0.24 on screen, not 0: Eddington gave negative reflectance. */
-    @Test
-    void sootIsDarkGreyNotBlack() {
-        float soot = SmokePuffs.thick(1, 0, 0, 0.9f);
-        assertTrue(soot > 0.15 && soot < 0.35, "soot " + soot);
-    }
-
-    /**
-     * Clump-map shadow raised to mixture light-attenuation exponent relative to baked matter: white aluminum-oxide smoke and drops have
-     * almost no shadow (otherwise white SAM launch cloud became dark gray sphere); soot darker than bake; mixture matching
-     * bake unchanged; exponent fits vertex byte ({@code FxQuads.SHADE_MAX}).
-     */
-    @Test
-    void mapShadeFollowsAlbedo() {
-        double white = SmokePuffs.shade(0, 0, 1, 0.9f) / SmokePuffs.BAKED_K, soot = SmokePuffs.shade(1, 0, 0, 0.9f) / SmokePuffs.BAKED_K;
-        assertTrue(white < 0.05, "drops " + white);
-        assertTrue(soot > 1 && soot < ua.zentix.incoming.client.fx.layer.FxQuads.SHADE_MAX, "soot " + soot);
-        assertEquals(1, SmokePuffs.twoStream(0.46, 0.355) / SmokePuffs.BAKED_K, 0.01, "baked matter");
-        // spray baked with albedo 0.99, cloud drops whiter (0.9999): weaker spray-map shadow for them, stronger for soot
-        assertTrue(SmokePuffs.shade(0, 0, 1, 0.9f) / SmokePuffs.SPRAY_K < 1, "drops on spray maps");
-        assertTrue(SmokePuffs.shade(1, 0, 0, 0.9f) / SmokePuffs.SPRAY_K > 1, "soot on spray maps");
-    }
-
-    /** Baked albedo and asymmetry match baking script. */
-    @Test
-    void bakedAlbedoMatchesBakeScript() throws java.io.IOException {
-        String bake = java.nio.file.Files.readString(java.nio.file.Path.of("..", "tools", "bake_fx", "bake.py"));
-        assertTrue(bake.contains("PUFF_ALBEDO, PUFF_G = " + SmokePuffs.BAKED_W + ", " + SmokePuffs.BAKED_G),
-                "tools/bake_fx/bake.py: PUFF_ALBEDO, PUFF_G not " + SmokePuffs.BAKED_W + ", " + SmokePuffs.BAKED_G);
-        assertTrue(bake.contains("SPRAY_ALBEDO, SPRAY_G = " + SmokePuffs.SPRAY_W + ", " + SmokePuffs.SPRAY_G),
-                "tools/bake_fx/bake.py: SPRAY_ALBEDO, SPRAY_G not " + SmokePuffs.SPRAY_W + ", " + SmokePuffs.SPRAY_G);
-    }
-
-    /**
-     * Flat clump (ground dust layer) projects by view angle: from above, circle of width σh; from side, strip of
-     * height σv; between, √(σv²cos²e + σh²sin²e); round clump always σ. Camera-facing quad of height σv viewed from above
-     * would be a line across frame (F2a frames: dark strips above ground around explosion).
-     */
-    @Test
-    void flatClubProjectsByViewAngle() {
-        double sh = 20, sv = 0.5;
-        org.junit.jupiter.api.Assertions.assertEquals(sh, SmokePuffs.projected(sh, sv, 0, -50, 0), 1e-9, "from above");
-        org.junit.jupiter.api.Assertions.assertEquals(sv, SmokePuffs.projected(sh, sv, 50, 0, 0), 1e-9, "from side");
-        double e = Math.toRadians(20), d = 50;
-        double mid = SmokePuffs.projected(sh, sv, d * Math.cos(e), -d * Math.sin(e), 0);
-        org.junit.jupiter.api.Assertions.assertEquals(Math.sqrt(sv * sv * Math.pow(Math.cos(e), 2) + sh * sh * Math.pow(Math.sin(e), 2)), mid, 1e-9);
-        org.junit.jupiter.api.Assertions.assertTrue(mid > 10 * sv, "at 20°, no longer a line: " + mid);
-        org.junit.jupiter.api.Assertions.assertEquals(3, SmokePuffs.projected(3, 3, 10, -7, 2), 1e-9, "round");
-    }
-
     /**
      * Optical depth along eye ray through Gaussian: sphere uses old veil formula (τ₀·e^(−b²/2σ²)·½(1 + erf(a/√2σ))); flat
      * layer (σh 40, σv 1) seen from 18 m above has thin top-down optical depth, not depth along layer (final F2a frames:
@@ -89,17 +29,6 @@ class SmokePuffsTest {
     }
 
     /**
-     * Ground dust layer (σh 15, σv 0.5) viewed from 18 m above and 50 m away lies horizontally (camera-facing quad
-     * would stand above ground as a “slab” at 0.1 s, F2a frames); same layer from eye level and round clump face camera.
-     */
-    @Test
-    void flatClubLiesWhenSeenFromAbove() {
-        assertEquals(1, SmokePuffs.lyingShare(15, 0.5, -18, 53));
-        assertEquals(0, SmokePuffs.lyingShare(15, 0.5, -1, 53), "a strip at eye level");
-        assertEquals(0, SmokePuffs.lyingShare(5, 5, -18, 53), "round");
-    }
-
-    /**
      * Veil before the world ({@link SmokePuffs.Veil#before}, {@code fx.fsh} {@code veilBefore}): the share of a vertex's
      * opacity in front of a world point at S must be within 0.2 of (1 − e^(−τ(S)))/(1 − e^(−τ)), τ(S) the ray's optical depth to S (here
      * numerical from the Gaussian density), and the world's transmittance e^(−τ(S)) within 20 % where it still shows
@@ -111,7 +40,7 @@ class SmokePuffsTest {
     @Test
     void veilFadesToTheWorldWhereItsMatterIs() {
         net.minecraft.world.phys.Vec3 eye = new net.minecraft.world.phys.Vec3(0, 100, 0);
-        FarView view = SmokeFillTest.view(eye, new org.joml.Vector3f(0, 0, 1));
+        FarView view = LayerScreen.view(eye, new org.joml.Vector3f(0, 0, 1));
         double sigma = 5, tube = 2.7 * Math.sqrt(2 * Math.PI) * sigma;
         // tube along z through eye, Gaussians every 2 m
         java.util.List<double[]> trail = new java.util.ArrayList<>();
@@ -197,7 +126,7 @@ class SmokePuffsTest {
      */
     @Test
     void veilMatterMovesContinuouslyWithTheEye() {
-        FarView view = SmokeFillTest.view(new net.minecraft.world.phys.Vec3(0, 100, 0), new org.joml.Vector3f(0, 0, 1));
+        FarView view = LayerScreen.view(new net.minecraft.world.phys.Vec3(0, 100, 0), new org.joml.Vector3f(0, 0, 1));
         int k = SmokePuffs.Veil.index(SmokePuffs.Veil.N / 2, SmokePuffs.Veil.N / 2);
         double was = Double.NaN, worst = 0;
         for (double back = 0; back <= 60; back += 0.05) {

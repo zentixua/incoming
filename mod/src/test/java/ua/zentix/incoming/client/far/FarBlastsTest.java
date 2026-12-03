@@ -118,17 +118,6 @@ class FarBlastsTest {
         }
     }
 
-    /** Distant cloud color is its material as a thick layer: soot is darker than dust, droplets are white. */
-    @Test
-    void cloudColourIsItsMatter() {
-        float soot = SmokePuffs.thick(1, 0, 0, 0.9f), dust = SmokePuffs.thick(0, 1, 0, SmokeGrid.dustAlbedo(0.6f)), drops = SmokePuffs.thick(0, 0, 1, 0.9f);
-        assertTrue(soot < 0.45f, "soot " + soot);
-        assertTrue(dust > soot + 0.2f, "dust " + dust + ", soot " + soot);
-        assertTrue(drops > 0.9f, "droplets " + drops);
-        // soil dust takes the soil color: a thick dust layer with screen color x is x (inverse reflectance)
-        assertEquals(0.6f, SmokePuffs.thick(0, 1, 0, SmokeGrid.dustAlbedo(0.6f)), 0.01f);
-    }
-
     @Test
     void puffsSinkBehindTheRidgeSmoothly() {
         assertEquals(1, FarBlasts.visible(5, 6, 0), "open site: everything is visible, including the ground-level part");

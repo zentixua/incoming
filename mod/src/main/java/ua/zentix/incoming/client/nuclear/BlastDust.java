@@ -223,14 +223,4 @@ final class BlastDust implements SmokeGrid.Source {
     public long seed() {
         return a.d.seed() ^ 0xD057L;
     }
-
-    /** Billow frame follows the youngest streak's growth (older streaks already have large billows). */
-    @Override
-    public double puffGrowth(double seconds) {
-        if (streaks.isEmpty()) return 2;
-        Streak s = streaks.getLast();
-        double t = a.airTicks(0) + (seconds - SmokeGrid.seconds(0)) * 20;
-        parcel(s.gust, s.gust.arrival, t, parcel);
-        return Math.max(1, (s.r0 + parcel[3]) / s.r0);
-    }
 }

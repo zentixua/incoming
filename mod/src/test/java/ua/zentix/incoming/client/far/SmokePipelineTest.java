@@ -4,7 +4,6 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import ua.zentix.incoming.client.fx.layer.FxAtlas;
 import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
 
 import java.util.ArrayList;
@@ -28,25 +27,10 @@ class SmokePipelineTest {
         @Override public void stop() {}
     };
 
-    /** Every call of the frame, as numbers (sprites by identity), and the veil sampled on a grid of rays. */
+    /** Every call of the frame, as numbers, and the veil sampled on a grid of rays. */
     static final class Calls implements SmokePuffs.Out {
         final List<double[]> calls = new ArrayList<>();
-        final List<FxAtlas.Sprite> sprites = new ArrayList<>();
         double[] veil;
-
-        @Override
-        public void puff6(double dx, double dy, double dz, double halfA, double halfB, FxAtlas.Sprite sprite, float mix, float shade, float r, float g,
-                          float b, float a) {
-            calls.add(new double[]{0, dx, dy, dz, halfA, halfB, mix, shade, r, g, b, a});
-            sprites.add(sprite);
-        }
-
-        @Override
-        public void puff6Flat(double dx, double dy, double dz, double halfA, double halfB, double soft, double angle, FxAtlas.Sprite sprite, float mix,
-                              float shade, float r, float g, float b, float a) {
-            calls.add(new double[]{1, dx, dy, dz, halfA, halfB, soft, angle, mix, shade, r, g, b, a});
-            sprites.add(sprite);
-        }
 
         @Override
         public void veil(SmokePuffs.Veil veil, int light) {
@@ -68,7 +52,6 @@ class SmokePipelineTest {
             c[2 * n + 3] = joint[1];
             c[2 * n + 4] = joint[2];
             calls.add(c);
-            sprites.add(null);
             return true;
         }
 
@@ -83,9 +66,12 @@ class SmokePipelineTest {
         FarFlightView.reset();
     }
 
+    private static long frameId;
+
     private static Calls frame(List<SmokeGrid.Source> raid, double now, FarView view) {
         Calls c = new Calls();
-        for (SmokeGrid.Source b : raid) b.emit(now, SmokePuffs.sink(view, c, b, now));
+        long id = ++frameId;
+        for (SmokeGrid.Source b : raid) b.emit(now, MatterRows.sink(b, id, view, c));
         SmokePuffs.flush();
         return c;
     }
@@ -107,7 +93,7 @@ class SmokePipelineTest {
         if (expected.calls.size() != actual.calls.size()) return "calls " + expected.calls.size() + " vs " + actual.calls.size();
         for (int k = 0; k < expected.calls.size(); k++) {
             double[] e = expected.calls.get(k), a = actual.calls.get(k);
-            if (e.length != a.length || expected.sprites.get(k) != actual.sprites.get(k)) return "call " + k + " differs in kind or sprite";
+            if (e.length != a.length) return "call " + k + " differs in kind";
             for (int i = 0; i < e.length; i++) {
                 int axis = e[0] == 2 && (i == 1 || i == Calls.B) ? 0 : e[0] == 2 && (i == 2 || i == Calls.B + 1) ? 1
                         : e[0] == 2 && (i == 3 || i == Calls.B + 2) ? 2 : e[0] < 2 && i >= 1 && i <= 3 ? i - 1 : -1;
@@ -187,7 +173,7 @@ class SmokePipelineTest {
         FarView first = SmokeRaidTest.view(1);
         Vector3f f = first.forward();
         Vec3 step = new Vec3(0.5, 0.2, -0.4);
-        FarView second = SmokeFillTest.view(first.camera().add(step), new Vector3f(f));
+        FarView second = LayerScreen.view(first.camera().add(step), new Vector3f(f));
         Calls planned = run(raid, now, first, null, 1).getFirst();
         SmokePuffs.planner(DIRECT);
         SmokePuffs.reset();
@@ -200,7 +186,7 @@ class SmokePipelineTest {
         planned.veil = drawn.veil = null;
         assertEquals(null, compare(planned, drawn, -step.x, -step.y, -step.z, 1e-9), "replayed at the moved eye");
         // a long step: this frame is planned at the new eye
-        FarView far = SmokeFillTest.view(first.camera().add(3, 1, -2), new Vector3f(f));
+        FarView far = LayerScreen.view(first.camera().add(3, 1, -2), new Vector3f(f));
         List<Calls> inline = run(raid, now, List.of(first, far), null), jumped = run(raid, now, List.of(first, far), DIRECT);
         assertEquals(null, compare(inline.get(1), jumped.get(1), 0, 0, 0, 0), "a long step plans at once");
     }
@@ -287,8 +273,9 @@ class SmokePipelineTest {
             SmokePuffs.reset();
             FarFlightView.reset();
             for (int k = 0; k < 8; k++) frame(raid, now, wide);
-            SmokeFillTest.Screen screen = new SmokeFillTest.Screen(zoom);
-            for (SmokeGrid.Source b : raid) b.emit(now, SmokePuffs.sink(zoom, screen, b, now));
+            LayerScreen.Screen screen = new LayerScreen.Screen(zoom);
+            frameId++;
+            for (SmokeGrid.Source b : raid) b.emit(now, MatterRows.sink(b, frameId, zoom, screen));
             SmokePuffs.flush();
             assertTrue(screen.fill() <= SmokePuffs.FILL_BUDGET + 1e-9, SmokeRaidTest.NAMES[camera] + ": zoomed fill " + screen.fill());
         }
@@ -309,7 +296,7 @@ class SmokePipelineTest {
             FarView base = SmokeRaidTest.view(camera);
             List<FarView> next = new ArrayList<>();
             for (double degrees : new double[]{5, 15, 30, 60, 90})
-                next.add(SmokeFillTest.view(base.camera(), new Vector3f(base.forward()).rotateY((float) Math.toRadians(degrees))));
+                next.add(LayerScreen.view(base.camera(), new Vector3f(base.forward()).rotateY((float) Math.toRadians(degrees))));
             double k = 0.971;
             next.add(new FarView(base.camera(), new Vector3f(base.forward()), new Vector3f(base.left()), new Vector3f(base.up()), 0, 1000,
                     base.pixel() * k, Math.atan(Math.tan(base.edge()) * k), 1, 1, new Vector3f(1, 1, 1), 32000, 192, 192, 0, Sight.Air.at(0, 20000)));
@@ -318,15 +305,16 @@ class SmokePipelineTest {
                 SmokePuffs.reset();
                 FarFlightView.reset();
                 for (int f = 0; f < 8; f++) frame(raid, now, base);
-                SmokeFillTest.Screen screen = new SmokeFillTest.Screen(v);
-                for (SmokeGrid.Source b : raid) b.emit(now, SmokePuffs.sink(v, screen, b, now));
+                LayerScreen.Screen screen = new LayerScreen.Screen(v);
+                frameId++;
+                for (SmokeGrid.Source b : raid) b.emit(now, MatterRows.sink(b, frameId, v, screen));
                 SmokePuffs.flush();
                 assertTrue(screen.fill() <= SmokePuffs.FILL_BUDGET + 1e-9, String.format(Locale.ROOT, "%s, forward %s, pixel %.3g: drawn fill %.3f",
                         SmokeRaidTest.NAMES[camera], v.forward(), v.pixel(), screen.fill()));
             }
         }
         // outside, a 5° turn: the last plan fits and is drawn re-anchored, one frame behind (not planned at once)
-        FarView base = SmokeRaidTest.view(0), turned = SmokeFillTest.view(base.camera(), new Vector3f(base.forward()).rotateY((float) Math.toRadians(5)));
+        FarView base = SmokeRaidTest.view(0), turned = LayerScreen.view(base.camera(), new Vector3f(base.forward()).rotateY((float) Math.toRadians(5)));
         List<FarView> views = new ArrayList<>();
         for (int f = 0; f < 8; f++) views.add(base);
         views.add(turned);

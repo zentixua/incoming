@@ -14,8 +14,6 @@ import ua.zentix.incoming.util.Air;
 import ua.zentix.incoming.util.Stability;
 import ua.zentix.incoming.util.Wind;
 
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.util.UUID;
@@ -162,20 +160,13 @@ class SamTrailScreenTest {
                     }
                     if (!front) continue;
                     int kind = MemoryUtil.memGetByte(start + 33);
-                    double mix = MemoryUtil.memGetByte(start + 34) / 127.0;
                     double minX = W, minY = H, maxX = 0, maxY = 0, midU = 0, midV = 0;
                     for (double[] a : v) {
                         minX = Math.min(minX, a[0]); maxX = Math.max(maxX, a[0]);
                         minY = Math.min(minY, a[1]); maxY = Math.max(maxY, a[1]);
                         midU += a[2] / 4; midV += a[3] / 4;
                     }
-                    int frame = -1;
-                    if (kind < 0) for (int f = 0; f < FxAtlas.PUFF6_FRAMES; f++) {
-                        FxAtlas.Sprite t = FxAtlas.puff6(f, false);
-                        if (midU >= t.u0() && midU <= t.u1() && midV >= t.v0() && midV <= t.v1()) { frame = f; break; }
-                    }
-                    if (kind < 0) assertTrue(frame >= 0, "billows frame found on the sheet");
-                    FxAtlas.Sprite tile = frame >= 0 ? FxAtlas.puff6(frame, false) : FxAtlas.glow();
+                    FxAtlas.Sprite tile = FxAtlas.glow();
                     for (int y = Math.max(0, (int) minY); y <= Math.min(H - 1, (int) maxY + 1); y++) {
                         for (int x = Math.max(0, (int) minX); x <= Math.min(W - 1, (int) maxX + 1); x++) {
                             double[] at = interpolate(v[0], v[1], v[2], x + .5, y + .5);
@@ -186,7 +177,6 @@ class SamTrailScreenTest {
                             double tex;
                             if (kind == FxQuads.RIBBON) tex = ua.zentix.incoming.client.fx.layer.RibbonNoise.alpha(at[0], at[4], at[3], at[1], at[5], at[6],
                                     at[7], (int) Math.round(at[8]));
-                            else if (frame >= 0) tex = sample(texture(frame), u, vv) * (1 - mix) + sample(texture(Math.min(frame + 1, FxAtlas.PUFF6_FRAMES - 1)), u, vv) * mix;
                             else if (kind > 0) {
                                 double r = Math.hypot((u * 2 - 1) * 64 / 63.0, (vv * 2 - 1) * 64 / 63.0);
                                 double edge = Math.clamp((1 - r) / .25, 0, 1);
@@ -228,17 +218,4 @@ class SamTrailScreenTest {
         }
     }
 
-    private static final BufferedImage[] TEXTURES = new BufferedImage[FxAtlas.PUFF6_FRAMES];
-    private static BufferedImage texture(int f) {
-        if (TEXTURES[f] == null) {
-            try (var in = SamTrailScreenTest.class.getResourceAsStream("/assets/incoming/textures/fx/particle/puff6a_%02d.png".formatted(f))) {
-                assertNotNull(in); TEXTURES[f] = ImageIO.read(in);
-            } catch (IOException e) { throw new AssertionError(e); }
-        }
-        return TEXTURES[f];
-    }
-    private static double sample(BufferedImage im, double u, double v) {
-        if (u < 0 || u >= 1 || v < 0 || v >= 1) return 0;
-        return (im.getRGB((int) (u * im.getWidth()), (int) (v * im.getHeight())) >>> 24) / 255.0;
-    }
 }

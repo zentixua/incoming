@@ -952,7 +952,7 @@ public final class GroundDust {
         return (Math.sqrt(Math.sqrt(r4 + 2 * a * f * dt * dt)) - r0) / a;
     }
 
-    /** Maximum visible clump edge in σ (optical depth in hundreds: edge at 0.05 threshold is up to ~4σ, {@code SmokePuffs.edge}). */
+    /** Maximum visible clump edge in σ (optical depth in hundreds: the edge at optical depth 0.05 is up to ~4σ). */
     static final double EDGE_SIGMAS = 4;
 
     /** Layer clump sink (center relative to explosion, m). */

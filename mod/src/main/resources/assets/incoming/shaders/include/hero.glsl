@@ -806,9 +806,9 @@ vec4 heroShade(vec3 p, vec3 sig, float sg, float cone) {
             pallDiffuse(w.b, g, up, up + down, PALL_LAND, 1.0, 0.0, 1.0, 0.0, sky.b, bottom.b, cv));
     light += max(vertical, vec3(0.0));
     // frame fireballs and crater flames (SmokeBalls): illuminance L·R²/d² through the hero's envelope between ball and point
-    // (two samples), single scattering with the phase, under the puffs' law (fx_balls.glsl ballsToward): no light beyond
+    // (two samples), single scattering with the phase, under the effects layer's law (fx.vsh balls): no light beyond
     // HERO_BALL_REACH radii (no shadows of the world), and no brighter than on-screen fire. Without them the crater fire
-    // ~80 m below lit the whole night cap flat orange (R/B 24) where its puffs stayed moonlit (hero-report §4)
+    // ~80 m below lit the whole night cap flat orange (R/B 24)
     // the balls' loop is not unrolled (a bound the compiler cannot fold): unrolled, its eight envelope samples were each inlined
     // with every kind's density, the volume program's AMD compiler memory past its budget
     int balls = 4 + int(min(PallHeroes, 0.0));
