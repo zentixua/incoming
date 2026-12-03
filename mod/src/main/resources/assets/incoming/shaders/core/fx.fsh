@@ -356,11 +356,11 @@ vec3 bloomLight(vec4 c, float cover, float gain) {
     return light * min(1.0, BLOOM_WHITE / max(max(light.r, max(light.g, light.b)), 1e-6)) * a;
 }
 
-// The veil of matter at the eye (SmokePuffs.Veil, FxQuads.VEIL in Normal.y): the share of the vertex's opacity a that lies in
+// The veil of matter at the eye (SmokeRibbons.Veil, FxQuads.VEIL in Normal.y): the share of the vertex's opacity a that lies in
 // front of the world at view-axis distance scene. Its ray's matter in two parts (fx.vsh: depths, each part's numbers × its
 // depth), each even: around the eye over 0…w0 (density: the extinction at the eye), ahead over m ± √3 w cut at the eye.
 // Optical depth to the world: near·clamp(scene/w0) + ahead·clamp((scene − from)/(to − from)). Beer–Lambert: a near block keeps e^(−σd) of its contrast, the sky takes the whole veil.
-// Nearer than the mesh (SmokePuffs.MESH_AT, 0.1 m) or the hand (PALL_HAND) nothing.
+// Nearer than the mesh (SmokeRibbons.MESH_AT, 0.1 m) or the hand (PALL_HAND) nothing.
 in float veilNearDepth;
 in float veilAheadDepth;
 in float veilNearWidth;
@@ -490,7 +490,7 @@ void main() {
     }
     // the half-resolution target is float: clamp as the 8-bit frame does before blending (NaN — nothing)
     if (FxHalf > 0.5) fragColor = any(isnan(fragColor)) ? vec4(0.0) : clamp(fragColor, 0.0, 1.0);
-    // 8-bit frame: the smooth veil of matter at the eye (the ray grid, SmokePuffs.Veil) and the faint edges of halos without mixed-in
+    // 8-bit frame: the smooth veil of matter at the eye (the ray grid, SmokeRibbons.Veil) and the faint edges of halos without mixed-in
     // noise come in steps — noise at half a step (Jimenez 2014, as for the halo), in the share of what the square lays down
     if (FxGlowPass.x < 0.5 && FxHalf < 0.5) {
         float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));

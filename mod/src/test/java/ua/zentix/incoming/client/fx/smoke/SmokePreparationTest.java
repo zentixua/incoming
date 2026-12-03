@@ -45,6 +45,29 @@ class SmokePreparationTest {
         assertTrue(log.toString().endsWith("|o|o|o"), log.toString());
     }
 
+    /**
+     * Between refreshes a snapshot is moved on at each entry's rate: with 128 sources at 16 refreshes a frame, a cloud refreshed
+     * every eighth frame still moves every frame (held still, it stood for ~6 frames and then stepped).
+     */
+    @Test void matterMovesEveryFrameBetweenRefreshes() {
+        var prep = new SmokePreparation();
+        var sources = new ArrayList<SmokeGrid.Source>();
+        for (int i = 0; i < SmokePreparation.SOURCES; i++) sources.add(new Source(i * 100));
+        double[] y = {Double.NaN};
+        SmokeGrid.Sink first = (x, yy, z, ax, ay, az, sh, sv, soot, d, w, r, g, b, k, rise) -> y[0] = yy;
+        int refreshes = 0;
+        for (int frame = 0; frame < 180; frame++) {
+            double t = frame / 60.0;
+            int before = ((Source) sources.getFirst()).calls;
+            y[0] = Double.NaN;
+            prep.draw(sources, t, 0, 0, 0, b -> true, (s, sampled) -> s == sources.getFirst() ? first : DISCARD, () -> 0);
+            if (((Source) sources.getFirst()).calls > before) refreshes++;
+            // the source's matter rises at 1 m/s: after two refreshes (its rate) it is where the law has it every frame
+            if (refreshes >= 2) assertEquals(t, y[0], 1e-6, "frame " + frame);
+        }
+        assertTrue(refreshes < 180 / 4, "refreshed on " + refreshes + " of 180 frames");
+    }
+
     @Test void invisibleHistoryDoesNotEmitAndReentryUsesAbsoluteAge() {
         for (int hidden : new int[]{0, 100, 10_000}) {
             var prep = new SmokePreparation();

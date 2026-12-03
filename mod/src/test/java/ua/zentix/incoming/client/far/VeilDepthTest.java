@@ -13,22 +13,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class VeilDepthTest {
     @Test
     void distantMatterSortsBetweenNearAndFarClubs() {
-        SmokePuffs.Veil veil = veil(80, 6, 2);
-        int centre = SmokePuffs.Veil.N / 2;
+        SmokeRibbons.Veil veil = veil(80, 6, 2);
+        int centre = SmokeRibbons.Veil.N / 2;
         float depth = veil.depth();
 
         // The mesh stays near the eye for scene-depth sampling. Its colour must blend at the smoke,
         // behind a club at 16 m and in front of one at 315 m; a fixed key of 2 erased the near texture.
-        assertEquals(SmokePuffs.MESH_AT, veil.place(centre, centre, 2), 1e-6);
+        assertEquals(SmokeRibbons.MESH_AT, veil.place(centre, centre, 2), 1e-6);
         assertTrue(depth > 60 && depth < 90, "sort depth = " + depth);
         assertEquals(depth, veil.copy().depth());
     }
 
     @Test
     void denseMatterAroundTheEyeKeepsTheNearOrder() {
-        SmokePuffs.Veil veil = veil(0, 5, 20);
-        int centre = SmokePuffs.Veil.N / 2;
-        assertEquals(SmokePuffs.VEIL_AT, veil.depth(), 1e-6);
+        SmokeRibbons.Veil veil = veil(0, 5, 20);
+        int centre = SmokeRibbons.Veil.N / 2;
+        assertEquals(SmokeRibbons.VEIL_AT, veil.depth(), 1e-6);
     }
 
     /**
@@ -40,7 +40,7 @@ class VeilDepthTest {
     @Test
     void everyCellSortsWithOneKey() {
         FarView view = LayerScreen.view(Vec3.ZERO, new Vector3f(0, 0, 1));
-        SmokePuffs.Veil veil = new SmokePuffs.Veil();
+        SmokeRibbons.Veil veil = new SmokeRibbons.Veil();
         double ext = 2 * 2 * Math.PI * 25;
         veil.fill(view, new double[]{-6, 0, 20, 5, 5, ext, 0.4, 0.3, 0.2, 1, 6, 0, 80, 5, 5, ext, 0.4, 0.3, 0.2, 1}, 2);
         FxQuads quads = new FxQuads();
@@ -56,19 +56,19 @@ class VeilDepthTest {
 
     @Test
     void samplerUsesTheMeshTriangleDiagonal() {
-        SmokePuffs.Veil veil = new SmokePuffs.Veil();
+        SmokeRibbons.Veil veil = new SmokeRibbons.Veil();
         veil.extent = 1;
         int i = 3, j = 4;
-        veil.tau[SmokePuffs.Veil.index(i + 1, j)] = Math.log(2);
-        veil.tau[SmokePuffs.Veil.index(i, j + 1)] = Math.log(2);
+        veil.tau[SmokeRibbons.Veil.index(i + 1, j)] = Math.log(2);
+        veil.tau[SmokeRibbons.Veil.index(i, j + 1)] = Math.log(2);
         double u = 0.5 * (veil.at(i) + veil.at(i + 1)), v = 0.5 * (veil.at(j) + veil.at(j + 1));
         // Both ends of the a–c diagonal are clear; the other two corners cannot cover its midpoint.
         assertEquals(1, veil.through(u, v), 1e-6);
     }
 
-    private static SmokePuffs.Veil veil(double z, double sigma, double tau) {
+    private static SmokeRibbons.Veil veil(double z, double sigma, double tau) {
         FarView view = LayerScreen.view(Vec3.ZERO, new Vector3f(0, 0, 1));
-        SmokePuffs.Veil veil = new SmokePuffs.Veil();
+        SmokeRibbons.Veil veil = new SmokeRibbons.Veil();
         double ext = tau * 2 * Math.PI * sigma * sigma;
         veil.fill(view, new double[]{0, 0, z, sigma, sigma, ext, 0.4, 0.3, 0.2, 1}, 1);
         return veil;

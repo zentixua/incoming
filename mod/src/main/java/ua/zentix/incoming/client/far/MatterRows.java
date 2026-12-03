@@ -14,9 +14,9 @@ import java.util.Map;
  * Every smoke and dust source that is not a blast cloud's analytic volume ({@link HeroShape}) as matter rows of the
  * same table ({@code hero.glsl}, kind 1): fire-smoke plumes of crater fuel and substations, the ejecta curtain, condensation,
  * water spray and mist, launch clouds, burning-debris smoke, blast clouds past the volume cap, and a cloud's own parts while
- * its volume slot fades. The matter is the clumps the source emits for its puffs, replayed by the preparation
- * ({@code SmokePreparation}: budgeted refreshes, moved on by each clump's rate between them), so its laws stay the source's;
- * the puffs draw nothing.
+ * its volume slot fades, front dust, breach streaks and other scattered matter. The matter is the clumps the source emits,
+ * replayed by the preparation ({@code SmokePreparation}: budgeted refreshes, moved on by each clump's rate between them), so
+ * its laws stay the source's.
  * <p>
  * A row holds {@link #PER_ROW} capsules (a Gaussian of σ around a segment: the sinks' own segment, tube piece and point
  * clump), each moment-matched to one bin of the source's clumps; the bins split the clumps in emission order at equal shares
@@ -32,7 +32,7 @@ public final class MatterRows {
     static final int[] CAPSULE_TEXELS = {0, 1, 2, 3, 4, 5, 6, 8, 12, 13};
     /** Rows a source takes while rows last: ten capsules (a plume's 20–40 tube pieces at two to four each). */
     static final int ROWS_PER_SOURCE = 2;
-    /** Most clumps captured per source per frame (a debris-smoke source's puffs beyond it share the last bin). */
+    /** Most clumps captured per source per frame (a larger source's clumps beyond it share the last bin). */
     static final int MAX_CLUMPS = 512;
     /** Most parts of a scattered source per frame ({@link SmokeGrid.Source#scattered}; parts past it are not drawn). */
     static final int MAX_PARTS = 2048;
@@ -88,11 +88,11 @@ public final class MatterRows {
         @Override
         public void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double soot, double dust,
                             double water, float dustR, float dustG, float dustB, double kelvin, double rise) {
-            // parts the source's volume draws take what its slot leaves (the puffs' crossfade law, Sink.hero)
+            // parts the source's volume draws take what its slot leaves (the slot's crossfade, Sink.hero)
             double keep = heroPart ? 1 - share : 1;
             if (!(keep > 0)) return;
-            // soot at the law's extinction (FirePlume.tau, the puffs' tubes, the clouds' volume: CloudModel.SOOT_K); the
-            // transport-reduced SmokeGrid.SOOT_K drew a plume 9 % thinner than the clouds beside it
+            // soot at the law's extinction (FirePlume.tau, the clouds' volume: CloudModel.SOOT_K); the transport-reduced
+            // SmokeGrid.SOOT_K draws a plume 9 % thinner than the clouds beside it
             double es = ua.zentix.incoming.client.fx.smoke.CloudModel.SOOT_K * soot * keep, ed = SmokeGrid.dustK(dustR, dustG, dustB) * dust * keep, ew = SmokeGrid.DROP_K * water * keep;
             double e = es + ed + ew;
             if (!(e > 0)) return;
@@ -127,13 +127,13 @@ public final class MatterRows {
 
         /** Ribbons of the frame this source's strips go to ({@link #strip}); null — none (unit tests capturing clumps only). */
         FarView view;
-        SmokePuffs.Out out;
-        private final SmokePuffs.StripJoint joint = new SmokePuffs.StripJoint();
+        SmokeRibbons.Out out;
+        private final SmokeRibbons.StripJoint joint = new SmokeRibbons.StripJoint();
         private final FarSprites.End a = new FarSprites.End(), b = new FarSprites.End();
 
         /**
          * A smoke trail's piece (debris smoke, a spent booster) is a trail, drawn as every trail is: a ribbon
-         * ({@code SmokePuffs.strip}), never a capsule of the volume (one mechanism per phenomenon).
+         * ({@code SmokeRibbons.strip}), never a capsule of the volume (one mechanism per phenomenon).
          */
         @Override
         public void strip(double ax, double ay, double az, double sha, double sva, double sootA, double dustA, double bx, double by, double bz,
@@ -141,8 +141,8 @@ public final class MatterRows {
                           double alongA, double alongB, double ageA, double ageB) {
             if (view == null) return;
             double visA = source.visible(ay, 3 * Math.max(sha, sva)), visB = source.visible(by, 3 * Math.max(shb, svb));
-            SmokePuffs.strip(view, out, ax, ay, az, Math.sqrt(sha * sva), sootA * visA, dustA * visA, bx, by, bz, Math.sqrt(shb * svb),
-                    sootB * visB, dustB * visB, albedoR, albedoG, albedoB, 1, alongA, alongB, ageA, ageB, SmokePuffs.noiseSeed(source.seed()), joint, a, b);
+            SmokeRibbons.strip(view, out, ax, ay, az, Math.sqrt(sha * sva), sootA * visA, dustA * visA, bx, by, bz, Math.sqrt(shb * svb),
+                    sootB * visB, dustB * visB, albedoR, albedoG, albedoB, 1, alongA, alongB, ageA, ageB, SmokeRibbons.noiseSeed(source.seed()), joint, a, b);
         }
 
         /** Projected size from eye e: extent over distance (row priority). */
@@ -173,13 +173,13 @@ public final class MatterRows {
 
     private MatterRows() {}
 
-    /** The volume available: the puffs draw nothing, every source's clumps come here ({@link SmokePuffs#collect}). */
+    /** The volume available this frame; without it strike smoke is not drawn ({@link SmokeRibbons#collect}). */
     public static boolean on() {
         return ua.zentix.incoming.client.fx.smoke.SmokeFrame.volumeOn;
     }
 
     /** The sink for source s this frame (the preparation replays its clumps into it); its strips go to the frame's ribbons. */
-    static SmokeGrid.Sink sink(SmokeGrid.Source s, long frame, FarView view, SmokePuffs.Out out) {
+    static SmokeGrid.Sink sink(SmokeGrid.Source s, long frame, FarView view, SmokeRibbons.Out out) {
         Capture c = sink(s, frame);
         c.view = view;
         c.out = out;

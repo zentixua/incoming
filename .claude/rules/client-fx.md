@@ -233,16 +233,13 @@ paths:
   The ring profiles are their own 64×4 RGBA8 texture (written once, then `glTexSubImage2D`). Under a shaderpack the pack
   draws the water, and the decal lies over it after that and only darkens and whitens what the pack drew (the sky
   reflections it shows under the decal darken together with the water).
-- Particle places are counted by `FxBudget` groups (blast clouds, ground puffs, trails, fragments, splashes, flashes, sparks,
-  the `SCORCH` flash smoke, ash). A full group does not birth new particles (`FxPool.refused` counts how many were not
-  born; the `SCENARIO particles` line). Blast clouds (a fireball cooling into smoke) are kept apart from long-lived dust,
-  smoke in the crater from the fire, and launch smoke: in one shared group the latter take all the room within a couple of
-  seconds of a salvo, and the smoke of late impacts is never born. The smoke of a full MLRS pack fits by construction
-  (`ExplosionsTest`). Thinning births by how full the group is is not allowed: the cloud group is held for half a minute by
-  the long puffs of the first explosions, and all the following smoke disappears (in the full build on a host the smoke
-  behind a wall vanishes completely). A new kind of smoke goes into its own group via `Spec.budget`. Culling by the frame
-  uses the sphere of the whole quad (`FxParticle.reach`), otherwise a puff disappears at the screen edge. Check with
-  `tools/client_scenario.sh occlusion [shaders] [dh]`: salvos behind a wall, and the particles by group in the log.
+- Particle places are counted by `FxBudget` groups (fire, shock rings, litter scraps, splashes, flashes, sparks, ash). A full
+  group does not birth new particles (`FxPool.refused` counts how many were not born; the `SCENARIO particles` line): fire
+  and flashes never share slots with long-lived details. Thinning births by how full the group is is not allowed: a group
+  held by the first impacts' long-lived particles would drop every later one. A new kind goes into its own group via
+  `Spec.budget`. Culling by the frame uses the sphere of the whole quad (`FxParticle.reach`), otherwise a particle disappears
+  at the screen edge. Check with `tools/client_scenario.sh occlusion [shaders] [dh]`: salvos behind a wall, and the
+  particles by group in the log. Smoke and dust are never particles: volume matter (client-smoke.md).
 - The projectile's flame is one model up close and in the distance, from one record, `fx/plume/Flame`, which `FlameModel`
   derives from the motor of the spec (`ClientWeaponSpec.Stage.motor`, `fx/plume/Motor`) at the projectile's height: the
   core per Eldred, the afterburning flame of CO/H₂ to stoichiometry, the tail to the Draper point, the color from
@@ -350,7 +347,7 @@ paths:
   (`FarFlightView.anchor`, `Puffs.keepNodes`: a fixed 4σ path grid; shorter fanned out as slivers)
   and meet on the bisector of their across vectors and a mean tangent (`FarFlightView.mitre`, `End.miterX`, `tanX`: one vector
   skewed the next into a triangle), the inner side of a sharp turn shortened (`miterIn`); a hairpin ends both. Every end (a
-  trail's, a hairpin, `SmokePuffs` `elbow`, a puff run's) is a tube's end
+  trail's, a hairpin, `SmokeRibbons` `elbow`, a puff run's) is a tube's end
   (`Draw.taper`, `RibbonNoise.END_PIECES`: depth Gaussian along as across; linear over 2σ it was a hard edge). Direct light
   (`ribbonSun` ↔ `RibbonNoise.sunShare`, `RibbonLookTest`): at the half-opacity depth, through the tube toward the light, a
   two-stream slab of ω' (s in the fog byte); lit = 1 − w + w·T, w `FxSun.w`; the light's parts across the tube
@@ -365,7 +362,7 @@ paths:
   Colour per opacity is the finite slab's in two streams (`Smoke.perOpacity`: thin → ω', thick → R∞; `GradRibbonTest`). A tube narrower than `Sight.MIN_PIXELS` is drawn that wide with its depth
   lowered by as much, and fades out over the last doubling of depth before the threshold (`FarSprites.Ribbons.end`; a cut blinked
   torn clumps off, `RibbonFadeTest`). Pieces enter the plan and fill budget (below); wide ones draw at
-  half resolution. Puff trails (`Puffs.trail`, below) are the same ribbons through `Sink.strip` (`SmokePuffs.strip`; `StripJoint`: no across vector across runs;
+  half resolution. Puff trails (`Puffs.trail`, below) are the same ribbons through `Sink.strip` (`SmokeRibbons.strip`; `StripJoint`: no across vector across runs;
   never `MatterRows` capsules). The Shahed-136 and the cruise missile lay a trail only while their booster burns
   (`FarLookTest`).
   Matter at a point closer to the nozzle than the visible torch (`TrailModel.emerged`: path flown since its birth
@@ -948,7 +945,7 @@ paths:
   rings of the count of one charge — once (a cache). The cloud's source is `SmokeGrid.Source`: explosion clouds (the
   `FarBlasts` event, with the condensation cloud), launch clouds
   (`LaunchCloud`); fire smoke is a plume row, not a source; `SmokeGrid.quads` gives them out to their matter rows (`client-smoke.md`), near and far alike.
-  The veil (`SmokePuffs.Veil`, drawn by `FarSprites.veil`): the matter of ribbon pieces around the eye and of pieces the
+  The veil (`SmokeRibbons.Veil`, drawn by `FarSprites.veil`): the matter of ribbon pieces around the eye and of pieces the
   ribbon budget fades (`Draw.veilPiece`) — 12×12 cells 2 blocks in front of the eye; at each vertex
   the thickness along its ray through all the veil's Gaussians (`sightDepth`), linear between vertices, noise at half a
   step at the output of `fx.fsh` (otherwise a smooth veil would step in 8 bits); it holds no more than `VEIL_MAX`
@@ -973,11 +970,11 @@ paths:
   depths, not a share times a total (a dense clump beside haze put a wall mid-cell at T 0.30 against 0.50), and a vertex
   without a part does not pull it. ⚠ Two even segments are the limit of 6 numbers per vertex: a cloud centred at the eye
   (σ 5 m, depth 2) leaves a wall at 6.25 m T 0.137 against 0.206; half-Gaussian or linear-density near parts miss a trail
-  along the gaze by 45–54 %. Exact would be every Gaussian per pixel (`VeilRegressionTest`, `VeilSplitTest`). The veil's own mesh lies at `SmokePuffs.MESH_AT` (0.1 m, exempt from the near-plane fade); the
-  hand (`SmokePuffs.HAND` = `PALL_HAND`) takes no veil. At 2 m the frame's depth cuts the mesh: a surface crossing 2 m
+  along the gaze by 45–54 %. Exact would be every Gaussian per pixel (`VeilRegressionTest`, `VeilSplitTest`). The veil's own mesh lies at `SmokeRibbons.MESH_AT` (0.1 m, exempt from the near-plane fade); the
+  hand (`SmokeRibbons.HAND` = `PALL_HAND`) takes no veil. At 2 m the frame's depth cuts the mesh: a surface crossing 2 m
   shows a hard edge (coverage 0 → 1 − e^(−2σ)) and nearer walls lose their veil. Its sort key stays the half-opacity
   depth (below). A linear ramp from the mesh instead of the law lays the whole veil on everything past ~3 m (B-2 ×12 at
-  10 s, marker at 4.7 m: T 0.014 against the law's 0.127). `SmokePuffsTest.veilFadesToTheWorld…` holds the share within
+  10 s, marker at 4.7 m: T 0.014 against the law's 0.127). `SmokeRibbonsTest.veilFadesToTheWorld…` holds the share within
   0.2 and the world's transmittance within 35 % where it exceeds 0.05 (SAM trail, distant clump, thin haze, dense dust
   off its middle, haze with a clump ahead, the eye at a cloud's edge, a small cloud centred at the eye); `VeilGlslTest` ties the shader to the Java words.
   Without a scene depth texture the veil covers everything (no world distance to share by).
@@ -1299,25 +1296,23 @@ paths:
   32, second order: less than 0.2 % off the small-step integral; the previous 400 semi-implicit steps for 900 pieces
   took 4–8 ms in the tick of the blast's birth). `FrontDust` shows coarse grit from the cover (size estimate — 120 μm
   `DustModel` bin, settling 0.745 m/s): the phase ends the presentation, and what was lifted falls out as exp(−v·t/h).
-  Mixing layer height 1.3 m, vertical thickness 0.5 and puff thickness no more than 0.8 are presentation (0.08 — the
-  ring is not visible; 2.8 per puff — a brown wall across the frame). The reserve for the source area is finite and
-  does not grow when the puff expands by Briggs. A puff at the leading edge, still compressed by the front, takes from
+  Mixing layer height 1.3 m, vertical thickness 0.5 and billow thickness no more than 0.8 are presentation (0.08 — the
+  ring is not visible; 2.8 per billow — a brown wall across the frame). The reserve for the source area is finite and
+  does not grow when the billow expands by Briggs. A billow at the leading edge, still compressed by the front, takes from
   it no thicker than the grown layer and `EDGE_TAU` (otherwise an opaque point), and stands on the ground: the middle
-  is at its own σ vertically. The grid of patches is one step along and across the ring (`STEP` 5.6 m, puff σ = 0.6
-  steps), no more than `PATCHES` (400) per blast and `ALL_PATCHES` (800) visible across all blasts — the real limit
-  (`FrontDust.share`): beyond it, the blast whose share is larger is thinned first, the oldest of them, then the
-  farthest. The thinning level is half as often along the arc or by rings (at least three groups per ring); a group is
-  one patch at the first by number (its puff grain is unchanged) with the same mass at the centre of mass and σ per
-  group step, so the ring stays covered (`FrontDustTest.sharedLimitHoldsWithoutLosingTheRings`: volleys of up to 40
-  blasts, every spot of the ring within 2σ of a puff). If there is no one to thin, a new one draws no dust. The previous
-  limit “the new one gets what is free, but no less than a quarter” was violated. A patch whose puff is more
-  transparent than 0.004 (`SmokePuffs` does not draw it) gives up an empty puff, and the source ends with the last one
-  (~10 s, not 20 s of settling down to 10⁻⁵). The reason is frame cost: `SmokePuffs.merge` merges a source's puffs
-  pairwise every frame; the previous 24 × 64 grid (864 puffs for a Shahed) cost ~1 ms per blast, and a volley of 8 —
-  the effects layer 15–16 ms against 3–4 on main. Colour is albedo from the screen colour (`SmokeGrid.dustAlbedo`), as
-  for all sources: using the screen colour instead of albedo gave a grey thick layer with dark puff centres
+  is at its own σ vertically. The grid of patches is one step along and across the ring (`STEP` 5.6 m, billow σ = 0.6
+  steps), no more than `PATCHES` (400) per blast and `ALL_PATCHES` (800) visible across all blasts (`FrontDust.share`):
+  beyond it, the blast whose share is larger is thinned first, the oldest of them, then the farthest. The thinning level
+  is half as often along the arc or by rings (at least three groups per ring); a group is one patch at the first by
+  number with the same mass at the centre of mass and σ per group step, so the ring stays covered
+  (`FrontDustTest.sharedLimitHoldsWithoutLosingTheRings`: volleys of up to 40 blasts, every spot of the ring within 2σ
+  of a billow). If there is no one to thin, a new one draws no dust. A patch fainter than 0.004 at its centre gives up an
+  empty billow, and the source ends with the last one (~10 s, not 20 s of settling down to 10⁻⁵). The patches are
+  volume matter of a scattered source (client-smoke.md): a capsule per `FrontDust.PART_LEVEL` group (two patches along by
+  two rings), so the cap bounds the capsules too. Colour is albedo from the screen colour (`SmokeGrid.dustAlbedo`), as
+  for all sources: using the screen colour instead of albedo gave a grey thick layer with dark centres
   (“doughnuts”); the colour is dry light soil dust, ω' ≈ 0.9 (est.). Wind is the air's, at the moment of stripping; the
-  thin puff trail does not outrun the front: the tick fraction, the sod threshold and the arrival of `ChemicalFront`;
+  dust does not outrun the front: the tick fraction, the sod threshold and the arrival of `ChemicalFront`;
   no dust before arrival. This is presentation of the details of the stripped cover, not a change of mass and settling
   of the `GroundDust` layer; bare ground stays with it. A piece's wait is rounded up so that it does not fly out before
   the front. The refraction of an ordinary front is boosted as presentation in pixels after projection: weak — up to

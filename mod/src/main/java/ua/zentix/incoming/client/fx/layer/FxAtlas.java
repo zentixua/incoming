@@ -22,23 +22,22 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * All effects layer textures on one 1024×4736 sheet with smaller copies (mip levels): smoke billows,
- * spark, flash, ring, fireball frames (256×256) and their motion vectors (128×128), flame frames (128×128, {@link #flame}) and
+ * All effects layer textures on one 1024×4736 sheet with smaller copies (mip levels): spark, flash, ring, fireball frames (256×256) and their motion vectors (128×128), flame frames (128×128, {@link #flame}) and
  * theirs (64×64), distant disc and halo. One sheet — one texture for the entire sorted layer pass
- * (particles mixed with distant visuals); smaller copies prevent a distant ten-pixel billow from shimmering. Sheet colour
+ * (particles mixed with distant visuals); smaller copies prevent a distant ten-pixel sprite from shimmering. Sheet colour
  * is premultiplied by opacity, matching layer blending.
  * <p>
- * Each image retains its own size (billows 64×64): nearby particles use nearest texels, like the Minecraft atlas
+ * Each image retains its own size: nearby particles use nearest texels, like the Minecraft atlas
  * ({@link FxQuads#nearestTexels}), and a sheet pixel must be an image pixel. Copies average four pixels
  * with premultiplied alpha: edges fade without dark rims. Neither the Minecraft atlas nor its {@code MipmapGenerator}: that clears
- * alpha below 96 out of 255 in mip levels (for foliage), which covers most of a smoke billow — smoke behind a wall
- * a hundred blocks away would vanish entirely. Sheet slots are fixed and multiples of 16 — neighbouring slot mips do not mix;
+ * alpha below 96 out of 255 in mip levels (for foliage), which covers most of a soft sprite (the dust ring, a flame's edge):
+ * one a hundred blocks away would vanish entirely. Sheet slots are fixed and multiples of 16 — neighbouring slot mips do not mix;
  * the sheet resizes differently sized images (resource packs) to the slot.
  */
 public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]> {
     public static final FxAtlas INSTANCE = new FxAtlas();
 
-    /** Atlas cell, pixels: smoke particle sprites are whole cells ({@code fx.fsh}: {@code SOFT_CELL}). */
+    /** Atlas cell, pixels ({@code fx.fsh}: {@code SOFT_CELL}). */
     static final int CELL = 64;
     private static final int COLS = 16, ROWS = 74;
     /** Sheet size, pixels. */
@@ -79,7 +78,7 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
     private record Slot(ResourceLocation texture, int x, int y, int w, int h) {}
 
     private static final List<Slot> SLOTS = new ArrayList<>();
-    private static final Sprite[] SMOKE = new Sprite[16], FIREBALL = new Sprite[FIREBALL_FRAMES],
+    private static final Sprite[] FIREBALL = new Sprite[FIREBALL_FRAMES],
             FIREBALL_MIRRORED = new Sprite[FIREBALL_FRAMES];
     private static final Sprite RING, FLASH, GLOW, DISC, SPARK, FLAKE, PAPER;
     /**
@@ -121,8 +120,7 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
     }
 
     static {
-        for (int i = 0; i < SMOKE.length; i++) SMOKE[i] = slot(String.format(Locale.ROOT, "fx/particle/smoke_%02d", i), i * CELL, 0, CELL, CELL);
-        // the first eight cells of this row are free
+        // row 0 and the first eight cells of row 1 are free
         int x = 8 * CELL;
         FLASH = slot("fx/particle/flash", x, CELL, CELL, CELL);
         GLOW = slot("far/glow", x + CELL, CELL, CELL, CELL);
@@ -191,11 +189,7 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
         return new Sprite((float) x / WIDTH, (float) y / HEIGHT, (float) (x + w) / WIDTH, (float) (y + h) / HEIGHT);
     }
 
-    /** Smoke billow: 4 billows × 4 dispersal stages. */
-    public static Sprite smoke(int i) {
-        return SMOKE[i];
-    }
-
+    
     public static Sprite spark() {
         return SPARK;
     }

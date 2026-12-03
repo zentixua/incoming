@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The veil's Beer–Lambert share before the world ({@code fx.fsh} {@code veilBefore}) is drawn from the same mode byte,
- * words as its Java reference ({@code SmokePuffs.Veil.before}): a shader falling back to the linear ramp or
+ * words as its Java reference ({@code SmokeRibbons.Veil.before}): a shader falling back to the linear ramp or
  * reading another mode would leave the reference test green.
  */
 class VeilGlslTest {
@@ -37,7 +37,7 @@ class VeilGlslTest {
         String vsh = read("core/fx.vsh"), fsh = read("core/fx.fsh");
         assertEquals(FxQuads.VEIL / 127.0, mode(vsh), 1e-9);
         assertEquals(FxQuads.VEIL / 127.0, mode(fsh), 1e-9);
-        // the ray's depth from the opacity and fog bytes (SmokePuffs.Veil.shaderTau × byteDeeper), split by the near share
+        // the ray's depth from the opacity and fog bytes (SmokeRibbons.Veil.shaderTau × byteDeeper), split by the near share
         // in Normal.z; each part's numbers × its depth: near extent (softness, sixteenths), ahead middle and width (UV2,
         // quarter metres, Veil.packed)
         assertTrue(vsh.contains("float depth = -log(max(1.0 - Color.a, 1e-3)) * pow(1000.0, Normal.x);"), "fx.vsh depth");
@@ -51,7 +51,7 @@ class VeilGlslTest {
         // the veil's fog byte is its depth, a ribbon's its smoke's two-stream parameter (FarSprites.shadeCode): neither is Minecraft fog
         assertTrue(fsh.contains("if (!veil && abs(nearest - RIBBON_MODE) >= 0.004) seen *= 1.0 - fog * FxFogColor.a;"), "the veil's fog byte is its depth, not Minecraft fog");
         assertTrue(fsh.contains("if (!veil) seen *= clamp((viewDistance - 0.3) / 1.2, 0.0, 1.0);"), "near-plane fade spares the veil");
-        // the hand is left alone, at the same distance as the pall's (SmokePuffs.HAND)
+        // the hand is left alone, at the same distance as the pall's (SmokeRibbons.HAND)
         assertTrue(fsh.contains("|| pallHand(scene)) return 0.0;"), "the hand");
     }
 }

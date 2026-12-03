@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Eye in the Smoke (complaint 24.10, final pass 3.7.0, scene sam-burst: the wind carries the SAM trail through the camera). The frame - squares
- *  of the trail's ribbon and its eye-in-the-tube veil ({@link SmokePuffs#ribbon}, the same pieces as the trail's, {@link FarSprites.RibbonShape}) -
+ *  of the trail's ribbon and its eye-in-the-tube veil ({@link SmokeRibbons#ribbon}, the same pieces as the trail's, {@link FarSprites.RibbonShape}) -
  *  should repeat the substance itself: passing a beam from the eye through a Gaussian tube. One veil of the whole tube's thickness in the middle
  *  of the screen made the entire frame a smooth white pall, and above the tube, where the beam does not meet it, too.
  */
@@ -101,14 +101,14 @@ class EyeInSmokeTest {
     /** Frame: a tube with an axis along z in d m in front of the eye, horizontally across it, with the same section of the tube as the track. */
     private static LayerScreen.Screen frame(FarView view, double d) {
         LayerScreen.Screen screen = new LayerScreen.Screen(view);
-        SmokePuffs.resetBudget();
+        SmokeRibbons.resetBudget();
         float[] joint = {Float.NaN, 0, 0};
         for (double z = -LEN; z < LEN; z += STEP) {
             FarSprites.End a = end(view, d, 0, z), b = end(view, d, 0, z + STEP);
-            if (!SmokePuffs.ribbon(view, screen, a, b, 91, joint)) joint[0] = Float.NaN;
+            if (!SmokeRibbons.ribbon(view, screen, a, b, 91, joint)) joint[0] = Float.NaN;
         }
-        SmokePuffs.flush();
-        SmokePuffs.resetBudget();
+        SmokeRibbons.flush();
+        SmokeRibbons.resetBudget();
         return screen;
     }
 

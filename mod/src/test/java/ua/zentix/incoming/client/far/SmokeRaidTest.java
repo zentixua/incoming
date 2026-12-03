@@ -24,8 +24,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The scene bench's raid of 100 impacts (scene “100”): 100 Shaheds by Vogel's sunflower in a circle of 120 m, 1.5 s apart, the frame
  * 35 s after the last; the fuel in each crater burns 150 s (fire plumes laid as strip pieces, {@link #lay}); wind 4 m/s, class D. The
- * frame lays its sources as the game does ({@link SmokePuffs#collect}: each to its matter rows, strips into the ribbons), from the
- * bench's three cameras: the ribbons fill no more than the plan, the plan no more than {@link SmokePuffs#FILL_BUDGET}.
+ * frame lays its sources as the game does ({@link SmokeRibbons#collect}: each to its matter rows, strips into the ribbons), from the
+ * bench's three cameras: the ribbons fill no more than the plan, the plan no more than {@link SmokeRibbons#FILL_BUDGET}.
  */
 class SmokeRaidTest {
     /**
@@ -247,16 +247,16 @@ class SmokeRaidTest {
     /** Raid frame with budget budget: several frames in a row (the veil merge level follows the frames before). */
     static LayerScreen.Screen frame(List<SmokeGrid.Source> raid, double now, FarView view, double budget) {
         LayerScreen.Screen s = new LayerScreen.Screen(view);
-        double was = SmokePuffs.budget;
-        SmokePuffs.budget = budget;
+        double was = SmokeRibbons.budget;
+        SmokeRibbons.budget = budget;
         try {
-            SmokePuffs.resetBudget();
+            SmokeRibbons.resetBudget();
             FarFlightView.reset();
             maxRibbons = 0;
             worstOverPlan = Double.NEGATIVE_INFINITY;
             for (int frame = 0; frame < 40; frame++) step(raid, now, view, s);
         } finally {
-            SmokePuffs.budget = was;
+            SmokeRibbons.budget = was;
         }
         return s;
     }
@@ -268,9 +268,9 @@ class SmokeRaidTest {
         s.clear();
         long frame = ++frameId;
         for (SmokeGrid.Source b : raid) b.emit(now, MatterRows.sink(b, frame, v, s));
-        SmokePuffs.flush();
-        maxRibbons = Math.max(maxRibbons, SmokePuffs.lastRibbons());
-        worstOverPlan = Math.max(worstOverPlan, s.fill() - SmokePuffs.lastFill());
+        SmokeRibbons.flush();
+        maxRibbons = Math.max(maxRibbons, SmokeRibbons.lastRibbons());
+        worstOverPlan = Math.max(worstOverPlan, s.fill() - SmokeRibbons.lastFill());
     }
 
     /** The raid's fire plumes as ribbons from the bench's cameras: within the plan and the budget in every frame from the first. */
@@ -279,13 +279,13 @@ class SmokeRaidTest {
         double now = 200;
         List<SmokeGrid.Source> raid = raid(now);
         for (int camera = 0; camera < EYES.length; camera++) {
-            LayerScreen.Screen s = frame(raid, now, view(camera), SmokePuffs.FILL_BUDGET);
+            LayerScreen.Screen s = frame(raid, now, view(camera), SmokeRibbons.FILL_BUDGET);
             String got = String.format(Locale.ROOT, "%s: fill %.2f (plan %.2f, before the budget %.2f), over plan up to %.4f, ribbon pieces up to %d",
-                    NAMES[camera], s.fill(), SmokePuffs.lastFill(), SmokePuffs.lastRaw(), worstOverPlan, maxRibbons);
+                    NAMES[camera], s.fill(), SmokeRibbons.lastFill(), SmokeRibbons.lastRaw(), worstOverPlan, maxRibbons);
             System.out.println("RAID " + got);
-            assertTrue(worstOverPlan <= 1e-9 && s.fill() <= SmokePuffs.FILL_BUDGET + 1e-9 && maxRibbons > 0, got);
+            assertTrue(worstOverPlan <= 1e-9 && s.fill() <= SmokeRibbons.FILL_BUDGET + 1e-9 && maxRibbons > 0, got);
         }
-        SmokePuffs.resetBudget();
+        SmokeRibbons.resetBudget();
     }
 
     /**
@@ -315,13 +315,13 @@ class SmokeRaidTest {
                     }
                 });
             }
-            LayerScreen.Screen s = frame(tubes, 0, LayerScreen.view(new Vec3(0, 20, 0), new Vector3f(1, 0, 0)), SmokePuffs.FILL_BUDGET);
+            LayerScreen.Screen s = frame(tubes, 0, LayerScreen.view(new Vec3(0, 20, 0), new Vector3f(1, 0, 0)), SmokeRibbons.FILL_BUDGET);
             String got = String.format(Locale.ROOT, "%d tubes: filling %.2f (plan %.2f), over plan up to %.4f, ribbon pieces up to %d, strips of tape %d", n,
-                    s.fill(), SmokePuffs.lastFill(), worstOverPlan, maxRibbons, s.polygons.size());
+                    s.fill(), SmokeRibbons.lastFill(), worstOverPlan, maxRibbons, s.polygons.size());
             System.out.println("RIBBONS " + got);
-            assertTrue(worstOverPlan <= 1e-9 && s.fill() <= SmokePuffs.FILL_BUDGET + 1e-9 && maxRibbons > 0, got);
+            assertTrue(worstOverPlan <= 1e-9 && s.fill() <= SmokeRibbons.FILL_BUDGET + 1e-9 && maxRibbons > 0, got);
         }
-        SmokePuffs.resetBudget();
+        SmokeRibbons.resetBudget();
     }
 
 }

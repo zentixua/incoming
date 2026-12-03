@@ -7,7 +7,7 @@ import java.util.List;
 /**
  * Client cloud sources and their clock. A source ({@link Source}: explosion cloud, launch cloud, fire smoke, {@link #add})
  * emits Gaussian matter clumps by its law ({@link Sink}); the volume draws them as matter rows and its strips as ribbons
- * ({@code far/MatterRows}, {@code far/SmokePuffs}, {@link #quads}). Without Minecraft or OpenGL.
+ * ({@code far/MatterRows}, {@code far/SmokeRibbons}, {@link #quads}). Without Minecraft or OpenGL.
  * <p>
  * <b>Matter</b> uses {@link CloudModel} optics: soot (albedo 0.25, asymmetry 0.5), dust (albedo from soil color,
  * asymmetry 0.6), drops (albedo ~1, asymmetry 0.85).
@@ -131,7 +131,7 @@ public final class SmokeGrid {
          * end has horizontal and vertical σ, m, soot and dust per piece-axis metre (not
          * downwind path), kg/m; dust albedo ω' by channel; a matter-free piece is empty (retains its number at the sink); gas
          * temperature, K; rise, m/s; each end's place along the trail's matter, m, and its age, s (the strip's noise moves with
-         * them). The effects layer draws it as a projectile's trail is drawn, a ribbon ({@code SmokePuffs.strip}); a sink without
+         * them). The effects layer draws it as a projectile's trail is drawn, a ribbon ({@code SmokeRibbons.strip}); a sink without
          * strips takes a segment with averaged ends.
          */
         default void strip(double ax, double ay, double az, double sha, double sva, double sootA, double dustA, double bx, double by, double bz,

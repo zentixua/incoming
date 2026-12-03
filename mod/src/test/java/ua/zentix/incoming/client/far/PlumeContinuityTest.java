@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * A trail is one continuous line at any range (22.10 complaint: smoke from 1–3 km was a chain of separate clumps). A source's
- * strip pieces go through its matter-rows sink ({@link MatterRows#sink}: strips into this frame's ribbons, {@link SmokePuffs#strip});
+ * strip pieces go through its matter-rows sink ({@link MatterRows#sink}: strips into this frame's ribbons, {@link SmokeRibbons#strip});
  * a custom sink writes the ribbons, from which the screen-axis opacity is composed. A gap is a valley: axial opacity below half
  * the smaller of the maxima on both sides within four cross-section σ (at least 8 pixels), with eye-visible difference (above
  * Koschmieder contrast threshold, {@link Sight#THRESHOLD}). A continuous trail thins smoothly along its axis.
@@ -26,13 +26,13 @@ class PlumeContinuityTest {
     /** Screen width of a column, px, from which its axis is held to the law ({@link #along}). */
     private static final double RESOLVED = 4.8;
     /** Frame ribbons (ends, drawn σ, centre depths, shares) and veil. */
-    private static final class Record implements SmokePuffs.Out {
+    private static final class Record implements SmokeRibbons.Out {
         final List<double[]> ribbons = new ArrayList<>();
         /** Frame veil: what the plan leaves out of ribbons (frame exceeds fill budget) enters it, same ray optical depth. */
-        SmokePuffs.Veil veil;
+        SmokeRibbons.Veil veil;
 
         @Override
-        public void veil(SmokePuffs.Veil veil, int light) {
+        public void veil(SmokeRibbons.Veil veil, int light) {
             this.veil = veil.copy();
         }
 
@@ -59,8 +59,8 @@ class PlumeContinuityTest {
      */
     private static boolean along(String name, List<double[]> axis, FarView view, Record out) throws IOException {
         // ribbons wait for the frame plan: frame ended
-        SmokePuffs.resetBudget();
-        SmokePuffs.flush();
+        SmokeRibbons.resetBudget();
+        SmokeRibbons.flush();
         Vec3 eye = view.camera();
         Vector3f fwd = view.forward(), left = view.left(), up = view.up();
         double edge = view.edge();

@@ -18,7 +18,7 @@ class SmokeVeilContinuityTest {
     /** Removing two weak, off-axis puffs must not refine every visible veil clump at the 48-record boundary. */
     @Test
     void smallCountChangeKeepsTheVisibleVeilStable() throws ReflectiveOperationException {
-        SmokePuffs.reset();
+        SmokeRibbons.reset();
         try {
             Frame before = frame(50), after = frame(48);
             assertEquals(50, before.rawCount);
@@ -31,7 +31,7 @@ class SmokeVeilContinuityTest {
                     "A small count change rebuilt the drawn veil on a fixed world ray");
             // Resetting the budget deliberately starts a fresh selection. This also verifies that the
             // fixture distinguishes the coarse and fine representations instead of observing empty space.
-            SmokePuffs.resetBudget();
+            SmokeRibbons.resetBudget();
             assertEquals(0, level());
             Frame fresh = frame(48);
             assertEquals(48, fresh.groups, "A fresh selection must retain all puffs that fit");
@@ -42,13 +42,13 @@ class SmokeVeilContinuityTest {
                     before.rawCount, after.rawCount, before.groups, after.groups, fresh.groups,
                     before.rawT, after.rawT, before.analyticT, after.analyticT, fresh.analyticT, before.meshT, after.meshT);
         } finally {
-            SmokePuffs.reset();
+            SmokeRibbons.reset();
         }
     }
 
     @Test
     void emptyFrameAndWorldResetForgetTheVeilSelection() throws ReflectiveOperationException {
-        SmokePuffs.reset();
+        SmokeRibbons.reset();
         try {
             frame(50);
             assertTrue(level() > 0);
@@ -57,11 +57,11 @@ class SmokeVeilContinuityTest {
             assertEquals(48, frame(48).groups);
             frame(50);
             assertTrue(level() > 0);
-            SmokePuffs.reset();
+            SmokeRibbons.reset();
             assertEquals(0, level(), "Changing worlds retained stale veil coarsening");
             assertEquals(48, frame(48).groups);
         } finally {
-            SmokePuffs.reset();
+            SmokeRibbons.reset();
         }
     }
 
@@ -72,7 +72,7 @@ class SmokeVeilContinuityTest {
         Class<?> type = draw.getClass();
         FarView view = LayerScreen.view(Vec3.ZERO, new Vector3f(0, 0, 1));
         LayerScreen.Screen screen = new LayerScreen.Screen(view);
-        Method add = type.getDeclaredMethod("veilAdd", SmokePuffs.Out.class, FarView.class,
+        Method add = type.getDeclaredMethod("veilAdd", SmokeRibbons.Out.class, FarView.class,
                 double.class, double.class, double.class, double.class, double.class, double.class,
                 float.class, float.class, float.class, double.class);
         add.setAccessible(true);
@@ -97,15 +97,15 @@ class SmokeVeilContinuityTest {
     private static double transmittance(double[] g, int count) {
         double n = Math.sqrt(RAY[0] * RAY[0] + RAY[1] * RAY[1] + RAY[2] * RAY[2]), tau = 0;
         for (int i = 0; i < count; i++) {
-            int o = i * SmokePuffs.VEIL_FIELDS;
-            double along = SmokePuffs.sightDepth(g[o], g[o + 1], g[o + 2], g[o + 3], g[o + 4], g[o + 5], RAY[0] / n, RAY[1] / n, RAY[2] / n);
+            int o = i * SmokeRibbons.VEIL_FIELDS;
+            double along = SmokeRibbons.sightDepth(g[o], g[o + 1], g[o + 2], g[o + 3], g[o + 4], g[o + 5], RAY[0] / n, RAY[1] / n, RAY[2] / n);
             double alpha = g[o + 9] * -Math.expm1(-along);
             if (alpha > 1e-6) tau -= Math.log1p(-Math.min(alpha, 0.999));
         }
         return Math.exp(-tau);
     }
 
-    private static Object draw() throws ReflectiveOperationException { return field(SmokePuffs.class, "fill").get(null); }
+    private static Object draw() throws ReflectiveOperationException { return field(SmokeRibbons.class, "fill").get(null); }
     private static int level() throws ReflectiveOperationException { Object draw = draw(); return field(draw.getClass(), "veilLevel").getInt(draw); }
     private static void invoke(String name) throws ReflectiveOperationException {
         Object draw = draw();

@@ -78,7 +78,7 @@ const float RIBBON_TAU_MIN = 0.002, RIBBON_TAU_STEP = 0.045327, RIBBON_EDGE_TAU 
 out float emitGain;
 // 1 — spot of a small glowing thing (FxQuads, FxBloom.spots): halo by formula, light linear
 out float emitSpot;
-// the veil of matter at the eye (FxQuads.VEIL in Normal.y, SmokePuffs.Veil): optical depth of the vertex's ray around the
+// the veil of matter at the eye (FxQuads.VEIL in Normal.y, SmokeRibbons.Veil): optical depth of the vertex's ray around the
 // eye and ahead (the opacity byte's −ln(1 − a) times the fog byte's 1000^fog, split by the near share in Normal.z), and each
 // part's numbers × its own depth (fx.fsh divides by the interpolated depth: depths interpolate across a cell, not their
 // product with a share, and a vertex without a part does not pull it): the near part's extent (softness),

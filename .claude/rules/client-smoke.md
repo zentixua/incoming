@@ -26,7 +26,7 @@ paths:
   complete snapshot even when the refresh round is longer at low FPS. Between refreshes a snapshot is replayed moved
   on at each entry's rate from the sample before (matched by identity, `Sink.slot`: every group whose count changes takes
   its own numbers, or the matter after it moves at another entry's rate, `WaterReplayTest`), no farther ahead than that interval:
-  held still, a cloud of a 100-strike round stood for ~6 frames and stepped every 0.1 s.
+  held still, a cloud of a 100-strike round stood for ~6 frames and stepped every 0.1 s (`SmokePreparationTest.matterMovesEveryFrameBetweenRefreshes`).
   Preserve original source order during replay: the matter rows bin clumps in emission order.
 - Selection uses distance to the bound centre: broad empty margins must not dominate nearby clouds.
   `GroundDust.support` builds interval bounds from displayed-ring mass moments, monotone lofted fractions and
@@ -39,11 +39,11 @@ paths:
 - `FarTerrain.dust` shares one weakly world-owned cell cache across strikes, before every `TerrainTiles` backend
   (LSS, Voxy, DH): loaded columns for one tick, distant columns for one second, including absent heights. Switching
   to loaded chunks or rewinding invalidates cells immediately. Cache values must not retain the weak world key.
-- Every source goes to its matter rows (`SmokePuffs.collect` → `MatterRows.sink`): its clumps for the volume's rows, its
+- Every source goes to its matter rows (`SmokeRibbons.collect` → `MatterRows.sink`): its clumps for the volume's rows, its
   strips into the frame's ribbons. With the volume off (its programs failed, the GPU watch turned it off, the first
   seconds before it is ready) the rows are not drawn and strike smoke is absent; ribbons still draw.
-- Ribbon planning runs off the client thread (`SmokePuffs.flush` with a `Planner`; the game's is one daemon thread
-  "Incoming Smoke", started by its first plan, drained and stopped by `SmokePuffs.reset` on world exit and replay seek;
+- Ribbon planning runs off the client thread (`SmokeRibbons.flush` with a `Planner`; the game's is one daemon thread
+  "Incoming Smoke", started by its first plan, drained and stopped by `SmokeRibbons.reset` on world exit and replay seek;
   `-Dincoming.smoke.inline=true` plans on the client thread). The client thread fills one `Draw` (the frame's ribbon
   pieces and veil Gaussians), seals it (outputs to a `Recording`) and hands it over; the other `Draw` plans the previous
   frame (fill, `fit`). Each frame draws the last completed plan: recorded ribbons re-anchored at the current eye, so they
@@ -60,6 +60,19 @@ paths:
   laid. No Level, chunk or BlockState access in planning; emits (terrain) stay on the client thread. `SmokePipelineTest`:
   the planned frame k + 1 draws exactly the inline frame k on the 100-strike raid, also on a real thread, and world exit
   mid-plan drains it.
+
+- Scattered sources (`Source.scattered`: `FrontDust` patches, nuclear `BlastDust` breach streaks, the flash's smoke
+  `Puffs.spread`, `Wisps`) are many small clumps far apart: each part (from one `Sink.part` to the next; the snapshot keeps it
+  as kind 3 without an identity) is one capsule moment-matched to its clumps, five a row in Z-order of 16 m cells
+  (`MatterRows.morton`), within `SCATTERED_ROWS` (half) of the rows, past it the parts nearest the eye. Ten capsules in
+  emission order smeared 256 streaks over a city into 304–660 m blobs (`ScatteredMatterTest`). A part's grouping and its
+  clumps' identities are separate calls: `slot` numbers matter for the replay's rates (front dust emits group by group,
+  each patch with its own `slot`).
+- `Wisps` (fx/smoke): small short billows a thing throws (site dust beside the eye `NearLitter.dust`, vapour collars, the SAM
+  canister puff), moving as the effects particles do (per tick: push added, moved, velocity × drag; closed form
+  `Wisps.moved`), half-size two σ, opacity the Gaussian's centre depth (`WispsTest`); one shared source per use
+  (`Wisps.shared`, made anew after a world change), each burst a part. Solids stay particles (nuclear litter scraps
+  `Fx.flake`, crest drops `Fx.drop`); there is no smoke particle.
 
 - A strike the client did not see (`ClientStrikeClouds`: late join, dimension change, replay seek) is built by the same
   paths with `FarBlasts.Resent`: born its motion age ago, silent, in the world air of its moment (wind, stability,

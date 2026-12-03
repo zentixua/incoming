@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Clump quad is visible Gaussian edge; thick soot layer color is dark gray, not a black hole. */
-class SmokePuffsTest {
+class SmokeRibbonsTest {
     /**
      * Optical depth along eye ray through Gaussian: sphere uses old veil formula (τ₀·e^(−b²/2σ²)·½(1 + erf(a/√2σ))); flat
      * layer (σh 40, σv 1) seen from 18 m above has thin top-down optical depth, not depth along layer (final F2a frames:
@@ -17,19 +17,19 @@ class SmokePuffsTest {
         double ext = 1000, s = 5;
         double tau0 = ext / (2 * Math.PI * s * s);
         // eye at sphere center, looking sideways: half transverse optical depth
-        org.junit.jupiter.api.Assertions.assertEquals(0.5 * tau0, SmokePuffs.sightDepth(0, 0, 0, s, s, ext, 1, 0, 0), 1e-9);
+        org.junit.jupiter.api.Assertions.assertEquals(0.5 * tau0, SmokeRibbons.sightDepth(0, 0, 0, s, s, ext, 1, 0, 0), 1e-9);
         // sphere 10 ahead (a = 10), 3 sideways
         double a = 10, b = 3, old = tau0 * Math.exp(-0.5 * b * b / (s * s)) * 0.5 * (1 + ua.zentix.incoming.client.fx.smoke.SmokeGrid.erf(a / (Math.sqrt(2) * s)));
-        org.junit.jupiter.api.Assertions.assertEquals(old, SmokePuffs.sightDepth(a, b, 0, s, s, ext, 1, 0, 0), 1e-9);
+        org.junit.jupiter.api.Assertions.assertEquals(old, SmokeRibbons.sightDepth(a, b, 0, s, s, ext, 1, 0, 0), 1e-9);
         // flat layer below eye: downward optical depth ext/(2πσh²) (whole layer below eye); along layer enormous
-        double down = SmokePuffs.sightDepth(0, -18, 0, 40, 1, ext, 0, -1, 0);
+        double down = SmokeRibbons.sightDepth(0, -18, 0, 40, 1, ext, 0, -1, 0);
         org.junit.jupiter.api.Assertions.assertEquals(ext / (2 * Math.PI * 40 * 40), down, 1e-6);
-        double level = SmokePuffs.sightDepth(0, -18, 0, 40, 1, ext, 1, 0, 0);
+        double level = SmokeRibbons.sightDepth(0, -18, 0, 40, 1, ext, 1, 0, 0);
         org.junit.jupiter.api.Assertions.assertTrue(level < 1e-6, "looking along, 18 σ above layer: " + level);
     }
 
     /**
-     * Veil before the world ({@link SmokePuffs.Veil#before}, {@code fx.fsh} {@code veilBefore}): the share of a vertex's
+     * Veil before the world ({@link SmokeRibbons.Veil#before}, {@code fx.fsh} {@code veilBefore}): the share of a vertex's
      * opacity in front of a world point at S must be within 0.2 of (1 − e^(−τ(S)))/(1 − e^(−τ)), τ(S) the ray's optical depth to S (here
      * numerical from the Gaussian density), and the world's transmittance e^(−τ(S)) within 20 % where it still shows
      * (above 0.05: fainter contrast is below the 8-bit frame step on most blocks): eye along a dense SAM trail (σ 5 m, transverse depth 2.7), a distant dense clump at 60 m (a house in
@@ -61,17 +61,17 @@ class SmokePuffsTest {
         // representation's worst case (a wall at 6.25 m T 0.137 against 0.206)
         java.util.List<double[]> centred = java.util.List.of(new double[]{0, 0, 0, 5, 5, 4 * 2 * Math.PI * 25});
         for (java.util.List<double[]> gs : java.util.List.of(trail, far, thin, dust, detached, edge, centred)) {
-            double[] packed = new double[gs.size() * SmokePuffs.VEIL_FIELDS];
+            double[] packed = new double[gs.size() * SmokeRibbons.VEIL_FIELDS];
             for (int c = 0; c < gs.size(); c++) {
                 double[] g = gs.get(c);
-                int o = c * SmokePuffs.VEIL_FIELDS;
+                int o = c * SmokeRibbons.VEIL_FIELDS;
                 System.arraycopy(g, 0, packed, o, 6);
                 packed[o + 6] = packed[o + 7] = packed[o + 8] = 0.8;
                 packed[o + 9] = 1;
             }
-            SmokePuffs.Veil veil = new SmokePuffs.Veil();
+            SmokeRibbons.Veil veil = new SmokeRibbons.Veil();
             veil.fill(view, packed, gs.size());
-            int k = SmokePuffs.Veil.index(SmokePuffs.Veil.N / 2, SmokePuffs.Veil.N / 2);
+            int k = SmokeRibbons.Veil.index(SmokeRibbons.Veil.N / 2, SmokeRibbons.Veil.N / 2);
             double total = veil.tau[k], worst = 0, at = 0, house = 0, worstT = 0, atT = 0;
             // forward ray (z) optical depth from Gaussian density in 0.05 m steps; check every meter from 1 to 120
             double tau = 0;
@@ -91,7 +91,7 @@ class SmokePuffsTest {
                     at = s;
                 }
                 // the world's transmittance through the drawn veil against the law, where the world still shows
-                double law = Math.exp(-tau), shown = 1 - drawn * SmokePuffs.Veil.byteAlpha(veil.alpha(k));
+                double law = Math.exp(-tau), shown = 1 - drawn * SmokeRibbons.Veil.byteAlpha(veil.alpha(k));
                 if (law > 0.05 && Math.abs(shown / law - 1) > worstT) {
                     worstT = Math.abs(shown / law - 1);
                     atT = s;
@@ -103,18 +103,18 @@ class SmokePuffsTest {
             System.out.println("VEIL " + got + String.format(java.util.Locale.ROOT, " near %.2f (width %.2f), ahead %.2f ± %.2f, alpha %.4f", veil.near[k], veil.nearWidth[k], veil.middle[k], veil.width[k], veil.alpha(k)));
             assertTrue(worst <= 0.2 && worstT <= 0.35, got);
             if (gs == far) assertTrue(house < 0.2, got);
-            if (gs == detached) assertTrue(veil.before(k, 30) * SmokePuffs.Veil.byteAlpha(veil.alpha(k)) < 0.1, got);
+            if (gs == detached) assertTrue(veil.before(k, 30) * SmokeRibbons.Veil.byteAlpha(veil.alpha(k)) < 0.1, got);
         }
     }
 
     /** The veil leaves the hand at the pall's distance ({@code pall.glsl} {@code PALL_HAND}). */
     @Test
     void veilHandIsThePallHand() throws java.io.IOException {
-        try (java.io.InputStream in = SmokePuffsTest.class.getResourceAsStream("/assets/incoming/shaders/include/pall.glsl")) {
+        try (java.io.InputStream in = SmokeRibbonsTest.class.getResourceAsStream("/assets/incoming/shaders/include/pall.glsl")) {
             java.util.regex.Matcher m = java.util.regex.Pattern.compile("const float PALL_HAND = ([0-9.]+);")
                     .matcher(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
             assertTrue(m.find(), "PALL_HAND");
-            assertEquals(SmokePuffs.HAND, Double.parseDouble(m.group(1)), 1e-9);
+            assertEquals(SmokeRibbons.HAND, Double.parseDouble(m.group(1)), 1e-9);
         }
     }
 
@@ -127,15 +127,15 @@ class SmokePuffsTest {
     @Test
     void veilMatterMovesContinuouslyWithTheEye() {
         FarView view = LayerScreen.view(new net.minecraft.world.phys.Vec3(0, 100, 0), new org.joml.Vector3f(0, 0, 1));
-        int k = SmokePuffs.Veil.index(SmokePuffs.Veil.N / 2, SmokePuffs.Veil.N / 2);
+        int k = SmokeRibbons.Veil.index(SmokeRibbons.Veil.N / 2, SmokeRibbons.Veil.N / 2);
         double was = Double.NaN, worst = 0;
         for (double back = 0; back <= 60; back += 0.05) {
             // haze around the eye (σ 30 m), clump of depth 2 at 40 m ahead; the eye walks back from the clump
             double[] g = {0, 0, 5 - back, 30, 15, 0.02 * Math.pow(2 * Math.PI, 1.5) * 900 * 15, 0.8, 0.8, 0.8, 1,
                     0, 0, 40 + back, 6, 6, 2 * 2 * Math.PI * 36, 0.8, 0.8, 0.8, 1};
-            SmokePuffs.Veil veil = new SmokePuffs.Veil();
+            SmokeRibbons.Veil veil = new SmokeRibbons.Veil();
             veil.fill(view, g, 2);
-            double t = 1 - veil.before(k, 20) * SmokePuffs.Veil.byteAlpha(veil.alpha(k));
+            double t = 1 - veil.before(k, 20) * SmokeRibbons.Veil.byteAlpha(veil.alpha(k));
             if (!Double.isNaN(was)) worst = Math.max(worst, Math.abs(t - was));
             was = t;
         }

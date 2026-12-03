@@ -15,25 +15,25 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Smoke planned off the client thread ({@link SmokePuffs#flush} with a {@link SmokePuffs.Planner}; LEAN-BG 27.10): each
+ * Smoke planned off the client thread ({@link SmokeRibbons#flush} with a {@link SmokeRibbons.Planner}; LEAN-BG 27.10): each
  * frame draws the previous frame's plan, anchored at its own eye. On the 100-strike raid the planned frame k + 1 draws
  * exactly what the inline frame k drew; with a real worker thread too, and leaving the world while a plan runs drains it.
  */
 class SmokePipelineTest {
     /** Plans at once, on the caller's thread. */
-    static final SmokePuffs.Planner DIRECT = new SmokePuffs.Planner() {
+    static final SmokeRibbons.Planner DIRECT = new SmokeRibbons.Planner() {
         @Override public void start(Runnable plan) { plan.run(); }
         @Override public boolean await(long nanos) { return true; }
         @Override public void stop() {}
     };
 
     /** Every call of the frame, as numbers, and the veil sampled on a grid of rays. */
-    static final class Calls implements SmokePuffs.Out {
+    static final class Calls implements SmokeRibbons.Out {
         final List<double[]> calls = new ArrayList<>();
         double[] veil;
 
         @Override
-        public void veil(SmokePuffs.Veil veil, int light) {
+        public void veil(SmokeRibbons.Veil veil, int light) {
             this.veil = new double[19 * 19 + 1];
             for (int i = 0; i <= 18; i++) for (int j = 0; j <= 18; j++) this.veil[i * 19 + j] = veil.through(i / 9.0 - 1, j / 9.0 - 1);
             this.veil[19 * 19] = light;
@@ -61,8 +61,8 @@ class SmokePipelineTest {
 
     @AfterEach
     void inline() {
-        SmokePuffs.planner(null);
-        SmokePuffs.reset();
+        SmokeRibbons.planner(null);
+        SmokeRibbons.reset();
         FarFlightView.reset();
     }
 
@@ -72,18 +72,18 @@ class SmokePipelineTest {
         Calls c = new Calls();
         long id = ++frameId;
         for (SmokeGrid.Source b : raid) b.emit(now, MatterRows.sink(b, id, view, c));
-        SmokePuffs.flush();
+        SmokeRibbons.flush();
         return c;
     }
 
-    private static List<Calls> run(List<SmokeGrid.Source> raid, double now, FarView view, SmokePuffs.Planner planner, int frames) {
-        SmokePuffs.planner(planner);
-        SmokePuffs.reset();
+    private static List<Calls> run(List<SmokeGrid.Source> raid, double now, FarView view, SmokeRibbons.Planner planner, int frames) {
+        SmokeRibbons.planner(planner);
+        SmokeRibbons.reset();
         FarFlightView.reset();
         List<Calls> out = new ArrayList<>();
         for (int k = 0; k < frames; k++) {
             out.add(frame(raid, now, view));
-            if (planner instanceof SmokePuffs.Worker w) assertTrue(w.await(10_000_000_000L), "the plan did not finish");
+            if (planner instanceof SmokeRibbons.Worker w) assertTrue(w.await(10_000_000_000L), "the plan did not finish");
         }
         return out;
     }
@@ -117,7 +117,7 @@ class SmokePipelineTest {
         List<SmokeGrid.Source> raid = SmokeRaidTest.raid(now);
         FarView main = SmokeRaidTest.view(1), other = SmokeRaidTest.view(2);
         Calls expected = run(raid, now, main, DIRECT, 2).get(1);
-        final class Delayed implements SmokePuffs.Planner {
+        final class Delayed implements SmokeRibbons.Planner {
             Runnable pending;
             boolean ready;
             @Override public void start(Runnable task) { pending = task; ready = false; }
@@ -125,11 +125,11 @@ class SmokePipelineTest {
             @Override public void stop() { if (!ready && pending != null) { pending.run(); ready = true; } }
         }
         Delayed worker = new Delayed();
-        SmokePuffs.planner(worker);
-        SmokePuffs.reset();
+        SmokeRibbons.planner(worker);
+        SmokeRibbons.reset();
         FarFlightView.reset();
         frame(raid, now, main);
-        SmokePuffs.ViewState secondary = new SmokePuffs.ViewState();
+        SmokeRibbons.ViewState secondary = new SmokeRibbons.ViewState();
         FarFlightView.ViewState flights = new FarFlightView.ViewState();
         secondary.swap();
         flights.swap();
@@ -175,8 +175,8 @@ class SmokePipelineTest {
         Vec3 step = new Vec3(0.5, 0.2, -0.4);
         FarView second = LayerScreen.view(first.camera().add(step), new Vector3f(f));
         Calls planned = run(raid, now, first, null, 1).getFirst();
-        SmokePuffs.planner(DIRECT);
-        SmokePuffs.reset();
+        SmokeRibbons.planner(DIRECT);
+        SmokeRibbons.reset();
         FarFlightView.reset();
         frame(raid, now, first);
         Calls drawn = frame(raid, now, second);
@@ -198,12 +198,12 @@ class SmokePipelineTest {
         List<SmokeGrid.Source> raid = SmokeRaidTest.raid(now);
         FarView view = SmokeRaidTest.view(2);
         List<Calls> inline = run(raid, now, view, null, 4);
-        SmokePuffs.Worker worker = (SmokePuffs.Worker) SmokePuffs.worker();
+        SmokeRibbons.Worker worker = (SmokeRibbons.Worker) SmokeRibbons.worker();
         List<Calls> planned = run(raid, now, view, worker, 5);
         for (int k = 0; k < inline.size(); k++) assertEquals(null, compare(inline.get(k), planned.get(k + 1), 0, 0, 0, 0), "frame " + k);
         // a plan is running: leave the world
         frame(raid, now, view);
-        SmokePuffs.reset();
+        SmokeRibbons.reset();
         assertFalse(alive(), "the smoke thread outlived the world");
         // the next world plans again, from a fresh start
         Calls empty = frame(raid, now, view);
@@ -222,9 +222,9 @@ class SmokePipelineTest {
                 new Vector3f(1, 1, 1), 32000, 192, 192, 0, Sight.Air.at(0, 20000));
     }
 
-    private static List<Calls> run(List<SmokeGrid.Source> raid, double now, List<FarView> views, SmokePuffs.Planner planner) {
-        SmokePuffs.planner(planner);
-        SmokePuffs.reset();
+    private static List<Calls> run(List<SmokeGrid.Source> raid, double now, List<FarView> views, SmokeRibbons.Planner planner) {
+        SmokeRibbons.planner(planner);
+        SmokeRibbons.reset();
         FarFlightView.reset();
         List<Calls> out = new ArrayList<>();
         for (FarView v : views) out.add(frame(raid, now, v));
@@ -269,15 +269,15 @@ class SmokePipelineTest {
             assertEquals(null, compare(inline.get(8), planned.get(8), 0, 0, 0, 0), SmokeRaidTest.NAMES[camera] + ": the zoomed frame is planned at once");
             for (int k = 9; k < views.size(); k++) assertEquals(null, compare(inline.get(k - 1), planned.get(k), 0, 0, 0, 0), "zoomed frame " + k);
             // the zoomed frame's drawn fill, measured by the screen oracle, keeps the budget
-            SmokePuffs.planner(DIRECT);
-            SmokePuffs.reset();
+            SmokeRibbons.planner(DIRECT);
+            SmokeRibbons.reset();
             FarFlightView.reset();
             for (int k = 0; k < 8; k++) frame(raid, now, wide);
             LayerScreen.Screen screen = new LayerScreen.Screen(zoom);
             frameId++;
             for (SmokeGrid.Source b : raid) b.emit(now, MatterRows.sink(b, frameId, zoom, screen));
-            SmokePuffs.flush();
-            assertTrue(screen.fill() <= SmokePuffs.FILL_BUDGET + 1e-9, SmokeRaidTest.NAMES[camera] + ": zoomed fill " + screen.fill());
+            SmokeRibbons.flush();
+            assertTrue(screen.fill() <= SmokeRibbons.FILL_BUDGET + 1e-9, SmokeRaidTest.NAMES[camera] + ": zoomed fill " + screen.fill());
         }
     }
 
@@ -301,15 +301,15 @@ class SmokePipelineTest {
             next.add(new FarView(base.camera(), new Vector3f(base.forward()), new Vector3f(base.left()), new Vector3f(base.up()), 0, 1000,
                     base.pixel() * k, Math.atan(Math.tan(base.edge()) * k), 1, 1, new Vector3f(1, 1, 1), 32000, 192, 192, 0, Sight.Air.at(0, 20000)));
             for (FarView v : next) {
-                SmokePuffs.planner(DIRECT);
-                SmokePuffs.reset();
+                SmokeRibbons.planner(DIRECT);
+                SmokeRibbons.reset();
                 FarFlightView.reset();
                 for (int f = 0; f < 8; f++) frame(raid, now, base);
                 LayerScreen.Screen screen = new LayerScreen.Screen(v);
                 frameId++;
                 for (SmokeGrid.Source b : raid) b.emit(now, MatterRows.sink(b, frameId, v, screen));
-                SmokePuffs.flush();
-                assertTrue(screen.fill() <= SmokePuffs.FILL_BUDGET + 1e-9, String.format(Locale.ROOT, "%s, forward %s, pixel %.3g: drawn fill %.3f",
+                SmokeRibbons.flush();
+                assertTrue(screen.fill() <= SmokeRibbons.FILL_BUDGET + 1e-9, String.format(Locale.ROOT, "%s, forward %s, pixel %.3g: drawn fill %.3f",
                         SmokeRaidTest.NAMES[camera], v.forward(), v.pixel(), screen.fill()));
             }
         }
@@ -331,20 +331,20 @@ class SmokePipelineTest {
         List<SmokeGrid.Source> raid = SmokeRaidTest.raid(now);
         FarView v = SmokeRaidTest.view(1);
         Runnable[] held = new Runnable[1];
-        SmokePuffs.Planner blocked = new SmokePuffs.Planner() {
+        SmokeRibbons.Planner blocked = new SmokeRibbons.Planner() {
             @Override public void start(Runnable plan) { held[0] = plan; }
             @Override public boolean await(long nanos) { return held[0] == null; }
             @Override public void stop() { if (held[0] != null) held[0].run(); held[0] = null; }
         };
-        SmokePuffs.planner(blocked);
-        SmokePuffs.reset();
-        Vector3f[] first = SmokePuffs.cameraBasis();
+        SmokeRibbons.planner(blocked);
+        SmokeRibbons.reset();
+        Vector3f[] first = SmokeRibbons.cameraBasis();
         frame(raid, now, v);
-        Vector3f[] planning = first, filling = SmokePuffs.cameraBasis();
+        Vector3f[] planning = first, filling = SmokeRibbons.cameraBasis();
         assertTrue(filling != planning, "the sealed Draw still lends its storage");
         // the plan is still running: the next frame keeps filling the same Draw and leaves the planned one alone
         frame(raid, now, v);
-        assertTrue(SmokePuffs.cameraBasis() == filling);
+        assertTrue(SmokeRibbons.cameraBasis() == filling);
         blocked.stop();
     }
 

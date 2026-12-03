@@ -20,7 +20,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Long-range SAM package → track points → real squares SmokePuffs → alpha pixels with maps from jar. */
+/** Long-range SAM package → track points → real squares SmokeRibbons → alpha pixels with maps from jar. */
 class SamTrailScreenTest {
     @Test
     void distantSustainerLeavesAPixelTrailAt15Through60Seconds() throws Exception {
@@ -49,7 +49,7 @@ class SamTrailScreenTest {
                 Screen screen = new Screen(view);
                 FarFlightView.collectTrails(view, screen.sprites, 120 + 20 * seconds, points, air);
                 // trail ribbons waiting for the frame plan: frame over
-                SmokePuffs.flush();
+                SmokeRibbons.flush();
                 if (seconds == 30) secondaryCannotReplaceTrailCache(points, air);
                 screen.raster();
                 double peak = 0;
@@ -73,13 +73,13 @@ class SamTrailScreenTest {
         double[] expectedX = ends((FarSprites.End[]) x.get(null));
         int[] expectedDrawn = ((int[]) drawn.get(null)).clone(), expectedAcross = ((int[]) across.get(null)).clone();
         var trail = new FarFlightView.ViewState();
-        var smoke = new SmokePuffs.ViewState();
+        var smoke = new SmokeRibbons.ViewState();
         trail.swap(); smoke.swap();
         try {
             FarView other = view(new Vec3(150, 50, -150));
             Screen secondary = new Screen(other);
             FarFlightView.collectTrails(other, secondary.sprites, 720, points, air);
-            SmokePuffs.flush();
+            SmokeRibbons.flush();
             secondary.raster();
         } finally {
             smoke.swap(); trail.swap();

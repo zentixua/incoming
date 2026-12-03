@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The effects layer's smoke frame on the CPU for checks: what {@link SmokePuffs} lays (ribbon strips, their end discs, the veil around
+ * The effects layer's smoke frame on the CPU for checks: what {@link SmokeRibbons} lays (ribbon strips, their end discs, the veil around
  * the eye) as screen geometry, its fill ({@link Screen#fill}) and its transmittance along a ray ({@link Screen#transmittance}).
  */
 final class LayerScreen {
@@ -27,7 +27,7 @@ final class LayerScreen {
                 Sight.Air.at(0, 20000));
     }
 
-    static class Screen implements SmokePuffs.Out {
+    static class Screen implements SmokeRibbons.Out {
         final FarView view;
         /**
          * Ribbon strips: 4 eye-relative vertices (12 numbers) and opacity, the ends' mean opacities [13], [14] and the centre depths
@@ -38,14 +38,14 @@ final class LayerScreen {
         final List<double[]> faces = new ArrayList<>();
         private final FarSprites.RibbonShape shape = new FarSprites.RibbonShape();
         /** Frame veil (screen grid); null if absent. */
-        SmokePuffs.Veil veil;
+        SmokeRibbons.Veil veil;
 
         Screen(FarView view) {
             this.view = view;
         }
 
         @Override
-        public void veil(SmokePuffs.Veil veil, int light) {
+        public void veil(SmokeRibbons.Veil veil, int light) {
             this.veil = veil.copy();
         }
 
@@ -105,7 +105,7 @@ final class LayerScreen {
                 double x0 = Math.max(-W, q[0] - q[2]), x1 = Math.min(W, q[0] + q[2]), y0 = Math.max(-H, q[1] - q[3]), y1 = Math.min(H, q[1] + q[3]);
                 if (x1 > x0 && y1 > y0) sum += (x1 - x0) * (y1 - y0) / (4 * W * H);
             }
-            for (double[] p : polygons) if (p.length >= 15) sum += SmokePuffs.polygonFill(view, java.util.Arrays.copyOf(p, 12));
+            for (double[] p : polygons) if (p.length >= 15) sum += SmokeRibbons.polygonFill(view, java.util.Arrays.copyOf(p, 12));
             return sum;
         }
 

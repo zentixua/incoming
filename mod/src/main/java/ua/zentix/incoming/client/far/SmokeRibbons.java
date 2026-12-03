@@ -15,7 +15,7 @@ import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
  * is the volume's (the cloud volumes, the fire plume rows, {@link MatterRows}): {@link #collect} hands each source to its
  * matter rows.
  */
-public final class SmokePuffs {
+public final class SmokeRibbons {
     /** Where veils and ribbons go as squares (frame of the layer — {@link FarSprites}; checks — their own sink). */
     interface Out {
         /** Veil of the substance at the eye on screen ({@link Veil}) with world light `light` (packed). */
@@ -199,7 +199,7 @@ public final class SmokePuffs {
     /** Longest wait for the previous plan; past it the frame draws the plan before it and skips its own. */
     static final long WAIT_NANOS = 3_000_000;
 
-    private SmokePuffs() {}
+    private SmokeRibbons() {}
 
     private static long collectFrame;
 
@@ -883,7 +883,7 @@ public final class SmokePuffs {
             double raw = 0;
             for (int k = 0; k < ribbonCount; k++) raw += ribbons[k * RIBBON_FIELDS + 2 * n + 5];
             lastRaw = raw;
-            double budget = SmokePuffs.budget, floor = raw;
+            double budget = SmokeRibbons.budget, floor = raw;
             if (floor > FIT_FADE * budget) floor = fit(budget);
             drawRibbons();
             double drawn = 0;
@@ -1003,7 +1003,7 @@ public final class SmokePuffs {
             return ribbonContexts - 1;
         }
 
-        /** A ribbon piece — into the wait for the frame ({@link SmokePuffs#ribbon}). */
+        /** A ribbon piece — into the wait for the frame ({@link SmokeRibbons#ribbon}). */
         boolean holdRibbon(FarView view, Out out, FarSprites.End a, FarSprites.End b, int seed, float[] joint) {
             FarSprites.RibbonShape q = shape;
             org.joml.Vector3f f = view.forward();
@@ -1786,56 +1786,56 @@ public final class SmokePuffs {
         private long lastPlanNanos;
 
         public void swap() {
-            Draw oldfill = SmokePuffs.fill;
-            SmokePuffs.fill = fill;
+            Draw oldfill = SmokeRibbons.fill;
+            SmokeRibbons.fill = fill;
             fill = oldfill;
-            Draw oldjob = SmokePuffs.job;
-            SmokePuffs.job = job;
+            Draw oldjob = SmokeRibbons.job;
+            SmokeRibbons.job = job;
             job = oldjob;
-            Draw oldVEIL = SmokePuffs.VEIL;
-            SmokePuffs.VEIL = VEIL;
+            Draw oldVEIL = SmokeRibbons.VEIL;
+            SmokeRibbons.VEIL = VEIL;
             VEIL = oldVEIL;
-            Recording oldplanned = SmokePuffs.planned;
-            SmokePuffs.planned = planned;
+            Recording oldplanned = SmokeRibbons.planned;
+            SmokeRibbons.planned = planned;
             planned = oldplanned;
-            Recording oldshown = SmokePuffs.shown;
-            SmokePuffs.shown = shown;
+            Recording oldshown = SmokeRibbons.shown;
+            SmokeRibbons.shown = shown;
             shown = oldshown;
-            Planner oldplanner = SmokePuffs.planner;
-            SmokePuffs.planner = planner;
+            Planner oldplanner = SmokeRibbons.planner;
+            SmokeRibbons.planner = planner;
             planner = oldplanner;
-            boolean oldrunning = SmokePuffs.running;
-            SmokePuffs.running = running;
+            boolean oldrunning = SmokeRibbons.running;
+            SmokeRibbons.running = running;
             running = oldrunning;
-            FarView oldlastView = SmokePuffs.lastView;
-            SmokePuffs.lastView = lastView;
+            FarView oldlastView = SmokeRibbons.lastView;
+            SmokeRibbons.lastView = lastView;
             lastView = oldlastView;
-            Out oldlastOut = SmokePuffs.lastOut;
-            SmokePuffs.lastOut = lastOut;
+            Out oldlastOut = SmokeRibbons.lastOut;
+            SmokeRibbons.lastOut = lastOut;
             lastOut = oldlastOut;
-            double oldlastFill = SmokePuffs.lastFill;
-            SmokePuffs.lastFill = lastFill;
+            double oldlastFill = SmokeRibbons.lastFill;
+            SmokeRibbons.lastFill = lastFill;
             lastFill = oldlastFill;
-            double oldlastFloor = SmokePuffs.lastFloor;
-            SmokePuffs.lastFloor = lastFloor;
+            double oldlastFloor = SmokeRibbons.lastFloor;
+            SmokeRibbons.lastFloor = lastFloor;
             lastFloor = oldlastFloor;
-            double oldlastRaw = SmokePuffs.lastRaw;
-            SmokePuffs.lastRaw = lastRaw;
+            double oldlastRaw = SmokeRibbons.lastRaw;
+            SmokeRibbons.lastRaw = lastRaw;
             lastRaw = oldlastRaw;
-            int oldlastVeils = SmokePuffs.lastVeils;
-            SmokePuffs.lastVeils = lastVeils;
+            int oldlastVeils = SmokeRibbons.lastVeils;
+            SmokeRibbons.lastVeils = lastVeils;
             lastVeils = oldlastVeils;
-            double[] oldlastVeilGaussians = SmokePuffs.lastVeilGaussians;
-            SmokePuffs.lastVeilGaussians = lastVeilGaussians;
+            double[] oldlastVeilGaussians = SmokeRibbons.lastVeilGaussians;
+            SmokeRibbons.lastVeilGaussians = lastVeilGaussians;
             lastVeilGaussians = oldlastVeilGaussians;
-            int oldlastItems = SmokePuffs.lastItems;
-            SmokePuffs.lastItems = lastItems;
+            int oldlastItems = SmokeRibbons.lastItems;
+            SmokeRibbons.lastItems = lastItems;
             lastItems = oldlastItems;
-            int oldlastRibbons = SmokePuffs.lastRibbons;
-            SmokePuffs.lastRibbons = lastRibbons;
+            int oldlastRibbons = SmokeRibbons.lastRibbons;
+            SmokeRibbons.lastRibbons = lastRibbons;
             lastRibbons = oldlastRibbons;
-            long oldlastPlanNanos = SmokePuffs.lastPlanNanos;
-            SmokePuffs.lastPlanNanos = lastPlanNanos;
+            long oldlastPlanNanos = SmokeRibbons.lastPlanNanos;
+            SmokeRibbons.lastPlanNanos = lastPlanNanos;
             lastPlanNanos = oldlastPlanNanos;
         }
     }

@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Review #716 probe (Codex): the veil's matter split moves continuously and keeps its slopes. */
 final class VeilTransitionTest {
-    private static final int CENTER = SmokePuffs.Veil.index(SmokePuffs.Veil.N / 2, SmokePuffs.Veil.N / 2);
+    private static final int CENTER = SmokeRibbons.Veil.index(SmokeRibbons.Veil.N / 2, SmokeRibbons.Veil.N / 2);
 
     @Test
     void walkingOneCentimeterDoesNotJumpTheContrastOfADistantWall() {
@@ -27,11 +27,11 @@ final class VeilTransitionTest {
         double remoteExt = 3 * 2 * Math.PI * 16;
         double[] packed = {0, 0, offset, 5, 5, localExt, 0.5, 0.5, 0.5, 1,
                            0, 0, 40 + offset, 4, 4, remoteExt, 0.5, 0.5, 0.5, 1};
-        SmokePuffs.Veil veil = new SmokePuffs.Veil();
+        SmokeRibbons.Veil veil = new SmokeRibbons.Veil();
         veil.fill(view, packed, 2);
-        double live = 1 - veil.before(CENTER, wall) * SmokePuffs.Veil.byteAlpha(veil.alpha(CENTER));
+        double live = 1 - veil.before(CENTER, wall) * SmokeRibbons.Veil.byteAlpha(veil.alpha(CENTER));
         double opticalDepth = 0;
-        for (int i = 0; i < packed.length; i += SmokePuffs.VEIL_FIELDS) {
+        for (int i = 0; i < packed.length; i += SmokeRibbons.VEIL_FIELDS) {
             double m = packed[i + 2], w = packed[i + 3], ext = packed[i + 5];
             for (double x = 0.0025; x < wall; x += 0.005) {
                 opticalDepth += ext / (Math.pow(2 * Math.PI, 1.5) * w * w * w)

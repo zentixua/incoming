@@ -138,10 +138,10 @@ public final class FxQuads {
     }
 
     /**
-     * The next vertices are the veil of matter at the eye ({@code SmokePuffs.Veil}, {@code fx.fsh} {@code veilBefore}:
+     * The next vertices are the veil of matter at the eye ({@code SmokeRibbons.Veil}, {@code fx.fsh} {@code veilBefore}:
      * Beer–Lambert share before the world, the white sprite, open-sky light): {@code near} — the share of the ray's depth
      * in the matter around the eye ({@code Normal.z}); their light word and softness carry where the matter lies
-     * ({@code SmokePuffs.Veil.packed}, {@code nearWidth}). {@link #endVeil} returns the previous mode.
+     * ({@code SmokeRibbons.Veil.packed}, {@code nearWidth}). {@link #endVeil} returns the previous mode.
      */
     public void veil(float near) {
         if (!veiling) {
