@@ -79,25 +79,44 @@ public final class RibbonNoise {
         return 1 - Math.exp(-depth(u, k, tau, along, coarse, sparse, seconds, seed));
     }
 
-    /** Optical depth of the strip's view ray at a place ({@link #alpha}). */
+    /** Optical depth of the strip's view ray at a place ({@link #alpha}), sharp (a pixel finer than every noise cell). */
     public static double depth(double u, double k, double tau, double along, double coarse, double sparse, double seconds, int seed) {
-        double y = u * k, t = seconds * BOIL + seed * 7.1, a1 = along / FINE, a2 = along / COARSE;
-        double c1 = y * ACROSS + a1 * SKEW, c2 = y * ACROSS + a2 * SKEW;
+        return depth(u, k, tau, along, coarse, sparse, seconds, seed, 0, 0);
+    }
+
+    /**
+     * {@link #depth} seen through a pixel spanning {@code pxAlong} m along the matter and {@code pxAcross} σ across ({@code fx.fsh}
+     * takes them from {@code fwidth}): an octave whose cells are finer than two pixels fades to its mean ({@link #octave}), the
+     * clumps to 1 where the first octave does; the mean depth stays the law's.
+     */
+    public static double depth(double u, double k, double tau, double along, double coarse, double sparse, double seconds, int seed, double pxAlong,
+                               double pxAcross) {
+        double y = u * k, t = seconds * BOIL + seed * 7.1;
         // as the shader: a field whose share is under a thousandth is not evaluated
-        double n, var;
-        if (coarse < 0.001) {
-            n = fbm(c1, a1, t);
-            var = fbmVariance(c1, a1, t);
-        } else if (coarse > 0.999) {
-            n = fbm(c2, a2, t + 31);
-            var = fbmVariance(c2, a2, t + 31);
-        } else {
-            n = lerp(fbm(c1, a1, t), fbm(c2, a2, t + 31), coarse);
-            var = (1 - coarse) * (1 - coarse) * fbmVariance(c1, a1, t) + coarse * coarse * fbmVariance(c2, a2, t + 31);
+        int first = coarse > 0.999 ? 1 : 0, last = coarse < 0.001 ? 1 : 2;
+        double n = 0, var = 0, w = 0, detail = 0;
+        for (int f = first; f < last; f++) {
+            double share = f == 0 ? 1 - coarse : coarse, span = f == 0 ? FINE : COARSE, a = along / span, z = t + 31 * f;
+            double cells = Math.max(pxAlong / span * (1 + SKEW), pxAcross * ACROSS), fine = octave(2 * cells);
+            double c = y * ACROSS + a * SKEW;
+            n += share * (0.65 * (value(c, a, z) - 0.5) + 0.35 * fine * (value(2 * c + 17.3, 2 * a + 17.3, 2 * z + 17.3) - 0.5));
+            var += share * share * (0.65 * 0.65 * valueVariance(c, a, z) + 0.35 * 0.35 * fine * fine * valueVariance(2 * c + 17.3, 2 * a + 17.3, 2 * z + 17.3));
+            w += share * value(a * 1.3, t, 50 + 31 * f);
+            detail += share * octave(cells);
         }
-        double w = coarse < 0.001 ? value(a1 * 1.3, t, 50) : coarse > 0.999 ? value(a2 * 1.3, t, 81)
-                : lerp(value(a1 * 1.3, t, 50), value(a2 * 1.3, t, 81), coarse);
-        return tau * profile(y + WOBBLE * 2 * (w - 0.5), Math.abs(u)) * clump((n - 0.5) / Math.sqrt(var), sparse);
+        double kept = first == 1 ? coarse : last == 1 ? 1 - coarse : 1;
+        n /= kept;
+        w /= kept;
+        detail /= kept;
+        var /= kept * kept;
+        double g = 1 + detail * (clump(n / Math.sqrt(var), sparse) - 1);
+        return tau * profile(y + WOBBLE * 2 * (w - 0.5), Math.abs(u)) * g;
+    }
+
+    /** Weight of a noise octave whose cells span {@code cells} per pixel: 1 to a quarter, 0 from half ({@code fx.fsh} {@code ribbonOctave}). */
+    public static double octave(double cells) {
+        double x = Math.clamp((cells - 0.25) / 0.25, 0, 1);
+        return 1 - x * x * (3 - 2 * x);
     }
 
     /** Depth share across: the Gaussian at y σ from the axis, its last quarter of the strip (|u| from 0.75) fading to the cut. */

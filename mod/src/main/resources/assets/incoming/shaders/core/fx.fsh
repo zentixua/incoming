@@ -287,11 +287,7 @@ float ribbonValue(vec3 p) {
     return mix(mix(x00, x10, f.y), mix(x01, x11, f.y), f.z);
 }
 
-float ribbonFbm(vec3 p) {
-    return 0.65 * ribbonValue(p) + 0.35 * ribbonValue(2.0 * p + 17.3);
-}
-
-// variance of ribbonFbm at its place (RibbonNoise.fbmVariance): uniform lattice values (1/12) under the smoothstep weights
+// variance of ribbonValue at its place (RibbonNoise.valueVariance): uniform lattice values (1/12) under the smoothstep weights
 float ribbonValueVar(vec3 p) {
     vec3 f = fract(p);
     f = f * f * (3.0 - 2.0 * f);
@@ -299,8 +295,10 @@ float ribbonValueVar(vec3 p) {
     return w.x * w.y * w.z / 12.0;
 }
 
-float ribbonFbmVar(vec3 p) {
-    return 0.4225 * ribbonValueVar(p) + 0.1225 * ribbonValueVar(2.0 * p + 17.3);
+// weight of a noise octave whose cells span `cells` per pixel (RibbonNoise.octave): finer than two pixels a cell shimmers as the
+// noise boils, so it fades to its mean
+float ribbonOctave(float cells) {
+    return 1.0 - smoothstep(0.25, 0.5, cells);
 }
 
 // standard normal distribution function (Abramowitz–Stegun 7.1.26)
@@ -311,9 +309,11 @@ float ribbonPhi(float x) {
     return 0.5 * (1.0 + erf);
 }
 
-float ribbonAlpha(vec2 uv, float coarse) {
-    float sparse = ribbonLook.x, t = ribbonLook.y * RIBBON_BOIL + ribbonLook.z * 7.1;
-    float y = uv.x * ribbonEdge;
+// px: the pixel's footprint, metres along the matter and σ across (fwidth of the strip's coordinates); look, tau, edge: the
+// vertex's ribbonLook, ribbonTau, ribbonEdge (passed in: tools/ribbon_noise_gl.py runs this function as shipped)
+float ribbonAlpha(vec2 uv, float coarse, vec3 look, float tau, float edge, vec2 px) {
+    float sparse = look.x, t = look.y * RIBBON_BOIL + look.z * 7.1;
+    float y = uv.x * edge;
     // two fixed noise lengths cross-faded by the trail's width: the pattern grows with the trail and never slides. A field whose
     // share is under a thousandth is not evaluated (below the 8-bit step: a thin trail is all fine, a wide one all coarse). One
     // loop body over the fields with bounds the compiler cannot fold: three inlined copies of the noise doubled the program's
@@ -321,6 +321,7 @@ float ribbonAlpha(vec2 uv, float coarse) {
     float n = 0.0;
     float w = 0.0;
     float spread = 0.0;
+    float detail = 0.0;
     int first = 0;
     int last = 2;
     if (coarse < 0.001) last = 1;
@@ -333,10 +334,14 @@ float ribbonAlpha(vec2 uv, float coarse) {
             span = RIBBON_COARSE;
         }
         float a = uv.y / span, kf = float(k);
+        float cells = max(px.x / span * (1.0 + RIBBON_SKEW), px.y * RIBBON_ACROSS);
+        float fine = ribbonOctave(2.0 * cells);
         vec3 q = vec3(y * RIBBON_ACROSS + a * RIBBON_SKEW, a, t + 31.0 * kf);
-        n += share * ribbonFbm(q);
-        spread += share * share * ribbonFbmVar(q);
+        vec3 q2 = 2.0 * q + 17.3;
+        n += share * (0.65 * (ribbonValue(q) - 0.5) + 0.35 * fine * (ribbonValue(q2) - 0.5));
+        spread += share * share * (0.4225 * ribbonValueVar(q) + 0.1225 * fine * fine * ribbonValueVar(q2));
         w += share * ribbonValue(vec3(a * 1.3, t, 50.0 + 31.0 * kf));
+        detail += share * ribbonOctave(cells);
     }
     // a field left out carries a share under a thousandth: the kept one stands for the whole
     float kept = 1.0;
@@ -344,13 +349,16 @@ float ribbonAlpha(vec2 uv, float coarse) {
     if (coarse > 0.999) kept = coarse;
     n /= kept;
     w /= kept;
+    detail /= kept;
     spread = sqrt(spread) / kept;
     float yw = y + RIBBON_WOBBLE * 2.0 * (w - 0.5);
     float e = clamp((1.0 - abs(uv.x)) / 0.25, 0.0, 1.0);
     float profile = exp(-0.5 * yw * yw) * e * e * (3.0 - 2.0 * e);
     float k = RIBBON_CONTRAST + RIBBON_CONTRAST_AGE * sparse, mu = 1.0 - RIBBON_SHIFT * sparse, x = mu / k;
     float mean = mu * ribbonPhi(x) + k * exp(-0.5 * x * x) * 0.39894228;
-    return 1.0 - exp(-ribbonTau * profile * max(0.0, mu + k * (n - 0.5) / spread) / mean);
+    // the clumps where the first octave resolves; their mean, 1, where it is finer than the pixel
+    float clump = max(0.0, mu + k * n / spread) / mean;
+    return 1.0 - exp(-tau * profile * mix(1.0, clump, detail));
 }
 
 // Emission of fragment c (screen values) in linear light × the overexposure gain the screen clipped, no brighter than the white point
@@ -445,7 +453,7 @@ void main() {
         sixLit = pow(max(FxSkyTint * sky + fire, vec3(0.0)), vec3(1.0 / 2.2));
         tex = vec4(vec3(a.a), a.a);
     } else if (abs(nearest - RIBBON_MODE) < 0.004) {
-        tex = vec4(ribbonAlpha(texCoord0, opacity));
+        tex = vec4(ribbonAlpha(texCoord0, opacity, ribbonLook, ribbonTau, ribbonEdge, vec2(fwidth(texCoord0.y), fwidth(texCoord0.x) * ribbonEdge)));
     } else if (nearest > 0.68) {
         // flame frames (FxQuads.flameMix)
         tex = fireFrames(texCoord0, dx, dy, opacity, FxFlame, FxFlameFlow, true);
