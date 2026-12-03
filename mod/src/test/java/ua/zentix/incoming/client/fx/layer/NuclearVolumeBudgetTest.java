@@ -217,7 +217,7 @@ class NuclearVolumeBudgetTest {
                     }
                     return null;
                 });
-                for (String name : List.of("march", "heroMarch", "heroLight", "singleMarch", "froxel", "froxelSum", "footLighting", "mushTaus", "shadow", "resolve", "mix", "composite")) {
+                for (String name : List.of("march", "heroMarch", "heroLight", "heroFroxel", "singleMarch", "froxel", "froxelSum", "footLighting", "mushTaus", "shadow", "resolve", "mix", "composite")) {
                     shader(PallPass.class, name, name);
                 }
                 for (String name : List.of("march", "pack", "resolve", "limit")) shader(DustWallPass.class, name, "wall." + name);
@@ -233,14 +233,14 @@ class NuclearVolumeBudgetTest {
                 when(DustWallPass.resolve.safeGetUniform("DwReproject")).thenReturn(reproject);
                 when(DustWallPass.march.safeGetUniform("DwDiv")).thenReturn(divisor);
                 when(DustWallPass.march.safeGetUniform("DwFrame")).thenReturn(frame);
-                List<String> all = List.of("shadow", "footLighting", "mushTaus", "froxel", "froxelSum", "heroLight", "march", "heroMarch",
+                List<String> all = List.of("shadow", "footLighting", "mushTaus", "froxel", "froxelSum", "heroFroxel", "heroLight", "march", "heroMarch",
                         "resolve", "mix", "composite", "singleMarch", "wall.march", "wall.pack", "wall.resolve", "wall.limit", "layer", "composite");
                 PallPass.beginFrame(PallPass.Quality.HIGH);
                 assertFalse(PallPass.available());
                 assertFalse(PallPass.draw(PallPass.warmupFrame(), 8, new Matrix4f(), new Matrix4f(), Vec3.ZERO, new Vector4f()));
                 assertTrue(draws.isEmpty());
                 noise.complete(new byte[][] {{0}, {0}});
-                warm(PallPass.Quality.OFF, all.subList(0, 11));
+                warm(PallPass.Quality.OFF, all.subList(0, 12));
                 gl12.verify(() -> GL12.glTexImage3D(eq(GL12.GL_TEXTURE_3D), eq(0), eq(GL30.GL_R8), eq(128), eq(128), eq(128),
                         eq(0), eq(GL11.GL_RED), eq(GL11.GL_UNSIGNED_BYTE), any(ByteBuffer.class)), never());
                 draws.clear();

@@ -692,8 +692,6 @@ public final class PallPass {
      * volumes' ray in depth order ({@code hero.glsl} heroGridTo); null: every volume in the ray.
      */
     static ShaderInstance heroFroxel;
-    /** Unit of the screen grid's sums in the volumes' ray (after the light cache's 18). */
-    static final int HERO_GRID_UNIT = 19;
     /**
      * The medium volume holds the screen grid's cells (else the pall's): a frame of the other kind starts its volume fresh. The
      * grid's far boundary of the frame that wrote it ({@code HeroTiles.gridFar}): the next reads it in its own slicing.
@@ -1213,6 +1211,8 @@ public final class PallPass {
             RenderSystem.setShaderTexture(9, pass >= 2 && litFoot ? footMap : table);
             m.safeGetUniform("PallFootReady").set(litFoot ? 1 : 0);
             RenderSystem.setShaderTexture(10, pass >= 2 && grid ? tauMap : table);
+            // the volumes' ray reads the screen grid's sums on Sampler10 (it has no mushroom depth grid: fx_pall_hero HeroGrid)
+            if (pass == 3 && m == heroMarch && gridOn && gridSum >= 0) RenderSystem.setShaderTexture(10, gridSum);
             m.safeGetUniform("PallTauReady").set(pass >= 2 && grid ? 1 : 0);
             RenderSystem.setShaderTexture(0, pass == 3 ? rayScene : scene);
             RenderSystem.setShaderTexture(1, table);
@@ -1607,13 +1607,7 @@ public final class PallPass {
                 GlStateManager._activeTexture(unit);
                 Uniform.uploadInteger(Uniform.glGetUniformLocation(s.getId(), "HeroLight"), HERO_LIGHT_UNIT);
             }
-            if (s == heroMarch && VOLUME[2] >= 0) {
-                // the screen grid's sums (read only while HeroGridOn)
-                GlStateManager._activeTexture(GL13.GL_TEXTURE0 + HERO_GRID_UNIT);
-                GL11.glBindTexture(GL11.GL_TEXTURE_2D, gridSum >= 0 ? gridSum : VOLUME[2]);
-                GlStateManager._activeTexture(unit);
-                Uniform.uploadInteger(Uniform.glGetUniformLocation(s.getId(), "HeroGrid"), HERO_GRID_UNIT);
-            }
+
         }
         BufferUploader.draw(mesh);
         s.clear();
@@ -1624,10 +1618,7 @@ public final class PallPass {
                 GlStateManager._activeTexture(GL13.GL_TEXTURE0 + HERO_LIGHT_UNIT);
                 GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
             }
-            if (s == heroMarch) {
-                GlStateManager._activeTexture(GL13.GL_TEXTURE0 + HERO_GRID_UNIT);
-                GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
-            }
+
             GlStateManager._activeTexture(unit);
             NukeBallSurface.unbind();
         }
