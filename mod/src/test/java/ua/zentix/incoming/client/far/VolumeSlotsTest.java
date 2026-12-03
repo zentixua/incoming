@@ -38,22 +38,19 @@ class VolumeSlotsTest {
 
     /**
      * Handover by need: a slotted cloud keeps its whole volume at any age, near the eye or far (an age handover turned the near
-     * clouds into haze at half their life while far ones kept their billows); only what its slot leaves goes to the haze within
-     * the grid's cover, the rest to its matter rows, always whole.
+     * clouds into haze at half their life while far ones kept their billows); only what a fading slot leaves goes to its matter
+     * rows, always whole (the pall pass draws a slotted volume in the ray or the screen grid by its size on screen, HeroTiles).
      */
     @Test
     void aSlottedCloudKeepsItsVolumeAtAnyAge() {
-        for (double cover : new double[]{0, 0.5, 1}) {
-            double[] s = FarBlasts.shares(1, cover, true);
-            assertEquals(1, s[0], 0, "slotted: its volume whole (cover " + cover + ")");
-            assertEquals(0, s[1], 0, "no haze for a slotted cloud");
+        double[] whole = FarBlasts.shares(1);
+        assertEquals(1, whole[0], 0, "slotted: its volume whole");
+        assertEquals(0, whole[1], 0, "no matter rows for a slotted cloud");
+        for (double slot = 0; slot <= 1; slot += 0.1) {
+            double[] s = FarBlasts.shares(slot);
+            assertEquals(1, s[0] + s[1], 1e-12, "matter whole");
+            assertEquals(slot, s[0], 1e-12, "the volume draws its slot's share");
         }
-        for (double slot = 0; slot <= 1; slot += 0.1)
-            for (double cover : new double[]{0, 0.3, 1}) {
-                double[] s = FarBlasts.shares(slot, cover, true);
-                assertEquals(1, s[0] + s[1] + s[2], 1e-12, "matter whole");
-                assertEquals((1 - slot) * cover, s[1], 1e-12, "the haze draws what the fading slot leaves");
-            }
     }
 
     @Test

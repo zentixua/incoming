@@ -20,4 +20,9 @@ uniform vec3 HeroSky;
 // the volumes' light cache (hero.glsl heroLit, PallPass.HERO_LIGHT_UNIT) and whether it holds this frame's
 uniform sampler2D HeroLight;
 uniform float HeroLightReady;
+// the screen grid's sums (fx_pall_froxel_sum over fx_hero_froxel, PallPass.HERO_GRID_UNIT), its slicing as PallFroxel (cell width,
+// first boundary, far boundary) and whether this frame has one (hero.glsl heroGridTo)
+uniform sampler2D HeroGrid;
+uniform vec4 HeroGridF;
+uniform float HeroGridOn;
 #moj_import <incoming:fx_pall.glsl>

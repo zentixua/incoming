@@ -50,9 +50,12 @@ public final class MushroomField {
      * lists ({@code fx/layer/HeroTiles}, {@link #HERO_LIST_ROWS} rows).
      */
     public static final int HERO_ROW = MUSHROOMS + 2, HERO_ROWS = 32, HERO_LIST_ROWS = 96;
-    /** The raid haze's cells ({@code fx/smoke/HazeField}, {@code hero_list.glsl} HAZE_ROW) after the tile lists. */
-    public static final int HAZE_ROW = HERO_ROW + HERO_ROWS + HERO_LIST_ROWS;
-    public static final int ROWS = HAZE_ROW + ua.zentix.incoming.client.fx.smoke.HazeField.ROWS;
+    /**
+     * The screen grid's cluster lists ({@code fx/layer/HeroTiles}, {@code hero_list.glsl} GRID_ROW): {@link #GRID_ROWS} rows after
+     * the tile lists.
+     */
+    public static final int GRID_ROW = HERO_ROW + HERO_ROWS + HERO_LIST_ROWS, GRID_ROWS = 288;
+    public static final int ROWS = GRID_ROW + GRID_ROWS;
     /**
      * Billow edge-displacement amplitude — cap, stem, skirt ({@code MUSH_*_LOBES}), in each part's billow units: cap — smaller
      * semiaxis of the ring cross-section; stem — radius at that height; skirt — smaller semiaxis of its cross-section. Cap billows are

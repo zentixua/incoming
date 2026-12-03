@@ -1,7 +1,6 @@
 package ua.zentix.incoming.client.far;
 
 import net.minecraft.client.Minecraft;
-import ua.zentix.incoming.client.fx.smoke.HazeField;
 import ua.zentix.incoming.client.fx.smoke.HeroShape;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.phys.Vec3;
@@ -292,15 +291,13 @@ public final class FarBlasts {
         /** Among this frame's most overdue rebuilds ({@link #volPlan}). */
         boolean volGo;
 
-        /** This frame's shares of the cloud (set before it emits, {@link #heroSlots}): its volume, the haze; the rest is matter rows. */
-        double volumeShare, hazeShare;
-        /** The haze may draw it this frame (its shape exists or a new one fits this frame's builds). */
-        boolean hazeOk;
+        /** This frame's share of the cloud its volume draws (set before it emits, {@link #heroSlots}); the rest is matter rows. */
+        double volumeShare;
 
-        /** The share its volume and the haze draw: its clumps go to the matter rows at the rest ({@code Sink.hero}). */
+        /** The share its volume draws: its clumps go to the matter rows at the rest ({@code Sink.hero}). */
         @Override
         public double heroShare() {
-            return volumeShare + hazeShare;
+            return volumeShare;
         }
 
         /** The model's volume shape at an age ({@link ShapeTrack}). */
@@ -399,13 +396,11 @@ public final class FarBlasts {
             if (!alive || level != Minecraft.getInstance().level) return false;
             double t = sourceAge(seconds);
             if (t >= Math.max(model.life, water == null ? 0 : water.mistLife())) return false;
-            // with the volume on, a land cloud's cap, stem, skirt and ground dust are drawn only as its volume (hero.glsl) and
-            // the haze (HazeField: the share no slot draws); their clumps are not even planned. Curtain, condensation and water
-            // go to the matter rows (MatterRows); a water strike's cloud, and every cloud with the volume off, as clumps
-            // with the volume on, a land cloud wholly drawn by its volume and the haze emits no cap, stem, skirt or ground clumps;
-            // otherwise they go to the matter rows at the share those leave (heroShare), so a cloud past both (beyond the haze's
-            // grid without a slot) is drawn for its whole life. A water strike's cloud, and every cloud with the volume off, as clumps
-            if (t < model.life && !(water == null && ua.zentix.incoming.client.fx.smoke.SmokeFrame.volumeOn && volumeShare + hazeShare >= 1 - 1e-4)) {
+            // with the volume on, a land cloud wholly drawn by its volume (hero.glsl) emits no cap, stem, skirt or ground clumps;
+            // otherwise they go to the matter rows at the share it leaves (heroShare: a slot fading, a cloud past the slot cap), so
+            // the cloud is drawn for its whole life. Curtain, condensation and water go to the matter rows (MatterRows); a water
+            // strike's cloud, and every cloud with the volume off, as clumps
+            if (t < model.life && !(water == null && ua.zentix.incoming.client.fx.smoke.SmokeFrame.volumeOn && volumeShare >= 1 - 1e-4)) {
                 double growth = puffGrowth(seconds);
                 // the airburst cloud — its own frames (by the cloud's growth, like a smoke cloud); the dust of a crushed target — frames
                 // of its own matter: loose — ejecta, cohesive — crush (by the share of its life)
@@ -1239,21 +1234,13 @@ public final class FarBlasts {
                 heroLeft++;
             }
         }
-        // this frame's shares, before any cloud emits: volume (its slot), haze (what the slot leaves, where its grid covers the cloud
-        // and its shape is there or a new one fits this frame's builds), the rest matter rows
-        int fresh = 0;
+        // this frame's shares, before any cloud emits: volume (its slot), the rest matter rows
         for (Event e : EVENTS) {
-            e.volumeShare = e.hazeShare = 0;
-            e.hazeOk = false;
+            e.volumeShare = 0;
             if (!drawn(e)) continue;
             double t = BlastTime.seconds(BlastTime.ticks(), e.born, partial);
             if (t < 0 || t >= e.model.life) continue;
-            double c = cover(e, t, eye);
-            double slot = e.heroSlot ? e.hero : 0;
-            e.hazeOk = c > 0 && slot < 1 && (!e.vol.empty() || fresh++ < HAZE_NEW_PER_FRAME);
-            double[] sh = shares(slot, c, e.hazeOk);
-            e.volumeShare = sh[0];
-            e.hazeShare = sh[1];
+            e.volumeShare = shares(e.heroSlot ? e.hero : 0)[0];
         }
         heroCandidates = candidates;
         long spent = System.nanoTime() - now;
@@ -1328,51 +1315,20 @@ public final class FarBlasts {
     private static long volSpent, volFrom;
 
 
-    /** The haze grid's coverage of the cloud's centre at age t ({@link HazeField#coverage}). */
-    private static double cover(Event e, double t, Vec3 eye) {
-        return HazeField.coverage(e.x + e.model.driftX(t) - eye.x, e.z + e.model.driftZ(t) - eye.z);
-    }
-
     /**
-     * A cloud's shares this frame (volume, haze, matter rows; they sum to 1, its matter whole): its slot's share {@code slot}, the
-     * haze what the slot leaves within the haze grid's cover ({@code cover}) if it may draw it ({@code hazeOk}), matter rows the
-     * rest. Handover by need: only a cloud past the {@link #VOL_MAX} largest on screen, or fading out of its slot, goes to the
-     * haze; a slotted cloud keeps its volume to the end at any age and distance. A handover by age near the eye turned the clouds
-     * players look at into 16 m haze at half their life while far ones kept their billows (review of A4), and the haze dropping
-     * far matter made a Shahed-136 seen from 3 km vanish at 0.6 of its life (Review856HazeTest).
+     * A cloud's shares this frame (volume, matter rows; they sum to 1, its matter whole): its slot's share {@code slot}, matter rows
+     * the rest. Handover by need: only a cloud past the {@link #VOL_MAX} largest on screen, or fading out of its slot, goes to the
+     * matter rows; a slotted cloud keeps its volume to the end at any age and distance (the pall pass draws it in the per-pixel
+     * ray or the screen grid by its size on screen, {@code HeroTiles}). A handover by age near the eye turned the clouds players
+     * look at into 16 m haze at half their life while far ones kept their billows (review of A4).
      */
-    static double[] shares(double slot, double cover, boolean hazeOk) {
-        double haze = hazeOk ? (1 - slot) * cover : 0;
-        return new double[]{slot, haze, Math.max(1 - slot - haze, 0)};
+    static double[] shares(double slot) {
+        return new double[]{slot, Math.max(1 - slot, 0)};
     }
 
-    /** A land cloud of this world, alive: drawn by its volume and the haze (water strikes' clouds are clumps). */
+    /** A land cloud of this world, alive: drawn by its volume (water strikes' clouds are clumps). */
     private static boolean drawn(Event e) {
         return e.alive && e.water == null && e.level == Minecraft.getInstance().level;
-    }
-
-    /**
-     * New shapes the haze builds a frame beyond the volume plan (a burst of resent clouds spreads over frames); a cloud still
-     * waiting is drawn by its matter rows meanwhile, never missing.
-     */
-    static final int HAZE_NEW_PER_FRAME = 8;
-    private static final float[] HAZE_SHAPE = new float[HeroShape.TEXELS * 4];
-
-    /**
-     * The share of every land cloud no volume draws (slots past the cap, a slot fading, the handover) into the raid's haze
-     * {@code h}, after {@link #heroes} (its rebuild plan covers these clouds). Returns the clouds added.
-     */
-    public static int haze(Vec3 eye, float partial, HazeField h) {
-        h.begin(eye.x, eye.z);
-        int added = 0;
-        for (Event e : EVENTS) {
-            if (!e.hazeOk || !(e.hazeShare > 1e-4)) continue;
-            double t = BlastTime.seconds(BlastTime.ticks(), e.born, partial);
-            if (!volShape(e, t, HAZE_SHAPE, 0)) continue;
-            h.add(HAZE_SHAPE, 0, e.hazeShare, e.x - eye.x, e.y - eye.y, e.z - eye.z);
-            added++;
-        }
-        return added;
     }
 
     /** Volume shape of {@code e} at age t into {@code out} at {@code at} (base-relative), from its track or a rebuild. */
@@ -1430,8 +1386,7 @@ public final class FarBlasts {
         for (Event e : EVENTS) {
             e.hero = 0;
             e.heroSlot = false;
-            e.volumeShare = e.hazeShare = 0;
-            e.hazeOk = false;
+            e.volumeShare = 0;
         }
         heroesShown = 0;
     }
@@ -1448,7 +1403,7 @@ public final class FarBlasts {
         b.append(String.format(Locale.ROOT, "calls %d events %d slotted %d shown %d max %d entered %d left %d cpu %.2f ms/frame (max %.2f)", heroCalls,
                 heroCandidates, slotted, heroesShown, HERO_MAX, heroEntered, heroLeft, heroSpentCalls > 0 ? heroSpentNanos * 1e-6 / heroSpentCalls : 0,
                 heroSpentMax * 1e-6));
-        b.append(" builds ").append(volBuilds).append(' ').append(ua.zentix.incoming.client.fx.smoke.SmokeFrame.hazeDescribe());
+        b.append(" builds ").append(volBuilds);
         heroSpentNanos = heroSpentMax = 0;
         heroSpentCalls = 0;
         volBuilds = 0;

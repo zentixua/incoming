@@ -79,99 +79,13 @@ int matterB(int j) {
 bool gMatter = false;
 // a fire plume (FireSmoke, PlumeShape, kind 2 in texel 10.w): a matter row whose matter is the Gaussian plume law itself
 bool gPlume = false;
-// the raid's haze (HazeField, kind 3): the cloud matter no slot draws, on one grid; the material of its last sample (matterAt)
-bool gHaze = false;
-float gHazeSoot = 0.0;
-vec3 gHazeW = vec3(0.5);
 
 void heroLoad(int k) {
     gHK = k;
     gHAt = ivec2((k % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + k / HERO_PER_ROW);
     float kind = heroT(10).w;
     gMatter = kind > 0.5;
-    gPlume = kind > 1.5 && kind < 2.5;
-    gHaze = kind > 2.5;
-}
-
-// texel l of haze cell (i, j): layers 0–2 (column extinction per m², mean height, σv, soot share), 3 the albedo, 4 the layers combined
-vec4 hazeCell(int i, int j, int l) {
-    int idx = (j * HAZE_N + i) * 5 + l;
-    return texelFetch(Sampler7, ivec2(idx % 256, HAZE_ROW + idx / 256), 0);
-}
-
-// the haze's extinction at p from its nearest cell's combined layers (the light's samples: a bilinear read in every one of them
-// took the volume program toward its AMD compiler budget; light varies slowly across a 16 m cell)
-float hazeNear(vec3 p) {
-    vec4 o = heroT(0);
-    int n = int(o.w + 0.5);
-    int i = int(floor((p.x - o.x) / o.z)), j = int(floor((p.z - o.y) / o.z));
-    if (i < 0 || j < 0 || i >= n || j >= n) return 0.0;
-    vec4 c = hazeCell(i, j, 4);
-    float sd = max(c.z, 0.5);
-    return c.x / (2.5066283 * sd) * exp(-min((p.y - c.y) * (p.y - c.y) / (2.0 * sd * sd), 30.0));
-}
-
-// distance to the haze's matter, conservative: above or below its cell's combined layer by more than three σ (a ray moves at
-// least as far as it climbs), no farther than the cell's edge; 0 (a sample) in an empty cell or outside the grid
-float hazeGap(vec3 p) {
-    vec4 o = heroT(0);
-    int n = int(o.w + 0.5);
-    int i = int(floor((p.x - o.x) / o.z)), j = int(floor((p.z - o.y) / o.z));
-    if (i < 0 || j < 0 || i >= n || j >= n) return 0.0;
-    vec4 c = hazeCell(i, j, 4);
-    if (c.x <= 0.0) return 0.0;
-    // no farther than this cell's edge: its neighbour's layer may stand at the ray's height (a skip of 48 m crossed three cells)
-    float x0 = o.x + float(i) * o.z, z0 = o.y + float(j) * o.z;
-    float edge = min(min(p.x - x0, x0 + o.z - p.x), min(p.z - z0, z0 + o.z - p.z));
-    return min(0.7 * max(abs(p.y - c.y) - 3.0 * max(c.z, 0.5) - o.z, 0.0), max(edge, 0.0));
-}
-
-// noise-free haze extinction at eye-relative p (HazeField.extinction, its Java twin): each layer's column, mean height and σv
-// bilinear between the four nearest cell centres, weighted by their columns; with material, the soot share and the nearest
-// cell's albedo into gHazeSoot, gHazeW
-float hazeSmooth(vec3 p, bool material) {
-    vec4 o = heroT(0);
-    float u = (p.x - o.x) / o.z - 0.5, v = (p.z - o.y) / o.z - 0.5;
-    int i0 = int(floor(u)), j0 = int(floor(v)), n = int(o.w + 0.5);
-    float fu = u - float(i0), fv = v - float(j0);
-    float sum = 0.0, soot = 0.0;
-    for (int l = 0; l < 3; l++) {
-        float e = 0.0, m = 0.0, m2 = 0.0, s = 0.0;
-        for (int k = 0; k < 4; k++) {
-            int i = i0 + k % 2, j = j0 + k / 2;
-            if (i < 0 || j < 0 || i >= n || j >= n) continue;
-            float wu = 1.0 - fu, wv = 1.0 - fv;
-            if (k % 2 == 1) wu = fu;
-            if (k / 2 == 1) wv = fv;
-            vec4 c = hazeCell(i, j, l);
-            float ce = c.x * wu * wv;
-            e += ce;
-            m += ce * c.y;
-            m2 += ce * (c.y * c.y + c.z * c.z);
-            s += ce * c.w;
-        }
-        if (e <= 0.0) continue;
-        float mean = m / e, sd = sqrt(max(m2 / e - mean * mean, 0.25));
-        float d = e / (2.5066283 * sd) * exp(-min((p.y - mean) * (p.y - mean) / (2.0 * sd * sd), 30.0));
-        sum += d;
-        soot += d * s / e;
-    }
-    if (material && sum > 0.0) {
-        gHazeSoot = soot / sum;
-        // the albedo bilinear between the four nearest cells (the nearest alone stepped the colour on the grid)
-        vec3 w = vec3(0.0);
-        float ws = 0.0;
-        for (int k = 0; k < 4; k++) {
-            int i = clamp(i0 + k % 2, 0, n - 1), j = clamp(j0 + k / 2, 0, n - 1);
-            float wu = 1.0 - fu, wv = 1.0 - fv;
-            if (k % 2 == 1) wu = fu;
-            if (k / 2 == 1) wv = fv;
-            w += wu * wv * hazeCell(i, j, 3).rgb;
-            ws += wu * wv;
-        }
-        gHazeW = w / max(ws, 1e-4);
-    }
-    return sum;
+    gPlume = kind > 1.5;
 }
 
 // plume knots (PlumeShape.KNOT_TEXELS): rise above the source, σy, σz, extinction per metre of path; knot k at path far·(k/8)²
@@ -248,11 +162,6 @@ float plumeGap(vec3 p) {
 // noise-free extinction of a matter row at p, and the largest capsule peak there (for the billows' profile)
 float matterSmooth(vec3 p, out float peak) {
     if (gPlume) return plumeSmooth(p, peak);
-    if (gHaze) {
-        float h = hazeNear(p);
-        peak = h;
-        return h;
-    }
     float sum = 0.0;
     peak = 0.0;
     for (int j = 0; j < 5; j++) {
@@ -271,7 +180,6 @@ float matterSmooth(vec3 p, out float peak) {
 // distance to a matter row's support (three σ around each capsule's segment), conservative
 float matterGap(vec3 p) {
     if (gPlume) return plumeGap(p);
-    if (gHaze) return hazeGap(p);
     float g = 1e9;
     for (int j = 0; j < 5; j++) {
         vec4 a = heroT(matterA(j)), b = heroT(matterB(j));
@@ -478,7 +386,6 @@ float plumeAt(vec3 p) {
 
 float matterAt(vec3 p) {
     if (gPlume) return plumeAt(p);
-    if (gHaze) return hazeSmooth(p, true);
     float size = max(heroT(9).y, 1.0);
     vec3 c = (p - heroT(0).xyz) / (2.0 * size) * 0.5 + vec3(0.41, 0.13, 0.67);
     float n = texture(PallNoise, c).r;
@@ -683,12 +590,6 @@ void heroChord(vec3 dir, float lo, float hi) {
     gChAt = 0.5 * (lo + hi);
     gChKind = 0.0;
     gChSig = 0.0;
-    if (gHaze) {
-        // the raid's haze (one grid over the area): its span is its box's, its depth unknown (gChTau −1: marched)
-        heroChordPart(vec2(lo, hi), 0.0, 0.0, 0.0, 0.0);
-        gChTau = -1.0;
-        return;
-    }
     if (gPlume) {
         // a fire plume: its span is where the ray crosses its eight path pieces' boxes (plumeSpan), its depth unknown (gChTau −1:
         // marched, two stratified samples past the pixel's samples). A closed form at the ray's crossing of its plane is local: its
@@ -860,10 +761,6 @@ vec4 heroShade(vec3 p, vec3 sig, float sg, float cone) {
     float sootShare = heroT(1).w;
     if (gMatter) sootShare = heroT(9).x;
     vec3 dustW = heroT(7).rgb;
-    if (gHaze) {
-        sootShare = gHazeSoot;
-        dustW = gHazeW;
-    }
     float capSoot = sig.x * sootShare, stemSoot = sig.y * heroT(12).y, soot = capSoot + stemSoot;
     vec3 w = (soot * vec3(SMOKE_SOOT_W) + (sig.x - capSoot) * dustW + (sig.y - stemSoot + sg) * heroT(8).rgb + sig.z * heroT(9).rgb) / st;
     float g = (soot * SMOKE_SOOT_G + (st - soot) * SMOKE_DUST_G) / st;
@@ -1034,7 +931,8 @@ vec4 heroMarch(int k, vec3 dir, float ta, float tb, float jitter, int steps, boo
         }
         t += ds;
     }
-    float wgt = heroT(7).w;
+    // the slot's share and the ray's weight (HeroTiles: the rest is the screen grid's)
+    float wgt = heroT(7).w * heroT(11).w;
     return vec4(light * wgt, 1.0 - wgt * (1.0 - tr));
 }
 
@@ -1052,6 +950,88 @@ void heroCrowd() {
     gCrowd = true;
     gHeroFine = false;
 }
+
+#ifdef PALL_HERO_ONLY
+// The screen grid (HeroTiles: every volume but the near few, PallPass: the near volume's froxels, fx_hero_froxel) read along this
+// pixel's ray in depth order with the near volumes: before each crossing the grid's matter between the last point taken and the
+// crossing's entry, after the last the rest to the world. Its sums (froxelNear: light and the share still seen from the eye to a
+// depth) give a stretch's own light and transmittance as differences, so the grid and the ray's volumes composite front to back
+// as one medium (transmittances multiply in any order; a stretch's light is what it adds over what lay in front of it). The grid's
+// light holds its own air (fx_pall_froxel_sum: airlight in place of the matter behind haze), as linear light like the volumes'
+// (HeroGrid on PallPass.HERO_GRID_UNIT, HeroGridF its slicing as PallFroxel, HeroGridOn 0: no grid this frame)
+vec4 gGridSeen = vec4(0.0, 0.0, 0.0, 1.0);
+float gGridT = 0.0;
+void heroGridTo(vec3 dir, float t) {
+    if (HeroGridOn < 0.5 || t <= gGridT) return;
+    gGridT = t;
+    float before = gGridSeen.a;
+    if (before < 1e-4) return;
+    // this pixel's full-frame place (as the main's) and depth: recomputed here, not held through the crossings' march
+    vec2 low = floor(gl_FragCoord.xy) * PallInterleave.x + PallInterleave.yz + 0.5;
+    vec2 pixel = floor((floor(low) + 0.5) * PallFrame.z) + 0.5;
+    vec4 g = froxelNear(HeroGrid, HeroGridF, pixel, min(t * max(dot(dir, PallForward), 1e-3), HeroGridF.z));
+    gHeroLight += gHeroTr * max(g.rgb - gGridSeen.rgb, vec3(0.0)) / before;
+    gHeroTr *= clamp(g.a / before, 0.0, 1.0);
+    gGridSeen = g;
+}
+#endif
+
+#ifdef PALL_HERO_GRID
+// pool entry e of the grid's cluster lists: the volume's number (−1: none)
+int heroGridEntry(int e) {
+    vec4 v = texelFetch(Sampler7, ivec2((e / 4) % 256, GRID_ROW + e / 1024), 0);
+    return int(dot(v, vec4(equal(ivec4(e % 4), ivec4(0, 1, 2, 3)))) + 0.5) - 1;
+}
+
+// One cell of the screen grid (fx_hero_froxel): every grid volume of its cluster (its screen tile and the depth bin of slice k) on
+// the cell's ray between t0 and t1, at the weight the per-pixel ray leaves it (texel 11.w): extinction and light per unit length
+// along the ray (rgb: light per path unit × extinction, as heroStep; a: extinction), the cell's mean. Each volume within its parts'
+// span inside the cell (heroChord): a matter row its Gaussian law over the span exactly, lit at its deepest place; a cloud or a
+// plume one sample at the cell's jitter over the span, times the span (thin plumes in deep slices: the span, not the slice, is
+// sampled, so a slice 130 m deep at 1 km holds a 10 m plume whole every frame, no hit or miss; Hillaire 2015 integrates each
+// froxel's depth analytically for the same reason). Billows finer than the cell average out over frames (the cone: the cell's
+// width), the light from the volumes' cache (heroLit) without billow self-shadow
+vec4 heroGridCell(vec3 dir, float t0, float t1, float jitter, vec2 ndc, int k) {
+    ivec2 tile = clamp(ivec2(floor((ndc * 0.5 + 0.5) * vec2(HERO_TILES_X, HERO_TILES_Y))), ivec2(0), ivec2(HERO_TILES_X - 1, HERO_TILES_Y - 1));
+    int c = ((k / (PALL_FROXEL_SLICES / GRID_BINS)) * HERO_TILES_Y + tile.y) * HERO_TILES_X + tile.x;
+    vec4 head = texelFetch(Sampler7, ivec2(c % 256, GRID_ROW + c / 256), 0);
+    int first = int(head.x + 0.5), count = int(head.y + 0.5), n = int(PallHeroes + 0.5);
+    vec4 sum = vec4(0.0);
+    gHeroFine = false;
+    gReuse = false;
+    for (int i = 0; i < count; i++) {
+        int e = heroGridEntry(GRID_POOL * 4 + first + i);
+        if (e < 0 || e >= n) continue;
+        ivec2 at = ivec2((e % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + e / HERO_PER_ROW);
+        vec2 sp = pallBox(dir, texelFetch(Sampler7, at + ivec2(10, 0), 0).xyz, texelFetch(Sampler7, at + ivec2(11, 0), 0).xyz);
+        sp = vec2(max(sp.x, t0), min(sp.y, t1));
+        if (sp.y <= sp.x) continue;
+        heroLoad(e);
+        float wgt = heroT(7).w * (1.0 - heroT(11).w);
+        if (wgt <= 0.0) continue;
+        heroChord(dir, sp.x, sp.y);
+        if (gChOut <= gChIn) continue;
+        float tau;
+        vec4 r;
+        gCrowd = false;
+        if (gMatter && !gPlume) {
+            // a matter row: its noise-free law over the span, lit once at its deepest place (heroCrowd, as past a pixel's samples)
+            if (gChTau <= 1e-6) continue;
+            heroCrowd();
+            r = heroStep(dir * gChAt, gChAt * gPixel);
+            tau = gChTau;
+            gCrowd = false;
+        } else {
+            float ts = mix(gChIn, gChOut, jitter);
+            r = heroStep(dir * ts, ts * gPixel);
+            tau = r.w * (gChOut - gChIn);
+        }
+        if (r.w <= 1e-7 || tau <= 0.0) continue;
+        sum += wgt * vec4(r.rgb / r.w, 1.0) * tau;
+    }
+    return sum / max(t1 - t0, 1e-3);
+}
+#endif
 
 // the heroes of the pixel's screen tile (nearest box first), marched and composited front to back with the air in front of
 // each; merged into the ray when its step reaches the nearest entry (passesBefore). Stops once the pixel is opaque
@@ -1079,11 +1059,16 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
         sp.y = min(sp.y, scene);
         if (sp.y <= sp.x) continue;
         heroLoad(k);
-        if (heroT(7).w <= 0.0) continue;
+        if (heroT(7).w <= 0.0 || heroT(11).w <= 0.0) continue;
         // the parts' span on the ray (a ray through the box beside them takes nothing)
         heroChord(dir, sp.x, sp.y);
         if (gChOut <= gChIn) continue;
         sp = vec2(gChIn, gChOut);
+#ifdef PALL_HERO_ONLY
+        // the screen grid's matter in front of this crossing first
+        heroGridTo(dir, sp.x);
+        if (gHeroTr < 0.01) return;
+#endif
         // a matter row lights from its smooth envelope (its capsules are metres to tens across: billow self-shadow there
         // cost five capsules a sample for a shade under a few pixels)
         gHeroFine = !gMatter && max(heroT(0).w, heroT(13).w) > HERO_FINE_PX * max(sp.x, 1.0) * gPixel;

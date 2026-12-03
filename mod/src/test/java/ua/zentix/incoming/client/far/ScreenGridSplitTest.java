@@ -1,0 +1,103 @@
+package ua.zentix.incoming.client.far;
+
+import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.client.fx.layer.HeroTilesAccess;
+import ua.zentix.incoming.client.fx.smoke.HeroShape;
+import ua.zentix.incoming.client.nuclear.MushroomField;
+
+import java.util.Locale;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * The near and far split at a raid's peak (RaidTilesTest's 150 clouds and their crater-fire plumes): with the screen grid on, the
+ * per-pixel ray takes only the largest few on screen and every other volume goes to the grid's clusters, whatever the number of
+ * strikes; each volume is drawn whole (ray weight + grid weight = 1, every one listed where its weight is), and nothing is dropped.
+ */
+class ScreenGridSplitTest {
+    static final int BASE = MushroomField.HERO_ROW * MushroomField.WIDTH * 4;
+
+    static float weight(float[] table, int k) {
+        return table[BASE + k * HeroShape.TEXELS * 4 + 47];
+    }
+
+    @Test
+    void theRayKeepsTheNearFewAtAnyStrikeCount() {
+        int near = 10;
+        for (int strikes : new int[]{10, 40, 150, 300}) {
+            float[] table = new float[MushroomField.WIDTH * MushroomField.ROWS * 4];
+            int n = RaidTilesTest.raid(table, strikes, 7);
+            HeroTilesAccess.reset();
+            HeroTilesAccess.bin(table, n, RaidTilesTest.view(), near, true, false);
+            int ray = 0, partial = 0;
+            for (int k = 0; k < n; k++) {
+                float w = weight(table, k);
+                assertTrue(w >= 0 && w <= 1, "weight " + w);
+                if (w > 0) ray++;
+                if (w > 0 && w < 1) partial++;
+            }
+            System.out.printf(Locale.ROOT, "%d strikes: %d volumes, ray %d (%d crossfading), %s%n", strikes, n, ray, partial,
+                    ua.zentix.incoming.client.fx.layer.HeroTiles.describe());
+            assertTrue(ray <= 2 * near, "the ray takes at most twice the near count: " + ray);
+            assertTrue(ray >= Math.min(n, near) - 2, "the ray takes about the near count: " + ray);
+            assertEquals(0, ua.zentix.incoming.client.fx.layer.HeroTiles.dropped(), "ray lists dropped nothing");
+            // a 300-strike raid seen from inside it (500 volumes, the table full): the densest clusters keep their nearest
+            if (strikes <= 150) assertEquals(0, HeroTilesAccess.gridDropped(), "grid lists dropped nothing");
+            else assertTrue(HeroTilesAccess.gridDropped() < 0.2 * HeroTilesAccess.gridDemand(), "grid lists dropped " + HeroTilesAccess.gridDropped());
+            if (n > near) assertTrue(HeroTilesAccess.gridFar() >= 256, "a grid at " + HeroTilesAccess.gridFar());
+        }
+    }
+
+    /** Every volume is listed where it is drawn: in a ray tile list when its ray weight is above 0, in a grid cluster when below 1. */
+    @Test
+    void everyVolumeIsListedWhereItIsDrawn() {
+        float[] table = new float[MushroomField.WIDTH * MushroomField.ROWS * 4];
+        int n = RaidTilesTest.raid(table, 150, 11);
+        HeroTilesAccess.reset();
+        HeroTilesAccess.bin(table, n, RaidTilesTest.view(), 10, true, false);
+        boolean[] inRay = new boolean[n], inGrid = new boolean[n];
+        int tiles = ua.zentix.incoming.client.fx.layer.HeroTiles.TILES_X * ua.zentix.incoming.client.fx.layer.HeroTiles.TILES_Y;
+        for (int t = 0; t < tiles; t++)
+            for (int i = 0; i < HeroTilesAccess.count(table, t); i++) inRay[(int) HeroTilesAccess.entry(table, t, i) - 1] = true;
+        for (int c = 0; c < ua.zentix.incoming.client.fx.layer.HeroTiles.GRID_HEADER; c++)
+            for (int i = 0; i < HeroTilesAccess.gridCount(table, c); i++) inGrid[(int) HeroTilesAccess.gridEntry(table, c, i) - 1] = true;
+        int onScreen = 0;
+        for (int k = 0; k < n; k++) {
+            float w = weight(table, k);
+            if (!inRay[k] && !inGrid[k]) continue;
+            onScreen++;
+            assertEquals(w > 0, inRay[k], "volume " + k + " weight " + w + " in the ray's lists");
+            assertEquals(w < 1, inGrid[k], "volume " + k + " weight " + w + " in the grid's lists");
+        }
+        assertTrue(onScreen > 100, "volumes on screen " + onScreen);
+    }
+
+    /** Without the grid (a frame with nuclear matter) every volume keeps the ray at weight 1, as before the grid. */
+    @Test
+    void withoutTheGridEveryVolumeIsInTheRay() {
+        float[] table = new float[MushroomField.WIDTH * MushroomField.ROWS * 4];
+        int n = RaidTilesTest.raid(table, 150, 7);
+        HeroTilesAccess.reset();
+        HeroTilesAccess.bin(table, n, RaidTilesTest.view(), 10, false, false);
+        for (int k = 0; k < n; k++) assertEquals(1, weight(table, k), 0, "volume " + k);
+        assertEquals(0, HeroTilesAccess.gridFar(), 0, "no grid");
+    }
+
+    /** Depth bins follow the grid's slices: monotonic in depth, the first and last bins at the grid's ends. */
+    @Test
+    void depthBinsFollowTheSlices() {
+        float far = 4096;
+        int last = -1;
+        for (float w = 0; w < far * 1.5f; w += 0.5f + w * 0.01f) {
+            int b = HeroTilesAccess.depthBin(w, far);
+            assertTrue(b >= last, "monotonic at " + w);
+            last = b;
+        }
+        assertEquals(0, HeroTilesAccess.depthBin(0.5f, far));
+        assertEquals(ua.zentix.incoming.client.fx.layer.HeroTiles.BINS - 1, HeroTilesAccess.depthBin(far * 2, far));
+        assertEquals(256, HeroTilesAccess.farBoundary(10), 0);
+        assertEquals(4096, HeroTilesAccess.farBoundary(3000), 0);
+        assertEquals(16384, HeroTilesAccess.farBoundary(1e6f), 0);
+    }
+}

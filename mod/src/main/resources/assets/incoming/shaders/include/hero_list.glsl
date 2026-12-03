@@ -11,9 +11,12 @@ const int HERO_LIST_ROW = HERO_ROW + 32;
 const int HERO_TILES_X = 32;
 const int HERO_TILES_Y = 18;
 const int HERO_POOL = 768;
-// the raid's haze cells (HazeField) after the tile lists: HAZE_N² cells of 5 texels (cap, stem, low layers, albedo, combined)
-const int HAZE_ROW = HERO_LIST_ROW + 96;
-const int HAZE_N = 64;
+// the screen grid's cluster lists (HeroTiles, the volumes the grid draws: hero.glsl heroGrid) after the tile lists: HERO_TILES_X ×
+// HERO_TILES_Y tiles × GRID_BINS depth bins, a header texel each (first entry, count), from texel GRID_POOL the pool of numbers + 1
+// four a texel, each cluster's nearest first
+const int GRID_ROW = HERO_LIST_ROW + 96;
+const int GRID_BINS = 4;
+const int GRID_POOL = 2304;
 
 // the cloud or matter row number at pool entry e of the tile lists (−1: none)
 int heroListEntry(sampler2D table, int e) {
