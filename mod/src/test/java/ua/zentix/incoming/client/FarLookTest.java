@@ -67,6 +67,13 @@ class FarLookTest {
         }
     }
 
+    /**
+     * Highest real cruise of the Shahed-136 and the Tomahawk, m above sea level (est.: the Shahed flies at 60 m–4 km, the Tomahawk
+     * terrain-following at 30–100 m): below the Schmidt–Appleman temperature's height (about −40 °C, some 8 km up in a standard
+     * atmosphere), so neither can lay a contrail.
+     */
+    static final double CRUISE_CEILING = 4_000;
+
     @Test
     void shahedAndCruiseMissileLeaveOnlyTheirBoosterSmoke() {
         for (WeaponType w : List.of(WeaponType.DRONE, WeaponType.MISSILE)) {
@@ -78,7 +85,7 @@ class FarLookTest {
             ua.zentix.incoming.client.fx.plume.Motor m = look.stage(FlightPhase.CRUISE).motor();
             assertNotNull(m, w + ": its cruise engine still burns (sound, light)");
             ua.zentix.incoming.client.fx.plume.TrailModel.Trail t = ua.zentix.incoming.client.fx.plume.TrailModel.Trail.of(m, 4);
-            for (double h = 0; h <= ClientWeaponSpec.CRUISE_CEILING; h += 250)
+            for (double h = 0; h <= CRUISE_CEILING; h += 250)
                 assertTrue(!ua.zentix.incoming.client.fx.plume.TrailModel.contrail(t, Air.SEA + h,
                         new Air(new ua.zentix.incoming.util.Wind(0, 0), ua.zentix.incoming.util.Stability.D, 1)), w + " contrail at " + h + " m");
         }

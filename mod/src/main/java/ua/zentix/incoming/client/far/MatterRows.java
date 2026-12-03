@@ -49,7 +49,7 @@ public final class MatterRows {
 
         void begin() {
             n = 0;
-            joint[0] = Float.NaN;
+            joint.reset();
             heroPart = false;
             share = Math.clamp(source.heroShare(), 0, 1);
         }
@@ -99,7 +99,7 @@ public final class MatterRows {
         /** Ribbons of the frame this source's strips go to ({@link #strip}); null — none (unit tests capturing clumps only). */
         FarView view;
         SmokePuffs.Out out;
-        private final float[] joint = new float[3];
+        private final SmokePuffs.StripJoint joint = new SmokePuffs.StripJoint();
         private final FarSprites.End a = new FarSprites.End(), b = new FarSprites.End();
 
         /**
@@ -112,9 +112,8 @@ public final class MatterRows {
                           double alongA, double alongB, double ageA, double ageB) {
             if (view == null) return;
             double visA = source.visible(ay, 3 * Math.max(sha, sva)), visB = source.visible(by, 3 * Math.max(shb, svb));
-            if (!SmokePuffs.strip(view, out, ax, ay, az, Math.sqrt(sha * sva), sootA * visA, dustA * visA, bx, by, bz, Math.sqrt(shb * svb),
-                    sootB * visB, dustB * visB, albedoR, albedoG, albedoB, 1, alongA, alongB, ageA, ageB, SmokePuffs.noiseSeed(source.seed()), joint, a, b))
-                joint[0] = Float.NaN;
+            SmokePuffs.strip(view, out, ax, ay, az, Math.sqrt(sha * sva), sootA * visA, dustA * visA, bx, by, bz, Math.sqrt(shb * svb),
+                    sootB * visB, dustB * visB, albedoR, albedoG, albedoB, 1, alongA, alongB, ageA, ageB, SmokePuffs.noiseSeed(source.seed()), joint, a, b);
         }
 
         /** Projected size from eye e: extent over distance (row priority). */

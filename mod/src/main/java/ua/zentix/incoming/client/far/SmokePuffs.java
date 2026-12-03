@@ -1428,12 +1428,46 @@ public final class SmokePuffs {
      */
     static boolean strip(FarView view, Out out, double ax, double ay, double az, double sa, double sootA, double dustA, double bx, double by,
                          double bz, double sb, double sootB, double dustB, float wr, float wg, float wb, double smoke, double alongA, double alongB,
-                         double ageA, double ageB, int seed, float[] joint, FarSprites.End a, FarSprites.End b) {
-        if (!(sootA + sootB + dustA + dustB > 0) || !(sa > 0) || !(sb > 0)) return false;
+                         double ageA, double ageB, int seed, StripJoint joint, FarSprites.End a, FarSprites.End b) {
+        float[] across = joint.from(ax, ay, az);
+        joint.to(bx, by, bz);
+        if (!(sootA + sootB + dustA + dustB > 0) || !(sa > 0) || !(sb > 0)) {
+            across[0] = Float.NaN;
+            return false;
+        }
         Vec3 cam = view.camera();
         stripEnd(view, a, ax - cam.x, ay - cam.y, az - cam.z, sa, sootA, dustA, wr, wg, wb, smoke, alongA, ageA);
         stripEnd(view, b, bx - cam.x, by - cam.y, bz - cam.z, sb, sootB, dustB, wr, wg, wb, smoke, alongB, ageB);
-        return ribbon(view, out, a, b, seed, joint);
+        if (ribbon(view, out, a, b, seed, across)) return true;
+        across[0] = Float.NaN;
+        return false;
+    }
+
+    /**
+     * The across vector a source's strip pieces share at their joints ({@link #strip}): kept only from a piece whose end b is the
+     * next piece's end a. A source lays several runs (breaks, lone puffs, the trails of a strike's burning drops), and a run's
+     * first piece took the last run's across vector, its first edge skewed or collapsed to a triangle.
+     */
+    static final class StripJoint {
+        final float[] across = {Float.NaN, 0, 0};
+        private double x = Double.NaN, y, z;
+
+        /** The across vector for a piece starting at (ax, ay, az): none unless the last piece ended there. */
+        float[] from(double ax, double ay, double az) {
+            if (ax != x || ay != y || az != z) across[0] = Float.NaN;
+            return across;
+        }
+
+        void to(double bx, double by, double bz) {
+            x = bx;
+            y = by;
+            z = bz;
+        }
+
+        void reset() {
+            across[0] = Float.NaN;
+            x = Double.NaN;
+        }
     }
 
     /** One end of {@link #strip}. */
@@ -1540,7 +1574,7 @@ public final class SmokePuffs {
             ctxSprays[contexts] = sprays;
             contexts++;
             from = holding;
-            joint[0] = Float.NaN;
+            joint.reset();
         }
 
         @Override
@@ -1556,7 +1590,7 @@ public final class SmokePuffs {
 
         /** Ends of a strip piece, and across the ribbon at the end of this source's previous piece (NaN — there was no ribbon). */
         private final FarSprites.End a = new FarSprites.End(), b = new FarSprites.End();
-        private final float[] joint = new float[3];
+        private final StripJoint joint = new StripJoint();
 
         /**
          * A source's smoke strip piece ({@link SmokeGrid.Sink#strip}): a ribbon like a projectile's trail ({@link SmokePuffs#strip}),
@@ -1570,9 +1604,12 @@ public final class SmokePuffs {
             index++;
             double smoke = smokeShare(glow, kelvin, view.skyLuminance()) * (1 - heroCut);
             double visA = source.visible(ay, 3 * Math.max(sha, sva)), visB = source.visible(by, 3 * Math.max(shb, svb));
-            if (!(smoke > 0) || !SmokePuffs.strip(view, out, ax, ay, az, Math.sqrt(sha * sva), sootA * visA, dustA * visA, bx, by, bz,
-                    Math.sqrt(shb * svb), sootB * visB, dustB * visB, albedoR, albedoG, albedoB, smoke, alongA, alongB, ageA, ageB, noiseSeed(seed), joint, a,
-                    b)) joint[0] = Float.NaN;
+            if (!(smoke > 0)) {
+                joint.reset();
+                return;
+            }
+            SmokePuffs.strip(view, out, ax, ay, az, Math.sqrt(sha * sva), sootA * visA, dustA * visA, bx, by, bz, Math.sqrt(shb * svb), sootB * visB,
+                    dustB * visB, albedoR, albedoG, albedoB, smoke, alongA, alongB, ageA, ageB, noiseSeed(seed), joint, a, b);
         }
 
         @Override
@@ -2612,7 +2649,7 @@ public final class SmokePuffs {
             FarSprites.RibbonShape q = shape;
             org.joml.Vector3f f = view.forward();
             boolean strip = q.set(view.far(), f.x, f.y, f.z, a, b, joint);
-            if (q.inside > 0) veilPiece(out, view, a, b, q.inside);
+            if (q.inside > 0) veilPiece(out, view, a, b, q.inside, AROUND_EYE);
             double fill = q.fill(view, strip);
             if (fill > 0) {
                 if ((ribbonCount + 1) * RIBBON_FIELDS > ribbons.length) ribbons = java.util.Arrays.copyOf(ribbons, 2 * ribbons.length);
@@ -2635,18 +2672,22 @@ public final class SmokePuffs {
             return strip;
         }
 
+        /** Veil Gaussians of a ribbon piece around the eye, most ({@link #veilPiece}; {@link #VEIL_MAX} merges beyond). */
+        static final int AROUND_EYE = 32;
+
         /**
          * The share {@code inside} of a ribbon piece's matter around the eye ({@code FarSprites.RibbonShape#inside}) into the frame's
          * veil, ray by ray ({@link #veilAdd}): Gaussians of the tube's σ no farther apart than σ along the piece, each holding its
          * stretch of the axis (∫τ across · length). One quad of the whole tube's thickness laid an even pall over the frame, also
          * where the rays pass beside the tube (a SAM trail drifting through the camera, {@code EyeInSmokeTest}).
          */
-        private void veilPiece(Out out, FarView view, FarSprites.End a, FarSprites.End b, double inside) {
+        private void veilPiece(Out out, FarView view, FarSprites.End a, FarSprites.End b, double inside, int most) {
             double dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, len = Math.sqrt(dx * dx + dy * dy + dz * dz);
             double sigma = 0.5 * (a.sigma + b.sigma), across = Math.sqrt(2 * Math.PI) * 0.5 * (a.tau * a.sigma + b.tau * b.sigma);
             if (!(sigma > 0) || !(across > 0)) return;
-            // at most four a piece (a long thin piece far away is haze in the veil): each as wide as its stretch of the axis needs
-            int n = Math.clamp((long) Math.ceil(len / sigma), 1, 4);
+            // at most `most` a piece: around the eye one a σ of a long piece (an ICBM's 100 m pieces at four were beads 25 m
+            // apart along the gaze), far away four (a thin piece the budget turned away is haze); each as wide as its stretch needs
+            int n = Math.clamp((long) Math.ceil(len / sigma), 1, most);
             double share = inside * 0.5 * (a.share + b.share), wide = Math.sqrt(sigma * sigma + sq(len / n) / 12);
             for (int k = 0; k < n; k++) {
                 double u = (k + 0.5) / n;
@@ -2687,7 +2728,7 @@ public final class SmokePuffs {
                     int c = (int) ribbons[o + 2 * n + 4];
                     FarSprites.Ribbons.read(ribbonA, ribbons, o, 0, 0, 0, 1);
                     FarSprites.Ribbons.read(ribbonB, ribbons, o + n, 0, 0, 0, 1);
-                    veilPiece(ribbonOut[c], ribbonView[c], ribbonA, ribbonB, planVeil[e]);
+                    veilPiece(ribbonOut[c], ribbonView[c], ribbonA, ribbonB, planVeil[e], 4);
                 }
                 if (planVeil[e] >= 1) continue;
                 double keep = 1 - planVeil[e];
