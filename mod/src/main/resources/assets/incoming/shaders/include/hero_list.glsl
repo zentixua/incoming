@@ -22,15 +22,18 @@ const int GRID_BINS = 16;
 const int GRID_POOL = 2304;
 // noise-free envelope samples a grid volume's span takes in a cell (stratified, jittered): an old cloud's rolled-up cap and thin
 // stem fill a fifth of their parts' bounds, and three samples found none in most frames over most of a raid's cloud
-const int GRID_ENVELOPE = 6;
+const int GRID_ENVELOPE = 4;
 // volumes a cell evaluates at most, and the cell's optical depth past which it takes no more: its cost stays bounded at any
 // number of strikes (what a cell holds past them is hidden in a cell that deep, or behind the first few)
-const int GRID_MOST = 12;
+const int GRID_WALK = 24;
+const int GRID_MOST = 4;
 const int GRID_CARVE = 64;
 // volumes with matter a pixel's carve takes at most (heroCarve: past them the cells' depth stays)
 const int GRID_FOUND = 3;
+// crossings with noise-free envelope on its ray a pixel's carve checks at most (their billows are its cost)
+const int GRID_ENVELOPED = 6;
 // a ray whose grid lets less than this through is not carved (its front shows, not its depth)
-const float GRID_OPAQUE_SEEN = 0.02;
+const float GRID_OPAQUE_SEEN = 0.08;
 // optical depth on a ray below which a grid volume's matter does not count as the ray's nearest (heroCarve)
 const float GRID_VISIBLE = 0.03;
 const float GRID_OPAQUE = 6.0;

@@ -1048,7 +1048,7 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
     float seenAll = froxelNear(HeroGrid, HeroGridF, pixel, far).a;
     if (seenAll > 0.999) return;
     if (seenAll < GRID_OPAQUE_SEEN) return;
-    int found = 0, taken = 0, perBin = PALL_FROXEL_SLICES / GRID_BINS;
+    int found = 0, taken = 0, enveloped = 0, perBin = PALL_FROXEL_SLICES / GRID_BINS;
     bool stopped = false;
     // the tile's clusters front to back, to the world's slice; a volume is taken in the bin its boxes begin in (it is listed in
     // every bin they reach)
@@ -1083,6 +1083,12 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
         for (int q = 0; q < 3 + int(min(PallHeroes, 0.0)); q++) env += heroSmoothSum(dir * mix(a, b, (float(q) + 0.5) / 3.0));
         gReach = false;
         if (env * (b - a) <= GRID_VISIBLE) continue;
+        // GRID_FOUND with visible matter, GRID_ENVELOPED with envelope on the ray: stopped there, the cells' depth past them stays
+        if (enveloped >= GRID_ENVELOPED) {
+            stopped = true;
+            break;
+        }
+        enveloped += 1;
         float h = heroCarveHere(dir, a, b);
         if (h * (b - a) <= GRID_VISIBLE) continue;
         // the cells' blur of it: the noise-free envelope at the span's middle and four places a half cell aside (HeroGridF.x
@@ -1127,35 +1133,30 @@ vec4 heroGridCell(vec3 dir, float t0, float t1, float jitter, vec2 ndc, int k) {
     vec4 sum = vec4(0.0);
     gHeroFine = false;
     gReuse = false;
-    // a bounded cost a cell: its candidates (slices and box on its ray) counted first; past GRID_MOST of them, GRID_MOST evenly
-    // spaced ones at the cell's jitter stand for all, each weighed by their count over GRID_MOST (the cells' blend over frames
-    // averages the choice). A cell overhead in a raid crosses dozens of fire plumes: a hard cap left the canopy out, all of them
-    // cost 9-10 ms of cells and odds per entry 8-18
-    int candidates = 0;
-    for (int i = 0; i < count; i++) {
-        ivec3 en = heroGridEntry(GRID_POOL * 4 + first + i);
-        if (en.x < 0 || en.x >= n || k < en.y || k > en.z) continue;
-        ivec2 at = ivec2((en.x % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + en.x / HERO_PER_ROW);
-        vec2 sp = pallBox(dir, texelFetch(Sampler7, at + ivec2(10, 0), 0).xyz, texelFetch(Sampler7, at + ivec2(11, 0), 0).xyz);
-        if (min(sp.y, t1) > max(sp.x, t0)) candidates += 1;
-    }
-    float stride = max(float(candidates) / float(GRID_MOST), 1.0), next = jitter * stride;
-    int seen = 0;
-    for (int i = 0; i < count; i++) {
+    // a bounded cost a cell, whatever the length of its cluster's list: the nearest GRID_WALK entries whole, and GRID_MOST of the
+    // rest, evenly spaced at the cell's jitter, each weighed by the rest's length over GRID_MOST (an unbiased estimate of their sum
+    // the cells' blend averages over frames). A cell overhead in a raid lies in a cluster of a hundred fire plumes and more:
+    // walking all of it cost 8-17 ms of cells, a hard cap on volumes left the canopy out
+    // the list's first GRID_WALK entries walked whole, past them GRID_MOST evenly spaced ones at the cell's jitter stand for the rest
+    int walk = min(count, GRID_WALK), samples = min(count - walk, GRID_MOST);
+    float stride = float(count - walk) / float(max(samples, 1));
+    for (int q = 0; q < walk + samples; q++) {
+        int i = q;
+        float weight = 1.0;
+        if (q >= walk) {
+            i = min(walk + int((float(q - walk) + fract(jitter + 0.618034 * float(q))) * stride), count - 1);
+            weight = stride;
+        }
         ivec3 en = heroGridEntry(GRID_POOL * 4 + first + i);
         int e = en.x;
-        // outside the slices its boxes reach over this tile: not read
+        // outside the slices its boxes reach over this tile: nothing here
         if (e < 0 || e >= n || k < en.y || k > en.z) continue;
         ivec2 at = ivec2((e % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + e / HERO_PER_ROW);
         vec2 sp = pallBox(dir, texelFetch(Sampler7, at + ivec2(10, 0), 0).xyz, texelFetch(Sampler7, at + ivec2(11, 0), 0).xyz);
         sp = vec2(max(sp.x, t0), min(sp.y, t1));
         if (sp.y <= sp.x) continue;
-        seen += 1;
-        if (float(seen) <= next) continue;
-        next += stride;
-        if (sum.w > GRID_OPAQUE) break;
         heroLoad(e);
-        float wgt = heroT(7).w * (1.0 - heroT(11).w) * stride;
+        float wgt = heroT(7).w * (1.0 - heroT(11).w) * weight;
         if (wgt <= 0.0) continue;
         heroChord(dir, sp.x, sp.y);
         if (gChOut <= gChIn) continue;
