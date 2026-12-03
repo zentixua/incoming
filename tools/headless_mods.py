@@ -8,7 +8,6 @@ Add a mod only when verified screen- and sound-neutral and able to block a start
 only); when unsure, keep the mod."""
 import json
 import os
-import re
 import sys
 import tomllib
 import zipfile
@@ -34,8 +33,8 @@ def mod_ids(jar):
                     ids.update(str(m["modId"]) for m in data.get("mods", []) if "modId" in m)
             if "fabric.mod.json" in z.namelist():
                 ids.add(str(json.loads(z.read("fabric.mod.json").decode("utf-8", "replace")).get("id", "")))
-    except (OSError, zipfile.BadZipFile, tomllib.TOMLDecodeError, ValueError):
-        pass  # not a readable mod jar: kept
+    except (OSError, zipfile.BadZipFile, tomllib.TOMLDecodeError, ValueError, AttributeError) as e:
+        print(f"headless_mods: {os.path.basename(jar)} unreadable, kept ({e})", file=sys.stderr)
     return ids
 
 
@@ -46,9 +45,11 @@ def prune(mods_dir):
     removed = []
     for name in sorted(os.listdir(mods_dir)):
         path = os.path.join(mods_dir, name)
-        if name.endswith(".jar") and os.path.isfile(path) and mod_ids(path) & EXCLUDED.keys():
+        hit = sorted(mod_ids(path) & EXCLUDED.keys()) if name.endswith(".jar") and os.path.isfile(path) else []
+        if hit:  # a jar bundling several mods goes whole when any id is excluded
             os.remove(path)
             removed.append(name)
+            print(f"headless_mods: left out of the copy: {name} ({EXCLUDED[hit[0]]})")
     return removed
 
 
@@ -56,5 +57,4 @@ if __name__ == "__main__":
     if len(sys.argv) < 2:
         sys.exit("usage: headless_mods.py <mods dir>...")
     for d in sys.argv[1:]:
-        for n in prune(d):
-            print(f"left out of the copy: {n}")
+        prune(d)
