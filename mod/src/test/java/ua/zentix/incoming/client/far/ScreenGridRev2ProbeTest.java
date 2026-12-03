@@ -27,43 +27,28 @@ class ScreenGridRev2ProbeTest {
      * envelope (which reaches the billows' extent, gReach: 1.32 cap radii at erosion 0.55) but where its billowed matter is not
      * (the margin past the billows, a gap between them): heroCarveHere gives h = 0. The truth on this ray is clear air; the cells
      * hold their blur of the cloud there (a cell 12-16 px wide straddles the silhouette). The fix of the thin-matter finding counts
-     * such a crossing as "kept" (h under GRID_VISIBLE) turned gCarveAll off, so the stretch kept the cells' whole depth: every grid
-     * cloud got back the cell-sized halo the carve exists to remove (in the margin ring alone, 43-55 % of its envelope's disc). Such a
-     * crossing is a gap (gGap): its cells' blur is replaced by its own matter, as a found volume's.
+     * such a crossing as "kept" (h under GRID_VISIBLE) kept the cells' whole depth: every grid cloud got back the cell-sized halo the
+     * carve exists to remove (in the margin ring alone, 43-55 % of its envelope's disc). Such a crossing adds nothing.
      */
     @Test
     void theCarveKeepsSilhouettesSharp() throws IOException {
         String hero = Files.readString(Path.of(HERO)), list = Files.readString(Path.of(LIST));
         double visible = constant(list, "GRID_VISIBLE"), trace = constant(list, "GRID_TRACE"), opaqueSeen = constant(list, "GRID_OPAQUE_SEEN");
-        // the shader's branch after the billowed check: does a crossing with envelope and no billows here count as kept?
-        Matcher m = Pattern.compile("float h = heroCarveHere\\(dir, a, b\\);\\s*if \\(h \\* \\(b - a\\) <= GRID_VISIBLE\\) \\{\\s*kept \\+= 1;")
-                .matcher(hero);
-        boolean keptOnBillowGap = m.find();
-        boolean gapReplaced = hero.contains("gGap0 = v.xyz;") && hero.contains("if (gGap0.x >= from && gGap0.x < t) { blur += gGap0.y; own += gGap0.z; }");
-        boolean keepsRestWhenKept = hero.contains("gCarveAll = enveloped == 0 && kept == 0 || !stopped && kept == 0;");
-        // one grid cloud on the ray: envelope depth on the ray 0.6 (env, three samples summed × span = 1.8), billowed depth 0;
+        // the shader's branch after the billowed check: a crossing with envelope and no billows here adds nothing and stops nothing
+        boolean gapSkipped = hero.contains("if (h * (b - a) <= GRID_VISIBLE) {\n            float d = wgt * h * (b - a)");
+        boolean wholeWhereSeen = hero.contains("if (!stopped) gStopZ = 1e30;");
+        assertTrue(gapSkipped && wholeWhereSeen, "the carve's rule as mirrored here");
+        // one grid cloud on the ray: envelope depth on the ray 0.6 (env, three samples summed x span = 1.8), billowed depth 0;
         // the cells' depth at this pixel (their blur of the cloud's billows in a cell straddling the silhouette) 0.5
         double envSum = 3 * 0.6, h = 0, cells = 0.5;
         double seen = Math.exp(-cells);
         double drawn = seen;
         if (seen <= 0.999 && seen >= opaqueSeen) {
-            int kept = 0, enveloped = 0;
-            boolean stopped = false;
-            double own = 0, blur = 0;
-            if (envSum > trace) {
-                if (envSum <= visible) kept++;
-                else {
-                    enveloped++;
-                    if (h <= visible) {
-                        if (keptOnBillowGap) kept++;
-                        // a gap: the cells' blur of it goes, its own matter (none) stays
-                        else if (gapReplaced) blur += cells;
-                    }
-                }
-            }
-            boolean all = keepsRestWhenKept ? (enveloped == 0 && kept == 0 || !stopped && kept == 0) : !stopped;
-            double rest = all ? 0 : Math.max(cells - blur, 0);
-            drawn = Math.exp(-(rest + own));
+            double own = 0;
+            // its own billowed depth here (none), found or thin
+            if (envSum > trace && envSum > visible) own += h;
+            // the walk saw every crossing: the stretch's depth is each volume's own
+            drawn = Math.exp(-own);
         }
         System.out.printf(Locale.ROOT, "pixel in a grid cloud's envelope margin, no billows on its ray: cells' transmittance %.3f, drawn %.3f"
                 + " (clear air 1.000)%n", seen, drawn);

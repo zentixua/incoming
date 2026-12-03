@@ -89,18 +89,22 @@ class ScreenGridReviewProbeTest {
 
     /**
      * Mirror of {@code hero.glsl heroCarve} + {@code heroGridTo} on one grid stretch (no near crossing on the ray), with the cells
-     * holding each volume's matter exactly (no blur, no history): a volume is found past GRID_VISIBLE, one with envelope under it
-     * is kept as the cells hold it, and the rest of the stretch is dropped only where nothing was kept. Many thin volumes (an old
-     * raid's spread haze, each under GRID_VISIBLE on the ray) must keep their matter (they were all dropped).
+     * holding each volume's matter exactly (no blur, no history): where the walk sees every crossing the stretch's depth is each
+     * volume's own (a found one's billows, a thin one's envelope, gHaze); where a cap stops it in the front bin the cells' depth
+     * less the found ones' stays. Many thin volumes (an old raid's spread haze, each under GRID_VISIBLE on the ray) must keep their
+     * matter (they were all dropped).
      */
     @Test
     void theCarveKeepsThinVolumesMatter() throws IOException {
         String list = Files.readString(Path.of("src/main/resources/assets/incoming/shaders/include/hero_list.glsl"));
+        String hero = Files.readString(Path.of("src/main/resources/assets/incoming/shaders/include/hero.glsl"));
+        assertTrue(hero.contains("gHaze = vec2(") && hero.contains("if (!stopped) gStopZ = 1e30;"), "the carve's rule as mirrored here");
         double visible = constant(list, "GRID_VISIBLE"), opaqueSeen = constant(list, "GRID_OPAQUE_SEEN"), trace = constant(list, "GRID_TRACE");
         int foundMost = (int) constant(list, "GRID_FOUND");
         double[][] cases = {
                 {0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025},
                 {0.5, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025},
+                {0.5, 0.4, 0.3, 0.2, 0.025, 0.025},
         };
         StringBuilder bad = new StringBuilder();
         for (double[] taus : cases) {
@@ -109,9 +113,9 @@ class ScreenGridReviewProbeTest {
             double seen = Math.exp(-tau);
             double drawn = seen;
             if (seen <= 0.999 && seen >= opaqueSeen) {
-                int found = 0, kept = 0, enveloped = 0;
+                int found = 0;
                 boolean stopped = false;
-                double own = 0, blur = 0;
+                double own = 0, blur = 0, haze = 0;
                 for (double v : taus) {
                     if (found >= foundMost) {
                         stopped = true;
@@ -119,18 +123,21 @@ class ScreenGridReviewProbeTest {
                     }
                     // heroCarve: env is three envelope samples summed (x span), h their billowed mean (x span); uniform density
                     if (3 * v <= trace) continue;
-                    if (3 * v <= visible || v <= visible) {
-                        kept++;
+                    if (3 * v <= visible) {
+                        haze += v;
                         continue;
                     }
-                    enveloped++;
+                    if (v <= visible) {
+                        haze += v;
+                        continue;
+                    }
                     own += v;
                     blur += v;
                     found++;
                 }
-                boolean all = enveloped == 0 && kept == 0 || !stopped && kept == 0;
-                double rest = all ? 0 : Math.max(tau - blur, 0);
-                drawn = Math.exp(-(rest + own));
+                // all crossings in the front bin: a stop keeps the cells' depth less the found ones', and no haze of its own
+                double rest = stopped ? Math.max(tau - blur, 0) : 0;
+                drawn = Math.exp(-(rest + own + (stopped ? 0 : haze)));
             }
             System.out.printf(Locale.ROOT, "%d volumes, optical depth %.3f: transmittance %.3f, carved %.3f%n", taus.length, tau, seen, drawn);
             if (Math.abs(drawn - seen) > 0.02) bad.append(String.format(Locale.ROOT, " [%.3f drawn %.3f]", seen, drawn));

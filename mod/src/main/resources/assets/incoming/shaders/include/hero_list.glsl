@@ -27,15 +27,16 @@ const int GRID_ENVELOPE = 4;
 // number of strikes (what a cell holds past them is hidden in a cell that deep, or behind the first few)
 const int GRID_WALK = 24;
 const int GRID_MOST = 4;
-const int GRID_CARVE = 64;
+// grid volumes whose bounds a pixel's carve crosses at most (a ray under a raid's base crosses more than 64 plumes' bounds)
+const int GRID_CARVE = 160;
 // volumes with matter a pixel's carve takes at most (heroCarve: past them the cells' depth stays)
 const int GRID_FOUND = 3;
-// crossings with envelope on its ray but no billows (a silhouette's edge) whose cells' blur a pixel's carve replaces at most
-const int GRID_GAPS = 4;
 // crossings with noise-free envelope on its ray a pixel's carve checks at most (their billows are its cost)
 const int GRID_ENVELOPED = 16;
 // a ray whose grid lets less than this through is not carved (its front shows, not its depth)
 const float GRID_OPAQUE_SEEN = 0.08;
+// a grid stretch's opacity below which its own light per opacity is no colour (heroGridTo takes the whole ray's)
+const float GRID_COLOURED = 0.05;
 // optical depth on a ray below which a grid volume's matter does not count as the ray's nearest (heroCarve)
 const float GRID_VISIBLE = 0.03;
 // optical depth on a ray below which a grid volume's envelope counts as none (its bounds without matter)

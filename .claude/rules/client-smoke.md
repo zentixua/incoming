@@ -110,13 +110,13 @@ paths:
   (12–16 px cells: soap, by frames), so the volumes' ray restores detail at the pixel (`heroCarve`): it walks its tile's grid list
   for the first `GRID_FOUND` 3 volumes with visible matter on its own ray (three billowed samples over the span, depth over
   `GRID_VISIBLE`) and gives each, in the grid's stretch holding its span's middle, its own depth there in place of the cells'
-  blur of it (its envelope at the span's middle and four places a half cell aside). A crossing with envelope but no billows on
-  the ray (a silhouette's edge, a gap between billows; up to `GRID_GAPS` 4) has its blur replaced the same way, by nothing:
-  counted as kept, it kept the cells' depth on 43–55 % of every grid cloud's envelope disc (a halo, `ScreenGridRev2ProbeTest`).
-  Only a crossing whose envelope is under `GRID_VISIBLE` (an old raid's spread haze) is kept as the cells hold it; what the
-  cells hold past the replaced ones stays where such a crossing was kept or the walk stopped early (`GRID_FOUND` reached,
-  `GRID_CARVE` bounds, `GRID_ENVELOPED` crossings or more gaps), else it is blur past their silhouettes and goes (a ray beside
-  a raid's smoke crosses dozens of bounds; with a cap and no such rule the blur stayed). The composite's surface split
+  blur of it (its envelope at the span's middle and four places a half cell aside). Where the walk sees every crossing the
+  grid's depth on the ray is each volume's own: the found ones' billows, the thin ones' envelope (under `GRID_VISIBLE`, an old
+  raid's spread haze: counted as blur it drew nothing) and nothing of a crossing whose billows miss the ray (a silhouette's edge,
+  a gap between billows: kept as the cells hold it, it drew a halo on 43–55 % of every grid cloud's envelope disc,
+  `ScreenGridRev2ProbeTest`). Where a cap stops the walk (`GRID_FOUND`, `GRID_CARVE` 160 bounds, `GRID_ENVELOPED` crossings)
+  the cells' depth less the found ones' stays from the depth bin it stopped in (`gStopZ`); at 64 bounds rays under a raid's
+  base stopped in the front bin and kept a pale box-edged band on whole screen tiles (frames, a stop-cause tint). The composite's surface split
   (`heroBoxesTo`) walks the grid's clusters too, bounded by entries read (`GRID_SPLIT_READS`): a volume is listed in every bin
   its boxes reach, and counted only when taken a pixel inside a raid read 450 entries (939 at most). Cost splits on the scene bench: `INCOMING_DIAG_NEAR` (near
   count, 0 all in the grid), `INCOMING_DIAG_RAYS` (65536: no carve) and `INCOMING_DIAG_RUNG` (−2: a client scenario follows the
