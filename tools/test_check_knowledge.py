@@ -282,6 +282,17 @@ class HookTest(unittest.TestCase):
         out = self.tool("Bash", command="cd src; sed -n 1,20p a/B.java | head")
         self.assertIn("area.md", self.context(out))
 
+    def test_shell_writes_and_diffs_point(self):
+        # shell edits and reviews by `git diff` work on the area's files as much as a Read does
+        for command in ["echo x >> src/a/B.java", "echo x >src/a/B.java", "cp /dev/null src/a/B.java",
+                        "git diff origin/main -- src/a/B.java", f"git -C {self.repo.root} show HEAD -- src/a/B.java",
+                        "diff src/a/B.java /dev/null", "perl -pi -e s/a/b/ src/a/B.java"]:
+            self.data = Path(self.tmp.name) / ("d" + str(abs(hash(command))))  # fresh session state
+            self.assertIn("area.md", self.context(self.tool("Bash", command=command)), command)
+
+    def test_first_write_points(self):
+        self.assertIn("area.md", self.context(self.tool("Write", file_path=str(self.repo.root / "src/a/New.java"))))
+
     def test_git_show_rev_path(self):
         out = self.tool("Bash", command=f"git -C {self.repo.root} show origin/main:tools/y.py")
         self.assertIn("area.md", self.context(out))

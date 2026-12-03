@@ -4,6 +4,7 @@ paths:
   - "mod/src/main/java/ua/zentix/incoming/*ConfigMigration.java"
   - "mod/src/main/java/ua/zentix/incoming/client/screen/IncomingConfigScreen.java"
   - "mod/src/main/java/ua/zentix/incoming/strike/FlightScale.java"
+  - "mod/src/main/java/ua/zentix/incoming/command/RuleCommand.java"
   - "docs/guide/settings.md"
   - "docs/guide/ru/settings.md"
 ---

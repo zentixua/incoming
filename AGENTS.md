@@ -16,11 +16,12 @@ docs/DESIGN-nuke.md. Neighbors: the Open Skies pack (zentixua/open-skies-friends
 
 ## Knowledge: where it lives and how rules work
 - **One home per fact; no copies, no history, dates only as origin.** This file: session-wide rules, concepts and
-  Artem's permanent decisions. `.claude/rules/<area>.md`: one code area's structure and pitfalls, loaded by its
-  `paths:` (list at the end; project threads and shell reads do not load them by themselves: open every rule whose
-  `paths:` covers a file before reading or editing it). Plugin skills (`.claude/plugins/incoming`): procedures. Team
-  and operations (roles, machines, servers, what needs Artem's word): open-skies-friends `.claude/rules/team.md`.
-  Live status: the lead's project memory. Claude Code auto memory is no home: other agents never see it.
+  Artem's permanent decisions. `.claude/rules/<area>.md`: one code area's structure and pitfalls, loaded by its `paths:`
+  (list at the end: when planning, choose rules by its descriptions; Codex, project threads and shell reads do not load
+  them by themselves: open every rule whose `paths:` covers a file before reading or editing it; a path often belongs to
+  several areas). Plugin skills (`.claude/plugins/incoming`): procedures. Team and operations (roles, machines, servers,
+  what needs Artem's word): open-skies-friends `.claude/rules/team.md`. Live status: the lead's project memory. Claude
+  Code auto memory is no home: other agents never see it.
 - A changed fact is rewritten in its home in the same PR; a rule that must always hold gets a test or check
   (`tools/check_knowledge.py` guards this layout). A checkout behind `origin/main` has outdated instructions: work in a
   worktree from `origin/main`.
@@ -31,7 +32,8 @@ or pitfall. Do as an experienced modern team does.
 - **Apply a rule by its reason.** A step is required only where its reason applies to the case. Checks scale with the
   change's risk; a step the case does not touch is skipped and the PR says so in one line; no ritual "to be safe".
   Skills and checklists are toolkits.
-- **Artem's remark is a direction:** write the principle it expresses, never a literal gate for every case.
+- **Artem's remark is a direction:** write the principle it expresses or sharpen an existing one, never a literal gate
+  for every case. A new mandatory step needs a reason that holds in every case it covers.
 - **A rule that demands a pointless step,** or two rules that disagree: follow the principle, finish the task, fix
   the rule in the same PR; delete duplicates.
 
@@ -45,17 +47,18 @@ or pitfall. Do as an experienced modern team does.
   «Ланцет», «Град»), never "Shahed-style" (Artem, 14.10).
 - **No chronicles** (Artem, 12.10): every text states only the current state; no "before/now", version history or
   dated incident stories; a rule's reason is a present-tense fact. Exceptions: `docs/releases/`, `legacy/` code.
-- **Fix the reported symptom as reported:** a measurement that does not reproduce it missed it. Never change look or
-  behaviour nobody asked to change (Artem, 10.11).
+- **Fix the reported symptom as reported:** a measurement that does not reproduce it missed it: find the reproducing
+  case or restate the exact symptom before coding. Never change look or behaviour nobody asked to change (Artem, 10.11).
 - **Never control Artem's computer and don't ask him to check in game:** verify ourselves (unit tests, GameTest,
   headless client `tools/client_scenario.sh`, `tools/logscan.py` after play).
 - Never delete what your task did not create (worlds, saves, files, worktrees) without Artem's word; move surplus aside.
-- **Act as the engineer, finish without questions** (Artem, 04.11). **Plans are targets, not decisions** (Artem,
-  03.11, 20.11): a clearly better way found mid-work, even a rewrite of an existing feature, is taken and recorded in
-  the PR; limits: the concept below, public steps.
+- **Act as the engineer, finish without questions** (Artem, 04.11): Artem sets goals as a player; we decide how and take
+  obvious engineering steps without waiting; ask him only what team.md reserves for his word. **Plans are targets, not
+  decisions** (Artem, 03.11, 20.11): a clearly better way found mid-work, even a rewrite of an existing feature, is
+  taken and recorded in the PR; limits: the concept below, public steps.
 - **Public steps** (GitHub release, a release's version bump, Modrinth, CurseForge, YouTube, replies to players) need
-  Artem's explicit instruction. What a release changes we check first, in proportion to the change (his shader pack
-  and preset where the look changed); he approves, he does not test for us.
+  Artem's explicit instruction. What a release changes we check first, in proportion to the change (his shader pack and
+  preset where the look changed), and found nothing to fault; he approves, he does not test for us.
 - Store pages and the README first screen follow the popular-mod layout (`docs/store/listing.md`).
 
 ## Build and run
@@ -65,8 +68,9 @@ tests, `run/` launch folders (ignored). Artem's playing instance (`tools/paths.p
 Create/Sable/Aeronautics for dev runs: never change it, only copies.
 ```sh
 export JAVA_HOME=~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/java/java-runtime-delta
-cd mod && ./gradlew --daemon build      # compile (-Xlint:all, no warnings) + unit tests; never `gradlew --stop`
-                                       # (it kills every session's daemons)
+cd mod && ./gradlew --daemon build      # compile (-Xlint:all, no warnings) + unit tests; --daemon only for
+                                       # build/test/compile; never `gradlew --stop` (it kills every
+                                       # session's daemons)
 cd mod && ./gradlew runGameTestServer   # headless server with Create 6.0.10, Sable 2.0.6, Aeronautics 1.3.3;
                                        # -PgametestOnly=<regex>; no instance (cloud/CI): python3
                                        # tools/fetch_runtime_mods.py, then -PmcModsDir=run/ci-mods
@@ -146,10 +150,10 @@ the last dust cloud, looks and sounds like the best real footage, and the world 
   launch (craft, press launch), physical effects at the target (charge, blast, fragments, destruction, damage) by real
   specs and laws; every number from `WeaponSpec` or a law with a nearby source, missing data marked `(est.)`.
 - **Picture and performance both** (Artem, 25.10–02.12): optimizing never visibly hurts the picture; presets fit PCs,
-  the highest looks best. Frames buy what is seen: unseen cost is cut, no slowdown ships without visible gain; each
-  effect holds a frame-cost limit at any strike count; redesign what needs hacks. Optimize what is visibly slow (tick,
-  preparation, memory, saves, frame, network) unasked, by measurement in real play with the player's pack and shaders at
-  the heaviest moment (hitches, 1 % lows).
+  the highest looks best. Frames buy what is seen: a visibly better technique may cost a bit more, unseen cost is cut,
+  no slowdown ships without visible gain; each effect holds a frame-cost limit at any strike count; redesign what needs
+  hacks. Optimize what is visibly slow (tick, preparation, memory, saves, frame, network) unasked, by measurement in
+  real play with the player's pack and shaders at the heaviest moment (hitches, 1 % lows).
 - **Flight and air defense use our own game model** (Artem, 21.10): plausible and serious, not 1:1 real specs; shared
   class laws, game numbers marked "not physical" (`entity.md`).
 - **Fix causes, not outcomes; never glue** (Artem, 21.11): correct the producing model, not its output; one law per
@@ -190,11 +194,11 @@ Task → branch → code → the checks the change needs → PR → CI → one r
 live in the `incoming` plugin (`.claude/plugins/incoming/`, listed by `.claude-plugin/marketplace.json`; claude.ai
 syncs it from `main`; project threads read neither `.claude/skills/` nor `.claude/settings.json`). Personal launchers,
 session records and machine notes stay outside the repository.
-- **One owner per task** implements, validates, handles review and merges; unfinished work is handed over with branch or
-  PR, checked commit, measurements, risks and next action. The owner chooses the implementation (first principles:
-  derive from how the thing works), records a substantial decision in the PR or a design document, and settles
-  disagreements by code, tests or measurements.
-- **Ready-made first** (Artem, 22.10): mods, libraries, tools (Modrinth, CurseForge, GitHub; Fabric via Sinytra
+- **One owner per task** implements, validates, handles review and merges; overlapping edits are coordinated; unfinished
+  work is handed over with branch or PR, checked commit, measurements, risks and next action. The owner chooses the
+  implementation (first principles: derive from how the thing works), records a substantial decision in the PR or a
+  design document, and settles disagreements by code, tests or measurements.
+- **Ready-made first** (Artem, 22.10): mods, libraries, tools (Modrinth, CurseForge, GitHub; Fabric via Roxy/Sinytra
   Connector) and the mod's own systems before custom code; a part that exists elsewhere is studied there, not
   reinvented; a new renderer only with a frame or measurement showing the existing one fails; custom code gets its
   reason in one PR line. A helpful new mod or library: try briefly, tell Artem what it gives and costs; a new required
@@ -216,30 +220,33 @@ session records and machine notes stay outside the repository.
   (`deep-debug` skill) and the fix edits the cause the numbers name. A run is planned to answer its questions at once;
   every run records by default (JFR ring, GC log, spark, timing markers, full logs): read them before any rerun. Each
   attempt states a timebox; when three rounds or the timebox bring no measured shift toward the goal, stop, find the
-  root cause from the recorded data, write it with its number, then act on it (a new approach is not automatic).
+  root cause from the recorded data, write it with its number, then act on it (fix that cause, change the approach, or
+  correct the test or reference; a new approach is not automatic).
 - **One GPU session at a time** (`tools/gpu_lease.sh`; finish with `tools/sandbox.sh stop`, then release the lease).
 - **Review** (20.11): one independent round by a fresh session (the other vendor when available), effort high, reading
-  the diff and surrounding code, not the PR description. Serious = player-visible wrong behaviour, crash, data loss
-  (worlds, inventories, configs), tick or frame budget breach, shown with a scenario and a number whose probe file
-  becomes the regression test; rare configurations are minor unless common setups hit them. Reviewers also report hacks,
-  unsourced constants, duplication and stray edits. Minor findings are fixed without another round; a second round only
-  checks serious fixes, and a defect class surviving it stops the work for root-cause analysis. Merge only with no open
-  serious finding (fixed, or recorded as an explicit limit). A release with a large diff gets one audit of the whole
-  diff since the last release. Codex reviews code and plans large or physics code, never frames, WAV, logos or design; a
-  Claude session judges those (Artem, 19.11).
+  the diff and surrounding code, not the PR description or the author's conclusions. Serious = player-visible wrong
+  behaviour, crash, data loss (worlds, inventories, configs), tick or frame budget breach, shown with a scenario and a
+  number whose probe file becomes the regression test; rare configurations are minor unless common setups hit them.
+  Reviewers also report hacks, unsourced constants, duplication and stray edits. Minor findings are fixed without
+  another round; a second round only checks serious fixes, and a defect class surviving it stops the work for root-cause
+  analysis. Merge only with no open serious finding (fixed, or recorded as an explicit limit). A release with a large
+  diff gets one audit of the whole diff since the last release. Codex reviews code, and plans before large or physics
+  code, never frames, WAV, logos or design; a Claude session judges those (Artem, 19.11).
 - **Effort** (Artem, 19.11): medium by default; high for unknown-cause diagnosis, physics laws, rendering,
   performance, concurrency and their reviews; low for mechanical work; above high only when high demonstrably failed,
   stated in the PR.
 - **The owner merges** once every condition but Итог holds: ready for review plus squash auto-merge; it lands on green
-  Итог (if behind `main`, update the branch). Commits end with your own agent's `Co-Authored-By:`.
+  Итог (if behind `main`, update the branch). Commits end with your own agent's `Co-Authored-By:`, never another
+  agent's.
 - Community standards versus our tools: `docs/dev-pipeline.md`.
 
 ## `.claude/rules/` files
 - `tools.md` (layout, `tools/`, CI, release steps); `rigs.md` (bench, multiplayer, nested KWin, full-pack client,
   laptop jobs); `gametest.md` (GameTest, flight scenarios); `client-scenario.md` (headless client); `trailer.md`.
-- `strike.md` (orders, spec, launch, virtual flight, areas, hits, credit); `entity.md` (flight, autopilots, virtual
-  projectile, client entity tracking); `work.md` (tick budget, bulk damage); `warhead.md` (staged blast, glass,
-  crater falls); `defense.md` (air defense); `launcher.md` (fixed launcher, redstone); `claims.md` (claim protection).
+- `strike.md` (`strike/`, `target/`, `progress/`: orders, spec, launch, virtual flight, areas, hits, credit);
+  `entity.md` (`entity/`, `guidance/`: flight, autopilots, virtual projectile, client entity tracking); `work.md` (tick
+  budget, bulk damage); `warhead.md` (staged blast, glass, crater falls); `defense.md` (air defense); `launcher.md`
+  (fixed launcher, redstone); `claims.md` (claim protection).
 - `nuclear.md` (nuke except ruins and fallout); `fallout.md`; `nuclear-world.md` (ruins, zone behind the wave, player
   chunk delivery); `grid.md` (blackout, lamps, chunk light).
 - `settings.md` (settings kinds, map scale); `server-chunks.md` (chunks, tickets, world exit, entities, ground);

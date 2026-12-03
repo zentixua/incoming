@@ -49,7 +49,9 @@ MEMORY_FILE_MAX = 4096  # B: recall shows the first 4 KB of a memory topic file 
 MEMORY_INDEX_MAX = 25_000  # B: auto memory loads the first 25 KB / 200 lines of MEMORY.md (docs: memory)
 MEMORY_TYPES = {"user", "feedback", "project", "reference"}
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
-SHOW_COMMANDS = {"cat", "head", "tail", "sed", "less", "more", "bat", "nl", "awk"}  # print the file, not matches
+SHOW_COMMANDS = {"cat", "head", "tail", "sed", "less", "more", "bat", "nl", "awk", "diff", "tee", "cp", "mv", "perl",
+                 "patch"}  # print or write the file
+GIT_SHOW = {"diff", "show", "blame", "checkout", "restore"}  # git subcommands that print or write files
 
 CHECKLIST = (
     "Knowledge check before you finish (asked once per session). Did this session learn something a future agent "
@@ -311,19 +313,26 @@ PATHLIKE = re.compile(r"^[\w.@~+-]*[/.][\w./@~+*{},-]*$")
 
 def shell_paths(command: str, cwd: Path) -> list[tuple[Path, bool]]:
     """(path, shown) for path-like words of a shell command, resolved against `cd`/`git -C` dirs as they change;
-    shown = the word is an argument of a command that prints file content."""
+    shown = the word is an argument of a command that prints or writes the file, or a redirect target."""
     try:
         tokens = shlex.split(command, comments=True, posix=True)
     except ValueError:
         tokens = command.split()
     out: list[tuple[Path, bool]] = []
-    here, cmd, git_c, i = cwd, None, None, 0
+    here, cmd, git_c, git_sub, redirect, i = cwd, None, None, None, False, 0
     while i < len(tokens):
         t = tokens[i]
         if t in ("&&", "||", ";", "|", "&"):
-            cmd, git_c = None, None
+            cmd, git_c, git_sub = None, None, None
             i += 1
             continue
+        if t.startswith((">", "1>", "2>")) and cmd is not None:  # `> f`, `>> f`, `>f`
+            rest = t.lstrip("12").lstrip(">")
+            if not rest:
+                redirect = True
+                i += 1
+                continue
+            t, redirect = rest, True
         ends = t.endswith(";")  # `cd dir; …`: the separator sticks to the word
         t = t.rstrip(";")
         i += 1
@@ -337,11 +346,14 @@ def shell_paths(command: str, cwd: Path) -> list[tuple[Path, bool]]:
                 i += 1
                 cmd = None
             if ends:
-                cmd, git_c = None, None
+                cmd, git_c, git_sub = None, None, None
             continue
         if cmd == "git" and t == "-C" and i < len(tokens):
             git_c = tokens[i]
             i += 1
+            continue
+        if cmd == "git" and git_sub is None and not t.startswith("-"):
+            git_sub = t
             continue
         word = t.split(":", 1)[1] if ":" in t and not t.startswith(("http", "/")) else t  # git show REV:path
         if PATHLIKE.match(word) and not word.startswith("-"):
@@ -349,9 +361,11 @@ def shell_paths(command: str, cwd: Path) -> list[tuple[Path, bool]]:
             base = Path(git_c) if git_c else here
             if not base.is_absolute():
                 base = here / base
-            out.append((p if p.is_absolute() else base / p, cmd in SHOW_COMMANDS or (cmd == "git" and word != t)))
+            shown = redirect or cmd in SHOW_COMMANDS or (cmd == "git" and (word != t or git_sub in GIT_SHOW))
+            out.append((p if p.is_absolute() else base / p, shown))
+        redirect = False
         if ends:
-            cmd, git_c = None, None
+            cmd, git_c, git_sub = None, None, None
     return out
 
 
