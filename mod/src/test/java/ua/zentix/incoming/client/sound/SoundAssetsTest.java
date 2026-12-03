@@ -293,12 +293,10 @@ class SoundAssetsTest {
         }
     }
 
-    /** The highest instantaneous volume of the file (BS.1770: K filter, window 400 ms through 100 ms), LUFS; loop - in a circle. */
     /**
-     * One-shots played once per event hold one event (review B5): a Grad launch one rocket's exit, not the recorded ripple's next
-     * (2 of 5 variants held three); a SAM launch one ignition (one held the canister ejection and the ignition 1.0 s apart),
-     * fallen 10 dB by 1 s so the moving motor's loop carries the roar (the clip stayed within 1–2 dB for 4–5 s at the
-     * launcher); a debris landing one hit.
+     * One-shots played once per event hold one event: a Grad launch one rocket's exit, not the recorded ripple's next; a SAM
+     * launch one ignition, fallen 10 dB by 1 s so the moving motor's loop carries the roar from the missile; a debris landing
+     * one hit.
      */
     @Test
     void oneShotsHoldOneEvent() throws IOException {
@@ -365,6 +363,7 @@ class SoundAssetsTest {
         return -1;
     }
 
+    /** The highest instantaneous volume of the file (BS.1770: K filter, window 400 ms through 100 ms), LUFS; loop - in a circle. */
     static double momentaryMax(String file, boolean loop) throws IOException {
         float[] x;
         int rate;
