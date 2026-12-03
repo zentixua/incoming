@@ -764,13 +764,22 @@ public final class FxQuads {
             // and ribbons (smoke strips, their end discs and veils): a wide strip runs its noise on four times the fragments at full
             // resolution
             boolean soft = part == Part.CLUBS.ordinal() || part == Part.VEIL.ordinal() || part == Part.GLARE.ordinal() || part == Part.RIBBONS.ordinal();
-            if (soft && !behind) {
-                // both quad edges wide enough on screen: a lying club seen edge-on is a few pixels thin and would break
-                // into half-resolution steps
-                soft = Math.min(Math.hypot(px[1] - px[0], py[1] - py[0]), Math.hypot(px[2] - px[1], py[2] - py[1])) >= wide;
-            }
+            if (soft && !behind) soft = wideOnScreen(part == Part.RIBBONS.ordinal(), px, py, wide);
             half[k] = soft;
         }
+    }
+
+    /**
+     * A soft quad with screen corners (px, py) wide enough for the half-resolution target: both its edges (a lying club seen
+     * edge-on is a few pixels thin and would break into half-resolution steps); a ribbon piece ({@code ribbon}, corners a −, a +,
+     * b +, b −) by its width alone, its across edges at both ends: its length runs on in the next piece, and a short piece (a
+     * tube's end) left at full resolution beside half-resolution neighbours drew a dotted seam between them (frames round 8,
+     * Shahed-136 6 s).
+     */
+    static boolean wideOnScreen(boolean ribbon, float[] px, float[] py, double wide) {
+        double first = Math.hypot(px[1] - px[0], py[1] - py[0]);
+        double second = ribbon ? Math.hypot(px[3] - px[2], py[3] - py[2]) : Math.hypot(px[2] - px[1], py[2] - py[1]);
+        return Math.min(first, second) >= wide;
     }
 
     private static final org.joml.Vector4f SCREEN = new org.joml.Vector4f();

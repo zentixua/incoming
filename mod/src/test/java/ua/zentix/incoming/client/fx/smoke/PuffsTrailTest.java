@@ -2,6 +2,7 @@ package ua.zentix.incoming.client.fx.smoke;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.client.fx.layer.RibbonNoise;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -25,7 +26,11 @@ class PuffsTrailTest {
 
     /** One strip piece: its ends, matter (linear between ends), places along it, ends' depth across. */
     record Piece(double ax, double ay, double az, double bx, double by, double bz, double soot, double dust, double alongA, double alongB, double tauA,
-                 double tauB) {}
+                 double tauB, double sigma) {
+        double length() {
+            return Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay) + (bz - az) * (bz - az));
+        }
+    }
 
     static List<Piece> frame(Puffs p, double seconds) {
         List<Piece> out = new ArrayList<>();
@@ -43,7 +48,8 @@ class PuffsTrailTest {
                 double len = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay) + (bz - az) * (bz - az)), k = SmokeGrid.dustK(r, g, b);
                 double ta = (CloudModel.SOOT_K * sootA + k * dustA) / (Math.sqrt(2 * Math.PI * sha * sva));
                 double tb = (CloudModel.SOOT_K * sootB + k * dustB) / (Math.sqrt(2 * Math.PI * shb * svb));
-                out.add(new Piece(ax, ay, az, bx, by, bz, 0.5 * (sootA + sootB) * len, 0.5 * (dustA + dustB) * len, alongA, alongB, ta, tb));
+                out.add(new Piece(ax, ay, az, bx, by, bz, 0.5 * (sootA + sootB) * len, 0.5 * (dustA + dustB) * len, alongA, alongB, ta, tb,
+                        Math.min(Math.sqrt(sha * sva), Math.sqrt(shb * svb))));
             }
         });
         return out;
@@ -59,7 +65,8 @@ class PuffsTrailTest {
             total += soot;
         }
         List<Piece> pieces = frame(p, 1.25);
-        assertEquals(13, pieces.size(), "one strip through twelve puffs and a cap at each end");
+        int end = RibbonNoise.END_PIECES;
+        assertTrue(pieces.size() >= 2 * end + 1 && pieces.size() <= 2 * end + 11, "one strip through twelve puffs and an end at each end: " + pieces.size());
         double sum = 0, along = -Double.MAX_VALUE;
         for (Piece c : pieces) {
             sum += c.soot();
@@ -76,13 +83,15 @@ class PuffsTrailTest {
         Puffs p = new Puffs(CloudModel.Air.STANDARD, 0.6f, 0.58f, 0.55f, 6).trail();
         p.add(0, 0, 0, 0, 0, CloudModel.T_AIR_K, 0.3, 0, 2, 1, Double.NaN);
         List<Piece> one = frame(p, 0.2);
-        assertEquals(2, one.size(), "a lone puff: two upright caps");
+        int end = RibbonNoise.END_PIECES;
+        assertEquals(2 * end, one.size(), "a lone puff: two upright ends");
         double k = SmokeGrid.dustK(SmokeGrid.dustAlbedo(0.6f), SmokeGrid.dustAlbedo(0.58f), SmokeGrid.dustAlbedo(0.55f));
-        assertEquals(2, (one.get(0).dust() + one.get(1).dust()) * k, 0.02, "its strip holds its extinction");
+        assertEquals(2, one.stream().mapToDouble(Piece::dust).sum() * k, 0.02, "its strip holds its extinction");
+        for (Piece c : one) assertEquals(0, c.ax() * c.ax() + c.az() * c.az() + c.bx() * c.bx() + c.bz() * c.bz(), 1e-12, "upright");
         p.add(0, 0, 0, 0.1, 0, CloudModel.T_AIR_K, 0.3, 0, 2, 1, Double.NaN);
         List<Piece> two = frame(p, 0.3);
-        assertEquals(3, two.size(), "two puffs at one spot are one piece between two caps");
-        Piece middle = two.get(1);
+        assertEquals(2 * end + 1, two.size(), "two puffs at one spot are one piece between two ends");
+        Piece middle = two.get(end);
         assertEquals(Puffs.CHAIN_FLOW * 0.1, middle.alongB() - middle.alongA(), 1e-9, "the gas leaving it moves the place along");
     }
 
@@ -122,6 +131,61 @@ class PuffsTrailTest {
         assertTrue(a[0] > 50 && b[0] > 20, "the puffs leave");
         assertTrue(a[2] <= CloudModel.SEEN, "a burning piece's column: the leaving end at most the visibility threshold, " + a[2]);
         assertTrue(b[2] <= CloudModel.SEEN, "a spent booster's trail: the leaving end at most the visibility threshold, " + b[2]);
+    }
+
+    /**
+     * No piece of a run is shorter than its own drawn width, but where the run ends (frames round 1: pieces between puffs metres
+     * apart were slivers across a 3–5σ wide strip, fanning out from one point: a burning piece's column, a slow fall).
+     */
+    @Test
+    void piecesAreNoShorterThanTheTrailIsWide() {
+        Puffs still = new Puffs(CloudModel.Air.STANDARD, 0.2f, 0.19f, 0.18f, 11).trail();
+        double watts = FirePlume.BLOCK_WATTS * 0.1;
+        for (double t = 0; t < 10; t += 0.1)
+            still.add(0, 1, 0, t, FirePlume.CONVECTIVE * watts, CloudModel.T_AIR_K + 300, 0.5, FirePlume.SOOT_PER_JOULE * watts, 0, 0, Double.NaN);
+        Puffs spent = new Puffs(CloudModel.Air.STANDARD, 0.60f, 0.58f, 0.55f, 12).trail();
+        for (double t = 0; t < 3.5; t += 0.1) spent.add(0, 400 - 20 * t, 0, t, 0, CloudModel.T_AIR_K, 0.3, 0, 25 * 0.1, 1, Double.NaN);
+        for (Puffs p : List.of(still, spent)) {
+            List<Piece> pieces = frame(p, 10);
+            int inner = 0, short_ = 0, end = RibbonNoise.END_PIECES;
+            // a run's ends are its first and last END_PIECES pieces (a tube's end, RibbonNoise.endAt)
+            for (int i = end; i < pieces.size() - end; i++) {
+                Piece c = pieces.get(i);
+                inner++;
+                if (c.length() < 0.5 * Puffs.PIECE_WIDTHS * c.sigma()) short_++;
+            }
+            assertTrue(inner > 0, "inner pieces drawn");
+            // a run's last piece may be short (its end node is kept); every other is at least a grid step
+            assertTrue(short_ <= 1, short_ + " of " + inner + " pieces shorter than the trail is wide");
+        }
+    }
+
+    /**
+     * A run's end is a tube's end: its depth falls along it as across it, the Gaussian out to the strip's edge, never a straight
+     * cut (frames round 5: a depth linear to nothing over 2σ reached opacity 0.63 a fifth of the way in on a dense trail).
+     */
+    @Test
+    void aRunEndsAsATubeEnds() {
+        Puffs p = new Puffs(CloudModel.Air.STANDARD, 0.2f, 0.19f, 0.18f, 5).trail();
+        for (int i = 0; i < 12; i++) p.add(i, 20 - 0.2 * i, 0, 0.1 * i, 2e4, 600, 0.5, 1e-3, 0, 0, Double.NaN);
+        List<Piece> pieces = frame(p, 1.25);
+        int end = RibbonNoise.END_PIECES;
+        Piece first = pieces.get(end), last = pieces.get(pieces.size() - end - 1);
+        for (int k = 0; k < end; k++) {
+            Piece c = pieces.get(k), d = pieces.get(pieces.size() - 1 - k);
+            double tau = first.tauA(), x = RibbonNoise.endAt(end - k, tau), share = RibbonNoise.endShare(end - k, tau);
+            assertEquals(tau * share, c.tauA(), 1e-3 * tau + 1e-12, "old end's depth at " + x + " σ");
+            assertEquals(last.tauB() * RibbonNoise.endShare(end - k, last.tauB()), d.tauB(), 1e-3 * last.tauB() + 1e-12, "new end's depth");
+        }
+        assertTrue(first.tauA() > 1, "a dense trail: " + first.tauA());
+        // opacity steps no more than 0.75 between neighbouring end nodes, each about a σ apart
+        for (int k = 0; k < end; k++) {
+            Piece c = pieces.get(k);
+            assertTrue(Math.abs(Math.exp(-c.tauB()) - Math.exp(-c.tauA())) < 0.75, "end piece " + k + ": " + c);
+            assertTrue(c.length() < 1.5 * c.sigma(), "end piece " + k + " no longer than its σ: " + c.length());
+        }
+        assertEquals(0, pieces.getFirst().tauA(), 0);
+        assertEquals(0, pieces.getLast().tauB(), 0);
     }
 
     @Test

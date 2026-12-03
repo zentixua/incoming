@@ -10,9 +10,11 @@ package ua.zentix.incoming.client.fx.layer;
  * the strip, its matter (∫τ dy = E) whole. The strip reaches {@link #edge}(τ₀)·σ to each side, where the depth is below
  * {@link #EDGE_TAU}, and its last quarter fades to the cut.
  * <p>
- * presentation: g is a clump factor of mean 1 from value noise n (two octaves, {@link #fbm}) over (across, along / L, age ·
- * {@link #BOIL}), L the noise length: {@link #FINE} m on a thin trail, {@link #COARSE} m once it is wide ({@link #scale}), two
- * fixed fields cross-faded, so the pattern never slides; the axis wanders by {@link #WOBBLE} σ. g = max(0, 1 − shift + c·z) / M,
+ * presentation: g is a clump factor of mean 1 from value noise n (two octaves, {@link #fbm}) over (across / L, along / L, age ·
+ * {@link #BOIL}), L the noise length stepping ×{@link #STEP} from {@link #LENGTH} m with the trail's width ({@link #scale}): the
+ * two fixed fields about its width cross-faded, so the pattern never slides along and its lumps are as long as they are wide,
+ * about the trail's own width (eddies of the trail's size tear it; one length along with cells fixed per σ across drew a wide
+ * trail as streaks); the axis wanders by {@link #WOBBLE} σ. g = max(0, 1 − shift + c·z) / M,
  * z = (n − ½)/σ_n(p), c = {@link #CONTRAST} + {@link #CONTRAST_AGE}·s, shift {@link #SHIFT}·s for the trail's break-up s
  * ({@code TrailModel.torn}); M is the numerator's mean for a Gaussian z, and σ_n(p) is the noise's own spread at its place
  * ({@link #fbmSpread}: value noise is most varied on its lattice planes, so with one constant spread the clipping took up to a
@@ -23,18 +25,16 @@ package ua.zentix.incoming.client.fx.layer;
 public final class RibbonNoise {
     private RibbonNoise() {}
 
-    /** Noise lengths along the trail, m (presentation, est.: eddies of a thin rocket trail a few metres, of an old wide one tens). */
-    public static final double FINE = 4, COARSE = 16;
+    /**
+     * Noise lengths: {@link #LENGTH} m, then ×{@link #STEP} each of {@link #LEVELS} (4, 16, 64, 256 m), chosen by the trail's width
+     * (presentation, est.: eddies of a trail's own size, from a thin rocket trail's metres to an old contrail's hundreds).
+     */
+    public static final double LENGTH = 4, STEP = 4;
+    public static final int LEVELS = 4;
     /** Noise drift with the matter's age, cells per second (presentation, est.: an eddy turns over in a few seconds). */
     public static final double BOIL = 0.2;
-    /** Noise cells per σ across the strip. */
-    public static final double ACROSS = 0.4;
-    /**
-     * Shear of the across coordinate along the trail, noise cells per noise cell: value noise is most varied on its lattice planes,
-     * and with the strip's axis on one the clumps' clipping took up to a fifth of a torn thin trail's matter; sheared, every place
-     * across meets every lattice phase along the trail, so the matter stays whole on average along it.
-     */
-    public static final double SKEW = 0.37;
+    /** Noise cells per σ across when the noise length is the trail's width (2√(2 ln 2) σ): lumps as long as wide. */
+    public static final double ACROSS = 1 / (2 * Math.sqrt(2 * Math.log(2)));
     /** Axis wander at full noise swing, σ. */
     public static final double WOBBLE = 0.4;
     /** Clump contrast of a whole trail and its growth with break-up, and the threshold shift of a torn one. */
@@ -48,17 +48,17 @@ public final class RibbonNoise {
     public static final double EDGE_MIN = 3, EDGE_MAX = 5;
     /** Centre depth code range ({@link #code}): log steps from {@link #TAU_MIN} to {@link #TAU_MAX} in a byte. */
     public static final double TAU_MIN = 0.002, TAU_MAX = 200;
-    private static final double STEP = Math.log(TAU_MAX / TAU_MIN) / 254;
+    private static final double CODE_STEP = Math.log(TAU_MAX / TAU_MIN) / 254;
 
     /** Byte code of centre depth τ₀ (0 — none; 1…255 — log steps, 2.3 % apart): the vertex's {@code Emit} in ribbon mode. */
     public static int code(double tau) {
-        if (!(tau >= TAU_MIN * Math.exp(-0.5 * STEP))) return 0;
-        return Math.clamp(Math.round(Math.log(tau / TAU_MIN) / STEP) + 1, 1, 255);
+        if (!(tau >= TAU_MIN * Math.exp(-0.5 * CODE_STEP))) return 0;
+        return Math.clamp(Math.round(Math.log(tau / TAU_MIN) / CODE_STEP) + 1, 1, 255);
     }
 
     /** Centre depth of byte code c ({@link #code}; {@code fx.vsh} {@code ribbonTau}). */
     public static double tau(int c) {
-        return c <= 0 ? 0 : TAU_MIN * Math.exp((c - 1) * STEP);
+        return c <= 0 ? 0 : TAU_MIN * Math.exp((c - 1) * CODE_STEP);
     }
 
     /** Strip half-width in σ for centre depth τ₀ (where τ falls to {@link #EDGE_TAU}; {@code fx.vsh} the same). */
@@ -66,9 +66,39 @@ public final class RibbonNoise {
         return Math.clamp(Math.sqrt(2 * Math.log(Math.max(tau, EDGE_TAU) / EDGE_TAU)), EDGE_MIN, EDGE_MAX);
     }
 
-    /** Share of the coarse noise length for a trail {@code width} m wide (fine below {@link #FINE}, coarse from {@link #COARSE}). */
+    /**
+     * Pieces of a tube's drawn end (a trail's ends, both sides of a bend too sharp to share a joint, a puff run's ends): its depth
+     * falls along it as across it, the law's Gaussian e^(−x²/2σ²), out to the strip's half-width {@link #edge}·σ, laid as this many
+     * pieces in line with depth linear between their nodes. Linear from τ₀ to nothing over 2σ, a trail of τ₀ 5 reached opacity 0.63 a
+     * fifth of the way in: a hard edge across it (frames round 5, missile 3 s).
+     */
+    public static final int END_PIECES = 4;
+
+    /** Node k's distance (0 … {@link #END_PIECES}) from the end's inner node, σ, for centre depth τ₀ {@code tau}. */
+    public static double endAt(int k, double tau) {
+        return k * edge(tau) / END_PIECES;
+    }
+
+    /** Node k's share of the inner node's depth: the Gaussian at {@link #endAt}, the last node nothing. */
+    public static double endShare(int k, double tau) {
+        if (k >= END_PIECES) return 0;
+        double x = endAt(k, tau);
+        return Math.exp(-0.5 * x * x);
+    }
+
+    /**
+     * Matter an end holds as drawn (depth linear between its nodes), in σ lengths of the inner node's matter per metre: about
+     * √(π/2), the Gaussian's.
+     */
+    public static double endMatter(double tau) {
+        double sum = 0, step = endAt(1, tau);
+        for (int k = 0; k < END_PIECES; k++) sum += 0.5 * (endShare(k, tau) + endShare(k + 1, tau)) * step;
+        return sum;
+    }
+
+    /** Noise level of a trail {@code width} m wide, as a share of the top level, 0…1 (log of width/{@link #LENGTH} in {@link #STEP}s). */
     public static double scale(double width) {
-        return Math.clamp(Math.log(Math.max(width, 1e-6) / FINE) / Math.log(COARSE / FINE), 0, 1);
+        return Math.clamp(Math.log(Math.max(width, 1e-6) / LENGTH) / Math.log(STEP), 0, LEVELS - 1) / (LEVELS - 1);
     }
 
     /**
@@ -89,19 +119,40 @@ public final class RibbonNoise {
      * takes them from {@code fwidth}): an octave whose cells are finer than two pixels fades to its mean ({@link #octave}), the
      * clumps to 1 where the first octave does; the mean depth stays the law's.
      */
-    public static double depth(double u, double k, double tau, double along, double coarse, double sparse, double seconds, int seed, double pxAlong,
+    public static double depth(double u, double k, double tau, double along, double scale, double sparse, double seconds, int seed, double pxAlong,
                                double pxAcross) {
-        double y = u * k, t = seconds * BOIL + seed * 7.1;
+        double[] gw = new double[2];
+        field(u * k, along, scale, sparse, seconds, seed, pxAlong, pxAcross, gw);
+        return tau * profile(u * k + WOBBLE * 2 * (gw[1] - 0.5), Math.abs(u)) * gw[0];
+    }
+
+    /** The clump factor at y σ across and {@code along} m along a strip of noise level {@code scale}, sharp ({@link #depth}). */
+    public static double lumps(double y, double along, double scale, double sparse, double seconds, int seed) {
+        double[] gw = new double[2];
+        field(y, along, scale, sparse, seconds, seed, 0, 0, gw);
+        return gw[0];
+    }
+
+    /** Clump factor and axis wander noise at a place ({@link #depth}) into out[0], out[1]. */
+    private static void field(double y, double along, double scale, double sparse, double seconds, int seed, double pxAlong, double pxAcross,
+                              double[] out) {
+        double t = seconds * BOIL + seed * 7.1, level = scale * (LEVELS - 1);
+        int base = Math.min((int) Math.floor(level), LEVELS - 2);
+        double coarse = level - base;
         // as the shader: a field whose share is under a thousandth is not evaluated
         int first = coarse > 0.999 ? 1 : 0, last = coarse < 0.001 ? 1 : 2;
         double n = 0, var = 0, w = 0, detail = 0;
         for (int f = first; f < last; f++) {
-            double share = f == 0 ? 1 - coarse : coarse, span = f == 0 ? FINE : COARSE, a = along / span, z = t + 31 * f;
-            double cells = Math.max(pxAlong / span * (1 + SKEW), pxAcross * ACROSS), fine = octave(2 * cells);
-            double c = y * ACROSS + a * SKEW;
+            int kk = base + f;
+            double share = f == 0 ? 1 - coarse : coarse, span = LENGTH * Math.pow(STEP, kk), a = along / span, z = t + 31 * kk;
+            // across cells per σ: the trail's width over this field's length, so a lump is as wide as it is long
+            double across = ACROSS * Math.pow(STEP, level - kk);
+            double cells = Math.max(pxAlong / span, pxAcross * across), fine = octave(2 * cells);
+            // the axis at a cell's middle, off the lattice planes where value noise is most varied
+            double c = y * across + 0.5;
             n += share * (0.65 * (value(c, a, z) - 0.5) + 0.35 * fine * (value(2 * c + 17.3, 2 * a + 17.3, 2 * z + 17.3) - 0.5));
             var += share * share * (0.65 * 0.65 * valueVariance(c, a, z) + 0.35 * 0.35 * fine * fine * valueVariance(2 * c + 17.3, 2 * a + 17.3, 2 * z + 17.3));
-            w += share * value(a * 1.3, t, 50 + 31 * f);
+            w += share * value(a * 1.3, t, 50 + 31 * kk);
             detail += share * octave(cells);
         }
         double kept = first == 1 ? coarse : last == 1 ? 1 - coarse : 1;
@@ -109,8 +160,36 @@ public final class RibbonNoise {
         w /= kept;
         detail /= kept;
         var /= kept * kept;
-        double g = 1 + detail * (clump(n / Math.sqrt(var), sparse) - 1);
-        return tau * profile(y + WOBBLE * 2 * (w - 0.5), Math.abs(u)) * g;
+        out[0] = 1 + detail * (clump(n / Math.sqrt(var), sparse) - 1);
+        out[1] = w;
+    }
+
+    /** Delta-Eddington share of the depth the sun's beam meets in the trail's smoke ({@link #sunShare}; white smoke, est.). */
+    public static final double SUN_DEPTH = 0.5;
+    /** Asymmetry after delta-Eddington of the trail's smoke, g/(1 + g) at g 0.7 ({@code Smoke.ASYMMETRY}; {@link #sunShare}). */
+    public static final double SUN_G = 0.7 / 1.7;
+
+    /**
+     * Share of the direct light (sun, moon) that reaches the matter a strip shows at y σ across ({@code fx.fsh} {@code ribbonSun}):
+     * a tube of centre depth tau across; the sun's direction across the tube's axis, unit, sp along the strip's across vector and
+     * sv along the view ray (away from the eye), f the length of that part. The matter shown is the view ray's half-opacity depth z
+     * (toward the eye in a thick tube: 1 − e^(−τ_y·Φ(z)) is half the ray's opacity); the beam reaches it through the Gaussian
+     * tube's depth toward the sun, τ₀·e^(−b²/2)·Φ(−q)/f, q along the sun's direction, b across it, Φ as the logistic
+     * 1/(1 + e^(−1.702x)); what of the sun's light passes that depth is the two-stream slab's transmission of the smoke's own
+     * albedo (s = √((1 − ω')/(1 − ω'g')), {@link #SUN_G}: R∞ = (1 − s)/(1 + s), k = 2s(1 − g')/(1 − s²g'),
+     * T = (1 − R∞²)e^(−kτ)/(1 − R∞²e^(−2kτ))): white smoke passes most of it on scattered and its far side is grey, soot's is dark.
+     * With the beam alone the far side of a white SAM trail went near black (frames round 2). A thick trail's sunlit side is bright,
+     * its far side and core in its own shade; a thin one is lit through.
+     */
+    public static double sunShare(double y, double tau, double sp, double sv, double f, double s) {
+        double ty = Math.max(tau * Math.exp(-0.5 * y * y), 0.001);
+        double x = Math.log(2 / (1 + Math.exp(-ty))) / ty, z = Math.log(x / (1 - x)) / 1.702;
+        double q = y * sp + z * sv, b2 = Math.max(y * y + z * z - q * q, 0);
+        double depth = SUN_DEPTH * tau * Math.exp(-0.5 * b2) / (1 + Math.exp(1.702 * q)) / Math.max(f, 0.2);
+        double r = (1 - s) / (1 + s), k = 2 * s * (1 - SUN_G) / (1 - s * s * SUN_G), e = Math.exp(-k * depth);
+        // conservative scattering (s → 0): R∞ → 1, T → 1/(1 + (1 − g')·τ)
+        if (s < 1e-3) return 1 / (1 + (1 - SUN_G) * depth);
+        return (1 - r * r) * e / (1 - r * r * e * e);
     }
 
     /** Weight of a noise octave whose cells span {@code cells} per pixel: 1 to a quarter, 0 from half ({@code fx.fsh} {@code ribbonOctave}). */

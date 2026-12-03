@@ -1,0 +1,88 @@
+package ua.zentix.incoming.client.fx.layer;
+
+import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.client.nuclear.GlslFunction;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.Random;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * The ribbon's look against frames round 1 (thick SAM and booster trails flat glowing white with streaky, brush-stroke noise):
+ * a thick trail has a sunlit side and a shaded side and a core in its own shade, a thin one is lit through; its lumps are as long
+ * as they are wide at any trail width, never streaks.
+ */
+class RibbonLookTest {
+    private static final Path FX = Path.of("src/main/resources/assets/incoming/shaders/core/fx.fsh");
+
+    /** Two-stream parameter of white smoke (alumina, ω' 0.98) and of soot (ω' 0.25) ({@code FarSprites.shadeCode}). */
+    private static final double WHITE = Math.sqrt(0.02 / (1 - 0.98 * RibbonNoise.SUN_G)), SOOT = Math.sqrt(0.75 / (1 - 0.25 * RibbonNoise.SUN_G));
+
+    /** The light on the matter shown, against a white wall's, at the clear day's direct share 0.8 ({@code FxLayer.DAY_DIRECT}). */
+    private static double light(double y, double tau, double sp, double sv, double s) {
+        return 0.2 + 0.8 * RibbonNoise.sunShare(y, tau, sp, sv, 1, s);
+    }
+
+    @Test
+    void aThickTrailHasALitAndAShadedSide() {
+        // the sun across the tube, in the strip's plane: +y faces it
+        double tau = 6, lit = light(1.5, tau, 1, 0, WHITE), shaded = light(-1.5, tau, 1, 0, WHITE), core = light(0, tau, 1, 0, WHITE);
+        assertTrue(lit > 0.85, "the sunlit side gets the sun: " + lit);
+        assertTrue(shaded < 0.75 * lit, "the far side lies in the tube's shade: " + shaded);
+        // white smoke passes the sun's light on scattered: its far side is grey, never near black (frames round 2: SAM at 5 s)
+        assertTrue(shaded > 0.4, "white smoke's far side grey: " + shaded);
+        assertTrue(core < lit && core > shaded, "the core between: " + core);
+        // soot passes little: its far side dark
+        assertTrue(light(-1.5, tau, 1, 0, SOOT) < 0.3, "soot's far side dark: " + light(-1.5, tau, 1, 0, SOOT));
+        // the sun behind the eye lights the face toward it; behind the trail, the face toward the eye is in shade
+        double front = light(0, tau, 0, -1, WHITE), back = light(0, tau, 0, 1, WHITE);
+        assertTrue(front > 0.85 && back < 0.75 * front, "front-lit " + front + ", back-lit " + back);
+        // a thin trail is lit through on both sides
+        assertTrue(light(-1.5, 0.05, 1, 0, WHITE) > 0.98 && light(0, 0.05, 1, 0, SOOT) > 0.97, "thin: lit through");
+        // the shade is continuous across the trail: no step between neighbouring places a tenth of σ apart
+        for (double y = -4; y < 4; y += 0.1)
+            assertTrue(Math.abs(light(y + 0.1, tau, 1, 0, WHITE) - light(y, tau, 1, 0, WHITE)) < 0.06, "smooth across at y " + y);
+    }
+
+    @Test
+    void theShaderShadesAsItsTwin() throws IOException {
+        GlslFunction sun = GlslFunction.parse(Files.readString(FX).replaceAll("//[^\n]*", ""), "ribbonSun");
+        Random r = new Random(5);
+        for (int i = 0; i < 400; i++) {
+            double y = r.nextDouble() * 8 - 4, tau = Math.exp(r.nextDouble() * 10 - 6), a = r.nextDouble() * 2 * Math.PI, f = 0.05 + 0.95 * r.nextDouble();
+            double sp = Math.cos(a), sv = Math.sin(a), s = i % 7 == 0 ? 0 : r.nextDouble();
+            double got = sun.call(Map.of("y", y, "tau", tau, "sp", sp, "sv", sv, "f", f, "s", s));
+            assertEquals(RibbonNoise.sunShare(y, tau, sp, sv, f, s), got, 1e-6, "y " + y + " tau " + tau + " s " + s);
+        }
+    }
+
+    /** Mean square difference of the clump factor between places {@code lag} m apart, along or across, on a trail w m wide. */
+    private static double structure(double w, double lag, boolean across) {
+        double sigma = w / (2 * Math.sqrt(2 * Math.log(2))), scale = RibbonNoise.scale(w), sum = 0;
+        Random r = new Random(3);
+        int n = 20_000;
+        for (int i = 0; i < n; i++) {
+            double y = (r.nextDouble() * 2 - 1) * sigma, along = r.nextDouble() * 5000, t = r.nextDouble() * 300;
+            int seed = r.nextInt(256);
+            double a = RibbonNoise.lumps(y / sigma, along, scale, 0.5, t, seed);
+            double b = across ? RibbonNoise.lumps((y + lag) / sigma, along, scale, 0.5, t, seed) : RibbonNoise.lumps(y / sigma, along + lag, scale, 0.5, t, seed);
+            sum += (a - b) * (a - b);
+        }
+        return sum / n;
+    }
+
+    @Test
+    void lumpsAreAsLongAsTheyAreWide() {
+        // a trail 4, 16 and 40 m wide (a Grad, a booster, a SAM trail): its clump factor changes alike a quarter of its width along
+        // and across (with one noise length along and cells fixed per σ across, a 40 m trail changed 2.6 times faster along: streaks)
+        for (double w : new double[]{4, 16, 40}) {
+            double along = structure(w, 0.25 * w, false), across = structure(w, 0.25 * w, true), ratio = across / along;
+            assertTrue(ratio > 0.6 && ratio < 1.6, "trail " + w + " m: across/along change " + ratio);
+        }
+    }
+}

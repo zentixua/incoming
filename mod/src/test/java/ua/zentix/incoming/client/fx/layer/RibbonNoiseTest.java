@@ -107,19 +107,23 @@ class RibbonNoiseTest {
 
     @Test
     void scaleCrossFadesFineToCoarse() {
+        // 4, 16, 64, 256 m by the width: level 0 to 3, as a share of the top
         assertEquals(0, RibbonNoise.scale(1));
-        assertEquals(1, RibbonNoise.scale(40));
-        assertEquals(0.5, RibbonNoise.scale(8), 1e-9);
+        assertEquals(1 / 3.0, RibbonNoise.scale(16), 1e-9);
+        assertEquals(0.5, RibbonNoise.scale(32), 1e-9);
+        assertEquals(1, RibbonNoise.scale(1000));
     }
 
     @Test
     void shadersUseTheSameNumbers() throws IOException {
         String fsh = read("fx.fsh"), vsh = read("fx.vsh");
-        assertEquals(RibbonNoise.FINE, constant(fsh, "RIBBON_FINE"));
-        assertEquals(RibbonNoise.COARSE, constant(fsh, "RIBBON_COARSE"));
+        assertEquals(RibbonNoise.LENGTH, constant(fsh, "RIBBON_LENGTH"));
+        assertEquals(RibbonNoise.STEP, constant(fsh, "RIBBON_STEP"));
+        assertEquals(RibbonNoise.LEVELS, constant(fsh, "RIBBON_LEVELS"));
+        assertEquals(RibbonNoise.SUN_DEPTH, constant(fsh, "RIBBON_SUN_DEPTH"));
+        assertEquals(RibbonNoise.SUN_G, constant(fsh, "RIBBON_SUN_G"), 1e-6);
         assertEquals(RibbonNoise.BOIL, constant(fsh, "RIBBON_BOIL"));
-        assertEquals(RibbonNoise.ACROSS, constant(fsh, "RIBBON_ACROSS"));
-        assertEquals(RibbonNoise.SKEW, constant(fsh, "RIBBON_SKEW"));
+        assertEquals(RibbonNoise.ACROSS, constant(fsh, "RIBBON_ACROSS"), 1e-6);
         assertEquals(RibbonNoise.WOBBLE, constant(fsh, "RIBBON_WOBBLE"));
         assertEquals(RibbonNoise.CONTRAST, constant(fsh, "RIBBON_CONTRAST"));
         assertEquals(RibbonNoise.CONTRAST_AGE, constant(fsh, "RIBBON_CONTRAST_AGE"));

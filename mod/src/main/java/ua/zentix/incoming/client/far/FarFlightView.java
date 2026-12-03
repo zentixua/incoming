@@ -132,6 +132,11 @@ public final class FarFlightView {
     private static int[] DRAWN = new int[ENDS], ACROSS = new int[ENDS];
     /** Point's projectile: its trail's noise seed ({@code SmokePuffs.noiseSeed}). */
     private static int[] EOWNER = new int[ENDS];
+    /**
+     * The end the ribbon's open piece starts from at each point ({@link #anchor}): the point itself where it closes a piece, else the
+     * piece's start before it.
+     */
+    private static int[] ANCHOR = new int[ENDS];
     /** Frame look belongs to segments ({@link #segment}). */
     @Nullable
     private static FarView seen;
@@ -635,7 +640,7 @@ public final class FarFlightView {
                     TrailModel.look(trail, 0, POINTS.inverse[ci], POINTS.ice[ci] / 20, POINTS.wind[ci], POINTS.excess[ci], POINTS.rise[ci],
                             POINTS.brunt[ci], POINTS.stability[ci], TrailModel.emerged(0, f.flame), LOOK);
                     end(LOOK, NOZZLE[0] - cam.x, NOZZLE[1] - cam.y, NOZZLE[2] - cam.z, POINTS.light[ci], view, HEAD + j, f.framePath, 0);
-                    segment(out, TrailPoints.index(c), HEAD + j);
+                    if (DRAWN[ANCHOR[ci]] == frame) segment(out, ANCHOR[ci], HEAD + j);
                 }
             }
             // entity present: its model draws body, PlumeRenderer plume jet; plume light here
@@ -705,6 +710,8 @@ public final class FarFlightView {
                 nearCoarse = f.coarse;
             }
         }
+        // head pieces wait for no further piece
+        flush(out);
     }
 
     /** Full trail-point pass into frame quads; without OpenGL, same entry used by screen check. */
@@ -735,15 +742,31 @@ public final class FarFlightView {
             // launch-cloud point stays in its cloud (wind drifts it, trail vortices do not bend it)
             if (cloud != null) BEND[0] = BEND[1] = BEND[2] = 0;
             else bend(trail, i, style, age);
-            // the last point of a trail tapers it to nothing
-            if (trail.last[i]) LOOK[5] = 0;
             end(LOOK, trail.x[i] + air.wind().x() * drift + BEND[0] - cam.x, trail.y[i] + LOOK[2] + BEND[1] - cam.y,
                     trail.z[i] + air.wind().z() * drift + BEND[2] - cam.z, trail.light[i], view, i, trail.path[i], age);
             EOWNER[i] = trail.owner[i];
             points++;
             long p = trail.prev[i];
-            if (trail.holds(p) && DRAWN[TrailPoints.index(p)] == frame) segment(out, TrailPoints.index(p), i);
+            int pi = trail.holds(p) ? TrailPoints.index(p) : -1;
+            if (pi >= 0 && DRAWN[pi] == frame && DRAWN[ANCHOR[pi]] == frame) {
+                if (anchor(trail, pi, i, LOOK[4])) {
+                    if (START[ANCHOR[pi]] == frame) cap(out, ANCHOR[pi], i, true);
+                    segment(out, ANCHOR[pi], i);
+                    // the last point of a trail: its piece drawn now, a tube's end beyond it
+                    if (trail.last[i]) {
+                        settle(out, i);
+                        cap(out, i, ANCHOR[pi], false);
+                    }
+                    ANCHOR[i] = i;
+                } else {
+                    ANCHOR[i] = ANCHOR[pi];
+                }
+            } else {
+                ANCHOR[i] = i;
+                START[i] = frame;
+            }
         }
+        flush(out);
     }
 
     /** Camera onboard this projectile (first-person view). */
@@ -928,6 +951,9 @@ public final class FarFlightView {
         FarSprites.End end = END[slot];
         if (end == null) END[slot] = end = new FarSprites.End();
         FarSprites.Ribbons.end(end, dx, dy, dz, sigma, e, c, c, c, view.air(d, dy), light, along, ticks, view.pixel());
+        // the smoke's albedo after delta-Eddington (its sun shade, FarSprites.End#albedo)
+        double fw = ua.zentix.incoming.client.fx.plume.Smoke.ASYMMETRY * ua.zentix.incoming.client.fx.plume.Smoke.ASYMMETRY;
+        end.albedo = (float) ((1 - fw) * look[6] / (1 - fw * look[6]));
         DRAWN[slot] = frame;
     }
 
@@ -975,10 +1001,155 @@ public final class FarFlightView {
     }
 
     /**
-     * Ribbon piece between frame-cache ends a and b ({@code SmokePuffs.ribbon}: into the frame's plan and fill budget). Cross vector
-     * at a matches the previous piece of the ribbon (gapless bend joint); b's is saved for the next piece.
+     * Whether trail point i, after point p, closes a ribbon piece: it is the trail's last point, or the path from p to i crosses
+     * a line of a fixed grid along the projectile's path whose step is about the trail's visible width there ({@link #PIECE_WIDTHS} σ
+     * of the law, to the power of two below: a grid of whole steps never slides as the trail ages, and halves its pieces only when
+     * the trail has doubled). A piece shorter than its own width (3–5σ each side) is a sliver across the trail, and at a bend or the
+     * launcher, where points lie metres apart, the slivers fanned out from one point (frames round 1: missile 6 and 12 s, SAM
+     * 15 s); bends smaller than the trail's width do not show.
+     */
+    static boolean anchor(TrailPoints trail, int p, int i, double sigma) {
+        if (trail.last[i]) return true;
+        double step = Math.scalb(1.0, Math.getExponent(Math.max(PIECE_WIDTHS * sigma, 1e-3)));
+        return Math.floor(trail.path[i] / step) != Math.floor(trail.path[p] / step);
+    }
+
+    /**
+     * A ribbon piece is at least about this many σ of its tube long ({@link #anchor}: the grid step is the power of two at or below
+     * it): the tube's visible width, ±2σ. Rounded up from 8σ, one piece spanned 64 m of a booster's curving climb as a straight
+     * wedge (frames round 2, missile 6 s).
+     */
+    static final double PIECE_WIDTHS = 4;
+
+    /** Frame in which each point started its trail's drawn part ({@link #cap}). */
+    private static int[] START = new int[ENDS];
+
+    /**
+     * A drawn end of the trail at end s, its piece running to end b, as a tube's end ({@code SmokePuffs.taper}: its depth falls along
+     * it as across it): {@code start} — the trail's old end, laid before s; otherwise its last point, laid after s. A depth cut
+     * straight across the strip's full width read as a flat slab at the launcher (frames round 2, missile 6 s); the last point's
+     * depth set to nothing tapered over whatever its last piece measured, metres across a 40 m wide trail: a spike (frames round
+     * 3, SAM 15 s).
+     */
+    private static void cap(SmokePuffs.Out out, int s, int b, boolean start) {
+        FarView view = seen;
+        FarSprites.End a = END[s], to = END[b];
+        double dx = a.x - to.x, dy = a.y - to.y, dz = a.z - to.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (view == null || !(d > 1e-6)) return;
+        if (!start) {
+            if (ACROSS[s] != frame) return;
+            JOINT[0] = NX[s];
+            JOINT[1] = NY[s];
+            JOINT[2] = NZ[s];
+        }
+        SmokePuffs.taper(view, out, a, dx / d, dy / d, dz / d, start, SmokePuffs.noiseSeed(EOWNER[s]), JOINT);
+        if (start && !Float.isNaN(JOINT[0])) {
+            NX[s] = JOINT[0];
+            NY[s] = JOINT[1];
+            NZ[s] = JOINT[2];
+            ACROSS[s] = frame;
+        }
+    }
+
+    /**
+     * Ribbon piece between frame-cache ends a and b ({@code SmokePuffs.ribbon}: into the frame's plan and fill budget), drawn once the
+     * piece out of b is known or the frame's trails are done ({@link #flush}): at a node both pieces take the bisector of their own
+     * across vectors (a mitre, {@link #join}), so a bend skews neither. With the previous piece's own across vector at the joint,
+     * a 44° bend skewed the next piece, as long as the strip is wide, into a triangle across the trail whose overlap with its
+     * neighbour drew a bright needle (frames round 6, missile 6 s).
      */
     private static void segment(SmokePuffs.Out out, int a, int b) {
+        if (seen == null) return;
+        if (PEND_AT[a] == frame && PEND[a] >= 0) join(out, PEND[a], a, b);
+        PEND[b] = a;
+        PEND_AT[b] = frame;
+        if (pendings == PENDING.length) PENDING = java.util.Arrays.copyOf(PENDING, 2 * PENDING.length);
+        PENDING[pendings++] = b;
+    }
+
+    /**
+     * Node a between the waiting piece p–a and the new piece a–b: a mitre where the strips allow it (each piece's inner side keeps
+     * at least half its length: the quad's half-width × tan of half the turn ≤ {@link #FOLD} of the shorter piece), else each
+     * piece ends there as a tube does (a turn sharper than the strip is wide folds it).
+     */
+    private static void join(SmokePuffs.Out out, int p, int a, int b) {
+        FarSprites.End e0 = END[p], e1 = END[a], e2 = END[b];
+        PEND[a] = -1;
+        if (mitre(e0, e1, e2)) {
+            draw(out, p, a);
+            return;
+        }
+        double l1 = Math.sqrt(sq(e1.x - e0.x) + sq(e1.y - e0.y) + sq(e1.z - e0.z)), l2 = Math.sqrt(sq(e2.x - e1.x) + sq(e2.y - e1.y) + sq(e2.z - e1.z));
+        draw(out, p, a);
+        if (l1 > 1e-6 && ACROSS[a] == frame) {
+            JOINT[0] = NX[a];
+            JOINT[1] = NY[a];
+            JOINT[2] = NZ[a];
+            SmokePuffs.taper(seen, out, e1, (e1.x - e0.x) / l1, (e1.y - e0.y) / l1, (e1.z - e0.z) / l1, false, SmokePuffs.noiseSeed(EOWNER[a]), JOINT);
+        }
+        ACROSS[a] = 0;
+        if (l2 > 1e-6) {
+            SmokePuffs.taper(seen, out, e1, (e1.x - e2.x) / l2, (e1.y - e2.y) / l2, (e1.z - e2.z) / l2, true, SmokePuffs.noiseSeed(EOWNER[a]), JOINT);
+            if (!Float.isNaN(JOINT[0])) {
+                NX[a] = JOINT[0];
+                NY[a] = JOINT[1];
+                NZ[a] = JOINT[2];
+                ACROSS[a] = frame;
+            }
+        }
+    }
+
+    /**
+     * Mitres node e1 between pieces e0–e1 and e1–e2 ({@link FarSprites.End#miterX}) unless the turn folds a strip ({@link #join});
+     * whether it did.
+     */
+    static boolean mitre(FarSprites.End e0, FarSprites.End e1, FarSprites.End e2) {
+        double[] n1 = N1, n2 = N2;
+        double l1 = across(e0, e1, n1), l2 = across(e1, e2, n2), c = n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2];
+        if (!(c > 0 && l1 > 1e-6 && l2 > 1e-6)) return false;
+        double mx = n1[0] + n2[0], my = n1[1] + n2[1], mz = n1[2] + n2[2], m = Math.sqrt(mx * mx + my * my + mz * mz);
+        double half = (mx * n1[0] + my * n1[1] + mz * n1[2]) / m, tan = Math.sqrt(Math.max(0, 1 - half * half)) / half;
+        if (e1.half() * tan > FOLD * Math.min(l1, l2)) return false;
+        e1.miterX = (float) (mx / m / half);
+        e1.miterY = (float) (my / m / half);
+        e1.miterZ = (float) (mz / m / half);
+        return true;
+    }
+
+    /** {@link #mitre}'s scratch (the render thread). */
+    private static final double[] N1 = new double[3], N2 = new double[3];
+
+    /** A mitre keeps each piece's inner side at least this share of its length ({@link #join}). */
+    static final double FOLD = 0.5;
+
+    /** The piece a–b's own across vector (its direction × the ray to its middle, unit) into n; its length, m (0 — none). */
+    private static double across(FarSprites.End a, FarSprites.End b, double[] n) {
+        double tx = b.x - a.x, ty = b.y - a.y, tz = b.z - a.z, mx = 0.5 * (a.x + b.x), my = 0.5 * (a.y + b.y), mz = 0.5 * (a.z + b.z);
+        double x = ty * mz - tz * my, y = tz * mx - tx * mz, z = tx * my - ty * mx, l = Math.sqrt(x * x + y * y + z * z);
+        if (l < 1e-12) return 0;
+        n[0] = x / l;
+        n[1] = y / l;
+        n[2] = z / l;
+        return Math.sqrt(tx * tx + ty * ty + tz * tz);
+    }
+
+
+    /** The piece waiting into b, if any, drawn now (its across vector at b its own). */
+    private static void settle(SmokePuffs.Out out, int b) {
+        if (PEND_AT[b] != frame || PEND[b] < 0) return;
+        int a = PEND[b];
+        PEND[b] = -1;
+        draw(out, a, b);
+    }
+
+    /** Every piece still waiting ({@link #segment}). */
+    private static void flush(SmokePuffs.Out out) {
+        for (int k = 0; k < pendings; k++) settle(out, PENDING[k]);
+        pendings = 0;
+    }
+
+    /** Ribbon piece a–b now: its across vector at a shared with the piece before it, b's saved for the piece after it. */
+    private static void draw(SmokePuffs.Out out, int a, int b) {
         FarView view = seen;
         if (view == null) return;
         JOINT[0] = ACROSS[a] == frame ? NX[a] : Float.NaN;
@@ -990,6 +1161,10 @@ public final class FarFlightView {
         NZ[b] = JOINT[2];
         ACROSS[b] = frame;
     }
+
+    /** The piece waiting into each end for the piece out of it ({@link #segment}): its start, in frame {@link #PEND_AT}. */
+    private static int[] PEND = new int[ENDS], PEND_AT = new int[ENDS], PENDING = new int[64];
+    private static int pendings;
 
     // ---------------------------------------------------------------- pure visibility geometry (unit tests)
 
@@ -1128,6 +1303,10 @@ public final class FarFlightView {
         private int[] DRAWN = new int[ENDS];
         private int[] ACROSS = new int[ENDS];
         private int[] EOWNER = new int[ENDS];
+        private int[] ANCHOR = new int[ENDS];
+        private int[] START = new int[ENDS];
+        private int[] PEND = new int[ENDS];
+        private int[] PEND_AT = new int[ENDS];
         private ViewRays viewRays = new ViewRays(FarBlasts.TRACES_PER_TICK, 0);
         private FarView seen;
         private FarSprites.End[] END = new FarSprites.End[ENDS];
@@ -1173,6 +1352,10 @@ public final class FarFlightView {
             FarFlightView.seen = seen;
             seen = oldseen;
             FarSprites.End[] oldEND = FarFlightView.END; FarFlightView.END = END; END = oldEND;
+            int[] oldANCHOR = FarFlightView.ANCHOR; FarFlightView.ANCHOR = ANCHOR; ANCHOR = oldANCHOR;
+            int[] oldSTART = FarFlightView.START; FarFlightView.START = START; START = oldSTART;
+            int[] oldPEND = FarFlightView.PEND; FarFlightView.PEND = PEND; PEND = oldPEND;
+            int[] oldPEND_AT = FarFlightView.PEND_AT; FarFlightView.PEND_AT = PEND_AT; PEND_AT = oldPEND_AT;
             int oldframe = FarFlightView.frame;
             FarFlightView.frame = frame;
             frame = oldframe;

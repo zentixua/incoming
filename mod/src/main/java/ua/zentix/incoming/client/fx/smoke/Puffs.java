@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.fx.smoke;
 
+import ua.zentix.incoming.client.fx.layer.RibbonNoise;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -268,10 +269,10 @@ public final class Puffs implements SmokeGrid.Source {
 
     /**
      * Each trail as strip pieces between neighbouring puffs ({@link #trail}): each node its puff's centre and section, its matter
-     * per metre of axis its mass over its share of the axis. A run of joined puffs ends in caps two σ long beyond its end nodes
-     * whose matter falls to nothing, as a blob's edge does (a straight cut across a dense strip read as a hard flat end); an end
-     * node's share is half its piece and σ of cap, a lone puff's two caps (upright). The pieces are linear between their ends, so
-     * each node holds half of each piece and cap it bounds, and the trail its puffs' mass.
+     * per metre of axis its mass over its share of the axis. A run of joined puffs ends beyond its end nodes as a tube ends, its
+     * matter falling along it as across it ({@link #cap}; a straight cut across a dense strip read as a hard flat end); an end
+     * node's share is half its piece and the matter its end holds, a lone puff's two ends (upright). The pieces are linear between
+     * their ends, so each node holds half of each piece and end it bounds, and the trail its puffs' mass.
      */
     private void strips(double now, SmokeGrid.Sink out) {
         int n = puffs.size();
@@ -302,19 +303,21 @@ public final class Puffs implements SmokeGrid.Source {
             if (joined(i, ahead[i])) behind[ahead[i]] = i;
             else ahead[i] = -1;
         }
+        keepNodes(n);
         for (int i = 0; i < n; i++) {
+            if (!keep[i]) continue;
             Puff p = puffs.get(i);
             int j = ahead[i];
             out.slot(3 * p.id());
             double sg = sigma(i);
+            double share = share(i);
             if (behind[i] < 0 && j < 0) {
-                // a lone puff: two upright caps through its centre
-                double len = 2 * sg, l = at[7 * i + 5] / len, d = at[7 * i + 6] / len;
+                // a lone puff: two upright ends through its centre
+                double l = at[7 * i + 5] / share, d = at[7 * i + 6] / share;
                 cap(out, p, i, 0, 1, 0, sg, l, d, now, true);
                 cap(out, p, i, 0, 1, 0, sg, l, d, now, false);
                 continue;
             }
-            double share = share(i);
             double soot = at[7 * i + 5] / share, dust = at[7 * i + 6] / share;
             if (behind[i] < 0) {
                 // the run's old end: a cap back along its first piece
@@ -335,20 +338,83 @@ public final class Puffs implements SmokeGrid.Source {
         }
     }
 
+    /** Nodes a run keeps ({@link #keepNodes}), and each node's run's last kept node before it. */
+    private boolean[] keep = new boolean[16];
+    private int[] kept = new int[16];
+
     /**
-     * A cap from node i two σ along the run's direction (ux, uy, uz): {@code back} — before the node (its outer end first), else
-     * after it; the node's matter per metre falls to nothing at the outer end.
+     * The nodes each run draws: its ends and every puff whose place along the trail crosses a line of a fixed grid of the trail's
+     * visible width there ({@link #PIECE_WIDTHS} σ, to the power of two below: the grid never slides, and halves its pieces only as
+     * the trail doubles). A piece shorter than its own width is a sliver across the trail, and the slivers of puffs piled metres
+     * apart (a burning piece lying still, a slow fall) fanned out from one point. A dropped puff's matter goes to the next kept node
+     * of its run, so the trail keeps all its puffs' mass; {@link #ahead} and {@link #behind} then link kept nodes.
+     */
+    private void keepNodes(int n) {
+        if (keep.length < n) {
+            keep = new boolean[ahead.length];
+            kept = new int[ahead.length];
+        }
+        for (int i = 0; i < n; i++) {
+            int b = behind[i];
+            boolean crosses = false;
+            if (b >= 0) {
+                double step = Math.scalb(1.0, Math.getExponent(Math.max(PIECE_WIDTHS * sigma(i), 1e-3)));
+                // and as far in space from the run's last kept node: stalled thermals pile up within centimetres while their place
+                // along the matter runs on (a burning piece lying still)
+                int last = keep[b] ? b : kept[b];
+                crosses = Math.floor(puffs.get(i).along() / step) != Math.floor(puffs.get(b).along() / step)
+                        && gap(last, i) >= 0.5 * PIECE_WIDTHS * sigma(i);
+            }
+            keep[i] = b < 0 || ahead[i] < 0 || crosses;
+            kept[i] = b < 0 ? i : keep[b] ? b : kept[b];
+        }
+        // matter of dropped puffs onto the next kept node; kept links backward (birth order: a run's earlier puff has the lower index)
+        for (int i = 0; i < n; i++) {
+            int b = behind[i];
+            if (b < 0 || keep[b]) continue;
+            at[7 * i + 5] += at[7 * b + 5];
+            at[7 * i + 6] += at[7 * b + 6];
+            behind[i] = behind[b];
+        }
+        for (int i = n - 1; i >= 0; i--) {
+            int a = ahead[i];
+            if (a >= 0 && !keep[a]) ahead[i] = ahead[a];
+        }
+    }
+
+    /** A drawn piece is at least about this many σ of its trail long ({@link #keepNodes}, as {@code FarFlightView.PIECE_WIDTHS}). */
+    static final double PIECE_WIDTHS = 4;
+
+    /**
+     * A run's end from node i along its direction (ux, uy, uz), as a tube's end ({@link RibbonNoise#END_PIECES}: its matter falls
+     * along it as across it, out to the strip's edge): {@code back} — before the node (outer end first), else after it.
      */
     private void cap(SmokeGrid.Sink out, Puff p, int i, double ux, double uy, double uz, double sg, double soot, double dust, double now,
                      boolean back) {
-        int o = 7 * i;
-        double s = back ? -2 * sg : 2 * sg, ex = at[o] + s * ux, ey = at[o + 1] + s * uy, ez = at[o + 2] + s * uz, age = now - p.born;
-        double outer = p.along + (back ? -2 * sg : 2 * sg);
-        if (back) out.strip(ex, ey, ez, at[o + 3], at[o + 4], 0, 0, at[o], at[o + 1], at[o + 2], at[o + 3], at[o + 4], soot, dust, dustR, dustG,
-                dustB, CloudModel.T_AIR_K, 0, outer, p.along, age, age);
-        else out.strip(at[o], at[o + 1], at[o + 2], at[o + 3], at[o + 4], soot, dust, ex, ey, ez, at[o + 3], at[o + 4], 0, 0, dustR, dustG, dustB,
-                CloudModel.T_AIR_K, 0, p.along, outer, age, age);
+        int o = 7 * i, n = RibbonNoise.END_PIECES;
+        double tau = endTau(i), age = now - p.born, sign = back ? -1 : 1;
+        for (int m = 1; m <= n; m++) {
+            int ka = back ? n - m + 1 : m - 1, kb = back ? n - m : m;
+            double xa = sign * RibbonNoise.endAt(ka, tau) * sg, xb = sign * RibbonNoise.endAt(kb, tau) * sg;
+            double fa = RibbonNoise.endShare(ka, tau), fb = RibbonNoise.endShare(kb, tau);
+            out.strip(at[o] + xa * ux, at[o + 1] + xa * uy, at[o + 2] + xa * uz, at[o + 3], at[o + 4], soot * fa, dust * fa, at[o] + xb * ux,
+                    at[o + 1] + xb * uy, at[o + 2] + xb * uz, at[o + 3], at[o + 4], soot * fb, dust * fb, dustR, dustG, dustB, CloudModel.T_AIR_K, 0,
+                    p.along + xa, p.along + xb, age, age);
+        }
     }
+
+    /**
+     * Centre depth across of a run's end node i, from its matter over the share of axis its ends would hold as the Gaussian's
+     * √(π/2)σ each: sets the length and profile of its ends ({@link #cap}), whose drawn matter {@link #share} then counts.
+     */
+    private double endTau(int i) {
+        int o = 7 * i, ends = (behind[i] < 0 ? 1 : 0) + (ahead[i] < 0 ? 1 : 0);
+        double share = Math.max(inner(i) + sigma(i) * HALF_PI_ROOT * ends, 1e-3);
+        double k = SmokeGrid.dustK(dustR, dustG, dustB);
+        return (CloudModel.SOOT_K * at[o + 5] + k * at[o + 6]) / share / Math.sqrt(2 * Math.PI * at[o + 3] * at[o + 4]);
+    }
+
+    private static final double HALF_PI_ROOT = Math.sqrt(Math.PI / 2);
 
     private double sigma(int i) {
         return Math.sqrt(at[7 * i + 3] * at[7 * i + 4]);
@@ -361,13 +427,18 @@ public final class Puffs implements SmokeGrid.Source {
     }
 
     /**
-     * Length of the trail's axis puff i stands for, m: half the distance to each joined neighbour and, at a run's end, σ of its cap
-     * (at least a millimetre).
+     * Length of the trail's axis puff i stands for, m: half the distance to each joined neighbour and, at a run's end, the matter its
+     * end holds as drawn ({@link RibbonNoise#endMatter}, about √(π/2)σ; at least a millimetre).
      */
     private double share(int i) {
+        int ends = (behind[i] < 0 ? 1 : 0) + (ahead[i] < 0 ? 1 : 0);
+        return Math.max(inner(i) + (ends > 0 ? sigma(i) * RibbonNoise.endMatter(endTau(i)) * ends : 0), 1e-3);
+    }
+
+    /** Half the distance to each joined neighbour of node i, m. */
+    private double inner(int i) {
         int b = behind[i], a = ahead[i];
-        double s = 0.5 * ((b >= 0 ? gap(b, i) : 0) + (a >= 0 ? gap(i, a) : 0)) + sigma(i) * ((b >= 0 ? 0 : 1) + (a >= 0 ? 0 : 1));
-        return Math.max(s, 1e-3);
+        return 0.5 * ((b >= 0 ? gap(b, i) : 0) + (a >= 0 ? gap(i, a) : 0));
     }
 
     private double gap(int i, int j) {

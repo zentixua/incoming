@@ -3,6 +3,7 @@ package ua.zentix.incoming.client.far;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.client.fx.layer.RibbonNoise;
 import ua.zentix.incoming.client.fx.layer.FxAtlas;
 import ua.zentix.incoming.client.fx.plume.Smoke;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
@@ -1418,6 +1419,11 @@ public final class SmokePuffs {
         return fill.holdRibbon(view, out, a, b, seed, joint);
     }
 
+    /** A tube's drawn end at s ({@link Draw#taper}) into the frame's plan, as {@link #ribbon}. */
+    static void taper(FarView view, Out out, FarSprites.End s, double ux, double uy, double uz, boolean leading, int seed, float[] joint) {
+        fill.taper(view, out, s, ux, uy, uz, leading, seed, joint);
+    }
+
     /**
      * A smoke source's strip piece (debris smoke, a spent booster, a plume with the volume off) between world cross-section centres
      * a and b, each with section σ, m, soot and dust per metre of axis, kg/m, dust albedo ω' by channel (after delta-Eddington,
@@ -1479,6 +1485,8 @@ public final class SmokePuffs {
         double tau = scaled / (Math.sqrt(2 * Math.PI) * sigma);
         float r = channel(es, ed, wr, g, tau), gr = channel(es, ed, wg, g, tau), bl = channel(es, ed, wb, g, tau);
         FarSprites.Ribbons.end(e, x, y, z, sigma, ext, r, gr, bl, smoke * view.air(d, y), OPEN_SKY, along, 20 * age, view.pixel());
+        // the mixture's albedo after delta-Eddington, its green channel (the sun's shade, FarSprites.End#albedo)
+        e.albedo = (float) (scaled > 0 ? (es * SmokeGrid.SOOT_W + ed * wg) / scaled : wg);
     }
 
     /** Screen colour per opacity of one channel of a soot and dust mixture ({@link #stripEnd}). */
@@ -2648,7 +2656,8 @@ public final class SmokePuffs {
         boolean holdRibbon(FarView view, Out out, FarSprites.End a, FarSprites.End b, int seed, float[] joint) {
             FarSprites.RibbonShape q = shape;
             org.joml.Vector3f f = view.forward();
-            boolean strip = q.set(view.far(), f.x, f.y, f.z, a, b, joint);
+            float jx = joint[0], jy = joint[1], jz = joint[2];
+            boolean strip = q.set(view.far(), f.x, f.y, f.z, a, b, joint), broke = q.broke;
             if (q.inside > 0) veilPiece(out, view, a, b, q.inside, AROUND_EYE);
             double fill = q.fill(view, strip);
             if (fill > 0) {
@@ -2669,8 +2678,68 @@ public final class SmokePuffs {
                 joint[1] = q.ny;
                 joint[2] = q.nz;
             } else if (q.cap) joint[0] = Float.NaN;
+            if (broke && !elbowing) {
+                elbowing = true;
+                elbow(view, out, a, b, seed, jx, jy, jz);
+                elbowing = false;
+            }
             return strip;
         }
+
+        /**
+         * A bend too sharp for the pieces to share their across vector at end a ({@code RibbonShape.broke}): each piece ends there
+         * as a trail's end does ({@link #taper}), the previous one on along its own direction (across the ray: the node × its
+         * across vector (px, py, pz), which is the previous piece's direction × the ray, normalised), this one back from b. Cut straight across their full widths, the two pieces met at the turn of a booster's climb as
+         * a hard-edged wedge (frames round 4, SAM 5 and 15 s, missile 3 s).
+         */
+        private void elbow(FarView view, Out out, FarSprites.End a, FarSprites.End b, int seed, float px, float py, float pz) {
+            double ex = a.y * pz - a.z * py, ey = a.z * px - a.x * pz, ez = a.x * py - a.y * px, el = Math.sqrt(ex * ex + ey * ey + ez * ez);
+            if (el > 1e-9) {
+                elbowJoint[0] = px;
+                elbowJoint[1] = py;
+                elbowJoint[2] = pz;
+                taper(view, out, a, ex / el, ey / el, ez / el, false, seed, elbowJoint);
+            }
+            double dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (d > 1e-9) taper(view, out, a, dx / d, dy / d, dz / d, true, seed, elbowJoint);
+        }
+
+        /**
+         * A tube's drawn end at end s, outward along the unit (ux, uy, uz) ({@link RibbonNoise#END_PIECES}): {@code leading} — the
+         * trail runs on from s and its end lies before it (laid outer node first; joint out — the across vector at s for the piece
+         * after it), else the trail ran into s (joint in — the across vector at s).
+         */
+        void taper(FarView view, Out out, FarSprites.End s, double ux, double uy, double uz, boolean leading, int seed, float[] joint) {
+            double tau = s.tau, sigma = s.sigma;
+            if (leading) joint[0] = Float.NaN;
+            FarSprites.End prev = leading ? endNode(taperA, s, RibbonNoise.END_PIECES, tau, sigma, ux, uy, uz, -1) : s;
+            for (int i = 1; i <= RibbonNoise.END_PIECES; i++) {
+                int k = leading ? RibbonNoise.END_PIECES - i : i;
+                FarSprites.End next = k == 0 ? s : endNode(prev == taperA ? taperB : taperA, s, k, tau, sigma, ux, uy, uz, leading ? -1 : 1);
+                holdRibbon(view, out, prev, next, seed, joint);
+                prev = next;
+            }
+        }
+
+        /** Node k of {@link #taper}'s end from s: moved k·step along u, its depth the end's share, its place along moved ({@code sign}). */
+        private static FarSprites.End endNode(FarSprites.End into, FarSprites.End s, int k, double tau, double sigma, double ux, double uy, double uz,
+                                              int sign) {
+            double x = RibbonNoise.endAt(k, tau) * sigma;
+            into.copy(s);
+            into.x += ux * x;
+            into.y += uy * x;
+            into.z += uz * x;
+            into.tau = tau * RibbonNoise.endShare(k, tau);
+            into.along += sign * x;
+            into.miterX = Float.NaN;
+            return into;
+        }
+
+        /** {@link #taper}'s nodes and {@link #elbow}'s joint (client thread, the filling Draw). */
+        private final FarSprites.End taperA = new FarSprites.End(), taperB = new FarSprites.End();
+        private final float[] elbowJoint = new float[3];
+        /** Inside {@link #elbow}: its caps share their scratch, never nest (a cap shares its piece's across vector). */
+        private boolean elbowing;
 
         /** Veil Gaussians of a ribbon piece around the eye, most ({@link #veilPiece}; {@link #VEIL_MAX} merges beyond). */
         static final int AROUND_EYE = 32;
