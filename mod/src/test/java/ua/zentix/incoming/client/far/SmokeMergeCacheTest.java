@@ -121,7 +121,6 @@ class SmokeMergeCacheTest {
         for (int frame = 0; frame < 12; frame++) {
             if (forget != null) forget.clear();
             s.clear();
-            FarFlightView.budget();
             for (SmokeGrid.Source b : raid) b.emit(now, SmokePuffs.sink(view, s, b, now));
             SmokePuffs.flush();
             reused = Math.max(reused, SmokePuffs.lastReused());

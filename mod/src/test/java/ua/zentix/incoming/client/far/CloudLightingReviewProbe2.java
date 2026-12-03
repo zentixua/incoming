@@ -33,11 +33,13 @@ class CloudLightingReviewProbe2 {
     void dustStemCannotGetTheSootGain() {
         float[] color = FarBlasts.dustColour(GroundMaterial.DIRT);
         float r = SmokeGrid.dustAlbedo(color[0]), g = SmokeGrid.dustAlbedo(color[1]), b = SmokeGrid.dustAlbedo(color[2]);
-        // Same tube inputs as a blast stem: dust mass per metre, zero soot, ordinary dirt colour.
+        // A blast stem as the game draws it (FarBlasts.StemRow): dust mass per metre, zero soot, ordinary dirt colour.
         double sigma = 2, tau = 0.05;
         double dust = tau * Math.sqrt(2 * Math.PI) * sigma / SmokeGrid.dustK(r, g, b);
         SmokeGrid.Source stem = (seconds, out) -> {
-            out.tube(0, 0, 30, sigma, sigma, 0, dust, 0, 8, 30, sigma, sigma, 0, dust, r, g, b, 300, 0, sigma);
+            FarBlasts.StemRow row = new FarBlasts.StemRow();
+            row.add(0, 0, 30, sigma, 0, dust, 0, 8, 30, sigma, 0, dust, 300, 0);
+            row.flush(out, 0, 0, 0, r, g, b);
             return true;
         };
 
@@ -105,7 +107,6 @@ class CloudLightingReviewProbe2 {
         FarView view = new FarView(Vec3.ZERO, new Vector3f(0, 0, 1), new Vector3f(1, 0, 0), new Vector3f(0, 1, 0),
                 0, 1000, 0.002, 1, 1, 1, new Vector3f(1, 1, 1), 20_000, 192, 192, 0, Sight.Air.at(0, 20_000), sun);
         Capture capture = new Capture();
-        FarFlightView.budget();
         for (SmokeGrid.Source source : sources) source.emit(1000, SmokePuffs.sink(view, capture, source, 1000));
         SmokePuffs.flush();
         return capture;
@@ -136,9 +137,7 @@ class CloudLightingReviewProbe2 {
         public void veil(SmokePuffs.Veil veil, int light) {}
 
         @Override
-        public boolean ribbon(double ax, double ay, double az, double halfA, float alphaA, int lightA, double bx,
-                              double by, double bz, double halfB, float alphaB, int lightB, float r, float g,
-                              float b, float[] joint) {
+        public boolean ribbon(FarSprites.End a, FarSprites.End b, int seed, float[] joint) {
             return true;
         }
     }

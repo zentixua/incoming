@@ -89,14 +89,6 @@ class FarSpritesTest {
     }
 
     @Test
-    void ribbonFactorMatchesMiddleRow() throws IOException {
-        // the tape takes the line v = 0,5: when smoothing, the average of the two middle lines
-        BufferedImage glow = image("textures/far/glow.png");
-        int mid = glow.getHeight() / 2;
-        assertEquals(FarSprites.RIBBON, 1 / coverage(glow, mid - 1, mid), 0.03);
-    }
-
-    @Test
     void ballSeenFromAboveStaysOutOfTheGround() {
         // rocket ground ball (radius 11, middle at radius 0,45 above ground) in 85 blocks, looking down at 54°; soft
         // edge - FxQuads.SOFT half frame size. The frame point on 0,6 with a radius below the middle is the part of the dome closest to the eye

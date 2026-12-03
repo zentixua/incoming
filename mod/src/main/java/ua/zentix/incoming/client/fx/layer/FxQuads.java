@@ -113,6 +113,7 @@ public final class FxQuads {
         this.up = up;
         n = 0;
         nearest = opacity = emit = sixSun = sixBlur = 0;
+        ribbonLook = ribbonTau = 0;
         veiling = false;
         probe = 0;
         part = Part.OTHER;
@@ -259,7 +260,32 @@ public final class FxQuads {
     public void glowShape(boolean on) {
         nearest = (byte) (on ? 64 : 0);
         opacity = 0;
+        ribbonLook = ribbonTau = 0;
     }
+
+    /** Texture mode byte of a smoke ribbon ({@link #ribbon}; {@code fx.fsh} {@code RIBBON_MODE}). */
+    public static final byte RIBBON = 40;
+
+    /**
+     * The next vertices are a smoke ribbon ({@link RibbonNoise}): atlas u is the place across the strip, −1…1 over its whole
+     * half-width ({@link RibbonNoise#edge} σ), v the place along the trail's matter, m; {@code tau} the tube's centre optical depth
+     * across ({@link RibbonNoise#code}, in the {@code Emit} byte: ribbons never glow), {@code coarse} the coarse noise scale's share
+     * ({@link RibbonNoise#scale}), {@code sparse} how far the trail is torn, 0…1, {@code ticks} the matter's age (the noise evolves
+     * on it; up to 65535), {@code seed} the trail's own noise offset, 0…255. Vertex colour is the matter's colour times the share of
+     * the strip that reaches the eye (haze, end-on), alpha that share. Per vertex: an end's values; {@link #glowShape}{@code (false)}
+     * ends it.
+     */
+    public void ribbon(double tau, float coarse, float sparse, double ticks, int seed) {
+        nearest = RIBBON;
+        opacity = (byte) Math.round(Mth.clamp(coarse, 0, 1) * 127);
+        ribbonTau = (byte) RibbonNoise.code(tau);
+        int t = (int) Math.round(Mth.clamp(ticks, 0, 65535));
+        ribbonLook = Math.round(Mth.clamp(sparse, 0, 1) * 255) | (t & 0xFFFF) << 8 | (seed & 255) << 24;
+    }
+
+    /** Look bytes of a ribbon's next vertices ({@link #ribbon}): x break-up, y–z age ticks, w seed; its centre depth code. */
+    private int ribbonLook;
+    private byte ribbonTau;
 
     /**
      * Opacity of the next vertices of a particle without a texture (sparks and flashes too, although they only glow):
@@ -356,9 +382,10 @@ public final class FxQuads {
         MemoryUtil.memPutByte(p + 32, (byte) Math.round(Mth.clamp(fog, 0, 1) * 127));
         MemoryUtil.memPutByte(p + 33, nearest);
         MemoryUtil.memPutByte(p + 34, opacity);
-        MemoryUtil.memPutByte(p + 35, emit != 0 ? emit : sixSun);
-        MemoryUtil.memPutInt(p + 36, sixBlur & 255);
-        if (emit != 0) {
+        boolean ribbon = nearest == RIBBON;
+        MemoryUtil.memPutByte(p + 35, ribbon ? ribbonTau : emit != 0 ? emit : sixSun);
+        MemoryUtil.memPutInt(p + 36, ribbon ? ribbonLook : sixBlur & 255);
+        if (emit != 0 && !ribbon) {
             glows = true;
             emits[n - 1] = true;
             glowBox[0] = Math.min(glowBox[0], x);
@@ -734,14 +761,25 @@ public final class FxQuads {
             // clubs, the eye veil and glare in the eye (pure light with alpha 0, a smooth halo by formula; sorted by
             // its source's distance, it would otherwise cut every tile it covers — night glare covers most of the
             // frame)
-            boolean soft = part == Part.CLUBS.ordinal() || part == Part.VEIL.ordinal() || part == Part.GLARE.ordinal();
-            if (soft && !behind) {
-                // both quad edges wide enough on screen: a lying club seen edge-on is a few pixels thin and would break
-                // into half-resolution steps
-                soft = Math.min(Math.hypot(px[1] - px[0], py[1] - py[0]), Math.hypot(px[2] - px[1], py[2] - py[1])) >= wide;
-            }
+            // and ribbons (smoke strips, their end discs and veils): a wide strip runs its noise on four times the fragments at full
+            // resolution
+            boolean soft = part == Part.CLUBS.ordinal() || part == Part.VEIL.ordinal() || part == Part.GLARE.ordinal() || part == Part.RIBBONS.ordinal();
+            if (soft && !behind) soft = wideOnScreen(part == Part.RIBBONS.ordinal(), px, py, wide);
             half[k] = soft;
         }
+    }
+
+    /**
+     * A soft quad with screen corners (px, py) wide enough for the half-resolution target: both its edges (a lying club seen
+     * edge-on is a few pixels thin and would break into half-resolution steps); a ribbon piece ({@code ribbon}, corners a −, a +,
+     * b +, b −) by its width alone, its across edges at both ends: its length runs on in the next piece, and a short piece (a
+     * tube's end) left at full resolution beside half-resolution neighbours drew a dotted seam between them (frames round 8,
+     * Shahed-136 6 s).
+     */
+    static boolean wideOnScreen(boolean ribbon, float[] px, float[] py, double wide) {
+        double first = Math.hypot(px[1] - px[0], py[1] - py[0]);
+        double second = ribbon ? Math.hypot(px[3] - px[2], py[3] - py[2]) : Math.hypot(px[2] - px[1], py[2] - py[1]);
+        return Math.min(first, second) >= wide;
     }
 
     private static final org.joml.Vector4f SCREEN = new org.joml.Vector4f();

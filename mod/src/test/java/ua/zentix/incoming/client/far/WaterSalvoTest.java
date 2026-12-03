@@ -147,8 +147,7 @@ class WaterSalvoTest {
         }
 
         @Override
-        public boolean ribbon(double ax, double ay, double az, double halfA, float alphaA, int lightA, double bx, double by, double bz, double halfB,
-                              float alphaB, int lightB, float r, float g, float b, float[] joint) {
+        public boolean ribbon(FarSprites.End a, FarSprites.End b, int seed, float[] joint) {
             return false;
         }
 
@@ -206,7 +205,7 @@ class WaterSalvoTest {
     static Screen frame(List<Spray> salvo, double now) {
         FarView v = SmokeFillTest.view(new Vec3(0, 14, 30), new Vector3f(0, -8, -30));
         Screen s = new Screen(v);
-        // two frames: tube cluster share from previous frame
+        // two frames: cluster share from previous frame
         SmokePuffs.resetBudget();
         for (int k = 0; k < 2; k++) {
             s.quads.clear();

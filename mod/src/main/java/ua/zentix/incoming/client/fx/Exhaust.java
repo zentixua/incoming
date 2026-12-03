@@ -18,7 +18,6 @@ import ua.zentix.incoming.client.fx.plume.NozzleGlow;
 import ua.zentix.incoming.client.fx.plume.TrailModel;
 import ua.zentix.incoming.client.fx.plume.TrailModel.Trail;
 import ua.zentix.incoming.client.fx.particle.Fx;
-import ua.zentix.incoming.client.fx.particle.FxBudget;
 import ua.zentix.incoming.client.fx.layer.FxAtlas;
 import ua.zentix.incoming.client.fx.layer.FxLights;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
@@ -342,9 +341,10 @@ public final class Exhaust {
 
     // ---------------------------------------------------------------- debris
 
-    private static final Map<DebrisEntity, Vec3> DEBRIS = new WeakHashMap<>();
-    /** Burning debris smoke as cloud model emissions ({@link Puffs}), per fragment. */
+    /** Burning debris smoke, a trail of its puffs per fragment ({@link Puffs#trail}). */
     private static final Map<DebrisEntity, Burning> BURNING = new WeakHashMap<>();
+    /** A flying loose clod's dust, a trail per clod. */
+    private static final Map<DebrisEntity, Shed> DUSTING = new WeakHashMap<>();
 
     /**
      * Burning fragment: wood burns with a face of ~1 m² ({@link FirePlume#BLOCK_WATTS}, like a fire block for fire smoke); every
@@ -401,17 +401,39 @@ public final class Exhaust {
     static final FirePlume DEBRIS_FLAME = new FirePlume(1, FirePlume.CALM, 3);
 
     /**
-     * Burning fragment: flame tongues as particles (luminous body) and smoke as cloud model emissions ({@link Burning}), flame light —
+     * A trail of smoke or dust some moving thing sheds at a steady rate per metre of its path or per second ({@link Puffs#trail}):
+     * a puff every {@link #PUFF_S} s at its place, holding what it shed since the last one.
+     */
+    private static final class Shed {
+        final Puffs smoke;
+        double fed;
+        Vec3 at;
+
+        Shed(Puffs smoke, double seconds, Vec3 at) {
+            this.smoke = smoke;
+            this.fed = seconds;
+            this.at = at;
+        }
+    }
+
+    /**
+     * A flying clod's dust: extinction shed per metre of its flight, m² (est.: the fines a loose clod sheds into the oncoming
+     * flow; a thin tan line behind it, centre opacity ~0.3 at a metre wide).
+     */
+    static final double CLOD_DUST_PER_M = 0.35;
+    /** Its colour on screen: dry loose soil (est.). */
+    static final float[] CLOD_DUST = {0.54f, 0.51f, 0.47f};
+
+    /**
+     * Burning fragment: flame tongues as particles (luminous body) and smoke as a trail of its puffs ({@link Burning}), flame light —
      * on surrounding smoke and particles ({@link #lights}); cold clod of loose soil (shovel-diggable: dirt, sand, gravel) —
-     * dusty trail while flying, shed by the oncoming flow. A cold casing, concrete or stone fragment leaves no trail:
-     * no detachable dust, and smoke comes only from combustion (BLASTSEQ D12).
+     * a dust trail while flying, shed by the oncoming flow ({@link #CLOD_DUST_PER_M}). A cold casing, concrete or stone fragment
+     * leaves no trail: no detachable dust, and smoke comes only from combustion (BLASTSEQ D12).
      */
     public static void debris(DebrisEntity e) {
         if (!(e.level() instanceof ClientLevel level)) return;
         Vec3 p = e.position().add(0, 0.5, 0);
-        Vec3 from = DEBRIS.put(e, p);
         boolean moving = e.getDeltaMovement().lengthSqr() > 0.01;
-        RandomSource r = level.random;
         if (e.isHot()) {
             // the flame of fuel burning on the piece: Heskestad height L ∝ Q^0.4 of its burning face, the part's face half² m² against the
             // 1 m² of DEBRIS_FLAME (a block piece: 1 m²); one flame at a time, the next born as the last fades (est.)
@@ -423,7 +445,7 @@ public final class Exhaust {
             double now = SmokeGrid.seconds(0);
             Burning b = BURNING.get(e);
             if (b == null) {
-                b = new Burning(new Puffs(FarBlasts.air(level, p), 0.2f, 0.19f, 0.18f, e.getUUID().getLeastSignificantBits()), now);
+                b = new Burning(new Puffs(FarBlasts.air(level, p), 0.2f, 0.19f, 0.18f, e.getUUID().getLeastSignificantBits()).trail(), now);
                 BURNING.put(e, b);
                 SmokeGrid.add(b.smoke);
             }
@@ -437,41 +459,60 @@ public final class Exhaust {
                 b.fed = now;
             }
         } else if (moving && e.blockState().is(BlockTags.MINEABLE_WITH_SHOVEL)) {
-            segment(level, from, p, Fx.smoke().size(0.2f, 0.8f).life(40).color(0x8A8278, 0xA8A098).alpha(0.35f).fadeFrom(0.3f).budget(FxBudget.DEBRIS), 1.2, r);
+            Shed s = shed(DUSTING, e, level, p, CLOD_DUST, e.getUUID().getLeastSignificantBits());
+            double dt = SmokeGrid.seconds(0) - s.fed;
+            if (dt >= PUFF_S) {
+                double metres = Math.min(p.distanceTo(s.at), 2 * PUFF_S * 60);
+                feed(s, p, CLOD_DUST_PER_M * metres, 0.2);
+            }
         }
     }
 
-    /** Previous position of a spent booster: smoke along the path segment. */
-    private static final Map<SpentBoosterEntity, Vec3> SPENT = new WeakHashMap<>();
-    /** Booster smokes for this many falling ticks (as before). */
+    /** A spent booster's smoke trail. */
+    private static final Map<SpentBoosterEntity, Shed> SPENT = new WeakHashMap<>();
+    /** Booster smokes for this many falling ticks (est.: the insulation's char glows out within seconds of separation). */
     static final int SPENT_SMOKE_TICKS = 70;
+    /**
+     * Smoke of the hot nozzle insulation smouldering on a falling spent booster, extinction per second, m²/s (est.: a light grey
+     * line about a metre wide behind a ~20 m/s fall, centre opacity ~0.5), and its colour on screen. No fire: thrust decayed to
+     * zero before separation ({@code ThrustCurve}).
+     */
+    static final double SPENT_SMOKE_PER_S = 25;
+    static final float[] SPENT_SMOKE = {0.60f, 0.58f, 0.55f};
 
     /**
-     * Falling spent booster: thin smoke from hot nozzle insulation smouldering (est.) (quantity is not computed: previous
-     * appearance, first 3.5 s of falling), via the effects layer rather than vanilla particles: vanilla writes depth, so the hot nozzle
-     * ({@code NozzleGlow}) behind the smoke vanished completely. No fire: thrust decayed to zero before separation ({@code ThrustCurve}).
+     * Falling spent booster: the smouldering nozzle's smoke as a trail ({@link #SPENT_SMOKE_PER_S}) for its first
+     * {@link #SPENT_SMOKE_TICKS} falling ticks, in the effects layer: vanilla particles write depth, so the hot nozzle
+     * ({@code NozzleGlow}) behind the smoke would vanish completely.
      */
     public static void spent(SpentBoosterEntity e) {
         if (!(e.level() instanceof ClientLevel level)) return;
-        Vec3 p = e.position();
-        Vec3 from = SPENT.put(e, p);
         if (e.age() >= SPENT_SMOKE_TICKS || e.landed()) return;
-        segment(level, from, p, Fx.smoke().size(0.3f, 1.2f).life(50).color(0x9A948C, 0xB4AEA6).alpha(0.55f).fadeFrom(0.3f).budget(FxBudget.DEBRIS), 1.0,
-                level.random);
+        Vec3 p = e.position();
+        Shed s = shed(SPENT, e, level, p, SPENT_SMOKE, e.getUUID().getLeastSignificantBits());
+        double dt = SmokeGrid.seconds(0) - s.fed;
+        if (dt >= PUFF_S) feed(s, p, SPENT_SMOKE_PER_S * Math.min(dt, 2 * PUFF_S), 0.3);
     }
 
     // ---------------------------------------------------------------- shared
 
-    /** Billows along the segment from the previous nozzle position to the current one every {@code step} blocks (with random offset). */
-    private static Vec3 segment(ClientLevel level, @Nullable Vec3 from, Vec3 to, Fx.Spec puff, double step, RandomSource r) {
-        if (from == null || from.distanceToSqr(to) > 80 * 80) from = to;
-        double len = from.distanceTo(to);
-        // do not thin the trail even at distance: gaps are more noticeable than extra billows
-        int n = Math.max(1, (int) Math.round(len / step));
-        for (int i = 0; i < n; i++) {
-            double k = (i + r.nextDouble()) / n;
-            puff.spawn(level, Mth.lerp(k, from.x, to.x), Mth.lerp(k, from.y, to.y), Mth.lerp(k, from.z, to.z));
+    /** The trail of {@code key} (made at its first call, at p, in colour {@code rgb}). */
+    private static <K> Shed shed(Map<K, Shed> trails, K key, ClientLevel level, Vec3 p, float[] rgb, long seed) {
+        Shed s = trails.get(key);
+        if (s == null) {
+            double now = SmokeGrid.seconds(0);
+            s = new Shed(new Puffs(FarBlasts.air(level, p), rgb[0], rgb[1], rgb[2], seed).trail(), now, p);
+            trails.put(key, s);
+            SmokeGrid.add(s.smoke);
         }
-        return to;
+        return s;
+    }
+
+    /** A puff of cold smoke or dust at p holding {@code extinction} m² ({@link Puffs#add}: aerosol at unit extinction), starting r0 m wide. */
+    private static void feed(Shed s, Vec3 p, double extinction, double r0) {
+        double now = SmokeGrid.seconds(0);
+        if (extinction > 0) s.smoke.add(p.x, p.y, p.z, now, 0, CloudModel.T_AIR_K, r0, 0, extinction, 1, Double.NaN);
+        s.fed = now;
+        s.at = p;
     }
 }

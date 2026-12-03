@@ -182,7 +182,6 @@ class SmokeSteadinessProbe {
 
     static void draw(List<SmokeGrid.Source> raid, double now, FarView view, SmokeFillTest.Screen screen) {
         screen.clear();
-        FarFlightView.budget();
         for (SmokeGrid.Source source : raid) source.emit(now, SmokePuffs.sink(view, screen, source, now));
         SmokePuffs.flush();
     }

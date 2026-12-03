@@ -5,7 +5,9 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.client.fx.particle.Fx;
-import ua.zentix.incoming.client.fx.particle.FxBudget;
+import ua.zentix.incoming.client.fx.smoke.FirePlume;
+import ua.zentix.incoming.client.fx.smoke.Puffs;
+import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
 import ua.zentix.incoming.warhead.GroundMaterial;
 
 /**
@@ -28,13 +30,16 @@ final class Explosions {
         float k = Fx.density(c);
         int n;
         if (fuel) {
-            Fx.Spec tail = Fx.smoke().size(r * 0.12f, r * 0.55f).life(140).color(0x3A3430, 0x8A8279).alpha(0.55f).glow(0.6f, 5).drag(0.93f)
-                    .rise(0.003f).fadeIn(1).fadeFrom(0.35f).budget(FxBudget.DEBRIS);
             n = Math.round(9 * r / 4 * k) + 3;
+            // one smoke source for the strike's drops, a trail each (a source per drop was a source per smoke trail, ~2000 in a
+            // 100-strike raid)
+            Puffs drops = new Puffs(ua.zentix.incoming.client.far.FarBlasts.air(level, c), 0.23f, 0.2f, 0.19f, rnd.nextLong()).trail();
+            SmokeGrid.add(drops);
             for (int i = 0; i < n; i++) {
                 Vec3 d = dir(rnd, 0.35);
                 Fx.spark().vel(d.scale(0.9 + rnd.nextDouble() * 1.1)).size(0.16f, 0.08f).life(28 + rnd.nextInt(24)).gravity(0.045f).drag(0.985f)
-                        .streak(1.5f).trail(tail, 0.45f, 0.85f).spawn(level, c.add(0, r * 0.3, 0));
+                        .streak(1.5f).smoke(drops, FUEL_DROP_BURN * FUEL_SOOT, FUEL_DROP_BURN * FUEL_HEAT * FirePlume.CONVECTIVE, 0.85f)
+                        .spawn(level, c.add(0, r * 0.3, 0));
             }
         }
         n = Math.round(sparks(chargeKg) * k);
@@ -45,6 +50,13 @@ final class Explosions {
         }
     }
 
+
+    /**
+     * A burning drop of the tank's fuel thrown by the blast: fuel burnt per second, kg/s (est.: a fist-sized blob of kerosene
+     * burning out over its few seconds of flight), its soot yield (est.: kerosene-type pool fires 0.04, Tewarson, SFPE Handbook)
+     * and heat of combustion, J/kg: its smoke trail ({@link Fx.Spec#smoke}).
+     */
+    static final double FUEL_DROP_BURN = 0.02, FUEL_SOOT = 0.04, FUEL_HEAT = 43e6;
 
     /** Product sparks of a 50 kg TNT charge (Shahed-136), the count {@link #sparks} scales from (est.). */
     static final double SPARKS_50KG = 70;

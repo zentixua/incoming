@@ -27,17 +27,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Price of smoke raid from 100 impacts (scene bench 25.10, scene “100”: filling 41/104/175 screens outside/from the edge/inside with
  *  budget 4, GPU 13,5/39,4/55,5 ms vs 2,9/5,8/6,4 for 3.4.1): 100 Shahed by Vogel's sunflower in the circle 120 m,
  *  through 1,5 s, windows - through 35 s after the last one; fuel in the crater burns 150 s - 70 trail fires; wind 4 m/s,
- * class D. Clouds - model ({@link CloudModel}: cap, stem tube, dust near the ground), fire plume - tube pieces ({@link #lay}); frame
- *  lays out the same layer receiver as in the game ({@link SmokePuffs}), three cameras of the stand. Half of the frame (one billows per
- *  gauss and tube place) - 18/70/153 screen, up to 10 times higher than the budget (before the budget did not apply here at all).
+ * class D. Clouds - model ({@link CloudModel}: cap, stem tube, dust near the ground), fire plume - strip pieces ({@link #lay}); frame
+ *  lays out the same layer receiver as in the game ({@link SmokePuffs}), three cameras of the stand. Half of the frame (one billow per
+ *  gauss and ribbon piece) is up to 10 times higher than the budget.
  */
 class SmokeRaidTest {
     /**
-     * A fire plume as the puffs' tube pieces (fixture of the puff budget tests only: fire plumes draw as plume rows,
+     * A fire plume as strip pieces (fixture of the puff budget tests only: fire plumes draw as plume rows,
      * {@code FirePlumeRowTest}): ten pieces between axis positions at path far·(k/10)², soot per metre of axis, the smoke's edge
-     * from the source history inside a piece.
+     * from the source history inside a piece; the source burning for {@code burning} s places the matter along the strip as
+     * {@code FireSmoke.tubes} does.
      */
-    static void lay(FireSmoke.Fuel fuel, double x, double y, double z, double wx, double wz, double u, double stability, double far, double sigma0,
+    static void lay(FireSmoke.Fuel fuel, double x, double y, double z, double wx, double wz, double u, double stability, double far, double burning,
                     java.util.function.DoubleUnaryOperator blocks, java.util.function.DoubleUnaryOperator fire, SmokeGrid.Sink out) {
         int n = 10 + 1;
         double[] path = new double[n], b = new double[n];
@@ -57,13 +58,12 @@ class SmokeRaidTest {
             }
             if (plume[k] == null) return;
         }
-        sigma0 = Math.max(sigma0, 0.25);
         for (int k = 1; k < n; k++) {
             boolean burnA = b[k - 1] > 0, burnB = b[k] > 0;
             // always submit the segment (empty means no soot): segment index seeds its billows at the sink; dropping a segment must not
             // shift billows throughout the plume farther downwind
             if (!burnA && !burnB) {
-                empty(out, x, y, z, wx, wz, path[k - 1], path[k], plume[k - 1], plume[k], sigma0);
+                empty(out, x, y, z, wx, wz, path[k - 1], path[k], plume[k - 1], plume[k], u, burning);
                 continue;
             }
             double xa = path[k - 1], xb = path[k];
@@ -87,24 +87,26 @@ class SmokeRaidTest {
             }
             // center optical depth at both ends below visibility threshold: segment invisible
             if (Math.max(pa.tau(xa), pb.tau(xb)) < CloudModel.SEEN) {
-                empty(out, x, y, z, wx, wz, xa, xb, pa, pb, sigma0);
+                empty(out, x, y, z, wx, wz, xa, xb, pa, pb, u, burning);
                 continue;
             }
             double ha = pa.rise(xa), hb = pb.rise(xb), mid = 0.5 * (xa + xb);
             // plume soot is ṁ/u per downwind path meter; per segment-axis meter, reduced by axis/path length ratio
             // (near source where plume rises steeply)
             double dx = xb - xa, len = Math.sqrt(dx * dx + (hb - ha) * (hb - ha)), along = len > 0 ? dx / len : 1;
-            double kelvin = CloudModel.T_AIR_K + pb.excess(0.5 * (ha + hb));
-            out.tube(x + wx * xa, y + ha, z + wz * xa, pa.sigmaY(xa), pa.sigmaZ(xa), pa.sootPerMetre() * along, 0, x + wx * xb, y + hb,
-                    z + wz * xb, pb.sigmaY(xb), pb.sigmaZ(xb), pb.sootPerMetre() * along, 0, 1, 1, 1, kelvin, pb.riseSpeed(mid), sigma0);
+            double kelvin = CloudModel.T_AIR_K + pb.excess(0.5 * (ha + hb)), wind = Math.max(u, 1e-3), ride = wind * burning;
+            out.strip(x + wx * xa, y + ha, z + wz * xa, pa.sigmaY(xa), pa.sigmaZ(xa), pa.sootPerMetre() * along, 0, x + wx * xb, y + hb,
+                    z + wz * xb, pb.sigmaY(xb), pb.sigmaZ(xb), pb.sootPerMetre() * along, 0, 1, 1, 1, kelvin, pb.riseSpeed(mid), ride - xa, ride - xb,
+                    xa / wind, xb / wind);
         }
     }
 
     /** Soot-free plume segment (nothing burned or invisible): only segment index at the sink. */
     static void empty(SmokeGrid.Sink out, double x, double y, double z, double wx, double wz, double xa, double xb, FirePlume pa,
-                              FirePlume pb, double sigma0) {
-        out.tube(x + wx * xa, y + pa.rise(xa), z + wz * xa, pa.sigmaY(xa), pa.sigmaZ(xa), 0, 0, x + wx * xb, y + pb.rise(xb), z + wz * xb,
-                pb.sigmaY(xb), pb.sigmaZ(xb), 0, 0, 1, 1, 1, CloudModel.T_AIR_K, 0, sigma0);
+                              FirePlume pb, double u, double burning) {
+        double wind = Math.max(u, 1e-3), ride = wind * burning;
+        out.strip(x + wx * xa, y + pa.rise(xa), z + wz * xa, pa.sigmaY(xa), pa.sigmaZ(xa), 0, 0, x + wx * xb, y + pb.rise(xb), z + wz * xb,
+                pb.sigmaY(xb), pb.sigmaZ(xb), 0, 0, 1, 1, 1, CloudModel.T_AIR_K, 0, ride - xa, ride - xb, xa / wind, xb / wind);
     }
 
     /**
@@ -118,7 +120,7 @@ class SmokeRaidTest {
         public boolean emit(double seconds, SmokeGrid.Sink out) {
             double age = seconds - born;
             FirePlume plume = new FirePlume(POOL.watts(), Math.sqrt(POOL.area() / Math.PI), POOL.sootPerJoule(), WIND, Stability.D);
-            lay(POOL, x, 0, z, 1, 0, WIND, Stability.D, plume.visible(FireSmoke.REACH), plume.size,
+            lay(POOL, x, 0, z, 1, 0, WIND, Stability.D, plume.visible(FireSmoke.REACH), Math.max(age, 0),
                     p -> age - p / WIND > 0 && age - p / WIND < BURNS ? 1 : 0, p -> 1, out);
             return true;
         }
@@ -263,11 +265,11 @@ class SmokeRaidTest {
         return SmokeFillTest.view(e, new Vector3f((float) (a.x - e.x), (float) (a.y - e.y), (float) (a.z - e.z)));
     }
 
-    /** For frames {@link #frame} the greatest number of places of tubes and billows of clouds in the plan and filling above the plan (from the first frame). */
-    static int maxPlaces, maxBlobs;
+    /** For frames {@link #frame} the greatest number of ribbon pieces and billows of clouds in the plan and filling above the plan (from the first frame). */
+    static int maxRibbons, maxBlobs;
     static double worstOverPlan;
 
-    /** Raid frame with budget budget: several frames in a row (budget billows tubes and fusion level - according to the past). */
+    /** Raid frame with budget budget: several frames in a row (merge level and cluster share follow the frames before). */
     static SmokeFillTest.Screen frame(List<SmokeGrid.Source> raid, double now, FarView view, double budget) {
         SmokeFillTest.Screen s = new SmokeFillTest.Screen(view);
         double was = SmokePuffs.budget;
@@ -275,14 +277,13 @@ class SmokeRaidTest {
         try {
             SmokePuffs.resetBudget();
             FarFlightView.reset();
-            maxPlaces = maxBlobs = 0;
+            maxRibbons = maxBlobs = 0;
             worstOverPlan = Double.NEGATIVE_INFINITY;
             for (int frame = 0; frame < 40; frame++) {
                 s.clear();
-                FarFlightView.budget();
                 for (SmokeGrid.Source b : raid) b.emit(now, SmokePuffs.sink(view, s, b, now));
                 SmokePuffs.flush();
-                maxPlaces = Math.max(maxPlaces, SmokePuffs.lastPlaces());
+                maxRibbons = Math.max(maxRibbons, SmokePuffs.lastRibbons());
                 maxBlobs = Math.max(maxBlobs, SmokePuffs.lastBlobs());
                 worstOverPlan = Math.max(worstOverPlan, s.fill() - SmokePuffs.lastFill());
             }
@@ -294,7 +295,7 @@ class SmokeRaidTest {
 
     /**
      * Passing the plaque substance itself along the beam (u, v) of the screen: e^(−Στ) through each gauss of clouds ({@link SmokePuffs#sightDepth})
-     *  and through the tubes of legs and trail - by gauss through σ/2 along the axis (their sum - the same tube); the fire body has a share of smoke, like
+     *  and through the tubes of legs and strips - by gauss through σ/2 along the axis (their sum - the same tube); the fire body has a share of smoke, like
      *  for the layer receiver. Without squares: both frames are checked against it - full and in budget.
      */
     static double[] truth(List<SmokeGrid.Source> raid, double now, FarView view) {
@@ -346,11 +347,11 @@ class SmokeRaidTest {
             }
         }
 
-        /** Tube - Gaussians through σ/2 along the axis: their sum is the same tube (section √(σh·σv), like that of the layer receiver). */
+        /** Strip - Gaussians through σ/2 along the axis: their sum is the same tube (section √(σh·σv), like that of the layer receiver). */
         @Override
-        public void tube(double ax, double ay, double az, double sha, double sva, double sootA, double dustA, double bx, double by, double bz,
-                         double shb, double svb, double sootB, double dustB, float albedoR, float albedoG, float albedoB, double kelvin, double rise,
-                         double sigma0) {
+        public void strip(double ax, double ay, double az, double sha, double sva, double sootA, double dustA, double bx, double by, double bz,
+                          double shb, double svb, double sootB, double dustB, float albedoR, float albedoG, float albedoB, double kelvin, double rise,
+                          double alongA, double alongB, double ageA, double ageB) {
             Vec3 eye = view.camera();
             double share = SmokePuffs.smokeShare(glow, kelvin, view.skyLuminance());
             double k = SmokeGrid.dustK(albedoR, albedoG, albedoB), len = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay) + (bz - az) * (bz - az));
@@ -366,9 +367,9 @@ class SmokeRaidTest {
 
     /**
      * A raid of 100 impacts on the ground (with a curtain of ejection and crushed stone dust) from three cameras of the stand. Without a budget, half the frame
-     *  from the edge and from the inside above the budget (from the outside with a step of places according to the budget - 14,9 screen: it fits like that); with a budget, the squares fill no more than the plan, the plan - no more than the budget (in each frame from the first), the floor -
-     * , no more than the budget, the Gaussian veil - no more than {@link SmokePuffs#VEIL_MAX}, the places of tubes and billows of clouds in the plan - no
-     *  more than {@link SmokePuffs#PLACES} and {@link SmokePuffs#BLOBS} in each frame from the first. Passing through the 18 parts of the frame against the very substance of the model ({@link #truth}) is no further than that of the
+     *  from the edge and from the inside above the budget; with a budget, the squares fill no more than the plan, the plan - no more than the budget (in each frame from the first), the floor -
+     * , no more than the budget, the Gaussian veil - no more than {@link SmokePuffs#VEIL_MAX}, the billows of clouds in the plan - no
+     *  more than {@link SmokePuffs#BLOBS} in each frame from the first. Passing through the 18 parts of the frame against the very substance of the model ({@link #truth}) is no further than that of the
      *  full frame, more than the noise details of the billows (0,08, {@code SmokeFillTest.clusterDetailNoise}).
      */
     @Test
@@ -386,7 +387,7 @@ class SmokeRaidTest {
             double raw = SmokePuffs.lastRaw(), floor = SmokePuffs.lastFloor();
             int level = SmokePuffs.lastLevel(), veils = SmokePuffs.lastVeils(), clusters = SmokePuffs.lastItems();
             double over = worstOverPlan;
-            int places = maxPlaces, blobs = maxBlobs;
+            int ribbons = maxRibbons, blobs = maxBlobs;
             double[] real = truth(raid, now, v);
             double worstFree = SmokeFillTest.worstBlock(free, real, prof), worst = SmokeFillTest.worstBlock(budget, real, prof);
             String got = String.format(Locale.ROOT,
@@ -395,13 +396,13 @@ class SmokeRaidTest {
                     worst, row(real), row(SmokeFillTest.blocks(free, prof)), row(SmokeFillTest.blocks(budget, prof)));
             System.out.println("RAID " + got);
             all.append(got).append('\n');
-            String bounds = String.format(Locale.ROOT, "  filling in excess of plan %.4f, plan %.2f; tube places up to %d, billows clouds up to %d", over,
-                    SmokePuffs.lastFill(), places, blobs);
+            String bounds = String.format(Locale.ROOT, "  filling in excess of plan %.4f, plan %.2f; ribbon pieces up to %d, billows clouds up to %d", over,
+                    SmokePuffs.lastFill(), ribbons, blobs);
             System.out.println("RAID " + bounds);
             all.append(bounds).append('\n');
             ok &= c == 0 || raw > SmokePuffs.FILL_BUDGET;
             ok &= over <= 1e-9 && SmokePuffs.lastFill() <= SmokePuffs.FILL_BUDGET + 1e-9 && floor <= SmokePuffs.FILL_BUDGET + 1e-9;
-            ok &= veils <= SmokePuffs.VEIL_MAX && places <= SmokePuffs.PLACES && blobs <= SmokePuffs.BLOBS;
+            ok &= veils <= SmokePuffs.VEIL_MAX && blobs <= SmokePuffs.BLOBS;
             ok &= worst <= worstFree + 0.08;
         }
         SmokePuffs.resetBudget();
@@ -429,8 +430,8 @@ class SmokeRaidTest {
                 SmokePuffs.lastItems(), s.fill(), SmokePuffs.lastFloor(), SmokePuffs.lastRaw());
         System.out.println("RAID 400: " + got);
         SmokePuffs.resetBudget();
-        assertTrue(maxBlobs <= SmokePuffs.BLOBS && maxPlaces <= SmokePuffs.PLACES && worstOverPlan <= 1e-9 && s.fill() <= SmokePuffs.FILL_BUDGET + 1e-9,
-                got + ", billows of clouds in terms of up " + maxBlobs + ", places to " + maxPlaces);
+        assertTrue(maxBlobs <= SmokePuffs.BLOBS && worstOverPlan <= 1e-9 && s.fill() <= SmokePuffs.FILL_BUDGET + 1e-9,
+                got + ", billows of clouds in terms of up " + maxBlobs);
     }
 
     /** Single gauss source (σh, σv) with attenuation ext in (x, y, z), soot. */
@@ -547,9 +548,9 @@ class SmokeRaidTest {
     }
 
     /**
-     * Review #460, circle 2: sections in excess of the frame locations were tape past the budget - 300 standing tubes (100 m, σ 1 m) in 30 m
-     *  were poured 29,5 screen for the budget 16, 1000 - 75. The tape is also a fill: in the plan and budget, if it doesn’t fit, it’s not drawn.
-     *  In each frame from the first, the squares and tapes are filled in no more than the plan, the plan - no more than the budget.
+     * Review #460, circle 2: ribbons past the budget - 300 standing tubes (100 m, σ 1 m) in 30 m would pour 29,5 screens for the budget 16,
+     *  1000 - 75. The ribbon is also a fill: in the plan and budget, if it doesn’t fit, it’s not drawn.
+     *  In each frame from the first, the squares and ribbons are filled in no more than the plan, the plan - no more than the budget.
      */
     @Test
     void ribbonsStayInTheBudget() {
@@ -562,8 +563,8 @@ class SmokeRaidTest {
                 tubes.add(new SmokeGrid.Source() {
                     @Override
                     public boolean emit(double seconds, SmokeGrid.Sink out) {
-                        for (int k = 0; k < 10; k++) out.tube(x, 10 * k, z, sigma, sigma, soot, 0, x, 10 * (k + 1), z, sigma, sigma, soot, 0, 0.6f, 0.55f,
-                                0.45f, 300, 0, sigma);
+                        for (int k = 0; k < 10; k++) out.strip(x, 10 * k, z, sigma, sigma, soot, 0, x, 10 * (k + 1), z, sigma, sigma, soot, 0, 0.6f, 0.55f,
+                                0.45f, 300, 0, 10 * k, 10 * (k + 1), 0, 0);
                         return true;
                     }
 
@@ -574,272 +575,12 @@ class SmokeRaidTest {
                 });
             }
             SmokeFillTest.Screen s = frame(tubes, 0, SmokeFillTest.view(new Vec3(0, 20, 0), new Vector3f(1, 0, 0)), SmokePuffs.FILL_BUDGET);
-            String got = String.format(Locale.ROOT, "%d tubes: filling %.2f (plan %.2f), over plan up to %.4f, places up to %d, strips of tape %d", n, s.fill(),
-                    SmokePuffs.lastFill(), worstOverPlan, maxPlaces, s.polygons.size());
+            String got = String.format(Locale.ROOT, "%d tubes: filling %.2f (plan %.2f), over plan up to %.4f, ribbon pieces up to %d, strips of tape %d", n,
+                    s.fill(), SmokePuffs.lastFill(), worstOverPlan, maxRibbons, s.polygons.size());
             System.out.println("RIBBONS " + got);
-            assertTrue(worstOverPlan <= 1e-9 && s.fill() <= SmokePuffs.FILL_BUDGET + 1e-9 && maxPlaces <= SmokePuffs.PLACES, got);
+            assertTrue(worstOverPlan <= 1e-9 && s.fill() <= SmokePuffs.FILL_BUDGET + 1e-9 && maxRibbons > 0, got);
         }
         SmokePuffs.resetBudget();
-    }
-
-    /**
-     * Ribbon - a type of tube narrower {@link FarFlightView#PUFFS_FULL} px: a strip with straight edges and one color across. In the raid
-     *  of the trail stand 70 fires were asked for ~8000 places at 3000, the width threshold (the previous multiplier {@code puffScale}) grew to the 40-th
-     *  frame in 28–41 times, and trail width up to 90–180 px went in ribbons: stripes up to 212/491/701 px outside/from the edge/inside — light
-     *  straight stripes in the frames of the 25.10 stand (oblique at the edges). Under no seat budget is the strip wider than the tape of a narrow tube:
-     *  the budget increases the billows step, not the width threshold.
-     */
-    @Test
-    void ribbonsAreOnlyNarrowTubes() {
-        double now = 1000;
-        List<SmokeGrid.Source> raid = raid(now);
-        double limit = FarSprites.RIBBON * FarFlightView.PUFFS_FULL * 1.1;
-        StringBuilder all = new StringBuilder();
-        boolean ok = true;
-        for (int c = 0; c < 3; c++) {
-            FarView v = view(c);
-            SmokeFillTest.Screen s = frame(raid, now, v, SmokePuffs.FILL_BUDGET);
-            double widest = 0;
-            int strips = 0;
-            for (double[] p : s.polygons) {
-                if (SmokeFillTest.isFlat(p) || p[12] < 0.002) continue;
-                strips++;
-                widest = Math.max(widest, Math.max(pixels(v, p, 0), pixels(v, p, 1)));
-            }
-            String got = String.format(Locale.ROOT, "%s: bands %d, widest %.1f px (limit %.1f)", NAMES[c], strips, widest, limit);
-            System.out.println("RIBBON WIDTH " + got);
-            all.append(got).append('\n');
-            ok &= widest <= limit;
-        }
-        SmokePuffs.resetBudget();
-        assertTrue(ok, all.toString());
-    }
-
-    /** A tube of one piece from a to b (σ at the ends) with thickness across the axis tau - the source (soot per meter - thicker). */
-    private static SmokeGrid.Source piece(Vec3 a, double sa, Vec3 b, double sb, double tau, long seed) {
-        double soot = tau * Math.sqrt(2 * Math.PI) / CloudModel.SOOT_K;
-        return new SmokeGrid.Source() {
-            @Override
-            public boolean emit(double seconds, SmokeGrid.Sink out) {
-                out.tube(a.x, a.y, a.z, sa, sa, soot * sa, 0, b.x, b.y, b.z, sb, sb, soot * sb, 0, 0.6f, 0.55f, 0.45f, 300, 0, Math.min(sa, sb));
-                return true;
-            }
-
-            @Override
-            public long seed() {
-                return seed;
-            }
-        };
-    }
-
-    /** A frame of tubes with a step of places increased by stride times (there are few places in the frame - like in a stand raid). */
-    private static SmokeFillTest.Screen strided(List<SmokeGrid.Source> sources, FarView v, double stride) throws ReflectiveOperationException {
-        java.lang.reflect.Field field = FarFlightView.class.getDeclaredField("stride");
-        field.setAccessible(true);
-        SmokeFillTest.Screen s = new SmokeFillTest.Screen(v);
-        SmokePuffs.resetBudget();
-        FarFlightView.reset();
-        try {
-            for (int f = 0; f < 3; f++) {
-                field.setDouble(null, stride);
-                step(sources, 0, v, s);
-            }
-        } finally {
-            FarFlightView.reset();
-            SmokePuffs.resetBudget();
-        }
-        return s;
-    }
-
-    /** The width of the tube is thicker than tau and σ on the screen in d blocks from the eye, frame pixels of checks. */
-    private static double tubePixels(double tau, double sigma, double d) {
-        return ua.zentix.incoming.client.fx.plume.TrailModel.width(tau, sigma) / (d * SmokeFillTest.PIXEL);
-    }
-
-    /**
-     * Review #466: for a segment with narrow and wide ends (and narrow ends with a wide middle near the eye), the
-     * ribbon used its full geometry and laid a 163 px strip through the wide part; alpha merely faded there. Ribbon
-     * uses only narrow portions from the ends up to where the screen-space tube exceeds {@link FarFlightView#PUFFS_FULL},
-     * with any point spacing: no strip through the wide middle.
-     */
-    @Test
-    void mixedRibbonEndsAreCut() throws ReflectiveOperationException {
-        double limit = FarSprites.RIBBON * FarFlightView.PUFFS_FULL * 1.1, tau = 1;
-        Vec3 eye = new Vec3(0, 10, 0);
-        FarView v = SmokeFillTest.view(eye, new Vector3f(1, 0, 0));
-        Object[][] cases = {
-                // narrow far end - wide near
-                {new Vec3(200, 10, 250), 0.2, new Vec3(60, 10, -10), 1.5, false},
-                // narrow ends under 45°, wide middle closer to the eye
-                {new Vec3(100, 10, -100), 0.28, new Vec3(100, 10, 100), 0.28, true}};
-        StringBuilder all = new StringBuilder();
-        boolean ok = true;
-        for (Object[] c : cases) {
-            Vec3 a = (Vec3) c[0], b = (Vec3) c[2];
-            SmokeFillTest.Screen s = strided(List.of(piece(a, (double) c[1], b, (double) c[3], tau, 91)), v, 50);
-            double widest = 0;
-            int strips = 0;
-            for (double[] p : s.polygons) {
-                if (SmokeFillTest.isFlat(p) || p[12] < 0.002) continue;
-                strips++;
-                widest = Math.max(widest, Math.max(pixels(v, p, 0), pixels(v, p, 1)));
-            }
-            double middle = ribbonAt(s, a, b, 0.5);
-            String got = String.format(Locale.ROOT, "%s–%s: stripes %d, widest %.1f px (limit %.1f), in the middle %.4f", a, b, strips, widest, limit,
-                    middle);
-            System.out.println("MIXED " + got);
-            all.append(got).append('\n');
-            ok &= strips > 0 && widest <= limit && (middle == 0 || !(boolean) c[4]);
-        }
-        assertTrue(ok, all.toString());
-    }
-
-    /**
-     * Review #466, circle 2: at narrow ends with a wide middle, one strip at the ends held the middle to the threshold of the tape and dropped
-     *  it beyond the threshold: with the width of the middle 4,79999952 → 4,80000048 px it opacity - 0,392 → 0,010, in the quarter segment -
-     * 0,389 → 0,197; movement flickered at the threshold. The point inside the segment closest to the eye is the top of the tape with its share (in width
-     *  there): the share of the tape in the middle is 1 - the share of billows there ({@link FarFlightView#puffShare}, ±0,001), and throughout the entire passage of the middle
-     *  from 2 to 10 px step 0,005 px shares of the tape in the middle and in the quarters and the share of substance in billows change no more than 0,01
-     *  per step (the tape melts in width no steeper than 0,63 per pixel), at the threshold ±1e-6 px - less than 0,001.
-     */
-    @Test
-    void ribbonShareIsContinuous() throws ReflectiveOperationException {
-        FarView v = SmokeFillTest.view(new Vec3(0, 10, 0), new Vector3f(1, 0, 0));
-        double tau = 1, d = 100;
-        // narrow ends at 45°, the middle is the point of the segment closest to the eye
-        Vec3 a = new Vec3(d, 10, -d), b = new Vec3(d, 10, d);
-        double length = a.distanceTo(b), end = Math.sqrt(2) * d;
-        double[] half = new double[2];
-        java.util.List<Double> widths = new ArrayList<>();
-        for (double w = 2; w <= 10 + 1e-9; w += 0.005) widths.add(w);
-        widths.add(FarFlightView.PUFFS_FULL - 1e-6);
-        widths.add(FarFlightView.PUFFS_FULL + 1e-6);
-        double[] prev = null, below = null;
-        double worst = 0, atLimit = 0, sum = 0;
-        StringBuilder all = new StringBuilder();
-        for (int i = 0; i < widths.size(); i++) {
-            double w = widths.get(i), sigma = w / tubePixels(tau, 1, d);
-            SmokeFillTest.Screen s = strided(List.of(piece(a, sigma, b, sigma, tau, 5)), v, 1);
-            // shares: the tape in the middle and in the quarter - its opacity against the tube (at the tops of the tape the opacity of the tube is along
-            //  straight between the ends, like {@code FarFlightView.cut}), billows - the substance of the places against the substance of the segment
-            double width = ua.zentix.incoming.client.fx.plume.TrailModel.width(tau, sigma);
-            FarFlightView.ribbon(width, end, v.pixel(), half);
-            double alpha = -Math.expm1(-tau) * half[1] * v.air(end, 0);
-            double[] seen = {ribbonAt(s, a, b, 0.5) / alpha, ribbonAt(s, a, b, 0.25) / alpha,
-                    SmokePuffs.lastPlaceMatter() / (tau * Math.sqrt(2 * Math.PI) * sigma * length)};
-            if (i < widths.size() - 2) {
-                if (prev != null)
-                    for (int k = 0; k < 3; k++) worst = Math.max(worst, Math.abs(seen[k] - prev[k]));
-                prev = seen;
-                sum = Math.max(sum, Math.abs(seen[0] + FarFlightView.puffShare(width, d, v.pixel()) - 1));
-                if (Math.abs(w - 2) < 1e-9 || Math.abs(w - 4.8) < 0.003 || Math.abs(w - 10) < 1e-9)
-                    all.append(String.format(Locale.ROOT, " %.2f px: %.3f / %.3f / %.3f;", w, seen[0], seen[1], seen[2]));
-            } else if (below == null) below = seen;
-            else for (int k = 0; k < 3; k++) atLimit = Math.max(atLimit, Math.abs(seen[k] - below[k]));
-        }
-        String got = String.format(Locale.ROOT, "tape in the middle / in the quarter / billows:%s largest step %.4f, at the threshold ±1e-6 px - %.6f, tape + billows in the middle - 1 ± %.5f",
-                all, worst, atLimit, sum);
-        System.out.println("CONTINUOUS " + got);
-        assertTrue(worst <= 0.01 && atLimit <= 0.001 && sum <= 0.001, got);
-    }
-
-    /**
-     * Opacity of frame strips s at point u of segment a–b (world; eye - in (0, 10, 0)): stripes through the axis of which it passes
-     *  (at the common vertex two stripes - one, the one that starts from it).
-     */
-    private static double ribbonAt(SmokeFillTest.Screen s, Vec3 a, Vec3 b, double u) {
-        double px = a.x + (b.x - a.x) * u, py = a.y + (b.y - a.y) * u - 10, pz = a.z + (b.z - a.z) * u, ribbon = 0;
-        for (double[] p : s.polygons) {
-            if (SmokeFillTest.isFlat(p) || p.length < 15) continue;
-            double ax = 0.5 * (p[0] + p[3]), ay = 0.5 * (p[1] + p[4]), az = 0.5 * (p[2] + p[5]);
-            double bx = 0.5 * (p[6] + p[9]), by = 0.5 * (p[7] + p[10]), bz = 0.5 * (p[8] + p[11]);
-            double tx = bx - ax, ty = by - ay, tz = bz - az, len2 = tx * tx + ty * ty + tz * tz;
-            double t = ((px - ax) * tx + (py - ay) * ty + (pz - az) * tz) / len2;
-            if (t < -1e-6 || t > 1 - 1e-6) continue;
-            double ex = ax + tx * t - px, ey = ay + ty * t - py, ez = az + tz * t - pz;
-            if (ex * ex + ey * ey + ez * ez > 1e-6 * len2) continue;
-            ribbon = 1 - (1 - ribbon) * (1 - (p[13] + (p[14] - p[13]) * Math.clamp(t, 0, 1)));
-        }
-        return ribbon;
-    }
-
-    /**
-     * The budget of the places increases the pitch of the billows tube, and there are fewer places per segment, but the substance of the segment is the same: each stands for its own,
-     * , longer piece of the axle. Tube σ 1 m, τ 1, 40 m in 30 m from the eye (entire billows): in steps ×1–128 substance of places - then same
-     * (±0,1%) and is equal to the substance of the segment, the places are less and less, down to one.
-     */
-    @Test
-    void strideKeepsTheMatter() throws ReflectiveOperationException {
-        FarView v = SmokeFillTest.view(new Vec3(0, 10, 0), new Vector3f(1, 0, 0));
-        double tau = 1, sigma = 1, length = 40, truth = tau * Math.sqrt(2 * Math.PI) * sigma * length;
-        SmokeGrid.Source tube = piece(new Vec3(30, 10, -length / 2), sigma, new Vec3(30, 10, length / 2), sigma, tau, 3);
-        StringBuilder all = new StringBuilder(String.format(Locale.ROOT, "%.3f cut material:", truth));
-        boolean ok = true;
-        int was = Integer.MAX_VALUE;
-        for (double stride : new double[]{1, 1.5, 2, 3, 5, 8, 128}) {
-            strided(List.of(tube), v, stride);
-            double matter = SmokePuffs.lastPlaceMatter();
-            int places = SmokePuffs.lastPlaces();
-            all.append(String.format(Locale.ROOT, " ×%.1f - %d seats, %.3f;", stride, places, matter));
-            ok &= Math.abs(matter / truth - 1) <= 0.001 && places <= was && places >= 1;
-            was = places;
-        }
-        ok &= was == 1;
-        System.out.println("STRIDE " + all);
-        assertTrue(ok, all.toString());
-    }
-
-    /**
-     * Places of tubes - no more than {@link SmokePuffs#PLACES} in each frame of the stand raid, and in the first (the step is still according to the law), and from
-     *  of the second or third frame there are enough places for all segments in the frame: the step increases immediately as many times as the number of places requested
-     * more (×1,1 per frame - twelve frames of part of the segments without bills). The shares of billows and tapes are the same - there are no tapes wider than
-     * , and there is no narrow tube ({@link #ribbonsAreOnlyNarrowTubes}).
-     */
-    @Test
-    void placesHoldFromTheFirstFrame() {
-        double now = 1000;
-        List<SmokeGrid.Source> raid = raid(now);
-        StringBuilder all = new StringBuilder();
-        boolean ok = true;
-        for (int c = 0; c < 3; c++) {
-            FarView v = view(c);
-            SmokeFillTest.Screen s = new SmokeFillTest.Screen(v);
-            SmokePuffs.resetBudget();
-            FarFlightView.reset();
-            StringBuilder row = new StringBuilder(NAMES[c] + ": places / denied -");
-            int settled = -1;
-            for (int frame = 0; frame < 12; frame++) {
-                s.clear();
-                FarFlightView.budget();
-                for (SmokeGrid.Source b : raid) b.emit(now, SmokePuffs.sink(v, s, b, now));
-                SmokePuffs.flush();
-                int places = SmokePuffs.lastPlaces(), refused = SmokePuffs.lastRefused();
-                row.append(String.format(Locale.ROOT, " %d/%d", places, refused));
-                ok &= places <= SmokePuffs.PLACES;
-                if (refused == 0 && settled < 0) settled = frame;
-                if (frame >= 3) ok &= refused == 0;
-            }
-            row.append("; no failures from the frame ").append(settled);
-            System.out.println("FIRST " + row);
-            all.append(row).append('\n');
-        }
-        SmokePuffs.resetBudget();
-        FarFlightView.reset();
-        assertTrue(ok, all.toString());
-    }
-
-    /**
-     * Angular width of the tape strip p (vertices from the eye: 0, 1 - for a, 2, 3 - for b) at its end end (0 - a, 1 - b), frame pixels
-     *  checks: the diameter of the end across the beam to it at its range is the same measure as at the threshold of the tape
-     *  ({@link FarFlightView#puffShare}: width / distance). The pixels of the screen plane at the edge of the frame are larger than the corner (at the cut at
-     * 243 m at a depth of 163 m - 1,5 times), and the narrow tape there is wider in pixels - this is the perspective of the frame, not the tape.
-     */
-    private static double pixels(FarView v, double[] p, int end) {
-        int i = end == 0 ? 0 : 3, j = end == 0 ? 1 : 2;
-        double mx = 0.5 * (p[3 * i] + p[3 * j]), my = 0.5 * (p[3 * i + 1] + p[3 * j + 1]), mz = 0.5 * (p[3 * i + 2] + p[3 * j + 2]);
-        double d = Math.sqrt(mx * mx + my * my + mz * mz), rx = mx / d, ry = my / d, rz = mz / d;
-        double ox = p[3 * j] - p[3 * i], oy = p[3 * j + 1] - p[3 * i + 1], oz = p[3 * j + 2] - p[3 * i + 2], along = ox * rx + oy * ry + oz * rz;
-        return Math.sqrt(Math.max(0, ox * ox + oy * oy + oz * oz - along * along)) / (d * v.pixel());
     }
 
     /**

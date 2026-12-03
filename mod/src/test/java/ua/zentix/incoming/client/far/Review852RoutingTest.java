@@ -39,7 +39,7 @@ class Review852RoutingTest {
     @Test
     void collectRoutesByTheSourcesFlag() throws Exception {
         String src = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/ua/zentix/incoming/client/far/SmokePuffs.java"));
-        assertTrue(src.contains("matter && s.matterRows() ? MatterRows.sink(s, frame)"), "SmokePuffs.collect sends only matterRows() sources to the rows");
+        assertTrue(src.contains("matter && s.matterRows() ? MatterRows.sink(s, frame, view, out)"), "SmokePuffs.collect sends only matterRows() sources to the rows");
         String flash = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/ua/zentix/incoming/client/nuclear/FlashAftermath.java"));
         assertTrue(flash.contains(".puffsOnly()"), "FlashAftermath's smoke keeps its puffs");
     }
