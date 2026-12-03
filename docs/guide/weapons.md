@@ -346,8 +346,7 @@ smoke. You see it as fire while its glow outshines the light on its smoke, so by
 night: the bomb's ball is smoke by day 3 s after the blast and still glows at night. A growing cloud keeps its billowing
 clumps the whole time, near and far. The air mixes the cloud from the first second, so it widens and thins as it rises.
 The wind is stronger higher up: the top of the cloud runs ahead of its base, and the cloud leans and stretches downwind
-instead of drifting as one ball. Once the cloud stops rising, its smoke settles into soft, smooth masses: the crisp
-billows belong to the young rising cloud, while minutes-old smoke drifts as a few large blurred patches.
+instead of drifting as one ball.
 
 Turning your head leaves the smoke clumps and ground dust anchored in the world. Their detail changes gradually as
 you approach, and distant clumps keep their own shapes instead of repeating the same outline across a raid.
@@ -457,7 +456,7 @@ Fire, the fireball, flashes and rocket flames glow on the screen: a soft halo of
 flame, which follows its shape and fades with distance from it. It is the same whether you use a shader pack or not. It
 shows best at night against the dark; by day it is faint. Smoke in front of the fire dims both the fire and its halo,
 and fire hidden behind a wall or a hill gives none. This changes how the light is shown, not how bright the
-fire is or how much it lights around it. The glow can be made cheaper or turned off in the settings (Glow around fire).
+fire is or how much it lights around it. The glow is drawn finer at the highest effects quality and turned off at OFF ([Effects quality](settings.md)).
 
 The shock front itself is seen the way it is on film. The compressed air behind it bends light, so a thin ring of
 shimmer runs out from the fireball over the sky and the ground: a few pixels for a fraction of a second, fading as the

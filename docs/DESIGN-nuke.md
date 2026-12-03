@@ -816,7 +816,7 @@ All from one `ClientNuclearEvents` list (event + time), updated in `ClientTickEv
 | `max_fires` / `max_debris` | 4000 / 300 | per event |
 | `warning_radius` | 20000 | alert recipients |
 
-  Client: `nuke_dust_quality` (off/low/medium/high: volumetric mushroom, dust wall/pall), `nuke_tinnitus` on, existing
+  Client: `effects_quality` (off/low/medium/high: volumetric mushroom, dust wall/pall, conventional clouds, glow), `nuke_tinnitus` on, existing
   `flash`/`camera_shake`.
 
 ## 9. Network (all packets in `net/`, `StreamCodec`)

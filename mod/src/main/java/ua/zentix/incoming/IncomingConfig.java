@@ -333,8 +333,7 @@ public final class IncomingConfig {
         public final ModConfigSpec.BooleanValue hud;
         public final ModConfigSpec.BooleanValue autoCamera;
         public final ModConfigSpec.DoubleValue zoom;
-        public final ModConfigSpec.EnumValue<DustQuality> nukeDustQuality;
-        public final ModConfigSpec.EnumValue<Bloom> bloom;
+        public final ModConfigSpec.EnumValue<EffectsQuality> effectsQuality;
         public final ModConfigSpec.BooleanValue nukeTinnitus;
         public final ModConfigSpec.BooleanValue soundMuffling;
         public final ModConfigSpec.BooleanValue mapPrefetch;
@@ -342,16 +341,12 @@ public final class IncomingConfig {
         public final ModConfigSpec.ConfigValue<List<? extends String>> shownHints;
 
         /**
-         * Volumetric mushroom cloud, dust wall and post-wave dust/smoke pall (client/fx/layer/PallPass): quality; OFF disables
-         * the wall and pall and sets the mushroom cloud to LOW.
+         * One quality of the effects ({@code effects_quality}): every smoke and dust volume (client/fx/layer/PallPass: blast clouds,
+         * fire smoke, the nuke's fireball, mushroom cloud, dust wave and pall) and the glow around fire ({@code client/fx/layer/FxBloom}).
+         * OFF disables the dust wave, the pall and the glow and draws the rest of the volume at LOW.
          */
-        public enum DustQuality {
+        public enum EffectsQuality {
             OFF, LOW, MEDIUM, HIGH
-        }
-
-        /** Fire, fireball, flash and exhaust glow ({@code client/fx/layer/FxBloom}): off, cheaper, full. */
-        public enum Bloom {
-            OFF, FAST, FULL
         }
 
         Client(ModConfigSpec.Builder b) {
@@ -368,19 +363,16 @@ public final class IncomingConfig {
                     .translation("incoming.config.auto_camera").define("auto_camera", false);
             zoom = b.comment("Designator binocular zoom.")
                     .translation("incoming.config.zoom").defineInRange("zoom", 4.0, 1.5, 10.0);
-            nukeDustQuality = b.comment("Fireball, mushroom cloud (with the water column of a burst on water), the dust wall of a nuclear blast wave and",
-                            "the dust and smoke pall after it (over water, spray and the base surge), and the smoke and dust of every other strike,",
-                            "as a volume: OFF / LOW / MEDIUM / HIGH.",
-                            "LOW is lighter on a weak graphics card; each setting lowers its own detail (below LOW too) while the volume takes more",
-                            "graphics card time a frame than the setting allows, but not while Flashback exports a video.",
-                            "OFF leaves only the dust close around you and falling ash: no dust wall, no pall or base surge, and it does not muffle",
-                            "sounds. The fireball, the mushroom cloud, the water column and the smoke of other strikes stay, at LOW.")
-                    .translation("incoming.config.nuke_dust_quality").defineEnum("nuke_dust_quality", DustQuality.MEDIUM);
-            bloom = b.comment("Glow around fire, fireballs, flashes and rocket flames: light scattered by the air around them; smoke in front",
-                            "of the fire dims it. OFF / FAST / FULL. FAST works out the glow from a coarser image and is cheaper (about 0.25-0.4 ms a",
-                            "frame against 0.3-0.7 ms for FULL at 2560x1600 on an RTX 4060); FULL is finer close to small and fine-detailed flames.",
-                            "It does not change the light of the fire on the world and smoke.")
-                    .translation("incoming.config.bloom").defineEnum("bloom", Bloom.FAST);
+            effectsQuality = b.comment("Quality of the strikes' effects: OFF / LOW / MEDIUM / HIGH. It sets how finely every smoke and dust is drawn (the",
+                            "clouds and fire smoke of every strike; the fireball, mushroom cloud, water column, dust wave and the dust and smoke",
+                            "after a nuclear blast) and the glow around fire, fireballs, flashes and rocket flames.",
+                            "LOW is lighter on a weak graphics card; at each setting the detail also steps down by itself (below LOW too) while the",
+                            "effects take more graphics card time a frame than the setting allows, but not while Flashback exports a video.",
+                            "HIGH also draws the glow finer close to small flames.",
+                            "OFF leaves only the dust close around you and falling ash of a nuclear blast: no dust wave, no dust and smoke after it,",
+                            "no glow, and sounds are not muffled in the dust. Clouds, fire smoke, the fireball, the mushroom cloud and the water",
+                            "column stay, at LOW. The light of fire on the world and on smoke does not change.")
+                    .translation("incoming.config.effects_quality").defineEnum("effects_quality", EffectsQuality.MEDIUM);
             nukeTinnitus = b.comment("Hearing damage from a blast wave strong enough to hurt the ears (from about 0.75 psi): muffled hearing and",
                             "ringing ears that recover in real time during the strike's first minutes, then over game hours; from 5 psi torn eardrums, muffled for game weeks or until you die.")
                     .translation("incoming.config.nuke_tinnitus").define("nuke_tinnitus", true);
