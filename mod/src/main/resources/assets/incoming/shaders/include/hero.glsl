@@ -1116,7 +1116,21 @@ vec4 heroGridCell(vec3 dir, float t0, float t1, float jitter, vec2 ndc, int k) {
     vec4 sum = vec4(0.0);
     gHeroFine = false;
     gReuse = false;
-    int taken = 0, checked = 0;
+    // a bounded cost a cell: its candidates (slices and box on its ray) counted first; past GRID_MOST of them, GRID_MOST evenly
+    // spaced ones at the cell's jitter stand for all, each weighed by their count over GRID_MOST (the cells' blend over frames
+    // averages the choice). A cell overhead in a raid crosses dozens of fire plumes: a hard cap left the canopy out, all of them
+    // cost 9-10 ms of cells and odds per entry 8-18
+    int candidates = 0;
+    for (int i = 0; i < count; i++) {
+        ivec3 en = heroGridEntry(GRID_POOL * 4 + first + i);
+        if (en.y > k) break;
+        if (en.x < 0 || en.x >= n || k > en.z) continue;
+        ivec2 at = ivec2((en.x % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + en.x / HERO_PER_ROW);
+        vec2 sp = pallBox(dir, texelFetch(Sampler7, at + ivec2(10, 0), 0).xyz, texelFetch(Sampler7, at + ivec2(11, 0), 0).xyz);
+        if (min(sp.y, t1) > max(sp.x, t0)) candidates += 1;
+    }
+    float stride = max(float(candidates) / float(GRID_MOST), 1.0), next = jitter * stride;
+    int seen = 0;
     for (int i = 0; i < count; i++) {
         ivec3 en = heroGridEntry(GRID_POOL * 4 + first + i);
         int e = en.x;
@@ -1128,28 +1142,21 @@ vec4 heroGridCell(vec3 dir, float t0, float t1, float jitter, vec2 ndc, int k) {
         vec2 sp = pallBox(dir, texelFetch(Sampler7, at + ivec2(10, 0), 0).xyz, texelFetch(Sampler7, at + ivec2(11, 0), 0).xyz);
         sp = vec2(max(sp.x, t0), min(sp.y, t1));
         if (sp.y <= sp.x) continue;
-        // a bounded cost a cell: past GRID_MOST volumes with matter, each further one is taken at GRID_SPARE odds and weighed by
-        // their inverse (the cells' blend over frames averages them; a cell overhead in a raid crosses dozens of fire plumes,
-        // and a hard cap at 8 left the canopy out, none cost 9-10 ms of cells), at most GRID_CHECKS, or until opaque
-        float odds = 1.0;
-        if (taken >= GRID_MOST) {
-            if (fract(sin(float(i) * 12.9898 + PallFrame.x * 78.233 + float(k) * 37.719 + ndc.x * 4375.85) * 43758.5453) >= GRID_SPARE) continue;
-            odds = GRID_SPARE;
-        }
-        if (checked >= GRID_CHECKS || sum.w > GRID_OPAQUE) break;
+        seen += 1;
+        if (float(seen) <= next) continue;
+        next += stride;
+        if (sum.w > GRID_OPAQUE) break;
         heroLoad(e);
-        float wgt = heroT(7).w * (1.0 - heroT(11).w) / odds;
+        float wgt = heroT(7).w * (1.0 - heroT(11).w) * stride;
         if (wgt <= 0.0) continue;
         heroChord(dir, sp.x, sp.y);
         if (gChOut <= gChIn) continue;
-        checked += 1;
         float tau;
         vec4 r;
         gCrowd = false;
         if (gMatter && !gPlume) {
             // a matter row: its noise-free law over the span, lit once at its deepest place (heroCrowd, as past a pixel's samples)
             if (gChTau <= 1e-6) continue;
-            taken += 1;
             heroCrowd();
             r = heroStep(dir * gChAt, gChAt * gPixel);
             tau = gChTau;
@@ -1170,7 +1177,6 @@ vec4 heroGridCell(vec3 dir, float t0, float t1, float jitter, vec2 ndc, int k) {
             }
             gReach = false;
             if (best <= 0.0) continue;
-            taken += 1;
             float tauEnv = env * len / float(GRID_ENVELOPE);
             // a cloud large on screen lights its billows (their own shadow toward the sun and the sky, as the ray does past
             // HERO_FINE_PX pixels; gPixel here is a cell, PallFroxel.x pixels wide)
