@@ -257,7 +257,7 @@
   "incoming.weapon.nuke": "Nuclear",
   "incoming.weapon.nuke.desc": "ICBM with a nuclear warhead: flash, fireball, mushroom cloud, blast wave, fallout",
   "incoming.launched.nuke": "☢ ICBM launched. Detonation on a timer: see the countdown at the top of the screen.",
-  "incoming.pall.gpu_off": "Incoming: your graphics card stalled on the nuclear cloud, so the fireball, mushroom cloud and dust are off until you restart the game",
+  "incoming.pall.gpu_off": "Incoming: your graphics card stalled on the smoke and dust, so the smoke and dust of strikes, the nuclear fireball and the mushroom cloud are off until you restart the game",
   "incoming.nuke.disabled": "Nuclear weapons are off in this world (Settings → Nuclear weapons)",
   "incoming.nuke.ops_only": "Nuclear strikes: operators and the world host only (Settings → Nuclear weapons)",
   "incoming.nuke.carrier_off": "Nuclear warheads on the missile and B-2 are off (Settings → Nuclear weapons)",
