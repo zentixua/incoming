@@ -133,4 +133,41 @@ class ClatterTest {
         assertEquals(114, Sources.lw(w), 0.5);
         assertEquals(Clatter.seconds(Clatter.FALL_MIN), Clatter.seconds(0), 1e-12, "near the ground - fall from half a meter");
     }
+
+    /**
+     * The conventional strike adds its landing pieces to the nuclear kinds (one mechanism, {@link StrikeClatter}): each kind plays
+     * its own recording from its own side, a kind without a recording is refused rather than played as another.
+     */
+    @Test
+    void conventionalKindsKeepTheirOwnRecordings() {
+        Clatter c = new Clatter(new Spectrum[]{Spectra.NUKE_GLASS, Spectra.DEBRIS_FALL, Spectra.DEBRIS_FALL, Spectra.DEBRIS_FALL});
+        for (int k = 0; k < 4; k++) c.add(new Clatter.Event(30, 0, 0, 0, 120, 0.3, k));
+        List<Clatter.Play> out = new ArrayList<>();
+        for (int t = 0; t < 10; t++) c.tick(t, 0, 0, 0, NIGHT, out);
+        assertEquals(List.of(Clatter.GLASS, Clatter.DEBRIS, Clatter.LANDING, Clatter.METAL), out.stream().map(Clatter.Play::kind).sorted().toList());
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> new Clatter(SPECTRA).add(new Clatter.Event(30, 0, 0, 0, 120, 0.3, Clatter.LANDING)));
+        assertEquals(ua.zentix.incoming.net.S2C.Clatter.GLASS, Clatter.GLASS);
+        assertEquals(ua.zentix.incoming.net.S2C.Clatter.LANDING, Clatter.LANDING);
+        assertEquals(ua.zentix.incoming.net.S2C.Clatter.METAL, Clatter.METAL);
+    }
+
+    /**
+     * The conventional clatter plays each kind with its own recording: glass the windows, a collapse the debris fall, a stone or
+     * chip a stone hit, a part a steel hit; each event is registered and built ({@code sounds.json}), its spectrum is its file's.
+     */
+    @Test
+    void strikeClatterKindsPlayTheirOwnEvents() throws java.io.IOException {
+        assertEquals(List.of("nuke.glass", "debris.fall", "debris.land", "debris.land_metal"), List.of(StrikeClatter.EVENTS));
+        int[] kinds = {Clatter.GLASS, Clatter.DEBRIS, Clatter.LANDING, Clatter.METAL};
+        for (int k = 0; k < kinds.length; k++) assertEquals(k, kinds[k], "kind order");
+        assertEquals(List.of(Spectra.NUKE_GLASS, Spectra.DEBRIS_FALL, Spectra.DEBRIS_LAND, Spectra.DEBRIS_LAND_METAL),
+                java.util.Arrays.stream(StrikeClatter.SOURCES).map(Sources.Source::spectrum).toList());
+        String json = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/resources/assets/incoming/sounds.json"));
+        String registry = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/ua/zentix/incoming/registry/ModSounds.java"));
+        for (String e : StrikeClatter.EVENTS) {
+            assertTrue(json.contains("\"" + e + "\": {"), e + " built");
+            assertTrue(registry.contains("register(\"" + e + "\")"), e + " registered");
+        }
+    }
 }

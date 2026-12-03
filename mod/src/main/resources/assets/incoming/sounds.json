@@ -51,6 +51,34 @@
       }
     ]
   },
+  "sam.engine": {
+    "subtitle": "subtitles.incoming.sam.engine",
+    "sounds": [
+      {
+        "name": "incoming:sam_engine"
+      }
+    ]
+  },
+  "sam.launch": {
+    "subtitle": "subtitles.incoming.sam",
+    "sounds": [
+      {
+        "name": "incoming:sam_launch_1"
+      },
+      {
+        "name": "incoming:sam_launch_2"
+      },
+      {
+        "name": "incoming:sam_launch_3"
+      },
+      {
+        "name": "incoming:sam_launch_4"
+      },
+      {
+        "name": "incoming:sam_launch_5"
+      }
+    ]
+  },
   "missile.engine": {
     "subtitle": "subtitles.incoming.missile",
     "sounds": [
@@ -253,6 +281,40 @@
       },
       {
         "name": "incoming:debris_fall_4"
+      }
+    ]
+  },
+  "debris.land": {
+    "subtitle": "subtitles.incoming.debris.land",
+    "sounds": [
+      {
+        "name": "incoming:debris_land_1"
+      },
+      {
+        "name": "incoming:debris_land_2"
+      },
+      {
+        "name": "incoming:debris_land_3"
+      },
+      {
+        "name": "incoming:debris_land_4"
+      },
+      {
+        "name": "incoming:debris_land_5"
+      }
+    ]
+  },
+  "debris.land_metal": {
+    "subtitle": "subtitles.incoming.debris.land",
+    "sounds": [
+      {
+        "name": "incoming:debris_land_metal_1"
+      },
+      {
+        "name": "incoming:debris_land_metal_2"
+      },
+      {
+        "name": "incoming:debris_land_metal_3"
       }
     ]
   },
@@ -497,9 +559,6 @@
       },
       {
         "name": "incoming:rocket_launch_4"
-      },
-      {
-        "name": "incoming:rocket_launch_5"
       }
     ]
   },

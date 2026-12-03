@@ -113,6 +113,15 @@ public final class Sources {
     /** Debris torn off by nuclear wave near listener: fall recording, power from debris energy ({@link Clatter#watts}). */
     public static final Source RUIN_CLATTER = new Source(Double.NaN, Spectra.DEBRIS_FALL, Spectra.DEBRIS_FALL_LUFS, Loudness.ENGINE_LUFS);
     /**
+     * Conventional strike destruction near the listener through the nuclear mechanism ({@link Clatter}, {@link StrikeClatter}),
+     * power from the clatter law: glass a charge's wave broke (the windows recording), material a collapse dropped (the
+     * debris fall recording), a single clod or stone landing, a metal part landing. Conventional ceiling.
+     */
+    public static final Source GLASS = new Source(Double.NaN, Spectra.NUKE_GLASS, Spectra.NUKE_GLASS_LUFS),
+            CLATTER = new Source(Double.NaN, Spectra.DEBRIS_FALL, Spectra.DEBRIS_FALL_LUFS),
+            LANDING = new Source(Double.NaN, Spectra.DEBRIS_LAND, Spectra.DEBRIS_LAND_LUFS),
+            LANDING_METAL = new Source(Double.NaN, Spectra.DEBRIS_LAND_METAL, Spectra.DEBRIS_LAND_METAL_LUFS);
+    /**
      * Burning-city roar: large-fire recording, power from burning heat ({@link #FLAME_EFFICIENCY}: model storm and fire in
      * local chunks, {@code NukeAfter}).
      */

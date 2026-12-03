@@ -27,6 +27,7 @@ public final class IncomingNetwork {
         r.playToClient(S2C.BunkerImpact.TYPE, S2C.BunkerImpact.CODEC, (p, ctx) -> ClientHooks.get().bunkerImpact(p));
         r.playToClient(S2C.Vent.TYPE, S2C.Vent.CODEC, (p, ctx) -> ClientHooks.get().vent(p));
         r.playToClient(S2C.Collapse.TYPE, S2C.Collapse.CODEC, (p, ctx) -> ClientHooks.get().collapse(p));
+        r.playToClient(S2C.Clatter.TYPE, S2C.Clatter.CODEC, (p, ctx) -> ClientHooks.get().clatter(p));
         r.playToClient(S2C.FuelFire.TYPE, S2C.FuelFire.CODEC, (p, ctx) -> ClientHooks.get().fuelFire(p));
         r.playToClient(S2C.StrikeClouds.TYPE, S2C.StrikeClouds.CODEC, (p, ctx) -> ClientHooks.get().strikeClouds(p));
         r.playToClient(S2C.GridFailure.TYPE, S2C.GridFailure.CODEC, (p, ctx) -> ClientHooks.get().gridFailure(p));

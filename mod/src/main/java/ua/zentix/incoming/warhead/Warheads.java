@@ -447,7 +447,12 @@ public final class Warheads {
      * @return shattered glass count
      */
     public static int shatterGlass(ServerLevel level, Vec3 center, double tntKg) {
-        return Shatter.now(level, center, Shatter.Wave.of(center, tntKg));
+        return shatterGlass(level, center, tntKg, null);
+    }
+
+    /** {@link #shatterGlass}, collecting the glass sound sources sent into {@code sent} (tests). */
+    public static int shatterGlass(ServerLevel level, Vec3 center, double tntKg, @Nullable List<S2C.Clatter> sent) {
+        return Shatter.now(level, center, Shatter.Wave.of(center, tntKg), sent);
     }
 
     /** Glass-shattering reach of {@code tntKg} kg TNT wave, blocks. */
