@@ -52,7 +52,7 @@
     ]
   },
   "sam.engine": {
-    "subtitle": "subtitles.incoming.sam",
+    "subtitle": "subtitles.incoming.sam.engine",
     "sounds": [
       {
         "name": "incoming:sam_engine"
@@ -315,9 +315,6 @@
       },
       {
         "name": "incoming:debris_land_metal_3"
-      },
-      {
-        "name": "incoming:debris_land_metal_4"
       }
     ]
   },
@@ -562,9 +559,6 @@
       },
       {
         "name": "incoming:rocket_launch_4"
-      },
-      {
-        "name": "incoming:rocket_launch_5"
       }
     ]
   },

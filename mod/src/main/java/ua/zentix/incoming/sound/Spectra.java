@@ -18,16 +18,16 @@ public final class Spectra {
     public static final Spectrum ROCKET_INCOMING = Spectrum.of(-18.8, -8.5, -0.9, 0.0, -0.0, -4.8, -15.7, -23.6);
     public static final Spectrum BOMB_DRILL = Spectrum.of(0.0, -5.0, -3.7, -3.9, -7.6, -11.8, -23.7, -47.6);
     public static final Spectrum LAUNCH_BOOSTER = Spectrum.of(-7.3, -1.9, -1.2, -0.5, 0.0, -1.5, -4.6, -12.2);
-    public static final Spectrum ROCKET_LAUNCH = Spectrum.of(-5.1, -1.6, 0.0, -0.1, -1.1, -1.8, -5.9, -11.6);
+    public static final Spectrum ROCKET_LAUNCH = Spectrum.of(-10.8, -1.5, 0.0, -0.9, -2.1, -2.5, -6.8, -12.6);
     public static final Spectrum LOITER_LAUNCH = Spectrum.of(-7.7, 0.0, -2.4, -3.5, -8.8, -7.4, -3.4, -15.7);
     public static final Spectrum BOOSTER_SEPARATE = Spectrum.of(-1.4, -1.7, -0.7, -3.6, 0.0, -3.1, -3.6, -2.6);
     public static final Spectrum BLAST_FIRE = Spectrum.of(-24.0, -6.5, -6.2, -7.6, -6.3, 0.0, -3.8, -18.7);
     public static final double BLAST_FIRE_LUFS = -13.5;
     public static final Spectrum DEBRIS_FALL = Spectrum.of(-6.7, -5.2, -3.1, -2.3, 0.0, -2.2, -3.4, -4.8);
     public static final double DEBRIS_FALL_LUFS = -11.9;
-    public static final Spectrum DEBRIS_LAND = Spectrum.of(-2.7, -1.7, -0.5, 0.0, -0.1, -0.8, -14.9, -22.3);
+    public static final Spectrum DEBRIS_LAND = Spectrum.of(-4.4, -2.4, -0.9, -0.6, 0.0, -0.6, -12.8, -22.2);
     public static final double DEBRIS_LAND_LUFS = -23.1;
-    public static final Spectrum DEBRIS_LAND_METAL = Spectrum.of(-7.4, 0.0, -1.9, -3.8, -0.5, -2.7, -4.5, -6.9);
+    public static final Spectrum DEBRIS_LAND_METAL = Spectrum.of(-7.9, -5.4, -2.1, -3.6, 0.0, -2.2, -3.9, -6.2);
     public static final double DEBRIS_LAND_METAL_LUFS = -23.0;
     public static final Spectrum GRID_FAIL = Spectrum.of(-8.5, -4.4, 0.0, -0.4, -4.0, -5.4, -11.9, -14.6);
     public static final double GRID_FAIL_LUFS = -8.2;
@@ -52,7 +52,7 @@ public final class Spectra {
     public static final Spectrum NUKE_GLASS = Spectrum.of(-31.8, -24.8, -15.2, -7.5, -3.4, -0.0, 0.0, -1.8);
     public static final double NUKE_GLASS_LUFS = -8.4;
     public static final Spectrum SAM_ENGINE = Spectrum.of(-4.3, -0.6, 0.0, -3.6, -3.7, -8.8, -16.9, -26.2);
-    public static final Spectrum SAM_LAUNCH = Spectrum.of(-4.8, -0.5, 0.0, -3.5, -3.7, -8.1, -14.8, -21.7);
+    public static final Spectrum SAM_LAUNCH = Spectrum.of(-6.2, 0.0, -0.3, -3.5, -3.3, -5.9, -12.1, -18.1);
     // @spectra-end
 
     private Spectra() {}

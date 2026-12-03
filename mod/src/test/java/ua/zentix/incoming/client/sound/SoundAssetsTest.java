@@ -294,6 +294,77 @@ class SoundAssetsTest {
     }
 
     /** The highest instantaneous volume of the file (BS.1770: K filter, window 400 ms through 100 ms), LUFS; loop - in a circle. */
+    /**
+     * One-shots played once per event hold one event (review B5): a Grad launch one rocket's exit, not the recorded ripple's next
+     * (2 of 5 variants held three); a SAM launch one ignition (one held the canister ejection and the ignition 1.0 s apart),
+     * fallen 10 dB by 1 s so the moving motor's loop carries the roar (the clip stayed within 1–2 dB for 4–5 s at the
+     * launcher); a debris landing one hit.
+     */
+    @Test
+    void oneShotsHoldOneEvent() throws IOException {
+        // the next tube exit shows in 2–8 kHz (the ripple's roar masks it broadband): as build_sounds.py single()
+        for (String file : files("rocket.launch")) assertEquals(-1, secondEvent(file, 2000, 8000, 0.025, 0.1, 6, 10), file + ": a second rocket at s");
+        for (String file : files("sam.launch")) {
+            assertEquals(-1, secondEvent(file, 0, 0, 0.1, 0.15, 10, 6), file + ": a second ignition at s");
+            double[] e = levels(file, 0, 0, 0.1);
+            double top = java.util.Arrays.stream(e).max().orElseThrow(), late = java.util.Arrays.stream(e, 10, e.length).max().orElse(-200);
+            assertTrue(late <= top - 10, file + ": " + (late - top) + " dB after 1 s");
+        }
+        for (String event : List.of("debris.land", "debris.land_metal"))
+            for (String file : files(event)) assertEquals(-1, secondEvent(file, 0, 0, 0.01, 0.05, 9, 6), file + ": a second hit at s");
+    }
+
+    /** Levels of {@code file} in {@code step}-second windows, dB re full scale; in band {@code lo}–{@code hi} Hz if {@code hi} > 0. */
+    private static double[] levels(String file, double lo, double hi, double step) throws IOException {
+        float[][] pcm = new float[1][];
+        int rate = Envelope.read(open(file), pcm);
+        double[] x = new double[pcm[0].length];
+        for (int i = 0; i < x.length; i++) x[i] = pcm[0][i];
+        if (hi > 0) {
+            biquad(x, rate, lo, true);
+            biquad(x, rate, hi, false);
+        }
+        int w = (int) (step * rate), n = x.length / w;
+        double[] e = new double[n];
+        for (int k = 0; k < n; k++) {
+            double ms = 0;
+            for (int i = k * w; i < (k + 1) * w; i++) ms += x[i] * x[i];
+            e[k] = 10 * Math.log10(ms / w + 1e-24);
+        }
+        return e;
+    }
+
+    /** Second-order Butterworth high- or low-pass at {@code f} Hz in place (RBJ cookbook, Q = 1/√2). */
+    private static void biquad(double[] x, int rate, double f, boolean high) {
+        double w0 = 2 * Math.PI * f / rate, c = Math.cos(w0), al = Math.sin(w0) / Math.sqrt(2), a0 = 1 + al;
+        double b0 = (high ? 1 + c : 1 - c) / 2 / a0, b1 = (high ? -(1 + c) : 1 - c) / a0, b2 = b0, a1 = -2 * c / a0, a2 = (1 - al) / a0;
+        double x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+        for (int i = 0; i < x.length; i++) {
+            double y = b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+            x2 = x1;
+            x1 = x[i];
+            y2 = y1;
+            y1 = y;
+            x[i] = y;
+        }
+    }
+
+    /**
+     * Time of a second event in {@code file} (band {@code lo}–{@code hi} Hz if {@code hi} > 0), s, or −1: past {@code after} s,
+     * a window that rose {@code rise} dB over the three
+     * before it to within {@code near} dB of the loudest.
+     */
+    private static double secondEvent(String file, double lo, double hi, double step, double after, double rise, double near)
+            throws IOException {
+        double[] e = levels(file, lo, hi, step);
+        double top = java.util.Arrays.stream(e).max().orElseThrow();
+        for (int k = Math.max(3, (int) Math.round(after / step)); k < e.length; k++) {
+            double before = Math.min(e[k - 1], Math.min(e[k - 2], e[k - 3]));
+            if (e[k] - before >= rise && e[k] >= top - near) return k * step;
+        }
+        return -1;
+    }
+
     static double momentaryMax(String file, boolean loop) throws IOException {
         float[] x;
         int rate;

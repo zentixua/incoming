@@ -300,9 +300,13 @@ file changes.
   (`SoundEngine.tickNonPaused`), while `isActive` still says “playing” based on the start record (same for `SirenSound`);
   master volume 0 does not remove channels (listener gain), only prevents new engine sounds. Do not start while
   category volume is zero (`canStartSilent` would hold a silent channel).
-- Building a section rewrites every file of that section, and the committed files do not reproduce exactly from the
-  tree (the B-2 loop differs by about −12 dB, the drilling loop is a different take): after a section build, restore
-  (`git checkout`) the section's files and `Spectra` lines your change did not mean to touch.
+- Committed sound files are not bit-reproducible: rebuilding unchanged code leaves a residual of −12 to −22 dB re the
+  committed file (B-2 loop −12.5, falling bomb −19.4, measured on `bomber`), from the inputs outside the tree (Freesound
+  downloads, library versions). `EXTERNAL` media are pinned by SHA-256; Freesound files are not. A section build
+  rewrites every file of the section: commit the files your change targets and `git checkout` the rest with their
+  `Spectra` lines. Synthesis draws from its section's generator in call order (`syn.rng`): removing or adding a call
+  changes the take of every later synthesis in that section; a new take must pass `SoundAssetsTest` like any file
+  (`bomb.drill` measures −14.3 LUFS circular in a fresh take, against −13.5 ± 0.5).
 - Synthesis without Freesound recordings (cloud, Freesound unavailable):
   `uv run tools/build_sounds.py --alone <sections>` builds only these sections, preserving other `sounds.json` events
   and credits; sections using recordings cannot be built this way.

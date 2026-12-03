@@ -112,11 +112,10 @@ SOURCES = {
     438693: ("craigsmith", "G43-14-25 Distant Explosions.wav", CC0, "438/438693_2524442"),
     438538: ("craigsmith", "G33-32-Distant Bomb Explosion.wav", CC0, "438/438538_2524442"),
     550342: ("Nox_Sound", "Foley_Stones_Falls_Debris_Stereo_DR05.wav", CC0, "550/550342_9250976"),
-    # debris landing (strike clatter): rocks down a cliff and boulders down a slope (single impacts); heavy metal: rail
-    # car couplers slamming, a heavy steel door's thud
+    # debris landing (strike clatter): rocks down a cliff and boulders down a slope (single impacts); heavy metal: a heavy
+    # steel door's thud
     389303: ("AlanCat", "rockfall2a.wav", CC0, "389/389303_5486695"),
     381645: ("AlanCat", "RockFall1b.wav", CC0, "381/381645_5486695"),
-    750751: ("WeenyBeany", "Rail Cars Slam Hard and Couple Together Air Released", BY4, "750/750751_15119557"),
     407323: ("kyles", "metal heavy dungeon prison door unlatch open close thud rattle and hatch open close slide squeak various "
                       "ext perspective on offmic +bg hostel kitchen sounds2.wav", CC0, "407/407323_612689"),
     # booster separation: a single firecracker bang (a small pyrotechnic charge, as the separation squib is)
@@ -158,22 +157,28 @@ SOURCES = {
 }
 USED = set()
 # Recordings from public archives other than Freesound, downloadable without login: key → (author, title, license, page,
-# media URL). The media is a video or audio file; its audio track is decoded with ffmpeg (lossy, like Freesound previews).
+# media URL, SHA-256 of the media). The media is a video or audio file; its audio track is decoded with ffmpeg (lossy, like
+# Freesound previews; ffmpeg must be on PATH). The checksum pins the file: a re-upload under the same URL fails the build
+# instead of changing the sounds silently.
 EXTERNAL = {
     # Grad: BM-21 salvos at Yavoriv, 2017 (US Army, Joint Multinational Training Group-Ukraine, DVIDS 516356)
     "bm21_yavoriv": ("Kayla Christopher, U.S. Army", "JMTG-U Ukrainian BM-21 Rocket Launcher B-Roll", PD,
                      "https://commons.wikimedia.org/wiki/File:JMTG-U_Ukrainian_BM-21_Rocket_Launcher_B-Roll.ogv",
-                     "https://upload.wikimedia.org/wikipedia/commons/8/82/JMTG-U_Ukrainian_BM-21_Rocket_Launcher_B-Roll.ogv"),
+                     "https://upload.wikimedia.org/wikipedia/commons/8/82/JMTG-U_Ukrainian_BM-21_Rocket_Launcher_B-Roll.ogv",
+                     "d0d2a6b85234d961e920bb611a50502a7ad5a1e46ef4697740051b9145caced4"),
     "bm21_west": ("Operational Command West (Armed Forces of Ukraine)", "Ukr bm-21 hrad firing", BY4,
                   "https://commons.wikimedia.org/wiki/File:Ukr_bm-21_hrad_firing.webm",
-                  "https://upload.wikimedia.org/wikipedia/commons/e/e1/Ukr_bm-21_hrad_firing.webm"),
+                  "https://upload.wikimedia.org/wikipedia/commons/e/e1/Ukr_bm-21_hrad_firing.webm",
+                  "2c1712f4778eade961c3f32fd7e7fd1099761ce22f90983296278922e14229e3"),
     # SAM: Patriot launches at Crete (US Army) and S-400 launches at Ashuluk (Ministry of Defence of the Russian Federation)
     "patriot_crete": ("Anthony Sweeney, U.S. Army", "Patriot Live Fire (563866)", PD,
                       "https://commons.wikimedia.org/wiki/File:Patriot_Live_Fire_(563866).webm",
-                      "https://upload.wikimedia.org/wikipedia/commons/8/8e/Patriot_Live_Fire_%28563866%29.webm"),
+                      "https://upload.wikimedia.org/wikipedia/commons/8/8e/Patriot_Live_Fire_%28563866%29.webm",
+                      "da14f732fcd5a6a6362066eb1184a402751ec43e930b37aa6fb3278e4b8540cc"),
     "s400_ashuluk": ("Ministry of Defence of the Russian Federation", "S-400 firing at the Ashuluk Training Ground (2020-09-15)", BY4,
                      "https://commons.wikimedia.org/wiki/File:S-400_firing_at_the_Ashuluk_Training_Ground_(2020-09-15).webm",
-                     "https://upload.wikimedia.org/wikipedia/commons/7/74/S-400_firing_at_the_Ashuluk_Training_Ground_%282020-09-15%29.webm"),
+                     "https://upload.wikimedia.org/wikipedia/commons/7/74/S-400_firing_at_the_Ashuluk_Training_Ground_%282020-09-15%29.webm",
+                     "ea23b950ba210a1cdcc715464a196e0e6a29fec8f72b4db6e6caa5eb0e33ed6c"),
 }
 
 
@@ -199,14 +204,16 @@ def preview(fid):
 
 
 def external(key):
-    """Audio of an EXTERNAL recording as a wav in tools/.sound-cache/ext/ (downloaded and decoded once, ffmpeg)."""
+    """Audio of an EXTERNAL recording as a wav in tools/.sound-cache/ext/: media downloaded once and checked against its
+    pinned SHA-256, its audio decoded with ffmpeg."""
+    import hashlib
+    import shutil
+    import subprocess
     d = os.path.join(CACHE, "ext")
     os.makedirs(d, exist_ok=True)
-    wav = os.path.join(d, f"{key}.wav")
-    if os.path.exists(wav):
-        return wav
-    url = EXTERNAL[key][4]
+    url, sha = EXTERNAL[key][4], EXTERNAL[key][5]
     media = os.path.join(d, key + os.path.splitext(url.split("?")[0])[1])
+    wav = os.path.join(d, f"{key}.wav")
     if not os.path.exists(media):
         print("  downloading", url)
         req = urllib.request.Request(url, headers={"User-Agent": "incoming-build-sounds/1.0 (sound asset build)"})
@@ -220,9 +227,17 @@ def external(key):
                     raise
                 time.sleep(wait)
         os.replace(media + ".part", media)
-    import subprocess
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", media, "-vn", "-c:a", "pcm_f32le", wav + ".part.wav"], check=True)
-    os.replace(wav + ".part.wav", wav)
+        if os.path.exists(wav):
+            os.remove(wav)
+    with open(media, "rb") as fh:
+        got = hashlib.sha256(fh.read()).hexdigest()
+    if got != sha:
+        sys.exit(f"{key}: {url} is not the pinned file (SHA-256 {got}, pinned {sha}): listen to it, then update EXTERNAL")
+    if not os.path.exists(wav):
+        if shutil.which("ffmpeg") is None:
+            sys.exit(f"{key}: ffmpeg is required to decode {media} (install it from the distribution's packages)")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", media, "-vn", "-c:a", "pcm_f32le", wav + ".part.wav"], check=True)
+        os.replace(wav + ".part.wav", wav)
     return wav
 
 
@@ -356,6 +371,30 @@ def join(a, b, xf=1.0):
     k = int(xf * SR)
     w = np.linspace(0, np.pi / 2, k)
     return np.concatenate([a[:-k], a[-k:] * np.cos(w) + b[:k] * np.sin(w), b[k:]])
+
+
+def single(x, name, lo=None, hi=None, after=0.05, rise=9.0, near=6.0, step=0.01):
+    """Fail the build if one-shot x holds a second event: past the first `after` s, a rise of at least `rise` dB within
+    three `step` windows (in band lo–hi, if given) to within `near` dB of the clip's loudest window. A clip the client
+    plays once per rocket, launch or landing must hold one of them, not the recording's next."""
+    y = F(x, lo=lo, hi=hi) if lo or hi else x
+    w = int(step * SR)
+    e = 20 * np.log10(np.array([np.sqrt(np.mean(y[i:i + w] ** 2)) + 1e-12 for i in range(0, len(y) - w, w)]))
+    for i in range(int(after / step) + 3, len(e)):
+        if e[i] - e[i - 3:i].min() >= rise and e[i] >= e.max() - near:
+            fail(f"{name}: a second event at {i * step:.2f} s ({e[i] - e.max():.1f} dB, +{e[i] - e[i - 3:i].min():.1f} dB)")
+    return x
+
+
+def transient(x, name, by=1.0, drop=10.0):
+    """Fail the build unless one-shot x has fallen `drop` dB below its loudest 100 ms by `by` s: an ignition clip at a
+    launch point must leave the roar to the moving motor's own loop."""
+    w = int(0.1 * SR)
+    e = 20 * np.log10(np.array([np.sqrt(np.mean(x[i:i + w] ** 2)) + 1e-12 for i in range(0, len(x) - w, w)]))
+    late = e[int(by / 0.1):]
+    if len(late) and late.max() > e.max() - drop:
+        fail(f"{name}: {late.max() - e.max():.1f} dB after {by} s, at most {-drop} dB")
+    return x
 
 
 def align(x, db=-20, pre=0.03):
@@ -769,28 +808,37 @@ def launch():
 
 # ================================================================ air defense missile
 
+# SAM launch clip: length of the ignition, s, and the decay time of its roar after the first 0.2 s, s (presentation: the
+# motor loop carries the roar as the missile leaves, so the clip at the launch point is the ignition alone)
+SAM_IGNITION_S, SAM_IGNITION_TAU = 1.2, 0.3
+
 def sam():
     """SAM interceptor: its own launch and motor, recorded at Patriot (Crete) and S-400 (Ashuluk) live fire, at native
-    speed. Launch: the motor lighting and the roar of its first seconds. Motor loop: steady noise with the mean
+    speed. Launch: the motor lighting, about a second. Motor loop: steady noise with the mean
     spectrum of the launch roars (the recordings recede with Doppler and a moving ground-reflection comb, so no segment
     loops steadily); the client controls volume, pitch and Doppler."""
     pt, s4 = src("patriot_crete"), src("s400_ashuluk")
     sigs = []
-    for x, a, b in [(pt, 0.40, 6.0), (pt, 11.15, 17.0), (s4, 5.0, 11.9), (s4, 37.5, 42.9), (s4, 80.5, 85.9)]:
-        y = onset(cut(x, a, b), -26, 0.002)
-        sigs.append(master(fade(F(y, lo=30), 0.001, 0.8), MOTOR_LUFS))
-    variants("sam.launch", "subtitles.incoming.sam", "sam_launch", sigs)
+    # S-400 37.7 s is the canister ejection, its motor lights at 38.65 s: the game plays its own pop, the clip starts at ignition
+    for i, (x, a) in enumerate([(pt, 0.40), (pt, 11.15), (s4, 5.0), (s4, 38.65), (s4, 80.5)], 1):
+        y = onset(cut(x, a, a + SAM_IGNITION_S + 1.0), -26, 0.002)
+        t = np.arange(len(y)) / SR
+        # presentation: the ignition's own seconds, handing the roar to the motor loop, which follows the missile (crossfade)
+        y = y * np.exp(-np.clip(t - 0.2, 0, None) / SAM_IGNITION_TAU)
+        y = master(fade(F(y, lo=30), 0.001, 0.3), MOTOR_LUFS)
+        sigs.append(transient(single(y, f"sam_launch_{i}", after=0.15, rise=10.0, step=0.1), f"sam_launch_{i}"))
+    variants("sam.launch", "subtitles.incoming.sam", "sam_launch", level(sigs, MOTOR_LUFS))
     roar = [F(cut(x, a, b), lo=30, hi=16000) for x, a, b in [(pt, 1.5, 6.0), (pt, 12.0, 16.5), (s4, 6.0, 11.5), (s4, 38.0, 42.5),
                                                               (s4, 81.0, 85.5)]]
-    write("sam_engine", engine(noise_loop(roar, 9.0), MOTOR_LUFS, "sam_engine"), "sam.engine", "subtitles.incoming.sam")
+    write("sam_engine", engine(noise_loop(roar, 9.0), MOTOR_LUFS, "sam_engine"), "sam.engine", "subtitles.incoming.sam.engine")
 
 
 # ================================================================ debris landing
 
-# Single hits of falling stones (onset s): isolated, the next hit within 0.4 s at least 6 dB quieter
-LAND_STONE = [(389303, 7.13), (389303, 10.16), (389303, 5.25), (381645, 21.43), (381645, 0.75)]
-# Heavy steel striking (onset s): a steel door's thuds, rail-car couplers slamming
-LAND_METAL = [(407323, 13.95), (407323, 8.98), (407323, 0.16), (750751, 6.85)]
+# Single hits of falling stones (onset s): one hit per clip, checked by single() (no later rise of 9 dB to within 6 dB)
+LAND_STONE = [(389303, 7.13), (389303, 10.16), (389303, 5.25), (389303, 1.55), (381645, 20.53)]
+# Heavy steel striking (onset s): a steel door's thuds
+LAND_METAL = [(407323, 13.95), (407323, 8.98), (407323, 0.16)]
 # Landing file loudness, LUFS (maximum momentary): all variants alike, so the clatter law, not the variant, sets the level; the
 # loudest every impact reaches with its peak at −1 dBFS and at most 6 dB of limiting
 LAND_LUFS = -23.0
@@ -801,25 +849,30 @@ def landing():
     one recorded impact each, native speed; level from the clatter law, so the files carry only timbre."""
     for event, name, hits, length in [("debris.land", "debris_land", LAND_STONE, 0.6), ("debris.land_metal", "debris_land_metal",
                                                                                          LAND_METAL, 1.2)]:
-        sigs = [master(fade(F(onset(cut(src(fid, orig=True), a - 0.02, a + length), -26, 0.001), lo=30), 0.001, 0.25), LAND_LUFS)
-                for fid, a in hits]
+        sigs = [single(master(fade(F(onset(cut(src(fid, orig=True), a - 0.02, a + length), -26, 0.001), lo=30), 0.001, 0.25),
+                              LAND_LUFS), f"{name} {fid}@{a}") for fid, a in hits]
         variants(event, "subtitles.incoming.debris.land", name, level(sigs, LAND_LUFS))
 
 
 # ================================================================ Grad MLRS
 
+# One rocket's tube exit in a BM-21 ripple, s: the launcher fires every 0.5 s (LauncherEntity), the clip ends before the next
+GRAD_EXIT_S = 0.45
+
 def rocket():
     """Multiple-launch rocket system: each rocket leaves its tube with a sharp crackling "fsh-sh" (BM-21 Grad salvos,
     recorded); half-second launch intervals merge into a continuous roar.
     Incoming rockets howl (mortar rounds and projectiles overhead). Bursts are in the blasts section."""
-    # BM-21 salvos at native speed: each variant is one salvo's first launch (the first half second is that rocket alone)
-    # joined to a salvo's receding tail; the client plays one per rocket, half a second apart, as the launcher does
+    # BM-21 salvos at native speed: each variant is one rocket's tube exit (until just before the ripple's next rocket,
+    # 0.5 s later) joined to the salvo's receding tail; the client plays one per rocket, half a second apart, as the
+    # launcher does. Onsets: a salvo's first rocket, or one whose next exit is 0.52 s away (2–8 kHz rises, work probe)
     ya, we = src("bm21_yavoriv"), src("bm21_west")
     decay = cut(ya, 42.7, 44.45)
     sigs = []
-    for x, a in [(ya, 9.32), (ya, 34.02), (ya, 75.86), (we, 0.1), (we, 10.25)]:
-        body = join(onset(cut(x, a - 0.05, a + 1.6), -26, 0.002), decay, 0.7)
-        sigs.append(master(fade(F(body, lo=30), 0.001, 0.4), ROCKET_LAUNCH_LUFS))
+    for i, (x, a) in enumerate([(ya, 9.32), (ya, 34.02), (ya, 76.485), (we, 0.1)], 1):
+        body = join(onset(cut(x, a - 0.03, a + GRAD_EXIT_S), -26, 0.002), decay, 0.1)
+        y = master(fade(F(body, lo=30), 0.001, 0.4), ROCKET_LAUNCH_LUFS)
+        sigs.append(single(y, f"rocket_launch_{i}", lo=2000, hi=8000, after=0.1, rise=6.0, near=10.0, step=0.025))
     variants("rocket.launch", "subtitles.incoming.rocket", "rocket_launch", level(sigs, ROCKET_LAUNCH_LUFS))
 
     # approach howl: steady noise with the spectrum of overhead projectiles (middle of recordings, without start or burst);
@@ -1364,7 +1417,7 @@ def write_credits():
     rows = []
     for fid in sorted(USED, key=lambda i: ((EXTERNAL[i] if isinstance(i, str) else SOURCES[i])[0].lower(), str(i))):
         if isinstance(fid, str):
-            author, title, lic, page, _ = EXTERNAL[fid]
+            author, title, lic, page = EXTERNAL[fid][:4]
             rows.append((author, title, lic, page))
             continue
         author, title, lic, _ = SOURCES[fid]
