@@ -1846,9 +1846,8 @@ void main() {
     gJitter = jitter;
     pallLighting(dir);
     heroCarve(dir, scene, axis, ndc);
+    // the volumes and, between and behind them, the screen grid (heroSetup's last pass: to the world)
     heroSetup(dir, scene, jitter, ndc);
-    // the screen grid behind the last crossing, to the world
-    if (gHeroTr >= 0.01) heroGridTo(dir, scene);
     vec4 res = vec4(pallShown(gHeroLight, max(1.0 - gHeroTr - gHeroHaze, 0.0)) + gHeroHaze * pallAirLight(dir), min(gHeroTr, 1.0));
     fragColor = pallValid(res) ? res : vec4(0.0, 0.0, 0.0, -1.0);
     heroColor = vec4(min(gHeroLight, vec3(6.0e4)), clamp(gHeroTr, 0.0, 1.0));

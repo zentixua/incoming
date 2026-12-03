@@ -108,20 +108,22 @@ paths:
   the light cache (a cloud `HERO_FINE_PX` pixels across with its billows' own shadow). The cells' envelope reaches the billows'
   extent (`gReach`: the plateau's sphere ended it and drew an outline). The cells alone draw a cloud metres wide as a soft blob
   (12–16 px cells: soap, by frames), so the volumes' ray restores detail at the pixel (`heroCarve`): it walks its tile's grid lists
-  front to back; the first `GRID_FOUND` 3 volumes with visible matter on its own ray (three billowed samples over the span, depth
-  over `GRID_VISIBLE`) take their own depth at the pixel over their span in place of the cells' blur of them (their envelope at
-  the span's middle and four places a half cell aside), each by the share of its span in a stretch (by its middle, a found cloud
-  across the stop's bin drew a seam, 0.192 / 0.301 for 0.301). The cells' depth less that blur (the residual) holds every other
-  crossing and is scaled to their own depth (`gThinGain`): thin matter (an old raid's spread haze) keeps its depth, a crossing
-  whose billows miss the ray (a silhouette's edge, a gap between billows) none (kept as the cells hold it, it drew a halo on
-  43–55 % of every grid cloud's envelope disc, `ScreenGridRev2ProbeTest`), found ones past three their own; spread as the residual
-  lies, each keeps its side of a near volume (at one weighted place a haze in front of a near cloud went behind it, 1.000 for
-  0.882). The walk is bounded (`GRID_CARVE_READS` 640 entries, `GRID_CARVE` 160 bounds, `GRID_ENVELOPED` crossings); where a bound
-  stops it the residual from the depth bin it stopped in (`gStopZ`) stays, less the excess blur of what it saw in that bin (a stop
-  at three thin found plume edges kept the cloud's halo behind them, 0.522 for 0.861; at 64 bounds rays under a raid's base
-  stopped in the front bin and kept a pale box-edged band on whole screen tiles, frames). A grid letting more than `GRID_CLEAR`
-  0.99 through is not carved. `CarveMirror` is the rule step by step for the probes (`ScreenGrid*ProbeTest`); under a 300-strike
-  raid's base a bound stops 10 % of rays. The composite's surface split
+  front to back and every crossing it sees takes its own depth at the pixel in place of the cells' blur of it; where it saw every
+  crossing the cells are not drawn at all (a crossing whose billows miss the ray, a silhouette's edge or a gap between billows,
+  adds nothing: any share of the cells' blur kept there drew a halo, on 43–55 % of every grid cloud's envelope disc). The
+  `GRID_FOUND` 3 largest by own depth keep their spans (their billowed depth over three samples, the cells' blur from their
+  envelope at the span's middle and four places a half cell aside); the others (thin haze, gaps, smaller clouds) their depth as
+  moments along the ray in `GRID_THIN_GROUPS` 4 depth groups, drawn as even over the span of their mean and spread, so each keeps its
+  side of a near volume (by a middle point, a found cloud across a bin drew a seam; at one weighted place a haze in front of a near
+  cloud went behind it; spread as the cells lay, a margin's blur moved a cloud in front of a near one). The walk is bounded
+  (`GRID_CARVE_READS` 640 entries, `GRID_CARVE` 160 bounds, `GRID_ENVELOPED` 16 crossings with envelope); where a bound stops it,
+  the cells' depth from the depth bin it stopped in (`gStopZ`) stays for the crossings it did not see, less the blur of all it saw
+  there (by span or moments: a stop kept the halo of every margin it had seen). Round after round a review built rays where one
+  part of a carve rule drew a halo or put matter on the wrong side; `ScreenGridCarveFuzzTest` holds the rule's error over 20 000
+  random rays split by near crossings (99th percentile of the worst stretch 0.056 seen whole, 0.097 stopped), and `CarveMirror` is
+  the rule step by step for it and the probes (`ScreenGrid*ProbeTest`). A grid letting more than `GRID_CLEAR` 0.99 through is
+  not carved. Under a 300-strike raid's base a bound stops 10 % of rays. `heroGridTo` is read at one place, `heroSetup`'s last pass
+  (inlined twice the volumes' ray took 256 AMD VGPRs). The composite's surface split
   (`heroBoxesTo`) walks the grid's clusters too, bounded by entries read (`GRID_SPLIT_READS`): a volume is listed in every bin
   its boxes reach, and counted only when taken a pixel inside a raid read 450 entries (939 at most). Cost splits on the scene bench: `INCOMING_DIAG_NEAR` (near
   count, 0 all in the grid), `INCOMING_DIAG_RAYS` (65536: no carve) and `INCOMING_DIAG_RUNG` (−2: a client scenario follows the

@@ -32,11 +32,12 @@ const int GRID_CARVE = 160;
 // grid list entries a pixel's carve reads at most, four times the volumes it takes (a volume is listed in every bin its boxes reach;
 // inside a 300-strike raid a ray's clusters held 1601 entries on average, 3426 at most)
 const int GRID_CARVE_READS = 640;
-// volumes with matter a pixel's carve takes at its own place on the ray at most (heroCarve: the others' own depth spreads over
-// the residual)
+// volumes with matter a pixel's carve keeps by their span at most, the largest by own depth (heroCarve: the others by their
+// moments along the ray)
 const int GRID_FOUND = 3;
-// most the residual is scaled up to hold the other crossings' own depth in front of a stop (heroCarve)
-const float GRID_THIN_GAIN = 4.0;
+// depth groups of those moments, by the bin a crossing begins in (one group: random rays' worst stretch drew 0.15 off its
+// crossings at the 99th percentile, four 0.06, sixteen 0.05; ScreenGridCarveFuzzTest)
+const int GRID_THIN_GROUPS = 4;
 // a grid letting more than this through is not carved (its blur is under a hundredth of opacity)
 const float GRID_CLEAR = 0.99;
 // crossings with noise-free envelope on its ray a pixel's carve checks at most (their billows are its cost)
