@@ -30,24 +30,6 @@ them at the simulation's own frame rate, "fps"); one exposure for all frames (fi
 "base" the flame base's height below the frame centre in frame half-sizes, "fire" each frame's mean on-screen fire over its
 opaque part (as the fireball's).
 
-Billows from other ready-made simulations (bake.py clubs-vdb --kind <name>): <name>6a/b/v_* and <name>6.json in the same
-order as the smoke billow, with maps on its scale; json also has "life", the simulation lifetime fraction for each frame
-(the mod selects a frame by its own phenomenon lifetime fraction), source frames and how they were captured.
-
-Smoke billow: puff6a_00…15 (R is light from the right, G from above, B from behind, A is opacity), puff6b_00…15 (left, below,
-front; same A), puff6v_00…15 (motion vectors to the next frame: R, G = 0.5 + displacement/(2·{FLOW}) in frame pixels; A is 1)
-and puff6.json: material edge growth relative to the first frame ("growth", mod selects a frame by its cloud model growth,
-FxAtlas.puffFrame), displacement limit ("flow"), frame size and map count. Maps share one scale (brightest across all frames
-and sides is 1, without clipping); "front" and "diffuse" in puff6.json are mean front light and mean six-sided light over the
-billow (divided by opacity, weighted by opacity): shader normalizes maps to these (white wall is 1); atlas uses exponent
-1/2.2 (shader sums light linearly). Frame follows the material edge
-(opacity 0.05) with a 4% margin: the billow quad in the mod is this edge (SmokePuffs.edge). "detail" is fine frame structure
-(light-map variation minus their 7×7-pixel smoothing, in the opaque part; most billowing frame is 1): simulation is a finite
-billow that dissipates and loses billows near its end, whereas a real growing cloud stays turbulent (a thermal is self-similar:
-billows grow with it, Scorer 1957), and the mod selects only billowing-phase frames (FxAtlas.puffFrame). Recompute "detail"
-from finished atlas frames without baking:
-  uv run tools/bake_fx/pack.py --detail [<texture folder>]
-
 Nuclear fireball surface: nukeball.bin next to the atlas (textures/fx; read by client/nuclear/NukeBallSurface):
 each baked frame has a directional map from the ball center (octahedral, {BALL_N}², y axis up); each texel holds pattern p:
 how many times the surface temperature excess here exceeds the mean. The surface is what is seen looking radially at the
@@ -71,7 +53,6 @@ from PIL import Image
 
 TILE = 128
 FIREBALL_TILE = 256
-FRAMES = 16
 # fireball: frames of everything and burning; motion vector maps - 128², offset up to {FIREBALL_FLOW} frame pixels 256
 FIREBALL_FRAMES = 48
 BURN_FRAMES = 32
@@ -84,7 +65,6 @@ DOWN, DOWN_SOFT = 1.5, 0.3
 FIREBALL = 1.3
 # edge of the ball's substance - in density: thinner than this opacity haze fade to nothing smoothly
 EDGE_ALPHA = 0.05
-FLOW = 32.0
 # flame flipbook: frame and motion-vector tiles, displacement limit in frame pixels
 FLAME_TILE, FLAME_FLOW_TILE, FLAME_FLOW = 128, 64, 16.0
 # flame exposure key (film_exposure): presentation, the yellow-white core at the brightest share, tongues orange and red
@@ -398,143 +378,6 @@ def flame(src, out):
           "\n  flow p99", [round(v, 1) for v in flows])
 
 
-SIDES_A = ("right", "top", "back")
-SIDES_B = ("left", "bottom", "front")
-
-
-def detail(tiles):
-    """Fine frame structure billows: tiles - (opacity, light maps rgb a and b) frames; at the most swirling one - 1."""
-    out = []
-    for a, rgb in tiles:
-        inside = a > 0.5
-        spread = []
-        for name in ("a", "b"):
-            for c in range(3):
-                ch = rgb[name][..., c]
-                smooth = cv2.blur(ch.astype(np.float32), (7, 7))
-                spread.append(float(np.std((ch - smooth)[inside])) if inside.any() else 0.0)
-        out.append(float(np.mean(spread)))
-    top = max(out) or 1
-    return [round(v / top, 4) for v in out]
-
-
-def detail_only(dest):
-    """“detail” in puff6.json and spray6.json - by sheet frames (maps - degree 1/2,2, back to linear)."""
-    for prefix in ("puff6", "spray6"):
-        path = os.path.join(dest, f"{prefix}.json")
-        if not os.path.exists(path):
-            continue
-        tiles = []
-        for k in range(FRAMES):
-            rgb = {}
-            for name in ("a", "b"):
-                img = np.asarray(Image.open(os.path.join(dest, f"{prefix}{name}_{k:02d}.png")).convert("RGBA"), dtype=np.float64) / 255
-                rgb[name] = img[..., :3] ** 2.2
-                a = img[..., 3]
-            tiles.append((a, rgb))
-        meta = json.load(open(path, encoding="utf-8"))
-        meta["detail"] = detail(tiles)
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(meta, f)
-        print(prefix, "detail", meta["detail"])
-
-
-def puff(src, out, prefix="puff6", like=None):
-    """billows (prefix is the name of the frames on the sheet). like - puff6.json smoke: splash maps are reduced to its “diffuse” (the layer has one
-     map measure for all billows, FxSixLight), their own measure is in “own”."""
-    meta = json.load(open(os.path.join(src, "meta.json")))
-    picks = meta["picks"][-FRAMES:]
-    maps = []
-    for i in picks:
-        m = {s: load(os.path.join(src, f"{s}_{i:03d}.npy")) for s in SIDES_A + SIDES_B}
-        alpha = m["front"][..., 3]
-        light = {s: m[s][..., :3].mean(-1) / np.maximum(m[s][..., 3], 1e-4) for s in m}
-        maps.append((alpha, light))
-    # cards - in the same measure for all frames and sides: the brightest (back edge clearance) - 1, without cutting
-    lit = np.concatenate([l[x][a > 0.05].ravel() for a, l in maps for x in SIDES_A + SIDES_B])
-    norm = 1 / max(np.percentile(lit, 99.5), 1e-6)
-    # what the shader normalizes the maps to (white wall): the average light of billows on its opacity in the light from the front and the average on
-    #  six sides - a typical place of billows in the light of the sky comes out as a thick layer of its substance (color - from the mod)
-    num_f = sum(float(np.sum(l["front"] * a)) for a, l in maps)
-    num_d = sum(float(np.sum(np.mean([l[x] for x in SIDES_A + SIDES_B], 0) * a)) for a, l in maps)
-    den = sum(float(np.sum(a * a)) for a, l in maps)
-    front, diffuse = num_f / den * norm, num_d / den * norm
-    own = diffuse
-    if like is not None:
-        norm *= like["diffuse"] / diffuse
-        front, diffuse = front * like["diffuse"] / diffuse, like["diffuse"]
-    # render of the finished simulation (bake.py puff-vdb) - with your camera per frame: height - according to the scene (voxels per pixel)
-    scale = meta.get("scale", [1.0] * len(meta["picks"]))[-FRAMES:]
-    tiles, growth, r0 = [], [], None
-    for (alpha, light), k in zip(maps, scale):
-        cx, cy, _, extent = centre(alpha, 0.05)
-        half = max(extent * 1.04, 8)
-        r0 = r0 or half * k
-        growth.append(round(float(half * k / r0), 4))
-        a = crop(alpha, cx, cy, half)
-        rgb = {name: crop(np.stack([np.clip(light[s] * norm, 0, 1) for s in sides], -1), cx, cy, half) for name, sides in (("a", SIDES_A), ("b", SIDES_B))}
-        # edge of the frame - to zero (the last 8 % of the radius): the frame is along the edge of the substance 0,05, and on thick billows the cut at the edge of the square
-        #  was a straight line
-        yy, xx = np.mgrid[0:TILE, 0:TILE]
-        rr = np.hypot(xx - TILE / 2 + 0.5, yy - TILE / 2 + 0.5) / (TILE / 2)
-        a = a * np.clip((1 - rr) / 0.08, 0, 1)
-        tiles.append((a, rgb))
-    # growth - does not decrease: the mod takes a frame according to the growth of its cloud (FxAtlas.puffFrame - reverse search according to an increasing table),
-    #  and the edge of an uneven cap can retreat by a percentage per frame or two
-    growth = [round(float(g), 4) for g in np.maximum.accumulate(growth)]
-    for k, (a, rgb) in enumerate(tiles):
-        for name in ("a", "b"):
-            save_rgba(np.clip(rgb[name], 0, 1) ** (1 / 2.2), a, os.path.join(out, f"{prefix}{name}_{k:02d}.png"))
-        # motion vectors to the next frame: by opacity (shape), Farneback
-        if k + 1 < len(tiles):
-            prev = np.clip(a * 255, 0, 255).astype(np.uint8)
-            nxt = np.clip(tiles[k + 1][0] * 255, 0, 255).astype(np.uint8)
-            flow = cv2.calcOpticalFlowFarneback(prev, nxt, None, 0.5, 3, 15, 3, 5, 1.2, 0)
-        else:
-            flow = np.zeros((TILE, TILE, 2), np.float32)
-        flow = np.clip(flow, -FLOW, FLOW)
-        enc = np.stack([0.5 + flow[..., 0] / (2 * FLOW), 0.5 + flow[..., 1] / (2 * FLOW), np.full((TILE, TILE), 0.5)], -1)
-        save_rgba(enc, np.ones((TILE, TILE)), os.path.join(out, f"{prefix}v_{k:02d}.png"))
-    data = {"tile": TILE, "frames": FRAMES, "maps": "abv", "flow": FLOW, "front": round(front, 4), "diffuse": round(diffuse, 4),
-            "own": round(own, 4), "growth": [float(g) for g in growth], "detail": detail(tiles)}
-    if "view" in meta and prefix not in ("puff6", "spray6"):
-        # billows from the finished simulation (bake.py clubs-vdb): frame - the share of the simulation’s life from the first taken to the last
-        span = max(picks[-1] - picks[0], 1)
-        data.update({"life": [round((i - picks[0]) / span, 4) for i in picks], "source_frames": picks, "view": meta["view"],
-                     "mirror": meta.get("mirror", False), "round": meta.get("round", False)})
-    with open(os.path.join(out, f"{prefix}.json"), "w", encoding="utf-8") as f:
-        json.dump(data, f)
-    print("puff frames", picks, "norm", round(norm, 3), "front", round(front, 3), "diffuse", round(diffuse, 3), "growth", growth)
-
-
-def remeasure(dest, prefix, like):
-    """Billows cards prefix on the sheet - to the extent of new smoke (like - his puff6.json): the layer has one map scale for all billows
-    (FxSixLight), and billows of smoke is baked again without splashes. Light - linear (on the sheet - degree 1/2,2), the alpha is the same."""
-    meta = json.load(open(os.path.join(dest, f"{prefix}.json")))
-    k = like["diffuse"] / meta["diffuse"]
-    if abs(k - 1) < 1e-6:
-        return
-    for i in range(meta["frames"]):
-        for name in ("a", "b"):
-            path = os.path.join(dest, f"{prefix}{name}_{i:02d}.png")
-            img = np.asarray(Image.open(path).convert("RGBA"), np.float64) / 255
-            save_rgba(np.clip(img[..., :3] ** 2.2 * k, 0, 1) ** (1 / 2.2), img[..., 3], path)
-    meta["front"], meta["diffuse"] = round(meta["front"] * k, 4), like["diffuse"]
-    with open(os.path.join(dest, f"{prefix}.json"), "w", encoding="utf-8") as f:
-        json.dump(meta, f)
-    print(prefix, "maps remeasured ×", round(k, 4))
-
-
-BALL_N = 128
-BALL_TAU = 10.0
-BALL_P = 2.0
-# 15 kt in the air (mod): ball radius, second maximum, center rise (CloudModel: (9840 − 1,3·R)·(1 − e^(−t/121)) m)
-BALL_R_M = 70.0 * 15 ** 0.4
-BALL_TMAX = 0.032 * 15 ** 0.5
-BALL_RISE_M, BALL_RISE_TAU = 9840 - 1.3 * BALL_R_M, 121.0
-T_AIR, T_PEAK, COOLING = 288.0, 7700.0, 0.35
-
-
 def octa_dirs(n):
     """The texel directions of the octahedral map are n×n (middle), the y axis is up; and texel solid angle."""
     u = (np.arange(n) + 0.5) / n * 2 - 1
@@ -638,26 +481,11 @@ def nukeball(src, dest, preview=None):
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "--detail":
-        detail_only(sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(__file__), "../../mod/src/main/resources/assets/incoming/textures/fx/particle"))
-        sys.exit(0)
     bake = sys.argv[1]
     dest = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(__file__), "../../mod/src/main/resources/assets/incoming/textures/fx/particle")
     if os.path.isdir(os.path.join(bake, "fireball")):
         fireball(os.path.join(bake, "fireball"), dest)
     if os.path.isdir(os.path.join(bake, "flame")):
         flame(os.path.join(bake, "flame"), dest)
-    if os.path.isdir(os.path.join(bake, "puff")):
-        puff(os.path.join(bake, "puff"), dest)
     if os.path.isdir(os.path.join(bake, "nukeball")):
         nukeball(os.path.join(bake, "nukeball"), os.path.join(dest, ".."), os.environ.get("NUKEBALL_PREVIEW"))
-    # billows from other ready-made simulations (bake.py clubs-vdb --kind <name>): frames <name>6a/b/v_* and <name>6.json, maps - to a limited extent smoke
-    for kind in sorted(os.listdir(bake)):
-        if kind in ("fireball", "flame", "puff", "spray", "nukeball") or not os.path.exists(os.path.join(bake, kind, "meta.json")):
-            continue
-        if "view" in json.load(open(os.path.join(bake, kind, "meta.json"))):
-            puff(os.path.join(bake, kind), dest, kind + "6", json.load(open(os.path.join(dest, "puff6.json"))))
-    if os.path.isdir(os.path.join(bake, "spray")):
-        puff(os.path.join(bake, "spray"), dest, "spray6", json.load(open(os.path.join(dest, "puff6.json"))))
-    elif os.path.isdir(os.path.join(bake, "puff")) and os.path.exists(os.path.join(dest, "spray6.json")):
-        remeasure(dest, "spray6", json.load(open(os.path.join(dest, "puff6.json"))))

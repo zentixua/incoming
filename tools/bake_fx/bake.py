@@ -1,11 +1,8 @@
-"""Bake fireball and smoke billow images for the effects layer: Blender (Mantaflow, Cycles), free.
+"""Bake fireball and flame images for the effects layer: Blender (Mantaflow, Cycles), free.
 
-  blender --background --factory-startup --python tools/bake_fx/bake.py -- <folder> [fireball|puff|spray|all|nukeball] [--res N] [--draft] [--cpu]
+  blender --background --factory-startup --python tools/bake_fx/bake.py -- <folder> [fireball|all|nukeball] [--res N] [--draft] [--cpu]
   blender … bake.py -- <folder> fireball-vdb --vdb <.vdb frame folder> [--frames 1,2,…] [--tile N] [--samples N] [--draft] [--cpu]
   blender … bake.py -- <folder> flame-vdb --vdb <.vdb frame folder> [--first N] [--tile N] [--samples N] [--cpu]
-  blender … bake.py -- <folder> puff-vdb --vdb <.vdb frame folder> --frames 60,66,… [--cap] [--tau T] [--tile N] [--samples N]
-  blender … bake.py -- <folder> clubs-vdb --vdb <.vdb frame folder> --kind <name> --frames a,b,… [--view side|front|top] [--mirror]
-                     [--round] [--wedge DEG] [--tau T] [--tile N] [--samples N] [--draft] [--cpu]
 
 Next: tools/bake_fx/pack.py packs frames onto the layer atlas (fx/particle/*.png and fx/particle/flipbooks.json).
 
@@ -26,17 +23,6 @@ supplies size and time, and a frame is a fraction of lifetime.
   time is in burn-time fractions.
 - flame-vdb — flame tongues for fire particles (flame_vdb): JangaFX "Small Campfire" OpenVDB frames (EmberGen, CC0, same
   page), {FLAME_FRAMES} consecutive frames of its steady looping fire, the same emission law as the fireball.
-- puff-vdb — smoke billow on the mod atlas: cloud cap from a ready-made simulation (JangaFX "Ground Explosion" OpenVDB
-  frames, CC0), six suns as for puff (puff_vdb below, source: SOURCES.md).
-- clubs-vdb — the same billow from any other ready-made simulation (soil ejecta, crushing dust, airburst cloud):
-  frame is a simulation lifetime fraction (16 frames chosen by the baker), one optical thickness across frames,
-  six suns, view along one axis, no straight cut (floor by mirroring; skip frames with a domain wall across the view);
-  details at clubs_vdb.
-- puff — previous smoke billow from our Mantaflow (fluffy ball; atlas now uses puff-vdb): gas emitted in every direction,
-  without buoyancy (mod model supplies rise and drift), billowing and spreading.
-  Six renders per frame with one sun on the right, left, top, bottom, front and back (six-sided lighting), black world;
-  albedo {PUFF_ALBEDO}, asymmetry {PUFF_G}: halfway between soot (0.25; 0.5) and dust (0.8; 0.6). The mod supplies material
-  color; maps only describe light passing through a billow (⚠ approximation).
 Orthographic side camera (along +Y): right is +X, up is +Z, toward camera is −Y. Cycles renders on the GPU (OptiX):
 run only when Artem's game is closed (tools/laptop_job.sh).
 - nukeball — nuclear fireball surface (below, at nukeball()): Mantaflow only, no render, on the CPU
@@ -49,7 +35,6 @@ import sys
 
 import bpy
 import numpy as np
-from mathutils import Vector
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 OUT = os.path.abspath(argv[0] if argv else "bake-out")
@@ -75,7 +60,6 @@ FLAME_SOOT = 3.0
 SOOT_PER_M = 10.0 / D_BALL
 C2 = 1.4388e-2
 LAMBDA = 555e-9
-PUFF_ALBEDO, PUFF_G = 0.55, 0.55
 # Mantaflow: buoyancy of heat, combustion rate and combustion fraction while there is an influx of vapors (⚠ selection of the shape for CCPS:
 # , the ball grows to D for the first fifth of combustion, t burns, floats up; pack.py writes what happened)
 BETA, BURN_RATE, INFLOW = 5.0, 0.5, 0.4
@@ -105,7 +89,7 @@ def reset(tile):
         sc.cycles.device = "GPU"
     sc.cycles.samples = SAMPLES
     sc.cycles.use_denoising = True
-    if WHAT in ("fireball-vdb", "flame-vdb", "puff-vdb", "clubs-vdb"):
+    if WHAT in ("fireball-vdb", "flame-vdb"):
         # Cycles' denoiser filters radiance, not transparent-volume alpha. Every pixel needs the
         # full sample count before downsampling; adaptive RGB convergence leaves speckled soot.
         sc.cycles.use_adaptive_sampling = False
@@ -482,343 +466,6 @@ def flame_vdb(src):
         json.dump(meta, fo)
 
 
-LIGHTS = {"right": (-1, 0, 0), "left": (1, 0, 0), "top": (0, 0, -1), "bottom": (0, 0, 1), "front": (0, 1, 0), "back": (0, -1, 0)}
-
-
-def sun(direction, strength):
-    """The sun, whose light travels along direction (from the source to the cloud)."""
-    d = Vector(direction).normalized()
-    bpy.ops.object.light_add(type="SUN")
-    lamp = bpy.context.active_object
-    lamp.data.energy = strength
-    lamp.data.angle = math.radians(0.5)
-    lamp.rotation_euler = (-d).to_track_quat("Z", "Y").to_euler()
-    return lamp
-
-
-# billows splashes (explosion on water, WaterBlast mod): gas droplets heavier than air - thrown up and in all directions and falls
-#  back (density buoyancy is negative, without heat), swirls weaker than smoke; the drops almost do not absorb
-#  (albedo - {SPRAY_ALBEDO}) and scatter forward (asymmetry - {SPRAY_G}, like condensation drops CloudModel.DROP_G).
-#  The rise, size and time of the column are given by the mod model - frames only as the substance of the splash diverges and falls (⚠ selection of shape).
-SPRAY_ALBEDO, SPRAY_G = 0.99, 0.85
-CLUBS = {
-    "puff": dict(alpha=0.0, vorticity=0.6, z=0.0, normal=3.0, random=0.6, up=0.3, albedo=PUFF_ALBEDO, g=PUFF_G, density=8.0, bounces=6),
-    # splashes are optically thick (a column of water is tens of thicknesses, WaterBlast): the light in them is scattered many times, and drops with
-    #  asymmetry 0,85 glow white from all sides, and not just in the light; reflections in volume - how much thicker is needed
-    "spray": dict(alpha=-1.5, vorticity=0.25, z=-1.5, normal=1.5, random=1.0, up=4.0, albedo=SPRAY_ALBEDO, g=SPRAY_G, density=600.0,
-                  bounces=32),
-}
-
-
-def puff(kind="puff"):
-    c = CLUBS[kind]
-    frames = 40 if DRAFT else 120
-    sc = reset(TILE)
-    sc.frame_start, sc.frame_end = 1, frames
-    size = 8.0
-    dom, ds = domain(size, -size / 2, kind, frames)
-    ds.alpha = c["alpha"]
-    ds.beta = 0.0
-    ds.vorticity = c["vorticity"]
-    flow, fs = flow_sphere(0.6, c["z"], kind)
-    fs.flow_type = "SMOKE"
-    fs.temperature = 0.0
-    fs.density = 1.0
-    fs.smoke_color = (0.5, 0.5, 0.5)
-    fs.velocity_normal = c["normal"]
-    fs.velocity_random = c["random"]
-    fs.velocity_coord = (0, 0, c["up"])
-    pulse(fs, 4)
-    bake(dom)
-    mat = bpy.data.materials.new(kind)
-    mat.use_nodes = True
-    nt = mat.node_tree
-    for n in list(nt.nodes):
-        nt.nodes.remove(n)
-    out = nt.nodes.new("ShaderNodeOutputMaterial")
-    vol = nt.nodes.new("ShaderNodeVolumePrincipled")
-    nt.links.new(vol.outputs[0], out.inputs["Volume"])
-    nt.links.new(math_node(nt, "MULTIPLY", attr(nt, "density"), c["density"]), vol.inputs["Density"])
-    sc.cycles.volume_bounces = c["bounces"]
-    sc.cycles.max_bounces = max(sc.cycles.max_bounces, c["bounces"])
-    vol.inputs["Color"].default_value = (c["albedo"], c["albedo"], c["albedo"], 1)
-    vol.inputs["Anisotropy"].default_value = c["g"]
-    dom.data.materials.clear()
-    dom.data.materials.append(mat)
-    camera(size, 0)
-    lamps = {k: sun(v, math.pi) for k, v in LIGHTS.items()}
-    os.makedirs(os.path.join(OUT, kind), exist_ok=True)
-    # frames that will go to the sheet (pack.py takes 16 from the eighth to the last): the age step increases - billows the slower
-    picks = sorted({8 + round((frames - 8) * (i / 15) ** 1.4) for i in range(16)})
-    for frame in picks:
-        sc.frame_set(frame)
-        for name, lamp in lamps.items():
-            for other in lamps.values():
-                other.hide_render = other is not lamp
-            exr = os.path.join(OUT, kind, f"{name}_{frame:03d}.exr")
-            sc.render.filepath = exr
-            bpy.ops.render.render(write_still=True)
-            save_npy(exr, exr[:-4] + ".npy")
-    with open(os.path.join(OUT, kind, "meta.json"), "w") as f:
-        json.dump({"frames": frames, "picks": picks, "view_m": size, "albedo": c["albedo"], "g": c["g"]}, f)
-
-
-# billows of smoke from the finished simulation (puff-vdb): frames OpenVDB with field density (free CC0 simulation JangaFX EmberGen,
-# "Ground Explosion": https://jangafx.com/software/embergen/download/free-vdb-animations/ - download and unpack, do not put in the
-#  repository) - the same six suns, albedo and asymmetry as ours (puff), without radiation: in the frame —
-# just as the light passes billows. Its Mantaflow gave a fluffy ball (~96 cells across the diameter, wavelet noise along the
-#  edge - “cotton wool”, even light inside), the EmberGen - billows of a real explosion cloud. take cap - the substance above the neck (the narrowest
-#  place between the dust near the ground and the cap, {CAP_FROM}–{CAP_TO} cloud height, with a soft edge {CAP_SOFT} height); stem and dust from the
-#  earth mod draws with its billows. the cap is removed from above, along the axis of the cloud: from the side, the cut lay with the straight bottom of each frame
-#  (the width of the stem and the bottom of the cap is 27–49 % of the frame), and against the lying dust of the raid it stood up as a wall with a steep edge (review
-# #443); the top cut is behind the thick cap, and the edge of the frame is its billows on all sides (the top of the frame is +y simulation). Thickness —
-# {VDB_PUFF_TAU} across the middle of the frame (median thickness along the silhouette): the mod has its own opacity and color (CloudModel),
-#  maps give the shape of the billows and the shadow over them; in the simulation the smoke melts towards the end (its dissipation), but in the mod it follows its law, so
-#  the thickness of the frames is the same. cap is written with its own frame OpenVDB (field density, source conversion). The camera is
-#  orthographic for each frame (frame - cap), its measure is in meta.json (“scale”, voxels per render pixel): pack.py
-#  counts growth in one measure.
-VDB_PUFF_TAU = float(argv[argv.index("--tau") + 1]) if "--tau" in argv else 12.0
-CAP_FROM, CAP_TO, CAP_SOFT = 0.12, 0.6, 0.06
-# substance closer than that many voxels to the edge of the simulation area (except for the floor) - cut off by its wall
-WALL = 3
-
-
-def cap_neck(arr):
-    """The height of the cloud neck (index according to z of the x·y·z array): the narrowest point of the silhouette on the side between the dust near the ground and the cap."""
-    proj = arr.sum(axis=1)
-    width = (proj > 0.05 * proj.max()).sum(axis=0)
-    nz = arr.shape[2]
-    lo, hi = int(CAP_FROM * nz), int(CAP_TO * nz)
-    return lo + int(np.argmin(width[lo:hi]))
-
-
-def cap_mask(arr):
-    """The fraction of substance cap in each voxel: 1 above the neck, below - goes out at CAP_SOFT cloud height."""
-    neck = cap_neck(arr)
-    soft = max(CAP_SOFT * arr.shape[2], 2.0)
-    z = np.arange(arr.shape[2], dtype=np.float32)[None, None, :]
-    return np.clip((z - (neck - soft)) / soft, 0, 1).astype(np.float32), neck
-
-
-def round_footprint(arr, view=2):
-    """cap on top - elongated spot (axes of inertia 1,4–1,7: 1): billows mode - Gaussian with square axes σh × σv, and a frame elongated along
-     diagonally would be placed its oblique stripe with long straight sides (in large billows of dust there is a wall near the eye, review
-    #443). The spot is compressed along the major axis to a round one (the billows are the same, slightly flattened): the density is recalculated in
-     the same voxels, horizontally - bilinearly, the vertical thickness at each point is the same. Compression is by data, and not by
-     transforming the object: the object matrix Blender is location, rotation and scale along its axes, the shift does not hold in it.
-    view is the view axis (the projection along it is compressed; the cap on top has z). Returns the field and the previous axes ratio."""
-    if view != 2:
-        # the axis of view is the last one: compression occurs in the plane of the first two, then the axis is in place
-        order = [k for k in range(3) if k != view] + [view]
-        out, ratio = round_footprint(np.ascontiguousarray(arr.transpose(order)), 2)
-        return np.ascontiguousarray(out.transpose(np.argsort(order))), ratio
-    proj = arr.sum(axis=2)
-    nx, ny = proj.shape
-    ii, jj = np.nonzero(proj > 0)
-    wgt = proj[ii, jj]
-    xy = np.stack([ii, jj], 1).astype(np.float64)
-    centre = np.average(xy, axis=0, weights=wgt)
-    ev, vec = np.linalg.eigh(np.cov((xy - centre).T, aweights=wgt))
-    ratio = float(np.sqrt(ev[1] / ev[0]))
-    # where to take the point (x, y): reverse compression - stretching along the major axis
-    back = vec @ np.diag([1.0, ratio]) @ vec.T
-    gx, gy = np.meshgrid(np.arange(nx, dtype=np.float64), np.arange(ny, dtype=np.float64), indexing="ij")
-    sx = centre[0] + back[0, 0] * (gx - centre[0]) + back[0, 1] * (gy - centre[1])
-    sy = centre[1] + back[1, 0] * (gx - centre[0]) + back[1, 1] * (gy - centre[1])
-    inside = (sx >= 0) & (sx <= nx - 1) & (sy >= 0) & (sy <= ny - 1)
-    sx, sy = np.clip(sx, 0, nx - 1.001), np.clip(sy, 0, ny - 1.001)
-    x0, y0 = sx.astype(int), sy.astype(int)
-    fx, fy = (sx - x0)[..., None], (sy - y0)[..., None]
-    out = (arr[x0, y0] * (1 - fx) * (1 - fy) + arr[x0 + 1, y0] * fx * (1 - fy) + arr[x0, y0 + 1] * (1 - fx) * fy
-           + arr[x0 + 1, y0 + 1] * fx * fy)
-    return (out * inside[..., None]).astype(np.float32), ratio
-
-
-# billows from any ready-made simulation (clubs-vdb): the same as cap (six suns, one frame thickness, camera per frame, measure of
-#  growth), but the frame is the entire simulation filmed along one axis (--view: side - along y, front - along x, top - from above, along z;
-#  for all the top of the frame - at the top of the simulation, for top - +y), and not cap. Frame - the share of the life of the simulation: 16 of its frames that
-#  was chosen by the baker (--frames) - they go into the mod according to the share of the life of their phenomenon. The frame does not have a direct cut:
-#  - the floor of the area (the ground from which the dust rose) - by reflection (--mirror): the substance near a solid wall without friction is the same as
-#   , which is half of a free cloud of twice the mass reflected in it (reflection method); from the side, the bottom of the frame is then not
-#    straight, and billows mod puts the reflected half under the relief;
-#  - the wall of the area across the view would cut off the silhouette straight - such a frame is not taken (like the cap); along the view, the wall
-#    cuts only the thickness along the ray, and not the silhouette, and the frame is good;
-#  - the elongated silhouette is compressed to a round one (--round, like the cap above): the shape of the cloud is set by the mod gauss, not the frame;
-#  - a ring (torus of dust) - not a lump: --wedge takes a piece of it so many degrees wide, facing the camera (wedge_mask).
-# Light - six suns with albedo and asymmetry billows of smoke (CLUBS["puff"]): the color and opacity of the substance is from the mod.
-VIEWS = {"side": 1, "front": 0, "top": 2}
-
-
-def mirror_floor(arr, a, floor):
-    """Field arr (frame from the corner a according to the indices) with a reflection in the floor: everything below the floor is its reflection. The floor is the bottom of the
-     dust layer, not the wall of the region: at the wall EmberGen holds a boundary layer in 2–5 voxels with almost no matter (in Dust Shockwave
-     in frame 101 - 0–35 % of the largest layer), and the reflection in the wall itself placed an empty seam in the middle of the frame. The bottom is the first
-     layer from the wall, where the substances are not less than half of the largest layer in the lower quarter of the cloud. Returns the field and new
-    angle."""
-    k = max(0, floor - a[2])
-    layers = arr[:, :, k:].sum(axis=(0, 1))
-    low = layers[:max(3, len(layers) // 4)]
-    k += int(np.argmax(low >= 0.5 * low.max()))
-    floor = a[2] + k
-    above = arr[:, :, k:]
-    out = np.concatenate([above[:, :, ::-1], above], axis=2)
-    return np.ascontiguousarray(out), (a[0], a[1], floor - above.shape[2])
-
-
-def wedge_mask(arr, a, view, degrees):
-    """The proportion of matter in the wedge in azimuth around the middle of the spot (horizontally): a wedge with a width of degrees towards the camera (along the axis of the
-     view, towards the − view), the edges - softly at {WEDGE_SOFT} of its width. The ring of dust (Dust Shockwave) is not a lump, but a torus; lump
-    ring - a piece of it, removed from the outside: a piece of a roll of dust (the mod has a ring - gauss by sector, GroundDust)."""
-    proj = arr.sum(axis=2)
-    ii, jj = np.nonzero(proj > 0.05 * proj.max())
-    w = proj[ii, jj]
-    cx, cy = np.average(ii, weights=w), np.average(jj, weights=w)
-    x = np.arange(arr.shape[0], dtype=np.float32)[:, None] - cx
-    y = np.arange(arr.shape[1], dtype=np.float32)[None, :] - cy
-    # to the camera: for side (look along +y) - −y, for front (look along +x) - −x
-    toward = {1: -np.pi / 2, 0: np.pi}[view]
-    phi = np.angle(np.exp(1j * (np.arctan2(y, x) - toward)))
-    half = np.radians(degrees) / 2
-    u = np.clip((half - np.abs(phi)) / (WEDGE_SOFT * 2 * half) + 0.5, 0, 1)
-    return (u * u * (3 - 2 * u))[:, :, None].astype(np.float32)
-
-
-# the soft edge of the wedge is this fraction of its width
-WEDGE_SOFT = 0.25
-
-
-def puff_vdb(src, kind="puff", view=None, mirror=False, roundup=None, wedge=0.0):
-    """billows from the finished simulation: for puff-vdb - cloud cap (--cap: from above and compressed to round), for clubs-vdb - the entire
-     simulation along the view axis; description - above (puff-vdb and clubs-vdb)."""
-    import glob
-    import re
-
-    import openvdb
-    from mathutils import Matrix
-    files = sorted(glob.glob(os.path.join(src, "*.vdb")), key=lambda f: int(re.findall(r"(\d+)\.vdb$", f)[0]))
-    picks = [int(x) for x in argv[argv.index("--frames") + 1].split(",")]
-    cap = "--cap" in argv
-    if view is None:
-        view = "top" if cap else "side"
-    if roundup is None:
-        roundup = cap
-    axis = VIEWS[view]
-    os.makedirs(os.path.join(OUT, kind + "-vdb"), exist_ok=True)
-    # simulation area - the union of the frames of the field density of all frames (file metadata): the substance that rested against its
-    #  wall was cut off straight (for Ground Explosion the cap from the 126 frame rests against y = 285) - we don’t take such a frame
-    wall_lo, wall_hi = [1 << 30] * 3, [-(1 << 30)] * 3
-    for f in files:
-        for m in openvdb.readAllGridMetadata(f):
-            if m.name == "density" and "file_bbox_min" in m.metadata:
-                wall_lo = [min(wall_lo[k], m.metadata["file_bbox_min"][k]) for k in range(3)]
-                wall_hi = [max(wall_hi[k], m.metadata["file_bbox_max"][k]) for k in range(3)]
-    # cap (puff-vdb) does not take the wall along any axis except the floor; billows (clubs-vdb) - only across the line of sight
-    across = range(3) if kind == "puff" else [k for k in range(3) if k != axis]
-    frames = {}
-    for i in picks:
-        d = openvdb.read(files[i - 1], "density")
-        a, b = d.evalActiveVoxelBoundingBox()
-        arr = np.zeros((b[0] - a[0] + 1, b[1] - a[1] + 1, b[2] - a[2] + 1), np.float32)
-        d.copyToArray(arr, ijk=a)
-        neck, ratio = None, 1.0
-        if cap:
-            m, neck = cap_mask(arr)
-            arr = arr * m
-        # substance at the wall of the simulation area - until the spot is compressed (it moves the edge inward)
-        idx = np.argwhere(arr > 0.01 * arr.max())
-        lo, hi = idx.min(0) + np.array(a), idx.max(0) + np.array(a)
-        near = [k for k in across if hi[k] > wall_hi[k] - WALL] + [k for k in across if k < 2 and lo[k] < wall_lo[k] + WALL]
-        if near:
-            raise SystemExit(f"{kind}: frame {i} rests on the edge of the simulation area (axis {near}): cut straight, take earlier")
-        if wedge > 0:
-            arr = arr * wedge_mask(arr, a, axis, wedge)
-        if mirror:
-            arr, a = mirror_floor(arr, a, wall_lo[2])
-        if roundup:
-            arr, ratio = round_footprint(arr, axis)
-        path = os.path.join(OUT, kind + "-vdb", f"cap_{i:03d}.vdb")
-        g = openvdb.FloatGrid()
-        g.copyFromArray(arr, ijk=a, tolerance=1e-4)
-        g.name = "density"
-        g.transform = d.transform
-        openvdb.write(path, grids=[g])
-        # frame - where the density is noticeable (1 % highest), and not all active voxels
-        idx = np.argwhere(arr > 0.01 * arr.max())
-        lo, hi = idx.min(0) + np.array(a), idx.max(0) + np.array(a)
-        # thickness - along the camera's view
-        proj = arr.sum(axis=axis)
-        sil = proj > 0.05 * proj.max()
-        frames[i] = (lo, hi, VDB_PUFF_TAU / float(np.median(proj[sil])), path, neck, ratio)
-    c = CLUBS["puff" if kind not in CLUBS else kind]
-    sc = reset(TILE)
-    vol = bpy.data.volumes.new(kind)
-    vol.filepath = frames[picks[0]][3]
-    obj = bpy.data.objects.new(kind, vol)
-    sc.collection.objects.link(obj)
-    mat = bpy.data.materials.new(kind)
-    mat.use_nodes = True
-    nt = mat.node_tree
-    for n in list(nt.nodes):
-        nt.nodes.remove(n)
-    out = nt.nodes.new("ShaderNodeOutputMaterial")
-    pv = nt.nodes.new("ShaderNodeVolumePrincipled")
-    nt.links.new(pv.outputs[0], out.inputs["Volume"])
-    # Principled Volume itself multiplies “Density” by the field density (Density Attribute): here - only attenuation per voxel
-    sigma = nt.nodes.new("ShaderNodeValue")
-    nt.links.new(sigma.outputs[0], pv.inputs["Density"])
-    pv.inputs["Color"].default_value = (c["albedo"], c["albedo"], c["albedo"], 1)
-    pv.inputs["Anisotropy"].default_value = c["g"]
-    sc.cycles.volume_bounces = c["bounces"]
-    sc.cycles.max_bounces = max(sc.cycles.max_bounces, c["bounces"])
-    vol.materials.append(mat)
-    vol.grids.load()
-    # the camera looks along +y of the world, the top of the frame is +z of the world: the axis of view of the simulation by rotating the object is in +y of the world of
-    # top: rotation by 90° around x (z simulations → −y, y → z, top of frame — +y simulations); front: on 90° around z (x → y,
-    # y → −x); side - as is
-    turn = {"top": Matrix.Rotation(math.pi / 2, 4, "X"), "front": Matrix.Rotation(math.pi / 2, 4, "Z")}.get(view, Matrix.Identity(4))
-    obj.matrix_world = turn @ (vol.grids[0].matrix_object.inverted() if len(vol.grids) else Matrix.Identity(4))
-    bpy.ops.object.camera_add(rotation=(math.pi / 2, 0, 0))
-    cam = bpy.context.active_object
-    cam.data.type = "ORTHO"
-    sc.camera = cam
-    lamps = {k: sun(v, math.pi) for k, v in LIGHTS.items()}
-    os.makedirs(os.path.join(OUT, kind), exist_ok=True)
-    scale = []
-    ratios = []
-    for i in picks:
-        lo, hi, k, path, neck, ratio = frames[i]
-        ratios.append(round(ratio, 3))
-        # frame in the frame axes: to the right - x of the world, up - z of the world, towards the camera - −y of the world (corners of the index frame rotated by the object)
-        corners = [turn @ Vector((x, y, z)) for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])]
-        x0, x1 = min(p.x for p in corners), max(p.x for p in corners)
-        up0, up1 = min(p.z for p in corners), max(p.z for p in corners)
-        near, deep = min(p.y for p in corners), max(p.y for p in corners) - min(p.y for p in corners)
-        size = 1.08 * max(x1 - x0, up1 - up0) + 2
-        cam.data.ortho_scale = size
-        cam.data.clip_end = 10 * size + deep
-        cam.location = ((x0 + x1) / 2 + 0.5, near - 3 * size, (up0 + up1) / 2 + 0.5)
-        sigma.outputs[0].default_value = k
-        scale.append(size / TILE)
-        vol.filepath = path
-        vol.grids.load()
-        for name, lamp in lamps.items():
-            npy = os.path.join(OUT, kind, f"{name}_{i:03d}.npy")
-            if os.path.exists(npy):
-                continue
-            for other in lamps.values():
-                other.hide_render = other is not lamp
-            exr = npy[:-4] + ".exr"
-            sc.render.filepath = exr
-            bpy.ops.render.render(write_still=True)
-            save_npy(exr, npy)
-        print("vdb puff frame", i, "size", round(size, 1), "sigma", round(k, 4), "neck", neck, "axes", round(ratio, 2), flush=True)
-    with open(os.path.join(OUT, kind, "meta.json"), "w") as f:
-        json.dump({"source": src, "picks": picks, "scale": scale, "tau": VDB_PUFF_TAU, "cap": cap,
-                   "cap_soft": CAP_SOFT, "view": view, "mirror": mirror, "round": roundup, "wedge": wedge, "axes_before": ratios,
-                   "albedo": c["albedo"], "g": c["g"], "render_size": TILE, "samples": SAMPLES}, f)
-
-
-# fireball the nuke (surface for passage pall: MushroomField, mushroom.glsl): not combustion, but a bubble of hot air
 # after the second maximum - the mod has a ball 15 kt (R = 70·15^0,4 m, Glasstone and Dolan 2.12) no longer grows as a shock wave and
 #  floats up Mantaflow is an incompressible gas (Boussinesq), so it is only considered. what it can do: ascent and
 #  mixing with air. One field is the gas fraction of the ball c (density Mantaflow): it also has buoyancy (alpha, no heat),
@@ -953,18 +600,8 @@ if WHAT in ("fireball", "all"):
     fireball()
 if WHAT == "fireball-vdb":
     fireball_vdb(os.path.abspath(argv[argv.index("--vdb") + 1]))
-if WHAT in ("puff", "all"):
-    puff()
 if WHAT == "flame-vdb":
     flame_vdb(os.path.abspath(argv[argv.index("--vdb") + 1]))
-if WHAT == "puff-vdb":
-    puff_vdb(os.path.abspath(argv[argv.index("--vdb") + 1]))
-if WHAT == "clubs-vdb":
-    puff_vdb(os.path.abspath(argv[argv.index("--vdb") + 1]), argv[argv.index("--kind") + 1],
-             argv[argv.index("--view") + 1] if "--view" in argv else "side", "--mirror" in argv, "--round" in argv,
-             float(argv[argv.index("--wedge") + 1]) if "--wedge" in argv else 0.0)
-if WHAT in ("spray", "all"):
-    puff("spray")
 if WHAT == "nukeball":
     # --reuse: cache in OUT has already been calculated - just shoot frames (do not build a scene)
     if "--reuse" in argv:
