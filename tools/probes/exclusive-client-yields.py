@@ -15,7 +15,7 @@ with tempfile.TemporaryDirectory(prefix="incoming-review720-gpu-") as directory:
     root = Path(directory)
     scripts = root / "tools"
     scripts.mkdir()
-    for filename in ("client_scenario.sh", "gpu_lease.sh", "nested_kwin.sh", "laptop_job.sh"):
+    for filename in ("client_scenario.sh", "essential_loader.py", "gpu_lease.sh", "nested_kwin.sh", "laptop_job.sh"):
         shutil.copy2(repo / "tools" / filename, scripts / filename)
     helper = scripts / "gpu_lease.sh"
     source = helper.read_text()
