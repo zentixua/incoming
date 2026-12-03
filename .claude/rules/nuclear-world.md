@@ -33,10 +33,11 @@ paths:
   - The world's own changes must not stale plans (else a visible city replans at once, 1 Mt ruins 2–7 s late):
     `RuinPlan.normal` ignores daylight detector power; `RuinPlan.unburnt` accepts flash fire/burned flammables only in
     layer-reached chunks no player broke a block in (`PLAYER_BROKE`; `PlanCurrentTest`,
-    `minedPlankMakesPlanStaleBeforeTheFlash`). `-Dincoming.nukeDiag=true` logs stale-plan blocks and zone stalls ("DIAG").
+    `minedPlankMakesPlanStaleBeforeTheFlash`). `-Dincoming.nukeDiag=true` logs stale-plan blocks and zone stalls
+    ("DIAG").
   - Loads no neighbors except `RuinPlan.neighbourRadius`: world-path positions ≤ 2 blocks from the edge or near Sable
-    craft need radius 1; non-vanilla block entities (Create belts remove chains up to 20 blocks) radius 2. Trunks falling
-    into a neighbor wait for its ruins.
+    craft need radius 1; non-vanilla block entities (Create belts remove chains up to 20 blocks) radius 2. Trunks
+    falling into a neighbor wait for its ruins.
 - `RuinPlanner`: ruins as section deltas from `Blast` and `Collapse` over the original 3×3 window (`RuinWindow`: old
   blocks at an applied neighbor's plan positions), so a plan is identical in advance, on-site and in any chunk order.
   `RuinContext` per detonation: fractures, applied set, `ChunkShot` snapshots (palettes, heightmaps, sky sources from
@@ -69,21 +70,22 @@ paths:
   (strength < 0 or ≥ 50, `Props.fixed`).
   - Holds within `Props.span`; ground in structures (masonry) only if support did not lengthen. Masonry that held as a
     row between supports and now does not becomes a cantilever and falls (`towerWithPoolFalls`). Its fall repairs
-    distances only through it (`reroute`; a window rescan per cascade costs +40–50 %). Row ends support only with a span.
-    Masonry cascades > two spans from their chunk do not cross chunk lines (rare).
+    distances only through it (`reroute`; a window rescan per cascade costs +40–50 %). Row ends support only with a
+    span. Masonry cascades > two spans from their chunk do not cross chunk lines (rare).
   - Falls if the wave removed support (was within span or grew ≥ 3); falling blocks support nobody. Structures
     unsupported before the strike cascade only from broken blocks; natural arches stand (no unbounded connectivity pass:
     chunk seams, one more traversal of cost).
   - Leaves without trunks fall; water ≤ 4096 positions/16 wide with breached bottom drains; attached blocks follow;
     liquids beside a breach tick.
-  - `Debris`: 0.12 of fallen blocks land as own-material rubble, drifted by the decaying blast wind (0.2 m fragments) and
-    fall height; exact within 8 blocks, farther drift exported and each chunk imports `importFraction` of its own exports.
-    Containers fall straight with contents (`RuinPlan.moves`; `SLOW` states go through the world). Rubble rests at the
-    angle of repose (`repose`; `stackedChestsLandAsAHeap`); only piles roll, only onto open ground (air, plant, thin
-    snow), else a container loses items (`DebrisTest`).
+  - `Debris`: 0.12 of fallen blocks land as own-material rubble, drifted by the decaying blast wind (0.2 m fragments)
+    and fall height; exact within 8 blocks, farther drift exported and each chunk imports `importFraction` of its own
+    exports. Containers fall straight with contents (`RuinPlan.moves`; `SLOW` states go through the world). Rubble rests
+    at the angle of repose (`repose`; `stackedChestsLandAsAHeap`); only piles roll, only onto open ground (air, plant,
+    thin snow), else a container loses items (`DebrisTest`).
   - Conventional strikes reuse it (`StrikeSupport`, `warhead.md`): live snapshots with overlapping removals put back
     (`RuinWindow.restoring`), `Collapse.solve(w, blasts)` without `Detonation`: no third round, no cascade of
-    pre-unsupported structures (one drone dropped 2150 platform roof blocks), no `land()`. Support-rule changes hit both.
+    pre-unsupported structures (one drone dropped 2150 platform roof blocks), no `land()`. Support-rule changes hit
+    both.
 - `RuinPlan`: delta only (4 bytes per position, fires; heightmaps, sky sources, light checks precomputed). Replacement
   writes into sections and installs heightmaps; if "before" values or blocks differ (`sameBlocks`: fingerprints, then
   positions; the mod does not listen for chunk changes) it rescans plan columns. `checkBlock` per changed column, one
@@ -96,9 +98,9 @@ paths:
   nothing into the world (13 ms/chunk: the server thread cannot plan 32k chunks in a 90 s flight).
   - Heavy zone outside memory: disk in wave order (`ChunkStorage.read`, upgrade/parse in background, `DiskShots`), only
     final-block chunks (`DiskStatus.State.blocksFinal`: whole and 1.17 `below_zero_retrogen` chunks, almost all of
-    Zearth/Greenfield). Missing heightmaps (editor maps) are primed from blocks (`DiskShots.Read.primed`, ≤ 4 per window:
-    `Read.cost`). Logs "Ruins for strike #N ready" (with unread reasons), "far rings: X of Y ready". Disk planning
-    continues after detonation on half the pool.
+    Zearth/Greenfield). Missing heightmaps (editor maps) are primed from blocks (`DiskShots.Read.primed`, ≤ 4 per
+    window: `Read.cost`). Logs "Ruins for strike #N ready" (with unread reasons), "far rings: X of Y ready". Disk
+    planning continues after detonation on half the pool.
   - Memory capped at `PLANS_CAP` 512 MB; front LOD copies (`FrontLods`, `dh.md`) use the rest after disk plans. One
     area, one preparation. A prepared detonation takes preparation's location, ground and visibility
     (`NuclearPrep.planned`; weather changing in flight would seam the trace).
@@ -123,9 +125,10 @@ paths:
 - `ColumnScar` world-path replacement, fire counter; `BlockResponse` thresholds by `nuke_*` tags or strength.
 - `CraterJob`: bowl from each column's ground, never its top ground-tagged block (terracotta floors, roof gardens).
   `CraterGround.fit` fits a plane through the low surface around the bowl; `base` walks up from 3 below it: non-ground
-  under ground thinner than 6 (or, with a built block, thinner than tall, or within 3 of the plane) is a building; ground
-  columns and hill interiors (ores, caves, mineshafts) keep their surface; rim per column (`groundBurstDigsCraterProfile`,
-  `CraterGroundTest`). Plane saved once after the survey; a crater dug before it keeps per-column ground.
+  under ground thinner than 6 (or, with a built block, thinner than tall, or within 3 of the plane) is a building;
+  ground columns and hill interiors (ores, caves, mineshafts) keep their surface; rim per column
+  (`groundBurstDigsCraterProfile`, `CraterGroundTest`). Plane saved once after the survey; a crater dug before it keeps
+  per-column ground.
 
 ## Ground trace and light
 - Trace (`RuinPlanner.finish`, highest supporting block): blast strips turf (`STRIP_PSI`); light (`Grid.lit`: fluence
@@ -158,9 +161,9 @@ paths:
 ## Flash layer (`FlashScorch`)
 - Artem's decision: everything light does to the world happens with the flash; the wave only supplies pressure. One job
   per detonation (`NuclearWorld.scorches`), independent; errors remove the job; own time in slow-tick logs.
-- Order: visible units due within `URGENT_TICKS` (20) after seen ruins, before craters (`workUrgent`, earliest
-  deadline first; `seenRuinsKeepUpWithCrater`); unseen layers after unseen ruins (`ruinsPreparedDuringFlightFallWithFront`).
-  Own clock kinds (`KIND`, `COLLECT`); a kind refused by its own estimate with time left halves per tick
+- Order: visible units due within `URGENT_TICKS` (20) after seen ruins, before craters (`workUrgent`, earliest deadline
+  first; `seenRuinsKeepUpWithCrater`); unseen layers after unseen ruins (`ruinsPreparedDuringFlightFallWithFront`). Own
+  clock kinds (`KIND`, `COLLECT`); a kind refused by its own estimate with time left halves per tick
   (`WorkClock.STARVED_DECAY`, else one 5 ms unit blocks its kind forever: `WorkClockTest.starvedKindRecovers`). On a
   shared estimate the layer starved (904 of 915 late: `flashLayerBeatsABusyLane`, `nuke_flash_busy`).
 - Collection: in-memory chunks within `reach` and `ScarQueue.inRange`; visible by player distance, others by epicenter.
@@ -171,9 +174,9 @@ paths:
   `FlashFaces`, fires.
   - Fires only on dry fuel (`Kindling`: `pulse_paper`/`pulse_fabric`/`pulse_dry`; ray to the ball through air, glass
     (`GlassPath` ×0.8 once per window), no-collision cells; turf only in cured cells, downfall ≤ `DRY_DOWNFALL`), chance
-    `PulseIgnition.share`. Live turf, grass, leaves, wood never burn (`flashIgnitesOnlyDryFuel`). Rain is not in the plan
-    (vanilla rain puts lit exposed blocks out); `doFireTick` false: no flash fire (`Detonation.blockFire`). Wave-blown
-    fires (`Blowout.keep(psi)`) in `RuinPlan.blown`.
+    `PulseIgnition.share`. Live turf, grass, leaves, wood never burn (`flashIgnitesOnlyDryFuel`). Rain is not in the
+    plan (vanilla rain puts lit exposed blocks out); `doFireTick` false: no flash fire (`Detonation.blockFire`).
+    Wave-blown fires (`Blowout.keep(psi)`) in `RuinPlan.blown`.
 - Writes (`applyFlash`) no earlier than ignition light at the chunk's nearest point (`Detonation.flashTicks`,
   `FireballModel.thermalFraction`; pulse 10·t_max, 1.24 s at 15 kt).
 - No layer for: ruined chunks; chunks loaded after detonation; chunks near Sable craft without loaded neighbors, checked
@@ -206,11 +209,11 @@ paths:
   - Ready entries load in `SETTLE_ORDER` (8×8 tiles, rows inside) so held loads share light neighbours: 7.9 vs 8.7
     decodes per load in ready order (`RuinSettleOrderTest`). Keeping settled chunks 100 ticks longer (1.4–2.5) cost
     `ChunkMap.processUnloads` ~3 ms a tick, collapsed the window and halved progress: not kept.
-  - Window starts at 8, grows a quarter per second with spare lane time and external MSPT (mod lanes excluded) under
-    `50 − work budget − 5` ms, shrinks a quarter under pressure; no fixed ticket ceiling. Each non-memory admission also
-    waits `ChunkLoadPace`. Plan memory limits roots (two uncompressed snapshots, ≥ 1 MiB, per root; held work drains when
-    it falls). ≤ 128 reads, 2048 unconfirmed positions. Entries are filed by what they wait for (held/reading, load slot,
-    read) and only movable ones visited (visiting all 2048 per tick: window 5–16, server 40–47 % idle,
+  - Window starts at 8, grows a quarter per second with spare lane time and external MSPT (mod lanes excluded) under `50
+    − work budget − 5` ms, shrinks a quarter under pressure; no fixed ticket ceiling. Each non-memory admission also
+    waits `ChunkLoadPace`. Plan memory limits roots (two uncompressed snapshots, ≥ 1 MiB, per root; held work drains
+    when it falls). ≤ 128 reads, 2048 unconfirmed positions. Entries are filed by what they wait for (held/reading, load
+    slot, read) and only movable ones visited (visiting all 2048 per tick: window 5–16, server 40–47 % idle,
     `nuke_settle_visits`).
   - Runs on the common nuclear clock after player ruins, preparation and fallout. Blocked while any dimension prepares a
     strike in flight (`NuclearPrep.preparing`), never by a detonation's own zone behind the wave (that stops it for the
@@ -230,9 +233,9 @@ paths:
   - A held chunk waiting for neighbors takes `ScarQueue.holdForTile` within `tileHoldsLeft`; a job born under another
     scar's ticket has `mayHold=false` (`nuke_settle_neighbours`: finishes without timeout, incl. a Create plan needing
     radius 2).
-  - `RuinProgress` saves cursor and unconfirmed positions; confirm a chunk only after an async storage read sees its scar
-    (reads observe pending saves); a restart retries them even behind the cursor. Shutdown releases settlement tickets
-    before `StopDrain`; storage reads return only detached headers.
+  - `RuinProgress` saves cursor and unconfirmed positions; confirm a chunk only after an async storage read sees its
+    scar (reads observe pending saves); a restart retries them even behind the cursor. Shutdown releases settlement
+    tickets before `StopDrain`; storage reads return only detached headers.
   - Regressions `nuke_settle_disk`, `_restart`, `_budget`, `_visits`, `_load`, `_many`; `RuinSettleTest` (order,
     cursor restore/migration, admission growth/backoff).
 - `LateExposure`: `PulseJob`/`BlastFront` see only loaded entities, so on `EntityJoinLevelEvent` a body from disk is
@@ -248,11 +251,11 @@ paths:
   blocks before replacement (`BlastBody.free`), test bounds after (`ScarQueue.buried`), injure through
   `BlastFront.bury` under the budget; only with `Terrain.readyAround` (`getBlockCollisions` on a loading chunk waits).
 - Ruins precede the front by a tick, hits come after the impulse when glass is gone: before `apply`, bodies within chunk
-  + 5 blocks remember window ahead and wall behind (`BlastFront.remember` → `BlastBody.Before`); displacement is measured
-  at front arrival (`Hit` snapshots in `advance`), not hit time; walls on a thrown path use the current world.
-- Direct section writes skip `onRemove`, POI, Sable and block events. Near craft (`compat/SableTerrain`) `RuinPlan` calls
-  `SableCommonEvents.handleBlockChange` per position. Block entities and POIs change via `ColumnScar.replace`, which
-  first registers POIs missing from world data (WorldEdit/schematic cities; else PoiSection "never registered":
+  + 5 blocks remember window ahead and wall behind (`BlastFront.remember` → `BlastBody.Before`); displacement is
+  measured at front arrival (`Hit` snapshots in `advance`), not hit time; walls on a thrown path use the current world.
+- Direct section writes skip `onRemove`, POI, Sable and block events. Near craft (`compat/SableTerrain`) `RuinPlan`
+  calls `SableCommonEvents.handleBlockChange` per position. Block entities and POIs change via `ColumnScar.replace`,
+  which first registers POIs missing from world data (WorldEdit/schematic cities; else PoiSection "never registered":
   `poiInRuinsStayConsistent`). Write in place with `setBlockState` (the light thread reads sections); never
   `PalettedContainer.read` into live sections (reuses its array) or edit `copy()` (resize handler points to the old
   container: `RuinPlan.copyOf`). Never store whole sections: blackout darkens lamps in the palette
@@ -262,8 +265,8 @@ paths:
   steps get their own phase.
 - Slow nuclear ticks (> 50 ms) log a breakdown (waiting-job checks run to the tick deadline and count:
   `WorkClock.overdue`, `spent`); `INCOMING_JFR=profile` switches the JFR ring to profile settings.
-- `ChunkMap.getPlayers(pos, false)` excludes players whose chunk is still queued (where `ChunkSendGate` holds it): "player
-  sees chunk" is `getChunkTrackingView().contains` (`ScarQueue.watched`), else teleport chunks get ruins late.
+- `ChunkMap.getPlayers(pos, false)` excludes players whose chunk is still queued (where `ChunkSendGate` holds it):
+  "player sees chunk" is `getChunkTrackingView().contains` (`ScarQueue.watched`), else teleport chunks get ruins late.
 - Memory estimates: preparation sums retained preparation/context estimates over dimensions, worker buffers once
   (`NuclearPrep.memory`); disk reads check shared headroom per reservation; near snapshots leave room for their 5×5
   window; front copies count others' copies, not their own. Cancelled preparations keep disk/front-copy reservations
