@@ -493,12 +493,6 @@ public final class FireSmoke implements SmokeGrid.Source {
         }
     }
 
-    /** Never matter rows: with the volume on the plume is its own row. */
-    @Override
-    public boolean matterRows() {
-        return false;
-    }
-
     @Override
     public long seed() {
         return Double.doubleToLongBits(start) * 31 + Double.doubleToLongBits(x) * 17 + Double.doubleToLongBits(z);

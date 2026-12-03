@@ -725,7 +725,7 @@ public final class SmokePuffs {
         boolean matter = MatterRows.on();
         long frame = ++collectFrame;
         SmokeGrid.quads(seconds, view.camera().x, view.camera().y, view.camera().z,
-                b -> SmokeVisibility.visible(view, b), (s, sampledAt) -> matter && s.matterRows() ? MatterRows.sink(s, frame, view, out) : sink(view, out, s, sampledAt));
+                b -> SmokeVisibility.visible(view, b), (s, sampledAt) -> matter ? MatterRows.sink(s, frame, view, out) : sink(view, out, s, sampledAt));
     }
 
     /**

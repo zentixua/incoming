@@ -52,11 +52,12 @@ public final class SmokeGrid {
         default boolean budgeted() { return false; }
 
         /**
-         * Drawn by the volume as matter rows while the volume is on ({@code MatterRows}); false keeps the source's puffs: the
-         * nuclear sources (breach streaks, front dust, the flash's smoke) are hundreds of small clumps over kilometres, which
-         * ten capsules in emission order smeared into 300–660 m blobs over clear air.
+         * The source's matter lies in many small parts far apart (front dust patches around a blast, breach streaks and flash
+         * smoke over a nuclear city): each part, the matter from one {@link Sink#slot} call to the next, is its own capsule of the
+         * matter rows ({@code MatterRows}). Ten capsules in emission order over hundreds of such clumps smeared them into
+         * 300–660 m blobs over clear air.
          */
-        default boolean matterRows() { return true; }
+        default boolean scattered() { return false; }
 
         /**
          * Source has spray: water thrown upward and falling back (water explosion); clumps with more drops than
@@ -159,6 +160,12 @@ public final class SmokeGrid {
          * other places, sizes and frames in one frame. Without a call, clumps are numbered by emission order.
          */
         default void slot(int id) {}
+
+        /**
+         * The following matter is a new part of a {@link Source#scattered} source: the matter rows draw each part as one capsule
+         * of its own ({@code MatterRows}). A part's matter is emitted together; other sources' parts are ignored.
+         */
+        default void part() {}
 
         /**
          * The following matter is a part the source's hero volume draws ({@code HeroVolumes}: cap, stem, crushed skirt): the

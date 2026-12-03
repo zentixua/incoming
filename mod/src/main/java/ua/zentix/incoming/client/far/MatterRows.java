@@ -22,8 +22,9 @@ import java.util.Map;
  * clump), each moment-matched to one bin of the source's clumps; the bins split the clumps in emission order at equal shares
  * of extinction (a clump on a boundary split there), so a bin holds the same matter frame to frame. A source takes
  * {@link #ROWS_PER_SOURCE} rows by screen
- * size while rows last; past them, sources share rows one capsule each (the far, small ones merged, never dropped to puffs).
- * Render thread only.
+ * size while rows last; past them, sources share rows one capsule each (the far, small ones merged). A scattered source
+ * ({@link SmokeGrid.Source#scattered}: front dust patches, breach streaks, the flash's wisps) is one capsule per part instead,
+ * five a row in spatial order, within {@link #SCATTERED_ROWS} of the rows. Render thread only.
  */
 public final class MatterRows {
     /** Capsules per row and the texels holding them (two each: centre and σ; half-axis and peak extinction). */
@@ -33,6 +34,12 @@ public final class MatterRows {
     static final int ROWS_PER_SOURCE = 2;
     /** Most clumps captured per source per frame (a debris-smoke source's puffs beyond it share the last bin). */
     static final int MAX_CLUMPS = 512;
+    /** Most parts of a scattered source per frame ({@link SmokeGrid.Source#scattered}; parts past it are not drawn). */
+    static final int MAX_PARTS = 2048;
+    /** Share of the rows scattered sources' parts take at most: small matter never pushes the clouds' rows out. */
+    static final double SCATTERED_ROWS = 0.5;
+    /** Cell of the spatial order a scattered source's parts are packed into rows by, m ({@link #morton}). */
+    static final double PACK_CELL = 16;
 
     /** One source's clumps this frame: capsule data per clump (centre, half-axis, σ, extinction-weighted, colour sums). */
     static final class Capture implements SmokeGrid.Sink {
@@ -42,13 +49,20 @@ public final class MatterRows {
         int n;
         boolean heroPart;
         double share;
+        /** A scattered source's parts: where each starts among the clumps ({@link SmokeGrid.Sink#part}); the first at 0. */
+        int[] partFrom = new int[16];
+        int parts;
+        private final boolean scattered;
 
         Capture(SmokeGrid.Source source) {
             this.source = source;
+            scattered = source.scattered();
         }
 
         void begin() {
             n = 0;
+            parts = 1;
+            partFrom[0] = 0;
             joint.reset();
             heroPart = false;
             share = Math.clamp(source.heroShare(), 0, 1);
@@ -57,6 +71,18 @@ public final class MatterRows {
         @Override
         public void hero(boolean part) {
             heroPart = part;
+        }
+
+        @Override
+        public void part() {
+            if (!scattered || n == partFrom[parts - 1] || parts == MAX_PARTS) return;
+            if (parts == partFrom.length) partFrom = Arrays.copyOf(partFrom, 2 * parts);
+            partFrom[parts++] = n;
+        }
+
+        /** End of part j among the clumps. */
+        int partTo(int j) {
+            return j + 1 < parts ? partFrom[j + 1] : n;
         }
 
         @Override
@@ -70,10 +96,13 @@ public final class MatterRows {
             double es = ua.zentix.incoming.client.fx.smoke.CloudModel.SOOT_K * soot * keep, ed = SmokeGrid.dustK(dustR, dustG, dustB) * dust * keep, ew = SmokeGrid.DROP_K * water * keep;
             double e = es + ed + ew;
             if (!(e > 0)) return;
-            int i = Math.min(n, MAX_CLUMPS - 1);
+            // a scattered source's parts are each one capsule: its clumps are never merged into another part's
+            int cap = scattered ? MAX_PARTS : MAX_CLUMPS;
+            if (scattered && n >= cap) return;
+            int i = Math.min(n, cap - 1);
             if (i * 12 + 12 > c.length) c = Arrays.copyOf(c, c.length * 2);
             int at = i * 12;
-            if (n >= MAX_CLUMPS) {
+            if (n >= cap) {
                 // past the cap: merged into the last clump by its moments (rare: debris smoke of a whole raid in one source)
                 merge(at, x, y, z, Math.sqrt(sh * sv), e, es, ed * dustR + ew * SmokeGrid.DROP_W, ed * dustG + ew * SmokeGrid.DROP_W,
                         ed * dustB + ew * SmokeGrid.DROP_W);
@@ -188,24 +217,62 @@ public final class MatterRows {
         CAPTURES.values().removeIf(c -> c.source.ended());
         int k = 0;
         clumps = 0;
+        int scatteredRows = 0, budget = (int) (SCATTERED_ROWS * max), written = 0, caps = 0;
+        // scattered sources first, largest on screen first: each part one capsule, five a row in spatial order, within their share
+        int s = 0;
         for (Capture c : FRAME) {
-            if (c.n == 0 || k >= ORDER.length) continue;
+            if (c.n == 0 || !c.scattered || s >= ORDER.length) continue;
+            clumps += c.n;
+            ORDER[s] = c;
+            PRIO[s] = c.priority(eye);
+            s++;
+        }
+        sortByPriority(s);
+        for (int i = 0; i < s; i++) {
+            Capture c = ORDER[i];
+            int room = (budget - scatteredRows) * PER_ROW;
+            if (room <= 0) break;
+            if (PARTS.length < c.parts * 12) PARTS = new double[Math.max(c.parts * 12, 2 * PARTS.length)];
+            if (PACK.length < c.parts) PACK = new long[Math.max(c.parts, 2 * PACK.length)];
+            for (int j = 0; j < c.parts; j++) bin(c, c.partFrom[j], c.partTo(j), 1, PARTS, j * 12);
+            int take = c.parts;
+            if (take > room) {
+                // past the share, the parts nearest the eye (distance in float bits keeps the order)
+                for (int j = 0; j < c.parts; j++) {
+                    double d = Math.sqrt(sq(PARTS[j * 12] - eye.x) + sq(PARTS[j * 12 + 1] - eye.y) + sq(PARTS[j * 12 + 2] - eye.z));
+                    PACK[j] = (long) Float.floatToIntBits((float) d) << 20 | j;
+                }
+                Arrays.sort(PACK, 0, c.parts);
+                take = room;
+            } else {
+                for (int j = 0; j < c.parts; j++) PACK[j] = j;
+            }
+            for (int j = 0; j < take; j++) {
+                int q = (int) (PACK[j] & 0xFFFFF);
+                PACK[j] = morton(PARTS[q * 12], PARTS[q * 12 + 2]) << 20 | q;
+            }
+            Arrays.sort(PACK, 0, take);
+            int need = (take + PER_ROW - 1) / PER_ROW;
+            for (int r = 0; r < need; r++) {
+                int nr = Math.min(PER_ROW, take - r * PER_ROW);
+                for (int j = 0; j < nr; j++) System.arraycopy(PARTS, (int) (PACK[r * PER_ROW + j] & 0xFFFFF) * 12, BINS, j * 12, 12);
+                writeRow(table, row + (from + written) * HeroShape.TEXELS * 4, BINS, 0, nr, eye, c);
+                written++;
+                caps += nr;
+            }
+            scatteredRows += need;
+        }
+        Arrays.fill(ORDER, 0, s, null);
+        for (Capture c : FRAME) {
+            if (c.n == 0 || c.scattered || k >= ORDER.length) continue;
             clumps += c.n;
             ORDER[k] = c;
             PRIO[k] = c.priority(eye);
             k++;
         }
-        sources = k;
-        // largest on screen first (insertion by priority: a few hundred sources at most)
-        for (int i = 1; i < k; i++) {
-            Capture c = ORDER[i];
-            double p = PRIO[i];
-            int j = i - 1;
-            while (j >= 0 && PRIO[j] < p) { ORDER[j + 1] = ORDER[j]; PRIO[j + 1] = PRIO[j]; j--; }
-            ORDER[j + 1] = c;
-            PRIO[j + 1] = p;
-        }
-        int written = 0, caps = 0, merged = 0;
+        sources = k + s;
+        sortByPriority(k);
+        int merged = 0;
         // full sources while the rest can still share rows one capsule each
         int i = 0;
         for (; i < k; i++) {
@@ -242,30 +309,58 @@ public final class MatterRows {
         return written;
     }
 
+    private static double[] PARTS = new double[64 * 12];
+    private static long[] PACK = new long[64];
+
+    /** ORDER and PRIO's first k, largest on screen first (insertion by priority: a few hundred sources at most). */
+    private static void sortByPriority(int k) {
+        for (int i = 1; i < k; i++) {
+            Capture c = ORDER[i];
+            double p = PRIO[i];
+            int j = i - 1;
+            while (j >= 0 && PRIO[j] < p) { ORDER[j + 1] = ORDER[j]; PRIO[j + 1] = PRIO[j]; j--; }
+            ORDER[j + 1] = c;
+            PRIO[j + 1] = p;
+        }
+    }
+
+    /** Z-order key of the {@link #PACK_CELL} cell over (x, z), 40 bits: parts near each other share rows. */
+    static long morton(double x, double z) {
+        long a = Math.floorMod((long) Math.floor(x / PACK_CELL), 1L << 20), b = Math.floorMod((long) Math.floor(z / PACK_CELL), 1L << 20);
+        long key = 0;
+        for (int i = 0; i < 20; i++) key |= (a >> i & 1) << 2 * i | (b >> i & 1) << 2 * i + 1;
+        return key;
+    }
+
     private static void bin(Capture c, int bins, double[] out) {
-        bin(c, bins, out, 0);
+        bin(c, 0, c.n, bins, out, 0);
+    }
+
+    static void bin(Capture c, int bins, double[] out, int at) {
+        bin(c, 0, c.n, bins, out, at);
     }
 
     /**
-     * Source c's clumps in {@code bins} bins at equal shares of extinction in emission order, each moment-matched to a capsule
+     * Source c's clumps {@code from} to {@code to} (all of them, or one part of a scattered source) in {@code bins} bins at equal
+     * shares of extinction in emission order, each moment-matched to a capsule
      * into {@code out} at {@code at}: centre; half-axis along the principal direction of the bin's second moment; σ the mean of
      * the two across; extinction, soot extinction and colour sums. A clump across a share's boundary is split there by its
      * extinction, so the bins move with the matter: whole clumps jumped from one bin to the next as shares shifted (a water
      * strike's mist ring regrouped with its landing jets: up to 29 % of the near optical depth in one frame,
      * {@code WaterMatterSwitchTest}).
      */
-    static void bin(Capture c, int bins, double[] out, int at) {
+    static void bin(Capture c, int from, int to, int bins, double[] out, int at) {
         double total = 0;
-        for (int i = 0; i < c.n; i++) total += c.c[i * 12 + 7];
+        for (int i = from; i < to; i++) total += c.c[i * 12 + 7];
         double per = total / bins, used = 0;
-        int i = 0;
+        int i = from;
         for (int b = 0; b < bins; b++) {
             boolean last = b == bins - 1;
             double room = per;
             double w = 0, sx = 0, sy = 0, sz = 0, es = 0, cr = 0, cg = 0, cb = 0;
             double xx = 0, yy = 0, zz = 0, xy = 0, xz = 0, yz = 0, iso = 0;
             // the bin's share of the extinction, the clump at its boundary split there (used: what earlier bins took of clump i)
-            while (i < c.n && (last || room > 0)) {
+            while (i < to && (last || room > 0)) {
                 int q = i * 12;
                 double whole = c.c[q + 7], left = whole - used, e = last ? left : Math.min(left, room);
                 double f = whole > 0 ? e / whole : 0;

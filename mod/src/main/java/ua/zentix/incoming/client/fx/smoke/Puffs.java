@@ -86,8 +86,8 @@ public final class Puffs implements SmokeGrid.Source {
     private double lastFed = Double.NaN;
     static final double QUIET = 1;
     private boolean gone;
-    /** Drawn as matter rows ({@link SmokeGrid.Source#matterRows}); the flash's smoke over a nuclear city keeps its puffs. */
-    private boolean rows = true;
+    /** Each puff is its own capsule of the matter rows ({@link SmokeGrid.Source#scattered}): the flash's wisps over a nuclear city. */
+    private boolean scattered;
 
     /**
      * The puffs are the nodes of one trail of smoke left by a moving thing, drawn as a strip through them in birth order
@@ -114,15 +114,15 @@ public final class Puffs implements SmokeGrid.Source {
         if (trail && counted == generation) trailPuffs = Math.max(0, trailPuffs + delta);
     }
 
-    /** Keeps this source's puffs while the volume is on (the nuclear flash's smoke, {@link SmokeGrid.Source#matterRows}). */
-    public Puffs puffsOnly() {
-        rows = false;
+    /** The puffs lie far apart, each its own capsule ({@link SmokeGrid.Source#scattered}): the nuclear flash's smoke over a city. */
+    public Puffs spread() {
+        scattered = true;
         return this;
     }
 
     @Override
-    public boolean matterRows() {
-        return rows;
+    public boolean scattered() {
+        return scattered;
     }
 
     /**
@@ -242,6 +242,8 @@ public final class Puffs implements SmokeGrid.Source {
             double t = Math.max(0, now - p.born);
             Thermal th = p.thermal;
             double fade = fade(p, t);
+            // its own identity: the replay's rates and a scattered source's parts follow each puff, not the emission order
+            out.slot(p.id());
             out.blob(p.x + th.driftX(t), p.y + th.height(t), p.z + th.driftZ(t), th.sigmaH(t), th.sigmaV(t), p.soot * fade, p.dust * fade, 0,
                     dustR, dustG, dustB, th.kelvin(t), th.rise(t));
         }

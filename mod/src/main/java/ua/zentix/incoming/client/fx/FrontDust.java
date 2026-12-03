@@ -29,11 +29,18 @@ import java.util.List;
  * Unlike integer-tick particle delays, the source checks fractional-tick arrival: the ring does not appear all at once.
  */
 final class FrontDust implements SmokeGrid.Source {
-    /** Front dust stays puffs ({@link SmokeGrid.Source#matterRows}). */
+    /**
+     * The ring's patches are parts of the matter rows ({@link SmokeGrid.Source#scattered}), {@link #PART_LEVEL}'s groups (two
+     * patches along the arc by two rings, or a thinned level's groups) one capsule each: ten capsules in emission order cut
+     * across the ring.
+     */
     @Override
-    public boolean matterRows() {
-        return false;
+    public boolean scattered() {
+        return true;
     }
+
+    /** Thinning level ({@link #group}) whose groups are the capsules: two patches along the arc by two rings. */
+    static final int PART_LEVEL = 2;
 
     /**
      * Detachment patch: position, blast distance, front arrival and positive phase, grown billow horizontal σ,
@@ -51,24 +58,23 @@ final class FrontDust implements SmokeGrid.Source {
     /**
      * presentation: patch grid discretizes the ring, rather than counting soil particles. Same step along and across the ring,
      * {@link #STEP} m, wider for a large charge — at most {@link #PATCHES} patches (for a salvo — {@link #share}); a
-     * grown patch billow has σ = {@link #SPREAD} steps: neighbours overlap, no beads in the layer. Cost: {@code SmokePuffs}
-     * merges a source's billows every frame (pairwise below {@code SmokePuffs.INDEX_FROM} billows); the previous 24 × 64 grid (864 billows for Shahed, cross-ring step
-     * 2.2 m versus 5.6 along) cost ~1 ms of frame time per blast, multiplied for a salvo.
+     * grown patch billow has σ = {@link #SPREAD} steps: neighbours overlap, no beads in the layer. Cost: a capsule of the matter rows
+     * per {@link #PART_LEVEL} group (a quarter of the patches).
      */
     static final double STEP = 5.6, SPREAD = 0.6;
     static final int PATCHES = 400;
     /**
      * presentation: at most {@link #ALL_PATCHES} visible patches across all blasts ({@link #share}): beyond that,
      * blasts are thinned (first those above an equal share, oldest among them, then farthest) — a group's patches merge
-     * into one wider patch with the same mass, keeping the ring covered ({@link #thin}). Without a shared cap, eight
-     * Shaheds at one site drew eight overlapping layers of ~360 billows — effects layer +12 ms per frame versus main.
+     * into one wider patch with the same mass, keeping the ring covered ({@link #thin}). The cap bounds the volume's capsules for
+     * this dust (a quarter of it, {@link #PART_LEVEL}) however many blasts tear the ground at once.
      */
     static final int ALL_PATCHES = 800;
     /** Blasts with patches still visible (for the shared cap). */
     private static final List<FrontDust> LIVE = new ArrayList<>();
     /** Maximum thinning levels: each halves the count along arcs or across rings. */
     static final int LEVELS = 24;
-    /** {@code SmokePuffs} does not draw a billow below this opacity (centre opacity 0.004): its patch is no longer needed. */
+    /** A billow below this opacity (centre opacity 0.004) shows nothing: its patch is no longer needed. */
     static final double FAINTEST = 0.004;
     /**
      * presentation: mixed-layer height, vertical optical depth of lifted matter (stock per source area), and maximum optical depth
@@ -104,6 +110,9 @@ final class FrontDust implements SmokeGrid.Source {
     private double end;
     /** Groups at each level (−1 — not computed yet). */
     private final int[] groupCount = new int[LEVELS + 2];
+    /** Patch indices in emission order, part by part ({@link #parts}); where a part starts in that order. */
+    private int[] order = new int[0];
+    private boolean[] starts = new boolean[0];
 
     private FrontDust(@Nullable ClientLevel level, ChemicalFront front, Vec3 pos, long born, List<Patch> patches, List<Integer> rings,
                       int[] spokes, double[] radius, double dr) {
@@ -275,6 +284,24 @@ final class FrontDust implements SmokeGrid.Source {
         double last = 0;
         for (Patch p : shown) if (p != null) last = Math.max(last, p.until);
         end = last;
+        parts();
+    }
+
+    /**
+     * Emission order by capsule ({@link #scattered}): the patches of each group of level max({@link #PART_LEVEL}, thinning) together,
+     * groups in their first patch's order; a thinned group's merged patch and its empty members stay in one part.
+     */
+    private void parts() {
+        int level = Math.max(PART_LEVEL, thinned), n = patches.length;
+        java.util.Map<Long, List<Integer>> members = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < n; i++) members.computeIfAbsent(group(i, level), g -> new ArrayList<>()).add(i);
+        order = new int[n];
+        starts = new boolean[n];
+        int k = 0;
+        for (List<Integer> g : members.values()) {
+            starts[k] = true;
+            for (int i : g) order[k++] = i;
+        }
     }
 
     /** Level {@code thinned} step along the arc (a) and across rings (b): alternate doubling. */
@@ -371,7 +398,7 @@ final class FrontDust implements SmokeGrid.Source {
     /**
      * One finite stock per source area: billow expansion creates no new optical mass; at the edge — no thicker than the
      * grown billow and no less than {@link #EDGE_TAU}. An invisible patch ({@link Patch#until}) returns an empty billow: its
-     * source slot (billow seed) remains, but merging and drawing skip it.
+     * identity remains.
      */
     static void emitPatch(Patch p, double elapsed, double radius, SmokeGrid.Sink out) {
         if (elapsed >= p.until) {
@@ -398,13 +425,23 @@ final class FrontDust implements SmokeGrid.Source {
     public boolean emit(double seconds, SmokeGrid.Sink out) {
         double elapsed = BlastTime.seconds(BlastTime.ticks(), born, 20 * (seconds - SmokeGrid.seconds(0)));
         if (ended() || elapsed >= end) return false;
+        emitAt(elapsed, out);
+        return true;
+    }
+
+    /** The patches at blast age {@code elapsed}, part by part ({@link #parts}). */
+    void emitAt(double elapsed, SmokeGrid.Sink out) {
         double radius = front.radiusAt(elapsed);
-        for (Patch p : shown) {
-            // undrawn member of a thinned group — empty billow: source billow indices (seeds) stay unchanged
+        for (int k = 0; k < order.length; k++) {
+            int i = order[k];
+            if (starts[k]) out.part();
+            // each patch its own identity, as the parts' order is not the patches'
+            out.slot(i);
+            Patch p = shown[i];
+            // undrawn member of a thinned group — empty billow: its identity stays
             if (p == null) out.blob(cx, cy, cz, 0, 0, 0, 0, 0, ALBEDO_R, ALBEDO_G, ALBEDO_B, CloudModel.T_AIR_K, 0);
             else emitPatch(p, elapsed, radius, out);
         }
-        return true;
     }
 
     @Override

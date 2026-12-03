@@ -189,10 +189,10 @@ public final class SmokePreparation {
             SmokeBounds o = e.bounds;
             double water = 0, dust = 0, soot = 0;
             int n = e.ready == null ? 0 : e.ready.count, slots = 0;
-            for (int k = 0; k < n; k++) if (e.ready.data[k * Snapshot.WIDTH] == 2) slots++;
+            for (int k = 0; k < n; k++) if (e.ready.data[k * Snapshot.WIDTH] >= 2) slots++;
             for (int k = 0; k < n; k++) {
                 int i = k * Snapshot.WIDTH + 3;
-                if (e.ready.data[k * Snapshot.WIDTH] == 2) continue;
+                if (e.ready.data[k * Snapshot.WIDTH] >= 2) continue;
                 if (e.ready.data[k * Snapshot.WIDTH] == 0) { soot += e.ready.data[i + 8]; dust += e.ready.data[i + 9]; water += e.ready.data[i + 10]; }
                 else { soot += e.ready.data[i + 5] + e.ready.data[i + 12]; dust += e.ready.data[i + 6] + e.ready.data[i + 13]; }
             }
@@ -236,13 +236,13 @@ public final class SmokePreparation {
             if (rate.length < data.length) rate = new double[data.length];
             java.util.Arrays.fill(rate, 0, count * WIDTH, 0);
             int top = 0;
-            for (int k = 0; k < past.count; k++) if (past.data[k * WIDTH] != 2) top = Math.max(top, past.ids[k] + 1);
+            for (int k = 0; k < past.count; k++) if (past.data[k * WIDTH] < 2) top = Math.max(top, past.ids[k] + 1);
             if (lookup.length < top) lookup = new int[Math.max(top, 2 * lookup.length)];
             java.util.Arrays.fill(lookup, 0, top, -1);
-            for (int k = 0; k < past.count; k++) if (past.data[k * WIDTH] != 2 && past.ids[k] >= 0) lookup[past.ids[k]] = k;
+            for (int k = 0; k < past.count; k++) if (past.data[k * WIDTH] < 2 && past.ids[k] >= 0) lookup[past.ids[k]] = k;
             for (int k = 0; k < count; k++) {
                 int b = k * WIDTH, id = ids[k];
-                if (data[b] == 2 || id < 0 || id >= top || lookup[id] < 0) continue;
+                if (data[b] >= 2 || id < 0 || id >= top || lookup[id] < 0) continue;
                 int c = lookup[id] * WIDTH;
                 if (past.data[c] != data[b] || past.data[c + 1] != data[b + 1]) continue;
                 rate[b + 2] = (data[b + 2] - past.data[c + 2]) / dt;
@@ -257,6 +257,14 @@ public final class SmokePreparation {
         }
         @Override public void look(SmokeGrid.Look value, double at) { look = value; frame = at; }
         @Override public void hero(boolean part) { hero = part; }
+        /** Part entries are kind 3 ({@link SmokeGrid.Sink#part}): no identity of their own. */
+        @Override public void part() {
+            next(false);
+            data[(count - 1) * WIDTH] = 3;
+            ids[count - 1] = -1;
+            nextId--;
+        }
+
         /** Slot entries are kind 2: their identity in the frame field. */
         @Override public void slot(int id) {
             int i = next(false);
@@ -309,6 +317,7 @@ public final class SmokePreparation {
             for (int n = 0; n < count; n++) {
                 int b = n * WIDTH, i = b + 3;
                 if (data[b] == 2) { out.slot((int) data[b+2]); continue; }
+                if (data[b] == 3) { out.part(); continue; }
                 double[] d = data;
                 if (ahead > 0 && interval > 0) {
                     System.arraycopy(data, b, moved, 0, WIDTH);

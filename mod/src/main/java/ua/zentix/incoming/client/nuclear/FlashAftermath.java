@@ -309,7 +309,7 @@ public final class FlashAftermath {
             if (smoke == null) {
                 // The grid supplies the frame's tick fraction. The front supplies the age at that fraction.
                 smoke = new Puffs(FarBlasts.air(level, cam), 0.71f, 0.68f, 0.65f, d.seed(),
-                        seconds -> clock.applyAsDouble((seconds - SmokeGrid.seconds(0)) * 20) / 20).puffsOnly();
+                        seconds -> clock.applyAsDouble((seconds - SmokeGrid.seconds(0)) * 20) / 20).spread();
                 SmokeGrid.add(smoke);
                 cells = cells(cam);
             }

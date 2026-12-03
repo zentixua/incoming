@@ -110,6 +110,41 @@ class FrontDustTest {
      *  does not lose or create mass (Σ area × contrast is the same for each explosion) and does not open the ring: each point
      *  of the disruption ring is within 2σ from the middle of the drawn billows. As long as there is someone to thin out, everyone has dust.
      */
+    /**
+     * Each part ({@code SmokeGrid.Sink.part}) is a few neighbouring patches of the ring, so its capsule lies on the ring: its
+     * patches within two arc steps and two ring steps of each other, two along the inner ring by two rings (up to six: the outer
+     * ring has more spokes).
+     */
+    @Test
+    void partsAreNeighbouringPatches() {
+        FrontDust.Ground grass = (bx, bz) -> new FrontDust.Cover(63, false);
+        for (double kg : new double[]{18, 50, 450}) {
+            ChemicalFront front = ChemicalFront.cached(kg, true);
+            double[] ring = FrontLitter.tearRing(front, 1, 0);
+            FrontDust d = FrontDust.layout(null, new Vec3(0, 64, 0), front, ring[0], ring[1], 0, Air.CALM, grass, 0);
+            assertNotNull(d);
+            java.util.List<java.util.List<double[]>> parts = new java.util.ArrayList<>();
+            d.emitAt(1e-3, new ua.zentix.incoming.client.fx.smoke.SmokeGrid.Sink() {
+                @Override public void part() { parts.add(new java.util.ArrayList<>()); }
+                @Override public void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double soot,
+                                              double dust, double water, float r, float g, float b, double k, double rise) {
+                    parts.getLast().add(new double[]{x, z});
+                }
+            });
+            int patches = 0;
+            double step = FrontDust.arc(ring[0], ring[1]), dr = (ring[1] - ring[0]) / FrontDust.rings(ring[0], ring[1]);
+            for (java.util.List<double[]> part : parts) {
+                patches += part.size();
+                assertTrue(part.size() <= 6, kg + " kg: part of " + part.size());
+                for (double[] a : part)
+                    for (double[] b : part)
+                        assertTrue(Math.hypot(a[0] - b[0], a[1] - b[1]) <= 2.2 * Math.hypot(step, dr), kg + " kg: patches of one part "
+                                + Math.hypot(a[0] - b[0], a[1] - b[1]) + " m apart");
+            }
+            assertEquals(d.shown().length, patches, "every patch in a part");
+        }
+    }
+
     @Test
     void sharedLimitHoldsWithoutLosingTheRings() {
         FrontDust.Ground grass = (bx, bz) -> new FrontDust.Cover(63, false);

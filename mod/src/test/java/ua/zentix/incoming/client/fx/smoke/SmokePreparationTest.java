@@ -23,6 +23,28 @@ class SmokePreparationTest {
         }
     }
 
+    /** A scattered source's parts survive the snapshot and its replay, and take no identity: clumps keep their numbers. */
+    @Test void partsReplayWithoutTakingIdentities() {
+        var prep = new SmokePreparation();
+        SmokeGrid.Source parts = new Source(0) {
+            @Override public boolean emit(double seconds, SmokeGrid.Sink out) {
+                for (int i = 0; i < 3; i++) {
+                    out.part();
+                    out.blob(i, seconds, 0, 1, 1, 1, 0, 0, 1, 1, 1, 300, 0);
+                }
+                return true;
+            }
+        };
+        StringBuilder log = new StringBuilder();
+        SmokeGrid.Sink record = new SmokeGrid.Sink() {
+            @Override public void part() { log.append('|'); }
+            @Override public void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double soot,
+                                          double dust, double water, float r, float g, float b, double k, double rise) { log.append('o'); }
+        };
+        for (int frame = 0; frame < 3; frame++) prep.draw(List.of(parts), frame, 0, 0, 0, b -> true, (s, t) -> record, () -> 0);
+        assertTrue(log.toString().endsWith("|o|o|o"), log.toString());
+    }
+
     @Test void invisibleHistoryDoesNotEmitAndReentryUsesAbsoluteAge() {
         for (int hidden : new int[]{0, 100, 10_000}) {
             var prep = new SmokePreparation();
