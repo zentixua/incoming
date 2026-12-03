@@ -217,7 +217,13 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
                                            over a Project Zearth town, whole pack with Voxy/LOD Server Support, Flashback take
                                            and replayscan export, 1280x720 CRF 16: per variant one 3 min take each of the town from
                                            110 m and of the street by day, a minute from 110 m at dusk, the take's frame times;
-                                           a variant is a jar or git ref; `prepare` once (instance and world copy, Voxy import)
+                                           a variant is a jar or git ref; `prepare` once (instance and world copy, Voxy import);
+                                           `--scene show-<weapon>`: one weapon from launch to the last dust (showcase.py: targets,
+                                           launch points, recording player's stations, cameras, shots, each with its reason);
+                                           `check`: showcase plan rules and camera sight lines over the template (no game)
+    map_sight.py <world> heights|ray|column ← a save's surface map and block-by-block sight lines from its region files
+    show_check.py --root R --scene S     ← a rig scene's strike commands on a headless dedicated server over a copy of the rig
+                                           template (no GPU): orders, launcher spots, tracks, impact times; test_showcase.py
     clip_check.py <video>…               ← every frame of a delivered clip: black, torn and frozen frames, constant frame clock,
                                            whole file, size, fps, audio length and peak (exit 1 on any); test_clip_check.py (CI, rig job)
     stress.sh                            ← load bench (cloud, xvfb): a dedicated server with a director (src/devtest/.../stress) and three players

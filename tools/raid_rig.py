@@ -37,6 +37,7 @@ import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths  # noqa: E402
+import showcase  # noqa: E402
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 
@@ -86,7 +87,10 @@ SCENES = {
     "close-water": {"strikes": [("missile", (-1000, 650), (-1000 + 900, 650 - 900))], "secs": 50, "at_s": 8, "ticks": 1600,
                     "camera": ((-1070, 12, 730), (-1000, 72, 650), 60)},
 }
+# Weapon showcases (tools/showcase.py): one weapon from launch to the last dust, several cameras, joined into one clip.
+SCENES.update({name: {"show": show} for name, show in showcase.SHOWS.items()})
 SCENE = None
+DAY_SHOW = showcase.DAY
 SEED = 20261130
 SHAHEDS, GRADS, MISSILES = 96, 42, 12
 LAUNCH_SPAN_S = 100  # launches spread over this; flights 25-35 s, so hits fall over about two minutes
@@ -97,6 +101,8 @@ DAY, DUSK = 6000, 12600
 # raid and the clouds' life after it (each shot replays from the start, so the same window films twice), and the
 # raid's busiest minute at dusk. `--view` picks the side view; `--stills` films 3 s of each view instead.
 def shots(view, stills):
+    if show():
+        return [(name, a, secs, cam, DAY) for name, a, secs, cam in showcase.shot_list(show())]
     if SCENE:
         return [("close", SCENE["at_s"], SCENE["secs"], "close", DAY)]
     if stills:
@@ -127,6 +133,8 @@ def vogel(n, radius, turn):
 
 def raid():
     """[(tick, command)] from the first launch: every strike is its own command with spread 0 at a fixed point."""
+    if show():
+        return showcase.orders(show())
     if SCENE:
         out = []
         for w, (px, pz), (lx, lz) in SCENE["strikes"]:
@@ -161,6 +169,11 @@ def datapack(world):
     os.makedirs(fn)
     with open(os.path.join(root, "pack.mcmeta"), "w") as f:
         json.dump({"pack": {"pack_format": 48, "description": "Incoming raid rig launches"}}, f)
+    if show():
+        for name, lines in showcase.functions(show()).items():
+            with open(os.path.join(fn, name + ".mcfunction"), "w") as f:
+                f.write("\n".join(lines) + "\n")
+        return
     by_tick = {}
     for t, c in raid():
         by_tick.setdefault(t, []).append(c)
@@ -177,6 +190,12 @@ def datapack(world):
 
 
 def take_commands(day):
+    if show():
+        x, y, z = showcase.stations(show())[0][1]["pos"]
+        return ";".join([
+            "gamemode spectator", "gamerule doDaylightCycle false", "gamerule doWeatherCycle false",
+            "weather clear", f"time set {day}", f"tp @s {x} {y} {z} 180 -5", "wait:100", "hud:off", f"wait:{SETTLE_TICKS}",
+            "function raidrig:start", f"wait:{showcase.take_ticks(show())}", "leave"])
     sx, sz = TOWN["street"]
     return ";".join([
         "gamemode spectator", "gamerule doDaylightCycle false", "gamerule doWeatherCycle false",
@@ -195,18 +214,118 @@ def plan(replay, out, start_tick, shot_list):
     cams = {"street": {"kind": "fixed", "eye": [sx + 0.5, (sy if sy else g) + 1.8, sz + 0.5], "aim": list(TOWN["street_aim"]), "fov": 70,
                        "rise": [0] if sy else [2]}}
     views = dict(TOWN["views"])
-    if SCENE:
+    if show():
+        # exact eyes from the map (rise 0: the eye itself); shot ticks count from the first launch, LEAD_S after start
+        start_tick += showcase.LEAD_S * 20
+        cams = {name: {"kind": "fixed", "eye": list(eye), "aim": list(aim), "fov": fov, "rise": [0]}
+                for name, (eye, aim, fov) in showcase.cameras(show()).items()}
+        views = {}
+    elif SCENE:
         views["close"] = SCENE["camera"]
     for name, ((ex, h, ez), aim, fov) in views.items():
         cams[name] = {"kind": "fixed", "eye": [ex + 0.5, g + h, ez + 0.5], "aim": list(aim), "fov": fov, "rise": [h]}
     need = {"subject": 0, "near": 0, "keys": 0, "share": 0, "engine": 0, "loud": -1, "smother": -1}
     shots = []
+    area = {"pos": [cx, g, cz], "size": 2 * TOWN["r"]}
+    if show():
+        area = {"pos": list(showcase.target(show())), "size": 120}
     for name, at_s, secs, cam, day in shot_list:
-        a = start_tick + at_s * 20
-        shots.append({"name": name, "a": a, "b": a + secs * 20 + 40, "warm": 400, "hold": 100, "time": day, "need": need,
-                      "cameras": [cams[cam]], "subject": {"area": {"pos": [cx, g, cz], "size": 2 * TOWN["r"]}, "size": 10}})
+        a = round(start_tick + at_s * 20)
+        shots.append({"name": name, "a": a, "b": a + round(secs * 20) + 40, "warm": 400, "hold": 100, "time": day, "need": need,
+                      "cameras": [cams[cam]], "subject": {"area": area, "size": 10}})
     return {"replay": replay, "out": out, "width": SIZE[0], "height": SIZE[1], "fps": FPS, "bitrate": BITRATE, "tries": 1,
             "ready": 0, "distance": 12, "shots": shots}
+
+
+# ------------------------------------------------------------------ showcases
+
+def show():
+    """The selected showcase (tools/showcase.py), or None for the raid and the close-ups."""
+    return SCENE.get("show") if SCENE else None
+
+
+def select(scene, town="volcano"):
+    global TOWN, SCENE
+    TOWN = TOWNS[town]
+    SCENE = SCENES[scene]
+
+
+def scene_config(world, extra=None):
+    """The scene's world rules (`config` of a show, plus `extra`) written into the copy's serverconfig/incoming-server.toml:
+    each key replaces its line in place; the template's other values stay."""
+    values = dict((show() or {}).get("config", {}))
+    values.update(extra or {})
+    if not values:
+        return
+    p = os.path.join(world, "serverconfig", "incoming-server.toml")
+    text = open(p).read()
+    for k, v in values.items():
+        v = str(v).lower() if isinstance(v, bool) else v
+        text, n = re.subn(rf"(?m)^(\s*){re.escape(k)} = .*$", rf"\g<1>{k} = {v}", text)
+        if n != 1:
+            sys.exit(f"{p}: no single line for {k}")
+    open(p, "w").write(text)
+
+
+def show_lead_ticks():
+    return showcase.LEAD_S * 20 if show() else 0
+
+
+def check_areas():
+    """Areas (x, z, radius) a headless check keeps loaded: the stations a take's player holds and the targets."""
+    if not show():
+        cx, cz = TOWN["center"]
+        return [(cx, cz, TOWN["r"] + 32)]
+    out = [(st["pos"][0], st["pos"][2], showcase.STATION_REACH) for _, st in showcase.stations(show())]
+    tx, _, tz = showcase.target(show())
+    out.append((tx, tz, 64))
+    return list(dict.fromkeys(out))
+
+
+def check_seconds():
+    """Seconds a headless check watches after the first launch: through the impact and a minute of aftermath."""
+    if show():
+        return show()["hit_s"] + 60
+    return (SCENE or {}).get("ticks", RAID_TICKS) / 20
+
+
+def join(clips, out):
+    """The show's shots, in order, as one clip (cuts between the cameras; same size, fps and codecs)."""
+    lst = out + ".txt"
+    with open(lst, "w") as f:
+        f.write("".join(f"file '{c}'\n" for c in clips))
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", "-movflags", "+faststart", out],
+                   check=True)
+    os.remove(lst)
+
+
+def check(a):
+    """Plan rules and sight lines of the showcases over the template world's region files: exit 1 on any problem."""
+    import map_sight
+    world = map_sight.World(os.path.join(a.root, "template", "saves", "world"))
+    bad = 0
+    names = [a.scene] if a.scene != "raid" else [n for n in SCENES if SCENES[n] and "show" in SCENES[n]]
+    for name in names:
+        select(name)
+        for p in showcase.problems(show()):
+            print(f"{name}: {p}")
+            bad += 1
+        used = {cam for _, _, _, cam in showcase.shot_list(show())}
+        for cam in sorted(used):
+            eye, aim, fov = showcase.cameras(show())[cam]
+            ground = world.ground(math.floor(eye[0]), math.floor(eye[2]))
+            top = world.height(math.floor(eye[0]), math.floor(eye[2]))
+            line = f"{name} {cam}: eye {eye} ground {ground}"
+            if ground is None or top != ground or eye[1] < max(ground, 64) + 1:
+                print(line + f" (surface {top}): the eye is not over open ground or water")
+                bad += 1
+            for point, hit in map_sight.sight_report(world, eye, showcase.sight_targets(show(), cam)).items():
+                if hit is not None:
+                    print(f"{line}: {point} hidden by {hit}")
+                    bad += 1
+            print(line + ": checked")
+    print(f"{bad} problem(s)")
+    sys.exit(1 if bad else 0)
 
 
 # ------------------------------------------------------------------ jars
@@ -410,9 +529,12 @@ def inside_run(a):
         no_shake(d)
         set_flashback(d, True)
         datapack(os.path.join(d, "saves", "world"))
+        scene_config(os.path.join(d, "saves", "world"))
         log("take")
         t1 = time.time()
-        rc = client(d, "commands", jar, 1200, {"incoming.commands": take_commands(DAY), "incoming.frametimes": "true",
+        # a show runs as long as its last dust: the client's limit is the take's own ticks and the settling, plus a margin
+        limit = 1200 if not show() else round((100 + SETTLE_TICKS + showcase.take_ticks(show())) / 20) + 600
+        rc = client(d, "commands", jar, limit, {"incoming.commands": take_commands(DAY), "incoming.frametimes": "true",
                                                "lss.test.integratedServer": "true", **dict(p.split("=", 1) for p in a.take_prop)},
                     done=replay_written(d))
         take_s = time.time() - t1
@@ -440,7 +562,9 @@ def inside_run(a):
     no_shake(d)
     log("export")
     t2 = time.time()
-    rc = client(d, None, jar, 2400, {"replayscan.film": plan_file, **dict(p.split("=", 1) for p in a.prop)}, done="Film: done,")
+    # every shot replays from the start to its first tick: a show's late shots cost their offset again
+    film_limit = 2400 if not show() else 2400 + sum(round(a + 4 * secs) for _, a, secs, *_ in shot_list)
+    rc = client(d, None, jar, film_limit, {"replayscan.film": plan_file, **dict(p.split("=", 1) for p in a.prop)}, done="Film: done,")
     film_s = time.time() - t2
     shutil.copy2(os.path.join(d, "logs", "latest.log"), os.path.join(out, "film.log"))
     for f in glob.glob(os.path.join(d, "mods", "replayscan-*.jar")):
@@ -462,6 +586,10 @@ def inside_run(a):
                         "-af", "atrim=start=2,asetpts=PTS-STARTPTS,alimiter=limit=0.84:level=false:attack=1:release=50:asc=true",
                         "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", c], check=True)
         clips.append(c)
+    if show() and clips and not a.only and len(clips) == len(shot_list):
+        whole = os.path.join(out, a.scene + ".mp4")
+        join(clips, whole)
+        clips.append(whole)
     check = subprocess.run([sys.executable, os.path.join(TOOLS, "clip_check.py"), *clips, "--fps", str(FPS), "--size", f"{SIZE[0]}x{SIZE[1]}",
                             "--audio"], capture_output=True, text=True) if clips else None
     if check:
@@ -521,7 +649,8 @@ def main():
         p.add_argument("jar", help="mod jar, scenario jar or git ref")
         p.add_argument("--shaders", action="store_true", help="the instance's shader pack on (vanilla by default)")
         p.add_argument("--town", default="volcano", choices=sorted(TOWNS))
-        p.add_argument("--scene", default="raid", choices=sorted(SCENES), help="the raid, or one strike close up (close-land, close-water)")
+        p.add_argument("--scene", default="raid", choices=sorted(SCENES),
+                       help="the raid, one strike close up (close-land, close-launch, close-water) or a weapon showcase (show-*)")
         p.add_argument("--view", default="angle-2", help="the side view filmed by day and at dusk (the town's `views`)")
         p.add_argument("--stills", action="store_true", help="one frame of each of the town's views, 75 s into the raid")
         p.add_argument("--reuse", action="store_true", help="film the variant's last take again, no new raid")
@@ -530,16 +659,28 @@ def main():
                        help="JVM property of the live take's client (its frame times measure it), repeatable")
         p.add_argument("--prop", action="append", default=[], metavar="KEY=VALUE",
                        help="JVM property of the export client (a variant's diagnostic switch or log), repeatable")
-    sub.add_parser("raid", help="print the strike plan")
+    p = sub.add_parser("raid", help="print the strike plan (with --scene a show: its datapack functions and shots)")
+    p.add_argument("--scene", default="raid", choices=sorted(SCENES))
+    p = sub.add_parser("check", help="showcases: plan rules and camera sight lines over the template world (no game)")
+    p.add_argument("--root", required=True)
+    p.add_argument("--scene", default="raid", help="one show, or all of them")
     a = ap.parse_args()
     if a.cmd == "raid":
+        select(a.scene)
+        if show():
+            for name, lines in showcase.functions(show()).items():
+                print(f"# {name}\n" + "\n".join(lines))
+            for sh in shots("angle-2", False):
+                print("shot", *sh)
+            return
         for t, c in raid():
             print(t, c)
         return
     a.root = os.path.abspath(a.root)
-    global TOWN, SCENE
-    TOWN = TOWNS[getattr(a, "town", "volcano")]
-    SCENE = SCENES[getattr(a, "scene", "raid")]
+    if a.cmd == "check":
+        check(a)
+        return
+    select(getattr(a, "scene", "raid"), getattr(a, "town", "volcano"))
     {"prepare": prepare, "inside-prepare": inside_prepare, "run": run, "inside-run": inside_run}[a.cmd](a)
 
 
