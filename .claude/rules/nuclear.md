@@ -366,7 +366,7 @@ Ruins and everything in `nuclear/world/` are in `nuclear-world.md`.
   it to `NukeDust.debris` during the displayed front's wind window (clock limits below).
   Pieces ride local wave wind at removal origin (`BlastGust`: Friedlander with `blastWind` and local positive phase,
   same air path as head dust, `BlastWall.carriedShare`); masonry-breach dust (mass for all positions represented by
-  sample, `S2C.NukeDebris.weight`) forms downwind effects-layer billow streaks (`BlastDust`: grouped in 4-block cells
+  sample, `S2C.NukeDebris.weight`) forms downwind streaks, a matter-row capsule each (`BlastDust`: grouped in 4-block cells
   within 48 blocks of camera, one per chunk beyond, to `NukeDust.NEAR`; fades into Kuhl layer). With game wave
   (`wave_speed` 0.35), near-burst front is slower than real wind behind it: cap wind at in-game front speed, air path
   at front position, no wind ahead (`BlastGustTest.piecesStayBehindTheFront`: without speed cap, a leaf clump at 600 m

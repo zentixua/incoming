@@ -730,7 +730,7 @@ public final class FarFlightView {
             // point still in plume — its matter glows in it
             Far owner = BY_OWNER.get(trail.owner[i]);
             double smoke = owner == null || owner.track.isDead() ? 1 : TrailModel.emerged(owner.framePath - trail.path[i], owner.flame);
-            // point in launch cloud: cloud draws its matter (baked billows); while jet strikes ground, nozzle-to-ground
+            // point in launch cloud: cloud draws its matter (the volume); while jet strikes ground, nozzle-to-ground
             // column is jet itself (from current nozzle position); once jet leaves ground, column stays as it was
             LaunchCloud cloud = trail.cloud[i];
             if (cloud != null && owner != null && owner.cloud == cloud && owner.impinging && owner.cloudMotor != null)

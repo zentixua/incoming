@@ -37,7 +37,7 @@ import java.util.Locale;
  * An explosion packet is one event: the cloud is the explosion model ({@link CloudModel}: charge, fuel, ground and air), the same
  * up close and far away. The event is the client's cloud source ({@link SmokeGrid.Source}): the model's puffs and the condensation cloud
  * (fuel in the crater burns as fire on the server's blocks, its smoke is one fire among the client's fires, {@code FireSmoke.pool});
- * the effects layer draws them as baked puffs ({@link SmokeRibbons}), the grid's volume does not (a cell
+ * the volume draws them ({@code HeroShape} for the cloud, {@link MatterRows} for the rest), not a voxel grid around the eye (a cell
  * of 2–32 m cannot resolve a cloud of metres to tens of metres). The fireball — frames of {@code fx/particle/fireball} (a combustion
  * simulation in Blender, colour — black body of the temperature field), sized and timed by the model's ball (the fuel ball by CCPS,
  * or the ball of detonation products, then cooling as air is drawn in), brightness — black body at its temperature ({@link BlackBody}): by day
@@ -280,7 +280,7 @@ public final class FarBlasts {
             return model.capMatterShare(t);
         }
 
-        /** Hero volume slot share (0..1, {@link #heroes}); its puffs of the hero parts take the rest. */
+        /** Hero volume slot share (0..1, {@link #heroes}); the matter rows of the hero parts take the rest. */
         double hero;
         /** Holds a hero slot (fading in or out). */
         boolean heroSlot;
@@ -502,8 +502,7 @@ public final class FarBlasts {
      * upper row's puffs as the stem grew (SmokeJitterTest: 0.70 identity pops a frame for one strike, bound 0.6; shape-report
      * round 5). Drawn as a tube, the trail's places (every half disc, each a cluster) overlapped dozens of times across a column as
      * wide as the cap: 100 strikes' stems doubled the plan's fill before merging (40 → 79 screens, SmokeRaidTest), the plan went to
-     * merge level 3 and the raid's puffs regrouped 9 times a frame (SmokeJitterTest). The row costs as the cap's puffs do; its puffs
-     * do not merge with one another (one segment).
+     * merge level 3 and the raid's puffs regrouped 9 times a frame. As one segment it is one capsule of the matter rows.
      */
     static final class StemRow {
         private double ax, ay, az, bx, by, bz, sigma, soot, dust, kelvin, rise, length, foot, top;
@@ -616,8 +615,8 @@ public final class FarBlasts {
     }
 
     /**
-     * The cloud of model {@code model} of explosion {@code source} with its base at {@code at}: an event — the client's cloud source (its
-     * baked puffs of the layer draw it, {@link SmokeRibbons}), its ball and light, the rumble far away. Returns the model.
+     * The cloud of model {@code model} of explosion {@code source} with its base at {@code at}: an event — the client's cloud source (the volume
+     * draws it), its ball and light, the rumble far away. Returns the model.
      */
     public static CloudModel cloud(ClientLevel level, BlastSource source, CloudModel model, Vec3 at, GroundMaterial ground, long seed) {
         return cloud(level, source, model, at, ground, seed, source);
@@ -1239,7 +1238,7 @@ public final class FarBlasts {
                 table[i + 1] += oy;
                 table[i + 2] += oz;
             }
-            // the glowing ball is the fire body: the cap's smoke shows by the share the body melts (SmokeRibbons.smokeShare)
+            // the glowing ball is the fire body: the cap's smoke shows by the share the body melts (SmokeRibbons.smokeShare, by opacity)
             double smoke = 1 - CloudModel.glowShare(e.model.kelvin(t), sky);
             // the slot's share weighs the whole cloud, the glowing ball melts only the cap's smoke
             table[at + 7 * 4 + 3] = (float) e.volumeShare;

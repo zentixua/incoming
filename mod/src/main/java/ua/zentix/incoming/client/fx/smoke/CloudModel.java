@@ -13,7 +13,7 @@ import ua.zentix.incoming.nuclear.model.FuelPool;
 /**
  * Conventional explosion cloud from laws, without Minecraft: what rises, where, and how long it stays visible follow charge, fuel, ground
  * and air. Meters, seconds, kilograms; a block is a meter. Rendered as a cloud source ({@link SmokeGrid.Source}: the cloud
- * is Gaussian clumps {@link #blobs}, drawn as baked billows), the flash and distant view ({@code FarBlasts}).
+ * is Gaussian clumps {@link #blobs}, drawn by the volume: {@code HeroShape} moment-matched to them, else matter rows), the flash and distant view ({@code FarBlasts}).
  * <p>
  * <b>Heat.</b> The cloud rises from heat left in the gas: {@link #HE_HEAT} per kg TNT for explosives; for fuel,
  * heat of combustion minus the fireball's radiated share ({@link #RADIANT}). Buoyancy of total heat Q is
@@ -631,7 +631,7 @@ public final class CloudModel {
 
     /**
      * Thick cloud smoke light on screen at noon, white wall is 1: soot reflects R∞ ~0.03, dust ~0.3 (two streams,
-     * {@code SmokeRibbons.thick}); ⚠ est.: geometric mean 0.1. Cooling-ball glow is seen against it.
+     * {@link SmokeGrid#dustAlbedo}'s closure); ⚠ est.: geometric mean 0.1. Cooling-ball glow is seen against it.
      */
     public static final double SMOKE_SEEN = 0.1;
 

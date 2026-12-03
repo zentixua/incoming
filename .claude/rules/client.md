@@ -43,8 +43,8 @@ Particles and the effects layer: `client-fx.md`; models: `client-models.md`; sou
   `Sight.adapted`); for an occluded ball (behind ridge/house at any range), air halo `FarSprites.glow` while ball emits,
   no brighter than open-ball veil (`FarBlasts.behind`: full strength at night filled half frame), quad where lit air
   begins, soft edge at its depth (quad at source would cut houses at same distance into dots/strips and cover DH LOD);
-  explosion cloud is `fx/smoke/CloudModel` (same near/far: `FarBlasts` event is cloud source, rendered by baked layer
-  billows, `SmokePuffs`; sphere uses baked combustion frames from model-ball state, size its radius, brightness
+  explosion cloud is `fx/smoke/CloudModel` (same near/far: `FarBlasts` event is cloud source, drawn by the volume
+  (`client-smoke.md`); trails and strips are ribbons, `SmokeRibbons`; sphere uses baked combustion frames from model-ball state, size its radius, brightness
   black body at its temperature, cooling fades without step); roll when front reaches ear; bomb uses same model
   clouds (`FarBlasts.cloud`: breach is charge share in air with ejecta-crater dust; deeper, gas from channel mouth
   via `S2C.Vent`; entry/collapse dust are heatless clouds, `CloudModel.dust`); `FarFlightView`: all projectile trails
@@ -79,8 +79,8 @@ Particles and the effects layer: `client-fx.md`; models: `client-models.md`; sou
   sparks (a burning drop sheds a smoke trail, `Fx.Spec.smoke`), arc flash, shock ring, in own `FxPool`
   (slots by `FxBudget` groups, objects reused, tick after world tick, not while frozen); `layer/`: effects layer,
   `FxLayer` in `AFTER_LEVEL` draws particles/all distant visuals in one call, `FxQuads` frame quads in own memory,
-  far-to-near radix sort by real distance, 40-byte vertex; `FxAtlas`: 1024×2304 sheet (baked/old procedural fireball
-  frames, baked billow) with mipmaps (premultiplied alpha); `SceneDepth`: world distance behind pixel (Minecraft/DH
+  far-to-near radix sort by real distance, 40-byte vertex; `FxAtlas`: 1024×4736 sheet (smoke particle sprites, fireball
+  and flame frames with their motion vectors, glow and disc) with mipmaps (premultiplied alpha); `SceneDepth`: world distance behind pixel (Minecraft/DH
   depth, own R32F texture) for soft edges; shaders `fx`, `fx_depth`; DH depth `render/DhDepth` (API 7.2: texture,
   projection from `DhApiBeforeRenderEvent`, depth range/direction; under shaderpack, pack program renders LOD with
   Iris perspective and `DhApiRenderParam` planes, not DH matrix, `DhDepth.irisPlanes`, detected by replaced

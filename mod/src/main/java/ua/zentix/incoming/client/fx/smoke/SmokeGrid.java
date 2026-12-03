@@ -6,8 +6,8 @@ import java.util.List;
 
 /**
  * Client cloud sources and their clock. A source ({@link Source}: explosion cloud, launch cloud, fire smoke, {@link #add})
- * emits Gaussian matter clumps by its law ({@link Sink}); the effects layer draws them as baked clumps
- * ({@code far/SmokeRibbons}, {@link #quads}). Without Minecraft or OpenGL.
+ * emits Gaussian matter clumps by its law ({@link Sink}); the volume draws them as matter rows ({@code far/MatterRows}) and its
+ * strips as ribbons ({@code far/SmokeRibbons}, {@link #quads}). Without Minecraft or OpenGL.
  * <p>
  * <b>Matter</b> uses {@link CloudModel} optics: soot (albedo 0.25, asymmetry 0.5), dust (albedo from soil color,
  * asymmetry 0.6), drops (albedo ~1, asymmetry 0.85).
@@ -234,7 +234,7 @@ public final class SmokeGrid {
 
     /**
      * Dust albedo ω' from soil color (r, g, b on screen): inversion of thick-layer two-stream reflectance R∞ = (1 − s)/(1 + s),
-     * s² = (1 − ω')/(1 − ω'g') (hemispheric-mean closure, as effects-layer clump color, {@code SmokeRibbons.thick}).
+     * s² = (1 − ω')/(1 − ω'g') (hemispheric-mean closure).
      */
     public static float dustAlbedo(float display) {
         double r = Math.pow(Math.max(display, 0), 2.2);

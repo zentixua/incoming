@@ -14,15 +14,15 @@ import java.util.Map;
  * Every smoke and dust source that is not a blast cloud's analytic volume ({@link HeroShape}) as matter rows of the
  * same table ({@code hero.glsl}, kind 1): fire-smoke plumes of crater fuel and substations, the ejecta curtain, condensation,
  * water spray and mist, launch clouds, burning-debris smoke, blast clouds past the volume cap, and a cloud's own parts while
- * its volume slot fades. The matter is the clumps the source emits for its puffs, replayed by the preparation
+ * its volume slot fades. The matter is the clumps the source emits, replayed by the preparation
  * ({@code SmokePreparation}: budgeted refreshes, moved on by each clump's rate between them), so its laws stay the source's;
- * the puffs draw nothing.
+ * a scattered nuclear source takes each clump as its own capsule ({@link #exact}).
  * <p>
  * A row holds {@link #PER_ROW} capsules (a Gaussian of σ around a segment: the sinks' own segment, tube piece and point
  * clump), each moment-matched to one bin of the source's clumps; the bins split the clumps in emission order at equal shares
  * of extinction (a clump on a boundary split there), so a bin holds the same matter frame to frame. A source takes
  * {@link #ROWS_PER_SOURCE} rows by screen
- * size while rows last; past them, sources share rows one capsule each (the far, small ones merged, never dropped to puffs).
+ * size while rows last; past them, sources share rows one capsule each (the far, small ones merged, never dropped).
  * Render thread only.
  */
 public final class MatterRows {
@@ -147,7 +147,7 @@ public final class MatterRows {
 
     private MatterRows() {}
 
-    /** The volume available: the puffs draw nothing, every source's clumps come here ({@link SmokeRibbons#collect}). */
+    /** The volume available: every source's clumps come here ({@link SmokeRibbons#collect}). */
     public static boolean on() {
         return ua.zentix.incoming.client.fx.smoke.SmokeFrame.volumeOn;
     }

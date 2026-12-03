@@ -33,8 +33,8 @@ public final class SmokeFrame {
     public static void build(Vec3 eye, float partial) {
         volumeOn = PallPass.available();
         // the volume slots before any source emits this frame (FarBlasts.heroSlots): emission and the matter rows' share read
-        // them. Without the volume (its programs failed, the GPU watchdog turned it off) no cloud holds a slot: the puffs draw
-        // them whole. A single pall frame not drawn keeps the slots (nothing else draws that frame; resetting them crossfaded
+        // them. Without the volume (its programs failed, the GPU watchdog turned it off) no cloud holds a slot and clouds are not
+        // drawn (only strips stay, as ribbons: SmokeRibbons.sink). A single pall frame not drawn keeps the slots (nothing else draws that frame; resetting them crossfaded
         // every cloud from matter rows back to its volume over the next 0.6 s)
         if (volumeOn) {
             org.joml.Vector3f look = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getLookVector();

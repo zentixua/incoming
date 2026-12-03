@@ -13,7 +13,7 @@ import ua.zentix.incoming.warhead.GroundMaterial;
 /**
  * Conventional blast solids as {@link Fx} particles: burning pieces with smoky tails (if fuel was present), sparks. Crater
  * fuel burns as Minecraft block fire (server, {@code warhead/FuelFires}). Smoke, dust and fireball are the blast model cloud ({@code client/fx/smoke}) at the
- * {@code FarBlasts} event: baked billows and fireball frames in the effects layer; none here. Casing fragment hits — {@link FragmentHits}.
+ * {@code FarBlasts} event: the volume and fireball frames in the effects layer; none here. Casing fragment hits — {@link FragmentHits}.
  * Pieces and sparks follow the model fireball size
  * ({@code r}, blocks). Bomb breakout from underground ({@link #burst}) — previous particle visuals.
  */

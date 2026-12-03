@@ -140,7 +140,7 @@ public final class FarSprites implements SmokeRibbons.Out {
     }
 
     /**
-     * Substance veil around the eye (the cloud the camera is in, {@link SmokeRibbons}): a flat square of half-size half
+     * Substance veil around the eye (a ribbon's tube the camera is in, {@link SmokeRibbons}): a flat square of half-size half
      * facing
      * the camera at (dx, dy, dz) from it — its own colour (r, g, b) with opacity a, without a soft edge at the world
      * (what is nearer —

@@ -514,7 +514,7 @@ public final class FxLayer {
     static final float DAY_DIRECT = 0.8f;
 
     /**
-     * Direct light on the baked puffs ({@code FxSun}): the direction to the sun by day or the moon by night in the
+     * Direct light on the smoke ribbons ({@code FxSun}): the direction to the sun by day or the moon by night in the
      * world, and the share of direct light in sky light — 0.8 on a clear day (direct against diffuse sky on a
      * horizontal patch: hourly diffuse fraction 0.17–0.2 at clearness index 0.75–0.8, Erbs, Klein & Duffie 1982; less
      * toward the horizon), at night from the moon — 0.5 (⚠ estimate), in rain — a fifth (clouds scatter).
@@ -548,8 +548,8 @@ public final class FxLayer {
     }
 
     /**
-     * {@link #sunLight} by day; at night none (w = 0). The puffs' shadow in their own cloud ({@code
-     * SmokeRibbons.sunThrough}) is the sun's: the moon's direct share (0.5) stays a lone puff's.
+     * {@link #sunLight} by day; at night none (w = 0): a smoke ribbon's shade across its tube ({@code fx.fsh} {@code ribbonSun}) is
+     * the sun's.
      */
     public static ua.zentix.incoming.client.far.FarView.Sun daySun(ClientLevel level, float partial) {
         float[] s = sunLight(level, partial, new float[4]);

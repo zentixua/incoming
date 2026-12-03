@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Breach dust near the camera — a client cloud source (drawn by baked effects-layer billows, {@code far/SmokeRibbons}): where
+ * Breach dust near the camera — a client cloud source (the volume's matter rows, each streak its own capsule, {@code far/MatterRows}): where
  * the wave demolished blocks ({@code S2C.NukeDebris}), wind behind the front carries the pulverized material ({@link BlastGust}).
  * Dust leaves the breach while the positive-phase wind blows, more with stronger wind (fraction removed by a time is
  * the fraction of air displacement, {@link BlastWall#carriedShare}), forming a downwind streak: earliest dust travels farthest, by the air displacement since
