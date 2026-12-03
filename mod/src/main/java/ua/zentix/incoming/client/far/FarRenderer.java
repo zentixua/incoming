@@ -24,7 +24,7 @@ import java.util.Arrays;
 public final class FarRenderer {
     private static final FarSprites SPRITES = new FarSprites();
     /** Billows, dots, lights, ribbons and models in last frame (scenario line). */
-    private static int[] LAST_FRAME = new int[6];
+    private static int[] LAST_FRAME = new int[5];
 
     private static boolean smokePlanner;
 
@@ -122,8 +122,8 @@ public final class FarRenderer {
      */
     public static String describe() {
         if (FarBlasts.isEmpty() && FarFlightView.isEmpty()) return "";
-        return "blasts: " + FarBlasts.describe() + "; projectiles: " + FarFlightView.describe() + "; frame: puffs " + LAST_FRAME[0] + ", points "
-                + LAST_FRAME[1] + ", lights " + LAST_FRAME[2] + ", ribbons " + LAST_FRAME[3] + ", models " + LAST_FRAME[4] + ", veils " + LAST_FRAME[5] + "; layer: "
+        return "blasts: " + FarBlasts.describe() + "; projectiles: " + FarFlightView.describe() + "; frame: points " + LAST_FRAME[0]
+                + ", lights " + LAST_FRAME[1] + ", ribbons " + LAST_FRAME[2] + ", models " + LAST_FRAME[3] + ", veils " + LAST_FRAME[4] + "; layer: "
                 + FxLayer.describeTiming();
     }
 
@@ -148,20 +148,20 @@ public final class FarRenderer {
     }
 
     /**
-     * Frame fill by cloud and tube quads (screens, with overlap), floor before and after merging and veil, cluster
-     * share, cross-source merge level, veil Gaussians and clusters ({@link SmokePuffs#FILL_BUDGET}).
+     * Frame fill by ribbons (screens, with overlap) after and before the budget, veil Gaussians, ribbon pieces drawn
+     * ({@link SmokePuffs#FILL_BUDGET}).
      */
     public static String describeSmoke() {
         return String.format(java.util.Locale.ROOT,
-                "fill %.2f screens (budget %.0f, one club per gaussian %.2f, before merging %.2f), cluster share %.2f, merge level %d, veil gaussians %d, clusters %d, plan %.2f ms off-thread",
-                SmokePuffs.lastFill(), SmokePuffs.FILL_BUDGET, SmokePuffs.lastFloor(), SmokePuffs.lastRaw(), SmokePuffs.lastShare(),
-                SmokePuffs.lastLevel(), SmokePuffs.lastVeils(), SmokePuffs.lastItems(), SmokePuffs.lastPlanMillis())
+                "fill %.2f screens (budget %.0f, kept %.2f, before the budget %.2f), veil gaussians %d, ribbon pieces %d, plan %.2f ms off-thread",
+                SmokePuffs.lastFill(), SmokePuffs.FILL_BUDGET, SmokePuffs.lastFloor(), SmokePuffs.lastRaw(), SmokePuffs.lastVeils(),
+                SmokePuffs.lastItems(), SmokePuffs.lastPlanMillis())
                 + ", veil set " + SmokePuffs.lastVeilGaussians();
     }
 
     /** Saved only for secondary views; swapping leaves the primary draw path and operation order unchanged. */
     public static final class ViewState {
-        private int[] LAST_FRAME = new int[6];
+        private int[] LAST_FRAME = new int[5];
         private boolean smokePlanner;
 
         public void swap() {

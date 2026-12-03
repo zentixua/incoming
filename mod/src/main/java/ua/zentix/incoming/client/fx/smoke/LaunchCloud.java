@@ -299,14 +299,6 @@ public final class LaunchCloud implements SmokeGrid.Source {
         return Double.doubleToLongBits(born) * 31 + Double.doubleToLongBits(groundY);
     }
 
-    /** Cloud growth factor since start (horizontal σ), for baked billow frame. */
-    @Override
-    public double puffGrowth(double seconds) {
-        if (thermal == null) return 1;
-        double t = Math.max(0, seconds - born);
-        return thermal.sigmaH(t) / Math.max(thermal.sigmaH(0), 1e-6);
-    }
-
     /** Cloud received something. */
     public boolean fed() {
         return thermal != null;

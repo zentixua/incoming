@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 
-/** A bounded preparation stage, separate from the puff/fill budget after emission. Render-thread only. */
+/** A bounded preparation stage of the smoke sources' emission (their snapshots for the matter rows and ribbons). Render-thread only. */
 public final class SmokePreparation {
     /** Presentation limits: retain a full hundred-strike scene, but do not scale preparation with an endless raid. */
     static final int SOURCES = 128, UPDATES = 16;
@@ -162,7 +162,7 @@ public final class SmokePreparation {
             deadline = Long.MAX_VALUE;
             clock = System::nanoTime;
         }
-        // Puff merging is order-sensitive. Scheduling refreshes must not reshuffle the cloud every frame.
+        // Matter rows bin clumps in emission order. Scheduling refreshes must not reshuffle the cloud every frame.
         for (var it = sources.iterator(); it.hasNext();) {
             SmokeGrid.Source s = it.next();
             Entry e = entries.get(s);
@@ -204,7 +204,7 @@ public final class SmokePreparation {
         return b.toString();
     }
 
-    /** Reusable raw model output. Camera-dependent selection, lighting and merging still run in the current frame. */
+    /** Reusable raw model output. Camera-dependent binning and lighting still run in the current frame. */
     private static final class Snapshot implements SmokeGrid.Sink {
         private static final int WIDTH = 26;
         /** Payload numbers of a clump and a strip piece that move with time; their widths and masses (clamped on the way). */
@@ -212,26 +212,23 @@ public final class SmokePreparation {
                 TUBE_MOVES = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 17, 18, 19, 20, 21, 22};
         private static final int[] SEGMENT_WIDTHS = {6, 7}, SEGMENT_MASSES = {8, 9, 10}, TUBE_WIDTHS = {3, 4, 10, 11}, TUBE_MASSES = {5, 6, 12, 13};
         private double[] data = new double[WIDTH * 128], rate = new double[WIDTH * 128];
-        /** Each entry's identity ({@link SmokeGrid.Sink#slot}, then counting on), as the planner numbers puffs. */
+        /** Each entry's identity ({@link SmokeGrid.Sink#slot}, then counting on), as the matter rows and ribbons number them. */
         private int[] ids = new int[128];
         private int count, nextId;
-        private SmokeGrid.Look look = SmokeGrid.Look.SMOKE;
-        private double frame;
-        /** The following entries are parts the source's hero volume draws ({@link SmokeGrid.Sink#hero}): kept in the look field. */
+        /** The following entries are parts the source's hero volume draws ({@link SmokeGrid.Sink#hero}): kept in the flag field. */
         private boolean hero;
-        private static final int HERO_FLAG = 64;
         /** Seconds between this sample and the one its rates came from (0: none, it stands still). */
         double interval;
         private int[] lookup = new int[0];
 
-        void clear() { count = 0; nextId = 0; look = SmokeGrid.Look.SMOKE; frame = 0; interval = 0; hero = false; }
+        void clear() { count = 0; nextId = 0; interval = 0; hero = false; }
 
         void still() {
             interval = 0;
             java.util.Arrays.fill(rate, 0, count * WIDTH, 0);
         }
 
-        /** Rates from {@code past}, {@code dt} seconds before: per entry of the same identity, kind and look. */
+        /** Rates from {@code past}, {@code dt} seconds before: per entry of the same identity, kind and hero flag. */
         void rates(Snapshot past, double dt) {
             if (rate.length < data.length) rate = new double[data.length];
             java.util.Arrays.fill(rate, 0, count * WIDTH, 0);
@@ -245,7 +242,6 @@ public final class SmokePreparation {
                 if (data[b] == 2 || id < 0 || id >= top || lookup[id] < 0) continue;
                 int c = lookup[id] * WIDTH;
                 if (past.data[c] != data[b] || past.data[c + 1] != data[b + 1]) continue;
-                rate[b + 2] = (data[b + 2] - past.data[c + 2]) / dt;
                 for (int f : data[b] == 0 ? SEGMENT_MOVES : TUBE_MOVES) rate[b + 3 + f] = (data[b + 3 + f] - past.data[c + 3 + f]) / dt;
             }
             interval = dt;
@@ -255,9 +251,8 @@ public final class SmokePreparation {
         private double at(int i, double ahead) {
             return data[i] + rate[i] * ahead;
         }
-        @Override public void look(SmokeGrid.Look value, double at) { look = value; frame = at; }
         @Override public void hero(boolean part) { hero = part; }
-        /** Slot entries are kind 2: their identity in the frame field. */
+        /** Slot entries are kind 2: their identity in the third field. */
         @Override public void slot(int id) {
             int i = next(false);
             data[i - 3] = 2;
@@ -271,7 +266,7 @@ public final class SmokePreparation {
             if (count == ids.length) ids = java.util.Arrays.copyOf(ids, 2 * count);
             ids[count] = nextId++;
             int i = count++ * WIDTH;
-            data[i] = tube ? 1 : 0; data[i + 1] = look.ordinal() + (hero ? HERO_FLAG : 0); data[i + 2] = frame;
+            data[i] = tube ? 1 : 0; data[i + 1] = hero ? 1 : 0; data[i + 2] = 0;
             return i + 3;
         }
 
@@ -301,7 +296,6 @@ public final class SmokePreparation {
             data[i+19] = alongA; data[i+20] = alongB; data[i+21] = ageA; data[i+22] = ageB;
         }
 
-        private static final SmokeGrid.Look[] LOOKS = SmokeGrid.Look.values();
         private final double[] moved = new double[WIDTH];
 
         /** The sample {@code ahead} seconds on (0: as taken): moving numbers at their rates, widths and masses kept positive. */
@@ -313,8 +307,6 @@ public final class SmokePreparation {
                 if (ahead > 0 && interval > 0) {
                     System.arraycopy(data, b, moved, 0, WIDTH);
                     boolean segment = data[b] == 0;
-                    // the atlas frame moves on too, never past the sheet's last frame (nor below the first)
-                    moved[2] = Math.clamp(at(b + 2, ahead), 0, Math.max(data[b + 2], ua.zentix.incoming.client.fx.layer.FxAtlas.PUFF6_FRAMES - 1));
                     for (int f : segment ? SEGMENT_MOVES : TUBE_MOVES) moved[3 + f] = at(i + f, ahead);
                     for (int f : segment ? SEGMENT_WIDTHS : TUBE_WIDTHS) moved[3 + f] = Math.max(moved[3 + f], 0.5 * data[i + f]);
                     for (int f : segment ? SEGMENT_MASSES : TUBE_MASSES) moved[3 + f] = Math.max(moved[3 + f], 0);
@@ -322,9 +314,7 @@ public final class SmokePreparation {
                     b = 0;
                     i = 3;
                 }
-                int lookField = (int) d[b+1];
-                out.hero(lookField >= HERO_FLAG);
-                out.look(LOOKS[lookField % HERO_FLAG], d[b+2]);
+                out.hero(d[b+1] > 0.5);
                 if (d[b] == 0) out.segment(d[i], d[i+1], d[i+2], d[i+3], d[i+4], d[i+5], d[i+6], d[i+7], d[i+16],
                         d[i+8], d[i+9], d[i+10], (float) d[i+11], (float) d[i+12], (float) d[i+13], d[i+14], d[i+15]);
                 else out.strip(d[i], d[i+1], d[i+2], d[i+3], d[i+4], d[i+5], d[i+6], d[i+7], d[i+8], d[i+9],

@@ -42,22 +42,6 @@ class ShaderSourceTest {
     /** Increment statement: {@code n++;}, {@code --k;} ({@code i++} in the header of {@code for} — no “;” after it). */
     private static final Pattern INCREMENT = Pattern.compile("(\\w\\+\\+|\\w--|\\+\\+\\w|--\\w)\\s*;");
 
-    /**
-      * Fire light on smoke and particles ({@code fx.vsh}): night is already in the eye's adaptation ({@code
-      * Sight.exposure} in FxBallLight), do not multiply it a second time: the fireball light on a particle is not
-      * multiplied by the sky light, but on a puff (whose vertex color is already multiplied by the sky light) it is
-      * divided by its linear value. Otherwise, with honest adaptation, fire at night on smoke is 3–14 times weaker than
-      * by day at the same light at the eye (dust from a bomb at night is pink-lilac, frame review 22.10).
-     */
-    @Test
-    void fireLightOnSmokeCountsTheNightOnce() throws IOException {
-        String vsh = Files.readString(Path.of("src/main/resources/assets/incoming/shaders/core/fx.vsh"));
-        String balls = Files.readString(Path.of("src/main/resources/assets/incoming/shaders/include/fx_balls.glsl"));
-        assertTrue(vsh.contains("vec3 balls(vec3 p)"), "balls — without the sky-light factor");
-        assertTrue(!vsh.contains("gain * FxBallLight"), "the fireball light is not multiplied by the sky light");
-        assertTrue(balls.contains("/ skyLinear"), "fireball light on a puff — in fractions of the linear sky light");
-    }
-
     @Test
     void noConditionalInsideAnExpression() throws IOException, URISyntaxException {
         List<String> bad = everyShader(ShaderSourceTest::nested);

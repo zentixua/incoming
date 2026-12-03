@@ -24,24 +24,21 @@ import java.nio.FloatBuffer;
 import java.util.Arrays;
 
 /**
- * Soft smoke at half resolution (off-screen particles, GPU Gems 3 ch. 23; low-resolution translucency of Unreal and
- * Unity): the layer's clubs, eye veil and glare in the eye (a smooth halo of pure light) at least {@link #WIDE} pixels
- * across go into a half-resolution target, then onto
- * the frame with depth-aware upsampling ({@code fx_half_composite}). Their cost is the number of fragments: 0.73–0.80 ms
- * per screen of fill at 2560×1600 (RTX 4060 laptop, sandbox raid of 40), of which raster and blending of the quad area
- * ~0.2 ms per screen even with a constant shader (the overdraw is local: tens of layers in the cloud's middle), the six-way
- * light maps and their powers ~0.2, frame places and alpha the rest; a club-only program saved 7 %. Clubs are mostly drawn
- * smaller than their 128-pixel frames, so the frame's finest octave was already filtered away; narrower quads (a lying
- * club edge-on, a few pixels thin) stay at full resolution.
+ * Soft quads at half resolution (off-screen particles, GPU Gems 3 ch. 23; low-resolution translucency of Unreal and
+ * Unity): the layer's smoke ribbons, eye veil and glare in the eye (a smooth halo of pure light) at least {@link #WIDE}
+ * pixels across go into a half-resolution target, then onto the frame with depth-aware upsampling
+ * ({@code fx_half_composite}): a wide ribbon runs its noise on four times the fragments at full resolution, and night glare
+ * covers most of the frame. Narrower quads stay at full resolution.
  * <p>
  * Order stays the layer's far-to-near order on every tile ({@link Plan}): behind a tile's last full-resolution quad (fire,
- * glare, a thin club) smoke draws at full resolution in order, in front of it into the target, laid onto the frame once
- * after every full-resolution quad ({@link #flush}) — fire inside smoke stays behind the smoke in front of it and in front
- * of the smoke behind it. Hardware depth is absent in the target: smoke behind the world fades by the world distance
- * ({@code fx.fsh}, from a checkerboard min/max half-resolution copy, {@code fx_half_depth}), exactly as its soft edge does.
+ * a particle, a thin ribbon) the soft quads draw at full resolution in order, in front of it into the target, laid onto the
+ * frame once after every full-resolution quad ({@link #flush}) — fire inside smoke stays behind the smoke in front of it
+ * and in front of the smoke behind it. Hardware depth is absent in the target: smoke behind the world fades by the world
+ * distance ({@code fx.fsh}, from a checkerboard min/max half-resolution copy, {@code fx_half_depth}), exactly as its soft
+ * edge does.
  */
 final class HalfPass {
-    /** Frame pixels across a quad's narrower edge for half resolution: thinner ones (a lying club edge-on) stay full. */
+    /** Frame pixels across a quad's narrower edge for half resolution: thinner ones stay full. */
     static final double WIDE = 24;
     /** Frame pixels per tile side (the plan's unit). Even: a tile holds whole half-resolution pixels. */
     static final int TILE = 64;
@@ -85,13 +82,13 @@ final class HalfPass {
 
     /**
      * Where each quad draws, per tile; pure, checked by {@code HalfPassTest}. A tile's cut is the sorted place of its last
-     * full-resolution quad (fire, glare, particles, a thin club; −1 — none). On a tile, a soft quad behind (or at) the cut
+     * full-resolution quad (fire, particles, a thin ribbon; −1 — none). On a tile, a soft quad behind (or at) the cut
      * draws in the frame in order, one in front of it into the target, and the target is laid onto the frame once, after
      * every full-resolution quad: each tile gets its full-resolution quads in order, then its half-resolution smoke in order
      * on top — the layer's order exactly. A quad over tiles with different cuts draws in both, each fragment by its tile.
      * One lay a frame: a lay waits for everything drawn into the target, and laying before each fire inside smoke (35–56
-     * lays in a 40-strike raid) cost more than it saved; deciding whole quads instead of tiles chained nearly every club
-     * behind some fire to full resolution.
+     * lays in a 40-strike raid) cost more than it saved; deciding whole quads instead of tiles chained nearly every soft
+     * quad behind some fire to full resolution.
      */
     static final class Plan {
         /**
@@ -103,7 +100,7 @@ final class HalfPass {
         /**
          * First sorted place after the last soft quad: the target is laid there, and the quads from it on draw over it
          * in order. Night glare in the eye is the nearest quad of the frame and covers most of it: with the lay at the
-         * end, every club behind it stayed at full resolution (370 of 6100 halved in the night raid of 40).
+         * end, every soft quad behind it stayed at full resolution.
          */
         int late;
         /** Each tile's cut. */

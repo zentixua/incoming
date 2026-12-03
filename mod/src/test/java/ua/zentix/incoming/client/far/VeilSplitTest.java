@@ -48,7 +48,7 @@ final class VeilSplitTest {
 
     private static Sample atWall(double[] data, double yaw, double wall) {
         Vector3f forward = new Vector3f((float) Math.sin(yaw), 0, (float) Math.cos(yaw));
-        FarView view = SmokeFillTest.view(new Vec3(0, 100, 0), forward);
+        FarView view = LayerScreen.view(new Vec3(0, 100, 0), forward);
         SmokePuffs.Veil veil = new SmokePuffs.Veil();
         veil.fill(view, data, data.length / SmokePuffs.VEIL_FIELDS);
 

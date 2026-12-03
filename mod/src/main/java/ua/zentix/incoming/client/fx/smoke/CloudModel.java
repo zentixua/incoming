@@ -631,7 +631,7 @@ public final class CloudModel {
 
     /**
      * Thick cloud smoke light on screen at noon, white wall is 1: soot reflects R∞ ~0.03, dust ~0.3 (two streams,
-     * {@code SmokePuffs.thick}); ⚠ est.: geometric mean 0.1. Cooling-ball glow is seen against it.
+     * R∞ = (1 − s)/(1 + s), s² = (1 − ω')/(1 − ω'g')); ⚠ est.: geometric mean 0.1. Cooling-ball glow is seen against it.
      */
     public static final double SMOKE_SEEN = 0.1;
 

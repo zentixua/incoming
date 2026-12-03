@@ -15,14 +15,13 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Fetching a frame of baked billows and a fireball ({@code sixFrames}, {@code fireFrames} in {@code fx.fsh}) does not take the
- *  adjacent sheet frame on any copy: the offset from the edge is half a texel of the coarsest copy, which OpenGL reads at the same time step
- * sampling. With an indent of half a texel of the sheet, copies 3–4 (billows in the distance, flat billows of dust from the edge) took the edge of the adjacent frame—
- * thin features across the frame (WV).
+ * A fire frame's sample ({@code fireFrames} in {@code fx.fsh}: fireball and flame frames) never takes the adjacent sheet frame on any
+ * copy: the inset from the edge is half a texel of the coarsest copy OpenGL reads at that sample step. With an inset of half a texel
+ * of the sheet, copies 3–4 took the edge of the adjacent frame: thin lines across a distant frame.
  */
-class PuffAtlasEdgeGlslTest {
+class FireFrameEdgeGlslTest {
     @Test
-    void puffSamplesNeverReachTheNeighbouringFrame() throws IOException {
+    void fireSamplesNeverReachTheNeighbouringFrame() throws IOException {
         try (var in = getClass().getResourceAsStream("/assets/incoming/shaders/core/fx.fsh")) {
             assertNotNull(in);
             String source = new String(in.readAllBytes(), StandardCharsets.UTF_8).replaceAll("//[^\n]*", "");
@@ -38,11 +37,10 @@ class PuffAtlasEdgeGlslTest {
                 assertTrue(got <= 0.5 * (1 << FxAtlas.MIPS) + 1e-9, "step " + span + ": indent " + got + " wider than half a texel of the last copy");
             }
             assertEquals(0.5, inset.call(Map.of("span", 1.0)), 1e-12, "close up - half a texel of a sheet, as before");
-            // each sample of a sheet frame with an indent from the edge (billows, fire) is a copy, not half a texel of the sheet
+            // each sample of a sheet frame with an inset from the edge is a copy's, not half a texel of the sheet
             assertFalse(source.contains("0.5 / vec2(textureSize(Sampler0"), "the indentation of half a texel of the sheet remains");
-            // fireFrames insets by its own step, sixPlaces by the copy it actually reads (settled smoke reads coarser ones)
+            // fireFrames insets by its own step
             assertEquals(1, source.split("frameInset\\(sqrt").length - 1, "fireFrames takes frameInset");
-            assertEquals(1, source.split("frameInset\\(exp2\\(lod\\)\\)").length - 1, "sixPlaces takes frameInset of its lod");
         }
     }
 }

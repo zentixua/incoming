@@ -35,10 +35,9 @@ import java.util.Locale;
  * Explosions at a distance: a flash, a fireball, a cloud of smoke and dust, and a rumble delayed by the speed of sound.
  * <p>
  * An explosion packet is one event: the cloud is the explosion model ({@link CloudModel}: charge, fuel, ground and air), the same
- * up close and far away. The event is the client's cloud source ({@link SmokeGrid.Source}): the model's puffs and the condensation cloud
+ * up close and far away. The event is the client's cloud source ({@link SmokeGrid.Source}): the model's clumps and the condensation cloud
  * (fuel in the crater burns as fire on the server's blocks, its smoke is one fire among the client's fires, {@code FireSmoke.pool});
- * the effects layer draws them as baked puffs ({@link SmokePuffs}), the grid's volume does not (a cell
- * of 2–32 m cannot resolve a cloud of metres to tens of metres). The fireball — frames of {@code fx/particle/fireball} (a combustion
+ * the cloud's volume ({@code HeroShape}) and its matter rows ({@link MatterRows}) draw them. The fireball — frames of {@code fx/particle/fireball} (a combustion
  * simulation in Blender, colour — black body of the temperature field), sized and timed by the model's ball (the fuel ball by CCPS,
  * or the ball of detonation products, then cooling as air is drawn in), brightness — black body at its temperature ({@link BlackBody}): by day
  * the fuel ball (~1500 K) is on the order of a white wall, the detonation-product flash (~3000 K) is hundreds of times that.
@@ -126,7 +125,7 @@ public final class FarBlasts {
         /** Explosion on water: a spray column, crown and water dust ({@link WaterBlast}); null — on land. */
         @Nullable
         final WaterBlast water;
-        /** Seed of the explosion: the puffs and the variant of the recorded sound. */
+        /** Seed of the explosion: the cloud's billows and the variant of the recorded sound. */
         final long seed;
         final long born;
         /** The packet came closer than {@link #NEAR}: the near picture and sound are present. */
@@ -280,7 +279,7 @@ public final class FarBlasts {
             return model.capMatterShare(t);
         }
 
-        /** Hero volume slot share (0..1, {@link #heroes}); its puffs of the hero parts take the rest. */
+        /** Hero volume slot share (0..1, {@link #heroes}); the matter rows of its hero parts take the rest. */
         double hero;
         /** Holds a hero slot (fading in or out). */
         boolean heroSlot;
@@ -317,52 +316,10 @@ public final class FarBlasts {
             return seed;
         }
 
-        /** Fireball — the fire's body ({@link #light}): the model's hot puffs are its, not smoke. */
-        @Override
-        public boolean drawsGlow() {
-            return true;
-        }
-
-        /** How many times the cloud has grown since the start (σ horizontally) — the frame of a baked puff. */
-        @Override
-        public double puffGrowth(double seconds) {
-            double t = sourceAge(seconds);
-            return model.sigmaH(t) / Math.max(model.sigmaH(0), 1e-6);
-        }
-
-        /** The cloud's smoke settles as its thermal stops rising ({@link SmokePuffs#settled}). */
-        @Override
-        public double settled(double seconds) {
-            return SmokePuffs.settled(sourceAge(seconds), model.topSeconds);
-        }
-
-        /** Spray — of an explosion on water. */
-        @Override
-        public boolean sprayClubs() {
-            return water != null;
-        }
-
-        @Override
-        public boolean sprayClubs(double seconds) {
-            // After the last jet returns — a suspension of small droplets, not falling spray streaks.
-            return water != null && water.aloft(sourceAge(seconds)) > 0;
-        }
-
         /** Above the terrain that blocks the explosion point at a distance (the last ray, {@link #trace}). */
         @Override
         public double visible(double wy, double r) {
             return FarBlasts.visible(wy - y, r, hidden > 0 ? LIFT + hidden : 0);
-        }
-
-        @Override
-        public void visibility(double[] out, int at) {
-            out[at] = hidden;
-        }
-
-        @Override
-        public double visible(double wy, double r, double[] saved, int at) {
-            double h = saved[at];
-            return FarBlasts.visible(wy - y, r, h > 0 ? LIFT + h : 0);
         }
 
         private double sourceAge(double seconds) {
@@ -390,24 +347,16 @@ public final class FarBlasts {
         @Override
         public boolean budgeted() { return true; }
 
-        /** Cloud source: the model's puffs in the world, the condensation cloud and the explosion's spray on water. */
+        /** Cloud source: the model's clumps in the world, the condensation cloud and the explosion's spray on water. */
         @Override
         public boolean emit(double seconds, SmokeGrid.Sink out) {
             if (!alive || level != Minecraft.getInstance().level) return false;
             double t = sourceAge(seconds);
             if (t >= Math.max(model.life, water == null ? 0 : water.mistLife())) return false;
-            // with the volume on, a land cloud wholly drawn by its volume (hero.glsl) emits no cap, stem, skirt or ground clumps;
-            // otherwise they go to the matter rows at the share it leaves (heroShare: a slot fading, a cloud past the slot cap), so
-            // the cloud is drawn for its whole life. Curtain, condensation and water go to the matter rows (MatterRows); a water
-            // strike's cloud, and every cloud with the volume off, as clumps
-            if (t < model.life && !(water == null && ua.zentix.incoming.client.fx.smoke.SmokeFrame.volumeOn && volumeShare >= 1 - 1e-4)) {
-                double growth = puffGrowth(seconds);
-                // the airburst cloud — its own frames (by the cloud's growth, like a smoke cloud); the dust of a crushed target — frames
-                // of its own matter: loose — ejecta, cohesive — crush (by the share of its life)
-                boolean air = model.target.family() == BlastTarget.Family.AIR, loose = model.target.matter().loose;
-                SmokeGrid.Look cap = air ? SmokeGrid.Look.AIRBURST : SmokeGrid.Look.SMOKE, crush = loose ? SmokeGrid.Look.EJECTA : SmokeGrid.Look.CRUSH;
-                double capFrame = air ? FxAtlas.growthFrame(cap, growth) : 0;
-                double crushFrame = FxAtlas.lifeFrame(crush, model.crushed.life > 0 ? t / model.crushed.life : 0);
+            // a land cloud wholly drawn by its volume (hero.glsl) emits no cap, stem, skirt or ground clumps; otherwise they go to the
+            // matter rows at the share it leaves (heroShare: a slot fading, a cloud past the slot cap), so the cloud is drawn for its
+            // whole life. Curtain, condensation and water, and a water strike's cloud, go to the matter rows (MatterRows)
+            if (t < model.life && !(water == null && volumeShare >= 1 - 1e-4)) {
                 double share = model.capMatterShare(t);
                 float cr = mix(matterR, dustR, share), cg = mix(matterG, dustG, share), cb = mix(matterB, dustB, share);
                 model.blobs(t, new CloudModel.Blobs() {
@@ -420,23 +369,20 @@ public final class FarBlasts {
                     public void blob(double bx, double by, double bz, double sh, double sv, double soot, double dustKg, double water, double kelvin,
                                      double rise) {
                         out.hero(true);
-                        out.look(cap, capFrame);
                         out.blob(x + bx, y + by, z + bz, sh, sv, soot, dustKg, water, cr, cg, cb, kelvin, rise);
                     }
 
                     @Override
                     public void ground(double bx, double by, double bz, double sh, double sv, double dustKg, double kelvin) {
                         out.hero(true);
-                        out.look(SmokeGrid.Look.SMOKE, 0);
                         out.blob(x + bx, y + by, z + bz, sh, sv, 0, dustKg, 0, dustR, dustG, dustB, kelvin, 0);
                     }
 
                     @Override
                     public void crushed(double bx, double by, double bz, double sh, double sv, double dustKg, double kelvin) {
                         out.hero(true);
-                        out.look(crush, crushFrame);
                         // the skirt's seen share (HeroShape.SKIRT_FINE), as the volume draws it: one drawn matter on every path
-                        // (at the model's whole mass the rows and puffs drew it 20 times denser than the volume)
+                        // (at the model's whole mass the rows drew it 20 times denser than the volume)
                         out.blob(x + bx, y + by, z + bz, sh, sv, 0, dustKg * HeroShape.SKIRT_FINE, 0, matterR, matterG, matterB, kelvin, 0);
                     }
 
@@ -457,7 +403,6 @@ public final class FarBlasts {
                 stemRow.flush(out, x, y, z, dustR, dustG, dustB);
             }
             out.hero(false);
-            out.look(SmokeGrid.Look.SMOKE, 0);
             // each group keeps its own numbers ({@link SmokeGrid.Sink#slot}): the cloud's changing count must not renumber them
             if (curtain != null && t < curtain.life) curtainClubs(curtain, t, seed, x, y, z, curtainK, dustR, dustG, dustB, out);
             out.slot(SLOT_CONDENSATION);
@@ -506,13 +451,12 @@ public final class FarBlasts {
     }
 
     /**
-     * Puffs of the ejecta curtain {@code c} at age t with base (x, y, z): jets as segments, grains as dust with the same
+     * Clumps of the ejecta curtain {@code c} at age t with base (x, y, z): jets as segments, grains as dust with the same
      * attenuation ({@code k} — kg of mixture dust per kg of grains, albedo ω' of its dry fine grains, the dust's), impact frames into dust by the share of the
      * curtain's life (up to
      * nine tenths on the ground); then, at the receiver, a smoke cloud again.
      */
     static void curtainClubs(Ejecta c, double t, long seed, double x, double y, double z, double k, float r, float g, float b, SmokeGrid.Sink out) {
-        out.look(SmokeGrid.Look.EJECTA, FxAtlas.lifeFrame(SmokeGrid.Look.EJECTA, t / Math.max(c.settled, 1e-3)));
         c.jets(t, seed, new Ejecta.Jets() {
             @Override
             public void jet(double jx, double jy, double jz, double ax, double ay, double az, double sigma, double kg) {
@@ -525,22 +469,15 @@ public final class FarBlasts {
                 out.slot(SLOT_CURTAIN + id);
             }
         });
-        out.look(SmokeGrid.Look.SMOKE, 0);
     }
 
     /** Clump identities after the cloud model's ({@link CloudModel#SLOTS}): curtain jets, condensation, water ({@link WaterBlast#SLOTS}). */
     static final int SLOT_CURTAIN = CloudModel.SLOTS, SLOT_CONDENSATION = SLOT_CURTAIN + Ejecta.SLOTS, SLOT_WATER = SLOT_CONDENSATION + 64;
 
     /**
-     * The stem of a cloud as one row of Gaussian puffs along its axis ({@code SmokeGrid.Sink#segment}: puffs 1.2σ of its narrow end
-     * apart, a fractional last one), from its pieces' foot to their top, with their soot and dust and their mean σ, tapered from
-     * the foot's σ to the top's (`CloudModel.stemSigma`): drawn with the mean σ all along, the column was 0.78–0.86 of the cap's
-     * width at a quarter of its height against footage's 0.45–0.60; two rows split at the middle kept the taper but moved the
-     * upper row's puffs as the stem grew (SmokeJitterTest: 0.70 identity pops a frame for one strike, bound 0.6; shape-report
-     * round 5). Drawn as a tube, the trail's places (every half disc, each a cluster) overlapped dozens of times across a column as
-     * wide as the cap: 100 strikes' stems doubled the plan's fill before merging (40 → 79 screens, SmokeRaidTest), the plan went to
-     * merge level 3 and the raid's puffs regrouped 9 times a frame (SmokeJitterTest). The row costs as the cap's puffs do; its puffs
-     * do not merge with one another (one segment).
+     * The stem of a cloud as one tapered segment along its axis ({@code SmokeGrid.Sink#segment}), from its pieces' foot to their
+     * top, with their soot and dust and their mean σ, tapered from the foot's σ to the top's ({@code CloudModel.stemSigma}): the
+     * matter rows' capsule of the stem.
      */
     static final class StemRow {
         private double ax, ay, az, bx, by, bz, sigma, soot, dust, kelvin, rise, length, foot, top;
@@ -575,7 +512,6 @@ public final class FarBlasts {
             if (!(length > 0) || soot + dust <= 0) return;
             double s = sigma / length, taper = foot > 0 && top > 0 ? top / foot : 1;
             out.slot(CloudModel.SLOT_STEM);
-            out.look(SmokeGrid.Look.SMOKE, 0);
             out.segment(x + 0.5 * (ax + bx), y + 0.5 * (ay + by), z + 0.5 * (az + bz), 0.5 * (bx - ax), 0.5 * (by - ay), 0.5 * (bz - az), s, s, taper,
                     soot, dust, 0, r, g, b, kelvin / length, rise / length);
         }
@@ -655,7 +591,7 @@ public final class FarBlasts {
 
     /**
      * The cloud of model {@code model} of explosion {@code source} with its base at {@code at}: an event — the client's cloud source (its
-     * baked puffs of the layer draw it, {@link SmokePuffs}), its ball and light, the rumble far away. Returns the model.
+     * volume and matter rows draw it), its ball and light, the rumble far away. Returns the model.
      */
     public static CloudModel cloud(ClientLevel level, BlastSource source, CloudModel model, Vec3 at, GroundMaterial ground, long seed) {
         return cloud(level, source, model, at, ground, seed, source);
@@ -1277,7 +1213,7 @@ public final class FarBlasts {
                 table[i + 1] += oy;
                 table[i + 2] += oz;
             }
-            // the glowing ball is the fire body: the cap's smoke shows by the share the body melts (SmokePuffs.smokeShare)
+            // the glowing ball is the fire body: the cap's smoke shows by the share the body melts
             double smoke = 1 - CloudModel.glowShare(e.model.kelvin(t), sky);
             // the slot's share weighs the whole cloud, the glowing ball melts only the cap's smoke
             table[at + 7 * 4 + 3] = (float) e.volumeShare;
@@ -1381,7 +1317,7 @@ public final class FarBlasts {
     private static final Event[] HERO_BEST = new Event[HERO_CAP];
     private static final double[] HERO_SCORE = new double[HERO_CAP];
 
-    /** The volume is off ({@code SmokeFrame}): no cloud holds a slot, so every cloud's puffs take all of its matter again. */
+    /** The volume is off ({@code SmokeFrame}): no cloud holds a slot (nothing draws the clouds then). */
     public static void heroesLost() {
         for (Event e : EVENTS) {
             e.hero = 0;
@@ -1522,7 +1458,7 @@ public final class FarBlasts {
         double vis = visible(h, r, line), hidden = 1 - vis * e.open;
         float[] c = e.colour(age);
         // For a visible body, the source's flux onto particles is the same as onto the world.
-        // The fire's brightness limit on a puff — presentation from the fire frame, without the day/night multiplier body.
+        // The fire's brightness limit on the smoke it lights — presentation from the fire frame, without the day/night multiplier body.
         lights.add(bx, by + h, bz, r, e.emitted(age) * view.exposure(),
                 FxAtlas.fireLightAt(frame) * CloudModel.glowShare(e.model.ballKelvin(s)), c[0], c[1], c[2]);
         if (vis > 0) {
@@ -1604,9 +1540,9 @@ public final class FarBlasts {
     }
 
     /**
-     * Which share of a puff (centre at height h above the base, radius r) is visible above the terrain line
+     * Which share of a clump (centre at height h above the base, radius r) is visible above the terrain line
      * {@code line} (0 — the place is open); the part below the base is in the ground and does not count.
-     * Smoothed: the puff goes behind the ridge gradually.
+     * Smoothed: the clump goes behind the ridge gradually.
      */
     public static double visible(double h, double r, double line) {
         return ua.zentix.incoming.nuclear.world.ThermalShadow.discShare(h, r, line);

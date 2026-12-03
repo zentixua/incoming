@@ -70,8 +70,8 @@ class SmokeVeilContinuityTest {
     private static Frame frame(int count) throws ReflectiveOperationException {
         Object draw = draw();
         Class<?> type = draw.getClass();
-        FarView view = SmokeFillTest.view(Vec3.ZERO, new Vector3f(0, 0, 1));
-        SmokeFillTest.Screen screen = new SmokeFillTest.Screen(view);
+        FarView view = LayerScreen.view(Vec3.ZERO, new Vector3f(0, 0, 1));
+        LayerScreen.Screen screen = new LayerScreen.Screen(view);
         Method add = type.getDeclaredMethod("veilAdd", SmokePuffs.Out.class, FarView.class,
                 double.class, double.class, double.class, double.class, double.class, double.class,
                 float.class, float.class, float.class, double.class);

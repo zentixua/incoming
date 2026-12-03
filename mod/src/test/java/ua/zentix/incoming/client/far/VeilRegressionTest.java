@@ -13,7 +13,7 @@ final class VeilRegressionTest {
     private static final int CENTER = SmokePuffs.Veil.index(SmokePuffs.Veil.N / 2, SmokePuffs.Veil.N / 2);
 
     private static FarView view() {
-        return SmokeFillTest.view(new Vec3(0, 100, 0), new Vector3f(0, 0, 1));
+        return LayerScreen.view(new Vec3(0, 100, 0), new Vector3f(0, 0, 1));
     }
 
     private static double[] gaussian(double center, double width, double depth, double share) {

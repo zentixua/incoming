@@ -13,7 +13,7 @@ final class VeilTransitionTest {
     @Test
     void walkingOneCentimeterDoesNotJumpTheContrastOfADistantWall() {
         // Eye-local haze plus a budget-culled clump, with a wall 20 m away between them.
-        FarView view = SmokeFillTest.view(new Vec3(0, 100, 0), new Vector3f(0, 0, 1));
+        FarView view = LayerScreen.view(new Vec3(0, 100, 0), new Vector3f(0, 0, 1));
         double[] a = atWall(view, -1.47, 20.00);
         double[] b = atWall(view, -1.46, 20.01);
         String result = "wall T " + a[0] + " -> " + b[0] + ", integrated T " + a[1] + " -> " + b[1]
