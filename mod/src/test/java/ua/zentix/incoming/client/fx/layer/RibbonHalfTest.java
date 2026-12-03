@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * A ribbon piece goes to the half-resolution target by its width alone ({@link FxQuads#wideOnScreen}): a tube's end is laid as short
- * pieces, and one left at full resolution beside half-resolution neighbours drew a dotted seam (frames round 8, Shahed-136 6 s).
+ * pieces, and one left at full resolution beside half-resolution neighbours draws a dotted seam.
  */
 class RibbonHalfTest {
     @Test

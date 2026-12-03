@@ -102,13 +102,13 @@ public final class FarSprites implements SmokeRibbons.Out {
     private float fx, fy, fz;
     /** Toward the frame's direct light (sun, moon at night: {@code FxSun}), unit; a ribbon's shading takes it per vertex. */
     private float lx, ly = 1, lz;
-    /** The direct light's share of the sky's ({@code FxSun.w} by day; 0 at night here). */
+    /** Direct light's share of the sky's, the ribbons' {@code FxSun.w} (the moon's at night): an end disc shades as its strip. */
     private float lw;
     /** How many puffs, discs, lights, ribbons, models and substance veils at the eye are recorded in this frame. */
     private final int[] counts = new int[5];
 
-    /** New frame: write to out, bright sources to the visibility probes probes. */
-    void begin(FarView view, FxQuads out, SourceProbes probes) {
+    /** New frame: quads to out, bright sources to probes; direct: the ribbons' {@code FxSun.w} ({@code FxLayer.sunLight}). */
+    void begin(FarView view, FxQuads out, SourceProbes probes, float direct) {
         this.out = out;
         this.probes = probes;
         far = view.far();
@@ -116,7 +116,7 @@ public final class FarSprites implements SmokeRibbons.Out {
         fy = view.forward().y();
         fz = view.forward().z();
         FarView.Sun sun = view.sun();
-        lw = sun.w();
+        lw = direct;
         float sl = (float) Math.sqrt(sun.x() * sun.x() + sun.y() * sun.y() + sun.z() * sun.z());
         if (sl > 1e-6f) {
             lx = sun.x() / sl;
@@ -652,9 +652,9 @@ public final class FarSprites implements SmokeRibbons.Out {
      * {@code ribbonSun}, {@code ribbonSunLump}): signed bytes, bits 8–15 its part toward the eye's far side, 16–23 along the
      * strip's across vector (u = +1), 24–31 along the trail. The axes are this end's across vector {@code s} (shared with the neighbouring
      * piece at a joint), the piece's direction {@code t} and the vector across both pointing away from the eye; the parts
-     * interpolate smoothly over the quad. Taken from the screen derivatives of each fragment, the axes differed between the
-     * quad's two triangles wherever its ends differ in width or across vector: the shading stepped along every quad's diagonal
-     * (frames round 3, missile 3 s: triangular facets).
+     * interpolate smoothly over the quad. Taken from the screen derivatives of each fragment, the axes differ between the
+     * quad's two triangles wherever its ends differ in width or across vector: the shading steps along every quad's diagonal
+     * (triangular facets).
      */
     static int sunWord(int light, float sx, float sy, float sz, float tx, float ty, float tz, float vx, float vy, float vz, float lx, float ly,
                        float lz) {
@@ -676,8 +676,8 @@ public final class FarSprites implements SmokeRibbons.Out {
 
     /**
      * The tube's end as a disc ({@link RibbonShape}), if any, in end a's colour and light, shaded as the strip's centre would be
-     * seen along the tube ({@link RibbonNoise#sunShare}: the direct light across the tube, its share lw of the sky's): drawn at full
-     * light it was a bright flat spot beside the shaded strips of a trail seen end-on.
+     * seen along the tube ({@link RibbonNoise#sunShare}: the direct light across the tube, its share lw of the sky's): at full
+     * light it is a bright flat spot beside the shaded strips of a trail seen end-on.
      */
     private void emitCap(RibbonShape q, End a) {
         double tx = q.x1 - q.x0, ty = q.y1 - q.y0, tz = q.z1 - q.z0, tl = Math.sqrt(tx * tx + ty * ty + tz * tz), along = tl > 1e-9 ? (lx * tx + ly * ty + lz * tz) / tl : 0;
@@ -837,7 +837,7 @@ public final class FarSprites implements SmokeRibbons.Out {
             return stripShare(across, Math.sqrt(tx * tx + ty * ty + tz * tz), HALF_DEPTH * 0.5 * (a.sigma * ka + b.sigma * kb));
         }
 
-        /** Most visible opacity this piece shows: the strip's centre, the end disc or the veil (the plan's rank). */
+        /** Most visible opacity this piece shows: the strip's centre or the end disc (the plan's rank). */
         double shown(End a, End b) {
             double strip = Math.max(keepA * (1 - Math.exp(-a.tau)), keepB * (1 - Math.exp(-b.tau)));
             return Math.max(strip, capAlpha);

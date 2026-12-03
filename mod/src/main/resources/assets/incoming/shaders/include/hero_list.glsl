@@ -39,8 +39,6 @@ const int GRID_CUTS = 4;
 const float GRID_CLEAR = 0.99;
 // crossings with noise-free envelope on its ray a pixel's carve checks at most (their billows are its cost)
 const int GRID_ENVELOPED = 16;
-// a ray whose grid lets less than this through is not carved (its front shows, not its depth)
-const float GRID_OPAQUE_SEEN = 0.08;
 // a grid stretch's opacity below which its own light per opacity is no colour (heroGridTo takes the whole ray's)
 const float GRID_COLOURED = 0.05;
 // optical depth on a ray below which a grid volume's matter does not count as the ray's nearest (heroCarve)

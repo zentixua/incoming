@@ -8,9 +8,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Trail pieces meet at a node on the bisector of their across vectors ({@code FarFlightView.mitre}): with the previous piece's own
- * across vector at the joint, a 44° bend skewed the next piece, as long as the strip is wide, into a triangle across the trail whose
- * overlap with its neighbour drew a bright needle (frames round 6, missile 6 s); a turn sharper than the strip is wide folds it and
- * the pieces end as tubes do instead.
+ * across vector at the joint, a 44° bend skews the next piece, as long as the strip is wide, into a triangle across the trail
+ * whose overlap with its neighbour draws a bright needle; a turn sharper than the strip is wide folds it and the pieces end as
+ * tubes do instead.
  */
 class RibbonMitreTest {
     private static FarSprites.End end(double x, double y, double z, double sigma) {
@@ -54,8 +54,8 @@ class RibbonMitreTest {
 
     /**
      * The direct light's parts across the tube ride the vertices ({@code FarSprites.sunWord}): both pieces at a node give it the same,
-     * and the light levels survive. Taken per fragment from screen derivatives, the axes differed between a quad's two triangles: the
-     * shading stepped along every quad's diagonal (frames round 3, missile 3 s).
+     * and the light levels survive. Taken per fragment from screen derivatives, the axes differ between a quad's two triangles:
+     * the shading steps along every quad's diagonal.
      */
     @Test
     void theShadingGeometryIsOneAtANode() {
@@ -81,8 +81,8 @@ class RibbonMitreTest {
     }
 
     /**
-     * A turn sharper than the strip is wide is mitred too, its inner side shortened so neither piece folds (frames round 8, SAM
-     * 5–30 s: two tube ends crossing at the climb's turn, shaded apart, drew straight lines across the trail); a hairpin is not.
+     * A turn sharper than the strip is wide is mitred too, its inner side shortened so neither piece folds (two tube ends
+     * crossing at a climb's turn, shaded apart, draw straight lines across the trail); a hairpin is not.
      */
     @Test
     void aSharpTurnCrowdsItsInnerSideAndAHairpinEnds() {

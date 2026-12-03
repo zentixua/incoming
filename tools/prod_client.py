@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Production client with the full host modpack, without Prism or a desktop window.
 
-Copies instance mods/ (except Incoming), config/, options.txt, shaderpacks/, resourcepacks/ and optionally one
+Copies instance mods/ (except Incoming and the mods of tools/headless_mods.py), config/, options.txt, shaderpacks/, resourcepacks/ and optionally one
 world to a separate directory; installs a test mod build with scenarios (./gradlew scenarioJar) and launches
 Minecraft as Prism does: same libraries from the Prism directory and ForgeWrapper for NeoForge (meta/*.json).
 Client runs inside nested KWin (tools/nested_kwin.sh). Instance, worlds and settings remain unchanged.
@@ -35,6 +35,7 @@ import uuid
 import hashlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import headless_mods  # noqa: E402
 import paths  # noqa: E402
 
 
@@ -76,6 +77,7 @@ def copy_instance(dest, world):
         shutil.rmtree(os.path.join(dest, d), ignore_errors=True)
     shutil.copytree(os.path.join(mc, "mods"), os.path.join(dest, "mods"),
                     ignore=lambda d, names: [n for n in names if n.startswith("incoming-") or not (n.endswith(".jar") or os.path.isdir(os.path.join(d, n)))])
+    headless_mods.prune(os.path.join(dest, "mods"))
     for d in ("config", "shaderpacks", "resourcepacks"):
         if os.path.isdir(os.path.join(mc, d)):
             shutil.copytree(os.path.join(mc, d), os.path.join(dest, d))
@@ -211,6 +213,7 @@ def main():
         # the previous launch could have left its mod assembly - exactly one, the one placed below
         for old in glob.glob(os.path.join(dest, "mods", "incoming-*.jar")):
             os.remove(old)
+        headless_mods.prune(os.path.join(dest, "mods"))  # a directory prepared earlier
     else:
         copy_instance(dest, a.world)
         if a.copy_only:

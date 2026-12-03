@@ -28,7 +28,7 @@ class LayerPartsTest {
         FarView view = view();
         quads.begin(view.left(), view.up());
         SourceProbes probes = new SourceProbes();
-        sprites.begin(view, quads, probes);
+        sprites.begin(view, quads, probes, view.sun().w());
         double[] light = new double[5];
         expect(EnumSet.of(FxQuads.Part.RIBBONS), () -> sprites.ribbon(ribbonEnd(view, -30, 5, -80), ribbonEnd(view, 30, 8, -90), 7,
                 new float[]{Float.NaN, 0, 0}));

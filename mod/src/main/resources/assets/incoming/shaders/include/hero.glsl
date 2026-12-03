@@ -1157,15 +1157,15 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
     // the slice of the world behind the pixel: a volume whose boxes here begin past it is hidden
     float far = min(scene * axis, HeroGridF.z), firstZ = froxelBoundary(HeroGridF, 1.0);
     int last = far < firstZ ? 0 : min(int(floor(log(far / HeroGridF.y) / froxelGrowth(HeroGridF))), PALL_FROXEL_SLICES - 1);
-    // nothing of the grid on this ray, or so much that the stretch is opaque: no carve (an opaque mass shows its front's light, not
-    // its depth; the carve's walk is the pixel's cost). A grid letting more than GRID_CLEAR through is not carved either: its blur
-    // is under a hundredth of opacity, and its colour (light over 1 - a, a in half floats near 1) is noise
+    // nothing of the grid on this ray: no carve. A grid letting more than GRID_CLEAR through is not carved either: its blur is under
+    // a hundredth of opacity, and its colour (light over 1 - a, a in half floats near 1) is noise. A ray the cells hold opaque is
+    // carved like any other: the cells spread each cloud's matter over its cell and fill the gaps between a raid's billows and
+    // columns, so left to them a young raid's base and flanks drew as one smooth dark mass with a flat bottom
     vec2 low = floor(gl_FragCoord.xy) * PallInterleave.x + PallInterleave.yz + 0.5;
     vec2 pixel = floor((floor(low) + 0.5) * PallFrame.z) + 0.5;
     gGridAll = froxelNear(HeroGrid, HeroGridF, pixel, far);
     float seenAll = gGridAll.a;
     if (seenAll > GRID_CLEAR) return;
-    if (seenAll < GRID_OPAQUE_SEEN) return;
     heroCuts(dir, scene, ndc);
     int taken = 0, enveloped = 0, reads = 0, perBin = PALL_FROXEL_SLICES / GRID_BINS;
     bool stopped = false;

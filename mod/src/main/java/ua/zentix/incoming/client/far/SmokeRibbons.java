@@ -1029,19 +1029,15 @@ public final class SmokeRibbons {
                 joint[1] = q.ny;
                 joint[2] = q.nz;
             } else if (q.cap) joint[0] = Float.NaN;
-            if (broke && !elbowing) {
-                elbowing = true;
-                elbow(view, out, a, b, seed, jx, jy, jz);
-                elbowing = false;
-            }
+            if (broke && !tapering) elbow(view, out, a, b, seed, jx, jy, jz);
             return strip;
         }
 
         /**
          * A bend too sharp for the pieces to share their across vector at end a ({@code RibbonShape.broke}): each piece ends there
          * as a trail's end does ({@link #taper}), the previous one on along its own direction (across the ray: the node × its
-         * across vector (px, py, pz), which is the previous piece's direction × the ray, normalised), this one back from b. Cut straight across their full widths, the two pieces met at the turn of a booster's climb as
-         * a hard-edged wedge (frames round 4, SAM 5 and 15 s, missile 3 s).
+         * across vector (px, py, pz), which is the previous piece's direction × the ray, normalised), this one back from b (cut
+         * straight across their full widths, the two pieces meet at the turn of a booster's climb as a hard-edged wedge).
          */
         private void elbow(FarView view, Out out, FarSprites.End a, FarSprites.End b, int seed, float px, float py, float pz) {
             double ex = a.y * pz - a.z * py, ey = a.z * px - a.x * pz, ez = a.x * py - a.y * px, el = Math.sqrt(ex * ex + ey * ey + ez * ez);
@@ -1061,6 +1057,17 @@ public final class SmokeRibbons {
          * after it), else the trail ran into s (joint in — the across vector at s).
          */
         void taper(FarView view, Out out, FarSprites.End s, double ux, double uy, double uz, boolean leading, int seed, float[] joint) {
+            boolean outer = tapering;
+            tapering = true;
+            try {
+                taperNodes(view, out, s, ux, uy, uz, leading, seed, joint);
+            } finally {
+                tapering = outer;
+            }
+        }
+
+        private void taperNodes(FarView view, Out out, FarSprites.End s, double ux, double uy, double uz, boolean leading, int seed,
+                                float[] joint) {
             double tau = s.tau, sigma = s.sigma;
             if (leading) joint[0] = Float.NaN;
             FarSprites.End prev = leading ? endNode(taperA, s, RibbonNoise.END_PIECES, tau, sigma, ux, uy, uz, -1) : s;
@@ -1091,8 +1098,11 @@ public final class SmokeRibbons {
         /** {@link #taper}'s nodes and {@link #elbow}'s joint (client thread, the filling Draw). */
         private final FarSprites.End taperA = new FarSprites.End(), taperB = new FarSprites.End();
         private final float[] elbowJoint = new float[3];
-        /** Inside {@link #elbow}: its caps share their scratch, never nest (a cap shares its piece's across vector). */
-        private boolean elbowing;
+        /**
+         * Inside {@link #taper}: an end's pieces never elbow (they share its scratch nodes, and a cap shares its piece's across
+         * vector); a bend in a cap's piece is drawn as is.
+         */
+        private boolean tapering;
 
         /** Veil Gaussians of a ribbon piece around the eye, most ({@link #veilPiece}; {@link #VEIL_MAX} merges beyond). */
         static final int AROUND_EYE = 32;
@@ -1107,7 +1117,7 @@ public final class SmokeRibbons {
             double dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, len = Math.sqrt(dx * dx + dy * dy + dz * dz);
             double sigma = 0.5 * (a.sigma + b.sigma), across = Math.sqrt(2 * Math.PI) * 0.5 * (a.tau * a.sigma + b.tau * b.sigma);
             if (!(sigma > 0) || !(across > 0)) return;
-            // at most `most` a piece: around the eye one a σ of a long piece (an ICBM's 100 m pieces at four were beads 25 m
+            // at most `most` a piece: around the eye one a σ of a long piece (an ICBM's 100 m pieces at four are beads 25 m
             // apart along the gaze), far away four (a thin piece the budget turned away is haze); each as wide as its stretch needs
             int n = Math.clamp((long) Math.ceil(len / sigma), 1, most);
             double share = inside * 0.5 * (a.share + b.share), wide = Math.sqrt(sigma * sigma + sq(len / n) / 12);

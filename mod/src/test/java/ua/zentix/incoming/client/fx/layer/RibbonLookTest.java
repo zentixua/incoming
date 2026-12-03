@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The ribbon's look against frames round 1 (thick SAM and booster trails flat glowing white with streaky, brush-stroke noise):
+ * The ribbon's look, never flat glowing white with streaky, brush-stroke noise on thick SAM and booster trails:
  * a thick trail has a sunlit side and a shaded side and a core in its own shade, a thin one is lit through; its lumps are as long
  * as they are wide at any trail width, never streaks.
  */
@@ -34,7 +34,7 @@ class RibbonLookTest {
         double tau = 6, lit = light(1.5, tau, 1, 0, WHITE), shaded = light(-1.5, tau, 1, 0, WHITE), core = light(0, tau, 1, 0, WHITE);
         assertTrue(lit > 0.85, "the sunlit side gets the sun: " + lit);
         assertTrue(shaded < 0.75 * lit, "the far side lies in the tube's shade: " + shaded);
-        // white smoke passes the sun's light on scattered: its far side is grey, never near black (frames round 2: SAM at 5 s)
+        // white smoke passes the sun's light on scattered: its far side is grey, never near black
         assertTrue(shaded > 0.4, "white smoke's far side grey: " + shaded);
         assertTrue(core < lit && core > shaded, "the core between: " + core);
         // soot passes little: its far side dark
@@ -63,8 +63,8 @@ class RibbonLookTest {
     }
 
     /**
-     * A thick trail's lumps are lit on their sunward flanks and shaded on their far sides (look round 2: the base's billowed relief
-     * against a smooth soft tube): along the core of a dense SAM-like trail 40 m wide (τ₀ 6), sun across it, the light the matter
+     * A thick trail's lumps are lit on their sunward flanks and shaded on their far sides (a real trail's base is billowed, not a
+     * smooth soft tube): along the core of a dense SAM-like trail 40 m wide (τ₀ 6), sun across it, the light the matter
      * gets varies by lump, by at least an eighth of its mean (a smooth tube: 0), and the relief is the lumps' own size, not streaks.
      */
     @Test

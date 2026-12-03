@@ -123,7 +123,7 @@ class SamTrailScreenTest {
         Screen(FarView view) {
             this.view = view;
             buffer.begin(view.left(), view.up());
-            sprites.begin(view, buffer, null);
+            sprites.begin(view, buffer, null, view.sun().w());
         }
 
         void raster() throws Exception {

@@ -115,8 +115,8 @@ class PuffsTrailTest {
     }
 
     /**
-     * Review probe of round 1: a dense strip's old end was cut while still visible each time its puff left (depth across 2.99 at
-     * the top of a burning piece lying still, 0.22 behind a falling spent booster): now the leaving puff's matter has faded out.
+     * A dense strip's old end is never cut while still visible when its puff leaves (a cut there takes off depth across 2.99 at
+     * the top of a burning piece lying still, 0.22 behind a falling spent booster): the leaving puff's matter has faded out.
      */
     @Test
     void puffsLeaveWithTheirMatterFadedOut() {
@@ -134,8 +134,8 @@ class PuffsTrailTest {
     }
 
     /**
-     * No piece of a run is shorter than its own drawn width, but where the run ends (frames round 1: pieces between puffs metres
-     * apart were slivers across a 3–5σ wide strip, fanning out from one point: a burning piece's column, a slow fall).
+     * No piece of a run is shorter than its own drawn width, but where the run ends (pieces between puffs metres apart are
+     * slivers across a 3–5σ wide strip, fanning out from one point in a burning piece's column or a slow fall).
      */
     @Test
     void piecesAreNoShorterThanTheTrailIsWide() {
@@ -162,7 +162,7 @@ class PuffsTrailTest {
 
     /**
      * A run's end is a tube's end: its depth falls along it as across it, the Gaussian out to the strip's edge, never a straight
-     * cut (frames round 5: a depth linear to nothing over 2σ reached opacity 0.63 a fifth of the way in on a dense trail).
+     * cut (a depth linear to nothing over 2σ reaches opacity 0.63 a fifth of the way in on a dense trail).
      */
     @Test
     void aRunEndsAsATubeEnds() {

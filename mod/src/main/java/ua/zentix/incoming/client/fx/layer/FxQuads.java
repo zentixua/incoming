@@ -670,8 +670,7 @@ public final class FxQuads {
      * A soft quad with screen corners (px, py) wide enough for the half-resolution target: both its edges (a thin one would break into
      * half-resolution steps); a ribbon piece ({@code ribbon}, corners a −, a +,
      * b +, b −) by its width alone, its across edges at both ends: its length runs on in the next piece, and a short piece (a
-     * tube's end) left at full resolution beside half-resolution neighbours drew a dotted seam between them (frames round 8,
-     * Shahed-136 6 s).
+     * tube's end) left at full resolution beside half-resolution neighbours draws a dotted seam between them.
      */
     static boolean wideOnScreen(boolean ribbon, float[] px, float[] py, double wide) {
         double first = Math.hypot(px[1] - px[0], py[1] - py[0]);

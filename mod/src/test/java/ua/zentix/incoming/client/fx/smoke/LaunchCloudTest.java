@@ -64,9 +64,9 @@ class LaunchCloudTest {
 
     /**
      * The ground's share of the products falls smoothly over the jet-to-plume transition (a factor 5 of reach over the Morton length,
-     * Papanicolaou and List 1988), half at L_M: a switch there left a hole in the missile's trail where the jet left the ground (the
-     * last cloud point carried 0.031 of the trail's matter, the next the whole of it; look round 2). The cloud holds about what the
-     * switch gave it.
+     * Papanicolaou and List 1988), half at L_M: a switch there leaves a hole in the missile's trail where the jet leaves the
+     * ground (the last cloud point carries 0.031 of the trail's matter, the next the whole of it). The cloud holds about what the
+     * switch gives it.
      */
     @Test
     void theGroundsShareFallsSmoothlyThroughTheTransition() {

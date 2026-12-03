@@ -119,9 +119,9 @@ public final class LaunchCloud implements SmokeGrid.Source {
     /**
      * Share of the jet's products the ground takes into the launch cloud, the rest laid as trail: a jet is jet-like below its Morton
      * length and plume-like beyond five of them (Papanicolaou and List, J. Fluid Mech. 195 (1988) 341–391), so the share falls
-     * smoothly over a factor {@value #TRANSITION} of reach/L_M, centred on L_M (est.: where the jet then struck the ground or not,
-     * the cloud holds about what that step gave it). A switch at L_M left a hole in the trail where the jet left the ground: the
-     * last cloud point carried the jet column only (0.031 of the trail's matter) and the next one the whole trail.
+     * smoothly over a factor {@value #TRANSITION} of reach/L_M, centred on L_M (est.: the cloud holds about what a step at L_M,
+     * ground struck or not, gives it). A step at L_M leaves a hole in the trail where the jet leaves the ground: the last cloud
+     * point carries the jet column only (0.031 of the trail's matter) and the next one the whole trail.
      */
     public static double groundShare(Motor motor, double height, double jetY) {
         double l = reach(height, jetY);
