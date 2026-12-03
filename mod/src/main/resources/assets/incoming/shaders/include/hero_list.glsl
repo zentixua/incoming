@@ -36,6 +36,8 @@ const int GRID_ENVELOPED = 16;
 const float GRID_OPAQUE_SEEN = 0.08;
 // optical depth on a ray below which a grid volume's matter does not count as the ray's nearest (heroCarve)
 const float GRID_VISIBLE = 0.03;
+// optical depth on a ray below which a grid volume's envelope counts as none (its bounds without matter)
+const float GRID_TRACE = 0.002;
 const float GRID_OPAQUE = 6.0;
 // a cell behind less than this share of what lies in front still seen is hidden (fx_hero_froxel keeps its value)
 const float GRID_HIDDEN = 0.02;
@@ -67,6 +69,29 @@ vec4 heroBoxesTo(sampler2D table, vec3 dir, vec2 ndc, float endA, float endB, fl
         float a = sp.x, b = min(sp.y, world);
         if (b <= a) continue;
         sum += vec4(max(min(b, endA) - a, 0.0), max(min(b, endB) - a, 0.0), b - a, 0.0);
+    }
+    // and the screen grid's volumes (the ray holds them in frames of the volumes alone, HeroTiles): its clusters of this pixel's
+    // tile, each volume once, in the bin its boxes begin in (blind to them, the split laid grid clouds in front of a pane behind it)
+    ivec2 gt = clamp(ivec2(floor((ndc * 0.5 + 0.5) * vec2(GRID_TX, GRID_TY))), ivec2(0), ivec2(GRID_TX - 1, GRID_TY - 1));
+    int scanned = 0;
+    for (int bin = 0; bin < GRID_BINS; bin++) {
+        int c = (bin * GRID_TY + gt.y) * GRID_TX + gt.x;
+        vec4 gh = texelFetch(table, ivec2(c % 256, GRID_ROW + c / 256), 0);
+        int gFirst = int(gh.x + 0.5), gCount = int(gh.y + 0.5);
+        for (int j = 0; j < gCount; j++) {
+            if (scanned >= HERO_LIST_SCAN) return sum;
+            int e = GRID_POOL * 4 + gFirst + j;
+            vec4 v = texelFetch(table, ivec2((e / 4) % 256, GRID_ROW + e / 1024), 0);
+            int x = int(dot(v, vec4(equal(ivec4(e % 4), ivec4(0, 1, 2, 3)))) + 0.5);
+            int k = (x & 1023) - 1;
+            if (k < 0 || k >= n || ((x >> 10) & 63) / (64 / GRID_BINS) != bin) continue;
+            scanned += 1;
+            ivec2 at = ivec2((k % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + k / HERO_PER_ROW);
+            vec2 sp = pallBox(dir, texelFetch(table, at + ivec2(10, 0), 0).xyz, texelFetch(table, at + ivec2(11, 0), 0).xyz);
+            float a = sp.x, b = min(sp.y, world);
+            if (b <= a) continue;
+            sum += vec4(max(min(b, endA) - a, 0.0), max(min(b, endB) - a, 0.0), b - a, 0.0);
+        }
     }
     return sum;
 }

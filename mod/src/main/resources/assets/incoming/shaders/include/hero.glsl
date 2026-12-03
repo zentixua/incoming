@@ -943,9 +943,13 @@ vec4 heroMarch(int k, vec3 dir, float ta, float tb, float jitter, int steps, boo
         }
         t += ds;
     }
-    // the slot's share and the ray's weight (HeroTiles: the rest is the screen grid's)
-    float wgt = heroT(7).w * heroT(11).w;
-    return vec4(light * wgt, 1.0 - wgt * (1.0 - tr));
+    // the ray's weight scales the volume's depth, as the screen grid takes the rest of it (HeroTiles): the two transmittances
+    // multiply to the volume's whole (scaling the ray's opacity instead drew a volume crossing the size threshold thinner: depth 3
+    // at weight 0.5 let 0.117 through for 0.050); then the slot's share
+    float near = heroT(11).w, trn = pow(max(tr, 1e-6), near);
+    light *= 1.0 - tr > 1e-5 ? (1.0 - trn) / (1.0 - tr) : near;
+    float wgt = heroT(7).w;
+    return vec4(light * wgt, 1.0 - wgt * (1.0 - trn));
 }
 
 // a crossing past the pixel's samples (gCrowd): the loaded cloud's noise-free depth along the ray (heroChord) in one sample at its
@@ -1007,7 +1011,9 @@ void heroGridTo(vec3 dir, float t) {
         float rest = max(tau - blur, 0.0);
         if (gCarveAll) rest = 0.0;
         float carved = exp(-min(rest + own, 30.0));
-        light *= (1.0 - carved) / max(1.0 - seen, 1e-5);
+        // the stretch's light per opacity (its colour) with the carved opacity; a stretch the cells barely hold (converging, or
+        // subsampled) gives no colour to scale: at most eight times its own light (a ratio of half-float differences ran to 1e5)
+        light *= min((1.0 - carved) / max(1.0 - seen, 1e-5), 8.0);
         seen = carved;
     }
     gHeroLight += gHeroTr * light;
@@ -1048,7 +1054,7 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
     float seenAll = froxelNear(HeroGrid, HeroGridF, pixel, far).a;
     if (seenAll > 0.999) return;
     if (seenAll < GRID_OPAQUE_SEEN) return;
-    int found = 0, taken = 0, enveloped = 0, perBin = PALL_FROXEL_SLICES / GRID_BINS;
+    int found = 0, taken = 0, enveloped = 0, kept = 0, perBin = PALL_FROXEL_SLICES / GRID_BINS;
     bool stopped = false;
     // the tile's clusters front to back, to the world's slice; a volume is taken in the bin its boxes begin in (it is listed in
     // every bin they reach)
@@ -1082,7 +1088,12 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
         gReach = true;
         for (int q = 0; q < 3 + int(min(PallHeroes, 0.0)); q++) env += heroSmoothSum(dir * mix(a, b, (float(q) + 0.5) / 3.0));
         gReach = false;
-        if (env * (b - a) <= GRID_VISIBLE) continue;
+        if (env * (b - a) <= GRID_TRACE) continue;
+        // matter too thin to carve (an old raid's spread haze): the cells keep it
+        if (env * (b - a) <= GRID_VISIBLE) {
+            kept += 1;
+            continue;
+        }
         // GRID_FOUND with visible matter, GRID_ENVELOPED with envelope on the ray: stopped there, the cells' depth past them stays
         if (enveloped >= GRID_ENVELOPED) {
             stopped = true;
@@ -1090,7 +1101,10 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
         }
         enveloped += 1;
         float h = heroCarveHere(dir, a, b);
-        if (h * (b - a) <= GRID_VISIBLE) continue;
+        if (h * (b - a) <= GRID_VISIBLE) {
+            kept += 1;
+            continue;
+        }
         // the cells' blur of it: the noise-free envelope at the span's middle and four places a half cell aside (HeroGridF.x
         // full-frame pixels a cell; gPixel is one ray pixel, PallFrame.z full-frame ones)
         float tm = 0.5 * (a + b), w = 0.5 * tm * gPixel * HeroGridF.x / max(PallFrame.z, 1.0), mean = heroSmoothSum(dir * tm);
@@ -1110,9 +1124,11 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
     }
     }
     gCarveOn = true;
-    // stopped early: what the cells hold past the found ones stays, unless none of the crossings checked had envelope on this ray
-    // (a ray outside the raid's matter crosses dozens of bounds: their blur goes)
-    gCarveAll = !stopped || enveloped == 0;
+    // what the cells hold past the found ones is their blur only where every crossing with matter on this ray was found and
+    // replaced (none too thin to carve, none past a cap), or where no crossing had any (a ray outside the raid's matter crosses
+    // dozens of bounds: their blur goes). Thin crossings left uncarved keep the cells' depth: an old raid's spread haze, twelve
+    // volumes of depth 0.025 each, drew nothing when every crossing under the threshold counted as blur
+    gCarveAll = enveloped == 0 && kept == 0 || !stopped && kept == 0;
 }
 #endif
 

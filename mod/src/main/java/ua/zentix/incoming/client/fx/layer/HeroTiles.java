@@ -177,6 +177,8 @@ public final class HeroTiles {
         }
         Arrays.sort(ORDER, 0, n);
         near(n, near, grid, settle);
+        // a volume wholly past the grid's farthest boundary stays in the ray (the grid's cells end there)
+        if (grid) for (int s = 0; s < n; s++) if (WEIGHT[s] < 1 && nearestDepth(s) > GRID_FAR_MAX) WEIGHT[s] = 1;
         for (int i = 0; i < n; i++) table[base + SLOT[i] * HeroShape.TEXELS * 4 + 47] = WEIGHT[i];
         int lists = (MushroomField.HERO_ROW + MushroomField.HERO_ROWS) * MushroomField.WIDTH * 4;
         int rayEntries = lists(table, lists, HEADER, POOL, n);
@@ -186,7 +188,11 @@ public final class HeroTiles {
         maxDemand = lastDensest;
         rowsUsed = (HEADER + (rayEntries + 3) / 4 + MushroomField.WIDTH - 1) / MushroomField.WIDTH;
         gridFar = 0;
-        gridListed = gridEntries = gridDropped = gridRowsUsed = 0;
+        gridListed = gridEntries = gridDropped = 0;
+        // no grid this frame: its headers empty (the composite's surface split reads them in every frame of the volumes)
+        int gridLists = MushroomField.GRID_ROW * MushroomField.WIDTH * 4;
+        gridRowsUsed = GRID_HEADER / MushroomField.WIDTH;
+        Arrays.fill(table, gridLists, gridLists + GRID_HEADER * 4, 0f);
         if (!grid) return;
         // the grid's far boundary from its volumes' far depths
         float far = 0;
@@ -198,7 +204,6 @@ public final class HeroTiles {
         }
         if (inGrid == 0) return;
         gridFar = farBoundary(far);
-        int gridLists = MushroomField.GRID_ROW * MushroomField.WIDTH * 4;
         gridEntries = gridLists(table, gridLists, n, gridFar);
         gridListed = inGrid;
         gridDropped = lastLost;
@@ -210,6 +215,13 @@ public final class HeroTiles {
     static void resetThreshold() {
         theta = -1;
         thetaNanos = 0;
+    }
+
+    /** The nearest view depth of listed row {@code s}'s boxes. */
+    private static float nearestDepth(int s) {
+        float d = Float.MAX_VALUE;
+        for (int b = 0; b < RECTS; b++) if (RECT[(s * RECTS + b) * 4] >= 0) d = Math.min(d, DEPTH[(s * RECTS + b) * 2]);
+        return d;
     }
 
     /** The grid's far boundary for volumes reaching view depth {@code far}: the next power of two within the grid's range. */

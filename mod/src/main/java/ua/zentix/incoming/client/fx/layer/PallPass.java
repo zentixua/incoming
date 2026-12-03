@@ -1092,8 +1092,8 @@ public final class PallPass {
             mushroomBuffer.clear();
             mushroomBuffer.put(f.mushrooms, lists * MushroomField.WIDTH * 4, MushroomField.WIDTH * listRows * 4).flip();
             GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, lists, MushroomField.WIDTH, listRows, GL11.GL_RGBA, GL11.GL_FLOAT, mushroomBuffer);
-            if (gridOn) {
-                // the grid's cluster headers and its pool's filled rows
+            {
+                // the grid's cluster headers (empty without a grid: the composite reads them) and its pool's filled rows
                 int gridRows = HeroTiles.gridRowsUsed();
                 mushroomBuffer.clear();
                 mushroomBuffer.put(f.mushrooms, MushroomField.GRID_ROW * MushroomField.WIDTH * 4, MushroomField.WIDTH * gridRows * 4).flip();
