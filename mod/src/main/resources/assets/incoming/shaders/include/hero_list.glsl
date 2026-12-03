@@ -31,7 +31,7 @@ const int GRID_CARVE = 64;
 // volumes with matter a pixel's carve takes at most (heroCarve: past them the cells' depth stays)
 const int GRID_FOUND = 3;
 // crossings with noise-free envelope on its ray a pixel's carve checks at most (their billows are its cost)
-const int GRID_ENVELOPED = 6;
+const int GRID_ENVELOPED = 16;
 // a ray whose grid lets less than this through is not carved (its front shows, not its depth)
 const float GRID_OPAQUE_SEEN = 0.08;
 // optical depth on a ray below which a grid volume's matter does not count as the ray's nearest (heroCarve)

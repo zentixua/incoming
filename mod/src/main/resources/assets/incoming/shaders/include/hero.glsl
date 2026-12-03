@@ -1110,7 +1110,9 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
     }
     }
     gCarveOn = true;
-    gCarveAll = !stopped;
+    // stopped early: what the cells hold past the found ones stays, unless none of the crossings checked had envelope on this ray
+    // (a ray outside the raid's matter crosses dozens of bounds: their blur goes)
+    gCarveAll = !stopped || enveloped == 0;
 }
 #endif
 
