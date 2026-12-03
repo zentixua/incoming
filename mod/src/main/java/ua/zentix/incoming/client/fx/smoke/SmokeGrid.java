@@ -236,6 +236,12 @@ public final class SmokeGrid {
         SOURCES.add(s);
     }
 
+    /** The grid still holds {@code s} (a world change or replay seek clears it). */
+    public static boolean holds(Source s) {
+        for (Source x : SOURCES) if (x == s) return true;
+        return false;
+    }
+
     /** Grid clock, s: unpaused client ticks and tick fraction. */
     public static double seconds(float partial) {
         return TickTime.at(ticks, partial) / 20.0;

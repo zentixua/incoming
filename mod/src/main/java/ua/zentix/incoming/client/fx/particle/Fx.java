@@ -13,7 +13,7 @@ import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 import ua.zentix.incoming.registry.ModParticles;
 
 /**
- * Effects particles: {@code Fx.smoke().at(…).vel(…).size(2, 9).life(200).color(…).spawn(level, x, y, z)}.
+ * Effects particles: {@code Fx.spark().vel(…).size(0.1f, 0.05f).life(30).color(…).spawn(level, x, y, z)}.
  * Configuration — {@link Spec} (spawn repeatedly and modify between launches: each particle takes a snapshot); particle
  * spawns in a custom pool ({@link FxPool}), without packets or vanilla's 32-block distance limit.
  */
@@ -26,7 +26,7 @@ public final class Fx {
     private Fx() {}
 
     public enum Kind {
-        SMOKE(true, false, FxBudget.CLOUD), FIRE(false, false, FxBudget.CLOUD), SPARK(false, true, FxBudget.SPARK),
+        FIRE(false, false, FxBudget.CLOUD), SPARK(false, true, FxBudget.SPARK),
         FLASH(false, true, FxBudget.FLASH), RING(true, false, FxBudget.GROUND), FIREBALL(false, false, FxBudget.CLOUD),
         /** Ash flakes and paper scraps: flat, tumbling (compressed axis), lit by the world. */
         FLAKE(true, false, FxBudget.ASH),
@@ -45,10 +45,6 @@ public final class Fx {
             this.additive = additive;
             this.budget = budget;
         }
-    }
-
-    public static Spec smoke() {
-        return new Spec(Kind.SMOKE);
     }
 
     /**
@@ -124,9 +120,8 @@ public final class Fx {
 
     // ---------------------------------------------------------------- registration
 
-    /** Mod bus: {@code /particle incoming:smoke} spawns a default-configured particle in the pool. */
+    /** Mod bus: {@code /particle incoming:fire} (and the other types) spawns a default-configured particle in the pool. */
     public static void registerProviders(RegisterParticleProvidersEvent e) {
-        e.registerSpecial(ModParticles.SMOKE.get(), provider(Kind.SMOKE));
         e.registerSpecial(ModParticles.FIRE.get(), provider(Kind.FIRE));
         e.registerSpecial(ModParticles.SPARK.get(), provider(Kind.SPARK));
         e.registerSpecial(ModParticles.FLASH.get(), provider(Kind.FLASH));
@@ -137,7 +132,6 @@ public final class Fx {
     private static ParticleProvider<SimpleParticleType> provider(Kind kind) {
         return (type, level, x, y, z, dx, dy, dz) -> {
             Spec s = switch (kind) {
-                case SMOKE -> smoke().size(1, 4).life(120).rise(0.004f);
                 case FIRE -> fire().size(0.8f, 1.6f).life(20).rise(0.01f);
                 case SPARK -> spark().life(30).gravity(0.04f);
                 case DROP -> drop().life(30);
