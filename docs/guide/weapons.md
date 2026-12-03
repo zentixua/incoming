@@ -558,8 +558,8 @@ same up close and far away.
   near and kilometres away alike, its smoke drifting and churning along it. While it is dense it is unbroken; as it
   thins out toward invisibility it breaks up into clumps with clear sky between them. Thin smoke scatters back nearly
   all the light it stops, so a fresh thin trail of white smoke is almost white against the sky; only a thick column of
-  the same smoke turns grey, bright on its sunlit side and darker in its own shade, and both of its ends round off as
-  its sides do. At
+  the same smoke turns grey, bright on its sunlit side and darker in its own shade, its billows lit on the side facing
+  the sun, and both of its ends round off as its sides do. A booster's trail rises unbroken out of its launch cloud. At
   dusk and at night it takes the light of the open sky the way the clouds do: grey at sunset, pale lilac under the moon.
   The smoke starts where the visible flame ends: closer to the nozzle the exhaust is still the flame itself.
   A Grad trail covers the real burn path at any `scale.flight_speed`: a real 9M22U speeds up to about 690 m/s over its
