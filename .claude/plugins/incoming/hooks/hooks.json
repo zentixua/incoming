@@ -8,7 +8,7 @@
       {"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/knowledge.py\"", "timeout": 5}]}
     ],
     "PostToolUse": [
-      {"matcher": "Read|Edit|Write|MultiEdit|NotebookEdit|Grep|Glob|Bash",
+      {"matcher": "Read|Edit|Write|MultiEdit|NotebookEdit|Bash",
        "hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/knowledge.py\"", "timeout": 10}]}
     ],
     "Stop": [

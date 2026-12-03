@@ -8,9 +8,11 @@ elsewhere and never blocks a tool. One file for every event (hooks/hooks.json):
                       inject what changed there (sessions start in a shared checkout that is often days old). Also
                       records the checkout's state, so Stop can see changes made by shell commands.
   InstructionsLoaded  remember rule files Claude Code loaded natively, so the pointer below does not repeat them.
-  PostToolUse         a tool touched a file covered by an area rule (`.claude/rules/*.md` `paths:`) that this session
-                      has neither loaded nor been pointed to: one line naming the rule. Covers shell reads and
-                      Grep/Glob, which never load path rules, and readers without path-rule loading. Also notes edits
+  PostToolUse         a tool printed or edited a file covered by an area rule (`.claude/rules/*.md` `paths:`) that this
+                      session has neither loaded nor been pointed to: one line naming the rule. Covers shell reads
+                      (`cat`, `sed`, `git show REV:path`), which never load path rules natively. Searches, listings and
+                      commands that only name a path or a directory get no pointer: a rule costs thousands of tokens and
+                      is needed where its files are read or changed, not where they are merely found. Also notes edits
                       of tracked files and lints Claude memory files (frontmatter, sizes).
   Stop                once per session that changed tracked files (edit tools, or the checkout's HEAD/status moved):
                       refuse the first stop with the routing checklist, so new knowledge lands in its one home.
@@ -249,12 +251,6 @@ def glob_regex(glob: str) -> re.Pattern:
     return re.compile(out + r"\Z")
 
 
-def static_prefix(glob: str) -> str:
-    m = re.search(r"[*?{\[]", glob)
-    head = glob[: m.start()] if m else glob
-    return head.rsplit("/", 1)[0] if m and "/" in head else ("" if m else head)
-
-
 HEADER_LINE = re.compile(
     r"^(?:paths:\s*|\s+-\s+(?:\"[^\"]+\"|'[^']+'|[^\s\"'#\[{][^#]*?)\s*"
     r"|description:\s+(?:\"[^\"]*\"|'[^']*'|[^\s\"'\[{&*!|>%@`][^#]*?)\s*|)$")
@@ -306,19 +302,8 @@ def rules_of(root: Path) -> list[tuple[Path, list[str], int]]:
     return _rules[root]
 
 
-def covering(root: Path, rel: str, is_dir: bool) -> list[tuple[Path, int]]:
-    hits = []
-    for f, globs, lines in rules_of(root):
-        for g in globs:
-            if is_dir:
-                prefix = static_prefix(g)
-                ok = bool(prefix) and (rel == prefix or rel.startswith(prefix + "/"))
-            else:
-                ok = bool(glob_regex(g).match(rel))
-            if ok:
-                hits.append((f, lines))
-                break
-    return hits
+def covering(root: Path, rel: str) -> list[tuple[Path, int]]:
+    return [(f, lines) for f, globs, lines in rules_of(root) if any(glob_regex(g).match(rel) for g in globs)]
 
 
 PATHLIKE = re.compile(r"^[\w.@~+-]*[/.][\w./@~+*{},-]*$")
@@ -375,8 +360,6 @@ def tool_paths(tool: str, ti: dict, cwd: Path) -> list[tuple[Path, bool]]:
     for key in ("file_path", "notebook_path", "path"):
         if isinstance(ti.get(key), str):
             out.append((Path(ti[key]), tool == "Read"))
-    if tool == "Glob" and isinstance(ti.get("pattern"), str):
-        out.append((Path(ti.get("path") or ".") / (static_prefix(ti["pattern"]) or "."), False))
     if tool == "Bash" and isinstance(ti.get("command"), str):
         out += shell_paths(ti["command"], cwd)
     return [(p if p.is_absolute() else cwd / p, shown) for p, shown in out]
@@ -386,7 +369,8 @@ def area_pointers(event: dict, st: State) -> list[str]:
     cwd = Path(event.get("cwd") or os.getcwd())
     seen = st.rules()
     notes, new = [], []
-    for p, shown in tool_paths(event.get("tool_name", ""), event.get("tool_input") or {}, cwd)[:40]:
+    tool = event.get("tool_name", "")
+    for p, shown in tool_paths(tool, event.get("tool_input") or {}, cwd)[:40]:
         try:
             p = p.resolve()
         except OSError:
@@ -400,12 +384,14 @@ def area_pointers(event: dict, st: State) -> list[str]:
                 seen.add(str(p))
                 new.append(str(p))  # the session printed the rule itself
             continue
-        for f, lines in covering(root, rel, p.is_dir()):
+        if p.is_dir() or not (shown or tool in EDIT_TOOLS):
+            continue  # found or named, not read or changed
+        for f, lines in covering(root, rel):
             if str(f) not in seen:
                 seen.add(str(f))
                 new.append(str(f))
-                notes.append(f"Area rule .claude/rules/{f.name} ({lines} lines) covers {rel}: read it in full before "
-                             "changing this area; its pitfalls are not in AGENTS.md.")
+                notes.append(f"Area rule .claude/rules/{f.name} ({lines} lines) covers {rel}: read it before changing "
+                             "files there.")
     st.add_rules(new)
     return notes
 

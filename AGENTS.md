@@ -24,12 +24,16 @@ docs/DESIGN-nuke.md. Neighbors: the Open Skies pack (zentixua/open-skies-friends
 - A changed fact is rewritten in its home in the same PR; a rule that must always hold gets a test or check
   (`tools/check_knowledge.py` guards this layout). A checkout behind `origin/main` has outdated instructions: work in a
   worktree from `origin/main`.
-- **Principles first** (Artem, 29.11, permanent): knowledge is a few principles from which behaviour follows; a written
-  rule is a principle or a non-obvious exception or pitfall. Do as an experienced modern team does. A step is required
-  only where its reason applies: checks scale with the change's risk; a step the case does not touch is skipped and the
-  PR says so in one line; no ritual "to be safe". Skills and checklists are toolkits. Artem's remark is a direction:
-  write the principle it expresses, never a literal gate for every case. A rule that demands a pointless step, or two
-  rules that disagree: follow the principle, finish the task, fix the rule in the same PR; delete duplicates.
+
+## How these rules work: principles first (Artem, 29.11, permanent)
+Knowledge is a few principles from which behaviour follows; a written rule is a principle or a non-obvious exception
+or pitfall. Do as an experienced modern team does.
+- **Apply a rule by its reason.** A step is required only where its reason applies to the case. Checks scale with the
+  change's risk; a step the case does not touch is skipped and the PR says so in one line; no ritual "to be safe".
+  Skills and checklists are toolkits.
+- **Artem's remark is a direction:** write the principle it expresses, never a literal gate for every case.
+- **A rule that demands a pointless step,** or two rules that disagree: follow the principle, finish the task, fix
+  the rule in the same PR; delete duplicates.
 
 ## People and communication
 - Author/host **Artem**, in-game **ZentixUA**. Chat in Russian, briefly and directly.
@@ -126,8 +130,8 @@ the last dust cloud, looks and sounds like the best real footage, and the world 
 3. **Model no deeper than the screen shows.** If a simple rule gives the same picture, take it. Order: community tools,
    then a simple rule, then our own model; more only when a frame or number shows the simpler one fails. Two errors:
    "childish" (finished objects at the wrong place or time, eyeballed numbers) and "excess" (cost invisible in game).
-   Strike smoke and dust (Artem, 29.11): truth in what is seen, simplicity in computation; lifetimes and sizes from
-   real observation, not hidden heavy physics; effects that disagree are brought to it.
+   Strike smoke and dust (Artem, 29.11): truth in what is seen, simplicity in the computation; lifetimes and sizes come
+   from real observation, not hidden heavy physics; effects that disagree are brought to it.
 4. **Presentation is free within plausibility:** light, colour, contrast, billows, detail, movement, sound and camera
    are strengthened toward the reference, marked `presentation:` in code, without changing facts. A size, height or
    shape serving the agreed look is the owner's call, never Artem's question (22.11), as a marked deviation. Never add
@@ -191,11 +195,12 @@ session records and machine notes stay outside the repository.
   derive from how the thing works), records a substantial decision in the PR or a design document, and settles
   disagreements by code, tests or measurements.
 - **Ready-made first** (Artem, 22.10): mods, libraries, tools (Modrinth, CurseForge, GitHub; Fabric via Sinytra
-  Connector) and the mod's own systems before custom code; a new renderer only with a frame or measurement showing the
-  existing one fails; custom code gets its reason in one PR line. A helpful new mod or library: try briefly, tell Artem
-  what it gives and costs; a new required pack mod needs his word.
-- **License** (Artem, 22.10, 29.11): GPL-3.0-only. Any mod may be downloaded, read and decompiled for reference; code
-  is copied only under compatible licenses (GPL-3.0, MIT, CC0), from others ideas only.
+  Connector) and the mod's own systems before custom code; a part that exists elsewhere is studied there, not
+  reinvented; a new renderer only with a frame or measurement showing the existing one fails; custom code gets its
+  reason in one PR line. A helpful new mod or library: try briefly, tell Artem what it gives and costs; a new required
+  pack mod needs his word.
+- **License** (Artem, 22.10, 29.11): GPL-3.0-only. Any mod, of any license, may be downloaded, read and decompiled for
+  reference; code is copied only under compatible licenses (GPL-3.0, MIT, CC0), from others ideas only.
 - **Plan only large changes:** a few PR lines of what players see and hear and the law (sourced) before coding. A brief
   gives goal, decisions, references and done numbers, not the implementation. The player outcome stays fixed; new
   outcomes go to a follow-up PR. Split large work.
@@ -206,7 +211,7 @@ session records and machine notes stay outside the repository.
   last saw, at the same times, so what he accepted still holds by number. The scene bench (frame cost, 100 strikes
   against `main`) runs only for a change that can change it (render or FX code, shaders, particle or draw counts; Artem,
   30.10), once on the final head; never merge above the frame-cost limit or with a bench look flag unanswered. A release
-  or hotfix runs what its own changes call for.
+  or hotfix runs what its own changes call for, nothing by ritual.
 - **Evidence, not guesses** (Artem, 18.11, 20.11): a look or performance defect is measured before it is fixed
   (`deep-debug` skill) and the fix edits the cause the numbers name. A run is planned to answer its questions at once;
   every run records by default (JFR ring, GC log, spark, timing markers, full logs): read them before any rerun. Each
