@@ -87,7 +87,6 @@ def copy_instance(dest, world):
     with open(os.path.join(dest, "options.txt"), "w") as f:
         f.write("\n".join(lines + [f"{k}:{v}" for k, v in override.items()]) + "\n")
     no_idle(dest)
-    essential_loader.disable_auto_update(dest)
     if world:
         src = world if os.sep in world else os.path.join(mc, "saves", world)
         shutil.copytree(src, os.path.join(dest, "saves", world_name(world)))
@@ -217,6 +216,7 @@ def main():
         copy_instance(dest, a.world)
         if a.copy_only:
             return
+    essential_loader.disable_auto_update(dest)  # also for --no-copy directories
     if a.incoming_jar:
         shutil.copy2(a.incoming_jar, os.path.join(dest, "mods"))
     elif not a.without_incoming:

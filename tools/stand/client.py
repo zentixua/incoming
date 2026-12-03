@@ -21,7 +21,7 @@ from pathlib import Path
 import plan
 import results
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.append(str(Path(__file__).resolve().parent.parent))
 import essential_loader  # noqa: E402
 
 HERE = Path(__file__).resolve().parent

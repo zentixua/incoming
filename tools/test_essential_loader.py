@@ -11,6 +11,7 @@ TOOLS = os.path.dirname(os.path.abspath(__file__))
 LAUNCHERS = {
     "prod_client.py": r"essential_loader\.disable_auto_update\(",  # look gate and other pack copies
     "stand/client.py": r"essential_loader\.disable_auto_update\(",
+    "stress.sh": r'(?m)^\s*python3 "\$ROOT/tools/essential_loader\.py"',
     "client_scenario.sh": r"essential_loader\.py",
     "dev_client.sh": r"essential_loader\.py",
     "sandbox.sh": r"essential_loader\.py",
@@ -46,6 +47,27 @@ class HelperTest(unittest.TestCase):
                 f.write("stage=stable")
             essential_loader.disable_auto_update(d)
             self.assertEqual(self.props(d), "stage=stable\nautoUpdate=false\n")
+
+
+    def test_refuses_the_players_instance(self):
+        with tempfile.TemporaryDirectory() as d:
+            real = essential_loader.paths.MC
+            essential_loader.paths.MC = d
+            try:
+                with self.assertRaises(ValueError):
+                    essential_loader.disable_auto_update(d)
+            finally:
+                essential_loader.paths.MC = real
+            self.assertFalse(os.path.exists(os.path.join(d, "essential")))
+
+    def test_whitespace_separator_and_latin1(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "essential"))
+            with open(os.path.join(d, "essential", "essential-loader.properties"), "wb") as f:
+                f.write(b"#autoUpdate=true\nautoUpdate true\nname=caf\xe9\n")
+            essential_loader.disable_auto_update(d)
+            with open(os.path.join(d, "essential", "essential-loader.properties"), "rb") as f:
+                self.assertEqual(f.read(), b"#autoUpdate=true\nautoUpdate=false\nname=caf\xe9\n")
 
 
 class LauncherTest(unittest.TestCase):

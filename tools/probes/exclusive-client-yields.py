@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory(prefix="incoming-review720-gpu-") as directory:
     marker = '[ "${BASH_SOURCE[0]}" = "$0" ] || return 0'
     assert marker in source
     helper.write_text(source.replace(marker, 'artem_playing() { [ -f "$REVIEW_GAME" ]; }\n' + marker, 1))
-    (scripts / "paths.py").write_text('print("/unused")\n')
+    (scripts / "paths.py").write_text('print("/unused")\nMC = "/unused"\n')
     fake_dbus = root / "dbus-run-session"
     fake_dbus.write_text('#!/bin/sh\necho STARTED\n')
     fake_dbus.chmod(0o700)
