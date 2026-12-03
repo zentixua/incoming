@@ -82,6 +82,7 @@ sample-type = int16
 [wave]
 file = $RUN/audio.wav
 CONF
+python3 "$ROOT/tools/essential_loader.py" "$RUN"
 # first launch: no welcome screen and no pause when the window does not have focus; without music - it is in audio.wav on top of the sound mod
 [ -f "$RUN/options.txt" ] || cat > "$RUN/options.txt" <<OPT
 onboardAccessibility:false

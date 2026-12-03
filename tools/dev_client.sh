@@ -141,6 +141,7 @@ start() {
     rm -f "$RUN/saves/$save/session.lock"
     echo "world: $from -> $RUN/saves/$save ($(since "$t0") s)"
   fi
+  python3 "$ROOT/tools/essential_loader.py" "$RUN"
   # first launch only (later ones keep the client's own edits): no onboarding, no pause on lost focus
   [ -f "$RUN/options.txt" ] || printf '%s\n' onboardAccessibility:false pauseOnLostFocus:false renderDistance:12 \
     simulationDistance:8 guiScale:2 soundCategory_music:0.0 tutorialStep:none joinedFirstServer:true > "$RUN/options.txt"

@@ -23,6 +23,7 @@ drivers = wave
 [wave]
 file = /dev/null
 CONF
+python3 "$ROOT/tools/essential_loader.py" "$RUN"
 cat > "$RUN/options.txt" <<OPT
 onboardAccessibility:false
 pauseOnLostFocus:false

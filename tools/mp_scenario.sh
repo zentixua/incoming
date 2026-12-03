@@ -80,6 +80,7 @@ client() { # directory (aka script)
   local dir="$RUN/$1"
   rm -rf "$dir/logs" "$dir/screenshots"
   mkdir -p "$dir/logs"
+  python3 "$ROOT/tools/essential_loader.py" "$dir"
   [ -f "$dir/options.txt" ] || printf 'onboardAccessibility:false\npauseOnLostFocus:false\nrenderDistance:8\nsimulationDistance:8\nsoundCategory_master:0.0\ntutorialStep:none\njoinedFirstServer:true\n' > "$dir/options.txt"
   rig_spawn "$ROOT/tools/nested_kwin.sh" "wayland-incoming-$1" 960 540 "$RIG/$1.sh" > "$RUN/$1.out" 2>&1
 }

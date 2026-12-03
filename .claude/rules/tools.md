@@ -33,6 +33,8 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
     deploy.sh                            ← build → mods/ of an instance and dist/ (--test, --dry; --jar F: a ready jar from CI/release);
                                            does not touch an instance with pack auto-update: packwiz-installer would bring back the pack's jar
     logscan.py                           ← digest of logs/latest.log
+    essential_loader.py <game dir>...    ← Essential's update prompt hangs windowless clients: sets autoUpdate=false in essential/essential-loader.properties (other keys kept);
+                                           every launcher of a game directory (prod_client.py, stand/client.py, client_scenario.sh, dev_client.sh, sandbox.sh, mp_scenario.sh, trailer/record.sh) calls it, never on Artem's instance; test_essential_loader.py
     check_knowledge.py                   ← CI job “Знания” (every run): agent knowledge layout (CLAUDE.md = @AGENTS.md, AGENTS.md
                                            ≤ 28 KiB, every rule ≤ 64 KiB (an oversized one's ceiling only falls), has live `paths:` and is listed, plugin hooks exist, no private
                                            facts); test_check_knowledge.py also tests the plugin's hooks/knowledge.py

@@ -35,6 +35,7 @@ import uuid
 import hashlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import essential_loader  # noqa: E402
 import paths  # noqa: E402
 
 
@@ -86,6 +87,7 @@ def copy_instance(dest, world):
     with open(os.path.join(dest, "options.txt"), "w") as f:
         f.write("\n".join(lines + [f"{k}:{v}" for k, v in override.items()]) + "\n")
     no_idle(dest)
+    essential_loader.disable_auto_update(dest)
     if world:
         src = world if os.sep in world else os.path.join(mc, "saves", world)
         shutil.copytree(src, os.path.join(dest, "saves", world_name(world)))
