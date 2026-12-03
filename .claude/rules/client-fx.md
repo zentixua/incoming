@@ -333,13 +333,11 @@ paths:
   Dobre et al. 2005), and the debris and the growth into a wall above the middle of the puff likewise; the remainder at the
   edge of the street is `out`. Walls are counted from the ground around (`GroundDust.floor`: an impact into a crater or a pit
   does not make the edges and the field around them walls). In the open field (everything open) it is bit for bit the
-  previous one. Particles are pulled by the air toward its velocity (`FxParticle`). The trail has no volume: it is a
-  ribbon. Looking along the segment, the tube is seen
-  end-on: the ribbon degenerates (the perpendicular to a segment and a ray that are nearly parallel is arbitrary: a fan of
-  stripes with a straight edge, lit by the nozzle flame: a “stick”). So a segment shorter than
-  its width on screen is drawn as a disc of the cross-section with thickness along the view (`FarSprites.ribbon`, `endOn`).
-  An eye within the strip's half-width of a piece's axis fades the strip (a plane through the eye: a grey “sheet” across
-  the sky when an ICBM passes) and hands that matter to the frame's veil, Gaussians along the piece ray by ray
+  previous one. Particles are pulled by the air toward its velocity (`FxParticle`). Seen along a piece, a strip degenerates
+  (an arbitrary perpendicular: a fan of stripes, a “stick”), so a piece shorter than its width on screen is a disc of the
+  cross-section with thickness along the view (`FarSprites.ribbon`, `endOn`).
+  An eye within the strip's half-width of a piece's axis fades the strip (a plane through the eye: a grey “sheet”) and
+  hands that matter to the frame's veil, Gaussians along the piece ray by ray
   (`RibbonShape.inside`, `Draw.veilPiece`, `EyeInSmokeTest`). While the jet hits the ground before its
   Mortonian length (`LaunchCloud.impinges`, `FarFlightView.launch`, on the entity and on the path from packets, only while the
   booster burns: a rocket's turbojet at a slope is not a launch), the products per tick form the launch cloud
@@ -351,37 +349,39 @@ paths:
   across from the moments of the dust of the entrainment (`WallJetTest`). The points of the ribbon at this tick are its own
   (`TrailPoints.cloud`). The ribbon carries only the column of the jet itself between the nozzle and the ground
   (`LaunchCloud.column`: ṁ/u(x) per meter, u(x) = u₀·B·d′/x, Pope), at the nozzle's current place, and when the jet has let
-  go of the ground, at the place it had, which stays as a trail. Without the column under the rocket there was nothing while
-  it was below ~38 m (the start behind by 1.5 s, F4). The ribbon of the particle places does not take room: a full buffer of
-  points overwrites the oldest. The ribbon is turned toward the camera, and when you look along the trail it fades to nothing.
+  go of the ground, at the place it had, which stays as a trail (else nothing below ~38 m). Trail points take no
+  budget room: a full buffer overwrites the oldest.
   The ribbon is the trail at every width (`FarSprites.ribbon`, `fx/layer/RibbonNoise`, `fx.fsh` `ribbonAlpha`): a
   camera-facing strip whose fragments draw the law's Gaussian tube seen across, τ(y) = τ₀·e^(−y²/2σ²), out to where the
-  depth falls to `RibbonNoise.EDGE_TAU` (3–5σ; τ₀ rides the vertex `Emit` byte, 2.3 % steps). presentation: a clump
-  factor of mean 1 (value noise over across, along/L and age; L 4 m thin, 16 m wide, cross-faded so it never slides; each
-  sample standardized by the noise's local spread; an octave finer than two pixels fades to its mean) moves matter,
-  never adds it (`RibbonNoiseTest`: within 5 % at any break-up; `tools/ribbon_noise_gl.py` runs the shader against it). Break-up with
-  age is the law's (`TrailModel.torn`: 0 while τ₀ ≥ `INTACT` 0.5, 1 at the visibility threshold, logarithmic between;
-  `RibbonNoise.clump` shifts its mean so a fully torn trail is half clear air). Colour per opacity is the finite slab's
-  in two streams (`Smoke.perOpacity`: thin → ω', thick → R∞; R∞ drew a thin Grad trail at a quarter of its light,
-  `GradRibbonTest`). A tube narrower than `Sight.MIN_PIXELS` is drawn that wide with its depth
+  depth falls to `RibbonNoise.EDGE_TAU` (3–5σ; τ₀ in the `Emit` byte). Pieces are about the strip's width long or more
+  (`FarFlightView.anchor`, `Puffs.keepNodes`: a fixed path grid of 4σ, power of two below; shorter ones fanned out as slivers)
+  and meet on the bisector of their across vectors (`FarFlightView.mitre`: one vector skewed the next piece into a triangle)
+  unless the turn folds a strip. Every end (a trail's, a fold, `SmokePuffs` `elbow`, a puff run's) is a tube's end
+  (`Draw.taper`, `RibbonNoise.END_PIECES`: depth Gaussian along as across; linear over 2σ it was a hard edge). Direct light
+  (`ribbonSun` ↔ `RibbonNoise.sunShare`, `RibbonLookTest`): at the half-opacity depth, through the tube toward the light, a
+  two-stream slab of the smoke's ω' (s in the fog byte); lit = 1 − w + w·T, w `FxSun.w`; the light's parts across the tube
+  ride the vertices (`FarSprites.sunWord`, `UV2`: screen derivatives faceted every quad). presentation: a clump factor of
+  mean 1 (value noise over across, along and age, isotropic cells of 4/16/64/256 m by width, two levels cross-faded; each
+  sample standardized by the noise's local spread; an octave finer than two pixels fades to its mean; cells per σ drew wide
+  trails as streaks) moves matter, never adds it (`RibbonNoiseTest`: within 5 % at any break-up; `tools/ribbon_noise_gl.py`).
+  Break-up with age is the law's (`TrailModel.torn`: 0 while τ₀ ≥ `INTACT` 0.1, the BM-21's trails whole ~10 s; 1 at the
+  threshold, logarithmic between; `RibbonNoise.clump` shifts its mean so a fully torn trail is half clear air).
+  Colour per opacity is the finite slab's in two streams (`Smoke.perOpacity`: thin → ω', thick → R∞; `GradRibbonTest`). A tube narrower than `Sight.MIN_PIXELS` is drawn that wide with its depth
   lowered by as much, and fades out over the last doubling of depth before the threshold (`FarSprites.Ribbons.end`; at the
   cut a torn trail's clumps blinked off, `RibbonFadeTest`). Pieces enter the plan and fill budget (below); wide ones draw at
   half resolution. Puff trails (`Puffs.trail`, below) and a plume with the volume off (`FireSmoke.tubes`) are the same
   ribbons through `Sink.strip` (`SmokePuffs.strip`; `StripJoint`: a run's first piece takes no other run's across vector;
   `MatterRows` never capsules them). The Shahed-136 and the cruise missile lay a trail only while their booster burns
   (`FarLookTest`).
-  Matter at a point closer to the nozzle than the visible torch
-  (`TrailModel.emerged`: the path the projectile has flown since the point's birth, against the length of the flame now, not
-  age × speed at birth, since a rocket accelerating above a SAM launch cloud would leave a hole) is still the flame: smoke
-  laid over fire came out as a dark clump. A trail with a real burnout section (`Trail.reach`, `Article.burnPath`: for the
-  Grad 683·1.9/2 ≈ 650 m) lies while the projectile's path is shorter than the section, and after the phase with the flame (at
-  game speed, smoke without fire, not physical), no further than the section and at real speed. The matter per meter is the
+  Matter at a point closer to the nozzle than the visible torch (`TrailModel.emerged`: path flown since the point's birth
+  against the flame's length now; age × speed left a hole above a SAM launch cloud) is still the flame (smoke over fire: a
+  dark clump). A trail with a real burnout section (`Trail.reach`, `Article.burnPath`:
+  Grad 683·1.9/2 ≈ 650 m) lies along that section, past the flame phase at game speed (smoke without fire, not physical). The matter per meter is the
   real flow over the real path (`Trail.inverseSpeed`: t/section, not 1/the projectile's speed; `FarFlightView.laying`,
-  `FarFlightViewTest.gradTrailCoversTheRealBurnPath`). The Grad's ignition is in the tube, and the ribbon runs from the first
-  tick of acceleration (`FarLook.ignition`): wider than the tube, it would stick out of it. Points come every `Trail.step` ticks
-  at each nozzle (the B-2 has four trails), and the joint between segments is a shared cross-section (no gap on a bend).
-  The trail's width is not Briggs's σ_y·σ_z: those are for a plume averaged over minutes of measurement, together with the
-  wobble of the whole plume by large eddies, and the instantaneous trail came out too wide.
+  `FarFlightViewTest.gradTrailCoversTheRealBurnPath`). The Grad's ribbon runs from the first tick of acceleration
+  (`FarLook.ignition`; ignition is in the tube, which a ribbon would stick out of). Points come every `Trail.step` ticks
+  at each nozzle (the B-2 has four trails).
+  The trail's width is not Briggs's σ_y·σ_z (averaged over minutes with the whole plume's wobble: too wide).
   Distant readings of `FarFlight.INTERCEPTOR` continue the entity's UUID until the break message (`ended`): a track living
   only on the entity left the draw before the march regime (an empty SAM frame for 15 s); `SamTrailScreenTest` goes from the packet to the vertices and the raster alpha of the
   real textures at 15/30/60 s. The trail is laid all at once as a puff: the width is the relative dispersion of Richardson–
@@ -1294,7 +1294,7 @@ paths:
   life — by the thickness across (`CloudModel.SEEN`); thermals of one buoyancy and radius (to within √2) are one
   calculation (`Puffs.thermal`: ~2.7 ms per thermal). What a moving thing sheds is a trail of its puffs (`Puffs.trail`,
   `Sink.strip` pieces between neighbours of one chain, matter per metre each puff's mass over its share of the axis, place
-  along by path and `CHAIN_FLOW`; a run ends in 2σ caps tapering to nothing, a puff's matter fades over its last
+  along by path and `CHAIN_FLOW`; a run ends as a tube does (above), a puff's matter fades over its last
   `END_FADE` of life: a dense strip's end was cut at depth 3 every 0.1 s; all trails hold at most `TRAIL_PUFFS` 2560, a
   strike's burning drops one source; 100 strikes: 34 000 pieces, 35 ms → 2 845, 2.4–3.7 ms), drawn as a ribbon (above): burning debris
   (`Exhaust.debris`: a tree's face `FirePlume.BLOCK_WATTS` per 0.1 s of path), a loose clod's dust (only
