@@ -44,13 +44,7 @@ public final class HeroTiles {
     private static final int[] RECT = new int[MAX * RECTS * 4];
     /** Squared box distance (float bits, order-preserving for non-negative values) above, slot below. */
     private static final long[] ORDER = new long[MAX];
-    /**
-     * The grid's order: a volume's first slice anywhere (its nearest box's) above, its place in {@link #ORDER} below. Its entries
-     * carry that first slice, so every tile's list is sorted by it: a cell stops at the first entry past its slice, a pixel's
-     * carve at the first that begins behind its nearest volume with matter.
-     */
-    private static final long[] GRID_ORDER = new long[MAX];
-    private static final int[] GRID_FIRST = new int[MAX];
+
     /** Each listed row's rects' view depths (near, far; clip w) for the grid's slices. */
     private static final float[] DEPTH = new float[MAX * RECTS * 2];
     /** Each listed row's size on screen ({@link #score}) and ray weight ({@link #near}). */
@@ -58,11 +52,15 @@ public final class HeroTiles {
     private static final float[] WEIGHT = new float[MAX];
 
     /**
-     * The grid's tile headers before its pool (hero_list.glsl GRID_POOL), whole rows. Depth bins of 16 slices (lists per tile and
-     * bin) asked 160 000 entries at a 150-strike raid seen from 100 m up and 330 000 at 300 (a pool's worth dropped); per-entry slices
-     * on one list a tile ask what the ray's lists do (ScreenGridSplitTest) and cull finer.
+     * The grid's clusters (as clustered lighting's): {@link #GRID_TX} × {@link #GRID_TY} screen tiles (two by two of the ray's) ×
+     * {@link #BINS} depth bins of the grid's slices; a cell walks only its own cluster. One list a tile walked by every cell of the
+     * tile cost a 300-strike raid 16-18 ms of cells (every cell read the tile's few hundred entries); clusters of the ray's tiles ×
+     * 4 bins asked 330 000 entries there. Each entry keeps its box's slices ({@link #packed}): a cell outside them skips it unread.
      */
-    public static final int GRID_HEADER = (TILES_X * TILES_Y + MushroomField.WIDTH - 1) / MushroomField.WIDTH * MushroomField.WIDTH;
+    public static final int GRID_TX = TILES_X / 2, GRID_TY = TILES_Y / 2, BINS = 16;
+    public static final int GRID_CLUSTERS = GRID_TX * GRID_TY * BINS;
+    /** The grid's cluster headers before its pool (hero_list.glsl GRID_POOL), whole rows. */
+    public static final int GRID_HEADER = (GRID_CLUSTERS + MushroomField.WIDTH - 1) / MushroomField.WIDTH * MushroomField.WIDTH;
     /** Entries the grid's pool holds: four volume numbers a texel after the headers. */
     static final int GRID_POOL = (MushroomField.GRID_ROWS * MushroomField.WIDTH - GRID_HEADER) * 4;
     /** Slices of the grid (pall.glsl PALL_FROXEL_SLICES) and its first boundary's depth (PallPass.VOLUME_NEAR), blocks. */
@@ -80,8 +78,8 @@ public final class HeroTiles {
     static final double NEAR_BAND = 0.15;
     /** The threshold follows the {@code near}-th size on screen over this time, s (a new strike close by moves it in steps). */
     static final double NEAR_SETTLE = 0.3;
-    private static final int[] GRID_DEMAND = new int[TILES_X * TILES_Y], GRID_START = new int[TILES_X * TILES_Y], GRID_FILL = new int[TILES_X * TILES_Y];
-    private static final float[] GRID_LAST = new float[TILES_X * TILES_Y];
+    private static final int[] GRID_DEMAND = new int[GRID_CLUSTERS], GRID_START = new int[GRID_CLUSTERS], GRID_FILL = new int[GRID_CLUSTERS];
+    private static final int[] GRID_LAST = new int[GRID_CLUSTERS];
     /** The size threshold this frame (negative: none yet) and the time of the last binning. */
     private static double theta = -1;
     private static long thetaNanos;
@@ -181,7 +179,7 @@ public final class HeroTiles {
         near(n, near, grid, settle);
         for (int i = 0; i < n; i++) table[base + SLOT[i] * HeroShape.TEXELS * 4 + 47] = WEIGHT[i];
         int lists = (MushroomField.HERO_ROW + MushroomField.HERO_ROWS) * MushroomField.WIDTH * 4;
-        int rayEntries = lists(table, lists, HEADER, POOL, n, 0, false);
+        int rayEntries = lists(table, lists, HEADER, POOL, n);
         listed = nearListed;
         entries = rayEntries;
         dropped = lastLost;
@@ -201,7 +199,7 @@ public final class HeroTiles {
         if (inGrid == 0) return;
         gridFar = farBoundary(far);
         int gridLists = MushroomField.GRID_ROW * MushroomField.WIDTH * 4;
-        gridEntries = lists(table, gridLists, GRID_HEADER, GRID_POOL, n, gridFar, true);
+        gridEntries = gridLists(table, gridLists, n, gridFar);
         gridListed = inGrid;
         gridDropped = lastLost;
         gridDemand = lastDemand;
@@ -229,8 +227,8 @@ public final class HeroTiles {
     }
 
     /**
-     * A grid list entry: volume number + 1 (at most {@code MushroomField.HERO_ROWS} × 16 = 512), its first slice (anywhere: the
-     * lists' order) and its last slice there, exact in a float (hero.glsl heroGridEntry): number + 1024 · first + 65536 · last.
+     * A grid list entry: volume number + 1 (at most {@code MushroomField.HERO_ROWS} × 16 = 512) and the first and last slice its
+     * boxes reach in the cluster's tile, exact in a float (hero.glsl heroGridEntry): number + 1024 · first + 65536 · last.
      */
     static float packed(int id, int first, int last) {
         return id + 1024f * first + 65536f * last;
@@ -240,36 +238,19 @@ public final class HeroTiles {
     static long lastDemand;
 
     /**
-     * The lists of the listed rows, nearest box first, into {@code table} at {@code lists}: {@code header} tile headers, then the
-     * pool of {@code pool} entries. The ray's lists take rows whose ray weight is above 0 (their numbers + 1), the grid's
-     * ({@code gridSide}) those below 1, each with the slices its boxes over the tile reach in a grid to {@code far} ({@link #packed};
-     * a row's boxes over one tile make one entry, their slices joined). Returns the entries written.
+     * The ray's lists of the listed rows whose ray weight is above 0 (their numbers + 1), nearest box first, into {@code table} at
+     * {@code lists}: {@code header} tile headers, then the pool of {@code pool} entries. Returns the entries written.
      */
-    private static int lists(float[] table, int lists, int header, int pool, int n, float far, boolean gridSide) {
-        int[] demandOf = gridSide ? GRID_DEMAND : DEMAND, start = gridSide ? GRID_START : START, fill = gridSide ? GRID_FILL : FILL;
-        float[] last = gridSide ? GRID_LAST : LAST;
-        long[] order = ORDER;
-        if (gridSide) {
-            // by each volume's first slice, then nearest box first
-            for (int i = 0; i < n; i++) {
-                int s = (int) ORDER[i], k = SLICES - 1;
-                for (int b = 0; b < RECTS; b++) if (RECT[(s * RECTS + b) * 4] >= 0) k = Math.min(k, slice(DEPTH[(s * RECTS + b) * 2], far));
-                GRID_FIRST[s] = k;
-                GRID_ORDER[i] = ((long) k << 32) | i;
-            }
-            Arrays.sort(GRID_ORDER, 0, n);
-            for (int i = 0; i < n; i++) GRID_ORDER[i] = ORDER[(int) GRID_ORDER[i]];
-            order = GRID_ORDER;
-        }
+    private static int lists(float[] table, int lists, int header, int pool, int n) {
         int tiles = TILES_X * TILES_Y;
-        Arrays.fill(demandOf, 0, tiles, 0);
-        Arrays.fill(fill, 0, tiles, 0);
+        Arrays.fill(DEMAND, 0);
+        Arrays.fill(FILL, 0);
         // pass 1: each tile's demand (a tile its boxes overlap lists the row once: its boxes are binned one after the other)
-        Arrays.fill(last, 0, tiles, 0f);
+        Arrays.fill(LAST, 0f);
         long demand = 0;
         for (int i = 0; i < n; i++) {
-            int s = (int) order[i];
-            if (gridSide ? WEIGHT[s] >= 1 : WEIGHT[s] <= 0) continue;
+            int s = (int) ORDER[i];
+            if (WEIGHT[s] <= 0) continue;
             float id = SLOT[s] + 1;
             for (int b = 0; b < RECTS; b++) {
                 int r = (s * RECTS + b) * 4;
@@ -277,73 +258,46 @@ public final class HeroTiles {
                 for (int ty = RECT[r + 1]; ty <= RECT[r + 3]; ty++)
                     for (int tx = RECT[r]; tx <= RECT[r + 2]; tx++) {
                         int c = ty * TILES_X + tx;
-                        if (last[c] == id) continue;
-                        last[c] = id;
-                        demandOf[c]++;
+                        if (LAST[c] == id) continue;
+                        LAST[c] = id;
+                        DEMAND[c]++;
                         demand++;
                     }
             }
         }
-        // the pool's share of each tile: all it asks while the pool holds the frame's demand, else the same most for every one
-        // (water filling: sparse tiles keep their whole lists, the densest keep their nearest)
-        int most = Integer.MAX_VALUE;
-        if (demand > pool) {
-            int lo = 0, hi = pool;
-            while (lo < hi) {
-                int mid = (lo + hi + 1) >>> 1;
-                long sum = 0;
-                for (int t = 0; t < tiles; t++) sum += Math.min(demandOf[t], mid);
-                if (sum <= pool) lo = mid;
-                else hi = mid - 1;
-            }
-            most = lo;
-        }
+        int most = waterLevel(DEMAND, tiles, demand, pool);
         int offset = 0, densest = 0;
         for (int t = 0; t < tiles; t++) {
-            int take = Math.min(demandOf[t], most);
-            start[t] = offset;
+            int take = Math.min(DEMAND[t], most);
+            START[t] = offset;
             table[lists + t * 4] = offset;
             table[lists + t * 4 + 1] = take;
             table[lists + t * 4 + 2] = 0;
             table[lists + t * 4 + 3] = 0;
             offset += take;
-            densest = Math.max(densest, demandOf[t]);
+            densest = Math.max(densest, DEMAND[t]);
         }
         // pass 2: the lists, nearest box first
         int at = lists + header * 4, e = 0, lost = 0;
-        Arrays.fill(last, 0, tiles, 0f);
+        Arrays.fill(LAST, 0f);
         for (int i = 0; i < n; i++) {
-            int s = (int) order[i];
-            if (gridSide ? WEIGHT[s] >= 1 : WEIGHT[s] <= 0) continue;
-            int id = SLOT[s] + 1;
+            int s = (int) ORDER[i];
+            if (WEIGHT[s] <= 0) continue;
+            float id = SLOT[s] + 1;
             for (int b = 0; b < RECTS; b++) {
                 int r = (s * RECTS + b) * 4;
                 if (RECT[r] < 0) continue;
-                // the volume's first slice anywhere (the lists' order) and this box's last
-                int s0 = 0, s1 = 0;
-                if (gridSide) {
-                    s0 = GRID_FIRST[s];
-                    s1 = slice(DEPTH[(s * RECTS + b) * 2 + 1], far);
-                }
                 for (int ty = RECT[r + 1]; ty <= RECT[r + 3]; ty++)
                     for (int tx = RECT[r]; tx <= RECT[r + 2]; tx++) {
                         int c = ty * TILES_X + tx;
-                        if (last[c] == id) {
-                            // the row's earlier box over this tile: one entry, the slices joined
-                            if (gridSide && fill[c] > 0 && fill[c] <= most) {
-                                int k = at + start[c] + fill[c] - 1;
-                                int v = (int) table[k], f0 = (v >> 10) & 63, f1 = v >> 16;
-                                if ((v & 1023) == id) table[k] = packed(id, Math.min(f0, s0), Math.max(f1, s1));
-                            }
-                            continue;
-                        }
-                        last[c] = id;
-                        if (fill[c] >= most) {
+                        if (LAST[c] == id) continue;
+                        LAST[c] = id;
+                        if (FILL[c] >= most) {
                             lost++;
                             continue;
                         }
-                        table[at + start[c] + fill[c]] = gridSide ? packed(id, s0, s1) : id;
-                        fill[c]++;
+                        table[at + START[c] + FILL[c]] = id;
+                        FILL[c]++;
                         e++;
                     }
             }
@@ -352,6 +306,91 @@ public final class HeroTiles {
         lastDensest = densest;
         lastDemand = demand;
         return e;
+    }
+
+    /**
+     * The grid's cluster lists of the listed rows whose ray weight is below 1, nearest box first, into {@code table} at {@code
+     * lists}: {@link #GRID_HEADER} cluster headers, then the pool. Each entry is the volume with the slices its boxes reach in the
+     * cluster's tile (a grid to {@code far}); its boxes over one cluster make one entry, their slices joined. Returns the entries
+     * written.
+     */
+    private static int gridLists(float[] table, int lists, int n, float far) {
+        Arrays.fill(GRID_DEMAND, 0);
+        Arrays.fill(GRID_FILL, 0);
+        long demand = 0;
+        int perBin = SLICES / BINS, most = Integer.MAX_VALUE, e = 0, lost = 0, at = lists + GRID_HEADER * 4;
+        for (int pass = 0; pass < 2; pass++) {
+            if (pass == 1) {
+                most = waterLevel(GRID_DEMAND, GRID_CLUSTERS, demand, GRID_POOL);
+                int offset = 0, densest = 0;
+                for (int c = 0; c < GRID_CLUSTERS; c++) {
+                    int take = Math.min(GRID_DEMAND[c], most);
+                    GRID_START[c] = offset;
+                    table[lists + c * 4] = offset;
+                    table[lists + c * 4 + 1] = take;
+                    table[lists + c * 4 + 2] = 0;
+                    table[lists + c * 4 + 3] = 0;
+                    offset += take;
+                    densest = Math.max(densest, GRID_DEMAND[c]);
+                }
+                lastDensest = densest;
+            }
+            Arrays.fill(GRID_LAST, 0);
+            for (int i = 0; i < n; i++) {
+                int s = (int) ORDER[i];
+                if (WEIGHT[s] >= 1) continue;
+                int id = SLOT[s] + 1;
+                for (int b = 0; b < RECTS; b++) {
+                    int r = (s * RECTS + b) * 4;
+                    if (RECT[r] < 0) continue;
+                    int s0 = slice(DEPTH[(s * RECTS + b) * 2], far), s1 = slice(DEPTH[(s * RECTS + b) * 2 + 1], far);
+                    for (int bin = s0 / perBin; bin <= s1 / perBin; bin++)
+                        for (int ty = RECT[r + 1] / 2; ty <= RECT[r + 3] / 2; ty++)
+                            for (int tx = RECT[r] / 2; tx <= RECT[r + 2] / 2; tx++) {
+                                int c = (bin * GRID_TY + ty) * GRID_TX + tx;
+                                if (GRID_LAST[c] == id) {
+                                    // the row's earlier box over this cluster: one entry, the slices joined
+                                    if (pass == 1 && GRID_FILL[c] > 0 && GRID_FILL[c] <= most) {
+                                        int k = at + GRID_START[c] + GRID_FILL[c] - 1;
+                                        int v = (int) table[k], f0 = (v >> 10) & 63, f1 = v >> 16;
+                                        if ((v & 1023) == id) table[k] = packed(id, Math.min(f0, s0), Math.max(f1, s1));
+                                    }
+                                    continue;
+                                }
+                                GRID_LAST[c] = id;
+                                if (pass == 0) {
+                                    GRID_DEMAND[c]++;
+                                    demand++;
+                                    continue;
+                                }
+                                if (GRID_FILL[c] >= most) {
+                                    lost++;
+                                    continue;
+                                }
+                                table[at + GRID_START[c] + GRID_FILL[c]] = packed(id, s0, s1);
+                                GRID_FILL[c]++;
+                                e++;
+                            }
+                }
+            }
+        }
+        lastLost = lost;
+        lastDemand = demand;
+        return e;
+    }
+
+    /** The water level of the pool's share: all each list asks while the pool holds the frame's demand, else the same most for every list. */
+    private static int waterLevel(int[] demandOf, int lists, long demand, int pool) {
+        if (demand <= pool) return Integer.MAX_VALUE;
+        int lo = 0, hi = pool;
+        while (lo < hi) {
+            int mid = (lo + hi + 1) >>> 1;
+            long sum = 0;
+            for (int t = 0; t < lists; t++) sum += Math.min(demandOf[t], mid);
+            if (sum <= pool) lo = mid;
+            else hi = mid - 1;
+        }
+        return lo;
     }
 
     /**
@@ -530,7 +569,7 @@ public final class HeroTiles {
         return (int) table[MushroomField.GRID_ROW * MushroomField.WIDTH * 4 + c * 4 + 1];
     }
 
-    /** Entry i of grid tile {@code c}'s list: volume number + 1 (tests; the slices are dropped). */
+    /** Entry i of grid cluster {@code c}'s list: volume number + 1 (tests; the slices are dropped). */
     static float gridEntry(float[] table, int c, int i) {
         int lists = MushroomField.GRID_ROW * MushroomField.WIDTH * 4;
         return ((int) table[lists + GRID_HEADER * 4 + (int) table[lists + c * 4] + i]) & 1023;

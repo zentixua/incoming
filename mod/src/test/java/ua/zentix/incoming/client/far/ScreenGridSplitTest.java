@@ -30,6 +30,9 @@ class ScreenGridSplitTest {
             int n = RaidTilesTest.raid(table, strikes, 7);
             HeroTilesAccess.reset();
             HeroTilesAccess.bin(table, n, RaidTilesTest.view(), near, true, false);
+            long t0 = System.nanoTime();
+            for (int rep = 0; rep < 20; rep++) HeroTilesAccess.bin(table, n, RaidTilesTest.view(), near, true, false);
+            System.out.printf(Locale.ROOT, "%d strikes: binning %.2f ms%n", strikes, (System.nanoTime() - t0) * 1e-6 / 20);
             int ray = 0, partial = 0;
             for (int k = 0; k < n; k++) {
                 float w = weight(table, k);
@@ -60,7 +63,7 @@ class ScreenGridSplitTest {
         int tiles = ua.zentix.incoming.client.fx.layer.HeroTiles.TILES_X * ua.zentix.incoming.client.fx.layer.HeroTiles.TILES_Y;
         for (int t = 0; t < tiles; t++)
             for (int i = 0; i < HeroTilesAccess.count(table, t); i++) inRay[(int) HeroTilesAccess.entry(table, t, i) - 1] = true;
-        for (int c = 0; c < tiles; c++)
+        for (int c = 0; c < ua.zentix.incoming.client.fx.layer.HeroTiles.GRID_CLUSTERS; c++)
             for (int i = 0; i < HeroTilesAccess.gridCount(table, c); i++) inGrid[(int) HeroTilesAccess.gridEntry(table, c, i) - 1] = true;
         int onScreen = 0;
         for (int k = 0; k < n; k++) {
@@ -73,24 +76,24 @@ class ScreenGridSplitTest {
         assertTrue(onScreen > 100, "volumes on screen " + onScreen);
     }
 
-    /** Every tile's grid list goes by its entries' first slice (a cell stops at the first past its own; a pixel's carve likewise). */
+    /** Every grid cluster lists a volume once, with slices that reach the cluster's depth bin. */
     @Test
-    void gridListsGoByFirstSlice() {
+    void gridClustersHoldTheirBins() {
         float[] table = new float[MushroomField.WIDTH * MushroomField.ROWS * 4];
         int n = RaidTilesTest.raid(table, 150, 7);
         HeroTilesAccess.reset();
         HeroTilesAccess.bin(table, n, RaidTilesTest.view(), 10, true, false);
         int lists = MushroomField.GRID_ROW * MushroomField.WIDTH * 4, pool = lists + ua.zentix.incoming.client.fx.layer.HeroTiles.GRID_HEADER * 4;
-        int tiles = ua.zentix.incoming.client.fx.layer.HeroTiles.TILES_X * ua.zentix.incoming.client.fx.layer.HeroTiles.TILES_Y, checked = 0;
-        for (int t = 0; t < tiles; t++) {
-            int first = (int) table[lists + t * 4], count = (int) table[lists + t * 4 + 1], last = -1;
+        int clusters = ua.zentix.incoming.client.fx.layer.HeroTiles.GRID_CLUSTERS, perTile = clusters / ua.zentix.incoming.client.fx.layer.HeroTiles.BINS;
+        int perBin = 64 / ua.zentix.incoming.client.fx.layer.HeroTiles.BINS, checked = 0;
+        for (int c = 0; c < clusters; c++) {
+            int first = (int) table[lists + c * 4], count = (int) table[lists + c * 4 + 1], bin = c / perTile;
             java.util.Set<Integer> seen = new java.util.HashSet<>();
             for (int i = 0; i < count; i++) {
                 int v = (int) table[pool + first + i], s0 = (v >> 10) & 63, s1 = v >> 16;
-                assertTrue(s0 >= last, "tile " + t + " entry " + i + " first slice " + s0 + " after " + last);
-                assertTrue(s1 >= s0, "tile " + t + " entry " + i + " slices " + s0 + ".." + s1);
-                assertTrue(seen.add(v & 1023), "tile " + t + " lists volume " + (v & 1023) + " once");
-                last = s0;
+                assertTrue(s1 >= s0, "cluster " + c + " entry " + i + " slices " + s0 + ".." + s1);
+                assertTrue(s0 / perBin <= bin && s1 / perBin >= bin, "cluster " + c + " (bin " + bin + ") entry slices " + s0 + ".." + s1);
+                assertTrue(seen.add(v & 1023), "cluster " + c + " lists volume " + (v & 1023) + " once");
                 checked++;
             }
         }

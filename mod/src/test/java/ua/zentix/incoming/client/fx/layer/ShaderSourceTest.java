@@ -170,7 +170,7 @@ class ShaderSourceTest {
                         // composite's dust read at the ray frame (PallPass.HALF_UNIT), the volumes' light cache
                         // (PallPass.HERO_LIGHT_UNIT) and the screen grid's sums (PallPass.HERO_GRID_UNIT)
                         if (type.equals("sampler3D") || u.equals("HalfCut") || u.equals("HalfRect") || u.equals("FxGlass") || u.equals("DwHalfRead")
-                                || u.equals("HeroLight") || u.equals("HeroGrid") ) continue;
+                                || u.equals("HeroLight")) continue;
                         if (!(type.startsWith("sampler") ? samplers : numbers).contains(u)) bad.add(name + ": " + file + " " + type + " " + u);
                     }
                 }

@@ -54,7 +54,7 @@ public final class MushroomField {
      * The screen grid's cluster lists ({@code fx/layer/HeroTiles}, {@code hero_list.glsl} GRID_ROW): {@link #GRID_ROWS} rows after
      * the tile lists.
      */
-    public static final int GRID_ROW = HERO_ROW + HERO_ROWS + HERO_LIST_ROWS, GRID_ROWS = 192;
+    public static final int GRID_ROW = HERO_ROW + HERO_ROWS + HERO_LIST_ROWS, GRID_ROWS = 288;
     public static final int ROWS = GRID_ROW + GRID_ROWS;
     /**
      * Billow edge-displacement amplitude — cap, stem, skirt ({@code MUSH_*_LOBES}), in each part's billow units: cap — smaller
