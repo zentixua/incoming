@@ -1043,6 +1043,13 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
     // the slice of the world behind the pixel: a volume whose boxes here begin past it is hidden
     float far = min(scene * axis, HeroGridF.z), firstZ = froxelBoundary(HeroGridF, 1.0);
     int last = far < firstZ ? 0 : min(int(floor(log(far / HeroGridF.y) / froxelGrowth(HeroGridF))), PALL_FROXEL_SLICES - 1);
+    // nothing of the grid on this ray, or so much that the stretch is opaque: no carve (an opaque mass shows its front's light, not
+    // its depth; the carve's walk is the pixel's cost)
+    vec2 low = floor(gl_FragCoord.xy) * PallInterleave.x + PallInterleave.yz + 0.5;
+    vec2 pixel = floor((floor(low) + 0.5) * PallFrame.z) + 0.5;
+    float seenAll = froxelNear(HeroGrid, HeroGridF, pixel, far).a;
+    if (seenAll > 0.999) return;
+    if (seenAll < GRID_OPAQUE_SEEN) return;
     int found = 0, taken = 0;
     bool stopped = false;
     for (int i = 0; i < count; i++) {

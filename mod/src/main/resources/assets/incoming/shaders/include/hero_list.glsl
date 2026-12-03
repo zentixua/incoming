@@ -21,15 +21,15 @@ const int GRID_POOL = 768;
 const int GRID_ENVELOPE = 6;
 // volumes a cell evaluates at most, and the cell's optical depth past which it takes no more: its cost stays bounded at any
 // number of strikes (what a cell holds past them is hidden in a cell that deep, or behind the first few)
-const int GRID_MOST = 6;
-const int GRID_CHECKS = 16;
-const int GRID_CARVE = 48;
+const int GRID_MOST = 8;
+const int GRID_CHECKS = 40;
+const int GRID_CARVE = 32;
 // volumes with matter a pixel's carve takes at most (heroCarve: past them the cells' depth stays)
 const int GRID_FOUND = 3;
+// a ray whose grid lets less than this through is not carved (its front shows, not its depth)
+const float GRID_OPAQUE_SEEN = 0.02;
 // optical depth on a ray below which a grid volume's matter does not count as the ray's nearest (heroCarve)
 const float GRID_VISIBLE = 0.03;
-// the grid's matter on a ray begins where its share still seen falls below this (heroCarve)
-const float GRID_BEGINS = 0.99;
 const float GRID_OPAQUE = 6.0;
 // a cell behind less than this share of what lies in front still seen is hidden (fx_hero_froxel keeps its value)
 const float GRID_HIDDEN = 0.02;

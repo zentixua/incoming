@@ -102,13 +102,15 @@ paths:
   a matter row its Gaussian law over the span exactly; a cloud or plume its noise-free envelope at `GRID_ENVELOPE` 6 jittered places
   (the depth) and the billows at the densest (a control variate: the parts' bounds are padded by the billows' reach and an old
   cloud's rolled-up cap and thin stem fill a fifth of them, so one billowed sample over the span was empty most frames), lit from
-  the light cache without billow self-shadow. The cells alone draw a cloud metres wide as a soft blob (12–16 px cells: soap, by
-  frames), so the volumes' ray restores detail at the pixel (`heroCarve`): it walks its tile's grid list for the nearest volume
-  whose billowed matter its own ray crosses (three samples over the span) and gives the grid's stretch holding that span's middle
-  that volume's share of the stretch's depth times its matter here over its envelope's mean across the cell (four places a half
-  cell aside): its silhouette and billows are its own, as the ray draws them; others behind or beside stay as the cells hold them;
-  a ray crossing no grid volume's matter takes none of the grid (the cells' blur past their silhouettes, drawn as airlight far off).
-  Records of each cell's strongest volumes (per-cell, then per-column) failed by frames: a cell's samples miss thin envelopes most
+  the light cache (a cloud `HERO_FINE_PX` pixels across with its billows' own shadow). The cells' envelope reaches the billows'
+  extent (`gReach`: the plateau's sphere ended it and drew an outline). The cells alone draw a cloud metres wide as a soft blob
+  (12–16 px cells: soap, by frames), so the volumes' ray restores detail at the pixel (`heroCarve`): it walks its tile's grid list
+  for the first `GRID_FOUND` 3 volumes with visible matter on its own ray (three billowed samples over the span, depth over
+  `GRID_VISIBLE`) and gives each, in the grid's stretch holding its span's middle, its own depth there in place of the cells'
+  blur of it (its envelope at the span's middle and four places a half cell aside); what the cells hold past the found ones stays
+  only where the walk stopped early (`GRID_FOUND` reached or `GRID_CARVE` bounds checked), else it is blur past their silhouettes
+  and goes. Carving only the front-most volume left merged raid clouds with box-straight edges, holes and arcs (45 s frames).
+  Records of each cell's strongest volumes (per cell, then per column) failed by frames: a cell's samples miss thin envelopes most
   frames, so records were sparse and left halos and cell-sized holes. The volumes' ray reads the grid's sums in depth order
   (`heroGridTo`): before each crossing the grid between the last point and the crossing's entry, after the last to the world, as
   differences of the sums (light and share seen from the eye), so both composite front to back as one medium; the composite and
