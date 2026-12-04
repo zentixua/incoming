@@ -1374,6 +1374,24 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
         }
         int k = int(c.z);
         vec2 sp = c.xy;
+#ifdef PALL_RAY_DIAG
+        // diag (not for merge): matter at a box face the ray enters or leaves by, coloured by part (cap red, stem green, low
+        // parts blue), and the box's own span in grey where the march would start past the box entry
+        if ((int(PallRayDiag + 0.5) & 4194304) != 0 && j < count && !gMatter) {
+            ivec2 bt = ivec2((k % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + k / HERO_PER_ROW);
+            vec2 bx = pallBox(dir, texelFetch(Sampler7, bt + ivec2(10, 0), 0).xyz, texelFetch(Sampler7, bt + ivec2(11, 0), 0).xyz);
+            for (int e = 0; e < 2; e++) {
+                float te = e == 0 ? bx.x + 0.05 : bx.y - 0.05;
+                if (te <= 0.1 || te >= scene || bx.y <= bx.x) continue;
+                vec3 s3 = heroSmooth(dir * te);
+                if (max(s3.x, max(s3.y, s3.z)) > 2e-4) {
+                    gHeroLight = 4.0 * vec3(s3.x > 2e-4 ? 1.0 : 0.0, s3.y > 2e-4 ? 1.0 : 0.0, s3.z > 2e-4 ? 1.0 : 0.0) * (e == 0 ? 1.0 : 0.5);
+                    gHeroTr = 0.0;
+                    return;
+                }
+            }
+        }
+#endif
 #ifdef PALL_HERO_ONLY
         // the screen grid's matter in front of this crossing first (the last pass: to the world)
         heroGridTo(dir, sp.x);
