@@ -16,8 +16,10 @@ import ua.zentix.incoming.nuclear.model.BlastModel;
  *   model: the wall is the vent): a panel under a held pressure P reaches v = √(2·P/ρ) over its thickness, and no more
  *   than the room's own venting allows, P·τ/(ρ·d).</li>
  * </ul>
- * Flight: a point mass under gravity and quadratic drag on a piece of {@link #FRAGMENT_M}, C<sub>d</sub> {@link #CD} (DDESB
- * Technical Paper 21 rev. 2, §4.9.6: brick or concrete debris).
+ * Flight: a point mass under gravity and quadratic drag, C<sub>d</sub> {@link #CD} (DDESB Technical Paper 21 rev. 2, §4.9.6:
+ * brick or concrete debris), on a tumbling piece {@link #FRAGMENT_M} across and as thick as its element (at most
+ * {@link #FRAGMENT_M}), whose mean presented area is a quarter of its surface (Cauchy): a board piece meets far more
+ * air per kilogram than a brick.
  */
 public final class ThrowLaw {
     /** Gravity, m/s². */
@@ -50,9 +52,14 @@ public final class ThrowLaw {
         return Double.isFinite(seconds) ? Math.min(held, kpa * 1000 * seconds / (density * thickness)) : held;
     }
 
-    /** Drag deceleration per speed squared of a piece of {@code density} kg/m³: ½·ρ_air·C_d·A/m with A/m = 1/(ρ·s), 1/m. */
-    static double drag(double density) {
-        return 0.5 * AIR * CD / (density * FRAGMENT_M);
+    /**
+     * Drag deceleration per speed squared of a piece of {@code density} kg/m³ from an element {@code thickness} m thick:
+     * ½·ρ_air·C_d·A/m, with a piece a × a × d (a = {@link #FRAGMENT_M}, d = min(thickness, a)) presenting on average a
+     * quarter of its surface, A/m = (a² + 2·a·d) / (2·ρ·a²·d), 1/m.
+     */
+    static double drag(double density, double thickness) {
+        double a = FRAGMENT_M, d = Math.min(a, Math.max(1e-3, thickness));
+        return 0.5 * AIR * CD * (a * a + 2 * a * d) / (2 * density * a * a * d);
     }
 
     /** A piece in flight: position and velocity (y up), advanced in steps no longer than {@code maxStep} metres. */
@@ -60,14 +67,14 @@ public final class ThrowLaw {
         double x, y, z, vx, vy, vz, t;
         private final double k;
 
-        Flight(double x, double y, double z, double vx, double vy, double vz, double density) {
+        Flight(double x, double y, double z, double vx, double vy, double vz, double density, double thickness) {
             this.x = x;
             this.y = y;
             this.z = z;
             this.vx = vx;
             this.vy = vy;
             this.vz = vz;
-            this.k = drag(density);
+            this.k = drag(density, thickness);
         }
 
         /** One step of at most {@code maxStep} m and {@code maxSeconds} s (semi-implicit Euler). */

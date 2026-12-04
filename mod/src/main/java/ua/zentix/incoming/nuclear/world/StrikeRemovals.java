@@ -68,6 +68,17 @@ public final class StrikeRemovals {
         }
     }
 
+    /**
+     * Whether {@code at} ({@link BlockPos#asLong}) is a removal journaled by an open source other than {@code except}: a
+     * strike whose collapse may still solve that cell, so nothing may be placed there yet.
+     */
+    public boolean openRemoval(long at, @Nullable Source except) {
+        Chunk list = chunks.get(ChunkPos.asLong(BlockPos.getX(at) >> 4, BlockPos.getZ(at) >> 4));
+        for (Entry e = list == null ? null : list.first; e != null; e = e.nextInChunk)
+            if (e.at == at && e.source != except && e.source.ended == Long.MAX_VALUE) return true;
+        return false;
+    }
+
     public Source source(Function<ServerLevel, Explosion> attribution) {
         return new Source(attribution);
     }

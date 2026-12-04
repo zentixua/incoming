@@ -842,7 +842,7 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     /**
      * Shahed-136 nose tip to the front of its charge, m (est.): the 0.4 m warhead casing sits in the nose of the 0.5 m
      * fuselage behind a composite fairing; 40 kg of explosive in a 0.38 m bore is about 0.22 m long, and the charge
-     * centre is some 0.3–0.5 m behind the tip (design review of {@code docs/design/destruction.md}, from these numbers).
+     * centre is some 0.3–0.5 m behind the tip.
      * Its contact fuze is unpublished: taken in the warhead, so the fairing crushes or pierces first.
      */
     static final double DRONE_NOSE = 0.3;

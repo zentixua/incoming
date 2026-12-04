@@ -66,8 +66,9 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`.
   (`tipFuze`, Grad) meets matter at contact; a fuze in the warhead meets it where the charge does: the airframe ahead
   (`noseBody`, its share of dry mass) pierces a whole element only if Young passes it and it is no thicker than the
   nose, else it crushes and the charge closes on the face. The burst is the charge front `WeaponSpec.fuze()` seconds
-  later (`CONTACT_FUZE` 0.5 ms est.). Elements are judged whole (lookahead): judging a dirt cell alone let a missile's
-  nose "pierce" the first metre of ground. Perforated cells (`holed`) break in the first unit with the strike block
+  later (`CONTACT_FUZE` 0.5 ms est.). Elements are judged whole (lookahead, one Young run over the element): a nose
+  judged cell by cell would pierce the first metre of ground or a wall of several concrete blocks. Only air behind a
+  pierced element as far as the path is read: the fuze functions on that element. Perforated cells (`holed`) break in the first unit with the strike block
   (`StagedExplosion.hole`). Nuclear warheads, articles without impact data and contacts near a craft (`SubLevels.near`)
   burst at contact. `ContactPathTest`, `ContactPathGameTests`.
 - 1352 directions (16³ grid): beyond ~7.5 m rays can be over a meter apart; no promise to hit every thin target
@@ -107,8 +108,11 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`.
 - One job per strike after its collapse chain (`StrikeCollapse.stats.finished`), else a piece in a removed cell reads
   as a support built back. Gathers from `BlastArea.removedAt` (only actual removals), flies each piece (≤ 0.4 m, 0.05 s
   steps, ready chunks only, lost otherwise), places it in the first free cell above what stays: writable chunk with
-  neighbours, no plot grid, no fluid, `claims().allows`; `debris_stay` off places none. Portions of
-  `StrikeCollapse.PORTION_NANOS`, kind `DEBRIS`. `ThrownRubbleGameTests` (batches `house_hit`, `house_hit_debris_off`).
+  neighbours, no plot grid, no fluid, `claims().allows`, no living entity in the cell, not a cell another open strike
+  removed (`StrikeRemovals.openRemoval`: its collapse may still solve it; a salvo's pieces would refill each other's
+  holes); `debris_stay` off places none. A piece that never leaves its cell (a floor driven into the ground) is crushed.
+  Drag by piece thickness (`ThrowLaw.drag`: a board piece 7/3 of a block piece's): close-wave boards land up to ~200 m
+  out. Portions of `StrikeCollapse.PORTION_NANOS`, kind `DEBRIS`. `ThrownRubbleGameTests` (batches `house_hit`, `house_hit_debris_off`).
 
 ## Glass (`Shatter`)
 - A ball by the charge's wave (as the nuke: `breaksAt`, threshold spread) down to the lowest threshold (Shahed ~84,

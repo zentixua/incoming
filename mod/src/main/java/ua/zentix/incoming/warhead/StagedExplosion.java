@@ -46,8 +46,10 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.EventHooks;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.compat.SubLevels;
+import ua.zentix.incoming.nuclear.world.StrikeSupport;
 import ua.zentix.incoming.nuclear.world.WorkClock;
 import ua.zentix.incoming.registry.ModDamageTypes;
+import ua.zentix.incoming.registry.ModDataMaps;
 import ua.zentix.incoming.registry.ModParticles;
 import ua.zentix.incoming.registry.ModSounds;
 import ua.zentix.incoming.strike.ImpactCost;
@@ -238,7 +240,7 @@ final class StagedExplosion implements UnitQueue.Job {
     private final Set<BlockPos> chosen = new HashSet<>();
     /**
      * Launch velocity (m/s, x y z) of each block the wave or the room gases broke that leaves rubble ({@link
-     * ua.zentix.incoming.nuclear.world.StrikeSupport#rubbleOf}, {@link ThrowLaw}): it lands as a piece of its own
+     * StrikeSupport#rubbleOf}, {@link ThrowLaw}): it lands as a piece of its own
      * material ({@link ThrownRubble}) and drops no item. Contact-breached and pierced blocks are crushed to fragments.
      */
     private final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<float[]> launches = new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
@@ -715,8 +717,8 @@ final class StagedExplosion implements UnitQueue.Job {
             Direction entry = SlabBreach.exitFace(pos, new Vec3(x, y, z), new Vec3(-dx, -dy, -dz));
             if (!massless && (entry == null || SurfaceBlocks.backed(level, pos, entry))) break;
             if (breaks && chosen.add(pos) && !massless) {
-                double v = ThrowLaw.waveSpeed(BlastModel.surfaceOverpressureKpa(range, charge) * share, impulse, ua.zentix.incoming.nuclear.world.StrikeSupport.density(state),
-                        ua.zentix.incoming.registry.ModDataMaps.Penetrability.of(state).thickness());
+                double v = ThrowLaw.waveSpeed(BlastModel.surfaceOverpressureKpa(range, charge) * share, impulse, StrikeSupport.density(state),
+                        ModDataMaps.Penetrability.of(state).thickness());
                 launch(pos, state, dx * v, dy * v, dz * v);
             }
             if (massless) continue;
@@ -764,8 +766,8 @@ final class StagedExplosion implements UnitQueue.Job {
                 if (s.getExplosionResistance(level, p, e) >= BLAST_PROOF || !damage.shouldBlockExplode(e, level, p, s, 1f)) continue;
                 if (response.breaksAt(psi, impulse, Mth.murmurHash3Mixer(Long.hashCode(p.asLong()))) && chosen.add(p)) {
                     double n = Math.sqrt(ox * ox + oy * oy + oz * oz);
-                    double v = n > 0 ? ThrowLaw.gasSpeed(kpa, seconds, ua.zentix.incoming.nuclear.world.StrikeSupport.density(s),
-                            ua.zentix.incoming.registry.ModDataMaps.Penetrability.of(s).thickness()) / n : 0;
+                    double v = n > 0 ? ThrowLaw.gasSpeed(kpa, seconds, StrikeSupport.density(s),
+                            ModDataMaps.Penetrability.of(s).thickness()) / n : 0;
                     launch(p, s, ox * v, oy * v, oz * v);
                 }
             }
@@ -777,7 +779,7 @@ final class StagedExplosion implements UnitQueue.Job {
 
     /** Records the launch of {@code state} at {@code pos} if the block leaves rubble. */
     private void launch(BlockPos pos, BlockState state, double vx, double vy, double vz) {
-        if (ua.zentix.incoming.nuclear.world.StrikeSupport.rubbleOf(state, pos.getX(), pos.getY(), pos.getZ()) == null) return;
+        if (StrikeSupport.rubbleOf(state, pos.getX(), pos.getY(), pos.getZ()) == null) return;
         launches.put(pos.asLong(), new float[] {(float) vx, (float) vy, (float) vz});
     }
 

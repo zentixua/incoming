@@ -85,10 +85,12 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
 - **Pieces of broken walls** fly out and land as blocks of their own material. The wave throws a wall it breaks by
   the push it gives it (its reflected impulse over the wall's weight per square metre); a room's gases push a wall out
   until it has moved its own thickness and the gases escape around it. Brick blown out by a Shahed's gases lands about
-  ten blocks around the house, planks fly farther, and walls the wave alone breaks fall near their foot. How much of a
+  ten blocks around the house; planks are light and fly farther, those next to the charge up to a couple of hundred
+  blocks; brick walls the wave alone breaks fall near their foot. How much of a
   broken wall lands as blocks depends on what a block of it stands for: about two blocks in five for brick and stone
   walls, one in five for concrete, one in twenty for planks. Pieces are drawn in flight and the block appears where
-  they land. A block that lands as rubble drops no item. What the charge crushed in contact or the body went through
+  they land; a piece that hits a mob or a player, or is driven into the ground behind it, leaves no block. A block that
+  lands as rubble drops no item. What the charge crushed in contact or the body went through
   is shattered and leaves no block. Rubble lands only where claims let the strike change blocks; with
   `world.debris_stay` off no rubble lands.
 - **The crater** follows the law for a charge on the ground: about 0.65·∛W metres across and a quarter of that deep,

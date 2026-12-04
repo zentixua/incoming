@@ -34,7 +34,7 @@ public final class Debris {
     /**
      * Share of a broken or fallen block of a strike that lands as a rubble block: the real element it stands for
      * ({@code thickness} m of material per block, data map {@code incoming:penetration}) swollen by {@link #BULKING},
-     * less {@link #FINES}, at most the whole block. Brick 0.43, concrete 0.22, boards 0.04; a block with no thinner
+     * less {@link #FINES}, at most the whole block. Brick 0.43, concrete 0.22, boards 0.045; a block with no thinner
      * element (natural stone, quartz, an unmapped block) lands whole. The nuclear landing keeps {@link #SOLID_SHARE}.
      */
     public static double solidShare(double thickness) {

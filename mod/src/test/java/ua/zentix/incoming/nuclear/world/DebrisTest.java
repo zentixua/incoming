@@ -125,8 +125,8 @@ class DebrisTest {
     }
 
     /**
-     * A strike's rubble is the block's own element, swollen and less its dust: brick (0.38 m) leaves about four times
-     * the old flat 0.12, concrete (0.2 m) about twice, boards (0.04 m) a third; a solid metre lands whole.
+     * A strike's rubble is the block's own element, swollen and less its dust: brick (0.38 m) leaves 0.43 of a block,
+     * concrete (0.2 m) 0.22, boards (0.04 m) 0.045; a solid metre lands whole.
      */
     @org.junit.jupiter.api.Test
     void rubbleShareIsTheElementsOwnMaterial() {

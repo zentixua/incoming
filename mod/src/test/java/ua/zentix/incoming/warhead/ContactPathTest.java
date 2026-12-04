@@ -76,6 +76,27 @@ class ContactPathTest {
         assertTrue(roof.burst().cell() >= 4 && roof.holed().contains(0), "roof " + roof.burst() + " holed " + roof.holed());
     }
 
+    /**
+     * Young's layer law runs over the whole element: the guidance section crosses one 0.2 m concrete block but not two,
+     * so a two-block concrete wall stops the missile and its charge goes off in the wall.
+     */
+    @Test
+    void missileStopsInATwoBlockConcreteWall() {
+        ContactPath.Plan p = plan(WeaponSpec.MISSILE, CONCRETE, CONCRETE, AIR, AIR, AIR, BRICK);
+        assertTrue(p.burst().cell() <= 1, "burst " + p.burst());
+        assertTrue(p.holed().stream().allMatch(i -> i <= 1), "holed " + p.holed());
+    }
+
+    /** A pane with only air behind it as far as the path is read: the charge goes off at the pane, not in mid-air. */
+    @Test
+    void paneOverOpenAirBurstsAtThePane() {
+        ContactPath.Cell[] path = new ContactPath.Cell[ContactPath.MAX_CELLS + 4];
+        java.util.Arrays.fill(path, AIR);
+        path[0] = GLASS;
+        ContactPath.Plan p = plan(WeaponSpec.MISSILE, path);
+        assertTrue(p.burst().real() > -0.1 && p.burst().real() < 2, "burst " + p.burst());
+    }
+
     /** The missile on open ground goes off just under the surface, as at contact: craters keep their law. */
     @Test
     void groundBurstsStayAtTheSurface() {

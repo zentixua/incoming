@@ -4,15 +4,18 @@ import it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.compat.SubLevels;
 import ua.zentix.incoming.nuclear.world.ColumnScar;
 import ua.zentix.incoming.nuclear.world.StrikeSupport;
 import ua.zentix.incoming.strike.ImpactCost;
+import ua.zentix.incoming.registry.ModDataMaps;
 import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.util.Terrain;
 import ua.zentix.incoming.work.UnitQueue;
@@ -31,9 +34,10 @@ import java.util.function.LongSupplier;
  * <p>
  * It runs after the strike's explosions and after its collapse (the collapse solves the world the explosions left; rubble
  * landing in a removed cell would read as a support built back). Writes in {@link StrikeCollapse#PORTION_NANOS} portions,
- * only into ready chunks with ready neighbours, never into the Sable plot grid, never into fluid, where the strike's
- * claim context allows ({@link BlastArea#claims}); the strike's {@code world.debris_stay} off places none. A piece whose
- * path leaves the ready world is lost.
+ * only into ready chunks with ready neighbours, never into the Sable plot grid, never into fluid, never into a cell another
+ * strike removed while that strike is open, never onto a mob or a player, where the strike's claim context allows
+ * ({@link BlastArea#claims}); the strike's {@code world.debris_stay} off places none. A piece whose path leaves the ready
+ * world is lost; one driven into what backs it is crushed in place.
  */
 final class ThrownRubble implements UnitQueue.Job {
     /** Longest flight, s: a piece launched at the highest speeds the law gives comes down well before. */
@@ -62,7 +66,8 @@ final class ThrownRubble implements UnitQueue.Job {
         boolean finished;
     }
 
-    private record Piece(BlockPos from, BlockState state, float[] v) {}
+    /** A piece of {@code state} rubble from {@code from}, launched at {@code v} m/s, from an element {@code thickness} m thick. */
+    private record Piece(BlockPos from, BlockState state, float[] v, double thickness) {}
 
     private ThrownRubble(BlastArea area, List<StagedExplosion> after, @Nullable StrikeCollapse collapse) {
         this.area = area.retain();
@@ -132,7 +137,7 @@ final class ThrownRubble implements UnitQueue.Job {
             }
             if (v == null) continue;
             BlockState rubble = StrikeSupport.rubbleOf(was.get(i), BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p));
-            if (rubble != null) out.add(new Piece(BlockPos.of(p), rubble, v));
+            if (rubble != null) out.add(new Piece(BlockPos.of(p), rubble, v, ModDataMaps.Penetrability.of(was.get(i)).thickness()));
         }
         return out;
     }
@@ -141,7 +146,7 @@ final class ThrownRubble implements UnitQueue.Job {
     private boolean place(ServerLevel level, Piece piece, Long2BooleanOpenHashMap safe, BlockPos.MutableBlockPos m) {
         BlockPos from = piece.from();
         ThrowLaw.Flight f = new ThrowLaw.Flight(from.getX() + 0.5, from.getY() + 0.5, from.getZ() + 0.5, piece.v()[0], piece.v()[1], piece.v()[2],
-                StrikeSupport.density(piece.state()));
+                StrikeSupport.density(piece.state()), piece.thickness());
         int lx = from.getX(), ly = from.getY(), lz = from.getZ();
         boolean landed = false;
         while (f.t < MAX_FLIGHT) {
@@ -157,7 +162,9 @@ final class ThrownRubble implements UnitQueue.Job {
             ly = y;
             lz = z;
         }
-        if (!landed || !writable(level, lx, lz, safe)) {
+        // a piece driven straight into what backs it (a floor into the ground, a wall into a bank) never leaves its cell:
+        // it is crushed there and leaves no block
+        if (!landed || lx == from.getX() && ly == from.getY() && lz == from.getZ() || !writable(level, lx, lz, safe)) {
             stats.lost++;
             return false;
         }
@@ -166,7 +173,11 @@ final class ThrownRubble implements UnitQueue.Job {
         while (rest > level.getMinBuildHeight() && FallingBlock.isFree(level.getBlockState(m.set(lx, rest - 1, lz)))) rest--;
         BlockPos at = new BlockPos(lx, rest, lz);
         BlockState there = level.getBlockState(at);
-        if (!FallingBlock.isFree(there) || !there.getFluidState().isEmpty() || !area.claims().allows(level, at)) return false;
+        // a cell another strike removed waits for that strike's collapse (a piece there would read as its support built
+        // back); a piece meeting a mob or a player hits it and leaves no block there
+        if (!FallingBlock.isFree(there) || !there.getFluidState().isEmpty() || !area.claims().allows(level, at)
+                || StrikeWorld.get(level).collapseRemovals().openRemoval(at.asLong(), area.collapseSource())
+                || !level.getEntitiesOfClass(LivingEntity.class, new AABB(at)).isEmpty()) return false;
         ColumnScar.replace(level, at, there, piece.state());
         stats.placed++;
         stats.farthest = Math.max(stats.farthest, Vec3.atCenterOf(at).distanceTo(Vec3.atCenterOf(from)));

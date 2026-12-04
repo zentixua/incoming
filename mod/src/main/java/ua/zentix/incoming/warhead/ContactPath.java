@@ -132,17 +132,6 @@ public final class ContactPath {
             double a = s1 > s0 ? (v0 * v0 - v1 * v1) / (2 * (s1 - s0)) : 0;
             return Math.min(s1, s0 + v0 * dt - 0.5 * a * dt * dt);
         }
-
-        /** Time the nose reaches {@code s} inside this cell. */
-        double when(double s) {
-            double x = s - s0;
-            if (x <= 0) return t0;
-            if (s1 <= s0) return t1;
-            double a = (v0 * v0 - v1 * v1) / (2 * (s1 - s0));
-            if (Math.abs(a) < 1e-9) return t0 + x / v0;
-            double disc = Math.max(0, v0 * v0 - 2 * a * x);
-            return t0 + (v0 - Math.sqrt(disc)) / a;
-        }
     }
 
     /**
@@ -162,6 +151,8 @@ public final class ContactPath {
         List<Cell> read = new ArrayList<>();
         double s = 0, t = 0, offset = nose;
         double trigger = Double.NaN;
+        // when the charge reached the last element the nose pierced: a fuze that meets nothing behind it functions there
+        double piercedAt = Double.NaN;
         boolean hole = false, inElement = false;
         for (int i = 0; i < MAX_CELLS && !(trigger + fuze <= t); i++) {
             Cell c = cell(cells, read, i);
@@ -173,7 +164,10 @@ public final class ContactPath {
                     hole = false;
                     if (Double.isNaN(trigger)) {
                         if (tip) trigger = t;
-                        else if (noseBody != null && pierces(noseBody, v, offset, cells, read, i)) hole = true;
+                        else if (noseBody != null && pierces(noseBody, v, offset, cells, read, i)) {
+                            hole = true;
+                            piercedAt = t + offset / v;
+                        }
                         else {
                             // the airframe ahead of the charge crushes on the face; the charge closes on it at the body's speed
                             t += offset / v;
@@ -200,8 +194,12 @@ public final class ContactPath {
                 t += w / v;
             }
         }
-        if (Double.isNaN(trigger)) {
-            // the path ended (or ran out of cells) before the charge met matter: it closes on where the nose ended
+        if (Double.isNaN(trigger) && !Double.isNaN(piercedAt)) {
+            // only air behind the last element the nose pierced, as far as the path is read: the fuze functions on that
+            // element (a burst there, never in mid-air at the end of the read path)
+            trigger = piercedAt;
+        } else if (Double.isNaN(trigger)) {
+            // the path ended before the charge met matter: it closes on where the nose ended
             t += offset / Math.max(1e-9, run.speed() > 0 ? run.speed() : speed);
             offset = 0;
             trigger = t;
@@ -211,7 +209,8 @@ public final class ContactPath {
         List<Integer> holed = new ArrayList<>();
         for (int i = 0; i < segs.size(); i++) {
             Seg g = segs.get(i);
-            if (g.real() > 0 && (pierced.get(i) || g.s1() - g.s0() >= g.real() - 1e-9 && g.t1() <= tb)) holed.add(i);
+            boolean crossed = g.s1() - g.s0() >= g.real() - 1e-9;
+            if (g.real() > 0 && crossed && (pierced.get(i) || g.t1() <= tb)) holed.add(i);
         }
         return new Plan(point(segs, front), List.copyOf(holed));
     }
@@ -227,17 +226,18 @@ public final class ContactPath {
 
     /**
      * Whether the airframe ahead of the charge ({@code noseBody} at {@code v} m/s, {@code offset} m long) pierces the
-     * element of material cells starting at cell {@code from}: the whole element is no thicker than the nose and the
-     * nose's own Young path passes each of its cells, and air follows it.
+     * element of material cells starting at cell {@code from}: the whole element is no thicker than the nose, the nose's
+     * own Young run (one layer law over the element's cells) crosses it, and air follows it.
      */
     private static boolean pierces(Penetration.Body noseBody, double v, double offset, Cells cells, List<Cell> read, int from) {
+        Penetration.Run nose = new Penetration.Run(noseBody, v);
         double thick = 0;
         for (int j = from; j < from + MAX_CELLS; j++) {
             Cell c = cell(cells, read, j);
             if (c == null || c.kind() == Penetration.Kind.STOP) return false;
             if (c.real() <= 0) return true;
             thick += c.real();
-            if (thick > offset || Penetration.depth(noseBody, c.kind(), c.s(), v) < c.real()) return false;
+            if (thick > offset || nose.through(c.kind(), c.s(), c.real()) < c.real() || nose.stopped()) return false;
         }
         return false;
     }

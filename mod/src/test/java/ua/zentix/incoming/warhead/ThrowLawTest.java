@@ -33,8 +33,27 @@ class ThrowLawTest {
     /** A brick at 17 m/s from 2 m lands about 11 m out; drag on a 0.2 m brick piece is small over that path. */
     @Test
     void brickFlightIsNearlyBallistic() {
-        ThrowLaw.Flight f = new ThrowLaw.Flight(0, 2, 0, 17.3, 0, 0, 2000);
+        double x = range(17.3, 0, 2000, 0.38);
+        assertTrue(x > 10 && x < 11.2, "landed at " + x);
+    }
+
+    /**
+     * A board piece meets 7/3 times the air per kilogram of a 0.2 m block of the same wood. Thrown by a close wave at
+     * 150 m/s, it lands about 70 m out on a flat path and about 200 m out when thrown 30 degrees up (the guide's "up to
+     * a couple of hundred blocks"); drag-free, it would carry over 2 km.
+     */
+    @Test
+    void boardPiecesAreHeldByTheAir() {
+        assertEquals(7.0 / 3, ThrowLaw.drag(600, 0.04) / ThrowLaw.drag(600, 0.38), 0.01);
+        double flat = range(150, 0, 600, 0.04), up = range(150 * Math.cos(Math.PI / 6), 150 * Math.sin(Math.PI / 6), 600, 0.04);
+        System.out.printf(java.util.Locale.ROOT, "board at 150 m/s: flat %.1f m, 30 degrees %.1f m%n", flat, up);
+        assertTrue(flat > 50 && flat < 100 && up > 150 && up < 250, "flat " + flat + ", 30 degrees " + up);
+    }
+
+    /** Where a piece launched from 2 m up at {@code vx, vy} lands, m. */
+    private static double range(double vx, double vy, double density, double thickness) {
+        ThrowLaw.Flight f = new ThrowLaw.Flight(0, 2, 0, vx, vy, 0, density, thickness);
         while (f.y > 0) f.step(0.05, 0.01);
-        assertTrue(f.x > 10 && f.x < 11.2, "landed at " + f.x);
+        return f.x;
     }
 }
