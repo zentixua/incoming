@@ -163,7 +163,7 @@ public final class HeroShape {
         java.util.Arrays.fill(out, at, at + TEXELS * 4, 0f);
         Parts p = PARTS.get();
         p.clear(SmokeGrid.dustK(capW[0], capW[1], capW[2]), SmokeGrid.dustK(stemW[0], stemW[1], stemW[2]),
-                skirtFine * SmokeGrid.dustK(skirtW[0], skirtW[1], skirtW[2]), m.hob);
+                skirtFine * SmokeGrid.dustK(skirtW[0], skirtW[1], skirtW[2]));
         p.groundOn = ground;
         // the wave-lifted ground dust at its law's extinction: GroundDust lofts and settles it by size bins (DustModel), so the
         // skirt's sand-size share does not apply; at that share the layer drew 5 % of its law (a Shahed-136 over a meadow: foot
@@ -222,9 +222,9 @@ public final class HeroShape {
         double skirt = 0;
         if (p.skirtW > 0) {
             double sx = p.skirt[0] / p.skirtW, sz = p.skirt[2] / p.skirtW;
-            double rho2 = p.skirt[3] / p.skirtW - sx * sx - sz * sz + p.skirt[4] / p.skirtW, h2 = p.skirt[5] / p.skirtW;
+            double rho2 = p.skirt[3] / p.skirtW - sx * sx - sz * sz + p.skirt[4] / p.skirtW;
+            double sy = p.skirt[6], h2 = flatH2(p.skirt, p.skirtW, sy);
             double rs = Math.sqrt(Math.max(rho2, 0.25) / SKIRT_RHO2), hs = Math.max(0.5, Math.sqrt(h2 / SKIRT_Y2));
-            double sy = -m.hob;
             skirt = p.skirtDust / (SKIRT_VOLUME * rs * rs * hs);
             put(out, at, 5, sx, sy, sz, rs);
             put(out, at, 6, hs, skirt, p.kelvin(), (seed >>> 40) / (double) (1L << 24));
@@ -241,9 +241,9 @@ public final class HeroShape {
         double wave = 0;
         if (ground && p.groundW > 0) {
             double gx = p.ground[0] / p.groundW, gz = p.ground[2] / p.groundW;
-            double rho2 = p.ground[3] / p.groundW - gx * gx - gz * gz + p.ground[4] / p.groundW, h2 = p.ground[5] / p.groundW;
+            double rho2 = p.ground[3] / p.groundW - gx * gx - gz * gz + p.ground[4] / p.groundW;
+            double gy = p.ground[6], h2 = flatH2(p.ground, p.groundW, gy);
             double rg = Math.sqrt(Math.max(rho2, 0.25) / SKIRT_RHO2), hg = Math.max(0.5, Math.sqrt(h2 / SKIRT_Y2));
-            double gy = -m.hob;
             wave = p.groundW / (SKIRT_VOLUME * rg * rg * hg);
             put(out, at, 13, gx, gy, gz, rg);
             put(out, at, 14, hg, wave, 1, 0);
@@ -270,27 +270,35 @@ public final class HeroShape {
         return true;
     }
 
+    /**
+     * Second height moment of a flat part ({@link Parts#flat}) about its base {@code base}: E[(y − base)²] of the clump centres
+     * plus their own σv².
+     */
+    static double flatH2(double[] f, double w, double base) {
+        return Math.max(0, f[5] / w - 2 * base * f[1] / w + base * base);
+    }
+
     /** Moments of the model's emitted Gaussians by part (extinction-weighted, 1/m·m³ units: SOOT_K·kg, dustK·kg). */
     static final class Parts implements CloudModel.Blobs {
-        final double[] cap = new double[9], skirt = new double[6], stemA = new double[4], stemB = new double[4];
-        final double[] ground = new double[6];
+        final double[] cap = new double[9], skirt = new double[7], stemA = new double[4], stemB = new double[4];
+        final double[] ground = new double[7];
         double capW, capSoot, capDust, stemExt, stemSoot, stemLen, skirtW, skirtDust, kelvinW, kelvinSum, groundW;
         boolean groundOn;
-        private double kCap, kStem, kSkirt, hob;
+        private double kCap, kStem, kSkirt;
         /** Ground dust extinction per kg: the surface dust's, at the skirt's fine share (the same coarse surface grains). */
         double kGround;
 
-        void clear(double kCap, double kStem, double kSkirt, double hob) {
+        void clear(double kCap, double kStem, double kSkirt) {
             java.util.Arrays.fill(cap, 0);
             java.util.Arrays.fill(skirt, 0);
             java.util.Arrays.fill(ground, 0);
+            skirt[6] = ground[6] = Double.MAX_VALUE;
             groundW = 0;
             groundOn = false;
             capW = capSoot = capDust = stemExt = stemSoot = stemLen = skirtW = skirtDust = kelvinW = kelvinSum = 0;
             this.kCap = kCap;
             this.kStem = kStem;
             this.kSkirt = kSkirt;
-            this.hob = hob;
         }
 
         double kelvin() {
@@ -321,11 +329,7 @@ public final class HeroShape {
             double e = kGround * dust;
             if (!(e > 0)) return;
             groundW += e;
-            double h = Math.max(y + hob, 0);
-            ground[0] += e * x; ground[2] += e * z;
-            ground[3] += e * (x * x + z * z);
-            ground[4] += e * 2 * sh * sh;
-            ground[5] += e * (h * h + sv * sv);
+            flat(ground, e, x, y, z, sh, sv);
         }
 
         @Override
@@ -334,11 +338,22 @@ public final class HeroShape {
             if (!(e > 0)) return;
             skirtDust += e;
             skirtW += e;
-            double h = Math.max(y + hob, 0);
-            skirt[0] += e * x; skirt[2] += e * z;
-            skirt[3] += e * (x * x + z * z);
-            skirt[4] += e * 2 * sh * sh;
-            skirt[5] += e * (h * h + sv * sv);
+            flat(skirt, e, x, y, z, sh, sv);
+        }
+
+        /**
+         * A low dust clump (skirt or wave layer, {@link GroundDust#emit}: centre 0.8·σv over the surface it rests on, or
+         * falling from an edge toward a lower one) into its part's moments: x, z and their spread, height and its second
+         * moment, all relative to the blast base point, and [6] the lowest surface any clump rests on. The part is drawn
+         * from that surface up ({@code hero.glsl} heroFlatD), so dust that fell off a roof or a tower top stands on the
+         * street it reached, not as a disc at the impact's height.
+         */
+        private static void flat(double[] f, double e, double x, double y, double z, double sh, double sv) {
+            f[0] += e * x; f[1] += e * y; f[2] += e * z;
+            f[3] += e * (x * x + z * z);
+            f[4] += e * 2 * sh * sh;
+            f[5] += e * (y * y + sv * sv);
+            f[6] = Math.min(f[6], y - 0.8 * sv);
         }
 
         @Override
