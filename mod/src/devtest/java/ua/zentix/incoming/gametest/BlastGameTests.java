@@ -203,7 +203,7 @@ public final class BlastGameTests {
 
     /**
      * Charge at the floor of a high closed room (masonry, 5×7×5 air): gases maintain pressure on all walls (UFC 3-340-02) - the walls
-     *  are knocked out entirely, although a wave in an open field would break the masonry only a meter away from 10 kg.
+     *  are knocked out entirely, although a wave in an open field would break the masonry only a meter away from 5 kg.
      */
     @GameTest(template = "range", timeoutTicks = 200, batch = "blast_room", skyAccess = true)
     public static void roomBlastBlowsOutWalls(GameTestHelper h) {
@@ -228,8 +228,8 @@ public final class BlastGameTests {
             return true;
         });
         Vec3 at = Vec3.atCenterOf(base.offset(3, 2, 3));
-        h.assertTrue(BlastDamage.breakRange(BlastModel.kpa(12), 10) < 1.5, "in an open field 10 kg break masonry further than a meter - check is empty");
-        Warheads.Probe blast = Warheads.testCharge(level, at, 10);
+        h.assertTrue(BlastDamage.breakRange(BlastModel.kpa(12), 5) < 1.5, "in an open field 5 kg break masonry further than a meter - check is empty");
+        Warheads.Probe blast = Warheads.testCharge(level, at, 5);
         h.succeedWhen(() -> {
             h.assertTrue(blast.done(), "the explosion didn't end");
             int gone = 0;

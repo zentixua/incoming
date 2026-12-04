@@ -18,7 +18,7 @@ import java.util.Locale;
 /**
  * Where an impact-fuzed warhead goes off after its first block contact ({@link ContactPath}): the body moves on through
  * blocks by Young's law while its fuze functions. Thin boards and glass let it into the room behind; masonry and concrete
- * stop a drone or a rocket inside the wall; the missile's delay fuze carries it through a brick wall into the room.
+ * stop every fuzed body inside the wall.
  */
 @GameTestHolder(Incoming.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -63,13 +63,13 @@ public final class ContactPathGameTests {
         h.succeed();
     }
 
-    /** The missile's delay fuze (10 ms at 250 m/s) carries it through a one-brick wall: it goes off in the room behind. */
+    /** The missile (250 m/s) passes a plank roof as the others do, but a one-brick wall stops its fuze inside it. */
     @GameTest(template = "range", timeoutTicks = 20, batch = "contact_path", skyAccess = true)
-    public static void missileGoesThroughABrickWall(GameTestHelper h) {
+    public static void missileStopsInABrickWall(GameTestHelper h) {
         fill(h, Blocks.BRICKS, 30, 12, 28, 30, 16, 36);
         ContactPath.Burst b = burst(h, WeaponType.MISSILE, new Vec3(30 - 1e-5, 14.5, 32.5), new Vec3(1, -0.2, 0).normalize());
-        h.assertTrue(h.relativeVec(b.at()).x > 31, "missile stopped in the wall: " + h.relativeVec(b.at()));
-        h.assertTrue(!b.holed().isEmpty(), "no hole through the wall");
+        double x = h.relativeVec(b.at()).x;
+        h.assertTrue(x >= 30 && x < 31, "missile burst outside the wall: " + h.relativeVec(b.at()));
         h.succeed();
     }
 

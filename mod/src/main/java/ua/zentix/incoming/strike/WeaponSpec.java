@@ -828,18 +828,13 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     /**
      * Instantaneous impact fuze function time, s (est.): Grad's MRV-U in its instantaneous setting "O" functions faster than its shortest delay setting, 0.001–0.005 s
      * (Arcus JSC, "Fuze MRV-U", https://arcus.bg/?p=22311); taken as half of it. Shahed-136 and Lancet contact fuzes
-     * are unpublished and use the same value. At impact speed the body moves 4–17 cm meanwhile: it passes a plank
-     * roof or a window, never a masonry wall ({@code warhead.ContactPath}).
+     * are unpublished and use the same value; Tomahawk's WDU-36/B fuze setting is unpublished, and its general-purpose
+     * fuze family offers an instantaneous setting beside 10–60 ms delays (FMU-139: Fighter Pilot Podcast,
+     * "Understanding the FMU-139"): the instantaneous one, as for every warhead here. At impact speed the body moves
+     * 4–17 cm meanwhile: it passes a plank roof or a window, never a masonry wall ({@code warhead.ContactPath}).
      */
     static final double CONTACT_FUZE = 0.0005;
 
-    /**
-     * Tomahawk WDU-36/B fuze delay, s (est.): unpublished; the shortest delay of the US general-purpose FMU-139 fuze
-     * family (instantaneous, 10, 25, 60 ms; Fighter Pilot Podcast, "Understanding the FMU-139",
-     * https://www.fighterpilotpodcast.com/post/understanding-the-fmu-139-and-its-employment-options). At 250 m/s the
-     * missile goes off 2.5 m past its first contact unless a wall stops it first: inside the building it strikes.
-     */
-    static final double MISSILE_FUZE = 0.010;
 
     /**
      * Shahed-136: 200 kg (Geran-2 up to 240), length 3.5 m, span 2.5 m, maximum ~185 km/h = 51 m/s at full power
@@ -868,7 +863,7 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * and fireball size).
      */
     static final Article MISSILE_ARTICLE = new Article(925, 1310, 5.56, 0.52, 2.67, 0.078, MISSILE_TURBOFAN, MISSILE_BOOSTER,
-            new Article.Envelope(250, 250, 40), new Article.Impact(250, 45), new Article.Charge(150, 120, 190, 0.5, MISSILE_FUZE), 275, null);
+            new Article.Envelope(250, 250, 40), new Article.Impact(250, 45), new Article.Charge(150, 120, 190, 0.5, CONTACT_FUZE), 275, null);
 
     /**
      * B-2 Spirit: empty 71.7 t, takeoff up to 170.6 t, length 21 m, height 5.2 m, span 52.4 m, cruise M0.85 (~250
