@@ -279,7 +279,8 @@ public final class SurfaceGameTests {
         build(h, s, LO, HI, LO, HI, TOP);
         int step = s.slab() ? HI - LO + 1 : spacing(weapon);
         int n = s.slab() ? 1 : (HI - LO + 1) / step, first = MID - (n - 1) * step / 2;
-        h.assertTrue(s.slab() || n >= 3, weapon + ": less than three hits in a row, step " + step);
+        // the missile's masonry break radius (Jarrett B, ~10.7 m) leaves room for two hits a row on the test surface
+        h.assertTrue(s.slab() || n >= 2, weapon + ": less than two hits in a row, step " + step);
         List<BlockPos> hits = new ArrayList<>();
         for (int i = 0; i < n; i++) for (int k = 0; k < n; k++) hits.add(new BlockPos(first + step * i, TOP, first + step * k));
         for (BlockPos hit : hits) {
