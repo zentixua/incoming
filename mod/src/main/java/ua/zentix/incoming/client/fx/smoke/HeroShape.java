@@ -28,8 +28,8 @@ import ua.zentix.incoming.nuclear.model.MushroomModel;
  * 9  skirt dust albedo ω' rgb, age (s)
  * 10 bounds min xyz, 0
  * 11 bounds max xyz, 0
- * 12 stem top radius (m), soot share of the stem's extinction, the water surface y the skirt and the ground dust end at
- *    ({@link Low#water}; {@link #NO_WATER} none)
+ * 12 stem top radius (m), soot share of the stem's extinction, the lowest surface y the skirt's and the ground dust's
+ *    clumps rest on, where their mirror ends ({@link Low#floor})
  * 13 ground dust centre xyz (on the ground), ground dust radius (m)
  * 14 ground dust height (m), ground dust peak extinction (1/m), slot opacity weight (set by FarBlasts.heroes), 0
  * 15 column (cap and stem) centre x, top of the low parts (skirt, ground dust) y, column centre z, column half width (m; 0:
@@ -203,7 +203,7 @@ public final class HeroShape {
             put(out, at, 0, 0, 0, 0, 1);
             put(out, at, 1, 1, 0, 0, 0);
         }
-        double stemLambda = 0, stemTop = 0, stemSoot = 0, skirtWater = NO_WATER, groundWater = NO_WATER;
+        double stemLambda = 0, stemTop = 0, stemSoot = 0, skirtFloor = 0, groundFloor = 0;
         if (p.stemLen > 0 && p.stemExt > 0) {
             // tapered tube: profile radius rs = √6·σ at each end (second moment per axis), extinction per metre of axis held
             double ra = TUBE_SIGMAS * p.stemA[3], rb = TUBE_SIGMAS * p.stemB[3];
@@ -218,7 +218,7 @@ public final class HeroShape {
             double sx = p.skirt[0] / p.skirtW, sz = p.skirt[2] / p.skirtW;
             double rho2 = p.skirt[3] / p.skirtW - sx * sx - sz * sz + p.skirt[4] / p.skirtW;
             double sy = p.skirtLow.base(m.hob), h2 = p.skirtLow.h2(sy);
-            skirtWater = p.skirtLow.water(sy, m.water);
+            skirtFloor = p.skirtLow.floor(sy);
             double rs = Math.sqrt(Math.max(rho2, 0.25) / SKIRT_RHO2), hs = Math.max(0.5, Math.sqrt(h2 / SKIRT_Y2));
             skirt = p.skirtDust / (SKIRT_VOLUME * rs * rs * hs);
             put(out, at, 5, sx, sy, sz, rs);
@@ -231,7 +231,7 @@ public final class HeroShape {
             double gx = p.ground[0] / p.groundW, gz = p.ground[2] / p.groundW;
             double rho2 = p.ground[3] / p.groundW - gx * gx - gz * gz + p.ground[4] / p.groundW;
             double gy = p.groundLow.base(m.hob), h2 = p.groundLow.h2(gy);
-            groundWater = p.groundLow.water(gy, m.water);
+            groundFloor = p.groundLow.floor(gy);
             double rg = Math.sqrt(Math.max(rho2, 0.25) / SKIRT_RHO2), hg = Math.max(0.5, Math.sqrt(h2 / SKIRT_Y2));
             wave = p.groundW / (SKIRT_VOLUME * rg * rg * hg);
             put(out, at, 13, gx, gy, gz, rg);
@@ -239,7 +239,7 @@ public final class HeroShape {
         } else {
             put(out, at, 14, 1, 0, 1, 0);
         }
-        put(out, at, 12, stemTop, stemSoot, skirtWater, groundWater);
+        put(out, at, 12, stemTop, stemSoot, skirtFloor, groundFloor);
         if (!(sigma > 0 || stemLambda > 0 || skirt > 0 || wave > 0)) return false;
         double cy = p.capW > 0 ? p.cap[1] / p.capW : 0;
         put(out, at, 7, capW[0], capW[1], capW[2], 1);
@@ -286,7 +286,7 @@ public final class HeroShape {
             double r = out[c + 3], h = out[c + 4];
             minX = Math.min(minX, out[c] - r);
             maxX = Math.max(maxX, out[c] + r);
-            // mirrored down to the water its dust rests on at most (heroFlatD)
+            // mirrored down to the lowest surface its dust rests on (heroFlatD)
             minY = Math.min(minY, Math.max(out[c + 1] - h, Math.min(out[c + 1], out[o + 50 + k])));
             maxY = Math.max(maxY, out[c + 1] + h);
             lowTop = Math.max(lowTop, out[c + 1] + h);
@@ -304,10 +304,6 @@ public final class HeroShape {
                 column ? 0.5 * Math.max(colX1 - colX0, colZ1 - colZ0) : 0);
     }
 
-    /** Texel 12.z or 12.w with no water under the part: far below any low part. */
-    static final double NO_WATER = -1e4;
-    /** A clump's surface this close above the base counts as at it, m (the base is its tenth's surface, others round to it). */
-    static final double WATER_TOL = 0.25;
 
     /** Share of a low part's dust whose surface sets the part's base ({@link Low#base}): a ditch's few percent stay out of it. */
     static final double LOW_SHARE = 0.1;
@@ -323,8 +319,7 @@ public final class HeroShape {
      * of the burst's own ground.
      */
     static final class Low {
-        private double[] x = new double[64], z = new double[64], y = new double[64], sv = new double[64], e = new double[64],
-                surface = new double[64];
+        private double[] y = new double[64], sv = new double[64], e = new double[64], surface = new double[64];
         private int[] order = new int[64];
         private int n;
         private double w;
@@ -334,18 +329,14 @@ public final class HeroShape {
             w = 0;
         }
 
-        void add(double e, double x, double y, double z, double sv) {
+        void add(double e, double y, double sv) {
             if (n == this.y.length) {
-                this.x = java.util.Arrays.copyOf(this.x, 2 * n);
-                this.z = java.util.Arrays.copyOf(this.z, 2 * n);
                 this.y = java.util.Arrays.copyOf(this.y, 2 * n);
                 this.sv = java.util.Arrays.copyOf(this.sv, 2 * n);
                 this.e = java.util.Arrays.copyOf(this.e, 2 * n);
                 surface = new double[2 * n];
                 order = new int[2 * n];
             }
-            this.x[n] = x;
-            this.z[n] = z;
             this.y[n] = y;
             this.sv[n] = sv;
             this.e[n++] = e;
@@ -371,20 +362,16 @@ public final class HeroShape {
         }
 
         /**
-         * The water surface the part ends at ({@link #base} first, its clumps sorted): the highest surface at or below
-         * {@code base} that one of its clumps rests on with water on top ({@code water} at the clump's centre), the base at
-         * most; {@link #NO_WATER} with none. The part is mirrored below its base (hero.glsl heroFlatD), and the composite lays
-         * matter behind a water surface as seen through it: a bank strike's mirror drew a brown mass in the river. Water no clump
-         * rests on, or above the base (a channel on a hill the dust drained below), never cuts: the cut brought back the flat
-         * floor in the air. Water is looked up only for clumps at or below the base, highest first, to the first wet one.
+         * The lowest surface one of the part's clumps rests on, the base at most ({@link #base} first, its clumps sorted): the
+         * part's mirror below its base (hero.glsl heroFlatD) ends there. Dust lies on surfaces and never reaches below the
+         * lowest one it rests on; water stops it as ground does ({@code FarTerrain.dust}), so a river under the part is either
+         * that surface or gets none of the mirror (the composite lays matter behind a water surface as seen through it: a bank
+         * strike's mirror drew a brown mass in the river), and dust drained down a slope or off a roof takes the mirror with it.
+         * Limit: dry ground lower than water under the same part (a river on a terrace, a pond on a hill) lets the mirror under
+         * that water, one flat shape over both.
          */
-        double water(double base, GroundDust.Relief water) {
-            for (int k = n - 1; k >= 0; k--) {
-                int i = order[k];
-                if (surface[i] > base + WATER_TOL) continue;
-                if (water.at(x[i], z[i]) > 0.5) return Math.min(surface[i], base);
-            }
-            return NO_WATER;
+        double floor(double base) {
+            return n > 0 ? Math.min(surface[order[0]], base) : base;
         }
 
         /** E[h² + σv²], h the clump's top over {@code base}, at least its own height over its surface. */
@@ -453,7 +440,7 @@ public final class HeroShape {
             if (!(e > 0)) return;
             groundW += e;
             flat(ground, e, x, z, sh);
-            groundLow.add(e, x, y, z, sv);
+            groundLow.add(e, y, sv);
         }
 
         @Override
@@ -463,7 +450,7 @@ public final class HeroShape {
             skirtDust += e;
             skirtW += e;
             flat(skirt, e, x, z, sh);
-            skirtLow.add(e, x, y, z, sv);
+            skirtLow.add(e, y, sv);
         }
 
         /** A low dust clump's horizontal moments (x, z, their spread; its heights: {@link Low}). */

@@ -203,10 +203,12 @@ paths:
   that base (`HeroShape.Low`): dust that fell off a roof or a tower top takes them down to the street once that share has
   landed, a small low cell stays out of it, and level ground keeps the burst's own base and height (`HeroSkirtTest`; the
   lowest clump as base made a 2 % ditch a 14 m dome). Below the base they are mirrored (`heroFlatD`): over ground lower than
-  the base (a street under a roof, a slope) the dust reaches down instead of ending on a flat floor in the air, never under
-  water: it ends at the highest water around at or below the burst's ground (`CloudModel.waterTop` from GroundDust's surface
-  cells, texel 12.z; the composite lays matter behind a water surface as seen through it, so a bank strike's mirror drew a
-  brown mass in the river). Limit: one flat shape cannot follow a slope; on a 17° slope the
+  the base (a street under a roof, a slope) the dust reaches down instead of ending on a flat floor in the air, down to the lowest surface
+  one of its clumps rests on (`HeroShape.Low.floor`, texel 12.z skirt, 12.w ground dust, moved with the base by `ShapeTrack`):
+  dust never lies below that, and water stops it as ground does, so a river under the part is that surface or gets none of
+  the mirror (the composite lays matter behind a water surface as seen through it: a mirror past it drew a brown mass in a
+  river; water looked up at the burst's cells or at clump centres missed rivers between them, 6-49 m of dust under a river
+  in review probes). Limit: dry ground lower than water under the same part (a river on a terrace, a pond on a hill). Limit: one flat shape cannot follow a slope; on a 17° slope the
   dust draining downhill spans its levels at 0.4-0.6 of the density on level ground.
   The composite lays the rays' matter in front of a see-through surface (pane, water) when the frame has heroes
   (`PallHeroes` in `fx_pall_composite` `mediumTo`): heroes are marched from the eye, not from the near volume's end, so

@@ -69,15 +69,9 @@ public final class GroundDust {
      * Surroundings by sectors and radii ({@code [sector][BANDS radius]}; direction k is angle
      * 2π(k + ½)/{@link #SECTORS} from x toward z): shares of bare loose soil, soil under turf or leaves, and hard surface;
      * rest is water (no dust). {@code height} is surface height above explosion point, m ({@link Double#NaN}
-     * means unknown: flat surface one burst height below); {@code relief} gives terrain anywhere (where layer drains);
-     * {@code water} whether water tops the column there (1 water, 0 land, NaN unknown: land), as {@code relief} at relative (x, z).
+     * means unknown: flat surface one burst height below); {@code relief} gives terrain anywhere (where layer drains).
      */
-    public record Ground(double[][] loose, double[][] covered, double[][] hard, double[][] height, Relief relief, Relief water) {
-        /** Without water knowledge beyond the cells (tests, the nuke). */
-        public Ground(double[][] loose, double[][] covered, double[][] hard, double[][] height, Relief relief) {
-            this(loose, covered, hard, height, relief, Relief.UNKNOWN);
-        }
-
+    public record Ground(double[][] loose, double[][] covered, double[][] hard, double[][] height, Relief relief) {
         /** Bare soil everywhere, as in nuke ({@code Surface.REFERENCE}); also where client knows nothing. */
         public static final Ground BARE = uniform(1, 0);
 
@@ -89,11 +83,6 @@ public final class GroundDust {
          * roof's height.
          */
         public static Ground read(short[] cells, double[] tiles, double y, Relief terrain, short[] measured) {
-            return read(cells, tiles, y, terrain, measured, Relief.UNKNOWN);
-        }
-
-        /** As {@link #read(short[], double[], double, Relief, short[])}, with {@code water} at relative (x, z) ({@link #water}). */
-        public static Ground read(short[] cells, double[] tiles, double y, Relief terrain, short[] measured, Relief water) {
             int bands = BANDS.length;
             double[][] loose = new double[SECTORS][bands], covered = new double[SECTORS][bands], hard = new double[SECTORS][bands],
                     height = new double[SECTORS][bands];
@@ -117,7 +106,7 @@ public final class GroundDust {
                 double h = terrain.at(dx, dz);
                 if (Double.isNaN(h) && measured != null) h = ua.zentix.incoming.util.DustGround.nearest(measured, dx, dz);
                 return h - y;
-            }, water);
+            });
         }
 
         /** Loose soil and turf by sectors, flat surface one burst height below, no relief. */

@@ -233,13 +233,13 @@ float heroStemPeak(float h) {
 // a low part's distance in its shape (skirt, ground dust: base centre c, radius c.w, height h): a flat superellipsoid drawn from
 // its base up and mirrored below it. Over the ground it stands on the lower half lies underground and the world hides it; where
 // the ground falls away (a street under a roof, a slope, the 600 m a two-minute-old layer spans) the dust reaches down toward
-// it, as its clumps' vertical spread does, instead of ending on a flat floor in the air. Not under water: it ends at the water
-// surface its dust rests on, w (texel 12.z skirt, 12.w ground dust, HeroShape.Low.water; the composite lays matter behind a
-// water surface as seen through it, a brown mass in a river beside a bank strike); there the distance is the floor's, in heights
-// (heroGap steps by it)
+// it, as its clumps' vertical spread does, instead of ending on a flat floor in the air. It ends at the lowest surface its dust
+// rests on, w (texel 12.z skirt, 12.w ground dust, HeroShape.Low.floor; water stops the dust as ground does, and the composite
+// lays matter behind a water surface as seen through it: a mirror past it drew a brown mass in a river beside a bank strike);
+// below it the distance is the floor's, in heights (heroGap steps by it)
 float heroFlatD(vec3 p, vec4 c, float h, float w) {
     vec3 q = p - c.xyz;
-    // below its base and the water both (min(water, base) in one test took the volumes' ray from 168 to 229 AMD VGPRs)
+    // below its base and its floor both (min(floor, base) in one test took the volumes' ray from 168 to 229 AMD VGPRs)
     if (q.y < 0.0 && p.y < w) return 1.0 + (w - p.y) / max(h, 1e-3);
     vec2 r = vec2(length(q.xz) / max(c.w, 1e-3), q.y / max(h, 1e-3));
     r *= r;
@@ -530,8 +530,8 @@ vec3 heroTubeQuadric(vec3 dir, vec3 a, vec3 ab, out vec2 slab, float ext, float 
     return heroQuadric(dir - de * e, a - ae * e);
 }
 
-// the bounds of the skirt or the ground dust (base centre and radius c, height hgt; mirrored below the base down to the water
-// its dust rests on, w, heroFlatD)
+// the bounds of the skirt or the ground dust (base centre and radius c, height hgt; mirrored below the base down to the lowest
+// surface its dust rests on, w, heroFlatD)
 void heroFlatChord(vec3 dir, vec4 c, float hgt, float peak, float kind, float lo, float hi, float w) {
     if (peak <= 0.0) return;
     float floorY = min(w, c.y);

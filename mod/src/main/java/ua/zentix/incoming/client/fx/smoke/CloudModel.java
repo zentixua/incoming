@@ -385,8 +385,6 @@ public final class CloudModel {
     public final BlastTarget target;
     /** Burst height above ground below the explosion point, m (0 is surface impact). */
     public final double hob;
-    /** Whether water tops the column at (x, z) relative to the explosion point ({@link GroundDust.Ground#water}): its low dust ends there. */
-    public final GroundDust.Relief water;
     /** Stem tube segments (bending with wind shear). */
     static final int STEM_PIECES = 6;
     /**
@@ -524,7 +522,6 @@ public final class CloudModel {
         this.air = air;
         this.target = target;
         this.hob = Math.max(0, hobM);
-        this.water = surface.water();
         // the ball burns fuel excluding the crater share; its heat and soot belong to the crater fire plume
         double ballKg = FuelFireball.ballKg(source.fuelKg());
         double fuelHeat = ballKg * source.fuel().heatJPerKg * (1 - RADIANT);

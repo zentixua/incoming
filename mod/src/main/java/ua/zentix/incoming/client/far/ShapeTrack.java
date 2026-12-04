@@ -25,18 +25,20 @@ final class ShapeTrack {
     static final int[] EXTINCTIONS = {1 * 4 + 2, 4 * 4 + 3, 6 * 4 + 1, 14 * 4 + 1};
     /**
      * Each part's shape floats, in {@link #EXTINCTIONS}' order ({@link HeroShape} layout): cap centre, radii, torus, soot share,
-     * shear, roll, erosion; stem ends, radii, soot share; skirt and ground dust base centre, radius, height. A part one end lacks
+     * shear, roll, erosion; stem ends, radii, soot share; skirt and ground dust base centre, radius, height, floor. A part one end lacks
      * (no extinction, its floats the empty part's) keeps the other end's shape while its extinction fades: moved toward the
      * empty floats, a stem ending slid down to the blast point and shrank.
      */
-    static final int[][] SHAPES = {{0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11}, {12, 13, 14, 15, 16, 17, 18, 48, 49}, {20, 21, 22, 23, 24},
-            {52, 53, 54, 55, 56}};
+    static final int[][] SHAPES = {{0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11}, {12, 13, 14, 15, 16, 17, 18, 48, 49}, {20, 21, 22, 23, 24, 50},
+            {52, 53, 54, 55, 56, 51}};
     /** Signed floats (positions relative to the blast base, the cap's shear): the non-negative hold never applies to them. */
     private static final boolean[] SIGNED = new boolean[HeroShape.TEXELS * 4];
 
     static {
         for (int texel : new int[]{0, 3, 4, 5, 10, 11, 13, 15}) for (int i = 0; i < 3; i++) SIGNED[texel * 4 + i] = true;
         SIGNED[8] = SIGNED[9] = true;
+        // the low parts' floors (HeroShape texel 12.z, 12.w), moving with their bases
+        SIGNED[50] = SIGNED[51] = true;
     }
     /** Age step between rebuilds, s: the cloud's own times grow with its age (a 1 s cloud doubles in a second, a 60 s one barely moves). */
     static double interval(double t) {
