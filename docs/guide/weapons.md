@@ -482,8 +482,8 @@ downwind and thins out: half of it settles in about 5 seconds for Grad and 10 fo
 speed that depends on water depth. Clumps of water fly as drops of water, never as mud or stones from the bottom. Fuel that lands on water spreads too
 thin to keep burning, so no fire is left after the ball. The explosive's smoke raises no cloud from water: the spray takes
 the heat of its fireball, and the smoke goes up and falls with the spray, then stays in the low mist ring, greys it and
-settles to the water with it. The fuel of a Shahed or a cruise missile burns in a fireball above the spray, and its smoke
-rises in a cloud as over land.
+settles to the water with it. A Shahed or a cruise missile burns its fuel in a fireball above the spray: the fireball
+takes the explosive's smoke in and rises with it in a cloud, as over land.
 
 The fireball lights the ground and walls around it, like the fireball of a nuclear strike: at night an orange glow
 spreads over the blocks around the crater and fades as the ball cools. The fuel burning in the crater lights its

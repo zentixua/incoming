@@ -111,8 +111,8 @@ public final class CloudModel {
      * Suggs, "Emission factors for the disposal of energetic materials by open burning and open detonation", EPA/600/R-98/103,
      * 1998, table 5.3), and TNT's free carbon is half its carbon (Kistiakowsky–Wilson; 52 % recovered as soot detonated in
      * vacuum, same report, table 1-1): 1.45/50 of the free carbon survives at the median, the rest of the carbon not turned into
-     * CO and CO₂ counted as soot (the field shots' 96 ± 2 % allow up to 0.08). A Grad or Lancet cap is then a fifth soot by
-     * extinction, a grey-brown dust cloud as in footage.
+     * CO and CO₂ counted as soot (an upper bound there; the 900 kg field shots' 96 ± 2 % give 0.04–0.12). A Grad or Lancet cap
+     * is then a fifth soot by extinction, a grey-brown dust cloud as in footage.
      */
     public static final double SOOT_SURVIVES = 0.03;
     /** Soil density, kg/m³ (crater: {@link CraterModel#chargeVolume}). */
@@ -427,14 +427,14 @@ public final class CloudModel {
     public final double buoyancy;
     /** Soot and crater dust (in cloud), kg. */
     public final double soot, dust;
-    /**
-     * A charge's burst on water: the spray column takes the detonation products ({@link #waterSoot}) into its water
-     * ({@link WaterBlast}); a fuel ball's soot still rises in the cap. {@link #capless}: nothing else is in the cap.
-     */
+    /** A charge's burst on water (spray column, {@link WaterBlast}). */
     public final boolean quenched;
-    /** A quenched burst without a fuel ball's soot: no cap rises ({@link #capLife} ends with the ball's glow). */
+    /**
+     * A quenched burst without a fuel ball: the column takes the detonation products ({@link #waterSoot}), no cap rises
+     * ({@link #capLife} ends with the ball's glow). A fuel ball takes them in and rises as over land.
+     */
     public final boolean capless;
-    /** The detonation products' soot the column's water takes, kg (0 unless {@link #quenched}). */
+    /** The detonation products' soot the column's water takes, kg (0 unless {@link #capless}). */
     public final double heldSoot;
     /** Crater dust in the stem ({@link #STEM_SHARE}), kg. */
     final double stemDust;
@@ -551,8 +551,8 @@ public final class CloudModel {
         dust = contact ? dustKg * CAP_SHARE : dustKg;
         stemDust = contact ? dustKg * STEM_SHARE : 0;
         soot = source.chargeKg() * source.explosive().freeCarbon() * SOOT_SURVIVES + ballKg * source.fuel().sootYield;
-        heldSoot = quenched ? source.chargeKg() * source.explosive().freeCarbon() * SOOT_SURVIVES : 0;
-        capless = quenched && ballKg * source.fuel().sootYield <= 0;
+        capless = quenched && ballKg <= 0;
+        heldSoot = capless ? source.chargeKg() * source.explosive().freeCarbon() * SOOT_SURVIVES : 0;
         fuelBall = FuelFireball.diameter(ballKg);
         fuelBallSeconds = FuelFireball.seconds(ballKg);
         heBall = 1.7 * Math.cbrt(source.chargeKg());
@@ -1224,16 +1224,18 @@ public final class CloudModel {
     }
 
     /**
-     * Soot the column's water carries at age t, kg ({@link WaterBlast#blobs}): a quenched burst's detonation products, handed
-     * over from the cooling ball as the land cloud's thermal takes it ({@link #handoff}); 0 on land. The afterburning that
-     * sets their soot ends in the ball's glow ({@link #heBallSeconds}: 0.38 s for a Grad), so the soot is the open-air amount
-     * ({@link #SOOT_SURVIVES}). The water bags of suppressed detonations, in contact with the charge from the start, leave far
-     * more (Mitchell, Suggs 1998, EPA/600/R-98/103, table 6.1); here the column's water reaches the products after it.
-     * The column then holds them: its mm drops take the ball's heat many times over (a Grad's 12.7 t of water warm 0.16 K by
-     * its 8.3 MJ, {@code WaterSmudgeTest}), so no buoyant cap of the products rises, and they ride its jets and settle with
-     * its surge (⚠ est.: no measurement follows a contact burst's products on water). A fuel ball burning above the column
-     * keeps its heat and soot in a rising cap as on land. A pure soot cap over each Grad drew a salvo into a bay as one flat
-     * dark band (optical depth 40–200 through it at 950 m).
+     * Soot the column's water carries at age t, kg ({@link WaterBlast#blobs}): a capless burst's detonation products, handed
+     * over from the cooling ball as the land cloud's thermal takes it ({@link #handoff}); 0 on land and under a fuel ball. The
+     * soot is the open-air amount ({@link #SOOT_SURVIVES}): ⚠ est. that the afterburning which sets it ends in the ball's glow
+     * ({@link #heBallSeconds}: 0.38 s for a Grad) before the column's water mixes into the products; the water bags of
+     * suppressed detonations, in contact with the charge from the start, leave far more (Mitchell, Suggs 1998,
+     * EPA/600/R-98/103, table 6.1), and part of a contact burst's products expands into the water at once (no measurement
+     * splits the two). The column then holds them: its mm drops hold the ball's heat many times over (a Grad's 12.7 t of water
+     * warm 0.16 K by its 8.3 MJ, {@code WaterSmudgeTest}; ⚠ est.: the heat's passage into the drops within the glow is not
+     * measured), so no buoyant cap of the products rises, and they ride its jets and settle with its surge (⚠ est.: no
+     * measurement follows a contact burst's products on water). A fuel ball takes the products in and rises with its heat as
+     * over land. A pure soot cap over each Grad drew a salvo into a bay as one flat dark band (optical depth 40–200 through it
+     * at 950 m).
      */
     public double waterSoot(double t) {
         if (heldSoot <= 0 || t <= 0) return 0;
