@@ -1,0 +1,80 @@
+package ua.zentix.incoming.client.far;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * A trail's ribbon where it ends, from the Grad-and-SAM film's fixed camera 8 s after the SAM's launch (eye-relative ends as the
+ * game laid them): the launcher's broad first puff (σ 7 m) runs into the trail (σ 3.4 m) 25 m on, seen 31° off its axis. As a
+ * strip the piece is a trapezoid 35 m wide at the puff and 14 m long on screen; the tube's end beyond the puff is cut along the
+ * trapezoid's wide side, a straight edge across the smoke.
+ */
+class TubeEndTest {
+    private static final double FAR = 745;
+
+    private static FarSprites.End end(double x, double y, double z, double sigma, double tau) {
+        FarSprites.End e = new FarSprites.End();
+        e.x = x;
+        e.y = y;
+        e.z = z;
+        e.sigma = sigma;
+        e.tau = tau;
+        e.share = 0.98f;
+        return e;
+    }
+
+    @Test
+    void aConeAtATubesEndSeenNearlyAlongIsItsDisc() {
+        FarSprites.End puff = end(87, 21, -46, 7.0, 2.94), next = end(110, 10, -58, 3.4, 2.58);
+        double run = FarSprites.RibbonShape.stripShare(FAR, puff, next);
+        puff.tip = true;
+        double tip = FarSprites.RibbonShape.stripShare(FAR, puff, next);
+        System.out.printf(java.util.Locale.ROOT, "launch puff into its trail, 31° off its axis: strip share %.2f in a run, %.2f at the tube's end%n", run,
+                tip);
+        // inside a run the neighbour's strip covers the wide disc's rim; at the end nothing does
+        assertEquals(1, run, 1e-9, "a piece between pieces stays a strip");
+        assertEquals(0, tip, 1e-9, "the cone at the tube's end is its end-on disc");
+        // seen from the side (the eye moved 90° around the piece's middle) a tube widening as a trail does along a piece is a strip
+        double mx = 98.5, my = 15.5, mz = -52;
+        FarSprites.End a = end(puff.x - mx, puff.y - my, puff.z - mz, 7.0, 2.94), b = end(next.x - mx, next.y - my, next.z - mz, 6.0, 2.58);
+        // the eye 110 m off the middle across the piece: rotate the offsets so the piece runs across the view
+        double tx = b.x - a.x, tz = b.z - a.z, l = Math.hypot(tx, tz), ox = -tz / l * 110, oz = tx / l * 110;
+        for (FarSprites.End e : new FarSprites.End[]{a, b}) {
+            e.x += ox;
+            e.z += oz;
+        }
+        a.tip = true;
+        assertEquals(1, FarSprites.RibbonShape.stripShare(FAR, a, b), 1e-9, "a trail's end seen from the side is a strip");
+    }
+
+    @Test
+    void aTubesEndTakesThePieceItClosesShareAndNoDiscOfItsOwn() {
+        FarSprites.End a = end(84, 34, -45, 7.0, 0.57), b = end(86, 28, -45, 7.0, 1.95);
+        a.strip = b.strip = 0.4f;
+        FarSprites.RibbonShape q = new FarSprites.RibbonShape();
+        float[] joint = {Float.NaN, 0, 0};
+        assertTrue(q.set(FAR, 1, 0, 0, a, b, joint), "the end's piece lies as a strip");
+        assertEquals(0.4 * 0.98, q.keepA, 1e-6);
+        assertEquals(0.4 * 0.98, q.keepB, 1e-6);
+        assertEquals(0, q.capAlpha, 1e-9, "the closing piece's disc stands for the end");
+        a.strip = b.strip = 0;
+        assertTrue(!q.set(FAR, 1, 0, 0, a, b, joint) && !q.cap, "an end at share 0 draws nothing");
+    }
+
+    @Test
+    void aConcaveQuadIsSplitAtItsReflexCorner() {
+        // a strip 20 m wide 100 m ahead, its corner b+ pulled in past the diagonal a−…b+ (a mitre's shortened inner side)
+        float[] convex = {-10, -10, 100, -10, 10, 100, 10, 10, 100, 10, -10, 100};
+        assertEquals(0, FarSprites.reflex(convex));
+        float[] concave = convex.clone();
+        concave[6] = -6;
+        concave[7] = -6;
+        assertEquals(2, FarSprites.reflex(concave));
+        concave = convex.clone();
+        concave[3] = 6;
+        concave[4] = -6;
+        assertEquals(1, FarSprites.reflex(concave));
+    }
+}

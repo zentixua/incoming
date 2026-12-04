@@ -744,8 +744,9 @@ public final class SmokeRibbons {
     }
 
     /** A tube's drawn end at s ({@link Draw#taper}) into the frame's plan, as {@link #ribbon}. */
-    static void taper(FarView view, Out out, FarSprites.End s, double ux, double uy, double uz, boolean leading, int seed, float[] joint) {
-        fill.taper(view, out, s, ux, uy, uz, leading, seed, joint);
+    static void taper(FarView view, Out out, FarSprites.End s, double ux, double uy, double uz, boolean leading, double share, int seed,
+                      float[] joint) {
+        fill.taper(view, out, s, ux, uy, uz, leading, share, seed, joint);
     }
 
     /**
@@ -1007,8 +1008,9 @@ public final class SmokeRibbons {
         boolean holdRibbon(FarView view, Out out, FarSprites.End a, FarSprites.End b, int seed, float[] joint) {
             FarSprites.RibbonShape q = shape;
             org.joml.Vector3f f = view.forward();
-            float jx = joint[0], jy = joint[1], jz = joint[2];
+            float jx = joint[0], jy = joint[1], jz = joint[2], before = q.shareB;
             boolean strip = q.set(view.far(), f.x, f.y, f.z, a, b, joint), broke = q.broke;
+            float shareA = q.shareA;
             if (q.inside > 0) veilPiece(out, view, a, b, q.inside, AROUND_EYE);
             double fill = q.fill(view, strip);
             if (fill > 0) {
@@ -1029,7 +1031,7 @@ public final class SmokeRibbons {
                 joint[1] = q.ny;
                 joint[2] = q.nz;
             } else if (q.cap) joint[0] = Float.NaN;
-            if (broke && !tapering) elbow(view, out, a, b, seed, jx, jy, jz);
+            if (broke && !tapering) elbow(view, out, a, b, seed, jx, jy, jz, before, shareA);
             return strip;
         }
 
@@ -1037,49 +1039,80 @@ public final class SmokeRibbons {
          * A bend too sharp for the pieces to share their across vector at end a ({@code RibbonShape.broke}): each piece ends there
          * as a trail's end does ({@link #taper}), the previous one on along its own direction (across the ray: the node × its
          * across vector (px, py, pz), which is the previous piece's direction × the ray, normalised), this one back from b (cut
-         * straight across their full widths, the two pieces meet at the turn of a booster's climb as a hard-edged wedge).
+         * straight across their full widths, the two pieces meet at the turn of a booster's climb as a hard-edged wedge); each end
+         * keeps its piece's strip share at a: the previous one's {@code before} (the joint came in from the piece the layer held
+         * last), this one's {@code share}.
          */
-        private void elbow(FarView view, Out out, FarSprites.End a, FarSprites.End b, int seed, float px, float py, float pz) {
+        private void elbow(FarView view, Out out, FarSprites.End a, FarSprites.End b, int seed, float px, float py, float pz, float before,
+                           float share) {
             double ex = a.y * pz - a.z * py, ey = a.z * px - a.x * pz, ez = a.x * py - a.y * px, el = Math.sqrt(ex * ex + ey * ey + ez * ez);
             if (el > 1e-9) {
                 elbowJoint[0] = px;
                 elbowJoint[1] = py;
                 elbowJoint[2] = pz;
-                taper(view, out, a, ex / el, ey / el, ez / el, false, seed, elbowJoint);
+                taper(view, out, a, ex / el, ey / el, ez / el, false, before, seed, elbowJoint);
             }
             double dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            if (d > 1e-9) taper(view, out, a, dx / d, dy / d, dz / d, true, seed, elbowJoint);
+            if (d > 1e-9) taper(view, out, a, dx / d, dy / d, dz / d, true, share, seed, elbowJoint);
         }
 
         /**
          * A tube's drawn end at end s, outward along the unit (ux, uy, uz) ({@link RibbonNoise#END_PIECES}): {@code leading} — the
          * trail runs on from s and its end lies before it (laid outer node first; joint out — the across vector at s for the piece
-         * after it), else the trail ran into s (joint in — the across vector at s).
+         * after it), else the trail ran into s (joint in — the across vector at s). The end is the tube's rounded end, whose outline
+         * from any side is a half disc across the view ray: its nodes lie across the ray through s, along the tube's direction on
+         * screen (laid along the tube itself, a piece seen nearly end-on squeezes its end into a band as wide as the tube and a few
+         * pixels long, a flat sheet cut straight across). Every node takes {@code share}, the strip share of the piece the end closes
+         * at s ({@code NaN} — each piece its own; {@link FarSprites.End#strip}): with the end's own, its strip meets the piece at a
+         * different depth along a straight line across the full width.
          */
-        void taper(FarView view, Out out, FarSprites.End s, double ux, double uy, double uz, boolean leading, int seed, float[] joint) {
+        void taper(FarView view, Out out, FarSprites.End s, double ux, double uy, double uz, boolean leading, double share, int seed,
+                   float[] joint) {
+            // the tube's own direction, as its pieces run (from the outer node in when leading): the end is lit as the tube
+            float tx = (float) (leading ? -ux : ux), ty = (float) (leading ? -uy : uy), tz = (float) (leading ? -uz : uz);
+            double rl = Math.sqrt(s.x * s.x + s.y * s.y + s.z * s.z);
+            if (rl > 1e-9) {
+                double rx = s.x / rl, ry = s.y / rl, rz = s.z / rl, along = ux * rx + uy * ry + uz * rz;
+                double qx = ux - along * rx, qy = uy - along * ry, qz = uz - along * rz, ql = Math.sqrt(qx * qx + qy * qy + qz * qz);
+                // exactly end-on the direction across the ray is undefined; the end is then the piece's disc
+                if (ql > 1e-3) {
+                    ux = qx / ql;
+                    uy = qy / ql;
+                    uz = qz / ql;
+                }
+            }
             boolean outer = tapering;
             tapering = true;
             try {
-                taperNodes(view, out, s, ux, uy, uz, leading, seed, joint);
+                taperNodes(view, out, s, ux, uy, uz, leading, (float) share, tx, ty, tz, seed, joint);
             } finally {
                 tapering = outer;
             }
         }
 
-        private void taperNodes(FarView view, Out out, FarSprites.End s, double ux, double uy, double uz, boolean leading, int seed,
-                                float[] joint) {
+        private void taperNodes(FarView view, Out out, FarSprites.End s, double ux, double uy, double uz, boolean leading, float share,
+                                float tx, float ty, float tz, int seed, float[] joint) {
             double tau = s.tau, sigma = s.sigma;
             if (leading) joint[0] = Float.NaN;
-            FarSprites.End prev = leading ? endNode(taperA, s, RibbonNoise.END_PIECES, tau, sigma, ux, uy, uz, -1) : s;
+            FarSprites.End at = taperS;
+            at.copy(s);
+            at.strip = share;
+            at.tanX = tx;
+            at.tanY = ty;
+            at.tanZ = tz;
+            FarSprites.End prev = leading ? endNode(taperA, at, RibbonNoise.END_PIECES, tau, sigma, ux, uy, uz, -1) : at;
             for (int i = 1; i <= RibbonNoise.END_PIECES; i++) {
                 int k = leading ? RibbonNoise.END_PIECES - i : i;
-                FarSprites.End next = k == 0 ? s : endNode(prev == taperA ? taperB : taperA, s, k, tau, sigma, ux, uy, uz, leading ? -1 : 1);
+                FarSprites.End next = k == 0 ? at : endNode(prev == taperA ? taperB : taperA, at, k, tau, sigma, ux, uy, uz, leading ? -1 : 1);
                 holdRibbon(view, out, prev, next, seed, joint);
                 prev = next;
             }
         }
 
-        /** Node k of {@link #taper}'s end from s: moved k·step along u, its depth the end's share, its place along moved ({@code sign}). */
+        /**
+         * Node k of {@link #taper}'s end from s (its strip share and tube direction the end's): moved k·step along u, its depth the
+         * end's share, its place along moved ({@code sign}).
+         */
         private static FarSprites.End endNode(FarSprites.End into, FarSprites.End s, int k, double tau, double sigma, double ux, double uy, double uz,
                                               int sign) {
             double x = RibbonNoise.endAt(k, tau) * sigma;
@@ -1091,12 +1124,11 @@ public final class SmokeRibbons {
             into.along += sign * x;
             into.miterX = Float.NaN;
             into.miterIn = 0;
-            into.tanX = Float.NaN;
             return into;
         }
 
         /** {@link #taper}'s nodes and {@link #elbow}'s joint (client thread, the filling Draw). */
-        private final FarSprites.End taperA = new FarSprites.End(), taperB = new FarSprites.End();
+        private final FarSprites.End taperA = new FarSprites.End(), taperB = new FarSprites.End(), taperS = new FarSprites.End();
         private final float[] elbowJoint = new float[3];
         /**
          * Inside {@link #taper}: an end's pieces never elbow (they share its scratch nodes, and a cap shares its piece's across

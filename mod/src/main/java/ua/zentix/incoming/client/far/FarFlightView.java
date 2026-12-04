@@ -762,10 +762,10 @@ public final class FarFlightView {
             TrailModel.look(style, age / 20, trail.inverse[i], trail.ice[i] / 20, trail.wind[i], trail.excess[i], trail.rise[i],
                     trail.brunt[i], trail.stability[i], mass * smoke, LOOK);
             double drift = trail.wind[i] * Math.max(0, age - LAG) / 20;
-            // vortices larger than trail bend its axis: averaged Briggs plume is trail spreading plus axis wandering;
-            // launch-cloud point stays in its cloud (wind drifts it, trail vortices do not bend it)
-            if (cloud != null) BEND[0] = BEND[1] = BEND[2] = 0;
-            else bend(trail, i, style, age);
+            // vortices larger than trail bend its axis: averaged Briggs plume is trail spreading plus axis wandering; one axis
+            // for every point, a launch cloud's too (its ribbon is the trail's matter and the jet column; the cloud's own matter
+            // is the cloud's): an unbent point among bent ones would step the axis by a whole bend, as wide as the tube there
+            bend(trail, i, style, age);
             end(LOOK, trail.x[i] + air.wind().x() * drift + BEND[0] - cam.x, trail.y[i] + LOOK[2] + BEND[1] - cam.y,
                     trail.z[i] + air.wind().z() * drift + BEND[2] - cam.z, trail.light[i], view, i, trail.path[i], age);
             EOWNER[i] = trail.owner[i];
@@ -773,10 +773,14 @@ public final class FarFlightView {
             long p = trail.prev[i];
             int pi = trail.holds(p) ? TrailPoints.index(p) : -1;
             if (pi >= 0 && DRAWN[pi] == frame && DRAWN[ANCHOR[pi]] == frame) {
-                if (anchor(trail, pi, i, LOOK[4])) {
-                    if (START[ANCHOR[pi]] == frame) cap(out, ANCHOR[pi], i, true);
-                    segment(out, ANCHOR[pi], i);
+                if (anchor(trail, pi, i, LOOK[4]) && (trail.last[i] || wide(END[ANCHOR[pi]], END[i]))) {
+                    if (START[ANCHOR[pi]] == frame) {
+                        END[ANCHOR[pi]].tip = true;
+                        cap(out, ANCHOR[pi], i, true);
+                    }
                     // the last point of a trail: its piece drawn now, a tube's end beyond it
+                    if (trail.last[i]) END[i].tip = true;
+                    segment(out, ANCHOR[pi], i);
                     if (trail.last[i]) {
                         settle(out, i);
                         cap(out, i, ANCHOR[pi], false);
@@ -1039,6 +1043,17 @@ public final class FarFlightView {
     }
 
     /**
+     * Whether the drawn piece from end a to end b is at least half as long as its strip is wide ({@link FarSprites.End#half}, the
+     * larger end): the path grid ({@link #anchor}) measures the flight's path, while the drawn ends lie where rise, drift and bends
+     * carry them, and a trail's first piece runs only to the next grid line; near the eye a thick young trail would otherwise lay
+     * pieces of a few metres under strips 30–70 m wide, slivers whose ends' across lines cross into folds and straight cuts.
+     */
+    static boolean wide(FarSprites.End a, FarSprites.End b) {
+        double dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+        return Math.sqrt(dx * dx + dy * dy + dz * dz) >= Math.max(a.half(), b.half());
+    }
+
+    /**
      * A ribbon piece is at least about this many σ of its tube long ({@link #anchor}: the grid step is the power of two at or below
      * it): the tube's visible width, ±2σ. A longer piece draws a booster's curving climb as a straight wedge.
      */
@@ -1064,7 +1079,8 @@ public final class FarFlightView {
             JOINT[1] = NY[s];
             JOINT[2] = NZ[s];
         }
-        SmokeRibbons.taper(view, out, a, dx / d, dy / d, dz / d, start, SmokeRibbons.noiseSeed(EOWNER[s]), JOINT);
+        SmokeRibbons.taper(view, out, a, dx / d, dy / d, dz / d, start, FarSprites.RibbonShape.shareAt(view.far(), a, to),
+                SmokeRibbons.noiseSeed(EOWNER[s]), JOINT);
         if (start && !Float.isNaN(JOINT[0])) {
             NX[s] = JOINT[0];
             NY[s] = JOINT[1];
@@ -1097,20 +1113,25 @@ public final class FarFlightView {
         FarSprites.End e0 = END[p], e1 = END[a], e2 = END[b];
         PEND[a] = -1;
         if (mitre(e0, e1, e2)) {
+            e1.strip = (float) Math.min(FarSprites.RibbonShape.stripShare(seen.far(), e0, e1),
+                    FarSprites.RibbonShape.stripShare(seen.far(), e1, e2));
             draw(out, p, a);
             return;
         }
         double l1 = Math.sqrt(sq(e1.x - e0.x) + sq(e1.y - e0.y) + sq(e1.z - e0.z)), l2 = Math.sqrt(sq(e2.x - e1.x) + sq(e2.y - e1.y) + sq(e2.z - e1.z));
+        e1.tip = true;
         draw(out, p, a);
         if (l1 > 1e-6 && ACROSS[a] == frame) {
             JOINT[0] = NX[a];
             JOINT[1] = NY[a];
             JOINT[2] = NZ[a];
-            SmokeRibbons.taper(seen, out, e1, (e1.x - e0.x) / l1, (e1.y - e0.y) / l1, (e1.z - e0.z) / l1, false, SmokeRibbons.noiseSeed(EOWNER[a]), JOINT);
+            SmokeRibbons.taper(seen, out, e1, (e1.x - e0.x) / l1, (e1.y - e0.y) / l1, (e1.z - e0.z) / l1, false,
+                    FarSprites.RibbonShape.shareAt(seen.far(), e1, e0), SmokeRibbons.noiseSeed(EOWNER[a]), JOINT);
         }
         ACROSS[a] = 0;
         if (l2 > 1e-6) {
-            SmokeRibbons.taper(seen, out, e1, (e1.x - e2.x) / l2, (e1.y - e2.y) / l2, (e1.z - e2.z) / l2, true, SmokeRibbons.noiseSeed(EOWNER[a]), JOINT);
+            SmokeRibbons.taper(seen, out, e1, (e1.x - e2.x) / l2, (e1.y - e2.y) / l2, (e1.z - e2.z) / l2, true,
+                    FarSprites.RibbonShape.shareAt(seen.far(), e1, e2), SmokeRibbons.noiseSeed(EOWNER[a]), JOINT);
             if (!Float.isNaN(JOINT[0])) {
                 NX[a] = JOINT[0];
                 NY[a] = JOINT[1];
