@@ -53,10 +53,10 @@ public class InterceptorEntity extends Entity implements IEntityWithComplexSpawn
         return e;
     }
 
-    /** Server: move to the current flight position, nose along heading. */
+    /** Server: move to the current flight position, model along the nose. */
     public void follow(Interceptor f) {
         Vec3 p = f.position();
-        float[] a = FlightController.anglesTo(Vec3.ZERO, f.direction());
+        float[] a = FlightController.anglesTo(Vec3.ZERO, f.nose());
         setPos(p.x, p.y, p.z);
         setYRot(a[0]);
         setXRot(a[1]);

@@ -27,8 +27,14 @@ import ua.zentix.incoming.util.Air;
  * @param gameBoostTicks acceleration ticks at game speed
  * @param gameBoostAccel speed gain per acceleration tick at game speed, blocks/tick²
  * @param gameMaxSpeed maximum speed, blocks/tick (game value, not physical)
- * @param lateralG maximum lateral acceleration, g: turn limit at any speed ({@link #turnLimit}), so a slow
- * missile turns more sharply
+ * @param lateralG maximum lateral acceleration, g: how fast the flight path follows the nose ({@link
+ * #pathTurnLimit}), and the nose's turn limit at speed ({@link #turnLimit}), so a slow missile turns more sharply
+ * @param bodyRate fastest turn of the body, °/tick: the nose's turn limit while slow ({@link #turnLimit}), where
+ * one lateral acceleration would allow an almost instant swing
+ * @param bodyAccel fastest change of the nose's turn rate under power, °/tick²: the nose eases into a turn and
+ * out of it ({@link Interceptor})
+ * @param coastAccel the same while it coasts up unpowered from a cold ejection, °/tick²: only the gas-dynamic
+ * thrusters turn it, so it tips over slowly
  * @param fuelTicks flight duration in ticks before self-destruct
  * @param fuse proximity fuze radius, blocks (beyond half the target body length)
  * @param noseLength half the body length, blocks (model and nozzle exit: {@code
@@ -36,7 +42,7 @@ import ua.zentix.incoming.util.Air;
  * @param passport real article specifications
  */
 public record InterceptorSpec(double radarRange, double engageRange, int railTicks, double elevation, double launchSpeed, int gameBoostTicks, double gameBoostAccel, double gameMaxSpeed,
-                              double lateralG, int fuelTicks, double fuse, double noseLength, Passport passport) {
+                              double lateralG, double bodyRate, double bodyAccel, double coastAccel, int fuelTicks, double fuse, double noseLength, Passport passport) {
     /** Maximum speed on the world flight scale, blocks/tick ({@link #maxSpeed(double)}). */
     public double maxSpeed() {
         return maxSpeed(FlightScale.x());
@@ -143,15 +149,23 @@ public record InterceptorSpec(double radarRange, double engageRange, int railTic
      * https://nuke.fas.org/guide/russia/airdef/s-400.htm); denser air near the ground allows sharper maneuvers.
      * This number is a game limit: at 30 g the missile cannot catch a Shahed already above the SAM at launch and
      * diving at a target behind it ({@code InterceptorFlightTest.catchesDivingTargetOverhead}). The cold ejection replaces the rail
-     * (rail ticks 0): the missile turns from its ignition at the top of the ejection, as the 9M96 tips over by gas-dynamic control
-     * while slow (0.8 blocks/tick, ~70°/tick), toward a target on the horizon in ~0.1 s;
-     * at full speed, 4°/tick (radius ~200 blocks). Fuze radius is 6 blocks (game value): it passes a Shahed at 2
+     * (rail ticks 0). Launch exit as in cold-launch footage and its description (“while lifting to such a height a missile is
+     * tended toward the target by a gas-dynamic system”, GlobalSecurity, “S-300PMU2 Favorit”,
+     * https://www.globalsecurity.org/military/world/russia/s-300pmu2.htm): the missile rises along the canister axis; clear of the
+     * canister, the gas-dynamic thrusters tip its nose toward the target while it coasts up, the flight path still vertical. The
+     * tip-over eases in and out (coast angular acceleration 0.5°/tick², (est.) so that a 90° tip-over toward a target low on the horizon
+     * spans the coast, ~1.3 s, and ends as the motor lights; peak ~6°/tick). From ignition the path follows the nose under the
+     * lateral acceleration (at 0.8 blocks/tick it swings onto the nose within a tick or two, a block across), so the trail starts on
+     * the course. Under power the nose turns at up to 18°/tick with 4°/tick² (not physical: the real 9M96 builds “about 20 g in
+     * 0.025 s” by gas dynamics, ~700°/s at ignition speed; these are the smoothest numbers that still catch a Shahed passing or diving
+     * overhead, {@code InterceptorFlightTest}, {@code SamPopUpProbeTest}); above 3 blocks/tick the 40 g lateral acceleration is
+     * the tighter limit, at full speed 4°/tick (radius ~200 blocks). Fuze radius is 6 blocks (game value): it passes a Shahed at 2
      * blocks/tick within one tick with margin. Radar range is 3000 blocks, engagement range 1500 (game values,
      * not physical: a real system reaches tens and hundreds of kilometers, beyond game visibility; former world
      * settings {@code radar_range} and {@code engage_range} used these defaults): a Shahed takes over 30 s to
      * reach the SAM from the engagement boundary, an oncoming missile takes 5–6 s.
      */
-    public static final InterceptorSpec SAM = new InterceptorSpec(3000, 1500, 0, 90, 0.8, 30, 0.45, 14, 40, 300, 6, 2.0, M96);
+    public static final InterceptorSpec SAM = new InterceptorSpec(3000, 1500, 0, 90, 0.8, 30, 0.45, 14, 40, 18, 4, 0.5, 300, 6, 2.0, M96);
 
     /**
      * Speed after flight tick {@code age} under the powered-flight law ({@link WeaponSpec.Handling#speed}: engine
@@ -189,11 +203,25 @@ public record InterceptorSpec(double radarRange, double engageRange, int railTic
     }
 
     /**
-     * Turn limit per tick at {@code speed}, °: the missile has one lateral acceleration (a = v·ω, ω = a / v), so
-     * it turns more sharply during boost than at maximum speed. With one angular speed, a missile leaving the
-     * rail toward a target directly overhead would only turn behind it and follow a diving Shahed to the ground.
+     * Nose turn limit per tick at {@code speed}, °: the body's own rate ({@link #bodyRate}) while slow, else one
+     * lateral acceleration ({@link #pathTurnLimit}), so it turns more sharply during boost than at maximum speed.
+     * With one angular speed at every speed, a missile leaving the rail toward a target directly overhead would only
+     * turn behind it and follow a diving Shahed to the ground.
      */
     public double turnLimit(double speed) {
+        return Math.min(bodyRate, pathTurnLimit(speed));
+    }
+
+    /**
+     * Turn limit of the flight path per tick at {@code speed}, °: the missile has one lateral acceleration (a = v·ω,
+     * ω = a / v); under power the path follows the nose within it.
+     */
+    public double pathTurnLimit(double speed) {
         return Math.toDegrees(lateralG * Ballistics.GRAVITY / Math.max(speed, launchSpeed));
+    }
+
+    /** Travel out of the canister or off the rail before the nose may turn, blocks: the missile's own length. */
+    public double clearance() {
+        return 2 * noseLength;
     }
 }

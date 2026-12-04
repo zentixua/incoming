@@ -36,8 +36,10 @@ paths:
     s unseen by the side's radars.
   - `Interceptor` (worldless flight): leaves the rail at the spec angle; speed by the powered-flight law
     (`WeaponSpec.Handling.speed` via `InterceptorSpec.speed`: boost `boostAccel`, cruise lower by thrust ratio,
-    altitude-speed trade); steers to `guidance/Homing.lead` (target straight on at last tick's travel; a missile not yet
-    faster aims at the target) with turn limit `InterceptorSpec.turnLimit`. Fuze at closest approach of both tick
+    altitude-speed trade); the nose (`nose()`, what model, flame and far samples show) steers to `guidance/Homing.lead`
+    (target straight on at last tick's travel; a missile not yet faster aims at the target), easing in and out (slew
+    by `bodyAccel`, `coastAccel` while unpowered) within `InterceptorSpec.turnLimit`; under power the path
+    (`direction()`) follows the nose within `pathTurnLimit`. Fuze at closest approach of both tick
     segments (still closing: wait a tick) within `fuse` + target half-length = target down, no dice roll; a miss turns
     after it while fueled. Target gone/ridden/now friendly (`End.FRIENDLY`) or fuel out → self-destruct; ground →
     detonation. Kill shares: `InterceptShareTest`, `docs/guide/defense.md`.
@@ -68,11 +70,17 @@ paths:
 - A computer shutting down detaches from its own thread mid-alert and throws `NotAttachedException`: catch per computer
   or the SAM tick crashes the server (`SamPeripheralDetachTest`); never hold the peripheral's lock while calling a
   computer (its detach locks itself, then ours).
-- Turn limit is lateral acceleration (ω = a/v), never one angular speed: `lateralG` 40 g (sources: "over 20 g" for the
-  9M96 up to 35 km). At ignition (0.8 blocks/tick) ~70°/tick, vertical to horizontal in ~0.1 s
-  (`InterceptorFlightTest.pitchOverIsAnArc`); 4°/tick at full speed. Lower fails a Shahed passing overhead: the missile
-  turns behind it into the ground (`catchesTargetPassingOverhead`, `catchesDivingTargetOverhead`; 30 g misses 18 blocks
-  short or overhead, the second missile in `shootsDownHostileDrones`).
+- Turn limit is lateral acceleration (ω = a/v), never one angular speed at every speed: `lateralG` 40 g (sources: "over
+  20 g" for the 9M96 up to 35 km), 4°/tick at full speed; below 3 blocks/tick the body rate `bodyRate` 18°/tick caps
+  the nose. Lower fails a Shahed passing overhead: the missile turns behind it into the ground
+  (`catchesTargetPassingOverhead`, `catchesDivingTargetOverhead`; 30 g misses 18 blocks short or overhead, the second
+  missile in `shootsDownHostileDrones`). The nose eases: its turn per tick changes by at most `coastAccel` 0.5°/tick²
+  while coasting up (a 90° tip-over spans the coast and ends as the motor lights), `bodyAccel` 4°/tick² under power;
+  4 and 18 keep the close-in boundaries of a nose that is the path (`SamPopUpProbeTest`: `bodyAccel` 2 or `bodyRate`
+  9 loses a Shahed up to 61–62 blocks out). The path follows the nose only under power, within `pathTurnLimit`
+  (capping it by `bodyRate` loses a diving Shahed at 36–37 blocks), so path and nose part only around ignition, about
+  a block (`InterceptorFlightTest.launchEasesOntoCourse`). With the nose as the path it turns 70° in one tick at
+  ignition: the "straight up, then a sharp turn" look.
 - Cold ejection: gas throws the missile at `ejectSpeed` to coast unpowered to `EJECT_HEIGHT` 30 m (phase READY,
   `ejectTicks` ~27, synced via age). Every motor clock (rail, boost, fuel, arming, plume, sound, flash) counts `litAge`
   from ignition; READY has no flame or motor sound. Presentation: gas pop `InterceptorSound.POP`,

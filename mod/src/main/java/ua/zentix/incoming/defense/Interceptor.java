@@ -21,8 +21,9 @@ import java.util.UUID;
 
 /**
  * Interceptor missile flight: our own game model (not physical). Rail exit is upward at the spec's angle
- * (vertically from a canister for the SAM); acceleration and pursuit aim at the predicted intercept point every
- * tick ({@link Homing#lead}), with a lateral-acceleration turn limit ({@link Homing}, {@link InterceptorSpec#turnLimit}). The proximity
+ * (vertically from a canister for the SAM); acceleration and pursuit aim the nose at the predicted intercept point
+ * every tick ({@link Homing#lead}), the nose easing into and out of each turn within the body's rate and the lateral
+ * acceleration ({@link InterceptorSpec#turnLimit}), the path following the nose under power. The proximity
  * fuze bursts it at closest approach if within fuze radius ({@link #fuze}): a burst shoots the target down. There
  * is no die roll: a miss passes outside that radius; the target keeps flying and the missile turns after it while
  * fuel lasts. If the target disappears, gains a rider, becomes friendly to the SAM's owner, or fuel runs out, the missile
@@ -63,8 +64,13 @@ public final class Interceptor {
     /** SAM block it left; null in flight tests without one. */
     @Nullable
     private final BlockPos site;
-    private Vec3 pos, dir;
+    /** Position; flight path heading and nose (body axis), unit vectors: the nose turns first, the path follows it. */
+    private Vec3 pos, dir, nose;
+    /** Where it left the canister or rail. */
+    private final Vec3 start;
     private double speed;
+    /** Nose turn rate, °/tick: it builds and falls by at most {@link InterceptorSpec#bodyAccel} per tick. */
+    private double rate;
     private int age;
     @Nullable
     private End end;
@@ -87,7 +93,9 @@ public final class Interceptor {
         this.launcher = launcher;
         this.site = site;
         this.pos = rail;
+        this.start = rail;
         this.dir = dir.normalize();
+        this.nose = this.dir;
         this.speed = spec.ejectSpeed();
     }
 
@@ -99,9 +107,14 @@ public final class Interceptor {
         return pos;
     }
 
-    /** Heading, unit vector. */
+    /** Flight path heading, unit vector. */
     public Vec3 direction() {
         return dir;
+    }
+
+    /** Nose (body axis), unit vector: what the model and its flame point along; ahead of the path only while it pitches over. */
+    public Vec3 nose() {
+        return nose;
     }
 
     /** Speed, blocks/tick. */
@@ -189,29 +202,48 @@ public final class Interceptor {
     }
 
     /**
-     * World-independent pursuit tick: age; after leaving the rail, turn toward the point where it meets the target
-     * flying on at {@code targetVelocity} per tick ({@link Homing#lead}, recomputed each tick) within the spec's
-     * limit at this speed ({@link InterceptorSpec#turnLimit}); speed follows the powered-flight law ({@link
-     * InterceptorSpec#speed}: engine and altitude/speed exchange). Returns the missile's end-of-tick position;
-     * {@link #moveTo} moves it after obstacle checks.
+     * World-independent pursuit tick: age; once clear of the canister or rail, the nose turns toward the point where
+     * it meets the target flying on at {@code targetVelocity} per tick ({@link Homing#lead}, recomputed each tick)
+     * within the spec's limit at this speed ({@link InterceptorSpec#turnLimit}: body rate, lateral acceleration). The
+     * path follows the nose only under power, as fast as the lateral acceleration allows ({@link
+     * InterceptorSpec#pathTurnLimit}): the cold-ejected missile tips its nose over while it coasts up, and from
+     * ignition its path curves onto the nose. Speed follows the powered-flight law ({@link InterceptorSpec#speed}:
+     * engine and altitude/speed exchange). Returns the missile's end-of-tick position; {@link #moveTo} moves it after
+     * obstacle checks.
      */
     Vec3 steer(Vec3 targetNow, Vec3 targetVelocity) {
         age++;
         int lit = spec.litAge(age);
         if (lit <= 0) {
             // cold ejection: thrown straight up by the gas generator, unpowered, slowing under gravity until the motor lights
-            // (InterceptorSpec.ejectTicks: at 30 m, moving at the rail exit speed)
+            // (InterceptorSpec.ejectTicks: at 30 m, moving at the rail exit speed); clear of the canister, gas-dynamic control
+            // swings the nose toward the target, the path stays vertical (no thrust to bend it)
             speed = Math.max(0, spec.ejectSpeed() - age * Ballistics.GRAVITY);
-            return pos.add(dir.scale(speed));
+            Vec3 next = pos.add(dir.scale(speed));
+            if (pos.distanceTo(start) >= spec.clearance()) aim(targetNow, targetVelocity, spec.coastAccel());
+            return next;
         }
-        if (lit > spec.railTicks()) {
-            // lead from the target's tick-start position: the same instant as this missile's position (the fuze compares
-            // this tick's segments of both; aiming from the end-of-tick position led one target step too far)
-            Vec3 to = Homing.lead(pos, speed, targetNow.subtract(targetVelocity), targetVelocity).subtract(pos);
-            if (to.lengthSqr() > 1.0e-6) dir = Homing.turn(dir, to.normalize(), spec.turnLimit(speed));
-        }
+        if (lit > spec.railTicks()) aim(targetNow, targetVelocity, spec.bodyAccel());
+        dir = Homing.turn(dir, nose, spec.pathTurnLimit(speed));
         speed = spec.speed(speed, lit, dir.y);
         return pos.add(dir.scale(speed));
+    }
+
+    /**
+     * Turns the nose toward the predicted meeting point. Lead from the target's tick-start position: the same instant
+     * as this missile's position (the fuze compares this tick's segments of both; aiming from the end-of-tick position
+     * led one target step too far).
+     */
+    private void aim(Vec3 targetNow, Vec3 targetVelocity, double accel) {
+        Vec3 to = Homing.lead(pos, speed, targetNow.subtract(targetVelocity), targetVelocity).subtract(pos);
+        if (to.lengthSqr() < 1.0e-6) return;
+        Vec3 want = to.normalize();
+        double error = Math.toDegrees(Math.acos(Mth.clamp(nose.dot(want), -1, 1)));
+        // slew: the fastest rate from which the body can still stop on the aim slowing by α a tick (r + (r − α) + … =
+        // r (r + α) / 2α ≤ θ), capped by the turn limit; the rate kept is the turn made (less on the last step)
+        double wanted = Math.min(spec.turnLimit(speed), (Math.sqrt(accel * accel + 8 * accel * error) - accel) / 2);
+        rate = Math.min(error, Mth.clamp(wanted, rate - accel, rate + accel));
+        nose = Homing.turn(nose, want, rate);
     }
 
     /**

@@ -170,28 +170,56 @@ class InterceptorFlightTest {
         }
     }
 
+    /** Angle between unit vectors, degrees. */
+    private static double angle(Vec3 a, Vec3 b) {
+        return Math.toDegrees(Math.acos(Math.min(1, a.dot(b))));
+    }
+
     /**
-      * From a vertical launch to a target far and low on the horizon, the rocket lies in an arc: each tick turn is no
-      * steeper than the lateral acceleration spec at the speed of this tick. It lights slow, at the top of the cold ejection, so it
-      * turns over fast (~70°/tick at 0.8 blocks/tick): 10° above the horizon within 1–4 ticks (0.05–0.2 s) of ignition.
+     * Launch exit as in cold-launch footage, to targets low on the horizon, at mid height and high, on several
+     * bearings: the missile rises along the canister axis, the nose holds it until the missile is clear of the
+     * canister, then tips over toward the target while the path stays vertical until the motor lights. The nose (what
+     * the model shows) eases into and out of every turn: it turns no faster than {@link InterceptorSpec#turnLimit},
+     * and its turn per tick changes by no more than the coast or powered angular acceleration. A target low on the
+     * horizon takes over 0.75 s of tip-over that ends within a few ticks of ignition, so the trail starts on the
+     * course. From ignition the path turns no faster than the lateral acceleration allows. The model's heading turned
+     * 70° in one tick at ignition when the nose was the path, from vertical to 10° above the horizon in 1–4 ticks.
      */
     @Test
-    void pitchOverIsAnArc() {
-        Vec3 target = RAIL.add(1500, 100, 0);
-        Interceptor f = new Interceptor(SPEC, UUID.randomUUID(), null, "test", RAIL, Interceptor.railDirection(RAIL, target, SPEC));
-        for (int i = 1; i <= SPEC.ejectTicks() + SPEC.railTicks(); i++) f.moveTo(f.steer(target, Vec3.ZERO));
-        int level = -1;
-        for (int i = 1; i <= 40 && level < 0; i++) {
-            Vec3 dir = f.direction();
-            double speed = f.speed();
-            f.moveTo(f.steer(target, Vec3.ZERO));
-            double turn = Math.toDegrees(Math.acos(Math.min(1, dir.dot(f.direction()))));
-            double byG = Math.toDegrees(SPEC.lateralG() * Ballistics.GRAVITY / Math.max(speed, SPEC.launchSpeed()));
-            assertTrue(turn <= SPEC.turnLimit(speed) + 1e-9, i + "-th tick after launch rail exit: turn " + turn + "°");
-            assertTrue(turn <= byG + 1e-9, i + "-th tick after launch rail exit: turn " + turn + "° cooler " + SPEC.lateralG() + " g");
-            if (Math.toDegrees(Math.asin(f.direction().y)) <= 10) level = i;
+    void launchEasesOntoCourse() {
+        Vec3 up = new Vec3(0, 1, 0);
+        double[][] aims = {{1500, 100}, {300, 60}, {150, 400}};
+        for (double[] aim : aims) {
+            for (int bearing = 0; bearing < 360; bearing += 60) {
+                double b = Math.toRadians(bearing);
+                Vec3 target = RAIL.add(Math.sin(b) * aim[0], aim[1], Math.cos(b) * aim[0]);
+                Interceptor f = new Interceptor(SPEC, UUID.randomUUID(), null, "test", RAIL, Interceptor.railDirection(RAIL, target, SPEC));
+                String what = "target " + (int) aim[0] + " out, " + (int) aim[1] + " up, bearing " + bearing + ": ";
+                double step = 0;
+                int moving = -1, level = -1;
+                for (int i = 1; i <= SPEC.ejectTicks() + 40; i++) {
+                    Vec3 nose = f.nose(), dir = f.direction();
+                    double speed = f.speed();
+                    boolean clear = f.position().distanceTo(RAIL) >= SPEC.clearance();
+                    f.moveTo(f.steer(target, Vec3.ZERO));
+                    boolean lit = SPEC.litAge(f.age()) > 0;
+                    double turn = angle(nose, f.nose());
+                    assertTrue(turn <= SPEC.turnLimit(speed) + 1e-9, what + "tick " + i + ": nose turned " + turn + "°");
+                    double accel = lit ? SPEC.bodyAccel() : SPEC.coastAccel();
+                    assertTrue(Math.abs(turn - step) <= accel + 1e-6, what + "tick " + i + ": nose turn rate jumped " + step + " → " + turn + "°/tick");
+                    step = turn;
+                    if (!clear) assertEquals(0, angle(up, f.nose()), 1e-9, what + "tick " + i + ": nose left the canister axis inside the canister");
+                    if (!lit) assertEquals(0, angle(up, f.direction()), 1e-9, what + "tick " + i + ": unpowered path left the vertical");
+                    else assertTrue(angle(dir, f.direction()) <= SPEC.pathTurnLimit(speed) + 1e-9, what + "tick " + i + ": path turned " + angle(dir, f.direction()) + "°");
+                    if (moving < 0 && turn > 0) moving = i;
+                    if (level < 0 && Math.toDegrees(Math.asin(f.nose().y)) <= 10) level = i;
+                }
+                if (aim[1] / aim[0] < 0.1) {
+                    assertTrue(level - moving >= 15, what + "nose from vertical to 10° above the horizon in " + (level - moving) + " ticks");
+                    assertTrue(Math.abs(level - SPEC.ejectTicks()) <= 5, what + "nose 10° above the horizon at tick " + level + ", motor lit at " + SPEC.ejectTicks());
+                }
+            }
         }
-        assertTrue(level >= 1 && level <= 4, "10° above the horizon - at " + level + "-m tick after ignition");
     }
 
     /**
@@ -280,7 +308,7 @@ class InterceptorFlightTest {
         Vec3 dir = Interceptor.railDirection(RAIL, target, SPEC);
         assertEquals(0, dir.subtract(0, 1, 0).length(), 1e-9, "SAM launches vertically");
         InterceptorSpec inclined = new InterceptorSpec(SPEC.radarRange(), SPEC.engageRange(), SPEC.railTicks(), 65, SPEC.launchSpeed(), SPEC.gameBoostTicks(), SPEC.gameBoostAccel(),
-                SPEC.gameMaxSpeed(), SPEC.lateralG(), SPEC.fuelTicks(), SPEC.fuse(), SPEC.noseLength(), SPEC.passport());
+                SPEC.gameMaxSpeed(), SPEC.lateralG(), SPEC.bodyRate(), SPEC.bodyAccel(), SPEC.coastAccel(), SPEC.fuelTicks(), SPEC.fuse(), SPEC.noseLength(), SPEC.passport());
         Vec3 slant = Interceptor.railDirection(RAIL, target, inclined);
         assertEquals(65, Math.toDegrees(Math.asin(slant.y)), 1e-9);
         assertEquals(Math.atan2(600, -800), Math.atan2(slant.z, slant.x), 1e-9);
