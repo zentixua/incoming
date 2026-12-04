@@ -29,6 +29,9 @@ final class ShapeTrack {
     }
 
     private static final float[] NOW = new float[FLOATS];
+    /** diag (not for merge): per texel, floats clamped at 0 by the non-negative rule while extrapolated, and the largest cut. */
+    static final long[] CLAMPED = new long[HeroShape.TEXELS];
+    static final float[] CLAMP_MAX = new float[HeroShape.TEXELS];
 
     /** Spans a starved track moves on past its target. */
     static final double PAST = 2;
@@ -116,6 +119,7 @@ final class ShapeTrack {
         for (int i = 0; i < FLOATS; i++) {
             float v = (float) (from[i] + (b[i] - from[i]) * u);
             // quantities that are never negative (radii, extinctions, shares) stay so
+            if (from[i] >= 0 && b[i] >= 0 && v < 0) { CLAMPED[i / 4]++; CLAMP_MAX[i / 4] = Math.max(CLAMP_MAX[i / 4], -v); }
             out[at + i] = from[i] >= 0 && b[i] >= 0 ? Math.max(v, 0f) : v;
         }
     }

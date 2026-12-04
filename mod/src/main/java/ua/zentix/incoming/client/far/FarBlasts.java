@@ -1268,7 +1268,71 @@ public final class FarBlasts {
         }
         if (e.vol.empty()) return false;
         e.vol.draw(t, out, at);
+        if (BOX_DIAG) boxDiag(e, t, out, at);
         return true;
+    }
+
+    // diag (not for merge): drawn parts outside their drawn box (INCOMING_DIAG_BOX=1), logged once a second
+    private static final boolean BOX_DIAG = "1".equals(System.getenv("INCOMING_DIAG_BOX"));
+    private static long boxChecked, boxBad, boxLast;
+    private static double boxWorst;
+    private static String boxWorstAt = "";
+
+    private static void boxDiag(Event e, double t, float[] o, int at) {
+        boxChecked++;
+        int b = at;
+        double[] lo = {o[b + 40], o[b + 41], o[b + 42]}, hi = {o[b + 44], o[b + 45], o[b + 46]};
+        double[] plo = {1e30, 1e30, 1e30}, phi = {-1e30, -1e30, -1e30};
+        String[] who = new String[6];
+        if (o[b + 6] > 0) {
+            double amp = 0.32 * o[b + 11] / 0.55, r = o[b + 3], rv = o[b + 4], sx = 1.5 * Math.abs(o[b + 8]), sz = 1.5 * Math.abs(o[b + 9]);
+            ext(plo, phi, who, "cap", o[b] - (1 + amp) * r - sx, o[b + 1] - (1 + amp) * rv, o[b + 2] - (1 + amp) * r - sz,
+                    o[b] + (1 + amp) * r + sx, o[b + 1] + (1 + amp) * rv, o[b + 2] + (1 + amp) * r + sz);
+        }
+        if (o[b + 19] > 0) {
+            double rm = Math.max(o[b + 15], o[b + 48]);
+            ext(plo, phi, who, "stem", Math.min(o[b + 12], o[b + 16]) - rm, Math.min(o[b + 13], o[b + 17]) - rm, Math.min(o[b + 14], o[b + 18]) - rm,
+                    Math.max(o[b + 12], o[b + 16]) + rm, Math.max(o[b + 13], o[b + 17]) + rm, Math.max(o[b + 14], o[b + 18]) + rm);
+        }
+        if (o[b + 25] > 0) ext(plo, phi, who, "skirt", o[b + 20] - o[b + 23], o[b + 21] - o[b + 24], o[b + 22] - o[b + 23],
+                o[b + 20] + o[b + 23], o[b + 21] + o[b + 24], o[b + 22] + o[b + 23]);
+        if (o[b + 57] > 0) ext(plo, phi, who, "ground", o[b + 52] - o[b + 55], o[b + 53] - o[b + 56], o[b + 54] - o[b + 55],
+                o[b + 52] + o[b + 55], o[b + 53] + o[b + 56], o[b + 54] + o[b + 55]);
+        double worst = 0;
+        String w = "";
+        for (int i = 0; i < 3; i++) {
+            if (lo[i] - plo[i] > worst) { worst = lo[i] - plo[i]; w = who[i] + " min" + "xyz".charAt(i); }
+            if (phi[i] - hi[i] > worst) { worst = phi[i] - hi[i]; w = who[3 + i] + " max" + "xyz".charAt(i); }
+        }
+        if (worst > 1) {
+            boxBad++;
+            if (worst > boxWorst) {
+                boxWorst = worst;
+                boxWorstAt = String.format(java.util.Locale.ROOT, "%s by %.0f m (age %.1f s, box %.0f..%.0f %.0f..%.0f %.0f..%.0f, cap r %.0f rv %.0f shear %.0f,%.0f, overdue %.2f)",
+                        w, worst, t, lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], o[b + 3], o[b + 4], o[b + 8], o[b + 9], e.vol.overdue(t, ShapeTrack.interval(t)));
+            }
+        }
+        long now = System.currentTimeMillis();
+        if (now - boxLast > 1000) {
+            boxLast = now;
+            StringBuilder cl = new StringBuilder();
+            for (int i = 0; i < ShapeTrack.CLAMPED.length; i++) if (ShapeTrack.CLAMPED[i] > 0)
+                cl.append(String.format(java.util.Locale.ROOT, " t%d:%d/%.0f", i, ShapeTrack.CLAMPED[i], ShapeTrack.CLAMP_MAX[i]));
+            com.mojang.logging.LogUtils.getLogger().info("[boxdiag] checked {} outside {} worst {} | clamped{}", boxChecked, boxBad, boxWorstAt, cl);
+            boxChecked = boxBad = 0;
+            boxWorst = 0;
+            boxWorstAt = "";
+            java.util.Arrays.fill(ShapeTrack.CLAMPED, 0);
+            java.util.Arrays.fill(ShapeTrack.CLAMP_MAX, 0);
+        }
+    }
+
+    private static void ext(double[] lo, double[] hi, String[] who, String part, double x0, double y0, double z0, double x1, double y1, double z1) {
+        double[] a = {x0, y0, z0}, c = {x1, y1, z1};
+        for (int i = 0; i < 3; i++) {
+            if (a[i] < lo[i]) { lo[i] = a[i]; who[i] = part; }
+            if (c[i] > hi[i]) { hi[i] = c[i]; who[3 + i] = part; }
+        }
     }
 
     private static int volBuilds;
