@@ -90,15 +90,29 @@ public final class Warheads {
 
     /** Same, as order round {@code round}'s impact: its impact work lasts while this blast's jobs run ({@link ImpactWork}). */
     public static void detonate(ServerLevel level, WeaponType weapon, Vec3 pos, @Nullable Entity projectile, @Nullable UUID owner, @Nullable RoundRef round) {
+        detonate(level, weapon, pos, projectile, owner, round, List.of());
+    }
+
+    /**
+     * Same, after the body punched through {@code holed} blocks on its way from first contact to the burst ({@link
+     * ContactPath}): they break with the explosion.
+     */
+    public static void detonate(ServerLevel level, WeaponType weapon, Vec3 pos, @Nullable Entity projectile, @Nullable UUID owner, @Nullable RoundRef round,
+                                List<BlockPos> holed) {
         long t0 = System.nanoTime();
         StrikeWorld world = StrikeWorld.get(level);
-        world.add(new SurfaceBlast(level, weapon, pos, projectile, owner, level.random.nextLong(), impact(round, owner, weapon)));
+        world.add(new SurfaceBlast(level, weapon, pos, projectile, owner, level.random.nextLong(), impact(round, owner, weapon), holed));
         world.impactCost().step(System.nanoTime() - t0);
     }
 
     /** Same complete surface impact with a fixed source seed, for reproducible fixtures; no world RNG reseeding. */
     public static void testDetonate(ServerLevel level, WeaponType weapon, Vec3 pos, @Nullable Entity projectile, long seed) {
-        StrikeWorld.get(level).add(new SurfaceBlast(level, weapon, pos, projectile, null, seed, null));
+        testDetonate(level, weapon, pos, projectile, seed, List.of());
+    }
+
+    /** Same, after the body punched through {@code holed} blocks ({@link ContactPath}). */
+    public static void testDetonate(ServerLevel level, WeaponType weapon, Vec3 pos, @Nullable Entity projectile, long seed, List<BlockPos> holed) {
+        StrikeWorld.get(level).add(new SurfaceBlast(level, weapon, pos, projectile, null, seed, null, holed));
     }
 
     /**
@@ -625,7 +639,7 @@ public final class Warheads {
         private final List<StagedExplosion> main;
 
         SurfaceBlast(ServerLevel level, WeaponType weapon, Vec3 pos, @Nullable Entity direct, @Nullable UUID ownerId, long seed,
-                     ImpactWork.@Nullable Impact impact) {
+                     ImpactWork.@Nullable Impact impact, List<BlockPos> holed) {
             this.weapon = weapon;
             this.pos = pos;
             WeaponSpec spec = weapon.spec();
@@ -668,6 +682,7 @@ public final class Warheads {
                 // hull is not world obstacle.
                 main = spec.charge() > 0 ? List.of(charge(level, area, pos, spec.charge(),
                         onCraft ? SlabBreach.Placement.NONE : SlabBreach.Placement.SURFACE, axis, direct, owner)) : List.of();
+                if (!main.isEmpty() && !onCraft) main.getFirst().hole(holed);
                 if (!onCraft && area.rules().collapse()) area.trackCollapse(level, main, pos);
             } catch (RuntimeException e) {
                 // a failed setup releases its own holder; jobs it already queued keep theirs (the round's impact work ends with the last)

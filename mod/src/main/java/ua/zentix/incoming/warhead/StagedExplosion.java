@@ -205,6 +205,8 @@ final class StagedExplosion implements UnitQueue.Job {
     int breached;
     /** Breach ray blocks (removed if breached). */
     private final LongArrayList breachPath = new LongArrayList();
+    /** Blocks the warhead's body punched through before the burst ({@link ContactPath}): broken with this explosion. */
+    private List<BlockPos> holed = List.of();
     /** Void cells where breach rays came out behind the obstacle, with their ray counts ({@link #gas}). */
     private final it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap behind = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
     /** Share of the charge's gases in {@link #room}: 1 around the charge, the breaching rays' share behind a breach. */
@@ -632,6 +634,11 @@ final class StagedExplosion implements UnitQueue.Job {
         int end = Math.min(rays(), nextRay + raysPerUnit);
         if (!breachLocated) {
             breachLocated = true;
+            for (BlockPos p : holed) {
+                BlockState state = level.getBlockState(p);
+                if (!state.isAir() && BlockResponse.of(state).kind() != BlockResponse.Kind.NONE && state.getExplosionResistance(level, p, e) < BLAST_PROOF
+                        && damage.shouldBlockExplode(e, level, p, state, 1f) && chosen.add(p)) breached++;
+            }
             breach = SlabBreach.locate(level, centre, charge, placement, axis, e, damage);
             // The targeting point may be half a block inside the surface. The charge is on the entry face, not inside
             // half a slab. Air and contact rays must start at the same physical surface.
@@ -717,7 +724,8 @@ final class StagedExplosion implements UnitQueue.Job {
      */
     private boolean gas(ServerLevel level) {
         long t = System.nanoTime();
-        room = Room.find(level, centre, chosen);
+        // A contact charge sits on its obstacle's face: its gases start in the air cell on the open side, not in the obstacle.
+        room = Room.find(level, airOrigin(), chosen);
         if (room == null) behindBreach(level);
         if (room != null) {
             double kpa = BlastDamage.quasiStaticKpa(charge * gasShare, room.cells().size());
@@ -746,6 +754,11 @@ final class StagedExplosion implements UnitQueue.Job {
         time(ExplosionStage.RAYS, t);
         phase = Phase.DETONATE;
         return true;
+    }
+
+    /** The body's hole before the burst ({@link ContactPath}); set before the first unit. */
+    void hole(List<BlockPos> blocks) {
+        holed = List.copyOf(blocks);
     }
 
     /** Rooms tried behind a breach: the cells the most breaching rays reached first (each try walks up to {@link #ROOM_CELLS}). */

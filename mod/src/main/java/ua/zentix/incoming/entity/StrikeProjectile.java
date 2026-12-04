@@ -1061,7 +1061,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         endRound(RoundEnd.impact(point, weapon().spec().warheadTnt()));
         discard();
         // the round's impact work lasts while its blast's jobs run (strike.ImpactWork)
-        Warheads.detonate(level, weapon(), point, this, ownerId(), r);
+        Warheads.detonate(level, weapon(), point, this, ownerId(), r, holed);
     }
 
     /**
@@ -1336,9 +1336,14 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
     private Vec3 burst(ServerLevel level, Vec3 contact, Vec3 dir) {
         WeaponSpec spec = weapon().spec();
         Article article = spec.striker().article();
-        if (article.impact() == null || !SubLevels.near(level, contact, 1).isEmpty()) return contact;
-        return ContactPath.burst(level, article, spec.fuze(), contact, dir, article.impact().speed());
+        if (nuclear != null || article.impact() == null || !SubLevels.near(level, contact, 1).isEmpty()) return contact;
+        ContactPath.Burst burst = ContactPath.burst(level, article, spec.fuze(), contact, dir, article.impact().speed());
+        holed = burst.holed();
+        return burst.at();
     }
+
+    /** Blocks the body punched through after its first contact ({@link #burst}): they break with its explosion. */
+    private List<BlockPos> holed = List.of();
 
     /** First contact on an already chunk-checked segment, in world coordinates (Sable returns plot coordinates). */
     @Nullable

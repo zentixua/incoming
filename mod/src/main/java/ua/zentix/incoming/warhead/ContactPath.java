@@ -10,6 +10,9 @@ import ua.zentix.incoming.registry.ModDataMaps.Penetrability;
 import ua.zentix.incoming.strike.Article;
 import ua.zentix.incoming.util.Terrain;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Where an impact-fuzed warhead goes off after its body first touches a block: the fuze functions {@link
  * Article.Charge#fuze} seconds after that contact, and meanwhile the body moves on through blocks, slowed by each
@@ -37,15 +40,23 @@ public final class ContactPath {
     }
 
     /**
-     * Burst point of {@code article}'s warhead (fuze time {@code fuze} s) whose body touched a block at {@code contact}
-     * heading {@code dir} at {@code speed} m/s; {@code contact} itself when the fuze is instant.
+     * Where the charge goes off and the blocks the body punched through on the way (its hole: they break with the
+     * explosion).
      */
-    public static Vec3 burst(ServerLevel level, Article article, double fuze, Vec3 contact, Vec3 dir, double speed) {
-        if (!(fuze > 0) || !(speed > 0)) return contact;
-        return walk(level, body(article), fuze, contact, dir.normalize(), speed);
+    public record Burst(Vec3 at, List<BlockPos> holed) {}
+
+    /**
+     * Burst of {@code article}'s warhead (fuze time {@code fuze} s) whose body touched a block at {@code contact}
+     * heading {@code dir} at {@code speed} m/s; at {@code contact} itself when the fuze is instant.
+     */
+    public static Burst burst(ServerLevel level, Article article, double fuze, Vec3 contact, Vec3 dir, double speed) {
+        if (!(fuze > 0) || !(speed > 0)) return new Burst(contact, List.of());
+        List<BlockPos> holed = new ArrayList<>();
+        Vec3 at = walk(level, body(article), fuze, contact, dir.normalize(), speed, holed);
+        return new Burst(at, List.copyOf(holed));
     }
 
-    static Vec3 walk(ServerLevel level, Penetration.Body body, double fuze, Vec3 contact, Vec3 dir, double speed) {
+    static Vec3 walk(ServerLevel level, Penetration.Body body, double fuze, Vec3 contact, Vec3 dir, double speed, List<BlockPos> holed) {
         Penetration.Run run = new Penetration.Run(body, speed);
         double left = fuze;
         Vec3 at = contact;
@@ -73,6 +84,7 @@ public final class ContactPath {
                 }
                 left -= dt;
                 if (run.stopped()) return at.add(dir.scale(went / m.thickness()));
+                holed.add(b);
                 at = at.add(dir.scale(len));
                 continue;
             }

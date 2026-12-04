@@ -130,11 +130,12 @@ public final class ThicknessHouseGameTests {
                 "normal contact decision differs from material path / FM radius: " + path + " / " + radius + ", " + support);
         // The fuzed body moves on from its contact as in flight (StrikeProjectile.burst): the charge goes off where the fuze fires.
         Article article = weapon.spec().striker().article();
-        Vec3 burst = ContactPath.burst(level, article, weapon.spec().fuze(), at, source.getDeltaMovement().normalize(), article.impact().speed());
+        ContactPath.Burst fuzed = ContactPath.burst(level, article, weapon.spec().fuze(), at, source.getDeltaMovement().normalize(), article.impact().speed());
+        Vec3 burst = fuzed.at();
         // A mob in the middle of the room, away from the impact axis: what the room's occupants get.
         var mob = h.spawnWithNoFreeWill(EntityType.VILLAGER, new Vec3(31.5, 12, 33.5));
         float health = mob.getHealth();
-        Warheads.testDetonate(level, weapon, burst, source, 0x544849434bL);
+        Warheads.testDetonate(level, weapon, burst, source, 0x544849434bL, fuzed.holed());
         boolean[] logged = {false};
         h.succeedWhen(() -> {
             h.assertTrue(StrikeWorld.get(level).idle(), "strike unfinished");
