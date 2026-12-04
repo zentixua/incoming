@@ -58,11 +58,46 @@ class SamLaunchTrailTest {
                     double[] m = nodes(quads, view);
                     System.out.printf(Locale.ROOT, "SAM launch trail at %.0f s (launch cloud %s): %d ribbon quads, worst node mismatch %.2f, worst open end %.2f%n",
                             seconds, clouds, (int) m[2], m[0], m[1]);
-                    assertTrue(m[2] > 0, "the trail draws ribbon pieces at " + seconds + " s");
+                    // the trail beside the launcher runs nearly along the view: mostly end-on discs, few strips or none
+                    assertTrue(quads.size() > 0, "the trail draws at " + seconds + " s");
                     assertTrue(m[0] < 0.02, "two pieces draw their node at different depths at " + seconds + " s: " + m[0]);
                     assertTrue(m[1] < 0.05, "a strip ends at depth " + m[1] + " with nothing beyond it at " + seconds + " s");
                 });
             }
+        }
+    }
+
+    @Test
+    void aPieceLosesNoMatterToItsNeighboursShare() throws Exception {
+        for (double seconds : new double[]{4, 6, 8, 10, 12}) {
+            scene(false, seconds, (points, quads, view) -> {
+                Field fe = FarFlightView.class.getDeclaredField("END"), fa = FarFlightView.class.getDeclaredField("ANCHOR");
+                fe.setAccessible(true);
+                fa.setAccessible(true);
+                FarSprites.End[] ends = (FarSprites.End[]) fe.get(null);
+                int[] anchor = (int[]) fa.get(null);
+                FarSprites.RibbonShape q = new FarSprites.RibbonShape();
+                float[] joint = new float[3];
+                double worst = 0;
+                int last = -1;
+                for (long k = points.first(); k < points.end(); k++) {
+                    int i = TrailPoints.index(k);
+                    if (points.style[i] == null || anchor[i] != i) continue;
+                    if (last >= 0) {
+                        FarSprites.End a = ends[last], b = ends[i];
+                        double own = FarSprites.RibbonShape.stripShare(view.far(), a, b);
+                        joint[0] = Float.NaN;
+                        q.set(view.far(), view.forward().x, view.forward().y, view.forward().z, a, b, joint);
+                        // a strip drawn at less than its own share (its nodes take an end-on neighbour's) leaves the rest to its disc
+                        double strip = Float.isNaN(q.shareA) ? 0 : 0.5 * (q.shareA + q.shareB);
+                        if (strip < own - 0.05 && Math.max(a.alpha(), b.alpha()) > 0.05 && q.capAlpha <= 0)
+                            worst = Math.max(worst, own - strip);
+                    }
+                    last = i;
+                }
+                System.out.printf(Locale.ROOT, "SAM launch trail at %.0f s: worst share lost without a disc %.2f%n", seconds, worst);
+                assertTrue(worst == 0, "a piece loses " + worst + " of its share to its nodes with no disc at " + seconds + " s");
+            });
         }
     }
 

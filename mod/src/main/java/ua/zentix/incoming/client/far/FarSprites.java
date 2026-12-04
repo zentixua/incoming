@@ -458,6 +458,11 @@ public final class FarSprites implements SmokeRibbons.Out {
          * pieces of a run the neighbour's strip lies there.
          */
         public boolean tip;
+        /**
+         * The strip share the piece drawn into this node this frame had here ({@link RibbonShape#shareB}; {@code NaN} — none): the
+         * share its end keeps where the next piece cannot share its across vector ({@code SmokeRibbons.Draw.elbow}). Not stored.
+         */
+        public float arrive = Float.NaN;
         /** The trail's direction at a mitred node (the pieces' mean, unit; {@code NaN} in x — the piece's own): its shading. */
         public float tanX = Float.NaN, tanY, tanZ;
 
@@ -474,7 +479,7 @@ public final class FarSprites implements SmokeRibbons.Out {
         public End copy(End o) {
             x = o.x; y = o.y; z = o.z; sigma = o.sigma; tau = o.tau; share = o.share; r = o.r; g = o.g; b = o.b; light = o.light;
             along = o.along; ticks = o.ticks; sparse = o.sparse; width = o.width; albedo = o.albedo;
-            miterX = o.miterX; miterY = o.miterY; miterZ = o.miterZ; miterIn = o.miterIn; strip = o.strip; tip = o.tip;
+            miterX = o.miterX; miterY = o.miterY; miterZ = o.miterZ; miterIn = o.miterIn; strip = o.strip; tip = o.tip; arrive = o.arrive;
             tanX = o.tanX; tanY = o.tanY; tanZ = o.tanZ;
             return this;
         }
@@ -527,6 +532,7 @@ public final class FarSprites implements SmokeRibbons.Out {
             out.miterIn = 0;
             out.strip = Float.NaN;
             out.tip = false;
+            out.arrive = Float.NaN;
             out.tanX = Float.NaN;
             out.sparse = ua.zentix.incoming.client.fx.plume.TrailModel.torn(tau);
             out.width = 2 * HALF_DEPTH * sigma;
@@ -826,24 +832,26 @@ public final class FarSprites implements SmokeRibbons.Out {
             // it closes, whose disc, when it has one, stands for the end too
             boolean end = !Float.isNaN(a.strip) && Float.isNaN(a.miterX) && !Float.isNaN(b.strip) && Float.isNaN(b.miterX);
             if (end && a.strip <= 0 && b.strip <= 0) return false;
-            if (!end && side < 1) {
+            // a node's share is every piece's there (End#strip)
+            shareA = (float) (Float.isNaN(a.strip) ? side : a.strip);
+            shareB = (float) (Float.isNaN(b.strip) ? side : b.strip);
+            // the piece's matter the strip leaves at its ends' shares is its end-on disc (a strip between end-on neighbours, whose
+            // nodes take their share, is wholly the disc)
+            double disc = end ? 0 : 1 - 0.5 * (shareA + shareB);
+            if (disc > 0) {
                 // the tube's end: a disc of its width, thickness along the view the piece's length in widths
                 halfW = hw;
                 softCap = HALF_DEPTH * 0.5 * (a.sigma + b.sigma);
                 double am = 0.5 * (Math.min(1, alphaA) + Math.min(1, alphaB));
                 double along = 1 - Math.pow(1 - Math.min(am, 0.999), seg / (2 * Math.max(halfW, 1e-6)));
-                capAlpha = (float) ((1 - side) * along);
-                if (side <= 0 || len < 1e-6f) {
-                    cap = true;
-                    return false;
-                }
+                capAlpha = (float) (disc * along);
             }
-            // a node's share is every piece's there (End#strip)
-            shareA = (float) (Float.isNaN(a.strip) ? side : a.strip);
-            shareB = (float) (Float.isNaN(b.strip) ? side : b.strip);
             keepA *= shareA;
             keepB *= shareB;
-            if (len < 1e-6f) return false;
+            if ((shareA <= 0 && shareB <= 0) || len < 1e-6f) {
+                cap = disc > 0;
+                return false;
+            }
             nx /= len;
             ny /= len;
             nz /= len;

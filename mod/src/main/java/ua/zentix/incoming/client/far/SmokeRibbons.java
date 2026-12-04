@@ -1008,9 +1008,10 @@ public final class SmokeRibbons {
         boolean holdRibbon(FarView view, Out out, FarSprites.End a, FarSprites.End b, int seed, float[] joint) {
             FarSprites.RibbonShape q = shape;
             org.joml.Vector3f f = view.forward();
-            float jx = joint[0], jy = joint[1], jz = joint[2], before = q.shareB;
+            float jx = joint[0], jy = joint[1], jz = joint[2];
             boolean strip = q.set(view.far(), f.x, f.y, f.z, a, b, joint), broke = q.broke;
             float shareA = q.shareA;
+            b.arrive = q.shareB;
             if (q.inside > 0) veilPiece(out, view, a, b, q.inside, AROUND_EYE);
             double fill = q.fill(view, strip);
             if (fill > 0) {
@@ -1031,7 +1032,7 @@ public final class SmokeRibbons {
                 joint[1] = q.ny;
                 joint[2] = q.nz;
             } else if (q.cap) joint[0] = Float.NaN;
-            if (broke && !tapering) elbow(view, out, a, b, seed, jx, jy, jz, before, shareA);
+            if (broke && !tapering) elbow(view, out, a, b, seed, jx, jy, jz, a.arrive, shareA);
             return strip;
         }
 
@@ -1040,8 +1041,8 @@ public final class SmokeRibbons {
          * as a trail's end does ({@link #taper}), the previous one on along its own direction (across the ray: the node × its
          * across vector (px, py, pz), which is the previous piece's direction × the ray, normalised), this one back from b (cut
          * straight across their full widths, the two pieces meet at the turn of a booster's climb as a hard-edged wedge); each end
-         * keeps its piece's strip share at a: the previous one's {@code before} (the joint came in from the piece the layer held
-         * last), this one's {@code share}.
+         * keeps its piece's strip share at a: the previous one's {@code before} (the share it arrived with, {@link FarSprites.End#arrive}),
+         * this one's {@code share}.
          */
         private void elbow(FarView view, Out out, FarSprites.End a, FarSprites.End b, int seed, float px, float py, float pz, float before,
                            float share) {

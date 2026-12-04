@@ -1032,7 +1032,8 @@ public final class FarFlightView {
      * Whether trail point i, after point p, closes a ribbon piece: it is the trail's last point, or the path from p to i crosses
      * a line of a fixed grid along the projectile's path whose step is about the trail's visible width there ({@link #PIECE_WIDTHS} σ
      * of the law, to the power of two below: a grid of whole steps never slides as the trail ages, and halves its pieces only when
-     * the trail has doubled). A piece shorter than its own width (3–5σ each side) is a sliver across the trail, and at a bend or the
+     * the trail has doubled; {@link #wide} may still pass over a grid point for a frame as the drawn ends rise and drift, a shift
+     * of a few pixels against strips tens of pixels wide). A piece shorter than its own width (3–5σ each side) is a sliver across the trail, and at a bend or the
      * launcher, where points lie metres apart, such slivers fan out from one point; bends smaller than the trail's width do not
      * show.
      */
@@ -1290,12 +1291,12 @@ public final class FarFlightView {
             sb.append(String.format(Locale.ROOT, "; nearest %s: %.0f blocks, t %.2f, body %.1f px α %.2f",
                     name(f.track), nearD, nearT, nearBody, nearBodyAlpha));
             if (nearModel > 0) sb.append(String.format(Locale.ROOT, ", model %.1f px (%s)", nearModel, nearCoarse ? "coarse" : "full"));
-            if (nearFlame > 0) sb.append(String.format(Locale.ROOT, ", flame %.1f px α %.2f", nearFlame, nearFlameAlpha));
+            if (nearFlame > 0) sb.append(String.format(Locale.ROOT, ", flame light %.1f px α %.2f", nearFlame, nearFlameAlpha));
             if (f.visTarget < 1) sb.append(", behind terrain");
         }
         Far g = flameOf;
         if (g != null) {
-            sb.append(String.format(Locale.ROOT, "; flames %d, nearest %s (%s): %.0f blocks, core %.1f px α %.2f share %.2f, glare %.1f px, veil %.1f px",
+            sb.append(String.format(Locale.ROOT, "; flames %d, nearest %s (%s): %.0f blocks, light core %.1f px α %.2f (not drawn: the jet is) share %.2f, glare %.1f px, veil %.1f px",
                     flames, name(g.track), g.track.fromServer() ? "packets" : "entity", flameD, flameCorePx,
                     flameCoreAlpha, flameShare, flameGlarePx, flameVeilPx));
         }

@@ -133,7 +133,7 @@ public final class PlumeRenderer {
         JET.draw(f, ny, nz, near, rotation, x - eye.x, y - eye.y, z - eye.z, view.exposure(), view, out);
     }
 
-    /** The jet's quads into the layer ({@link #layout}), reused: the distant path draws every flight's jet each frame without allocating. */
+    /** The jet's quads into the layer ({@link #layout}), one reused builder for every distant flight's jet each frame. */
     private static final JetQuads JET = new JetQuads();
 
     private static final class JetQuads implements Quads {

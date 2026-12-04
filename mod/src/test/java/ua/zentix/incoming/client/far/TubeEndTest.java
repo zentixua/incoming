@@ -64,6 +64,31 @@ class TubeEndTest {
     }
 
     @Test
+    void aStripBetweenEndOnNeighboursKeepsItsMatterAsItsDisc() {
+        // a piece 20 m long seen from the side 100 m ahead, mitred at both nodes into pieces seen end-on (node share 0, End#strip)
+        FarSprites.End a = end(-10, 0, 100, 3, 2), b = end(10, 0, 100, 3, 2);
+        for (FarSprites.End e : new FarSprites.End[]{a, b}) {
+            e.miterX = 0;
+            e.miterY = 1;
+            e.miterZ = 0;
+            e.strip = 0;
+        }
+        assertEquals(1, FarSprites.RibbonShape.stripShare(FAR, a, b), 1e-9, "on its own the piece is a strip");
+        FarSprites.RibbonShape q = new FarSprites.RibbonShape();
+        float[] joint = {Float.NaN, 0, 0};
+        assertTrue(!q.set(FAR, 0, 0, 1, a, b, joint) && q.cap, "no strip at share 0, the piece is its disc");
+        double whole = q.capAlpha;
+        assertTrue(whole > 0.5, "the disc holds the piece's matter: " + whole);
+        // a strip at share 1 at one node and 0 at the other keeps half the piece; its disc the other half
+        b.strip = 1;
+        assertTrue(q.set(FAR, 0, 0, 1, a, b, joint), "the piece lies as a strip");
+        assertEquals(0.5 * whole, q.capAlpha, 1e-6, "the disc takes what the strip leaves");
+        assertEquals(0, q.keepA, 1e-9);
+        assertEquals(0.98, q.keepB, 1e-6);
+        assertEquals(1, q.shareB, 1e-9, "the share the piece arrives with at b (End#arrive)");
+    }
+
+    @Test
     void aConcaveQuadIsSplitAtItsReflexCorner() {
         // a strip 20 m wide 100 m ahead, its corner b+ pulled in past the diagonal a−…b+ (a mitre's shortened inner side)
         float[] convex = {-10, -10, 100, -10, 10, 100, 10, 10, 100, 10, -10, 100};

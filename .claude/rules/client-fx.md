@@ -351,13 +351,13 @@ paths:
   Trail points take no budget room.
   The ribbon is the trail at every width (`FarSprites.ribbon`, `fx/layer/RibbonNoise`, `fx.fsh` `ribbonAlpha`): a
   camera-facing strip whose fragments draw the law's Gaussian tube seen across, τ(y) = τ₀·e^(−y²/2σ²), out to where the
-  depth falls to `RibbonNoise.EDGE_TAU` (3–5σ; τ₀ in the `Emit` byte). Pieces are about the strip's width long or more
+  depth falls to `RibbonNoise.EDGE_TAU` (3–5σ; τ₀ in the `Emit` byte). Pieces are a strip's width long or more
   (`anchor`, `Puffs.keepNodes`: a 4σ path grid; drawn, ≥ the half-width, `wide`), meet on the bisector of their across
   vectors and a mean tangent (`mitre`, `miterX`, `tanX`), a sharp turn's inner side shortened (`miterIn`; concave, split at
   the reflex corner, `reflex`); a hairpin ends both. A node's strip share is all its pieces' (`End.strip`: a mitre's lesser,
-  an end's its piece's). Every end (trail, hairpin, `elbow`, puff run) is a tube's end (`Draw.taper`: depth Gaussian along
-  as across), laid across the view ray, lit as the tube; a piece at an end narrowing on screen past the tilt sines is its
-  disc (`End.tip`; `SamLaunchTrailTest`, `TubeEndTest`: else sheets). Direct light
+  an end's its piece's); a piece's rest is its disc. Every end (trail, hairpin, `elbow`, puff run) is a tube's end
+  (`Draw.taper`: depth Gaussian along as across), across the view ray, lit as the tube; a piece at an end narrowing on
+  screen past the tilt sines is its disc (`End.tip`; `SamLaunchTrailTest`, `TubeEndTest`). Direct light
   (`ribbonSun` ↔ `RibbonNoise.sunShare`, `RibbonLookTest`): at the half-opacity depth, through the tube toward the light, a
   two-stream slab of ω' (s in the fog byte); lit = 1 − w + w·T, w `FxSun.w`; the light's parts across the tube
   ride the vertices (`FarSprites.sunWord`, `UV2`: screen derivatives faceted every quad); an end disc takes the centre's.
@@ -712,7 +712,7 @@ paths:
   shoulder reduced the frame to a flat orange. There the pall is dust in flame light: at the side, not brighter than the
   flame and not less than 0.6 of it in red (`PallGlslTest`).
   Sky light on dust at night — at least 0.17 on screen (`FarView.ambient`, `NukePall.nightSky`). Lit only by the night sky
-  (four times darker) and fires (a minute to flare up), the pall behind the front is a black curtain over the lit city. Local lights — the glow of fires under haze (`PallFireLight`) and
+  (four times darker) and fires (a minute to flare up), the pall behind the front would be a black curtain over the city. Local lights — the glow of fires under haze (`PallFireLight`) and
   of the storm — are a flux from below: the point scatters it as ω'·(1/2 + 3/4·g'·μ) (downward, toward the fire, brighter),
   and in the shadow of puffs beneath it, as e^(−kτ); the surroundings' glow (`fireAround`) fades along the way as e^(−kτ)
   (half as from a bright half-space). In a thick pall the light is seen from a depth of one mean free path (less than a
