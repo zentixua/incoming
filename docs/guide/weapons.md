@@ -73,7 +73,8 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   A room is the air around the charge under a roof or a ceiling, a cave or a bunker as much as a house: an empty
   window or door is a vent, not open air, so a room whose windows are already gone still holds the gases long enough.
   A charge that breaches a wall from outside sends the part of its gases that went through the breach into the room
-  behind, and that room's walls go too.
+  behind. A Shahed's or a Grad's share blows that room's walls out; a Lancet's is too little for brick and concrete
+  walls, which stand while its windows, doors and plank roof go: the gases can never push harder than their heat allows.
 - **The crater** follows the law for a charge on the ground: about 0.65·∛W metres across and a quarter of that deep,
   a little smaller in rock, a little larger in waterlogged ground under water; dry sand and the gravel of a rail bed dig
   like soil. A crater is only dug where the blast is at the ground. A missile crater is a pit two to three blocks across

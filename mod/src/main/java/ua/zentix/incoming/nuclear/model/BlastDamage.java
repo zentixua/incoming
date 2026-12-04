@@ -31,7 +31,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p><b>Indoor gases</b> (UFC 3-340-02, 2008, fig. 2-152; power fit — estimate, ±30 % in the graph's middle):
  * P_qs ≈ 2.25·(W/V)^0.72 MPa, V — free volume, m³. Pressure lasts until gases escape through openings: decay time
  * τ = V / (C_d·A·c), C_d 0.6, c — 340 m/s (estimate: gas escaping an opening at sound speed); gas impulse is P_qs·τ.
- * Without openings τ is infinite — walls bear pressure alone.
+ * Without openings τ is infinite — walls bear pressure alone. The fit covers the chart's range; below about 0.03 kg/m³
+ * its 0.72 power would give more pressure than the gases hold: there P_qs is the energy bound (γ − 1)·Q·W/V, air γ 1.4
+ * and Q the TNT heat of combustion, 15 MJ/kg (detonation 4.6 MJ/kg plus afterburning in the room's air; Cooper,
+ * <i>Explosives Engineering</i>, 1996): the most any charge can raise a room's pressure.
  */
 public final class BlastDamage {
     /** Jarrett's impulse-to-pressure transition, kg TNT. */
@@ -120,10 +123,17 @@ public final class BlastDamage {
         return need >= iPas ? 0 : 1 - need / iPas;
     }
 
-    /** Explosion gas pressure for {@code tntKg} in enclosed volume {@code volumeM3}, kPa (UFC 3-340-02, fit — estimate). */
+    /** Air's heat capacity ratio and TNT's heat of combustion, J/kg, for the gas energy bound (class javadoc). */
+    private static final double AIR_GAMMA = 1.4, TNT_COMBUSTION = 15e6;
+
+    /**
+     * Explosion gas pressure for {@code tntKg} in enclosed volume {@code volumeM3}, kPa: the UFC 3-340-02 fit (estimate),
+     * at most the gases' energy bound (class javadoc).
+     */
     public static double quasiStaticKpa(double tntKg, double volumeM3) {
         if (tntKg <= 0 || volumeM3 <= 0) return 0;
-        return 2250 * Math.pow(tntKg / volumeM3, 0.72);
+        double density = tntKg / volumeM3;
+        return Math.min(2250 * Math.pow(density, 0.72), (AIR_GAMMA - 1) * TNT_COMBUSTION * density / 1000);
     }
 
     /** Gas pressure duration in volume {@code volumeM3} with openings {@code ventM2}, s (infinity — no openings). */

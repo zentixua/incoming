@@ -73,7 +73,9 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`.
   walls, impulse until vented through openings (glass, fragile blocks, wooden doors/hatches, breaches). A contact charge
   that breaches a wall from outside (`Room.find` finds nothing at the charge) loads the room behind the breach
   (`behindBreach`, up to 3 exit cells by ray count) with `gasShare` = breach rays exiting into it / all rays (est.).
-  `BreachGasGameTests`.
+  `quasiStaticKpa` = the UFC fit, at most the energy bound (γ − 1)·Q·W/V (TNT combustion 15 MJ/kg): below ~0.03 kg/m³,
+  outside the UFC chart, the fit would exceed the gases' energy (a Lancet's breach share in a house room: 26 kPa, not
+  54). `BreachGasGameTests`.
 - Bodies (mobs, players and other entities): `nuclear/world/BlastBody.Wave` (open-field pressure where the center is
   visible, `getSeenPercent`; in a room the gases) down to 0.8 psi (glass fragments); items, frames, carts at 4 psi.
   Bodies and blocks form one front nearest-first (`StagedExplosion.FRONT`): a block broken before the front reaches a

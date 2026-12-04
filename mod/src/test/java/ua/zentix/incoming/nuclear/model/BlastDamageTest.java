@@ -101,6 +101,25 @@ class BlastDamageTest {
         assertTrue(BlastDamage.breaks(kpa, kpa * 1000 * BlastDamage.ventSeconds(200, 8), BlastModel.kpa(12 * BlockResponse.JITTER_MAX)));
     }
 
+    /**
+     * Below the UFC chart (about 0.03 kg/m³) the gases' energy bounds their pressure: a Lancet's breach share (0.44 kg)
+     * in a 100 m³ room gives 0.4 × 15 MJ/kg × 0.0044 kg/m³ = 26 kPa, below the masonry B level (the fit's 54 kPa is more
+     * than the gases hold), so brick walls stand; the Shahed's room keeps the fit.
+     */
+    @Test
+    void lightGasesInABigRoomStayWithinTheirEnergy() {
+        assertEquals(26.4, BlastDamage.quasiStaticKpa(0.44, 100), 0.1);
+        assertEquals(2250 * Math.pow(50 / 108.0, 0.72), BlastDamage.quasiStaticKpa(50, 108), 1e-9);
+        // continuous where the two meet, and never above the bound
+        for (double w = 0.01; w < 100; w *= 1.3) {
+            double kpa = BlastDamage.quasiStaticKpa(w, 100);
+            assertTrue(kpa <= 6000 * w / 100 + 1e-9 && kpa <= 2250 * Math.pow(w / 100, 0.72) + 1e-9, w + " kg: " + kpa);
+        }
+        double pc = BlastModel.kpa(12);
+        double lancet = BlastDamage.quasiStaticKpa(0.44, 100);
+        assertTrue(!BlastDamage.breaks(lancet, lancet * 1000 * BlastDamage.ventSeconds(100, 12), pc), "brick walls stand a Lancet's breach gases");
+    }
+
     /** A broken block at the threshold dampens the wave, deep in the zone it hardly interferes. */
     @Test
     void brokenBlockPassesTheRest() {
