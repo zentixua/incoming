@@ -101,7 +101,7 @@ public final class Warheads {
                                 List<BlockPos> holed) {
         long t0 = System.nanoTime();
         StrikeWorld world = StrikeWorld.get(level);
-        world.add(new SurfaceBlast(level, weapon, pos, projectile, owner, level.random.nextLong(), impact(round, owner, weapon), holed));
+        world.add(new SurfaceBlast(level, weapon, pos, projectile, owner, level.random.nextLong(), impact(round, owner, weapon), holed, null));
         world.impactCost().step(System.nanoTime() - t0);
     }
 
@@ -112,7 +112,15 @@ public final class Warheads {
 
     /** Same, after the body punched through {@code holed} blocks ({@link ContactPath}). */
     public static void testDetonate(ServerLevel level, WeaponType weapon, Vec3 pos, @Nullable Entity projectile, long seed, List<BlockPos> holed) {
-        StrikeWorld.get(level).add(new SurfaceBlast(level, weapon, pos, projectile, null, seed, null, holed));
+        StrikeWorld.get(level).add(new SurfaceBlast(level, weapon, pos, projectile, null, seed, null, holed, null));
+    }
+
+    /**
+     * Tests and the dev hit command: a body's contact burst at {@code pos} after {@code holed} ({@link ContactPath#burst}),
+     * with no projectile entity, its {@code heading} as the warhead axis a projectile supplies ({@link #axis}).
+     */
+    public static void detonateHeading(ServerLevel level, WeaponType weapon, Vec3 pos, List<BlockPos> holed, Vec3 heading) {
+        StrikeWorld.get(level).add(new SurfaceBlast(level, weapon, pos, null, null, level.random.nextLong(), null, holed, heading));
     }
 
     /**
@@ -639,7 +647,7 @@ public final class Warheads {
         private final List<StagedExplosion> main;
 
         SurfaceBlast(ServerLevel level, WeaponType weapon, Vec3 pos, @Nullable Entity direct, @Nullable UUID ownerId, long seed,
-                     ImpactWork.@Nullable Impact impact, List<BlockPos> holed) {
+                     ImpactWork.@Nullable Impact impact, List<BlockPos> holed, @Nullable Vec3 heading) {
             this.weapon = weapon;
             this.pos = pos;
             WeaponSpec spec = weapon.spec();
@@ -664,7 +672,7 @@ public final class Warheads {
                 this.reach = reach;
                 this.born = level.getGameTime();
                 this.seed = seed;
-                this.axis = axis(direct);
+                this.axis = heading != null && heading.lengthSqr() > 1e-8 ? heading.normalize() : axis(direct);
                 // Charge on craft: no crater/fuel ball, hull rather than ground. Projectile supplies craft impact point
                 // already in world (StrikeProjectile: SubLevels.toWorld); also check craft whose bounds contain point.
                 inPlots = SubLevels.inPlotGrid(level, new net.minecraft.world.level.ChunkPos(BlockPos.containing(pos)));

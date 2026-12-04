@@ -5,10 +5,14 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.incoming.Incoming;
@@ -25,7 +29,8 @@ import java.util.Map;
  * A small house as players build it (8×8 hollow brick shell with a brick floor, plank roof, glass panes in every wall),
  * struck as a projectile's block contact does ({@link ContactPath#burst(ServerLevel, WeaponType, Vec3, Vec3)}, then the
  * detonation with its holed blocks), with the
- * game's own glass shatter on: a Shahed diving through the roof blows the room out.
+ * game's own glass shatter on: a Shahed diving through the roof blows the room out; a cruise missile into a wall or through a
+ * window ruins the house.
  */
 @GameTestHolder(Incoming.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -59,7 +64,7 @@ public final class HouseHitGameTests {
         Vec3 dir = new Vec3(0, -19.5, 15).normalize();
         Vec3 contact = h.absoluteVec(new Vec3(32.5, 17, 31.5));
         ContactPath.Burst b = ContactPath.burst(level, w, contact, dir);
-        Warheads.detonate(level, w, b.at(), null, null, null, b.holed());
+        Warheads.detonateHeading(level, w, b.at(), b.holed(), dir);
         h.succeedWhen(() -> {
             h.assertTrue(StrikeWorld.get(level).idle(), "strike unfinished");
             int gone = 0;
@@ -68,6 +73,60 @@ public final class HouseHitGameTests {
                     h.relativeVec(b.at()), b.holed().size(), mob.isAlive() ? String.format(Locale.ROOT, "%.1f", mob.getHealth()) : "dead");
             Incoming.LOG.info("HOUSEHIT {}", got);
             h.assertTrue(gone * 5 >= walls.size() * 4, got);
+        });
+    }
+
+    /**
+     * A cruise missile flying level into the windowed brick house's north wall at window height, beside a window: the
+     * charge goes off in the wall face, its breach and wave wreck the house: at least half the walls break and the mob
+     * inside dies.
+     */
+    @GameTest(template = "range", timeoutTicks = 600, batch = "house_hit", skyAccess = true)
+    public static void missileIntoTheWallRuinsTheHouse(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        Map<BlockPos, BlockState> walls = house(h, Blocks.BRICKS);
+        var mob = h.spawnWithNoFreeWill(EntityType.VILLAGER, new Vec3(31.5, 13, 32.5));
+        WeaponType w = WeaponType.MISSILE;
+        Vec3 dir = new Vec3(0, -0.03, 1).normalize();
+        Vec3 contact = h.absoluteVec(new Vec3(34.5, 14.5, 28 - 1e-5));
+        ContactPath.Burst b = ContactPath.burst(level, w, contact, dir);
+        Warheads.detonateHeading(level, w, b.at(), b.holed(), dir);
+        h.succeedWhen(() -> {
+            h.assertTrue(StrikeWorld.get(level).idle(), "strike unfinished");
+            int gone = 0;
+            for (var e : walls.entrySet()) if (!level.getBlockState(e.getKey()).is(e.getValue().getBlock())) gone++;
+            String got = String.format(Locale.ROOT, "walls broken %d/%d, burst %s, holed %d, mob %s", gone, walls.size(),
+                    h.relativeVec(b.at()), b.holed().size(), mob.isAlive() ? String.format(Locale.ROOT, "%.1f", mob.getHealth()) : "dead");
+            Incoming.LOG.info("MISSILEHIT {}", got);
+            h.assertTrue(gone * 2 >= walls.size() && !mob.isAlive(), got);
+        });
+    }
+
+    /**
+     * A cruise missile flying level through a window pane of the brick house: its nose pierces the pane, it crosses the
+     * room and goes off in the far wall, inside the house; the room's gases ruin it: at least half the walls break and
+     * the mob inside dies.
+     */
+    @GameTest(template = "range", timeoutTicks = 600, batch = "house_hit", skyAccess = true)
+    public static void missileThroughAWindowRuinsTheHouse(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        Map<BlockPos, BlockState> walls = house(h, Blocks.BRICKS);
+        var mob = h.spawnWithNoFreeWill(EntityType.VILLAGER, new Vec3(29.5, 13, 32.5));
+        WeaponType w = WeaponType.MISSILE;
+        Vec3 from = h.absoluteVec(new Vec3(31.5, 14.6, 10)), to = h.absoluteVec(new Vec3(31.5, 14.4, 40));
+        Vec3 dir = to.subtract(from).normalize();
+        BlockHitResult hit = level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, CollisionContext.empty()));
+        h.assertTrue(hit.getType() == HitResult.Type.BLOCK && level.getBlockState(hit.getBlockPos()).is(Blocks.GLASS_PANE), "the missile meets the pane first");
+        ContactPath.Burst b = ContactPath.burst(level, w, hit.getLocation(), dir);
+        Warheads.detonateHeading(level, w, b.at(), b.holed(), dir);
+        h.succeedWhen(() -> {
+            h.assertTrue(StrikeWorld.get(level).idle(), "strike unfinished");
+            int gone = 0;
+            for (var e : walls.entrySet()) if (!level.getBlockState(e.getKey()).is(e.getValue().getBlock())) gone++;
+            String got = String.format(Locale.ROOT, "walls broken %d/%d, burst %s, holed %d, mob %s", gone, walls.size(),
+                    h.relativeVec(b.at()), b.holed().size(), mob.isAlive() ? String.format(Locale.ROOT, "%.1f", mob.getHealth()) : "dead");
+            Incoming.LOG.info("MISSILEWINDOW {}", got);
+            h.assertTrue(gone * 2 >= walls.size() && !mob.isAlive(), got);
         });
     }
 
@@ -93,7 +152,7 @@ public final class HouseHitGameTests {
         Vec3 dir = new Vec3(15, -19.5, 0).normalize();
         Vec3 contact = h.absoluteVec(new Vec3(28 - 1e-5, 13.5, 31.5));
         ContactPath.Burst b = ContactPath.burst(level, w, contact, dir);
-        Warheads.detonate(level, w, b.at(), null, null, null, b.holed());
+        Warheads.detonateHeading(level, w, b.at(), b.holed(), dir);
         h.succeedWhen(() -> {
             h.assertTrue(StrikeWorld.get(level).idle(), "strike unfinished");
             int gone = 0, far = 0;

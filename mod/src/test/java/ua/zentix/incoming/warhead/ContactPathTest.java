@@ -97,6 +97,16 @@ class ContactPathTest {
         assertTrue(p.burst().real() > -0.1 && p.burst().real() < 2, "burst " + p.burst());
     }
 
+    /**
+     * A deck over a river: the nose pierces the boards and the path ends at the water four cells down; the charge goes
+     * off there, not at the deck.
+     */
+    @Test
+    void deckOverWaterBurstsAtTheWater() {
+        ContactPath.Plan p = plan(WeaponSpec.MISSILE, PLANKS, AIR, AIR, AIR, AIR);
+        assertTrue(p.burst().cell() >= 4, "burst " + p.burst());
+    }
+
     /** The missile on open ground goes off just under the surface, as at contact: craters keep their law. */
     @Test
     void groundBurstsStayAtTheSurface() {

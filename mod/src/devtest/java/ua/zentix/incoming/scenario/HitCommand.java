@@ -44,7 +44,7 @@ public final class HitCommand {
                                     Vec3 dir = to.subtract(from).normalize(), contact = hit.getLocation();
                                     ContactPath.Burst b = ContactPath.burst(level, w, contact, dir);
                                     Incoming.LOG.info("SCENARIO hit {} contact {} burst {} holed {}", w, contact, b.at(), b.holed().size());
-                                    Warheads.detonate(level, w, b.at(), null, null, null, b.holed());
+                                    Warheads.detonateHeading(level, w, b.at(), b.holed(), dir);
                                     return 1;
                                 }))))));
     }

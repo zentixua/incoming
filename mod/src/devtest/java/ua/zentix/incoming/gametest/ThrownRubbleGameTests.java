@@ -57,7 +57,7 @@ public final class ThrownRubbleGameTests {
         Vec3 dir = new Vec3(0, -19.5, 15).normalize();
         Vec3 contact = h.absoluteVec(new Vec3(x0 + 4.5, FLOOR + 5, z0 + 3.5));
         ContactPath.Burst b = ContactPath.burst(level, WeaponType.DRONE, contact, dir);
-        Warheads.detonate(level, WeaponType.DRONE, b.at(), null, null, null, b.holed());
+        Warheads.detonateHeading(level, WeaponType.DRONE, b.at(), b.holed(), dir);
     }
 
     /**

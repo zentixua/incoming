@@ -153,11 +153,14 @@ public final class ContactPath {
         double trigger = Double.NaN;
         // when the charge reached the last element the nose pierced: a fuze that meets nothing behind it functions there
         double piercedAt = Double.NaN;
-        boolean hole = false, inElement = false;
+        boolean hole = false, inElement = false, cut = false;
         for (int i = 0; i < MAX_CELLS && !(trigger + fuze <= t); i++) {
             Cell c = cell(cells, read, i);
             double v = run.speed();
-            if (c == null || c.kind() == Penetration.Kind.STOP) break;
+            if (c == null || c.kind() == Penetration.Kind.STOP) {
+                cut = true;
+                break;
+            }
             if (c.real() > 0) {
                 if (!inElement) {
                     inElement = true;
@@ -194,12 +197,13 @@ public final class ContactPath {
                 t += w / v;
             }
         }
-        if (Double.isNaN(trigger) && !Double.isNaN(piercedAt)) {
-            // only air behind the last element the nose pierced, as far as the path is read: the fuze functions on that
+        if (Double.isNaN(trigger) && !cut && !Double.isNaN(piercedAt)) {
+            // only air behind the last element the nose pierced as far as the path is read: the fuze functions on that
             // element (a burst there, never in mid-air at the end of the read path)
             trigger = piercedAt;
         } else if (Double.isNaN(trigger)) {
-            // the path ended before the charge met matter: it closes on where the nose ended
+            // the path ended (fluid, an unbreakable block, the ready world's edge) before the charge met matter: it closes
+            // on where the nose ended
             t += offset / Math.max(1e-9, run.speed() > 0 ? run.speed() : speed);
             offset = 0;
             trigger = t;

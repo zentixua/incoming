@@ -37,7 +37,8 @@ import java.util.function.LongSupplier;
  * only into ready chunks with ready neighbours, never into the Sable plot grid, never into fluid, never into a cell another
  * strike removed while that strike is open, never onto a mob or a player, where the strike's claim context allows
  * ({@link BlastArea#claims}); the strike's {@code world.debris_stay} off places none. A piece whose path leaves the ready
- * world is lost; one driven into what backs it is crushed in place.
+ * world is lost; one driven into what backs it is crushed in place, one thrown slowly off what it stood on tips into the
+ * next cell along its throw.
  */
 final class ThrownRubble implements UnitQueue.Job {
     /** Longest flight, s: a piece launched at the highest speeds the law gives comes down well before. */
@@ -147,7 +148,7 @@ final class ThrownRubble implements UnitQueue.Job {
         BlockPos from = piece.from();
         ThrowLaw.Flight f = new ThrowLaw.Flight(from.getX() + 0.5, from.getY() + 0.5, from.getZ() + 0.5, piece.v()[0], piece.v()[1], piece.v()[2],
                 StrikeSupport.density(piece.state()), piece.thickness());
-        int lx = from.getX(), ly = from.getY(), lz = from.getZ();
+        int lx = from.getX(), ly = from.getY(), lz = from.getZ(), bx = lx, by = ly, bz = lz;
         boolean landed = false;
         while (f.t < MAX_FLIGHT) {
             f.step(STEP_M, STEP_S);
@@ -156,15 +157,34 @@ final class ThrownRubble implements UnitQueue.Job {
             if (y < level.getMinBuildHeight() || !Terrain.ready(level, x >> 4, z >> 4)) break;
             if (y < level.getMaxBuildHeight() && !FallingBlock.isFree(level.getBlockState(m.set(x, y, z)))) {
                 landed = true;
+                bx = x;
+                by = y;
+                bz = z;
                 break;
             }
             lx = x;
             ly = y;
             lz = z;
         }
-        // a piece driven straight into what backs it (a floor into the ground, a wall into a bank) never leaves its cell:
-        // it is crushed there and leaves no block
-        if (!landed || lx == from.getX() && ly == from.getY() && lz == from.getZ() || !writable(level, lx, lz, safe)) {
+        if (landed && lx == from.getX() && ly == from.getY() && lz == from.getZ()) {
+            // it met what stays before leaving its own cell: driven into it (a floor into the ground, a wall into a bank),
+            // it is crushed and leaves no block; thrown slowly off what it stood on, it tips over into the next cell
+            // along its throw and comes to rest at the wall's foot
+            float[] v = piece.v();
+            double speed = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+            double into = v[0] * (bx - lx) + v[1] * (by - ly) + v[2] * (bz - lz);
+            if (speed == 0 || into > 0.5 * speed || v[0] == 0 && v[2] == 0) {
+                stats.lost++;
+                return false;
+            }
+            if (Math.abs(v[0]) >= Math.abs(v[2])) lx += v[0] > 0 ? 1 : -1;
+            else lz += v[2] > 0 ? 1 : -1;
+            if (!Terrain.ready(level, lx >> 4, lz >> 4) || !FallingBlock.isFree(level.getBlockState(m.set(lx, ly, lz)))) {
+                stats.lost++;
+                return false;
+            }
+        }
+        if (!landed || !writable(level, lx, lz, safe)) {
             stats.lost++;
             return false;
         }
