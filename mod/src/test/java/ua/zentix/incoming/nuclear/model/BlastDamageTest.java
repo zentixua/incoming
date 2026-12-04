@@ -120,6 +120,20 @@ class BlastDamageTest {
         assertTrue(!BlastDamage.breaks(lancet, lancet * 1000 * BlastDamage.ventSeconds(100, 12), pc), "brick walls stand a Lancet's breach gases");
     }
 
+    /**
+     * Gases fill a room with its windows and doorways (a 5×5×4 room with one window, or with a whole wall missing), not
+     * the air under an eave (a 24 m strip one block deep and 4 high, open along its length) or a 3×3×3 porch open on
+     * three sides: those vent within one sound crossing.
+     */
+    @Test
+    void onlyEnclosedSpacesHoldGas() {
+        assertTrue(BlastDamage.holdsGas(100, 1));
+        assertTrue(BlastDamage.holdsGas(100, 20));
+        assertTrue(BlastDamage.holdsGas(100, 0));
+        assertTrue(!BlastDamage.holdsGas(96, 104));
+        assertTrue(!BlastDamage.holdsGas(27, 27));
+    }
+
     /** A broken block at the threshold dampens the wave, deep in the zone it hardly interferes. */
     @Test
     void brokenBlockPassesTheRest() {

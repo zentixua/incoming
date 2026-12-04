@@ -806,7 +806,9 @@ final class StagedExplosion implements UnitQueue.Job {
         /**
          * Enclosure at {@code centre}: the covered air connected to it (under a roof, ceiling, deck or rock); open-sky air
          * around it is an opening it vents through. Null if {@code centre} is under open sky, sealed in solid, the covered
-         * air exceeds {@link #ROOM_CELLS} (a hall or cave system too large to hold pressure) or reaches an unready chunk.
+         * air exceeds {@link #ROOM_CELLS} (a hall or cave system too large to hold pressure), its open-sky openings vent it
+         * too fast to hold gas ({@link BlastDamage#holdsGas}: the air under an eave, a porch or a bridge) or it reaches an
+         * unready chunk. Broken walls and fragile vents count only in the vent time: they open once they move.
          */
         @Nullable
         static Room find(ServerLevel level, Vec3 centre, Set<BlockPos> broken) {
@@ -814,7 +816,7 @@ final class StagedExplosion implements UnitQueue.Job {
             LongOpenHashSet cells = new LongOpenHashSet();
             LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
             List<BlockPos> walls = new ArrayList<>();
-            int vents = 0;
+            int vents = 0, open = 0;
             BlockPos start = BlockPos.containing(centre);
             if (!level.isInWorldBounds(start) || !Terrain.ready(level, start) || !covered(level, start)) return null;
             seen.add(start.asLong());
@@ -836,6 +838,7 @@ final class StagedExplosion implements UnitQueue.Job {
                 // Air under open sky is outside: an opening the gases vent through (an empty window, a doorway, a hole).
                 if (!covered(level, p)) {
                     vents++;
+                    open++;
                     continue;
                 }
                 cells.add(p.asLong());
@@ -845,7 +848,7 @@ final class StagedExplosion implements UnitQueue.Job {
                     if (seen.add(n)) queue.enqueue(n);
                 }
             }
-            return new Room(cells, walls, vents, 0);
+            return BlastDamage.holdsGas(cells.size(), open) ? new Room(cells, walls, vents, 0) : null;
         }
 
         /**

@@ -71,4 +71,42 @@ public final class HouseHitGameTests {
             h.assertTrue(gone * 5 >= walls.size() * 4, got);
         });
     }
+
+    /**
+     * A free-standing brick wall 24 long and 4 high under a stair eave, open behind: a Shahed on its face under the eave
+     * breaks it around the burst by the wave (masonry median about 5 m), never along its whole length, because the air
+     * under the eave is open along its side and holds no gas.
+     */
+    @GameTest(template = "range", timeoutTicks = 600, batch = "house_hit", skyAccess = true)
+    public static void shahedUnderAnEaveBreaksTheWallLocally(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        Map<BlockPos, BlockState> wall = new LinkedHashMap<>();
+        for (BlockPos r : BlockPos.betweenClosed(20, 11, 18, 36, 20, 45)) {
+            BlockState s = r.getY() == 11 ? Blocks.DIRT.defaultBlockState()
+                    : r.getX() == 28 && r.getY() <= 15 && r.getZ() >= 20 && r.getZ() <= 43 ? Blocks.BRICKS.defaultBlockState()
+                    : r.getY() == 16 && (r.getX() == 27 || r.getX() == 28) && r.getZ() >= 20 && r.getZ() <= 43 ? Blocks.BRICK_STAIRS.defaultBlockState()
+                    : Blocks.AIR.defaultBlockState();
+            BlockPos a = h.absolutePos(r).immutable();
+            level.setBlock(a, s, Block.UPDATE_ALL);
+            if (s.is(Blocks.BRICKS)) wall.put(a, s);
+        }
+        WeaponType w = WeaponType.DRONE;
+        Article a = w.spec().striker().article();
+        Vec3 dir = new Vec3(15, -19.5, 0).normalize();
+        Vec3 contact = h.absoluteVec(new Vec3(28 - 1e-5, 13.5, 31.5));
+        ContactPath.Burst b = ContactPath.burst(level, a, w.spec().fuze(), contact, dir, a.impact().speed());
+        Warheads.detonate(level, w, b.at(), null, null, null, b.holed());
+        h.succeedWhen(() -> {
+            h.assertTrue(StrikeWorld.get(level).idle(), "strike unfinished");
+            int gone = 0, far = 0;
+            for (var e : wall.entrySet()) {
+                if (level.getBlockState(e.getKey()).is(e.getValue().getBlock())) continue;
+                gone++;
+                if (Vec3.atCenterOf(e.getKey()).distanceTo(b.at()) > 9) far++;
+            }
+            String got = String.format(Locale.ROOT, "wall broken %d/%d, beyond 9 m %d, burst %s", gone, wall.size(), far, h.relativeVec(b.at()));
+            Incoming.LOG.info("EAVEHIT {}", got);
+            h.assertTrue(gone > 0 && far == 0, got);
+        });
+    }
 }

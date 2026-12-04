@@ -141,6 +141,16 @@ public final class BlastDamage {
         return ventM2 <= 0 ? Double.POSITIVE_INFINITY : volumeM3 / (VENT_CD * ventM2 * VENT_SPEED);
     }
 
+    /**
+     * Whether gases build a quasi-static pressure in {@code volumeM3} with {@code openM2} of openings standing when the
+     * charge goes off: they do when venting takes longer than one sound crossing of the space (V^1/3 / c, est.: the least
+     * time the reflections need to even the pressure out). A space open along a whole side (under an eave, a porch, a
+     * bridge: A/V^2/3 above 1/C_d, about 1.7) vents first and holds none.
+     */
+    public static boolean holdsGas(double volumeM3, double openM2) {
+        return ventSeconds(volumeM3, openM2) > Math.cbrt(volumeM3) / VENT_SPEED;
+    }
+
     /** Equal-damage curve for threshold P_c: pressure decreases, impulse increases with charge. */
     private static final class Curve {
         final double[] p = new double[NODES], i = new double[NODES];
