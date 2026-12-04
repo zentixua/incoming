@@ -98,19 +98,24 @@ paths:
   at the share it leaves (`heroShare`). The fire-light balls' loop has a bound the compiler cannot fold (unrolled, its eight
   envelope samples inlined every kind's density: compiler memory 1126 → 910 MB).
   Near and far, as current engines draw many smoke volumes (Frostbite's and Unreal's local fog volumes and particles in the
-  froxel fog, Hillaire 2015; Wronski 2014): in a frame of these volumes alone (`Frame.heroesOnly`) the per-pixel ray marches
-  only the `Quality.heroNear` (LOW 4, MEDIUM 6, HIGH 10; half below LOW, `PallPass.nearCount`) largest on screen (`HeroTiles.score`: half-diagonal over the box's
-  nearest distance plus a twentieth of its size and a hundredth of its centre's distance; over the centre's distance less half
-  the size every box around the eye scored the same, and a raid seen from inside took dozens), and every other volume of the
-  table goes to the screen grid: the near volume's froxels (`fx_hero_froxel`, `hero.glsl` `heroGridCell`; the pall's own atlases,
-  reprojection and sums, idle in such frames) sliced to `HeroTiles.gridFar` (the farthest grid volume's far depth, a power of two
-  in 256–16384 blocks; the previous volume keeps its own slicing, `HeroGridPrev`). A volume's ray weight (texel 11.w) rises
-  smoothly across ±15 % of the size threshold, which follows the `heroNear`-th size over `NEAR_SETTLE` 0.3 s, so it crossfades
-  between ray and grid, never pops; the ray never takes more than 1.5 `heroNear` (the threshold's lag after a jump). A cloud
-  close by stays in the ray: the grid drew a young cap 80 m away as a smooth black ball and its bounds as a ring (frames), the
-  ray its billows; the grid suits what is a few dozen cells across or less. Grid cells light a cloud's billows (their own
-  shadow) when it is `HERO_FINE_PX` pixels across. Scene bench (floor rung, 2560 × 1600, near count 10): the ray's near volumes
-  cost 4–8 ms, the grid's cells 2–4, its carve 1–4, the light cache 0.2–1.4 from 16 to 300 strikes.
+  froxel fog, Hillaire 2015; Wronski 2014): in a frame of these volumes alone (`Frame.heroesOnly`) every volume goes to the
+  screen grid (`HeroTiles.bin` with the grid: flag 0 in texel 11.w; only one wholly past `GRID_FAR_MAX` keeps the per-pixel ray,
+  flag 1): the near volume's froxels (`fx_hero_froxel`, `hero.glsl` `heroGridCell`; the pall's own atlases, reprojection and
+  sums, idle in such frames) sliced to `HeroTiles.gridFar` (the farthest grid volume's far depth, a power of two in 256–16384
+  blocks; the previous volume keeps its own slicing, `HeroGridPrev`). The per-pixel ray beside the grid (the largest few on
+  screen, crossfading by size) drew hard planes, straight cuts, slabs and a dark mass with a hole where ray and grid met in a raid
+  (frames against the all-ray reference, `INCOMING_DIAG_NEAR` > 0); the grid alone draws a raid clean in every render and a
+  Shahed-136 or Grad cloud from ~140 m as the split did. Billows come back at the pixel by the carve (below), not a close
+  cloud's light: the cells hold a cell's mean colour, and a young Shahed-136 cap seen at a 77 m view draws as a flatter dark
+  mass than the ray's (billow contrast, the luminance high-pass inside the cloud: 26 against the ray's 36 at 8 s). Limit,
+  for the volume smoke redesign (#881): lighting the carve's first large crossing at the pixel failed both ways. One lit
+  sample at an assumed place fell between billows (26); a whole march of the crossing gave 36 and the base's fire glow
+  but brought the ray's own defects into a raid (jagged black blobs under the clouds in most of 10 renders of camera 1a,
+  none in grid-only renders) and cost `fx_pall_hero` 168 → 235 AMD VGPRs. AMD's compiler is fickle in this program:
+  a second light call in the carve, state kept over the walk's billow samples, an int flag or a second factor where the
+  grid is read, or one `min` in `heroFlatD`'s test each took it to 228–261 (`tools/amd_shader_check.py`, variants). Grid cells light a cloud's billows (their own shadow) when it is `HERO_FINE_PX` pixels across. Scene bench (floor
+  rung, 2560 × 1600, 100 strikes, GPU p50 outside / edge / inside): grid alone 12.9 / 19.6 / 20.0 ms against the split's
+  15.3 / 24.1 / 25.4.
   The grid's lists are clusters, as clustered lighting's (`HeroTiles.gridLists`, `MushroomField.GRID_ROW`): 16 × 9 screen tiles ×
   `BINS` 16 depth bins of the grid's slices, each entry the volume and the slices its boxes reach there packed in one float
   (`HeroTiles.packed`); a cell skips an entry outside its slice unread. A cell walks its cluster's first `GRID_WALK` 24 entries
@@ -144,11 +149,11 @@ paths:
   (`ScreenGrid*ProbeTest`). A grid letting more than `GRID_CLEAR` 0.99 through is
   not carved; a ray the cells hold opaque is (they fill the gaps between a young raid's columns: left to them its base and
   flanks are one smooth mass with a flat bottom; `ScreenGridOpaqueGapTest`). Tighter walk bounds draw a halo and blocks where
-  they stop (16, 24, 40 by frames against the all-ray reference; 80 is no cheaper on the bench). Under a 300-strike raid's base a bound stops 6.7 % of rays. Pitfall: a stopped ray beside one of the next tile carved whole draws a straight seam on the tile line; `GRID_CARVE` stops no ray of a 150-strike raid seen from 400 m or 2 km (`carveWalkCost`), but `GRID_CARVE_READS` stops 48 % of rays with the eye inside a 150-strike raid, 94 % in a 300-strike one. `heroGridTo` is read at one place, `heroSetup`'s last pass
+  they stop (16, 24, 40 by frames against the all-ray reference; 80 is no cheaper on the bench). Pitfall: a stopped ray beside one of the next tile carved whole draws a straight seam on the tile line. A volume is listed in every bin its boxes reach, so each cluster lists the volumes begun in an earlier bin first and counts them in its header's third value (`HeroTiles.gridLists`); the walk starts each bin after them (read from the list's start, the re-listed ones stopped 48 % of rays inside a 150-strike raid at `GRID_CARVE_READS`: blocks through a raid's cloud in the final clip). No ray of a 150-strike raid stops at a bound, from inside it, 400 m, 2 km or camera 1a (`carveWalkCost`); in a 300-strike raid a bound stops 17 % of rays from inside it, 4 % from 400 m or camera 1a. `heroGridTo` is read at one place, `heroSetup`'s last pass
   (inlined twice it doubled its code in the volumes' ray). The composite's surface split
-  (`heroBoxesTo`) walks the grid's clusters too, bounded by entries read (`GRID_SPLIT_READS`): a volume is listed in every bin
-  its boxes reach, and counted only when taken a pixel inside a raid read 450 entries (939 at most). Cost splits on the scene bench: `INCOMING_DIAG_NEAR` (near
-  count, 0 all in the grid), `INCOMING_DIAG_RAYS` (65536: no carve) and `INCOMING_DIAG_RUNG` (−2: a client scenario follows the
+  (`heroBoxesTo`) walks the grid's clusters too, from each bin's first volume begun there, bounded by entries read
+  (`GRID_SPLIT_READS`). Cost splits on the scene bench: `INCOMING_DIAG_NEAR` (above 0: every
+  volume in the per-pixel ray, the all-ray reference), `INCOMING_DIAG_RAYS` (65536: no carve) and `INCOMING_DIAG_RUNG` (−2: a client scenario follows the
   GPU budget as in play instead of pinning the setting) are read from the client's environment.
   GLSL: `smooth` is a reserved word (a variable named so failed the program in game, not in AMD's compiler check). Carving only the front-most volume left merged raid clouds with box-straight edges, holes and arcs (45 s frames).
   Records of each cell's strongest volumes (per cell, then per column) failed by frames: a cell's samples miss thin envelopes most
@@ -179,7 +184,11 @@ paths:
   (`ShapeTrack`), rebuilt every 4 % of their age (most overdue first, `volPlan`, ~1 ms a frame): a rebuild starts from the
   drawn shape toward the model's one interval ahead, never snaps (snapping an extrapolated shape popped every edge), and a
   starved track moves on by the rate of its last two model targets, never the drawn rate (that fed corrections back:
-  `ShapeTrackTest`). Screen tiles (`HeroTiles`, 32 × 18; a matter row by its capsules; each cloud binned as its column and its low parts' own
+  `ShapeTrackTest`). A part one end lacks keeps the other end's shape and fades by its extinction, and every drawn shape
+  takes its box and column (texels 10, 11, 15) from its drawn parts (`HeroShape.bounds`): carried along as floats of their
+  own, the corners left a raid's ending stems and moved-on low dust up to 450 m outside, and the ray, which marches only the
+  box, cut them flat: straight-edged sheets and a dark mass over the bay at camera 1a in a third of the renders
+  (`drawnPartsStayInTheirBox`, `aPartEndingFadesInPlace`). Screen tiles (`HeroTiles`, 32 × 18; a matter row by its capsules; each cloud binned as its column and its low parts' own
   discs, texel 15) list every box they overlap, nearest first, in one shared pool (tile headers, then the entries: a raid
   peak asks 231 of its densest tile, 53 000 of 95 000, `RaidTilesTest`; fixed lists of 64 dropped the far half at
   135–140 s; past the pool every tile keeps the same most, its nearest) and feed the ray: the tile's clouds front to back, each with its own air, stopping when opaque; steps shared
@@ -190,6 +199,17 @@ paths:
   volume alone, the rows drew it 20 times denser, `Review852SkirtPathsTest`); the model keeps the whole mass for its
   laws and life; the wave-lifted ground
   dust at its law (GroundDust settles it by size bins: at the skirt's share it drew 5 % of the law).
+  Both stand on the lowest surface under a tenth of their dust (`HeroShape.LOW_SHARE`), as tall as their clumps' tops over
+  that base (`HeroShape.Low`): dust that fell off a roof or a tower top takes them down to the street once that share has
+  landed, a small low cell stays out of it, and level ground keeps the burst's own base and height (`HeroSkirtTest`; the
+  lowest clump as base made a 2 % ditch a 14 m dome). Below the base they are mirrored (`heroFlatD`): over ground lower than
+  the base (a street under a roof, a slope) the dust reaches down instead of ending on a flat floor in the air, down to the lowest surface
+  one of its clumps rests on (`HeroShape.Low.floor`, texel 12.z skirt, 12.w ground dust, moved with the base by `ShapeTrack`):
+  dust never lies below that, and water stops it as ground does, so a river under the part is that surface or gets none of
+  the mirror (the composite lays matter behind a water surface as seen through it: a mirror past it drew a brown mass in a
+  river; water looked up at the burst's cells or at clump centres missed rivers between them, 6-49 m of dust under a river
+  in review probes). Limit: dry ground lower than water under the same part (a river on a terrace, a pond on a hill). Limit: one flat shape cannot follow a slope; on a 17° slope the
+  dust draining downhill spans its levels at 0.4-0.6 of the density on level ground.
   The composite lays the rays' matter in front of a see-through surface (pane, water) when the frame has heroes
   (`PallHeroes` in `fx_pall_composite` `mediumTo`): heroes are marched from the eye, not from the near volume's end, so
   the near-volume split laid a street's smoke behind every pane, tinted, in near-volume cells. The rays hold the

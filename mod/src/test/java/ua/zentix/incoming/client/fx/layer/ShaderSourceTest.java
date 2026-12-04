@@ -168,9 +168,10 @@ class ShaderSourceTest {
                         // the layer binds these itself: 3D textures, the half-resolution tile cuts and quad
                         // rectangles (FxQuads.CUT_UNIT, RECT_UNIT), see-through surfaces (SceneDepth.GLASS_UNIT), the pall
                         // composite's dust read at the ray frame (PallPass.HALF_UNIT), the volumes' light cache
-                        // (PallPass.HERO_LIGHT_UNIT) and the screen grid's sums (PallPass.HERO_GRID_UNIT)
+                        // (PallPass.HERO_LIGHT_UNIT), the screen grid's sums (PallPass.HERO_GRID_UNIT) and the strike smoke
+                        // in front of the layer's quads (PallPass.HERO_FRONT_UNIT)
                         if (type.equals("sampler3D") || u.equals("HalfCut") || u.equals("HalfRect") || u.equals("FxGlass") || u.equals("DwHalfRead")
-                                || u.equals("HeroLight")) continue;
+                                || u.equals("HeroLight") || u.equals("HeroFront")) continue;
                         if (!(type.startsWith("sampler") ? samplers : numbers).contains(u)) bad.add(name + ": " + file + " " + type + " " + u);
                     }
                 }

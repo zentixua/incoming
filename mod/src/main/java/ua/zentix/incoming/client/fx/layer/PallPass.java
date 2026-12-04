@@ -3,6 +3,7 @@ package ua.zentix.incoming.client.fx.layer;
 import com.mojang.blaze3d.platform.GlConst;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.platform.GlUtil;
+import com.mojang.blaze3d.shaders.ProgramManager;
 import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -130,7 +131,7 @@ public final class PallPass {
      * costs what the former LOW (quarter frame, 20 steps) did: half frame, a quarter of its rays per frame.
      */
     public enum Quality {
-        OFF(0, 0, 1, 0, 0, 0, 0, 0), LOW(2, 22, 2, 16, 7, 3, 2, 4), MEDIUM(2, 28, 1, 12, 15, 5, 4, 6), HIGH(2, 48, 1, 8, 24, 8, 4, 10);
+        OFF(0, 0, 1, 0, 0, 0, 0), LOW(2, 22, 2, 16, 7, 3, 2), MEDIUM(2, 28, 1, 12, 15, 5, 4), HIGH(2, 48, 1, 8, 24, 8, 4);
 
         final int factor, steps, interleave;
         /** Near volume cell width in full-frame pixels ({@link #VOLUME_FAR}). */
@@ -155,14 +156,8 @@ public final class PallPass {
          * below LOW take half ({@link #draw}).
          */
         final double heroSamples;
-        /**
-         * The conventional volumes the per-pixel ray marches in a frame of them alone, the largest on screen ({@code HeroTiles}):
-         * every other one is drawn by the screen grid (the near volume's froxels). The ray's cost stays with these few whatever
-         * the number of strikes; a raid's ~100 crater-fire plumes crossed every ray one by one (13-17 ms at 2560 × 1600).
-         */
-        final int heroNear;
 
-        Quality(int factor, int steps, int interleave, int tile, double budget, double heroBudget, double heroSamples, int heroNear) {
+        Quality(int factor, int steps, int interleave, int tile, double budget, double heroBudget, double heroSamples) {
             this.factor = factor;
             this.steps = steps;
             this.interleave = interleave;
@@ -170,7 +165,6 @@ public final class PallPass {
             this.budget = budget;
             this.heroBudget = heroBudget;
             this.heroSamples = heroSamples;
-            this.heroNear = heroNear;
         }
 
         /** {@link #LADDER} rung for this quality (OFF — −1). */
@@ -234,15 +228,6 @@ public final class PallPass {
      * the slices a frame cost 2.44–2.49 ms against 5.28 for all of them, MEDIUM (0.29); 5.1–5.2 against 12.2, HIGH (0.23).
      */
     static final double VOLUME_KEEP = 0.3;
-
-    /**
-     * The conventional volumes the per-pixel ray marches on rung {@code level} of {@code q}: the setting's below its own rung, half
-     * of it below LOW (the rungs a raid takes when the budget does not hold: there the ray's share of the frame is what the
-     * ladder cuts first, and the grid draws the rest).
-     */
-    static int nearCount(Quality q, int level) {
-        return level > Quality.LOW.step() ? Math.max(q.heroNear / 2, 2) : q.heroNear;
-    }
 
     /** A near-volume cell's share for its new point when it takes one every {@code n}-th frame: the same e-fold time per frame. */
     static float volumeShare(int n) {
@@ -687,8 +672,8 @@ public final class PallPass {
     @Nullable
     static ShaderInstance heroMarch;
     /**
-     * The screen grid's medium ({@code fx_hero_froxel}): in frames of the conventional volumes alone every volume but the
-     * {@link Quality#heroNear} largest on screen goes into the near volume's froxels, summed by {@link #froxelSum} and read by the
+     * The screen grid's medium ({@code fx_hero_froxel}): in frames of the conventional volumes alone every volume goes into the
+     * near volume's froxels, summed by {@link #froxelSum} and read by the
      * volumes' ray in depth order ({@code hero.glsl} heroGridTo); null: every volume in the ray.
      */
     static ShaderInstance heroFroxel;
@@ -702,6 +687,14 @@ public final class PallPass {
     /** The screen grid's sums: the near volume's sum atlas of its own (VOLUME[2] stays clear air in such frames), size of VOLUME[2]. */
     private static int gridSum = -1, gridSumFbo = -1, gridSumW, gridSumH;
     private static float volumeGridFar = HeroTiles.GRID_FAR_MIN;
+    /**
+     * The screen grid's sums of this view's last drawn frame for what lies behind the strike smoke ({@link #bindFront}: layer quads,
+     * source probes, their bloom), −1 none; their slicing ({@code pall_front.glsl} HeroFrontF) and the full frame's size. On their
+     * own texture unit: the layer's twelve named samplers are taken.
+     */
+    private static int frontGrid = -1, frontGridW, frontGridH;
+    private static final Vector4f FRONT_GRID = new Vector4f();
+    static final int HERO_FRONT_UNIT = 14;
     /**
      * The conventional volumes' light cache ({@code fx_hero_light}, hero.glsl {@code heroLit}): {@link #HERO_LIGHT_N}³ nodes of
      * each volume's box in {@link #HERO_LIGHT_GROUPS} groups of four envelope depths, packed as (volume, height layer, x) ×
@@ -941,6 +934,19 @@ public final class PallPass {
         s.safeGetUniform("PallWilson0").set(front.wilson0.x, front.wilson0.y, front.wilson0.z, front.wilson0.w);
         s.safeGetUniform("PallWilson1").set(front.wilson1.x, front.wilson1.y, front.wilson1.z, front.wilson1.w);
         OpenAir.bind(s, drawn);
+        // the strike smoke's screen grid (pall_front.glsl heroFrontThrough): bound past the cached units, as OpenAir's
+        boolean heroes = drawn && frontGrid >= 0;
+        if (heroes) s.safeGetUniform("HeroFrontF").set(FRONT_GRID);
+        else s.safeGetUniform("HeroFrontF").set(0f, 0f, 0f, 0f);
+        s.safeGetUniform("HeroFrontFrame").set((float) Math.max(frontGridW, 1), (float) Math.max(frontGridH, 1));
+        int unit = GlStateManager._getActiveTexture();
+        GlStateManager._activeTexture(GL13.GL_TEXTURE0 + HERO_FRONT_UNIT);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, heroes ? frontGrid : fallback);
+        GlStateManager._activeTexture(unit);
+        int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
+        ProgramManager.glUseProgram(s.getId());
+        Uniform.uploadInteger(Uniform.glGetUniformLocation(s.getId(), "HeroFront"), HERO_FRONT_UNIT);
+        ProgramManager.glUseProgram(program);
     }
 
     /**
@@ -962,7 +968,6 @@ public final class PallPass {
     public static void leaveWorld() {
         DETAIL = new Detail();
         gameMode = null;
-        HeroTiles.resetThreshold();
         reset();
     }
 
@@ -1016,6 +1021,7 @@ public final class PallPass {
         // the watchdog turned the volume off for the session: no pass at all, also no warm-up for a new view
         if (gpuOff()) return false;
         boolean warming = f == WARMUP;
+        if (!warming) frontGrid = -1;
         if (warming && !cold()) return false;
         ShaderInstance m = march, r = resolve, c = composite, sh = shadow, fl = footLighting, mt = mushTaus, fv = froxel, fs = froxelSum,
                 mx = mix;
@@ -1075,12 +1081,11 @@ public final class PallPass {
         VIEW_PROJECTION.set(projection).mul(view);
         VIEW_PROJECTION.invert(INVERSE);
         // hero volumes' rows and their screen tile lists (HeroTiles): only while some are drawn, rows read only up to PallHeroes. In
-        // a frame of them alone the near few go to the ray's lists, the rest to the screen grid's (gridOn)
+        // a frame of them alone every one goes to the screen grid's (gridOn); diagnostics put them all in the ray (the reference)
         boolean gridOn = false;
         if (f.heroCount > 0) {
             boolean gridAllowed = !warming && heroFroxel != null && heroMarch != null && gridSumFbo != -2 && f.heroesOnly();
-            HeroTiles.bin(f.mushrooms, f.heroCount, VIEW_PROJECTION, DustWallDiag.heroNear >= 0 ? DustWallDiag.heroNear : nearCount(f.quality, DETAIL.level), gridAllowed,
-                    !FxViews.secondary());
+            HeroTiles.bin(f.mushrooms, f.heroCount, VIEW_PROJECTION, gridAllowed && DustWallDiag.heroNear <= 0);
             gridOn = HeroTiles.gridFar() > 0;
             int rows = (f.heroCount + 15) / 16, from = MushroomField.HERO_ROW * MushroomField.WIDTH * 4;
             GlStateManager._bindTexture(mushrooms);
@@ -1334,6 +1339,13 @@ public final class PallPass {
             }
         }
         stamp(timing, 4);
+        if (gridOn && sumsGrid) {
+            // the layer's quads and probes behind the strike smoke read the same sums (bindFront)
+            frontGrid = gridSum;
+            FRONT_GRID.set(tile, VOLUME_NEAR, volumeFar, 1f);
+            frontGridW = w;
+            frontGridH = h;
+        }
         if (gridOn) {
             // the volumes' ray holds the screen grid (heroGridTo, its sums in GRID_SUM): the composite and the layer's mix find the
             // near volume clear air

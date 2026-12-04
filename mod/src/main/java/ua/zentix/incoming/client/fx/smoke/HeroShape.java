@@ -28,7 +28,8 @@ import ua.zentix.incoming.nuclear.model.MushroomModel;
  * 9  skirt dust albedo ω' rgb, age (s)
  * 10 bounds min xyz, 0
  * 11 bounds max xyz, 0
- * 12 stem top radius (m), soot share of the stem's extinction, 0, 0
+ * 12 stem top radius (m), soot share of the stem's extinction, the lowest surface y the skirt's and the ground dust's
+ *    clumps rest on, where their mirror ends ({@link Low#floor})
  * 13 ground dust centre xyz (on the ground), ground dust radius (m)
  * 14 ground dust height (m), ground dust peak extinction (1/m), slot opacity weight (set by FarBlasts.heroes), 0
  * 15 column (cap and stem) centre x, top of the low parts (skirt, ground dust) y, column centre z, column half width (m; 0:
@@ -130,7 +131,12 @@ public final class HeroShape {
         return smin(ring, dome, 0.15 * torus + 1e-3);
     }
 
-    /** Skirt distance: superellipse (ρ⁴ + y⁴)^¼ in skirt units (Rs, Hs). Same as {@code heroSkirtD}. */
+    /**
+     * Skirt distance: superellipse (ρ⁴ + y⁴)^¼ in skirt units (Rs, Hs), mirrored below the base. Same as {@code heroSkirtD}.
+     * The moments above ({@link #SKIRT_VOLUME}, {@link #SKIRT_RHO2}, {@link #SKIRT_Y2}) are the upper half's: on the ground the
+     * part stands on, the lower half is underground. presentation: where the ground falls away under it the lower half draws
+     * dust beyond its clumps' matter, as their vertical spread reaches there, instead of a flat floor in the air.
+     */
     static double skirtDistance(double rho, double y) {
         return Math.pow(Math.pow(rho, 4) + Math.pow(Math.abs(y), 4), 0.25);
     }
@@ -163,7 +169,7 @@ public final class HeroShape {
         java.util.Arrays.fill(out, at, at + TEXELS * 4, 0f);
         Parts p = PARTS.get();
         p.clear(SmokeGrid.dustK(capW[0], capW[1], capW[2]), SmokeGrid.dustK(stemW[0], stemW[1], stemW[2]),
-                skirtFine * SmokeGrid.dustK(skirtW[0], skirtW[1], skirtW[2]), m.hob);
+                skirtFine * SmokeGrid.dustK(skirtW[0], skirtW[1], skirtW[2]));
         p.groundOn = ground;
         // the wave-lifted ground dust at its law's extinction: GroundDust lofts and settles it by size bins (DustModel), so the
         // skirt's sand-size share does not apply; at that share the layer drew 5 % of its law (a Shahed-136 over a meadow: foot
@@ -174,8 +180,6 @@ public final class HeroShape {
         p.uz = uz;
         m.blobs(t, p);
         double torus = torus(m, t);
-        double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE, minZ = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE,
-                maxZ = -Double.MAX_VALUE;
         double sigma = 0;
         if (p.capW > 0) {
             double cx = p.cap[0] / p.capW, cy = p.cap[1] / p.capW, cz = p.cap[2] / p.capW;
@@ -195,102 +199,216 @@ public final class HeroShape {
             put(out, at, 0, cx, cy, cz, r);
             put(out, at, 1, rv, torus, sigma, ext > 0 ? p.capSoot / ext : 0);
             put(out, at, 2, ux * topShift, uz * topShift, roll, Math.min(erosion, 0.85));
-            // billows push the edge out by up to LOBES × erosion / 0.55 cap radii (hero.glsl HERO_LOBES)
-            double pad = 1 + 2 * LOBES * Math.min(erosion, 0.85) / 0.55 * 0.5 + 0.05, sx = Math.abs(topShift) * 1.5;
-            minX = cx - pad * r - sx; maxX = cx + pad * r + sx; minY = cy - pad * rv; maxY = cy + pad * rv; minZ = cz - pad * r - sx; maxZ = cz + pad * r + sx;
         } else {
             put(out, at, 0, 0, 0, 0, 1);
             put(out, at, 1, 1, 0, 0, 0);
         }
-        double stemLambda = 0;
+        double stemLambda = 0, stemTop = 0, stemSoot = 0, skirtFloor = 0, groundFloor = 0;
         if (p.stemLen > 0 && p.stemExt > 0) {
             // tapered tube: profile radius rs = √6·σ at each end (second moment per axis), extinction per metre of axis held
             double ra = TUBE_SIGMAS * p.stemA[3], rb = TUBE_SIGMAS * p.stemB[3];
             stemLambda = p.stemExt / p.stemLen;
             put(out, at, 3, p.stemA[0], p.stemA[1], p.stemA[2], ra);
             put(out, at, 4, p.stemB[0], p.stemB[1], p.stemB[2], stemLambda);
-            put(out, at, 12, rb, p.stemSoot / p.stemExt, 0, 0);
-            double rm = Math.max(ra, rb);
-            minX = Math.min(minX, Math.min(p.stemA[0], p.stemB[0]) - rm);
-            maxX = Math.max(maxX, Math.max(p.stemA[0], p.stemB[0]) + rm);
-            minY = Math.min(minY, Math.min(p.stemA[1], p.stemB[1]) - rm);
-            maxY = Math.max(maxY, Math.max(p.stemA[1], p.stemB[1]) + rm);
-            minZ = Math.min(minZ, Math.min(p.stemA[2], p.stemB[2]) - rm);
-            maxZ = Math.max(maxZ, Math.max(p.stemA[2], p.stemB[2]) + rm);
+            stemTop = rb;
+            stemSoot = p.stemSoot / p.stemExt;
         }
-        double colX0 = minX, colX1 = maxX, colZ0 = minZ, colZ1 = maxZ, lowTop = -Double.MAX_VALUE;
         double skirt = 0;
         if (p.skirtW > 0) {
             double sx = p.skirt[0] / p.skirtW, sz = p.skirt[2] / p.skirtW;
-            double rho2 = p.skirt[3] / p.skirtW - sx * sx - sz * sz + p.skirt[4] / p.skirtW, h2 = p.skirt[5] / p.skirtW;
+            double rho2 = p.skirt[3] / p.skirtW - sx * sx - sz * sz + p.skirt[4] / p.skirtW;
+            double sy = p.skirtLow.base(m.hob), h2 = p.skirtLow.h2(sy);
+            skirtFloor = p.skirtLow.floor(sy);
             double rs = Math.sqrt(Math.max(rho2, 0.25) / SKIRT_RHO2), hs = Math.max(0.5, Math.sqrt(h2 / SKIRT_Y2));
-            double sy = -m.hob;
             skirt = p.skirtDust / (SKIRT_VOLUME * rs * rs * hs);
             put(out, at, 5, sx, sy, sz, rs);
             put(out, at, 6, hs, skirt, p.kelvin(), (seed >>> 40) / (double) (1L << 24));
-            minX = Math.min(minX, sx - rs);
-            maxX = Math.max(maxX, sx + rs);
-            minY = Math.min(minY, sy);
-            maxY = Math.max(maxY, sy + hs);
-            lowTop = Math.max(lowTop, sy + hs);
-            minZ = Math.min(minZ, sz - rs);
-            maxZ = Math.max(maxZ, sz + rs);
         } else {
             put(out, at, 6, 1, 0, p.kelvin(), (seed >>> 40) / (double) (1L << 24));
         }
         double wave = 0;
         if (ground && p.groundW > 0) {
             double gx = p.ground[0] / p.groundW, gz = p.ground[2] / p.groundW;
-            double rho2 = p.ground[3] / p.groundW - gx * gx - gz * gz + p.ground[4] / p.groundW, h2 = p.ground[5] / p.groundW;
+            double rho2 = p.ground[3] / p.groundW - gx * gx - gz * gz + p.ground[4] / p.groundW;
+            double gy = p.groundLow.base(m.hob), h2 = p.groundLow.h2(gy);
+            groundFloor = p.groundLow.floor(gy);
             double rg = Math.sqrt(Math.max(rho2, 0.25) / SKIRT_RHO2), hg = Math.max(0.5, Math.sqrt(h2 / SKIRT_Y2));
-            double gy = -m.hob;
             wave = p.groundW / (SKIRT_VOLUME * rg * rg * hg);
             put(out, at, 13, gx, gy, gz, rg);
             put(out, at, 14, hg, wave, 1, 0);
-            minX = Math.min(minX, gx - rg);
-            maxX = Math.max(maxX, gx + rg);
-            minY = Math.min(minY, gy);
-            maxY = Math.max(maxY, gy + hg);
-            lowTop = Math.max(lowTop, gy + hg);
-            minZ = Math.min(minZ, gz - rg);
-            maxZ = Math.max(maxZ, gz + rg);
         } else {
             put(out, at, 14, 1, 0, 1, 0);
         }
+        put(out, at, 12, stemTop, stemSoot, skirtFloor, groundFloor);
         if (!(sigma > 0 || stemLambda > 0 || skirt > 0 || wave > 0)) return false;
         double cy = p.capW > 0 ? p.cap[1] / p.capW : 0;
         put(out, at, 7, capW[0], capW[1], capW[2], 1);
         put(out, at, 8, stemW[0], stemW[1], stemW[2], MushroomModel.STEM_INFLOW * Math.max(0, cy - m.height(0)));
         put(out, at, 9, skirtW[0], skirtW[1], skirtW[2], t);
-        put(out, at, 10, minX, minY, minZ, 0);
-        put(out, at, 11, maxX, maxY, maxZ, 0);
+        bounds(out, at);
+        return true;
+    }
+
+    /**
+     * The bounds of the parts written at {@code at} (texels 10, 11: box corners; 15: the cap and stem column's centre, its half
+     * width, and the low parts' top), from the parts' own floats: what the ray marches and the tiles list is what is drawn.
+     * {@code ShapeTrack} calls it on every shape it moves between or past its targets: corners carried along with the parts
+     * floated free of them (a stem fading out slid with its zero target toward the blast point, out of its box; a starved
+     * track moving on carried a low part hundreds of metres past its face) and the ray cut the part on the box's flat faces: a
+     * raid's old clouds drew as flat sheets with straight edges. A part with no extinction has no bounds.
+     */
+    public static void bounds(float[] out, int at) {
+        double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE, minZ = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE,
+                maxZ = -Double.MAX_VALUE;
+        int o = at;
+        if (out[o + 6] > 0) {
+            // the cap: billows push the edge out by up to LOBES × erosion / 0.55 cap radii (hero.glsl HERO_LOBES); the shear moves
+            // its layers downwind by up to 1.5 × the top's shift (hero.glsl heroCapU)
+            double pad = 1 + LOBES * out[o + 11] / 0.55 + 0.05, r = pad * out[o + 3], rv = pad * out[o + 4];
+            double sx = 1.5 * Math.abs(out[o + 8]), sz = 1.5 * Math.abs(out[o + 9]);
+            minX = out[o] - r - sx; maxX = out[o] + r + sx; minY = out[o + 1] - rv; maxY = out[o + 1] + rv; minZ = out[o + 2] - r - sz; maxZ = out[o + 2] + r + sz;
+        }
+        if (out[o + 19] > 0) {
+            // the stem: its axis from foot to top, the larger end radius around it
+            double rm = Math.max(out[o + 15], out[o + 48]);
+            minX = Math.min(minX, Math.min(out[o + 12], out[o + 16]) - rm);
+            maxX = Math.max(maxX, Math.max(out[o + 12], out[o + 16]) + rm);
+            minY = Math.min(minY, Math.min(out[o + 13], out[o + 17]) - rm);
+            maxY = Math.max(maxY, Math.max(out[o + 13], out[o + 17]) + rm);
+            minZ = Math.min(minZ, Math.min(out[o + 14], out[o + 18]) - rm);
+            maxZ = Math.max(maxZ, Math.max(out[o + 14], out[o + 18]) + rm);
+        }
+        double colX0 = minX, colX1 = maxX, colZ0 = minZ, colZ1 = maxZ, lowTop = -Double.MAX_VALUE;
+        // the low parts (skirt: texels 5, 6; ground dust: 13, 14): base centre and radius, height (mirrored below the base)
+        for (int k = 0; k < 2; k++) {
+            int c = o + (k == 0 ? 20 : 52);
+            if (!(out[c + 5] > 0)) continue;
+            double r = out[c + 3], h = out[c + 4];
+            minX = Math.min(minX, out[c] - r);
+            maxX = Math.max(maxX, out[c] + r);
+            // mirrored down to the lowest surface its dust rests on (heroFlatD)
+            minY = Math.min(minY, Math.max(out[c + 1] - h, Math.min(out[c + 1], out[o + 50 + k])));
+            maxY = Math.max(maxY, out[c + 1] + h);
+            lowTop = Math.max(lowTop, out[c + 1] + h);
+            minZ = Math.min(minZ, out[c + 2] - r);
+            maxZ = Math.max(maxZ, out[c + 2] + r);
+        }
+        if (!(maxX >= minX)) {
+            minX = minY = minZ = maxX = maxY = maxZ = 0;
+            lowTop = -Double.MAX_VALUE;
+        }
+        out[o + 40] = (float) minX; out[o + 41] = (float) minY; out[o + 42] = (float) minZ;
+        out[o + 44] = (float) maxX; out[o + 45] = (float) maxY; out[o + 46] = (float) maxZ;
         boolean column = colX1 >= colX0 && colZ1 >= colZ0;
         put(out, at, 15, column ? 0.5 * (colX0 + colX1) : 0, lowTop > -Double.MAX_VALUE ? lowTop : minY, column ? 0.5 * (colZ0 + colZ1) : 0,
                 column ? 0.5 * Math.max(colX1 - colX0, colZ1 - colZ0) : 0);
-        return true;
+    }
+
+
+    /** Share of a low part's dust whose surface sets the part's base ({@link Low#base}): a ditch's few percent stay out of it. */
+    static final double LOW_SHARE = 0.1;
+
+    /**
+     * Heights of a low dust part's clumps (skirt or wave layer, {@link GroundDust#emit}: centre 0.8·σv over the surface it
+     * rests on, or falling from an edge toward a lower one), relative to the blast base point, for the part's base and height.
+     * The base is the lowest surface under at least {@link #LOW_SHARE} of the dust (by extinction): dust that fell off a roof
+     * or a tower top takes the part down to the street once that share has landed there, while a small low cell does not (the
+     * lowest clump's surface made a 6 m ditch holding 2 % of the dust the base of a 14 m dome; review of #873), and dust on
+     * higher ground leaves it where it was. The height is each clump's top over that base (its own height over its surface at
+     * least), as its second moment: on level ground, and for dust on ground above the burst's, exactly the base and height
+     * of the burst's own ground.
+     */
+    static final class Low {
+        private double[] y = new double[64], sv = new double[64], e = new double[64], surface = new double[64];
+        private int[] order = new int[64];
+        private int n;
+        private double w;
+
+        void clear() {
+            n = 0;
+            w = 0;
+        }
+
+        void add(double e, double y, double sv) {
+            if (n == this.y.length) {
+                this.y = java.util.Arrays.copyOf(this.y, 2 * n);
+                this.sv = java.util.Arrays.copyOf(this.sv, 2 * n);
+                this.e = java.util.Arrays.copyOf(this.e, 2 * n);
+                surface = new double[2 * n];
+                order = new int[2 * n];
+            }
+            this.y[n] = y;
+            this.sv[n] = sv;
+            this.e[n++] = e;
+            w += e;
+        }
+
+        /** Base height relative to the blast base point: the lowest surface under {@link #LOW_SHARE} of the dust, the burst's ground at most. */
+        double base(double hob) {
+            // clumps by resting surface, lowest first (insertion sort: a part holds tens of clumps)
+            for (int i = 0; i < n; i++) {
+                double s = y[i] - 0.8 * sv[i];
+                int j = i;
+                for (; j > 0 && surface[order[j - 1]] > s; j--) order[j] = order[j - 1];
+                surface[i] = s;
+                order[j] = i;
+            }
+            double below = 0;
+            for (int k = 0; k < n; k++) {
+                below += e[order[k]];
+                if (below >= LOW_SHARE * w) return Math.min(surface[order[k]], -hob);
+            }
+            return -hob;
+        }
+
+        /**
+         * The lowest surface one of the part's clumps rests on, the base at most ({@link #base} first, its clumps sorted): the
+         * part's mirror below its base (hero.glsl heroFlatD) ends there. Dust lies on surfaces and never reaches below the
+         * lowest one it rests on; water stops it as ground does ({@code FarTerrain.dust}), so a river under the part is either
+         * that surface or gets none of the mirror (the composite lays matter behind a water surface as seen through it: a bank
+         * strike's mirror drew a brown mass in the river), and dust drained down a slope or off a roof takes the mirror with it.
+         * Limit: dry ground lower than water under the same part (a river on a terrace, a pond on a hill) lets the mirror under
+         * that water, one flat shape over both.
+         */
+        double floor(double base) {
+            return n > 0 ? Math.min(surface[order[0]], base) : base;
+        }
+
+        /** E[h² + σv²], h the clump's top over {@code base}, at least its own height over its surface. */
+        double h2(double base) {
+            if (!(w > 0)) return 0;
+            double s = 0;
+            for (int i = 0; i < n; i++) {
+                double h = Math.max(y[i] - base, 0.8 * sv[i]);
+                s += e[i] * (h * h + sv[i] * sv[i]);
+            }
+            return s / w;
+        }
     }
 
     /** Moments of the model's emitted Gaussians by part (extinction-weighted, 1/m·m³ units: SOOT_K·kg, dustK·kg). */
     static final class Parts implements CloudModel.Blobs {
-        final double[] cap = new double[9], skirt = new double[6], stemA = new double[4], stemB = new double[4];
-        final double[] ground = new double[6];
+        final double[] cap = new double[9], skirt = new double[5], stemA = new double[4], stemB = new double[4];
+        final double[] ground = new double[5];
+        final Low skirtLow = new Low(), groundLow = new Low();
         double capW, capSoot, capDust, stemExt, stemSoot, stemLen, skirtW, skirtDust, kelvinW, kelvinSum, groundW;
         boolean groundOn;
-        private double kCap, kStem, kSkirt, hob;
+        private double kCap, kStem, kSkirt;
         /** Ground dust extinction per kg: the surface dust's, at the skirt's fine share (the same coarse surface grains). */
         double kGround;
 
-        void clear(double kCap, double kStem, double kSkirt, double hob) {
+        void clear(double kCap, double kStem, double kSkirt) {
             java.util.Arrays.fill(cap, 0);
             java.util.Arrays.fill(skirt, 0);
             java.util.Arrays.fill(ground, 0);
+            skirtLow.clear();
+            groundLow.clear();
             groundW = 0;
             groundOn = false;
             capW = capSoot = capDust = stemExt = stemSoot = stemLen = skirtW = skirtDust = kelvinW = kelvinSum = 0;
             this.kCap = kCap;
             this.kStem = kStem;
             this.kSkirt = kSkirt;
-            this.hob = hob;
         }
 
         double kelvin() {
@@ -321,11 +439,8 @@ public final class HeroShape {
             double e = kGround * dust;
             if (!(e > 0)) return;
             groundW += e;
-            double h = Math.max(y + hob, 0);
-            ground[0] += e * x; ground[2] += e * z;
-            ground[3] += e * (x * x + z * z);
-            ground[4] += e * 2 * sh * sh;
-            ground[5] += e * (h * h + sv * sv);
+            flat(ground, e, x, z, sh);
+            groundLow.add(e, y, sv);
         }
 
         @Override
@@ -334,11 +449,15 @@ public final class HeroShape {
             if (!(e > 0)) return;
             skirtDust += e;
             skirtW += e;
-            double h = Math.max(y + hob, 0);
-            skirt[0] += e * x; skirt[2] += e * z;
-            skirt[3] += e * (x * x + z * z);
-            skirt[4] += e * 2 * sh * sh;
-            skirt[5] += e * (h * h + sv * sv);
+            flat(skirt, e, x, z, sh);
+            skirtLow.add(e, y, sv);
+        }
+
+        /** A low dust clump's horizontal moments (x, z, their spread; its heights: {@link Low}). */
+        private static void flat(double[] f, double e, double x, double z, double sh) {
+            f[0] += e * x; f[2] += e * z;
+            f[3] += e * (x * x + z * z);
+            f[4] += e * 2 * sh * sh;
         }
 
         @Override

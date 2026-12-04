@@ -170,7 +170,8 @@ paths:
   mushroom's volume. The probe also takes the transmission of the pall, the dust walls and mushrooms of the frame, for all
   sources: the world depth does not see their volume. The pall counts up to the front edge of the source, mushrooms up to
   its middle, except their own cap. The pall uses the same code and numbers as the layer's quads (`pall_front.glsl`:
-  `pallThrough`, maps and numbers in `PallPass.bindFront`). Mushrooms use `fx_probe`: `probeMush` (a fireball behind
+  `pallThrough`, maps and numbers in `PallPass.bindFront`); strike smoke by the screen grid's sums at the point
+  (`heroFrontThrough`, unit `PallPass.HERO_FRONT_UNIT`; `tools/hero_front_gl.py`; none in nuclear frames). Mushrooms use `fx_probe`: `probeMush` (a fireball behind
   someone else's cap or stem; a mushroom whose cap middle is the source itself does not block itself with its cap, which
   blocks only up to the front edge with the span of the puffs, while the stem, skirt and water column in front of the cap
   do block). So the glare and veil quad with its probe is not cut at its corners by the pall and mushrooms (`fx.vsh`): the

@@ -18,15 +18,14 @@ import java.util.Arrays;
  * ({@code RaidTilesTest}); a fixed list of 64 a tile dropped the far half of them (holes and pops at 135–140 s of the rig's
  * raid). Past the pool every tile keeps the same most, its nearest.
  * <p>
- * Near and far (the modern-engine split: a few detailed volumes per pixel, a shared screen grid for the rest, as Frostbite's and
- * Unreal's local fog volumes in their froxel grid): in frames of the conventional volumes alone only the {@code near} largest on
- * screen take the per-pixel ray; every other one goes to the screen grid ({@code hero.glsl} heroGridCell, the near volume's
- * froxels), listed per screen tile with each entry's slices ({@link #packed}: a cell skips a volume outside its slice without
- * reading it), {@code MushroomField.GRID_ROW}.
- * A volume's ray weight (texel 11.w, {@link #near}) rises from 0 to 1 across the size threshold, so it crossfades between the
- * two by its size on screen, never pops: the ray draws it at its weight, the grid at the rest. The cost of the rays then stays
- * with the near few, and the grid's with its cells, whatever the number of strikes (a 100-strike raid's ~100 crater-fire
- * plumes crossed every ray one by one: 13-17 ms of the volume ray at 2560 × 1600).
+ * Near and far (as Frostbite's and Unreal's local fog volumes in their froxel grid): in frames of the conventional volumes alone
+ * every one goes to the screen grid ({@code hero.glsl} heroGridCell, the near volume's froxels), listed per screen tile with each
+ * entry's slices ({@link #packed}: a cell skips a volume outside its slice without reading it), {@code MushroomField.GRID_ROW};
+ * the per-pixel ray restores their billows by the carve and marches only what the grid does not hold (a volume past its far
+ * reach). Its flag (texel 11.w): 1 in the ray's lists, 0 in the grid's. The grid's cost stays with its cells whatever the number
+ * of strikes (a 100-strike raid's ~100 crater-fire plumes crossed every ray one by one: 13-17 ms of the volume ray at
+ * 2560 × 1600); a few volumes marched by the ray beside it drew hard planes and straight cuts where the two met in a raid
+ * (frames against the all-ray reference), and the grid alone draws them as the split did from 140 m (Shahed-136, Grad frames).
  */
 public final class HeroTiles {
     /** Tiles across and down (hero.glsl HERO_TILES_X, HERO_TILES_Y). */
@@ -47,8 +46,7 @@ public final class HeroTiles {
 
     /** Each listed row's rects' view depths (near, far; clip w) for the grid's slices. */
     private static final float[] DEPTH = new float[MAX * RECTS * 2];
-    /** Each listed row's size on screen ({@link #score}) and ray weight ({@link #near}). */
-    private static final double[] SCORE = new double[MAX], SORTED = new double[MAX];
+    /** Each listed row's flag: 1 drawn by the per-pixel ray, 0 by the screen grid. */
     private static final float[] WEIGHT = new float[MAX];
 
     /**
@@ -71,20 +69,10 @@ public final class HeroTiles {
      * and go, each reprojected), within these: a slice is 9-15 % of its distance deep at 256-16384 blocks.
      */
     static final float GRID_FAR_MIN = 256, GRID_FAR_MAX = 16384;
-    /**
-     * The ray weight's band around the size threshold: weight 0 below {@code (1 − NEAR_BAND)·θ}, 1 above {@code (1 + NEAR_BAND)·θ}
-     * (a volume crossing it as the eye moves crossfades over a step of its size on screen of a third).
-     */
-    static final double NEAR_BAND = 0.15;
-    /** The threshold follows the {@code near}-th size on screen over this time, s (a new strike close by moves it in steps). */
-    static final double NEAR_SETTLE = 0.3;
     private static final int[] GRID_DEMAND = new int[GRID_CLUSTERS], GRID_LAST = new int[GRID_CLUSTERS];
     /** Entries a cluster's scratch list holds: a cluster lists a volume once, so every volume the table holds at most. */
     static final int GRID_SCRATCH = MAX;
     private static final int[] SCRATCH = new int[GRID_CLUSTERS * GRID_SCRATCH];
-    /** The size threshold this frame (negative: none yet) and the time of the last binning. */
-    private static double theta = -1;
-    private static long thetaNanos;
     /** Last binning's grid: its far boundary (0: no grid), volumes listed, cluster entries, entries dropped, rows filled. */
     static float gridFar;
     static int gridListed, gridEntries, gridDropped, gridRowsUsed, nearListed;
@@ -104,19 +92,18 @@ public final class HeroTiles {
 
     /**
      * Bins the {@code count} clouds of {@code table} (eye-relative bounds, texels 10 and 11) by {@code viewProjection} (eye-relative
-     * world to clip) into the tile list rows of the same table, every one in the per-pixel ray (weight 1, no grid).
+     * world to clip) into the tile list rows of the same table, every one in the per-pixel ray (flag 1, no grid).
      */
     public static void bin(float[] table, int count, Matrix4f viewProjection) {
-        bin(table, count, viewProjection, Integer.MAX_VALUE, false, true);
+        bin(table, count, viewProjection, false);
     }
 
     /**
-     * Bins the {@code count} volumes of {@code table}: with {@code grid}, the {@code near} largest on screen (and those crossfading
-     * across the threshold) into the per-pixel ray's tile lists and the others into the grid's cluster lists; without, every one
-     * into the ray's lists. Writes each volume's ray weight into its texel 11.w. {@code settle}: the threshold follows its target
-     * over time (the main view; another view, a secondary camera's, takes it at once and leaves the main view's alone).
+     * Bins the {@code count} volumes of {@code table}: with {@code grid}, every one into the grid's cluster lists but those wholly
+     * past its far reach ({@link #GRID_FAR_MAX}), which keep the per-pixel ray's tile lists; without, every one into the ray's
+     * lists. Writes each volume's flag (1 ray, 0 grid) into its texel 11.w.
      */
-    public static void bin(float[] table, int count, Matrix4f viewProjection, int near, boolean grid, boolean settle) {
+    public static void bin(float[] table, int count, Matrix4f viewProjection, boolean grid) {
         int base = MushroomField.HERO_ROW * MushroomField.WIDTH * 4;
         int n = 0;
         count = Math.min(count, MAX);
@@ -174,13 +161,15 @@ public final class HeroTiles {
             ORDER[n] = ((long) Float.floatToIntBits(nearest) << 32) | n;
             // RECT is by slot n; keep the cloud number with it
             SLOT[n] = k;
-            SCORE[n] = score(x0, y0, z0, x1, y1, z1, viewProjection);
             n++;
         }
         Arrays.sort(ORDER, 0, n);
-        near(n, near, grid, settle);
         // a volume wholly past the grid's farthest boundary stays in the ray (the grid's cells end there)
-        if (grid) for (int s = 0; s < n; s++) if (WEIGHT[s] < 1 && nearestDepth(s) > GRID_FAR_MAX) WEIGHT[s] = 1;
+        nearListed = 0;
+        for (int s = 0; s < n; s++) {
+            WEIGHT[s] = !grid || nearestDepth(s) > GRID_FAR_MAX ? 1 : 0;
+            if (WEIGHT[s] > 0) nearListed++;
+        }
         for (int i = 0; i < n; i++) table[base + SLOT[i] * HeroShape.TEXELS * 4 + 47] = WEIGHT[i];
         int lists = (MushroomField.HERO_ROW + MushroomField.HERO_ROWS) * MushroomField.WIDTH * 4;
         int rayEntries = lists(table, lists, HEADER, POOL, n);
@@ -211,12 +200,6 @@ public final class HeroTiles {
         gridDropped = lastLost;
         gridDemand = lastDemand;
         gridRowsUsed = (GRID_HEADER + (gridEntries + 3) / 4 + MushroomField.WIDTH - 1) / MushroomField.WIDTH;
-    }
-
-    /** Forget the size threshold (a new world or view starts from its first frame's sizes). */
-    static void resetThreshold() {
-        theta = -1;
-        thetaNanos = 0;
     }
 
     /** The nearest view depth of listed row {@code s}'s boxes. */
@@ -253,7 +236,7 @@ public final class HeroTiles {
     static long lastDemand;
 
     /**
-     * The ray's lists of the listed rows whose ray weight is above 0 (their numbers + 1), nearest box first, into {@code table} at
+     * The ray's lists of the listed rows the ray draws (their numbers + 1), nearest box first, into {@code table} at
      * {@code lists}: {@code header} tile headers, then the pool of {@code pool} entries. Returns the entries written.
      */
     private static int lists(float[] table, int lists, int header, int pool, int n) {
@@ -324,8 +307,9 @@ public final class HeroTiles {
     }
 
     /**
-     * The grid's cluster lists of the listed rows whose ray weight is below 1, nearest box first, into {@code table} at {@code
-     * lists}: {@link #GRID_HEADER} cluster headers, then the pool. Each entry is the volume with the slices its boxes over the
+     * The grid's cluster lists of the listed rows the grid draws, nearest box first, into {@code table} at {@code
+     * lists}: {@link #GRID_HEADER} cluster headers (first entry, entries, entries whose boxes begin in an earlier bin, 0), then
+     * the pool. Each entry is the volume with the slices its boxes over the
      * cluster span (each box's whole depth); its boxes over one cluster make one entry, their slices joined. One pass over the
      * boxes into each cluster's scratch list (at most {@link #GRID_SCRATCH}, nearest first), then the pool's share of each
      * (water filling past the pool) copied: two passes over the boxes were the render thread's largest cost of the mod at a raid's
@@ -369,12 +353,22 @@ public final class HeroTiles {
         int most = Math.min(waterLevel(GRID_DEMAND, GRID_CLUSTERS, demand, GRID_POOL), GRID_SCRATCH);
         int offset = 0, densest = 0, at = lists + GRID_HEADER * 4;
         for (int c = 0; c < GRID_CLUSTERS; c++) {
-            int take = Math.min(GRID_DEMAND[c], most);
+            int take = Math.min(GRID_DEMAND[c], most), bin = c / (GRID_TX * GRID_TY), earlier = 0;
+            // the volumes whose boxes begin in an earlier bin first (they are nearer: the order stays nearest first), their count
+            // in the header: the carve takes a volume in the bin its boxes begin in and reads from there (hero.glsl heroCarve;
+            // read whole, the re-listed ones ran a ray inside a raid past GRID_CARVE_READS: seams on the tile lines)
+            for (int k = 0; k < take; k++) {
+                int v = SCRATCH[c * GRID_SCRATCH + k];
+                if (((v >> 10) & 63) / perBin < bin) table[at + offset + earlier++] = v;
+            }
+            for (int k = 0, here = earlier; k < take; k++) {
+                int v = SCRATCH[c * GRID_SCRATCH + k];
+                if (((v >> 10) & 63) / perBin >= bin) table[at + offset + here++] = v;
+            }
             table[lists + c * 4] = offset;
             table[lists + c * 4 + 1] = take;
-            table[lists + c * 4 + 2] = 0;
+            table[lists + c * 4 + 2] = earlier;
             table[lists + c * 4 + 3] = 0;
-            for (int k = 0; k < take; k++) table[at + offset + k] = SCRATCH[c * GRID_SCRATCH + k];
             offset += take;
             lost += GRID_DEMAND[c] - take;
             densest = Math.max(densest, GRID_DEMAND[c]);
@@ -397,69 +391,6 @@ public final class HeroTiles {
             else hi = mid - 1;
         }
         return lo;
-    }
-
-    /**
-     * Size on screen of an eye-relative box: its half-diagonal over its distance from the eye (the nearest point, 0 inside) plus a
-     * twentieth of the half-diagonal and a hundredth of the centre's distance, × 0.3 behind the eye. Over the centre's distance
-     * less half the size (as {@code FarBlasts.heroSlots} scores a cloud) every box around the eye scored the same 2: a raid seen
-     * from 100 m up sits inside dozens of tall clouds' boxes, and the ray took all of them.
-     */
-    static double score(float x0, float y0, float z0, float x1, float y1, float z1, Matrix4f viewProjection) {
-        double cx = 0.5 * (x0 + x1), cy = 0.5 * (y0 + y1), cz = 0.5 * (z0 + z1);
-        double r = Math.max(0.5 * Math.sqrt((double) (x1 - x0) * (x1 - x0) + (double) (y1 - y0) * (y1 - y0) + (double) (z1 - z0) * (z1 - z0)), 1e-3);
-        double dx = Math.max(Math.max(x0, -x1), 0), dy = Math.max(Math.max(y0, -y1), 0), dz = Math.max(Math.max(z0, -z1), 0);
-        double d = Math.sqrt(dx * dx + dy * dy + dz * dz), centre = Math.sqrt(cx * cx + cy * cy + cz * cz);
-        double p = r / (d + 0.05 * r + 0.01 * centre);
-        double w = viewProjection.m03() * cx + viewProjection.m13() * cy + viewProjection.m23() * cz + viewProjection.m33();
-        if (w < -r) p *= 0.3;
-        return p;
-    }
-
-    /**
-     * Ray weights of the {@code n} listed rows ({@link #WEIGHT}): with {@code grid}, by each one's size on screen against the
-     * threshold θ, the {@code near}-th largest's size followed over {@link #NEAR_SETTLE}: 0 below (1 − band)·θ, 1 above
-     * (1 + band)·θ, smooth between; at most 1.5·near above 0 (the threshold's lag after a jump: the smallest go to the
-     * grid whole). Without, all 1.
-     */
-    static void near(int n, int near, boolean grid, boolean settle) {
-        long now = System.nanoTime();
-        double dt = !settle || thetaNanos == 0 ? 1 : Math.min(1, (now - thetaNanos) * 1e-9);
-        if (settle) thetaNanos = now;
-        if (!grid || n <= near) {
-            Arrays.fill(WEIGHT, 0, n, 1f);
-            nearListed = n;
-            if (settle) theta = grid ? 0 : -1;
-            return;
-        }
-        if (near <= 0) {
-            // every volume in the grid
-            Arrays.fill(WEIGHT, 0, n, 0f);
-            nearListed = 0;
-            return;
-        }
-        System.arraycopy(SCORE, 0, SORTED, 0, n);
-        Arrays.sort(SORTED, 0, n);
-        // between the near-th and the next largest
-        double target = 0.5 * (SORTED[n - near] + SORTED[n - near - 1]);
-        double th = !settle || theta <= 0 ? target : theta + (target - theta) * (1 - Math.exp(-dt / NEAR_SETTLE));
-        if (settle) theta = th;
-        double lo = (1 - NEAR_BAND) * th, hi = (1 + NEAR_BAND) * th;
-        int on = 0;
-        for (int s = 0; s < n; s++) {
-            double x = Math.clamp((SCORE[s] - lo) / (hi - lo), 0, 1);
-            WEIGHT[s] = (float) (x * x * (3 - 2 * x));
-            if (WEIGHT[s] > 0) on++;
-        }
-        int most = near + Math.max(near / 2, 1);
-        if (on > most) {
-            // the threshold lags a jump: the smallest above it go to the grid whole
-            double cut = SORTED[n - most];
-            for (int s = 0; s < n; s++) if (SCORE[s] < cut) WEIGHT[s] = 0;
-            on = 0;
-            for (int s = 0; s < n; s++) if (WEIGHT[s] > 0) on++;
-        }
-        nearListed = on;
     }
 
     /**

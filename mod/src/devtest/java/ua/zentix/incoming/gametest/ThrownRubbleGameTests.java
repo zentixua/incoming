@@ -103,18 +103,26 @@ public final class ThrownRubbleGameTests {
 
     /**
      * A Shahed onto a brick roof goes off in it: the wave drives the roof's broken blocks down into the room, where its
-     * pieces lie, and the gases through the breach throw the walls out.
+     * pieces lie, and the gases through the breach throw the walls out. Whether a broken block lands as a piece is its
+     * position's hash at the brick share ({@link ua.zentix.incoming.nuclear.world.StrikeSupport#rubbleOf}), and the test
+     * runs at a random origin, so one house ends with 0 to 6 pieces inside (mean 2) and none in 7 of 40 runs: four houses,
+     * too far apart for one blast to reach another, all end empty in about one run of 1000 (est.; 20 of 20 runs passed).
      */
     @GameTest(template = "range", timeoutTicks = 1200, batch = "house_hit", skyAccess = true)
     public static void brickRoofFallsIntoTheRoom(GameTestHelper h) {
-        house(h, 28, 28, Blocks.BRICKS, Blocks.BRICKS);
-        strike(h, 28, 28);
+        int[][] at = {{6, 6}, {50, 6}, {6, 50}, {50, 50}};
+        for (int[] a : at) {
+            house(h, a[0], a[1], Blocks.BRICKS, Blocks.BRICKS);
+            strike(h, a[0], a[1]);
+        }
         h.succeedWhen(() -> {
             h.assertTrue(StrikeWorld.get(h.getLevel()).idle(), "strike unfinished");
-            int in = inside(h, 28, 28, Blocks.BRICKS), out = outside(h, 28, 28, Blocks.BRICKS)[0];
-            String got = String.format(Locale.ROOT, "brick roof: rubble inside %d, outside %d", in, out);
+            int[] in = new int[at.length];
+            int sum = 0;
+            for (int i = 0; i < at.length; i++) sum += in[i] = inside(h, at[i][0], at[i][1], Blocks.BRICKS);
+            String got = String.format(Locale.ROOT, "brick roofs: rubble inside %d (houses %s)", sum, java.util.Arrays.toString(in));
             Incoming.LOG.info("RUBBLEROOF {}", got);
-            h.assertTrue(in > 0, got);
+            h.assertTrue(sum > 0, got);
         });
     }
 

@@ -102,7 +102,7 @@ jobs:
                 tools/release_checks.py|tools/prepare_publish.py|tools/test_release_checks.py|tools/ci_reuse.py|tools/test_ci_reuse.py) mod=true; rig=true ;;
                 # Shaders also go through AMD's compiler (tools/amd_shader_check.py).
                 mod/src/main/resources/assets/incoming/shaders/*) mod=true; amd=true ;;
-                tools/amd_shader_check.py|tools/test_amd_shader_check.py|tools/fixtures/amd_shader_budget.json|tools/heat_shimmer_gl.py|tools/shader_samplers_gl.py|tools/see_through_gl.py|tools/mushroom_stem_floor_gl.py|tools/ribbon_noise_gl.py|tools/fixtures/ribbon_noise.tsv) amd=true ;;
+                tools/amd_shader_check.py|tools/test_amd_shader_check.py|tools/fixtures/amd_shader_budget.json|tools/heat_shimmer_gl.py|tools/shader_samplers_gl.py|tools/see_through_gl.py|tools/mushroom_stem_floor_gl.py|tools/ribbon_noise_gl.py|tools/fixtures/ribbon_noise.tsv|tools/hero_front_gl.py) amd=true ;;
                 mod/*|tools/fetch_runtime_mods.py|tools/paths.py|tools/clean_install.py) mod=true ;;
                 # The sandbox's own start (job Песочница) also follows its scripts (sandbox.sh sources the other two).
                 tools/sandbox.sh|tools/soft_gl.sh|tools/gpu_lease.sh) rig=true; sandbox=true ;;
@@ -535,7 +535,8 @@ jobs:
   # camera stays still outside each source's own hot air (tools/heat_shimmer_gl.py), and every program keeps within GL's
   # guaranteed 16 samplers per stage (tools/shader_samplers_gl.py: Apple's GL 4.1 reports exactly 16); the mushroom stem stands
   # on the ground under it, not on a plane under ground zero's ground (tools/mushroom_stem_floor_gl.py); the smoke ribbon's
-  # fragment law is RibbonNoise's (tools/ribbon_noise_gl.py against the fixture RibbonFixtureTest holds to the Java).
+  # fragment law is RibbonNoise's (tools/ribbon_noise_gl.py against the fixture RibbonFixtureTest holds to the Java); the layer's
+  # quads behind strike smoke take the screen grid's transmittance (tools/hero_front_gl.py).
   amd_shaders:
     name: Компилятор AMD
     needs: changes
@@ -565,6 +566,8 @@ jobs:
         run: uv run tools/mushroom_stem_floor_gl.py
       - name: The smoke ribbon draws RibbonNoise's law (Mesa llvmpipe)
         run: uv run tools/ribbon_noise_gl.py
+      - name: Strike smoke hides the quads behind it (Mesa llvmpipe)
+        run: uv run tools/hero_front_gl.py
 
   lss_gametest:
     name: LSS GameTest ${{ matrix.version }}

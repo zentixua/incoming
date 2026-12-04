@@ -1201,6 +1201,9 @@ public final class FarBlasts {
                 table[i + 1] += oy;
                 table[i + 2] += oz;
             }
+            // the lowest surfaces the low parts' dust rests on, where their mirror ends (skirt, ground dust)
+            table[at + 12 * 4 + 2] += oy;
+            table[at + 12 * 4 + 3] += oy;
             // the glowing ball is the fire body: the cap's smoke shows by the share the body melts
             double smoke = 1 - CloudModel.glowShare(e.model.kelvin(t), sky);
             // the slot's share weighs the whole cloud, the glowing ball melts only the cap's smoke

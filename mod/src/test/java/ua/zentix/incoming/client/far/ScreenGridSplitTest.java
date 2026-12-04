@@ -11,9 +11,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The near and far split at a raid's peak (RaidTilesTest's 150 clouds and their crater-fire plumes): with the screen grid on, the
- * per-pixel ray takes only the largest few on screen and every other volume goes to the grid's clusters, whatever the number of
- * strikes; each volume is drawn whole (ray weight + grid weight = 1, every one listed where its weight is), and nothing is dropped.
+ * The screen grid at a raid's peak (RaidTilesTest's 150 clouds and their crater-fire plumes): with the grid on, every volume goes
+ * to the grid's clusters and none to the per-pixel ray's lists, whatever the number of strikes; each volume on screen is listed
+ * where it is drawn, and nothing is dropped.
  */
 class ScreenGridSplitTest {
     static final int BASE = MushroomField.HERO_ROW * MushroomField.WIDTH * 4;
@@ -23,42 +23,31 @@ class ScreenGridSplitTest {
     }
 
     @Test
-    void theRayKeepsTheNearFewAtAnyStrikeCount() {
-        int near = 10;
+    void everyVolumeGoesToTheGridAtAnyStrikeCount() {
         for (int strikes : new int[]{10, 40, 150, 300}) {
             float[] table = new float[MushroomField.WIDTH * MushroomField.ROWS * 4];
             int n = RaidTilesTest.raid(table, strikes, 7);
-            HeroTilesAccess.reset();
-            HeroTilesAccess.bin(table, n, RaidTilesTest.view(), near, true, false);
+            HeroTilesAccess.bin(table, n, RaidTilesTest.view(), true);
             long t0 = System.nanoTime();
-            for (int rep = 0; rep < 20; rep++) HeroTilesAccess.bin(table, n, RaidTilesTest.view(), near, true, false);
+            for (int rep = 0; rep < 20; rep++) HeroTilesAccess.bin(table, n, RaidTilesTest.view(), true);
             System.out.printf(Locale.ROOT, "%d strikes: binning %.2f ms%n", strikes, (System.nanoTime() - t0) * 1e-6 / 20);
-            int ray = 0, partial = 0;
-            for (int k = 0; k < n; k++) {
-                float w = weight(table, k);
-                assertTrue(w >= 0 && w <= 1, "weight " + w);
-                if (w > 0) ray++;
-                if (w > 0 && w < 1) partial++;
-            }
-            System.out.printf(Locale.ROOT, "%d strikes: %d volumes, ray %d (%d crossfading), %s%n", strikes, n, ray, partial,
-                    ua.zentix.incoming.client.fx.layer.HeroTiles.describe());
-            assertTrue(ray <= 2 * near, "the ray takes at most twice the near count: " + ray);
-            assertTrue(ray >= Math.min(n, near) - 2, "the ray takes about the near count: " + ray);
-            assertEquals(0, ua.zentix.incoming.client.fx.layer.HeroTiles.dropped(), "ray lists dropped nothing");
+            for (int k = 0; k < n; k++) assertEquals(0, weight(table, k), 0, "volume " + k + " in the grid");
+            int tiles = ua.zentix.incoming.client.fx.layer.HeroTiles.TILES_X * ua.zentix.incoming.client.fx.layer.HeroTiles.TILES_Y;
+            for (int t = 0; t < tiles; t++) assertEquals(0, HeroTilesAccess.count(table, t), "ray tile " + t + " lists nothing");
+            System.out.printf(Locale.ROOT, "%d strikes: %d volumes, %s%n", strikes, n, ua.zentix.incoming.client.fx.layer.HeroTiles.describe());
             // a 300-strike raid seen from inside it (500 volumes, the table full): the densest clusters keep their nearest
             if (strikes <= 150) assertEquals(0, HeroTilesAccess.gridDropped(), "grid lists dropped nothing");
             else assertTrue(HeroTilesAccess.gridDropped() < 0.2 * HeroTilesAccess.gridDemand(), "grid lists dropped " + HeroTilesAccess.gridDropped());
-            if (n > near) assertTrue(HeroTilesAccess.gridFar() >= 256, "a grid at " + HeroTilesAccess.gridFar());
+            assertTrue(HeroTilesAccess.gridFar() >= 256, "a grid at " + HeroTilesAccess.gridFar());
         }
     }
 
-    /** Every volume is listed where it is drawn: in a ray tile list when its ray weight is above 0, in a grid cluster when below 1. */
+    /** Every volume is listed where it is drawn: in a ray tile list when its flag is 1, in a grid cluster when 0, never both. */
     @Test
     void everyVolumeIsListedWhereItIsDrawn() {
         float[] table = new float[MushroomField.WIDTH * MushroomField.ROWS * 4];
         int n = RaidTilesTest.raid(table, 150, 11);
-        HeroTilesAccess.reset();
-        HeroTilesAccess.bin(table, n, RaidTilesTest.view(), 10, true, false);
+        HeroTilesAccess.bin(table, n, RaidTilesTest.view(), true);
         boolean[] inRay = new boolean[n], inGrid = new boolean[n];
         int tiles = ua.zentix.incoming.client.fx.layer.HeroTiles.TILES_X * ua.zentix.incoming.client.fx.layer.HeroTiles.TILES_Y;
         for (int t = 0; t < tiles; t++)
@@ -70,8 +59,8 @@ class ScreenGridSplitTest {
             float w = weight(table, k);
             if (!inRay[k] && !inGrid[k]) continue;
             onScreen++;
-            assertEquals(w > 0, inRay[k], "volume " + k + " weight " + w + " in the ray's lists");
-            assertEquals(w < 1, inGrid[k], "volume " + k + " weight " + w + " in the grid's lists");
+            assertEquals(w > 0, inRay[k], "volume " + k + " flag " + w + " in the ray's lists");
+            assertEquals(w == 0, inGrid[k], "volume " + k + " flag " + w + " in the grid's lists");
         }
         assertTrue(onScreen > 100, "volumes on screen " + onScreen);
     }
@@ -81,17 +70,20 @@ class ScreenGridSplitTest {
     void gridClustersHoldTheirBins() {
         float[] table = new float[MushroomField.WIDTH * MushroomField.ROWS * 4];
         int n = RaidTilesTest.raid(table, 150, 7);
-        HeroTilesAccess.reset();
-        HeroTilesAccess.bin(table, n, RaidTilesTest.view(), 10, true, false);
+        HeroTilesAccess.bin(table, n, RaidTilesTest.view(), true);
         int lists = MushroomField.GRID_ROW * MushroomField.WIDTH * 4, pool = lists + ua.zentix.incoming.client.fx.layer.HeroTiles.GRID_HEADER * 4;
         int clusters = ua.zentix.incoming.client.fx.layer.HeroTiles.GRID_CLUSTERS, perTile = clusters / ua.zentix.incoming.client.fx.layer.HeroTiles.BINS;
         int perBin = 64 / ua.zentix.incoming.client.fx.layer.HeroTiles.BINS, checked = 0;
         for (int c = 0; c < clusters; c++) {
             int first = (int) table[lists + c * 4], count = (int) table[lists + c * 4 + 1], bin = c / perTile;
+            int earlier = (int) table[lists + c * 4 + 2];
             java.util.Set<Integer> seen = new java.util.HashSet<>();
             for (int i = 0; i < count; i++) {
                 int v = (int) table[pool + first + i], s0 = (v >> 10) & 63, s1 = v >> 16;
                 assertTrue(s1 >= s0, "cluster " + c + " entry " + i + " slices " + s0 + ".." + s1);
+                // the walks start each bin at its header's third value: the volumes begun in an earlier bin before it, the bin's own after
+                assertTrue(i < earlier ? s0 / perBin < bin : s0 / perBin == bin, "cluster " + c + " (bin " + bin + ", " + earlier
+                        + " begun earlier) entry " + i + " begins in slice " + s0);
                 assertTrue(s0 / perBin <= bin && s1 / perBin >= bin, "cluster " + c + " (bin " + bin + ") entry slices " + s0 + ".." + s1);
                 assertTrue(seen.add(v & 1023), "cluster " + c + " lists volume " + (v & 1023) + " once");
                 checked++;
@@ -110,8 +102,7 @@ class ScreenGridSplitTest {
         int n = RaidTilesTest.raid(table, 150, 5, new net.minecraft.world.phys.Vec3(0, 40, -3000));
         org.joml.Matrix4f view = new org.joml.Matrix4f().perspective((float) Math.toRadians(70), 16 / 9f, 0.05f, 8000f)
                 .lookAt(0, 0, 0, 0, -0.01f, 1, 0, 1, 0);
-        HeroTilesAccess.reset();
-        HeroTilesAccess.bin(table, n, view, 10, true, false);
+        HeroTilesAccess.bin(table, n, view, true);
         assertTrue(HeroTilesAccess.gridFar() >= 3200, "grid far " + HeroTilesAccess.gridFar());
         assertEquals(0, HeroTilesAccess.gridDropped(), "grid entries dropped");
         boolean[] listed = new boolean[n];
@@ -125,24 +116,12 @@ class ScreenGridSplitTest {
         assertTrue(drawn > 0.9 * n, "volumes listed from 3 km: " + drawn + " of " + n);
     }
 
-    /** No near volume (a setting or rung that draws every one in the grid): all in the grid, none in the ray, nothing out of bounds. */
-    @Test
-    void noNearVolumesPutsAllInTheGrid() {
-        float[] table = new float[MushroomField.WIDTH * MushroomField.ROWS * 4];
-        int n = RaidTilesTest.raid(table, 150, 7);
-        HeroTilesAccess.reset();
-        HeroTilesAccess.bin(table, n, RaidTilesTest.view(), 0, true, true);
-        for (int k = 0; k < n; k++) assertEquals(0, weight(table, k), 0, "volume " + k);
-        assertTrue(HeroTilesAccess.gridFar() >= 256);
-    }
-
-    /** Without the grid (a frame with nuclear matter) every volume keeps the ray at weight 1, as before the grid. */
+    /** Without the grid (a frame with nuclear matter) every volume keeps the ray (flag 1). */
     @Test
     void withoutTheGridEveryVolumeIsInTheRay() {
         float[] table = new float[MushroomField.WIDTH * MushroomField.ROWS * 4];
         int n = RaidTilesTest.raid(table, 150, 7);
-        HeroTilesAccess.reset();
-        HeroTilesAccess.bin(table, n, RaidTilesTest.view(), 10, false, false);
+        HeroTilesAccess.bin(table, n, RaidTilesTest.view(), false);
         for (int k = 0; k < n; k++) assertEquals(1, weight(table, k), 0, "volume " + k);
         assertEquals(0, HeroTilesAccess.gridFar(), 0, "no grid");
     }

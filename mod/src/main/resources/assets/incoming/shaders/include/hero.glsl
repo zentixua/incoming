@@ -230,21 +230,29 @@ float heroStemPeak(float h) {
     return 2.0 * heroT(4).w / (3.14159265 * r * r);
 }
 
-float heroFlatD(vec3 p, vec4 c, float h) {
+// a low part's distance in its shape (skirt, ground dust: base centre c, radius c.w, height h): a flat superellipsoid drawn from
+// its base up and mirrored below it. Over the ground it stands on the lower half lies underground and the world hides it; where
+// the ground falls away (a street under a roof, a slope, the 600 m a two-minute-old layer spans) the dust reaches down toward
+// it, as its clumps' vertical spread does, instead of ending on a flat floor in the air. It ends at the lowest surface its dust
+// rests on, w (texel 12.z skirt, 12.w ground dust, HeroShape.Low.floor; water stops the dust as ground does, and the composite
+// lays matter behind a water surface as seen through it: a mirror past it drew a brown mass in a river beside a bank strike);
+// below it the distance is the floor's, in heights (heroGap steps by it)
+float heroFlatD(vec3 p, vec4 c, float h, float w) {
     vec3 q = p - c.xyz;
-    if (q.y < 0.0) return 1e3;
+    // below its base and its floor both (min(floor, base) in one test took the volumes' ray from 168 to 229 AMD VGPRs)
+    if (q.y < 0.0 && p.y < w) return 1.0 + (w - p.y) / max(h, 1e-3);
     vec2 r = vec2(length(q.xz) / max(c.w, 1e-3), q.y / max(h, 1e-3));
     r *= r;
     return sqrt(sqrt(dot(r, r)));
 }
 
 float heroSkirtD(vec3 p) {
-    return heroFlatD(p, heroT(5), heroT(6).x);
+    return heroFlatD(p, heroT(5), heroT(6).x, heroT(12).z);
 }
 
 // wave-lifted ground dust: the skirt's shape with its own moments (texels 13, 14)
 float heroGroundD(vec3 p) {
-    return heroFlatD(p, heroT(13), heroT(14).x);
+    return heroFlatD(p, heroT(13), heroT(14).x, heroT(12).w);
 }
 
 // heroSmooth's cap reaches the billows' extent (the screen grid's envelope samples)
@@ -522,19 +530,21 @@ vec3 heroTubeQuadric(vec3 dir, vec3 a, vec3 ab, out vec2 slab, float ext, float 
     return heroQuadric(dir - de * e, a - ae * e);
 }
 
-// the bounds of the skirt or the ground dust (centre on the ground and radius c, height hgt; the half above the ground)
-void heroFlatChord(vec3 dir, vec4 c, float hgt, float peak, float kind, float lo, float hi) {
+// the bounds of the skirt or the ground dust (base centre and radius c, height hgt; mirrored below the base down to the lowest
+// surface its dust rests on, w, heroFlatD)
+void heroFlatChord(vec3 dir, vec4 c, float hgt, float peak, float kind, float lo, float hi, float w) {
     if (peak <= 0.0) return;
-    vec2 slab = vec2(lo, hi);
+    float floorY = min(w, c.y);
     if (abs(dir.y) > 1e-5) {
-        float ty = c.y / dir.y;
-        if (dir.y > 0.0) slab.x = max(slab.x, ty);
-        else slab.y = min(slab.y, ty);
-    } else if (c.y > 0.0) {
+        float ty = floorY / dir.y;
+        if (dir.y > 0.0) lo = max(lo, ty);
+        else hi = min(hi, ty);
+    } else if (floorY > 0.0) {
         return;
     }
+    if (hi <= lo) return;
     vec3 inv = 1.0 / max(vec3(c.w, hgt, c.w), vec3(1e-3));
-    heroChordPart(heroInside(heroQuadric(dir * inv / HERO_SKIRT_BOUND, c.xyz * inv / HERO_SKIRT_BOUND), slab.x, slab.y), 0.0, 0.0, kind, 0.0);
+    heroChordPart(heroInside(heroQuadric(dir * inv / HERO_SKIRT_BOUND, c.xyz * inv / HERO_SKIRT_BOUND), lo, hi), 0.0, 0.0, kind, 0.0);
 }
 
 // the support of the loaded fire plume along t·dir within [lo, hi] (PlumeShape.span, its Java twin): each piece of the path
@@ -657,8 +667,8 @@ void heroChord(vec3 dir, float lo, float hi) {
         vec2 bound = heroInside(vec3(qr.x / (rm * rm), qr.y, qr.z / (rm * rm)), slab.x, slab.y);
         heroChordPart(bound, 0.0, 0.0, 1.0, 0.0);
     }
-    heroFlatChord(dir, heroT(5), heroT(6).x, heroT(6).y, 2.0, lo, hi);
-    heroFlatChord(dir, heroT(13), heroT(14).x, heroT(14).y, 3.0, lo, hi);
+    heroFlatChord(dir, heroT(5), heroT(6).x, heroT(6).y, 2.0, lo, hi, heroT(12).z);
+    heroFlatChord(dir, heroT(13), heroT(14).x, heroT(14).y, 3.0, lo, hi, heroT(12).w);
 }
 
 // Light cache (fx_hero_light, PallPass): every volume's light depths of its smooth envelope, baked once a frame at
@@ -943,13 +953,9 @@ vec4 heroMarch(int k, vec3 dir, float ta, float tb, float jitter, int steps, boo
         }
         t += ds;
     }
-    // the ray's weight scales the volume's depth, as the screen grid takes the rest of it (HeroTiles): the two transmittances
-    // multiply to the volume's whole (scaling the ray's opacity instead drew a volume crossing the size threshold thinner: depth 3
-    // at weight 0.5 let 0.117 through for 0.050); then the slot's share
-    float near = heroT(11).w, trn = pow(max(tr, 1e-6), near);
-    light *= 1.0 - tr > 1e-5 ? (1.0 - trn) / (1.0 - tr) : near;
+    // the slot's share
     float wgt = heroT(7).w;
-    return vec4(light * wgt, 1.0 - wgt * (1.0 - trn));
+    return vec4(light * wgt, 1.0 - wgt * (1.0 - tr));
 }
 
 // a crossing past the pixel's samples (gCrowd): the loaded cloud's noise-free depth along the ray (heroChord) in one sample at its
@@ -1188,8 +1194,9 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
     float next = froxelBoundary(HeroGridF, float((bin + 1) * perBin)) / axis, after = froxelBoundary(HeroGridF, float((bin + 2) * perBin)) / axis;
     int c = (bin * GRID_TY + tile.y) * GRID_TX + tile.x;
     vec4 head = texelFetch(Sampler7, ivec2(c % 256, GRID_ROW + c / 256), 0);
+    // from the first entry whose boxes begin in this bin (HeroTiles.gridLists lists the ones begun in an earlier bin first)
     int first = int(head.x + 0.5), count = int(head.y + 0.5);
-    for (int i = 0; i < count; i++) {
+    for (int i = int(head.z + 0.5); i < count; i++) {
         // a bounded cost a pixel: GRID_CARVE_READS entries, GRID_CARVE volumes whose bounds it crosses (stopped there)
         if (reads >= GRID_CARVE_READS || taken >= GRID_CARVE) {
             stopped = true;
@@ -1204,7 +1211,7 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
         sp = vec2(max(sp.x, 0.0), min(sp.y, scene));
         if (sp.y <= sp.x) continue;
         heroLoad(e);
-        if (heroT(7).w * (1.0 - heroT(11).w) <= 0.0) continue;
+        if (heroT(7).w <= 0.0) continue;
         taken += 1;
         heroChord(dir, sp.x, sp.y);
         if (gChOut <= gChIn) continue;
@@ -1214,7 +1221,7 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
         gReach = true;
         for (int q = 0; q < 3 + int(min(PallHeroes, 0.0)); q++) env += heroSmoothSum(dir * mix(a, b, (float(q) + 0.5) / 3.0));
         gReach = false;
-        float wgt = heroT(7).w * (1.0 - heroT(11).w), smoothDepth = wgt * env * (b - a) / 3.0;
+        float wgt = heroT(7).w, smoothDepth = wgt * env * (b - a) / 3.0;
         if (smoothDepth <= GRID_TRACE) continue;
         // matter too thin to carve (an old raid's spread haze) is its smooth envelope's depth (smooth matter has no billows to
         // sample); a crossing with more envelope its billows' depth here (none at a silhouette's edge or a gap between billows),
@@ -1266,7 +1273,7 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
 #ifdef PALL_HERO_GRID
 
 // One cell of the screen grid (fx_hero_froxel): the grid volumes of its cluster (its screen tile and the depth bin of slice k) on
-// the cell's ray between t0 and t1, at the weight the per-pixel ray leaves them (texel 11.w): extinction and light per unit length
+// the cell's ray between t0 and t1: extinction and light per unit length
 // along the ray (rgb: light per path unit × extinction, as heroStep; a: extinction), the cell's mean. Each volume within its parts'
 // span inside the cell (heroChord): a matter row its Gaussian law over the span exactly, lit at its deepest place; a cloud or a
 // plume its noise-free envelope at GRID_ENVELOPE jittered places over the span (its depth here) and the billows at the densest of
@@ -1303,7 +1310,7 @@ vec4 heroGridCell(vec3 dir, float t0, float t1, float jitter, vec2 ndc, int k) {
         sp = vec2(max(sp.x, t0), min(sp.y, t1));
         if (sp.y <= sp.x) continue;
         heroLoad(e);
-        float wgt = heroT(7).w * (1.0 - heroT(11).w) * weight;
+        float wgt = heroT(7).w * weight;
         if (wgt <= 0.0) continue;
         heroChord(dir, sp.x, sp.y);
         if (gChOut <= gChIn) continue;
