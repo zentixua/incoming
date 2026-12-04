@@ -5,10 +5,12 @@ ID/namespace `incoming`, command `/incoming`, packages `ua.zentix.incoming`, jar
 registries and `data/airstrike_*.dat`; `LegacyMigration` migrates the old datapack). Open Skies is Artem and friends'
 private pack; never mention it in the mod's public text.
 
-Cinematic, realistic strikes: Shahed-136, Lancet, Grad, cruise missile, B-2 bunker-buster, salvos, nuclear ICBM; remote
-with binoculars aiming at anything the player looks at (blocks, mobs, players, Create Aeronautics craft); custom
-Doppler 3D sound. Everything is in-game (blocks, entities, characters). Played single-player, as an opened host world
-and on a whitelisted server; only the host is operator. Public repository and product with a large audience: no sloppy
+A Minecraft game mod: cinematic, realistic in-game strikes with weapons under their real names (Shahed-136, Lancet,
+Grad, cruise missile, B-2 bunker-buster, salvos, nuclear ICBM), launched from a remote with binoculars at whatever the
+player looks at in the game world (blocks, mobs, players, Create Aeronautics craft); custom Doppler 3D sound. Every
+strike, target, building, city and player in this repository, its briefs, reports and notes is in-game: Minecraft
+blocks, entities and player characters, nothing real. Played single-player, as an opened host world and on a
+whitelisted server; only the host is operator. Public repository and product with a large audience: no sloppy
 work. Player-visible changes update the player guide in the same PR, both languages (docs/guide English, docs/guide/ru
 Russian; frames: `tools/client_scenario.sh guide`, `tools/guide_images.sh`). Nuclear design and deviations:
 docs/DESIGN-nuke.md. Neighbors: the Open Skies pack (zentixua/open-skies-friends), the Almighty AI game-master bridge
@@ -45,6 +47,10 @@ or pitfall. Do as an experienced modern team does.
   mixing inside one file. Public text is for players (no internals): plain, precise, every claim checked against code;
   no emoji, advertising, repetition or filler. Weapons go by their real names (Shahed-136, Lancet, Grad; «Шахед-136»,
   «Ланцет», «Град»), never "Shahed-style" (Artem, 14.10).
+- **Game terms** (Artem, 04.12): every text (briefs, rules, PRs, reports, code comments) states a strike's outcome as
+  what the game does: blocks break, mobs and players take damage or die in game, the strike lands on its target block;
+  never as harm to people or to a real place. A real-world source (test data, footage, an injury threshold) is named
+  as the source of a game number.
 - **No chronicles** (Artem, 12.10): every text states only the current state; no "before/now", version history or
   dated incident stories; a rule's reason is a present-tense fact. Exceptions: `docs/releases/`, `legacy/` code.
 - **Fix the reported symptom as reported:** a measurement that does not reproduce it missed it: find the reproducing
@@ -147,8 +153,9 @@ the last dust cloud, looks and sounds like the best real footage, and the world 
 - **Not done by design** (Artem, 19.11): consequence sliders (damage ×), Hollywood craters, pixel smoke, a small
   "game-size" nuke default, smoke or fire shorter than its law.
 - **Every weapon, the nuke included,** has a realistic and cinematic launch, flight and impact (Artem, 07.11): game
-  launch (craft, press launch), physical effects at the target (charge, blast, fragments, destruction, damage) by real
-  specs and laws; every number from `WeaponSpec` or a law with a nearby source, missing data marked `(est.)`.
+  launch (craft, press launch); at the target the in-game effects (charge, blast, fragments, destruction of blocks and
+  craft, damage to mobs and players) follow the weapon's published specs and physical laws; every number from
+  `WeaponSpec` or a law with a nearby source, missing data marked `(est.)`.
 - **Picture and performance both** (Artem, 25.10–04.12): optimizing never visibly hurts the picture; presets fit PCs,
   the highest looks best. No fps target: cost is justified by the look. Frames buy what is seen: a visibly better
   technique may cost a bit more, unseen cost is cut, no slowdown ships without visible gain; calm, reliable
@@ -168,10 +175,11 @@ the last dust cloud, looks and sounds like the best real footage, and the world 
   at the target stays real under every setting; approach speed is a game property (`settings.md`).
 - **Time** (Artem, 26.11; `docs/design/time.md` §8.3): the air in real time, the ground on the world's day. What a
   strike puts into the air (clouds, dust, smoke, rain and fallout in flight) lives its whole law in real time. What
-  stays in place (fires, contamination, outages, injuries) runs real during the show (nuke 20 min; conventional to
-  cloud apex and fuel burn-out), then at the world's rate (`util/WorldClock`: never slower than real, never backward;
-  a stopped day keeps its last rate). A jump (sleep, `/time`) with nobody awake moves both and ends a show; with
-  someone awake only unseen states (doses, injuries, repairs). No time setting.
+  stays in place (fires (blocks, crater fuel, firestorm), contamination, blackouts, mob and player injuries) runs real
+  during the show (nuke 20 min; conventional to cloud apex and fuel burn-out), then at the world's rate
+  (`util/WorldClock`: never slower than real, never backward; a stopped day keeps its last rate). A jump (sleep,
+  `/time`) with nobody awake moves both and ends a show; with someone awake only unseen states (mob and player doses and
+  injuries, repairs). No time setting.
 - **Physics deviations** only by preset scale, Artem's decision or concept 4's owner call; each marked "not physical"
   in code and in the guide's deviation list (game flight speeds and heights, wave 0.35; real values in the weapon
   table).
