@@ -190,6 +190,9 @@ paths:
   volume alone, the rows drew it 20 times denser, `Review852SkirtPathsTest`); the model keeps the whole mass for its
   laws and life; the wave-lifted ground
   dust at its law (GroundDust settles it by size bins: at the skirt's share it drew 5 % of the law).
+  Both stand on the lowest surface their clumps rest on, sized by their clumps' heights over it (`HeroShape.Parts.flat`):
+  skirt dust that fell off a roof or a tower top is drawn on the street, never as a disc at the impact's height
+  (`HeroSkirtTest`).
   The composite lays the rays' matter in front of a see-through surface (pane, water) when the frame has heroes
   (`PallHeroes` in `fx_pall_composite` `mediumTo`): heroes are marched from the eye, not from the near volume's end, so
   the near-volume split laid a street's smoke behind every pane, tinted, in near-volume cells. The rays hold the
