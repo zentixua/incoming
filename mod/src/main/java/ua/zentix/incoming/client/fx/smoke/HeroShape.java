@@ -130,7 +130,12 @@ public final class HeroShape {
         return smin(ring, dome, 0.15 * torus + 1e-3);
     }
 
-    /** Skirt distance: superellipse (ρ⁴ + y⁴)^¼ in skirt units (Rs, Hs). Same as {@code heroSkirtD}. */
+    /**
+     * Skirt distance: superellipse (ρ⁴ + y⁴)^¼ in skirt units (Rs, Hs), mirrored below the base. Same as {@code heroSkirtD}.
+     * The moments above ({@link #SKIRT_VOLUME}, {@link #SKIRT_RHO2}, {@link #SKIRT_Y2}) are the upper half's: on the ground the
+     * part stands on, the lower half is underground. presentation: where the ground falls away under it the lower half draws
+     * dust beyond its clumps' matter, as their vertical spread reaches there, instead of a flat floor in the air.
+     */
     static double skirtDistance(double rho, double y) {
         return Math.pow(Math.pow(rho, 4) + Math.pow(Math.abs(y), 4), 0.25);
     }
@@ -230,7 +235,7 @@ public final class HeroShape {
             put(out, at, 6, hs, skirt, p.kelvin(), (seed >>> 40) / (double) (1L << 24));
             minX = Math.min(minX, sx - rs);
             maxX = Math.max(maxX, sx + rs);
-            minY = Math.min(minY, sy);
+            minY = Math.min(minY, sy - hs);
             maxY = Math.max(maxY, sy + hs);
             lowTop = Math.max(lowTop, sy + hs);
             minZ = Math.min(minZ, sz - rs);
@@ -249,7 +254,7 @@ public final class HeroShape {
             put(out, at, 14, hg, wave, 1, 0);
             minX = Math.min(minX, gx - rg);
             maxX = Math.max(maxX, gx + rg);
-            minY = Math.min(minY, gy);
+            minY = Math.min(minY, gy - hg);
             maxY = Math.max(maxY, gy + hg);
             lowTop = Math.max(lowTop, gy + hg);
             minZ = Math.min(minZ, gz - rg);
