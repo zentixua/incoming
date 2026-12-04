@@ -103,8 +103,8 @@ public final class HouseHitGameTests {
     }
 
     /**
-     * A cruise missile flying level through a window pane of the brick house: its nose pierces the pane, it crosses the
-     * room and goes off in the far wall, inside the house; the room's gases ruin it: at least half the walls break and
+     * A cruise missile flying in shallow through a window pane of the brick house: its nose pierces the pane, it crosses
+     * the room and goes off in the far wall's brick, inside the house; the room's gases ruin it: at least half the walls break and
      * the mob inside dies.
      */
     @GameTest(template = "range", timeoutTicks = 600, batch = "house_hit", skyAccess = true)
@@ -113,7 +113,8 @@ public final class HouseHitGameTests {
         Map<BlockPos, BlockState> walls = house(h, Blocks.BRICKS);
         var mob = h.spawnWithNoFreeWill(EntityType.VILLAGER, new Vec3(29.5, 13, 32.5));
         WeaponType w = WeaponType.MISSILE;
-        Vec3 from = h.absoluteVec(new Vec3(31.5, 14.6, 10)), to = h.absoluteVec(new Vec3(31.5, 14.4, 40));
+        // enters the north window high and meets the south wall's brick under its window: 1 in 7 down
+        Vec3 from = h.absoluteVec(new Vec3(31.5, 14.9 + 18.45 / 7, 10)), to = h.absoluteVec(new Vec3(31.5, 14.9 - 11.55 / 7, 40));
         Vec3 dir = to.subtract(from).normalize();
         BlockHitResult hit = level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, CollisionContext.empty()));
         h.assertTrue(hit.getType() == HitResult.Type.BLOCK && level.getBlockState(hit.getBlockPos()).is(Blocks.GLASS_PANE), "the missile meets the pane first");
