@@ -257,6 +257,17 @@ public final class HeroShape {
         } else {
             put(out, at, 14, 1, 0, 1, 0);
         }
+        if (DIAG && DIAG_LINES < 400) {
+            double sy = out[at + 5 * 4 + 1], hs = out[at + 6 * 4], rs = out[at + 5 * 4 + 3], gy = out[at + 13 * 4 + 1], hg = out[at + 14 * 4], rg = out[at + 13 * 4 + 3];
+            boolean odd = !(Double.isFinite(skirt) && Double.isFinite(wave) && Double.isFinite(sy) && Double.isFinite(gy) && Double.isFinite(hs) && Double.isFinite(hg))
+                    || Math.abs(sy + m.hob) > 20 || Math.abs(gy + m.hob) > 20 || hs > 40 || hg > 40 || rs > 300 || rg > 300 || skirt * hs > 3 || wave * hg > 3;
+            if (odd) {
+                DIAG_LINES++;
+                org.slf4j.LoggerFactory.getLogger("incoming-diag-low").info(String.format(java.util.Locale.ROOT,
+                        "t %.2f hob %.2f life %.1f | skirt w %.4g base %.2f h %.2f r %.1f peak %.4g n %d | wave w %.4g base %.2f h %.2f r %.1f peak %.4g n %d | %s",
+                        t, m.hob, m.life, p.skirtW, sy, hs, rs, skirt, p.skirtLow.n, p.groundW, gy, hg, rg, wave, p.groundLow.n, p.groundLow.dump()));
+            }
+        }
         if (!(sigma > 0 || stemLambda > 0 || skirt > 0 || wave > 0)) return false;
         double cy = p.capW > 0 ? p.cap[1] / p.capW : 0;
         put(out, at, 7, capW[0], capW[1], capW[2], 1);
@@ -301,6 +312,12 @@ public final class HeroShape {
             this.e[n++] = e;
             w += e;
             drop += e * Math.min(y - 0.8 * sv + hob, 0);
+        }
+
+        String dump() {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < Math.min(n, 48); i++) sb.append(String.format(java.util.Locale.ROOT, "[%.1f %.1f %.3g]", y[i], sv[i], e[i]));
+            return sb.toString();
         }
 
         /** Base height relative to the blast base point. */
@@ -415,6 +432,8 @@ public final class HeroShape {
         }
     }
 
+    private static final boolean DIAG = System.getenv("INCOMING_DIAG_LOW") != null;
+    private static int DIAG_LINES;
     private static final ThreadLocal<Parts> PARTS = ThreadLocal.withInitial(Parts::new);
 
     private static void put(float[] out, int at, int texel, double a, double b, double c, double d) {
