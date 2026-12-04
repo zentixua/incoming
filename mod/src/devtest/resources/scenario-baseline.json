@@ -915,9 +915,9 @@
     "rocket_far.point.hill.0": {
       "end": "blast",
       "tick": 222,
-      "x": -2.94,
-      "y": -0.13,
-      "z": -1.83,
+      "x": -2.89,
+      "y": -0.05,
+      "z": -1.86,
       "hash": "4da117585ad3325d"
     },
     "rocket_far.point.none.0": {
@@ -931,9 +931,9 @@
     "rocket_far.point.quarry.0": {
       "end": "blast",
       "tick": 226,
-      "x": -2.05,
-      "y": -0.13,
-      "z": -2.63,
+      "x": -2.1,
+      "y": -0.05,
+      "z": -2.6,
       "hash": "c0b887527fcff16e"
     },
     "rocket_tube.mob.none.0": {
@@ -947,9 +947,9 @@
     "rocket_tube.point.hill.0": {
       "end": "blast",
       "tick": 259,
-      "x": -4.1,
-      "y": -0.13,
-      "z": -0.7,
+      "x": -4.07,
+      "y": -0.05,
+      "z": -0.75,
       "hash": "4218a420b6042ac2"
     },
     "rocket_tube.point.none.0": {
