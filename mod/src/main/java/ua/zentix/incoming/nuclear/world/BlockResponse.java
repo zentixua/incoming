@@ -27,6 +27,16 @@ public record BlockResponse(float thresholdPsi, Kind kind) {
      * strips turf ({@code RuinPlanner.STRIP_PSI}); weaker wave bends rather than breaks. Light burns them farther away.
      */
     public static final float PLANT_PSI = 8f;
+    /** Masonry threshold ({@code incoming:nuke_masonry}: brick, stone brick, cobblestone), psi. */
+    public static final float MASONRY_PSI = 12f;
+    /**
+     * Reinforced concrete threshold ({@code incoming:nuke_reinforced}: concrete blocks), psi (est.): masonry × 2, the ratio
+     * of the reinforced-concrete to good-masonry material factor K in FM 5-250 (1992) table B-3 (28.19 / 14.09), the same
+     * strength data the breach law uses for these blocks. Domain transfer: K rates a contact charge cutting the material,
+     * not a panel's resistance to a blast wave; it is taken as the ratio of the two walls' strength for want of a wave
+     * datum on both.
+     */
+    public static final float REINFORCED_PSI = 2 * MASONRY_PSI;
     private static final float JITTER_SPAN = 0.3f;
     /** Threshold variation in {@link #breaksAt}: block fails between threshold × {@code JITTER_MIN} and threshold × {@code JITTER_MAX}. */
     public static final float JITTER_MIN = 0.85f, JITTER_MAX = JITTER_MIN + JITTER_SPAN;
@@ -70,20 +80,25 @@ public record BlockResponse(float thresholdPsi, Kind kind) {
 
     /**
      * Whether conventional-charge wave breaks block: pressure {@code psi} and impulse {@code impulsePas} (Pa·s) against
-     * threshold's iso-damage curve ({@link BlastDamage}). Same threshold variation as {@link #breaksAt(double, int)},
-     * on both axes. Nuclear-wave impulse is far above curve, giving same result as pressure alone.
+     * threshold's iso-damage curve ({@link BlastDamage}: wall blocks at Jarrett's B level). Same threshold variation as
+     * {@link #breaksAt(double, int)}, on both axes. Conventional charges only; the nuke breaks by pressure alone.
      */
     public boolean breaksAt(double psi, double impulsePas, int jitterSeed) {
         if (thresholdPsi == NEVER) return false;
         float j = jitter(jitterSeed);
-        return BlastDamage.breaks(BlastModel.kpa(psi) / j, impulsePas / j, BlastModel.kpa(thresholdPsi));
+        return BlastDamage.breaks(BlastModel.kpa(psi) / j, impulsePas / j, BlastModel.kpa(thresholdPsi), wall());
+    }
+
+    /** A piece of construction or ground, which breaks at Jarrett's wall level ({@link BlastDamage}); trees do not. */
+    private boolean wall() {
+        return kind != Kind.LEAVES && kind != Kind.LOG;
     }
 
     /** Wave fraction passing through after block breaks ({@link BlastDamage#passes}); 0 if unbroken. */
     public double passes(double psi, double impulsePas, int jitterSeed) {
         if (thresholdPsi == NEVER) return 0;
         float j = jitter(jitterSeed);
-        return BlastDamage.passes(BlastModel.kpa(psi) / j, impulsePas / j, BlastModel.kpa(thresholdPsi));
+        return BlastDamage.passes(BlastModel.kpa(psi) / j, impulsePas / j, BlastModel.kpa(thresholdPsi), wall());
     }
 
     /**
@@ -109,7 +124,8 @@ public record BlockResponse(float thresholdPsi, Kind kind) {
         if (s.is(BlockTags.LEAVES)) return new BlockResponse(2f, Kind.LEAVES);
         if (s.is(BlockTags.LOGS)) return new BlockResponse(5f, Kind.LOG);
         if (s.is(ModTags.NUKE_LIGHT)) return new BlockResponse(4f, Kind.BREAK);
-        if (s.is(ModTags.NUKE_MASONRY)) return new BlockResponse(12f, Kind.BREAK);
+        if (s.is(ModTags.NUKE_REINFORCED)) return new BlockResponse(REINFORCED_PSI, Kind.BREAK);
+        if (s.is(ModTags.NUKE_MASONRY)) return new BlockResponse(MASONRY_PSI, Kind.BREAK);
         Block b = s.getBlock();
         float hardness = b.defaultDestroyTime();
         if (hardness < 0) return NONE;

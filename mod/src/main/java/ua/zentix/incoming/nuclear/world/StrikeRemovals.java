@@ -1,6 +1,8 @@
 package ua.zentix.incoming.nuclear.world;
 
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
@@ -15,6 +17,8 @@ import java.util.function.Function;
 public final class StrikeRemovals {
     private final LinkedHashSet<Source> active = new LinkedHashSet<>();
     private Long2ObjectOpenHashMap<Chunk> chunks = new Long2ObjectOpenHashMap<>();
+    /** Open sources removing each position ({@link #openRemoval}). */
+    private final Long2IntOpenHashMap open = new Long2IntOpenHashMap();
     private @Nullable Entry first, last;
     private long sequence;
 
@@ -23,6 +27,8 @@ public final class StrikeRemovals {
         private final Function<ServerLevel, Explosion> attribution;
         private long began;
         private long ended = Long.MAX_VALUE;
+        /** Positions this source removed while open. */
+        private final LongOpenHashSet mine = new LongOpenHashSet();
 
         private Source(Function<ServerLevel, Explosion> attribution) {
             this.attribution = attribution;
@@ -34,6 +40,7 @@ public final class StrikeRemovals {
 
         public void record(long at, BlockState was) {
             long now = ++sequence;
+            if (ended == Long.MAX_VALUE && mine.add(at)) open.addTo(at, 1);
             if (began == 0) {
                 began = now;
                 active.add(this);
@@ -52,6 +59,8 @@ public final class StrikeRemovals {
 
         public void close() {
             ended = ++sequence;
+            for (long p : mine) if (open.addTo(p, -1) <= 1) open.remove(p);
+            mine.clear();
             if (!active.remove(this)) return;
             if (active.isEmpty()) {
                 chunks = new Long2ObjectOpenHashMap<>();
@@ -66,6 +75,16 @@ public final class StrikeRemovals {
             Chunk journal = chunks.get(chunk);
             return new Cursor(journal == null ? null : journal.first, sequence, began);
         }
+    }
+
+    /**
+     * Whether {@code at} ({@link BlockPos#asLong}) is a removal of an open source other than {@code except}: a strike whose
+     * area is still held (its collapse may still solve that cell), so nothing may be placed there yet.
+     */
+    public boolean openRemoval(long at, @Nullable Source except) {
+        int n = open.get(at);
+        if (n > 0 && except != null && except.mine.contains(at)) n--;
+        return n > 0;
     }
 
     public Source source(Function<ServerLevel, Explosion> attribution) {

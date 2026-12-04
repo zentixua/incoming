@@ -22,6 +22,7 @@ import ua.zentix.incoming.strike.Article;
 import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.warhead.BreachModel;
+import ua.zentix.incoming.warhead.ContactPath;
 import ua.zentix.incoming.warhead.Warheads;
 
 import java.util.ArrayList;
@@ -36,10 +37,10 @@ import java.util.Map;
 public final class ThicknessHouseGameTests {
     private ThicknessHouseGameTests() {}
 
-    private enum House { BRICK, CONCRETE, THICK_BRICK }
+    private enum House { BRICK, CONCRETE, THICK_BRICK, WOOD }
     private enum Hit { ROOF, WALL, GROUND }
     private static int holders;
-    private static boolean debris, fire;
+    private static boolean debris, fire, shatter;
 
     @GameTestGenerator
     public static Collection<TestFunction> houses() {
@@ -59,13 +60,17 @@ public final class ThicknessHouseGameTests {
         if (holders++ == 0) {
             debris = IncomingConfig.SERVER.debrisStay.get();
             fire = IncomingConfig.SERVER.fire.get();
+            shatter = IncomingConfig.SERVER.shatterGlass.get();
             IncomingConfig.SERVER.debrisStay.set(false);
             IncomingConfig.SERVER.fire.set(false);
+            // a neighbour's glass ball (missile ~176 blocks) would break this house's windows first, at a racing time
+            IncomingConfig.SERVER.shatterGlass.set(false);
         }
         StrikeGameTests.afterTest(h, () -> {
             if (--holders == 0) {
                 IncomingConfig.SERVER.debrisStay.set(debris);
                 IncomingConfig.SERVER.fire.set(fire);
+                IncomingConfig.SERVER.shatterGlass.set(shatter);
             }
         });
     }
@@ -94,7 +99,8 @@ public final class ThicknessHouseGameTests {
     private static void strike(GameTestHelper h, WeaponType weapon, House house, Hit hit) {
         noAftermath(h);
         ServerLevel level = h.getLevel();
-        BlockState wall = (house == House.CONCRETE ? Blocks.GRAY_CONCRETE : Blocks.BRICKS).defaultBlockState();
+        // the wooden house's walls are spruce boards, its roof the same oak planks as every variant's
+        BlockState wall = (house == House.CONCRETE ? Blocks.GRAY_CONCRETE : house == House.WOOD ? Blocks.SPRUCE_PLANKS : Blocks.BRICKS).defaultBlockState();
         int layers = house == House.THICK_BRICK ? 3 : 1;
         // Seven by seven clear outer house footprint; the thick variant adds two wall layers outward on the struck side.
         Map<BlockPos, BlockState> before = new LinkedHashMap<>();
@@ -127,7 +133,14 @@ public final class ThicknessHouseGameTests {
         var support = Warheads.support(level, at, charge, source.getDeltaMovement().normalize(), source);
         if (hit != Hit.GROUND) h.assertTrue(support.isPresent() && (support.get().slab() > 0) == breach,
                 "normal contact decision differs from material path / FM radius: " + path + " / " + radius + ", " + support);
-        Warheads.testDetonate(level, weapon, at, source, 0x544849434bL);
+        // The fuzed body moves on from its contact as in flight (StrikeProjectile.burst): the charge goes off where the fuze fires.
+        Article article = weapon.spec().striker().article();
+        ContactPath.Burst fuzed = ContactPath.burst(level, article, weapon.spec().fuze(), at, source.getDeltaMovement().normalize(), article.impact().speed());
+        Vec3 burst = fuzed.at();
+        // A mob in the middle of the room, away from the impact axis: what the room's occupants get.
+        var mob = h.spawnWithNoFreeWill(EntityType.VILLAGER, new Vec3(31.5, 12, 33.5));
+        float health = mob.getHealth();
+        Warheads.testDetonate(level, weapon, burst, source, 0x544849434bL, fuzed.holed());
         boolean[] logged = {false};
         h.succeedWhen(() -> {
             h.assertTrue(StrikeWorld.get(level).idle(), "strike unfinished");
@@ -141,15 +154,19 @@ public final class ThicknessHouseGameTests {
             }
             if (!logged[0]) {
                 logged[0] = true;
-                Incoming.LOG.info("THICKBENCH {} | {} | {} | walls={} roof={} glass={} ground={} | materialPath={} FM={}",
-                        weapon, house, hit, walls, roof, glass, ground, path, radius);
+                Incoming.LOG.info("THICKBENCH {} | {} | {} | walls={} roof={} glass={} ground={} | mob={}/{} | burst={} | materialPath={} FM={}",
+                        weapon, house, hit, walls, roof, glass, ground, mob.isAlive() ? String.format(Locale.ROOT, "%.1f", mob.getHealth()) : "dead",
+                        health, h.relativeVec(burst), path, radius);
             }
             // Law-derived lower bound: a normally penetrable charge must open its contact cell through every layer.
             // This tests the whole strike, not only its support probe. A nonpenetrable thick wall retains the axial rear cell.
             if (hit == Hit.ROOF && breach) h.assertTrue(!h.getBlockState(new BlockPos(32, 16, 32)).is(Blocks.OAK_PLANKS), "breachable roof stayed shut");
             if (hit == Hit.WALL) {
+                // The fuzed body may go off lower in the wall than its contact: every layer opens somewhere in that column.
                 for (int x = face; x <= 29; x++) {
-                    if (breach) h.assertTrue(!h.getBlockState(new BlockPos(x, 14, 32)).is(wall.getBlock()), "breachable wall stayed shut at " + x);
+                    boolean open = false;
+                    for (int y = 12; y <= 15; y++) open |= !h.getBlockState(new BlockPos(x, y, 32)).is(wall.getBlock());
+                    if (breach) h.assertTrue(open, "breachable wall stayed shut at " + x);
                 }
                 if (!breach && layers == 3) h.assertTrue(h.getBlockState(new BlockPos(29, 14, 32)).is(wall.getBlock()), "charge crossed a wall thicker than its FM radius");
             }

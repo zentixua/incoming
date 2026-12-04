@@ -432,7 +432,8 @@ An entry changes how far the B-2's bomb goes into the block, how far the charge 
 blows through into a room or cave behind, and whether the bomb's underground blast crushes it: blocks of kind `rock` or
 `concrete` turn to gravel around the charge (natural stone to cobblestone or cobbled deepslate). A block without an entry
 counts as brick for the bomb (`s` 1, a full metre), is not crushed (chests and machines stay), and resists a charge by the tool that mines
-it: axe as timber, shovel or hoe as earth, pickaxe up to cobblestone's hardness as stone, anything harder as reinforced
+it. A block without an entry that is mined with an axe counts as planks for both (0.04 m of boards). Glass of any mod joins the shipped
+glazing entry (8 mm per full block) through the common `c:glass_blocks` and `c:glass_panes` tags. Otherwise a charge goes by the tool: axe as timber, shovel or hoe as earth, pickaxe up to cobblestone's hardness as stone, anything harder as reinforced
 concrete. No charge blows through a block with blast resistance 1200 or more.
 
 A mod's reinforced concrete as a bunker wall, one full metre of reinforced concrete per block:
@@ -460,20 +461,23 @@ A blast wave breaks a block once its overpressure passes the block's threshold; 
 ±15 % with its position, so a row of the same blocks does not break along a straight line. The same classes hold for
 the wave of every warhead, nuclear or not (a short conventional wave also needs enough impulse). In a nuclear wave the
 thresholds are those of a wall or floor one block thick: two blocks thick hold twice the pressure, three blocks 3.5
-times, and a wall facing the burst takes the stronger reflected pressure.
+times, and a wall facing the burst takes the stronger reflected pressure. A conventional warhead's wave breaks a wall
+block out to the range where Jarrett's houses were damaged beyond repair (level B): the longer the load, the lower the
+pressure it needs, down to about 5 psi for masonry; glass breaks at its own threshold.
 
 | Tag | Breaks at | Vanilla blocks in it |
 |---|---|---|
 | `incoming:nuke_fragile` | 0.8 psi | glass and panes, torches, lanterns, candles, flower pots, cobwebs, snow layers |
 | `incoming:nuke_plants` | 8 psi, when the wave strips the turf; the light of a nuclear burst burns them farther out | grass, ferns, flowers, saplings, crops, vines |
 | `incoming:nuke_light` | 4 psi | doors, fences, trapdoors, planks, wool, beds, signs, chests, barrels, bookshelves |
-| `incoming:nuke_masonry` | 12 psi | bricks, stone bricks, cobblestone, smooth stone, concrete |
+| `incoming:nuke_reinforced` | 24 psi | concrete (reinforced concrete) |
+| `incoming:nuke_masonry` | 12 psi | bricks, stone bricks, cobblestone, smooth stone |
 | `incoming:nuke_ground` | 15 psi, but thick ground withstands the wave and shields what is behind it; a crater digs it out | dirt, sand, gravel, stone, deepslate, terracotta, ores, ice |
 
 A block in several of them takes the first in this order: `nuke_ground`, `nuke_fragile`, `nuke_plants`, then leaves
 (`minecraft:leaves`, 2 psi), tree trunks (`minecraft:logs`, which fall by the blowdown of a forest:
 `incoming:nuke_conifers` as a conifer stand, which takes more, the rest as broadleaf trees), `nuke_light`,
-`nuke_masonry`. A block in none of them breaks by its hardness: up to 0.5 at 1 psi, up to 3 at 5 psi, up to 6 at
+`nuke_reinforced`, `nuke_masonry`. A block in none of them breaks by its hardness: up to 0.5 at 1 psi, up to 3 at 5 psi, up to 6 at
 12 psi, up to 9 at 25 psi, anything harder never. Blocks of hardness 50 or more and unbreakable blocks (obsidian,
 bedrock) never break, whatever their tags. The flash of a nuclear burst marks the faces it lights: it chars
 `incoming:nuke_chars` black (wood, wool, hay) and leaves soot on `incoming:nuke_soots` (masonry, concrete, terracotta).

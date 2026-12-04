@@ -267,9 +267,9 @@
     "drone_rail.player.teleport_near.0": {
       "end": "blast",
       "tick": 1031,
-      "x": -239.72,
-      "y": 0.0,
-      "z": 235.04,
+      "x": -239.74,
+      "y": -0.01,
+      "z": 235.09,
       "hash": "237834ee4463f5d9"
     },
     "drone_rail.point.beside.0": {
@@ -915,9 +915,9 @@
     "rocket_far.point.hill.0": {
       "end": "blast",
       "tick": 222,
-      "x": -2.86,
-      "y": 0.0,
-      "z": -1.89,
+      "x": -2.89,
+      "y": -0.05,
+      "z": -1.86,
       "hash": "4da117585ad3325d"
     },
     "rocket_far.point.none.0": {
@@ -931,9 +931,9 @@
     "rocket_far.point.quarry.0": {
       "end": "blast",
       "tick": 226,
-      "x": -2.14,
-      "y": 0.0,
-      "z": -2.58,
+      "x": -2.1,
+      "y": -0.05,
+      "z": -2.6,
       "hash": "c0b887527fcff16e"
     },
     "rocket_tube.mob.none.0": {
@@ -947,9 +947,9 @@
     "rocket_tube.point.hill.0": {
       "end": "blast",
       "tick": 259,
-      "x": -4.04,
-      "y": 0.0,
-      "z": -0.79,
+      "x": -4.07,
+      "y": -0.05,
+      "z": -0.75,
       "hash": "4218a420b6042ac2"
     },
     "rocket_tube.point.none.0": {

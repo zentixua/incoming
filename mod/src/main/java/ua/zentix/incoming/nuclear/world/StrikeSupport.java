@@ -44,11 +44,32 @@ public final class StrikeSupport {
     /** Chunks within this distance of a removal can lose support: the exact band of a chunk's solve ({@link Collapse}). */
     public static final int REACH = Collapse.C;
     /**
-     * Real material a fallen wall or floor block stands for, m³ per block: the share that lands as rubble
-     * ({@link Debris#SOLID_SHARE}, est.: a real wall or slab is 0.15–0.3 m of the block's metre); the collapse dust is
-     * raised from it.
+     * Real material a fallen wall or floor block stands for in the collapse dust, m³ per block ({@link
+     * Debris#SOLID_SHARE}, est.: a real wall or slab is 0.15–0.3 m of the block's metre).
      */
     public static final double MATERIAL = Debris.SOLID_SHARE;
+
+    /**
+     * Rubble a block of the strike's ({@code st} at {@code x y z}) leaves when the blast breaks it: the share of its own
+     * element ({@link #rubbleShare}) by the nuclear landing's hash and rubble kinds, as a collapsed block; null for
+     * the rest, for blocks that leave none (glass, leaves, plants) and for storage, which spills its contents instead.
+     * Server thread.
+     */
+    public static @org.jetbrains.annotations.Nullable BlockState rubbleOf(BlockState st, int x, int y, int z) {
+        Blast.Props props = Blast.props(st);
+        if (!props.rubble() || props.is(Blast.Props.CONTAINER) || RuinPlanner.hash(x, y, z, 71) >= rubbleShare(st)) return null;
+        return Collapse.rubbleOf(st, props, x, y, z);
+    }
+
+    /** Density of the material of {@code st}, kg/m³: wood or masonry ({@link Debris}). Server thread. */
+    public static double density(BlockState st) {
+        return Blast.props(st).wood() ? Debris.WOOD : Debris.MASONRY;
+    }
+
+    /** Share of a fallen or broken {@code state} that lands as rubble ({@link Debris#solidShare}). */
+    public static double rubbleShare(BlockState state) {
+        return Debris.solidShare(ua.zentix.incoming.registry.ModDataMaps.Penetrability.of(state).thickness());
+    }
     /**
      * Collapses snapshotted or solving at once, server-wide: a strike's snapshots are tens of chunk copies (megabytes for
      * a tall city); a solve takes milliseconds, so a few slots keep a salvo's collapses moving without holding its
@@ -489,8 +510,8 @@ public final class StrikeSupport {
             if (!bearing[i]) continue;
             int x = BlockPos.getX(p), y = BlockPos.getY(p), z = BlockPos.getZ(p);
             Blast.Props props = view.get(st);
-            // the same rubble share and hash as the nuclear landing (Collapse#land); not where water takes the place
-            if (into[k].isAir() && props.rubble() && RuinPlanner.hash(x, y, z, 71) < Debris.SOLID_SHARE) rubble[k] = Collapse.rubbleOf(st, props, x, y, z);
+            // the rubble share of the block's own element and the nuclear landing's hash; not where water takes the place
+            if (into[k].isAir() && props.rubble() && RuinPlanner.hash(x, y, z, 71) < rubbleShare(st)) rubble[k] = Collapse.rubbleOf(st, props, x, y, z);
             mass++;
             sx += x + 0.5;
             fell += falls.get(p);

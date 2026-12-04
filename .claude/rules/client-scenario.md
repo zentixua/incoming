@@ -366,6 +366,10 @@ times and the pall's budget are not frame costs: frame cost belongs to the GPU a
   sha512 from open-skies-friends `pack/mods/*.pw.toml`); do not write `iris.properties`, shaders off. Cloud DH builds little:
   frame share covered by LOD beyond render distance in `SCENARIO … depth:`.
 - Accessibility welcome screen/unfocused pause break headless client; `client_scenario.sh` writes own `options.txt`.
+- netcup has no Prism instance: `client_scenario.sh` takes `MC_DIR=<dir>` whose `mods` links to a checkout's
+  `run/ci-mods` (`fetch_runtime_mods.py`); it renders on llvmpipe under `xvfb-run`. Aimed hits for before/after frames:
+  `client_scenario.sh commands` with `INCOMING_COMMANDS` and the devtest `/incomingtest hit <weapon> <from> <to>` (a
+  guided flight picks its own approach and may miss a small house).
 - Headless client works in cloud without KWin/shaders:
   `INCOMING_SCENARIO=launch LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClientScenario
   -PmcModsDir=run/ci-mods` (mods from `tools/fetch_runtime_mods.py`, 3–6 fps). llvmpipe builds chunk sections slowly:

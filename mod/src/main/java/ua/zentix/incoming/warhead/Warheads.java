@@ -90,15 +90,37 @@ public final class Warheads {
 
     /** Same, as order round {@code round}'s impact: its impact work lasts while this blast's jobs run ({@link ImpactWork}). */
     public static void detonate(ServerLevel level, WeaponType weapon, Vec3 pos, @Nullable Entity projectile, @Nullable UUID owner, @Nullable RoundRef round) {
+        detonate(level, weapon, pos, projectile, owner, round, List.of());
+    }
+
+    /**
+     * Same, after the body punched through {@code holed} blocks on its way from first contact to the burst ({@link
+     * ContactPath}): they break with the explosion.
+     */
+    public static void detonate(ServerLevel level, WeaponType weapon, Vec3 pos, @Nullable Entity projectile, @Nullable UUID owner, @Nullable RoundRef round,
+                                List<BlockPos> holed) {
         long t0 = System.nanoTime();
         StrikeWorld world = StrikeWorld.get(level);
-        world.add(new SurfaceBlast(level, weapon, pos, projectile, owner, level.random.nextLong(), impact(round, owner, weapon)));
+        world.add(new SurfaceBlast(level, weapon, pos, projectile, owner, level.random.nextLong(), impact(round, owner, weapon), holed, null));
         world.impactCost().step(System.nanoTime() - t0);
     }
 
     /** Same complete surface impact with a fixed source seed, for reproducible fixtures; no world RNG reseeding. */
     public static void testDetonate(ServerLevel level, WeaponType weapon, Vec3 pos, @Nullable Entity projectile, long seed) {
-        StrikeWorld.get(level).add(new SurfaceBlast(level, weapon, pos, projectile, null, seed, null));
+        testDetonate(level, weapon, pos, projectile, seed, List.of());
+    }
+
+    /** Same, after the body punched through {@code holed} blocks ({@link ContactPath}). */
+    public static void testDetonate(ServerLevel level, WeaponType weapon, Vec3 pos, @Nullable Entity projectile, long seed, List<BlockPos> holed) {
+        StrikeWorld.get(level).add(new SurfaceBlast(level, weapon, pos, projectile, null, seed, null, holed, null));
+    }
+
+    /**
+     * Tests and the dev hit command: a body's contact burst at {@code pos} after {@code holed} ({@link ContactPath#burst}),
+     * with no projectile entity, its {@code heading} as the warhead axis a projectile supplies ({@link #axis}).
+     */
+    public static void detonateHeading(ServerLevel level, WeaponType weapon, Vec3 pos, List<BlockPos> holed, Vec3 heading) {
+        StrikeWorld.get(level).add(new SurfaceBlast(level, weapon, pos, null, null, level.random.nextLong(), null, holed, heading));
     }
 
     /**
@@ -329,6 +351,11 @@ public final class Warheads {
         /** Obstacle-breach removals ({@link SlabBreach}). */
         public int breached() {
             return job.breached;
+        }
+
+        /** Share of the charge's gases in its room: 1 around the charge, the breaching rays' share behind a breach; 0 none. */
+        public double roomGasShare() {
+            return job.roomGasShare();
         }
     }
 
@@ -620,7 +647,7 @@ public final class Warheads {
         private final List<StagedExplosion> main;
 
         SurfaceBlast(ServerLevel level, WeaponType weapon, Vec3 pos, @Nullable Entity direct, @Nullable UUID ownerId, long seed,
-                     ImpactWork.@Nullable Impact impact) {
+                     ImpactWork.@Nullable Impact impact, List<BlockPos> holed, @Nullable Vec3 heading) {
             this.weapon = weapon;
             this.pos = pos;
             WeaponSpec spec = weapon.spec();
@@ -645,7 +672,7 @@ public final class Warheads {
                 this.reach = reach;
                 this.born = level.getGameTime();
                 this.seed = seed;
-                this.axis = axis(direct);
+                this.axis = heading != null && heading.lengthSqr() > 1e-8 ? heading.normalize() : axis(direct);
                 // Charge on craft: no crater/fuel ball, hull rather than ground. Projectile supplies craft impact point
                 // already in world (StrikeProjectile: SubLevels.toWorld); also check craft whose bounds contain point.
                 inPlots = SubLevels.inPlotGrid(level, new net.minecraft.world.level.ChunkPos(BlockPos.containing(pos)));
@@ -663,6 +690,7 @@ public final class Warheads {
                 // hull is not world obstacle.
                 main = spec.charge() > 0 ? List.of(charge(level, area, pos, spec.charge(),
                         onCraft ? SlabBreach.Placement.NONE : SlabBreach.Placement.SURFACE, axis, direct, owner)) : List.of();
+                if (!main.isEmpty() && !onCraft) main.getFirst().hole(holed);
                 if (!onCraft && area.rules().collapse()) area.trackCollapse(level, main, pos);
             } catch (RuntimeException e) {
                 // a failed setup releases its own holder; jobs it already queued keep theirs (the round's impact work ends with the last)
@@ -695,7 +723,9 @@ public final class Warheads {
             if (area.rules().blockDamage() && !onCraft) {
                 unit(level, area, main, ImpactCost.Kind.GROUND, "Crater", l -> happened() ? Craters.dig(l, area.claims(), pos, weapon.spec().charge(), mat, seed) : 0);
                 // what the blast left without support falls (the explosion's removals are known once it ends)
-                if (area.rules().collapse()) StrikeCollapse.queue(level, area, main, pos);
+                StrikeCollapse collapse = area.rules().collapse() ? StrikeCollapse.queue(level, area, main, pos) : null;
+                // pieces of the walls the blast broke land around them once what lost support has fallen
+                ThrownRubble.queue(level, area, main, collapse);
             }
             if (weapon.spec().fuelAtImpact() > 0 && !onCraft && area.rules().fire()) {
                 Craters.ignite(level, area, main, this::happened, pos, weapon.spec().fuelAtImpact());
@@ -822,7 +852,7 @@ public final class Warheads {
                     if (law.breaches()) unit(level, area, main, ImpactCost.Kind.GROUND, "Ejection crater", l -> happened() ? crater(l) : 0);
                     // what the breakout wave above ground left without support falls; underground the bomb has its own
                     // collapse laws (cavity, vaults in the crack zone, roof chimney) and the cavity is dug alongside
-                    if (law.breaches() && area.rules().collapse()) StrikeCollapse.queue(level, area, main, pos);
+                    if (law.breaches()) ThrownRubble.queue(level, area, main, area.rules().collapse() ? StrikeCollapse.queue(level, area, main, pos) : null);
                     int r = Mth.ceil(law.crush());
                     for (int dy = -r; dy <= r; dy++) {
                         int y = dy;

@@ -124,22 +124,19 @@ public final class BlastGameTests {
         int n = (int) Math.ceil(nominal * 1.6);
         Set<BlockPos> sampled = sampledPosts(c, at, n);
         List<Post> candidates = new ArrayList<>();
-        for (int dx = -n; dx <= n; dx++) {
-            for (int dz = -n; dz <= n; dz++) {
-                BlockPos p = c.offset(dx, 0, dz);
-                if (!sampled.contains(p)) continue;
-                double distance = Math.sqrt(new AABB(p).distanceToSqr(at));
-                if (distance < 1 || !side.test(Math.atan2(p.getZ() + 0.5 - at.z, p.getX() + 0.5 - at.x))) continue;
-                double jarrett = BlastDamage.breakRange(BlastModel.kpa(psi * BlockResponse.jitterAt(p)), tnt);
-                double bearing = Math.atan2(p.getZ() + 0.5 - at.z, p.getX() + 0.5 - at.x), half = 0;
-                for (int cx = 0; cx <= 1; cx++) {
-                    for (int cz = 0; cz <= 1; cz++) {
-                        half = Math.max(half, Math.abs(Mth.wrapDegrees(Math.toDegrees(
-                                Math.atan2(p.getZ() + cz - at.z, p.getX() + cx - at.x) - bearing))));
-                    }
+        for (BlockPos p : sampled) {
+            if (Math.abs(p.getX() - c.getX()) > n || Math.abs(p.getZ() - c.getZ()) > n) continue;
+            double distance = Math.sqrt(new AABB(p).distanceToSqr(at));
+            if (distance < 1 || !side.test(Math.atan2(p.getZ() + 0.5 - at.z, p.getX() + 0.5 - at.x))) continue;
+            double jarrett = BlastDamage.breakRange(BlastModel.kpa(psi * BlockResponse.jitterAt(p)), tnt);
+            double bearing = Math.atan2(p.getZ() + 0.5 - at.z, p.getX() + 0.5 - at.x), half = 0;
+            for (int cx = 0; cx <= 1; cx++) {
+                for (int cz = 0; cz <= 1; cz++) {
+                    half = Math.max(half, Math.abs(Mth.wrapDegrees(Math.toDegrees(
+                            Math.atan2(p.getZ() + cz - at.z, p.getX() + cx - at.x) - bearing))));
                 }
-                candidates.add(new Post(p, distance, jarrett, bearing, Math.toRadians(half)));
             }
+            candidates.add(new Post(p, distance, jarrett, bearing, Math.toRadians(half)));
         }
         List<Post> posts = new ArrayList<>(), all = new ArrayList<>(taken);
         for (double share : POST_AT) {
@@ -164,6 +161,8 @@ public final class BlastGameTests {
      * lattice has no zero component: (0, 9), for example, can lie between rays from the bottom centre of a block.
      * The position hash changes which post is closest to 0.6 R; it used to select such a gap on some test origins.
      * Keep every requested share and threshold, but choose measurable posts rather than changing the pressure law.
+     * Posts stand in the charge's layer or the one above it: no ray stays in one layer beyond ~9.5 m, short of the
+     * missile's outer masonry posts (1.35 × 10.3 m); the rays rising into the next layer sample them there.
      */
     static Set<BlockPos> sampledPosts(BlockPos c, Vec3 at, int n) {
         Set<BlockPos> sampled = new HashSet<>();
@@ -176,34 +175,34 @@ public final class BlastGameTests {
             x /= len; y /= len; z /= len;
             for (double d = 0; d <= 2 * n + 2; d += 0.3) {
                 BlockPos p = BlockPos.containing(at.x + x * d, at.y + y * d, at.z + z * d);
-                if (p.getY() != c.getY()) break;
+                if (p.getY() < c.getY() || p.getY() > c.getY() + 1) break;
                 sampled.add(p);
             }
         }
         return sampled;
     }
 
-    /** Shahed (50 kg): masonry breaks up to ~3,4 m (Jarrett A). */
+    /** Shahed (50 kg): half of the masonry breaks up to ~5,2 m (Jarrett B). */
     @GameTest(template = "range", timeoutTicks = 200, batch = "blast_radius_brick", skyAccess = true)
-    public static void droneBreaksBrickToJarrettA(GameTestHelper h) {
+    public static void droneBreaksBrickToJarrettB(GameTestHelper h) {
         radiusTest(h, Blocks.STONE_BRICKS, 12, WeaponType.DRONE.spec().charge());
     }
 
-    /** Shahed: planks (light buildings, 4 psi) break up to ~6 m. */
+    /** Shahed: planks (light buildings, 4 psi) break farther than masonry (their own B-level radius). */
     @GameTest(template = "range", timeoutTicks = 200, batch = "blast_radius_wood", skyAccess = true)
     public static void droneBreaksWoodToJarrettB(GameTestHelper h) {
         radiusTest(h, Blocks.OAK_PLANKS, 4, WeaponType.DRONE.spec().charge());
     }
 
-    /** "Tomahawk" (150 kg): masonry - up to ~7 m. */
+    /** "Tomahawk" (150 kg): masonry - up to ~10,7 m (Jarrett B). */
     @GameTest(template = "range", timeoutTicks = 200, batch = "blast_radius_missile", skyAccess = true)
-    public static void missileBreaksBrickToJarrettA(GameTestHelper h) {
+    public static void missileBreaksBrickToJarrettB(GameTestHelper h) {
         radiusTest(h, Blocks.STONE_BRICKS, 12, WeaponType.MISSILE.spec().charge());
     }
 
     /**
      * Charge at the floor of a high closed room (masonry, 5×7×5 air): gases maintain pressure on all walls (UFC 3-340-02) - the walls
-     *  are knocked out entirely, although a wave in an open field would break the masonry only a meter away from 10 kg.
+     *  are knocked out entirely, although a wave in an open field would break the masonry only a meter away from 5 kg.
      */
     @GameTest(template = "range", timeoutTicks = 200, batch = "blast_room", skyAccess = true)
     public static void roomBlastBlowsOutWalls(GameTestHelper h) {
@@ -228,8 +227,8 @@ public final class BlastGameTests {
             return true;
         });
         Vec3 at = Vec3.atCenterOf(base.offset(3, 2, 3));
-        h.assertTrue(BlastDamage.breakRange(BlastModel.kpa(12), 10) < 1.5, "in an open field 10 kg break masonry further than a meter - check is empty");
-        Warheads.Probe blast = Warheads.testCharge(level, at, 10);
+        h.assertTrue(BlastDamage.breakRange(BlastModel.kpa(12), 5) < 1.5, "in an open field 5 kg break masonry further than a meter - check is empty");
+        Warheads.Probe blast = Warheads.testCharge(level, at, 5);
         h.succeedWhen(() -> {
             h.assertTrue(blast.done(), "the explosion didn't end");
             int gone = 0;

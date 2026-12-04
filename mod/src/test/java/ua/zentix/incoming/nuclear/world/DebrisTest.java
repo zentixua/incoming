@@ -123,4 +123,17 @@ class DebrisTest {
         Debris.repose(ground, null, landed, from);
         for (int c = 0; c < 256; c++) assertEquals(1, from[c + 1] - from[c], "column " + c);
     }
+
+    /**
+     * A strike's rubble is the block's own element, swollen and less its dust: brick (0.38 m) leaves 0.43 of a block,
+     * concrete (0.2 m) 0.22, boards (0.04 m) 0.045; a solid metre lands whole.
+     */
+    @org.junit.jupiter.api.Test
+    void rubbleShareIsTheElementsOwnMaterial() {
+        org.junit.jupiter.api.Assertions.assertEquals(0.43, Debris.solidShare(0.38), 0.01);
+        org.junit.jupiter.api.Assertions.assertEquals(0.22, Debris.solidShare(0.2), 0.01);
+        org.junit.jupiter.api.Assertions.assertEquals(0.045, Debris.solidShare(0.04), 0.001);
+        org.junit.jupiter.api.Assertions.assertEquals(1, Debris.solidShare(1), 1e-9);
+        org.junit.jupiter.api.Assertions.assertTrue(Debris.solidShare(0.38) > Debris.solidShare(0.2) && Debris.solidShare(0.2) > Debris.solidShare(0.04));
+    }
 }

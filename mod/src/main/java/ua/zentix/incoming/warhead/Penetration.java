@@ -7,8 +7,9 @@ import ua.zentix.incoming.strike.Article;
  * SAND97-2426, 1997, app. A; checked against primary source), without Minecraft. Meters, kilograms, seconds.
  * <p>
  * Homogeneous path: D = 0.000018·S·N·(m/A)^0.7·(V − 30.5) at V ≥ 61 m/s, otherwise D = 0.0008·S·N·(m/A)^0.7·ln(1
- * + 2.15·10⁻⁴·V²); S penetrability (larger softer), N nose, m/A mass per cross-section. No light-body
- * corrections: for 13.6 t bomb they are below thresholds (27 kg soil, 182 kg rock).
+ * + 2.15·10⁻⁴·V²); S penetrability (larger softer), N nose, m/A mass per cross-section. Light bodies (a drone, a
+ * rocket, a loitering munition) go less deep: D × K, K = 0.46·m^0.15 below 182 kg in rock and concrete, K = 0.27·m^0.4
+ * below 27 kg in soil (m in kg; Young's light-body corrections, SI form: 0.4·W^0.15 and 0.2·W^0.4 in pounds).
  * <p>
  * Layers (sec. 6): layer path length T gives exit V·√(1 − T/D), constant mean deceleration in layer; next layer
  * uses exit speed. Soil immediately behind concrete (under/between slabs) halves S for first {@value
@@ -76,7 +77,14 @@ public final class Penetration {
         return 0.18 * Math.sqrt(crh - 0.25) + 0.56;
     }
 
-    /** Path of {@code body} at {@code v} m/s in homogeneous penetrability {@code s}, m. */
+    /** Path of {@code body} at {@code v} m/s in homogeneous {@code kind} of penetrability {@code s}, light-body corrected, m. */
+    public static double depth(Body body, Kind kind, double s, double v) {
+        double m = body.mass();
+        double k = kind == Kind.SOIL ? Math.min(1, 0.27 * Math.pow(m, 0.4)) : Math.min(1, 0.46 * Math.pow(m, 0.15));
+        return k * depth(body, s, v);
+    }
+
+    /** Path of a body above the light-body masses ({@link #depth(Body, Kind, double, double)}), m. */
     public static double depth(Body body, double s, double v) {
         if (v <= 0) return 0;
         double k = s * body.nose() * Math.pow(body.massPerArea(), 0.7);
@@ -152,7 +160,7 @@ public final class Penetration {
                 this.kind = kind;
                 this.s = s;
                 vIn = v;
-                dIn = depth(body, s, v);
+                dIn = depth(body, kind, s, v);
                 along = 0;
             }
             double left = dIn - along;

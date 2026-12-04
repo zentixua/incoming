@@ -148,8 +148,9 @@ public final class CollapseGameTests {
         java.util.List<BlockPos> out = new java.util.ArrayList<>();
         for (int i = 0; i < r.at().length; i++) {
             if (!StrikeSupport.bearing(r.was()[i])) continue;
-            BlockPos p = BlockPos.of(r.at()[i]);
-            out.add(h.relativePos(p));
+            BlockPos p = h.relativePos(BlockPos.of(r.at()[i]));
+            // the solve window reaches neighbouring tests' structures (a blown-out room widens it): judge only this test's
+            if (p.getX() >= 0 && p.getZ() >= 0 && p.getX() < 64 && p.getZ() < 64) out.add(p);
         }
         return out;
     }
@@ -213,15 +214,15 @@ public final class CollapseGameTests {
     }
 
     /**
-     * Drone into a roof corner of a one-storey house: the hole and what it held go, the house stands; what stays up is
-     * held by the law.
+     * Drone into a roof corner of a one-storey house of two rooms: its gases follow the roof breach and blow out the room
+     * under it, the other room stands; what stays up is held by the law.
      */
     @GameTest(template = "range", batch = "collapse", timeoutTicks = 2400, skyAccess = true)
     public static void roofCornerKeepsTheHouse(GameTestHelper h) {
         quiet(h);
         ground(h);
         ServerLevel level = h.getLevel();
-        Map<BlockPos, BlockState> house = block(h, 24, 39, 24, 39, 1, false);
+        Map<BlockPos, BlockState> house = block(h, 24, 39, 24, 39, 1, true);
         Vec3 at = h.absoluteVec(new Vec3(25.5, GROUND + 5, 25.5));
         Entity source = striker(level, WeaponType.DRONE);
         Warheads.testDetonate(level, WeaponType.DRONE, at, source, 0x524f4f46L);
@@ -237,10 +238,19 @@ public final class CollapseGameTests {
             }
             if (!logged[0]) {
                 logged[0] = true;
-                Incoming.LOG.info("COLLAPSEBENCH DRONE roof corner: gone {}/{}, still hanging {}", gone.size(), house.size(), hanging.size());
+                Incoming.LOG.info("COLLAPSEBENCH DRONE roof corner: gone {}/{}, still hanging {}; struck room {}/{} gone, far room {}/{} gone",
+                        gone.size(), house.size(), hanging.size(), gone.keySet().stream().filter(p -> p.getX() < 31).count(),
+                        house.keySet().stream().filter(p -> p.getX() < 31).count(), gone.keySet().stream().filter(p -> p.getX() > 32).count(),
+                        house.keySet().stream().filter(p -> p.getX() > 32).count());
             }
             h.assertTrue(hanging.isEmpty(), "blocks left hanging: " + hanging.size());
-            h.assertTrue(gone.size() * 4 < house.size(), "the house came down: " + gone.size() + "/" + house.size());
+            // the cross wall stands at x = 31: the far room (x > 32, clear of the shared wall's own span) keeps most of itself
+            long far = house.keySet().stream().filter(p -> p.getX() > 32).count();
+            long farGone = gone.keySet().stream().filter(p -> p.getX() > 32).count();
+            long near = house.keySet().stream().filter(p -> p.getX() < 31).count();
+            long nearGone = gone.keySet().stream().filter(p -> p.getX() < 31).count();
+            h.assertTrue(farGone * 4 < far, "the far room came down: " + farGone + "/" + far);
+            h.assertTrue(nearGone * 2 > near, "the struck room stands: " + nearGone + "/" + near + " gone");
         });
     }
 

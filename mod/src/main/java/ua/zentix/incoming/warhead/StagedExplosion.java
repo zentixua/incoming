@@ -46,8 +46,10 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.EventHooks;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.compat.SubLevels;
+import ua.zentix.incoming.nuclear.world.StrikeSupport;
 import ua.zentix.incoming.nuclear.world.WorkClock;
 import ua.zentix.incoming.registry.ModDamageTypes;
+import ua.zentix.incoming.registry.ModDataMaps;
 import ua.zentix.incoming.registry.ModParticles;
 import ua.zentix.incoming.registry.ModSounds;
 import ua.zentix.incoming.strike.ImpactCost;
@@ -205,6 +207,12 @@ final class StagedExplosion implements UnitQueue.Job {
     int breached;
     /** Breach ray blocks (removed if breached). */
     private final LongArrayList breachPath = new LongArrayList();
+    /** Blocks the warhead's body punched through before the burst ({@link ContactPath}): broken with this explosion. */
+    private List<BlockPos> holed = List.of();
+    /** Void cells where breach rays came out behind the obstacle, with their ray counts ({@link #gas}). */
+    private final it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap behind = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
+    /** Share of the charge's gases in {@link #room}: 1 around the charge, the breaching rays' share behind a breach. */
+    private double gasShare = 1;
     /** Explosions required to finish first (strike secondaries await main). */
     private final List<StagedExplosion> after;
     private final Vec3 at;
@@ -230,6 +238,12 @@ final class StagedExplosion implements UnitQueue.Job {
     private float[] strength = new float[0];
     private int nextRay;
     private final Set<BlockPos> chosen = new HashSet<>();
+    /**
+     * Launch velocity (m/s, x y z) of each block the wave or the room gases broke that leaves rubble ({@link
+     * StrikeSupport#rubbleOf}, {@link ThrowLaw}): it lands as a piece of its own
+     * material ({@link ThrownRubble}) and drops no item. Contact-breached and pierced blocks are crushed to fragments.
+     */
+    private final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<float[]> launches = new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
     private List<Entity> entities = List.of();
     private int nextEntity;
     /** Entity distance at the start of the outward sweep, and glass/backing before any blocks are removed. */
@@ -548,7 +562,7 @@ final class StagedExplosion implements UnitQueue.Job {
 
     // ---------------------------------------------------------------- charge explosion
 
-    /** Maximum air cells for charge room search: beyond means outdoors (UFC: room is enclosed volume). */
+    /** Maximum air cells for charge room search: beyond, the space is too large to hold the gases (UFC: room is enclosed volume). */
     static final int ROOM_CELLS = 4000;
     /** Vanilla-blast-resistant blocks (obsidian 1200, protected mod blocks) stop wave. */
     private static final float BLAST_PROOF = 1200;
@@ -628,6 +642,11 @@ final class StagedExplosion implements UnitQueue.Job {
         int end = Math.min(rays(), nextRay + raysPerUnit);
         if (!breachLocated) {
             breachLocated = true;
+            for (BlockPos p : holed) {
+                BlockState state = level.getBlockState(p);
+                if (!state.isAir() && BlockResponse.of(state).kind() != BlockResponse.Kind.NONE && state.getExplosionResistance(level, p, e) < BLAST_PROOF
+                        && damage.shouldBlockExplode(e, level, p, state, 1f) && chosen.add(p)) breached++;
+            }
             breach = SlabBreach.locate(level, centre, charge, placement, axis, e, damage);
             // The targeting point may be half a block inside the surface. The charge is on the entry face, not inside
             // half a slab. Air and contact rays must start at the same physical surface.
@@ -651,7 +670,10 @@ final class StagedExplosion implements UnitQueue.Job {
             }
             // Approximation: wave beyond breach as open field at same center distance (breach energy
             // not deducted), upper estimate behind slab.
-            if (!liquid[0]) wave(level, e, breach.at(), dx, dy, dz, out, 1, breachPath.getLong(breachPath.size() - 1));
+            if (!liquid[0]) {
+                behind.addTo(BlockPos.containing(breach.at().add(dx * (out + 1e-3), dy * (out + 1e-3), dz * (out + 1e-3))).asLong(), 1);
+                wave(level, e, breach.at(), dx, dy, dz, out, 1, breachPath.getLong(breachPath.size() - 1));
+            }
         }
         nextRay = end;
         time(ExplosionStage.RAYS, t);
@@ -694,7 +716,11 @@ final class StagedExplosion implements UnitQueue.Job {
             boolean massless = state.getCollisionShape(level, pos).isEmpty();
             Direction entry = SlabBreach.exitFace(pos, new Vec3(x, y, z), new Vec3(-dx, -dy, -dz));
             if (!massless && (entry == null || SurfaceBlocks.backed(level, pos, entry))) break;
-            if (breaks) chosen.add(pos);
+            if (breaks && chosen.add(pos) && !massless) {
+                double v = ThrowLaw.waveSpeed(BlastModel.surfaceOverpressureKpa(range, charge) * share, impulse, StrikeSupport.density(state),
+                        ModDataMaps.Penetrability.of(state).thickness());
+                launch(pos, state, dx * v, dy * v, dz * v);
+            }
             if (massless) continue;
             if (!breaks) break;
             share *= response.passes(psi, impulse, seed);
@@ -710,9 +736,11 @@ final class StagedExplosion implements UnitQueue.Job {
      */
     private boolean gas(ServerLevel level) {
         long t = System.nanoTime();
-        room = Room.find(level, centre, chosen);
+        // A contact charge sits on its obstacle's face: its gases start in the air cell on the open side, not in the obstacle.
+        room = Room.find(level, airOrigin(), chosen);
+        if (room == null) behindBreach(level);
         if (room != null) {
-            double kpa = BlastDamage.quasiStaticKpa(charge, room.cells().size());
+            double kpa = BlastDamage.quasiStaticKpa(charge * gasShare, room.cells().size());
             double seconds = BlastDamage.ventSeconds(room.cells().size(), room.vents());
             double psi = BlastModel.psi(kpa), impulse = Double.isInfinite(seconds) ? Double.MAX_VALUE : kpa * 1000 * seconds;
             room = new Room(room.cells(), room.walls(), room.vents(), kpa);
@@ -724,15 +752,36 @@ final class StagedExplosion implements UnitQueue.Job {
                 // Gas loads a wall normally from every adjacent room cell. The vector from the charge is not that
                 // normal (a tall wall above a floor-level charge must not be mistaken for a backed horizontal slab).
                 boolean free = false;
+                // outward: away from the room cells the wall faces
+                int ox = 0, oy = 0, oz = 0;
                 for (Direction dir : DIRECTIONS) {
                     if (room.cells().contains(p.relative(dir).asLong()) && !SurfaceBlocks.backed(level, p, dir)) {
                         free = true;
-                        break;
+                        ox -= dir.getStepX();
+                        oy -= dir.getStepY();
+                        oz -= dir.getStepZ();
                     }
                 }
                 if (!free) continue;
-                if (s.getExplosionResistance(level, p, e) >= BLAST_PROOF || !damage.shouldBlockExplode(e, level, p, s, 1f)) continue;
-                if (response.breaksAt(psi, impulse, Mth.murmurHash3Mixer(Long.hashCode(p.asLong())))) chosen.add(p);
+                // a wall the wave already broke and threw is still pushed by the gases behind it
+                float[] thrown = launches.get(p.asLong());
+                if (thrown == null) {
+                    if (s.getExplosionResistance(level, p, e) >= BLAST_PROOF || !damage.shouldBlockExplode(e, level, p, s, 1f)) continue;
+                    if (!response.breaksAt(psi, impulse, Mth.murmurHash3Mixer(Long.hashCode(p.asLong()))) || !chosen.add(p)) continue;
+                }
+                double n = Math.sqrt(ox * ox + oy * oy + oz * oz);
+                if (n == 0) continue;
+                double density = StrikeSupport.density(s), thickness = ModDataMaps.Penetrability.of(s).thickness();
+                if (thrown == null) {
+                    double gas = ThrowLaw.gasSpeed(kpa, seconds, density, thickness);
+                    launch(p, s, ox * gas / n, oy * gas / n, oz * gas / n);
+                } else {
+                    double along = Math.max(0, (thrown[0] * ox + thrown[1] * oy + thrown[2] * oz) / n);
+                    double add = ThrowLaw.pushed(along, kpa, seconds, density, thickness) - along;
+                    thrown[0] += (float) (ox * add / n);
+                    thrown[1] += (float) (oy * add / n);
+                    thrown[2] += (float) (oz * add / n);
+                }
             }
         }
         time(ExplosionStage.RAYS, t);
@@ -740,46 +789,133 @@ final class StagedExplosion implements UnitQueue.Job {
         return true;
     }
 
+    /** Records the launch of {@code state} at {@code pos} if the block leaves rubble. */
+    private void launch(BlockPos pos, BlockState state, double vx, double vy, double vz) {
+        if (StrikeSupport.rubbleOf(state, pos.getX(), pos.getY(), pos.getZ()) == null) return;
+        launches.put(pos.asLong(), new float[] {(float) vx, (float) vy, (float) vz});
+    }
+
+    /** Launch velocities of the blocks this explosion broke that leave rubble, by position (read after it ends). */
+    it.unimi.dsi.fastutil.longs.Long2ObjectMap<float[]> launches() {
+        return launches;
+    }
+
+    /** The body's hole before the burst ({@link ContactPath}); set before the first unit. */
+    void hole(List<BlockPos> blocks) {
+        holed = List.copyOf(blocks);
+    }
+
+    /**
+     * Rooms tried behind a breach: the cells the most breaching rays reached first, skipping air a failed try already
+     * walked (each try walks up to {@link #ROOM_CELLS}).
+     */
+    private static final int BEHIND_TRIES = 3;
+
+    /**
+     * Contact charge outside any enclosure that breached its obstacle: the gases the breaching rays carried (their share
+     * of all rays, a solid-angle share of the detonation products, est.) follow the breach into the space behind it. If
+     * that space is enclosed (room, cave, bunker, hold), it becomes the charge's room with that gas share; the breach
+     * itself is one of its vents. Without a breach, or with open air behind, no room.
+     */
+    private void behindBreach(ServerLevel level) {
+        if (behind.isEmpty()) return;
+        long[] cells = behind.keySet().toLongArray();
+        it.unimi.dsi.fastutil.longs.LongArrays.quickSort(cells, (a, b) -> Integer.compare(behind.get(b), behind.get(a)));
+        LongOpenHashSet tried = new LongOpenHashSet();
+        int tries = 0;
+        for (long cell : cells) {
+            if (tried.contains(cell)) continue;
+            if (tries++ >= BEHIND_TRIES) return;
+            Room found = Room.find(level, Vec3.atCenterOf(BlockPos.of(cell)), chosen, tried);
+            if (found == null) {
+                tried.add(cell);
+                continue;
+            }
+            int rays = 0;
+            for (var entry : behind.long2IntEntrySet()) {
+                if (found.cells().contains(entry.getLongKey())) rays += entry.getIntValue();
+            }
+            room = found;
+            gasShare = (double) rays / rays();
+            return;
+        }
+    }
+
+    /** Tests: gas share of the charge's room (1 around the charge, the breaching rays' share behind a breach); 0 without a room. */
+    double roomGasShare() {
+        return room == null ? 0 : gasShare;
+    }
+
     /**
      * Charge room: air cells, surrounding walls, openings (m²), gas pressure kPa.
      */
     record Room(LongOpenHashSet cells, List<BlockPos> walls, int vents, double kpa) {
         /**
-         * Enclosure at {@code centre}; null if air extends beyond {@link #ROOM_CELLS} (outdoors) or into unready
-         * chunk.
+         * Enclosure at {@code centre}: the covered air connected to it (under a roof, ceiling, deck or rock); open-sky air
+         * around it is an opening it vents through. Null if {@code centre} is under open sky, sealed in solid, the covered
+         * air exceeds {@link #ROOM_CELLS} (a hall or cave system too large to hold pressure), its open-sky openings vent it
+         * too fast to hold gas ({@link BlastDamage#holdsGas}: the air under an eave, a porch or a bridge) or it reaches an
+         * unready chunk. Broken walls and fragile vents count only in the vent time: they open once they move.
          */
         @Nullable
         static Room find(ServerLevel level, Vec3 centre, Set<BlockPos> broken) {
+            return find(level, centre, broken, null);
+        }
+
+        /** Same; a failed search adds the air it walked to {@code failed}: no start in it can find a room either. */
+        @Nullable
+        static Room find(ServerLevel level, Vec3 centre, Set<BlockPos> broken, @Nullable LongOpenHashSet failed) {
             LongOpenHashSet seen = new LongOpenHashSet();
             LongOpenHashSet cells = new LongOpenHashSet();
             LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
             List<BlockPos> walls = new ArrayList<>();
-            int vents = 0;
+            int vents = 0, open = 0;
             BlockPos start = BlockPos.containing(centre);
+            if (!level.isInWorldBounds(start) || !Terrain.ready(level, start) || !covered(level, start)) return null;
             seen.add(start.asLong());
             queue.enqueue(start.asLong());
             BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
-            boolean first = true;
             while (!queue.isEmpty()) {
                 p.set(queue.dequeueLong());
-                if (!level.isInWorldBounds(p) || !Terrain.ready(level, p)) return null;
+                if (!level.isInWorldBounds(p) || !Terrain.ready(level, p)) return fail(cells, failed);
                 BlockState s = level.getBlockState(p);
-                // Charge bursts at struck surface: center block counts as room air too.
-                if (!first && !passes(level, p, s)) {
+                // The search starts in the air on the charge's open side ({@link #airOrigin}): a charge sealed inside
+                // solid (no open face) has no room.
+                if (!passes(level, p, s)) {
+                    if (cells.isEmpty()) return null;
                     BlockPos wall = p.immutable();
                     walls.add(wall);
                     if (broken.contains(wall) || vent(s)) vents++;
                     continue;
                 }
-                first = false;
+                // Air under open sky is outside: an opening the gases vent through (an empty window, a doorway, a hole).
+                if (!covered(level, p)) {
+                    vents++;
+                    open++;
+                    continue;
+                }
                 cells.add(p.asLong());
-                if (cells.size() > ROOM_CELLS) return null;
+                if (cells.size() > ROOM_CELLS) return fail(cells, failed);
                 for (Direction dir : DIRECTIONS) {
                     long n = BlockPos.offset(p.asLong(), dir);
                     if (seen.add(n)) queue.enqueue(n);
                 }
             }
-            return new Room(cells, walls, vents, 0);
+            return BlastDamage.holdsGas(cells.size(), open) ? new Room(cells, walls, vents, 0) : fail(cells, failed);
+        }
+
+        @Nullable
+        private static Room fail(LongOpenHashSet cells, @Nullable LongOpenHashSet failed) {
+            if (failed != null) failed.addAll(cells);
+            return null;
+        }
+
+        /**
+         * Air with something solid above it in its column (the no-leaves heightmap): under a roof, a ceiling, a deck or a
+         * cave's rock. Air under open sky is outside.
+         */
+        private static boolean covered(ServerLevel level, BlockPos p) {
+            return p.getY() < Terrain.height(level, net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ());
         }
 
         private static boolean passes(ServerLevel level, BlockPos p, BlockState s) {
@@ -1415,7 +1551,11 @@ final class StagedExplosion implements UnitQueue.Job {
             if (e.interactsWithBlocks()) {
                 PoiRecords.recordWithNeighbours(level, p, s);
                 ua.zentix.incoming.work.BlockLighting.changed(level, p);
-                s.onExplosionHit(level, p, e, (stack, at) -> addOrAppend(stack, at));
+                // a block that lands as rubble of its own material drops nothing: its material is the rubble
+                boolean rubble = launches.containsKey(p.asLong());
+                s.onExplosionHit(level, p, e, (stack, at) -> {
+                    if (!rubble) addOrAppend(stack, at);
+                });
                 area.removed(level, p, s);
             }
             hit.add(p);
@@ -1444,7 +1584,11 @@ final class StagedExplosion implements UnitQueue.Job {
                 BlockState s = level.getBlockState(p);
                 PoiRecords.recordWithNeighbours(level, p, s);
                 ua.zentix.incoming.work.BlockLighting.changed(level, p);
-                s.onExplosionHit(level, p, e, (stack, at) -> addOrAppend(stack, at));
+                // a block that lands as rubble of its own material drops nothing: its material is the rubble
+                boolean rubble = launches.containsKey(p.asLong());
+                s.onExplosionHit(level, p, e, (stack, at) -> {
+                    if (!rubble) addOrAppend(stack, at);
+                });
             }
         }
         if (fire) burn(level, part);
