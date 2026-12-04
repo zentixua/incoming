@@ -108,7 +108,8 @@ paths:
   Shahed-136 or Grad cloud from ~140 m as the split did. Billows come back at the pixel by the carve (below); a close cloud's
   light too: the cells hold a cell's mean colour, and a young Shahed-136 cap seen at a 77 m view drew as one flat dark mass
   (billow contrast, the luminance high-pass inside the cloud: 26 against the ray's 36 at 8 s), so the carve's
-  first crossing larger than half `HERO_FINE_PX` on screen is marched at the pixel by the volumes' own law (`heroSetup`'s first
+  first crossing larger than half `HERO_FINE_PX` on screen, whatever lies in front of it (a faint envelope or plume taken
+  first cut its light off along that envelope's edge), is marched at the pixel by the volumes' own law (`heroSetup`'s first
   pass, a whole march over its parts' span; it gives 36 and the fire glow at the cap's base, as the ray) and its light per
   opacity takes the place of the cells' colour by its share of the carved depth, crossfading over half to one `HERO_FINE_PX`.
   One lit sample at an assumed place fell between billows and left the cells' flat colour (26). The extra march costs
@@ -204,7 +205,10 @@ paths:
   that base (`HeroShape.Low`): dust that fell off a roof or a tower top takes them down to the street once that share has
   landed, a small low cell stays out of it, and level ground keeps the burst's own base and height (`HeroSkirtTest`; the
   lowest clump as base made a 2 % ditch a 14 m dome). Below the base they are mirrored (`heroFlatD`): over ground lower than
-  the base (a bay, a street under a roof) the dust reaches down instead of ending on a flat floor in the air. Limit: one flat shape cannot follow a slope; on a 17° slope the
+  the base (a street under a roof, a slope) the dust reaches down instead of ending on a flat floor in the air, never under
+  water: it ends at the highest water around at or below the burst's ground (`CloudModel.waterTop` from GroundDust's surface
+  cells, texel 12.z; the composite lays matter behind a water surface as seen through it, so a bank strike's mirror drew a
+  brown mass in the river). Limit: one flat shape cannot follow a slope; on a 17° slope the
   dust draining downhill spans its levels at 0.4-0.6 of the density on level ground.
   The composite lays the rays' matter in front of a see-through surface (pane, water) when the frame has heroes
   (`PallHeroes` in `fx_pall_composite` `mediumTo`): heroes are marched from the eye, not from the near volume's end, so

@@ -1248,9 +1248,11 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
             // 8 s). Marched by heroSetup for its light alone (its march finds the billows the eye sees, lit lobes and the dark
             // creases between them; one sample at an assumed place fell between billows and left the cells' colour): one light
             // code in the program, and nothing kept over the walk's billow samples (either took the volumes' ray from 168 to
-            // 232-242 AMD VGPRs). Only where no near crossing cuts the ray
+            // 232-242 AMD VGPRs). The first large crossing on the ray, whatever lies in front of it (a faint envelope or a fire
+            // plume in front, taken as the first, cut the cap's light off along its faint edge: a step in the cap), its share of
+            // the carved depth its weight; only where no near crossing cuts the ray (a volume past GRID_FAR_MAX on it)
             float fine = gMatter ? 0.0 : smoothstep(0.5, 1.0, max(heroT(0).w, heroT(13).w) / (HERO_FINE_PX * max(a, 1.0) * gPixel));
-            if (enveloped == 1 && gCutA.x > 1e29 && fine > 0.0) {
+            if (gShadeFine <= 0.0 && gCutA.x > 1e29 && fine > 0.0) {
                 gShadeK = float(e);
                 gShadeFine = fine;
                 gShadeW = fine * own;
