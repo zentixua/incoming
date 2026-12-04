@@ -105,8 +105,8 @@ public final class ThrownRubbleGameTests {
      * A Shahed onto a brick roof goes off in it: the wave drives the roof's broken blocks down into the room, where its
      * pieces lie, and the gases through the breach throw the walls out. Whether a broken block lands as a piece is its
      * position's hash at the brick share ({@link ua.zentix.incoming.nuclear.world.StrikeSupport#rubbleOf}), and the test
-     * runs at a random origin, so one house ends with no piece inside in about a quarter of runs (0 to 6 pieces, mean 2):
-     * four houses, too far apart for one blast to reach another, all end empty in about one run of 250 (est. from 20 runs).
+     * runs at a random origin, so one house ends with 0 to 6 pieces inside (mean 2) and none in 7 of 40 runs: four houses,
+     * too far apart for one blast to reach another, all end empty in about one run of 1000 (est.; 20 of 20 runs passed).
      */
     @GameTest(template = "range", timeoutTicks = 1200, batch = "house_hit", skyAccess = true)
     public static void brickRoofFallsIntoTheRoom(GameTestHelper h) {
