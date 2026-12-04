@@ -95,26 +95,14 @@ public final class ModDataMaps {
          */
         public static final Penetrability TIMBER = new Penetrability(Penetration.Kind.ROCK, 1.0, Optional.empty(), 0.04);
         /**
-         * Unmapped glass-like block (no tool, as weak as glass): window glazing like the shipped {@code #c:glass_blocks}
-         * entry, 0.008 m per full block (est.), legacy bomb medium.
-         */
-        public static final Penetrability GLAZING = new Penetrability(Penetration.Kind.ROCK, 1.0, Optional.empty(), 0.008);
-        /** Vanilla glass hardness: an unmapped block no harder and needing no tool is glazing. */
-        private static final float GLASS_HARDNESS = 0.3f;
-
-        /**
-         * Block entry; without one, other mods' blocks by their mining tool and hardness: wood ({@link #TIMBER}),
-         * glass-like ({@link #GLAZING}), otherwise {@link #OTHER} (a solid metre).
+         * Block entry; without one, other mods' blocks by their mining tool: wood ({@link #TIMBER}), otherwise {@link
+         * #OTHER} (a solid metre). Other mods' glass joins the shipped glazing entries through the common
+         * {@code c:glass_blocks} and {@code c:glass_panes} tags.
          */
         public static Penetrability of(BlockState state) {
             Penetrability p = find(state);
             if (p != null) return p;
-            if (state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_AXE)) return TIMBER;
-            float hardness = state.getBlock().defaultDestroyTime();
-            if (hardness >= 0 && hardness <= GLASS_HARDNESS && !state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_PICKAXE)
-                    && !state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_SHOVEL) && !state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_HOE))
-                return GLAZING;
-            return OTHER;
+            return state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_AXE) ? TIMBER : OTHER;
         }
 
         /** Block entry; null — absent. */
