@@ -191,4 +191,45 @@ class LaunchCloudTest {
         }
         assertNull(LaunchCloud.settle(clouds, s0 + 0.4), "one rebuild for the heat fed");
     }
+
+    /**
+     * A Grad salvo's launches feed the ground cloud they strike: the next rocket off the same rack 0.5 s later feeds the
+     * cloud its predecessors raised while it sits on the launcher ({@link LaunchCloud#joins}); separate clouds 0.5 s apart on
+     * one path, each eroded by its own billows, draw one smooth mass. A launch after the pause, from a second launcher beside
+     * it, over other ground, or after the cloud rose off the launcher starts its own.
+     */
+    @Test
+    void aSalvoFeedsTheCloudItStrikes() {
+        Motor grad = motor(WeaponType.ROCKET);
+        double sin = Math.sin(Math.toRadians(30)), cos = Math.cos(Math.toRadians(30));
+        LaunchCloud c = new LaunchCloud(CloudModel.Air.STANDARD, 64, 1, 0.4f, 0.3f, 0.2f, 0);
+        for (int tick = 0; tick < 4; tick++) assertTrue(c.feed(grad, 0.05, tick * 0.05, 0, 66.5, 0, -cos, -sin, 0));
+        double last = 3 * 0.05;
+        // the next tube, half a metre over on the rack
+        assertTrue(c.joins(64, 0, 66.5, 0.5, -cos, -sin, 0, last + 0.5), "the next rocket of the salvo");
+        // the cloud rises off the launcher (centre above its radius ~1.4 s after the first launch): the launches after that
+        // start the next cloud there, so products never jump into a cloud already aloft
+        double t = last;
+        while (c.joins(64, 0, 66.5, 0.5, -cos, -sin, 0, t + 0.5) && t < 60) {
+            t += 0.5;
+            c.feed(grad, 0.05, t, 0, 66.5, 0.5, -cos, -sin, 0);
+        }
+        assertTrue(t >= last + 0.5 && t < last + 4, "the cloud left the ground " + (t - last) + " s after the first launches");
+        assertTrue(c.thermal().height(t + 0.5) > c.thermal().radius(t + 0.5), "it left because it rose off the ground");
+        c = new LaunchCloud(CloudModel.Air.STANDARD, 64, 1, 0.4f, 0.3f, 0.2f, 0);
+        for (int tick = 0; tick < 4; tick++) assertTrue(c.feed(grad, 0.05, tick * 0.05, 0, 66.5, 0, -cos, -sin, 0));
+        assertFalse(c.joins(64, 0, 66.5, 0.5, -cos, -sin, 0, last + LaunchCloud.JOIN_GAP + 0.1), "after the pause");
+        assertFalse(c.joins(64, 40, 66.5, 0, -cos, -sin, 0, last + 0.5), "another launcher 40 m off");
+        assertFalse(c.joins(64, 0, 66.5, 12, -cos, -sin, 0, last + 0.5), "a second launcher 12 m beside it");
+        assertFalse(c.joins(64, 0, 66.5, 0, -cos, -sin, 0, -LaunchCloud.JOIN_GAP - 0.1), "a launch long before the cloud's");
+        assertFalse(c.joins(70, 0, 72.5, 0.5, -cos, -sin, 0, last + 0.5), "another ground");
+        assertFalse(c.joins(65, 0, 67.5, 0.5, -cos, -sin, 0, last + 0.5), "a block higher");
+        assertFalse(c.joins(64, 0, 66.5, 0.5, 0, 1, 0, last + 0.5), "a jet up never strikes it");
+        LaunchCloud fresh = new LaunchCloud(CloudModel.Air.STANDARD, 64, 1, 0.4f, 0.3f, 0.2f, 0);
+        assertFalse(fresh.joins(64, 0, 66.5, 0, -cos, -sin, 0, 0.1), "a cloud fed nothing");
+        // joined, the rockets' products add up in one cloud
+        double heat = c.heat();
+        assertTrue(c.feed(grad, 0.05, last + 0.5, 0, 66.5, 0.5, -cos, -sin, 0));
+        assertEquals(heat + grad.heatFlow() * 0.05, c.heat(), 1e-9 * c.heat());
+    }
 }

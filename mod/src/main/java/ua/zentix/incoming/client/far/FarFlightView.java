@@ -205,6 +205,8 @@ public final class FarFlightView {
         @Nullable
         LaunchCloud cloud;
         boolean impinging;
+        /** Share of this flight's last feed the ground took ({@link LaunchCloud#share}; the cloud may be shared with other flights). */
+        double share;
         /** Engine whose jet strikes ground ({@link LaunchCloud#column}). */
         @Nullable
         Motor cloudMotor;
@@ -418,22 +420,32 @@ public final class FarFlightView {
         // flow at current thrust share (ramp-up, decay to separation)
         Motor motor = stage.flow();
         if (motor == null || !(LaunchCloud.groundShare(motor, NOZZLE[1] - ground, -fwd.y) > 0)) return;
+        // grid clock at path tick t: path lags client clock by (now − t) ticks; the feed instant (like cloud start) drives puff
+        // impulse history
+        double at = SmokeGrid.seconds(0) - Math.max(0, FlightTracks.now() - t) / 20.0;
+        if (f.cloud == null || f.cloud.ended()) {
+            // a launch feeds a cloud its jet strikes while that cloud still sits on the ground (LaunchCloud.joins)
+            f.cloud = null;
+            for (LaunchCloud c : CLOUDS) {
+                if (!c.ended() && c.joins(ground, NOZZLE[0], NOZZLE[1], NOZZLE[2], -fwd.x, -fwd.y, -fwd.z, at)) {
+                    f.cloud = c;
+                    break;
+                }
+            }
+        }
         if (f.cloud == null || f.cloud.ended()) {
             // top block under nozzle: soil gives looseness and colour; non-soil (concrete, smooth stone, mod blocks) — no dust
-            BlockPos at = BlockPos.containing(NOZZLE[0], ground - 0.5, NOZZLE[2]);
-            GroundMaterial known = GroundMaterial.of(lv.getBlockState(at));
+            BlockPos block = BlockPos.containing(NOZZLE[0], ground - 0.5, NOZZLE[2]);
+            GroundMaterial known = GroundMaterial.of(lv.getBlockState(block));
             GroundMaterial mat = known != null ? known : GroundMaterial.STONE;
             Vec3 pos = new Vec3(NOZZLE[0], ground, NOZZLE[2]);
-            // grid clock at path tick t: path lags client clock by (now − t) ticks
-            double seconds = SmokeGrid.seconds(0) - Math.max(0, FlightTracks.now() - t) / 20.0;
-            f.cloud = new LaunchCloud(FarBlasts.air(lv, pos), ground, mat.porosity, mat.r, mat.g, mat.b, seconds);
+            f.cloud = new LaunchCloud(FarBlasts.air(lv, pos), ground, mat.porosity, mat.r, mat.g, mat.b, at);
             CLOUDS.removeIf(LaunchCloud::ended);
             CLOUDS.add(f.cloud);
             SmokeGrid.add(f.cloud);
         }
-        // feed instant is path tick t on grid clock (like cloud start): drives puff impulse history
-        double at = SmokeGrid.seconds(0) - Math.max(0, FlightTracks.now() - t) / 20.0;
         f.impinging = f.cloud.feed(motor, 1 / 20.0, at, NOZZLE[0], NOZZLE[1], NOZZLE[2], -fwd.x, -fwd.y, -fwd.z);
+        f.share = f.cloud.share();
         f.cloudMotor = motor;
     }
 
@@ -479,7 +491,7 @@ public final class FarFlightView {
             // jet strikes ground: point matter belongs to launch cloud, ribbon only carries nozzle jet column
             int at = TrailPoints.index(f.chain[k]);
             points.cloud[at] = f.impinging ? f.cloud : null;
-            points.ground[at] = f.impinging ? (float) f.cloud.share() : 0;
+            points.ground[at] = f.impinging ? (float) f.share : 0;
             points.column[at] = f.impinging && f.cloudMotor != null ? (float) LaunchCloud.column(f.cloudMotor, 0, inv) : 0;
             points.path[TrailPoints.index(f.chain[k])] = f.path;
             ClientLevel lv = level;
