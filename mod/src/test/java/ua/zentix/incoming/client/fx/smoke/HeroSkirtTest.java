@@ -173,41 +173,75 @@ class HeroSkirtTest {
     }
 
     /**
-     * Shahed-136 on a river bank, the water 1 m below the bank over half the sectors from 5 m out: the low parts, mirrored below
-     * their base, end at the water surface (texel 12.z, the box), never under it (the composite lays matter behind a water surface
-     * as seen through it: a brown mass in the river). On dry level ground the mirror keeps its depth; on a water burst the
-     * water is the burst's own surface.
+     * Bank strikes with the river between or beyond the surroundings' cells (wind toward it, 4 m/s): a low part whose dust
+     * rests on the river ends at its surface (texel 12.z skirt, 12.w ground dust; the box with it), never under it: the
+     * composite lays matter behind a water surface as seen through it, a brown mass in the river (review of #873, the cells'
+     * water missed a 14 m river between the 24 m and 48 m cells and one past 48 m: dust 12-40 m under the surface).
      */
     @Test
-    void lowDustEndsAtTheWaterAround() {
-        double[][] land = GroundDust.Ground.filled(1), h = GroundDust.Ground.filled(0);
-        for (int k = 0; k < GroundDust.SECTORS / 2; k++)
-            for (int b = 0; b < GroundDust.BANDS.length; b++)
-                if (GroundDust.BANDS[b] >= 5) {
-                    land[k][b] = 0;
-                    h[k][b] = -1;
+    void lowDustRestingOnARiverEndsAtItsSurface() {
+        CloudModel.Air wind = new CloudModel.Air(CloudModel.N_STANDARD, 4, 0, 0.1, (int) Stability.C, 0.5);
+        for (double[] river : new double[][]{{28, 42, -1.5}, {50, 1e9, -2}}) {
+            GroundDust.Ground g = new GroundDust.Ground(GroundDust.Ground.filled(1), GroundDust.Ground.filled(0), GroundDust.Ground.filled(0),
+                    GroundDust.Ground.filled(0), (x, z) -> x > river[0] && x < river[1] ? river[2] : 0,
+                    (x, z) -> x > river[0] && x < river[1] ? 1 : 0);
+            CloudModel m = new CloudModel(BlastSource.of(WeaponType.DRONE, false), wind, false, 0, g);
+            int onRiver = 0;
+            for (double t : new double[]{2, 5, 10, 20, 30, 45, 60}) {
+                if (t >= m.life) break;
+                float[] out = write(m, t);
+                for (int k = 0; k < 2; k++) {
+                    int c = (k == 0 ? 5 : 13) * 4;
+                    if (!(out[c + 5] > 0) || Math.abs(out[c + 1] - river[2]) > HeroShape.WATER_TOL) continue;
+                    onRiver++;
+                    String what = "river from " + river[0] + " m, " + t + " s, " + (k == 0 ? "skirt" : "ground dust");
+                    assertEquals(out[c + 1], out[12 * 4 + 2 + k], 1e-4, what + ": ends at the river it rests on");
                 }
-        GroundDust.Ground bank = new GroundDust.Ground(land, GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), h, (x, z) -> 0);
-        CloudModel m = new CloudModel(BlastSource.of(WeaponType.DRONE, false), AIR, false, 0, bank);
-        assertEquals(-1, m.waterTop, 1e-9, "the river's surface");
-        for (double t : new double[]{1, 5, 20, 60}) {
-            if (t >= m.life) break;
-            float[] out = write(m, t);
-            assertEquals(-1, out[12 * 4 + 2], 1e-6, t + " s: water surface in the row");
-            // the box without the low parts: the cap and stem's own (a young cap's ball reaches the ground)
-            float[] column = out.clone();
-            column[6 * 4 + 1] = column[14 * 4 + 1] = 0;
-            HeroShape.bounds(column, 0);
-            double floor = Math.min(-1, column[10 * 4 + 1]);
-            assertTrue(out[10 * 4 + 1] >= floor - 1e-4, t + " s: box bottom " + out[10 * 4 + 1] + " under the water at -1");
+                float[] column = out.clone();
+                column[6 * 4 + 1] = column[14 * 4 + 1] = 0;
+                HeroShape.bounds(column, 0);
+                assertTrue(out[10 * 4 + 1] >= Math.min(column[10 * 4 + 1], river[2]) - 1e-3,
+                        "river from " + river[0] + " m, " + t + " s: box bottom " + out[10 * 4 + 1] + " under the river at " + river[2]);
+            }
+            assertTrue(onRiver > 0, "river from " + river[0] + " m: no low part rests on it, the case is not exercised");
         }
-        GroundDust.Ground dry = new GroundDust.Ground(GroundDust.Ground.filled(1), GroundDust.Ground.filled(0), GroundDust.Ground.filled(0),
-                GroundDust.Ground.filled(0), (x, z) -> 0);
-        CloudModel d = new CloudModel(BlastSource.of(WeaponType.DRONE, false), AIR, false, 0, dry);
-        assertTrue(Double.isNaN(d.waterTop), "no water on dry ground");
-        float[] out = write(d, 5);
-        assertEquals(HeroShape.NO_WATER, out[12 * 4 + 2], 1e-3, "no water in the row");
+    }
+
+    /**
+     * Water the dust does not rest on never cuts: a hilltop burst whose ground falls 0.3 m/m beyond 12 m, with a farm channel
+     * 6 m out 0.1 m below the top, draws its low parts as the same hill without the channel (the burst's cells' water took the
+     * whole mirror off once the dust had drained below it: a flat floor in the air over the flanks). Dry level ground keeps
+     * the mirror whole.
+     */
+    @Test
+    void waterTheDustDoesNotRestOnNeverCuts() {
+        CloudModel.Air wind = new CloudModel.Air(CloudModel.N_STANDARD, 4, 0, 0.1, (int) Stability.C, 0.5);
+        double[][] h = new double[GroundDust.SECTORS][GroundDust.BANDS.length];
+        for (double[] row : h) for (int b = 0; b < row.length; b++) row[b] = GroundDust.BANDS[b] <= 12 ? 0 : -0.3 * (GroundDust.BANDS[b] - 12);
+        GroundDust.Relief hill = (x, z) -> {
+            double r = Math.hypot(x, z);
+            return r <= 12 ? 0 : -0.3 * (r - 12);
+        };
+        double[][] land = GroundDust.Ground.filled(1);
+        land[3][1] = 0;
+        double[][] channel = h.clone();
+        channel[3] = h[3].clone();
+        channel[3][1] = -0.1;
+        GroundDust.Relief wet = (x, z) -> Math.abs(Math.hypot(x, z) - 6) < 0.5 ? 1 : 0;
+        CloudModel a = new CloudModel(BlastSource.of(WeaponType.DRONE, false), wind, false, 0,
+                new GroundDust.Ground(land, GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), channel, hill, wet));
+        CloudModel b = new CloudModel(BlastSource.of(WeaponType.DRONE, false), wind, false, 0,
+                new GroundDust.Ground(GroundDust.Ground.filled(1), GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), h, hill));
+        for (double t : new double[]{2, 20, 60}) {
+            if (t >= a.life) break;
+            float[] wa = write(a, t), dry = write(b, t);
+            assertEquals(dry[10 * 4 + 1], wa[10 * 4 + 1], 1e-3 * Math.abs(dry[10 * 4 + 1]) + 1e-3, t + " s: box bottom with the channel");
+        }
+        GroundDust.Ground level = new GroundDust.Ground(GroundDust.Ground.filled(1), GroundDust.Ground.filled(0), GroundDust.Ground.filled(0),
+                GroundDust.Ground.filled(0), (x, z) -> 0, (x, z) -> 0);
+        float[] out = write(new CloudModel(BlastSource.of(WeaponType.DRONE, false), AIR, false, 0, level), 5);
+        assertEquals(HeroShape.NO_WATER, out[12 * 4 + 2], 1e-3, "no water under the skirt");
+        assertEquals(HeroShape.NO_WATER, out[12 * 4 + 3], 1e-3, "no water under the ground dust");
         assertTrue(out[10 * 4 + 1] <= out[5 * 4 + 1] - out[6 * 4] + 1e-3, "the mirror keeps its depth on dry ground");
-        assertEquals(0, new CloudModel(BlastSource.of(WeaponType.DRONE, false), AIR, true, 0, dry).waterTop, 1e-9, "a water burst");
     }
 }

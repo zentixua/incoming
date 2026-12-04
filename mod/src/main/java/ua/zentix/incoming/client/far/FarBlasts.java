@@ -683,6 +683,7 @@ public final class FarBlasts {
         short[] cells = new short[DustGround.SECTORS * bands];
         double[] tiles = new double[cells.length];
         Sightline.Heights relief = FarTerrain.dust(level);
+        FarTerrain.Water water = FarTerrain.water(level);
         for (int k = 0; k < DustGround.SECTORS; k++)
             for (int b = 0; b < bands; b++) {
                 int x = DustGround.x(pos, k, b), z = DustGround.z(pos, k, b), i = k * bands + b;
@@ -691,7 +692,8 @@ public final class FarBlasts {
                 tiles[i] = DustGround.known(cells[i]) ? Double.NaN : relief.at(x, z);
             }
         return ua.zentix.incoming.client.fx.smoke.GroundDust.Ground.read(cells, tiles, pos.y,
-                (dx, dz) -> relief.at((int) Math.floor(pos.x + dx), (int) Math.floor(pos.z + dz)), measured);
+                (dx, dz) -> relief.at((int) Math.floor(pos.x + dx), (int) Math.floor(pos.z + dz)), measured,
+                (dx, dz) -> water.at((int) Math.floor(pos.x + dx), (int) Math.floor(pos.z + dz)));
     }
 
     /** Ground under sod on top: dust is there below, but the sod holds it (tear-off from 3 m/s). */
@@ -1201,8 +1203,9 @@ public final class FarBlasts {
                 table[i + 1] += oy;
                 table[i + 2] += oz;
             }
-            // the water surface the low parts end at
+            // the water surfaces the low parts end at (skirt, ground dust)
             table[at + 12 * 4 + 2] += oy;
+            table[at + 12 * 4 + 3] += oy;
             // the glowing ball is the fire body: the cap's smoke shows by the share the body melts
             double smoke = 1 - CloudModel.glowShare(e.model.kelvin(t), sky);
             // the slot's share weighs the whole cloud, the glowing ball melts only the cap's smoke

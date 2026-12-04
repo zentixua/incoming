@@ -234,24 +234,25 @@ float heroStemPeak(float h) {
 // its base up and mirrored below it. Over the ground it stands on the lower half lies underground and the world hides it; where
 // the ground falls away (a street under a roof, a slope, the 600 m a two-minute-old layer spans) the dust reaches down toward
 // it, as its clumps' vertical spread does, instead of ending on a flat floor in the air. Not under water: it ends at the water
-// surface around (texel 12.z, CloudModel.waterTop; the composite lays matter behind a water surface as seen through it, a
-// brown mass in a river beside a bank strike)
-float heroFlatD(vec3 p, vec4 c, float h) {
+// surface its dust rests on, w (texel 12.z skirt, 12.w ground dust, HeroShape.Low.water; the composite lays matter behind a
+// water surface as seen through it, a brown mass in a river beside a bank strike); there the distance is the floor's, in heights
+// (heroGap steps by it)
+float heroFlatD(vec3 p, vec4 c, float h, float w) {
     vec3 q = p - c.xyz;
     // below its base and the water both (min(water, base) in one test took the volumes' ray from 168 to 229 AMD VGPRs)
-    if (q.y < 0.0 && p.y < heroT(12).z) return 1e3;
+    if (q.y < 0.0 && p.y < w) return 1.0 + (w - p.y) / max(h, 1e-3);
     vec2 r = vec2(length(q.xz) / max(c.w, 1e-3), q.y / max(h, 1e-3));
     r *= r;
     return sqrt(sqrt(dot(r, r)));
 }
 
 float heroSkirtD(vec3 p) {
-    return heroFlatD(p, heroT(5), heroT(6).x);
+    return heroFlatD(p, heroT(5), heroT(6).x, heroT(12).z);
 }
 
 // wave-lifted ground dust: the skirt's shape with its own moments (texels 13, 14)
 float heroGroundD(vec3 p) {
-    return heroFlatD(p, heroT(13), heroT(14).x);
+    return heroFlatD(p, heroT(13), heroT(14).x, heroT(12).w);
 }
 
 // heroSmooth's cap reaches the billows' extent (the screen grid's envelope samples)
@@ -530,10 +531,10 @@ vec3 heroTubeQuadric(vec3 dir, vec3 a, vec3 ab, out vec2 slab, float ext, float 
 }
 
 // the bounds of the skirt or the ground dust (base centre and radius c, height hgt; mirrored below the base down to the water
-// around, heroFlatD)
-void heroFlatChord(vec3 dir, vec4 c, float hgt, float peak, float kind, float lo, float hi) {
+// its dust rests on, w, heroFlatD)
+void heroFlatChord(vec3 dir, vec4 c, float hgt, float peak, float kind, float lo, float hi, float w) {
     if (peak <= 0.0) return;
-    float floorY = min(heroT(12).z, c.y);
+    float floorY = min(w, c.y);
     if (abs(dir.y) > 1e-5) {
         float ty = floorY / dir.y;
         if (dir.y > 0.0) lo = max(lo, ty);
@@ -666,8 +667,8 @@ void heroChord(vec3 dir, float lo, float hi) {
         vec2 bound = heroInside(vec3(qr.x / (rm * rm), qr.y, qr.z / (rm * rm)), slab.x, slab.y);
         heroChordPart(bound, 0.0, 0.0, 1.0, 0.0);
     }
-    heroFlatChord(dir, heroT(5), heroT(6).x, heroT(6).y, 2.0, lo, hi);
-    heroFlatChord(dir, heroT(13), heroT(14).x, heroT(14).y, 3.0, lo, hi);
+    heroFlatChord(dir, heroT(5), heroT(6).x, heroT(6).y, 2.0, lo, hi, heroT(12).z);
+    heroFlatChord(dir, heroT(13), heroT(14).x, heroT(14).y, 3.0, lo, hi, heroT(12).w);
 }
 
 // Light cache (fx_hero_light, PallPass): every volume's light depths of its smooth envelope, baked once a frame at
