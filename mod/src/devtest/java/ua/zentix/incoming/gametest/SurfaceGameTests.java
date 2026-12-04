@@ -470,7 +470,12 @@ public final class SurfaceGameTests {
             // splinter pothole (cracked masonry) - worth
             boolean gone = !now.is(material) && !now.is(cracked);
             got.append(String.format(Locale.ROOT, " %.2f%s", p.share(), gone ? "x" : "|"));
-            if (p.share() <= 0.8 && !gone || p.share() >= 1.25 && gone) ok = false;
+            if (p.share() <= 0.8 && !gone || p.share() >= 1.25 && gone) {
+                ok = false;
+                // a wrong post names its block and threshold spread, so the site's geometry can be rebuilt
+                got.append(String.format(Locale.ROOT, "[at %s, %.2f m, spread %.3f]", p.pos().toShortString(), p.distance(),
+                        BlockResponse.jitterAt(p.pos())));
+            }
         }
         String title = what + " (R " + f(BlastDamage.breakRange(BlastModel.kpa(psi), tnt)) + " m)";
         return new Row(weapon.name(), title, "≤0,8 R broken, ≥1,25 R intact", "shares R:" + got, true, ok, "");
