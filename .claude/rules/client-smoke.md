@@ -114,8 +114,8 @@ paths:
   none in grid-only renders) and cost `fx_pall_hero` 168 → 235 AMD VGPRs. AMD's compiler is fickle in this program:
   a second light call in the carve, state kept over the walk's billow samples, an int flag or a second factor where the
   grid is read, or one `min` in `heroFlatD`'s test each took it to 228–261 (`tools/amd_shader_check.py`, variants). Grid cells light a cloud's billows (their own shadow) when it is `HERO_FINE_PX` pixels across. Scene bench (floor
-  rung, 2560 × 1600, 100 strikes, GPU p50 outside / edge / inside): grid alone 12.5 / 18.7 / 20.8 ms against the split's
-  13.8 / 20.2 / 22.0.
+  rung, 2560 × 1600, 100 strikes, GPU p50 outside / edge / inside): grid alone 12.9 / 19.6 / 20.0 ms against the split's
+  15.3 / 24.1 / 25.4.
   The grid's lists are clusters, as clustered lighting's (`HeroTiles.gridLists`, `MushroomField.GRID_ROW`): 16 × 9 screen tiles ×
   `BINS` 16 depth bins of the grid's slices, each entry the volume and the slices its boxes reach there packed in one float
   (`HeroTiles.packed`); a cell skips an entry outside its slice unread. A cell walks its cluster's first `GRID_WALK` 24 entries
