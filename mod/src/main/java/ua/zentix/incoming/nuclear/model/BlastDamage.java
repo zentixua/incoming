@@ -29,8 +29,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * transition is used for all blocks; the curve is not extended below 1 kg (requires at least the 1 kg impulse — estimate).
  * The nuke does not use the curve: its ruins break blocks by pressure alone at P_c ({@code BlockResponse}, DESIGN-nuke
  * §3.3). The two laws meet on a wall facing the burst: the B-level pressure (masonry 5.4 psi, concrete 10) is the
- * incident pressure whose normal reflection (the nuke's facing-wall load) is P_c; a wall the wave runs along takes the
- * nuke's P_c incident.
+ * incident pressure whose normal reflection (the nuke's facing-wall load) is P_c within 6 %; a wall the wave runs
+ * along takes the nuke's P_c incident.
  *
  * <p><b>Indoor gases</b> (UFC 3-340-02, 2008, fig. 2-152; power fit — estimate, ±30 % in the graph's middle):
  * P_qs ≈ 2.25·(W/V)^0.72 MPa, V — free volume, m³. Pressure lasts until gases escape through openings: decay time
