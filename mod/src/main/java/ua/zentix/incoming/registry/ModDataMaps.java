@@ -89,20 +89,20 @@ public final class ModDataMaps {
         }
 
         /**
-         * Unmapped wood (mineable with an axe: other mods' planks, panels, furniture): timber boarding like the shipped
-         * {@code #minecraft:planks} entry: the same medium, S, breach material and 0.04 m per full block (est., USDA
-         * FPL-GTR-190 ch. 17 board sections).
-         */
-        public static final Penetrability TIMBER = new Penetrability(Penetration.Kind.ROCK, 1.5, Optional.of(BreachModel.Material.POOR), 0.04);
-        /**
-         * Block entry; without one, other mods' blocks by their mining tool: wood ({@link #TIMBER}), otherwise {@link
-         * #OTHER} (a solid metre). Other mods' glass joins the shipped glazing entries through the common
+         * Block entry; without one, other mods' blocks by their mining tool: wood without a block entity (boards, panels,
+         * beams: mined with an axe, no container or machine inside) as the shipped {@code #minecraft:planks} entry,
+         * otherwise {@link #OTHER} (a solid metre). Vanilla's solid axe blocks that are not boards (bookshelf, workstations,
+         * produce) have their own entries. Other mods' glass joins the shipped glazing entries through the common
          * {@code c:glass_blocks} and {@code c:glass_panes} tags.
          */
         public static Penetrability of(BlockState state) {
             Penetrability p = find(state);
             if (p != null) return p;
-            return state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_AXE) ? TIMBER : OTHER;
+            if (state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_AXE) && !state.hasBlockEntity()) {
+                Penetrability boards = find(net.minecraft.world.level.block.Blocks.OAK_PLANKS.defaultBlockState());
+                if (boards != null) return boards;
+            }
+            return OTHER;
         }
 
         /** Block entry; null — absent. */

@@ -18,12 +18,15 @@ import java.util.List;
  * Article.Charge#fuze} seconds after that contact, and meanwhile the body moves on through blocks, slowed by each
  * block's material by the Young law the bunker buster uses ({@link Penetration}, data map {@code incoming:penetration}:
  * medium, S and represented thickness). The charge goes off where the fuze time runs out or where the body stops,
- * whichever comes first. One rule for every weapon and every block: a plank roof (0.04 m of boards) or a window
- * (0.008 m of glazing) lets the body into the room behind it; a masonry or concrete wall stops it inside the wall.
+ * whichever comes first. One rule for every weapon and every block: a plank roof (0.04 m of boards) lets a Shahed, a
+ * Grad rocket or a cruise missile into the room behind it, and so does a window (0.008 m of glazing); the lighter,
+ * slower Lancet goes off in a plank roof; a masonry or concrete wall stops every body inside the wall.
  * <p>
  * A block stands for its represented material: the body spends the material's time in it and leaves through the
  * far face (the rest of the cell is that same element, not air it flies through); the point of a burst inside a
- * block is placed proportionally along its path. Fluid, impenetrable and indestructible blocks (bedrock, obsidian, as for the wave), unready chunks and the world edge end
+ * block is placed proportionally along its path from where the walk entered the cell, not from where the matter starts
+ * in its shape (approximation: up to half a block off in a bottom slab hit from above; {@code SlabBreach} puts a charge
+ * on a surface back on its face). Fluid, impenetrable and indestructible blocks (bedrock, obsidian, as for the wave), unready chunks and the world edge end
  * the path where they begin. Airframe noses crush rather than pierce: bodies without a penetrator use Young's
  * flat-nose coefficient (est.).
  */
@@ -44,6 +47,19 @@ public final class ContactPath {
      * explosion).
      */
     public record Burst(Vec3 at, List<BlockPos> holed) {}
+
+    /**
+     * Burst of {@code weapon}'s warhead whose body touched a block at {@code contact} (world) heading {@code dir}, at the
+     * article's real impact speed (game approach speeds are not physical; at the target everything is real): the one
+     * entry for projectiles, commands and tests. A craft hull is no world block, and an article without impact data has
+     * no fuze path: both burst where they touched.
+     */
+    public static Burst burst(ServerLevel level, ua.zentix.incoming.strike.WeaponType weapon, Vec3 contact, Vec3 dir) {
+        var spec = weapon.spec();
+        Article article = spec.striker().article();
+        if (article.impact() == null || !ua.zentix.incoming.compat.SubLevels.near(level, contact, 1).isEmpty()) return new Burst(contact, List.of());
+        return burst(level, article, spec.fuze(), contact, dir, article.impact().speed());
+    }
 
     /**
      * Burst of {@code article}'s warhead (fuze time {@code fuze} s) whose body touched a block at {@code contact}

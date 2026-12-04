@@ -761,7 +761,10 @@ final class StagedExplosion implements UnitQueue.Job {
         holed = List.copyOf(blocks);
     }
 
-    /** Rooms tried behind a breach: the cells the most breaching rays reached first (each try walks up to {@link #ROOM_CELLS}). */
+    /**
+     * Rooms tried behind a breach: the cells the most breaching rays reached first, skipping air a failed try already
+     * walked (each try walks up to {@link #ROOM_CELLS}).
+     */
     private static final int BEHIND_TRIES = 3;
 
     /**
@@ -779,7 +782,7 @@ final class StagedExplosion implements UnitQueue.Job {
         for (long cell : cells) {
             if (tried.contains(cell)) continue;
             if (tries++ >= BEHIND_TRIES) return;
-            Room found = Room.find(level, Vec3.atCenterOf(BlockPos.of(cell)), chosen);
+            Room found = Room.find(level, Vec3.atCenterOf(BlockPos.of(cell)), chosen, tried);
             if (found == null) {
                 tried.add(cell);
                 continue;
@@ -812,6 +815,12 @@ final class StagedExplosion implements UnitQueue.Job {
          */
         @Nullable
         static Room find(ServerLevel level, Vec3 centre, Set<BlockPos> broken) {
+            return find(level, centre, broken, null);
+        }
+
+        /** Same; a failed search adds the air it walked to {@code failed}: no start in it can find a room either. */
+        @Nullable
+        static Room find(ServerLevel level, Vec3 centre, Set<BlockPos> broken, @Nullable LongOpenHashSet failed) {
             LongOpenHashSet seen = new LongOpenHashSet();
             LongOpenHashSet cells = new LongOpenHashSet();
             LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
@@ -824,7 +833,7 @@ final class StagedExplosion implements UnitQueue.Job {
             BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
             while (!queue.isEmpty()) {
                 p.set(queue.dequeueLong());
-                if (!level.isInWorldBounds(p) || !Terrain.ready(level, p)) return null;
+                if (!level.isInWorldBounds(p) || !Terrain.ready(level, p)) return fail(cells, failed);
                 BlockState s = level.getBlockState(p);
                 // The search starts in the air on the charge's open side ({@link #airOrigin}): a charge sealed inside
                 // solid (no open face) has no room.
@@ -842,13 +851,19 @@ final class StagedExplosion implements UnitQueue.Job {
                     continue;
                 }
                 cells.add(p.asLong());
-                if (cells.size() > ROOM_CELLS) return null;
+                if (cells.size() > ROOM_CELLS) return fail(cells, failed);
                 for (Direction dir : DIRECTIONS) {
                     long n = BlockPos.offset(p.asLong(), dir);
                     if (seen.add(n)) queue.enqueue(n);
                 }
             }
-            return BlastDamage.holdsGas(cells.size(), open) ? new Room(cells, walls, vents, 0) : null;
+            return BlastDamage.holdsGas(cells.size(), open) ? new Room(cells, walls, vents, 0) : fail(cells, failed);
+        }
+
+        @Nullable
+        private static Room fail(LongOpenHashSet cells, @Nullable LongOpenHashSet failed) {
+            if (failed != null) failed.addAll(cells);
+            return null;
         }
 
         /**

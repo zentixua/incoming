@@ -17,16 +17,20 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p><b>Block curve.</b> The block pressure threshold P_c is the nuclear blast threshold ({@code BlockResponse}): the
  * scaled range where a large surface charge's pressure equals P_c (12 psi masonry — 3.6) is Jarrett's A, the radius where a
  * house is nearly completely demolished, so nearly every wall block there breaks. A block is one piece of wall: its
- * median breaking level is where half the walls go, Jarrett's B (50–75 % of external walls). Structural blocks
- * (above {@link #GLAZING_KPA}) therefore break at K = that range × B/A (masonry 5.3, 5 psi wood 8.2); with the
- * ±15 % threshold spread ({@code BlockResponse}) nearly all of them go at A and none beyond Cb. Glazing keeps its own
- * range: Jarrett's windows level D is a separate datum, and glass is not a wall. Blast points (P, I) at Jarrett's radius for that K, for charges from 1 kg to 10⁷ kg, form the equal-damage
+ * median breaking level is where half the walls go, Jarrett's B (50–75 % of external walls). Wall blocks therefore
+ * break at K = that range × B/A (masonry 5.3, 5 psi wood 8.2); with the ±15 % threshold spread ({@code BlockResponse})
+ * nearly all of them go at A and none beyond Cb. Glazing ({@link #GLAZING_KPA}) is the first thing a wave breaks
+ * (Jarrett's windows level D is a separate datum, and glass is not a wall): it keeps its own range, and no wall block
+ * breaks farther, so the weakest soft blocks share the glass range. Trees (leaves, logs) are not walls either and keep
+ * the pressure range. Blast points (P, I) at Jarrett's radius for that K, for charges from 1 kg to 10⁷ kg, form the equal-damage
  * curve: a block breaks if its (P, I) point lies above and right of the curve. The hyperbola (P − P_c)(I − I_c) = k does
  * not reproduce this relation: for 3–2400 kg charges its error against Jarrett is 30–60 %, so the curve is tabulated from
  * the formula itself. Approximations: Jarrett was derived for brick houses and 50–1000 kg bombs; the same 3175 kg
  * transition is used for all blocks; the curve is not extended below 1 kg (requires at least the 1 kg impulse — estimate).
  * The nuke does not use the curve: its ruins break blocks by pressure alone at P_c ({@code BlockResponse}, DESIGN-nuke
- * §3.3).
+ * §3.3). The two laws meet on a wall facing the burst: the B-level pressure (masonry 5.4 psi, concrete 10) is the
+ * incident pressure whose normal reflection (the nuke's facing-wall load) is P_c; a wall the wave runs along takes the
+ * nuke's P_c incident.
  *
  * <p><b>Indoor gases</b> (UFC 3-340-02, 2008, fig. 2-152; power fit — estimate, ±30 % in the graph's middle):
  * P_qs ≈ 2.25·(W/V)^0.72 MPa, V — free volume, m³. Pressure lasts until gases escape through openings: decay time
@@ -45,18 +49,12 @@ public final class BlastDamage {
     private static final int PER_DECADE = 20, NODES = 7 * PER_DECADE + 1;
     /** “Infinitely large” charge — used to derive threshold K. */
     private static final double HUGE = 1e12;
-    /**
-     * Glazing threshold, kPa (0.8 psi, {@code BlockResponse.FRAGILE_PSI}): blocks this weak or weaker are windows, not
-     * walls, and keep their pressure range unscaled. The next threshold up is 2 psi (leaves); block thresholds arrive as
-     * float psi (0.8f is 0.80000001), so the cut sits {@link #GLAZING_CUT} above it.
-     */
+    /** Glazing threshold, kPa (0.8 psi, {@code BlockResponse.FRAGILE_PSI}): the farthest any block breaks (class javadoc). */
     public static final double GLAZING_KPA = BlastModel.kpa(0.8);
-    /** Relative margin over {@link #GLAZING_KPA} still counted as glazing: covers float rounding, far below the 2 psi next threshold. */
-    private static final double GLAZING_CUT = 1e-3;
     /** Opening discharge coefficient and gas speed through it, m/s (est.). */
     private static final double VENT_CD = 0.6, VENT_SPEED = 340;
 
-    private static final ConcurrentHashMap<Double, Curve> CURVES = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Double, Curve> WALL_CURVES = new ConcurrentHashMap<>(), TREE_CURVES = new ConcurrentHashMap<>();
 
     private BlastDamage() {}
 
@@ -73,26 +71,26 @@ public final class BlastDamage {
     }
 
     /**
-     * Jarrett K, m/kg^⅓, at which half the blocks of threshold {@code pcKpa} break: structural blocks at Jarrett's B
-     * level ({@link #scaledRange} × B/A), glazing at its own range.
+     * Jarrett K, m/kg^⅓, at which half the blocks of threshold {@code pcKpa} break: wall blocks at Jarrett's B level
+     * ({@link #scaledRange} × B/A), never beyond the glazing range; trees ({@code wall} false) at the pressure range.
      */
-    public static double blockRange(double pcKpa) {
+    public static double blockRange(double pcKpa, boolean wall) {
         double k = scaledRange(pcKpa);
-        return pcKpa > GLAZING_KPA * (1 + GLAZING_CUT) ? k * JARRETT_B / JARRETT_A : k;
+        return wall ? Math.min(k * JARRETT_B / JARRETT_A, scaledRange(GLAZING_KPA)) : k;
     }
 
-    /** Radius where charge {@code tntKg} breaks a block of threshold {@code pcKpa} in an open field, m (Jarrett). */
+    /** Radius where charge {@code tntKg} breaks a wall block of threshold {@code pcKpa} in an open field, m (Jarrett). */
     public static double breakRange(double pcKpa, double tntKg) {
-        return jarrett(blockRange(pcKpa), tntKg);
+        return jarrett(blockRange(pcKpa, true), tntKg);
     }
 
     /**
-     * Impulse, Pa·s, at which a blast of pressure {@code pKpa} breaks a block of threshold {@code pcKpa}; infinity — pressure
-     * below the curve's endless-load level (P_c for glazing, the B-level pressure for structural blocks): will not break
-     * it however long it lasts.
+     * Impulse, Pa·s, at which a blast of pressure {@code pKpa} breaks a wall block ({@code wall}) or a tree block of
+     * threshold {@code pcKpa}; infinity — pressure below the curve's endless-load level (the B-level pressure for walls,
+     * P_c for glazing and trees): will not break it however long it lasts.
      */
-    public static double impulseToBreak(double pKpa, double pcKpa) {
-        Curve c = CURVES.computeIfAbsent(pcKpa, Curve::new);
+    public static double impulseToBreak(double pKpa, double pcKpa, boolean wall) {
+        Curve c = wall ? WALL_CURVES.computeIfAbsent(pcKpa, pc -> new Curve(pc, true)) : TREE_CURVES.computeIfAbsent(pcKpa, pc -> new Curve(pc, false));
         if (pKpa <= c.floor) return Double.POSITIVE_INFINITY;
         double[] p = c.p, i = c.i;
         if (pKpa >= p[0]) return i[0];
@@ -108,9 +106,14 @@ public final class BlastDamage {
         return Math.exp(Math.log(i[lo]) + u * (Math.log(i[hi]) - Math.log(i[lo])));
     }
 
-    /** Whether the blast (pressure {@code pKpa}, impulse {@code iPas}) breaks a block of threshold {@code pcKpa}. */
+    /** Whether the blast (pressure {@code pKpa}, impulse {@code iPas}) breaks a wall block of threshold {@code pcKpa}. */
     public static boolean breaks(double pKpa, double iPas, double pcKpa) {
-        return iPas >= impulseToBreak(pKpa, pcKpa);
+        return breaks(pKpa, iPas, pcKpa, true);
+    }
+
+    /** Whether the blast breaks a wall block ({@code wall}) or a tree block of threshold {@code pcKpa}. */
+    public static boolean breaks(double pKpa, double iPas, double pcKpa, boolean wall) {
+        return iPas >= impulseToBreak(pKpa, pcKpa, wall);
     }
 
     /**
@@ -118,8 +121,8 @@ public final class BlastDamage {
      * this pressure); the rest passes through. A block exactly at threshold absorbs it entirely; one deep in the zone barely
      * impedes it. Estimate: no diffraction or reflection from debris.
      */
-    public static double passes(double pKpa, double iPas, double pcKpa) {
-        double need = impulseToBreak(pKpa, pcKpa);
+    public static double passes(double pKpa, double iPas, double pcKpa, boolean wall) {
+        double need = impulseToBreak(pKpa, pcKpa, wall);
         return need >= iPas ? 0 : 1 - need / iPas;
     }
 
@@ -157,8 +160,8 @@ public final class BlastDamage {
         /** Pressure below which no impulse breaks the block: the curve's level for an endless load, kPa. */
         final double floor;
 
-        Curve(double pcKpa) {
-            double k = blockRange(pcKpa);
+        Curve(double pcKpa, boolean wall) {
+            double k = blockRange(pcKpa, wall);
             floor = BlastModel.surfaceOverpressureKpa(k * Math.cbrt(HUGE), HUGE);
             for (int j = 0; j < NODES; j++) {
                 double w = Math.pow(10, (double) j / PER_DECADE);

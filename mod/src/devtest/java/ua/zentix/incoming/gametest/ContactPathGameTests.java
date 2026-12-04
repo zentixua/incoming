@@ -99,11 +99,17 @@ public final class ContactPathGameTests {
         h.succeed();
     }
 
-    /** Other mods' wood without an entry ({@link Penetrability#TIMBER}) is the shipped planks entry: alike blocks alike. */
+    /**
+     * Wood without an entry and without a block entity (a vanilla ladder here, other mods' boards in play) is the shipped
+     * planks entry, read from the data map; a chest (a block entity) and the bookshelf's own entry stay solid metres.
+     */
     @GameTest(template = "range", timeoutTicks = 20, batch = "contact_path", skyAccess = true)
     public static void unmappedWoodIsPlanks(GameTestHelper h) {
-        Penetrability planks = Penetrability.of(Blocks.OAK_PLANKS.defaultBlockState());
-        h.assertTrue(planks.equals(Penetrability.TIMBER), "planks " + planks + ", unmapped wood " + Penetrability.TIMBER);
+        Penetrability planks = Penetrability.find(Blocks.OAK_PLANKS.defaultBlockState());
+        h.assertTrue(Penetrability.find(Blocks.LADDER.defaultBlockState()) == null, "the ladder has an entry: pick another unmapped axe block");
+        h.assertTrue(planks != null && planks.equals(Penetrability.of(Blocks.LADDER.defaultBlockState())), "ladder " + Penetrability.of(Blocks.LADDER.defaultBlockState()) + ", planks " + planks);
+        h.assertTrue(Penetrability.of(Blocks.CHEST.defaultBlockState()).equals(Penetrability.OTHER), "chest " + Penetrability.of(Blocks.CHEST.defaultBlockState()));
+        h.assertTrue(Penetrability.of(Blocks.BOOKSHELF.defaultBlockState()).thickness() == 1, "bookshelf " + Penetrability.of(Blocks.BOOKSHELF.defaultBlockState()));
         h.succeed();
     }
 }

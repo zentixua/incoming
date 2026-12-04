@@ -12,7 +12,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.strike.Article;
 import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.warhead.ContactPath;
@@ -24,7 +23,8 @@ import java.util.Map;
 
 /**
  * A small house as players build it (8×8 hollow brick shell with a brick floor, plank roof, glass panes in every wall),
- * struck as a projectile's block contact does ({@link ContactPath}, then the detonation with its holed blocks), with the
+ * struck as a projectile's block contact does ({@link ContactPath#burst(ServerLevel, WeaponType, Vec3, Vec3)}, then the
+ * detonation with its holed blocks), with the
  * game's own glass shatter on: a Shahed diving through the roof blows the room out.
  */
 @GameTestHolder(Incoming.MOD_ID)
@@ -56,10 +56,9 @@ public final class HouseHitGameTests {
         Map<BlockPos, BlockState> walls = house(h, Blocks.BRICKS);
         var mob = h.spawnWithNoFreeWill(EntityType.VILLAGER, new Vec3(30.5, 13, 32.5));
         WeaponType w = WeaponType.DRONE;
-        Article a = w.spec().striker().article();
         Vec3 dir = new Vec3(0, -19.5, 15).normalize();
         Vec3 contact = h.absoluteVec(new Vec3(32.5, 17, 31.5));
-        ContactPath.Burst b = ContactPath.burst(level, a, w.spec().fuze(), contact, dir, a.impact().speed());
+        ContactPath.Burst b = ContactPath.burst(level, w, contact, dir);
         Warheads.detonate(level, w, b.at(), null, null, null, b.holed());
         h.succeedWhen(() -> {
             h.assertTrue(StrikeWorld.get(level).idle(), "strike unfinished");
@@ -91,10 +90,9 @@ public final class HouseHitGameTests {
             if (s.is(Blocks.BRICKS)) wall.put(a, s);
         }
         WeaponType w = WeaponType.DRONE;
-        Article a = w.spec().striker().article();
         Vec3 dir = new Vec3(15, -19.5, 0).normalize();
         Vec3 contact = h.absoluteVec(new Vec3(28 - 1e-5, 13.5, 31.5));
-        ContactPath.Burst b = ContactPath.burst(level, a, w.spec().fuze(), contact, dir, a.impact().speed());
+        ContactPath.Burst b = ContactPath.burst(level, w, contact, dir);
         Warheads.detonate(level, w, b.at(), null, null, null, b.holed());
         h.succeedWhen(() -> {
             h.assertTrue(StrikeWorld.get(level).idle(), "strike unfinished");

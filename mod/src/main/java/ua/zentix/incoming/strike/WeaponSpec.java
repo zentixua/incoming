@@ -832,6 +832,9 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * fuze family offers an instantaneous setting beside 10–60 ms delays (FMU-139: Fighter Pilot Podcast,
      * "Understanding the FMU-139"): the instantaneous one, as for every warhead here. At impact speed the body moves
      * 4–17 cm meanwhile: it passes a plank roof or a window, never a masonry wall ({@code warhead.ContactPath}).
+     * No superquick function time is published for any of them (US M739/M557 manuals give only "superquick"). Sensitivity:
+     * the Shahed crosses a plank roof in about 0.41 ms, so a fuze faster than that bursts it on the roof; the Lancet needs
+     * 0.67 ms and bursts in the roof at this value.
      */
     static final double CONTACT_FUZE = 0.0005;
 

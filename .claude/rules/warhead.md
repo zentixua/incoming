@@ -54,9 +54,9 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`.
 - By passport charge (`WeaponSpec.charge`, kg TNT), not vanilla force. `breakReach` serves only events and drops.
   Rays: vanilla's 1352 directions, Kinney–Graham ground pressure/impulse (`BlastModel.surfaceOverpressureKpa`,
   `chemicalImpulse`); a block breaks on its pressure–impulse curve (`BlockResponse.breaksAt(psi, impulse, seed)`,
-  Jarrett, `nuclear/model/BlastDamage`). Structural blocks (above glazing) take Jarrett's B level as their 50 % range
-  (`blockRange` = scaled range × B/A); the curve's endless-load asymptote is that B-level pressure (`Curve.floor`), so
-  gases held in a room break masonry from ~5 psi. The nuke breaks by pressure alone (`breaksAt(psi, seed)`) and does not
+  Jarrett, `nuclear/model/BlastDamage`). Wall blocks (every kind but leaves and logs) take Jarrett's B level as their
+  50 % range (`blockRange` = scaled range × B/A), never beyond the glazing range; the curve's endless-load asymptote is
+  that B-level pressure (`Curve.floor`), so gases held in a room break masonry from ~5 psi. The nuke breaks by pressure alone (`breaksAt(psi, seed)`) and does not
   read the curve. A broken block passes a share `passes`; intact blocks, ground (`nuke_ground`),
   liquid and resistance ≥ 1200 shadow; shapeless blocks never stop the wave (grass would close wall bottoms). Contact
   removes the strike block; rays leave from its faces.

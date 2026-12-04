@@ -13,7 +13,6 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.strike.Article;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.warhead.ContactPath;
 import ua.zentix.incoming.warhead.Warheads;
@@ -43,8 +42,7 @@ public final class HitCommand {
                                     BlockHitResult hit = level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, CollisionContext.empty()));
                                     if (hit.getType() != HitResult.Type.BLOCK) return 0;
                                     Vec3 dir = to.subtract(from).normalize(), contact = hit.getLocation();
-                                    Article a = w.spec().striker().article();
-                                    ContactPath.Burst b = ContactPath.burst(level, a, w.spec().fuze(), contact, dir, a.impact().speed());
+                                    ContactPath.Burst b = ContactPath.burst(level, w, contact, dir);
                                     Incoming.LOG.info("SCENARIO hit {} contact {} burst {} holed {}", w, contact, b.at(), b.holed().size());
                                     Warheads.detonate(level, w, b.at(), null, null, null, b.holed());
                                     return 1;

@@ -32,7 +32,9 @@ public record BlockResponse(float thresholdPsi, Kind kind) {
     /**
      * Reinforced concrete threshold ({@code incoming:nuke_reinforced}: concrete blocks), psi (est.): masonry × 2, the ratio
      * of the reinforced-concrete to good-masonry material factor K in FM 5-250 (1992) table B-3 (28.19 / 14.09), the same
-     * strength data the breach law uses for these blocks.
+     * strength data the breach law uses for these blocks. Domain transfer: K rates a contact charge cutting the material,
+     * not a panel's resistance to a blast wave; it is taken as the ratio of the two walls' strength for want of a wave
+     * datum on both.
      */
     public static final float REINFORCED_PSI = 2 * MASONRY_PSI;
     private static final float JITTER_SPAN = 0.3f;
@@ -84,14 +86,19 @@ public record BlockResponse(float thresholdPsi, Kind kind) {
     public boolean breaksAt(double psi, double impulsePas, int jitterSeed) {
         if (thresholdPsi == NEVER) return false;
         float j = jitter(jitterSeed);
-        return BlastDamage.breaks(BlastModel.kpa(psi) / j, impulsePas / j, BlastModel.kpa(thresholdPsi));
+        return BlastDamage.breaks(BlastModel.kpa(psi) / j, impulsePas / j, BlastModel.kpa(thresholdPsi), wall());
+    }
+
+    /** A piece of construction or ground, which breaks at Jarrett's wall level ({@link BlastDamage}); trees do not. */
+    private boolean wall() {
+        return kind != Kind.LEAVES && kind != Kind.LOG;
     }
 
     /** Wave fraction passing through after block breaks ({@link BlastDamage#passes}); 0 if unbroken. */
     public double passes(double psi, double impulsePas, int jitterSeed) {
         if (thresholdPsi == NEVER) return 0;
         float j = jitter(jitterSeed);
-        return BlastDamage.passes(BlastModel.kpa(psi) / j, impulsePas / j, BlastModel.kpa(thresholdPsi));
+        return BlastDamage.passes(BlastModel.kpa(psi) / j, impulsePas / j, BlastModel.kpa(thresholdPsi), wall());
     }
 
     /**
