@@ -107,13 +107,14 @@ paths:
   (frames against the all-ray reference, `INCOMING_DIAG_NEAR` > 0); the grid alone draws a raid clean in every render and a
   Shahed-136 or Grad cloud from ~140 m as the split did. Billows come back at the pixel by the carve (below); a close cloud's
   light too: the cells hold a cell's mean colour, and a young Shahed-136 cap seen at a 77 m view drew as one flat dark mass
-  (billow contrast, the luminance high-pass inside the cloud: 27 against the ray's 37 at 8 s), so the carve's
-  first crossing larger than half `HERO_FINE_PX` on screen is lit at the pixel by the volumes' own light law (`heroSetup`'s first
-  pass marches one sample of it, `gAtOnly`, at the mean place of what the eye sees of it) and takes that colour by its share of
-  the carved depth, crossfading over half to one `HERO_FINE_PX`. AMD's compiler is fickle here: a second light call in the
-  carve, any state kept over the walk's billow samples, an int flag or a second factor tested where the grid is read each took
-  `fx_pall_hero` from 168 to 228–242 VGPRs (`tools/amd_shader_check.py`, variants); keep that path to the one march call and
-  one weight. Grid cells light a cloud's billows (their own shadow) when it is `HERO_FINE_PX` pixels across. Scene bench (floor
+  (billow contrast, the luminance high-pass inside the cloud: 26 against the ray's 36 at 8 s), so the carve's
+  first crossing larger than half `HERO_FINE_PX` on screen is marched at the pixel by the volumes' own law (`heroSetup`'s first
+  pass, a whole march over its parts' span; it gives 36 and the fire glow at the cap's base, as the ray) and its light per
+  opacity takes the place of the cells' colour by its share of the carved depth, crossfading over half to one `HERO_FINE_PX`.
+  One lit sample at an assumed place fell between billows and left the cells' flat colour (26). The extra march costs
+  `fx_pall_hero` 168 → 235 AMD VGPRs; AMD's compiler is fickle here: a second light call in the carve, any state kept over the
+  walk's billow samples, an int flag or a second factor tested where the grid is read each took it to 228–261 with code over
+  budget (`tools/amd_shader_check.py`, variants); keep that path to the one march call and one weight. Grid cells light a cloud's billows (their own shadow) when it is `HERO_FINE_PX` pixels across. Scene bench (floor
   rung, 2560 × 1600, 100 strikes, GPU p50 outside / edge / inside): grid alone 12.5 / 18.7 / 20.8 ms against the split's
   13.8 / 20.2 / 22.0.
   The grid's lists are clusters, as clustered lighting's (`HeroTiles.gridLists`, `MushroomField.GRID_ROW`): 16 × 9 screen tiles ×
