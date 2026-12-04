@@ -170,7 +170,13 @@ paths:
   mushroom's volume. The probe also takes the transmission of the pall, the dust walls and mushrooms of the frame, for all
   sources: the world depth does not see their volume. The pall counts up to the front edge of the source, mushrooms up to
   its middle, except their own cap. The pall uses the same code and numbers as the layer's quads (`pall_front.glsl`:
-  `pallThrough`, maps and numbers in `PallPass.bindFront`). Mushrooms use `fx_probe`: `probeMush` (a fireball behind
+  `pallThrough`, maps and numbers in `PallPass.bindFront`). Strike smoke in a frame of the conventional volumes alone: the
+  screen grid's sums at the point's pixel and view depth (`pall_front.glsl` `heroFrontThrough`, as the volumes' ray reads them;
+  the cells' mean, not the carve's billows), bound by `bindFront` on its own texture unit (`PallPass.HERO_FRONT_UNIT` 14: the
+  layer's twelve named samplers are taken) for the quads (`fx.vsh` `pall()`), the probes (to the source's front edge) and so
+  the quads' bloom; without it a fireball, sparks or flames behind a Shahed-136's skirt or a raid's columns drew over the smoke
+  while the blocks beside them hid in it (`tools/hero_front_gl.py`). Frames with nuclear matter have no grid: strike smoke there
+  hides nothing behind it (next update). Mushrooms use `fx_probe`: `probeMush` (a fireball behind
   someone else's cap or stem; a mushroom whose cap middle is the source itself does not block itself with its cap, which
   blocks only up to the front edge with the span of the puffs, while the stem, skirt and water column in front of the cap
   do block). So the glare and veil quad with its probe is not cut at its corners by the pall and mushrooms (`fx.vsh`): the

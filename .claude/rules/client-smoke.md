@@ -98,19 +98,24 @@ paths:
   at the share it leaves (`heroShare`). The fire-light balls' loop has a bound the compiler cannot fold (unrolled, its eight
   envelope samples inlined every kind's density: compiler memory 1126 → 910 MB).
   Near and far, as current engines draw many smoke volumes (Frostbite's and Unreal's local fog volumes and particles in the
-  froxel fog, Hillaire 2015; Wronski 2014): in a frame of these volumes alone (`Frame.heroesOnly`) the per-pixel ray marches
-  only the `Quality.heroNear` (LOW 4, MEDIUM 6, HIGH 10; half below LOW, `PallPass.nearCount`) largest on screen (`HeroTiles.score`: half-diagonal over the box's
-  nearest distance plus a twentieth of its size and a hundredth of its centre's distance; over the centre's distance less half
-  the size every box around the eye scored the same, and a raid seen from inside took dozens), and every other volume of the
-  table goes to the screen grid: the near volume's froxels (`fx_hero_froxel`, `hero.glsl` `heroGridCell`; the pall's own atlases,
-  reprojection and sums, idle in such frames) sliced to `HeroTiles.gridFar` (the farthest grid volume's far depth, a power of two
-  in 256–16384 blocks; the previous volume keeps its own slicing, `HeroGridPrev`). A volume's ray weight (texel 11.w) rises
-  smoothly across ±15 % of the size threshold, which follows the `heroNear`-th size over `NEAR_SETTLE` 0.3 s, so it crossfades
-  between ray and grid, never pops; the ray never takes more than 1.5 `heroNear` (the threshold's lag after a jump). A cloud
-  close by stays in the ray: the grid drew a young cap 80 m away as a smooth black ball and its bounds as a ring (frames), the
-  ray its billows; the grid suits what is a few dozen cells across or less. Grid cells light a cloud's billows (their own
-  shadow) when it is `HERO_FINE_PX` pixels across. Scene bench (floor rung, 2560 × 1600, near count 10): the ray's near volumes
-  cost 4–8 ms, the grid's cells 2–4, its carve 1–4, the light cache 0.2–1.4 from 16 to 300 strikes.
+  froxel fog, Hillaire 2015; Wronski 2014): in a frame of these volumes alone (`Frame.heroesOnly`) every volume goes to the
+  screen grid (`HeroTiles.bin` with the grid: flag 0 in texel 11.w; only one wholly past `GRID_FAR_MAX` keeps the per-pixel ray,
+  flag 1): the near volume's froxels (`fx_hero_froxel`, `hero.glsl` `heroGridCell`; the pall's own atlases, reprojection and
+  sums, idle in such frames) sliced to `HeroTiles.gridFar` (the farthest grid volume's far depth, a power of two in 256–16384
+  blocks; the previous volume keeps its own slicing, `HeroGridPrev`). The per-pixel ray beside the grid (the largest few on
+  screen, crossfading by size) drew hard planes, straight cuts, slabs and a dark mass with a hole where ray and grid met in a raid
+  (frames against the all-ray reference, `INCOMING_DIAG_NEAR` > 0); the grid alone draws a raid clean in every render and a
+  Shahed-136 or Grad cloud from ~140 m as the split did. Billows come back at the pixel by the carve (below); a close cloud's
+  light too: the cells hold a cell's mean colour, and a young Shahed-136 cap seen at a 77 m view drew as one flat dark mass
+  (billow contrast, the luminance high-pass inside the cloud: 27 against the ray's 37 at 8 s), so the carve's
+  first crossing larger than half `HERO_FINE_PX` on screen is lit at the pixel by the volumes' own light law (`heroSetup`'s first
+  pass marches one sample of it, `gAtOnly`, at the mean place of what the eye sees of it) and takes that colour by its share of
+  the carved depth, crossfading over half to one `HERO_FINE_PX`. AMD's compiler is fickle here: a second light call in the
+  carve, any state kept over the walk's billow samples, an int flag or a second factor tested where the grid is read each took
+  `fx_pall_hero` from 168 to 228–242 VGPRs (`tools/amd_shader_check.py`, variants); keep that path to the one march call and
+  one weight. Grid cells light a cloud's billows (their own shadow) when it is `HERO_FINE_PX` pixels across. Scene bench (floor
+  rung, 2560 × 1600, 100 strikes, GPU p50 outside / edge / inside): grid alone 12.5 / 18.7 / 20.8 ms against the split's
+  13.8 / 20.2 / 22.0.
   The grid's lists are clusters, as clustered lighting's (`HeroTiles.gridLists`, `MushroomField.GRID_ROW`): 16 × 9 screen tiles ×
   `BINS` 16 depth bins of the grid's slices, each entry the volume and the slices its boxes reach there packed in one float
   (`HeroTiles.packed`); a cell skips an entry outside its slice unread. A cell walks its cluster's first `GRID_WALK` 24 entries
@@ -147,8 +152,8 @@ paths:
   they stop (16, 24, 40 by frames against the all-ray reference; 80 is no cheaper on the bench). Pitfall: a stopped ray beside one of the next tile carved whole draws a straight seam on the tile line. A volume is listed in every bin its boxes reach, so each cluster lists the volumes begun in an earlier bin first and counts them in its header's third value (`HeroTiles.gridLists`); the walk starts each bin after them (read from the list's start, the re-listed ones stopped 48 % of rays inside a 150-strike raid at `GRID_CARVE_READS`: blocks through a raid's cloud in the final clip). No ray of a 150-strike raid stops at a bound, from inside it, 400 m, 2 km or camera 1a (`carveWalkCost`); in a 300-strike raid a bound stops 17 % of rays from inside it, 4 % from 400 m or camera 1a. `heroGridTo` is read at one place, `heroSetup`'s last pass
   (inlined twice it doubled its code in the volumes' ray). The composite's surface split
   (`heroBoxesTo`) walks the grid's clusters too, from each bin's first volume begun there, bounded by entries read
-  (`GRID_SPLIT_READS`). Cost splits on the scene bench: `INCOMING_DIAG_NEAR` (near
-  count, 0 all in the grid), `INCOMING_DIAG_RAYS` (65536: no carve) and `INCOMING_DIAG_RUNG` (−2: a client scenario follows the
+  (`GRID_SPLIT_READS`). Cost splits on the scene bench: `INCOMING_DIAG_NEAR` (above 0: every
+  volume in the per-pixel ray, the all-ray reference), `INCOMING_DIAG_RAYS` (65536: no carve) and `INCOMING_DIAG_RUNG` (−2: a client scenario follows the
   GPU budget as in play instead of pinning the setting) are read from the client's environment.
   GLSL: `smooth` is a reserved word (a variable named so failed the program in game, not in AMD's compiler check). Carving only the front-most volume left merged raid clouds with box-straight edges, holes and arcs (45 s frames).
   Records of each cell's strongest volumes (per cell, then per column) failed by frames: a cell's samples miss thin envelopes most
