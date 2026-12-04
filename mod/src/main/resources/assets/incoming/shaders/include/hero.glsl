@@ -1019,9 +1019,10 @@ float gStopZ = 1e30;
 vec4 gGridAll = vec4(0.0, 0.0, 0.0, 1.0);
 // the carve's own light (heroCarve): the front-most crossing large on screen (volume gShadeK, the first the walk carved) is lit by
 // heroSetup at the mean place of what the eye sees of it (gShadeAt), its own depth here gShadeTau, its size's weight gShadeFine (0
-// to 1 across half HERO_FINE_PX to HERO_FINE_PX; 0: none); its light per opacity gShadeL. Floats and no branch on them where the
-// grid is read: an int flag tested there took the volumes' ray from 168 to 228 AMD VGPRs
-float gShadeK = 0.0, gShadeAt = 0.0, gShadeTau = 0.0, gShadeFine = 0.0;
+// to 1 across half HERO_FINE_PX to HERO_FINE_PX; 0: none) and their product gShadeW, the one number the grid's read takes; its
+// light per opacity gShadeL. One float and no branch on it where the grid is read: an int flag tested there, or a second factor,
+// took the volumes' ray from 168 to 228-229 AMD VGPRs
+float gShadeK = 0.0, gShadeAt = 0.0, gShadeTau = 0.0, gShadeFine = 0.0, gShadeW = 0.0;
 vec3 gShadeL = vec3(0.0);
 
 // matter of depth d spread evenly over the ray's span [a, b] added to moments m (depth, its first and second moments in ray
@@ -1092,7 +1093,7 @@ void heroGridTo(vec3 dir, float t) {
         vec3 colour = mix(gGridAll.rgb / max(1.0 - gGridAll.a, 1e-3), light / max(op, 1e-5), clamp(op / GRID_COLOURED, 0.0, 1.0));
         // the crossing the carve had lit takes its own light by its share of the carved depth, the rest the cells' colour (one
         // stretch: no near crossing), across the size threshold smoothly
-        colour = mix(colour, gShadeL, gShadeFine * clamp(gShadeTau / max(depth, 1e-6), 0.0, 1.0));
+        colour = mix(colour, gShadeL, clamp(gShadeW / max(depth, 1e-6), 0.0, 1.0));
         light = colour * (1.0 - carved);
         seen = carved;
     }
@@ -1241,6 +1242,7 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
                 float tau = max(own, 1e-3);
                 gShadeK = float(e);
                 gShadeFine = fine;
+                gShadeW = fine * own;
                 gShadeTau = own;
                 gShadeAt = a + (b - a) * clamp(1.0 / tau - exp(-tau) / max(1.0 - exp(-tau), 1e-6), 0.0, 0.5);
             }
@@ -1461,7 +1463,7 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
         if (jj < 0) {
             gAtOnly = false;
             // no matter there (a gap between billows): the cells' colour
-            if (1.0 - l.a <= 1e-5) gShadeFine = 0.0;
+            if (1.0 - l.a <= 1e-5) gShadeW = 0.0;
             else gShadeL = l.rgb / (1.0 - l.a);
             continue;
         }
