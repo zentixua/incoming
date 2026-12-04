@@ -144,7 +144,7 @@ paths:
   (`ScreenGrid*ProbeTest`). A grid letting more than `GRID_CLEAR` 0.99 through is
   not carved; a ray the cells hold opaque is (they fill the gaps between a young raid's columns: left to them its base and
   flanks are one smooth mass with a flat bottom; `ScreenGridOpaqueGapTest`). Tighter walk bounds draw a halo and blocks where
-  they stop (16, 24, 40 by frames against the all-ray reference; 80 is no cheaper on the bench). Pitfall: a stopped ray beside one of the next tile carved whole draws a straight seam on the tile line. A volume is listed in every bin its boxes reach, so each cluster lists the volumes begun in an earlier bin first and counts them in its header's third value (`HeroTiles.gridLists`); the walk starts each bin after them (read from the list's start, the re-listed ones stopped 48 % of rays inside a 150-strike raid at `GRID_CARVE_READS`: blocks through a raid's cloud in the final clip). No ray of a 150-strike raid stops at a bound, from inside it, 400 m, 2 km or camera 1a (`carveWalkCost`); in a 300-strike raid `GRID_CARVE` stops 17 % of rays from inside it, 4 % from 400 m or camera 1a. `heroGridTo` is read at one place, `heroSetup`'s last pass
+  they stop (16, 24, 40 by frames against the all-ray reference; 80 is no cheaper on the bench). Pitfall: a stopped ray beside one of the next tile carved whole draws a straight seam on the tile line. A volume is listed in every bin its boxes reach, so each cluster lists the volumes begun in an earlier bin first and counts them in its header's third value (`HeroTiles.gridLists`); the walk starts each bin after them (read from the list's start, the re-listed ones stopped 48 % of rays inside a 150-strike raid at `GRID_CARVE_READS`: blocks through a raid's cloud in the final clip). No ray of a 150-strike raid stops at a bound, from inside it, 400 m, 2 km or camera 1a (`carveWalkCost`); in a 300-strike raid a bound stops 17 % of rays from inside it, 4 % from 400 m or camera 1a. `heroGridTo` is read at one place, `heroSetup`'s last pass
   (inlined twice it doubled its code in the volumes' ray). The composite's surface split
   (`heroBoxesTo`) walks the grid's clusters too, from each bin's first volume begun there, bounded by entries read
   (`GRID_SPLIT_READS`). Cost splits on the scene bench: `INCOMING_DIAG_NEAR` (near
@@ -190,9 +190,11 @@ paths:
   volume alone, the rows drew it 20 times denser, `Review852SkirtPathsTest`); the model keeps the whole mass for its
   laws and life; the wave-lifted ground
   dust at its law (GroundDust settles it by size bins: at the skirt's share it drew 5 % of the law).
-  Both stand on the lowest surface their clumps rest on, sized by their clumps' heights over it (`HeroShape.Parts.flat`):
-  skirt dust that fell off a roof or a tower top is drawn on the street, never as a disc at the impact's height
-  (`HeroSkirtTest`).
+  Both stand on the burst's own ground less the extinction-weighted mean drop of their dust below it, as tall as their
+  clumps' tops over that base (`HeroShape.Low`): dust that fell off a roof or a tower top takes them down to the street, a
+  small low cell moves them by its small share, and level ground keeps the burst's own base and height (`HeroSkirtTest`;
+  the lowest clump as base made a 2 % ditch a 14 m dome). Limit: one flat shape cannot follow a slope; on a 17° slope the
+  dust draining downhill spans its levels at 0.4-0.6 of the density on level ground.
   The composite lays the rays' matter in front of a see-through surface (pane, water) when the frame has heroes
   (`PallHeroes` in `fx_pall_composite` `mediumTo`): heroes are marched from the eye, not from the near volume's end, so
   the near-volume split laid a street's smoke behind every pane, tinted, in near-volume cells. The rays hold the

@@ -12,8 +12,8 @@ const int HERO_TILES_X = 32;
 const int HERO_TILES_Y = 18;
 const int HERO_POOL = 768;
 // the screen grid's clusters (HeroTiles, the volumes the grid draws: hero.glsl heroGridCell) after the tile lists: GRID_TX ×
-// GRID_TY tiles (two by two of the ray's) × GRID_BINS depth bins of the grid's slices, a header texel each (first entry, count),
-// from texel GRID_POOL the pool of entries four a texel, nearest first; an entry is the volume's number + 1 + 1024 · its first
+// GRID_TY tiles (two by two of the ray's) × GRID_BINS depth bins of the grid's slices, a header texel each (first entry, count,
+// entries whose boxes begin in an earlier bin: listed first), from texel GRID_POOL the pool of entries four a texel, nearest first; an entry is the volume's number + 1 + 1024 · its first
 // slice in the cluster's tile + 65536 · its last (HeroTiles.packed)
 const int GRID_ROW = HERO_LIST_ROW + 96;
 const int GRID_TX = 16;

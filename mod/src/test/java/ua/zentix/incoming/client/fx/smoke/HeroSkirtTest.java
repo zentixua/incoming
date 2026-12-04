@@ -49,7 +49,20 @@ class HeroSkirtTest {
         return out;
     }
 
-    /** Shahed-136 on a 1 m ledge over a street 15 m down, and on a 3 m tower top 100 m up: the skirt stands on the ground it fell to. */
+    /** The base the rule gives for these clumps: the burst's ground less the extinction-weighted mean drop below it (hob 0). */
+    private static double base(List<double[]> clumps) {
+        double w = 0, drop = 0;
+        for (double[] b : clumps) {
+            w += b[5];
+            drop += b[5] * Math.min(b[1] - 0.8 * b[4], 0);
+        }
+        return drop / w;
+    }
+
+    /**
+     * Shahed-136 on a 1 m ledge over a street 15 m down, and on a 3 m tower top 100 m up: the skirt sinks with the dust that
+     * falls, stands on the ground once it has landed, and is drawn up to its highest clump.
+     */
     @Test
     void fallenSkirtStandsOnTheStreetNotAtTheImpact() {
         for (double[] c : new double[][]{{1, 15}, {3, 100}}) {
@@ -61,20 +74,76 @@ class HeroSkirtTest {
                 List<double[]> clumps = skirt(m, t);
                 if (clumps.isEmpty()) continue;
                 float[] out = write(m, t);
-                double base = out[5 * 4 + 1], height = out[6 * 4];
-                double low = Double.MAX_VALUE, high = -Double.MAX_VALUE;
-                for (double[] b : clumps) {
-                    low = Math.min(low, b[1] - 0.8 * b[4]);
-                    high = Math.max(high, b[1]);
-                }
-                assertEquals(low, base, 1e-3, where + ", " + t + " s: the skirt's base is the lowest surface its dust rests on");
+                double base = out[5 * 4 + 1], height = out[6 * 4], high = -Double.MAX_VALUE;
+                for (double[] b : clumps) high = Math.max(high, b[1]);
+                assertEquals(base(clumps), base, 1e-3 * c[1], where + ", " + t + " s: base by the dust's mean drop");
                 assertTrue(base + height >= high - 1e-3, where + ", " + t + " s: drawn up to its highest clump " + high + " (top " + (base + height) + ")");
-                if (low <= -c[1] + 1) {
-                    landed = true;
-                    assertTrue(base <= -c[1] + 1, where + ", " + t + " s: stands on the ground, base " + base);
+                if (base <= -0.9 * c[1]) landed = true;
+            }
+            assertTrue(landed, where + ": the skirt stands on the ground once its dust has landed");
+        }
+    }
+
+    /** Low dust clumps of both parts at t: [0] skirt, [1] wave layer; each x, y, z, σh, σv, dust. */
+    private static List<double[]>[] low(CloudModel m, double t) {
+        @SuppressWarnings("unchecked")
+        List<double[]>[] out = new List[]{new ArrayList<>(), new ArrayList<>()};
+        m.blobs(t, new CloudModel.Blobs() {
+            @Override
+            public void blob(double x, double y, double z, double sh, double sv, double soot, double dust, double water, double kelvin, double rise) {}
+
+            @Override
+            public void crushed(double x, double y, double z, double sh, double sv, double dust, double kelvin) {
+                if (dust > 0) out[0].add(new double[]{x, y, z, sh, sv, dust});
+            }
+
+            @Override
+            public void ground(double x, double y, double z, double sh, double sv, double dust, double kelvin) {
+                if (dust > 0) out[1].add(new double[]{x, y, z, sh, sv, dust});
+            }
+        });
+        return out;
+    }
+
+    /**
+     * Relief is not layer thickness (review of #873: the lowest clump's surface as base turned a meadow's wave layer with one
+     * 48 m cell in a 6 m ditch, 2 % of its dust, into a dome 14 m tall at 0.07 of its density). On that meadow both parts stay
+     * on it (base within 0.5 m) at no less than 0.8 of the density they have there by the burst's own ground; on a roof of
+     * radius 14 m over a street 10 m down, the dust that fell takes both parts down to the street.
+     */
+    @Test
+    void reliefIsNotLayerThickness() {
+        double[][] h = new double[GroundDust.SECTORS][GroundDust.BANDS.length];
+        h[0][4] = -6;
+        double ang = Math.PI / GroundDust.SECTORS, cx = 48 * Math.cos(ang), cz = 48 * Math.sin(ang);
+        GroundDust.Ground ditch = new GroundDust.Ground(GroundDust.Ground.filled(1), GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), h,
+                (x, z) -> Math.hypot(x - cx, z - cz) < 5 ? -6 : 0);
+        int[] texel = {5, 13};
+        for (WeaponType w : new WeaponType[]{WeaponType.DRONE, WeaponType.ROCKET, WeaponType.MISSILE}) {
+            CloudModel m = new CloudModel(BlastSource.of(w, false), AIR, false, 0, ditch);
+            for (double t : new double[]{1, 3, 10, 30}) {
+                if (t >= m.life) break;
+                List<double[]>[] parts = low(m, t);
+                float[] out = write(m, t);
+                for (int p = 0; p < 2; p++) {
+                    if (parts[p].isEmpty()) continue;
+                    double e = 0, h2 = 0;
+                    for (double[] b : parts[p]) {
+                        double over = Math.max(b[1], 0);
+                        e += b[5];
+                        h2 += b[5] * (over * over + b[4] * b[4]);
+                    }
+                    double own = Math.max(0.5, Math.sqrt(h2 / e / HeroShape.SKIRT_Y2)), drawn = out[(texel[p] + 1) * 4];
+                    String what = w + ", " + t + " s, " + (p == 0 ? "skirt" : "wave layer");
+                    assertTrue(out[texel[p] * 4 + 1] >= -0.5, what + ": base " + out[texel[p] * 4 + 1] + " m, on the meadow");
+                    assertTrue(own / drawn >= 0.8, what + ": density " + own / drawn + " of the meadow's (height " + drawn + " for " + own + ")");
                 }
             }
-            assertTrue(landed, where + ": the dust reaches the ground within its life");
+            CloudModel roof = new CloudModel(BlastSource.of(w, false), AIR, false, 0, tower(14, 10));
+            float[] out = write(roof, 30);
+            for (int p = 0; p < 2; p++)
+                assertTrue(out[texel[p] * 4 + 1] <= -9.5, w + ", 30 s, roof over a street: " + (p == 0 ? "skirt" : "wave layer") + " base "
+                        + out[texel[p] * 4 + 1] + " m, on the street");
         }
     }
 

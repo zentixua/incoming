@@ -42,16 +42,16 @@ class ScreenGridRev2ProbeTest {
 
     /**
      * Mirror of the grid walk {@code hero_list.glsl heroBoxesTo} adds to the composite's surface split (every full-resolution pixel
-     * behind a pane or water, or at the dust wave's entry, with volumes on its ray): entries listed again in a later bin are read
-     * and skipped; counted only when taken, a pixel inside a 150-300 strike raid read 450 texels on average, up to 940, against at
-     * most 193 for the ray's own lists' part (64 entries, three reads each). Every entry read counts (GRID_SPLIT_READS). The cap
-     * leaves 41-67 % of a tile's grid volumes out of the split (nearest first, so the share in front leans to the front).
+     * behind a pane or water, or at the dust wave's entry, with volumes on its ray): each bin from its first volume begun there
+     * (the header's third value, HeroTiles.gridLists), every entry read counted (GRID_SPLIT_READS), against at most 193 for the
+     * ray's own lists' part (64 entries, three reads each).
      */
     @Test
     void surfaceSplitGridWalkLength() throws IOException {
         String list = Files.readString(Path.of(LIST));
         assertTrue(list.contains("if (scanned >= HERO_LIST_SCAN || read >= GRID_SPLIT_READS) return sum;\n            read += 1;"),
                 "the composite's grid walk counts every entry it reads");
+        assertTrue(list.contains("for (int j = int(gh.z + 0.5); j < gCount; j++)"), "the composite's grid walk starts each bin at its own volumes");
         readCap = (int) constant(list, "GRID_SPLIT_READS");
         int most = 0;
         org.joml.Matrix4f far = new org.joml.Matrix4f().perspective((float) Math.toRadians(70), 16 / 9f, 0.05f, 8000f)
@@ -81,7 +81,8 @@ class ScreenGridRev2ProbeTest {
                 for (int bin = 0; bin < HeroTiles.BINS; bin++) {
                     int c = (bin * HeroTiles.GRID_TY + gy) * HeroTiles.GRID_TX + gx;
                     r++;
-                    for (int j = 0; j < HeroTilesAccess.gridCount(table, c); j++) {
+                    int from = (int) table[MushroomField.GRID_ROW * MushroomField.WIDTH * 4 + c * 4 + 2];
+                    for (int j = from; j < HeroTilesAccess.gridCount(table, c); j++) {
                         if (scanned >= scanMost || readAll >= readCap) break outer;
                         readAll++;
                         r++;

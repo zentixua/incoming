@@ -88,10 +88,14 @@ class ScreenGridSplitTest {
         int perBin = 64 / ua.zentix.incoming.client.fx.layer.HeroTiles.BINS, checked = 0;
         for (int c = 0; c < clusters; c++) {
             int first = (int) table[lists + c * 4], count = (int) table[lists + c * 4 + 1], bin = c / perTile;
+            int earlier = (int) table[lists + c * 4 + 2];
             java.util.Set<Integer> seen = new java.util.HashSet<>();
             for (int i = 0; i < count; i++) {
                 int v = (int) table[pool + first + i], s0 = (v >> 10) & 63, s1 = v >> 16;
                 assertTrue(s1 >= s0, "cluster " + c + " entry " + i + " slices " + s0 + ".." + s1);
+                // the walks start each bin at its header's third value: the volumes begun in an earlier bin before it, the bin's own after
+                assertTrue(i < earlier ? s0 / perBin < bin : s0 / perBin == bin, "cluster " + c + " (bin " + bin + ", " + earlier
+                        + " begun earlier) entry " + i + " begins in slice " + s0);
                 assertTrue(s0 / perBin <= bin && s1 / perBin >= bin, "cluster " + c + " (bin " + bin + ") entry slices " + s0 + ".." + s1);
                 assertTrue(seen.add(v & 1023), "cluster " + c + " lists volume " + (v & 1023) + " once");
                 checked++;
