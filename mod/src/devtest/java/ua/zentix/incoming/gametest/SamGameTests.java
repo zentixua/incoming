@@ -371,6 +371,8 @@ public final class SamGameTests {
                 h.assertTrue(packet.interceptor(), "the marching path is marked SAM");
                 var f = missileFlights.stream().filter(x -> x.id().equals(packet.id())).findFirst().orElseThrow();
                 if (f.view() != null) h.assertTrue(f.view().getUUID().equals(packet.id()), "one UUID for the entity and the distant path");
+                // the model shows the nose: while it tips over in the unpowered rise the path is still vertical
+                h.assertTrue(packet.pitch() == f.viewAngles()[1] && packet.yaw() == f.viewAngles()[0], "the distant path's model is not along the nose");
                 if (f.view() == null && f.age() > InterceptorSpec.SAM.boostTicks()) distantSustain[0] = true;
             }
             List<String> now = loaded(level, strip);
@@ -383,6 +385,7 @@ public final class SamGameTests {
             h.assertTrue(launches.count() == 1 && sam.ready() + sam.stockCount() == 0, "missiles " + launches.count());
             h.assertFalse(launches.viewedUnloaded, "view of the rocket outside of loading");
             h.assertTrue(distantSustain[0], "the marching path behind the ticking chunks did not reach the smoke packets");
+            h.assertTrue(launches.tipped && !launches.alongPath, "the visible missile did not show its nose tipping over in the unpowered rise");
         });
     }
 
@@ -560,6 +563,10 @@ public final class SamGameTests {
         boolean viewed;
         /** The view was when the rocket was not flying over a ticking chunk. */
         boolean viewedUnloaded;
+        /** A view was seen while its missile's nose was tipped over in the unpowered rise. */
+        boolean tipped;
+        /** ... and that view pointed along the vertical path instead of the nose. */
+        boolean alongPath;
 
         Launches(ServerLevel level, @Nullable UUID owner) {
             this.level = level;
@@ -572,6 +579,12 @@ public final class SamGameTests {
                 if (seen.putIfAbsent(f, level.getGameTime()) == null) order.add(f);
                 if (f.view() == null) continue;
                 viewed = true;
+                // tipped over while still rising vertically (the nose moves under 8°/tick, so a one-tick-old pose still differs from the path)
+                boolean coasting = InterceptorSpec.SAM.litAge(f.age()) < 0;
+                if (coasting && f.nose().y < Math.cos(Math.toRadians(20))) {
+                    tipped = true;
+                    if (f.view().getXRot() < -85) alongPath = true;
+                }
                 if (!level.isPositionEntityTicking(BlockPos.containing(f.position()))) viewedUnloaded = true;
             }
         }

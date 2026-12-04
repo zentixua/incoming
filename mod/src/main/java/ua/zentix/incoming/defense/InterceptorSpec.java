@@ -19,8 +19,8 @@ import ua.zentix.incoming.util.Air;
  * seen closer, per their spec ({@code WeaponSpec.Signature.visibility}); a hill or building between radar and
  * target hides it ({@link Radar})
  * @param engageRange engagement range, blocks (game value): the SAM launches at targets within it
- * @param railTicks first ticks after ignition when the nose holds the rail angle without turning toward the target
- * (0 for a cold ejection: out of the canister before ignition)
+ * @param railTicks first ticks after ignition when nose and path hold the rail angle without turning toward the
+ * target (0 for a cold ejection: out of the canister before ignition, the nose tipping over while it coasts up)
  * @param elevation rail angle above the horizon, degrees: the missile leaves upward toward the target (90 is
  * vertical)
  * @param launchSpeed launch rail exit speed, blocks/tick
@@ -32,9 +32,8 @@ import ua.zentix.incoming.util.Air;
  * @param bodyRate fastest turn of the body, °/tick: the nose's turn limit while slow ({@link #turnLimit}), where
  * one lateral acceleration would allow an almost instant swing
  * @param bodyAccel fastest change of the nose's turn rate under power, °/tick²: the nose eases into a turn and
- * out of it ({@link Interceptor})
- * @param coastAccel the same while it coasts up unpowered from a cold ejection, °/tick²: only the gas-dynamic
- * thrusters turn it, so it tips over slowly
+ * out of it ({@link Interceptor}); while it coasts up from a cold ejection the tip-over is planned to end as the motor
+ * lights, never faster
  * @param fuelTicks flight duration in ticks before self-destruct
  * @param fuse proximity fuze radius, blocks (beyond half the target body length)
  * @param noseLength half the body length, blocks (model and nozzle exit: {@code
@@ -42,7 +41,7 @@ import ua.zentix.incoming.util.Air;
  * @param passport real article specifications
  */
 public record InterceptorSpec(double radarRange, double engageRange, int railTicks, double elevation, double launchSpeed, int gameBoostTicks, double gameBoostAccel, double gameMaxSpeed,
-                              double lateralG, double bodyRate, double bodyAccel, double coastAccel, int fuelTicks, double fuse, double noseLength, Passport passport) {
+                              double lateralG, double bodyRate, double bodyAccel, int fuelTicks, double fuse, double noseLength, Passport passport) {
     /** Maximum speed on the world flight scale, blocks/tick ({@link #maxSpeed(double)}). */
     public double maxSpeed() {
         return maxSpeed(FlightScale.x());
@@ -152,9 +151,10 @@ public record InterceptorSpec(double radarRange, double engageRange, int railTic
      * (rail ticks 0). Launch exit as in cold-launch footage and its description (“while lifting to such a height a missile is
      * tended toward the target by a gas-dynamic system”, GlobalSecurity, “S-300PMU2 Favorit”,
      * https://www.globalsecurity.org/military/world/russia/s-300pmu2.htm): the missile rises along the canister axis; clear of the
-     * canister, the gas-dynamic thrusters tip its nose toward the target while it coasts up, the flight path still vertical. The
-     * tip-over eases in and out (coast angular acceleration 0.5°/tick², (est.) so that a 90° tip-over toward a target low on the horizon
-     * spans the coast, ~1.3 s, and ends as the motor lights; peak ~6°/tick). From ignition the path follows the nose under the
+     * canister, the gas-dynamic thrusters tip its nose toward the meeting point while it coasts up, the flight path still vertical.
+     * The tip-over eases in and out and is planned, as it clears the canister, to end as the motor lights (presentation: the footage
+     * shows the nose arriving with the motor start; 90° toward a target low on the horizon takes ~1.2 s at 0.6°/tick², peak ~7°/tick).
+     * From ignition the path follows the nose under the
      * lateral acceleration (at 0.8 blocks/tick it swings onto the nose within a tick or two, a block across), so the trail starts on
      * the course. Under power the nose turns at up to 18°/tick with 4°/tick² (not physical: the real 9M96 builds “about 20 g in
      * 0.025 s” by gas dynamics, ~700°/s at ignition speed; these are the smoothest numbers that still catch a Shahed passing or diving
@@ -165,7 +165,7 @@ public record InterceptorSpec(double radarRange, double engageRange, int railTic
      * settings {@code radar_range} and {@code engage_range} used these defaults): a Shahed takes over 30 s to
      * reach the SAM from the engagement boundary, an oncoming missile takes 5–6 s.
      */
-    public static final InterceptorSpec SAM = new InterceptorSpec(3000, 1500, 0, 90, 0.8, 30, 0.45, 14, 40, 18, 4, 0.5, 300, 6, 2.0, M96);
+    public static final InterceptorSpec SAM = new InterceptorSpec(3000, 1500, 0, 90, 0.8, 30, 0.45, 14, 40, 18, 4, 300, 6, 2.0, M96);
 
     /**
      * Speed after flight tick {@code age} under the powered-flight law ({@link WeaponSpec.Handling#speed}: engine
@@ -220,8 +220,11 @@ public record InterceptorSpec(double radarRange, double engageRange, int railTic
         return Math.toDegrees(lateralG * Ballistics.GRAVITY / Math.max(speed, launchSpeed));
     }
 
-    /** Travel out of the canister or off the rail before the nose may turn, blocks: the missile's own length. */
+    /**
+     * Travel from the rail point (the canister's middle, {@code SamBlockEntity.railPoint}) before the nose may turn,
+     * blocks: until the tail leaves the canister mouth.
+     */
     public double clearance() {
-        return 2 * noseLength;
+        return SamBlockEntity.CANISTER_LENGTH / 2 + noseLength;
     }
 }

@@ -15,7 +15,6 @@ import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.defense.DefenseWorld;
 import ua.zentix.incoming.defense.Interceptor;
-import ua.zentix.incoming.guidance.FlightController;
 import ua.zentix.incoming.registry.ModEntities;
 
 /**
@@ -56,7 +55,7 @@ public class InterceptorEntity extends Entity implements IEntityWithComplexSpawn
     /** Server: move to the current flight position, model along the nose. */
     public void follow(Interceptor f) {
         Vec3 p = f.position();
-        float[] a = FlightController.anglesTo(Vec3.ZERO, f.nose());
+        float[] a = f.viewAngles();
         setPos(p.x, p.y, p.z);
         setYRot(a[0]);
         setXRot(a[1]);
