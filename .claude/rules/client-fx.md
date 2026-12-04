@@ -337,7 +337,7 @@ paths:
   grown 1.25 times; its matter rows draw it). A launch whose jet strikes a cloud still sitting on the ground (its thermal's
   centre within its radius, the jet's ground point inside it, fed within 2 s, `LaunchCloud.joins`) feeds that cloud, so
   one cloud serves several flights (each keeps its own `share`, `impinging`, `cloudMotor`); a Grad salvo makes a cloud
-  per ~1.4 s, not per rocket (separate coincident clouds averaged their billows away). The dust near the ground is carried by the wall jet `fx/smoke/WallJet`: the
+  per ~1.4 s, not per rocket (coincident clouds, each eroded by its own billows, average them away). The dust near the ground is carried by the wall jet `fx/smoke/WallJet`: the
   share by azimuth per Hasson–Peck, equal shares by the inverse Kepler equation, the entrainment r⁴ ∝ ∫i dt (by the flow's
   history: I·t − Σ dI·τ), up to where the wind overtakes it. A dust puff is a segment along the horizontal share of the jet, its middle and spread along and
   across from the moments of the dust of the entrainment (`WallJetTest`). Points laid then are its
