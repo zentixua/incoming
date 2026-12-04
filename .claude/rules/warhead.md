@@ -61,10 +61,11 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`.
   (measurement references pick the cells actually sampled).
 - Gases (`Room`): air walk up to 4000 cells; closed → `BlastDamage.quasiStaticKpa` on the walls, impulse until vented
   through openings (glass, fragile blocks, wooden doors/hatches, breaches).
-- Bodies: `nuclear/world/BlastBody.Wave` (open-field pressure where the center is visible, `getSeenPercent`; in a room
-  the gases) down to 0.8 psi (glass fragments); items, frames, carts at 4 psi. Bodies and blocks form one front
-  nearest-first (`StagedExplosion.FRONT`): a block broken before the front reaches a body no longer screens; arrival
-  ∫dr/U(P(r)) (`chemicalArrivalSeconds`). Glass and reflecting wall at a body are remembered (`BlastBody.Before`).
+- Bodies (mobs, players and other entities): `nuclear/world/BlastBody.Wave` (open-field pressure where the center is
+  visible, `getSeenPercent`; in a room the gases) down to 0.8 psi (glass fragments); items, frames, carts at 4 psi.
+  Bodies and blocks form one front nearest-first (`StagedExplosion.FRONT`): a block broken before the front reaches a
+  body no longer screens; arrival ∫dr/U(P(r)) (`chemicalArrivalSeconds`). Glass and reflecting wall at a body are
+  remembered (`BlastBody.Before`).
 - Support, not block name (`SurfaceBlocks`): the panel threshold needs a free back face; a solid block behind holds it
   and stops the ray. Ray face = actual entry (`SlabBreach.exitFace`); gases load each face toward room air. Never take
   the normal from "charge → block center" (a tall wall over a floor charge gets a steep normal, and the block above
@@ -173,14 +174,14 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`.
   `FuelBurnTest.serverUpdateMovesTheClientSource`), buried, flooded, water, rain, chunk edge, unload.
 
 ## Casing fragments
-- `FragmentModel` (shared, Minecraft-free): explosive cylinder in steel of `Article.Charge.diameter`; Gurney speed,
-  Mott masses, Taylor-angle belt plus impact speed; decay e^(−x/L); `injury`/`death` by energy (79 J, DDESB);
-  `hazardDistance`.
+- `FragmentModel` (shared, Minecraft-free): explosive cylinder in steel of `Article.Charge.diameter`; Gurney speed, Mott
+  masses, Taylor-angle belt plus impact speed; decay e^(−x/L); fragment damage thresholds for a hit mob or player
+  (`injury`/`death`) by fragment energy (79 J, DDESB); `hazardDistance`.
 - `FragmentStrike` (`ImpactCost.Kind.FRAGMENTS`, only after a real main explosion): rays to `MAX_TRACED`, else weights;
   bodies take hits by `BODY_FILL`. `FragmentTrace` walks ready chunks only (`getChunkNow`): `SHATTERS` glass is broken
   and passed, shapeless passed, liquid/solid stop; dents = `CRACKED` masonry. `BlastInjury.lostShare` with
-  `invulnerableTime = 0` (the wave's i-frames would eat the wounds). Seed and `Warheads.axis` as in `S2C.Blast`: the
-  client traces the same rays. Craft neither stop nor break fragments. `FragmentGameTests`.
+  `invulnerableTime = 0` (the wave's i-frames would cancel the fragment damage). Seed and `Warheads.axis` as in
+  `S2C.Blast`: the client traces the same rays. Craft neither stop nor break fragments. `FragmentGameTests`.
 
 ## Debris (`DebrisSpawner`)
 - Entities only for pieces the world keeps or that hurt, capped per blast and per area in flight; kept wrecks never

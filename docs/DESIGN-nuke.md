@@ -41,7 +41,7 @@ What differs from the design below, and why.
 | §8 — `ops_only`: anyone launches without it | with `ops_only = false`, non-operator pays ammunition (ICBM or carrier plus “Nuclear warhead” item) and second key: another player within `second_key_distance` (16) during `second_key_window` (30 s), solo online skips key; ≥ 90 s warning before strike (ICBM ≥ 90 s flight, carrier starts 90 s after target alert); everyone gets “ICBM launch detected from area X, Z” (256 cell) and siren; nuclear cancel/retarget only operator/host, `nuke now` operator only (`strike/NuclearKeys`) | unrestricted friend nukes would strike without warning/consent; real-launch-style rules: two keys, early detection, alert |
 | §8 — launch-origin presets (here/distant) | player launches “here” (missile visible), console/command block “distant” | choice without extra button |
 | §9 — warning packet | adds `alarm`, `mine`, scale; server decides alert/“my missile” per player | client lacks `warning_radius`/owner |
-| §4 — wave damage: 20 psi fatal | body model (`world/BlastBody`, `model/BlastInjury`, Glasstone & Dolan ch. 12): lungs, throw into solid/tumbling, window shards, burial (§4 below) | pressure alone does not kill: throws/glass/collapse kill below 20 psi, open-field people survive even 20; Artem: strike must kill realistically, by physics |
+| §4 — wave damage: 20 psi fatal | body model (`world/BlastBody`, `model/BlastInjury`, Glasstone & Dolan ch. 12): lungs, throw into solid/tumbling, window shards, burial (§4 below) | pressure alone does not kill: throws/glass/collapse kill below 20 psi, in the open the source's people survive even 20, so mobs and players there do too; Artem: in-game damage is lethal where physics makes it so |
 | §8 — `max_fires` / `max_debris` 4000 / 300 | `fires_per_detonation` 20000, no debris entities (§3.2 above) | fires apply per chunk with flash (flash layer, step 3), cheap; 4000 at 15 kt sparse |
 | §8 — `time_budget_ms` 4 | whole `work_ms_per_tick` 30 minus impacts/blackout share | Artem prioritizes strike properties over optimization: destruction keeps front pace, TPS drops during wave |
 | §3.6 — craft explosion power 6…60 immediately at front arrival | same 6…60, queued under front budget; only craft blocks, no entities, no destruction without `block_damage` (Sable push remains) | otherwise TNT-style explosion destroys ground within ~100 blocks bypassing `nuke_*`/`block_damage`, hits/throws entities within 120 blocks again (already pressure-hit by front) |
@@ -453,7 +453,10 @@ Like Hiroshima photos: wood charred toward sphere, stone soot-darkened, light hu
   see same traces. Show layer when client clock reaches detonation time (Flashback/seek); mesh via
   `AddSectionGeometryEvent`: copied block-model face quads, darker vertex color, shadow brighter by mask cells.
 
-## 4. People and mobs
+## 4. Players and mobs
+
+In-game damage to living entities (players, villagers, other mobs). Glasstone & Dolan's measured human thresholds
+below are the sourced inputs of that game damage.
 
 - **Front** (each tick, `level.getEntities` in ring between previous/current front radius, only `LivingEntity`/craft;
   hits as budgeted units from 0.3 psi): `BlastBody` uses `BlastInjury` (Glasstone & Dolan 1977 ch. 12), `nuclear_blast`
@@ -769,7 +772,8 @@ All from one `ClientNuclearEvents` list (event + time), updated in `ClientTickEv
   over glow: single spot invisible on daytime flash-lit ground, post-aligned zigzag hidden by lamp/post. Server knocks
   out substations (`Blackouts.nuke`), arc/smoke from grid failure (`GridEffects.failure`); lit grass/leaves/flammable
   faces in frame within 128 blocks emit wisps until wave (light like scorch, median 5 cal/cm², `SCORCH` particle group).
-- **HUD:** launcher's detonation countdown; victims “MISSILE ATTACK” countdown; dose > 0 plus held meter shows dose rate.
+- **HUD:** launcher's detonation countdown; players inside the warning radius see a “MISSILE ATTACK” countdown; dose > 0
+  plus held meter shows dose rate.
 
 ## 7. Carrier: ICBM
 

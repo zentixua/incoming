@@ -238,8 +238,8 @@ paths:
     tickets before `StopDrain`; storage reads return only detached headers.
   - Regressions `nuke_settle_disk`, `_restart`, `_budget`, `_visits`, `_load`, `_many`; `RuinSettleTest` (order,
     cursor restore/migration, admission growth/backoff).
-- `LateExposure`: `PulseJob`/`BlastFront` see only loaded entities, so on `EntityJoinLevelEvent` a body from disk is
-  queued for what it missed: `NuclearWarhead.expose` with `late` (burns, prompt dose, sickness via
+- `LateExposure`: `PulseJob`/`BlastFront` see only loaded entities, so on `EntityJoinLevelEvent` a mob or player loaded
+  from disk is queued for what it missed: `NuclearWarhead.expose` with `late` (burns, prompt dose, sickness via
   `RadiationTicker.addDose(…, at)`; no flash panic or clothes fire) and `BlastBody.late` (injury, no throw). `NUKE_SEEN`
   (`NukeSeen`: per-detonation pulse and wave numbers, since a later pulse may precede an earlier queued one; `born`;
   fallout account time); pulse, front and late queue all check and set it, first wins. The join event only measures
@@ -248,8 +248,9 @@ paths:
   `NuclearEvents.lateFrom` stay untouched. Estimate: a late body reads the world as loaded (ruins may have replaced its
   shelter). `LateExposureGameTests`, `LateExposureOrderGameTests`.
 - Burial: ruins bypass `setBlock`, so vanilla sees burial only via suffocation. Snapshot living entities not inside
-  blocks before replacement (`BlastBody.free`), test bounds after (`ScarQueue.buried`), injure through
-  `BlastFront.bury` under the budget; only with `Terrain.readyAround` (`getBlockCollisions` on a loading chunk waits).
+  blocks before replacement (`BlastBody.free`), test bounds after (`ScarQueue.buried`), injure through `BlastFront.bury`
+  (suffocation damage to the buried mob or player) under the budget; only with `Terrain.readyAround`
+  (`getBlockCollisions` on a loading chunk waits).
 - Ruins precede the front by a tick, hits come after the impulse when glass is gone: before `apply`, bodies within chunk
   + 5 blocks remember window ahead and wall behind (`BlastFront.remember` → `BlastBody.Before`); displacement is
   measured at front arrival (`Hit` snapshots in `advance`), not hit time; walls on a thrown path use the current world.

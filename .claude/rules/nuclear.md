@@ -15,9 +15,10 @@ Ruins and `nuclear/world/`: `nuclear-world.md`. Ground fallout and ground fields
   (`Detonation.arrivalTicks/frontRadius`): model speed to two sphere radii (≤ 200 blocks), blending by 600 blocks to
   sound-speed share `nuclear.wave_speed` (per detonation, `Detonation.wave`; 1.0 real: ruins in seconds); beyond 0.3 psi
   (dust-wall edge) only sound. Dust wall, haze, sound, damage, knockback, ruins (chunk centre) take arrival only here.
-- `nuclear/model/`: pure physics, unit-tested. `HobBlast`: ground pressure by burst height (Brode to 2 psi, DNA
-  standard beyond, table over ln R and angle); arrival and positive phase from Brode's PT subroutine, phase below 1 psi
-  Kinney–Graham. Also sphere, mushroom, light, prompt radiation, fallout, black rain, crater, injuries (`BlastInjury`).
+- `nuclear/model/`: pure physics, unit-tested. `HobBlast`: ground pressure by burst height (Brode to 2 psi, DNA standard
+  beyond, table over ln R and angle); arrival and positive phase from Brode's PT subroutine, phase below 1 psi
+  Kinney–Graham. Also sphere, mushroom, light, prompt radiation, fallout, black rain, crater, damage to mobs and players
+  (`BlastInjury`).
 - `Detonation`: all server/client inputs of one burst; point pressures (`overpressureKpa`, along-ground
   `dynamicPressureKpa`, `blastWind`, `positivePhaseSeconds`, `ground*`): an elevated point is ground with burst height
   minus its height; above the burst, a surface burst (upper bound (est.), DESIGN-nuke §1.1). Hits down to 0.3 psi
@@ -295,12 +296,13 @@ Ruins and `nuclear/world/`: `nuclear-world.md`. Ground fallout and ground fields
 - Shared states (time.md rule 8, `util/RecoveryClock`): real while a cause is in its show (youngest acting detonation;
   conventional `warhead/StrikeShow`: max(π/N apex, crater fuel burn-out)), then the blend; every jump counts; event time
   (real + counted) for exposure windows.
-- Bodies (`radiation/BodyClock`, attachment `BODY_CLOCK`, not copied on death) pace sickness (`RadiationDose.exposedAt`
-  in body ticks) and burns (`BurnsEffect.pace`). Players step 1/s, mobs by their effects; a step after `PRESENT_GAP` is
-  an absence (nothing elapses, no fatal-stage login); a body without a clock starts at `WorldClock.now`. Causes:
-  `RadiationTicker.addDose(…, d, ago)` (late mobs date exposure by the cause's S; `MobFallout` by `secondsAt` at the
-  crossing: limit, a mob first dosed while unloaded returns sick, one already sick is frozen), fallout/rain on a player
-  (`BodyClockGameTests.falloutHoldsThePlayersClock`), `FlashBurns`. Ids are per dimension (`CrossDimensionCauseTest`).
+- Bodies of mobs and players (`radiation/BodyClock`, attachment `BODY_CLOCK`, not copied on death) pace sickness
+  (`RadiationDose.exposedAt` in body ticks) and burns (`BurnsEffect.pace`). Players step 1/s, mobs by their effects; a
+  step after `PRESENT_GAP` is an absence (nothing elapses, no fatal-stage login); a body without a clock starts at
+  `WorldClock.now`. Causes: `RadiationTicker.addDose(…, d, ago)` (late mobs date exposure by the cause's S; `MobFallout`
+  by `secondsAt` at the crossing: limit, a mob first dosed while unloaded returns sick, one already sick is frozen),
+  fallout/rain on a player (`BodyClockGameTests.falloutHoldsThePlayersClock`), `FlashBurns`. Ids are per dimension
+  (`CrossDimensionCauseTest`).
 - The ear is the client's (`client-sound.md`), kept on the server (`radiation/Ears`, opaque tag ≤ `C2S.Ear.EAR_BYTES`,
   `S2C.Ear` on login).
 - `Detonation.dayTime` is unread, kept for formats. Anchors (`NuclearEvents.Anchor`: world clock at burst and show end,
