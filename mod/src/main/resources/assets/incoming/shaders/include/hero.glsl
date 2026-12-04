@@ -389,9 +389,9 @@ float plumeAt(vec3 p) {
     return peak * heroErode(g, n, 0.5) / HERO_KEEP_SECTION;
 }
 
-// presentation: a matter row's noise tile in row sizes (the tile holds about four billows across: each billow a quarter of
-// this)
-const float HERO_MATTER_BILLOW = 4.0;
+// presentation: a matter row's noise tile in row sizes (the tile holds about four billows across: each billow half a row
+// size; at four sizes a capsule was one blob and a launch cloud a smooth mass up close)
+const float HERO_MATTER_BILLOW = 2.0;
 
 float matterAt(vec3 p) {
     if (gPlume) return plumeAt(p);
