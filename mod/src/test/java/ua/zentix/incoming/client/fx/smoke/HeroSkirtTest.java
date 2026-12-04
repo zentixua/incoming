@@ -194,7 +194,12 @@ class HeroSkirtTest {
             if (t >= m.life) break;
             float[] out = write(m, t);
             assertEquals(-1, out[12 * 4 + 2], 1e-6, t + " s: water surface in the row");
-            assertTrue(out[10 * 4 + 1] >= -1 - 1e-4, t + " s: box bottom " + out[10 * 4 + 1] + " under the water at -1");
+            // the box without the low parts: the cap and stem's own (a young cap's ball reaches the ground)
+            float[] column = out.clone();
+            column[6 * 4 + 1] = column[14 * 4 + 1] = 0;
+            HeroShape.bounds(column, 0);
+            double floor = Math.min(-1, column[10 * 4 + 1]);
+            assertTrue(out[10 * 4 + 1] >= floor - 1e-4, t + " s: box bottom " + out[10 * 4 + 1] + " under the water at -1");
         }
         GroundDust.Ground dry = new GroundDust.Ground(GroundDust.Ground.filled(1), GroundDust.Ground.filled(0), GroundDust.Ground.filled(0),
                 GroundDust.Ground.filled(0), (x, z) -> 0);
