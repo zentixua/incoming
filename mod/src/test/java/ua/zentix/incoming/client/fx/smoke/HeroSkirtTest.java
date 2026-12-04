@@ -171,4 +171,38 @@ class HeroSkirtTest {
             }
         }
     }
+
+    /**
+     * Shahed-136 on a river bank, the water 1 m below the bank over half the sectors from 5 m out: the low parts, mirrored below
+     * their base, end at the water surface (texel 12.z, the box), never under it (the composite lays matter behind a water surface
+     * as seen through it: a brown mass in the river). On dry level ground the mirror keeps its depth; on a water burst the
+     * water is the burst's own surface.
+     */
+    @Test
+    void lowDustEndsAtTheWaterAround() {
+        double[][] land = GroundDust.Ground.filled(1), h = GroundDust.Ground.filled(0);
+        for (int k = 0; k < GroundDust.SECTORS / 2; k++)
+            for (int b = 0; b < GroundDust.BANDS.length; b++)
+                if (GroundDust.BANDS[b] >= 5) {
+                    land[k][b] = 0;
+                    h[k][b] = -1;
+                }
+        GroundDust.Ground bank = new GroundDust.Ground(land, GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), h, (x, z) -> 0);
+        CloudModel m = new CloudModel(BlastSource.of(WeaponType.DRONE, false), AIR, false, 0, bank);
+        assertEquals(-1, m.waterTop, 1e-9, "the river's surface");
+        for (double t : new double[]{1, 5, 20, 60}) {
+            if (t >= m.life) break;
+            float[] out = write(m, t);
+            assertEquals(-1, out[12 * 4 + 2], 1e-6, t + " s: water surface in the row");
+            assertTrue(out[10 * 4 + 1] >= -1 - 1e-4, t + " s: box bottom " + out[10 * 4 + 1] + " under the water at -1");
+        }
+        GroundDust.Ground dry = new GroundDust.Ground(GroundDust.Ground.filled(1), GroundDust.Ground.filled(0), GroundDust.Ground.filled(0),
+                GroundDust.Ground.filled(0), (x, z) -> 0);
+        CloudModel d = new CloudModel(BlastSource.of(WeaponType.DRONE, false), AIR, false, 0, dry);
+        assertTrue(Double.isNaN(d.waterTop), "no water on dry ground");
+        float[] out = write(d, 5);
+        assertEquals(HeroShape.NO_WATER, out[12 * 4 + 2], 1e-3, "no water in the row");
+        assertTrue(out[10 * 4 + 1] <= out[5 * 4 + 1] - out[6 * 4] + 1e-3, "the mirror keeps its depth on dry ground");
+        assertEquals(0, new CloudModel(BlastSource.of(WeaponType.DRONE, false), AIR, true, 0, dry).waterTop, 1e-9, "a water burst");
+    }
 }

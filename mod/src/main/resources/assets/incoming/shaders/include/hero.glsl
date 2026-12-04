@@ -232,10 +232,13 @@ float heroStemPeak(float h) {
 
 // a low part's distance in its shape (skirt, ground dust: base centre c, radius c.w, height h): a flat superellipsoid drawn from
 // its base up and mirrored below it. Over the ground it stands on the lower half lies underground and the world hides it; where
-// the ground falls away (a bay, a street under a roof, a slope, the 600 m a two-minute-old layer spans) the dust reaches down
-// toward it, as its clumps' vertical spread does, instead of ending on a flat floor in the air
+// the ground falls away (a street under a roof, a slope, the 600 m a two-minute-old layer spans) the dust reaches down toward
+// it, as its clumps' vertical spread does, instead of ending on a flat floor in the air. Not under water: it ends at the water
+// surface around (texel 12.z, CloudModel.waterTop; the composite lays matter behind a water surface as seen through it, a
+// brown mass in a river beside a bank strike)
 float heroFlatD(vec3 p, vec4 c, float h) {
     vec3 q = p - c.xyz;
+    if (p.y < min(heroT(12).z, c.y)) return 1e3;
     vec2 r = vec2(length(q.xz) / max(c.w, 1e-3), q.y / max(h, 1e-3));
     r *= r;
     return sqrt(sqrt(dot(r, r)));
@@ -525,9 +528,19 @@ vec3 heroTubeQuadric(vec3 dir, vec3 a, vec3 ab, out vec2 slab, float ext, float 
     return heroQuadric(dir - de * e, a - ae * e);
 }
 
-// the bounds of the skirt or the ground dust (base centre and radius c, height hgt; mirrored below the base, heroFlatD)
+// the bounds of the skirt or the ground dust (base centre and radius c, height hgt; mirrored below the base down to the water
+// around, heroFlatD)
 void heroFlatChord(vec3 dir, vec4 c, float hgt, float peak, float kind, float lo, float hi) {
     if (peak <= 0.0) return;
+    float floorY = min(heroT(12).z, c.y);
+    if (abs(dir.y) > 1e-5) {
+        float ty = floorY / dir.y;
+        if (dir.y > 0.0) lo = max(lo, ty);
+        else hi = min(hi, ty);
+    } else if (floorY > 0.0) {
+        return;
+    }
+    if (hi <= lo) return;
     vec3 inv = 1.0 / max(vec3(c.w, hgt, c.w), vec3(1e-3));
     heroChordPart(heroInside(heroQuadric(dir * inv / HERO_SKIRT_BOUND, c.xyz * inv / HERO_SKIRT_BOUND), lo, hi), 0.0, 0.0, kind, 0.0);
 }

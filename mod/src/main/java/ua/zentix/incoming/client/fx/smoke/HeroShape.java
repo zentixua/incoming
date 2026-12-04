@@ -28,7 +28,8 @@ import ua.zentix.incoming.nuclear.model.MushroomModel;
  * 9  skirt dust albedo ω' rgb, age (s)
  * 10 bounds min xyz, 0
  * 11 bounds max xyz, 0
- * 12 stem top radius (m), soot share of the stem's extinction, 0, 0
+ * 12 stem top radius (m), soot share of the stem's extinction, water surface y the low parts end at ({@link
+ *    CloudModel#waterTop}; {@link #NO_WATER} none), 0
  * 13 ground dust centre xyz (on the ground), ground dust radius (m)
  * 14 ground dust height (m), ground dust peak extinction (1/m), slot opacity weight (set by FarBlasts.heroes), 0
  * 15 column (cap and stem) centre x, top of the low parts (skirt, ground dust) y, column centre z, column half width (m; 0:
@@ -202,14 +203,16 @@ public final class HeroShape {
             put(out, at, 0, 0, 0, 0, 1);
             put(out, at, 1, 1, 0, 0, 0);
         }
-        double stemLambda = 0;
+        double stemLambda = 0, water = Double.isNaN(m.waterTop) ? NO_WATER : m.waterTop;
         if (p.stemLen > 0 && p.stemExt > 0) {
             // tapered tube: profile radius rs = √6·σ at each end (second moment per axis), extinction per metre of axis held
             double ra = TUBE_SIGMAS * p.stemA[3], rb = TUBE_SIGMAS * p.stemB[3];
             stemLambda = p.stemExt / p.stemLen;
             put(out, at, 3, p.stemA[0], p.stemA[1], p.stemA[2], ra);
             put(out, at, 4, p.stemB[0], p.stemB[1], p.stemB[2], stemLambda);
-            put(out, at, 12, rb, p.stemSoot / p.stemExt, 0, 0);
+            put(out, at, 12, rb, p.stemSoot / p.stemExt, water, 0);
+        } else {
+            put(out, at, 12, 0, 0, water, 0);
         }
         double skirt = 0;
         if (p.skirtW > 0) {
@@ -281,7 +284,8 @@ public final class HeroShape {
             double r = out[c + 3], h = out[c + 4];
             minX = Math.min(minX, out[c] - r);
             maxX = Math.max(maxX, out[c] + r);
-            minY = Math.min(minY, out[c + 1] - h);
+            // mirrored down to the water around at most (heroFlatD)
+            minY = Math.min(minY, Math.max(out[c + 1] - h, Math.min(out[c + 1], out[o + 50])));
             maxY = Math.max(maxY, out[c + 1] + h);
             lowTop = Math.max(lowTop, out[c + 1] + h);
             minZ = Math.min(minZ, out[c + 2] - r);
@@ -297,6 +301,9 @@ public final class HeroShape {
         put(out, at, 15, column ? 0.5 * (colX0 + colX1) : 0, lowTop > -Double.MAX_VALUE ? lowTop : minY, column ? 0.5 * (colZ0 + colZ1) : 0,
                 column ? 0.5 * Math.max(colX1 - colX0, colZ1 - colZ0) : 0);
     }
+
+    /** Texel 12.z with no water around: far below any low part. */
+    static final double NO_WATER = -1e4;
 
     /** Share of a low part's dust whose surface sets the part's base ({@link Low#base}): a ditch's few percent stay out of it. */
     static final double LOW_SHARE = 0.1;

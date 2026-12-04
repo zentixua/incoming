@@ -109,6 +109,22 @@ public final class GroundDust {
             });
         }
 
+        /**
+         * The highest water surface around at or below the burst's ground ({@code hob} under the burst), relative to the
+         * explosion point, m; NaN with no known water there. Smoke does not go under water: the low parts, mirrored below their
+         * base (hero.glsl heroFlatD), end at it.
+         */
+        public double waterTop(double hob) {
+            double top = Double.NaN;
+            for (int k = 0; k < SECTORS; k++)
+                for (int b = 0; b < BANDS.length; b++) {
+                    double h = height[k][b];
+                    if (Double.isNaN(h) || loose[k][b] + covered[k][b] + hard[k][b] > 0.5 || h > -hob + 0.5) continue;
+                    if (!(h <= top)) top = h;
+                }
+            return top;
+        }
+
         /** Loose soil and turf by sectors, flat surface one burst height below, no relief. */
         public Ground(double[][] loose, double[][] covered) {
             this(loose, covered, filled(0), filled(Double.NaN), Relief.UNKNOWN);
