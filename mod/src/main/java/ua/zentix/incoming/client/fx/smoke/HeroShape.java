@@ -163,7 +163,7 @@ public final class HeroShape {
         java.util.Arrays.fill(out, at, at + TEXELS * 4, 0f);
         Parts p = PARTS.get();
         p.clear(SmokeGrid.dustK(capW[0], capW[1], capW[2]), SmokeGrid.dustK(stemW[0], stemW[1], stemW[2]),
-                skirtFine * SmokeGrid.dustK(skirtW[0], skirtW[1], skirtW[2]), m.hob);
+                skirtFine * SmokeGrid.dustK(skirtW[0], skirtW[1], skirtW[2]));
         p.groundOn = ground;
         // the wave-lifted ground dust at its law's extinction: GroundDust lofts and settles it by size bins (DustModel), so the
         // skirt's sand-size share does not apply; at that share the layer drew 5 % of its law (a Shahed-136 over a meadow: foot
@@ -270,42 +270,60 @@ public final class HeroShape {
         return true;
     }
 
+    /** Share of a low part's dust whose surface sets the part's base ({@link Low#base}): a ditch's few percent stay out of it. */
+    static final double LOW_SHARE = 0.1;
+
     /**
      * Heights of a low dust part's clumps (skirt or wave layer, {@link GroundDust#emit}: centre 0.8·σv over the surface it
      * rests on, or falling from an edge toward a lower one), relative to the blast base point, for the part's base and height.
-     * The base is the burst's own ground less the extinction-weighted mean drop of the dust below it: dust that fell off a
-     * roof or a tower top pulls the part down to the street by its share, a small low cell by its small share (the lowest
-     * clump's surface made a 6 m ditch holding 2 % of the dust the base of a 14 m dome; review of #873), and dust on higher
-     * ground leaves it where it was. The height is each clump's top over that base (its own height over its surface at
+     * The base is the lowest surface under at least {@link #LOW_SHARE} of the dust (by extinction): dust that fell off a roof
+     * or a tower top takes the part down to the street once that share has landed there, while a small low cell does not (the
+     * lowest clump's surface made a 6 m ditch holding 2 % of the dust the base of a 14 m dome; review of #873), and dust on
+     * higher ground leaves it where it was. The height is each clump's top over that base (its own height over its surface at
      * least), as its second moment: on level ground, and for dust on ground above the burst's, exactly the base and height
      * of the burst's own ground.
      */
     static final class Low {
-        private double[] y = new double[64], sv = new double[64], e = new double[64];
+        private double[] y = new double[64], sv = new double[64], e = new double[64], surface = new double[64];
+        private int[] order = new int[64];
         private int n;
-        private double w, drop;
+        private double w;
 
         void clear() {
             n = 0;
-            w = drop = 0;
+            w = 0;
         }
 
-        void add(double e, double y, double sv, double hob) {
+        void add(double e, double y, double sv) {
             if (n == this.y.length) {
                 this.y = java.util.Arrays.copyOf(this.y, 2 * n);
                 this.sv = java.util.Arrays.copyOf(this.sv, 2 * n);
                 this.e = java.util.Arrays.copyOf(this.e, 2 * n);
+                surface = new double[2 * n];
+                order = new int[2 * n];
             }
             this.y[n] = y;
             this.sv[n] = sv;
             this.e[n++] = e;
             w += e;
-            drop += e * Math.min(y - 0.8 * sv + hob, 0);
         }
 
-        /** Base height relative to the blast base point. */
+        /** Base height relative to the blast base point: the lowest surface under {@link #LOW_SHARE} of the dust, the burst's ground at most. */
         double base(double hob) {
-            return -hob + (w > 0 ? drop / w : 0);
+            // clumps by resting surface, lowest first (insertion sort: a part holds tens of clumps)
+            for (int i = 0; i < n; i++) {
+                double s = y[i] - 0.8 * sv[i];
+                int j = i;
+                for (; j > 0 && surface[order[j - 1]] > s; j--) order[j] = order[j - 1];
+                surface[i] = s;
+                order[j] = i;
+            }
+            double below = 0;
+            for (int k = 0; k < n; k++) {
+                below += e[order[k]];
+                if (below >= LOW_SHARE * w) return Math.min(surface[order[k]], -hob);
+            }
+            return -hob;
         }
 
         /** E[h² + σv²], h the clump's top over {@code base}, at least its own height over its surface. */
@@ -327,11 +345,11 @@ public final class HeroShape {
         final Low skirtLow = new Low(), groundLow = new Low();
         double capW, capSoot, capDust, stemExt, stemSoot, stemLen, skirtW, skirtDust, kelvinW, kelvinSum, groundW;
         boolean groundOn;
-        private double kCap, kStem, kSkirt, hob;
+        private double kCap, kStem, kSkirt;
         /** Ground dust extinction per kg: the surface dust's, at the skirt's fine share (the same coarse surface grains). */
         double kGround;
 
-        void clear(double kCap, double kStem, double kSkirt, double hob) {
+        void clear(double kCap, double kStem, double kSkirt) {
             java.util.Arrays.fill(cap, 0);
             java.util.Arrays.fill(skirt, 0);
             java.util.Arrays.fill(ground, 0);
@@ -343,7 +361,6 @@ public final class HeroShape {
             this.kCap = kCap;
             this.kStem = kStem;
             this.kSkirt = kSkirt;
-            this.hob = hob;
         }
 
         double kelvin() {
@@ -375,7 +392,7 @@ public final class HeroShape {
             if (!(e > 0)) return;
             groundW += e;
             flat(ground, e, x, z, sh);
-            groundLow.add(e, y, sv, hob);
+            groundLow.add(e, y, sv);
         }
 
         @Override
@@ -385,7 +402,7 @@ public final class HeroShape {
             skirtDust += e;
             skirtW += e;
             flat(skirt, e, x, z, sh);
-            skirtLow.add(e, y, sv, hob);
+            skirtLow.add(e, y, sv);
         }
 
         /** A low dust clump's horizontal moments (x, z, their spread; its heights: {@link Low}). */

@@ -190,10 +190,11 @@ paths:
   volume alone, the rows drew it 20 times denser, `Review852SkirtPathsTest`); the model keeps the whole mass for its
   laws and life; the wave-lifted ground
   dust at its law (GroundDust settles it by size bins: at the skirt's share it drew 5 % of the law).
-  Both stand on the burst's own ground less the extinction-weighted mean drop of their dust below it, as tall as their
-  clumps' tops over that base (`HeroShape.Low`): dust that fell off a roof or a tower top takes them down to the street, a
-  small low cell moves them by its small share, and level ground keeps the burst's own base and height (`HeroSkirtTest`;
-  the lowest clump as base made a 2 % ditch a 14 m dome). Limit: one flat shape cannot follow a slope; on a 17° slope the
+  Both stand on the lowest surface under a tenth of their dust (`HeroShape.LOW_SHARE`), as tall as their clumps' tops over
+  that base (`HeroShape.Low`): dust that fell off a roof or a tower top takes them down to the street once that share has
+  landed, a small low cell stays out of it, and level ground keeps the burst's own base and height (`HeroSkirtTest`; the
+  lowest clump as base made a 2 % ditch a 14 m dome; the dust's weighted mean drop drew a raid's bay clouds as a dark slab
+  in 4 of 15 renders at camera 1a, the lowest surface in none of 8). Limit: one flat shape cannot follow a slope; on a 17° slope the
   dust draining downhill spans its levels at 0.4-0.6 of the density on level ground.
   The composite lays the rays' matter in front of a see-through surface (pane, water) when the frame has heroes
   (`PallHeroes` in `fx_pall_composite` `mediumTo`): heroes are marched from the eye, not from the near volume's end, so

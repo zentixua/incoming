@@ -49,14 +49,17 @@ class HeroSkirtTest {
         return out;
     }
 
-    /** The base the rule gives for these clumps: the burst's ground less the extinction-weighted mean drop below it (hob 0). */
+    /** The base the rule gives for these clumps: the lowest surface under a tenth of their dust, the burst's ground at most (hob 0). */
     private static double base(List<double[]> clumps) {
-        double w = 0, drop = 0;
-        for (double[] b : clumps) {
-            w += b[5];
-            drop += b[5] * Math.min(b[1] - 0.8 * b[4], 0);
+        List<double[]> by = new ArrayList<>(clumps);
+        by.sort((a, b) -> Double.compare(a[1] - 0.8 * a[4], b[1] - 0.8 * b[4]));
+        double w = 0, below = 0;
+        for (double[] b : by) w += b[5];
+        for (double[] b : by) {
+            below += b[5];
+            if (below >= HeroShape.LOW_SHARE * w) return Math.min(b[1] - 0.8 * b[4], 0);
         }
-        return drop / w;
+        return 0;
     }
 
     /**
@@ -76,7 +79,7 @@ class HeroSkirtTest {
                 float[] out = write(m, t);
                 double base = out[5 * 4 + 1], height = out[6 * 4], high = -Double.MAX_VALUE;
                 for (double[] b : clumps) high = Math.max(high, b[1]);
-                assertEquals(base(clumps), base, 1e-3 * c[1], where + ", " + t + " s: base by the dust's mean drop");
+                assertEquals(base(clumps), base, 1e-3 * c[1], where + ", " + t + " s: base under a tenth of the dust");
                 assertTrue(base + height >= high - 1e-3, where + ", " + t + " s: drawn up to its highest clump " + high + " (top " + (base + height) + ")");
                 if (base <= -0.9 * c[1]) landed = true;
             }
@@ -107,8 +110,7 @@ class HeroSkirtTest {
     /**
      * Relief is not layer thickness (review of #873: the lowest clump's surface as base turned a meadow's wave layer with one
      * 48 m cell in a 6 m ditch, 2 % of its dust, into a dome 14 m tall at 0.07 of its density). On that meadow both parts stay
-     * on it (base within 0.5 m) at no less than 0.7 of the density they have there by the burst's own ground (the ditch's mean
-     * drop is a third of a cruise missile's 1.3 m wave layer at 1 s: 0.74); on a roof of
+     * on it (base within 0.5 m) at no less than 0.7 of the density they have there by the burst's own ground; on a roof of
      * radius 14 m over a street 10 m down, the dust that fell takes both parts down to the street.
      */
     @Test
