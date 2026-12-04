@@ -121,8 +121,8 @@ class ScreenGridRev3ProbeTest {
      * so "taken" counts box crossings, each a heroLoad, heroChord and three envelope samples in the shader): list entries read and
      * boxes taken a ray within GRID_CARVE_READS and GRID_CARVE (inside a 300-strike raid, unbounded, a ray read 1601 entries on
      * average, 3426 at most), and the share of rays a bound stops. A ray GRID_CARVE stops draws the cells' blur past the stop beside
-     * one in the next tile carved whole: a straight seam on the tile line through a raid's cloud (150 strikes from 600 m, CPU
-     * frames: gone from 240 on). No ray of a 150-strike raid seen from 400 m or 2 km stops at it.
+     * one in the next tile carved whole: a straight seam on the tile line through a raid's cloud. No ray of a 150-strike raid seen
+     * from 400 m or 2 km stops at it (only GRID_CARVE stops are counted; GRID_CARVE_READS stops most rays inside a raid).
      */
     @Test
     void carveWalkCost() throws IOException {

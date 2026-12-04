@@ -134,7 +134,7 @@ paths:
   records, a weighted place, depth-group moments, drew a halo or put matter on the wrong side). Past the fourth cut the rest
   is laid by the walk's own depth moments there (the cells' layout drew nothing where they held nothing; on raid rays
   crossing five or more near volumes both give a worst stretch error 99th percentile 0.13-0.14 against 0.04 under five).
-  The walk is bounded (`GRID_CARVE_READS` 640 entries, `GRID_CARVE` 160 bounds, `GRID_ENVELOPED` 16 crossings with envelope);
+  The walk is bounded (`GRID_CARVE_READS` 640 entries, `GRID_CARVE` 240 bounds, `GRID_ENVELOPED` 16 crossings with envelope);
   where a bound stops it, the cells' depth from the depth bin it stopped in (`gStopZ`) stays for the crossings it did not see,
   less the blur of all it saw that runs past there: the stop bin's and, carried by stretch, the previous bin's exactly, older
   bins' as moments (a stop kept the halo of every margin it had seen; moments mixing a found cloud with thin gaps drew a seam).
@@ -144,7 +144,7 @@ paths:
   (`ScreenGrid*ProbeTest`). A grid letting more than `GRID_CLEAR` 0.99 through is
   not carved; a ray the cells hold opaque is (they fill the gaps between a young raid's columns: left to them its base and
   flanks are one smooth mass with a flat bottom; `ScreenGridOpaqueGapTest`). Tighter walk bounds draw a halo and blocks where
-  they stop (16, 24, 40 by frames against the all-ray reference; 80 is no cheaper on the bench). Under a 300-strike raid's base a bound stops 10 % of rays. `heroGridTo` is read at one place, `heroSetup`'s last pass
+  they stop (16, 24, 40 by frames against the all-ray reference; 80 is no cheaper on the bench). Under a 300-strike raid's base a bound stops 6.7 % of rays. Pitfall: a stopped ray beside one of the next tile carved whole draws a straight seam on the tile line; `GRID_CARVE` stops no ray of a 150-strike raid seen from 400 m or 2 km (`carveWalkCost`), but `GRID_CARVE_READS` stops 48 % of rays with the eye inside a 150-strike raid, 94 % in a 300-strike one. `heroGridTo` is read at one place, `heroSetup`'s last pass
   (inlined twice it doubled its code in the volumes' ray). The composite's surface split
   (`heroBoxesTo`) walks the grid's clusters too, bounded by entries read (`GRID_SPLIT_READS`): a volume is listed in every bin
   its boxes reach, and counted only when taken a pixel inside a raid read 450 entries (939 at most). Cost splits on the scene bench: `INCOMING_DIAG_NEAR` (near
