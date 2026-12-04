@@ -238,7 +238,10 @@ public final class CollapseGameTests {
             }
             if (!logged[0]) {
                 logged[0] = true;
-                Incoming.LOG.info("COLLAPSEBENCH DRONE roof corner: gone {}/{}, still hanging {}", gone.size(), house.size(), hanging.size());
+                Incoming.LOG.info("COLLAPSEBENCH DRONE roof corner: gone {}/{}, still hanging {}; struck room {}/{} gone, far room {}/{} gone",
+                        gone.size(), house.size(), hanging.size(), gone.keySet().stream().filter(p -> p.getX() < 31).count(),
+                        house.keySet().stream().filter(p -> p.getX() < 31).count(), gone.keySet().stream().filter(p -> p.getX() > 32).count(),
+                        house.keySet().stream().filter(p -> p.getX() > 32).count());
             }
             h.assertTrue(hanging.isEmpty(), "blocks left hanging: " + hanging.size());
             // the cross wall stands at x = 31: the far room (x > 32, clear of the shared wall's own span) keeps most of itself
@@ -246,7 +249,6 @@ public final class CollapseGameTests {
             long farGone = gone.keySet().stream().filter(p -> p.getX() > 32).count();
             long near = house.keySet().stream().filter(p -> p.getX() < 31).count();
             long nearGone = gone.keySet().stream().filter(p -> p.getX() < 31).count();
-            Incoming.LOG.info("COLLAPSEBENCH DRONE roof corner rooms: struck room {}/{} gone, far room {}/{} gone", nearGone, near, farGone, far);
             h.assertTrue(farGone * 4 < far, "the far room came down: " + farGone + "/" + far);
             h.assertTrue(nearGone * 2 > near, "the struck room stands: " + nearGone + "/" + near + " gone");
         });
