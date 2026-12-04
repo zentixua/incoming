@@ -124,22 +124,19 @@ public final class BlastGameTests {
         int n = (int) Math.ceil(nominal * 1.6);
         Set<BlockPos> sampled = sampledPosts(c, at, n);
         List<Post> candidates = new ArrayList<>();
-        for (int dx = -n; dx <= n; dx++) {
-            for (int dz = -n; dz <= n; dz++) {
-                BlockPos p = c.offset(dx, 0, dz);
-                if (!sampled.contains(p)) continue;
-                double distance = Math.sqrt(new AABB(p).distanceToSqr(at));
-                if (distance < 1 || !side.test(Math.atan2(p.getZ() + 0.5 - at.z, p.getX() + 0.5 - at.x))) continue;
-                double jarrett = BlastDamage.breakRange(BlastModel.kpa(psi * BlockResponse.jitterAt(p)), tnt);
-                double bearing = Math.atan2(p.getZ() + 0.5 - at.z, p.getX() + 0.5 - at.x), half = 0;
-                for (int cx = 0; cx <= 1; cx++) {
-                    for (int cz = 0; cz <= 1; cz++) {
-                        half = Math.max(half, Math.abs(Mth.wrapDegrees(Math.toDegrees(
-                                Math.atan2(p.getZ() + cz - at.z, p.getX() + cx - at.x) - bearing))));
-                    }
+        for (BlockPos p : sampled) {
+            if (Math.abs(p.getX() - c.getX()) > n || Math.abs(p.getZ() - c.getZ()) > n) continue;
+            double distance = Math.sqrt(new AABB(p).distanceToSqr(at));
+            if (distance < 1 || !side.test(Math.atan2(p.getZ() + 0.5 - at.z, p.getX() + 0.5 - at.x))) continue;
+            double jarrett = BlastDamage.breakRange(BlastModel.kpa(psi * BlockResponse.jitterAt(p)), tnt);
+            double bearing = Math.atan2(p.getZ() + 0.5 - at.z, p.getX() + 0.5 - at.x), half = 0;
+            for (int cx = 0; cx <= 1; cx++) {
+                for (int cz = 0; cz <= 1; cz++) {
+                    half = Math.max(half, Math.abs(Mth.wrapDegrees(Math.toDegrees(
+                            Math.atan2(p.getZ() + cz - at.z, p.getX() + cx - at.x) - bearing))));
                 }
-                candidates.add(new Post(p, distance, jarrett, bearing, Math.toRadians(half)));
             }
+            candidates.add(new Post(p, distance, jarrett, bearing, Math.toRadians(half)));
         }
         List<Post> posts = new ArrayList<>(), all = new ArrayList<>(taken);
         for (double share : POST_AT) {
@@ -164,6 +161,8 @@ public final class BlastGameTests {
      * lattice has no zero component: (0, 9), for example, can lie between rays from the bottom centre of a block.
      * The position hash changes which post is closest to 0.6 R; it used to select such a gap on some test origins.
      * Keep every requested share and threshold, but choose measurable posts rather than changing the pressure law.
+     * Posts stand in the charge's layer or the one above it: no ray stays in one layer beyond ~9.5 m, short of the
+     * missile's outer masonry posts (1.35 × 10.3 m); the rays rising into the next layer sample them there.
      */
     static Set<BlockPos> sampledPosts(BlockPos c, Vec3 at, int n) {
         Set<BlockPos> sampled = new HashSet<>();
@@ -176,7 +175,7 @@ public final class BlastGameTests {
             x /= len; y /= len; z /= len;
             for (double d = 0; d <= 2 * n + 2; d += 0.3) {
                 BlockPos p = BlockPos.containing(at.x + x * d, at.y + y * d, at.z + z * d);
-                if (p.getY() != c.getY()) break;
+                if (p.getY() < c.getY() || p.getY() > c.getY() + 1) break;
                 sampled.add(p);
             }
         }
