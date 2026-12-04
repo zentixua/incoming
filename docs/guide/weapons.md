@@ -455,7 +455,7 @@ is the true angle.
 
 Fire, the fireball, flashes and rocket flames glow on the screen: a soft halo of light scattered by the air around the
 flame, which follows its shape and fades with distance from it. It is the same whether you use a shader pack or not. It
-shows best at night against the dark; by day it is faint. Smoke in front of the fire dims both the fire and its halo,
+shows best at night against the dark; by day it is faint. Smoke in front of the fire, a blast cloud included, dims both the fire and its halo,
 and fire hidden behind a wall or a hill gives none. This changes how the light is shown, not how bright the
 fire is or how much it lights around it. A lower effects quality makes the glow cheaper; OFF turns it off (Effects quality in the settings).
 
