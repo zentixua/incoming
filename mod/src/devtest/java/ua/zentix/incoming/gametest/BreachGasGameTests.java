@@ -58,6 +58,26 @@ public final class BreachGasGameTests {
         strike(h, true);
     }
 
+    /**
+     * A Shahed charge inside a room whose window is an empty hole (glass already blown out by an earlier hit): the room
+     * still holds the gases long enough to blow its walls out; the hole only vents them.
+     */
+    @GameTest(template = "range", timeoutTicks = 200, batch = "breach_gas_window", skyAccess = true)
+    public static void roomWithAnEmptyWindowStillHoldsGas(GameTestHelper h) {
+        room(h, true);
+        h.getLevel().setBlock(h.absolutePos(new BlockPos(36, 14, 31)), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        Warheads.Probe blast = Warheads.testCharge(h.getLevel(), h.absoluteVec(new Vec3(33.5, 13, 31.5)), WeaponType.DRONE.spec().charge());
+        h.succeedWhen(() -> {
+            h.assertTrue(blast.done(), "blast unfinished");
+            int standing = 0;
+            for (BlockPos p : BlockPos.betweenClosed(31, 12, 28, 35, 16, 28)) if (h.getBlockState(p).is(Blocks.BRICKS)) standing++;
+            String got = String.format(Locale.ROOT, "gas share %.3f, north wall %d/25 standing", blast.roomGasShare(), standing);
+            Incoming.LOG.info("BREACHGAS window: {}", got);
+            h.assertTrue(blast.roomGasShare() == 1, got);
+            h.assertTrue(standing <= 5, got);
+        });
+    }
+
     /** The same wall with open sky behind it: no enclosure, no gas pressure. */
     @GameTest(template = "range", timeoutTicks = 200, batch = "breach_gas_open", skyAccess = true)
     public static void openAirBehindTakesNoGas(GameTestHelper h) {

@@ -554,7 +554,7 @@ final class StagedExplosion implements UnitQueue.Job {
 
     // ---------------------------------------------------------------- charge explosion
 
-    /** Maximum air cells for charge room search: beyond means outdoors (UFC: room is enclosed volume). */
+    /** Maximum air cells for charge room search: beyond, the space is too large to hold the gases (UFC: room is enclosed volume). */
     static final int ROOM_CELLS = 4000;
     /** Vanilla-blast-resistant blocks (obsidian 1200, protected mod blocks) stop wave. */
     private static final float BLAST_PROOF = 1200;
@@ -727,7 +727,6 @@ final class StagedExplosion implements UnitQueue.Job {
         // A contact charge sits on its obstacle's face: its gases start in the air cell on the open side, not in the obstacle.
         room = Room.find(level, airOrigin(), chosen);
         if (room == null) behindBreach(level);
-        ua.zentix.incoming.Incoming.LOG.info("GASDBG centre={} air={} open={} room={} share={} behind={} chosen={}", centre, airOrigin(), breach == null ? null : breach.open(), room == null ? -1 : room.cells().size(), gasShare, behind.size(), chosen.size());
         if (room != null) {
             double kpa = BlastDamage.quasiStaticKpa(charge * gasShare, room.cells().size());
             double seconds = BlastDamage.ventSeconds(room.cells().size(), room.vents());
@@ -805,8 +804,9 @@ final class StagedExplosion implements UnitQueue.Job {
      */
     record Room(LongOpenHashSet cells, List<BlockPos> walls, int vents, double kpa) {
         /**
-         * Enclosure at {@code centre}; null if air extends beyond {@link #ROOM_CELLS} (outdoors) or into unready
-         * chunk.
+         * Enclosure at {@code centre}: the covered air connected to it (under a roof, ceiling, deck or rock); open-sky air
+         * around it is an opening it vents through. Null if {@code centre} is under open sky, sealed in solid, the covered
+         * air exceeds {@link #ROOM_CELLS} (a hall or cave system too large to hold pressure) or reaches an unready chunk.
          */
         @Nullable
         static Room find(ServerLevel level, Vec3 centre, Set<BlockPos> broken) {
@@ -816,6 +816,7 @@ final class StagedExplosion implements UnitQueue.Job {
             List<BlockPos> walls = new ArrayList<>();
             int vents = 0;
             BlockPos start = BlockPos.containing(centre);
+            if (!level.isInWorldBounds(start) || !Terrain.ready(level, start) || !covered(level, start)) return null;
             seen.add(start.asLong());
             queue.enqueue(start.asLong());
             BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
@@ -832,6 +833,11 @@ final class StagedExplosion implements UnitQueue.Job {
                     if (broken.contains(wall) || vent(s)) vents++;
                     continue;
                 }
+                // Air under open sky is outside: an opening the gases vent through (an empty window, a doorway, a hole).
+                if (!covered(level, p)) {
+                    vents++;
+                    continue;
+                }
                 cells.add(p.asLong());
                 if (cells.size() > ROOM_CELLS) return null;
                 for (Direction dir : DIRECTIONS) {
@@ -840,6 +846,14 @@ final class StagedExplosion implements UnitQueue.Job {
                 }
             }
             return new Room(cells, walls, vents, 0);
+        }
+
+        /**
+         * Air with something solid above it in its column (the no-leaves heightmap): under a roof, a ceiling, a deck or a
+         * cave's rock. Air under open sky is outside.
+         */
+        private static boolean covered(ServerLevel level, BlockPos p) {
+            return p.getY() < Terrain.height(level, net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ());
         }
 
         private static boolean passes(ServerLevel level, BlockPos p, BlockState s) {
