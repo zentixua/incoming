@@ -144,9 +144,10 @@ public final class MissileBuildingGameTests {
                 h.assertTrue(impactRange > 0, "Missile ran out of range");
                 if (kind.inside()) {
                     double edge = HALF_BOX + 0.5;
+                    // the fuzed body goes off in the roof it touched (ContactPath): between its top face and its bottom
                     h.assertTrue(Math.abs(at.x) <= edge && Math.abs(at.z) <= edge
-                                    && Math.abs(at.y - (ROOF_Y + 1)) < 1.0e-6,
-                            "Missile aimed inside missed the top surface of the roof: " + at);
+                                    && at.y <= ROOF_Y + 1 + 1.0e-6 && at.y >= ROOF_Y,
+                            "Missile aimed inside missed the roof: " + at);
                 } else {
                     h.assertTrue(impact.distanceTo(aim) <= 1, "Missile missed its exposed aim point: " + impact.subtract(aim));
                 }

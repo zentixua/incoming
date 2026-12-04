@@ -1,6 +1,7 @@
 {
   "values": [
     "#incoming:nuke_masonry",
+    "#incoming:nuke_reinforced",
     "#minecraft:terracotta",
     "minecraft:sandstone",
     "minecraft:cut_sandstone",

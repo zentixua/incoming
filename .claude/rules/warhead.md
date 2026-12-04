@@ -51,16 +51,37 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`.
   alltheleaks `BlockBehaviorMixinSquared` not on Modrinth, unanalyzed.
 
 ## Conventional blast (Shahed, missile, Grad, Lancet)
+- Published method behind each stage (penetration, breakage, rubble, collapse) and what is home-made: `docs/design/destruction.md`.
 - By passport charge (`WeaponSpec.charge`, kg TNT), not vanilla force. `breakReach` serves only events and drops.
   Rays: vanilla's 1352 directions, Kinney–Graham ground pressure/impulse (`BlastModel.surfaceOverpressureKpa`,
   `chemicalImpulse`); a block breaks on its pressure–impulse curve (`BlockResponse.breaksAt(psi, impulse, seed)`,
-  Jarrett, `nuclear/model/BlastDamage`). A broken block passes a share `passes`; intact blocks, ground (`nuke_ground`),
+  Jarrett, `nuclear/model/BlastDamage`). Wall blocks (every kind but leaves and logs) take Jarrett's B level as their
+  50 % range (`blockRange` = scaled range × B/A), never beyond the glazing range; the curve's endless-load asymptote is
+  that B-level pressure (`Curve.floor`), so gases held in a room break masonry from ~5 psi. The nuke breaks by pressure alone (`breaksAt(psi, seed)`) and does not
+  read the curve. A broken block passes a share `passes`; intact blocks, ground (`nuke_ground`),
   liquid and resistance ≥ 1200 shadow; shapeless blocks never stop the wave (grass would close wall bottoms). Contact
   removes the strike block; rays leave from its faces.
+- Where an impact-fuzed charge goes off: `ContactPath` walks the body from first contact through blocks by Young
+  (`Penetration.Run`, data map thickness); the charge front rides `Article.Charge.nose` behind the tip. A nose fuze
+  (`tipFuze`, Grad) meets matter at contact; a fuze in the warhead meets it where the charge does: the airframe ahead
+  (`noseBody`, its share of dry mass) pierces a whole element only if Young passes it and it is no thicker than the
+  nose, else it crushes and the charge closes on the face. The burst is the charge front `WeaponSpec.fuze()` seconds
+  later (`CONTACT_FUZE` 0.5 ms est.). Elements are judged whole (lookahead, one Young run over the element): a nose
+  judged cell by cell would pierce the first metre of ground or a wall of several concrete blocks. Only air behind a
+  pierced element as far as the path is read: the fuze functions on that element. Perforated cells (`holed`) break in the first unit with the strike block
+  (`StagedExplosion.hole`). Nuclear warheads, articles without impact data and contacts near a craft (`SubLevels.near`)
+  burst at contact. `ContactPathTest`, `ContactPathGameTests`.
 - 1352 directions (16³ grid): beyond ~7.5 m rays can be over a meter apart; no promise to hit every thin target
   (measurement references pick the cells actually sampled).
-- Gases (`Room`): air walk up to 4000 cells; closed → `BlastDamage.quasiStaticKpa` on the walls, impulse until vented
-  through openings (glass, fragile blocks, wooden doors/hatches, breaches).
+- Gases (`Room`): air walk up to 4000 cells from `airOrigin()`; a room is covered air (below
+  `MOTION_BLOCKING_NO_LEAVES`): uncovered air met by the walk is a vent, never part of the room, so a room with an empty
+  window still holds gas; a start cell without cover is open air (no gas). Closed → `BlastDamage.quasiStaticKpa` on the
+  walls, impulse until vented through openings (glass, fragile blocks, wooden doors/hatches, breaches). A contact charge
+  that breaches a wall from outside (`Room.find` finds nothing at the charge) loads the room behind the breach
+  (`behindBreach`, up to 3 exit cells by ray count) with `gasShare` = breach rays exiting into it / all rays (est.).
+  `quasiStaticKpa` = the UFC fit, at most the energy bound (γ − 1)·Q·W/V (TNT combustion 15 MJ/kg): below ~0.03 kg/m³,
+  outside the UFC chart, the fit would exceed the gases' energy (a Lancet's breach share in a house room: 26 kPa, not
+  54). `BreachGasGameTests`.
 - Bodies (mobs, players and other entities): `nuclear/world/BlastBody.Wave` (open-field pressure where the center is
   visible, `getSeenPercent`; in a room the gases) down to 0.8 psi (glass fragments); items, frames, carts at 4 psi.
   Bodies and blocks form one front nearest-first (`StagedExplosion.FRONT`): a block broken before the front reaches a
@@ -78,6 +99,21 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`.
   (`S2C.Blast.around`: measurement, not a decision), for clients without those chunks. For a bomb: the top above the charge
   (`BunkerCover`).
 - Tests: `BlastGameTests` (Jarrett radii on grass, room, crater, fire, bodies); in-flight detonations via `BlastLog`.
+
+## Thrown rubble (`ThrownRubble`, `ThrowLaw`)
+- Blocks the wave or room gases broke that leave rubble (`StrikeSupport.rubbleOf`: share `Debris.solidShare` of the
+  data map thickness, nuclear hash and rubble kinds; no storage) get a launch velocity in `StagedExplosion.launches`
+  (wave: reflected impulse over areal mass along the ray; gases: √(2P/ρ), at most P·τ/(ρd), outward from the room,
+  also on a wall the wave already threw: `ThrowLaw.pushed`);
+  `blow` drops no item for them. Breached and holed blocks are crushed: none.
+- One job per strike after its collapse chain (`StrikeCollapse.stats.finished`), else a piece in a removed cell reads
+  as a support built back. Gathers from `BlastArea.removedAt` (only actual removals), flies each piece (≤ 0.4 m, 0.05 s
+  steps, ready chunks only, lost otherwise), places it in the first free cell above what stays: writable chunk with
+  neighbours, no plot grid, no fluid, `claims().allows`, no living entity in the cell, not a cell another open strike
+  removed (`StrikeRemovals.openRemoval`: its collapse may still solve it; a salvo's pieces would refill each other's
+  holes); `debris_stay` off places none. A piece that never leaves its cell (a floor driven into the ground) is crushed.
+  Drag by piece thickness (`ThrowLaw.drag`: a board piece 7/3 of a block piece's): close-wave boards land up to ~200 m
+  out. Portions of `StrikeCollapse.PORTION_NANOS`, kind `DEBRIS`. `ThrownRubbleGameTests` (batches `house_hit`, `house_hit_debris_off`).
 
 ## Glass (`Shatter`)
 - A ball by the charge's wave (as the nuke: `breaksAt`, threshold spread) down to the lowest threshold (Shahed ~84,
@@ -210,7 +246,11 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`.
   Unready or plot-grid chunks are missing (no loads); a refilled removal is no loss; a datapack reload abandons.
 - Solve on the game's background workers: not `RuinWorkers` (nuclear queue can hold it minutes), not inline in
   GameTest (a ~1 s solve pushes the world clock ahead for later batches). Orders the fall (non-load-bearing first,
-  bearing bottom-up), rubble share `Debris.SOLID_SHARE` (nuclear hash), idle cells beside falls (`Result.watch`).
+  bearing bottom-up), rubble share `StrikeSupport.rubbleShare` (the block's element; nuclear hash; the nuclear landing
+  keeps `Debris.SOLID_SHARE`), idle cells beside falls (`Result.watch`). Masonry (BREAK at the masonry threshold, below
+  reinforced) over a strike's hole: `Collapse.corbels` (strike only, `d == null`): held on the block beneath or
+  corbelled from a standing side block on the course below; only blocks held so before the strike fall
+  (`brickOverAHoleFallsInsideTheTriangle`).
 - `Fall` job queued when the solve starts; writes once the origin chunk is held (`sable.md`). Claim handlers get
   `ExplosionEvent.Detonate` of ≤ 1024 positions attributed to the strike, no entities. Shared support windows also ask
   each peer impact whose losses they used; a peer claim keeping a bearing block → re-solve without that peer's

@@ -40,8 +40,9 @@ what you see and hear.
 | Mass | 200 kg | 12 kg | 1.3 t (1.6 t with booster) | 66.6 kg | 13.6 t | 36 t |
 | Warhead, TNT | 50 kg | 3 kg | ≈150 kg | 6.4 kg | 2.4 t of explosive, underground | nuclear |
 | Breaks glass up to | ≈70 m | ≈29 m | ≈105 m | ≈37 m | — | — |
-| Breaks brick and stone walls up to | ≈3.4 m | ≈0.5 m | ≈7 m | ≈0.9 m | — | — |
-| Breaks planks, doors, fences up to | ≈6 m | ≈0.9 m | ≈12 m | ≈1.5 m | — | — |
+| Breaks planks, doors, fences up to | ≈8.5 m | ≈1.3 m | ≈18 m | ≈2.2 m | — | — |
+| Breaks brick and stone walls up to | ≈5 m | ≈0.8 m | ≈10 m | ≈1.3 m | — | — |
+| Breaks concrete walls up to | ≈3.6 m | ≈0.6 m | ≈7.6 m | ≈0.9 m | — | — |
 | Crater in soil, across | ≈2.4 m | ≈0.9 m | ≈3.5 m | ≈1.2 m | — | — |
 | Fuel left at impact | ≈30 kg | none | ≈275 kg | none | none | — |
 | Real speed | 185 km/h | 110 km/h, ≈300 in a dive | ≈900 km/h | ≈690 m/s at burnout | ≈510 m/s at impact (calculated) | — |
@@ -55,12 +56,44 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
 
 - **The shock wave** has the pressure and impulse of a real charge of that size on the ground (Kinney and Graham). A
   block breaks when both are high enough for its material: glass and torches first, then leaves, planks and doors,
-  logs, brick and stone. The radii match the British bomb-damage data (Jarrett): a Shahed brings down brick walls within
-  about 3 m and wooden ones within about 6 m. A small charge breaks much less than its pressure alone suggests, because
-  its wave is too short for a wall to give way. A wall that survives shields what is behind it; the wave does not go
+  logs, brick and stone, then concrete. The radii match the British bomb-damage data (Jarrett): a wall block breaks
+  out to where Jarrett's houses were damaged beyond repair, so a Shahed brings down wooden walls within about 8.5 m,
+  brick within about 5 m and concrete within about 3.6 m. Concrete is reinforced concrete and takes twice the pressure
+  of brick, the strength ratio of the US Army demolition manual (FM 5-250). A small charge breaks much less than its
+  pressure alone suggests, because its wave is too short for a wall to give way. A wall that survives shields what is behind it; the wave does not go
   round houses (an approximation).
+- **Where it goes off.** A warhead's impact fuze fires about half a millisecond after the fuze itself meets something
+  (an estimate: the fuze of the Grad rocket is faster than its shortest delay setting of 1–5 ms; the others' are not
+  published). The Grad's fuze sits in its nose tip. The others' sit in the warhead behind the nose: the nose crushes
+  against what it cannot break through and the warhead hits that, while what the nose does break through is only a hole
+  the warhead passes. Meanwhile the body keeps moving, slowed by the material by Young's penetration law, the same law
+  as for the bomb. So a cruise missile's heavy nose breaks through a plank roof, a window or a thin concrete wall and
+  the missile goes off inside, at the floor or the far wall; a Shahed goes off just under a plank roof and, after a
+  window, at the floor or the far wall; a Grad goes off just past the boards it hit; the lighter, slower Lancet goes
+  off in a plank roof; a brick or stone wall stops every body, which goes off in the wall. What the body went through
+  breaks with the blast. This holds for every block by its material, whatever the building.
 - **Inside a room** the hot gases of the explosion keep pushing on every wall until they escape through windows and
   doors. A Shahed that flies into a closed room blows the whole room out, the way a hit floor looks on real footage.
+  A room is the air around the charge under a roof or a ceiling, a cave or a bunker as much as a house: an empty
+  window or door is a vent, not open air, so a room whose windows are already gone still holds the gases long enough.
+  The air under an eave, a porch or a bridge is open along a whole side: the gases leave it at once, so it is no room.
+  A charge that breaches a wall or a roof from outside sends the part of its gases that went through the breach into
+  the room behind. A Shahed's or a Grad's share blows that room's walls out. A Lancet's share through a brick or
+  concrete wall is too little for those walls, which stand while the windows, doors and plank roof go; through a plank
+  roof about a third of its gases get in, enough for brick and wooden walls but not concrete. The gases can never push
+  harder than their heat allows.
+- **Pieces of broken walls** fly out and land as blocks of their own material. The wave throws a wall it breaks by
+  the push it gives it (its reflected impulse over the wall's weight per square metre); a room's gases push a wall out
+  until it has moved its own thickness and the gases escape around it. Brick blown out by a Shahed's gases lands around the
+  house, up to about six blocks from its walls; a heavy roof the charge goes off in is driven down into the room and
+  lies there; planks are light and fly farther, those next to the charge up to a couple of hundred
+  blocks; brick walls the wave alone breaks fall near their foot. How much of a
+  broken wall lands as blocks depends on what a block of it stands for: about two blocks in five for brick and stone
+  walls, one in five for concrete, one in twenty for planks. Pieces are drawn in flight and the block appears where
+  they land; a piece that hits a mob or a player, or is driven into the ground behind it, leaves no block. A block that
+  lands as rubble drops no item. What the charge crushed in contact or the body went through
+  is shattered and leaves no block. Rubble lands only where claims let the strike change blocks; with
+  `world.debris_stay` off no rubble lands.
 - **The crater** follows the law for a charge on the ground: about 0.65·∛W metres across and a quarter of that deep,
   a little smaller in rock, a little larger in waterlogged ground under water; dry sand and the gravel of a rail bed dig
   like soil. A crater is only dug where the blast is at the ground. A missile crater is a pit two to three blocks across
@@ -91,14 +124,16 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   falls (next point).
 - **Collapse.** What the blast leaves without support falls, by the same rule as nuclear ruins. A block stands while it
   rests on something that reaches the ground, or is held from the side no farther than its span: about 6 blocks for
-  stone, brick and concrete, 4 for planks; glass and sand hold nothing up. Natural ground stays as it is, and so does
+  stone, brick and concrete, 4 for planks; glass and sand hold nothing up. Brick and stone-brick walls hold over a hole
+  only as an arch: over a hole the blast made, the bricks in a triangle above it fall and the wall above stands (a
+  3-wide hole loses one brick, an 8-wide one a triangle three rows high); concrete holds as a beam. Natural ground stays as it is, and so does
   a build these spans could not hold even before the hit (a roof wider than about 12 blocks without columns, a floating
   platform): it loses only what the blast broke. A Shahed that
   flies into a flat blows the flat out, and the storeys above usually still span it; a missile in the same flat takes
   out more wall than they can span, and the part of the building above comes down right after the blast, in its dust.
-  A hit on a roof corner takes out the corner, not the house. Overlapping hits can bring a roof down together by
-  cutting several points of its support. About one fallen block in eight lands at the foot as rubble of its own
-  material, spread a little around. You see those blocks fall, and dust rises over the parts that collapse.
+  A hit on a roof corner blows out the room under it; the rooms beyond its inner walls stand. Overlapping hits can bring a roof down together by
+  cutting several points of its support. A fallen block lands at the foot as rubble of its own material, spread a
+  little around, by the same share as pieces of broken walls. You see those blocks fall, and dust rises over the parts that collapse.
   With `world.debris_stay` off, falling rubble disappears on landing. Fallen chests, barrels, shulker boxes and modded storage such as Create
   vaults or depots drop as when broken, even when empty.
   Shulker boxes keep their name and contents. A chest, barrel or dispenser with unopened structure loot drops as
@@ -165,8 +200,11 @@ A building block represents an element made of its material: boarding or a mason
 | Wooden fences and fence gates | 0.16 | A quarter-block post gives 40 mm; a 1/8-block rail gives 20 mm. [USDA, ch. 17](<https://research.fs.usda.gov/treesearch/37440>). |
 | Bricks, nether/red nether bricks, mud bricks, end-stone bricks, and their slabs/stairs/walls | 0.38 | Residential masonry; 380 mm is the chosen wall analogy, not a separate cavity model. [Wienerberger 380 mm wall](<https://www.wienerberger.ua/produkciya/porotherm-glinyana-cegla/katalog-blokiv-porotherm/porotherm-38-p_w.html>). |
 | Stone bricks, cobblestone, mossy variants, deepslate bricks/tiles, polished blackstone bricks, and their cracked or slab/stair/wall variants | 0.40 | Dressed or rubble stone masonry; chosen within the 350–450 mm range. [Nepal NBC 203, table 7.1(b)](<https://giwmscdnone.gov.np/media/pdf_upload/low-strength-masonry_mwykate.pdf>). |
-| All concrete colours | 0.20 | Concrete wall or floor element, rounded from 8 inches; reinforcement is not inferred. [HUD Residential Structural Design Guide, §4.3](<https://www.govinfo.gov/content/pkg/GOVPUB-HH14-PURL-gpo86806/pdf/GOVPUB-HH14-PURL-gpo86806.pdf>), typical walls 6/8/10 inches. |
+| All concrete colours | 0.20 | Reinforced concrete wall or floor element, rounded from 8 inches; it breaches as reinforced concrete (FM 5-250, table B-3). [HUD Residential Structural Design Guide, §4.3](<https://www.govinfo.gov/content/pkg/GOVPUB-HH14-PURL-gpo86806/pdf/GOVPUB-HH14-PURL-gpo86806.pdf>), typical walls 6/8/10 inches. |
 | Natural soil, rock and ores; terracotta; logs | 1.00 | Solid material, with the previous laws unchanged. |
+| Glass blocks and panes, other mods' included through the common `c:glass_blocks` and `c:glass_panes` tags | 0.008 | Double glazing of two 4 mm float panes (EN 572-2 nominal 4 mm); a pane's 2/16-block shape gives the same 8 mm. |
+| Bookshelves, workstations, note blocks, composters, pumpkins, melons and mushroom blocks | 1.00 | Solid wooden goods fill their block; they breach as timber. |
+| Other mods' wood without an entry (blocks mined with an axe, without a container or machine inside) | 0.04 | Counted as planks. |
 | Smooth stone, polished stone, quartz and prismarine; other blocks without a thickness entry | 1.00 | No unambiguous thin element is assumed. Missing material entries retain the previous mining-tool fallback for breach and rock-like bomb fallback. |
 
 Known limits: the injury thresholds are those for long nuclear pulses, so near a small charge they slightly overstate

@@ -6,7 +6,10 @@
     "brick_wall": "(est.) Residential masonry wall: 0.38 m; 380 mm example: https://www.wienerberger.ua/produkciya/porotherm-glinyana-cegla/katalog-blokiv-porotherm/porotherm-38-p_w.html . The block analogy does not model cavities.",
     "timber_boarding": "(est.) Boarded timber element: 0.04 m per full block; a half slab represents 0.02 m. USDA FPL-GTR-190 (2010), ch. 17, 19 mm boards and 38 mm framing: https://research.fs.usda.gov/treesearch/37440",
     "timber_panel": "(est.) 3/16-block panel × 0.20 = 0.0375 m timber, approximately the 38 mm timber section in USDA FPL-GTR-190, ch. 17. Shape is counted once: https://research.fs.usda.gov/treesearch/37440",
-    "timber_frame": "(est.) Quarter-block post × 0.16 = 0.04 m timber; 1/8-block rail = 0.02 m. Rounded 38/19 mm timber sections, USDA FPL-GTR-190, ch. 17: https://research.fs.usda.gov/treesearch/37440"
+    "timber_frame": "(est.) Quarter-block post × 0.16 = 0.04 m timber; 1/8-block rail = 0.02 m. Rounded 38/19 mm timber sections, USDA FPL-GTR-190, ch. 17: https://research.fs.usda.gov/treesearch/37440",
+    "glazing": "(est.) Window glazing: 0.008 m per full glass block, a double-glazed unit of two 4 mm float panes (EN 572-2 nominal 4 mm float glass is the common residential pane); a pane block's 2/16 shape × 0.064 gives the same 0.008 m. Young does not describe glass: legacy S = 1.",
+    "reinforced_concrete": "(est.) Concrete blocks are cast-in-place reinforced concrete, as modern concrete walls and floors are built; FM 5-250 (1992) table B-3 groups it as reinforced concrete, twice the breaching factor K of good masonry and concrete block (28.19 against 14.09 below 0.3 m).",
+    "solid_wood_goods": "(est.) Solid wooden goods are not boards: a bookshelf, a workstation, a pumpkin or a melon fills its block, so each counts as a solid metre like any unlisted block (S = 1), breached as poor timber like other wood."
   },
   "values": {
     "#minecraft:base_stone_nether": {
@@ -217,98 +220,114 @@
     "minecraft:white_concrete": {
       "kind": "concrete",
       "s": 0.84,
+      "breach": "reinforced",
       "thickness": 0.2,
-      "_comment": "(est.) concrete_element; see _sources. Multiply the shape path once."
+      "_comment": "(est.) concrete_element, reinforced_concrete; see _sources. Multiply the shape path once."
     },
     "minecraft:orange_concrete": {
       "kind": "concrete",
       "s": 0.84,
+      "breach": "reinforced",
       "thickness": 0.2,
-      "_comment": "(est.) concrete_element; see _sources. Multiply the shape path once."
+      "_comment": "(est.) concrete_element, reinforced_concrete; see _sources. Multiply the shape path once."
     },
     "minecraft:magenta_concrete": {
       "kind": "concrete",
       "s": 0.84,
+      "breach": "reinforced",
       "thickness": 0.2,
-      "_comment": "(est.) concrete_element; see _sources. Multiply the shape path once."
+      "_comment": "(est.) concrete_element, reinforced_concrete; see _sources. Multiply the shape path once."
     },
     "minecraft:light_blue_concrete": {
       "kind": "concrete",
       "s": 0.84,
+      "breach": "reinforced",
       "thickness": 0.2,
-      "_comment": "(est.) concrete_element; see _sources. Multiply the shape path once."
+      "_comment": "(est.) concrete_element, reinforced_concrete; see _sources. Multiply the shape path once."
     },
     "minecraft:yellow_concrete": {
       "kind": "concrete",
       "s": 0.84,
+      "breach": "reinforced",
       "thickness": 0.2,
-      "_comment": "(est.) concrete_element; see _sources. Multiply the shape path once."
+      "_comment": "(est.) concrete_element, reinforced_concrete; see _sources. Multiply the shape path once."
     },
     "minecraft:lime_concrete": {
       "kind": "concrete",
       "s": 0.84,
+      "breach": "reinforced",
       "thickness": 0.2,
-      "_comment": "(est.) concrete_element; see _sources. Multiply the shape path once."
+      "_comment": "(est.) concrete_element, reinforced_concrete; see _sources. Multiply the shape path once."
     },
     "minecraft:pink_concrete": {
       "kind": "concrete",
       "s": 0.84,
+      "breach": "reinforced",
       "thickness": 0.2,
-      "_comment": "(est.) concrete_element; see _sources. Multiply the shape path once."
+      "_comment": "(est.) concrete_element, reinforced_concrete; see _sources. Multiply the shape path once."
     },
     "minecraft:gray_concrete": {
       "kind": "concrete",
       "s": 0.84,
+      "breach": "reinforced",
       "thickness": 0.2,
-      "_comment": "(est.) concrete_element; see _sources. Multiply the shape path once."
+      "_comment": "(est.) concrete_element, reinforced_concrete; see _sources. Multiply the shape path once."
     },
     "minecraft:light_gray_concrete": {
       "kind": "concrete",
       "s": 0.84,
+      "breach": "reinforced",
       "thickness": 0.2,
-      "_comment": "(est.) concrete_element; see _sources. Multiply the shape path once."
+      "_comment": "(est.) concrete_element, reinforced_concrete; see _sources. Multiply the shape path once."
     },
     "minecraft:cyan_concrete": {
       "kind": "concrete",
       "s": 0.84,
+      "breach": "reinforced",
       "thickness": 0.2,
-      "_comment": "(est.) concrete_element; see _sources. Multiply the shape path once."
+      "_comment": "(est.) concrete_element, reinforced_concrete; see _sources. Multiply the shape path once."
     },
     "minecraft:purple_concrete": {
       "kind": "concrete",
       "s": 0.84,
+      "breach": "reinforced",
       "thickness": 0.2,
-      "_comment": "(est.) concrete_element; see _sources. Multiply the shape path once."
+      "_comment": "(est.) concrete_element, reinforced_concrete; see _sources. Multiply the shape path once."
     },
     "minecraft:blue_concrete": {
       "kind": "concrete",
       "s": 0.84,
+      "breach": "reinforced",
       "thickness": 0.2,
-      "_comment": "(est.) concrete_element; see _sources. Multiply the shape path once."
+      "_comment": "(est.) concrete_element, reinforced_concrete; see _sources. Multiply the shape path once."
     },
     "minecraft:brown_concrete": {
       "kind": "concrete",
       "s": 0.84,
+      "breach": "reinforced",
       "thickness": 0.2,
-      "_comment": "(est.) concrete_element; see _sources. Multiply the shape path once."
+      "_comment": "(est.) concrete_element, reinforced_concrete; see _sources. Multiply the shape path once."
     },
     "minecraft:green_concrete": {
       "kind": "concrete",
       "s": 0.84,
+      "breach": "reinforced",
       "thickness": 0.2,
-      "_comment": "(est.) concrete_element; see _sources. Multiply the shape path once."
+      "_comment": "(est.) concrete_element, reinforced_concrete; see _sources. Multiply the shape path once."
     },
     "minecraft:red_concrete": {
       "kind": "concrete",
       "s": 0.84,
+      "breach": "reinforced",
       "thickness": 0.2,
-      "_comment": "(est.) concrete_element; see _sources. Multiply the shape path once."
+      "_comment": "(est.) concrete_element, reinforced_concrete; see _sources. Multiply the shape path once."
     },
     "minecraft:black_concrete": {
       "kind": "concrete",
       "s": 0.84,
+      "breach": "reinforced",
       "thickness": 0.2,
-      "_comment": "(est.) concrete_element; see _sources. Multiply the shape path once."
+      "_comment": "(est.) concrete_element, reinforced_concrete; see _sources. Multiply the shape path once."
     },
     "minecraft:smooth_stone": {
       "kind": "concrete",
@@ -782,6 +801,108 @@
       "breach": "rock",
       "thickness": 0.4,
       "_comment": "(est.) stone_wall; see _sources. Multiply the shape path once."
+    },
+    "#c:glass_blocks": {
+      "kind": "rock",
+      "s": 1.0,
+      "thickness": 0.008,
+      "_comment": "(est.) glazing; see _sources. Multiply the shape path once."
+    },
+    "#c:glass_panes": {
+      "kind": "rock",
+      "s": 1.0,
+      "thickness": 0.064,
+      "_comment": "(est.) glazing; see _sources. Multiply the shape path once."
+    },
+    "minecraft:bookshelf": {
+      "kind": "rock",
+      "s": 1.0,
+      "breach": "poor",
+      "_comment": "(est.) solid_wood_goods; see _sources."
+    },
+    "minecraft:crafting_table": {
+      "kind": "rock",
+      "s": 1.0,
+      "breach": "poor",
+      "_comment": "(est.) solid_wood_goods; see _sources."
+    },
+    "minecraft:cartography_table": {
+      "kind": "rock",
+      "s": 1.0,
+      "breach": "poor",
+      "_comment": "(est.) solid_wood_goods; see _sources."
+    },
+    "minecraft:fletching_table": {
+      "kind": "rock",
+      "s": 1.0,
+      "breach": "poor",
+      "_comment": "(est.) solid_wood_goods; see _sources."
+    },
+    "minecraft:smithing_table": {
+      "kind": "rock",
+      "s": 1.0,
+      "breach": "poor",
+      "_comment": "(est.) solid_wood_goods; see _sources."
+    },
+    "minecraft:loom": {
+      "kind": "rock",
+      "s": 1.0,
+      "breach": "poor",
+      "_comment": "(est.) solid_wood_goods; see _sources."
+    },
+    "minecraft:note_block": {
+      "kind": "rock",
+      "s": 1.0,
+      "breach": "poor",
+      "_comment": "(est.) solid_wood_goods; see _sources."
+    },
+    "minecraft:composter": {
+      "kind": "rock",
+      "s": 1.0,
+      "breach": "poor",
+      "_comment": "(est.) solid_wood_goods; see _sources."
+    },
+    "minecraft:pumpkin": {
+      "kind": "rock",
+      "s": 1.0,
+      "breach": "poor",
+      "_comment": "(est.) solid_wood_goods; see _sources."
+    },
+    "minecraft:carved_pumpkin": {
+      "kind": "rock",
+      "s": 1.0,
+      "breach": "poor",
+      "_comment": "(est.) solid_wood_goods; see _sources."
+    },
+    "minecraft:jack_o_lantern": {
+      "kind": "rock",
+      "s": 1.0,
+      "breach": "poor",
+      "_comment": "(est.) solid_wood_goods; see _sources."
+    },
+    "minecraft:melon": {
+      "kind": "rock",
+      "s": 1.0,
+      "breach": "poor",
+      "_comment": "(est.) solid_wood_goods; see _sources."
+    },
+    "minecraft:brown_mushroom_block": {
+      "kind": "rock",
+      "s": 1.0,
+      "breach": "poor",
+      "_comment": "(est.) solid_wood_goods; see _sources."
+    },
+    "minecraft:red_mushroom_block": {
+      "kind": "rock",
+      "s": 1.0,
+      "breach": "poor",
+      "_comment": "(est.) solid_wood_goods; see _sources."
+    },
+    "minecraft:mushroom_stem": {
+      "kind": "rock",
+      "s": 1.0,
+      "breach": "poor",
+      "_comment": "(est.) solid_wood_goods; see _sources."
     }
   }
 }

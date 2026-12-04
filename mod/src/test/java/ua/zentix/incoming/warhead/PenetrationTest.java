@@ -102,4 +102,18 @@ class PenetrationTest {
         assertEquals(250 * Math.exp(-1000 * MOP.cda() * 10 / (2 * MOP.mass())), water.speed(), 1e-9);
         assertFalse(water.stopped());
     }
+
+    /**
+     * Young's light-body corrections: a 12 kg body goes 0.46·12^0.15 = 0.67 of the law's depth in rock and concrete and
+     * 0.27·12^0.4 = 0.73 in soil; at 182 kg and 27 kg they reach 1, and a heavy bomb keeps the law.
+     */
+    @Test
+    void lightBodiesGoLessDeep() {
+        Penetration.Body lancet = new Penetration.Body(12, 0.2, 1.3, 0.56, 0.02);
+        assertEquals(0.67, Penetration.depth(lancet, Penetration.Kind.ROCK, 1.5, 70) / Penetration.depth(lancet, 1.5, 70), 0.01);
+        assertEquals(0.73, Penetration.depth(lancet, Penetration.Kind.SOIL, 12, 70) / Penetration.depth(lancet, 12, 70), 0.01);
+        Penetration.Body edge = new Penetration.Body(182, 0.4, 3, 0.56, 0.3);
+        assertEquals(1, Penetration.depth(edge, Penetration.Kind.CONCRETE, 1, 99) / Penetration.depth(edge, 1, 99), 0.01);
+        assertEquals(Penetration.depth(MOP, 0.84, 250), Penetration.depth(MOP, Penetration.Kind.ROCK, 0.84, 250), 1e-12);
+    }
 }

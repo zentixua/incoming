@@ -236,4 +236,35 @@ public final class CollapseRegressionGameTests {
                             e -> e.getItem().is(Blocks.CYAN_SHULKER_BOX.asItem())).size() == 1, "storage item must still drop");
                 }).thenSucceed();
     }
+
+    /**
+     * Brick has no flexural span: over a hole the strike made, the bricks inside the 45° triangle over its width fall and
+     * the wall above stands as an arch. A 3-wide hole loses the one brick over its middle; an 8-wide one a triangle of
+     * 6, 4 and 2 bricks; everything else stands.
+     */
+    @GameTest(template = "range", batch = "collapse", timeoutTicks = 2400, skyAccess = true)
+    public static void brickOverAHoleFallsInsideTheTriangle(GameTestHelper h) {
+        CollapseGameTests.quiet(h);
+        CollapseGameTests.ground(h);
+        for (int x = 18; x <= 45; x++) for (int y = GROUND + 1; y <= GROUND + 8; y++) set(h, new BlockPos(x, y, 31), BRICKS);
+        List<BlockPos> removed = new ArrayList<>();
+        for (int y = GROUND + 1; y <= GROUND + 2; y++) {
+            for (int x = 22; x <= 24; x++) removed.add(new BlockPos(x, y, 31));
+            for (int x = 32; x <= 39; x++) removed.add(new BlockPos(x, y, 31));
+        }
+        for (BlockPos p : removed) set(h, p, Blocks.AIR.defaultBlockState());
+        Warheads.CollapseProbe probe = collapse(h, new BlockPos(31, GROUND + 2, 31), 16, removed);
+        h.startSequence().thenWaitUntil(() -> h.assertTrue(probe.done(), "collapse unfinished"))
+                .thenExecute(() -> {
+                    List<BlockPos> fell = new ArrayList<>();
+                    for (int x = 18; x <= 45; x++) for (int y = GROUND + 3; y <= GROUND + 8; y++) {
+                        BlockPos p = new BlockPos(x, y, 31);
+                        if (!h.getBlockState(p).is(Blocks.BRICKS)) fell.add(p);
+                    }
+                    List<BlockPos> expected = new ArrayList<>();
+                    expected.add(new BlockPos(23, GROUND + 3, 31));
+                    for (int row = 1; row <= 3; row++) for (int x = 32 + row; x <= 39 - row; x++) expected.add(new BlockPos(x, GROUND + 2 + row, 31));
+                    h.assertTrue(fell.size() == expected.size() && fell.containsAll(expected), "fell " + fell + ", expected " + expected);
+                }).thenSucceed();
+    }
 }

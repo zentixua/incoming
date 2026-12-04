@@ -247,7 +247,7 @@ public class BunkerBusterEntity extends StrikeProjectile {
             VoxelShape shape = state.getCollisionShape(level, b);
             // Block medium: map entry (or other solid) over the axis length inside the shape; fluid in the remainder.
             double matter = entry != null && shape.isEmpty() ? len : MaterialPath.inside(shape, b, at, dir, len);
-            Penetrability medium = matter > 0 ? (entry != null ? entry : Penetrability.OTHER) : null;
+            Penetrability medium = matter > 0 ? (entry != null ? entry : Penetrability.of(state)) : null;
             // Fluid without a map entry (modded) uses water density, not other solid material.
             Penetrability liquid = fluid.isEmpty() ? null : Penetrability.find(fluid.createLegacyBlock());
             if (liquid == null && !fluid.isEmpty()) liquid = Penetrability.WATER;

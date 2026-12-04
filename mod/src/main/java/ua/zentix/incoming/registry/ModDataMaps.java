@@ -88,10 +88,21 @@ public final class ModDataMaps {
             };
         }
 
-        /** Block entry or {@link #OTHER}. */
+        /**
+         * Block entry; without one, other mods' blocks by their mining tool: wood without a block entity (boards, panels,
+         * beams: mined with an axe, no container or machine inside) as the shipped {@code #minecraft:planks} entry,
+         * otherwise {@link #OTHER} (a solid metre). Vanilla's solid axe blocks that are not boards (bookshelf, workstations,
+         * produce) have their own entries. Other mods' glass joins the shipped glazing entries through the common
+         * {@code c:glass_blocks} and {@code c:glass_panes} tags.
+         */
         public static Penetrability of(BlockState state) {
             Penetrability p = find(state);
-            return p != null ? p : OTHER;
+            if (p != null) return p;
+            if (state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_AXE) && !state.hasBlockEntity()) {
+                Penetrability boards = find(net.minecraft.world.level.block.Blocks.OAK_PLANKS.defaultBlockState());
+                if (boards != null) return boards;
+            }
+            return OTHER;
         }
 
         /** Block entry; null — absent. */

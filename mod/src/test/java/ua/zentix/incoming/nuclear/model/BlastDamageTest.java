@@ -46,29 +46,78 @@ class BlastDamageTest {
         assertEquals(jarrett, lo, 0.03 * jarrett, psi + " psi, " + tnt + " kg");
     }
 
-    /** Spec radii: Shahed demolishes a tree in ~5 m, masonry in ~3,4 m; "Tomahawk" - 11 and 7 m (Jarrett B and A). */
+    /** A wall block's median breaking level is Jarrett's B (half the walls), not A (nearly all): masonry K ≈ 5.6. */
     @Test
-    void passportRadii() {
-        assertEquals(5.1, BlastDamage.breakRange(BlastModel.kpa(5), 50), 0.6);
-        assertEquals(3.4, BlastDamage.breakRange(BlastModel.kpa(12), 50), 0.4);
-        assertEquals(10.7, BlastDamage.breakRange(BlastModel.kpa(5), 150), 1.2);
-        assertEquals(7.0, BlastDamage.breakRange(BlastModel.kpa(12), 150), 0.8);
+    void wallBlocksBreakAtJarrettB() {
+        assertEquals(BlastDamage.JARRETT_B, BlastDamage.blockRange(BlastModel.kpa(12), true), 0.08 * BlastDamage.JARRETT_B);
+        double fragile = BlastModel.kpa(BlockResponse.FRAGILE_PSI);
+        assertEquals(BlastDamage.scaledRange(fragile), BlastDamage.blockRange(fragile, true), 1e-6, "glazing keeps its own range");
+        assertEquals(BlastDamage.scaledRange(BlastModel.kpa(2)), BlastDamage.blockRange(BlastModel.kpa(2), false), 1e-9, "trees keep the pressure range");
     }
 
-    /** The nuclear wave has an impulse that is orders of magnitude higher than the curve: the response of the block in terms of pressure and impulse is the same as in terms of pressure alone. */
+    /**
+     * Glass is the first block a wave breaks: no class (the 1 psi soft blocks, leaves, logs, walls) breaks below the
+     * glazing pressure however long the load lasts, so the glass reach bounds every block's ({@code StagedExplosion.breakReach}).
+     */
+    @ParameterizedTest
+    @CsvSource({"1, true", "2, false", "4, true", "5, false", "5, true", "8, true", "12, true", "15, true", "24, true", "25, true"})
+    void nothingBreaksBelowGlass(double psi, boolean wall) {
+        double pc = BlastModel.kpa(psi);
+        assertTrue(!BlastDamage.breaks(BlastDamage.GLAZING_KPA * 0.999, 1e12, pc, wall), psi + " psi");
+        assertTrue(BlastDamage.blockRange(pc, wall) <= BlastDamage.blockRange(BlastDamage.GLAZING_KPA, true) + 1e-9, psi + " psi");
+    }
+
+    /** Spec radii: Shahed takes half the masonry walls within ~5.2 m (Jarrett B for 50 kg), "Tomahawk" within ~10.7 m. */
     @Test
-    void nuclearAnswerUnchanged() {
-        double tnt = 0.5 * 15e6;
-        for (float threshold : new float[]{0.8f, 1, 2, 4, 5, 8, 12, 15, 25}) {
-            BlockResponse r = new BlockResponse(threshold, BlockResponse.Kind.BREAK);
-            for (double range = 150; range < 6000; range *= 1.07) {
-                double psi = BlastModel.psi(BlastModel.surfaceOverpressureKpa(range, tnt));
-                double impulse = BlastModel.chemicalImpulse(range, tnt, true);
-                for (int seed = 0; seed < 64; seed++) {
-                    assertEquals(r.breaksAt(psi, seed), r.breaksAt(psi, impulse, seed), threshold + " psi on " + range + " m");
-                }
-            }
+    void passportRadii() {
+        assertEquals(BlastDamage.jarrett(BlastDamage.JARRETT_B, 50), BlastDamage.breakRange(BlastModel.kpa(12), 50), 0.5);
+        assertEquals(BlastDamage.jarrett(BlastDamage.JARRETT_B, 150), BlastDamage.breakRange(BlastModel.kpa(12), 150), 1.0);
+        assertTrue(BlastDamage.breakRange(BlastModel.kpa(5), 50) > BlastDamage.breakRange(BlastModel.kpa(12), 50) * 1.3, "wood breaks farther than masonry");
+    }
+
+    /**
+     * The guide's weapon table (docs/guide/weapons.md, "Breaks ... walls up to"): the median break radius of each wall
+     * material for each warhead, as the guide rounds it.
+     */
+    @ParameterizedTest
+    @CsvSource({
+            "12, DRONE, 5", "12, LOITER, 0.8", "12, MISSILE, 10", "12, ROCKET, 1.3",
+            "24, DRONE, 3.6", "24, LOITER, 0.6", "24, MISSILE, 7.6", "24, ROCKET, 0.9",
+            "4, DRONE, 8.5", "4, LOITER, 1.3", "4, MISSILE, 18", "4, ROCKET, 2.2"})
+    void guideWallRadii(double psi, ua.zentix.incoming.strike.WeaponType weapon, double guide) {
+        double r = BlastDamage.breakRange(BlastModel.kpa(psi), weapon.spec().charge());
+        assertEquals(guide, r, Math.max(0.1, guide * 0.04), weapon + " at " + psi + " psi: " + r);
+    }
+
+    /**
+     * An endless load (a large charge's impulse, or gases held in a room) breaks a wall block at the B-level pressure:
+     * about 5 psi for 12 psi masonry, Glasstone & Dolan 1977 §5.67 (an unreinforced brick house at 5 psi is damaged beyond
+     * repair); never below it however long it lasts.
+     */
+    @Test
+    void endlessLoadBreaksMasonryAtTheBLevel() {
+        double pc = BlastModel.kpa(12);
+        assertTrue(BlastDamage.breaks(BlastModel.kpa(6), 1e9, pc));
+        assertTrue(!BlastDamage.breaks(BlastModel.kpa(4), 1e9, pc));
+    }
+
+    /**
+     * The conventional and nuclear laws agree on a wall facing the burst: the endless-load (B-level) pressure that breaks
+     * a wall block is the incident pressure whose normal reflection is the nuke's threshold P_c, within 6 % (masonry 5.4
+     * psi reflects to 12.3, concrete 10.0 to 25.4: Jarrett's fixed B/A ratio against a reflection factor that grows with
+     * pressure).
+     */
+    @ParameterizedTest
+    @CsvSource({"12", "24"})
+    void wallLevelReflectsToTheNuclearThreshold(double psi) {
+        double pc = BlastModel.kpa(psi);
+        double lo = 1, hi = pc;
+        for (int i = 0; i < 60; i++) {
+            double m = 0.5 * (lo + hi);
+            if (BlastDamage.breaks(m, 1e12, pc)) hi = m;
+            else lo = m;
         }
+        assertEquals(pc, BlastInjury.reflectedKpa(hi), 0.06 * pc, psi + " psi: floor " + BlastModel.psi(hi) + " psi incident");
     }
 
     /** Gases 10 kg in the room 3×3×3: 2,25·(10/27)^0,72 MPa ≈ 1,1 MPa; without openings they hold, with a window 1 m² - ~0,13 s. */
@@ -82,16 +131,49 @@ class BlastDamageTest {
         assertTrue(BlastDamage.breaks(kpa, kpa * 1000 * BlastDamage.ventSeconds(200, 8), BlastModel.kpa(12 * BlockResponse.JITTER_MAX)));
     }
 
+    /**
+     * Below the UFC chart (about 0.03 kg/m³) the gases' energy bounds their pressure: a Lancet's breach share (0.44 kg)
+     * in a 100 m³ room gives 0.4 × 15 MJ/kg × 0.0044 kg/m³ = 26 kPa, below the masonry B level (the fit's 54 kPa is more
+     * than the gases hold), so brick walls stand; the Shahed's room keeps the fit.
+     */
+    @Test
+    void lightGasesInABigRoomStayWithinTheirEnergy() {
+        assertEquals(26.4, BlastDamage.quasiStaticKpa(0.44, 100), 0.1);
+        assertEquals(2250 * Math.pow(50 / 108.0, 0.72), BlastDamage.quasiStaticKpa(50, 108), 1e-9);
+        // continuous where the two meet, and never above the bound
+        for (double w = 0.01; w < 100; w *= 1.3) {
+            double kpa = BlastDamage.quasiStaticKpa(w, 100);
+            assertTrue(kpa <= 6000 * w / 100 + 1e-9 && kpa <= 2250 * Math.pow(w / 100, 0.72) + 1e-9, w + " kg: " + kpa);
+        }
+        double pc = BlastModel.kpa(12);
+        double lancet = BlastDamage.quasiStaticKpa(0.44, 100);
+        assertTrue(!BlastDamage.breaks(lancet, lancet * 1000 * BlastDamage.ventSeconds(100, 12), pc), "brick walls stand a Lancet's breach gases");
+    }
+
+    /**
+     * Gases fill a room with its windows and doorways (a 5×5×4 room with one window, or with a whole wall missing), not
+     * the air under an eave (a 24 m strip one block deep and 4 high, open along its length) or a 3×3×3 porch open on
+     * three sides: those vent within one sound crossing.
+     */
+    @Test
+    void onlyEnclosedSpacesHoldGas() {
+        assertTrue(BlastDamage.holdsGas(100, 1));
+        assertTrue(BlastDamage.holdsGas(100, 20));
+        assertTrue(BlastDamage.holdsGas(100, 0));
+        assertTrue(!BlastDamage.holdsGas(96, 104));
+        assertTrue(!BlastDamage.holdsGas(27, 27));
+    }
+
     /** A broken block at the threshold dampens the wave, deep in the zone it hardly interferes. */
     @Test
     void brokenBlockPassesTheRest() {
         double pc = BlastModel.kpa(5);
         double edge = BlastDamage.breakRange(pc, 50);
-        double near = BlastDamage.passes(BlastModel.surfaceOverpressureKpa(1, 50), BlastModel.chemicalImpulse(1, 50, true), pc);
-        double far = BlastDamage.passes(BlastModel.surfaceOverpressureKpa(edge * 0.98, 50), BlastModel.chemicalImpulse(edge * 0.98, 50, true), pc);
+        double near = BlastDamage.passes(BlastModel.surfaceOverpressureKpa(1, 50), BlastModel.chemicalImpulse(1, 50, true), pc, true);
+        double far = BlastDamage.passes(BlastModel.surfaceOverpressureKpa(edge * 0.98, 50), BlastModel.chemicalImpulse(edge * 0.98, 50, true), pc, true);
         assertTrue(near > 0.5, "at the charge " + near);
         assertTrue(far < 0.1, "at the edge " + far);
-        assertEquals(0, BlastDamage.passes(BlastModel.surfaceOverpressureKpa(edge * 1.2, 50), BlastModel.chemicalImpulse(edge * 1.2, 50, true), pc));
+        assertEquals(0, BlastDamage.passes(BlastModel.surfaceOverpressureKpa(edge * 1.2, 50), BlastModel.chemicalImpulse(edge * 1.2, 50, true), pc, true));
     }
 
     /** crater Shahed in dry soil - 2,4 m in diameter, 0,6 m in depth; ball of fuel 30 kg - 18 m, 1,4 s, ~9 cal/cm². */

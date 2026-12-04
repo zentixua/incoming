@@ -17,7 +17,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class BlastPostLayoutTest {
     @Test
     void nearbyPostsAvoidRayLatticeGapsAcrossThresholdHashes() {
-        double tnt = WeaponType.MISSILE.spec().charge();
+        // Shahed: its plank B radius (~8.5 m) keeps the outer post inside the charge layer's ray samples (no lattice ray is
+        // level: they leave a one-block layer ~15 m out), as the missile's did before wall blocks moved to Jarrett B.
+        double tnt = WeaponType.DRONE.spec().charge();
         for (int i = 0; i < 32; i++) {
             BlockPos c = new BlockPos(-10982969 + i * 997, 177, -15764973 + i * 613);
             Vec3 at = Vec3.atBottomCenterOf(c);

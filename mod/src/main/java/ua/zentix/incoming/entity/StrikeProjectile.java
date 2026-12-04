@@ -62,6 +62,7 @@ import ua.zentix.incoming.target.Target;
 import ua.zentix.incoming.target.TargetTracker;
 import ua.zentix.incoming.util.Nbt;
 import ua.zentix.incoming.warhead.DebrisSpawner;
+import ua.zentix.incoming.warhead.ContactPath;
 import ua.zentix.incoming.warhead.Warheads;
 
 import java.util.List;
@@ -1059,7 +1060,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         endRound(RoundEnd.impact(point, weapon().spec().warheadTnt()));
         discard();
         // the round's impact work lasts while its blast's jobs run (strike.ImpactWork)
-        Warheads.detonate(level, weapon(), point, this, ownerId(), r);
+        Warheads.detonate(level, weapon(), point, this, ownerId(), r, holed);
     }
 
     /**
@@ -1276,7 +1277,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         if (onTarget && armed() && Terrain.readyAlong(level, pos, aim)) {
             // Snapping to a nearby point still crosses every block between the entity and that point.
             Vec3 contact = blockContact(level, pos, aim);
-            impact(level, contact != null ? contact : aim, null);
+            impact(level, contact != null ? burst(level, contact, dir) : aim, null);
             return false;
         }
         if (exhausted()) {
@@ -1309,7 +1310,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
             }
         }
         if (blockPoint != null) {
-            if (armed()) impact(level, blockPoint, null);
+            if (armed()) impact(level, burst(level, blockPoint, dir), null);
             else crashUnarmed(level, blockPoint);
             return false;
         }
@@ -1324,6 +1325,21 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         moveAlong(level, next, dir);
         return true;
     }
+
+    /**
+     * Burst point of the warhead whose body touched a block at {@code contact} (world) heading {@code dir}: the body
+     * moves on through blocks while its impact fuze functions ({@link ContactPath#burst(ServerLevel, WeaponType, Vec3,
+     * Vec3)}); a nuclear warhead goes off where it touched.
+     */
+    private Vec3 burst(ServerLevel level, Vec3 contact, Vec3 dir) {
+        if (nuclear != null) return contact;
+        ContactPath.Burst burst = ContactPath.burst(level, weapon(), contact, dir);
+        holed = burst.holed();
+        return burst.at();
+    }
+
+    /** Blocks the body punched through after its first contact ({@link #burst}): they break with its explosion. */
+    private List<BlockPos> holed = List.of();
 
     /** First contact on an already chunk-checked segment, in world coordinates (Sable returns plot coordinates). */
     @Nullable

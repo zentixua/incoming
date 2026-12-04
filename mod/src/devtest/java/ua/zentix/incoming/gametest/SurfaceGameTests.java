@@ -279,7 +279,8 @@ public final class SurfaceGameTests {
         build(h, s, LO, HI, LO, HI, TOP);
         int step = s.slab() ? HI - LO + 1 : spacing(weapon);
         int n = s.slab() ? 1 : (HI - LO + 1) / step, first = MID - (n - 1) * step / 2;
-        h.assertTrue(s.slab() || n >= 3, weapon + ": less than three hits in a row, step " + step);
+        // the missile's masonry break radius (Jarrett B, ~10.7 m) leaves room for two hits a row on the test surface
+        h.assertTrue(s.slab() || n >= 2, weapon + ": less than two hits in a row, step " + step);
         List<BlockPos> hits = new ArrayList<>();
         for (int i = 0; i < n; i++) for (int k = 0; k < n; k++) hits.add(new BlockPos(first + step * i, TOP, first + step * k));
         for (BlockPos hit : hits) {
@@ -469,7 +470,12 @@ public final class SurfaceGameTests {
             // splinter pothole (cracked masonry) - worth
             boolean gone = !now.is(material) && !now.is(cracked);
             got.append(String.format(Locale.ROOT, " %.2f%s", p.share(), gone ? "x" : "|"));
-            if (p.share() <= 0.8 && !gone || p.share() >= 1.25 && gone) ok = false;
+            if (p.share() <= 0.8 && !gone || p.share() >= 1.25 && gone) {
+                ok = false;
+                // a wrong post names its block and threshold spread, so the site's geometry can be rebuilt
+                got.append(String.format(Locale.ROOT, "[at %s, %.2f m, spread %.3f]", p.pos().toShortString(), p.distance(),
+                        BlockResponse.jitterAt(p.pos())));
+            }
         }
         String title = what + " (R " + f(BlastDamage.breakRange(BlastModel.kpa(psi), tnt)) + " m)";
         return new Row(weapon.name(), title, "≤0,8 R broken, ≥1,25 R intact", "shares R:" + got, true, ok, "");
