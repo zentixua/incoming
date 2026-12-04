@@ -17,9 +17,9 @@ import ua.zentix.incoming.warhead.ContactPath;
 import java.util.Locale;
 
 /**
- * Where an impact-fuzed warhead goes off after its first block contact ({@link ContactPath}): the body moves on through
- * blocks by Young's law while its fuze functions. Thin boards and glass let it into the room behind; masonry and concrete
- * stop every fuzed body inside the wall.
+ * Where an impact-fuzed warhead goes off after its first block contact ({@link ContactPath}): the nose moves on through
+ * blocks by Young's law, the charge rides behind it, and the fuze functions once it meets matter. Boards and glass let a
+ * Shahed's or a missile's charge into the room behind; masonry and concrete stop the lighter bodies in the wall.
  */
 @GameTestHolder(Incoming.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -37,16 +37,23 @@ public final class ContactPathGameTests {
         for (BlockPos p : BlockPos.betweenClosed(x0, y0, z0, x1, y1, z1)) h.getLevel().setBlock(h.absolutePos(p), block.defaultBlockState(), Block.UPDATE_CLIENTS);
     }
 
-    /** A plank roof (0.04 m of boards) lets each fuzed body through: every charge goes off under the roof, in the room. */
+    /**
+     * A plank roof (0.04 m of boards): the Shahed's and the missile's noses pierce it and their charges go off below it,
+     * the Grad's nose fuze bursts it just past the boards; the Lancet stops in the boards and goes off in the roof.
+     */
     @GameTest(template = "range", timeoutTicks = 20, batch = "contact_path", skyAccess = true)
     public static void plankRoofLetsEveryBodyIntoTheRoom(GameTestHelper h) {
         fill(h, Blocks.OAK_PLANKS, 28, 16, 28, 36, 16, 36);
         Vec3 down = new Vec3(0.3, -1, 0).normalize();
+        BlockPos roof = h.absolutePos(new BlockPos(32, 16, 32));
         for (WeaponType w : new WeaponType[]{WeaponType.DRONE, WeaponType.ROCKET, WeaponType.MISSILE}) {
             ContactPath.Burst b = burst(h, w, new Vec3(32.5, 17, 32.5), down);
             h.assertTrue(h.relativeVec(b.at()).y < 16, w + " went off on the roof: " + h.relativeVec(b.at()));
-            h.assertTrue(b.holed().size() == 1, w + " hole: " + b.holed());
+            h.assertTrue(b.holed().contains(roof), w + " hole: " + b.holed());
         }
+        ContactPath.Burst lancet = burst(h, WeaponType.LOITER, new Vec3(32.5, 17, 32.5), down);
+        double y = h.relativeVec(lancet.at()).y;
+        h.assertTrue(y >= 16 && y < 17 && lancet.holed().isEmpty(), "lancet went off at y " + y + ", holed " + lancet.holed());
         h.succeed();
     }
 
@@ -64,13 +71,13 @@ public final class ContactPathGameTests {
         h.succeed();
     }
 
-    /** The missile (250 m/s) passes a plank roof as the others do, but a one-brick wall stops its fuze inside it. */
+    /** The 0.9 t missile at 250 m/s pierces a one-brick wall (Young: 0.78 m of brick) and goes off beyond it. */
     @GameTest(template = "range", timeoutTicks = 20, batch = "contact_path", skyAccess = true)
-    public static void missileStopsInABrickWall(GameTestHelper h) {
+    public static void missilePiercesABrickWall(GameTestHelper h) {
         fill(h, Blocks.BRICKS, 30, 12, 28, 30, 16, 36);
         ContactPath.Burst b = burst(h, WeaponType.MISSILE, new Vec3(30 - 1e-5, 14.5, 32.5), new Vec3(1, -0.2, 0).normalize());
         double x = h.relativeVec(b.at()).x;
-        h.assertTrue(x >= 30 && x < 31, "missile burst outside the wall: " + h.relativeVec(b.at()));
+        h.assertTrue(x > 31 && b.holed().contains(h.absolutePos(new BlockPos(30, 14, 32))), "missile burst at " + h.relativeVec(b.at()) + ", holed " + b.holed());
         h.succeed();
     }
 

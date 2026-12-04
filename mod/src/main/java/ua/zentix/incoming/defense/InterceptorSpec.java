@@ -130,7 +130,7 @@ public record InterceptorSpec(double radarRange, double engageRange, int railTic
      * physical flight (air-defense step).
      */
     static final Passport M96 = new Passport(420, 5.65, 0.24, 1000, 20, 1000, 120_000, 5, 30_000,
-            new Article.Charge(10, 10, 14, 0.24, 0), 5, new Article.SolidMotor(15 * 2350, 2350, 11, 0), new Article.SolidMotor(3 * 2350, 2350, (300 - 30) / 20.0, 0));
+            new Article.Charge(10, 10, 14, 0.24, 0, 0, true), 5, new Article.SolidMotor(15 * 2350, 2350, 11, 0), new Article.SolidMotor(3 * 2350, 2350, (300 - 30) / 20.0, 0));
 
     /**
      * 9M96 SAM missile ({@link #M96}). Game model, not physical (slower than the real one so flight is visible):

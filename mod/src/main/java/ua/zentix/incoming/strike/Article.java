@@ -110,8 +110,8 @@ public record Article(double dryMass, double launchMass, double length, double d
 
     /**
      * Real impact conditions: release or launch from real height and range (law checks, {@code WeaponSpecTest}).
-     * In game, flight uses its own model with game altitudes and speeds: penetration takes entity impact speed
-     * and angle at world flight end, rather than these.
+     * In game, flight uses its own model with game altitudes and speeds: the fuze path ({@code warhead.ContactPath})
+     * takes this real speed with the game flight's direction at the target.
      *
      * @param speed speed, m/s
      * @param angle trajectory angle to horizon, ° (90 vertical)
@@ -126,10 +126,14 @@ public record Article(double dryMass, double launchMass, double length, double d
      * @param caseMass warhead casing mass, kg: fragments ({@code warhead.FragmentModel})
      * @param diameter outer warhead casing diameter, m: explosive cylinder in steel shell; wall thickness and
      * length follow from explosive and casing masses ({@code FragmentModel})
-     * @param fuze impact fuze function time, s: from the body's first block contact to detonation; the body moves on
-     * through blocks meanwhile ({@code warhead.ContactPath}); 0 means the charge goes off at contact
+     * @param fuze impact fuze function time, s: from the moment the fuze meets matter to detonation; the body moves on
+     * through blocks meanwhile ({@code warhead.ContactPath}); 0 means the charge goes off at first contact
+     * @param nose distance from the body's nose tip back to the front of the charge, m: the airframe ahead of the
+     * charge crushes on what stops it and pierces what it passes
+     * @param tipFuze the fuze senses impact at the nose tip (a nose fuze); otherwise it sits at the charge and senses
+     * only matter the nose has not already pierced
      */
-    public record Charge(double tnt, double explosive, double caseMass, double diameter, double fuze) {}
+    public record Charge(double tnt, double explosive, double caseMass, double diameter, double fuze, double nose, boolean tipFuze) {}
 
     /**
      * Penetrating body: mass, diameter, and length belong to the article; here only the nose.
