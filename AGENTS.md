@@ -214,7 +214,10 @@ session records and machine notes stay outside the repository.
 - **Ready-made first** (Artem, 22.10): mods, libraries, tools (Modrinth, CurseForge, GitHub; Fabric via Roxy/Sinytra
   Connector) and the mod's own systems before custom code; a part that exists elsewhere is studied there, not
   reinvented; a new renderer only with a frame or measurement showing the existing one fails; custom code gets its
-  reason in one PR line. A helpful new mod or library: try briefly, tell Artem what it gives and costs; a new required
+  reason in one PR line. **Foundations follow the proven architecture** (Artem, 04.12): a system other parts build on
+  (rendering paths such as volume smoke, simulation cores, networking) uses the architecture the industry published
+  and polished for it, mapped item by item in a design document and checked by an independent design review before
+  code; home-made technique only where no published method fits, with its reason. A helpful new mod or library: try briefly, tell Artem what it gives and costs; a new required
   pack mod needs his word.
 - **License** (Artem, 22.10, 29.11): GPL-3.0-only. Any mod, of any license, may be downloaded, read and decompiled for
   reference; code is copied only under compatible licenses (GPL-3.0, MIT, CC0), from others ideas only.
