@@ -1820,6 +1820,9 @@ void main() {
     // float32 fraction sum may exceed 1 by an ulp — pallValid would reject the pixel
     vec4 res = vec4(shown, min(transmit, 1.0));
     fragColor = pallValid(res) ? res : vec4(0.0, 0.0, 0.0, -1.0);
+    // diag (not for merge): invalid rays shown, magenta NaN light, cyan light over the limit, yellow transmittance out of range
+    if ((int(PallRayDiag + 0.5) & 131072) != 0 && !pallValid(res))
+        fragColor = any(isnan(res.rgb)) ? vec4(1.0, 0.0, 1.0, 0.2) : any(greaterThanEqual(abs(res.rgb), vec3(6.0e4))) ? vec4(0.0, 1.0, 1.0, 0.2) : vec4(1.0, 1.0, 0.0, 0.2);
 #ifdef PALL_HERO
     heroColor = vec4(min(gHeroLight, vec3(6.0e4)), clamp(gHeroTr, 0.0, 1.0));
 #endif
@@ -1850,6 +1853,9 @@ void main() {
     heroSetup(dir, scene, jitter, ndc);
     vec4 res = vec4(pallShown(gHeroLight, max(1.0 - gHeroTr - gHeroHaze, 0.0)) + gHeroHaze * pallAirLight(dir), min(gHeroTr, 1.0));
     fragColor = pallValid(res) ? res : vec4(0.0, 0.0, 0.0, -1.0);
+    // diag (not for merge): invalid rays shown, magenta NaN light, cyan light over the limit, yellow transmittance out of range
+    if ((int(PallRayDiag + 0.5) & 131072) != 0 && !pallValid(res))
+        fragColor = any(isnan(res.rgb)) ? vec4(1.0, 0.0, 1.0, 0.2) : any(greaterThanEqual(abs(res.rgb), vec3(6.0e4))) ? vec4(0.0, 1.0, 1.0, 0.2) : vec4(1.0, 1.0, 0.0, 0.2);
     heroColor = vec4(min(gHeroLight, vec3(6.0e4)), clamp(gHeroTr, 0.0, 1.0));
 }
 
