@@ -120,7 +120,9 @@ class ScreenGridRev3ProbeTest {
      * The carve's per-pixel walk on a raid's grid lists (RaidTilesTest raids, the shader's bins, box tests and weights; no densities,
      * so "taken" counts box crossings, each a heroLoad, heroChord and three envelope samples in the shader): list entries read and
      * boxes taken a ray within GRID_CARVE_READS and GRID_CARVE (inside a 300-strike raid, unbounded, a ray read 1601 entries on
-     * average, 3426 at most), and the share of rays a bound stops.
+     * average, 3426 at most), and the share of rays a bound stops. A ray GRID_CARVE stops draws the cells' blur past the stop beside
+     * one in the next tile carved whole: a straight seam on the tile line through a raid's cloud. No ray of a 150-strike raid seen
+     * from 400 m or 2 km stops at it (only GRID_CARVE stops are counted; GRID_CARVE_READS stops most rays inside a raid).
      */
     @Test
     void carveWalkCost() throws IOException {
@@ -130,21 +132,24 @@ class ScreenGridRev3ProbeTest {
         Matrix4f far = new Matrix4f().perspective((float) Math.toRadians(70), 16 / 9f, 0.05f, 8000f).lookAt(0, 0, 0, 0, -0.03f, 1, 0, 1, 0);
         for (int strikes : new int[]{150, 300}) {
             walk(strikes, new net.minecraft.world.phys.Vec3(0, 100, 0), RaidTilesTest.view(), "inside");
-            walk(strikes, new net.minecraft.world.phys.Vec3(0, 30, -1800), far, "2 km");
-            walk(strikes, new net.minecraft.world.phys.Vec3(0, 2, -400), new Matrix4f().perspective((float) Math.toRadians(70), 16 / 9f, 0.05f,
-                    8000f).lookAt(0, 0, 0, 0, 0.25f, 1, 0, 1, 0), "under the base, 400 m");
+            long far2 = walk(strikes, new net.minecraft.world.phys.Vec3(0, 30, -1800), far, "2 km");
+            long near400 = walk(strikes, new net.minecraft.world.phys.Vec3(0, 2, -400), new Matrix4f().perspective((float) Math.toRadians(70),
+                    16 / 9f, 0.05f, 8000f).lookAt(0, 0, 0, 0, 0.25f, 1, 0, 1, 0), "under the base, 400 m");
+            if (strikes == 150) assertTrue(far2 == 0 && near400 == 0, "rays GRID_CARVE stops in a 150-strike raid seen from 2 km "
+                    + far2 + ", from 400 m " + near400 + ": tile seams through its cloud");
         }
         // headers, entries and the boxes taken: bounded at any strike count
         assertTrue(mostReadsAll <= HeroTiles.BINS + 3 * readsMost, "carve texel reads a ray, at most " + mostReadsAll);
     }
 
-    private void walk(int strikes, net.minecraft.world.phys.Vec3 eye, Matrix4f view, String name) {
+    /** Rays GRID_CARVE stopped (not GRID_CARVE_READS). */
+    private long walk(int strikes, net.minecraft.world.phys.Vec3 eye, Matrix4f view, String name) {
         float[] table = new float[MushroomField.WIDTH * MushroomField.ROWS * 4];
         int n = RaidTilesTest.raid(table, strikes, 7, eye);
         HeroTilesAccess.reset();
         HeroTilesAccess.bin(table, n, view, 10, true, false);
         double gridFar = HeroTilesAccess.gridFar();
-        if (gridFar <= 0) return;
+        if (gridFar <= 0) return 0;
         double growth = Math.log(gridFar) / SLICES;
         Matrix4f inv = new Matrix4f(view).invert();
         Vector3f forward = new Vector3f();
@@ -154,7 +159,7 @@ class ScreenGridRev3ProbeTest {
             forward.set(p.x / p.w, p.y / p.w, p.z / p.w).normalize();
         }
         int base = MushroomField.HERO_ROW * MushroomField.WIDTH * 4, lists = MushroomField.GRID_ROW * MushroomField.WIDTH * 4;
-        long rays = 0, reads = 0, takenAll = 0, stops = 0, withAny = 0;
+        long rays = 0, reads = 0, takenAll = 0, stops = 0, carveStops = 0, withAny = 0;
         int mostReads = 0, mostTaken = 0;
         for (int py = 0; py < 180; py++)
             for (int px = 0; px < 320; px++) {
@@ -179,6 +184,7 @@ class ScreenGridRev3ProbeTest {
                     for (int i = 0; i < count; i++) {
                         if (entries >= readsMost || taken >= carveMost) {
                             stopped = true;
+                            if (taken >= carveMost) carveStops++;
                             break;
                         }
                         entries++;
@@ -204,9 +210,10 @@ class ScreenGridRev3ProbeTest {
                 takenAll += taken;
             }
         System.out.printf(Locale.ROOT, "%s, %d strikes: rays %d (%d with grid lists); texel reads a ray mean %.0f, most %d; boxes taken a ray mean"
-                        + " %.1f, most %d; rays a bound stops %.1f %%%n", name, strikes, rays, withAny, (double) reads / rays, mostReads,
-                (double) takenAll / rays, mostTaken, 100.0 * stops / rays);
+                        + " %.1f, most %d; rays a bound stops %.1f %% (GRID_CARVE %d)%n", name, strikes, rays, withAny, (double) reads / rays,
+                mostReads, (double) takenAll / rays, mostTaken, 100.0 * stops / rays, carveStops);
         mostReadsAll = Math.max(mostReadsAll, mostReads);
+        return carveStops;
     }
 
     int readsMost, carveMost, mostReadsAll;
