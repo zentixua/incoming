@@ -22,6 +22,7 @@ import ua.zentix.incoming.strike.Article;
 import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.warhead.BreachModel;
+import ua.zentix.incoming.warhead.ContactPath;
 import ua.zentix.incoming.warhead.Warheads;
 
 import java.util.ArrayList;
@@ -127,7 +128,13 @@ public final class ThicknessHouseGameTests {
         var support = Warheads.support(level, at, charge, source.getDeltaMovement().normalize(), source);
         if (hit != Hit.GROUND) h.assertTrue(support.isPresent() && (support.get().slab() > 0) == breach,
                 "normal contact decision differs from material path / FM radius: " + path + " / " + radius + ", " + support);
-        Warheads.testDetonate(level, weapon, at, source, 0x544849434bL);
+        // The fuzed body moves on from its contact as in flight (StrikeProjectile.burst): the charge goes off where the fuze fires.
+        Article article = weapon.spec().striker().article();
+        Vec3 burst = ContactPath.burst(level, article, weapon.spec().fuze(), at, source.getDeltaMovement().normalize(), article.impact().speed());
+        // A mob in the middle of the room, away from the impact axis: what the room's occupants get.
+        var mob = h.spawnWithNoFreeWill(EntityType.VILLAGER, new Vec3(31.5, 12, 33.5));
+        float health = mob.getHealth();
+        Warheads.testDetonate(level, weapon, burst, source, 0x544849434bL);
         boolean[] logged = {false};
         h.succeedWhen(() -> {
             h.assertTrue(StrikeWorld.get(level).idle(), "strike unfinished");
@@ -141,8 +148,9 @@ public final class ThicknessHouseGameTests {
             }
             if (!logged[0]) {
                 logged[0] = true;
-                Incoming.LOG.info("THICKBENCH {} | {} | {} | walls={} roof={} glass={} ground={} | materialPath={} FM={}",
-                        weapon, house, hit, walls, roof, glass, ground, path, radius);
+                Incoming.LOG.info("THICKBENCH {} | {} | {} | walls={} roof={} glass={} ground={} | mob={}/{} | burst={} | materialPath={} FM={}",
+                        weapon, house, hit, walls, roof, glass, ground, mob.isAlive() ? String.format(Locale.ROOT, "%.1f", mob.getHealth()) : "dead",
+                        health, h.relativeVec(burst), path, radius);
             }
             // Law-derived lower bound: a normally penetrable charge must open its contact cell through every layer.
             // This tests the whole strike, not only its support probe. A nonpenetrable thick wall retains the axial rear cell.

@@ -56,12 +56,14 @@ import ua.zentix.incoming.strike.RoundRef;
 import ua.zentix.incoming.strike.StrikeService;
 import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.strike.VirtualFlights;
+import ua.zentix.incoming.strike.Article;
 import ua.zentix.incoming.strike.WeaponSpec;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.target.Target;
 import ua.zentix.incoming.target.TargetTracker;
 import ua.zentix.incoming.util.Nbt;
 import ua.zentix.incoming.warhead.DebrisSpawner;
+import ua.zentix.incoming.warhead.ContactPath;
 import ua.zentix.incoming.warhead.Warheads;
 
 import java.util.List;
@@ -1276,7 +1278,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         if (onTarget && armed() && Terrain.readyAlong(level, pos, aim)) {
             // Snapping to a nearby point still crosses every block between the entity and that point.
             Vec3 contact = blockContact(level, pos, aim);
-            impact(level, contact != null ? contact : aim, null);
+            impact(level, contact != null ? burst(level, contact, dir) : aim, null);
             return false;
         }
         if (exhausted()) {
@@ -1309,7 +1311,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
             }
         }
         if (blockPoint != null) {
-            if (armed()) impact(level, blockPoint, null);
+            if (armed()) impact(level, burst(level, blockPoint, dir), null);
             else crashUnarmed(level, blockPoint);
             return false;
         }
@@ -1323,6 +1325,19 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         if (leavesTickingChunks(level, next)) return false;
         moveAlong(level, next, dir);
         return true;
+    }
+
+    /**
+     * Burst point of the warhead whose body touched a block at {@code contact} (world) heading {@code dir}: the body
+     * moves on through blocks while its impact fuze functions ({@link ContactPath}), at the article's real impact
+     * speed (game approach speeds are not physical; at the target everything is real). A craft hull is no world block:
+     * a craft contact bursts where it touched.
+     */
+    private Vec3 burst(ServerLevel level, Vec3 contact, Vec3 dir) {
+        WeaponSpec spec = weapon().spec();
+        Article article = spec.striker().article();
+        if (article.impact() == null || !SubLevels.near(level, contact, 1).isEmpty()) return contact;
+        return ContactPath.burst(level, article, spec.fuze(), contact, dir, article.impact().speed());
     }
 
     /** First contact on an already chunk-checked segment, in world coordinates (Sable returns plot coordinates). */

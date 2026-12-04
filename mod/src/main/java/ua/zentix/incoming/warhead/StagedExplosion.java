@@ -205,6 +205,10 @@ final class StagedExplosion implements UnitQueue.Job {
     int breached;
     /** Breach ray blocks (removed if breached). */
     private final LongArrayList breachPath = new LongArrayList();
+    /** Void cells where breach rays came out behind the obstacle, with their ray counts ({@link #gas}). */
+    private final it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap behind = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
+    /** Share of the charge's gases in {@link #room}: 1 around the charge, the breaching rays' share behind a breach. */
+    private double gasShare = 1;
     /** Explosions required to finish first (strike secondaries await main). */
     private final List<StagedExplosion> after;
     private final Vec3 at;
@@ -651,7 +655,10 @@ final class StagedExplosion implements UnitQueue.Job {
             }
             // Approximation: wave beyond breach as open field at same center distance (breach energy
             // not deducted), upper estimate behind slab.
-            if (!liquid[0]) wave(level, e, breach.at(), dx, dy, dz, out, 1, breachPath.getLong(breachPath.size() - 1));
+            if (!liquid[0]) {
+                behind.addTo(BlockPos.containing(breach.at().add(dx * (out + 1e-3), dy * (out + 1e-3), dz * (out + 1e-3))).asLong(), 1);
+                wave(level, e, breach.at(), dx, dy, dz, out, 1, breachPath.getLong(breachPath.size() - 1));
+            }
         }
         nextRay = end;
         time(ExplosionStage.RAYS, t);
@@ -711,8 +718,9 @@ final class StagedExplosion implements UnitQueue.Job {
     private boolean gas(ServerLevel level) {
         long t = System.nanoTime();
         room = Room.find(level, centre, chosen);
+        if (room == null) behindBreach(level);
         if (room != null) {
-            double kpa = BlastDamage.quasiStaticKpa(charge, room.cells().size());
+            double kpa = BlastDamage.quasiStaticKpa(charge * gasShare, room.cells().size());
             double seconds = BlastDamage.ventSeconds(room.cells().size(), room.vents());
             double psi = BlastModel.psi(kpa), impulse = Double.isInfinite(seconds) ? Double.MAX_VALUE : kpa * 1000 * seconds;
             room = new Room(room.cells(), room.walls(), room.vents(), kpa);
@@ -738,6 +746,44 @@ final class StagedExplosion implements UnitQueue.Job {
         time(ExplosionStage.RAYS, t);
         phase = Phase.DETONATE;
         return true;
+    }
+
+    /** Rooms tried behind a breach: the cells the most breaching rays reached first (each try walks up to {@link #ROOM_CELLS}). */
+    private static final int BEHIND_TRIES = 3;
+
+    /**
+     * Contact charge outside any enclosure that breached its obstacle: the gases the breaching rays carried (their share
+     * of all rays, a solid-angle share of the detonation products, est.) follow the breach into the space behind it. If
+     * that space is enclosed (room, cave, bunker, hold), it becomes the charge's room with that gas share; the breach
+     * itself is one of its vents. Without a breach, or with open air behind, no room.
+     */
+    private void behindBreach(ServerLevel level) {
+        if (behind.isEmpty()) return;
+        long[] cells = behind.keySet().toLongArray();
+        it.unimi.dsi.fastutil.longs.LongArrays.quickSort(cells, (a, b) -> Integer.compare(behind.get(b), behind.get(a)));
+        LongOpenHashSet tried = new LongOpenHashSet();
+        int tries = 0;
+        for (long cell : cells) {
+            if (tried.contains(cell)) continue;
+            if (tries++ >= BEHIND_TRIES) return;
+            Room found = Room.find(level, Vec3.atCenterOf(BlockPos.of(cell)), chosen);
+            if (found == null) {
+                tried.add(cell);
+                continue;
+            }
+            int rays = 0;
+            for (var entry : behind.long2IntEntrySet()) {
+                if (found.cells().contains(entry.getLongKey())) rays += entry.getIntValue();
+            }
+            room = found;
+            gasShare = (double) rays / rays();
+            return;
+        }
+    }
+
+    /** Tests: gas share of the charge's room (1 around the charge, the breaching rays' share behind a breach); 0 without a room. */
+    double roomGasShare() {
+        return room == null ? 0 : gasShare;
     }
 
     /**

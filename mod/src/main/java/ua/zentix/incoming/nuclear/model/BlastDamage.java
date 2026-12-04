@@ -14,9 +14,13 @@ import java.util.concurrent.ConcurrentHashMap;
  * scaled range where blast pressure falls to the threshold. For a small charge, impulse dominates: the blast is shorter
  * than the wall's response time, and radius grows as W^⅔.
  *
- * <p><b>Block curve.</b> The block pressure threshold P_c is the nuclear blast threshold ({@code BlockResponse}): K is the
- * scaled range where a large surface charge's pressure equals P_c (12 psi masonry — 3.6, 5 psi wood — 5.6, like Jarrett's
- * A and B). Blast points (P, I) at Jarrett's radius for that K, for charges from 1 kg to 10⁷ kg, form the equal-damage
+ * <p><b>Block curve.</b> The block pressure threshold P_c is the nuclear blast threshold ({@code BlockResponse}): the
+ * scaled range where a large surface charge's pressure equals P_c (12 psi masonry — 3.6) is Jarrett's A, the radius where a
+ * house is nearly completely demolished, so nearly every wall block there breaks. A block is one piece of wall: its
+ * median breaking level is where half the walls go, Jarrett's B (50–75 % of external walls). Structural blocks
+ * (above {@link #GLAZING_KPA}) therefore break at K = that range × B/A (masonry 5.3, 5 psi wood 8.2); with the
+ * ±15 % threshold spread ({@code BlockResponse}) nearly all of them go at A and none beyond Cb. Glazing keeps its own
+ * range: Jarrett's windows level D is a separate datum, and glass is not a wall. Blast points (P, I) at Jarrett's radius for that K, for charges from 1 kg to 10⁷ kg, form the equal-damage
  * curve: a block breaks if its (P, I) point lies above and right of the curve. The hyperbola (P − P_c)(I − I_c) = k does
  * not reproduce this relation: for 3–2400 kg charges its error against Jarrett is 30–60 %, so the curve is tabulated from
  * the formula itself. Approximations: Jarrett was derived for brick houses and 50–1000 kg bombs; the same 3175 kg
@@ -38,6 +42,11 @@ public final class BlastDamage {
     private static final int PER_DECADE = 20, NODES = 7 * PER_DECADE + 1;
     /** “Infinitely large” charge — used to derive threshold K. */
     private static final double HUGE = 1e12;
+    /**
+     * Glazing threshold, kPa (0.8 psi, {@code BlockResponse.FRAGILE_PSI}): blocks this weak or weaker are windows, not
+     * walls, and keep their pressure range unscaled.
+     */
+    public static final double GLAZING_KPA = BlastModel.kpa(0.8);
     /** Opening discharge coefficient and gas speed through it, m/s (est.). */
     private static final double VENT_CD = 0.6, VENT_SPEED = 340;
 
@@ -57,22 +66,32 @@ public final class BlastDamage {
         return BlastModel.rangeForSurfaceOverpressure(pcKpa, HUGE) / Math.cbrt(HUGE);
     }
 
+    /**
+     * Jarrett K, m/kg^⅓, at which half the blocks of threshold {@code pcKpa} break: structural blocks at Jarrett's B
+     * level ({@link #scaledRange} × B/A), glazing at its own range.
+     */
+    public static double blockRange(double pcKpa) {
+        double k = scaledRange(pcKpa);
+        return pcKpa > GLAZING_KPA * (1 + 1e-9) ? k * JARRETT_B / JARRETT_A : k;
+    }
+
     /** Radius where charge {@code tntKg} breaks a block of threshold {@code pcKpa} in an open field, m (Jarrett). */
     public static double breakRange(double pcKpa, double tntKg) {
-        return jarrett(scaledRange(pcKpa), tntKg);
+        return jarrett(blockRange(pcKpa), tntKg);
     }
 
     /**
      * Impulse, Pa·s, at which a blast of pressure {@code pKpa} breaks a block of threshold {@code pcKpa}; infinity — pressure
-     * below threshold (will not break it however long it lasts).
+     * below the curve's endless-load level (P_c for glazing, the B-level pressure for structural blocks): will not break
+     * it however long it lasts.
      */
     public static double impulseToBreak(double pKpa, double pcKpa) {
-        if (pKpa <= pcKpa) return Double.POSITIVE_INFINITY;
         Curve c = CURVES.computeIfAbsent(pcKpa, Curve::new);
+        if (pKpa <= c.floor) return Double.POSITIVE_INFINITY;
         double[] p = c.p, i = c.i;
         if (pKpa >= p[0]) return i[0];
         int last = p.length - 1;
-        if (pKpa <= p[last]) return i[last] * (p[last] - pcKpa) / (pKpa - pcKpa);
+        if (pKpa <= p[last]) return i[last] * (p[last] - c.floor) / (pKpa - c.floor);
         int lo = 0, hi = last;
         while (hi - lo > 1) {
             int m = (lo + hi) >>> 1;
@@ -112,9 +131,12 @@ public final class BlastDamage {
     /** Equal-damage curve for threshold P_c: pressure decreases, impulse increases with charge. */
     private static final class Curve {
         final double[] p = new double[NODES], i = new double[NODES];
+        /** Pressure below which no impulse breaks the block: the curve's level for an endless load, kPa. */
+        final double floor;
 
         Curve(double pcKpa) {
-            double k = scaledRange(pcKpa);
+            double k = blockRange(pcKpa);
+            floor = BlastModel.surfaceOverpressureKpa(k * Math.cbrt(HUGE), HUGE);
             for (int j = 0; j < NODES; j++) {
                 double w = Math.pow(10, (double) j / PER_DECADE);
                 double r = jarrett(k, w);

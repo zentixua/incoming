@@ -716,6 +716,12 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
         return w == null ? 0 : w.tnt();
     }
 
+    /** Striking article's impact fuze function time, s ({@link Article.Charge#fuze}); 0 without a conventional warhead. */
+    public double fuze() {
+        Article.Charge w = striker().article().warhead();
+        return w == null ? 0 : w.fuze();
+    }
+
     /**
      * Tank fuel at impact, kg ({@link Article#fuelAtImpact}): burns in explosion fireball (client visuals/sound).
      * Data, not flight logic: flight does not read it.
@@ -820,6 +826,22 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     // ---- real article specifications ({@link Article}); game speeds/heights in {@link Airframe} are not physical.
 
     /**
+     * Instantaneous impact fuze function time, s (est.): Grad's MRV-U in its instantaneous setting "O" functions faster than its shortest delay setting, 0.001–0.005 s
+     * (Arcus JSC, "Fuze MRV-U", https://arcus.bg/?p=22311); taken as half of it. Shahed-136 and Lancet contact fuzes
+     * are unpublished and use the same value. At impact speed the body moves 4–17 cm meanwhile: it passes a plank
+     * roof or a window, never a masonry wall ({@code warhead.ContactPath}).
+     */
+    static final double CONTACT_FUZE = 0.0005;
+
+    /**
+     * Tomahawk WDU-36/B fuze delay, s (est.): unpublished; the shortest delay of the US general-purpose FMU-139 fuze
+     * family (instantaneous, 10, 25, 60 ms; Fighter Pilot Podcast, "Understanding the FMU-139",
+     * https://www.fighterpilotpodcast.com/post/understanding-the-fmu-139-and-its-employment-options). At 250 m/s the
+     * missile goes off 2.5 m past its first contact unless a wall stops it first: inside the building it strikes.
+     */
+    static final double MISSILE_FUZE = 0.010;
+
+    /**
      * Shahed-136: 200 kg (Geran-2 up to 240), length 3.5 m, span 2.5 m, maximum ~185 km/h = 51 m/s at full power
      * (Wikipedia “HESA Shahed 136”); body Ø ~0.5 m (est.) (from photos). Launch fuel (est.) ~50 kg (30–70; 71 l
      * tank stated only for 90 kg warhead variant). Open data conflict: full-power 50 kg lasts ~550 km (4.6 g/s);
@@ -833,7 +855,7 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * fuselage nose). Impact fuel (est.) 30 kg gasoline (10–50, by path traveled).
      */
     static final Article DRONE_ARTICLE = new Article(150, 200, 3.5, 0.5, 2.5, 0.3, DRONE_PISTON, DRONE_BOOSTER,
-            new Article.Envelope(51.4, 105, 2000), new Article.Impact(99, 60), new Article.Charge(50, 40, 10, 0.4), 30, null);
+            new Article.Envelope(51.4, 105, 2000), new Article.Impact(99, 60), new Article.Charge(50, 40, 10, 0.4, CONTACT_FUZE), 30, null);
 
     /**
      * BGM-109 Tomahawk Block IV: 1.3 t without booster, 5.56 m, Ø 0.52 m, span 2.67 m, M0.74 ≈ 250 m/s (880
@@ -846,7 +868,7 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * and fireball size).
      */
     static final Article MISSILE_ARTICLE = new Article(925, 1310, 5.56, 0.52, 2.67, 0.078, MISSILE_TURBOFAN, MISSILE_BOOSTER,
-            new Article.Envelope(250, 250, 40), new Article.Impact(250, 45), new Article.Charge(150, 120, 190, 0.5), 275, null);
+            new Article.Envelope(250, 250, 40), new Article.Impact(250, 45), new Article.Charge(150, 120, 190, 0.5, MISSILE_FUZE), 275, null);
 
     /**
      * B-2 Spirit: empty 71.7 t, takeoff up to 170.6 t, length 21 m, height 5.2 m, span 52.4 m, cruise M0.85 (~250
@@ -870,7 +892,7 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * penetrating bodies 6–9 calibers); at 511 m/s gives MOP 8.4–9.3 m rock penetration (S ≈ 0.84).
      */
     static final Article BOMB_ARTICLE = new Article(13_600, 13_600, 6.2, 0.8, 0.8, 0.15, null, null,
-            new Article.Envelope(250, 511, 12_000), new Article.Impact(511, 64), new Article.Charge(2423, 2423, 9_900, 0.8), 0,
+            new Article.Envelope(250, 511, 12_000), new Article.Impact(511, 64), new Article.Charge(2423, 2423, 9_900, 0.8, 0), 0,
             new Article.Penetrator(BOMB_NOSE_CRH));
 
     /**
@@ -891,7 +913,7 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * equals explosive mass (as before), casing 12 kg, Ø 122 mm caliber.
      */
     static final Article ROCKET_ARTICLE = new Article(46.6, 66.6, 2.87, 0.122, 0.122, 0.0034, null, ROCKET_MOTOR,
-            new Article.Envelope(683, 683, 0), new Article.Impact(337, 62), new Article.Charge(6.4, 6.4, 12, 0.122), 0, null);
+            new Article.Envelope(683, 683, 0), new Article.Impact(337, 62), new Article.Charge(6.4, 6.4, 12, 0.122, CONTACT_FUZE), 0, null);
 
     /**
      * Lancet-3: 12 kg, warhead 3 kg, 80–110 km/h, dive up to ~300 km/h from 600–800 m (Wikipedia “ZALA Lancet”,
@@ -901,7 +923,7 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * 0.7 kg, Ø ~0.12 m (est.) (inside 0.2 m body). No fuel (battery).
      */
     static final Article LOITER_ARTICLE = new Article(12, 12, 1.65, 0.2, 1.2, 0.028, LOITER_MOTOR, null,
-            new Article.Envelope(30.6, 83, 700), new Article.Impact(82, 70), new Article.Charge(3, 2.3, 0.7, 0.12), 0, null);
+            new Article.Envelope(30.6, 83, 700), new Article.Impact(82, 70), new Article.Charge(3, 2.3, 0.7, 0.12, CONTACT_FUZE), 0, null);
 
     // ---- sound specs ({@link Noise}): source laws from engine values above; (est.) marks a class-based estimate.
 

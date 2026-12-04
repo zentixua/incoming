@@ -330,6 +330,11 @@ public final class Warheads {
         public int breached() {
             return job.breached;
         }
+
+        /** Share of the charge's gases in its room: 1 around the charge, the breaching rays' share behind a breach; 0 none. */
+        public double roomGasShare() {
+            return job.roomGasShare();
+        }
     }
 
     /** {@code ExplosionEvent.Detonate}, {@code HIGHEST}: a craft blast's block list before claim handlers edit it. */

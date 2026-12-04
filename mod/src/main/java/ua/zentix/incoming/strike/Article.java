@@ -126,8 +126,10 @@ public record Article(double dryMass, double launchMass, double length, double d
      * @param caseMass warhead casing mass, kg: fragments ({@code warhead.FragmentModel})
      * @param diameter outer warhead casing diameter, m: explosive cylinder in steel shell; wall thickness and
      * length follow from explosive and casing masses ({@code FragmentModel})
+     * @param fuze impact fuze function time, s: from the body's first block contact to detonation; the body moves on
+     * through blocks meanwhile ({@code warhead.ContactPath}); 0 means the charge goes off at contact
      */
-    public record Charge(double tnt, double explosive, double caseMass, double diameter) {}
+    public record Charge(double tnt, double explosive, double caseMass, double diameter, double fuze) {}
 
     /**
      * Penetrating body: mass, diameter, and length belong to the article; here only the nose.
