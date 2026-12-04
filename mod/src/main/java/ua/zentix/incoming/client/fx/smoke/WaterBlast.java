@@ -106,8 +106,8 @@ public final class WaterBlast {
     private final CloudModel.Air air;
     /** Charge, kg TNT. */
     private final double kg;
-    /** The products' soot the column takes from the ball, kg, and its visible life, s ({@link CloudModel#waterSoot}). */
-    public final double soot, sootLife;
+    /** The products' soot the column takes from the ball, kg ({@link CloudModel#waterSoot}). */
+    public final double soot;
     /** Mist lifetime, s (computed once). */
     private double mistLife = -1;
 
@@ -117,18 +117,16 @@ public final class WaterBlast {
      * @param waterDepth water depth below explosion, m (unknown is infinity: deep)
      */
     public WaterBlast(double tntKg, double depthM, double waterDepth, CloudModel.Air air) {
-        this(tntKg, depthM, waterDepth, air, 0, 0);
+        this(tntKg, depthM, waterDepth, air, 0);
     }
 
     /**
      * The same with the burst's products: {@code sootKg} of soot the column's water carries once the ball has handed it over
-     * ({@link CloudModel#waterSoot}), seen for {@code sootLife} s ({@link CloudModel#productsLife}): with each jet's water
-     * while it flies, in the base surge after it lands.
+     * ({@link CloudModel#waterSoot}): with each jet's water while it flies, then in the surge's drops ({@link #blobs}).
      */
-    public WaterBlast(double tntKg, double depthM, double waterDepth, CloudModel.Air air, double sootKg, double sootLife) {
+    public WaterBlast(double tntKg, double depthM, double waterDepth, CloudModel.Air air, double sootKg) {
         this.air = air;
         soot = Math.max(0, sootKg);
-        this.sootLife = soot > 0 ? Math.max(0, sootLife) : 0;
         kg = tntKg;
         depth = Math.max(0, depthM);
         this.waterDepth = waterDepth > 0 ? waterDepth : Double.POSITIVE_INFINITY;
@@ -288,8 +286,8 @@ public final class WaterBlast {
     }
 
     /**
-     * Surge lifetime, s since explosion: while ring-clump transverse optical depth exceeds threshold (with settling), and as long
-     * as the products' soot it carries is seen ({@link #sootLife}).
+     * Surge lifetime, s since explosion: while ring-clump transverse optical depth (its drops and the products' soot in them)
+     * exceeds threshold (with settling).
      */
     public double mistLife() {
         if (mistLife >= 0) return mistLife;
@@ -299,13 +297,13 @@ public final class WaterBlast {
             if (mistTau(mid) >= CloudModel.SEEN) lo = mid;
             else hi = mid;
         }
-        mistLife = Math.max(Math.max(landing() + lo, 2 * rise), sootLife);
+        mistLife = Math.max(landing() + lo, 2 * rise);
         return mistLife;
     }
 
     /** Transverse center optical depth of ring clump since seconds after fall begins (all column water already landed). */
     double mistTau(double since) {
-        double ext = CloudModel.DROP_K * asGridDrops(MIST * water, MIST_DROP_R) / RING * mistLeft(since);
+        double ext = (CloudModel.DROP_K * asGridDrops(MIST * water, MIST_DROP_R) + CloudModel.SOOT_K * soot) / RING * mistLeft(since);
         double sv = mistSigmaV(since);
         return ext / (2 * Math.PI * mistSigmaH(since, ringCentre(since, ext, sv)) * sv);
     }
@@ -467,8 +465,11 @@ public final class WaterBlast {
             if (t > mistLife()) return false;
             // ring collects water while column falls
             double mist = asGridDrops(MIST * water, MIST_DROP_R) * (1 - aloft(t)) * mistLeft(since) / RING;
-            // the landed water's soot: what the column held less what its jets still carry
-            double ringSoot = Math.max(0, Math.max(0, products) - flying) / RING;
+            // the landed water's soot (what the column held less what its jets still carry) is in the surge's drops and settles with
+            // them: the quenched products' vapour condenses on it as an exhaust's does on its soot in a contrail (Kärcher, Yu,
+            // "Role of aircraft soot emissions in contrail formation", Geophys. Res. Lett. 36, 2009; ⚠ est. for a burst on water).
+            // Dry in the surge's air, a salvo's soot lay on the water and hid all behind it for minutes (WaterSmudgeTest)
+            double ringSoot = Math.max(0, Math.max(0, products) - flying) * mistLeft(since) / RING;
             double sv = mistSigmaV(since), lean = air.wind(surgeTop()) * since;
             double r = ringCentre(since, CloudModel.DROP_K * mist + CloudModel.SOOT_K * ringSoot, sv), sh = mistSigmaH(since, r);
             if (mist > 0 || ringSoot > 0) {

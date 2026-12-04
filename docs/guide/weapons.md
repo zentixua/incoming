@@ -481,7 +481,7 @@ fall earlier, leaving foam and a low ring of water mist. The mist droplets are a
 downwind and thins out: half of it settles in about 5 seconds for Grad and 10 for the Shahed. Only a gale lifts it higher. A wave ring spreads across the water at a
 speed that depends on water depth. Clumps of water fly as drops of water, never as mud or stones from the bottom. Fuel that lands on water spreads too
 thin to keep burning, so no fire is left after the ball. No smoke cloud rises from water: the spray cools the fireball
-at once, and the blast's smoke goes up and falls with the spray, then stays in the low mist ring and greys it.
+at once, and the blast's smoke goes up and falls with the spray, then stays in the low mist ring, greys it and settles to the water with it.
 
 The fireball lights the ground and walls around it, like the fireball of a nuclear strike: at night an orange glow
 spreads over the blocks around the crater and fades as the ball cools. The fuel burning in the crater lights its

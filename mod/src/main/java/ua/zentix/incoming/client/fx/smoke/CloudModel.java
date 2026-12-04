@@ -48,7 +48,7 @@ import ua.zentix.incoming.nuclear.model.FuelPool;
  * it burns ({@code FireSmoke.pool}).
  * <p>
  * <b>Matter.</b> Explosive soot is free carbon in detonation products ({@link BlastSource.Explosive#freeCarbon}), of
- * which afterburning leaves share {@link #SOOT_SURVIVES} (est.); fuel soot uses the {@link FuelPool.Fuel} yield.
+ * which afterburning leaves share {@link #SOOT_SURVIVES} (measured open detonations); fuel soot uses the {@link FuelPool.Fuel} yield.
  * Crater dust is material destroyed at the target ({@link BlastTarget}: a {@link CraterModel#chargeVolume} bowl for the material's soil,
  * diameter 0.65·W^⅓ m, depth one quarter, paraboloid, the same law the server digs with; rock and concrete use 0.7 diameter;
  * a slab over void uses a breach; × target material bulk density). The material's fines share becomes airborne
@@ -111,8 +111,7 @@ public final class CloudModel {
      * energetic materials by open burning and open detonation", EPA/600/R-98/103, 1998, table 5.3), and TNT's free carbon is
      * half its carbon (Kistiakowsky–Wilson; 52 % recovered as soot detonated in vacuum, same report, table 1-1): at most
      * 1.45/50 of the free carbon survives (the rest of the carbon not turned into CO and CO₂ counted as soot: an upper bound).
-     * Estimated at 0.2 this made a Grad or Lancet cap two thirds soot by extinction: a dark ball where footage shows a
-     * grey-brown dust cloud.
+     * A Grad or Lancet cap is then a fifth soot by extinction, a grey-brown dust cloud as in footage.
      */
     public static final double SOOT_SURVIVES = 0.03;
     /** Soil density, kg/m³ (crater: {@link CraterModel#chargeVolume}). */
@@ -472,11 +471,6 @@ public final class CloudModel {
     public final double life;
     /** Visible life of the cap and stem, and of the ground dust (wave layer and skirt), s. */
     public final double capLife, groundLife;
-    /**
-     * Visible life of the burst's products, s: the cap's ({@link #capLife}) on land; on water the column and its surge carry them
-     * ({@link #waterSoot}) for the same life, thinning by the same law (lifetimes from observation, {@link #LIFE_SOIL}).
-     */
-    public final double productsLife;
 
     public CloudModel(BlastSource source, Air air) {
         this(source, air, false);
@@ -612,9 +606,7 @@ public final class CloudModel {
             }
         }
         capLife = Math.min(capLife, LIFE_MAX);
-        // quenched: the cooling ball hands all its matter to the column's water by the end of its glow (waterSoot); the products
-        // keep the visible life the cap would have had (productsLife)
-        productsLife = capLife;
+        // quenched: the cooling ball hands all its matter to the column's water by the end of its glow (waterSoot)
         if (quenched) capLife = Math.min(capLife, Math.max(fireSeconds, burnSeconds));
         this.groundLife = groundLife;
         this.capLife = capLife;
@@ -1225,21 +1217,30 @@ public final class CloudModel {
         return lofted + products > 0 ? lofted / (lofted + products) : 0;
     }
 
-    /** Explosive soot, kg: free detonation carbon surviving ball afterburning ({@link #SOOT_SURVIVES}). */
     /**
      * Soot the column's water carries at age t, kg ({@link WaterBlast#blobs}): a quenched burst's, handed over from the
-     * cooling ball as the land cloud's thermal takes it ({@link #handoff}). The column's mm drops hold the ball's heat
-     * many times over (a Grad's 12.7 t of water warm 0.16 K by its 8.3 MJ, {@code WaterSmudgeTest}) and the water quenches
-     * the afterburning ball (Mitchell, Suggs 1998, EPA/600/R-98/103, ch. 6): no buoyant cap rises from water; the products
-     * ride the column and its base surge. A pure soot cap over each impact drew a Grad salvo into a bay as one flat dark band
-     * (optical depth 40–200 through it at 950 m). 0 on land.
+     * cooling ball as the land cloud's thermal takes it ({@link #handoff}). The column's mm drops hold the ball's heat many
+     * times over (a Grad's 12.7 t of water warm 0.16 K by its 8.3 MJ, {@code WaterSmudgeTest}; ⚠ est.: the heat's passage
+     * into the drops within the glow is not measured), and water quenches a detonation's fireball (water-blanket suppressed
+     * detonations, Mitchell, Suggs 1998, EPA/600/R-98/103, ch. 1 and 6): no buoyant cap rises from water, the products ride
+     * the column and its surge. A pure soot cap over each impact drew a Grad salvo into a bay as one flat dark band (optical
+     * depth 40–200 through it at 950 m). 0 on land.
      */
     public double waterSoot(double t) {
-        if (!quenched || t <= 0 || t >= productsLife) return 0;
-        double thin = thin(t, capEnd, capThin) * (productsLife < LIFE_MAX ? 1 : Math.min(1, (productsLife - t) / (0.1 * productsLife)));
-        return soot * (t >= capLife ? 1 : handoff(t)) * thin;
+        if (!quenched || t <= 0) return 0;
+        return soot * (t >= capLife ? 1 : handoff(t));
     }
 
+    /**
+     * Temperature of the cloud's gas at age t, K ({@link #kelvin}): a quenched burst's cools to the air's as the column takes
+     * its matter ({@link #handoff}), so its shimmer ends with its glow, not in a step.
+     */
+    public double gasKelvin(double t) {
+        double k = kelvin(t);
+        return quenched ? T_AIR + (k - T_AIR) * (1 - handoff(t)) : k;
+    }
+
+    /** Explosive soot, kg: free detonation carbon surviving ball afterburning ({@link #SOOT_SURVIVES}). */
     double heSoot() {
         return source.chargeKg() * source.explosive().freeCarbon() * SOOT_SURVIVES;
     }

@@ -276,9 +276,9 @@ paths:
 
 - A burst on water raises no cap (`CloudModel.quenched`: the column's water holds the ball's heat, a Grad's 12.7 t warm
   0.16 K): the cooling ball hands its soot to the column by the land cloud's own `handoff` (`waterSoot`); the jets carry it by
-  their water, the surge (`WaterBlast` ring) the landed share, and the surge lives as long as the products would have
-  (`productsLife`, thinning by the cap's law). Pure soot caps of a Grad salvo into a bay drew one flat dark band at 950 m
-  (optical depth 40–200; `WaterSmudgeTest` rebuilds the shot).
+  their water, the surge ring the landed share in its drops, settling with them (`mistTau` counts it). Soot left dry in the
+  surge's air, or as pure soot caps, made a Grad salvo into a bay one flat dark band at 950 m for minutes (optical depth
+  40–200; `WaterSmudgeTest` rebuilds the shot).
 
 ## Time
 - Every conventional cloud, ground dust, smoke source and trail ages on the motion age M (`docs/design/time.md` §8.3
