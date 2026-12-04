@@ -1015,6 +1015,12 @@ bool gCarveOn = false;
 float gStopZ = 1e30;
 // the grid on this pixel's whole ray (heroCarve): its light per opacity is the colour of a stretch the cells barely hold
 vec4 gGridAll = vec4(0.0, 0.0, 0.0, 1.0);
+// the carve's own light (heroCarve): the light per opacity of the crossings it lit itself, each × its share of the pixel's carved
+// matter (gShadeL; the shares' sum gShadeW), and the share of every carved crossing (gShadeAll; their own depth so far gOwnSoFar)
+vec3 gShadeL = vec3(0.0);
+float gShadeW = 0.0, gShadeAll = 0.0, gOwnSoFar = 0.0;
+// heroCarveHere's most visible billowed sample on the crossing (ray distance)
+float gCarveAt = 0.0;
 
 // matter of depth d spread evenly over the ray's span [a, b] added to moments m (depth, its first and second moments in ray
 // distance): many crossings in three numbers
@@ -1082,6 +1088,8 @@ void heroGridTo(vec3 dir, float t) {
         // differences, it ran to 1e5 and, capped, drew pale outlines along silhouettes; there it takes the colour of the grid on
         // the whole ray
         vec3 colour = mix(gGridAll.rgb / max(1.0 - gGridAll.a, 1e-3), light / max(op, 1e-5), clamp(op / GRID_COLOURED, 0.0, 1.0));
+        // the crossings the carve lit itself take their own light, the rest the cells' colour (one stretch: no near crossing)
+        if (k == 0 && gShadeW > 0.0) colour = mix(colour, gShadeL / gShadeW, clamp(gShadeW / max(gShadeAll, 1e-6), 0.0, 1.0));
         light = colour * (1.0 - carved);
         seen = carved;
     }
@@ -1091,13 +1099,21 @@ void heroGridTo(vec3 dir, float t) {
 }
 
 // a grid volume's billowed matter on this pixel's ray over its parts' span [a, b]: three places, stratified at the pixel's jitter
-// (the ray's history averages them, as it does a crowd crossing's two samples)
+// (the ray's history averages them, as it does a crowd crossing's two samples); the one that adds most to what the eye sees
+// (its opacity share past the ones in front) in gCarveAt
 float heroCarveHere(vec3 dir, float a, float b) {
-    float sum = 0.0, sg;
+    float sum = 0.0, sg, seen = 1.0, most = -1.0, dl = heroT(7).w * (b - a) / 3.0;
+    gCarveAt = 0.5 * (a + b);
     for (int q = 0; q < 3 + int(min(PallHeroes, 0.0)); q++) {
         float tq = mix(a, b, (float(q) + gJitter) / 3.0);
         vec3 sq = heroSig(dir * tq, tq * gPixel, sg);
-        sum += sq.x + sq.y + sq.z + sg;
+        float st = sq.x + sq.y + sq.z + sg, op = seen * (1.0 - exp(-st * dl));
+        sum += st;
+        if (op > most) {
+            most = op;
+            gCarveAt = tq;
+        }
+        seen *= exp(-st * dl);
     }
     return sum / 3.0;
 }
@@ -1158,7 +1174,7 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
     float seenAll = gGridAll.a;
     if (seenAll > GRID_CLEAR) return;
     heroCuts(dir, scene, ndc);
-    int taken = 0, enveloped = 0, reads = 0, perBin = PALL_FROXEL_SLICES / GRID_BINS;
+    int taken = 0, enveloped = 0, shaded = 0, reads = 0, perBin = PALL_FROXEL_SLICES / GRID_BINS;
     bool stopped = false;
     // the cells' blur of the crossings seen: past the current bin's start by stretch (its own and the previous bin's carried
     // over), the current bin's past the next one's start by stretch (carried), and past the start of the one after as moments
@@ -1219,7 +1235,27 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
             }
             enveloped += 1;
             own = wgt * heroCarveHere(dir, a, b) * (b - a);
+            // a crossing large on screen lights its own billows at the pixel, as the ray lights them past HERO_FINE_PX (lit tops,
+            // dark folds, the fire's glow from below): the cells' colour is their cell's mean, and a close young cap drew as one
+            // flat dark mass (Shahed-136 at a 77 m view: billow contrast 27 against the ray's 37 at 8 s). Its most visible sample,
+            // the front-most GRID_SHADED such crossings (no near crossing cuts the ray: frames of the grid alone)
+            float fine = gMatter ? 0.0 : smoothstep(0.5, 1.0, max(heroT(0).w, heroT(13).w) / (HERO_FINE_PX * max(a, 1.0) * gPixel));
+            if (fine > 0.0 && shaded < GRID_SHADED && gCutA.x > 1e29) {
+                shaded += 1;
+                gCrowd = false;
+                gReuse = false;
+                gHeroFine = true;
+                vec4 lit = heroStep(dir * gCarveAt, gCarveAt * gPixel);
+                gHeroFine = false;
+                if (lit.w > 1e-7) {
+                    float share = exp(-min(gOwnSoFar, 30.0)) * (1.0 - exp(-min(own, 30.0))) * fine;
+                    gShadeL += share * lit.rgb / lit.w;
+                    gShadeW += share;
+                }
+            }
         }
+        gShadeAll += exp(-min(gOwnSoFar, 30.0)) * (1.0 - exp(-min(own, 30.0)));
+        gOwnSoFar += own;
         // its own depth into the stretches between the near crossings, the cells' blur of it (its envelope's) alike
         vec4 s = heroCutShares(a, b);
         float r = heroCutRest(a, b);

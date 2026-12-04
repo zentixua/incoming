@@ -48,6 +48,9 @@ const int GRID_ENVELOPED = 16;
 const float GRID_COLOURED = 0.05;
 // optical depth on a ray below which a grid volume's matter does not count as the ray's nearest (heroCarve)
 const float GRID_VISIBLE = 0.03;
+// crossings large on screen (HERO_FINE_PX) a pixel's carve lights itself, the front-most first (heroCarve): their billows' own light
+// in place of the cells' mean colour, one light sample each
+const int GRID_SHADED = 2;
 // optical depth on a ray below which a grid volume's envelope counts as none (its bounds without matter)
 const float GRID_TRACE = 0.002;
 const float GRID_OPAQUE = 6.0;
