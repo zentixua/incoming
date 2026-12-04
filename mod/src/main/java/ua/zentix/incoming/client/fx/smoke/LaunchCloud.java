@@ -71,6 +71,16 @@ public final class LaunchCloud implements SmokeGrid.Source {
     private double builtHeat;
     /** Grid clock at last feed, s: while feeding, thermal rebuilds only by {@link #REBUILD}. */
     private double lastFeed;
+    /** Last feed instant on the same clock as {@code born} (packet lag included), s ({@link #joins}). */
+    private double lastAt = Double.NEGATIVE_INFINITY;
+
+    /**
+     * Longest pause in a cloud's feed for a launch to feed it, any weapon, s (est.; {@link #joins}): a salvo's launches strike
+     * the cloud their predecessors raised, at most seconds apart (Grad 0.4-0.6 s, {@code WeaponSpec.ROCKET}); a cloud fed
+     * nothing for longer is lifting off. Separate clouds a salvo's launches apart, each eroded by its own billows, would overlap
+     * along one rising path and their sum draw one smooth mass.
+     */
+    static final double JOIN_GAP = 2;
 
     /**
      * Rebuild thermal when heat grows by this factor since last build: height ∝ Q^¼, rise error ≤ 6 % (build
@@ -190,6 +200,7 @@ public final class LaunchCloud implements SmokeGrid.Source {
         sumT += q * dT;
         sumR += q * (SPREAD * l + motor.exitRadius());
         lastFeed = SmokeGrid.seconds(0);
+        lastAt = Math.max(lastAt, seconds);
         if (thermal == null || heat >= REBUILD * builtHeat) build();
         return true;
     }
@@ -215,6 +226,30 @@ public final class LaunchCloud implements SmokeGrid.Source {
     public static double column(Motor motor, double x, double inverseSpeed) {
         double u = motor.velocity() * Math.min(1, JET_DECAY * diameter(motor) / Math.max(x, 1e-6));
         return Math.min(1, 1 / Math.max(u * inverseSpeed, 1e-12));
+    }
+
+    /**
+     * A launch whose nozzle is at (x, y, z), jet direction (jx, jy, jz), at feed instant seconds over ground groundY feeds this
+     * cloud rather than its own when its jet strikes the ground inside the cloud: the same ground (a block's top higher or lower
+     * is another site), within {@link #JOIN_GAP} of this cloud's feed either way, the thermal's sphere still touching the
+     * ground (centre height within its radius, about 3 m from the first launch: a rack's tubes are inside it) and the jet's
+     * ground point within that radius of its drifted centre. Launches into one ground cloud are one cloud (REEDM's ground cloud
+     * is a launch's whole buoyant exhaust; Bjorklund et al. 1982, §2), one thermal of all their heat, as for one long burn; once
+     * it lifts off, the next launch starts the next cloud at the launcher.
+     */
+    public boolean joins(double groundY, double x, double y, double z, double jx, double jy, double jz, double seconds) {
+        if (gone || thermal == null || Math.abs(groundY - this.groundY) > 0.5) return false;
+        if (seconds - lastAt > JOIN_GAP || seconds < born - JOIN_GAP) return false;
+        double l = reach(y - this.groundY, jy);
+        if (!(l < Double.POSITIVE_INFINITY)) return false;
+        double t = Math.max(0, seconds - born), r = thermal.radius(t);
+        if (thermal.height(t) > r) return false;
+        return Math.hypot(x + jx * l - sumX / heat - thermal.driftX(t), z + jz * l - sumZ / heat - thermal.driftZ(t)) <= r;
+    }
+
+    /** Wind near the ground (2 m), m/s. */
+    private double groundWind() {
+        return Math.hypot(air.windX(), air.windZ()) * air.wind(2);
     }
 
     /** Thermal from all heat fed. */
@@ -395,7 +430,7 @@ public final class LaunchCloud implements SmokeGrid.Source {
         double cloudDust = CloudModel.CLOUD_SHARE * dust * DustModel.aloft(t, thermal.height(t)) * fade;
         out.blob(cx, cy, cz, thermal.sigmaH(t), thermal.sigmaV(t), soot * fade, cloudDust, water * fade, dustR, dustG, dustB,
                 thermal.kelvin(t), thermal.rise(t));
-        double ground2 = Math.hypot(air.windX(), air.windZ()) * air.wind(2);
+        double ground2 = groundWind();
         double x = Math.max(1, ground2) * t;
         double s0 = thermal.r0 / Math.sqrt(5);
         double[] fan = fanMoments(t, sumR / heat, ground2);
