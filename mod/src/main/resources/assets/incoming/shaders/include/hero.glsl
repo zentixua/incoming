@@ -238,7 +238,8 @@ float heroStemPeak(float h) {
 // brown mass in a river beside a bank strike)
 float heroFlatD(vec3 p, vec4 c, float h) {
     vec3 q = p - c.xyz;
-    if (p.y < min(heroT(12).z, c.y)) return 1e3;
+    // below its base and the water both (min(water, base) in one test took the volumes' ray from 168 to 229 AMD VGPRs)
+    if (q.y < 0.0 && p.y < heroT(12).z) return 1e3;
     vec2 r = vec2(length(q.xz) / max(c.w, 1e-3), q.y / max(h, 1e-3));
     r *= r;
     return sqrt(sqrt(dot(r, r)));
@@ -1028,13 +1029,6 @@ bool gCarveOn = false;
 float gStopZ = 1e30;
 // the grid on this pixel's whole ray (heroCarve): its light per opacity is the colour of a stretch the cells barely hold
 vec4 gGridAll = vec4(0.0, 0.0, 0.0, 1.0);
-// the carve's own light (heroCarve): the front-most crossing large on screen (volume gShadeK, the first the walk carved, its parts'
-// span on the ray gShadeA to gShadeB) is marched by heroSetup for its light alone, its own depth here gShadeTau, its size's weight
-// gShadeFine (0 to 1 across half HERO_FINE_PX to HERO_FINE_PX; 0: none) and their product gShadeW, the one number the grid's read
-// takes; its light per opacity gShadeL. One float and no branch on it where the grid is read: an int flag tested there, or a second factor,
-// took the volumes' ray from 168 to 228-229 AMD VGPRs
-float gShadeK = 0.0, gShadeA = 0.0, gShadeB = 0.0, gShadeTau = 0.0, gShadeFine = 0.0, gShadeW = 0.0;
-vec3 gShadeL = vec3(0.0);
 
 // matter of depth d spread evenly over the ray's span [a, b] added to moments m (depth, its first and second moments in ray
 // distance): many crossings in three numbers
@@ -1102,9 +1096,6 @@ void heroGridTo(vec3 dir, float t) {
         // differences, it ran to 1e5 and, capped, drew pale outlines along silhouettes; there it takes the colour of the grid on
         // the whole ray
         vec3 colour = mix(gGridAll.rgb / max(1.0 - gGridAll.a, 1e-3), light / max(op, 1e-5), clamp(op / GRID_COLOURED, 0.0, 1.0));
-        // the crossing the carve had lit takes its own light by its share of the carved depth, the rest the cells' colour (one
-        // stretch: no near crossing), across the size threshold smoothly
-        colour = mix(colour, gShadeL, clamp(gShadeW / max(depth, 1e-6), 0.0, 1.0));
         light = colour * (1.0 - carved);
         seen = carved;
     }
@@ -1242,24 +1233,6 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
             }
             enveloped += 1;
             own = wgt * heroCarveHere(dir, a, b) * (b - a);
-            // the first crossing carved, large on screen, lights its own billows at the pixel, as the ray lights them past
-            // HERO_FINE_PX (lit tops, dark folds, the fire's glow from below): the cells' colour is their cell's mean, and a
-            // close young cap drew as one flat dark mass (Shahed-136 at a 77 m view: billow contrast 27 against the ray's 37 at
-            // 8 s). Marched by heroSetup for its light alone (its march finds the billows the eye sees, lit lobes and the dark
-            // creases between them; one sample at an assumed place fell between billows and left the cells' colour): one light
-            // code in the program, and nothing kept over the walk's billow samples (either took the volumes' ray from 168 to
-            // 232-242 AMD VGPRs). The first large crossing on the ray, whatever lies in front of it (a faint envelope or a fire
-            // plume in front, taken as the first, cut the cap's light off along its faint edge: a step in the cap), its share of
-            // the carved depth its weight; only where no near crossing cuts the ray (a volume past GRID_FAR_MAX on it)
-            float fine = gMatter ? 0.0 : smoothstep(0.5, 1.0, max(heroT(0).w, heroT(13).w) / (HERO_FINE_PX * max(a, 1.0) * gPixel));
-            if (gShadeFine <= 0.0 && gCutA.x > 1e29 && fine > 0.0) {
-                gShadeK = float(e);
-                gShadeFine = fine;
-                gShadeW = fine * own;
-                gShadeTau = own;
-                gShadeA = a;
-                gShadeB = b;
-            }
         }
         // its own depth into the stretches between the near crossings, the cells' blur of it (its envelope's) alike
         vec4 s = heroCutShares(a, b);
@@ -1395,39 +1368,26 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
     vec4 head = texelFetch(Sampler7, ivec2(tileAt % 256, HERO_LIST_ROW + tileAt / 256), 0);
     int first = int(head.x + 0.5), count = int(head.y + 0.5);
     int used = 0, budget = int(PallHeroBudget + 0.5), most = clamp(int(PallFrame.y + 0.5) * HERO_STEPS / 48, HERO_STEPS_MIN, HERO_STEPS);
-    int pre = 0;
 #ifdef PALL_HERO_ONLY
-    // the carve's crossing to light first (its light only, composited by the grid's read)
-    if (gShadeFine > 0.0) pre = 1;
     // one pass more than the list: the screen grid behind the last crossing, to the world. heroGridTo is read at this one place
     // (inlined in the loop and again after it, the volumes' ray took 256 AMD VGPRs, at one place 242)
-    int passes = pre + count + 1;
+    int passes = count + 1;
 #else
     int passes = count;
 #endif
     for (int j = 0; j < passes; j++) {
         if (gHeroTr < 0.01) return;
-        int jj = j - pre;
         vec3 c = vec3(scene, scene, -1.0);
-#ifdef PALL_HERO_ONLY
-        if (jj < 0) {
-            int ks = int(gShadeK + 0.5);
-            heroLoad(ks);
-            c = vec3(gShadeA, gShadeB, float(ks));
-        } else
-#endif
-        if (jj < count) {
-            c = heroCrossing(HERO_POOL * 4 + first + jj, n, dir, scene);
+        if (j < count) {
+            c = heroCrossing(HERO_POOL * 4 + first + j, n, dir, scene);
             if (c.y <= c.x) continue;
         }
         int k = int(c.z);
         vec2 sp = c.xy;
 #ifdef PALL_HERO_ONLY
         // the screen grid's matter in front of this crossing first (the last pass: to the world)
-        if (jj >= 0) {
-            heroGridTo(dir, sp.x);
-            if (gHeroTr < 0.01 || jj == count) return;
-        }
+        heroGridTo(dir, sp.x);
+        if (gHeroTr < 0.01 || j == count) return;
 #endif
         // a matter row lights from its smooth envelope (its capsules are metres to tens across: billow self-shadow there
         // cost five capsules a sample for a shade under a few pixels)
@@ -1461,23 +1421,7 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
             }
             strat = true;
         }
-#ifdef PALL_HERO_ONLY
-        // the carve's crossing: marched as any crossing in front of the pixel's samples, its billows lit
-        if (jj < 0) {
-            gCrowd = false;
-            gHeroFine = true;
-            strat = false;
-        }
-#endif
         vec4 l = heroMarch(k, dir, sp.x, sp.y, jitter, steps, strat, used);
-#ifdef PALL_HERO_ONLY
-        if (jj < 0) {
-            // no matter on the pixel's ray (a gap between billows): the cells' colour
-            if (1.0 - l.a <= 1e-5) gShadeW = 0.0;
-            else gShadeL = l.rgb / (1.0 - l.a);
-            continue;
-        }
-#endif
         if (l.a >= 0.9999) continue;
         float air = pallAir(PallAir, sp.x, dir.y);
         gHeroLight += gHeroTr * air * l.rgb;
