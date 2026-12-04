@@ -183,21 +183,21 @@ public final class BlastGameTests {
         return sampled;
     }
 
-    /** Shahed (50 kg): masonry breaks up to ~3,4 m (Jarrett A). */
+    /** Shahed (50 kg): half of the masonry breaks up to ~5,2 m (Jarrett B). */
     @GameTest(template = "range", timeoutTicks = 200, batch = "blast_radius_brick", skyAccess = true)
-    public static void droneBreaksBrickToJarrettA(GameTestHelper h) {
+    public static void droneBreaksBrickToJarrettB(GameTestHelper h) {
         radiusTest(h, Blocks.STONE_BRICKS, 12, WeaponType.DRONE.spec().charge());
     }
 
-    /** Shahed: planks (light buildings, 4 psi) break up to ~6 m. */
+    /** Shahed: planks (light buildings, 4 psi) break farther than masonry (their own B-level radius). */
     @GameTest(template = "range", timeoutTicks = 200, batch = "blast_radius_wood", skyAccess = true)
     public static void droneBreaksWoodToJarrettB(GameTestHelper h) {
         radiusTest(h, Blocks.OAK_PLANKS, 4, WeaponType.DRONE.spec().charge());
     }
 
-    /** "Tomahawk" (150 kg): masonry - up to ~7 m. */
+    /** "Tomahawk" (150 kg): masonry - up to ~10,7 m (Jarrett B). */
     @GameTest(template = "range", timeoutTicks = 200, batch = "blast_radius_missile", skyAccess = true)
-    public static void missileBreaksBrickToJarrettA(GameTestHelper h) {
+    public static void missileBreaksBrickToJarrettB(GameTestHelper h) {
         radiusTest(h, Blocks.STONE_BRICKS, 12, WeaponType.MISSILE.spec().charge());
     }
 

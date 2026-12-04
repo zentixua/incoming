@@ -21,7 +21,7 @@ class BlastPostLayoutTest {
         for (int i = 0; i < 32; i++) {
             BlockPos c = new BlockPos(-10982969 + i * 997, 177, -15764973 + i * 613);
             Vec3 at = Vec3.atBottomCenterOf(c);
-            Set<BlockPos> samples = BlastGameTests.sampledPosts(c, at, 22);
+            Set<BlockPos> samples = BlastGameTests.sampledPosts(c, at, 32);
             assertFalse(samples.contains(c.offset(0, 0, 9)), "regression must demonstrate a gap between rays");
             List<BlastGameTests.Post> bricks = BlastGameTests.layPosts(c, at, 12, tnt,
                     BlastDamage.breakRange(BlastModel.kpa(12), tnt), List.of(), b -> b < 0);
