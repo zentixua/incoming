@@ -148,6 +148,8 @@ paths:
   Compare a block with its own threshold, posts at fixed fractions of its radius (`BlastGameTests.radiusTest`).
   `BlastGameTests.layPosts` puts posts on ray steps (`sampledPosts`): an even 16³ grid has no zero-component rays, so a
   block may fall between all rays; `surface_layout` keeps the reproducing position and 31 offsets.
+- Thrown rubble is a position hash at its element's share (`StrikeSupport.rubbleOf`, brick 0.43): a claim about a few
+  pieces sums several far-apart houses (`brickRoofFallsIntoTheRoom`: one roof leaves none inside in a quarter of runs).
 - Hits aim by spec miss (`WeaponSpec.Route#miss`, Shahed axial σ 3 m): compare with `aimPoint`, not the target.
 - After a blast, rubble (`Collapse`, world-hash landing) or fire may fill a broken block's spot: assert the block is
   gone, not air. A broken full block lands back on its cell as itself for 12 % of positions
