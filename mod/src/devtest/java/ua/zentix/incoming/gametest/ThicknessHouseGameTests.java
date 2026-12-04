@@ -37,7 +37,7 @@ import java.util.Map;
 public final class ThicknessHouseGameTests {
     private ThicknessHouseGameTests() {}
 
-    private enum House { BRICK, CONCRETE, THICK_BRICK }
+    private enum House { BRICK, CONCRETE, THICK_BRICK, WOOD }
     private enum Hit { ROOF, WALL, GROUND }
     private static int holders;
     private static boolean debris, fire, shatter;
@@ -99,7 +99,8 @@ public final class ThicknessHouseGameTests {
     private static void strike(GameTestHelper h, WeaponType weapon, House house, Hit hit) {
         noAftermath(h);
         ServerLevel level = h.getLevel();
-        BlockState wall = (house == House.CONCRETE ? Blocks.GRAY_CONCRETE : Blocks.BRICKS).defaultBlockState();
+        // the wooden house's walls are spruce boards, its roof the same oak planks as every variant's
+        BlockState wall = (house == House.CONCRETE ? Blocks.GRAY_CONCRETE : house == House.WOOD ? Blocks.SPRUCE_PLANKS : Blocks.BRICKS).defaultBlockState();
         int layers = house == House.THICK_BRICK ? 3 : 1;
         // Seven by seven clear outer house footprint; the thick variant adds two wall layers outward on the struck side.
         Map<BlockPos, BlockState> before = new LinkedHashMap<>();
