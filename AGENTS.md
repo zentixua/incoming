@@ -149,9 +149,10 @@ the last dust cloud, looks and sounds like the best real footage, and the world 
 - **Every weapon, the nuke included,** has a realistic and cinematic launch, flight and impact (Artem, 07.11): game
   launch (craft, press launch), physical effects at the target (charge, blast, fragments, destruction, damage) by real
   specs and laws; every number from `WeaponSpec` or a law with a nearby source, missing data marked `(est.)`.
-- **Picture and performance both** (Artem, 25.10–02.12): optimizing never visibly hurts the picture; presets fit PCs,
-  the highest looks best. Frames buy what is seen: a visibly better technique may cost a bit more, unseen cost is cut,
-  no slowdown ships without visible gain; each effect holds a frame-cost limit at any strike count; redesign what needs
+- **Picture and performance both** (Artem, 25.10–04.12): optimizing never visibly hurts the picture; presets fit PCs,
+  the highest looks best. No fps target: cost is justified by the look. Frames buy what is seen: a visibly better
+  technique may cost a bit more, unseen cost is cut, no slowdown ships without visible gain; an optimization that
+  shakes the picture stops, and further speed-ups become a designed plan for the next release; each effect holds a frame-cost limit at any strike count; redesign what needs
   hacks. Optimize what is visibly slow (tick, preparation, memory, saves, frame, network) unasked, by measurement in
   real play with the player's pack and shaders at the heaviest moment (hitches, 1 % lows).
 - **Flight and air defense use our own game model** (Artem, 21.10): plausible and serious, not 1:1 real specs; shared
