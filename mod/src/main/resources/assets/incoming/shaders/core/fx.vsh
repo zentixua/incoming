@@ -121,15 +121,15 @@ vec3 firelight(sampler2D map, mat4 S, mat4 F, vec3 p) {
     return F[3].rgb * (0.5 * F[1].w * flame * exp(-max(h, 0.0) / F[0].z));
 }
 
-// Pall and mushrooms in front of point p (the real one, from the eye): the pall's volume is already on
+// Pall, mushrooms and strike smoke in front of point p (the real one, from the eye): their volumes are already on
 // the frame (PallPass) — up to the world behind
 // the pixel; a square nearer than the world must be behind that part of them which is between it and the eye
-// (pallThrough; mushrooms — likewise, by their own noise-free field)
+// (pallThrough; mushrooms — likewise, by their own noise-free field; strike smoke by the screen grid's sums, heroFrontThrough)
 float pall(vec3 p) {
     float len = length(p);
     if (PallAmbient.w < 0.5 || len < 1e-3) return 1.0;
     vec3 dir = p / len;
-    return pallThrough(Sampler1, dir, len) * mushTransmit(Sampler11, dir, len, 6);
+    return pallThrough(Sampler1, dir, len) * mushTransmit(Sampler11, dir, len, 6) * heroFrontThrough(p);
 }
 
 void main() {

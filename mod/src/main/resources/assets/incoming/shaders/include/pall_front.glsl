@@ -1,4 +1,4 @@
-// Nuclear pall before a point: noiseless mean field (pall.glsl: import before this file), shared code/numbers for layer quads
+// Nuclear pall and strike smoke before a point: noiseless mean field (pall.glsl: import before this file), shared code/numbers for layer quads
 // (fx.vsh: quad behind pall) and source probes (fx_probe: glare/veil behind dust), supplied
 // by PallPass.bindFront. Frame mushrooms (mushroom.glsl) use own field separately; probes exclude own cap.
 
@@ -43,6 +43,23 @@ float dustWallThrough(sampler2D scene, vec3 p) {
     vec2 pixel = uv * vec2(size);
     float here = pallScene(texelFetch(scene, ivec2(pixel), 0).r);
     return wallTo(wallLayer(Sampler10, scene, pixel, here, DwDiv), clip.w).a;
+}
+
+// the screen grid of the strike volumes (fx_hero_froxel, PallPass): its sums (froxelNear: light, rgb, and the share still seen
+// from the eye, a) on their own texture unit, their slicing as PallFroxel's (cell width in full-frame pixels, first boundary, far
+// boundary; w 1: a grid this frame) and the full frame's size in pixels
+uniform sampler2D HeroFront;
+uniform vec4 HeroFrontF;
+uniform vec2 HeroFrontFrame;
+
+// Share of light from eye-relative p that the strike volumes in front of it pass: the screen grid's sums at p's pixel and view
+// depth, as the volumes' ray reads them (heroGridTo; the cells' mean, not the carve's billows). Without a grid this frame, 1
+float heroFrontThrough(vec3 p) {
+    if (HeroFrontF.w < 0.5) return 1.0;
+    vec4 clip = DwViewProj * vec4(p, 1.0);
+    if (clip.w <= 0.0) return 1.0;
+    vec2 uv = clamp(clip.xy / clip.w * 0.5 + 0.5, vec2(0.0), vec2(1.0));
+    return clamp(froxelNear(HeroFront, HeroFrontF, uv * HeroFrontFrame, clip.w).a, 0.0, 1.0);
 }
 
 // outdoor-air share at p (pall.glsl: pallOpen), outside-window terrain from first available slot map
