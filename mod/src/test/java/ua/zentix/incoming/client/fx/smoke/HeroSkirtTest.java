@@ -209,7 +209,7 @@ class HeroSkirtTest {
 
     /**
      * Water the dust does not rest on never cuts: a hilltop burst whose ground falls 0.3 m/m beyond 12 m, with a farm channel
-     * 6 m out 0.1 m below the top, draws its low parts as the same hill without the channel (the burst's cells' water took the
+     * 6 m out 0.1 m below the top, draws its low parts as the same hill with the channel unseen as water (the burst's cells' water took the
      * whole mirror off once the dust had drained below it: a flat floor in the air over the flanks). Dry level ground keeps
      * the mirror whole.
      */
@@ -231,7 +231,7 @@ class HeroSkirtTest {
         CloudModel a = new CloudModel(BlastSource.of(WeaponType.DRONE, false), wind, false, 0,
                 new GroundDust.Ground(land, GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), channel, hill, wet));
         CloudModel b = new CloudModel(BlastSource.of(WeaponType.DRONE, false), wind, false, 0,
-                new GroundDust.Ground(GroundDust.Ground.filled(1), GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), h, hill));
+                new GroundDust.Ground(land, GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), channel, hill));
         for (double t : new double[]{2, 20, 60}) {
             if (t >= a.life) break;
             float[] wa = write(a, t), dry = write(b, t);
