@@ -148,8 +148,9 @@ public final class CollapseGameTests {
         java.util.List<BlockPos> out = new java.util.ArrayList<>();
         for (int i = 0; i < r.at().length; i++) {
             if (!StrikeSupport.bearing(r.was()[i])) continue;
-            BlockPos p = BlockPos.of(r.at()[i]);
-            out.add(h.relativePos(p));
+            BlockPos p = h.relativePos(BlockPos.of(r.at()[i]));
+            // the solve window reaches neighbouring tests' structures (a blown-out room widens it): judge only this test's
+            if (p.getX() >= 0 && p.getZ() >= 0 && p.getX() < 64 && p.getZ() < 64) out.add(p);
         }
         return out;
     }
