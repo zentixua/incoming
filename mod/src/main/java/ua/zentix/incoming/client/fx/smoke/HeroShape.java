@@ -257,6 +257,18 @@ public final class HeroShape {
         } else {
             put(out, at, 14, 1, 0, 1, 0);
         }
+        if (DIAG && (out[at + 5 * 4 + 3] > 150 || out[at + 13 * 4 + 3] > 150) && DIAG_WIDE < 4000) {
+            Double last = DIAG_LAST.get(seed);
+            if (last == null || t - last >= 2 || t < last) {
+                DIAG_LAST.put(seed, t);
+                DIAG_WIDE++;
+                org.slf4j.LoggerFactory.getLogger("incoming-diag-wide").info(String.format(java.util.Locale.ROOT,
+                        "seed %d t %.1f hob %.2f | skirt base %.2f min %.2f h %.2f r %.1f peak %.4g at %.0f %.0f | wave base %.2f min %.2f h %.2f r %.1f peak %.4g at %.0f %.0f | box %.0f %.0f %.0f %.0f %.0f %.0f",
+                        seed, t, m.hob, out[at + 5 * 4 + 1], p.skirtLow.lowest(), out[at + 6 * 4], out[at + 5 * 4 + 3], skirt, out[at + 5 * 4], out[at + 5 * 4 + 2],
+                        out[at + 13 * 4 + 1], p.groundLow.lowest(), out[at + 14 * 4], out[at + 13 * 4 + 3], wave, out[at + 13 * 4], out[at + 13 * 4 + 2],
+                        minX, minY, minZ, maxX, maxY, maxZ));
+            }
+        }
         if (DIAG && DIAG_LINES < 400) {
             double sy = out[at + 5 * 4 + 1], hs = out[at + 6 * 4], rs = out[at + 5 * 4 + 3], gy = out[at + 13 * 4 + 1], hg = out[at + 14 * 4], rg = out[at + 13 * 4 + 3];
             boolean odd = !(Double.isFinite(skirt) && Double.isFinite(wave) && Double.isFinite(sy) && Double.isFinite(gy) && Double.isFinite(hs) && Double.isFinite(hg))
@@ -312,6 +324,12 @@ public final class HeroShape {
             this.e[n++] = e;
             w += e;
             drop += e * Math.min(y - 0.8 * sv + hob, 0);
+        }
+
+        double lowest() {
+            double v = Double.MAX_VALUE;
+            for (int i = 0; i < n; i++) v = Math.min(v, y[i] - 0.8 * sv[i]);
+            return n > 0 ? v : 0;
         }
 
         String dump() {
@@ -434,6 +452,8 @@ public final class HeroShape {
 
     private static final boolean DIAG = System.getenv("INCOMING_DIAG_LOW") != null;
     private static int DIAG_LINES;
+    private static int DIAG_WIDE;
+    private static final java.util.Map<Long, Double> DIAG_LAST = new java.util.HashMap<>();
     private static final ThreadLocal<Parts> PARTS = ThreadLocal.withInitial(Parts::new);
 
     private static void put(float[] out, int at, int texel, double a, double b, double c, double d) {
