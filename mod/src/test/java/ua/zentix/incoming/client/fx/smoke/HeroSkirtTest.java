@@ -85,21 +85,20 @@ class HeroSkirtTest {
     }
 
     /** Low dust clumps of both parts at t: [0] skirt, [1] wave layer; each x, y, z, σh, σv, dust. */
-    private static List<double[]>[] low(CloudModel m, double t) {
-        @SuppressWarnings("unchecked")
-        List<double[]>[] out = new List[]{new ArrayList<>(), new ArrayList<>()};
+    private static List<List<double[]>> low(CloudModel m, double t) {
+        List<List<double[]>> out = List.of(new ArrayList<>(), new ArrayList<>());
         m.blobs(t, new CloudModel.Blobs() {
             @Override
             public void blob(double x, double y, double z, double sh, double sv, double soot, double dust, double water, double kelvin, double rise) {}
 
             @Override
             public void crushed(double x, double y, double z, double sh, double sv, double dust, double kelvin) {
-                if (dust > 0) out[0].add(new double[]{x, y, z, sh, sv, dust});
+                if (dust > 0) out.get(0).add(new double[]{x, y, z, sh, sv, dust});
             }
 
             @Override
             public void ground(double x, double y, double z, double sh, double sv, double dust, double kelvin) {
-                if (dust > 0) out[1].add(new double[]{x, y, z, sh, sv, dust});
+                if (dust > 0) out.get(1).add(new double[]{x, y, z, sh, sv, dust});
             }
         });
         return out;
@@ -108,7 +107,8 @@ class HeroSkirtTest {
     /**
      * Relief is not layer thickness (review of #873: the lowest clump's surface as base turned a meadow's wave layer with one
      * 48 m cell in a 6 m ditch, 2 % of its dust, into a dome 14 m tall at 0.07 of its density). On that meadow both parts stay
-     * on it (base within 0.5 m) at no less than 0.8 of the density they have there by the burst's own ground; on a roof of
+     * on it (base within 0.5 m) at no less than 0.7 of the density they have there by the burst's own ground (the ditch's mean
+     * drop is a third of a cruise missile's 1.3 m wave layer at 1 s: 0.74); on a roof of
      * radius 14 m over a street 10 m down, the dust that fell takes both parts down to the street.
      */
     @Test
@@ -123,12 +123,12 @@ class HeroSkirtTest {
             CloudModel m = new CloudModel(BlastSource.of(w, false), AIR, false, 0, ditch);
             for (double t : new double[]{1, 3, 10, 30}) {
                 if (t >= m.life) break;
-                List<double[]>[] parts = low(m, t);
+                List<List<double[]>> parts = low(m, t);
                 float[] out = write(m, t);
                 for (int p = 0; p < 2; p++) {
-                    if (parts[p].isEmpty()) continue;
+                    if (parts.get(p).isEmpty()) continue;
                     double e = 0, h2 = 0;
-                    for (double[] b : parts[p]) {
+                    for (double[] b : parts.get(p)) {
                         double over = Math.max(b[1], 0);
                         e += b[5];
                         h2 += b[5] * (over * over + b[4] * b[4]);
@@ -136,7 +136,7 @@ class HeroSkirtTest {
                     double own = Math.max(0.5, Math.sqrt(h2 / e / HeroShape.SKIRT_Y2)), drawn = out[(texel[p] + 1) * 4];
                     String what = w + ", " + t + " s, " + (p == 0 ? "skirt" : "wave layer");
                     assertTrue(out[texel[p] * 4 + 1] >= -0.5, what + ": base " + out[texel[p] * 4 + 1] + " m, on the meadow");
-                    assertTrue(own / drawn >= 0.8, what + ": density " + own / drawn + " of the meadow's (height " + drawn + " for " + own + ")");
+                    assertTrue(own / drawn >= 0.7, what + ": density " + own / drawn + " of the meadow's (height " + drawn + " for " + own + ")");
                 }
             }
             CloudModel roof = new CloudModel(BlastSource.of(w, false), AIR, false, 0, tower(14, 10));
