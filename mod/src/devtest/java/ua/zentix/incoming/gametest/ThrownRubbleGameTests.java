@@ -21,10 +21,9 @@ import ua.zentix.incoming.warhead.Warheads;
 import java.util.Locale;
 
 /**
- * Rubble of the walls a blast broke ({@code warhead.ThrownRubble}): an 8×8 house (walls of one material, plank roof,
- * smooth stone floor, so only the walls' own material is counted), a Shahed diving through its roof. Pieces of the walls
- * the room's gases blew out land around the house within about ten blocks, the house's own blocks lie inside it, every
- * piece on something;
+ * Rubble of the walls a blast broke ({@code warhead.ThrownRubble}): an 8×8 house (walls of one material, a flat roof,
+ * smooth stone floor, so only the walls' own material is counted), a Shahed diving into its roof. Pieces of the walls
+ * the room's gases blew out land around the house, every piece on something; a heavy roof the wave broke lies inside;
  * concrete leaves less than brick.
  */
 @GameTestHolder(Incoming.MOD_ID)
@@ -37,10 +36,15 @@ public final class ThrownRubbleGameTests {
 
     /** House with its south-west corner at {@code x0, z0}: walls of {@code wall}, plank roof, smooth stone floor. */
     private static void house(GameTestHelper h, int x0, int z0, Block wall) {
+        house(h, x0, z0, wall, Blocks.OAK_PLANKS);
+    }
+
+    /** House with its south-west corner at {@code x0, z0}: walls of {@code wall}, a flat roof of {@code roof}, smooth stone floor. */
+    private static void house(GameTestHelper h, int x0, int z0, Block wall, Block roof) {
         ServerLevel level = h.getLevel();
         for (BlockPos r : BlockPos.betweenClosed(x0, FLOOR, z0, x0 + 7, FLOOR + 4, z0 + 7)) {
             boolean side = r.getX() == x0 || r.getX() == x0 + 7 || r.getZ() == z0 || r.getZ() == z0 + 7;
-            BlockState s = r.getY() == FLOOR + 4 ? Blocks.OAK_PLANKS.defaultBlockState()
+            BlockState s = r.getY() == FLOOR + 4 ? roof.defaultBlockState()
                     : r.getY() == FLOOR ? Blocks.SMOOTH_STONE.defaultBlockState()
                     : side ? wall.defaultBlockState() : Blocks.AIR.defaultBlockState();
             level.setBlock(h.absolutePos(r), s, Block.UPDATE_ALL);
@@ -73,31 +77,44 @@ public final class ThrownRubbleGameTests {
         return new int[] {out, floating, farthest};
     }
 
-    /** The house's own blocks (its walls' {@code block}, the roof's planks) inside the room (y 13..15), where there was air. */
+    /** Pieces of {@code block} inside the room (y 13..15), where there was air. */
     private static int inside(GameTestHelper h, int x0, int z0, Block block) {
         int in = 0;
-        for (BlockPos r : BlockPos.betweenClosed(x0 + 1, FLOOR + 1, z0 + 1, x0 + 6, FLOOR + 3, z0 + 6)) {
-            BlockState s = h.getBlockState(r);
-            if (s.is(block) || s.is(Blocks.OAK_PLANKS)) in++;
-        }
+        for (BlockPos r : BlockPos.betweenClosed(x0 + 1, FLOOR + 1, z0 + 1, x0 + 6, FLOOR + 3, z0 + 6)) if (h.getBlockState(r).is(block)) in++;
         return in;
     }
 
     /**
-     * A Shahed through the roof of a brick house: brick pieces land around the house, none farther than 16 blocks from its
-     * walls (the guide's "about ten blocks"), and the house's own blocks lie inside it.
+     * A Shahed through the plank roof of a brick house: the room's gases throw the walls out, brick pieces land around
+     * the house, 3 to 8 blocks from its walls at the farthest (the guide's "up to about six blocks"), none floating.
      */
     @GameTest(template = "range", timeoutTicks = 1200, batch = "house_hit", skyAccess = true)
-    public static void shahedLeavesRubbleInsideAndAround(GameTestHelper h) {
+    public static void shahedThrowsRubbleAroundTheHouse(GameTestHelper h) {
         house(h, 28, 28, Blocks.BRICKS);
         strike(h, 28, 28);
         h.succeedWhen(() -> {
             h.assertTrue(StrikeWorld.get(h.getLevel()).idle(), "strike unfinished");
             int[] out = outside(h, 28, 28, Blocks.BRICKS);
-            int in = inside(h, 28, 28, Blocks.BRICKS);
-            String got = String.format(Locale.ROOT, "brick rubble outside %d (floating %d, farthest %d from the walls), house blocks inside %d", out[0], out[1], out[2], in);
+            String got = String.format(Locale.ROOT, "brick rubble outside %d (floating %d, farthest %d from the walls)", out[0], out[1], out[2]);
             Incoming.LOG.info("RUBBLEHIT {}", got);
-            h.assertTrue(out[0] >= 5 && out[1] == 0 && out[2] <= 16 && in > 0, got);
+            h.assertTrue(out[0] >= 5 && out[1] == 0 && out[2] >= 3 && out[2] <= 8, got);
+        });
+    }
+
+    /**
+     * A Shahed onto a brick roof goes off in it: the wave drives the roof's broken blocks down into the room, where its
+     * pieces lie, and the gases through the breach throw the walls out.
+     */
+    @GameTest(template = "range", timeoutTicks = 1200, batch = "house_hit", skyAccess = true)
+    public static void brickRoofFallsIntoTheRoom(GameTestHelper h) {
+        house(h, 28, 28, Blocks.BRICKS, Blocks.BRICKS);
+        strike(h, 28, 28);
+        h.succeedWhen(() -> {
+            h.assertTrue(StrikeWorld.get(h.getLevel()).idle(), "strike unfinished");
+            int in = inside(h, 28, 28, Blocks.BRICKS), out = outside(h, 28, 28, Blocks.BRICKS)[0];
+            String got = String.format(Locale.ROOT, "brick roof: rubble inside %d, outside %d", in, out);
+            Incoming.LOG.info("RUBBLEROOF {}", got);
+            h.assertTrue(in > 0, got);
         });
     }
 
