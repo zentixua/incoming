@@ -75,9 +75,10 @@ public final class LaunchCloud implements SmokeGrid.Source {
     private double lastAt = Double.NEGATIVE_INFINITY;
 
     /**
-     * Longest pause in a launcher's feed for its next launch to feed this cloud, s (est.: a salvo's launches come 0.4-0.6 s apart,
-     * Grad {@code WeaponSpec.ROCKET}; {@link #joins}). A cloud per launch put a Grad salvo's forty clouds 0.5 s apart on one
-     * path, each eroded by its own billows: their sum drew one smooth mass.
+     * Longest pause in a cloud's feed for a launch to feed it, any weapon, s (est.; {@link #joins}): a salvo's launches strike
+     * the cloud their predecessors raised, at most seconds apart (Grad 0.4-0.6 s, {@code WeaponSpec.ROCKET}); a cloud fed
+     * nothing for longer is lifting off. Separate clouds a salvo's launches apart, each eroded by its own billows, would overlap
+     * along one rising path and their sum draw one smooth mass.
      */
     static final double JOIN_GAP = 2;
 
@@ -229,21 +230,21 @@ public final class LaunchCloud implements SmokeGrid.Source {
 
     /**
      * A launch whose nozzle is at (x, y, z), jet direction (jx, jy, jz), at feed instant seconds over ground groundY feeds this
-     * cloud rather than its own: the launcher's previous launch fed it within {@link #JOIN_GAP}, and this jet strikes the ground
-     * inside the cloud: the thermal's sphere still touches the ground (centre height within its radius) and its drifted centre
-     * lies within the radius, or within the wall jet's mean reach on the ground (a rack's tubes a metre or two apart while the
-     * sphere is small), of the jet's ground point. A salvo's launches into one ground cloud are one cloud (REEDM's ground cloud is
-     * a launch's whole buoyant exhaust; Bjorklund et al. 1982, §2), one thermal of all their heat, as for one long burn; once
+     * cloud rather than its own when its jet strikes the ground inside the cloud: the same ground (a block's top higher or lower
+     * is another site), within {@link #JOIN_GAP} of this cloud's feed either way, the thermal's sphere still touching the
+     * ground (centre height within its radius, about 3 m from the first launch: a rack's tubes are inside it) and the jet's
+     * ground point within that radius of its drifted centre. Launches into one ground cloud are one cloud (REEDM's ground cloud
+     * is a launch's whole buoyant exhaust; Bjorklund et al. 1982, §2), one thermal of all their heat, as for one long burn; once
      * it lifts off, the next launch starts the next cloud at the launcher.
      */
     public boolean joins(double groundY, double x, double y, double z, double jx, double jy, double jz, double seconds) {
-        if (gone || thermal == null || Math.abs(groundY - this.groundY) > 1 || seconds - lastAt > JOIN_GAP) return false;
-        double l = reach(y - groundY, jy);
+        if (gone || thermal == null || Math.abs(groundY - this.groundY) > 0.5) return false;
+        if (seconds - lastAt > JOIN_GAP || seconds < born - JOIN_GAP) return false;
+        double l = reach(y - this.groundY, jy);
         if (!(l < Double.POSITIVE_INFINITY)) return false;
         double t = Math.max(0, seconds - born), r = thermal.radius(t);
         if (thermal.height(t) > r) return false;
-        double reach = Math.max(r, fanMoments(t, sumR / heat, groundWind())[4]);
-        return Math.hypot(x + jx * l - sumX / heat - thermal.driftX(t), z + jz * l - sumZ / heat - thermal.driftZ(t)) <= reach;
+        return Math.hypot(x + jx * l - sumX / heat - thermal.driftX(t), z + jz * l - sumZ / heat - thermal.driftZ(t)) <= r;
     }
 
     /** Wind near the ground (2 m), m/s. */

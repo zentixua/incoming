@@ -205,6 +205,8 @@ public final class FarFlightView {
         @Nullable
         LaunchCloud cloud;
         boolean impinging;
+        /** Share of this flight's last feed the ground took ({@link LaunchCloud#share}; the cloud may be shared with other flights). */
+        double share;
         /** Engine whose jet strikes ground ({@link LaunchCloud#column}). */
         @Nullable
         Motor cloudMotor;
@@ -422,7 +424,7 @@ public final class FarFlightView {
         // impulse history
         double at = SmokeGrid.seconds(0) - Math.max(0, FlightTracks.now() - t) / 20.0;
         if (f.cloud == null || f.cloud.ended()) {
-            // a salvo's next launch feeds the cloud its launcher's previous launches raised (LaunchCloud.joins)
+            // a launch feeds a cloud its jet strikes while that cloud still sits on the ground (LaunchCloud.joins)
             f.cloud = null;
             for (LaunchCloud c : CLOUDS) {
                 if (!c.ended() && c.joins(ground, NOZZLE[0], NOZZLE[1], NOZZLE[2], -fwd.x, -fwd.y, -fwd.z, at)) {
@@ -443,6 +445,7 @@ public final class FarFlightView {
             SmokeGrid.add(f.cloud);
         }
         f.impinging = f.cloud.feed(motor, 1 / 20.0, at, NOZZLE[0], NOZZLE[1], NOZZLE[2], -fwd.x, -fwd.y, -fwd.z);
+        f.share = f.cloud.share();
         f.cloudMotor = motor;
     }
 
@@ -488,7 +491,7 @@ public final class FarFlightView {
             // jet strikes ground: point matter belongs to launch cloud, ribbon only carries nozzle jet column
             int at = TrailPoints.index(f.chain[k]);
             points.cloud[at] = f.impinging ? f.cloud : null;
-            points.ground[at] = f.impinging ? (float) f.cloud.share() : 0;
+            points.ground[at] = f.impinging ? (float) f.share : 0;
             points.column[at] = f.impinging && f.cloudMotor != null ? (float) LaunchCloud.column(f.cloudMotor, 0, inv) : 0;
             points.path[TrailPoints.index(f.chain[k])] = f.path;
             ClientLevel lv = level;
