@@ -179,7 +179,11 @@ paths:
   (`ShapeTrack`), rebuilt every 4 % of their age (most overdue first, `volPlan`, ~1 ms a frame): a rebuild starts from the
   drawn shape toward the model's one interval ahead, never snaps (snapping an extrapolated shape popped every edge), and a
   starved track moves on by the rate of its last two model targets, never the drawn rate (that fed corrections back:
-  `ShapeTrackTest`). Screen tiles (`HeroTiles`, 32 × 18; a matter row by its capsules; each cloud binned as its column and its low parts' own
+  `ShapeTrackTest`). A part one end lacks keeps the other end's shape and fades by its extinction, and every drawn shape
+  takes its box and column (texels 10, 11, 15) from its drawn parts (`HeroShape.bounds`): carried along as floats of their
+  own, the corners left a raid's ending stems and moved-on low dust up to 450 m outside, and the ray, which marches only the
+  box, cut them flat: straight-edged sheets and a dark mass over the bay at camera 1a in a third of the renders
+  (`drawnPartsStayInTheirBox`, `aPartEndingFadesInPlace`). Screen tiles (`HeroTiles`, 32 × 18; a matter row by its capsules; each cloud binned as its column and its low parts' own
   discs, texel 15) list every box they overlap, nearest first, in one shared pool (tile headers, then the entries: a raid
   peak asks 231 of its densest tile, 53 000 of 95 000, `RaidTilesTest`; fixed lists of 64 dropped the far half at
   135–140 s; past the pool every tile keeps the same most, its nearest) and feed the ray: the tile's clouds front to back, each with its own air, stopping when opaque; steps shared
@@ -193,8 +197,8 @@ paths:
   Both stand on the lowest surface under a tenth of their dust (`HeroShape.LOW_SHARE`), as tall as their clumps' tops over
   that base (`HeroShape.Low`): dust that fell off a roof or a tower top takes them down to the street once that share has
   landed, a small low cell stays out of it, and level ground keeps the burst's own base and height (`HeroSkirtTest`; the
-  lowest clump as base made a 2 % ditch a 14 m dome; the dust's weighted mean drop drew a raid's bay clouds as a dark slab
-  in 4 of 15 renders at camera 1a, the lowest surface in none of 8). Limit: one flat shape cannot follow a slope; on a 17° slope the
+  lowest clump as base made a 2 % ditch a 14 m dome). Below the base they are mirrored (`heroFlatD`): over ground lower than
+  the base (a bay, a street under a roof) the dust reaches down instead of ending on a flat floor in the air. Limit: one flat shape cannot follow a slope; on a 17° slope the
   dust draining downhill spans its levels at 0.4-0.6 of the density on level ground.
   The composite lays the rays' matter in front of a see-through surface (pane, water) when the frame has heroes
   (`PallHeroes` in `fx_pall_composite` `mediumTo`): heroes are marched from the eye, not from the near volume's end, so

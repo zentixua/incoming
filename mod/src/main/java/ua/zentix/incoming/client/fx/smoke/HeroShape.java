@@ -179,8 +179,6 @@ public final class HeroShape {
         p.uz = uz;
         m.blobs(t, p);
         double torus = torus(m, t);
-        double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE, minZ = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE,
-                maxZ = -Double.MAX_VALUE;
         double sigma = 0;
         if (p.capW > 0) {
             double cx = p.cap[0] / p.capW, cy = p.cap[1] / p.capW, cz = p.cap[2] / p.capW;
@@ -200,9 +198,6 @@ public final class HeroShape {
             put(out, at, 0, cx, cy, cz, r);
             put(out, at, 1, rv, torus, sigma, ext > 0 ? p.capSoot / ext : 0);
             put(out, at, 2, ux * topShift, uz * topShift, roll, Math.min(erosion, 0.85));
-            // billows push the edge out by up to LOBES × erosion / 0.55 cap radii (hero.glsl HERO_LOBES)
-            double pad = 1 + 2 * LOBES * Math.min(erosion, 0.85) / 0.55 * 0.5 + 0.05, sx = Math.abs(topShift) * 1.5;
-            minX = cx - pad * r - sx; maxX = cx + pad * r + sx; minY = cy - pad * rv; maxY = cy + pad * rv; minZ = cz - pad * r - sx; maxZ = cz + pad * r + sx;
         } else {
             put(out, at, 0, 0, 0, 0, 1);
             put(out, at, 1, 1, 0, 0, 0);
@@ -215,15 +210,7 @@ public final class HeroShape {
             put(out, at, 3, p.stemA[0], p.stemA[1], p.stemA[2], ra);
             put(out, at, 4, p.stemB[0], p.stemB[1], p.stemB[2], stemLambda);
             put(out, at, 12, rb, p.stemSoot / p.stemExt, 0, 0);
-            double rm = Math.max(ra, rb);
-            minX = Math.min(minX, Math.min(p.stemA[0], p.stemB[0]) - rm);
-            maxX = Math.max(maxX, Math.max(p.stemA[0], p.stemB[0]) + rm);
-            minY = Math.min(minY, Math.min(p.stemA[1], p.stemB[1]) - rm);
-            maxY = Math.max(maxY, Math.max(p.stemA[1], p.stemB[1]) + rm);
-            minZ = Math.min(minZ, Math.min(p.stemA[2], p.stemB[2]) - rm);
-            maxZ = Math.max(maxZ, Math.max(p.stemA[2], p.stemB[2]) + rm);
         }
-        double colX0 = minX, colX1 = maxX, colZ0 = minZ, colZ1 = maxZ, lowTop = -Double.MAX_VALUE;
         double skirt = 0;
         if (p.skirtW > 0) {
             double sx = p.skirt[0] / p.skirtW, sz = p.skirt[2] / p.skirtW;
@@ -233,13 +220,6 @@ public final class HeroShape {
             skirt = p.skirtDust / (SKIRT_VOLUME * rs * rs * hs);
             put(out, at, 5, sx, sy, sz, rs);
             put(out, at, 6, hs, skirt, p.kelvin(), (seed >>> 40) / (double) (1L << 24));
-            minX = Math.min(minX, sx - rs);
-            maxX = Math.max(maxX, sx + rs);
-            minY = Math.min(minY, sy - hs);
-            maxY = Math.max(maxY, sy + hs);
-            lowTop = Math.max(lowTop, sy + hs);
-            minZ = Math.min(minZ, sz - rs);
-            maxZ = Math.max(maxZ, sz + rs);
         } else {
             put(out, at, 6, 1, 0, p.kelvin(), (seed >>> 40) / (double) (1L << 24));
         }
@@ -252,13 +232,6 @@ public final class HeroShape {
             wave = p.groundW / (SKIRT_VOLUME * rg * rg * hg);
             put(out, at, 13, gx, gy, gz, rg);
             put(out, at, 14, hg, wave, 1, 0);
-            minX = Math.min(minX, gx - rg);
-            maxX = Math.max(maxX, gx + rg);
-            minY = Math.min(minY, gy - hg);
-            maxY = Math.max(maxY, gy + hg);
-            lowTop = Math.max(lowTop, gy + hg);
-            minZ = Math.min(minZ, gz - rg);
-            maxZ = Math.max(maxZ, gz + rg);
         } else {
             put(out, at, 14, 1, 0, 1, 0);
         }
@@ -267,12 +240,62 @@ public final class HeroShape {
         put(out, at, 7, capW[0], capW[1], capW[2], 1);
         put(out, at, 8, stemW[0], stemW[1], stemW[2], MushroomModel.STEM_INFLOW * Math.max(0, cy - m.height(0)));
         put(out, at, 9, skirtW[0], skirtW[1], skirtW[2], t);
-        put(out, at, 10, minX, minY, minZ, 0);
-        put(out, at, 11, maxX, maxY, maxZ, 0);
+        bounds(out, at);
+        return true;
+    }
+
+    /**
+     * The bounds of the parts written at {@code at} (texels 10, 11: box corners; 15: the cap and stem column's centre, its half
+     * width, and the low parts' top), from the parts' own floats: what the ray marches and the tiles list is what is drawn.
+     * {@code ShapeTrack} calls it on every shape it moves between or past its targets: corners carried along with the parts
+     * floated free of them (a stem fading out slid with its zero target toward the blast point, out of its box; a starved
+     * track moving on carried a low part hundreds of metres past its face) and the ray cut the part on the box's flat faces: a
+     * raid's old clouds drew as flat sheets with straight edges. A part with no extinction has no bounds.
+     */
+    public static void bounds(float[] out, int at) {
+        double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE, minZ = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE,
+                maxZ = -Double.MAX_VALUE;
+        int o = at;
+        if (out[o + 6] > 0) {
+            // the cap: billows push the edge out by up to LOBES × erosion / 0.55 cap radii (hero.glsl HERO_LOBES); the shear moves
+            // its layers downwind by up to 1.5 × the top's shift (hero.glsl heroCapU)
+            double pad = 1 + LOBES * out[o + 11] / 0.55 + 0.05, r = pad * out[o + 3], rv = pad * out[o + 4];
+            double sx = 1.5 * Math.abs(out[o + 8]), sz = 1.5 * Math.abs(out[o + 9]);
+            minX = out[o] - r - sx; maxX = out[o] + r + sx; minY = out[o + 1] - rv; maxY = out[o + 1] + rv; minZ = out[o + 2] - r - sz; maxZ = out[o + 2] + r + sz;
+        }
+        if (out[o + 19] > 0) {
+            // the stem: its axis from foot to top, the larger end radius around it
+            double rm = Math.max(out[o + 15], out[o + 48]);
+            minX = Math.min(minX, Math.min(out[o + 12], out[o + 16]) - rm);
+            maxX = Math.max(maxX, Math.max(out[o + 12], out[o + 16]) + rm);
+            minY = Math.min(minY, Math.min(out[o + 13], out[o + 17]) - rm);
+            maxY = Math.max(maxY, Math.max(out[o + 13], out[o + 17]) + rm);
+            minZ = Math.min(minZ, Math.min(out[o + 14], out[o + 18]) - rm);
+            maxZ = Math.max(maxZ, Math.max(out[o + 14], out[o + 18]) + rm);
+        }
+        double colX0 = minX, colX1 = maxX, colZ0 = minZ, colZ1 = maxZ, lowTop = -Double.MAX_VALUE;
+        // the low parts (skirt: texels 5, 6; ground dust: 13, 14): base centre and radius, height (mirrored below the base)
+        for (int k = 0; k < 2; k++) {
+            int c = o + (k == 0 ? 20 : 52);
+            if (!(out[c + 5] > 0)) continue;
+            double r = out[c + 3], h = out[c + 4];
+            minX = Math.min(minX, out[c] - r);
+            maxX = Math.max(maxX, out[c] + r);
+            minY = Math.min(minY, out[c + 1] - h);
+            maxY = Math.max(maxY, out[c + 1] + h);
+            lowTop = Math.max(lowTop, out[c + 1] + h);
+            minZ = Math.min(minZ, out[c + 2] - r);
+            maxZ = Math.max(maxZ, out[c + 2] + r);
+        }
+        if (!(maxX >= minX)) {
+            minX = minY = minZ = maxX = maxY = maxZ = 0;
+            lowTop = -Double.MAX_VALUE;
+        }
+        out[o + 40] = (float) minX; out[o + 41] = (float) minY; out[o + 42] = (float) minZ;
+        out[o + 44] = (float) maxX; out[o + 45] = (float) maxY; out[o + 46] = (float) maxZ;
         boolean column = colX1 >= colX0 && colZ1 >= colZ0;
         put(out, at, 15, column ? 0.5 * (colX0 + colX1) : 0, lowTop > -Double.MAX_VALUE ? lowTop : minY, column ? 0.5 * (colZ0 + colZ1) : 0,
                 column ? 0.5 * Math.max(colX1 - colX0, colZ1 - colZ0) : 0);
-        return true;
     }
 
     /** Share of a low part's dust whose surface sets the part's base ({@link Low#base}): a ditch's few percent stay out of it. */

@@ -233,8 +233,7 @@ float heroStemPeak(float h) {
 // a low part's distance in its shape (skirt, ground dust: base centre c, radius c.w, height h): a flat superellipsoid drawn from
 // its base up and mirrored below it. Over the ground it stands on the lower half lies underground and the world hides it; where
 // the ground falls away (a bay, a street under a roof, a slope, the 600 m a two-minute-old layer spans) the dust reaches down
-// toward it, as its clumps' vertical spread does, instead of ending on a flat floor in the air: a floor cut at the base drew a
-// raid's old layers over the bay as hard slabs, dark with the bay showing under them (camera 1a, launch + 155 s)
+// toward it, as its clumps' vertical spread does, instead of ending on a flat floor in the air
 float heroFlatD(vec3 p, vec4 c, float h) {
     vec3 q = p - c.xyz;
     vec2 r = vec2(length(q.xz) / max(c.w, 1e-3), q.y / max(h, 1e-3));

@@ -23,6 +23,21 @@ final class ShapeTrack {
     static final double LEAD_MIN = 0.1;
     /** Extinction floats (cap σ, stem λ, skirt, ground dust): zero draws nothing of that part. */
     static final int[] EXTINCTIONS = {1 * 4 + 2, 4 * 4 + 3, 6 * 4 + 1, 14 * 4 + 1};
+    /**
+     * Each part's shape floats, in {@link #EXTINCTIONS}' order ({@link HeroShape} layout): cap centre, radii, torus, soot share,
+     * shear, roll, erosion; stem ends, radii, soot share; skirt and ground dust base centre, radius, height. A part one end lacks
+     * (no extinction, its floats the empty part's) keeps the other end's shape while its extinction fades: moved toward the
+     * empty floats, a stem ending slid down to the blast point and shrank.
+     */
+    static final int[][] SHAPES = {{0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11}, {12, 13, 14, 15, 16, 17, 18, 48, 49}, {20, 21, 22, 23, 24},
+            {52, 53, 54, 55, 56}};
+    /** Signed floats (positions relative to the blast base, the cap's shear): the non-negative hold never applies to them. */
+    private static final boolean[] SIGNED = new boolean[HeroShape.TEXELS * 4];
+
+    static {
+        for (int texel : new int[]{0, 3, 4, 5, 10, 11, 13, 15}) for (int i = 0; i < 3; i++) SIGNED[texel * 4 + i] = true;
+        SIGNED[8] = SIGNED[9] = true;
+    }
     /** Age step between rebuilds, s: the cloud's own times grow with its age (a 1 s cloud doubles in a second, a 60 s one barely moves). */
     static double interval(double t) {
         return Math.clamp(0.04 * t, 0.0, 1.0);
@@ -116,7 +131,14 @@ final class ShapeTrack {
         for (int i = 0; i < FLOATS; i++) {
             float v = (float) (from[i] + (b[i] - from[i]) * u);
             // quantities that are never negative (radii, extinctions, shares) stay so
-            out[at + i] = from[i] >= 0 && b[i] >= 0 ? Math.max(v, 0f) : v;
+            out[at + i] = !SIGNED[i] && from[i] >= 0 && b[i] >= 0 ? Math.max(v, 0f) : v;
         }
+        for (int k = 0; k < EXTINCTIONS.length; k++) {
+            int q = EXTINCTIONS[k];
+            float[] keep = from[q] > 0 == b[q] > 0 ? null : from[q] > 0 ? from : b;
+            if (keep != null) for (int i : SHAPES[k]) out[at + i] = keep[i];
+        }
+        // the bounds of what is drawn (moved along with the parts, the corners floated free of them)
+        HeroShape.bounds(out, at);
     }
 }
