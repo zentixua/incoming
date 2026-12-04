@@ -117,51 +117,112 @@ public final class PlumeRenderer {
     }
 
     private static void draw(Jet jet, Vec3 eye, double exposure, FarView view, FarSprites out) {
-        Exhaust.Plume p = jet.plume();
-        Flame f = p.flame();
-        Quaternionf rot = jet.rotation(), inv = new Quaternionf(rot).conjugate();
         Vec3 o = jet.origin();
-        // Nozzle exit to eye in projectile axes (nozzle at (0, y, z)); screen axes copied into the same space (view vectors are live).
-        Vector3f cam = new Vector3f((float) (eye.x - o.x), (float) (eye.y - o.y), (float) (eye.z - o.z)).rotate(inv).sub(0, p.y(), 0);
-        Vector3f left = new Vector3f(view.left()).rotate(inv), up = new Vector3f(view.up()).rotate(inv);
-        float ox = (float) (o.x - eye.x), oy = (float) (o.y - eye.y), oz = (float) (o.z - eye.z);
-        Flame.Sheath sheath = f.sheath();
-        // Air haze to the jet attenuates its light like this plume's distant light (FarFlightView: brightness × transmittance,
-        // then to screen): no jump at 0.8 render distance.
-        double dist = Math.sqrt(ox * ox + oy * oy + oz * oz);
-        float near = p.near();
-        // Jet light over its own exhaust smoke: trail and column at the jet are the same matter; emission and scattered light
-        // add (⚠ self-absorption ignored); sorting individual quads cut the jet into steps between billows
-        // (F6 frames from behind). Margin is view-axis jet depth and trail billows near the axis (up to ~3.7σ₀, σ₀ half jet width
-        // at its end, TrailModel.Trail.of): all pieces share one key, nearest jet point minus axis billows; smoke nearer than that,
-        // both own and other sources, occludes it.
-        Vector3f nozzle = new Vector3f(0, p.y(), p.z()).rotate(rot).add(ox, oy, oz);
-        Vector3f tail = new Vector3f(0, p.y(), p.z() - (float) f.length()).rotate(rot).add(ox, oy, oz);
-        float key = (float) Math.max(1e-3, Math.min(nozzle.length(), tail.length()) - 2 * f.spread());
-        double lit = exposure * view.air(dist, oy);
-        layout(f, p.z(), cam, left, up, (layer, piece, a, b, c, d) -> {
-            for (Vector3f v : new Vector3f[]{a, b, c, d}) v.add(0, p.y(), 0).rotate(rot).add(ox, oy, oz);
+        Exhaust.Plume p = jet.plume();
+        JET.draw(p.flame(), p.y(), p.z(), p.near(), jet.rotation(), o.x - eye.x, o.y - eye.y, o.z - eye.z, exposure, view, out);
+    }
+
+    /**
+     * The jet of plume p of a projectile at world (x, y, z) with axes rotation (nose along +Z), where no entity draws it: the distant
+     * plume ({@code FarFlightView}) is this same jet at every range, not a disc of its area (that disc is a round orange spot 13 px wide
+     * on a climbing Grad 400 m off by day, where the jet is a streak 27 m long and under 2 m wide): flame f with its nozzle exit at
+     * (0, ny, nz) in projectile axes, drawn at share {@code near} ({@link Exhaust.Plume#near}).
+     */
+    public static void far(Flame f, float ny, float nz, float near, Quaternionf rotation, double x, double y, double z, FarView view, FarSprites out) {
+        Vec3 eye = view.camera();
+        JET.draw(f, ny, nz, near, rotation, x - eye.x, y - eye.y, z - eye.z, view.exposure(), view, out);
+    }
+
+    /** The jet's quads into the layer ({@link #layout}), reused: the distant path draws every flight's jet each frame without allocating. */
+    private static final JetQuads JET = new JetQuads();
+
+    private static final class JetQuads implements Quads {
+        private Flame f;
+        private final Quaternionf rot = new Quaternionf(), inv = new Quaternionf();
+        private float ox, oy, oz, near, key, py;
+        private double lit, pixel;
+        private FarSprites out;
+        private final Vector3f cam = new Vector3f(), left = new Vector3f(), up = new Vector3f(), nozzle = new Vector3f(), tail = new Vector3f();
+
+        void draw(Flame flame, float ny, float nz, float share, Quaternionf rotation, double ex, double ey, double ez, double exposure, FarView view,
+                  FarSprites out) {
+            f = flame;
+            rot.set(rotation);
+            rotation.conjugate(inv);
+            ox = (float) ex;
+            oy = (float) ey;
+            oz = (float) ez;
+            py = ny;
+            this.out = out;
+            pixel = view.pixel();
+            // Nozzle exit to eye in projectile axes (nozzle at (0, y, z)); screen axes copied into the same space (view vectors are live).
+            cam.set(-ox, -oy, -oz).rotate(inv).sub(0, ny, 0);
+            left.set(view.left()).rotate(inv);
+            up.set(view.up()).rotate(inv);
+            // Air haze to the jet attenuates its light as everywhere in the layer: no jump at 0.8 render distance.
+            double dist = Math.sqrt(ox * ox + oy * oy + oz * oz);
+            near = share;
+            // Jet light over its own exhaust smoke: trail and column at the jet are the same matter; emission and scattered light
+            // add (⚠ self-absorption ignored); sorting individual quads cut the jet into steps between billows
+            // (F6 frames from behind). Margin is view-axis jet depth and trail billows near the axis (up to ~3.7σ₀, σ₀ half jet width
+            // at its end, TrailModel.Trail.of): all pieces share one key, nearest jet point minus axis billows; smoke nearer than that,
+            // both own and other sources, occludes it.
+            nozzle.set(0, ny, nz).rotate(rot).add(ox, oy, oz);
+            tail.set(0, ny, nz - (float) f.length()).rotate(rot).add(ox, oy, oz);
+            key = (float) Math.max(1e-3, Math.min(nozzle.length(), tail.length()) - 2 * f.spread());
+            lit = exposure * view.air(dist, oy);
+            layout(f, nz, cam, left, up, this);
+            this.out = null;
+            f = null;
+        }
+
+        @Override
+        public void quad(int layer, int piece, Vector3f a, Vector3f b, Vector3f c, Vector3f d) {
+            a.add(0, py, 0).rotate(rot).add(ox, oy, oz);
+            b.add(0, py, 0).rotate(rot).add(ox, oy, oz);
+            c.add(0, py, 0).rotate(rot).add(ox, oy, oz);
+            d.add(0, py, 0).rotate(rot).add(ox, oy, oz);
+            Flame.Sheath sheath = f.sheath();
             switch (layer) {
                 case SHEATH -> {
-                    double l0 = sheath.luminance()[piece] * lit, l1 = sheath.luminance()[piece + 1] * lit;
+                    double l0 = sheath.luminance()[piece] * lit * least(a, b), l1 = sheath.luminance()[piece + 1] * lit * least(d, c);
                     float[] c0 = Sight.onScreen(sheath.color()[piece], l0, near);
                     float[] c1 = Sight.onScreen(sheath.color()[piece + 1], l1, near);
                     out.glowStrip(a, b, c, d, c0[0], c0[1], c0[2], c1[0], c1[1], c1[2], (float) f.widthAt(sheath.x()[piece]), key, (float) l0, (float) l1);
                 }
                 case CORE -> {
-                    double l0 = f.coreLuminance() * lit;
-                    float[] c0 = Sight.onScreen(f.coreColor(), l0, near);
-                    out.glowStrip(a, b, c, d, c0[0], c0[1], c0[2], c0[0], c0[1], c0[2], (float) f.width(), key, (float) l0, (float) l0);
+                    double l0 = f.coreLuminance() * lit * least(a, b), l1 = f.coreLuminance() * lit * least(d, c);
+                    float[] c0 = Sight.onScreen(f.coreColor(), l0, near), c1 = Sight.onScreen(f.coreColor(), l1, near);
+                    out.glowStrip(a, b, c, d, c0[0], c0[1], c0[2], c1[0], c1[1], c1[2], (float) f.width(), key, (float) l0, (float) l1);
                 }
                 default -> {
                     boolean core = layer == CORE_DISC;
-                    double l0 = (core ? f.coreLuminance() : f.flameLuminance()) * lit;
+                    double r = c.distance(a) / 2 / Math.sqrt(2) / HALO;
+                    float cx = (a.x + c.x) / 2, cy = (a.y + c.y) / 2, cz = (a.z + c.z) / 2;
+                    // a cross-section narrower than a spot of Sight.MIN_PIXELS: that spot with the same light (Sight.point)
+                    double spot = Math.max(r, 0.5 * Sight.MIN_PIXELS * pixel * Math.sqrt(cx * cx + cy * cy + cz * cz));
+                    double l0 = (core ? f.coreLuminance() : f.flameLuminance()) * lit * (r / spot) * (r / spot);
                     float[] c0 = Sight.onScreen(core ? f.coreColor() : f.flameColor(), l0, near);
-                    double r = new Vector3f(c).sub(a).length() / 2 / Math.sqrt(2) / HALO;
-                    out.glowDisc((a.x + c.x) / 2, (a.y + c.y) / 2, (a.z + c.z) / 2, r, c0[0], c0[1], c0[2], (float) r, (float) l0);
+                    out.glowDisc(cx, cy, cz, spot, c0[0], c0[1], c0[2], (float) spot, (float) l0);
                 }
             }
-        });
+        }
+
+        /**
+         * A strip edge p–q across the jet narrower than a {@link Sight#MIN_PIXELS} spot at its distance is widened to it about its middle,
+         * and its light thinned by as much (the same light across, as {@link Sight#point}): a sub-pixel jet otherwise breaks into
+         * flickering dots or vanishes. Returns the light factor.
+         */
+        private double least(Vector3f p, Vector3f q) {
+            float mx = 0.5f * (p.x + q.x), my = 0.5f * (p.y + q.y), mz = 0.5f * (p.z + q.z);
+            double half = 0.5 * p.distance(q), floor = 0.5 * Sight.MIN_PIXELS * pixel * Math.sqrt(mx * mx + my * my + mz * mz);
+            if (half >= floor) return 1;
+            if (half < 1e-9) return 0;
+            float k = (float) (floor / half);
+            p.set(mx + (p.x - mx) * k, my + (p.y - my) * k, mz + (p.z - mz) * k);
+            q.set(mx + (q.x - mx) * k, my + (q.y - my) * k, mz + (q.z - mz) * k);
+            return half / floor;
+        }
     }
 
     /**
@@ -217,35 +278,41 @@ public final class PlumeRenderer {
      */
     static void layout(Flame f, float z0, Vector3f cam, Vector3f left, Vector3f up, Quads out) {
         double[] xs = f.sheath().x();
-        Vector3f prev = null;
+        Vector3f prev = PREV, side = SIDE;
         for (int i = 0; i < xs.length; i++) {
-            Vector3f side = side(cam, z0 - (float) xs[i]).mul((float) f.widthAt(xs[i]));
-            if (prev != null) {
+            side(cam, z0 - (float) xs[i], side).mul((float) f.widthAt(xs[i]));
+            if (i > 0) {
                 float za = z0 - (float) xs[i - 1], zb = z0 - (float) xs[i];
-                out.quad(SHEATH, i - 1, new Vector3f(-prev.x, -prev.y, za), new Vector3f(prev.x, prev.y, za), new Vector3f(side.x, side.y, zb),
-                        new Vector3f(-side.x, -side.y, zb));
+                out.quad(SHEATH, i - 1, A.set(-prev.x, -prev.y, za), B.set(prev.x, prev.y, za), C.set(side.x, side.y, zb), D.set(-side.x, -side.y, zb));
             }
+            Vector3f t = prev;
             prev = side;
+            side = t;
         }
-        Vector3f s0 = side(cam, z0 - (float) f.core() / 2).mul((float) f.width());
+        Vector3f s0 = side(cam, z0 - (float) f.core() / 2, SIDE).mul((float) f.width());
         float zc = z0 - (float) f.core();
-        out.quad(CORE, 0, new Vector3f(-s0.x, -s0.y, z0), new Vector3f(s0.x, s0.y, z0), new Vector3f(s0.x, s0.y, zc), new Vector3f(-s0.x, -s0.y, zc));
-        disc(out, FLAME_DISC, new Vector3f(0, 0, z0 - (float) f.width()), left, up, HALO * (float) f.widthAt(f.flame()));
-        disc(out, CORE_DISC, new Vector3f(0, 0, z0 - 0.5f * (float) f.width()), left, up, HALO * (float) f.width());
+        out.quad(CORE, 0, A.set(-s0.x, -s0.y, z0), B.set(s0.x, s0.y, z0), C.set(s0.x, s0.y, zc), D.set(-s0.x, -s0.y, zc));
+        disc(out, FLAME_DISC, z0 - (float) f.width(), left, up, HALO * (float) f.widthAt(f.flame()));
+        disc(out, CORE_DISC, z0 - 0.5f * (float) f.width(), left, up, HALO * (float) f.width());
     }
 
-    /** Across Z axis toward camera at axial point z: unit vector perpendicular to axis and camera ray. */
-    private static Vector3f side(Vector3f cam, float z) {
-        Vector3f toCam = new Vector3f(cam).sub(0, 0, z);
-        Vector3f side = new Vector3f(0, 0, -1).cross(toCam);
-        if (side.lengthSquared() < 1e-6f) side.set(1, 0, 0);
-        return side.normalize();
+    /** {@link #layout}'s corners and across vectors, reused (render thread; a receiver uses the corners before the next quad). */
+    private static final Vector3f A = new Vector3f(), B = new Vector3f(), C = new Vector3f(), D = new Vector3f(), PREV = new Vector3f(),
+            SIDE = new Vector3f(), L = new Vector3f(), U = new Vector3f();
+
+    /** Across Z axis toward camera at axial point z: unit vector perpendicular to axis and camera ray, into out. */
+    private static Vector3f side(Vector3f cam, float z, Vector3f out) {
+        // (0, 0, −1) × (cam − (0, 0, z))
+        out.set(cam.y, -cam.x, 0);
+        if (out.lengthSquared() < 1e-6f) out.set(1, 0, 0);
+        return out.normalize();
     }
 
-    /** Camera-facing quad of half-size s centred at at (screen axes left, up). */
-    private static void disc(Quads out, int layer, Vector3f at, Vector3f left, Vector3f up, float s) {
-        Vector3f l = new Vector3f(left).mul(s), u = new Vector3f(up).mul(s);
-        out.quad(layer, 0, new Vector3f(at).sub(l).sub(u), new Vector3f(at).sub(l).add(u), new Vector3f(at).add(l).add(u), new Vector3f(at).add(l).sub(u));
+    /** Camera-facing quad of half-size s centred on the axis at z (screen axes left, up). */
+    private static void disc(Quads out, int layer, float z, Vector3f left, Vector3f up, float s) {
+        Vector3f l = L.set(left).mul(s), u = U.set(up).mul(s);
+        out.quad(layer, 0, A.set(-l.x - u.x, -l.y - u.y, z - l.z - u.z), B.set(-l.x + u.x, -l.y + u.y, z - l.z + u.z),
+                C.set(l.x + u.x, l.y + u.y, z + l.z + u.z), D.set(l.x - u.x, l.y - u.y, z + l.z - u.z));
     }
 
     /** Saved only for secondary views; swapping leaves the primary draw path and operation order unchanged. */

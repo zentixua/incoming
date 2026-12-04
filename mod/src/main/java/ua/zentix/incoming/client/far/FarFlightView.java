@@ -16,6 +16,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import ua.zentix.incoming.client.ClientWeaponSpec;
 import ua.zentix.incoming.client.ClientWeaponSpec.At;
@@ -38,6 +39,7 @@ import ua.zentix.incoming.warhead.GroundMaterial;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import ua.zentix.incoming.client.render.FarModels;
+import ua.zentix.incoming.client.render.PlumeRenderer;
 import ua.zentix.incoming.client.render.ProjectilePose;
 import ua.zentix.incoming.client.render.WeaponModels;
 import ua.zentix.incoming.entity.FlightPhase;
@@ -59,11 +61,11 @@ import java.util.Map;
  * longer than {@link FarModels#MODEL_FROM} pixels onscreen; smaller becomes a circle of silhouette area at real
  * angular size, below {@link Sight#MIN_PIXELS} spot size a proportionally fainter spot ({@link Sight#body}): same
  * sky coverage; smooth transition between. Own colour under skylight, haze in opacity ({@link Sight}).</li>
- * <li>Plume is light ({@link Sight#light}) behind body: daytime spark, nighttime dark-adapted eye glare and veil
- * over kilometres. Missile cruise turbofan and Shahed engine do not glow at night — almost no plume. One plume
- * near and far ({@link Flame} from {@link FlameModel}): entity glare and veil are here too, while light core from
- * 0.8 render distance replaces its jet ({@link #flameCore}); otherwise at render edge where entity appears, far
- * plume would vanish entirely while jet there is fogged and lacks glare. Also lights surrounding smoke and
+ * <li>Plume behind body: the near jet itself ({@code PlumeRenderer#far}, a pixel streak far away), with glare and veil of its light
+ * ({@link Sight#light}): nighttime dark-adapted eye glare and veil over kilometres. Missile cruise turbofan and Shahed engine do not
+ * glow at night — almost no plume. One plume near and far ({@link Flame} from {@link FlameModel}): entity glare and veil are here
+ * too, while this jet from 0.8 render distance replaces the entity's ({@link #flameCore}); otherwise at render edge where entity
+ * appears, far plume would vanish entirely while jet there is fogged and lacks glare. Also lights surrounding smoke and
  * ribbons ({@link FxLights}).</li>
  * <li>Trail is a ribbon through nozzle path points ({@link TrailPoints}), shared near and far from launch to
  * trail end (tapers there): width, density, buoyancy and lifetime follow trail law ({@link TrailModel}) from
@@ -120,6 +122,8 @@ public final class FarFlightView {
     /** Trail-bend seed (with point-owner number, unique to each trail). */
     private static final long BENDS = 0x3C6EF372FE94F82AL;
     private static final float[] ANGLES = new float[3];
+    /** A distant jet's axes ({@link PlumeRenderer#far}): heading and pitch of the path, as the near model's. */
+    private static final Quaternionf ROTATION = new Quaternionf();
     private static final ProjectilePose POSE = new ProjectilePose();
     private static final BlockPos.MutableBlockPos PROBE = new BlockPos.MutableBlockPos();
     /**
@@ -672,8 +676,15 @@ public final class FarFlightView {
                 int fc = flame.lightColor();
                 float open = Mth.lerp(view.partial(), f.openPrev, f.open);
                 double seen = flame.brightness() * view.exposure();
+                // the jet itself is the near jet's model at any range (PlumeRenderer), not a disc of its area; the light model gives the
+                // glare and veil in the eye
                 out.light(BACK[0], BACK[1], BACK[2], flame.lightRadius(), seen * ft, ft, view.pixel(),
-                        channel(fc, 0), channel(fc, 1), channel(fc, 2), vis * core, vis * open, LIGHT);
+                        channel(fc, 0), channel(fc, 1), channel(fc, 2), 0, vis * open, LIGHT);
+                if (vis * core > 0) {
+                    ClientWeaponSpec.At jet = f.airframe.nozzle(stage);
+                    PlumeRenderer.far(flame, (float) jet.y(), (float) jet.z(), (float) (vis * core),
+                            ROTATION.rotationYXZ(-ANGLES[0] * Mth.DEG_TO_RAD, ANGLES[1] * Mth.DEG_TO_RAD, 0), POS[0], POS[1], POS[2], view, out);
+                }
                 // plume lights surrounding smoke and ribbons like a fireball, whether eye sees it or not
                 lights.add(BACK[0], BACK[1], BACK[2], flame.lightRadius(), seen, Math.min(1, seen), channel(fc, 0), channel(fc, 1), channel(fc, 2));
                 // also world and eye (HeatPass): no air attenuation to eye — pass computes it

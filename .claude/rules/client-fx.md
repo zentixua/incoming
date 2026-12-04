@@ -245,8 +245,11 @@ paths:
   derives from the motor of the spec (`ClientWeaponSpec.Stage.motor`, `fx/plume/Motor`) at the projectile's height: the
   core per Eldred, the afterburning flame of CO/H₂ to stoichiometry, the tail to the Draper point, the color from
   `BlackBody`, the brightness from the particles' ε × black body (cached by height in 50 m steps: `BlackBody` runs 200
-  iterations). The light in the distance is a disc of the jet's area seen from the side, its brightness the average over
-  the parts; it is also the light of the smoke and the ribbons around (`FxLights`). Eye adaptation at the jet and at the
+  iterations). In the distance the jet is the near jet's own layout (`PlumeRenderer.far`: sheath, core and end discs; a
+  piece narrower than a `Sight.MIN_PIXELS` spot is widened to it with its light thinned by as much). A disc of the jet's side
+  area (`Flame.lightRadius`) at the parts' mean brightness gives only the glare and veil in the eye and the light on the
+  smoke and ribbons around (`FxLights`); drawn as the body, it is a flat round orange spot 13–30 px wide on a climbing Grad
+  by day, whose jet is a streak 27 m long and under 2 m wide (`DistantJetTest`). Eye adaptation at the jet and at the
   distant light is one (`FarView.exposure` of the layer's frame), or the brightness would jump at 0.8 of the draw distance.
   The jet's sheath (flame and tail) along the axis follows the model's law in places (`Flame.sheath`: ε(x)·B(T(x)), τ ∝ 1/x
   beyond the core, T beyond the flame ∝ 1/x up to the Draper point). The average brightnesses of the parts are the integral

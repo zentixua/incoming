@@ -33,6 +33,8 @@ class LayerPartsTest {
         expect(EnumSet.of(FxQuads.Part.RIBBONS), () -> sprites.ribbon(ribbonEnd(view, -30, 5, -80), ribbonEnd(view, 30, 8, -90), 7,
                 new float[]{Float.NaN, 0, 0}));
         expect(EnumSet.of(FxQuads.Part.FIRE), () -> sprites.glowDisc(0, 0, -20, 0.3, 1, 0.6f, 0.2f, 0, 2));
+        expect(EnumSet.of(FxQuads.Part.FIRE), () -> sprites.glowStrip(new Vector3f(-0.2f, 0, -20), new Vector3f(0.2f, 0, -20), new Vector3f(0.4f, 3, -20),
+                new Vector3f(-0.4f, 3, -20), 1, 0.9f, 0.6f, 1, 0.5f, 0.2f, 0.3f, 20, 3, 0.5f));
         expect(EnumSet.of(FxQuads.Part.FIRE), () -> sprites.glowPlate(new Vector3f(0, 0, -15), new Vector3f(0.3f, 0, 0), new Vector3f(0, 0.3f, 0),
                 1, 0.6f, 0.2f, 15, 2));
         expect(EnumSet.of(FxQuads.Part.GLARE), () -> sprites.glow(10, 4, -200, 8, 20, 1, 0.5f, 0.2f, 0.5f));

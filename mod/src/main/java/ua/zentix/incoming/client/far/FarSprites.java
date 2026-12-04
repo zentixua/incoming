@@ -267,7 +267,7 @@ public final class FarSprites implements SmokeRibbons.Out {
      * dimmer than white — fades and melts: a cooled ball is already smoke), glare and veil — halos of the same colour.
      *
      * @param t     share of light that came through the air: how much the body covers what is behind it
-     * @param w     share of the core (visible above terrain, transition to the near picture)
+     * @param w     share of the core (visible above terrain, transition to the near picture; 0: the caller draws the body itself)
      * @param glare share of glare and veil: their depth does not cut, so what is covered along the caller's rays is
      * here (in the frame, also
      *              the {@link SourceProbes} probe)
@@ -277,7 +277,7 @@ public final class FarSprites implements SmokeRibbons.Out {
                       double glare, double[] out) {
         double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
         Sight.light(radius, seen, d, pixel, out);
-        core(dx, dy, dz, out, t, r, g, b, w);
+        if (w > 0) core(dx, dy, dz, out, t, r, g, b, w);
         glare(dx, dy, dz, radius, out, seen, r, g, b, glare, 1);
     }
 
@@ -905,6 +905,7 @@ public final class FarSprites implements SmokeRibbons.Out {
         r1 = Math.min(1, r1);
         g1 = Math.min(1, g1);
         b1 = Math.min(1, b1);
+        FxQuads.Part was = out.part(FxQuads.Part.FIRE);
         out.glowShape(true);
         out.quad(key);
         out.emission(hdr0 > 0 ? Math.max(1, hdr0) : 0);
@@ -915,6 +916,7 @@ public final class FarSprites implements SmokeRibbons.Out {
         out.vertex(d.x * kd, d.y * kd, d.z * kd, s.u0(), v, r1, g1, b1, 0, soft, kd, LightTexture.FULL_BRIGHT, 0);
         out.emission(0);
         out.glowShape(false);
+        out.part(was);
         counts[1]++;
     }
 
