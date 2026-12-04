@@ -65,6 +65,9 @@ or pitfall. Do as an experienced modern team does.
 - **Public steps** (GitHub release, a release's version bump, Modrinth, CurseForge, YouTube, replies to players) need
   Artem's explicit instruction. What a release changes we check first, in proportion to the change (his shader pack and
   preset where the look changed), and found nothing to fault; he approves, he does not test for us.
+- **Release scope** (Artem, 29.11, 04.12): a release ships a confident, pleasant-to-play state against done criteria
+  agreed with Artem as the player sees them, not perfection; polishing follows in patch releases with play-test time
+  between. During release work a finding that does not block those criteria goes to a next-update list, never into it.
 - Store pages and the README first screen follow the popular-mod layout (`docs/store/listing.md`).
 
 ## Build and run
@@ -211,7 +214,10 @@ session records and machine notes stay outside the repository.
 - **Ready-made first** (Artem, 22.10): mods, libraries, tools (Modrinth, CurseForge, GitHub; Fabric via Roxy/Sinytra
   Connector) and the mod's own systems before custom code; a part that exists elsewhere is studied there, not
   reinvented; a new renderer only with a frame or measurement showing the existing one fails; custom code gets its
-  reason in one PR line. A helpful new mod or library: try briefly, tell Artem what it gives and costs; a new required
+  reason in one PR line. **Foundations follow the proven architecture** (Artem, 04.12): a system other parts build on
+  (rendering paths such as volume smoke, simulation cores, networking) uses the architecture the industry published
+  and polished for it at every depth (not only the top-level choice), mapped item by item in a design document and checked by an independent design review before
+  code; home-made technique only where no published method fits, with its reason. A helpful new mod or library: try briefly, tell Artem what it gives and costs; a new required
   pack mod needs his word.
 - **License** (Artem, 22.10, 29.11): GPL-3.0-only. Any mod, of any license, may be downloaded, read and decompiled for
   reference; code is copied only under compatible licenses (GPL-3.0, MIT, CC0), from others ideas only.
