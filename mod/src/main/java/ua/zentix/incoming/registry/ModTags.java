@@ -28,6 +28,8 @@ public final class ModTags {
     public static final TagKey<Block> NUKE_LIGHT = block("nuke_light");
     /** Nuclear strike: masonry, 10–15 psi. */
     public static final TagKey<Block> NUKE_MASONRY = block("nuke_masonry");
+    /** Reinforced concrete ({@code BlockResponse.REINFORCED_PSI}): stronger than masonry under blast. */
+    public static final TagKey<Block> NUKE_REINFORCED = block("nuke_reinforced");
     /** Nuclear strike: flash chars faces black — wood, wool, hay ({@code nuclear/flash/FlashChar}). */
     public static final TagKey<Block> NUKE_CHARS = block("nuke_chars");
     /** Nuclear strike: flash only deposits soot on faces — masonry, concrete, terracotta. */

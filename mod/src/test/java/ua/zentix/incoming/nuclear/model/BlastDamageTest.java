@@ -46,29 +46,31 @@ class BlastDamageTest {
         assertEquals(jarrett, lo, 0.03 * jarrett, psi + " psi, " + tnt + " kg");
     }
 
-    /** Spec radii: Shahed demolishes a tree in ~5 m, masonry in ~3,4 m; "Tomahawk" - 11 and 7 m (Jarrett B and A). */
+    /** A wall block's median breaking level is Jarrett's B (half the walls), not A (nearly all): masonry K ≈ 5.6. */
     @Test
-    void passportRadii() {
-        assertEquals(5.1, BlastDamage.breakRange(BlastModel.kpa(5), 50), 0.6);
-        assertEquals(3.4, BlastDamage.breakRange(BlastModel.kpa(12), 50), 0.4);
-        assertEquals(10.7, BlastDamage.breakRange(BlastModel.kpa(5), 150), 1.2);
-        assertEquals(7.0, BlastDamage.breakRange(BlastModel.kpa(12), 150), 0.8);
+    void wallBlocksBreakAtJarrettB() {
+        assertEquals(BlastDamage.JARRETT_B, BlastDamage.blockRange(BlastModel.kpa(12)), 0.08 * BlastDamage.JARRETT_B);
+        assertEquals(BlastDamage.scaledRange(BlastModel.kpa(0.8)), BlastDamage.blockRange(BlastModel.kpa(0.8)), 1e-9, "glazing keeps its own range");
     }
 
-    /** The nuclear wave has an impulse that is orders of magnitude higher than the curve: the response of the block in terms of pressure and impulse is the same as in terms of pressure alone. */
+    /** Spec radii: Shahed takes half the masonry walls within ~5.2 m (Jarrett B for 50 kg), "Tomahawk" within ~10.7 m. */
     @Test
-    void nuclearAnswerUnchanged() {
-        double tnt = 0.5 * 15e6;
-        for (float threshold : new float[]{0.8f, 1, 2, 4, 5, 8, 12, 15, 25}) {
-            BlockResponse r = new BlockResponse(threshold, BlockResponse.Kind.BREAK);
-            for (double range = 150; range < 6000; range *= 1.07) {
-                double psi = BlastModel.psi(BlastModel.surfaceOverpressureKpa(range, tnt));
-                double impulse = BlastModel.chemicalImpulse(range, tnt, true);
-                for (int seed = 0; seed < 64; seed++) {
-                    assertEquals(r.breaksAt(psi, seed), r.breaksAt(psi, impulse, seed), threshold + " psi on " + range + " m");
-                }
-            }
-        }
+    void passportRadii() {
+        assertEquals(BlastDamage.jarrett(BlastDamage.JARRETT_B, 50), BlastDamage.breakRange(BlastModel.kpa(12), 50), 0.5);
+        assertEquals(BlastDamage.jarrett(BlastDamage.JARRETT_B, 150), BlastDamage.breakRange(BlastModel.kpa(12), 150), 1.0);
+        assertTrue(BlastDamage.breakRange(BlastModel.kpa(5), 50) > BlastDamage.breakRange(BlastModel.kpa(12), 50) * 1.3, "wood breaks farther than masonry");
+    }
+
+    /**
+     * An endless load (a large charge's impulse, or gases held in a room) breaks a wall block at the B-level pressure:
+     * about 5 psi for 12 psi masonry, Glasstone & Dolan 1977 §5.67 (an unreinforced brick house at 5 psi is damaged beyond
+     * repair); never below it however long it lasts.
+     */
+    @Test
+    void endlessLoadBreaksMasonryAtTheBLevel() {
+        double pc = BlastModel.kpa(12);
+        assertTrue(BlastDamage.breaks(BlastModel.kpa(6), 1e9, pc));
+        assertTrue(!BlastDamage.breaks(BlastModel.kpa(4), 1e9, pc));
     }
 
     /** Gases 10 kg in the room 3×3×3: 2,25·(10/27)^0,72 MPa ≈ 1,1 MPa; without openings they hold, with a window 1 m² - ~0,13 s. */

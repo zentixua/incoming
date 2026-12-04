@@ -25,8 +25,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * not reproduce this relation: for 3–2400 kg charges its error against Jarrett is 30–60 %, so the curve is tabulated from
  * the formula itself. Approximations: Jarrett was derived for brick houses and 50–1000 kg bombs; the same 3175 kg
  * transition is used for all blocks; the curve is not extended below 1 kg (requires at least the 1 kg impulse — estimate).
- * Nuclear blast impulse is orders of magnitude above the curve, giving a pressure-only response, as for ruins
- * ({@code BlockResponseTest}).
+ * The nuke does not use the curve: its ruins break blocks by pressure alone at P_c ({@code BlockResponse}, DESIGN-nuke
+ * §3.3).
  *
  * <p><b>Indoor gases</b> (UFC 3-340-02, 2008, fig. 2-152; power fit — estimate, ±30 % in the graph's middle):
  * P_qs ≈ 2.25·(W/V)^0.72 MPa, V — free volume, m³. Pressure lasts until gases escape through openings: decay time
