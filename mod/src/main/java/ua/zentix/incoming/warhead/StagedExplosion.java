@@ -763,12 +763,24 @@ final class StagedExplosion implements UnitQueue.Job {
                     }
                 }
                 if (!free) continue;
-                if (s.getExplosionResistance(level, p, e) >= BLAST_PROOF || !damage.shouldBlockExplode(e, level, p, s, 1f)) continue;
-                if (response.breaksAt(psi, impulse, Mth.murmurHash3Mixer(Long.hashCode(p.asLong()))) && chosen.add(p)) {
-                    double n = Math.sqrt(ox * ox + oy * oy + oz * oz);
-                    double v = n > 0 ? ThrowLaw.gasSpeed(kpa, seconds, StrikeSupport.density(s),
-                            ModDataMaps.Penetrability.of(s).thickness()) / n : 0;
-                    launch(p, s, ox * v, oy * v, oz * v);
+                // a wall the wave already broke and threw is still pushed by the gases behind it
+                float[] thrown = launches.get(p.asLong());
+                if (thrown == null) {
+                    if (s.getExplosionResistance(level, p, e) >= BLAST_PROOF || !damage.shouldBlockExplode(e, level, p, s, 1f)) continue;
+                    if (!response.breaksAt(psi, impulse, Mth.murmurHash3Mixer(Long.hashCode(p.asLong()))) || !chosen.add(p)) continue;
+                }
+                double n = Math.sqrt(ox * ox + oy * oy + oz * oz);
+                if (n == 0) continue;
+                double density = StrikeSupport.density(s), thickness = ModDataMaps.Penetrability.of(s).thickness();
+                if (thrown == null) {
+                    double gas = ThrowLaw.gasSpeed(kpa, seconds, density, thickness);
+                    launch(p, s, ox * gas / n, oy * gas / n, oz * gas / n);
+                } else {
+                    double along = Math.max(0, (thrown[0] * ox + thrown[1] * oy + thrown[2] * oz) / n);
+                    double add = ThrowLaw.pushed(along, kpa, seconds, density, thickness) - along;
+                    thrown[0] += (float) (ox * add / n);
+                    thrown[1] += (float) (oy * add / n);
+                    thrown[2] += (float) (oz * add / n);
                 }
             }
         }

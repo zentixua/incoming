@@ -14,7 +14,8 @@ import ua.zentix.incoming.nuclear.model.BlastModel;
  *   impulse charts give 2–8 times the incident impulse over the same range);</li>
  *   <li>room gases push a wall until it has moved its own thickness and the gases vent around it (the frangible-cover
  *   model: the wall is the vent): a panel under a held pressure P reaches v = √(2·P/ρ) over its thickness, and no more
- *   than the room's own venting allows, P·τ/(ρ·d).</li>
+ *   than the room's own venting allows, P·τ/(ρ·d); a wall the wave already threw gets the same work from them
+ *   ({@link #pushed}).</li>
  * </ul>
  * Flight: a point mass under gravity and quadratic drag, C<sub>d</sub> {@link #CD} (DDESB Technical Paper 21 rev. 2, §4.9.6:
  * brick or concrete debris), on a tumbling piece {@link #FRAGMENT_M} across and as thick as its element (at most
@@ -50,6 +51,18 @@ public final class ThrowLaw {
         if (!(kpa > 0) || !(density > 0) || !(thickness > 0)) return 0;
         double held = Math.sqrt(2 * kpa * 1000 / density);
         return Double.isFinite(seconds) ? Math.min(held, kpa * 1000 * seconds / (density * thickness)) : held;
+    }
+
+    /**
+     * Outward speed of a wall element already moving out at {@code along} m/s (thrown by the wave) once room gases at
+     * {@code kpa} venting over {@code seconds} have pushed it, m/s: the same two bounds as from rest, the work of the held
+     * pressure over the wall's thickness (½·v² = ½·along² + P/ρ) and the room's venting impulse (v = along + P·τ/(ρ·d)).
+     */
+    static double pushed(double along, double kpa, double seconds, double density, double thickness) {
+        double v0 = Math.max(0, along);
+        if (!(kpa > 0) || !(density > 0) || !(thickness > 0)) return v0;
+        double held = Math.sqrt(v0 * v0 + 2 * kpa * 1000 / density);
+        return Double.isFinite(seconds) ? Math.min(held, v0 + kpa * 1000 * seconds / (density * thickness)) : held;
     }
 
     /**

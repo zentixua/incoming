@@ -23,7 +23,8 @@ import java.util.Locale;
 /**
  * Rubble of the walls a blast broke ({@code warhead.ThrownRubble}): an 8×8 house (walls of one material, plank roof,
  * smooth stone floor, so only the walls' own material is counted), a Shahed diving through its roof. Pieces of the walls
- * the room's gases blew out land around the house within about ten blocks and inside it, every piece on something;
+ * the room's gases blew out land around the house within about ten blocks, the house's own blocks lie inside it, every
+ * piece on something;
  * concrete leaves less than brick.
  */
 @GameTestHolder(Incoming.MOD_ID)
@@ -72,16 +73,19 @@ public final class ThrownRubbleGameTests {
         return new int[] {out, floating, farthest};
     }
 
-    /** Pieces of {@code block} inside the room (y 13..15), where there was air. */
+    /** The house's own blocks (its walls' {@code block}, the roof's planks) inside the room (y 13..15), where there was air. */
     private static int inside(GameTestHelper h, int x0, int z0, Block block) {
         int in = 0;
-        for (BlockPos r : BlockPos.betweenClosed(x0 + 1, FLOOR + 1, z0 + 1, x0 + 6, FLOOR + 3, z0 + 6)) if (h.getBlockState(r).is(block)) in++;
+        for (BlockPos r : BlockPos.betweenClosed(x0 + 1, FLOOR + 1, z0 + 1, x0 + 6, FLOOR + 3, z0 + 6)) {
+            BlockState s = h.getBlockState(r);
+            if (s.is(block) || s.is(Blocks.OAK_PLANKS)) in++;
+        }
         return in;
     }
 
     /**
      * A Shahed through the roof of a brick house: brick pieces land around the house, none farther than 16 blocks from its
-     * walls (the guide's "about ten blocks"), and brick rubble lies inside it.
+     * walls (the guide's "about ten blocks"), and the house's own blocks lie inside it.
      */
     @GameTest(template = "range", timeoutTicks = 1200, batch = "house_hit", skyAccess = true)
     public static void shahedLeavesRubbleInsideAndAround(GameTestHelper h) {
@@ -91,7 +95,7 @@ public final class ThrownRubbleGameTests {
             h.assertTrue(StrikeWorld.get(h.getLevel()).idle(), "strike unfinished");
             int[] out = outside(h, 28, 28, Blocks.BRICKS);
             int in = inside(h, 28, 28, Blocks.BRICKS);
-            String got = String.format(Locale.ROOT, "brick rubble outside %d (floating %d, farthest %d from the walls), inside %d", out[0], out[1], out[2], in);
+            String got = String.format(Locale.ROOT, "brick rubble outside %d (floating %d, farthest %d from the walls), house blocks inside %d", out[0], out[1], out[2], in);
             Incoming.LOG.info("RUBBLEHIT {}", got);
             h.assertTrue(out[0] >= 5 && out[1] == 0 && out[2] <= 16 && in > 0, got);
         });

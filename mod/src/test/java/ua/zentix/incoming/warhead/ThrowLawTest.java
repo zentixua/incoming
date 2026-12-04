@@ -23,6 +23,17 @@ class ThrowLawTest {
         assertEquals(300_000 * 0.001 / 760, ThrowLaw.gasSpeed(300, 0.001, 2000, 0.38), 1e-9);
     }
 
+    /**
+     * A wall the wave threw at 5 m/s keeps being pushed by the room's gases: held, they add their work (300 kPa on brick:
+     * √(25 + 300) ≈ 18 m/s); venting fast, their impulse (1 ms: 5 + 0.39 m/s).
+     */
+    @Test
+    void gasesPushAWallTheWaveThrew() {
+        assertEquals(Math.sqrt(25 + 300), ThrowLaw.pushed(5, 300, Double.POSITIVE_INFINITY, 2000, 0.38), 1e-9);
+        assertEquals(5 + 300_000 * 0.001 / 760, ThrowLaw.pushed(5, 300, 0.001, 2000, 0.38), 1e-9);
+        assertEquals(ThrowLaw.gasSpeed(300, 0.05, 2000, 0.38), ThrowLaw.pushed(0, 300, 0.05, 2000, 0.38), 1e-9);
+    }
+
     /** Impulse over areal mass, reflected: 300 Pa·s of a 100 kPa wave on a 0.38 m brick wall throws it at about 1 m/s. */
     @Test
     void waveSpeedIsReflectedImpulseOverArealMass() {
