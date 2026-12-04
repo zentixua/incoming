@@ -51,6 +51,7 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`.
   alltheleaks `BlockBehaviorMixinSquared` not on Modrinth, unanalyzed.
 
 ## Conventional blast (Shahed, missile, Grad, Lancet)
+- Published method behind each stage (penetration, breakage, rubble, collapse) and what is home-made: `docs/design/destruction.md`.
 - By passport charge (`WeaponSpec.charge`, kg TNT), not vanilla force. `breakReach` serves only events and drops.
   Rays: vanilla's 1352 directions, Kinney–Graham ground pressure/impulse (`BlastModel.surfaceOverpressureKpa`,
   `chemicalImpulse`); a block breaks on its pressure–impulse curve (`BlockResponse.breaksAt(psi, impulse, seed)`,
