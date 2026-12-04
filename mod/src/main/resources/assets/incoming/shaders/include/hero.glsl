@@ -1188,8 +1188,9 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
     float next = froxelBoundary(HeroGridF, float((bin + 1) * perBin)) / axis, after = froxelBoundary(HeroGridF, float((bin + 2) * perBin)) / axis;
     int c = (bin * GRID_TY + tile.y) * GRID_TX + tile.x;
     vec4 head = texelFetch(Sampler7, ivec2(c % 256, GRID_ROW + c / 256), 0);
+    // from the first entry whose boxes begin in this bin (HeroTiles.gridLists lists the ones begun in an earlier bin first)
     int first = int(head.x + 0.5), count = int(head.y + 0.5);
-    for (int i = 0; i < count; i++) {
+    for (int i = int(head.z + 0.5); i < count; i++) {
         // a bounded cost a pixel: GRID_CARVE_READS entries, GRID_CARVE volumes whose bounds it crosses (stopped there)
         if (reads >= GRID_CARVE_READS || taken >= GRID_CARVE) {
             stopped = true;

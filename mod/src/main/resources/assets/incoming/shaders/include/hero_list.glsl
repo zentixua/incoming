@@ -94,7 +94,7 @@ vec4 heroBoxesTo(sampler2D table, vec3 dir, vec2 ndc, float endA, float endB, fl
         int c = (bin * GRID_TY + gt.y) * GRID_TX + gt.x;
         vec4 gh = texelFetch(table, ivec2(c % 256, GRID_ROW + c / 256), 0);
         int gFirst = int(gh.x + 0.5), gCount = int(gh.y + 0.5);
-        for (int j = 0; j < gCount; j++) {
+        for (int j = int(gh.z + 0.5); j < gCount; j++) {
             if (scanned >= HERO_LIST_SCAN || read >= GRID_SPLIT_READS) return sum;
             read += 1;
             int e = GRID_POOL * 4 + gFirst + j;

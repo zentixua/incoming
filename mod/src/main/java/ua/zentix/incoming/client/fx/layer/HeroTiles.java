@@ -325,7 +325,8 @@ public final class HeroTiles {
 
     /**
      * The grid's cluster lists of the listed rows whose ray weight is below 1, nearest box first, into {@code table} at {@code
-     * lists}: {@link #GRID_HEADER} cluster headers, then the pool. Each entry is the volume with the slices its boxes over the
+     * lists}: {@link #GRID_HEADER} cluster headers (first entry, entries, entries whose boxes begin in an earlier bin, 0), then
+     * the pool. Each entry is the volume with the slices its boxes over the
      * cluster span (each box's whole depth); its boxes over one cluster make one entry, their slices joined. One pass over the
      * boxes into each cluster's scratch list (at most {@link #GRID_SCRATCH}, nearest first), then the pool's share of each
      * (water filling past the pool) copied: two passes over the boxes were the render thread's largest cost of the mod at a raid's
@@ -369,12 +370,22 @@ public final class HeroTiles {
         int most = Math.min(waterLevel(GRID_DEMAND, GRID_CLUSTERS, demand, GRID_POOL), GRID_SCRATCH);
         int offset = 0, densest = 0, at = lists + GRID_HEADER * 4;
         for (int c = 0; c < GRID_CLUSTERS; c++) {
-            int take = Math.min(GRID_DEMAND[c], most);
+            int take = Math.min(GRID_DEMAND[c], most), bin = c / (GRID_TX * GRID_TY), earlier = 0;
+            // the volumes whose boxes begin in an earlier bin first (they are nearer: the order stays nearest first), their count
+            // in the header: the carve takes a volume in the bin its boxes begin in and reads from there (hero.glsl heroCarve;
+            // read whole, the re-listed ones ran a ray inside a raid past GRID_CARVE_READS: seams on the tile lines)
+            for (int k = 0; k < take; k++) {
+                int v = SCRATCH[c * GRID_SCRATCH + k];
+                if (((v >> 10) & 63) / perBin < bin) table[at + offset + earlier++] = v;
+            }
+            for (int k = 0, here = earlier; k < take; k++) {
+                int v = SCRATCH[c * GRID_SCRATCH + k];
+                if (((v >> 10) & 63) / perBin >= bin) table[at + offset + here++] = v;
+            }
             table[lists + c * 4] = offset;
             table[lists + c * 4 + 1] = take;
-            table[lists + c * 4 + 2] = 0;
+            table[lists + c * 4 + 2] = earlier;
             table[lists + c * 4 + 3] = 0;
-            for (int k = 0; k < take; k++) table[at + offset + k] = SCRATCH[c * GRID_SCRATCH + k];
             offset += take;
             lost += GRID_DEMAND[c] - take;
             densest = Math.max(densest, GRID_DEMAND[c]);
