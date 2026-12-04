@@ -1358,6 +1358,9 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
     vec4 head = texelFetch(Sampler7, ivec2(tileAt % 256, HERO_LIST_ROW + tileAt / 256), 0);
     int first = int(head.x + 0.5), count = int(head.y + 0.5);
     int used = 0, budget = int(PallHeroBudget + 0.5), most = clamp(int(PallFrame.y + 0.5) * HERO_STEPS / 48, HERO_STEPS_MIN, HERO_STEPS);
+#ifdef PALL_RAY_DIAG
+    if ((int(PallRayDiag + 0.5) & 8388608) != 0) budget = 1000000;
+#endif
 #ifdef PALL_HERO_ONLY
     // one pass more than the list: the screen grid behind the last crossing, to the world. heroGridTo is read at this one place
     // (inlined in the loop and again after it, the volumes' ray took 256 AMD VGPRs, at one place 242)
@@ -1415,6 +1418,13 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
         // cost: its matter whole
         gCrowd = false;
         bool strat = gMatter;
+#ifdef PALL_RAY_DIAG
+        if ((int(PallRayDiag + 0.5) & 16777216) != 0 && used >= budget && j < count) {
+            gHeroLight = gMatter ? vec3(0.0, 3.0, 3.0) : vec3(3.0, 0.0, 3.0);
+            gHeroTr = 0.0;
+            return;
+        }
+#endif
         if (used >= budget) {
             if (gMatter && gChTau >= 0.0) {
                 // a matter row past the pixel's samples: its noise-free Gaussian law along the ray, lit once
