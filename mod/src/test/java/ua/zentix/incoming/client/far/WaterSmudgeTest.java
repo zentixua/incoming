@@ -37,7 +37,7 @@ class WaterSmudgeTest {
     }
 
     static WaterBlast water(WeaponType w, CloudModel m) {
-        return new WaterBlast(w.spec().charge(), 0, Double.POSITIVE_INFINITY, CloudModel.Air.STANDARD, m.quenched ? m.soot : 0);
+        return new WaterBlast(w.spec().charge(), 0, Double.POSITIVE_INFINITY, CloudModel.Air.STANDARD, m.heldSoot);
     }
 
     /** One water strike's matter at age t as the event emits it (FarBlasts.Event.emit): the model's clumps, then the water's. */
@@ -47,6 +47,20 @@ class WaterSmudgeTest {
         m.blobs(t, (bx, by, bz, sh, sv, soot, dust, wt, k, rise) -> c.blob(x + bx, y + by, z + bz, sh, sv, soot, dust, wt, 0.5f, 0.5f, 0.5f, k, rise));
         w.blobs(t, c, x, y, z, seed, 0, m.waterSoot(t));
         return c;
+    }
+
+    /**
+     * Soot's share of the extinction in a weapon's cap over a field at age t (above 5 m): how dark its smoke is where the land
+     * cloud draws it, the bound for its smoke over water.
+     */
+    static double fieldShare(WeaponType w, double t) {
+        BlastSource src = BlastSource.of(w, false);
+        CloudModel m = new CloudModel(src, CloudModel.Air.STANDARD, BlastTarget.of(GroundMaterial.DIRT, src.chargeKg(), 0), 0, GroundDust.Ground.BARE);
+        double[] s = new double[2];
+        m.blobs(t, (x, y, z, sh, sv, soot, dust, wt, k, rise) -> {
+            if (y > 5) { s[0] += soot; s[1] += dust; }
+        });
+        return CloudModel.SOOT_K * s[0] / (CloudModel.SOOT_K * s[0] + ua.zentix.incoming.nuclear.model.DustModel.K_MIX * s[1]);
     }
 
     /** Soot carried by a capture, kg. */
@@ -112,13 +126,51 @@ class WaterSmudgeTest {
             System.out.printf(Locale.ROOT, "salvo +%3.0f s: soot optical depth 7.5-33 m over the water %.3f (at %.0f m); most of the view soot hides %.2f at %.0f m (all matter %.1f)%n",
                     later, aloft, aloftH, cover, coverH, coverAll);
             // pure soot caps: optical depth 40-200 at 13-26 m over the water, the view behind hidden by soot alone (1.00): a flat dark
-            // band. Quenched, the soot rides the column down into the surge and spreads there as gas: no ray over the water is
-            // hidden by soot more than a fraction, at the shot or in the minutes after (in the drops' layer it hid all, 1.00 at +60 s)
+            // band. Held by the column, the soot rides it down into the surge's drops and settles with them: no ray over the water is
+            // hidden by soot more than a fraction, at the shot or in the minutes after (left dry in the surge's air it hid all, 1.00
+            // at +60 s)
             if (later == 0) aloft0 = aloft;
             if (cover > worst) { worst = cover; worstAt = later; worstH = coverH; }
         }
         assertTrue(aloft0 < 0.1, String.format(Locale.ROOT, "soot optical depth %.2f over the water at the shot", aloft0));
-        assertTrue(worst < 0.3, String.format(Locale.ROOT, "+%.0f s: soot hides %.2f of the view at %.0f m over the water", worstAt, worst, worstH));
+        double field = fieldShare(WeaponType.ROCKET, 5);
+        assertTrue(worst < field, String.format(Locale.ROOT, "+%.0f s: soot hides %.2f of the view at %.0f m over the water, darker than a Grad over a field (%.2f)",
+                worstAt, worst, worstH, field));
+    }
+
+    @Test
+    void oneStrikeIntoWaterLeavesNoDarkBand() {
+        // every weapon alone, seen from 950 m with the eye 44 m over the water: the soot its column and surge carry hides less of the
+        // view behind, at any height or time, than soot's share of its own cloud over a field (no darker than that cloud: a fuel
+        // ball's soot handed to them too lay at the waterline as a black band for one to two minutes, a cruise missile hiding 0.83
+        // at +60 s, a Shahed 0.59 at +30 s)
+        double[] eye = {-950, 44, 0};
+        for (WeaponType wt : WeaponType.values()) {
+            if (wt == WeaponType.NUKE || wt.spec().charge() <= 0) continue;
+            CloudModel m = model(wt);
+            WaterBlast w = water(wt, m);
+            double worst = 0, worstAt = 0, worstH = 0;
+            for (double t : new double[]{1, 2, 3, 4, 5, 6, 8, 10, 20, 30, 60, 100}) {
+                MatterRows.Capture c = new MatterRows.Capture(MatterRowsTest.source(0));
+                c.begin();
+                w.blobs(t, c, 0, 0, 0, 7, 0, m.waterSoot(t));
+                for (double h = 0; h <= 40; h += 1) {
+                    for (double l = -150; l <= 150; l += 2.5) {
+                        double[] d = {-eye[0], h - eye[1], l};
+                        double len = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+                        d[0] /= len; d[1] /= len; d[2] /= len;
+                        double soot = tau(c, 8, eye, d), all = tau(c, 7, eye, d);
+                        double cover = all > 0 ? (1 - Math.exp(-all)) * soot / all : 0;
+                        if (cover > worst) { worst = cover; worstAt = t; worstH = h; }
+                    }
+                }
+            }
+            double field = fieldShare(wt, 5);
+            System.out.printf(Locale.ROOT, "%s alone: the column's soot %.3f kg hides at most %.2f of the view (+%.0f s, %.0f m over the water); its cap over a field is %.2f soot%n",
+                    wt, m.heldSoot, worst, worstAt, worstH, field);
+            assertTrue(worst < field, String.format(Locale.ROOT, "%s: soot hides %.2f of the view at +%.0f s, %.0f m over the water, darker than its cloud over a field (%.2f)",
+                    wt, worst, worstAt, worstH, field));
+        }
     }
 
     @Test
@@ -130,12 +182,12 @@ class WaterSmudgeTest {
             assertTrue(m.quenched, wt + " on water is quenched");
             // the ball's, the jets' and the surge's soot together: born with the burn, then only thinning (no step where the ball
             // hands it to the water or where the jets land), and gone only once it is no longer seen
-            double prev = 0, step = 0, at = 0, handed = 0, last = 0, end = w.mistLife();
+            double prev = 0, step = 0, at = 0, handed = 0, last = 0, end = Math.max(m.capLife, w.mistLife());
             for (double t = 0.02; t < end + 1; t += 0.02) {
                 MatterRows.Capture c = emit(m, w, t, 0, 0, 0, 7);
                 double drawn = soot(c);
                 if (t > m.burnSeconds + 0.04 && t < end && Math.abs(drawn - prev) > step) { step = Math.abs(drawn - prev); at = t; }
-                if (Math.abs(t - (m.capLife + 0.1)) < 0.011) handed = drawn;
+                if (Math.abs(t - (m.fireSeconds + 0.1)) < 0.011) handed = drawn;
                 if (drawn > 0) {
                     // the densest soot clump's optical depth across its centre, e/(2πσ²), in the last frame it is drawn
                     last = 0;
@@ -143,10 +195,12 @@ class WaterSmudgeTest {
                 }
                 prev = drawn;
             }
-            System.out.printf(Locale.ROOT, "%s: soot %.3f kg, ball gone %.2f s (held %.3f of it), soot seen %.1f s, worst 0.02 s step %.4f of the soot at %.2f s, last optical depth %.3f%n",
-                    wt, m.soot, m.capLife, handed / m.soot, end, step / m.soot, at, last);
+            System.out.printf(Locale.ROOT, "%s: soot %.3f kg (%.3f the column's), glow ends %.2f s (drawn %.3f of it after), soot seen %.1f s, worst 0.02 s step %.4f of the soot at %.2f s, last optical depth %.3f%n",
+                    wt, m.soot, m.heldSoot, m.fireSeconds, handed / m.soot, end, step / m.soot, at, last);
             assertTrue(step / m.soot < 0.01, String.format(Locale.ROOT, "%s soot steps %.3f of itself at %.2f s", wt, step / m.soot, at));
             assertTrue(handed / m.soot > 0.9, String.format(Locale.ROOT, "%s keeps %.2f of its soot past the ball", wt, handed / m.soot));
+            // the column takes the detonation products only: a fuel ball's soot keeps its cap
+            assertEquals(m.heldSoot >= m.soot - 1e-9, m.capless, wt + " capless only without fuel soot");
             // its life ends at the visibility threshold (0.02), never by a cut through seen smoke
             assertTrue(last < 1.5 * CloudModel.SEEN, String.format(Locale.ROOT, "%s soot gone at optical depth %.3f", wt, last));
         }
@@ -154,13 +208,13 @@ class WaterSmudgeTest {
 
     @Test
     void theColumnsWaterHoldsTheBallsHeat() {
-        // the heat in the cloud's gas (CloudModel.buoyancy = g·Q/(ρ·cp·T)) warms the column's water (WaterBlast.water) by under 2 % of
-        // the ball's 1500 K over the air: the drops take it and the products rise no buoyant cap
+        // the detonation's heat (CloudModel.HE_HEAT per kg) warms the column's water (WaterBlast.water) by under 2 % of the ball's
+        // 1500 K over the air: the drops take it and the products rise no buoyant cap (a fuel ball's heat burns above the column)
         for (WeaponType wt : WeaponType.values()) {
             if (wt == WeaponType.NUKE || wt.spec().charge() <= 0) continue;
             CloudModel m = model(wt);
             WaterBlast w = water(wt, m);
-            double heat = m.buoyancy * 1.225 * 1005 * 288.15 / 9.80665, warm = heat / (w.water * 4186);
+            double heat = wt.spec().charge() * CloudModel.HE_HEAT, warm = heat / (w.water * 4186);
             System.out.printf(Locale.ROOT, "%s: cloud heat %.1f MJ, column water %.1f t, warms it %.2f K%n", wt, heat * 1e-6, w.water * 1e-3, warm);
             assertTrue(warm < 0.02 * (CloudModel.HE_BALL_END - CloudModel.T_AIR_K), wt + " column water warms " + warm + " K");
         }
@@ -170,14 +224,8 @@ class WaterSmudgeTest {
     void aGradCapIsDustNotSoot() {
         // the soot an open detonation leaves (CloudModel.SOOT_SURVIVES): a Grad cap over a field is its dust's colour, soot a fifth of
         // its extinction (the estimate 0.2 drew it two thirds soot: a dark ball)
-        BlastSource src = BlastSource.of(WeaponType.ROCKET, false);
-        CloudModel m = new CloudModel(src, CloudModel.Air.STANDARD, BlastTarget.of(GroundMaterial.DIRT, src.chargeKg(), 0), 0, GroundDust.Ground.BARE);
         for (double t : new double[]{5, 15, 40}) {
-            double[] s = new double[2];
-            m.blobs(t, (x, y, z, sh, sv, soot, dust, wt, k, rise) -> {
-                if (y > 5) { s[0] += soot; s[1] += dust; }
-            });
-            double share = CloudModel.SOOT_K * s[0] / (CloudModel.SOOT_K * s[0] + ua.zentix.incoming.nuclear.model.DustModel.K_MIX * s[1]);
+            double share = fieldShare(WeaponType.ROCKET, t);
             System.out.printf(Locale.ROOT, "Grad over a field, %2.0f s: cap soot share of extinction %.2f%n", t, share);
             assertTrue(share < 0.3, String.format(Locale.ROOT, "cap soot share %.2f at %.0f s", share, t));
         }

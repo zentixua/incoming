@@ -180,7 +180,7 @@ public final class FarBlasts {
             this.z = z;
             this.ground = ground;
             this.water = ground.isWater() && source.chargeKg() > 0 ? water(level, new Vec3(x, y, z), source.chargeKg(), model.air,
-                    model.quenched ? model.soot : 0) : null;
+                    model.heldSoot) : null;
             this.seed = seed;
             // a resent strike happened before the client knew it: it is that old now; its far rumble is still to come only
             // while its front has not yet reached the ear (FarBlasts.cloud decides)

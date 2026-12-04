@@ -416,8 +416,8 @@ public final class WaterBlast {
 
     /**
      * The same with {@code products} kg of the burst's soot in the column at age t ({@link CloudModel#waterSoot}): each jet
-     * piece carries it in the share of the water it holds, the landed share stays airborne in the base surge (soot grains
-     * do not settle as the mist's drops do), so the soot is drawn whole while the column flies and falls.
+     * piece carries it in the share of the water it holds, the landed share is in the base surge's drops and settles with
+     * them, so the soot is drawn whole while the column flies and falls, then thins with the surge.
      */
     public boolean blobs(double t, SmokeGrid.Sink out, double x, double y, double z, long seed, int slot, double products) {
         if (t < 0) return true;

@@ -274,11 +274,12 @@ paths:
   cloud's texels are read where used (`heroT`), never cached in a `vec4` array, and texel tables are code, not constant arrays
   indexed in a loop (the array cache and the capsule tables spilled 316).
 
-- A burst on water raises no cap (`CloudModel.quenched`: the column's water holds the ball's heat, a Grad's 12.7 t warm
-  0.16 K): the cooling ball hands its soot to the column by the land cloud's own `handoff` (`waterSoot`); the jets carry it by
-  their water, the surge ring the landed share in its drops, settling with them (`mistTau` counts it). Soot left dry in the
-  surge's air, or as pure soot caps, made a Grad salvo into a bay one flat dark band at 950 m for minutes (optical depth
-  40–200; `WaterSmudgeTest` rebuilds the shot).
+- A charge's burst on water (`CloudModel.quenched`) hands its detonation soot (`heldSoot`, open-air amount: the afterburn
+  ends in the ball's glow) to the column by the land cloud's own `handoff` (`waterSoot`); the column's water holds the HE
+  ball's heat (a Grad's 12.7 t warm 0.16 K), so a burst without fuel soot raises no cap (`capless`). The jets carry the soot
+  by their water, the surge ring the landed share in its drops, settling with them (`mistTau` counts it). A fuel ball burns
+  above the column and keeps its cap. Pure soot caps, soot dry in the surge's air or a fuel ball's soot in the ring each drew
+  a flat dark band at the waterline (a Grad salvo into a bay at 950 m: optical depth 40–200; `WaterSmudgeTest`).
 
 ## Time
 - Every conventional cloud, ground dust, smoke source and trail ages on the motion age M (`docs/design/time.md` §8.3
