@@ -237,7 +237,7 @@ class HeroSkirtTest {
         CloudModel m = new CloudModel(BlastSource.of(WeaponType.DRONE, false), wind, false, 0,
                 new GroundDust.Ground(GroundDust.Ground.filled(1), GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), h, hill));
         float[] out = write(m, 20);
-        assertTrue(out[12 * 4 + 3] < out[13 * 4 + 1] - 3, "20 s: ground dust floor " + out[12 * 4 + 3] + ", base " + out[13 * 4 + 1]);
+        assertTrue(lowBottom(out) < -20, "20 s: the low dust drawn down to " + lowBottom(out) + " only, its dust 38 m down the flank");
         GroundDust.Ground level = new GroundDust.Ground(GroundDust.Ground.filled(1), GroundDust.Ground.filled(0), GroundDust.Ground.filled(0),
                 GroundDust.Ground.filled(0), (x, z) -> 0);
         float[] flat = write(new CloudModel(BlastSource.of(WeaponType.DRONE, false), AIR, false, 0, level), 5);

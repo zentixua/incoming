@@ -184,10 +184,15 @@ class ShapeTrackTest {
             for (int i = 0; i < 3; i++)
                 worst = Math.max(worst, Math.max(lo[i] - (Math.min(o[12 + i], o[16 + i]) - rm), Math.max(o[12 + i], o[16 + i]) + rm - hi[i]));
         }
-        for (int c : new int[]{20, 52}) {
+        for (int k = 0; k < 2; k++) {
+            int c = k == 0 ? 20 : 52;
             if (!(o[c + 5] > 0)) continue;
             double[] e = {o[c + 3], o[c + 4], o[c + 3]};
-            for (int i = 0; i < 3; i++) worst = Math.max(worst, Math.max(lo[i] - (o[c + i] - e[i]), o[c + i] + e[i] - hi[i]));
+            for (int i = 0; i < 3; i++) {
+                // mirrored below the base down to its floor (texel 12.z, 12.w)
+                double bottom = i == 1 ? Math.max(o[c + 1] - e[1], Math.min(o[c + 1], o[50 + k])) : o[c + i] - e[i];
+                worst = Math.max(worst, Math.max(lo[i] - bottom, o[c + i] + e[i] - hi[i]));
+            }
         }
         return worst;
     }
