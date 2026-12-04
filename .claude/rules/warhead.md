@@ -62,10 +62,14 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`.
   liquid and resistance ≥ 1200 shadow; shapeless blocks never stop the wave (grass would close wall bottoms). Contact
   removes the strike block; rays leave from its faces.
 - Where an impact-fuzed charge goes off: `ContactPath` walks the body from first contact through blocks by Young
-  (`Penetration.Run`, data map thickness) for `WeaponSpec.fuze()` seconds (`Article.Charge.fuze`, `CONTACT_FUZE`
-  0.5 ms est.); the burst is where the time runs out or the body stops. Perforated cells (`holed`) break in the first
-  unit with the strike block (`StagedExplosion.hole`). Nuclear warheads, articles without impact data and contacts near a
-  craft (`SubLevels.near`) burst at contact. `ContactPathGameTests`.
+  (`Penetration.Run`, data map thickness); the charge front rides `Article.Charge.nose` behind the tip. A nose fuze
+  (`tipFuze`, Grad) meets matter at contact; a fuze in the warhead meets it where the charge does: the airframe ahead
+  (`noseBody`, its share of dry mass) pierces a whole element only if Young passes it and it is no thicker than the
+  nose, else it crushes and the charge closes on the face. The burst is the charge front `WeaponSpec.fuze()` seconds
+  later (`CONTACT_FUZE` 0.5 ms est.). Elements are judged whole (lookahead): judging a dirt cell alone let a missile's
+  nose "pierce" the first metre of ground. Perforated cells (`holed`) break in the first unit with the strike block
+  (`StagedExplosion.hole`). Nuclear warheads, articles without impact data and contacts near a craft (`SubLevels.near`)
+  burst at contact. `ContactPathTest`, `ContactPathGameTests`.
 - 1352 directions (16³ grid): beyond ~7.5 m rays can be over a meter apart; no promise to hit every thin target
   (measurement references pick the cells actually sampled).
 - Gases (`Room`): air walk up to 4000 cells from `airOrigin()`; a room is covered air (below
@@ -94,6 +98,17 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`.
   (`S2C.Blast.around`: measurement, not a decision), for clients without those chunks. For a bomb: the top above the charge
   (`BunkerCover`).
 - Tests: `BlastGameTests` (Jarrett radii on grass, room, crater, fire, bodies); in-flight detonations via `BlastLog`.
+
+## Thrown rubble (`ThrownRubble`, `ThrowLaw`)
+- Blocks the wave or room gases broke that leave rubble (`StrikeSupport.rubbleOf`: share `Debris.solidShare` of the
+  data map thickness, nuclear hash and rubble kinds; no storage) get a launch velocity in `StagedExplosion.launches`
+  (wave: reflected impulse over areal mass along the ray; gases: √(2P/ρ), at most P·τ/(ρd), outward from the room);
+  `blow` drops no item for them. Breached and holed blocks are crushed: none.
+- One job per strike after its collapse chain (`StrikeCollapse.stats.finished`), else a piece in a removed cell reads
+  as a support built back. Gathers from `BlastArea.removedAt` (only actual removals), flies each piece (≤ 0.4 m, 0.05 s
+  steps, ready chunks only, lost otherwise), places it in the first free cell above what stays: writable chunk with
+  neighbours, no plot grid, no fluid, `claims().allows`; `debris_stay` off places none. Portions of
+  `StrikeCollapse.PORTION_NANOS`, kind `DEBRIS`. `ThrownRubbleGameTests` (batches `house_hit`, `house_hit_debris_off`).
 
 ## Glass (`Shatter`)
 - A ball by the charge's wave (as the nuke: `breaksAt`, threshold spread) down to the lowest threshold (Shahed ~84,
@@ -226,7 +241,11 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`.
   Unready or plot-grid chunks are missing (no loads); a refilled removal is no loss; a datapack reload abandons.
 - Solve on the game's background workers: not `RuinWorkers` (nuclear queue can hold it minutes), not inline in
   GameTest (a ~1 s solve pushes the world clock ahead for later batches). Orders the fall (non-load-bearing first,
-  bearing bottom-up), rubble share `Debris.SOLID_SHARE` (nuclear hash), idle cells beside falls (`Result.watch`).
+  bearing bottom-up), rubble share `StrikeSupport.rubbleShare` (the block's element; nuclear hash; the nuclear landing
+  keeps `Debris.SOLID_SHARE`), idle cells beside falls (`Result.watch`). Masonry (BREAK at the masonry threshold, below
+  reinforced) over a strike's hole: `Collapse.corbels` (strike only, `d == null`): held on the block beneath or
+  corbelled from a standing side block on the course below; only blocks held so before the strike fall
+  (`brickOverAHoleFallsInsideTheTriangle`).
 - `Fall` job queued when the solve starts; writes once the origin chunk is held (`sable.md`). Claim handlers get
   `ExplosionEvent.Detonate` of ≤ 1024 positions attributed to the strike, no entities. Shared support windows also ask
   each peer impact whose losses they used; a peer claim keeping a bearing block → re-solve without that peer's

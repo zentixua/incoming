@@ -62,12 +62,15 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   of brick, the strength ratio of the US Army demolition manual (FM 5-250). A small charge breaks much less than its
   pressure alone suggests, because its wave is too short for a wall to give way. A wall that survives shields what is behind it; the wave does not go
   round houses (an approximation).
-- **Where it goes off.** A warhead's impact fuze fires about half a millisecond after the first touch (an estimate:
-  the fuze of the Grad rocket is faster than its shortest delay setting of 1–5 ms; the others' are not published).
-  Meanwhile the body keeps moving through what it hit, slowed by the material by Young's penetration law, the same
-  law as for the bomb. So a plank roof or a window lets a Shahed, a Grad or a missile into the room behind, and the
-  charge goes off inside; the lighter, slower Lancet goes off in a plank roof; a brick, stone or concrete wall stops
-  every body in the wall. What the body went through
+- **Where it goes off.** A warhead's impact fuze fires about half a millisecond after the fuze itself meets something
+  (an estimate: the fuze of the Grad rocket is faster than its shortest delay setting of 1–5 ms; the others' are not
+  published). The Grad's fuze sits in its nose tip. The others' sit in the warhead behind the nose: the nose crushes
+  against what it cannot break through and the warhead hits that, while what the nose does break through is only a hole
+  the warhead passes. Meanwhile the body keeps moving, slowed by the material by Young's penetration law, the same law
+  as for the bomb. So a cruise missile's heavy nose breaks through a plank roof, a window or a thin concrete wall and
+  the missile goes off inside, at the floor or the far wall; a Shahed goes off just under a plank roof and, after a
+  window, at the floor or the far wall; a Grad goes off just past the boards it hit; the lighter, slower Lancet goes
+  off in a plank roof; a brick or stone wall stops every body, which goes off in the wall. What the body went through
   breaks with the blast. This holds for every block by its material, whatever the building.
 - **Inside a room** the hot gases of the explosion keep pushing on every wall until they escape through windows and
   doors. A Shahed that flies into a closed room blows the whole room out, the way a hit floor looks on real footage.
@@ -79,6 +82,15 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   concrete wall is too little for those walls, which stand while the windows, doors and plank roof go; through a plank
   roof about a third of its gases get in, enough for brick and wooden walls but not concrete. The gases can never push
   harder than their heat allows.
+- **Pieces of broken walls** fly out and land as blocks of their own material. The wave throws a wall it breaks by
+  the push it gives it (its reflected impulse over the wall's weight per square metre); a room's gases push a wall out
+  until it has moved its own thickness and the gases escape around it. Brick blown out by a Shahed's gases lands about
+  ten blocks around the house, planks fly farther, and walls the wave alone breaks fall near their foot. How much of a
+  broken wall lands as blocks depends on what a block of it stands for: about two blocks in five for brick and stone
+  walls, one in five for concrete, one in twenty for planks. Pieces are drawn in flight and the block appears where
+  they land. A block that lands as rubble drops no item. What the charge crushed in contact or the body went through
+  is shattered and leaves no block. Rubble lands only where claims let the strike change blocks; with
+  `world.debris_stay` off no rubble lands.
 - **The crater** follows the law for a charge on the ground: about 0.65·∛W metres across and a quarter of that deep,
   a little smaller in rock, a little larger in waterlogged ground under water; dry sand and the gravel of a rail bed dig
   like soil. A crater is only dug where the blast is at the ground. A missile crater is a pit two to three blocks across
@@ -109,14 +121,16 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   falls (next point).
 - **Collapse.** What the blast leaves without support falls, by the same rule as nuclear ruins. A block stands while it
   rests on something that reaches the ground, or is held from the side no farther than its span: about 6 blocks for
-  stone, brick and concrete, 4 for planks; glass and sand hold nothing up. Natural ground stays as it is, and so does
+  stone, brick and concrete, 4 for planks; glass and sand hold nothing up. Brick and stone-brick walls hold over a hole
+  only as an arch: over a hole the blast made, the bricks in a triangle above it fall and the wall above stands (a
+  3-wide hole loses one brick, an 8-wide one a triangle three rows high); concrete holds as a beam. Natural ground stays as it is, and so does
   a build these spans could not hold even before the hit (a roof wider than about 12 blocks without columns, a floating
   platform): it loses only what the blast broke. A Shahed that
   flies into a flat blows the flat out, and the storeys above usually still span it; a missile in the same flat takes
   out more wall than they can span, and the part of the building above comes down right after the blast, in its dust.
   A hit on a roof corner blows out the room under it; the rooms beyond its inner walls stand. Overlapping hits can bring a roof down together by
-  cutting several points of its support. About one fallen block in eight lands at the foot as rubble of its own
-  material, spread a little around. You see those blocks fall, and dust rises over the parts that collapse.
+  cutting several points of its support. A fallen block lands at the foot as rubble of its own material, spread a
+  little around, by the same share as pieces of broken walls. You see those blocks fall, and dust rises over the parts that collapse.
   With `world.debris_stay` off, falling rubble disappears on landing. Fallen chests, barrels, shulker boxes and modded storage such as Create
   vaults or depots drop as when broken, even when empty.
   Shulker boxes keep their name and contents. A chest, barrel or dispenser with unopened structure loot drops as
