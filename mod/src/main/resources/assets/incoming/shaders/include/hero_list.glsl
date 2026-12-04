@@ -27,8 +27,11 @@ const int GRID_ENVELOPE = 4;
 // number of strikes (what a cell holds past them is hidden in a cell that deep, or behind the first few)
 const int GRID_WALK = 24;
 const int GRID_MOST = 4;
-// grid volumes whose bounds a pixel's carve crosses at most (a ray under a raid's base crosses more than 64 plumes' bounds)
-const int GRID_CARVE = 160;
+// grid volumes whose bounds a pixel's carve crosses at most (a ray under a raid's base crosses more than 64 plumes' bounds). A ray
+// it stops draws the cells' blur past the stop, and its neighbour in the next tile, stopped elsewhere or not at all, its own
+// depth: a straight seam on the tile line through a raid's cloud. A 150-strike raid seen from 400 m to 2 km crosses up to 193
+// (ScreenGridRev3ProbeTest.carveWalkCost)
+const int GRID_CARVE = 240;
 // grid list entries a pixel's carve reads at most, four times the volumes it takes (a volume is listed in every bin its boxes reach;
 // inside a 300-strike raid a ray's clusters held 1601 entries on average, 3426 at most)
 const int GRID_CARVE_READS = 640;
