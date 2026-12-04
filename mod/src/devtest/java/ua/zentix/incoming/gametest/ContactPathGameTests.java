@@ -18,8 +18,8 @@ import java.util.Locale;
 
 /**
  * Where an impact-fuzed warhead goes off after its first block contact ({@link ContactPath}): the nose moves on through
- * blocks by Young's law, the charge rides behind it, and the fuze functions once it meets matter. Boards and glass let a
- * Shahed's or a missile's charge into the room behind; masonry and concrete stop the lighter bodies in the wall.
+ * blocks by Young's law, the charge rides behind it, and the fuze functions once it meets matter. Boards and glass let the
+ * charges into the room behind; masonry stops every body in the wall.
  */
 @GameTestHolder(Incoming.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -38,8 +38,9 @@ public final class ContactPathGameTests {
     }
 
     /**
-     * A plank roof (0.04 m of boards): the Shahed's and the missile's noses pierce it and their charges go off below it,
-     * the Grad's nose fuze bursts it just past the boards; the Lancet stops in the boards and goes off in the roof.
+     * A plank roof (0.04 m of boards): the missile's guidance section pierces it and its charge goes off below; the
+     * Shahed's charge crosses the boards while its fuze functions and the Grad's nose fuze bursts it just past them; the
+     * light, slow Lancet stops in the boards and goes off in the roof.
      */
     @GameTest(template = "range", timeoutTicks = 20, batch = "contact_path", skyAccess = true)
     public static void plankRoofLetsEveryBodyIntoTheRoom(GameTestHelper h) {
@@ -71,13 +72,21 @@ public final class ContactPathGameTests {
         h.succeed();
     }
 
-    /** The 0.9 t missile at 250 m/s pierces a one-brick wall (Young: 0.78 m of brick) and goes off beyond it. */
+    /**
+     * The missile's guidance section ahead of its charge pierces boards but crushes on a one-brick wall: the charge goes
+     * off in the wall; a 0.2 m concrete wall it pierces, and the charge goes off beyond it.
+     */
     @GameTest(template = "range", timeoutTicks = 20, batch = "contact_path", skyAccess = true)
-    public static void missilePiercesABrickWall(GameTestHelper h) {
-        fill(h, Blocks.BRICKS, 30, 12, 28, 30, 16, 36);
-        ContactPath.Burst b = burst(h, WeaponType.MISSILE, new Vec3(30 - 1e-5, 14.5, 32.5), new Vec3(1, -0.2, 0).normalize());
-        double x = h.relativeVec(b.at()).x;
-        h.assertTrue(x > 31 && b.holed().contains(h.absolutePos(new BlockPos(30, 14, 32))), "missile burst at " + h.relativeVec(b.at()) + ", holed " + b.holed());
+    public static void missileStopsInABrickWallAndPiercesThinConcrete(GameTestHelper h) {
+        fill(h, Blocks.BRICKS, 30, 12, 28, 30, 16, 32);
+        fill(h, Blocks.GRAY_CONCRETE, 30, 12, 34, 30, 16, 36);
+        Vec3 east = new Vec3(1, -0.2, 0).normalize();
+        ContactPath.Burst brick = burst(h, WeaponType.MISSILE, new Vec3(30 - 1e-5, 14.5, 30.5), east);
+        double x = h.relativeVec(brick.at()).x;
+        h.assertTrue(x >= 30 && x < 31, "missile burst outside the brick wall: " + h.relativeVec(brick.at()));
+        ContactPath.Burst concrete = burst(h, WeaponType.MISSILE, new Vec3(30 - 1e-5, 14.5, 35.5), east);
+        h.assertTrue(h.relativeVec(concrete.at()).x > 31 && concrete.holed().contains(h.absolutePos(new BlockPos(30, 14, 35))),
+                "missile at concrete went off at " + h.relativeVec(concrete.at()) + ", holed " + concrete.holed());
         h.succeed();
     }
 

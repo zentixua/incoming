@@ -15,20 +15,20 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Where an impact-fuzed warhead goes off after its body first touches a block. The nose moves on through blocks,
- * slowed by each block's material by the Young law the bunker buster uses ({@link Penetration}, data map {@code
+ * Where an impact-fuzed warhead goes off after its body first touches a block. The body moves on through blocks, slowed
+ * by each block's material by the Young law the bunker buster uses ({@link Penetration}, data map {@code
  * incoming:penetration}: medium, S and represented thickness). The charge rides {@link Article.Charge#nose} behind the
- * tip; when the nose stops, the airframe ahead of the charge crushes and the charge closes on the stop point at the
- * speed it met that obstacle with (Riera's soft-missile picture: the dense warhead moves on while the airframe crushes
- * at the face). The fuze functions {@link Article.Charge#fuze} seconds after it meets matter: a nose fuze (Grad's
- * MRV-U) at first contact, a fuze in the warhead when the charge reaches matter the nose has not already pierced
- * (an element no thicker than the nose distance, pierced through, is a hole the charge passes). The charge goes off
- * where its front is when the fuze time runs out.
+ * tip. A nose fuze (Grad's MRV-U, {@link Article.Charge#tipFuze}) meets matter at first contact. A fuze in the warhead
+ * meets matter where the charge does: the airframe ahead of it is soft (Riera's soft-missile picture: it crushes at the
+ * face while the dense warhead moves on), so an element that airframe pierces by its own mass is a hole the charge passes,
+ * and on one it cannot pierce it crushes and the charge closes on the face. The fuze functions {@link
+ * Article.Charge#fuze} seconds after it meets matter; the charge goes off where its front is then.
  * <p>
- * One rule for every weapon and block: a Shahed's or a cruise missile's nose pierces a plank roof or a window, so its
- * charge passes into the room and goes off on the floor or the far wall; a Grad rocket's nose fuze bursts it just past
- * the boards; the light, slow Lancet stops in a plank roof and goes off there; masonry and concrete stop the Shahed, the
- * Lancet and the Grad in the wall, while the 0.9 t missile pierces one brick or concrete wall and goes off inside.
+ * One rule for every weapon and block: a cruise missile's guidance section pierces a plank roof, a window or a thin
+ * concrete wall, and its charge goes off at the next obstacle inside; a Shahed's light fairing crushes on boards and its
+ * charge crosses them while the fuze functions, going off just inside; a Grad rocket's nose fuze bursts it just past
+ * the boards; the light, slow Lancet stops in a plank roof and goes off there; a one-brick wall stops every body and
+ * its charge goes off in the wall.
  * <p>
  * A block stands for its represented material: the body spends the material's time in it and leaves through the far
  * face (the rest of the cell is that same element, not air it flies through); a point inside a block is placed
@@ -48,6 +48,16 @@ public final class ContactPath {
     public static Penetration.Body body(Article a) {
         if (a.penetrator() != null) return Penetration.body(a);
         return new Penetration.Body(a.dryMass(), a.diameter(), a.length(), Penetration.ogive(0.25), a.cda());
+    }
+
+    /**
+     * The airframe ahead of a charge fuzed in the warhead, as a body of its own: the article's dry mass shared along its
+     * length (est.: the airframe ahead of the charge, a fairing, a seeker or a guidance section, is lighter than the
+     * average, so this is an upper bound), its diameter, a flat nose.
+     */
+    public static Penetration.Body noseBody(Article a) {
+        double nose = a.warhead() == null ? 0 : a.warhead().nose();
+        return new Penetration.Body(a.dryMass() * nose / a.length(), a.diameter(), nose, Penetration.ogive(0.25), a.cda());
     }
 
     /**
@@ -77,7 +87,7 @@ public final class ContactPath {
         if (!(fuze > 0) || !(speed > 0) || charge == null) return new Burst(contact, List.of());
         Vec3 d = dir.normalize();
         LevelCells cells = new LevelCells(level, contact, d);
-        Plan plan = plan(body(article), speed, fuze, charge.nose(), charge.tipFuze(), cells);
+        Plan plan = plan(body(article), charge.tipFuze() ? null : noseBody(article), speed, fuze, charge.nose(), charge.tipFuze(), cells);
         List<BlockPos> holed = new ArrayList<>();
         for (int i : plan.holed()) holed.add(cells.pos.get(i));
         return new Burst(cells.at(plan.burst()), List.copyOf(holed));
@@ -137,76 +147,99 @@ public final class ContactPath {
 
     /**
      * The fuze path of a body ({@code body}, {@code speed} m/s at contact) whose charge front rides {@code nose} m behind
-     * its tip and whose fuze (at the tip when {@code tip}) functions {@code fuze} s after it meets matter, over {@code
-     * cells}. Minecraft-free.
+     * its tip and whose fuze functions {@code fuze} s after it meets matter, over {@code cells}. Minecraft-free.
+     * <p>
+     * A nose fuze ({@code tip}) sits in a rigid nose: it meets matter at first contact, and the charge stays {@code nose}
+     * behind the tip. Otherwise the airframe ahead of the charge ({@code noseBody}) is soft: an element it pierces by its
+     * own mass (Young) is a hole the charge passes; on one it cannot pierce it crushes, the charge closes on the face at
+     * the body's speed and its fuze meets matter there. From then on the charge leads, and the whole body moves on by Young.
      */
-    static Plan plan(Penetration.Body body, double speed, double fuze, double nose, boolean tip, Cells cells) {
+    static Plan plan(Penetration.Body body, @Nullable Penetration.Body noseBody, double speed, double fuze, double nose, boolean tip, Cells cells) {
         Penetration.Run run = new Penetration.Run(body, speed);
         List<Seg> segs = new ArrayList<>();
-        double s = 0, t = 0;
+        List<Boolean> pierced = new ArrayList<>();
+        // cells read so far (a null ends the path): an element is judged whole before the nose enters it
+        List<Cell> read = new ArrayList<>();
+        double s = 0, t = 0, offset = nose;
         double trigger = Double.NaN;
-        // The element (a run of material cells) the charge would meet next: its face and the speed the nose met it with.
-        double face = Double.NaN, faceSpeed = speed;
-        boolean stopped = false;
-        double closing = speed;
+        boolean hole = false, inElement = false;
         for (int i = 0; i < MAX_CELLS && !(trigger + fuze <= t); i++) {
-            Cell c = cells.next();
+            Cell c = cell(cells, read, i);
             double v = run.speed();
-            if (c == null || c.kind() == Penetration.Kind.STOP) {
-                if (Double.isNaN(face)) {
-                    face = s;
-                    faceSpeed = v;
-                }
-                stopped = true;
-                closing = faceSpeed;
-                break;
-            }
+            if (c == null || c.kind() == Penetration.Kind.STOP) break;
             if (c.real() > 0) {
-                if (Double.isNaN(face)) {
-                    face = s;
-                    faceSpeed = v;
-                    if (tip && Double.isNaN(trigger)) trigger = t;
+                if (!inElement) {
+                    inElement = true;
+                    hole = false;
+                    if (Double.isNaN(trigger)) {
+                        if (tip) trigger = t;
+                        else if (noseBody != null && pierces(noseBody, v, offset, cells, read, i)) hole = true;
+                        else {
+                            // the airframe ahead of the charge crushes on the face; the charge closes on it at the body's speed
+                            t += offset / v;
+                            offset = 0;
+                            trigger = t;
+                        }
+                    }
                 }
                 double went = run.through(c.kind(), c.s(), c.real());
                 double vb = run.speed();
                 double dt = went > 0 ? 2 * went / (v + vb) : 0;
-                Seg g = new Seg(s, s + went, t, t + dt, v, vb, c.real());
-                segs.add(g);
-                // A fuze in the warhead meets this element when the charge front reaches its face: the nose is then
-                // {@code nose} past the face, unless it has already left the element (pierced) or stopped in it.
-                if (Double.isNaN(trigger) && g.s1 >= face + nose) trigger = g.when(face + nose);
-                s = g.s1;
-                t = g.t1;
-                if (run.stopped()) {
-                    stopped = true;
-                    closing = faceSpeed;
-                    break;
-                }
+                segs.add(new Seg(s, s + went, t, t + dt, v, vb, c.real()));
+                pierced.add(hole);
+                s += went;
+                t += dt;
+                if (run.stopped()) break;
             } else {
+                inElement = false;
                 run.gap();
                 double w = Math.max(0, c.world());
                 segs.add(new Seg(s, s + w, t, t + w / v, v, v, 0));
+                pierced.add(false);
                 s += w;
                 t += w / v;
-                // The nose left the element before the charge reached it: a hole the charge passes.
-                face = Double.NaN;
             }
         }
-        double sStop = s, tStop = t;
         if (Double.isNaN(trigger)) {
-            // The nose stopped before the charge reached the element's face: the airframe crushes and the charge closes
-            // on it at the speed the nose met it with. A walk that ran out of cells goes off where it is.
-            trigger = stopped && !Double.isNaN(face) ? tStop + Math.max(0, face - (sStop - nose)) / closing : tStop;
+            // the path ended (or ran out of cells) before the charge met matter: it closes on where the nose ended
+            t += offset / Math.max(1e-9, run.speed() > 0 ? run.speed() : speed);
+            offset = 0;
+            trigger = t;
         }
         double tb = trigger + fuze;
-        double noseAt = noseAt(segs, tb, sStop);
-        double front = !stopped || tb <= tStop ? noseAt - nose : Math.min(sStop, sStop - nose + closing * (tb - tStop));
+        double front = noseAt(segs, tb, s) - offset;
         List<Integer> holed = new ArrayList<>();
         for (int i = 0; i < segs.size(); i++) {
             Seg g = segs.get(i);
-            if (g.real() > 0 && g.s1() - g.s0() >= g.real() - 1e-9 && g.t1() <= tb) holed.add(i);
+            if (g.real() > 0 && (pierced.get(i) || g.s1() - g.s0() >= g.real() - 1e-9 && g.t1() <= tb)) holed.add(i);
         }
         return new Plan(point(segs, front), List.copyOf(holed));
+    }
+
+    /** Cell {@code i} of the path, read on demand; null past its end. */
+    private static @Nullable Cell cell(Cells cells, List<Cell> read, int i) {
+        while (read.size() <= i) {
+            if (!read.isEmpty() && read.getLast() == null) return null;
+            read.add(cells.next());
+        }
+        return read.get(i);
+    }
+
+    /**
+     * Whether the airframe ahead of the charge ({@code noseBody} at {@code v} m/s, {@code offset} m long) pierces the
+     * element of material cells starting at cell {@code from}: the whole element is no thicker than the nose and the
+     * nose's own Young path passes each of its cells, and air follows it.
+     */
+    private static boolean pierces(Penetration.Body noseBody, double v, double offset, Cells cells, List<Cell> read, int from) {
+        double thick = 0;
+        for (int j = from; j < from + MAX_CELLS; j++) {
+            Cell c = cell(cells, read, j);
+            if (c == null || c.kind() == Penetration.Kind.STOP) return false;
+            if (c.real() <= 0) return true;
+            thick += c.real();
+            if (thick > offset || Penetration.depth(noseBody, c.kind(), c.s(), v) < c.real()) return false;
+        }
+        return false;
     }
 
     private static double noseAt(List<Seg> segs, double t, double end) {

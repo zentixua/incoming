@@ -27,7 +27,7 @@ class ContactPathTest {
     private static ContactPath.Plan plan(WeaponSpec spec, ContactPath.Cell... cells) {
         Article a = spec.striker().article();
         Deque<ContactPath.Cell> q = new ArrayDeque<>(List.of(cells));
-        ContactPath.Plan p = ContactPath.plan(ContactPath.body(a), a.impact().speed(), spec.fuze(), a.warhead().nose(), a.warhead().tipFuze(), q::poll);
+        ContactPath.Plan p = ContactPath.plan(ContactPath.body(a), a.warhead().tipFuze() ? null : ContactPath.noseBody(a), a.impact().speed(), spec.fuze(), a.warhead().nose(), a.warhead().tipFuze(), q::poll);
         System.out.printf(Locale.ROOT, "%s: burst cell %d share %.3f (%.3f m real), holed %s%n", a.warhead(), p.burst().cell(), p.burst().share(), p.burst().real(), p.holed());
         return p;
     }
@@ -35,12 +35,14 @@ class ContactPathTest {
     /** House: a plank roof, three cells of room air, a brick floor on dirt. */
     private static final ContactPath.Cell[] HOUSE = {PLANKS, AIR, AIR, AIR, BRICK, DIRT, DIRT};
 
-    /** The Shahed's fairing pierces the boards; its charge passes into the room and goes off on the floor. */
+    /**
+     * The Shahed's light fairing crushes on the boards; its charge meets them and crosses them while the fuze functions,
+     * going off just under the roof, in the room.
+     */
     @Test
-    void shahedPassesAPlankRoofAndGoesOffOnTheFloor() {
+    void shahedGoesOffUnderAPlankRoof() {
         ContactPath.Plan p = plan(WeaponSpec.DRONE, HOUSE);
-        assertEquals(4, p.burst().cell(), "burst in the floor cell");
-        assertTrue(p.burst().share() < 0.5, "burst near the floor's face: " + p.burst().share());
+        assertEquals(1, p.burst().cell(), "burst in the room's top cell");
         assertEquals(List.of(0), p.holed());
     }
 
@@ -60,14 +62,18 @@ class ContactPathTest {
         assertTrue(p.holed().isEmpty());
     }
 
-    /** The 0.9 t missile at 250 m/s pierces one brick or concrete wall and goes off at the next obstacle. */
+    /**
+     * The missile's guidance section (about 0.2 t ahead of the charge) pierces boards and a 0.2 m concrete wall, so its
+     * charge goes off at the next obstacle; it crushes on a 0.38 m brick wall and the charge goes off in it.
+     */
     @Test
-    void missilePiercesOneWall() {
-        for (ContactPath.Cell wall : new ContactPath.Cell[] {BRICK, CONCRETE}) {
-            ContactPath.Plan p = plan(WeaponSpec.MISSILE, wall, AIR, AIR, AIR, BRICK, BRICK, BRICK);
-            assertTrue(p.burst().cell() >= 4, "missile went off before the second wall: " + p.burst());
-            assertTrue(p.holed().contains(0), "first wall not holed: " + p.holed());
-        }
+    void missilePiercesBoardsAndThinConcreteNotBrick() {
+        ContactPath.Plan brick = plan(WeaponSpec.MISSILE, BRICK, AIR, AIR, AIR, BRICK, BRICK, BRICK);
+        assertEquals(0, brick.burst().cell(), "brick " + brick.burst());
+        ContactPath.Plan concrete = plan(WeaponSpec.MISSILE, CONCRETE, AIR, AIR, AIR, BRICK, BRICK, BRICK);
+        assertTrue(concrete.burst().cell() >= 4 && concrete.holed().contains(0), "concrete " + concrete.burst() + " holed " + concrete.holed());
+        ContactPath.Plan roof = plan(WeaponSpec.MISSILE, HOUSE);
+        assertTrue(roof.burst().cell() >= 4 && roof.holed().contains(0), "roof " + roof.burst() + " holed " + roof.holed());
     }
 
     /** The missile on open ground goes off just under the surface, as at contact: craters keep their law. */
