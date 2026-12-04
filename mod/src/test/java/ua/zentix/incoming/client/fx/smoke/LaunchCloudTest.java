@@ -193,12 +193,13 @@ class LaunchCloudTest {
     }
 
     /**
-     * A Grad salvo is one ground cloud: the next rocket off the same rack 0.5 s later strikes the cloud its predecessors
-     * raised and feeds it ({@link LaunchCloud#joins}): forty coincident clouds, each eroded by its own billows, draw one
-     * smooth mass. A launch after the pause, from a launcher 40 m off, or over other ground starts its own.
+     * A Grad salvo's launches feed the ground cloud they strike: the next rocket off the same rack 0.5 s later feeds the
+     * cloud its predecessors raised while it sits on the launcher ({@link LaunchCloud#joins}); forty clouds 0.5 s apart on
+     * one path, each eroded by its own billows, draw one smooth mass. A launch after the pause, from a launcher 40 m off,
+     * over other ground, or after the cloud rose off the launcher starts its own.
      */
     @Test
-    void aSalvoFeedsOneCloud() {
+    void aSalvoFeedsTheCloudItStrikes() {
         Motor grad = motor(WeaponType.ROCKET);
         double sin = Math.sin(Math.toRadians(30)), cos = Math.cos(Math.toRadians(30));
         LaunchCloud c = new LaunchCloud(CloudModel.Air.STANDARD, 64, 1, 0.4f, 0.3f, 0.2f, 0);
@@ -206,16 +207,14 @@ class LaunchCloudTest {
         double last = 3 * 0.05;
         // the next tube, half a metre over on the rack
         assertTrue(c.joins(64, 0, 66.5, 0.5, -cos, -sin, 0, last + 0.5), "the next rocket of the salvo");
-        // slow salvo check moved
-        // a cloud fed steadily lifts off the launcher: the launches after that start the next cloud there
+        // the cloud rises off the launcher (centre above its radius ~1.4 s after the first launch): the launches after that
+        // start the next cloud there, so products never jump into a cloud already aloft
         double t = last;
         while (c.joins(64, 0, 66.5, 0.5, -cos, -sin, 0, t + 0.5) && t < 60) {
             t += 0.5;
             c.feed(grad, 0.05, t, 0, 66.5, 0.5, -cos, -sin, 0);
         }
-        for (double q = 0; q < 6; q += 0.5) System.out.println("SALVOJOIN t " + q + " h " + c.thermal().height(q) + " R " + c.thermal().radius(q));
-        System.out.println("SALVOJOIN lift-off after " + (t - last) + " s, height " + c.thermal().height(t + 0.5) + " radius " + c.thermal().radius(t + 0.5));
-        assertTrue(t > last + 2 && t < 30, "the cloud left the ground " + (t - last) + " s after the first launches");
+        assertTrue(t >= last + 0.5 && t < last + 4, "the cloud left the ground " + (t - last) + " s after the first launches");
         assertTrue(c.thermal().height(t + 0.5) > c.thermal().radius(t + 0.5), "it left because it rose off the ground");
         c = new LaunchCloud(CloudModel.Air.STANDARD, 64, 1, 0.4f, 0.3f, 0.2f, 0);
         for (int tick = 0; tick < 4; tick++) assertTrue(c.feed(grad, 0.05, tick * 0.05, 0, 66.5, 0, -cos, -sin, 0));

@@ -76,8 +76,8 @@ public final class LaunchCloud implements SmokeGrid.Source {
 
     /**
      * Longest pause in a launcher's feed for its next launch to feed this cloud, s (est.: a salvo's launches come 0.4-0.6 s apart,
-     * Grad {@code WeaponSpec.ROCKET}; a launch seconds later meets a cloud already lifting off the ground). A cloud per launch
-     * would stack a Grad salvo's forty clouds on one spot, each eroded by its own billows: their sum draws one smooth mass.
+     * Grad {@code WeaponSpec.ROCKET}; {@link #joins}). A cloud per launch put a Grad salvo's forty clouds 0.5 s apart on one
+     * path, each eroded by its own billows: their sum drew one smooth mass.
      */
     static final double JOIN_GAP = 2;
 
