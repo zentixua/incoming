@@ -274,6 +274,12 @@ paths:
   cloud's texels are read where used (`heroT`), never cached in a `vec4` array, and texel tables are code, not constant arrays
   indexed in a loop (the array cache and the capsule tables spilled 316).
 
+- A burst on water raises no cap (`CloudModel.quenched`: the column's water holds the ball's heat, a Grad's 12.7 t warm
+  0.16 K): the cooling ball hands its soot to the column by the land cloud's own `handoff` (`waterSoot`); the jets carry it by
+  their water, the surge (`WaterBlast` ring) the landed share, and the surge lives as long as the products would have
+  (`productsLife`, thinning by the cap's law). Pure soot caps of a Grad salvo into a bay drew one flat dark band at 950 m
+  (optical depth 40–200; `WaterSmudgeTest` rebuilds the shot).
+
 ## Time
 - Every conventional cloud, ground dust, smoke source and trail ages on the motion age M (`docs/design/time.md` §8.3
   rule 2): `BlastTime`, the grid clock (`SmokeGrid`) and trail births (`TrailPoints.age`) move by a jump nobody in the

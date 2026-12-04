@@ -105,8 +105,16 @@ public final class CloudModel {
     public static final double SOOT_K = 1e4, SOOT_W = 0.375, SOOT_G = 0.5;
     /** Condensation drops, 5 µm: 3·2/(2·1000·5·10⁻⁶), m²/kg; asymmetry. */
     public static final double DROP_K = 600, DROP_G = 0.85;
-    /** Free detonation carbon remaining as soot after ball afterburning, est. */
-    public static final double SOOT_SURVIVES = 0.2;
+    /**
+     * Free detonation carbon remaining as soot after the ball's afterburning: open detonations of TNT-based explosives turn a
+     * median 98.55 % of their carbon into CO and CO₂ (22 detonations; Mitchell, Suggs, "Emission factors for the disposal of
+     * energetic materials by open burning and open detonation", EPA/600/R-98/103, 1998, table 5.3), and TNT's free carbon is
+     * half its carbon (Kistiakowsky–Wilson; 52 % recovered as soot detonated in vacuum, same report, table 1-1): at most
+     * 1.45/50 of the free carbon survives (the rest of the carbon not turned into CO and CO₂ counted as soot: an upper bound).
+     * Estimated at 0.2 this made a Grad or Lancet cap two thirds soot by extinction: a dark ball where footage shows a
+     * grey-brown dust cloud.
+     */
+    public static final double SOOT_SURVIVES = 0.03;
     /** Soil density, kg/m³ (crater: {@link CraterModel#chargeVolume}). */
     public static final double SOIL_DENSITY = 1600;
     /** Loose crater-soil share becoming airborne dust finer than ~50 µm, est. (cohesive material: {@code BlastTarget.Matter#fines}). */
@@ -419,6 +427,11 @@ public final class CloudModel {
     public final double buoyancy;
     /** Soot and crater dust (in cloud), kg. */
     public final double soot, dust;
+    /**
+     * A burst on water: the spray column quenches the ball ({@link #waterSoot}), no cap rises; its soot goes to the
+     * column's water ({@link WaterBlast}).
+     */
+    public final boolean quenched;
     /** Crater dust in the stem ({@link #STEM_SHARE}), kg. */
     final double stemDust;
     /** Shares of the dust lifted under the fireball in the cap and the stem: {@link #CAP_SHARE}, {@link #STEM_SHARE} at contact, else 1, 0. */
@@ -459,6 +472,11 @@ public final class CloudModel {
     public final double life;
     /** Visible life of the cap and stem, and of the ground dust (wave layer and skirt), s. */
     public final double capLife, groundLife;
+    /**
+     * Visible life of the burst's products, s: the cap's ({@link #capLife}) on land; on water the column and its surge carry them
+     * ({@link #waterSoot}) for the same life, thinning by the same law (lifetimes from observation, {@link #LIFE_SOIL}).
+     */
+    public final double productsLife;
 
     public CloudModel(BlastSource source, Air air) {
         this(source, air, false);
@@ -518,6 +536,7 @@ public final class CloudModel {
 
     private CloudModel(BlastSource source, Air air, BlastTarget target, double dustKg, double size, double hobM, GroundDust.Ground surface) {
         boolean onWater = target.family() == BlastTarget.Family.WATER;
+        quenched = onWater && source.chargeKg() > 0 && !source.underground();
         this.source = source;
         this.air = air;
         this.target = target;
@@ -593,6 +612,10 @@ public final class CloudModel {
             }
         }
         capLife = Math.min(capLife, LIFE_MAX);
+        // quenched: the cooling ball hands all its matter to the column's water by the end of its glow (waterSoot); the products
+        // keep the visible life the cap would have had (productsLife)
+        productsLife = capLife;
+        if (quenched) capLife = Math.min(capLife, Math.max(fireSeconds, burnSeconds));
         this.groundLife = groundLife;
         this.capLife = capLife;
         life = Math.max(capLife, groundLife);
@@ -1129,7 +1152,9 @@ public final class CloudModel {
                 double q = LAYER_Q[j], m = LAYER_W[j] * fade;
                 double sx = hand * ux * q * lean, sz = hand * uz * q * lean, y = by + hand * (cy + q * sv - by);
                 out.slot(SLOT_CAP + i);
-                out.blob(cx + sx, y, cz + sz, ball + hand * (sh - ball), ball + hand * (SLICE * sv - ball), (soot - stemSoot) * m, cloudDust * m, 0,
+                // quenched: the products' soot leaves the ball for the column's water as it cools (waterSoot), no cap takes it
+                double kept = quenched ? 1 - hand : 1;
+                out.blob(cx + sx, y, cz + sz, ball + hand * (sh - ball), ball + hand * (SLICE * sv - ball), (soot - stemSoot) * m * kept, cloudDust * m, 0,
                         k, up);
             }
         }
@@ -1201,6 +1226,20 @@ public final class CloudModel {
     }
 
     /** Explosive soot, kg: free detonation carbon surviving ball afterburning ({@link #SOOT_SURVIVES}). */
+    /**
+     * Soot the column's water carries at age t, kg ({@link WaterBlast#blobs}): a quenched burst's, handed over from the
+     * cooling ball as the land cloud's thermal takes it ({@link #handoff}). The column's mm drops hold the ball's heat
+     * many times over (a Grad's 12.7 t of water warm 0.16 K by its 8.3 MJ, {@code WaterSmudgeTest}) and the water quenches
+     * the afterburning ball (Mitchell, Suggs 1998, EPA/600/R-98/103, ch. 6): no buoyant cap rises from water; the products
+     * ride the column and its base surge. A pure soot cap over each impact drew a Grad salvo into a bay as one flat dark band
+     * (optical depth 40–200 through it at 950 m). 0 on land.
+     */
+    public double waterSoot(double t) {
+        if (!quenched || t <= 0 || t >= productsLife) return 0;
+        double thin = thin(t, capEnd, capThin) * (productsLife < LIFE_MAX ? 1 : Math.min(1, (productsLife - t) / (0.1 * productsLife)));
+        return soot * (t >= capLife ? 1 : handoff(t)) * thin;
+    }
+
     double heSoot() {
         return source.chargeKg() * source.explosive().freeCarbon() * SOOT_SURVIVES;
     }

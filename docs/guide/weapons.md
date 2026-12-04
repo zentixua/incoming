@@ -418,8 +418,9 @@ over hills (Taylor and Lee 1984); the numbers are estimates. A projectile in fli
 - **Cruise missile**: a bigger flash and a fuel ball about 34 blocks across that burns for about 2.7 seconds; the fuel left
   in the crater burns for about a quarter of an hour on about nine blocks. Its own charge gives little soot, so the smoke is mostly from the burning fuel,
   with a lot of dust.
-- **Grad**: a flash and a small grey-black puff with dust, no fuel ball. A salvo leaves a field of puffs that merge and
-  drift downwind, over a carpet of dust from all the hits.
+- **Grad**: a flash and a small grey-brown puff, no fuel ball: mostly dust, a little darker from the charge's smoke (an
+  open blast burns nearly all its carbon; measured detonations leave at most about 1.5 % of it as soot). A salvo leaves a
+  field of puffs that merge and drift downwind, over a carpet of dust from all the hits.
 - **Lancet**: a small flash and a cloud a few tens of blocks high.
 
 The blast wind tears dust off every surface it reaches, ground, roof or hillside alike, the same way as the wave of a
@@ -479,7 +480,8 @@ fall earlier, leaving foam and a low ring of water mist. The mist droplets are a
 0.3 m/s, and an ordinary wind over water cannot hold them up: the mist stays a thin layer on the water, drifts
 downwind and thins out: half of it settles in about 5 seconds for Grad and 10 for the Shahed. Only a gale lifts it higher. A wave ring spreads across the water at a
 speed that depends on water depth. Clumps of water fly as drops of water, never as mud or stones from the bottom. Fuel that lands on water spreads too
-thin to keep burning, so no fire is left after the ball.
+thin to keep burning, so no fire is left after the ball. No smoke cloud rises from water: the spray cools the fireball
+at once, and the blast's smoke goes up and falls with the spray, then stays in the low mist ring and greys it.
 
 The fireball lights the ground and walls around it, like the fireball of a nuclear strike: at night an orange glow
 spreads over the blocks around the crater and fades as the ball cools. The fuel burning in the crater lights its

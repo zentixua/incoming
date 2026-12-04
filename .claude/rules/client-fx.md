@@ -872,7 +872,8 @@ paths:
 - Clouds of ordinary weapons are a model drawn by the volume (`client-smoke.md`): the cloud is a model
   (`fx/smoke/CloudModel`: the charge's heat — after Church's 1969 clouds; fuel — the heat of combustion without the
   radiated share; rise — MTT thermals in stable air, α 0.285, the top at π/N; the fuel ball — CCPS; the ball of
-  detonation products; soot — free carbon after Kistyakovsky–Wilson and the fuel's yield (the fuel's soot is born along
+  detonation products; soot — free carbon after Kistyakovsky–Wilson, of it `SOOT_SURVIVES` 0.03 past the afterburn (measured open
+  detonations, EPA/600/R-98/103), and the fuel's yield (the fuel's soot is born along
   the ball's burning, `sootBurnt`, ⚠ an even burn rate; before, all of it was in the cloud from the first frame); dust —
   the crater; spreading — Briggs; life — a·W^⅓ from strike footage and Church (`LIFE_SOIL` 75, `LIFE_BUILT` 85, `LIFE_AIR` 7;
   a burst off the ground by its lofted dust's extinction share, full at `LOFT_FULL`, never a switch on any gram; the ground dust `SKIRT_LIFE` 0.7 of it), reached by thinning to the 0.02 threshold
