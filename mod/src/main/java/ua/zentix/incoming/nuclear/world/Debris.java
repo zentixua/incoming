@@ -16,7 +16,7 @@ package ua.zentix.incoming.nuclear.world;
  * taller fall. Displacements beyond {@link #REACH} leave the chunk window: that material is exported, and
  * {@link #importFraction} brings the matching share from upstream (see there).
  */
-final class Debris {
+public final class Debris {
     /** Farthest displacement (Chebyshev, blocks) resolved block by block: the exact collapse ring around a chunk. */
     static final int REACH = Collapse.C;
     /**
@@ -25,10 +25,25 @@ final class Debris {
      * since part of a collapsing building turns to dust and fines. A 15-block house column leaves about 2 blocks.
      */
     static final double SOLID_SHARE = 0.12;
+    /**
+     * Swell of broken masonry, concrete and timber against the intact element, ×1.3–1.5 (est.: demolition rubble), and
+     * the share of it that goes up as dust and fines rather than lying as pieces (est.).
+     */
+    static final double BULKING = 1.4, FINES = 0.2;
+
+    /**
+     * Share of a broken or fallen block of a strike that lands as a rubble block: the real element it stands for
+     * ({@code thickness} m of material per block, data map {@code incoming:penetration}) swollen by {@link #BULKING},
+     * less {@link #FINES}, at most the whole block. Brick 0.43, concrete 0.22, boards 0.04; a block with no thinner
+     * element (natural stone, quartz, an unmapped block) lands whole. The nuclear landing keeps {@link #SOLID_SHARE}.
+     */
+    public static double solidShare(double thickness) {
+        return Math.min(1, Math.max(0, thickness) * BULKING * (1 - FINES));
+    }
     /** Typical fragment size, m (est.: broken masonry and concrete, 10–30 cm pieces). */
     static final double FRAGMENT_M = 0.2;
     /** Fragment density, kg/m³: masonry/concrete (est. 1800–2400) and wood (est. 500–700). */
-    static final double MASONRY = 2000, WOOD = 600;
+    public static final double MASONRY = 2000, WOOD = 600;
     /** ½·ρ_air·C_d: air 1.2 kg/m³, blunt fragment C_d ≈ 1. */
     private static final double HALF_RHO_CD = 0.6;
     private static final double G = 9.81;

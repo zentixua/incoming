@@ -715,7 +715,9 @@ public final class Warheads {
             if (area.rules().blockDamage() && !onCraft) {
                 unit(level, area, main, ImpactCost.Kind.GROUND, "Crater", l -> happened() ? Craters.dig(l, area.claims(), pos, weapon.spec().charge(), mat, seed) : 0);
                 // what the blast left without support falls (the explosion's removals are known once it ends)
-                if (area.rules().collapse()) StrikeCollapse.queue(level, area, main, pos);
+                StrikeCollapse collapse = area.rules().collapse() ? StrikeCollapse.queue(level, area, main, pos) : null;
+                // pieces of the walls the blast broke land around them once what lost support has fallen
+                ThrownRubble.queue(level, area, main, collapse);
             }
             if (weapon.spec().fuelAtImpact() > 0 && !onCraft && area.rules().fire()) {
                 Craters.ignite(level, area, main, this::happened, pos, weapon.spec().fuelAtImpact());
@@ -842,7 +844,7 @@ public final class Warheads {
                     if (law.breaches()) unit(level, area, main, ImpactCost.Kind.GROUND, "Ejection crater", l -> happened() ? crater(l) : 0);
                     // what the breakout wave above ground left without support falls; underground the bomb has its own
                     // collapse laws (cavity, vaults in the crack zone, roof chimney) and the cavity is dug alongside
-                    if (law.breaches() && area.rules().collapse()) StrikeCollapse.queue(level, area, main, pos);
+                    if (law.breaches()) ThrownRubble.queue(level, area, main, area.rules().collapse() ? StrikeCollapse.queue(level, area, main, pos) : null);
                     int r = Mth.ceil(law.crush());
                     for (int dy = -r; dy <= r; dy++) {
                         int y = dy;

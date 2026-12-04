@@ -236,6 +236,12 @@ final class StagedExplosion implements UnitQueue.Job {
     private float[] strength = new float[0];
     private int nextRay;
     private final Set<BlockPos> chosen = new HashSet<>();
+    /**
+     * Launch velocity (m/s, x y z) of each block the wave or the room gases broke that leaves rubble ({@link
+     * ua.zentix.incoming.nuclear.world.StrikeSupport#rubbleOf}, {@link ThrowLaw}): it lands as a piece of its own
+     * material ({@link ThrownRubble}) and drops no item. Contact-breached and pierced blocks are crushed to fragments.
+     */
+    private final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<float[]> launches = new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
     private List<Entity> entities = List.of();
     private int nextEntity;
     /** Entity distance at the start of the outward sweep, and glass/backing before any blocks are removed. */
@@ -708,7 +714,11 @@ final class StagedExplosion implements UnitQueue.Job {
             boolean massless = state.getCollisionShape(level, pos).isEmpty();
             Direction entry = SlabBreach.exitFace(pos, new Vec3(x, y, z), new Vec3(-dx, -dy, -dz));
             if (!massless && (entry == null || SurfaceBlocks.backed(level, pos, entry))) break;
-            if (breaks) chosen.add(pos);
+            if (breaks && chosen.add(pos) && !massless) {
+                double v = ThrowLaw.waveSpeed(BlastModel.surfaceOverpressureKpa(range, charge) * share, impulse, ua.zentix.incoming.nuclear.world.StrikeSupport.density(state),
+                        ua.zentix.incoming.registry.ModDataMaps.Penetrability.of(state).thickness());
+                launch(pos, state, dx * v, dy * v, dz * v);
+            }
             if (massless) continue;
             if (!breaks) break;
             share *= response.passes(psi, impulse, seed);
@@ -740,20 +750,40 @@ final class StagedExplosion implements UnitQueue.Job {
                 // Gas loads a wall normally from every adjacent room cell. The vector from the charge is not that
                 // normal (a tall wall above a floor-level charge must not be mistaken for a backed horizontal slab).
                 boolean free = false;
+                // outward: away from the room cells the wall faces
+                int ox = 0, oy = 0, oz = 0;
                 for (Direction dir : DIRECTIONS) {
                     if (room.cells().contains(p.relative(dir).asLong()) && !SurfaceBlocks.backed(level, p, dir)) {
                         free = true;
-                        break;
+                        ox -= dir.getStepX();
+                        oy -= dir.getStepY();
+                        oz -= dir.getStepZ();
                     }
                 }
                 if (!free) continue;
                 if (s.getExplosionResistance(level, p, e) >= BLAST_PROOF || !damage.shouldBlockExplode(e, level, p, s, 1f)) continue;
-                if (response.breaksAt(psi, impulse, Mth.murmurHash3Mixer(Long.hashCode(p.asLong())))) chosen.add(p);
+                if (response.breaksAt(psi, impulse, Mth.murmurHash3Mixer(Long.hashCode(p.asLong()))) && chosen.add(p)) {
+                    double n = Math.sqrt(ox * ox + oy * oy + oz * oz);
+                    double v = n > 0 ? ThrowLaw.gasSpeed(kpa, seconds, ua.zentix.incoming.nuclear.world.StrikeSupport.density(s),
+                            ua.zentix.incoming.registry.ModDataMaps.Penetrability.of(s).thickness()) / n : 0;
+                    launch(p, s, ox * v, oy * v, oz * v);
+                }
             }
         }
         time(ExplosionStage.RAYS, t);
         phase = Phase.DETONATE;
         return true;
+    }
+
+    /** Records the launch of {@code state} at {@code pos} if the block leaves rubble. */
+    private void launch(BlockPos pos, BlockState state, double vx, double vy, double vz) {
+        if (ua.zentix.incoming.nuclear.world.StrikeSupport.rubbleOf(state, pos.getX(), pos.getY(), pos.getZ()) == null) return;
+        launches.put(pos.asLong(), new float[] {(float) vx, (float) vy, (float) vz});
+    }
+
+    /** Launch velocities of the blocks this explosion broke that leave rubble, by position (read after it ends). */
+    it.unimi.dsi.fastutil.longs.Long2ObjectMap<float[]> launches() {
+        return launches;
     }
 
     /** The body's hole before the burst ({@link ContactPath}); set before the first unit. */
@@ -1507,7 +1537,11 @@ final class StagedExplosion implements UnitQueue.Job {
             if (e.interactsWithBlocks()) {
                 PoiRecords.recordWithNeighbours(level, p, s);
                 ua.zentix.incoming.work.BlockLighting.changed(level, p);
-                s.onExplosionHit(level, p, e, (stack, at) -> addOrAppend(stack, at));
+                // a block that lands as rubble of its own material drops nothing: its material is the rubble
+                boolean rubble = launches.containsKey(p.asLong());
+                s.onExplosionHit(level, p, e, (stack, at) -> {
+                    if (!rubble) addOrAppend(stack, at);
+                });
                 area.removed(level, p, s);
             }
             hit.add(p);
@@ -1536,7 +1570,11 @@ final class StagedExplosion implements UnitQueue.Job {
                 BlockState s = level.getBlockState(p);
                 PoiRecords.recordWithNeighbours(level, p, s);
                 ua.zentix.incoming.work.BlockLighting.changed(level, p);
-                s.onExplosionHit(level, p, e, (stack, at) -> addOrAppend(stack, at));
+                // a block that lands as rubble of its own material drops nothing: its material is the rubble
+                boolean rubble = launches.containsKey(p.asLong());
+                s.onExplosionHit(level, p, e, (stack, at) -> {
+                    if (!rubble) addOrAppend(stack, at);
+                });
             }
         }
         if (fire) burn(level, part);
