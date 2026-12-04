@@ -230,16 +230,20 @@ public final class LaunchCloud implements SmokeGrid.Source {
     /**
      * A launch whose nozzle is at (x, y, z), jet direction (jx, jy, jz), at feed instant seconds over ground groundY feeds this
      * cloud rather than its own: the launcher's previous launch fed it within {@link #JOIN_GAP}, and this jet strikes the ground
-     * inside the cloud's skirt (its wall jet's mean reach now, at least the thermal's starting radius). A salvo raises one
-     * ground cloud (REEDM's ground cloud is a launch's whole buoyant exhaust; Bjorklund et al. 1982, §2), one thermal of all
-     * the heat since its first launch, as for one long burn.
+     * inside the cloud: the thermal's sphere still touches the ground (centre height within its radius) and its drifted centre
+     * lies within the radius, or within the wall jet's mean reach on the ground (a rack's tubes a metre or two apart while the
+     * sphere is small), of the jet's ground point. A salvo's launches into one ground cloud are one cloud (REEDM's ground cloud is
+     * a launch's whole buoyant exhaust; Bjorklund et al. 1982, §2), one thermal of all their heat, as for one long burn; once
+     * it lifts off, the next launch starts the next cloud at the launcher.
      */
     public boolean joins(double groundY, double x, double y, double z, double jx, double jy, double jz, double seconds) {
         if (gone || thermal == null || Math.abs(groundY - this.groundY) > 1 || seconds - lastAt > JOIN_GAP) return false;
         double l = reach(y - groundY, jy);
         if (!(l < Double.POSITIVE_INFINITY)) return false;
-        double skirt = Math.max(thermal.r0, fanMoments(Math.max(0, seconds - born), sumR / heat, groundWind())[4]);
-        return Math.hypot(x + jx * l - sumX / heat, z + jz * l - sumZ / heat) <= skirt;
+        double t = Math.max(0, seconds - born), r = thermal.radius(t);
+        if (thermal.height(t) > r) return false;
+        double reach = Math.max(r, fanMoments(t, sumR / heat, groundWind())[4]);
+        return Math.hypot(x + jx * l - sumX / heat - thermal.driftX(t), z + jz * l - sumZ / heat - thermal.driftZ(t)) <= reach;
     }
 
     /** Wind near the ground (2 m), m/s. */

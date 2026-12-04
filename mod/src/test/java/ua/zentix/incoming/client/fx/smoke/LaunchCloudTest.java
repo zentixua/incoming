@@ -207,6 +207,17 @@ class LaunchCloudTest {
         // the next tube, half a metre over on the rack
         assertTrue(c.joins(64, 0, 66.5, 0.5, -cos, -sin, 0, last + 0.5), "the next rocket of the salvo");
         assertTrue(c.joins(64, 0, 66.0, -0.5, -cos, -sin, 0, last + 1.9), "a slow salvo");
+        // a cloud fed steadily lifts off the launcher: the launches after that start the next cloud there
+        double t = last;
+        while (c.joins(64, 0, 66.5, 0.5, -cos, -sin, 0, t + 0.5) && t < 60) {
+            t += 0.5;
+            c.feed(grad, 0.05, t, 0, 66.5, 0.5, -cos, -sin, 0);
+        }
+        System.out.println("SALVOJOIN lift-off after " + (t - last) + " s, height " + c.thermal().height(t + 0.5) + " radius " + c.thermal().radius(t + 0.5));
+        assertTrue(t > last + 2 && t < 30, "the cloud left the ground " + (t - last) + " s after the first launches");
+        assertTrue(c.thermal().height(t + 0.5) > c.thermal().radius(t + 0.5), "it left because it rose off the ground");
+        c = new LaunchCloud(CloudModel.Air.STANDARD, 64, 1, 0.4f, 0.3f, 0.2f, 0);
+        for (int tick = 0; tick < 4; tick++) assertTrue(c.feed(grad, 0.05, tick * 0.05, 0, 66.5, 0, -cos, -sin, 0));
         assertFalse(c.joins(64, 0, 66.5, 0.5, -cos, -sin, 0, last + LaunchCloud.JOIN_GAP + 0.1), "after the pause");
         assertFalse(c.joins(64, 40, 66.5, 0, -cos, -sin, 0, last + 0.5), "another launcher 40 m off");
         assertFalse(c.joins(70, 0, 72.5, 0.5, -cos, -sin, 0, last + 0.5), "another ground");
