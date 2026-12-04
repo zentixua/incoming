@@ -482,6 +482,8 @@ float heroErf(float x) {
 float gChTau = 0.0, gChTauT = 0.0, gChIn = 1e9, gChOut = -1e9, gChTop = 0.0, gChAt = 0.0, gChKind = 0.0, gChSig = 0.0;
 // this crossing is past the pixel's samples (heroCrowd): heroStep takes these extinctions at the chord's place
 bool gCrowd = false;
+// the march lights one sample at gChAt with its own billowed matter there, standing for gChTau (the carve's crossing)
+bool gAtOnly = false;
 // light rate (heroMarch): where what lies in front lets less than HERO_LIGHT_HALF through, a sample lights itself every second
 // time, under HERO_LIGHT_THIRD every third, alternating by pixel; between, a sample takes the last lit sample's light per unit
 // extinction with its own extinction (gReuse, gLastS). The light varies over the billows' size, sampled more finely than that,
@@ -1021,8 +1023,6 @@ vec4 gGridAll = vec4(0.0, 0.0, 0.0, 1.0);
 int gShadeK = -1;
 float gShadeAt = 0.0, gShadeTau = 0.0, gShadeFine = 0.0;
 vec3 gShadeL = vec3(0.0);
-// the march lights one sample at gChAt with its own billowed matter there, standing for gChTau (the carve's crossing)
-bool gAtOnly = false;
 
 // matter of depth d spread evenly over the ray's span [a, b] added to moments m (depth, its first and second moments in ray
 // distance): many crossings in three numbers
