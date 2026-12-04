@@ -51,6 +51,9 @@ class BlastDamageTest {
     void wallBlocksBreakAtJarrettB() {
         assertEquals(BlastDamage.JARRETT_B, BlastDamage.blockRange(BlastModel.kpa(12)), 0.08 * BlastDamage.JARRETT_B);
         assertEquals(BlastDamage.scaledRange(BlastModel.kpa(0.8)), BlastDamage.blockRange(BlastModel.kpa(0.8)), 1e-9, "glazing keeps its own range");
+        // blocks hand their threshold over as float psi: 0.8f is a hair above 0.8 and is still glass
+        double fragile = BlastModel.kpa(BlockResponse.FRAGILE_PSI);
+        assertEquals(BlastDamage.scaledRange(fragile), BlastDamage.blockRange(fragile), 1e-9, "the fragile tag's float threshold keeps the glazing range");
     }
 
     /** Spec radii: Shahed takes half the masonry walls within ~5.2 m (Jarrett B for 50 kg), "Tomahawk" within ~10.7 m. */

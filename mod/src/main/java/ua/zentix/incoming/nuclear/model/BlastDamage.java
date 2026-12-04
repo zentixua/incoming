@@ -44,9 +44,12 @@ public final class BlastDamage {
     private static final double HUGE = 1e12;
     /**
      * Glazing threshold, kPa (0.8 psi, {@code BlockResponse.FRAGILE_PSI}): blocks this weak or weaker are windows, not
-     * walls, and keep their pressure range unscaled.
+     * walls, and keep their pressure range unscaled. The next threshold up is 2 psi (leaves); block thresholds arrive as
+     * float psi (0.8f is 0.80000001), so the cut sits {@link #GLAZING_CUT} above it.
      */
     public static final double GLAZING_KPA = BlastModel.kpa(0.8);
+    /** Relative margin over {@link #GLAZING_KPA} still counted as glazing: covers float rounding, far below the 2 psi next threshold. */
+    private static final double GLAZING_CUT = 1e-3;
     /** Opening discharge coefficient and gas speed through it, m/s (est.). */
     private static final double VENT_CD = 0.6, VENT_SPEED = 340;
 
@@ -72,7 +75,7 @@ public final class BlastDamage {
      */
     public static double blockRange(double pcKpa) {
         double k = scaledRange(pcKpa);
-        return pcKpa > GLAZING_KPA * (1 + 1e-9) ? k * JARRETT_B / JARRETT_A : k;
+        return pcKpa > GLAZING_KPA * (1 + GLAZING_CUT) ? k * JARRETT_B / JARRETT_A : k;
     }
 
     /** Radius where charge {@code tntKg} breaks a block of threshold {@code pcKpa} in an open field, m (Jarrett). */
