@@ -389,14 +389,19 @@ float plumeAt(vec3 p) {
     return peak * heroErode(g, n, 0.5) / HERO_KEEP_SECTION;
 }
 
-// presentation: a matter row's noise tile in row sizes (the tile holds about four billows across: each billow half a row
-// size; at four sizes a capsule was one blob and a launch cloud a smooth mass up close)
-const float HERO_MATTER_BILLOW = 2.0;
+// presentation: a matter row's noise tile in its largest capsule's σ (texel 9.z): the tile holds about four billows across,
+// so a billow is about σ, a handful across a capsule as across a cloud's cap. By the row's size (σ plus half a segment) a
+// launch cloud's ground dust, segments tens of metres long, had billows as wide as itself: one smooth mass up close
+const float HERO_MATTER_BILLOW = 4.0;
+
+// a matter row's billow size, m
+float heroMatterBillow() {
+    return max(heroT(9).z, 0.25) * HERO_MATTER_BILLOW / 4.0;
+}
 
 float matterAt(vec3 p) {
     if (gPlume) return plumeAt(p);
-    float size = max(heroT(9).y, 1.0);
-    vec3 c = (p - heroT(0).xyz) / (HERO_MATTER_BILLOW * size) + vec3(0.41, 0.13, 0.67);
+    vec3 c = (p - heroT(0).xyz) / (4.0 * heroMatterBillow()) + vec3(0.41, 0.13, 0.67);
     float n = texture(PallNoise, c).r;
     float sum = 0.0;
     for (int j = 0; j < 5; j++) {
@@ -676,7 +681,12 @@ const int HERO_LIGHT_GROUPS = 3;
 // Declared by the programs that include this file: fx_pall, fx_hero_light)
 
 // the size the light samples scale with (cap radius, or a matter row's size)
+// the light's reach in the loaded volume: a cap's radius, a fire plume's size; a matter row's four billows (four σ of its
+// largest capsule): its billows' own shade then spans the share of a billow a cap's does, and its envelope's depth toward a
+// light runs past 7 σ. By the row's size (σ plus half a segment) a compact capsule's depth stopped at 1.85 σ and a billow's
+// shade samples were a twentieth of it
 float heroLightR() {
+    if (gMatter && !gPlume) return max(4.0 * heroMatterBillow(), 1.0);
     float size = heroT(0).w;
     if (gMatter) size = heroT(9).y;
     return max(size, 1.0);
@@ -686,7 +696,8 @@ float heroLightR() {
 // pixel of `pixel` blocks: a cloud by its cap or plume, a matter row by its size (a fire plume's matter row never: its light
 // cache holds its column's shade, and its billows run along hundreds of metres)
 bool heroFine(float pixel) {
-    if (gMatter) return !gPlume && heroT(9).y > HERO_FINE_PX * pixel;
+    // a cap's billows are an eighth of it: a matter row's (heroMatterBillow) span the same pixels at an eighth of HERO_FINE_PX
+    if (gMatter) return !gPlume && heroMatterBillow() > HERO_FINE_PX / 8.0 * pixel;
     return max(heroT(0).w, heroT(13).w) > HERO_FINE_PX * pixel;
 }
 

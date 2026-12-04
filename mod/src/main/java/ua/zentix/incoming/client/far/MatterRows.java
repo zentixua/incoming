@@ -422,7 +422,7 @@ public final class MatterRows {
         Arrays.fill(table, at, at + HeroShape.TEXELS * 4, 0f);
         double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE, minZ = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE,
                 maxZ = -Double.MAX_VALUE;
-        double w = 0, es = 0, cr = 0, cg = 0, cb = 0, size = 0;
+        double w = 0, es = 0, cr = 0, cg = 0, cb = 0, size = 0, sigma = 0;
         for (int j = 0; j < count; j++) {
             int o = (first + j) * 12;
             double e = bins[o + 7];
@@ -439,13 +439,16 @@ public final class MatterRows {
             minZ = Math.min(minZ, z - Math.abs(az) - r); maxZ = Math.max(maxZ, z + Math.abs(az) + r);
             w += e; es += bins[o + 8]; cr += bins[o + 9]; cg += bins[o + 10]; cb += bins[o + 11];
             size = Math.max(size, s + a);
+            sigma = Math.max(sigma, s);
         }
         if (!(w > 0)) return;
         double dust = Math.max(w - es, 1e-9);
         // 7: dust (and drop) albedo ω' of the non-soot matter, the row's weight
         table[at + 28] = (float) (cr / dust); table[at + 29] = (float) (cg / dust); table[at + 30] = (float) (cb / dust); table[at + 31] = 1f;
-        // 9: soot share of the extinction, size (light sample spacing), 0, 0
-        table[at + 36] = (float) (es / w); table[at + 37] = (float) size;
+        // 9: soot share of the extinction, size (bounds of the light cache), the largest capsule's σ (its billows and their light:
+        // a capsule is σ across whatever its length, so billows by size made a launch cloud's ground dust, segments tens of metres
+        // long, one smooth mass up close), 0
+        table[at + 36] = (float) (es / w); table[at + 37] = (float) size; table[at + 38] = (float) sigma;
         // 10, 11: bounds, kind 1 (matter row) in 10.w
         table[at + 40] = (float) minX; table[at + 41] = (float) minY; table[at + 42] = (float) minZ; table[at + 43] = 1f;
         table[at + 44] = (float) maxX; table[at + 45] = (float) maxY; table[at + 46] = (float) maxZ;
