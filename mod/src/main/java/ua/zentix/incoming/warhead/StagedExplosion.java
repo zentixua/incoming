@@ -727,6 +727,7 @@ final class StagedExplosion implements UnitQueue.Job {
         // A contact charge sits on its obstacle's face: its gases start in the air cell on the open side, not in the obstacle.
         room = Room.find(level, airOrigin(), chosen);
         if (room == null) behindBreach(level);
+        ua.zentix.incoming.Incoming.LOG.info("GASDBG centre={} air={} breach={} room={} share={} behind={}", centre, airOrigin(), breach == null ? null : breach.open(), room == null ? -1 : room.cells().size(), gasShare, behind.size());
         if (room != null) {
             double kpa = BlastDamage.quasiStaticKpa(charge * gasShare, room.cells().size());
             double seconds = BlastDamage.ventSeconds(room.cells().size(), room.vents());
