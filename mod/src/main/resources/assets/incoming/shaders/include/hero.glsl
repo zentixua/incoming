@@ -972,6 +972,9 @@ vec3 heroCrossing(int e, int n, vec3 dir, float scene) {
     vec2 sp = pallBox(dir, texelFetch(Sampler7, at + ivec2(10, 0), 0).xyz, texelFetch(Sampler7, at + ivec2(11, 0), 0).xyz);
     sp.x = max(sp.x, 0.0);
     sp.y = min(sp.y, scene);
+#ifdef PALL_RAY_DIAG
+    if ((int(PallRayDiag + 0.5) & 33554432) != 0) sp = vec2(0.0, scene);
+#endif
     if (sp.y <= sp.x) return vec3(1.0, 0.0, -1.0);
     heroLoad(k);
     if (heroT(7).w <= 0.0 || heroT(11).w <= 0.0) return vec3(1.0, 0.0, -1.0);
@@ -1387,8 +1390,16 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
                 float te = e == 0 ? bx.x + 0.05 : bx.y - 0.05;
                 if (te <= 0.1 || te >= scene || bx.y <= bx.x) continue;
                 vec3 s3 = heroSmooth(dir * te);
-                if (max(s3.x, max(s3.y, s3.z)) > 2e-4) {
-                    gHeroLight = 4.0 * vec3(s3.x > 2e-4 ? 1.0 : 0.0, s3.y > 2e-4 ? 1.0 : 0.0, s3.z > 2e-4 ? 1.0 : 0.0) * (e == 0 ? 1.0 : 0.5);
+                if (max(s3.x, max(s3.y, s3.z)) > 1e-6) {
+                    // which face: the axis whose slab sets this end
+                    vec3 lo3 = texelFetch(Sampler7, bt + ivec2(10, 0), 0).xyz, hi3 = texelFetch(Sampler7, bt + ivec2(11, 0), 0).xyz;
+                    vec3 inv = 1.0 / (dir + vec3(equal(dir, vec3(0.0))) * 1e-6);
+                    vec3 ta3 = min(lo3 * inv, hi3 * inv), tb3 = max(lo3 * inv, hi3 * inv);
+                    vec3 tf = e == 0 ? ta3 : tb3;
+                    float tt = e == 0 ? bx.x : bx.y;
+                    vec3 ax = vec3(abs(tf - vec3(tt)) < vec3(0.5));
+                    // red/green/blue: x/y/z face; bright: a cap, dim: a stem or a low part
+                    gHeroLight = (s3.x > 1e-6 ? 4.0 : 1.0) * ax * (e == 0 ? 1.0 : 0.5);
                     gHeroTr = 0.0;
                     return;
                 }
