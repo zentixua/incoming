@@ -40,7 +40,7 @@ public final class ThicknessHouseGameTests {
     private enum House { BRICK, CONCRETE, THICK_BRICK }
     private enum Hit { ROOF, WALL, GROUND }
     private static int holders;
-    private static boolean debris, fire;
+    private static boolean debris, fire, shatter;
 
     @GameTestGenerator
     public static Collection<TestFunction> houses() {
@@ -60,13 +60,17 @@ public final class ThicknessHouseGameTests {
         if (holders++ == 0) {
             debris = IncomingConfig.SERVER.debrisStay.get();
             fire = IncomingConfig.SERVER.fire.get();
+            shatter = IncomingConfig.SERVER.shatterGlass.get();
             IncomingConfig.SERVER.debrisStay.set(false);
             IncomingConfig.SERVER.fire.set(false);
+            // a neighbour's glass ball (missile ~176 blocks) would break this house's windows first, at a racing time
+            IncomingConfig.SERVER.shatterGlass.set(false);
         }
         StrikeGameTests.afterTest(h, () -> {
             if (--holders == 0) {
                 IncomingConfig.SERVER.debrisStay.set(debris);
                 IncomingConfig.SERVER.fire.set(fire);
+                IncomingConfig.SERVER.shatterGlass.set(shatter);
             }
         });
     }
@@ -157,8 +161,11 @@ public final class ThicknessHouseGameTests {
             // This tests the whole strike, not only its support probe. A nonpenetrable thick wall retains the axial rear cell.
             if (hit == Hit.ROOF && breach) h.assertTrue(!h.getBlockState(new BlockPos(32, 16, 32)).is(Blocks.OAK_PLANKS), "breachable roof stayed shut");
             if (hit == Hit.WALL) {
+                // The fuzed body may go off lower in the wall than its contact: every layer opens somewhere in that column.
                 for (int x = face; x <= 29; x++) {
-                    if (breach) h.assertTrue(!h.getBlockState(new BlockPos(x, 14, 32)).is(wall.getBlock()), "breachable wall stayed shut at " + x);
+                    boolean open = false;
+                    for (int y = 12; y <= 15; y++) open |= !h.getBlockState(new BlockPos(x, y, 32)).is(wall.getBlock());
+                    if (breach) h.assertTrue(open, "breachable wall stayed shut at " + x);
                 }
                 if (!breach && layers == 3) h.assertTrue(h.getBlockState(new BlockPos(29, 14, 32)).is(wall.getBlock()), "charge crossed a wall thicker than its FM radius");
             }

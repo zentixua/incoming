@@ -819,19 +819,19 @@ final class StagedExplosion implements UnitQueue.Job {
             seen.add(start.asLong());
             queue.enqueue(start.asLong());
             BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
-            boolean first = true;
             while (!queue.isEmpty()) {
                 p.set(queue.dequeueLong());
                 if (!level.isInWorldBounds(p) || !Terrain.ready(level, p)) return null;
                 BlockState s = level.getBlockState(p);
-                // Charge bursts at struck surface: center block counts as room air too.
-                if (!first && !passes(level, p, s)) {
+                // The search starts in the air on the charge's open side ({@link #airOrigin}): a charge sealed inside
+                // solid (no open face) has no room.
+                if (!passes(level, p, s)) {
+                    if (cells.isEmpty()) return null;
                     BlockPos wall = p.immutable();
                     walls.add(wall);
                     if (broken.contains(wall) || vent(s)) vents++;
                     continue;
                 }
-                first = false;
                 cells.add(p.asLong());
                 if (cells.size() > ROOM_CELLS) return null;
                 for (Direction dir : DIRECTIONS) {
