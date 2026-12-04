@@ -105,8 +105,6 @@ vec4 heroBoxesTo(sampler2D table, vec3 dir, vec2 ndc, float endA, float endB, fl
             scanned += 1;
             ivec2 at = ivec2((k % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + k / HERO_PER_ROW);
             vec4 hi = texelFetch(table, at + ivec2(11, 0), 0);
-            // a volume crossfading between the ray and the grid (ray weight in hi.w) is in the ray's lists too: counted there
-            if (hi.w > 0.0) continue;
             vec2 sp = pallBox(dir, texelFetch(table, at + ivec2(10, 0), 0).xyz, hi.xyz);
             float a = sp.x, b = min(sp.y, world);
             if (b <= a) continue;

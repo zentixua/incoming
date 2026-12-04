@@ -48,7 +48,7 @@ public final class DustWallDiag {
      * shadow, lamps, fireball light); 0 as shipped.
      */
     public static volatile int composite;
-    /** Diagnostics: the conventional volumes the per-pixel ray marches (−1: the setting's {@code Quality.heroNear}; 0: all in the screen grid). */
+    /** Diagnostics: above 0, every conventional volume in the per-pixel ray (the all-ray reference); else the screen grid as shipped. */
     public static volatile int heroNear = env("INCOMING_DIAG_NEAR", -1);
 
     /**

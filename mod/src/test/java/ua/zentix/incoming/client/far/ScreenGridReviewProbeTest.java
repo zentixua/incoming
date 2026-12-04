@@ -7,8 +7,6 @@ import ua.zentix.incoming.client.fx.smoke.HeroShape;
 import ua.zentix.incoming.client.nuclear.MushroomField;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -44,11 +42,9 @@ class ScreenGridReviewProbeTest {
         int n = RaidTilesTest.raid(table, 150, 7, eye);
         int tiles = HeroTiles.TILES_X * HeroTiles.TILES_Y;
         // every volume's tiles: the ray's lists without the grid
-        HeroTilesAccess.reset();
-        HeroTilesAccess.bin(table, n, view, 10, false, false);
+        HeroTilesAccess.bin(table, n, view, false);
         Set<Integer>[] all = lists(table, tiles);
-        HeroTilesAccess.reset();
-        HeroTilesAccess.bin(table, n, view, 10, true, false);
+        HeroTilesAccess.bin(table, n, view, true);
         Set<Integer>[] ray = lists(table, tiles);
         // the grid's clusters of each tile's grid tile (two by two of the ray's), any bin
         for (int t = 0; t < tiles; t++) {
@@ -112,26 +108,6 @@ class ScreenGridReviewProbeTest {
     }
 
     /**
-     * Mirror of the ray/grid crossfade: the ray draws a crossfading volume at its weight w of its depth ({@code heroMarch}: T^w),
-     * the grid at 1 − w of its density ({@code heroGridCell}): their product is the volume's whole transmittance (an opacity share
-     * in the ray thinned a cloud across the band: τ 3 at w 0.5 let 0.117 through for 0.050).
-     */
-    @Test
-    void theCrossfadeKeepsAVolumeWhole() throws IOException {
-        String hero = Files.readString(Path.of("src/main/resources/assets/incoming/shaders/include/hero.glsl"));
-        assertTrue(hero.contains("trn = pow(max(tr, 1e-6), near)"), "heroMarch scales the volume's depth by its ray weight");
-        StringBuilder bad = new StringBuilder();
-        for (double tau : new double[]{0.3, 1, 3}) {
-            double t = Math.exp(-tau);
-            for (double w = 0; w <= 1.0001; w += 0.25) {
-                double both = Math.pow(t, w) * Math.exp(-(1 - w) * tau);
-                if (Math.abs(both - t) > 0.02) bad.append(String.format(Locale.ROOT, " [tau %.1f w %.2f: %.3f for %.3f]", tau, w, both, t));
-            }
-        }
-        assertTrue(bad.isEmpty(), "crossfading volume's transmittance:" + bad);
-    }
-
-    /**
      * The binning's client-thread cost with and without the grid's cluster lists (16 depth bins × 144 tiles, two passes) at a raid
      * seen from inside: the lists grow with the strikes' boxes × the bins they reach. Prints only (a timing, not a pass/fail).
      */
@@ -142,9 +118,9 @@ class ScreenGridReviewProbeTest {
             int n = RaidTilesTest.raid(table, strikes, 7);
             double[] ms = new double[2];
             for (int g = 0; g < 2; g++) {
-                for (int rep = 0; rep < 30; rep++) HeroTilesAccess.bin(table, n, RaidTilesTest.view(), 10, g == 1, false);
+                for (int rep = 0; rep < 30; rep++) HeroTilesAccess.bin(table, n, RaidTilesTest.view(), g == 1);
                 long t0 = System.nanoTime();
-                for (int rep = 0; rep < 50; rep++) HeroTilesAccess.bin(table, n, RaidTilesTest.view(), 10, g == 1, false);
+                for (int rep = 0; rep < 50; rep++) HeroTilesAccess.bin(table, n, RaidTilesTest.view(), g == 1);
                 ms[g] = (System.nanoTime() - t0) * 1e-6 / 50;
             }
             System.out.printf(Locale.ROOT, "%d strikes (%d volumes): binning %.2f ms without the grid, %.2f ms with it%n", strikes, n, ms[0], ms[1]);

@@ -130,7 +130,7 @@ public final class PallPass {
      * costs what the former LOW (quarter frame, 20 steps) did: half frame, a quarter of its rays per frame.
      */
     public enum Quality {
-        OFF(0, 0, 1, 0, 0, 0, 0, 0), LOW(2, 22, 2, 16, 7, 3, 2, 4), MEDIUM(2, 28, 1, 12, 15, 5, 4, 6), HIGH(2, 48, 1, 8, 24, 8, 4, 10);
+        OFF(0, 0, 1, 0, 0, 0, 0), LOW(2, 22, 2, 16, 7, 3, 2), MEDIUM(2, 28, 1, 12, 15, 5, 4), HIGH(2, 48, 1, 8, 24, 8, 4);
 
         final int factor, steps, interleave;
         /** Near volume cell width in full-frame pixels ({@link #VOLUME_FAR}). */
@@ -155,14 +155,8 @@ public final class PallPass {
          * below LOW take half ({@link #draw}).
          */
         final double heroSamples;
-        /**
-         * The conventional volumes the per-pixel ray marches in a frame of them alone, the largest on screen ({@code HeroTiles}):
-         * every other one is drawn by the screen grid (the near volume's froxels). The ray's cost stays with these few whatever
-         * the number of strikes; a raid's ~100 crater-fire plumes crossed every ray one by one (13-17 ms at 2560 × 1600).
-         */
-        final int heroNear;
 
-        Quality(int factor, int steps, int interleave, int tile, double budget, double heroBudget, double heroSamples, int heroNear) {
+        Quality(int factor, int steps, int interleave, int tile, double budget, double heroBudget, double heroSamples) {
             this.factor = factor;
             this.steps = steps;
             this.interleave = interleave;
@@ -170,7 +164,6 @@ public final class PallPass {
             this.budget = budget;
             this.heroBudget = heroBudget;
             this.heroSamples = heroSamples;
-            this.heroNear = heroNear;
         }
 
         /** {@link #LADDER} rung for this quality (OFF — −1). */
@@ -234,15 +227,6 @@ public final class PallPass {
      * the slices a frame cost 2.44–2.49 ms against 5.28 for all of them, MEDIUM (0.29); 5.1–5.2 against 12.2, HIGH (0.23).
      */
     static final double VOLUME_KEEP = 0.3;
-
-    /**
-     * The conventional volumes the per-pixel ray marches on rung {@code level} of {@code q}: the setting's below its own rung, half
-     * of it below LOW (the rungs a raid takes when the budget does not hold: there the ray's share of the frame is what the
-     * ladder cuts first, and the grid draws the rest).
-     */
-    static int nearCount(Quality q, int level) {
-        return level > Quality.LOW.step() ? Math.max(q.heroNear / 2, 2) : q.heroNear;
-    }
 
     /** A near-volume cell's share for its new point when it takes one every {@code n}-th frame: the same e-fold time per frame. */
     static float volumeShare(int n) {
@@ -687,8 +671,8 @@ public final class PallPass {
     @Nullable
     static ShaderInstance heroMarch;
     /**
-     * The screen grid's medium ({@code fx_hero_froxel}): in frames of the conventional volumes alone every volume but the
-     * {@link Quality#heroNear} largest on screen goes into the near volume's froxels, summed by {@link #froxelSum} and read by the
+     * The screen grid's medium ({@code fx_hero_froxel}): in frames of the conventional volumes alone every volume goes into the
+     * near volume's froxels, summed by {@link #froxelSum} and read by the
      * volumes' ray in depth order ({@code hero.glsl} heroGridTo); null: every volume in the ray.
      */
     static ShaderInstance heroFroxel;
@@ -962,7 +946,6 @@ public final class PallPass {
     public static void leaveWorld() {
         DETAIL = new Detail();
         gameMode = null;
-        HeroTiles.resetThreshold();
         reset();
     }
 
@@ -1075,12 +1058,11 @@ public final class PallPass {
         VIEW_PROJECTION.set(projection).mul(view);
         VIEW_PROJECTION.invert(INVERSE);
         // hero volumes' rows and their screen tile lists (HeroTiles): only while some are drawn, rows read only up to PallHeroes. In
-        // a frame of them alone the near few go to the ray's lists, the rest to the screen grid's (gridOn)
+        // a frame of them alone every one goes to the screen grid's (gridOn); diagnostics put them all in the ray (the reference)
         boolean gridOn = false;
         if (f.heroCount > 0) {
             boolean gridAllowed = !warming && heroFroxel != null && heroMarch != null && gridSumFbo != -2 && f.heroesOnly();
-            HeroTiles.bin(f.mushrooms, f.heroCount, VIEW_PROJECTION, DustWallDiag.heroNear >= 0 ? DustWallDiag.heroNear : nearCount(f.quality, DETAIL.level), gridAllowed,
-                    !FxViews.secondary());
+            HeroTiles.bin(f.mushrooms, f.heroCount, VIEW_PROJECTION, gridAllowed && DustWallDiag.heroNear <= 0);
             gridOn = HeroTiles.gridFar() > 0;
             int rows = (f.heroCount + 15) / 16, from = MushroomField.HERO_ROW * MushroomField.WIDTH * 4;
             GlStateManager._bindTexture(mushrooms);

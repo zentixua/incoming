@@ -150,8 +150,7 @@ class ScreenGridRev3ProbeTest {
     private long walk(int strikes, net.minecraft.world.phys.Vec3 eye, Matrix4f view, String name) {
         float[] table = new float[MushroomField.WIDTH * MushroomField.ROWS * 4];
         int n = RaidTilesTest.raid(table, strikes, 7, eye);
-        HeroTilesAccess.reset();
-        HeroTilesAccess.bin(table, n, view, 10, true, false);
+        HeroTilesAccess.bin(table, n, view, true);
         double gridFar = HeroTilesAccess.gridFar();
         if (gridFar <= 0) return 0;
         double growth = Math.log(gridFar) / SLICES;

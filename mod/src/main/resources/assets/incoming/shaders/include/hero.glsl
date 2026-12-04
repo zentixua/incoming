@@ -938,13 +938,9 @@ vec4 heroMarch(int k, vec3 dir, float ta, float tb, float jitter, int steps, boo
         }
         t += ds;
     }
-    // the ray's weight scales the volume's depth, as the screen grid takes the rest of it (HeroTiles): the two transmittances
-    // multiply to the volume's whole (scaling the ray's opacity instead drew a volume crossing the size threshold thinner: depth 3
-    // at weight 0.5 let 0.117 through for 0.050); then the slot's share
-    float near = heroT(11).w, trn = pow(max(tr, 1e-6), near);
-    light *= 1.0 - tr > 1e-5 ? (1.0 - trn) / (1.0 - tr) : near;
+    // the slot's share
     float wgt = heroT(7).w;
-    return vec4(light * wgt, 1.0 - wgt * (1.0 - trn));
+    return vec4(light * wgt, 1.0 - wgt * (1.0 - tr));
 }
 
 // a crossing past the pixel's samples (gCrowd): the loaded cloud's noise-free depth along the ray (heroChord) in one sample at its
@@ -1200,7 +1196,7 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
         sp = vec2(max(sp.x, 0.0), min(sp.y, scene));
         if (sp.y <= sp.x) continue;
         heroLoad(e);
-        if (heroT(7).w * (1.0 - heroT(11).w) <= 0.0) continue;
+        if (heroT(7).w <= 0.0) continue;
         taken += 1;
         heroChord(dir, sp.x, sp.y);
         if (gChOut <= gChIn) continue;
@@ -1210,7 +1206,7 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
         gReach = true;
         for (int q = 0; q < 3 + int(min(PallHeroes, 0.0)); q++) env += heroSmoothSum(dir * mix(a, b, (float(q) + 0.5) / 3.0));
         gReach = false;
-        float wgt = heroT(7).w * (1.0 - heroT(11).w), smoothDepth = wgt * env * (b - a) / 3.0;
+        float wgt = heroT(7).w, smoothDepth = wgt * env * (b - a) / 3.0;
         if (smoothDepth <= GRID_TRACE) continue;
         // matter too thin to carve (an old raid's spread haze) is its smooth envelope's depth (smooth matter has no billows to
         // sample); a crossing with more envelope its billows' depth here (none at a silhouette's edge or a gap between billows),
@@ -1262,7 +1258,7 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
 #ifdef PALL_HERO_GRID
 
 // One cell of the screen grid (fx_hero_froxel): the grid volumes of its cluster (its screen tile and the depth bin of slice k) on
-// the cell's ray between t0 and t1, at the weight the per-pixel ray leaves them (texel 11.w): extinction and light per unit length
+// the cell's ray between t0 and t1: extinction and light per unit length
 // along the ray (rgb: light per path unit × extinction, as heroStep; a: extinction), the cell's mean. Each volume within its parts'
 // span inside the cell (heroChord): a matter row its Gaussian law over the span exactly, lit at its deepest place; a cloud or a
 // plume its noise-free envelope at GRID_ENVELOPE jittered places over the span (its depth here) and the billows at the densest of
@@ -1299,7 +1295,7 @@ vec4 heroGridCell(vec3 dir, float t0, float t1, float jitter, vec2 ndc, int k) {
         sp = vec2(max(sp.x, t0), min(sp.y, t1));
         if (sp.y <= sp.x) continue;
         heroLoad(e);
-        float wgt = heroT(7).w * (1.0 - heroT(11).w) * weight;
+        float wgt = heroT(7).w * weight;
         if (wgt <= 0.0) continue;
         heroChord(dir, sp.x, sp.y);
         if (gChOut <= gChIn) continue;

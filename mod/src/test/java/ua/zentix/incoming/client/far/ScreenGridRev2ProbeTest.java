@@ -70,8 +70,7 @@ class ScreenGridRev2ProbeTest {
     private static int walk(int strikes, net.minecraft.world.phys.Vec3 eye, org.joml.Matrix4f view, String name) {
         float[] table = new float[MushroomField.WIDTH * MushroomField.ROWS * 4];
         int n = RaidTilesTest.raid(table, strikes, 7, eye);
-        HeroTilesAccess.reset();
-        HeroTilesAccess.bin(table, n, view, 10, true, false);
+        HeroTilesAccess.bin(table, n, view, true);
         int scanMost = 64, perBin = 64 / HeroTiles.BINS, tiles = 0, most = 0, unseen = 0, listed = 0;
         long reads = 0;
         for (int gy = 0; gy < HeroTiles.GRID_TY; gy++)
