@@ -93,7 +93,9 @@ Home-made, with reasons:
 | Moving blocks in the world | Game practice: placement at rest, as collapse rubble beyond its live cap | Pieces in flight are the client's debris particles; the block appears where the piece comes to rest, after the strike's collapse has fallen (so the collapse never reads a piece as a support built back). Claims, ready chunks, no fluid, no Sable plot grid, no mob or player in the cell, no cell another open strike removed (its collapse may still solve it), `world.debris_stay`. |
 
 Speeds (`ThrowLawTest`): room gases at 300 kPa (a Shahed in a house room) push brick out at about 17 m/s and boards at
-about 32 m/s, so brick lands some 10 m out and boards farther; a Lancet's breach share (26 kPa) pushes brick at about
+about 32 m/s from rest, so brick lands some 10 m out and boards farther; in a small house the wave breaks most walls
+first and throws them at a few m/s, the gases then add their work (`ThrowLaw.pushed`, at most the room's venting
+impulse), and the farthest brick lands about 6 m from the walls (`ThrownRubbleGameTests`); a Lancet's breach share (26 kPa) pushes brick at about
 5 m/s. A wave at 100 kPa with 300 Pa·s throws a brick wall at about 1 m/s: pieces broken by the wave alone fall at the
 wall's foot, those nearer the charge fly farther; boards thrown by a close wave at 150 m/s land about 70 m out flat and
 about 200 m out at 30 degrees. Contact-breached and pierced blocks are crushed to fragments and land

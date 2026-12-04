@@ -103,7 +103,8 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`.
 ## Thrown rubble (`ThrownRubble`, `ThrowLaw`)
 - Blocks the wave or room gases broke that leave rubble (`StrikeSupport.rubbleOf`: share `Debris.solidShare` of the
   data map thickness, nuclear hash and rubble kinds; no storage) get a launch velocity in `StagedExplosion.launches`
-  (wave: reflected impulse over areal mass along the ray; gases: √(2P/ρ), at most P·τ/(ρd), outward from the room);
+  (wave: reflected impulse over areal mass along the ray; gases: √(2P/ρ), at most P·τ/(ρd), outward from the room,
+  also on a wall the wave already threw: `ThrowLaw.pushed`);
   `blow` drops no item for them. Breached and holed blocks are crushed: none.
 - One job per strike after its collapse chain (`StrikeCollapse.stats.finished`), else a piece in a removed cell reads
   as a support built back. Gathers from `BlastArea.removedAt` (only actual removals), flies each piece (≤ 0.4 m, 0.05 s

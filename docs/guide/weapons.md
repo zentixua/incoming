@@ -84,8 +84,9 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   harder than their heat allows.
 - **Pieces of broken walls** fly out and land as blocks of their own material. The wave throws a wall it breaks by
   the push it gives it (its reflected impulse over the wall's weight per square metre); a room's gases push a wall out
-  until it has moved its own thickness and the gases escape around it. Brick blown out by a Shahed's gases lands about
-  ten blocks around the house; planks are light and fly farther, those next to the charge up to a couple of hundred
+  until it has moved its own thickness and the gases escape around it. Brick blown out by a Shahed's gases lands around the
+  house, up to about six blocks from its walls; a heavy roof the charge goes off in is driven down into the room and
+  lies there; planks are light and fly farther, those next to the charge up to a couple of hundred
   blocks; brick walls the wave alone breaks fall near their foot. How much of a
   broken wall lands as blocks depends on what a block of it stands for: about two blocks in five for brick and stone
   walls, one in five for concrete, one in twenty for planks. Pieces are drawn in flight and the block appears where
