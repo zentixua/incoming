@@ -249,8 +249,8 @@ paths:
   shelter). `LateExposureGameTests`, `LateExposureOrderGameTests`.
 - Burial: ruins bypass `setBlock`, so vanilla sees burial only via suffocation. Snapshot living entities not inside
   blocks before replacement (`BlastBody.free`), test bounds after (`ScarQueue.buried`), injure through `BlastFront.bury`
-  (suffocation damage to the buried mob or player) under the budget; only with `Terrain.readyAround`
-  (`getBlockCollisions` on a loading chunk waits).
+  (crush injury to the buried mob or player; vanilla suffocation follows) under the budget; only with
+  `Terrain.readyAround` (`getBlockCollisions` on a loading chunk waits).
 - Ruins precede the front by a tick, hits come after the impulse when glass is gone: before `apply`, bodies within chunk
   + 5 blocks remember window ahead and wall behind (`BlastFront.remember` → `BlastBody.Before`); displacement is
   measured at front arrival (`Hit` snapshots in `advance`), not hit time; walls on a thrown path use the current world.

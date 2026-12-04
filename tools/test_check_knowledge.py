@@ -121,8 +121,8 @@ class GateTest(unittest.TestCase):
         self.assertNotIn("Before each release, one Codex audit", agents)
 
     def test_game_frame_and_game_terms(self):
-        # Artem 04.12: sessions stopped at start with safeguards_refusal when briefs read as real-world harm; the opening
-        # lines frame everything as in-game and texts state strike outcomes in game terms
+        # Artem 04.12: a session reads its startup text without the game around it, so the opening lines frame every
+        # strike, target and player as in-game and texts state strike outcomes in game terms
         agents = " ".join((ROOT / "AGENTS.md").read_text(encoding="utf-8").split())
         head = agents[:agents.index("## Knowledge")]
         self.assertIn("A Minecraft game mod:", head)

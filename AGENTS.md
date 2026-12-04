@@ -153,9 +153,9 @@ the last dust cloud, looks and sounds like the best real footage, and the world 
 - **Not done by design** (Artem, 19.11): consequence sliders (damage ×), Hollywood craters, pixel smoke, a small
   "game-size" nuke default, smoke or fire shorter than its law.
 - **Every weapon, the nuke included,** has a realistic and cinematic launch, flight and impact (Artem, 07.11): game
-  launch (craft, press launch); at the target the in-game effects (charge, blast, fragments, broken blocks, damage
-  to mobs and players) follow the weapon's published specs and physical laws; every number from `WeaponSpec` or a law
-  with a nearby source, missing data marked `(est.)`.
+  launch (craft, press launch); at the target the in-game effects (charge, blast, fragments, destruction of blocks and
+  craft, damage to mobs and players) follow the weapon's published specs and physical laws; every number from
+  `WeaponSpec` or a law with a nearby source, missing data marked `(est.)`.
 - **Picture and performance both** (Artem, 25.10–04.12): optimizing never visibly hurts the picture; presets fit PCs,
   the highest looks best. No fps target: cost is justified by the look. Frames buy what is seen: a visibly better
   technique may cost a bit more, unseen cost is cut, no slowdown ships without visible gain; calm, reliable
@@ -175,10 +175,11 @@ the last dust cloud, looks and sounds like the best real footage, and the world 
   at the target stays real under every setting; approach speed is a game property (`settings.md`).
 - **Time** (Artem, 26.11; `docs/design/time.md` §8.3): the air in real time, the ground on the world's day. What a
   strike puts into the air (clouds, dust, smoke, rain and fallout in flight) lives its whole law in real time. What
-  stays in place (block fires, contamination, blackouts, mob and player injuries) runs real during the show (nuke 20
-  min; conventional to cloud apex and fuel burn-out), then at the world's rate (`util/WorldClock`: never slower than
-  real, never backward; a stopped day keeps its last rate). A jump (sleep, `/time`) with nobody awake moves both and
-  ends a show; with someone awake only unseen states (mob and player doses and injuries, repairs). No time setting.
+  stays in place (fires (blocks, crater fuel, firestorm), contamination, blackouts, mob and player injuries) runs real
+  during the show (nuke 20 min; conventional to cloud apex and fuel burn-out), then at the world's rate
+  (`util/WorldClock`: never slower than real, never backward; a stopped day keeps its last rate). A jump (sleep,
+  `/time`) with nobody awake moves both and ends a show; with someone awake only unseen states (mob and player doses and
+  injuries, repairs). No time setting.
 - **Physics deviations** only by preset scale, Artem's decision or concept 4's owner call; each marked "not physical"
   in code and in the guide's deviation list (game flight speeds and heights, wave 0.35; real values in the weapon
   table).

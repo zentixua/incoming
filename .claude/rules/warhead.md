@@ -175,8 +175,8 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`.
 
 ## Casing fragments
 - `FragmentModel` (shared, Minecraft-free): explosive cylinder in steel of `Article.Charge.diameter`; Gurney speed, Mott
-  masses, Taylor-angle belt plus impact speed; decay e^(−x/L); fragment damage thresholds for a hit mob or player
-  (`injury`/`death`) by fragment energy (79 J, DDESB); `hazardDistance`.
+  masses, Taylor-angle belt plus impact speed; decay e^(−x/L); energy thresholds (`injury`/`death`, 79 J, DDESB) that
+  the game applies to a hit mob or player; `hazardDistance`.
 - `FragmentStrike` (`ImpactCost.Kind.FRAGMENTS`, only after a real main explosion): rays to `MAX_TRACED`, else weights;
   bodies take hits by `BODY_FILL`. `FragmentTrace` walks ready chunks only (`getChunkNow`): `SHATTERS` glass is broken
   and passed, shapeless passed, liquid/solid stop; dents = `CRACKED` masonry. `BlastInjury.lostShare` with
