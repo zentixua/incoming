@@ -191,4 +191,31 @@ class LaunchCloudTest {
         }
         assertNull(LaunchCloud.settle(clouds, s0 + 0.4), "one rebuild for the heat fed");
     }
+
+    /**
+     * A Grad salvo is one ground cloud: the next rocket off the same rack 0.5 s later strikes the cloud its predecessors
+     * raised and feeds it ({@link LaunchCloud#joins}): forty coincident clouds, each eroded by its own billows, draw one
+     * smooth mass. A launch after the pause, from a launcher 40 m off, or over other ground starts its own.
+     */
+    @Test
+    void aSalvoFeedsOneCloud() {
+        Motor grad = motor(WeaponType.ROCKET);
+        double sin = Math.sin(Math.toRadians(30)), cos = Math.cos(Math.toRadians(30));
+        LaunchCloud c = new LaunchCloud(CloudModel.Air.STANDARD, 64, 1, 0.4f, 0.3f, 0.2f, 0);
+        for (int tick = 0; tick < 4; tick++) assertTrue(c.feed(grad, 0.05, tick * 0.05, 0, 66.5, 0, -cos, -sin, 0));
+        double last = 3 * 0.05;
+        // the next tube, half a metre over on the rack
+        assertTrue(c.joins(64, 0, 66.5, 0.5, -cos, -sin, 0, last + 0.5), "the next rocket of the salvo");
+        assertTrue(c.joins(64, 0, 66.0, -0.5, -cos, -sin, 0, last + 1.9), "a slow salvo");
+        assertFalse(c.joins(64, 0, 66.5, 0.5, -cos, -sin, 0, last + LaunchCloud.JOIN_GAP + 0.1), "after the pause");
+        assertFalse(c.joins(64, 40, 66.5, 0, -cos, -sin, 0, last + 0.5), "another launcher 40 m off");
+        assertFalse(c.joins(70, 0, 72.5, 0.5, -cos, -sin, 0, last + 0.5), "another ground");
+        assertFalse(c.joins(64, 0, 66.5, 0.5, 0, 1, 0, last + 0.5), "a jet up never strikes it");
+        LaunchCloud fresh = new LaunchCloud(CloudModel.Air.STANDARD, 64, 1, 0.4f, 0.3f, 0.2f, 0);
+        assertFalse(fresh.joins(64, 0, 66.5, 0, -cos, -sin, 0, 0.1), "a cloud fed nothing");
+        // joined, the rockets' products add up in one cloud
+        double heat = c.heat();
+        assertTrue(c.feed(grad, 0.05, last + 0.5, 0, 66.5, 0.5, -cos, -sin, 0));
+        assertEquals(heat + grad.heatFlow() * 0.05, c.heat(), 1e-9 * c.heat());
+    }
 }
