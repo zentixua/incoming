@@ -9,6 +9,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.registry.ModDataMaps.Penetrability;
 import ua.zentix.incoming.strike.Article;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.warhead.ContactPath;
@@ -95,6 +96,14 @@ public final class ContactPathGameTests {
             double x = h.relativeVec(b.at()).x;
             h.assertTrue(x >= 30 && x < 31, String.format(Locale.ROOT, "%s burst outside the wall: x %.3f", w, x));
         }
+        h.succeed();
+    }
+
+    /** Other mods' wood without an entry ({@link Penetrability#TIMBER}) is the shipped planks entry: alike blocks alike. */
+    @GameTest(template = "range", timeoutTicks = 20, batch = "contact_path", skyAccess = true)
+    public static void unmappedWoodIsPlanks(GameTestHelper h) {
+        Penetrability planks = Penetrability.of(Blocks.OAK_PLANKS.defaultBlockState());
+        h.assertTrue(planks.equals(Penetrability.TIMBER), "planks " + planks + ", unmapped wood " + Penetrability.TIMBER);
         h.succeed();
     }
 }

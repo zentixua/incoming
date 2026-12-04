@@ -62,6 +62,20 @@ class BlastDamageTest {
     }
 
     /**
+     * The guide's weapon table (docs/guide/weapons.md, "Breaks ... walls up to"): the median break radius of each wall
+     * material for each warhead, as the guide rounds it.
+     */
+    @ParameterizedTest
+    @CsvSource({
+            "12, DRONE, 5", "12, LOITER, 0.8", "12, MISSILE, 10", "12, ROCKET, 1.3",
+            "24, DRONE, 3.6", "24, LOITER, 0.6", "24, MISSILE, 7.6", "24, ROCKET, 0.9",
+            "4, DRONE, 8.5", "4, LOITER, 1.3", "4, MISSILE, 18", "4, ROCKET, 2.2"})
+    void guideWallRadii(double psi, ua.zentix.incoming.strike.WeaponType weapon, double guide) {
+        double r = BlastDamage.breakRange(BlastModel.kpa(psi), weapon.spec().charge());
+        assertEquals(guide, r, Math.max(0.1, guide * 0.04), weapon + " at " + psi + " psi: " + r);
+    }
+
+    /**
      * An endless load (a large charge's impulse, or gases held in a room) breaks a wall block at the B-level pressure:
      * about 5 psi for 12 psi masonry, Glasstone & Dolan 1977 §5.67 (an unreinforced brick house at 5 psi is damaged beyond
      * repair); never below it however long it lasts.

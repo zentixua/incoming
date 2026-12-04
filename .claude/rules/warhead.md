@@ -54,13 +54,26 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`.
 - By passport charge (`WeaponSpec.charge`, kg TNT), not vanilla force. `breakReach` serves only events and drops.
   Rays: vanilla's 1352 directions, Kinney–Graham ground pressure/impulse (`BlastModel.surfaceOverpressureKpa`,
   `chemicalImpulse`); a block breaks on its pressure–impulse curve (`BlockResponse.breaksAt(psi, impulse, seed)`,
-  Jarrett, `nuclear/model/BlastDamage`). A broken block passes a share `passes`; intact blocks, ground (`nuke_ground`),
+  Jarrett, `nuclear/model/BlastDamage`). Structural blocks (above glazing) take Jarrett's B level as their 50 % range
+  (`blockRange` = scaled range × B/A); the curve's endless-load asymptote is that B-level pressure (`Curve.floor`), so
+  gases held in a room break masonry from ~5 psi. The nuke breaks by pressure alone (`breaksAt(psi, seed)`) and does not
+  read the curve. A broken block passes a share `passes`; intact blocks, ground (`nuke_ground`),
   liquid and resistance ≥ 1200 shadow; shapeless blocks never stop the wave (grass would close wall bottoms). Contact
   removes the strike block; rays leave from its faces.
+- Where an impact-fuzed charge goes off: `ContactPath` walks the body from first contact through blocks by Young
+  (`Penetration.Run`, data map thickness) for `WeaponSpec.fuze()` seconds (`Article.Charge.fuze`, `CONTACT_FUZE`
+  0.5 ms est.); the burst is where the time runs out or the body stops. Perforated cells (`holed`) break in the first
+  unit with the strike block (`StagedExplosion.hole`). Nuclear warheads, articles without impact data and contacts near a
+  craft (`SubLevels.near`) burst at contact. `ContactPathGameTests`.
 - 1352 directions (16³ grid): beyond ~7.5 m rays can be over a meter apart; no promise to hit every thin target
   (measurement references pick the cells actually sampled).
-- Gases (`Room`): air walk up to 4000 cells; closed → `BlastDamage.quasiStaticKpa` on the walls, impulse until vented
-  through openings (glass, fragile blocks, wooden doors/hatches, breaches).
+- Gases (`Room`): air walk up to 4000 cells from `airOrigin()`; a room is covered air (below
+  `MOTION_BLOCKING_NO_LEAVES`): uncovered air met by the walk is a vent, never part of the room, so a room with an empty
+  window still holds gas; a start cell without cover is open air (no gas). Closed → `BlastDamage.quasiStaticKpa` on the
+  walls, impulse until vented through openings (glass, fragile blocks, wooden doors/hatches, breaches). A contact charge
+  that breaches a wall from outside (`Room.find` finds nothing at the charge) loads the room behind the breach
+  (`behindBreach`, up to 3 exit cells by ray count) with `gasShare` = breach rays exiting into it / all rays (est.).
+  `BreachGasGameTests`.
 - Bodies (mobs, players and other entities): `nuclear/world/BlastBody.Wave` (open-field pressure where the center is
   visible, `getSeenPercent`; in a room the gases) down to 0.8 psi (glass fragments); items, frames, carts at 4 psi.
   Bodies and blocks form one front nearest-first (`StagedExplosion.FRONT`): a block broken before the front reaches a

@@ -358,7 +358,8 @@ Pressure thresholds psi (`data/incoming/tags/block/nuke_*.json`, datapack-overri
 | leaves (`#leaves`) | 2 | air (live foliage chars and smokes, no fire) |
 | doors, fences, trapdoors, wool, carpets, planks, furniture (`nuke_light`) | 3–5 | air / debris |
 | trees (log column + leaves at its top) | blowdown curve (`ForestBlowdown`): 30 % down at Glasstone's moderate-damage range, 90 % at severe (table 5.149, fig. 5.146), coniferous (`nuke_conifers`) or deciduous stand, range ∝ W^0.37–0.40; 15 kt: deciduous 3.4/4.8 psi, conifers 5.6/8.8; 250 kt: 2.9/3.8 and 4.3/6.4 | toppled whole, horizontal logs on ground **away from epicenter** (radial blowdown like Tunguska/Hiroshima) |
-| brick, cobblestone, stone brick, concrete, terracotta (`nuke_masonry`) | 10–15 | air / debris / gravel |
+| brick, cobblestone, stone brick, terracotta (`nuke_masonry`) | 10–15 | air / debris / gravel |
+| concrete (`nuke_reinforced`: reinforced concrete) | 24 (est.: masonry × 2, FM 5-250 table B-3 K ratio 28.19/14.09) | air / debris / gravel |
 | strength 6–9 (iron etc.) | 25 | air / debris |
 | strength ≥ 1200 (obsidian, netherite, bedrock) | never | fireball/crater only |
 | untagged | strength ≤0.5 → 1 psi, ≤3 → 5, ≤6 → 12, ≤9 → 25 | |

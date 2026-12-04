@@ -90,10 +90,10 @@ public final class ModDataMaps {
 
         /**
          * Unmapped wood (mineable with an axe: other mods' planks, panels, furniture): timber boarding like the shipped
-         * {@code #minecraft:planks} entry, 0.04 m per full block (est., USDA FPL-GTR-190 ch. 17 board sections), legacy
-         * bomb medium.
+         * {@code #minecraft:planks} entry: the same medium, S, breach material and 0.04 m per full block (est., USDA
+         * FPL-GTR-190 ch. 17 board sections).
          */
-        public static final Penetrability TIMBER = new Penetrability(Penetration.Kind.ROCK, 1.0, Optional.empty(), 0.04);
+        public static final Penetrability TIMBER = new Penetrability(Penetration.Kind.ROCK, 1.5, Optional.of(BreachModel.Material.POOR), 0.04);
         /**
          * Block entry; without one, other mods' blocks by their mining tool: wood ({@link #TIMBER}), otherwise {@link
          * #OTHER} (a solid metre). Other mods' glass joins the shipped glazing entries through the common
