@@ -17,7 +17,6 @@ import ua.zentix.incoming.defense.InterceptorSpec;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.entity.BunkerBusterEntity;
 import ua.zentix.incoming.entity.StrikeProjectile;
-import ua.zentix.incoming.guidance.FlightController;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.sound.Propagation;
 import ua.zentix.incoming.util.Terrain;
@@ -138,7 +137,7 @@ public final class FarFlights {
         int age = InterceptorSpec.SAM.litAge(f.age()), boost = InterceptorSpec.SAM.boostTicks();
         boolean burning = age >= 0 && age <= boost;
         Vec3 velocity = f.direction().scale(f.speed());
-        float[] angles = FlightController.anglesTo(Vec3.ZERO, f.direction());
+        float[] angles = f.viewAngles();
         Terrain.Surface surface = burning ? Terrain.estimate(level, Heightmap.Types.MOTION_BLOCKING, Mth.floor(at.x), Mth.floor(at.z), Terrain.Allowed.CHUNK) : null;
         float ground = surface != null && surface.source() == Terrain.Source.CHUNK ? surface.y() : Float.NaN;
         return new S2C.FarFlight(f.id(), S2C.FarFlight.INTERCEPTOR, false, false, false, at, velocity, angles[0], angles[1], 0,

@@ -14,14 +14,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Cold-launch minimum range (review #858 probe): the missile lights only 27 ticks after launch, 30 m up, while a Shahed covers ~57 blocks.
  * Which close positions are still caught: a Shahed diving at the SAM (46 m up, dive from 41 blocks out) is caught from launch-time
- * positions 36 blocks or more before the SAM, one passing over at 45 m from 22 blocks; closer than 20 blocks neither is (the guide's
- * "about 35 blocks"). The paths are {@code InterceptorFlightTest}'s.
+ * positions 34 blocks or more before the SAM, one passing over at 45 m from 19.5 blocks; closer than 19 blocks neither is (the
+ * guide's "about 35 blocks"). The paths are {@code InterceptorFlightTest}'s.
  */
 class SamPopUpProbeTest {
     /** Launch-time distance before the SAM from which every Shahed is caught, blocks (the guide: "about 35 blocks"). */
-    static final double CAUGHT_FROM = 36;
+    static final double CAUGHT_FROM = 34;
     /** Launch-time distance inside which none is, blocks. */
-    static final double LOST_WITHIN = 20;
+    static final double LOST_WITHIN = 19;
     static final InterceptorSpec SPEC = InterceptorSpec.SAM;
     static final Vec3 RAIL = new Vec3(0.5 - 0.33, 64 + 3.25, 0.5 - 0.33);
 
