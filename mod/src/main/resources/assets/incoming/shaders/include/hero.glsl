@@ -826,6 +826,7 @@ vec4 heroShade(vec3 p, vec3 sig, float sg, float cone) {
 
 // hero sample at eye-relative p: extinction with billows (w) and light per path unit (rgb), as smokeStep returns
 // the loaded volume's extinction with billows at eye-relative p: cap or a matter row, stem, skirt (xyz) and ground dust (sg)
+bool gDiagLow = false, gDiagCap = false;
 vec3 heroSig(vec3 p, float cone, out float sg) {
     vec3 sig;
     {
@@ -843,7 +844,8 @@ vec3 heroSig(vec3 p, float cone, out float sg) {
                 sig.y = heroStemPeak(st.y) * heroErode(1.0 - st.x * st.x, n, 0.5) * (1.0 - smoothstep(0.85, 1.0, st.y)) / 0.75;
             }
         }
-        if (!gMatter && heroT(6).y > 0.0) {
+        if (gDiagCap) sig.xy = vec2(0.0);
+        if (!gMatter && heroT(6).y > 0.0 && !gDiagLow) {
             float k = heroSkirtD(p);
             if (k < 1.0) {
                 vec3 c = (p - heroT(5).xyz) / max(2.0 * heroT(6).x, 1.0) * 0.5 + vec3(0.77, 0.19, 0.43) + seed;
@@ -853,7 +855,7 @@ vec3 heroSig(vec3 p, float cone, out float sg) {
         }
         // wave-lifted ground dust: thin, eroded by its own noise riding with it, surface dust albedo (the stem's)
         sg = 0.0;
-        if (!gMatter && heroT(14).y > 0.0) {
+        if (!gMatter && heroT(14).y > 0.0 && !gDiagLow) {
             float k = heroGroundD(p);
             if (k < 1.0) {
                 vec3 c = (p - heroT(13).xyz) / max(2.0 * heroT(14).x, 1.0) * 0.5 + vec3(0.29, 0.83, 0.57) + seed;
@@ -1375,6 +1377,14 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
         }
         int k = int(c.z);
         vec2 sp = c.xy;
+#ifdef PALL_RAY_DIAG
+        {
+            int dg = int(PallRayDiag + 0.5);
+            gDiagLow = (dg & 262144) != 0;
+            gDiagCap = (dg & 2097152) != 0;
+            if (j < count && (((dg & 524288) != 0 && gPlume) || ((dg & 1048576) != 0 && gMatter && !gPlume))) continue;
+        }
+#endif
 #ifdef PALL_HERO_ONLY
         // the screen grid's matter in front of this crossing first (the last pass: to the world)
         heroGridTo(dir, sp.x);
