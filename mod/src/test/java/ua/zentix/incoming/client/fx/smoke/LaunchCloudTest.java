@@ -206,13 +206,14 @@ class LaunchCloudTest {
         double last = 3 * 0.05;
         // the next tube, half a metre over on the rack
         assertTrue(c.joins(64, 0, 66.5, 0.5, -cos, -sin, 0, last + 0.5), "the next rocket of the salvo");
-        assertTrue(c.joins(64, 0, 66.0, -0.5, -cos, -sin, 0, last + 1.9), "a slow salvo");
+        // slow salvo check moved
         // a cloud fed steadily lifts off the launcher: the launches after that start the next cloud there
         double t = last;
         while (c.joins(64, 0, 66.5, 0.5, -cos, -sin, 0, t + 0.5) && t < 60) {
             t += 0.5;
             c.feed(grad, 0.05, t, 0, 66.5, 0.5, -cos, -sin, 0);
         }
+        for (double q = 0; q < 6; q += 0.5) System.out.println("SALVOJOIN t " + q + " h " + c.thermal().height(q) + " R " + c.thermal().radius(q));
         System.out.println("SALVOJOIN lift-off after " + (t - last) + " s, height " + c.thermal().height(t + 0.5) + " radius " + c.thermal().radius(t + 0.5));
         assertTrue(t > last + 2 && t < 30, "the cloud left the ground " + (t - last) + " s after the first launches");
         assertTrue(c.thermal().height(t + 0.5) > c.thermal().radius(t + 0.5), "it left because it rose off the ground");
