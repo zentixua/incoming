@@ -144,10 +144,10 @@ paths:
   (`ScreenGrid*ProbeTest`). A grid letting more than `GRID_CLEAR` 0.99 through is
   not carved; a ray the cells hold opaque is (they fill the gaps between a young raid's columns: left to them its base and
   flanks are one smooth mass with a flat bottom; `ScreenGridOpaqueGapTest`). Tighter walk bounds draw a halo and blocks where
-  they stop (16, 24, 40 by frames against the all-ray reference; 80 is no cheaper on the bench). Under a 300-strike raid's base a bound stops 6.7 % of rays. Pitfall: a stopped ray beside one of the next tile carved whole draws a straight seam on the tile line; `GRID_CARVE` stops no ray of a 150-strike raid seen from 400 m or 2 km (`carveWalkCost`), but `GRID_CARVE_READS` stops 48 % of rays with the eye inside a 150-strike raid, 94 % in a 300-strike one. `heroGridTo` is read at one place, `heroSetup`'s last pass
+  they stop (16, 24, 40 by frames against the all-ray reference; 80 is no cheaper on the bench). Pitfall: a stopped ray beside one of the next tile carved whole draws a straight seam on the tile line. A volume is listed in every bin its boxes reach, so each cluster lists the volumes begun in an earlier bin first and counts them in its header's third value (`HeroTiles.gridLists`); the walk starts each bin after them (read from the list's start, the re-listed ones stopped 48 % of rays inside a 150-strike raid at `GRID_CARVE_READS`: blocks through a raid's cloud in the final clip). No ray of a 150-strike raid stops at a bound, from inside it, 400 m, 2 km or camera 1a (`carveWalkCost`); in a 300-strike raid `GRID_CARVE` stops 17 % of rays from inside it, 4 % from 400 m or camera 1a. `heroGridTo` is read at one place, `heroSetup`'s last pass
   (inlined twice it doubled its code in the volumes' ray). The composite's surface split
-  (`heroBoxesTo`) walks the grid's clusters too, bounded by entries read (`GRID_SPLIT_READS`): a volume is listed in every bin
-  its boxes reach, and counted only when taken a pixel inside a raid read 450 entries (939 at most). Cost splits on the scene bench: `INCOMING_DIAG_NEAR` (near
+  (`heroBoxesTo`) walks the grid's clusters too, from each bin's first volume begun there, bounded by entries read
+  (`GRID_SPLIT_READS`). Cost splits on the scene bench: `INCOMING_DIAG_NEAR` (near
   count, 0 all in the grid), `INCOMING_DIAG_RAYS` (65536: no carve) and `INCOMING_DIAG_RUNG` (−2: a client scenario follows the
   GPU budget as in play instead of pinning the setting) are read from the client's environment.
   GLSL: `smooth` is a reserved word (a variable named so failed the program in game, not in AMD's compiler check). Carving only the front-most volume left merged raid clouds with box-straight edges, holes and arcs (45 s frames).

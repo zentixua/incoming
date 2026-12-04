@@ -32,9 +32,10 @@ const int GRID_MOST = 4;
 // depth: a straight seam on the tile line through a raid's cloud. A 150-strike raid seen from 400 m and from 2 km crosses up to 193
 // (ScreenGridRev3ProbeTest.carveWalkCost)
 const int GRID_CARVE = 240;
-// grid list entries a pixel's carve reads at most (a volume is listed in every bin its boxes reach: a ray seen from 400 m or 2 km reads
-// at most 868 for a 150-strike raid; inside a 300-strike raid a ray's clusters held 1601 entries on average, 3426 at most, and this
-// bound stops most rays there, with the same seam on the tile lines)
+// grid list entries a pixel's carve reads at most, each bin from its first volume begun there (HeroTiles.gridLists: a volume is
+// listed in every bin its boxes reach; read from the list's start, the re-listed ones stopped 48 % of rays inside a 150-strike raid
+// here, with the same seam on the tile lines). No ray of a 150-strike raid stops at it, inside it or seen from 400 m, 2 km or the
+// final raid clip's camera 1a (ScreenGridRev3ProbeTest.carveWalkCost)
 const int GRID_CARVE_READS = 640;
 // near crossings whose entries cut a pixel's ray into the stretches its carve reads the grid in (hero.glsl heroCuts: past the
 // fourth, the rest follows the cells; a pixel's ray takes 1-3 near crossings in a raid)
@@ -86,9 +87,8 @@ vec4 heroBoxesTo(sampler2D table, vec3 dir, vec2 ndc, float endA, float endB, fl
     // and the screen grid's volumes (the ray holds them in frames of the volumes alone, HeroTiles): its clusters of this pixel's
     // tile, each volume once, in the bin its boxes begin in (blind to them, the split laid grid clouds in front of a pane behind it)
     ivec2 gt = clamp(ivec2(floor((ndc * 0.5 + 0.5) * vec2(GRID_TX, GRID_TY))), ivec2(0), ivec2(GRID_TX - 1, GRID_TY - 1));
-    // bounded by entries read, not only by volumes taken: a volume is listed in every bin its boxes reach, and inside a raid the
-    // re-listed ones skipped in later bins ran to 450 reads a pixel (939 at most); the front bins come first, the ones a surface
-    // splits
+    // bounded by entries read, not only by volumes taken: each bin from its first volume begun there (HeroTiles.gridLists lists the
+    // ones begun in an earlier bin first); the front bins come first, the ones a surface splits
     int scanned = 0, read = 0;
     for (int bin = 0; bin < GRID_BINS; bin++) {
         int c = (bin * GRID_TY + gt.y) * GRID_TX + gt.x;
