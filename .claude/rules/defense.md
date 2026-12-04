@@ -76,13 +76,17 @@ paths:
   the nose. Lower fails a Shahed passing overhead: the missile turns behind it into the ground
   (`catchesTargetPassingOverhead`, `catchesDivingTargetOverhead`; 30 g misses 18 blocks short or overhead, the second
   missile in `shootsDownHostileDrones`). The nose eases: its angular velocity changes by at most `bodyAccel`
-  4°/tick² under power; clear of the canister (`clearance`: tail out of the mouth) the tip-over toward the meeting
-  point is planned once to end as the motor lights (4θ/T² for the coast ticks left, ~0.6°/tick² for 90°). The path
+  4°/tick² under power, braking capped by the error (no overshoot); clear of the canister (`clearance`: tail out of the
+  mouth) the tip-over is planned once to end as the motor lights (4θ/T² for the coast ticks left, ~0.6°/tick² for
+  90°), aimed at the meeting point as seen from where the motor lights (`ignitionPoint`: a close target drops below
+  the rising missile). The path
   follows the nose only under power, within `pathTurnLimit` (capping it by `bodyRate` loses a diving Shahed at 36–37
   blocks), so path and nose part only around ignition, about a block. Guards (`InterceptorFlightTest.launchEasesOntoCourse`,
   static and moving targets): with the nose as the path it turns 70° in one tick at ignition, the "straight up, then a
   sharp turn" look; with the tip-over aimed at the target itself or the lead taken at the coast speed, a crossing
-  Shahed gets a ~55° hook in the first 0.3 s of burn; now ≤ 10° in the first second. Model and far samples show the
+  Shahed gets a ~55° hook in the first 0.3 s of burn, and planning from the canister exit leaves head-on Shaheds within
+  ~140 blocks a 15–23° turn at ignition; now ≤ 5° in the first second (static, crossing, passing and head-on Shaheds
+  80–300 blocks out). Model and far samples show the
   nose (`loadsNoChunks`).
 - Cold ejection: gas throws the missile at `ejectSpeed` to coast unpowered to `EJECT_HEIGHT` 30 m (phase READY,
   `ejectTicks` ~27, synced via age); powered from `litAge` 0, the tick the client lights the flame. Every motor clock (rail, boost, fuel, arming, plume, sound, flash) counts `litAge`

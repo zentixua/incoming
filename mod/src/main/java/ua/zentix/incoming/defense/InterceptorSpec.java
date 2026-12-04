@@ -151,7 +151,7 @@ public record InterceptorSpec(double radarRange, double engageRange, int railTic
      * (rail ticks 0). Launch exit as in cold-launch footage and its description (“while lifting to such a height a missile is
      * tended toward the target by a gas-dynamic system”, GlobalSecurity, “S-300PMU2 Favorit”,
      * https://www.globalsecurity.org/military/world/russia/s-300pmu2.htm): the missile rises along the canister axis; clear of the
-     * canister, the gas-dynamic thrusters tip its nose toward the meeting point while it coasts up, the flight path still vertical.
+     * canister, the gas-dynamic thrusters tip its nose toward the meeting point (seen from where the motor lights) while it coasts up, the flight path still vertical.
      * The tip-over eases in and out and is planned, as it clears the canister, to end as the motor lights (presentation: the footage
      * shows the nose arriving with the motor start; 90° toward a target low on the horizon takes ~1.2 s at 0.6°/tick², peak ~7°/tick).
      * From ignition the path follows the nose under the

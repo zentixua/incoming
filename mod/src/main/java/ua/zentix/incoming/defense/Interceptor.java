@@ -234,17 +234,18 @@ public final class Interceptor {
             speed = Math.max(0, spec.ejectSpeed() - age * Ballistics.GRAVITY);
             Vec3 next = pos.add(dir.scale(speed));
             if (clear) {
-                Vec3 aim = aimPoint(targetNow, targetVelocity, lit);
                 // the tip-over is planned once, out of the canister, to end as the motor lights: from rest to rest through angle θ
-                // in the T ticks left, the angular acceleration is 4θ/T² (never above the powered one)
-                if (tip < 0) tip = Math.min(spec.bodyAccel(), 4 * angle(nose, aim.subtract(pos)) / ((double) lit * lit));
-                slew(aim, tip);
+                // in the T ticks left, the angular acceleration is 4θ/T² (never above the powered one); θ as seen from where the
+                // motor lights, at the top of the vertical coast, as a close aim point drops away below the rising missile
+                Vec3 from = ignitionPoint(), aim = aimPoint(from, targetNow, targetVelocity, lit);
+                if (tip < 0) tip = Math.min(spec.bodyAccel(), 4 * angle(nose, aim.subtract(from)) / ((double) lit * lit));
+                slew(aim.subtract(from), tip);
             }
             return next;
         }
         // lit from litAge 0, the tick the client lights the flame (Exhaust, FlightTrack, InterceptorRenderer)
         if (clear) {
-            slew(aimPoint(targetNow, targetVelocity, lit), spec.bodyAccel());
+            slew(aimPoint(pos, targetNow, targetVelocity, lit).subtract(pos), spec.bodyAccel());
             dir = Homing.turn(dir, nose, spec.pathTurnLimit(speed));
         }
         speed = spec.speed(speed, lit, dir.y);
@@ -252,23 +253,23 @@ public final class Interceptor {
     }
 
     /**
-     * Predicted meeting point: the first instant at which the distance the motor carries the missile straight on
+     * Predicted meeting point for the missile at {@code from} (coasting: where its motor will light): the first instant at which the distance the motor carries the missile straight on
      * ({@link InterceptorSpec#speed} on a level path: still coasting, accelerating, then at full speed) covers the distance to the target
      * flying straight on, so the aim holds still while the missile coasts and accelerates; at full speed it is {@link
      * Homing#lead}. A target the missile cannot reach within its fuel is aimed at directly. Lead from the target's tick-start position: the same instant as this missile's
      * position (the fuze compares this tick's segments of both; aiming from the end-of-tick position led one target
      * step too far).
      */
-    private Vec3 aimPoint(Vec3 targetNow, Vec3 targetVelocity, int lit) {
+    private Vec3 aimPoint(Vec3 from, Vec3 targetNow, Vec3 targetVelocity, int lit) {
         Vec3 at = targetNow.subtract(targetVelocity);
-        double s = lit < 0 ? spec.launchSpeed() : speed, flown = 0, gap = at.distanceTo(pos);
+        double s = lit < 0 ? spec.launchSpeed() : speed, flown = 0, gap = at.distanceTo(from);
         for (int t = 1, l = lit; t <= spec.ejectTicks() + spec.fuelTicks(); t++, l++) {
             double step = 0;
             if (l >= 0) {
                 s = spec.speed(s, l, 0);
                 step = s;
             }
-            double next = at.add(targetVelocity.scale(t)).distanceTo(pos);
+            double next = at.add(targetVelocity.scale(t)).distanceTo(from);
             if (flown + step >= next) {
                 // within this tick the reach passes the target's distance: interpolate both linearly
                 double k = (gap - flown) / Math.max(1.0e-9, step - (next - gap));
@@ -280,15 +281,19 @@ public final class Interceptor {
         return at;
     }
 
-    /**
-     * Turns the nose toward {@code aim} as a rate- and acceleration-limited body: its angular velocity ({@link #spin})
-     * moves by at most {@code accel} a tick toward the rate from which it can still stop on the aim slowing by
-     * {@code accel} a tick (r + (r − α) + … = r (r + α) / 2α ≤ θ), never above {@link InterceptorSpec#turnLimit}. A
-     * moving aim is followed without a dead stop or a flip of the turn within a tick.
-     */
     /** Coast angular acceleration planned for the tip-over, °/tick²; negative until the missile clears the canister. */
     double tipAccel() {
         return tip;
+    }
+
+    /**
+     * Where the motor lights: the rest of the vertical cold-ejection coast from here, this tick's move included (the
+     * same speed law as {@link #steer}). The coasting nose aims from there: the powered flight starts there.
+     */
+    private Vec3 ignitionPoint() {
+        double rise = 0;
+        for (int a = age; a < spec.ejectTicks(); a++) rise += Math.max(0, spec.ejectSpeed() - a * Ballistics.GRAVITY);
+        return pos.add(dir.scale(rise));
     }
 
     /** Angle between unit {@code nose} and direction {@code to}, degrees. */
@@ -296,8 +301,13 @@ public final class Interceptor {
         return to.lengthSqr() < 1.0e-12 ? 0 : Math.toDegrees(Math.acos(Mth.clamp(nose.dot(to.normalize()), -1, 1)));
     }
 
-    private void slew(Vec3 aim, double accel) {
-        Vec3 to = aim.subtract(pos);
+    /**
+     * Turns the nose toward direction {@code to} as a rate- and acceleration-limited body: its angular velocity ({@link #spin})
+     * moves by at most {@code accel} a tick toward the rate from which it can still stop on the aim slowing by
+     * {@code accel} a tick (r + (r − α) + … = r (r + α) / 2α ≤ θ), never above {@link InterceptorSpec#turnLimit}. A
+     * moving aim is followed without a dead stop or a flip of the turn within a tick.
+     */
+    private void slew(Vec3 to, double accel) {
         if (to.lengthSqr() < 1.0e-6) return;
         Vec3 want = to.normalize();
         double error = Math.toDegrees(Math.acos(Mth.clamp(nose.dot(want), -1, 1)));
@@ -308,7 +318,8 @@ public final class Interceptor {
             axis = error < 90 ? Vec3.ZERO : nose.cross(up);
         }
         double limit = spec.turnLimit(speed);
-        double brake = Math.min(limit, (Math.sqrt(accel * accel + 8 * accel * error) - accel) / 2);
+        // the braking sum holds for r ≥ α; a smaller error is closed in one step, never overshot
+        double brake = Math.min(Math.min(limit, error), (Math.sqrt(accel * accel + 8 * accel * error) - accel) / 2);
         Vec3 wanted = axis.lengthSqr() < 1.0e-12 ? Vec3.ZERO : axis.normalize().scale(brake);
         Vec3 current = spin.subtract(nose.scale(spin.dot(nose)));
         Vec3 change = wanted.subtract(current);

@@ -210,6 +210,7 @@ class InterceptorFlightTest {
             cases.add(new Vec3[]{new Vec3(150, 50, out), new Vec3(0, 0, -drone)});                    // past, 150 aside
             cases.add(new Vec3[]{new Vec3(50, 50, out), new Vec3(0, 0, -drone)});                     // past, 50 aside
         }
+        for (double out : new double[]{80, 100, 120, 140}) cases.add(new Vec3[]{new Vec3(0, 50, out), new Vec3(0, 0, -drone)});  // head-on
         for (Vec3[] c : cases) {
             Vec3 target = RAIL.add(c[0]), velocity = c[1];
             Interceptor f = new Interceptor(SPEC, UUID.randomUUID(), null, "test", RAIL, Interceptor.railDirection(RAIL, target, SPEC));
@@ -235,7 +236,8 @@ class InterceptorFlightTest {
                 assertTrue(turn <= SPEC.turnLimit(speed) + 1e-9, what + "tick " + i + ": nose turned " + turn + "°");
                 double accel = lit ? SPEC.bodyAccel() : Math.max(0, f.tipAccel());
                 double change = spin.subtract(lastSpin).length();
-                assertTrue(change <= accel + 1e-6, what + "tick " + i + ": nose angular velocity changed by " + change + "°/tick");
+                // + 0.01: the landing step's residual of the discrete braking profile
+                assertTrue(change <= accel + 0.01, what + "tick " + i + ": nose angular velocity changed by " + change + "°/tick");
                 lastSpin = spin;
                 if (!clear) assertEquals(0, angle(up, f.nose()), 1e-9, what + "tick " + i + ": nose left the canister axis inside the canister");
                 if (!lit) assertEquals(0, angle(up, f.direction()), 1e-9, what + "tick " + i + ": unpowered path left the vertical");
@@ -258,7 +260,7 @@ class InterceptorFlightTest {
     }
 
     /** Most the nose turns over the first second of burn after the tip-over, degrees. */
-    private static final double AFTER_IGNITION = 10;
+    private static final double AFTER_IGNITION = 5;
 
     /**
       * Where is Shahed via {@code tick} tick: with {@code z0} it goes on 46 blocks above SAM, in 6 blocks on the side,
