@@ -31,8 +31,6 @@ class ManeuverLawTest {
     /** Load above the envelope allowed for the step: speed changes inside a tick and the turn is measured on the chord. */
     private static final double SLACK = 1.03;
     /** Dive bank of a Shahed or missile on course, degrees: the heading still trims (0.8° at most over these seeds). */
-    private static final double DIVE_BANK = 2;
-
     /** One tick of the flight log. */
     record Tick(int t, FlightPhase phase, double speed, double turnDeg, double dYaw, double dPitch, double bank) {
         double accel() {
@@ -236,6 +234,33 @@ class ManeuverLawTest {
     }
 
     /**
+     * A pushover that starts in a turn keeps turning: the dive steers skid-to-turn, so the turn goes on while the
+     * cruise roll eases level (a missile banked 65° flew 15 ticks without turning when the dive rolled before it pulled,
+     * and missed by 21 blocks, scenario {@code missile_rail.point.hill.0}).
+     */
+    @Test
+    void pushoverInATurnKeepsTurning() {
+        WeaponSpec.Handling h = WeaponSpec.MISSILE.airframe().handling();
+        double v = WeaponSpec.MISSILE.airframe().cruiseSpeed();
+        Autopilot.Turn turn = Autopilot.Turn.cruise(h);
+        FlightController f = new FlightController(0, -9);
+        for (int t = 0; t < 200; t++) {
+            f.steerYaw(f.yaw() + 120, turn.ticks(), v, h.cruise());
+            f.holdPitch(-9, v, h.cruise());
+        }
+        float bank = f.bank();
+        assertTrue(bank > 45, "banked into the turn: " + bank);
+        for (int t = 0; t < 20; t++) {
+            f.steerPitch(5, v, h.dive());
+            f.steerYaw(f.yaw() + 120, turn.ticks(), v, h.dive());
+            assertTrue(f.yawRate() > 0, "tick " + t + ": heading rate " + f.yawRate() + " at roll " + f.bank());
+            assertTrue(f.bank() <= bank && f.bank() >= 0, "tick " + t + ": roll " + f.bank() + " after " + bank);
+            bank = f.bank();
+        }
+        assertTrue(f.normal() > 5 * Ballistics.GRAVITY, "pushing over: " + f.normal() / Ballistics.GRAVITY + " g");
+    }
+
+    /**
      * Sustained level turns at the cruise load: the Shahed (bank-to-turn) banks atan(2) = 63.4°; the Lancet
      * (skid-to-turn) turns at its 3 g without rolling. A pull-up or a push-over without a heading change rolls
      * neither.
@@ -269,20 +294,23 @@ class ManeuverLawTest {
 
     /**
      * The dive does not bank for its pitch: the Lancet skids, so its orbit and dive roll nothing (the dive banked up to
-     * 86° and swung 14°/tick when bank was atan(a_lat/g) at any pitch); a Shahed's or missile's dive rolls only as far as
-     * its heading still turns.
+     * 86° and swung 14°/tick when bank was atan(a_lat/g) at any pitch); a Shahed's or missile's dive steers skid-to-turn
+     * and only eases the roll it entered with toward level (BTT-90 in the dive rolled a 60° line 4.8° for a 0.0001
+     * blocks/tick² correction at near zero g).
      */
     @Test
-    void diveRollsOnlyForItsTurn() {
+    void diveOnlyEasesItsRollLevel() {
         List<String> faults = new ArrayList<>();
         for (int s = 0; s < SEEDS; s++) {
             double lancet = lancet(s).stream().mapToDouble(k -> Math.abs(k.bank)).max().orElse(0);
             if (lancet != 0) faults.add(String.format(Locale.ROOT, "seed %d lancet: bank %.1f°", s, lancet));
             for (boolean missile : new boolean[] {true, false}) {
-                List<Tick> dive = fly(missile, zearth(s * 7919L + 3), false, s, missile ? 4000 : 2500).stream()
-                        .filter(k -> k.phase == FlightPhase.TERMINAL).toList();
-                double bank = dive.stream().mapToDouble(k -> Math.abs(k.bank)).max().orElse(0);
-                if (bank > DIVE_BANK) faults.add(String.format(Locale.ROOT, "seed %d %s: dive bank %.1f°", s, missile ? "missile" : "Shahed", bank));
+                List<Tick> flight = fly(missile, zearth(s * 7919L + 3), false, s, missile ? 4000 : 2500);
+                for (int i = 1; i < flight.size(); i++) {
+                    Tick k = flight.get(i);
+                    if (k.phase == FlightPhase.TERMINAL && Math.abs(k.bank) > Math.abs(flight.get(i - 1).bank) + 1e-6)
+                        faults.add(String.format(Locale.ROOT, "seed %d %s tick %d: dive roll grew to %.2f°", s, missile ? "missile" : "Shahed", k.t, k.bank));
+                }
             }
         }
         assertTrue(faults.isEmpty(), String.join("\n", faults));

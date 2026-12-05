@@ -293,8 +293,8 @@ public final class FlightController {
      * Roll that puts the lift on the commanded acceleration ({@link WeaponSpec.Steering#BANK}), degrees:
      * tan φ = a_lat / a_lift in the flight-path frame, within ±90° (Arrow's BTT-90: the lift line serves either way).
      * A level turn banks atan(a/g); a pull or a push alone rolls nothing. In cruise the push keeps the lift positive
-     * ({@link WeaponSpec.Envelope#push}), so the roll there never meets the lift's zero; only the dive's commanded
-     * pushover takes the lift through it.
+     * ({@link WeaponSpec.Envelope#push}), so the roll never meets the lift's zero; the dive, whose pushover takes the
+     * lift through it, steers skid-to-turn ({@link WeaponSpec.Handling#dive}).
      */
     static double rollFor(double lateral, double lift) {
         if (lateral == 0) return 0;
@@ -313,21 +313,15 @@ public final class FlightController {
 
     /**
      * Turn: a bank-to-turn airframe turns with what its roll gives, the sideways share of the lift the pitch plane
-     * takes, a_lift·tan φ (heading rate g·tan φ / v in a level coordinated turn). Where the envelope lets the lift
-     * pass through zero (the dive's push), never against the turn commanded: roll first, then pull, so a lift line the
-     * roll has not yet brought round gives no turn until it has; in cruise the lift stays positive and a reversing
-     * turn turns the old way until its roll passes level. A skid-to-turn airframe turns with its lateral acceleration
-     * directly. Never
-     * faster than a roll about the path. A turn built up before the pitch plane took more of the limit turns only with
+     * takes, a_lift·tan φ (heading rate g·tan φ / v in a level coordinated turn); the lift stays positive, so a
+     * reversing turn turns the old way until its roll passes level. A skid-to-turn airframe (and every dive) turns
+     * with its lateral acceleration directly. Never faster than a roll about the path. A turn built up before the pitch plane took more of the limit turns only with
      * what is left ({@link #left}) while it eases off.
      */
     private void turn(double horizontalSpeed, WeaponSpec.Envelope e) {
         double left = left(e);
         double side = this.lateral;
-        if (e.steering() == WeaponSpec.Steering.BANK) {
-            double rolled = lift() * Math.tan(Math.toRadians(bank));
-            side = Double.isNaN(e.floor()) && rolled * this.lateral < 0 ? 0 : rolled;
-        }
+        if (e.steering() == WeaponSpec.Steering.BANK) side = lift() * Math.tan(Math.toRadians(bank));
         double lateral = Mth.clamp(side, -left, left);
         double rate = Math.toDegrees(lateral / horizontalSpeed);
         yawRate = (float) Mth.clamp(rate, -e.roll(), e.roll());

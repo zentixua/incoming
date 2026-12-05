@@ -539,8 +539,8 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
         /**
          * Largest nose-down (pushing) acceleration in the pitch plane at pitch {@code pitch}° (> 0 nose down),
          * blocks/tick²: the load limit, and for a bank-to-turn cruise envelope the push that keeps the lift at
-         * {@link #floor} of g·cos γ ({@link Handling#liftFloor}). NaN floor: a skid-to-turn airframe, or the dive's
-         * commanded pushover, pushes with the whole load.
+         * {@link #floor} of g·cos γ ({@link Handling#liftFloor}). NaN floor: a skid-to-turn airframe or a dive
+         * ({@link Handling#dive}) pushes with the whole load.
          */
         public double push(double pitch) {
             if (Double.isNaN(floor)) return accel;
@@ -599,11 +599,14 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
          * Bank-to-turn: a winged airframe rolls its lift onto the acceleration commanded, tan φ = a_lat / (g·cos γ
          * − a_n) in the flight-path frame within ±90° (BTT-90), and turns with what that roll gives,
          * (g·cos γ − a_n)·tan φ. A level turn banks atan(a/g); a pull or a push alone rolls nothing; in cruise the push
-         * keeps the lift positive ({@link Handling#liftFloor}), so the roll never meets the lift's zero (Shahed, cruise
-         * missile, B-2).
+         * keeps the lift positive ({@link Handling#liftFloor}), so the roll never meets the lift's zero; the dive steers
+         * skid-to-turn ({@link Handling#dive}) (Shahed, cruise missile, B-2).
          */
         BANK,
-        /** Skid-to-turn: a cruciform airframe takes lateral acceleration on its side wings without rolling (Lancet). */
+        /**
+         * Skid-to-turn: lateral acceleration without rolling, the roll easing level at the roll rate: a cruciform
+         * airframe on its side wings (Lancet), and every airframe's dive ({@link Handling#dive}).
+         */
         SKID
     }
 
@@ -647,13 +650,20 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
 
         /**
          * Dive limits ({@link #diveLoad}): the commanded pushover into the dive takes the whole load, pushing as well
-         * as pulling.
+         * as pulling, and the dive steers skid-to-turn: its pushover and its near-zero-g line take the lift through
+         * zero, where a roll onto the lift line would swing up to ±90° for a hair of turn or hold the turn while it
+         * rolls round, so the wings roll level and the small terminal corrections take lateral acceleration directly
+         * (the hybrid of bank-to-turn cruise and skid-to-turn homing).
          */
         public Envelope dive() {
-            return envelope(diveLoad, Double.NaN);
+            return envelope(diveLoad, Steering.SKID, Double.NaN);
         }
 
         private Envelope envelope(double n, double floor) {
+            return envelope(n, steering, floor);
+        }
+
+        private Envelope envelope(double n, Steering steering, double floor) {
             return new Envelope(n * ua.zentix.incoming.guidance.Ballistics.GRAVITY, rollRate / 20, response * 20, steering, floor);
         }
 
