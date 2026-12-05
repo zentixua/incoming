@@ -147,7 +147,7 @@ public final class MissileAutopilot {
             case TERMINAL -> {
                 // Speed first: the arc is steered with the speed it is flown at.
                 c.throttle(air, air.diveSpeed());
-                c.flight().arcPitch(b.pitch(), c.speed(), b.distance(), h.dive());
+                c.flight().arcPitch(b.pitch(), c.speed(), b.distance(), h.dive(), sight.overObstacle());
             }
             default -> {}
         }

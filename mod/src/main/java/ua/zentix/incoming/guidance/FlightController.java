@@ -48,6 +48,8 @@ public final class FlightController {
     private double normal;
     /** Fin slew rate, °/tick ({@link #finPitch}); NaN until the fins steer (after a load: derived from {@link #normal}). */
     private double finRate = Double.NaN;
+    /** Envelope of the dive in progress ({@link #arcPitch}) until the nose is level ({@link #holdPitch}); unsaved. */
+    private WeaponSpec.Envelope dive;
     /** Lateral acceleration the airframe has built up, blocks/tick², > 0 toward increasing yaw. */
     private double lateral;
     /** Heading change of the last tick, degrees (for the model and tests). */
@@ -64,6 +66,7 @@ public final class FlightController {
         c.bank = bank;
         c.normal = normal;
         c.finRate = finRate;
+        c.dive = dive;
         c.lateral = lateral;
         c.yawRate = yawRate;
         return c;
@@ -119,34 +122,53 @@ public final class FlightController {
         if (pitch != next) normal = 0;
     }
 
-    /** Hold pitch {@code target}: rate = error / ({@link #PATH} response times). */
+    /**
+     * Hold pitch {@code target}: rate = error / ({@link #PATH} response times). A dive in progress ({@link #arcPitch})
+     * keeps its envelope until the nose is level, whatever ends it (a cancelled dive, a retarget, a pop-up): the
+     * airframe pulls out of the dive with the load it dived with, not with the cruise load, which from 18° down at
+     * 10 blocks/tick needs some 28 blocks of height (a missile retargeted 100 blocks before its aim met the ground).
+     */
     public void holdPitch(double target, double speed, WeaponSpec.Envelope e) {
-        steerPitch((target - pitch) / (PATH * e.lag()), speed, e);
+        if (dive != null && pitch <= 0) dive = null;
+        WeaponSpec.Envelope use = dive != null ? dive : e;
+        steerPitch((target - pitch) / (PATH * use.lag()), speed, use);
     }
 
     /**
      * Dive at a point: proportional navigation in the pitch plane, a = {@link #NAVIGATION}·v²·sin(λ − θ)/D (λ the
      * line's pitch, θ the nose's, D the range): gentle far out, firm near the target, within the dive envelope.
      * <p>
-     * A steep line whose arc through the point (tangent to the path, it ends at 2λ − θ) would turn past the stop
-     * {@link #MAX_PITCH}: the dive flies the arc that turns vertical right over the point instead, radius h / (1 − sin θ)
-     * at horizontal range h, so a = v²·(1 − sin θ)/h. At 2λ − θ = 90° it equals the N = 2 arc. Proportional
-     * navigation there would aim beyond vertical: the nose stops at the limit with the point drifting behind it, and its
-     * early pull drops the path onto a roof the dive was committed over ({@code DroneDiveTest}).
+     * Since λ̇ = v·sin(λ − θ)/D, this is θ̇ = N·λ̇, and the path meets the point at (N·λ − θ)/(N − 1) (Zarchan ch. 2;
+     * the N = 2 arc ends at 2λ − θ). A steep line whose path would end past the stop {@link #MAX_PITCH}: the dive flies
+     * the arc that turns vertical right over the point instead, radius h / (1 − sin θ) at horizontal range h, so
+     * a = v²·(1 − sin θ)/h. Proportional navigation there would aim beyond vertical: the nose stops at the limit with
+     * the point drifting behind it, and its early pull drops the path onto a roof the dive was committed over
+     * ({@code DroneDiveTest}). A dive committed over an obstacle ({@code overObstacle}) tests the N = 2 arc, the path
+     * that stays highest and ends steepest, so it turns vertical over a roof edge just before the point; an open dive
+     * tests its own path: testing the N = 2 arc there sent every dive under a line steeper than 45° into the vertical
+     * arc, onto the stop at full rate (a Lancet from its orbit: 5.9°/tick into 89°).
      */
     public void arcPitch(double losPitch, double speed, double distance, WeaponSpec.Envelope e) {
+        arcPitch(losPitch, speed, distance, e, false);
+    }
+
+    /** {@link #arcPitch(double, double, double, WeaponSpec.Envelope)} for a dive committed over an obstacle or not. */
+    public void arcPitch(double losPitch, double speed, double distance, WeaponSpec.Envelope e, boolean overObstacle) {
+        dive = e;
         double v = Math.max(speed, WeaponSpec.MIN_SPEED);
-        double a;
+        double n = overObstacle ? 2 : NAVIGATION, a;
         if (distance <= v * e.lag()) {
             // Within one response time of the target the airframe can no longer follow a new command: the guidance
-            // holds its acceleration (blind range, Zarchan ch. 2), else the command grows as 1/D faster than the lag
-            // and the nose overshoots in the last ticks.
+            // holds its acceleration (blind range, Zarchan ch. 2).
             a = normal;
-        } else if (2 * losPitch - pitch > MAX_PITCH) {
+        } else if ((n * losPitch - pitch) / (n - 1) > MAX_PITCH) {
             double h = distance * Math.cos(Math.toRadians(losPitch));
             a = v * v * (1 - Math.sin(Math.toRadians(pitch))) / Math.max(h, 1.0);
         } else {
-            a = NAVIGATION * v * v * Math.sin(Math.toRadians(losPitch - pitch)) / Math.max(distance, 1.0);
+            // The gain stops growing within N response times: proportional navigation's command changes on the time
+            // scale t_go / N, faster there than the airframe follows, and a gain still growing as 1/D drives the nose
+            // past the line and back up in the last ticks.
+            a = NAVIGATION * v * v * Math.sin(Math.toRadians(losPitch - pitch)) / Math.max(distance, NAVIGATION * v * e.lag());
         }
         steerPitch(Math.toDegrees(a / v), speed, e);
     }

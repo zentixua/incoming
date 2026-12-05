@@ -39,6 +39,8 @@ public final class DroneAutopilot {
     private double cruiseAlt;
     /** Line to target on approach. */
     private final Autopilot.Sightline sight = new Autopilot.Sightline();
+    /** This dive was committed over an obstacle ({@link Autopilot.Sightline#overObstacle}); unsaved, like the sightline. */
+    private boolean overObstacle;
     private final Autopilot.Reapproach reapproach = new Autopilot.Reapproach();
 
     /** Flying past the target to come back to it ({@link Autopilot.Reapproach}), held from the last tick. */
@@ -124,6 +126,8 @@ public final class DroneAutopilot {
         } else if (masked) {
             watchPath(c);
         } else {
+            // The sightline is forgotten once the dive leaves the window: keep whether it was committed over an obstacle.
+            overObstacle = sight.overObstacle();
             c.setPhase(FlightPhase.TERMINAL);
         }
 
@@ -131,13 +135,12 @@ public final class DroneAutopilot {
             c.throttle(air, air.cruiseSpeed());
             double terrain = relief.reliefAhead(c, nav, turn, air, reapproach.extending());
             double desired = Math.max(Math.max(Math.max(terrain, obstacleTop) + ABOVE_RELIEF, cruiseAlt), aim.y + ABOVE_TARGET);
-            // A cancelled dive levels out at dive pitch rate, the rate it just dived at: at cruise rate a steep nose
-            // keeps descending for dozens of blocks and meets the ground beside the target (DroneDiveTest).
-            boolean diving = c.flight().pitch() > h.descentAngle();
-            c.holdAltitude(desired, h, diving ? h.dive() : h.cruise());
+            // A cancelled dive levels out within its dive envelope (FlightController.holdPitch): at the cruise load a
+            // steep nose keeps descending for dozens of blocks and meets the ground beside the target (DroneDiveTest).
+            c.holdAltitude(desired, h, h.cruise());
         } else if (c.phase() == FlightPhase.TERMINAL) {
             c.throttle(air, air.diveSpeed());
-            c.flight().arcPitch(b.pitch(), c.speed(), b.distance(), h.dive());
+            c.flight().arcPitch(b.pitch(), c.speed(), b.distance(), h.dive(), overObstacle);
         }
         Autopilot.steer(c, outOfTurn, n, c.phase() == FlightPhase.CLIMB ? climbTurn : c.phase() == FlightPhase.TERMINAL ? diveTurn : cruiseTurn);
     }

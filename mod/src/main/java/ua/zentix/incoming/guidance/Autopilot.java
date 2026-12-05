@@ -264,6 +264,8 @@ public final class Autopilot {
         private boolean committed;
         /** Ticks before remeasuring the line (unsaved: measure immediately after load). */
         private int wait;
+        /** The line was blocked at some measurement of this approach: the dive is committed over an obstacle (unsaved). */
+        private boolean obstructed;
 
         /**
          * Straight line to {@code aim} is blocked except for last {@code margin} blocks at target (fuze reaches them), and
@@ -280,6 +282,7 @@ public final class Autopilot {
                 wait--;
             } else {
                 blocked = c.clearAlong(aim, margin) != Double.POSITIVE_INFINITY;
+                obstructed |= blocked;
                 wait = SIGHT_RECHECK - 1;
             }
             if (blocked && overflight(c, aim, toAim, dive) && c.covered(aim, margin)) {
@@ -294,10 +297,20 @@ public final class Autopilot {
             return committed && blocked;
         }
 
+        /**
+         * The dive goes over something that blocked the line on this approach (a roof before the aim), or was forced at
+         * its deadline ({@link Autopilot#lastChance}, which times the N = 2 arc): it flies the path that stays highest
+         * and ends steepest ({@link FlightController#arcPitch}).
+         */
+        public boolean overObstacle() {
+            return obstructed || committed;
+        }
+
         /** Outside approach or new target: next approach measures the line immediately. */
         public void forget() {
             wait = 0;
             blocked = false;
+            obstructed = false;
             committed = false;
         }
     }
