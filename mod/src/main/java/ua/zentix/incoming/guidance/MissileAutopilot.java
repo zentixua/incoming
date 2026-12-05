@@ -31,8 +31,9 @@ public final class MissileAutopilot {
 
     public MissileAutopilot(WeaponSpec.Airframe air) {
         this.air = air;
-        this.climbTurn = Autopilot.Turn.of(0.10, air.handling().climb());
-        this.cruiseTurn = Autopilot.Turn.of(0.15, air.handling().cruise());
+        // Turn and altitude gains (fraction per tick) are set for the game cruise, like the rates in WeaponSpec.Handling.
+        this.climbTurn = Autopilot.Turn.of(0.19, air.handling().climb());
+        this.cruiseTurn = Autopilot.Turn.of(0.2775, air.handling().cruise());
     }
 
     public boolean popUp() {
@@ -81,7 +82,7 @@ public final class MissileAutopilot {
             // Turbine gains thrust; missile transitions from ascent to terrain-hugging descent.
             c.throttle(air, air.cruiseSpeed());
             double terrain = relief.reliefAhead(c, nav, turn, air);
-            c.holdAltitude(Math.max(terrain + CLIMB_ABOVE_RELIEF, aim.y + air.cruiseHeight()), 0.25, air.handling(), air.handling().climb());
+            c.holdAltitude(Math.max(terrain + CLIMB_ABOVE_RELIEF, aim.y + air.cruiseHeight()), 0.4375, air.handling(), air.handling().climb());
             // Turbine at cruise: climb speed is slightly lower (altitude/speed exchange); allow 5% for it.
             if (c.speed() >= air.cruiseSpeed() * 0.95 && c.phaseAge() > 40) c.setPhase(FlightPhase.CRUISE);
         }
@@ -109,13 +110,13 @@ public final class MissileAutopilot {
             case CRUISE -> {
                 c.throttle(air, air.cruiseSpeed());
                 double terrain = relief.reliefAhead(c, nav, turn, air);
-                c.holdAltitude(Math.max(terrain + air.cruiseHeight(), aim.y + air.cruiseHeight()), 0.30, air.handling(), air.handling().cruise());
+                c.holdAltitude(Math.max(terrain + air.cruiseHeight(), aim.y + air.cruiseHeight()), 0.51, air.handling(), air.handling().cruise());
             }
             case POP_UP -> {
                 // Popup: spec maximum climb angle (negative nose-up pitch), turbine at cruise; climbing
                 // reduces speed.
                 c.throttle(air, air.cruiseSpeed());
-                c.flight().holdPitch(-air.handling().climbAngle(), 0.30, air.handling().cruise().pitchRate(), air.handling().cruise().pitchAccel());
+                c.flight().holdPitch(-air.handling().climbAngle(), 0.51, air.handling().cruise().pitchRate(), air.handling().cruise().pitchAccel());
             }
             case TERMINAL -> {
                 WeaponSpec.Agility dive = air.handling().dive();

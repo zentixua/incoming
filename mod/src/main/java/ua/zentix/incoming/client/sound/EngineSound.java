@@ -100,7 +100,9 @@ public final class EngineSound extends AbstractTickableSoundInstance implements 
             switch (this) {
                 case DRONE_NEAR, DRONE_FAR, LOITER_NEAR, LOITER_FAR, BOMBER_NEAR, BOMBER_FAR -> {
                     share = share(this.air > 0 ? 1 - near(d) : near(d));
-                    pitch *= noise.engine().revs(ph, age, v);
+                    double n = spooled(track, noise.engine(), e.time());
+                    level += spool(noise.engine(), n, ph, age, v);
+                    pitch *= n;
                 }
                 case MISSILE_FRONT, MISSILE_REAR, MISSILE_DIVE -> {
                     Vec3 f = track.forward(e.time());
@@ -112,12 +114,16 @@ public final class EngineSound extends AbstractTickableSoundInstance implements 
                         default -> 1 - front;
                     };
                     share = share(near(d)) * share(w);
-                    pitch *= noise.engine().revs(ph, age, v);
+                    double n = spooled(track, noise.engine(), e.time());
+                    level += spool(noise.engine(), n, ph, age, v);
+                    pitch *= n;
                 }
                 case MISSILE_FAR, MISSILE_WHISTLE -> {
                     double ahead = e.ahead();
                     share = share(1 - near(d)) * share(this == MISSILE_WHISTLE ? ahead : 1 - ahead);
-                    pitch *= noise.engine().revs(ph, age, v);
+                    double n = spooled(track, noise.engine(), e.time());
+                    level += spool(noise.engine(), n, ph, age, v);
+                    pitch *= n;
                 }
                 case BOMB_NEAR, BOMB_FAR -> {
                     share = share(this.air > 0 ? 1 - near(d) : near(d));
@@ -140,6 +146,43 @@ public final class EngineSound extends AbstractTickableSoundInstance implements 
             // Minecraft pitch limit is 0.5…2 (SoundEngine): pitch cannot go beyond it
             return new Tone(gain, Math.max(0.5, Math.min(2.0, pitch)), highs);
         }
+    }
+
+    /**
+     * Engine RPM heard from emission time {@code te}: the RPM the flight asks for ({@link Noise.Engine#revs}) through
+     * the rotor's first-order lag ({@link Noise.Engine#lag}), run over the track's history up to {@code te}. Every layer
+     * of one projectile reads the same history, so they stay in step.
+     */
+    static double spooled(FlightTrack track, Noise.Engine engine, double te) {
+        double tau = engine.lag();
+        if (tau <= 0) return asked(track, engine, te);
+        if (track.spoolMemo(te)) return track.spoolValue();
+        double asked = asked(track, engine, te);
+        // impulse response of the lag, e^(−k/τ), summed back over three time constants of powered history: before the
+        // engine runs (booster phases, RPM 0) there is nothing to lag behind, so it starts at the RPM it is first asked
+        double sum = 0, weights = 0;
+        for (int k = 0; k <= 3 * tau && te - k >= track.start(); k++) {
+            double n = k == 0 ? asked : asked(track, engine, te - k);
+            if (n <= 0) break;
+            double w = Math.exp(-k / tau);
+            sum += w * n;
+            weights += w;
+        }
+        double n = weights > 0 ? sum / weights : asked;
+        track.spoolMemo(te, n);
+        return n;
+    }
+
+    private static double asked(FlightTrack track, Noise.Engine engine, double t) {
+        return engine.revs(FlightPhase.byId(track.phase(t)), track.phaseAge(t), track.velocity(t).length());
+    }
+
+    /** Level change, dB, of the engine at lagged RPM {@code n} against the RPM asked now (which the heard level used). */
+    static double spool(Noise.Engine engine, double n, FlightPhase ph, double age, double v) {
+        double asked = engine.revs(ph, age, v);
+        if (n == asked || n <= 0 || asked <= 0) return 0;
+        double change = engine.powerAt(n, v) - engine.powerAt(asked, v);
+        return Double.isFinite(change) ? change : 0;
     }
 
     /**

@@ -327,8 +327,14 @@ file changes.
   and logarithmic distance rings (exact spreading within a ring, air/ground at power-mean distance; exact-sum comparison
   within 0.5 dB, `FireRoarTest`). Roar volume follows modeled storm (`FireStorm.map`, same flame drawn by the pall) and
   real fire in local chunks, not server fire count: one law for look and sound.
-- Shahed: MD-550 unmuffled exhaust adds +`WeaponSpec.OPEN_EXHAUST` (10 dB) to muffled ultralight level; check: motor
-  audible beyond 10 km on a quiet night (`HearingTest`). Derive source power from a distance measurement only by
+- Shahed: source is a certified 44 kW two-stroke motor glider overflight (`WeaponSpec.REF_DBA`) plus the measured
+  silencer difference of a whole propeller aircraft (`WeaponSpec.OPEN_EXHAUST`, 4.6 dB); check: motor audible 4–9 km
+  on a quiet night (`HearingTest`; official 7–8 km, sensors 3–5 km). A jet engine is throttled to the speed actually
+  flown (`Noise.Jet.full`): a game-speed missile is never louder than a real one. The missile engine level comes from a
+  certified small-turbofan approach (`WeaponSpec.JET_REF_DBA`), its airflow from Fink's clean-wing law (`Noise.Body`
+  with a span), played by the airflow layers. Engine RPM on the client follows the asked RPM through the rotor lag
+  (`Noise.Engine.lag`, `EngineSound.spooled` over the track history): a phase change (pop-up at full power, back to
+  cruise) swells over seconds; server hearing uses the asked RPM. Derive source power from a distance measurement only by
   inverting the mod's propagation law (`Noise.fromMeasured`), not a spreading formula with a separate ground
   correction: that made Shahed 4.9 dB quieter than its reference measurement
   (`HearingTest.shahedSourceReproducesItsReferenceMeasurement`).

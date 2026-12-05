@@ -329,6 +329,23 @@ public final class FlightTrack implements Acoustics.Path {
         out[2] = Mth.rotLerp(f, rolls[ia], rolls[ib]);
     }
 
+    /** Emission time and value of the last lagged engine RPM ({@code EngineSound.spooled}): every layer reads it once a tick. */
+    private double spoolTime = Double.NaN, spoolValue;
+
+    /** Lagged engine RPM already computed for emission time {@code t}. */
+    public boolean spoolMemo(double t) {
+        return t == spoolTime;
+    }
+
+    public double spoolValue() {
+        return spoolValue;
+    }
+
+    public void spoolMemo(double t, double value) {
+        spoolTime = t;
+        spoolValue = value;
+    }
+
     /** Projectile ticks in this history by t (for propeller and rocket spin on distant model). */
     public double age(double t) {
         return Math.max(0, t - first);

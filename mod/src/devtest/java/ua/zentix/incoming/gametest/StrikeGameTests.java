@@ -500,12 +500,15 @@ public final class StrikeGameTests {
 
     /** Edge of the 12-chunk render distance: from here the player at the target sees the approaching missile. */
     private static final double VIEW_EDGE = 192;
-    /** The approach from the render edge must last at least this many ticks (2 s at 20 TPS): it must be visible. */
-    private static final int MIN_VISIBLE_APPROACH = 40;
+    /**
+     * The approach from the render edge must last at least this many ticks (1 s at 20 TPS): it is seen, not a pop-in. The
+     * game cruise (160 m/s, Artem 04.12) crosses the 12-chunk view in ~1.3 s; beyond it distant visuals show the missile.
+     */
+    private static final int MIN_VISIBLE_APPROACH = 20;
 
     /**
      * 199 blocks to the target: low flight, a climb and a dive. The approach is visible: from the render edge (192
-     * blocks) to impact no less than {@link #MIN_VISIBLE_APPROACH} ticks (at 11.5 blocks/tick — 17), and the time to
+     * blocks) to impact no less than {@link #MIN_VISIBLE_APPROACH} ticks, and the time to
      * impact, which the missile announces at the start (HUD, siren), matches the real one.
      */
     @GameTest(template = "runway", timeoutTicks = 300, batch = "missile", skyAccess = true)
@@ -1602,7 +1605,7 @@ public final class StrikeGameTests {
      */
     @GameTest(template = "runway", timeoutTicks = 1200, batch = "missile_area_late_tick", skyAccess = true)
     public static void targetAreaTicksOnlyNearArrival(GameTestHelper h) {
-        areaTicksOnlyNearArrival(h, 1200);
+        areaTicksOnlyNearArrival(h, APPROACH_TICKS * WeaponSpec.MISSILE.airframe().cruiseSpeed());
     }
 
     /**
@@ -1613,8 +1616,14 @@ public final class StrikeGameTests {
     @GameTest(template = "runway", timeoutTicks = 1200, batch = "flight_scale_area", skyAccess = true)
     public static void targetAreaTicksOnlyNearArrivalAtRealSpeed(GameTestHelper h) {
         flightScale(h, 1);
-        areaTicksOnlyNearArrival(h, 1200 * WeaponSpec.MISSILE.airframe().stretch(1));
+        areaTicksOnlyNearArrival(h, APPROACH_TICKS * WeaponSpec.MISSILE.airframe().cruiseSpeed(1));
     }
+
+    /**
+     * Flight ticks from launch to the target in the area tests: more than {@link StrikeProjectile#AREA_TICK_LEAD} (the area
+     * first loads without ticking) and less than {@code PRELOAD_TICKS} (it loads from launch), at any cruise speed.
+     */
+    private static final int APPROACH_TICKS = 250;
 
     /** Missile {@code distance} blocks from the target outside the world: the target's area loads from launch, ticks only on the approach. */
     private static void areaTicksOnlyNearArrival(GameTestHelper h, double distance) {
@@ -1655,7 +1664,8 @@ public final class StrikeGameTests {
     @GameTest(template = "runway", timeoutTicks = 1200, batch = "missile_unseen_chunks", skyAccess = true)
     public static void unseenMissileHoldsOnlyItsChunk(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        Vec3 point = top(h, RUNWAY_TARGET).add(0, 0, 900);
+        // beyond the area's tick lead (StrikeProjectile.AREA_TICK_LEAD) at cruise: the target area never ticks during the test
+        Vec3 point = top(h, RUNWAY_TARGET).add(0, 0, 2 * StrikeProjectile.AREA_TICK_LEAD * WeaponSpec.MISSILE.airframe().cruiseSpeed());
         Vec3 site = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(16, 4, 12)));
         float yaw = ua.zentix.incoming.guidance.FlightController.anglesTo(site, point)[0];
         LauncherEntity launcher = LauncherEntity.create(level, site, yaw, WeaponType.MISSILE, null, false);
@@ -1667,7 +1677,7 @@ public final class StrikeGameTests {
         missile.setRoute(Route.direct());
         level.addFreshEntity(missile);
         UUID id = missile.getUUID();
-        // had it arrived, the missile would have exploded 900 blocks away — where the grid places the pads of the next batches
+        // had it arrived, the missile would have exploded far away — where the grid places the pads of the next batches
         afterTest(h, () -> {
             VirtualFlights.get(level).clear(level, p -> p.getUUID().equals(id));
             if (level.getEntity(id) != null) level.getEntity(id).discard();
@@ -1730,7 +1740,7 @@ public final class StrikeGameTests {
 
     /**
      * The approach strip — only when there is someone to watch at the target; shared by a salvo and within {@link FlightTickets#APPROACH_LIMIT}
-     * per world (a strip per missile — ~150 chunks; a salvo of 30 missiles — thousands of chunks in the generation queue).
+     * per world (a strip per missile — ~300 chunks; a salvo of 30 missiles — thousands of chunks in the generation queue).
      * Two missiles to one point from one direction hold one set of areas; the player left — the strip is released; a strip
      * that does not fit in the world is not taken.
      */

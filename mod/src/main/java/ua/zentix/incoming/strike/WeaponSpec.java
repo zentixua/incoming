@@ -499,17 +499,24 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * @param accel maximum engine speed gain, blocks/tick²
      * @param relax fraction of desired-speed difference closed by engine/drag each tick (1/tick): below desired,
      * engine raises speed no faster than {@code accel}; above, drag removes excess
+     * @param altitudeFilter fraction of the desired-altitude change the smoothed setpoint takes each tick
+     * ({@code guidance.AltitudeHold}, 1/tick)
+     * <p>
+     * Every per-tick number here and in the autopilot gains is set for the game cruise: a craft k times faster gets
+     * rates ×k, rate build-up and engine gain ×k², per-tick shares 1 − (1 − g)<sup>k</sup>, so it flies the same
+     * paths in blocks (turn and pull-up radii, how far a correction takes).
      */
     public record Handling(Agility climb, Agility cruise, Agility dive, double climbAngle, double descentAngle, double accel, double relax,
-                           @Nullable Loiter loiter, @Nullable Bombing bombing) {
-        public Handling(Agility climb, Agility cruise, Agility dive, double climbAngle, double descentAngle, double accel, double relax) {
-            this(climb, cruise, dive, climbAngle, descentAngle, accel, relax, null, null);
+                           double altitudeFilter, @Nullable Loiter loiter, @Nullable Bombing bombing) {
+        public Handling(Agility climb, Agility cruise, Agility dive, double climbAngle, double descentAngle, double accel, double relax,
+                        double altitudeFilter) {
+            this(climb, cruise, dive, climbAngle, descentAngle, accel, relax, altitudeFilter, null, null);
         }
 
         /**
          * Altitude/speed exchange, game coefficient, not physical: Δv = −{@value} · g · sin γ per tick (γ
          * flight-path angle). Energy conservation would give 1 · g; game speeds and engine recovering in a second
-         * or two hide this, so exchange is 2.5 times stronger: Shahed loses ~15% climbing at 15°, accelerates
+         * or two hide this, so exchange is 2.5 times stronger: Shahed loses ~13% climbing at 15°, accelerates
          * twice as fast diving as by engine alone.
          */
         public static final double TRADE = 2.5;
@@ -954,22 +961,23 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     // ---- sound specs ({@link Noise}): source laws from engine values above; (est.) marks a class-based estimate.
 
     /**
-     * Unmuffled two-stroke louder than same muffled engine, dB (est.) (small two-stroke muffler insertion loss
-     * 10–20).
+     * Open exhaust over a silencer, whole propeller aircraft, dB: Fournier RF4D (Limbach L1700, MT propeller),
+     * ICAO Annex 16 Chapter 6 overflight at 300 m, 61.8 dB(A) without silencer (record C4575) against 57.2 dB(A) with
+     * silencer FBW (record C4573), TCDSN EASA.A.348. The propeller stays, so the airframe gains far less than the
+     * exhaust alone. Shahed MD-550 has short open pipes (wreckage photos).
      */
-    static final double OPEN_EXHAUST = 10;
+    static final double OPEN_EXHAUST = 61.8 - 57.2;
 
     /**
-     * Shahed class reference: van Deventer, “Noise aspects of ultralights and model airplanes”, Inter-Noise 85
-     * (1985), “Ultralights / Noise levels”, reports full-throttle flyovers at 150 m with maxima around 70 dBA
-     * and above, for a 15–30 hp aircraft class. Using 70 dBA and 16.4 kW (22 hp) as one representative pair is
-     * an estimate (est.), not an individual measured aircraft. Microphone height 1.2 m and grass ground are
-     * assumed propagation inputs (est.); they are not stated measurement conditions in that paper.
-     * Power inverted through mod propagation law ({@link Noise#fromMeasured}): former formula 70 + 20·lg 150 + 11
-     * − 3 “microphone reflection” (121.5 dBA), with ISO 9613-2 meadow ground, gave 65 dBA at the measurement site
-     * itself.
+     * Shahed class reference: DG-500M motor glider, Rotax 535 C two-stroke with silencer, 44 kW takeoff and maximum
+     * continuous power (DG-500M flight manual), MT 158 R 125-1A propeller: ICAO Annex 16 Chapter 6 overflight at
+     * 300 m (1000 ft), 61.5 dB(A) (TCDSN EASA.A.233, record C2986). The loudest of the certified 30–45 kW two-stroke
+     * motor gliders with silencers (EASA.A.067, EASA.A.239: 51.8–61.5 dB(A)): Shahed's direct-drive propeller turns
+     * faster than their geared ones. Chapter 6 flies level at maximum continuous power over a microphone 1.2 m above
+     * flat ground (14 CFR 36 Appendix F); grass ground is assumed (est.). Power inverted through mod propagation law
+     * ({@link Noise#fromMeasured}).
      */
-    static final double UL_REF_DBA = 70, UL_REF_M = 150, UL_REF_MIC = 1.2, UL_REF_W = 16_400;
+    static final double REF_DBA = 61.5, REF_M = 300, REF_MIC = 1.2, REF_W = 44_000;
 
     /** Shahed launcher start (game, not physical): ignition, {@link #DRONE_BOOSTER} acceleration. */
     static final LaunchProfile DRONE_LAUNCH = new LaunchProfile(8, 38, 0.075, 8, -9);
@@ -978,35 +986,56 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
 
     /**
      * Shahed ({@link #DRONE_PISTON}): blades 250 Hz, shaft 125 Hz; sound nominal at cruise 185 km/h = 51 m/s
-     * (Wikipedia “HESA Shahed 136”). Loudness by class ({@link #UL_REF_DBA}: ~126.4 dBA at 16.4 kW). Ultralights
-     * have mufflers; MD-550 has open exhaust (short unmuffled pipes on wreckage): add {@value #OPEN_EXHAUST} dB,
-     * small two-stroke muffler insertion loss (est.) (10–20 dB; large diesel mufflers 20–30 dB, TRB Special
-     * Report 152, 1975). Reality check: Shahed engine audible beyond 10 km in quiet weather (computingonline.net,
-     * “Intelligent analysis of sound patterns of UAVs”, 2024; Ukrainian witnesses likewise); this value gives
-     * model night ~12.6 km, day ~5.9 km ({@code HearingTest}); muffled ultralight level alone gave 4.3 km, 20 dB
-     * quieter than 3.4.1. At 54 m overhead, ~92 dBA at real cruise (~90 game: RPM follows speed). Static full
-     * throttle 0.8 nominal RPM, dive spinup capped at 1.1 (est.). Body from {@link #DRONE_ARTICLE}; airflow
+     * (Wikipedia “HESA Shahed 136”). Loudness by class ({@link #REF_DBA}) plus open exhaust ({@link #OPEN_EXHAUST}).
+     * Reality check: Operational Command “South” (23.10.2022): the engine is heard up to 7–8 km; Zvook acoustic
+     * sensors detect it at 3–5 km (CEO, Espreso 31.07.2024); model night/noon ranges in {@code HearingTest}. Static
+     * full throttle 0.8 nominal RPM, dive spinup capped at 1.1 (est.). Body from {@link #DRONE_ARTICLE}; airflow
      * recording at its cruise. Booster separation ~125 dBA (est.).
      */
     static final Noise DRONE_NOISE = new Noise(
             new Noise.Propeller(DRONE_PISTON.power(), DRONE_PISTON.rpm(), DRONE_PISTON.blades(), DRONE_ARTICLE.real().cruise(), 0.8, 1.1,
-                    Noise.fromMeasured(UL_REF_DBA, Spectra.DRONE_ENGINE, new Propagation.Path(UL_REF_M, UL_REF_M, UL_REF_MIC, Propagation.MEADOW,
-                            Propagation.Weather.NOON)) + WeaponSpec.OPEN_EXHAUST, UL_REF_W, Spectra.DRONE_ENGINE),
+                    Noise.fromMeasured(REF_DBA, Spectra.DRONE_ENGINE, new Propagation.Path(REF_M, REF_M, REF_MIC, Propagation.MEADOW,
+                            Propagation.Weather.NOON)) + WeaponSpec.OPEN_EXHAUST, REF_W, Spectra.DRONE_ENGINE),
             new Noise.Rocket(DRONE_BOOSTER.thrust(), DRONE_BOOSTER.exhaust(), Spectra.BOOSTER_ENGINE, ThrustCurve.of(DRONE_LAUNCH, DRONE_BOOSTER)),
             new Noise.Body(DRONE_ARTICLE.diameter(), DRONE_ARTICLE.length(), DRONE_ARTICLE.real().cruise(), Spectra.BOMB_FALL), Double.NaN, Double.NaN, 125);
 
     /**
-     * Tomahawk ({@link #MISSILE_TURBOFAN}, {@link #MISSILE_BOOSTER}): spoolup from 0.55 idle over 2.5 s (est.).
-     * Body {@link #MISSILE_ARTICLE}.
+     * Small-turbofan reference: Cessna CitationJet (525), two Williams FJ44-1A of 8.45 kN (1900 lbf, Wikipedia
+     * “Williams FJ44”), approach: 81.7 dB(A) (FAA AC 36-3H Change 1, Appendix 1, approach, flaps 35). Measured
+     * 2000 m before the threshold on the 3° glide slope, 120 m overhead (14 CFR 36 Appendix C position); engines at
+     * approach thrust, 30 % of rated (ICAO Annex 16 Volume II landing-and-take-off cycle, approach mode; applied to
+     * this aircraft, est.). Gear and flaps are out, so this is an upper bound for its engines.
+     */
+    static final double JET_REF_DBA = 81.7, JET_REF_M = 120, JET_REF_MIC = 1.2, JET_REF_THRUST = 2 * 8450, JET_REF_SHARE = 0.3;
+
+    /**
+     * Tomahawk wing area, m²: 2.67 m span (article) × 0.23 m chord (est., from photographs of the deployed
+     * wings).
+     */
+    static final double MISSILE_WING_AREA = 2.67 * 0.23;
+
+    /**
+     * Tomahawk ({@link #MISSILE_TURBOFAN}, {@link #MISSILE_BOOSTER}): spoolup from 0.55 idle over 2.5 s (est.);
+     * full static thrust holds its real cruise ({@link #MISSILE_ARTICLE} CdA). Engine level from the small-turbofan
+     * reference ({@link #JET_REF_DBA}), inverted through the mod's propagation law, scaled by thrust at equal throttle
+     * (sound a fixed share of mechanical power) and from approach RPM (thrust ∝ RPM²) to full: +30·lg(1/√0.3).
+     * Airflow: clean-wing trailing-edge noise ({@link Noise.Body}, Fink), played by the client airflow layers.
+     * Reality check: Zvook acoustic sensors detect jet engines (cruise missiles, aircraft) at 5–7 km (CEO, Espreso
+     * 31.07.2024); model ranges in {@code HearingTest}.
      */
     static final Noise MISSILE_NOISE = new Noise(
-            new Noise.Jet(MISSILE_TURBOFAN.thrust(), MISSILE_TURBOFAN.jet(), MISSILE_TURBOFAN.count(), 0.55, 50, Spectra.MISSILE_ENGINE_REAR),
+            new Noise.Jet(MISSILE_TURBOFAN.thrust(), MISSILE_TURBOFAN.jet(), MISSILE_TURBOFAN.count(), 0.55, 50,
+                    MISSILE_ARTICLE.real().cruise(),
+                    Noise.fromMeasured(JET_REF_DBA, Spectra.MISSILE_ENGINE_REAR, new Propagation.Path(JET_REF_M, JET_REF_M, JET_REF_MIC, Propagation.MEADOW,
+                            Propagation.Weather.NOON)) + 10 * Math.log10(MISSILE_TURBOFAN.thrust() / JET_REF_THRUST) - 15 * Math.log10(JET_REF_SHARE),
+                    Spectra.MISSILE_ENGINE_REAR),
             new Noise.Rocket(MISSILE_BOOSTER.thrust(), MISSILE_BOOSTER.exhaust(), Spectra.BOOSTER_ENGINE, ThrustCurve.of(MISSILE_LAUNCH, MISSILE_BOOSTER)),
-            new Noise.Body(MISSILE_ARTICLE.diameter(), MISSILE_ARTICLE.length(), MISSILE_ARTICLE.real().cruise(), Spectra.BOMB_FALL), Double.NaN, Double.NaN, 125);
+            new Noise.Body(MISSILE_ARTICLE.diameter(), MISSILE_ARTICLE.length(), MISSILE_ARTICLE.real().cruise(), Spectra.BOMB_FALL,
+                    MISSILE_ARTICLE.span(), MISSILE_WING_AREA), Double.NaN, Double.NaN, 125);
 
     /** B-2 ({@link #BOMBER_TURBOFANS}): static thrust, upper estimate (engines shielded at altitude). */
     static final Noise BOMBER_NOISE = new Noise(new Noise.Jet(BOMBER_TURBOFANS.thrust(), BOMBER_TURBOFANS.jet(), BOMBER_TURBOFANS.count(), 0.55, 50,
-            Spectra.BOMBER_ENGINE), null, null, Double.NaN, Double.NaN, Double.NaN);
+            BOMBER_ARTICLE.real().cruise(), Double.NaN, Spectra.BOMBER_ENGINE), null, null, Double.NaN, Double.NaN, Double.NaN);
 
     /**
      * GBU-57 MOP: 6.2 × 0.8 m (Wikipedia); fall recording is KC-135 wind (~230 m/s) (est.). Rock drilling ~125 dBA
@@ -1040,23 +1069,27 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     // ---- our own game flight model ({@link Handling}, {@link Ballistic}): game values, not physical.
 
     /**
-     * Shahed: route turn 3°/tick (radius ~40 blocks), post-launch climb 1.6°/tick; gentle pitch, dive up to
-     * 4°/tick; engine recovers speed over ~20 ticks (0.05 fraction/tick), acceleration capped at 0.04
-     * blocks/tick².
+     * Shahed: route turn 3.57°/tick (radius ~40 blocks), post-launch climb 1.9°/tick; gentle pitch, dive up to
+     * 4.8°/tick; engine recovers speed over ~20 ticks (0.05 fraction/tick: the climb speed loss is a look,
+     * ~13 % at 15°, {@link Handling#TRADE}), acceleration capped at 0.057
+     * blocks/tick². Turn and pull-up radii are set in blocks for the paths the autopilot plans (dive past a house,
+     * climb out): rates follow cruise speed and their build-up its square, so the same paths hold at any game
+     * cruise.
      */
-    static final Handling DRONE_HANDLING = new Handling(new Agility(1.6, 0.12, 1.0, 0.12), new Agility(3.0, 0.3, 1.2, 0.15),
-            new Agility(3.0, 0.3, 4.0, 0.25), 15, 12, 0.04, 0.05);
+    static final Handling DRONE_HANDLING = new Handling(new Agility(1.9, 0.17, 1.19, 0.17), new Agility(3.57, 0.425, 1.43, 0.21),
+            new Agility(3.57, 0.425, 4.76, 0.354), 15, 12, 0.057, 0.05, 0.233);
 
     /**
-     * Cruise missile: turn 3°/tick (radius ~76 blocks), climb 2°/tick; sharp pitch for terrain-hugging (8°/tick),
-     * popup/dive (16°/tick); climb up to 20° (also popup); turbine accelerates up to 0.1 blocks/tick².
+     * Cruise missile: turn 6°/tick (radius ~76 blocks), climb 4°/tick; sharp pitch for terrain-hugging (16°/tick),
+     * popup/dive (32°/tick); climb up to 20° (also popup); turbine accelerates up to 0.4 blocks/tick². Radii in blocks
+     * as for the Shahed: rates follow cruise speed, build-up its square.
      */
-    static final Handling MISSILE_HANDLING = new Handling(new Agility(2.0, 0.15, 4, 0.6), new Agility(3.0, 0.3, 8, 1.8),
-            new Agility(3.0, 0.3, 16, 3.5), 20, 12, 0.1, 0.15);
+    static final Handling MISSILE_HANDLING = new Handling(new Agility(4.0, 0.6, 8, 2.4), new Agility(6.0, 1.2, 16, 7.2),
+            new Agility(6.0, 1.2, 32, 14), 20, 12, 0.4, 0.2775, 0.36);
 
     /** Lancet: turn 3°/tick, climb 2°/tick; dive sharp banked correction up to 8°/tick, pitch up to 6°/tick. */
     static final Handling LOITER_HANDLING = new Handling(new Agility(2.0, 0.15, 1.4, 0.15), new Agility(3.0, 0.3, 1.2, 0.15),
-            new Agility(8.0, 1.0, 6.0, 0.6), 15, 12, 0.1, 0.08,
+            new Agility(8.0, 1.0, 6.0, 0.6), 15, 12, 0.1, 0.08, 0.2,
             new Loiter(40, 140, 25, 20, 0.8, 0.4, 30, 15, 0.12, 0.08, 0.15, 40, 30, 15, 40), null);
 
     /**
@@ -1064,7 +1097,7 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * and climb (“climb” leg); heavy, slow speed change.
      */
     static final Handling BOMBER_HANDLING = new Handling(new Agility(1.2, 0.08, 0.4, 0.04), new Agility(1.0, 0.1, 0.3, 0.05),
-            new Agility(1.0, 0.1, 0.3, 0.05), 15, 12, 0.02, 0.02, null,
+            new Agility(1.0, 0.1, 0.3, 0.05), 15, 12, 0.02, 0.02, 0.2, null,
             new Bombing(20, 6, 0.15, 400, -6, 0.05, 60, 20, 0.08, 0.1, 40, 0.1));
 
     /**
@@ -1093,36 +1126,41 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     static final Ballistic ROCKET_FLIGHT = new Ballistic(1e-4, 0.4, 0.005, new RocketFlight(40, 3, 50, 100, 0.05, 64, 200, 64));
 
     /**
-     * Shahed-136 kamikaze drone ({@link #DRONE_ARTICLE}). Game (not physical): ≈150 km/h, cruise 45 blocks above
-     * terrain, dive acceleration to 3 blocks/tick. Booster burns ~2 s (real ~2.5 s), then drops. Warhead 50 kg
-     * TNT. Operator waypoints up to 30 km (~12 minutes), triple default
+     * Shahed-136 kamikaze drone ({@link #DRONE_ARTICLE}). Game: 50 m/s (2.5 blocks/tick, 180 km/h, near real 185;
+     * the slowest weapon already crosses a 12-chunk view in ~4 s, so it needs no slowdown), cruise 45 blocks above
+     * terrain (not physical), dive acceleration to 3.5 blocks/tick (not physical, real ~105 m/s; the dive keeps its
+     * 1.4 ratio to cruise). Booster burns ~2 s (real ~2.5 s), then drops. Warhead 50 kg
+     * TNT. Operator waypoints up to 30 km (~10 minutes), triple default
      * designator map. Satellite/inertial navigation: per-axis miss standard deviation 3 blocks (mean ~3.5 from
-     * target). Salvo wave ({@link Lanes}, game, not physical): lanes up to ±32 blocks (route spacing 42–84),
+     * target). Salvo wave ({@link Lanes}, game, not physical): lanes up to ±32 blocks (route spacing 50–100),
      * entry over 100 blocks, convergence over final 300.
      */
     public static final WeaponSpec DRONE = new WeaponSpec(WeaponType.SirenKind.AIR_RAID, 25, Salvo.gaps(20, 40).inLanes(32, 100, 300), Warhead.CONVENTIONAL,
             Launch.GUIDED,
             new Route(() -> IncomingConfig.SERVER.droneFlightTime, 300, 0, 3, 40, 30_000), Tracking.CAMERA, LauncherRack.DRONE, Blast.DRONE, false, 0.6f,
-            new Airframe(() -> ModEntities.DRONE.get(), 2.1, 3.0, DRONE_HANDLING, 45, 20, 256, 1.83, 12, 900 * 2.1, 4.3,
+            new Airframe(() -> ModEntities.DRONE.get(), 2.5, 3.5, DRONE_HANDLING, 45, 20, 256, 1.83, 12, 900 * 2.5, 4.3,
                     DRONE_LAUNCH, 0, new Attack(16, 0, 0),
                     DRONE_NOISE, new Signature(1.0, true), DRONE_ARTICLE, null),
             null, Munition.single(() -> ModItems.SHAHED.get()), null);
 
     /**
-     * Tomahawk cruise missile ({@link #MISSILE_ARTICLE}). Game (not physical): 80 m/s (4 blocks/tick, ≈290 km/h),
-     * slower so approach visible; terrain-hugging 12 blocks, popup/dive to 5 blocks/tick. Booster brings speed to
-     * ~3.4, below cruise; turbine accelerates afterward without downward jump. Final 256 blocks in-world, beyond
+     * Tomahawk cruise missile ({@link #MISSILE_ARTICLE}). Game (not physical): 160 m/s (8 blocks/tick, ≈580 km/h,
+     * real 250), slower so the approach stays visible (the 512-block in-world leg takes ~3 s) and a SAM still meets
+     * it inside its 1500-block engagement range (~9 s), yet three times the Shahed so it reads as a jet;
+     * terrain-hugging 12 blocks, popup/dive to 10 blocks/tick. Turns keep their radii ({@link #MISSILE_HANDLING}), so route and attack
+     * geometry are in blocks; the in-world leg and range are in flight time. Booster brings speed to
+     * ~3.4, below cruise; turbine accelerates afterward without downward jump. Final 512 blocks in-world, beyond
      * 12-chunk render distance, making approach visible from its edge even with lower simulation distance.
-     * Warhead ~150 kg TNT (WDU-36/B). Operator route up to 30 km (~6 minutes). More
+     * Warhead ~150 kg TNT (WDU-36/B). Operator route up to 30 km (~3 minutes). More
      * accurate than Shahed (terrain/camera matching on approach): per-axis miss standard deviation 1.5 blocks.
-     * Salvo wave ({@link Lanes}, game, not physical): lanes ±48 blocks (spacing 60–120), entry over 300 (point
+     * Salvo wave ({@link Lanes}, game, not physical): lanes ±96 blocks (spacing 120–240), entry over 300 (point
      * capture radius 120), convergence over final 500-block leg.
      */
-    public static final WeaponSpec MISSILE = new WeaponSpec(WeaponType.SirenKind.MISSILE, 15, Salvo.gaps(15, 30).inLanes(48, 300, 500), new Warhead(false, true, true),
+    public static final WeaponSpec MISSILE = new WeaponSpec(WeaponType.SirenKind.MISSILE, 15, Salvo.gaps(15, 30).inLanes(96, 300, 500), new Warhead(false, true, true),
             Launch.GUIDED,
             new Route(() -> IncomingConfig.SERVER.missileFlightTime, 500, 0, 1.5, 120, 30_000), Tracking.POINT, LauncherRack.MISSILE, Blast.MISSILE, false, 0.5f,
-            new Airframe(() -> ModEntities.CRUISE_MISSILE.get(), 4.0, 5.0, MISSILE_HANDLING, 12, 12, 256, 2.96, 8, 700 * 4.0, 6.5,
-                    MISSILE_LAUNCH, 256, new Attack(64, 160, 185),
+            new Airframe(() -> ModEntities.CRUISE_MISSILE.get(), 8, 10, MISSILE_HANDLING, 12, 12, 256, 2.96, 8, 700 * 8, 6.5,
+                    MISSILE_LAUNCH, 512, new Attack(64, 160, 185),
                     MISSILE_NOISE, new Signature(0.7, true), MISSILE_ARTICLE, null),
             null, Munition.single(() -> ModItems.CRUISE_MISSILE.get()), null);
 

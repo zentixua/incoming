@@ -33,8 +33,8 @@ class HearingTest {
         WeaponSpec.Airframe drone = WeaponSpec.DRONE.airframe();
         double night = cruise(drone, NIGHT), day = cruise(drone, NOON);
         System.out.printf("shahed heard: night %.0f m, day %.0f m%n", night, day);
-        // in calm weather the Shahed engine can be heard further than 10 km (computingonline.net 2024, eyewitnesses): at night - the order of this
-        assertTrue(night > 8000 && night < 14_000, "at night " + night);
+        // Operational Command "South" (23.10.2022): heard up to 7-8 km; Zvook acoustic sensors detect it at 3-5 km
+        assertTrue(night > 4000 && night < 9000, "at night " + night);
         assertTrue(day < night * 0.8, "during the day " + day + ", at night " + night);
         // the sound overtakes Shahed: from the edge of audibility at night it can be heard long before it arrives
         double lead = night * (1 / drone.cruiseSpeed() - 1 / (Noise.SOUND / 20)) / 20;
@@ -42,23 +42,43 @@ class HearingTest {
     }
 
     /**
-     * The source derived from the measurement, at the site of the measurement itself, sounds as measured: reference ultra-light (its own power,
-     *  with a muffler, nominal speed) at 150 m above the meadow - 70 dBA. The previous output (correction “+3 dB at the microphone” with ground
-     * ISO 9613-2 in distribution) gave 65 dBA there, and Shahed in the game was 4,9 dB quieter than his data (F4).
+     * The source derived from the measurement, at the site of the measurement itself, sounds as measured: the
+     * reference motor glider (its own power, with a silencer, nominal speed) at 300 m above the meadow gives its
+     * certified 61.5 dB(A); the Shahed adds only the open exhaust and its smaller power.
      */
     @Test
     void shahedSourceReproducesItsReferenceMeasurement() {
         Noise.Propeller d = (Noise.Propeller) WeaponSpec.DRONE.airframe().noise().engine();
         double lw = d.refA() - WeaponSpec.OPEN_EXHAUST - d.spectrum().aWeighting();
-        double at = Propagation.level(lw, d.spectrum(), new Propagation.Path(WeaponSpec.UL_REF_M, WeaponSpec.UL_REF_M, WeaponSpec.UL_REF_MIC,
-                Propagation.MEADOW, NOON), null);
-        assertEquals(WeaponSpec.UL_REF_DBA, at, 0.05, "support ultra-light at the measurement site");
-        // shahed in the game above the viewer at 54 m (look gate flyover scene): according to class ~92 dBA on a real cruise
+        Propagation.Path ref = new Propagation.Path(WeaponSpec.REF_M, WeaponSpec.REF_M, WeaponSpec.REF_MIC, Propagation.MEADOW, NOON);
+        assertEquals(WeaponSpec.REF_DBA, Propagation.level(lw, d.spectrum(), ref, null), 0.05, "reference motor glider at the measurement site");
+        // the Shahed at nominal RPM 54 m over a listener (look-gate flyover): the reference with open exhaust and power
+        // ratio, carried from 300 m by spherical spreading; the 300 m reference path loses ~1.7 dB more to air and
+        // ground than the 54 m one overhead
         Noise noise = WeaponSpec.DRONE.airframe().noise();
         double cruise = noise.power(Noise.Part.ENGINE, FlightPhase.CRUISE, 200, d.speed() / 20, false);
         double l54 = Propagation.level(cruise, d.spectrum(), new Propagation.Path(54, 52, Propagation.EAR, Propagation.MEADOW, NOON), null);
-        assertEquals(70 + WeaponSpec.OPEN_EXHAUST + 10 * Math.log10(WeaponSpec.DRONE_PISTON.power() / WeaponSpec.UL_REF_W) + 20 * Math.log10(150.0 / 54), l54, 1.5,
-                "in 54 m - according to class with spread from 150 m");
+        assertEquals(WeaponSpec.REF_DBA + WeaponSpec.OPEN_EXHAUST + 10 * Math.log10(WeaponSpec.DRONE_PISTON.power() / WeaponSpec.REF_W)
+                + 20 * Math.log10(WeaponSpec.REF_M / 54), l54, 2, "54 m below the Shahed");
+    }
+
+    /**
+     * A cruise missile is heard for kilometres, by its engine: Zvook acoustic sensors detect jet engines at 5-7 km
+     * (CEO, Espreso 31.07.2024); the source is an approach measurement with gear and flaps out, an upper bound. The
+     * engine is throttled to the speed actually flown, so a game missile is never louder than a real one, and the
+     * sound gives seconds of warning, not minutes.
+     */
+    @Test
+    void cruiseMissileIsHeardForSecondsNotMinutes() {
+        WeaponSpec.Airframe missile = WeaponSpec.MISSILE.airframe();
+        double night = cruise(missile, NIGHT), real = range(missile, FlightPhase.CRUISE, missile.article().real().cruise() / 20, 12, NIGHT);
+        assertTrue(night > 4000 && night <= real, "at night " + night + ", at real speed " + real);
+        assertTrue(real > 5000 && real < 11_000, "at real speed " + real);
+        // what the client plays (engine and airflow layers) is what the server hears: the engine carries the range
+        Noise n = missile.noise(), engine = new Noise(n.engine(), null, null, Double.NaN, Double.NaN, Double.NaN);
+        assertEquals(night, Hearing.range(engine, FlightPhase.CRUISE, age(FlightPhase.CRUISE), missile.cruiseSpeed(), false, 12, NIGHT), 0.05 * night);
+        double lead = night * (1 / missile.cruiseSpeed() - 1 / (Noise.SOUND / 20)) / 20;
+        assertTrue(lead > 5 && lead < 30, "for " + lead + " s before arrival");
     }
 
     @Test

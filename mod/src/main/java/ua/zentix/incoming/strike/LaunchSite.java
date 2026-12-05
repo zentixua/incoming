@@ -508,7 +508,7 @@ public final class LaunchSite {
      */
     private static boolean climbOut(ServerLevel level, Vec3 gate, float yaw, WeaponSpec.Airframe air) {
         Vec3 end = gate.add(Local.horizontal(yaw).scale(air.reliefLookahead()));
-        double over = Autopilot.climbOver(new double[]{gate.x, gate.z, end.x, end.z}, air.cruiseSpeed(), air.handling().climbAngle(),
+        double over = Autopilot.climbOver(new double[]{gate.x, gate.z, end.x, end.z}, air.cruiseSpeed(), air.handling(),
                 (x, z) -> StrikeProjectile.surfaceY(level, x, z));
         return over + HULL <= gate.y;
     }
