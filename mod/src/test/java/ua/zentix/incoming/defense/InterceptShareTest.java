@@ -1,12 +1,9 @@
 package ua.zentix.incoming.defense;
 
-import com.electronwill.nightconfig.core.CommentedConfig;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.fml.config.IConfigSpec;
-import net.neoforged.fml.config.ModConfig;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.TestFlightScale;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.guidance.AltitudeHold;
 import ua.zentix.incoming.guidance.Craft;
@@ -17,7 +14,6 @@ import ua.zentix.incoming.guidance.Orbit;
 import ua.zentix.incoming.strike.WeaponSpec;
 import ua.zentix.incoming.strike.WeaponType;
 
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -65,32 +61,16 @@ class InterceptShareTest {
         }
     }
 
-    /** World flight scale for the test: a server config in memory (CUSTOM preset), without starting a server. */
-    private static void flightScale(double x) {
-        CommentedConfig config = CommentedConfig.inMemory();
-        IncomingConfig.SERVER_SPEC.correct(config);
-        try {
-            // ILoadedConfig is sealed and its only implementation is package-private (as in IncomingCommandTest).
-            var constructor = Class.forName("net.neoforged.fml.config.LoadedConfig").getDeclaredConstructor(CommentedConfig.class, Path.class, ModConfig.class);
-            constructor.setAccessible(true);
-            IncomingConfig.SERVER_SPEC.acceptConfig((IConfigSpec.ILoadedConfig) constructor.newInstance(config, null, null));
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException(e);
-        }
-        IncomingConfig.SERVER.scalePreset.set(IncomingConfig.ScalePreset.CUSTOM);
-        IncomingConfig.SERVER.flightSpeed.set(x);
-    }
-
     @AfterEach
     void unloadConfig() {
-        IncomingConfig.SERVER_SPEC.acceptConfig(null);
+        TestFlightScale.unload();
     }
 
     @Test
     void sharesByTargetClass() {
         List<String> lines = new ArrayList<>();
         for (double x : new double[] {0, 0.5, 1}) {
-            flightScale(x);
+            TestFlightScale.set(x);
             Map<WeaponType, Share> shares = shares();
             shares.forEach((w, s) -> lines.add(String.format(Locale.ROOT, "scale %.1f %-8s shot down %5.1f %% raids, defeats %5.1f %% missiles (%d missiles on %d raids)",
                     x, w, 100 * s.downedShare(), 100 * s.hitShare(), s.missiles(), s.raids())));
