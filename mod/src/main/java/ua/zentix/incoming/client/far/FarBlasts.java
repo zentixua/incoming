@@ -569,6 +569,16 @@ public final class FarBlasts {
     /** {@link #add(S2C.Blast)} for a resent strike ({@link Resent}) or a live one ({@code resent} null). */
     @Nullable
     public static CloudModel add(S2C.Blast p, @Nullable Resent resent) {
+        long from = System.nanoTime();
+        try {
+            return blast(p, resent);
+        } finally {
+            built(from);
+        }
+    }
+
+    @Nullable
+    private static CloudModel blast(S2C.Blast p, @Nullable Resent resent) {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) return null;
         Vec3 pos = p.pos();
@@ -662,6 +672,15 @@ public final class FarBlasts {
     public static CloudModel airburst(Vec3 pos, BlastSource source, long seed, @Nullable Resent resent) {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) return null;
+        long from = System.nanoTime();
+        try {
+            return airburst(level, pos, source, seed, resent);
+        } finally {
+            built(from);
+        }
+    }
+
+    private static CloudModel airburst(ClientLevel level, Vec3 pos, BlastSource source, long seed, @Nullable Resent resent) {
         double hob = heightAbove(level, pos);
         return cloud(level, source, new CloudModel(source, air(level, pos, resent), BlastTarget.of(GroundMaterial.STONE, source.chargeKg(), hob), hob,
                 ground(level, pos, java.util.Optional.empty())), pos, GroundMaterial.STONE, seed, source, resent);
@@ -1323,6 +1342,38 @@ public final class FarBlasts {
             e.volumeShare = 0;
         }
         heroesShown = 0;
+    }
+
+    /**
+     * Client-thread cost of arriving blasts ({@link #add}, {@link #airburst}) since the last {@link #buildDescribe}: their count,
+     * sum and the worst frame's sum, ns, and frames that built any; this frame's sum so far ({@link #frame} closes it).
+     */
+    private static int builds, buildFrames;
+    private static long buildNanos, buildFrameMax, buildFrame;
+
+    private static void built(long from) {
+        long took = System.nanoTime() - from;
+        builds++;
+        buildNanos += took;
+        buildFrame += took;
+    }
+
+    /** A new frame, before its volume slots ({@code SmokeFrame.build}): closes the last frame's blast building. */
+    public static void frame() {
+        if (buildFrame > 0) {
+            buildFrames++;
+            buildFrameMax = Math.max(buildFrameMax, buildFrame);
+            buildFrame = 0;
+        }
+    }
+
+    /** Scenario log: blasts that arrived, their client-thread cost per blast, frames that built them and the worst frame. */
+    public static String buildDescribe() {
+        String s = String.format(Locale.ROOT, "blasts %d client %.2f ms/blast frames %d worst %.2f ms", builds,
+                builds > 0 ? buildNanos * 1e-6 / builds : 0, buildFrames, buildFrameMax * 1e-6);
+        builds = buildFrames = 0;
+        buildNanos = buildFrameMax = 0;
+        return s;
     }
 
     private static int heroCandidates, heroCalls, heroEntered, heroLeft, heroSpentCalls;
