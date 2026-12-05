@@ -27,19 +27,7 @@ public final class Autopilot {
             WeaponSpec.Envelope e = h.cruise();
             return new Turn(FlightController.COURSE * e.lag(), e);
         }
-
-        /**
-         * Post-launch turns: the heading loop {@link #CLIMB_SLOWER} times slower than in cruise, so the craft eases onto
-         * its course while it still gathers speed after the booster.
-         */
-        public static Turn climb(WeaponSpec.Handling h) {
-            WeaponSpec.Envelope e = h.cruise();
-            return new Turn(CLIMB_SLOWER * FlightController.COURSE * e.lag(), e);
-        }
     }
-
-    /** Post-launch heading loop, times the cruise loop time ({@link Turn#climb}). */
-    static final double CLIMB_SLOWER = 2;
 
     /** Keep heading inside this horizontal point distance: directly overhead the bearing jumps. */
     private static final double HOLD_COURSE = 8;

@@ -25,8 +25,10 @@ class WeaponSpecTest {
 
     @Test
     void turnRadiusIsSpeedSquaredOverLoad() {
-        // R = v² / (n·g): Shahed ~40 blocks, missile ~580 (4.5 g at 8 blocks/tick), B-2 ~690 (description BomberEntity)
-        assertEquals(40.1, WeaponSpec.DRONE.airframe().turnRadius(WeaponSpec.DRONE.airframe().cruiseSpeed()), 0.1);
+        // R = v² / (n·g): Shahed ~128 blocks (2 g at 2.5 blocks/tick), Lancet ~35 (3 g at 1.6), missile ~580 (4.5 g at
+        // 8 blocks/tick), B-2 ~690 (description BomberEntity)
+        assertEquals(127.6, WeaponSpec.DRONE.airframe().turnRadius(WeaponSpec.DRONE.airframe().cruiseSpeed()), 0.1);
+        assertEquals(34.8, WeaponSpec.LOITER.airframe().turnRadius(WeaponSpec.LOITER.airframe().cruiseSpeed()), 0.1);
         assertEquals(580.5, WeaponSpec.MISSILE.airframe().turnRadius(WeaponSpec.MISSILE.airframe().cruiseSpeed()), 0.1);
         assertEquals(687.5, WeaponSpec.BUNKER.airframe().turnRadius(WeaponSpec.BUNKER.airframe().cruiseSpeed()), 0.1);
     }

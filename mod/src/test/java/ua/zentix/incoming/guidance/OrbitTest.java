@@ -12,15 +12,19 @@ class OrbitTest {
     /** The Lancet's cruise heading loop and airframe. */
     private static final Autopilot.Turn TURN = Autopilot.Turn.cruise(ua.zentix.incoming.strike.WeaponSpec.LOITER.airframe().handling());
 
+    private static final ua.zentix.incoming.strike.WeaponSpec.Handling H = ua.zentix.incoming.strike.WeaponSpec.LOITER.airframe().handling();
+
     /**
-     * All radii chosen by the patroller (32–48), both directions of flight, approach from 12 sides, from 60–600 blocks
+     * All radii chosen by the patroller about a still target (the spread of {@link
+     * ua.zentix.incoming.strike.WeaponSpec.Handling#orbitRadius}), both directions of flight, approach from 12 sides, from 60–600 blocks
      *  and with a course past the center to ±40°: entering the circle, and then the craft maintains its line within {@link Orbit#TOLERANCE}.
      */
     @Test
     void capturesAndHoldsCircleFromAnyApproach() {
         double worst = 0;
         String where = "";
-        for (double radius = 32; radius <= 48; radius += 4) {
+        double least = H.orbitRadius(SPEED, 0), spread = H.loiter().orbitSpread();
+        for (double radius = least; radius <= least * (1 + spread) + 1e-9; radius += least * spread / 4) {
             for (int side : new int[]{1, -1}) {
                 for (int dir = 0; dir < 12; dir++) {
                     for (double start : new double[]{60, 150, 600}) {
@@ -77,7 +81,7 @@ class OrbitTest {
         for (double v : new double[]{0.1, 0.3, 0.6}) {
             for (boolean circling : new boolean[]{false, true}) {
                 for (int side : new int[]{1, -1}) {
-                    Orbit orbit = new Orbit(40, side);
+                    Orbit orbit = new Orbit(H.orbitRadius(SPEED, v), side);
                     Vec3 center = Vec3.ZERO, pos = new Vec3(300, 0, -200);
                     FlightController flight = new FlightController(FlightController.anglesTo(pos, center)[0], 0);
                     int captured = -1;
@@ -93,10 +97,7 @@ class OrbitTest {
                     }
                     String what = "v=" + v + (circling ? " in a circle" : " straight") + " side=" + side;
                     assertTrue(captured >= 0 && captured < 600, "didn't make it to the circle: " + what);
-                    // Downwind the circle about a moving centre asks up to (v + u)² / r: beyond the sustained load the
-                    // craft holds the tightest turn it has, (v + u)² / a, and drifts out by the difference.
-                    double drift = Math.max(0, (SPEED + v) * (SPEED + v) / TURN.envelope().accel() - 40);
-                    double allowed = (circling && v > 0.3 ? 2 * Orbit.TOLERANCE : Orbit.TOLERANCE) + drift;
+                    double allowed = circling && v > 0.3 ? 2 * Orbit.TOLERANCE : Orbit.TOLERANCE;
                     assertTrue(worst <= allowed, "left the circle " + worst + ": " + what);
                 }
             }

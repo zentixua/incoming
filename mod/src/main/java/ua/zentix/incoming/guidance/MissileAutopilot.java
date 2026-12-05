@@ -16,7 +16,6 @@ public final class MissileAutopilot {
     private static final double CLIMB_ABOVE_RELIEF = 25;
 
     private final WeaponSpec.Airframe air;
-    private final Autopilot.Turn climbTurn;
     private final Autopilot.Turn cruiseTurn;
     private final Autopilot.Turn diveTurn;
     /** Terrain ahead. */
@@ -34,7 +33,6 @@ public final class MissileAutopilot {
 
     public MissileAutopilot(WeaponSpec.Airframe air) {
         this.air = air;
-        this.climbTurn = Autopilot.Turn.climb(air.handling());
         this.cruiseTurn = Autopilot.Turn.cruise(air.handling());
         this.diveTurn = new Autopilot.Turn(cruiseTurn.ticks(), air.handling().dive());
     }
@@ -96,7 +94,7 @@ public final class MissileAutopilot {
         if (c.phase() == FlightPhase.CLIMB) {
             // Turbine gains thrust; missile transitions from ascent to terrain-hugging descent.
             c.throttle(air, air.cruiseSpeed());
-            double terrain = relief.reliefAhead(c, nav, climbTurn, air, reapproach.extending());
+            double terrain = relief.reliefAhead(c, nav, cruiseTurn, air, reapproach.extending());
             c.holdAltitude(Math.max(terrain + CLIMB_ABOVE_RELIEF, aim.y + air.cruiseHeight()), h, h.cruise());
             // Turbine at cruise: climb speed is slightly lower (altitude/speed exchange); allow 5% for it.
             if (c.speed() >= air.cruiseSpeed() * 0.95 && c.phaseAge() > 40) c.setPhase(FlightPhase.CRUISE);
@@ -104,7 +102,7 @@ public final class MissileAutopilot {
         // Target inside turning circle (moved sideways during attack, retargeted, player teleported): cancel
         // attack, continue straight until target leaves the circle, then approach again. A dive judges by its own envelope.
         boolean diving = c.phase() == FlightPhase.TERMINAL;
-        Autopilot.Turn turn = c.phase() == FlightPhase.CLIMB ? climbTurn : diving ? diveTurn : cruiseTurn;
+        Autopilot.Turn turn = diving ? diveTurn : cruiseTurn;
         WeaponSpec.Attack attack = air.attack();
         boolean outOfTurn = reapproach.update(c, nav, n, attack.reattackMin(), air.reachPad(), turn.envelope(), finalLeg);
         if (outOfTurn && (c.phase() == FlightPhase.TERMINAL || c.phase() == FlightPhase.POP_UP)) c.setPhase(FlightPhase.CRUISE);
@@ -131,7 +129,7 @@ public final class MissileAutopilot {
             c.setPhase(FlightPhase.TERMINAL);
         }
         // The phase may have changed above (reapproach, pop-up, dive): steer within the envelope the pitch plane uses.
-        turn = c.phase() == FlightPhase.CLIMB ? climbTurn : c.phase() == FlightPhase.TERMINAL ? diveTurn : cruiseTurn;
+        turn = c.phase() == FlightPhase.TERMINAL ? diveTurn : cruiseTurn;
 
         switch (c.phase()) {
             case CRUISE -> {

@@ -30,7 +30,6 @@ public final class DroneAutopilot {
     private static final double PATH_AHEAD = 90;
 
     private final WeaponSpec.Airframe air;
-    private final Autopilot.Turn climbTurn;
     private final Autopilot.Turn cruiseTurn;
     private final Autopilot.Turn diveTurn;
     /** Terrain ahead. */
@@ -58,7 +57,6 @@ public final class DroneAutopilot {
 
     public DroneAutopilot(WeaponSpec.Airframe air) {
         this.air = air;
-        this.climbTurn = Autopilot.Turn.climb(air.handling());
         this.cruiseTurn = Autopilot.Turn.cruise(air.handling());
         this.diveTurn = new Autopilot.Turn(cruiseTurn.ticks(), air.handling().dive());
     }
@@ -101,7 +99,7 @@ public final class DroneAutopilot {
         Bearing n = Bearing.of(c.position(), nav);
         FlightPhase ph = c.phase();
         WeaponSpec.Handling h = air.handling();
-        Autopilot.Turn turn = ph == FlightPhase.CLIMB ? climbTurn : ph == FlightPhase.TERMINAL ? diveTurn : cruiseTurn;
+        Autopilot.Turn turn = ph == FlightPhase.TERMINAL ? diveTurn : cruiseTurn;
 
         if (ph == FlightPhase.CLIMB) {
             // Propeller at full RPM; speed after booster falls toward cruise.
@@ -117,7 +115,7 @@ public final class DroneAutopilot {
         // check target line last: block trace costs more than other conditions. Do not check during dive: the dive arc lies
         // above the clear line.
         boolean window = (c.phase() == FlightPhase.CRUISE || c.phase() == FlightPhase.CLIMB) && finalLeg && b.pitch() >= DIVE_PITCH && !outOfTurn
-                && (Autopilot.onCourse(c, n, cruiseTurn) || b.horizontal() <= air.attack().reattackMin());
+                && Autopilot.onCourse(c, n, cruiseTurn);
         boolean masked = window && sight.masked(c, aim, b, air.reachPad(), h.dive(), air.diveSpeed());
         if (!window) {
             sight.forget();
@@ -142,7 +140,7 @@ public final class DroneAutopilot {
             c.throttle(air, air.diveSpeed());
             c.flight().arcPitch(b.pitch(), c.speed(), b.distance(), h.dive(), overObstacle);
         }
-        Autopilot.steer(c, outOfTurn, n, c.phase() == FlightPhase.CLIMB ? climbTurn : c.phase() == FlightPhase.TERMINAL ? diveTurn : cruiseTurn);
+        Autopilot.steer(c, outOfTurn, n, c.phase() == FlightPhase.TERMINAL ? diveTurn : cruiseTurn);
     }
 
     /**

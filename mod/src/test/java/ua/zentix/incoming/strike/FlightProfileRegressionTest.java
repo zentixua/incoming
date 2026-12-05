@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class FlightProfileRegressionTest {
     @Test
     void loiterKeepsItsOrbitAndDiveSettings() {
-        assertEquals(new WeaponSpec.Loiter(40, 140, 25, 20, 0.8, 0.4, 30, 15, 40, 30, 15, 40),
+        assertEquals(new WeaponSpec.Loiter(1.2, 0.25, 140, 25, 20, 0.8, 0.4, 30, 15, 40, 30, 15, 40),
                 WeaponSpec.LOITER.airframe().handling().loiter());
     }
 

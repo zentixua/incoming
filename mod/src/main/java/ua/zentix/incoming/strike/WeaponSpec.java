@@ -426,14 +426,16 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
         }
 
         /**
-         * Attack geometry at {@code x}, from the airframe at that scale's speeds ({@link Attack}): re-attack inside
-         * {@link #REATTACK_SHARE} of the turn radius; a pop-up ({@link #popUp}) starts where a pull-up to the climb angle
-         * and the dive from it reach the target ({@link #popUpRange}), and needs the heading settled before it.
+         * Attack geometry at {@code x}, from the airframe at that scale's speeds ({@link Attack}): the turn circle
+         * cancels an attack only beyond the dive envelope's own turn radius at cruise speed, which the dive still swings
+         * onto; a pop-up ({@link #popUp}) starts where a pull-up
+         * to the climb angle and the dive from it reach the target ({@link #popUpRange}), and needs the heading settled
+         * before it.
          */
         public Attack attack(double x) {
             if (handling == null) return Attack.NONE;
             double v = cruiseSpeed(x);
-            double reattack = REATTACK_SHARE * handling.radius(v);
+            double reattack = handling.dive().radius(v);
             if (!popUp) return new Attack(reattack, 0, 0);
             double range = popUpRange(x);
             return new Attack(reattack, range, range + v * ua.zentix.incoming.guidance.FlightController.COURSE * handling.cruise().lag());
@@ -457,12 +459,6 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
             double delay = v * cruise.lag() * (1 + ua.zentix.incoming.guidance.FlightController.PATH);
             return delay + r * Math.sin(gamma) + d * Math.cos(Math.atan(height / d));
         }
-
-        /**
-         * Re-attack bound in turn radii ({@link Attack#reattackMin}): closer than this the turn circle does not cancel the
-         * attack, the fuze or the dive's own envelope covers a small miss.
-         */
-        public static final double REATTACK_SHARE = 0.4;
 
         /** Terrain sensor reach on world flight scale, blocks: {@link #reliefSeconds} at cruise. */
         public double reliefLookahead() {
@@ -601,6 +597,15 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
         }
 
         /**
+         * Loiter orbit radius about a target moving at {@code targetSpeed} blocks/tick: the circle about a moving centre
+         * asks up to (v + u)² / r downwind, so the tightest circle the airframe holds is (v + u)² / a, times
+         * {@link Loiter#orbitMargin}. Smaller, it drifts off the circle by the difference.
+         */
+        public double orbitRadius(double speed, double targetSpeed) {
+            return loiter.orbitMargin() * radius(speed + targetSpeed);
+        }
+
+        /**
          * Altitude/speed exchange, game coefficient, not physical: Δv = −{@value} · g · sin γ per tick (γ
          * flight-path angle). Energy conservation would give 1 · g; game speeds and engine recovering in a second
          * or two hide this, so exchange is 2.5 times stronger: Shahed loses ~13% climbing at 15°, accelerates
@@ -632,8 +637,14 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     /**
      * Loiter and attack settings, in blocks, ticks and degrees. Gameplay tuning, not real flight physics.
      * Variation is uniform: minimum + spread * random. Turns follow the airframe ({@link Handling}).
+     *
+     * @param orbitMargin orbit radius over the tightest circle about the target ({@link Handling#orbitRadius}): the
+     *                    heading field's convergence turns on top of the circle, so a circle flown at the full load
+     *                    leaves nothing for it (est.)
+     * @param orbitSpread salvo spread of the orbit radius: each munition takes 1 to 1 + spread times it, so a salvo's
+     *                    circles do not lie on one line
      */
-    public record Loiter(double radius, double strikeNow, int diveTicks, double missedBy,
+    public record Loiter(double orbitMargin, double orbitSpread, double strikeNow, int diveTicks, double missedBy,
                          double variationMin, double variationSpread, double launchClearance, double terrainClearance,
                          int climbTicks, double immediateDivePitch, double immediateDivePad, double divePitch) {}
 
@@ -700,8 +711,8 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     /**
      * Guided-projectile attack geometry, derived from the airframe ({@link Airframe#attack}).
      *
-     * @param reattackMin within this horizontal range, turning-circle condition does not cancel attack: proximity
-     * fuze covers small miss; after passing, approach again. Below turning radius
+     * @param reattackMin within this horizontal range, turning-circle condition does not cancel attack: the dive
+     * envelope's turn at cruise speed swings onto the point (v²/a_dive)
      * @param terminalRange popup starts this far from target (0 none): {@link Airframe#popUpRange}
      * @param popUpMinRange minimum approach distance for popup: closer lacks climb room; exceeds {@code
      * terminalRange} by attack-heading acquisition distance
@@ -1166,12 +1177,12 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     // ---- our own game flight model ({@link Handling}, {@link Ballistic}): game values, not physical.
 
     /**
-     * Shahed (game values, not physical, chosen for the block-scale routes): 6.36 g sustained, the 40-block turn at
-     * 50 m/s; 11.9 g in the dive; rolls at 190°/s (its turn builds in under half a second); response 0.15 s; climbs up to
-     * 15°. Engine recovers speed over ~20 ticks (0.05 fraction/tick: the climb speed loss is a look, ~13 % at 15°,
+     * Shahed: 2 g sustained (est.: no load factor of the Shahed-136 is published; a propeller delta-wing cruise drone),
+     * the 128-block turn at 50 m/s, banked up to atan 2 = 63°; 11.9 g in the dive (game value, not physical); rolls at
+     * 190°/s (its turn builds in under half a second); response 0.15 s; climbs up to 15°. Engine recovers speed over ~20 ticks (0.05 fraction/tick: the climb speed loss is a look, ~13 % at 15°,
      * {@link Handling#TRADE}), acceleration capped at 0.057 blocks/tick².
      */
-    static final Handling DRONE_HANDLING = new Handling(6.36, 11.9, 190, 0.15, 15, 12, 0.057, 0.05);
+    static final Handling DRONE_HANDLING = new Handling(2, 11.9, 190, 0.15, 15, 12, 0.057, 0.05);
 
     /**
      * Cruise missile: 4.5 g sustained, 10 g in the dive (chosen game values: no load factor of a Tomahawk or Kh-101 is
@@ -1181,11 +1192,12 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     static final Handling MISSILE_HANDLING = new Handling(4.5, 10, 90, 0.15, 20, 12, 0.4, 0.2775);
 
     /**
-     * Lancet (game values, not physical): 3.42 g, the 31-block turn at 32 m/s; 22.8 g in the dive, its sharp banked
+     * Lancet: 3 g sustained (est.: no load factor of the Lancet-3 is published; a light X-wing airframe), the 35-block
+     * turn at 32 m/s, banked up to atan 3 = 72°; 22.8 g in the dive (game value, not physical), its sharp banked
      * correction at 80 m/s; rolls at 400°/s, response 0.1 s (est.: the dive corrects at camera rate, a small airframe).
      */
-    static final Handling LOITER_HANDLING = new Handling(3.42, 22.8, 400, 0.1, 15, 12, 0.1, 0.08,
-            new Loiter(40, 140, 25, 20, 0.8, 0.4, 30, 15, 40, 30, 15, 40), null);
+    static final Handling LOITER_HANDLING = new Handling(3, 22.8, 400, 0.1, 15, 12, 0.1, 0.08,
+            new Loiter(1.2, 0.25, 140, 25, 20, 0.8, 0.4, 30, 15, 40, 30, 15, 40), null);
 
     /**
      * B-2 (game values, not physical): 8.55 g, the 690-block turn at 240 m/s (a real B-2 turns far wider); rolls at

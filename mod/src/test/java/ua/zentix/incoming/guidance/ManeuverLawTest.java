@@ -131,7 +131,7 @@ class ManeuverLawTest {
         Vec3 center = new Vec3(0, 64, 0);
         Vec3 pos = new Vec3(r.nextDouble(-200, 200), 64 + air.cruiseHeight(), -300);
         FlightController f = new FlightController((float) r.nextDouble(-180, 180), 0);
-        Orbit orbit = new Orbit(air.handling().loiter().radius(), r.nextBoolean() ? 1 : -1);
+        Orbit orbit = new Orbit(air.handling().orbitRadius(air.cruiseSpeed(), 0), r.nextBoolean() ? 1 : -1);
         double speed = air.cruiseSpeed();
         List<Tick> log = new ArrayList<>();
         int diveAt = 400 + r.nextInt(200);

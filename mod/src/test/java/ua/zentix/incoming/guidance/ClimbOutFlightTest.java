@@ -43,7 +43,7 @@ class ClimbOutFlightTest {
         Bearing bearing = Bearing.of(start, aim);
         assertTrue(bearing.horizontal() < LOITER.strikeNow());
         assertTrue(bearing.pitch() < LOITER.immediateDivePitch());
-        assertTrue(bearing.horizontal() > LOITER.radius() + LOITER.immediateDivePad());
+        assertTrue(bearing.horizontal() > HANDLING.orbitRadius(AIR.cruiseSpeed(), 0) + LOITER.immediateDivePad());
         AutopilotPropertiesTest.Ground columns = (x, z) -> ground.at(Math.floor(x) + 0.5, Math.floor(z) + 0.5);
         assertEquals(Double.POSITIVE_INFINITY, AutopilotPropertiesTest.blockedAt(columns, start, aim, 0.01),
                 "clear camera ray to the face of the selected block");
@@ -73,7 +73,7 @@ class ClimbOutFlightTest {
             if (side == 0) {
                 craft.flight.steerYaw(bearing.yaw(), turn.ticks(), craft.speed, turn.envelope());
                 if (bearing.pitch() >= LOITER.immediateDivePitch()
-                        || bearing.horizontal() <= LOITER.radius() + LOITER.immediateDivePad()) {
+                        || bearing.horizontal() <= HANDLING.orbitRadius(AIR.cruiseSpeed(), 0) + LOITER.immediateDivePad()) {
                     craft.setPhase(FlightPhase.TERMINAL);
                 }
             }
@@ -103,7 +103,7 @@ class ClimbOutFlightTest {
         int firstSide = 0;
         for (craft.tick = 1; craft.tick < 1000 && craft.pos.z < 150; craft.tick++) {
             boolean climbing = craft.phase == FlightPhase.CLIMB;
-            Autopilot.Turn turn = climbing ? Autopilot.Turn.climb(HANDLING) : Autopilot.Turn.cruise(HANDLING);
+            Autopilot.Turn turn = Autopilot.Turn.cruise(HANDLING);
             double floor = floor(craft);
             craft.throttle(AIR, AIR.cruiseSpeed());
             double reach = Math.min(ClimbOut.REACH, craft.pos.subtract(AIM).horizontalDistance());
@@ -118,7 +118,7 @@ class ClimbOutFlightTest {
             } else if (climbing) {
                 craft.flight.steerYaw(Bearing.of(craft.pos, AIM).yaw(), turn.ticks(), craft.speed, turn.envelope());
             } else {
-                new Orbit(LOITER.radius(), 1).steer(craft.flight, craft.pos, AIM, Vec3.ZERO, craft.speed, Autopilot.Turn.cruise(HANDLING));
+                new Orbit(HANDLING.orbitRadius(AIR.cruiseSpeed(), 0), 1).steer(craft.flight, craft.pos, AIM, Vec3.ZERO, craft.speed, Autopilot.Turn.cruise(HANDLING));
             }
             if (climbing && craft.phaseAge() > LOITER.climbTicks()) craft.setPhase(FlightPhase.CRUISE);
             Vec3 collision = collision(craft, ground);
