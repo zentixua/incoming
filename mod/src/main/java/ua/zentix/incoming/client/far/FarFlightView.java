@@ -16,6 +16,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import ua.zentix.incoming.client.ClientWeaponSpec;
 import ua.zentix.incoming.client.ClientWeaponSpec.At;
@@ -38,6 +39,7 @@ import ua.zentix.incoming.warhead.GroundMaterial;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import ua.zentix.incoming.client.render.FarModels;
+import ua.zentix.incoming.client.render.PlumeRenderer;
 import ua.zentix.incoming.client.render.ProjectilePose;
 import ua.zentix.incoming.client.render.WeaponModels;
 import ua.zentix.incoming.entity.FlightPhase;
@@ -59,11 +61,11 @@ import java.util.Map;
  * longer than {@link FarModels#MODEL_FROM} pixels onscreen; smaller becomes a circle of silhouette area at real
  * angular size, below {@link Sight#MIN_PIXELS} spot size a proportionally fainter spot ({@link Sight#body}): same
  * sky coverage; smooth transition between. Own colour under skylight, haze in opacity ({@link Sight}).</li>
- * <li>Plume is light ({@link Sight#light}) behind body: daytime spark, nighttime dark-adapted eye glare and veil
- * over kilometres. Missile cruise turbofan and Shahed engine do not glow at night — almost no plume. One plume
- * near and far ({@link Flame} from {@link FlameModel}): entity glare and veil are here too, while light core from
- * 0.8 render distance replaces its jet ({@link #flameCore}); otherwise at render edge where entity appears, far
- * plume would vanish entirely while jet there is fogged and lacks glare. Also lights surrounding smoke and
+ * <li>Plume behind body: the near jet itself ({@code PlumeRenderer#far}, a pixel streak far away), with glare and veil of its light
+ * ({@link Sight#light}): nighttime dark-adapted eye glare and veil over kilometres. Missile cruise turbofan and Shahed engine do not
+ * glow at night — almost no plume. One plume near and far ({@link Flame} from {@link FlameModel}): entity glare and veil are here
+ * too, while this jet from 0.8 render distance replaces the entity's ({@link #flameCore}); otherwise at render edge where entity
+ * appears, far plume would vanish entirely while jet there is fogged and lacks glare. Also lights surrounding smoke and
  * ribbons ({@link FxLights}).</li>
  * <li>Trail is a ribbon through nozzle path points ({@link TrailPoints}), shared near and far from launch to
  * trail end (tapers there): width, density, buoyancy and lifetime follow trail law ({@link TrailModel}) from
@@ -120,6 +122,8 @@ public final class FarFlightView {
     /** Trail-bend seed (with point-owner number, unique to each trail). */
     private static final long BENDS = 0x3C6EF372FE94F82AL;
     private static final float[] ANGLES = new float[3];
+    /** A distant jet's axes ({@link PlumeRenderer#far}): heading and pitch of the path, as the near model's. */
+    private static final Quaternionf ROTATION = new Quaternionf();
     private static final ProjectilePose POSE = new ProjectilePose();
     private static final BlockPos.MutableBlockPos PROBE = new BlockPos.MutableBlockPos();
     /**
@@ -672,8 +676,15 @@ public final class FarFlightView {
                 int fc = flame.lightColor();
                 float open = Mth.lerp(view.partial(), f.openPrev, f.open);
                 double seen = flame.brightness() * view.exposure();
+                // the jet itself is the near jet's model at any range (PlumeRenderer), not a disc of its area; the light model gives the
+                // glare and veil in the eye
                 out.light(BACK[0], BACK[1], BACK[2], flame.lightRadius(), seen * ft, ft, view.pixel(),
-                        channel(fc, 0), channel(fc, 1), channel(fc, 2), vis * core, vis * open, LIGHT);
+                        channel(fc, 0), channel(fc, 1), channel(fc, 2), 0, vis * open, LIGHT);
+                if (vis * core > 0) {
+                    ClientWeaponSpec.At jet = f.airframe.nozzle(stage);
+                    PlumeRenderer.far(flame, (float) jet.y(), (float) jet.z(), (float) (vis * core),
+                            ROTATION.rotationYXZ(-ANGLES[0] * Mth.DEG_TO_RAD, ANGLES[1] * Mth.DEG_TO_RAD, 0), POS[0], POS[1], POS[2], view, out);
+                }
                 // plume lights surrounding smoke and ribbons like a fireball, whether eye sees it or not
                 lights.add(BACK[0], BACK[1], BACK[2], flame.lightRadius(), seen, Math.min(1, seen), channel(fc, 0), channel(fc, 1), channel(fc, 2));
                 // also world and eye (HeatPass): no air attenuation to eye — pass computes it
@@ -751,10 +762,10 @@ public final class FarFlightView {
             TrailModel.look(style, age / 20, trail.inverse[i], trail.ice[i] / 20, trail.wind[i], trail.excess[i], trail.rise[i],
                     trail.brunt[i], trail.stability[i], mass * smoke, LOOK);
             double drift = trail.wind[i] * Math.max(0, age - LAG) / 20;
-            // vortices larger than trail bend its axis: averaged Briggs plume is trail spreading plus axis wandering;
-            // launch-cloud point stays in its cloud (wind drifts it, trail vortices do not bend it)
-            if (cloud != null) BEND[0] = BEND[1] = BEND[2] = 0;
-            else bend(trail, i, style, age);
+            // vortices larger than trail bend its axis: averaged Briggs plume is trail spreading plus axis wandering; one axis
+            // for every point, a launch cloud's too (its ribbon is the trail's matter and the jet column; the cloud's own matter
+            // is the cloud's): an unbent point among bent ones would step the axis by a whole bend, as wide as the tube there
+            bend(trail, i, style, age);
             end(LOOK, trail.x[i] + air.wind().x() * drift + BEND[0] - cam.x, trail.y[i] + LOOK[2] + BEND[1] - cam.y,
                     trail.z[i] + air.wind().z() * drift + BEND[2] - cam.z, trail.light[i], view, i, trail.path[i], age);
             EOWNER[i] = trail.owner[i];
@@ -762,10 +773,14 @@ public final class FarFlightView {
             long p = trail.prev[i];
             int pi = trail.holds(p) ? TrailPoints.index(p) : -1;
             if (pi >= 0 && DRAWN[pi] == frame && DRAWN[ANCHOR[pi]] == frame) {
-                if (anchor(trail, pi, i, LOOK[4])) {
-                    if (START[ANCHOR[pi]] == frame) cap(out, ANCHOR[pi], i, true);
-                    segment(out, ANCHOR[pi], i);
+                if (anchor(trail, pi, i, LOOK[4]) && (trail.last[i] || wide(END[ANCHOR[pi]], END[i]))) {
+                    if (START[ANCHOR[pi]] == frame) {
+                        END[ANCHOR[pi]].tip = true;
+                        cap(out, ANCHOR[pi], i, true);
+                    }
                     // the last point of a trail: its piece drawn now, a tube's end beyond it
+                    if (trail.last[i]) END[i].tip = true;
+                    segment(out, ANCHOR[pi], i);
                     if (trail.last[i]) {
                         settle(out, i);
                         cap(out, i, ANCHOR[pi], false);
@@ -971,32 +986,45 @@ public final class FarFlightView {
     }
 
     /**
-     * Trail axis bend at point i aged age ticks into {@link #BEND}: interpolate whole-age bends computed once
-     * per tick by point ({@link TrailPoints#bend}). {@link TrailModel#wander} is point's most expensive frame
-     * calculation, while axis moves fractions of a metre per tick (TrailModelTest.bendsMoveSmoothly).
+     * Trail axis bend at point i aged age ticks into {@link #BEND}: interpolate bends computed at knots of the point's age
+     * ({@link #knotAfter}, {@link TrailPoints#bend}). {@link TrailModel#wander} is the point's most expensive calculation, while
+     * the axis moves on the time of its eddies' turnover (11.7 s and longer) and grows as the square root of age: knots an
+     * eighth of the age apart, at most a second, follow it within 3 % of its swing (a knot every tick: 0.6 %, the law's own kinks;
+     * FarFlightViewTest.bendKnotsFollowTheLaw)
+     * at one call a second for a point older than 8 s, where every tick's call cost a 100-strike raid's launch clouds 1.8 ms of
+     * the render thread at the 95th percentile.
      */
     private static void bend(TrailPoints trail, int i, Trail style, double age) {
-        int k = (int) Math.floor(age), o = 6 * i;
+        int k0 = trail.bendAge[i], o = 6 * i;
         float[] b = trail.bend;
-        if (trail.bendAge[i] != k) {
-            if (trail.bendAge[i] == k - 1) {
+        if (k0 < 0 || age < k0 || age >= knotAfter(k0)) {
+            int k1 = k0 < 0 ? -1 : knotAfter(k0);
+            if (k1 >= 0 && age >= k1 && age < knotAfter(k1)) {
+                // the next interval: its start is the last one's end
                 System.arraycopy(b, o + 3, b, o, 3);
+                k0 = k1;
             } else {
-                wanderAt(trail, i, style, k);
+                k0 = (int) Math.floor(age);
+                wanderAt(trail, i, style, k0);
                 b[o] = (float) BEND[0];
                 b[o + 1] = (float) BEND[1];
                 b[o + 2] = (float) BEND[2];
             }
-            wanderAt(trail, i, style, k + 1);
+            wanderAt(trail, i, style, knotAfter(k0));
             b[o + 3] = (float) BEND[0];
             b[o + 4] = (float) BEND[1];
             b[o + 5] = (float) BEND[2];
-            trail.bendAge[i] = k;
+            trail.bendAge[i] = k0;
         }
-        double f = age - k;
+        double f = (age - k0) / (knotAfter(k0) - k0);
         BEND[0] = b[o] + (b[o + 3] - b[o]) * f;
         BEND[1] = b[o + 1] + (b[o + 4] - b[o + 1]) * f;
         BEND[2] = b[o + 2] + (b[o + 5] - b[o + 2]) * f;
+    }
+
+    /** The bend's knot after age k ticks ({@link #bend}): an eighth of the age on, one tick at least, a second at most. */
+    static int knotAfter(int k) {
+        return k + Math.clamp(k / 8, 1, 20);
     }
 
     /** Point i's {@link TrailModel#wander} at age ticks into {@link #BEND}. */
@@ -1017,7 +1045,8 @@ public final class FarFlightView {
      * Whether trail point i, after point p, closes a ribbon piece: it is the trail's last point, or the path from p to i crosses
      * a line of a fixed grid along the projectile's path whose step is about the trail's visible width there ({@link #PIECE_WIDTHS} σ
      * of the law, to the power of two below: a grid of whole steps never slides as the trail ages, and halves its pieces only when
-     * the trail has doubled). A piece shorter than its own width (3–5σ each side) is a sliver across the trail, and at a bend or the
+     * the trail has doubled; {@link #wide} may still pass over a grid point for a frame as the drawn ends rise and drift, a shift
+     * of a few pixels against strips tens of pixels wide). A piece shorter than its own width (3–5σ each side) is a sliver across the trail, and at a bend or the
      * launcher, where points lie metres apart, such slivers fan out from one point; bends smaller than the trail's width do not
      * show.
      */
@@ -1025,6 +1054,17 @@ public final class FarFlightView {
         if (trail.last[i]) return true;
         double step = Math.scalb(1.0, Math.getExponent(Math.max(PIECE_WIDTHS * sigma, 1e-3)));
         return Math.floor(trail.path[i] / step) != Math.floor(trail.path[p] / step);
+    }
+
+    /**
+     * Whether the drawn piece from end a to end b is at least half as long as its strip is wide ({@link FarSprites.End#half}, the
+     * larger end): the path grid ({@link #anchor}) measures the flight's path, while the drawn ends lie where rise, drift and bends
+     * carry them, and a trail's first piece runs only to the next grid line; near the eye a thick young trail would otherwise lay
+     * pieces of a few metres under strips 30–70 m wide, slivers whose ends' across lines cross into folds and straight cuts.
+     */
+    static boolean wide(FarSprites.End a, FarSprites.End b) {
+        double dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+        return Math.sqrt(dx * dx + dy * dy + dz * dz) >= Math.max(a.half(), b.half());
     }
 
     /**
@@ -1053,7 +1093,8 @@ public final class FarFlightView {
             JOINT[1] = NY[s];
             JOINT[2] = NZ[s];
         }
-        SmokeRibbons.taper(view, out, a, dx / d, dy / d, dz / d, start, SmokeRibbons.noiseSeed(EOWNER[s]), JOINT);
+        SmokeRibbons.taper(view, out, a, dx / d, dy / d, dz / d, start, FarSprites.RibbonShape.shareAt(view.far(), a, to),
+                SmokeRibbons.noiseSeed(EOWNER[s]), JOINT);
         if (start && !Float.isNaN(JOINT[0])) {
             NX[s] = JOINT[0];
             NY[s] = JOINT[1];
@@ -1086,20 +1127,25 @@ public final class FarFlightView {
         FarSprites.End e0 = END[p], e1 = END[a], e2 = END[b];
         PEND[a] = -1;
         if (mitre(e0, e1, e2)) {
+            e1.strip = (float) Math.min(FarSprites.RibbonShape.stripShare(seen.far(), e0, e1),
+                    FarSprites.RibbonShape.stripShare(seen.far(), e1, e2));
             draw(out, p, a);
             return;
         }
         double l1 = Math.sqrt(sq(e1.x - e0.x) + sq(e1.y - e0.y) + sq(e1.z - e0.z)), l2 = Math.sqrt(sq(e2.x - e1.x) + sq(e2.y - e1.y) + sq(e2.z - e1.z));
+        e1.tip = true;
         draw(out, p, a);
         if (l1 > 1e-6 && ACROSS[a] == frame) {
             JOINT[0] = NX[a];
             JOINT[1] = NY[a];
             JOINT[2] = NZ[a];
-            SmokeRibbons.taper(seen, out, e1, (e1.x - e0.x) / l1, (e1.y - e0.y) / l1, (e1.z - e0.z) / l1, false, SmokeRibbons.noiseSeed(EOWNER[a]), JOINT);
+            SmokeRibbons.taper(seen, out, e1, (e1.x - e0.x) / l1, (e1.y - e0.y) / l1, (e1.z - e0.z) / l1, false,
+                    FarSprites.RibbonShape.shareAt(seen.far(), e1, e0), SmokeRibbons.noiseSeed(EOWNER[a]), JOINT);
         }
         ACROSS[a] = 0;
         if (l2 > 1e-6) {
-            SmokeRibbons.taper(seen, out, e1, (e1.x - e2.x) / l2, (e1.y - e2.y) / l2, (e1.z - e2.z) / l2, true, SmokeRibbons.noiseSeed(EOWNER[a]), JOINT);
+            SmokeRibbons.taper(seen, out, e1, (e1.x - e2.x) / l2, (e1.y - e2.y) / l2, (e1.z - e2.z) / l2, true,
+                    FarSprites.RibbonShape.shareAt(seen.far(), e1, e2), SmokeRibbons.noiseSeed(EOWNER[a]), JOINT);
             if (!Float.isNaN(JOINT[0])) {
                 NX[a] = JOINT[0];
                 NY[a] = JOINT[1];
@@ -1258,12 +1304,12 @@ public final class FarFlightView {
             sb.append(String.format(Locale.ROOT, "; nearest %s: %.0f blocks, t %.2f, body %.1f px α %.2f",
                     name(f.track), nearD, nearT, nearBody, nearBodyAlpha));
             if (nearModel > 0) sb.append(String.format(Locale.ROOT, ", model %.1f px (%s)", nearModel, nearCoarse ? "coarse" : "full"));
-            if (nearFlame > 0) sb.append(String.format(Locale.ROOT, ", flame %.1f px α %.2f", nearFlame, nearFlameAlpha));
+            if (nearFlame > 0) sb.append(String.format(Locale.ROOT, ", flame light %.1f px α %.2f", nearFlame, nearFlameAlpha));
             if (f.visTarget < 1) sb.append(", behind terrain");
         }
         Far g = flameOf;
         if (g != null) {
-            sb.append(String.format(Locale.ROOT, "; flames %d, nearest %s (%s): %.0f blocks, core %.1f px α %.2f share %.2f, glare %.1f px, veil %.1f px",
+            sb.append(String.format(Locale.ROOT, "; flames %d, nearest %s (%s): %.0f blocks, light core %.1f px α %.2f (not drawn: the jet is) share %.2f, glare %.1f px, veil %.1f px",
                     flames, name(g.track), g.track.fromServer() ? "packets" : "entity", flameD, flameCorePx,
                     flameCoreAlpha, flameShare, flameGlarePx, flameVeilPx));
         }

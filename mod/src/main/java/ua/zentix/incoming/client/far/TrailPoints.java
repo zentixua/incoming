@@ -39,8 +39,8 @@ final class TrailPoints {
     /** Point height above ground at birth, m ({@code TrailModel.wander}: vortices do not bend axis into ground); unknown ground — infinity. */
     final float[] clearance = new float[CAPACITY];
     /**
-     * Axis bends ({@code TrailModel.wander}) at whole ages k and k + 1, ticks (x, y, z — six numbers per point):
-     * frame interpolates, computed once per tick rather than each frame. bendAge is k (−1 — not computed).
+     * Axis bends ({@code TrailModel.wander}) at the knots k and the next ({@code FarFlightView.knotAfter}), ages in ticks (x, y, z —
+     * six numbers per point): the frame interpolates, each knot computed once. bendAge is k (−1 — not computed).
      */
     final int[] bendAge = new int[CAPACITY];
     final float[] bend = new float[6 * CAPACITY];
