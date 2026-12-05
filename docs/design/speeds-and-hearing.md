@@ -35,8 +35,10 @@ sees ~200 blocks (12 chunks) of real blocks, more with Voxy LODs; a missile is i
 - **Cruise missile: 160 m/s, dive 200.** Three times the Shahed (real five): it crosses the view in about 1.3 s and its
   512-block in-world leg in about 3 s, fast like real footage and still visible; real 250 m/s would leave one second on
   screen (game, not physical). Lengths that stand for flight time scale with it (salvo lanes ±96, so neighbours fly as
-  many seconds apart; in-world leg 512; range 700 × 8); manoeuvre geometry (entry, capture, final leg, attack
-  64/160/185) stays in blocks because the handling keeps turn and pull-up radii.
+  many seconds apart; in-world leg 512; range 700 × 8). Manoeuvre geometry follows from the flight law at this
+  speed (`docs/design/flight-control.md`): the 4.5 g turn has a 580-block radius, the pop-up starts 813 blocks out
+  and the final leg is 1486; the 10 g dive turns on 408 blocks and lies inside the 512-block in-world leg, while the
+  pull-up before it is flown off-world, beyond any view.
 - **Lancet, B-2, ICBM, SAM.** Lancet and B-2 fly at real speed; the ICBM boost is capped by what the client can draw
   (25 blocks/tick); the SAM at 280 m/s out-runs a 200 m/s missile dive.
 - **Grad.** Its speed follows from the fire solution for the range (`ROCKET_FLIGHT`): a battery placed farther away
@@ -46,15 +48,16 @@ sees ~200 blocks (12 chunks) of real blocks, more with Voxy LODs; a missile is i
 
 ### Flight model at these speeds
 
-- **Handling per weapon tempo** (`WeaponSpec.Handling` javadoc): every per-tick number is set for the weapon's game
-  cruise. A craft k times faster than the reference tempo gets turn and pitch rates ×k, their build-up and engine
-  acceleration ×k², per-tick shares (autopilot gains, altitude filter, speed recovery) 1 − (1 − g)^k, so it flies the
-  same paths in blocks: turn radii Shahed 40, missile 76 blocks, the same pull-up and climb-out distances (game, not
-  physical). The Shahed keeps its speed recovery for the altitude-speed trade look (~13 % loss in a 15° climb). The
-  climb-reaction distance before terrain counts flight ticks of the weapon's own altitude filter
-  (`Autopilot.reactionTicks`). A cancelled Shahed dive levels out with its dive agility.
+- **One manoeuvre law** (`WeaponSpec.Handling`, `docs/design/flight-control.md`): each weapon has a load limit in g,
+  a dive load, a roll rate and a response time; turn rate a/v, radius v²/a and bank atan(a/g) follow, so a speed
+  change re-derives every turn, pull-up, waypoint lead and attack distance. Shahed 6.4 g (40-block turn), Lancet
+  3.4 g (31), B-2 8.55 g (687) keep their turns; the missile takes 4.5 g sustained and 10 g in the dive (game values,
+  no published load factor). The Shahed keeps its speed recovery for the altitude-speed trade look (~13 % loss in a
+  15° climb). Terrain is read ahead for `reliefSeconds` of cruise (Shahed 5.1 s = 256 blocks, missile 3.2 s = 512)
+  every 8 blocks of flight and at most every 4 ticks: ~2400 ground columns per flight tick for a missile, ~1500 for a
+  Shahed (unit model over hilly ground). A cancelled Shahed dive levels out with its dive load.
 - **Air defence** (`InterceptShareTest`, 400 raids per class, flight scale 0 / 0.5 / 1): Shahed, missile and Lancet
-  shot down in 100 % of raids at every scale, every interceptor hits; B-2 69.8 % at game scale. Missile ×2.5 also gives
+  shot down in 100 % of raids at every scale, every interceptor hits; B-2 72.5 % at game scale. Missile ×2.5 also gives
   100 %; ×3.125 (real 250 m/s) gives 98.3 %.
 - **SAM minimum range:** a Shahed diving at 70 m/s covers ~68 blocks while a cold-launched interceptor lights its motor;
   the closest diving Shahed a SAM catches is ~50 blocks out at launch, one passing overhead ~36 (`SamPopUpProbeTest`,

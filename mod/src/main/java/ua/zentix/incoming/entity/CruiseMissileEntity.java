@@ -9,6 +9,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.guidance.MissileAutopilot;
+import ua.zentix.incoming.guidance.Route;
 import ua.zentix.incoming.nuclear.NuclearStrikes;
 import ua.zentix.incoming.util.Terrain;
 import ua.zentix.incoming.strike.WeaponSpec;
@@ -41,6 +42,12 @@ public class CruiseMissileEntity extends StrikeProjectile {
 
     private final MissileAutopilot autopilot = new MissileAutopilot(AIR);
 
+    /** Its autopilot flies past a target inside the turn circle and comes back ({@code MissileAutopilot}). */
+    @Override
+    protected Route.Turning turning() {
+        return Route.Turning.of(airframe(), cruiseSpeed(), autopilot.extending());
+    }
+
     public CruiseMissileEntity(EntityType<? extends CruiseMissileEntity> type, Level level) {
         super(type, level);
     }
@@ -52,15 +59,19 @@ public class CruiseMissileEntity extends StrikeProjectile {
 
     /**
      * Already airborne (approach from afar, tests): terrain-hugging flight, 12 blocks above terrain and no lower
-     * than target+12.
+     * than target+12, raised over terrain just ahead ({@link MissileAutopilot#clearAhead}).
      */
     @Override
     public void launch(Vec3 pos, Target target, Vec3 targetPoint, @Nullable UUID owner) {
         double y = autopilot.airborneAltitude(targetPoint, surfaceY(level(), pos.x, pos.z));
         Vec3 start = new Vec3(pos.x, y, pos.z);
         super.launch(start, target, targetPoint, owner);
+        double clear = autopilot.clearAhead(craft, targetPoint);
+        if (clear > y) {
+            start = new Vec3(pos.x, clear, pos.z);
+            super.launch(start, target, targetPoint, owner);
+        }
         speed = AIR.cruiseSpeed();
-        altitude.reset(y);
         autopilot.approach(Math.sqrt(targetPoint.subtract(start).horizontalDistanceSqr()));
         setPhase(FlightPhase.CRUISE);
     }

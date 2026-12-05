@@ -90,7 +90,7 @@ public class IcbmEntity extends StrikeProjectile {
         if (age >= 40) setPhase(FlightPhase.BOOST);
         // Before tilting, strictly along the silo axis (controller pitch stops at 89°); then the nose follows the real
         // gravity-turn path angle, smoothly after the kick.
-        if (age > ASCENT.pitchOverTick()) flight.holdPitch(-CLIMB[Math.min(age, CLIMB.length - 1)], 0.02, 0.6, 0.05);
+        if (age > ASCENT.pitchOverTick()) flight.slewToPitch(-CLIMB[Math.min(age, CLIMB.length - 1)], 0.02, speed, 0.6, 0.05);
         Vec3 dir = age > ASCENT.pitchOverTick() ? flight.forward() : UP;
         Vec3 next = position().add(dir.scale(speed));
         if (leavesTickingChunks(level, next)) return;

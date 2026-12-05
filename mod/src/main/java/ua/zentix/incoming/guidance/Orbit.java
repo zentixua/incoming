@@ -17,8 +17,6 @@ import net.minecraft.world.phys.Vec3;
 public record Orbit(double radius, int side) {
     /** Field steepness: near the circle, 2° toward it per block of deviation. */
     private static final double CONVERGENCE = Math.toRadians(2);
-    /** Heading-error correction and turn limits (°/tick, °/tick²) for a loitering munition at 1.6 blocks/tick. */
-    private static final double GAIN = 0.1, MAX_RATE = 4.0, MAX_ACCEL = 0.4;
     /** Orbit captured: within this distance of its line and tangent heading within {@link #CAPTURE_YAW}. */
     private static final double CAPTURE_DISTANCE = 4, CAPTURE_YAW = 15;
     /** Maximum blocks the orbiting craft may deviate from its line (including orbit entry). */
@@ -33,13 +31,14 @@ public record Orbit(double radius, int side) {
 
     /**
      * Turn with the field: ground heading that makes motion relative to a center moving at {@code centerVelocity}
-     * follow {@link #heading}; feed-forward is tangent rotation at center-relative speed.
+     * follow {@link #heading}; feed-forward is tangent rotation at center-relative speed; heading loop and airframe
+     * limits {@code turn}.
      */
-    public void steer(FlightController flight, Vec3 pos, Vec3 center, Vec3 centerVelocity, double speed) {
+    public void steer(FlightController flight, Vec3 pos, Vec3 center, Vec3 centerVelocity, double speed, Autopilot.Turn turn) {
         double r = Math.max(1, horizontal(pos, center));
         double heading = heading(pos, center);
         double relative = relativeSpeed(heading, centerVelocity, speed);
-        flight.trackYaw(groundCourse(heading, centerVelocity, relative), side * Math.toDegrees(relative / r), GAIN, MAX_RATE, MAX_ACCEL);
+        flight.trackYaw(groundCourse(heading, centerVelocity, relative), side * Math.toDegrees(relative / r), turn.ticks(), speed, turn.envelope());
     }
 
     /** On orbit: near its line and heading tangent (compensating center motion). */

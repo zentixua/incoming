@@ -9,16 +9,22 @@ class OrbitTest {
     private static final Vec3 CENTER = Vec3.ZERO;
     /** Loitering: 1.6 block/tick. */
     private static final double SPEED = 1.6;
+    /** The Lancet's cruise heading loop and airframe. */
+    private static final Autopilot.Turn TURN = Autopilot.Turn.cruise(ua.zentix.incoming.strike.WeaponSpec.LOITER.airframe().handling());
+
+    private static final ua.zentix.incoming.strike.WeaponSpec.Handling H = ua.zentix.incoming.strike.WeaponSpec.LOITER.airframe().handling();
 
     /**
-     * All radii chosen by the patroller (32–48), both directions of flight, approach from 12 sides, from 60–600 blocks
+     * All radii chosen by the patroller about a still target (the spread of {@link
+     * ua.zentix.incoming.strike.WeaponSpec.Handling#orbitRadius}), both directions of flight, approach from 12 sides, from 60–600 blocks
      *  and with a course past the center to ±40°: entering the circle, and then the craft maintains its line within {@link Orbit#TOLERANCE}.
      */
     @Test
     void capturesAndHoldsCircleFromAnyApproach() {
         double worst = 0;
         String where = "";
-        for (double radius = 32; radius <= 48; radius += 4) {
+        double least = H.orbitRadius(SPEED, 0), spread = H.loiter().orbitSpread();
+        for (double radius = least; radius <= least * (1 + spread) + 1e-9; radius += least * spread / 4) {
             for (int side : new int[]{1, -1}) {
                 for (int dir = 0; dir < 12; dir++) {
                     for (double start : new double[]{60, 150, 600}) {
@@ -29,7 +35,7 @@ class OrbitTest {
                             FlightController flight = new FlightController(FlightController.anglesTo(pos, CENTER)[0] + (float) miss, 0);
                             int captured = -1;
                             for (int t = 0; t < 1500; t++) {
-                                orbit.steer(flight, pos, CENTER, Vec3.ZERO, SPEED);
+                                orbit.steer(flight, pos, CENTER, Vec3.ZERO, SPEED, TURN);
                                 pos = pos.add(flight.forward().scale(SPEED));
                                 if (captured < 0 && orbit.captured(pos, CENTER, Vec3.ZERO, SPEED, flight.yaw())) captured = t;
                                 if (captured >= 0 && Math.abs(orbit.offset(pos, CENTER)) > Math.abs(worst)) {
@@ -57,7 +63,7 @@ class OrbitTest {
             double turned = 0;
             for (int t = 0; t < 100; t++) {
                 float before = flight.yaw();
-                orbit.steer(flight, pos, CENTER, Vec3.ZERO, SPEED);
+                orbit.steer(flight, pos, CENTER, Vec3.ZERO, SPEED, TURN);
                 pos = pos.add(flight.forward().scale(SPEED));
                 turned += net.minecraft.util.Mth.wrapDegrees(flight.yaw() - before);
             }
@@ -75,7 +81,7 @@ class OrbitTest {
         for (double v : new double[]{0.1, 0.3, 0.6}) {
             for (boolean circling : new boolean[]{false, true}) {
                 for (int side : new int[]{1, -1}) {
-                    Orbit orbit = new Orbit(40, side);
+                    Orbit orbit = new Orbit(H.orbitRadius(SPEED, v), side);
                     Vec3 center = Vec3.ZERO, pos = new Vec3(300, 0, -200);
                     FlightController flight = new FlightController(FlightController.anglesTo(pos, center)[0], 0);
                     int captured = -1;
@@ -84,7 +90,7 @@ class OrbitTest {
                         double heading = circling ? t * v / 16 : 0.7;
                         Vec3 vel = new Vec3(Math.cos(heading) * v, 0, Math.sin(heading) * v);
                         center = center.add(vel);
-                        orbit.steer(flight, pos, center, vel, SPEED);
+                        orbit.steer(flight, pos, center, vel, SPEED, TURN);
                         pos = pos.add(flight.forward().scale(SPEED));
                         if (captured < 0 && orbit.captured(pos, center, vel, SPEED, flight.yaw())) captured = t;
                         if (captured >= 0) worst = Math.max(worst, Math.abs(orbit.offset(pos, center)));

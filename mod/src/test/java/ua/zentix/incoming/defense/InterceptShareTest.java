@@ -5,7 +5,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.TestFlightScale;
 import ua.zentix.incoming.entity.FlightPhase;
-import ua.zentix.incoming.guidance.AltitudeHold;
 import ua.zentix.incoming.guidance.Craft;
 import ua.zentix.incoming.guidance.DroneAutopilot;
 import ua.zentix.incoming.guidance.FlightController;
@@ -152,7 +151,6 @@ class InterceptShareTest {
         final WeaponSpec.Airframe air;
         final Vec3 aim;
         final FlightController flight = new FlightController(0, 0);
-        final AltitudeHold altitude = new AltitudeHold();
         final DroneAutopilot drone;
         final MissileAutopilot missile;
         final Orbit orbit;
@@ -167,12 +165,11 @@ class InterceptShareTest {
             this.aim = aim;
             drone = weapon == WeaponType.DRONE ? new DroneAutopilot(air) : null;
             missile = weapon == WeaponType.MISSILE ? new MissileAutopilot(air) : null;
-            orbit = weapon == WeaponType.LOITER ? new Orbit(air.handling().loiter().radius(), r.nextBoolean() ? 1 : -1) : null;
+            orbit = weapon == WeaponType.LOITER ? new Orbit(air.handling().orbitRadius(air.cruiseSpeed(), 0), r.nextBoolean() ? 1 : -1) : null;
             double y = drone != null ? drone.airborneAltitude(start, aim, GROUND) : missile != null ? missile.airborneAltitude(aim, GROUND)
                     : GROUND + air.cruiseHeight();
             pos = new Vec3(start.x, y, start.z);
             speed = air.cruiseSpeed();
-            altitude.reset(y);
             if (missile != null) missile.approach(Math.sqrt(aim.subtract(pos).horizontalDistanceSqr()));
             // B-2 goes above the release point and further in a straight line
             flight.set(FlightController.anglesTo(pos, new Vec3(aim.x, y, aim.z))[0], 0);
@@ -204,14 +201,14 @@ class InterceptShareTest {
             WeaponSpec.Handling h = air.handling();
             if (phase == FlightPhase.TERMINAL) {
                 throttle(air, air.diveSpeed());
-                ua.zentix.incoming.guidance.Dive.steer(flight, pos, speed, aim, Vec3.ZERO, h.dive());
+                ua.zentix.incoming.guidance.Dive.steer(flight, pos, speed, aim, Vec3.ZERO, h);
                 return;
             }
             throttle(air, air.cruiseSpeed());
-            holdAltitude(aim.y + air.cruiseHeight(), 0.12, h, h.cruise());
-            orbit.steer(flight, pos, aim, Vec3.ZERO, speed);
+            holdAltitude(aim.y + air.cruiseHeight(), h, h.cruise());
+            orbit.steer(flight, pos, aim, Vec3.ZERO, speed, ua.zentix.incoming.guidance.Autopilot.Turn.cruise(h));
             if (phase == FlightPhase.CRUISE && orbit.captured(pos, aim, Vec3.ZERO, speed, flight.yaw())) setPhase(FlightPhase.LOITER);
-            double lap = 2 * Math.PI * air.handling().loiter().radius() / speed;
+            double lap = 2 * Math.PI * air.handling().orbitRadius(air.cruiseSpeed(), 0) / speed;
             if (phase == FlightPhase.LOITER && phaseAge() >= lap && FlightController.anglesTo(pos, aim)[1] >= 40) setPhase(FlightPhase.TERMINAL);
         }
 
@@ -223,11 +220,6 @@ class InterceptShareTest {
         @Override
         public FlightController flight() {
             return flight;
-        }
-
-        @Override
-        public AltitudeHold altitude() {
-            return altitude;
         }
 
         @Override

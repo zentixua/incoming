@@ -62,18 +62,23 @@ class SalvoLanesTest {
 
     /**
      * Stripes - for weapons that fly along the route (Shahed, rocket, “Lancet”); "Grad", B-2 and ICBM do not have a route. The exit to the
-     *  strip is further than the radius of capturing the point (otherwise the projectile would have taken it immediately), the convergence is not shorter than the attack geometry:
+     *  strip holds the S-turn the shift needs and lies beyond the lead of the lane corner (otherwise the projectile would take the point at once), the convergence is not shorter than the attack geometry:
      *  approaches the target and dives - already on the way to its aiming point.
      */
     @Test
     void passportLanes() {
         for (WeaponType w : WeaponType.values()) {
             WeaponSpec spec = w.spec();
-            WeaponSpec.Lanes lanes = spec.salvo().lanes();
+            WeaponSpec.Lanes lanes = spec.lanes();
             boolean routed = w == WeaponType.DRONE || w == WeaponType.MISSILE || w == WeaponType.LOITER;
             assertEquals(routed, lanes.halfWidth() > 0, w + ": stripes " + lanes);
             if (!routed) continue;
-            assertTrue(lanes.exit() >= 2 * spec.capture(0), w + ": exit to the lane " + lanes.exit() + " upon capture " + spec.capture(0));
+            assertTrue(lanes.exit() >= spec.shift(lanes.halfWidth(), 0), w + ": exit to the lane " + lanes.exit() + " shorter than the S-turn");
+            WeaponSpec.Handling h = spec.airframe().handling();
+            double v = spec.airframe().cruiseSpeed(0);
+            double corner = Math.atan2(lanes.halfWidth(), lanes.exit());
+            double lead = h.radius(v) * Math.tan(corner / 2) + h.cruise().onset(v);
+            assertTrue(lanes.exit() > lead, w + ": exit to the lane " + lanes.exit() + " inside the corner lead " + lead);
             assertTrue(lanes.converge() >= spec.airframe().attack(0).terminalRange(), w + ": toe is shorter than attack");
             // stripe of the order of the distance between adjacent projectiles: a wave, not a chain or a fan
             double spacing = spec.salvo().gapMin() * spec.airframe().cruiseSpeed(0);

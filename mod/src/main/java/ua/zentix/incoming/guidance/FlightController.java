@@ -3,28 +3,72 @@ package ua.zentix.incoming.guidance;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
+import ua.zentix.incoming.strike.WeaponSpec;
 
 /**
- * Projectile orientation and turning. Degrees in Minecraft convention: yaw 0 = +Z (south), increasing toward -X
- * (west); pitch > 0 means nose down. Angular speed (°/tick) and acceleration (°/tick²) are limited for smooth
- * flight: the projectile does not snap at a point but enters course along a smooth arc.
+ * Orientation and turning of a guided airframe ({@code docs/design/flight-control.md}): guidance asks for a turn,
+ * the airframe limits it. Degrees in Minecraft convention: yaw 0 = +Z (south), increasing toward -X (west); pitch
+ * > 0 means nose down; the path follows the nose.
+ * <ul>
+ * <li>Pitch plane: the commanded pitch rate becomes a normal acceleration v·ω, limited to the envelope's
+ * {@link WeaponSpec.Envelope#accel} and reached with its response lag; pitch rate = a / v.</li>
+ * <li>Horizontal turn, bank-to-turn: the commanded turn rate becomes a lateral acceleration within what the pitch
+ * plane leaves of the limit, reached with the response lag like the pitch plane's; the bank it needs (tan φ = a / g,
+ * coordinated turn) follows no faster than the roll rate, and the heading turns at g·tan φ / v (Beard and McLain,
+ * Small Unmanned Aircraft, eq. 9.15). Near a vertical path the heading turns like a roll about the path, no faster than the roll
+ * rate.</li>
+ * <li>Guidance loops run a fixed multiple of the response time slower than the airframe ({@link #COURSE},
+ * {@link #PATH}): successive loop closure, so every weapon's turns follow from its own response time.</li>
+ * </ul>
  */
 public final class FlightController {
+    /** Heading loop time constant in response times: ω = error / (3τ) (outer loop, damping ≈ 0.87 with the bank lag). */
+    public static final double COURSE = 3;
+    /** Flight-path loop time constant in response times: pitch rate = error / (3τ). */
+    public static final double PATH = 3;
+    /** Altitude loop time constant in flight-path loop times: climb = height error / (v · 2·3τ) (damping ≈ 0.7). */
+    public static final double HEIGHT = 2;
+    /**
+     * Proportional navigation constant of the dive (Zarchan, Tactical and Strategic Missile Guidance, ch. 2: 3–5):
+     * a = N·v²·sin ε / D, ε the angle between nose and target line, D the range. The arc through the target asks
+     * for 2·v²·sin ε / D; N = 3 front-loads the turn, so the demand falls as the dive goes on.
+     */
+    public static final double NAVIGATION = 3;
+
+    /** Nose pitch limit, degrees either way: the path never turns past vertical. */
+    public static final float MAX_PITCH = 89;
+
+    private static final double G = Ballistics.GRAVITY;
+
     private float yaw;
     private float pitch;
+    /** Bank, degrees, > 0 turning toward increasing yaw. */
+    private float bank;
+    /** Normal acceleration in the pitch plane, blocks/tick², > 0 pitching nose down. */
+    private double normal;
+    /** Fin slew rate, °/tick ({@link #finPitch}); NaN until the fins steer (after a load: derived from {@link #normal}). */
+    private double finRate = Double.NaN;
+    /** Envelope of the dive in progress ({@link #arcPitch}) until the nose is level ({@link #holdPitch}); unsaved. */
+    private WeaponSpec.Envelope dive;
+    /** Lateral acceleration the airframe has built up, blocks/tick², > 0 toward increasing yaw. */
+    private double lateral;
+    /** Heading change of the last tick, degrees (for the model and tests). */
     private float yawRate;
-    private float pitchRate;
 
     public FlightController(float yaw, float pitch) {
         this.yaw = yaw;
         this.pitch = pitch;
     }
 
-    /** Copy with identical angles and angular velocities: simulate turns ahead without touching the projectile. */
+    /** Copy with identical angles, bank and acceleration: simulate turns ahead without touching the projectile. */
     public FlightController copy() {
         FlightController c = new FlightController(yaw, pitch);
+        c.bank = bank;
+        c.normal = normal;
+        c.finRate = finRate;
+        c.dive = dive;
+        c.lateral = lateral;
         c.yawRate = yawRate;
-        c.pitchRate = pitchRate;
         return c;
     }
 
@@ -36,9 +80,24 @@ public final class FlightController {
         return pitch;
     }
 
+    /** Bank, degrees (> 0 turning toward increasing yaw): the model's roll. */
+    public float bank() {
+        return bank;
+    }
+
+    /** Heading change of the last tick, °/tick. */
+    public float yawRate() {
+        return yawRate;
+    }
+
+    /** Normal acceleration in the pitch plane, blocks/tick² (> 0 nose down). */
+    public double normal() {
+        return normal;
+    }
+
     public void set(float yaw, float pitch) {
         this.yaw = Mth.wrapDegrees(yaw);
-        this.pitch = Mth.clamp(pitch, -89f, 89f);
+        this.pitch = Mth.clamp(pitch, -MAX_PITCH, MAX_PITCH);
     }
 
     /** Nose direction (unit vector). */
@@ -47,87 +106,192 @@ public final class FlightController {
     }
 
     /**
-     * Pitch: commanded angular speed → limits |ω| ≤ maxRate, |Δω| ≤ maxAccel.
+     * Pitch: commanded rate → normal acceleration v·ω within {@code e}, reached with its lag; pitch turns by a / v.
      *
-     * @param commandRate desired angular speed, °/tick (> 0 means nose down)
+     * @param commandRate desired pitch rate, °/tick (> 0 nose down)
+     * @param speed       blocks/tick
      */
-    public void steerPitch(double commandRate, double maxRate, double maxAccel) {
-        double w = Mth.clamp(commandRate, -maxRate, maxRate);
-        double dw = Mth.clamp(w - pitchRate, -maxAccel, maxAccel);
-        pitchRate += (float) dw;
-        pitch = Mth.clamp(pitch + pitchRate, -89f, 89f);
-    }
-
-    /** Hold pitch: angular speed proportional to error. */
-    public void holdPitch(double targetPitch, double gain, double maxRate, double maxAccel) {
-        steerPitch((targetPitch - pitch) * gain, maxRate, maxAccel);
-    }
-
-    /**
-     * Arcing guidance (proportional): ω = 2·G·v·(target angle − pitch)/range, G = 1.6. Gentle turning at long
-     * range, vigorous near target; projectile enters target along an arc.
-     */
-    public void arcPitch(double losPitch, double speed, double distance, double maxRate, double maxAccel) {
-        double w = 3.2 * speed * (losPitch - pitch) / Math.max(distance, 1.0);
-        steerPitch(w, maxRate, maxAccel);
+    public void steerPitch(double commandRate, double speed, WeaponSpec.Envelope e) {
+        double v = Math.max(speed, WeaponSpec.MIN_SPEED);
+        double command = Mth.clamp(v * Math.toRadians(commandRate), -e.accel(), e.accel());
+        // An envelope switch (dive to cruise) takes the airframe's present acceleration down to the new limit at once.
+        normal = Mth.clamp(normal + (command - normal) * e.follow(), -e.accel(), e.accel());
+        float next = (float) (pitch + Math.toDegrees(normal / v));
+        pitch = Mth.clamp(next, -MAX_PITCH, MAX_PITCH);
+        // At the stop nothing turns further: no acceleration winds up against it.
+        if (pitch != next) normal = 0;
     }
 
     /**
-     * Target heading: ω = gain·error, |ω| ≤ maxRate °/tick, |Δω| ≤ maxAccel °/tick².
-     *
-     * @param targetYaw target heading
+     * Hold pitch {@code target}: rate = error / ({@link #PATH} response times). A dive in progress ({@link #arcPitch})
+     * keeps its envelope until the nose is level, whatever ends it (a cancelled dive, a retarget, a pop-up): the
+     * airframe pulls out of the dive with the load it dived with, not with the cruise load, which from 18° down at
+     * 10 blocks/tick needs some 28 blocks of height (a missile retargeted 100 blocks before its aim met the ground).
      */
-    public void steerYaw(double targetYaw, double gain, double maxRate, double maxAccel) {
-        trackYaw(targetYaw, 0, gain, maxRate, maxAccel);
+    public void holdPitch(double target, double speed, WeaponSpec.Envelope e) {
+        if (dive != null && pitch <= 0) dive = null;
+        WeaponSpec.Envelope use = dive != null ? dive : e;
+        steerPitch((target - pitch) / (PATH * use.lag()), speed, use);
     }
 
     /**
-     * Curve heading: add gain·error correction to {@code feedForward} (°/tick, how fast the curve itself turns,
-     * e.g. v/R on an orbit). Without feed-forward, steady-turn heading lags by ω/gain and the craft drifts
-     * outward from the curve.
+     * Dive at a point: proportional navigation in the pitch plane, a = {@link #NAVIGATION}·v²·sin(λ − θ)/D (λ the
+     * line's pitch, θ the nose's, D the range): gentle far out, firm near the target, within the dive envelope.
+     * <p>
+     * Since λ̇ = v·sin(λ − θ)/D, this is θ̇ = N·λ̇, and the path meets the point at (N·λ − θ)/(N − 1) (Zarchan ch. 2;
+     * the N = 2 arc ends at 2λ − θ). A steep line whose path would end past the stop {@link #MAX_PITCH}: the dive flies
+     * the arc that turns vertical right over the point instead, radius h / (1 − sin θ) at horizontal range h, so
+     * a = v²·(1 − sin θ)/h. Proportional navigation there would aim beyond vertical: the nose stops at the limit with
+     * the point drifting behind it, and its early pull drops the path onto a roof the dive was committed over
+     * ({@code DroneDiveTest}). A dive committed over an obstacle ({@code overObstacle}) tests the N = 2 arc, the path
+     * that stays highest and ends steepest, so it turns vertical over a roof edge just before the point; an open dive
+     * tests its own path: testing the N = 2 arc there sent every dive under a line steeper than 45° into the vertical
+     * arc, onto the stop at full rate (a Lancet from its orbit: 5.9°/tick into 89°).
      */
-    public void trackYaw(double targetYaw, double feedForward, double gain, double maxRate, double maxAccel) {
+    public void arcPitch(double losPitch, double speed, double distance, WeaponSpec.Envelope e) {
+        arcPitch(losPitch, speed, distance, e, false);
+    }
+
+    /** {@link #arcPitch(double, double, double, WeaponSpec.Envelope)} for a dive committed over an obstacle or not. */
+    public void arcPitch(double losPitch, double speed, double distance, WeaponSpec.Envelope e, boolean overObstacle) {
+        dive = e;
+        double v = Math.max(speed, WeaponSpec.MIN_SPEED);
+        double n = overObstacle ? 2 : NAVIGATION, a;
+        if (distance <= v * e.lag()) {
+            // Within one response time of the target the airframe can no longer follow a new command: the guidance
+            // holds its acceleration (blind range, Zarchan ch. 2).
+            a = normal;
+        } else if ((n * losPitch - pitch) / (n - 1) > MAX_PITCH) {
+            double h = distance * Math.cos(Math.toRadians(losPitch));
+            a = v * v * (1 - Math.sin(Math.toRadians(pitch))) / Math.max(h, 1.0);
+        } else {
+            // The gain stops growing within N response times: proportional navigation's command changes on the time
+            // scale t_go / N, faster there than the airframe follows, and a gain still growing as 1/D drives the nose
+            // past the line and back up in the last ticks.
+            a = NAVIGATION * v * v * Math.sin(Math.toRadians(losPitch - pitch)) / Math.max(distance, NAVIGATION * v * e.lag());
+        }
+        steerPitch(Math.toDegrees(a / v), speed, e);
+    }
+
+    /** Turn to heading {@code targetYaw}: rate = error / {@code ticks} (the heading loop's time constant). */
+    public void steerYaw(double targetYaw, double ticks, double speed, WeaponSpec.Envelope e) {
+        trackYaw(targetYaw, 0, ticks, speed, e);
+    }
+
+    /**
+     * Curve heading: add error / {@code ticks} to {@code feedForward} (°/tick, how fast the curve itself turns, e.g.
+     * v/R on an orbit). Without feed-forward, steady-turn heading lags and the craft drifts outward from the curve.
+     */
+    public void trackYaw(double targetYaw, double feedForward, double ticks, double speed, WeaponSpec.Envelope e) {
         double err = Mth.wrapDegrees(targetYaw - yaw);
-        double w = Mth.clamp(feedForward + err * gain, -maxRate, maxRate);
-        double dw = Mth.clamp(w - yawRate, -maxAccel, maxAccel);
-        yawRate += (float) dw;
-        yaw = Mth.wrapDegrees(yaw + yawRate);
+        double rate = feedForward + err / Math.max(ticks, 1);
+        double vh = horizontalSpeed(speed);
+        double left = left(e);
+        build(Mth.clamp(vh * Math.toRadians(rate), -left, left), left, e);
+        turn(vh, e);
     }
 
-    /** Damp yaw rate (leave heading alone directly above target). */
-    public void settleYaw(double maxAccel) {
-        yawRate -= (float) Mth.clamp(yawRate, -maxAccel, maxAccel);
+    /** Level the wings: the turn eases off at the roll rate (leave heading alone directly above target). */
+    public void settleYaw(double speed, WeaponSpec.Envelope e) {
+        build(0, left(e), e);
+        turn(horizontalSpeed(speed), e);
+    }
+
+    /** Lateral acceleration toward {@code command} with the response lag; the bank it needs, at the roll rate. */
+    private void build(double command, double left, WeaponSpec.Envelope e) {
+        lateral = Mth.clamp(lateral + (command - lateral) * e.follow(), -left, left);
+        double target = Math.toDegrees(Math.atan(lateral / G));
+        bank = (float) (bank + Mth.clamp(target - bank, -e.roll(), e.roll()));
+    }
+
+    /** Lateral acceleration the limit leaves: the pitch plane goes first (terrain), the turn gets the rest. */
+    private double left(WeaponSpec.Envelope e) {
+        return Math.sqrt(Math.max(0, e.accel() * e.accel() - normal * normal));
+    }
+
+    private double horizontalSpeed(double speed) {
+        return Math.max(speed * Math.cos(Math.toRadians(pitch)), WeaponSpec.MIN_SPEED);
+    }
+
+    /**
+     * Coordinated turn: heading rate g·tan φ / v, never faster than a roll about the path. A bank built up before the
+     * pitch plane took more of the limit turns only with what is left ({@link #left}) while it eases off.
+     */
+    private void turn(double horizontalSpeed, WeaponSpec.Envelope e) {
+        double left = left(e);
+        double lateral = Mth.clamp(G * Math.tan(Math.toRadians(bank)), -left, left);
+        double rate = Math.toDegrees(lateral / horizontalSpeed);
+        yawRate = (float) Mth.clamp(rate, -e.roll(), e.roll());
         yaw = Mth.wrapDegrees(yaw + yawRate);
     }
 
     /**
-     * Model bank from turn rate, as in a coordinated turn: tan(bank) = v·ω/g. Here g is a game value, not
-     * physical: 0.08 blocks/tick² (Minecraft entity gravity) rather than 0.0245. Real g would put a Shahed at
-     * 3°/tick on its side (77°); game g banks ~55°, matching the look of a turn at this radius.
+     * Rocket-stage pitch program (booster pitch-over, ICBM ascent, bomb fins): not a winged airframe turning by
+     * load, but a body slewed at a rate limit {@code maxRate} °/tick reached at {@code maxAccel} °/tick², toward
+     * {@code commandRate}. The pitch-plane acceleration stays consistent ({@link #normal} = v·rate), so a guided
+     * airframe taking over after the booster continues the same turn.
      */
-    public float bankAngle(double speed) {
-        // v in blocks/tick, ω in rad/tick.
-        double w = Math.toRadians(yawRate);
-        return (float) Mth.clamp(Math.toDegrees(Math.atan(speed * w / 0.08)), -70, 70);
+    public void slewPitch(double commandRate, double speed, double maxRate, double maxAccel) {
+        double v = Math.max(speed, WeaponSpec.MIN_SPEED);
+        double rate = Math.toDegrees(normal / v);
+        double w = Mth.clamp(commandRate, -maxRate, maxRate);
+        rate += Mth.clamp(w - rate, -maxAccel, maxAccel);
+        normal = v * Math.toRadians(rate);
+        float next = (float) (pitch + rate);
+        pitch = Mth.clamp(next, -MAX_PITCH, MAX_PITCH);
+        if (pitch != next) normal = 0;
+    }
+
+    /**
+     * Fin pitch slew of a falling bomb: as {@link #slewPitch}, but the fins hold their rate, °/tick, while the body
+     * speeds up in the fall (fin authority grows with dynamic pressure); re-deriving it from {@link #normal} at the new
+     * speed would bleed it away tick by tick and leave the bomb short of its steep terminal dive. Pitch stops at
+     * {@link #MAX_PITCH} keeping the rate, so the nose stays at the stop.
+     */
+    public void finPitch(double commandRate, double speed, double maxRate, double maxAccel) {
+        double v = Math.max(speed, WeaponSpec.MIN_SPEED);
+        double rate = Double.isNaN(finRate) ? Math.toDegrees(normal / v) : finRate;
+        double w = Mth.clamp(commandRate, -maxRate, maxRate);
+        rate += Mth.clamp(w - rate, -maxAccel, maxAccel);
+        finRate = rate;
+        normal = v * Math.toRadians(rate);
+        pitch = (float) Mth.clamp(pitch + rate, -MAX_PITCH, MAX_PITCH);
+    }
+
+    /** {@link #slewPitch} toward pitch {@code target}: rate = error × {@code gain}. */
+    public void slewToPitch(double target, double gain, double speed, double maxRate, double maxAccel) {
+        slewPitch((target - pitch) * gain, speed, maxRate, maxAccel);
+    }
+
+    /** Rocket-stage heading slew (bomb fins, no bank): rate = error × {@code gain} within {@code maxRate}, {@code maxAccel}. */
+    public void slewYaw(double targetYaw, double gain, double maxRate, double maxAccel) {
+        double w = Mth.clamp(Mth.wrapDegrees(targetYaw - yaw) * gain, -maxRate, maxRate);
+        yawRate += (float) Mth.clamp(w - yawRate, -maxAccel, maxAccel);
+        yaw = Mth.wrapDegrees(yaw + yawRate);
     }
 
     public void save(CompoundTag tag) {
         tag.putFloat("yaw", yaw);
         tag.putFloat("pitch", pitch);
+        tag.putFloat("bank", bank);
+        tag.putDouble("normal", normal);
+        tag.putDouble("lateral", lateral);
         tag.putFloat("yaw_rate", yawRate);
-        tag.putFloat("pitch_rate", pitchRate);
     }
 
+    /** Saves from before the load-factor law have no bank or normal acceleration: they start level, easing in. */
     public void load(CompoundTag tag) {
         yaw = tag.getFloat("yaw");
         pitch = tag.getFloat("pitch");
+        bank = tag.getFloat("bank");
+        normal = tag.getDouble("normal");
+        lateral = tag.getDouble("lateral");
         yawRate = tag.getFloat("yaw_rate");
-        pitchRate = tag.getFloat("pitch_rate");
     }
 
     /** Angle to a point: [yaw, pitch] in degrees. */
     public static float[] anglesTo(Vec3 from, Vec3 to) {
-        double dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
+        double dx = to.x - from.x, dz = to.z - from.z, dy = to.y - from.y;
         double h = Math.sqrt(dx * dx + dz * dz);
         float yaw = (float) (Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90f;
         float pitch = (float) -(Mth.atan2(dy, h) * Mth.RAD_TO_DEG);
