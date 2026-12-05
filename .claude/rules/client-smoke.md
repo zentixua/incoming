@@ -60,6 +60,20 @@ paths:
   laid. No Level, chunk or BlockState access in planning; emits (terrain) stay on the client thread. `SmokePipelineTest`:
   the planned frame k + 1 draws exactly the inline frame k on the 100-strike raid, also on a real thread, and world exit
   mid-plan drains it.
+- An arriving blast's ground dust is built off the client thread (`CloudModel.later` from `FarBlasts.add`/`airburst`;
+  7–9 ms of Java per blast in the 150-strike `cpu-raid`, 40 Grad rockets in a few ticks): the client thread builds all
+  but the ground dust (ball, flash, light, rise, fuel; near effects use only these), the "Incoming Dust" daemon threads
+  (1, 2 from eight cores) build a twin cloud from the same inputs, and `FarBlasts.adopt` copies the twin's `GroundDust`
+  pair and lives at the next frame before the volume slots (`SmokeFrame.build` → `FarBlasts.frame`) or client tick,
+  never between slots and emission. The twin keeps the shared cloud's lazily advanced tables (drift, shear) on the
+  client thread. Terrain stays on the client thread: `GroundDust.sample` reads the skirt's relief ahead at exactly the
+  points `channel`/`floor` ask for (same helpers `arc`, `around`, `radii`, `reachStep`); a missing point fails the
+  worker's build and the client thread builds it (`CloudModel.builtHere`). Until adopted (`CloudModel.ready`) the
+  event emits condensation, curtain and water only, holds no volume slot, and `life`/`capLife`/`groundLife` are NaN:
+  every `FarBlasts` read of the dust or the lives checks `ready`. Inline with `-Dincoming.dust.inline=true` and in a
+  Flashback export. `CloudLaterTest`: bit-identical lives and clumps against the eager build, no terrain read off the
+  calling thread, refused and cancelled builds. `FarBlasts.buildDescribe`: client ms per blast, worst frame, worker
+  ms per build, adoption wait.
 
 - Scattered sources (`Source.scattered`: nuclear `BlastDust` breach streaks, the flash's smoke `Puffs.spread`, collar and
   canister `Wisps`) are many small clumps far apart: each part (from one `Sink.part` to the next; the snapshot keeps it
