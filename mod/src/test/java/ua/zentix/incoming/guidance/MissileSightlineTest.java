@@ -12,30 +12,46 @@ import java.util.Locale;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * A missile to a target behind the house (width 40, thickness 30, 20–70 above the target, 20–190 blocks before it) from a low level flight—
- *  with a hill (approach from afar) and without (approach is closer than {@link WeaponSpec.Attack#popUpMinRange}): the straight line to the target is closed, the rocket
+ * A missile to a target behind the house (width 40, thickness 30, 10–70 above the target, 20–190 blocks before it) from a low level flight—
+ *  with a hill (approach from afar) and without (approach is closer than {@link WeaponSpec.Attack#terminalRange}): the straight line to the target is closed, the rocket
  *  does not go into a dive, but gains altitude in a slide until the straight line opens ({@link Autopilot.Sightline}), and hits.
  *  The short approach begins over the roofs: the rocket, retargeted over the city, goes over it at low altitude flight.
- * House, the straight line through the top of which goes to the target steeper than {@link #STEEPEST}° (above the target at 40 in 20 blocks from it, at 70 in 30),
- *  the missile does not go around: the dive cannot keep up with it turn it further, the missile misses the target, enters again and hits the house;
- *  such flights are only in conclusion.
+ * After a pop-up the missile arrives at its declared angle ({@link WeaponSpec.Airframe#impactAngle}): a house whose
+ *  top is seen from the target at up to that angle ({@link #STEEPEST_POP_UP}°) does not take the hit. A short approach
+ *  (a retarget within the pop-up range) climbs at once and arrives as steep as the dive load still allows from there
+ *  (the angle it commits to over flat ground): a house below that line does not take the hit either, and from
+ *  {@link #SHORT} blocks that line clears a 10-block house 20 blocks before the target ({@link #STEEPEST_SHORT}°).
+ *  Steeper houses are only printed.
  */
 class MissileSightlineTest {
     private static final double GROUND = 64;
-    /** The rocket does not bypass the house steeper than this angle through the top of the house to the target (see class description), °. */
-    private static final double STEEPEST = 60;
+    /** Steepest house the missile clears after a pop-up, ° from the target to the house top. */
+    private static final double STEEPEST_POP_UP = 60;
+    /** A short approach: a retarget this far from the target, blocks. */
+    private static final double SHORT = 870;
+    /** What it clears at least: a 10-block house 20 blocks before the target, °. */
+    private static final double STEEPEST_SHORT = Math.toDegrees(Math.atan2(10, 20));
 
     @Test
     void climbsUntilTargetIsInSight() {
         List<String> misses = new ArrayList<>();
         StringBuilder all = new StringBuilder();
-        for (double start : new double[] {800, 170}) {
-            for (double height : new double[] {20, 30, 40, 50, 60, 70}) {
+        double popUp = WeaponSpec.MISSILE.airframe().attack().terminalRange();
+        for (double start : new double[] {popUp + 200, SHORT, 600, 170}) {
+            // The line the missile commits to over flat ground: houses below it are cleared.
+            double[] line = {Double.NaN};
+            strike(start, (x, z) -> GROUND, 0, line);
+            all.append(String.format(Locale.ROOT, "%n from %.0f over flat ground: arrival %.1f°", start, line[0]));
+            double steepest = start >= popUp ? STEEPEST_POP_UP : line[0];
+            if (start >= popUp && Math.abs(line[0] - STEEPEST_POP_UP) > 0.01 || start == SHORT && line[0] < STEEPEST_SHORT) {
+                misses.add(String.format(Locale.ROOT, "approach from %.0f arrives at %.1f°", start, line[0]));
+            }
+            for (double height : new double[] {10, 20, 30, 40, 50, 60, 70}) {
                 for (double before : new double[] {20, 30, 45, 70, 100, 130, 190}) {
                     if (before + 30 >= start - 40) continue;
                     String end = strike(start, height, before);
                     all.append(String.format(Locale.ROOT, "%n from %.0f, house %.0f to %.0f to destination: %s", start, height, before, end));
-                    if (!end.startsWith("hit") && Math.toDegrees(Math.atan2(height, before)) <= STEEPEST) {
+                    if (!end.startsWith("hit") && Math.toDegrees(Math.atan2(height, before)) <= steepest) {
                         misses.add(String.format(Locale.ROOT, "approach from %.0f, house height %.0f in %.0f blocks to target: %s", start, height, before, end));
                     }
                 }
@@ -54,13 +70,13 @@ class MissileSightlineTest {
     void strikesRoofWhenTargetNeverInSight() {
         List<String> misses = new ArrayList<>();
         for (double pit : new double[] {0, 30}) {
-            for (double start : new double[] {800, 170}) {
+            for (double start : new double[] {WeaponSpec.MISSILE.airframe().attack().terminalRange() + 200, 170}) {
                 AutopilotPropertiesTest.Ground ground = (x, z) -> {
                     if (Math.abs(x) <= 8 && Math.abs(z) <= 8) return GROUND + 6;
                     double q = (x * x + z * z) / (90.0 * 90.0);
                     return q < 1 ? GROUND : GROUND + pit;
                 };
-                String end = strike(start, ground, pit + 6);
+                String end = strike(start, ground, pit + 6, new double[1]);
                 System.out.println("MissileSightlineTest, canopy, quarry " + pit + ", entry from " + start + ": " + end);
                 if (!end.startsWith("hit") && !end.contains("in the canopy")) {
                     misses.add(String.format(Locale.ROOT, "quarry %.0f, entry from %.0f: %s", pit, start, end));
@@ -72,23 +88,25 @@ class MissileSightlineTest {
 
     /** A missile with {@code start} blocks at low level to the target at the origin of coordinates behind the house; what happened. */
     private static String strike(double start, double height, double before) {
-        return strike(start, (x, z) -> Math.abs(x) <= 20 && z <= -before && z >= -before - 30 ? GROUND + height : GROUND, height);
+        return strike(start, (x, z) -> Math.abs(x) <= 20 && z <= -before && z >= -before - 30 ? GROUND + height : GROUND, height, new double[1]);
     }
 
-    /** A missile with {@code start} blocks on a low-level flight (short approach - over roofs of height {@code roofs}) to the target at the origin. */
-    private static String strike(double start, AutopilotPropertiesTest.Ground ground, double roofs) {
+    /**
+     * A missile with {@code start} blocks on a low-level flight (short approach - over roofs of height {@code roofs}) to
+     * the target at the origin; {@code arrival[0]} receives the arrival angle it commits to.
+     */
+    private static String strike(double start, AutopilotPropertiesTest.Ground ground, double roofs, double[] arrival) {
         WeaponSpec.Airframe air = WeaponSpec.MISSILE.airframe();
         MissileAutopilot missile = new MissileAutopilot(air);
         Vec3 aim = new Vec3(0, GROUND + 0.5, 0);
-        boolean popUp = start >= air.attack().popUpMinRange();
+        boolean popUp = start >= air.attack().terminalRange();
         Vec3 from = new Vec3(0, missile.airborneAltitude(aim, popUp ? ground.at(0, -start) : Math.max(ground.at(0, -start), GROUND + roofs)), -start);
-        missile.approach(start);
         AutopilotPropertiesTest.Model c = new AutopilotPropertiesTest.Model(ground, from, air.cruiseSpeed());
-        c.altitude.reset(from.y);
         c.flight.set(FlightController.anglesTo(from, new Vec3(aim.x, from.y, aim.z))[0], 0);
         double maxPitch = 0;
-        for (c.tick = 0; c.tick < 2000; c.tick++) {
+        for (c.tick = 0; c.tick < 4000; c.tick++) {
             missile.fly(c, aim, aim, true);
+            if (Double.isNaN(arrival[0])) arrival[0] = missile.arrival();
             if (c.phase == FlightPhase.TERMINAL) maxPitch = Math.max(maxPitch, c.flight.pitch());
             if (c.pos.distanceTo(aim) <= c.speed + air.reachPad()) return String.format(Locale.ROOT, "hit, pitch up to %.0f°", maxPitch);
             Vec3 dir = c.flight.forward();

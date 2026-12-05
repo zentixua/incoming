@@ -290,7 +290,8 @@ public final class StrikeService {
                                                  @Nullable ServerPlayer shooter, Stand stand, Waypoints via, double lane) {
         Vec3 behind = stand.from() != null ? stand.from() : shooter != null ? shooter.position() : null;
         Course course = via.isEmpty()
-                ? new Loop(point, Local.horizontal(yaw), pathLength(weapon), entryDistance(weapon, point, behind), level.random.nextBoolean() ? 1 : -1)
+                ? new Loop(point, Local.horizontal(yaw), pathLength(weapon), entryDistance(weapon, point, behind), level.random.nextBoolean() ? 1 : -1,
+                        weapon.spec().airframe().turnRadius(weapon.spec().airframe().cruiseSpeed()))
                 : new Through(point, via);
         if (stand.fixed() != null) {
             int option = aimFixed(level, stand.fixed(), weapon, point, course);
@@ -337,9 +338,10 @@ public final class StrikeService {
 
     /**
      * Detour and approach behind shooter ({@link Route#plan}): {@code length} path for configured time, final
-     * straight {@code entry}, detour {@code side} (option 1 opposite).
+     * straight {@code entry} (longer after a turn sharper than 90° on {@code radius}), detour {@code side} (option 1
+     * opposite).
      */
-    private record Loop(Vec3 point, Vec3 dir, double length, double entry, double side) implements Course {
+    private record Loop(Vec3 point, Vec3 dir, double length, double entry, double side, double radius) implements Course {
         @Override
         public int options() {
             return 2;
@@ -347,7 +349,7 @@ public final class StrikeService {
 
         @Override
         public Route from(Vec3 start, double travelled, int option) {
-            return Route.plan(start, point, dir, Math.max(0, length - travelled), entry, option == 0 ? side : -side);
+            return Route.plan(start, point, dir, Math.max(0, length - travelled), entry, option == 0 ? side : -side, radius);
         }
 
         @Override
