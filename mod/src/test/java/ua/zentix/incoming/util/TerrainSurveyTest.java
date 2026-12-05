@@ -6,8 +6,6 @@ import net.minecraft.util.SimpleBitStorage;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.junit.jupiter.api.Test;
 
-import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
@@ -103,13 +101,13 @@ class TerrainSurveyTest {
     @Test
     void generatorQueueIsBoundedAndDemandPromotesAnExistingPrefetch() {
         TerrainSurvey.Orders jobs = new TerrainSurvey.Orders();
-        TerrainSurvey.Order first = new TerrainSurvey.Order(TYPE, 1, false, 0);
-        TerrainSurvey.Order needed = new TerrainSurvey.Order(TYPE, 2, false, 0);
+        TerrainSurvey.Order first = new TerrainSurvey.Order(TYPE, 1, false);
+        TerrainSurvey.Order needed = new TerrainSurvey.Order(TYPE, 2, false);
         assertTrue(jobs.add(first));
         assertTrue(jobs.add(needed));
         for (int i = 2; i < TerrainSurvey.MAX_QUEUED; i++)
-            assertTrue(jobs.add(new TerrainSurvey.Order(TYPE, i + 1, false, 0)));
-        assertFalse(jobs.add(new TerrainSurvey.Order(TYPE, -1, true, 0)));
+            assertTrue(jobs.add(new TerrainSurvey.Order(TYPE, i + 1, false)));
+        assertFalse(jobs.add(new TerrainSurvey.Order(TYPE, -1, true)));
         jobs.promote(needed);
         assertEquals(TerrainSurvey.MAX_QUEUED, jobs.size());
         assertSame(needed, jobs.poll(), "the chunk you need now is bypassing the pre-order queue");
@@ -122,21 +120,21 @@ class TerrainSurveyTest {
     @Test
     void totalPendingIncludesJobsAlreadyWaitingForGenerator() {
         TerrainSurvey survey = new TerrainSurvey();
-        for (int i = 0; i < TerrainSurvey.MAX_QUEUED / 2; i++) assertNotNull(survey.order(TYPE, i, false, 0));
-        assertNull(survey.order(TYPE, -1, false, 0), "pre-order leaves room for sensor issues");
+        for (int i = 0; i < TerrainSurvey.MAX_QUEUED / 2; i++) assertNotNull(survey.order(TYPE, i, false));
+        assertNull(survey.order(TYPE, -1, false), "pre-order leaves room for sensor issues");
         for (int i = TerrainSurvey.MAX_QUEUED / 2; i < TerrainSurvey.MAX_QUEUED; i++)
-            assertNotNull(survey.order(TYPE, i, true, 0));
-        assertNull(survey.order(TYPE, -1, true, 0));
+            assertNotNull(survey.order(TYPE, i, true));
+        assertNull(survey.order(TYPE, -1, true));
         assertEquals(TerrainSurvey.MAX_QUEUED, survey.pendingCount());
         survey.invalidate(0);
-        assertNotNull(survey.order(TYPE, -1, true, 0), "cancellation frees up space");
+        assertNotNull(survey.order(TYPE, -1, true), "cancellation frees up space");
     }
 
     @Test
     void unloadInvalidatesEveryTypeAndLateAnswerCannotReplaceItsMap() {
         TerrainSurvey survey = new TerrainSurvey();
-        TerrainSurvey.Order motion = survey.order(TYPE, 12, false, 0);
-        TerrainSurvey.Order surface = survey.order(Heightmap.Types.WORLD_SURFACE, 12, true, 0);
+        TerrainSurvey.Order motion = survey.order(TYPE, 12, false);
+        TerrainSurvey.Order surface = survey.order(Heightmap.Types.WORLD_SURFACE, 12, true);
         survey.invalidate(12); // the same before checking the completeness of the chunk / hasPrimedHeightmap
         assertEquals(0, survey.pendingCount());
         int[] fresh = hill();
@@ -152,7 +150,7 @@ class TerrainSurveyTest {
     @Test
     void generatorFailureStaysUnknownUntilRetryEvenWhenAskedEveryTick() {
         TerrainSurvey survey = new TerrainSurvey();
-        TerrainSurvey.Order job = survey.order(TYPE, 5, true, 0);
+        TerrainSurvey.Order job = survey.order(TYPE, 5, true);
         survey.finish(job, null, Terrain.Source.UNKNOWN, true);
         assertNull(survey.cached(TYPE, 5, 100), "the answer is not visible in the middle of the tick");
         survey.publish(100);
@@ -165,7 +163,7 @@ class TerrainSurveyTest {
             h.used = tick; // at updates the last request; it does not renew retryAt
         }
         assertNull(survey.cached(TYPE, 5, 100 + TerrainSurvey.RETRY_TICKS));
-        assertNotNull(survey.order(TYPE, 5, true, 0));
+        assertNotNull(survey.order(TYPE, 5, true));
     }
 
     @Test
@@ -190,58 +188,4 @@ class TerrainSurveyTest {
         assertNull(survey.cached(TYPE, 1, 101), "a map that has not been read for a long time is forced out");
     }
 
-    /** An order lives while flights ask for it: repeats inside the lease keep it, silence drops it at the next sweep. */
-    @Test
-    void ordersLiveWhileAskedAndExpireWithoutDemand() {
-        TerrainSurvey survey = new TerrainSurvey();
-        TerrainSurvey.Order kept = survey.order(TYPE, 1, false, 0);
-        TerrainSurvey.Order dropped = survey.order(TYPE, 2, true, 0);
-        int last = 0;
-        for (int tick = TerrainSurvey.RENEW_TICKS; tick <= 10 * TerrainSurvey.RENEW_TICKS; tick += TerrainSurvey.RENEW_TICKS) {
-            assertSame(kept, survey.order(TYPE, 1, false, tick), "a repeat ask renews the waiting order");
-            survey.expire(tick);
-            last = tick;
-        }
-        assertEquals(1, survey.pendingCount(), "only the order nobody asked again expired");
-        assertSame(kept, survey.order(TYPE, 1, false, last));
-        assertNotSame(dropped, survey.order(TYPE, 2, true, last), "an expired chunk asked again gets a new order");
-        survey.expire(last + TerrainSurvey.LEASE_TICKS);
-        assertEquals(2, survey.pendingCount(), "asked exactly a lease ago: still needed");
-        survey.expire(last + TerrainSurvey.LEASE_TICKS + 1);
-        assertEquals(0, survey.pendingCount(), "flights gone: nothing left to read or generate");
-    }
-
-    /** A raid's backlog of orders whose flights landed neither fills the queue nor delays a new sensor query. */
-    @Test
-    void staleBacklogNeitherBlocksNorDelaysNewQueries() {
-        TerrainSurvey.Orders jobs = new TerrainSurvey.Orders();
-        for (int i = 0; i < TerrainSurvey.MAX_QUEUED; i++) assertTrue(jobs.add(new TerrainSurvey.Order(TYPE, i, i % 2 == 0, 0)));
-        TerrainSurvey.Order live = new TerrainSurvey.Order(TYPE, 100_000, true, 0);
-        assertFalse(jobs.add(live), "the full queue refuses");
-        TerrainSurvey.Order renewed = new TerrainSurvey.Order(TYPE, 1, false, 0);
-        long now = 10 * TerrainSurvey.RENEW_TICKS;
-        assertEquals(TerrainSurvey.MAX_QUEUED, jobs.expire(now - TerrainSurvey.LEASE_TICKS).size());
-        assertEquals(0, jobs.size());
-        live.asked = now;
-        renewed.asked = now;
-        assertTrue(jobs.add(renewed));
-        assertTrue(jobs.add(live));
-        assertSame(live, jobs.poll(), "the sensor query is served first");
-        assertSame(renewed, jobs.poll());
-    }
-
-    /** Expiry keeps the first-ask order of the orders still asked for, in both queues. */
-    @Test
-    void expiryKeepsFirstAskOrderOfLiveOrders() {
-        TerrainSurvey.Orders jobs = new TerrainSurvey.Orders();
-        TerrainSurvey.Order a = new TerrainSurvey.Order(TYPE, 1, true, 50), b = new TerrainSurvey.Order(TYPE, 2, true, 0),
-                c = new TerrainSurvey.Order(TYPE, 3, true, 60), d = new TerrainSurvey.Order(TYPE, 4, false, 0),
-                e = new TerrainSurvey.Order(TYPE, 5, false, 70);
-        for (TerrainSurvey.Order o : List.of(a, b, c, d, e)) assertTrue(jobs.add(o));
-        assertEquals(List.of(b, d), jobs.expire(10));
-        assertSame(a, jobs.poll());
-        assertSame(c, jobs.poll());
-        assertSame(e, jobs.poll());
-        assertNull(jobs.poll());
-    }
 }
