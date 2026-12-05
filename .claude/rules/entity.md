@@ -35,7 +35,13 @@ paths:
   s, kick to 85°, gravity turn `Ascent.pathAngles` to ~65°; full 61 s burn at game speed (shorter strikes:
   `IcbmArrival.boost`), ~22 km up, ~8 km downrange; virtual off ticking chunks; no target area; ahead chunk by ground
   heading. GameTests must remove it (`StrikeGameTests.removeIcbm`).
-- Laws in `guidance/`: `FlightController` (turn limits; bank from turn rate with game g 0.08, not physical);
+- Laws in `guidance/`: `FlightController`, one manoeuvre law for every guided airframe (`docs/design/flight-control.md`):
+  `Handling` gives load, dive load, roll rate, response lag (game values, not physical); the pitch plane takes its
+  acceleration first, the turn gets the rest (√(a² − a_n²)); lateral acceleration follows its command with the lag,
+  bank = atan(a_lat/g) rate-limited by roll, yaw rate = g·tan(bank)/v_h. Turn rate a/v, radius v²/a; every lead,
+  pop-up, final leg and reapproach distance derives from `Envelope` (`radius`, `onset`); never add °/tick limits.
+  Bank is the synced `DATA_ROLL`, lerped on the client (`StrikeProjectile.roll(partial)`). `ManeuverLawTest` holds
+  the load cap, steady level nose, roll-rate bound and v² radius;
   `Handling`/`Airframe.airspeed` (motor toward desired speed, climb trades `Handling.TRADE`·g·sin γ, capped
   `diveSpeed`); `Route` (bypass, approach from behind, salvo lanes `inLane`, `WeaponSpec.Lanes`); operator route
   `strike/Waypoints` (≤ 5 points, within 30 km, Lancet 15, checked by `ServerActions.routeProblem`; pop-up after points
@@ -44,19 +50,24 @@ paths:
   `ClimbOut`; `BombDrop` (release when the simulated drop hits; B-2 level up to 12 km); `Mission` (range in blocks spent
   by actual travel, so waiting costs nothing; `AREA_WAIT_LIMIT`); `Autopilot`, `DroneAutopilot`, `MissileAutopilot` (no
   Minecraft types).
-- Terrain: `Autopilot.reliefAhead` (3-wide `Corridor` over the predicted turn path, `GridWalk`); `ReliefSensor` every 4
-  ticks; `StrikeProjectile.relief` in and out of world (`Terrain.Allowed.RELIEF`/`VIRTUAL_RELIEF`: ready chunk, else
+- Terrain: `Autopilot.reliefAhead` (3-wide `Corridor` over the predicted turn path, `GridWalk`); `ReliefSensor` every
+  `SENSE_STEP` 8 blocks, no sooner than 4 ticks, holding the answer between (a per-tick ramp toward each new answer
+  shakes the nose at 5 Hz); `StrikeProjectile.relief` in and out of world (`Terrain.Allowed.RELIEF`/`VIRTUAL_RELIEF`: ready chunk, else
   `util/TerrainSurvey` heightmap, pending = world bottom); 1024-block survey once/s (`surveyAhead`).
 - `ClimbOut` (Lancet before the orbit): if a straight climb at full `climbAngle` cannot clear a column by 1 block it
   circles at turn limit (orbit side unless only the other side is clear, `Corridor.both`; never judged by the part of
   the circle it leaves first) until it can; under a roof it neither circles nor climbs. `ClimbOutTest`,
   `loiter_rail.point.hill.11`.
 - Attack: line `Autopilot.Sightline`; blocked (`Craft.clearAlong`) means no attack: missile stays in pop-up, Shahed
-  cruises without climbing (a climb raises the nose and prevents a timely dive over the obstacle). Forced when slant
-  range falls to `DIVE_MARGIN` turn paths, or, for a covered aim only (`Craft.covered`), on overflight within one turn
-  time (`Autopilot.overflight`): from high above the first never fires and a covered line never opens. Forcing an
-  uncovered aim drives the Shahed into the building beside it (`ShahedCityGameTests`). Guards: `DroneDiveTest`,
-  `MissileBuildingGameTests`, `AutopilotPropertiesTest` (10 000 random flights).
+  cruises without climbing (a climb raises the nose and prevents a timely dive over the obstacle). Forced at
+  `Autopilot.lastChance` (the arc to the aim, 2v²sin ε/D one response lag on, needs the whole dive load), or, for a
+  covered aim only (`Craft.covered`), on overflight within one turn time (`Autopilot.overflight`): from high above the first never fires and a covered line never opens. Forcing an
+  uncovered aim drives the Shahed into the building beside it (`ShahedCityGameTests`). A short approach's dive starts at
+  `Autopilot.withinTurn` (PN N = 3); the missile's attack and the Shahed's dive start only on course
+  (`Autopilot.onCourse`): pulling the whole load in the pitch plane leaves the turn none. Target inside the turn circle on the final leg:
+  `Autopilot.Reapproach` latches fly-on until the aim is a turn beyond (`turnReach`), then turns back; waypoints are
+  flown by, never re-approached. Guards: `DroneDiveTest`, `MissileBuildingGameTests`, `AutopilotPropertiesTest`
+  (10 000 random flights; its `LIMITS` pins the missile's 580-block-turn misses).
 
 ## Pitfalls
 - Round on a craft rail (`rideRail`): re-placed each tick on the rail's world point via `moveAlong` (no range spent), on
@@ -67,8 +78,9 @@ paths:
   (steady 0.5 blocks/tick reads 0 or 1.0).
 - `BunkerBusterEntity.plan`: axial remainder inside a block but outside its shape below `GRAZE` (1 µm) is float error,
   not void; else angled same-medium crossings restart the Young layer (+18-40 % depth). `bomb_oblique`.
-- Straight approach only while the nose can finish turning: no bypass of a target-adjacent wall steeper than ~60°
-  (missile, `MissileSightlineTest`), a tall building within ~45 blocks (Shahed) or a roof over the target (guide).
+- Straight approach only while the nose can finish turning: no bypass of a target-adjacent wall steeper than ~42° after a
+  pop-up or ~23° from a short approach (missile, 408-block dive radius, `MissileSightlineTest`), a tall building within
+  ~45 blocks (Shahed) or a roof over the target (guide).
 - `onRemovedFromLevel` also fires when a chunk stops being served; an invisible entity unloads with its chunk without
   it, and unload never calls `remove`. Release tickets in both; check the step at the ticking edge
   (`leavesTickingChunks`): a non-ticking chunk leaves the projectile stuck.

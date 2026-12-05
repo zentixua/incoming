@@ -412,9 +412,12 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
             return visibleLeg(FlightScale.x());
         }
 
-        /** In-world approach strip at {@code x}, blocks: same approach ticks, and never shorter than the popup attack. */
+        /**
+         * In-world approach strip at {@code x}, blocks: same approach ticks. It holds the missile's dive (pushover and
+         * the dive arc); the pull-up starts further out, beyond any view, and is flown off-world by the same autopilot.
+         */
         public double visibleLeg(double x) {
-            return Math.max(gameVisibleLeg * stretch(x), attack(x).terminalRange());
+            return gameVisibleLeg * stretch(x);
         }
 
         /** Attack geometry on world flight scale ({@link #attack(double)}). */

@@ -125,8 +125,8 @@ class WeaponSpecTest {
 
     /**
      * The slide begins outside the turning circle at dive speed (otherwise the attack target is immediately “inside the circle” and the attack
-     *  is cancelled), no further than the last straight section and in the stripe that is visible at the target; approaching the slide - from afar,
-     *  than its beginning.
+     *  is cancelled), no further than the last straight section; the dive arc lies in the strip that is visible at the target; approaching the
+     *  slide - from afar, than its beginning.
      */
     @Test
     void popUpGeometryFitsTurnAndLegs() {
@@ -134,7 +134,7 @@ class WeaponSpecTest {
         WeaponSpec.Attack attack = a.attack();
         assertTrue(attack.terminalRange() > a.handling().dive().radius(a.diveSpeed()));
         assertTrue(attack.terminalRange() <= WeaponSpec.MISSILE.finalLeg());
-        assertTrue(attack.terminalRange() <= a.visibleLeg());
+        assertTrue(a.visibleLeg() > a.handling().dive().radius(a.diveSpeed()));
         assertTrue(attack.popUpMinRange() > attack.terminalRange());
     }
 

@@ -130,7 +130,7 @@ class FlightScaleTest {
             WeaponSpec.Airframe m = WeaponSpec.MISSILE.airframe();
             WeaponSpec.Attack at = m.attack(x);
             assertTrue(at.terminalRange() > m.handling().dive().radius(m.diveSpeed(x)), "slide outside the circle " + x);
-            assertTrue(at.terminalRange() <= WeaponSpec.MISSILE.finalLeg(x) && at.terminalRange() <= m.visibleLeg(x), "slide at " + x);
+            assertTrue(at.terminalRange() <= WeaponSpec.MISSILE.finalLeg(x) && m.visibleLeg(x) > m.handling().dive().radius(m.diveSpeed(x)), "slide at " + x);
             assertTrue(at.popUpMinRange() > at.terminalRange());
             double lancet = WeaponSpec.LOITER.airframe().turnRadius(WeaponSpec.LOITER.airframe().cruiseSpeed(x));
             assertTrue(WeaponSpec.LOITER.capture(x) >= 0.95 * lancet, "\"Lancet\": capture at " + x);

@@ -366,11 +366,18 @@ public final class Autopilot {
      */
     public static final double PULL_SHARE = 0.5;
 
-    /** Re-measure the terrain corridor ahead after this many blocks of flight ({@link ReliefSensor}). */
+    /**
+     * Re-measure the terrain corridor ahead after this many blocks of flight ({@link ReliefSensor}), and no sooner than
+     * {@link #SENSE_TICKS} ticks: a missile's corridor (512 blocks ahead, 3 wide) re-read every tick costs ~4.7× the
+     * columns of every 4 ticks, for an answer that changes by a few blocks of travel.
+     */
     static final double SENSE_STEP = 8;
+    /** Fewest ticks between corridor measurements ({@link #SENSE_STEP}). */
+    static final int SENSE_TICKS = 4;
 
     /**
-     * One projectile's forward-terrain sensor ({@link #reliefAhead}), measuring every {@link #SENSE_STEP} blocks of flight:
+     * One projectile's forward-terrain sensor ({@link #reliefAhead}), measuring every {@link #SENSE_STEP} blocks of flight
+     * ({@link #SENSE_TICKS} ticks at least):
      * the corridor spans hundreds of columns, changing little meanwhile. Between measurements the column that set the
      * answer comes closer: while it still lies on the climb line its allowance shrinks by {@link #gradient} per block
      * flown, never below none (a column already within the reaction distance counts in full and does not grow).
@@ -386,7 +393,7 @@ public final class Autopilot {
         public double reliefAhead(Craft c, Vec3 nav, Turn turn, WeaponSpec.Airframe air, boolean extending) {
             Vec3 pos = c.position();
             double flown = at == null ? 0 : Math.hypot(pos.x - at.x, pos.z - at.z);
-            if (at == null || flown >= SENSE_STEP) {
+            if (at == null || flown >= Math.max(SENSE_STEP, SENSE_TICKS * c.speed())) {
                 double[] m = measure(c, nav, turn, air, extending);
                 value = m[1];
                 allowance = Math.max(0, m[4] - m[1]);
