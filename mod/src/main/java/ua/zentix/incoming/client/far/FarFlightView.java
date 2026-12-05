@@ -986,32 +986,45 @@ public final class FarFlightView {
     }
 
     /**
-     * Trail axis bend at point i aged age ticks into {@link #BEND}: interpolate whole-age bends computed once
-     * per tick by point ({@link TrailPoints#bend}). {@link TrailModel#wander} is point's most expensive frame
-     * calculation, while axis moves fractions of a metre per tick (TrailModelTest.bendsMoveSmoothly).
+     * Trail axis bend at point i aged age ticks into {@link #BEND}: interpolate bends computed at knots of the point's age
+     * ({@link #knotAfter}, {@link TrailPoints#bend}). {@link TrailModel#wander} is the point's most expensive calculation, while
+     * the axis moves on the time of its eddies' turnover (11.7 s and longer) and grows as the square root of age: knots an
+     * eighth of the age apart, at most a second, follow it within 3 % of its swing (a knot every tick: 0.6 %, the law's own kinks;
+     * FarFlightViewTest.bendKnotsFollowTheLaw)
+     * at one call a second for a point older than 8 s, where every tick's call cost a 100-strike raid's launch clouds 1.8 ms of
+     * the render thread at the 95th percentile.
      */
     private static void bend(TrailPoints trail, int i, Trail style, double age) {
-        int k = (int) Math.floor(age), o = 6 * i;
+        int k0 = trail.bendAge[i], o = 6 * i;
         float[] b = trail.bend;
-        if (trail.bendAge[i] != k) {
-            if (trail.bendAge[i] == k - 1) {
+        if (k0 < 0 || age < k0 || age >= knotAfter(k0)) {
+            int k1 = k0 < 0 ? -1 : knotAfter(k0);
+            if (k1 >= 0 && age >= k1 && age < knotAfter(k1)) {
+                // the next interval: its start is the last one's end
                 System.arraycopy(b, o + 3, b, o, 3);
+                k0 = k1;
             } else {
-                wanderAt(trail, i, style, k);
+                k0 = (int) Math.floor(age);
+                wanderAt(trail, i, style, k0);
                 b[o] = (float) BEND[0];
                 b[o + 1] = (float) BEND[1];
                 b[o + 2] = (float) BEND[2];
             }
-            wanderAt(trail, i, style, k + 1);
+            wanderAt(trail, i, style, knotAfter(k0));
             b[o + 3] = (float) BEND[0];
             b[o + 4] = (float) BEND[1];
             b[o + 5] = (float) BEND[2];
-            trail.bendAge[i] = k;
+            trail.bendAge[i] = k0;
         }
-        double f = age - k;
+        double f = (age - k0) / (knotAfter(k0) - k0);
         BEND[0] = b[o] + (b[o + 3] - b[o]) * f;
         BEND[1] = b[o + 1] + (b[o + 4] - b[o + 1]) * f;
         BEND[2] = b[o + 2] + (b[o + 5] - b[o + 2]) * f;
+    }
+
+    /** The bend's knot after age k ticks ({@link #bend}): an eighth of the age on, one tick at least, a second at most. */
+    static int knotAfter(int k) {
+        return k + Math.clamp(k / 8, 1, 20);
     }
 
     /** Point i's {@link TrailModel#wander} at age ticks into {@link #BEND}. */
