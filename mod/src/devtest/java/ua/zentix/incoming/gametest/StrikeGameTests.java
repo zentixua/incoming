@@ -508,7 +508,7 @@ public final class StrikeGameTests {
             - WeaponSpec.MISSILE.airframe().reachPad()) / WeaponSpec.MISSILE.airframe().gameDive());
 
     /**
-     * From beyond the pop-up range ({@code Airframe.attack().terminalRange()}, ~1500 blocks at game speed, where the
+     * From beyond the pop-up range ({@code Airframe.attack().terminalRange()}, ~1400 blocks at game speed, where the
      * climb reaches the dive's commit point): low flight off-world, a climb and a dive onto the strip. The approach
      * is visible: from the render edge (192 blocks) to impact no less than {@link #MIN_VISIBLE_APPROACH} ticks, and the
      * time to impact, which the missile announces at the start (HUD, siren), matches the real one.
@@ -3654,7 +3654,7 @@ public final class StrikeGameTests {
      * The target that the projectile holds its height on rose 40 blocks (the player climbed out of a ravine, a
      * teleport), and in the same tick a “terrain” rose over the projectile (a ready but unticked chunk loaded): the
      * flight floor outside the world ({@code BELOW_AIM} under the target) rose above the projectile. A projectile at
-     * low altitude does not fall where it was caught (1500 blocks from the target), but climbs over the terrain and
+     * low altitude does not fall where it was caught (a roof length beyond the pop-up range), but climbs over the terrain and
      * behind the target and hits it. The terrain rises only then: in advance, the rocket would see it with its sensor
      * ({@code StrikeProjectile.relief}) and would fly over it, never being below the floor.
      */
@@ -3689,9 +3689,10 @@ public final class StrikeGameTests {
         level.addFreshEntity(stand);
         // +Z of the pad is still empty: the earlier batches stand on -Z, and the sensor sees their walls/roofs along
         // the whole path.
-        Vec3 start = low.add(0, 12, 1500);
         int direction = -1;
         int roofLength = 1000;
+        // The descent and the rise happen over the roof, before the pop-up starts.
+        Vec3 start = low.add(0, 12, roofLength + WeaponSpec.MISSILE.airframe().attack().terminalRange());
         // A short ridge gives height for a real descent. A long canopy appears only when the target rises.
         if (ridge > 0) roofOverStart(h, start, Mth.floor(low.y) + 60, ridge, direction);
         CruiseMissileEntity missile = ModEntities.CRUISE_MISSILE.get().create(level);
