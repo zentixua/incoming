@@ -287,19 +287,23 @@ public final class CollapseRegressionGameTests {
         });
         CollapseGameTests.ground(h);
         List<String> replans = new java.util.concurrent.CopyOnWriteArrayList<>();
-        var logger = (org.apache.logging.log4j.core.Logger) org.apache.logging.log4j.LogManager.getLogger(Incoming.class.getName());
+        // on the root logger's configuration: adding it to the mod's logger gives that logger a configuration of its own,
+        // and the mod's lines stop reaching the log for the rest of the run
+        var context = (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false);
+        var root = context.getConfiguration().getRootLogger();
         var counter = new org.apache.logging.log4j.core.appender.AbstractAppender("incoming-collapse-replans", null, null, true,
                 org.apache.logging.log4j.core.config.Property.EMPTY_ARRAY) {
             @Override
             public void append(org.apache.logging.log4j.core.LogEvent e) {
+                if (!Incoming.class.getName().equals(e.getLoggerName())) return;
                 String m = e.getMessage().getFormattedMessage();
                 if (m.startsWith("Collapse at ") && (m.contains(" replanned: ") || m.contains(" stopped: "))) replans.add(m);
             }
         };
         counter.start();
-        logger.addAppender(counter);
+        root.addAppender(counter, null, null);
         StrikeGameTests.afterTest(h, () -> {
-            logger.removeAppender(counter);
+            root.removeAppender(counter.getName());
             counter.stop();
         });
         var level = h.getLevel();
