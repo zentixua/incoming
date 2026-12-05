@@ -179,7 +179,8 @@ public final class FarBlasts {
             this.y = y;
             this.z = z;
             this.ground = ground;
-            this.water = ground.isWater() && source.chargeKg() > 0 ? water(level, new Vec3(x, y, z), source.chargeKg(), model.air) : null;
+            this.water = ground.isWater() && source.chargeKg() > 0 ? water(level, new Vec3(x, y, z), source.chargeKg(), model.air,
+                    model.heldSoot) : null;
             this.seed = seed;
             // a resent strike happened before the client knew it: it is that old now; its far rumble is still to come only
             // while its front has not yet reached the ear (FarBlasts.cloud decides)
@@ -410,7 +411,8 @@ public final class FarBlasts {
             if (t < model.condensationSeconds()) condensation(t, out);
             // Jets come out of the surface, even when the charge itself is under it.
             // each jet drawn by the strike's seed (WaterBlast.jetLook, band): a crown, not a box
-            if (water != null) water.blobs(t, out, x, y + water.depth, z, seed, SLOT_WATER);
+            // the quenched ball's soot rides the column and its surge (CloudModel.waterSoot)
+            if (water != null) water.blobs(t, out, x, y + water.depth, z, seed, SLOT_WATER, model.waterSoot(t));
             return true;
         }
 
@@ -792,17 +794,22 @@ public final class FarBlasts {
      * of deep water). One for the event's cloud and for the jets as particles up close.
      */
     public static WaterBlast water(ClientLevel level, Vec3 pos, double kg, CloudModel.Air air) {
+        return water(level, pos, kg, air, 0);
+    }
+
+    /** The same carrying {@code sootKg} of the burst's products ({@link CloudModel#waterSoot}). */
+    public static WaterBlast water(ClientLevel level, Vec3 pos, double kg, CloudModel.Air air, double sootKg) {
         net.minecraft.core.BlockPos.MutableBlockPos m = net.minecraft.core.BlockPos.containing(pos).mutable();
-        if (level.getChunkSource().getChunk(m.getX() >> 4, m.getZ() >> 4, false) == null) return new WaterBlast(kg, 0, Double.POSITIVE_INFINITY, air);
+        if (level.getChunkSource().getChunk(m.getX() >> 4, m.getZ() >> 4, false) == null) return new WaterBlast(kg, 0, Double.POSITIVE_INFINITY, air, sootKg);
         // the point — in the water or just above the surface (the packet places the explosion on the surface): the top of the water is the first air above it
-        if (level.getFluidState(m).isEmpty() && level.getFluidState(m.move(0, -1, 0)).isEmpty()) return new WaterBlast(kg, 0, Double.POSITIVE_INFINITY, air);
+        if (level.getFluidState(m).isEmpty() && level.getFluidState(m.move(0, -1, 0)).isEmpty()) return new WaterBlast(kg, 0, Double.POSITIVE_INFINITY, air, sootKg);
         while (m.getY() < level.getMaxBuildHeight() && !level.getFluidState(m).isEmpty()) m.move(0, 1, 0);
         double surface = m.getY() - 1 + ua.zentix.incoming.client.fx.layer.WaterDecal.SURFACE;
         int bottom = m.getY() - 1, deepest = Math.max(level.getMinBuildHeight(), bottom - 64);
         m.setY(bottom);
         while (m.getY() > deepest && !level.getFluidState(m).isEmpty()) m.move(0, -1, 0);
         double floor = level.getFluidState(m).isEmpty() ? m.getY() + 1 : Double.NEGATIVE_INFINITY;
-        return new WaterBlast(kg, surface - pos.y, surface - floor, air);
+        return new WaterBlast(kg, surface - pos.y, surface - floor, air, sootKg);
     }
 
     /** Profiles of the foam and the wave of the explosion ring on water, into the frame (each frame without new objects). */
@@ -1375,7 +1382,7 @@ public final class FarBlasts {
             // the thermal's hot gas — where its smoke is (carried by the wind)
             double cr = e.model.radius(t), ch = e.model.height(t);
             if (t < e.model.life) {
-                f.hot(bx + e.model.driftX(t), by + Math.max(0, ch - cr), bz + e.model.driftZ(t), 2 * cr, cr, e.model.kelvin(t), e.model.rise(t));
+                f.hot(bx + e.model.driftX(t), by + Math.max(0, ch - cr), bz + e.model.driftZ(t), 2 * cr, cr, e.model.gasKelvin(t), e.model.rise(t));
             }
             if (e.source.underground() || e.source.chargeKg() <= 0 || t > FRONT_SECONDS) continue;
             if (front(e.front(), t, r, e.model.hob, FRONT)) f.chemicalFront(bx, by, bz, FRONT[0], FRONT[1], FRONT[2], FRONT_DN);

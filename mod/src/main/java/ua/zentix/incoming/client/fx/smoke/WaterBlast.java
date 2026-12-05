@@ -106,6 +106,8 @@ public final class WaterBlast {
     private final CloudModel.Air air;
     /** Charge, kg TNT. */
     private final double kg;
+    /** The products' soot the column takes from the ball, kg ({@link CloudModel#waterSoot}). */
+    public final double soot;
     /** Mist lifetime, s (computed once). */
     private double mistLife = -1;
 
@@ -115,7 +117,16 @@ public final class WaterBlast {
      * @param waterDepth water depth below explosion, m (unknown is infinity: deep)
      */
     public WaterBlast(double tntKg, double depthM, double waterDepth, CloudModel.Air air) {
+        this(tntKg, depthM, waterDepth, air, 0);
+    }
+
+    /**
+     * The same with the burst's products: {@code sootKg} of soot the column's water carries once the ball has handed it over
+     * ({@link CloudModel#waterSoot}): with each jet's water while it flies, then in the surge's drops ({@link #blobs}).
+     */
+    public WaterBlast(double tntKg, double depthM, double waterDepth, CloudModel.Air air, double sootKg) {
         this.air = air;
+        soot = Math.max(0, sootKg);
         kg = tntKg;
         depth = Math.max(0, depthM);
         this.waterDepth = waterDepth > 0 ? waterDepth : Double.POSITIVE_INFINITY;
@@ -274,7 +285,10 @@ public final class WaterBlast {
         return Math.max(1, WaterModel.surgeTop(kg / 1e6));
     }
 
-    /** Mist lifetime, s since explosion: while ring-clump transverse optical depth exceeds threshold (with settling). */
+    /**
+     * Surge lifetime, s since explosion: while ring-clump transverse optical depth (its drops and the products' soot in them)
+     * exceeds threshold (with settling).
+     */
     public double mistLife() {
         if (mistLife >= 0) return mistLife;
         double lo = 0, hi = CloudModel.LIFE_MAX;
@@ -289,7 +303,7 @@ public final class WaterBlast {
 
     /** Transverse center optical depth of ring clump since seconds after fall begins (all column water already landed). */
     double mistTau(double since) {
-        double ext = CloudModel.DROP_K * asGridDrops(MIST * water, MIST_DROP_R) / RING * mistLeft(since);
+        double ext = (CloudModel.DROP_K * asGridDrops(MIST * water, MIST_DROP_R) + CloudModel.SOOT_K * soot) / RING * mistLeft(since);
         double sv = mistSigmaV(since);
         return ext / (2 * Math.PI * mistSigmaH(since, ringCentre(since, ext, sv)) * sv);
     }
@@ -397,8 +411,18 @@ public final class WaterBlast {
      * equal jets): a crown of spikes of different heights with bulging sides instead of a box. Water, slices and landing stay the law's.
      */
     public boolean blobs(double t, SmokeGrid.Sink out, double x, double y, double z, long seed, int slot) {
+        return blobs(t, out, x, y, z, seed, slot, 0);
+    }
+
+    /**
+     * The same with {@code products} kg of the burst's soot in the column at age t ({@link CloudModel#waterSoot}): each jet
+     * piece carries it in the share of the water it holds, the landed share is in the base surge's drops and settles with
+     * them, so the soot is drawn whole while the column flies and falls, then thins with the surge.
+     */
+    public boolean blobs(double t, SmokeGrid.Sink out, double x, double y, double z, long seed, int slot, double products) {
         if (t < 0) return true;
         double each = asGridDrops(water) / directions(), drop = 0.5 * G * t * t;
+        double sootEach = Math.max(0, products) / directions(), flying = 0;
         boolean law = seed == LAW_JETS;
         int pieces = law ? 1 : PIECES;
         double[] own = {1, 0}, piece = {0, 0, 0};
@@ -429,7 +453,9 @@ public final class WaterBlast {
                         px = (1 - c) * px + c * reach * piece[1];
                         pz = (1 - c) * pz + c * reach * piece[2];
                     }
-                    out.segment(x + px, y + mid * up - drop, z + pz, half * ox, half * up, half * oz, jet, jet, 0, 0, each * (s1 - s0) / wide, 1, 1, 1,
+                    double carried = sootEach * (s1 - s0) / wide;
+                    flying += carried;
+                    out.segment(x + px, y + mid * up - drop, z + pz, half * ox, half * up, half * oz, jet, jet, carried, 0, each * (s1 - s0) / wide, 1, 1, 1,
                             CloudModel.T_AIR_K, lift);
                 }
             }
@@ -439,13 +465,18 @@ public final class WaterBlast {
             if (t > mistLife()) return false;
             // ring collects water while column falls
             double mist = asGridDrops(MIST * water, MIST_DROP_R) * (1 - aloft(t)) * mistLeft(since) / RING;
+            // the landed water's soot (what the column held less what its jets still carry) is in the surge's drops and settles with
+            // them: the quenched products' vapour condenses on it as an exhaust's does on its soot in a contrail (Kärcher, Yu,
+            // "Role of aircraft soot emissions in contrail formation", Geophys. Res. Lett. 36, 2009; ⚠ est. for a burst on water).
+            // Dry in the surge's air, a salvo's soot lay on the water and hid all behind it for minutes (WaterSmudgeTest)
+            double ringSoot = Math.max(0, Math.max(0, products) - flying) * mistLeft(since) / RING;
             double sv = mistSigmaV(since), lean = air.wind(surgeTop()) * since;
-            double r = ringCentre(since, CloudModel.DROP_K * mist, sv), sh = mistSigmaH(since, r);
-            if (mist > 0) {
+            double r = ringCentre(since, CloudModel.DROP_K * mist + CloudModel.SOOT_K * ringSoot, sv), sh = mistSigmaH(since, r);
+            if (mist > 0 || ringSoot > 0) {
                 out.slot(slot + directions() * PIECES);
                 for (int i = 0; i < RING; i++) {
                     double a = 2 * Math.PI * i / RING;
-                    out.blob(x + r * Math.cos(a) + air.windX() * lean, y + sv, z + r * Math.sin(a) + air.windZ() * lean, sh, sv, 0, 0, mist, 1, 1, 1,
+                    out.blob(x + r * Math.cos(a) + air.windX() * lean, y + sv, z + r * Math.sin(a) + air.windZ() * lean, sh, sv, ringSoot, 0, mist, 1, 1, 1,
                             CloudModel.T_AIR_K, 0);
                 }
             }

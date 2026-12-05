@@ -274,6 +274,13 @@ paths:
   cloud's texels are read where used (`heroT`), never cached in a `vec4` array, and texel tables are code, not constant arrays
   indexed in a loop (the array cache and the capsule tables spilled 316).
 
+- A charge's burst on water without a fuel ball (`CloudModel.capless`) hands its detonation soot (`heldSoot`, open-air
+  amount, est.: the afterburn ends in the ball's glow) to the column by the land cloud's own `handoff` (`waterSoot`); the
+  column's water holds the ball's heat (a Grad's 12.7 t warm 0.16 K), so no cap rises. The jets carry the soot by their
+  water, the surge ring the landed share in its drops, settling with them (`mistTau` counts it). A fuel ball takes the
+  products in and keeps its cap. Pure soot caps, soot dry in the surge's air or a fuel ball's soot in the ring each drew a
+  flat dark band at the waterline (a Grad salvo into a bay at 950 m: optical depth 40–200; `WaterSmudgeTest`).
+
 ## Time
 - Every conventional cloud, ground dust, smoke source and trail ages on the motion age M (`docs/design/time.md` §8.3
   rule 2): `BlastTime`, the grid clock (`SmokeGrid`) and trail births (`TrailPoints.age`) move by a jump nobody in the

@@ -48,7 +48,7 @@ import ua.zentix.incoming.nuclear.model.FuelPool;
  * it burns ({@code FireSmoke.pool}).
  * <p>
  * <b>Matter.</b> Explosive soot is free carbon in detonation products ({@link BlastSource.Explosive#freeCarbon}), of
- * which afterburning leaves share {@link #SOOT_SURVIVES} (est.); fuel soot uses the {@link FuelPool.Fuel} yield.
+ * which afterburning leaves share {@link #SOOT_SURVIVES} (measured open detonations); fuel soot uses the {@link FuelPool.Fuel} yield.
  * Crater dust is material destroyed at the target ({@link BlastTarget}: a {@link CraterModel#chargeVolume} bowl for the material's soil,
  * diameter 0.65·W^⅓ m, depth one quarter, paraboloid, the same law the server digs with; rock and concrete use 0.7 diameter;
  * a slab over void uses a breach; × target material bulk density). The material's fines share becomes airborne
@@ -105,8 +105,16 @@ public final class CloudModel {
     public static final double SOOT_K = 1e4, SOOT_W = 0.375, SOOT_G = 0.5;
     /** Condensation drops, 5 µm: 3·2/(2·1000·5·10⁻⁶), m²/kg; asymmetry. */
     public static final double DROP_K = 600, DROP_G = 0.85;
-    /** Free detonation carbon remaining as soot after ball afterburning, est. */
-    public static final double SOOT_SURVIVES = 0.2;
+    /**
+     * Free detonation carbon remaining as soot after the ball's afterburning: open detonations turn a median 98.55 % of their
+     * carbon into CO and CO₂ (22 detonations, small bulk charges to 900 kg field shots of TNT, Comp B and others; Mitchell,
+     * Suggs, "Emission factors for the disposal of energetic materials by open burning and open detonation", EPA/600/R-98/103,
+     * 1998, table 5.3), and TNT's free carbon is half its carbon (Kistiakowsky–Wilson; 52 % recovered as soot detonated in
+     * vacuum, same report, table 1-1): 1.45/50 of the free carbon survives at the median, the rest of the carbon not turned into
+     * CO and CO₂ counted as soot (an upper bound there; the 900 kg field shots' 96 ± 2 % give 0.04–0.12). A Grad or Lancet cap
+     * is then a fifth soot by extinction, a grey-brown dust cloud as in footage.
+     */
+    public static final double SOOT_SURVIVES = 0.03;
     /** Soil density, kg/m³ (crater: {@link CraterModel#chargeVolume}). */
     public static final double SOIL_DENSITY = 1600;
     /** Loose crater-soil share becoming airborne dust finer than ~50 µm, est. (cohesive material: {@code BlastTarget.Matter#fines}). */
@@ -419,6 +427,15 @@ public final class CloudModel {
     public final double buoyancy;
     /** Soot and crater dust (in cloud), kg. */
     public final double soot, dust;
+    /** A charge's burst on water (spray column, {@link WaterBlast}). */
+    public final boolean quenched;
+    /**
+     * A quenched burst without a fuel ball: the column takes the detonation products ({@link #waterSoot}), no cap rises
+     * ({@link #capLife} ends with the ball's glow). A fuel ball takes them in and rises as over land.
+     */
+    public final boolean capless;
+    /** The detonation products' soot the column's water takes, kg (0 unless {@link #capless}). */
+    public final double heldSoot;
     /** Crater dust in the stem ({@link #STEM_SHARE}), kg. */
     final double stemDust;
     /** Shares of the dust lifted under the fireball in the cap and the stem: {@link #CAP_SHARE}, {@link #STEM_SHARE} at contact, else 1, 0. */
@@ -518,6 +535,7 @@ public final class CloudModel {
 
     private CloudModel(BlastSource source, Air air, BlastTarget target, double dustKg, double size, double hobM, GroundDust.Ground surface) {
         boolean onWater = target.family() == BlastTarget.Family.WATER;
+        quenched = onWater && source.chargeKg() > 0 && !source.underground();
         this.source = source;
         this.air = air;
         this.target = target;
@@ -533,6 +551,8 @@ public final class CloudModel {
         dust = contact ? dustKg * CAP_SHARE : dustKg;
         stemDust = contact ? dustKg * STEM_SHARE : 0;
         soot = source.chargeKg() * source.explosive().freeCarbon() * SOOT_SURVIVES + ballKg * source.fuel().sootYield;
+        capless = quenched && ballKg <= 0;
+        heldSoot = capless ? source.chargeKg() * source.explosive().freeCarbon() * SOOT_SURVIVES : 0;
         fuelBall = FuelFireball.diameter(ballKg);
         fuelBallSeconds = FuelFireball.seconds(ballKg);
         heBall = 1.7 * Math.cbrt(source.chargeKg());
@@ -593,6 +613,8 @@ public final class CloudModel {
             }
         }
         capLife = Math.min(capLife, LIFE_MAX);
+        // capless: the cooling ball hands all its matter to the column's water by the end of its glow (waterSoot)
+        if (capless) capLife = Math.min(capLife, Math.max(fireSeconds, burnSeconds));
         this.groundLife = groundLife;
         this.capLife = capLife;
         life = Math.max(capLife, groundLife);
@@ -1129,8 +1151,9 @@ public final class CloudModel {
                 double q = LAYER_Q[j], m = LAYER_W[j] * fade;
                 double sx = hand * ux * q * lean, sz = hand * uz * q * lean, y = by + hand * (cy + q * sv - by);
                 out.slot(SLOT_CAP + i);
-                out.blob(cx + sx, y, cz + sz, ball + hand * (sh - ball), ball + hand * (SLICE * sv - ball), (soot - stemSoot) * m, cloudDust * m, 0,
-                        k, up);
+                // quenched: the products' soot leaves the ball for the column's water as it cools (waterSoot), the cap keeps the rest
+                out.blob(cx + sx, y, cz + sz, ball + hand * (sh - ball), ball + hand * (SLICE * sv - ball), (soot - stemSoot - heldSoot * hand) * m,
+                        cloudDust * m, 0, k, up);
             }
         }
         if (stemShown) {
@@ -1198,6 +1221,34 @@ public final class CloudModel {
     double loftedShare() {
         double lofted = DustModel.K_MIX * (dust + ground.underBall(LIFE_MAX) + ground.total + crushed.total), products = SOOT_K * soot;
         return lofted + products > 0 ? lofted / (lofted + products) : 0;
+    }
+
+    /**
+     * Soot the column's water carries at age t, kg ({@link WaterBlast#blobs}): a capless burst's detonation products, handed
+     * over from the cooling ball as the land cloud's thermal takes it ({@link #handoff}); 0 on land and under a fuel ball. The
+     * soot is the open-air amount ({@link #SOOT_SURVIVES}): ⚠ est. that the afterburning which sets it ends in the ball's glow
+     * ({@link #heBallSeconds}: 0.38 s for a Grad) before the column's water mixes into the products; the water bags of
+     * suppressed detonations, in contact with the charge from the start, leave far more (Mitchell, Suggs 1998,
+     * EPA/600/R-98/103, table 6.1), and part of a contact burst's products expands into the water at once (no measurement
+     * splits the two). The column then holds them: its mm drops hold the ball's heat many times over (a Grad's 12.7 t of water
+     * warm 0.16 K by its 8.3 MJ, {@code WaterSmudgeTest}; ⚠ est.: the heat's passage into the drops within the glow is not
+     * measured), so no buoyant cap of the products rises, and they ride its jets and settle with its surge (⚠ est.: no
+     * measurement follows a contact burst's products on water). A fuel ball takes the products in and rises with its heat as
+     * over land. A pure soot cap over each Grad drew a salvo into a bay as one flat dark band (optical depth 40–200 through it
+     * at 950 m).
+     */
+    public double waterSoot(double t) {
+        if (heldSoot <= 0 || t <= 0) return 0;
+        return heldSoot * (t >= capLife ? 1 : handoff(t));
+    }
+
+    /**
+     * Temperature of the cloud's gas at age t, K ({@link #kelvin}): a capless burst's cools to the air's as the column takes
+     * its matter ({@link #handoff}), so its shimmer ends with its glow, not in a step.
+     */
+    public double gasKelvin(double t) {
+        double k = kelvin(t);
+        return capless ? T_AIR + (k - T_AIR) * (1 - handoff(t)) : k;
     }
 
     /** Explosive soot, kg: free detonation carbon surviving ball afterburning ({@link #SOOT_SURVIVES}). */
