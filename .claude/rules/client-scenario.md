@@ -133,6 +133,10 @@ with Iris.
   cold decompile overruns; refused while this tree's sandbox runs), waits for the world (`INCOMING_SANDBOX_CHECK_LIMIT`,
   900 s), takes one `blast drone` frame and stops; laptop, warm: build 5 s, world 69 s, done in 84 s (CI: 68, 105,
   196 s). That the check catches a holder calling Sable: `tools/probes/sandbox-check-catches-holder.sh` (by hand, two starts).
+  In a container without a systemd user manager or player instance (no `/run/user/<uid>`, no Sable on the classpath),
+  `tools/client_scenario.sh <name>` runs with `INCOMING_SOFT_UNIT=1` (the client runs directly, no `laptop_job` unit or
+  admission: serialize clients with a shared `flock` instead), `INCOMING_SOFT_HEAP=1536m` and
+  `ORG_GRADLE_PROJECT_mcModsDir=run/ci-mods`.
   `shaders` without Sodium/Iris jars, `dh` without Distant Horizons jar in sandbox mods (Gradle takes instance mods
   by patterns, silently skips missing) exits 2 explaining missing mods/Gradle source, instead of recording without
   Iris (`tools/test_sandbox.sh`). Sandbox installs no mods into pack: own `run/sandbox`.
