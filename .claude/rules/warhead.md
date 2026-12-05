@@ -262,8 +262,10 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`.
 - Stale plan (a removal or watch/hole cell holds a bearing block again) → rest dropped, re-collapse from fresh
   snapshots, ≤ `MAX_REPLANS` = 2 (`rebuiltSupportHolds`, `braceBuiltDuringSolveHolds`). Strike rubble at rest is no
   support built back (`StrikeRemovals.looseRubble`: thrown pieces, direct landings, live collapse falls where they land,
-  recorded while sources are open), neither for staleness nor as a refilled loss in a snapshot; else one strike's
-  rubble in a salvo replans and stops another's collapse (`rocketPairsIntoHousesLeaveNothingHanging`). A new support touching no
+  recorded while sources are open, forgotten where a strike removes the cell), neither for staleness nor as a refilled
+  loss in a snapshot; else one strike's rubble in a salvo replans and stops another's collapse
+  (`rocketPairsIntoHousesLeaveNothingHanging`). The plan never saw it, so recorded rubble stacked on a block the fall
+  removes comes down with it (writes send no neighbour updates: it would float; `rubbleOnAFallingRoofComesDownWithIt`). A new support touching no
   falling block but shortening a span through standing blocks is not seen.
 - Writes in 5 ms portions: blocks changed since the snapshot stay; only with the chunk and 8 neighbours ready, never
   in the plot grid; non-vanilla block entities need `MODDED_REACH` ready around (removal may chain).

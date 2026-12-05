@@ -562,12 +562,15 @@ final class StrikeCollapse implements UnitQueue.Job {
                 stats.dropped++;
                 n++;
                 BlockState rubble = item ? null : result.rubble()[i];
-                if (rubble != null) {
-                    if (falls.room(level, p)) drop(level, p, rubble, m);
-                    else {
-                        landings.add(new Landing(p, rubble));
-                        stats.direct++;
-                    }
+                if (rubble != null) fallFrom(level, p, rubble, falls, m);
+                // strike rubble that came to rest on it after the snapshot (the plan never saw it) comes down with it
+                StrikeRemovals removals = StrikeWorld.get(level).collapseRemovals();
+                for (BlockPos up = p.above(); up.getY() < level.getMaxBuildHeight(); up = up.above()) {
+                    BlockState on = level.getBlockState(up);
+                    if (!removals.looseRubble(up.asLong(), on)) break;
+                    removals.forget(up.asLong());
+                    ColumnScar.replace(level, up, on, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                    fallFrom(level, up, on, falls, m);
                 }
             }
             if (watch.getAsLong() - start >= PORTION_NANOS) break;
@@ -579,6 +582,15 @@ final class StrikeCollapse implements UnitQueue.Job {
         if (next >= result.at().length && sharedDust != null && !sharedDust.isEmpty()
                 && watch.getAsLong() - start < PORTION_NANOS) announceShared(level, watch, start);
         return n;
+    }
+
+    /** Rubble {@code rubble} comes down from {@code from} (already empty): a live falling block while there is room, else directly. */
+    private void fallFrom(ServerLevel level, BlockPos from, BlockState rubble, CraterFalls falls, BlockPos.MutableBlockPos m) {
+        if (falls.room(level, from)) drop(level, from, rubble, m);
+        else {
+            landings.add(new Landing(from, rubble));
+            stats.direct++;
+        }
     }
 
     /** Fluid beside what fell flows: scheduled ticks, in timed portions. */

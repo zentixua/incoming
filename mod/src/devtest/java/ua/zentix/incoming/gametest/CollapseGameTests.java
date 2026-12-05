@@ -313,6 +313,45 @@ public final class CollapseGameTests {
         });
     }
 
+    /**
+     * Strike rubble that comes to rest on a roof after the solve, before the roof falls (another strike's piece in a
+     * salvo): the plan goes on (loose rubble is no support built back) and the piece comes down with the roof it lay on,
+     * never left floating where the roof was.
+     */
+    @GameTest(template = "range", batch = "collapse", timeoutTicks = 2400, skyAccess = true)
+    public static void rubbleOnAFallingRoofComesDownWithIt(GameTestHelper h) {
+        quiet(h);
+        ground(h);
+        ServerLevel level = h.getLevel();
+        Map<BlockPos, BlockState> house = block(h, 24, 39, 28, 35, 4, true);
+        it.unimi.dsi.fastutil.longs.LongArrayList at = new it.unimi.dsi.fastutil.longs.LongArrayList();
+        java.util.List<BlockState> was = new java.util.ArrayList<>();
+        blowWestGroundFloor(h, house, at, was);
+        BlockPos roof = new BlockPos(26, GROUND + 16, 31), piece = roof.above(), onPiece = piece.above();
+        Warheads.CollapseProbe probe = Warheads.testCollapse(level, h.absoluteVec(new Vec3(28, GROUND + 2, 31.5)), 16, at, was, System::nanoTime);
+        probe.beforeFall(() -> {
+            var removals = StrikeWorld.get(level).collapseRemovals();
+            for (BlockPos r : new BlockPos[]{piece, onPiece}) {
+                h.setBlock(r, Blocks.COBBLESTONE);
+                removals.rubble(h.absolutePos(r).asLong(), h.getBlockState(r));
+            }
+        });
+        h.succeedWhen(() -> {
+            h.assertTrue(probe.done(), "collapse unfinished");
+            h.assertTrue(level.getEntitiesOfClass(net.minecraft.world.entity.item.FallingBlockEntity.class,
+                    new net.minecraft.world.phys.AABB(h.absolutePos(new BlockPos(0, 0, 0))).expandTowards(64, 40, 64)).isEmpty(), "rubble still falling");
+            h.assertTrue(!stands(h, roof, house.get(roof)), "the roof under the piece did not fall: the case is not exercised");
+            h.assertTrue(probe.replans() == 0, "loose rubble on the roof made the plan stale");
+            int floating = 0, pieces = 0;
+            for (BlockPos r : BlockPos.betweenClosed(new BlockPos(0, GROUND + 1, 0), new BlockPos(63, GROUND + 20, 63))) {
+                if (!h.getBlockState(r).is(Blocks.COBBLESTONE)) continue;
+                pieces++;
+                if (net.minecraft.world.level.block.FallingBlock.isFree(h.getBlockState(r.below()))) floating++;
+            }
+            h.assertTrue(floating == 0, floating + " of " + pieces + " rubble pieces float where the roof was");
+        });
+    }
+
     /** Removes the ground-floor walls of the block's west half (x ≤ 31) as a test's own blast; returns them. */
     private static Map<BlockPos, BlockState> blowWestGroundFloor(GameTestHelper h, Map<BlockPos, BlockState> house,
                                                                  it.unimi.dsi.fastutil.longs.LongArrayList at, java.util.List<BlockState> was) {

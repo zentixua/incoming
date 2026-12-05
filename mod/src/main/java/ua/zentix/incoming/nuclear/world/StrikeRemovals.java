@@ -26,7 +26,7 @@ public final class StrikeRemovals {
      * pieces, a collapse's direct landings and its live falling blocks where they land. Forgotten when no source is open.
      */
     private final Long2ObjectOpenHashMap<BlockState> rubble = new Long2ObjectOpenHashMap<>();
-    /** A collapse's live falling rubble still in flight ({@link #falling}). */
+    /** A collapse's live falling rubble still in flight ({@link #falling}); each leaves on landing or unload. */
     private final it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<net.minecraft.world.entity.item.FallingBlockEntity> falling =
             new it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<>();
 
@@ -48,6 +48,8 @@ public final class StrikeRemovals {
 
         public void record(long at, BlockState was) {
             long now = ++sequence;
+            // what lay there is gone with the block
+            rubble.remove(at);
             if (ended == Long.MAX_VALUE && mine.add(at)) open.addTo(at, 1);
             if (began == 0) {
                 began = now;
@@ -74,7 +76,6 @@ public final class StrikeRemovals {
                 chunks = new Long2ObjectOpenHashMap<>();
                 first = last = null;
                 rubble.clear();
-                falling.clear();
             } else {
                 prune(StrikeSupport.INDEX_UNIT);
             }
@@ -112,9 +113,17 @@ public final class StrikeRemovals {
         if (!active.isEmpty()) rubble.put(at, state);
     }
 
-    /** A collapse's live falling rubble: recorded as {@link #rubble} where it lands ({@link #onEntityLeave}). */
+    /**
+     * A collapse's live falling rubble: recorded as {@link #rubble} where it lands ({@link #onEntityLeave}), also when the
+     * last source closed while it fell and another opened since. Kept until it leaves the level.
+     */
     public void falling(net.minecraft.world.entity.item.FallingBlockEntity e) {
-        if (!active.isEmpty()) falling.add(e);
+        if (e.isAddedToLevel()) falling.add(e);
+    }
+
+    /** The recorded rubble at {@code at} moved away ({@link #rubble}). */
+    public void forget(long at) {
+        rubble.remove(at);
     }
 
     /** Whether {@code now} at {@code at} is strike rubble that came to rest there ({@link #rubble}). */
@@ -125,7 +134,8 @@ public final class StrikeRemovals {
 
     /** A falling block lands by placing its block and discarding itself: live collapse rubble is recorded where it landed. */
     public static void onEntityLeave(net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent event) {
-        if (!(event.getEntity() instanceof net.minecraft.world.entity.item.FallingBlockEntity e) || !(event.getLevel() instanceof ServerLevel level)) return;
+        if (!(event.getEntity() instanceof net.minecraft.world.entity.item.FallingBlockEntity e) || !(event.getLevel() instanceof ServerLevel level)
+                || !level.hasData(ua.zentix.incoming.registry.ModAttachments.STRIKE_WORLD)) return;
         StrikeRemovals removals = ua.zentix.incoming.strike.StrikeWorld.get(level).collapseRemovals();
         if (!removals.falling.remove(e) || e.getRemovalReason() != net.minecraft.world.entity.Entity.RemovalReason.DISCARDED) return;
         BlockPos at = e.blockPosition();
