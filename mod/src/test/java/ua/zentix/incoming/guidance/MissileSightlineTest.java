@@ -16,14 +16,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *  with a hill (approach from afar) and without (approach is closer than {@link WeaponSpec.Attack#popUpMinRange}): the straight line to the target is closed, the rocket
  *  does not go into a dive, but gains altitude in a slide until the straight line opens ({@link Autopilot.Sightline}), and hits.
  *  The short approach begins over the roofs: the rocket, retargeted over the city, goes over it at low altitude flight.
- * House, the straight line through the top of which goes to the target steeper than {@link #STEEPEST}° (above the target at 40 in 20 blocks from it, at 70 in 30),
- *  the missile does not go around: the dive cannot keep up with it turn it further, the missile misses the target, enters again and hits the house;
- *  such flights are only in conclusion.
+ * A house whose top is seen from the target steeper than the missile's dive ({@link #STEEPEST_POP_UP}° after a climb,
+ *  {@link #STEEPEST_SHORT}° from a short approach) is not cleared: the 10 g dive turns on a 408-block radius at dive
+ *  speed, so the line opens too late and the missile strikes the house or the ground past the target; such flights
+ *  are only printed.
  */
 class MissileSightlineTest {
     private static final double GROUND = 64;
-    /** The rocket does not bypass the house steeper than this angle through the top of the house to the target (see class description), °. */
-    private static final double STEEPEST = 60;
+    /**
+     * Steepest house the missile clears, ° from the target to the house top: the dive angle it reaches after climbing
+     * while the line is blocked (an approach long enough for the climb; flights here dive at 41–50°).
+     */
+    private static final double STEEPEST_POP_UP = 42;
+    /** The same from a short approach that cannot climb first: the low-level dive reaches about 22°. */
+    private static final double STEEPEST_SHORT = 23;
 
     @Test
     void climbsUntilTargetIsInSight() {
@@ -35,7 +41,8 @@ class MissileSightlineTest {
                     if (before + 30 >= start - 40) continue;
                     String end = strike(start, height, before);
                     all.append(String.format(Locale.ROOT, "%n from %.0f, house %.0f to %.0f to destination: %s", start, height, before, end));
-                    if (!end.startsWith("hit") && Math.toDegrees(Math.atan2(height, before)) <= STEEPEST) {
+                    double steepest = start >= 800 ? STEEPEST_POP_UP : STEEPEST_SHORT;
+                    if (!end.startsWith("hit") && Math.toDegrees(Math.atan2(height, before)) <= steepest) {
                         misses.add(String.format(Locale.ROOT, "approach from %.0f, house height %.0f in %.0f blocks to target: %s", start, height, before, end));
                     }
                 }
@@ -84,7 +91,6 @@ class MissileSightlineTest {
         Vec3 from = new Vec3(0, missile.airborneAltitude(aim, popUp ? ground.at(0, -start) : Math.max(ground.at(0, -start), GROUND + roofs)), -start);
         missile.approach(start);
         AutopilotPropertiesTest.Model c = new AutopilotPropertiesTest.Model(ground, from, air.cruiseSpeed());
-        c.altitude.reset(from.y);
         c.flight.set(FlightController.anglesTo(from, new Vec3(aim.x, from.y, aim.z))[0], 0);
         double maxPitch = 0;
         for (c.tick = 0; c.tick < 2000; c.tick++) {

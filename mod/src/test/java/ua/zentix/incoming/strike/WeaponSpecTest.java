@@ -24,10 +24,10 @@ class WeaponSpecTest {
     private static final List<WeaponSpec> GUIDED = List.of(WeaponSpec.DRONE, WeaponSpec.MISSILE);
 
     @Test
-    void turnRadiusIsSpeedOverTurnRate() {
-        // shahed ~40 blocks, rocket ~76, B-2 ~690 (description BomberEntity)
+    void turnRadiusIsSpeedSquaredOverLoad() {
+        // R = v² / (n·g): Shahed ~40 blocks, missile ~580 (4.5 g at 8 blocks/tick), B-2 ~690 (description BomberEntity)
         assertEquals(40.1, WeaponSpec.DRONE.airframe().turnRadius(WeaponSpec.DRONE.airframe().cruiseSpeed()), 0.1);
-        assertEquals(76.4, WeaponSpec.MISSILE.airframe().turnRadius(WeaponSpec.MISSILE.airframe().cruiseSpeed()), 0.1);
+        assertEquals(580.5, WeaponSpec.MISSILE.airframe().turnRadius(WeaponSpec.MISSILE.airframe().cruiseSpeed()), 0.1);
         assertEquals(687.5, WeaponSpec.BUNKER.airframe().turnRadius(WeaponSpec.BUNKER.airframe().cruiseSpeed()), 0.1);
     }
 
@@ -117,7 +117,7 @@ class WeaponSpecTest {
     void reattackInsideTurnCircle() {
         for (WeaponSpec w : GUIDED) {
             WeaponSpec.Airframe a = w.airframe();
-            double circle = a.turnRadius(a.cruiseSpeed()) * WeaponSpec.TURN_MARGIN;
+            double circle = a.turnRadius(a.cruiseSpeed());
             assertTrue(a.attack().reattackMin() > 0 && a.attack().reattackMin() < circle,
                     "reattackMin " + a.attack().reattackMin() + ", turning circle " + circle);
         }
@@ -132,7 +132,7 @@ class WeaponSpecTest {
     void popUpGeometryFitsTurnAndLegs() {
         WeaponSpec.Airframe a = WeaponSpec.MISSILE.airframe();
         WeaponSpec.Attack attack = a.attack();
-        assertTrue(attack.terminalRange() > a.turnRadius(a.diveSpeed()) * WeaponSpec.TURN_MARGIN);
+        assertTrue(attack.terminalRange() > a.handling().dive().radius(a.diveSpeed()));
         assertTrue(attack.terminalRange() <= WeaponSpec.MISSILE.finalLeg());
         assertTrue(attack.terminalRange() <= a.visibleLeg());
         assertTrue(attack.popUpMinRange() > attack.terminalRange());

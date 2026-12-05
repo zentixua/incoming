@@ -29,7 +29,6 @@ import ua.zentix.incoming.compat.SubLevels;
 import ua.zentix.incoming.entity.flight.ChunkHold;
 import ua.zentix.incoming.entity.flight.ProximityFuse;
 import ua.zentix.incoming.entity.flight.TargetAreaHold;
-import ua.zentix.incoming.guidance.AltitudeHold;
 import ua.zentix.incoming.guidance.Autopilot;
 import ua.zentix.incoming.guidance.Bearing;
 import ua.zentix.incoming.guidance.Craft;
@@ -147,8 +146,6 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
     @Nullable
     private Air pinnedAir;
     private long pinnedAirTime;
-    /** Altitude hold: smoothed altitude setpoint. */
-    protected final AltitudeHold altitude = new AltitudeHold();
     /** Projectile as seen by autopilot ({@code guidance}): sensors and controls. */
     protected final Craft craft = new Craft() {
         @Override
@@ -159,11 +156,6 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         @Override
         public FlightController flight() {
             return flight;
-        }
-
-        @Override
-        public AltitudeHold altitude() {
-            return altitude;
         }
 
         @Override
@@ -396,7 +388,6 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         xRotO = -elevation;
         speed = 0;
         this.readyTicks = readyTicks;
-        altitude.reset(rail.y);
         setPhase(FlightPhase.READY);
     }
 
@@ -651,9 +642,22 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         return flightPhase().boosterLit();
     }
 
+    /** Bank, degrees: the airframe's own ({@code FlightController#bank}), synchronized to clients. */
     public float roll() {
         return entityData.get(DATA_ROLL);
     }
+
+    /**
+     * Bank drawn at {@code partial} of the client tick: between the last two client ticks' values, like yaw and pitch, so
+     * the model rolls smoothly instead of stepping by the server tick's change.
+     */
+    public float roll(float partial) {
+        return Mth.lerp(partial, rollO, rollNow);
+    }
+
+    /** Client: bank at the previous and the current client tick ({@link #roll(float)}). */
+    private float rollO, rollNow;
+    private boolean rollSeen;
 
     /**
      * Last server-tick displacement, blocks/tick (synchronized on client). Actual motion for sound
@@ -772,6 +776,10 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         super.tick();
         if (level().isClientSide) {
             clientLerp();
+            float r = roll();
+            rollO = rollSeen ? rollNow : r;
+            rollNow = r;
+            rollSeen = true;
             age++;
             return;
         }
@@ -875,7 +883,6 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
             double floor = reliefStraightAhead(level, ahead) + clearance();
             if (getY() < floor) {
                 setPos(getX(), floor, getZ());
-                altitude.reset(floor);
             }
         }
         xo = getX();
@@ -1172,7 +1179,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
      */
     protected Vec3 navPoint(Vec3 aim) {
         if (route != null && !route.finished()) {
-            route.update(position(), weapon().spec().capture());
+            route.update(position(), speed, airframe().handling(), aim);
             Vec3 wp = route.current();
             if (wp != null) return new Vec3(wp.x, aim.y, wp.z);
             if (route.byOperator()) onRouteDone(aim);
@@ -1228,17 +1235,17 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
     }
 
     /** Point inside turn circle: cannot turn to it ({@link Autopilot#insideTurn}). */
-    protected final boolean insideTurn(Vec3 point, double maxRateDeg) {
-        return Autopilot.insideTurn(position(), flight.forward(), speed, point, maxRateDeg);
+    protected final boolean insideTurn(Vec3 point, WeaponSpec.Envelope e) {
+        return Autopilot.insideTurn(position(), flight, speed, point, e);
     }
 
     protected final Bearing bearingTo(Vec3 aim) {
         return Bearing.of(position(), aim);
     }
 
-    /** Hold altitude ({@link AltitudeHold}) using spec flight-phase turns {@code a}. */
-    protected final void holdAltitude(double desired, double gain, WeaponSpec.Agility a) {
-        craft.holdAltitude(desired, gain, airframe().handling(), a);
+    /** Hold altitude ({@link Craft#holdAltitude}) within the airframe envelope {@code e}. */
+    protected final void holdAltitude(double desired, WeaponSpec.Envelope e) {
+        craft.holdAltitude(desired, airframe().handling(), e);
     }
 
     /** Per-tick speed from our flight model ({@link Craft#throttle}): motor pulls toward {@code target}. */
@@ -1458,7 +1465,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         setPos(next.x, next.y, next.z);
         setYRot(flight.yaw());
         setXRot(flight.pitch());
-        float roll = flight.bankAngle(speed);
+        float roll = flight.bank();
         if (Math.abs(roll - entityData.get(DATA_ROLL)) > 0.2f) entityData.set(DATA_ROLL, roll);
         if (!virtual) chunks.update(level, getUUID(), next, dir, speed, lookAhead(level));
     }
@@ -1817,7 +1824,6 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         flight.load(tag.getCompound("flight"));
         speed = tag.getDouble("speed");
         age = tag.getInt("age");
-        altitude.reset(tag.getDouble("alt"));
         health = tag.contains("health") ? tag.getFloat("health") : -1;
         entityData.set(DATA_PHASE, (byte) FlightPhase.byName(tag.getString("flight_phase")).ordinal());
         phaseStart = age - tag.getInt("phase_age");
@@ -1852,7 +1858,6 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         tag.put("flight", f);
         tag.putDouble("speed", speed);
         tag.putInt("age", age);
-        tag.putDouble("alt", altitude.filter());
         tag.putFloat("health", health);
         tag.putString("flight_phase", flightPhase().getSerializedName());
         tag.putInt("phase_age", phaseAge());

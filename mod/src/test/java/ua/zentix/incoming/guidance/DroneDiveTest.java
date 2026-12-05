@@ -24,9 +24,10 @@ class DroneDiveTest {
     private static final double GROUND = 64;
     /**
      * The only layouts the dive does not reach (house height / blocks before the target): the line to the target opens
-     * only past the steepest dive the Shahed can turn into, and it flies past the target into the ground behind it.
+     * only past the steepest dive the Shahed can turn into (its 11.9 g dive arc, begun one response lag after the
+     * commit), and it flies past the target into the ground behind it.
      */
-    private static final java.util.Set<String> TOO_STEEP = java.util.Set.of("70/20", "70/30");
+    private static final java.util.Set<String> TOO_STEEP = java.util.Set.of("60/20", "60/30", "70/30");
 
     @AfterEach
     void unloadConfig() {
@@ -55,7 +56,6 @@ class DroneDiveTest {
                     Vec3 start = new Vec3(0, GROUND + air.cruiseHeight(), -dist);
                     drone.setCruiseAlt(start.y);
                     AutopilotPropertiesTest.Model c = new AutopilotPropertiesTest.Model((x, z) -> GROUND, start, air.cruiseSpeed());
-                    c.altitude.reset(start.y);
                     c.flight.set((float) heading, 0);
                     String end = "didn't arrive";
                     for (c.tick = 0; c.tick < 6000; c.tick++) {
@@ -146,7 +146,6 @@ class DroneDiveTest {
         Vec3 start = new Vec3(0, 0, -800);
         start = new Vec3(start.x, drone.airborneAltitude(start, aim, city), start.z);
         AutopilotPropertiesTest.Model c = new AutopilotPropertiesTest.Model(ground, start, air.cruiseSpeed());
-        c.altitude.reset(start.y);
         c.flight.set(FlightController.anglesTo(start, new Vec3(aim.x, start.y, aim.z))[0], 0);
         double maxPitch = 0;
         for (c.tick = 0; c.tick < 2000; c.tick++) {

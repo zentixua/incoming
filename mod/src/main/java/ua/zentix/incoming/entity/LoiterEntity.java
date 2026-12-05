@@ -36,6 +36,8 @@ public class LoiterEntity extends StrikeProjectile {
     /** Spec: speeds (≈115 km/h, dive 4 blocks/tick), turn limits, orbit height above target, catapult. */
     private static final WeaponSpec.Airframe AIR = WeaponSpec.LOITER.airframe();
     private static final WeaponSpec.Handling HANDLING = AIR.handling();
+    /** Heading loops after the catapult and in cruise ({@link Autopilot.Turn}). */
+    private static final Autopilot.Turn CLIMB_TURN = Autopilot.Turn.climb(HANDLING), CRUISE_TURN = Autopilot.Turn.cruise(HANDLING);
     private static final WeaponSpec.Loiter LOITER = HANDLING.loiter();
 
     private double cruiseAlt;
@@ -81,7 +83,6 @@ public class LoiterEntity extends StrikeProjectile {
         super.launch(pos, target, targetPoint, owner);
         pickOrbit();
         cruiseAlt = Math.max(pos.y, targetPoint.y + AIR.cruiseHeight());
-        altitude.reset(pos.y);
         speed = AIR.cruiseSpeed();
         setPhase(FlightPhase.CRUISE);
     }
@@ -199,32 +200,32 @@ public class LoiterEntity extends StrikeProjectile {
             // Wings unfolded, propeller pulling: climb toward the orbit (or operator route waypoint).
             throttle(AIR.cruiseSpeed());
             Vec3 nav = navPoint(aim);
-            boolean circle = climbOut(nav, HANDLING.climb(), LOITER.climbYawGain());
-            holdAltitude(Math.max(cruiseAlt, floor), LOITER.altitudeGain(), HANDLING.climb());
-            if (!circle) flight.steerYaw(bearingTo(nav).yaw(), LOITER.climbYawGain(), HANDLING.climb().turnRate(), HANDLING.climb().turnAccel());
+            boolean circle = climbOut(nav, CLIMB_TURN);
+            holdAltitude(Math.max(cruiseAlt, floor), HANDLING.cruise());
+            if (!circle) flight.steerYaw(bearingTo(nav).yaw(), CLIMB_TURN.ticks(), speed, CLIMB_TURN.envelope());
             if (phaseAge() > LOITER.climbTicks()) setPhase(FlightPhase.CRUISE);
         } else if (ph == FlightPhase.CRUISE) {
             throttle(AIR.cruiseSpeed());
             Vec3 nav = navPoint(aim);
-            boolean circle = climbOut(nav, HANDLING.cruise(), LOITER.cruiseYawGain());
-            holdAltitude(Math.max(cruiseAlt, floor), LOITER.altitudeGain(), HANDLING.cruise());
+            boolean circle = climbOut(nav, CRUISE_TURN);
+            holdAltitude(Math.max(cruiseAlt, floor), HANDLING.cruise());
             if (circle) {
                 // Climb-out circle: course and orbit wait until a straight climb clears the ridge.
             } else if (!onFinalLeg()) {
                 // Operator route: point by point, then join the orbit from the final leg.
-                flight.steerYaw(bearingTo(nav).yaw(), LOITER.cruiseYawGain(), HANDLING.cruise().turnRate(), HANDLING.cruise().turnAccel());
+                flight.steerYaw(bearingTo(nav).yaw(), CRUISE_TURN.ticks(), speed, CRUISE_TURN.envelope());
             } else if (strikeNow) {
-                flight.steerYaw(b.yaw(), LOITER.cruiseYawGain(), HANDLING.cruise().turnRate(), HANDLING.cruise().turnAccel());
+                flight.steerYaw(b.yaw(), CRUISE_TURN.ticks(), speed, CRUISE_TURN.envelope());
                 if (b.pitch() >= LOITER.immediateDivePitch() || b.horizontal() <= orbitRadius + LOITER.immediateDivePad()) setPhase(FlightPhase.TERMINAL);
             } else {
                 // Approach orbit with the same heading field as on orbit: tangential entry without overshoot.
-                orbit().steer(flight, position(), aim, tracker.velocity(), speed);
+                orbit().steer(flight, position(), aim, tracker.velocity(), speed, CRUISE_TURN);
                 if (orbit().captured(position(), aim, tracker.velocity(), speed, flight.yaw())) setPhase(FlightPhase.LOITER);
             }
         } else if (ph == FlightPhase.LOITER) {
             throttle(AIR.cruiseSpeed());
-            holdAltitude(Math.max(aim.y + AIR.cruiseHeight(), floor), LOITER.altitudeGain(), HANDLING.cruise());
-            orbit().steer(flight, position(), aim, tracker.velocity(), speed);
+            holdAltitude(Math.max(aim.y + AIR.cruiseHeight(), floor), HANDLING.cruise());
+            orbit().steer(flight, position(), aim, tracker.velocity(), speed, CRUISE_TURN);
             // Enter dive when target is under the wing (40° or steeper) and time has elapsed.
             boolean due = strikeNow || phaseAge() >= loiterTicks;
             if (due && b.pitch() >= LOITER.divePitch()) setPhase(FlightPhase.TERMINAL);
@@ -236,7 +237,7 @@ public class LoiterEntity extends StrikeProjectile {
                 strikeNow = true;
                 setPhase(FlightPhase.LOITER);
             } else {
-                Dive.steer(flight, position(), speed, aim, tracker.velocity(), HANDLING.dive());
+                Dive.steer(flight, position(), speed, aim, tracker.velocity(), HANDLING);
                 throttle(AIR.diveSpeed());
             }
         }
@@ -252,13 +253,13 @@ public class LoiterEntity extends StrikeProjectile {
      *
      * @return circling: the caller does not steer toward the course
      */
-    private boolean climbOut(Vec3 nav, WeaponSpec.Agility a, double yawGain) {
+    private boolean climbOut(Vec3 nav, Autopilot.Turn turn) {
         double reach = Math.min(ClimbOut.REACH, Math.hypot(nav.x - getX(), nav.z - getZ()));
-        climbOut.measure(craft, nav, Autopilot.Turn.of(yawGain, a), HANDLING.climbAngle(), reach, orbitSide);
+        climbOut.measure(craft, nav, turn, HANDLING.climbAngle(), reach, orbitSide);
         cruiseAlt = Math.max(cruiseAlt, climbOut.ridge() + LOITER.terrainClearance());
         int side = climbOut.circle(position());
         if (side == 0) return false;
-        flight.steerYaw(flight.yaw() + side * 90.0, yawGain, a.turnRate(), a.turnAccel());
+        flight.steerYaw(flight.yaw() + side * 90.0, turn.ticks(), speed, turn.envelope());
         return true;
     }
 

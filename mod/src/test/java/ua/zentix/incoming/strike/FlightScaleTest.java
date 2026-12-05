@@ -124,12 +124,12 @@ class FlightScaleTest {
                 double r = a.turnRadius(a.cruiseSpeed(x));
                 assertTrue(w.finalLeg(x) >= 2 * r, t + " plot at " + x);
                 assertTrue(w.capture(x) >= 0.95 * r && w.capture(x) <= 2 * r, t + " capture at " + x);
-                assertTrue(a.attack(x).reattackMin() < r * WeaponSpec.TURN_MARGIN, t + " re-entry at " + x);
+                assertTrue(a.attack(x).reattackMin() < r, t + " re-entry at " + x);
                 assertTrue(w.sirenLead() * a.cruiseSpeed(x) >= w.finalLeg(x), t + " anxiety when " + x);
             }
             WeaponSpec.Airframe m = WeaponSpec.MISSILE.airframe();
             WeaponSpec.Attack at = m.attack(x);
-            assertTrue(at.terminalRange() > m.turnRadius(m.diveSpeed(x)) * WeaponSpec.TURN_MARGIN, "slide outside the circle " + x);
+            assertTrue(at.terminalRange() > m.handling().dive().radius(m.diveSpeed(x)), "slide outside the circle " + x);
             assertTrue(at.terminalRange() <= WeaponSpec.MISSILE.finalLeg(x) && at.terminalRange() <= m.visibleLeg(x), "slide at " + x);
             assertTrue(at.popUpMinRange() > at.terminalRange());
             double lancet = WeaponSpec.LOITER.airframe().turnRadius(WeaponSpec.LOITER.airframe().cruiseSpeed(x));

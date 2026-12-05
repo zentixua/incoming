@@ -624,7 +624,7 @@ final class ScenarioRun {
      *  in place: chasing a target that itself is walking in a circle - also circles, but not circling at the point (the deadline catches it).
      */
     private void accumulateTurn(Track tr, StrikeProjectile e, Vec3 step) {
-        if (tr.airframe.turnRate() <= 0) return;
+        if (tr.airframe.handling() == null) return;
         Vec3 aim = e.aimPoint();
         boolean aimMoved = tr.aim == null || aim.distanceToSqr(tr.aim) > 0.01;
         tr.aim = aim;
@@ -634,9 +634,8 @@ final class ScenarioRun {
         double prev = tr.heading;
         tr.heading = heading;
         if (Double.isNaN(prev) || aimMoved || e.flightPhase() == FlightPhase.LOITER) return;
-        // when climbing, the turn is slower - the circle is wider (like the projectile itself, StrikeProjectile.insideTurn)
-        double rate = e.flightPhase() == FlightPhase.CLIMB ? tr.airframe.climbTurnRate() : tr.airframe.turnRate();
-        double radius = horizontal / Math.toRadians(rate) * 2;
+        // twice the sustained turn radius at this speed (like the projectile itself, StrikeProjectile.insideTurn)
+        double radius = 2 * tr.airframe.turnRadius(horizontal);
         if (e.position().subtract(aim).horizontalDistance() > radius) return;
         tr.turn += Math.abs(Mth.wrapDegrees(heading - prev));
     }

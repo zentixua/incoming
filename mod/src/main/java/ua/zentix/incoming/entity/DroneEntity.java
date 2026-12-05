@@ -42,7 +42,6 @@ public class DroneEntity extends StrikeProjectile {
         Vec3 start = new Vec3(pos.x, y, pos.z);
         super.launch(start, target, targetPoint, owner);
         speed = AIR.cruiseSpeed();
-        altitude.reset(y);
         setPhase(FlightPhase.CRUISE);
     }
 

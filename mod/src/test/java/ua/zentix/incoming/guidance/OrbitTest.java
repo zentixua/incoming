@@ -9,6 +9,8 @@ class OrbitTest {
     private static final Vec3 CENTER = Vec3.ZERO;
     /** Loitering: 1.6 block/tick. */
     private static final double SPEED = 1.6;
+    /** The Lancet's cruise heading loop and airframe. */
+    private static final Autopilot.Turn TURN = Autopilot.Turn.cruise(ua.zentix.incoming.strike.WeaponSpec.LOITER.airframe().handling());
 
     /**
      * All radii chosen by the patroller (32–48), both directions of flight, approach from 12 sides, from 60–600 blocks
@@ -29,7 +31,7 @@ class OrbitTest {
                             FlightController flight = new FlightController(FlightController.anglesTo(pos, CENTER)[0] + (float) miss, 0);
                             int captured = -1;
                             for (int t = 0; t < 1500; t++) {
-                                orbit.steer(flight, pos, CENTER, Vec3.ZERO, SPEED);
+                                orbit.steer(flight, pos, CENTER, Vec3.ZERO, SPEED, TURN);
                                 pos = pos.add(flight.forward().scale(SPEED));
                                 if (captured < 0 && orbit.captured(pos, CENTER, Vec3.ZERO, SPEED, flight.yaw())) captured = t;
                                 if (captured >= 0 && Math.abs(orbit.offset(pos, CENTER)) > Math.abs(worst)) {
@@ -57,7 +59,7 @@ class OrbitTest {
             double turned = 0;
             for (int t = 0; t < 100; t++) {
                 float before = flight.yaw();
-                orbit.steer(flight, pos, CENTER, Vec3.ZERO, SPEED);
+                orbit.steer(flight, pos, CENTER, Vec3.ZERO, SPEED, TURN);
                 pos = pos.add(flight.forward().scale(SPEED));
                 turned += net.minecraft.util.Mth.wrapDegrees(flight.yaw() - before);
             }
@@ -84,14 +86,17 @@ class OrbitTest {
                         double heading = circling ? t * v / 16 : 0.7;
                         Vec3 vel = new Vec3(Math.cos(heading) * v, 0, Math.sin(heading) * v);
                         center = center.add(vel);
-                        orbit.steer(flight, pos, center, vel, SPEED);
+                        orbit.steer(flight, pos, center, vel, SPEED, TURN);
                         pos = pos.add(flight.forward().scale(SPEED));
                         if (captured < 0 && orbit.captured(pos, center, vel, SPEED, flight.yaw())) captured = t;
                         if (captured >= 0) worst = Math.max(worst, Math.abs(orbit.offset(pos, center)));
                     }
                     String what = "v=" + v + (circling ? " in a circle" : " straight") + " side=" + side;
                     assertTrue(captured >= 0 && captured < 600, "didn't make it to the circle: " + what);
-                    double allowed = circling && v > 0.3 ? 2 * Orbit.TOLERANCE : Orbit.TOLERANCE;
+                    // Downwind the circle about a moving centre asks up to (v + u)² / r: beyond the sustained load the
+                    // craft holds the tightest turn it has, (v + u)² / a, and drifts out by the difference.
+                    double drift = Math.max(0, (SPEED + v) * (SPEED + v) / TURN.envelope().accel() - 40);
+                    double allowed = (circling && v > 0.3 ? 2 * Orbit.TOLERANCE : Orbit.TOLERANCE) + drift;
                     assertTrue(worst <= allowed, "left the circle " + worst + ": " + what);
                 }
             }

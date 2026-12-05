@@ -10,7 +10,7 @@ import ua.zentix.incoming.strike.WeaponSpec;
  * Blocked line uses the missile approach rule ({@link Autopilot.Sightline}) without climbing: continue at cruise
  * altitude and dive more steeply once clear or the nose can no longer turn toward target in time. Climbing hurts
  * here: the line clears above the obstacle at the same target angle (over its top), but the nose is already
- * raised, so a 4°/tick dive cannot reach that angle. With climbing, Shahed overshot targets behind buildings 45
+ * raised, so the dive cannot pitch down to that angle in time. With climbing, Shahed overshot targets behind buildings 45
  * blocks or closer to them ({@code DroneDiveTest}). Launcher start, target, and flight step belong to the entity;
  * here only control commands ({@link Craft}).
  */
@@ -21,7 +21,6 @@ public final class DroneAutopilot {
     private static final double ABOVE_RELIEF = 18;
     /** Dive when target is this many degrees below horizon. */
     private static final double DIVE_PITCH = 18;
-    /** Dive: maximum pitch angular speed, °/tick, and acceleration, °/tick². */
     /**
      * While the target line is blocked, check the forward path at flight height for this many blocks: Shahed
      * climbs over the tallest city parts, where masts and towers need advance visibility; climb is at most 15°.
@@ -33,12 +32,14 @@ public final class DroneAutopilot {
     private final WeaponSpec.Airframe air;
     private final Autopilot.Turn climbTurn;
     private final Autopilot.Turn cruiseTurn;
+    private final Autopilot.Turn diveTurn;
     /** Terrain ahead. */
     private final Autopilot.ReliefSensor relief = new Autopilot.ReliefSensor();
     /** Cruise altitude: never descend below it even if terrain falls away. */
     private double cruiseAlt;
     /** Line to target on approach. */
     private final Autopilot.Sightline sight = new Autopilot.Sightline();
+    private final Autopilot.Reapproach reapproach = new Autopilot.Reapproach();
     /** Ticks until next forward-path check while the target line is blocked (not saved). */
     private int pathWait;
     /**
@@ -50,10 +51,9 @@ public final class DroneAutopilot {
 
     public DroneAutopilot(WeaponSpec.Airframe air) {
         this.air = air;
-        // Gentler launch turns: speed is still low. Turn and altitude gains (fraction per tick) are set for the game
-        // cruise, like the rates in WeaponSpec.Handling.
-        this.climbTurn = Autopilot.Turn.of(0.0945, air.handling().climb());
-        this.cruiseTurn = Autopilot.Turn.of(0.176, air.handling().cruise());
+        this.climbTurn = Autopilot.Turn.climb(air.handling());
+        this.cruiseTurn = Autopilot.Turn.cruise(air.handling());
+        this.diveTurn = new Autopilot.Turn(cruiseTurn.ticks(), air.handling().dive());
     }
 
     public double cruiseAlt() {
@@ -93,23 +93,25 @@ public final class DroneAutopilot {
         Bearing b = Bearing.of(c.position(), aim);
         Bearing n = Bearing.of(c.position(), nav);
         FlightPhase ph = c.phase();
-        Autopilot.Turn turn = ph == FlightPhase.CLIMB ? climbTurn : cruiseTurn;
+        WeaponSpec.Handling h = air.handling();
+        Autopilot.Turn turn = ph == FlightPhase.CLIMB ? climbTurn : ph == FlightPhase.TERMINAL ? diveTurn : cruiseTurn;
 
         if (ph == FlightPhase.CLIMB) {
             // Propeller at full RPM; speed after booster falls toward cruise.
             c.throttle(air, air.cruiseSpeed());
-            double terrain = relief.reliefAhead(c, nav, turn, air);
-            c.holdAltitude(Math.max(cruiseAlt, terrain + ABOVE_RELIEF), 0.118, air.handling(), air.handling().climb());
+            double terrain = relief.reliefAhead(c, nav, turn, air, reapproach.extending());
+            c.holdAltitude(Math.max(cruiseAlt, terrain + ABOVE_RELIEF), h, h.cruise());
             if (c.phaseAge() > 60 && Math.abs(cruiseAlt - c.position().y) < 6) c.setPhase(FlightPhase.CRUISE);
         }
         // Target inside turning circle: cancel dive, continue straight while climbing, and approach again.
-        boolean outOfTurn = Autopilot.outOfTurn(c, nav, n, air.attack().reattackMin(), turn.rate());
+        boolean outOfTurn = reapproach.update(c, nav, n, air.attack().reattackMin(), turn.envelope(), finalLeg);
         if (outOfTurn && c.phase() == FlightPhase.TERMINAL) c.setPhase(FlightPhase.CRUISE);
         // Dive as soon as target reaches the required angle, even while still climbing (nearby target, retargeting);
         // check target line last: block trace costs more than other conditions. Do not check during dive: the dive arc lies
         // above the clear line.
-        boolean window = (c.phase() == FlightPhase.CRUISE || c.phase() == FlightPhase.CLIMB) && finalLeg && b.pitch() >= DIVE_PITCH && !outOfTurn;
-        boolean masked = window && sight.masked(c, aim, b, air.reachPad(), air.handling().dive().pitchRate(), air.handling().dive().pitchAccel());
+        boolean window = (c.phase() == FlightPhase.CRUISE || c.phase() == FlightPhase.CLIMB) && finalLeg && b.pitch() >= DIVE_PITCH && !outOfTurn
+                && (Autopilot.onCourse(c, n, cruiseTurn) || b.horizontal() <= air.attack().reattackMin());
+        boolean masked = window && sight.masked(c, aim, b, air.reachPad(), h.dive(), air.diveSpeed());
         if (!window) {
             sight.forget();
             pathWait = 0;
@@ -122,18 +124,17 @@ public final class DroneAutopilot {
 
         if (c.phase() == FlightPhase.CRUISE) {
             c.throttle(air, air.cruiseSpeed());
-            double terrain = relief.reliefAhead(c, nav, turn, air);
+            double terrain = relief.reliefAhead(c, nav, turn, air, reapproach.extending());
             double desired = Math.max(Math.max(Math.max(terrain, obstacleTop) + ABOVE_RELIEF, cruiseAlt), aim.y + ABOVE_TARGET);
             // A cancelled dive levels out at dive pitch rate, the rate it just dived at: at cruise rate a steep nose
             // keeps descending for dozens of blocks and meets the ground beside the target (DroneDiveTest).
-            boolean diving = c.flight().pitch() > air.handling().descentAngle();
-            c.holdAltitude(desired, 0.141, air.handling(), diving ? air.handling().dive() : air.handling().cruise());
+            boolean diving = c.flight().pitch() > h.descentAngle();
+            c.holdAltitude(desired, h, diving ? h.dive() : h.cruise());
         } else if (c.phase() == FlightPhase.TERMINAL) {
-            WeaponSpec.Agility dive = air.handling().dive();
-            c.flight().arcPitch(b.pitch(), c.speed(), b.distance(), dive.pitchRate(), dive.pitchAccel());
             c.throttle(air, air.diveSpeed());
+            c.flight().arcPitch(b.pitch(), c.speed(), b.distance(), h.dive());
         }
-        Autopilot.steer(c, outOfTurn, n, turn);
+        Autopilot.steer(c, outOfTurn, n, c.phase() == FlightPhase.CLIMB ? climbTurn : c.phase() == FlightPhase.TERMINAL ? diveTurn : cruiseTurn);
     }
 
     /**

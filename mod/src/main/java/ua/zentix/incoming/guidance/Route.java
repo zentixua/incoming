@@ -4,6 +4,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.phys.Vec3;
+import ua.zentix.incoming.strike.WeaponSpec;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -91,24 +92,51 @@ public final class Route {
     }
 
     /**
-     * Point passed if within {@code capture} horizontally or already behind along the leg (a large turning radius
-     * does not make the projectile circle it forever). First leg starts at launch: otherwise an entry point
+     * Point passed once within its lead ({@link #lead}) horizontally or already behind along the leg (a large turning
+     * radius does not make the projectile circle it forever). First leg starts at launch: otherwise an entry point
      * behind launch (short flight) would trap Shahed in an endless orbit.
+     *
+     * @param speed  craft speed, blocks/tick
+     * @param h      the craft's airframe ({@link WeaponSpec.Handling}); null passes points only when overflown
+     * @param target where the route leads after its last point
      */
-    public void update(Vec3 pos, double capture) {
+    public void update(Vec3 pos, double speed, @Nullable WeaponSpec.Handling h, Vec3 target) {
         while (next < points.size()) {
             Vec3 wp = points.get(next);
             Vec3 from = next == 0 ? origin : points.get(next - 1);
+            Vec3 after = next + 1 < points.size() ? points.get(next + 1) : target;
+            double lead = h == null ? 1 : lead(from, wp, after, speed, h.cruise());
             double dx = wp.x - pos.x, dz = wp.z - pos.z;
-            boolean reached = dx * dx + dz * dz <= capture * capture;
+            boolean reached = dx * dx + dz * dz <= lead * lead;
             if (!reached && from != null) {
                 // Crossed the perpendicular to the leg at the turn point.
                 double lx = wp.x - from.x, lz = wp.z - from.z;
-                reached = lx * dx + lz * dz < 0 && dx * dx + dz * dz < 4 * capture * capture;
+                double near = h == null ? lead : Math.max(lead, h.radius(speed));
+                reached = lx * dx + lz * dz < 0 && dx * dx + dz * dz < 4 * near * near;
             }
             if (!reached) return;
             next++;
         }
+    }
+
+    /**
+     * Fly-by lead before point {@code wp} between legs {@code from} → {@code wp} → {@code after}, blocks: the turn of Δψ
+     * on its radius v²/a starts R·tan(Δψ/2) before the point (turn anticipation, Beard and McLain, Small Unmanned
+     * Aircraft, ch. 11 "fillets"), plus the roll-in ({@link WeaponSpec.Envelope#onset}). The fillet fits between the
+     * legs: it starts no earlier than the leg in and ends no later than the leg out (a turn near 180° has no fly-by
+     * and is flown as late as the legs allow). Without {@code from} the turn counts as 90°.
+     */
+    static double lead(@Nullable Vec3 from, Vec3 wp, Vec3 after, double speed, WeaponSpec.Envelope e) {
+        double bx = after.x - wp.x, bz = after.z - wp.z;
+        double legs = Math.sqrt(bx * bx + bz * bz);
+        double turn = Math.PI / 2;
+        if (from != null) {
+            double ax = wp.x - from.x, az = wp.z - from.z;
+            legs = Math.min(legs, Math.sqrt(ax * ax + az * az));
+            if (ax * ax + az * az > 1e-6 && bx * bx + bz * bz > 1e-6) turn = Math.abs(Math.atan2(ax * bz - az * bx, ax * bx + az * bz));
+        }
+        double fillet = turn < Math.PI - 1e-6 ? e.radius(speed) * Math.tan(turn / 2) : Double.POSITIVE_INFINITY;
+        return Math.min(fillet, legs) + e.onset(speed);
     }
 
     /** Remaining horizontal path length: to next point, through points, then last point to target. */
@@ -148,6 +176,27 @@ public final class Route {
      * @param side +1 detour left, -1 right
      */
     public static Route plan(Vec3 launch, Vec3 target, Vec3 approach, double length, double entry, double side) {
+        return plan(launch, target, approach, length, entry, side, 0);
+    }
+
+    /**
+     * {@link #plan(Vec3, Vec3, Vec3, double, double, double)} for a craft turning on {@code radius}: {@code entry} holds a
+     * right-angle turn onto the final leg ({@code WeaponSpec#finalLeg}); a sharper turn at the entry point ends
+     * R·(tan(Δψ/2) − 1) further along it ({@link #lead}), so the entry moves out by that much, no further than half the
+     * route (the turn is then flown as late as the legs allow).
+     */
+    public static Route plan(Vec3 launch, Vec3 target, Vec3 approach, double length, double entry, double side, double radius) {
+        Route r = place(launch, target, approach, length, entry, side);
+        if (radius <= 0) return r;
+        Vec3 e = r.points.getLast(), before = r.points.size() > 1 ? r.points.getFirst() : r.origin;
+        double ax = e.x - before.x, az = e.z - before.z, bx = target.x - e.x, bz = target.z - e.z;
+        double turn = Math.abs(Math.atan2(ax * bz - az * bx, ax * bx + az * bz));
+        if (turn <= Math.PI / 2) return r;
+        double extra = radius * (Math.tan(Math.min(turn, Math.PI - 1e-3) / 2) - 1);
+        return place(launch, target, approach, length, Math.min(entry + extra, Math.max(entry, length / 2)), side);
+    }
+
+    private static Route place(Vec3 launch, Vec3 target, Vec3 approach, double length, double entry, double side) {
         Vec3 dir = new Vec3(approach.x, 0, approach.z);
         dir = dir.lengthSqr() < 1.0e-6 ? new Vec3(0, 0, 1) : dir.normalize();
         Vec3 e = new Vec3(target.x - dir.x * entry, 0, target.z - dir.z * entry);

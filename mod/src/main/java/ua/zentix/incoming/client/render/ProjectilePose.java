@@ -25,7 +25,7 @@ public final class ProjectilePose {
     /** Draw simplified part copies ({@link WeaponModels.Mesh#lod}): model small on screen. */
     public boolean coarse;
 
-    /** From client entity: position and angles interpolated between ticks, latest received roll. */
+    /** From client entity: position and angles, roll included, interpolated between ticks. */
     public ProjectilePose set(StrikeProjectile e, float partial) {
         Vec3 p = e.getPosition(partial);
         x = p.x;
@@ -33,7 +33,7 @@ public final class ProjectilePose {
         z = p.z;
         yaw = Mth.rotLerp(partial, e.yRotO, e.getYRot());
         pitch = Mth.lerp(partial, e.xRotO, e.getXRot());
-        roll = e.roll();
+        roll = e.roll(partial);
         phase = e.flightPhase();
         phaseAge = e.phaseAge() + partial;
         age = e.age() + partial;

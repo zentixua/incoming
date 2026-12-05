@@ -53,27 +53,25 @@ class ClimbOutFlightTest {
     /** Replays the final-leg CRUISE branch after a camera retarget, through the first dive command. */
     private static String approachSelectedPoint(AutopilotPropertiesTest.Ground ground, Vec3 start, Vec3 aim, boolean bypass) {
         var craft = new AutopilotPropertiesTest.Model(ground, start, AIR.cruiseSpeed());
-        craft.altitude.reset(start.y);
         ClimbOut sensor = new ClimbOut();
         double cruiseAlt = aim.y + AIR.cruiseHeight();
-        WeaponSpec.Agility agility = HANDLING.cruise();
-        double gain = LOITER.cruiseYawGain();
+        Autopilot.Turn turn = Autopilot.Turn.cruise(HANDLING);
         for (craft.tick = 1; craft.tick <= 1000; craft.tick++) {
             Bearing bearing = Bearing.of(craft.pos, aim);
             double floor = floor(craft);
             craft.throttle(AIR, AIR.cruiseSpeed());
             int side = 0;
             if (!bypass) {
-                sensor.measure(craft, aim, Autopilot.Turn.of(gain, agility), HANDLING.climbAngle(), bearing.horizontal(), 1);
+                sensor.measure(craft, aim, turn, HANDLING.climbAngle(), bearing.horizontal(), 1);
                 cruiseAlt = Math.max(cruiseAlt, sensor.ridge() + LOITER.terrainClearance());
                 side = sensor.circle(craft.pos);
                 if (side != 0) {
-                    craft.flight.steerYaw(craft.flight.yaw() + side * 90, gain, agility.turnRate(), agility.turnAccel());
+                    craft.flight.steerYaw(craft.flight.yaw() + side * 90, turn.ticks(), craft.speed, turn.envelope());
                 }
             }
-            craft.holdAltitude(Math.max(cruiseAlt, floor), LOITER.altitudeGain(), HANDLING, agility);
+            craft.holdAltitude(Math.max(cruiseAlt, floor), HANDLING, HANDLING.cruise());
             if (side == 0) {
-                craft.flight.steerYaw(bearing.yaw(), gain, agility.turnRate(), agility.turnAccel());
+                craft.flight.steerYaw(bearing.yaw(), turn.ticks(), craft.speed, turn.envelope());
                 if (bearing.pitch() >= LOITER.immediateDivePitch()
                         || bearing.horizontal() <= LOITER.radius() + LOITER.immediateDivePad()) {
                     craft.setPhase(FlightPhase.TERMINAL);
@@ -95,7 +93,6 @@ class ClimbOutFlightTest {
         Vec3 rail = new Vec3(0.5, 2, 0.5);
         var craft = new AutopilotPropertiesTest.Model(ground, rail, 0);
         craft.setPhase(FlightPhase.CLIMB);
-        craft.altitude.reset(rail.y);
         craft.flight.set(0, -WeaponSpec.LOITER.rack().elevation());
         for (int t = 1; t <= AIR.launchProfile().boostTicks(); t++) {
             craft.speed = AIR.launchProfile().boost(craft.flight, craft.speed, t);
@@ -106,23 +103,22 @@ class ClimbOutFlightTest {
         int firstSide = 0;
         for (craft.tick = 1; craft.tick < 1000 && craft.pos.z < 150; craft.tick++) {
             boolean climbing = craft.phase == FlightPhase.CLIMB;
-            WeaponSpec.Agility agility = climbing ? HANDLING.climb() : HANDLING.cruise();
-            double gain = climbing ? LOITER.climbYawGain() : LOITER.cruiseYawGain();
+            Autopilot.Turn turn = climbing ? Autopilot.Turn.climb(HANDLING) : Autopilot.Turn.cruise(HANDLING);
             double floor = floor(craft);
             craft.throttle(AIR, AIR.cruiseSpeed());
             double reach = Math.min(ClimbOut.REACH, craft.pos.subtract(AIM).horizontalDistance());
-            sensor.measure(craft, AIM, Autopilot.Turn.of(gain, agility), HANDLING.climbAngle(), reach, 1);
+            sensor.measure(craft, AIM, turn, HANDLING.climbAngle(), reach, 1);
             cruiseAlt = Math.max(cruiseAlt, sensor.ridge() + LOITER.terrainClearance());
-            craft.holdAltitude(Math.max(cruiseAlt, floor), LOITER.altitudeGain(), HANDLING, agility);
+            craft.holdAltitude(Math.max(cruiseAlt, floor), HANDLING, HANDLING.cruise());
             int side = sensor.circle(craft.pos);
             if (side != 0) {
                 side = keepPreferred ? 1 : side;
                 if (firstSide == 0) firstSide = side;
-                craft.flight.steerYaw(craft.flight.yaw() + side * 90, gain, agility.turnRate(), agility.turnAccel());
+                craft.flight.steerYaw(craft.flight.yaw() + side * 90, turn.ticks(), craft.speed, turn.envelope());
             } else if (climbing) {
-                craft.flight.steerYaw(Bearing.of(craft.pos, AIM).yaw(), gain, agility.turnRate(), agility.turnAccel());
+                craft.flight.steerYaw(Bearing.of(craft.pos, AIM).yaw(), turn.ticks(), craft.speed, turn.envelope());
             } else {
-                new Orbit(LOITER.radius(), 1).steer(craft.flight, craft.pos, AIM, Vec3.ZERO, craft.speed);
+                new Orbit(LOITER.radius(), 1).steer(craft.flight, craft.pos, AIM, Vec3.ZERO, craft.speed, Autopilot.Turn.cruise(HANDLING));
             }
             if (climbing && craft.phaseAge() > LOITER.climbTicks()) craft.setPhase(FlightPhase.CRUISE);
             Vec3 collision = collision(craft, ground);
