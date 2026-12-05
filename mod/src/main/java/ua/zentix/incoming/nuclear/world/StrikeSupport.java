@@ -50,15 +50,43 @@ public final class StrikeSupport {
     public static final double MATERIAL = Debris.SOLID_SHARE;
 
     /**
-     * Rubble a block of the strike's ({@code st} at {@code x y z}) leaves when the blast breaks it: the share of its own
-     * element ({@link #rubbleShare}) by the nuclear landing's hash and rubble kinds, as a collapsed block; null for
-     * the rest, for blocks that leave none (glass, leaves, plants) and for storage, which spills its contents instead.
-     * Server thread.
+     * Rubble a block of the strike at {@code p} leaves when the blast breaks it ({@link #rubbleState}); null for a block
+     * that {@linkplain #keepsDrops keeps its drops}, which the blast breaks as the game does instead. Server thread, before
+     * the block is removed.
      */
-    public static @org.jetbrains.annotations.Nullable BlockState rubbleOf(BlockState st, int x, int y, int z) {
+    public static @Nullable BlockState rubbleOf(ServerLevel level, BlockPos p, BlockState st) {
+        if (keepsDrops(level, p, st, st.hasBlockEntity() ? level.getBlockEntity(p) : null)) return null;
+        return rubbleState(st, p.getX(), p.getY(), p.getZ());
+    }
+
+    /**
+     * Rubble a block {@code st} at {@code x y z} leaves by its material alone: the share of its own element ({@link
+     * #rubbleShare}) by the nuclear landing's hash and rubble kinds, as a collapsed block; null for the rest and for blocks
+     * that leave none (glass, leaves, plants). Callers first ask {@link #keepsDrops} (or {@link #rubbleOf}). Server thread.
+     */
+    public static @Nullable BlockState rubbleState(BlockState st, int x, int y, int z) {
         Blast.Props props = Blast.props(st);
-        if (!props.rubble() || props.is(Blast.Props.CONTAINER) || RuinPlanner.hash(x, y, z, 71) >= rubbleShare(st)) return null;
+        if (!props.rubble() || RuinPlanner.hash(x, y, z, 71) >= rubbleShare(st)) return null;
         return Collapse.rubbleOf(st, props, x, y, z);
+    }
+
+    /** Sides an inventory may be reached from: the side-less view first ({@code null}), then each face. */
+    private static final net.minecraft.core.Direction[] SIDES = {null, net.minecraft.core.Direction.DOWN, net.minecraft.core.Direction.UP,
+            net.minecraft.core.Direction.NORTH, net.minecraft.core.Direction.SOUTH, net.minecraft.core.Direction.WEST, net.minecraft.core.Direction.EAST};
+
+    /**
+     * Whether a strike removes this block as the game breaks one, its item and what it holds dropped, and never turns it
+     * into rubble or dust: its item or contents matter. Any block with a block entity (a sign, a banner, a head, a bed, a
+     * chest, a beacon) and any block an inventory is reachable in from some side through the loader's item-handler
+     * capability (modded storage, a composter). The one rule for the collapse's fall ({@code StrikeCollapse}) and the
+     * blast's thrown rubble ({@link #rubbleOf}). Server thread, at the block's position before removal.
+     */
+    public static boolean keepsDrops(ServerLevel level, BlockPos p, BlockState st, net.minecraft.world.level.block.entity.@Nullable BlockEntity be) {
+        if (st.hasBlockEntity()) return true;
+        for (net.minecraft.core.Direction side : SIDES) {
+            if (level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, p, st, be, side) != null) return true;
+        }
+        return false;
     }
 
     /** Density of the material of {@code st}, kg/m³: wood or masonry ({@link Debris}). Server thread. */
@@ -66,7 +94,7 @@ public final class StrikeSupport {
         return Blast.props(st).wood() ? Debris.WOOD : Debris.MASONRY;
     }
 
-    /** Share of a fallen or broken {@code state} that lands as rubble ({@link Debris#solidShare}). */
+    /** Share of a fallen or broken {@code state} that lands as rubble ({@link Debris#solidShare}); reads the data map: server thread. */
     public static double rubbleShare(BlockState state) {
         return Debris.solidShare(ua.zentix.incoming.registry.ModDataMaps.Penetrability.of(state).thickness());
     }
@@ -107,6 +135,11 @@ public final class StrikeSupport {
     private int section;
     /** States found in published sections, to put into the property table ({@link ChunkShot#ensure}). */
     private final java.util.ArrayList<BlockState> pending = new java.util.ArrayList<>();
+    /**
+     * Rubble share ({@link #rubbleShare}) of every state in the snapshots and removals, read on the server thread with the
+     * property table: the share reads the data map, which the background solve must not.
+     */
+    private final it.unimi.dsi.fastutil.objects.Reference2DoubleOpenHashMap<BlockState> shares = new it.unimi.dsi.fastutil.objects.Reference2DoubleOpenHashMap<>();
     private int ensured;
     /** Removals the snapshot still shows empty ({@link #check}): the solve's losses of support. */
     private final Long2ObjectOpenHashMap<BlockState> losses = new Long2ObjectOpenHashMap<>();
@@ -247,7 +280,11 @@ public final class StrikeSupport {
         }
         if (ensured < pending.size()) {
             int end = Math.min(pending.size(), ensured + ENSURE_UNIT);
-            while (ensured < end) ChunkShot.ensure(pending.get(ensured++));
+            while (ensured < end) {
+                BlockState st = pending.get(ensured++);
+                ChunkShot.ensure(st);
+                if (!shares.containsKey(st)) shares.put(st, rubbleShare(st));
+            }
             if (ensured == pending.size()) {
                 pending.clear();
                 ensured = 0;
@@ -471,8 +508,8 @@ public final class StrikeSupport {
                 was.add(w.get(BlockPos.getX(p) - w.x0, BlockPos.getY(p), BlockPos.getZ(p) - w.z0));
                 // how far it falls: down through what the strike removed, what this plan drops and free cells
                 falls.put(p, fall(BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p), minY, q -> losses.containsKey(q)
-                        || col.changes.containsKey(q) || net.minecraft.world.level.block.FallingBlock.isFree(
-                        w.get(BlockPos.getX(q) - w.x0, BlockPos.getY(q), BlockPos.getZ(q) - w.z0))));
+                        || col.changes.containsKey(q) || view.get(w.get(BlockPos.getX(q) - w.x0, BlockPos.getY(q), BlockPos.getZ(q) - w.z0))
+                        .is(Blast.Props.FREE)));
                 to.add(e.getValue());
                 // the cells beside it that bore nothing: a support built there before it falls makes the plan stale
                 for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
@@ -511,7 +548,7 @@ public final class StrikeSupport {
             int x = BlockPos.getX(p), y = BlockPos.getY(p), z = BlockPos.getZ(p);
             Blast.Props props = view.get(st);
             // the rubble share of the block's own element and the nuclear landing's hash; not where water takes the place
-            if (into[k].isAir() && props.rubble() && RuinPlanner.hash(x, y, z, 71) < rubbleShare(st)) rubble[k] = Collapse.rubbleOf(st, props, x, y, z);
+            if (into[k].isAir() && props.rubble() && RuinPlanner.hash(x, y, z, 71) < shares.getDouble(st)) rubble[k] = Collapse.rubbleOf(st, props, x, y, z);
             mass++;
             sx += x + 0.5;
             fell += falls.get(p);

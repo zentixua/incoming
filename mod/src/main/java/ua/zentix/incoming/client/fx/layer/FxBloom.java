@@ -172,23 +172,21 @@ public final class FxBloom {
     }
 
     /**
-     * The glow for the player's effects quality ({@code effects_quality}): none at OFF, {@code FULL} at HIGH, else
-     * {@code FAST}; without settings (checks) {@code FAST}.
+     * The glow the player chose ({@code glow}), at {@code AUTO} the one for the effects quality ({@link #mode}); without
+     * settings (checks) {@code FAST}.
      */
     static Mode quality() {
         try {
-            return mode(IncomingConfig.CLIENT.effectsQuality.get());
+            IncomingConfig.Client.Glow glow = IncomingConfig.CLIENT.glow.get();
+            return glow == IncomingConfig.Client.Glow.AUTO ? mode(IncomingConfig.CLIENT.effectsQuality.get()) : Mode.valueOf(glow.name());
         } catch (IllegalStateException | NullPointerException e) {
             return Mode.FAST;
         }
     }
 
+    /** The glow for effects quality {@code quality} ({@link IncomingConfig.Client.Glow#of}). */
     static Mode mode(IncomingConfig.Client.EffectsQuality quality) {
-        return switch (quality) {
-            case OFF -> Mode.OFF;
-            case LOW, MEDIUM -> Mode.FAST;
-            case HIGH -> Mode.FULL;
-        };
+        return Mode.valueOf(IncomingConfig.Client.Glow.of(quality).name());
     }
 
     /**

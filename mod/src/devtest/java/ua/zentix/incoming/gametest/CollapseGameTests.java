@@ -67,7 +67,7 @@ public final class CollapseGameTests {
         }
     }
 
-    private static Entity striker(ServerLevel level, WeaponType weapon) {
+    static Entity striker(ServerLevel level, WeaponType weapon) {
         EntityType<? extends Entity> type = switch (weapon) {
             case LOITER -> ModEntities.LOITER.get();
             case ROCKET -> ModEntities.ROCKET.get();
@@ -86,7 +86,7 @@ public final class CollapseGameTests {
      * Brick block of {@code storeys} 4-block storeys, concrete floor slabs, optionally one interior cross wall in the middle.
      * Returns its blocks (relative position → state).
      */
-    private static Map<BlockPos, BlockState> block(GameTestHelper h, int x0, int x1, int z0, int z1, int storeys, boolean crossWall) {
+    static Map<BlockPos, BlockState> block(GameTestHelper h, int x0, int x1, int z0, int z1, int storeys, boolean crossWall) {
         ServerLevel level = h.getLevel();
         BlockState wall = Blocks.BRICKS.defaultBlockState(), slab = Blocks.GRAY_CONCRETE.defaultBlockState(),
                 glass = Blocks.GLASS.defaultBlockState();
@@ -117,7 +117,7 @@ public final class CollapseGameTests {
     }
 
     /** Original blocks gone (relative positions): the blast's and the collapse's. */
-    private static Map<BlockPos, BlockState> gone(GameTestHelper h, Map<BlockPos, BlockState> house) {
+    static Map<BlockPos, BlockState> gone(GameTestHelper h, Map<BlockPos, BlockState> house) {
         Map<BlockPos, BlockState> out = new LinkedHashMap<>();
         for (var e : house.entrySet()) if (!stands(h, e.getKey(), e.getValue())) out.put(e.getKey(), e.getValue());
         return out;
@@ -128,7 +128,7 @@ public final class CollapseGameTests {
      * support. Windows broken by the glass pass after the explosion are not removals (glass carries no load; the collapse
      * sees the explosion's removals). Returns what would still fall (relative positions).
      */
-    private static java.util.List<BlockPos> stillHanging(GameTestHelper h, Map<BlockPos, BlockState> gone) throws Exception {
+    static java.util.List<BlockPos> stillHanging(GameTestHelper h, Map<BlockPos, BlockState> gone) throws Exception {
         it.unimi.dsi.fastutil.longs.LongArrayList at = new it.unimi.dsi.fastutil.longs.LongArrayList();
         java.util.List<BlockState> was = new java.util.ArrayList<>();
         for (var e : gone.entrySet()) {

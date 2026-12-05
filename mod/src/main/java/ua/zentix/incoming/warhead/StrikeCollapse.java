@@ -7,10 +7,8 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
-import net.minecraft.world.Container;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.EntityType;
@@ -26,7 +24,6 @@ import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockDropsEvent;
 import org.jetbrains.annotations.Nullable;
@@ -595,13 +592,10 @@ final class StrikeCollapse implements UnitQueue.Job {
         return ok;
     }
 
-    /** Sides an inventory may be reached from: the side-less view first ({@code null}), then each face. */
-    private static final Direction[] SIDES = {null, Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST};
-
     /**
-     * Remove a fallen block as the game removes a broken one, so nothing it holds is lost: a storage block entity
-     * (a vanilla {@link Container}, or the loader's item-handler capability from any side) drops as a vanilla explosion
-     * drops it ({@link Block#dropResources} with its block entity: a shulker box keeps its contents in the item), then the
+     * Remove a fallen block as the game removes a broken one, so nothing it holds is lost: a block that keeps its drops
+     * ({@link StrikeSupport#keepsDrops}: a block entity, or an inventory through the loader's item-handler capability)
+     * drops as a vanilla explosion drops it ({@link Block#dropResources} with its block entity: a shulker box keeps its contents in the item), then the
      * block's own removal ({@code onRemove}) spills what it keeps inside: a chest's contents, a Create vault's or depot's,
      * a jukebox's disc. Nothing is cleared first (the nuclear ruins clear, {@link ColumnScar#replace}). An unopened loot
      * container drops with its loot unrolled ({@link #dropWithLoot}).
@@ -610,13 +604,11 @@ final class StrikeCollapse implements UnitQueue.Job {
      */
     private static boolean remove(ServerLevel level, BlockPos p, BlockState st, BlockState to) {
         boolean item = false;
-        if (st.hasBlockEntity()) {
-            BlockEntity be = level.getBlockEntity(p);
-            if (be != null && isStorage(level, p, st, be)) {
-                if (be instanceof RandomizableContainerBlockEntity r && r.getLootTable() != null) dropWithLoot(level, p, st, r);
-                else Block.dropResources(st, level, p, be);
-                item = true;
-            }
+        BlockEntity be = st.hasBlockEntity() ? level.getBlockEntity(p) : null;
+        if (StrikeSupport.keepsDrops(level, p, st, be)) {
+            if (be instanceof RandomizableContainerBlockEntity r && r.getLootTable() != null) dropWithLoot(level, p, st, r);
+            else Block.dropResources(st, level, p, be);
+            item = true;
         }
         ColumnScar.replaceKeeping(level, p, st, to);
         return item;
@@ -660,15 +652,6 @@ final class StrikeCollapse implements UnitQueue.Job {
         st.spawnAfterBreak(level, p, ItemStack.EMPTY, false);
         if (event.getDroppedExperience() > 0) st.getBlock().popExperience(level, p, event.getDroppedExperience());
         if (carried) be.setLootTable(null);
-    }
-
-    /** Storage can be empty and still carry item components, such as a custom name. */
-    private static boolean isStorage(ServerLevel level, BlockPos p, BlockState st, BlockEntity be) {
-        if (be instanceof Container) return true;
-        for (Direction side : SIDES) {
-            if (level.getCapability(Capabilities.ItemHandler.BLOCK, p, st, be, side) != null) return true;
-        }
-        return false;
     }
 
     /** A non-vanilla block entity: its removal may read far ({@link StrikeSupport#MODDED_REACH}). */
@@ -735,8 +718,10 @@ final class StrikeCollapse implements UnitQueue.Job {
                 int y = rest(level, x, from.getY(), z, m) + 1;
                 BlockPos at = new BlockPos(x, y, z);
                 BlockState there = level.getBlockState(at);
-                // under water rubble sinks away, as in the nuclear pile (RuinPlanner#buries)
-                if (y < level.getMaxBuildHeight() && FallingBlock.isFree(there) && there.getFluidState().isEmpty() && area.claims().allows(level, at)) {
+                // under water rubble sinks away, as in the nuclear pile (RuinPlanner#buries); a removed cell another open
+                // strike's collapse may count as lost is left (a block there reads to it as a support built back)
+                if (y < level.getMaxBuildHeight() && FallingBlock.isFree(there) && there.getFluidState().isEmpty() && area.claims().allows(level, at)
+                        && !StrikeWorld.get(level).collapseRemovals().heldForPeer(at.asLong(), area.collapseSource())) {
                     ColumnScar.replace(level, at, there, l.state());
                     stats.placed++;
                     n++;

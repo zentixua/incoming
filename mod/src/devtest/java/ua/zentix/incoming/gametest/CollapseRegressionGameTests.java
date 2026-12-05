@@ -267,4 +267,40 @@ public final class CollapseRegressionGameTests {
                     h.assertTrue(fell.size() == expected.size() && fell.containsAll(expected), "fell " + fell + ", expected " + expected);
                 }).thenSucceed();
     }
+    /**
+     * Two Grad rockets into one brick house a few ticks apart, with rubble on: the first strike's thrown rubble lands
+     * while the second's collapse is open, and neither collapse may be stopped by it. What stays up is held by the law.
+     */
+    @GameTest(template = "range", batch = "collapse_rubble_overlap", timeoutTicks = 2400, skyAccess = true)
+    public static void twoRocketsIntoOneHouseLeaveNothingHanging(GameTestHelper h) {
+        var debris = IncomingConfig.SERVER.debrisStay;
+        var fire = IncomingConfig.SERVER.fire;
+        boolean debrisWas = debris.get(), fireWas = fire.get();
+        debris.set(true);
+        fire.set(false);
+        StrikeGameTests.afterTest(h, () -> {
+            debris.set(debrisWas);
+            fire.set(fireWas);
+        });
+        CollapseGameTests.ground(h);
+        var house = CollapseGameTests.block(h, 24, 39, 28, 35, 2, true);
+        var level = h.getLevel();
+        Warheads.testDetonate(level, ua.zentix.incoming.strike.WeaponType.ROCKET, h.absoluteVec(new Vec3(27.5, GROUND + 2, 31.5)),
+                CollapseGameTests.striker(level, ua.zentix.incoming.strike.WeaponType.ROCKET), 0x47524144L);
+        h.runAfterDelay(4, () -> Warheads.testDetonate(level, ua.zentix.incoming.strike.WeaponType.ROCKET,
+                h.absoluteVec(new Vec3(30.5, GROUND + 3, 30.5)), CollapseGameTests.striker(level, ua.zentix.incoming.strike.WeaponType.ROCKET), 0x47524145L));
+        h.succeedWhen(() -> {
+            h.assertTrue(h.getTick() > 4 && ua.zentix.incoming.strike.StrikeWorld.get(level).idle(), "strikes unfinished");
+            var gone = CollapseGameTests.gone(h, house);
+            List<BlockPos> hanging;
+            try {
+                hanging = CollapseGameTests.stillHanging(h, gone);
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+            h.assertTrue(gone.size() > 0, "nothing broke");
+            h.assertTrue(hanging.isEmpty(), "blocks left hanging after two overlapping strikes: " + hanging.size() + " of " + gone.size()
+                    + " gone, e.g. " + (hanging.isEmpty() ? "" : hanging.getFirst()));
+        });
+    }
 }

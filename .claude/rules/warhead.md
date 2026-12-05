@@ -102,16 +102,18 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`.
 
 ## Thrown rubble (`ThrownRubble`, `ThrowLaw`)
 - Blocks the wave or room gases broke that leave rubble (`StrikeSupport.rubbleOf`: share `Debris.solidShare` of the
-  data map thickness, nuclear hash and rubble kinds; no storage) get a launch velocity in `StagedExplosion.launches`
+  data map thickness, nuclear hash and rubble kinds; never a block that keeps its drops, `StrikeSupport.keepsDrops`:
+  any block entity or item-handler capability, which breaks as vanilla with its drops; `blocksWithTheirOwnItemNeverBecomeRubble`) get a launch velocity in `StagedExplosion.launches`
   (wave: reflected impulse over areal mass along the ray; gases: √(2P/ρ), at most P·τ/(ρd), outward from the room,
   also on a wall the wave already threw: `ThrowLaw.pushed`);
   `blow` drops no item for them. Breached and holed blocks are crushed: none.
 - One job per strike after its collapse chain (`StrikeCollapse.stats.finished`), else a piece in a removed cell reads
   as a support built back. Gathers from `BlastArea.removedAt` (only actual removals), flies each piece (≤ 0.4 m, 0.05 s
   steps, ready chunks only, lost otherwise), places it in the first free cell above what stays: writable chunk with
-  neighbours, no plot grid, no fluid, `claims().allows`, no living entity in the cell, not a cell another open strike
-  removed (`StrikeRemovals.openRemoval`: its collapse may still solve it; a salvo's pieces would refill each other's
-  holes); `debris_stay` off places none. A piece that never leaves its cell (a floor driven into the ground) is crushed.
+  neighbours, no plot grid, no fluid, `claims().allows`, no living entity in the cell, not a journaled removal while
+  another strike is open (`StrikeRemovals.heldForPeer`: its snapshots restore journaled removals, the placing strike's
+  own holes included, as losses; a piece there reads as a support built back and stops its collapse after
+  `MAX_REPLANS`; `StrikeRemovalsTest`, `twoRocketsIntoOneHouseLeaveNothingHanging`); `debris_stay` off places none. A piece that never leaves its cell (a floor driven into the ground) is crushed.
   Drag by piece thickness (`ThrowLaw.drag`: a board piece 7/3 of a block piece's): close-wave boards land up to ~200 m
   out. Portions of `StrikeCollapse.PORTION_NANOS`, kind `DEBRIS`. `ThrownRubbleGameTests` (batches `house_hit`, `house_hit_debris_off`).
 
@@ -247,7 +249,8 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`.
 - Solve on the game's background workers: not `RuinWorkers` (nuclear queue can hold it minutes), not inline in
   GameTest (a ~1 s solve pushes the world clock ahead for later batches). Orders the fall (non-load-bearing first,
   bearing bottom-up), rubble share `StrikeSupport.rubbleShare` (the block's element; nuclear hash; the nuclear landing
-  keeps `Debris.SOLID_SHARE`), idle cells beside falls (`Result.watch`). Masonry (BREAK at the masonry threshold, below
+  keeps `Debris.SOLID_SHARE`; reads the data map, so taken per state on the server thread with the property table;
+  free cells by `Props.FREE`; `backgroundSolversCallNoWorld` walks `StrikeSupport.solve`), idle cells beside falls (`Result.watch`). Masonry (BREAK at the masonry threshold, below
   reinforced) over a strike's hole: `Collapse.corbels` (strike only, `d == null`): held on the block beneath or
   corbelled from a standing side block on the course below; only blocks held so before the strike fall
   (`brickOverAHoleFallsInsideTheTriangle`).
@@ -261,15 +264,16 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`.
   falling block but shortening a span through standing blocks is not seen.
 - Writes in 5 ms portions: blocks changed since the snapshot stay; only with the chunk and 8 neighbours ready, never
   in the plot grid; non-vanilla block entities need `MODDED_REACH` ready around (removal may chain).
-- Storage (vanilla `Container` or item-handler capability): drops even empty (`dropResources` with its BE; shulker
-  keeps name and contents) and is removed without clearing (`ColumnScar.replaceKeeping`) so `onRemove` spills (many
+- Blocks that keep their drops (`StrikeSupport.keepsDrops`, one rule with thrown rubble: any block entity, or an
+  item-handler capability from any side): drop even empty (`dropResources` with its BE; shulker
+  keeps name and contents) and are removed without clearing (`ColumnScar.replaceKeeping`) so `onRemove` spills (many
   Create BEs are `Clearable`; the saw's handler gives nothing); no rubble. Unrolled loot stays unrolled (rolling reads
   structures for explorer maps, hundreds of ms): a `RandomizableContainerBlockEntity`'s own item carries table and seed
   (`container_loot`); otherwise (decorated pot, no own item, cancelled drops) `onRemove` rolls as a hand break.
   `doTileDrops` off loses the table, and as in vanilla shulker contents; an enlarged `vaultCapacity` vault spawns all at
   once. `storageContentsSurvive`, `lootChestKeepsLoot`, `CollapseLootGameTests`.
 - Rubble: falling blocks while `CraterFalls.room` allows, else lands at rest (`Debris.spread`); asks claims where it
-  lands. Strike's `world.debris_stay` off (`BlastArea.rules`): live rubble vanishes, direct landing skips placement.
+  lands; a direct landing skips `StrikeRemovals.heldForPeer` cells as thrown rubble does. Strike's `world.debris_stay` off (`BlastArea.rules`): live rubble vanishes, direct landing skips placement.
   `S2C.Collapse`: one per strike, or per chunk for a shared plan over its removed bearing blocks
   (`StrikeSupport.MATERIAL` m³ each); sends share the fall deadline (`everyCollapsedHouseReceivesDustOverItsFootprint`).
 - Telemetry: impact kind `COLLAPSE`; `Impact series summary` ends with blocks fallen and longest collapse unit; replan

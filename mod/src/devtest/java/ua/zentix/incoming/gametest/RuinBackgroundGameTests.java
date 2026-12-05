@@ -99,7 +99,7 @@ public final class RuinBackgroundGameTests {
      *  properties ({@code getBlock}, {@code getValue}, {@code hasProperty}, {@code getFluidState}, {@code setValue},
      * {@code isAir}): the rest is from the property table filled in the server stream. Traversal - according to the call graph from the roots of
      *  background tasks (plan: {@code Collapse.solve}, {@code Blast.solve}, {@code RuinPlanner.finish}, task lambdas
-     * {@code RuinContext}; trace without ruins and flash layer: {@code RuinPlanner.scorch}, {@code RuinPlanner.flash}; parsing
+     * {@code RuinContext}; the conventional strike's collapse solve {@code StrikeSupport.solve}; trace without ruins and flash layer: {@code RuinPlanner.scorch}, {@code RuinPlanner.flash}; parsing
      *  chunk from disk: {@code DiskShots.parse}) through all classes of the mod, with lambda bodies. Reading
      *  from a mutable static field of a mod and writing to a static field outside of {@code <clinit>} is also an error. The call via
      * {@code Blast.PropsView} is not bypassed: in the background it is a published table ({@code Blast.publish}), and its implementation of
@@ -110,7 +110,7 @@ public final class RuinBackgroundGameTests {
         String pkg = "ua/zentix/incoming/nuclear/world/";
         // roots: class, method, description (null - all overloads); DiskShots.parse(ServerLevel, ...) - for checks, in the server thread
         String[][] roots = {{"Collapse", "solve", null}, {"Blast", "solve", null}, {"RuinPlanner", "finish", null}, {"RuinPlanner", "scorch", null},
-                {"RuinPlanner", "flash", null}, {"DiskShots", "parse", "(L" + pkg + "DiskShots$Format;Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/nbt/CompoundTag;)L" + pkg + "DiskShots$Read;"}};
+                {"RuinPlanner", "flash", null}, {"StrikeSupport", "solve", null}, {"DiskShots", "parse", "(L" + pkg + "DiskShots$Format;Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/nbt/CompoundTag;)L" + pkg + "DiskShots$Read;"}};
         Set<String> forbiddenOwners = Set.of("net/minecraft/world/level/Level", "net/minecraft/server/level/ServerLevel",
                 "net/minecraft/world/level/chunk/LevelChunk", "net/minecraft/world/level/chunk/ChunkAccess",
                 "net/minecraft/world/level/chunk/LevelChunkSection", "net/minecraft/world/level/BlockGetter",

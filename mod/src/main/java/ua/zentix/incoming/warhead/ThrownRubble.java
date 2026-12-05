@@ -137,7 +137,8 @@ final class ThrownRubble implements UnitQueue.Job {
                 if (v != null) break;
             }
             if (v == null) continue;
-            BlockState rubble = StrikeSupport.rubbleOf(was.get(i), BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p));
+            // launched only if it leaves rubble and keeps no drops (StrikeSupport.rubbleOf): its state alone names the piece
+            BlockState rubble = StrikeSupport.rubbleState(was.get(i), BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p));
             if (rubble != null) out.add(new Piece(BlockPos.of(p), rubble, v, ModDataMaps.Penetrability.of(was.get(i)).thickness()));
         }
         return out;
@@ -193,10 +194,11 @@ final class ThrownRubble implements UnitQueue.Job {
         while (rest > level.getMinBuildHeight() && FallingBlock.isFree(level.getBlockState(m.set(lx, rest - 1, lz)))) rest--;
         BlockPos at = new BlockPos(lx, rest, lz);
         BlockState there = level.getBlockState(at);
-        // a cell another strike removed waits for that strike's collapse (a piece there would read as its support built
-        // back); a piece meeting a mob or a player hits it and leaves no block there
+        // a removed cell (this strike's own too) is left while another open strike's collapse may count it as lost: a
+        // piece there would read to that collapse as its support built back and stop it; a piece meeting a mob or a
+        // player hits it and leaves no block there
         if (!FallingBlock.isFree(there) || !there.getFluidState().isEmpty() || !area.claims().allows(level, at)
-                || StrikeWorld.get(level).collapseRemovals().openRemoval(at.asLong(), area.collapseSource())
+                || StrikeWorld.get(level).collapseRemovals().heldForPeer(at.asLong(), area.collapseSource())
                 || !level.getEntitiesOfClass(LivingEntity.class, new AABB(at)).isEmpty()) return false;
         ColumnScar.replace(level, at, there, piece.state());
         stats.placed++;
