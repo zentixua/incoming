@@ -109,6 +109,11 @@ public final class GroundDust {
             });
         }
 
+        /** The same surroundings over {@code other} relief. */
+        public Ground with(Relief other) {
+            return new Ground(loose, covered, hard, height, other);
+        }
+
         /** Loose soil and turf by sectors, flat surface one burst height below, no relief. */
         public Ground(double[][] loose, double[][] covered) {
             this(loose, covered, filled(0), filled(Double.NaN), Relief.UNKNOWN);
@@ -246,6 +251,148 @@ public final class GroundDust {
         return new GroundDust(kg > 0 ? tntKg : 0, hobM, 0, source, air, kg);
     }
 
+    /** Skirt radius at {@link #SKIRT_S} of a {@code tntKg} kg TNT charge, m: {@value #SKIRT_R0}·R₀, R₀ = 2·W^⅓. */
+    static double skirtRadius(double tntKg) {
+        double r0 = 2 * Math.cbrt(Math.max(tntKg, 0));
+        return SKIRT_R0 * r0;
+    }
+
+    /** Calculation rings out to {@code outer}: their centres {@code rr} and areas {@code aa}, m, m² (a skirt of radius {@code skirtR}). */
+    private static void radii(double outer, double skirtR, double[] rr, double[] aa) {
+        for (int i = 0; i < RINGS; i++) {
+            double lo = i == 0 ? 0 : INNER * Math.pow(outer / INNER, (double) i / RINGS), r1 = INNER * Math.pow(outer / INNER, (i + 1.0) / RINGS);
+            rr[i] = i == 0 ? 0.5 * r1 : Math.sqrt(lo * r1);
+            // skirt ring is at area center of its part inside skirt: mass is uniform by area; otherwise the edge ring
+            // would stand at the whole ring's center, beyond skirt edge
+            double hi = Math.min(r1, skirtR);
+            if (lo < skirtR) rr[i] = 2.0 / 3 * (hi * hi * hi - lo * lo * lo) / (hi * hi - lo * lo);
+            aa[i] = Math.PI * (r1 * r1 - lo * lo);
+        }
+    }
+
+    /** Direction of relief sample j of {@link #ARC} over sector k's arc, rad. */
+    private static double arc(int k, int j) {
+        return 2 * Math.PI * (k + (j + 0.5) / ARC) / SECTORS;
+    }
+
+    /** Direction of relief sample j of {@link #SECTORS}·{@link #ARC} around the whole circle, rad ({@link #floor}). */
+    private static double around(int j) {
+        return 2 * Math.PI * (j + 0.5) / (SECTORS * ARC);
+    }
+
+    /** Step of the skirt's reach search ({@link #channel}), m. */
+    private static double reachStep(double skirtR) {
+        return Math.max(0.5, skirtR / 40);
+    }
+
+    /**
+     * The relief a skirt of a {@code tntKg} kg TNT charge at {@code hobM} above the surfaces reads while it is built
+     * ({@link #channel}, {@link #floor}: its ring arcs, wall base and every step its reach search can take), read now from
+     * {@code live}: a worker builds the skirt from it, while terrain is read on the client thread. A charge without a skirt
+     * ({@code tntKg} 0) reads nothing.
+     */
+    public static Snapshot sample(double tntKg, double hobM, Relief live) {
+        Snapshot s = new Snapshot(live);
+        if (!(tntKg > 0)) return s;
+        double hob = Math.max(0, hobM), outer = Math.max(0, HobBlast.rangeFor(OUTER_PSI, rounded(hob), CloudModel.equivalentKt(tntKg)));
+        if (!(outer > INNER)) return s;
+        double skirtR = skirtRadius(tntKg);
+        double[] r = new double[RINGS];
+        radii(outer, skirtR, r, new double[RINGS]);
+        for (int i = 0; i < 4; i++) {
+            double rho = skirtR * (1 + i / 3.0);
+            for (int j = 0; j < SECTORS * ARC; j++) s.read(rho * Math.cos(around(j)), rho * Math.sin(around(j)));
+        }
+        for (int i = 0; i < RINGS; i++)
+            for (int k = 0; k < SECTORS; k++)
+                for (int j = 0; j < ARC; j++) s.read(r[i] * Math.cos(arc(k, j)), r[i] * Math.sin(arc(k, j)));
+        double dr = reachStep(skirtR);
+        for (int k = 0; k < SECTORS; k++) {
+            for (double rho = 0; rho < REACH_MAX * skirtR; rho += dr) {
+                double mid = rho + dr / 2;
+                for (int j = 0; j < ARC; j++) s.read(mid * Math.cos(arc(k, j)), mid * Math.sin(arc(k, j)));
+            }
+        }
+        return s;
+    }
+
+    /**
+     * Relief read ahead at given points ({@link #sample}) and answered from them, until {@link #release}: from then on (on the
+     * client thread, its build adopted) the live relief answers. A point not read ahead is an error: the worker's build fails
+     * and the client thread builds it ({@link CloudModel#settle}).
+     */
+    public static final class Snapshot implements Relief {
+        private final Relief live;
+        /** Open addressing: point bits (x, z) by pairs, their heights; empty slots hold {@link #EMPTY}. */
+        private long[] keys = new long[256];
+        private double[] heights = new double[128];
+        private int size;
+        private boolean released;
+        private static final long EMPTY = 0x7ff8dead0000beefL;
+
+        Snapshot(Relief live) {
+            this.live = live;
+            java.util.Arrays.fill(keys, EMPTY);
+        }
+
+        /** Points read ahead. */
+        public int size() {
+            return size;
+        }
+
+        private int slot(long x, long z, long[] in) {
+            int mask = in.length / 2 - 1, i = (int) mix(x * 0x9E3779B97F4A7C15L + z) & mask;
+            while (in[2 * i] != EMPTY && (in[2 * i] != x || in[2 * i + 1] != z)) i = (i + 1) & mask;
+            return i;
+        }
+
+        private static long mix(long h) {
+            h ^= h >>> 33;
+            h *= 0xff51afd7ed558ccdL;
+            return h ^ h >>> 33;
+        }
+
+        void read(double x, double z) {
+            long bx = Double.doubleToRawLongBits(x), bz = Double.doubleToRawLongBits(z);
+            int i = slot(bx, bz, keys);
+            if (keys[2 * i] != EMPTY) return;
+            keys[2 * i] = bx;
+            keys[2 * i + 1] = bz;
+            heights[i] = live.at(x, z);
+            if (++size * 2 > heights.length) grow();
+        }
+
+        private void grow() {
+            long[] was = keys;
+            double[] h = heights;
+            keys = new long[was.length * 2];
+            heights = new double[h.length * 2];
+            java.util.Arrays.fill(keys, EMPTY);
+            for (int i = 0; i < h.length; i++) {
+                if (was[2 * i] == EMPTY) continue;
+                int j = slot(was[2 * i], was[2 * i + 1], keys);
+                keys[2 * j] = was[2 * i];
+                keys[2 * j + 1] = was[2 * i + 1];
+                heights[j] = h[i];
+            }
+        }
+
+        @Override
+        public double at(double x, double z) {
+            if (released) return live.at(x, z);
+            int i = slot(Double.doubleToRawLongBits(x), Double.doubleToRawLongBits(z), keys);
+            if (keys[2 * i] == EMPTY) throw new IllegalStateException("relief not read ahead at " + x + ", " + z);
+            return heights[i];
+        }
+
+        /** The live relief answers from now on; called on the thread that owns it. */
+        void release() {
+            released = true;
+            keys = null;
+            heights = null;
+        }
+    }
+
     /** When skirt reaches its radius, s, and radius in R₀ (Ebersole et al. 1980, DIRTRAN). */
     static final double SKIRT_S = 0.5, SKIRT_R0 = 2;
     /**
@@ -286,19 +433,9 @@ public final class GroundDust {
             }
         }
         double[] rr = new double[RINGS], aa = new double[RINGS];
-        double r0 = 2 * Math.cbrt(Math.max(tntKg, 0)), skirtR = skirtKg > 0 ? SKIRT_R0 * r0 : 0;
+        double skirtR = skirtKg > 0 ? skirtRadius(tntKg) : 0;
         this.skirtR = skirtR;
-        if (outer > INNER) {
-            for (int i = 0; i < RINGS; i++) {
-                double lo = i == 0 ? 0 : INNER * Math.pow(outer / INNER, (double) i / RINGS), r1 = INNER * Math.pow(outer / INNER, (i + 1.0) / RINGS);
-                rr[i] = i == 0 ? 0.5 * r1 : Math.sqrt(lo * r1);
-                // skirt ring is at area center of its part inside skirt: mass is uniform by area; otherwise the edge ring
-                // would stand at the whole ring's center, beyond skirt edge
-                double hi = Math.min(r1, skirtR);
-                if (lo < skirtR) rr[i] = 2.0 / 3 * (hi * hi * hi - lo * lo * lo) / (hi * hi - lo * lo);
-                aa[i] = Math.PI * (r1 * r1 - lo * lo);
-            }
-        }
+        if (outer > INNER) radii(outer, skirtR, rr, aa);
         r = rr;
         area = aa;
         arrival = new double[SECTORS][RINGS];
@@ -501,7 +638,7 @@ public final class GroundDust {
         for (int i = 0; i < 4; i++) {
             double rho = skirtR * (1 + i / 3.0);
             for (int j = 0; j < SECTORS * ARC; j++) {
-                double phi = 2 * Math.PI * (j + 0.5) / (SECTORS * ARC), v = relief.at(rho * Math.cos(phi), rho * Math.sin(phi));
+                double phi = around(j), v = relief.at(rho * Math.cos(phi), rho * Math.sin(phi));
                 if (!Double.isNaN(v)) h[n++] = v;
             }
         }
@@ -530,7 +667,7 @@ public final class GroundDust {
                 int n = 0;
                 double sum = 0;
                 for (int j = 0; j < ARC; j++) {
-                    double phi = 2 * Math.PI * (k + (j + 0.5) / ARC) / SECTORS, h = relief.at(r[i] * Math.cos(phi), r[i] * Math.sin(phi));
+                    double phi = arc(k, j), h = relief.at(r[i] * Math.cos(phi), r[i] * Math.sin(phi));
                     if (h > source + WALL) continue;
                     n++;
                     sum += phi;
@@ -557,7 +694,7 @@ public final class GroundDust {
         for (int i = 0; i < RINGS; i++) {
             for (int k = 0; k < SECTORS; k++) {
                 for (int j = 0; j < ARC; j++) {
-                    double phi = 2 * Math.PI * (k + (j + 0.5) / ARC) / SECTORS, h = relief.at(r[i] * Math.cos(phi), r[i] * Math.sin(phi));
+                    double phi = arc(k, j), h = relief.at(r[i] * Math.cos(phi), r[i] * Math.sin(phi));
                     if (!(h > wallFrom)) continue;
                     top += h - source;
                     tops++;
@@ -592,12 +729,12 @@ public final class GroundDust {
         for (double v : sector) whole += v;
         if (whole <= 0 || skirtR <= 0) return;
         for (int k = 0; k < SECTORS; k++) {
-            double need = sector[k] / whole * Math.PI * skirtR * skirtR, got = 0, rho = 0, dr = Math.max(0.5, skirtR / 40);
+            double need = sector[k] / whole * Math.PI * skirtR * skirtR, got = 0, rho = 0, dr = reachStep(skirtR);
             while (got < need && rho < REACH_MAX * skirtR) {
                 double mid = rho + dr / 2;
                 int n = 0;
                 for (int j = 0; j < ARC; j++) {
-                    double phi = 2 * Math.PI * (k + (j + 0.5) / ARC) / SECTORS;
+                    double phi = arc(k, j);
                     if (!(relief.at(mid * Math.cos(phi), mid * Math.sin(phi)) > source + WALL)) n++;
                 }
                 double add = 2 * Math.PI / SECTORS * mid * dr * n / ARC;

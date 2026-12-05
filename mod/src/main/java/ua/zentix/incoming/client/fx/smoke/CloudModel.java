@@ -227,7 +227,7 @@ public final class CloudModel {
      */
     static final double THIN_FROM = 0;
     /** Destroyed-material ground dust skirt ({@link GroundDust#skirt}), separate from dust deposited on surfaces. */
-    public final GroundDust crushed;
+    public GroundDust crushed;
     /**
      * Nuclear-explosion energy share in blast: ~0.5 (Glasstone, Dolan, “The Effects of Nuclear Weapons”, 1977, §1.24:
      * about half blast, a third light, the rest radiation); HE TNT equivalent is the blast itself. Ground pressure from
@@ -421,8 +421,12 @@ public final class CloudModel {
      */
     static final double[] LAYER_Q = {-Math.sqrt(3 * (1 - SLICE * SLICE)), 0, Math.sqrt(3 * (1 - SLICE * SLICE))},
             LAYER_W = {1 / 6.0, 2 / 3.0, 1 / 6.0};
-    /** Ground wave dust and stem. */
-    public final GroundDust ground;
+    /**
+     * Ground wave dust and stem. This, {@link #crushed} and the lives they set ({@link #capLife}, {@link #groundLife}, {@link #life})
+     * are built with the cloud, or for a cloud built {@link #later} on the client thread when its worker's build is adopted
+     * ({@link #settle}); until then they are null or NaN and {@link #ready} is false.
+     */
+    public GroundDust ground;
     /** Total-heat buoyancy, m⁴/s²; F = 3B/(4π). */
     public final double buoyancy;
     /** Soot and crater dust (in cloud), kg. */
@@ -443,7 +447,7 @@ public final class CloudModel {
     /** Share of detonation soot in the cooled cloud's stem: {@link #STEM_SOOT} at contact, else 0. */
     private final double stemSootShare;
     /** Visible-life ends of the cloud and of its ground dust, s ({@link #LIFE_SOIL}); infinite for heatless dust. */
-    final double capEnd, groundEnd;
+    double capEnd, groundEnd;
     /** Thinning depth ln(τ/SEEN) at those ends ({@link #THINNING}); 0 when the matter is already thinner there. */
     private double capThin, groundThin;
     /** Fuel ball: diameter, m, and burn duration, s (0 means no fuel). */
@@ -473,9 +477,9 @@ public final class CloudModel {
     /** Maximum center height and time reached, s; radius there. */
     public final double topZ, topSeconds, topR;
     /** Cloud visibility duration, s. */
-    public final double life;
+    public double life = Double.NaN;
     /** Visible life of the cap and stem, and of the ground dust (wave layer and skirt), s. */
-    public final double capLife, groundLife;
+    public double capLife = Double.NaN, groundLife = Double.NaN;
 
     public CloudModel(BlastSource source, Air air) {
         this(source, air, false);
@@ -534,6 +538,12 @@ public final class CloudModel {
     }
 
     private CloudModel(BlastSource source, Air air, BlastTarget target, double dustKg, double size, double hobM, GroundDust.Ground surface) {
+        this(source, air, target, dustKg, size, hobM);
+        dust(surface, dustKg);
+    }
+
+    /** All but the ground dust and the lives it sets ({@link #dust}). */
+    private CloudModel(BlastSource source, Air air, BlastTarget target, double dustKg, double size, double hobM) {
         boolean onWater = target.family() == BlastTarget.Family.WATER;
         quenched = onWater && source.chargeKg() > 0 && !source.underground();
         this.source = source;
@@ -547,7 +557,7 @@ public final class CloudModel {
         buoyancy = G * heat / (RHO * CP * T_AIR);
         // contact follows the target (server found packet support; absent that, same height-based digs check), not another height check:
         // coarse distant height would otherwise remove cold dust from a server-confirmed breach (front F review 2)
-        boolean contact = !source.underground() && source.chargeKg() > 0 && target.family() != BlastTarget.Family.AIR;
+        boolean contact = contact(source, target);
         dust = contact ? dustKg * CAP_SHARE : dustKg;
         stemDust = contact ? dustKg * STEM_SHARE : 0;
         soot = source.chargeKg() * source.explosive().freeCarbon() * SOOT_SURVIVES + ballKg * source.fuel().sootYield;
@@ -582,16 +592,29 @@ public final class CloudModel {
         poolRadius = pool.radius();
         poolSeconds = pool.seconds();
         poolWatts = pool.watts();
-        // wave dust: no soil above water (spray is WaterBlast)
-        ground = new GroundDust(onWater ? 0 : source.chargeKg(), hob, heBall, surface, air);
-        // skirt follows surrounding surfaces (heights relative to explosion point, as wave dust); at a server-found face, from
-        // explosion point, not coarse distant ground height (unknown surface heights mean exactly at the face)
         // the partition is a crater burst's (COMBIC): a fireball off the ground keeps what it lifts beneath it
         ballShare = contact ? CAP_SHARE : 1;
         stemSootShare = contact ? STEM_SOOT : 0;
         stemBall = contact ? STEM_SHARE : 0;
+    }
+
+    /** A charge in contact with what it hit: its crater dust divides into cap, stem and skirt ({@link #CAP_SHARE}). */
+    private static boolean contact(BlastSource source, BlastTarget target) {
+        return !source.underground() && source.chargeKg() > 0 && target.family() != BlastTarget.Family.AIR;
+    }
+
+    /**
+     * The ground dust over {@code surface} and the lives it sets: the wave layer, the skirt of {@code dustKg} kg of crater dust,
+     * the cap's and the ground dust's visible ends. Reads terrain only through the skirt's relief ({@link GroundDust#channel}).
+     */
+    private void dust(GroundDust.Ground surface, double dustKg) {
+        boolean onWater = target.family() == BlastTarget.Family.WATER, contact = contact(source, target);
+        // wave dust: no soil above water (spray is WaterBlast)
+        ground = new GroundDust(onWater ? 0 : source.chargeKg(), hob, heBall, surface, air);
+        // skirt follows surrounding surfaces (heights relative to explosion point, as wave dust); at a server-found face, from
+        // explosion point, not coarse distant ground height (unknown surface heights mean exactly at the face)
         double cold = contact ? dustKg + ground.underBall(LIFE_MAX) : 0;
-        crushed = GroundDust.skirt(onWater ? 0 : source.chargeKg(), target.atFace() ? 0 : hob, cold * SKIRT_SHARE, surface, air);
+        crushed = GroundDust.skirt(onWater ? 0 : source.chargeKg(), skirtHob(), cold * SKIRT_SHARE, surface, air);
         double w = Math.cbrt(Math.max(0, source.chargeKg()));
         // a burst at a surface lives as its target's class; one off the ground by what it lofts: the ground dust's share of the
         // cloud's extinction, continuous from an airburst's products alone to a ground burst ({@link #LOFT_FULL})
@@ -620,6 +643,114 @@ public final class CloudModel {
         life = Math.max(capLife, groundLife);
     }
 
+    /** The skirt's height above the surfaces it runs over, m: from the explosion point at a server-found face. */
+    private double skirtHob() {
+        return target.atFace() ? 0 : hob;
+    }
+
+    /**
+     * Building a cloud's ground dust takes milliseconds of the client thread (8 ms per blast measured in a 150-strike raid;
+     * a 40-rocket Grad salvo arrives within a few ticks): {@link #later} builds it on a worker. The worker builds the same
+     * cloud from the same inputs (a twin: the cloud's own lazily advanced tables stay with the client thread, which draws
+     * its flash meanwhile) and the client thread adopts the twin's ground dust and lives ({@link #settle}).
+     */
+    @org.jetbrains.annotations.Nullable
+    private java.util.concurrent.CompletableFuture<CloudModel> pending;
+    /** The pending build's inputs: its surroundings with the live relief, the relief read for its skirt, the crater dust. */
+    @org.jetbrains.annotations.Nullable
+    private GroundDust.Ground pendingSurface;
+    @org.jetbrains.annotations.Nullable
+    private GroundDust.Snapshot pendingRelief;
+    private double pendingDust;
+    private static boolean failed;
+    /** Clouds built {@link #later} whose ground dust the client thread built after all (a failed or cancelled build). */
+    static int builtHere;
+
+    /**
+     * The cloud of {@link #CloudModel(BlastSource, Air, BlastTarget, double, GroundDust.Ground)}, its ground dust built on
+     * {@code worker}: everything else (ball, flash, light, rise, fuel) is here at once; {@link #ready} once {@link #settle}
+     * adopted the build. Terrain is read here, on the calling thread (the relief the skirt runs over, {@link GroundDust#sample}).
+     */
+    public static CloudModel later(BlastSource source, Air air, BlastTarget target, double hobM, GroundDust.Ground ground,
+                                   java.util.concurrent.Executor worker) {
+        return later(source, air, target, target.dust(source.chargeKg()), 0.5, hobM, ground, worker);
+    }
+
+    /** {@link #buried(BlastSource, Air, BuriedBlast, boolean, GroundDust.Ground)}, its ground dust built on {@code worker} ({@link #later}). */
+    public static CloudModel buried(BlastSource source, Air air, BuriedBlast law, boolean onWater, GroundDust.Ground ground,
+                                    java.util.concurrent.Executor worker) {
+        return later(source, air, buriedTarget(source, onWater), buriedDust(law, onWater), 0.5, 0, ground, worker);
+    }
+
+    private static CloudModel later(BlastSource source, Air air, BlastTarget target, double dustKg, double size, double hobM,
+                                    GroundDust.Ground surface, java.util.concurrent.Executor worker) {
+        CloudModel live = new CloudModel(source, air, target, dustKg, size, hobM);
+        // the skirt runs over this relief; built off the client thread, it reads the points it needs, read here
+        boolean skirt = contact(source, target) && target.family() != BlastTarget.Family.WATER;
+        GroundDust.Snapshot relief = GroundDust.sample(skirt ? source.chargeKg() : 0, live.skirtHob(), surface.relief());
+        GroundDust.Ground frozen = surface.with(relief);
+        live.pendingSurface = surface;
+        live.pendingRelief = relief;
+        live.pendingDust = dustKg;
+        try {
+            live.pending = java.util.concurrent.CompletableFuture.supplyAsync(
+                    () -> new CloudModel(source, air, target, dustKg, size, hobM, frozen), worker);
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            live.pending = java.util.concurrent.CompletableFuture.failedFuture(e);
+        }
+        return live;
+    }
+
+    /** Nobody draws this cloud any more: a build not started yet is dropped. */
+    public void cancel() {
+        if (pending != null) pending.cancel(false);
+    }
+
+    /** The ground dust and the lives it sets are here ({@link #later}: adopted by {@link #settle}). */
+    public boolean ready() {
+        return pending == null;
+    }
+
+    /**
+     * On the client thread: adopts a finished build of a cloud built {@link #later} (its ground dust and lives). A failed
+     * build is built here instead. Returns {@link #ready}: false while the worker is still building it.
+     */
+    public boolean settle() {
+        if (pending == null) return true;
+        if (!pending.isDone()) return false;
+        CloudModel twin = null;
+        try {
+            twin = pending.join();
+        } catch (java.util.concurrent.CancellationException e) {
+            // cancelled ({@link #cancel}) and asked again: built here
+        } catch (java.util.concurrent.CompletionException e) {
+            if (!failed) {
+                failed = true;
+                ua.zentix.incoming.Incoming.LOG.error("Blast cloud dust build failed; built on the client thread", e);
+            }
+        }
+        // the built ground dust answers terrain from the live relief from now on (its emits run here)
+        java.util.Objects.requireNonNull(pendingRelief).release();
+        if (twin != null) {
+            ground = twin.ground;
+            crushed = twin.crushed;
+            capEnd = twin.capEnd;
+            groundEnd = twin.groundEnd;
+            capThin = twin.capThin;
+            groundThin = twin.groundThin;
+            capLife = twin.capLife;
+            groundLife = twin.groundLife;
+            life = twin.life;
+        } else {
+            builtHere++;
+            dust(java.util.Objects.requireNonNull(pendingSurface), pendingDust);
+        }
+        pending = null;
+        pendingSurface = null;
+        pendingRelief = null;
+        return true;
+    }
+
     /**
      * Cloud from a bomb breaching outward ({@code source} is its charge share reaching air): dust is ejecta-crater soil
      * ({@link BuriedBlast#craterVolume}; packet carries no soil type, use dry as for surface), share {@link #DUST_LOFTED} airborne.
@@ -630,8 +761,15 @@ public final class CloudModel {
 
     /** Same above surrounding {@code ground} ({@link GroundDust}). */
     public static CloudModel buried(BlastSource source, Air air, BuriedBlast law, boolean onWater, GroundDust.Ground ground) {
-        return new CloudModel(source, air, onWater ? BlastTarget.of(ua.zentix.incoming.warhead.GroundMaterial.WATER, source.chargeKg(), 0) : BlastTarget.SOIL,
-                onWater ? 0 : law.craterVolume(CraterModel.Soil.DRY) * SOIL_DENSITY * DUST_LOFTED, 0.5, 0, ground);
+        return new CloudModel(source, air, buriedTarget(source, onWater), buriedDust(law, onWater), 0.5, 0, ground);
+    }
+
+    private static BlastTarget buriedTarget(BlastSource source, boolean onWater) {
+        return onWater ? BlastTarget.of(ua.zentix.incoming.warhead.GroundMaterial.WATER, source.chargeKg(), 0) : BlastTarget.SOIL;
+    }
+
+    private static double buriedDust(BuriedBlast law, boolean onWater) {
+        return onWater ? 0 : law.craterVolume(CraterModel.Soil.DRY) * SOIL_DENSITY * DUST_LOFTED;
     }
 
     /**
@@ -1239,7 +1377,8 @@ public final class CloudModel {
      */
     public double waterSoot(double t) {
         if (heldSoot <= 0 || t <= 0) return 0;
-        return heldSoot * (t >= capLife ? 1 : handoff(t));
+        // pending ground dust ({@link #later}): its first frames are long before the cap's end
+        return heldSoot * (ready() && t >= capLife ? 1 : handoff(t));
     }
 
     /**
