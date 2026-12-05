@@ -46,11 +46,12 @@ paths:
 - Laws in `guidance/`: `FlightController`, one manoeuvre law for every guided airframe (`docs/design/flight-control.md`):
   `Handling` gives load, dive load, steering, roll rate, response lag (game values, not physical); the pitch plane
   takes its acceleration first, the turn gets the rest (√(a² − a_n²)); lateral acceleration follows its command with
-  the lag. `Steering.BANK`: the turn builds up as a level coordinated turn's roll-in (`turnBank`, yaw rate
-  g·tan φ_t/v_h); the roll seen follows the acceleration flown, atan(a_lat/(g·cos γ − a_n)) (BTT-90; past the knife
-  edge only in a turn into a push, `rollFor`), both at the roll rate. Never gate the turn on that roll: a push over
-  1 g flips the needed roll across level and the turn stalls (missed retargets, circling Shaheds). `Steering.SKID`
-  (Lancet): no roll. Distances from `Envelope` (`radius`, `onset` from `turnBank`).
+  the lag. `Steering.BANK`: roll toward atan(a_lat/(g·cos γ − a_n)) within ±90° (BTT-90, `rollFor`) at the roll rate,
+  the path turning with (g·cos γ − a_n)·tan φ (path and roll one model); the cruise envelope keeps the lift at
+  `Handling.liftFloor` of g·cos γ (`Envelope.push`), so cruise never meets the roll's singularity; the dive pushes
+  with its whole load, and there the roll gives no turn against the commanded one (roll before pull). Never let
+  cruise push past the floor or derive the turn apart from the roll: the missile rolled past 90° over crests.
+  `Steering.SKID` (Lancet): no roll. Distances from `Envelope` (`radius`, `onset` from `turnBank`).
   Dive `arcPitch`: PN N = 3 (N = 2 for a dive committed over an obstacle, `Sightline.overObstacle`, captured before
   TERMINAL forgets the sightline), or where that N's own arc would pass the 89° stop (`MAX_PITCH`) the arc turning
   vertical over the aim; the gain's distance floors at N·v·lag (1/D outruns the airframe and reverses the nose). The

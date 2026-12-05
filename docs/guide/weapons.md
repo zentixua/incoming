@@ -244,9 +244,8 @@ further away. At 1 the B-2 bomb falls for about 50 seconds after the drop, so it
 
 - **Turns** build up and ease off smoothly; nothing turns on the spot. A Shahed or a missile rolls into a turn at its
   roll rate and banks as steeply as the turn needs, a Shahed up to about 63° and a missile up to about 77° in its
-  tightest level turn; on a straight path and in a straight dive the wings stay level, and a turn that runs into a
-  dive can roll past the vertical, pulling through rather than pushing. A Lancet's cross-shaped wings turn it without
-  banking. Its nose holds steady over the terrain and follows the shape of the hills.
+  tightest level turn; on a straight path and in a straight dive the wings stay level. Over a crest it eases its nose
+  down gently rather than pushing hard. A Lancet's cross-shaped wings turn it without banking. Its nose holds steady over the terrain and follows the shape of the hills.
 - **Climbs and dives** trade height for speed: a drone climbing at 15° loses about 15 % of its speed, a dive speeds it up
   faster than the engine alone, and afterwards it settles back to its cruising speed.
 - **A salvo flies as a wave**, not a string. Shaheds, missiles and Lancets leave the launcher one after another, and

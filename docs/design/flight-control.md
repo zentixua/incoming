@@ -23,10 +23,10 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
    2005): the path is turned onto the line through the target at that angle and held on it; the turn onto a line is
    Beard & McLain's straight-line following with a fillet of the turn radius.
 2. **Airframe and autopilot**: the achieved acceleration follows the command with a first-order lag τ and saturates
-   at the load limit n·g. A bank-to-turn airframe turns by rolling its lift line onto the acceleration it flies,
-   tan φ = a_lat / (g·cos γ − a_n) in the flight-path frame (a level coordinated turn: ψ̇ = g·tan φ / v, Beard &
-   McLain; Stevens, Lewis and Johnson, *Aircraft Control and Simulation*), the turn building up over the roll-in at
-   the roll rate; a skid-to-turn airframe (cruciform missile) takes the lateral acceleration without rolling (Arrow, "An
+   at the load limit n·g, pushing nose-down far less than pulling. A bank-to-turn airframe turns by rolling its lift
+   onto the commanded acceleration, tan φ = a_lat / (g·cos γ − a_n) in the flight-path frame (a level coordinated
+   turn: ψ̇ = g·tan φ / v, Beard & McLain; Stevens, Lewis and Johnson, *Aircraft Control and Simulation*), at the roll
+   rate, and turns with what that roll gives; a skid-to-turn airframe (cruciform missile) takes the lateral acceleration without rolling (Arrow, "An
    Analysis of Aerodynamic Requirements for Coordinated Bank-to-Turn Autopilots", NASA CR-3644, 1982; Arrow, J.
    Guidance, Control, and Dynamics 8(2), 1985: STT, BTT-45, BTT-90, BTT-180).
 3. **Kinematics**: turn rate ω = a/v, radius R = v²/a. Terrain following uses the same limits: the clearance profile
@@ -36,7 +36,7 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
 
 | Block | Standard item | Ours |
 |---|---|---|
-| Properties | load n, dive load n_d, steering (bank- or skid-to-turn), roll rate p, response τ, climb and descent angles, motor | `WeaponSpec.Handling(load, diveLoad, steering, rollRate, response, climbAngle, descentAngle, accel, relax)`; `Envelope(accel, roll, lag, steering)` per phase |
+| Properties | load n, dive load n_d, steering (bank- or skid-to-turn), cruise lift floor, roll rate p, response τ, climb and descent angles, motor | `WeaponSpec.Handling(load, diveLoad, steering, liftFloor, rollRate, response, climbAngle, descentAngle, accel, relax)`; `Envelope(accel, roll, lag, steering, floor)` per phase (push limit `Envelope.push`) |
 | Course loop | ψ̇_c = Δψ / T_ψ | `FlightController.steerYaw/trackYaw`, `Autopilot.Turn` with T_ψ = `COURSE`·τ = 3τ |
 | Altitude | γ_c from the height error, limited by climb/descent and by a pull-out the load allows | `Craft.holdAltitude`: T = `HEIGHT`·`PATH`·τ, pull-out at `PULL_SHARE` of the load |
 | Dive | PN in the vertical plane, N = 3 (N = 2 over an obstacle); where its own arc would pass vertical, the arc that turns vertical over the aim; gain capped within N lags of travel; inside one lag the command holds (blind range); dive load held until the nose is level | `FlightController.arcPitch`, `holdPitch` |
@@ -44,8 +44,8 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
 | Waypoints | fly-by at R·tan(Δψ/2) + roll-in distance | `Route.lead`: fillet of the turn from where the craft comes in (a corner over 90° as 90°) bounded by the adjacent legs plus `Envelope.onset` |
 | Path length | Dubins CS (turn, then the tangent) per leg, fillets at the corners, the reapproach | `Route.flown`: time to impact, range |
 | Lag and limit | first-order τ on each acceleration; ‖a‖ ≤ n·g | pitch plane first (terrain and dive), the turn gets √(a² − a_n²) |
-| Turn build-up | bank-to-turn: the roll-in of a level coordinated turn, φ_t → atan(a_lat/g) at p, ψ̇ = g·tan φ_t / v_h; skid-to-turn: a_lat with the lag alone | `FlightController.build/turn`, `turnBank` (also the start of `Envelope.onset` in `Autopilot.insideTurn`) |
-| Roll | bank-to-turn: φ → atan(a_lat / (g·cos γ − a_n)) of the acceleration flown (BTT-90; past the knife edge in a turn running into a push), φ̇ ≤ p; skid-to-turn: φ = 0 | `FlightController.rollFor`, `turn`; bank saved, synced as `DATA_ROLL`, lerped on the client |
+| Push limit | bank-to-turn cruise: lift ≥ 0.5·g·cos γ (est.), so a_n ≤ 0.5·g·cos γ nose-down; the dive's commanded pushover takes the whole load | `Envelope.push`, `FlightController.steerPitch` (terrain hold, pop-up) |
+| Roll and turn | bank-to-turn: φ → atan(a_lat / (g·cos γ − a_n)) within ±90° (BTT-90), φ̇ ≤ p; the path turns with (g·cos γ − a_n)·tan φ, within the load left; where the lift may pass zero (the dive) never against the commanded turn; skid-to-turn: φ = 0, a_lat directly | `FlightController.rollFor`, `build/turn`; `turnBank` (the turn flown as a level bank, for `Envelope.onset`); bank saved, synced as `DATA_ROLL`, lerped on the client |
 | Terrain sensor | sample by distance | `Autopilot.ReliefSensor`: every `SENSE_STEP` 8 blocks, no sooner than 4 ticks; the answer is held, the setting column's climb allowance shrinks as it comes closer |
 | Terrain reach | reaction plus a few seconds | `Airframe.reliefLookahead` = `reliefSeconds` at cruise (missile 3.2 s, 512 blocks: the reaction before its climb line, `Autopilot.reaction`, is ~320 blocks, longer than a 256-block reach; the rest sees ~25 blocks of rise on the 7.5° line) |
 | Attack | pop-up = pull-up to the climb angle + climb + dive committed at the climb top onto the arrival line | `Airframe.popUpRange`; `Attack(reattackMin, terminalRange)`; commit `MissileAutopilot.commit` |
@@ -62,32 +62,35 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
   it needs and the turn gets the rest. So an attack that pulls the whole load in the pitch plane cannot also turn: the
   missile's pop-up and the Shahed's dive start only on course (`Autopilot.onCourse`: heading error within one course
   loop of turn).
-- **Lateral lag on the acceleration, not the bank.** The lateral acceleration follows its command with τ; the turn
-  builds up over the roll-in, limited by the roll rate. A lag on the bank alone lets a fast-rolling airframe (Lancet, 400°/s est.)
+- **Lateral lag on the acceleration, not the bank.** The lateral acceleration follows its command with τ; the roll
+  follows it, limited by the roll rate, and the turn follows the roll. A lag on the bank alone lets a fast-rolling airframe (Lancet, 400°/s est.)
   overshoot its dive corrections.
-- **Roll law (BTT-90).** The roll aligns the lift line with the acceleration flown, both components in the
-  flight-path frame: the sideways a_lat and the vertical g·cos γ − a_n. A level turn banks atan(a/g); a pull or a push
-  in the pitch plane alone rolls nothing; a dive that is not turning has no bank, whatever its pitch. The literal
-  atan2(a_lat, g·cos γ − a_n) (lift always positive, BTT-180) would roll a pushover inverted, so the roll stays within
-  ±90° and the lift line lifts either way (Arrow's BTT-90, the bank-to-turn missile scheme). At its singularity, where
-  the vertical need crosses zero while the turn goes on (a turn over a crest, a turn running into the dive's
-  pushover), the two rolls serving the lift line lie a few degrees apart across the knife edge but up to 180° apart
-  through level: an airframe banked into the turn takes the nearer one while the turn needs more than the push
-  (|φ_c| > 45°), rolling on past 90° as a pilot pulls through, instead of flicking back across level.
-- **Turn build-up separate from the roll.** The path turns by the roll-in of a level coordinated turn (the onset
-  `Envelope.onset` plans with), and the roll seen follows the acceleration flown. Gating the turn on the general
-  roll angle drops the turn whenever the pitch plane pushes past 1 g with the bank up: the needed roll crosses to the
-  other side of level and the turn waits for the roll. Measured: 29 of 10 000 `AutopilotPropertiesTest` missiles
-  flew away from a retarget over crests, and Shaheds whose route ended in a turn overflew their dive and circled. The
-  pitch plane already takes its acceleration
-  first (terrain, the dive), so the roll-in delay is the part of the BTT coupling the path needs; the attitude is
-  derived from the result.
+- **Push limit (cruise lift floor).** Winged airframes and cruise missiles push far less than they pull. A
+  bank-to-turn airframe's cruise envelope keeps its lift at or above 0.5·g·cos γ (`Handling.liftFloor`, est.), so the
+  terrain hold and the pop-up push nose-down by at most 0.5·g·cos γ. Without it the missile's terrain hold pushed with
+  its full 4.5 g over crests, the lift went to about −3.5 g, and the roll that carries a turn, atan(a_lat / lift), met
+  its singularity: the missile rolled past 90° in 6 of 12 routed hilly flights (peak 114°). With the floor the lift
+  stays positive in cruise and the roll within ±84° (missile; Shahed ±76°): no singularity, no branch.
+- **Roll law (BTT-90) and the turn from the roll.** The roll puts the lift on the commanded acceleration in the
+  flight-path frame: tan φ = a_lat / (g·cos γ − a_n), within ±90° (Arrow's BTT-90). A level turn banks atan(a/g); a pull
+  or a push alone rolls nothing; a dive that is not turning has no bank. The path turns with what the roll gives,
+  (g·cos γ − a_n)·tan φ, within the load the pitch plane leaves: path and roll are one model, and a craft rolls in
+  before it turns and keeps turning until it rolls out. The dive envelope pushes with its whole load (the commanded
+  pushover), so there the lift can pass through zero at the end of a turning dive and the roll's side changes; a
+  bank-to-turn autopilot rolls before it pulls, so in that envelope the roll gives no turn against the one commanded
+  until it has come round (a Shahed's lift passing zero in a turning dive turned it the wrong way, then crashed it 8
+  blocks short, `AutopilotPropertiesTest` seed 1405).
+- **Dive pushover: pushing, not rolling inverted (measured).** Rolling inverted and pulling for the dive's pushover
+  (roll from atan2 of the commanded vector) was tried: every Shahed and missile dive rolled 100–350°, the lift line
+  pointed away from the turn for most of the roll, and the Shahed could not steer its dive: 792 of 5081 random
+  Shahed flights hit (missile 4851 of 4919). The dive keeps BTT-90 and pushes; its roll stays within 3°.
 - **Steering is the airframe's.** The Lancet's tandem X-wings are a cruciform skid-to-turn airframe: lateral
   acceleration without roll, so neither its orbit nor its dive banks. The Shahed (delta wing), the cruise missile
   (folding wings) and the B-2 bank to turn.
 - **Loiter circle.** A loitering munition circles at a comfortable load, not its limit: the circle is the one a
-  declared loiter bank of 30° (est.: a loiter well inside the load limit) gives at cruise over the target's present
-  speed, R = (v + u)²/(g·tan φ_l), capped so the circle stays inside the target's ticking area (`FlightTickets`
+  declared loiter load of 0.58 g gives (`Loiter.loiterLoad`, what a 30° level bank carries; est.: a loiter well inside
+  the load limit; a skid-to-turn airframe has no bank to declare) at cruise over the target's present speed,
+  R = (v + u)²/(g·n_l), capped so the circle stays inside the target's ticking area (`FlightTickets`
   reach less `Orbit.TOLERANCE`) and so the dive from it starts at least at the dive pitch (h / tan 40°), and never
   below what the turn needs to hold the circle over a moving target (`Handling.orbitHold`, margin over (v + u)²/a).
   At the Lancet's game speed the 30° circle (181 blocks) never fits, so the dive-pitch cap sets it: 54 blocks over a

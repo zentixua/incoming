@@ -190,22 +190,49 @@ class ManeuverLawTest {
 
     /**
      * The roll law ({@link FlightController#rollFor}, BTT-90): a level turn banks atan(a/g), a pull or a push alone
-     * rolls nothing, a turning pull banks less than a level turn, a turn running into a push rolls on past the knife
-     * edge instead of back through level, and a turn fading under a push returns upright.
+     * rolls nothing, a turning pull banks less than a level turn, and the roll stays within ±90°.
      */
     @Test
     void rollFollowsTheLiftTheTurnNeeds() {
         double g = Ballistics.GRAVITY;
-        assertEquals(Math.toDegrees(Math.atan(2)), FlightController.rollFor(2 * g, g, 0), 1e-9, "level 2 g turn");
-        assertEquals(0, FlightController.rollFor(0, -2 * g, 30), 0, "a push alone");
-        assertEquals(0, FlightController.rollFor(0, 3 * g, -30), 0, "a pull alone");
-        assertEquals(Math.toDegrees(Math.atan(0.5)), FlightController.rollFor(g, 2 * g, 0), 1e-9, "a turning pull");
-        assertEquals(Math.toDegrees(Math.atan(-2)), FlightController.rollFor(2 * g, -g, 0), 1e-9, "a turning push from level");
-        double into = FlightController.rollFor(2 * g, -g, 80);
-        assertTrue(into > 90 && into < 135, "a turn running into a push rolls past the knife edge: " + into);
-        double fading = FlightController.rollFor(0.1 * g, -g, 120);
-        assertTrue(Math.abs(fading) < 15, "a turn fading under a push returns upright: " + fading);
-        assertEquals(Math.toDegrees(Math.atan(2)), FlightController.rollFor(2 * g, g, -60), 1e-9, "a reversal rolls through level");
+        assertEquals(Math.toDegrees(Math.atan(2)), FlightController.rollFor(2 * g, g), 1e-9, "level 2 g turn");
+        assertEquals(0, FlightController.rollFor(0, -2 * g), 0, "a push alone");
+        assertEquals(0, FlightController.rollFor(0, 3 * g), 0, "a pull alone");
+        assertEquals(Math.toDegrees(Math.atan(0.5)), FlightController.rollFor(g, 2 * g), 1e-9, "a turning pull");
+        assertEquals(Math.toDegrees(Math.atan(-2)), FlightController.rollFor(2 * g, -g), 1e-9, "a turning push");
+        assertEquals(90, FlightController.rollFor(g, 0), 0, "no lift needed: knife edge");
+    }
+
+    /**
+     * A turn over a crest: a missile in its tightest cruise turn is told to push over hard (the terrain hold after a
+     * crest). Its push stops where the lift keeps half of g·cos γ ({@link WeaponSpec.Handling#liftFloor}), so the roll
+     * stays below 90° and on the side of the turn, and the heading keeps turning the same way at every tick: the
+     * path turns as the roll shows, within the load the pitch plane leaves. With the full 4.5 g push the lift went to −3.5 g, the roll swung past 90° and the
+     * path turned apart from it.
+     */
+    @Test
+    void crestKeepsTheLiftAndTheTurn() {
+        WeaponSpec.Handling h = WeaponSpec.MISSILE.airframe().handling();
+        WeaponSpec.Envelope e = h.cruise();
+        double v = WeaponSpec.MISSILE.airframe().cruiseSpeed(), g = Ballistics.GRAVITY;
+        Autopilot.Turn turn = Autopilot.Turn.cruise(h);
+        FlightController f = new FlightController(0, 0);
+        for (int t = 0; t < 200; t++) {
+            f.steerYaw(f.yaw() + 120, turn.ticks(), v, e);
+            f.holdPitch(0, v, e);
+        }
+        for (int t = 0; t < 80; t++) {
+            f.holdPitch(t < 40 ? 12 : -5, v, e);
+            f.steerYaw(f.yaw() + 120, turn.ticks(), v, e);
+            double lift = g * Math.cos(Math.toRadians(f.pitch())) - f.normal();
+            assertTrue(lift >= (h.liftFloor() - 0.01) * g * Math.cos(Math.toRadians(f.pitch())), "tick " + t + ": lift " + lift / g + " g");
+            assertTrue(f.bank() > 0 && f.bank() < 90, "tick " + t + ": roll " + f.bank());
+            assertTrue(f.yawRate() > 0, "tick " + t + ": heading rate " + f.yawRate());
+            double left = Math.sqrt(e.accel() * e.accel() - f.normal() * f.normal());
+            double rolled = Math.max(-left, Math.min(left, lift * Math.tan(Math.toRadians(f.bank()))));
+            assertEquals(rolled, v * Math.cos(Math.toRadians(f.pitch())) * Math.toRadians(f.yawRate()), 1e-6,
+                    "tick " + t + ": the turn is the roll's, within the load the pitch plane leaves");
+        }
     }
 
     /**

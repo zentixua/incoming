@@ -404,7 +404,7 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
         /**
          * Loiter circle radius at {@code x} about a target moving at {@code targetSpeed} blocks/tick, blocks, for a
          * munition at salvo share {@code spread} (1 to 1 + {@link Loiter#orbitSpread}). A loitering munition circles at
-         * a comfortable bank, (v + u)²/(g·tan φ) at {@link Loiter#bank}, within two limits: the circle stays in the
+         * a comfortable load, (v + u)²/(g·n_l) at {@link Loiter#loiterLoad}, within two limits: the circle stays in the
          * target area's ticking chunks ({@link FlightTickets#tickingReach} less the orbit's {@code Orbit.TOLERANCE}),
          * and the target stays at least {@link Loiter#divePitch} below the circle at loiter height, so the dive starts
          * steep. The salvo's circles spread inward from there; never tighter than the airframe holds about that target
@@ -413,7 +413,7 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
         public double orbitRadius(double x, double targetSpeed, double spread) {
             Loiter l = handling.loiter();
             double v = cruiseSpeed(x), w = v + targetSpeed;
-            double comfort = w * w / (Ballistics.GRAVITY * Math.tan(Math.toRadians(l.bank())));
+            double comfort = w * w / (Ballistics.GRAVITY * l.loiterLoad());
             double area = FlightTickets.tickingReach(FlightTickets.LOITER_DISTANCE) - ua.zentix.incoming.guidance.Orbit.TOLERANCE;
             double steep = cruiseHeight(x) / Math.tan(Math.toRadians(l.divePitch()));
             return Math.max(handling.orbitHold(v, targetSpeed), Math.min(comfort, Math.min(area, steep)) / spread);
@@ -535,7 +535,18 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * first-order lag
      * @param steering how the airframe turns sideways ({@link Steering})
      */
-    public record Envelope(double accel, double roll, double lag, Steering steering) {
+    public record Envelope(double accel, double roll, double lag, Steering steering, double floor) {
+        /**
+         * Largest nose-down (pushing) acceleration in the pitch plane at pitch {@code pitch}° (> 0 nose down),
+         * blocks/tick²: the load limit, and for a bank-to-turn cruise envelope the push that keeps the lift at
+         * {@link #floor} of g·cos γ ({@link Handling#liftFloor}). NaN floor: a skid-to-turn airframe, or the dive's
+         * commanded pushover, pushes with the whole load.
+         */
+        public double push(double pitch) {
+            if (Double.isNaN(floor)) return accel;
+            return Math.min(accel, (1 - floor) * ua.zentix.incoming.guidance.Ballistics.GRAVITY * Math.cos(Math.toRadians(pitch)));
+        }
+
         /** Share of the remaining difference to the command closed in one tick by a first-order lag of {@link #lag}. */
         public double follow() {
             return 1 - Math.exp(-1 / lag);
@@ -585,12 +596,11 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      */
     public enum Steering {
         /**
-         * Bank-to-turn: a winged airframe rolls its lift onto the acceleration it needs, roll = atan(a_lat / (g·cos γ
-         * + a_up)) in the flight-path frame; a level turn banks atan(a/g), a pull or push in the pitch plane rolls
-         * nothing. Lift either way (BTT-90 in Arrow's terms): the roll stays within ±90°, a pushover pushes rather
-         * than rolling inverted, except that a turn running into a push rolls on past the knife edge instead of back
-         * across level ({@code FlightController.rollFor}). The turn builds up over a level turn's roll-in (Shahed,
-         * cruise missile, B-2).
+         * Bank-to-turn: a winged airframe rolls its lift onto the acceleration commanded, tan φ = a_lat / (g·cos γ
+         * − a_n) in the flight-path frame within ±90° (BTT-90), and turns with what that roll gives,
+         * (g·cos γ − a_n)·tan φ. A level turn banks atan(a/g); a pull or a push alone rolls nothing; in cruise the push
+         * keeps the lift positive ({@link Handling#liftFloor}), so the roll never meets the lift's zero (Shahed, cruise
+         * missile, B-2).
          */
         BANK,
         /** Skid-to-turn: a cruciform airframe takes lateral acceleration on its side wings without rolling (Lancet). */
@@ -609,6 +619,9 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * @param load sustained manoeuvre load factor, g: route turns, terrain following, pop-up
      * @param diveLoad terminal manoeuvre load factor, g: the dive at the target
      * @param steering how the airframe turns sideways ({@link Steering})
+     * @param liftFloor share of g·cos γ the lift keeps in cruise, at most (1 − share)·g·cos γ of push (bank-to-turn;
+     * NaN: no push limit, skid-to-turn): winged airframes push far less than they pull, so terrain following keeps
+     * positive lift and the roll that carries a turn stays within ±90° (est.)
      * @param rollRate roll rate, °/s: the bank (bank-to-turn airframe) builds at most this fast, and the heading turns
      * no faster about a near-vertical path (every airframe)
      * @param response airframe and autopilot response time constant τ, s ({@link Envelope#lag}); the guidance loops
@@ -619,25 +632,29 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * @param relax fraction of desired-speed difference closed by engine/drag each tick (1/tick): below desired,
      * engine raises speed no faster than {@code accel}; above, drag removes excess
      */
-    public record Handling(double load, double diveLoad, Steering steering, double rollRate, double response, double climbAngle,
-                           double descentAngle, double accel, double relax, @Nullable Loiter loiter, @Nullable Bombing bombing) {
-        public Handling(double load, double diveLoad, Steering steering, double rollRate, double response, double climbAngle,
-                        double descentAngle, double accel, double relax) {
-            this(load, diveLoad, steering, rollRate, response, climbAngle, descentAngle, accel, relax, null, null);
+    public record Handling(double load, double diveLoad, Steering steering, double liftFloor, double rollRate, double response,
+                           double climbAngle, double descentAngle, double accel, double relax, @Nullable Loiter loiter,
+                           @Nullable Bombing bombing) {
+        public Handling(double load, double diveLoad, Steering steering, double liftFloor, double rollRate, double response,
+                        double climbAngle, double descentAngle, double accel, double relax) {
+            this(load, diveLoad, steering, liftFloor, rollRate, response, climbAngle, descentAngle, accel, relax, null, null);
         }
 
-        /** Route, terrain-following and pop-up limits ({@link #load}). */
+        /** Route, terrain-following and pop-up limits ({@link #load}; the push within {@link #liftFloor}). */
         public Envelope cruise() {
-            return envelope(load);
+            return envelope(load, liftFloor);
         }
 
-        /** Dive limits ({@link #diveLoad}). */
+        /**
+         * Dive limits ({@link #diveLoad}): the commanded pushover into the dive takes the whole load, pushing as well
+         * as pulling.
+         */
         public Envelope dive() {
-            return envelope(diveLoad);
+            return envelope(diveLoad, Double.NaN);
         }
 
-        private Envelope envelope(double n) {
-            return new Envelope(n * ua.zentix.incoming.guidance.Ballistics.GRAVITY, rollRate / 20, response * 20, steering);
+        private Envelope envelope(double n, double floor) {
+            return new Envelope(n * ua.zentix.incoming.guidance.Ballistics.GRAVITY, rollRate / 20, response * 20, steering, floor);
         }
 
         /** Sustained turn radius at {@code speed} blocks/tick, blocks: v² / (n·g). */
@@ -692,10 +709,11 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      *                    leaves nothing for it (est.)
      * @param orbitSpread salvo spread of the orbit radius: each munition flies the circle divided by 1 to 1 + spread,
      *                    so a salvo's circles do not lie on one line
-     * @param bank        comfortable loiter bank, °: the circle a loitering munition flies when nothing limits it
-     *                    ({@link Airframe#orbitRadius}; est.: a loiter well inside the load limit)
+     * @param loiterLoad  comfortable loiter load, g: the circle a loitering munition flies when nothing limits it
+     *                    ({@link Airframe#orbitRadius}); 0.58 g, what a 30° level bank carries (est.: a loiter well
+     *                    inside the load limit)
      */
-    public record Loiter(double orbitMargin, double orbitSpread, double bank, double strikeNow, int diveTicks, double missedBy,
+    public record Loiter(double orbitMargin, double orbitSpread, double loiterLoad, double strikeNow, int diveTicks, double missedBy,
                          double variationMin, double variationSpread, double launchClearance, double terrainClearance,
                          int climbTicks, double immediateDivePitch, double immediateDivePad, double divePitch) {}
 
@@ -1234,14 +1252,14 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * 190°/s (its turn builds in under half a second); response 0.15 s; climbs up to 15°. Engine recovers speed over ~20 ticks (0.05 fraction/tick: the climb speed loss is a look, ~13 % at 15°,
      * {@link Handling#TRADE}), acceleration capped at 0.057 blocks/tick².
      */
-    static final Handling DRONE_HANDLING = new Handling(2, 11.9, Steering.BANK, 190, 0.15, 15, 12, 0.057, 0.05);
+    static final Handling DRONE_HANDLING = new Handling(2, 11.9, Steering.BANK, 0.5, 190, 0.15, 15, 12, 0.057, 0.05);
 
     /**
      * Cruise missile: 4.5 g sustained, 10 g in the dive (chosen game values: no load factor of a Tomahawk or Kh-101 is
      * published; turn radius ~580 blocks at 160 m/s, bank up to 77°); rolls at 90°/s, response 0.15 s (est.); climb
      * up to 20° (also popup); turbine accelerates up to 0.4 blocks/tick².
      */
-    static final Handling MISSILE_HANDLING = new Handling(4.5, 10, Steering.BANK, 90, 0.15, 20, 12, 0.4, 0.2775);
+    static final Handling MISSILE_HANDLING = new Handling(4.5, 10, Steering.BANK, 0.5, 90, 0.15, 20, 12, 0.4, 0.2775);
 
     /**
      * Lancet: 3 g sustained (est.: no load factor of the Lancet-3 is published), the 35-block turn at 32 m/s; 22.8 g in
@@ -1249,15 +1267,15 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * are a cruciform airframe that takes lateral load without rolling ({@link Steering#SKID}); rolls about a
      * near-vertical path at 400°/s, response 0.1 s (est.: the dive corrects at camera rate, a small airframe).
      */
-    static final Handling LOITER_HANDLING = new Handling(3, 22.8, Steering.SKID, 400, 0.1, 15, 12, 0.1, 0.08,
-            new Loiter(1.2, 0.25, 30, 140, 25, 20, 0.8, 0.4, 30, 15, 40, 30, 15, 40), null);
+    static final Handling LOITER_HANDLING = new Handling(3, 22.8, Steering.SKID, Double.NaN, 400, 0.1, 15, 12, 0.1, 0.08,
+            new Loiter(1.2, 0.25, 0.58, 140, 25, 20, 0.8, 0.4, 30, 15, 40, 30, 15, 40), null);
 
     /**
      * B-2 (game values, not physical): 8.55 g, the 690-block turn at 240 m/s (a real B-2 turns far wider); rolls at
      * 160°/s, response 0.25 s; climbs and descends at up to 6° (a heavy bomber's level change and departure climb,
      * est.); heavy, slow speed change.
      */
-    static final Handling BOMBER_HANDLING = new Handling(8.55, 8.55, Steering.BANK, 160, 0.25, 6, 6, 0.02, 0.02, null,
+    static final Handling BOMBER_HANDLING = new Handling(8.55, 8.55, Steering.BANK, 0.5, 160, 0.25, 6, 6, 0.02, 0.02, null,
             new Bombing(20, 400, 60, 20, 40));
 
     /**
