@@ -2168,10 +2168,11 @@ public final class ClientScenario {
         });
         for (int t = 20; t <= 20000; t += 20) {
             at(t, () -> {
-                Incoming.LOG.info("SCENARIO smoke sources {}, pall {}, layer {}, {}, hero {}, {}", ua.zentix.incoming.client.fx.smoke.SmokeGrid.sources(),
+                Incoming.LOG.info("SCENARIO smoke sources {}, pall {}, layer {}, {}, hero {}, {}, arrival {}", ua.zentix.incoming.client.fx.smoke.SmokeGrid.sources(),
                         ua.zentix.incoming.client.fx.layer.PallPass.describe(), ua.zentix.incoming.client.fx.layer.FxLayer.describeTiming(),
                         ua.zentix.incoming.client.fx.FireSmoke.describe(), ua.zentix.incoming.client.far.FarBlasts.heroDescribe(),
-                        ua.zentix.incoming.client.fx.layer.HeroTiles.describe() + ", " + ua.zentix.incoming.client.far.MatterRows.describe());
+                        ua.zentix.incoming.client.fx.layer.HeroTiles.describe() + ", " + ua.zentix.incoming.client.far.MatterRows.describe(),
+                        ua.zentix.incoming.client.far.FarBlasts.buildDescribe());
             });
         }
         smokeMode = mode;
