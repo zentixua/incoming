@@ -284,7 +284,7 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
   (a PR merged without `main` moving gives the same tree): `Что изменилось` finds the tag `tested-tree-<tree>`
   (`tools/ci_reuse.py`), and the job “Сборка из проверенного прогона” takes the jar from there. If `main` moved, the full
   check runs.
-- Release (a public step: AGENTS.md): bump `mod_version`, write `docs/releases/<version>.md` (in English;
+- Release (a public step: AGENTS.md): bump `mod_version`, write `docs/releases/<version>.md` (English, then the same in Russian under `## Русский`, which the preflight requires;
   no HTML comments, one line per paragraph, the compatibility line first), for a release whose changes can affect frame cost run
   `tools/stand/stand.py release ci:<SHA> --post` on that commit's CI jar (its branch up to date with `main`), merge into `main` and run `build`
   manually on `main` with `release=true`: after all checks, the workflow releases `v<version>` with the jar (friends take it
