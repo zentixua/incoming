@@ -157,6 +157,24 @@ class RouteTest {
     }
 
     /**
+     * Scenario {@code missile_rail.craft.none.3}: a rail 304 blocks beside the aim faces a detour point 970 blocks out,
+     * the entry point lies back beside the rail. After the hairpin the aim is inside the plain turn circle but inside the
+     * autopilot's circle by less than the margin: the path still flies out to the turn's reach and back (the missile
+     * flew 625 ticks). Counting it straight gave 924 blocks, less than the legs, and a time to impact of 182 ticks.
+     */
+    @Test
+    void aimJustInsideTheCircleAfterAHairpinCountsTheFlyOut() {
+        Route.Turning t = new Route.Turning(580.5, 92.86, 232.2, 6.5, false);
+        Vec3 aim = new Vec3(3253384.5, 0, 2073736.5);
+        Vec3 rail = new Vec3(3253355.75, 0, 2074040.44).subtract(aim);
+        Route route = new Route(List.of(new Vec3(3252388.14, 0, 2074112.46).subtract(aim), new Vec3(3253325.08, 0, 2074364.64).subtract(aim)), rail);
+        Vec3 heading = new Vec3(-0.76398, 0, 0.05687);
+        double flown = route.flown(rail, heading, Vec3.ZERO, t);
+        assertTrue(flown > route.remaining(rail, Vec3.ZERO), "no shorter than the legs " + route.remaining(rail, Vec3.ZERO) + ": " + flown);
+        assertEquals(4353, flown, 4353 * 0.02, "out to the reach, the half turn and back");
+    }
+
+    /**
      * The lead follows the turn the craft makes, from where it comes in: out of a wide hairpin at the detour point it
      * meets the entry point 70° off the planned leg, whose own corner is a few degrees. The leg's corner would give it no
      * lead, so it would fly over the point with the target inside its turn circle (scenario

@@ -219,7 +219,18 @@ public final class Route {
             // A turn point inside the turn circle is passed on the turn (within its lead or abeam, update): the
             // craft turns on toward the next one.
             if (arc == null && !last) continue;
-            if (arc == null) return len + Math.hypot(q.x - x, q.z - z);
+            if (arc == null) {
+                // The target inside the plain turn circle but on the autopilot's circle within its margin (or the
+                // margin passed by the corner model above): the craft cannot turn onto it and flies out to the turn's
+                // reach and back, as the reapproach does; within the reattack range it dives straight.
+                double out = flyOut(x, z, dx, dz, q.x, q.z, t);
+                if (out <= 0) return len + Math.hypot(q.x - x, q.z - z);
+                len += out;
+                x += dx * out;
+                z += dz * out;
+                arc = turnThenStraight(x, z, dx, dz, q.x, q.z, radius);
+                if (arc == null) return len + Math.hypot(q.x - x, q.z - z);
+            }
             len += arc[0];
             dx = arc[1];
             dz = arc[2];
@@ -261,7 +272,19 @@ public final class Route {
             double inner = Math.max(0, r - t.margin());
             if (cx * cx + cz * cz >= inner * inner) return 0;
         }
-        double along = px * dx + pz * dz;
+        return out(px, pz, dx, dz, reach);
+    }
+
+    /** Fly-out past target (qx, qz) to the turn's reach regardless of the circle test; 0 within the reattack range. */
+    private static double flyOut(double x, double z, double dx, double dz, double qx, double qz, Turning t) {
+        double px = qx - x, pz = qz - z;
+        if (px * px + pz * pz <= t.reattackMin() * t.reattackMin()) return 0;
+        return out(px, pz, dx, dz, Math.hypot(t.onset(), t.radius()) + t.radius());
+    }
+
+    /** Straight distance along (dx, dz) until the point (px, pz) relative to here is {@code reach} away. */
+    private static double out(double px, double pz, double dx, double dz, double reach) {
+        double along = px * dx + pz * dz, d2 = px * px + pz * pz;
         return along + Math.sqrt(Math.max(0, along * along - d2 + reach * reach));
     }
 
