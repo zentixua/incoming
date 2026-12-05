@@ -300,7 +300,7 @@ paths:
   the edge would be a needle thinner than a pixel). The hull does not glow (the heat shield is inside). There are no steps in
   the law or the table (`NozzleGlowTest`). Smoke near an entity with glow comes only from the effects layer (`Exhaust.spent`):
   vanilla semi-transparent particles write depth, and everything the layer draws behind them (nozzle, flame, fire) vanishes
-  entirely rather than dimming (the nozzle of a separated booster was not visible at all behind its vanilla puff of smoke).
+  entirely rather than dimming.
   The close-up is the sandbox verb `spent <weapon> [height]`.
 - Cleaning up an empty booster is not physical (`BoosterLifetime`): the grid, the shadow and the hot nozzle fade out together
   smoothly over 2 s, a second before the server removes it (5 s after a fall or 20 s after separation). The renderer passes
@@ -383,8 +383,8 @@ paths:
   (`FarLook.ignition`; ignited in the tube, a wider ribbon would stick out). Points come every `Trail.step` ticks
   at each nozzle (the B-2 has four trails).
   The trail's width is not Briggs's σ_y·σ_z (minutes-averaged, with the plume's wobble: too wide).
-  Distant readings of `FarFlight.INTERCEPTOR` continue the entity's UUID until the break message (`ended`): a track living
-  only on the entity left the draw before the march regime (an empty SAM frame for 15 s); `SamTrailScreenTest` goes from the packet to the vertices and the raster alpha of the
+  Distant readings of `FarFlight.INTERCEPTOR` continue the entity's UUID until the break message (`ended`): else a track living
+  only on the entity leaves the draw before the march regime; `SamTrailScreenTest` goes from the packet to the vertices and the raster alpha of the
   real textures at 15/30/60 s. The trail is laid all at once as a puff: the width is the relative dispersion of Richardson–
   Obukhov g·ε·t³/6 (ε by class, `TrailModel.dissipation`), not wider than Briggs, and the rest from Briggs is the bends of the
   axis (`TrailModel.wander`: random Fourier modes over the eddy octaves along the point's path, `TrailPoints.clearance`, not
