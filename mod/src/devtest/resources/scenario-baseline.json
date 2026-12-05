@@ -794,11 +794,11 @@
     },
     "missile_rail.mob.target_gone.0": {
       "end": "blast",
-      "tick": 618,
-      "x": -1.18,
+      "tick": 623,
+      "x": 6.5,
       "y": 0.45,
-      "z": -2.68,
-      "hash": "a81528377438b3fc"
+      "z": 14.69,
+      "hash": "3f0599bcfc9077c9"
     },
     "missile_rail.mob.teleport_far.0": {
       "end": "blast",
@@ -894,7 +894,7 @@
       "x": -146.45,
       "y": 0.0,
       "z": 67.37,
-      "hash": "45bbbf779909a99f"
+      "hash": "f7c9e6e2e3a4e340"
     },
     "missile_rail.point.waypoints.0": {
       "end": "blast",
