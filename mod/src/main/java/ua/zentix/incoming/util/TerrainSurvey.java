@@ -59,11 +59,11 @@ public final class TerrainSurvey {
     public static final int GENERATOR_STEP = 8;
     /**
      * Reads submitted to chunk I/O at once per world: same queue loads player chunks, so hundreds of reads
-     * would delay them. Other requests wait in their own queue, never dropped: otherwise neighboring flights
-     * and disk speed would decide whose request is accepted.
+     * would delay them. Other requests wait in their own queue; admission drops none (otherwise neighboring flights
+     * and disk speed would decide whose request is accepted), only an order nobody asks for any more expires.
      */
     public static final int MAX_READS = 64;
-    /** Maximum queued requests (memory; even a salvo over unexplored land does not reach this many). */
+    /** Maximum queued requests (memory bound; expiry keeps a raid over unexplored land well below it). */
     static final int MAX_QUEUED = 8192;
     /** Generator chunks computed at once: one shared Minecraft thread, leaving others for worldgen; next starts immediately on completion. */
     static final int GENERATOR_WORKERS = 1;
@@ -122,8 +122,9 @@ public final class TerrainSurvey {
 
     /**
      * Two FIFOs with promotion of already waiting requests; I/O and generator threads also access the queue. FIFO by
-     * first ask: every waiting order is still asked ({@link #expire}), and among those the oldest is the one its flight
-     * has been nearest to longest (a chunk enters the lookahead far ahead and is asked until the flight passes it).
+     * first ask: a waiting order unasked for a lease is dropped ({@link #expire}), and among those still asked the
+     * oldest is the one its flight has been nearest to longest (a chunk enters the lookahead far ahead and is asked
+     * until the flight passes it).
      */
     static final class Orders {
         private final Map<Order, Order> urgent = new LinkedHashMap<>(), later = new LinkedHashMap<>();
