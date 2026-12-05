@@ -1553,7 +1553,11 @@ public final class StrikeGameTests {
         Vec3 approach = new Vec3(0, 0, 1);
         WeaponSpec.Airframe air = WeaponSpec.MISSILE.airframe();
         double length = air.cruiseSpeed() * WeaponSpec.MISSILE.route().seconds() * 20, radius = air.turnRadius(air.cruiseSpeed());
-        Vec3 first = Route.plan(site, point, approach, length, WeaponSpec.MISSILE.finalLeg(), -1, radius).current();
+        // The side whose detour point lies east of the rail: which sign that is depends on whether the entry point (the
+        // final leg back from the target) lies before or behind the rail.
+        double side = Route.plan(site, point, approach, length, WeaponSpec.MISSILE.finalLeg(), 1, radius).current().x > site.x ? 1 : -1;
+        Vec3 first = Route.plan(site, point, approach, length, WeaponSpec.MISSILE.finalLeg(), side, radius).current();
+        h.assertTrue(first.x > site.x + 100, "the detour is not to the east: " + h.relativeVec(first));
         float yaw = ua.zentix.incoming.guidance.FlightController.anglesTo(site, first)[0];
         LauncherEntity launcher = LauncherEntity.create(level, site, yaw, WeaponType.MISSILE, null, false);
         level.addFreshEntity(launcher);
@@ -1561,7 +1565,7 @@ public final class StrikeGameTests {
         Vec3 rail = launcher.railPoint(0);
         CruiseMissileEntity missile = ModEntities.CRUISE_MISSILE.get().create(level);
         missile.placeOnLauncher(rail, launcher.getYRot(), launcher.elevation(), ready, LauncherEntity.DEPLOY_TICKS, new Target.Point(point), point, null);
-        missile.setRoute(Route.plan(rail, point, approach, length, WeaponSpec.MISSILE.finalLeg(), -1, radius));
+        missile.setRoute(Route.plan(rail, point, approach, length, WeaponSpec.MISSILE.finalLeg(), side, radius));
         int eta = missile.etaTicks();
         level.addFreshEntity(missile);
         UUID id = missile.getUUID();
