@@ -12,6 +12,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.guidance.Autopilot;
 import ua.zentix.incoming.guidance.Bearing;
 import ua.zentix.incoming.guidance.BombDrop;
 import ua.zentix.incoming.guidance.Route;
@@ -131,7 +132,7 @@ public class BomberEntity extends StrikeProjectile {
     public int etaTicks() {
         if (tracker == null) return 0;
         Vec3 aim = tracker.point();
-        return (int) Math.ceil(Math.max(0, horizontalPathTo(aim) - releaseLine(getY() - aim.y)) / AIR.cruiseSpeed()) + fallTicks();
+        return (int) Math.ceil(Math.max(0, pathTo(aim) - releaseLine(getY() - aim.y)) / AIR.cruiseSpeed()) + fallTicks();
     }
 
     /** B-2 velocity in level flight at heading {@code yaw}, blocks/tick: the bomb inherits it. */
@@ -192,7 +193,7 @@ public class BomberEntity extends StrikeProjectile {
         dir = dir.normalize();
         // One capture radius may be consumed before the entry point; two turn radii still leave a full turn
         // radius before the release line. Game handling geometry, not a physical B-2 mission planner.
-        double run = releaseDistance() + 2 * WeaponSpec.turnRadius(AIR.cruiseSpeed(), AIR.turnRate());
+        double run = releaseDistance() + 2 * AIR.turnRadius(AIR.cruiseSpeed());
         var points = new ArrayList<>(via.points());
         points.add(new Vec3(aim.x, 0, aim.z).subtract(dir.scale(run)));
         setRoute(Route.operator(points, position()));
@@ -232,21 +233,22 @@ public class BomberEntity extends StrikeProjectile {
             VirtualFlights.park(level, this);
             return;
         }
-        WeaponSpec.Agility egress = AIR.handling().climb(), cruise = AIR.handling().cruise();
+        WeaponSpec.Handling handling = AIR.handling();
+        WeaponSpec.Envelope envelope = handling.cruise();
+        Autopilot.Turn turn = Autopilot.Turn.cruise(handling);
         if (released) {
-            // Departure: turn 70° off course and climb.
-            flight.holdPitch(BOMBING.egressPitch(), BOMBING.egressPitchGain(), egress.pitchRate(), egress.pitchAccel());
-            if (phaseAge() < BOMBING.egressTurnTicks()) flight.steerYaw(flight.yaw() + BOMBING.egressYawLead() * breakSide, BOMBING.egressYawGain(), egress.turnRate(), egress.turnAccel());
-            else flight.settleYaw(egress.turnAccel());
+            // Departure: turn off course and climb at the climb angle.
+            flight.holdPitch(-handling.climbAngle(), speed, envelope);
+            if (phaseAge() < BOMBING.egressTurnTicks()) flight.steerYaw(flight.yaw() + BOMBING.egressYawLead() * breakSide, turn.ticks(), speed, envelope);
+            else flight.settleYaw(speed, envelope);
         } else {
-            flight.holdPitch(Mth.clamp((getY() - echelon) * BOMBING.pitchPerBlock(), -BOMBING.levelChangePitch(), BOMBING.levelChangePitch()), BOMBING.cruisePitchGain(),
-                    cruise.pitchRate(), cruise.pitchAccel());
+            craft.holdAltitude(echelon, handling, envelope);
         }
         if (!released && (!onFinalLeg() || b.horizontal() > releaseDistance() + BOMBING.turnClearance())) {
             // Release point inside the turning circle (retargeted to the side, overshot): at maximum turn rate it would
             // circle forever; fly straight until the point is outside the circle, then approach again.
-            if (insideTurn(nav, AIR.turnRate())) flight.settleYaw(cruise.turnAccel());
-            else flight.steerYaw(b.yaw(), BOMBING.cruiseYawGain(), AIR.turnRate(), cruise.turnAccel());
+            if (insideTurn(nav, envelope)) flight.settleYaw(speed, envelope);
+            else flight.steerYaw(b.yaw(), turn.ticks(), speed, envelope);
         }
         // Loses speed in the departure climb; holds cruise speed at altitude.
         throttle(AIR.cruiseSpeed());

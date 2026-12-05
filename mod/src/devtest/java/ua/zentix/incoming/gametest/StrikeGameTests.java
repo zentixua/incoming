@@ -501,36 +501,45 @@ public final class StrikeGameTests {
     /** Edge of the 12-chunk render distance: from here the player at the target sees the approaching missile. */
     private static final double VIEW_EDGE = 192;
     /**
-     * The approach from the render edge must last at least this many ticks (1 s at 20 TPS): it is seen, not a pop-in. The
-     * game cruise (160 m/s, Artem 04.12) crosses the 12-chunk view in ~1.3 s; beyond it distant visuals show the missile.
+     * The approach from the render edge lasts its whole crossing (it is seen, not a pop-in): from the edge to the fuze's
+     * reach at dive speed, the fastest the missile flies there (game dive 200 m/s, Artem 04.12: just under 1 s).
      */
-    private static final int MIN_VISIBLE_APPROACH = 20;
+    private static final int MIN_VISIBLE_APPROACH = (int) Math.floor((VIEW_EDGE - WeaponSpec.MISSILE.airframe().gameDive()
+            - WeaponSpec.MISSILE.airframe().reachPad()) / WeaponSpec.MISSILE.airframe().gameDive());
 
     /**
-     * 199 blocks to the target: low flight, a climb and a dive. The approach is visible: from the render edge (192
-     * blocks) to impact no less than {@link #MIN_VISIBLE_APPROACH} ticks, and the time to
-     * impact, which the missile announces at the start (HUD, siren), matches the real one.
+     * From beyond the pop-up range ({@code Airframe.attack().terminalRange()}, ~1400 blocks at game speed, where the
+     * climb reaches the dive's commit point): low flight off-world, a climb and a dive onto the strip. The approach
+     * is visible: from the render edge (192 blocks) to impact no less than {@link #MIN_VISIBLE_APPROACH} ticks, and the
+     * time to impact, which the missile announces at the start (HUD, siren), matches the real one.
      */
-    @GameTest(template = "runway", timeoutTicks = 300, batch = "missile", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 400, batch = "missile", skyAccess = true)
     public static void missileStrikesAfterPopUp(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         CruiseMissileEntity missile = ModEntities.CRUISE_MISSILE.get().create(level);
+        WeaponSpec.Airframe air = WeaponSpec.MISSILE.airframe();
         Vec3 aim = top(h, RUNWAY_TARGET);
-        Vec3 start = Vec3.atCenterOf(h.absolutePos(new BlockPos(16, 5, 1)));
+        Vec3 start = aim.add(0, air.cruiseHeight(), -(air.attack().terminalRange() + 200));
         missile.launch(start, new Target.Point(aim), aim, null);
+        missile.setRoute(Route.direct());
         int eta = missile.etaTicks();
-        level.addFreshEntity(missile);
+        VirtualFlights.launch(level, missile);
+        UUID id = missile.getUUID();
         int[] ticks = {0}, inView = {-1};
         boolean[] poppedUp = {false};
+        StrikeProjectile[] seen = {null};
         h.onEachTick(() -> {
-            if (missile.isRemoved()) return;
+            StrikeProjectile p = flight(level, id);
+            if (p == null) return;
+            seen[0] = p;
             ticks[0]++;
-            if (inView[0] < 0 && missile.position().distanceTo(aim) <= VIEW_EDGE) inView[0] = ticks[0];
-            if (missile.flightPhase() == FlightPhase.POP_UP) poppedUp[0] = true;
+            if (inView[0] < 0 && p.position().distanceTo(aim) <= VIEW_EDGE) inView[0] = ticks[0];
+            if (p.flightPhase() == FlightPhase.POP_UP) poppedUp[0] = true;
         });
         h.succeedWhen(() -> {
-            h.assertTrue(missile.isRemoved(), "the missile is still flying: " + missile.position());
-            h.assertTrue(missile.getRemovalReason() == net.minecraft.world.entity.Entity.RemovalReason.DISCARDED, "the missile vanished: " + missile.getRemovalReason());
+            h.assertTrue(flight(level, id) == null, "the missile is still flying: " + (seen[0] == null ? "—" : h.relativeVec(seen[0].position())));
+            h.assertTrue(seen[0] != null && seen[0].getRemovalReason() == net.minecraft.world.entity.Entity.RemovalReason.DISCARDED,
+                    "the missile vanished: " + (seen[0] == null ? "never seen" : seen[0].getRemovalReason()));
             assertCrater(h, RUNWAY_TARGET);
             h.assertTrue(poppedUp[0], "no pop-up");
             h.assertTrue(inView[0] > 0, "the missile did not enter the render distance at the target");
@@ -1538,11 +1547,17 @@ public final class StrikeGameTests {
         BlockPos deck = new BlockPos(RUNWAY_TARGET.getX(), 47, RUNWAY_TARGET.getZ());
         for (BlockPos b : BlockPos.betweenClosed(deck.offset(-4, -3, -4), deck.offset(4, 0, 4))) h.setBlock(b, Blocks.STONE);
         Vec3 point = Vec3.atBottomCenterOf(h.absolutePos(deck.above()));
-        // 600 blocks of path: the detour point ~220 blocks east of the strip, entry 150 blocks before the target; the packet, as in play
-        // (StrikeService.fromLauncher), faces the route's first point
+        // The route as play plans it (StrikeService.Loop): the configured flight time at cruise, the final leg, the detour to
+        // the east, the airframe's turn radius; the pack, as in play (StrikeService.fromLauncher), faces its first point
         Vec3 site = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(16, 4, 12)));
         Vec3 approach = new Vec3(0, 0, 1);
-        Vec3 first = Route.plan(site, point, approach, 600, 150, -1).current();
+        WeaponSpec.Airframe air = WeaponSpec.MISSILE.airframe();
+        double length = air.cruiseSpeed() * WeaponSpec.MISSILE.route().seconds() * 20, radius = air.turnRadius(air.cruiseSpeed());
+        // The side whose detour point lies east of the rail: which sign that is depends on whether the entry point (the
+        // final leg back from the target) lies before or behind the rail.
+        double side = Route.plan(site, point, approach, length, WeaponSpec.MISSILE.finalLeg(), 1, radius).current().x > site.x ? 1 : -1;
+        Vec3 first = Route.plan(site, point, approach, length, WeaponSpec.MISSILE.finalLeg(), side, radius).current();
+        h.assertTrue(first.x > site.x + 100, "the detour is not to the east: " + h.relativeVec(first));
         float yaw = ua.zentix.incoming.guidance.FlightController.anglesTo(site, first)[0];
         LauncherEntity launcher = LauncherEntity.create(level, site, yaw, WeaponType.MISSILE, null, false);
         level.addFreshEntity(launcher);
@@ -1550,12 +1565,12 @@ public final class StrikeGameTests {
         Vec3 rail = launcher.railPoint(0);
         CruiseMissileEntity missile = ModEntities.CRUISE_MISSILE.get().create(level);
         missile.placeOnLauncher(rail, launcher.getYRot(), launcher.elevation(), ready, LauncherEntity.DEPLOY_TICKS, new Target.Point(point), point, null);
-        missile.setRoute(Route.plan(rail, point, approach, 600, 150, -1));
+        missile.setRoute(Route.plan(rail, point, approach, length, WeaponSpec.MISSILE.finalLeg(), side, radius));
         int eta = missile.etaTicks();
         level.addFreshEntity(missile);
         UUID id = missile.getUUID();
         int[] ticks = {0};
-        double[] prev = {-1};
+        double[] prev = {-1}, prevY = {0};
         boolean[] cruised = {false};
         String[] drop = {null};
         String[] last = {""};
@@ -1574,10 +1589,14 @@ public final class StrikeGameTests {
             last[0] = ph + " " + h.relativeVec(p.position()) + " v=" + p.speed();
             if (ph == FlightPhase.CRUISE) cruised[0] = true;
             boolean steady = ph == FlightPhase.BOOST || ph == FlightPhase.CLIMB || ph == FlightPhase.CRUISE;
-            if (steady && prev[0] >= 0 && p.speed() < prev[0] - 1e-9 && drop[0] == null) {
+            // A sag is a drop below cruise in level or descending flight; above cruise (gained in the descent from the climb)
+            // the turbine settles back, and a climb over terrain trades speed for height (Handling.speed).
+            boolean climbing = p.getY() > prevY[0] + 1e-9;
+            if (steady && prev[0] >= 0 && !climbing && p.speed() < prev[0] - 1e-9 && p.speed() < p.cruiseSpeed() - 1e-9 && drop[0] == null) {
                 drop[0] = "speed dropped " + prev[0] + " → " + p.speed() + " at " + ph;
             }
             prev[0] = steady ? p.speed() : -1;
+            prevY[0] = p.getY();
         });
         h.succeedWhen(() -> {
             h.assertTrue(findProjectile(level, id) == null, "missile still flying: " + last[0]);
@@ -1960,25 +1979,29 @@ public final class StrikeGameTests {
     }
 
     /**
-     * Cruise missile on attack whose target ended up to the side, inside its turn circle (at 4 blocks/tick and 3°/tick
-     * — radius ~80 blocks, with the margin {@code TURN_MARGIN} ~90): it flies straight until the target leaves the
-     * circle, and turns in again. Otherwise it circles the target until its lifetime runs out, and is removed on attack
-     * hundreds of blocks from the target.
+     * Cruise missile on attack whose target ended up to the side, inside its turn circle (abeam at 0.6 of its cruise
+     * turn radius, beyond the re-attack bound of 0.4): it cancels the attack, flies straight until the target is a turn
+     * beyond it ({@code Autopilot.turnReach}), and turns back in. Otherwise it circles the target until its range runs
+     * out, and is removed hundreds of blocks from the target. Range and time cover the fly-out, a half turn and the way
+     * back (about 7.5 turn radii).
      */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "missile_reattack", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1200, batch = "missile_reattack", skyAccess = true)
     public static void missileReattacksTargetInsideTurn(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 target = Vec3.atCenterOf(h.absolutePos(RANGE_CENTER)).add(0, 60, 0);
         CruiseMissileEntity m = ModEntities.CRUISE_MISSILE.get().create(level);
-        m.launch(target.add(0, 0, -150), new Target.Point(target), target, null);
+        WeaponSpec.Airframe air = WeaponSpec.MISSILE.airframe();
+        double radius = air.turnRadius(air.cruiseSpeed()), abeam = 0.6 * radius;
+        h.assertTrue(abeam > air.attack().reattackMin(), "target within the re-attack bound: " + abeam);
+        m.launch(target.add(0, 0, -abeam), new Target.Point(target), target, null);
         m.setRoute(Route.direct());
-        // heading east, target 150 blocks to the south, phase already attack, lifetime with margin for the approach
+        // heading east, target abeam to the south, phase already attack, range with margin for the way back
         CompoundTag tag = new CompoundTag();
         m.saveWithoutId(tag);
         tag.getCompound("flight").putFloat("yaw", -90);
         tag.getCompound("flight").putFloat("pitch", 0);
         tag.putString("flight_phase", FlightPhase.TERMINAL.getSerializedName());
-        tag.getCompound("mission").putDouble("range", 300 * m.cruiseSpeed());
+        tag.getCompound("mission").putDouble("range", 12 * radius);
         m.load(tag);
         VirtualFlights.launch(level, m);
         java.util.UUID id = m.getUUID();
@@ -3631,7 +3654,7 @@ public final class StrikeGameTests {
      * The target that the projectile holds its height on rose 40 blocks (the player climbed out of a ravine, a
      * teleport), and in the same tick a “terrain” rose over the projectile (a ready but unticked chunk loaded): the
      * flight floor outside the world ({@code BELOW_AIM} under the target) rose above the projectile. A projectile at
-     * low altitude does not fall where it was caught (1500 blocks from the target), but climbs over the terrain and
+     * low altitude does not fall where it was caught (a roof length beyond the pop-up range), but climbs over the terrain and
      * behind the target and hits it. The terrain rises only then: in advance, the rocket would see it with its sensor
      * ({@code StrikeProjectile.relief}) and would fly over it, never being below the floor.
      */
@@ -3666,9 +3689,10 @@ public final class StrikeGameTests {
         level.addFreshEntity(stand);
         // +Z of the pad is still empty: the earlier batches stand on -Z, and the sensor sees their walls/roofs along
         // the whole path.
-        Vec3 start = low.add(0, 12, 1500);
         int direction = -1;
         int roofLength = 1000;
+        // The descent and the rise happen over the roof, before the pop-up starts.
+        Vec3 start = low.add(0, 12, roofLength + WeaponSpec.MISSILE.airframe().attack().terminalRange());
         // A short ridge gives height for a real descent. A long canopy appears only when the target rises.
         if (ridge > 0) roofOverStart(h, start, Mth.floor(low.y) + 60, ridge, direction);
         CruiseMissileEntity missile = ModEntities.CRUISE_MISSILE.get().create(level);

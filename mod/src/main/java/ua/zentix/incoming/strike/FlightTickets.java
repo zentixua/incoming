@@ -34,6 +34,14 @@ public final class FlightTickets {
     public static final int DISTANCE = 4;
     /** Lancet target area ({@code LoiterEntity.targetArea}): level 27, entire orbit in ticking chunks. */
     public static final int LOITER_DISTANCE = 6;
+
+    /**
+     * Blocks from any point of the centre chunk that entities surely tick for an area held at {@code distance}: level
+     * 33 − distance at the centre, entity ticking to level 31, so distance − 2 chunks around the centre chunk.
+     */
+    public static int tickingReach(int distance) {
+        return (distance - 2) * 16;
+    }
     /**
      * Approach strip ({@link #approach}): level 33 − 3 = 30 areas, entities tick in 3×3 chunks around center
      * (vanilla allows them once 5×5 ready; 7×7 loaded).

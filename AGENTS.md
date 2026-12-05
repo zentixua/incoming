@@ -167,7 +167,8 @@ the last dust cloud, looks and sounds like the best real footage, and the world 
   hacks. Optimize what is visibly slow (tick, preparation, memory, saves, frame, network) unasked, by measurement in
   real play with the player's pack and shaders at the heaviest moment (hitches, 1 % lows).
 - **Flight and air defense use our own game model** (Artem, 21.10): plausible and serious, not 1:1 real specs; shared
-  class laws, game numbers marked "not physical" (`entity.md`).
+  class laws, game numbers marked "not physical" (`entity.md`). The trajectory follows from the airframe (05.12):
+  weapons declare speeds, load limits and roll rate; one law derives every turn and manoeuvre, no per-tick angles.
 - **Fix causes, not outcomes; never glue** (Artem, 21.11): correct the producing model, not its output; one law per
   class. One phenomenon on screen = one model: where a law and the wanted look disagree, the look wins as one
   presentation model with physics only as visible inputs (where, when, how much, wind), never a law plus look fixes.

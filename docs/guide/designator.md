@@ -54,7 +54,9 @@ While your projectiles are in flight, a list in the top right corner shows each 
 and in the world both every projectile and its target sit in corner frames the size of the body on screen, joined by a
 dotted line. A frame stays on a moving player or mob and grows with it when you zoom in; a far one never gets smaller
 than a few pixels. The projectile's number and time to impact are above its frame, the target's label below its frame,
-so text never covers what it marks, and it stays the same size at any zoom.
+so text never covers what it marks, and it stays the same size at any zoom. The time to impact counts the turns
+along the route and the turn back to a target too close to dive on, so a missile launched away from its target or sent
+through a sharp waypoint shows its real flight time.
 
 ![A Shahed salvo: the flight list in the top right and the radar display](img/hud.webp)
 
