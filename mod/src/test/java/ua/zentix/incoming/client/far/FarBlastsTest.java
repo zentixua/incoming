@@ -106,7 +106,7 @@ class FarBlastsTest {
         // wind 3 m/s at the surface: in calm air, a ground cloud does not spread (Briggs follows wind travel)
         CloudModel dust = CloudModel.dust(none, new CloudModel.Air(CloudModel.N_STANDARD, 3, 0, 0.14, 3, 0.5), 160, 3.4);
         assertTrue(Double.isFinite(dust.topZ) && dust.topZ < 3.4, "unheated dust does not rise: " + dust.topZ);
-        assertTrue(dust.life > 10 && dust.tau(600) < 0.5 * dust.tau(10), "collapse dust lives and thins: " + dust.tau(10) + " → " + dust.tau(600));
+        assertTrue(dust.life() > 10 && dust.tau(600) < 0.5 * dust.tau(10), "collapse dust lives and thins: " + dust.tau(10) + " → " + dust.tau(600));
     }
 
     @Test

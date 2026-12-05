@@ -31,6 +31,7 @@ public final class SmokeFrame {
 
     /** The volume slots at the eye, before collecting far-view quads: sources emit by them this frame. */
     public static void build(Vec3 eye, float partial) {
+        FarBlasts.frame();
         volumeOn = PallPass.available();
         // the volume slots before any source emits this frame (FarBlasts.heroSlots): emission and the matter rows' share read
         // them. Without the volume (its programs failed, the GPU watchdog turned it off) no cloud holds a slot: the puffs draw

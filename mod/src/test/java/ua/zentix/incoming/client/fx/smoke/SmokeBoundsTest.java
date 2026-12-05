@@ -27,7 +27,7 @@ class SmokeBoundsTest {
                 var air = new CloudModel.Air(0.01, terrain == 0 ? 0 : 5, kind == 2 ? -8 : 0, 0.2, terrain < 3 ? 3 : 5, 0.6, site);
                 var model = new CloudModel(BlastSource.of(weapon, false), air, false, 0, ground);
                 var bound = new SmokeBounds();
-                for (double t = .01; t < model.life; t = t * 1.23 + .01) {
+                for (double t = .01; t < model.life(); t = t * 1.23 + .01) {
                     double at = t; String label = weapon + " terrain " + terrain + " age " + t;
                     int before = reads[0]; bound.clear(); model.bounds(t, -64, 320, bound);
                     assertEquals(before, reads[0], "bounds must not touch any terrain backend");
@@ -36,7 +36,7 @@ class SmokeBoundsTest {
                     if (at > 100) for (int n = 0; n < 3; n++) model.blobs(t,
                             (x,y,z,sh,sv,s,d,w,k,rise) -> contains(bound,x,y,z,sh,sv,label));
                 }
-                bound.clear(); model.bounds(model.life, -64, 320, bound); assertTrue(bound.empty());
+                bound.clear(); model.bounds(model.life(), -64, 320, bound); assertTrue(bound.empty());
             }
         }
     }
@@ -54,7 +54,7 @@ class SmokeBoundsTest {
                     : BlastTarget.of(materials[0], sources[kind].chargeKg(), hob);
             var model = new CloudModel(sources[kind], air, target, hob, new GroundDust.Ground(GroundDust.Ground.filled(kind == 2 ? 0 : 1), GroundDust.Ground.filled(0),
                     GroundDust.Ground.filled(0), GroundDust.Ground.filled(-hob), (x,z) -> -hob));
-            for (double t = .001; t < model.life; t = t * 1.17 + .001) {
+            for (double t = .001; t < model.life(); t = t * 1.17 + .001) {
                 var bounds = new SmokeBounds();
                 model.bounds(t, -64 - hob, 320 - hob, bounds);
                 model.condensationBounds(t, bounds);

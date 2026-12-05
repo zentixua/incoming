@@ -47,7 +47,7 @@ class CloudReturnTest {
             clock[0] += 30_000; // fixed model work in addition to counted terrain reads
             model.blobs(age(seconds), (bx,by,bz,sh,sv,s,d,w,k,rise) ->
                     out.blob(x+bx,by,bz,sh,sv,s,d,w,1,1,1,k,rise));
-            return age(seconds) < model.life;
+            return age(seconds) < model.life();
         }
     }
 
@@ -134,7 +134,7 @@ class CloudReturnTest {
             for (var b : blasts) {
                 if (b.drawn) assertTrue(t - b.sampled <= SmokePreparation.MAX_SAMPLE_AGE);
                 // a cloud past its visible life (a·W^⅓: Lancet and Grad end within the 250 s) is gone, not frozen
-                if ((b.x == 0 || f >= 14) && b.age(t) < b.model.life) assertTrue(b.drawn, "visible cloud froze at frame " + f);
+                if ((b.x == 0 || f >= 14) && b.age(t) < b.model.life()) assertTrue(b.drawn, "visible cloud froze at frame " + f);
             }
         }
     }
