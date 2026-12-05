@@ -16,6 +16,7 @@ import ua.zentix.incoming.entity.WreckPart;
 import ua.zentix.incoming.strike.StrikeRules;
 
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicLongArray;
 
 /**
  * Tick cost of kept wrecks at rest ({@code INCOMING_SCENARIO=wreck-rest}): 60 weapon parts (Shahed-136, cruise missile and
@@ -27,13 +28,17 @@ import java.util.Locale;
 final class WreckRest {
     private static final int SETUP = 40, SPAWN = 200, SETTLE = 300, MEASURE = 1200;
 
+    /** Client ticks; only the client thread touches it (lambdas for the server get a copy). */
     private int tick;
     private volatile BlockPos pad;
-    private long measureFrom = -1;
-    // per thread: [0] server, [1] client
-    private final long[] pre = new long[2], nanos = new long[2], total = new long[2];
+    /** Set on the client thread, read by the server thread's {@link #onPost}. */
+    private volatile long measureFrom = -1;
+    /** Index 0 server thread, 1 client thread: each thread writes only its own {@code pre} slot. */
+    private final long[] pre = new long[2];
+    /** Summed by each side's thread, read and reset by the client thread: atomic, the server thread writes slot 0. */
+    private final AtomicLongArray nanos = new AtomicLongArray(2), total = new AtomicLongArray(2), ticked = new AtomicLongArray(2);
+    /** Client thread only. */
     private final long[] secStart = new long[2], allStart = new long[2];
-    private final int[] ticked = new int[2];
 
     WreckRest() {
         Incoming.LOG.info("SCENARIO wreckrest start epoch={}", System.currentTimeMillis());
@@ -54,9 +59,9 @@ final class WreckRest {
         if (!(e.getEntity() instanceof DebrisEntity) || !measuring()) return;
         int side = e.getEntity().level().isClientSide ? 1 : 0;
         long d = System.nanoTime() - pre[side];
-        nanos[side] += d;
-        total[side] += d;
-        ticked[side]++;
+        nanos.addAndGet(side, d);
+        total.addAndGet(side, d);
+        ticked.incrementAndGet(side);
     }
 
     private void onClientTick(ClientTickEvent.Post e) {
@@ -80,27 +85,29 @@ final class WreckRest {
             server.execute(() -> spawn(server.overworld(), p));
         }
         if (tick == SETTLE) {
-            measureFrom = tick;
             long now = System.nanoTime();
             for (int s = 0; s < 2; s++) {
                 secStart[s] = allStart[s] = now;
-                nanos[s] = total[s] = ticked[s] = 0;
+                nanos.set(s, 0);
+                total.set(s, 0);
+                ticked.set(s, 0);
             }
-            server.execute(() -> Incoming.LOG.info("SCENARIO wreckrest measure from tick {} {}", tick, census(server.overworld())));
+            measureFrom = tick;
+            int from = tick;
+            server.execute(() -> Incoming.LOG.info("SCENARIO wreckrest measure from tick {} {}", from, census(server.overworld())));
         }
         if (measuring() && (tick - measureFrom) % 20 == 0 && tick > measureFrom) {
             long now = System.nanoTime();
             server.execute(() -> Incoming.LOG.info("SCENARIO wreckrest {}", census(server.overworld())));
             Incoming.LOG.info(String.format(Locale.ROOT, "SCENARIO wreckrest sec tick=%d server_ms_s=%.2f client_ms_s=%.2f server_ticks=%d client_ticks=%d",
-                    tick, nanos[0] / 1e6 / ((now - secStart[0]) / 1e9), nanos[1] / 1e6 / ((now - secStart[1]) / 1e9), ticked[0], ticked[1]));
-            nanos[0] = nanos[1] = 0;
-            ticked[0] = ticked[1] = 0;
+                    tick, nanos.getAndSet(0, 0) / 1e6 / ((now - secStart[0]) / 1e9), nanos.getAndSet(1, 0) / 1e6 / ((now - secStart[1]) / 1e9),
+                    ticked.getAndSet(0, 0), ticked.getAndSet(1, 0)));
             secStart[0] = secStart[1] = now;
         }
         if (measuring() && tick == measureFrom + MEASURE) {
             double wall = (System.nanoTime() - allStart[0]) / 1e9;
             Incoming.LOG.info(String.format(Locale.ROOT, "SCENARIO wreckrest total wall=%.1fs server_ms_s=%.2f client_ms_s=%.2f client_wrecks=%d",
-                    wall, total[0] / 1e6 / wall, total[1] / 1e6 / wall, clientWrecks(mc)));
+                    wall, total.get(0) / 1e6 / wall, total.get(1) / 1e6 / wall, clientWrecks(mc)));
             Incoming.LOG.info("SCENARIO done");
             mc.stop();
         }
@@ -123,7 +130,7 @@ final class WreckRest {
         return "wrecks=" + all + " lying=" + lying + " resting=" + resting;
     }
 
-    /** By reflection: the same scenario measures a build without wreck sleep (count −1 per wreck there). */
+    /** By reflection: the same scenario measures a build without wreck sleep (no wreck counts as resting there). */
     private static boolean resting(DebrisEntity d) {
         try {
             return (boolean) DebrisEntity.class.getMethod("resting").invoke(d);

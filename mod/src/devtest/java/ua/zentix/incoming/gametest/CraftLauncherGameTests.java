@@ -478,7 +478,7 @@ public final class CraftLauncherGameTests {
      * every type the holder's code passes to a Sable method: one such call in the holder, even inside a lambda, stops that
      * client at start with {@code NoClassDefFoundError}.
      */
-    private static final class Physics {
+    static final class Physics {
         private Physics() {}
 
         /** Put {@code craft} at {@code at}, turned by {@code turn}, at rest (Sable's physics pipeline). */

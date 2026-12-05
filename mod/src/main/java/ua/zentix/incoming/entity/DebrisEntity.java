@@ -13,6 +13,7 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -30,6 +31,7 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.api.ClaimQuery;
 import ua.zentix.incoming.claim.Claims;
+import ua.zentix.incoming.compat.SubLevels;
 import ua.zentix.incoming.strike.StrikeOwner;
 import ua.zentix.incoming.strike.StrikeRules;
 import ua.zentix.incoming.registry.ModDamageTypes;
@@ -122,6 +124,9 @@ public class DebrisEntity extends Entity {
 
     /** Ticks between full gravity and collision passes of a wreck at rest ({@link Rest}); its phase is {@code (tickCount + id) % REST_RECHECK}. */
     public static final int REST_RECHECK = Rest.RECHECK;
+
+    /** Blocks within which craft bounds keep a wreck awake ({@link Rest}). */
+    public static final double REST_CRAFT_REACH = Rest.CRAFT_REACH;
 
     /** A model part lying where it landed (a kept wreck). */
     public boolean lying() {
@@ -411,48 +416,65 @@ public class DebrisEntity extends Entity {
     /**
      * A wreck lying still on the ground sleeps, as vanilla {@code ItemEntity} skips its move on the ground: each tick only
      * compares the blocks it can rest on (two layers under its box: a fence or wall reaches 1.5 blocks up) with those it fell
-     * asleep on, and wakes for a full gravity and collision pass the same tick one changes, it moves or is pushed, or every
-     * {@link #RECHECK} ticks (whatever else could take its support: an entity, a block in a chunk not yet loaded). Near a
-     * craft it never sleeps: a craft's deck moves under it, and Sable keeps items on a craft awake the same way.
+     * asleep on, and wakes for a full gravity and collision pass the same tick one changes, it moves or is pushed, a craft
+     * comes near, or every {@link #RECHECK} ticks. Sable resolves a craft's contact with an entity inside that entity's own
+     * {@code move} (from the craft's last pose to its current one), so a wreck never sleeps while a craft's bounds are within
+     * {@link #CRAFT_REACH}: checked every tick, as the move it replaces asked Sable every tick.
      */
     static final class Rest {
-        /** Ticks between full passes of a sleeping wreck; spread over wrecks by entity id. */
+        /**
+         * Ticks between full passes of a sleeping wreck, spread over wrecks by entity id. The support watch catches every block
+         * change at once; the periodic pass only covers support that goes without a block-state change (an entity or boat
+         * under the wreck, a moving piston's shape, a Create contraption): a wreck hangs at most one second over such a
+         * gap. Vanilla items pass every 4 ticks; 20 keeps the hang under a second while the move costs 20 times less.
+         */
         static final int RECHECK = 20;
-        /** Watched columns under a block-wide box (2 × 2) times two layers. */
-        private static final int CELLS = 8;
+        /**
+         * Blocks from the wreck's position within which craft bounds keep it awake: the wreck's half-width (0.49) and a craft's
+         * travel in one tick (up to 3.5 blocks/tick, 70 m/s: a fast airship, est.), so the contact sweep
+         * of the tick a craft arrives already runs in the wreck's move.
+         */
+        static final double CRAFT_REACH = 4;
+        /**
+         * Squared speed (blocks/tick) a wreck counts as still: 1e-4 blocks/tick, a step vanilla {@code move} does not apply
+         * (it skips steps under 1e-7 squared).
+         */
+        private static final double STILL = 1.0e-8;
+        /** Shrinks a box face lying exactly on a block boundary off the next block (that block touches it, not under it). */
+        private static final double EDGE = 1.0e-7;
         /** Asleep since the last full pass. */
         private boolean on;
         /** The last tick skipped the full pass. */
         private boolean slept;
         private double x, y, z;
         private int x0, x1, y0, z0, z1;
-        private final BlockState[] support = new BlockState[CELLS];
+        /** The wreck's 0.98-block box covers at most 2 × 2 columns, two layers each. */
+        private final BlockState[] support = new BlockState[8];
         private final BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
 
         /** After a full pass: sleep if the wreck rests on the ground, still, with its support readable and no craft near. */
         void settle(DebrisEntity e) {
             on = slept = false;
-            if (!e.onGround() || e.getDeltaMovement().lengthSqr() > 1.0e-8) return;
+            if (!e.onGround() || e.getDeltaMovement().lengthSqr() > STILL) return;
             var box = e.getBoundingBox();
-            x0 = net.minecraft.util.Mth.floor(box.minX);
-            x1 = net.minecraft.util.Mth.floor(box.maxX - 1.0e-7);
-            z0 = net.minecraft.util.Mth.floor(box.minZ);
-            z1 = net.minecraft.util.Mth.floor(box.maxZ - 1.0e-7);
-            y0 = net.minecraft.util.Mth.floor(box.minY - 1.0e-7) - 1;
-            if ((x1 - x0 + 1) * (z1 - z0 + 1) * 2 > CELLS) return;
-            if (!scan(e.level(), true)) return;
-            if (ua.zentix.incoming.compat.SubLevels.mayHaveCraftNear(e.level(), e.position(), 4)) return;
+            x0 = Mth.floor(box.minX);
+            x1 = Mth.floor(box.maxX - EDGE);
+            z0 = Mth.floor(box.minZ);
+            z1 = Mth.floor(box.maxZ - EDGE);
+            y0 = Mth.floor(box.minY - EDGE) - 1;
+            if (!scan(e.level(), true) || SubLevels.mayHaveCraftNear(e.level(), e.position(), CRAFT_REACH)) return;
             x = e.getX();
             y = e.getY();
             z = e.getZ();
             on = true;
         }
 
-        /** Still asleep this tick: nothing moved it and every watched block is the one it fell asleep on. */
+        /** Still asleep this tick: nothing moved it, every watched block is the one it fell asleep on, and no craft is near. */
         boolean holds(DebrisEntity e) {
             if (!on) return slept = false;
-            slept = on = (e.tickCount + e.getId()) % RECHECK != 0 && e.getDeltaMovement().lengthSqr() <= 1.0e-8
-                    && e.getX() == x && e.getY() == y && e.getZ() == z && scan(e.level(), false);
+            slept = on = (e.tickCount + e.getId()) % RECHECK != 0 && e.getDeltaMovement().lengthSqr() <= STILL
+                    && e.getX() == x && e.getY() == y && e.getZ() == z && scan(e.level(), false)
+                    && !SubLevels.mayHaveCraftNear(e.level(), e.position(), CRAFT_REACH);
             return on;
         }
 
