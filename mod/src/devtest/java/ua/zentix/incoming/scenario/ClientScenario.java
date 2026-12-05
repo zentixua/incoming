@@ -217,6 +217,10 @@ public final class ClientScenario {
             new StrikeProfile(); // steps and server tick measurement - your own (StrikeProfile); world - player copy (onScreen)
             return;
         }
+        if ("cpu-raid".equals(scenario)) {
+            new CpuRaid(); // CPU cost of a raid on a town: phases, server and client counters once a second (CpuRaid)
+            return;
+        }
         if ("probe".equals(scenario)) {
             new ProbeScenario(); // look gate of pictures and sound: same scenes in any version (tools/look_gate)
             return;

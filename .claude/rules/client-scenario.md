@@ -471,6 +471,13 @@ times and the pall's budget are not frame costs: frame cost belongs to the GPU a
   approach packets, no siren or boost sound. Optional `flash` emits the unchanged 15 kt airburst for the first
   head. `--cam '2000 2 0 800'` frames the ground observer's view; capture 10–12.2 seconds, day/night, with WAV.
 
+- `cpu-raid` (`CpuRaid`): CPU of a 150-strike raid on a 169-house town (`INCOMING_RAID_SCALE` scales the waves), phases
+  `baseline`/`raid`/`after` logged with epoch ms, server and client counters once a second (tick, entities and items by
+  kind, `TerrainSurvey` queues; fps, sections, smoke) and a generator-height benchmark. Profile with async-profiler
+  (`-agentpath:…=start,event=cpu,interval=2ms,alloc=2m,threads,jfr,file=…` in the `rigLaunch` VM args file), then
+  `tools/cpu_raid_profile.py` and `tools/cpu_raid_server.py`. On llvmpipe only Java CPU is portable (vertex work runs
+  inside GL calls at 1–2 fps); HitchProbe's `hitch-stacks.txt` grows to ~0.5 GB per run.
+
 - `nuke <kt> camera open|sealed|window|torch`: isolated client flash fixture, detonation-relative clock and visible
   HUD. 1000 kt: 4550 m, HOB 2400 m; other yields: 1400 m, HOB 240·cube-root(Y); wave scale 0.35. The sealed/torch
   chamber is below ground, window room at ground. Waits for loaded blocks and propagated skylight before emitting

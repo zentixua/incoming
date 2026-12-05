@@ -176,6 +176,11 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
                                            ~/.local/state/delegate/load.tsv), only while that client still holds the lock;
                                            test: test_gpu_lease.sh
     logtime.py                           ← time of Minecraft log lines for digests of laptop tasks
+    cpu_raid_profile.py <async.jfr> <log> <out> [--jfrconv P] [--end MS] ← CPU of the `cpu-raid` client scenario by phase:
+                                           cuts an async-profiler JFR (`threads,jfr`) at `SCENARIO cpuraid phase` epochs,
+                                           ms/s per thread group, mod entry/innermost frames, vanilla marker subsystems
+    cpu_raid_server.py <log>             ← the same scenario's server lines by phase: tick, entities, items, explosions,
+                                           TerrainSurvey queues
     free_port.py                         ← a free port on 127.0.0.1 for check servers (stress.sh, mp_scenario.sh)
     rig_procs.sh                         ← processes of checks in their own sessions (source from stress.sh, mp_scenario.sh): the script's exit kills them with the JVM
     probes/                              ← review probes kept as regression tests (run by test_gpu_lease.sh, test_sandbox.sh, test_stray_clients.sh)
