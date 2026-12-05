@@ -387,7 +387,11 @@ times and the pall's budget are not frame costs: frame cost belongs to the GPU a
   after 3 s) means scenario places indoor fire (`SCENARIO smoke fire placed…`; our smoke only over crater fuel,
   house fire belongs to world), `smoke_fire_<seconds>s` through 90 s, `smoke_fire_far_*` from ~200 blocks;
   `INCOMING_SMOKE_FIRE=day` same by day (`smoke_fire_day_*`, black column against sky). `SCENARIO smoke` includes
-  `FireSmoke.describe` sources; once per second logs grid sources, pall-pass GPU time and layer.
+  `FireSmoke.describe` sources; once per second logs grid sources, pall-pass GPU time and layer, and `arrival`
+  (`FarBlasts.buildDescribe`: client ms per blast by part, worst frame, worker build, adoption wait).
+  `INCOMING_SMOKE_FIXED=1`: `smoke-salvo`'s 40 Grad blasts land client-side at fixed places and ticks without mobs
+  (`fixedSalvo`), at 4 ticks a second through the landing and 13 s after it (a CPU-drawn client draws a frame a tick), so two runs' frames compare; the server's salvo scatters by chance (blocks break, the
+  viewer can fall through ice). `INCOMING_DUST_INLINE=1` builds arriving ground dust on the client thread (A/B).
 - `nuke-water`/`nuke-lake`: nuclear effects by water without flight (`nuke now`, surface 15 kt), `water_*`/`lake_*`
   frames from detonation, `SCENARIO water` every 10 ticks (`NukeWater.describe`: water under epicenter/source,
   column top/outer radius/water share, base-surge radius, ground-level billows over water, decal rings, spray,

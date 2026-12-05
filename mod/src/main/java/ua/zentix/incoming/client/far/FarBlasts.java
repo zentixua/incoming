@@ -611,11 +611,34 @@ public final class FarBlasts {
         // The impact is on whatever is under the point (ground, roof, wall — it does not matter; above a craft in the air — the terrain far below): what
         // is around, and at what height, is seen from the top blocks (ground); what it hit and whether there is a void behind it — the server's
         // breach along the axis of impact (the support in the packet, target)
+        long t0 = System.nanoTime();
         double hob = overSurface(level, pos, resent);
         BlastTarget target = target(p, ground, source.chargeKg(), hob);
-        return cloud(level, source, model(source, air(level, pos, resent), target, hob, ground(level, pos, p.around())), pos, ground, p.seed(),
-                source, resent);
+        CloudModel.Air air = air(level, pos, resent);
+        long t1 = System.nanoTime();
+        GroundDust.Ground around = ground(level, pos, p.around());
+        long t2 = System.nanoTime();
+        CloudModel model = model(source, air, target, hob, around);
+        long t3 = System.nanoTime();
+        try {
+            return cloud(level, source, model, pos, ground, p.seed(), source, resent);
+        } finally {
+            long t4 = System.nanoTime();
+            PART_NANOS[0] += t1 - t0;
+            PART_NANOS[1] += t2 - t1;
+            PART_NANOS[2] += t3 - t2;
+            PART_NANOS[3] += t4 - t3;
+            partBlasts++;
+        }
     }
+
+    /**
+     * Client-thread time of a ground blast's arrival by part since the last {@link #buildDescribe}, ns: height, target and air;
+     * the surroundings ({@link #ground}); the model ({@link CloudModel#later}: its ball, flash, rise and fuel, and the relief read
+     * ahead for its skirt, {@link CloudModel#clientNanos}); the event ({@link #cloud}: ejecta, water, condensation, light).
+     */
+    private static final long[] PART_NANOS = new long[4];
+    private static int partBlasts;
 
     /** An arriving blast's cloud: its ground dust built on the {@link #dustWorker}, or here when there is none. */
     private static CloudModel model(BlastSource source, CloudModel.Air air, BlastTarget target, double hob, GroundDust.Ground around) {
@@ -1475,6 +1498,15 @@ public final class FarBlasts {
                         + " after %.1f ms (worst %.1f ms, %d frames)", builds, builds > 0 ? buildNanos * 1e-6 / builds : 0, buildFrames,
                 buildFrameMax * 1e-6, workerBuilds, workerBuilds > 0 ? workerNanos * 1e-6 / workerBuilds : 0, adopted,
                 adopted > 0 ? adoptNanos * 1e-6 / adopted : 0, adoptNanosMax * 1e-6, adoptFramesMax);
+        if (partBlasts > 0) {
+            double k = 1e-6 / partBlasts;
+            s += String.format(Locale.ROOT, " parts of %d: air %.2f around %.2f model %.2f (cloud %.2f relief %.2f) event %.2f ms", partBlasts,
+                    PART_NANOS[0] * k, PART_NANOS[1] * k, PART_NANOS[2] * k, CloudModel.clientNanos[0] * k, CloudModel.clientNanos[1] * k,
+                    PART_NANOS[3] * k);
+        }
+        java.util.Arrays.fill(PART_NANOS, 0);
+        java.util.Arrays.fill(CloudModel.clientNanos, 0);
+        partBlasts = 0;
         builds = buildFrames = adopted = adoptFramesMax = 0;
         buildNanos = buildFrameMax = adoptNanos = adoptNanosMax = 0;
         return s;

@@ -72,8 +72,10 @@ paths:
   event emits condensation, curtain and water only, holds no volume slot, and `life`/`capLife`/`groundLife` are NaN:
   every `FarBlasts` read of the dust or the lives checks `ready`. Inline with `-Dincoming.dust.inline=true` and in a
   Flashback export. `CloudLaterTest`: bit-identical lives and clumps against the eager build, no terrain read off the
-  calling thread, refused and cancelled builds. `FarBlasts.buildDescribe`: client ms per blast, worst frame, worker
-  ms per build, adoption wait.
+  calling thread, refused and cancelled builds. `FarBlasts.buildDescribe`: client ms per blast by part, worst frame,
+  worker ms per build, adoption wait. Limit: about 7 ms per blast stays on the client thread (fixed `smoke-salvo`,
+  llvmpipe, 11.5 inline), no part dominant: relief read-ahead 1.8, air 1.5 (`air`: light, weather, local wind site),
+  handoff 1.2, event 1.1, cloud 0.6, surroundings 0.5; the reads are terrain, which stays on the client thread.
 
 - Scattered sources (`Source.scattered`: nuclear `BlastDust` breach streaks, the flash's smoke `Puffs.spread`, collar and
   canister `Wisps`) are many small clumps far apart: each part (from one `Sink.part` to the next; the snapshot keeps it

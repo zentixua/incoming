@@ -663,6 +663,11 @@ public final class CloudModel {
     private GroundDust.Snapshot pendingRelief;
     private double pendingDust;
     private static boolean failed;
+    /**
+     * Client-thread time of {@link #later} since the scenario log last read it ({@code FarBlasts.buildDescribe}), ns: the cloud
+     * without its ground dust, the relief read ahead for its skirt.
+     */
+    public static final long[] clientNanos = new long[2];
     /** Clouds built {@link #later} whose ground dust the client thread built after all (a failed or cancelled build). */
     static int builtHere;
 
@@ -684,10 +689,14 @@ public final class CloudModel {
 
     private static CloudModel later(BlastSource source, Air air, BlastTarget target, double dustKg, double size, double hobM,
                                     GroundDust.Ground surface, java.util.concurrent.Executor worker) {
+        long t0 = System.nanoTime();
         CloudModel live = new CloudModel(source, air, target, dustKg, size, hobM);
+        long t1 = System.nanoTime();
         // the skirt runs over this relief; built off the client thread, it reads the points it needs, read here
         boolean skirt = contact(source, target) && target.family() != BlastTarget.Family.WATER;
         GroundDust.Snapshot relief = GroundDust.sample(skirt ? source.chargeKg() : 0, live.skirtHob(), surface.relief());
+        clientNanos[0] += t1 - t0;
+        clientNanos[1] += System.nanoTime() - t1;
         GroundDust.Ground frozen = surface.with(relief);
         live.pendingSurface = surface;
         live.pendingRelief = relief;
