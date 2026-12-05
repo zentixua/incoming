@@ -1,7 +1,9 @@
 package ua.zentix.incoming.guidance;
 
 import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.TestFlightScale;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.strike.WeaponSpec;
 
@@ -25,6 +27,56 @@ class DroneDiveTest {
      * only past the steepest dive the Shahed can turn into, and it flies past the target into the ground behind it.
      */
     private static final java.util.Set<String> TOO_STEEP = java.util.Set.of("70/20", "70/30");
+
+    @AfterEach
+    void unloadConfig() {
+        TestFlightScale.unload();
+    }
+
+    /**
+     * Real flight scale: the final leg starts at the 2 km flight level, from almost straight above the target out to
+     * 2.5 km, from every heading, the aim up to 12 blocks aside (the passport miss is SD 3 m). Every start dives into
+     * the aim: near vertical the nose sits at its 89° stop and the heading steers onto the aim ({@link Autopilot#steer});
+     * a heading held over the target leaves about a quarter of these starts in the ground up to 48 blocks off (GameTest
+     * {@code droneFromRealEchelonDivesIntoTarget}).
+     */
+    @Test
+    void realScaleDiveOverTarget() {
+        TestFlightScale.set(1);
+        WeaponSpec.Airframe air = WeaponSpec.DRONE.airframe();
+        List<String> misses = new ArrayList<>();
+        int n = 0;
+        for (double dist = 20; dist <= 2500; dist *= 1.25) {
+            for (double heading = 0; heading < 360; heading += 30) {
+                for (double aside : new double[] {-12, 0, 12}) {
+                    n++;
+                    DroneAutopilot drone = new DroneAutopilot(air);
+                    Vec3 aim = new Vec3(aside, GROUND + 0.5, 0);
+                    Vec3 start = new Vec3(0, GROUND + air.cruiseHeight(), -dist);
+                    drone.setCruiseAlt(start.y);
+                    AutopilotPropertiesTest.Model c = new AutopilotPropertiesTest.Model((x, z) -> GROUND, start, air.cruiseSpeed());
+                    c.altitude.reset(start.y);
+                    c.flight.set((float) heading, 0);
+                    String end = "didn't arrive";
+                    for (c.tick = 0; c.tick < 6000; c.tick++) {
+                        drone.fly(c, aim, aim, true);
+                        if (c.pos.distanceTo(aim) <= c.speed + air.reachPad()) {
+                            end = null;
+                            break;
+                        }
+                        if (c.pos.y < GROUND) {
+                            end = String.format(Locale.ROOT, "ground %.0f blocks off", Math.hypot(c.pos.x - aim.x, c.pos.z - aim.z));
+                            break;
+                        }
+                        c.pos = c.pos.add(c.flight.forward().scale(c.speed));
+                    }
+                    if (end != null) misses.add(String.format(Locale.ROOT, "from %.0f, heading %.0f, aim %.0f aside: %s", dist, heading, aside, end));
+                }
+            }
+        }
+        assertTrue(air.cruiseHeight() > 1500, "real flight level " + air.cruiseHeight());
+        assertTrue(misses.isEmpty(), misses.size() + " of " + n + " missed:\n" + String.join("\n", misses.subList(0, Math.min(20, misses.size()))));
+    }
 
     /** A much taller house than the sweep's: the open point 45 blocks beyond a 160-block house is still reached. */
     @Test
