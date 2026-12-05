@@ -33,7 +33,7 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
 | Properties | load n, dive load n_d, roll rate p, response τ, climb and descent angles, motor | `WeaponSpec.Handling(load, diveLoad, rollRate, response, climbAngle, descentAngle, accel, relax)`; `Envelope(accel, roll, lag)` per phase |
 | Course loop | ψ̇_c = Δψ / T_ψ | `FlightController.steerYaw/trackYaw`, `Autopilot.Turn` with T_ψ = `COURSE`·τ = 3τ |
 | Altitude | γ_c from the height error, limited by climb/descent and by a pull-out the load allows | `Craft.holdAltitude`: T = `HEIGHT`·`PATH`·τ, pull-out at `PULL_SHARE` of the load |
-| Dive | PN in the vertical plane, N = 3; where its arc would pass vertical, the arc that turns vertical over the aim; inside one lag of travel the command holds (blind range) | `FlightController.arcPitch` |
+| Dive | PN in the vertical plane, N = 3 (N = 2 over an obstacle); where its own arc would pass vertical, the arc that turns vertical over the aim; gain capped within N lags of travel; inside one lag the command holds (blind range); dive load held until the nose is level | `FlightController.arcPitch`, `holdPitch` |
 | Waypoints | fly-by at R·tan(Δψ/2) + roll-in distance | `Route.lead`: fillet of the turn from where the craft comes in (a corner over 90° as 90°) bounded by the adjacent legs plus `Envelope.onset` |
 | Path length | Dubins CS (turn, then the tangent) per leg, fillets at the corners, the reapproach | `Route.flown`: time to impact, range |
 | Lag and limit | first-order τ on each acceleration; ‖a‖ ≤ n·g | pitch plane first (terrain and dive), the turn gets √(a² − a_n²) |
@@ -64,10 +64,18 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
   overflight. No loop over a covered target. That arc ends turned 2ε from the path; where it would pass the 89° pitch
   stop, the path can only turn down to vertical, which takes R·(1 − sin γ) of horizontal travel, and that is the
   deadline.
-- **Steep dive.** Where the PN arc would pass the pitch stop (2λ − θ > 89°), the dive flies the arc that turns
-  vertical right over the aim, a = v²·(1 − sin θ)/h (equal to the N = 2 arc at the switch). PN there aims beyond
-  vertical: the nose stops at the limit and the aim drifts behind it, and its early pull drops the path onto the roof
-  of a house the dive was committed over. The widest arc that still ends over the aim is the highest path over it.
+- **Steep dive.** Where the flown arc would pass the pitch stop, the dive flies the arc that turns vertical right
+  over the aim, a = v²·(1 − sin θ)/h. PN with gain N ends its path turned to (Nλ − θ)/(N − 1), so the stop test uses
+  the N being flown: N = 3 in the open, N = 2 for a dive committed over an obstacle (a blocked line or a forced
+  steep dive), where PN would aim beyond vertical, the nose stops at the limit, the aim drifts behind it, and the
+  early pull drops the path onto the roof of the house. The widest arc that still ends over the aim is the highest
+  path over it. Testing N = 2's end while flying N = 3 switches late and slams the nose into the stop (Lancet
+  5.9°/tick in one tick).
+- **Gain near the aim.** PN's command grows as 1/D; within N response lags of travel it outruns the airframe and
+  flips the nose back and forth in the last ticks. The distance in the gain stops shrinking at N·v·τ; within one
+  lag of travel the command holds (blind range). `ManeuverLawTest.diveHoldsOneSenseOfPitch`.
+- **Dive envelope until level.** A dive keeps its dive load until the nose is level again, whatever phase follows
+  (a retarget mid-dive): the cruise load would need twice the height to pull out of the same dive.
 - **Reach margin.** A target counts as inside the turn circle only by more than the craft's reach pad: the turn passes
   within reach of a point closer to the circle. A point dead ahead at the roll-in distance lies on the circle, and a
   hair of sideways offset would cancel a dive for a tick.

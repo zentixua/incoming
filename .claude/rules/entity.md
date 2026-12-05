@@ -44,8 +44,10 @@ paths:
   `Handling` gives load, dive load, roll rate, response lag (game values, not physical); the pitch plane takes its
   acceleration first, the turn gets the rest (√(a² − a_n²)); lateral acceleration follows its command with the lag,
   bank = atan(a_lat/g) rate-limited by roll, yaw rate = g·tan(bank)/v_h; distances from `Envelope` (`radius`, `onset`).
-  Dive `arcPitch`: PN N = 3, or where its arc would pass the 89° stop (`MAX_PITCH`) the arc turning vertical over the
-  aim.
+  Dive `arcPitch`: PN N = 3 (N = 2 for a dive committed over an obstacle, `Sightline.overObstacle`, captured before
+  TERMINAL forgets the sightline), or where that N's own arc would pass the 89° stop (`MAX_PITCH`) the arc turning
+  vertical over the aim; the gain's distance floors at N·v·lag (1/D outruns the airframe and reverses the nose). The
+  dive envelope holds in `holdPitch` until the nose is level (retarget mid-dive).
   Bank is the synced `DATA_ROLL`, lerped on the client (`StrikeProjectile.roll(partial)`). `ManeuverLawTest` holds
   the load cap, steady level nose, roll-rate bound and v² radius;
   `Handling`/`Airframe.airspeed` (motor toward desired speed, climb trades `Handling.TRADE`·g·sin γ, capped
