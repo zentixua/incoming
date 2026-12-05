@@ -165,7 +165,7 @@ class SmokeRaidTest {
         @Override
         public boolean emit(double seconds, SmokeGrid.Sink out) {
             double t = seconds - born;
-            if (t < 0 || t >= model.life) return false;
+            if (t < 0 || t >= model.life()) return false;
             double share = model.capMatterShare(t);
             float cr = FarBlasts.mix(matterR, dustR, share), cg = FarBlasts.mix(matterG, dustG, share), cb = FarBlasts.mix(matterB, dustB, share);
             model.blobs(t, new CloudModel.Blobs() {

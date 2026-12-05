@@ -73,7 +73,7 @@ class HeroSkirtTest {
             String where = "top " + c[0] + " m, drop " + c[1] + " m";
             boolean landed = false;
             for (double t : new double[]{2, 10, 30, 60, 120}) {
-                if (t >= m.life) break;
+                if (t >= m.life()) break;
                 List<double[]> clumps = skirt(m, t);
                 if (clumps.isEmpty()) continue;
                 float[] out = write(m, t);
@@ -124,7 +124,7 @@ class HeroSkirtTest {
         for (WeaponType w : new WeaponType[]{WeaponType.DRONE, WeaponType.ROCKET, WeaponType.MISSILE}) {
             CloudModel m = new CloudModel(BlastSource.of(w, false), AIR, false, 0, ditch);
             for (double t : new double[]{1, 3, 10, 30}) {
-                if (t >= m.life) break;
+                if (t >= m.life()) break;
                 List<List<double[]>> parts = low(m, t);
                 float[] out = write(m, t);
                 for (int p = 0; p < 2; p++) {
@@ -157,7 +157,7 @@ class HeroSkirtTest {
         for (WeaponType w : new WeaponType[]{WeaponType.DRONE, WeaponType.MISSILE, WeaponType.ROCKET}) {
             CloudModel m = new CloudModel(BlastSource.of(w, false), AIR, false, 0, flat);
             for (double t : new double[]{1, 5, 20, 60}) {
-                if (t >= m.life) break;
+                if (t >= m.life()) break;
                 List<double[]> clumps = skirt(m, t);
                 if (clumps.isEmpty()) continue;
                 double e = 0, h2 = 0;
@@ -213,7 +213,7 @@ class HeroSkirtTest {
         GroundDust.Ground g = new GroundDust.Ground(GroundDust.Ground.filled(1), GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), h, relief);
         CloudModel m = new CloudModel(BlastSource.of(WeaponType.DRONE, false), air, false, 0, g);
         for (double t : new double[]{1, 2, 5, 10, 20, 45, 60}) {
-            if (t >= m.life) break;
+            if (t >= m.life()) break;
             float[] out = write(m, t);
             double bottom = lowBottom(out);
             if (Double.isInfinite(bottom)) continue;

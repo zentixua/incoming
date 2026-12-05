@@ -102,7 +102,7 @@ class CloudLaterTest {
         CloudModel now = new CloudModel(grad, AIR, soil, 0, around(CloudLaterTest::town));
         assertFalse(later.ready());
         assertFalse(later.settle(), "not built yet");
-        assertTrue(Double.isNaN(later.life));
+        assertTrue(Double.isNaN(later.life()));
         // the flash, ball and rise need no ground dust
         assertEquals(now.fireSeconds, later.fireSeconds, 0);
         assertEquals(now.ballRadius(.1), later.ballRadius(.1), 0);
@@ -136,6 +136,64 @@ class CloudLaterTest {
     }
 
     @Test
+    void cancelledBuildIsSettledOnlyWhenItsTaskEnds() {
+        BlastSource grad = BlastSource.of(WeaponType.ROCKET, false);
+        BlastTarget soil = BlastTarget.of(GroundMaterial.DIRT, grad.chargeKg(), 0);
+        CloudModel now = new CloudModel(grad, AIR, soil, 0, around(CloudLaterTest::town));
+        List<Runnable> held = new ArrayList<>();
+        CloudModel cancelled = CloudModel.later(grad, AIR, soil, 0, around(CloudLaterTest::town), held::add);
+        cancelled.cancel();
+        // the worker has not run its task: its snapshot stays until it has (released under a running build, it would read
+        // live terrain off the client thread)
+        assertFalse(cancelled.settle());
+        assertFalse(cancelled.ready());
+        held.getFirst().run();
+        assertTrue(cancelled.settle());
+        assertSame("cancelled, then settled", now, cancelled);
+    }
+
+    @Test
+    void overdueCloudIsBuiltHereAndItsWorkerBuildDiscarded() {
+        BlastSource shahed = BlastSource.of(WeaponType.DRONE, false);
+        BlastTarget roof = BlastTarget.of(GroundMaterial.STONE, false, 0.4, 2);
+        CloudModel now = new CloudModel(shahed, AIR, roof, 0, around(CloudLaterTest::town));
+        int here = CloudModel.builtHere;
+        long builds = CloudModel.WORKER_BUILDS.sum();
+        List<Runnable> held = new ArrayList<>();
+        CloudModel overdue = CloudModel.later(shahed, AIR, roof, 0, around(CloudLaterTest::town), held::add);
+        overdue.settleHere();
+        assertTrue(overdue.ready());
+        assertSame("built here past its deadline", now, overdue);
+        held.getFirst().run();
+        assertTrue(overdue.settle());
+        assertEquals(here + 1, CloudModel.builtHere);
+        assertEquals(builds, CloudModel.WORKER_BUILDS.sum(), "a skipped build is not counted as a worker build");
+    }
+
+    @Test
+    void openGroundReadsNoReachPoints() {
+        int[] town = {0}, open = {0};
+        GroundDust.Snapshot street = GroundDust.sample(20, 0, (x, z) -> {
+            town[0]++;
+            return town(x, z);
+        });
+        GroundDust.Snapshot field = GroundDust.sample(20, 0, (x, z) -> {
+            open[0]++;
+            return -1;
+        });
+        assertEquals(open[0], field.size());
+        assertTrue(3 * field.size() < street.size(), "open " + field.size() + " against street " + street.size());
+        // the worker builds an open field's skirt from those points alone
+        BlastSource grad = BlastSource.of(WeaponType.ROCKET, false);
+        BlastTarget soil = BlastTarget.of(GroundMaterial.DIRT, grad.chargeKg(), 0);
+        int here = CloudModel.builtHere;
+        CloudModel later = CloudModel.later(grad, AIR, soil, 0, around((x, z) -> -1), Runnable::run);
+        assertTrue(later.settle());
+        assertEquals(here, CloudModel.builtHere, "no relief point missing on open ground");
+        assertSame("open field", new CloudModel(grad, AIR, soil, 0, around((x, z) -> -1)), later);
+    }
+
+    @Test
     void snapshotAnswersReadPointsOnlyUntilReleased() {
         int[] reads = {0};
         GroundDust.Snapshot s = GroundDust.sample(20, 0, (x, z) -> {
@@ -152,9 +210,9 @@ class CloudLaterTest {
 
     /** Same lives and the same clumps (every number, bit for bit) at {@link #AGES}, the low dust included. */
     private static void assertSame(String name, CloudModel a, CloudModel b) {
-        assertEquals(a.life, b.life, 0, name + ": life");
-        assertEquals(a.capLife, b.capLife, 0, name + ": cap life");
-        assertEquals(a.groundLife, b.groundLife, 0, name + ": ground life");
+        assertEquals(a.life(), b.life(), 0, name + ": life");
+        assertEquals(a.capLife(), b.capLife(), 0, name + ": cap life");
+        assertEquals(a.groundLife(), b.groundLife(), 0, name + ": ground life");
         for (double t : AGES) {
             assertArrayEquals(clumps(a, t), clumps(b, t), name + ": clumps at " + t + " s");
             assertEquals(a.tau(t), b.tau(t), 0, name + ": tau at " + t + " s");

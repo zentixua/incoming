@@ -29,7 +29,7 @@ class R483Round2Test {
         @Override public boolean emit(double s, SmokeGrid.Sink out) {
             clock[0] += 150_000; // measured-order source cost, independent of runner speed
             double t = s - born;
-            if (t >= model.life) return false;
+            if (t >= model.life()) return false;
             model.blobs(t, (bx, by, bz, sh, sv, soot, d, w, k, rise) -> out.blob(x + bx, by, bz, sh, sv, soot, d, w, 1, 1, 1, k, rise));
             return true;
         }
@@ -71,7 +71,7 @@ class R483Round2Test {
                     frames++; prepNs += ns; prepMax = Math.max(prepMax, ns);
                     int k = 0;
                     // a cloud past its visible life (a·W^⅓) has ended, not blinked
-                    for (Blast b : blasts) if (sources.contains(b) && !b.drawn && !Double.isNaN(b.lastSampled) && s - b.born < b.model.life) k++;
+                    for (Blast b : blasts) if (sources.contains(b) && !b.drawn && !Double.isNaN(b.lastSampled) && s - b.born < b.model.life()) k++;
                     blinks += k; if (k > 0) blinkFrames++;
                 }
             }
@@ -89,7 +89,7 @@ class R483Round2Test {
                 turnMax = Math.max(turnMax, System.nanoTime() - t0);
                 int missing = 0;
                 for (Blast b : blasts) {
-                    if (!sources.contains(b) || s - b.born >= b.model.life) continue;
+                    if (!sources.contains(b) || s - b.born >= b.model.life()) continue;
                     if (b.x == 0) assertTrue(b.drawn, "foreground cloud disappeared during a turn");
                     if (b.x > 0 && b.drawn) assertTrue(b.lastSampled >= turnedAt - SmokePreparation.MAX_SAMPLE_AGE,
                             "returned cloud replayed a pre-hide snapshot");

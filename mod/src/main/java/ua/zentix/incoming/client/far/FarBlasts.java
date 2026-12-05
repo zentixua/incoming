@@ -169,8 +169,8 @@ public final class FarBlasts {
         /** Shock-wave front over time ({@link #front}); null — not computed yet. */
         @Nullable
         ChemicalFront front;
-        /** Its ground dust is built off the client thread ({@link CloudModel#later}): since which frame ({@link #frame}) and when, ns. */
-        int pendingFrame = -1;
+        /** Its ground dust is built off the client thread ({@link CloudModel#later}) and not adopted yet; since when, ns. */
+        boolean pending;
         long pendingNanos;
 
         Event(ClientLevel level, BlastSource source, CloudModel model, double x, double y, double z, GroundMaterial ground, long seed,
@@ -236,7 +236,7 @@ public final class FarBlasts {
             // the ground dust still being built: its cloud is young
             if (!model.ready()) return Double.POSITIVE_INFINITY;
             // Water dust, foam and the blast wave on water live longer than the cloud without crater dust
-            return Math.max(model.life, water == null ? 0 : Math.max(water.mistLife(), water.waterLife())) * 20;
+            return Math.max(model.life(), water == null ? 0 : Math.max(water.mistLife(), water.waterLife())) * 20;
         }
 
         /** How many ticks the fireball glows (0 — no ball). */
@@ -285,6 +285,8 @@ public final class FarBlasts {
         }
 
         double capMatterShare(double t) {
+            // before its ground dust is here the cloud's dust is its crater's alone
+            if (!model.ready()) return 1;
             return model.capMatterShare(t);
         }
 
@@ -365,11 +367,11 @@ public final class FarBlasts {
             if (!alive || level != Minecraft.getInstance().level) return false;
             double t = sourceAge(seconds);
             boolean ready = model.ready();
-            if (ready && t >= Math.max(model.life, water == null ? 0 : water.mistLife())) return false;
+            if (ready && t >= Math.max(model.life(), water == null ? 0 : water.mistLife())) return false;
             // a land cloud wholly drawn by its volume (hero.glsl) emits no cap, stem, skirt or ground clumps; otherwise they go to the
             // matter rows at the share it leaves (heroShare: a slot fading, a cloud past the slot cap), so the cloud is drawn for its
             // whole life. Curtain, condensation and water, and a water strike's cloud, go to the matter rows (MatterRows)
-            if (ready && t < model.life && !(water == null && volumeShare >= 1 - 1e-4)) {
+            if (ready && t < model.life() && !(water == null && volumeShare >= 1 - 1e-4)) {
                 double share = model.capMatterShare(t);
                 float cr = mix(matterR, dustR, share), cg = mix(matterG, dustG, share), cb = mix(matterB, dustB, share);
                 model.blobs(t, new CloudModel.Blobs() {
@@ -658,9 +660,13 @@ public final class FarBlasts {
     }
 
     private static final boolean DUST_INLINE = Boolean.getBoolean("incoming.dust.inline");
-    private static final java.util.concurrent.atomic.LongAdder DUST_NANOS = new java.util.concurrent.atomic.LongAdder(),
-            DUST_BUILDS = new java.util.concurrent.atomic.LongAdder();
-    private static final Executor DUST = timed(dustPool(Math.clamp(Runtime.getRuntime().availableProcessors() / 4, 1, 2)));
+    /**
+     * One thread below eight cores, two from eight: a build takes ~7–10 ms (a Grad on llvmpipe), so one thread drains a 40-rocket
+     * salvo in ~0.4 s, inside the adoption deadline ({@link #adopt}); at most a quarter of the cores, the rest left to the render
+     * thread, Minecraft's chunk builders and the integrated server. One below normal priority: where the system honours it
+     * (Windows; Linux only with thread priorities enabled), render and chunk work go first, and the deadline bounds the wait.
+     */
+    private static final Executor DUST = dustPool(Math.clamp(Runtime.getRuntime().availableProcessors() / 4, 1, 2));
 
     private static java.util.concurrent.ThreadPoolExecutor dustPool(int threads) {
         java.util.concurrent.atomic.AtomicInteger n = new java.util.concurrent.atomic.AtomicInteger();
@@ -668,23 +674,11 @@ public final class FarBlasts {
                 new java.util.concurrent.LinkedBlockingQueue<>(), r -> {
                     Thread t = new Thread(r, "Incoming Dust" + (threads > 1 ? " " + n.incrementAndGet() : ""));
                     t.setDaemon(true);
+                    t.setPriority(Thread.NORM_PRIORITY - 1);
                     return t;
                 });
         pool.allowCoreThreadTimeOut(true);
         return pool;
-    }
-
-    /** {@code pool} counting its builds and their time for {@link #buildDescribe}. */
-    private static Executor timed(Executor pool) {
-        return task -> pool.execute(() -> {
-            long from = System.nanoTime();
-            try {
-                task.run();
-            } finally {
-                DUST_NANOS.add(System.nanoTime() - from);
-                DUST_BUILDS.increment();
-            }
-        });
     }
 
     /**
@@ -709,7 +703,7 @@ public final class FarBlasts {
                                    BlastSource voice, @Nullable Resent resent) {
         Event e = new Event(level, source, model, at.x, at.y, at.z, ground, seed, near(at), voice, resent);
         if (!model.ready()) {
-            e.pendingFrame = frames;
+            e.pending = true;
             e.pendingNanos = System.nanoTime();
         }
         // a resent strike's rumble plays only if its front is still on the way to the ear (a player out of a portal 2 s
@@ -1237,7 +1231,7 @@ public final class FarBlasts {
                 candidates++;
                 if (e.level != level || !e.alive || e.water != null || !e.model.ready()) continue;
                 double t = BlastTime.seconds(BlastTime.ticks(), e.born, partial);
-                if (t < 0 || t >= e.model.life - HERO_FADE) continue;
+                if (t < 0 || t >= e.model.life() - HERO_FADE) continue;
                 double r = Math.max(HeroShape.capRadius(e.model, t), 1);
                 double dx = e.x + e.model.driftX(t) - eye.x, dy = e.y + e.model.height(t) - eye.y, dz = e.z + e.model.driftZ(t) - eye.z;
                 double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -1281,7 +1275,7 @@ public final class FarBlasts {
             e.volumeShare = 0;
             if (!drawn(e) || !e.model.ready()) continue;
             double t = BlastTime.seconds(BlastTime.ticks(), e.born, partial);
-            if (t < 0 || t >= e.model.life) continue;
+            if (t < 0 || t >= e.model.life()) continue;
             e.volumeShare = shares(e.heroSlot ? e.hero : 0)[0];
         }
         heroCandidates = candidates;
@@ -1380,7 +1374,7 @@ public final class FarBlasts {
     private static boolean volShape(Event e, double t, float[] out, int at) {
         if (e.vol.fresh(t) || (e.volGo && e.vol.overdue(t, ShapeTrack.interval(t)) >= 0)) {
             long from = System.nanoTime();
-            boolean ok = e.vol.rebuild(t, ShapeTrack.interval(t), e.model.life, e);
+            boolean ok = e.vol.rebuild(t, ShapeTrack.interval(t), e.model.life(), e);
             long took = System.nanoTime() - from;
             volSpent += took;
             volMean += (Math.min(took, 4 * volMean) - volMean) * 0.05;
@@ -1457,7 +1451,6 @@ public final class FarBlasts {
      * building.
      */
     public static void frame() {
-        frames++;
         adopt();
         if (buildFrame > 0) {
             buildFrames++;
@@ -1468,36 +1461,50 @@ public final class FarBlasts {
 
     /**
      * Clouds whose ground dust the worker finished take it ({@link CloudModel#settle}): each frame before its slots
-     * ({@link #frame}) and each client tick (frames without the effects layer), never between a frame's slots and its emission.
+     * ({@link #frame}, once per view) and each client tick (frames without the effects layer), never between a frame's slots and
+     * its emission. A cloud still waiting past {@link #DUST_DEADLINE_NANOS} (a burst of blasts queued behind one worker on a
+     * machine with few cores: ~8 ms each, 150 at once wait ~1.2 s) is built here instead, at most one a call, the oldest first:
+     * the queue drains from both ends and the client thread spends at most one inline build a frame on it.
      */
     private static void adopt() {
         long now = System.nanoTime();
+        boolean overdueBuilt = false;
         for (Event e : EVENTS) {
-            if (e.pendingFrame < 0) continue;
+            if (!e.pending) continue;
             long from = System.nanoTime();
-            if (!e.model.settle()) continue;
+            if (!e.model.settle()) {
+                if (overdueBuilt || now - e.pendingNanos < DUST_DEADLINE_NANOS) continue;
+                e.model.settleHere();
+                overdueBuilt = true;
+                overdue++;
+            }
             long took = System.nanoTime() - from;
             buildNanos += took;
             buildFrame += took;
             adopted++;
-            adoptFramesMax = Math.max(adoptFramesMax, frames - e.pendingFrame);
             adoptNanos += now - e.pendingNanos;
             adoptNanosMax = Math.max(adoptNanosMax, now - e.pendingNanos);
-            e.pendingFrame = -1;
+            e.pending = false;
         }
     }
 
-    /** Frames so far ({@link #frame}); clouds adopted from the worker, their latest frame count and wait (mean, worst), ns. */
-    private static int frames, adopted, adoptFramesMax;
+    /**
+     * A cloud's ground dust is built on the client thread once it waited this long for the worker ({@link #adopt}), ns: before
+     * its volume slot's fade-in ends ({@code HERO_FADE} 0.6 s), so a late cap fades in rather than appearing whole.
+     */
+    private static final long DUST_DEADLINE_NANOS = 500_000_000L;
+
+    /** Clouds adopted (from the worker or built here past the deadline, {@link #overdue}) and their wait (mean, worst), ns. */
+    private static int adopted, overdue;
     private static long adoptNanos, adoptNanosMax;
 
     /** Scenario log: blasts that arrived, their client-thread cost per blast, frames that built them and the worst frame. */
     public static String buildDescribe() {
-        long workerBuilds = DUST_BUILDS.sumThenReset(), workerNanos = DUST_NANOS.sumThenReset();
+        long workerBuilds = CloudModel.WORKER_BUILDS.sumThenReset(), workerNanos = CloudModel.WORKER_NANOS.sumThenReset();
         String s = String.format(Locale.ROOT, "blasts %d client %.2f ms/blast frames %d worst %.2f ms worker %d %.2f ms/build adopted %d"
-                        + " after %.1f ms (worst %.1f ms, %d frames)", builds, builds > 0 ? buildNanos * 1e-6 / builds : 0, buildFrames,
+                        + " after %.1f ms (worst %.1f ms, %d overdue)", builds, builds > 0 ? buildNanos * 1e-6 / builds : 0, buildFrames,
                 buildFrameMax * 1e-6, workerBuilds, workerBuilds > 0 ? workerNanos * 1e-6 / workerBuilds : 0, adopted,
-                adopted > 0 ? adoptNanos * 1e-6 / adopted : 0, adoptNanosMax * 1e-6, adoptFramesMax);
+                adopted > 0 ? adoptNanos * 1e-6 / adopted : 0, adoptNanosMax * 1e-6, overdue);
         if (partBlasts > 0) {
             double k = 1e-6 / partBlasts;
             s += String.format(Locale.ROOT, " parts of %d: air %.2f around %.2f model %.2f (cloud %.2f relief %.2f) event %.2f ms", partBlasts,
@@ -1507,7 +1514,7 @@ public final class FarBlasts {
         java.util.Arrays.fill(PART_NANOS, 0);
         java.util.Arrays.fill(CloudModel.clientNanos, 0);
         partBlasts = 0;
-        builds = buildFrames = adopted = adoptFramesMax = 0;
+        builds = buildFrames = adopted = overdue = 0;
         buildNanos = buildFrameMax = adoptNanos = adoptNanosMax = 0;
         return s;
     }
@@ -1531,7 +1538,7 @@ public final class FarBlasts {
         if (EVENTS.size() > 4) return b.toString();
         for (Event e : EVENTS) {
             double t = BlastTime.seconds(BlastTime.ticks(), e.born, 0);
-            b.append(String.format(Locale.ROOT, " [t %.1f life %.1f w %.2f alive %b water %b]", t, e.model.life, e.hero, e.alive, e.water != null));
+            b.append(String.format(Locale.ROOT, " [t %.1f life %.1f w %.2f alive %b water %b]", t, e.model.life(), e.hero, e.alive, e.water != null));
         }
         return b.toString();
     }
@@ -1568,7 +1575,7 @@ public final class FarBlasts {
             }
             // the thermal's hot gas — where its smoke is (carried by the wind)
             double cr = e.model.radius(t), ch = e.model.height(t);
-            if (!e.model.ready() || t < e.model.life) {
+            if (!e.model.ready() || t < e.model.life()) {
                 f.hot(bx + e.model.driftX(t), by + Math.max(0, ch - cr), bz + e.model.driftZ(t), 2 * cr, cr, e.model.gasKelvin(t), e.model.rise(t));
             }
             if (e.source.underground() || e.source.chargeKg() <= 0 || t > FRONT_SECONDS) continue;

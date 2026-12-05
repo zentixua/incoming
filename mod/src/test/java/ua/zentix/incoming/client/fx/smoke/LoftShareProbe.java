@@ -13,10 +13,10 @@ class LoftShareProbe {
     static final CloudModel.Air AIR = new CloudModel.Air(Stability.brunt(3), 3, 0, Stability.alpha(3), 3, 0.5);
 
     static String row(CloudModel m) {
-        double dust = DustModel.K_MIX * (m.dust + m.ground.underBall(CloudModel.LIFE_MAX) + m.ground.total + m.crushed.total);
+        double dust = DustModel.K_MIX * (m.dust + m.ground().underBall(CloudModel.LIFE_MAX) + m.ground().total + m.crushed().total);
         double soot = CloudModel.SOOT_K * m.soot;
         return String.format(Locale.ROOT, "dust ext %.3g m2 (cap %.3g kg, under %.3g, wave %.3g, skirt %.3g), soot ext %.3g m2 -> share %.4f; capLife %.0f",
-                dust, m.dust, m.ground.underBall(CloudModel.LIFE_MAX), m.ground.total, m.crushed.total, soot, dust / (dust + soot), m.capLife);
+                dust, m.dust, m.ground().underBall(CloudModel.LIFE_MAX), m.ground().total, m.crushed().total, soot, dust / (dust + soot), m.capLife());
     }
 
     @Test

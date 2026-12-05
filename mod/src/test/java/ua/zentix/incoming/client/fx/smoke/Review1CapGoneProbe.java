@@ -27,7 +27,7 @@ class Review1CapGoneProbe {
         @Override
         public boolean emit(double seconds, SmokeGrid.Sink out) {
             double t = seconds - born;
-            if (t >= m.life) return false;
+            if (t >= m.life()) return false;
             m.blobs(t, new CloudModel.Blobs() {
                 @Override public void slot(int id) { out.slot(id); }
 
@@ -66,8 +66,8 @@ class Review1CapGoneProbe {
         // unstable windy day (Pasquill A, 8 m/s), Shahed-136 charge on soil: cap 76.7 s, ground dust 86.6 s in the sweep
         CloudModel.Air air = new CloudModel.Air(Stability.brunt(0), 8, 0, Stability.alpha(0), 0, 0.2);
         CloudModel probe = new CloudModel(BlastSource.of(WeaponType.DRONE, false), air);
-        System.out.printf(Locale.ROOT, "CAPEND drone capLife %.2f groundLife %.2f%n", probe.capLife, probe.groundLife);
-        if (!(probe.capLife < probe.groundLife)) return;
+        System.out.printf(Locale.ROOT, "CAPEND drone capLife %.2f groundLife %.2f%n", probe.capLife(), probe.groundLife());
+        if (!(probe.capLife() < probe.groundLife())) return;
         // 40 such clouds, born 0.05 s apart (a salvo), 300 m apart; the first is watched
         List<SmokeGrid.Source> sources = new ArrayList<>();
         List<Cloud> clouds = new ArrayList<>();
@@ -80,7 +80,7 @@ class Review1CapGoneProbe {
         SmokePreparation prep = new SmokePreparation();
         long[] clock = {0};
         double worst = 0, worstAt = 0, groundBefore = 0;
-        double end = watched.m.capLife;
+        double end = watched.m.capLife();
         for (double s = end - 3; s < end + 3; s += 1 / 60.0) {
             double[] high = {Double.NEGATIVE_INFINITY};
             boolean after = s - watched.born >= end;

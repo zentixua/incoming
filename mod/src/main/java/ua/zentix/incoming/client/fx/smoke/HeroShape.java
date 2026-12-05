@@ -165,7 +165,7 @@ public final class HeroShape {
      */
     public static boolean write(CloudModel m, double t, float[] capW, float[] stemW, float[] skirtW, long seed, boolean ground, double skirtFine,
                                 float[] out, int at) {
-        if (t < 0 || t >= m.life) return false;
+        if (t < 0 || t >= m.life()) return false;
         java.util.Arrays.fill(out, at, at + TEXELS * 4, 0f);
         Parts p = PARTS.get();
         p.clear(SmokeGrid.dustK(capW[0], capW[1], capW[2]), SmokeGrid.dustK(stemW[0], stemW[1], stemW[2]),

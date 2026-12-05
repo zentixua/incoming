@@ -289,24 +289,37 @@ public final class GroundDust {
      * The relief a skirt of a {@code tntKg} kg TNT charge at {@code hobM} above the surfaces reads while it is built
      * ({@link #channel}, {@link #floor}: its ring arcs, wall base and every step its reach search can take), read now from
      * {@code live}: a worker builds the skirt from it, while terrain is read on the client thread. A charge without a skirt
-     * ({@code tntKg} 0) reads nothing.
+     * ({@code tntKg} 0) reads nothing. The reach search runs only where a ring point stands above the wall base by
+     * {@link #WALL} ({@link #channel} returns before it otherwise): open ground reads no reach points (about 70 % of a Grad's).
+     * Same traversal as {@link #channel} and {@link #floor}, through the same helpers ({@link #arc}, {@link #around},
+     * {@link #radii}, {@link #reachStep}, {@link #floorOf}); a point they ask for and this does not read fails the worker's
+     * build, and the client thread builds it ({@code CloudModel.builtHere}, {@code CloudLaterTest}).
      */
     public static Snapshot sample(double tntKg, double hobM, Relief live) {
-        Snapshot s = new Snapshot(live);
-        if (!(tntKg > 0)) return s;
+        if (!(tntKg > 0)) return new Snapshot(live, 0);
         double hob = Math.max(0, hobM), outer = Math.max(0, HobBlast.rangeFor(OUTER_PSI, rounded(hob), CloudModel.equivalentKt(tntKg)));
-        if (!(outer > INNER)) return s;
+        if (!(outer > INNER)) return new Snapshot(live, 0);
         double skirtR = skirtRadius(tntKg);
         double[] r = new double[RINGS];
         radii(outer, skirtR, r, new double[RINGS]);
-        for (int i = 0; i < 4; i++) {
-            double rho = skirtR * (1 + i / 3.0);
+        int rings = (FLOOR_RINGS + RINGS) * SECTORS * ARC;
+        Snapshot s = new Snapshot(live, rings);
+        for (int i = 0; i < FLOOR_RINGS; i++) {
+            double rho = floorRadius(skirtR, i);
             for (int j = 0; j < SECTORS * ARC; j++) s.read(rho * Math.cos(around(j)), rho * Math.sin(around(j)));
         }
+        boolean wall = false;
+        double base = floorOf(s, skirtR, -hob) + WALL;
         for (int i = 0; i < RINGS; i++)
             for (int k = 0; k < SECTORS; k++)
-                for (int j = 0; j < ARC; j++) s.read(r[i] * Math.cos(arc(k, j)), r[i] * Math.sin(arc(k, j)));
+                for (int j = 0; j < ARC; j++) {
+                    double x = r[i] * Math.cos(arc(k, j)), z = r[i] * Math.sin(arc(k, j));
+                    s.read(x, z);
+                    if (s.at(x, z) > base) wall = true;
+                }
+        if (!wall) return s;
         double dr = reachStep(skirtR);
+        s.reserve(rings + SECTORS * ARC * ((int) Math.ceil(REACH_MAX * skirtR / dr) + 1));
         for (int k = 0; k < SECTORS; k++) {
             for (double rho = 0; rho < REACH_MAX * skirtR; rho += dr) {
                 double mid = rho + dr / 2;
@@ -319,20 +332,25 @@ public final class GroundDust {
     /**
      * Relief read ahead at given points ({@link #sample}) and answered from them, until {@link #release}: from then on (on the
      * client thread, its build adopted) the live relief answers. A point not read ahead is an error: the worker's build fails
-     * and the client thread builds it ({@link CloudModel#settle}).
+     * and the client thread builds it ({@link CloudModel#settle}). Points are kept in reading order (raw coordinate bits and the
+     * height) under an index sized for the points {@link #sample} will read, without regrowth: a Grad's ~2 000 points on open ground
+     * take ~64 KB, its ~6 700 in a street ~225 KB.
      */
     public static final class Snapshot implements Relief {
         private final Relief live;
-        /** Open addressing: point bits (x, z) by pairs, their heights; empty slots hold {@link #EMPTY}. */
-        private long[] keys = new long[256];
-        private double[] heights = new double[128];
+        private long[] xs, zs;
+        private double[] heights;
+        /** Open addressing over the points: index + 1, 0 empty; at most half full. */
+        private int[] index;
         private int size;
         private boolean released;
-        private static final long EMPTY = 0x7ff8dead0000beefL;
 
-        Snapshot(Relief live) {
+        Snapshot(Relief live, int points) {
             this.live = live;
-            java.util.Arrays.fill(keys, EMPTY);
+            xs = zs = new long[0];
+            heights = new double[0];
+            index = new int[1];
+            reserve(points);
         }
 
         /** Points read ahead. */
@@ -340,9 +358,20 @@ public final class GroundDust {
             return size;
         }
 
-        private int slot(long x, long z, long[] in) {
-            int mask = in.length / 2 - 1, i = (int) mix(x * 0x9E3779B97F4A7C15L + z) & mask;
-            while (in[2 * i] != EMPTY && (in[2 * i] != x || in[2 * i + 1] != z)) i = (i + 1) & mask;
+        /** Room for {@code points} without growing. */
+        void reserve(int points) {
+            if (points <= xs.length) return;
+            xs = java.util.Arrays.copyOf(xs, points);
+            zs = java.util.Arrays.copyOf(zs, points);
+            heights = java.util.Arrays.copyOf(heights, points);
+            index = new int[Integer.highestOneBit(Math.max(1, 2 * points - 1)) << 1];
+            for (int i = 0; i < size; i++) index[slot(xs[i], zs[i])] = i + 1;
+        }
+
+        /** The slot of point (x, z): its own, or the empty one where it would go. */
+        private int slot(long x, long z) {
+            int mask = index.length - 1, i = (int) mix(x * 0x9E3779B97F4A7C15L + z) & mask;
+            while (index[i] != 0 && (xs[index[i] - 1] != x || zs[index[i] - 1] != z)) i = (i + 1) & mask;
             return i;
         }
 
@@ -354,42 +383,32 @@ public final class GroundDust {
 
         void read(double x, double z) {
             long bx = Double.doubleToRawLongBits(x), bz = Double.doubleToRawLongBits(z);
-            int i = slot(bx, bz, keys);
-            if (keys[2 * i] != EMPTY) return;
-            keys[2 * i] = bx;
-            keys[2 * i + 1] = bz;
-            heights[i] = live.at(x, z);
-            if (++size * 2 > heights.length) grow();
-        }
-
-        private void grow() {
-            long[] was = keys;
-            double[] h = heights;
-            keys = new long[was.length * 2];
-            heights = new double[h.length * 2];
-            java.util.Arrays.fill(keys, EMPTY);
-            for (int i = 0; i < h.length; i++) {
-                if (was[2 * i] == EMPTY) continue;
-                int j = slot(was[2 * i], was[2 * i + 1], keys);
-                keys[2 * j] = was[2 * i];
-                keys[2 * j + 1] = was[2 * i + 1];
-                heights[j] = h[i];
+            int i = slot(bx, bz);
+            if (index[i] != 0) return;
+            if (size == xs.length) {
+                reserve(Math.max(16, 2 * size));
+                i = slot(bx, bz);
             }
+            xs[size] = bx;
+            zs[size] = bz;
+            heights[size] = live.at(x, z);
+            index[i] = ++size;
         }
 
         @Override
         public double at(double x, double z) {
             if (released) return live.at(x, z);
-            int i = slot(Double.doubleToRawLongBits(x), Double.doubleToRawLongBits(z), keys);
-            if (keys[2 * i] == EMPTY) throw new IllegalStateException("relief not read ahead at " + x + ", " + z);
-            return heights[i];
+            int i = index[slot(Double.doubleToRawLongBits(x), Double.doubleToRawLongBits(z))];
+            if (i == 0) throw new IllegalStateException("relief not read ahead at " + x + ", " + z);
+            return heights[i - 1];
         }
 
         /** The live relief answers from now on; called on the thread that owns it. */
         void release() {
             released = true;
-            keys = null;
+            xs = zs = null;
             heights = null;
+            index = null;
         }
     }
 
@@ -632,11 +651,24 @@ public final class GroundDust {
      * roof. Unknown relief uses impact itself.
      */
     private double floor(double source) {
+        return floorOf(relief, skirtR, source);
+    }
+
+    /** Rings of {@link #floor}: from the skirt's edge to twice its radius. */
+    private static final int FLOOR_RINGS = 4;
+
+    /** Radius of {@link #floor}'s ring {@code i}, m. */
+    private static double floorRadius(double skirtR, int i) {
+        return skirtR * (1 + i / 3.0);
+    }
+
+    /** {@link #floor} over {@code relief} for a skirt of radius {@code skirtR} (also {@link #sample}'s read-ahead). */
+    private static double floorOf(Relief relief, double skirtR, double source) {
         if (skirtR <= 0) return source;
-        double[] h = new double[4 * SECTORS * ARC];
+        double[] h = new double[FLOOR_RINGS * SECTORS * ARC];
         int n = 0;
-        for (int i = 0; i < 4; i++) {
-            double rho = skirtR * (1 + i / 3.0);
+        for (int i = 0; i < FLOOR_RINGS; i++) {
+            double rho = floorRadius(skirtR, i);
             for (int j = 0; j < SECTORS * ARC; j++) {
                 double phi = around(j), v = relief.at(rho * Math.cos(phi), rho * Math.sin(phi));
                 if (!Double.isNaN(v)) h[n++] = v;
@@ -658,6 +690,7 @@ public final class GroundDust {
      * open field.
      */
     private void channel(double source) {
+        // every relief point read here and in floor is read ahead by sample, in the same traversal: change both together
         source = floor(source);
         double[][] open = new double[SECTORS][RINGS], angle = new double[SECTORS][RINGS];
         for (int i = 0; i < RINGS; i++) {

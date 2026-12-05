@@ -23,7 +23,7 @@ class GroundDustLayerProbe {
         CloudModel m = new CloudModel(source, air, BlastTarget.of(GroundMaterial.DIRT, source.chargeKg(), 0), 0, GroundDust.Ground.uniform(0, 1));
         for (double t : new double[]{0.5, 1, 2, 4, 8, 15, 30, 60, 120}) {
             double[] sum = new double[4];
-            m.ground.probe(t, (x, y, z, sh, sv, dust, mass, src) -> {
+            m.ground().probe(t, (x, y, z, sh, sv, dust, mass, src) -> {
                 sum[0] += dust;
                 sum[1] += dust * sv;
                 sum[2] += dust * sh;
