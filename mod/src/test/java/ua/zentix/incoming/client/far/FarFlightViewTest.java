@@ -429,4 +429,67 @@ class FarFlightViewTest {
         assertEquals(trail.motor().smokeFlow() * 1.9, perMetre * trail.reach(), 1e-9, "smoke from all fuel - throughout the entire area");
         assertEquals(trail.inverseSpeed(80, 3), trail.inverseSpeed(683, 3), 1e-12, "and at any flight speed");
     }
+
+    /**
+     * A trail point's bend between its knots ({@code FarFlightView.bend}, {@link FarFlightView#knotAfter}) against the law at every
+     * half tick of age, 0–150 s, in every stability class, light and strong wind, close and sparse points, high and near the
+     * ground: off by under 3 % of the bend's swing, continuous at every knot (the law's own kinks, where an eddy octave fades in,
+     * put a knot every tick 0.6 % off), at a seventeenth of a knot every tick's calls.
+     */
+    @Test
+    void bendKnotsFollowTheLaw() {
+        double[] tick = new double[2], knots = new double[2];
+        StringBuilder at = new StringBuilder(), tickAt = new StringBuilder();
+        knotsOff(k -> k + 1, tickAt, tick);
+        knotsOff(FarFlightView::knotAfter, at, knots);
+        System.out.printf(java.util.Locale.ROOT, "trail bend between knots: a knot every tick %.4f of the swing off (%s); the knots %.4f (%s)%n",
+                tick[0], tickAt, knots[0], at);
+        assertTrue(knots[0] < 0.03, "the bend between its knots is " + knots[0] + " of its swing off the law");
+        assertTrue(knots[1] * 10 < tick[1], "knots " + knots[1] + " against " + tick[1] + " every tick");
+    }
+
+    /** The worst distance of the bend between knots after {@code next} from the law, in its swing, and the knots computed, into out. */
+    private static void knotsOff(java.util.function.IntUnaryOperator next, StringBuilder at, double[] out) {
+        double[] exact = new double[3], b0 = new double[3], b1 = new double[3];
+        double worst = 0;
+        long calls = 0;
+        for (double stability = Stability.A; stability <= Stability.F; stability++)
+            for (double wind : new double[]{1, 8})
+                for (double spacing : new double[]{1, 6})
+                    for (double clearance : new double[]{Double.POSITIVE_INFINITY, 12}) {
+                        long seed = 0x51EDL + (long) (stability * 131 + wind * 17 + spacing * 7);
+                        double s = 37 * spacing, swing = 0, off = 0, offAge = 0;
+                        int k0 = 0, k1 = next.applyAsInt(0);
+                        ua.zentix.incoming.client.fx.plume.TrailModel.wander(seed, s, k0 / 20.0, stability, wind, spacing, clearance, b0);
+                        ua.zentix.incoming.client.fx.plume.TrailModel.wander(seed, s, k1 / 20.0, stability, wind, spacing, clearance, b1);
+                        for (double age = 0.25; age < 3000; age += 0.5) {
+                            while (age >= k1) {
+                                k0 = k1;
+                                k1 = next.applyAsInt(k0);
+                                System.arraycopy(b1, 0, b0, 0, 3);
+                                ua.zentix.incoming.client.fx.plume.TrailModel.wander(seed, s, k1 / 20.0, stability, wind, spacing, clearance, b1);
+                                calls++;
+                            }
+                            ua.zentix.incoming.client.fx.plume.TrailModel.wander(seed, s, age / 20.0, stability, wind, spacing, clearance, exact);
+                            double f = (age - k0) / (k1 - k0), d = 0, m = 0;
+                            for (int c = 0; c < 3; c++) {
+                                d += Math.pow(b0[c] + (b1[c] - b0[c]) * f - exact[c], 2);
+                                m += exact[c] * exact[c];
+                            }
+                            if (Math.sqrt(d) > off) {
+                                off = Math.sqrt(d);
+                                offAge = age;
+                            }
+                            swing = Math.max(swing, Math.sqrt(m));
+                        }
+                        if (swing > 0 && off / swing > worst) {
+                            worst = off / swing;
+                            at.setLength(0);
+                            at.append(String.format(java.util.Locale.ROOT, "class %.0f wind %.0f spacing %.0f clearance %s: %.3f m at %.0f ticks, swing %.2f m",
+                                    stability, wind, spacing, clearance, off, offAge, swing));
+                        }
+                    }
+        out[0] = worst;
+        out[1] = calls;
+    }
 }

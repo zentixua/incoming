@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.render;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.ClientWeaponSpec;
@@ -15,6 +16,7 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import ua.zentix.incoming.client.fx.Exhaust;
 import ua.zentix.incoming.defense.InterceptorSpec;
@@ -38,7 +40,13 @@ public class InterceptorRenderer extends EntityRenderer<InterceptorEntity> {
         pose.mulPose(rotation);
         WeaponModels.Mesh.INTERCEPTOR_BODY.draw(pose, buffers, packedLight);
         Exhaust.Plume plume = plume(e, partialTick);
-        if (plume != null) PlumeRenderer.render(plume, e, rotation, e.getPosition(partialTick));
+        if (plume != null) {
+            // from 0.8 render distance the same jet drawn far (FarFlightView) takes over, as for strike projectiles
+            Vec3 at = e.getPosition(partialTick);
+            double world = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16.0;
+            float near = (float) (1 - FarView.farShare(at.distanceTo(entityRenderDispatcher.camera.getPosition()), world));
+            if (near > 0) PlumeRenderer.render(plume.dimmed(near), e, rotation, at);
+        }
         pose.popPose();
         super.render(e, entityYaw, partialTick, pose, buffers, packedLight);
     }

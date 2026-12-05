@@ -207,7 +207,7 @@ paths:
   across the ray (`len·Pixel`): at a wall the drop is the whole step, at a jump to the background along a nearly horizontal
   ray it is larger the farther the jump is from the pixel step over the surface, and far away the pixel of a side face
   under the edge of a block's top stands 1/9 of a block below its neighbor on the top (with a tolerance of a third of a
-  pixel step, the rows of a forest canopy at 200 blocks were outlined as “water” along their lower edge). The step is no
+  pixel step, a forest canopy's rows at 200 blocks read as “water” at their lower edge). The step is no
   more than three pixel steps over the surface. Through holes in foliage the neighbors are different faces, and without a
   tolerance on the drop the canopy would be speckled with “water”.
   The height tolerance is 0.01 block up close (block tops at 14/16, a chest, an ender chest, 7 layers of snow, lie within
@@ -224,7 +224,7 @@ paths:
   gullies below it, while lakes above sea level do not.
   The noise of the ripples and foam is its own for each ring, measured from its center, not from the world: far coordinates
   in a float have no fractional part, and coordinates taken modulo would tear the noise at the module's boundaries. A shared
-  noise from the ring that is most visible at that spot jumped where two rings were equally visible. The foam streaks along
+  noise jumps where two rings are equally visible. The foam streaks along
   the wind in polar coordinates of the ring (along it the radius, across it the arc): a place from the center, turned along
   the wind from that same center, is the radius and a zero, and the foam would run in thin circles around the detonation.
   The angle is measured from the world axes, in 24 sectors: the arc is measured from the axis of its own sector, and the
@@ -245,8 +245,11 @@ paths:
   derives from the motor of the spec (`ClientWeaponSpec.Stage.motor`, `fx/plume/Motor`) at the projectile's height: the
   core per Eldred, the afterburning flame of CO/H₂ to stoichiometry, the tail to the Draper point, the color from
   `BlackBody`, the brightness from the particles' ε × black body (cached by height in 50 m steps: `BlackBody` runs 200
-  iterations). The light in the distance is a disc of the jet's area seen from the side, its brightness the average over
-  the parts; it is also the light of the smoke and the ribbons around (`FxLights`). Eye adaptation at the jet and at the
+  iterations). In the distance the jet is the near jet's own layout (`PlumeRenderer.far`: sheath, core and end discs; a
+  piece narrower than a `Sight.MIN_PIXELS` spot is widened to it with its light thinned by as much). A disc of the jet's side
+  area (`Flame.lightRadius`) at the parts' mean brightness gives only the glare and veil in the eye and the light on the
+  smoke and ribbons around (`FxLights`); drawn as the body, it is a flat round orange spot 13–30 px wide on a climbing Grad
+  by day, whose jet is a streak 27 m long and under 2 m wide (`DistantJetTest`). Eye adaptation at the jet and at the
   distant light is one (`FarView.exposure` of the layer's frame), or the brightness would jump at 0.8 of the draw distance.
   The jet's sheath (flame and tail) along the axis follows the model's law in places (`Flame.sheath`: ε(x)·B(T(x)), τ ∝ 1/x
   beyond the core, T beyond the flame ∝ 1/x up to the Draper point). The average brightnesses of the parts are the integral
@@ -297,7 +300,7 @@ paths:
   the edge would be a needle thinner than a pixel). The hull does not glow (the heat shield is inside). There are no steps in
   the law or the table (`NozzleGlowTest`). Smoke near an entity with glow comes only from the effects layer (`Exhaust.spent`):
   vanilla semi-transparent particles write depth, and everything the layer draws behind them (nozzle, flame, fire) vanishes
-  entirely rather than dimming (the nozzle of a separated booster was not visible at all behind its vanilla puff of smoke).
+  entirely rather than dimming.
   The close-up is the sandbox verb `spent <weapon> [height]`.
 - Cleaning up an empty booster is not physical (`BoosterLifetime`): the grid, the shadow and the hot nozzle fade out together
   smoothly over 2 s, a second before the server removes it (5 s after a fall or 20 s after separation). The renderer passes
@@ -344,15 +347,17 @@ paths:
   across from the moments of the dust of the entrainment (`WallJetTest`). Points laid then are its
   (`TrailPoints.cloud`). Their ribbon carries the rest and the column of the jet itself to the ground (`pointMatter`;
   `LaunchCloud.column`: ṁ/u(x) per meter, u(x) = u₀·B·d′/x, Pope), at the nozzle's current place, and when the jet has let
-  go of the ground, at the place it had (else nothing below ~38 m). Trail points take no budget room.
+  go of the ground, at the place it had (else nothing below ~38 m). Their axis bends with the trail's (else a fold).
+  Trail points take no budget room.
   The ribbon is the trail at every width (`FarSprites.ribbon`, `fx/layer/RibbonNoise`, `fx.fsh` `ribbonAlpha`): a
   camera-facing strip whose fragments draw the law's Gaussian tube seen across, τ(y) = τ₀·e^(−y²/2σ²), out to where the
-  depth falls to `RibbonNoise.EDGE_TAU` (3–5σ; τ₀ in the `Emit` byte). Pieces are about the strip's width long or more
-  (`FarFlightView.anchor`, `Puffs.keepNodes`: a fixed 4σ path grid; shorter fanned out as slivers)
-  and meet on the bisector of their across vectors and a mean tangent (`FarFlightView.mitre`, `End.miterX`, `tanX`: one vector
-  skewed the next into a triangle), the inner side of a sharp turn shortened (`miterIn`); a hairpin ends both. Every end (a
-  trail's, a hairpin, `SmokeRibbons` `elbow`, a puff run's) is a tube's end
-  (`Draw.taper`, `RibbonNoise.END_PIECES`: depth Gaussian along as across; linear over 2σ it was a hard edge). Direct light
+  depth falls to `RibbonNoise.EDGE_TAU` (3–5σ; τ₀ in the `Emit` byte). Pieces are a strip's width long or more
+  (`anchor`, `Puffs.keepNodes`: a 4σ path grid; drawn, ≥ the half-width, `wide`), meet on the bisector of their across
+  vectors and a mean tangent (`mitre`, `miterX`, `tanX`), a sharp turn's inner side shortened (`miterIn`; concave, split at
+  the reflex corner, `reflex`); a hairpin ends both. A node's strip share is all its pieces' (`End.strip`: a mitre's lesser,
+  an end's its piece's); a piece's rest is its disc. Every end (trail, hairpin, `elbow`, puff run) is a tube's end
+  (`Draw.taper`: depth Gaussian along as across), across the view ray, lit as the tube; a piece at an end narrowing on
+  screen past the tilt sines is its disc (`End.tip`; `SamLaunchTrailTest`, `TubeEndTest`). Direct light
   (`ribbonSun` ↔ `RibbonNoise.sunShare`, `RibbonLookTest`): at the half-opacity depth, through the tube toward the light, a
   two-stream slab of ω' (s in the fog byte); lit = 1 − w + w·T, w `FxSun.w`; the light's parts across the tube
   ride the vertices (`FarSprites.sunWord`, `UV2`: screen derivatives faceted every quad); an end disc takes the centre's.
@@ -378,8 +383,8 @@ paths:
   (`FarLook.ignition`; ignited in the tube, a wider ribbon would stick out). Points come every `Trail.step` ticks
   at each nozzle (the B-2 has four trails).
   The trail's width is not Briggs's σ_y·σ_z (minutes-averaged, with the plume's wobble: too wide).
-  Distant readings of `FarFlight.INTERCEPTOR` continue the entity's UUID until the break message (`ended`): a track living
-  only on the entity left the draw before the march regime (an empty SAM frame for 15 s); `SamTrailScreenTest` goes from the packet to the vertices and the raster alpha of the
+  Distant readings of `FarFlight.INTERCEPTOR` continue the entity's UUID until the break message (`ended`): else a track living
+  only on the entity leaves the draw before the march regime; `SamTrailScreenTest` goes from the packet to the vertices and the raster alpha of the
   real textures at 15/30/60 s. The trail is laid all at once as a puff: the width is the relative dispersion of Richardson–
   Obukhov g·ε·t³/6 (ε by class, `TrailModel.dissipation`), not wider than Briggs, and the rest from Briggs is the bends of the
   axis (`TrailModel.wander`: random Fourier modes over the eddy octaves along the point's path, `TrailPoints.clearance`, not
@@ -435,8 +440,8 @@ paths:
   cm leaf seen from 60 blocks is smaller than a pixel, and a sample of leaves had vanished. A glass piece takes its
   texture from a corner of the block sheet: the window is transparent except for the frame and glare, and particles do
   not draw transparent pixels.
-- Glow (bloom) of fire, fireballs, flashes and torches — `fx/layer/FxBloom` (presentation; `FxBloom.mode` of the one
-  effects setting `effects_quality`: OFF none, LOW and MEDIUM FAST, HIGH FULL). The layer's pass is the same as without it. After the squares, the same `fx` shader
+- Glow (bloom) of fire, fireballs, flashes and torches — `fx/layer/FxBloom` (presentation; `glow`, at `AUTO`
+  `FxBloom.mode` of `effects_quality`: OFF none, LOW and MEDIUM FAST, HIGH FULL). The layer's pass is the same as without it. After the squares, the same `fx` shader
   (`FxGlowPass`) draws the squares again from the farthest glowing one (`FxQuads.drawGlow`, from the same vertex buffer)
   at the level of the pyramid `FxBloom.glowLevel` (FULL — one octave finer than the halo's first level: at 1080, half
   the frame; at 1600, a quarter; FAST — the first level itself), over the whole frame. (Within the scissor box, dust over
@@ -706,9 +711,8 @@ paths:
   brighter than the fire: dust at the floor came out brighter than 1 on screen, and in the shadow of a puff too; the
   shoulder reduced the frame to a flat orange. There the pall is dust in flame light: at the side, not brighter than the
   flame and not less than 0.6 of it in red (`PallGlslTest`).
-  Sky light on dust at night — at least 0.17 on screen (`FarView.ambient`, `NukePall.nightSky`). Without this, at night
-  the pall behind the front was a black curtain over the lit wall and city: it was lit only by the night sky (four times
-  darker) and by fires, which take a minute to flare up. Local lights — the glow of fires under haze (`PallFireLight`) and
+  Sky light on dust at night — at least 0.17 on screen (`FarView.ambient`, `NukePall.nightSky`). Lit only by the night sky
+  (four times darker) and fires (a minute to flare up), the pall behind the front would be a black curtain over the city. Local lights — the glow of fires under haze (`PallFireLight`) and
   of the storm — are a flux from below: the point scatters it as ω'·(1/2 + 3/4·g'·μ) (downward, toward the fire, brighter),
   and in the shadow of puffs beneath it, as e^(−kτ); the surroundings' glow (`fireAround`) fades along the way as e^(−kτ)
   (half as from a bright half-space). In a thick pall the light is seen from a depth of one mean free path (less than a
@@ -773,7 +777,7 @@ paths:
   the rays' step law and air haze into linear light and transmittance, in two draws (8-slice blocks, then cells; one
   loop over all slices in front cost 1.0–1.3 ms, `pall_froxel_sum_gl.py`). Coarse rungs update whole slices in turn
   (`Step.volume`; a cell checkerboard saved nothing). The composite reads it at each pixel's own depth (no screen-space
-  history at silhouettes: old interleaved near rays left trails and rims)
+  history at silhouettes: interleaved near rays leave trails and rims)
   and joins it with the rays beyond in linear light (`froxelOver`); layer quads read `fx_pall_mix` (volume plus rays per
   reduced pixel). Mushrooms (eye depth `mushEyeTau`), explosion smoke and fire whirls (`whirlCell`) nearer than the
   boundary are injected into the cells; the rays take them from the boundary on, ordering near matter against near haze. The Wilson cloud stays in the rays, which begin at the volume's far boundary; the march, the composite (read-out and upsample correction) and `fx_pall_mix` take the same boundary
@@ -874,7 +878,7 @@ paths:
   radiated share; rise — MTT thermals in stable air, α 0.285, the top at π/N; the fuel ball — CCPS; the ball of
   detonation products; soot — free carbon after Kistyakovsky–Wilson, of it `SOOT_SURVIVES` 0.03 past the afterburn (measured open
   detonations, EPA/600/R-98/103), and the fuel's yield (the fuel's soot is born along
-  the ball's burning, `sootBurnt`, ⚠ an even burn rate; before, all of it was in the cloud from the first frame); dust —
+  the ball's burning, `sootBurnt`, ⚠ an even burn rate); dust —
   the crater; spreading — Briggs; life — a·W^⅓ from strike footage and Church (`LIFE_SOIL` 75, `LIFE_BUILT` 85, `LIFE_AIR` 7;
   a burst off the ground by its lofted dust's extinction share, full at `LOFT_FULL`, never a switch on any gram; the ground dust `SKIRT_LIFE` 0.7 of it), reached by thinning to the 0.02 threshold
   (`CloudModel.thin`), never a cut); the cloud's clumps are Gaussians of mass (`CloudModel.blobs`; dust by extinction
@@ -894,7 +898,7 @@ paths:
   above each surface — its height (a hit into a surface — `CloudModel.hob` 0; a SAM's break — above the terrain,
   `FarBlasts.heightAbove`; contact — by what is directly under the point, `FarBlasts.overSurface`: roof and wall — 0, an
   aircraft in the sky — its height). The ring of display — the surface's radius: a puff of a sector has one surface from
-  which it was lifted (rings by mass shares mixed the roof and the street, and a puff jumped between them). Besides the
+  which it was lifted (by mass shares a puff mixes roof and street and jumps). Besides the
   stock settled on the surface there is crushed fines right at the strike: `CloudModel.crushed` — a second instance of
   the same `GroundDust`, its mass — what was destroyed at the target (`BlastTarget.mass`: the bowl in the ground of the
   material or the breach of a slab × the bulk density of the substance) × 0.02, not from `HARD`. The total mass is
@@ -929,12 +933,12 @@ paths:
   thickness of the layer 2σv (Rottman and Simpson 1983: a heavy current deeper than an obstacle spills over it); before
   a rise higher than that — a dam: drift and drain stop (`Track.held`) until the layer becomes thicker (⚠ no flow around
   the obstacle). Terrain unknown — a lying puff holds its level, a falling one falls to the last known surface beneath
-  it (there is none — to the lowest surface of the sector). Earlier variants and why they are gone: a surface at one
-  point — a column held the puff for tens of metres; the mean along the path — lifted street dust up to the quarter's
-  roofs (complaint 23.10, `calmStreetDustStaysInTheStreet`, `windyStreetDustStaysInTheStreet`); a wall along the path
-  line with flags — after a step on a slope the puff went under the hill (`dustClimbsStepsAndHillsBehindThem`); without
-  path memory — it jumped onto the roof of a neighbouring house (`fallenDustStaysDown`); a threshold per grid step —
-  tore off over a slope (`dustFollowsSlopes`); over unknown terrain it hung (`fallingDustOverUnknownReliefStillFalls`).
+  it (there is none — to the lowest surface of the sector). Simpler rules fail: a surface at one point holds the puff
+  on a column for tens of metres; the mean along the path lifts street dust to the roofs
+  (`calmStreetDustStaysInTheStreet`, `windyStreetDustStaysInTheStreet`); a flagged wall along the path sinks it under the
+  hill after a slope step (`dustClimbsStepsAndHillsBehindThem`); no path memory jumps it onto a neighbouring roof
+  (`fallenDustStaysDown`); a threshold per grid step tears it off a slope (`dustFollowsSlopes`); unknown terrain leaves it
+  hanging (`fallingDustOverUnknownReliefStillFalls`).
   `dustNeverHangsOverTheVoid` — a puff over the void lasts no longer and no shorter than the law;
   `roofAndGroundAreOneLaw` — a roof on all sides and bare ground give one layer. The stem (dust of suction from the
   ground to the cloud's base) — 6 pieces of a dust tube (`CloudModel.Blobs.tube`, `STEM_PIECES`; σ `stemSigma`: `STEM_FOOT`
@@ -956,8 +960,7 @@ paths:
   Gaussians (48: ~0.3 ms of CPU); more — the near ones merge by the same law (direction from the eye through the cube's
   faces, octaves of distance and size, color — the mean over the visible ones).
   Veil coarsening retains the previous level until the finer representation has 20% headroom, while keeping the
-  48-Gaussian cap. A frozen 0.5° yaw changed finer counts from 50 to 48 and previously removed an entire merge pass
-  (24 -> 48 final Gaussians), causing a transmittance jump despite stable quad detail and place spacing.
+  48-Gaussian cap: a 0.5° yaw near the boundary would add or drop a whole merge pass, a transmittance jump.
   Budget/world reset and an empty veil frame clear this history.
   At a vertex — where its matter lies along the ray (`Veil.split`; `fx.fsh` `veilBefore`, vertex mode `FxQuads.VEIL`):
   the world at view-axis distance x takes the Beer–Lambert share (1 − e^(−τ(x)))/(1 − e^(−τ)) of the vertex's opacity.
@@ -983,8 +986,8 @@ paths:
   off its middle, haze with a clump ahead, the eye at a cloud's edge, a small cloud centred at the eye); `VeilGlslTest` ties the shader to the Java words.
   Without a scene depth texture the veil covers everything (no world distance to share by).
   The mesh remains near the eye, but it blends at its matter's half-opacity depth (`Veil.depth`, alpha-weighted mean
-  over all nodes), one key for every cell. In the projection-matched CPU trace, the old 2 m key put veil matter at
-  96–109 m over textured clumps starting at 16–17 m, erasing their detail. Reordering preserves T, so a
+  over all nodes), one key for every cell. In the projection-matched CPU trace a 2 m key puts veil matter at 96–109 m
+  over clumps from 16–17 m, erasing their detail. Reordering preserves T, so a
   transmittance-only test misses it. A key per cell (mean of its four corners) put neighbouring cells on opposite sides
   of a club between their depths: the lighter veil lay over the club in one cell and under it in the next — hard
   screen-aligned rectangles and steps in smoke, 0.1 of the frame diagonal per cell (RECT, 27.10: 51/255 in RGB at equal

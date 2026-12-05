@@ -91,7 +91,8 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   broken wall lands as blocks depends on what a block of it stands for: about two blocks in five for brick and stone
   walls, one in five for concrete, one in twenty for planks. Pieces are drawn in flight and the block appears where
   they land; a piece that hits a mob or a player, or is driven into the ground behind it, leaves no block. A block that
-  lands as rubble drops no item. What the charge crushed in contact or the body went through
+  lands as rubble drops no item. A block with something of its own (a chest or other storage, modded storage
+  included, a head, a bed) never lands as rubble: it breaks and drops as in any explosion. What the charge crushed in contact or the body went through
   is shattered and leaves no block. Rubble lands only where claims let the strike change blocks; with
   `world.debris_stay` off no rubble lands.
 - **The crater** follows the law for a charge on the ground: about 0.65·∛W metres across and a quarter of that deep,
@@ -134,8 +135,8 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   A hit on a roof corner blows out the room under it; the rooms beyond its inner walls stand. Overlapping hits can bring a roof down together by
   cutting several points of its support. A fallen block lands at the foot as rubble of its own material, spread a
   little around, by the same share as pieces of broken walls. You see those blocks fall, and dust rises over the parts that collapse.
-  With `world.debris_stay` off, falling rubble disappears on landing. Fallen chests, barrels, shulker boxes and modded storage such as Create
-  vaults or depots drop as when broken, even when empty.
+  With `world.debris_stay` off, falling rubble disappears on landing. Fallen chests, barrels, shulker boxes, modded storage such as Create
+  vaults or depots, and other blocks with something of their own (signs, banners, heads, beds) drop as when broken, even when empty, and never land as rubble.
   Shulker boxes keep their name and contents. A chest, barrel or dispenser with unopened structure loot drops as
   its item with the loot still inside: placed and opened, it fills with the loot it held. The world setting `world.collapse` turns collapse off.
 - **Fire** starts only from fuel and burning debris. The Shahed and the missile still carry fuel; three quarters of it
@@ -499,7 +500,7 @@ Fire, the fireball, flashes and rocket flames glow on the screen: a soft halo of
 flame, which follows its shape and fades with distance from it. It is the same whether you use a shader pack or not. It
 shows best at night against the dark; by day it is faint. Smoke in front of the fire, a blast cloud included, dims both the fire and its halo
 (while a nuclear cloud is in view, the cloud of an ordinary blast does not), and fire hidden behind a wall or a hill gives none. This changes how the light is shown, not how bright the
-fire is or how much it lights around it. A lower effects quality makes the glow cheaper; OFF turns it off (Effects quality in the settings).
+fire is or how much it lights around it. A lower effects quality makes the glow cheaper; OFF turns it off (Effects quality in the settings). The Glow setting sets it apart from the effects quality.
 
 The shock front itself is seen the way it is on film. The compressed air behind it bends light, so a thin ring of
 shimmer runs out from the fireball over the sky and the ground: a few pixels for a fraction of a second, fading as the

@@ -137,7 +137,8 @@ final class ThrownRubble implements UnitQueue.Job {
                 if (v != null) break;
             }
             if (v == null) continue;
-            BlockState rubble = StrikeSupport.rubbleOf(was.get(i), BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p));
+            // launched only if it leaves rubble and keeps no drops (StrikeSupport.rubbleOf): its state alone names the piece
+            BlockState rubble = StrikeSupport.rubbleState(was.get(i), BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p));
             if (rubble != null) out.add(new Piece(BlockPos.of(p), rubble, v, ModDataMaps.Penetrability.of(was.get(i)).thickness()));
         }
         return out;
@@ -199,6 +200,7 @@ final class ThrownRubble implements UnitQueue.Job {
                 || StrikeWorld.get(level).collapseRemovals().openRemoval(at.asLong(), area.collapseSource())
                 || !level.getEntitiesOfClass(LivingEntity.class, new AABB(at)).isEmpty()) return false;
         ColumnScar.replace(level, at, there, piece.state());
+        StrikeWorld.get(level).collapseRemovals().rubble(at.asLong(), level.getBlockState(at));
         stats.placed++;
         stats.farthest = Math.max(stats.farthest, Vec3.atCenterOf(at).distanceTo(Vec3.atCenterOf(from)));
         return true;

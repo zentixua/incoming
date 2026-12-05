@@ -267,4 +267,70 @@ public final class CollapseRegressionGameTests {
                     h.assertTrue(fell.size() == expected.size() && fell.containsAll(expected), "fell " + fell + ", expected " + expected);
                 }).thenSucceed();
     }
+    /**
+     * Grad rockets two at a time into four two-storey brick houses, the second 1 to 10 ticks after the first, with rubble
+     * on: one strike's rubble lands while other strikes' collapses are open (their windows reach the neighbouring houses).
+     * Nobody builds here, so no collapse may replan: a piece in a hole another collapse counts as lost reads to it as a
+     * support built back, and after {@code MAX_REPLANS} such pieces it stops with unsupported blocks standing. What stays up
+     * is held by the law.
+     */
+    @GameTest(template = "range", batch = "collapse_rubble_overlap", timeoutTicks = 2400, skyAccess = true)
+    public static void rocketPairsIntoHousesLeaveNothingHanging(GameTestHelper h) {
+        var debris = IncomingConfig.SERVER.debrisStay;
+        var fire = IncomingConfig.SERVER.fire;
+        boolean debrisWas = debris.get(), fireWas = fire.get();
+        debris.set(true);
+        fire.set(false);
+        StrikeGameTests.afterTest(h, () -> {
+            debris.set(debrisWas);
+            fire.set(fireWas);
+        });
+        CollapseGameTests.ground(h);
+        List<String> replans = new java.util.concurrent.CopyOnWriteArrayList<>();
+        // on the root logger's configuration: adding it to the mod's logger gives that logger a configuration of its own,
+        // and the mod's lines stop reaching the log for the rest of the run
+        var context = (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false);
+        var root = context.getConfiguration().getRootLogger();
+        var counter = new org.apache.logging.log4j.core.appender.AbstractAppender("incoming-collapse-replans", null, null, true,
+                org.apache.logging.log4j.core.config.Property.EMPTY_ARRAY) {
+            @Override
+            public void append(org.apache.logging.log4j.core.LogEvent e) {
+                if (!Incoming.class.getName().equals(e.getLoggerName())) return;
+                String m = e.getMessage().getFormattedMessage();
+                if (m.startsWith("Collapse at ") && (m.contains(" replanned: ") || m.contains(" stopped: "))) replans.add(m);
+            }
+        };
+        counter.start();
+        root.addAppender(counter, null, null);
+        StrikeGameTests.afterTest(h, () -> {
+            root.removeAppender(counter.getName());
+            counter.stop();
+        });
+        var level = h.getLevel();
+        var rocket = ua.zentix.incoming.strike.WeaponType.ROCKET;
+        int[] delays = {1, 3, 6, 10};
+        java.util.Map<BlockPos, BlockState> house = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < delays.length; i++) {
+            int z0 = 4 + i * 15;
+            house.putAll(CollapseGameTests.block(h, 20, 35, z0, z0 + 7, 2, true));
+            Vec3 first = h.absoluteVec(new Vec3(25.5, GROUND + 2, z0 + 3.5)), second = h.absoluteVec(new Vec3(29.5, GROUND + 5, z0 + 4.5));
+            long seed = 0x47524144L + i;
+            Warheads.testDetonate(level, rocket, first, CollapseGameTests.striker(level, rocket), seed);
+            h.runAfterDelay(delays[i], () -> Warheads.testDetonate(level, rocket, second, CollapseGameTests.striker(level, rocket), seed + 100));
+        }
+        h.succeedWhen(() -> {
+            h.assertTrue(h.getTick() > 10 && ua.zentix.incoming.strike.StrikeWorld.get(level).idle(), "strikes unfinished");
+            var gone = CollapseGameTests.gone(h, house);
+            List<BlockPos> hanging;
+            try {
+                hanging = CollapseGameTests.stillHanging(h, gone);
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+            h.assertTrue(gone.size() > 0, "nothing broke");
+            h.assertTrue(replans.isEmpty(), "rubble made collapses replan or stop: " + replans.size() + ", " + replans);
+            h.assertTrue(hanging.isEmpty(), "blocks left hanging after overlapping strikes: " + hanging.size() + " of " + gone.size()
+                    + " gone, e.g. " + (hanging.isEmpty() ? "" : hanging.getFirst()));
+        });
+    }
 }

@@ -719,7 +719,7 @@ final class StagedExplosion implements UnitQueue.Job {
             if (breaks && chosen.add(pos) && !massless) {
                 double v = ThrowLaw.waveSpeed(BlastModel.surfaceOverpressureKpa(range, charge) * share, impulse, StrikeSupport.density(state),
                         ModDataMaps.Penetrability.of(state).thickness());
-                launch(pos, state, dx * v, dy * v, dz * v);
+                launch(level, pos, state, dx * v, dy * v, dz * v);
             }
             if (massless) continue;
             if (!breaks) break;
@@ -774,7 +774,7 @@ final class StagedExplosion implements UnitQueue.Job {
                 double density = StrikeSupport.density(s), thickness = ModDataMaps.Penetrability.of(s).thickness();
                 if (thrown == null) {
                     double gas = ThrowLaw.gasSpeed(kpa, seconds, density, thickness);
-                    launch(p, s, ox * gas / n, oy * gas / n, oz * gas / n);
+                    launch(level, p, s, ox * gas / n, oy * gas / n, oz * gas / n);
                 } else {
                     double along = Math.max(0, (thrown[0] * ox + thrown[1] * oy + thrown[2] * oz) / n);
                     double add = ThrowLaw.pushed(along, kpa, seconds, density, thickness) - along;
@@ -789,9 +789,12 @@ final class StagedExplosion implements UnitQueue.Job {
         return true;
     }
 
-    /** Records the launch of {@code state} at {@code pos} if the block leaves rubble. */
-    private void launch(BlockPos pos, BlockState state, double vx, double vy, double vz) {
-        if (StrikeSupport.rubbleOf(state, pos.getX(), pos.getY(), pos.getZ()) == null) return;
+    /**
+     * Records the launch of {@code state} at {@code pos} if the block leaves rubble; a block that keeps its drops ({@link
+     * StrikeSupport#keepsDrops}) is not launched and breaks as the game breaks it, its item and contents dropped.
+     */
+    private void launch(ServerLevel level, BlockPos pos, BlockState state, double vx, double vy, double vz) {
+        if (StrikeSupport.rubbleOf(level, pos, state) == null) return;
         launches.put(pos.asLong(), new float[] {(float) vx, (float) vy, (float) vz});
     }
 

@@ -90,5 +90,9 @@ paths:
   predict on credit ≤ 2 ticks, length ≤ 2, jump > 64 blocks immediate (`ArrivalQueueTest`). Predict from the last
   received position and its step; predicting from own position drifts hundreds of blocks at < 20 TPS. First-frame
   rotation from the spawn packet (`recreateFromPacket`), or the model turns from south.
-- Pitch capped ±89°: a vertical Lancet dive (700 m circle, scale 1) cannot catch a target behind; `Dive.steer` turns
-  heading even overhead, else misses up to 10 m (`loiterLosingTargetAtRealHeightStillDives`).
+- Pitch capped ±89°: the residual drift follows the heading, so a vertical dive cannot catch a target behind it.
+  `Dive.steerOverhead` turns heading even overhead for the Lancet dive and for a near-vertical Shahed/missile dive
+  (`Autopilot.steer`, cos pitch ≤ 0.1), else misses up to 10 m (Lancet from its 700 m circle,
+  `loiterLosingTargetAtRealHeightStillDives`) and up to 48 blocks (Shahed from 2 km,
+  `DroneDiveTest.realScaleDiveOverTarget`). A shallower dive keeps the level-flight hold: turning back toward a point
+  just passed is a full turn (`MissileSightlineTest`).

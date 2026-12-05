@@ -67,7 +67,7 @@ public final class CollapseGameTests {
         }
     }
 
-    private static Entity striker(ServerLevel level, WeaponType weapon) {
+    static Entity striker(ServerLevel level, WeaponType weapon) {
         EntityType<? extends Entity> type = switch (weapon) {
             case LOITER -> ModEntities.LOITER.get();
             case ROCKET -> ModEntities.ROCKET.get();
@@ -86,7 +86,7 @@ public final class CollapseGameTests {
      * Brick block of {@code storeys} 4-block storeys, concrete floor slabs, optionally one interior cross wall in the middle.
      * Returns its blocks (relative position → state).
      */
-    private static Map<BlockPos, BlockState> block(GameTestHelper h, int x0, int x1, int z0, int z1, int storeys, boolean crossWall) {
+    static Map<BlockPos, BlockState> block(GameTestHelper h, int x0, int x1, int z0, int z1, int storeys, boolean crossWall) {
         ServerLevel level = h.getLevel();
         BlockState wall = Blocks.BRICKS.defaultBlockState(), slab = Blocks.GRAY_CONCRETE.defaultBlockState(),
                 glass = Blocks.GLASS.defaultBlockState();
@@ -117,7 +117,7 @@ public final class CollapseGameTests {
     }
 
     /** Original blocks gone (relative positions): the blast's and the collapse's. */
-    private static Map<BlockPos, BlockState> gone(GameTestHelper h, Map<BlockPos, BlockState> house) {
+    static Map<BlockPos, BlockState> gone(GameTestHelper h, Map<BlockPos, BlockState> house) {
         Map<BlockPos, BlockState> out = new LinkedHashMap<>();
         for (var e : house.entrySet()) if (!stands(h, e.getKey(), e.getValue())) out.put(e.getKey(), e.getValue());
         return out;
@@ -128,7 +128,7 @@ public final class CollapseGameTests {
      * support. Windows broken by the glass pass after the explosion are not removals (glass carries no load; the collapse
      * sees the explosion's removals). Returns what would still fall (relative positions).
      */
-    private static java.util.List<BlockPos> stillHanging(GameTestHelper h, Map<BlockPos, BlockState> gone) throws Exception {
+    static java.util.List<BlockPos> stillHanging(GameTestHelper h, Map<BlockPos, BlockState> gone) throws Exception {
         it.unimi.dsi.fastutil.longs.LongArrayList at = new it.unimi.dsi.fastutil.longs.LongArrayList();
         java.util.List<BlockState> was = new java.util.ArrayList<>();
         for (var e : gone.entrySet()) {
@@ -310,6 +310,45 @@ public final class CollapseGameTests {
             }
             h.assertTrue(probe.replans() >= 1, "the plan was not made again after the pillars went in");
             h.assertTrue(aboveGone * 10 < above, "storeys fell onto new pillars: " + aboveGone + "/" + above);
+        });
+    }
+
+    /**
+     * Strike rubble that comes to rest on a roof after the solve, before the roof falls (another strike's piece in a
+     * salvo): the plan goes on (loose rubble is no support built back) and the piece comes down with the roof it lay on,
+     * never left floating where the roof was.
+     */
+    @GameTest(template = "range", batch = "collapse", timeoutTicks = 2400, skyAccess = true)
+    public static void rubbleOnAFallingRoofComesDownWithIt(GameTestHelper h) {
+        quiet(h);
+        ground(h);
+        ServerLevel level = h.getLevel();
+        Map<BlockPos, BlockState> house = block(h, 24, 39, 28, 35, 4, true);
+        it.unimi.dsi.fastutil.longs.LongArrayList at = new it.unimi.dsi.fastutil.longs.LongArrayList();
+        java.util.List<BlockState> was = new java.util.ArrayList<>();
+        blowWestGroundFloor(h, house, at, was);
+        BlockPos roof = new BlockPos(26, GROUND + 16, 31), piece = roof.above(), onPiece = piece.above();
+        Warheads.CollapseProbe probe = Warheads.testCollapse(level, h.absoluteVec(new Vec3(28, GROUND + 2, 31.5)), 16, at, was, System::nanoTime);
+        probe.beforeFall(() -> {
+            var removals = StrikeWorld.get(level).collapseRemovals();
+            for (BlockPos r : new BlockPos[]{piece, onPiece}) {
+                h.setBlock(r, Blocks.COBBLESTONE);
+                removals.rubble(h.absolutePos(r).asLong(), h.getBlockState(r));
+            }
+        });
+        h.succeedWhen(() -> {
+            h.assertTrue(probe.done(), "collapse unfinished");
+            h.assertTrue(level.getEntitiesOfClass(net.minecraft.world.entity.item.FallingBlockEntity.class,
+                    new net.minecraft.world.phys.AABB(h.absolutePos(new BlockPos(0, 0, 0))).expandTowards(64, 40, 64)).isEmpty(), "rubble still falling");
+            h.assertTrue(!stands(h, roof, house.get(roof)), "the roof under the piece did not fall: the case is not exercised");
+            h.assertTrue(probe.replans() == 0, "loose rubble on the roof made the plan stale");
+            int floating = 0, pieces = 0;
+            for (BlockPos r : BlockPos.betweenClosed(new BlockPos(0, GROUND + 1, 0), new BlockPos(63, GROUND + 20, 63))) {
+                if (!h.getBlockState(r).is(Blocks.COBBLESTONE)) continue;
+                pieces++;
+                if (net.minecraft.world.level.block.FallingBlock.isFree(h.getBlockState(r.below()))) floating++;
+            }
+            h.assertTrue(floating == 0, floating + " of " + pieces + " rubble pieces float where the roof was");
         });
     }
 
