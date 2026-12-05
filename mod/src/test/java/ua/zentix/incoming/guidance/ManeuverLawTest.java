@@ -206,8 +206,6 @@ class ManeuverLawTest {
         double fading = FlightController.rollFor(0.1 * g, -g, 120);
         assertTrue(Math.abs(fading) < 15, "a turn fading under a push returns upright: " + fading);
         assertEquals(Math.toDegrees(Math.atan(2)), FlightController.rollFor(2 * g, g, -60), 1e-9, "a reversal rolls through level");
-        assertEquals(0, FlightController.rolledIn(2 * g, g, -20), 0, "a lift line on the far side of level gives no turn");
-        assertEquals(1, FlightController.rolledIn(2 * g, g, Math.toDegrees(Math.atan(2))), 1e-9, "rolled in: the whole turn");
     }
 
     /**

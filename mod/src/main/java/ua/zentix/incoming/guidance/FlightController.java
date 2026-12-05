@@ -44,8 +44,10 @@ public final class FlightController {
 
     private float yaw;
     private float pitch;
-    /** Bank, degrees, > 0 turning toward increasing yaw. */
+    /** Bank, degrees, > 0 rolled toward increasing yaw ({@link #bank()}). */
     private float bank;
+    /** The turn built up, as the bank of a level coordinated turn ({@link #turnBank()}). */
+    private float turnBank;
     /** Normal acceleration in the pitch plane, blocks/tick², > 0 pitching nose down. */
     private double normal;
     /** Fin slew rate, °/tick ({@link #finPitch}); NaN until the fins steer (after a load: derived from {@link #normal}). */
@@ -66,6 +68,7 @@ public final class FlightController {
     public FlightController copy() {
         FlightController c = new FlightController(yaw, pitch);
         c.bank = bank;
+        c.turnBank = turnBank;
         c.normal = normal;
         c.finRate = finRate;
         c.dive = dive;
@@ -82,7 +85,7 @@ public final class FlightController {
         return pitch;
     }
 
-    /** Bank, degrees (> 0 turning toward increasing yaw): the model's roll. */
+    /** Bank, degrees (> 0 rolled toward increasing yaw, the way a level turn that way banks): the model's roll. */
     public float bank() {
         return bank;
     }
@@ -90,6 +93,15 @@ public final class FlightController {
     /** Heading change of the last tick, °/tick. */
     public float yawRate() {
         return yawRate;
+    }
+
+    /**
+     * The turn built up, as the bank of the level coordinated turn it is (> 0 toward increasing yaw), degrees: the
+     * roll-in still to come ({@link WeaponSpec.Envelope#onset(double, double)}) starts from it. The roll seen
+     * ({@link #bank}) can point elsewhere for the same turn (a turn during a push, a skid-to-turn airframe).
+     */
+    public float turnBank() {
+        return turnBank;
     }
 
     /** Normal acceleration in the pitch plane, blocks/tick² (> 0 nose down). */
@@ -256,13 +268,14 @@ public final class FlightController {
     }
 
     /**
-     * Lateral acceleration toward {@code command} with the response lag; a bank-to-turn airframe rolls toward the bank
-     * that puts its lift on it ({@link #rollFor}) at the roll rate, a skid-to-turn one stays level.
+     * Lateral acceleration toward {@code command} with the response lag. A bank-to-turn airframe builds the turn as
+     * the roll-in of a level coordinated turn, toward atan(a_lat/g) at the roll rate ({@link #turnBank}); a skid-to-turn
+     * one takes the lateral acceleration with the lag alone.
      */
     private void build(double command, double left, WeaponSpec.Envelope e) {
         lateral = Mth.clamp(lateral + (command - lateral) * e.follow(), -left, left);
-        double target = e.steering() == WeaponSpec.Steering.SKID ? 0 : rollFor(lateral, lift(), bank);
-        bank = (float) (bank + Mth.clamp(target - bank, -e.roll(), e.roll()));
+        double target = e.steering() == WeaponSpec.Steering.SKID ? 0 : Math.toDegrees(Math.atan(lateral / G));
+        turnBank = (float) (turnBank + Mth.clamp(target - turnBank, -e.roll(), e.roll()));
     }
 
     /**
@@ -274,33 +287,20 @@ public final class FlightController {
     }
 
     /**
-     * Roll that aligns the lift line with the acceleration the path needs ({@link WeaponSpec.Steering#BANK}), degrees:
+     * Roll that aligns the lift line with the acceleration flown ({@link WeaponSpec.Steering#BANK}), degrees:
      * tan φ = a_lat / a_lift in the flight-path frame. The lift line has two rolls that serve it, one lifting and one
      * pushing; the airframe takes the one within ±90° (a push in the pitch plane rolls nothing instead of rolling
-     * inverted, BTT-90), unless it is already banked into this turn, the turn still needs more than the push
+     * inverted, BTT-90), unless it is already banked into this turn, the turn needs more than the push
      * (|a_lat| > |a_lift|) and the other one is nearer: a turn running into a pushover (a crest, the dive) rolls on past
-     * the knife edge and pulls, as a pilot does, instead of rolling back through level, where it would have no turn for
-     * the whole roll (bank within ±135°). A level turn banks atan(a/g); a pull or push alone rolls nothing.
+     * the knife edge, as a pilot pulls through, instead of flicking back across level (bank within ±135°). A level turn
+     * banks atan(a/g); a pull or a push alone rolls nothing.
      */
     static double rollFor(double lateral, double lift, double current) {
         if (lateral == 0) return 0;
         double target = lift == 0 ? Math.copySign(90, lateral) : Math.toDegrees(Math.atan(lateral / lift));
         double across = target - Math.copySign(180, target);
-        if (lateral * current > 0 && Math.abs(target) > 15 && Math.abs(across - current) < Math.abs(target - current)) return across;
+        if (lateral * current > 0 && Math.abs(target) > 45 && Math.abs(across - current) < Math.abs(target - current)) return across;
         return target;
-    }
-
-    /**
-     * Share of the lateral acceleration a bank-to-turn airframe banked {@code bank}° delivers, 0..1: the sideways
-     * reach of its lift line against the one the turn needs, sin φ / sin Φ (Φ = {@link #rollFor}). Bank-to-turn
-     * autopilots roll first and pull once the lift line points into the turn: a lift line still on the other side of
-     * level gives no turn, never one the wrong way (Arrow 1985: lateral acceleration follows the roll loop). Pitch-plane
-     * demand stays with the pitch channel, as everywhere in this controller.
-     */
-    static double rolledIn(double lateral, double lift, double bank) {
-        if (lateral == 0) return 0;
-        double need = Math.sin(Math.toRadians(rollFor(lateral, lift, bank)));
-        return need == 0 ? 1 : Mth.clamp(Math.sin(Math.toRadians(bank)) / need, 0, 1);
     }
 
     /** Lateral acceleration the limit leaves: the pitch plane goes first (terrain), the turn gets the rest. */
@@ -313,19 +313,21 @@ public final class FlightController {
     }
 
     /**
-     * Turn: a bank-to-turn airframe turns as far as its lift line has rolled toward the bank the turn needs
-     * ({@link #rolledIn}); once there, with the full lateral acceleration (heading rate g·tan φ / v in a level
-     * coordinated turn). A skid-to-turn airframe takes its lateral acceleration directly. Never faster than a
-     * roll about the path. A turn built up before the pitch plane took more of the limit turns only with what is left
-     * ({@link #left}) while it eases off.
+     * Turn: a bank-to-turn airframe turns at g·tan φ_t / v with the turn built ({@link #turnBank}), a skid-to-turn one
+     * with its lateral acceleration directly; never faster than a roll about the path. A turn built up before the
+     * pitch plane took more of the limit turns only with what is left ({@link #left}) while it eases off. The roll
+     * then follows the acceleration flown ({@link #rollFor}) at the roll rate; a skid-to-turn airframe does not roll.
      */
     private void turn(double horizontalSpeed, WeaponSpec.Envelope e) {
         double left = left(e);
-        double side = e.steering() == WeaponSpec.Steering.SKID ? this.lateral : this.lateral * rolledIn(this.lateral, lift(), bank);
-        double lateral = Mth.clamp(side, -left, left);
+        boolean skid = e.steering() == WeaponSpec.Steering.SKID;
+        double lateral = Mth.clamp(skid ? this.lateral : G * Math.tan(Math.toRadians(turnBank)), -left, left);
         double rate = Math.toDegrees(lateral / horizontalSpeed);
         yawRate = (float) Mth.clamp(rate, -e.roll(), e.roll());
         yaw = Mth.wrapDegrees(yaw + yawRate);
+        double flown = Math.toRadians(yawRate) * horizontalSpeed;
+        double roll = skid ? 0 : rollFor(flown, lift(), bank);
+        bank = (float) (bank + Mth.clamp(roll - bank, -e.roll(), e.roll()));
     }
 
     /**
@@ -377,16 +379,21 @@ public final class FlightController {
         tag.putFloat("yaw", yaw);
         tag.putFloat("pitch", pitch);
         tag.putFloat("bank", bank);
+        tag.putFloat("turn_bank", turnBank);
         tag.putDouble("normal", normal);
         tag.putDouble("lateral", lateral);
         tag.putFloat("yaw_rate", yawRate);
     }
 
-    /** Saves from before the load-factor law have no bank or normal acceleration: they start level, easing in. */
+    /**
+     * Saves from before the load-factor law have no bank or normal acceleration: they start level, easing in; saves
+     * from before the roll law kept the turn built up in their bank.
+     */
     public void load(CompoundTag tag) {
         yaw = tag.getFloat("yaw");
         pitch = tag.getFloat("pitch");
         bank = tag.getFloat("bank");
+        turnBank = tag.contains("turn_bank") ? tag.getFloat("turn_bank") : bank;
         normal = tag.getDouble("normal");
         lateral = tag.getDouble("lateral");
         yawRate = tag.getFloat("yaw_rate");

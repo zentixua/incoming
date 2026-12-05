@@ -330,155 +330,155 @@
     },
     "loiter_far.mob.hill.0": {
       "end": "blast",
-      "tick": 862,
-      "x": 15.43,
+      "tick": 869,
+      "x": 13.87,
       "y": 0.45,
-      "z": -5.69,
-      "hash": "cf8499fc93fcd2e7"
+      "z": -5.12,
+      "hash": "7b83997717b15cf2"
     },
     "loiter_far.mob.none.0": {
       "end": "blast",
-      "tick": 929,
-      "x": 11.54,
+      "tick": 933,
+      "x": 11.75,
       "y": 0.45,
-      "z": -15.33,
-      "hash": "f0792dd2f636d91f"
+      "z": -15.6,
+      "hash": "3a911ca9dd63c580"
     },
     "loiter_far.mob.quarry.0": {
       "end": "blast",
-      "tick": 613,
+      "tick": 615,
       "x": 18.13,
       "y": 2.45,
       "z": 6.58,
-      "hash": "e74f3ea6367efc9a"
+      "hash": "25d397c6c9a8ff35"
     },
     "loiter_far.mob.retarget.0": {
       "end": "blast",
-      "tick": 1012,
+      "tick": 1006,
       "x": 206.26,
       "y": 0.0,
       "z": 122.84,
-      "hash": "b60edee774105d44"
+      "hash": "2b6408716b954e51"
     },
     "loiter_far.mob.target_gone.0": {
       "end": "blast",
-      "tick": 932,
-      "x": 11.46,
+      "tick": 930,
+      "x": 11.35,
       "y": 0.45,
-      "z": -4.48,
-      "hash": "1fc72fa7241608d7"
+      "z": -4.44,
+      "hash": "cdf70a989b8217b3"
     },
     "loiter_far.mob.teleport_far.0": {
       "end": "blast",
-      "tick": 985,
-      "x": -17.87,
+      "tick": 987,
+      "x": -17.98,
       "y": 0.45,
-      "z": 5.67,
-      "hash": "fca716b4071c4c1f"
+      "z": 5.71,
+      "hash": "cdc28321e94dbb41"
     },
     "loiter_far.mob.teleport_near.0": {
       "end": "blast",
-      "tick": 625,
-      "x": 272.41,
+      "tick": 617,
+      "x": 272.99,
       "y": 0.45,
-      "z": 149.31,
-      "hash": "255ebe369add0c54"
+      "z": 149.19,
+      "hash": "2146feb6f33b0eb0"
     },
     "loiter_far.player.none.0": {
       "end": "blast",
-      "tick": 867,
-      "x": 26.38,
+      "tick": 855,
+      "x": 34.44,
       "y": 26.78,
-      "z": 33.44,
-      "hash": "23775359bf5e9e75"
+      "z": 25.06,
+      "hash": "3a2358bd2911c88b"
     },
     "loiter_far.player.retarget.0": {
       "end": "blast",
-      "tick": 971,
+      "tick": 967,
       "x": 134.25,
       "y": 0.0,
       "z": 184.36,
-      "hash": "d68cc77c80a4644d"
+      "hash": "ffc8d2e794f03860"
     },
     "loiter_far.player.target_gone.0": {
       "end": "blast",
-      "tick": 879,
-      "x": -6.28,
+      "tick": 874,
+      "x": -5.45,
       "y": 20.54,
-      "z": 45.77,
-      "hash": "0f2ea48702665f94"
+      "z": 45.88,
+      "hash": "39f3cee86053be65"
     },
     "loiter_far.player.teleport_far.0": {
       "end": "blast",
-      "tick": 798,
-      "x": 25.57,
+      "tick": 792,
+      "x": 26.23,
       "y": 18.98,
-      "z": -44.11,
-      "hash": "9db2de502719ef34"
+      "z": -43.73,
+      "hash": "7747ef4c7bd6a07e"
     },
     "loiter_far.player.teleport_near.0": {
       "end": "blast",
-      "tick": 796,
-      "x": 66.43,
+      "tick": 917,
+      "x": 165.63,
       "y": 22.35,
-      "z": 257.28,
-      "hash": "53089a69755e83cd"
+      "z": 260.75,
+      "hash": "052627535afc9218"
     },
     "loiter_far.point.beside.0": {
       "end": "blast",
-      "tick": 406,
-      "x": -57.72,
+      "tick": 405,
+      "x": -56.73,
       "y": 0.0,
-      "z": 113.86,
-      "hash": "1bf3b39290734095"
+      "z": 114.56,
+      "hash": "b0e6df85e684a4a7"
     },
     "loiter_far.point.hill.0": {
       "end": "blast",
-      "tick": 835,
+      "tick": 833,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
-      "hash": "db4ba0786689d10b"
+      "hash": "947f3d7f3489f457"
     },
     "loiter_far.point.none.0": {
       "end": "blast",
-      "tick": 836,
+      "tick": 837,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
-      "hash": "dfec2826f87865dd"
+      "hash": "d264687265e06281"
     },
     "loiter_far.point.quarry.0": {
       "end": "blast",
-      "tick": 821,
+      "tick": 818,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
-      "hash": "e72daef4ae933ca1"
+      "hash": "c1ec0c4b2a2307a4"
     },
     "loiter_far.point.retarget.0": {
       "end": "blast",
-      "tick": 932,
+      "tick": 930,
       "x": -208.76,
       "y": 0.0,
       "z": 2.55,
-      "hash": "1407f1cce284fe02"
+      "hash": "7bf5884e4a7abb35"
     },
     "loiter_far.point.waypoints.0": {
       "end": "blast",
-      "tick": 1286,
+      "tick": 1281,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
-      "hash": "1d0cb0fc9054a0ae"
+      "hash": "e37a34f3f6aafe97"
     },
     "loiter_rail.mob.hill.0": {
       "end": "blast",
-      "tick": 744,
-      "x": 2.8,
+      "tick": 743,
+      "x": 2.84,
       "y": 0.45,
-      "z": 12.92,
-      "hash": "b8ad297a06f9e4bf"
+      "z": 13.08,
+      "hash": "06e6638b54dca5bb"
     },
     "loiter_rail.mob.none.0": {
       "end": "blast",
@@ -486,103 +486,103 @@
       "x": 13.56,
       "y": 0.45,
       "z": 4.6,
-      "hash": "6ef751f335139b10"
+      "hash": "a5bbb7ae8ccfd60d"
     },
     "loiter_rail.mob.quarry.0": {
       "end": "blast",
-      "tick": 752,
-      "x": -1.26,
+      "tick": 755,
+      "x": -0.95,
       "y": 0.45,
-      "z": 2.59,
-      "hash": "af0825d7fc23be88"
+      "z": 1.96,
+      "hash": "0712d71f02ff2280"
     },
     "loiter_rail.mob.retarget.0": {
       "end": "blast",
-      "tick": 1009,
+      "tick": 1011,
       "x": -311.27,
       "y": 0.0,
       "z": -39.64,
-      "hash": "c2a0377128dbb702"
+      "hash": "bb2a8b7780e69589"
     },
     "loiter_rail.mob.target_gone.0": {
       "end": "blast",
-      "tick": 789,
-      "x": -0.36,
+      "tick": 790,
+      "x": -0.35,
       "y": 0.45,
-      "z": 3.43,
-      "hash": "4bb1d2cc468992fc"
+      "z": 3.37,
+      "hash": "e4068bb198462696"
     },
     "loiter_rail.mob.teleport_far.0": {
       "end": "blast",
-      "tick": 818,
-      "x": -2.32,
+      "tick": 833,
+      "x": -2.25,
       "y": 0.45,
-      "z": -13.21,
-      "hash": "016a4d71470aaac9"
+      "z": -12.84,
+      "hash": "fbc7807ea2a8f5ef"
     },
     "loiter_rail.mob.teleport_near.0": {
       "end": "blast",
-      "tick": 851,
-      "x": 204.13,
-      "y": 0.45,
-      "z": -216.7,
-      "hash": "8c9f954ef18f54f0"
+      "tick": 854,
+      "x": 204.68,
+      "y": 2.23,
+      "z": -215.33,
+      "hash": "06c6cbc346e6d221"
     },
     "loiter_rail.player.none.0": {
       "end": "blast",
-      "tick": 865,
-      "x": 20.69,
+      "tick": 853,
+      "x": 7.74,
       "y": 40.03,
-      "z": -50.74,
-      "hash": "0436e6c923a62f1d"
+      "z": -54.25,
+      "hash": "504627f45cf6b6f9"
     },
     "loiter_rail.player.retarget.0": {
       "end": "blast",
-      "tick": 1393,
+      "tick": 1385,
       "x": 205.4,
       "y": 0.0,
       "z": 290.29,
-      "hash": "be72c55d08cb38cc"
+      "hash": "39755198d7a83eb6"
     },
     "loiter_rail.player.target_gone.0": {
       "end": "blast",
-      "tick": 897,
-      "x": 28.9,
+      "tick": 890,
+      "x": 29.62,
       "y": 10.21,
-      "z": -49.54,
-      "hash": "e2b4eac8f0bc63ca"
+      "z": -49.11,
+      "hash": "82d4e64d6aacb79b"
     },
     "loiter_rail.player.teleport_far.0": {
       "end": "blast",
-      "tick": 780,
-      "x": -39.97,
+      "tick": 766,
+      "x": -38.57,
       "y": 29.05,
-      "z": 17.56,
-      "hash": "037576a18dc29ea9"
+      "z": 20.45,
+      "hash": "b477e83fc12fc351"
     },
     "loiter_rail.player.teleport_near.0": {
       "end": "blast",
-      "tick": 639,
-      "x": 262.81,
+      "tick": 641,
+      "x": 263.43,
       "y": 36.37,
-      "z": -188.41,
-      "hash": "49720c395c4f0bcb"
+      "z": -188.39,
+      "hash": "ad4ec21b43c73130"
     },
     "loiter_rail.point.beside.0": {
       "end": "blast",
-      "tick": 245,
-      "x": 25.96,
+      "tick": 243,
+      "x": 26.85,
       "y": 0.0,
-      "z": 124.22,
-      "hash": "4c80d3409d91ecfe"
+      "z": 124.19,
+      "hash": "263688a94a2cd916"
     },
     "loiter_rail.point.hill.0": {
       "end": "blast",
-      "tick": 744,
+      "tick": 747,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
-      "hash": "2105f95bfbad34ff"
+      "hash": "5568bd841178f05c"
     },
     "loiter_rail.point.none.0": {
       "end": "blast",
@@ -590,31 +590,31 @@
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
-      "hash": "eec3506ab14abd47"
+      "hash": "16aad7360aac91ed"
     },
     "loiter_rail.point.quarry.0": {
       "end": "blast",
-      "tick": 864,
+      "tick": 861,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
-      "hash": "f67d1ed8cc00e415"
+      "hash": "6dde2ddec0839d95"
     },
     "loiter_rail.point.retarget.0": {
       "end": "blast",
-      "tick": 1106,
+      "tick": 1080,
       "x": -132.94,
       "y": 0.0,
       "z": -274.01,
-      "hash": "6c31c066698f36bd"
+      "hash": "1d0e8c4027ceac72"
     },
     "loiter_rail.point.waypoints.0": {
       "end": "blast",
-      "tick": 1132,
+      "tick": 1136,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
-      "hash": "df30843308b8dbc7"
+      "hash": "a6bbf4bceb5feb30"
     },
     "missile_far.mob.hill.0": {
       "end": "blast",

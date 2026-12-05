@@ -43,7 +43,8 @@ public final class Autopilot {
      * Point inside the turn circle: at the envelope's acceleration {@code e} the projectile cannot turn to it and would
      * circle until range ran out (a target moving sideways during attack remains inside). Such a projectile first flies
      * straight until the point leaves the circle, then reapproaches. The circle is the sustained turn (radius v²/a)
-     * entered after the roll-in from the present bank ({@link WeaponSpec.Envelope#onset(double, double)}): its centre
+     * entered after the roll-in from the turn built up ({@link FlightController#turnBank},
+     * {@link WeaponSpec.Envelope#onset(double, double)}): its centre
      * lies that far ahead, so a craft rolling into the turn sees the same circle it will fly.
      */
     public static boolean insideTurn(Vec3 pos, FlightController f, double speed, Vec3 point, WeaponSpec.Envelope e) {
@@ -59,7 +60,7 @@ public final class Autopilot {
         double px = point.x - pos.x, pz = point.z - pos.z;
         // Turn side toward the point: (−fz, fx) is the side of increasing yaw, where a positive bank turns.
         double side = -fz * px + fx * pz >= 0 ? 1 : -1;
-        double vh = speed * fl, ahead = e.onset(vh, side * f.bank()), r = e.radius(vh);
+        double vh = speed * fl, ahead = e.onset(vh, side * f.turnBank()), r = e.radius(vh);
         double cx = px - fx * ahead + side * fz * r, cz = pz - fz * ahead - side * fx * r;
         double inner = Math.max(0, r - margin);
         return cx * cx + cz * cz < inner * inner;

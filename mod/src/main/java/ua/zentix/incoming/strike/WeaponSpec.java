@@ -561,7 +561,8 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
         }
 
         /**
-         * {@link #onset(double)} for a craft already banked {@code bank}° into the turn (negative: banked the other way):
+         * {@link #onset(double)} for a craft whose turn built up is that of a level turn banked {@code bank}° into it
+         * ({@code FlightController.turnBank}; negative: turning the other way):
          * the heading the roll-in from φ to the sustained bank Φ at the roll rate p loses against an instant turn,
          * (Φ − φ)² / (2pΦ), and the lag's share of what is left to roll, τ·(Φ − φ)/Φ; none at the sustained bank. A
          * skid-to-turn airframe rolls nothing: the lateral acceleration builds with the lag alone, v·τ.
@@ -588,8 +589,8 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
          * + a_up)) in the flight-path frame; a level turn banks atan(a/g), a pull or push in the pitch plane rolls
          * nothing. Lift either way (BTT-90 in Arrow's terms): the roll stays within ±90°, a pushover pushes rather
          * than rolling inverted, except that a turn running into a push rolls on past the knife edge instead of back
-         * through level ({@code FlightController.rollFor}); the turn grows as the lift line rolls in (Shahed, cruise
-         * missile, B-2).
+         * across level ({@code FlightController.rollFor}). The turn builds up over a level turn's roll-in (Shahed,
+         * cruise missile, B-2).
          */
         BANK,
         /** Skid-to-turn: a cruciform airframe takes lateral acceleration on its side wings without rolling (Lancet). */
