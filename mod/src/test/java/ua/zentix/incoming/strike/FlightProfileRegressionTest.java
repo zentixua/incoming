@@ -20,7 +20,9 @@ class FlightProfileRegressionTest {
 
     @Test
     void bomberKeepsItsLevelChangeReleaseAndDeparture() {
-        assertEquals(new WeaponSpec.Bombing(20, 6, 0.15, 400, -6, 0.05, 60, 20, 0.08, 0.1, 40, 0.1),
-                WeaponSpec.BUNKER.airframe().handling().bombing());
+        assertEquals(new WeaponSpec.Bombing(20, 400, 60, 20, 40), WeaponSpec.BUNKER.airframe().handling().bombing());
+        // Level changes and the departure climb at the old 6°, now through the shared altitude and pitch laws.
+        assertEquals(6, WeaponSpec.BUNKER.airframe().handling().climbAngle());
+        assertEquals(6, WeaponSpec.BUNKER.airframe().handling().descentAngle());
     }
 }

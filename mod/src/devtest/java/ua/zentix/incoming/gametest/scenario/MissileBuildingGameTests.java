@@ -144,14 +144,10 @@ public final class MissileBuildingGameTests {
                 h.assertTrue(impactRange > 0, "Missile ran out of range");
                 if (kind.inside()) {
                     double edge = HALF_BOX + 0.5;
-                    // The fuzed body goes off in the shell it touched (ContactPath): the roof, between its top face and
-                    // its bottom, or the wall facing the approach (from the north). The 10 g dive from the pop-up arrives
-                    // about 46° down, and a wall top seen steeper than that from the aim takes the hit (guide: a roof or
-                    // wall can take the hit when the aim is inside a closed building).
-                    boolean footprint = Math.abs(at.x) <= edge && Math.abs(at.z) <= edge && at.y <= ROOF_Y + 1 + 1.0e-6;
-                    boolean roof = at.y >= ROOF_Y;
-                    boolean nearWall = at.z <= -HALF_BOX + 0.5 + 1.0e-6 && at.y >= 0;
-                    h.assertTrue(footprint && (roof || nearWall), "Missile aimed inside missed the roof and the near wall: " + at);
+                    // the fuzed body goes off in the roof it touched (ContactPath): between its top face and its bottom
+                    h.assertTrue(Math.abs(at.x) <= edge && Math.abs(at.z) <= edge
+                                    && at.y <= ROOF_Y + 1 + 1.0e-6 && at.y >= ROOF_Y,
+                            "Missile aimed inside missed the roof: " + at);
                 } else {
                     h.assertTrue(impact.distanceTo(aim) <= 1, "Missile missed its exposed aim point: " + impact.subtract(aim));
                 }

@@ -3,6 +3,7 @@ package ua.zentix.incoming.guidance;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.strike.WeaponSpec;
 
 /**
@@ -154,6 +155,14 @@ public final class FlightController {
 
     /** {@link #arcPitch(double, double, double, WeaponSpec.Envelope)} for a dive committed over an obstacle or not. */
     public void arcPitch(double losPitch, double speed, double distance, WeaponSpec.Envelope e, boolean overObstacle) {
+        arcPitch(losPitch, speed, distance, e, overObstacle, 0);
+    }
+
+    /**
+     * {@link #arcPitch(double, double, double, WeaponSpec.Envelope, boolean)} with the nose taken {@code turning}° further
+     * down in the error, where the acceleration still lagging behind its command leaves it ({@link #lineDive}).
+     */
+    private void arcPitch(double losPitch, double speed, double distance, WeaponSpec.Envelope e, boolean overObstacle, double turning) {
         dive = e;
         double v = Math.max(speed, WeaponSpec.MIN_SPEED);
         double n = overObstacle ? 2 : NAVIGATION, a;
@@ -168,9 +177,57 @@ public final class FlightController {
             // The gain stops growing within N response times: proportional navigation's command changes on the time
             // scale t_go / N, faster there than the airframe follows, and a gain still growing as 1/D drives the nose
             // past the line and back up in the last ticks.
-            a = NAVIGATION * v * v * Math.sin(Math.toRadians(losPitch - pitch)) / Math.max(distance, NAVIGATION * v * e.lag());
+            a = NAVIGATION * v * v * Math.sin(Math.toRadians(losPitch - pitch - turning)) / Math.max(distance, NAVIGATION * v * e.lag());
         }
         steerPitch(Math.toDegrees(a / v), speed, e);
+    }
+
+    /**
+     * Dive onto a line through the aim at {@code arrival}° below the horizon (impact-angle control): the arc tangent to
+     * the path and to the line, flown at a = v²/r with r = (h·sin ι − y·cos ι) / (1 − cos(ι − θ)) (h, y the horizontal
+     * range and the height above the aim, ι the arrival angle, θ the path angle), turns the path onto the line; once on
+     * it, proportional navigation ({@link #arcPitch}) holds the line to the aim. The arc is the fillet of Beard and
+     * McLain's straight-line path following (Small Unmanned Aircraft, ch. 10–11), the line the approach of
+     * impact-angle-constrained guidance (Ryoo, Cho and Tahk, "Optimal Guidance Laws with Terminal Impact Angle
+     * Constraint", J. Guidance, Control, and Dynamics 28(4), 2005). The arc is planned from the state the
+     * acceleration still lagging behind its command leaves (turn anticipation, as for the fillets): planned from the
+     * present state, the path crosses the line with the nose a lag's turn short of it, and proportional navigation
+     * swings it past the line and back up; proportional navigation on the line takes its error from that state too. A path already at or below the line's angle, or above the line, dives by proportional navigation.
+     */
+    public void lineDive(double horizontal, double height, double arrival, double losPitch, double distance, double speed,
+                         WeaponSpec.Envelope e) {
+        double v = Math.max(speed, WeaponSpec.MIN_SPEED);
+        // Turn anticipation: the acceleration lags its command, so the arc is planned from where the present
+        // acceleration, decaying with the lag, leaves the nose and the path ((1 − f)/f ticks of it at the present rate).
+        double coast = (1 - e.follow()) / e.follow();
+        double turned = Math.toDegrees(Math.max(0, normal) / v) * coast;
+        double mid = Math.toRadians(pitch + turned / 2), th = Math.toRadians(pitch + turned), io = Math.toRadians(arrival);
+        double h = horizontal - v * coast * Math.cos(mid), y = height - v * coast * Math.sin(mid);
+        double bend = 1 - Math.cos(io - th);
+        double r = bend > 1e-9 ? (h * Math.sin(io) - y * Math.cos(io)) / bend : Double.POSITIVE_INFINITY;
+        if (pitch + turned < arrival && r > 0) {
+            dive = e;
+            steerPitch(Math.toDegrees(v / r), speed, e);
+        } else {
+            arcPitch(losPitch, speed, distance, e, false, turned);
+        }
+    }
+
+    /**
+     * The arrival line an arc of radius {@code radius} turning the path down from pitch {@code pitch} reaches: the
+     * line through the aim ({@code horizontal} ahead, {@code height} below) tangent to that circle. Returns {angle
+     * below the horizon, degrees; length of the line from the tangent point to the aim, blocks}, or null when the aim
+     * lies inside the circle.
+     */
+    @Nullable
+    public static double[] arrivalLine(double horizontal, double height, double pitch, double radius) {
+        double th = Math.toRadians(pitch);
+        // Target at the origin, x toward it, y up; the circle's centre lies a radius below the path, nose-down side.
+        double cx = -horizontal - radius * Math.sin(th), cy = height - radius * Math.cos(th);
+        double rho = Math.hypot(cx, cy);
+        if (rho <= radius) return null;
+        double angle = Math.atan2(-cx, -cy) - Math.acos(radius / rho);
+        return new double[]{Math.toDegrees(angle), Math.sqrt(rho * rho - radius * radius)};
     }
 
     /** Turn to heading {@code targetYaw}: rate = error / {@code ticks} (the heading loop's time constant). */

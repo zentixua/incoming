@@ -508,8 +508,8 @@ public final class StrikeGameTests {
             - WeaponSpec.MISSILE.airframe().reachPad()) / WeaponSpec.MISSILE.airframe().gameDive());
 
     /**
-     * From beyond the pop-up range ({@code Airframe.attack().popUpMinRange()}, ~900 blocks at game speed, where the pull-up
-     * to the climb angle and the dive from it fit): low flight off-world, a climb and a dive onto the strip. The approach
+     * From beyond the pop-up range ({@code Airframe.attack().terminalRange()}, ~1500 blocks at game speed, where the
+     * climb reaches the dive's commit point): low flight off-world, a climb and a dive onto the strip. The approach
      * is visible: from the render edge (192 blocks) to impact no less than {@link #MIN_VISIBLE_APPROACH} ticks, and the
      * time to impact, which the missile announces at the start (HUD, siren), matches the real one.
      */
@@ -519,7 +519,7 @@ public final class StrikeGameTests {
         CruiseMissileEntity missile = ModEntities.CRUISE_MISSILE.get().create(level);
         WeaponSpec.Airframe air = WeaponSpec.MISSILE.airframe();
         Vec3 aim = top(h, RUNWAY_TARGET);
-        Vec3 start = aim.add(0, air.cruiseHeight(), -(air.attack().popUpMinRange() + 200));
+        Vec3 start = aim.add(0, air.cruiseHeight(), -(air.attack().terminalRange() + 200));
         missile.launch(start, new Target.Point(aim), aim, null);
         missile.setRoute(Route.direct());
         int eta = missile.etaTicks();

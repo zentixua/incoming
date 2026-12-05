@@ -17,7 +17,10 @@ paths:
   limits (cruise and dive), roll rate, response lag, climb and descent angles; one shared law derives turn rate a/v,
   radius v²/a, bank atan(a/g) and every manoeuvre distance (waypoint lead, pop-up, dive commit, reapproach, lanes), so
   a speed change alone re-derives the flight. No per-tick angle or rate constants, no per-weapon steering numbers: a
-  path that looks wrong changes a property or the shared law.
+  path that looks wrong changes a property or the shared law. Exception: a rocket stage's programmed pitch-over (the
+  launch booster, `WeaponSpec.LaunchProfile`; the ICBM gravity turn, `IcbmEntity`) and the falling bomb's fins
+  (`BombDrop`) slew the nose by gain and rate (`FlightController.slewToPitch`/`finPitch`): no wing load limit applies,
+  the nose follows a thrust-vector or fin program.
 - Game projectile speeds in blocks/tick at flight scale 0 (`WeaponSpec.Airframe` game values, blended toward real by
   `strike/FlightScale`): Shahed 2.5/dive 3.5, loitering 1.6/dive 4, missile 8/dive 10, B-2 12, ICBM up to 25, SAM
   interceptor up to 14 (`defense/InterceptorSpec`); MLRS/bomb ballistic with drag, g = 0.0245 blocks/tick²
@@ -77,7 +80,8 @@ paths:
   passes vertical, the turn to vertical, R·(1 − sin γ), needs the remaining horizontal range), or, for a
   covered aim only (`Craft.covered`), on overflight within one turn time (`Autopilot.overflight`): from high above the first never fires and a covered line never opens. Forcing an
   uncovered aim drives the Shahed into the building beside it (`ShahedCityGameTests`). A short approach's dive starts at
-  `Autopilot.withinTurn` (PN N = 3); the missile's attack and the Shahed's dive start only on course
+  `Autopilot.withinTurn` (PN N = 3), the missile's at the climb top onto its arrival line (`Airframe.impactAngle`,
+  `FlightController.lineDive`, `docs/design/flight-control.md`); the missile's attack and the Shahed's dive start only on course
   (`Autopilot.onCourse`): pulling the whole load in the pitch plane leaves the turn none. Target inside the turn circle on the final leg:
   `Autopilot.Reapproach` latches fly-on until the aim is a turn beyond (`turnReach`), then turns back; waypoints are
   flown by, never re-approached. Inside means inside by more than `reachPad`: an aim dead ahead at the roll-in
@@ -93,8 +97,9 @@ paths:
   (steady 0.5 blocks/tick reads 0 or 1.0).
 - `BunkerBusterEntity.plan`: axial remainder inside a block but outside its shape below `GRAZE` (1 µm) is float error,
   not void; else angled same-medium crossings restart the Young layer (+18-40 % depth). `bomb_oblique`.
-- Straight approach only while the nose can finish turning: no bypass of a target-adjacent wall steeper than ~42° after a
-  pop-up or ~23° from a short approach (missile, 408-block dive radius, `MissileSightlineTest`), a tall building within
+- Straight approach only while the nose can finish turning: no bypass of a target-adjacent wall steeper than the missile's
+  arrival line (60° after a pop-up; a short approach commits to the steepest line its 408-block dive radius still
+  reaches, 41° from 870 blocks, 6° from 170; `MissileSightlineTest`), a tall building within
   ~45 blocks (Shahed) or a roof over the target (guide).
 - `onRemovedFromLevel` also fires when a chunk stops being served; an invisible entity unloads with its chunk without
   it, and unload never calls `remove`. Release tickets in both; check the step at the ticking edge

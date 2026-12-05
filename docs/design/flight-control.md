@@ -18,7 +18,10 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
    before the point), a flight-path-angle command from the height error for altitude, and proportional navigation
    for the dive, a = N·v²·sin ε / D (Zarchan; N = 3–5). Its N = 2 form is the arc tangent to the velocity through the
    target, the quantity Park, Deyst and How use for path following ("A New Nonlinear Guidance Logic for Trajectory
-   Tracking", 2004).
+   Tracking", 2004). A dive that must arrive at a set angle uses impact-angle-constrained guidance (Ryoo, Cho and
+   Tahk, "Optimal Guidance Laws with Terminal Impact Angle Constraint", J. Guidance, Control, and Dynamics 28(4),
+   2005): the path is turned onto the line through the target at that angle and held on it; the turn onto a line is
+   Beard & McLain's straight-line following with a fillet of the turn radius.
 2. **Airframe and autopilot**: the achieved acceleration follows the command with a first-order lag τ and saturates
    at the load limit n·g. A bank-to-turn airframe turns horizontally by banking: coordinated turn ψ̇ = g·tan φ / v
    (Beard & McLain; Stevens, Lewis and Johnson, *Aircraft Control and Simulation*), the bank moving no faster than
@@ -34,14 +37,17 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
 | Course loop | ψ̇_c = Δψ / T_ψ | `FlightController.steerYaw/trackYaw`, `Autopilot.Turn` with T_ψ = `COURSE`·τ = 3τ |
 | Altitude | γ_c from the height error, limited by climb/descent and by a pull-out the load allows | `Craft.holdAltitude`: T = `HEIGHT`·`PATH`·τ, pull-out at `PULL_SHARE` of the load |
 | Dive | PN in the vertical plane, N = 3 (N = 2 over an obstacle); where its own arc would pass vertical, the arc that turns vertical over the aim; gain capped within N lags of travel; inside one lag the command holds (blind range); dive load held until the nose is level | `FlightController.arcPitch`, `holdPitch` |
+| Impact-angle dive (missile) | arrival angle ι declared; the fillet a = v²/r, r = (h·sin ι − y·cos ι)/(1 − cos(ι − θ)), onto the line through the aim at ι, then PN on the line | `Airframe.impactAngle`, `FlightController.lineDive`, `arrivalLine` |
 | Waypoints | fly-by at R·tan(Δψ/2) + roll-in distance | `Route.lead`: fillet of the turn from where the craft comes in (a corner over 90° as 90°) bounded by the adjacent legs plus `Envelope.onset` |
 | Path length | Dubins CS (turn, then the tangent) per leg, fillets at the corners, the reapproach | `Route.flown`: time to impact, range |
 | Lag and limit | first-order τ on each acceleration; ‖a‖ ≤ n·g | pitch plane first (terrain and dive), the turn gets √(a² − a_n²) |
 | Bank | φ_c = atan(a_lat/g), φ̇ ≤ p; ψ̇ = g·tan φ / v_h | `FlightController.build/turn`; bank saved, synced as `DATA_ROLL`, lerped on the client |
 | Terrain sensor | sample by distance | `Autopilot.ReliefSensor`: every `SENSE_STEP` 8 blocks, no sooner than 4 ticks; the answer is held, the setting column's climb allowance shrinks as it comes closer |
-| Terrain reach | reaction plus a few seconds | `Airframe.reliefLookahead` = `reliefSeconds` at cruise |
-| Attack | pop-up = pull-up to the climb angle + pushover + dive | `Airframe.popUpRange`; `Attack(reattackMin, terminalRange, popUpMinRange)` |
+| Terrain reach | reaction plus a few seconds | `Airframe.reliefLookahead` = `reliefSeconds` at cruise (missile 3.2 s, 512 blocks: the reaction before its climb line, `Autopilot.reaction`, is ~320 blocks, longer than a 256-block reach; the rest sees ~25 blocks of rise on the 7.5° line) |
+| Attack | pop-up = pull-up to the climb angle + climb + dive committed at the climb top onto the arrival line | `Airframe.popUpRange`; `Attack(reattackMin, terminalRange)`; commit `MissileAutopilot.commit` |
 | Re-attack | target inside the turn circle: extend and come back | `Autopilot.Reapproach` (final leg only) |
+| B-2 | level changes by the altitude law, departure climb at the climb angle, heading by the course loop | `BomberEntity`: `Craft.holdAltitude`, `holdPitch`, `steerYaw` with `Autopilot.Turn.cruise` |
+| Exceptions | a rocket stage's programmed pitch-over and a falling bomb's fins (no wing load limit) | `slewToPitch`, `finPitch` (`LaunchProfile`, `IcbmEntity`, `BombDrop`) |
 
 ## Decisions
 
@@ -64,6 +70,17 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
   overflight. No loop over a covered target. That arc ends turned 2ε from the path; where it would pass the 89° pitch
   stop, the path can only turn down to vertical, which takes R·(1 − sin γ) of horizontal travel, and that is the
   deadline.
+- **Declared arrival angle.** The missile's dive arrives at its airframe's arrival angle ι (60°), not at whatever
+  angle PN from a low climb gives (PN from the climb top arrives at about the line-of-sight angle, ~45° from a 10 g
+  arc). The pop-up range follows from it: pull-up, climb at the climb angle, and at the commit point an arc at the
+  dive load and dive speed (radius R_d) that turns the path from the climb angle γ onto the line, R_d·(sin ι + sin γ)
+  forward and R_d·(cos γ − cos ι) down, leaving N response lags of travel on the line for PN to finish. The commit is
+  tested at the climb top, counted one response lag of travel on: the circle tangent to the path at the dive radius
+  and the tangent from the aim to it give the line the arc reaches (`arrivalLine`). The dive commits once that line
+  is as steep as ι, or once climbing on would leave less than N lags on the line (a short approach, a retarget inside
+  the pop-up range: it climbs at once and commits at the steepest line it still reaches), or once the aim lies inside
+  the circle. A blocked line keeps the missile climbing (`Sightline`): the arc and the line are convex above the
+  straight line to the aim, so a line clear at the commit stays clear.
 - **Steep dive.** Where the flown arc would pass the pitch stop, the dive flies the arc that turns vertical right
   over the aim, a = v²·(1 − sin θ)/h. PN with gain N ends its path turned to (Nλ − θ)/(N − 1), so the stop test uses
   the N being flown: N = 3 in the open, N = 2 for a dive committed over an obstacle (a blocked line or a forced
@@ -98,21 +115,27 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
 
 ## Numbers
 
-Units: block = metre, g = 9.81 m/s² = 0.0245 blocks/tick². Shahed, Lancet and B-2 take the loads their turns had at
-their game cruise, so their turn radii stay; the missile takes a chosen game value (no published load factor for a
-Tomahawk or Kh-101).
+Units: block = metre, g = 9.81 m/s² = 0.0245 blocks/tick². The B-2 takes the load its turn had at its game cruise, so
+its radius stays; Shahed and Lancet take plausible airframe loads (estimates, `WeaponSpec.DRONE_HANDLING`,
+`LOITER_HANDLING`), so their bank in a turn is the real atan(n); the missile takes a chosen game value (no published
+load factor for a Tomahawk or Kh-101).
 
 | Weapon | v cruise / dive, m/s | n / n_d | R cruise / dive, blocks | bank | p, °/s | τ, s |
 |---|---|---|---|---|---|---|
 | Cruise missile | 160 / 200 | 4.5 / 10 | 580 / 408 | 77° | 90 (est.) | 0.15 (est.) |
-| Shahed | 50 / 70 | 6.36 / 11.9 | 40 / 42 | 81° | 190 | 0.15 |
-| Lancet | 32 / 80 | 3.42 / 22.8 | 31 / 29 | 74° | 400 (est.) | 0.1 |
+| Shahed | 50 / 70 | 2 (est.) / 11.9 | 128 / 42 | 63° | 190 | 0.15 |
+| Lancet | 32 / 80 | 3 (est.) / 22.8 | 35 / 29 | 72° | 400 (est.) | 0.1 |
 | B-2 | 240 | 8.55 | 687 | 83° | 160 | 0.25 |
 
-Missile at game speed: the pop-up starts 813 blocks out (`terminalRange`), the final leg is 1486 blocks, the
-re-attack bound 232. A 63° waypoint turn starts ~360 blocks before the point and banks up to 77°; a salvo's lanes
-bulge at most ~11 blocks outward at the corner. The dive clears a house up to ~42° above the target seen from it after a climb, ~23° from a
-short approach (`MissileSightlineTest`).
+Missile at game speed: the pop-up starts 1411 blocks out (`terminalRange`), the final leg is 1486 blocks, the
+re-attack bound 261 (the dive radius at cruise speed). A 63° waypoint turn starts ~360 blocks before the point and
+banks up to 77°; a salvo's lanes bulge at most ~11 blocks outward at the corner. After a pop-up the dive arrives at
+60° and clears a house up to 60° above the target seen from it; a retarget closer than the pop-up range arrives at the
+steepest line it still reaches: 41° from 870 blocks, 28° from 600, 6° from 170 (`MissileSightlineTest`).
+
+Terrain sensor cost (missile scenarios, seed 0, ready chunks; one corridor measurement every 4 ticks per missile):
+281 µs mean, p99 < 640 µs at the 512-block reach, against 161 µs and < 520 µs at 256 blocks. A full default salvo of
+30 missiles in flight averages ≈ 2.1 ms per server tick on its sensors (≈ 1.2 ms at 256 blocks).
 
 ## Checks
 

@@ -341,7 +341,9 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * @param launchProfile launcher start; null if none (or own launch like MLRS)
      * @param gameVisibleLeg final blocks flown in-world when player at target ({@link FlightTickets#approach}); 0
      * target area only
-     * @param popUp the attack climbs before the dive ({@link #attack}): the cruise missile
+     * @param impactAngle the attack's arrival angle below the horizon, degrees: the dive is committed at the top of a
+     * climb, where an arc at the dive load turns the path onto the line through the target at this angle ({@link
+     * #attack}, {@code guidance.MissileAutopilot}); 0 means no pop-up attack
      * @param noise noise sources: engines, body, launch ({@link Noise}); audible range via {@link Hearing}
      * @param radar how SAM sees/engages it ({@code defense.Radar})
      * @param article real article specifications: mass, dimensions, engines, real speeds, impact conditions,
@@ -351,7 +353,7 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     public record Airframe(Supplier<EntityType<? extends StrikeProjectile>> entity, double gameCruise, double gameDive,
                            @Nullable Handling handling, double gameHeight, double clearance, double reliefSeconds, double noseLength,
                            float health, double gameRange, double reachPad, @Nullable LaunchProfile launchProfile, double gameVisibleLeg,
-                           boolean popUp, Noise noise, Signature radar, Article article, @Nullable Ballistic ballistic) {
+                           double impactAngle, Noise noise, Signature radar, Article article, @Nullable Ballistic ballistic) {
         /**
          * Launch-booster thrust over time ({@link ThrustCurve}: flame, light, launch cloud, sound); null if no
          * jettisoned-booster launcher start.
@@ -428,36 +430,35 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
         /**
          * Attack geometry at {@code x}, from the airframe at that scale's speeds ({@link Attack}): the turn circle
          * cancels an attack only beyond the dive envelope's own turn radius at cruise speed, which the dive still swings
-         * onto; a pop-up ({@link #popUp}) starts where a pull-up
-         * to the climb angle and the dive from it reach the target ({@link #popUpRange}), and needs the heading settled
-         * before it.
+         * onto; a pop-up ({@link #impactAngle}) starts where a pull-up
+         * to the climb angle and the dive from it reach the target ({@link #popUpRange}).
          */
         public Attack attack(double x) {
             if (handling == null) return Attack.NONE;
             double v = cruiseSpeed(x);
             double reattack = handling.dive().radius(v);
-            if (!popUp) return new Attack(reattack, 0, 0);
-            double range = popUpRange(x);
-            return new Attack(reattack, range, range + v * ua.zentix.incoming.guidance.FlightController.COURSE * handling.cruise().lag());
+            return new Attack(reattack, impactAngle <= 0 ? 0 : popUpRange(x));
         }
 
         /**
          * Horizontal distance from the target where the pop-up starts at {@code x}, blocks: the pull-up arc to the climb
-         * angle γ at the sustained load (R·sin γ, rising R·(1 − cos γ)) after the response delay, then the climb until
-         * the dive cannot wait ({@code guidance.Autopilot#withinTurn}: proportional navigation at dive speed asks the whole
-         * dive envelope, N·v²·sin(γ + δ)/D = a, δ the line's depression from the pop-up height). The dive's arc from
-         * there meets the target at about γ + 2δ below the horizon.
+         * angle γ at the sustained load (R·sin γ, rising R·(1 − cos γ)) after the response delay, then the climb to the
+         * dive's commit point. From there an arc at the dive load and dive speed (radius R_d) turns the path from γ up to
+         * the arrival angle ι down, R_d·(sin ι + sin γ) forward and R_d·(cos γ − cos ι) down, onto the line through the
+         * target at ι; the line keeps the last {@code FlightController#NAVIGATION} response lags of travel, where
+         * proportional navigation finishes the dive.
          */
         public double popUpRange(double x) {
             double v = cruiseSpeed(x), vd = diveSpeed(x);
             Envelope cruise = handling.cruise(), dive = handling.dive();
-            double gamma = Math.toRadians(handling.climbAngle()), r = cruise.radius(v);
-            double height = cruiseHeight(x) + r * (1 - Math.cos(gamma));
-            double k = ua.zentix.incoming.guidance.FlightController.NAVIGATION * vd * vd / dive.accel();
-            double d = k * Math.sin(gamma);
-            for (int i = 0; i < 8; i++) d = k * Math.sin(gamma + Math.atan(height / d));
+            double gamma = Math.toRadians(handling.climbAngle()), iota = Math.toRadians(impactAngle);
+            double r = cruise.radius(v), rd = dive.radius(vd);
+            double line = ua.zentix.incoming.guidance.FlightController.NAVIGATION * vd * dive.lag();
+            double commitX = line * Math.cos(iota) + rd * (Math.sin(iota) + Math.sin(gamma));
+            double commitH = line * Math.sin(iota) + rd * (Math.cos(gamma) - Math.cos(iota));
+            double climb = Math.max(0, commitH - cruiseHeight(x) - r * (1 - Math.cos(gamma))) / Math.tan(gamma);
             double delay = v * cruise.lag() * (1 + ua.zentix.incoming.guidance.FlightController.PATH);
-            return delay + r * Math.sin(gamma) + d * Math.cos(Math.atan(height / d));
+            return delay + r * Math.sin(gamma) + climb + commitX;
         }
 
         /** Terrain sensor reach on world flight scale, blocks: {@link #reliefSeconds} at cruise. */
@@ -649,12 +650,14 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
                          int climbTicks, double immediateDivePitch, double immediateDivePad, double divePitch) {}
 
     /**
-     * Bomber level changes, release ETA and departure, in blocks, ticks and degrees. Gameplay tuning, not real physics.
-     * Pitch/yaw gains are fractions of angular error corrected per tick; pitchPerBlock is degrees per block.
+     * Bomber release ETA and departure, in blocks, ticks and degrees (gameplay tuning, not real physics); its pitch
+     * and heading follow the shared laws ({@link Handling}).
+     *
+     * @param egressTurnTicks the departure turn: for this many ticks after release the heading is commanded
+     *                        {@code egressYawLead}° past the present one, to the break side
+     * @param turnClearance   on the final leg the heading loop lets go this far before the release point
      */
-    public record Bombing(int fallTicks, double levelChangePitch, double pitchPerBlock, int egressTicks,
-                          double egressPitch, double egressPitchGain, int egressTurnTicks, double egressYawLead,
-                          double egressYawGain, double cruisePitchGain, double turnClearance, double cruiseYawGain) {}
+    public record Bombing(int fallTicks, int egressTicks, int egressTurnTicks, double egressYawLead, double turnClearance) {}
 
     /**
      * Unguided rocket timing and off-world trajectory limits. Gameplay tuning, not real motor/flight physics.
@@ -713,12 +716,11 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      *
      * @param reattackMin within this horizontal range, turning-circle condition does not cancel attack: the dive
      * envelope's turn at cruise speed swings onto the point (v²/a_dive)
-     * @param terminalRange popup starts this far from target (0 none): {@link Airframe#popUpRange}
-     * @param popUpMinRange minimum approach distance for popup: closer lacks climb room; exceeds {@code
-     * terminalRange} by attack-heading acquisition distance
+     * @param terminalRange the pop-up starts this far from the target (0 none): {@link Airframe#popUpRange}; a closer
+     * approach climbs at once
      */
-    public record Attack(double reattackMin, double terminalRange, double popUpMinRange) {
-        static final Attack NONE = new Attack(0, 0, 0);
+    public record Attack(double reattackMin, double terminalRange) {
+        static final Attack NONE = new Attack(0, 0);
     }
 
     /** Final straight target leg on world flight scale, blocks ({@link #finalLeg(double)}). */
@@ -1201,10 +1203,11 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
 
     /**
      * B-2 (game values, not physical): 8.55 g, the 690-block turn at 240 m/s (a real B-2 turns far wider); rolls at
-     * 160°/s, response 0.25 s; heavy, slow speed change.
+     * 160°/s, response 0.25 s; climbs and descends at up to 6° (a heavy bomber's level change and departure climb,
+     * est.); heavy, slow speed change.
      */
-    static final Handling BOMBER_HANDLING = new Handling(8.55, 8.55, 160, 0.25, 15, 12, 0.02, 0.02, null,
-            new Bombing(20, 6, 0.15, 400, -6, 0.05, 60, 20, 0.08, 0.1, 40, 0.1));
+    static final Handling BOMBER_HANDLING = new Handling(8.55, 8.55, 160, 0.25, 6, 6, 0.02, 0.02, null,
+            new Bombing(20, 400, 60, 20, 40));
 
     /**
      * GBU-57 fall ({@link #BOMB_ARTICLE}): game drag, sea-level terminal speed √(g/drag) ≈ 11 blocks/tick;
@@ -1245,15 +1248,22 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
             Launch.GUIDED,
             new Route(() -> IncomingConfig.SERVER.droneFlightTime, 300, 0, 3, 30_000), Tracking.CAMERA, LauncherRack.DRONE, Blast.DRONE, false, 0.6f,
             new Airframe(() -> ModEntities.DRONE.get(), 2.5, 3.5, DRONE_HANDLING, 45, 20, 5.12, 1.83, 12, 900 * 2.5, 4.3,
-                    DRONE_LAUNCH, 0, false,
+                    DRONE_LAUNCH, 0, 0,
                     DRONE_NOISE, new Signature(1.0, true), DRONE_ARTICLE, null),
             null, Munition.single(() -> ModItems.SHAHED.get()), null);
+
+    /**
+     * Cruise missile arrival angle, degrees below the horizon (chosen game value: no Tomahawk terminal dive angle is
+     * published; a pop-up and dive is its terminal manoeuvre): a building whose top is seen from the aim at up to this
+     * angle does not take the hit.
+     */
+    static final double MISSILE_IMPACT = 60;
 
     /**
      * Tomahawk cruise missile ({@link #MISSILE_ARTICLE}). Game (not physical): 160 m/s (8 blocks/tick, ≈580 km/h,
      * real 250), slower so the approach stays visible (the 512-block in-world leg takes ~3 s) and a SAM still meets
      * it inside its 1500-block engagement range (~9 s), yet three times the Shahed so it reads as a jet;
-     * terrain-hugging 12 blocks, popup/dive to 10 blocks/tick. Turns keep their radii ({@link #MISSILE_HANDLING}), so route and attack
+     * terrain-hugging 12 blocks, popup/dive to 10 blocks/tick, arriving {@link #MISSILE_IMPACT}° down. Turns keep their radii ({@link #MISSILE_HANDLING}), so route and attack
      * geometry are in blocks; the in-world leg and range are in flight time. Booster brings speed to
      * ~3.4, below cruise; turbine accelerates afterward without downward jump. Final 512 blocks in-world, beyond
      * 12-chunk render distance, making approach visible from its edge even with lower simulation distance.
@@ -1266,7 +1276,7 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
             Launch.GUIDED,
             new Route(() -> IncomingConfig.SERVER.missileFlightTime, 500, 0, 1.5, 30_000), Tracking.POINT, LauncherRack.MISSILE, Blast.MISSILE, false, 0.5f,
             new Airframe(() -> ModEntities.CRUISE_MISSILE.get(), 8, 10, MISSILE_HANDLING, 12, 12, 3.2, 2.96, 8, 700 * 8, 6.5,
-                    MISSILE_LAUNCH, 512, true,
+                    MISSILE_LAUNCH, 512, MISSILE_IMPACT,
                     MISSILE_NOISE, new Signature(0.7, true), MISSILE_ARTICLE, null),
             null, Munition.single(() -> ModItems.CRUISE_MISSILE.get()), null);
 
@@ -1279,10 +1289,10 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     public static final WeaponSpec BUNKER = new WeaponSpec(WeaponType.SirenKind.AIR_RAID, 20, Salvo.gaps(60, 80), new Warhead(false, true, false),
             Launch.BOMBER,
             new Route(() -> IncomingConfig.SERVER.bomberFlightTime, 145, 0, 1.5, 30_000), Tracking.POINT, null, Blast.NONE, true, 0.5f,
-            new Airframe(() -> ModEntities.BOMBER.get(), BOMBER_SPEED, BOMBER_SPEED, BOMBER_HANDLING, 170, 30, 0, 8.5, 0, 120 * BOMBER_SPEED, 0, null, 0, false,
+            new Airframe(() -> ModEntities.BOMBER.get(), BOMBER_SPEED, BOMBER_SPEED, BOMBER_HANDLING, 170, 30, 0, 8.5, 0, 120 * BOMBER_SPEED, 0, null, 0, 0,
                     BOMBER_NOISE, new Signature(0.15, true), BOMBER_ARTICLE, null),
             new Airframe(() -> ModEntities.BUNKER_BUSTER.get(), BOMBER_SPEED, Math.max(BOMBER_SPEED, BOMB_TERMINAL), null, 0, 12, 0, BombDrop.NOSE, 0, 300 * BOMB_TERMINAL,
-                    BombDrop.REACH_PAD, null, 0, false,
+                    BombDrop.REACH_PAD, null, 0, 0,
                     BOMB_NOISE, new Signature(0.1, false), BOMB_ARTICLE, BOMB_FALL),
             Munition.single(() -> ModItems.BUNKER_BUSTER.get()), null);
 
@@ -1303,7 +1313,7 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     public static final WeaponSpec NUKE = new WeaponSpec(WeaponType.SirenKind.NUCLEAR, 0, Salvo.gaps(200, 300), new Warhead(true, false, true),
             Launch.ICBM,
             new Route(null, 0, 0, 0, 0), Tracking.POINT, null, Blast.NONE, false, 0.5f,
-            new Airframe(() -> ModEntities.ICBM.get(), 25, 25, null, 0, 12, 0, 9, 0, ICBM_ASCENT.burnTicks() * 25, 0, null, 0, false,
+            new Airframe(() -> ModEntities.ICBM.get(), 25, 25, null, 0, 12, 0, 9, 0, ICBM_ASCENT.burnTicks() * 25, 0, null, 0, 0,
                     ICBM_NOISE, new Signature(1.0, false), ICBM_ARTICLE, null),
             null, Munition.single(() -> ModItems.ICBM.get()), ICBM_ASCENT);
 
@@ -1319,7 +1329,7 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     public static final WeaponSpec ROCKET = new WeaponSpec(WeaponType.SirenKind.MISSILE, 8, new Salvo(8, 12, 12, 15, Lanes.NONE), Warhead.CONVENTIONAL,
             Launch.ROCKET,
             new Route(null, 0, 600, 0, 0), Tracking.POINT, LauncherRack.ROCKET, Blast.ROCKET, false, 0.5f,
-            new Airframe(() -> ModEntities.ROCKET.get(), 4, 4, null, 0, 4, 0, 1.45, 2, 2400 * 4, 1.5, null, 0, false,
+            new Airframe(() -> ModEntities.ROCKET.get(), 4, 4, null, 0, 4, 0, 1.45, 2, 2400 * 4, 1.5, null, 0, 0,
                     ROCKET_NOISE, new Signature(1.0, false), ROCKET_ARTICLE, ROCKET_FLIGHT),
             null, new Munition(() -> ModItems.GRAD_ROCKETS.get(), LauncherRack.ROCKET.slots()), null);
 
@@ -1336,7 +1346,7 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
             Launch.LOITER,
             new Route(null, 0, 500, 0, 15_000), Tracking.CAMERA, LauncherRack.LOITER, Blast.DRONE, false, 0.5f,
             new Airframe(() -> ModEntities.LOITER.get(), 1.6, 4.0, LOITER_HANDLING, 45, 25, 35 / 32.0, 0.87, 4, 2400 * 1.6, 3.0,
-                    new LaunchProfile(4, 10, 0.16, 4, -8), 0, false,
+                    new LaunchProfile(4, 10, 0.16, 4, -8), 0, 0,
                     LOITER_NOISE, new Signature(0.5, true), LOITER_ARTICLE, null),
             null, Munition.single(() -> ModItems.LANCET.get()), null);
 }

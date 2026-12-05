@@ -191,7 +191,6 @@ class AutopilotPropertiesTest {
                     Ground g = (px, pz) -> Mth.floor(px) == 0 && Mth.floor(pz) == mz ? ground + 40 : ground;
                     Vec3 aim = new Vec3(x, ground + 0.5, 1500);
                     MissileAutopilot missile = new MissileAutopilot(air);
-                    missile.approach(1500);
                     Vec3 start = phase == FlightPhase.CLIMB ? new Vec3(x, ground + 2, 0) : new Vec3(x, missile.airborneAltitude(aim, ground), 0);
                     String end = straightFlight(g, start, phase, phase == FlightPhase.CLIMB ? 1.5 : air.cruiseSpeed(), air, aim, mz + 10,
                             c -> missile.fly(c, aim, aim, true));
@@ -267,7 +266,6 @@ class AutopilotPropertiesTest {
         double y = drone != null ? drone.airborneAltitude(start, aim, surface) : missile.airborneAltitude(aim, surface);
         start = new Vec3(start.x, y, start.z);
         Model c = new Model(ground, start, air.cruiseSpeed());
-        if (missile != null) missile.approach(Math.sqrt(aim.subtract(start).horizontalDistanceSqr()));
 
         Route route = null;
         if (s.routed) {

@@ -514,9 +514,18 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
      */
     protected final double pathToAim() {
         Vec3 aim = tracker == null ? position() : tracker.point();
+        double flown = pathTo(aim);
+        return route != null && !route.finished() ? flown : Math.max(position().distanceTo(aim), flown);
+    }
+
+    /**
+     * Horizontal path to {@code aim} as flown ({@link #pathToAim} without the straight-line floor): remaining route, or
+     * direct without route, on this projectile's {@link #turning}, blocks.
+     */
+    protected final double pathTo(Vec3 aim) {
         Route.Turning t = turning();
         if (route != null && !route.finished()) return route.flown(position(), flight.forward(), aim, t);
-        return Math.max(position().distanceTo(aim), Route.flownDirect(position(), flight.forward(), aim, t));
+        return Route.flownDirect(position(), flight.forward(), aim, t);
     }
 
     /**
@@ -1207,13 +1216,6 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
     /** Route complete (or absent): final leg to target. */
     protected boolean onFinalLeg() {
         return route == null || route.finished();
-    }
-
-    /** Horizontal path to {@code aim}: remaining route, or direct if absent, as flown ({@link #pathToAim}), blocks. */
-    protected final double horizontalPathTo(Vec3 aim) {
-        Route.Turning t = Route.Turning.of(airframe().turnRadius(cruiseSpeed()));
-        if (route != null && !route.finished()) return route.flown(position(), flight.forward(), aim, t);
-        return Route.flownDirect(position(), flight.forward(), aim, t);
     }
 
     private void syncAim() {

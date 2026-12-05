@@ -72,19 +72,12 @@ public class CruiseMissileEntity extends StrikeProjectile {
             super.launch(start, target, targetPoint, owner);
         }
         speed = AIR.cruiseSpeed();
-        autopilot.approach(Math.sqrt(targetPoint.subtract(start).horizontalDistanceSqr()));
         setPhase(FlightPhase.CRUISE);
     }
 
     @Override
     protected void onRetarget() {
         autopilot.retarget(craft, tracker.point());
-    }
-
-    /** Route complete: popup only if the final leg to target has room (operator waypoints can leave a short leg). */
-    @Override
-    protected void onRouteDone(Vec3 aim) {
-        autopilot.approach(bearingTo(aim).horizontal());
     }
 
     @Override
@@ -114,7 +107,6 @@ public class CruiseMissileEntity extends StrikeProjectile {
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
-        autopilot.setPopUp(!tag.contains("pop_up") || tag.getBoolean("pop_up"));
         // Saved at a higher cruise speed (2.3.0 and earlier): now flies at the new one; route speed drops automatically
         // to cruise, but popup would retain the old speed. Remaining path in blocks is speed-independent (range).
         if (savedCruiseSpeed(tag) > AIR.cruiseSpeed()) speed = Math.min(speed, AIR.cruiseSpeed());
@@ -129,7 +121,6 @@ public class CruiseMissileEntity extends StrikeProjectile {
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
-        tag.putBoolean("pop_up", autopilot.popUp());
         tag.putDouble("cruise_speed", AIR.cruiseSpeed());
     }
 }

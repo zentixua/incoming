@@ -163,7 +163,7 @@ public class LoiterEntity extends StrikeProjectile {
             case TERMINAL -> (int) Math.ceil(position().distanceTo(aim) / Math.max(speed, AIR.cruiseSpeed()));
             case LOITER -> strikeNow ? diveTicks() : Math.max(0, loiterTicks - phaseAge()) + diveTicks();
             default -> {
-                double toOrbit = Math.max(0, horizontalPathTo(aim) - orbitRadius());
+                double toOrbit = Math.max(0, pathTo(aim) - orbitRadius());
                 yield (int) Math.ceil(toOrbit / AIR.cruiseSpeed()) + launchTicksLeft() + (strikeNow ? diveTicks() : loiterTicks + diveTicks());
             }
         };
@@ -181,7 +181,7 @@ public class LoiterEntity extends StrikeProjectile {
             case TERMINAL -> super.plannedPathLeft();
             case LOITER -> (strikeNow ? 0 : Math.max(0, loiterTicks - phaseAge()) * AIR.cruiseSpeed()) + dive;
             default -> {
-                double toOrbit = Math.max(0, horizontalPathTo(tracker.point()) - orbitRadius());
+                double toOrbit = Math.max(0, pathTo(tracker.point()) - orbitRadius());
                 yield toOrbit + (strikeNow ? 0 : loiterTicks * AIR.cruiseSpeed()) + dive;
             }
         };

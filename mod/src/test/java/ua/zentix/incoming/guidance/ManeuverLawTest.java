@@ -264,7 +264,6 @@ class ManeuverLawTest {
         double y = drone != null ? drone.airborneAltitude(start, aim, surface) : missile.airborneAltitude(aim, surface);
         start = new Vec3(start.x, y, start.z);
         AutopilotPropertiesTest.Model c = new AutopilotPropertiesTest.Model(ground, start, air.cruiseSpeed());
-        if (missile != null) missile.approach(distance);
         Route route = null;
         if (bypass) {
             Vec3 direct = aim.subtract(start);

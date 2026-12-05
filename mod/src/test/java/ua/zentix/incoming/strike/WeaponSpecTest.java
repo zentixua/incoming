@@ -137,7 +137,9 @@ class WeaponSpecTest {
         assertTrue(attack.terminalRange() > a.handling().dive().radius(a.diveSpeed()));
         assertTrue(attack.terminalRange() <= WeaponSpec.MISSILE.finalLeg());
         assertTrue(a.visibleLeg() > a.handling().dive().radius(a.diveSpeed()));
-        assertTrue(attack.popUpMinRange() > attack.terminalRange());
+        // Guide (weapons.md, the missile): the pop-up starts about 1400 blocks out and the dive arrives about 60° down.
+        assertEquals(1400, attack.terminalRange(), 50);
+        assertEquals(60, a.impactAngle(), 1.0e-9);
     }
 
     /** The last straight section accommodates two turning radii: the projectile exits the detour onto the target course before the attack. */

@@ -170,7 +170,6 @@ class InterceptShareTest {
                     : GROUND + air.cruiseHeight();
             pos = new Vec3(start.x, y, start.z);
             speed = air.cruiseSpeed();
-            if (missile != null) missile.approach(Math.sqrt(aim.subtract(pos).horizontalDistanceSqr()));
             // B-2 goes above the release point and further in a straight line
             flight.set(FlightController.anglesTo(pos, new Vec3(aim.x, y, aim.z))[0], 0);
         }

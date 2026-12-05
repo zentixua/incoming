@@ -295,10 +295,11 @@ loaded: it reads the saved height of each place, and for land nobody has explore
 knows the ground but not trees or buildings. Chunks still saved in the pre-1.18 format stay unknown to it until they load. A heightmap already
 converted to the current format remains usable even if the chunk still needs terrain below zero. It flies over a hill on its way and dives behind it. It does not look for a
 way around through valleys: the route is yours to set. If a hill, the rim of a pit or a building hides the target, the
-missile climbs until the path opens or it needs to commit to the dive. Its pop-up starts about 800 blocks before the
-target. A steep obstacle right next to the target (for example, a building 20 blocks taller than the target and 20
-blocks away) can take the hit. If a turn or a new target leaves the target too close to dive on, the missile flies
-on, turns around and comes back. A roof or wall can
+missile climbs until the path opens or it needs to commit to the dive. Its pop-up starts about 1400 blocks before the
+target, and it dives onto the target about 60° down. A steep obstacle right next to the target (for example, a
+building 40 blocks taller than the target and 20 blocks away) can take the hit. A missile given a new target closer
+than that dives less steeply, the closer the flatter. If a turn or a new target leaves the target too close to dive
+on, the missile flies on, turns around and comes back. A roof or wall can
 take the hit when the aim point is inside a closed building. Use the bomb to reach a target beneath a roof.
 
 ## Grad

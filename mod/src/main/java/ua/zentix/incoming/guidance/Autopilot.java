@@ -374,7 +374,9 @@ public final class Autopilot {
 
     /**
      * Share of the sustained load the altitude hold pulls with to meet its setpoint ({@code Craft#holdAltitude}): the
-     * remainder stays for the response lag and a turn at the same time.
+     * remainder stays for the response lag and a turn at the same time. Chosen value: the pitch plane takes its
+     * acceleration first, so a turn flown during the pull keeps √(1 − 0.5²) ≈ 87 % of the load, its radius within 15 % of
+     * the one the route planned with ({@link FlightController} pitch plane first).
      */
     public static final double PULL_SHARE = 0.5;
 
