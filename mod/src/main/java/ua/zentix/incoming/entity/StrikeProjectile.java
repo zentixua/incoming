@@ -1489,7 +1489,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
      * preordering makes them ready by arrival. Only projectiles using terrain sensing ({@code reliefLookahead}).
      */
     private void surveyAhead(ServerLevel level) {
-        if (airframe().reliefLookahead() <= 0 || age % 20 != 0) return;
+        if (airframe().reliefLookahead() <= 0 || age % TerrainSurvey.RENEW_TICKS != 0) return;
         Vec3 aim = tracker.point(), pos = position();
         Vec3 wp = route != null && !route.finished() ? route.current() : null;
         double left = SURVEY_AHEAD;
