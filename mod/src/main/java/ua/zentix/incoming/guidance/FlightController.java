@@ -46,6 +46,8 @@ public final class FlightController {
     private float bank;
     /** Normal acceleration in the pitch plane, blocks/tick², > 0 pitching nose down. */
     private double normal;
+    /** Fin slew rate, °/tick ({@link #finPitch}); NaN until the fins steer (after a load: derived from {@link #normal}). */
+    private double finRate = Double.NaN;
     /** Lateral acceleration the airframe has built up, blocks/tick², > 0 toward increasing yaw. */
     private double lateral;
     /** Heading change of the last tick, degrees (for the model and tests). */
@@ -61,6 +63,7 @@ public final class FlightController {
         FlightController c = new FlightController(yaw, pitch);
         c.bank = bank;
         c.normal = normal;
+        c.finRate = finRate;
         c.lateral = lateral;
         c.yawRate = yawRate;
         return c;
@@ -215,6 +218,22 @@ public final class FlightController {
         float next = (float) (pitch + rate);
         pitch = Mth.clamp(next, -MAX_PITCH, MAX_PITCH);
         if (pitch != next) normal = 0;
+    }
+
+    /**
+     * Fin pitch slew of a falling bomb: as {@link #slewPitch}, but the fins hold their rate, °/tick, while the body
+     * speeds up in the fall (fin authority grows with dynamic pressure); re-deriving it from {@link #normal} at the new
+     * speed would bleed it away tick by tick and leave the bomb short of its steep terminal dive. Pitch stops at
+     * {@link #MAX_PITCH} keeping the rate, so the nose stays at the stop.
+     */
+    public void finPitch(double commandRate, double speed, double maxRate, double maxAccel) {
+        double v = Math.max(speed, WeaponSpec.MIN_SPEED);
+        double rate = Double.isNaN(finRate) ? Math.toDegrees(normal / v) : finRate;
+        double w = Mth.clamp(commandRate, -maxRate, maxRate);
+        rate += Mth.clamp(w - rate, -maxAccel, maxAccel);
+        finRate = rate;
+        normal = v * Math.toRadians(rate);
+        pitch = (float) Mth.clamp(pitch + rate, -MAX_PITCH, MAX_PITCH);
     }
 
     /** {@link #slewPitch} toward pitch {@code target}: rate = error × {@code gain}. */

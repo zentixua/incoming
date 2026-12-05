@@ -71,7 +71,7 @@ public final class BombDrop {
         // (at bomb height or above, already passed) means simply fall steeply, without relying on controls.
         boolean below = a[1] >= MIN_DIVE && !passed(pos, aim, flight.yaw());
         float floor = Math.min(MIN_DIVE, flight.pitch());
-        flight.slewPitch(3.2 * speed * ((below ? a[1] : FALL_PITCH) - flight.pitch()) / Math.max(pos.distanceTo(aim), 1.0), speed, FIN_RATE, FIN_ACCEL);
+        flight.finPitch(3.2 * speed * ((below ? a[1] : FALL_PITCH) - flight.pitch()) / Math.max(pos.distanceTo(aim), 1.0), speed, FIN_RATE, FIN_ACCEL);
         if (flight.pitch() < floor) flight.set(flight.yaw(), floor);
         if (below && horizontal > 8) flight.slewYaw(a[0], 0.15, 3.0, 0.3);
         double drag = fall.at(pos.y, speed);
