@@ -390,7 +390,7 @@ public final class IncomingConfig {
                             "lowers its own detail (below LOW too) while the volumes take more graphics card time a frame than the setting",
                             "allows, but not while Flashback exports a video.",
                             "OFF leaves only the dust close around you and falling ash of a nuclear blast: no dust wall, no pall or base surge",
-                            "(and it does not muffle sounds), no glow around fire. The fireball, the mushroom cloud, the water column and the",
+                            "(and it does not muffle sounds), no glow around fire while glow is AUTO. The fireball, the mushroom cloud, the water column and the",
                             "smoke of other strikes stay, at LOW.")
                     .translation("incoming.config.effects_quality").defineEnum(ClientConfigMigration.QUALITY, EffectsQuality.MEDIUM);
             glow = b.comment("The glow around fire, fireballs, flashes and rocket flames. AUTO follows the effects quality (none at OFF, finer",

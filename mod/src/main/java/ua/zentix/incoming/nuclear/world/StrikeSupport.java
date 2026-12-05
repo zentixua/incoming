@@ -364,7 +364,8 @@ public final class StrikeSupport {
 
     /**
      * Up to {@link #CHECK_UNIT} removals against the snapshots: one the snapshot no longer shows empty (a block put back,
-     * a support built in the hole since the blast) is no loss of support. After the last, start the solve.
+     * a support built in the hole since the blast) is no loss of support; strike rubble resting there is
+     * ({@link StrikeRemovals#looseRubble}). After the last, start the solve.
      */
     private void check() {
         if (checking == null) checking = removed.keySet().iterator();
@@ -373,7 +374,11 @@ public final class StrikeSupport {
             long at = checking.nextLong();
             int x = BlockPos.getX(at), y = BlockPos.getY(at), z = BlockPos.getZ(at);
             ChunkShot s = shots.get(ChunkPos.asLong(x >> 4, z >> 4));
-            if (s != null && y >= minY && y < maxY && Blast.props(s.raw(x & 15, y, z & 15)).bearing()) continue;
+            if (s != null && y >= minY && y < maxY) {
+                BlockState now = s.raw(x & 15, y, z & 15);
+                // strike rubble that came to rest in the hole holds nothing up: still a loss
+                if (Blast.props(now).bearing() && (source == null || !source.looseRubble(at, now))) continue;
+            }
             losses.put(at, removed.get(at));
         }
         if (!checking.hasNext()) start();

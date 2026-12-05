@@ -2,6 +2,7 @@ package ua.zentix.incoming.nuclear.world;
 
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
@@ -16,16 +17,26 @@ import java.util.function.Function;
 public final class StrikeRemovals {
     private final LinkedHashSet<Source> active = new LinkedHashSet<>();
     private Long2ObjectOpenHashMap<Chunk> chunks = new Long2ObjectOpenHashMap<>();
-    /** Journal entries of each position ({@link #heldForPeer}), kept and pruned with the journal. */
-    private final Long2IntOpenHashMap journaled = new Long2IntOpenHashMap();
+    /** Open sources removing each position ({@link #openRemoval}). */
+    private final Long2IntOpenHashMap open = new Long2IntOpenHashMap();
     private @Nullable Entry first, last;
     private long sequence;
+    /**
+     * Loose rubble that came to rest while sources are open (position → the state it rests as, {@link #looseRubble}): thrown
+     * pieces, a collapse's direct landings and its live falling blocks where they land. Forgotten when no source is open.
+     */
+    private final Long2ObjectOpenHashMap<BlockState> rubble = new Long2ObjectOpenHashMap<>();
+    /** A collapse's live falling rubble still in flight ({@link #falling}). */
+    private final it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<net.minecraft.world.entity.item.FallingBlockEntity> falling =
+            new it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<>();
 
     /** The original impact's claim context. Its overlap interval begins at its first structural removal. */
     public final class Source {
         private final Function<ServerLevel, Explosion> attribution;
         private long began;
         private long ended = Long.MAX_VALUE;
+        /** Positions this source removed while open. */
+        private final LongOpenHashSet mine = new LongOpenHashSet();
 
         private Source(Function<ServerLevel, Explosion> attribution) {
             this.attribution = attribution;
@@ -37,6 +48,7 @@ public final class StrikeRemovals {
 
         public void record(long at, BlockState was) {
             long now = ++sequence;
+            if (ended == Long.MAX_VALUE && mine.add(at)) open.addTo(at, 1);
             if (began == 0) {
                 began = now;
                 active.add(this);
@@ -44,7 +56,6 @@ public final class StrikeRemovals {
             long chunk = ChunkPos.asLong(BlockPos.getX(at) >> 4, BlockPos.getZ(at) >> 4);
             Chunk list = chunks.computeIfAbsent(chunk, key -> new Chunk());
             Entry entry = new Entry(at, was, this, now, chunk);
-            journaled.addTo(at, 1);
             if (list.last == null) list.first = entry;
             else list.last.nextInChunk = entry;
             list.last = entry;
@@ -56,14 +67,22 @@ public final class StrikeRemovals {
 
         public void close() {
             ended = ++sequence;
+            for (long p : mine) if (open.addTo(p, -1) <= 1) open.remove(p);
+            mine.clear();
             if (!active.remove(this)) return;
             if (active.isEmpty()) {
                 chunks = new Long2ObjectOpenHashMap<>();
-                journaled.clear();
                 first = last = null;
+                rubble.clear();
+                falling.clear();
             } else {
                 prune(StrikeSupport.INDEX_UNIT);
             }
+        }
+
+        /** {@link StrikeRemovals#looseRubble} of this source's journal. */
+        boolean looseRubble(long at, BlockState now) {
+            return StrikeRemovals.this.looseRubble(at, now);
         }
 
         /** Pin the end of this chunk's journal at the same instant as its block snapshot. */
@@ -74,15 +93,45 @@ public final class StrikeRemovals {
     }
 
     /**
-     * Whether {@code at} ({@link BlockPos#asLong}) is a removal in the journal while an open source other than {@code self}
-     * is active: that source's collapse snapshots restore journaled removals as its own losses of support, so a block put
-     * there (even into {@code self}'s own hole) reads to it as a support built back and makes its plan stale. A cell
-     * an open peer removed is in the journal too.
+     * Whether {@code at} ({@link BlockPos#asLong}) is a removal of an open source other than {@code except}: a strike whose
+     * area is still held (its collapse may still solve that cell), so nothing may be placed there yet.
      */
-    public boolean heldForPeer(long at, @Nullable Source self) {
-        if (journaled.get(at) <= 0) return false;
-        for (Source s : active) if (s != self) return true;
-        return false;
+    public boolean openRemoval(long at, @Nullable Source except) {
+        int n = open.get(at);
+        if (n > 0 && except != null && except.mine.contains(at)) n--;
+        return n > 0;
+    }
+
+    /**
+     * Strike rubble came to rest at {@code at} ({@link BlockPos#asLong}) as {@code state}. Loose rubble lying in a hole or
+     * beside a block that loses its support is no support built back: an open collapse whose plan meets it there keeps
+     * its plan ({@link #looseRubble}); else one strike's rubble in a salvo stops another's collapse after its replans.
+     * Server thread.
+     */
+    public void rubble(long at, BlockState state) {
+        if (!active.isEmpty()) rubble.put(at, state);
+    }
+
+    /** A collapse's live falling rubble: recorded as {@link #rubble} where it lands ({@link #onEntityLeave}). */
+    public void falling(net.minecraft.world.entity.item.FallingBlockEntity e) {
+        if (!active.isEmpty()) falling.add(e);
+    }
+
+    /** Whether {@code now} at {@code at} is strike rubble that came to rest there ({@link #rubble}). */
+    public boolean looseRubble(long at, BlockState now) {
+        BlockState rested = rubble.get(at);
+        return rested != null && rested == now;
+    }
+
+    /** A falling block lands by placing its block and discarding itself: live collapse rubble is recorded where it landed. */
+    public static void onEntityLeave(net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent event) {
+        if (!(event.getEntity() instanceof net.minecraft.world.entity.item.FallingBlockEntity e) || !(event.getLevel() instanceof ServerLevel level)) return;
+        StrikeRemovals removals = ua.zentix.incoming.strike.StrikeWorld.get(level).collapseRemovals();
+        if (!removals.falling.remove(e) || e.getRemovalReason() != net.minecraft.world.entity.Entity.RemovalReason.DISCARDED) return;
+        BlockPos at = e.blockPosition();
+        if (!ua.zentix.incoming.util.Terrain.ready(level, at)) return;
+        BlockState now = level.getBlockState(at);
+        if (now.is(e.getBlockState().getBlock())) removals.rubble(at.asLong(), now);
     }
 
     public Source source(Function<ServerLevel, Explosion> attribution) {
@@ -93,7 +142,6 @@ public final class StrikeRemovals {
         long oldest = active.getFirst().began;
         for (int i = 0; i < limit && first != null && first.source.ended < oldest; i++) {
             Entry entry = first;
-            if (journaled.addTo(entry.at, -1) <= 1) journaled.remove(entry.at);
             Chunk list = chunks.get(entry.chunk);
             if (entry == list.last) chunks.remove(entry.chunk);
             else list.first = entry.nextInChunk;

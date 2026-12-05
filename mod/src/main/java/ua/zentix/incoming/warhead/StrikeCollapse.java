@@ -345,9 +345,10 @@ final class StrikeCollapse implements UnitQueue.Job {
         // a support built back into the hole while the solve ran: the plan no longer describes the world
         for (int i = 0; holes.hasNext(); i++) {
             BlockPos at = BlockPos.of(holes.nextLong());
-            if (Terrain.ready(level, at) && StrikeSupport.bearing(level.getBlockState(at))) {
+            BlockState now;
+            if (Terrain.ready(level, at) && holds(level, at.asLong(), now = level.getBlockState(at))) {
                 // the solve decides again whether what it holds up still lacks support
-                replan(level, refilled(at));
+                replan(level, refilled(at, now));
                 prepared = true;
                 return;
             }
@@ -489,7 +490,8 @@ final class StrikeCollapse implements UnitQueue.Job {
 
     /**
      * A load-bearing block now beside {@code p} where the solve saw none ({@link StrikeSupport.Result#watch}) or in one of
-     * the holes it took as lost: the plan no longer describes what holds {@code p}. Its chunk and neighbours are ready
+     * the holes it took as lost: the plan no longer describes what holds {@code p}. Strike rubble that came to rest there
+     * ({@link ua.zentix.incoming.nuclear.world.StrikeRemovals#looseRubble}) is no such block. Its chunk and neighbours are ready
      * ({@link #writable}).
      */
     private @Nullable String stale(ServerLevel level, BlockPos p, BlockPos.MutableBlockPos m) {
@@ -497,14 +499,28 @@ final class StrikeCollapse implements UnitQueue.Job {
         for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
             m.setWithOffset(p, d);
             long q = m.asLong();
-            if (!watch.contains(q) && !lost.contains(q) || !StrikeSupport.bearing(level.getBlockState(m))) continue;
-            return lost.contains(q) ? refilled(m) : "a support beside " + p.toShortString();
+            if (!watch.contains(q) && !lost.contains(q)) continue;
+            BlockState now = level.getBlockState(m);
+            if (!holds(level, q, now)) continue;
+            return lost.contains(q) ? refilled(m, now) : "a support beside " + p.toShortString() + " (" + name(now) + ")";
         }
         return null;
     }
 
-    private String refilled(BlockPos at) {
-        return (support.peerLoss(at.asLong()) ? "a peer removal refilled at " : "a removed block is back at ") + at.toShortString();
+    /**
+     * A block at {@code at} that holds up what the plan drops: load-bearing, and not strike rubble that came to rest there
+     * (loose rubble of this strike's or a peer's, {@link ua.zentix.incoming.nuclear.world.StrikeRemovals#looseRubble}).
+     */
+    private static boolean holds(ServerLevel level, long at, BlockState st) {
+        return StrikeSupport.bearing(st) && !StrikeWorld.get(level).collapseRemovals().looseRubble(at, st);
+    }
+
+    private String refilled(BlockPos at, BlockState now) {
+        return (support.peerLoss(at.asLong()) ? "a peer removal refilled at " : "a removed block is back at ") + at.toShortString() + " (" + name(now) + ")";
+    }
+
+    private static String name(BlockState st) {
+        return net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.getBlock()).toString();
     }
 
     /** Sable reads block-entity shapes at the origin on a block change: the fall writes once that chunk is loaded. */
@@ -668,6 +684,7 @@ final class StrikeCollapse implements UnitQueue.Job {
         double[] off = StrikeSupport.spread(from.getX(), from.getY(), from.getZ(), fall);
         FallingBlockEntity e = FallingBlockEntity.fall(level, from, rubble);
         CraterFalls.markRubble(e, area.rules().debrisStay());
+        if (area.rules().debrisStay()) StrikeWorld.get(level).collapseRemovals().falling(e);
         // where it comes to rest (as the direct landing puts it): claim-protected there, it falls but places nothing
         int x = Mth.floor(from.getX() + 0.5 + off[0]), z = Mth.floor(from.getZ() + 0.5 + off[1]);
         if (area.rules().debrisStay() && Terrain.ready(level, x >> 4, z >> 4)
@@ -718,11 +735,10 @@ final class StrikeCollapse implements UnitQueue.Job {
                 int y = rest(level, x, from.getY(), z, m) + 1;
                 BlockPos at = new BlockPos(x, y, z);
                 BlockState there = level.getBlockState(at);
-                // under water rubble sinks away, as in the nuclear pile (RuinPlanner#buries); a removed cell another open
-                // strike's collapse may count as lost is left (a block there reads to it as a support built back)
-                if (y < level.getMaxBuildHeight() && FallingBlock.isFree(there) && there.getFluidState().isEmpty() && area.claims().allows(level, at)
-                        && !StrikeWorld.get(level).collapseRemovals().heldForPeer(at.asLong(), area.collapseSource())) {
+                // under water rubble sinks away, as in the nuclear pile (RuinPlanner#buries)
+                if (y < level.getMaxBuildHeight() && FallingBlock.isFree(there) && there.getFluidState().isEmpty() && area.claims().allows(level, at)) {
                     ColumnScar.replace(level, at, there, l.state());
+                    StrikeWorld.get(level).collapseRemovals().rubble(at.asLong(), level.getBlockState(at));
                     stats.placed++;
                     n++;
                 }

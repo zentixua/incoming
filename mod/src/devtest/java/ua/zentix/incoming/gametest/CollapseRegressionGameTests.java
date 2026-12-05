@@ -268,11 +268,14 @@ public final class CollapseRegressionGameTests {
                 }).thenSucceed();
     }
     /**
-     * Two Grad rockets into one brick house a few ticks apart, with rubble on: the first strike's thrown rubble lands
-     * while the second's collapse is open, and neither collapse may be stopped by it. What stays up is held by the law.
+     * Grad rockets two at a time into four two-storey brick houses, the second 1 to 10 ticks after the first, with rubble
+     * on: one strike's rubble lands while other strikes' collapses are open (their windows reach the neighbouring houses).
+     * Nobody builds here, so no collapse may replan: a piece in a hole another collapse counts as lost reads to it as a
+     * support built back, and after {@code MAX_REPLANS} such pieces it stops with unsupported blocks standing. What stays up
+     * is held by the law.
      */
     @GameTest(template = "range", batch = "collapse_rubble_overlap", timeoutTicks = 2400, skyAccess = true)
-    public static void twoRocketsIntoOneHouseLeaveNothingHanging(GameTestHelper h) {
+    public static void rocketPairsIntoHousesLeaveNothingHanging(GameTestHelper h) {
         var debris = IncomingConfig.SERVER.debrisStay;
         var fire = IncomingConfig.SERVER.fire;
         boolean debrisWas = debris.get(), fireWas = fire.get();
@@ -283,14 +286,36 @@ public final class CollapseRegressionGameTests {
             fire.set(fireWas);
         });
         CollapseGameTests.ground(h);
-        var house = CollapseGameTests.block(h, 24, 39, 28, 35, 2, true);
+        List<String> replans = new java.util.concurrent.CopyOnWriteArrayList<>();
+        var logger = (org.apache.logging.log4j.core.Logger) org.apache.logging.log4j.LogManager.getLogger(Incoming.class.getName());
+        var counter = new org.apache.logging.log4j.core.appender.AbstractAppender("incoming-collapse-replans", null, null, true,
+                org.apache.logging.log4j.core.config.Property.EMPTY_ARRAY) {
+            @Override
+            public void append(org.apache.logging.log4j.core.LogEvent e) {
+                String m = e.getMessage().getFormattedMessage();
+                if (m.startsWith("Collapse at ") && (m.contains(" replanned: ") || m.contains(" stopped: "))) replans.add(m);
+            }
+        };
+        counter.start();
+        logger.addAppender(counter);
+        StrikeGameTests.afterTest(h, () -> {
+            logger.removeAppender(counter);
+            counter.stop();
+        });
         var level = h.getLevel();
-        Warheads.testDetonate(level, ua.zentix.incoming.strike.WeaponType.ROCKET, h.absoluteVec(new Vec3(27.5, GROUND + 2, 31.5)),
-                CollapseGameTests.striker(level, ua.zentix.incoming.strike.WeaponType.ROCKET), 0x47524144L);
-        h.runAfterDelay(4, () -> Warheads.testDetonate(level, ua.zentix.incoming.strike.WeaponType.ROCKET,
-                h.absoluteVec(new Vec3(30.5, GROUND + 3, 30.5)), CollapseGameTests.striker(level, ua.zentix.incoming.strike.WeaponType.ROCKET), 0x47524145L));
+        var rocket = ua.zentix.incoming.strike.WeaponType.ROCKET;
+        int[] delays = {1, 3, 6, 10};
+        java.util.Map<BlockPos, BlockState> house = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < delays.length; i++) {
+            int z0 = 4 + i * 15;
+            house.putAll(CollapseGameTests.block(h, 20, 35, z0, z0 + 7, 2, true));
+            Vec3 first = h.absoluteVec(new Vec3(25.5, GROUND + 2, z0 + 3.5)), second = h.absoluteVec(new Vec3(29.5, GROUND + 5, z0 + 4.5));
+            long seed = 0x47524144L + i;
+            Warheads.testDetonate(level, rocket, first, CollapseGameTests.striker(level, rocket), seed);
+            h.runAfterDelay(delays[i], () -> Warheads.testDetonate(level, rocket, second, CollapseGameTests.striker(level, rocket), seed + 100));
+        }
         h.succeedWhen(() -> {
-            h.assertTrue(h.getTick() > 4 && ua.zentix.incoming.strike.StrikeWorld.get(level).idle(), "strikes unfinished");
+            h.assertTrue(h.getTick() > 10 && ua.zentix.incoming.strike.StrikeWorld.get(level).idle(), "strikes unfinished");
             var gone = CollapseGameTests.gone(h, house);
             List<BlockPos> hanging;
             try {
@@ -299,7 +324,8 @@ public final class CollapseRegressionGameTests {
                 throw new IllegalStateException(e);
             }
             h.assertTrue(gone.size() > 0, "nothing broke");
-            h.assertTrue(hanging.isEmpty(), "blocks left hanging after two overlapping strikes: " + hanging.size() + " of " + gone.size()
+            h.assertTrue(replans.isEmpty(), "rubble made collapses replan or stop: " + replans.size() + ", " + replans);
+            h.assertTrue(hanging.isEmpty(), "blocks left hanging after overlapping strikes: " + hanging.size() + " of " + gone.size()
                     + " gone, e.g. " + (hanging.isEmpty() ? "" : hanging.getFirst()));
         });
     }
