@@ -40,6 +40,11 @@ public final class DroneAutopilot {
     /** Line to target on approach. */
     private final Autopilot.Sightline sight = new Autopilot.Sightline();
     private final Autopilot.Reapproach reapproach = new Autopilot.Reapproach();
+
+    /** Flying past the target to come back to it ({@link Autopilot.Reapproach}), held from the last tick. */
+    public boolean extending() {
+        return reapproach.extending();
+    }
     /** Ticks until next forward-path check while the target line is blocked (not saved). */
     private int pathWait;
     /**
@@ -104,7 +109,7 @@ public final class DroneAutopilot {
             if (c.phaseAge() > 60 && Math.abs(cruiseAlt - c.position().y) < 6) c.setPhase(FlightPhase.CRUISE);
         }
         // Target inside turning circle: cancel dive, continue straight while climbing, and approach again.
-        boolean outOfTurn = reapproach.update(c, nav, n, air.attack().reattackMin(), turn.envelope(), finalLeg);
+        boolean outOfTurn = reapproach.update(c, nav, n, air.attack().reattackMin(), air.reachPad(), turn.envelope(), finalLeg);
         if (outOfTurn && c.phase() == FlightPhase.TERMINAL) c.setPhase(FlightPhase.CRUISE);
         // Dive as soon as target reaches the required angle, even while still climbing (nearby target, retargeting);
         // check target line last: block trace costs more than other conditions. Do not check during dive: the dive arc lies

@@ -35,6 +35,9 @@ public final class FlightController {
      */
     public static final double NAVIGATION = 3;
 
+    /** Nose pitch limit, degrees either way: the path never turns past vertical. */
+    public static final float MAX_PITCH = 89;
+
     private static final double G = Ballistics.GRAVITY;
 
     private float yaw;
@@ -88,7 +91,7 @@ public final class FlightController {
 
     public void set(float yaw, float pitch) {
         this.yaw = Mth.wrapDegrees(yaw);
-        this.pitch = Mth.clamp(pitch, -89f, 89f);
+        this.pitch = Mth.clamp(pitch, -MAX_PITCH, MAX_PITCH);
     }
 
     /** Nose direction (unit vector). */
@@ -108,7 +111,7 @@ public final class FlightController {
         // An envelope switch (dive to cruise) takes the airframe's present acceleration down to the new limit at once.
         normal = Mth.clamp(normal + (command - normal) * e.follow(), -e.accel(), e.accel());
         float next = (float) (pitch + Math.toDegrees(normal / v));
-        pitch = Mth.clamp(next, -89f, 89f);
+        pitch = Mth.clamp(next, -MAX_PITCH, MAX_PITCH);
         // At the stop nothing turns further: no acceleration winds up against it.
         if (pitch != next) normal = 0;
     }
@@ -121,14 +124,27 @@ public final class FlightController {
     /**
      * Dive at a point: proportional navigation in the pitch plane, a = {@link #NAVIGATION}·v²·sin(λ − θ)/D (λ the
      * line's pitch, θ the nose's, D the range): gentle far out, firm near the target, within the dive envelope.
+     * <p>
+     * A steep line whose arc through the point (tangent to the path, it ends at 2λ − θ) would turn past the stop
+     * {@link #MAX_PITCH}: the dive flies the arc that turns vertical right over the point instead, radius h / (1 − sin θ)
+     * at horizontal range h, so a = v²·(1 − sin θ)/h. At 2λ − θ = 90° it equals the N = 2 arc. Proportional
+     * navigation there would aim beyond vertical: the nose stops at the limit with the point drifting behind it, and its
+     * early pull drops the path onto a roof the dive was committed over ({@code DroneDiveTest}).
      */
     public void arcPitch(double losPitch, double speed, double distance, WeaponSpec.Envelope e) {
         double v = Math.max(speed, WeaponSpec.MIN_SPEED);
-        // Within one response time of the target the airframe can no longer follow a new command: the guidance holds
-        // its acceleration (blind range, Zarchan ch. 2), else the command grows as 1/D faster than the lag and the nose
-        // overshoots in the last ticks.
-        double a = distance <= v * e.lag() ? normal
-                : NAVIGATION * v * v * Math.sin(Math.toRadians(losPitch - pitch)) / Math.max(distance, 1.0);
+        double a;
+        if (distance <= v * e.lag()) {
+            // Within one response time of the target the airframe can no longer follow a new command: the guidance
+            // holds its acceleration (blind range, Zarchan ch. 2), else the command grows as 1/D faster than the lag
+            // and the nose overshoots in the last ticks.
+            a = normal;
+        } else if (2 * losPitch - pitch > MAX_PITCH) {
+            double h = distance * Math.cos(Math.toRadians(losPitch));
+            a = v * v * (1 - Math.sin(Math.toRadians(pitch))) / Math.max(h, 1.0);
+        } else {
+            a = NAVIGATION * v * v * Math.sin(Math.toRadians(losPitch - pitch)) / Math.max(distance, 1.0);
+        }
         steerPitch(Math.toDegrees(a / v), speed, e);
     }
 
@@ -197,7 +213,7 @@ public final class FlightController {
         rate += Mth.clamp(w - rate, -maxAccel, maxAccel);
         normal = v * Math.toRadians(rate);
         float next = (float) (pitch + rate);
-        pitch = Mth.clamp(next, -89f, 89f);
+        pitch = Mth.clamp(next, -MAX_PITCH, MAX_PITCH);
         if (pitch != next) normal = 0;
     }
 

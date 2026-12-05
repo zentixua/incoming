@@ -24,6 +24,11 @@ public final class MissileAutopilot {
     /** Line to target on approach. */
     private final Autopilot.Sightline sight = new Autopilot.Sightline();
     private final Autopilot.Reapproach reapproach = new Autopilot.Reapproach();
+
+    /** Flying past the target to come back to it ({@link Autopilot.Reapproach}), held from the last tick. */
+    public boolean extending() {
+        return reapproach.extending();
+    }
     /** Pre-dive popup only on a long approach. */
     private boolean popUp = true;
 
@@ -101,7 +106,7 @@ public final class MissileAutopilot {
         boolean diving = c.phase() == FlightPhase.TERMINAL;
         Autopilot.Turn turn = c.phase() == FlightPhase.CLIMB ? climbTurn : diving ? diveTurn : cruiseTurn;
         WeaponSpec.Attack attack = air.attack();
-        boolean outOfTurn = reapproach.update(c, nav, n, attack.reattackMin(), turn.envelope(), finalLeg);
+        boolean outOfTurn = reapproach.update(c, nav, n, attack.reattackMin(), air.reachPad(), turn.envelope(), finalLeg);
         if (outOfTurn && (c.phase() == FlightPhase.TERMINAL || c.phase() == FlightPhase.POP_UP)) c.setPhase(FlightPhase.CRUISE);
         boolean due = Autopilot.withinTurn(c, aim, b, h.dive(), air.diveSpeed());
         // The attack is flown in the vertical plane: it starts once the turn onto the target is done (a pop-up pulls

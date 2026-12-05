@@ -13,6 +13,11 @@ paths:
 - **Flight and air defense use our own game model** (Artem, 21.10): plausible and serious, not 1:1 real flight specs,
   guidance, radar or damage models. Shared class laws (inertia/bank, altitude-speed trade, gravity/drag/wind for
   unpowered, `guidance/`); game numbers in `WeaponSpec.Handling`, `Ballistic`, marked "not physical".
+- **The trajectory follows from the airframe's properties** (Artem, 05.12, permanent): a weapon declares speeds, load
+  limits (cruise and dive), roll rate, response lag, climb and descent angles; one shared law derives turn rate a/v,
+  radius v²/a, bank atan(a/g) and every manoeuvre distance (waypoint lead, pop-up, dive commit, reapproach, lanes), so
+  a speed change alone re-derives the flight. No per-tick angle or rate constants, no per-weapon steering numbers: a
+  path that looks wrong changes a property or the shared law.
 - Game projectile speeds in blocks/tick at flight scale 0 (`WeaponSpec.Airframe` game values, blended toward real by
   `strike/FlightScale`): Shahed 2.5/dive 3.5, loitering 1.6/dive 4, missile 8/dive 10, B-2 12, ICBM up to 25, SAM
   interceptor up to 14 (`defense/InterceptorSpec`); MLRS/bomb ballistic with drag, g = 0.0245 blocks/tick²
@@ -38,12 +43,18 @@ paths:
 - Laws in `guidance/`: `FlightController`, one manoeuvre law for every guided airframe (`docs/design/flight-control.md`):
   `Handling` gives load, dive load, roll rate, response lag (game values, not physical); the pitch plane takes its
   acceleration first, the turn gets the rest (√(a² − a_n²)); lateral acceleration follows its command with the lag,
-  bank = atan(a_lat/g) rate-limited by roll, yaw rate = g·tan(bank)/v_h. Turn rate a/v, radius v²/a; every lead,
-  pop-up, final leg and reapproach distance derives from `Envelope` (`radius`, `onset`); never add °/tick limits.
+  bank = atan(a_lat/g) rate-limited by roll, yaw rate = g·tan(bank)/v_h; distances from `Envelope` (`radius`, `onset`).
+  Dive `arcPitch`: PN N = 3, or where its arc would pass the 89° stop (`MAX_PITCH`) the arc turning vertical over the
+  aim.
   Bank is the synced `DATA_ROLL`, lerped on the client (`StrikeProjectile.roll(partial)`). `ManeuverLawTest` holds
   the load cap, steady level nose, roll-rate bound and v² radius;
   `Handling`/`Airframe.airspeed` (motor toward desired speed, climb trades `Handling.TRADE`·g·sin γ, capped
-  `diveSpeed`); `Route` (bypass, approach from behind, salvo lanes `inLane`, `WeaponSpec.Lanes`); operator route
+  `diveSpeed`); `Route` (bypass, approach from behind, salvo lanes `inLane`, `WeaponSpec.Lanes`; a corner over 90°
+  leads as a right angle; the lead's turn is measured from where the craft comes in, as it flies at the point, not
+  along the leg; `flown`, the path as flown, gives time to impact and range: counting the straight legs
+  announces a missile routed through a hairpin at a fraction of its flight and cuts its range; a turn point inside the
+  turn circle is passed on the turn; the reapproach follows the autopilot's own test and latch (`Route.Turning`,
+  `RouteTest`, scenario `missile_rail.point.beside`)); operator route
   `strike/Waypoints` (≤ 5 points, within 30 km, Lancet 15, checked by `ServerActions.routeProblem`; pop-up after points
   only for `Route.byOperator`; scenario `WAYPOINTS`); `Homing` (interceptor); `Ballistics` (gravity, quadratic drag,
   density, wind, 4 steps/tick; MLRS `aim` by Newton; wind and rail spread disperse a salvo); `Orbit` (loiter);
@@ -60,14 +71,16 @@ paths:
   `loiter_rail.point.hill.11`.
 - Attack: line `Autopilot.Sightline`; blocked (`Craft.clearAlong`) means no attack: missile stays in pop-up, Shahed
   cruises without climbing (a climb raises the nose and prevents a timely dive over the obstacle). Forced at
-  `Autopilot.lastChance` (the arc to the aim, 2v²sin ε/D one response lag on, needs the whole dive load), or, for a
+  `Autopilot.lastChance` (the arc to the aim, 2v²sin ε/D one response lag on, needs the whole dive load; where that arc
+  passes vertical, the turn to vertical, R·(1 − sin γ), needs the remaining horizontal range), or, for a
   covered aim only (`Craft.covered`), on overflight within one turn time (`Autopilot.overflight`): from high above the first never fires and a covered line never opens. Forcing an
   uncovered aim drives the Shahed into the building beside it (`ShahedCityGameTests`). A short approach's dive starts at
   `Autopilot.withinTurn` (PN N = 3); the missile's attack and the Shahed's dive start only on course
   (`Autopilot.onCourse`): pulling the whole load in the pitch plane leaves the turn none. Target inside the turn circle on the final leg:
   `Autopilot.Reapproach` latches fly-on until the aim is a turn beyond (`turnReach`), then turns back; waypoints are
-  flown by, never re-approached. Guards: `DroneDiveTest`, `MissileBuildingGameTests`, `AutopilotPropertiesTest`
-  (10 000 random flights; its `LIMITS` pins the missile's 580-block-turn misses).
+  flown by, never re-approached. Inside means inside by more than `reachPad`: an aim dead ahead at the roll-in
+  distance lies on the circle, and a hair of offset would cancel a dive for a tick (`DroneDiveTest` 70/54). Guards:
+  `DroneDiveTest`, `MissileBuildingGameTests`, `AutopilotPropertiesTest` (10 000 random flights, every one hits).
 
 ## Pitfalls
 - Round on a craft rail (`rideRail`): re-placed each tick on the rail's world point via `moveAlong` (no range spent), on

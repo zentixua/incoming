@@ -7,6 +7,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.guidance.DroneAutopilot;
+import ua.zentix.incoming.guidance.Route;
 import ua.zentix.incoming.strike.WeaponSpec;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.target.Target;
@@ -25,6 +26,12 @@ public class DroneEntity extends StrikeProjectile {
     private static final WeaponSpec.Airframe AIR = WeaponSpec.DRONE.airframe();
 
     private final DroneAutopilot autopilot = new DroneAutopilot(AIR);
+
+    /** Its autopilot flies past a target inside the turn circle and comes back ({@code DroneAutopilot}). */
+    @Override
+    protected Route.Turning turning() {
+        return Route.Turning.of(airframe(), cruiseSpeed(), autopilot.extending());
+    }
 
     public DroneEntity(EntityType<? extends DroneEntity> type, Level level) {
         super(type, level);

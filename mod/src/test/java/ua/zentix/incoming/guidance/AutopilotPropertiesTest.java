@@ -139,16 +139,6 @@ class AutopilotPropertiesTest {
      */
     record Outcome(String end, int ticks, double miss, double turn, double clearance, Vec3 at, boolean occluded) {}
 
-    /**
-     * Seeds the missile does not hit, pinned so that any other failure, or one of these turning into a hit, is seen.
-     * Both come from its 4.5 g cruise turn (580-block radius at 8 blocks/tick). 1216, 6537, 7996: a routed final leg
-     * whose turn ends 150-200 blocks before an aim 10-25 blocks down a pit; the line over the rim is blocked and the
-     * dive deadline ({@link Autopilot#lastChance}) has already come, so the dive meets the rim 65-85 blocks short. 1584,
-     * 7558: an airborne start a few hundred blocks off the aim flies out and back once, a retarget in the turn a second
-     * time, and the range runs out.
-     */
-    private static final java.util.Set<Long> LIMITS = java.util.Set.of(1216L, 6537L, 7996L, 1584L, 7558L);
-
     /** How many scenarios must at least cover the straight line to the target with relief on approach: otherwise the approach rule is not checked. */
     private static final int MIN_OCCLUDED = 300;
 
@@ -174,10 +164,7 @@ class AutopilotPropertiesTest {
             else if (o.turn > MAX_TURN) why = String.format(Locale.ROOT, "circling %.0f°", o.turn);
             else if (o.clearance < 0) why = String.format(Locale.ROOT, "on a cruise below the terrain at %.1f", -o.clearance);
             ends[o.end.equals("hit") ? 0 : o.end.equals("exhausted") ? 1 : 2]++;
-            if (why != null && !LIMITS.contains(s.seed())) failures.add(String.format(Locale.ROOT, "%s: %s on tick %d at %s, miss %.1f", s, why, o.ticks, o.at, o.miss));
-        }
-        for (long seed : LIMITS) {
-            if (outcomes.get((int) seed).end.equals("hit")) failures.add(scenarios.get((int) seed) + ": hits now, drop it from LIMITS");
+            if (why != null) failures.add(String.format(Locale.ROOT, "%s: %s on tick %d at %s, miss %.1f", s, why, o.ticks, o.at, o.miss));
         }
         String summary = "hits " + ends[0] + ", no stock " + ends[1] + ", about the relief " + ends[2] + ", the terrain covered the target on approach - " + occluded;
         System.out.println("AutopilotPropertiesTest: " + SCENARIOS + " scripts, " + summary);

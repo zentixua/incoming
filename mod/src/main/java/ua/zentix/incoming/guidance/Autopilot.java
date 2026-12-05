@@ -81,7 +81,7 @@ public final class Autopilot {
      * Farthest point of the turn circle from the projectile, blocks: its centre lies {@link WeaponSpec.Envelope#onset}
      * ahead and one radius aside. Beyond it no heading puts a point inside the circle.
      */
-    static double turnReach(double horizontalSpeed, WeaponSpec.Envelope e) {
+    public static double turnReach(double horizontalSpeed, WeaponSpec.Envelope e) {
         double r = e.radius(horizontalSpeed), ahead = e.onset(horizontalSpeed);
         return Math.hypot(ahead, r) + r;
     }
@@ -90,7 +90,10 @@ public final class Autopilot {
      * Reapproach ("extend and come back"): waypoint {@code nav} inside the turn circle (dive miss, target moved
      * sideways, airborne point where the target disappeared) cannot be reached by turning: cancel the attack, fly
      * straight with level wings until the point lies beyond the circle's reach ({@link #turnReach}), then turn back. Not
-     * within {@code reattackMin} horizontally: the proximity fuze covers small misses.
+     * within {@code reattackMin} horizontally: the proximity fuze covers small misses. Nor for a point inside the circle
+     * by no more than the craft's reach ({@code reach}, {@link WeaponSpec.Airframe#reachPad}): the turn passes within
+     * reach of it. A point dead ahead at the roll-in distance lies on the circle, and a hair of sideways offset would
+     * otherwise cancel a dive for a tick and cost the pull it needed.
      * <p>
      * The extension is held until then, not dropped at the circle's edge: a point on the edge is reached only by the
      * ideal sustained turn, and the real one (bank building with the response lag) runs a little wider, so turning at
@@ -106,7 +109,7 @@ public final class Autopilot {
          * ({@code target}): a waypoint is flown by, never extended for, and counts as passed once its perpendicular is
          * crossed nearby ({@link Route#update}).
          */
-        public boolean update(Craft c, Vec3 nav, Bearing toNav, double reattackMin, WeaponSpec.Envelope e, boolean target) {
+        public boolean update(Craft c, Vec3 nav, Bearing toNav, double reattackMin, double reach, WeaponSpec.Envelope e, boolean target) {
             if (!target) {
                 reset();
                 return false;
@@ -114,7 +117,7 @@ public final class Autopilot {
             // Another point (next waypoint, retarget): a moving target shifts by less than the projectile flies in a tick.
             if (point != null && point.distanceToSqr(nav) > c.speed() * c.speed()) extending = false;
             point = nav;
-            extending = next(extending, c.position(), c.flight(), c.speed(), nav, toNav, reattackMin, e);
+            extending = next(extending, c.position(), c.flight(), c.speed(), nav, toNav, reattackMin, reach, e);
             return extending;
         }
 
@@ -130,11 +133,12 @@ public final class Autopilot {
     }
 
     /** Next extension state for {@code pos}, nose {@code forward}, speed {@code speed} ({@link Reapproach}, {@link #track}). */
-    static boolean next(boolean extending, Vec3 pos, FlightController f, double speed, Vec3 nav, Bearing toNav, double reattackMin, WeaponSpec.Envelope e) {
+    static boolean next(boolean extending, Vec3 pos, FlightController f, double speed, Vec3 nav, Bearing toNav, double reattackMin, double reach,
+                        WeaponSpec.Envelope e) {
         if (toNav.horizontal() <= reattackMin) return false;
         Vec3 forward = f.forward();
         double fl = Math.sqrt(forward.x * forward.x + forward.z * forward.z);
-        if (insideTurn(pos, f, speed, nav, e)) return true;
+        if (insideTurn(pos, f, speed, nav, e, reach)) return true;
         return extending && toNav.horizontal() < turnReach(speed * fl, e);
     }
 
@@ -216,13 +220,20 @@ public final class Autopilot {
      * The last moment the dive still reaches the aim: the arc through it, tangent to the path (Park, Deyst and How, "A
      * New Nonlinear Guidance Logic for Trajectory Tracking", 2004: a = 2·v²·sin ε / D), asks for the whole dive
      * envelope at full dive speed {@code diveSpeed}, counted from where the airframe answers, one response lag of
-     * travel on. A blocked line delays the attack until here ({@link Sightline}): waiting for the line to open as long
-     * as the aim can still be reached keeps the dive over a house beside the aim instead of into its roof.
+     * travel on. That arc ends turned 2ε from the path; where this carries it past vertical ({@link
+     * FlightController#MAX_PITCH}), the path can only turn down to vertical, which takes R·(1 − sin γ) of horizontal
+     * travel from path angle γ (R = v²/a), and the deadline is that distance. A blocked line delays the attack until
+     * here ({@link Sightline}): waiting for the line to open as long as the aim can still be reached keeps the dive over
+     * a house beside the aim instead of into its roof.
      */
     static boolean lastChance(Craft c, Vec3 aim, Bearing toAim, WeaponSpec.Envelope dive, double diveSpeed) {
         double off = Math.min(90, offNose(c, aim));
-        double v = Math.max(diveSpeed, c.speed());
-        return 2 * v * v * Math.sin(Math.toRadians(off)) >= dive.accel() * Math.max(toAim.distance() - v * dive.lag(), 1);
+        double v = Math.max(diveSpeed, c.speed()), lead = v * dive.lag();
+        if (2 * v * v * Math.sin(Math.toRadians(off)) >= dive.accel() * Math.max(toAim.distance() - lead, 1)) return true;
+        double path = c.flight().pitch();
+        if (path + 2 * off <= FlightController.MAX_PITCH) return false;
+        double sine = Math.sin(Math.toRadians(path));
+        return toAim.horizontal() - lead * Math.cos(Math.toRadians(path)) <= dive.radius(v) * (1 - sine);
     }
 
     /**
@@ -326,7 +337,7 @@ public final class Autopilot {
 
     /** {@link Corridor#both} over the predicted path: [highest, needed now, column x, z, its top]. */
     private static double[] measure(Craft c, Vec3 nav, Turn turn, WeaponSpec.Airframe air, boolean extending) {
-        return Corridor.both(track(c, nav, turn, air.attack().reattackMin(), air.reliefLookahead(), extending), CORRIDOR_HALF_WIDTH,
+        return Corridor.both(track(c, nav, turn, air.attack().reattackMin(), air.reachPad(), air.reliefLookahead(), extending), CORRIDOR_HALF_WIDTH,
                 climb(c.speed(), air.handling()), c.reliefSurvey());
     }
 
@@ -415,7 +426,7 @@ public final class Autopilot {
      * {@link Reapproach}, starting from {@code extending}) for at most {@link #TRACK_TICKS} ticks, then straight. Current horizontal speed:
      * conservative during climb/descent.
      */
-    static double[] track(Craft c, Vec3 nav, Turn turn, double reattackMin, double lookahead, boolean extending) {
+    static double[] track(Craft c, Vec3 nav, Turn turn, double reattackMin, double reach, double lookahead, boolean extending) {
         Vec3 pos = c.position();
         double[] out = new double[2 * (TRACK_TICKS / TRACK_STEP + 3)];
         int n = 0;
@@ -427,7 +438,7 @@ public final class Autopilot {
         for (int t = 1; t <= TRACK_TICKS && travelled < lookahead; t++) {
             Vec3 here = new Vec3(x, pos.y, z);
             Bearing toNav = Bearing.of(here, nav);
-            extending = next(extending, here, f, step, nav, toNav, reattackMin, turn.envelope());
+            extending = next(extending, here, f, step, nav, toNav, reattackMin, reach, turn.envelope());
             steer(f, step, extending, toNav, turn, false);
             double yaw = Math.toRadians(f.yaw()), d = Math.min(step, lookahead - travelled);
             x -= Math.sin(yaw) * d;

@@ -33,8 +33,9 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
 | Properties | load n, dive load n_d, roll rate p, response τ, climb and descent angles, motor | `WeaponSpec.Handling(load, diveLoad, rollRate, response, climbAngle, descentAngle, accel, relax)`; `Envelope(accel, roll, lag)` per phase |
 | Course loop | ψ̇_c = Δψ / T_ψ | `FlightController.steerYaw/trackYaw`, `Autopilot.Turn` with T_ψ = `COURSE`·τ = 3τ |
 | Altitude | γ_c from the height error, limited by climb/descent and by a pull-out the load allows | `Craft.holdAltitude`: T = `HEIGHT`·`PATH`·τ, pull-out at `PULL_SHARE` of the load |
-| Dive | PN in the vertical plane, N = 3; inside one lag of travel the command holds (blind range) | `FlightController.arcPitch` |
-| Waypoints | fly-by at R·tan(Δψ/2) + roll-in distance | `Route.lead`: fillet bounded by the adjacent legs plus `Envelope.onset` |
+| Dive | PN in the vertical plane, N = 3; where its arc would pass vertical, the arc that turns vertical over the aim; inside one lag of travel the command holds (blind range) | `FlightController.arcPitch` |
+| Waypoints | fly-by at R·tan(Δψ/2) + roll-in distance | `Route.lead`: fillet of the turn from where the craft comes in (a corner over 90° as 90°) bounded by the adjacent legs plus `Envelope.onset` |
+| Path length | Dubins CS (turn, then the tangent) per leg, fillets at the corners, the reapproach | `Route.flown`: time to impact, range |
 | Lag and limit | first-order τ on each acceleration; ‖a‖ ≤ n·g | pitch plane first (terrain and dive), the turn gets √(a² − a_n²) |
 | Bank | φ_c = atan(a_lat/g), φ̇ ≤ p; ψ̇ = g·tan φ / v_h | `FlightController.build/turn`; bank saved, synced as `DATA_ROLL`, lerped on the client |
 | Terrain sensor | sample by distance | `Autopilot.ReliefSensor`: every `SENSE_STEP` 8 blocks, no sooner than 4 ticks; the answer is held, the setting column's climb allowance shrinks as it comes closer |
@@ -60,7 +61,30 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
   the craft orbits at 2R. Waypoints are flown by, never re-approached.
 - **Dive commit.** A short approach dives when PN with N = 3 would need the whole dive load (`withinTurn`); a blocked
   line waits until the N = 2 arc, counted one lag of travel on, needs it (`lastChance`), or, for a covered aim, until
-  overflight. No loop over a covered target.
+  overflight. No loop over a covered target. That arc ends turned 2ε from the path; where it would pass the 89° pitch
+  stop, the path can only turn down to vertical, which takes R·(1 − sin γ) of horizontal travel, and that is the
+  deadline.
+- **Steep dive.** Where the PN arc would pass the pitch stop (2λ − θ > 89°), the dive flies the arc that turns
+  vertical right over the aim, a = v²·(1 − sin θ)/h (equal to the N = 2 arc at the switch). PN there aims beyond
+  vertical: the nose stops at the limit and the aim drifts behind it, and its early pull drops the path onto the roof
+  of a house the dive was committed over. The widest arc that still ends over the aim is the highest path over it.
+- **Reach margin.** A target counts as inside the turn circle only by more than the craft's reach pad: the turn passes
+  within reach of a point closer to the circle. A point dead ahead at the roll-in distance lies on the circle, and a
+  hair of sideways offset would cancel a dive for a tick.
+- **Sharp waypoint.** A corner sharper than 90° starts as a right-angle one, one radius before the point: its
+  fillet would start ever farther out (tan(Δψ/2) grows without bound) and pass the point at R·(1/cos(Δψ/2) − 1),
+  never near it.
+- **Lead from the inbound direction.** The craft flies at each point, not along the planned leg (no cross-track
+  loop), so the fillet's Δψ is measured from where it comes in. Out of a detour hairpin on the missile's 580-block
+  radius it meets the entry point tens of degrees off the leg; the leg's own corner of a few degrees would give no
+  lead, and the craft would fly over the point with the target inside its turn circle and loop.
+- **Path as flown.** Time to impact and range count the path the law flies (`Route.flown`): a turn circle then the
+  tangent to each point, the fillet at each corner, a turn point inside the turn circle passed on the turn, and for a
+  Shahed or missile the reapproach by the autopilot's own test (`Route.Turning`: inside the circle by more than the
+  reach pad, beyond the reattack range, or already extending; out to `turnReach`, then the turn back). A missile
+  launched away from its target or routed through a hairpin flies up to several times its straight legs, and counting
+  the legs would announce it at a fraction of its flight time and give it too little range. Within the reattack range
+  the target counts straight, as the autopilot does not loop there, so the estimate does not jump near impact.
 - **Route plan.** A turn sharper than 90° onto the final leg ends R·(tan(Δψ/2) − 1) further along it, so the entry
   point moves out by that much, at most to half the route length (`Route.plan` with a radius).
 
@@ -85,13 +109,11 @@ short approach (`MissileSightlineTest`).
 ## Checks
 
 `ManeuverLawTest` (load at or under the envelope, steady level nose, bank within the roll rate, no circling, radius
-v²/a at two speeds), `AutopilotPropertiesTest` (10 000 random flights), `DroneDiveTest`, `MissileSightlineTest`,
-`RouteTest`, `SalvoLanesTest`, `OrbitTest`, `ClimbOutTest`, `WeaponSpecTest`, `FlightScaleTest`.
+v²/a at two speeds), `AutopilotPropertiesTest` (10 000 random flights, all hit), `DroneDiveTest` (a Shahed reaches an open point
+behind a house up to 70 blocks tall, 12–190 blocks before it), `MissileSightlineTest`,
+`RouteTest` (fillets, sharp corners, the path as flown), `SalvoLanesTest`, `OrbitTest`, `ClimbOutTest`, `WeaponSpecTest`, `FlightScaleTest`.
 
 ## Limits
 
 - The B-2's game turn (8.55 g) shows its honest bank, 83°; a real B-2 load (≈ 2.5 g) would turn on ≈ 2.3 km.
-- 5 of the 10 000 random flights miss (`AutopilotPropertiesTest.LIMITS`), all from the missile's 580-block turn: a
-  routed turn that ends 150–200 blocks before an aim down a pit (the dive meets the rim), and close airborne starts
-  whose fly-out and a retarget exhaust the range.
 - Lift falling with speed below corner speed is not modelled; launch turns stay gentle by guidance.

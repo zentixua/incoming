@@ -96,4 +96,92 @@ class RouteTest {
         assertTrue(op.byOperator(), "the launcher's point in front of the operator's points is still his route");
         assertTrue(Route.load(op.save()).byOperator());
     }
+
+    /**
+     * Path as flown ({@link Route#flown}): straight ahead it is the distance; a point behind costs a half turn (πR + D); a
+     * right-angle corner between long legs cuts 2R of legs for a quarter circle. This is what the time to impact and the
+     * range count, so a missile launched away from its target is not announced at half its real flight time.
+     */
+    @Test
+    void flownPathCountsTheTurns() {
+        double r = 580;
+        Route.Turning t = Route.Turning.of(r);
+        Vec3 south = new Vec3(0, 0, 1);
+        assertEquals(3000, Route.flownDirect(LAUNCH, south, LAUNCH.add(0, 0, 3000), t), 1e-6, "straight ahead");
+        assertEquals(Math.PI * r + 3000, Route.flownDirect(LAUNCH, south, LAUNCH.add(0, 0, -3000), t), 2 * r * r / 3000,
+                "behind: a half turn first");
+        Route corner = new Route(List.of(new Vec3(0, 0, 3000)), LAUNCH);
+        assertEquals(6000 - 2 * r + Math.PI / 2 * r, corner.flown(LAUNCH, south, new Vec3(3000, 64, 3000), t), 1e-6,
+                "right-angle fillet");
+        assertEquals(corner.remaining(LAUNCH, new Vec3(3000, 64, 3000)), corner.flown(LAUNCH, south, new Vec3(3000, 64, 3000),
+                Route.Turning.of(0)), 1e-9, "no radius: the legs");
+        Vec3 inside = LAUNCH.add(r / 2, 0, r / 4);
+        assertEquals(LAUNCH.distanceTo(inside), Route.flownDirect(LAUNCH, south, inside, t), 1e-6,
+                "inside the turn circle without a reapproach: straight");
+    }
+
+    /**
+     * A target inside the turn circle beyond the reattack range is flown past until it lies a circle's reach away
+     * ({@link Autopilot#turnReach}), then turned back to ({@link Autopilot.Reapproach}); within the reattack range it
+     * counts straight, the fuze covers it.
+     */
+    @Test
+    void targetInsideTheCircleCountsTheReapproach() {
+        double r = 580, reattack = 0.4 * r;
+        Route.Turning t = new Route.Turning(r, 0, reattack, 0, false);
+        Vec3 south = new Vec3(0, 0, 1);
+        Vec3 inside = LAUNCH.add(r / 2, 0, r / 4);
+        double along = r / 4, d2 = r * r / 4 + r * r / 16;
+        double out = along + Math.sqrt(along * along - d2 + 4 * r * r);
+        double back = Route.flownDirect(LAUNCH.add(south.scale(out)), south, inside, Route.Turning.of(r));
+        assertEquals(out + back, Route.flownDirect(LAUNCH, south, inside, t), 1e-6, "out to 2R, then the turn back");
+        assertTrue(out + back > Math.PI * r, "a loop, not the straight " + Math.sqrt(d2));
+        Vec3 close = LAUNCH.add(reattack * 0.9, 0, 0);
+        assertEquals(reattack * 0.9, Route.flownDirect(LAUNCH, south, close, t), 1e-6, "within the reattack range: straight");
+    }
+
+    /**
+     * Turn points inside the turn circle are passed on the turn ({@link Route#update}) and the turn goes on toward the
+     * next one. The operator route of scenario {@code missile_rail.point.waypoints.0} (a 150° corner, then points 315 and
+     * 660 blocks on): the missile flies 3680 blocks from its rail through one long turn. Counting the inside points
+     * straight gives 664 at launch, so the time to impact would read a fifth of the flight.
+     */
+    @Test
+    void turnPointsInsideTheCircleArePassedOnTheTurn() {
+        Vec3 rail = new Vec3(-383.55, 0, -98.43);
+        Vec3 heading = new Vec3(-Math.sin(Math.toRadians(118.7)), 0, Math.cos(Math.toRadians(118.7)));
+        Vec3 gate = rail.add(heading.scale(96));
+        Route route = Route.operator(List.of(new Vec3(-1012.1, 0, -441.96), new Vec3(-697.4, 0, -444.59), new Vec3(-476.5, 0, 176.2)), gate)
+                .after(gate, rail);
+        assertEquals(3680, route.flown(rail, heading, Vec3.ZERO, Route.Turning.of(580)), 3680 * 0.02);
+    }
+
+    /**
+     * The lead follows the turn the craft makes, from where it comes in: out of a wide hairpin at the detour point it
+     * meets the entry point 70° off the planned leg, whose own corner is a few degrees. The leg's corner would give it no
+     * lead, so it would fly over the point with the target inside its turn circle (scenario
+     * {@code missile_rail.player.target_gone.0}: a loop out of range).
+     */
+    @Test
+    void leadFollowsTheTurnFromWhereTheCraftComesIn() {
+        var e = H.cruise();
+        Vec3 from = new Vec3(0, 0, -1000), after = new Vec3(30, 0, 600);
+        Vec3 offLeg = new Vec3(-Math.sin(Math.toRadians(70)) * 800, 0, -Math.cos(Math.toRadians(70)) * 800);
+        double onLeg = Route.lead(from, Vec3.ZERO, after, SHAHED, e);
+        double off = Route.lead(from, offLeg, Vec3.ZERO, after, SHAHED, e);
+        assertEquals(onLeg, Route.lead(from, from, Vec3.ZERO, after, SHAHED, e), 1e-9, "on the leg: the leg's corner");
+        assertTrue(onLeg < e.onset(SHAHED) + 0.05 * e.radius(SHAHED), "a few degrees: hardly any lead " + onLeg);
+        assertEquals(e.radius(SHAHED) * Math.tan(Math.toRadians(70 - Math.toDegrees(Math.atan2(30, 600))) / 2) + e.onset(SHAHED), off, 1e-6,
+                "70° off the leg: the fillet of that turn");
+    }
+
+    /** A turn sharper than 90° starts one radius before the point, as a right-angle one: its fillet would start far out and pass the point wide. */
+    @Test
+    void sharpTurnStartsOneRadiusBeforeThePoint() {
+        var e = H.cruise();
+        double right = Route.lead(new Vec3(0, 0, -1000), Vec3.ZERO, new Vec3(1000, 0, 0), SHAHED, e);
+        double hairpin = Route.lead(new Vec3(0, 0, -1000), Vec3.ZERO, new Vec3(50, 0, -1000), SHAHED, e);
+        assertEquals(e.radius(SHAHED) + e.onset(SHAHED), right, 1e-9);
+        assertEquals(right, hairpin, 1e-9);
+    }
 }

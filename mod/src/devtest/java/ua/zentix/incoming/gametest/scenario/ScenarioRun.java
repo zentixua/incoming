@@ -34,6 +34,7 @@ import ua.zentix.incoming.entity.StrikeProjectile;
 import ua.zentix.incoming.entity.flight.ProximityFuse;
 import ua.zentix.incoming.gametest.StrikeGameTests;
 import ua.zentix.incoming.gametest.TicketProbe;
+import ua.zentix.incoming.guidance.Autopilot;
 import ua.zentix.incoming.guidance.BombDrop;
 import ua.zentix.incoming.guidance.FlightController;
 import ua.zentix.incoming.guidance.Route;
@@ -745,10 +746,19 @@ final class ScenarioRun {
         }
     }
 
-    /** Deadline: plan × 1,5 plus pursuit of the target (as the projectile itself extends the lifespan) and barrage circle. */
+    /**
+     * Deadline: plan × 1,5 plus pursuit of the target (as the projectile itself extends the lifespan) and barrage circle.
+     * A target that moved may end up inside the turn circle: the pursuit then includes one fly-out and back on the
+     * airframe's turn ({@code Autopilot.Reapproach}: out to the turn's reach, a half turn, back).
+     */
     private void checkDuration() {
         double cruise = cruiseSpeed();
         double chase = Math.min(TargetTracker.CHASE_BUDGET, targetTravel + retargetShift);
+        WeaponSpec.Airframe air = s.launch().weapon.spec().airframe();
+        if (chase > 0 && air.handling() != null) {
+            WeaponSpec.Envelope e = air.handling().cruise();
+            chase += 2 * Autopilot.turnReach(cruise, e) + Math.PI * e.radius(cruise);
+        }
         double loiter = s.launch().weapon == WeaponType.LOITER ? IncomingConfig.SERVER.loiterTime.get() * 20 * 1.2 + 25 : 0;
         // the ICBM does not fly to the target: it boosts for its whole first-stage burn, then is gone
         double boost = s.launch() == Scenario.Launch.ICBM ? WeaponSpec.NUKE.ascent().burnTicks() : 0;

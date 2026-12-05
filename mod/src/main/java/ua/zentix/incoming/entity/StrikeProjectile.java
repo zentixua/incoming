@@ -507,10 +507,24 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         return pathToAim() + descent();
     }
 
-    /** Target path: remaining route, or direct without route, blocks. */
+    /**
+     * Target path: remaining route, or direct without route, blocks, as flown on the airframe's turn from the present
+     * heading ({@link Route#flown}): a missile launched away from its target or round a sharp corner turns on hundreds of
+     * blocks, which the legs alone leave out of its time to impact and its range.
+     */
     protected final double pathToAim() {
         Vec3 aim = tracker == null ? position() : tracker.point();
-        return route != null && !route.finished() ? route.remaining(position(), aim) : position().distanceTo(aim);
+        Route.Turning t = turning();
+        if (route != null && !route.finished()) return route.flown(position(), flight.forward(), aim, t);
+        return Math.max(position().distanceTo(aim), Route.flownDirect(position(), flight.forward(), aim, t));
+    }
+
+    /**
+     * How this projectile turns, for its path estimate ({@link #pathToAim}): the airframe's cruise turn; a weapon whose
+     * autopilot flies past a target inside its turn circle and comes back ({@code Autopilot.Reapproach}) counts that too.
+     */
+    protected Route.Turning turning() {
+        return Route.Turning.of(airframe().turnRadius(cruiseSpeed()));
     }
 
     /**
@@ -1195,11 +1209,11 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         return route == null || route.finished();
     }
 
-    /** Horizontal path to {@code aim}: remaining route, or direct if absent, blocks. */
+    /** Horizontal path to {@code aim}: remaining route, or direct if absent, as flown ({@link #pathToAim}), blocks. */
     protected final double horizontalPathTo(Vec3 aim) {
-        if (route != null && !route.finished()) return route.remaining(position(), aim);
-        double dx = aim.x - getX(), dz = aim.z - getZ();
-        return Math.sqrt(dx * dx + dz * dz);
+        Route.Turning t = Route.Turning.of(airframe().turnRadius(cruiseSpeed()));
+        if (route != null && !route.finished()) return route.flown(position(), flight.forward(), aim, t);
+        return Route.flownDirect(position(), flight.forward(), aim, t);
     }
 
     private void syncAim() {
