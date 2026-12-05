@@ -26,6 +26,8 @@ class ManeuverLawTest {
     private static final int SEEDS = 12;
     /** Pitch rate below this, °/tick, is not a reversal: holding a level path trims by hundredths of a degree. */
     private static final double DEADBAND = 0.25;
+    /** Lancet dive pitch acceleration limit, °/tick² (400 °/s²): main's dive peaks at 0.6, the stop slam reached 4.1. */
+    private static final double LANCET_PITCH_ACCEL = 1.0;
     /** Load above the envelope allowed for the step: speed changes inside a tick and the turn is measured on the chord. */
     private static final double SLACK = 1.03;
 
@@ -82,6 +84,75 @@ class ManeuverLawTest {
             }
         }
         assertTrue(faults.isEmpty(), String.join("\n", faults));
+    }
+
+    /**
+     * A dive pulls one way: the nose steepens toward the aim without pitching back and forth (a Shahed whose gain grew
+     * as 1/D near the aim flipped its nose at the end; a Lancet tested its stop against another arc than it flew and
+     * slammed into 89° at 5.9°/tick).
+     */
+    @Test
+    void diveHoldsOneSenseOfPitch() {
+        List<String> faults = new ArrayList<>();
+        for (int s = 0; s < SEEDS; s++) {
+            for (boolean missile : new boolean[] {true, false}) {
+                List<Tick> log = fly(missile, zearth(s * 7919L + 3), false, s, missile ? 4000 : 2500);
+                int n = reversals(log.stream().filter(k -> k.phase == FlightPhase.TERMINAL).toList());
+                if (n > 0) faults.add(String.format(Locale.ROOT, "seed %d %s: %d terminal pitch reversals", s, missile ? "missile" : "drone", n));
+            }
+            List<Tick> dive = lancet(s).stream().filter(k -> k.phase == FlightPhase.TERMINAL).toList();
+            int n = reversals(dive);
+            double jerk = 0;
+            for (int i = 1; i < dive.size(); i++) jerk = Math.max(jerk, Math.abs(dive.get(i).dPitch - dive.get(i - 1).dPitch));
+            if (n > 0 || jerk > LANCET_PITCH_ACCEL) {
+                faults.add(String.format(Locale.ROOT, "seed %d lancet: %d pitch reversals, pitch accel %.2f°/tick²", s, n, jerk));
+            }
+        }
+        assertTrue(faults.isEmpty(), String.join("\n", faults));
+    }
+
+    private static int reversals(List<Tick> log) {
+        int reversals = 0, sign = 0;
+        for (Tick k : log) {
+            int now = Math.abs(k.dPitch) > DEADBAND ? (int) Math.signum(k.dPitch) : 0;
+            if (now != 0) {
+                if (sign != 0 && now != sign) reversals++;
+                sign = now;
+            }
+        }
+        return reversals;
+    }
+
+    /** A Lancet flies its orbit over the aim, then dives on it with {@link Dive}. */
+    static List<Tick> lancet(long seed) {
+        WeaponSpec.Airframe air = WeaponSpec.LOITER.airframe();
+        Autopilot.Turn cruiseTurn = Autopilot.Turn.cruise(air.handling());
+        SplittableRandom r = new SplittableRandom(seed);
+        Vec3 center = new Vec3(0, 64, 0);
+        Vec3 pos = new Vec3(r.nextDouble(-200, 200), 64 + air.cruiseHeight(), -300);
+        FlightController f = new FlightController((float) r.nextDouble(-180, 180), 0);
+        Orbit orbit = new Orbit(air.handling().loiter().radius(), r.nextBoolean() ? 1 : -1);
+        double speed = air.cruiseSpeed();
+        List<Tick> log = new ArrayList<>();
+        int diveAt = 400 + r.nextInt(200);
+        for (int t = 0; t < 2000 && pos.y > 64.5; t++) {
+            Vec3 before = f.forward();
+            float yaw0 = f.yaw(), pitch0 = f.pitch();
+            FlightPhase ph;
+            if (t < diveAt) {
+                orbit.steer(f, pos, center, Vec3.ZERO, speed, cruiseTurn);
+                f.holdPitch(0, speed, air.handling().cruise());
+                ph = FlightPhase.CRUISE;
+            } else {
+                Dive.steer(f, pos, speed, center, Vec3.ZERO, air.handling());
+                speed = Math.min(air.diveSpeed(), speed + 0.1);
+                ph = FlightPhase.TERMINAL;
+            }
+            Vec3 dir = f.forward();
+            log.add(new Tick(t, ph, speed, angle(before, dir), Mth.wrapDegrees(f.yaw() - yaw0), f.pitch() - pitch0, f.bank()));
+            pos = pos.add(dir.scale(speed));
+        }
+        return log;
     }
 
     /**
