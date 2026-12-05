@@ -165,7 +165,7 @@ class InterceptShareTest {
             this.aim = aim;
             drone = weapon == WeaponType.DRONE ? new DroneAutopilot(air) : null;
             missile = weapon == WeaponType.MISSILE ? new MissileAutopilot(air) : null;
-            orbit = weapon == WeaponType.LOITER ? new Orbit(air.handling().orbitRadius(air.cruiseSpeed(), 0), r.nextBoolean() ? 1 : -1) : null;
+            orbit = weapon == WeaponType.LOITER ? new Orbit(air.orbitRadius(0, 1), r.nextBoolean() ? 1 : -1) : null;
             double y = drone != null ? drone.airborneAltitude(start, aim, GROUND) : missile != null ? missile.airborneAltitude(aim, GROUND)
                     : GROUND + air.cruiseHeight();
             pos = new Vec3(start.x, y, start.z);
@@ -207,7 +207,7 @@ class InterceptShareTest {
             holdAltitude(aim.y + air.cruiseHeight(), h, h.cruise());
             orbit.steer(flight, pos, aim, Vec3.ZERO, speed, ua.zentix.incoming.guidance.Autopilot.Turn.cruise(h));
             if (phase == FlightPhase.CRUISE && orbit.captured(pos, aim, Vec3.ZERO, speed, flight.yaw())) setPhase(FlightPhase.LOITER);
-            double lap = 2 * Math.PI * air.handling().orbitRadius(air.cruiseSpeed(), 0) / speed;
+            double lap = 2 * Math.PI * air.orbitRadius(0, 1) / speed;
             if (phase == FlightPhase.LOITER && phaseAge() >= lap && FlightController.anglesTo(pos, aim)[1] >= 40) setPhase(FlightPhase.TERMINAL);
         }
 

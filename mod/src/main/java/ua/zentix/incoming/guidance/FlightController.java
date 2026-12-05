@@ -13,10 +13,11 @@ import ua.zentix.incoming.strike.WeaponSpec;
  * <ul>
  * <li>Pitch plane: the commanded pitch rate becomes a normal acceleration v·ω, limited to the envelope's
  * {@link WeaponSpec.Envelope#accel} and reached with its response lag; pitch rate = a / v.</li>
- * <li>Horizontal turn, bank-to-turn: the commanded turn rate becomes a lateral acceleration within what the pitch
- * plane leaves of the limit, reached with the response lag like the pitch plane's; the bank it needs (tan φ = a / g,
- * coordinated turn) follows no faster than the roll rate, and the heading turns at g·tan φ / v (Beard and McLain,
- * Small Unmanned Aircraft, eq. 9.15). Near a vertical path the heading turns like a roll about the path, no faster than the roll
+ * <li>Horizontal turn: the commanded turn rate becomes a lateral acceleration within what the pitch plane leaves of
+ * the limit, reached with the response lag like the pitch plane's. A bank-to-turn airframe rolls its lift onto it,
+ * tan φ = a_lat / (g·cos γ − a_n) in the flight-path frame (a level coordinated turn: tan φ = a / g, Beard and McLain,
+ * Small Unmanned Aircraft, eq. 9.15), no faster than the roll rate, and turns with the sideways share of its lift; a
+ * skid-to-turn airframe takes the lateral acceleration without rolling ({@link WeaponSpec.Steering}). Near a vertical path the heading turns like a roll about the path, no faster than the roll
  * rate.</li>
  * <li>Guidance loops run a fixed multiple of the response time slower than the airframe ({@link #COURSE},
  * {@link #PATH}): successive loop closure, so every weapon's turns follow from its own response time.</li>
@@ -254,11 +255,52 @@ public final class FlightController {
         turn(horizontalSpeed(speed), e);
     }
 
-    /** Lateral acceleration toward {@code command} with the response lag; the bank it needs, at the roll rate. */
+    /**
+     * Lateral acceleration toward {@code command} with the response lag; a bank-to-turn airframe rolls toward the bank
+     * that puts its lift on it ({@link #rollFor}) at the roll rate, a skid-to-turn one stays level.
+     */
     private void build(double command, double left, WeaponSpec.Envelope e) {
         lateral = Mth.clamp(lateral + (command - lateral) * e.follow(), -left, left);
-        double target = Math.toDegrees(Math.atan(lateral / G));
+        double target = e.steering() == WeaponSpec.Steering.SKID ? 0 : rollFor(lateral, lift(), bank);
         bank = (float) (bank + Mth.clamp(target - bank, -e.roll(), e.roll()));
+    }
+
+    /**
+     * Lift the airframe gives in the vertical plane of the path, blocks/tick² (> 0 toward the top of a level airframe):
+     * what holds the path against gravity, g·cos γ, plus the pull, minus the push ({@link #normal} > 0 is nose down).
+     */
+    private double lift() {
+        return G * Math.cos(Math.toRadians(pitch)) - normal;
+    }
+
+    /**
+     * Roll that aligns the lift line with the acceleration the path needs ({@link WeaponSpec.Steering#BANK}), degrees:
+     * tan φ = a_lat / a_lift in the flight-path frame. The lift line has two rolls that serve it, one lifting and one
+     * pushing; the airframe takes the one within ±90° (a push in the pitch plane rolls nothing instead of rolling
+     * inverted, BTT-90), unless it is already banked into this turn, the turn still needs more than the push
+     * (|a_lat| > |a_lift|) and the other one is nearer: a turn running into a pushover (a crest, the dive) rolls on past
+     * the knife edge and pulls, as a pilot does, instead of rolling back through level, where it would have no turn for
+     * the whole roll (bank within ±135°). A level turn banks atan(a/g); a pull or push alone rolls nothing.
+     */
+    static double rollFor(double lateral, double lift, double current) {
+        if (lateral == 0) return 0;
+        double target = lift == 0 ? Math.copySign(90, lateral) : Math.toDegrees(Math.atan(lateral / lift));
+        double across = target - Math.copySign(180, target);
+        if (lateral * current > 0 && Math.abs(target) > 15 && Math.abs(across - current) < Math.abs(target - current)) return across;
+        return target;
+    }
+
+    /**
+     * Share of the lateral acceleration a bank-to-turn airframe banked {@code bank}° delivers, 0..1: the sideways
+     * reach of its lift line against the one the turn needs, sin φ / sin Φ (Φ = {@link #rollFor}). Bank-to-turn
+     * autopilots roll first and pull once the lift line points into the turn: a lift line still on the other side of
+     * level gives no turn, never one the wrong way (Arrow 1985: lateral acceleration follows the roll loop). Pitch-plane
+     * demand stays with the pitch channel, as everywhere in this controller.
+     */
+    static double rolledIn(double lateral, double lift, double bank) {
+        if (lateral == 0) return 0;
+        double need = Math.sin(Math.toRadians(rollFor(lateral, lift, bank)));
+        return need == 0 ? 1 : Mth.clamp(Math.sin(Math.toRadians(bank)) / need, 0, 1);
     }
 
     /** Lateral acceleration the limit leaves: the pitch plane goes first (terrain), the turn gets the rest. */
@@ -271,12 +313,16 @@ public final class FlightController {
     }
 
     /**
-     * Coordinated turn: heading rate g·tan φ / v, never faster than a roll about the path. A bank built up before the
-     * pitch plane took more of the limit turns only with what is left ({@link #left}) while it eases off.
+     * Turn: a bank-to-turn airframe turns as far as its lift line has rolled toward the bank the turn needs
+     * ({@link #rolledIn}); once there, with the full lateral acceleration (heading rate g·tan φ / v in a level
+     * coordinated turn). A skid-to-turn airframe takes its lateral acceleration directly. Never faster than a
+     * roll about the path. A turn built up before the pitch plane took more of the limit turns only with what is left
+     * ({@link #left}) while it eases off.
      */
     private void turn(double horizontalSpeed, WeaponSpec.Envelope e) {
         double left = left(e);
-        double lateral = Mth.clamp(G * Math.tan(Math.toRadians(bank)), -left, left);
+        double side = e.steering() == WeaponSpec.Steering.SKID ? this.lateral : this.lateral * rolledIn(this.lateral, lift(), bank);
+        double lateral = Mth.clamp(side, -left, left);
         double rate = Math.toDegrees(lateral / horizontalSpeed);
         yawRate = (float) Mth.clamp(rate, -e.roll(), e.roll());
         yaw = Mth.wrapDegrees(yaw + yawRate);

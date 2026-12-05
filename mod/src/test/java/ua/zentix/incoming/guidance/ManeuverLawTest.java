@@ -30,6 +30,8 @@ class ManeuverLawTest {
     private static final double LANCET_PITCH_ACCEL = 1.0;
     /** Load above the envelope allowed for the step: speed changes inside a tick and the turn is measured on the chord. */
     private static final double SLACK = 1.03;
+    /** Dive bank of a Shahed or missile on course, degrees: the heading still trims (0.8° at most over these seeds). */
+    private static final double DIVE_BANK = 2;
 
     /** One tick of the flight log. */
     record Tick(int t, FlightPhase phase, double speed, double turnDeg, double dYaw, double dPitch, double bank) {
@@ -131,7 +133,7 @@ class ManeuverLawTest {
         Vec3 center = new Vec3(0, 64, 0);
         Vec3 pos = new Vec3(r.nextDouble(-200, 200), 64 + air.cruiseHeight(), -300);
         FlightController f = new FlightController((float) r.nextDouble(-180, 180), 0);
-        Orbit orbit = new Orbit(air.handling().orbitRadius(air.cruiseSpeed(), 0), r.nextBoolean() ? 1 : -1);
+        Orbit orbit = new Orbit(air.orbitRadius(0, 1), r.nextBoolean() ? 1 : -1);
         double speed = air.cruiseSpeed();
         List<Tick> log = new ArrayList<>();
         int diveAt = 400 + r.nextInt(200);
@@ -181,6 +183,81 @@ class ManeuverLawTest {
                     if (dived && log.getLast().phase != FlightPhase.TERMINAL) faults.add(name + ": left the dive, ended in " + log.getLast().phase);
                     if (heading > 360) faults.add(String.format(Locale.ROOT, "%s: turned %.0f° in all", name, heading));
                 }
+            }
+        }
+        assertTrue(faults.isEmpty(), String.join("\n", faults));
+    }
+
+    /**
+     * The roll law ({@link FlightController#rollFor}, BTT-90): a level turn banks atan(a/g), a pull or a push alone
+     * rolls nothing, a turning pull banks less than a level turn, a turn running into a push rolls on past the knife
+     * edge instead of back through level, and a turn fading under a push returns upright.
+     */
+    @Test
+    void rollFollowsTheLiftTheTurnNeeds() {
+        double g = Ballistics.GRAVITY;
+        assertEquals(Math.toDegrees(Math.atan(2)), FlightController.rollFor(2 * g, g, 0), 1e-9, "level 2 g turn");
+        assertEquals(0, FlightController.rollFor(0, -2 * g, 30), 0, "a push alone");
+        assertEquals(0, FlightController.rollFor(0, 3 * g, -30), 0, "a pull alone");
+        assertEquals(Math.toDegrees(Math.atan(0.5)), FlightController.rollFor(g, 2 * g, 0), 1e-9, "a turning pull");
+        assertEquals(Math.toDegrees(Math.atan(-2)), FlightController.rollFor(2 * g, -g, 0), 1e-9, "a turning push from level");
+        double into = FlightController.rollFor(2 * g, -g, 80);
+        assertTrue(into > 90 && into < 135, "a turn running into a push rolls past the knife edge: " + into);
+        double fading = FlightController.rollFor(0.1 * g, -g, 120);
+        assertTrue(Math.abs(fading) < 15, "a turn fading under a push returns upright: " + fading);
+        assertEquals(Math.toDegrees(Math.atan(2)), FlightController.rollFor(2 * g, g, -60), 1e-9, "a reversal rolls through level");
+        assertEquals(0, FlightController.rolledIn(2 * g, g, -20), 0, "a lift line on the far side of level gives no turn");
+        assertEquals(1, FlightController.rolledIn(2 * g, g, Math.toDegrees(Math.atan(2))), 1e-9, "rolled in: the whole turn");
+    }
+
+    /**
+     * Sustained level turns at the cruise load: the Shahed (bank-to-turn) banks atan(2) = 63.4°; the Lancet
+     * (skid-to-turn) turns at its 3 g without rolling. A pull-up or a push-over without a heading change rolls
+     * neither.
+     */
+    @Test
+    void steeringDecidesTheRoll() {
+        for (WeaponSpec spec : new WeaponSpec[] {WeaponSpec.DRONE, WeaponSpec.LOITER}) {
+            WeaponSpec.Handling h = spec.airframe().handling();
+            WeaponSpec.Envelope e = h.cruise();
+            double v = spec.airframe().cruiseSpeed();
+            boolean skid = h.steering() == WeaponSpec.Steering.SKID;
+            FlightController f = new FlightController(0, 0);
+            Autopilot.Turn turn = Autopilot.Turn.cruise(h);
+            for (int t = 0; t < 300; t++) {
+                f.steerYaw(f.yaw() + 120, turn.ticks(), v, e);
+                f.holdPitch(0, v, e);
+            }
+            String name = spec == WeaponSpec.DRONE ? "Shahed" : "Lancet";
+            assertEquals(skid ? 0 : Math.toDegrees(Math.atan(h.load())), f.bank(), 0.5, name + " bank in a level turn");
+            assertEquals(e.accel(), v * Math.toRadians(Math.abs(f.yawRate())), e.accel() * 0.02, name + " load in a level turn");
+            for (double pitch : new double[] {-25, 30}) {
+                FlightController p = new FlightController(0, 0);
+                for (int t = 0; t < 120; t++) {
+                    p.steerYaw(0, turn.ticks(), v, e);
+                    p.holdPitch(pitch, v, e);
+                }
+                assertEquals(0, p.bank(), 0, name + " bank pitching to " + pitch);
+            }
+        }
+    }
+
+    /**
+     * The dive does not bank for its pitch: the Lancet skids, so its orbit and dive roll nothing (the dive banked up to
+     * 86° and swung 14°/tick when bank was atan(a_lat/g) at any pitch); a Shahed's or missile's dive rolls only as far as
+     * its heading still turns.
+     */
+    @Test
+    void diveRollsOnlyForItsTurn() {
+        List<String> faults = new ArrayList<>();
+        for (int s = 0; s < SEEDS; s++) {
+            double lancet = lancet(s).stream().mapToDouble(k -> Math.abs(k.bank)).max().orElse(0);
+            if (lancet != 0) faults.add(String.format(Locale.ROOT, "seed %d lancet: bank %.1f°", s, lancet));
+            for (boolean missile : new boolean[] {true, false}) {
+                List<Tick> dive = fly(missile, zearth(s * 7919L + 3), false, s, missile ? 4000 : 2500).stream()
+                        .filter(k -> k.phase == FlightPhase.TERMINAL).toList();
+                double bank = dive.stream().mapToDouble(k -> Math.abs(k.bank)).max().orElse(0);
+                if (bank > DIVE_BANK) faults.add(String.format(Locale.ROOT, "seed %d %s: dive bank %.1f°", s, missile ? "missile" : "Shahed", bank));
             }
         }
         assertTrue(faults.isEmpty(), String.join("\n", faults));

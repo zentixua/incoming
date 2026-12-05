@@ -44,9 +44,12 @@ paths:
   `IcbmArrival.boost`), ~22 km up, ~8 km downrange; virtual off ticking chunks; no target area; ahead chunk by ground
   heading. GameTests must remove it (`StrikeGameTests.removeIcbm`).
 - Laws in `guidance/`: `FlightController`, one manoeuvre law for every guided airframe (`docs/design/flight-control.md`):
-  `Handling` gives load, dive load, roll rate, response lag (game values, not physical); the pitch plane takes its
-  acceleration first, the turn gets the rest (√(a² − a_n²)); lateral acceleration follows its command with the lag,
-  bank = atan(a_lat/g) rate-limited by roll, yaw rate = g·tan(bank)/v_h; distances from `Envelope` (`radius`, `onset`).
+  `Handling` gives load, dive load, steering, roll rate, response lag (game values, not physical); the pitch plane
+  takes its acceleration first, the turn gets the rest (√(a² − a_n²)); lateral acceleration follows its command with
+  the lag. `Steering.BANK`: roll toward atan(a_lat/(g·cos γ − a_n)) (BTT-90; past the knife edge only in a turn into
+  a push, `rollFor`), rate-limited by roll, the turn delivered as the lift line rolls in (`rolledIn`); a law deriving
+  the sideways force from the pitch-plane lift turns the wrong way under a push. `Steering.SKID` (Lancet): no roll.
+  Distances from `Envelope` (`radius`, `onset`).
   Dive `arcPitch`: PN N = 3 (N = 2 for a dive committed over an obstacle, `Sightline.overObstacle`, captured before
   TERMINAL forgets the sightline), or where that N's own arc would pass the 89° stop (`MAX_PITCH`) the arc turning
   vertical over the aim; the gain's distance floors at N·v·lag (1/D outruns the airframe and reverses the nose). The
@@ -62,7 +65,9 @@ paths:
   `RouteTest`, scenario `missile_rail.point.beside`)); operator route
   `strike/Waypoints` (≤ 5 points, within 30 km, Lancet 15, checked by `ServerActions.routeProblem`; pop-up after points
   only for `Route.byOperator`; scenario `WAYPOINTS`); `Homing` (interceptor); `Ballistics` (gravity, quadratic drag,
-  density, wind, 4 steps/tick; MLRS `aim` by Newton; wind and rail spread disperse a salvo); `Orbit` (loiter);
+  density, wind, 4 steps/tick; MLRS `aim` by Newton; wind and rail spread disperse a salvo); `Orbit` (loiter; circle
+  `Airframe.orbitRadius` from the loiter bank, capped by the ticking area and the dive pitch, over the target's eased
+  present speed `Orbit.easeTargetSpeed`, never a latched maximum);
   `ClimbOut`; `BombDrop` (release when the simulated drop hits; B-2 level up to 12 km); `Mission` (range in blocks spent
   by actual travel, so waiting costs nothing; `AREA_WAIT_LIMIT`); `Autopilot`, `DroneAutopilot`, `MissileAutopilot` (no
   Minecraft types).

@@ -150,7 +150,7 @@ class ClimbOutTest {
             } else if (climbing) {
                 c.flight.steerYaw(Bearing.of(c.pos, aim).yaw(), turn.ticks(), c.speed, turn.envelope());
             } else {
-                new Orbit(H.orbitRadius(AIR.cruiseSpeed(), 0), preferred).steer(c.flight, c.pos, aim, Vec3.ZERO, c.speed, CRUISE_TURN);
+                new Orbit(AIR.orbitRadius(0, 1), preferred).steer(c.flight, c.pos, aim, Vec3.ZERO, c.speed, CRUISE_TURN);
             }
             if (climbing && c.phaseAge() > L.climbTicks()) c.setPhase(FlightPhase.CRUISE);
             Vec3 dir = c.flight.forward();

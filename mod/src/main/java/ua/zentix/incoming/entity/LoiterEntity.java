@@ -48,9 +48,9 @@ public class LoiterEntity extends StrikeProjectile {
     /** This munition's share of the salvo spread of the orbit radius, 1 to 1 + {@link WeaponSpec.Loiter#orbitSpread}. */
     private double orbitSpread = 1;
     /**
-     * Fastest the target has moved since the orbit was picked, blocks/tick: the circle widens to what the airframe can
-     * hold about it ({@link WeaponSpec.Handling#orbitRadius}) and never shrinks back, so a target stopping and going
-     * does not pull the circle in and out.
+     * Target speed the circle is sized for, blocks/tick ({@link Orbit#easeTargetSpeed}): the target's present speed,
+     * eased over the craft's turn time on the circle, so the circle widens for a target that keeps moving and eases
+     * back once it stops.
      */
     private double orbitTargetSpeed;
     /** Operator selected a target from camera (or dive missed): dive without waiting for the orbit to end. */
@@ -109,7 +109,7 @@ public class LoiterEntity extends StrikeProjectile {
     static int diveTicks() {
         double x = FlightScale.x();
         if (x == 0) return LOITER.diveTicks();
-        double scaled = HANDLING.orbitRadius(AIR.cruiseSpeed(x), 0), game = HANDLING.orbitRadius(AIR.gameCruise(), 0);
+        double scaled = AIR.orbitRadius(x, 0, 1), game = AIR.orbitRadius(0, 0, 1);
         double path = Math.hypot(AIR.cruiseHeight(x), scaled) / Math.hypot(AIR.gameHeight(), game);
         return (int) Math.ceil(LOITER.diveTicks() * path * AIR.gameDive() / AIR.diveSpeed(x));
     }
@@ -128,9 +128,9 @@ public class LoiterEntity extends StrikeProjectile {
     protected void separate(ServerLevel level) {}
 
     /**
-     * The orbit (about a still target 42–52 blocks, about a sprinting player up to 72) must fit in ticking chunks
-     * regardless of target position in its chunk: target area is 9×9 ticking chunks (±64 blocks from target chunk
-     * edge); a faster target's wider circle runs past the edge on the far side.
+     * The orbit fits in ticking chunks regardless of target position in its chunk: target area is 9×9 ticking chunks
+     * (±64 blocks from the target chunk's edge, {@link WeaponSpec.Airframe#orbitRadius}); only the circle the airframe
+     * needs about a fast target runs past the edge on the far side.
      */
     @Override
     protected int targetArea() {
@@ -201,7 +201,9 @@ public class LoiterEntity extends StrikeProjectile {
     protected void serverTick(ServerLevel level) {
         Vec3 aim = updateTarget(level);
         if (launchTick(level)) return;
-        if (tracker != null) orbitTargetSpeed = Math.max(orbitTargetSpeed, tracker.velocity().horizontalDistance());
+        if (tracker != null) {
+            orbitTargetSpeed = Orbit.easeTargetSpeed(orbitTargetSpeed, tracker.velocity().horizontalDistance(), orbitRadius(), AIR.cruiseSpeed());
+        }
 
         Bearing b = bearingTo(aim);
         FlightPhase ph = flightPhase();
@@ -288,11 +290,11 @@ public class LoiterEntity extends StrikeProjectile {
     }
 
     /**
-     * This munition's orbit radius (each salvo member has its own), blocks: the circle its airframe holds about the
-     * target at the fastest the target has moved ({@link #orbitTargetSpeed}), at the munition's share of the spread.
+     * This munition's orbit radius (each salvo member has its own), blocks ({@link WeaponSpec.Airframe#orbitRadius}):
+     * about the target at its eased speed ({@link #orbitTargetSpeed}), at the munition's share of the spread.
      */
     public double orbitRadius() {
-        return HANDLING.orbitRadius(AIR.cruiseSpeed(), orbitTargetSpeed) * orbitSpread;
+        return AIR.orbitRadius(orbitTargetSpeed, orbitSpread);
     }
 
     @Override

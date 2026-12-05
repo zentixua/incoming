@@ -236,16 +236,17 @@ the game values, 1 is true to life, and in between every weapon goes the same sh
 Each weapon turns, climbs and dives within its own load limit: a Shahed pulls up to 2 g in a turn and a Lancet 3 g
 (estimates: no figures are published), the cruise missile 4.5 g in a turn and 10 g in its dive (game values, not
 physical). The turn radius grows with the square of the speed, so a faster weapon turns wider: at game speed a
-Shahed's tightest turn has a radius of about 130 blocks and the missile's about 580. A Lancet circles its target on the
-tightest circle it can hold around it: a radius of about 40 to 50 blocks over a standing target, wider around a moving
-one. Flight times stay, so a faster weapon starts
+Shahed's tightest turn has a radius of about 130 blocks and the missile's about 580. A Lancet circles its target close enough
+to dive on it steeply: a radius of about 54 blocks over a standing target (43 to 54 in a salvo, so the circles
+stack), wider around a moving one and back within seconds once it stops. Flight times stay, so a faster weapon starts
 further away. A Grad battery near you still fires from where it stands; only a battery placed without you stands
 further away. At 1 the B-2 bomb falls for about 50 seconds after the drop, so it arrives that much later.
 
 - **Turns** build up and ease off smoothly; nothing turns on the spot. A Shahed or a missile rolls into a turn at its
   roll rate and banks as steeply as the turn needs, a Shahed up to about 63° and a missile up to about 77° in its
-  tightest turn; on a straight
-  path the wings stay level. Its nose holds steady over the terrain and follows the shape of the hills.
+  tightest level turn; on a straight path and in a straight dive the wings stay level, and a turn that runs into a
+  dive can roll past the vertical, pulling through rather than pushing. A Lancet's cross-shaped wings turn it without
+  banking. Its nose holds steady over the terrain and follows the shape of the hills.
 - **Climbs and dives** trade height for speed: a drone climbing at 15° loses about 15 % of its speed, a dive speeds it up
   faster than the engine alone, and afterwards it settles back to its cruising speed.
 - **A salvo flies as a wave**, not a string. Shaheds, missiles and Lancets leave the launcher one after another, and

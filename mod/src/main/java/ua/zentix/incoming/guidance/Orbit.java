@@ -22,6 +22,17 @@ public record Orbit(double radius, int side) {
     /** Maximum blocks the orbiting craft may deviate from its line (including orbit entry). */
     public static final double TOLERANCE = 8;
 
+    /**
+     * Target speed the circle is sized for, blocks/tick: {@code eased} moved toward the target's present (tracked,
+     * smoothed) speed {@code now} with the time the craft takes to turn one radian on its circle, r / v. The circle
+     * widens for a target that keeps moving and eases back once it stops; a one-tick hop (8 blocks) moves it by
+     * about its own length over r / v, not a circle's worth.
+     */
+    public static double easeTargetSpeed(double eased, double now, double radius, double speed) {
+        double ticks = radius / Math.max(speed, 1.0e-3);
+        return eased + (now - eased) * (1 - Math.exp(-1 / Math.max(ticks, 1)));
+    }
+
     /** Field heading at {@code pos} around {@code center}, degrees. */
     public double heading(Vec3 pos, Vec3 center) {
         double r = horizontal(pos, center);
