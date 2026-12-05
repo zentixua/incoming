@@ -150,7 +150,8 @@ public final class PursuitGameTests {
     @GameTest(template = "range", timeoutTicks = 40, batch = "pursuit", skyAccess = true)
     public static void unheldTargetStaysWhereSeen(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        Cow cow = h.spawn(EntityType.COW, new BlockPos(32, 12, 32));
+        // the far corner from the launches: a cruise missile at 8 blocks/tick still flies when checked on tick 5
+        Cow cow = h.spawn(EntityType.COW, new BlockPos(56, 12, 56));
         cow.setNoAi(true);
         Vec3 seen = cow.getBoundingBox().getCenter();
         Target sighted = new Target.Sighted(Target.OfEntity.center(cow), seen);
@@ -163,7 +164,7 @@ public final class PursuitGameTests {
         StrikeGameTests.afterTest(h, () -> {
             for (UUID id : new UUID[]{droneId, missileId}) if (level.getEntity(id) != null) level.getEntity(id).discard();
         });
-        h.runAfterDelay(1, () -> cow.teleportTo(seen.x + 20, cow.getY(), seen.z));
+        h.runAfterDelay(1, () -> cow.teleportTo(seen.x - 20, cow.getY(), seen.z));
         h.runAfterDelay(5, () -> {
             h.assertTrue(cow.getBoundingBox().getCenter().distanceTo(seen) > 15, "the cow has not left - there is nothing to check");
             for (UUID id : new UUID[]{droneId, missileId}) {

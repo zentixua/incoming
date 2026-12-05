@@ -14,10 +14,10 @@ import ua.zentix.incoming.target.Target;
 import java.util.UUID;
 
 /**
- * Shahed-136 kamikaze drone: ≈150 km/h (2.1 blocks/tick). Launcher start: a solid booster under the tail
+ * Shahed-136 kamikaze drone: ≈180 km/h (2.5 blocks/tick). Launcher start: a solid booster under the tail
  * burns ~2 s and is dropped; a pusher propeller then drives the climb and turn onto the route. Cruises above
  * terrain and no lower than target+30; on the final leg dives in an arc when the target is 18° below the horizon
- * and the line to it is clear of blocks; accelerates to 3 blocks/tick in the dive. Post-launch flight law: {@link
+ * and the line to it is clear of blocks; accelerates to 3.5 blocks/tick in the dive. Post-launch flight law: {@link
  * DroneAutopilot}.
  */
 public class DroneEntity extends StrikeProjectile {

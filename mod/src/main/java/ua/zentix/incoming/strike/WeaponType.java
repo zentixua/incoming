@@ -16,9 +16,9 @@ import java.util.function.IntFunction;
 
 /** Weapon types: number, name, spec ({@link WeaponSpec}), everything distinguishing weapons. */
 public enum WeaponType implements StringRepresentable {
-    /** Shahed-136 kamikaze drone: ≈150 km/h, cruise above terrain, target dive. */
+    /** Shahed-136 kamikaze drone: ≈180 km/h, cruise above terrain, target dive. */
     DRONE(0, "drone", WeaponSpec.DRONE),
-    /** Tomahawk cruise missile: terrain-hugging, popup, dive; 80 m/s slower than real so approach visible. */
+    /** Tomahawk cruise missile: terrain-hugging, popup, dive; 160 m/s, slower than real so the approach stays visible. */
     MISSILE(1, "missile", WeaponSpec.MISSILE),
     /** B-2 and bunker-buster: penetrates ground, detonates underground. */
     BUNKER(2, "bunker", WeaponSpec.BUNKER),

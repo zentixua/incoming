@@ -16,8 +16,8 @@ is announced to everyone within 20 km.
 These warnings require `world.early_warning = true` (the default). With it off, no automatic siren, target banner or nuclear launch notice is sent. The launching player keeps their own flight HUD and countdown. SAM radar and everything visible or audible still work. `nuclear.warning_radius` only applies while the network exists.
 
 Projectiles can be seen from up to 8 km away. How far you hear one depends on its engine and on the weather. On a quiet
-night a Shahed is heard about 12 km away (its two-stroke has no muffler), a Lancet only a few hundred blocks away, and a cruise missile's turbine or a
-burning rocket motor many kilometres away. By day the warm ground bends sound upwards, and in rain the noise hides it,
+night a Shahed is heard about 6 km away (its two-stroke has no muffler), a Lancet only a few hundred blocks away, a cruise missile's turbine
+about 5 km away, some 20 seconds before it arrives, and a burning rocket motor many kilometres away. By day the warm ground bends sound upwards, and in rain the noise hides it,
 so you hear everything from closer. Damp air takes less of the high notes: in rain a distant engine sounds brighter,
 even though you lose it sooner. An air defence missile's motor is heard by the same law, far away too; its ignition is recorded at real air defence launches. Sound travels at the speed of sound: a distant flash shows up before you hear the
 explosion, and you hear a fast projectile only shortly before it arrives. A projectile faster than sound is not heard
@@ -62,7 +62,7 @@ The block itself is the radar cabin. Four missile canisters stand upright on top
 and a half blocks tall. An interceptor is thrown out of its canister straight up by gas with a loud pop and a puff of grey gas, unpowered. Clear of
 the canister, it smoothly tips its nose over toward the target as it rises; about 30 m up its motor lights in the air, and it curves
 onto its course toward the point where it will meet the target. The motor lights 1.35 s after
-launch, so the SAM has a minimum range: a Shahed it first fires on when the Shahed is already within about 35 blocks (popping up from
+launch, so the SAM has a minimum range: a Shahed it first fires on when the Shahed is already within about 50 blocks (popping up from
 behind a hill straight at it) gets through.
 
 ![A SAM launches interceptors from a city square](img/sam.webp)

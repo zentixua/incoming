@@ -48,7 +48,7 @@ what you see and hear.
 | Real speed | 185 km/h | 110 km/h, ≈300 in a dive | ≈900 km/h | ≈690 m/s at burnout | ≈510 m/s at impact (calculated) | — |
 | Goes through stone | — | — | — | — | ≈4 m in the game, ≈8–9 m in real life | — |
 | Real flight height | 1.5–2.8 km | 600–800 m when circling | 30–50 m over the ground | apogee ≈7 km | dropped from ≈12 km | — |
-| Speed in the game | ≈150 km/h | ≈115 km/h | ≈290 km/h | by its arc | B-2 ≈860 km/h, 170 blocks up | — |
+| Speed in the game | ≈180 km/h | ≈115 km/h | ≈580 km/h | by its arc | B-2 ≈860 km/h, 170 blocks up | — |
 
 ## What a blast does
 
@@ -225,9 +225,9 @@ the game values, 1 is true to life, and in between every weapon goes the same sh
 
 | | Game (0) | Real (1) |
 |---|---|---|
-| Shahed | 42 m/s, dive 60 m/s, 45 blocks up | 51 m/s, dive 105 m/s, 2 km up |
+| Shahed | 50 m/s, dive 70 m/s, 45 blocks up | 51 m/s, dive 105 m/s, 2 km up |
 | Lancet | 32 m/s, dive 80 m/s, circles 45 blocks up | 31 m/s, dive 83 m/s, circles 700 m up |
-| Cruise missile | 80 m/s, dive 100 m/s, 12 blocks over the terrain | 250 m/s, 40 m over the terrain |
+| Cruise missile | 160 m/s, dive 200 m/s, 12 blocks over the terrain | 250 m/s, 40 m over the terrain |
 | Grad, leaving the tubes | 80 m/s from a battery 600 blocks away | 683 m/s from about 19 km |
 | B-2 | 240 m/s, 170 blocks over the drop point | 250 m/s, 12 km up |
 | SAM missile | 280 m/s | 1000 m/s |
@@ -260,7 +260,7 @@ further away. At 1 the B-2 bomb falls for about 50 seconds after the drop, so it
 ![Shahed-136 in flight](img/weapon-shahed.jpg)
 
 A kamikaze drone: it takes off from a trailer next to you, flies with a loud engine buzz and dives at the end. Use it
-on buildings and on moving targets. Its two-stroke engine has no muffler: on a quiet night it can be heard about 12 km away, by day about 6 km, long
+on buildings and on moving targets. Its two-stroke engine has no muffler: on a quiet night it can be heard about 6 km away, by day about 3 km, long
 before it arrives. A SAM can shoot it down, so
 against air defense send a salvo or route it around. If a hill or building hides the target, the drone stays in cruise
 for longer, climbing only to clear an obstacle on its way. It can still start its dive while the target is hidden. It does not aim ahead of a moving

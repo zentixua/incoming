@@ -50,9 +50,10 @@ public final class DroneAutopilot {
 
     public DroneAutopilot(WeaponSpec.Airframe air) {
         this.air = air;
-        // Gentler launch turns: speed is still low.
-        this.climbTurn = Autopilot.Turn.of(0.08, air.handling().climb());
-        this.cruiseTurn = Autopilot.Turn.of(0.15, air.handling().cruise());
+        // Gentler launch turns: speed is still low. Turn and altitude gains (fraction per tick) are set for the game
+        // cruise, like the rates in WeaponSpec.Handling.
+        this.climbTurn = Autopilot.Turn.of(0.0945, air.handling().climb());
+        this.cruiseTurn = Autopilot.Turn.of(0.176, air.handling().cruise());
     }
 
     public double cruiseAlt() {
@@ -98,7 +99,7 @@ public final class DroneAutopilot {
             // Propeller at full RPM; speed after booster falls toward cruise.
             c.throttle(air, air.cruiseSpeed());
             double terrain = relief.reliefAhead(c, nav, turn, air);
-            c.holdAltitude(Math.max(cruiseAlt, terrain + ABOVE_RELIEF), 0.10, air.handling(), air.handling().climb());
+            c.holdAltitude(Math.max(cruiseAlt, terrain + ABOVE_RELIEF), 0.118, air.handling(), air.handling().climb());
             if (c.phaseAge() > 60 && Math.abs(cruiseAlt - c.position().y) < 6) c.setPhase(FlightPhase.CRUISE);
         }
         // Target inside turning circle: cancel dive, continue straight while climbing, and approach again.
@@ -106,7 +107,7 @@ public final class DroneAutopilot {
         if (outOfTurn && c.phase() == FlightPhase.TERMINAL) c.setPhase(FlightPhase.CRUISE);
         // Dive as soon as target reaches the required angle, even while still climbing (nearby target, retargeting);
         // check target line last: block trace costs more than other conditions. Do not check during dive: the dive arc lies
-        // above the clear line; Shahed exits dives slowly (cruise pitch 1.2°/tick).
+        // above the clear line.
         boolean window = (c.phase() == FlightPhase.CRUISE || c.phase() == FlightPhase.CLIMB) && finalLeg && b.pitch() >= DIVE_PITCH && !outOfTurn;
         boolean masked = window && sight.masked(c, aim, b, air.reachPad(), air.handling().dive().pitchRate(), air.handling().dive().pitchAccel());
         if (!window) {
@@ -123,7 +124,10 @@ public final class DroneAutopilot {
             c.throttle(air, air.cruiseSpeed());
             double terrain = relief.reliefAhead(c, nav, turn, air);
             double desired = Math.max(Math.max(Math.max(terrain, obstacleTop) + ABOVE_RELIEF, cruiseAlt), aim.y + ABOVE_TARGET);
-            c.holdAltitude(desired, 0.12, air.handling(), air.handling().cruise());
+            // A cancelled dive levels out at dive pitch rate, the rate it just dived at: at cruise rate a steep nose
+            // keeps descending for dozens of blocks and meets the ground beside the target (DroneDiveTest).
+            boolean diving = c.flight().pitch() > air.handling().descentAngle();
+            c.holdAltitude(desired, 0.141, air.handling(), diving ? air.handling().dive() : air.handling().cruise());
         } else if (c.phase() == FlightPhase.TERMINAL) {
             WeaponSpec.Agility dive = air.handling().dive();
             c.flight().arcPitch(b.pitch(), c.speed(), b.distance(), dive.pitchRate(), dive.pitchAccel());

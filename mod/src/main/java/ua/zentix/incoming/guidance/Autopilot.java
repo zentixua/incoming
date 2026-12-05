@@ -32,8 +32,8 @@ public final class Autopilot {
 
     /**
      * Point inside the turn circle: at maximum angular speed {@code maxRateDeg} °/tick the projectile cannot turn to it
-     * and would circle until range ran out (cruise missile at 4 blocks/tick and 3°/tick has a turn
-     * radius of ~80 blocks: a target moving sideways during attack remains inside). Such a projectile first flies
+     * and would circle until range ran out (cruise missile at 8 blocks/tick and 6°/tick has a turn
+     * radius of ~76 blocks: a target moving sideways during attack remains inside). Such a projectile first flies
      * straight until the point leaves the circle, then reapproaches. Angular-speed acceleration margin: {@link WeaponSpec#TURN_MARGIN}.
      */
     public static boolean insideTurn(Vec3 pos, Vec3 forward, double speed, Vec3 point, double maxRateDeg) {
@@ -88,7 +88,8 @@ public final class Autopilot {
     static final double DIVE_MARGIN = 1.5;
     /**
      * Recheck obstructed target line after this many ticks: block-cell ray spans hundreds of blocks, for every projectile
-     * in a salvo. During the pause Shahed travels ~8 blocks, missile ~16: covered by {@link #DIVE_MARGIN}.
+     * in a salvo. The forced attack ({@link #withinTurn}) is checked every tick; a line that opens is noticed up to 3
+     * ticks late (Shahed ~8 blocks on, missile ~24: a missile then stays in its pop-up that much longer).
      */
     static final int SIGHT_RECHECK = 4;
 
@@ -205,12 +206,13 @@ public final class Autopilot {
         return Math.tan(Math.toRadians(climbAngle * CLIMB_SHARE));
     }
     /**
-     * Ticks of travel just establishing climb: altitude setpoint filter ({@link AltitudeHold}, 1/5 per tick)
-     * and pitch with bounded angular speed/acceleration. No climb assumed along this path — terrain counts in full
-     * (missile: 120 blocks, Shahed: 63). With less margin, a missile retargeted inside its turn circle over
-     * hills would attack too low and hit the slope (flight properties, {@code AutopilotPropertiesTest}).
+     * Travel just establishing climb: until the altitude setpoint filter ({@link AltitudeHold}) has closed all but this
+     * share of a step (30 ticks at 1/5 per tick), with pitch at bounded angular speed/acceleration. No climb assumed
+     * along this path — terrain counts in full (missile: 120 blocks, Shahed: 63, both set by their own filter at their
+     * game cruise). With less margin, a missile retargeted inside its turn circle over hills would attack too low and
+     * hit the slope (flight properties, {@code AutopilotPropertiesTest}).
      */
-    static final int REACTION_TICKS = 30;
+    static final double REACTION_REMAINDER = Math.pow(0.8, 30);
 
     /**
      * Terrain height to account for now: maximum across the corridor ({@link #CORRIDOR_HALF_WIDTH}) over the path for
@@ -220,7 +222,7 @@ public final class Autopilot {
      * mast or narrow house between them; altitude filtering would smooth the short peak: low-flying missile and salvo Shaheds would hit them.
      */
     public static double reliefAhead(Craft c, Vec3 nav, Turn turn, WeaponSpec.Airframe air) {
-        return climbOver(track(c, nav, turn, air.attack().reattackMin(), air.reliefLookahead()), c.speed(), air.handling().climbAngle(), c.reliefSurvey());
+        return climbOver(track(c, nav, turn, air.attack().reattackMin(), air.reliefLookahead()), c.speed(), air.handling(), c.reliefSurvey());
     }
 
     /**
@@ -228,16 +230,21 @@ public final class Autopilot {
      * ({@link #CORRIDOR_HALF_WIDTH}) over {@code track}: same as {@link #reliefAhead} for a supplied path. Launcher location
      * ({@code LaunchSite}) uses it to check the autopilot can climb after fuze arming.
      */
-    public static double climbOver(double[] track, double speed, double climbAngle, Relief relief) {
-        return Corridor.highest(track, CORRIDOR_HALF_WIDTH, climb(speed, climbAngle), relief);
+    public static double climbOver(double[] track, double speed, WeaponSpec.Handling h, Relief relief) {
+        return Corridor.highest(track, CORRIDOR_HALF_WIDTH, climb(speed, h), relief);
     }
 
     /**
-     * Projectile climb at {@code speed} with maximum climb angle {@code climbAngle}: {@link #REACTION_TICKS}
-     * ticks of travel without climb, then {@link #gradient}.
+     * Projectile climb at {@code speed} with handling {@code h}: {@link #reactionTicks} ticks of travel without climb,
+     * then {@link #gradient} of its maximum climb angle.
      */
-    static Corridor.Climb climb(double speed, double climbAngle) {
-        return new Corridor.Climb(REACTION_TICKS * speed, gradient(climbAngle));
+    static Corridor.Climb climb(double speed, WeaponSpec.Handling h) {
+        return new Corridor.Climb(reactionTicks(h) * speed, gradient(h.climbAngle()));
+    }
+
+    /** Ticks for the altitude setpoint filter of {@code h} to close all but {@link #REACTION_REMAINDER} of a step. */
+    static double reactionTicks(WeaponSpec.Handling h) {
+        return Math.log(REACTION_REMAINDER) / Math.log(1 - h.altitudeFilter());
     }
 
     /** Recompute terrain corridor ahead every this many ticks ({@link ReliefSensor}). */

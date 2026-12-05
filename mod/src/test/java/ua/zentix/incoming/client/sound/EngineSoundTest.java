@@ -62,6 +62,52 @@ class EngineSoundTest {
         return Math.sqrt(g);
     }
 
+    /**
+     * The turbofan spools between the RPM each phase asks for (cruise throttled to the speed flown, pop-up at full
+     * power, dive): a phase change never steps the engine's pitch or level from one tick to the next, the RPM still
+     * reaches full power during the pop-up and settles back in the dive.
+     */
+    @Test
+    void missileEngineSpoolsBetweenPhases() {
+        FlightTrack t = new FlightTrack(ID, WeaponType.MISSILE, false);
+        Noise.Engine engine = WeaponSpec.MISSILE.airframe().noise().engine();
+        FlightPhase[] phases = {FlightPhase.CRUISE, FlightPhase.POP_UP, FlightPhase.TERMINAL};
+        int[] lengths = {200, 80, 80};
+        int tick = 0;
+        for (int p = 0; p < phases.length; p++) {
+            double v = phases[p] == FlightPhase.TERMINAL ? WeaponSpec.MISSILE.airframe().diveSpeed() : V;
+            for (int age = 0; age < lengths[p]; age++, tick++) {
+                t.record(tick, new S2C.FarFlight(ID, WeaponType.MISSILE.id(), false, false, true, new Vec3(-v * tick, 30, 0), new Vec3(v, 0, 0), 90, 0, 0,
+                        phases[p].ordinal(), age, Vec3.ZERO));
+            }
+        }
+        double prev = EngineSound.spooled(t, engine, 150), most = 0, top = 0;
+        for (int k = 151; k < tick; k++) {
+            double n = EngineSound.spooled(t, engine, k);
+            most = Math.max(most, Math.abs(n - prev) / prev);
+            if (k < 280) top = Math.max(top, n);
+            prev = n;
+        }
+        // a quarter-spool time constant: at most ~8 % RPM (1 semitone, ~1 dB) in one tick
+        assertTrue(most < 0.08, "RPM stepped by " + most + " in one tick");
+        assertTrue(top > 0.95, "pop-up reached only " + top + " of full RPM");
+        double settled = EngineSound.spooled(t, engine, tick - 1), asked = engine.revs(FlightPhase.TERMINAL, 79, WeaponSpec.MISSILE.airframe().diveSpeed());
+        assertEquals(asked, settled, 0.02, "dive RPM");
+    }
+
+    /** At booster separation the turbofan starts at idle, as asked: the booster phases (engine not yet running) are no history to lag behind. */
+    @Test
+    void missileEngineStartsAtIdleAfterBooster() {
+        FlightTrack t = new FlightTrack(ID, WeaponType.MISSILE, false);
+        Noise.Engine engine = WeaponSpec.MISSILE.airframe().noise().engine();
+        for (int k = 0; k < 60; k++) {
+            FlightPhase ph = k < 40 ? FlightPhase.BOOST : FlightPhase.CLIMB;
+            t.record(k, new S2C.FarFlight(ID, WeaponType.MISSILE.id(), false, false, true, new Vec3(-4 * k, 30, 0), new Vec3(4, 0, 0), 90, 0, 0,
+                    ph.ordinal(), k < 40 ? k : k - 40, Vec3.ZERO));
+        }
+        assertEquals(engine.revs(FlightPhase.CLIMB, 0, 4), EngineSound.spooled(t, engine, 40), 1e-9, "RPM at separation");
+    }
+
     /** Golden values from main 55bf4e8aa, before client constants moved into the spec (CL6). */
     @Test
     void clientProfilesKeepMainValues() {

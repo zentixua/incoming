@@ -14,7 +14,7 @@ paths:
   guidance, radar or damage models. Shared class laws (inertia/bank, altitude-speed trade, gravity/drag/wind for
   unpowered, `guidance/`); game numbers in `WeaponSpec.Handling`, `Ballistic`, marked "not physical".
 - Game projectile speeds in blocks/tick at flight scale 0 (`WeaponSpec.Airframe` game values, blended toward real by
-  `strike/FlightScale`): Shahed 2.1/dive 3, loitering 1.6/dive 4, missile 4/dive 5, B-2 12, ICBM up to 25, SAM
+  `strike/FlightScale`): Shahed 2.5/dive 3.5, loitering 1.6/dive 4, missile 8/dive 10, B-2 12, ICBM up to 25, SAM
   interceptor up to 14 (`defense/InterceptorSpec`); MLRS/bomb ballistic with drag, g = 0.0245 blocks/tick²
   (`Ballistics.GRAVITY`).
 - Shahed and missile have no moving-target lead; `Dive.intercept` only for the Lancet dive (Artem, 21.10).

@@ -42,8 +42,8 @@ public final class FlightTickets {
     /** Approach-strip center spacing, blocks: two chunks, so adjacent 3×3 squares overlap even diagonally. */
     private static final double APPROACH_STEP = 32;
     /**
-     * Maximum world approach-strip areas: 4 strips of 256 blocks (8 areas). Neighboring areas overlap: ~150
-     * loaded chunks per strip, ~600 total.
+     * Maximum world approach-strip areas: 2 missile strips of 512 blocks (16 areas each), or a salvo's strips
+     * sharing areas. Neighboring areas overlap: ~300 loaded chunks per missile strip, ~600 total.
      */
     public static final int APPROACH_LIMIT = 32;
     /** Shared strip-area key for all projectiles; holders tracked in {@link StrikeWorld#approach}. */
