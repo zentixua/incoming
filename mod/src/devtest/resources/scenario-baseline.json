@@ -6,15 +6,15 @@
       "x": -0.12,
       "y": 1.0,
       "z": 0.0,
-      "hash": "b839e53a5167b783"
+      "hash": "7e212649795f1eef"
     },
     "bomber.point.none.0": {
       "end": "entry",
       "tick": 276,
-      "x": 0.0,
+      "x": -0.12,
       "y": 1.0,
       "z": 0.0,
-      "hash": "49b2353417f5bbbc"
+      "hash": "96651fb6016f8619"
     },
     "bomber.point.quarry.0": {
       "end": "entry",
@@ -22,15 +22,15 @@
       "x": 0.25,
       "y": 1.0,
       "z": 0.0,
-      "hash": "4e9da84d8738699a"
+      "hash": "1c056c4d77b2e0ab"
     },
     "bomber.point.retarget.0": {
       "end": "entry",
       "tick": 331,
-      "x": -95.12,
+      "x": -95.25,
       "y": 1.0,
       "z": -145.5,
-      "hash": "97e0228829050653"
+      "hash": "d2a381ed18dffbfc"
     },
     "drone_far.mob.hill.0": {
       "end": "blast",
