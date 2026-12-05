@@ -14,6 +14,10 @@ public final class Dive {
     private static final double YAW_GAIN = 0.4;
     /** No useful lead beyond this: target velocity will have changed by then. */
     private static final double MAX_LEAD_TICKS = 60;
+    /** Keep heading inside this horizontal distance in a dive unless the target is behind (overhead the bearing jumps). */
+    private static final double DIVE_HOLD = 3;
+    /** Point this close horizontally is straight below: no heading toward it. */
+    private static final double OVERHEAD = 0.5;
 
     private Dive() {}
 
@@ -29,10 +33,20 @@ public final class Dive {
         // But if target is behind heading, turn even above it: pitch stops at 89°, residual drift follows heading and would move
         // away (vertical dive from a 700 m orbit ended 10 m away); vertically, changing heading turns the nose
         // by fractions of a degree.
-        double dx = aim.x - pos.x, dz = aim.z - pos.z, h2 = dx * dx + dz * dz;
-        boolean behind = h2 > 0.25 && Math.abs(Mth.wrapDegrees(a[0] - flight.yaw())) > 90;
-        if (h2 > 9 || behind) flight.steerYaw(a[0], YAW_GAIN, dive.turnRate(), dive.turnAccel());
-        else flight.settleYaw(dive.turnAccel());
+        steerOverhead(flight, Math.hypot(aim.x - pos.x, aim.z - pos.z), a[0], YAW_GAIN, dive.turnRate(), dive.turnAccel(), dive.turnAccel());
+    }
+
+    /**
+     * Heading in a vertical dive toward a point {@code horizontal} blocks away at heading {@code yawTo}: toward it
+     * outside {@link #DIVE_HOLD} or when it lies behind the heading, else damp the turn. The pitch stops at 89° and the
+     * residual drift follows the heading, so a heading held pointing away carries the dive off the point; at that pitch
+     * a heading change turns the nose by fractions of a degree. Shared by the Lancet dive and the near-vertical
+     * Shahed/missile dive ({@link Autopilot#steer}).
+     */
+    static void steerOverhead(FlightController flight, double horizontal, float yawTo, double gain, double rate, double accel, double settle) {
+        boolean behind = horizontal > OVERHEAD && Math.abs(Mth.wrapDegrees(yawTo - flight.yaw())) > 90;
+        if (horizontal > DIVE_HOLD || behind) flight.steerYaw(yawTo, gain, rate, accel);
+        else flight.settleYaw(settle);
     }
 
     /**

@@ -1,6 +1,7 @@
 package ua.zentix.incoming.guidance;
 
 import net.minecraft.world.phys.Vec3;
+import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.strike.WeaponSpec;
 import ua.zentix.incoming.util.Relief;
 import java.util.Arrays;
@@ -29,6 +30,13 @@ public final class Autopilot {
 
     /** Keep heading inside this horizontal point distance: directly overhead the bearing jumps. */
     private static final double HOLD_COURSE = 8;
+    /**
+     * Near-vertical nose, °: a heading change turns it by cos(pitch) of itself, here a tenth or less (acos 0.1), so
+     * turning toward a point just passed moves the nose a few degrees. In a shallower dive the same turn is a full
+     * turn and carries a missile past a house at its target into the house ({@code MissileSightlineTest}: 75° fails,
+     * 80–85° pass; 88.5° leaves the Shahed drifting before it reaches the stop).
+     */
+    static final double NEAR_VERTICAL = Math.toDegrees(Math.acos(0.1));
 
     /**
      * Point inside the turn circle: at maximum angular speed {@code maxRateDeg} °/tick the projectile cannot turn to it
@@ -66,14 +74,21 @@ public final class Autopilot {
         return toNav.horizontal() > reattackMin && insideTurn(pos, forward, speed, nav, rate);
     }
 
-    /** Heading: straight while damping the turn on reapproach; otherwise toward waypoint (unchanged directly overhead). */
+    /**
+     * Heading: straight while damping the turn on reapproach; otherwise toward waypoint (unchanged directly overhead).
+     * A near-vertical dive steers as the Lancet's does ({@link Dive#steerOverhead}): from the 2 km real flight level a
+     * Shahed over its target pitches to the 89° stop, where a heading held pointing away drifts it tens of blocks off
+     * ({@code DroneDiveTest#realScaleDiveOverTarget}).
+     */
     public static void steer(Craft c, boolean outOfTurn, Bearing toNav, Turn turn) {
-        steer(c.flight(), outOfTurn, toNav, turn);
+        steer(c.flight(), outOfTurn, toNav, turn, c.phase() == FlightPhase.TERMINAL && c.flight().pitch() >= NEAR_VERTICAL);
     }
 
-    static void steer(FlightController flight, boolean outOfTurn, Bearing toNav, Turn turn) {
+    static void steer(FlightController flight, boolean outOfTurn, Bearing toNav, Turn turn, boolean nearVertical) {
         if (outOfTurn) {
             flight.settleYaw(turn.settle());
+        } else if (nearVertical) {
+            Dive.steerOverhead(flight, toNav.horizontal(), toNav.yaw(), turn.gain(), turn.rate(), turn.accel(), turn.settle());
         } else if (toNav.horizontal() > HOLD_COURSE) {
             flight.steerYaw(toNav.yaw(), turn.gain(), turn.rate(), turn.accel());
         }
@@ -296,7 +311,7 @@ public final class Autopilot {
         for (int t = 1; t <= TRACK_TICKS && travelled < lookahead; t++) {
             Vec3 here = new Vec3(x, pos.y, z);
             Bearing toNav = Bearing.of(here, nav);
-            steer(f, outOfTurn(here, f.forward(), step, nav, toNav, reattackMin, turn.rate()), toNav, turn);
+            steer(f, outOfTurn(here, f.forward(), step, nav, toNav, reattackMin, turn.rate()), toNav, turn, false);
             double yaw = Math.toRadians(f.yaw()), d = Math.min(step, lookahead - travelled);
             x -= Math.sin(yaw) * d;
             z += Math.cos(yaw) * d;
