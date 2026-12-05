@@ -440,8 +440,8 @@ paths:
   cm leaf seen from 60 blocks is smaller than a pixel, and a sample of leaves had vanished. A glass piece takes its
   texture from a corner of the block sheet: the window is transparent except for the frame and glare, and particles do
   not draw transparent pixels.
-- Glow (bloom) of fire, fireballs, flashes and torches — `fx/layer/FxBloom` (presentation; `FxBloom.mode` of the one
-  effects setting `effects_quality`: OFF none, LOW and MEDIUM FAST, HIGH FULL). The layer's pass is the same as without it. After the squares, the same `fx` shader
+- Glow (bloom) of fire, fireballs, flashes and torches — `fx/layer/FxBloom` (presentation; `glow`, at `AUTO`
+  `FxBloom.mode` of `effects_quality`: OFF none, LOW and MEDIUM FAST, HIGH FULL). The layer's pass is the same as without it. After the squares, the same `fx` shader
   (`FxGlowPass`) draws the squares again from the farthest glowing one (`FxQuads.drawGlow`, from the same vertex buffer)
   at the level of the pyramid `FxBloom.glowLevel` (FULL — one octave finer than the halo's first level: at 1080, half
   the frame; at 1600, a quarter; FAST — the first level itself), over the whole frame. (Within the scissor box, dust over

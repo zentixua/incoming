@@ -21,6 +21,14 @@ public final class StrikeRemovals {
     private final Long2IntOpenHashMap open = new Long2IntOpenHashMap();
     private @Nullable Entry first, last;
     private long sequence;
+    /**
+     * Loose rubble that came to rest while sources are open (position → the state it rests as, {@link #looseRubble}): thrown
+     * pieces, a collapse's direct landings and its live falling blocks where they land. Forgotten when no source is open.
+     */
+    private final Long2ObjectOpenHashMap<BlockState> rubble = new Long2ObjectOpenHashMap<>();
+    /** A collapse's live falling rubble still in flight ({@link #falling}); each leaves on landing or unload. */
+    private final it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<net.minecraft.world.entity.item.FallingBlockEntity> falling =
+            new it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<>();
 
     /** The original impact's claim context. Its overlap interval begins at its first structural removal. */
     public final class Source {
@@ -40,6 +48,8 @@ public final class StrikeRemovals {
 
         public void record(long at, BlockState was) {
             long now = ++sequence;
+            // what lay there is gone with the block
+            rubble.remove(at);
             if (ended == Long.MAX_VALUE && mine.add(at)) open.addTo(at, 1);
             if (began == 0) {
                 began = now;
@@ -65,9 +75,15 @@ public final class StrikeRemovals {
             if (active.isEmpty()) {
                 chunks = new Long2ObjectOpenHashMap<>();
                 first = last = null;
+                rubble.clear();
             } else {
                 prune(StrikeSupport.INDEX_UNIT);
             }
+        }
+
+        /** {@link StrikeRemovals#looseRubble} of this source's journal. */
+        boolean looseRubble(long at, BlockState now) {
+            return StrikeRemovals.this.looseRubble(at, now);
         }
 
         /** Pin the end of this chunk's journal at the same instant as its block snapshot. */
@@ -85,6 +101,47 @@ public final class StrikeRemovals {
         int n = open.get(at);
         if (n > 0 && except != null && except.mine.contains(at)) n--;
         return n > 0;
+    }
+
+    /**
+     * Strike rubble came to rest at {@code at} ({@link BlockPos#asLong}) as {@code state}. Loose rubble lying in a hole or
+     * beside a block that loses its support is no support built back: an open collapse whose plan meets it there keeps
+     * its plan ({@link #looseRubble}); else one strike's rubble in a salvo stops another's collapse after its replans.
+     * Server thread.
+     */
+    public void rubble(long at, BlockState state) {
+        if (!active.isEmpty()) rubble.put(at, state);
+    }
+
+    /**
+     * A collapse's live falling rubble: recorded as {@link #rubble} where it lands ({@link #onEntityLeave}), also when the
+     * last source closed while it fell and another opened since. Kept until it leaves the level.
+     */
+    public void falling(net.minecraft.world.entity.item.FallingBlockEntity e) {
+        if (e.isAddedToLevel()) falling.add(e);
+    }
+
+    /** The recorded rubble at {@code at} moved away ({@link #rubble}). */
+    public void forget(long at) {
+        rubble.remove(at);
+    }
+
+    /** Whether {@code now} at {@code at} is strike rubble that came to rest there ({@link #rubble}). */
+    public boolean looseRubble(long at, BlockState now) {
+        BlockState rested = rubble.get(at);
+        return rested != null && rested == now;
+    }
+
+    /** A falling block lands by placing its block and discarding itself: live collapse rubble is recorded where it landed. */
+    public static void onEntityLeave(net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent event) {
+        if (!(event.getEntity() instanceof net.minecraft.world.entity.item.FallingBlockEntity e) || !(event.getLevel() instanceof ServerLevel level)
+                || !level.hasData(ua.zentix.incoming.registry.ModAttachments.STRIKE_WORLD)) return;
+        StrikeRemovals removals = ua.zentix.incoming.strike.StrikeWorld.get(level).collapseRemovals();
+        if (!removals.falling.remove(e) || e.getRemovalReason() != net.minecraft.world.entity.Entity.RemovalReason.DISCARDED) return;
+        BlockPos at = e.blockPosition();
+        if (!ua.zentix.incoming.util.Terrain.ready(level, at)) return;
+        BlockState now = level.getBlockState(at);
+        if (now.is(e.getBlockState().getBlock())) removals.rubble(at.asLong(), now);
     }
 
     public Source source(Function<ServerLevel, Explosion> attribution) {

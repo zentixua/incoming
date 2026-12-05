@@ -107,7 +107,9 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
                 /** Turf carrying a grass bed ({@link Kindling#turf}): fuel where the biome cures grass. */
                 TURF = 1 << 25,
                 /** Clear window glass and panes ({@link ModTags#SHATTERS} blocking no light; not tinted): the pulse passes, {@code RuinPlanner.GLASS} of it. */
-                GLAZING = 1 << 28;
+                GLAZING = 1 << 28,
+                /** A falling block passes it ({@link FallingBlock#isFree}: air, fire, liquid, replaceable). */
+                FREE = 1 << 29;
         /** Flash fuel class ({@link Kindling#of}) in two bits from here: 0 none, else {@link #FUELS}[value − 1]. */
         static final int FUEL_SHIFT = 26;
         static final ua.zentix.incoming.nuclear.model.PulseIgnition.Fuel[] FUELS = {ua.zentix.incoming.nuclear.model.PulseIgnition.Fuel.PAPER,
@@ -254,6 +256,7 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
         if (st.isAir() || glazing || clear && !liquid && !leaves && shape.isEmpty() && st.getFluidState().isEmpty()) flags |= Props.TRANSMITS;
         if (Kindling.turf(st)) flags |= Props.TURF;
         if (glazing) flags |= Props.GLAZING;
+        if (FallingBlock.isFree(st)) flags |= Props.FREE;
         var fuel = Kindling.of(st);
         if (fuel != null) flags |= (java.util.Arrays.asList(Props.FUELS).indexOf(fuel) + 1) << Props.FUEL_SHIFT;
         return new Props(r, st.isAir(), full, bearing, span, liquid, waterlogged, leaves, log, fixed, destroy >= 1, st.is(BlockTags.MINEABLE_WITH_AXE),

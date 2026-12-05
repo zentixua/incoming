@@ -55,4 +55,27 @@ class ClientConfigMigrationTest {
     void lowerCaseOldValueIsRead() {
         assertEquals("HIGH", corrected("nuke_dust_quality = \"high\"\n").get(ClientConfigMigration.QUALITY).toString());
     }
+    /**
+     * The glow chosen apart from the volumes stays the player's: a dust quality and a glow its quality would not give keep
+     * that glow in {@code glow}; a glow the quality gives anyway stays AUTO (absent), following the quality.
+     */
+    @Test
+    void separateGlowChoiceIsKept() {
+        String[][] cases = {{"HIGH", "OFF", "OFF"}, {"OFF", "FULL", "FULL"}, {"OFF", "FAST", "FAST"}, {"MEDIUM", "FULL", "FULL"},
+                {"MEDIUM", "FAST", null}, {"HIGH", "FULL", null}, {"OFF", "OFF", null}};
+        for (String[] c : cases) {
+            CommentedConfig config = corrected("nuke_dust_quality = \"" + c[0] + "\"\nbloom = \"" + c[1] + "\"\n");
+            assertEquals(c[0], config.get(ClientConfigMigration.QUALITY).toString(), String.join(" ", c));
+            Object glow = config.get(ClientConfigMigration.GLOW);
+            assertEquals(c[2] == null ? "AUTO" : c[2], glow == null ? null : glow.toString(), String.join(" ", c));
+            assertFalse(config.contains("bloom"));
+            CommentedConfig reloaded = new TomlParser().parse(new TomlWriter().writeToString(config));
+            migration.correct(reloaded);
+            assertEquals(c[2] == null ? "AUTO" : c[2], reloaded.get(ClientConfigMigration.GLOW).toString());
+        }
+        // bloom alone keeps the glow against the default quality
+        assertEquals("OFF", corrected("bloom = \"off\"\n").get(ClientConfigMigration.GLOW).toString());
+        // an explicit new glow wins
+        assertEquals("FAST", corrected("bloom = \"OFF\"\nglow = \"FAST\"\n").get(ClientConfigMigration.GLOW).toString());
+    }
 }

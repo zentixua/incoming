@@ -7,10 +7,8 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
-import net.minecraft.world.Container;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.EntityType;
@@ -26,7 +24,6 @@ import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockDropsEvent;
 import org.jetbrains.annotations.Nullable;
@@ -348,9 +345,10 @@ final class StrikeCollapse implements UnitQueue.Job {
         // a support built back into the hole while the solve ran: the plan no longer describes the world
         for (int i = 0; holes.hasNext(); i++) {
             BlockPos at = BlockPos.of(holes.nextLong());
-            if (Terrain.ready(level, at) && StrikeSupport.bearing(level.getBlockState(at))) {
+            BlockState now;
+            if (Terrain.ready(level, at) && holds(level, at.asLong(), now = level.getBlockState(at))) {
                 // the solve decides again whether what it holds up still lacks support
-                replan(level, refilled(at));
+                replan(level, refilled(at, now));
                 prepared = true;
                 return;
             }
@@ -492,7 +490,8 @@ final class StrikeCollapse implements UnitQueue.Job {
 
     /**
      * A load-bearing block now beside {@code p} where the solve saw none ({@link StrikeSupport.Result#watch}) or in one of
-     * the holes it took as lost: the plan no longer describes what holds {@code p}. Its chunk and neighbours are ready
+     * the holes it took as lost: the plan no longer describes what holds {@code p}. Strike rubble that came to rest there
+     * ({@link ua.zentix.incoming.nuclear.world.StrikeRemovals#looseRubble}) is no such block. Its chunk and neighbours are ready
      * ({@link #writable}).
      */
     private @Nullable String stale(ServerLevel level, BlockPos p, BlockPos.MutableBlockPos m) {
@@ -500,14 +499,28 @@ final class StrikeCollapse implements UnitQueue.Job {
         for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
             m.setWithOffset(p, d);
             long q = m.asLong();
-            if (!watch.contains(q) && !lost.contains(q) || !StrikeSupport.bearing(level.getBlockState(m))) continue;
-            return lost.contains(q) ? refilled(m) : "a support beside " + p.toShortString();
+            if (!watch.contains(q) && !lost.contains(q)) continue;
+            BlockState now = level.getBlockState(m);
+            if (!holds(level, q, now)) continue;
+            return lost.contains(q) ? refilled(m, now) : "a support beside " + p.toShortString() + " (" + name(now) + ")";
         }
         return null;
     }
 
-    private String refilled(BlockPos at) {
-        return (support.peerLoss(at.asLong()) ? "a peer removal refilled at " : "a removed block is back at ") + at.toShortString();
+    /**
+     * A block at {@code at} that holds up what the plan drops: load-bearing, and not strike rubble that came to rest there
+     * (loose rubble of this strike's or a peer's, {@link ua.zentix.incoming.nuclear.world.StrikeRemovals#looseRubble}).
+     */
+    private static boolean holds(ServerLevel level, long at, BlockState st) {
+        return StrikeSupport.bearing(st) && !StrikeWorld.get(level).collapseRemovals().looseRubble(at, st);
+    }
+
+    private String refilled(BlockPos at, BlockState now) {
+        return (support.peerLoss(at.asLong()) ? "a peer removal refilled at " : "a removed block is back at ") + at.toShortString() + " (" + name(now) + ")";
+    }
+
+    private static String name(BlockState st) {
+        return net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.getBlock()).toString();
     }
 
     /** Sable reads block-entity shapes at the origin on a block change: the fall writes once that chunk is loaded. */
@@ -549,12 +562,15 @@ final class StrikeCollapse implements UnitQueue.Job {
                 stats.dropped++;
                 n++;
                 BlockState rubble = item ? null : result.rubble()[i];
-                if (rubble != null) {
-                    if (falls.room(level, p)) drop(level, p, rubble, m);
-                    else {
-                        landings.add(new Landing(p, rubble));
-                        stats.direct++;
-                    }
+                if (rubble != null) fallFrom(level, p, rubble, falls, m);
+                // strike rubble that came to rest on it after the snapshot (the plan never saw it) comes down with it
+                StrikeRemovals removals = StrikeWorld.get(level).collapseRemovals();
+                for (BlockPos up = p.above(); up.getY() < level.getMaxBuildHeight(); up = up.above()) {
+                    BlockState on = level.getBlockState(up);
+                    if (!removals.looseRubble(up.asLong(), on)) break;
+                    removals.forget(up.asLong());
+                    ColumnScar.replace(level, up, on, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                    fallFrom(level, up, on, falls, m);
                 }
             }
             if (watch.getAsLong() - start >= PORTION_NANOS) break;
@@ -566,6 +582,15 @@ final class StrikeCollapse implements UnitQueue.Job {
         if (next >= result.at().length && sharedDust != null && !sharedDust.isEmpty()
                 && watch.getAsLong() - start < PORTION_NANOS) announceShared(level, watch, start);
         return n;
+    }
+
+    /** Rubble {@code rubble} comes down from {@code from} (already empty): a live falling block while there is room, else directly. */
+    private void fallFrom(ServerLevel level, BlockPos from, BlockState rubble, CraterFalls falls, BlockPos.MutableBlockPos m) {
+        if (falls.room(level, from)) drop(level, from, rubble, m);
+        else {
+            landings.add(new Landing(from, rubble));
+            stats.direct++;
+        }
     }
 
     /** Fluid beside what fell flows: scheduled ticks, in timed portions. */
@@ -595,13 +620,10 @@ final class StrikeCollapse implements UnitQueue.Job {
         return ok;
     }
 
-    /** Sides an inventory may be reached from: the side-less view first ({@code null}), then each face. */
-    private static final Direction[] SIDES = {null, Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST};
-
     /**
-     * Remove a fallen block as the game removes a broken one, so nothing it holds is lost: a storage block entity
-     * (a vanilla {@link Container}, or the loader's item-handler capability from any side) drops as a vanilla explosion
-     * drops it ({@link Block#dropResources} with its block entity: a shulker box keeps its contents in the item), then the
+     * Remove a fallen block as the game removes a broken one, so nothing it holds is lost: a block that keeps its drops
+     * ({@link StrikeSupport#keepsDrops}: a block entity, or an inventory through the loader's item-handler capability)
+     * drops as a vanilla explosion drops it ({@link Block#dropResources} with its block entity: a shulker box keeps its contents in the item), then the
      * block's own removal ({@code onRemove}) spills what it keeps inside: a chest's contents, a Create vault's or depot's,
      * a jukebox's disc. Nothing is cleared first (the nuclear ruins clear, {@link ColumnScar#replace}). An unopened loot
      * container drops with its loot unrolled ({@link #dropWithLoot}).
@@ -610,13 +632,11 @@ final class StrikeCollapse implements UnitQueue.Job {
      */
     private static boolean remove(ServerLevel level, BlockPos p, BlockState st, BlockState to) {
         boolean item = false;
-        if (st.hasBlockEntity()) {
-            BlockEntity be = level.getBlockEntity(p);
-            if (be != null && isStorage(level, p, st, be)) {
-                if (be instanceof RandomizableContainerBlockEntity r && r.getLootTable() != null) dropWithLoot(level, p, st, r);
-                else Block.dropResources(st, level, p, be);
-                item = true;
-            }
+        BlockEntity be = st.hasBlockEntity() ? level.getBlockEntity(p) : null;
+        if (StrikeSupport.keepsDrops(level, p, st, be)) {
+            if (be instanceof RandomizableContainerBlockEntity r && r.getLootTable() != null) dropWithLoot(level, p, st, r);
+            else Block.dropResources(st, level, p, be);
+            item = true;
         }
         ColumnScar.replaceKeeping(level, p, st, to);
         return item;
@@ -662,15 +682,6 @@ final class StrikeCollapse implements UnitQueue.Job {
         if (carried) be.setLootTable(null);
     }
 
-    /** Storage can be empty and still carry item components, such as a custom name. */
-    private static boolean isStorage(ServerLevel level, BlockPos p, BlockState st, BlockEntity be) {
-        if (be instanceof Container) return true;
-        for (Direction side : SIDES) {
-            if (level.getCapability(Capabilities.ItemHandler.BLOCK, p, st, be, side) != null) return true;
-        }
-        return false;
-    }
-
     /** A non-vanilla block entity: its removal may read far ({@link StrikeSupport#MODDED_REACH}). */
     private static boolean modded(BlockState st) {
         return st.hasBlockEntity() && !"minecraft".equals(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.getBlock()).getNamespace());
@@ -685,6 +696,7 @@ final class StrikeCollapse implements UnitQueue.Job {
         double[] off = StrikeSupport.spread(from.getX(), from.getY(), from.getZ(), fall);
         FallingBlockEntity e = FallingBlockEntity.fall(level, from, rubble);
         CraterFalls.markRubble(e, area.rules().debrisStay());
+        if (area.rules().debrisStay()) StrikeWorld.get(level).collapseRemovals().falling(e);
         // where it comes to rest (as the direct landing puts it): claim-protected there, it falls but places nothing
         int x = Mth.floor(from.getX() + 0.5 + off[0]), z = Mth.floor(from.getZ() + 0.5 + off[1]);
         if (area.rules().debrisStay() && Terrain.ready(level, x >> 4, z >> 4)
@@ -738,6 +750,7 @@ final class StrikeCollapse implements UnitQueue.Job {
                 // under water rubble sinks away, as in the nuclear pile (RuinPlanner#buries)
                 if (y < level.getMaxBuildHeight() && FallingBlock.isFree(there) && there.getFluidState().isEmpty() && area.claims().allows(level, at)) {
                     ColumnScar.replace(level, at, there, l.state());
+                    StrikeWorld.get(level).collapseRemovals().rubble(at.asLong(), level.getBlockState(at));
                     stats.placed++;
                     n++;
                 }

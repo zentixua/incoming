@@ -127,4 +127,40 @@ public final class CollapseLootGameTests {
         h.assertTrue(plainSeen && lootSeen, "BlockDropsEvent: plain chest " + plainSeen + ", loot chest " + lootSeen);
         h.succeed();
     }
+
+    /**
+     * A block whose item or contents matter never turns into rubble or dust: a head and a sign (block entities, no
+     * inventory), a composter (an inventory through the loader's item-handler capability, no block entity), the SAM
+     * (a block entity with only that capability) and a chest keep their drops ({@code StrikeSupport.keepsDrops}), so the
+     * blast never throws them as rubble ({@code StrikeSupport.rubbleOf} null) and a collapse drops
+     * them as items; plain bricks are rubble at some positions (by their share's position hash) and drop nothing in a
+     * collapse.
+     */
+    @GameTest(template = "pad", batch = "collapse")
+    public static void blocksWithTheirOwnItemNeverBecomeRubble(GameTestHelper h) throws ReflectiveOperationException {
+        ServerLevel level = h.getLevel();
+        Block[] keep = {Blocks.PLAYER_HEAD, Blocks.OAK_SIGN, Blocks.COMPOSTER, ua.zentix.incoming.registry.ModBlocks.SAM.get(), Blocks.CHEST};
+        for (Block b : keep) {
+            BlockPos rel = new BlockPos(2, 2, 2), abs = h.absolutePos(rel);
+            h.setBlock(rel, b);
+            BlockState st = level.getBlockState(abs);
+            h.assertTrue(ua.zentix.incoming.nuclear.world.StrikeSupport.keepsDrops(level, abs, st, level.getBlockEntity(abs)),
+                    b + " does not keep its drops");
+            h.assertTrue(ua.zentix.incoming.nuclear.world.StrikeSupport.rubbleOf(level, abs, st) == null, b + " thrown as rubble");
+            boolean item = remove(level, abs);
+            List<ItemStack> items = takeItems(level, abs);
+            h.assertTrue(item && items.stream().anyMatch(s -> s.is(b.asItem())), b + " fell in a collapse without dropping its item: " + items);
+            h.setBlock(rel, Blocks.AIR);
+        }
+        BlockPos rel = new BlockPos(2, 2, 2), abs = h.absolutePos(rel);
+        h.setBlock(rel, Blocks.BRICKS);
+        BlockState brick = level.getBlockState(abs);
+        h.assertTrue(!ua.zentix.incoming.nuclear.world.StrikeSupport.keepsDrops(level, abs, brick, null), "bricks keep their drops");
+        int rubble = 0;
+        for (int dx = 0; dx < 64; dx++) if (ua.zentix.incoming.nuclear.world.StrikeSupport.rubbleState(brick, abs.getX() + dx, abs.getY(), abs.getZ()) != null) rubble++;
+        h.assertTrue(rubble > 0, "bricks never rubble");
+        boolean item = remove(level, abs);
+        h.assertTrue(!item && takeItems(level, abs).isEmpty(), "a fallen brick dropped an item");
+        h.succeed();
+    }
 }

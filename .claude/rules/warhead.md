@@ -102,7 +102,9 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`.
 
 ## Thrown rubble (`ThrownRubble`, `ThrowLaw`)
 - Blocks the wave or room gases broke that leave rubble (`StrikeSupport.rubbleOf`: share `Debris.solidShare` of the
-  data map thickness, nuclear hash and rubble kinds; no storage) get a launch velocity in `StagedExplosion.launches`
+  data map thickness, nuclear hash and rubble kinds; never a block that keeps its drops, `StrikeSupport.keepsDrops`:
+  any block entity or item-handler capability, which breaks as vanilla with its drops; `blocksWithTheirOwnItemNeverBecomeRubble`; nuclear ruins
+  keep `Props.CONTAINER`) get a launch velocity in `StagedExplosion.launches`
   (wave: reflected impulse over areal mass along the ray; gases: √(2P/ρ), at most P·τ/(ρd), outward from the room,
   also on a wall the wave already threw: `ThrowLaw.pushed`);
   `blow` drops no item for them. Breached and holed blocks are crushed: none.
@@ -247,7 +249,8 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`.
 - Solve on the game's background workers: not `RuinWorkers` (nuclear queue can hold it minutes), not inline in
   GameTest (a ~1 s solve pushes the world clock ahead for later batches). Orders the fall (non-load-bearing first,
   bearing bottom-up), rubble share `StrikeSupport.rubbleShare` (the block's element; nuclear hash; the nuclear landing
-  keeps `Debris.SOLID_SHARE`), idle cells beside falls (`Result.watch`). Masonry (BREAK at the masonry threshold, below
+  keeps `Debris.SOLID_SHARE`; reads the data map, so taken per state on the server thread with the property table;
+  free cells by `Props.FREE`; `backgroundSolversCallNoWorld` walks `StrikeSupport.solve`), idle cells beside falls (`Result.watch`). Masonry (BREAK at the masonry threshold, below
   reinforced) over a strike's hole: `Collapse.corbels` (strike only, `d == null`): held on the block beneath or
   corbelled from a standing side block on the course below; only blocks held so before the strike fall
   (`brickOverAHoleFallsInsideTheTriangle`).
@@ -257,12 +260,18 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`.
   fractures; one protected in the own context stops the plan (`overlappingHolesKeepBothClaimContexts`,
   `claimAtOneHouseDoesNotHoldUpTheOther`).
 - Stale plan (a removal or watch/hole cell holds a bearing block again) → rest dropped, re-collapse from fresh
-  snapshots, ≤ `MAX_REPLANS` = 2 (`rebuiltSupportHolds`, `braceBuiltDuringSolveHolds`). A new support touching no
+  snapshots, ≤ `MAX_REPLANS` = 2 (`rebuiltSupportHolds`, `braceBuiltDuringSolveHolds`). Strike rubble at rest is no
+  support built back (`StrikeRemovals.looseRubble`: thrown pieces, direct landings, live collapse falls where they land,
+  recorded while sources are open, forgotten where a strike removes the cell), neither for staleness nor as a refilled
+  loss in a snapshot; else one strike's rubble in a salvo replans and stops another's collapse
+  (`rocketPairsIntoHousesLeaveNothingHanging`). The plan never saw it, so recorded rubble stacked on a block the fall
+  removes comes down with it (writes send no neighbour updates: it would float; `rubbleOnAFallingRoofComesDownWithIt`). A new support touching no
   falling block but shortening a span through standing blocks is not seen.
 - Writes in 5 ms portions: blocks changed since the snapshot stay; only with the chunk and 8 neighbours ready, never
   in the plot grid; non-vanilla block entities need `MODDED_REACH` ready around (removal may chain).
-- Storage (vanilla `Container` or item-handler capability): drops even empty (`dropResources` with its BE; shulker
-  keeps name and contents) and is removed without clearing (`ColumnScar.replaceKeeping`) so `onRemove` spills (many
+- Blocks that keep their drops (`StrikeSupport.keepsDrops`, one rule with thrown rubble: any block entity, or an
+  item-handler capability from any side): drop even empty (`dropResources` with its BE; shulker
+  keeps name and contents) and are removed without clearing (`ColumnScar.replaceKeeping`) so `onRemove` spills (many
   Create BEs are `Clearable`; the saw's handler gives nothing); no rubble. Unrolled loot stays unrolled (rolling reads
   structures for explorer maps, hundreds of ms): a `RandomizableContainerBlockEntity`'s own item carries table and seed
   (`container_loot`); otherwise (decorated pot, no own item, cancelled drops) `onRemove` rolls as a hand break.

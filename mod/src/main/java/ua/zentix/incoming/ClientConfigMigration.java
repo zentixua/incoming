@@ -11,12 +11,14 @@ import java.util.Locale;
 
 /**
  * The client's two former quality settings, {@code nuke_dust_quality} (OFF / LOW / MEDIUM / HIGH: the volumes) and
- * {@code bloom} (OFF / FAST / FULL: the glow around fire), are one {@code effects_quality}. A file holding the old keys
- * keeps the volumes' quality, the costlier of the two: the glow follows it ({@code FxBloom.mode}). NeoForge's spec
- * correction hook runs before load events and before unknown keys are removed ({@link ServerConfigMigration}).
+ * {@code bloom} (OFF / FAST / FULL: the glow around fire), are {@code effects_quality} and {@code glow}, whose
+ * {@code AUTO} follows the quality. A file holding the old keys keeps both choices: the volumes' quality becomes the
+ * effects quality, and a glow other than the one that quality gives ({@link IncomingConfig.Client.Glow#of}) stays the
+ * player's own {@code glow}. NeoForge's spec correction hook runs before load events and before unknown keys are removed
+ * ({@link ServerConfigMigration}).
  */
 public record ClientConfigMigration(ModConfigSpec delegate) implements IConfigSpec, ConfigMigration {
-    static final String QUALITY = "effects_quality";
+    static final String QUALITY = "effects_quality", GLOW = "glow";
     private static final String OLD_QUALITY = "nuke_dust_quality", OLD_BLOOM = "bloom";
 
     @Override
@@ -34,6 +36,13 @@ public record ClientConfigMigration(ModConfigSpec delegate) implements IConfigSp
     public void correct(CommentedConfig config) {
         IncomingConfig.Client.EffectsQuality old = quality(config.get(OLD_QUALITY));
         if (!config.contains(QUALITY) && old != null) config.set(QUALITY, old.name());
+        IncomingConfig.Client.Glow bloom = parse(IncomingConfig.Client.Glow.class, config.get(OLD_BLOOM));
+        if (!config.contains(GLOW) && bloom != null && bloom != IncomingConfig.Client.Glow.AUTO) {
+            IncomingConfig.Client.EffectsQuality now = quality(config.get(QUALITY));
+            if (bloom != IncomingConfig.Client.Glow.of(now != null ? now : IncomingConfig.CLIENT.effectsQuality.getDefault())) {
+                config.set(GLOW, bloom.name());
+            }
+        }
         config.remove(OLD_QUALITY);
         config.remove(OLD_BLOOM);
         delegate.correct(config);
@@ -41,9 +50,14 @@ public record ClientConfigMigration(ModConfigSpec delegate) implements IConfigSp
 
     /** The old value as a quality; {@code null} for none or one no build wrote (the spec's correction sets the default). */
     private static @Nullable IncomingConfig.Client.EffectsQuality quality(@Nullable Object value) {
+        return parse(IncomingConfig.Client.EffectsQuality.class, value);
+    }
+
+    /** {@code value} as a constant of {@code type}, any case; {@code null} for none or an unknown one. */
+    private static <E extends Enum<E>> @Nullable E parse(Class<E> type, @Nullable Object value) {
         if (value == null) return null;
         try {
-            return IncomingConfig.Client.EffectsQuality.valueOf(value.toString().toUpperCase(Locale.ROOT));
+            return Enum.valueOf(type, value.toString().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             return null;
         }
