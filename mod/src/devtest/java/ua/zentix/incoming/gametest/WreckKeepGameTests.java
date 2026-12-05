@@ -110,4 +110,51 @@ public final class WreckKeepGameTests {
             h.assertTrue(shotDown == 2, "Shahed shot down over 64 kept wrecks fell as " + shotDown + " parts (2 expected)");
         });
     }
+
+    /**
+     * A wreck at rest sleeps (no gravity or collision pass) and still falls the moment its support goes: one on a dirt block and one
+     * on a fence post (its collision reaches 1.5 blocks up, so the wreck rests above the layer the post stands in) both fall within
+     * two ticks of their support breaking. The support breaks right after a tick three into the wreck's recheck period, so the
+     * fall comes from the support watch, not from the periodic full pass (report cpu-raid-3150, finding 7).
+     */
+    @GameTest(template = "range", timeoutTicks = 200, batch = "wreck_rest", skyAccess = true)
+    public static void restingWreckFallsWhenItsSupportBreaks(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos[] supports = {h.absolutePos(new BlockPos(12, 15, 16)), h.absolutePos(new BlockPos(20, 15, 16))};
+        for (BlockPos p : supports) {
+            for (int dy = -6; dy <= 4; dy++) level.setBlock(p.above(dy), Blocks.AIR.defaultBlockState(), 2);
+        }
+        level.setBlock(supports[0], Blocks.DIRT.defaultBlockState(), 2);
+        level.setBlock(supports[1], Blocks.OAK_FENCE.defaultBlockState(), 2);
+        String[] names = {"dirt", "fence"};
+        DebrisEntity[] wrecks = new DebrisEntity[2];
+        for (int i = 0; i < 2; i++) {
+            wrecks[i] = DebrisEntity.wreck(level, supports[i].above(3).getCenter(), WreckPart.DRONE_PROP, 0, new Vec3(0, -0.2, 0))
+                    .under(StrikeRules.ALL, null);
+            level.addFreshEntity(wrecks[i]);
+        }
+        StrikeGameTests.afterTest(h, () -> {
+            for (DebrisEntity w : wrecks) w.discard();
+        });
+        double[] restY = new double[2];
+        int[] brokeAt = {-1, -1};
+        boolean[] fell = new boolean[2];
+        h.onEachTick(() -> {
+            for (int i = 0; i < 2; i++) {
+                DebrisEntity w = wrecks[i];
+                if (brokeAt[i] < 0) {
+                    if (!w.lying() || (w.tickCount + w.getId()) % DebrisEntity.REST_RECHECK != 3 || w.tickCount < 40) continue;
+                    h.assertTrue(w.resting(), names[i] + " wreck lying still is not asleep");
+                    if (i == 1) h.assertTrue(w.getY() > supports[1].getY() + 1.4, "the wreck does not rest on the fence post");
+                    restY[i] = w.getY();
+                    brokeAt[i] = w.tickCount;
+                    level.setBlock(supports[i], Blocks.AIR.defaultBlockState(), 3);
+                } else if (!fell[i] && w.tickCount >= brokeAt[i] + 2) {
+                    h.assertTrue(w.getY() < restY[i] - 0.01, names[i] + " wreck still hangs " + (w.getY() - restY[i]) + " two ticks after its support broke");
+                    fell[i] = true;
+                }
+            }
+            if (fell[0] && fell[1]) h.succeed();
+        });
+    }
 }

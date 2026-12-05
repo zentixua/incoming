@@ -67,6 +67,8 @@ public class DebrisEntity extends Entity {
     @Nullable
     private UUID owner;
     private final IntSet hit = new IntOpenHashSet();
+    /** Sleep of a wreck at rest on the ground (server and client, unsaved): no gravity or move while its support stands. */
+    private final Rest rest = new Rest();
     /** Client: random rotation in flight (degrees per tick around two axes). */
     public final float spinX, spinZ;
 
@@ -112,6 +114,14 @@ public class DebrisEntity extends Entity {
     public WreckPart part() {
         return WreckPart.byId(entityData.get(DATA_PART));
     }
+
+    /** A wreck at rest on the ground: its last tick skipped gravity and collision ({@link Rest}). */
+    public boolean resting() {
+        return rest.slept;
+    }
+
+    /** Ticks between full gravity and collision passes of a wreck at rest ({@link Rest}); its phase is {@code (tickCount + id) % REST_RECHECK}. */
+    public static final int REST_RECHECK = Rest.RECHECK;
 
     /** A model part lying where it landed (a kept wreck). */
     public boolean lying() {
@@ -200,10 +210,14 @@ public class DebrisEntity extends Entity {
         }
         age++;
         Vec3 before = getDeltaMovement();
-        applyGravity();
-        move(MoverType.SELF, getDeltaMovement());
-        Vec3 v = getDeltaMovement();
-        setDeltaMovement(v.scale(Math.max(0, 1 - drag() * v.length())));
+        if (!rest.holds(this)) {
+            applyGravity();
+            move(MoverType.SELF, getDeltaMovement());
+            Vec3 v = getDeltaMovement();
+            setDeltaMovement(v.scale(Math.max(0, 1 - drag() * v.length())));
+            // a wreck lying still on the ground sleeps: a resting move only re-reads its collision and moves nothing
+            if (part() != null && (lying || level().isClientSide)) rest.settle(this);
+        }
 
         if (level().isClientSide) return;
         if (isHot() && age > burnFor) entityData.set(DATA_HOT, false);
@@ -392,6 +406,75 @@ public class DebrisEntity extends Entity {
         if (burnFor != Integer.MAX_VALUE) tag.putInt("burn_for", burnFor);
         tag.putInt("rules", rules.bits());
         if (owner != null) tag.putUUID("owner", owner);
+    }
+
+    /**
+     * A wreck lying still on the ground sleeps, as vanilla {@code ItemEntity} skips its move on the ground: each tick only
+     * compares the blocks it can rest on (two layers under its box: a fence or wall reaches 1.5 blocks up) with those it fell
+     * asleep on, and wakes for a full gravity and collision pass the same tick one changes, it moves or is pushed, or every
+     * {@link #RECHECK} ticks (whatever else could take its support: an entity, a block in a chunk not yet loaded). Near a
+     * craft it never sleeps: a craft's deck moves under it, and Sable keeps items on a craft awake the same way.
+     */
+    static final class Rest {
+        /** Ticks between full passes of a sleeping wreck; spread over wrecks by entity id. */
+        static final int RECHECK = 20;
+        /** Watched columns under a block-wide box (2 × 2) times two layers. */
+        private static final int CELLS = 8;
+        /** Asleep since the last full pass. */
+        private boolean on;
+        /** The last tick skipped the full pass. */
+        private boolean slept;
+        private double x, y, z;
+        private int x0, x1, y0, z0, z1;
+        private final BlockState[] support = new BlockState[CELLS];
+        private final BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
+
+        /** After a full pass: sleep if the wreck rests on the ground, still, with its support readable and no craft near. */
+        void settle(DebrisEntity e) {
+            on = slept = false;
+            if (!e.onGround() || e.getDeltaMovement().lengthSqr() > 1.0e-8) return;
+            var box = e.getBoundingBox();
+            x0 = net.minecraft.util.Mth.floor(box.minX);
+            x1 = net.minecraft.util.Mth.floor(box.maxX - 1.0e-7);
+            z0 = net.minecraft.util.Mth.floor(box.minZ);
+            z1 = net.minecraft.util.Mth.floor(box.maxZ - 1.0e-7);
+            y0 = net.minecraft.util.Mth.floor(box.minY - 1.0e-7) - 1;
+            if ((x1 - x0 + 1) * (z1 - z0 + 1) * 2 > CELLS) return;
+            if (!scan(e.level(), true)) return;
+            if (ua.zentix.incoming.compat.SubLevels.mayHaveCraftNear(e.level(), e.position(), 4)) return;
+            x = e.getX();
+            y = e.getY();
+            z = e.getZ();
+            on = true;
+        }
+
+        /** Still asleep this tick: nothing moved it and every watched block is the one it fell asleep on. */
+        boolean holds(DebrisEntity e) {
+            if (!on) return slept = false;
+            slept = on = (e.tickCount + e.getId()) % RECHECK != 0 && e.getDeltaMovement().lengthSqr() <= 1.0e-8
+                    && e.getX() == x && e.getY() == y && e.getZ() == z && scan(e.level(), false);
+            return on;
+        }
+
+        /**
+         * Stores ({@code store}) or compares the watched blocks; never loads a chunk: a column in a chunk not in memory keeps the
+         * wreck awake (its move does not load it either).
+         */
+        private boolean scan(Level level, boolean store) {
+            int i = 0;
+            for (int bx = x0; bx <= x1; bx++) {
+                for (int bz = z0; bz <= z1; bz++) {
+                    var chunk = level.getChunkSource().getChunkNow(bx >> 4, bz >> 4);
+                    if (chunk == null) return false;
+                    for (int by = y0; by <= y0 + 1; by++) {
+                        BlockState state = chunk.getBlockState(cell.set(bx, by, bz));
+                        if (store) support[i++] = state;
+                        else if (state != support[i++]) return false;
+                    }
+                }
+            }
+            return true;
+        }
     }
 
     @Nullable

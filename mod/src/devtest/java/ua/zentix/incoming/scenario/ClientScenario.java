@@ -217,6 +217,10 @@ public final class ClientScenario {
             new StrikeProfile(); // steps and server tick measurement - your own (StrikeProfile); world - player copy (onScreen)
             return;
         }
+        if ("wreck-rest".equals(scenario)) {
+            new WreckRest(); // tick cost of 60 kept wrecks at rest, server and client ms/s (WreckRest)
+            return;
+        }
         if ("probe".equals(scenario)) {
             new ProbeScenario(); // look gate of pictures and sound: same scenes in any version (tools/look_gate)
             return;

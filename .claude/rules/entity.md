@@ -65,6 +65,11 @@ paths:
   point; release keeps the craft's body velocity along the nose (`Launcher.velocity`; cross-nose part dropped, not
   physical, guide deviation list). Never derive it from pose steps: Sable moves the pose on its own physics steps
   (steady 0.5 blocks/tick reads 0 or 1.0).
+- A lying wreck (`DebrisEntity.Rest`, server and client) skips gravity and `move` while still on the ground: each tick
+  it compares the 2 × 2 columns, two layers deep (fence and wall posts reach 1.5 blocks), under its box with those it
+  fell asleep on, and runs a full pass the tick one changes, it moves or gets velocity, and every `REST_RECHECK` ticks.
+  Never near a craft (`SubLevels.mayHaveCraftNear`: a deck moves under it; Sable keeps items on craft awake too); never
+  loads a chunk (`getChunkNow`). `wreck_rest` breaks the support off the recheck phase; scenario `wreck-rest` times it.
 - `BunkerBusterEntity.plan`: axial remainder inside a block but outside its shape below `GRAZE` (1 µm) is float error,
   not void; else angled same-medium crossings restart the Young layer (+18-40 % depth). `bomb_oblique`.
 - Straight approach only while the nose can finish turning: no bypass of a target-adjacent wall steeper than ~60°

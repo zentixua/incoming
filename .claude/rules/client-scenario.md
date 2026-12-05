@@ -374,6 +374,10 @@ times and the pall's budget are not frame costs: frame cost belongs to the GPU a
   `INCOMING_SCENARIO=launch LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClientScenario
   -PmcModsDir=run/ci-mods` (mods from `tools/fetch_runtime_mods.py`, 3–6 fps). llvmpipe builds chunk sections slowly:
   after abrupt viewpoint change, entities may remain absent for several frames.
+- `wreck-rest` (`WreckRest`): 60 weapon parts (`INCOMING_WRECKS`) dropped on a stone pad in view, then 60 s of the
+  time inside `DebrisEntity.tick` per thread (`EntityTickEvent` Pre to Post), `SCENARIO wreckrest … server_ms_s
+  client_ms_s` once a second and in total, with counts of lying and resting wrecks. Runs on a build without wreck
+  sleep too (reflection), for before/after.
 - `fx`/`fx-night`: close effects, viewer 50 blocks from target, frames from projectile disappearance (explosion),
   ICBM launch at end; previous strike columns removed before next (`FarRenderer.reset`). `fx-late`: Shahed/missile
   and columns at 45 s from half render distance/beyond edge. Cloud without KWin uses `xvfb-run`/llvmpipe
