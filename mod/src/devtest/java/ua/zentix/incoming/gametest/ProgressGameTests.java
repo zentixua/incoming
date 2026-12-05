@@ -181,10 +181,14 @@ public final class ProgressGameTests {
         Credited crew = Credited.online(h, "progress_sam_crew", 0, new BlockPos(19, 4, 100));
         SamGameTests.air(h, 1, 1);
         SamBlockEntity sam = SamGameTests.sam(h, new BlockPos(16, 4, 100), crew.getUUID(), 1);
-        DroneEntity drone = SamGameTests.drone(h, 10, null);
-        drone.attachRound(RoundRef.of(UUID.randomUUID(), 0, null));
+        // started with the SAM, the Shahed would be inside its minimum range when the charged rail fires (shootsDownHostileDrones)
+        DroneEntity[] drone = {null};
+        h.runAtTickTime(10, () -> {
+            drone[0] = SamGameTests.drone(h, 10, null);
+            drone[0].attachRound(RoundRef.of(UUID.randomUUID(), 0, null));
+        });
         h.succeedWhen(() -> {
-            h.assertTrue(drone.isRemoved(), "the Shahed-136 is still flying");
+            h.assertTrue(drone[0] != null && drone[0].isRemoved(), "the Shahed-136 is still flying");
             Orders.deliver(h.getLevel());
             h.assertTrue(done(crew, "strikes/first_interception"), "the SAM owner has no Clear Skies");
             h.assertValueEqual(stat(crew, ModStats.INTERCEPTIONS), 1, "interceptions");

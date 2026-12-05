@@ -34,8 +34,19 @@ public record Noise(@Nullable Engine engine, @Nullable Rocket motor, @Nullable B
         /** Current sound power, dB (unweighted). */
         double power(FlightPhase ph, double age, double speed);
 
-        /** RPM relative to nominal (recorded pitch at nominal). */
+        /** RPM relative to nominal (recorded pitch at nominal) the flight state asks for. */
         double revs(FlightPhase ph, double age, double speed);
+
+        /** Sound power at relative RPM {@code n} and airspeed {@code speed}, dB (unweighted). */
+        double powerAt(double n, double speed);
+
+        /**
+         * Rotor time constant, ticks: RPM follows {@link #revs} with this first-order lag (rotor inertia); 0 — at
+         * once. A demand step (pop-up to full power, back to cruise) then swells over seconds instead of one tick.
+         */
+        default double lag() {
+            return 0;
+        }
 
         Spectrum spectrum();
     }
@@ -65,7 +76,11 @@ public record Noise(@Nullable Engine engine, @Nullable Rocket motor, @Nullable B
 
         @Override
         public double power(FlightPhase ph, double age, double v) {
-            double n = revs(ph, age, v);
+            return powerAt(revs(ph, age, v), v);
+        }
+
+        @Override
+        public double powerAt(double n, double v) {
             return refA + 10 * Math.log10(power * n * n * n / refPower) - spectrum.aWeighting();
         }
 
@@ -79,28 +94,52 @@ public record Noise(@Nullable Engine engine, @Nullable Rocket motor, @Nullable B
      * Jet speed relative to
      * air subtracts flight speed (simplest flight correction, (V<sub>j</sub> − V)⁷: measured flight reduces noise less —
      * underestimated here, B-2 by ~5 dB), thrust is static (lower at altitude — overestimated here). Mass flow is static
-     * thrust / jet speed. Starts after booster separation; rotor RPM rises from idle to full over {@code spool} ticks;
-     * jet speed proportional to RPM.
+     * thrust / jet speed. Starts after booster separation; rotor RPM rises from idle to full over {@code spool} ticks
+     * while the craft climbs and accelerates; jet speed and mass flow proportional to RPM.
+     * <p>
+     * In level flight the engine holds the speed actually flown, as the {@link Propeller} does: thrust equals drag
+     * (∝ V²) and thrust ∝ RPM² (flow and jet speed both ∝ RPM), so RPM = V/V<sub>full</sub>, where full static thrust
+     * holds {@code full} (Tomahawk: its CdA is set so that 3.1 kN holds 250 m/s), no lower than idle. A craft flying
+     * slower than its article (game speed, not physical) thus runs its engine throttled back, never louder than at its
+     * real speed.
      *
      * @param thrust one engine's static thrust, N
      * @param jet    static jet speed, m/s
      * @param count  engine count
      * @param idle   idle RPM relative to full
      * @param spool  spool-up ticks
+     * @param full   airspeed held by full static thrust in level flight, m/s
+     * @param refA   measured A-weighted sound power at full RPM, dBA; NaN — Lighthill jet noise above. A small turbofan
+     *               is heard mostly by its fan and turbomachinery, which forward flight does not quiet: with a
+     *               measurement its sound is a fixed share of mechanical power, ∝ thrust × jet speed ∝ RPM³, as for
+     *               the {@link Propeller}
      */
-    public record Jet(double thrust, double jet, int count, double idle, double spool, Spectrum spectrum) implements Engine {
+    public record Jet(double thrust, double jet, int count, double idle, double spool, double full, double refA, Spectrum spectrum) implements Engine {
         /** Estimated normalization of the Lighthill scaling; see {@link Jet}. */
         static final double LIGHTHILL = 1e-4;
 
         @Override
         public double revs(FlightPhase ph, double age, double v) {
             if (ph.launching()) return 0;
-            return ph == FlightPhase.CLIMB ? idle + (1 - idle) * Propagation.smoothstep(0, spool, age) : 1;
+            if (ph == FlightPhase.CLIMB) return idle + (1 - idle) * Propagation.smoothstep(0, spool, age);
+            if (ph == FlightPhase.POP_UP) return 1;
+            return Math.max(idle, Math.min(1, v * 20 / full));
+        }
+
+        /** Rotor time constant: a quarter of the idle-to-full spool-up (est.). */
+        @Override
+        public double lag() {
+            return spool / 4;
         }
 
         @Override
         public double power(FlightPhase ph, double age, double v) {
-            double n = revs(ph, age, v);
+            return powerAt(revs(ph, age, v), v);
+        }
+
+        @Override
+        public double powerAt(double n, double v) {
+            if (!Double.isNaN(refA)) return n <= 0 ? SILENT : refA + 30 * Math.log10(n) - spectrum.aWeighting();
             double rel = jet * n - v * 20;
             if (n <= 0 || rel <= 0) return SILENT;
             double mass = thrust / jet;
@@ -138,13 +177,28 @@ public record Noise(@Nullable Engine engine, @Nullable Rocket motor, @Nullable B
      * Body in airflow: Curle dipole noise (N. Curle, 1955), W = K·ρ·U⁶·A/c³ (A — frontal area), with
      * K = C′²·St²·π²/48 from vortex-shedding force on the body at frequency St·U/D: C′ = 0.1, St = 0.2 — estimate,
      * shared by all bodies (≈ 8·10⁻⁵). Pitch follows Strouhal number: ∝ U, recording at {@code reference}.
+     * <p>
+     * A winged streamlined body ({@code span} > 0) sheds no bluff-body vortices: its airflow noise is the clean
+     * airframe, wing trailing-edge noise by Fink's method (M. R. Fink, “Airframe noise prediction method”,
+     * FAA-RD-77-29, 1977; as implemented in NASA ANOPP and MIT pyNA): Π = K·M⁵·δ*·ρ·c³·b², K = 7.075·10⁻⁶ for a
+     * clean wing, δ* = 0.37·(S/b²)·(ρ·M·c·S/(μ·b))<sup>−0.2</sup> (S wing area, b span).
      *
      * @param diameter  caliber (body diameter), m
      * @param length    length, m
      * @param reference recording speed, m/s (estimated from recording)
+     * @param span      wingspan, m; 0 — bluff body (Curle)
+     * @param wingArea  wing area, m²
      */
-    public record Body(double diameter, double length, double reference, Spectrum spectrum) {
+    public record Body(double diameter, double length, double reference, Spectrum spectrum, double span, double wingArea) {
         static final double CURLE = 0.1 * 0.1 * 0.2 * 0.2 * Math.PI * Math.PI / 48;
+        /** Fink's clean-wing trailing-edge constant. */
+        static final double FINK_CLEAN = 7.075e-6;
+        /** Air dynamic viscosity at 15 °C, Pa·s. */
+        static final double VISCOSITY = 1.79e-5;
+
+        public Body(double diameter, double length, double reference, Spectrum spectrum) {
+            this(diameter, length, reference, spectrum, 0, 0);
+        }
 
         public double area() {
             return Math.PI * diameter * diameter / 4;
@@ -153,6 +207,10 @@ public record Noise(@Nullable Engine engine, @Nullable Rocket motor, @Nullable B
         public double power(double v) {
             double u = v * 20;
             if (u <= 0) return SILENT;
+            if (span > 0) {
+                double m = u / SOUND, delta = 0.37 * wingArea / (span * span) * Math.pow(Air.DENSITY * u * wingArea / (VISCOSITY * span), -0.2);
+                return 10 * Math.log10(FINK_CLEAN * Math.pow(m, 5) * delta * Air.DENSITY * SOUND * SOUND * SOUND * span * span / PW);
+            }
             double w = CURLE * Air.DENSITY * Math.pow(u, 6) * area() / (SOUND * SOUND * SOUND);
             return 10 * Math.log10(w / PW);
         }

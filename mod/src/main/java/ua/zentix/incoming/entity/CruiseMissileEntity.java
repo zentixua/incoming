@@ -18,16 +18,16 @@ import ua.zentix.incoming.target.Target;
 import java.util.UUID;
 
 /**
- * Cruise missile: 80 m/s (4 blocks/tick, ≈290 km/h). Launch from an inclined canister: a launch booster carries
+ * Cruise missile: 160 m/s (8 blocks/tick, ≈580 km/h). Launch from an inclined canister: a launch booster carries
  * it upward (~2 s), separates, and the turbojet starts, accelerating to cruise, descending to terrain-hugging
  * flight 12 blocks above terrain, and following a detour route. On the final leg, 160 blocks from the target, it
- * pops up and dives in an arc, accelerating to 5 blocks/tick. With a nuclear warhead in airburst mode, it
+ * pops up and dives in an arc, accelerating to 10 blocks/tick. With a nuclear warhead in airburst mode, it
  * detonates above the target.
  *
- * <p>Speed is slower than real (Tomahawk ~250 m/s) so the approach is visible: witnesses see a real missile
- * kilometers away, whereas in game it appears within render distance (12 chunks, 192 blocks). At 11.5 blocks/tick
- * it would cross that in under a second, and at 12 server TPS in 11-block jumps; at 4 blocks/tick the approach
- * from render distance with popup and dive lasts ~2.5 s (~4 s at 12 TPS), a pass across the field of view ~5 s.
+ * <p>Speed is slower than real (Tomahawk ~250 m/s) so the approach stays visible: witnesses see a real missile
+ * kilometers away, whereas in game it appears within render distance (12 chunks, 192 blocks). At 12.5 blocks/tick
+ * it would cross that in under a second; at 8 blocks/tick it crosses the view in ~1.3 s and its in-world leg in
+ * ~3 s, three times the Shahed's speed (game, not physical).
  * The {@code missile_flight_time} setting determines time to impact: route length is speed × time. The last
  * {@link WeaponSpec.Airframe#visibleLeg} blocks fly in the world (approach strip) when a player is at the target,
  * rather than outside it; otherwise it would appear only within server simulation distance of the player.

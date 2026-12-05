@@ -210,7 +210,8 @@ class InterceptorFlightTest {
             cases.add(new Vec3[]{new Vec3(150, 50, out), new Vec3(0, 0, -drone)});                    // past, 150 aside
             cases.add(new Vec3[]{new Vec3(50, 50, out), new Vec3(0, 0, -drone)});                     // past, 50 aside
         }
-        for (double out : new double[]{80, 100, 120, 140}) cases.add(new Vec3[]{new Vec3(0, 50, out), new Vec3(0, 0, -drone)});  // head-on
+        // head-on, from 38 to 67 Shahed flight ticks out at launch: closer, it is within the SAM's minimum range (SamPopUpProbeTest)
+        for (int ticks : new int[]{38, 48, 57, 67}) cases.add(new Vec3[]{new Vec3(0, 50, ticks * drone), new Vec3(0, 0, -drone)});
         for (Vec3[] c : cases) {
             Vec3 target = RAIL.add(c[0]), velocity = c[1];
             Interceptor f = new Interceptor(SPEC, UUID.randomUUID(), null, "test", RAIL, Interceptor.railDirection(RAIL, target, SPEC));

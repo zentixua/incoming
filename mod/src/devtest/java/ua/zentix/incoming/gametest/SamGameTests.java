@@ -91,8 +91,9 @@ public final class SamGameTests {
      *  “shot down by an anti-aircraft missile”), the targets at the end of the runway are intact. There is one guide, reload time is a second: the first rocket
      *  - no earlier than a second after installation, the second - a second after the first; of the three missiles, one remains.
      * The missile is visible (its appearance in the world). Anxiety - to the crew (the owner of SAM), to someone else nearby - no; targets - on the map of the calculation side.
-     * The second Shahed starts 2 s after the first: a missile lights 1.35 s after launch (cold ejection), and side by side the second Shahed
-     * had dived past the SAM by the time the reloaded rail's missile lit.
+     * The first Shahed starts half a second after the SAM, the second 2.5 s after the first: a missile lights 1.35 s after launch
+     * (cold ejection), and started sooner either Shahed would already be inside the SAM's minimum range ({@code SamPopUpProbeTest})
+     * when the charged or reloaded rail fires.
      */
     @GameTest(template = "runway", timeoutTicks = 600, batch = "sam_kill", skyAccess = true)
     public static void shootsDownHostileDrones(GameTestHelper h) {
@@ -103,9 +104,9 @@ public final class SamGameTests {
         SamBlockEntity sam = sam(h, SAM, crew.getUUID(), 3);
         FlightLog log = StrikeWorld.get(level).flightLog();
         int intercepted = log.total(FlightLog.Event.INTERCEPTED);
-        DroneEntity a = drone(h, 10, null);
-        DroneEntity[] second = {null};
-        h.runAtTickTime(40, () -> second[0] = drone(h, 22, null));
+        DroneEntity[] first = {null}, second = {null};
+        h.runAtTickTime(10, () -> first[0] = drone(h, 10, null));
+        h.runAtTickTime(60, () -> second[0] = drone(h, 22, null));
         Launches launches = new Launches(level, crew.getUUID());
         AABB runway = new AABB(Vec3.atLowerCornerOf(h.absolutePos(new BlockPos(-8, 0, -8))), Vec3.atLowerCornerOf(h.absolutePos(new BlockPos(40, 120, 264))));
         boolean[] debris = {false};
@@ -115,7 +116,7 @@ public final class SamGameTests {
         });
         h.succeedWhen(() -> {
             h.assertTrue(second[0] != null, "the second Shahed is not launched yet");
-            DroneEntity b = second[0];
+            DroneEntity a = first[0], b = second[0];
             h.assertTrue(a.isRemoved() && b.isRemoved(), "shahed are still flying: " + h.relativeVec(a.position()) + ", " + h.relativeVec(b.position()));
             h.assertTrue(log.total(FlightLog.Event.INTERCEPTED) - intercepted == 2, "shot down " + (log.total(FlightLog.Event.INTERCEPTED) - intercepted) + " of 2");
             h.assertTrue(!BlastLog.near(h, new BlockPos(10, 3, 200), 8) && !BlastLog.near(h, new BlockPos(22, 3, 200), 8), "shahed reached the target");

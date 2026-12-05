@@ -34,291 +34,291 @@
     },
     "drone_far.mob.hill.0": {
       "end": "blast",
-      "tick": 622,
-      "x": 10.93,
+      "tick": 625,
+      "x": 11.3,
       "y": 0.45,
-      "z": 12.71,
-      "hash": "219813951821b7b0"
+      "z": 13.13,
+      "hash": "b488ae9200e3ec8e"
     },
     "drone_far.mob.none.0": {
       "end": "blast",
-      "tick": 363,
-      "x": -3.12,
+      "tick": 366,
+      "x": -3.19,
       "y": 0.45,
-      "z": -13.83,
-      "hash": "ce1af8a39274c766"
+      "z": -14.11,
+      "hash": "b4d3db4c3cc8c62c"
     },
     "drone_far.mob.quarry.0": {
       "end": "blast",
-      "tick": 530,
-      "x": 2.17,
+      "tick": 533,
+      "x": 2.52,
       "y": 0.45,
-      "z": -3.03,
-      "hash": "fb777ad33baaf1fe"
+      "z": -3.51,
+      "hash": "71bfeaf6647027e1"
     },
     "drone_far.mob.retarget.0": {
       "end": "blast",
-      "tick": 684,
+      "tick": 673,
       "x": 52.9,
       "y": 0.0,
       "z": 218.09,
-      "hash": "8e679d01f1ea9472"
+      "hash": "2842649d3d90c722"
     },
     "drone_far.mob.target_gone.0": {
       "end": "blast",
-      "tick": 345,
+      "tick": 348,
       "x": -8.95,
       "y": 0.45,
       "z": -5.3,
-      "hash": "e96063eba2fc4098"
+      "hash": "1eb33131ffc93ea5"
     },
     "drone_far.mob.teleport_far.0": {
       "end": "blast",
-      "tick": 831,
+      "tick": 835,
       "x": 0.48,
       "y": 0.45,
       "z": -1.42,
-      "hash": "8c035e957806e484"
+      "hash": "1a0a58f15e1f4101"
     },
     "drone_far.mob.teleport_near.0": {
       "end": "blast",
-      "tick": 737,
-      "x": 142.59,
+      "tick": 720,
+      "x": 142.44,
       "y": 0.45,
-      "z": -284.45,
-      "hash": "8b07c08bec52df16"
+      "z": -282.61,
+      "hash": "75f360356611a349"
     },
     "drone_far.player.none.0": {
       "end": "blast",
-      "tick": 787,
-      "x": 20.17,
+      "tick": 789,
+      "x": 18.37,
       "y": 26.65,
-      "z": 35.1,
-      "hash": "cf8eb6cb057a4b13"
+      "z": 36.07,
+      "hash": "0927b10010a243a9"
     },
     "drone_far.player.retarget.0": {
       "end": "blast",
-      "tick": 713,
+      "tick": 691,
       "x": -306.16,
       "y": 0.0,
       "z": -200.43,
-      "hash": "79f0eac13b604708"
+      "hash": "0be6a1b4ffd39818"
     },
     "drone_far.player.target_gone.0": {
       "end": "blast",
-      "tick": 876,
+      "tick": 878,
       "x": 35.08,
       "y": 32.12,
       "z": 19.94,
-      "hash": "6e7e8ec6cda3a03d"
+      "hash": "4801ad19fc8c555d"
     },
     "drone_far.player.teleport_far.0": {
       "end": "blast",
-      "tick": 497,
+      "tick": 496,
       "x": -41.29,
       "y": 33.18,
       "z": 2.95,
-      "hash": "e0c5403414667b44"
+      "hash": "3f1cc766bef77f2b"
     },
     "drone_far.player.teleport_near.0": {
       "end": "blast",
-      "tick": 361,
-      "x": 89.41,
+      "tick": 358,
+      "x": 89.82,
       "y": 9.78,
-      "z": -246.9,
-      "hash": "e991960a4d1b4e81"
+      "z": -245.64,
+      "hash": "4c1593ff0ed7cff9"
     },
     "drone_far.point.beside.0": {
       "end": "blast",
-      "tick": 693,
-      "x": -121.72,
+      "tick": 682,
+      "x": -122.22,
       "y": 0.0,
-      "z": 36.72,
-      "hash": "78778d616c6db589"
+      "z": 36.51,
+      "hash": "c4fdcef0c17edca8"
     },
     "drone_far.point.hill.0": {
       "end": "blast",
-      "tick": 833,
+      "tick": 837,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
-      "hash": "add4131cb6edc418"
+      "hash": "e5fbf2f0d0b75c0b"
     },
     "drone_far.point.none.0": {
       "end": "blast",
-      "tick": 296,
+      "tick": 299,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
-      "hash": "b16cc82b382428fe"
+      "hash": "7a4a7cb01e773f81"
     },
     "drone_far.point.quarry.0": {
       "end": "blast",
-      "tick": 883,
+      "tick": 886,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
-      "hash": "1ca179ced9f0fc04"
+      "hash": "782412d0c8b3df90"
     },
     "drone_far.point.retarget.0": {
       "end": "blast",
-      "tick": 908,
+      "tick": 893,
       "x": 69.94,
       "y": 0.0,
       "z": -228.37,
-      "hash": "da055b06d4cfd26a"
+      "hash": "ea5a902488f00f50"
     },
     "drone_far.point.waypoints.0": {
       "end": "blast",
-      "tick": 526,
+      "tick": 443,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
-      "hash": "3a45d3c8acc57d41"
+      "hash": "3da56d3b714455d3"
     },
     "drone_rail.mob.hill.0": {
       "end": "blast",
-      "tick": 876,
-      "x": -2.53,
+      "tick": 878,
+      "x": -2.82,
       "y": 0.45,
-      "z": 2.69,
-      "hash": "4c360fd00c8598d2"
+      "z": 3.0,
+      "hash": "c10f4cb7c6f8bc81"
     },
     "drone_rail.mob.none.0": {
       "end": "blast",
-      "tick": 961,
-      "x": 4.81,
+      "tick": 965,
+      "x": 3.98,
       "y": 0.45,
-      "z": 1.96,
-      "hash": "8381033e6ef3df0c"
+      "z": 1.62,
+      "hash": "33a1003eda71f471"
     },
     "drone_rail.mob.quarry.0": {
       "end": "blast",
-      "tick": 391,
-      "x": -4.4,
+      "tick": 399,
+      "x": -4.66,
       "y": 0.45,
-      "z": -9.12,
-      "hash": "e14d3abc689e993f"
+      "z": -9.68,
+      "hash": "4d147d9373ffd966"
     },
     "drone_rail.mob.retarget.0": {
       "end": "blast",
-      "tick": 427,
+      "tick": 399,
       "x": 223.91,
       "y": 0.0,
       "z": 258.15,
-      "hash": "99a3d378a367e690"
+      "hash": "4f9848d81453093b"
     },
     "drone_rail.mob.target_gone.0": {
       "end": "blast",
-      "tick": 902,
+      "tick": 910,
       "x": -4.13,
       "y": 0.45,
       "z": -8.19,
-      "hash": "72a7e2b2781b5f26"
+      "hash": "a3be7e7319b04b0b"
     },
     "drone_rail.mob.teleport_far.0": {
       "end": "blast",
-      "tick": 873,
+      "tick": 878,
       "x": 0.76,
       "y": 0.45,
       "z": 6.29,
-      "hash": "1f2a0a689474ea8c"
+      "hash": "e50daa2bdc47d084"
     },
     "drone_rail.mob.teleport_near.0": {
       "end": "blast",
-      "tick": 1137,
-      "x": 232.94,
+      "tick": 1118,
+      "x": 234.67,
       "y": 0.45,
-      "z": -190.07,
-      "hash": "690013c0ef8222e2"
+      "z": -188.59,
+      "hash": "e8a9cd1762b6a1e3"
     },
     "drone_rail.player.none.0": {
       "end": "blast",
-      "tick": 933,
-      "x": -33.2,
+      "tick": 942,
+      "x": -34.42,
       "y": 23.21,
-      "z": 10.73,
-      "hash": "74f2cb6190643606"
+      "z": 5.69,
+      "hash": "8c43d6dfded1d5a6"
     },
     "drone_rail.player.retarget.0": {
       "end": "blast",
-      "tick": 951,
+      "tick": 927,
       "x": -285.16,
       "y": 0.0,
       "z": 194.22,
-      "hash": "cd7eaad6ac1117ff"
+      "hash": "2a348594c3d2f9fe"
     },
     "drone_rail.player.target_gone.0": {
       "end": "blast",
-      "tick": 592,
+      "tick": 560,
       "x": 12.42,
       "y": 29.5,
       "z": -43.89,
-      "hash": "e01102ef0a1cb92c"
+      "hash": "a9706ad0667caa9f"
     },
     "drone_rail.player.teleport_far.0": {
       "end": "blast",
-      "tick": 982,
+      "tick": 993,
       "x": -10.25,
       "y": 9.33,
       "z": 38.25,
-      "hash": "2091f3ad70480241"
+      "hash": "26fa2ba58ca17912"
     },
     "drone_rail.player.teleport_near.0": {
       "end": "blast",
-      "tick": 1031,
-      "x": -239.74,
-      "y": -0.01,
-      "z": 235.09,
-      "hash": "237834ee4463f5d9"
+      "tick": 958,
+      "x": -214.53,
+      "y": 10.83,
+      "z": 176.69,
+      "hash": "3a787af169981d70"
     },
     "drone_rail.point.beside.0": {
       "end": "blast",
-      "tick": 683,
-      "x": 64.44,
+      "tick": 678,
+      "x": 64.32,
       "y": 0.0,
-      "z": 109.62,
-      "hash": "d8d412104338bcd5"
+      "z": 109.84,
+      "hash": "00b8789b23416b31"
     },
     "drone_rail.point.hill.0": {
       "end": "blast",
-      "tick": 689,
+      "tick": 697,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
-      "hash": "2338cdf1b597cef7"
+      "hash": "0a01a6e8b051b5a0"
     },
     "drone_rail.point.none.0": {
       "end": "blast",
-      "tick": 726,
+      "tick": 731,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
-      "hash": "6b5e7414ed18b230"
+      "hash": "0f6b2714c17a7376"
     },
     "drone_rail.point.quarry.0": {
       "end": "blast",
-      "tick": 512,
+      "tick": 524,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
-      "hash": "2a19cbeec5d828a6"
+      "hash": "06424f6d14986459"
     },
     "drone_rail.point.retarget.0": {
       "end": "blast",
-      "tick": 453,
+      "tick": 388,
       "x": -229.88,
       "y": 0.0,
       "z": -116.72,
-      "hash": "1246dd5ee0109225"
+      "hash": "684235aabb2c3d35"
     },
     "drone_rail.point.waypoints.0": {
       "end": "blast",
-      "tick": 332,
+      "tick": 293,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
-      "hash": "924004790a8c7de2"
+      "hash": "98ef7812e716256c"
     },
     "icbm.point.none.0": {
       "end": "gone",
@@ -618,11 +618,11 @@
     },
     "missile_far.mob.hill.0": {
       "end": "blast",
-      "tick": 186,
-      "x": 10.57,
+      "tick": 187,
+      "x": 10.52,
       "y": 0.45,
       "z": 0.91,
-      "hash": "c0f4121c02371b19"
+      "hash": "a7923514a16407fc"
     },
     "missile_far.mob.none.0": {
       "end": "blast",
@@ -630,23 +630,23 @@
       "x": 3.28,
       "y": 0.45,
       "z": 1.91,
-      "hash": "8fb6c9efc9c1a2d7"
+      "hash": "a6fa0660b93aff9a"
     },
     "missile_far.mob.quarry.0": {
       "end": "blast",
-      "tick": 456,
-      "x": -10.52,
+      "tick": 458,
+      "x": -10.64,
       "y": 0.45,
-      "z": -7.31,
-      "hash": "c0d2b013ea1d696a"
+      "z": -7.39,
+      "hash": "6ab663286ac5b54d"
     },
     "missile_far.mob.retarget.0": {
       "end": "blast",
-      "tick": 516,
+      "tick": 503,
       "x": 107.41,
       "y": 0.0,
       "z": -195.02,
-      "hash": "e51521d29bfcd47a"
+      "hash": "ac0c4a1cfe397879"
     },
     "missile_far.mob.target_gone.0": {
       "end": "blast",
@@ -654,7 +654,7 @@
       "x": -1.16,
       "y": 0.45,
       "z": -3.9,
-      "hash": "db33c4fa2b02411c"
+      "hash": "6ba13b8642a9e2b8"
     },
     "missile_far.mob.teleport_far.0": {
       "end": "blast",
@@ -662,15 +662,15 @@
       "x": -0.53,
       "y": 0.45,
       "z": -0.4,
-      "hash": "6432620305e63691"
+      "hash": "8ad0ef989cf1db9d"
     },
     "missile_far.mob.teleport_near.0": {
       "end": "blast",
-      "tick": 369,
-      "x": 6.67,
+      "tick": 332,
+      "x": 2.03,
       "y": 0.45,
-      "z": 299.67,
-      "hash": "deb22e6ed11b7d6d"
+      "z": 299.8,
+      "hash": "e6a67e2325f51b6f"
     },
     "missile_far.player.none.0": {
       "end": "blast",
@@ -678,231 +678,231 @@
       "x": 22.81,
       "y": 16.13,
       "z": -2.06,
-      "hash": "5ac8498307afa31f"
+      "hash": "955801dbfe16da6b"
     },
     "missile_far.player.retarget.0": {
       "end": "blast",
-      "tick": 193,
+      "tick": 177,
       "x": 169.12,
       "y": 0.0,
       "z": 267.16,
-      "hash": "4d3603db11ac6480"
+      "hash": "a099f1161e57c92b"
     },
     "missile_far.player.target_gone.0": {
       "end": "blast",
-      "tick": 291,
+      "tick": 280,
       "x": -48.9,
       "y": 25.34,
       "z": -11.09,
-      "hash": "224fa24434f62d3a"
+      "hash": "d20db283fa2dc873"
     },
     "missile_far.player.teleport_far.0": {
       "end": "blast",
-      "tick": 424,
+      "tick": 429,
       "x": -29.75,
       "y": 32.05,
       "z": 0.74,
-      "hash": "81bb2fca088407e6"
+      "hash": "2d5128dd1dec355e"
     },
     "missile_far.player.teleport_near.0": {
       "end": "blast",
-      "tick": 322,
-      "x": 219.59,
+      "tick": 293,
+      "x": 212.81,
       "y": 18.95,
-      "z": 241.08,
-      "hash": "39f9b2ae9fe45127"
+      "z": 209.34,
+      "hash": "29e99402c088746e"
     },
     "missile_far.point.beside.0": {
       "end": "blast",
-      "tick": 542,
-      "x": 125.24,
+      "tick": 494,
+      "x": 126.73,
       "y": 0.0,
-      "z": -0.99,
-      "hash": "2b27ef76b28e9767"
+      "z": 0.22,
+      "hash": "41959edde9ff1eff"
     },
     "missile_far.point.hill.0": {
       "end": "blast",
-      "tick": 592,
+      "tick": 594,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
-      "hash": "17101577f3989c36"
+      "hash": "0d98edd1901eea02"
     },
     "missile_far.point.none.0": {
       "end": "blast",
-      "tick": 205,
+      "tick": 206,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
-      "hash": "37f9b4edac07eb8d"
+      "hash": "87a17e1ca1f18634"
     },
     "missile_far.point.quarry.0": {
       "end": "blast",
-      "tick": 209,
+      "tick": 210,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
-      "hash": "f2237e8ab76fcd14"
+      "hash": "3ab93f4ac6c5847d"
     },
     "missile_far.point.retarget.0": {
       "end": "blast",
-      "tick": 198,
+      "tick": 218,
       "x": -276.85,
       "y": 0.0,
       "z": -10.12,
-      "hash": "6be11a022aa25b91"
+      "hash": "ce05cc9f416fdfd8"
     },
     "missile_far.point.waypoints.0": {
       "end": "blast",
-      "tick": 334,
+      "tick": 167,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
-      "hash": "259de295263db866"
+      "hash": "78e3bb9b61a38b43"
     },
     "missile_rail.mob.hill.0": {
       "end": "blast",
-      "tick": 452,
-      "x": 16.2,
+      "tick": 463,
+      "x": 14.16,
       "y": 0.45,
-      "z": 0.86,
-      "hash": "abe1ae2fbb950154"
+      "z": 0.75,
+      "hash": "958d0b53641f796b"
     },
     "missile_rail.mob.none.0": {
       "end": "blast",
-      "tick": 523,
-      "x": 2.18,
+      "tick": 541,
+      "x": 2.43,
       "y": 0.45,
-      "z": -8.2,
-      "hash": "cc81e346f719f271"
+      "z": -9.15,
+      "hash": "838e0e6166720340"
     },
     "missile_rail.mob.quarry.0": {
       "end": "blast",
-      "tick": 469,
-      "x": 3.43,
+      "tick": 478,
+      "x": 3.72,
       "y": 0.45,
-      "z": -16.57,
-      "hash": "98f129e7655599ad"
+      "z": -18.01,
+      "hash": "1b5d21472c2f0714"
     },
     "missile_rail.mob.retarget.0": {
       "end": "blast",
-      "tick": 325,
+      "tick": 382,
       "x": -157.17,
       "y": 0.0,
       "z": 257.8,
-      "hash": "22596aeee14d38cc"
+      "hash": "13496062a0d1e3c5"
     },
     "missile_rail.mob.target_gone.0": {
       "end": "blast",
-      "tick": 343,
+      "tick": 370,
       "x": -4.68,
       "y": 0.45,
       "z": -10.58,
-      "hash": "b2eeb81477ee80be"
+      "hash": "ba77d2e690869742"
     },
     "missile_rail.mob.teleport_far.0": {
       "end": "blast",
-      "tick": 420,
+      "tick": 443,
       "x": -10.42,
       "y": 0.45,
       "z": 2.36,
-      "hash": "fb9dd5faece9dd65"
+      "hash": "a2967a3030309e88"
     },
     "missile_rail.mob.teleport_near.0": {
       "end": "blast",
-      "tick": 337,
-      "x": 233.42,
+      "tick": 255,
+      "x": 249.14,
       "y": 0.45,
-      "z": -172.82,
-      "hash": "cbd13ad19aba0e47"
+      "z": -179.41,
+      "hash": "c8e8cb2a94f3845a"
     },
     "missile_rail.player.none.0": {
       "end": "blast",
-      "tick": 647,
-      "x": 25.3,
+      "tick": 654,
+      "x": 29.16,
       "y": 31.97,
-      "z": -32.24,
-      "hash": "a95228dc8968d810"
+      "z": -28.79,
+      "hash": "74c4b40d1e5672d8"
     },
     "missile_rail.player.retarget.0": {
       "end": "blast",
-      "tick": 292,
+      "tick": 239,
       "x": 155.57,
       "y": 0.0,
       "z": 243.59,
-      "hash": "2203158b61ad1f16"
+      "hash": "cd4157e4813a8172"
     },
     "missile_rail.player.target_gone.0": {
       "end": "blast",
-      "tick": 478,
+      "tick": 477,
       "x": 16.6,
       "y": 28.62,
       "z": -40.44,
-      "hash": "603fa4da389d65cf"
+      "hash": "1188c5903b3688fc"
     },
     "missile_rail.player.teleport_far.0": {
       "end": "blast",
-      "tick": 282,
+      "tick": 291,
       "x": -11.7,
       "y": 24.59,
       "z": 42.14,
-      "hash": "166da5079a270058"
+      "hash": "3ece7436d39af07a"
     },
     "missile_rail.player.teleport_near.0": {
       "end": "blast",
-      "tick": 294,
-      "x": -87.11,
+      "tick": 293,
+      "x": -86.78,
       "y": 14.34,
-      "z": -260.9,
-      "hash": "ad24deb55fead8c7"
+      "z": -261.63,
+      "hash": "285ce6c28396dccd"
     },
     "missile_rail.point.beside.0": {
       "end": "blast",
-      "tick": 443,
-      "x": 73.35,
+      "tick": 330,
+      "x": 73.57,
       "y": 0.0,
-      "z": -103.3,
-      "hash": "7b6e512e3a40f721"
+      "z": -101.65,
+      "hash": "701bb081964b6d3d"
     },
     "missile_rail.point.hill.0": {
       "end": "blast",
-      "tick": 617,
+      "tick": 633,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
-      "hash": "6a600c3f245808d4"
+      "hash": "472eaaae1efbee07"
     },
     "missile_rail.point.none.0": {
       "end": "blast",
-      "tick": 592,
+      "tick": 613,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
-      "hash": "7c9dfb7f69c757b4"
+      "hash": "ab331339bfd29567"
     },
     "missile_rail.point.quarry.0": {
       "end": "blast",
-      "tick": 457,
+      "tick": 474,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
-      "hash": "72a5089a712e4e0b"
+      "hash": "39952fcb7c730979"
     },
     "missile_rail.point.retarget.0": {
       "end": "blast",
-      "tick": 290,
+      "tick": 242,
       "x": -146.45,
       "y": 0.0,
       "z": 67.37,
-      "hash": "4aedef2a8a58842e"
+      "hash": "db610df74bf52c00"
     },
     "missile_rail.point.waypoints.0": {
       "end": "blast",
-      "tick": 581,
+      "tick": 325,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
-      "hash": "5ddab389308843c4"
+      "hash": "4acd4e0d9dfbe6f5"
     },
     "rocket_far.mob.none.0": {
       "end": "blast",
