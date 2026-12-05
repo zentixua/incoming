@@ -286,13 +286,15 @@ public final class TerrainSurveyGameTests {
         });
         h.succeedWhen(() -> {
             h.assertTrue(stage[0] == 1, "chunks did not unload");
-            int disk = 0, generator = 0;
+            // ask for every chunk each tick, as flights keep asking for what they still need (unasked orders expire)
+            int disk = 0, generator = 0, unanswered = 0;
             for (ChunkPos c : all) {
                 Terrain.Surface s = survey.at(level, Heightmap.Types.MOTION_BLOCKING, c.getMiddleBlockX(), c.getMiddleBlockZ());
-                h.assertTrue(s != null, "no answer for chunk " + c);
-                if (s.source() == Terrain.Source.DISK) disk++;
+                if (s == null) unanswered++;
+                else if (s.source() == Terrain.Source.DISK) disk++;
                 else if (s.source() == Terrain.Source.GENERATOR) generator++;
             }
+            h.assertTrue(unanswered == 0, "no answer for " + unanswered + " chunks");
             h.assertTrue(disk == saved.size() && generator == all.size() - saved.size(),
                     "from disk " + disk + " (saved " + saved.size() + "), generator " + generator);
         });
