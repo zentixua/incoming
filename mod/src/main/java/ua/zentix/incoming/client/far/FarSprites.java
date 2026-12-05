@@ -839,11 +839,13 @@ public final class FarSprites implements SmokeRibbons.Out {
             // nodes take their share, is wholly the disc)
             double disc = end ? 0 : 1 - 0.5 * (shareA + shareB);
             if (disc > 0) {
-                // the tube's end: a disc of its width, thickness along the view the piece's length in widths
+                // the tube's end: a disc of its width, as deep as a sight line through its middle runs in the piece (its length
+                // seen end-on, its width from the side: min(L / cos, 2r / sin)), in widths
                 halfW = hw;
                 softCap = HALF_DEPTH * 0.5 * (a.sigma + b.sigma);
-                double am = 0.5 * (Math.min(1, alphaA) + Math.min(1, alphaB));
-                double along = 1 - Math.pow(1 - Math.min(am, 0.999), seg / (2 * Math.max(halfW, 1e-6)));
+                double am = 0.5 * (Math.min(1, alphaA) + Math.min(1, alphaB)), sin = Math.min(1, across / Math.max(seg, 1e-9));
+                double path = Math.min(seg / Math.max(Math.sqrt(1 - sin * sin), 1e-6), 2 * halfW / Math.max(sin, 1e-6));
+                double along = 1 - Math.pow(1 - Math.min(am, 0.999), path / (2 * Math.max(halfW, 1e-6)));
                 capAlpha = (float) (disc * along);
             }
             keepA *= shareA;

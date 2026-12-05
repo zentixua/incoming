@@ -78,7 +78,8 @@ class TubeEndTest {
         float[] joint = {Float.NaN, 0, 0};
         assertTrue(!q.set(FAR, 0, 0, 1, a, b, joint) && q.cap, "no strip at share 0, the piece is its disc");
         double whole = q.capAlpha;
-        assertTrue(whole > 0.5, "the disc holds the piece's matter: " + whole);
+        // seen from the side a sight line crosses the tube's width, as through its strip's centre
+        assertEquals(a.alpha(), whole, 0.01, "the disc is as deep as the piece's strip");
         // a strip at share 1 at one node and 0 at the other keeps half the piece; its disc the other half
         b.strip = 1;
         assertTrue(q.set(FAR, 0, 0, 1, a, b, joint), "the piece lies as a strip");
