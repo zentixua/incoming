@@ -492,4 +492,72 @@ class FarFlightViewTest {
         out[0] = worst;
         out[1] = calls;
     }
+
+    /**
+     * Artem's ICBM launch (06.12): packets arrive at uneven client ticks (one a tick late, the next on time), and each trail point's
+     * matter per metre, rise and width followed the path's last tick (0.67× and 2× the flight in turn): neighbouring points 12–16 m
+     * apart drew 66 and 102 m wide, 54 and 75 m risen, a zigzag of slabs. Every point takes the flight's speed.
+     */
+    @Test
+    void trailMatterFollowsTheFlightNotPacketArrival() {
+        double v = 10;
+        FlightTrack t = new FlightTrack(ID, WeaponType.NUKE, false);
+        // server ticks every 2; a packet arrives 0 or 1 client tick late in turn, carrying its server tick's place
+        for (long server = 0, n = 0; server <= 200; server += 2, n++) {
+            long arrival = server + (n % 2);
+            t.record(arrival, new S2C.FarFlight(ID, WeaponType.NUKE.id(), false, false, true, new Vec3(0, 80 + server * v, 0),
+                    new Vec3(0, v, 0), 0, -90, 0, FlightPhase.BOOST.ordinal(), (int) server, new Vec3(0, 40_000, 0)));
+        }
+        TrailPoints p = new TrailPoints();
+        FarFlightView.sample(new FarFlightView.Far(t, 1), 200, p);
+        int points = 0;
+        for (long s = p.first(); s < p.end(); s++) {
+            int i = TrailPoints.index(s);
+            if (p.style[i] == null) continue;
+            points++;
+            assertEquals(1 / (v * 20), p.inverse[i], 0.01 / (v * 20), "seconds per metre at tick " + p.birth[i]);
+        }
+        assertTrue(points > 30, points + " points");
+    }
+
+    /**
+     * The ribbon draws a node every point or, where its pieces span several points, every piece (up to {@link FarFlightView#PIECE_WIDTHS}
+     * σ): bends shorter than a few nodes drew the straight pieces between them as zigzags (Artem's ICBM launch, 06.12; 10–110° turns
+     * per node: 50 m bends on 128 m pieces at an old column's base, bends four nodes long drawn as triangle waves). Axis bends at the
+     * drawn nodes turn by a few degrees (median 1.7°, 95th percentile 11.9°; bends by every point step at four per bend: 11.4°, 56.6°).
+     * What turns more is the law's own meander: unstable air's ~1 km eddies swing a minute-old trail by 60–80 m, a curve of ~350 m
+     * radius that 100 m pieces draw 17° a node.
+     */
+    @Test
+    void trailBendsTurnLittleAtTheDrawnNodes() {
+        double[] a = new double[3], b = new double[3], c = new double[3];
+        List<Double> turns = new ArrayList<>();
+        java.util.Random r = new java.util.Random(7);
+        // (point spacing, σ) at an ICBM trail's base and high up, a Shahed booster's and a slow trail's
+        double[][] cases = {{12.5, 50}, {100, 20}, {25, 10}, {5, 3}};
+        for (double[] k : cases)
+            for (double stability = Stability.A; stability <= Stability.F; stability++)
+                for (double age : new double[]{20, 45, 70})
+                    for (int seed = 0; seed < 6; seed++) {
+                        long sd = r.nextLong();
+                        double node = Math.max(k[0], Math.scalb(1.0, Math.getExponent(FarFlightView.PIECE_WIDTHS * k[1])));
+                        double spacing = FarFlightView.nodes(k[0], k[1]);
+                        for (int j = 0; j < 40; j++) {
+                            double s = 300 + j * node;
+                            ua.zentix.incoming.client.fx.plume.TrailModel.wander(sd, s, age, stability, 5, spacing, Double.POSITIVE_INFINITY, a);
+                            ua.zentix.incoming.client.fx.plume.TrailModel.wander(sd, s + node, age, stability, 5, spacing, Double.POSITIVE_INFINITY, b);
+                            ua.zentix.incoming.client.fx.plume.TrailModel.wander(sd, s + 2 * node, age, stability, 5, spacing, Double.POSITIVE_INFINITY, c);
+                            // the path runs up along y; the bends move the nodes off it
+                            double ux = b[0] - a[0], uy = node + b[1] - a[1], uz = b[2] - a[2];
+                            double wx = c[0] - b[0], wy = node + c[1] - b[1], wz = c[2] - b[2];
+                            double cos = (ux * wx + uy * wy + uz * wz) / Math.sqrt((ux * ux + uy * uy + uz * uz) * (wx * wx + wy * wy + wz * wz));
+                            turns.add(Math.toDegrees(Math.acos(Math.clamp(cos, -1, 1))));
+                        }
+                    }
+        turns.sort(null);
+        double median = turns.get(turns.size() / 2), p95 = turns.get((int) (0.95 * turns.size()));
+        System.out.printf(java.util.Locale.ROOT, "trail turn per drawn node: median %.2f°, 95th %.2f°, max %.2f°%n", median, p95, turns.getLast());
+        assertTrue(median < 3, "median turn " + median + "°");
+        assertTrue(p95 < 15, "95th percentile turn " + p95 + "°");
+    }
 }

@@ -90,8 +90,11 @@ public final class TrailModel {
             CBRT_EDDY[k] = Math.cbrt(EDDY[k]);
         }
     }
-    /** Minimum rendered bend spans this many ribbon-point steps: smaller bends turn inter-point segments into zigzags. */
-    static final double POINTS_PER_EDDY = 4;
+    /**
+     * Minimum rendered bend spans this many drawn ribbon nodes (a point, or a piece of up to 4σ where pieces span several points):
+     * a bend over four nodes draws as a triangle wave of straight pieces, over eight as a curve.
+     */
+    static final double POINTS_PER_EDDY = 8;
     /** Nondimensional rise s(τ) to peak, step τ. */
     private static final double RISE_STEP = 0.01;
     private static final double[] RISE = riseTable();
@@ -279,6 +282,14 @@ public final class TrailModel {
         return Math.clamp(1 - Math.log(tau / THRESHOLD) / Math.log(INTACT / THRESHOLD), 0, 1);
     }
 
+    /**
+     * Cross-section σ of a point age seconds old from its birth values ({@link #riseScale} riseScale at frequency brunt), m: the
+     * tube {@link #look} draws.
+     */
+    public static double sigma(Trail t, double age, double riseScale, double brunt, double stability, double wind) {
+        return sigma(t, age, stability, wind, riseScale * risen(brunt * age));
+    }
+
     /** Cross-section σ at age seconds and lift metres rise, m. */
     public static double sigma(Trail t, double age, double stability, double wind, double lift) {
         double th = ALPHA * lift / 2;
@@ -309,7 +320,8 @@ public final class TrailModel {
      * v = (ελ)^⅓ and lifetime T = λ/v (Kolmogorov); over time t it shifts the axis by v·t until decay, then as a random
      * walk; variance contribution v²·t·min(t, T). Octave λ = 4·2^k m — smooth noise along path (s/λ) and time (t/T):
      * eddy-length bends; small eddies change quickly, large ones over minutes. Eddies smaller than the trail itself (σ_r) or
-     * {@link #POINTS_PER_EDDY} point steps spacing (m) are not rendered — their variance goes to larger eddies (same total).
+     * {@link #POINTS_PER_EDDY} drawn node steps spacing (m: the ribbon's straight pieces, a point step or a piece over several) are
+     * not rendered — their variance goes to larger eddies (same total).
      * (est.) Octave decomposition estimates shape; only total variance follows the law.
      */
     public static void wander(long seed, double s, double age, double stability, double wind, double spacing, double clearance, double[] out) {

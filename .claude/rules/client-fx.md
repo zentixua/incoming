@@ -381,15 +381,18 @@ paths:
   real flow over the real path (`Trail.inverseSpeed`: t/section, not 1/the projectile's speed; `FarFlightView.laying`,
   `FarFlightViewTest.gradTrailCoversTheRealBurnPath`). The Grad's ribbon runs from the first tick of acceleration
   (`FarLook.ignition`; ignited in the tube, a wider ribbon would stick out). Points come every `Trail.step` ticks
-  at each nozzle (the B-2 has four trails).
+  at each nozzle (the B-2 has four trails). A point's speed (matter per metre, rise, width) is the track's reported velocity,
+  never its path's last tick: packets land at uneven client ticks, so that tick is 0.67× or 2× the flight and neighbouring
+  points drew 66 and 102 m wide (`trailMatterFollowsTheFlightNotPacketArrival`).
   The trail's width is not Briggs's σ_y·σ_z (minutes-averaged, with the plume's wobble: too wide).
   Distant readings of `FarFlight.INTERCEPTOR` continue the entity's UUID until the break message (`ended`): else a track living
   only on the entity leaves the draw before the march regime; `SamTrailScreenTest` goes from the packet to the vertices and the raster alpha of the
   real textures at 15/30/60 s. The trail is laid all at once as a puff: the width is the relative dispersion of Richardson–
   Obukhov g·ε·t³/6 (ε by class, `TrailModel.dissipation`), not wider than Briggs, and the rest from Briggs is the bends of the
   axis (`TrailModel.wander`: random Fourier modes over the eddy octaves along the point's path, `TrailPoints.clearance`, not
-  into the ground; eddies smaller than the trail and smaller than four point steps are not drawn, or the segments would break
-  into a zigzag).
+  into the ground; eddies smaller than the trail and smaller than eight drawn nodes are not drawn: a node is a point step, or a
+  piece of up to 4σ where pieces span several points (`FarFlightView.nodes`); at four point steps an ICBM column's base drew
+  50 m bends on 128 m pieces and bends drew as triangle waves, `trailBendsTurnLittleAtTheDrawnNodes`).
 
 - Eye adaptation is one per frame for all the light of conventional weapons (`Sight.exposure`, `FarView.exposure`:
   sky light plus fire light at the eye: balls, puddles, fires and debris of this frame — `HeatPass` collects them before
