@@ -4,6 +4,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.FrustumIntersection;
 import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 import ua.zentix.incoming.client.far.Sight;
@@ -23,8 +24,8 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * Frame mushrooms for the volume ({@code mushroom.glsl}, {@code PallPass} passes): up to {@link #MUSHROOMS} detonations largest on screen
- * whose bounds or (by day) shadow are in frame — shape parameters ({@link MushroomModel}; for a water burst also water column,
+ * Frame mushrooms for the volume ({@code mushroom.glsl}, {@code PallPass} passes): up to {@link #MUSHROOMS} detonations covering the
+ * most of the screen ({@link #screen}), then (by day) those with only their shadow in frame — shape parameters ({@link MushroomModel}; for a water burst also water column,
  * {@link WaterModel#column}) in blocks relative to eye, matter and temperature, sun-shadow map tile, one table row
  * per mushroom; last row is black-body light by temperature ({@link BlackBody}). Model meters → world blocks through
  * {@link Detonation#blocks}; time is detonation model seconds.
@@ -125,6 +126,19 @@ public final class MushroomField {
     public static final int SHADOW_RECT = 17, SHADOW_TOP = 18, FOOT = 19;
     /** Frame-queue priority offset for a mushroom with only its shadow in frame: larger than any angular size. */
     private static final double SHADOW_ONLY = 1e6;
+    /**
+     * Slot retention: a mushroom drawn last frame counts this much more of the screen (no flip-flop between two of equal
+     * size, as the blast-cloud volume slots, {@code FarBlasts.HERO_KEEP}).
+     */
+    static final double KEEP = 1.2;
+    /** Stem pieces of the body bound ({@link #body}): each a box around the drift-tilted axis over its height. */
+    static final int STEM_PIECES = 4;
+    /** Body bound boxes at most ({@link #body}): cap, stem pieces, skirt, water column; six floats each. */
+    static final int PARTS = STEM_PIECES + 3;
+    /** Bound boxes start this far under ground zero's ground, blocks: the ground there is uneven (the old view test). */
+    static final double BELOW = 4;
+    /** Clip-space w at which box edges are cut: Minecraft's near plane (0.05 blocks). */
+    static final float NEAR_W = 0.05f;
 
     /** Maximum balls lighting the world ({@link #balls}). */
     public static final int BALLS = 4;
@@ -146,6 +160,9 @@ public final class MushroomField {
     /** Detonations of frame rows ({@link #frame}): {@link #fire} writes fire light beneath them after frame lighting. */
     private static final ClientNuclear.Active[] ROW = new ClientNuclear.Active[MUSHROOMS];
     private static final double[] SIZE = new double[MUSHROOMS];
+    /** Detonations drawn last frame ({@link #KEEP}). */
+    private static final ClientNuclear.Active[] HELD = new ClientNuclear.Active[MUSHROOMS];
+    private static final float[] BOXES = new float[PARTS * 6];
     /**
      * Frustum planes except far (far plane is 4 render distances, mushroom visible tens of kilometers away).
      */
@@ -177,12 +194,15 @@ public final class MushroomField {
 
     /**
      * Frame mushrooms into table {@code into} rows (0..{@link #MUSHROOMS}−1, {@link #TEXELS} texels each; rows without
-     * a mushroom are zero): largest on screen whose bounds are in the frustum ({@code frustum} — from eye, without far
-     * plane), or while the sun lights them whose world shadow enters it (after all directly visible mushrooms). {@code sun} is sun direction and daylight strength ({@code PallSun}), {@code sunlit} — the sun lights some height ({@code PallPass.Frame.sunUp}: shadow tiles); {@code bottom}, {@code top} are world bottom
-     * and top (y): shadow falls on everything between. Returns mushroom count.
+     * a mushroom are zero): those covering the most of the screen ({@link #screen} through {@code view}, the layer's eye-relative
+     * view-projection with bobbing and zoom; a mushroom drawn last frame by {@link #KEEP} more), then, while the sun lights
+     * them, those whose world shadow enters the frame ({@code frustum}, eye frustum without far plane). {@code sun} is sun
+     * direction and daylight strength ({@code PallSun}), {@code sunlit} — the sun lights some height
+     * ({@code PallPass.Frame.sunUp}: shadow tiles); {@code bottom}, {@code top} are world bottom and top (y): shadow falls
+     * on everything between. Returns mushroom count.
      */
-    public static int frame(List<ClientNuclear.Active> all, Vec3 eye, float partial, FrustumIntersection frustum, Vector4f sun,
-                            boolean sunlit, double bottom, double top, float[] into) {
+    public static int frame(List<ClientNuclear.Active> all, Vec3 eye, float partial, Matrix4fc view, FrustumIntersection frustum,
+                            Vector4f sun, boolean sunlit, double bottom, double top, float[] into) {
         for (int k = 0; k < MUSHROOMS; k++) java.util.Arrays.fill(into, k * WIDTH * 4, k * WIDTH * 4 + TEXELS * 4, 0f);
         shadowSun(sun.x, sun.y, sun.z, RAYS);
         shadowAxes(RAYS, AXIS_A, AXIS_B);
@@ -193,29 +213,185 @@ public final class MushroomField {
             MushroomModel.Shape s = shape(a, partial);
             if (s == null) continue;
             Detonation d = a.d;
-            double size = d.blocks(s.capR()) / Math.max(1, Math.hypot(Math.hypot(d.burst().x - eye.x, d.burst().z - eye.z), d.groundY() + d.blocks(s.capY()) - eye.y));
-            if (!inView(a, s, partial, eye, null, bottom, frustum)) {
-                if (!day || !inView(a, s, partial, eye, RAYS, bottom, frustum)) continue;
-                // only shadow in frame — after all directly visible ones: only this volume draws mushroom bodies, so a mushroom behind the viewer
-                // must not displace a visible one
-                size -= SHADOW_ONLY;
+            foot(a, s, partial, FOOT_LAYER);
+            double size = screen(view, BOXES, body(d, s, column(a, s), FOOT_LAYER, eye.x, eye.y, eye.z, BOXES));
+            if (size > 0) {
+                if (held(a)) size *= KEEP;
+            } else {
+                if (!day || !shadowInView(a, s, partial, eye, RAYS, bottom, frustum)) continue;
+                // only its shadow in frame: after all directly visible ones (only this volume draws mushroom bodies, so a
+                // mushroom behind the viewer must not displace a visible one), larger by angle first
+                size = d.blocks(s.capR()) / Math.max(1, Math.hypot(Math.hypot(d.burst().x - eye.x, d.burst().z - eye.z),
+                        d.groundY() + d.blocks(s.capY()) - eye.y)) - SHADOW_ONLY;
             }
-            // by angular size: replace the smallest if this is larger
-            int at = n < MUSHROOMS ? n++ : -1;
-            if (at < 0) {
-                int min = 0;
-                for (int k = 1; k < MUSHROOMS; k++) if (SIZE[k] < SIZE[min]) min = k;
-                if (SIZE[min] >= size) continue;
-                at = min;
-            }
+            int at = slot(SIZE, n, size);
+            if (at < 0) continue;
+            if (at == n) n++;
             ORDER[at] = i;
             SIZE[at] = size;
         }
         for (int k = 0; k < MUSHROOMS; k++) {
             ClientNuclear.Active a = k < n ? all.get(ORDER[k]) : null;
             ROW[k] = a;
+            HELD[k] = a;
             if (a != null) write(a, shape(a, partial), eye, partial, day, top, into, k * WIDTH * 4);
         }
+        return n;
+    }
+
+    /**
+     * Slot for a mushroom of rank {@code size} among {@code n} taken ones ({@code sizes}): the next free one, else the smallest
+     * when this one is larger; −1 — none.
+     */
+    static int slot(double[] sizes, int n, double size) {
+        if (n < MUSHROOMS) return n;
+        int min = 0;
+        for (int k = 1; k < MUSHROOMS; k++) if (sizes[k] < sizes[min]) min = k;
+        return sizes[min] < size ? min : -1;
+    }
+
+    private static boolean held(ClientNuclear.Active a) {
+        for (ClientNuclear.Active h : HELD) if (h == a) return true;
+        return false;
+    }
+
+    /**
+     * Mushroom body as eye-relative boxes into {@code out} (six floats each: low x, y, z, high x, y, z), blocks; returns the
+     * count. The body is round around its axis, which drifts downwind with height ({@code mushLocal}: full drift above
+     * rise-end height); each part is boxed over its own height range around the axis there, at the matter reach the
+     * shader bounds use ({@code mushGap}): cap (ring and dome), stem in {@link #STEM_PIECES} pieces (with the base inflow band,
+     * {@code foot}: {@link #foot}), skirt, water column {@code c}. Below ground only {@link #BELOW}: the world hides the rest.
+     */
+    static int body(Detonation d, MushroomModel.Shape s, @Nullable WaterModel.Column c, double[] foot, double ex, double ey, double ez,
+                    float[] out) {
+        double[] w = DRIFT;
+        drift(d, s.t(), w);
+        double end = Math.max(d.blocks(s.endTop()), 1);
+        double bx = d.burst().x - ex, bz = d.burst().z - ez, gy = d.groundY() - ey;
+        int n = 0;
+        // cap: ring section and dome, each to its billowed reach ({@link #reach}, {@link #top})
+        double u = capUnit(s);
+        double ring = 1 + REACH_CAP * u / Math.min(s.ringA(), s.ringB()), dome = 1 + REACH_CAP * u / Math.min(s.domeR(), s.domeH());
+        double capR = d.blocks(Math.max(s.ringR() + s.ringA() * ring, s.domeR() * dome));
+        double capLo = d.blocks(Math.min(s.capY() - s.ringB() * ring, s.domeY() - s.domeH() * dome));
+        double capHi = d.blocks(Math.max(s.capY() + s.ringB() * ring, s.domeY() + s.domeH() * dome));
+        n = box(out, n, bx, bz, gy, w, end, capLo, capHi, capR);
+        if (s.stemTau() > 0) {
+            double flare = MushroomModel.dustFlare(s);
+            double stemR = d.blocks((1 + REACH_STEM) * Math.max(MushroomModel.stemRadius(0, s.stemR(), flare),
+                    MushroomModel.stemRadius(1, s.stemR(), flare)));
+            double stemHi = d.blocks(stemTop(s));
+            for (int k = 0; k < STEM_PIECES; k++) {
+                double lo = stemHi * k / STEM_PIECES, hi = stemHi * (k + 1) / STEM_PIECES;
+                // inflow band beyond the wall is widest at its piece's foot (footWidth falls with height), none above merge
+                double band = foot[2] > 0 && lo < foot[4] ? foot[2] * footWidth(lo, foot[0]) : 0;
+                n = box(out, n, bx, bz, gy, w, end, lo, hi, stemR + band);
+            }
+        }
+        if (s.skirtTau() > 0) {
+            double k = 1 + REACH_SKIRT * skirtUnit(s) / Math.min(s.skirtW(), s.skirtH());
+            n = box(out, n, bx, bz, gy, w, end, 0, d.blocks(s.skirtH() * k), d.blocks(s.skirtR() + s.skirtW() * k));
+        }
+        if (c != null) n = box(out, n, bx, bz, gy, w, end, 0, d.blocks(top(s, c)), d.blocks(reach(s, c)));
+        return n;
+    }
+
+    /**
+     * Box {@code n} of {@link #body}: heights {@code lo}..{@code hi} above ground zero (eye-relative {@code gy}), radius {@code r}
+     * around the axis from ({@code bx}, {@code bz}) drifted by {@code w} times its share at each height ({@link MushroomModel#driftShare},
+     * rise end {@code end}). Returns the next box index.
+     */
+    private static int box(float[] out, int n, double bx, double bz, double gy, double[] w, double end, double lo, double hi, double r) {
+        double a = MushroomModel.driftShare(lo, end), b = MushroomModel.driftShare(hi, end);
+        int o = 6 * n;
+        out[o] = (float) (bx + Math.min(a * w[0], b * w[0]) - r);
+        out[o + 1] = (float) (gy + Math.max(lo, 0) - (lo <= 0 ? BELOW : 0));
+        out[o + 2] = (float) (bz + Math.min(a * w[1], b * w[1]) - r);
+        out[o + 3] = (float) (bx + Math.max(a * w[0], b * w[0]) + r);
+        out[o + 4] = (float) (gy + Math.max(hi, 0));
+        out[o + 5] = (float) (bz + Math.max(a * w[1], b * w[1]) + r);
+        return n + 1;
+    }
+
+    /**
+     * Share of the screen the eye-relative boxes cover ({@link #body}; {@code n} of them in {@code boxes}) through
+     * {@code view} (eye-relative view-projection, zoom included), summed over the boxes: each box's faces clipped to the view
+     * (sides and {@link #NEAR_W} in front of the eye) and measured on screen, half their sum (a convex box seen from outside
+     * covers each point twice); a box around the eye covers it all. 0 — none on screen. Overlapping parts count twice: a
+     * ranking, not a coverage.
+     */
+    static double screen(Matrix4fc view, float[] boxes, int n) {
+        double sum = 0;
+        for (int b = 0; b < n; b++) sum += screenBox(view, boxes, 6 * b);
+        return sum;
+    }
+
+    /** Box corners in clip space (x, y, w); face corner indices (bit 0 high x, 1 high y, 2 high z). */
+    private static final float[] CORNERS = new float[8 * 3];
+    private static final int[][] FACES = {{0, 2, 6, 4}, {1, 3, 7, 5}, {0, 1, 5, 4}, {2, 3, 7, 6}, {0, 1, 3, 2}, {4, 5, 7, 6}};
+    /** Face polygon while clipping, x, y, w per vertex (a quad gains at most one vertex per plane). */
+    private static final float[] POLY = new float[3 * 12], CUT = new float[3 * 12];
+
+    private static double screenBox(Matrix4fc m, float[] box, int o) {
+        if (box[o] <= 0 && box[o + 3] >= 0 && box[o + 1] <= 0 && box[o + 4] >= 0 && box[o + 2] <= 0 && box[o + 5] >= 0) return 1;
+        float[] c = CORNERS;
+        for (int i = 0; i < 8; i++) {
+            float x = box[o + ((i & 1) == 0 ? 0 : 3)], y = box[o + ((i & 2) == 0 ? 1 : 4)], z = box[o + ((i & 4) == 0 ? 2 : 5)];
+            c[3 * i] = m.m00() * x + m.m10() * y + m.m20() * z + m.m30();
+            c[3 * i + 1] = m.m01() * x + m.m11() * y + m.m21() * z + m.m31();
+            c[3 * i + 2] = m.m03() * x + m.m13() * y + m.m23() * z + m.m33();
+        }
+        if (outside(c, 0, 0, NEAR_W) || outside(c, 1, 0, 0) || outside(c, -1, 0, 0) || outside(c, 0, 1, 0) || outside(c, 0, -1, 0)) return 0;
+        double area = 0;
+        for (int[] face : FACES) {
+            float[] p = POLY;
+            for (int k = 0; k < 4; k++) System.arraycopy(c, 3 * face[k], p, 3 * k, 3);
+            int v = 4;
+            // homogeneous planes a·x + b·y + w − near ≥ 0: in front of the eye, then the four sides (|x|, |y| ≤ w)
+            v = clip(p, v, 0, 0, NEAR_W);
+            v = clip(POLY, v, 1, 0, 0);
+            v = clip(POLY, v, -1, 0, 0);
+            v = clip(POLY, v, 0, 1, 0);
+            v = clip(POLY, v, 0, -1, 0);
+            double twice = 0;
+            for (int k = 0; k < v; k++) {
+                int l = (k + 1) % v;
+                twice += (double) POLY[3 * k] / POLY[3 * k + 2] * POLY[3 * l + 1] / POLY[3 * l + 2]
+                        - (double) POLY[3 * l] / POLY[3 * l + 2] * POLY[3 * k + 1] / POLY[3 * k + 2];
+            }
+            area += Math.abs(twice) / 2;
+        }
+        // NDC screen is 2 × 2; each point of a box seen from outside lies under two faces
+        return area / 2 / 4;
+    }
+
+    /** All eight clip-space corners {@code c} beyond one plane {@code w − a·x − b·y ≥ near} ({@link #clip}). */
+    private static boolean outside(float[] c, float a, float b, float near) {
+        for (int i = 0; i < 8; i++) if (c[3 * i + 2] - a * c[3 * i] - b * c[3 * i + 1] - near >= 0) return false;
+        return true;
+    }
+
+    /**
+     * Clip polygon {@link #POLY} ({@code v} vertices x, y, w) to {@code w − a·x − b·y ≥ near} (Sutherland–Hodgman); the result
+     * replaces it, returns its vertex count.
+     */
+    private static int clip(float[] p, int v, float a, float b, float near) {
+        float[] out = CUT;
+        int n = 0;
+        for (int k = 0; k < v; k++) {
+            int l = (k + 1) % v;
+            float dk = p[3 * k + 2] - a * p[3 * k] - b * p[3 * k + 1] - near, dl = p[3 * l + 2] - a * p[3 * l] - b * p[3 * l + 1] - near;
+            if (dk >= 0) {
+                System.arraycopy(p, 3 * k, out, 3 * n, 3);
+                n++;
+            }
+            if ((dk >= 0) != (dl >= 0)) {
+                float f = dk / (dk - dl);
+                for (int q = 0; q < 3; q++) out[3 * n + q] = p[3 * k + q] + f * (p[3 * l + q] - p[3 * k + q]);
+                n++;
+            }
+        }
+        System.arraycopy(out, 0, POLY, 0, 3 * n);
         return n;
     }
 
@@ -436,12 +612,13 @@ public final class MushroomField {
     }
 
     /**
-     * Mushroom bounds in frustum; with {@code rays} (daytime: shadow direction, {@link #shadowSun}), include its shadow: bounds
-     * extended away from the sun to world bottom {@code bottom} (y) — mushroom shadow falls on ground even if the mushroom itself is out of frame
-     * (looking down while in its shadow).
+     * Mushroom shadow in frustum ({@code rays}: daytime shadow direction, {@link #shadowSun}): its whole-life bound box (body
+     * reach around the half-drifted axis) extended away from the sun to world bottom {@code bottom} (y) — mushroom shadow falls
+     * on ground even if the mushroom itself is out of frame (looking down while in its shadow). Coarse: it only fills slots no
+     * mushroom on screen takes ({@link #frame}).
      */
-    private static boolean inView(ClientNuclear.Active a, MushroomModel.Shape s, float partial, Vec3 eye, double[] rays, double bottom,
-                                  FrustumIntersection frustum) {
+    private static boolean shadowInView(ClientNuclear.Active a, MushroomModel.Shape s, float partial, Vec3 eye, double[] rays, double bottom,
+                                        FrustumIntersection frustum) {
         Detonation d = a.d;
         double[] w = DRIFT;
         drift(d, s.t(), w);
@@ -449,15 +626,13 @@ public final class MushroomField {
         foot(a, s, partial, FOOT_LAYER);
         double r = reach(d, s, c, FOOT_LAYER) + 0.5 * Math.hypot(w[0], w[1]);
         float cx = (float) (d.burst().x + 0.5 * w[0] - eye.x), cz = (float) (d.burst().z + 0.5 * w[1] - eye.z), ground = (float) (d.groundY() - eye.y);
-        LO.set((float) (cx - r), ground - 4, (float) (cz - r));
+        LO.set((float) (cx - r), (float) (ground - BELOW), (float) (cz - r));
         HI.set((float) (cx + r), (float) (ground + d.blocks(top(s, c))), (float) (cz + r));
-        if (rays != null) {
-            // bound top descends along sunlight to world bottom: horizontal distance is height divided by tangent of sun elevation
-            double fall = (HI.y - (bottom - eye.y)) / rays[1];
-            float sx = (float) (-rays[0] * fall), sz = (float) (-rays[2] * fall);
-            LO.set(Math.min(LO.x, LO.x + sx), (float) Math.min(LO.y, bottom - eye.y), Math.min(LO.z, LO.z + sz));
-            HI.set(Math.max(HI.x, HI.x + sx), HI.y, Math.max(HI.z, HI.z + sz));
-        }
+        // bound top descends along sunlight to world bottom: horizontal distance is height divided by tangent of sun elevation
+        double fall = (HI.y - (bottom - eye.y)) / rays[1];
+        float sx = (float) (-rays[0] * fall), sz = (float) (-rays[2] * fall);
+        LO.set(Math.min(LO.x, LO.x + sx), (float) Math.min(LO.y, bottom - eye.y), Math.min(LO.z, LO.z + sz));
+        HI.set(Math.max(HI.x, HI.x + sx), HI.y, Math.max(HI.z, HI.z + sz));
         return frustum.intersectAab(LO, HI, SIDES_AND_NEAR) < 0;
     }
 
