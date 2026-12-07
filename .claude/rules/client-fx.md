@@ -618,8 +618,8 @@ paths:
   the camera, where the layer's floor and the ray's end are seen up close (15 kt, wind 8 m/s: a cell at one hour ~0.5 km,
   at one and a half 0.6–0.7), whereas with the bounded map the camera at the epicentre is 0.17–0.24 km from the end of the
   pall. Dust carried beyond the map lies on the terrain of its edge (the layer's floor, the ray's end); the substance is
-  at the place it was lifted from, and that is at the source, on the map. Each tick samples 128 cells in a circle outward
-  from the epicentre (4 columns each: client chunks, terrain map tiles — with DH and far away); once seen, a value stays.
+  at the place it was lifted from, and that is at the source, on the map. A cell is read once, outward from the
+  epicentre (4 columns: client chunks, map tiles), then only on `far/GroundChanges` (`SurveyCostProbeTest`).
   An unknown height is taken from the known around it (pull-push); the ground under the epicentre (which the server
   knows) counts with the weight of one cell; where nothing is known, its height. The second channel is the water share
   (`FarTerrain.water`); unknown is taken from the nearest known (the epicentre — by `NukeWater.under`; a flag, not a
