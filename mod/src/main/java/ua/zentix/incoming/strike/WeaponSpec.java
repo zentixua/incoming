@@ -189,8 +189,8 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     /**
      * Path to target.
      *
-     * Speed-derived lengths (leg, standoff, point capture) are game values at flight scale 0; scaled values via
-     * spec ({@link WeaponSpec#finalLeg}, {@link WeaponSpec#standoff}, {@link WeaponSpec#capture}).
+     * Speed-derived lengths (leg, standoff) are game values at flight scale 0; scaled values via spec ({@link
+     * WeaponSpec#finalLeg}, {@link WeaponSpec#standoff}); waypoint leads follow from the airframe ({@code guidance.Route#update}).
      *
      * @param flightSeconds launch-to-target seconds (world setting): route length = speed × time; null means
      * flight time follows range
@@ -199,13 +199,11 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * @param gameStandoff without nearby shooter, launcher stands this far from target along approach direction
      * @param error guidance error: per-axis miss standard deviation, blocks; each launch aims at randomly shifted
      * target (satellite navigation, altitude release); 0 exact
-     * @param gameCapture waypoint captured within this horizontal distance (or already behind, {@code
-     * guidance.Route#update}); about turning radius, closer would circle it
      * @param reach operator route reach ({@link Waypoints}): path from operator through points to target no
      * longer than this, blocks; 0 means no operator waypoints
      */
     public record Route(@Nullable Supplier<ModConfigSpec.IntValue> flightSeconds, double gameFinalLeg, double gameStandoff,
-                        double error, double gameCapture, double reach) {
+                        double error, double reach) {
         /** Configured flight time, seconds. */
         public int seconds() {
             return flightSeconds == null ? 0 : flightSeconds.get().get();
@@ -234,13 +232,14 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     public record LaunchProfile(int ignitionTicks, int boostTicks, double boostAccel, int railTicks, float boostEndPitch) {
         /**
          * Boost tick {@code tick} (1 through {@code boostTicks}): thrust rises gradually, first ticks barely
-         * slide off rail; after launch rail exit, nose moves toward boost-end pitch. Same law for flying
+         * slide off rail; after launch rail exit, nose moves toward boost-end pitch (a booster's pitch program, slewed
+         * at up to 1.2°/tick: {@code FlightController#slewPitch}; the airframe law takes over at the same turn). Same law for flying
          * projectile and sector check ({@code LaunchSite.clearAhead}).
          *
          * @return speed after tick
          */
         public double boost(FlightController flight, double speed, int tick) {
-            if (tick > railTicks) flight.holdPitch(boostEndPitch, 0.06, 1.2, 0.12);
+            if (tick > railTicks) flight.slewToPitch(boostEndPitch, 0.06, speed, 1.2, 0.12);
             return speed + boostAccel * Math.min(1, (tick + 1) / 6.0);
         }
     }
@@ -333,8 +332,8 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * @param gameHeight cruise height, blocks (game, not physical): above launch/target for Shahed, target orbit
      * for Lancet, terrain-hugging for missile, release point for B-2
      * @param clearance minimum terrain clearance on materialization
-     * @param reliefLookahead terrain strip lookahead in path blocks ({@code guidance.Autopilot.reliefAhead}:
-     * climb slope for Shahed/missile, straight heading without slope for Lancet); 0 none
+     * @param reliefSeconds terrain sensor reach, seconds of flight at cruise ({@link #reliefLookahead}; {@code
+     * guidance.Autopilot.reliefAhead}: climb slope for Shahed/missile, straight heading without slope for Lancet); 0 none
      * @param noseLength half body length, center to nose, blocks
      * @param health damage before shot down; 0 invulnerable
      * @param gameRange range, blocks, if not assigned by flight plan ({@code guidance.Mission})
@@ -342,7 +341,9 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * @param launchProfile launcher start; null if none (or own launch like MLRS)
      * @param gameVisibleLeg final blocks flown in-world when player at target ({@link FlightTickets#approach}); 0
      * target area only
-     * @param gameAttack guided-projectile attack geometry
+     * @param impactAngle the attack's arrival angle below the horizon, degrees: the dive is committed at the top of a
+     * climb, where an arc at the dive load turns the path onto the line through the target at this angle ({@link
+     * #attack}, {@code guidance.MissileAutopilot}); 0 means no pop-up attack
      * @param noise noise sources: engines, body, launch ({@link Noise}); audible range via {@link Hearing}
      * @param radar how SAM sees/engages it ({@code defense.Radar})
      * @param article real article specifications: mass, dimensions, engines, real speeds, impact conditions,
@@ -350,9 +351,9 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * @param ballistic unpowered flight: gravity, drag, wind ({@link Ballistic}); null means powered
      */
     public record Airframe(Supplier<EntityType<? extends StrikeProjectile>> entity, double gameCruise, double gameDive,
-                           @Nullable Handling handling, double gameHeight, double clearance, double reliefLookahead, double noseLength,
+                           @Nullable Handling handling, double gameHeight, double clearance, double reliefSeconds, double noseLength,
                            float health, double gameRange, double reachPad, @Nullable LaunchProfile launchProfile, double gameVisibleLeg,
-                           Attack gameAttack, Noise noise, Signature radar, Article article, @Nullable Ballistic ballistic) {
+                           double impactAngle, Noise noise, Signature radar, Article article, @Nullable Ballistic ballistic) {
         /**
          * Launch-booster thrust over time ({@link ThrustCurve}: flame, light, launch cloud, sound); null if no
          * jettisoned-booster launcher start.
@@ -395,6 +396,29 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
             return FlightScale.blend(gameHeight, article.real().altitude(), x);
         }
 
+        /** Loiter circle on world flight scale ({@link #orbitRadius(double, double, double)}). */
+        public double orbitRadius(double targetSpeed, double spread) {
+            return orbitRadius(FlightScale.x(), targetSpeed, spread);
+        }
+
+        /**
+         * Loiter circle radius at {@code x} about a target moving at {@code targetSpeed} blocks/tick, blocks, for a
+         * munition at salvo share {@code spread} (1 to 1 + {@link Loiter#orbitSpread}). A loitering munition circles at
+         * a comfortable load, (v + u)²/(g·n_l) at {@link Loiter#loiterLoad}, within two limits: the circle stays in the
+         * target area's ticking chunks ({@link FlightTickets#tickingReach} less the orbit's {@code Orbit.TOLERANCE}),
+         * and the target stays at least {@link Loiter#divePitch} below the circle at loiter height, so the dive starts
+         * steep. The salvo's circles spread inward from there; never tighter than the airframe holds about that target
+         * ({@link Handling#orbitHold}), which wins over both limits around a fast target.
+         */
+        public double orbitRadius(double x, double targetSpeed, double spread) {
+            Loiter l = handling.loiter();
+            double v = cruiseSpeed(x), w = v + targetSpeed;
+            double comfort = w * w / (Ballistics.GRAVITY * l.loiterLoad());
+            double area = FlightTickets.tickingReach(FlightTickets.LOITER_DISTANCE) - ua.zentix.incoming.guidance.Orbit.TOLERANCE;
+            double steep = cruiseHeight(x) / Math.tan(Math.toRadians(l.divePitch()));
+            return Math.max(handling.orbitHold(v, targetSpeed), Math.min(comfort, Math.min(area, steep)) / spread);
+        }
+
         /**
          * Cruise speed at {@code x} divided by game cruise: speed-derived lengths with game turns/time (turn
          * radius v/ω, distance over time) grow equally. At 0 exactly 1.
@@ -413,7 +437,10 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
             return visibleLeg(FlightScale.x());
         }
 
-        /** In-world approach strip at {@code x}, blocks: same approach ticks, containing missile popup. */
+        /**
+         * In-world approach strip at {@code x}, blocks: same approach ticks. It holds the missile's dive (pushover and
+         * the dive arc); the pull-up starts further out, beyond any view, and is flown off-world by the same autopilot.
+         */
         public double visibleLeg(double x) {
             return gameVisibleLeg * stretch(x);
         }
@@ -423,10 +450,43 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
             return attack(FlightScale.x());
         }
 
-        /** Attack geometry at {@code x}: lengths from turning radius and transition distance, growing with cruise. */
+        /**
+         * Attack geometry at {@code x}, from the airframe at that scale's speeds ({@link Attack}): the turn circle
+         * cancels an attack only beyond the dive envelope's own turn radius at cruise speed, which the dive still swings
+         * onto; a pop-up ({@link #impactAngle}) starts where a pull-up
+         * to the climb angle and the dive from it reach the target ({@link #popUpRange}).
+         */
         public Attack attack(double x) {
-            double k = stretch(x);
-            return k == 1 ? gameAttack : new Attack(gameAttack.reattackMin() * k, gameAttack.terminalRange() * k, gameAttack.popUpMinRange() * k);
+            if (handling == null) return Attack.NONE;
+            double v = cruiseSpeed(x);
+            double reattack = handling.dive().radius(v);
+            return new Attack(reattack, impactAngle <= 0 ? 0 : popUpRange(x));
+        }
+
+        /**
+         * Horizontal distance from the target where the pop-up starts at {@code x}, blocks: the pull-up arc to the climb
+         * angle γ at the sustained load (R·sin γ, rising R·(1 − cos γ)) after the response delay, then the climb to the
+         * dive's commit point. From there an arc at the dive load and dive speed (radius R_d) turns the path from γ up to
+         * the arrival angle ι down, R_d·(sin ι + sin γ) forward and R_d·(cos γ − cos ι) down, onto the line through the
+         * target at ι; the line keeps the last {@code FlightController#NAVIGATION} response lags of travel, where
+         * proportional navigation finishes the dive.
+         */
+        public double popUpRange(double x) {
+            double v = cruiseSpeed(x), vd = diveSpeed(x);
+            Envelope cruise = handling.cruise(), dive = handling.dive();
+            double gamma = Math.toRadians(handling.climbAngle()), iota = Math.toRadians(impactAngle);
+            double r = cruise.radius(v), rd = dive.radius(vd);
+            double line = ua.zentix.incoming.guidance.FlightController.NAVIGATION * vd * dive.lag();
+            double commitX = line * Math.cos(iota) + rd * (Math.sin(iota) + Math.sin(gamma));
+            double commitH = line * Math.sin(iota) + rd * (Math.cos(gamma) - Math.cos(iota));
+            double climb = Math.max(0, commitH - cruiseHeight(x) - r * (1 - Math.cos(gamma))) / Math.tan(gamma);
+            double delay = v * cruise.lag() * (1 + ua.zentix.incoming.guidance.FlightController.PATH);
+            return delay + r * Math.sin(gamma) + climb + commitX;
+        }
+
+        /** Terrain sensor reach on world flight scale, blocks: {@link #reliefSeconds} at cruise. */
+        public double reliefLookahead() {
+            return reliefSeconds * 20 * cruiseSpeed();
         }
 
         /**
@@ -449,19 +509,9 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
             return new Ballistics.Drag(FlightScale.blend(ballistic.drag(), real, x), x);
         }
 
-        /** Maximum route/attack yaw rate, °/tick (0 unguided). */
-        public double turnRate() {
-            return handling == null ? 0 : handling.cruise().turnRate();
-        }
-
-        /** Same during post-launch climb. */
-        public double climbTurnRate() {
-            return handling == null ? 0 : handling.climb().turnRate();
-        }
-
-        /** Turn radius at {@code speed} with route turn limit ({@link #turnRadius(double, double)}). */
+        /** Sustained turn radius at {@code speed} blocks/tick ({@link Handling#radius}); 0 unguided. */
         public double turnRadius(double speed) {
-            return WeaponSpec.turnRadius(speed, turnRate());
+            return handling == null ? 0 : handling.radius(speed);
         }
 
         /**
@@ -476,41 +526,159 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     }
 
     /**
-     * Turns for one flight leg (game values, not physical).
+     * One flight phase's airframe limits in per-tick units, derived from {@link Handling} ({@code
+     * guidance.FlightController}, {@code docs/design/flight-control.md}).
      *
-     * @param turnRate maximum yaw rate, °/tick
-     * @param turnAccel turn buildup/decay, °/tick²: inertia gives smooth turn entry/exit; model bank follows turn
-     * rate ({@code FlightController.bankAngle})
-     * @param pitchRate maximum pitch rate, °/tick
-     * @param pitchAccel pitch rate buildup, °/tick²
+     * @param accel manoeuvre acceleration limit, blocks/tick² (load factor × g): turn rate a/v, radius v²/a
+     * @param roll roll rate limit, °/tick: how fast the bank (and so the horizontal turn) builds and eases
+     * @param lag airframe response time constant, ticks: commanded acceleration and bank are reached as a
+     * first-order lag
+     * @param steering how the airframe turns sideways ({@link Steering})
      */
-    public record Agility(double turnRate, double turnAccel, double pitchRate, double pitchAccel) {}
+    public record Envelope(double accel, double roll, double lag, Steering steering, double floor) {
+        /**
+         * Largest nose-down (pushing) acceleration in the pitch plane at pitch {@code pitch}° (> 0 nose down),
+         * blocks/tick²: the load limit, and for a bank-to-turn cruise envelope the push that keeps the lift at
+         * {@link #floor} of g·cos γ ({@link Handling#liftFloor}). NaN floor: a skid-to-turn airframe or a dive
+         * ({@link Handling#dive}) pushes with the whole load.
+         */
+        public double push(double pitch) {
+            if (Double.isNaN(floor)) return accel;
+            return Math.min(accel, (1 - floor) * ua.zentix.incoming.guidance.Ballistics.GRAVITY * Math.cos(Math.toRadians(pitch)));
+        }
+
+        /** Share of the remaining difference to the command closed in one tick by a first-order lag of {@link #lag}. */
+        public double follow() {
+            return 1 - Math.exp(-1 / lag);
+        }
+
+        /** Turn radius at {@code speed} blocks/tick, blocks: v² / a. */
+        public double radius(double speed) {
+            return speed * speed / accel;
+        }
+
+        /** Bank of the sustained level turn, degrees: tan φ = a / g (coordinated turn); none for a skid-to-turn airframe. */
+        public double bank() {
+            if (steering == Steering.SKID) return 0;
+            return Math.toDegrees(Math.atan(accel / ua.zentix.incoming.guidance.Ballistics.GRAVITY));
+        }
+
+        /**
+         * Path flown at {@code speed} before a turn has built up, blocks: the response lag plus half the roll-in to the
+         * sustained bank (the turn grows over the roll-in, so on average half of it is still straight).
+         */
+        public double onset(double speed) {
+            return onset(speed, 0);
+        }
+
+        /**
+         * {@link #onset(double)} for a craft whose turn built up is that of a level turn banked {@code bank}° into it
+         * ({@code FlightController.turnBank}; negative: turning the other way):
+         * the heading the roll-in from φ to the sustained bank Φ at the roll rate p loses against an instant turn,
+         * (Φ − φ)² / (2pΦ), and the lag's share of what is left to roll, τ·(Φ − φ)/Φ; none at the sustained bank. A
+         * skid-to-turn airframe rolls nothing: the lateral acceleration builds with the lag alone, v·τ.
+         */
+        public double onset(double speed, double bank) {
+            if (steering == Steering.SKID) return speed * lag;
+            double full = bank(), left = Math.max(0, full - bank);
+            return speed * (left * left / (2 * roll * full) + lag * left / full);
+        }
+
+        /** Fastest turn of the path at {@code speed}, °/tick: a / v. */
+        public double rate(double speed) {
+            return Math.toDegrees(accel / Math.max(speed, MIN_SPEED));
+        }
+    }
 
     /**
-     * Our own powered-projectile game flight model (Artem, 21.10): shared laws for Shahed, missile, Lancet, B-2,
-     * individual game values, not physical (chosen for blocks and visible flight; real articles do not fly 1:1).
-     * Smooth speed, turns, climb: no instantaneous turns or speed jumps.
+     * How an airframe gets its lateral acceleration (Arrow, "Status and Concerns for Bank-to-Turn Control of Tactical
+     * Missiles", J. Guidance, Control, and Dynamics 8(2), 1985).
+     */
+    public enum Steering {
+        /**
+         * Bank-to-turn: a winged airframe rolls its lift onto the acceleration commanded, tan φ = a_lat / (g·cos γ
+         * − a_n) in the flight-path frame within ±90° (BTT-90), and turns with what that roll gives,
+         * (g·cos γ − a_n)·tan φ. A level turn banks atan(a/g); a pull or a push alone rolls nothing; in cruise the push
+         * keeps the lift positive ({@link Handling#liftFloor}), so the roll never meets the lift's zero; the dive steers
+         * skid-to-turn ({@link Handling#dive}) (Shahed, cruise missile, B-2).
+         */
+        BANK,
+        /**
+         * Skid-to-turn: lateral acceleration without rolling, the roll easing level at the roll rate: a cruciform
+         * airframe on its side wings (Lancet), and every airframe's dive ({@link Handling#dive}).
+         */
+        SKID
+    }
+
+    /** Speed below which turn rates stop growing as a / v, blocks/tick: a craft barely moving off its rail. */
+    public static final double MIN_SPEED = 0.2;
+
+    /**
+     * Guided airframe ({@code docs/design/flight-control.md}, Artem 05.12: the trajectory follows from the airframe's
+     * properties): one law for Shahed, missile, Lancet and B-2 (guidance asks for an acceleration, the airframe
+     * limits it; turn rate a/v, radius v²/a, roll by {@link Steering}), so a speed change alone re-derives every turn,
+     * pull-up, lead and margin. Smooth speed, turns, climb: no instantaneous turns or speed jumps.
      *
-     * @param climb post-launch climb turns (low speed, gentler)
-     * @param cruise route/popup turns
-     * @param dive dive turns
+     * @param load sustained manoeuvre load factor, g: route turns, terrain following, pop-up
+     * @param diveLoad terminal manoeuvre load factor, g: the dive at the target
+     * @param steering how the airframe turns sideways ({@link Steering})
+     * @param liftFloor share of g·cos γ the lift keeps in cruise, at most (1 − share)·g·cos γ of push (bank-to-turn;
+     * NaN: no push limit, skid-to-turn): winged airframes push far less than they pull, so terrain following keeps
+     * positive lift and the roll that carries a turn stays within ±90° (est.)
+     * @param rollRate roll rate, °/s: the bank (bank-to-turn airframe) builds at most this fast, and the heading turns
+     * no faster about a near-vertical path (every airframe)
+     * @param response airframe and autopilot response time constant τ, s ({@link Envelope#lag}); the guidance loops
+     * run a fixed multiple of it slower ({@code guidance.FlightController})
      * @param climbAngle maximum climb angle, ° (climb rate: v · sin angle)
      * @param descentAngle maximum route descent angle, °
      * @param accel maximum engine speed gain, blocks/tick²
      * @param relax fraction of desired-speed difference closed by engine/drag each tick (1/tick): below desired,
      * engine raises speed no faster than {@code accel}; above, drag removes excess
-     * @param altitudeFilter fraction of the desired-altitude change the smoothed setpoint takes each tick
-     * ({@code guidance.AltitudeHold}, 1/tick)
-     * <p>
-     * Every per-tick number here and in the autopilot gains is set for the game cruise: a craft k times faster gets
-     * rates ×k, rate build-up and engine gain ×k², per-tick shares 1 − (1 − g)<sup>k</sup>, so it flies the same
-     * paths in blocks (turn and pull-up radii, how far a correction takes).
      */
-    public record Handling(Agility climb, Agility cruise, Agility dive, double climbAngle, double descentAngle, double accel, double relax,
-                           double altitudeFilter, @Nullable Loiter loiter, @Nullable Bombing bombing) {
-        public Handling(Agility climb, Agility cruise, Agility dive, double climbAngle, double descentAngle, double accel, double relax,
-                        double altitudeFilter) {
-            this(climb, cruise, dive, climbAngle, descentAngle, accel, relax, altitudeFilter, null, null);
+    public record Handling(double load, double diveLoad, Steering steering, double liftFloor, double rollRate, double response,
+                           double climbAngle, double descentAngle, double accel, double relax, @Nullable Loiter loiter,
+                           @Nullable Bombing bombing) {
+        public Handling(double load, double diveLoad, Steering steering, double liftFloor, double rollRate, double response,
+                        double climbAngle, double descentAngle, double accel, double relax) {
+            this(load, diveLoad, steering, liftFloor, rollRate, response, climbAngle, descentAngle, accel, relax, null, null);
+        }
+
+        /** Route, terrain-following and pop-up limits ({@link #load}; the push within {@link #liftFloor}). */
+        public Envelope cruise() {
+            return envelope(load, liftFloor);
+        }
+
+        /**
+         * Dive limits ({@link #diveLoad}): the commanded pushover into the dive takes the whole load, pushing as well
+         * as pulling, and the dive steers skid-to-turn: its pushover and its near-zero-g line take the lift through
+         * zero, where a roll onto the lift line would swing up to ±90° for a hair of turn or hold the turn while it
+         * rolls round, so the wings roll level and the small terminal corrections take lateral acceleration directly
+         * (the hybrid of bank-to-turn cruise and skid-to-turn homing).
+         */
+        public Envelope dive() {
+            return envelope(diveLoad, Steering.SKID, Double.NaN);
+        }
+
+        private Envelope envelope(double n, double floor) {
+            return envelope(n, steering, floor);
+        }
+
+        private Envelope envelope(double n, Steering steering, double floor) {
+            return new Envelope(n * ua.zentix.incoming.guidance.Ballistics.GRAVITY, rollRate / 20, response * 20, steering, floor);
+        }
+
+        /** Sustained turn radius at {@code speed} blocks/tick, blocks: v² / (n·g). */
+        public double radius(double speed) {
+            return cruise().radius(speed);
+        }
+
+        /**
+         * Tightest loiter circle the airframe holds about a target moving at {@code targetSpeed} blocks/tick: the circle
+         * about a moving centre asks up to (v + u)² / r downwind, so (v + u)² / a, times {@link Loiter#orbitMargin}.
+         * Smaller, it drifts off the circle by the difference. The circle flown: {@link Airframe#orbitRadius}.
+         */
+        public double orbitHold(double speed, double targetSpeed) {
+            return loiter.orbitMargin() * radius(speed + targetSpeed);
         }
 
         /**
@@ -544,20 +712,30 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
 
     /**
      * Loiter and attack settings, in blocks, ticks and degrees. Gameplay tuning, not real flight physics.
-     * Variation is uniform: minimum + spread * random. Gains are the fraction of angular error corrected per tick.
+     * Variation is uniform: minimum + spread * random. Turns follow the airframe ({@link Handling}).
+     *
+     * @param orbitMargin orbit radius over the tightest circle about the target ({@link Handling#orbitHold}): the
+     *                    heading field's convergence turns on top of the circle, so a circle flown at the full load
+     *                    leaves nothing for it (est.)
+     * @param orbitSpread salvo spread of the orbit radius: each munition flies the circle divided by 1 to 1 + spread,
+     *                    so a salvo's circles do not lie on one line
+     * @param loiterLoad  comfortable loiter load, g: the circle a loitering munition flies when nothing limits it
+     *                    ({@link Airframe#orbitRadius}); 0.58 g, what a 30° level bank carries (est.: a loiter well
+     *                    inside the load limit)
      */
-    public record Loiter(double radius, double strikeNow, int diveTicks, double missedBy,
+    public record Loiter(double orbitMargin, double orbitSpread, double loiterLoad, double strikeNow, int diveTicks, double missedBy,
                          double variationMin, double variationSpread, double launchClearance, double terrainClearance,
-                         double altitudeGain, double climbYawGain, double cruiseYawGain, int climbTicks,
-                         double immediateDivePitch, double immediateDivePad, double divePitch) {}
+                         int climbTicks, double immediateDivePitch, double immediateDivePad, double divePitch) {}
 
     /**
-     * Bomber level changes, release ETA and departure, in blocks, ticks and degrees. Gameplay tuning, not real physics.
-     * Pitch/yaw gains are fractions of angular error corrected per tick; pitchPerBlock is degrees per block.
+     * Bomber release ETA and departure, in blocks, ticks and degrees (gameplay tuning, not real physics); its pitch
+     * and heading follow the shared laws ({@link Handling}).
+     *
+     * @param egressTurnTicks the departure turn: for this many ticks after release the heading is commanded
+     *                        {@code egressYawLead}° past the present one, to the break side
+     * @param turnClearance   on the final leg the heading loop lets go this far before the release point
      */
-    public record Bombing(int fallTicks, double levelChangePitch, double pitchPerBlock, int egressTicks,
-                          double egressPitch, double egressPitchGain, int egressTurnTicks, double egressYawLead,
-                          double egressYawGain, double cruisePitchGain, double turnClearance, double cruiseYawGain) {}
+    public record Bombing(int fallTicks, int egressTicks, int egressTurnTicks, double egressYawLead, double turnClearance) {}
 
     /**
      * Unguided rocket timing and off-world trajectory limits. Gameplay tuning, not real motor/flight physics.
@@ -612,34 +790,15 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     public record Signature(double visibility, boolean intercept) {}
 
     /**
-     * Guided-projectile attack geometry. These values do not derive from speed/turn in one formula: chosen by
-     * visuals/flight scenarios, retaining margin for angular-speed buildup, dive acceleration, terrain omitted by
-     * formula. {@code WeaponSpecTest} checks relation to derived values (turn radius, popup geometry): changing
-     * speed/turn tells which to revisit.
+     * Guided-projectile attack geometry, derived from the airframe ({@link Airframe#attack}).
      *
-     * @param reattackMin within this horizontal range, turning-circle condition does not cancel attack: proximity
-     * fuze covers small miss; after passing, approach again. Below turning radius
-     * @param terminalRange popup starts this far from target (0 none): at least popup geometry (climb from
-     * terrain-hugging height to peak, dive at entry angle) plus pitch-transition margin
-     * @param popUpMinRange minimum approach distance for popup: closer lacks climb room; exceeds {@code
-     * terminalRange} by attack-heading acquisition distance
+     * @param reattackMin within this horizontal range, turning-circle condition does not cancel attack: the dive
+     * envelope's turn at cruise speed swings onto the point (v²/a_dive)
+     * @param terminalRange the pop-up starts this far from the target (0 none): {@link Airframe#popUpRange}; a closer
+     * approach climbs at once
      */
-    public record Attack(double reattackMin, double terminalRange, double popUpMinRange) {
-        static final Attack NONE = new Attack(0, 0, 0);
-    }
-
-    /**
-     * Turn-radius margin inside which point unreachable ({@code guidance.Autopilot.insideTurn}): angular speed
-     * builds gradually.
-     */
-    public static final double TURN_MARGIN = 1.2;
-
-    /**
-     * Turning radius: v blocks/tick at ω °/tick, r = v / ω (ω in radians). Shahed 2.1 and 3°/tick ~40 blocks,
-     * missile 4 and 3°/tick ~76, B-2 12 and 1°/tick ~690.
-     */
-    public static double turnRadius(double speed, double rateDeg) {
-        return speed / Math.toRadians(rateDeg);
+    public record Attack(double reattackMin, double terminalRange) {
+        static final Attack NONE = new Attack(0, 0);
     }
 
     /** Final straight target leg on world flight scale, blocks ({@link #finalLeg(double)}). */
@@ -648,21 +807,31 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     }
 
     /**
-     * Final straight leg at {@code x}, blocks: fits turn radii, grows with cruise ({@link Airframe#stretch}). B-2
-     * release range follows altitude ({@code entity.BomberEntity#releaseLine}).
+     * Final straight leg at {@code x}, blocks: grows with cruise ({@link Airframe#stretch}), and holds a right-angle turn
+     * onto it ({@link #capture(double)}) plus a pop-up attack ({@link Attack#terminalRange}); a sharper turn onto it
+     * leaves the pop-up shorter. B-2 release range follows altitude ({@code
+     * entity.BomberEntity#releaseLine}).
      */
     public double finalLeg(double x) {
-        return route.gameFinalLeg() * airframe.stretch(x);
+        double attack = airframe.attack(x).terminalRange();
+        double room = attack > 0 ? attack + capture(x) : 0;
+        return Math.max(route.gameFinalLeg() * airframe.stretch(x), room);
     }
 
-    /** Waypoint capture distance on world flight scale, blocks ({@link #capture(double)}). */
+    /** Waypoint lead of a right-angle turn on world flight scale, blocks ({@link #capture(double)}). */
     public double capture() {
         return capture(FlightScale.x());
     }
 
-    /** Waypoint capture distance at {@code x}: about turn radius, grows with cruise. */
+    /**
+     * Waypoint lead of a right-angle turn at {@code x}, blocks: it begins one turn radius plus the roll-in before the
+     * point ({@code guidance.Route#lead}); the reference distance for passing a point; 0 unguided.
+     */
     public double capture(double x) {
-        return route.gameCapture() * airframe.stretch(x);
+        Handling h = airframe.handling();
+        if (h == null) return 0;
+        double v = airframe.cruiseSpeed(x);
+        return h.radius(v) + h.cruise().onset(v);
     }
 
     /** Launcher standoff without nearby shooter on world flight scale, blocks ({@link #standoff(double)}). */
@@ -765,9 +934,28 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
         return law.spread(lit, law.cells());
     }
 
-    /** Salvo lanes on world flight scale ({@link Lanes}): lengths grow with cruise like projectile spacing. */
+    /**
+     * Salvo lanes on world flight scale ({@link Lanes}): lengths grow with cruise like projectile spacing; entry and
+     * convergence are never shorter than the S-turn a lane shift needs ({@link #shift}), and convergence holds the attack
+     * ({@link Attack#terminalRange}).
+     */
     public Lanes lanes() {
-        return salvo.lanes().scaled(airframe.stretch(FlightScale.x()));
+        double x = FlightScale.x();
+        Lanes l = salvo.lanes().scaled(airframe.stretch(x));
+        if (l.halfWidth() <= 0 || airframe.handling() == null) return l;
+        double shift = shift(l.halfWidth(), x);
+        return new Lanes(l.halfWidth(), Math.max(l.exit(), shift), Math.max(Math.max(l.converge(), shift), airframe.attack(x).terminalRange()));
+    }
+
+    /**
+     * Path an S-turn needs to move {@code offset} blocks sideways at {@code x}: two opposite arcs at the turn radius of
+     * {@link ua.zentix.incoming.guidance.Autopilot#PULL_SHARE} of the sustained load (a gentle shift, the rest of the
+     * load free), each turning α with 2ρ(1 − cos α) = offset, together 2ρ·sin α long.
+     */
+    double shift(double offset, double x) {
+        double rho = airframe.turnRadius(airframe.cruiseSpeed(x)) / ua.zentix.incoming.guidance.Autopilot.PULL_SHARE;
+        double cos = Math.max(-1, 1 - offset / (2 * rho));
+        return 2 * rho * Math.sqrt(1 - cos * cos);
     }
 
     /** Salvo launch gap, ticks. */
@@ -1069,36 +1257,36 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     // ---- our own game flight model ({@link Handling}, {@link Ballistic}): game values, not physical.
 
     /**
-     * Shahed: route turn 3.57°/tick (radius ~40 blocks), post-launch climb 1.9°/tick; gentle pitch, dive up to
-     * 4.8°/tick; engine recovers speed over ~20 ticks (0.05 fraction/tick: the climb speed loss is a look,
-     * ~13 % at 15°, {@link Handling#TRADE}), acceleration capped at 0.057
-     * blocks/tick². Turn and pull-up radii are set in blocks for the paths the autopilot plans (dive past a house,
-     * climb out): rates follow cruise speed and their build-up its square, so the same paths hold at any game
-     * cruise.
+     * Shahed: 2 g sustained (est.: no load factor of the Shahed-136 is published; a propeller delta-wing cruise drone),
+     * the 128-block turn at 50 m/s, banked up to atan 2 = 63°; 11.9 g in the dive (game value, not physical); rolls at
+     * 190°/s (its turn builds in under half a second); response 0.15 s; climbs up to 15°. Engine recovers speed over ~20 ticks (0.05 fraction/tick: the climb speed loss is a look, ~13 % at 15°,
+     * {@link Handling#TRADE}), acceleration capped at 0.057 blocks/tick².
      */
-    static final Handling DRONE_HANDLING = new Handling(new Agility(1.9, 0.17, 1.19, 0.17), new Agility(3.57, 0.425, 1.43, 0.21),
-            new Agility(3.57, 0.425, 4.76, 0.354), 15, 12, 0.057, 0.05, 0.233);
+    static final Handling DRONE_HANDLING = new Handling(2, 11.9, Steering.BANK, 0.5, 190, 0.15, 15, 12, 0.057, 0.05);
 
     /**
-     * Cruise missile: turn 6°/tick (radius ~76 blocks), climb 4°/tick; sharp pitch for terrain-hugging (16°/tick),
-     * popup/dive (32°/tick); climb up to 20° (also popup); turbine accelerates up to 0.4 blocks/tick². Radii in blocks
-     * as for the Shahed: rates follow cruise speed, build-up its square.
+     * Cruise missile: 4.5 g sustained, 10 g in the dive (chosen game values: no load factor of a Tomahawk or Kh-101 is
+     * published; turn radius ~580 blocks at 160 m/s, bank up to 77°); rolls at 90°/s, response 0.15 s (est.); climb
+     * up to 20° (also popup); turbine accelerates up to 0.4 blocks/tick².
      */
-    static final Handling MISSILE_HANDLING = new Handling(new Agility(4.0, 0.6, 8, 2.4), new Agility(6.0, 1.2, 16, 7.2),
-            new Agility(6.0, 1.2, 32, 14), 20, 12, 0.4, 0.2775, 0.36);
-
-    /** Lancet: turn 3°/tick, climb 2°/tick; dive sharp banked correction up to 8°/tick, pitch up to 6°/tick. */
-    static final Handling LOITER_HANDLING = new Handling(new Agility(2.0, 0.15, 1.4, 0.15), new Agility(3.0, 0.3, 1.2, 0.15),
-            new Agility(8.0, 1.0, 6.0, 0.6), 15, 12, 0.1, 0.08, 0.2,
-            new Loiter(40, 140, 25, 20, 0.8, 0.4, 30, 15, 0.12, 0.08, 0.15, 40, 30, 15, 40), null);
+    static final Handling MISSILE_HANDLING = new Handling(4.5, 10, Steering.BANK, 0.5, 90, 0.15, 20, 12, 0.4, 0.2775);
 
     /**
-     * B-2: turn 1°/tick (radius ~690 blocks), pitch up to 0.3°/tick; post-release departure turn up to 1.2°/tick
-     * and climb (“climb” leg); heavy, slow speed change.
+     * Lancet: 3 g sustained (est.: no load factor of the Lancet-3 is published), the 35-block turn at 32 m/s; 22.8 g in
+     * the dive (game value, not physical), its sharp correction at 80 m/s; skid-to-turn: the Lancet-3's tandem X-wings
+     * are a cruciform airframe that takes lateral load without rolling ({@link Steering#SKID}); rolls about a
+     * near-vertical path at 400°/s, response 0.1 s (est.: the dive corrects at camera rate, a small airframe).
      */
-    static final Handling BOMBER_HANDLING = new Handling(new Agility(1.2, 0.08, 0.4, 0.04), new Agility(1.0, 0.1, 0.3, 0.05),
-            new Agility(1.0, 0.1, 0.3, 0.05), 15, 12, 0.02, 0.02, 0.2, null,
-            new Bombing(20, 6, 0.15, 400, -6, 0.05, 60, 20, 0.08, 0.1, 40, 0.1));
+    static final Handling LOITER_HANDLING = new Handling(3, 22.8, Steering.SKID, Double.NaN, 400, 0.1, 15, 12, 0.1, 0.08,
+            new Loiter(1.2, 0.25, 0.58, 140, 25, 20, 0.8, 0.4, 30, 15, 40, 30, 15, 40), null);
+
+    /**
+     * B-2 (game values, not physical): 8.55 g, the 690-block turn at 240 m/s (a real B-2 turns far wider); rolls at
+     * 160°/s, response 0.25 s; climbs and descends at up to 6° (a heavy bomber's level change and departure climb,
+     * est.); heavy, slow speed change.
+     */
+    static final Handling BOMBER_HANDLING = new Handling(8.55, 8.55, Steering.BANK, 0.5, 160, 0.25, 6, 6, 0.02, 0.02, null,
+            new Bombing(20, 400, 60, 20, 40));
 
     /**
      * GBU-57 fall ({@link #BOMB_ARTICLE}): game drag, sea-level terminal speed √(g/drag) ≈ 11 blocks/tick;
@@ -1137,17 +1325,24 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      */
     public static final WeaponSpec DRONE = new WeaponSpec(WeaponType.SirenKind.AIR_RAID, 25, Salvo.gaps(20, 40).inLanes(32, 100, 300), Warhead.CONVENTIONAL,
             Launch.GUIDED,
-            new Route(() -> IncomingConfig.SERVER.droneFlightTime, 300, 0, 3, 40, 30_000), Tracking.CAMERA, LauncherRack.DRONE, Blast.DRONE, false, 0.6f,
-            new Airframe(() -> ModEntities.DRONE.get(), 2.5, 3.5, DRONE_HANDLING, 45, 20, 256, 1.83, 12, 900 * 2.5, 4.3,
-                    DRONE_LAUNCH, 0, new Attack(16, 0, 0),
+            new Route(() -> IncomingConfig.SERVER.droneFlightTime, 300, 0, 3, 30_000), Tracking.CAMERA, LauncherRack.DRONE, Blast.DRONE, false, 0.6f,
+            new Airframe(() -> ModEntities.DRONE.get(), 2.5, 3.5, DRONE_HANDLING, 45, 20, 5.12, 1.83, 12, 900 * 2.5, 4.3,
+                    DRONE_LAUNCH, 0, 0,
                     DRONE_NOISE, new Signature(1.0, true), DRONE_ARTICLE, null),
             null, Munition.single(() -> ModItems.SHAHED.get()), null);
+
+    /**
+     * Cruise missile arrival angle, degrees below the horizon (chosen game value: no Tomahawk terminal dive angle is
+     * published; a pop-up and dive is its terminal manoeuvre): a building whose top is seen from the aim at up to this
+     * angle does not take the hit.
+     */
+    static final double MISSILE_IMPACT = 60;
 
     /**
      * Tomahawk cruise missile ({@link #MISSILE_ARTICLE}). Game (not physical): 160 m/s (8 blocks/tick, ≈580 km/h,
      * real 250), slower so the approach stays visible (the 512-block in-world leg takes ~3 s) and a SAM still meets
      * it inside its 1500-block engagement range (~9 s), yet three times the Shahed so it reads as a jet;
-     * terrain-hugging 12 blocks, popup/dive to 10 blocks/tick. Turns keep their radii ({@link #MISSILE_HANDLING}), so route and attack
+     * terrain-hugging 12 blocks, popup/dive to 10 blocks/tick, arriving {@link #MISSILE_IMPACT}° down. Turns keep their radii ({@link #MISSILE_HANDLING}), so route and attack
      * geometry are in blocks; the in-world leg and range are in flight time. Booster brings speed to
      * ~3.4, below cruise; turbine accelerates afterward without downward jump. Final 512 blocks in-world, beyond
      * 12-chunk render distance, making approach visible from its edge even with lower simulation distance.
@@ -1158,25 +1353,25 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      */
     public static final WeaponSpec MISSILE = new WeaponSpec(WeaponType.SirenKind.MISSILE, 15, Salvo.gaps(15, 30).inLanes(96, 300, 500), new Warhead(false, true, true),
             Launch.GUIDED,
-            new Route(() -> IncomingConfig.SERVER.missileFlightTime, 500, 0, 1.5, 120, 30_000), Tracking.POINT, LauncherRack.MISSILE, Blast.MISSILE, false, 0.5f,
-            new Airframe(() -> ModEntities.CRUISE_MISSILE.get(), 8, 10, MISSILE_HANDLING, 12, 12, 256, 2.96, 8, 700 * 8, 6.5,
-                    MISSILE_LAUNCH, 512, new Attack(64, 160, 185),
+            new Route(() -> IncomingConfig.SERVER.missileFlightTime, 500, 0, 1.5, 30_000), Tracking.POINT, LauncherRack.MISSILE, Blast.MISSILE, false, 0.5f,
+            new Airframe(() -> ModEntities.CRUISE_MISSILE.get(), 8, 10, MISSILE_HANDLING, 12, 12, 3.2, 2.96, 8, 700 * 8, 6.5,
+                    MISSILE_LAUNCH, 512, MISSILE_IMPACT,
                     MISSILE_NOISE, new Signature(0.7, true), MISSILE_ARTICLE, null),
             null, Munition.single(() -> ModItems.CRUISE_MISSILE.get()), null);
 
     /**
      * B-2 ({@link #BOMBER_ARTICLE}) and GBU-57 ({@link #BOMB_ARTICLE}). Game (not physical): +170 altitude over
-     * bomb impact (real ~12 km), 12 blocks/tick, turn 1°/tick (radius ~690), release ~145 blocks before target;
+     * bomb impact (real ~12 km), 12 blocks/tick, turn radius ~690 ({@link #BOMBER_HANDLING}), release ~145 blocks before target;
      * bunker-buster penetrates and detonates underground. Satellite guidance: per-axis miss standard deviation
      * 1.5 blocks. Bomb has no fuel.
      */
     public static final WeaponSpec BUNKER = new WeaponSpec(WeaponType.SirenKind.AIR_RAID, 20, Salvo.gaps(60, 80), new Warhead(false, true, false),
             Launch.BOMBER,
-            new Route(() -> IncomingConfig.SERVER.bomberFlightTime, 145, 0, 1.5, turnRadius(BOMBER_SPEED, BOMBER_HANDLING.cruise().turnRate()), 30_000), Tracking.POINT, null, Blast.NONE, true, 0.5f,
-            new Airframe(() -> ModEntities.BOMBER.get(), BOMBER_SPEED, BOMBER_SPEED, BOMBER_HANDLING, 170, 30, 0, 8.5, 0, 120 * BOMBER_SPEED, 0, null, 0, Attack.NONE,
+            new Route(() -> IncomingConfig.SERVER.bomberFlightTime, 145, 0, 1.5, 30_000), Tracking.POINT, null, Blast.NONE, true, 0.5f,
+            new Airframe(() -> ModEntities.BOMBER.get(), BOMBER_SPEED, BOMBER_SPEED, BOMBER_HANDLING, 170, 30, 0, 8.5, 0, 120 * BOMBER_SPEED, 0, null, 0, 0,
                     BOMBER_NOISE, new Signature(0.15, true), BOMBER_ARTICLE, null),
             new Airframe(() -> ModEntities.BUNKER_BUSTER.get(), BOMBER_SPEED, Math.max(BOMBER_SPEED, BOMB_TERMINAL), null, 0, 12, 0, BombDrop.NOSE, 0, 300 * BOMB_TERMINAL,
-                    BombDrop.REACH_PAD, null, 0, Attack.NONE,
+                    BombDrop.REACH_PAD, null, 0, 0,
                     BOMB_NOISE, new Signature(0.1, false), BOMB_ARTICLE, BOMB_FALL),
             Munition.single(() -> ModItems.BUNKER_BUSTER.get()), null);
 
@@ -1196,8 +1391,8 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      */
     public static final WeaponSpec NUKE = new WeaponSpec(WeaponType.SirenKind.NUCLEAR, 0, Salvo.gaps(200, 300), new Warhead(true, false, true),
             Launch.ICBM,
-            new Route(null, 0, 0, 0, 0, 0), Tracking.POINT, null, Blast.NONE, false, 0.5f,
-            new Airframe(() -> ModEntities.ICBM.get(), 25, 25, null, 0, 12, 0, 9, 0, ICBM_ASCENT.burnTicks() * 25, 0, null, 0, Attack.NONE,
+            new Route(null, 0, 0, 0, 0), Tracking.POINT, null, Blast.NONE, false, 0.5f,
+            new Airframe(() -> ModEntities.ICBM.get(), 25, 25, null, 0, 12, 0, 9, 0, ICBM_ASCENT.burnTicks() * 25, 0, null, 0, 0,
                     ICBM_NOISE, new Signature(1.0, false), ICBM_ARTICLE, null),
             null, Munition.single(() -> ModItems.ICBM.get()), ICBM_ASCENT);
 
@@ -1212,8 +1407,8 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      */
     public static final WeaponSpec ROCKET = new WeaponSpec(WeaponType.SirenKind.MISSILE, 8, new Salvo(8, 12, 12, 15, Lanes.NONE), Warhead.CONVENTIONAL,
             Launch.ROCKET,
-            new Route(null, 0, 600, 0, 0, 0), Tracking.POINT, LauncherRack.ROCKET, Blast.ROCKET, false, 0.5f,
-            new Airframe(() -> ModEntities.ROCKET.get(), 4, 4, null, 0, 4, 0, 1.45, 2, 2400 * 4, 1.5, null, 0, Attack.NONE,
+            new Route(null, 0, 600, 0, 0), Tracking.POINT, LauncherRack.ROCKET, Blast.ROCKET, false, 0.5f,
+            new Airframe(() -> ModEntities.ROCKET.get(), 4, 4, null, 0, 4, 0, 1.45, 2, 2400 * 4, 1.5, null, 0, 0,
                     ROCKET_NOISE, new Signature(1.0, false), ROCKET_ARTICLE, ROCKET_FLIGHT),
             null, new Munition(() -> ModItems.GRAD_ROCKETS.get(), LauncherRack.ROCKET.slots()), null);
 
@@ -1228,9 +1423,9 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      */
     public static final WeaponSpec LOITER = new WeaponSpec(WeaponType.SirenKind.AIR_RAID, 20, Salvo.gaps(40, 60).inLanes(32, 80, 150), Warhead.CONVENTIONAL,
             Launch.LOITER,
-            new Route(null, 0, 500, 0, 32, 15_000), Tracking.CAMERA, LauncherRack.LOITER, Blast.DRONE, false, 0.5f,
-            new Airframe(() -> ModEntities.LOITER.get(), 1.6, 4.0, LOITER_HANDLING, 45, 25, 35, 0.87, 4, 2400 * 1.6, 3.0,
-                    new LaunchProfile(4, 10, 0.16, 4, -8), 0, Attack.NONE,
+            new Route(null, 0, 500, 0, 15_000), Tracking.CAMERA, LauncherRack.LOITER, Blast.DRONE, false, 0.5f,
+            new Airframe(() -> ModEntities.LOITER.get(), 1.6, 4.0, LOITER_HANDLING, 45, 25, 35 / 32.0, 0.87, 4, 2400 * 1.6, 3.0,
+                    new LaunchProfile(4, 10, 0.16, 4, -8), 0, 0,
                     LOITER_NOISE, new Signature(0.5, true), LOITER_ARTICLE, null),
             null, Munition.single(() -> ModItems.LANCET.get()), null);
 }

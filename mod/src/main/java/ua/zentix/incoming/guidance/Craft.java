@@ -15,8 +15,6 @@ public interface Craft {
 
     FlightController flight();
 
-    AltitudeHold altitude();
-
     /** Speed, blocks/tick. */
     double speed();
 
@@ -56,9 +54,23 @@ public interface Craft {
      */
     boolean covered(Vec3 aim, double margin);
 
-    /** Hold {@code desired} altitude ({@link AltitudeHold}) with flight-phase turns {@code a}. */
-    default void holdAltitude(double desired, double gain, WeaponSpec.Handling h, WeaponSpec.Agility a) {
-        altitude().hold(flight(), position().y, desired, gain, h, a);
+    /**
+     * Hold {@code desired} altitude within envelope {@code e}: climb angle = height error / (v · altitude loop time),
+     * up to the spec climb and descent angles ({@link WeaponSpec.Handling}), the flight-path loop turning the nose to it
+     * ({@link FlightController#holdPitch}); altitude loop time {@link FlightController#HEIGHT} flight-path loop times
+     * (Beard and McLain, Small Unmanned Aircraft, 9.2: altitude hold through a commanded flight-path angle). A large
+     * error asks no steeper than the angle from which a pull-out at {@link Autopilot#PULL_SHARE} of the envelope still
+     * levels off at the setpoint (the time-optimal square-root law: height of a pull-out R·(1 − cos γ)), so the
+     * craft meets its height without overshoot.
+     */
+    default void holdAltitude(double desired, WeaponSpec.Handling h, WeaponSpec.Envelope e) {
+        double v = Math.max(speed(), WeaponSpec.MIN_SPEED);
+        double error = desired - position().y;
+        double ticks = FlightController.HEIGHT * FlightController.PATH * e.lag();
+        double linear = Math.atan(Math.abs(error) / (v * ticks));
+        double pullOut = Math.acos(Math.max(-1, 1 - Math.abs(error) * Autopilot.PULL_SHARE * e.accel() / (v * v)));
+        double climb = Math.signum(error) * Math.toDegrees(Math.min(linear, pullOut));
+        flight().holdPitch(-Math.max(-h.descentAngle(), Math.min(h.climbAngle(), climb)), speed(), e);
     }
 
     /**

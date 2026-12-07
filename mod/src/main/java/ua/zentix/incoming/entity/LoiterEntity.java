@@ -36,6 +36,8 @@ public class LoiterEntity extends StrikeProjectile {
     /** Spec: speeds (≈115 km/h, dive 4 blocks/tick), turn limits, orbit height above target, catapult. */
     private static final WeaponSpec.Airframe AIR = WeaponSpec.LOITER.airframe();
     private static final WeaponSpec.Handling HANDLING = AIR.handling();
+    /** Heading loop and airframe of every turn ({@link Autopilot.Turn}). */
+    private static final Autopilot.Turn CRUISE_TURN = Autopilot.Turn.cruise(HANDLING);
     private static final WeaponSpec.Loiter LOITER = HANDLING.loiter();
 
     private double cruiseAlt;
@@ -43,7 +45,14 @@ public class LoiterEntity extends StrikeProjectile {
     private int loiterTicks;
     /** Orbit direction: +1 or −1 (mixed within a salvo). */
     private int orbitSide = 1;
-    private double orbitRadius = LOITER.radius();
+    /** This munition's share of the salvo spread of the orbit radius, 1 to 1 + {@link WeaponSpec.Loiter#orbitSpread}. */
+    private double orbitSpread = 1;
+    /**
+     * Target speed the circle is sized for, blocks/tick ({@link Orbit#easeTargetSpeed}): the target's present speed,
+     * eased over the craft's turn time on the circle, so the circle widens for a target that keeps moving and eases
+     * back once it stops.
+     */
+    private double orbitTargetSpeed;
     /** Operator selected a target from camera (or dive missed): dive without waiting for the orbit to end. */
     private boolean strikeNow;
     /** Closest approach to target in this dive, blocks. */
@@ -72,7 +81,8 @@ public class LoiterEntity extends StrikeProjectile {
         int seconds = IncomingConfig.SERVER.loiterTime.get();
         loiterTicks = (int) (seconds * 20 * (LOITER.variationMin() + LOITER.variationSpread() * random.nextDouble()));
         orbitSide = random.nextBoolean() ? 1 : -1;
-        orbitRadius = LOITER.radius() * (LOITER.variationMin() + LOITER.variationSpread() * random.nextDouble());
+        orbitSpread = 1 + LOITER.orbitSpread() * random.nextDouble();
+        orbitTargetSpeed = 0;
     }
 
     /** Already airborne (approach from afar, tests): at orbit height. */
@@ -81,7 +91,6 @@ public class LoiterEntity extends StrikeProjectile {
         super.launch(pos, target, targetPoint, owner);
         pickOrbit();
         cruiseAlt = Math.max(pos.y, targetPoint.y + AIR.cruiseHeight());
-        altitude.reset(pos.y);
         speed = AIR.cruiseSpeed();
         setPhase(FlightPhase.CRUISE);
     }
@@ -100,7 +109,8 @@ public class LoiterEntity extends StrikeProjectile {
     static int diveTicks() {
         double x = FlightScale.x();
         if (x == 0) return LOITER.diveTicks();
-        double path = Math.hypot(AIR.cruiseHeight(x), LOITER.radius()) / Math.hypot(AIR.gameHeight(), LOITER.radius());
+        double scaled = AIR.orbitRadius(x, 0, 1), game = AIR.orbitRadius(0, 0, 1);
+        double path = Math.hypot(AIR.cruiseHeight(x), scaled) / Math.hypot(AIR.gameHeight(), game);
         return (int) Math.ceil(LOITER.diveTicks() * path * AIR.gameDive() / AIR.diveSpeed(x));
     }
 
@@ -118,8 +128,9 @@ public class LoiterEntity extends StrikeProjectile {
     protected void separate(ServerLevel level) {}
 
     /**
-     * The orbit (up to 48 blocks plus ~10 turn drift) must fit entirely in ticking chunks regardless of target
-     * position in its chunk: target area is 9×9 ticking chunks (±64 blocks from target chunk edge).
+     * The orbit fits in ticking chunks regardless of target position in its chunk: target area is 9×9 ticking chunks
+     * (±64 blocks from the target chunk's edge, {@link WeaponSpec.Airframe#orbitRadius}); only the circle the airframe
+     * needs about a fast target runs past the edge on the far side.
      */
     @Override
     protected int targetArea() {
@@ -152,7 +163,7 @@ public class LoiterEntity extends StrikeProjectile {
             case TERMINAL -> (int) Math.ceil(position().distanceTo(aim) / Math.max(speed, AIR.cruiseSpeed()));
             case LOITER -> strikeNow ? diveTicks() : Math.max(0, loiterTicks - phaseAge()) + diveTicks();
             default -> {
-                double toOrbit = Math.max(0, horizontalPathTo(aim) - orbitRadius);
+                double toOrbit = Math.max(0, pathTo(aim) - orbitRadius());
                 yield (int) Math.ceil(toOrbit / AIR.cruiseSpeed()) + launchTicksLeft() + (strikeNow ? diveTicks() : loiterTicks + diveTicks());
             }
         };
@@ -170,7 +181,7 @@ public class LoiterEntity extends StrikeProjectile {
             case TERMINAL -> super.plannedPathLeft();
             case LOITER -> (strikeNow ? 0 : Math.max(0, loiterTicks - phaseAge()) * AIR.cruiseSpeed()) + dive;
             default -> {
-                double toOrbit = Math.max(0, horizontalPathTo(tracker.point()) - orbitRadius);
+                double toOrbit = Math.max(0, pathTo(tracker.point()) - orbitRadius());
                 yield toOrbit + (strikeNow ? 0 : loiterTicks * AIR.cruiseSpeed()) + dive;
             }
         };
@@ -181,6 +192,7 @@ public class LoiterEntity extends StrikeProjectile {
         // Nearby: attack immediately; far away: fly there and orbit there.
         Bearing b = bearingTo(tracker.point());
         strikeNow = b.horizontal() < LOITER.strikeNow();
+        orbitTargetSpeed = 0;
         if (!strikeNow && flightPhase() == FlightPhase.LOITER) setPhase(FlightPhase.CRUISE);
         cruiseAlt = Math.max(cruiseAlt, tracker.point().y + AIR.cruiseHeight());
     }
@@ -189,6 +201,9 @@ public class LoiterEntity extends StrikeProjectile {
     protected void serverTick(ServerLevel level) {
         Vec3 aim = updateTarget(level);
         if (launchTick(level)) return;
+        if (tracker != null) {
+            orbitTargetSpeed = Orbit.easeTargetSpeed(orbitTargetSpeed, tracker.velocity().horizontalDistance(), orbitRadius(), AIR.cruiseSpeed());
+        }
 
         Bearing b = bearingTo(aim);
         FlightPhase ph = flightPhase();
@@ -199,35 +214,37 @@ public class LoiterEntity extends StrikeProjectile {
             // Wings unfolded, propeller pulling: climb toward the orbit (or operator route waypoint).
             throttle(AIR.cruiseSpeed());
             Vec3 nav = navPoint(aim);
-            boolean circle = climbOut(nav, HANDLING.climb(), LOITER.climbYawGain());
-            holdAltitude(Math.max(cruiseAlt, floor), LOITER.altitudeGain(), HANDLING.climb());
-            if (!circle) flight.steerYaw(bearingTo(nav).yaw(), LOITER.climbYawGain(), HANDLING.climb().turnRate(), HANDLING.climb().turnAccel());
+            boolean circle = climbOut(nav, CRUISE_TURN);
+            holdAltitude(Math.max(cruiseAlt, floor), HANDLING.cruise());
+            if (!circle) flight.steerYaw(bearingTo(nav).yaw(), CRUISE_TURN.ticks(), speed, CRUISE_TURN.envelope());
             if (phaseAge() > LOITER.climbTicks()) setPhase(FlightPhase.CRUISE);
         } else if (ph == FlightPhase.CRUISE) {
             throttle(AIR.cruiseSpeed());
             Vec3 nav = navPoint(aim);
-            boolean circle = climbOut(nav, HANDLING.cruise(), LOITER.cruiseYawGain());
-            holdAltitude(Math.max(cruiseAlt, floor), LOITER.altitudeGain(), HANDLING.cruise());
+            boolean circle = climbOut(nav, CRUISE_TURN);
+            holdAltitude(Math.max(cruiseAlt, floor), HANDLING.cruise());
             if (circle) {
                 // Climb-out circle: course and orbit wait until a straight climb clears the ridge.
             } else if (!onFinalLeg()) {
                 // Operator route: point by point, then join the orbit from the final leg.
-                flight.steerYaw(bearingTo(nav).yaw(), LOITER.cruiseYawGain(), HANDLING.cruise().turnRate(), HANDLING.cruise().turnAccel());
+                flight.steerYaw(bearingTo(nav).yaw(), CRUISE_TURN.ticks(), speed, CRUISE_TURN.envelope());
             } else if (strikeNow) {
-                flight.steerYaw(b.yaw(), LOITER.cruiseYawGain(), HANDLING.cruise().turnRate(), HANDLING.cruise().turnAccel());
-                if (b.pitch() >= LOITER.immediateDivePitch() || b.horizontal() <= orbitRadius + LOITER.immediateDivePad()) setPhase(FlightPhase.TERMINAL);
+                flight.steerYaw(b.yaw(), CRUISE_TURN.ticks(), speed, CRUISE_TURN.envelope());
+                if (b.pitch() >= LOITER.immediateDivePitch() || b.horizontal() <= orbitRadius() + LOITER.immediateDivePad()) setPhase(FlightPhase.TERMINAL);
             } else {
                 // Approach orbit with the same heading field as on orbit: tangential entry without overshoot.
-                orbit().steer(flight, position(), aim, tracker.velocity(), speed);
+                orbit().steer(flight, position(), aim, tracker.velocity(), speed, CRUISE_TURN);
                 if (orbit().captured(position(), aim, tracker.velocity(), speed, flight.yaw())) setPhase(FlightPhase.LOITER);
             }
         } else if (ph == FlightPhase.LOITER) {
             throttle(AIR.cruiseSpeed());
-            holdAltitude(Math.max(aim.y + AIR.cruiseHeight(), floor), LOITER.altitudeGain(), HANDLING.cruise());
-            orbit().steer(flight, position(), aim, tracker.velocity(), speed);
-            // Enter dive when target is under the wing (40° or steeper) and time has elapsed.
+            holdAltitude(Math.max(aim.y + AIR.cruiseHeight(), floor), HANDLING.cruise());
+            orbit().steer(flight, position(), aim, tracker.velocity(), speed, CRUISE_TURN);
+            // Enter dive when target is under the wing (40°, or the circle's own angle below the wing on a circle widened
+            // about a moving target) and time has elapsed.
             boolean due = strikeNow || phaseAge() >= loiterTicks;
-            if (due && b.pitch() >= LOITER.divePitch()) setPhase(FlightPhase.TERMINAL);
+            double under = Math.min(LOITER.divePitch(), Math.toDegrees(Math.atan2(AIR.cruiseHeight(), orbitRadius())));
+            if (due && b.pitch() >= under) setPhase(FlightPhase.TERMINAL);
         } else if (ph == FlightPhase.TERMINAL) {
             closest = Math.min(closest, b.distance());
             if (b.distance() > closest + LOITER.missedBy()) {
@@ -236,7 +253,7 @@ public class LoiterEntity extends StrikeProjectile {
                 strikeNow = true;
                 setPhase(FlightPhase.LOITER);
             } else {
-                Dive.steer(flight, position(), speed, aim, tracker.velocity(), HANDLING.dive());
+                Dive.steer(flight, position(), speed, aim, tracker.velocity(), HANDLING);
                 throttle(AIR.diveSpeed());
             }
         }
@@ -252,13 +269,13 @@ public class LoiterEntity extends StrikeProjectile {
      *
      * @return circling: the caller does not steer toward the course
      */
-    private boolean climbOut(Vec3 nav, WeaponSpec.Agility a, double yawGain) {
+    private boolean climbOut(Vec3 nav, Autopilot.Turn turn) {
         double reach = Math.min(ClimbOut.REACH, Math.hypot(nav.x - getX(), nav.z - getZ()));
-        climbOut.measure(craft, nav, Autopilot.Turn.of(yawGain, a), HANDLING.climbAngle(), reach, orbitSide);
+        climbOut.measure(craft, nav, turn, HANDLING.climbAngle(), reach, orbitSide);
         cruiseAlt = Math.max(cruiseAlt, climbOut.ridge() + LOITER.terrainClearance());
         int side = climbOut.circle(position());
         if (side == 0) return false;
-        flight.steerYaw(flight.yaw() + side * 90.0, yawGain, a.turnRate(), a.turnAccel());
+        flight.steerYaw(flight.yaw() + side * 90.0, turn.ticks(), speed, turn.envelope());
         return true;
     }
 
@@ -269,12 +286,15 @@ public class LoiterEntity extends StrikeProjectile {
     }
 
     private Orbit orbit() {
-        return new Orbit(orbitRadius, orbitSide);
+        return new Orbit(orbitRadius(), orbitSide);
     }
 
-    /** This munition's orbit radius (each salvo member has its own), blocks. */
+    /**
+     * This munition's orbit radius (each salvo member has its own), blocks ({@link WeaponSpec.Airframe#orbitRadius}):
+     * about the target at its eased speed ({@link #orbitTargetSpeed}), at the munition's share of the spread.
+     */
     public double orbitRadius() {
-        return orbitRadius;
+        return AIR.orbitRadius(orbitTargetSpeed, orbitSpread);
     }
 
     @Override
@@ -283,7 +303,8 @@ public class LoiterEntity extends StrikeProjectile {
         cruiseAlt = tag.getDouble("cruise_alt");
         loiterTicks = tag.getInt("loiter_ticks");
         orbitSide = tag.getInt("orbit_side") < 0 ? -1 : 1;
-        orbitRadius = tag.contains("orbit_radius") ? tag.getDouble("orbit_radius") : LOITER.radius();
+        orbitSpread = tag.contains("orbit_spread") ? tag.getDouble("orbit_spread") : 1;
+        orbitTargetSpeed = tag.getDouble("orbit_target_speed");
         strikeNow = tag.getBoolean("strike_now");
     }
 
@@ -293,7 +314,8 @@ public class LoiterEntity extends StrikeProjectile {
         tag.putDouble("cruise_alt", cruiseAlt);
         tag.putInt("loiter_ticks", loiterTicks);
         tag.putInt("orbit_side", orbitSide);
-        tag.putDouble("orbit_radius", orbitRadius);
+        tag.putDouble("orbit_spread", orbitSpread);
+        tag.putDouble("orbit_target_speed", orbitTargetSpeed);
         tag.putBoolean("strike_now", strikeNow);
     }
 }

@@ -6,42 +6,45 @@ import ua.zentix.incoming.strike.WeaponSpec;
 
 /**
  * Cruise missile post-launch flight law: turbine accelerates to cruise, descends to terrain-hugging flight above
- * terrain and at least spec height above target; final leg has popup (long approach) and arcing dive accelerating
- * to dive speed. If terrain blocks the target line (behind a hill, quarry floor), the missile does not dive but
- * climbs in popup until clear ({@link Autopilot.Sightline}). Launcher start, target, nuclear airburst, and flight
+ * terrain and at least spec height above target; on the final leg it climbs (pop-up) and dives onto the target at its
+ * arrival angle ({@link WeaponSpec.Airframe#impactAngle}), accelerating to dive speed. If terrain blocks the target line
+ * (behind a hill, quarry floor), the missile does not dive but keeps climbing until clear ({@link Autopilot.Sightline}). Launcher start, target, nuclear airburst, and flight
  * step belong to the entity; here only control commands ({@link Craft}).
  */
 public final class MissileAutopilot {
-    /** Popup ends when target is this many degrees below horizon… */
-    private static final double DIVE_PITCH = 24;
-    /** …or missile is this many blocks above target. */
-    private static final double POP_UP_HEIGHT = 32;
     /** During climb after booster, at least this many blocks above terrain ahead. */
     private static final double CLIMB_ABOVE_RELIEF = 25;
 
     private final WeaponSpec.Airframe air;
-    private final Autopilot.Turn climbTurn;
     private final Autopilot.Turn cruiseTurn;
+    private final Autopilot.Turn diveTurn;
     /** Terrain ahead. */
     private final Autopilot.ReliefSensor relief = new Autopilot.ReliefSensor();
     /** Line to target on approach. */
     private final Autopilot.Sightline sight = new Autopilot.Sightline();
-    /** Pre-dive popup only on a long approach. */
-    private boolean popUp = true;
+    private final Autopilot.Reapproach reapproach = new Autopilot.Reapproach();
+
+    /**
+     * Arrival angle of the dive in progress, degrees below the horizon: the declared one, or the steepest a short
+     * approach still reaches when it commits ({@link #fly}); NaN outside the dive. Unsaved: a dive resumed after loading
+     * holds the line it is on.
+     */
+    private double arrival = Double.NaN;
+
+    /** Arrival angle of the dive in progress, degrees below the horizon; NaN outside the dive. */
+    double arrival() {
+        return arrival;
+    }
+
+    /** Flying past the target to come back to it ({@link Autopilot.Reapproach}), held from the last tick. */
+    public boolean extending() {
+        return reapproach.extending();
+    }
 
     public MissileAutopilot(WeaponSpec.Airframe air) {
         this.air = air;
-        // Turn and altitude gains (fraction per tick) are set for the game cruise, like the rates in WeaponSpec.Handling.
-        this.climbTurn = Autopilot.Turn.of(0.19, air.handling().climb());
-        this.cruiseTurn = Autopilot.Turn.of(0.2775, air.handling().cruise());
-    }
-
-    public boolean popUp() {
-        return popUp;
-    }
-
-    public void setPopUp(boolean popUp) {
-        this.popUp = popUp;
+        this.cruiseTurn = Autopilot.Turn.cruise(air.handling());
+        this.diveTurn = new Autopilot.Turn(cruiseTurn.ticks(), air.handling().dive());
     }
 
     /**
@@ -54,20 +57,28 @@ public final class MissileAutopilot {
         return Math.max(target.y + air.cruiseHeight(), surface + air.cruiseHeight());
     }
 
-    /** Approach {@code target} from {@code horizontal} horizontal blocks: popup only if there is room. */
-    public void approach(double horizontal) {
-        popUp = horizontal >= air.attack().popUpMinRange();
+    /**
+     * Airborne start at {@code c}'s position toward {@code nav}: at least cruise height above the terrain the terrain law
+     * holds it over there ({@link Autopilot#reliefAhead}), as if it had been flying already. Cruise height over the local
+     * surface just before a ridge or a roof leaves no room to pull up within the load limit.
+     */
+    public double clearAhead(Craft c, Vec3 nav) {
+        return Math.max(c.position().y, Autopilot.reliefAhead(c, nav, cruiseTurn, air) + air.cruiseHeight());
     }
 
-    /** Retargeted to {@code aim}: restart attack; popup depends on new approach. */
+    /** Retargeted to {@code aim}: restart the attack. */
     public void retarget(Craft c, Vec3 aim) {
-        approach(Bearing.of(c.position(), aim).horizontal());
         sight.forget();
+        reapproach.reset();
         if (c.phase() == FlightPhase.TERMINAL || c.phase() == FlightPhase.POP_UP) c.setPhase(FlightPhase.CRUISE);
     }
 
     /**
-     * Post-launch flight tick.
+     * Post-launch flight tick. The attack follows from the airframe: the pop-up starts where the climb reaches the dive's
+     * commit point ({@link WeaponSpec.Airframe#popUpRange}), and the dive is committed at the top of the climb, where an
+     * arc at the dive load turns the path onto the line through the target at the arrival angle ({@link
+     * FlightController#arrivalLine}); a closer approach climbs at once and commits while the arc still ends on a line
+     * of {@link FlightController#NAVIGATION} response lags of travel, at the steepest angle it reaches.
      *
      * @param aim target point
      * @param nav heading destination: waypoint or target
@@ -76,55 +87,84 @@ public final class MissileAutopilot {
     public void fly(Craft c, Vec3 aim, Vec3 nav, boolean finalLeg) {
         Bearing b = Bearing.of(c.position(), aim);
         Bearing n = Bearing.of(c.position(), nav);
-        FlightPhase ph = c.phase();
-        Autopilot.Turn turn = ph == FlightPhase.CLIMB ? climbTurn : cruiseTurn;
-        if (ph == FlightPhase.CLIMB) {
+        WeaponSpec.Handling h = air.handling();
+        if (c.phase() == FlightPhase.CLIMB) {
             // Turbine gains thrust; missile transitions from ascent to terrain-hugging descent.
             c.throttle(air, air.cruiseSpeed());
-            double terrain = relief.reliefAhead(c, nav, turn, air);
-            c.holdAltitude(Math.max(terrain + CLIMB_ABOVE_RELIEF, aim.y + air.cruiseHeight()), 0.4375, air.handling(), air.handling().climb());
+            double terrain = relief.reliefAhead(c, nav, cruiseTurn, air, reapproach.extending());
+            c.holdAltitude(Math.max(terrain + CLIMB_ABOVE_RELIEF, aim.y + air.cruiseHeight()), h, h.cruise());
             // Turbine at cruise: climb speed is slightly lower (altitude/speed exchange); allow 5% for it.
             if (c.speed() >= air.cruiseSpeed() * 0.95 && c.phaseAge() > 40) c.setPhase(FlightPhase.CRUISE);
         }
         // Target inside turning circle (moved sideways during attack, retargeted, player teleported): cancel
-        // attack, continue straight until target leaves the circle, then approach again.
-        boolean outOfTurn = Autopilot.outOfTurn(c, nav, n, air.attack().reattackMin(), turn.rate());
+        // attack, continue straight until target leaves the circle, then approach again. A dive judges by its own envelope.
+        boolean diving = c.phase() == FlightPhase.TERMINAL;
+        Autopilot.Turn turn = diving ? diveTurn : cruiseTurn;
+        WeaponSpec.Attack attack = air.attack();
+        boolean outOfTurn = reapproach.update(c, nav, n, attack.reattackMin(), air.reachPad(), turn.envelope(), finalLeg);
         if (outOfTurn && (c.phase() == FlightPhase.TERMINAL || c.phase() == FlightPhase.POP_UP)) c.setPhase(FlightPhase.CRUISE);
-        if (c.phase() == FlightPhase.CRUISE && finalLeg && b.horizontal() <= air.attack().terminalRange() && !outOfTurn) {
-            c.setPhase(popUp ? FlightPhase.POP_UP : FlightPhase.TERMINAL);
-        }
-        // Target line blocked on approach: popup until clear (including exiting a dive into popup).
-        boolean attack = c.phase() == FlightPhase.POP_UP || c.phase() == FlightPhase.TERMINAL;
-        boolean masked = attack && sight.masked(c, aim, b, air.reachPad(), air.handling().dive().pitchRate(), air.handling().dive().pitchAccel());
-        if (!attack) sight.forget();
-        if (masked) {
+        // The attack is flown in the vertical plane: it starts once the turn onto the target is done (a pop-up pulls
+        // with the whole limit and would leave the turn none). A missile still turning at the pop-up range pops up
+        // later and steeper, once on course.
+        if (c.phase() == FlightPhase.CRUISE && finalLeg && !outOfTurn && b.horizontal() <= attack.terminalRange()
+                && Autopilot.onCourse(c, n, cruiseTurn)) {
             c.setPhase(FlightPhase.POP_UP);
-        } else if (c.phase() == FlightPhase.POP_UP
-                && (sight.forced() || !popUp || b.pitch() >= DIVE_PITCH || c.position().y >= aim.y + POP_UP_HEIGHT)) {
-            // Popup ends: normal by angle or height; forced attack or short approach (popup only due to
-            // blocked line), immediately.
-            c.setPhase(FlightPhase.TERMINAL);
         }
+        // Target line blocked in the climb: keep climbing until it opens or the dive cannot wait. The dive's arc turns one
+        // way from the path to the target, so it runs above the straight line to it: a line clear at the commit stays
+        // clear.
+        if (c.phase() == FlightPhase.POP_UP) {
+            boolean masked = sight.masked(c, aim, b, air.reachPad(), h.dive(), air.diveSpeed());
+            double reach = commit(c, aim, b);
+            if (sight.forced() || (!masked && !Double.isNaN(reach))) {
+                arrival = Double.isNaN(reach) ? Math.min(air.impactAngle(), b.pitch()) : reach;
+                c.setPhase(FlightPhase.TERMINAL);
+            }
+        } else if (c.phase() != FlightPhase.TERMINAL) {
+            sight.forget();
+        }
+        if (c.phase() != FlightPhase.TERMINAL) arrival = Double.NaN;
+        // The phase may have changed above (reapproach, pop-up, dive): steer within the envelope the pitch plane uses.
+        turn = c.phase() == FlightPhase.TERMINAL ? diveTurn : cruiseTurn;
 
         switch (c.phase()) {
             case CRUISE -> {
                 c.throttle(air, air.cruiseSpeed());
-                double terrain = relief.reliefAhead(c, nav, turn, air);
-                c.holdAltitude(Math.max(terrain + air.cruiseHeight(), aim.y + air.cruiseHeight()), 0.51, air.handling(), air.handling().cruise());
+                double terrain = relief.reliefAhead(c, nav, turn, air, reapproach.extending());
+                c.holdAltitude(Math.max(terrain + air.cruiseHeight(), aim.y + air.cruiseHeight()), h, h.cruise());
             }
             case POP_UP -> {
-                // Popup: spec maximum climb angle (negative nose-up pitch), turbine at cruise; climbing
-                // reduces speed.
+                // Popup: spec maximum climb angle (negative nose-up pitch), turbine at cruise; climbing reduces speed.
                 c.throttle(air, air.cruiseSpeed());
-                c.flight().holdPitch(-air.handling().climbAngle(), 0.51, air.handling().cruise().pitchRate(), air.handling().cruise().pitchAccel());
+                c.flight().holdPitch(-h.climbAngle(), c.speed(), h.cruise());
             }
             case TERMINAL -> {
-                WeaponSpec.Agility dive = air.handling().dive();
-                c.flight().arcPitch(b.pitch(), c.speed(), b.distance(), dive.pitchRate(), dive.pitchAccel());
+                // Speed first: the arc is steered with the speed it is flown at.
                 c.throttle(air, air.diveSpeed());
+                if (Double.isNaN(arrival)) arrival = Math.max(c.flight().pitch(), b.pitch());
+                c.flight().lineDive(b.horizontal(), c.position().y - aim.y, arrival, b.pitch(), b.distance(), c.speed(), h.dive());
             }
             default -> {}
         }
         Autopilot.steer(c, outOfTurn, n, turn);
+    }
+
+    /**
+     * Whether the dive is due from here: the arrival angle to commit to, or NaN to keep climbing. The arc at the dive load
+     * and dive speed, started one response lag of travel on, turns the path onto a line through the aim; due once that
+     * line is as steep as the declared arrival angle, or once the climb would leave the line shorter than {@link
+     * FlightController#NAVIGATION} response lags of travel (the last chance of a short approach, at the steepest angle
+     * it still reaches), or once the aim lies inside the arc's circle (proportional navigation from here).
+     */
+    private double commit(Craft c, Vec3 aim, Bearing b) {
+        WeaponSpec.Envelope dive = air.handling().dive();
+        double v = c.speed(), vd = Math.max(air.diveSpeed(), v), pitch = c.flight().pitch();
+        double lead = v * dive.lag(), down = Math.toRadians(pitch);
+        double[] line = FlightController.arrivalLine(b.horizontal() - lead * Math.cos(down), c.position().y - aim.y - lead * Math.sin(down),
+                pitch, dive.radius(vd));
+        if (line == null) return Math.min(air.impactAngle(), b.pitch());
+        double finish = FlightController.NAVIGATION * vd * dive.lag();
+        if (line[0] >= air.impactAngle()) return air.impactAngle();
+        return line[1] - v < finish ? line[0] : Double.NaN;
     }
 }

@@ -381,7 +381,7 @@ public final class ProjectileCamera {
         float pt = (float) e.getPartialTick();
         e.setYaw(mc.player.getViewYRot(pt));
         e.setPitch(mc.player.getViewXRot(pt));
-        e.setRoll(p.roll() * 0.5f);
+        e.setRoll(p.roll(pt) * 0.5f);
     }
 
     /** Narrow field of view as with a zoom camera; long lens at launch, closing in while orbiting the explosion. */

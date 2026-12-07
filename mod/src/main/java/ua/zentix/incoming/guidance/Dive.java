@@ -10,8 +10,6 @@ import ua.zentix.incoming.strike.WeaponSpec;
  * runs out of pitch near it, misses, loops, and dives again.
  */
 public final class Dive {
-    /** Dive heading correction gain. */
-    private static final double YAW_GAIN = 0.4;
     /** No useful lead beyond this: target velocity will have changed by then. */
     private static final double MAX_LEAD_TICKS = 60;
     /** Keep heading inside this horizontal distance in a dive unless the target is behind (overhead the bearing jumps). */
@@ -22,18 +20,20 @@ public final class Dive {
     private Dive() {}
 
     /**
-     * Turn in a dive toward {@code target}, moving at {@code targetVelocity} (blocks/tick), using spec {@code
-     * dive} turn limits.
+     * Turn in a dive toward {@code target}, moving at {@code targetVelocity} (blocks/tick), within the dive envelope of
+     * {@code h}; the heading loop runs at the airframe's response ({@link FlightController#PATH} response times, as the
+     * pitch does): a homing dive corrects as fast as it pitches.
      */
-    public static void steer(FlightController flight, Vec3 pos, double speed, Vec3 target, Vec3 targetVelocity, WeaponSpec.Agility dive) {
+    public static void steer(FlightController flight, Vec3 pos, double speed, Vec3 target, Vec3 targetVelocity, WeaponSpec.Handling h) {
+        WeaponSpec.Envelope dive = h.dive();
         Vec3 aim = intercept(pos, speed, target, targetVelocity);
         float[] a = FlightController.anglesTo(pos, aim);
-        flight.arcPitch(a[1], speed, pos.distanceTo(aim), dive.pitchRate(), dive.pitchAccel());
+        flight.arcPitch(a[1], speed, pos.distanceTo(aim), dive);
         // Target beside the orbit: sharp banked turn and dive (turn radius ~15 blocks); do not spin directly above the target.
         // But if target is behind heading, turn even above it: pitch stops at 89°, residual drift follows heading and would move
         // away (vertical dive from a 700 m orbit ended 10 m away); vertically, changing heading turns the nose
         // by fractions of a degree.
-        steerOverhead(flight, Math.hypot(aim.x - pos.x, aim.z - pos.z), a[0], YAW_GAIN, dive.turnRate(), dive.turnAccel(), dive.turnAccel());
+        steerOverhead(flight, speed, Math.hypot(aim.x - pos.x, aim.z - pos.z), a[0], FlightController.PATH * dive.lag(), dive);
     }
 
     /**
@@ -43,10 +43,10 @@ public final class Dive {
      * a heading change turns the nose by fractions of a degree. Shared by the Lancet dive and the near-vertical
      * Shahed/missile dive ({@link Autopilot#steer}).
      */
-    static void steerOverhead(FlightController flight, double horizontal, float yawTo, double gain, double rate, double accel, double settle) {
+    static void steerOverhead(FlightController flight, double speed, double horizontal, float yawTo, double ticks, WeaponSpec.Envelope e) {
         boolean behind = horizontal > OVERHEAD && Math.abs(Mth.wrapDegrees(yawTo - flight.yaw())) > 90;
-        if (horizontal > DIVE_HOLD || behind) flight.steerYaw(yawTo, gain, rate, accel);
-        else flight.settleYaw(settle);
+        if (horizontal > DIVE_HOLD || behind) flight.steerYaw(yawTo, ticks, speed, e);
+        else flight.settleYaw(speed, e);
     }
 
     /**
