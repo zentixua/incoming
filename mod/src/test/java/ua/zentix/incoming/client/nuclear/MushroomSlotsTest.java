@@ -63,7 +63,7 @@ class MushroomSlotsTest {
     }
 
     static double share(Mushroom m, Matrix4f view) {
-        float[] boxes = new float[MushroomField.PARTS * 6];
+        float[] boxes = new float[MushroomField.PARTS * MushroomField.PART];
         return MushroomField.screen(view, boxes, MushroomField.body(m.d, m.s, null, NO_FOOT, EYE.x, EYE.y, EYE.z, boxes));
     }
 
@@ -119,16 +119,44 @@ class MushroomSlotsTest {
         }
     }
 
+    /**
+     * Mushrooms beside the view take no slot however wide they grow: four 5 kt bursts 88–98° off axis, 1.9–2.2 km from an eye
+     * 640 blocks above the ground (the headless-client scene of the fix), four minutes old, with a wide base inflow band and
+     * wind from any side; a 2 kt one 6 km ahead is on screen.
+     */
+    @Test
+    void mushroomsBesideTheViewCoverNothing() {
+        Matrix4f ahead = new Matrix4f().perspective((float) Math.toRadians(70), 1280f / 720f, 0.05f, 768f)
+                .lookAlong(0, (float) Math.sin(Math.toRadians(3)), -1, 0, 1, 0);
+        double[][] flanks = {{-2199, -77}, {2199, -77}, {-1882, 264}, {1882, 264}};
+        float[] parts = new float[MushroomField.PARTS * MushroomField.PART];
+        for (double[] wind : new double[][]{{0, 0}, {0, 6}, {90, 6}, {180, 6}, {270, 6}}) for (double top : new double[]{1, 300}) {
+            double[] foot = top > 1 ? new double[]{top, 0.01, 0.6, 2000, 1500} : NO_FOOT;
+            for (double[] at : flanks) {
+                Detonation d = new Detonation(1, new Vec3(at[0], 64, at[1]), 64, 5, true, 0, (float) Math.toRadians(wind[0]),
+                        (float) wind[1], 20_000, 7, 1f, false, 0.35f);
+                MushroomModel.Shape s = MushroomModel.shape(250, 5, 0, true, 1e9);
+                double share = MushroomField.screen(ahead, parts, MushroomField.body(d, s, null, foot, 0, 700, 0, parts));
+                assertEquals(0, share, 0.002, String.format(Locale.ROOT, "5 kt at %.0f %.0f, wind %.0f° %.0f m/s, layer %.0f", at[0], at[1],
+                        wind[0], wind[1], top));
+            }
+            Detonation d = new Detonation(2, new Vec3(0, 64, -6000), 64, 2, true, 0, (float) Math.toRadians(wind[0]), (float) wind[1],
+                    20_000, 7, 1f, false, 0.35f);
+            MushroomModel.Shape s = MushroomModel.shape(240, 2, 0, true, 1e9);
+            assertTrue(MushroomField.screen(ahead, parts, MushroomField.body(d, s, null, foot, 0, 700, 0, parts)) > 0.01, "2 kt ahead");
+        }
+    }
+
     /** A mushroom filling the whole view (the eye inside its stem) and one at the screen's centre both count. */
     @Test
     void theScreenShareIsTheScreen() {
         Detonation d = new Detonation(1, new Vec3(0, 64, 0), 64, 15, true, 0, 0, 0, 20_000, 7, 1f, false, 0.35f);
         MushroomModel.Shape s = MushroomModel.shape(300, 15, 0, true, 1e9);
-        float[] boxes = new float[MushroomField.PARTS * 6];
+        float[] boxes = new float[MushroomField.PARTS * MushroomField.PART];
         Matrix4f level = view(0, 0, 1);
         int n = MushroomField.body(d, s, null, NO_FOOT, 0, 200, 0, boxes);
         assertTrue(MushroomField.screen(level, boxes, n) >= 1, "inside the stem");
-        // far ahead, small: its share is about its boxes' angular area
+        // far ahead, small: its share is about its prisms' angular area
         n = MushroomField.body(d, s, null, NO_FOOT, 0, 64, -200_000, boxes);
         double share = MushroomField.screen(level, boxes, n);
         assertTrue(share > 0 && share < 0.05, "far mushroom share " + share);
@@ -137,11 +165,11 @@ class MushroomSlotsTest {
     }
 
     /**
-     * The body boxes hold every part's matter at the reach the shader draws ({@code mushGap}): billowed ring and dome, stem
+     * The body prisms hold every part's matter at the reach the shader draws ({@code mushGap}): billowed ring and dome, stem
      * with its base inflow band, skirt above ground, each around the axis drifted by its share at that height.
      */
     @Test
-    void bodyBoxesHoldTheBody() {
+    void bodyPrismsHoldTheBody() {
         double[] foot = {200, 0.01, 0.9, 900, 700};
         for (double y : new double[]{1, 5, 15, 300}) for (boolean surface : new boolean[]{true, false}) {
             double hob = surface ? 0 : Yield.optimalBurstHeight(y);
@@ -150,7 +178,7 @@ class MushroomSlotsTest {
                 if (s == null) continue;
                 Detonation d = new Detonation(1, new Vec3(100, 64 + hob, -50), 64, y, surface, 0, (float) Math.toRadians(wind[0]),
                         (float) wind[1], 20_000, 7, 1f, false, 0.35f);
-                float[] boxes = new float[MushroomField.PARTS * 6];
+                float[] boxes = new float[MushroomField.PARTS * MushroomField.PART];
                 int n = MushroomField.body(d, s, null, f, 30, 80, 20, boxes);
                 String at = String.format(Locale.ROOT, "%.0f kt %s t=%.0f wind %.0f/%.0f", y, surface ? "ground" : "air", t, wind[0], wind[1]);
                 double end = Math.max(s.endTop(), 1), drift = wind[1] * t, u = MushroomField.capUnit(s);
@@ -180,19 +208,21 @@ class MushroomSlotsTest {
         }
     }
 
-    /** Body point at local radius {@code r} toward azimuth {@code phi}, height {@code h} above ground zero, in some box (eye 30 80 20). */
-    private static void hold(float[] boxes, int n, Detonation d, double[] wind, double drift, double end, double phi, double r, double h,
+    /** Body point at local radius {@code r} toward azimuth {@code phi}, height {@code h} above ground zero, in some prism (eye 30 80 20). */
+    private static void hold(float[] parts, int n, Detonation d, double[] wind, double drift, double end, double phi, double r, double h,
                              String what) {
         if (h < 0) return;
         double share = MushroomModel.driftShare(h, end), dir = Math.toRadians(wind[0]);
         double x = d.burst().x + Math.cos(dir) * drift * share + r * Math.cos(phi) - 30, z = d.burst().z + Math.sin(dir) * drift * share
                 + r * Math.sin(phi) - 20, y = d.groundY() + h - 80;
         for (int b = 0; b < n; b++) {
-            int o = 6 * b;
+            int o = MushroomField.PART * b;
             double e = 1e-3 * (1 + Math.abs(x) + Math.abs(y) + Math.abs(z));
-            if (x >= boxes[o] - e && x <= boxes[o + 3] + e && y >= boxes[o + 1] - e && y <= boxes[o + 4] + e && z >= boxes[o + 2] - e
-                    && z <= boxes[o + 5] + e) return;
+            if (y < parts[o] - e || y > parts[o + 1] + e) continue;
+            double f = parts[o + 1] > parts[o] ? Math.clamp((y - parts[o]) / (parts[o + 1] - parts[o]), 0, 1) : 0;
+            double cx = parts[o + 2] + f * (parts[o + 4] - parts[o + 2]), cz = parts[o + 3] + f * (parts[o + 5] - parts[o + 3]);
+            if (Math.hypot(x - cx, z - cz) <= parts[o + 6] + e) return;
         }
-        throw new AssertionError(String.format(Locale.ROOT, "%s: (%.1f %.1f %.1f) at height %.1f outside every box", what, x, y, z, h));
+        throw new AssertionError(String.format(Locale.ROOT, "%s: (%.1f %.1f %.1f) at height %.1f outside every prism", what, x, y, z, h));
     }
 }

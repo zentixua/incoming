@@ -131,13 +131,16 @@ public final class MushroomField {
      * size, as the blast-cloud volume slots, {@code FarBlasts.HERO_KEEP}).
      */
     static final double KEEP = 1.2;
-    /** Stem pieces of the body bound ({@link #body}): each a box around the drift-tilted axis over its height. */
+    /** Stem pieces of the body bound ({@link #body}): each a prism around the drift-tilted axis over its height. */
     static final int STEM_PIECES = 4;
-    /** Body bound boxes at most ({@link #body}): cap, stem pieces, skirt, water column; six floats each. */
-    static final int PARTS = STEM_PIECES + 3;
-    /** Bound boxes start this far under ground zero's ground, blocks: the ground there is uneven (the old view test). */
+    /**
+     * Body parts at most ({@link #body}): cap, stem pieces, skirt, water column, each split once at the rise end; {@link #PART}
+     * floats each.
+     */
+    static final int PARTS = 2 * (STEM_PIECES + 3), PART = 7;
+    /** Parts start this far under ground zero's ground, blocks: the ground there is uneven. */
     static final double BELOW = 4;
-    /** Clip-space w at which box edges are cut: Minecraft's near plane (0.05 blocks). */
+    /** Clip-space w at which part edges are cut: Minecraft's near plane (0.05 blocks). */
     static final float NEAR_W = 0.05f;
 
     /** Maximum balls lighting the world ({@link #balls}). */
@@ -162,7 +165,7 @@ public final class MushroomField {
     private static final double[] SIZE = new double[MUSHROOMS];
     /** Detonations drawn last frame ({@link #KEEP}). */
     private static final ClientNuclear.Active[] HELD = new ClientNuclear.Active[MUSHROOMS];
-    private static final float[] BOXES = new float[PARTS * 6];
+    private static final float[] PRISMS = new float[PARTS * PART];
     /**
      * Frustum planes except far (far plane is 4 render distances, mushroom visible tens of kilometers away).
      */
@@ -214,7 +217,7 @@ public final class MushroomField {
             if (s == null) continue;
             Detonation d = a.d;
             foot(a, s, partial, FOOT_LAYER);
-            double size = screen(view, BOXES, body(d, s, column(a, s), FOOT_LAYER, eye.x, eye.y, eye.z, BOXES));
+            double size = screen(view, PRISMS, body(d, s, column(a, s), FOOT_LAYER, eye.x, eye.y, eye.z, PRISMS));
             if (size > 0) {
                 if (held(a)) size *= KEEP;
             } else {
@@ -250,17 +253,33 @@ public final class MushroomField {
         return sizes[min] < size ? min : -1;
     }
 
+    /**
+     * The last frame's slots ({@link #frame}, {@code n} of them) for scenario lines: detonation id and its screen share
+     * ({@link #screen}, with {@link #KEEP}), or "shadow" for one with only its shadow in frame.
+     */
+    public static String describe(int n) {
+        StringBuilder out = new StringBuilder("[");
+        for (int k = 0; k < Math.min(n, MUSHROOMS); k++) {
+            if (ROW[k] == null) continue;
+            if (out.length() > 1) out.append(", ");
+            out.append('#').append(ROW[k].d.id()).append(' ')
+                    .append(SIZE[k] < 0 ? "shadow" : String.format(java.util.Locale.ROOT, "%.4f", SIZE[k]));
+        }
+        return out.append(']').toString();
+    }
+
     private static boolean held(ClientNuclear.Active a) {
         for (ClientNuclear.Active h : HELD) if (h == a) return true;
         return false;
     }
 
     /**
-     * Mushroom body as eye-relative boxes into {@code out} (six floats each: low x, y, z, high x, y, z), blocks; returns the
-     * count. The body is round around its axis, which drifts downwind with height ({@code mushLocal}: full drift above
-     * rise-end height); each part is boxed over its own height range around the axis there, at the matter reach the
-     * shader bounds use ({@code mushGap}): cap (ring and dome), stem in {@link #STEM_PIECES} pieces (with the base inflow band,
-     * {@code foot}: {@link #foot}), skirt, water column {@code c}. Below ground only {@link #BELOW}: the world hides the rest.
+     * Mushroom body as eye-relative upright prisms into {@code out} ({@link #PART} floats each, {@link #prism}), blocks; returns
+     * the count. The body is round around its axis, which drifts downwind with height ({@code mushLocal}: full drift above
+     * rise-end height); each part is a prism over its own height range around the axis there, at the matter reach the
+     * shader bounds use ({@code mushGap}): cap (ring and dome), stem in {@link #STEM_PIECES} pieces, each as wide as its own
+     * heights make it (with the base inflow band, {@code foot}: {@link #foot}), skirt, water column {@code c}. Below ground only
+     * {@link #BELOW}: the world hides the rest.
      */
     static int body(Detonation d, MushroomModel.Shape s, @Nullable WaterModel.Column c, double[] foot, double ex, double ey, double ez,
                     float[] out) {
@@ -275,99 +294,144 @@ public final class MushroomField {
         double capR = d.blocks(Math.max(s.ringR() + s.ringA() * ring, s.domeR() * dome));
         double capLo = d.blocks(Math.min(s.capY() - s.ringB() * ring, s.domeY() - s.domeH() * dome));
         double capHi = d.blocks(Math.max(s.capY() + s.ringB() * ring, s.domeY() + s.domeH() * dome));
-        n = box(out, n, bx, bz, gy, w, end, capLo, capHi, capR);
+        n = prism(out, n, bx, bz, gy, w, end, capLo, capHi, capR);
         if (s.stemTau() > 0) {
-            double flare = MushroomModel.dustFlare(s);
-            double stemR = d.blocks((1 + REACH_STEM) * Math.max(MushroomModel.stemRadius(0, s.stemR(), flare),
-                    MushroomModel.stemRadius(1, s.stemR(), flare)));
+            double flare = MushroomModel.dustFlare(s), bottom = Math.max(s.capBottom(), 1);
             double stemHi = d.blocks(stemTop(s));
             for (int k = 0; k < STEM_PIECES; k++) {
                 double lo = stemHi * k / STEM_PIECES, hi = stemHi * (k + 1) / STEM_PIECES;
+                // the stem radius is convex in height (MushroomModel.stemRadius): widest at one end of the piece
+                double r = (1 + REACH_STEM) * Math.max(MushroomModel.stemRadius(d.metres(lo) / bottom, s.stemR(), flare),
+                        MushroomModel.stemRadius(d.metres(hi) / bottom, s.stemR(), flare));
                 // inflow band beyond the wall is widest at its piece's foot (footWidth falls with height), none above merge
                 double band = foot[2] > 0 && lo < foot[4] ? foot[2] * footWidth(lo, foot[0]) : 0;
-                n = box(out, n, bx, bz, gy, w, end, lo, hi, stemR + band);
+                n = prism(out, n, bx, bz, gy, w, end, lo, hi, d.blocks(r) + band);
             }
         }
         if (s.skirtTau() > 0) {
             double k = 1 + REACH_SKIRT * skirtUnit(s) / Math.min(s.skirtW(), s.skirtH());
-            n = box(out, n, bx, bz, gy, w, end, 0, d.blocks(s.skirtH() * k), d.blocks(s.skirtR() + s.skirtW() * k));
+            n = prism(out, n, bx, bz, gy, w, end, 0, d.blocks(s.skirtH() * k), d.blocks(s.skirtR() + s.skirtW() * k));
         }
-        if (c != null) n = box(out, n, bx, bz, gy, w, end, 0, d.blocks(top(s, c)), d.blocks(reach(s, c)));
+        if (c != null) n = prism(out, n, bx, bz, gy, w, end, 0, d.blocks(top(s, c)), d.blocks(reach(s, c)));
         return n;
     }
 
     /**
-     * Box {@code n} of {@link #body}: heights {@code lo}..{@code hi} above ground zero (eye-relative {@code gy}), radius {@code r}
+     * Part {@code n} of {@link #body}: heights {@code lo}..{@code hi} above ground zero (eye-relative {@code gy}), radius {@code r}
      * around the axis from ({@code bx}, {@code bz}) drifted by {@code w} times its share at each height ({@link MushroomModel#driftShare},
-     * rise end {@code end}). Returns the next box index.
+     * rise end {@code end}): floats low y, high y, axis x, z at low, axis x, z at high, radius. The share is linear in height
+     * below and constant above the rise end, so a part across it is split there: each prism's straight axis is the body's.
+     * Returns the next part index.
      */
-    private static int box(float[] out, int n, double bx, double bz, double gy, double[] w, double end, double lo, double hi, double r) {
-        double a = MushroomModel.driftShare(lo, end), b = MushroomModel.driftShare(hi, end);
-        int o = 6 * n;
-        out[o] = (float) (bx + Math.min(a * w[0], b * w[0]) - r);
-        out[o + 1] = (float) (gy + Math.max(lo, 0) - (lo <= 0 ? BELOW : 0));
-        out[o + 2] = (float) (bz + Math.min(a * w[1], b * w[1]) - r);
-        out[o + 3] = (float) (bx + Math.max(a * w[0], b * w[0]) + r);
-        out[o + 4] = (float) (gy + Math.max(hi, 0));
-        out[o + 5] = (float) (bz + Math.max(a * w[1], b * w[1]) + r);
+    private static int prism(float[] out, int n, double bx, double bz, double gy, double[] w, double end, double lo, double hi, double r) {
+        if (lo < end && hi > end) {
+            n = prism(out, n, bx, bz, gy, w, end, lo, end, r);
+            return prism(out, n, bx, bz, gy, w, end, end, hi, r);
+        }
+        // from under the ground the axis continues its line (the share is linear up to the rise end)
+        double a = lo <= 0 ? -BELOW / end : MushroomModel.driftShare(lo, end), b = MushroomModel.driftShare(hi, end);
+        int o = PART * n;
+        out[o] = (float) (gy + Math.max(lo, 0) - (lo <= 0 ? BELOW : 0));
+        out[o + 1] = (float) (gy + Math.max(hi, 0));
+        out[o + 2] = (float) (bx + a * w[0]);
+        out[o + 3] = (float) (bz + a * w[1]);
+        out[o + 4] = (float) (bx + b * w[0]);
+        out[o + 5] = (float) (bz + b * w[1]);
+        out[o + 6] = (float) r;
         return n + 1;
     }
 
     /**
-     * Share of the screen the eye-relative boxes cover ({@link #body}; {@code n} of them in {@code boxes}) through
-     * {@code view} (eye-relative view-projection, zoom included), summed over the boxes: each box's faces clipped to the view
-     * (sides and {@link #NEAR_W} in front of the eye) and measured on screen, half their sum (a convex box seen from outside
-     * covers each point twice); a box around the eye covers it all. 0 — none on screen. Overlapping parts count twice: a
+     * Share of the screen the eye-relative parts cover ({@link #body}; {@code n} of them in {@code parts}) through {@code view}
+     * (eye-relative view-projection, zoom included), summed over the parts: each part is the hull of two octagons around its
+     * circular cross-sections at its low and high heights ({@link #SIDES} sides, circumscribed), its faces clipped to the view
+     * (sides and {@link #NEAR_W} in front of the eye) and measured on screen, half their sum (a convex solid seen from outside
+     * covers each point twice); a part around the eye covers it all. 0 — none on screen. Overlapping parts count twice: a
      * ranking, not a coverage.
      */
-    static double screen(Matrix4fc view, float[] boxes, int n) {
+    static double screen(Matrix4fc view, float[] parts, int n) {
         double sum = 0;
-        for (int b = 0; b < n; b++) sum += screenBox(view, boxes, 6 * b);
+        for (int b = 0; b < n; b++) sum += screenPart(view, parts, PART * b);
         return sum;
     }
 
-    /** Box corners in clip space (x, y, w); face corner indices (bit 0 high x, 1 high y, 2 high z). */
-    private static final float[] CORNERS = new float[8 * 3];
-    private static final int[][] FACES = {{0, 2, 6, 4}, {1, 3, 7, 5}, {0, 1, 5, 4}, {2, 3, 7, 6}, {0, 1, 3, 2}, {4, 5, 7, 6}};
-    /** Face polygon while clipping, x, y, w per vertex (a quad gains at most one vertex per plane). */
-    private static final float[] POLY = new float[3 * 12], CUT = new float[3 * 12];
+    /** Prism sides ({@link #screen}): the circumscribed octagon's corners lie 8 % beyond the circle. */
+    static final int SIDES = 8;
+    /** Circumscribed octagon corners of a unit circle: x, z. */
+    private static final float[] OCTAGON = new float[2 * SIDES];
 
-    private static double screenBox(Matrix4fc m, float[] box, int o) {
-        if (box[o] <= 0 && box[o + 3] >= 0 && box[o + 1] <= 0 && box[o + 4] >= 0 && box[o + 2] <= 0 && box[o + 5] >= 0) return 1;
+    static {
+        for (int k = 0; k < SIDES; k++) {
+            double angle = 2 * Math.PI * (k + 0.5) / SIDES, out = 1 / Math.cos(Math.PI / SIDES);
+            OCTAGON[2 * k] = (float) (out * Math.cos(angle));
+            OCTAGON[2 * k + 1] = (float) (out * Math.sin(angle));
+        }
+    }
+
+    /** Prism corners in clip space (x, y, w): low ring then high ring. */
+    private static final float[] CORNERS = new float[2 * SIDES * 3];
+    /** Face polygon while clipping, x, y, w per vertex (each of five planes adds at most one vertex). */
+    private static final float[] POLY = new float[3 * (SIDES + 6)], CUT = new float[3 * (SIDES + 6)];
+
+    private static double screenPart(Matrix4fc m, float[] part, int o) {
+        float lo = part[o], hi = part[o + 1], r = part[o + 6];
+        if (lo <= 0 && hi >= 0) {
+            float f = hi > lo ? -lo / (hi - lo) : 0;
+            float cx = part[o + 2] + f * (part[o + 4] - part[o + 2]), cz = part[o + 3] + f * (part[o + 5] - part[o + 3]);
+            if (cx * cx + cz * cz <= r * r) return 1;
+        }
         float[] c = CORNERS;
-        for (int i = 0; i < 8; i++) {
-            float x = box[o + ((i & 1) == 0 ? 0 : 3)], y = box[o + ((i & 2) == 0 ? 1 : 4)], z = box[o + ((i & 4) == 0 ? 2 : 5)];
+        for (int i = 0; i < 2 * SIDES; i++) {
+            int ring = i / SIDES, k = i % SIDES;
+            float x = part[o + 2 + 2 * ring] + r * OCTAGON[2 * k], y = ring == 0 ? lo : hi, z = part[o + 3 + 2 * ring] + r * OCTAGON[2 * k + 1];
             c[3 * i] = m.m00() * x + m.m10() * y + m.m20() * z + m.m30();
             c[3 * i + 1] = m.m01() * x + m.m11() * y + m.m21() * z + m.m31();
             c[3 * i + 2] = m.m03() * x + m.m13() * y + m.m23() * z + m.m33();
         }
         if (outside(c, 0, 0, NEAR_W) || outside(c, 1, 0, 0) || outside(c, -1, 0, 0) || outside(c, 0, 1, 0) || outside(c, 0, -1, 0)) return 0;
         double area = 0;
-        for (int[] face : FACES) {
-            float[] p = POLY;
-            for (int k = 0; k < 4; k++) System.arraycopy(c, 3 * face[k], p, 3 * k, 3);
-            int v = 4;
-            // homogeneous planes a·x + b·y + w − near ≥ 0: in front of the eye, then the four sides (|x|, |y| ≤ w)
-            v = clip(p, v, 0, 0, NEAR_W);
-            v = clip(POLY, v, 1, 0, 0);
-            v = clip(POLY, v, -1, 0, 0);
-            v = clip(POLY, v, 0, 1, 0);
-            v = clip(POLY, v, 0, -1, 0);
-            double twice = 0;
-            for (int k = 0; k < v; k++) {
-                int l = (k + 1) % v;
-                twice += (double) POLY[3 * k] / POLY[3 * k + 2] * POLY[3 * l + 1] / POLY[3 * l + 2]
-                        - (double) POLY[3 * l] / POLY[3 * l + 2] * POLY[3 * k + 1] / POLY[3 * k + 2];
-            }
-            area += Math.abs(twice) / 2;
+        for (int k = 0; k < SIDES; k++) {
+            int l = (k + 1) % SIDES;
+            area += face(c, k, l, SIDES + l, SIDES + k);
         }
-        // NDC screen is 2 × 2; each point of a box seen from outside lies under two faces
+        area += ring(c, 0) + ring(c, SIDES);
+        // NDC screen is 2 × 2; each point of a convex solid seen from outside lies under two faces
         return area / 2 / 4;
     }
 
-    /** All eight clip-space corners {@code c} beyond one plane {@code w − a·x − b·y ≥ near} ({@link #clip}). */
+    private static double face(float[] c, int a, int b, int e, int f) {
+        System.arraycopy(c, 3 * a, POLY, 0, 3);
+        System.arraycopy(c, 3 * b, POLY, 3, 3);
+        System.arraycopy(c, 3 * e, POLY, 6, 3);
+        System.arraycopy(c, 3 * f, POLY, 9, 3);
+        return clipped(4);
+    }
+
+    private static double ring(float[] c, int first) {
+        System.arraycopy(c, 3 * first, POLY, 0, 3 * SIDES);
+        return clipped(SIDES);
+    }
+
+    /** Screen area (NDC) of polygon {@link #POLY} ({@code v} vertices) clipped to the view. */
+    private static double clipped(int v) {
+        // homogeneous planes w − a·x − b·y ≥ near: in front of the eye, then the four sides (|x|, |y| ≤ w)
+        v = clip(v, 0, 0, NEAR_W);
+        v = clip(v, 1, 0, 0);
+        v = clip(v, -1, 0, 0);
+        v = clip(v, 0, 1, 0);
+        v = clip(v, 0, -1, 0);
+        double twice = 0;
+        for (int k = 0; k < v; k++) {
+            int l = (k + 1) % v;
+            twice += (double) POLY[3 * k] / POLY[3 * k + 2] * POLY[3 * l + 1] / POLY[3 * l + 2]
+                    - (double) POLY[3 * l] / POLY[3 * l + 2] * POLY[3 * k + 1] / POLY[3 * k + 2];
+        }
+        return Math.abs(twice) / 2;
+    }
+
+    /** All clip-space corners {@code c} beyond one plane {@code w − a·x − b·y ≥ near} ({@link #clip}). */
     private static boolean outside(float[] c, float a, float b, float near) {
-        for (int i = 0; i < 8; i++) if (c[3 * i + 2] - a * c[3 * i] - b * c[3 * i + 1] - near >= 0) return false;
+        for (int i = 0; i < c.length / 3; i++) if (c[3 * i + 2] - a * c[3 * i] - b * c[3 * i + 1] - near >= 0) return false;
         return true;
     }
 
@@ -375,8 +439,8 @@ public final class MushroomField {
      * Clip polygon {@link #POLY} ({@code v} vertices x, y, w) to {@code w − a·x − b·y ≥ near} (Sutherland–Hodgman); the result
      * replaces it, returns its vertex count.
      */
-    private static int clip(float[] p, int v, float a, float b, float near) {
-        float[] out = CUT;
+    private static int clip(int v, float a, float b, float near) {
+        float[] p = POLY, out = CUT;
         int n = 0;
         for (int k = 0; k < v; k++) {
             int l = (k + 1) % v;

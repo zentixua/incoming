@@ -193,10 +193,12 @@ Ruins and `nuclear/world/`: `nuclear-world.md`. Ground fallout and ground fields
 
 ## Pitfalls: mushroom render
 - Far clip is `renderDistance × 4`: sphere and sky beyond are compressed (`NukeRenderer`).
-- Slots (`MUSHROOMS` 4) go by screen share: `MushroomField.body` boxes each part around the drifted axis over its own
-  heights, `screen` clips their faces through the layer's eye-relative view-projection (bob, zoom), retention `KEEP`;
-  shadow-only ones fill what is left. A whole-shape world box with half the drift passes the side planes for mushrooms
-  60–75° off axis, and ranked by angle they starve the one in the middle (`MushroomSlotsTest`, the 07.12 22-nuke map).
+- Slots (`MUSHROOMS` 4) go by screen share: `MushroomField.body` bounds each part by an octagonal prism around the
+  drifted axis over its own heights (split at the rise end, stem pieces at their own radius), `screen` clips the faces
+  through the layer's eye-relative view-projection (bob, zoom), retention `KEEP`; shadow-only ones fill what is left
+  (`describe` lists slots in `SCENARIO shot … nuke:`). Square boxes are not enough: a 5 kt stem's reach is ~1 km at 4 min,
+  and a box corner seen diagonally enters the view from 90° off axis while the body stays out. A whole-shape world box
+  ranked by angle starves the mushroom in the middle (`MushroomSlotsTest`: the 07.12 22-nuke map, the client scene).
 - Table epicentre is (x, z, ground y) like the pall slot: shaders read `t0.xzy`.
 - The stem has no floor (a floor clears ground below the horizon): world depth ends rays; outdoor air only
   (`pallOpenHere`). Light/shadow paths end 5 % of height under ground zero, `mushTauOf` adds the stem below
