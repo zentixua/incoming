@@ -221,8 +221,8 @@ public final class FlightTrack implements Acoustics.Path {
     }
 
     /**
-     * {@link #impact(long)} at the blast's point: the path ends there on the impact tick, so the trail and the body reach the
-     * block the strike landed on. The client shows its entity a few ticks behind the server ({@code ArrivalQueue} plays the
+     * {@link #impact(long)} at the blast's point: the path ends there on the impact tick, so the trail and the body (drawn from
+     * the path once the entity is gone) reach the block the strike landed on. The client shows its entity a few ticks behind the server ({@code ArrivalQueue} plays the
      * positions out with a lag, packets come every 2–4 ticks) and the server sends no position for the tick it detonated: the
      * path's last point lies 2–3 ticks of flight short (20–30 blocks for a missile diving at 10 blocks/tick). A point the
      * flight does not explain (farther than the fastest speed seen covers in those ticks and the lag) is not joined.
@@ -240,6 +240,8 @@ public final class FlightTrack implements Acoustics.Path {
                 when = reach;
                 append(when, new Sample(at, new Vec3(vxs[i], vys[i], vzs[i]), yaws[i], pitches[i], rolls[i], phases[i],
                         phaseAges[i] + (int) (when - last), at, servers[i]));
+                // the server removes the entity with the blast: the far view draws the body's last stretch from the path
+                fromEntity = false;
             }
         }
         death = Math.max(last, when);

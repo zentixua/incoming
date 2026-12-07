@@ -354,11 +354,13 @@ paths:
   The ribbon is the trail at every width (`FarSprites.ribbon`, `fx/layer/RibbonNoise`, `fx.fsh` `ribbonAlpha`): a
   camera-facing strip whose fragments draw the law's Gaussian tube seen across, τ(y) = τ₀·e^(−y²/2σ²), out to where the
   depth falls to `RibbonNoise.EDGE_TAU` (3–5σ; τ₀ in the `Emit` byte). Pieces are a strip's width long or more
-  (`anchor`, `Puffs.keepNodes`: a 4σ path grid; drawn, ≥ the half-width, `wide`), meet on the bisector of their across
+  (`anchor`, `Puffs.keepNodes`: 4σ grid; drawn, ≥ the half-width, `wide`), meet on the bisector of their across
   vectors and a mean tangent (`mitre`, `miterX`, `tanX`), a sharp turn's inner side shortened (`miterIn`; concave, split at
   the reflex corner, `reflex`); a hairpin ends both. A node's strip share is all its pieces' (`End.strip`: a mitre's lesser,
   an end's its piece's); a piece's rest is its disc (`blob`: its matter on its
-  screen span as C(x+h) − C(x−h), C smoothstep ±√5σ: rows sum flat). Turns > 8° on screen: Hermite pieces (`curve`). Every end (trail, hairpin, `elbow`, puff run) is a tube's end
+  screen span as C(x+h) − C(x−h), C smoothstep ±√5σ: rows sum flat; a ramp is 1 piece under 12 px, else 3). Turns > 8° on
+  screen, or a strip widening > 1.15 (a trapezoid's core runs on its diagonal): Hermite pieces (`curve`; not for a disc-only
+  piece). Every end (trail, hairpin, `elbow`, puff run) is a tube's end
   (`Draw.taper`: depth Gaussian along as across), across the view ray, lit as the tube; a piece at an end narrowing on
   screen past the tilt sines is its disc (`End.tip`; `SamLaunchTrailTest`, `TubeEndTest`). Direct light
   (`ribbonSun` ↔ `RibbonNoise.sunShare`, `RibbonLookTest`): at the half-opacity depth, through the tube toward the light, a
@@ -444,10 +446,8 @@ paths:
   `FxBloom.mode` of `effects_quality`: OFF none, LOW and MEDIUM FAST, HIGH FULL). The layer's pass is the same as without it. After the squares, the same `fx` shader
   (`FxGlowPass`) draws the squares again from the farthest glowing one (`FxQuads.drawGlow`, from the same vertex buffer)
   at the level of the pyramid `FxBloom.glowLevel` (FULL — one octave finer than the halo's first level: at 1080, half
-  the frame; at 1600, a quarter; FAST — the first level itself), over the whole frame. (Within the scissor box, dust over
-  the ground at the glowing sources cut the halo only inside it, giving a rectangular halo edge; the box was only there
-  to skip the pass when nothing glowed in the frame. A full-frame pass for a rocket at night at 2560×1600 costs
-  0.12–0.19 ms against 0.04–0.08 with the scissor box.) It starts from the depth of the farthest glowing one plus its
+  the frame; at 1600, a quarter; FAST — the first level itself), over the whole frame (a scissor box let dust cut the halo
+  in a rectangle; the full frame costs 0.12–0.19 ms against 0.04–0.08, a rocket at night, 2560×1600). It starts from the depth of the farthest glowing one plus its
   half-size (`FxQuads.glowStart`: the fireball's frame stands at the front half of the ball, and from the start the
   farthest glowing sleeve to the side, at mid-ball depth, was not sent to the pass and did not cut the halo). Emission
   (R11F_G11F_B10F) and the share of the pixel covered in front of the halo (R8, `bloomCovers`: for glowing squares, by
