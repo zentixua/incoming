@@ -780,22 +780,39 @@ final class RuinContext {
         finished(pos);
     }
 
-    /**
-     * Chunk ruins stand, or this detonation will never plan the chunk (settlement read it as absent, unfinished or ruined
-     * already): neighbors stop keeping their old world and snapshots for its windows.
-     */
+    /** Chunk ruins stand (an empty plan too): neighbors stop keeping their old world and snapshots for its windows. */
     void finished(ChunkPos pos) {
         pendingWindows.remove(pos.toLong());
         planned.add(pos.toLong());
         stood.add(pos.toLong());
+        releaseAround(pos);
+    }
+
+    /**
+     * Settlement will not visit the chunk again (read as absent, unfinished or ruined already; {@link #settledBefore}
+     * now holds for it): neighbors whose squares it completed stop keeping their old world. Not recorded in
+     * {@link #stood} (one entry per confirmed position of a whole-map pass); a window or plan of the chunk in progress
+     * keeps it open (the zone behind the wave may be planning an unfinished chunk now).
+     */
+    void neverPlanned(ChunkPos pos) {
+        long k = pos.toLong();
+        if (pendingWindows.contains(k) || tasks.containsKey(k)) return;
+        releaseAround(pos);
+    }
+
+    private void releaseAround(ChunkPos pos) {
         forget(pos, 1, this::stoodOrNever, k -> blasts.remove(key(k)));
         forget(pos, RuinPlanner.REACH, this::stoodOrNever, this::dropShot);
         forget(pos, 2, this::stoodOrNever, k -> {
             release(k);
-            // pre-flash world no longer needed: surrounding windows built
-            RuinPlan f = flashed.remove(k);
-            if (f != null) flashedBytes -= f.bytes();
+            dropFlashed(k);
         });
+    }
+
+    /** Pre-flash world of a chunk no longer needed: surrounding windows built, or its old blocks dropped. */
+    private void dropFlashed(long k) {
+        RuinPlan f = flashed.remove(k);
+        if (f != null) flashedBytes -= f.bytes();
     }
 
     /** Applied chunk's kept old blocks dropped: its ruins now stand for the original world in every later window. */
@@ -845,8 +862,9 @@ final class RuinContext {
     }
 
     /**
-     * Drop the oldest kept old blocks until {@code bytesToFree} are freed, within the clock. A neighbor planned later then
-     * reads the ruined chunk as its original world (as after a restart, which forgets them all).
+     * Drop the oldest kept old blocks (and the chunk's pre-flash world) until {@code bytesToFree} are freed, within the
+     * clock. A neighbor planned later then reads the ruined chunk as its original world (as after a restart, which forgets
+     * them all).
      *
      * @return bytes freed
      */
@@ -856,7 +874,9 @@ final class RuinContext {
             long unit = clock.begin();
             try {
                 for (int i = 0; i < 64 && appliedBytes > limit && !kept.isEmpty(); i++) {
-                    release(kept.firstLong());
+                    long k = kept.firstLong();
+                    release(k);
+                    dropFlashed(k);
                     evicted++;
                 }
             } finally { clock.end(unit); }

@@ -117,7 +117,6 @@ final class RuinSettle {
         NuclearWorld world = NuclearWorld.get(level);
         RuinContext own = world.ruinsIfKept(detonation.id());
         if (own != null) own.settledBefore = behind;
-        world.trimKept(clock);
         long room = Math.max(0, world.settleMemoryRoom(level) - (long) order.length * Long.BYTES);
         if (room < NuclearPrep.PLANS_CAP / 8) {
             world.trimSettleCache(clock);
@@ -259,12 +258,12 @@ final class RuinSettle {
             reading--;
             if (!h.finalBlocks || h.scar >= detonation.id()) {
                 release(level, e);
-                // never planned by this detonation from now on: neighbors stop keeping old blocks for its windows
-                RuinContext ctx = NuclearWorld.get(level).ruinsIfKept(detonation.id());
-                if (ctx != null) ctx.finished(e.pos);
                 entries.remove(key);
                 pass.pending.remove(key);
                 progress.setDirty();
+                // not visited again: neighbors stop keeping old blocks for its windows
+                RuinContext ctx = NuclearWorld.get(level).ruinsIfKept(detonation.id());
+                if (ctx != null) ctx.neverPlanned(e.pos);
                 if (h.scar >= detonation.id()) settled++;
                 return false;
             }

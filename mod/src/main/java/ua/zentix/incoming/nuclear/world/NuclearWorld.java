@@ -232,9 +232,10 @@ public final class NuclearWorld {
 
     /**
      * Old blocks kept for neighbors' windows, per level: the band about three times a settlement ring's circumference
-     * (1000 kt over the bench city: ~1000 chunks at radius 55 chunks). Above it the oldest go first
-     * ({@link RuinContext#evictKept}): a neighbor planned later reads that ruined chunk as its original world, as after a
-     * restart.
+     * (1000 kt over the bench city: ~1000 chunks at radius 55 chunks). Half of {@link NuclearPrep#PLANS_CAP}, as
+     * settlement's own admission room ({@link #settleMemoryRoom}): a pass and its kept blocks together stay within the
+     * cap. Above it the oldest go first ({@link RuinContext#evictKept}): a neighbor planned later reads that ruined chunk
+     * as its original world, as after a restart.
      */
     static final long KEPT_CAP = NuclearPrep.PLANS_CAP / 2;
 
@@ -244,13 +245,24 @@ public final class NuclearWorld {
         return bytes;
     }
 
-    /** Keeps old blocks under {@link #KEPT_CAP}, largest context first, within the clock. */
-    void trimKept(WorkClock clock) {
+    /**
+     * Keeps old blocks under {@link #KEPT_CAP} within the clock: largest context of a detonation whose wave is over
+     * first, a live detonation's last (its kept blocks serve ruins players may be watching).
+     */
+    void trimKept(NuclearEvents events, WorkClock clock) {
         long over = keptRuinBytes() - KEPT_CAP;
+        if (over <= 0) return;
+        it.unimi.dsi.fastutil.ints.IntOpenHashSet live = new it.unimi.dsi.fastutil.ints.IntOpenHashSet();
+        for (Detonation d : events.detonations()) live.add(d.id());
         while (over > 0 && clock.canStart()) {
-            RuinContext largest = null;
-            for (RuinContext ctx : ruins.values()) if (largest == null || ctx.keptBytes() > largest.keptBytes()) largest = ctx;
-            long freed = largest == null ? 0 : largest.evictKept(over, clock);
+            RuinContext pick = null;
+            for (var e : ruins.int2ObjectEntrySet()) {
+                RuinContext ctx = e.getValue();
+                if (ctx.keptBytes() == 0) continue;
+                if (pick == null || live.contains(pick.d.id()) && !live.contains(ctx.d.id())
+                        || live.contains(pick.d.id()) == live.contains(ctx.d.id()) && ctx.keptBytes() > pick.keptBytes()) pick = ctx;
+            }
+            long freed = pick == null ? 0 : pick.evictKept(over, clock);
             if (freed == 0) return;
             over -= freed;
         }
@@ -660,6 +672,7 @@ public final class NuclearWorld {
         }
         long settleStart = System.nanoTime();
         lastFalloutNanos = settleStart - falloutStart;
+        trimKept(events, clock);
         settle.work(level, events, clock);
         lastSettleNanos = System.nanoTime() - settleStart;
         // from launch to the last settled chunk: ruins and settlement change blocks through the world; conventional

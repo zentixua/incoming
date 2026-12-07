@@ -236,12 +236,17 @@ paths:
     livelocks: `nuke_settle_window`). Preparation gating is separate from headroom: a launch must not evict a healthy
     cache. An idle context is evicted normally; a long pass resumes.
   - An applied chunk keeps only its old blocks (`RuinPlan.oldBlocks`, ~0.9 of a dense-city plan's bytes) for neighbors'
-    windows until its 5×5 square stands or will never be planned (`RuinContext.finished`; `never`: out of the ruin
-    radius, or `RuinContext.settledBefore`: behind the durable cursor and not pending, region absent, or past a clear's
-    reach; header-skipped chunks call `finished`). They form a band ~3× the ring's circumference that grows with radius
-    and frees only with progress (1000 kt dense city resumed at radius 63 chunks: 1100–1360 chunks, ~180 KB each), so
-    they are not working memory: counted against admission they shrink the window to 1 and stop the pass for good. Held
-    ≤ `NuclearWorld.KEPT_CAP` (256 MiB) per level, oldest dropped first (a later neighbor then reads the ruined chunk as
+    windows until every chunk of its 5×5 square stands or is one settlement will not visit again
+    (`RuinContext.finished`; `never`: out of the ruin radius, or `RuinContext.settledBefore`: behind the durable cursor
+    and not pending, region absent, or past a clear's reach). Header-skipped chunks call `neverPlanned`: neighbors only,
+    not recorded in `stood` (one entry per confirmed position of a whole-map pass), none while the chunk has a window or
+    plan in progress (the zone behind the wave may be planning an unfinished chunk). A chunk planned later anyway (region
+    created during the pass, unfinished chunk completed by a player) reads ruined neighbors as their original world, as
+    after a restart. Kept blocks form a band ~3× the ring's circumference that grows with radius and frees only with
+    progress (1000 kt dense city resumed at radius 63 chunks: 1100–1360 chunks, ~180 KB each), so they are not working
+    memory: counted against admission they shrink the window to 1 and stop the pass for good. `NuclearWorld.trimKept`
+    holds them ≤ `KEPT_CAP` (256 MiB, half `PLANS_CAP` like settlement's room) per level every tick, oldest first,
+    finished detonations before live ones, with their pre-flash plans (a later neighbor then reads the ruined chunk as
     its original world, as after a restart). Holes in `stood` (empty plans, absent chunks, restart ring, zone edge)
     otherwise pin neighbors' blocks forever (`nuke_settle_empty`, `nuke_settle_resume`).
   - Overlapping zones: a chunk's load offers every detonation over it (`NuclearWorld.onChunkLoad`), and settlement keeps
