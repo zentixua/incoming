@@ -97,23 +97,23 @@ class CloudModelTest {
             var m = new CloudModel(source, CloudModel.Air.STANDARD, false, 0, hard);
             double produced = ua.zentix.incoming.nuclear.model.CraterModel.chargeVolume(source.chargeKg(),
                     ua.zentix.incoming.nuclear.model.CraterModel.Soil.DRY) * CloudModel.SOIL_DENSITY * CloudModel.DUST_LOFTED;
-            assertEquals(produced + CloudModel.SKIRT_SHARE * m.ground.underBall(CloudModel.LIFE_MAX), m.dust + m.stemDust + m.crushed.total,
+            assertEquals(produced + CloudModel.SKIRT_SHARE * m.ground().underBall(CloudModel.LIFE_MAX), m.dust + m.stemDust + m.crushed().total,
                     1e-9 * produced, "cap + stem + skirt conserve crushed material (and the skirt share of dust under the fireball)");
-            assertTrue(m.crushed.total > 0 && m.dust > 0);
-            assertEquals(0, m.crushed.underBall(60), "cold dust is not counted a second time in the hot cloud");
+            assertTrue(m.crushed().total > 0 && m.dust > 0);
+            assertEquals(0, m.crushed().underBall(60), "cold dust is not counted a second time in the hot cloud");
             double[] optical = {0}, aloft = {0};
-            m.crushed.blobs(10, 1, (x, y, z, sh, sv, d) -> {
+            m.crushed().blobs(10, 1, (x, y, z, sh, sv, d) -> {
                 assertTrue(y <= 2 * sv + 1, "cold source remains by the supporting surface");
                 optical[0] = Math.max(optical[0], ua.zentix.incoming.nuclear.model.DustModel.K_MIX * d / (2 * Math.PI * sh * sv));
                 aloft[0] += d;
             });
             assertTrue(optical[0] > 0.1, w + ": cold crushed dust is visible at 10 s, " + optical[0]);
-            assertTrue(aloft[0] <= m.crushed.total + 1e-9);
+            assertTrue(aloft[0] <= m.crushed().total + 1e-9);
             assertEquals(6e-4, ua.zentix.incoming.nuclear.model.DustModel.Surface.HARD.supply(), 0);
             var airburst = new CloudModel(source, CloudModel.Air.STANDARD, false, 100, hard);
             var water = new CloudModel(source, CloudModel.Air.STANDARD, true, 0, hard);
-            assertEquals(0, airburst.crushed.total);
-            assertEquals(0, water.crushed.total);
+            assertEquals(0, airburst.crushed().total);
+            assertEquals(0, water.crushed().total);
         }
     }
 
@@ -240,17 +240,17 @@ class CloudModelTest {
         for (WeaponType w : new WeaponType[]{WeaponType.ROCKET, WeaponType.LOITER, WeaponType.DRONE, WeaponType.MISSILE}) {
             CloudModel m = model(w, air(Stability.B, 0.9, 0.45, 0.5));
             // visible life is a·W^⅓ (CloudModel.LIFE_SOIL, footage and Church); the cloud reaches the threshold by thinning, not a cut
-            assertEquals(CloudModel.LIFE_SOIL * Math.cbrt(w.spec().charge()), m.capLife, 1e-6, w.toString());
-            double end = m.capLife * (1 - 1e-9);
+            assertEquals(CloudModel.LIFE_SOIL * Math.cbrt(w.spec().charge()), m.capLife(), 1e-6, w.toString());
+            double end = m.capLife() * (1 - 1e-9);
             assertEquals(CloudModel.SEEN, m.tau(end) * m.fade(end), 1e-4, w + ": shown depth at the end");
-            for (double t = 0.5 * m.capLife; t < m.capLife; t += 0.01 * m.capLife)
-                assertTrue(m.fade(t + 0.01 * m.capLife) > 0.5 * m.fade(t) || m.tau(t) * m.fade(t) < 0.1, w + ": thinning, not a cut at " + t);
+            for (double t = 0.5 * m.capLife(); t < m.capLife(); t += 0.01 * m.capLife())
+                assertTrue(m.fade(t + 0.01 * m.capLife()) > 0.5 * m.fade(t) || m.tau(t) * m.fade(t) < 0.1, w + ": thinning, not a cut at " + t);
             double prev = m.tau(1);
-            for (double t = 2; t < m.life; t *= 1.5) {
+            for (double t = 2; t < m.life(); t *= 1.5) {
                 assertTrue(m.tau(t) <= prev + 1e-9, w + " t " + t);
                 prev = m.tau(t);
             }
-            assertTrue(m.life > 60, w + ": cloud visible for minutes");
+            assertTrue(m.life() > 60, w + ": cloud visible for minutes");
         }
     }
 
@@ -270,7 +270,7 @@ class CloudModelTest {
             }
             assertEquals(m.sootBurnt(t) * m.fade(t), soot, 1e-9, "t " + t);
             // dust is extinction in kg of mixture: crater, wave layer and material stripped beneath the fireball, never more than lofted
-            assertTrue(dust <= m.dust + m.stemDust + m.crushed.total + m.ground.total + m.ground.underBall(t) + 1e-9, "t " + t);
+            assertTrue(dust <= m.dust + m.stemDust + m.crushed().total + m.ground().total + m.ground().underBall(t) + 1e-9, "t " + t);
             assertTrue(blobs.get(0)[0] > 0, "cloud above ground");
         }
         // two hot spheres during the fire stage: detonation products (hotter) and fuel
@@ -315,7 +315,7 @@ class CloudModelTest {
                 double len = Math.sqrt(Math.pow(p[3] - p[0], 2) + Math.pow(p[4] - p[1], 2) + Math.pow(p[5] - p[2], 2));
                 dust += 0.5 * (p[6] + p[7]) * len;
             }
-            double stem = (m.ground.drawn(t) - m.ground.drawn(m.stemEntered(t)) + (m.stemDust + CloudModel.STEM_SHARE * m.ground.underBall(t))
+            double stem = (m.ground().drawn(t) - m.ground().drawn(m.stemEntered(t)) + (m.stemDust + CloudModel.STEM_SHARE * m.ground().underBall(t))
                     * ua.zentix.incoming.nuclear.model.DustModel.extinctionAloft(t / Math.max(m.height(t), 1))) * m.fade(t);
             assertEquals(stem, dust, 1e-9 * Math.max(1, stem), "stem dust after " + t + " s");
         }
@@ -514,13 +514,13 @@ class CloudModelTest {
         CloudModel m = null;
         for (double hob : new double[]{10, 12, 15, 20, 25}) {
             CloudModel c = new CloudModel(BlastSource.of(WeaponType.MISSILE, false), air(Stability.D, 3, 0, 0.5), false, hob);
-            if (c.stemDust == 0 && c.ground.underBall(CloudModel.LIFE_MAX) == 0 && Double.isFinite(c.ground.drawnFrom)) { m = c; break; }
+            if (c.stemDust == 0 && c.ground().underBall(CloudModel.LIFE_MAX) == 0 && Double.isFinite(c.ground().drawnFrom)) { m = c; break; }
         }
         assertTrue(m != null, "a low airburst feeds its stem by inflow alone");
-        double from = m.ground.drawnFrom;
+        double from = m.ground().drawnFrom;
         boolean below = false, reached = false;
         double prevTop = 0;
-        for (double t = from + 0.5; t < m.capLife; t += 0.5) {
+        for (double t = from + 0.5; t < m.capLife(); t += 0.5) {
             double top = stemTopOf(m, t);
             if (Double.isNaN(top)) continue;
             double bottom = m.height(t) - 1.5 * m.sigmaV(t) + m.hob;
@@ -630,7 +630,7 @@ class CloudModelTest {
                 double[] dust = new double[1];
                 for (double t : new double[]{0.3, 2, 10, 60}) {
                     final double age = t;
-                    m.ground.blobs(t, 1, (x, y, z, sh, sv, d) -> {
+                    m.ground().blobs(t, 1, (x, y, z, sh, sv, d) -> {
                         dust[0] += d;
                         assertTrue(y + hob <= 2 * sv + 0.5, w + " at " + hob + " m, " + age + " s: dust billow " + (y + hob) + " m above ground, σv " + sv);
                     });

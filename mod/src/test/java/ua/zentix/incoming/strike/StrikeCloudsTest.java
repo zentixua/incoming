@@ -46,7 +46,7 @@ class StrikeCloudsTest {
             for (CloudModel.Air air : List.of(CloudModel.Air.STANDARD, night, windy)) {
                 CloudModel land = new CloudModel(BlastSource.of(w, false), air);
                 assertEquals(CloudModel.LIFE_MAX, StrikeClouds.LIFE_S, "the record lives as long as the longest cloud");
-                assertTrue(land.life <= StrikeClouds.LIFE_S, w + ": cloud " + land.life + " s");
+                assertTrue(land.life() <= StrikeClouds.LIFE_S, w + ": cloud " + land.life() + " s");
                 WaterBlast water = new WaterBlast(w.spec().charge(), 0, Double.POSITIVE_INFINITY, air);
                 double mist = Math.max(water.mistLife(), water.waterLife());
                 assertTrue(mist <= StrikeClouds.LIFE_S, w + ": water mist " + mist + " s");

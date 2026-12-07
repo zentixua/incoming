@@ -50,7 +50,7 @@ class RaidTilesTest {
             BlastSource source = BlastSource.of(weapons[i % 3], false);
             CloudModel m = new CloudModel(source, air, false, 0, GroundDust.Ground.uniform(0, 1));
             int at = BASE + clouds * HeroShape.TEXELS * 4;
-            if (age < m.life && HeroShape.write(m, age, DUST, DUST, DUST, i, true, HeroShape.SKIRT_FINE, table, at)) {
+            if (age < m.life() && HeroShape.write(m, age, DUST, DUST, DUST, i, true, HeroShape.SKIRT_FINE, table, at)) {
                 for (int texel : POSITIONS) {
                     table[at + texel * 4] += (float) (x - eye.x);
                     table[at + texel * 4 + 1] += (float) -eye.y;

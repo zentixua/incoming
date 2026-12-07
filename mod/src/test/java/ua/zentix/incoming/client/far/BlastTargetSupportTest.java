@@ -101,19 +101,19 @@ class BlastTargetSupportTest {
         CloudModel exact = new CloudModel(src, CloudModel.Air.STANDARD, FarBlasts.target(roof, GroundMaterial.WOOD, SHAHED, 0), 0,
                 GroundDust.Ground.BARE);
         for (double t : new double[]{0.3, 1}) {
-            double[] at0 = meanHeight(exact.crushed, t);
+            double[] at0 = meanHeight(exact.crushed(), t);
             assertTrue(at0[1] > 0, t + " s: no cold breach dust");
             for (double hob : new double[]{5, 30}) {
                 CloudModel far = new CloudModel(src, CloudModel.Air.STANDARD, FarBlasts.target(roof, GroundMaterial.WOOD, SHAHED, hob), hob,
                         GroundDust.Ground.BARE);
-                double[] at = meanHeight(far.crushed, t);
+                double[] at = meanHeight(far.crushed(), t);
                 assertEquals(at0[0], at[0], 0.5, "height " + hob + " m, " + t + " s: dust from the breach - near the roof");
             }
         }
         // dust waves - from the surface around: when the ground is 5 m below, it is there, and not at the roof
-        double[] wave0 = meanHeight(exact.ground, 1);
+        double[] wave0 = meanHeight(exact.ground(), 1);
         double[] wave5 = meanHeight(new CloudModel(src, CloudModel.Air.STANDARD, FarBlasts.target(roof, GroundMaterial.WOOD, SHAHED, 5), 5,
-                GroundDust.Ground.BARE).ground, 1);
+                GroundDust.Ground.BARE).ground(), 1);
         assertTrue(wave0[1] > 0 && wave5[1] > 0, "dust waves are there");
         assertTrue(wave5[0] < wave0[0] - 3, "the dust of the waves holds the relief: " + wave0[0] + " and " + wave5[0] + " m");
     }

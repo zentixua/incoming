@@ -17,7 +17,7 @@ class R483RoofTest {
 
     static double[] roof(CloudModel m, double t) {
         double[] s = new double[2];
-        m.ground.blobs(t, 1, (x, y, z, sh, sv, d) -> { s[1] += d; if (y > 10) s[0] += d; });
+        m.ground().blobs(t, 1, (x, y, z, sh, sv, d) -> { s[1] += d; if (y > 10) s[0] += d; });
         return s;
     }
 

@@ -60,6 +60,31 @@ paths:
   laid. No Level, chunk or BlockState access in planning; emits (terrain) stay on the client thread. `SmokePipelineTest`:
   the planned frame k + 1 draws exactly the inline frame k on the 100-strike raid, also on a real thread, and world exit
   mid-plan drains it.
+- An arriving blast's ground dust is built off the client thread (`CloudModel.later` from `FarBlasts.add`/`airburst`;
+  7–9 ms of Java per blast in the 150-strike `cpu-raid`, 40 Grad rockets in a few ticks): the client thread builds all
+  but the ground dust (ball, flash, light, rise, fuel; near effects use only these), the "Incoming Dust" daemon threads
+  build a twin cloud from the same inputs, and `FarBlasts.adopt` takes the twin's `CloudModel.Dust` (ground dust,
+  skirt, ends, lives: one immutable holder, `ready` once set) at the next frame before the volume slots
+  (`SmokeFrame.build` → `FarBlasts.frame`) or client tick, never between slots and emission. Threads: one below eight
+  cores, two from eight (a build ~7–10 ms: one drains a Grad salvo in ~0.4 s; a quarter of the cores at most), one below
+  normal priority. The twin keeps the shared cloud's lazily advanced tables (drift, shear) on the client thread.
+  Terrain stays on the client thread: `GroundDust.sample` reads the skirt's relief ahead at exactly the points
+  `channel`/`floor` ask for (same helpers `arc`, `around`, `radii`, `reachStep`, `floorOf`; the reach search's points
+  only where a ring point stands a `WALL` above the wall base, as `channel` searches only then); a missing point fails
+  the worker's build and the client thread builds it (`CloudModel.builtHere`). The snapshot is sized once for its
+  points (Grad ~64 KB on open ground, ~225 KB in a street) and released only when the worker's task has ended
+  (`CloudModel.Build`: cancelled, it is skipped or finishes and is discarded). Until adopted (`CloudModel.ready`) the
+  event emits condensation, curtain and water only, holds no volume slot, and `life()`/`capLife()`/`groundLife()` are
+  NaN: every `FarBlasts` read of the dust or the lives checks `ready`. A cloud waiting past 0.5 s
+  (`FarBlasts.DUST_DEADLINE_NANOS`, inside the 0.6 s slot fade-in) is built on the client thread, one a frame, oldest
+  first (`CloudModel.settleHere`): 150 blasts at once behind one worker (~1.2 s of builds) drain from both ends. Inline
+  with `-Dincoming.dust.inline=true` and in a Flashback export. `CloudLaterTest`: bit-identical lives and clumps
+  against the eager build, no terrain read off the calling thread, refused, cancelled and overdue builds, open ground
+  without reach points. `FarBlasts.buildDescribe`: client ms per blast by part, worst frame, worker ms per build (builds
+  that ran), adoption wait, overdue builds. Limit: about 7 ms per blast stays on the client thread (fixed
+  `smoke-salvo`, llvmpipe, 11.5 inline), no part dominant: relief read-ahead 1.8, air 1.5 (`air`: light, weather,
+  local wind site), handoff 1.2, event 1.1, cloud 0.6, surroundings 0.5; the reads are terrain, which stays on the
+  client thread.
 
 - Scattered sources (`Source.scattered`: nuclear `BlastDust` breach streaks, the flash's smoke `Puffs.spread`, collar and
   canister `Wisps`) are many small clumps far apart: each part (from one `Sink.part` to the next; the snapshot keeps it

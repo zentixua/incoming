@@ -187,7 +187,7 @@ class ShapeProbeTest {
         Object[][] cases = {{"shahed", BlastSource.of(WeaponType.DRONE, false)}, {"missile", BlastSource.of(WeaponType.MISSILE, false)}};
         for (Object[] c : cases) {
             CloudModel m = new CloudModel((BlastSource) c[1], AIR);
-            System.out.printf(Locale.ROOT, "SHAPE %s W=%.0f kg life %.0f s%n", c[0], ((BlastSource) c[1]).chargeKg(), m.capLife);
+            System.out.printf(Locale.ROOT, "SHAPE %s W=%.0f kg life %.0f s%n", c[0], ((BlastSource) c[1]).chargeKg(), m.capLife());
             for (double t : new double[]{2, 5, 10, 20, 40, 60, 120, 200}) {
                 double[] r = measure(side(m, t, 1));
                 if (r == null) {
