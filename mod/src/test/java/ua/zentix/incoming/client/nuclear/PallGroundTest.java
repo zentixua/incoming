@@ -3,6 +3,7 @@ package ua.zentix.incoming.client.nuclear;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.far.FarTerrain;
+import ua.zentix.incoming.client.far.GroundChanges;
 import ua.zentix.incoming.client.far.Sightline;
 import ua.zentix.incoming.client.fx.layer.PallPass;
 import ua.zentix.incoming.nuclear.Detonation;
@@ -197,10 +198,65 @@ class PallGroundTest {
         g.fill();
         version = g.version();
         Sightline.Heights raised = (x, z) -> hills.at(x, z) + 10;
+        // the ground changed under the whole map, as the client reports it (GroundChanges)
+        GroundChanges.area((int) -g.half() - 1, (int) -g.half() - 1, (int) g.half() + 1, (int) g.half() + 1);
         for (int i = 1; i < PallGround.FILL_TICKS; i++) g.survey(0, 0, 0, raised, null);
         assertEquals(version, g.version(), "new ahead of schedule - waiting");
         g.survey(0, 0, 0, raised, null);
         assertEquals(version + 1, g.version(), "on time - completed");
+    }
+
+    /**
+     * fps-0612: every live detonation reread its whole map every 6.4 s (3.7 ms a tick with 11 detonations, a player 9 km away
+     * included). Each cell is read once; a reported change rereads only the cells under it and the map learns it; cells with
+     * columns still unknown are retried a few a tick, each once per {@link PallGround#RETRY_TICKS}.
+     */
+    @Test
+    void knownGroundIsReadOnce() {
+        PallGround g = ground();
+        int[] columns = {0};
+        double[] lift = {0};
+        Sightline.Heights hills = (x, z) -> {
+            columns[0]++;
+            return 80 + 30 * Math.sin(x / 700.0) * Math.cos(z / 900.0) + (Math.abs(x - 500) < 40 && Math.abs(z + 300) < 40 ? lift[0] : 0);
+        };
+        surveyAll(g, hills);
+        assertEquals(PallGround.SIDE * PallGround.SIDE, g.reads(), "the first pass reads each cell once");
+        columns[0] = 0;
+        for (int i = 0; i < 10 * PallGround.SIDE * PallGround.SIDE / PallGround.PER_TICK; i++) g.survey(0, 0, 0, hills, null);
+        assertEquals(PallGround.SIDE * PallGround.SIDE, g.reads(), "a known map reads nothing");
+        assertEquals(0, columns[0]);
+        // a crater: one chunk drops 20 blocks and the client reports the chunk
+        double before = g.at(500, -300);
+        lift[0] = -20;
+        GroundChanges.tick();
+        GroundChanges.chunk(Math.floorDiv(500, 16), Math.floorDiv(-300, 16));
+        for (int i = 0; i <= PallGround.FILL_TICKS; i++) g.survey(0, 0, 0, hills, null);
+        long again = g.reads() - PallGround.SIDE * PallGround.SIDE;
+        assertTrue(again >= 1 && again <= 4, "cells read again: " + again);
+        assertTrue(g.at(500, -300) < before - 1, "the map learns the change: " + before + " -> " + g.at(500, -300));
+        // unknown ground is retried a few cells a tick, the whole map once per RETRY_TICKS
+        PallGround dark = ground();
+        surveyAll(dark, UNKNOWN);
+        long first = dark.reads();
+        for (int i = 0; i < 100; i++) {
+            long was = dark.reads();
+            dark.survey(0, 0, 0, UNKNOWN, null);
+            assertTrue(dark.reads() - was <= PallGround.RETRY_STEP, "unknown ground is not read all at once");
+        }
+        for (int i = 100; i < PallGround.RETRY_TICKS; i++) dark.survey(0, 0, 0, UNKNOWN, null);
+        long retried = dark.reads() - first;
+        assertTrue(retried >= first && retried <= (long) PallGround.RETRY_STEP * PallGround.RETRY_TICKS, "each unknown cell once more per RETRY_TICKS: " + retried);
+    }
+
+    /** A survey reads no more cells than its budget (the client tick shares {@link PallGround#TICK_BUDGET} among detonations). */
+    @Test
+    void surveyKeepsItsBudget() {
+        PallGround g = ground();
+        Sightline.Heights hills = (x, z) -> 80 + 30 * Math.sin(x / 700.0);
+        assertEquals(17, g.survey(0, 0, 0, hills, null, null, null, 17));
+        assertEquals(0, g.survey(0, 0, 0, hills, null, null, null, 0));
+        assertEquals(PallGround.PER_TICK, g.survey(0, 0, 0, hills, null, null, null, PallGround.PER_TICK));
     }
 
     /**

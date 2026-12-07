@@ -7,6 +7,7 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.far.FarTerrain;
+import ua.zentix.incoming.client.far.GroundChanges;
 import ua.zentix.incoming.client.far.Sightline;
 import ua.zentix.incoming.client.fx.CameraShake;
 import ua.zentix.incoming.client.replay.Replay;
@@ -763,6 +764,25 @@ public final class ClientNuclear {
         };
     }
 
+    /** Detonations whose pall ground is surveyed this tick ({@link #survey}). */
+    private static final List<Active> SURVEYS = new ArrayList<>();
+
+    /**
+     * Pall ground of this tick's detonations ({@link PallGround#survey}): {@link PallGround#TICK_BUDGET} cells for all of them
+     * together, the youngest first, each at most {@link PallGround#PER_TICK}; maps already known read nothing, so the cost no
+     * longer grows with the detonations alive.
+     */
+    static void survey(List<Active> all, Vec3 eye, @Nullable Sightline.Heights heights, @Nullable FarTerrain.Water water,
+                       @Nullable FarTerrain.Water hard, @Nullable FarTerrain.Water sand) {
+        if (all.size() > 1) all.sort(Comparator.comparingDouble(a -> a.ticks(0)));
+        int left = PallGround.TICK_BUDGET;
+        for (Active a : all) {
+            double wall = a.wall.reach(a.seconds(0));
+            double seen = Math.hypot(eye.x - a.d.burst().x, eye.z - a.d.burst().z);
+            left -= a.ground.survey(a.ticks(0), wall, seen, heights, water, hard, sand, Math.min(PallGround.PER_TICK, left));
+        }
+    }
+
     /** The show stands still this tick ({@link #holds}). */
     private static boolean held;
 
@@ -796,6 +816,7 @@ public final class ClientNuclear {
         ClientClock.tick(level, mc.isPaused());
         APPROACHES.tick();
         Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
+        GroundChanges.tick();
         Sightline.Heights heights = ground(level);
         // column-top water for pall map (its matter); absent under ceiling (Nether), like terrain
         FarTerrain.Water water = heights == null ? null : FarTerrain.water(level), hard = heights == null ? null : FarTerrain.hard(level),
@@ -813,10 +834,9 @@ public final class ClientNuclear {
             // water under epicenter before pall map: map fills unknowns from it
             NukeWater.resolve(a, level);
             double wall = a.wall.reach(a.seconds(0));
-            double seen = Math.hypot(eye.x - a.d.burst().x, eye.z - a.d.burst().z);
             if (a.pall.visible(a.ticks(0)) || wall > 0) {
                 if (now % 20 == 0) a.ground.learnAround();
-                a.ground.survey(a.ticks(0), wall, seen, heights, water, hard, sand);
+                SURVEYS.add(a);
             }
             // firestorm tornadoes follow terrain beneath them
             // the tick's own age: a frame-fraction query of the next tick would advance the clock past every frame of this one
@@ -834,6 +854,8 @@ public final class ClientNuclear {
                 it.remove();
             }
         }
+        survey(SURVEYS, eye, heights, water, hard, sand);
+        SURVEYS.clear();
         // warning lives until detonation (or cancel; server resends all), capped at location-wait deadline
         WARNINGS.values().removeIf(w -> now > w.detonateTime() + NuclearStrikes.GIVE_UP_TICKS + 100);
         NukeSky.tick(level);

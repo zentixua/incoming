@@ -21,6 +21,7 @@ import ua.zentix.incoming.registry.ModItems;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 
+import ua.zentix.incoming.client.far.GroundChanges;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -377,9 +378,17 @@ public final class TerrainTiles {
             if (live(layer)) layer.source.tickNear(player.getX(), player.getZ());
             if (layer.source.invalidated(current)) {
                 for (Tile t : layer.tiles.values()) t.stale = true;
+                GroundChanges.all();
             }
-            if (layer.source.arrivals()) layer.source.changes(current, (chunkX, chunkZ) -> arrived(layer, chunkX, chunkZ));
-            else layer.source.changes(current, (chunkX, chunkZ) -> changed(layer, chunkX, chunkZ));
+            // ground surveys that keep what they read learn where it changed (a source marks one chunk per level-0 tile it changed)
+            if (layer.source.arrivals()) layer.source.changes(current, (chunkX, chunkZ) -> {
+                arrived(layer, chunkX, chunkZ);
+                GroundChanges.tile(chunkX, chunkZ, SIZE);
+            });
+            else layer.source.changes(current, (chunkX, chunkZ) -> {
+                changed(layer, chunkX, chunkZ);
+                GroundChanges.tile(chunkX, chunkZ, SIZE);
+            });
         }
         if (++ticks % PREFETCH_PERIOD == 0) {
             boolean shown = shownAt != 0 && System.nanoTime() - shownAt < SHOWN_NS;
@@ -704,6 +713,7 @@ public final class TerrainTiles {
         // LSS data to disk: next login receives only changes.
         if (lodServerSupport) LssTerrain.flush();
         LoadedChunksTerrain.clearArrivals();
+        GroundChanges.reset();
         if (executor != null) {
             executor.shutdown();
             executor = null;
@@ -1054,6 +1064,11 @@ public final class TerrainTiles {
             }
         }
         if (c == null) return;
+        // a tile's first terrain: columns that read unknown may be known now
+        if (t.columns == null && !c.empty()) {
+            int span = SIZE << b.key.level();
+            GroundChanges.area(b.key.tx() * span, b.key.tz() * span, (b.key.tx() + 1) * span - 1, (b.key.tz() + 1) * span - 1);
+        }
         t.columns = c;
         repaint(layer, t);
         propagate(layer, t);

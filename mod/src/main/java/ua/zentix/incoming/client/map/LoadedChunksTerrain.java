@@ -41,6 +41,8 @@ final class LoadedChunksTerrain implements TerrainSource {
             arrivedIn = level;
         }
         arrived.add(e.getChunk().getPos().toLong());
+        // the chunk's columns are known now, or changed (a resent chunk)
+        ua.zentix.incoming.client.far.GroundChanges.chunk(e.getChunk().getPos().x, e.getChunk().getPos().z);
     }
 
     /** World exit: do not retain it. */

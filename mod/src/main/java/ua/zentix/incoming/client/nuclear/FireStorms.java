@@ -87,9 +87,20 @@ final class FireStorms {
         for (ClientNuclear.Active a : all) {
             double was = a.storm.gate();
             a.storm.gate(was + GATE_RATE * (a.storm.trust() - was));
-            if (level != null) a.storm.survey(surface(level), a.water, Minecraft.getInstance().gameRenderer.getMainCamera().getPosition(), a.ticks(0));
         }
+        if (level == null) return;
+        // fuel survey: FireStorm.TICK_BUDGET cells for all storms together, the youngest first; surveyed zones read nothing
+        SURVEYS.clear();
+        SURVEYS.addAll(all);
+        if (SURVEYS.size() > 1) SURVEYS.sort(java.util.Comparator.comparingDouble(a -> a.ticks(0)));
+        FireStorm.Surface surface = surface(level);
+        net.minecraft.world.phys.Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        int left = FireStorm.TICK_BUDGET;
+        for (ClientNuclear.Active a : SURVEYS) left -= a.storm.survey(surface, a.water, eye, a.ticks(0), Math.min(FireStorm.SURVEY_CELLS, left));
+        SURVEYS.clear();
     }
+
+    private static final List<ClientNuclear.Active> SURVEYS = new java.util.ArrayList<>();
 
     private static final BlockPos.MutableBlockPos AT = new BlockPos.MutableBlockPos();
 

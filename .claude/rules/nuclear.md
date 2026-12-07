@@ -181,6 +181,14 @@ Ruins and `nuclear/world/`: `nuclear-world.md`. Ground fallout and ground fields
   under 0.1 ms (0.07/0.13). Static level reference resets when nothing burns and on world change. Cost:
   `SCENARIO nuke-sound … watch` (`INCOMING_CITY`).
 
+## Ground surveys
+- `PallGround` (map cells, 4 columns) and `FireStorm` (zone cells, 3 × 3 points) read the client's ground once, then only
+  where `far/GroundChanges` logs a change or first knowledge (client chunk arrival or block change via
+  `ClientBlockChangeMixin`, a LOD source's changed chunk, a map tile's first terrain), after a remap, or, while still
+  unknown, in a trickle of one turn per `RETRY_TICKS` (5 min). All detonations share one budget a tick (`TICK_BUDGET`,
+  youngest first): a sweep rereading every live map costs ~3 ms a tick with 11 detonations (`SurveyCostProbeTest`).
+  `FireStorm` weighs cells from stored points in turn (`landFuel` moves); a new terrain source must report its changes.
+
 ## Pitfalls: mushroom render
 - Far clip is `renderDistance × 4`: sphere and sky beyond are compressed (`NukeRenderer`).
 - Table epicentre is (x, z, ground y) like the pall slot: shaders read `t0.xzy`.

@@ -4,6 +4,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.client.far.GroundChanges;
 import ua.zentix.incoming.client.far.Sightline;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.Blowout;
@@ -257,13 +258,26 @@ public final class FireStorm {
     private long classified, fueled;
     /** Cell seen at least once ({@link #survey}): player leaves, chunks unload — retain what was seen. */
     private boolean[] surveyed = new boolean[0];
-    /** Block reading per survey point ({@link Surface#FUEL} or {@link Surface#NONE}, −1 none yet): a point keeps its first one. */
+    /**
+     * Reading per survey point ({@link Surface}, {@link Surface#UNKNOWN} none yet): {@link Surface#FUEL} or {@link Surface#NONE} is its
+     * block reading, kept for good; water or land is read again when its ground changes.
+     */
     private byte[] point = new byte[0];
     /** Cell whose every point has its block reading: settled. */
     private boolean[] frozen = new boolean[0];
     /** Survey order: zone-cell indices, nearest to the eye first. */
     private int[] order = new int[0];
-    private int surveyAt;
+    /** Place of each cell in {@link #order}. */
+    private int[] rank = new int[0];
+    /** Weighing turn; first-pass reading position (cells before it were read at least once). */
+    private int surveyAt, readAt;
+    /** Cells to read again (ring of {@link #queued} from {@link #head}), each once ({@link #inQueue}). */
+    private int[] queue = new int[0];
+    private boolean[] inQueue = new boolean[0];
+    private int head, queued, retryAt;
+    /** {@link GroundChanges} read up to here. */
+    private long changes;
+    private long reads;
     /** Dryness changed since last map fill: refill within {@link #FILL_FAST} ticks. */
     private boolean dirty;
 
@@ -397,83 +411,185 @@ public final class FireStorm {
         int at(int x, int z);
     }
 
-    /** Zone cells per {@link #survey} tick: full 15 kt zone in 7 seconds. */
+    /** Zone cells read per {@link #survey} tick: full 15 kt zone in 7 seconds; also the cells weighed per tick. */
     static final int SURVEY_CELLS = 128;
+    /**
+     * Zone cells read per client tick for all detonations together ({@link FireStorms#tick}): one storm surveys at
+     * {@link #SURVEY_CELLS}, several share this; a surveyed zone reads nothing.
+     */
+    static final int TICK_BUDGET = 2 * SURVEY_CELLS;
+    /** Cells with points still unknown are retried in turn, the whole zone per this many ticks (a source that tells no change). */
+    static final int RETRY_TICKS = 6000;
     /** Points per cell side (3 × 3). */
     static final int SURVEY_POINTS = 3;
 
+    void survey(Surface surface, BurstWater water, Vec3 eye, double ticks) {
+        survey(surface, water, eye, ticks, SURVEY_CELLS);
+    }
+
     /**
-     * Client tick: fuel fraction in the next {@link #SURVEY_CELLS} zone cells, nearest to the eye first ({@code eye} when the survey
-     * starts), cycling through them — 3 × 3 points per cell, using client knowledge ({@code surface}: local chunks block by block,
-     * terrain-map tiles land or water). The fire model has no terrain knowledge, while a burning sea, glacier or green meadow is
-     * immediately visible. Blocks tell the fuel before and after the wave alike: the wave strips green turf to soil, which still reads
-     * as no fuel, and lands a building as piles of its own full blocks, which still read as built; its broken small parts land as loose
-     * ground ({@link Surface#LOOSE}), which after the cell's wave counts as land of unknown fuel. So a client that arrives after the wave
-     * sees nearly the fuel one present before it saw. Each survey point keeps its first block reading (later rubble cannot unfuel a city
-     * its owner saw standing, and a point read once counts once); a cell settles when all its points are read. Map-tile land and
-     * loose rubble take the fueled share of the points read so far (all of it while none are). Where nothing is or was known, the cell
-     * follows ground zero as resolved at the burst
+     * Client tick: fuel fraction of the zone cells, nearest to the eye first ({@code eye} when the survey starts) — 3 × 3 points per
+     * cell, using client knowledge ({@code surface}: local chunks block by block, terrain-map tiles land or water). The fire model has
+     * no terrain knowledge, while a burning sea, glacier or green meadow is immediately visible. Blocks tell the fuel before and after
+     * the wave alike: the wave strips green turf to soil, which still reads as no fuel, and lands a building as piles of its own full
+     * blocks, which still read as built; its broken small parts land as loose ground ({@link Surface#LOOSE}), which after the cell's
+     * wave counts as land of unknown fuel. So a client that arrives after the wave sees nearly the fuel one present before it saw.
+     * Each survey point keeps its first block reading (later rubble cannot unfuel a city its owner saw standing, and a point read once
+     * counts once); a cell settles when all its points are read. Map-tile land and loose rubble take the fueled share of the points
+     * read so far (all of it while none are). Where nothing is or was known, the cell follows ground zero as resolved at the burst
      * ({@code water}, {@link BurstWater}: chunk, map tile or a ground-height guess for a sea burst): otherwise a distant sea burst would
      * burn the sea. Nothing is decided until that is settled, and later ground-zero changes do not reach the storm: a crater that
      * fills or whose map tile reads water would otherwise mark every unseen cell wet within one survey sweep, and the whole storm would
      * go out while the city still burns. {@code ticks} — detonation clock.
+     * <p>
+     * Reading costs the world's blocks and tiles, weighing a cell costs nine stored points: a point is read once (at most
+     * {@code budget} cells a tick, returned) and again only where {@link GroundChanges} says its ground changed or first became known,
+     * or while it is unknown once per {@link #RETRY_TICKS}; a point read as water or land keeps that reading until its ground changes.
+     * Unsettled cells are weighed {@link #SURVEY_CELLS} a tick in turn from what their points hold (the land share follows
+     * {@link #landFuel} as more land is classified).
      */
-    void survey(Surface surface, BurstWater water, Vec3 eye, double ticks) {
+    int survey(Surface surface, BurstWater water, Vec3 eye, double ticks, int budget) {
         Grid g = grid;
-        if (g == null || g.index.length == 0 || !water.settled()) return;
-        double unknownWet = water.under();
-        double half = g.side * g.cell / 2, step = g.cell / SURVEY_POINTS;
+        if (g == null || g.index.length == 0 || !water.settled()) return 0;
+        double half = g.side * g.cell / 2;
         Vec3 b = d.burst();
         if (fuel.length != g.index.length) {
             fuel = new float[g.index.length];
-            Arrays.fill(fuel, (float) (1 - unknownWet));
+            Arrays.fill(fuel, (float) (1 - water.under()));
             surveyed = new boolean[g.index.length];
             point = new byte[g.index.length * SURVEY_POINTS * SURVEY_POINTS];
-            Arrays.fill(point, (byte) -1);
+            Arrays.fill(point, (byte) Surface.UNKNOWN);
             classified = fueled = 0;
             frozen = new boolean[g.index.length];
             order = nearestFirst(g, b, half, eye);
-            surveyAt = 0;
+            rank = new int[order.length];
+            for (int k = 0; k < order.length; k++) rank[order[k]] = k;
+            readAt = surveyAt = 0;
+            queue = new int[g.index.length];
+            inQueue = new boolean[g.index.length];
+            head = queued = retryAt = 0;
+            changes = GroundChanges.head();
             // a map filled before the first survey treated everything as land: refill immediately
             filledAt = Double.NaN;
         }
+        if (!GroundChanges.since(changes, (x0, z0, x1, z1) -> changed(g, x0, z0, x1, z1))) requeue();
+        changes = GroundChanges.head();
+        // cells with points still unknown, a few a tick in turn (a full turn per RETRY_TICKS)
+        for (int n = 0, step = (order.length + RETRY_TICKS - 1) / RETRY_TICKS; n < step && readAt >= order.length; n++) {
+            int k = order[retryAt];
+            retryAt = (retryAt + 1) % order.length;
+            if (unread(k)) enqueue(k);
+        }
+        int read = 0;
+        while (read < budget) {
+            int k;
+            if (readAt < order.length) k = order[readAt++];
+            else if (queued > 0) k = dequeue();
+            else break;
+            if (frozen[k]) continue;
+            read++;
+            readCell(g, k, surface, b, half, ticks);
+            weigh(k, water.under());
+        }
+        reads += read;
+        // weigh in turn: the land share changes as other cells are classified
         int n = Math.min(SURVEY_CELLS, g.index.length);
         for (int s = 0; s < n; s++) {
             int k = order[surveyAt];
             surveyAt = (surveyAt + 1) % g.index.length;
-            if (frozen[k]) continue;
-            int c = g.index[k];
-            double x0 = b.x + (c % g.side) * g.cell - half, z0 = b.z + (double) (c / g.side) * g.cell - half;
-            boolean ruined = ticks >= g.arrival[k];
-            int known = 0, fuels = 0, land = 0, classes = 0;
-            for (int j = 0; j < SURVEY_POINTS; j++) {
-                for (int i = 0; i < SURVEY_POINTS; i++) {
-                    int at = (k * SURVEY_POINTS + j) * SURVEY_POINTS + i, w = point[at];
-                    if (w < 0) {
-                        w = surface.at(Mth.floor(x0 + (i + 0.5) * step), Mth.floor(z0 + (j + 0.5) * step));
-                        if (w == Surface.LOOSE) w = ruined ? Surface.LAND : Surface.NONE;
-                        if (w == Surface.FUEL || w == Surface.NONE) {
-                            point[at] = (byte) w;
-                            classified++;
-                            if (w == Surface.FUEL) fueled++;
-                        }
-                    }
-                    if (w == Surface.UNKNOWN) continue;
-                    known++;
-                    if (w == Surface.LAND) land++;
-                    if (w == Surface.FUEL || w == Surface.NONE) classes++;
-                    if (w == Surface.FUEL) fuels++;
+            if (!frozen[k] && rank[k] < readAt) weigh(k, water.under());
+        }
+        return read;
+    }
+
+    /** Read the points of cell k that do not hold their block reading yet; a point that reads unknown keeps what it held. */
+    private void readCell(Grid g, int k, Surface surface, Vec3 b, double half, double ticks) {
+        int c = g.index[k];
+        double x0 = b.x + (c % g.side) * g.cell - half, z0 = b.z + (double) (c / g.side) * g.cell - half, step = g.cell / SURVEY_POINTS;
+        boolean ruined = ticks >= g.arrival[k];
+        for (int j = 0; j < SURVEY_POINTS; j++) {
+            for (int i = 0; i < SURVEY_POINTS; i++) {
+                int at = (k * SURVEY_POINTS + j) * SURVEY_POINTS + i, was = point[at];
+                if (was == Surface.FUEL || was == Surface.NONE) continue;
+                int w = surface.at(Mth.floor(x0 + (i + 0.5) * step), Mth.floor(z0 + (j + 0.5) * step));
+                if (w == Surface.LOOSE) w = ruined ? Surface.LAND : Surface.NONE;
+                if (w == Surface.UNKNOWN) continue;
+                point[at] = (byte) w;
+                if (w == Surface.FUEL || w == Surface.NONE) {
+                    classified++;
+                    if (w == Surface.FUEL) fueled++;
                 }
             }
-            if (known == 0 && surveyed[k]) continue;
-            surveyed[k] |= known > 0;
-            frozen[k] = classes == SURVEY_POINTS * SURVEY_POINTS;
-            float v = known == 0 ? (float) (1 - unknownWet) : (float) ((fuels + land * landFuel()) / known);
-            if (v != fuel[k]) {
-                fuel[k] = v;
-                dirty = true;
+        }
+    }
+
+    /** Fuel of cell k from what its points hold. */
+    private void weigh(int k, double unknownWet) {
+        int known = 0, fuels = 0, land = 0, classes = 0;
+        for (int p = k * SURVEY_POINTS * SURVEY_POINTS, end = p + SURVEY_POINTS * SURVEY_POINTS; p < end; p++) {
+            int w = point[p];
+            if (w == Surface.UNKNOWN) continue;
+            known++;
+            if (w == Surface.LAND) land++;
+            if (w == Surface.FUEL || w == Surface.NONE) classes++;
+            if (w == Surface.FUEL) fuels++;
+        }
+        if (known == 0 && surveyed[k]) return;
+        surveyed[k] |= known > 0;
+        frozen[k] = classes == SURVEY_POINTS * SURVEY_POINTS;
+        float v = known == 0 ? (float) (1 - unknownWet) : (float) ((fuels + land * landFuel()) / known);
+        if (v != fuel[k]) {
+            fuel[k] = v;
+            dirty = true;
+        }
+    }
+
+    /** {@link GroundChanges}: zone cells over blocks [x0, x1] × [z0, z1] are read again. */
+    private void changed(Grid g, int x0, int z0, int x1, int z1) {
+        double half = g.side * g.cell / 2;
+        Vec3 b = d.burst();
+        int i0 = Math.max(0, Mth.floor((x0 - b.x + half) / g.cell)), i1 = Math.min(g.side - 1, Mth.floor((x1 + 1 - b.x + half) / g.cell));
+        int j0 = Math.max(0, Mth.floor((z0 - b.z + half) / g.cell)), j1 = Math.min(g.side - 1, Mth.floor((z1 + 1 - b.z + half) / g.cell));
+        for (int j = j0; j <= j1; j++) {
+            for (int i = i0; i <= i1; i++) {
+                int k = Arrays.binarySearch(g.index, j * g.side + i);
+                if (k >= 0) enqueue(k);
             }
         }
+    }
+
+    /** Every cell read so far is read again, nearest to the eye first. */
+    private void requeue() {
+        for (int r = 0; r < readAt; r++) enqueue(order[r]);
+    }
+
+    /** Whether a point of cell k still reads unknown. */
+    private boolean unread(int k) {
+        for (int p = k * SURVEY_POINTS * SURVEY_POINTS, end = p + SURVEY_POINTS * SURVEY_POINTS; p < end; p++) {
+            if (point[p] == Surface.UNKNOWN) return true;
+        }
+        return false;
+    }
+
+    /** Cell k into the reading queue: only a settled-free cell the first pass has read, once. */
+    private void enqueue(int k) {
+        if (frozen[k] || inQueue[k] || rank[k] >= readAt) return;
+        inQueue[k] = true;
+        queue[(head + queued) % queue.length] = k;
+        queued++;
+    }
+
+    private int dequeue() {
+        int k = queue[head];
+        head = (head + 1) % queue.length;
+        queued--;
+        inQueue[k] = false;
+        return k;
+    }
+
+    /** Zone cells read so far (the cost check: a surveyed zone reads none). */
+    long reads() {
+        return reads;
     }
 
     /** Zone-cell indices by horizontal distance of their middle from {@code eye}. */

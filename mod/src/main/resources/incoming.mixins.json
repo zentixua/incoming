@@ -12,6 +12,7 @@
     "defaultRequire": 0
   },
   "client": [
+    "level.ClientBlockChangeMixin",
     "xaero.BlockTextureColorLockMixin"
   ]
 }

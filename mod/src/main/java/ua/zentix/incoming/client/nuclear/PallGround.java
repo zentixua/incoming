@@ -3,6 +3,7 @@ package ua.zentix.incoming.client.nuclear;
 import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.far.FarTerrain;
+import ua.zentix.incoming.client.far.GroundChanges;
 import ua.zentix.incoming.client.far.Sightline;
 import ua.zentix.incoming.client.fx.layer.PallPass;
 import ua.zentix.incoming.nuclear.Detonation;
@@ -27,9 +28,10 @@ import java.util.stream.IntStream;
  * is remapped more coarsely, retaining known data), but no wider than the full pall bounds ({@link PallField#extent}). An hour of drift
  * carries dust tens of kilometers: a map of the entire drift would coarsen to half-kilometer cells even at the camera; beyond its
  * edge, terrain is clamped to the edge (layer floor, ray end), while material follows the location where dust was lofted (at the source, on
- * the map). Each client tick samples {@link #PER_TICK} cells radially outward from ground zero, four columns per cell,
+ * the map). Each cell is read once, radially outward from ground zero ({@link #PER_TICK} a client tick), four columns per cell,
  * using client knowledge ({@code heights}, {@code water}: local chunks, terrain-map tiles — with Distant Horizons and
- * at distance); a cell once seen retains what was seen (player leaves, chunks unload). Ground zero is always known (ground from server, water from {@code NukeWater.under}: chunk, map tile
+ * at distance), and again only where {@link GroundChanges} says its ground changed or first became known; a cell once seen
+ * retains what was seen (player leaves, chunks unload). Ground zero is always known (ground from server, water from {@code NukeWater.under}: chunk, map tile
  * or sea level). Unknown areas are filled from known data, each channel according to its nature:
  * <ul>
  * <li>height is a continuous field: average surrounding known data (pull-push, {@link #pullPush}: averages in smaller copies,
@@ -42,8 +44,8 @@ import java.util.stream.IntStream;
  * If nothing is known, the whole map follows ground zero: its elevation, and a sea burst is over sea (as for the firestorm,
  * {@link FireStorm#survey}). Refill the map at most once per second and only after learning something (changed water resolution beneath
  * ground zero — immediately); upload by {@link #version} ({@code PallPass}, RGBA16F: height, water, hard ground, sand). Per-frame cost:
- * map samples along rays into empty space and a water sample per pall ray step where water exists below; per-tick cost — up to 1024
- * columns.
+ * map samples along rays into empty space and a water sample per pall ray step where water exists below; per-tick cost — up to
+ * {@link #PER_TICK} cells of four columns while cells are new or changed, none once the map is known.
  */
 public final class PallGround {
     /** Cells per map side. */
@@ -52,6 +54,18 @@ public final class PallGround {
     static final double MIN_CELL = 16;
     /** Cells per tick: the full map in 6.4 s. */
     static final int PER_TICK = 128;
+    /**
+     * Cells read per client tick for all detonations together ({@link ClientNuclear}): one detonation surveys at
+     * {@link #PER_TICK}, several share this; settled maps read nothing.
+     */
+    static final int TICK_BUDGET = 2 * PER_TICK;
+    /**
+     * Cells with columns still unknown are retried in turn, the whole map per this many ticks: a terrain source that reports no
+     * change (sources report chunks they change, tiles their first terrain) is learned within five minutes.
+     */
+    static final int RETRY_TICKS = 6000;
+    /** Cells visited per tick for {@link #RETRY_TICKS}. */
+    static final int RETRY_STEP = (SIDE * SIDE + RETRY_TICKS - 1) / RETRY_TICKS;
     /** Refill the map at most once per this many ticks. */
     static final int FILL_TICKS = 20;
     /** Pall bounds outgrew the map — new map with this margin. */
@@ -67,6 +81,12 @@ public final class PallGround {
     private static final int[] ORDER = IntStream.range(0, SIDE * SIDE).boxed()
             .sorted(Comparator.comparingDouble(i -> Mth.square(i % SIDE + 0.5 - SIDE / 2.0) + Mth.square(i / SIDE + 0.5 - SIDE / 2.0)))
             .mapToInt(Integer::intValue).toArray();
+    /** Place of each cell in {@link #ORDER}. */
+    private static final int[] RANK = new int[SIDE * SIDE];
+
+    static {
+        for (int k = 0; k < ORDER.length; k++) RANK[ORDER[k]] = k;
+    }
 
     /** Client knowledge about a column: a number, or {@link Double#NaN} if unknown. */
     @FunctionalInterface
@@ -98,6 +118,17 @@ public final class PallGround {
     private boolean water, land, hard, sand;
     private int next, version, sinceFill;
     private boolean dirty;
+    /** Whether a cell's columns were all known at its last reading ({@link #survey}): otherwise it is retried. */
+    private boolean[] settled = new boolean[SIDE * SIDE];
+    /** Cells to read again (ring of {@link #queued} from {@link #head}), each once ({@link #inQueue}). */
+    private final int[] queue = new int[SIDE * SIDE];
+    private final boolean[] inQueue = new boolean[SIDE * SIDE];
+    private int head, queued, retryAt;
+    /** {@link GroundChanges} read up to here. */
+    private long changes = GroundChanges.head();
+    private long reads;
+    /** Whether the last {@link #measure} knew all four columns. */
+    private boolean known4;
     /** Smaller copies for {@link #fill} (shared: one thread fills maps — the client tick). */
     private static final float[][] V = new float[LEVELS][], W = new float[LEVELS][];
     /**
@@ -193,33 +224,99 @@ public final class PallGround {
 
     void survey(double ticks, double wall, double eye, @Nullable Sightline.Heights heights, @Nullable FarTerrain.Water water,
                 @Nullable FarTerrain.Water ground, @Nullable FarTerrain.Water soil) {
+        survey(ticks, wall, eye, heights, water, ground, soil, PER_TICK);
+    }
+
+    /**
+     * As above, reading at most {@code budget} cells (the client tick shares {@link #TICK_BUDGET} among all detonations);
+     * returns the cells read. A cell is read once ({@link #ORDER}, outward from ground zero); again only where
+     * {@link GroundChanges} says its ground changed or first became known, after a remap, or, while some of its columns are
+     * still unknown, once per {@link #RETRY_TICKS} ticks (a source that tells no change).
+     */
+    int survey(double ticks, double wall, double eye, @Nullable Sightline.Heights heights, @Nullable FarTerrain.Water water,
+               @Nullable FarTerrain.Water ground, @Nullable FarTerrain.Water soil, int budget) {
         double extent = Math.max(wall, Math.min(pall.extent(ticks), Math.max(pall.sourceExtent(ticks), eye + d.blocks(AROUND_EYE_M))));
         // map and half-side enter the frame together: a remapped map is immediately filled
         boolean grew = extent > half;
         if (grew) resize(extent * GROW);
+        int read = 0;
         if (heights != null || water != null || ground != null || soil != null) {
-            for (int n = 0; n < PER_TICK; n++) {
-                int i = ORDER[next];
-                next = (next + 1) % ORDER.length;
+            if (!GroundChanges.since(changes, this::changed)) requeueAll();
+            changes = GroundChanges.head();
+            // cells with columns still unknown, a few a tick in turn (a full turn per RETRY_TICKS)
+            for (int n = 0; n < RETRY_STEP && next >= ORDER.length; n++) {
+                int i = ORDER[retryAt];
+                retryAt = (retryAt + 1) % ORDER.length;
+                if (!settled[i]) enqueue(i);
+            }
+            while (read < budget) {
+                int i;
+                if (next < ORDER.length) i = ORDER[next++];
+                else if (queued > 0) i = dequeue();
+                else break;
+                read++;
+                boolean all = true;
                 if (heights != null) {
                     double h = measure(i, heights::at);
+                    all = known4;
                     if (!Double.isNaN(h) && !tiled[i]) dirty |= learn(known, i, (float) (h - groundY), 0.5f);
                 }
                 if (water != null) {
                     double w = measure(i, water::at);
+                    all &= known4;
                     if (!Double.isNaN(w)) dirty |= learn(knownWet, i, (float) w, 0.01f);
                 }
                 if (ground != null) {
                     double g = measure(i, ground::at);
+                    all &= known4;
                     if (!Double.isNaN(g)) dirty |= learn(knownHard, i, (float) g, 0.01f);
                 }
                 if (soil != null) {
                     double g = measure(i, soil::at);
+                    all &= known4;
                     if (!Double.isNaN(g)) dirty |= learn(knownSand, i, (float) g, 0.01f);
                 }
+                settled[i] = all;
             }
         }
+        reads += read;
         if (grew || (float) pall.under() != filledUnder || ++sinceFill >= FILL_TICKS && dirty) fill();
+        return read;
+    }
+
+    /** {@link GroundChanges}: cells over blocks [x0, x1] × [z0, z1] are read again. */
+    private void changed(int x0, int z0, int x1, int z1) {
+        int i0 = Math.max(0, Mth.floor((x0 - cx + half) / cell)), i1 = Math.min(SIDE - 1, Mth.floor((x1 + 1 - cx + half) / cell));
+        int j0 = Math.max(0, Mth.floor((z0 - cz + half) / cell)), j1 = Math.min(SIDE - 1, Mth.floor((z1 + 1 - cz + half) / cell));
+        for (int j = j0; j <= j1; j++) {
+            for (int i = i0; i <= i1; i++) enqueue(j * SIDE + i);
+        }
+    }
+
+    /** Every cell read so far is read again, nearest ground zero first. */
+    private void requeueAll() {
+        for (int k = 0; k < next; k++) enqueue(ORDER[k]);
+    }
+
+    /** Cell i into the reading queue, unless the first pass has yet to reach it or it waits there already. */
+    private void enqueue(int i) {
+        if (inQueue[i] || RANK[i] >= next) return;
+        inQueue[i] = true;
+        queue[(head + queued) % queue.length] = i;
+        queued++;
+    }
+
+    private int dequeue() {
+        int i = queue[head];
+        head = (head + 1) % queue.length;
+        queued--;
+        inQueue[i] = false;
+        return i;
+    }
+
+    /** Cells read so far (the cost check: a settled map reads none). */
+    long reads() {
+        return reads;
     }
 
     /**
@@ -276,6 +373,7 @@ public final class PallGround {
             sum += h;
             n++;
         }
+        known4 = n == 4;
         return n == 0 ? Double.NaN : sum / n;
     }
 
@@ -288,7 +386,11 @@ public final class PallGround {
             knownWet = moved(knownWet, h, c);
             knownHard = moved(knownHard, h, c);
             knownSand = moved(knownSand, h, c);
+            // new cells: the first pass again, outward from ground zero
             next = 0;
+            settled = new boolean[SIDE * SIDE];
+            Arrays.fill(inQueue, false);
+            head = queued = retryAt = 0;
         }
         half = h;
         cell = c;
