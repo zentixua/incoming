@@ -292,6 +292,14 @@ public record BlastTarget(Family family, GroundMaterial material, double slab, d
         return clods(tntKg) / matter().density;
     }
 
+    /**
+     * Radius of the crater a contact charge digs in this target, m: the bowl of {@link CraterModel#chargeRadius} in ground and
+     * cohesive matter (the server's {@code Craters.dig}); a slab's breach, water and air leave none in the ground.
+     */
+    public double craterRadius(double tntKg) {
+        return family == Family.SOIL || family == Family.HARD ? CraterModel.chargeRadius(tntKg, material.soil()) : 0;
+    }
+
     /** Destroyed target matter mass, kg: {@link #volume} × bulk density. */
     public double mass(double tntKg) {
         return volume(tntKg) * matter().density;

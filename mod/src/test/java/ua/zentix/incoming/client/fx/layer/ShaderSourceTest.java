@@ -190,6 +190,21 @@ class ShaderSourceTest {
       * OpenAir}). Without it the pall stood in a mine shaft and a cave below it — a ray of several blocks to a wall
       * went through thick dust (client scenario {@code pall-mine}).
      */
+    /**
+     * The eye inside a strike cloud sees its own crossing by the noise-free envelope as far as the dust at the eye makes it a fog
+     * ({@code heroCarve}: {@code atEye}, {@code HERO_EYE_SMOOTH}): three billowed places over a 100-200 m crossing gave each pixel
+     * its own depth, a grey speckle over trees and sky, and the history's mean transmittance drew dense dust see-through (six
+     * bunker-busters at one spot, eye 2 m up, rung 10: luminance high-pass 8.4 of 255 with history against 1.3 for the cells).
+     */
+    @Test
+    void theEyesOwnCloudIsAFogNotSpeckle() throws IOException, URISyntaxException {
+        Path include = Path.of(ShaderSourceTest.class.getResource("/assets/incoming/shaders/include").toURI());
+        String carve = body(Files.readString(include.resolve("hero.glsl")), "void heroCarve(");
+        assertTrue(carve.contains("atEye = sq"), "heroCarve: no envelope sample at the eye");
+        assertTrue(carve.contains("HERO_EYE_SMOOTH"), "heroCarve: the eye's crossing is not smoothed by the dust at the eye");
+        assertTrue(carve.contains("smoothDepth, inside)"), "heroCarve: the eye's crossing does not take its envelope's depth");
+    }
+
     @Test
     void pallKnowsWhereTheOpenAirIs() throws IOException, URISyntaxException {
         Path core = Path.of(ShaderSourceTest.class.getResource("/assets/incoming/shaders/core").toURI()), include = core.resolveSibling("include");

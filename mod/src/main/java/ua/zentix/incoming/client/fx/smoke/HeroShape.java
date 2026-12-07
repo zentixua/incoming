@@ -305,6 +305,28 @@ public final class HeroShape {
     }
 
 
+    /**
+     * The low parts written at {@code at} rest on ground down to {@code bottom} (relative to the blast base point): the floor of the
+     * crater the burst dug, read from the world as it is now ({@code FarBlasts}). The clumps' resting surfaces ({@link Low#floor})
+     * come from the relief read when the blast arrived, before its crater existed, so the crater and a shaft under it stayed
+     * clear air under a flat cut of the mirror; the crater is the cloud's own source and holds its dust. A floor only goes down
+     * to it, never up (a crater refilled by its falls gives the clumps' floor back at the next shape), and the box follows.
+     */
+    public static void sink(float[] out, int at, double bottom) {
+        if (!(bottom < Double.MAX_VALUE)) return;
+        boolean moved = false;
+        for (int k = 0; k < 2; k++) {
+            // skirt (texels 5, 6) and ground dust (13, 14): only a part with dust has a floor to move
+            if (!(out[at + (k == 0 ? 6 : 14) * 4 + 1] > 0)) continue;
+            int f = at + 12 * 4 + 2 + k;
+            if (bottom < out[f]) {
+                out[f] = (float) bottom;
+                moved = true;
+            }
+        }
+        if (moved) bounds(out, at);
+    }
+
     /** Share of a low part's dust whose surface sets the part's base ({@link Low#base}): a ditch's few percent stay out of it. */
     static final double LOW_SHARE = 0.1;
 

@@ -1,5 +1,6 @@
 package ua.zentix.incoming.scenario;
 
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
@@ -46,6 +47,43 @@ public final class HitCommand {
                                     Incoming.LOG.info("SCENARIO hit {} contact {} burst {} holed {}", w, contact, b.at(), b.holed().size());
                                     Warheads.detonateHeading(level, w, b.at(), b.holed(), dir);
                                     return 1;
+                                })))))
+                // bunker-buster bursts at one site (B-2 dust report 07.12): bunkersite takes the executor's column and its ground, bunker
+                // drills a one-block bore from the ground there now and bursts depth below it, eye puts the player over the site
+                .then(Commands.literal("bunkersite").executes(ctx -> {
+                    ServerLevel level = ctx.getSource().getLevel();
+                    Vec3 at = ctx.getSource().getPosition();
+                    siteX = net.minecraft.util.Mth.floor(at.x);
+                    siteZ = net.minecraft.util.Mth.floor(at.z);
+                    siteGround = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, siteX, siteZ);
+                    Incoming.LOG.info("SCENARIO bunker site {} {} ground {}", siteX, siteZ, siteGround);
+                    return 1;
+                }))
+                .then(Commands.literal("bunker").then(Commands.argument("dx", IntegerArgumentType.integer())
+                        .then(Commands.argument("dz", IntegerArgumentType.integer()).then(Commands.argument("depth", IntegerArgumentType.integer(1))
+                                .executes(ctx -> {
+                                    ServerLevel level = ctx.getSource().getLevel();
+                                    int x = siteX + IntegerArgumentType.getInteger(ctx, "dx"), z = siteZ + IntegerArgumentType.getInteger(ctx, "dz");
+                                    int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                                    int y = top - IntegerArgumentType.getInteger(ctx, "depth");
+                                    for (int b = y; b < top; b++) level.setBlock(new net.minecraft.core.BlockPos(x, b, z), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+                                    Vec3 entry = new Vec3(x + 0.5, top, z + 0.5), pos = new Vec3(x + 0.5, y + 0.5, z + 0.5);
+                                    Warheads.bunkerEntry(level, entry, 300, null, null);
+                                    Warheads.bunker(level, pos, entry, null, null);
+                                    Incoming.LOG.info("SCENARIO bunker entry {} burst {}", entry, pos);
+                                    return 1;
+                                })))))
+                .then(Commands.literal("eye").then(Commands.argument("dy", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg())
+                        .then(Commands.argument("yaw", com.mojang.brigadier.arguments.FloatArgumentType.floatArg())
+                                .then(Commands.argument("pitch", com.mojang.brigadier.arguments.FloatArgumentType.floatArg()).executes(ctx -> {
+                                    var player = ctx.getSource().getPlayerOrException();
+                                    double y = siteGround + com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(ctx, "dy");
+                                    player.teleportTo(ctx.getSource().getLevel(), siteX + 0.5, y, siteZ + 0.5,
+                                            com.mojang.brigadier.arguments.FloatArgumentType.getFloat(ctx, "yaw"),
+                                            com.mojang.brigadier.arguments.FloatArgumentType.getFloat(ctx, "pitch"));
+                                    return 1;
                                 }))))));
     }
+
+    private static int siteX, siteZ, siteGround;
 }

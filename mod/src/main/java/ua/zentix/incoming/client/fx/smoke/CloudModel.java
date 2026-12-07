@@ -391,6 +391,13 @@ public final class CloudModel {
     public final BlastTarget target;
     /** Burst height above ground below the explosion point, m (0 is surface impact). */
     public final double hob;
+    /**
+     * Radius of the crater the burst digs at its base, m (0: none): the ground it digs is read again while the cloud is drawn, so
+     * its low dust rests on the crater's floor once it is there ({@code HeroShape.sink}). A contact burst on ground digs the
+     * charge's bowl ({@link BlastTarget#craterRadius}, the server's law); a bomb breaking out digs its ejecta crater
+     * ({@link #buried}).
+     */
+    public double crater;
     /** Stem tube segments (bending with wind shear). */
     static final int STEM_PIECES = 6;
     /**
@@ -633,6 +640,7 @@ public final class CloudModel {
         ballShare = contact ? CAP_SHARE : 1;
         stemSootShare = contact ? STEM_SOOT : 0;
         stemBall = contact ? STEM_SHARE : 0;
+        crater = contact && digs(source.chargeKg(), hob) ? target.craterRadius(source.chargeKg()) : 0;
     }
 
     /** A charge in contact with what it hit: its crater dust divides into cap, stem and skirt ({@link #CAP_SHARE}). */
@@ -756,7 +764,13 @@ public final class CloudModel {
     /** {@link #buried(BlastSource, Air, BuriedBlast, boolean, GroundDust.Ground)}, its ground dust built on {@code worker} ({@link #later}). */
     public static CloudModel buried(BlastSource source, Air air, BuriedBlast law, boolean onWater, GroundDust.Ground ground,
                                     java.util.concurrent.Executor worker) {
-        return later(source, air, buriedTarget(source, onWater), buriedDust(law, onWater), 0.5, 0, ground, worker);
+        return buriedCrater(later(source, air, buriedTarget(source, onWater), buriedDust(law, onWater), 0.5, 0, ground, worker), law, onWater);
+    }
+
+    /** {@code m} with its crater: the bomb's ejecta crater (the soil {@link #buriedDust} takes), none on water. */
+    private static CloudModel buriedCrater(CloudModel m, BuriedBlast law, boolean onWater) {
+        m.crater = onWater ? 0 : law.craterRadius(CraterModel.Soil.DRY);
+        return m;
     }
 
     private static CloudModel later(BlastSource source, Air air, BlastTarget target, double dustKg, double size, double hobM,
@@ -852,7 +866,7 @@ public final class CloudModel {
 
     /** Same above surrounding {@code ground} ({@link GroundDust}). */
     public static CloudModel buried(BlastSource source, Air air, BuriedBlast law, boolean onWater, GroundDust.Ground ground) {
-        return new CloudModel(source, air, buriedTarget(source, onWater), buriedDust(law, onWater), 0.5, 0, ground);
+        return buriedCrater(new CloudModel(source, air, buriedTarget(source, onWater), buriedDust(law, onWater), 0.5, 0, ground), law, onWater);
     }
 
     private static BlastTarget buriedTarget(BlastSource source, boolean onWater) {

@@ -48,6 +48,9 @@ const int GRID_ENVELOPED = 16;
 const float GRID_COLOURED = 0.05;
 // optical depth on a ray below which a grid volume's matter does not count as the ray's nearest (heroCarve)
 const float GRID_VISIBLE = 0.03;
+// the path, m, over which the dust at the eye smooths the billows of the crossing the eye stands in (heroCarve; presentation, est.:
+// visibility 3.9/σ under ~40 m is mostly smooth, haze of a few hundred metres keeps its billows)
+const float HERO_EYE_SMOOTH = 10.0;
 // optical depth on a ray below which a grid volume's envelope counts as none (its bounds without matter)
 const float GRID_TRACE = 0.002;
 const float GRID_OPAQUE = 6.0;

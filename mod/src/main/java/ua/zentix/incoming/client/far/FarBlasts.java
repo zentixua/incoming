@@ -322,6 +322,24 @@ public final class FarBlasts {
             return HeroShape.write(model, age, CAP_W, STEM_W, SKIRT_W, seed, true, HeroShape.SKIRT_FINE, out, 0);
         }
 
+        /** {@link #crater}'s reading this tick, and its tick. */
+        private double craterBottom = Double.MAX_VALUE;
+        private long craterRead = Long.MIN_VALUE;
+
+        /**
+         * The floor of the crater the burst dug at its base ({@link CloudModel#crater}), world y: the lowest ground over it as the
+         * client's chunks hold it now (motion-blocking: water stops dust as ground does), read at most once a tick; it is dug,
+         * falls in and floods after the blast arrived, and a shaft beneath it (a bomb's bore, an earlier bomb's cavity) is part
+         * of it. {@link Double#MAX_VALUE}: no crater, or none of its columns loaded (no chunk: nobody stands at it).
+         */
+        double crater() {
+            long now = BlastTime.ticks();
+            if (now == craterRead) return craterBottom;
+            craterRead = now;
+            craterBottom = craterFloor(level, x, z, model.crater);
+            return craterBottom;
+        }
+
         @Override
         public long seed() {
             return seed;
@@ -1184,7 +1202,7 @@ public final class FarBlasts {
 
     private static int heroProbe;
 
-    /** Client scenarios: probe channels of the hero shape (bits: roll, billows, shear, stem and skirt off; 16 no pall history; 32 see-through as without heroes). */
+    /** Client scenarios: probe channels of the hero shape (bits: roll, billows, shear, stem and skirt off; 16 no pall history; 32 see-through as without heroes; 64 no crater floor). */
     public static void scenarioHeroProbe(int mask) {
         heroProbe = mask;
         ua.zentix.incoming.client.fx.layer.PallPass.heroesSeen = (mask & 32) == 0;
@@ -1285,6 +1303,30 @@ public final class FarBlasts {
     }
 
     /**
+     * The lowest ground within {@code radius} (plus half a block) of x, z, world y of its top, over the client's loaded chunks
+     * ({@code MOTION_BLOCKING}: the client's heightmap, fluids included); {@link Double#MAX_VALUE} for no radius or no loaded column.
+     */
+    static double craterFloor(ClientLevel level, double x, double z, double radius) {
+        if (!(radius > 0)) return Double.MAX_VALUE;
+        double r = radius + 0.5;
+        int x0 = (int) Math.floor(x - r), x1 = (int) Math.floor(x + r), z0 = (int) Math.floor(z - r), z1 = (int) Math.floor(z + r);
+        int low = Integer.MAX_VALUE;
+        net.minecraft.world.level.chunk.LevelChunk chunk = null;
+        for (int bx = x0; bx <= x1; bx++) {
+            for (int bz = z0; bz <= z1; bz++) {
+                double dx = bx + 0.5 - x, dz = bz + 0.5 - z;
+                if (dx * dx + dz * dz > r * r) continue;
+                if (chunk == null || chunk.getPos().x != bx >> 4 || chunk.getPos().z != bz >> 4) {
+                    chunk = level.getChunkSource().getChunk(bx >> 4, bz >> 4, false);
+                    if (chunk == null) continue;
+                }
+                low = Math.min(low, chunk.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, bx & 15, bz & 15) + 1);
+            }
+        }
+        return low == Integer.MAX_VALUE ? Double.MAX_VALUE : low;
+    }
+
+    /**
      * The slotted clouds' volumes ({@link #heroSlots}) into the pall frame's table row ({@code hero.glsl}). Returns the count
      * written.
      */
@@ -1305,6 +1347,8 @@ public final class FarBlasts {
             if ((heroProbe & 2) != 0) table[at + 2 * 4 + 3] = 0;
             if ((heroProbe & 4) != 0) { table[at + 2 * 4] = 0; table[at + 2 * 4 + 1] = 0; }
             if ((heroProbe & 8) != 0) { table[at + 4 * 4 + 3] = 0; table[at + 6 * 4 + 1] = 0; }
+            // the low dust rests on its crater's floor as the world holds it now (not the model's: a fact of the ground, as the eye)
+            if ((heroProbe & 64) == 0) HeroShape.sink(table, at, e.crater() - e.y);
             // eye-relative positions (cap, stem ends, skirt, bounds)
             float ox = (float) (e.x - eye.x), oy = (float) (e.y - eye.y), oz = (float) (e.z - eye.z);
             for (int texel : HERO_POSITIONS) {

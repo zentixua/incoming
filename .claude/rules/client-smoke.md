@@ -157,7 +157,7 @@ paths:
   front to back and every crossing it sees takes its own depth at the pixel in place of the cells' blur of it; where it saw every
   crossing the cells are not drawn at all (a crossing whose billows miss the ray, a silhouette's edge or a gap between billows,
   adds nothing: any share of the cells' blur kept there drew a halo, on 43–55 % of every grid cloud's envelope disc). Thin
-  matter (under `GRID_VISIBLE`) takes its smooth envelope's depth, a crossing with more its billowed depth over three samples.
+  matter (under `GRID_VISIBLE`) takes its smooth envelope's depth, a crossing with more its billowed depth over three samples. The crossing the eye stands in moves to its envelope's depth by the dust at the eye, 1 − e^(−σ·`HERO_EYE_SMOOTH`) (10 m, presentation): three billowed places over a 100-200 m crossing gave each pixel its own depth, a grey speckle, and the history's mean transmittance drew dense dust see-through (bunker-busters, eye 2 m up, rung 10: high-pass 8.4 of 255 converged against 1.3 for the cells; `ShaderSourceTest.theEyesOwnCloudIsAFogNotSpeckle`).
   The first `GRID_CUTS` 4 near crossings' entries on the ray (`heroCuts`, the same crossings in `heroSetup`'s order through
   `heroCrossing`) cut it into the stretches `heroGridTo` reads, and each crossing's depth goes into them exactly by its span's
   share, so it keeps its side of every near volume (five review rounds found rays where a bounded summary of the crossings,
@@ -229,7 +229,7 @@ paths:
   landed, a small low cell stays out of it, and level ground keeps the burst's own base and height (`HeroSkirtTest`; the
   lowest clump as base made a 2 % ditch a 14 m dome). Below the base they are mirrored (`heroFlatD`): over ground lower than
   the base (a street under a roof, a slope) the dust reaches down instead of ending on a flat floor in the air, down to the lowest surface
-  one of its clumps rests on (`HeroShape.Low.floor`, texel 12.z skirt, 12.w ground dust, moved with the base by `ShapeTrack`):
+  one of its clumps rests on (`HeroShape.Low.floor`, texel 12.z skirt, 12.w ground dust, moved with the base by `ShapeTrack`) or the burst's crater floor as the world holds it now, whichever is lower (`HeroShape.sink` on the drawn shape: the lowest column within the crater radius, `FarBlasts.craterFloor`, read once a tick; `CloudModel.crater`: the charge's bowl at contact, a breaching bomb's ejecta crater; the relief is read before the crater exists, and a bomb's hole stood clear under a flat dust ceiling; `CraterDustTest`):
   dust never lies below that, and water stops it as ground does, so a river under the part is that surface or gets none of
   the mirror (the composite lays matter behind a water surface as seen through it: a mirror past it drew a brown mass in a
   river; water looked up at the burst's cells or at clump centres missed rivers between them, 6-49 m of dust under a river

@@ -1219,7 +1219,16 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
         // a raid's smoke crosses dozens of bounds; the billowed samples are the carve's cost)
         float a = gChIn, b = gChOut, env = 0.0;
         gReach = true;
-        for (int q = 0; q < 3 + int(min(PallHeroes, 0.0)); q++) env += heroSmoothSum(dir * mix(a, b, (float(q) + 0.5) / 3.0));
+        // and a fourth at the eye where the eye stands within its parts' span (its noise-free extinction there; one loop: a second
+        // inlined envelope took fx_pall_hero's code past its AMD budget)
+        float atEye = 0.0;
+        int places = a > 0.0 ? 3 : 4;
+        for (int q = 0; q < places + int(min(PallHeroes, 0.0)); q++) {
+            float tq = q == 3 ? 0.0 : mix(a, b, (float(q) + 0.5) / 3.0);
+            float sq = heroSmoothSum(dir * tq);
+            if (q == 3) atEye = sq;
+            else env += sq;
+        }
         gReach = false;
         float wgt = heroT(7).w, smoothDepth = wgt * env * (b - a) / 3.0;
         if (smoothDepth <= GRID_TRACE) continue;
@@ -1233,7 +1242,13 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
                 break;
             }
             enveloped += 1;
-            own = wgt * heroCarveHere(dir, a, b) * (b - a);
+            // presentation: the crossing the eye stands in takes its envelope's depth by the dust at the eye, 1 - exp(-σ·HERO_EYE_SMOOTH).
+            // From inside, the billows within sight are a few mean free paths of one fog; three billowed places over its 100-200 m
+            // span gave every pixel its own depth, a grey speckle, and the history's mean of their transmittances drew the dust
+            // see-through (Jensen: mean of exp(-τ) above exp(-mean τ)): six bunker-busters at one spot, eye 2 m up, high-pass
+            // 8.4 of 255 with history, 12.8 without, against 1.3 for the cells alone
+            float inside = 1.0 - exp(-wgt * atEye * HERO_EYE_SMOOTH);
+            own = mix(wgt * heroCarveHere(dir, a, b) * (b - a), smoothDepth, inside);
         }
         // its own depth into the stretches between the near crossings, the cells' blur of it (its envelope's) alike
         vec4 s = heroCutShares(a, b);
