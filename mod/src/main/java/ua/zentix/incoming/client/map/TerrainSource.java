@@ -3,6 +3,7 @@ package ua.zentix.incoming.client.map;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.level.material.MapColor;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.client.far.GroundChanges;
 
 /** Map terrain source: ground top and colour in each column. */
 interface TerrainSource {
@@ -69,6 +70,12 @@ interface TerrainSource {
 
     /** Once per tick on the game thread: chunks in world {@code level} updated by the source since last call. */
     default void changes(ClientLevel level, ChunkSink sink) {}
+
+    /**
+     * Once per tick on the game thread: block areas whose data the source first holds since last call, where {@link #changes}
+     * does not report them (ground surveys that keep what they read learn it: {@code GroundChanges}).
+     */
+    default void known(ClientLevel level, GroundChanges.Sink sink) {}
 
     /**
      * {@link #changes} reports chunks whose data appeared (arrived on the client), rather than changed:

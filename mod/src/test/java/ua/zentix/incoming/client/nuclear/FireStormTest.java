@@ -2,6 +2,7 @@ package ua.zentix.incoming.client.nuclear;
 
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.client.far.GroundChanges;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.ThermalModel;
 
@@ -361,6 +362,8 @@ class FireStormTest {
         for (int i = 0; i < 3 * sweep; i++) full.survey(world, water(0), AIR.burst(), 0);
         // first only columns with x divisible by 7 are loaded (a few points per cell), then everything
         for (int i = 0; i < sweep; i++) loading.survey((x, z) -> Math.floorMod(x, 7) == 0 ? world.at(x, z) : FireStorm.Surface.UNKNOWN, water(0), AIR.burst(), 0);
+        // the other chunks arrive: the client reports them (GroundChanges), the survey reads their points
+        arrive(g, AIR);
         for (int i = 0; i < 2 * sweep; i++) loading.survey(world, water(0), AIR.burst(), 0);
         for (int k = 0; k < g.index().length; k++) {
             double[] c = centre(g, g.index()[k]);
@@ -368,6 +371,69 @@ class FireStormTest {
             assertEquals(full.fuelAt(x, z), loading.fuelAt(x, z), 1e-6, "cell " + k);
         }
         assertEquals(full.landFuel(), loading.landFuel(), 1e-9, "each point counts once");
+    }
+
+    /** Every chunk over the zone arrived or changed, as the client reports it. */
+    private static void arrive(FireStorm.Grid g, Detonation d) {
+        double half = g.side() * g.cell() / 2;
+        GroundChanges.area((int) Math.floor(d.burst().x - half), (int) Math.floor(d.burst().z - half),
+                (int) Math.ceil(d.burst().x + half), (int) Math.ceil(d.burst().z + half));
+    }
+
+    /**
+     * fps-0612: the survey reread every zone cell of every live storm every few seconds (2 ms a tick with 11 detonations).
+     * A surveyed zone reads nothing more; a reported change rereads only the cells under it; points still unknown are retried
+     * a few a tick, each once per {@link FireStorm#RETRY_TICKS}; the fuel equals a survey that read everything at once.
+     */
+    @Test
+    void aSurveyedZoneReadsOnlyWhatChanges() throws InterruptedException {
+        FireStorm s = storm(AIR), fresh = storm(AIR);
+        FireStorm.Grid g = s.grid();
+        int sweep = g.index().length / FireStorm.SURVEY_CELLS + 1;
+        int[] reads = {0};
+        // land of unknown blocks (map tiles) to the west, a town to the east: points that stay readable as land, and classified ones
+        FireStorm.Surface world = (x, z) -> {
+            reads[0]++;
+            return x < AIR.burst().x ? FireStorm.Surface.LAND : Math.floorMod(x, 3) == 0 ? FireStorm.Surface.FUEL : FireStorm.Surface.NONE;
+        };
+        for (int i = 0; i < sweep; i++) s.survey(world, water(0), AIR.burst(), 0);
+        long cells = s.reads();
+        assertEquals(g.index().length, cells, "the first pass reads each cell once");
+        reads[0] = 0;
+        for (int i = 0; i < 10 * sweep; i++) s.survey(world, water(0), AIR.burst(), 0);
+        assertEquals(cells, s.reads(), "a surveyed zone reads nothing");
+        assertEquals(0, reads[0]);
+        // one chunk west of ground zero changed: only the cells under it are read again
+        int cx = (int) Math.floor(AIR.burst().x - 400) >> 4, cz = (int) Math.floor(AIR.burst().z) >> 4;
+        GroundChanges.tick();
+        GroundChanges.chunk(cx, cz);
+        s.survey(world, water(0), AIR.burst(), 0);
+        long again = s.reads() - cells;
+        assertTrue(again >= 1 && again <= 4, "cells read again: " + again);
+        for (int i = 0; i < sweep; i++) fresh.survey(world, water(0), AIR.burst(), 0);
+        for (int i = 0; i < 2 * sweep; i++) {
+            s.survey(world, water(0), AIR.burst(), 0);
+            fresh.survey(world, water(0), AIR.burst(), 0);
+        }
+        for (int k = 0; k < g.index().length; k++) {
+            double[] c = centre(g, g.index()[k]);
+            double x = AIR.burst().x + c[0], z = AIR.burst().z + c[1];
+            assertEquals(fresh.fuelAt(x, z), s.fuelAt(x, z), 1e-6, "cell " + k);
+        }
+        // unknown ground is retried a few cells a tick, the whole zone once per RETRY_TICKS
+        FireStorm dark = storm(AIR);
+        FireStorm.Surface unknown = (x, z) -> FireStorm.Surface.UNKNOWN;
+        for (int i = 0; i < sweep; i++) dark.survey(unknown, water(0), AIR.burst(), 0);
+        long first = dark.reads();
+        int step = (g.index().length + FireStorm.RETRY_TICKS - 1) / FireStorm.RETRY_TICKS;
+        for (int i = 0; i < 100; i++) {
+            long was = dark.reads();
+            dark.survey(unknown, water(0), AIR.burst(), 0);
+            assertTrue(dark.reads() - was <= step, "unknown ground is not read all at once");
+        }
+        for (int i = 100; i < FireStorm.RETRY_TICKS; i++) dark.survey(unknown, water(0), AIR.burst(), 0);
+        long retried = dark.reads() - first;
+        assertTrue(retried >= first && retried <= (long) step * FireStorm.RETRY_TICKS, "each unknown cell once more per RETRY_TICKS: " + retried);
     }
 
     private static FireStorm storm(Detonation d) throws InterruptedException {
