@@ -188,3 +188,53 @@ Xaero 19 %. The volume ladder stepped 10 ↔ 9 around its 15 ms budget.
   Incoming warnings, ruin settlement, tick and frame buckets), `analysis/` (JFR breakdowns; window labels there are
   CET although the header says UTC), `scripts/` (buckets.py, jfrserver.py, jfrclient.py, jfralloc.py, run-*.sh).
 - Kept off the repository (private conversation): `extracts/artem-chat-cet.txt`, `extracts/almighty-audit-session.txt`.
+
+## Player observations (Artem, 07.12)
+
+Detailed analyses: `analysis/obs-1-2-4.md` (with crops in `analysis/obs-1-2-4/`), `analysis/obs-3-5.md`,
+`analysis/obs-6-7.md`. **All times in this section are CET (UTC+1)**, like the screenshot names, unlike the rest
+of the report. Important for every look point: **Iris shaders were off
+all day** (`enableShaders=false` in both sessions, F3 "Shaders are disabled" at 15:24 and 21:23), so everything he
+saw is the no-shader path; the "with shaders" half of the 3.15.0 done criteria is still unchecked. The volume
+renderer sat at its lowest quality rung most of the time (72.9 % of the 10 kt series) and was still over its
+15 ms budget there (17.67 ms at 21:23:01). Point 3 was played on rc.5 (65f8c633); the rc.5 → rc.6 diff touches
+neither conventional smoke nor mushrooms.
+
+| # | Observation | Reproduced | Cause | Verdict |
+|---|---|---|---|---|
+| 1 | Haze uncovers land in "chasms" | Yes: 21:20:37/38 (2461 449 -107), 21:19:21, 20:35:56–20:36:03 (detonation #2, 7.4 min old) | Dust whose air came from water uses the spray law, exp(−age/30 s): 0.23 at 44 s, 0.018 at 120 s, 0 at ~195 s, while land dust lasts much longer. The water/land split comes from the server's 64-block material cells; their edges show as 30–47 × 10–12 px stair-shaped blocks at 1.5 km. Nothing mixes land dust sideways over water. Not the ground-height tiles, the reconnect or chunk loading. Lesser: the "nearest 16 dust fields" cap drops the 17th with no fade (21:06:28) | Law intended; hard block-shaped edges are a **defect** (fails "no noticeable artefacts") |
+| 2 | Haze shimmers, far haze over water pixelated and ragged | Yes: still camera 21:20:37→38: 1.4 % of pixels change > 8 levels, 3.9–4.8 % in the far band, in 64-block-cell blocks, up to ±30 levels | After all dust is past 60 s the haze resolution is halved again per axis: one sample per 12×12 px (14×14 at the floor rung) with a per-frame sample shift, so point 1's sharp edges crawl 12–14 px. Guess, unmeasured: far ground data rebuilt after the reconnect adds flicker | **Defect** (edge part shares point 1's cause) |
+| 3 | Inside B-2 dust: grey noise, opaque, gone below ~60, hole not filled | Yes: 6 bunker-busters at ~817 -111 15:22:09–15:23:37, last three bursts at y 51, 42, 45. 15.23.53 (eye y 62) clear lower hole under a black ceiling with a dithered edge; 15.23.54–56 mean brightness 9.5 → 157 → 55 within 5 blocks of height; 15.23.57 hard blotches with a 4-px grid (spectral peak 2.5–3×); 15.24.30 haze present at y 59–60 | Floor: the cloud's low dust has a hard floor at the ground read when the blast arrives, before the crater exists, from a ring outside the pit (`GroundDust.floorOf`, `HeroShape.Low.floor`); nothing reads it again, so the crater stays clear. Noise: lowest rung (half resolution, 12 steps, each pixel every 4th frame) with the camera inside the cloud; the straight-edged blotches match a known seam case (guess). Brightness jumps not measured | **Defect** (fails "no noticeable artefacts" without shaders); opacity itself plausible this close to 6 large blasts |
+| 4 | Strike smoke passes through houses and hills | Not seen in the data: the one indoor screenshot (15:25:28) is the hangar 30 bunker-busters hit, where smoke inside is right | Code: conventional smoke knows blocks only through depth hiding and a flat base, with no indoor test (nuclear dust has one), so an outdoor strike's smoke can show inside a closed room and cut through hills. Most shooters accept this; Counter-Strike 2 and Teardown fill a voxel grid outward from the source | Known limit of the current model; not a 3.15.0 regression |
+| 5 | Many nukes: mushrooms stop drawing, zoom (C) brings one back | Yes: 21.14.24–21.14.31, five frames at 2090 451 -2139: normal view empty, zoomed shows 2 kt #44 at 4,068 blocks, 0.2° off centre. The quality rung stayed at its floor, so it isn't frame-time quality scaling | `MushroomField.frame` draws at most 4 mushrooms (`MUSHROOMS = 4`), with no fallback for the rest, ranked by apparent size among those whose coarse box passes a side-and-near view test. Mushrooms beside or behind the camera take slots from one in the middle; zoom narrows the view and frees a slot. Which three outranked #44 is estimated, not computed. ~50 ms frames only coincide (15–21 live mushrooms) | **Defect**; the cap of 4 is not documented as a deviation |
+| 6 | Missile arrived at his house, not heard at all | Not reproduced. Best match 15:04:40–15:05:50: he stood at 3649 102 601 inside a large building, roof 10–11 blocks above (from his replay's chunks); 47 blasts within 70 m in 50 s: 20 Grad rockets in 8 s at 13–50 m, missile and drone hits at 13–24 m, 4 B-2 bombs went off inside his building 10–23 m from him | Hearing damage off; no device switch, focus loss, Sound Physics interference or sound errors. Measured: (a) a B-2 bomb going off inside the player's own room is classed as buried and plays 0.35 % of its charge (8.5 of 2,423 kg), with no wave and no jolt, while the server applies the full charge; (b) the barrage keeps the total at the speaker ceiling, so a new arrival adds no loudness and 13 m sounds like 50 m. Possible, unmeasured: past the 96 blast voices a new hit plays only inside the rumble | (a) **defect**; (b) designed mix that reads as wrong |
+| 7 | Ringing tone unbearable, so he switched hearing damage off | Yes by code and config: `nuke_tinnitus = false` all day | A pure 4,870 Hz tone in a 10 s loop, in the master category at up to 0.75 volume, 15 dB above the damaged threshold. It skips the loudness mapping all other game sound gets (11–35 dB quieter with it). Versus game sound and duration: Shahed at 30 m −23 dB, ~3 min; cruise missile at 30 m −6 dB, ~18 min; cruise missile at 13 m or a barrage, at the cap, ~2 hours. One switch drives both muffling and tone. The guide promises "faint, heard only when it is quiet" | **Defect** (breaks the guide's promise in both languages) |
+
+### Fix proposals, ranked
+
+**Hold 3.15.0 for these:**
+1. **Ringing (7).** A soft, short ring right after a close blast, fading within tens of seconds and never louder than
+   quiet background. Muffling, shake and light loss stay as they are; no new setting. The player keeps hearing damage
+   on and feels the blast without reaching for the switch. Guide line updated in both languages.
+2. **Mushrooms (5).** Rank mushrooms only by what is actually on screen, using a tight bound. Every mushroom in the
+   middle of the view is drawn, with no zoom needed. Small CPU change with a unit test.
+3. **Haze edges (1, and the edge part of 2).** The border of a cleared area becomes a soft gradient that widens with
+   age (about 70–110 blocks at 2 minutes), mixing land dust over the water as wind would. No chunk-shaped stairs,
+   and no crawling edges.
+4. **B-2 dust floor (3).** The dust floor follows the crater, so the dust fills the bomb hole down to its bottom.
+5. **Shader check.** One look at the same scenes with Iris on, which today's play didn't cover.
+
+**Next update** (or 3.15.0 only if the stated run shows it in ordinary play):
+6. **Inside a cloud (3).** Smooth, noise-free dust when the camera is inside a cloud. It holds 3.15.0 only if a test
+   with 5 bunker-busters at one spot, quality pinned low and high, vanilla and Iris, shows the noise in normal play.
+   The brightness jumps get measured first.
+7. **Bomb in your room (6a).** A bomb that bursts in the room you stand in sounds like the full blast it is. It holds
+   3.15.0 only if a recorded sandbox barrage under a roof shows a near arrival losing its bang.
+8. **Far haze shimmer (2).** Stable far haze over water: no per-frame crawl at the reduced resolution, after a
+   still-camera test of the extra halving on and off.
+9. **Distant mushrooms beyond the slots (5).** A cheap far form, or a higher cap measured on the scene bench, so
+   dozens of mushrooms across the map stay visible. The same item lifts the "nearest 16" dust cap.
+10. **Smoke and blocks (4).** Outdoor smoke stays out of closed rooms and banks against walls and slopes. First
+    step: an indoor test for clouds from outdoor sources. Full step: a per-cloud flood-fill grid (needs a design
+    document and review).
+11. **Barrage mix (6b).** Closer hits stay distinguishable from farther ones inside a dense barrage.
