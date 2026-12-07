@@ -95,7 +95,9 @@ public final class RuinSettleRingGameTests {
             if (!p.pending.isEmpty()) return;
             h.assertTrue(admitted[0], "never admitted");
             h.assertTrue(kept > room, "fixture kept " + (kept >> 20) + " MB, under the room of " + (room >> 20) + " MB");
-            // a pass above the cap drops the oldest
+            // a pass above the cap drops the oldest, of a finished detonation before a live one
+            RuinContext live = world.ruins(level, events.detonations().get(0), level.getGameTime());
+            for (int i = 0; i < 4; i++) live.applied(new LevelChunk(level, new ChunkPos(center.x + 3 * i, center.z + 40)), oldBlocks(100_000), new short[256]);
             int more = 0;
             while (world.keptRuinBytes() <= NuclearWorld.KEPT_CAP) {
                 ctx.applied(new LevelChunk(level, new ChunkPos(ring.x + 3 * more, ring.z - 9)), oldBlocks(100_000), new short[256]);
@@ -103,9 +105,10 @@ public final class RuinSettleRingGameTests {
             }
             WorkClock trim = WorkClock.counting(1_000);
             trim.start(30_000_000);
-            world.trimKept(trim);
+            world.trimKept(events, trim);
             h.assertTrue(world.keptRuinBytes() <= NuclearWorld.KEPT_CAP && ctx.evictedKept() > 0,
                     "kept " + (world.keptRuinBytes() >> 20) + " MB over the cap of " + (NuclearWorld.KEPT_CAP >> 20) + " MB");
+            h.assertTrue(live.evictedKept() == 0, "live detonation lost " + live.evictedKept() + " chunks' old blocks first");
             h.succeed();
         });
     }
