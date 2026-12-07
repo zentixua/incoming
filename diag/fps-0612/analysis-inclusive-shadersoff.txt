@@ -1,0 +1,351 @@
+
+===== good>=50: 1009 s, mean fps 83,6 (12,0 ms/frame), render thread busy 75%, samples 17461; ms/frame = share x busy x frame
+   53,0%    4,77 ms  == any Incoming frame
+   37,0%    3,33 ms  [mc] Minecraft.tick
+   31,5%    2,84 ms  FxLayer.render
+   31,4%    2,83 ms  FxLayer.draw
+   16,8%    1,51 ms  FarRenderer.collect
+   16,7%    1,51 ms  IncomingClient.tick
+   14,2%    1,28 ms  [mc] LevelRenderer.renderLevel
+   12,3%    1,11 ms  ClientNuclear.tick
+   11,2%    1,01 ms  FarFlightView.collect
+   10,9%    0,98 ms  FarFlightView.collectTrails
+    6,1%    0,55 ms  TerrainTiles$Layer.peek
+    6,1%    0,55 ms  PallGround.survey
+    6,0%    0,54 ms  PallGround.measure
+    5,3%    0,48 ms  PallPass.draw
+    5,3%    0,47 ms  FarFlightView.segment
+    4,4%    0,40 ms  FarFlightView.join
+    3,8%    0,35 ms  SmokeRibbons$Draw.holdRibbon
+    3,7%    0,33 ms  TerrainTiles.column
+    3,5%    0,31 ms  FarSprites$RibbonShape.set
+    3,4%    0,31 ms  NukePall.tick
+    3,3%    0,30 ms  FireStorms.tick
+    3,3%    0,30 ms  FireStorm.survey
+    3,3%    0,29 ms  FireStorms.lambda$surface$0
+    3,3%    0,29 ms  SmokePreparation.draw
+    3,3%    0,29 ms  SmokeGrid.quads
+    3,3%    0,29 ms  SmokeRibbons.collect
+    3,0%    0,27 ms  FarTerrain.lambda$of$0
+    2,9%    0,26 ms  [mc] RenderSystem.flipFrame
+    2,8%    0,25 ms  SmokeFrame.frame
+    2,8%    0,25 ms  TerrainTiles.height
+    2,7%    0,25 ms  TerrainTiles.wet
+    2,7%    0,24 ms  HeroTiles.bin
+    2,6%    0,23 ms  TerrainTiles.color
+    2,5%    0,23 ms  [mc] ClientChunkCache.getChunk
+    2,5%    0,23 ms  [mc] ClientChunkCache$Storage.handler$can000$vista$alwaysInRangeForPinnedZone
+    2,5%    0,23 ms  [mc] ClientChunkCache$Storage.inRange
+    2,5%    0,23 ms  [mc] LevelRenderer.renderEntity
+    2,4%    0,22 ms  OpenAir.update
+    2,2%    0,20 ms  [mc] EntityRenderDispatcher.render
+    2,2%    0,20 ms  NukePall.frame
+    2,2%    0,20 ms  [mc] ClientLevel.tickEntities
+    2,1%    0,19 ms  GroundDust.emit
+    2,1%    0,19 ms  LssTerrain.peek
+    2,1%    0,19 ms  ClientNuclear.lambda$ground$8
+    2,1%    0,19 ms  SmokeRibbons.taper
+    2,1%    0,19 ms  SmokeRibbons$Draw.taper
+    2,1%    0,19 ms  SmokeRibbons.ribbon
+    2,1%    0,19 ms  FarFlightView.draw
+    2,0%    0,18 ms  SmokeRibbons$Draw.taperNodes
+    1,9%    0,17 ms  GroundDust.level
+    1,9%    0,17 ms  FarFlightView.end
+    1,8%    0,17 ms  FarTerrain.lambda$hard$3
+    1,8%    0,16 ms  FarTerrain.lambda$dust$2
+    1,8%    0,16 ms  GroundDust.step
+    1,7%    0,15 ms  NukeSounds$Schedule.tick
+    1,7%    0,15 ms  NukeAfter.tick
+    1,7%    0,15 ms  NukeAfter.measure
+    1,6%    0,15 ms  [mc] SodiumWorldRenderer.drawChunkLayer
+    1,6%    0,15 ms  [mc] ParticleEngine.render
+    1,6%    0,14 ms  MovingLight.overlay
+    1,6%    0,14 ms  FxPool.tick
+    1,6%    0,14 ms  FxParticle.tick
+    1,5%    0,14 ms  Sight$Air.transmittance
+    1,5%    0,14 ms  NukeAfter.storm
+    1,5%    0,14 ms  Sight.along
+    1,5%    0,14 ms  FarView.air
+    1,5%    0,14 ms  DustHeightCache.at
+    1,5%    0,13 ms  [mc] RenderSectionManager.renderLayer
+    1,4%    0,13 ms  QuadMesh.draw
+    1,4%    0,13 ms  [mc] SodiumWorldRenderer.setupTerrain
+
+===== idle15: 224 s, mean fps 15,3 (65,6 ms/frame), render thread busy 37%, samples 3177; ms/frame = share x busy x frame
+   60,2%   14,69 ms  [mc] Minecraft.tick
+   47,6%   11,63 ms  == any Incoming frame
+   40,8%    9,95 ms  IncomingClient.tick
+   29,7%    7,25 ms  ClientNuclear.tick
+   13,3%    3,26 ms  PallGround.survey
+   13,3%    3,26 ms  PallGround.measure
+   13,0%    3,17 ms  TerrainTiles$Layer.peek
+    9,6%    2,34 ms  [mc] RenderSystem.limitDisplayFPS
+    8,8%    2,14 ms  FxPool.tick
+    8,6%    2,10 ms  FxParticle.tick
+    7,6%    1,85 ms  NukePall.tick
+    7,0%    1,70 ms  FireStorms.tick
+    7,0%    1,70 ms  FireStorm.survey
+    6,9%    1,68 ms  FireStorms.lambda$surface$0
+    6,6%    1,62 ms  TerrainTiles.column
+    6,2%    1,51 ms  FxLayer.draw
+    6,2%    1,51 ms  FxLayer.render
+    6,0%    1,47 ms  TerrainTiles.color
+    5,8%    1,41 ms  TerrainTiles.wet
+    5,3%    1,30 ms  NukeSounds$Schedule.tick
+    5,3%    1,29 ms  NukeAfter.tick
+    5,3%    1,28 ms  FarTerrain.lambda$of$0
+    5,2%    1,27 ms  NukeAfter.measure
+    4,9%    1,19 ms  NukeAfter.storm
+    4,9%    1,19 ms  TerrainTiles.height
+    4,8%    1,16 ms  ClientNuclear.lambda$ground$8
+    4,2%    1,01 ms  FarRenderer.collect
+    4,1%    0,99 ms  FarTerrain.lambda$hard$3
+    3,7%    0,91 ms  FxParticle.move
+    3,6%    0,87 ms  LssTerrain.peek
+    3,4%    0,82 ms  [mc] ClientChunkCache$Storage.handler$can000$vista$alwaysInRangeForPinnedZone
+    3,4%    0,82 ms  [mc] ClientChunkCache.getChunk
+    3,4%    0,82 ms  [mc] ClientChunkCache$Storage.inRange
+    3,1%    0,75 ms  DustHeightCache.at
+    3,1%    0,75 ms  FarTerrain.lambda$dust$2
+    3,1%    0,75 ms  FarTerrain.lambda$dust$1
+    2,9%    0,71 ms  DustGround.tick
+    2,9%    0,71 ms  DustGround.update
+    2,9%    0,71 ms  FarFlightView.collect
+    2,8%    0,69 ms  [mc] ClientLevel.tickEntities
+    2,8%    0,69 ms  DustGround$Tile.measure
+    2,8%    0,69 ms  DustGround$Tile.survey
+    2,8%    0,69 ms  FarFlightView.collectTrails
+    2,8%    0,69 ms  DustGround.lambda$tick$1
+    2,5%    0,61 ms  FxParticle.light
+    2,5%    0,61 ms  FarTerrain.lambda$sand$4
+    2,2%    0,55 ms  LssColumns.column
+    2,1%    0,51 ms  TerrainTiles.dustGround
+    2,0%    0,50 ms  FarTerrain.lambda$water$5
+    1,8%    0,44 ms  TerrainTiles.waterDepth
+    1,3%    0,32 ms  LssColumns$Store.chunk
+    1,3%    0,32 ms  LssColumns$Store.get
+    1,2%    0,29 ms  FireStorm.refresh
+    1,2%    0,28 ms  FireStorm.fill
+    1,1%    0,28 ms  FireStorm$Grid.strengthAt
+    1,1%    0,27 ms  OpenBox.clear
+    0,8%    0,21 ms  FarFlightView.segment
+    0,8%    0,21 ms  [mc] LevelRenderer.renderLevel
+    0,8%    0,19 ms  SmokeRibbons$Draw.holdRibbon
+    0,8%    0,19 ms  SmokeFrame.frame
+    0,8%    0,19 ms  SmokeRibbons.taper
+    0,8%    0,19 ms  SmokeRibbons$Draw.taper
+    0,8%    0,19 ms  FarSprites$RibbonShape.set
+    0,8%    0,19 ms  SmokeRibbons$Draw.taperNodes
+    0,8%    0,18 ms  SmokeGrid.quads
+    0,8%    0,18 ms  FlashMarksClient.tick
+    0,8%    0,18 ms  SmokeRibbons.collect
+    0,8%    0,18 ms  SmokePreparation.draw
+    0,7%    0,18 ms  GroundDust.emit
+    0,7%    0,17 ms  FarBlasts.heroes
+
+===== low<30: 1207 s, mean fps 20,3 (49,3 ms/frame), render thread busy 91%, samples 31177; ms/frame = share x busy x frame
+   73,6%   32,91 ms  == any Incoming frame
+   52,5%   23,47 ms  [mc] Minecraft.tick
+   45,7%   20,44 ms  FxLayer.render
+   45,6%   20,40 ms  FxLayer.draw
+   30,0%   13,41 ms  FarRenderer.collect
+   25,3%   11,33 ms  IncomingClient.tick
+   21,1%    9,44 ms  FarFlightView.collect
+   20,9%    9,35 ms  FarFlightView.collectTrails
+   16,9%    7,55 ms  ClientNuclear.tick
+    8,7%    3,90 ms  TerrainTiles$Layer.peek
+    8,3%    3,70 ms  PallGround.survey
+    8,1%    3,63 ms  PallGround.measure
+    6,7%    3,00 ms  SmokeRibbons$Draw.holdRibbon
+    6,3%    2,83 ms  FarSprites$RibbonShape.set
+    6,3%    2,83 ms  [mc] LevelRenderer.renderLevel
+    6,3%    2,81 ms  SmokePreparation.draw
+    6,3%    2,81 ms  SmokeGrid.quads
+    6,3%    2,81 ms  SmokeRibbons.collect
+    6,2%    2,77 ms  SmokeFrame.frame
+    5,6%    2,52 ms  SmokeRibbons.taper
+    5,6%    2,52 ms  SmokeRibbons$Draw.taper
+    5,5%    2,47 ms  SmokeRibbons$Draw.taperNodes
+    5,5%    2,45 ms  TerrainTiles.column
+    5,1%    2,29 ms  GroundDust.emit
+    4,9%    2,17 ms  FarBlasts.heroes
+    4,8%    2,16 ms  FarBlasts.volShape
+    4,7%    2,11 ms  FarFlightView.cap
+    4,7%    2,11 ms  NukePall.tick
+    4,6%    2,07 ms  FarTerrain.lambda$of$0
+    4,5%    2,03 ms  FireStorms.tick
+    4,5%    2,03 ms  FireStorm.survey
+    4,5%    2,00 ms  FarFlightView.segment
+    4,4%    1,98 ms  GroundDust.level
+    4,3%    1,94 ms  ShapeTrack.rebuild
+    4,3%    1,94 ms  FarBlasts$Event.write
+    4,3%    1,94 ms  TerrainTiles.height
+    4,3%    1,92 ms  HeroShape.write
+    4,3%    1,91 ms  CloudModel.blobs
+    4,2%    1,88 ms  FireStorms.lambda$surface$0
+    4,2%    1,87 ms  CloudModel.lowDust
+    4,2%    1,87 ms  GroundDust.blobs
+    4,2%    1,86 ms  LssTerrain.peek
+    4,1%    1,85 ms  GroundDust.step
+    3,8%    1,71 ms  TerrainTiles.wet
+    3,8%    1,70 ms  FarFlightView.end
+    3,8%    1,68 ms  FarTerrain.lambda$dust$2
+    3,7%    1,66 ms  DustHeightCache.at
+    3,6%    1,61 ms  FarTerrain.lambda$dust$1
+    3,6%    1,59 ms  FarRenderer.tick
+    3,4%    1,51 ms  TerrainTiles.color
+    3,3%    1,49 ms  FarSprites.distance
+    3,2%    1,44 ms  GroundDust$Ground.lambda$read$0
+    3,2%    1,42 ms  FarBlasts.lambda$ground$4
+    3,1%    1,39 ms  FarBlasts$Event.bounds
+    3,1%    1,39 ms  Sight$Air.transmittance
+    3,1%    1,39 ms  Sight.along
+    3,1%    1,39 ms  FarView.air
+    3,1%    1,38 ms  FxPool.tick
+    3,0%    1,36 ms  CloudModel.bounds
+    3,0%    1,36 ms  TrailModel.sigma
+    3,0%    1,36 ms  TrailModel.spread
+    3,0%    1,36 ms  TrailModel.dissipation
+    3,0%    1,36 ms  TrailModel.look
+    3,0%    1,36 ms  FarFlightView.join
+    3,0%    1,34 ms  FxParticle.tick
+    2,9%    1,28 ms  PallPass.draw
+    2,8%    1,26 ms  ClientNuclear.lambda$ground$8
+    2,8%    1,26 ms  LssColumns.column
+    2,6%    1,18 ms  FarFlightView.tick
+    2,5%    1,14 ms  GroundDust.under
+
+===== mid30-50: 918 s, mean fps 37,5 (26,7 ms/frame), render thread busy 94%, samples 24266; ms/frame = share x busy x frame
+   72,1%   18,04 ms  == any Incoming frame
+   49,5%   12,39 ms  FxLayer.render
+   49,4%   12,37 ms  FxLayer.draw
+   41,0%   10,26 ms  [mc] Minecraft.tick
+   31,6%    7,92 ms  FarRenderer.collect
+   22,2%    5,57 ms  FarFlightView.collect
+   22,0%    5,50 ms  FarFlightView.collectTrails
+   19,8%    4,95 ms  IncomingClient.tick
+   13,1%    3,29 ms  ClientNuclear.tick
+    7,7%    1,92 ms  [mc] LevelRenderer.renderLevel
+    7,4%    1,86 ms  SmokeRibbons$Draw.holdRibbon
+    7,0%    1,76 ms  SmokePreparation.draw
+    7,0%    1,76 ms  SmokeGrid.quads
+    7,0%    1,76 ms  SmokeRibbons.collect
+    6,8%    1,71 ms  TerrainTiles$Layer.peek
+    6,7%    1,67 ms  FarSprites$RibbonShape.set
+    6,5%    1,62 ms  SmokeFrame.frame
+    6,4%    1,59 ms  PallGround.survey
+    6,3%    1,57 ms  PallGround.measure
+    6,1%    1,52 ms  SmokeRibbons$Draw.taper
+    6,1%    1,52 ms  SmokeRibbons.taper
+    5,9%    1,49 ms  SmokeRibbons$Draw.taperNodes
+    5,6%    1,41 ms  GroundDust.emit
+    5,4%    1,34 ms  FarFlightView.cap
+    5,0%    1,26 ms  FarSprites.distance
+    4,9%    1,23 ms  FarFlightView.segment
+    4,9%    1,23 ms  GroundDust.level
+    4,9%    1,22 ms  FarBlasts.heroes
+    4,8%    1,21 ms  FarBlasts.volShape
+    4,5%    1,13 ms  GroundDust.step
+    4,4%    1,10 ms  ShapeTrack.rebuild
+    4,4%    1,10 ms  FarBlasts$Event.write
+    4,3%    1,09 ms  HeroShape.write
+    4,3%    1,08 ms  CloudModel.blobs
+    4,2%    1,05 ms  CloudModel.lowDust
+    4,2%    1,05 ms  GroundDust.blobs
+    4,2%    1,05 ms  FarFlightView.end
+    4,2%    1,04 ms  TerrainTiles.column
+    3,8%    0,95 ms  NukePall.tick
+    3,7%    0,93 ms  FarTerrain.lambda$dust$2
+    3,7%    0,93 ms  PallPass.draw
+    3,7%    0,91 ms  FireStorms.tick
+    3,7%    0,91 ms  FireStorm.survey
+    3,6%    0,90 ms  DustHeightCache.at
+    3,6%    0,89 ms  FireStorms.lambda$surface$0
+    3,5%    0,87 ms  FarTerrain.lambda$of$0
+    3,5%    0,87 ms  FarTerrain.lambda$dust$1
+    3,4%    0,85 ms  FarFlightView.join
+    3,4%    0,84 ms  GroundDust$Ground.lambda$read$0
+    3,3%    0,84 ms  Sight$Air.transmittance
+    3,3%    0,84 ms  Sight.along
+    3,3%    0,84 ms  FarView.air
+    3,3%    0,83 ms  FarBlasts.lambda$ground$4
+    3,2%    0,81 ms  TrailModel.sigma
+    3,2%    0,81 ms  TrailModel.spread
+    3,2%    0,81 ms  TrailModel.dissipation
+    3,2%    0,81 ms  TrailModel.look
+    3,2%    0,80 ms  TerrainTiles.height
+    3,2%    0,80 ms  LssTerrain.peek
+    3,1%    0,78 ms  TerrainTiles.wet
+    2,9%    0,74 ms  FarRenderer.tick
+    2,9%    0,72 ms  GroundDust.under
+    2,9%    0,72 ms  FarBlasts$Event.bounds
+    2,8%    0,70 ms  HeroTiles.bin
+    2,8%    0,70 ms  CloudModel.bounds
+    2,7%    0,68 ms  TerrainTiles.color
+    2,4%    0,61 ms  NukePall.frame
+    2,3%    0,57 ms  FarFlightView.tick
+    2,2%    0,56 ms  TerrainTiles.dustGround
+    2,1%    0,54 ms  LssColumns.column
+
+per minute, share of render-thread samples:
+min samples == any Incoming frame FxLayer.draw FarRenderer.collect FarFlightView.collectTrails TerrainTiles.tick FxPool.tick
+21:24 111 19% 13% 1% 0% 0% 0%
+21:25 567 16% 10% 1% 0% 0% 0%
+21:26 1456 66% 47% 35% 22% 0% 0%
+21:27 1685 71% 58% 41% 24% 0% 0%
+21:28 1652 76% 62% 46% 30% 0% 0%
+21:29 1719 80% 70% 52% 37% 0% 0%
+21:30 1702 78% 70% 50% 35% 0% 0%
+21:31 1531 75% 66% 46% 31% 0% 0%
+21:32 1415 78% 66% 47% 35% 0% 0%
+21:33 1507 79% 68% 49% 33% 0% 0%
+21:34 1624 75% 67% 50% 37% 0% 0%
+21:35 1632 75% 67% 49% 37% 0% 0%
+21:36 1544 72% 66% 49% 36% 0% 0%
+21:37 1587 77% 61% 42% 31% 0% 0%
+21:38 1622 79% 72% 50% 37% 0% 0%
+21:39 462 77% 73% 52% 39% 0% 0%
+21:40 1105 62% 50% 29% 17% 0% 0%
+21:41 1454 64% 60% 41% 23% 0% 0%
+21:42 1440 72% 57% 38% 25% 0% 0%
+21:43 1524 67% 47% 25% 15% 0% 2%
+21:44 1664 72% 46% 28% 16% 0% 5%
+21:45 1565 69% 41% 25% 16% 1% 7%
+21:46 1540 75% 51% 33% 21% 1% 6%
+21:47 1594 79% 55% 36% 23% 0% 5%
+21:48 1634 76% 56% 37% 26% 0% 4%
+21:49 1688 75% 61% 44% 32% 0% 2%
+21:50 1585 77% 54% 36% 28% 0% 1%
+21:51 1765 83% 47% 32% 24% 0% 2%
+21:52 1922 83% 42% 30% 23% 0% 4%
+21:53 1845 78% 37% 23% 18% 0% 5%
+21:54 1705 73% 35% 23% 17% 0% 4%
+21:55 619 78% 37% 18% 11% 0% 0%
+21:56 1177 73% 18% 2% 0% 1% 3%
+21:57 1537 68% 20% 2% 0% 1% 6%
+21:58 1414 73% 17% 2% 0% 1% 8%
+21:59 1463 66% 13% 2% 0% 0% 8%
+22:00 1542 70% 18% 2% 0% 1% 6%
+22:01 1471 66% 18% 2% 0% 0% 2%
+22:02 1306 66% 14% 2% 0% 1% 4%
+22:03 1356 70% 16% 1% 0% 1% 4%
+22:04 1607 46% 10% 1% 0% 2% 3%
+22:05 873 18% 9% 1% 0% 4% 0%
+22:06 633 22% 11% 2% 0% 5% 0%
+22:07 510 20% 14% 1% 0% 2% 0%
+22:08 540 14% 10% 1% 0% 1% 0%
+22:09 484 18% 15% 0% 0% 1% 0%
+22:10 696 29% 20% 8% 5% 2% 0%
+22:11 985 56% 40% 31% 26% 1% 0%
+22:12 1421 59% 27% 8% 7% 0% 1%
+22:13 1447 63% 33% 13% 10% 0% 7%
+22:14 1116 59% 53% 38% 26% 1% 0%
+22:15 1328 73% 47% 33% 27% 1% 1%
+22:16 1354 67% 36% 17% 14% 1% 4%
+22:17 834 45% 1% 1% 0% 0% 9%
+22:18 625 55% 0% 0% 0% 0% 12%
+22:19 827 39% 0% 0% 0% 0% 10%
+22:20 748 42% 0% 0% 0% 0% 10%
+22:21 1047 42% 11% 6% 4% 0% 6%
+22:22 1146 66% 40% 25% 15% 2% 2%
+22:23 129 68% 42% 27% 17% 0% 0%

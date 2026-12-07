@@ -1,0 +1,96 @@
+
+===== good>=50: 12,0 ms/frame, busy 75% | ms/frame in the player's view | in Vista TV feeds
+  all                              8,74     0,27
+  any Incoming                     4,63     0,15
+  LiveFeedTexture.refresh          0,00     0,27
+  LevelRenderer.renderLevel        1,15     0,13
+  FxLayer.draw                     2,69     0,14
+  FarRenderer.collect              1,44     0,07
+  FarFlightView.collectTrails      0,94     0,04
+  SmokeFrame.frame                 0,24     0,01
+  FarBlasts.heroes                 0,08     0,00
+  PallPass.draw                    0,45     0,03
+  NukePall.frame                   0,20     0,00
+  IncomingClient.tick              1,51     0,00
+  ClientNuclear.tick               1,11     0,00
+  PallGround.survey                0,55     0,00
+  FireStorm.survey                 0,30     0,00
+  NukePall.tick                    0,31     0,00
+  FxPool.tick                      0,14     0,00
+  FarRenderer.tick                 0,11     0,00
+  FarFlightView.tick               0,09     0,00
+  FarBlasts.add                    0,01     0,00
+  MapProcessor.onRenderProcess     0,93     0,00
+  SubtleEffectsClient.clientTick   0,11     0,00
+
+===== idle15: 65,6 ms/frame, busy 37% | ms/frame in the player's view | in Vista TV feeds
+  all                             23,80     0,61
+  any Incoming                    11,10     0,53
+  LiveFeedTexture.refresh          0,00     0,61
+  LevelRenderer.renderLevel        0,11     0,10
+  FxLayer.draw                     0,99     0,51
+  FarRenderer.collect              0,67     0,35
+  FarFlightView.collectTrails      0,47     0,22
+  SmokeFrame.frame                 0,13     0,06
+  FarBlasts.heroes                 0,11     0,06
+  PallPass.draw                    0,06     0,05
+  NukePall.frame                   0,03     0,00
+  IncomingClient.tick              9,95     0,00
+  ClientNuclear.tick               7,25     0,00
+  PallGround.survey                3,26     0,00
+  FireStorm.survey                 1,70     0,00
+  NukePall.tick                    1,85     0,00
+  FxPool.tick                      2,14     0,00
+  FarRenderer.tick                 0,14     0,00
+  FarFlightView.tick               0,05     0,00
+  FarBlasts.add                    0,05     0,00
+  MapProcessor.onRenderProcess     5,94     0,00
+  SubtleEffectsClient.clientTick   0,30     0,00
+
+===== low<30: 49,3 ms/frame, busy 91% | ms/frame in the player's view | in Vista TV feeds
+  all                             37,96     6,76
+  any Incoming                    27,10     5,81
+  LiveFeedTexture.refresh          0,00     6,76
+  LevelRenderer.renderLevel        1,72     1,10
+  FxLayer.draw                    14,77     5,63
+  FarRenderer.collect              9,77     3,64
+  FarFlightView.collectTrails      6,92     2,44
+  SmokeFrame.frame                 1,94     0,83
+  FarBlasts.heroes                 1,50     0,67
+  PallPass.draw                    0,95     0,33
+  NukePall.frame                   0,62     0,17
+  IncomingClient.tick             11,33     0,00
+  ClientNuclear.tick               7,55     0,00
+  PallGround.survey                3,70     0,00
+  FireStorm.survey                 2,03     0,00
+  NukePall.tick                    2,11     0,00
+  FxPool.tick                      1,38     0,00
+  FarRenderer.tick                 1,59     0,00
+  FarFlightView.tick               1,18     0,00
+  FarBlasts.add                    0,25     0,00
+  MapProcessor.onRenderProcess     3,22     0,00
+  SubtleEffectsClient.clientTick   0,27     0,00
+
+===== mid30-50: 26,7 ms/frame, busy 94% | ms/frame in the player's view | in Vista TV feeds
+  all                             22,31     2,72
+  any Incoming                    15,71     2,33
+  LiveFeedTexture.refresh          0,00     2,72
+  LevelRenderer.renderLevel        1,46     0,47
+  FxLayer.draw                    10,13     2,24
+  FarRenderer.collect              6,39     1,53
+  FarFlightView.collectTrails      4,47     1,03
+  SmokeFrame.frame                 1,36     0,27
+  FarBlasts.heroes                 1,02     0,19
+  PallPass.draw                    0,77     0,15
+  NukePall.frame                   0,56     0,05
+  IncomingClient.tick              4,95     0,00
+  ClientNuclear.tick               3,29     0,00
+  PallGround.survey                1,59     0,00
+  FireStorm.survey                 0,91     0,00
+  NukePall.tick                    0,95     0,00
+  FxPool.tick                      0,50     0,00
+  FarRenderer.tick                 0,74     0,00
+  FarFlightView.tick               0,57     0,00
+  FarBlasts.add                    0,09     0,00
+  MapProcessor.onRenderProcess     2,21     0,00
+  SubtleEffectsClient.clientTick   0,14     0,00

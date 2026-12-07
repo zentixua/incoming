@@ -1,0 +1,427 @@
+
+===== good>=50: samples java 16612 native 1016; render thread CPU user 75,1% sys 1,6% (n=103, share of one core x16 cpus)
+-- leaf package
+   29,9%   5274  incoming
+   16,2%   2861  mc.other
+   15,9%   2810  java
+   10,0%   1762  fastutil
+    6,6%   1172  xaero
+    5,7%   1011  native: lwjgl(GL/GLFW call)
+    2,1%    373  blaze3d
+    1,8%    312  sodium
+    1,7%    293  mc.renderer
+    1,6%    290  lambdynlights
+    1,3%    235  neoforge
+    0,9%    162  mc.particle
+    0,8%    143  me.fzzyhmstrs
+    0,6%    109  einstein.subtle_effects
+    0,5%     89  mc.multiplayer
+    0,5%     81  lwjgl(GL/GLFW call)
+    0,4%     74  com.google
+    0,4%     64  dev.vox
+    0,3%     53  org.joml
+    0,3%     50  mc.gui
+    0,2%     42  sable
+    0,2%     33  pigcart.particlerain
+    0,2%     32  essential
+    0,2%     28  mc.light
+    0,1%     21  xyz.atmerek
+-- phase
+   36,9%   6513  Minecraft.tick
+   30,9%   5454  GameRenderer.renderLevel$mixinextras$wrapped$351
+   13,7%   2414  other
+   13,0%   2284  LevelRenderer.renderLevel
+    2,9%    503  Window.updateDisplay
+    2,0%    358  Gui.render
+    0,4%     77  GameRenderer.renderItemInHand
+    0,1%     10  LevelRenderer.setBlockDirty
+    0,1%      9  LevelRenderer.prepareCullFrustum
+    0,0%      3  LevelRenderer.blockChanged
+    0,0%      1  LevelRenderer.setSectionDirtyWithNeighbors
+    0,0%      1  LevelRenderer.doEntityOutline
+    0,0%      1  GameRenderer.renderLevel
+-- incoming entry (outermost)
+   31,7%   5596  1207064195.accept
+   16,8%   2957  561957479.accept
+    1,3%    237  LauncherRenderer.render
+    1,2%    215  EngineSound.tick
+    1,0%    182  936294577.accept
+    0,2%     39  1103954125.render
+    0,2%     35  1662070987.render
+    0,2%     30  SamRenderer.render
+    0,1%     21  MapScreen.render
+    0,1%     19  1795596926.handle
+    0,1%     16  1127050390.accept
+    0,1%     12  LauncherEntity.tick
+    0,1%      9  Fragments$Fragment.tick
+    0,0%      7  Fragments$Fragment.render
+    0,0%      6  1166800482.render
+    0,0%      6  140637790.handle
+    0,0%      5  500745387.handle
+    0,0%      4  663541618.handle
+    0,0%      4  923166023.handle
+    0,0%      4  DebrisRenderer.render
+    0,0%      3  249711330.accept
+    0,0%      3  LauncherRenderer.shouldRender
+    0,0%      3  DebrisEntity.getBoundingBoxForCulling
+    0,0%      3  940816032.handle
+    0,0%      1  942181271.accept
+-- incoming innermost
+    6,1%   1068  TerrainTiles$Layer.peek
+    2,2%    385  FarSprites$RibbonShape.set
+    1,5%    273  Sight.along
+    1,5%    260  QuadMesh.draw
+    1,5%    260  LssColumns.column
+    1,4%    252  NukeAfter.storm
+    1,3%    235  TrailModel.dissipation
+    1,3%    222  FarSprites.distance
+    1,2%    217  SoundFilters.open
+    1,1%    196  DynamicLights.level
+    1,1%    190  FarFlightView.collectTrails
+    1,0%    179  PlumeShape.segmentBox
+    0,9%    164  FireStorm$Grid.strengthAt
+    0,9%    164  FarFlightView.segment
+    0,9%    162  SmokeRibbons.polygonFill
+    0,9%    154  Thermal.integrate
+    0,8%    142  HeroTiles.rect
+    0,8%    136  LssColumns$Store.chunk
+    0,7%    132  TerrainTiles.wet
+    0,7%    128  PlumeShape.write
+    0,7%    127  FarSprites$RibbonShape.stripShare
+    0,6%    101  HeroTiles.gridLists
+    0,5%     96  OpenBox.clear
+    0,5%     93  GroundDust.bounds
+    0,5%     91  MovingLight.piece
+    0,5%     91  OpenAir.fill
+    0,5%     90  FarFlightView.end
+    0,5%     87  FarFlightView.mitre
+    0,5%     82  FireStorms.lambda$surface$0
+    0,4%     78  FxParticle.light
+-- native leaf <- caller
+    2,8%    492  JNI.invokePV <- RenderSystem.flipFrame
+    0,5%     81  GL45C.glNamedFramebufferTexture <- GlFramebuffer.bind
+    0,4%     66  GL30C.glBindFramebuffer <- GlStateManager._glBindFramebuffer
+    0,4%     66  GL11C.nglDrawElements <- GlStateManager.redirect$bfk000$iris$modify
+    0,1%     24  GL15C.nglBufferSubData <- VertexBuffer.redirect$eio000$immediatelyfast$optimizeVertexDataUploading
+    0,1%     23  JNI.invokeV <- RenderSystem.limitDisplayFPS
+    0,1%     21  GL11C.nglGetIntegerv <- MapLimiter.updateAvailableVRAM
+    0,1%     19  GL20C.glUseProgram <- GlStateManager._glUseProgram
+    0,1%     12  GL11C.glClear <- GlStateManager._clear
+    0,0%      8  GL20C.glUniform1i <- GlStateManager._glUniform1i
+    0,0%      8  GL30C.glBindVertexArray <- GlStateManager._glBindVertexArray
+    0,0%      8  GL45C.glCheckNamedFramebufferStatus <- GlFramebuffer.verify
+    0,0%      8  GL32C.nglMultiDrawElementsBaseVertex <- GLRenderDevice$ImmediateDrawCommandList.multiDrawElementsBaseVertex
+    0,0%      6  GL45C.glClearNamedFramebufferfi <- AbstractRenderPipeline.initDepthStencil
+    0,0%      5  GL12C.nglTexSubImage3D <- OpenAir.load
+
+===== idle15: samples java 2904 native 308; render thread CPU user 31,8% sys 1,1% (n=18, share of one core x16 cpus)
+-- leaf package
+   18,0%    579  incoming
+   16,9%    542  java
+   16,6%    534  fastutil
+   15,5%    499  mc.other
+   12,6%    404  xaero
+    9,6%    308  native: lwjgl(GL/GLFW call)
+    2,9%     92  neoforge
+    1,4%     45  sodium
+    1,2%     40  mc.renderer
+    1,1%     34  lambdynlights
+    1,0%     32  mc.multiplayer
+    0,8%     27  me.fzzyhmstrs
+    0,5%     17  dev.vox
+    0,3%     10  einstein.subtle_effects
+    0,2%      8  mc.particle
+    0,2%      6  pigcart.particlerain
+    0,2%      5  com.google
+    0,2%      5  flashback
+    0,1%      4  xyz.atmerek
+    0,1%      4  essential
+    0,1%      3  net.createmod
+    0,1%      3  create
+    0,1%      2  team.creative
+    0,1%      2  dev.tr7zw
+    0,1%      2  blaze3d
+-- phase
+   61,1%   1961  Minecraft.tick
+   34,3%   1101  other
+    4,1%    132  GameRenderer.renderLevel$mixinextras$wrapped$351
+    0,5%     17  LevelRenderer.renderLevel
+    0,0%      1  Gui.render
+-- incoming entry (outermost)
+   40,3%   1295  561957479.accept
+    6,2%    199  1207064195.accept
+    0,4%     13  EngineSound.tick
+    0,1%      2  923166023.handle
+    0,1%      2  940816032.handle
+    0,0%      1  LauncherEntity.tick
+    0,0%      1  936294577.accept
+    0,0%      1  1795596926.handle
+    0,0%      1  LauncherRenderer.shouldRender
+    0,0%      1  1161652996.handle
+-- incoming innermost
+   13,8%    442  TerrainTiles$Layer.peek
+    3,3%    107  NukeAfter.storm
+    2,6%     84  FxParticle.light
+    2,6%     82  FxParticle.tick
+    2,4%     78  LssColumns.column
+    2,1%     69  TerrainTiles.wet
+    1,9%     62  FxParticle.move
+    1,3%     41  OpenBox.clear
+    1,2%     39  FireStorm$Grid.strengthAt
+    1,1%     34  FireStorms.lambda$surface$0
+    1,0%     33  LssColumns$Store.chunk
+    1,0%     32  TerrainTiles.color
+    0,6%     19  FarTerrain.lambda$dust$1
+    0,6%     19  FlashMarksClient.shown
+    0,6%     18  FarSprites$RibbonShape.set
+    0,5%     16  Sight.along
+    0,5%     16  SoundFilters.open
+    0,4%     13  FarTerrain.lambda$of$0
+    0,4%     12  TerrainTiles.column
+    0,3%     10  FarFlightView.collectTrails
+    0,3%     10  FarTerrain.lambda$water$5
+    0,3%     10  SmokeRibbons.polygonFill
+    0,3%     10  FarTerrain.lambda$hard$3
+    0,3%      9  Thermal.integrate
+    0,3%      9  GroundDust.bounds
+    0,3%      9  Terrain.dustTop
+    0,2%      8  TerrainTiles$Columns.has
+    0,2%      8  FxPool.tick
+    0,2%      8  FarTerrain.lambda$sand$4
+    0,2%      8  TrailModel.dissipation
+-- native leaf <- caller
+    9,3%    300  JNI.invokeV <- RenderSystem.limitDisplayFPS
+    0,0%      1  GL15C.glBindBuffer <- PixelBuffers.glBindBuffer
+    0,0%      1  GL30C.glBindFramebuffer <- GlStateManager._glBindFramebuffer
+    0,0%      1  GL30C.glBindFramebuffer <- RenderTarget.handler$dpg000$sodium$blitToScreen
+    0,0%      1  GL11C.glClear <- GlStateManager._clear
+    0,0%      1  GL45C.glCheckNamedFramebufferStatus <- GlFramebuffer.verify
+    0,0%      1  GL20C.glUseProgram <- GlStateManager._glUseProgram
+    0,0%      1  GL32C.nglClientWaitSync <- Minecraft.handler$dno000$sodium$preRender
+    0,0%      1  GL11C.nglGetIntegerv <- MapLimiter.updateAvailableVRAM
+
+===== low<30: samples java 31641 native 621; render thread CPU user 86,2% sys 2,0% (n=133, share of one core x16 cpus)
+-- leaf package
+   46,6%  15044  incoming
+   15,4%   4953  java
+   12,2%   3952  fastutil
+   10,0%   3218  mc.other
+    4,3%   1401  xaero
+    1,9%    629  sodium
+    1,9%    616  native: lwjgl(GL/GLFW call)
+    1,1%    343  neoforge
+    0,9%    282  mc.renderer
+    0,7%    238  dev.vox
+    0,7%    210  blaze3d
+    0,5%    166  lambdynlights
+    0,5%    164  mc.particle
+    0,4%    145  mc.multiplayer
+    0,4%    138  me.fzzyhmstrs
+    0,3%    104  einstein.subtle_effects
+    0,2%     74  com.google
+    0,2%     63  mc.light
+    0,2%     63  pigcart.particlerain
+    0,2%     53  mc.gui
+    0,1%     45  org.joml
+    0,1%     38  lwjgl(GL/GLFW call)
+    0,1%     35  iris
+    0,1%     23  io.netty
+    0,1%     19  xyz.atmerek
+-- phase
+   52,6%  16955  Minecraft.tick
+   33,0%  10631  GameRenderer.renderLevel$mixinextras$wrapped$351
+    9,6%   3089  other
+    3,8%   1232  LevelRenderer.renderLevel
+    0,6%    208  Gui.render
+    0,3%     97  Window.updateDisplay
+    0,1%     40  GameRenderer.renderItemInHand
+    0,0%      4  LevelRenderer.setBlockDirty
+    0,0%      2  LevelRenderer.prepareCullFrustum
+    0,0%      2  LevelRenderer.blockChanged
+    0,0%      1  LevelRenderer.setSectionDirtyWithNeighbors
+    0,0%      1  LevelRenderer.addParticle
+-- incoming entry (outermost)
+   45,4%  14649  1207064195.accept
+   25,6%   8271  561957479.accept
+    0,6%    182  936294577.accept
+    0,5%    171  1795596926.handle
+    0,2%     75  EngineSound.tick
+    0,2%     71  Fragments$Fragment.tick
+    0,2%     61  LauncherRenderer.render
+    0,1%     44  1662070987.render
+    0,1%     40  SamRenderer.render
+    0,1%     38  MapScreen.render
+    0,1%     18  DebrisRenderer.render
+    0,0%     16  LauncherEntity.tick
+    0,0%     13  Fragments$Fragment.render
+    0,0%      7  249711330.accept
+    0,0%      5  1166800482.render
+    0,0%      5  StrikeProjectileRenderer.render
+    0,0%      5  1103954125.render
+    0,0%      4  140637790.handle
+    0,0%      4  923166023.handle
+    0,0%      4  500745387.handle
+    0,0%      3  663541618.handle
+    0,0%      2  StrikeProjectile.tick
+    0,0%      2  2106112063.accept
+    0,0%      2  2069475937.handle
+    0,0%      2  DebrisEntity.getBoundingBoxForCulling
+-- incoming innermost
+    8,7%   2814  TerrainTiles$Layer.peek
+    3,3%   1060  FarSprites.distance
+    3,1%    986  Sight.along
+    3,0%    983  FarSprites$RibbonShape.set
+    3,0%    981  TrailModel.dissipation
+    2,9%    934  FarFlightView.collectTrails
+    2,8%    901  LssColumns.column
+    2,3%    737  Thermal.integrate
+    1,8%    591  NukeAfter.storm
+    1,4%    442  LssColumns$Store.chunk
+    1,4%    436  FarFlightView.segment
+    1,3%    405  GroundDust.bounds
+    1,1%    359  FarTerrain.lambda$dust$1
+    1,0%    319  SmokeRibbons.polygonFill
+    1,0%    318  FarFlightView.end
+    0,9%    285  TerrainTiles.wet
+    0,9%    282  FireStorm$Grid.strengthAt
+    0,9%    280  OpenBox.clear
+    0,8%    266  FxParticle.light
+    0,8%    250  SmokePreparation.draw
+    0,8%    247  FxParticle.tick
+    0,8%    243  TrailModel.noise
+    0,7%    218  PlumeShape.segmentBox
+    0,7%    218  FxParticle.move
+    0,6%    197  HeroTiles.rect
+    0,6%    196  FarSprites$RibbonShape.stripShare
+    0,6%    194  HeroTiles.gridLists
+    0,6%    178  TerrainTiles.color
+    0,5%    166  1347421879.at
+    0,5%    162  CloudModel.ballHeight
+-- native leaf <- caller
+    0,5%    153  JNI.invokeV <- RenderSystem.limitDisplayFPS
+    0,2%     80  JNI.invokePV <- RenderSystem.flipFrame
+    0,1%     46  GL30C.glBindFramebuffer <- GlStateManager._glBindFramebuffer
+    0,1%     32  GL11C.nglDrawElements <- GlStateManager.redirect$bfk000$iris$modify
+    0,1%     31  GL45C.glNamedFramebufferTexture <- GlFramebuffer.bind
+    0,1%     22  GL45C.glCheckNamedFramebufferStatus <- GlFramebuffer.verify
+    0,1%     18  GL11C.glClear <- GlStateManager._clear
+    0,1%     17  GL20C.glUseProgram <- GlStateManager._glUseProgram
+    0,0%     16  GL15C.nglBufferSubData <- VertexBuffer.redirect$eio000$immediatelyfast$optimizeVertexDataUploading
+    0,0%     13  GL11C.nglTexImage2D <- PallPass.fire
+    0,0%      9  GL11C.nglTexSubImage2D <- DustWallPass.uploadSources
+    0,0%      8  GL45C.glCopyNamedBufferSubData <- UploadStream.commit
+    0,0%      6  GL45C.nglClearNamedFramebufferfv <- DepthFramebuffer.clear
+    0,0%      6  GL45C.glTextureStorage2D <- GlTexture.store
+    0,0%      5  GL20C.nglUniformMatrix4fv <- GlStateManager._glUniformMatrix4
+
+===== mid30-50: samples java 24325 native 469; render thread CPU user 92,6% sys 1,6% (n=84, share of one core x16 cpus)
+-- leaf package
+   46,3%  11475  incoming
+   16,5%   4097  java
+   10,3%   2553  fastutil
+   10,2%   2540  mc.other
+    5,1%   1271  xaero
+    1,9%    467  native: lwjgl(GL/GLFW call)
+    1,5%    378  sodium
+    1,2%    294  neoforge
+    1,0%    242  mc.renderer
+    0,9%    213  blaze3d
+    0,5%    135  mc.particle
+    0,5%    134  lambdynlights
+    0,5%    120  me.fzzyhmstrs
+    0,4%    111  dev.vox
+    0,4%    105  mc.multiplayer
+    0,3%     75  einstein.subtle_effects
+    0,2%     60  org.joml
+    0,2%     57  com.google
+    0,2%     53  mc.light
+    0,2%     50  lwjgl(GL/GLFW call)
+    0,2%     44  mc.gui
+    0,1%     33  pigcart.particlerain
+    0,1%     24  iris
+    0,1%     23  flashback
+    0,1%     20  essential
+-- phase
+   40,8%  10127  GameRenderer.renderLevel$mixinextras$wrapped$351
+   40,8%  10120  Minecraft.tick
+   10,9%   2693  other
+    5,8%   1431  LevelRenderer.renderLevel
+    1,0%    245  Gui.render
+    0,5%    120  Window.updateDisplay
+    0,2%     50  GameRenderer.renderItemInHand
+    0,0%      5  LevelRenderer.prepareCullFrustum
+    0,0%      2  LevelRenderer.setBlockDirty
+    0,0%      1  LevelRenderer.blockChanged
+-- incoming entry (outermost)
+   49,5%  12270  1207064195.accept
+   19,4%   4817  561957479.accept
+    0,7%    179  936294577.accept
+    0,4%     98  1795596926.handle
+    0,4%     90  EngineSound.tick
+    0,3%     86  LauncherRenderer.render
+    0,1%     37  SamRenderer.render
+    0,1%     35  Fragments$Fragment.tick
+    0,1%     31  1662070987.render
+    0,1%     19  1127050390.accept
+    0,1%     15  LauncherEntity.tick
+    0,1%     15  DebrisRenderer.render
+    0,1%     13  1103954125.render
+    0,0%     12  Fragments$Fragment.render
+    0,0%     10  1166800482.render
+    0,0%     10  500745387.handle
+    0,0%      8  140637790.handle
+    0,0%      6  StrikeProjectileRenderer.render
+    0,0%      5  940816032.handle
+    0,0%      4  2106112063.accept
+    0,0%      3  MapScreen.render
+    0,0%      2  249711330.accept
+    0,0%      2  663541618.handle
+    0,0%      1  1543737205.accept
+    0,0%      1  StrikeProjectile.tick
+-- incoming innermost
+    6,8%   1684  TerrainTiles$Layer.peek
+    5,1%   1254  FarSprites.distance
+    3,3%    827  Sight.along
+    3,2%    786  TrailModel.dissipation
+    2,5%    626  FarFlightView.collectTrails
+    2,1%    513  LssColumns.column
+    2,0%    486  Thermal.integrate
+    1,6%    406  FarSprites$RibbonShape.set
+    1,6%    388  FarFlightView.segment
+    1,3%    329  GroundDust.bounds
+    1,3%    328  NukeAfter.storm
+    1,1%    268  FarFlightView.end
+    1,1%    266  SmokeRibbons.polygonFill
+    1,0%    258  LssColumns$Store.chunk
+    1,0%    244  FarTerrain.lambda$dust$1
+    0,9%    231  HeroTiles.gridLists
+    0,9%    229  FireStorm$Grid.strengthAt
+    0,8%    209  SmokePreparation.draw
+    0,8%    200  PlumeShape.segmentBox
+    0,8%    191  TerrainTiles.wet
+    0,8%    187  FarSprites$RibbonShape.stripShare
+    0,7%    174  HeroTiles.rect
+    0,6%    144  FxParticle.light
+    0,5%    136  SmokeRibbons$Draw.taperNodes
+    0,5%    134  FxParticle.tick
+    0,5%    133  CloudModel.ballHeight
+    0,5%    133  BlackBody.xyz
+    0,5%    133  TrailModel.noise
+    0,5%    132  QuadMesh.draw
+    0,5%    131  TerrainTiles.color
+-- native leaf <- caller
+    0,4%    107  JNI.invokePV <- RenderSystem.flipFrame
+    0,2%     56  GL30C.glBindFramebuffer <- GlStateManager._glBindFramebuffer
+    0,2%     38  GL11C.nglDrawElements <- GlStateManager.redirect$bfk000$iris$modify
+    0,1%     26  GL45C.glNamedFramebufferTexture <- GlFramebuffer.bind
+    0,1%     20  GL20C.glUseProgram <- GlStateManager._glUseProgram
+    0,1%     15  GL11C.glClear <- GlStateManager._clear
+    0,1%     13  GL15C.nglBufferSubData <- VertexBuffer.redirect$eio000$immediatelyfast$optimizeVertexDataUploading
+    0,0%     10  GL45C.glCheckNamedFramebufferStatus <- GlFramebuffer.verify
+    0,0%      9  GL11C.nglTexImage2D <- PallPass.fire
+    0,0%      9  GL11C.nglGetIntegerv <- MapLimiter.updateAvailableVRAM
+    0,0%      7  GL12C.nglTexSubImage3D <- OpenAir.load
+    0,0%      6  GL45C.glCopyNamedBufferSubData <- UploadStream.commit
+    0,0%      6  GL20C.glUniform1i <- GlStateManager._glUniform1i
+    0,0%      5  GL30C.glBlitFramebuffer <- SeeThrough.blit
+    0,0%      5  GL11C.glDrawArrays <- FxBloom.pass

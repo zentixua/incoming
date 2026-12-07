@@ -1,0 +1,111 @@
+net.mehvahdjukaar.moonlight: 7916 samples, 6777 with incoming frames below it
+--
+    7888  net.mehvahdjukaar.moonlight.api.client.texture_renderer.RenderableDynamicTexture.tick <- net.minecraft.client.renderer.texture.TextureManager.tick
+      15  net.mehvahdjukaar.moonlight.api.client.texture_renderer.DynamicTextureRenderer$$Lambda+0x0000000083f8ae38.543716975.execute <- com.mojang.blaze3d.systems.RenderSystem.replayQueue
+       5  net.mehvahdjukaar.moonlight.api.client.texture_renderer.DynamicTextureRenderer.requestTexture <- net.mehvahdjukaar.vista.client.textures.perspective.LiveFeedTexturesManager$Handle.getTexture
+       3  net.mehvahdjukaar.moonlight.api.platform.configs.platform.ForgeConfigValue.get <- net.mehvahdjukaar.vista.client.renderer.TvBlockEntityRenderer.render
+       2  net.mehvahdjukaar.moonlight.api.platform.configs.platform.ForgeConfigValue.get <- net.mehvahdjukaar.vista.configs.CommonConfigs.doesTvNeedExternalPower
+       1  net.mehvahdjukaar.moonlight.api.platform.configs.platform.ForgeConfigValue.get <- net.mehvahdjukaar.vista.configs.CommonConfigs.doesTvConsumeForgeEnergy
+       1  net.mehvahdjukaar.moonlight.core.misc.ResourceLocationSanityCheck.validateNamespace <- net.minecraft.resources.ResourceLocation.handler$gna000$moonlight$validateValidNamespace
+       1  net.mehvahdjukaar.moonlight.api.platform.configs.platform.ForgeConfigValue.get <- net.mehvahdjukaar.vista.common.tv.TVBlockEntity.onTick
+--
+     609  ua.zentix.incoming.client.far.FarSprites.distance
+     454  ua.zentix.incoming.client.fx.plume.TrailModel.dissipation
+     375  java.lang.StrictMath.expm1
+     311  ua.zentix.incoming.client.far.FarFlightView.collectTrails
+     268  ua.zentix.incoming.client.far.FarSprites$RibbonShape.set
+     261  it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.get
+     218  java.lang.StrictMath.hypot
+     208  ua.zentix.incoming.client.fx.smoke.GroundDust.bounds
+     205  ua.zentix.incoming.client.far.FarFlightView.segment
+     151  ua.zentix.incoming.client.map.LssColumns.column
+     147  ua.zentix.incoming.client.far.FarFlightView.end
+     143  java.lang.FdLibm$Expm1.compute
+--
+    7888  RenderableDynamicTexture.tick > RenderableDynamicTexture.redraw > RenderableDynamicTexture.renderCall > 565160676.execute > RenderableDynamicTexture.lambda$redraw$0 > 1239439767.accept > PerspectiveTexture.lambda$static$0 > LiveFeedTexture.refresh > AdaptiveUpdateScheduler.runIfShouldUpdate > 
+      15  543716975.execute > DynamicTextureRenderer.lambda$requestTexture$2 > RenderableDynamicTexture.redraw > RenderableDynamicTexture.renderCall > 565160676.execute > RenderableDynamicTexture.lambda$redraw$0 > 1239439767.accept > PerspectiveTexture.lambda$static$0 > LiveFeedTexture.refresh > 
+       7  ForgeConfigValue.get > ForgeConfigValue.pollChanged > Objects.equals > 
+       2  DynamicTextureRenderer.requestTexture > LocalCache.computeIfAbsent > LocalCache.compute > LocalCache$Segment.compute > LocalCache$Segment.recordWrite > 
+       2  DynamicTextureRenderer.requestTexture > LocalCache.computeIfAbsent > LocalCache.compute > 
+       1  DynamicTextureRenderer.requestTexture > LocalCache.computeIfAbsent > LocalCache.compute > LocalCache$Segment.compute > LocalCache$AccessQueue.remove > LocalCache.connectAccessOrder > 
+       1  ResourceLocationSanityCheck.validateNamespace > 
+xaero.map: 8044 samples, 0 with incoming frames below it
+--
+    7230  xaero.map.events.ClientEventsNeoForge.renderTickPost <- java.lang.invoke.DirectMethodHandle$Holder.invokeVirtual
+     483  xaero.map.region.MapTileChunk.updateBuffers <- java.lang.invoke.LambdaForm$DMH+0x000000008227f000.938011952.invokeVirtual
+     111  xaero.map.gui.GuiMap.render <- net.minecraft.client.gui.screens.Screen.renderWithTooltip
+      75  xaero.map.region.MapTileChunk.setTile <- java.lang.invoke.LambdaForm$DMH+0x0000000082281400.691070869.invokeVirtual
+      35  xaero.map.MapProcessor.getMinimapMapRegion <- xaero.common.mods.SupportXaeroWorldmap.renderChunks
+      30  xaero.map.MapProcessor.getLeafMapRegion <- java.lang.invoke.LambdaForm$DMH+0x000000008227c000.1418704563.invokeVirtual
+      16  xaero.map.config.util.WorldMapClientConfigUtils.getEffectiveCaveModeAllowed <- xaero.common.mods.SupportXaeroWorldmap.getCaveModeType
+       9  xaero.map.core.XaeroWorldMapCore.onRenderCall <- net.minecraft.client.Minecraft.modify$fbp000$xaeroworldmap$onRenderCall
+       8  xaero.map.region.OverlayManager.getOriginal <- java.lang.invoke.LambdaForm$DMH+0x00000000802b8400.7395550.invokeVirtual
+       5  xaero.map.world.MapWorld.createDimensionUnsynced <- xaero.common.mods.SupportXaeroWorldmap.getMultiworldIdUnsynced
+       5  xaero.map.region.LayeredRegionManager.bumpLoadedRegion <- xaero.common.mods.SupportXaeroWorldmap.bumpLoadedRegion
+       5  xaero.map.MapProcessor.beforeMinimapRegionRender <- xaero.common.mods.SupportXaeroWorldmap.renderChunks
+--
+    1831  xaero.map.region.MapPixel.getPixelColours
+    1378  java.util.HashMap.getNode
+     773  net.neoforged.neoforge.registries.BaseMappedRegistry.resolve
+     460  xaero.map.region.texture.RegionTexture.uploadBuffer
+     363  net.minecraft.client.color.block.BlockColors.getColor
+     330  xaero.map.region.MapBlock.getPixelColour
+     276  it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.get
+     218  net.minecraft.world.level.chunk.PalettedContainer.get
+     216  xaero.map.region.MapBlock.fixHeightType
+     182  xaero.map.biome.BiomeColorCalculator.getBiomeColor
+     182  java.lang.String.hashCode
+     138  java.util.Hashtable.get
+--
+    1572  ClientEventsNeoForge.renderTickPost > ClientEvents.handleRenderTick > MapProcessor.onRenderProcess > LeafRegionTexture.preUpload > MapTileChunk.updateBuffers > MapBlock.getPixelColour > MapPixel.getPixelColours > Overlay.getPixelColour > MapPixel.getPixelColours > 
+    1412  ClientEventsNeoForge.renderTickPost > ClientEvents.handleRenderTick > MapProcessor.onRenderProcess > LeafRegionTexture.preUpload > MapTileChunk.updateBuffers > MapBlock.getPixelColour > MapPixel.getPixelColours > 
+    1261  ClientEventsNeoForge.renderTickPost > ClientEvents.handleRenderTick > MapProcessor.onRenderProcess > LeafRegionTexture.preUpload > MapTileChunk.updateBuffers > MapBlock.getPixelColour > MapPixel.getPixelColours > BlockTintProvider.getBiomeColor > BlockColors.getColor > 
+     460  ClientEventsNeoForge.renderTickPost > ClientEvents.handleRenderTick > MapProcessor.onRenderProcess > RegionTexture.uploadBuffer > 
+     353  ClientEventsNeoForge.renderTickPost > ClientEvents.handleRenderTick > MapProcessor.onRenderProcess > LeafRegionTexture.preUpload > MapTileChunk.updateBuffers > MapBlock.getPixelColour > MapPixel.getPixelColours > BlockTextureColorUtils.getBlockTextureColor > BlockTextureColorUtils.wrapMethod$iol000$incoming$lockColor >
+     333  ClientEventsNeoForge.renderTickPost > ClientEvents.handleRenderTick > MapProcessor.onRenderProcess > MapWriter.onRender > MapWriter.writeMap > MapWriter.writeChunk > MapWriter.loadPixel > BlockAndTintGetter.getBrightness > LightEngine.getLightValue > 
+     278  ClientEventsNeoForge.renderTickPost > ClientEvents.handleRenderTick > MapProcessor.onRenderProcess > LeafRegionTexture.preUpload > MapTileChunk.updateBuffers > MapBlock.getPixelColour > 
+     227  ClientEventsNeoForge.renderTickPost > ClientEvents.handleRenderTick > MapProcessor.onRenderProcess > MapWriter.onRender > MapWriter.writeMap > MapWriter.writeChunk > MapWriter.loadPixel > LevelChunk.getBlockState > LevelChunkSection.getBlockState > 
+     203  ClientEventsNeoForge.renderTickPost > ClientEvents.handleRenderTick > MapProcessor.onRenderProcess > LeafRegionTexture.preUpload > MapTileChunk.updateBuffers > MapBlock.getPixelColour > MapPixel.getPixelColours > MapBlock.fixHeightType > 
+     199  ClientEventsNeoForge.renderTickPost > ClientEvents.handleRenderTick > MapProcessor.onRenderProcess > MapWriter.onRender > MapWriter.writeMap > MapWriter.writeChunk > MapTileChunk.updateBuffers > MapBlock.getPixelColour > MapPixel.getPixelColours > 
+     148  MapTileChunk.updateBuffers > MapBlock.getPixelColour > MapPixel.getPixelColours > 
+      88  MapTileChunk.updateBuffers > MapBlock.getPixelColour > MapPixel.getPixelColours > BlockTintProvider.getBiomeColor > BlockColors.getColor > 1608080402.getColor > BlockColors.lambda$createDefault$1 > BiomeColors.getAverageGrassColor > BiomeColors.getAverageColor > 
+einstein.subtle_effects: 3473 samples, 0 with incoming frames below it
+--
+    1035  einstein.subtle_effects.ticking.FireflyManager.tick <- net.minecraft.client.multiplayer.ClientLevel.handler$zim000$subtle_effects$animateTick
+     882  einstein.subtle_effects.ticking.BiomeEffectsManager.tick <- net.minecraft.client.multiplayer.ClientLevel.handler$zim000$subtle_effects$animateTick
+     583  einstein.subtle_effects.SubtleEffectsNeoForgeClient$$Lambda+0x00000000816dc538.923987902.accept <- net.neoforged.bus.ConsumerEventHandler.invoke
+     244  einstein.subtle_effects.ticking.tickers.ChestBlockEntityTicker.trySpawn <- net.minecraft.client.multiplayer.ClientLevel.handler$zim000$subtle_effects$animateTick
+     201  einstein.subtle_effects.init.ModBlockTickers$$Lambda+0x000000008169c8e8.1784992878.test <- net.minecraft.client.multiplayer.ClientLevel.md94ef9e$subtle_effects$lambda$animateTick$0$0
+     170  einstein.subtle_effects.particle.BaseWaterfallParticle.tick <- net.minecraft.client.particle.ParticleEngine.mixinextras$bridge$tick$82
+     150  einstein.subtle_effects.particle.BaseWaterfallParticle.render <- net.minecraft.client.particle.ParticleEngine.render
+      52  einstein.subtle_effects.init.ModBlockTickers$$Lambda+0x00000000816994c8.2056405868.test <- net.minecraft.client.multiplayer.ClientLevel.md94ef9e$subtle_effects$lambda$animateTick$0$0
+      46  einstein.subtle_effects.init.ModBlockTickers$$Lambda+0x0000000081698c78.414474102.test <- net.minecraft.client.multiplayer.ClientLevel.md94ef9e$subtle_effects$lambda$animateTick$0$0
+      30  einstein.subtle_effects.particle.ItemRarityParticle.tick <- net.minecraft.client.particle.ParticleEngine.mixinextras$bridge$tick$82
+      19  einstein.subtle_effects.ticking.SparkProviderManager.tick <- net.minecraft.client.multiplayer.ClientLevel.handler$zim000$subtle_effects$animateTick
+      16  einstein.subtle_effects.ticking.tickers.entity.EntityTickerManager.updateTickersForEntity <- net.minecraft.client.multiplayer.ClientLevel.handler$zim000$subtle_effects$entityTick
+--
+     836  net.minecraft.world.level.biome.BiomeManager.getBiome
+     319  net.minecraft.world.level.chunk.PalettedContainer.get
+     236  me.fzzyhmstrs.fzzy_config.validation.ValidatedLazyField.getStoredValue
+     152  java.util.HashMap.getNode
+     151  me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedCondition$ConditionSupplierImpl.get
+     142  it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.get
+      92  java.util.stream.AbstractPipeline.copyIntoWithCancel
+      85  einstein.subtle_effects.ticking.tickers.TickerManager.lambda$tick$0
+      77  net.minecraft.world.entity.LivingEntity.getHealth
+      76  java.util.HashMap$TreeNode.getTreeNode
+      72  net.minecraft.world.level.Level.getChunk
+      68  java.util.ArrayList.indexOfRange
+--
+     476  BiomeEffectsManager.tick > LevelReader.getBiome > BiomeManager.getBiome > 
+     359  FireflyManager.tick > LevelReader.getBiome > BiomeManager.getBiome > 
+     133  BaseWaterfallParticle.render > TextureSheetParticle.render > SingleQuadParticle.render > SingleQuadParticle.handler$eac000$sodium$render > SingleQuadParticle.sodium$emitVertices > Particle.getLightColor > Particle.wrapMethod$ipo000$contraptionlights$tintParticle > 20917421.call > Particle.mixinextras$bridge$getLightCol
+     121  BaseWaterfallParticle.tick > Particle.tick > Particle.move > Particle.wrapMethod$hnf000$sable$moveWithSubLevels > 776251925.call > Particle.mixinextras$bridge$move$mixinextras$wrapped$90$91 > Particle.move$mixinextras$wrapped$90 > Entity.collideBoundingBox > Entity.lithium$CollideMovement > 
+     116  1784992878.test > ModBlockTickers.lambda$init$29 > ValidatedCondition.get > ValidatedCondition$ConditionSupplierImpl.get > ValidatedCondition$ConditionSupplierImpl.get > 149514506.get > ModConfigs.lambda$conditional$2 > ReferencePipeline.allMatch > AbstractPipeline.evaluate > 
+      87  FireflyManager.tick > BlockAndTintGetter.getBrightness > LightEngine.getLightValue > SkyLightSectionStorage.getLightValue > SkyLightSectionStorage.getLightValue > LayerLightSectionStorage.getDataLayer > DataLayerStorageMap.getLayer > Long2ObjectOpenHashMap.get > 
+      86  923987902.accept > SubtleEffectsNeoForgeClient.lambda$new$8 > SubtleEffectsClient.clientTick > TickerManager.tick > ArrayList.forEach > 142106059.accept > TickerManager.lambda$tick$0 > EntityTicker.tick > SimpleTicker.entityTick > 
+      85  923987902.accept > SubtleEffectsNeoForgeClient.lambda$new$8 > SubtleEffectsClient.clientTick > TickerManager.tick > ArrayList.forEach > 142106059.accept > TickerManager.lambda$tick$0 > 
+      84  BiomeEffectsManager.tick > ValidatedCondition.get > ValidatedMapped.get > ValidatedField.get > ValidatedLazyField.getStoredValue > 
+      77  923987902.accept > SubtleEffectsNeoForgeClient.lambda$new$8 > SubtleEffectsClient.clientTick > TickerManager.tick > ArrayList.forEach > 142106059.accept > TickerManager.lambda$tick$0 > EntityTicker.tick > LivingEntity.isAlive > 
+      76  ChestBlockEntityTicker.trySpawn > Level.getBlockEntity > LevelChunk.getBlockEntity > HashMap.remove > HashMap.removeNode > HashMap$TreeNode.getTreeNode > 
+      67  923987902.accept > SubtleEffectsNeoForgeClient.lambda$new$8 > SubtleEffectsClient.clientTick > TickerManager.tick > ArrayList.forEach > 142106059.accept > TickerManager.lambda$tick$0 > EntityTicker.tick > EntityTickerManager.isEntityInRange > 
