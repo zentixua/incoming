@@ -21,9 +21,13 @@ paths:
   - In-memory unready chunk (`Terrain.inMemory`) answers with its heightmap at once; else the first query returns null
     and requests chunk-file `Heightmaps` on the chunk I/O thread (`chunkScanner`, like `DiskStatus.scan`; sees unsaved
     data, writes queue before later reads). The same queue serves player chunks: ≤ `MAX_READS` (64) in flight, the rest
-    queued (sensor queries before lookahead preorders; a repeat query promotes a waiting preorder). Live orders incl.
-    generator ≤ 8192, preorders ≤ half; within the limit nothing drops, else neighbouring flights and disk speed would
-    decide admission.
+    queued (sensor queries before lookahead preorders, each FIFO by first ask; a repeat query promotes a waiting
+    preorder). Live orders incl. generator ≤ 8192, preorders ≤ half; within the limit admission drops nothing, else
+    neighbouring flights and disk speed would decide it. An order lives while asked: every repeat renews it, and one
+    unasked for `LEASE_TICKS` (60 = 3 × `RENEW_TICKS`, the 20-tick preorder period) is dropped before its read or
+    generation (sweep every `RENEW_TICKS`); without it the `cpu-raid` client scenario fills the queue to the 8192 cap
+    and keeps generating 33 s after the last impact. Requesters must re-ask within `RENEW_TICKS` while they still need
+    the chunk.
   - Answers publish only at world-tick end (`publish`): mid-tick answers make one corridor column see data its neighbour
     lacks, so flight depends on disk speed.
   - Absent/partial disk chunk: generator on one background thread (shared Minecraft pool, one order at a time), nodes
