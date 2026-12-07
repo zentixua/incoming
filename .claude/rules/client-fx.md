@@ -23,9 +23,7 @@ paths:
   `NukeLight.prepared`, exposure and fog belong to the view; body flash, hearing, concussion and camera shake belong to
   the player. A delayed smoke worker must capture its own Draw, never the currently bound view's static job.
   Secondary visibility rays have per-view tick budgets (16 terrain traces, 8 glowing-ball checks; no catch-up burst).
-  Every view of one frame time shares what no eye changes: a trail point's law (place, width, depth, albedo) is laid by
-  the first view of the frame and taken by the rest (`FarFlightView.LAW_T`, keyed by frame time, record number and
-  birth); each view lays its own ends, culling and pieces (`TrailViewsTest`: four feeds byte-identical with and without).
+  Views of one frame time reuse the first one's trail point laws (`FarFlightView.LAW_T`; `TrailViewsTest`).
   Preserve initializer sentinels too: bloom texture/FBO arrays start at -1, never zero/default framebuffer.
   Regression fixture: `tools/client_scenario.sh viewfx vista`, `INCOMING_VIEWFX_FEEDS=4` for four TVs, `INCOMING_VIEWFX_STRIKES=100` for raid cost; omit `vista` for
   the ordinary renderer. Vista/Moonlight are scenario-only runtime mods; no production dependency or camera-mod mixin.
@@ -352,14 +350,8 @@ paths:
   `LaunchCloud.column`: ṁ/u(x) per meter, u(x) = u₀·B·d′/x, Pope), at the nozzle's current place, and when the jet has let
   go of the ground, at the place it had (else nothing below ~38 m). Their axis bends with the trail's (else a fold).
   Trail points take no budget room.
-  A raid fills the point ring (16 384) and most of its pieces lie off the frame: a piece, node or trail end whose sphere
-  (ends plus `FarFlightView.REACH` half-widths and 5σ: strip corners, end disc, elbow and cap tube ends) lies outside the
-  view's cone with the eye beyond its diameter lays nothing and is skipped (`unseen`); what it leaves its neighbours (the
-  across vector at its end, the arriving share, a node's mitre, a first end's across vector) is worked out only when a
-  drawn piece takes it (`resolve`, `rejoin`, `capNow`), and an end's colour and air share only for drawn pieces
-  (`optics`). The frame stays the same to the byte (`TrailCullTest`, cull off against on from 288 views of `TrailRaid`).
-  Bench `TrailCostTest` (16 384 points, 420 trails): 13.3–13.9 → 8.3–9.0 ms per frame; what is left is each point's law
-  (look, bend, its end) every frame, worked out once per frame for all views (secondary views, above).
+  Off-frame pieces, nodes and ends (`unseen`: `REACH` half-widths + 5σ outside the view cone) are skipped; neighbour
+  shares, `optics` only for drawn ones; frame byte-identical (`TrailCullTest`, `TrailCostTest`).
   The ribbon is the trail at every width (`FarSprites.ribbon`, `fx/layer/RibbonNoise`, `fx.fsh` `ribbonAlpha`): a
   camera-facing strip whose fragments draw the law's Gaussian tube seen across, τ(y) = τ₀·e^(−y²/2σ²), out to where the
   depth falls to `RibbonNoise.EDGE_TAU` (3–5σ; τ₀ in the `Emit` byte). Pieces are a strip's width long or more
@@ -383,24 +375,21 @@ paths:
   lowered by as much, and fades out over the last doubling of depth before the threshold (`FarSprites.Ribbons.end`; a cut blinked
   torn clumps off, `RibbonFadeTest`). Pieces enter the plan and fill budget (below); wide ones draw at
   half resolution. Puff trails (`Puffs.trail`, below) are the same ribbons through `Sink.strip` (`SmokeRibbons.strip`; `StripJoint`: no across vector across runs;
-  never `MatterRows` capsules). The Shahed-136 and the cruise missile lay a trail only while their booster burns
-  (`FarLookTest`).
-  Matter at a point closer to the nozzle than the visible torch (`TrailModel.emerged`: path flown since its birth
-  against the flame's length now; age × speed holed a SAM launch's trail) is still the flame (smoke over fire: a
-  dark clump). A trail with a real burnout section (`Trail.reach`, `Article.burnPath`:
-  Grad 683·1.9/2 ≈ 650 m) lies along that section, past the flame phase at game speed (smoke without fire, not physical). The matter per meter is the
+  never `MatterRows` capsules). Shahed-136 and cruise missile trails only while the booster burns (`FarLookTest`).
+  Matter nearer the nozzle than the visible torch (`TrailModel.emerged`: path flown since birth against the flame's
+  length now; age × speed holed a SAM launch's trail) is still flame (smoke over fire: a dark clump). A trail with a real
+  burnout section (`Trail.reach`, `Article.burnPath`: Grad 683·1.9/2 ≈ 650 m) lies along it, past the flame phase at game
+  speed (smoke without fire, not physical). Matter per meter is the
   real flow over the real path (`Trail.inverseSpeed`: t/section, not 1/the projectile's speed; `FarFlightView.laying`,
   `FarFlightViewTest.gradTrailCoversTheRealBurnPath`). The Grad's ribbon runs from the first tick of acceleration
-  (`FarLook.ignition`; ignited in the tube, a wider ribbon would stick out). Points come every `Trail.step` ticks
-  at each nozzle (the B-2 has four trails).
-  The trail's width is not Briggs's σ_y·σ_z (minutes-averaged, with the plume's wobble: too wide).
-  Distant readings of `FarFlight.INTERCEPTOR` continue the entity's UUID until the break message (`ended`): else a track living
-  only on the entity leaves the draw before the march regime; `SamTrailScreenTest` goes from the packet to the vertices and the raster alpha of the
-  real textures at 15/30/60 s. The trail is laid all at once as a puff: the width is the relative dispersion of Richardson–
-  Obukhov g·ε·t³/6 (ε by class, `TrailModel.dissipation`), not wider than Briggs, and the rest from Briggs is the bends of the
-  axis (`TrailModel.wander`: random Fourier modes over the eddy octaves along the point's path, `TrailPoints.clearance`, not
-  into the ground; eddies smaller than the trail and smaller than four point steps are not drawn, or the segments would break
-  into a zigzag).
+  (`FarLook.ignition`; ignited in the tube, a wider ribbon would stick out). A point every `Trail.step` ticks per nozzle
+  (B-2: four).
+  Distant readings of `FarFlight.INTERCEPTOR` keep the entity's UUID until the break message (`ended`): else an entity-only
+  track leaves the draw before the march regime (`SamTrailScreenTest`: packet to vertices and raster alpha, 15/30/60 s).
+  Width is not Briggs's σ_y·σ_z (minutes-averaged with the plume's wobble: too wide) but the puff's relative dispersion,
+  Richardson–Obukhov g·ε·t³/6 (ε by class, `TrailModel.dissipation`), capped by Briggs; the rest is axis bends
+  (`TrailModel.wander`: random Fourier modes over eddy octaves along the path, above ground by `TrailPoints.clearance`;
+  eddies under the trail's width or four point steps dropped: zigzag).
 
 - Eye adaptation is one per frame for all the light of conventional weapons (`Sight.exposure`, `FarView.exposure`:
   sky light plus fire light at the eye: balls, puddles, fires and debris of this frame — `HeatPass` collects them before
