@@ -203,7 +203,7 @@ public final class NuclearKeyGameTests {
         int flight = IncomingConfig.SERVER.nukeFlightTime.get();
         StrikeGameTests.afterTest(h, () -> {
             NuclearKeys.cancelAll(level.getServer(), List.of(), null, "check completed");
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
             VirtualFlights.get(level).clear(level, p -> p instanceof IcbmEntity);
             level.getEntities(EntityTypeTest.forClass(IcbmEntity.class), e -> true).forEach(Entity::discard);
             level.getEntitiesOfClass(LauncherEntity.class, h.getBounds().inflate(64)).forEach(Entity::discard);

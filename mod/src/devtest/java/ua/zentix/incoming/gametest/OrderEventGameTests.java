@@ -319,7 +319,7 @@ public final class OrderEventGameTests {
         int flight = IncomingConfig.SERVER.nukeFlightTime.get();
         boolean enabled = IncomingConfig.SERVER.nukeEnabled.get();
         StrikeGameTests.afterTest(h, () -> {
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
             VirtualFlights.get(level).clear(level, p -> p instanceof IcbmEntity);
             level.getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(IcbmEntity.class), e -> true).forEach(Entity::discard);
             IncomingConfig.SERVER.nukeFlightTime.set(flight);
@@ -393,7 +393,7 @@ public final class OrderEventGameTests {
         ServerLevel level = h.getLevel();
         boolean enabled = IncomingConfig.SERVER.nukeEnabled.get();
         StrikeGameTests.afterTest(h, () -> {
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
             IncomingConfig.SERVER.nukeEnabled.set(enabled);
         });
         IncomingConfig.SERVER.nukeEnabled.set(true);

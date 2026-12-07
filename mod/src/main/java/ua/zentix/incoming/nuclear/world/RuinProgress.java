@@ -14,6 +14,8 @@ import java.util.Map;
 final class RuinProgress extends SavedData {
     static final class Pass {
         long cursor;
+        /** Positions of the last built layout ({@code RuinSettle}); -1: not built yet. */
+        long total = -1;
         boolean complete;
         final LongOpenHashSet pending = new LongOpenHashSet();
     }
@@ -26,6 +28,12 @@ final class RuinProgress extends SavedData {
 
     Pass pass(int id) {
         return passes.computeIfAbsent(id, ignored -> new Pass());
+    }
+
+    /** Detonation {@code id}'s pass, or null if none was ever started (does not create one). */
+    @org.jetbrains.annotations.Nullable
+    Pass passIfPresent(int id) {
+        return passes.get(id);
     }
 
     static RuinProgress load(CompoundTag tag, HolderLookup.Provider registries) {
@@ -41,6 +49,7 @@ final class RuinProgress extends SavedData {
             p.cursor = saved.getBoolean("radial") && saved.getBoolean("on_disk") ? Math.max(0, saved.getLong("cursor")) : 0;
             p.complete = saved.getBoolean("radial") && saved.getBoolean("complete");
             p.pending.addAll(new LongOpenHashSet(saved.getLongArray("pending")));
+            p.total = saved.contains("total") ? saved.getLong("total") : -1;
         }
         return progress;
     }
@@ -54,6 +63,7 @@ final class RuinProgress extends SavedData {
             saved.putBoolean("on_disk", true);
             saved.putBoolean("complete", p.complete);
             saved.putLongArray("pending", p.pending.toLongArray());
+            saved.putLong("total", p.total);
             tag.put(Integer.toString(id), saved);
         });
         return tag;

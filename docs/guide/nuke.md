@@ -242,8 +242,12 @@ The host or an operator can end everything nuclear at once with `/incoming clear
 it makes the world forget past nuclear blasts: for every player the mushroom cloud, the dust wave and the smoke, the
 firestorm and black rain disappear, and fallout stops irradiating. What the blast already did stays: ruins and
 scorched ground, blocks that are burning (ordinary fire, burning out as usual) and the dose players have taken
-(`/incoming radiation clear` removes it). The ruin zone stops growing, so chunks it had not reached yet stay as they
-were. An ordinary player's `/incoming clear` only recalls their own conventional strikes.
+(`/incoming radiation clear` removes it). Everywhere the blast wave had already reached, the ruins are finished as
+without the clear, the fires they start included (ordinary fire): the server keeps applying them to saved chunks there,
+with nobody near and after a restart, a chunk loaded later still gets them, and an unfinished crater is dug to the end. Chunks the wave had not
+reached yet stay as they were. The clear's message says how many blasts' ruins are still being finished, and
+`/incoming status` shows each one's progress. An ordinary player's `/incoming clear` only recalls their own
+conventional strikes.
 
 ### Saved ruins beyond view distance
 
@@ -253,3 +257,6 @@ these changes through their normal updates. The pass expands outward from the bu
 Concurrency follows spare server time and available memory. Simultaneous strikes share preparation memory across
 dimensions; busy preparation can leave distant updates for this background pass. Player-visible ruins take priority.
 The pass resumes after a server restart and also catches up retained nuclear strikes from older versions.
+`/incoming status` lists every blast whose ruins are still being applied: waiting for its wave to cross the zone,
+queued behind another blast, or in progress, with how many of the zone's chunks it has checked once it has counted
+them.

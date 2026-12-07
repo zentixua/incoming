@@ -129,6 +129,22 @@ public final class NuclearEvents extends SavedData {
         ).apply(i, Impact::new));
     }
 
+    /**
+     * A detonation ended by {@link #clear} at game tick {@code until}: its ruins finish in the chunks its wave had reached by
+     * then ({@code ScarQueue.reached}: wave arrival at the chunk centre, as the ruin queue applies them), the rest of its
+     * ruin zone stays as it was.
+     *
+     * @param fires its ruins light fires as they would have without the clear: it was still a live detonation, not one
+     *              forgotten days after its burst ({@link #past}), whose fires were long out
+     */
+    public record Cleared(Detonation detonation, long until, boolean fires) {
+        static final Codec<Cleared> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Detonation.CODEC.fieldOf("detonation").forGetter(Cleared::detonation),
+                Codec.LONG.fieldOf("until").forGetter(Cleared::until),
+                Codec.BOOL.optionalFieldOf("fires", false).forGetter(Cleared::fires)
+        ).apply(i, Cleared::new));
+    }
+
     private final List<Detonation> detonations = new ArrayList<>();
     /** Nuclear rounds whose impact work runs, by detonation number (saved: a restart mid-front keeps them). */
     private final Map<Integer, Impact> impacts = new LinkedHashMap<>();
@@ -141,6 +157,11 @@ public final class NuclearEvents extends SavedData {
      * when the field's peak at its youngest ground age falls below the floor: years of world time at ground zero.
      */
     private final List<Detonation> grounds = new ArrayList<>();
+    /**
+     * Detonations an operator's clear ended ({@link #clear}): no air, fallout or late exposure, only their ruins and
+     * crater finishing where the wave had already arrived. Kept like {@link #past}: a chunk loaded later still gets them.
+     */
+    private final List<Cleared> cleared = new ArrayList<>();
     private final List<ScheduledStrike> scheduled = new ArrayList<>();
     /** Unfinished craters: detonation number → number of chunks already dug. */
     private final Map<Integer, Integer> craters = new LinkedHashMap<>();
@@ -256,6 +277,18 @@ public final class NuclearEvents extends SavedData {
 
     public boolean isPast(int id) {
         return past.stream().anyMatch(d -> d.id() == id);
+    }
+
+    /** Detonations ended by an operator's clear whose ruins still finish where their wave had reached ({@link Cleared}). */
+    public List<Cleared> cleared() {
+        return java.util.Collections.unmodifiableList(cleared);
+    }
+
+    /** Detonation {@code id} as ended by a clear, or null. */
+    @org.jetbrains.annotations.Nullable
+    public Cleared cleared(int id) {
+        for (Cleared c : cleared) if (c.detonation().id() == id) return c;
+        return null;
     }
 
     public List<ScheduledStrike> scheduled() {
@@ -625,11 +658,33 @@ public final class NuclearEvents extends SavedData {
     }
 
     /**
-     * Cancel: scheduled strikes canceled, detonations forgotten — no more fallout or destruction in chunks loaded later.
-     * Existing destruction remains. Detonation numbers keep increasing (chunk marks remain valid).
+     * Cancel at game tick {@code now}: scheduled strikes canceled, detonations forgotten — no more air, fallout or late
+     * exposure. What their blast already did stays and finishes: each burst detonation is kept as {@link Cleared} at
+     * {@code now}, with its unfinished crater, so its ruins (with their fires, as without the clear) keep settling where
+     * its wave had reached and nowhere beyond.
+     * Detonation numbers keep increasing (chunk marks remain valid).
      */
-    public int clear() {
+    public int clear(long now) {
         int n = scheduled.size() + detonations.size();
+        for (Detonation d : past) if (cleared(d.id()) == null) cleared.add(new Cleared(d, now, false));
+        for (Detonation d : detonations) if (cleared(d.id()) == null) cleared.add(new Cleared(d, now, true));
+        forget();
+        craters.keySet().removeIf(id -> cleared(id) == null);
+        craterGrounds.keySet().retainAll(craters.keySet());
+        return n;
+    }
+
+    /** For tests: forget every detonation, cleared ones and craters included, as a fresh world (fixture cleanup). */
+    public int resetForTest() {
+        int n = scheduled.size() + detonations.size();
+        forget();
+        cleared.clear();
+        craters.clear();
+        craterGrounds.clear();
+        return n;
+    }
+
+    private void forget() {
         scheduled.clear();
         detonations.clear();
         impacts.clear();
@@ -637,14 +692,11 @@ public final class NuclearEvents extends SavedData {
         materialEpoch++;
         materials.clear();
         encoding.clear();
-        craters.clear();
-        craterGrounds.clear();
         grounds.clear();
         clocks.clear();
         histories.clear();
         steps.clear();
         setDirty();
-        return n;
     }
 
     /**
@@ -681,7 +733,8 @@ public final class NuclearEvents extends SavedData {
         if (histories.keySet().removeIf(id -> !kept.contains(id))) setDirty();
         steps.keySet().removeIf(id -> !kept.contains(id));
         // a crater keeps digging after its detonation is forgotten: its progress stays until it is done
-        if (craters.keySet().removeIf(id -> detonations.stream().noneMatch(d -> d.id() == id) && past.stream().noneMatch(d -> d.id() == id))) setDirty();
+        if (craters.keySet().removeIf(id -> detonations.stream().noneMatch(d -> d.id() == id) && past.stream().noneMatch(d -> d.id() == id)
+                && cleared(id) == null)) setDirty();
         if (craterGrounds.keySet().removeIf(id -> !craters.containsKey(id))) setDirty();
     }
 
@@ -693,6 +746,7 @@ public final class NuclearEvents extends SavedData {
         if (tag.contains("past")) Detonation.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("past")).resultOrPartial(Incoming.LOG::error).ifPresent(e.past::addAll);
         // saved before ground fields: none (fallout of detonations forgotten then had already ended)
         for (int id : tag.getIntArray("ground_fields")) e.past.stream().filter(d -> d.id() == id).findFirst().ifPresent(e.grounds::add);
+        if (tag.contains("cleared")) Cleared.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("cleared")).resultOrPartial(Incoming.LOG::error).ifPresent(e.cleared::addAll);
         ScheduledStrike.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("scheduled")).resultOrPartial(Incoming.LOG::error).ifPresent(e.scheduled::addAll);
         if (tag.contains("craters")) CRATERS_CODEC.parse(NbtOps.INSTANCE, tag.get("craters")).resultOrPartial(Incoming.LOG::error).ifPresent(e.craters::putAll);
         if (tag.contains("crater_grounds")) GROUNDS_CODEC.parse(NbtOps.INSTANCE, tag.get("crater_grounds")).resultOrPartial(Incoming.LOG::error).ifPresent(e.craterGrounds::putAll);
@@ -730,6 +784,7 @@ public final class NuclearEvents extends SavedData {
         Detonation.CODEC.listOf().encodeStart(NbtOps.INSTANCE, detonations).resultOrPartial(Incoming.LOG::error).ifPresent(t -> tag.put("detonations", t));
         Detonation.CODEC.listOf().encodeStart(NbtOps.INSTANCE, past).resultOrPartial(Incoming.LOG::error).ifPresent(t -> tag.put("past", t));
         tag.putIntArray("ground_fields", grounds.stream().mapToInt(Detonation::id).toArray());
+        Cleared.CODEC.listOf().encodeStart(NbtOps.INSTANCE, cleared).resultOrPartial(Incoming.LOG::error).ifPresent(t -> tag.put("cleared", t));
         ScheduledStrike.CODEC.listOf().encodeStart(NbtOps.INSTANCE, scheduled).resultOrPartial(Incoming.LOG::error).ifPresent(t -> tag.put("scheduled", t));
         CRATERS_CODEC.encodeStart(NbtOps.INSTANCE, craters).resultOrPartial(Incoming.LOG::error).ifPresent(t -> tag.put("craters", t));
         GROUNDS_CODEC.encodeStart(NbtOps.INSTANCE, craterGrounds).resultOrPartial(Incoming.LOG::error).ifPresent(t -> tag.put("crater_grounds", t));

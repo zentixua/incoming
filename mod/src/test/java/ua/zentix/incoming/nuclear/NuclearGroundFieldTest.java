@@ -86,7 +86,7 @@ class NuclearGroundFieldTest {
         events.add(d, 0, 0);
         events.prune(x -> NuclearEvents.FORGET_AFTER_S + 1, x -> true);
         assertEquals(1, events.groundFields().size());
-        events.clear();
+        events.clear(0);
         assertTrue(events.groundFields().isEmpty() && events.falloutSources().isEmpty());
         assertTrue(NuclearEvents.load(saved(events), RegistryAccess.EMPTY).groundFields().isEmpty());
     }

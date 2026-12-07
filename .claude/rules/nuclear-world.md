@@ -199,7 +199,13 @@ paths:
 - Claims (`claims.md`): every world write of a detonation (layer, silhouettes, ruins, crater, trunks, LOD copies)
   follows `NuclearClaims` per detonation and chunk; a denied chunk's ruins are `RuinPlan.EMPTY`.
 - `RuinSettle` settles the whole saved ruin zone after its wave (also `NuclearEvents.past`) without players or LODs; no
-  settings.
+  settings. An operator's clear keeps each burst detonation as `NuclearEvents.Cleared` (saved, read only by ruin code:
+  chunk load, settlement, flash mark, claims, crater; never late exposure, fallout or the air) and settles it to the
+  wave's reach at the clear (`ScarQueue.reached`; `nuke_clear_settle`, `_restart`), lighting fires as without the
+  clear (`Cleared.fires`: live at the clear; a no-fire budget quenches the flash layer's fire in reached chunks). A
+  pass starts only after its wave crossed the whole zone, so a clear never shortens a started pass's layout (cursor
+  stays valid). Tests and the sandbox reset with `NuclearStrikes.resetForTest`, else a cleanup clear ruins later
+  platforms (or a reused detonation number shares a `Cleared` entry).
   - Only final-block disk chunks (`DiskStatus.blocksFinal`; skip absent/PARTIAL; old FINAL/retrogen ones may need
     vanilla's async upgrade generation). Load via `AreaLoader` with non-ticking level-33 tickets, reuse `ScarQueue`, let
     vanilla save; every plan, even empty, saves `CHUNK_SCAR`; no direct region edits.
@@ -238,6 +244,8 @@ paths:
     tickets before `StopDrain`; storage reads return only detached headers.
   - Regressions `nuke_settle_disk`, `_restart`, `_budget`, `_visits`, `_load`, `_many`; `RuinSettleTest` (order,
     cursor restore/migration, admission growth/backoff).
+  - Progress per detonation (`NuclearWorld.settling`: state, settled of `RuinProgress.Pass.total`) feeds `/incoming
+    status` and the clear report; completion posts `NuclearRuinsSettledEvent`.
 - `LateExposure`: `PulseJob`/`BlastFront` see only loaded entities, so on `EntityJoinLevelEvent` a mob or player loaded
   from disk is queued for what it missed: `NuclearWarhead.expose` with `late` (burns, prompt dose, sickness via
   `RadiationTicker.addDose(…, at)`; no flash panic or clothes fire) and `BlastBody.late` (injury, no throw). `NUKE_SEEN`

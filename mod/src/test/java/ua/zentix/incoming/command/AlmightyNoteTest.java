@@ -334,7 +334,7 @@ class AlmightyNoteTest {
             for (String c : m.group(1).split(" and ")) listed.put(c, names);
         }
         assertEquals(Set.of(API + "StrikeRoundEvent.Released", API + "StrikeRoundEvent.Ended", API + "NuclearDetonationEvent",
-                API + "GridOutageEvent", API + "GridRestoreEvent"), listed.keySet(), "classes with field lists");
+                API + "NuclearRuinsSettledEvent", API + "GridOutageEvent", API + "GridRestoreEvent"), listed.keySet(), "classes with field lists");
         for (var e : listed.entrySet()) assertEquals(fields(resolve(e.getKey())), e.getValue(), e.getKey());
 
         // the outcomes as the feed writes them (Json.from: an enum's serialized name)

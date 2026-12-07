@@ -48,7 +48,7 @@ public final class ClearAftermathGameTests {
     @GameTest(template = "range", timeoutTicks = 20, batch = "clear_aftermath", skyAccess = true)
     public static void hostClearEndsPastDetonationForEveryone(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        StrikeGameTests.afterTest(h, () -> NuclearStrikes.clear(level));
+        StrikeGameTests.afterTest(h, () -> NuclearStrikes.resetForTest(level));
         BlockPos g = h.absolutePos(GROUND);
         // a 1 kt ground burst with fallout; added and cleared within this call, before any world tick works on it
         Detonation d = new Detonation(NuclearGameTests.nextId(level), Vec3.atBottomCenterOf(g), g.getY(), 1, true,
@@ -64,6 +64,7 @@ public final class ClearAftermathGameTests {
             ServerActions.clearAll(level.getServer(), true, "check: host clear");
             h.assertTrue(events.detonations().isEmpty() && events.past().isEmpty(),
                     "host clear left detonations: " + events.detonations().size() + " active, " + events.past().size() + " past");
+            h.assertTrue(events.cleared(d.id()) != null, "host clear forgot the ruins the blast had already caused");
             h.assertValueEqual(watcher.syncs.size(), 1, "nuclear syncs sent to a player in the dimension");
             h.assertTrue(watcher.syncs.getFirst().detonations().isEmpty(), "the player's client still gets the detonation: "
                     + watcher.syncs.getFirst().detonations());

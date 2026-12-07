@@ -800,10 +800,16 @@ public final class ScarQueue {
     /**
      * Detonation fire counter ({@code fires_per_detonation}), shared by ruins/flash layer ({@link FlashScorch}). Forgotten
      * detonation (chunk first loaded days later) scorches without ignition: fires would long be extinguished. So does one
-     * whose fire would never go out ({@link Detonation#blockFire}: {@code doFireTick} off at detonation).
+     * whose fire would never go out ({@link Detonation#blockFire}: {@code doFireTick} off at detonation). One an operator's
+     * clear ended ({@link NuclearEvents.Cleared}) ignites as it would have without the clear, unless it was already
+     * forgotten then ({@link NuclearEvents.Cleared#fires}).
      */
     ColumnScar.Budget budget(ServerLevel level, Detonation d) {
-        return budgets.computeIfAbsent(d.id(), k -> new ColumnScar.Budget(d.blockFire() && !NuclearEvents.get(level).isPast(k)));
+        NuclearEvents events = NuclearEvents.get(level);
+        return budgets.computeIfAbsent(d.id(), k -> {
+            NuclearEvents.Cleared c = events.cleared(k);
+            return new ColumnScar.Budget(d.blockFire() && !events.isPast(k) && (c == null || c.fires()));
+        });
     }
 
     /** Fire counters only for remembered detonations. */
@@ -846,6 +852,19 @@ public final class ScarQueue {
     /** Chunk within detonation ruin radius (ground range to nearest point): ruins will reach it. */
     static boolean inRange(ChunkPos p, Detonation d) {
         return nearest(p, d) <= d.ruinRadius();
+    }
+
+    /**
+     * Chunk of a cleared detonation's ruins ({@link NuclearEvents.Cleared}): in its ruin zone and its wave had arrived by
+     * the clear, as this queue applies ruins ({@link #due} less {@link #EARLY}).
+     */
+    static boolean reached(ChunkPos p, NuclearEvents.Cleared c) {
+        return reached(p, c.detonation(), c.until());
+    }
+
+    /** Chunk in {@code d}'s ruin zone whose wave arrived by game tick {@code until}. */
+    static boolean reached(ChunkPos p, Detonation d, long until) {
+        return inRange(p, d) && due(d, p) - EARLY <= until;
     }
 
     /**

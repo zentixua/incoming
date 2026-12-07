@@ -177,9 +177,9 @@ public final class OrderReentryGameTests {
         listen(h, EventPriority.NORMAL, StrikeRoundEvent.Ended.class, e -> {
             if (!tag.equals(e.getTag())) return;
             ends.add(e);
-            if (cleared.compareAndSet(false, true)) NuclearStrikes.clear(level);
+            if (cleared.compareAndSet(false, true)) NuclearStrikes.resetForTest(level);
         });
-        NuclearStrikes.clear(level);
+        NuclearStrikes.resetForTest(level);
         Orders.deliver(level);
         h.assertValueEqual(ends.size(), 1, "one recalled event for the scheduled round");
         h.succeed();
@@ -188,13 +188,13 @@ public final class OrderReentryGameTests {
     @GameTest(template = "range", batch = "order_probe_scheduled_due", skyAccess = true)
     public static void strikesDueTogetherEachEndOnceDespiteAClearFromADetonation(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        StrikeGameTests.afterTest(h, () -> NuclearStrikes.clear(level));
+        StrikeGameTests.afterTest(h, () -> NuclearStrikes.resetForTest(level));
         scheduled(h, "probe_due_first", level.getGameTime());
         NuclearEvents.ScheduledStrike second = scheduled(h, "probe_due_second", level.getGameTime());
         List<StrikeRoundEvent.Outcome> ends = new ArrayList<>();
         List<Integer> secondDetonations = new ArrayList<>();
         listen(h, EventPriority.NORMAL, NuclearDetonationEvent.class, e -> {
-            if ("probe_due_first".equals(e.getTag())) NuclearStrikes.clear(level);
+            if ("probe_due_first".equals(e.getTag())) NuclearStrikes.resetForTest(level);
             if ("probe_due_second".equals(e.getTag())) secondDetonations.add(e.getDetonationId());
         });
         listen(h, EventPriority.NORMAL, StrikeRoundEvent.Ended.class, e -> {
@@ -368,7 +368,7 @@ public final class OrderReentryGameTests {
     @GameTest(template = "range", batch = "order_probe_shot_nuke", skyAccess = true)
     public static void armedCarrierShotDownReportsCorrelatedBurstBeforeEnd(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        StrikeGameTests.afterTest(h, () -> NuclearStrikes.clear(level));
+        StrikeGameTests.afterTest(h, () -> NuclearStrikes.resetForTest(level));
         Vec3 at = aim(h).point().add(0, 20, 0);
         Vec3 target = at.add(0, 0, 2000);
         CruiseMissileEntity missile = ModEntities.CRUISE_MISSILE.get().create(level);
@@ -444,7 +444,7 @@ public final class OrderReentryGameTests {
     @GameTest(template = "range", batch = "order_probe_legacy_nuclear", skyAccess = true)
     public static void legacyScheduledStrikeIsReportedWithoutOrderIds(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        StrikeGameTests.afterTest(h, () -> NuclearStrikes.clear(level));
+        StrikeGameTests.afterTest(h, () -> NuclearStrikes.resetForTest(level));
         var data = NuclearEvents.get(level);
         Vec3 point = aim(h).point();
         long now = level.getGameTime();
@@ -487,9 +487,9 @@ public final class OrderReentryGameTests {
         h.assertFalse(Terrain.ready(level, BlockPos.containing(far)), "fixture target is already loaded");
         RoundRef round = RoundRef.of(UUID.randomUUID(), 0, "probe_nuke_now_clear");
         List<StrikeRoundEvent.Outcome> ends = new ArrayList<>();
-        StrikeGameTests.afterTest(h, () -> NuclearStrikes.clear(level));
+        StrikeGameTests.afterTest(h, () -> NuclearStrikes.resetForTest(level));
         listen(h, EventPriority.NORMAL, StrikeRoundEvent.Released.class, e -> {
-            if (round.round().equals(e.getRoundId())) NuclearStrikes.clear(level);
+            if (round.round().equals(e.getRoundId())) NuclearStrikes.resetForTest(level);
         });
         listen(h, EventPriority.NORMAL, StrikeRoundEvent.Ended.class, e -> {
             if (round.round().equals(e.getRoundId())) ends.add(e.getOutcome());
