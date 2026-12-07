@@ -105,6 +105,8 @@ public final class StrikeSupport {
      */
     static final int MAX_SOLVES = 4;
     private static final AtomicInteger SOLVES = new AtomicInteger();
+    /** Solves submitted to the background workers and not yet finished ({@link #awaitSolvesForTest}). */
+    private static final AtomicInteger RUNNING = new AtomicInteger();
 
     private final ServerLevel level;
     private final int generation = Blast.generation;
@@ -201,6 +203,22 @@ public final class StrikeSupport {
         this.removedAt = removedAt;
         this.removedWas = removedWas;
         this.source = source;
+    }
+
+    /**
+     * For tests: wait (blocking the server thread, at most {@code millis}) until no solve runs on the background workers.
+     * A solve takes wall time, while a GameTest server runs thousands of ticks a second: a test counting ticks finishes
+     * the solves every tick ({@code WorkGameTests.settleSolves}).
+     *
+     * @return wait succeeded
+     */
+    public static boolean awaitSolvesForTest(long millis) {
+        long until = System.nanoTime() + millis * 1_000_000L;
+        while (RUNNING.get() > 0) {
+            if (System.nanoTime() > until) return false;
+            java.util.concurrent.locks.LockSupport.parkNanos(100_000L);
+        }
+        return true;
     }
 
     /** Whether a slot is free now (a cheap test before a waiting collapse checks its area; {@link #tryReserve} takes it). */
@@ -433,12 +451,15 @@ public final class StrikeSupport {
             } finally {
                 // this worker's traversal buffers (a tall window: megabytes) are not kept between strikes
                 Collapse.releaseBuffers();
+                RUNNING.decrementAndGet();
             }
         };
+        RUNNING.incrementAndGet();
         try {
             solving = CompletableFuture.supplyAsync(task, net.minecraft.Util.backgroundExecutor());
         } catch (java.util.concurrent.RejectedExecutionException e) {
             // workers shut down (server stopping)
+            RUNNING.decrementAndGet();
             solving = CompletableFuture.failedFuture(e);
         }
     }
