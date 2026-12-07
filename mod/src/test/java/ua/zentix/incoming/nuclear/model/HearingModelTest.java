@@ -1,6 +1,7 @@
 package ua.zentix.incoming.nuclear.model;
 
 import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.strike.WeaponType;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -211,6 +212,17 @@ class HearingModelTest {
             double pa = 1000 * BlastModel.surfaceOverpressureKpa(onset, kg);
             assertTrue(HearingModel.exposure(pa, BlastModel.chemicalPhaseSeconds(onset, kg, true)) < HearingModel.exposure(pa), "less jump");
             assertTrue(20 * Math.log10(pa / HearingModel.REFERENCE_PA) > 160, kg + " kg: peak on the threshold");
+        }
+    }
+
+    /** Guide (defense.md): a wave hurts the ears from about 75 blocks for a Shahed, 30 for a Lancet, 110 for a cruise missile. */
+    @Test
+    void weaponsHurtTheEarsWhereTheGuideSays() {
+        double[][] cases = {{WeaponType.DRONE.spec().charge(), 75}, {WeaponType.LOITER.spec().charge(), 30}, {WeaponType.MISSILE.spec().charge(), 110}};
+        for (double[] c : cases) {
+            double m = onset(c[0]);
+            System.out.printf(java.util.Locale.ROOT, "EARONSET %.1f kg: %.0f m%n", c[0], m);
+            assertEquals(c[1], m, 0.1 * c[1], c[0] + " kg");
         }
     }
 

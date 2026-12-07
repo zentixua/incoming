@@ -71,6 +71,8 @@ public final class HearingModel {
     static final double HEAL_FROM_DAYS = 28, HEAL_DAYS = 56;
     /** Game sound loudness and discomfort threshold, dB: recruitment between them. */
     static final double LEVEL = 70, DISCOMFORT = 100;
+    /** Quiet rural night background, dBA (estimate: rural nights — 25–35 dBA). */
+    static final double QUIET_NIGHT_A = 30;
     /** Ringing sensation level above the shifted threshold, dB (matched temporary tinnitus, normal hearing). */
     static final double TINNITUS_SL = 15;
     /**
@@ -78,11 +80,12 @@ public final class HearingModel {
      * ring is gone in about half a minute, a Shahed's at 30 blocks in a few seconds.
      */
     public static final double RING_FADE_S = 10;
-    /** Ringing below this amplitude ratio to game sound (−50 dB) is not played: under any game background. */
-    public static final double RING_QUIET = 0.00316;
+    /**
+     * Ringing below this amplitude ratio to game sound is not played (est.): 10 dB under a quiet rural night
+     * ({@link #QUIET_NIGHT_A}), so −50 dB under game sound at {@link #LEVEL}; any game background masks a tone that faint.
+     */
+    public static final double RING_QUIET = Math.pow(10, (QUIET_NIGHT_A - 10 - LEVEL) / 20);
 
-    /** Quiet rural night background, dBA (estimate: rural nights — 25–35 dBA). */
-    static final double QUIET_NIGHT_A = 30;
     /** Time over which hearing sums short-sound energy, s (temporal integration, ~200 ms). */
     static final double INTEGRATION_S = 0.2;
     /**
@@ -267,6 +270,31 @@ public final class HearingModel {
     /** Whether a blast that alone gives shift {@code shift} dB is close enough to make the ears ring. */
     public static boolean rings(double shift) {
         return ringing(shift) >= RING_QUIET;
+    }
+
+    /**
+     * The ear's ringing clock, client ticks since the last close blast ({@link #rings} by that blast's own shift): a far
+     * blast adds to the dose, not a ring. Ticks, not the wall clock: a client stall at the blast would spend a wall-clock
+     * ring before it is heard.
+     */
+    public static final class Ring {
+        private long ticks = -1;
+
+        /** A blast with audible front energy {@code exposure}, dB·s, reached the ear. */
+        public void blast(double exposure) {
+            if (rings(shift(exposure))) ticks = 0;
+        }
+
+        /** One client tick with the ear's current shift {@code shift} dB: the ringing now ({@link #ringingAfter}). */
+        public double tick(double shift) {
+            double r = ticks < 0 ? 0 : ringingAfter(shift, ticks++ / 20.0);
+            if (r <= 0) ticks = -1;
+            return r;
+        }
+
+        public void clear() {
+            ticks = -1;
+        }
     }
 
     /** Standard normal cumulative distribution (Abramowitz–Stegun 26.2.17, error up to 7.5·10⁻⁸). */

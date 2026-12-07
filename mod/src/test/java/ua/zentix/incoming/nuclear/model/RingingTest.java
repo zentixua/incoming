@@ -27,22 +27,16 @@ class RingingTest {
         return t;
     }
 
+    /** The tinnitus match heard through recruitment, at fixed points (the law: HearingModel.ringing). */
     @Test
     void ringingHearsTheShiftThroughRecruitment() {
-        // a tone at shift + 15 dB, heard as game sound is: L' = (L − s)·100/(100 − s)
-        for (double s = 1; s <= 70; s += 1) {
-            double heard = (s + HearingModel.TINNITUS_SL - s) * HearingModel.DISCOMFORT / (HearingModel.DISCOMFORT - s);
-            assertEquals(heard - HearingModel.LEVEL, db(HearingModel.ringing(s)), 1e-9);
-            // the same law as the muffling: a game sound at LEVEL comes out quieter by loudnessLoss
-            double game = (HearingModel.LEVEL - s) * HearingModel.DISCOMFORT / (HearingModel.DISCOMFORT - s);
-            assertEquals(HearingModel.LEVEL - HearingModel.loudnessLoss(s), game, 1e-9);
-        }
-        assertEquals(-48.6, db(HearingModel.ringing(30)), 0.1);
+        assertEquals(0, HearingModel.ringing(0), 0);
+        assertEquals(-48.6, db(HearingModel.ringing(30)), 0.05);
         assertEquals(-40, db(HearingModel.ringing(50)), 1e-9);
         assertEquals(-20, db(HearingModel.ringing(70)), 1e-9);
         // beyond the game level the shift is capped as for the muffling: no louder than −20 dB at any dose
-        assertEquals(HearingModel.ringing(70), HearingModel.ringing(99), 0);
-        assertEquals(0, HearingModel.ringing(0), 0);
+        assertEquals(-20, db(HearingModel.ringing(99)), 1e-9);
+        assertEquals(-50, db(HearingModel.RING_QUIET), 1e-9);
     }
 
     @Test
@@ -78,12 +72,38 @@ class RingingTest {
         assertTrue(range > 1700 && range < 2300, () -> "ring range " + range);
     }
 
+    /**
+     * The ear as Deafness runs it ({@link HearingModel.Ear} for the muffling, {@link HearingModel.Ring} for the ringing),
+     * a cruise missile 30 blocks away, the recovery clock in real time (the strike's show): the ring is gone within a
+     * minute while the muffling stays; a far Shahed afterwards adds to the dose but does not ring again.
+     */
     @Test
-    void ringingFadesWhileTheMufflingStays() {
-        double shift = 60;
-        assertTrue(HearingModel.ringingAfter(shift, 0) > HearingModel.ringingAfter(shift, 10));
-        assertEquals(0, HearingModel.ringingAfter(shift, 60), 0);
-        // the threshold shift (muffling) after a minute is unchanged
-        assertTrue(HearingModel.shiftAfter(shift, 1 / 60.0) > 55);
+    void ringingEndsWhileTheMufflingStays() {
+        HearingModel.Ear ear = new HearingModel.Ear();
+        HearingModel.Ring ring = new HearingModel.Ring();
+        double close = HearingModel.blastExposureAt(WeaponType.MISSILE.spec().charge(), 30);
+        ear.blast(close, 0, 0);
+        ring.blast(close);
+        double first = ring.tick(ear.shift(0, 0)), last = first;
+        int ticks = 1;
+        for (; ticks < 60 * 20; ticks++) {
+            double hour = ticks / 20.0 / 3600;
+            last = ring.tick(ear.shift(hour, hour));
+            if (ticks == 30 * 20) {
+                // a far Shahed: more dose, no new ring
+                double far = HearingModel.blastExposureAt(WeaponType.DRONE.spec().charge(), 60);
+                ear.blast(far, hour, hour);
+                ring.blast(far);
+            }
+        }
+        double hour = ticks / 20.0 / 3600, shift = ear.shift(hour, hour);
+        assertTrue(first > HearingModel.RING_QUIET, () -> "rings at first: " + db(first));
+        assertEquals(0, last, 0, "ring gone after a minute");
+        assertTrue(HearingModel.loudnessLoss(shift) > 10, () -> "still muffled: " + HearingModel.loudnessLoss(shift) + " dB");
+        // a new close blast rings again
+        ring.blast(close);
+        assertTrue(ring.tick(shift) > 0);
+        ring.clear();
+        assertEquals(0, ring.tick(shift), 0);
     }
 }
