@@ -240,16 +240,46 @@ public final class NuclearStrikes {
         return ids.size();
     }
 
-    /** Cancel: scheduled strikes canceled (their rounds recalled), fallout traces removed, queues stopped. */
+    /**
+     * Cancel (an operator's clear): scheduled strikes canceled (their rounds recalled), the aftermath ended (air, fallout,
+     * late exposure); ruins and craters of burst detonations finish where their wave had reached ({@link
+     * NuclearEvents#clear}, {@link NuclearWorld#endAftermath}).
+     */
     public static int clear(ServerLevel level) {
+        recallScheduled(level);
+        NuclearEvents events = NuclearEvents.get(level);
+        int n = events.clear(level.getGameTime());
+        NuclearWorld world = NuclearWorld.get(level);
+        world.endAftermath(level);
+        sync(level);
+        List<String> settling = new ArrayList<>();
+        for (NuclearWorld.Settling s : world.settling(level)) {
+            NuclearEvents.Cleared c = events.cleared(s.detonation());
+            if (c == null) continue;
+            Detonation d = c.detonation();
+            long reach = Math.round(Math.min(d.ruinRadius(), d.groundOf(d.frontRadius(c.until() - d.gameTime()))));
+            settling.add("#" + d.id() + " (" + Math.round(d.yieldKt()) + " kt) to " + reach + " of " + Math.round(d.ruinRadius()) + " blocks, "
+                    + (s.total() < 0 ? "not started" : s.settled() + " of " + s.total() + " positions"));
+        }
+        if (!settling.isEmpty()) Incoming.LOG.info("Nuclear clear in {}: ruins of {} detonations keep settling where the wave had reached: {}",
+                level.dimension().location(), settling.size(), String.join("; ", settling));
+        return n;
+    }
+
+    /** For tests: {@link #clear} that also forgets ruins still settling and unfinished craters (fixture cleanup). */
+    public static int resetForTest(ServerLevel level) {
+        recallScheduled(level);
+        int n = NuclearEvents.get(level).resetForTest();
+        NuclearWorld.get(level).clear(level);
+        sync(level);
+        return n;
+    }
+
+    private static void recallScheduled(ServerLevel level) {
         for (NuclearEvents.ScheduledStrike s : List.copyOf(NuclearEvents.get(level).scheduled())) {
             holdGround(level, s, false);
             s.round().ifPresent(r -> Orders.ended(level, r, WeaponType.NUKE, s.owner().orElse(null), RoundEnd.recalled(null)));
         }
-        int n = NuclearEvents.get(level).clear();
-        NuclearWorld.get(level).clear(level);
-        sync(level);
-        return n;
     }
 
     /**

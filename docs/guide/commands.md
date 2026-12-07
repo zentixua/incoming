@@ -50,7 +50,7 @@ Without a number: the world's `nuclear.default_yield` (15 kt by default). Withou
 |---|---|
 | `/incoming clear` | cancel your conventional salvos and recall eligible projectiles; operators or the host abort every player's strikes, including nuclear ones, and [end the aftermath](nuke.md#ending-the-aftermath) of past nuclear blasts |
 | `/incoming clear tag <name>` | the same for one group of orders: your own rounds in it, or, for operators and the host, all of them; launchers and past nuclear blasts stay |
-| `/incoming status` | your unfinished orders (operators and the host: everyone's): rounds waiting to launch, in flight and still exploding, and when the last one arrives |
+| `/incoming status` | your unfinished orders (operators and the host: everyone's): rounds waiting to launch, in flight and still exploding, and when the last one arrives; below them nuclear blasts whose [ruins are still being applied](nuke.md#saved-ruins-beyond-view-distance) to the saved world, with progress (not counted in the result) |
 | `/incoming status tag <name>`, `status <player>` | one group of orders; one player's orders (operators only) |
 | `/incoming menu` | console |
 | `/incoming help` | short help in chat |

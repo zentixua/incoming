@@ -25,14 +25,18 @@ Incoming (https://github.com/zentixua/incoming): strikes by Shahed and Lancet dr
   the target, missile flies 12 blocks above the terrain; all three follow via. bunker is a bomb from a B-2: it also follows via, then lines up a straight bomb run.
   rocket (grad) and nuke (ICBM) are ballistic: they take no via, and a command with via fails.
 - incoming clear removes all launchers and every projectile in flight at once: an emergency stop. To stop a campaign,
-  remove its rule first.
+  remove its rule first. It also ends every nuclear aftermath (clouds, dust, smoke, firestorm, black rain, fallout dose);
+  ruins keep settling wherever a blast wave had already reached, and its output says for how many detonations.
 - Results: every strike command returns the rounds its order admitted (a salvo of 12 returns 12 at once, an ICBM 1, a
   refused order 0, also an order deferred to the next tick when given from a rule on StrikeOrderEvent.Request) and its
   output names the order id. salvo and nuke take «tag <name>» last: a group name that many orders may share and that
   survives a restart (one word of letters, digits and _ - . +, at most 32 characters). «incoming status tag <name>»
   returns the group's unfinished rounds (waiting to launch, in flight, or still exploding; a nuclear blast until its
   wave has passed) and lists each order with its arrival time or «unknown»; 0 means the group is over. «incoming
-  status» covers all orders, `incoming status Steve` one player's. «incoming clear tag <name>» recalls one group,
+  status» covers all orders, `incoming status Steve` one player's. The whole «incoming status» also lists, below the
+  orders, each nuclear detonation whose ruins are still being applied to the saved world: «Ruins of nuclear detonation
+  #N (K kt): settling|queued|waiting for the blast wave[, up to where the wave reached before the clear][, X of Y chunks
+  checked]»; these lines are not counted in the returned number. «incoming clear tag <name>» recalls one group,
   nuclear ones too, leaves other strikes and returns the rounds it recalled. Example: `incoming salvo grad 12 30 at
   200 -150 tag raid1` returns the rounds admitted; `incoming status tag raid1` returns 0 once that wave is over;
   `incoming clear tag raid1` stops it early.
@@ -78,6 +82,8 @@ Incoming (https://github.com/zentixua/incoming): strikes by Shahed and Lancet dr
   orderId, tag, weapon, ownerId, dimension, outcome (impact, intercepted, failed, recalled), position, chargeKg,
   interceptorPos, interceptorOwnerId, cameraGuided, released, refunded. ua.zentix.incoming.api.NuclearDetonationEvent:
   dimension, detonationId, position, yieldKt, airBurst, ownerId, orderId, roundId, tag.
+  ua.zentix.incoming.api.NuclearRuinsSettledEvent (once per detonation, when its ruins are finished in the saved world,
+  minutes to hours after a large burst): dimension, detonationId, positions.
   ua.zentix.incoming.api.GridOutageEvent and ua.zentix.incoming.api.GridRestoreEvent: dimension, outageId, centreX,
   centreZ, radius, nodePos, nuclear. ua.zentix.incoming.api.StrikeOrderEvent.Request (cancellable), .Rejected and
   .Accepted come while an order is made. Your own orders carry no owner (ownerId null).
@@ -86,7 +92,7 @@ Incoming (https://github.com/zentixua/incoming): strikes by Shahed and Lancet dr
   game block and explosion events by the thousand; a nuclear burst posts one GridOutageEvent for its reach and one more
   per substation it knocks out. On such events use a script that keeps only what you need (one tag, one outcome),
   counts in state and emits a summary, or set every, or read incoming status instead. A rule without a script suits
-  one-per-burst events such as NuclearDetonationEvent.
+  one-per-burst events such as NuclearDetonationEvent and NuclearRuinsSettledEvent.
 - Rule recipe: raid waves. One tick rule starts wave 1, checks incoming status tag every 5 s, and starts the next wave
   once the last one returns 0 (every round ended and its blast worked out). Replace the targets with yours; remove the
   rule by name when the feed says the raid is over. Give the waves without a tag: the script adds its own,

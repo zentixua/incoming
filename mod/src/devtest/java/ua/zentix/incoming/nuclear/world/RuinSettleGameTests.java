@@ -19,6 +19,7 @@ import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.gametest.StrikeGameTests;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.NuclearEvents;
+import ua.zentix.incoming.nuclear.NuclearStrikes;
 import ua.zentix.incoming.registry.ModAttachments;
 
 import java.util.Optional;
@@ -75,10 +76,14 @@ public final class RuinSettleGameTests {
         static final int GROUND = 64;
 
         static DiskFixture at(ServerLevel level, ChunkPos target, int id) {
+            return at(level, target, new Detonation(id, new Vec3(target.getMiddleBlockX() - 48, GROUND + 1, target.getMiddleBlockZ()),
+                    GROUND + 1, 7, true, level.getGameTime() - 10000, 0, 0, 20000, 42, 0.03f, false, 1, 0, false));
+        }
+
+        /** The fixture chunk at {@code target} under detonation {@code d}. */
+        static DiskFixture at(ServerLevel level, ChunkPos target, Detonation d) {
             LevelChunk source = fixture(level, target, GROUND);
             CompoundTag before = ChunkSerializer.write(level, source);
-            Detonation d = new Detonation(id, new Vec3(target.getMiddleBlockX() - 48, GROUND + 1, target.getMiddleBlockZ()),
-                    GROUND + 1, 7, true, level.getGameTime() - 10000, 0, 0, 20000, 42, 0.03f, false, 1, 0, false);
             RuinContext ctx = new RuinContext(level, d);
             ctx.putDisk(level, DiskShots.parse(level, target, before));
             RuinContext.Grid grid = ctx.cachedGridForTest(level, target);
@@ -213,6 +218,156 @@ public final class RuinSettleGameTests {
                     restart, changes, (System.nanoTime() - started) / 1_000_000, nanos[0] / 1_000_000.0, nanos[1] / 1_000_000.0, spareTicks[0]);
             h.succeed();
         });
+    }
+
+    /**
+     * An operator's clear while the wave is still inside the ruin zone (the settlement pass has not started: it waits for
+     * the wave to cross the whole zone): the saved chunk the wave had reached still gets its ruins on disk, the one it had
+     * not reached stays as it was, also when loaded later. With {@code restart}, the server restarts mid-pass and the cut
+     * comes back from the save.
+     */
+    @GameTest(template = "range", batch = "nuke_clear_settle", timeoutTicks = 2400, skyAccess = true)
+    public static void clearKeepsReachedRuinsSettling(GameTestHelper h) {
+        clearedPass(h, false);
+    }
+
+    @GameTest(template = "range", batch = "nuke_clear_settle_restart", timeoutTicks = 2400, skyAccess = true)
+    public static void clearedRuinsSettleAfterRestart(GameTestHelper h) {
+        clearedPass(h, true);
+    }
+
+    private static void clearedPass(GameTestHelper h, boolean restart) {
+        StrikeGameTests.gameSpeed(h);
+        ServerLevel level = h.getLevel();
+        ChunkPos pad = new ChunkPos(h.absolutePos(new BlockPos(32, 1, 32)));
+        NuclearEvents events = NuclearEvents.get(level);
+        int id = events.nextId();
+        DiskFixture probe = DiskFixture.traced(level, new ChunkPos(pad.x + (restart ? 300 : 260), pad.z + 260), id);
+        Detonation geometry = probe.d;
+        // the far chunk: east, inside the ruin zone, at least four chunks beyond the near one, with planned changes
+        DiskFixture far = null;
+        for (int k = 16; k >= 4 && far == null; k--) {
+            ChunkPos pos = new ChunkPos(probe.target.x + k, probe.target.z);
+            if (!ScarQueue.inRange(pos, geometry)) continue;
+            DiskFixture f = DiskFixture.at(level, pos, geometry);
+            if (f.plan.changedBlocks() > 0) far = f;
+        }
+        if (far == null) throw new IllegalStateException("no ruined chunk 4–16 east of " + probe.target + " in the ruin zone");
+        long now = level.getGameTime();
+        // wave arrival after the burst
+        long nearTicks = ScarQueue.due(geometry, probe.target) - geometry.gameTime(), farTicks = ScarQueue.due(geometry, far.target) - geometry.gameTime();
+        // the clear runs in this tick, so a few ticks between the arrivals place it exactly between them
+        h.assertTrue(farTicks - nearTicks >= 4, "the wave reaches the far chunk only " + (farTicks - nearTicks) + " ticks after the near one");
+        // the wave between the two chunks at the clear (a detonation's ruin plans do not depend on its time)
+        Detonation d = new Detonation(id, geometry.burst(), geometry.groundY(), geometry.yieldKt(), true,
+                now - (nearTicks + farTicks) / 2,
+                0, 0, 20000, 42, geometry.scale(), false, geometry.wave(), 0, false);
+        DiskFixture near = DiskFixture.at(level, probe.target, d);
+        DiskFixture beyond = DiskFixture.at(level, far.target, d);
+        h.assertTrue(ScarQueue.due(d, near.target) - ScarQueue.EARLY <= now && ScarQueue.due(d, beyond.target) - ScarQueue.EARLY > now,
+                "the wave is not between the chunks at the clear");
+        ua.zentix.incoming.util.RegionFiles.write(level, near.target, near.before);
+        ua.zentix.incoming.util.RegionFiles.write(level, beyond.target, beyond.before);
+        h.assertTrue(NuclearTickets.inMemory(level, near.target.toLong()) == null && NuclearTickets.inMemory(level, beyond.target.toLong()) == null,
+                "fixture loaded into world");
+        java.util.List<ua.zentix.incoming.api.NuclearRuinsSettledEvent> done = new java.util.concurrent.CopyOnWriteArrayList<>();
+        java.util.function.Consumer<ua.zentix.incoming.api.NuclearRuinsSettledEvent> listener = e -> {
+            if (e.getDetonationId() == d.id() && e.getDimension() == level.dimension()) done.add(e);
+        };
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(listener);
+        StrikeGameTests.afterTest(h, () -> {
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.unregister(listener);
+            NuclearStrikes.resetForTest(level);
+        });
+        events.add(d, level);
+        ua.zentix.incoming.strike.ServerActions.clearAll(level.getServer(), true, "check: operator clear mid-wave");
+        h.assertTrue(events.detonations().isEmpty() && events.past().isEmpty(), "the clear did not end the detonation's aftermath");
+        h.assertTrue(events.cleared(d.id()) != null && events.cleared(d.id()).until() == now, "the clear forgot the ruins its wave had reached");
+        h.assertTrue(listed(level, d.id()) != null && listed(level, d.id()).cleared(), "status does not list the cleared ruins: " + listed(level, d.id()));
+        h.assertTrue(ua.zentix.incoming.strike.ServerActions.clearedMessage(level.getServer(), 1, true).getSiblings().stream()
+                        .anyMatch(c -> c.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t && t.getKey().equals("incoming.cleared.ruins")),
+                "the clear's message does not say ruins keep settling");
+
+        var map = level.getChunkSource().chunkMap;
+        long key = near.target.toLong();
+        boolean[] restarted = {!restart}, loadedFar = {false};
+        long[] farLoadedAt = {0};
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        CompletableFuture<Optional<CompoundTag>>[] reading = new CompletableFuture[1], farReading = new CompletableFuture[1];
+        h.onEachTick(() -> {
+            // the released chunk must unload and save (see diskPass)
+            if (map.toDrop.contains(key) || map.pendingUnloads.containsKey(key)) {
+                int[] opportunities = {256};
+                level.getChunkSource().tick(() -> opportunities[0]-- > 0, false);
+            }
+            h.assertTrue(loadedFar[0] || NuclearTickets.inMemory(level, beyond.target.toLong()) == null,
+                    "the settlement loaded the chunk the wave had not reached");
+            RuinProgress progress = RuinProgress.get(level);
+            RuinProgress.Pass p = progress.pass(d.id());
+            if (!restarted[0] && p.pending.contains(key)) {
+                // restart: saved progress and nuclear events read back, unsaved work and tickets dropped as at shutdown
+                RuinProgress back = RuinProgress.load(progress.save(new CompoundTag(), level.registryAccess()), level.registryAccess());
+                NuclearEvents events2 = NuclearEvents.readBackForTest(level);
+                h.assertTrue(events2.cleared(d.id()) != null && events2.cleared(d.id()).until() == now, "the cut did not survive the save");
+                NuclearWorld.get(level).clear(level);
+                level.getDataStorage().set("incoming_ruin_settle", back);
+                level.getDataStorage().set(Incoming.MOD_ID + "_nuclear", events2);
+                level.setData(ModAttachments.NUCLEAR_WORLD, new NuclearWorld());
+                restarted[0] = true;
+                return;
+            }
+            if (loadedFar[0]) {
+                // a later load of the unreached chunk queues no ruins
+                LevelChunk chunk = level.getChunk(beyond.target.x, beyond.target.z);
+                h.assertTrue(chunk.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) < d.id(), "the unreached chunk got ruins on load");
+                h.assertFalse(NuclearWorld.get(level).scars().pending(d.id()), "the unreached chunk is queued for ruins on load");
+                if (level.getGameTime() - farLoadedAt[0] < 40) return;
+                h.assertTrue(identical(chunk.getSections(), beyond.source.getSections()), "the unreached chunk changed after loading");
+                h.assertValueEqual(done.size(), 1, "NuclearRuinsSettledEvent posts");
+                h.succeed();
+                return;
+            }
+            if (reading[0] == null) reading[0] = map.read(near.target);
+            if (!reading[0].isDone()) return;
+            CompoundTag saved = reading[0].join().orElseThrow();
+            reading[0] = null;
+            if (saved.getCompound(AttachmentHolder.ATTACHMENTS_NBT_KEY).getInt("incoming:chunk_scar") < d.id()) return;
+            h.assertTrue(restarted[0], "restart case was not exercised");
+            DiskShots.Sections result = DiskShots.parseSections(DiskShots.Format.of(level), near.target, saved);
+            h.assertTrue(result.skip() == null, "saved chunk cannot be parsed: " + result.skip());
+            // cleared while live, the detonation lights its ruins' fires as without the clear
+            h.assertTrue(identical(result.sections(), near.plan.testAppliedCopy(level, near.source, true)),
+                    "the reached chunk's saved ruins differ from its plan");
+            if (map.getVisibleChunkIfPresent(key) != null || map.pendingUnloads.containsKey(key) || p.pending.contains(key) || !p.complete) return;
+            if (farReading[0] == null) farReading[0] = map.read(beyond.target);
+            if (!farReading[0].isDone()) return;
+            CompoundTag far2 = farReading[0].join().orElseThrow();
+            h.assertTrue(far2.getCompound(AttachmentHolder.ATTACHMENTS_NBT_KEY).getInt("incoming:chunk_scar") < d.id(), "the unreached chunk has ruins on disk");
+            DiskShots.Sections untouched = DiskShots.parseSections(DiskShots.Format.of(level), beyond.target, far2);
+            h.assertTrue(untouched.skip() == null && identical(untouched.sections(), beyond.source.getSections()), "the unreached chunk changed on disk");
+            Incoming.LOG.info("CLEARSETTLE restart={} cut at tick {} of wave arrivals {} (reached) and {} (not reached): settled {} of {} positions, unreached chunk intact",
+                    restart, now - d.gameTime(), ScarQueue.due(d, near.target) - d.gameTime(), ScarQueue.due(d, beyond.target) - d.gameTime(),
+                    p.total - p.pending.size(), p.total);
+            h.assertTrue(listed(level, d.id()) == null, "status still lists settled ruins: " + listed(level, d.id()));
+            loadedFar[0] = true;
+            farLoadedAt[0] = level.getGameTime();
+        });
+    }
+
+    /** Detonation {@code id}'s ruins in the status list ({@link NuclearWorld#settling}), or null. */
+    private static NuclearWorld.Settling listed(ServerLevel level, int id) {
+        return NuclearWorld.get(level).settling(level).stream().filter(r -> r.detonation() == id).findFirst().orElse(null);
+    }
+
+    /** Same block states in every section. */
+    private static boolean identical(LevelChunkSection[] a, LevelChunkSection[] b) {
+        if (a.length != b.length) return false;
+        for (int s = 0; s < a.length; s++) {
+            for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+                if (a[s].getBlockState(x, y, z) != b[s].getBlockState(x, y, z)) return false;
+            }
+        }
+        return true;
     }
 
     /** Unchanged neighbors are finished too: they must not pin old city plans for the whole zone. */

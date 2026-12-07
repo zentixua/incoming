@@ -172,7 +172,7 @@ public final class ProgressReviewGameTests {
         long due = passed(d, p);
         Orders.deliver(level);
         h.assertTrue(d.arrivalTicks(p.position().distanceTo(d.burst())) > 1, "front already here");
-        h.assertTrue(NuclearStrikes.clear(level) > 0, "no detonation cancelled");
+        h.assertTrue(NuclearStrikes.resetForTest(level) > 0, "no detonation cancelled");
         checkAtDue(h, p, due, "A wave cancelled before it hit still awarded Still Standing");
     }
 
@@ -185,7 +185,7 @@ public final class ProgressReviewGameTests {
         Detonation d = burst(h);
         h.assertTrue(p.position().distanceTo(d.burst()) < d.radiusMax(),
                 "witness is outside the blast reach");
-        h.assertTrue(NuclearStrikes.clear(level) > 0, "no detonation cancelled");
+        h.assertTrue(NuclearStrikes.resetForTest(level) > 0, "no detonation cancelled");
         Orders.deliver(level);
         h.assertValueEqual(p.getStats().getValue(Stats.CUSTOM.get(ModStats.NUCLEAR_DETONATIONS_WITNESSED)), 1,
                 "detonations witnessed after a burst followed by same-tick clear");
@@ -266,7 +266,7 @@ public final class ProgressReviewGameTests {
         IncomingConfig.SERVER.nukeBlockDamage.set(false);
         IncomingConfig.SERVER.gridNuke.set(false);
         StrikeGameTests.afterTest(h, () -> {
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
             IncomingConfig.SERVER.nukeFires.set(fires);
             IncomingConfig.SERVER.nukeBlockDamage.set(damage);
             IncomingConfig.SERVER.gridNuke.set(grid);

@@ -166,7 +166,7 @@ public final class PanicGameTests {
                     h.assertTrue(searches >= 2 && searches <= PENNED_SEARCHES, "the cow in the corral was looking for a way " + searches + " times");
                     for (Mob m : all) m.discard();
                     for (BlockPos p : BlockPos.betweenClosed(pen.offset(-1, 0, -1), pen.offset(1, 1, 1))) h.setBlock(p, Blocks.AIR);
-                    NuclearStrikes.clear(level);
+                    NuclearStrikes.resetForTest(level);
                 })
                 .thenSucceed();
     }

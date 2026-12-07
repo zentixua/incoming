@@ -255,7 +255,7 @@ public final class FlashGameTests {
             unwatch.run();
             IncomingConfig.SERVER.nukeEffectsScale.set(scale);
             NuclearWorld.useClock(level.getServer(), new WorkClock());
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
             stand.discard();
         };
         NuclearEvents events = NuclearEvents.get(level);

@@ -106,13 +106,13 @@ public final class LateExposureGameTests {
                         h.succeed();
                     } finally {
                         for (Mob m : born) m.discard();
-                        NuclearStrikes.clear(level);
+                        NuclearStrikes.resetForTest(level);
                     }
                 });
             } catch (RuntimeException | AssertionError e) {
                 for (Mob m : born) m.discard();
                 for (Mob m : late) m.discard();
-                NuclearStrikes.clear(level);
+                NuclearStrikes.resetForTest(level);
                 throw e;
             }
         });
@@ -151,7 +151,7 @@ public final class LateExposureGameTests {
             } finally {
                 twice.discard();
                 once.discard();
-                NuclearStrikes.clear(level);
+                NuclearStrikes.resetForTest(level);
             }
         });
     }

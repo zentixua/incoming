@@ -125,7 +125,7 @@ public final class OwnerGameTests {
         IncomingConfig.SERVER.nukeBlockDamage.set(false);
         IncomingConfig.SERVER.gridNuke.set(false);
         StrikeGameTests.afterTest(h, () -> {
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
             IncomingConfig.SERVER.nukeFires.set(fires);
             IncomingConfig.SERVER.nukeBlockDamage.set(damage);
             IncomingConfig.SERVER.gridNuke.set(grid);

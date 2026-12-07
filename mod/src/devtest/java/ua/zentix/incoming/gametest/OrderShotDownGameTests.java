@@ -40,7 +40,7 @@ public final class OrderShotDownGameTests {
         missile.setNuclear(new Loadout.Nuke(1, true, true));
         RoundRef round = RoundRef.of(UUID.randomUUID(), 0, "probe_shot_down");
         missile.attachRound(round);
-        StrikeGameTests.afterTest(h, () -> NuclearStrikes.clear(level));
+        StrikeGameTests.afterTest(h, () -> NuclearStrikes.resetForTest(level));
         h.assertTrue(level.addFreshEntity(missile) && level.getEntity(missile.getUUID()) == missile, "Carrier fixture was not tracked");
         var listenerFailure = new IllegalStateException("fixture entity leave failure");
         List<StrikeRoundEvent.Outcome> seen = new ArrayList<>();

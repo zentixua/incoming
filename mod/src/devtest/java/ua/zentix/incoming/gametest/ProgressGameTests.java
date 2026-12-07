@@ -204,7 +204,7 @@ public final class ProgressGameTests {
     public static void shotDownByPlayerCountsOnlyHostileRounds(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Credited gunner = Credited.online(h, "progress_gunner", 0, RANGE_CENTER);
-        StrikeGameTests.afterTest(h, () -> NuclearStrikes.clear(level));
+        StrikeGameTests.afterTest(h, () -> NuclearStrikes.resetForTest(level));
         CruiseMissileEntity own = missile(h, new BlockPos(20, 32, 20), gunner.getUUID());
         own.hurt(level.damageSources().playerAttack(gunner), Float.MAX_VALUE);
         Orders.deliver(level);
@@ -328,7 +328,7 @@ public final class ProgressGameTests {
         StrikeGameTests.afterTest(h, () -> {
             IncomingConfig.SERVER.nukeFires.set(fires);
             IncomingConfig.SERVER.nukeBlockDamage.set(damage);
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
         });
         Vec3 ground = Vec3.atBottomCenterOf(h.absolutePos(RANGE_CENTER));
         Detonation plan = NuclearWarhead.geometry(level, ground, SURVIVAL_KT, false, SURVIVAL_SCALE);

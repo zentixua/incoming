@@ -23,6 +23,8 @@ import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.strike.ServerActions;
+import ua.zentix.incoming.nuclear.NuclearEvents;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.NuclearStrikes;
 import ua.zentix.incoming.nuclear.NuclearWarhead;
@@ -392,7 +394,7 @@ public final class RuinBackgroundGameTests {
         double scale = ua.zentix.incoming.IncomingConfig.SERVER.nukeEffectsScale.get();
         StrikeGameTests.afterTest(h, () -> {
             ua.zentix.incoming.IncomingConfig.SERVER.nukeEffectsScale.set(scale);
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
         });
         ua.zentix.incoming.IncomingConfig.SERVER.nukeEffectsScale.set(0.02);
         NuclearWorld w = NuclearWorld.get(level);
@@ -632,7 +634,7 @@ public final class RuinBackgroundGameTests {
             chunks.removeRegionTicket(NuclearGameTests.HOLD, x, 0, x);
             chunks.removeRegionTicket(NuclearGameTests.HOLD, x, 1, x);
             ua.zentix.incoming.IncomingConfig.SERVER.nukeFires.set(fires);
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
         };
         // and after failure by deadline: ticket, fires in setup, queues
         StrikeGameTests.afterTest(h, done);
@@ -709,7 +711,7 @@ public final class RuinBackgroundGameTests {
     @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_be_reach", skyAccess = true)
     public static void moddedBlockEntityWaitsReach(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        StrikeGameTests.afterTest(h, () -> NuclearStrikes.clear(level));
+        StrikeGameTests.afterTest(h, () -> NuclearStrikes.resetForTest(level));
         Block depot = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("create", "depot"));
         h.assertTrue(depot != Blocks.AIR, "no create:depot — Create not loaded");
         BlockPos centre = h.absolutePos(NuclearGameTests.CENTER);
@@ -771,7 +773,7 @@ public final class RuinBackgroundGameTests {
             ua.zentix.incoming.IncomingConfig.SERVER.nukeCrater.set(crater);
             areas.release(level, tile(q));
             areas.release(level, tile(p));
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
         });
         // everything around is intact on the disk; chests at the eastern edge Q and P (places across the world at the edge are neighbors of radius 1)
         BlockPos[] chests = new BlockPos[2];
@@ -937,7 +939,7 @@ public final class RuinBackgroundGameTests {
             // field - away: it would shade the areas of the next rows
             if (chunks.getChunkNow(x.x, x.z) != null) field(level, base, false);
             chunks.removeRegionTicket(NuclearGameTests.HOLD, x, 0, x);
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
         });
         // X - immediately (server GameTest ticks faster than background generation), ticket keeps it full, no neighbors
         chunks.addRegionTicket(NuclearGameTests.HOLD, x, 0, x);
@@ -1011,7 +1013,7 @@ public final class RuinBackgroundGameTests {
             if (chunks.getChunkNow(x.x, x.z) != null) field(level, base, false);
             chunks.removeRegionTicket(NuclearGameTests.HOLD, x, 1, x);
             chunks.removeRegionTicket(NuclearGameTests.HOLD, x, 0, x);
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
         });
         chunks.addRegionTicket(NuclearGameTests.HOLD, x, 0, x);
         level.getChunk(x.x, x.z);
@@ -1148,7 +1150,7 @@ public final class RuinBackgroundGameTests {
         ChunkPos y = new ChunkPos(pad.x - 40, pad.z + 7);
         StrikeGameTests.afterTest(h, () -> {
             chunks.removeRegionTicket(NuclearGameTests.HOLD, y, 0, y);
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
         });
         // Y - immediately (server GameTest ticks faster than background generation), ticket keeps it full, no neighbors
         chunks.addRegionTicket(NuclearGameTests.HOLD, y, 0, y);
@@ -1217,10 +1219,10 @@ public final class RuinBackgroundGameTests {
         // the GameTest world spawns at the origin: its spawn chunks would keep it loaded; nuclear work an earlier batch
         // left would hold it too
         rule.set(0, level.getServer());
-        NuclearStrikes.clear(level);
+        NuclearStrikes.resetForTest(level);
         StrikeGameTests.afterTest(h, () -> {
             rule.set(was, level.getServer());
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
             ua.zentix.incoming.nuclear.world.NuclearTickets.holdOrigin(level, false);
         });
         int[] stage = {0};
@@ -1246,7 +1248,7 @@ public final class RuinBackgroundGameTests {
             if (stage[0] == 2) {
                 h.assertTrue(held, "nuclear work does not hold chunk (0, 0)");
                 // the work ends: the next tick lets the chunk go
-                NuclearStrikes.clear(level);
+                NuclearStrikes.resetForTest(level);
                 stage[0] = 3;
             }
             h.assertFalse(held, "chunk (0, 0) still held without nuclear work");
@@ -1271,7 +1273,7 @@ public final class RuinBackgroundGameTests {
         var release = new java.util.concurrent.CountDownLatch(1);
         StrikeGameTests.afterTest(h, () -> {
             release.countDown();
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
         });
         RuinWorkers.fillForTest(release, RuinWorkers.Priority.SEEN);
         Detonation d = NuclearWarhead.detonate(level, Vec3.atBottomCenterOf(h.absolutePos(NuclearGameTests.CENTER)), 1, false, null, 0.1f);
@@ -1299,6 +1301,51 @@ public final class RuinBackgroundGameTests {
     }
 
     /**
+     * An operator's clear after the wave passed a loaded chunk whose ruins still wait in the queue (workers held): the
+     * clear queues it again and its ruins come, and a crater still digging at the clear is dug to the end. Game speed as
+     * {@link #chunkWithheldUntilRuins}: the ruins come from background workers in wall time.
+     */
+    @GameTest(template = "range", timeoutTicks = 1200, batch = "nuke_clear_queued", skyAccess = true)
+    public static void clearFinishesQueuedRuinsAndCrater(GameTestHelper h) {
+        StrikeGameTests.gameSpeed(h);
+        ServerLevel level = h.getLevel();
+        BlockPos glass = NuclearGameTests.CENTER.west(16);
+        h.setBlock(glass, Blocks.GLASS);
+        ChunkPos chunk = new ChunkPos(h.absolutePos(glass));
+        NuclearWorld w = NuclearWorld.get(level);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        StrikeGameTests.afterTest(h, () -> {
+            release.countDown();
+            NuclearStrikes.resetForTest(level);
+        });
+        RuinWorkers.fillForTest(release, RuinWorkers.Priority.SEEN);
+        Detonation d = NuclearWarhead.detonate(level, Vec3.atBottomCenterOf(h.absolutePos(NuclearGameTests.CENTER)), 1, false, null, 0.1f);
+        long[] clearedAt = {-1};
+        boolean[] digging = {false};
+        h.succeedWhen(() -> {
+            LevelChunk c = level.getChunkSource().getChunkNow(chunk.x, chunk.z);
+            boolean scarred = c != null && c.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) >= d.id();
+            if (clearedAt[0] < 0) {
+                h.assertFalse(scarred, "ruins came while the workers were held");
+                if (level.getGameTime() < ScarQueue.due(d, chunk)) h.fail("waiting for the wave");
+                digging[0] = w.craterDigging(d);
+                ServerActions.clearAll(level.getServer(), true, "check: clear with queued ruins");
+                clearedAt[0] = level.getGameTime();
+                h.assertTrue(NuclearEvents.get(level).detonations().isEmpty(), "the clear did not end the detonation");
+                h.assertTrue(w.craterDigging(d) == digging[0], "the clear stopped the crater");
+                release.countDown();
+                h.fail("cleared; waiting for the ruins");
+            }
+            h.assertTrue(scarred, "the queued chunk has no ruins " + (level.getGameTime() - clearedAt[0]) + " ticks after the clear");
+            h.assertBlockNotPresent(Blocks.GLASS, glass);
+            h.assertFalse(w.craterDigging(d), "the crater is still digging");
+            h.assertTrue(NuclearEvents.get(level).craters().get(d.id()) == null, "the crater was not finished");
+            Incoming.LOG.info("CLEARQUEUED crater digging at the clear: {}; ruins {} ticks after the clear", digging[0],
+                    level.getGameTime() - clearedAt[0]);
+        });
+    }
+
+    /**
      * The retention period for a chunk without ruins is counted from the first request of the player, and not from the wave: a chunk loaded thousands of
      *  ticks after the wave (the zone behind the wave did not reach it, the player was transferred), first waits for ruins, and does not leave immediately
      * (gate 5: 587 chunks went to the player before the ruins).
@@ -1315,7 +1362,7 @@ public final class RuinBackgroundGameTests {
         h.assertTrue(q.withholds(key, late), "the chunk, which first asked the player long after the wave, left immediately without ruins");
         h.assertTrue(q.withholds(key, late + 199), "the retention ended prematurely from the first request");
         h.assertFalse(q.withholds(key, late + 200), "the retention did not end within the period from the first request");
-        NuclearStrikes.clear(level);
+        NuclearStrikes.resetForTest(level);
         h.succeed();
     }
 
@@ -1344,7 +1391,7 @@ public final class RuinBackgroundGameTests {
         h.assertTrue(left.size() == 1, "there is more than one chunk in the invisible queue: " + keys.stream().map(k -> q.diagState(k, late)).toList());
         q.withholds(left.get(0), late);
         h.assertTrue("in the ready queue, visible".equals(q.diagState(left.get(0), late)), "the requested chunk remained among the invisible: " + q.diagState(left.get(0), late));
-        NuclearStrikes.clear(level);
+        NuclearStrikes.resetForTest(level);
         h.succeed();
     }
 
@@ -1474,7 +1521,7 @@ public final class RuinBackgroundGameTests {
             for (ChunkPos c : row) chunks.removeRegionTicket(NuclearGameTests.HOLD, c, 0, c);
             ScarQueue.seenForTest(null);
             q.clear(level);
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
         });
         for (ChunkPos c : row) {
             chunks.addRegionTicket(NuclearGameTests.HOLD, c, 0, c);
@@ -1713,7 +1760,7 @@ public final class RuinBackgroundGameTests {
         StrikeGameTests.afterTest(h, () -> {
             unwatch.run();
             ua.zentix.incoming.IncomingConfig.SERVER.nukeEffectsScale.set(scale);
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
         });
         NuclearWorld w = NuclearWorld.get(level);
         ua.zentix.incoming.nuclear.NuclearEvents events = ua.zentix.incoming.nuclear.NuclearEvents.get(level);
@@ -1853,7 +1900,7 @@ public final class RuinBackgroundGameTests {
         StrikeGameTests.afterTest(h, () -> {
             unwatch.run();
             ua.zentix.incoming.IncomingConfig.SERVER.nukeEffectsScale.set(scale);
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
         });
         NuclearWorld w = NuclearWorld.get(level);
         ua.zentix.incoming.nuclear.NuclearEvents events = ua.zentix.incoming.nuclear.NuclearEvents.get(level);
