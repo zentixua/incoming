@@ -29,7 +29,8 @@ import java.util.WeakHashMap;
  * shift from audible energy at the ear, recovery on the ear's recovery clock (one hour — 1000 ticks), eardrum rupture. All game sounds are muffled by an OpenAL EFX
  * low-pass filter ({@link ua.zentix.incoming.client.sound.SoundFilters}; own sources —
  * {@link ua.zentix.incoming.client.sound.OwnSources}): lows lose volume through cochlear and conductive loss, highs lose
- * the high–low difference on top of that. Ears ring faintly while the shift remains ({@link HearingModel#ringing}).
+ * the high–low difference on top of that. Ears ring faintly for seconds to tens of seconds after a close blast
+ * ({@link HearingModel#ringingAfter}).
  * The player's category volumes are unchanged.
  * <p>
  * Hearing time is the ear's recovery clock ({@link RecoveryClock}, {@code docs/design/time.md} §8.3 rule 8): real time while a
@@ -43,10 +44,8 @@ import java.util.WeakHashMap;
 public final class Deafness {
     /** World-clock ticks per hour. */
     private static final double HOUR_TICKS = ua.zentix.incoming.util.WorldClock.HOUR;
-    /** Ringing loop volume for a tone as loud as world sound ({@link HearingModel#ringing} 1), the cap (est.). */
+    /** Ringing loop volume for a tone as loud as world sound ({@link HearingModel#ringing} 1) (est.). */
     private static final float RINGING = 0.75f;
-    /** Below this, ringing is inaudible. */
-    private static final float RINGING_QUIET = 0.01f;
 
     /** How often the client tells the server its ear while it is hurt, game ticks. */
     static final int TELL_TICKS = 100;
@@ -83,6 +82,10 @@ public final class Deafness {
     private static volatile float gain = 1, highs = 1;
     /** Current high-frequency shift, dB (for ringing and the scenario line). */
     private static double shiftNow;
+    /** Real time of the last close blast ({@link HearingModel#rings}), ms ({@link net.minecraft.Util#getMillis}); −1 — none. */
+    private static long ringFrom = -1;
+    /** Current ringing, amplitude ratio to game sound (scenario line). */
+    private static double ringNow;
     @Nullable
     private static Ringing ringing;
     /**
@@ -145,6 +148,8 @@ public final class Deafness {
         // the server holds the ear from the hurting blast on: a relog seconds later cures nothing
         tellNow = true;
         EAR.blast(exposure, clock / HOUR_TICKS, event / HOUR_TICKS);
+        // only a blast close enough to ring by itself starts the ringing again: a far one adds to the dose, not a ring
+        if (HearingModel.rings(HearingModel.shift(exposure))) ringFrom = net.minecraft.Util.getMillis();
         // ruptured eardrums that have not healed rupture again — restart healing
         Minecraft mc = Minecraft.getInstance();
         long who = mc.player == null ? 0 : mc.player.getUUID().getLeastSignificantBits();
@@ -221,11 +226,13 @@ public final class Deafness {
         highs = (float) Math.pow(10, -Math.max(0, lossHigh - lossLow) / 20);
     }
 
-    /** Ringing in the ears: loop in the head, a faint tone above the shifted threshold ({@link HearingModel#ringing}). */
+    /** Ringing in the ears: loop in the head, a faint tone after a close blast ({@link HearingModel#ringingAfter}). */
     private static void ring(Minecraft mc) {
-        float v = (float) Math.min(RINGING, RINGING * HearingModel.ringing(shiftNow));
+        ringNow = ringFrom < 0 ? 0 : HearingModel.ringingAfter(shiftNow, (net.minecraft.Util.getMillis() - ringFrom) / 1000.0);
+        if (ringNow <= 0) ringFrom = -1;
+        float v = (float) (RINGING * ringNow);
         if (ringing != null && !ringing.playing()) ringing = null;
-        if (v < RINGING_QUIET) {
+        if (v <= 0) {
             if (ringing != null) ringing.end();
             ringing = null;
             return;
@@ -248,6 +255,8 @@ public final class Deafness {
         recovery = new RecoveryClock(0);
         clock = event = 0;
         shiftNow = 0;
+        ringFrom = -1;
+        ringNow = 0;
         rupturedAt = -1;
         gain = highs = 1;
         if (ringing != null) ringing.end();
@@ -284,9 +293,9 @@ public final class Deafness {
     }
 
     /** {@code SCENARIO} line: threshold shift, eardrums, filter, ringing. */
-    static String describe() {
-        return String.format(Locale.ROOT, "hearing shift %.1fdB torn %s gain %.2f highs %.2f ringing %s", shiftNow,
-                rupturedAt >= 0, gain, highs, ringing != null);
+    public static String describe() {
+        return String.format(Locale.ROOT, "hearing shift %.1fdB torn %s gain %.2f highs %.2f ringing %s %.1fdB", shiftNow,
+                rupturedAt >= 0, gain, highs, ringing != null, ringNow > 0 ? 20 * Math.log10(ringNow) : Double.NEGATIVE_INFINITY);
     }
 
     /**

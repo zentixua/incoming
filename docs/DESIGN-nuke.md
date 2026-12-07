@@ -599,7 +599,7 @@ roll 0.75, build hit/roll slowed 0.62/0.7 “eyeballed Sachs” (Sachs from reco
 | terrain echo | after hit, by geometry | same hit recording from each returning slope, own OpenAL sources below |
 | `nuke.wind` | positive then negative phase | hurricane loop: wind follows pressure (weak wave u = p/ρc), gust/phase decay, weak reverse rarefaction; volume ∝ u (ear wind noise ∝ ρu², Strasberg 1988), full at 33 m/s (hurricane recording) |
 | `nuke.glass`, `debris.fall` | local front arrival + sound travel | actually removed nearby glass/debris (“Destruction” below) |
-| `nuke.tinnitus` | hearing-threshold shift | 4.87 kHz pure beating tone, 10 s loop, volume 15 dB above shifted threshold |
+| `nuke.tinnitus` | close blast (acute phase) | 4.87 kHz pure beating tone, 10 s loop, 15 dB above shifted threshold through recruitment, fades in ~35 s at most |
 | `nuke.rain` | black rain | heavy drops, thinner than vanilla |
 | `geiger.click` | meter | single click, Poisson rate by dose rate |
 | `nuke.fire` | city burning | real house-fire recordings (Yle archive 1978, house burned for filming), native speed, four cardinal loops, volume by burning heat below |
@@ -679,9 +679,12 @@ normal loudness by 100 dB, game sound ~70 dB quieter by 30·S/(100 − S) dB; co
 OpenAL EFX low-pass each new source via `PlaySoundSourceEvent`, own sources, every tick other loops (water/beacon/
 minecart, `SoundFilters.loops`: pre-wave loops otherwise clear through deafness hours): `GAIN` low loss, `GAINHF`
 high/low difference. Wave's own hit/pops/glass/shock use pre-wave ear (`Deafness.before`). While threshold shifted,
-`nuke.tinnitus` non-positional head loop: a tone 15 dB above the shifted threshold (matched temporary tinnitus after
-intense sound, normal hearing ~15 dB SL), against game sound 70 dB — loud only from a ~55 dB shift, otherwise masked by
-any louder world sound; it stops below a ~18 dB shift while dulling continues. Player category sliders untouched.
+`nuke.tinnitus` non-positional head loop after a close blast: a tone 15 dB above the shifted threshold (matched temporary
+tinnitus after intense sound, normal hearing ~15 dB SL), heard through the same recruitment as game sound 70 dB
+(`HearingModel.ringing`: −49 dB under it at a 30 dB shift, −20 dB at most), so masked by any louder world sound; a blast
+whose own shift rings (from ~25 dB) restarts it, and it fades by e every 10 real seconds (presentation, not physical: real
+transient tinnitus lasts minutes to hours) until −50 dB, at most ~35 s, while dulling continues. Player category sliders
+untouched.
 
 ## 6. Client effects (`client/nuclear`)
 

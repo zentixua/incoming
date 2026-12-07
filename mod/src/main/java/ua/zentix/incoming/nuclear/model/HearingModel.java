@@ -38,10 +38,12 @@ import java.util.concurrent.ConcurrentHashMap;
  * the full shift; conductive loss attenuates everything by its full amount.</li>
  * <li>Ringing (temporary tinnitus) is a faint tone just above the shifted threshold: after intense sound, normal-hearing
  * listeners match it at about {@link #TINNITUS_SL} dB sensation level (transient tinnitus after intense low-frequency
- * sound, 28 of 28 normal-hearing subjects; post-exposure matches correlate with the shift). So it stands
- * {@link #ringing} below game sound: loud only with a shift near the game level, otherwise heard only in quiet, as any
- * louder world sound masks it. Approximation: the match is at the tinnitus pitch near the 4 kHz shift, without
- * recruitment.</li>
+ * sound, 28 of 28 normal-hearing subjects; post-exposure matches correlate with the shift). The match is the loudness
+ * to the damaged ear; the player's own ears hear it through the same recruitment as game sound, so it stands
+ * {@link #ringing} below game sound: 20 dB under it at most, otherwise heard only in quiet, as any louder world sound
+ * masks it. Presentation, not physical: it lasts only the acute phase after a close blast, fading by
+ * {@link #RING_FADE_S} seconds per neper ({@link #ringingAfter}); real transient tinnitus lasts minutes to hours, which a
+ * steady tone in the player's headphones turns into a torment, not a cue. The muffling keeps the full recovery.</li>
  * </ul>
  */
 public final class HearingModel {
@@ -71,6 +73,13 @@ public final class HearingModel {
     static final double LEVEL = 70, DISCOMFORT = 100;
     /** Ringing sensation level above the shifted threshold, dB (matched temporary tinnitus, normal hearing). */
     static final double TINNITUS_SL = 15;
+    /**
+     * presentation: ringing fades by e every this many real seconds after the last close blast (not physical): a cap-level
+     * ring is gone in about half a minute, a Shahed's at 30 blocks in a few seconds.
+     */
+    public static final double RING_FADE_S = 10;
+    /** Ringing below this amplitude ratio to game sound (−50 dB) is not played: under any game background. */
+    public static final double RING_QUIET = 0.00316;
 
     /** Quiet rural night background, dBA (estimate: rural nights — 25–35 dBA). */
     static final double QUIET_NIGHT_A = 30;
@@ -235,12 +244,29 @@ public final class HearingModel {
 
     /**
      * Ringing loudness relative to game sound ({@link #LEVEL} dB), amplitude ratio: the tone stands {@link #TINNITUS_SL} dB
-     * above the high-frequency threshold shifted by {@code shift} dB; 0 — no shift. A 13 dB shift (1.2 psi) rings at
-     * −42 dB under game sound, a 40 dB shift at −15 dB, from 55 dB it is as loud as the world.
+     * above the high-frequency threshold shifted by {@code shift} dB, heard through the recruitment of
+     * {@link #loudnessLoss} (loudness from the shifted threshold catches normal at {@link #DISCOMFORT} dB, shift capped at
+     * {@link #LEVEL} as there); 0 — no shift. A 30 dB shift rings at −49 dB under game sound, 50 dB at −40 dB, from 70 dB
+     * at −20 dB.
      */
     public static double ringing(double shift) {
         if (!(shift > 0)) return 0;
-        return Math.pow(10, (shift + TINNITUS_SL - LEVEL) / 20);
+        double s = Math.min(shift, LEVEL);
+        return Math.pow(10, (DISCOMFORT * TINNITUS_SL / (DISCOMFORT - s) - LEVEL) / 20);
+    }
+
+    /**
+     * Ringing {@code seconds} real seconds after the last close blast with shift {@code shift} dB, amplitude ratio to game
+     * sound ({@link #ringing} fading by {@link #RING_FADE_S}); 0 once below {@link #RING_QUIET}.
+     */
+    public static double ringingAfter(double shift, double seconds) {
+        double r = ringing(shift) * Math.exp(-Math.max(0, seconds) / RING_FADE_S);
+        return r < RING_QUIET ? 0 : r;
+    }
+
+    /** Whether a blast that alone gives shift {@code shift} dB is close enough to make the ears ring. */
+    public static boolean rings(double shift) {
+        return ringing(shift) >= RING_QUIET;
     }
 
     /** Standard normal cumulative distribution (Abramowitz–Stegun 26.2.17, error up to 7.5·10⁻⁸). */

@@ -43,7 +43,7 @@ knocks you off balance, at 100 blocks the view swings by a few degrees, a few hu
 The shake is stronger the higher the pressure and lasts longer the bigger the charge (0.3–1.7 s). A wave strong enough to hurt the
 ears muffles your hearing for game hours, like after a nuclear blast: a Shahed within about 75 blocks, a Lancet within
 about 35, a cruise missile within about 150. While the strike's cloud still rises and the fuel in its crater burns,
-hearing comes back in real time; then by the hours of the world's day. Closer in, your ears also ring faintly; you hear the ringing only when it is quiet. A wall, a house or a hill between you and the blast
+hearing comes back in real time; then by the hours of the world's day. Closer in, your ears also ring faintly right after the blast, for a few seconds, up to about half a minute after a very close one; you hear the ringing only when it is quiet. A wall, a house or a hill between you and the blast
 softens both. Hearing damage can be turned off in the [settings](settings.md).
 
 - **Get underground.** Earth and thick walls stop a blast; underground and under water even glass stays intact.
