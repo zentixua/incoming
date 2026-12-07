@@ -33,6 +33,7 @@ import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import ua.zentix.incoming.nuclear.world.StrikeSupport;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.warhead.GroundMaterial;
@@ -164,6 +165,17 @@ public final class WorkGameTests {
         if (gone(s)) return true;
         for (BlockState rim : GroundMaterial.DIRT.debris()) if (s.is(rim.getBlock())) return true;
         return false;
+    }
+
+    /**
+     * The collapse solve runs in wall time on background workers (about 0.1 s on CI) while the server runs thousands of
+     * ticks a second, so a test counting ticks through a collapse finishes the solve every tick: its outcome then follows
+     * the counting clocks, not the runner's speed.
+     */
+    private static void settleSolves(GameTestHelper h) {
+        h.onEachTick(() -> {
+            if (!StrikeSupport.awaitSolvesForTest(60_000)) throw new GameTestAssertException("collapse solve did not finish within 60 s");
+        });
     }
 
     private static void useCounting(GameTestHelper h, WorkClock clock) {
@@ -688,6 +700,7 @@ public final class WorkGameTests {
             if (wall) level.setBlock(h.absolutePos(p), Blocks.BRICKS.defaultBlockState(), 2);
         }
         useCounting(h, WorkClock.counting(MS));
+        settleSolves(h);
         Vec3 charge = Vec3.atCenterOf(h.absolutePos(room));
         List<Blast> blasts = recordBlasts(h, 48);
         List<String> early = new ArrayList<>();
