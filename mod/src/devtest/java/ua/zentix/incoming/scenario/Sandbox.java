@@ -854,8 +854,8 @@ final class Sandbox {
             }
             case REAL, NUKE, SURFACE -> {
                 if (c.near() || c.flashCamera()) {
-                    // the previous detonation near the camera is forgotten: this one's number and game time are the
-                    // same ({@link #NEAR_ID})
+                    // the previous detonation near the camera is forgotten (sameDetonationNumber): this one's number
+                    // and game time are the same ({@link #NEAR_ID})
                     clear();
                     nearRuns = nearRuns % NEAR_RUNS + 1;
                     site = nearSite(nearRuns);
@@ -1470,10 +1470,13 @@ final class Sandbox {
     /**
      * Number of the next detonation — {@link #NEAR_ID}: wind and the scenario's detonation seed — by number, the same
      * for every run. The counter is closed ({@code NuclearEvents.nextId}, the game does not need a foreign number) —
-     * only here, by reflection; past detonations {@code clear} has already forgotten ({@code incoming clear}), so the
-     * number will not match anyone's.
+     * only here, by reflection. An operator's {@code incoming clear} keeps earlier detonations' ruins settling under
+     * their numbers ({@code NuclearEvents.Cleared}), so the take first forgets them as a fresh world
+     * ({@code NuclearStrikes.resetForTest}): the number then matches nobody's, and the take's fires and settlement pass
+     * are its own.
      */
     private static void sameDetonationNumber(MinecraftServer server) {
+        ua.zentix.incoming.nuclear.NuclearStrikes.resetForTest(server.overworld());
         try {
             var f = ua.zentix.incoming.nuclear.NuclearEvents.class.getDeclaredField("nextId");
             f.setAccessible(true);

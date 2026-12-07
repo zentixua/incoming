@@ -348,7 +348,7 @@ public final class DhGameTests {
         StrikeGameTests.afterTest(h, () -> {
             DhUpdates.testSink(level, null);
             FarLods.testViewer(level, null);
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
         });
         // explosion in the air above the chunk; the wave will reach its middle after WAVE tick - by then it will be generated
         int wave = 400;
@@ -400,7 +400,7 @@ public final class DhGameTests {
         StrikeGameTests.afterTest(h, () -> {
             DhUpdates.testSink(level, null);
             FarLods.testViewer(level, null);
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
         });
         FarLods.request(level, c.toLong(), true);
         h.onEachTick(() -> {
@@ -435,7 +435,7 @@ public final class DhGameTests {
             IncomingConfig.SERVER.nukeFarZone.set(was);
             DhUpdates.testSink(level, null);
             FarLods.testViewer(level, null);
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
         });
         FarLods.request(level, c.toLong(), true);
         h.succeedWhen(() -> {
@@ -465,7 +465,7 @@ public final class DhGameTests {
         StrikeGameTests.afterTest(h, () -> {
             DhUpdates.testSink(level, null);
             FarLods.testViewer(level, null);
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
         });
         boolean[] requested = {false}, full = {false};
         h.onEachTick(() -> {
@@ -508,7 +508,7 @@ public final class DhGameTests {
             FarLods.testZoneLoadLimit(level, -1);
             DhUpdates.testSink(level, null);
             FarLods.testViewer(level, null);
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
         });
         for (ChunkPos t : tiles) FarLods.request(level, t.toLong(), true);
         h.succeedWhen(() -> {
@@ -543,7 +543,7 @@ public final class DhGameTests {
             IncomingConfig.SERVER.nukeFarZone.set(was);
             DhUpdates.testSink(level, null);
             FarLods.testViewer(level, null);
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
         });
         int n = 2000;
         for (int i = 0; i < n; i++) FarLods.request(level, ChunkPos.asLong(at.x + i % 50 - 25, at.z + i / 50 - 20), false);
@@ -580,7 +580,7 @@ public final class DhGameTests {
             IncomingConfig.SERVER.nukeFarZone.set(was);
             DhUpdates.testSink(level, null);
             FarLods.testViewer(level, null);
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
         });
         int lights = 2000, ruins = 64;
         for (int i = 0; i < lights; i++) FarLods.request(level, ChunkPos.asLong(at.x + i % 50 - 25, at.z + i / 50 - 20), false);
@@ -668,7 +668,7 @@ public final class DhGameTests {
             IncomingConfig.SERVER.nukeEffectsScale.set(scale);
             DhUpdates.testSink(level, null);
             FarLods.testViewer(level, null);
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
         });
         NuclearWorld w = NuclearWorld.get(level);
         NuclearEvents events = NuclearEvents.get(level);

@@ -19,6 +19,7 @@ a nuclear launch that waits for a second key or warning, or `/incoming nuke now`
 | `StrikeRoundEvent$Released` | A round leaves: a projectile takes its rail or starts from afar, an ICBM launches, a `nuke now` burst begins. |
 | `StrikeRoundEvent$Ended` | A round is over: its warhead went off, it was shot down, it failed (crashed before arming, a failed launch), or it was recalled or cancelled. It also says whether the round's munitions came back and whether its owner steered it through its camera. |
 | `NuclearDetonationEvent` | A nuclear warhead bursts: position, yield, air or ground burst, and the order and round it belongs to. |
+| `NuclearRuinsSettledEvent` | A nuclear blast's ruins are finished in the saved world: every saved chunk of its ruin zone (after an operator's `/incoming clear`, of the part its wave had reached) has them. Chunks generated later get theirs when they load. |
 | `GridOutageEvent` | A power outage begins: a substation was knocked out or a nuclear burst cut the grid. |
 | `GridRestoreEvent` | This outage no longer darkens any district (another outage may still darken some). An outage around a destroyed area ends only when power is restored by command. |
 

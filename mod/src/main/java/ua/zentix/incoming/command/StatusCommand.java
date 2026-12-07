@@ -15,8 +15,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.nuclear.world.NuclearWorld;
 import ua.zentix.incoming.strike.NuclearKeys;
 import ua.zentix.incoming.strike.Order;
 import ua.zentix.incoming.strike.OrderStatus;
@@ -30,9 +33,10 @@ import java.util.UUID;
 
 /**
  * Order results for commands and scripts: {@code status [player|tag <name>]} reports unfinished rounds by phase
- * ({@link OrderStatus}) and returns their number; {@code clear tag <name>} recalls an order group under the owner rules of
- * {@code clear}; strike commands report the admitted order ({@link #admitted}). A tag is one word, at most {@link
- * #TAG_MAX} characters, case-sensitive like vanilla {@code /tag}.
+ * ({@link OrderStatus}) and returns their number (the whole status lists nuclear ruins still settling below them);
+ * {@code clear tag <name>} recalls an order group under the owner rules of {@code clear}; strike commands report the
+ * admitted order ({@link #admitted}). A tag is one word, at most {@link #TAG_MAX} characters, case-sensitive like vanilla
+ * {@code /tag}.
  */
 final class StatusCommand {
     static final int TAG_MAX = 32;
@@ -89,8 +93,11 @@ final class StatusCommand {
             flight += l.flight();
             impact += l.impact();
         }
+        // ruins belong to the world, not to an order: listed below the orders, only by the whole status
+        boolean ruins = players == null && tag == null;
         if (lines.isEmpty()) {
             s.sendSuccess(() -> tag == null ? Component.translatable("incoming.status.none") : Component.translatable("incoming.status.none.tag", tag), false);
+            if (ruins) ruins(s);
             return 0;
         }
         Component phases = phases(queued, flight, impact);
@@ -105,7 +112,28 @@ final class StatusCommand {
             int more = lines.size() - LINES;
             s.sendSuccess(() -> Component.translatable("incoming.status.more", more).withStyle(ChatFormatting.GRAY), false);
         }
+        if (ruins) ruins(s);
         return unfinished;
+    }
+
+    /**
+     * Nuclear ruins still settling in the saved world, one line per detonation ({@code NuclearWorld#settling}): state,
+     * whether a clear cut them to the wave's reach, positions gone through of the zone's (once known). Not counted in the
+     * result, which stays the unfinished rounds.
+     */
+    private static void ruins(CommandSourceStack s) {
+        for (ServerLevel level : s.getServer().getAllLevels()) {
+            for (NuclearWorld.Settling r : NuclearWorld.get(level).settling(level)) {
+                MutableComponent state = Component.translatable("incoming.status.ruins." + r.state().name().toLowerCase(java.util.Locale.ROOT));
+                if (r.cleared()) state.append(", ").append(Component.translatable("incoming.status.ruins.cleared"));
+                if (r.total() >= 0) state.append(", ").append(Component.translatable("incoming.status.ruins.positions", r.settled(), r.total()));
+                Component line = (level.dimension() == Level.OVERWORLD
+                        ? Component.translatable("incoming.status.ruins", r.detonation(), Math.round(r.yieldKt()), state)
+                        : Component.translatable("incoming.status.ruins.dimension", r.detonation(), Math.round(r.yieldKt()),
+                                level.dimension().location().toString(), state)).withStyle(ChatFormatting.GRAY);
+                s.sendSuccess(() -> line, false);
+            }
+        }
     }
 
     /** “queued N, in flight N, impact work N”, the phases that have rounds. */

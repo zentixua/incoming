@@ -70,6 +70,24 @@ public final class NuclearWorld {
     /** For {@link ModAttachments#NUCLEAR_WORLD}: per world, lives while loaded, unsaved. */
     public NuclearWorld() {}
 
+    /**
+     * One detonation's ruins still settling in the saved world ({@link RuinSettle}), for {@code /incoming status} and the
+     * clear report.
+     *
+     * @param cleared ended by an operator's clear: settles only where its wave had reached
+     * @param settled saved chunk positions gone through
+     * @param total   positions in its zone; -1 until the pass first lays it out
+     */
+    public record Settling(int detonation, double yieldKt, boolean cleared, State state, long settled, long total) {
+        /** Waiting for its wave to cross the zone, queued behind another detonation's pass, or settling now. */
+        public enum State { WAVE, QUEUED, SETTLING }
+    }
+
+    /** Detonations whose ruins still settle in the saved world, by number. */
+    public java.util.List<Settling> settling(ServerLevel level) {
+        return settle.progress(level, NuclearEvents.get(level));
+    }
+
     /** Ruin queue (tests). */
     public ScarQueue scars() {
         return scars;
@@ -401,6 +419,7 @@ public final class NuclearWorld {
         NuclearEvents events = NuclearEvents.get(level);
         for (Detonation d : events.past()) scars.offer(chunk, d);
         for (Detonation d : events.detonations()) scars.offer(chunk, d);
+        for (NuclearEvents.Cleared c : events.cleared()) if (ScarQueue.reached(chunk.getPos(), c)) scars.offer(chunk, c.detonation());
         // flash-layer fire waits for ruins without ticking: forgotten detonation means no ruins, time for fire to burn
         if (FlashScorch.forgotten(chunk, events)) unburnt.add(chunk.getPos().toLong());
     }
@@ -450,6 +469,27 @@ public final class NuclearWorld {
             }
         }
         return RuinWorkers.shutdown();
+    }
+
+    /**
+     * An operator's clear ({@link NuclearEvents#clear} first): every queue stopped as by {@link #clear}, then what the
+     * blasts already did resumes from saved state: unfinished craters of cleared detonations keep digging, chunks in memory
+     * that their waves had reached are queued again, and the settlement pass takes their reached zones
+     * ({@link RuinSettle}).
+     */
+    public void endAftermath(ServerLevel level) {
+        NuclearEvents events = NuclearEvents.get(level);
+        java.util.List<CraterJob> digging = new java.util.ArrayList<>();
+        craters.removeIf(c -> events.cleared(c.detonation().id()) != null && digging.add(c));
+        clear(level);
+        craters.addAll(digging);
+        for (net.minecraft.server.level.ChunkHolder holder : level.getChunkSource().chunkMap.getChunks()) {
+            LevelChunk chunk = NuclearTickets.inMemory(level, holder.getPos().toLong());
+            if (chunk == null) continue;
+            for (NuclearEvents.Cleared c : events.cleared()) if (ScarQueue.reached(chunk.getPos(), c)) scars.offer(chunk, c.detonation());
+            // flash-layer fire beyond the reach gets no ruins: it burns out as ordinary fire
+            if (FlashScorch.forgotten(chunk, events)) unburnt.add(chunk.getPos().toLong());
+        }
     }
 
     /** Cancel: queues stopped (destruction not restored). */
@@ -659,8 +699,9 @@ public final class NuclearWorld {
     /** After world load: resume unfinished craters from stopped chunk. */
     private void restore(NuclearEvents events) {
         restored = true;
-        // a crater keeps digging after its detonation is forgotten (NuclearEvents.prune)
-        events.craters().forEach((id, done) -> java.util.stream.Stream.concat(events.detonations().stream(), events.past().stream())
+        // a crater keeps digging after its detonation is forgotten (NuclearEvents.prune) or cleared (NuclearEvents.clear)
+        events.craters().forEach((id, done) -> java.util.stream.Stream.of(events.detonations().stream(), events.past().stream(),
+                        events.cleared().stream().map(NuclearEvents.Cleared::detonation)).flatMap(x -> x)
                 .filter(d -> d.id() == id).findFirst().ifPresent(d -> craters.add(new CraterJob(d, done, events.craterGround(id)))));
     }
 }

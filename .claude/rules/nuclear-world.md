@@ -199,7 +199,13 @@ paths:
 - Claims (`claims.md`): every world write of a detonation (layer, silhouettes, ruins, crater, trunks, LOD copies)
   follows `NuclearClaims` per detonation and chunk; a denied chunk's ruins are `RuinPlan.EMPTY`.
 - `RuinSettle` settles the whole saved ruin zone after its wave (also `NuclearEvents.past`) without players or LODs; no
-  settings.
+  settings. An operator's clear keeps each burst detonation as `NuclearEvents.Cleared` (saved, read only by ruin code:
+  chunk load, settlement, flash mark, claims, crater; never late exposure, fallout or the air) and settles it to the
+  wave's reach at the clear (`ScarQueue.reached`; `nuke_clear_settle`, `_restart`), lighting fires as without the
+  clear (`Cleared.fires`: live at the clear; a no-fire budget quenches the flash layer's fire in reached chunks). A
+  pass starts only after its wave crossed the whole zone, so a clear never shortens a started pass's layout (cursor
+  stays valid). Tests and the sandbox reset with `NuclearStrikes.resetForTest`, else a cleanup clear ruins later
+  platforms (or a reused detonation number shares a `Cleared` entry).
   - Only final-block disk chunks (`DiskStatus.blocksFinal`; skip absent/PARTIAL; old FINAL/retrogen ones may need
     vanilla's async upgrade generation). Load via `AreaLoader` with non-ticking level-33 tickets, reuse `ScarQueue`, let
     vanilla save; every plan, even empty, saves `CHUNK_SCAR`; no direct region edits.
@@ -231,7 +237,7 @@ paths:
     An idle context is evicted normally; a long pass resumes.
   - An applied chunk keeps only its old blocks (`RuinPlan.oldBlocks`, ~0.9 of a dense-city plan's bytes) for neighbors' windows
     until its 5×5 square stands or will never be planned (`RuinContext.finished`; `never`: out of the ruin radius, or
-    `RuinContext.settledBefore`: behind the durable cursor and not pending, or region absent; header-skipped chunks call
+    `RuinContext.settledBefore`: behind the durable cursor and not pending, region absent, or past a clear's reach; header-skipped chunks call
     `finished`). They form a band ~3× the ring's circumference that grows with radius and frees only with progress
     (1000 kt dense city resumed at radius 63 chunks: 1100–1360 chunks, ~180 KB each), so they are not working memory: counted against admission they shrink the window
     to 1 and stop the pass for good. Held ≤ `NuclearWorld.KEPT_CAP` (256 MiB) per level, oldest dropped first (a later
@@ -253,6 +259,8 @@ paths:
     `_resume`; `RuinSettleTest` (order, cursor restore/migration, admission growth/backoff). Benches (log `SETTLESCALE`,
     run alone, dedicated-server tick loop `gametest/RealTicks`): `nuke_settle_scale`, `_dense`, `_scale4`,
     `_resume_dense`; measure dense city (`_dense`, `_resume_dense`: towers 40–240 blocks), where plans are largest.
+  - Progress per detonation (`NuclearWorld.settling`: state, settled of `RuinProgress.Pass.total`) feeds `/incoming
+    status` and the clear report; completion posts `NuclearRuinsSettledEvent`.
 - `LateExposure`: `PulseJob`/`BlastFront` see only loaded entities, so on `EntityJoinLevelEvent` a mob or player loaded
   from disk is queued for what it missed: `NuclearWarhead.expose` with `late` (burns, prompt dose, sickness via
   `RadiationTicker.addDose(…, at)`; no flash panic or clothes fire) and `BlastBody.late` (injury, no throw). `NUKE_SEEN`

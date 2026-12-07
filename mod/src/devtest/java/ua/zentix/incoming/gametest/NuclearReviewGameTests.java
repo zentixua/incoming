@@ -109,7 +109,7 @@ public final class NuclearReviewGameTests {
         var level = h.getLevel();
         int before = ua.zentix.incoming.nuclear.NuclearEvents.get(level).scheduled().size();
         StrikeGameTests.afterTest(h, () -> {
-            ua.zentix.incoming.nuclear.NuclearStrikes.clear(level);
+            ua.zentix.incoming.nuclear.NuclearStrikes.resetForTest(level);
             VirtualFlights.get(level).clear(level, projectile -> p.getUUID().equals(projectile.ownerId()));
             for (var projectile : StrikeWorld.projectiles(level)) if (p.getUUID().equals(projectile.ownerId())) projectile.discard();
         });

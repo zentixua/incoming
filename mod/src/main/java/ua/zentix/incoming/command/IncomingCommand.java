@@ -125,7 +125,7 @@ public final class IncomingCommand {
                 return 1;
             }
             int n = ServerActions.clearAll(s.getServer(), trusted, s.getTextName());
-            s.sendSuccess(() -> ServerActions.clearedMessage(n, trusted), true);
+            s.sendSuccess(() -> ServerActions.clearedMessage(s.getServer(), n, trusted), true);
             return n;
         }).then(StatusCommand.clearTag()));
         root.then(StatusCommand.status());

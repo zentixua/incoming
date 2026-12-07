@@ -276,7 +276,7 @@ public final class ClaimGameTests {
         long key = home.getPos().toLong();
         Map<BlockPos, BlockState> was = chunkBlocks(level, home);
         Handler handler = Handler.install(h, new LongOpenHashSet(new long[]{key}));
-        StrikeGameTests.afterTest(h, () -> NuclearStrikes.clear(level));
+        StrikeGameTests.afterTest(h, () -> NuclearStrikes.resetForTest(level));
         Detonation d = NuclearWarhead.detonate(level, Vec3.atBottomCenterOf(h.absolutePos(centre)), 1, false, null, 0.1f);
         h.succeedWhen(() -> {
             h.assertTrue(scarred(level, home, d) && scarred(level, beside, d), "ruins not done yet");

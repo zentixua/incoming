@@ -1584,7 +1584,7 @@ public final class NuclearGameTests {
                     h.assertTrue(Thread.getAllStackTraces().keySet().stream().noneMatch(t -> t.getName().equals("incoming-nuke-diag")), "diagnostic flow without property");
                     IncomingConfig.SERVER.nukeEffectsScale.set(scale);
                     NuclearWorld.useClock(level.getServer(), new WorkClock());
-                    NuclearStrikes.clear(level);
+                    NuclearStrikes.resetForTest(level);
                     h.succeed();
                     return;
                 }
@@ -1593,7 +1593,7 @@ public final class NuclearGameTests {
                 unwatch.run();
                 IncomingConfig.SERVER.nukeEffectsScale.set(scale);
                 NuclearWorld.useClock(level.getServer(), new WorkClock());
-                NuclearStrikes.clear(level);
+                NuclearStrikes.resetForTest(level);
                 throw new net.minecraft.gametest.framework.GameTestAssertException(failure != null ? failure
                         : "the detonation did not go through to the end: ready " + plannedBefore[0] + ", according to plan " + w.ruinStats()[0] + ", left " + w.plannedChunks()
                         + ", squares " + w.prepTiles() + ", detonation " + (d != null) + ", glass " + glassGone[0]);
@@ -1630,7 +1630,7 @@ public final class NuclearGameTests {
             ScarQueue.seenForTest(null);
             IncomingConfig.SERVER.nukeEffectsScale.set(scale);
             NuclearWorld.useClock(level.getServer(), new WorkClock());
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
         };
         h.onEachTick(() -> {
             String failure = null;
@@ -1895,7 +1895,7 @@ public final class NuclearGameTests {
             h.assertTrue(clock.maxUnitsPerTick() <= budgetMs, "per tick " + clock.maxUnitsPerTick() + " units by 1 ms with budget " + budgetMs + " ms");
             h.assertTrue(clock.ticksWorked() > 1, "all the work fit into one tick - the budget has not been verified");
             NuclearWorld.useClock(level.getServer(), new WorkClock());
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
         });
     }
 
@@ -2025,7 +2025,7 @@ public final class NuclearGameTests {
             release.countDown();
             level.getChunkSource().removeRegionTicket(HOLD, mid, 4, mid);
             NuclearWorld.useClock(level.getServer(), new WorkClock());
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
         });
         NuclearWorld w = NuclearWorld.get(level);
         long start = level.getGameTime();
@@ -2075,7 +2075,7 @@ public final class NuclearGameTests {
             h.assertTrue(whole == 0, "cows in 300 m without burn shock: " + whole);
             h.assertTrue(clock.maxUnitsPerTick() <= budgetMs, "per tick " + clock.maxUnitsPerTick() + " units by 1 ms with budget " + budgetMs + " ms");
             NuclearWorld.useClock(level.getServer(), new WorkClock());
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
         });
     }
 
@@ -2105,7 +2105,7 @@ public final class NuclearGameTests {
         h.succeedWhen(() -> {
             h.assertTrue(MobPanic.panicking(ahead), "the wave did not reach the cow ahead of the front");
             h.assertTrue(!MobPanic.panicking(inside) && inside.getHealth() == inside.getMaxHealth(), "the front hit the cow for the second time, which it had already passed");
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
         });
     }
 
@@ -2163,7 +2163,7 @@ public final class NuclearGameTests {
                 .thenExecute(() -> {
                     IncomingConfig.SERVER.nukeFires.set(fires);
                     IncomingConfig.SERVER.nukeBlockDamage.set(true);
-                    NuclearStrikes.clear(level);
+                    NuclearStrikes.resetForTest(level);
                     int left = aircraftPlanks(level, sub[0]);
                     if (blockDamage) {
                         h.assertTrue(left < planks[0], "the wave did not break craft: boards " + left);
@@ -2255,7 +2255,7 @@ public final class NuclearGameTests {
                     for (ChunkPos p : new ChunkPos[]{cAnchor, dAnchor}) chunks.removeRegionTicket(HOLD, p, 0, p);
                     for (ChunkPos p : new ChunkPos[]{c, dPos}) chunks.removeRegionTicket(HOLD, p, 1, p);
                     chunks.removeRegionTicket(HOLD, e, 0, e);
-                    NuclearStrikes.clear(level);
+                    NuclearStrikes.resetForTest(level);
                 })
                 .thenSucceed();
     }
@@ -2334,7 +2334,7 @@ public final class NuclearGameTests {
                 })
                 .thenExecute(() -> {
                     for (ChunkPos p : new ChunkPos[]{f, g}) chunks.removeRegionTicket(HOLD, p, 0, p);
-                    NuclearStrikes.clear(level);
+                    NuclearStrikes.resetForTest(level);
                 })
                 .thenSucceed();
     }
@@ -2540,6 +2540,8 @@ public final class NuclearGameTests {
         NuclearStrikes.clear(level);
         h.assertTrue(NuclearEvents.get(level).scheduled().isEmpty(), "the all-clear did not cancel the blow");
         h.assertTrue(events.past().isEmpty(), "lights out haven't forgotten past explosions");
+        h.assertTrue(events.cleared(old.id()) != null, "lights out forgot the ruins the old explosion had already caused");
+        NuclearStrikes.resetForTest(level);
         h.succeed();
     }
 
@@ -2576,7 +2578,7 @@ public final class NuclearGameTests {
             if (level.shouldTickBlocksAt(ground.toLong())) failure = "the explosion site is ticking in blocks";
             if (failure != null) {
                 // the blow should not live to see other tests of this world
-                NuclearStrikes.clear(level);
+                NuclearStrikes.resetForTest(level);
                 throw new net.minecraft.gametest.framework.GameTestAssertException(failure);
             }
             if (!ready) return;
@@ -2589,7 +2591,7 @@ public final class NuclearGameTests {
             if (!aroundReady(level, ground)) return;
             if (aroundAt[0] < 0) aroundAt[0] = tick[0];
             if (tick[0] - aroundAt[0] < HELD) return;
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
             h.assertTrue(NuclearEvents.get(level).scheduled().isEmpty(), "the all-clear did not cancel the blow");
             h.succeed();
         });
@@ -2615,7 +2617,7 @@ public final class NuclearGameTests {
         h.assertTrue(NuclearStrikes.launchFrom(level, target, 15, true, launcher, 90, null), "launch failed");
         h.assertTrue(NuclearEvents.get(level).scheduled().size() == 1, "hit not recorded");
         // the timer can be canceled immediately: a complete explosion is not needed in the test world, the rocket flies on its own
-        NuclearStrikes.clear(level);
+        NuclearStrikes.resetForTest(level);
         List<IcbmEntity> icbms = level.getEntitiesOfClass(IcbmEntity.class, new net.minecraft.world.phys.AABB(launcher, launcher).inflate(64));
         h.assertTrue(icbms.size() == 1, "missiles at launcher: " + icbms.size());
         IcbmEntity icbm = icbms.getFirst();

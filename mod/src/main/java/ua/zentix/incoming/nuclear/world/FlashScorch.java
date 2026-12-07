@@ -184,8 +184,8 @@ public final class FlashScorch {
 
     /**
      * Chunk loaded with layer mark but no ruins will follow — detonation forgotten ({@link NuclearEvents}, neither active
-     * nor past) — true: layer fire needs ticks ({@link #burnOut}, during world tick: ticks cannot yet be scheduled on load).
-     * If already ruined, remove mark here too.
+     * nor past, nor cleared after its wave reached the chunk) — true: layer fire needs ticks ({@link #burnOut}, during
+     * world tick: ticks cannot yet be scheduled on load). If already ruined, remove mark here too.
      */
     static boolean forgotten(LevelChunk chunk, NuclearEvents events) {
         int id = chunk.getExistingData(ModAttachments.FLASH_LAYER).orElse(0);
@@ -194,7 +194,8 @@ public final class FlashScorch {
             unmark(chunk, id);
             return false;
         }
-        return events.detonations().stream().noneMatch(e -> e.id() == id) && events.past().stream().noneMatch(e -> e.id() == id);
+        return events.detonations().stream().noneMatch(e -> e.id() == id) && events.past().stream().noneMatch(e -> e.id() == id)
+                && events.cleared().stream().noneMatch(c -> c.detonation().id() == id && ScarQueue.reached(chunk.getPos(), c));
     }
 
     /**

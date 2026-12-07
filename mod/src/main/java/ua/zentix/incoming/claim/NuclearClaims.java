@@ -86,6 +86,7 @@ public final class NuclearClaims extends SavedData {
         IntOpenHashSet kept = new IntOpenHashSet();
         events.detonations().forEach(x -> kept.add(x.id()));
         events.past().forEach(x -> kept.add(x.id()));
+        events.cleared().forEach(x -> kept.add(x.detonation().id()));
         kept.add(id);
         denied.keySet().removeIf(k -> !kept.contains(k));
         setDirty();

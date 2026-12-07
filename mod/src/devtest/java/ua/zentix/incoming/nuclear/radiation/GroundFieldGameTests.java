@@ -103,7 +103,7 @@ public final class GroundFieldGameTests {
             h.assertTrue(back.ground(d, level) == ground, "the field's ground clock moved over a save: " + back.ground(d, level));
             GroundFallout.Source again = GroundFallout.source(back, level, d, ground, ground);
             h.assertTrue(near(GroundFallout.at(back, level, again, x, at.z).rate(ground), read, 1e-9), "the field reads differently after a save");
-            events.clear();
+            events.clear(level.getGameTime());
             h.assertTrue(events.groundFields().isEmpty() && events.falloutSources().isEmpty(), "clear left a ground field");
         } finally {
             RadiationTicker.clear(p);
