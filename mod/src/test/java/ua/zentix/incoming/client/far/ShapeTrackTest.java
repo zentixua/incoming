@@ -32,7 +32,7 @@ class ShapeTrackTest {
             float[] c = {0.8f, 0.75f, 0.7f};
             ShapeTrack.Model model = (age, out) -> HeroShape.write(m, age, c, c, c, 7, true, HeroShape.SKIRT_FINE, out, 0);
             Random rnd = new Random(3);
-            int frames = (int) (Math.min(m.life, 120) * FPS);
+            int frames = (int) (Math.min(m.life(), 120) * FPS);
             float[][] drawn = new float[frames][ShapeTrack.FLOATS];
             boolean[] ok = new boolean[frames];
             ShapeTrack track = new ShapeTrack();
@@ -54,7 +54,7 @@ class ShapeTrackTest {
                         float[] n = new float[ShapeTrack.FLOATS];
                         if (!model.write(t, n)) continue;
                         lab[0] = lab[1]; lt[0] = lt[1]; lab[1] = n; lt[1] = t;
-                        track.rebuild(t, 0, m.life, (age, out) -> { System.arraycopy(n, 0, out, 0, n.length); return true; });
+                        track.rebuild(t, 0, m.life(), (age, out) -> { System.arraycopy(n, 0, out, 0, n.length); return true; });
                     }
                     double span = lt[1] - lt[0], u = lab[0] == null || !(span > 0) ? 0 : Math.min(t - lt[1], 3 * Math.max(ShapeTrack.interval(lt[1]), 0.05)) / span;
                     for (int i = 0; i < ShapeTrack.FLOATS; i++) drawn[f][i] = (float) (lab[1][i] + (lab[0] == null ? 0 : (lab[1][i] - lab[0][i]) * u));
@@ -63,7 +63,7 @@ class ShapeTrackTest {
                 }
                 if (go) {
                     wait = -1;
-                    if (!track.rebuild(t, iv, m.life, model)) continue;
+                    if (!track.rebuild(t, iv, m.life(), model)) continue;
                 }
                 if (track.empty()) continue;
                 track.draw(t, drawn[f], 0);
@@ -113,7 +113,7 @@ class ShapeTrackTest {
             float[] drawn = new float[ShapeTrack.FLOATS];
             double worst = 0;
             int wait = -1;
-            for (int f = 0; f < Math.min(m.life, 120) * FPS; f++) {
+            for (int f = 0; f < Math.min(m.life(), 120) * FPS; f++) {
                 double t = 0.2 + f / FPS, iv = ShapeTrack.interval(t);
                 boolean go = track.fresh(t);
                 if (!go && track.overdue(t, iv) >= 0) {
@@ -122,7 +122,7 @@ class ShapeTrackTest {
                 }
                 if (go) {
                     wait = -1;
-                    if (!track.rebuild(t, iv, m.life, model)) continue;
+                    if (!track.rebuild(t, iv, m.life(), model)) continue;
                 }
                 if (track.empty()) continue;
                 track.draw(t, drawn, 0);

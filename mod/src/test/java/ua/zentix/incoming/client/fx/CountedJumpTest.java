@@ -31,11 +31,11 @@ class CountedJumpTest {
         for (int i = 0; i < 2400; i++) BlastTime.advance();
         double age = BlastTime.seconds(BlastTime.ticks(), born, 0);
         assertEquals(120, age, 1e-9);
-        assertTrue(age < shahed.life, "the cloud at 2 min: life " + shahed.life + " s");
+        assertTrue(age < shahed.life(), "the cloud at 2 min: life " + shahed.life() + " s");
         BlastTime.jump(NIGHT);
         age = BlastTime.seconds(BlastTime.ticks(), born, 0);
         assertEquals(120 + 8 * 3600, age, 1e-9, "the cloud's age is real plus the counted night");
-        assertTrue(age > shahed.life && age > CloudModel.LIFE_MAX, "the cloud outlived the night");
+        assertTrue(age > shahed.life() && age > CloudModel.LIFE_MAX, "the cloud outlived the night");
     }
 
     /**

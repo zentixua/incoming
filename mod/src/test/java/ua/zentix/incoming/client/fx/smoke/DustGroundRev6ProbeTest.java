@@ -47,9 +47,9 @@ class DustGroundRev6ProbeTest {
         GroundDust.Relief seen = (dx, dz) -> truth.at((int) Math.floor(PX + dx), (int) Math.floor(PZ + dz));
         GroundDust.Relief none = (dx, dz) -> Double.NaN;
         BlastSource s = BlastSource.of(WeaponType.MISSILE, false);
-        GroundDust a = new CloudModel(s, air, false, 0, GroundDust.Ground.read(cells, tiles, Y, seen, null)).ground;
-        GroundDust b = new CloudModel(s, air, false, 0, GroundDust.Ground.read(cells, tiles, Y, none, cells)).ground;
-        GroundDust c = new CloudModel(s, air, false, 0, GroundDust.Ground.read(cells, tiles, Y, none, null)).ground;
+        GroundDust a = new CloudModel(s, air, false, 0, GroundDust.Ground.read(cells, tiles, Y, seen, null)).ground();
+        GroundDust b = new CloudModel(s, air, false, 0, GroundDust.Ground.read(cells, tiles, Y, none, cells)).ground();
+        GroundDust c = new CloudModel(s, air, false, 0, GroundDust.Ground.read(cells, tiles, Y, none, null)).ground();
         double worstAlong = 0, worstUp = 0, oldAlong = 0, oldUp = 0;
         for (double t = 0.3; t <= 60; t += 0.5) {
             List<double[]> la = layer(a, t), lb = layer(b, t), lc = layer(c, t);

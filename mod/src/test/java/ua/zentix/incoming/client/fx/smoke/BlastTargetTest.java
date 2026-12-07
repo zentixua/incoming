@@ -73,8 +73,8 @@ class BlastTargetTest {
         CloudModel plain = new CloudModel(s, CloudModel.Air.STANDARD, false, 0, GroundDust.Ground.BARE);
         CloudModel soil = new CloudModel(s, CloudModel.Air.STANDARD, BlastTarget.of(GroundMaterial.DIRT, s.chargeKg(), 0), 0, GroundDust.Ground.BARE);
         assertEquals(plain.dust, soil.dust, 1e-9);
-        assertEquals(plain.crushed.total, soil.crushed.total, 1e-9);
-        assertEquals(plain.life, soil.life, 1e-9);
+        assertEquals(plain.crushed().total, soil.crushed().total, 1e-9);
+        assertEquals(plain.life(), soil.life(), 1e-9);
         BlastTarget stone = BlastTarget.of(GroundMaterial.STONE, s.chargeKg(), 0);
         CloudModel concrete = new CloudModel(s, CloudModel.Air.STANDARD, stone, 0, GroundDust.Ground.BARE);
         assertEquals(stone.dust(s.chargeKg()) * CloudModel.CAP_SHARE, concrete.dust, 1e-9, "concrete crushing dust - according to its size, density and fineness");
@@ -112,8 +112,8 @@ class BlastTargetTest {
         var air = new CloudModel.Air(CloudModel.N_STANDARD, 6, 0, 0.1, (int) Stability.C, 0.5);
         double breach = BreachModel.Material.ROCK.radius(SHAHED, BreachModel.UNTAMPED);
         var m = new CloudModel(BlastSource.of(WeaponType.DRONE, false), air, BlastTarget.of(GroundMaterial.STONE, false, 1, breach), 0, hard);
-        assertTrue(m.crushed.tau(10) < 3, "τ at 10 s " + m.crushed.tau(10));
-        assertTrue(m.crushed.tau(30) > CloudModel.SEEN, "τ at 30 s " + m.crushed.tau(30));
+        assertTrue(m.crushed().tau(10) < 3, "τ at 10 s " + m.crushed().tau(10));
+        assertTrue(m.crushed().tau(30) > CloudModel.SEEN, "τ at 30 s " + m.crushed().tau(30));
     }
 
     /** Dust color: concrete and stone are lighter than soil, slate is darker, wood is ocher (red is more blue). */

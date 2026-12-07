@@ -36,19 +36,19 @@ class StrikeLifeLawTest {
         double prevLife = Double.NaN, prevShare = Double.NaN;
         for (double hob = 0.5; hob <= 3000; hob *= 1.08) {
             CloudModel m = sam(hob);
-            double life = m.capLife, share = Math.min(1, m.loftedShare() / CloudModel.LOFT_FULL);
+            double life = m.capLife(), share = Math.min(1, m.loftedShare() / CloudModel.LOFT_FULL);
             if (!Double.isNaN(prevLife)) assertTrue(Math.abs(life - prevLife) <= span * Math.abs(share - prevShare) + 1e-6 * span,
                     "cap life steps from " + prevLife + " to " + life + " at hob " + hob + " while the lofted share goes " + prevShare + " → " + share);
             prevLife = life;
             prevShare = share;
         }
         double kg = ua.zentix.incoming.defense.InterceptorSpec.SAM.passport().warhead().tnt(), air = CloudModel.LIFE_AIR * Math.cbrt(kg);
-        assertEquals(air, sam(45).capLife, 0.05 * air, "45 m burst: an airburst's life");
-        assertEquals(air, sam(200).capLife, 1e-6 * air, "200 m burst: lofts nothing");
+        assertEquals(air, sam(45).capLife(), 0.05 * air, "45 m burst: an airburst's life");
+        assertEquals(air, sam(200).capLife(), 1e-6 * air, "200 m burst: lofts nothing");
         // contact strikes keep the ground burst's life
         for (WeaponType w : new WeaponType[]{WeaponType.LOITER, WeaponType.ROCKET, WeaponType.DRONE, WeaponType.MISSILE}) {
             CloudModel m = new CloudModel(BlastSource.of(w, false), AIR);
-            assertEquals(CloudModel.LIFE_SOIL * Math.cbrt(BlastSource.of(w, false).chargeKg()), m.capLife, 1e-6 * m.capLife, w + " cap life");
+            assertEquals(CloudModel.LIFE_SOIL * Math.cbrt(BlastSource.of(w, false).chargeKg()), m.capLife(), 1e-6 * m.capLife(), w + " cap life");
         }
     }
 
@@ -63,9 +63,9 @@ class StrikeLifeLawTest {
         double[] lives = {108, 139, 276, 398};
         for (int i = 0; i < weapons.length; i++) {
             CloudModel m = new CloudModel(BlastSource.of(weapons[i], false), AIR);
-            assertEquals(lives[i], m.capEnd, 1, weapons[i] + " visible life");
-            assertEquals(0.7 * m.capEnd, m.groundEnd, 1e-9, weapons[i] + " low dust life");
-            assertTrue(m.life <= m.capEnd + 1e-9, weapons[i] + " drawn no longer than its observed life: " + m.life);
+            assertEquals(lives[i], m.capEnd(), 1, weapons[i] + " visible life");
+            assertEquals(0.7 * m.capEnd(), m.groundEnd(), 1e-9, weapons[i] + " low dust life");
+            assertTrue(m.life() <= m.capEnd() + 1e-9, weapons[i] + " drawn no longer than its observed life: " + m.life());
         }
         assertEquals(0.089, CloudModel.CAP_SHARE, 5e-4, "cap share");
         assertEquals(0.259, CloudModel.STEM_SHARE, 5e-4, "stem share");
@@ -81,9 +81,9 @@ class StrikeLifeLawTest {
             for (var air : new CloudModel.Air[]{AIR, new CloudModel.Air(Stability.brunt(5), 1, 0, Stability.alpha(5), 5, 0.9),
                     new CloudModel.Air(Stability.brunt(0), 8, 0, Stability.alpha(0), 0, 0.2)}) {
                 CloudModel m = new CloudModel(new BlastSource(WeaponType.MISSILE, kg, 0, true, false), air, false, hob);
-                if (!(m.capLife < m.groundLife)) continue;
+                if (!(m.capLife() < m.groundLife())) continue;
                 found++;
-                double before = m.capLife * (1 - 1e-6), after = Math.min(m.capLife * (1 + 1e-6) + 1e-6, 0.5 * (m.capLife + m.groundLife));
+                double before = m.capLife() * (1 - 1e-6), after = Math.min(m.capLife() * (1 + 1e-6) + 1e-6, 0.5 * (m.capLife() + m.groundLife()));
                 List<Integer> a = slots(m, before), c = slots(m, after);
                 assertFalse(!a.isEmpty() && c.size() < a.size(), "ground clumps lose their identity when the cap ends: kg " + kg + " hob " + hob);
             }
