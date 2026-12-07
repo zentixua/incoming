@@ -42,6 +42,11 @@ public final class NuclearWorld {
     public final MaterialSurveys materials = new MaterialSurveys();
     private final NuclearPrep prep = new NuclearPrep();
     private final RuinSettle settle = new RuinSettle();
+
+    /** For tests: this world's settlement pass. */
+    RuinSettle settleForTest() {
+        return settle;
+    }
     private final List<PulseJob> pulses = new ArrayList<>();
     /** Flash silhouettes per detonation ({@link FlashShadows}): bodies snapshotted at detonation tick. */
     private final List<FlashShadows> shadows = new ArrayList<>();
@@ -212,14 +217,55 @@ public final class NuclearWorld {
 
     /**
      * Ruin memory that admission caps ({@link NuclearPrep#PLANS_CAP}) bound: everything but durable per-chunk marks
-     * ({@link RuinContext#durableBytes}). Those grow with the ruined area (a whole-map settlement) and are bounded by the
-     * heap guard instead: counted against the caps, they stopped a large settlement for good and would starve a later
-     * strike's preparation.
+     * ({@link RuinContext#durableBytes}) and applied chunks' old blocks kept for their neighbors
+     * ({@link RuinContext#keptBytes}). Durable marks grow with the ruined area (a whole-map settlement) and are bounded
+     * by the heap guard; kept old blocks grow with a settlement ring's circumference and are freed only as the ring moves
+     * on, so they have their own cap ({@link #KEPT_CAP}). Counted against the admission caps, either stops a large
+     * settlement for good (admission waits for memory only admitted chunks free: 1000 kt, 2048 positions waiting at
+     * window 1) and starves a later strike's preparation.
      */
     long workingRuinBytes() {
         long bytes = prep.retainedBytes() + materials.reservedBytes();
-        for (RuinContext ctx : ruins.values()) bytes += ctx.retainedBytes() - ctx.durableBytes();
+        for (RuinContext ctx : ruins.values()) bytes += ctx.retainedBytes() - ctx.durableBytes() - ctx.keptBytes();
         return bytes;
+    }
+
+    /**
+     * Old blocks kept for neighbors' windows, per level: the band about three times a settlement ring's circumference
+     * (1000 kt over the bench city: ~1000 chunks at radius 55 chunks). Half of {@link NuclearPrep#PLANS_CAP}, as
+     * settlement's own admission room ({@link #settleMemoryRoom}): a pass and its kept blocks together stay within the
+     * cap. Above it the oldest go first ({@link RuinContext#evictKept}): a neighbor planned later reads that ruined chunk
+     * as its original world, as after a restart.
+     */
+    static final long KEPT_CAP = NuclearPrep.PLANS_CAP / 2;
+
+    long keptRuinBytes() {
+        long bytes = 0;
+        for (RuinContext ctx : ruins.values()) bytes += ctx.keptBytes();
+        return bytes;
+    }
+
+    /**
+     * Keeps old blocks under {@link #KEPT_CAP} within the clock: largest context of a detonation whose wave is over
+     * first, a live detonation's last (its kept blocks serve ruins players may be watching).
+     */
+    void trimKept(NuclearEvents events, WorkClock clock) {
+        long over = keptRuinBytes() - KEPT_CAP;
+        if (over <= 0) return;
+        it.unimi.dsi.fastutil.ints.IntOpenHashSet live = new it.unimi.dsi.fastutil.ints.IntOpenHashSet();
+        for (Detonation d : events.detonations()) live.add(d.id());
+        while (over > 0 && clock.canStart()) {
+            RuinContext pick = null;
+            for (var e : ruins.int2ObjectEntrySet()) {
+                RuinContext ctx = e.getValue();
+                if (ctx.keptBytes() == 0) continue;
+                if (pick == null || live.contains(pick.d.id()) && !live.contains(ctx.d.id())
+                        || live.contains(pick.d.id()) == live.contains(ctx.d.id()) && ctx.keptBytes() > pick.keptBytes()) pick = ctx;
+            }
+            long freed = pick == null ? 0 : pick.evictKept(over, clock);
+            if (freed == 0) return;
+            over -= freed;
+        }
     }
 
     /** Leave room for loaded-player work and its background windows before admitting settlement chunks. */
@@ -235,10 +281,12 @@ public final class NuclearWorld {
         return true;
     }
 
-    /** Settlement grows a long ring: cold snapshots are re-readable, old changed blocks/heights are not. */
-    void trimSettleCache(int detonation, WorkClock clock) {
-        RuinContext ctx = ruins.get(detonation);
-        if (ctx != null) ctx.trimShots(NuclearPrep.PLANS_CAP / 8, clock);
+    /**
+     * Settlement grows a long ring: cold snapshots are re-readable, old changed blocks/heights are not. Every context:
+     * a settled chunk takes the ruins of every detonation over it at once, each in its own context.
+     */
+    void trimSettleCache(WorkClock clock) {
+        for (RuinContext ctx : ruins.values()) ctx.trimShots(NuclearPrep.PLANS_CAP / 8, clock);
     }
 
     /** Ruin-queue jobs inspected last tick (budget tests). */
@@ -624,6 +672,7 @@ public final class NuclearWorld {
         }
         long settleStart = System.nanoTime();
         lastFalloutNanos = settleStart - falloutStart;
+        trimKept(events, clock);
         settle.work(level, events, clock);
         lastSettleNanos = System.nanoTime() - settleStart;
         // from launch to the last settled chunk: ruins and settlement change blocks through the world; conventional

@@ -418,7 +418,9 @@ public final class RuinSettleGameTests {
         clock.start(1_000_000);
         ctx.trimShots(Long.MAX_VALUE, clock);
         h.assertTrue(clock.usedThisTickNanos() <= 1_000_000 && !ctx.hasShot(center.toLong()), "trim bypassed budget or kept cold snapshot");
-        h.assertTrue(ctx.applied(center.toLong()).plan() == plan, "trim discarded original block deltas");
+        // kept as old blocks only (RuinPlan.oldBlocks): positions and their original states
+        RuinPlan kept = ctx.applied(center.toLong()).plan();
+        h.assertTrue(kept != null && kept.changedBlocks() == plan.changedBlocks(), "trim discarded original block deltas");
         ctx.putDisk(level, DiskShots.parse(level, center, ChunkSerializer.write(level, source)));
         var rebuilt = ctx.cachedGridForTest(level, center);
         // Re-read ruined blocks must reconstruct exactly the original snapshot through the retained delta.

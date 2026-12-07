@@ -72,6 +72,13 @@ final class RuinSettle {
     private RuinProgress.Pass pass;
     private long nextReport, settled, loaded, began, checkAt;
     private boolean busy;
+    /** Settlement room at the last call, and calls since the last report on which admission waited, by reason. */
+    private long lastRoom;
+    private int blockedRoom, blockedHeap, blockedPrep;
+    /** Region files of the pass's layout ({@link #settledBefore}). */
+    private Regions present;
+    /** {@link #settledBefore} of this pass, for its detonation's context ({@link RuinContext#settledBefore}). */
+    private java.util.function.LongPredicate behind = k -> false;
 
     private record Header(boolean finalBlocks, int scar) {}
 
@@ -104,15 +111,24 @@ final class RuinSettle {
                 pass.total = order.length;
                 progress.setDirty();
             }
+            behind = settledBefore(detonation, until, pass, order, present);
         }
         long now = level.getGameTime();
         NuclearWorld world = NuclearWorld.get(level);
+        RuinContext own = world.ruinsIfKept(detonation.id());
+        if (own != null) own.settledBefore = behind;
         long room = Math.max(0, world.settleMemoryRoom(level) - (long) order.length * Long.BYTES);
         if (room < NuclearPrep.PLANS_CAP / 8) {
-            world.trimSettleCache(detonation.id(), clock);
+            world.trimSettleCache(clock);
             room = Math.max(0, world.settleMemoryRoom(level) - (long) order.length * Long.BYTES);
         }
-        boolean admit = world.settleCanAdmit(level) && !heap.tight() && room > 0;
+        boolean preparing = !world.settleCanAdmit(level), tight = heap.tight(), admit = !preparing && !tight && room > 0;
+        lastRoom = room;
+        if (!admit) {
+            if (preparing) blockedPrep++;
+            else if (tight) blockedHeap++;
+            else blockedRoom++;
+        }
         if (now >= adaptAt) {
             window.adapt(externalMillis(level), IncomingConfig.SERVER.workBudgetMs.get(), spare, admit);
             adaptAt = now + 20;
@@ -184,7 +200,7 @@ final class RuinSettle {
         }
         spare = !clock.overdue();
         if (pass.cursor >= total() && entries.isEmpty()) {
-            report(now, true);
+            report(level, now, true);
             pass.complete = true;
             progress.setDirty();
             ua.zentix.incoming.strike.Orders.queue(level, new ua.zentix.incoming.api.NuclearRuinsSettledEvent(level.dimension(), detonation.id(), order.length));
@@ -194,7 +210,7 @@ final class RuinSettle {
             pass = null;
             busy = false;
         } else if (now >= nextReport) {
-            report(now, false);
+            report(level, now, false);
             nextReport = now + 1200;
         }
     }
@@ -242,6 +258,9 @@ final class RuinSettle {
                 entries.remove(key);
                 pass.pending.remove(key);
                 progress.setDirty();
+                // not visited again: neighbors stop keeping old blocks for its windows
+                RuinContext ctx = NuclearWorld.get(level).ruinsIfKept(detonation.id());
+                if (ctx != null) ctx.neverPlanned(e.pos);
                 if (h.scar >= detonation.id()) settled++;
                 return false;
             }
@@ -312,6 +331,7 @@ final class RuinSettle {
             // A pass starts only once its wave has crossed the whole zone or a clear cut it, so a clear after the start
             // cuts nothing from its layout (every chunk's wave arrived by then): a saved cursor stays valid.
             long cut = c.until();
+            present = on;
             layout = written.thenApplyAsync(v -> layout(d, on, cut), net.minecraft.Util.backgroundExecutor());
             for (long key : p.pending) add(key);
             began = level.getGameTime();
@@ -395,16 +415,48 @@ final class RuinSettle {
                 continue;
             }
             ChunkPos pos = new ChunkPos(x, z);
-            if (until == Long.MAX_VALUE ? ScarQueue.inRange(pos, d) : ScarQueue.reached(pos, d, until)) {
-                long distance = (long) (NuclearPrep.horizontal(pos, d) * 16);
-                keyed.add(distance << 32 | (long) (x - cx + 0x8000) << 16 | (z - cz + 0x8000));
-            }
+            if (inLayout(pos, d, until)) keyed.add(layoutKey(d, cx, cz, pos));
         }
         long[] result = keyed.toLongArray();
         java.util.Arrays.sort(result);
         for (int i = 0; i < result.length; i++) result[i] = ChunkPos.asLong(
                 cx + (int) (result[i] >> 16 & 0xffff) - 0x8000, cz + (int) (result[i] & 0xffff) - 0x8000);
         return result;
+    }
+
+    /** Chunk in the ruin zone, cut to the wave's reach at {@code until} after a clear. */
+    private static boolean inLayout(ChunkPos pos, Detonation d, long until) {
+        return until == Long.MAX_VALUE ? ScarQueue.inRange(pos, d) : ScarQueue.reached(pos, d, until);
+    }
+
+    /** Layout sort key: distance in 1/16 block, then offsets from the burst's chunk ({@code cx}, {@code cz}). */
+    private static long layoutKey(Detonation d, int cx, int cz, ChunkPos pos) {
+        long distance = (long) (NuclearPrep.horizontal(pos, d) * 16);
+        return distance << 32 | (long) (pos.x - cx + 0x8000) << 16 | (pos.z - cz + 0x8000);
+    }
+
+    /**
+     * Chunks the pass will not visit again: layout position behind the durable cursor and not unconfirmed (confirmed
+     * from disk or read as absent or unfinished, here or before a restart), a region never saved, or beyond the wave's
+     * reach at an operator's clear ({@code until}). The context checks the ruin radius itself
+     * ({@link RuinContext#settledBefore}). Holds after the pass ends: the cursor stays at the end.
+     */
+    private static java.util.function.LongPredicate settledBefore(Detonation d, long until, RuinProgress.Pass pass, long[] order, Regions regions) {
+        int cx = (int) Math.floor(d.burst().x / 16), cz = (int) Math.floor(d.burst().z / 16);
+        it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap present = new it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap();
+        long[] at = {-1, 0}; // cursor and its layout key
+        return chunk -> {
+            int x = ChunkPos.getX(chunk), z = ChunkPos.getZ(chunk), rx = x >> 5, rz = z >> 5;
+            if (until != Long.MAX_VALUE && !ScarQueue.reached(new ChunkPos(x, z), d, until)) return true;
+            if (!present.computeIfAbsent(ChunkPos.asLong(rx, rz), k -> regions.present(rx, rz))) return true;
+            if (pass.pending.contains(chunk)) return false;
+            if (pass.cursor >= order.length) return true;
+            if (at[0] != pass.cursor) {
+                at[0] = pass.cursor;
+                at[1] = layoutKey(d, cx, cz, new ChunkPos(order[(int) pass.cursor]));
+            }
+            return layoutKey(d, cx, cz, new ChunkPos(x, z)) < at[1];
+        };
     }
 
     private long total() { return order.length; }
@@ -461,11 +513,24 @@ final class RuinSettle {
     int waiting() { return ready.size(); }
     int loadingLimit() { return loadingLimit; }
     int reads() { return reading; }
+    /** For tests: the detonation in settlement (-1 none), scan cursor and layout size, pending entries, confirmed, loads. */
+    int detonationForTest() { return detonation == null ? -1 : detonation.id(); }
+    long cursorForTest() { return pass == null ? 0 : pass.cursor; }
+    long totalForTest() { return order == null ? 0 : order.length; }
+    int pendingForTest() { return entries.size(); }
+    long settledForTest() { return settled; }
+    long loadedForTest() { return loaded; }
 
-    private void report(long now, boolean done) {
-        Incoming.LOG.info("Ruin settlement #{}{}: {} of {} positions scanned, {} saved chunks confirmed, {} loads, {} pending ({} held, admission {}, {} reads), {}, {} ticks{}",
+    private void report(ServerLevel level, long now, boolean done) {
+        NuclearWorld world = NuclearWorld.get(level);
+        RuinContext ctx = world.ruinsIfKept(detonation.id());
+        RuinContext.Memory m = ctx == null ? null : ctx.memory();
+        Incoming.LOG.info("Ruin settlement #{}{}: {} of {} positions scanned, {} saved chunks confirmed, {} loads, {} pending ({} held, admission {}, {} reads), {}, {} ticks; memory room {} MB, old blocks kept {} MB of {} MB ({} chunks here, {} dropped early), snapshots here {} MB ({}); admission waited for memory {}, heap {}, a strike's preparation {} times{}",
                 detonation.id(), until == Long.MAX_VALUE ? "" : " (cleared, to the wave's reach at tick " + until + ")",
                 pass.cursor, total(), settled, loaded, entries.size(), held(), loadingLimit, reads(),
-                window.report(), now - began, done ? "; complete" : "");
+                window.report(), now - began, lastRoom >> 20, world.keptRuinBytes() >> 20, NuclearWorld.KEPT_CAP >> 20,
+                m == null ? 0 : m.plansKept(), ctx == null ? 0 : ctx.evictedKept(), m == null ? 0 : m.shots() >> 20, m == null ? 0 : m.shotCount(),
+                blockedRoom, blockedHeap, blockedPrep, done ? "; complete" : "");
+        blockedRoom = blockedHeap = blockedPrep = 0;
     }
 }
