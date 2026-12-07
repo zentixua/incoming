@@ -290,9 +290,15 @@ final class RuinContext {
 
     /** Re-readable cache only: keep old changed blocks and shadow heights, and snapshots held by worker grids. */
     void trimShots(long bytesToFree, WorkClock clock) {
+        trimShots(bytesToFree, clock, Integer.MAX_VALUE);
+    }
+
+    /** Same, visiting at most {@code maxVisits} snapshots; returns those visited. */
+    int trimShots(long bytesToFree, WorkClock clock, int maxVisits) {
         long limit = Math.max(0, shotBytes - bytesToFree);
-        int visits = shots.size();
+        int visits = Math.min(shots.size(), maxVisits), used = 0;
         while (shotBytes > limit && visits-- > 0 && !shots.isEmpty() && clock.canStart()) {
+            used++;
             long unit = clock.begin();
             try {
                 long key = shots.firstLongKey();
@@ -309,6 +315,7 @@ final class RuinContext {
                 }
             } finally { clock.end(unit); }
         }
+        return used;
     }
 
     /** For tests: discard snapshots/fractures, as detonation ruins starting chunks anew. */
@@ -389,6 +396,14 @@ final class RuinContext {
      * not by the plan cap: 250 kt over Zearth (313 344 positions) stalled at 93 062 when these marks alone filled the
      * settlement's half of the cap (07.11.2026).
      */
+    /**
+     * Part of {@link #retainedBytes} that admission caps bound ({@link NuclearWorld#workingRuinBytes}): snapshots and
+     * flash-layer plans, without durable marks and kept old blocks.
+     */
+    long workingBytes() {
+        return retainedBytes() - durableBytes() - keptBytes();
+    }
+
     long durableBytes() {
         return heights.size() * 1100L + applied.size() * 640L + (planned.size() + stood.size()) * 32L;
     }
@@ -626,6 +641,19 @@ final class RuinContext {
         }, priority), chunkId, level.getGameTime(), priority));
         pendingWindows.remove(key);
         return true;
+    }
+
+    /** A window for the chunk's plan is assembling or waiting for a worker ({@link #requestWindow}). */
+    boolean windowPending(long chunk) {
+        return pendingWindows.contains(chunk);
+    }
+
+    /**
+     * The chunk's plan no longer waits for its window (its chunk waits for something else, or the pool refused it): the
+     * window's snapshots become an ordinary cache ({@link #trimShots}); asking again reads what is missing.
+     */
+    void abandonWindow(long chunk) {
+        pendingWindows.remove(chunk);
     }
 
     /** Chunk has running or ready background plan. */
