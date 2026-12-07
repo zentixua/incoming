@@ -55,7 +55,7 @@ final class LayerScreen {
             FarSprites.RibbonShape q = shape;
             Vector3f f = view.forward();
             boolean strip = q.set(view.far(), f.x, f.y, f.z, a, b, joint);
-            if (q.capAlpha > 0) face(q.mx, q.my, q.mz, q.halfW * FarSprites.GLOW, q.capAlpha);
+            double blobMatter = q.blobMatter, blobShare = q.blobShare, blobSigma = q.blobSigma, blobAir = q.blobAir, blobWA = q.blobWA, blobWB = q.blobWB;
             if (strip) {
                 // [12] the strip's mean opacity, [13], [14] the ends' (linear between along the strip): the Gaussian across of the
                 // shader's ribbon, noise-free, averaged over the quad's width, as a uniform strip of the same matter across
@@ -69,6 +69,14 @@ final class LayerScreen {
                 joint[1] = q.ny;
                 joint[2] = q.nz;
             } else if (q.cap) joint[0] = Float.NaN;
+            // the end-on blob as FarSprites lays it: its own strip pieces
+            if (blobShare > 0) {
+                float jx = joint[0], jy = joint[1], jz = joint[2];
+                FarSprites.blob(this, a, b, blobMatter, blobAir, blobWA, blobWB, blobSigma, seed);
+                joint[0] = jx;
+                joint[1] = jy;
+                joint[2] = jz;
+            }
             return strip;
         }
 
@@ -88,14 +96,6 @@ final class LayerScreen {
             polygons.clear();
             faces.clear();
             veil = null;
-        }
-
-        /** Add camera-facing quad centered at eye-relative (x, y, z), half-size half, to frame. */
-        private void face(double x, double y, double z, double half, double a) {
-            Vector3f f = view.forward(), l = view.left(), up = view.up();
-            double depth = x * f.x + y * f.y + z * f.z;
-            if (depth <= 0) return;
-            faces.add(new double[]{(x * l.x + y * l.y + z * l.z) / depth, (x * up.x + y * up.y + z * up.z) / depth, half / depth, half / depth, Math.min(1, a)});
         }
 
         /** Screen area covered by geometry, including overlap: each ribbon strip and face once. */

@@ -628,11 +628,11 @@ public final class FarSprites implements SmokeRibbons.Out {
         FxQuads.Part was = out.part(FxQuads.Part.RIBBONS);
         if (!q.set(far, fx, fy, fz, a, b, joint)) {
             if (q.cap) joint[0] = Float.NaN;
-            emitCap(q, a);
             out.part(was);
+            if (q.blobShare > 0) blob(this, a, b, q.blobMatter, q.blobAir, q.blobWA, q.blobWB, q.blobSigma, seed);
             return false;
         }
-        emitCap(q, a);
+        double blobMatter = q.blobMatter, blobShare = q.blobShare, blobSigma = q.blobSigma, blobAir = q.blobAir, blobWA = q.blobWA, blobWB = q.blobWB;
         float soft = (float) Math.max(q.ha / q.ka, q.hb / q.kb), ka = (float) q.ka, kb = (float) q.kb;
         float sa = Math.min(1, q.keepA), sb = Math.min(1, q.keepB);
         out.quad((float) Math.max(q.da, q.db));
@@ -670,8 +670,163 @@ public final class FarSprites implements SmokeRibbons.Out {
         joint[0] = q.nx;
         joint[1] = q.ny;
         joint[2] = q.nz;
+        if (blobShare > 0) {
+            float jx = q.nx, jy = q.ny, jz = q.nz;
+            blob(this, a, b, blobMatter, blobAir, blobWA, blobWB, blobSigma, seed);
+            joint[0] = jx;
+            joint[1] = jy;
+            joint[2] = jz;
+        }
         return true;
     }
+
+    /**
+     * The end-on share of the piece a–b: its matter ({@code matter}, τ·m) as a soft capsule of the strip's own material over the
+     * piece's span on screen (the standard way a camera-facing ribbon renderer keeps a trail seen along itself: overlapping soft
+     * sprites where the ribbon degenerates, each fading into the next). Across the view ray along the piece's span
+     * ({@link #blobNodes}: neighbours sum to the strip's even depth, seen end-on round), Gaussian of the tube's σ across, lit as
+     * the tube (tangent: the piece), noise and colour its own: from the side it is the strip, seen along it gathers the piece's
+     * length, so the crossfade ({@link RibbonShape#stripShare}) shows no seam and a column seen from under it stays one soft body.
+     */
+    static void blob(SmokeRibbons.Out out, End a, End b, double matter, double air, double wa, double wb, double sigma, int seed) {
+        double[] axis = BLOB_AXIS;
+        if (!blobAxis(a, b, axis)) return;
+        double mx = axis[0], my = axis[1], mz = axis[2], ux = axis[3], uy = axis[4], uz = axis[5];
+        double tx = b.x - a.x, ty = b.y - a.y, tz = b.z - a.z, tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
+        End c = BLOB_C, p = BLOB_P, n = BLOB_N;
+        c.copy(a);
+        c.x = mx;
+        c.y = my;
+        c.z = mz;
+        c.sigma = sigma;
+        c.share = (float) air;
+        c.r = 0.5f * (a.r + b.r);
+        c.g = 0.5f * (a.g + b.g);
+        c.b = 0.5f * (a.b + b.b);
+        c.along = 0.5 * (a.along + b.along);
+        c.strip = 1;
+        c.tip = false;
+        c.miterX = c.miterY = c.miterZ = Float.NaN;
+        c.miterIn = 0;
+        if (tl > 1e-9) {
+            c.tanX = (float) (tx / tl);
+            c.tanY = (float) (ty / tl);
+            c.tanZ = (float) (tz / tl);
+        }
+        float[] joint = BLOB_JOINT;
+        joint[0] = Float.NaN;
+        double[] xs = BLOB_X, taus = BLOB_TAU;
+        int nodes = blobNodes(matter, sigma, axis[6], xs, taus);
+        double h = axis[6];
+        // from one tip along the piece's span on screen to the other, at the share the strip leaves there (1 − its share at a,
+        // to 1 − its share at b: a capsule meeting a strip's node takes there what the strip leaves, so the two sum whole)
+        blobNode(p, c, xs[0], taus[0], ux, uy, uz);
+        p.share = (float) (air * leaves(xs[0], h, wa, wb));
+        for (int j = 1; j < nodes; j++) {
+            blobNode(n, c, xs[j], taus[j], ux, uy, uz);
+            n.share = (float) (air * leaves(xs[j], h, wa, wb));
+            if (xs[j] - xs[j - 1] > 1e-6 * sigma) out.ribbon(p, n, seed, joint);
+            End swap = p;
+            p = n;
+            n = swap;
+        }
+    }
+
+    /**
+     * The blob's centre (the piece's middle) and its direction along, across the view ray at the centre: the piece's direction
+     * there, exactly end-on the world's vertical across the ray; and half its span on screen, m at the centre (the piece across the
+     * ray); into out (x y z, ux uy uz, h). False — the piece is at the eye.
+     */
+    static boolean blobAxis(End a, End b, double[] out) {
+        double tx = b.x - a.x, ty = b.y - a.y, tz = b.z - a.z, tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
+        double mx = 0.5 * (a.x + b.x), my = 0.5 * (a.y + b.y), mz = 0.5 * (a.z + b.z), ml = Math.sqrt(mx * mx + my * my + mz * mz);
+        if (!(ml > 1e-9)) return false;
+        double rx = mx / ml, ry = my / ml, rz = mz / ml;
+        double ux = tx, uy = ty, uz = tz, along = ux * rx + uy * ry + uz * rz;
+        ux -= along * rx;
+        uy -= along * ry;
+        uz -= along * rz;
+        double ul = Math.sqrt(ux * ux + uy * uy + uz * uz);
+        out[6] = 0.5 * ul;
+        if (ul < 1e-3 * Math.max(tl, 1e-9)) {
+            ux = -ry * rx;
+            uy = 1 - ry * ry;
+            uz = -ry * rz;
+            ul = Math.sqrt(ux * ux + uy * uy + uz * uz);
+            if (ul < 1e-6) {
+                ux = 1;
+                uy = uz = 0;
+                ul = 1;
+            }
+        }
+        out[0] = mx;
+        out[1] = my;
+        out[2] = mz;
+        out[3] = ux / ul;
+        out[4] = uy / ul;
+        out[5] = uz / ul;
+        return true;
+    }
+
+    /**
+     * The nodes of {@link #blob} along its axis: place x, m from its centre, and depth, into xs and taus (sorted along); their
+     * count. The piece's matter {@code matter} (its strip's depth × its length, τ·m) spread along as C(x + h) − C(x − h) over the
+     * span 2h: C a smoothstep from 0 to 1 over ±{@link #BLOB_RAMP}σ. Pieces meeting on screen share a junction, where one's
+     * C falls as the next one's rises, so a chain of them sums to the strip's even depth (Gaussian tails each holding its
+     * full depth at the junction doubled it there: a dark ring between beads); seen end-on (h → 0) the profile is C's slope,
+     * spread as the tube's Gaussian across ({@link #BLOB_RAMP}).
+     */
+    static int blobNodes(double matter, double sigma, double h, double[] xs, double[] taus) {
+        int n = BLOB_RAMP_PIECES;
+        double r = BLOB_RAMP * sigma, hh = Math.max(h, 1e-3 * r);
+        int k = 0;
+        for (int j = 0; j <= n; j++) xs[k++] = -hh + r * (-1 + 2.0 * j / n);
+        for (int j = 0; j <= n; j++) xs[k++] = hh + r * (-1 + 2.0 * j / n);
+        java.util.Arrays.sort(xs, 0, k);
+        for (int j = 0; j < k; j++) taus[j] = matter * (ramp((xs[j] + hh) / r) - ramp((xs[j] - hh) / r)) / (2 * hh);
+        return k;
+    }
+
+    /** The deepest of {@link #blobNodes}: the blob's centre depth. */
+    static double blobPeak(double matter, double sigma, double h) {
+        double r = BLOB_RAMP * sigma, hh = Math.max(h, 1e-3 * r);
+        return matter * (ramp(hh / r) - ramp(-hh / r)) / (2 * hh);
+    }
+
+    /** The share of the piece the strip leaves at x along a span of half-length h: wa at its start, wb at its end, linear. */
+    private static double leaves(double x, double h, double wa, double wb) {
+        double t = h > 1e-9 ? Math.clamp((x + h) / (2 * h), 0, 1) : 0.5;
+        return wa + (wb - wa) * t;
+    }
+
+    /** Smoothstep from 0 at u = −1 to 1 at u = 1. */
+    private static double ramp(double u) {
+        double t = Math.clamp((u + 1) / 2, 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+
+    /**
+     * Half-length of {@link #blobNodes}' ramp, σ: the slope of a smoothstep over ±r has the variance r²/5, the tube's σ² at √5, so
+     * a piece seen end-on is as round along as across.
+     */
+    static final double BLOB_RAMP = Math.sqrt(5);
+    /** Pieces of each {@link #blobNodes} ramp. */
+    static final int BLOB_RAMP_PIECES = 4;
+
+    /** Node of {@link #blob} at x along u from its centre c, depth tau. */
+    private static void blobNode(End into, End c, double x, double tau, double ux, double uy, double uz) {
+        into.copy(c);
+        into.x += ux * x;
+        into.y += uy * x;
+        into.z += uz * x;
+        into.along += x;
+        into.tau = (float) tau;
+    }
+
+    /** {@link #blob}'s nodes and joint (the render thread, as {@link #SHAPE}; a blob's pieces lay no blob of their own). */
+    private static final End BLOB_C = new End(), BLOB_P = new End(), BLOB_N = new End();
+    private static final float[] BLOB_JOINT = new float[3];
+    private static final double[] BLOB_AXIS = new double[7], BLOB_X = new double[2 * BLOB_RAMP_PIECES + 2], BLOB_TAU = new double[2 * BLOB_RAMP_PIECES + 2];
 
     private static final RibbonShape SHAPE = new RibbonShape();
     /** {@link #ribbon}'s corners, x y z each (the render thread). */
@@ -741,27 +896,6 @@ public final class FarSprites implements SmokeRibbons.Out {
     }
 
     /**
-     * The tube's end as a disc ({@link RibbonShape}), if any, in end a's colour and light, shaded as the strip's centre would be
-     * seen along the tube ({@link RibbonNoise#sunShare}: the direct light across the tube, its share lw of the sky's): at full
-     * light it is a bright flat spot beside the shaded strips of a trail seen end-on.
-     */
-    private void emitCap(RibbonShape q, End a) {
-        double tx = q.x1 - q.x0, ty = q.y1 - q.y0, tz = q.z1 - q.z0, tl = Math.sqrt(tx * tx + ty * ty + tz * tz), along = tl > 1e-9 ? (lx * tx + ly * ty + lz * tz) / tl : 0;
-        double f = Math.sqrt(Math.max(0, 1 - along * along));
-        float lit = (float) (1 - lw + lw * RibbonNoise.sunShare(0, a.tau, 1, 0, f, shadeCode(a.albedo), 1, 0));
-        float r = Math.min(1, a.r) * lit, g = Math.min(1, a.g) * lit, b = Math.min(1, a.b) * lit;
-        if (q.capAlpha > 0) {
-            float k = q.capAlpha;
-            out.glowShape(true);
-            // softness of the edge at the world — in real blocks, as for all squares (halfW — in those moved nearer)
-            out.billboard(q.mx, q.my, q.mz, (float) (0.5 * (q.da + q.db)), (float) (q.halfW * GLOW), 0, FxAtlas.glow(), r * k, g * k, b * k, k,
-                    (float) q.softCap, (float) (0.5 * (q.ka + q.kb)), a.light, 0);
-            out.glowShape(false);
-            counts[2]++;
-        }
-    }
-
-    /**
      * What a ribbon piece ({@link #ribbon}) draws — one geometry for drawing and checks: ends (moved nearer,
      * {@link FarDraw#fold}), cross-sections at the ends, quad half-widths, the end disc's opacity, the share of the piece's matter
      * around the eye ({@link #inside}, the frame's veil draws it), the share of the strip each end keeps; {@link #set} — whether the
@@ -774,6 +908,14 @@ public final class FarSprites implements SmokeRibbons.Out {
         /** Share of the half-width each corner keeps (a −, a +, b +, b −), its across coordinate's magnitude: 1 but inside a turn. */
         float uaM = 1, uaP = 1, ubP = 1, ubM = 1;
         double da, db, ka, kb, halfW, softCap, tauA, tauB;
+        /** The end-on blob ({@link FarSprites#blob}): its centre depth, its share of the piece's opacity, its σ, m. */
+        double blobTau, blobShare, blobSigma;
+        /** The end-on share's air share (haze) and the share of the piece the strip leaves at a and at b ({@link FarSprites#blob}). */
+        double blobAir, blobWA, blobWB;
+        /** The end-on share's matter: the piece's strip depth × its length, τ·m ({@link FarSprites#blobNodes}). */
+        double blobMatter;
+        /** The blob's centre and direction along ({@link FarSprites#blobAxis}), eye-relative, in the world. */
+        final double[] blobAxis = new double[7];
         /** The piece entirely end-on (a disc without a strip): no cross-section at b. */
         boolean cap;
         /** A joint came in but the piece turns too far from it to share it ({@link #JOINT_COS}): both pieces end there. */
@@ -782,6 +924,7 @@ public final class FarSprites implements SmokeRibbons.Out {
         /** Geometry of the piece a–b when looking at (fx, fy, fz) with the move far; joint — across at a (does not change). */
         boolean set(double far, float fx, float fy, float fz, End a, End b, float[] joint) {
             inside = capAlpha = 0;
+            blobShare = 0;
             shareA = shareB = Float.NaN;
             cap = broke = false;
             keepA = a.share;
@@ -809,7 +952,7 @@ public final class FarSprites implements SmokeRibbons.Out {
             nz = tx * my - ty * mx;
             float len = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
             // length of the piece on screen (across the ray to its midpoint) against its width: end-on — a disc
-            double seg = Math.sqrt(tx * tx + ty * ty + tz * tz), across = len / Math.max(Math.sqrt(mx * mx + my * my + mz * mz), 1e-9);
+            double across = len / Math.max(Math.sqrt(mx * mx + my * my + mz * mz), 1e-9);
             // the tube's half-width at half its depth, in the moved-nearer frame
             double hw = HALF_DEPTH * 0.5 * (a.sigma * ka + b.sigma * kb), gap = distance(x0, y0, z0, tx, ty, tz);
             // the eye in the tube (within the strip's visible half-width of the piece's axis, smoothly from it): rays from the eye
@@ -827,7 +970,7 @@ public final class FarSprites implements SmokeRibbons.Out {
             // end-on — only when the piece and the ray are almost parallel (sine up to 0.35, toward 0.5 smoothly to the strip):
             // from the side a short piece of a wide old trail is a strip, or the discs of neighbouring pieces would lie over each
             // other and thicken the trail; or when it narrows faster on screen than a strip can draw it
-            double side = stripShare(across, seg, hw, narrows(a, b, ka, kb));
+            double sin = sine(a, b), side = stripShare(across, sin, hw, narrows(a, b, ka, kb));
             // a piece of a tube's drawn end (both nodes carry a share and no mitre, End#strip) is a strip at the share of the piece
             // it closes, whose disc, when it has one, stands for the end too
             boolean end = !Float.isNaN(a.strip) && Float.isNaN(a.miterX) && !Float.isNaN(b.strip) && Float.isNaN(b.miterX);
@@ -839,14 +982,18 @@ public final class FarSprites implements SmokeRibbons.Out {
             // nodes take their share, is wholly the disc)
             double disc = end ? 0 : 1 - 0.5 * (shareA + shareB);
             if (disc > 0) {
-                // the tube's end: a disc of its width, as deep as a sight line through its middle runs in the piece (its length
-                // seen end-on, its width from the side: min(L / cos, 2r / sin)), in widths
-                halfW = hw;
-                softCap = HALF_DEPTH * 0.5 * (a.sigma + b.sigma);
-                double am = 0.5 * (Math.min(1, alphaA) + Math.min(1, alphaB)), sin = Math.min(1, across / Math.max(seg, 1e-9));
-                double path = Math.min(seg / Math.max(Math.sqrt(1 - sin * sin), 1e-6), 2 * halfW / Math.max(sin, 1e-6));
-                double along = 1 - Math.pow(1 - Math.min(am, 0.999), path / (2 * Math.max(halfW, 1e-6)));
-                capAlpha = (float) (disc * along);
+                // the end-on share: the piece's matter as a soft blob of the tube's own material (#blob), a 2D Gaussian holding
+                // what the piece holds, so the depth per path is the strip's whichever way the piece is seen
+                blobSigma = 0.5 * (a.sigma + b.sigma);
+                blobMatter = 0.5 * (tauA + tauB) * apart(a, b);
+                blobTau = blobAxis(a, b, blobAxis) ? blobPeak(blobMatter, blobSigma, blobAxis[6]) : 0;
+                blobAir = 0.5 * (a.share + b.share) * (1 - inside);
+                blobWA = Math.clamp(1 - shareA, 0, 1);
+                blobWB = Math.clamp(1 - shareB, 0, 1);
+                blobShare = disc * blobAir;
+                halfW = blobSigma * RibbonNoise.edge(blobTau) * 0.5 * (ka + kb);
+                softCap = blobSigma;
+                capAlpha = (float) (blobShare * (1 - Math.exp(-blobTau)));
             }
             keepA *= shareA;
             keepB *= shareB;
@@ -897,17 +1044,17 @@ public final class FarSprites implements SmokeRibbons.Out {
         }
 
         /**
-         * Share of a piece drawn as a strip against its end-on disc: its length on screen across the view ray {@code across}, its
-         * length {@code seg}, the tube's half-width at half depth {@code hw} and how much wider its strip is at one end than at the
-         * other {@code narrows}, all in the moved-nearer frame ({@link #endOn}, and a strip whatever its length from
-         * {@link #TILT_FROM} of the sine to the ray). A tube narrowing along the piece is a cone, whose outline on screen is the hull
+         * Share of a piece drawn as a strip against its end-on disc: its length on screen across the view ray {@code across}, the
+         * tube's half-width at half depth {@code hw} and how much wider its strip is at one end than at the other {@code narrows},
+         * in the moved-nearer frame ({@link #endOn}), and a strip whatever its length from {@link #TILT_FROM} of the sine of its
+         * angle to the ray {@code sin}, in the world ({@link #sine}). A tube narrowing along the piece is a cone, whose outline on screen is the hull
          * of its two end discs; the strip draws the trapezoid between their diameters, which leaves out the wide disc's rim beside
          * the narrow end. Narrowing by the same sine of its length on screen as the tilt (the hull's tangent to the axis), the rim
          * shows as the wide end's straight edge across the tube (a flat sheet where a launcher's broad first puff meets its trail
          * seen nearly end-on): the piece is its end-on disc instead, smoothly over the same sines.
          */
-        static double stripShare(double across, double seg, double hw, double narrows) {
-            double tilt = Math.max(0, Math.min(1, (across / Math.max(seg, 1e-9) - TILT_FROM) / (TILT_TO - TILT_FROM)));
+        static double stripShare(double across, double sin, double hw, double narrows) {
+            double tilt = Math.max(0, Math.min(1, (sin - TILT_FROM) / (TILT_TO - TILT_FROM)));
             double cone = Math.max(0, Math.min(1, (TILT_TO - narrows / Math.max(across, 1e-9)) / (TILT_TO - TILT_FROM)));
             return Math.min(Math.max(endOn(across, hw), tilt * tilt * (3 - 2 * tilt)), cone * cone * (3 - 2 * cone));
         }
@@ -925,8 +1072,24 @@ public final class FarSprites implements SmokeRibbons.Out {
             double tx = x1 - x0, ty = y1 - y0, tz = z1 - z0, mx = 0.5 * (x0 + x1), my = 0.5 * (y0 + y1), mz = 0.5 * (z0 + z1);
             double nx = ty * mz - tz * my, ny = tz * mx - tx * mz, nz = tx * my - ty * mx;
             double across = Math.sqrt(nx * nx + ny * ny + nz * nz) / Math.max(Math.sqrt(mx * mx + my * my + mz * mz), 1e-9);
-            return stripShare(across, Math.sqrt(tx * tx + ty * ty + tz * tz), HALF_DEPTH * 0.5 * (a.sigma * ka + b.sigma * kb),
-                    narrows(a, b, ka, kb));
+            return stripShare(across, sine(a, b), HALF_DEPTH * 0.5 * (a.sigma * ka + b.sigma * kb), narrows(a, b, ka, kb));
+        }
+
+        /**
+         * Sine of the angle between the piece a–b and the view ray to its middle, in the world. Not in the moved-nearer frame:
+         * {@link FarDraw#fold} sets every point past the fold distance at that distance, so there a piece lies across the ray
+         * whatever its course, and a trail climbing away from the eye (an ICBM's column seen from under it) would be a fan of
+         * strips a tenth as long on screen as they are wide (flat blades at the bends' angles) instead of its end-on discs.
+         */
+        static double sine(End a, End b) {
+            double tx = b.x - a.x, ty = b.y - a.y, tz = b.z - a.z, mx = 0.5 * (a.x + b.x), my = 0.5 * (a.y + b.y), mz = 0.5 * (a.z + b.z);
+            double nx = ty * mz - tz * my, ny = tz * mx - tx * mz, nz = tx * my - ty * mx;
+            double t = Math.sqrt(tx * tx + ty * ty + tz * tz) * Math.sqrt(mx * mx + my * my + mz * mz);
+            return t > 1e-12 ? Math.min(1, Math.sqrt(nx * nx + ny * ny + nz * nz) / t) : 0;
+        }
+
+        private static double apart(End a, End b) {
+            return Math.sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y) + (b.z - a.z) * (b.z - a.z));
         }
 
         /** How much wider the piece a–b's strip is at one end than at the other, at a tube's drawn end ({@link End#tip}); else 0. */
@@ -946,7 +1109,7 @@ public final class FarSprites implements SmokeRibbons.Out {
          */
         double fill(FarView view, boolean drawn) {
             double f = 0;
-            if (capAlpha > 0) f += SmokeRibbons.cover(view, mx, my, mz, halfW * GLOW, halfW * GLOW);
+            if (capAlpha > 0) f += blobFill(view);
             if (drawn) {
                 double[] q = strip;
                 // the corners as {@link FarSprites#ribbon} lays them, the same float products
@@ -968,8 +1131,55 @@ public final class FarSprites implements SmokeRibbons.Out {
             return f;
         }
 
+        /**
+         * Screens the blob's pieces fill ({@link FarSprites#blob}): each piece's quad as {@link #set} lays it (its nodes moved
+         * nearer, across the piece and the ray, each node's own half-width).
+         */
+        private double blobFill(FarView view) {
+            double[] q = strip, c = blobAxis;
+            int nodes = FarSprites.blobNodes(blobMatter, blobSigma, c[6], fillX, fillTau);
+            double f = 0, far = view.far();
+            double px0 = 0, py0 = 0, pz0 = 0, h0 = 0;
+            for (int j = 0; j < nodes; j++) {
+                double x = fillX[j];
+                double wx = c[0] + c[3] * x, wy = c[1] + c[4] * x, wz = c[2] + c[5] * x, d = Math.sqrt(wx * wx + wy * wy + wz * wz);
+                double kk = FarDraw.fold(d, far), tau = (float) fillTau[j];
+                double h = blobSigma * RibbonNoise.edge(RibbonNoise.tau(RibbonNoise.code(tau))) * kk;
+                double ox = wx * kk, oy = wy * kk, oz = wz * kk;
+                if (j > 0) {
+                    double tx = ox - px0, ty = oy - py0, tz = oz - pz0, mx = 0.5 * (ox + px0), my = 0.5 * (oy + py0), mz = 0.5 * (oz + pz0);
+                    double nx = ty * mz - tz * my, ny = tz * mx - tx * mz, nz = tx * my - ty * mx, nl = Math.sqrt(nx * nx + ny * ny + nz * nz);
+                    if (nl > 1e-9) {
+                        nx /= nl;
+                        ny /= nl;
+                        nz /= nl;
+                        q[0] = px0 - nx * h0;
+                        q[1] = py0 - ny * h0;
+                        q[2] = pz0 - nz * h0;
+                        q[3] = px0 + nx * h0;
+                        q[4] = py0 + ny * h0;
+                        q[5] = pz0 + nz * h0;
+                        q[6] = ox + nx * h;
+                        q[7] = oy + ny * h;
+                        q[8] = oz + nz * h;
+                        q[9] = ox - nx * h;
+                        q[10] = oy - ny * h;
+                        q[11] = oz - nz * h;
+                        f += SmokeRibbons.polygonFill(view, q);
+                    }
+                }
+                px0 = ox;
+                py0 = oy;
+                pz0 = oz;
+                h0 = h;
+            }
+            return f;
+        }
+
         /** The strip's four vertices for {@link #fill}, without a per-call array. */
         private final double[] strip = new double[12];
+        /** {@link #blobFill}'s nodes. */
+        private final double[] fillX = new double[2 * BLOB_RAMP_PIECES + 2], fillTau = new double[2 * BLOB_RAMP_PIECES + 2];
     }
 
     /**

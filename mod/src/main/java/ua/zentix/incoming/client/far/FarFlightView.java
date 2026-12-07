@@ -482,11 +482,14 @@ public final class FarFlightView {
             }
             double brunt = air.brunt();
             // the heat the ground takes into the launch cloud rises there (LaunchCloud's thermal), not along the trail: the point rises
-            // on what the ground leaves it; on the whole heat a column's base would rise 2–3 times higher than the column laid above it (a fold)
+            // by the share of heat it keeps (on the whole heat a column's base would rise 2–3 times higher than the column laid above
+            // it: a fold). not physical (est.): linear in the kept share, the line thermal taken as the whole jet's, its eddies the
+            // trail's width mixing what the cloud takes and what stays; an isolated thermal of the kept heat alone (rise ∝ its cube
+            // root) puts a fifth of the rise in the first 0.7 % kept, a 35 m step over 7 m of path, a flat funnel on screen
             double kept = f.impinging ? 1 - f.share : 1;
             f.chain[k] = points.add(POS[0], POS[1], POS[2], t, style, light.at(POS[0], POS[1], POS[2]), f.owner, f.chain[k], (float) inv,
                     (float) (BIRTH[0] * 20), (float) (BIRTH[1] * 20), (float) u, (float) TrailModel.excess(POS[1], air),
-                    (float) TrailModel.riseScale(style, inv * kept, brunt), (float) brunt, (float) air.stability());
+                    (float) (kept * TrailModel.riseScale(style, inv, brunt)), (float) brunt, (float) air.stability());
             // jet strikes ground: point matter belongs to launch cloud, ribbon only carries nozzle jet column
             int at = TrailPoints.index(f.chain[k]);
             points.cloud[at] = f.impinging ? f.cloud : null;
@@ -1403,11 +1406,115 @@ public final class FarFlightView {
         JOINT[0] = ACROSS[a] == frame ? NX[a] : Float.NaN;
         JOINT[1] = NY[a];
         JOINT[2] = NZ[a];
-        if (!SmokeRibbons.ribbon(view, out, END[a], END[b], SmokeRibbons.noiseSeed(EOWNER[a]), JOINT)) return;
+        if (!curve(view, out, END[a], END[b], SmokeRibbons.noiseSeed(EOWNER[a]), JOINT)) return;
         NX[b] = JOINT[0];
         NY[b] = JOINT[1];
         NZ[b] = JOINT[2];
         ACROSS[b] = frame;
+    }
+
+    /**
+     * The piece a–b laid along the trail's axis through its nodes ({@code SmokeRibbons.ribbon}): where the axis turns at its ends
+     * (a mitred node's mean direction, {@link FarSprites.End#tanX}) the piece is a cubic Hermite curve with those directions at its
+     * ends, drawn as mitred sub-pieces each turning on the screen no more than {@link #CURVE_TURN}; else one straight piece. Straight pieces
+     * between nodes put the turn of a meander all at the node, a corner as wide as the strip (a far column drawn by ~20 pieces
+     * turns 40–57° at its sharpest nodes: a zigzag). Returns whether the last sub-piece laid a strip; joint as there.
+     */
+    static boolean curve(FarView view, SmokeRibbons.Out out, FarSprites.End a, FarSprites.End b, int seed, float[] joint) {
+        double cx = b.x - a.x, cy = b.y - a.y, cz = b.z - a.z, l = Math.sqrt(cx * cx + cy * cy + cz * cz);
+        if (!(l > 1e-6) || (Float.isNaN(a.tanX) && Float.isNaN(b.tanX))) return SmokeRibbons.ribbon(view, out, a, b, seed, joint);
+        cx /= l;
+        cy /= l;
+        cz /= l;
+        double ax = Float.isNaN(a.tanX) ? cx : a.tanX, ay = Float.isNaN(a.tanX) ? cy : a.tanY, az = Float.isNaN(a.tanX) ? cz : a.tanZ;
+        double bx = Float.isNaN(b.tanX) ? cx : b.tanX, by = Float.isNaN(b.tanX) ? cy : b.tanY, bz = Float.isNaN(b.tanX) ? cz : b.tanZ;
+        // the turn the eye sees at each end: the directions across the view ray there (a turn along the ray shows as none; a piece
+        // climbing away from the eye shows its turn as many times larger)
+        double turn = seenTurn(a, ax, ay, az, cx, cy, cz) + seenTurn(b, bx, by, bz, cx, cy, cz);
+        int n = Math.min(CURVE_PIECES, (int) Math.ceil(turn / CURVE_TURN - 1e-9));
+        if (n <= 1) return SmokeRibbons.ribbon(view, out, a, b, seed, joint);
+        // the curve meets its nodes along their tangents: no chord corner there to widen or shorten (a straight neighbour turns
+        // at most its own CURVE_TURN share there, under 1 % of width)
+        tangentJoint(a);
+        tangentJoint(b);
+        FarSprites.End[] sub = SUB;
+        sub[0] = a;
+        sub[n] = b;
+        for (int k = 1; k < n; k++) hermite(SUB_ENDS[k], a, b, (double) k / n, l, ax, ay, az, bx, by, bz);
+        for (int k = 1; k < n; k++) sub[k] = SUB_ENDS[k];
+        double far = view.far();
+        for (int k = 1; k < n; k++) {
+            FarSprites.End e = sub[k];
+            if (mitre(sub[k - 1], e, sub[k + 1]))
+                e.strip = (float) Math.min(FarSprites.RibbonShape.stripShare(far, sub[k - 1], e), FarSprites.RibbonShape.stripShare(far, e, sub[k + 1]));
+        }
+        boolean strip = false;
+        for (int k = 0; k < n; k++) strip = SmokeRibbons.ribbon(view, out, sub[k], sub[k + 1], seed, joint);
+        return strip;
+    }
+
+    /** A mitred node joined along its tangent: its across vector unit, no inner side shortened. */
+    private static void tangentJoint(FarSprites.End e) {
+        if (Float.isNaN(e.miterX)) return;
+        double m = Math.sqrt((double) e.miterX * e.miterX + (double) e.miterY * e.miterY + (double) e.miterZ * e.miterZ);
+        if (m > 1e-9) {
+            e.miterX /= (float) m;
+            e.miterY /= (float) m;
+            e.miterZ /= (float) m;
+        }
+        e.miterIn = 0;
+    }
+
+    /** Angle on the screen at end e between the directions t and c (unit, in the world), radians: both across the ray to e. */
+    private static double seenTurn(FarSprites.End e, double tx, double ty, double tz, double cx, double cy, double cz) {
+        double l = Math.sqrt(e.x * e.x + e.y * e.y + e.z * e.z);
+        if (!(l > 1e-9)) return 0;
+        double rx = e.x / l, ry = e.y / l, rz = e.z / l, t = tx * rx + ty * ry + tz * rz, c = cx * rx + cy * ry + cz * rz;
+        tx -= t * rx;
+        ty -= t * ry;
+        tz -= t * rz;
+        cx -= c * rx;
+        cy -= c * ry;
+        cz -= c * rz;
+        double d = Math.sqrt((tx * tx + ty * ty + tz * tz) * (cx * cx + cy * cy + cz * cz));
+        return d > 1e-12 ? Math.acos(Math.clamp((tx * cx + ty * cy + tz * cz) / d, -1, 1)) : 0;
+    }
+
+    /** Point s (0…1) of {@link #curve}'s Hermite curve from a to b (chord l, unit end directions), its look between theirs. */
+    private static void hermite(FarSprites.End into, FarSprites.End a, FarSprites.End b, double s, double l,
+                                double ax, double ay, double az, double bx, double by, double bz) {
+        double s2 = s * s, s3 = s2 * s, h00 = 2 * s3 - 3 * s2 + 1, h10 = s3 - 2 * s2 + s, h01 = -2 * s3 + 3 * s2, h11 = s3 - s2;
+        into.copy(s < 0.5 ? a : b);
+        into.x = h00 * a.x + h01 * b.x + l * (h10 * ax + h11 * bx);
+        into.y = h00 * a.y + h01 * b.y + l * (h10 * ay + h11 * by);
+        into.z = h00 * a.z + h01 * b.z + l * (h10 * az + h11 * bz);
+        double r = 1 - s;
+        into.sigma = r * a.sigma + s * b.sigma;
+        into.tau = r * a.tau + s * b.tau;
+        into.share = (float) (r * a.share + s * b.share);
+        into.r = (float) (r * a.r + s * b.r);
+        into.g = (float) (r * a.g + s * b.g);
+        into.b = (float) (r * a.b + s * b.b);
+        into.albedo = (float) (r * a.albedo + s * b.albedo);
+        into.along = r * a.along + s * b.along;
+        into.ticks = r * a.ticks + s * b.ticks;
+        into.sparse = r * a.sparse + s * b.sparse;
+        into.width = r * a.width + s * b.width;
+        into.miterX = into.tanX = Float.NaN;
+        into.miterIn = 0;
+        into.strip = into.arrive = Float.NaN;
+        into.tip = false;
+    }
+
+    /** Most a {@link #curve} sub-piece turns from the next, radians: below this a corner on the drawn axis does not show. */
+    static final double CURVE_TURN = Math.toRadians(8);
+    /** Most sub-pieces of one {@link #curve} piece (a sharper turn keeps its rest at the nodes). */
+    static final int CURVE_PIECES = 8;
+    /** {@link #curve}'s nodes (the render thread). */
+    private static final FarSprites.End[] SUB = new FarSprites.End[CURVE_PIECES + 1], SUB_ENDS = new FarSprites.End[CURVE_PIECES + 1];
+
+    static {
+        for (int k = 0; k < SUB_ENDS.length; k++) SUB_ENDS[k] = new FarSprites.End();
     }
 
     /**

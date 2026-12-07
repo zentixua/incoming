@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.far;
 
+import ua.zentix.incoming.client.fx.layer.RibbonNoise;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -78,8 +79,23 @@ class TubeEndTest {
         float[] joint = {Float.NaN, 0, 0};
         assertTrue(!q.set(FAR, 0, 0, 1, a, b, joint) && q.cap, "no strip at share 0, the piece is its disc");
         double whole = q.capAlpha;
-        // seen from the side a sight line crosses the tube's width, as through its strip's centre
-        assertEquals(a.alpha(), whole, 0.01, "the disc is as deep as the piece's strip");
+        // seen from the side the disc is the strip: the piece's matter over its span, as deep at its centre
+        double tau = RibbonNoise.tau(RibbonNoise.code(2));
+        assertEquals(a.share * (1 - Math.exp(-FarSprites.blobPeak(tau * 20, 3, 10))), whole, 1e-6);
+        assertEquals(a.alpha(), whole, 0.01, "from the side the disc is as deep as the piece's strip");
+        // its nodes hold the piece's matter, and pieces in a row sum to the strip's even depth
+        double[] xs = new double[16], taus = new double[16];
+        int n = FarSprites.blobNodes(tau * 20, 3, 10, xs, taus);
+        double matter = 0;
+        for (int k = 1; k < n; k++) matter += 0.5 * (taus[k] + taus[k - 1]) * (xs[k] - xs[k - 1]);
+        assertEquals(tau * 20, matter, 0.02 * tau * 20, "the disc holds the piece's matter");
+        for (double x = -10; x <= 10; x += 0.5) {
+            double sum = 0;
+            for (int piece = -2; piece <= 2; piece++) sum += depth(xs, taus, n, x - 20 * piece);
+            assertEquals(tau, sum, 0.03 * tau, "a row of discs is as deep as its strip at " + x);
+        }
+        // seen along, it gathers the piece's length into a round disc
+        assertTrue(FarSprites.blobPeak(tau * 20, 3, 0) > 2 * tau, "a piece's length gathered end-on is deeper than across it");
         // a strip at share 1 at one node and 0 at the other keeps half the piece; its disc the other half
         b.strip = 1;
         assertTrue(q.set(FAR, 0, 0, 1, a, b, joint), "the piece lies as a strip");
@@ -87,6 +103,14 @@ class TubeEndTest {
         assertEquals(0, q.keepA, 1e-9);
         assertEquals(0.98, q.keepB, 1e-6);
         assertEquals(1, q.shareB, 1e-9, "the share the piece arrives with at b (End#arrive)");
+    }
+
+    /** Depth at x of nodes xs, taus (n), linear between them, 0 outside. */
+    private static double depth(double[] xs, double[] taus, int n, double x) {
+        if (x <= xs[0] || x >= xs[n - 1]) return 0;
+        for (int k = 1; k < n; k++)
+            if (x <= xs[k]) return xs[k] - xs[k - 1] < 1e-12 ? taus[k] : taus[k - 1] + (taus[k] - taus[k - 1]) * (x - xs[k - 1]) / (xs[k] - xs[k - 1]);
+        return 0;
     }
 
     @Test

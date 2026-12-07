@@ -4,6 +4,7 @@ import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.flight.FlightTrack;
+import ua.zentix.incoming.client.fx.layer.RibbonNoise;
 import ua.zentix.incoming.client.fx.plume.TrailModel.Trail;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.net.S2C;
@@ -177,6 +178,145 @@ class TrailPacketTimingTest {
                 assertTrue(n.getLast() < 90, "no fold\n" + report);
             }
             assertTrue(e.getLast() < 90, "no fold\n" + report);
+        }
+        System.out.print(report);
+    }
+
+    /** Drawn pieces in the order the frame lays them: eye-relative ends a and b. */
+    private static final class Pieces implements SmokeRibbons.Out {
+        final List<double[]> pieces = new ArrayList<>();
+
+        @Override
+        public void veil(SmokeRibbons.Veil veil, int light) {
+        }
+
+        @Override
+        public boolean ribbon(FarSprites.End a, FarSprites.End b, int seed, float[] joint) {
+            pieces.add(new double[]{a.x, a.y, a.z, b.x, b.y, b.z, Math.max(widened(a), widened(b)), a.tip || b.tip ? 1 : 0});
+            joint[0] = 0;
+            return true;
+        }
+
+        /** How many times a node's mitre widens its edge (1: none, or not mitred). */
+        private static double widened(FarSprites.End e) {
+            return Float.isNaN(e.miterX) ? 1 : Math.sqrt((double) e.miterX * e.miterX + (double) e.miterY * e.miterY + (double) e.miterZ * e.miterZ);
+        }
+    }
+
+    /** Eye-relative point x, y, z on the screen: across and up over along the view, radians. */
+    private static double[] screen(FarView view, double x, double y, double z) {
+        org.joml.Vector3f f = view.forward(), l = view.left(), u = view.up();
+        double d = x * f.x + y * f.y + z * f.z;
+        return new double[]{(x * l.x + y * l.y + z * l.z) / d, (x * u.x + y * u.y + z * u.z) / d};
+    }
+
+    /**
+     * Seen from the side 3 km off, the column's drawn axis bends smoothly: where its pieces meet (one's end the next one's start)
+     * it turns on the screen no more than 10°, as the eye sees a meander, not a zigzag of straight pieces with corners at the nodes,
+     * and no node is drawn wider than the tube there.
+     */
+    @Test
+    void theFarColumnHasNoCorners() {
+        int ticks = 61 * 20;
+        Path path = Path.icbm(ticks);
+        StringBuilder report = new StringBuilder();
+        for (double stability : new double[]{Stability.B, Stability.D}) {
+            Air air = new Air(new Wind(30, 5), stability, 0.5);
+            FarFlightView.air = air;
+            for (double seconds : new double[]{20, 55}) {
+                TrailPoints points = lay(path, (int) (seconds * 20), false, 0);
+                Vec3 mid = path.pos[(int) (seconds * 10)];
+                Vec3 eye = new Vec3(mid.x, 100, 3000);
+                org.joml.Vector3f f = mid.subtract(eye).toVector3f().normalize();
+                org.joml.Vector3f left = new org.joml.Vector3f(0, 1, 0).cross(f, new org.joml.Vector3f()).normalize();
+                org.joml.Vector3f up = f.cross(left, new org.joml.Vector3f()).normalize();
+                FarView view = new FarView(eye, f, left, up, 0, 1000, 2 * Math.tan(Math.toRadians(35)) / 1080, Math.toRadians(55), 1, 1,
+                        new org.joml.Vector3f(1, 1, 1), 32000, 192, 192, 0, Sight.Air.at(0, 20000));
+                Pieces out = new Pieces();
+                SmokeRibbons.resetBudget();
+                FarFlightView.collectTrails(view, out, seconds * 20, points, air);
+                SmokeRibbons.flush();
+                double worst = 0, widest = 1;
+                for (double[] p : out.pieces) widest = Math.max(widest, p[6]);
+                int joints = 0;
+                for (int k = 1; k < out.pieces.size(); k++) {
+                    double[] p = out.pieces.get(k - 1), q = out.pieces.get(k);
+                    if (Math.abs(p[3] - q[0]) + Math.abs(p[4] - q[1]) + Math.abs(p[5] - q[2]) > 1e-6) continue;
+                    // on the screen: the eye sees a turn along its ray as none
+                    double[] s0 = screen(view, p[0], p[1], p[2]), s1 = screen(view, p[3], p[4], p[5]), s2 = screen(view, q[3], q[4], q[5]);
+                    double ux = s1[0] - s0[0], uy = s1[1] - s0[1], wx = s2[0] - s1[0], wy = s2[1] - s1[1];
+                    double l = Math.sqrt((ux * ux + uy * uy) * (wx * wx + wy * wy));
+                    // pieces shorter than a pixel on screen show no corner
+                    if (!(l > 1e-12) || Math.min(Math.hypot(ux, uy), Math.hypot(wx, wy)) < view.pixel()) continue;
+                    double deg = Math.toDegrees(Math.acos(Math.clamp((ux * wx + uy * wy) / l, -1, 1)));
+                    // a tube's drawn end runs back from its node (a hairpin's or the trail's end)
+                    if (deg > 120) continue;
+                    joints++;
+                    if (deg > 10) report.append(String.format(java.util.Locale.ROOT, "  turn %.1f° at piece %d, node %.0f %.0f %.0f%n", deg, k, p[3], p[4], p[5]));
+                    worst = Math.max(worst, deg);
+                }
+                report.append(String.format(java.util.Locale.ROOT, "class %.0f at %.0f s: %d pieces, %d joints, worst turn %.1f°, widest node ×%.3f%n",
+                        stability, seconds, out.pieces.size(), joints, worst, widest));
+                // a curve meets its nodes along their tangents: a node widened for a chord corner would bulge the column there
+                assertTrue(widest <= 1.02, "no bulge at the nodes\n" + report);
+                assertTrue(joints > 10, "the column is drawn\n" + report);
+                assertTrue(worst <= 10, "no corner on the drawn axis\n" + report);
+            }
+        }
+        System.out.print(report);
+    }
+
+    /**
+     * The column's root, where the launch cloud takes the jet's products, is one tube with the trail above it: laid along the path
+     * its axis rises without a fold or a step and its width grows no faster than the path climbs (the products the cloud leaves
+     * the trail rise by their share of heat), and drawn from the side its lowest pieces join at mitred nodes, no tube end
+     * among them but the trail's first (a cold column under a trail that rose 35 m over 7 m of path drew a flat funnel whose
+     * pieces ended apart, its edges straight).
+     */
+    @Test
+    void theColumnRootIsOneTube() {
+        int ticks = 55 * 20;
+        Path path = Path.icbm(ticks);
+        StringBuilder report = new StringBuilder();
+        for (double stability : new double[]{Stability.B, Stability.D}) {
+            Air air = new Air(new Wind(30, 5), stability, 0.5);
+            FarFlightView.air = air;
+            TrailPoints points = lay(path, ticks, false, 0);
+            double y0 = Double.NaN, s0 = Double.NaN, p0 = Double.NaN;
+            for (long s = points.first(); s < points.end(); s++) {
+                int i = TrailPoints.index(s);
+                if (points.style[i] == null || points.path[i] > 400) continue;
+                FarFlightView.law(points, s, i, ticks, ticks - points.birth[i], points.style[i], air);
+                int o = FarFlightView.LAW * i;
+                double y = FarFlightView.LAWS[o + 1], sigma = FarFlightView.LAWS[o + 4], along = points.path[i];
+                if (!Double.isNaN(y0)) {
+                    double step = along - p0;
+                    report.append(String.format(java.util.Locale.ROOT, "class %.0f path %.0f: y %.1f σ %.1f%n", stability, along, y, sigma));
+                    assertTrue(y > y0, "no fold\n" + report);
+                    assertTrue(y - y0 <= 4 * step + 2 * Math.max(sigma, s0), "no step up\n" + report);
+                    assertTrue(Math.abs(sigma - s0) <= 0.5 * step + 0.25 * Math.max(sigma, s0), "no step in width\n" + report);
+                }
+                y0 = y;
+                s0 = sigma;
+                p0 = along;
+            }
+            // drawn from the side, 1.5 km off as the eye at the pad's edge sees it
+            Vec3 eye = new Vec3(0, 100, 1500);
+            Vec3 at = new Vec3(0, 400, 0);
+            org.joml.Vector3f f = at.subtract(eye).toVector3f().normalize();
+            org.joml.Vector3f left = new org.joml.Vector3f(0, 1, 0).cross(f, new org.joml.Vector3f()).normalize();
+            org.joml.Vector3f up = f.cross(left, new org.joml.Vector3f()).normalize();
+            FarView view = new FarView(eye, f, left, up, 0, 1000, 2 * Math.tan(Math.toRadians(35)) / 1080, Math.toRadians(55), 1, 1,
+                    new org.joml.Vector3f(1, 1, 1), 32000, 192, 192, 0, Sight.Air.at(0, 20000));
+            Pieces out = new Pieces();
+            SmokeRibbons.resetBudget();
+            FarFlightView.collectTrails(view, out, ticks, points, air);
+            SmokeRibbons.flush();
+            int ends = 0;
+            for (double[] piece : out.pieces) if (piece[7] > 0 && Math.min(piece[1], piece[4]) + eye.y < 400) ends++;
+            report.append(String.format(java.util.Locale.ROOT, "class %.0f: %d tube-end pieces below 400 m%n", stability, ends));
+            // the trail's first end: one tube end's pieces (SmokeRibbons.taper) and the first piece, which starts at it
+            assertTrue(ends <= RibbonNoise.END_PIECES + 1, "the root's pieces join\n" + report);
         }
         System.out.print(report);
     }
