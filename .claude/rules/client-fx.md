@@ -23,6 +23,9 @@ paths:
   `NukeLight.prepared`, exposure and fog belong to the view; body flash, hearing, concussion and camera shake belong to
   the player. A delayed smoke worker must capture its own Draw, never the currently bound view's static job.
   Secondary visibility rays have per-view tick budgets (16 terrain traces, 8 glowing-ball checks; no catch-up burst).
+  Every view of one frame time shares what no eye changes: a trail point's law (place, width, depth, albedo) is laid by
+  the first view of the frame and taken by the rest (`FarFlightView.LAW_T`, keyed by frame time, record number and
+  birth); each view lays its own ends, culling and pieces (`TrailViewsTest`: four feeds byte-identical with and without).
   Preserve initializer sentinels too: bloom texture/FBO arrays start at -1, never zero/default framebuffer.
   Regression fixture: `tools/client_scenario.sh viewfx vista`, `INCOMING_VIEWFX_FEEDS=4` for four TVs, `INCOMING_VIEWFX_STRIKES=100` for raid cost; omit `vista` for
   the ordinary renderer. Vista/Moonlight are scenario-only runtime mods; no production dependency or camera-mod mixin.
@@ -356,7 +359,7 @@ paths:
   drawn piece takes it (`resolve`, `rejoin`, `capNow`), and an end's colour and air share only for drawn pieces
   (`optics`). The frame stays the same to the byte (`TrailCullTest`, cull off against on from 288 views of `TrailRaid`).
   Bench `TrailCostTest` (16 384 points, 420 trails): 13.3–13.9 → 8.3–9.0 ms per frame; what is left is each point's law
-  (look, bend, its end) every frame.
+  (look, bend, its end) every frame, worked out once per frame for all views (secondary views, above).
   The ribbon is the trail at every width (`FarSprites.ribbon`, `fx/layer/RibbonNoise`, `fx.fsh` `ribbonAlpha`): a
   camera-facing strip whose fragments draw the law's Gaussian tube seen across, τ(y) = τ₀·e^(−y²/2σ²), out to where the
   depth falls to `RibbonNoise.EDGE_TAU` (3–5σ; τ₀ in the `Emit` byte). Pieces are a strip's width long or more

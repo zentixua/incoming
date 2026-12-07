@@ -72,10 +72,25 @@ final class TrailRaid implements AutoCloseable {
 
     /** The eye at {@code eye} looking along {@code forward}, a 70° vertical field on a 1080-pixel frame. */
     void look(Vec3 eye, Vector3f forward) {
+        look(eye, forward, 70, 1920, 1080);
+    }
+
+    /** The eye at {@code eye} looking along {@code forward}, a vertical field of {@code fov}° on a frame {@code width} × {@code height}. */
+    void look(Vec3 eye, Vector3f forward, double fov, int width, int height) {
+        double tan = Math.tan(Math.toRadians(fov / 2)), pixel = 2 * tan / height;
         Vector3f f = new Vector3f(forward).normalize(), left = new Vector3f(0, 1, 0).cross(f, new Vector3f()).normalize();
         Vector3f up = f.cross(left, new Vector3f()).normalize();
-        view = new FarView(eye, f, left, up, 0, 1000, 2 * Math.tan(Math.toRadians(35)) / 1080, Math.toRadians(55), 1, 1,
+        view = new FarView(eye, f, left, up, 0, 1000, pixel, Math.atan(0.5 * pixel * Math.hypot(width, height)), 1, 1,
                 new Vector3f(1, 1, 1), 20000, 192, 192, 0, Sight.Air.at(0, 20000));
+    }
+
+    /** Four camera feeds' eyes: small, low-resolution views elsewhere in the raid (any mod's second render of the world). */
+    static final Vec3[] FEEDS = {EYE.add(1150, 12, 380), EYE.add(-950, 25, 1750), EYE.add(2400, 60, -500), EYE.add(-200, 300, -300)};
+
+    /** Feed k's camera: 60° on a 320 × 180 frame. */
+    void feed(int k) {
+        double y = Math.toRadians(70 * k + 20);
+        look(FEEDS[k], new Vector3f((float) Math.sin(y), 0.3f, (float) Math.cos(y)), 60, 320, 180);
     }
 
     /** Lays every flight's points through path tick {@code horizon}, as the client tick does. */
