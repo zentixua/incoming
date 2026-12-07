@@ -75,8 +75,8 @@ with a nuclear warhead still waits 90 seconds before launch, even with early war
   from windows between you and the burst. A wall right behind you reflects the wave and at least doubles the pressure
   on your lungs. A house that collapses buries those inside: dig yourself out before you suffocate.
 - **The wave deafens.** At 15 kt it dulls sound out to about 4 km, and closer in everything sounds as if your ears
-  were stuffed with cotton. Hearing comes back over game hours: up to 16 beyond 1.5 km, two game days at 1 km. Right after the wave your ears
-  ring faintly for a few seconds, up to about half a minute close in; you hear it only when it is quiet. From 5 psi
+  were stuffed with cotton. Hearing comes back over game hours: up to 16 beyond 1.5 km, two game days at 1 km. Within about 2 km your ears
+  ring faintly right after the wave, for a few seconds, up to about half a minute close in; you hear it only when it is quiet. From 5 psi
   (about 1.1 km) eardrums can tear, and everything stays dull for 4–8 game weeks. Death restores your hearing; logging
   out and back in does not.
 - **Do not look at the fireball.** Its light reaches only those who can see it, under open sky or through a window, and

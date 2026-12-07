@@ -63,6 +63,21 @@ class RingingTest {
         assertFalse(HearingModel.rings(far));
     }
 
+    /** Guide (nuke.md): at 15 kt the ears ring within about 2 km of a surface burst, in the open. */
+    @Test
+    void fifteenKilotonsRingWithinAboutTwoKilometres() {
+        double lo = 500, hi = 5000;
+        for (int i = 0; i < 60; i++) {
+            double mid = 0.5 * (lo + hi);
+            double pa = 1000 * BlastModel.kpa(HobBlast.psi(mid, 0, 15));
+            if (HearingModel.rings(HearingModel.shift(HearingModel.exposure(pa)))) lo = mid;
+            else hi = mid;
+        }
+        System.out.printf(Locale.ROOT, "RINGING 15 kt surface burst rings out to %.0f m%n", lo);
+        double range = lo;
+        assertTrue(range > 1700 && range < 2300, () -> "ring range " + range);
+    }
+
     @Test
     void ringingFadesWhileTheMufflingStays() {
         double shift = 60;
