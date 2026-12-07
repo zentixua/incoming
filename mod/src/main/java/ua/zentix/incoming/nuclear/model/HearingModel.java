@@ -74,7 +74,7 @@ public final class HearingModel {
     /** Ringing sensation level above the shifted threshold, dB (matched temporary tinnitus, normal hearing). */
     static final double TINNITUS_SL = 15;
     /**
-     * presentation: ringing fades by e every this many real seconds after the last close blast (not physical): a cap-level
+     * presentation: ringing fades by e every this many seconds of client ticks (20 a second, so real time while the game runs) after the last close blast (not physical): a cap-level
      * ring is gone in about half a minute, a Shahed's at 30 blocks in a few seconds.
      */
     public static final double RING_FADE_S = 10;
@@ -256,7 +256,7 @@ public final class HearingModel {
     }
 
     /**
-     * Ringing {@code seconds} real seconds after the last close blast with shift {@code shift} dB, amplitude ratio to game
+     * Ringing {@code seconds} seconds (client ticks / 20) after the last close blast with shift {@code shift} dB, amplitude ratio to game
      * sound ({@link #ringing} fading by {@link #RING_FADE_S}); 0 once below {@link #RING_QUIET}.
      */
     public static double ringingAfter(double shift, double seconds) {

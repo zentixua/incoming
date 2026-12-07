@@ -82,8 +82,11 @@ public final class Deafness {
     private static volatile float gain = 1, highs = 1;
     /** Current high-frequency shift, dB (for ringing and the scenario line). */
     private static double shiftNow;
-    /** Real time of the last close blast ({@link HearingModel#rings}), ms ({@link net.minecraft.Util#getMillis}); −1 — none. */
-    private static long ringFrom = -1;
+    /**
+     * Client ticks since the last close blast ({@link HearingModel#rings}); −1 — none. Ticks, not the wall clock: a frame
+     * hitch at the blast itself would otherwise spend the ring before it is heard.
+     */
+    private static long ringTicks = -1;
     /** Current ringing, amplitude ratio to game sound (scenario line). */
     private static double ringNow;
     @Nullable
@@ -149,7 +152,7 @@ public final class Deafness {
         tellNow = true;
         EAR.blast(exposure, clock / HOUR_TICKS, event / HOUR_TICKS);
         // only a blast close enough to ring by itself starts the ringing again: a far one adds to the dose, not a ring
-        if (HearingModel.rings(HearingModel.shift(exposure))) ringFrom = net.minecraft.Util.getMillis();
+        if (HearingModel.rings(HearingModel.shift(exposure))) ringTicks = 0;
         // ruptured eardrums that have not healed rupture again — restart healing
         Minecraft mc = Minecraft.getInstance();
         long who = mc.player == null ? 0 : mc.player.getUUID().getLeastSignificantBits();
@@ -228,8 +231,8 @@ public final class Deafness {
 
     /** Ringing in the ears: loop in the head, a faint tone after a close blast ({@link HearingModel#ringingAfter}). */
     private static void ring(Minecraft mc) {
-        ringNow = ringFrom < 0 ? 0 : HearingModel.ringingAfter(shiftNow, (net.minecraft.Util.getMillis() - ringFrom) / 1000.0);
-        if (ringNow <= 0) ringFrom = -1;
+        ringNow = ringTicks < 0 ? 0 : HearingModel.ringingAfter(shiftNow, ringTicks++ / 20.0);
+        if (ringNow <= 0) ringTicks = -1;
         float v = (float) (RINGING * ringNow);
         if (ringing != null && !ringing.playing()) ringing = null;
         if (v <= 0) {
@@ -255,7 +258,7 @@ public final class Deafness {
         recovery = new RecoveryClock(0);
         clock = event = 0;
         shiftNow = 0;
-        ringFrom = -1;
+        ringTicks = -1;
         ringNow = 0;
         rupturedAt = -1;
         gain = highs = 1;

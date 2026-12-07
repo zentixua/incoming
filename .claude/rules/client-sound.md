@@ -291,8 +291,9 @@ file changes.
   glass; own-source shock uses `before` in `OwnSources.play`) use `Deafness.before`, hearing as it was before the wave;
   otherwise a non-preloaded recording on first use would start after ear injury and be muffled by its own wave.
   Ringing plays only after a close blast (one whose own shift rings, `HearingModel.rings`), at `HearingModel.ringingAfter`:
-  the tinnitus match heard through the same recruitment as game sound (≤ −20 dB under it), fading by e per 10 real
-  seconds (presentation; ≤ ~35 s), never from the hours-long shift: a steady tone for minutes made players turn hearing
+  the tinnitus match heard through the same recruitment as game sound (≤ −20 dB under it), fading by e per 10 client-tick
+  seconds (presentation; ≤ ~35 s; ticks, not the wall clock: a client stall at the blast would spend a wall-clock ring
+  unheard), never from the hours-long shift: a steady tone for minutes makes players turn hearing
   damage off (`RingingTest`). Ringing is its own non-positional loop (`relative`, inside the head: an ear-positioned world source would lag a tick
   and pan while walking; `nuke.tinnitus` is a steady 10 s loop, whole periods of tone, beats and drift); class excludes
   it from deafness, non-positional `MASTER` from pall.

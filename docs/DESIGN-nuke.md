@@ -682,7 +682,7 @@ high/low difference. Wave's own hit/pops/glass/shock use pre-wave ear (`Deafness
 `nuke.tinnitus` non-positional head loop after a close blast: a tone 15 dB above the shifted threshold (matched temporary
 tinnitus after intense sound, normal hearing ~15 dB SL), heard through the same recruitment as game sound 70 dB
 (`HearingModel.ringing`: −49 dB under it at a 30 dB shift, −20 dB at most), so masked by any louder world sound; a blast
-whose own shift rings (from ~25 dB) restarts it, and it fades by e every 10 real seconds (presentation, not physical: real
+whose own shift rings (from ~25 dB) restarts it, and it fades by e every 10 seconds of client ticks (presentation, not physical: real
 transient tinnitus lasts minutes to hours) until −50 dB, at most ~35 s, while dulling continues. Player category sliders
 untouched.
 
