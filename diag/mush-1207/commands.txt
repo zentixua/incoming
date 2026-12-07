@@ -1,0 +1,1 @@
+gamemode spectator;time set 6000;tp @s 0 700 0 180 -3;incoming nuke now at -2199 64 -77 5 ground;incoming nuke now at 2199 64 -77 5 ground;incoming nuke now at -1882 64 264 5 ground;incoming nuke now at 1882 64 264 5 ground;incoming nuke now at 0 64 -6000 2 ground;tp @s 0 700 0 180 -3;hud:off;wait:1800;shot:mush_100s;wait:380;shot:mush_120s
