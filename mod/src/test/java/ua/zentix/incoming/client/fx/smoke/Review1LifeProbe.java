@@ -26,9 +26,9 @@ class Review1LifeProbe {
             for (double t : new double[]{5, 10, 20, 30, 60, 120})
                 b.append(String.format(Locale.ROOT, " t%.0f fade %.3f tau %.2f shown %.2f |", t, m.fade(t), m.tau(t), m.tau(t) * m.fade(t)));
             System.out.printf(Locale.ROOT, "LIFE %s W %.1f capLife %.0f groundLife %.0f own %.0f:%s%n", w, BlastSource.of(w, false).chargeKg(),
-                    m.capLife, m.groundLife, m.life, b);
-            if (STRICT) org.junit.jupiter.api.Assertions.assertTrue(m.fade(0.1 * m.capLife) > 0.9,
-                    w + ": cap matter at a tenth of its life thinned to " + m.fade(0.1 * m.capLife));
+                    m.capLife(), m.groundLife(), m.life(), b);
+            if (STRICT) org.junit.jupiter.api.Assertions.assertTrue(m.fade(0.1 * m.capLife()) > 0.9,
+                    w + ": cap matter at a tenth of its life thinned to " + m.fade(0.1 * m.capLife()));
         }
     }
 
@@ -45,12 +45,12 @@ class Review1LifeProbe {
                 for (var air : new CloudModel.Air[]{AIR, new CloudModel.Air(Stability.brunt(5), 1, 0, Stability.alpha(5), 5, 0.9),
                         new CloudModel.Air(Stability.brunt(0), 8, 0, Stability.alpha(0), 0, 0.2)}) {
                     CloudModel m = new CloudModel(new BlastSource(WeaponType.MISSILE, kg, 0, true, false), air, false, hob);
-                    if (!(m.capLife < m.groundLife)) continue;
-                    double before = m.capLife * (1 - 1e-6), after = Math.min(m.capLife * (1 + 1e-6) + 1e-6, 0.5 * (m.capLife + m.groundLife));
+                    if (!(m.capLife() < m.groundLife())) continue;
+                    double before = m.capLife() * (1 - 1e-6), after = Math.min(m.capLife() * (1 + 1e-6) + 1e-6, 0.5 * (m.capLife() + m.groundLife()));
                     List<Integer> a = slots(m, before), c = slots(m, after);
                     if (found++ < 100)
-                        System.out.printf(Locale.ROOT, "CAPGONE kg %.1f hob %.0f capLife %.1f groundLife %.1f slots before %s after %s%n", kg, hob, m.capLife,
-                                m.groundLife, a.subList(0, Math.min(6, a.size())), c.subList(0, Math.min(6, c.size())));
+                        System.out.printf(Locale.ROOT, "CAPGONE kg %.1f hob %.0f capLife %.1f groundLife %.1f slots before %s after %s%n", kg, hob, m.capLife(),
+                                m.groundLife(), a.subList(0, Math.min(6, a.size())), c.subList(0, Math.min(6, c.size())));
                     if (STRICT) org.junit.jupiter.api.Assertions.assertFalse(c.isEmpty() && !a.isEmpty(),
                             "ground clumps lose their identity when the cap ends: kg " + kg + " hob " + hob);
                 }
@@ -95,9 +95,9 @@ class Review1LifeProbe {
             if (!(s.chargeKg() > 0)) continue;
             for (double hob : new double[]{0, 1, 2, 4, 8}) for (int cls = 0; cls <= 5; cls++) for (double wind : new double[]{1, 3, 8}) for (double hum : new double[]{0.2, 0.5, 0.9}) {
                 CloudModel m = new CloudModel(s, new CloudModel.Air(Stability.brunt(cls), wind, 0, Stability.alpha(cls), cls, hum), false, hob);
-                if (m.capLife < m.groundLife)
+                if (m.capLife() < m.groundLife())
                     System.out.printf(Locale.ROOT, "REALCAP %s W %.1f hob %.0f class %d wind %.0f hum %.1f capLife %.1f groundLife %.1f%n", w, s.chargeKg(), hob, cls, wind, hum,
-                            m.capLife, m.groundLife);
+                            m.capLife(), m.groundLife());
             }
         }
     }
@@ -111,10 +111,10 @@ class Review1LifeProbe {
             BlastSource s = BlastSource.air(kg);
             CloudModel m = new CloudModel(s, new CloudModel.Air(Stability.brunt(cls), wind, 0, Stability.alpha(cls), cls, 0.5),
                     BlastTarget.of(ua.zentix.incoming.warhead.GroundMaterial.STONE, kg, hob), hob, GroundDust.Ground.BARE);
-            if (m.capLife < m.groundLife) {
+            if (m.capLife() < m.groundLife()) {
                 n++;
                 System.out.printf(Locale.ROOT, "SAMCAP W %.1f hob %.1f class %d wind %.0f capLife %.1f groundLife %.1f family %s%n", kg, hob, cls, wind,
-                        m.capLife, m.groundLife, m.target.family());
+                        m.capLife(), m.groundLife(), m.target.family());
             }
         }
         System.out.println("SAMCAP cases " + n);
@@ -128,9 +128,9 @@ class Review1LifeProbe {
             CloudModel m = new CloudModel(new BlastSource(WeaponType.BUNKER, kg, 0, true, false),
                     new CloudModel.Air(Stability.brunt(cls), wind, 0, Stability.alpha(cls), cls, 0.5));
             all++;
-            if (m.capLife < m.groundLife) {
+            if (m.capLife() < m.groundLife()) {
                 n++;
-                System.out.printf(Locale.ROOT, "BOMBCAP W %.0f class %d wind %.0f capLife %.1f groundLife %.1f%n", kg, cls, wind, m.capLife, m.groundLife);
+                System.out.printf(Locale.ROOT, "BOMBCAP W %.0f class %d wind %.0f capLife %.1f groundLife %.1f%n", kg, cls, wind, m.capLife(), m.groundLife());
             }
         }
         System.out.println("BOMBCAP cases " + n + " of " + all);
@@ -142,8 +142,8 @@ class Review1LifeProbe {
                 BlastSource.of(WeaponType.ROCKET, false), BlastSource.of(WeaponType.MISSILE, false), new BlastSource(WeaponType.BUNKER, 200, 0, true, false)})
             for (int cls : new int[]{0, 3, 5}) for (double wind : new double[]{1, 8}) for (double hum : new double[]{0.2, 0.9}) {
                 CloudModel m = new CloudModel(s, new CloudModel.Air(Stability.brunt(cls), wind, 0, Stability.alpha(cls), cls, hum));
-                if (m.capLife < m.groundLife) System.out.printf(Locale.ROOT, "WHICH %s W %.0f fuel %.0f class %d wind %.0f hum %.1f cap %.1f ground %.1f%n",
-                        s.weapon(), s.chargeKg(), s.fuelKg(), cls, wind, hum, m.capLife, m.groundLife);
+                if (m.capLife() < m.groundLife()) System.out.printf(Locale.ROOT, "WHICH %s W %.0f fuel %.0f class %d wind %.0f hum %.1f cap %.1f ground %.1f%n",
+                        s.weapon(), s.chargeKg(), s.fuelKg(), cls, wind, hum, m.capLife(), m.groundLife());
             }
     }
 
@@ -159,9 +159,9 @@ class Review1LifeProbe {
                             BlastTarget.of(mat, s.chargeKg(), 0), 0, GroundDust.Ground.BARE);
                 } catch (RuntimeException e) { continue; }
                 all++;
-                if (m.capLife < m.groundLife) {
+                if (m.capLife() < m.groundLife()) {
                     n++;
-                    System.out.printf(Locale.ROOT, "MAT %s %s class %d wind %.0f cap %.1f ground %.1f%n", w, mat, cls, wind, m.capLife, m.groundLife);
+                    System.out.printf(Locale.ROOT, "MAT %s %s class %d wind %.0f cap %.1f ground %.1f%n", w, mat, cls, wind, m.capLife(), m.groundLife());
                 }
             }
         System.out.println("MAT cases " + n + " of " + all);
@@ -178,12 +178,12 @@ class Review1LifeProbe {
         for (double hob = 0.5; hob <= 3000; hob *= 1.08) {
             BlastSource s = BlastSource.air(kg);
             CloudModel m = new CloudModel(s, AIR, BlastTarget.of(ua.zentix.incoming.warhead.GroundMaterial.STONE, kg, hob), hob, GroundDust.Ground.BARE);
-            double lofted = m.ground.total + m.ground.underBall(CloudModel.LIFE_MAX) + m.dust;
+            double lofted = m.ground().total + m.ground().underBall(CloudModel.LIFE_MAX) + m.dust;
             System.out.printf(Locale.ROOT, "AIRLIFE W %.1f hob %.2f lofted %.3g kg capLife %.1f groundLife %.1f tau10 %.3f shown10 %.3f%n", kg, hob, lofted,
-                    m.capLife, m.groundLife, m.tau(10), m.tau(10) * m.fade(10));
+                    m.capLife(), m.groundLife(), m.tau(10), m.tau(10) * m.fade(10));
             if (STRICT && !Double.isNaN(prev))
-                org.junit.jupiter.api.Assertions.assertTrue(m.capLife > 0.5 * prev, "cap life jumps from " + prev + " to " + m.capLife + " at hob " + hob);
-            prev = m.capLife;
+                org.junit.jupiter.api.Assertions.assertTrue(m.capLife() > 0.5 * prev, "cap life jumps from " + prev + " to " + m.capLife() + " at hob " + hob);
+            prev = m.capLife();
         }
     }
 }

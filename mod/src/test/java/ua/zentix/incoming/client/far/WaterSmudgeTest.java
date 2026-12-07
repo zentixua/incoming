@@ -196,7 +196,7 @@ class WaterSmudgeTest {
             assertTrue(m.quenched, wt + " on water is quenched");
             // the ball's, the jets' and the surge's soot together: born with the burn, then only thinning (no step where the ball
             // hands it to the water or where the jets land), and gone only once it is no longer seen
-            double prev = 0, step = 0, at = 0, handed = 0, last = 0, end = Math.max(m.capLife, w.mistLife());
+            double prev = 0, step = 0, at = 0, handed = 0, last = 0, end = Math.max(m.capLife(), w.mistLife());
             for (double t = 0.02; t < end + 1; t += 0.02) {
                 MatterRows.Capture c = emit(m, w, t, 0, 0, 0, 7);
                 double drawn = soot(c);

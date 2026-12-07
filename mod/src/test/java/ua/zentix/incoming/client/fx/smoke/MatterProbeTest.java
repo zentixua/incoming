@@ -36,8 +36,8 @@ class MatterProbeTest {
                 if (t <= 10) assertTrue(seen >= 3.2 * w && seen <= 5.3 * w, kg + " kg, " + t + " s: skirt seen top " + seen + " m");
                 assertTrue(p[1] > 0, kg + " kg, " + t + " s: stem");
             }
-            assertTrue(Math.abs(m.capLife - CloudModel.LIFE_SOIL * w) < 1e-6, kg + " kg: life " + m.capLife);
-            assertTrue(m.groundLife <= m.capLife, kg + " kg: low dust ends first");
+            assertTrue(Math.abs(m.capLife() - CloudModel.LIFE_SOIL * w) < 1e-6, kg + " kg: life " + m.capLife());
+            assertTrue(m.groundLife() <= m.capLife(), kg + " kg: low dust ends first");
         }
     }
 
@@ -74,7 +74,7 @@ class MatterProbeTest {
             BlastSource s = (BlastSource) c[1];
             CloudModel m = new CloudModel(s, AIR);
             System.out.printf(java.util.Locale.ROOT, "CASE %s W=%.1f fuel=%.1f soot=%.2f stemDust=%.1f capLife=%.0f groundLife=%.0f%n",
-                    c[0], s.chargeKg(), s.fuelKg(), m.soot, m.stemDust, m.capLife, m.groundLife);
+                    c[0], s.chargeKg(), s.fuelKg(), m.soot, m.stemDust, m.capLife(), m.groundLife());
             for (double t : new double[]{1, 2, 5, 10, 20, 40, 60, 120, 300, 600}) {
                 double[] p = parts(m, t);
                 double tc = m.tau(t), k = tc > 0.05 ? Math.sqrt(2 * Math.log(tc / 0.05)) : 0;
