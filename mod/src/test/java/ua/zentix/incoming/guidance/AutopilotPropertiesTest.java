@@ -36,15 +36,12 @@ class AutopilotPropertiesTest {
     private static final double MAX_TURN = 720;
 
     enum Weapon {
-        DRONE(WeaponSpec.DRONE, 40), MISSILE(WeaponSpec.MISSILE, 120);
+        DRONE(WeaponSpec.DRONE), MISSILE(WeaponSpec.MISSILE);
 
         final WeaponSpec spec;
-        /** The radius of capturing the waypoint (same as the entity: {@code navPoint}). */
-        final double capture;
 
-        Weapon(WeaponSpec spec, double capture) {
+        Weapon(WeaponSpec spec) {
             this.spec = spec;
-            this.capture = capture;
         }
     }
 
@@ -60,7 +57,6 @@ class AutopilotPropertiesTest {
     /** Projectile model: what the entity gives to the autopilot ({@code StrikeProjectile.craft}). */
     static final class Model implements Craft {
         final FlightController flight = new FlightController(0, 0);
-        final AltitudeHold altitude = new AltitudeHold();
         final Ground ground;
         Vec3 pos;
         double speed;
@@ -81,11 +77,6 @@ class AutopilotPropertiesTest {
         @Override
         public FlightController flight() {
             return flight;
-        }
-
-        @Override
-        public AltitudeHold altitude() {
-            return altitude;
         }
 
         @Override
@@ -200,7 +191,6 @@ class AutopilotPropertiesTest {
                     Ground g = (px, pz) -> Mth.floor(px) == 0 && Mth.floor(pz) == mz ? ground + 40 : ground;
                     Vec3 aim = new Vec3(x, ground + 0.5, 1500);
                     MissileAutopilot missile = new MissileAutopilot(air);
-                    missile.approach(1500);
                     Vec3 start = phase == FlightPhase.CLIMB ? new Vec3(x, ground + 2, 0) : new Vec3(x, missile.airborneAltitude(aim, ground), 0);
                     String end = straightFlight(g, start, phase, phase == FlightPhase.CLIMB ? 1.5 : air.cruiseSpeed(), air, aim, mz + 10,
                             c -> missile.fly(c, aim, aim, true));
@@ -242,7 +232,6 @@ class AutopilotPropertiesTest {
                                  double passZ, Consumer<Model> fly) {
         Model c = new Model(ground, start, speed);
         c.phase = phase;
-        c.altitude.reset(start.y);
         c.flight.set(FlightController.anglesTo(start, new Vec3(aim.x, start.y, aim.z))[0], phase == FlightPhase.CLIMB ? -14 : 0);
         for (c.tick = 0; c.tick < 4000; c.tick++) {
             fly.accept(c);
@@ -277,8 +266,6 @@ class AutopilotPropertiesTest {
         double y = drone != null ? drone.airborneAltitude(start, aim, surface) : missile.airborneAltitude(aim, surface);
         start = new Vec3(start.x, y, start.z);
         Model c = new Model(ground, start, air.cruiseSpeed());
-        c.altitude.reset(y);
-        if (missile != null) missile.approach(Math.sqrt(aim.subtract(start).horizontalDistanceSqr()));
 
         Route route = null;
         if (s.routed) {
@@ -286,10 +273,11 @@ class AutopilotPropertiesTest {
             Vec3 direct = aim.subtract(start);
             double turn = r.nextDouble(-Math.PI / 3, Math.PI / 3);
             Vec3 approach = new Vec3(direct.x * Math.cos(turn) - direct.z * Math.sin(turn), 0, direct.x * Math.sin(turn) + direct.z * Math.cos(turn));
-            route = Route.plan(start, aim, approach, distance * r.nextDouble(1, 1.5), s.weapon.spec.finalLeg(), r.nextBoolean() ? 1 : -1);
+            route = Route.plan(start, aim, approach, distance * r.nextDouble(1, 1.5), s.weapon.spec.finalLeg(), r.nextBoolean() ? 1 : -1, air.turnRadius(air.cruiseSpeed()));
         }
         Vec3 first = route != null && route.current() != null ? route.current() : aim;
         c.flight.set(FlightController.anglesTo(start, new Vec3(first.x, start.y, first.z))[0], 0);
+        if (missile != null) c.pos = new Vec3(c.pos.x, missile.clearAhead(c, first), c.pos.z);
         Mission mission = Mission.plan(route != null ? route.remaining(start, aim) : start.distanceTo(aim), air.cruiseSpeed());
 
         Vec3 walk = Vec3.ZERO;
@@ -313,7 +301,7 @@ class AutopilotPropertiesTest {
             if (s.aim == Aim.RETARGET_IN_TURN && !retargeted && finalLeg && Bearing.of(c.pos, aim).horizontal() < 200) {
                 // new target to the side, inside the turning circle - like retargeting from the camera or missing in a dive
                 retargeted = true;
-                double radius = WeaponSpec.turnRadius(c.speed, air.turnRate()) * WeaponSpec.TURN_MARGIN;
+                double radius = air.turnRadius(c.speed) + air.handling().cruise().onset(c.speed);
                 Vec3 f = c.flight.forward();
                 Vec3 fw = new Vec3(f.x, 0, f.z).normalize();
                 Vec3 side = new Vec3(-fw.z, 0, fw.x).scale(r.nextBoolean() ? 1 : -1);
@@ -325,7 +313,7 @@ class AutopilotPropertiesTest {
             }
             Vec3 nav = aim;
             if (route != null) {
-                route.update(c.pos, s.weapon.capture);
+                route.update(c.pos, c.speed, air.handling(), aim);
                 Vec3 wp = route.current();
                 if (wp != null) nav = new Vec3(wp.x, aim.y, wp.z);
             }
@@ -364,8 +352,7 @@ class AutopilotPropertiesTest {
             double prev = heading;
             heading = h;
             if (Double.isNaN(prev) || aimMoved) continue;
-            double rate = c.phase == FlightPhase.CLIMB ? air.climbTurnRate() : air.turnRate();
-            if (c.pos.subtract(aim).horizontalDistance() <= horizontal / Math.toRadians(rate) * 2) {
+            if (c.pos.subtract(aim).horizontalDistance() <= 2 * air.turnRadius(horizontal)) {
                 turn += Math.abs(Mth.wrapDegrees(h - prev));
             }
         }

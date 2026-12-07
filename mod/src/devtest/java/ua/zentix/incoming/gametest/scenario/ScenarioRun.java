@@ -34,6 +34,7 @@ import ua.zentix.incoming.entity.StrikeProjectile;
 import ua.zentix.incoming.entity.flight.ProximityFuse;
 import ua.zentix.incoming.gametest.StrikeGameTests;
 import ua.zentix.incoming.gametest.TicketProbe;
+import ua.zentix.incoming.guidance.Autopilot;
 import ua.zentix.incoming.guidance.BombDrop;
 import ua.zentix.incoming.guidance.FlightController;
 import ua.zentix.incoming.guidance.Route;
@@ -624,7 +625,7 @@ final class ScenarioRun {
      *  in place: chasing a target that itself is walking in a circle - also circles, but not circling at the point (the deadline catches it).
      */
     private void accumulateTurn(Track tr, StrikeProjectile e, Vec3 step) {
-        if (tr.airframe.turnRate() <= 0) return;
+        if (tr.airframe.handling() == null) return;
         Vec3 aim = e.aimPoint();
         boolean aimMoved = tr.aim == null || aim.distanceToSqr(tr.aim) > 0.01;
         tr.aim = aim;
@@ -634,9 +635,8 @@ final class ScenarioRun {
         double prev = tr.heading;
         tr.heading = heading;
         if (Double.isNaN(prev) || aimMoved || e.flightPhase() == FlightPhase.LOITER) return;
-        // when climbing, the turn is slower - the circle is wider (like the projectile itself, StrikeProjectile.insideTurn)
-        double rate = e.flightPhase() == FlightPhase.CLIMB ? tr.airframe.climbTurnRate() : tr.airframe.turnRate();
-        double radius = horizontal / Math.toRadians(rate) * 2;
+        // twice the sustained turn radius at this speed (like the projectile itself, StrikeProjectile.insideTurn)
+        double radius = 2 * tr.airframe.turnRadius(horizontal);
         if (e.position().subtract(aim).horizontalDistance() > radius) return;
         tr.turn += Math.abs(Mth.wrapDegrees(heading - prev));
     }
@@ -746,10 +746,19 @@ final class ScenarioRun {
         }
     }
 
-    /** Deadline: plan × 1,5 plus pursuit of the target (as the projectile itself extends the lifespan) and barrage circle. */
+    /**
+     * Deadline: plan × 1,5 plus pursuit of the target (as the projectile itself extends the lifespan) and barrage circle.
+     * A target that moved may end up inside the turn circle: the pursuit then includes one fly-out and back on the
+     * airframe's turn ({@code Autopilot.Reapproach}: out to the turn's reach, a half turn, back).
+     */
     private void checkDuration() {
         double cruise = cruiseSpeed();
         double chase = Math.min(TargetTracker.CHASE_BUDGET, targetTravel + retargetShift);
+        WeaponSpec.Airframe air = s.launch().weapon.spec().airframe();
+        if (chase > 0 && air.handling() != null) {
+            WeaponSpec.Envelope e = air.handling().cruise();
+            chase += 2 * Autopilot.turnReach(cruise, e) + Math.PI * e.radius(cruise);
+        }
         double loiter = s.launch().weapon == WeaponType.LOITER ? IncomingConfig.SERVER.loiterTime.get() * 20 * 1.2 + 25 : 0;
         // the ICBM does not fly to the target: it boosts for its whole first-stage burn, then is gone
         double boost = s.launch() == Scenario.Launch.ICBM ? WeaponSpec.NUKE.ascent().burnTicks() : 0;

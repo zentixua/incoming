@@ -24,10 +24,12 @@ class WeaponSpecTest {
     private static final List<WeaponSpec> GUIDED = List.of(WeaponSpec.DRONE, WeaponSpec.MISSILE);
 
     @Test
-    void turnRadiusIsSpeedOverTurnRate() {
-        // shahed ~40 blocks, rocket ~76, B-2 ~690 (description BomberEntity)
-        assertEquals(40.1, WeaponSpec.DRONE.airframe().turnRadius(WeaponSpec.DRONE.airframe().cruiseSpeed()), 0.1);
-        assertEquals(76.4, WeaponSpec.MISSILE.airframe().turnRadius(WeaponSpec.MISSILE.airframe().cruiseSpeed()), 0.1);
+    void turnRadiusIsSpeedSquaredOverLoad() {
+        // R = v² / (n·g): Shahed ~128 blocks (2 g at 2.5 blocks/tick), Lancet ~35 (3 g at 1.6), missile ~580 (4.5 g at
+        // 8 blocks/tick), B-2 ~690 (description BomberEntity)
+        assertEquals(127.6, WeaponSpec.DRONE.airframe().turnRadius(WeaponSpec.DRONE.airframe().cruiseSpeed()), 0.1);
+        assertEquals(34.8, WeaponSpec.LOITER.airframe().turnRadius(WeaponSpec.LOITER.airframe().cruiseSpeed()), 0.1);
+        assertEquals(580.5, WeaponSpec.MISSILE.airframe().turnRadius(WeaponSpec.MISSILE.airframe().cruiseSpeed()), 0.1);
         assertEquals(687.5, WeaponSpec.BUNKER.airframe().turnRadius(WeaponSpec.BUNKER.airframe().cruiseSpeed()), 0.1);
     }
 
@@ -117,7 +119,7 @@ class WeaponSpecTest {
     void reattackInsideTurnCircle() {
         for (WeaponSpec w : GUIDED) {
             WeaponSpec.Airframe a = w.airframe();
-            double circle = a.turnRadius(a.cruiseSpeed()) * WeaponSpec.TURN_MARGIN;
+            double circle = a.turnRadius(a.cruiseSpeed());
             assertTrue(a.attack().reattackMin() > 0 && a.attack().reattackMin() < circle,
                     "reattackMin " + a.attack().reattackMin() + ", turning circle " + circle);
         }
@@ -125,17 +127,19 @@ class WeaponSpecTest {
 
     /**
      * The slide begins outside the turning circle at dive speed (otherwise the attack target is immediately “inside the circle” and the attack
-     *  is cancelled), no further than the last straight section and in the stripe that is visible at the target; approaching the slide - from afar,
-     *  than its beginning.
+     *  is cancelled), no further than the last straight section; the dive arc lies in the strip that is visible at the target; approaching the
+     *  slide - from afar, than its beginning.
      */
     @Test
     void popUpGeometryFitsTurnAndLegs() {
         WeaponSpec.Airframe a = WeaponSpec.MISSILE.airframe();
         WeaponSpec.Attack attack = a.attack();
-        assertTrue(attack.terminalRange() > a.turnRadius(a.diveSpeed()) * WeaponSpec.TURN_MARGIN);
+        assertTrue(attack.terminalRange() > a.handling().dive().radius(a.diveSpeed()));
         assertTrue(attack.terminalRange() <= WeaponSpec.MISSILE.finalLeg());
-        assertTrue(attack.terminalRange() <= a.visibleLeg());
-        assertTrue(attack.popUpMinRange() > attack.terminalRange());
+        assertTrue(a.visibleLeg() > a.handling().dive().radius(a.diveSpeed()));
+        // Guide (weapons.md, the missile): the pop-up starts about 1400 blocks out and the dive arrives about 60° down.
+        assertEquals(1400, attack.terminalRange(), 50);
+        assertEquals(60, a.impactAngle(), 1.0e-9);
     }
 
     /** The last straight section accommodates two turning radii: the projectile exits the detour onto the target course before the attack. */
