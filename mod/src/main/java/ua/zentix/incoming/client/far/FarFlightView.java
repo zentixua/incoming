@@ -482,7 +482,7 @@ public final class FarFlightView {
             }
             double brunt = air.brunt();
             // the heat the ground takes into the launch cloud rises there (LaunchCloud's thermal), not along the trail: the point rises
-            // on what the ground leaves it; on the whole heat a column's base rose 2–3 times higher than the column laid above it, a fold
+            // on what the ground leaves it; on the whole heat a column's base would rise 2–3 times higher than the column laid above it (a fold)
             double kept = f.impinging ? 1 - f.share : 1;
             f.chain[k] = points.add(POS[0], POS[1], POS[2], t, style, light.at(POS[0], POS[1], POS[2]), f.owner, f.chain[k], (float) inv,
                     (float) (BIRTH[0] * 20), (float) (BIRTH[1] * 20), (float) u, (float) TrailModel.excess(POS[1], air),
@@ -844,6 +844,11 @@ public final class FarFlightView {
      * its own ends and pieces. Keyed on the point ring and the air they were laid with.
      */
     static final int LAW = 7;
+
+    /** Forget the laws laid outside a frame ({@link #law} called directly, tests): no later view takes them. */
+    static void forgetLaws() {
+        Arrays.fill(LAW_T, Double.NaN);
+    }
     static final double[] LAWS = new double[LAW * TrailPoints.CAPACITY];
     private static final double[] LAW_T = new double[TrailPoints.CAPACITY];
     private static final long[] LAW_SERIAL = new long[TrailPoints.CAPACITY], LAW_BIRTH = new long[TrailPoints.CAPACITY];

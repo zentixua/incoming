@@ -87,6 +87,25 @@ class FlightTrackTest {
     }
 
     @Test
+    void stallTheFlightExplainsIsOneLine() {
+        // a stalled connection: nothing for 17 ticks, then the backlog in one tick, first its oldest packet (a server tick after the
+        // last one), then the newest; the projectile flew straight on at 11.5 blocks a tick
+        FlightTrack t = new FlightTrack(ID, WeaponType.MISSILE, false);
+        t.record(10, at(0, 100));
+        t.record(12, at(23, 102));
+        t.record(29, at(46, 104));
+        t.record(29, at(230, 120));
+        assertEquals(10, t.start(), 1e-9, "history goes on through the stall");
+        assertEquals(23 + (230 - 23) * 0.5, x(t, 20.5), 1e-9, "the stall is the straight line between its samples");
+        // far from where the flight carries it (turned away out of hearing and back): history starts over
+        FlightTrack s = new FlightTrack(ID, WeaponType.MISSILE, false);
+        s.record(10, at(0, 100));
+        s.record(12, at(23, 102));
+        s.record(29, at(400, 120));
+        assertEquals(29, s.start(), 1e-9);
+    }
+
+    @Test
     void silentWhenNothingIsKnownForThatMoment() {
         // by package - we wait for the next one (period and tick for uneven delivery), there is nothing further to listen to
         FlightTrack t = new FlightTrack(ID, WeaponType.MISSILE, false);

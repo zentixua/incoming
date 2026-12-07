@@ -342,14 +342,14 @@ paths:
   grown 1.25 times; its matter rows draw it). A launch whose jet strikes a cloud still sitting on the ground (its thermal's
   centre within its radius, the jet's ground point inside it, fed within 2 s, `LaunchCloud.joins`) feeds that cloud, so
   one cloud serves several flights (each keeps its own `share`, `impinging`, `cloudMotor`); a Grad salvo makes a cloud
-  per ~1.4 s, not per rocket (coincident clouds, each eroded by its own billows, average away). The dust near the ground is carried by the wall jet `fx/smoke/WallJet`: the
+  per ~1.4 s, not per rocket (coincident clouds, each eroded by its own billows, average them away). The dust near the ground is carried by the wall jet `fx/smoke/WallJet`: the
   share by azimuth per Hasson–Peck, equal shares by the inverse Kepler equation, the entrainment r⁴ ∝ ∫i dt (by the flow's
   history: I·t − Σ dI·τ), up to where the wind overtakes it. A dust puff is a segment along the horizontal share of the jet, its middle and spread along and
   across from the moments of the dust of the entrainment (`WallJetTest`). Points laid then are its
   (`TrailPoints.cloud`). Their ribbon carries the rest and the column of the jet itself to the ground (`pointMatter`;
   `LaunchCloud.column`: ṁ/u(x) per meter, u(x) = u₀·B·d′/x, Pope), at the nozzle's current place, and when the jet has let
-  go of the ground, at the place it had (else nothing below ~38 m). Their axis bends with the trail's, they rise on the
-  heat the ground leaves (else folds). No budget room.
+  go of the ground, at the place it had (else nothing below ~38 m). They bend with the trail's axis, rise on the heat the
+  ground leaves (else folds), take no budget room.
   Off-frame pieces, nodes and ends (`unseen`: `REACH` half-widths + 5σ outside the view cone) are skipped; neighbour
   shares, `optics` only for drawn ones; frame byte-identical (`TrailCullTest`, `TrailCostTest`).
   The ribbon is the trail at every width (`FarSprites.ribbon`, `fx/layer/RibbonNoise`, `fx.fsh` `ribbonAlpha`): a
@@ -382,7 +382,7 @@ paths:
   speed (smoke without fire, not physical). Matter per meter is the
   real flow over the real path (`Trail.inverseSpeed`: t/section, not 1/the projectile's speed; `FarFlightView.laying`,
   `FarFlightViewTest.gradTrailCoversTheRealBurnPath`). The Grad's ribbon runs from the first tick of acceleration
-  (`FarLook.ignition`; from the tube, a wider ribbon sticks out). A point per `Trail.step` ticks per nozzle
+  (`FarLook.ignition`: lit in the tube, a wider one sticks out). A point per `Trail.step` ticks per nozzle
   (B-2: four). Point speed: the track's velocity; a gap the flight explains is bridged.
   Distant `FarFlight.INTERCEPTOR` readings keep the entity's UUID until `ended`, else an entity-only track
   leaves the draw before the march regime (`SamTrailScreenTest`).

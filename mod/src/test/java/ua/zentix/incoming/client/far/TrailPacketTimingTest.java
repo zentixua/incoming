@@ -35,6 +35,7 @@ class TrailPacketTimingTest {
     @AfterEach
     void restore() {
         FarFlightView.air = before;
+        FarFlightView.forgetLaws();
     }
 
     /** Server path: ICBM boost, place and velocity per server tick (game speed cap as the entity). */

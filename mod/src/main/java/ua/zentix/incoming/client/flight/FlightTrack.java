@@ -39,8 +39,9 @@ public final class FlightTrack implements Acoustics.Path {
     /**
      * A gap's far sample lies within this share of the distance flown (plus {@link #BRIDGE_BLOCKS}) of where the near sample's and
      * its own velocities carry the near one over the flight time between them (trapezoid: exact at constant acceleration): the
-     * projectile flew through the gap,
-     * which a stalled connection or server leaves (0.5–1 s with no packet, then the backlog in one tick), not elsewhere.
+     * projectile flew through the gap, which a stalled connection or server leaves (0.5–1 s with no packet, then the backlog in
+     * one tick), not elsewhere. Game tolerances (est.): a straight fill of a 41-tick gap under gravity sags ≤ 5 blocks, a turn
+     * away from hearing misses by far more.
      */
     private static final double BRIDGE_ERROR = 0.1, BRIDGE_BLOCKS = 2;
 
@@ -159,8 +160,8 @@ public final class FlightTrack implements Acoustics.Path {
 
     /**
      * Sample s at tick agrees with a flight from the point at tick from ({@link #BRIDGE_ERROR}): a data gap there is a stall,
-     * bridged by the same straight line as any interval between packets. Restarting there cut a trail into separate ribbons
-     * whose ends lay with no taper and whose path length lost the gap, shifting the bends past it.
+     * bridged by the same straight line as any interval between packets. A restart there would cut a trail into separate
+     * ribbons whose ends lie with no taper and whose path length misses the gap, shifting the bends past it.
      */
     private boolean flewThrough(long from, long tick, Sample s) {
         int i = (int) (from % CAPACITY);
