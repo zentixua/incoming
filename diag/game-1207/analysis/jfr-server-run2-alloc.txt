@@ -1,0 +1,90 @@
+== calm 20:45:00-20:55:00 UTC: sampled allocation 147.5 GB (246 MB/s)
+   threads: Server thread 31.42 GB; Worker-Main-8 6.54 GB; Worker-Main-6 6.49 GB; Worker-Main-2 6.43 GB; Worker-Main-10 6.34 GB; Worker-Main-4 6.28 GB
+   classes: int[] 48.65; byte[] 28.23; java.lang.Object[] 13.66; long[] 11.19; com.mojang.serialization.DataResult$Success 7.32; com.google.common.collect.Iterators$ArrayItr 5.42
+      32.98 GB  22.4% ua.zentix.incoming.compat.CopyLight.spread
+      10.75 GB   7.3% ua.zentix.incoming.compat.CopyLight.of
+       8.10 GB   5.5% ua.zentix.incoming.compat.CopyLight.<init>
+       7.75 GB   5.3% net.minecraft.nbt.CompoundTag$1.localvar$bmp001$lithium$useFasterCollection
+       5.36 GB   3.6% net.minecraft.core.Direction$Plane.iterator
+       5.09 GB   3.4% net.minecraft.world.level.lighting.SkyLightSectionStorage$SkyDataLayerStorageMap.copy
+       4.05 GB   2.7% ua.zentix.incoming.nuclear.world.Blast$Solver.decide
+       3.81 GB   2.6% net.minecraft.world.level.lighting.BlockLightSectionStorage$BlockDataLayerStorageMap.copy
+       3.32 GB   2.2% net.minecraft.nbt.NbtOps.lambda$getList$24
+       2.88 GB   2.0% net.minecraft.nbt.CompoundTag.modify$bmo000$lithium$useFasterCollection
+       2.61 GB   1.8% net.minecraft.nbt.CompoundTag$1.loadCompound
+       2.27 GB   1.5% net.minecraft.world.level.block.state.StateHolder.lambda$codec$2
+== series_a 20:55:00-21:05:00 UTC: sampled allocation 277.3 GB (462 MB/s)
+   threads: Server thread 43.47 GB; Worker-Main-10 12.35 GB; Worker-Main-1 12.21 GB; Worker-Main-6 12.20 GB; Worker-Main-5 12.15 GB; Worker-Main-3 11.88 GB
+   classes: int[] 91.62; byte[] 52.96; java.lang.Object[] 24.17; long[] 19.52; com.mojang.serialization.DataResult$Success 15.67; com.google.common.collect.Iterators$ArrayItr 13.31
+      62.85 GB  22.7% ua.zentix.incoming.compat.CopyLight.spread
+      24.54 GB   8.9% ua.zentix.incoming.compat.CopyLight.of
+      15.91 GB   5.7% ua.zentix.incoming.compat.CopyLight.<init>
+      13.25 GB   4.8% net.minecraft.core.Direction$Plane.iterator
+      13.07 GB   4.7% net.minecraft.nbt.CompoundTag$1.localvar$bmp001$lithium$useFasterCollection
+       9.03 GB   3.3% net.minecraft.world.level.lighting.SkyLightSectionStorage$SkyDataLayerStorageMap.copy
+       8.20 GB   3.0% net.minecraft.nbt.NbtOps.lambda$getList$24
+       7.58 GB   2.7% net.minecraft.world.level.lighting.BlockLightSectionStorage$BlockDataLayerStorageMap.copy
+       4.94 GB   1.8% net.minecraft.nbt.CompoundTag$1.loadCompound
+       4.62 GB   1.7% net.minecraft.world.level.block.state.StateHolder.lambda$codec$2
+       4.29 GB   1.5% net.minecraft.nbt.CompoundTag.modify$bmo000$lithium$useFasterCollection
+       4.19 GB   1.5% com.mojang.datafixers.util.Pair.of
+== series_b 21:05:00-21:13:30 UTC: sampled allocation 466.6 GB (915 MB/s)
+   threads: Server thread 94.86 GB; Incoming ruins #15 15.82 GB; Incoming ruins #16 15.73 GB; Worker-Main-1 15.68 GB; Incoming ruins #19 15.67 GB; Incoming ruins #20 15.62 GB
+   classes: int[] 105.29; byte[] 68.51; long[] 50.64; java.lang.Object[] 49.77; com.google.common.collect.Iterators$ArrayItr 35.13; com.mojang.serialization.DataResult$Success 23.22
+      44.49 GB   9.5% ua.zentix.incoming.compat.CopyLight.spread
+      35.04 GB   7.5% net.minecraft.core.Direction$Plane.iterator
+      27.13 GB   5.8% net.minecraft.world.level.lighting.SkyLightSectionStorage$SkyDataLayerStorageMap.copy
+      22.05 GB   4.7% net.minecraft.nbt.CompoundTag$1.localvar$bmp001$lithium$useFasterCollection
+      18.45 GB   4.0% ua.zentix.incoming.nuclear.world.Blast$Solver.decide
+      17.71 GB   3.8% ua.zentix.incoming.compat.CopyLight.of
+      16.42 GB   3.5% ua.zentix.incoming.nuclear.world.Blast$Solver.skyAir
+      15.85 GB   3.4% net.minecraft.world.level.lighting.BlockLightSectionStorage$BlockDataLayerStorageMap.copy
+      13.06 GB   2.8% ua.zentix.incoming.compat.CopyLight.<init>
+      12.70 GB   2.7% net.minecraft.nbt.NbtOps.lambda$getList$24
+      11.58 GB   2.5% net.minecraft.nbt.CompoundTag.modify$bmo000$lithium$useFasterCollection
+       9.38 GB   2.0% ua.zentix.incoming.nuclear.world.RuinWindow.<init>
+== before_fullgc1 21:14:00-21:14:22 UTC: sampled allocation 27.1 GB (1233 MB/s)
+   threads: Server thread 4.40 GB; Worker-Main-12 1.61 GB; Incoming ruins #16 1.18 GB; Incoming ruins #13 1.16 GB; Incoming ruins #15 1.14 GB; Incoming ruins #11 1.14 GB
+   classes: int[] 6.55; com.google.common.collect.Iterators$ArrayItr 4.48; long[] 3.36; byte[] 2.64; java.lang.Object[] 2.59; net.minecraft.world.phys.Vec3 1.32
+       4.48 GB  16.5% net.minecraft.core.Direction$Plane.iterator
+       2.31 GB   8.5% ua.zentix.incoming.compat.CopyLight.spread
+       1.50 GB   5.5% ua.zentix.incoming.compat.CopyLight.of
+       1.43 GB   5.3% net.minecraft.world.level.lighting.SkyLightSectionStorage$SkyDataLayerStorageMap.copy
+       1.25 GB   4.6% ua.zentix.incoming.nuclear.world.Blast$Solver.<init>
+       1.24 GB   4.6% net.minecraft.world.level.lighting.BlockLightSectionStorage$BlockDataLayerStorageMap.copy
+       1.22 GB   4.5% ua.zentix.incoming.nuclear.world.RuinWindow.<init>
+       1.15 GB   4.2% ua.zentix.incoming.nuclear.world.Blast$Solver.decide
+       0.74 GB   2.7% net.minecraft.nbt.CompoundTag.modify$bmo000$lithium$useFasterCollection
+       0.71 GB   2.6% net.minecraft.util.SimpleBitStorage.copy
+       0.61 GB   2.2% net.minecraft.nbt.CompoundTag$1.localvar$bmp001$lithium$useFasterCollection
+       0.46 GB   1.7% ua.zentix.incoming.nuclear.world.Blast$Solver.skyAir
+== before_fullgc2 21:14:40-21:15:03 UTC: sampled allocation 30.9 GB (1344 MB/s)
+   threads: Server thread 14.92 GB; Worker-Main-3 0.84 GB; Worker-Main-7 0.82 GB; Worker-Main-10 0.82 GB; Worker-Main-8 0.76 GB; Worker-Main-1 0.76 GB
+   classes: long[] 4.65; byte[] 4.45; int[] 4.31; java.lang.Object[] 2.87; java.util.concurrent.CompletableFuture 2.73; com.google.common.collect.Iterators$ArrayItr 1.72
+       8.28 GB  26.8% net.minecraft.server.level.ChunkMap.scheduleUnload
+       2.36 GB   7.6% net.minecraft.world.level.lighting.SkyLightSectionStorage$SkyDataLayerStorageMap.copy
+       2.23 GB   7.2% net.minecraft.world.level.lighting.BlockLightSectionStorage$BlockDataLayerStorageMap.copy
+       2.02 GB   6.5% ua.zentix.incoming.compat.CopyLight.spread
+       1.72 GB   5.6% net.minecraft.core.Direction$Plane.iterator
+       1.20 GB   3.9% dev.vox.lss.common.wire.WireBytes$Writer.<init>
+       1.18 GB   3.8% ua.zentix.incoming.compat.CopyLight.of
+       0.71 GB   2.3% dev.vox.lss.networking.server.SectionSerializer.nativeColumnInner
+       0.71 GB   2.3% net.minecraft.nbt.CompoundTag$1.localvar$bmp001$lithium$useFasterCollection
+       0.70 GB   2.3% dev.vox.lss.common.wire.WireSectionCursor.readContainer
+       0.68 GB   2.2% net.minecraft.nbt.CompoundTag.modify$bmo000$lithium$useFasterCollection
+       0.56 GB   1.8% ua.zentix.incoming.nuclear.world.RuinWindow.<init>
+== kt10 21:17:00-21:24:30 UTC: sampled allocation 541.9 GB (1204 MB/s)
+   threads: Server thread 72.04 GB; Incoming ruins #13 27.29 GB; Incoming ruins #14 27.23 GB; Incoming ruins #12 27.13 GB; Incoming ruins #15 27.11 GB; Incoming ruins #16 27.08 GB
+   classes: int[] 131.23; byte[] 66.06; com.google.common.collect.Iterators$ArrayItr 66.04; long[] 54.22; java.lang.Object[] 50.03; net.minecraft.world.phys.Vec3 35.48
+      65.71 GB  12.1% net.minecraft.core.Direction$Plane.iterator
+      37.44 GB   6.9% ua.zentix.incoming.compat.CopyLight.spread
+      33.21 GB   6.1% ua.zentix.incoming.nuclear.world.Blast$Solver.decide
+      29.72 GB   5.5% net.minecraft.nbt.CompoundTag$1.localvar$bmp001$lithium$useFasterCollection
+      23.77 GB   4.4% ua.zentix.incoming.nuclear.world.Blast$Solver.skyAir
+      20.82 GB   3.8% ua.zentix.incoming.compat.CopyLight.of
+      19.61 GB   3.6% net.minecraft.world.level.lighting.SkyLightSectionStorage$SkyDataLayerStorageMap.copy
+      19.55 GB   3.6% net.minecraft.nbt.NbtOps.lambda$getList$24
+      18.61 GB   3.4% ua.zentix.incoming.nuclear.world.RuinWindow.<init>
+      15.99 GB   3.0% ua.zentix.incoming.nuclear.world.Blast$Solver.<init>
+      13.45 GB   2.5% net.minecraft.world.level.lighting.BlockLightSectionStorage$BlockDataLayerStorageMap.copy
+      11.61 GB   2.1% net.minecraft.world.level.block.state.StateHolder.lambda$codec$2

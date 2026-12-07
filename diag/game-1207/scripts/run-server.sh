@@ -1,0 +1,7 @@
+# JFR print shows these recordings in the recorded zone, CET (UTC+1): windows below are CET; the report converts back to UTC.
+J=~/jdk-21.0.12.1+1/bin/jfr; cd ~/game-1207/raw/jfr; mkdir -p ../../analysis
+nice -n 19 $J print --events jdk.ExecutionSample --stack-depth 200 server-run1.jfr | nice -n 19 python3 -I ~/game-1207/scripts/jfrserver.py quiet_artem=19:40:00-19:48:00 bots40_70=19:52:00-19:58:00 bots100=20:00:00-20:07:00 bots31=20:08:00-20:14:25 last74s=20:14:25-20:15:40 > ../../analysis/jfr-server-run1.txt 2>&1
+nice -n 19 $J print --events jdk.ThreadPark --stack-depth 30 server-run1.jfr > /tmp/park1.txt
+nice -n 19 $J print --events jdk.ExecutionSample --stack-depth 200 server-run2.jfr | nice -n 19 python3 -I ~/game-1207/scripts/jfrserver.py npc_bots=20:20:00-20:28:00 nuke2_3kt=20:28:30-20:31:50 autosave_stall=20:31:52-20:31:56 spreadplayers_stall=20:34:18-20:34:27 calm=20:45:00-20:55:00 nuke_series=20:55:00-21:15:00 tp_stall=21:05:02-21:05:07 tick2s=21:13:06-21:13:09 kt10_series=21:17:00-21:24:30 after=21:25:00-21:40:00 > ../../analysis/jfr-server-run2.txt 2>&1
+nice -n 19 $J print --events jdk.ObjectAllocationSample --stack-depth 40 server-run2.jfr | nice -n 19 python3 -I ~/game-1207/scripts/jfralloc.py calm=20:45:00-20:55:00 series_a=20:55:00-21:05:00 series_b=21:05:00-21:13:30 before_fullgc1=21:14:00-21:14:22 before_fullgc2=21:14:40-21:15:03 kt10=21:17:00-21:24:30 > ../../analysis/jfr-server-run2-alloc.txt 2>&1
+echo done

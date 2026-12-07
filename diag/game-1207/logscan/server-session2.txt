@@ -1,0 +1,203 @@
+== Mod errors and warnings: 62
+  21:15:01 Nuclear tick 127 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 127 ms (inspected 17, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 124 ms
+  21:16:21 Blackout (minecraft:overworld): work unit (cascade) 74.4 ms, 256 chunks of a row
+  21:16:23 Slow ruin chunk [74, -10]: 71 ms (swap: check 0, sections 0, heightmaps 0, light and packets 0, block entities 0 ms; GC pauses inside 72 ms)
+  21:16:23 Nuclear tick 77 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 77 ms (inspected 39, waited 26), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 72 ms
+  21:16:44 Nuclear tick 51 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 51 ms, ruin queue 0 ms (inspected 0, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 49 ms
+  21:17:41 Nuclear tick 55 ms: strikes 0 ms, front 0 ms, light 55 ms, flash scorch 0 ms, craters 0 ms, ruin queue 0 ms (inspected 0, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 52 ms
+  21:18:29 Slow ruin chunk [-64, -13]: 57 ms (swap: check 0, sections 0, heightmaps 0, light and packets 0, block entities 0 ms; GC pauses inside 57 ms)
+  21:18:29 Nuclear tick 58 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 58 ms (inspected 4, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 57 ms
+  21:18:44 Blackout (minecraft:overworld): work unit (queue) 10.6 ms, chunks 253, first [26, 1]: idle=249/10.2ms stale=4/0.1ms; outside kinds 0.4ms
+  21:19:41 Slow ruin chunk [157, -2]: 50 ms (swap: check 0, sections 0, heightmaps 0, light and packets 0, block entities 0 ms; GC pauses inside 50 ms)
+  21:19:41 Nuclear tick 52 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 52 ms (inspected 6, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 50 ms
+  21:21:18 Nuclear tick 56 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 56 ms (inspected 0, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 56 ms
+  21:28:12 Nuclear tick 54 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 54 ms (inspected 446, waited 426), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 43 ms
+  21:31:55 Slow ruin chunk [-9, -60]: 76 ms (swap: check 0, sections 0, heightmaps 0, light and packets 0, block entities 0 ms; GC pauses inside 69 ms)
+  21:31:55 Nuclear tick 83 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 82 ms (inspected 708, waited 696), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 69 ms
+  21:33:38 Slow ruin chunk [-15, -48]: 54 ms (swap: check 0, sections 0, heightmaps 0, light and packets 0, block entities 0 ms; GC pauses inside 53 ms)
+  21:33:38 Nuclear tick 59 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 59 ms (inspected 27, waited 18), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 53 ms
+  21:33:52 Nuclear tick 53 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 53 ms (inspected 995, waited 991), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 0 ms
+  21:36:50 Slow ruin chunk [-12, -37]: 52 ms (swap: check 0, sections 0, heightmaps 0, light and packets 0, block entities 0 ms; GC pauses inside 44 ms)
+  21:36:50 Nuclear tick 53 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 52 ms (inspected 40, waited 39), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 44 ms
+
+== Work budget: 161
+  21:23:20 Mod work over 30 s: server tick avg 20.5 ms (max 45.0), of which mod lanes avg — impacts 2.2, nuke 5.6, blackout 0.1 ms; the rest (vanilla, other mods) 12.7 ms; impact early window 100.0% of ticks, early avg 2.1 ms, late avg 0.1 ms; mandatory unload debt 12.0% of ticks; tick starts: intervals over 60 ms 1.2%, late over 10 ms 1.2%, longest interval 75.0 ms; paced chunk loads 162 (13 at the floor) for 555 decodes, decoded 732, decode 1.14 ms (118 samples), budget 1.00 of the gap
+  21:23:50 Mod work over 30 s: server tick avg 20.6 ms (max 57.0), of which mod lanes avg — impacts 2.1, nuke 6.6, blackout 0.1 ms; the rest (vanilla, other mods) 11.9 ms; impact early window 99.2% of ticks, early avg 2.0 ms, late avg 0.1 ms; mandatory unload debt 12.8% of ticks; tick starts: intervals over 60 ms 1.7%, late over 10 ms 2.2%, longest interval 141.3 ms; paced chunk loads 99 (14 at the floor) for 325 decodes, decoded 493, decode 1.71 ms (96 samples), budget 0.30 of the gap
+  21:24:20 Mod work over 30 s: server tick avg 14.5 ms (max 58.4), of which mod lanes avg — impacts 1.6, nuke 7.2, blackout 0.0 ms; the rest (vanilla, other mods) 5.7 ms; impact early window 96.2% of ticks, early avg 1.4 ms, late avg 0.1 ms; mandatory unload debt 6.0% of ticks; tick starts: intervals over 60 ms 0.7%, late over 10 ms 1.0%, longest interval 89.5 ms; paced chunk loads 40 (9 at the floor) for 197 decodes, decoded 322, decode 1.39 ms (47 samples), budget 0.50 of the gap
+  21:24:50 Mod work over 30 s: server tick avg 5.6 ms (max 22.5), of which mod lanes avg — impacts 1.0, nuke 5.3, blackout 0.0 ms; the rest (vanilla, other mods) 0.0 ms; impact early window 100.0% of ticks, early avg 1.0 ms, late avg 0.0 ms; mandatory unload debt 4.2% of ticks; tick starts: intervals over 60 ms 0.2%, late over 10 ms 0.2%, longest interval 65.6 ms; paced chunk loads 50 (4 at the floor) for 172 decodes, decoded 217, decode 1.19 ms (35 samples), budget 0.45 of the gap
+  21:25:20 Mod work over 30 s: server tick avg 7.8 ms (max 24.3), of which mod lanes avg — impacts 2.5, nuke 6.5, blackout 0.1 ms; the rest (vanilla, other mods) 0.0 ms; impact early window 100.0% of ticks, early avg 2.5 ms, late avg 0.0 ms; mandatory unload debt 12.3% of ticks; tick starts: intervals over 60 ms 0.3%, late over 10 ms 0.3%, longest interval 81.1 ms; paced chunk loads 127 (15 at the floor) for 467 decodes, decoded 690, decode 1.06 ms (100 samples), budget 0.86 of the gap
+  21:25:50 Mod work over 30 s: server tick avg 7.4 ms (max 38.5), of which mod lanes avg — impacts 2.0, nuke 6.8, blackout 0.1 ms; the rest (vanilla, other mods) 0.0 ms; impact early window 100.0% of ticks, early avg 2.0 ms, late avg 0.0 ms; mandatory unload debt 16.0% of ticks; tick starts: intervals over 60 ms 0.3%, late over 10 ms 0.3%, longest interval 64.1 ms; paced chunk loads 112 (10 at the floor) for 519 decodes, decoded 756, decode 1.00 ms (111 samples), budget 0.35 of the gap
+  21:26:20 Mod work over 30 s: server tick avg 6.7 ms (max 50.7), of which mod lanes avg — impacts 1.6, nuke 5.9, blackout 0.0 ms; the rest (vanilla, other mods) 0.0 ms; impact early window 96.7% of ticks, early avg 1.5 ms, late avg 0.1 ms; mandatory unload debt 10.7% of ticks; tick starts: intervals over 60 ms 0.2%, late over 10 ms 0.2%, longest interval 79.4 ms; paced chunk loads 106 (5 at the floor) for 432 decodes, decoded 507, decode 0.87 ms (74 samples), budget 0.73 of the gap
+  21:26:50 Mod work over 30 s: server tick avg 6.8 ms (max 54.3), of which mod lanes avg — impacts 1.7, nuke 6.1, blackout 0.0 ms; the rest (vanilla, other mods) 0.0 ms; impact early window 100.0% of ticks, early avg 1.7 ms, late avg 0.0 ms; mandatory unload debt 9.8% of ticks; tick starts: intervals over 60 ms 0.3%, late over 10 ms 0.3%, longest interval 65.3 ms; paced chunk loads 130 (8 at the floor) for 480 decodes, decoded 573, decode 1.08 ms (88 samples), budget 0.74 of the gap
+  21:27:20 Mod work over 30 s: server tick avg 6.3 ms (max 22.6), of which mod lanes avg — impacts 1.8, nuke 7.1, blackout 0.0 ms; the rest (vanilla, other mods) 0.0 ms; impact early window 100.0% of ticks, early avg 1.8 ms, late avg 0.0 ms; mandatory unload debt 15.8% of ticks; tick starts: intervals over 60 ms 0.5%, late over 10 ms 0.5%, longest interval 87.5 ms; paced chunk loads 153 (3 at the floor) for 625 decodes, decoded 814, decode 0.92 ms (111 samples), budget 0.41 of the gap
+  21:27:50 Mod work over 30 s: server tick avg 7.1 ms (max 46.7), of which mod lanes avg — impacts 2.1, nuke 6.7, blackout 0.0 ms; the rest (vanilla, other mods) 0.0 ms; impact early window 99.8% of ticks, early avg 2.0 ms, late avg 0.0 ms; mandatory unload debt 15.3% of ticks; tick starts: intervals over 60 ms 0.7%, late over 10 ms 0.7%, longest interval 91.3 ms; paced chunk loads 138 (3 at the floor) for 551 decodes, decoded 780, decode 0.99 ms (121 samples), budget 0.42 of the gap
+  21:28:20 Mod work over 30 s: server tick avg 7.4 ms (max 26.4), of which mod lanes avg — impacts 2.1, nuke 6.5, blackout 0.0 ms; the rest (vanilla, other mods) 0.0 ms; impact early window 100.0% of ticks, early avg 2.0 ms, late avg 0.0 ms; mandatory unload debt 11.0% of ticks; tick starts: intervals over 60 ms 0.5%, late over 10 ms 0.7%, longest interval 68.2 ms; paced chunk loads 106 (7 at the floor) for 428 decodes, decoded 635, decode 1.05 ms (90 samples), budget 0.27 of the gap
+  21:28:50 Mod work over 30 s: server tick avg 8.1 ms (max 48.7), of which mod lanes avg — impacts 2.5, nuke 6.6, blackout 0.0 ms; the rest (vanilla, other mods) 0.0 ms; impact early window 100.0% of ticks, early avg 2.5 ms, late avg 0.0 ms; mandatory unload debt 17.0% of ticks; tick starts: intervals over 60 ms 0.8%, late over 10 ms 0.8%, longest interval 76.8 ms; paced chunk loads 246 (5 at the floor) for 967 decodes, decoded 997, decode 0.95 ms (127 samples), budget 0.56 of the gap
+  21:29:20 Mod work over 30 s: server tick avg 7.9 ms (max 36.9), of which mod lanes avg — impacts 2.2, nuke 7.0, blackout 0.0 ms; the rest (vanilla, other mods) 0.0 ms; impact early window 99.8% of ticks, early avg 2.2 ms, late avg 0.1 ms; mandatory unload debt 18.3% of ticks; tick starts: intervals over 60 ms 1.2%, late over 10 ms 1.3%, longest interval 70.0 ms; paced chunk loads 198 (7 at the floor) for 935 decodes, decoded 1227, decode 0.79 ms (129 samples), budget 0.57 of the gap
+  21:29:50 Mod work over 30 s: server tick avg 8.1 ms (max 43.6), of which mod lanes avg — impacts 2.5, nuke 6.3, blackout 0.0 ms; the rest (vanilla, other mods) 0.0 ms; impact early window 99.8% of ticks, early avg 2.4 ms, late avg 0.0 ms; mandatory unload debt 14.8% of ticks; tick starts: intervals over 60 ms 1.3%, late over 10 ms 1.3%, longest interval 90.7 ms; paced chunk loads 177 (7 at the floor) for 810 decodes, decoded 1002, decode 0.91 ms (122 samples), budget 0.56 of the gap
+  21:30:20 Mod work over 30 s: server tick avg 9.1 ms (max 26.0), of which mod lanes avg — impacts 2.8, nuke 6.0, blackout 0.0 ms; the rest (vanilla, other mods) 0.3 ms; impact early window 100.0% of ticks, early avg 2.7 ms, late avg 0.1 ms; mandatory unload debt 18.5% of ticks; tick starts: intervals over 60 ms 0.8%, late over 10 ms 1.2%, longest interval 77.9 ms; paced chunk loads 268 (6 at the floor) for 1112 decodes, decoded 1144, decode 0.78 ms (146 samples), budget 0.51 of the gap
+  21:30:50 Mod work over 30 s: server tick avg 9.0 ms (max 40.2), of which mod lanes avg — impacts 2.6, nuke 6.6, blackout 0.1 ms; the rest (vanilla, other mods) 0.0 ms; impact early window 99.8% of ticks, early avg 2.5 ms, late avg 0.1 ms; mandatory unload debt 17.5% of ticks; tick starts: intervals over 60 ms 1.0%, late over 10 ms 1.0%, longest interval 73.1 ms; paced chunk loads 235 (7 at the floor) for 1147 decodes, decoded 1238, decode 0.83 ms (138 samples), budget 0.72 of the gap
+  21:31:20 Mod work over 30 s: server tick avg 6.7 ms (max 48.0), of which mod lanes avg — impacts 1.9, nuke 6.9, blackout 0.0 ms; the rest (vanilla, other mods) 0.0 ms; impact early window 99.8% of ticks, early avg 1.8 ms, late avg 0.1 ms; mandatory unload debt 10.2% of ticks; tick starts: intervals over 60 ms 0.7%, late over 10 ms 0.7%, longest interval 90.4 ms; paced chunk loads 89 (0 at the floor) for 364 decodes, decoded 511, decode 1.34 ms (73 samples), budget 0.50 of the gap
+  21:31:50 Mod work over 30 s: server tick avg 5.2 ms (max 51.0), of which mod lanes avg — impacts 1.4, nuke 7.0, blackout 0.0 ms; the rest (vanilla, other mods) 0.0 ms; impact early window 96.7% of ticks, early avg 1.3 ms, late avg 0.1 ms; mandatory unload debt 3.3% of ticks; tick starts: intervals over 60 ms 0.8%, late over 10 ms 0.8%, longest interval 93.1 ms; paced chunk loads 62 (2 at the floor) for 147 decodes, decoded 186, decode 1.80 ms (48 samples), budget 0.30 of the gap
+  21:32:20 Mod work over 30 s: server tick avg 6.0 ms (max 38.5), of which mod lanes avg — impacts 1.1, nuke 6.1, blackout 0.0 ms; the rest (vanilla, other mods) 0.0 ms; impact early window 99.8% of ticks, early avg 1.1 ms, late avg 0.0 ms; mandatory unload debt 1.5% of ticks; tick starts: intervals over 60 ms 0.7%, late over 10 ms 0.8%, longest interval 104.9 ms; paced chunk loads 25 (1 at the floor) for 40 decodes, decoded 96, decode 1.72 ms (32 samples), budget 0.35 of the gap
+  21:32:50 Mod work over 30 s: server tick avg 8.6 ms (max 51.2), of which mod lanes avg — impacts 0.8, nuke 3.3, blackout 0.0 ms; the rest (vanilla, other mods) 4.5 ms; impact early window 96.5% of ticks, early avg 0.8 ms, late avg 0.0 ms; mandatory unload debt 1.7% of ticks; tick starts: intervals over 60 ms 0.2%, late over 10 ms 0.2%, longest interval 92.9 ms; paced chunk loads 22 (1 at the floor) for 38 decodes, decoded 73, decode 1.56 ms (23 samples), budget 0.41 of the gap
+  21:33:20 Mod work over 30 s: server tick avg 11.1 ms (max 30.5), of which mod lanes avg — impacts 0.7, nuke 2.7, blackout 0.0 ms; the rest (vanilla, other mods) 7.7 ms; impact early window 100.0% of ticks, early avg 0.7 ms, late avg 0.0 ms; mandatory unload debt 1.3% of ticks; tick starts: intervals over 60 ms 0.3%, late over 10 ms 0.3%, longest interval 77.3 ms; paced chunk loads 31 (0 at the floor) for 66 decodes, decoded 55, decode 1.67 ms (19 samples), budget 0.40 of the gap
+  21:33:50 Mod work over 30 s: server tick avg 12.1 ms (max 30.2), of which mod lanes avg — impacts 0.5, nuke 2.7, blackout 0.0 ms; the rest (vanilla, other mods) 8.9 ms; impact early window 100.0% of ticks, early avg 0.5 ms, late avg 0.0 ms; mandatory unload debt 0.8% of ticks; tick starts: intervals over 60 ms 0.3%, late over 10 ms 0.3%, longest interval 69.4 ms; paced chunk loads 6 (1 at the floor) for 14 decodes, decoded 12, decode 1.69 ms (4 samples), budget 0.38 of the gap
+  21:34:20 Mod work over 30 s: server tick avg 11.2 ms (max 21.7), of which mod lanes avg — impacts 0.1, nuke 2.6, blackout 0.0 ms; the rest (vanilla, other mods) 8.5 ms; impact early window 99.7% of ticks, early avg 0.1 ms, late avg 0.0 ms; mandatory unload debt 0.3% of ticks; tick starts: intervals over 60 ms 0.3%, late over 10 ms 0.5%, longest interval 99.1 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 0, decode 1.69 ms (0 samples), budget 0.27 of the gap
+  21:34:50 Mod work over 30 s: server tick avg 9.6 ms (max 51.1), of which mod lanes avg — impacts 0.1, nuke 2.9, blackout 0.0 ms; the rest (vanilla, other mods) 6.6 ms; impact early window 99.3% of ticks, early avg 0.1 ms, late avg 0.0 ms; mandatory unload debt 0.2% of ticks; tick starts: intervals over 60 ms 0.0%, late over 10 ms 0.0%, longest interval 55.8 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 0, decode 1.69 ms (0 samples), budget 0.20 of the gap
+  21:35:20 Mod work over 30 s: server tick avg 4.5 ms (max 61.8), of which mod lanes avg — impacts 0.1, nuke 5.3, blackout 0.0 ms; the rest (vanilla, other mods) 0.0 ms; impact early window 96.7% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 1.0% of ticks; tick starts: intervals over 60 ms 0.2%, late over 10 ms 0.2%, longest interval 69.3 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 0, decode 1.69 ms (0 samples), budget 0.20 of the gap
+  21:35:50 Mod work over 30 s: server tick avg 2.1 ms (max 5.7), of which mod lanes avg — impacts 0.0, nuke 6.1, blackout 0.0 ms; the rest (vanilla, other mods) 0.0 ms; impact early window 100.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.0% of ticks; tick starts: intervals over 60 ms 0.0%, late over 10 ms 0.0%, longest interval 51.7 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 0, decode 1.69 ms (0 samples), budget 0.20 of the gap
+  21:36:20 Mod work over 30 s: server tick avg 2.1 ms (max 4.2), of which mod lanes avg — impacts 0.0, nuke 6.1, blackout 0.0 ms; the rest (vanilla, other mods) 0.0 ms; impact early window 100.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.0% of ticks; tick starts: intervals over 60 ms 0.0%, late over 10 ms 0.0%, longest interval 50.1 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 0, decode 1.69 ms (0 samples), budget 0.20 of the gap
+  21:36:50 Mod work over 30 s: server tick avg 2.1 ms (max 4.8), of which mod lanes avg — impacts 0.0, nuke 6.1, blackout 0.0 ms; the rest (vanilla, other mods) 0.0 ms; impact early window 100.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.0% of ticks; tick starts: intervals over 60 ms 0.0%, late over 10 ms 0.0%, longest interval 50.3 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 0, decode 1.69 ms (0 samples), budget 0.20 of the gap
+  21:37:20 Mod work over 30 s: server tick avg 2.4 ms (max 20.5), of which mod lanes avg — impacts 0.0, nuke 6.3, blackout 0.0 ms; the rest (vanilla, other mods) 0.0 ms; impact early window 100.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.0% of ticks; tick starts: intervals over 60 ms 0.0%, late over 10 ms 0.0%, longest interval 56.0 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 0, decode 1.69 ms (0 samples), budget 0.20 of the gap
+  21:37:50 Mod work over 30 s: server tick avg 2.1 ms (max 21.1), of which mod lanes avg — impacts 0.0, nuke 5.9, blackout 0.0 ms; the rest (vanilla, other mods) 0.0 ms; impact early window 100.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.0% of ticks; tick starts: intervals over 60 ms 0.0%, late over 10 ms 0.0%, longest interval 51.2 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 0, decode 1.69 ms (0 samples), budget 0.20 of the gap
+  21:38:20 Mod work over 30 s: server tick avg 2.0 ms (max 4.3), of which mod lanes avg — impacts 0.0, nuke 6.0, blackout 0.0 ms; the rest (vanilla, other mods) 0.0 ms; impact early window 100.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.0% of ticks; tick starts: intervals over 60 ms 0.0%, late over 10 ms 0.0%, longest interval 50.3 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 0, decode 1.69 ms (0 samples), budget 0.20 of the gap
+  21:38:50 Mod work over 30 s: server tick avg 2.0 ms (max 4.4), of which mod lanes avg — impacts 0.0, nuke 6.0, blackout 0.0 ms; the rest (vanilla, other mods) 0.0 ms; impact early window 100.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.0% of ticks; tick starts: intervals over 60 ms 0.0%, late over 10 ms 0.0%, longest interval 50.1 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 0, decode 1.69 ms (0 samples), budget 0.20 of the gap
+  21:39:20 Mod work over 30 s: server tick avg 2.0 ms (max 3.2), of which mod lanes avg — impacts 0.0, nuke 6.0, blackout 0.0 ms; the rest (vanilla, other mods) 0.0 ms; impact early window 100.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.0% of ticks; tick starts: intervals over 60 ms 0.0%, late over 10 ms 0.0%, longest interval 56.5 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 0, decode 1.69 ms (0 samples), budget 0.20 of the gap
+  21:39:50 Mod work over 30 s: server tick avg 2.0 ms (max 4.4), of which mod lanes avg — impacts 0.0, nuke 5.9, blackout 0.0 ms; the rest (vanilla, other mods) 0.0 ms; impact early window 100.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.0% of ticks; tick starts: intervals over 60 ms 0.0%, late over 10 ms 0.0%, longest interval 50.1 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 0, decode 1.69 ms (0 samples), budget 0.20 of the gap
+  21:40:20 Mod work over 30 s: server tick avg 2.1 ms (max 4.7), of which mod lanes avg — impacts 0.0, nuke 6.0, blackout 0.0 ms; the rest (vanilla, other mods) 0.0 ms; impact early window 100.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.0% of ticks; tick starts: intervals over 60 ms 0.0%, late over 10 ms 0.0%, longest interval 50.3 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 0, decode 1.69 ms (0 samples), budget 0.20 of the gap
+  21:40:50 Mod work over 30 s: server tick avg 2.0 ms (max 4.1), of which mod lanes avg — impacts 0.0, nuke 5.9, blackout 0.0 ms; the rest (vanilla, other mods) 0.0 ms; impact early window 100.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.0% of ticks; tick starts: intervals over 60 ms 0.0%, late over 10 ms 0.0%, longest interval 50.3 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 0, decode 1.69 ms (0 samples), budget 0.20 of the gap
+  21:41:20 Mod work over 30 s: server tick avg 2.2 ms (max 3.3), of which mod lanes avg — impacts 0.0, nuke 6.5, blackout 0.0 ms; the rest (vanilla, other mods) 0.0 ms; impact early window 100.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.0% of ticks; tick starts: intervals over 60 ms 0.0%, late over 10 ms 0.0%, longest interval 52.6 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 0, decode 1.69 ms (0 samples), budget 0.20 of the gap
+  21:41:50 Mod work over 30 s: server tick avg 2.0 ms (max 4.7), of which mod lanes avg — impacts 0.0, nuke 5.8, blackout 0.0 ms; the rest (vanilla, other mods) 0.0 ms; impact early window 100.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.0% of ticks; tick starts: intervals over 60 ms 0.0%, late over 10 ms 0.0%, longest interval 50.2 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 0, decode 1.69 ms (0 samples), budget 0.20 of the gap
+  21:42:20 Mod work over 30 s: server tick avg 2.1 ms (max 5.0), of which mod lanes avg — impacts 0.0, nuke 6.1, blackout 0.0 ms; the rest (vanilla, other mods) 0.0 ms; impact early window 100.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.0% of ticks; tick starts: intervals over 60 ms 0.0%, late over 10 ms 0.0%, longest interval 50.6 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 0, decode 1.69 ms (0 samples), budget 0.20 of the gap
+  21:42:50 Mod work over 30 s: server tick avg 2.2 ms (max 15.7), of which mod lanes avg — impacts 0.0, nuke 6.2, blackout 0.0 ms; the rest (vanilla, other mods) 0.0 ms; impact early window 100.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.0% of ticks; tick starts: intervals over 60 ms 0.0%, late over 10 ms 0.0%, longest interval 50.8 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 0, decode 1.69 ms (0 samples), budget 0.20 of the gap
+
+== Mod loading: 0
+
+== Strikes and nuclear detonations: 194
+  21:13:42 Nuclear detonation #43: light and radiation — 2 of 3 entities in 2 ticks, 1 ms
+  21:13:42 Nuclear detonation #43: flash shadows — 0 faces behind 2 bodies, 0 ms
+  21:13:49 Nuclear detonation #44: 2 kt, ground burst, 5280 66 -4662, scale 1.0, 1 ms
+  21:13:49 Nuclear detonation #44: light and radiation — 4 of 5 entities in 2 ticks, 0 ms
+  21:13:49 Nuclear detonation #44: flash shadows — 0 faces behind 4 bodies, 0 ms
+  21:14:05 Nuclear detonation #45: 5 kt, ground burst, -3867 77 -3701, scale 1.0, 1 ms
+  21:14:05 Nuclear detonation #45: light and radiation — 0 of 1 entities in 2 ticks, 0 ms
+  21:14:06 Nuclear detonation #39: flash scorch — 580 of 708 chunks (0 seen by players) in 1394 ticks (pulse 14.3 ticks), 206 ms on the server thread; 5559 blocks, 0 fires lit; 0 stale, 0 after the wave, 128 unloaded, 0 at aircraft without neighbours, 0 over the
+  21:14:07 Nuclear detonation #40: flash scorch — 4 of 64 chunks (0 seen by players) in 1086 ticks (pulse 12.8 ticks), 12 ms on the server thread; 0 blocks, 0 fires lit; 0 stale, 0 after the wave, 60 unloaded, 0 at aircraft without neighbours, 0 over the memory 
+  21:14:11 Nuclear detonation #41: flash scorch — 105 of 501 chunks (307 seen by players) in 1036 ticks (pulse 12.8 ticks), 47 ms on the server thread; 68 blocks, 0 fires lit; 0 stale, 0 after the wave, 396 unloaded, 0 at aircraft without neighbours, 0 over the 
+  21:14:13 Nuclear detonation #42: flash scorch — 64 of 64 chunks (0 seen by players) in 852 ticks (pulse 14.3 ticks), 31 ms on the server thread; 2441 blocks, 0 fires lit; 0 stale, 0 after the wave, 0 unloaded, 0 at aircraft without neighbours, 0 over the memor
+  21:14:17 Nuclear detonation #46: 2 kt, ground burst, -1188 63 5384, scale 1.0, 1 ms
+  21:14:17 Nuclear detonation #46: light and radiation — 8 of 9 entities in 2 ticks, 0 ms
+  21:14:17 Nuclear detonation #46: flash shadows — 0 faces behind 8 bodies, 0 ms
+  21:14:18 Nuclear detonation #43: flash scorch — 64 of 64 chunks (0 seen by players) in 717 ticks (pulse 11.1 ticks), 30 ms on the server thread; 25 blocks, 0 fires lit; 0 stale, 0 after the wave, 0 unloaded, 0 at aircraft without neighbours, 0 over the memory 
+  21:14:26 Nuclear detonation #44: flash scorch — 64 of 64 chunks (0 seen by players) in 726 ticks (pulse 9.1 ticks), 26 ms on the server thread; 0 blocks, 0 fires lit; 0 stale, 0 after the wave, 0 unloaded, 0 at aircraft without neighbours, 0 over the memory li
+  21:14:51 Nuclear detonation #45: flash scorch — 64 of 128 chunks (0 seen by players) in 937 ticks (pulse 14.3 ticks), 23 ms on the server thread; 33 blocks, 0 fires lit; 0 stale, 0 after the wave, 64 unloaded, 0 at aircraft without neighbours, 0 over the memor
+  21:14:54 Nuclear detonation #46: flash scorch — 64 of 64 chunks (0 seen by players) in 744 ticks (pulse 9.1 ticks), 20 ms on the server thread; 0 blocks, 0 fires lit; 0 stale, 0 after the wave, 0 unloaded, 0 at aircraft without neighbours, 0 over the memory li
+  21:17:25 Nuclear detonation #48: 10 kt, ground burst, 737 74 -29, scale 1.0, 2 ms
+  21:17:25 Nuclear detonation #48: light and radiation — 244 of 342 entities in 2 ticks, 6 ms
+  21:17:25 Nuclear detonation #48: flash shadows — 19 faces behind 256 bodies, 3 ms
+  21:17:48 Nuclear detonation #49: 10 kt, ground burst, 737 58 -29, scale 1.0, 2 ms
+  21:17:48 Nuclear detonation #49: light and radiation — 297 of 404 entities in 2 ticks, 4 ms
+  21:17:48 Nuclear detonation #49: flash shadows — 2 faces behind 256 bodies, 3 ms
+  21:18:03 Nuclear detonation #49: flash scorch — 414 of 695 chunks (453 seen by players) in 287 ticks (pulse 20.2 ticks), 182 ms on the server thread; 59 blocks, 1 fires lit; 0 stale, 89 after the wave (1711–1809 blocks from ground zero), 192 unloaded, 0 at air
+  21:18:08 Nuclear detonation #50: 10 kt, ground burst, 737 58 -29, scale 1.0, 3 ms
+  21:18:08 Nuclear detonation #50: light and radiation — 348 of 455 entities in 2 ticks, 4 ms
+  21:18:08 Nuclear detonation #50: flash shadows — 2 faces behind 256 bodies, 3 ms
+  21:18:37 Nuclear detonation #52: 10 kt, ground burst, 737 58 -29, scale 1.0, 2 ms
+  21:18:37 Nuclear detonation #52: light and radiation — 154 of 265 entities in 3 ticks, 5 ms
+  21:18:37 Nuclear detonation #52: flash shadows — 0 faces behind 164 bodies, 2 ms
+  21:19:05 Nuclear detonation #52: flash scorch — 587 of 726 chunks (453 seen by players) in 565 ticks (pulse 20.2 ticks), 296 ms on the server thread; 132 blocks, 2 fires lit; 0 stale, 0 after the wave, 139 unloaded, 0 at aircraft without neighbours, 0 over the
+  21:21:18 Nuclear detonation #54: 10 kt, ground burst, 737 10 -29, scale 1.0, 3 ms
+  21:21:18 Nuclear detonation #54: light and radiation — 133 of 255 entities in 1 ticks, 3 ms
+  21:21:18 Nuclear detonation #54: flash shadows — 1 faces behind 137 bodies, 3 ms
+  21:21:40 Nuclear detonation #54: flash scorch — 626 of 675 chunks (453 seen by players) in 451 ticks (pulse 20.2 ticks), 232 ms on the server thread; 0 blocks, 0 fires lit; 0 stale, 49 after the wave (134–2475 blocks from ground zero), 0 unloaded, 0 at aircraf
+  21:21:59 Nuclear detonation #56: 10 kt, ground burst, 737 -1 -29, scale 1.0, 3 ms
+  21:21:59 Nuclear detonation #56: light and radiation — 132 of 243 entities in 1 ticks, 5 ms
+  21:21:59 Nuclear detonation #56: flash shadows — 10 faces behind 137 bodies, 4 ms
+  21:22:10 Nuclear detonation #56: flash scorch — 748 of 748 chunks (453 seen by players) in 222 ticks (pulse 20.2 ticks), 227 ms on the server thread; 153 blocks, 48 fires lit; 0 stale, 0 after the wave, 0 unloaded, 0 at aircraft without neighbours, 0 over the 
+
+== Collapse: replans, stops, claim-kept plans: 0
+
+== Server lateness: 72
+  20:31:14 Nuclear tick 63 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 62 ms (inspected 13, waited 7), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 53 ms
+  20:31:38 Can't keep up! Is the server overloaded? Running 12851ms or 257 ticks behind
+  20:31:55 Server thread stalled for 3.4 s in a tick, stack samples 3:
+  20:32:08 Can't keep up! Is the server overloaded? Running 15146ms or 302 ticks behind
+  20:34:26 Can't keep up! Is the server overloaded? Running 7990ms or 159 ticks behind
+  20:34:26 Server thread stalled for 8.0 s in a tick, stack samples 12:
+  20:36:19 Nuclear tick 53 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 53 ms (inspected 2, waited 1), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 47 ms
+  20:41:18 Can't keep up! Is the server overloaded? Running 2026ms or 40 ticks behind
+  20:41:48 Can't keep up! Is the server overloaded? Running 2004ms or 40 ticks behind
+  20:42:14 Can't keep up! Is the server overloaded? Running 2010ms or 40 ticks behind
+  20:49:54 Strike: nuke ×1 spread 0 at 3140 71 -699 (point) — ZentixUA
+  21:02:53 Nuclear tick 62 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 62 ms (inspected 20, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 0 ms
+  21:05:02 Nuclear tick 54 ms: strikes 0 ms, front 54 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 0 ms (inspected 1, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 49 ms
+  21:05:06 Can't keep up! Is the server overloaded? Running 3300ms or 66 ticks behind
+  21:05:06 Server thread stalled for 3.3 s between ticks, stack samples 3:
+  21:05:34 Nuclear tick 88 ms: strikes 0 ms, front 88 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 0 ms (inspected 0, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 87 ms
+  21:07:08 Nuclear tick 60 ms: strikes 0 ms, front 1 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 59 ms (inspected 1, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 56 ms
+  21:09:20 Nuclear tick 54 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 54 ms (inspected 190, waited 188), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 47 ms
+  21:09:51 Nuclear tick 67 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 67 ms (inspected 47, waited 8), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 54 ms
+  21:10:02 Nuclear tick 52 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 51 ms (inspected 1, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 47 ms
+  21:11:03 Nuclear tick 64 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 63 ms, ruin queue 0 ms (inspected 0, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 59 ms
+  21:11:51 Nuclear tick 60 ms: strikes 0 ms, front 1 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 58 ms (inspected 632, waited 608), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 50 ms
+  21:12:37 Nuclear tick 57 ms: strikes 0 ms, front 1 ms, light 0 ms, flash scorch 0 ms, craters 54 ms, ruin queue 1 ms (inspected 2, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 52 ms
+  21:13:04 Nuclear tick 54 ms: strikes 0 ms, front 1 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 53 ms (inspected 28, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 43 ms
+  21:13:08 Can't keep up! Is the server overloaded? Running 2171ms or 43 ticks behind
+  21:13:09 Server thread stalled for 2.2 s in a tick, stack samples 1:
+  21:13:32 Nuclear tick 57 ms: strikes 0 ms, front 1 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 54 ms (inspected 19, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 52 ms
+  21:13:45 Nuclear tick 83 ms: strikes 0 ms, front 1 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 81 ms (inspected 32, waited 4), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 45 ms
+  21:15:01 Nuclear tick 127 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 127 ms (inspected 17, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 124 ms
+  21:16:23 Nuclear tick 77 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 77 ms (inspected 39, waited 26), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 72 ms
+  21:16:44 Nuclear tick 51 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 51 ms, ruin queue 0 ms (inspected 0, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 49 ms
+  21:17:41 Nuclear tick 55 ms: strikes 0 ms, front 0 ms, light 55 ms, flash scorch 0 ms, craters 0 ms, ruin queue 0 ms (inspected 0, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 52 ms
+  21:18:29 Nuclear tick 58 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 58 ms (inspected 4, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 57 ms
+  21:19:41 Nuclear tick 52 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 52 ms (inspected 6, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 50 ms
+  21:21:18 Nuclear tick 56 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 56 ms (inspected 0, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 56 ms
+  21:28:12 Nuclear tick 54 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 54 ms (inspected 446, waited 426), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 43 ms
+  21:31:55 Nuclear tick 83 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 82 ms (inspected 708, waited 696), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 69 ms
+  21:33:38 Nuclear tick 59 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 59 ms (inspected 27, waited 18), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 53 ms
+  21:33:52 Nuclear tick 53 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 53 ms (inspected 995, waited 991), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 0 ms
+  21:36:50 Nuclear tick 53 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 52 ms (inspected 40, waited 39), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 44 ms
+
+== Projectiles: lost targets, self-destruction, interceptions: 0
+
+== Legacy datapack migration: 0
+
+== Unknown sounds: 0
+
+== Sable sub-levels (added/removed): 0
+
+== Player chat: 0
+
+== Player connections: 120
+  20:32:11 [bot] Chaos25 left the game
+  20:32:11 Chaos26 lost connection: removed by the game master
+  20:32:11 [bot] Chaos26 left the game
+  20:32:11 Chaos27 lost connection: removed by the game master
+  20:32:11 [bot] Chaos27 left the game
+  20:32:11 Chaos28 lost connection: removed by the game master
+  20:32:11 [bot] Chaos28 left the game
+  20:32:11 Chaos29 lost connection: removed by the game master
+  20:32:11 [bot] Chaos29 left the game
+  20:32:11 Chaos30 lost connection: removed by the game master
+  20:32:11 [bot] Chaos30 left the game
+  20:35:59 [bot] Anchor01 joined the game
+  20:36:01 [bot] Anchor02 joined the game
+  20:36:03 [bot] Anchor03 joined the game
+  20:36:05 [bot] Anchor04 joined the game
+  20:36:08 [bot] Anchor05 joined the game
+  20:36:10 [bot] Anchor06 joined the game
+  20:36:12 [bot] Anchor07 joined the game
+  20:36:14 [bot] Anchor08 joined the game
+  20:42:19 Anchor01 lost connection: scope mind:companion-zentixua/worker-ae0c563f stopped by mind:companion-zentixua
+  20:42:19 [bot] Anchor01 left the game
+  20:42:19 Anchor02 lost connection: scope mind:companion-zentixua/worker-ae0c563f stopped by mind:companion-zentixua
+  20:42:19 [bot] Anchor02 left the game
+  20:42:19 Anchor03 lost connection: scope mind:companion-zentixua/worker-ae0c563f stopped by mind:companion-zentixua
+  20:42:19 [bot] Anchor03 left the game
+  20:42:19 Anchor04 lost connection: scope mind:companion-zentixua/worker-ae0c563f stopped by mind:companion-zentixua
+  20:42:19 [bot] Anchor04 left the game
+  20:42:19 Anchor05 lost connection: scope mind:companion-zentixua/worker-ae0c563f stopped by mind:companion-zentixua
+  20:42:19 [bot] Anchor05 left the game
+  20:42:19 Anchor06 lost connection: scope mind:companion-zentixua/worker-ae0c563f stopped by mind:companion-zentixua
+  20:42:19 [bot] Anchor06 left the game
+  20:42:19 Anchor07 lost connection: scope mind:companion-zentixua/worker-ae0c563f stopped by mind:companion-zentixua
+  20:42:19 [bot] Anchor07 left the game
+  20:42:19 Anchor08 lost connection: scope mind:companion-zentixua/worker-ae0c563f stopped by mind:companion-zentixua
+  20:42:19 [bot] Anchor08 left the game
+  21:20:00 ZentixUA lost connection: Timed out
+  21:20:00 ZentixUA left the game
+  21:20:25 ZentixUA joined the game
+  21:24:03 ZentixUA lost connection: Disconnected
+  21:24:03 ZentixUA left the game

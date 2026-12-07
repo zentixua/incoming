@@ -1,0 +1,53 @@
+20:23:28 Impacts (minecraft:overworld): 50 ms in a tick — explosions: rays 0 ms (0), explosions: blocks 0 ms (0), glass 0 ms (0), debris 0 ms (0), fire and ground 44 ms (0), explosions: Detonate and damage 0 ms (0), fragments 0 ms (0), collapse 0 ms (0); explosion steps [Start 0, vanilla explosion 0, game event 0, rays 0, entity
+20:28:32 Nuclear tick 61 ms: strikes 44 ms, front 2 ms, light 5 ms, flash scorch 0 ms, craters 0 ms, ruin queue 0 ms (inspected 0, waited 0), pre-built ruins 6 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 0 ms
+20:31:14 Slow ruin chunk [-19, -4]: 56 ms (swap: check 0, sections 0, heightmaps 0, light and packets 0, block entities 0 ms; GC pauses inside 53 ms)
+20:31:14 Nuclear tick 63 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 62 ms (inspected 13, waited 7), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 53 ms
+20:32:32 Slow ruin block Block{minecraft:cauldron} at 243 64 19 (in chunk 3 3) in chunk [15, 1]: 44.0 ms; plan neighbour radius 1, own chunk ready true; chunks loaded during the swap: none
+20:36:19 Slow ruin chunk [12, 10]: 52 ms (swap: check 0, sections 0, heightmaps 0, light and packets 0, block entities 0 ms; GC pauses inside 47 ms)
+20:36:19 Nuclear tick 53 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 53 ms (inspected 2, waited 1), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 47 ms
+20:59:46 Ruin settlement: chunk [12, -11] did not finish; releasing and retrying
+20:59:46 Ruin settlement: chunk [12, -12] did not finish; releasing and retrying
+20:59:46 Ruin settlement: chunk [61, -15] did not finish; releasing and retrying
+21:02:53 Slow ruin chunk [12, -11]: 55 ms (swap: check 0, sections 0, heightmaps 0, light and packets 0, block entities 0 ms; GC pauses inside 0 ms)
+21:02:53 Nuclear tick 62 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 62 ms (inspected 20, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 0 ms
+21:05:02 Nuclear tick 54 ms: strikes 0 ms, front 54 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 0 ms (inspected 1, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 49 ms
+21:05:10 Blackout (minecraft:overworld): work unit (queue) 10.9 ms, chunks 215, first [10, 31]: idle=215/10.7ms; outside kinds 0.2ms
+21:05:34 Nuclear tick 88 ms: strikes 0 ms, front 88 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 0 ms (inspected 0, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 87 ms
+21:05:38 Slow ruin chunk [12, -12]: 62 ms (swap: check 0, sections 0, heightmaps 0, light and packets 0, block entities 0 ms; GC pauses inside 57 ms)
+21:07:08 Slow ruin chunk [12, -11]: 59 ms (swap: check 0, sections 0, heightmaps 0, light and packets 0, block entities 0 ms; GC pauses inside 56 ms)
+21:07:08 Nuclear tick 60 ms: strikes 0 ms, front 1 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 59 ms (inspected 1, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 56 ms
+21:09:20 Slow ruin chunk [12, -11]: 50 ms (swap: check 0, sections 0, heightmaps 0, light and packets 0, block entities 0 ms; GC pauses inside 47 ms)
+21:09:20 Nuclear tick 54 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 54 ms (inspected 190, waited 188), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 47 ms
+21:09:51 Slow ruin chunk [12, -11]: 60 ms (swap: check 0, sections 0, heightmaps 0, light and packets 0, block entities 0 ms; GC pauses inside 54 ms)
+21:09:51 Nuclear tick 67 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 67 ms (inspected 47, waited 8), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 54 ms
+21:10:02 Slow ruin chunk [12, -11]: 50 ms (swap: check 0, sections 0, heightmaps 0, light and packets 0, block entities 0 ms; GC pauses inside 47 ms)
+21:10:02 Nuclear tick 52 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 51 ms (inspected 1, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 47 ms
+21:11:03 Nuclear tick 64 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 63 ms, ruin queue 0 ms (inspected 0, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 59 ms
+21:11:51 Nuclear tick 60 ms: strikes 0 ms, front 1 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 58 ms (inspected 632, waited 608), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 50 ms
+21:12:37 Nuclear tick 57 ms: strikes 0 ms, front 1 ms, light 0 ms, flash scorch 0 ms, craters 54 ms, ruin queue 1 ms (inspected 2, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 52 ms
+21:13:04 Nuclear tick 54 ms: strikes 0 ms, front 1 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 53 ms (inspected 28, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 43 ms
+21:13:32 Slow ruin chunk [151, -143]: 52 ms (swap: check 0, sections 0, heightmaps 0, light and packets 0, block entities 0 ms; GC pauses inside 52 ms)
+21:13:32 Nuclear tick 57 ms: strikes 0 ms, front 1 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 54 ms (inspected 19, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 52 ms
+21:13:45 Slow ruin chunk [142, -145]: 73 ms (swap: check 0, sections 0, heightmaps 0, light and packets 0, block entities 0 ms; GC pauses inside 45 ms)
+21:13:45 Nuclear tick 83 ms: strikes 0 ms, front 1 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 81 ms (inspected 32, waited 4), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 45 ms
+21:15:01 Slow ruin chunk [-75, 337]: 125 ms (swap: check 0, sections 0, heightmaps 0, light and packets 0, block entities 0 ms; GC pauses inside 124 ms)
+21:15:01 Nuclear tick 127 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 127 ms (inspected 17, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 124 ms
+21:16:21 Blackout (minecraft:overworld): work unit (cascade) 74.4 ms, 256 chunks of a row
+21:16:23 Slow ruin chunk [74, -10]: 71 ms (swap: check 0, sections 0, heightmaps 0, light and packets 0, block entities 0 ms; GC pauses inside 72 ms)
+21:16:23 Nuclear tick 77 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 77 ms (inspected 39, waited 26), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 72 ms
+21:16:44 Nuclear tick 51 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 51 ms, ruin queue 0 ms (inspected 0, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 49 ms
+21:17:41 Nuclear tick 55 ms: strikes 0 ms, front 0 ms, light 55 ms, flash scorch 0 ms, craters 0 ms, ruin queue 0 ms (inspected 0, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 52 ms
+21:18:29 Slow ruin chunk [-64, -13]: 57 ms (swap: check 0, sections 0, heightmaps 0, light and packets 0, block entities 0 ms; GC pauses inside 57 ms)
+21:18:29 Nuclear tick 58 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 58 ms (inspected 4, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 57 ms
+21:18:44 Blackout (minecraft:overworld): work unit (queue) 10.6 ms, chunks 253, first [26, 1]: idle=249/10.2ms stale=4/0.1ms; outside kinds 0.4ms
+21:19:41 Slow ruin chunk [157, -2]: 50 ms (swap: check 0, sections 0, heightmaps 0, light and packets 0, block entities 0 ms; GC pauses inside 50 ms)
+21:19:41 Nuclear tick 52 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 52 ms (inspected 6, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 50 ms
+21:21:18 Nuclear tick 56 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 56 ms (inspected 0, waited 0), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 56 ms
+21:28:12 Nuclear tick 54 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 54 ms (inspected 446, waited 426), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 43 ms
+21:31:55 Slow ruin chunk [-9, -60]: 76 ms (swap: check 0, sections 0, heightmaps 0, light and packets 0, block entities 0 ms; GC pauses inside 69 ms)
+21:31:55 Nuclear tick 83 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 82 ms (inspected 708, waited 696), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 69 ms
+21:33:38 Slow ruin chunk [-15, -48]: 54 ms (swap: check 0, sections 0, heightmaps 0, light and packets 0, block entities 0 ms; GC pauses inside 53 ms)
+21:33:38 Nuclear tick 59 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 59 ms (inspected 27, waited 18), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 53 ms
+21:33:52 Nuclear tick 53 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 53 ms (inspected 995, waited 991), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 0 ms
+21:36:50 Slow ruin chunk [-12, -37]: 52 ms (swap: check 0, sections 0, heightmaps 0, light and packets 0, block entities 0 ms; GC pauses inside 44 ms)
+21:36:50 Nuclear tick 53 ms: strikes 0 ms, front 0 ms, light 0 ms, flash scorch 0 ms, craters 0 ms, ruin queue 52 ms (inspected 40, waited 39), pre-built ruins 0 ms, mob fallout 0 ms, disk settlement 0 ms, radiation 0 ms; GC pauses inside 44 ms

@@ -1,0 +1,145 @@
+== Mod errors and warnings: 1
+  19:02:50 Almighty bridge listens on 0.0.0.0 without TLS (bridge.allow_plain_http_off_loopback): tokens and calls cross the network in plain text, so keep that address reachable only from this machine
+
+== Work budget: 119
+  19:42:55 Mod work over 30 s: server tick avg 11.7 ms (max 18.5), of which mod lanes avg — impacts 0.0, nuke 0.0, blackout 0.0 ms; the rest (vanilla, other mods) 11.7 ms; impact early window 100.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.0% of ticks; tick starts: intervals over 60 ms 0.0%, late over 10 ms 0.0%, longest interval 51.0 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 0, decode 2.17 ms (0 samples), budget 0.20 of the gap
+  19:43:25 Mod work over 30 s: server tick avg 11.4 ms (max 86.6), of which mod lanes avg — impacts 0.0, nuke 0.0, blackout 0.0 ms; the rest (vanilla, other mods) 11.4 ms; impact early window 96.7% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.3% of ticks; tick starts: intervals over 60 ms 0.2%, late over 10 ms 0.2%, longest interval 90.5 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 54, decode 2.06 ms (3 samples), budget 0.20 of the gap
+  19:43:55 Mod work over 30 s: server tick avg 11.3 ms (max 16.2), of which mod lanes avg — impacts 0.0, nuke 0.0, blackout 0.0 ms; the rest (vanilla, other mods) 11.3 ms; impact early window 100.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.0% of ticks; tick starts: intervals over 60 ms 0.0%, late over 10 ms 0.0%, longest interval 50.2 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 0, decode 2.06 ms (0 samples), budget 0.20 of the gap
+  19:44:25 Mod work over 30 s: server tick avg 10.7 ms (max 29.1), of which mod lanes avg — impacts 0.0, nuke 0.0, blackout 0.0 ms; the rest (vanilla, other mods) 10.7 ms; impact early window 100.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.0% of ticks; tick starts: intervals over 60 ms 0.0%, late over 10 ms 0.0%, longest interval 50.9 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 0, decode 2.06 ms (0 samples), budget 0.20 of the gap
+  19:44:55 Mod work over 30 s: server tick avg 10.6 ms (max 17.1), of which mod lanes avg — impacts 0.0, nuke 0.0, blackout 0.0 ms; the rest (vanilla, other mods) 10.5 ms; impact early window 100.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.0% of ticks; tick starts: intervals over 60 ms 0.0%, late over 10 ms 0.0%, longest interval 50.8 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 0, decode 2.06 ms (0 samples), budget 0.20 of the gap
+  19:45:25 Mod work over 30 s: server tick avg 11.5 ms (max 38.1), of which mod lanes avg — impacts 0.0, nuke 0.0, blackout 0.0 ms; the rest (vanilla, other mods) 11.5 ms; impact early window 100.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.0% of ticks; tick starts: intervals over 60 ms 0.0%, late over 10 ms 0.0%, longest interval 50.9 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 0, decode 2.06 ms (0 samples), budget 0.20 of the gap
+  19:45:55 Mod work over 30 s: server tick avg 11.4 ms (max 36.6), of which mod lanes avg — impacts 0.0, nuke 0.0, blackout 0.0 ms; the rest (vanilla, other mods) 11.4 ms; impact early window 100.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.0% of ticks; tick starts: intervals over 60 ms 0.0%, late over 10 ms 0.0%, longest interval 58.0 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 0, decode 2.06 ms (0 samples), budget 0.20 of the gap
+  19:46:25 Mod work over 30 s: server tick avg 11.4 ms (max 32.3), of which mod lanes avg — impacts 0.0, nuke 0.0, blackout 0.0 ms; the rest (vanilla, other mods) 11.4 ms; impact early window 100.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.0% of ticks; tick starts: intervals over 60 ms 0.0%, late over 10 ms 0.0%, longest interval 50.8 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 0, decode 2.06 ms (0 samples), budget 0.20 of the gap
+  19:46:55 Mod work over 30 s: server tick avg 11.9 ms (max 33.5), of which mod lanes avg — impacts 0.0, nuke 0.0, blackout 0.0 ms; the rest (vanilla, other mods) 11.9 ms; impact early window 99.8% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.2% of ticks; tick starts: intervals over 60 ms 0.2%, late over 10 ms 0.2%, longest interval 64.3 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 27, decode 2.02 ms (2 samples), budget 0.20 of the gap
+  19:47:25 Mod work over 30 s: server tick avg 11.7 ms (max 40.9), of which mod lanes avg — impacts 0.0, nuke 0.0, blackout 0.0 ms; the rest (vanilla, other mods) 11.6 ms; impact early window 98.8% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.3% of ticks; tick starts: intervals over 60 ms 0.5%, late over 10 ms 0.8%, longest interval 69.4 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 729, decode 1.52 ms (26 samples), budget 0.20 of the gap
+  19:47:55 Mod work over 30 s: server tick avg 12.9 ms (max 28.8), of which mod lanes avg — impacts 0.0, nuke 0.0, blackout 0.0 ms; the rest (vanilla, other mods) 12.8 ms; impact early window 100.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 3.0% of ticks; tick starts: intervals over 60 ms 0.0%, late over 10 ms 0.0%, longest interval 59.4 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 354, decode 2.84 ms (32 samples), budget 0.20 of the gap
+  19:48:25 Mod work over 30 s: server tick avg 10.4 ms (max 47.8), of which mod lanes avg — impacts 0.0, nuke 0.0, blackout 0.0 ms; the rest (vanilla, other mods) 10.3 ms; impact early window 100.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.2% of ticks; tick starts: intervals over 60 ms 0.0%, late over 10 ms 0.0%, longest interval 50.9 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 2, decode 3.01 ms (1 samples), budget 0.20 of the gap
+  19:48:55 Mod work over 30 s: server tick avg 9.9 ms (max 24.0), of which mod lanes avg — impacts 0.0, nuke 0.0, blackout 0.0 ms; the rest (vanilla, other mods) 9.8 ms; impact early window 100.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.0% of ticks; tick starts: intervals over 60 ms 0.0%, late over 10 ms 0.0%, longest interval 50.4 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 0, decode 3.01 ms (0 samples), budget 0.20 of the gap
+  19:49:25 Mod work over 30 s: server tick avg 9.9 ms (max 60.3), of which mod lanes avg — impacts 0.0, nuke 0.0, blackout 0.0 ms; the rest (vanilla, other mods) 9.9 ms; impact early window 89.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.0% of ticks; tick starts: intervals over 60 ms 0.5%, late over 10 ms 1.2%, longest interval 187.6 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 27, decode 2.91 ms (1 samples), budget 0.20 of the gap
+  19:49:55 Mod work over 30 s: server tick avg 9.5 ms (max 24.8), of which mod lanes avg — impacts 0.0, nuke 0.0, blackout 0.0 ms; the rest (vanilla, other mods) 9.5 ms; impact early window 99.8% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.0% of ticks; tick starts: intervals over 60 ms 0.2%, late over 10 ms 0.3%, longest interval 110.3 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 5, decode 2.92 ms (3 samples), budget 0.20 of the gap
+  19:50:25 Mod work over 30 s: server tick avg 11.3 ms (max 31.3), of which mod lanes avg — impacts 0.0, nuke 0.0, blackout 0.0 ms; the rest (vanilla, other mods) 11.3 ms; impact early window 93.3% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.2% of ticks; tick starts: intervals over 60 ms 0.2%, late over 10 ms 0.2%, longest interval 85.2 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 100, decode 2.47 ms (11 samples), budget 0.20 of the gap
+  19:50:55 Mod work over 30 s: server tick avg 22.5 ms (max 251.5), of which mod lanes avg — impacts 0.0, nuke 0.0, blackout 0.0 ms; the rest (vanilla, other mods) 22.5 ms; impact early window 93.2% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 3.2% of ticks; tick starts: intervals over 60 ms 0.3%, late over 10 ms 1.5%, longest interval 261.7 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 510, decode 1.72 ms (60 samples), budget 0.20 of the gap
+  19:51:25 Mod work over 30 s: server tick avg 31.1 ms (max 67.3), of which mod lanes avg — impacts 0.0, nuke 0.0, blackout 0.0 ms; the rest (vanilla, other mods) 31.1 ms; impact early window 35.5% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 1.7% of ticks; tick starts: intervals over 60 ms 3.7%, late over 10 ms 12.0%, longest interval 130.7 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 414, decode 2.00 ms (57 samples), budget 0.20 of the gap
+  19:51:56 Mod work over 30 s: server tick avg 33.7 ms (max 55.9), of which mod lanes avg — impacts 0.0, nuke 0.0, blackout 0.0 ms; the rest (vanilla, other mods) 33.6 ms; impact early window 7.5% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 2.2% of ticks; tick starts: intervals over 60 ms 12.3%, late over 10 ms 46.5%, longest interval 144.2 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 217, decode 2.27 ms (30 samples), budget 0.20 of the gap
+  19:52:36 Mod work over 30 s: server tick avg 34.8 ms (max 58.9), of which mod lanes avg — impacts 0.0, nuke 0.0, blackout 0.0 ms; the rest (vanilla, other mods) 34.7 ms; impact early window 0.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 1.3% of ticks; tick starts: intervals over 60 ms 58.2%, late over 10 ms 100.0%, longest interval 141.2 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 6, decode 2.20 ms (1 samples), budget 0.20 of the gap
+  19:53:23 Mod work over 30 s: server tick avg 39.2 ms (max 92.8), of which mod lanes avg — impacts 0.0, nuke 0.1, blackout 0.0 ms; the rest (vanilla, other mods) 39.1 ms; impact early window 0.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 3.2% of ticks; tick starts: intervals over 60 ms 85.2%, late over 10 ms 100.0%, longest interval 168.1 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 123, decode 2.19 ms (26 samples), budget 0.20 of the gap
+  19:54:25 Mod work over 30 s: server tick avg 48.4 ms (max 583.3), of which mod lanes avg — impacts 0.0, nuke 0.1, blackout 0.0 ms; the rest (vanilla, other mods) 48.4 ms; impact early window 0.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 5.7% of ticks; tick starts: intervals over 60 ms 100.0%, late over 10 ms 100.0%, longest interval 645.3 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 197, decode 3.06 ms (49 samples), budget 0.20 of the gap
+  19:55:25 Mod work over 30 s: server tick avg 49.0 ms (max 95.9), of which mod lanes avg — impacts 0.0, nuke 0.1, blackout 0.0 ms; the rest (vanilla, other mods) 48.9 ms; impact early window 0.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 4.0% of ticks; tick starts: intervals over 60 ms 100.0%, late over 10 ms 100.0%, longest interval 262.5 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 95, decode 3.49 ms (23 samples), budget 0.20 of the gap
+  19:56:31 Mod work over 30 s: server tick avg 54.2 ms (max 111.2), of which mod lanes avg — impacts 0.0, nuke 0.1, blackout 0.0 ms; the rest (vanilla, other mods) 54.2 ms; impact early window 0.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 11.8% of ticks; tick starts: intervals over 60 ms 98.8%, late over 10 ms 99.8%, longest interval 265.7 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 812, decode 2.92 ms (126 samples), budget 0.20 of the gap
+  19:57:16 Mod work over 30 s: server tick avg 39.3 ms (max 177.1), of which mod lanes avg — impacts 0.0, nuke 0.0, blackout 0.0 ms; the rest (vanilla, other mods) 39.2 ms; impact early window 0.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 6.0% of ticks; tick starts: intervals over 60 ms 62.7%, late over 10 ms 100.0%, longest interval 200.8 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 446, decode 1.78 ms (75 samples), budget 0.20 of the gap
+  19:57:48 Mod work over 30 s: server tick avg 38.3 ms (max 113.6), of which mod lanes avg — impacts 0.0, nuke 0.0, blackout 0.0 ms; the rest (vanilla, other mods) 38.2 ms; impact early window 1.2% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 5.3% of ticks; tick starts: intervals over 60 ms 20.7%, late over 10 ms 85.8%, longest interval 141.8 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 246, decode 1.44 ms (47 samples), budget 0.20 of the gap
+  19:58:34 Mod work over 30 s: server tick avg 45.9 ms (max 107.6), of which mod lanes avg — impacts 0.0, nuke 0.0, blackout 0.0 ms; the rest (vanilla, other mods) 45.9 ms; impact early window 0.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 13.0% of ticks; tick starts: intervals over 60 ms 76.0%, late over 10 ms 100.0%, longest interval 164.8 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 1230, decode 1.57 ms (183 samples), budget 0.20 of the gap
+  19:59:23 Mod work over 30 s: server tick avg 51.7 ms (max 116.5), of which mod lanes avg — impacts 0.0, nuke 0.0, blackout 0.0 ms; the rest (vanilla, other mods) 51.6 ms; impact early window 0.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 6.3% of ticks; tick starts: intervals over 60 ms 93.3%, late over 10 ms 99.8%, longest interval 199.8 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 586, decode 1.26 ms (116 samples), budget 0.20 of the gap
+  20:00:27 Mod work over 30 s: server tick avg 58.5 ms (max 92.8), of which mod lanes avg — impacts 0.0, nuke 0.1, blackout 0.0 ms; the rest (vanilla, other mods) 58.4 ms; impact early window 0.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 8.2% of ticks; tick starts: intervals over 60 ms 100.0%, late over 10 ms 100.0%, longest interval 579.4 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 349, decode 1.59 ms (52 samples), budget 0.20 of the gap
+  20:01:29 Mod work over 30 s: server tick avg 51.1 ms (max 110.2), of which mod lanes avg — impacts 0.0, nuke 0.1, blackout 0.0 ms; the rest (vanilla, other mods) 51.0 ms; impact early window 0.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 3.0% of ticks; tick starts: intervals over 60 ms 100.0%, late over 10 ms 99.8%, longest interval 398.8 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 87, decode 2.77 ms (23 samples), budget 0.20 of the gap
+  20:02:49 Mod work over 30 s: server tick avg 56.3 ms (max 101.0), of which mod lanes avg — impacts 0.0, nuke 0.1, blackout 0.0 ms; the rest (vanilla, other mods) 56.2 ms; impact early window 0.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 3.2% of ticks; tick starts: intervals over 60 ms 100.0%, late over 10 ms 100.0%, longest interval 351.8 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 378, decode 2.33 ms (46 samples), budget 0.20 of the gap
+  20:04:17 Mod work over 30 s: server tick avg 62.4 ms (max 1619.3), of which mod lanes avg — impacts 0.0, nuke 0.1, blackout 0.0 ms; the rest (vanilla, other mods) 62.4 ms; impact early window 0.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 3.8% of ticks; tick starts: intervals over 60 ms 100.0%, late over 10 ms 99.8%, longest interval 1681.9 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 454, decode 3.22 ms (78 samples), budget 0.20 of the gap
+  20:05:53 Mod work over 30 s: server tick avg 57.7 ms (max 109.9), of which mod lanes avg — impacts 0.0, nuke 0.1, blackout 0.0 ms; the rest (vanilla, other mods) 57.7 ms; impact early window 0.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 5.5% of ticks; tick starts: intervals over 60 ms 100.0%, late over 10 ms 100.0%, longest interval 627.2 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 538, decode 6.08 ms (83 samples), budget 0.20 of the gap
+  20:07:19 Mod work over 30 s: server tick avg 58.9 ms (max 113.2), of which mod lanes avg — impacts 0.0, nuke 0.1, blackout 0.0 ms; the rest (vanilla, other mods) 58.9 ms; impact early window 0.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 6.2% of ticks; tick starts: intervals over 60 ms 100.0%, late over 10 ms 99.8%, longest interval 472.2 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 395, decode 1.63 ms (66 samples), budget 0.20 of the gap
+  20:08:18 Mod work over 30 s: server tick avg 45.7 ms (max 81.1), of which mod lanes avg — impacts 0.0, nuke 0.1, blackout 0.0 ms; the rest (vanilla, other mods) 45.6 ms; impact early window 0.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 11.7% of ticks; tick starts: intervals over 60 ms 76.8%, late over 10 ms 100.0%, longest interval 254.7 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 476, decode 1.44 ms (66 samples), budget 0.20 of the gap
+  20:09:19 Mod work over 30 s: server tick avg 40.6 ms (max 101.4), of which mod lanes avg — impacts 0.0, nuke 0.0, blackout 0.0 ms; the rest (vanilla, other mods) 40.6 ms; impact early window 0.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 14.2% of ticks; tick starts: intervals over 60 ms 75.8%, late over 10 ms 100.0%, longest interval 867.9 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 1952, decode 2.57 ms (129 samples), budget 0.20 of the gap
+  20:11:06 Mod work over 30 s: server tick avg 52.2 ms (max 146.1), of which mod lanes avg — impacts 0.4, nuke 0.0, blackout 0.0 ms; the rest (vanilla, other mods) 51.8 ms; impact early window 0.0% of ticks, early avg 0.0 ms, late avg 0.4 ms; mandatory unload debt 3.8% of ticks; tick starts: intervals over 60 ms 100.0%, late over 10 ms 99.8%, longest interval 371.2 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 957, decode 4.09 ms (88 samples), budget 0.20 of the gap
+  20:11:58 Mod work over 30 s: server tick avg 52.5 ms (max 96.0), of which mod lanes avg — impacts 0.0, nuke 0.0, blackout 0.0 ms; the rest (vanilla, other mods) 52.4 ms; impact early window 0.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.0% of ticks; tick starts: intervals over 60 ms 89.0%, late over 10 ms 99.8%, longest interval 207.2 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 618, decode 3.67 ms (94 samples), budget 0.20 of the gap
+  20:12:47 Mod work over 30 s: server tick avg 61.1 ms (max 106.6), of which mod lanes avg — impacts 0.0, nuke 0.0, blackout 0.0 ms; the rest (vanilla, other mods) 61.1 ms; impact early window 0.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.0% of ticks; tick starts: intervals over 60 ms 96.2%, late over 10 ms 100.0%, longest interval 144.7 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 514, decode 1.61 ms (93 samples), budget 0.20 of the gap
+  20:13:41 Mod work over 30 s: server tick avg 68.5 ms (max 116.4), of which mod lanes avg — impacts 0.0, nuke 0.0, blackout 0.0 ms; the rest (vanilla, other mods) 68.4 ms; impact early window 0.0% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 0.0% of ticks; tick starts: intervals over 60 ms 99.8%, late over 10 ms 100.0%, longest interval 154.2 ms; paced chunk loads 0 (0 at the floor) for 0 decodes, decoded 125, decode 1.96 ms (29 samples), budget 0.20 of the gap
+
+== Mod loading: 0
+
+== Strikes and nuclear detonations: 1
+  20:10:05 Strike: rocket ×4 spread 20 at -1002 79 -441 (map spot) — ZentixUA
+
+== Collapse: replans, stops, claim-kept plans: 0
+
+== Server lateness: 50
+  19:54:30 Can't keep up! Is the server overloaded? Running 13384ms or 267 ticks behind
+  19:55:00 Can't keep up! Is the server overloaded? Running 15334ms or 306 ticks behind
+  19:55:31 Can't keep up! Is the server overloaded? Running 16003ms or 320 ticks behind
+  19:56:02 Can't keep up! Is the server overloaded? Running 16232ms or 324 ticks behind
+  19:56:36 Can't keep up! Is the server overloaded? Running 19188ms or 383 ticks behind
+  19:57:02 Can't keep up! Is the server overloaded? Running 10869ms or 217 ticks behind
+  19:57:19 Can't keep up! Is the server overloaded? Running 2439ms or 48 ticks behind
+  19:57:50 Can't keep up! Is the server overloaded? Running 2016ms or 40 ticks behind
+  19:58:12 Can't keep up! Is the server overloaded? Running 7523ms or 150 ticks behind
+  19:58:35 Can't keep up! Is the server overloaded? Running 8195ms or 163 ticks behind
+  19:58:59 Can't keep up! Is the server overloaded? Running 8609ms or 172 ticks behind
+  19:59:26 Can't keep up! Is the server overloaded? Running 11640ms or 232 ticks behind
+  19:59:55 Can't keep up! Is the server overloaded? Running 14584ms or 291 ticks behind
+  20:00:29 Can't keep up! Is the server overloaded? Running 18906ms or 378 ticks behind
+  20:01:03 Can't keep up! Is the server overloaded? Running 18762ms or 375 ticks behind
+  20:01:32 Can't keep up! Is the server overloaded? Running 13947ms or 278 ticks behind
+  20:02:07 Can't keep up! Is the server overloaded? Running 20543ms or 410 ticks behind
+  20:02:54 Can't keep up! Is the server overloaded? Running 32035ms or 640 ticks behind
+  20:03:35 Can't keep up! Is the server overloaded? Running 26108ms or 522 ticks behind
+  20:04:20 Can't keep up! Is the server overloaded? Running 29393ms or 587 ticks behind
+  20:04:58 Can't keep up! Is the server overloaded? Running 23760ms or 475 ticks behind
+  20:06:00 Can't keep up! Is the server overloaded? Running 46256ms or 925 ticks behind
+  20:06:40 Can't keep up! Is the server overloaded? Running 25476ms or 509 ticks behind
+  20:07:22 Can't keep up! Is the server overloaded? Running 26830ms or 536 ticks behind
+  20:07:59 Can't keep up! Is the server overloaded? Running 22181ms or 443 ticks behind
+  20:08:19 Can't keep up! Is the server overloaded? Running 4976ms or 99 ticks behind
+  20:08:40 Can't keep up! Is the server overloaded? Running 5690ms or 113 ticks behind
+  20:09:25 Can't keep up! Is the server overloaded? Running 30275ms or 605 ticks behind
+  20:10:05 Strike: rocket ×4 spread 20 at -1002 79 -441 (map spot) — ZentixUA
+  20:10:26 Can't keep up! Is the server overloaded? Running 46002ms or 920 ticks behind
+  20:10:52 Impacts (minecraft:overworld): 16 jobs queued, oldest waiting 21 ticks
+  20:11:09 Can't keep up! Is the server overloaded? Running 27794ms or 555 ticks behind
+  20:11:10 Impact series summary (minecraft:overworld): strikes 4, units 183, total 198.4 ms, longest unit 11.2 ms, longest tick 32.0 ms, ticks over 50 ms 0, over 65 ticks; collapse: 3 blocks fell, longest unit 7.7 ms
+  20:11:37 Can't keep up! Is the server overloaded? Running 13555ms or 271 ticks behind
+  20:12:00 Can't keep up! Is the server overloaded? Running 7714ms or 154 ticks behind
+  20:12:24 Can't keep up! Is the server overloaded? Running 8739ms or 174 ticks behind
+  20:12:49 Can't keep up! Is the server overloaded? Running 10593ms or 211 ticks behind
+  20:13:17 Can't keep up! Is the server overloaded? Running 12995ms or 259 ticks behind
+  20:13:43 Can't keep up! Is the server overloaded? Running 11437ms or 228 ticks behind
+  20:14:25 Can't keep up! Is the server overloaded? Running 26471ms or 529 ticks behind
+
+== Projectiles: lost targets, self-destruction, interceptions: 0
+
+== Legacy datapack migration: 0
+
+== Unknown sounds: 0
+
+== Sable sub-levels (added/removed): 0
+
+== Player chat: 0
+
+== Player connections: 286
+  20:08:11 Chaos81 lost connection: removed by the game master
+  20:08:11 [bot] Chaos81 left the game
+  20:08:11 Chaos82 lost connection: removed by the game master
+  20:08:11 [bot] Chaos82 left the game
+  20:08:11 Chaos83 lost connection: removed by the game master
+  20:08:11 [bot] Chaos83 left the game
+  20:08:11 Chaos84 lost connection: removed by the game master
+  20:08:11 [bot] Chaos84 left the game
+  20:08:11 Chaos85 lost connection: removed by the game master
+  20:08:11 [bot] Chaos85 left the game
+  20:08:12 Chaos86 lost connection: removed by the game master
+  20:08:12 [bot] Chaos86 left the game
+  20:08:12 Chaos87 lost connection: removed by the game master
+  20:08:12 [bot] Chaos87 left the game
+  20:08:12 Chaos88 lost connection: removed by the game master
+  20:08:12 [bot] Chaos88 left the game
+  20:08:12 Chaos89 lost connection: removed by the game master
+  20:08:12 [bot] Chaos89 left the game
+  20:08:12 Chaos90 lost connection: removed by the game master
+  20:08:12 [bot] Chaos90 left the game
+  20:08:12 Chaos91 lost connection: removed by the game master
+  20:08:12 [bot] Chaos91 left the game
+  20:08:12 Chaos92 lost connection: removed by the game master
+  20:08:12 [bot] Chaos92 left the game
+  20:08:12 Chaos93 lost connection: removed by the game master
+  20:08:12 [bot] Chaos93 left the game
+  20:08:13 Chaos94 lost connection: removed by the game master
+  20:08:13 [bot] Chaos94 left the game
+  20:08:13 Chaos95 lost connection: removed by the game master
+  20:08:13 [bot] Chaos95 left the game
+  20:08:13 Chaos96 lost connection: removed by the game master
+  20:08:13 [bot] Chaos96 left the game
+  20:08:13 Chaos97 lost connection: removed by the game master
+  20:08:13 [bot] Chaos97 left the game
+  20:08:13 Chaos98 lost connection: removed by the game master
+  20:08:13 [bot] Chaos98 left the game
+  20:08:13 Chaos99 lost connection: removed by the game master
+  20:08:13 [bot] Chaos99 left the game
+  20:08:13 Chaos100 lost connection: removed by the game master
+  20:08:13 [bot] Chaos100 left the game

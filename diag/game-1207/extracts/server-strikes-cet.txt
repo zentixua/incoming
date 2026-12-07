@@ -1,0 +1,128 @@
+19:59:04.615 GM: /incoming rule
+19:59:04.617 GM: /incoming status
+20:10:05.202 GM: /incoming salvo grad 4 20 at -1002 -441 tag chaos
+20:10:05.219 Strike: rocket ×4 spread 20 at -1002 79 -441 (map spot) — ZentixUA
+20:10:05.310 Launch: rocket — no place for a launcher near ZentixUA (no room, or the launch sector is blocked by buildings) at BlockPos{x=-391, y=150, z=541}, coming in from afar
+20:11:10.565 Impact series summary (minecraft:overworld): strikes 4, units 183, total 198.4 ms, longest unit 11.2 ms, longest tick 32.0 ms, ticks over 50 ms 0, over 65 ticks; collapse: 3 blocks fell, longest unit 7.7 ms
+20:21:41.507 Strike: drone ×5 spread 25 at -313 68 -116 (map spot, launch from 387 -416) — Almighty
+20:23:57.448 Impact series summary (minecraft:overworld): strikes 5, units 868, total 574.1 ms, longest unit 44.3 ms, longest tick 50.7 ms, ticks over 50 ms 1, over 196 ticks; collapse: 74 blocks fell, longest unit 8.3 ms
+20:26:02.810 Strike: missile ×3 spread 20 at 545 77 105 (map spot, launch from -355 105) — Almighty
+20:26:02.812 Strike: nuke ×1 spread 0 at 545 73 105 (point) — Almighty
+20:26:02.813 ICBM #1: 3 kt at 545 73 105, detonation in 90 s
+20:26:07.853 Launch: missile — no place for a launcher at the ordered launch point (launch sector checks hit the limit of 20000 cells) at BlockPos{x=-355, y=67, z=105}, launching from there without it
+20:27:50.585 Impact series summary (minecraft:overworld): strikes 3, units 1114, total 428.4 ms, longest unit 6.1 ms, longest tick 13.4 ms, ticks over 50 ms 0, over 196 ticks; collapse: 2 blocks fell, longest unit 3.2 ms
+20:28:32.130 Nuclear detonation #2: 3 kt, ground burst, 545 73 105, scale 1.0, 43 ms
+20:45:43.378 Clear with nukes — ZentixUA: projectiles 0 (off-world 0), launchers 0, salvos 0; detonations ended 1 (their ruins finish where the wave reached)
+20:49:54.611 GM: /incoming nuke at 3140 71 -699 1
+20:49:54.617 Strike: nuke ×1 spread 0 at 3140 71 -699 (point) — ZentixUA
+20:49:54.622 ICBM #3: 1 kt at 3140 71 -699, detonation in 90 s
+20:50:22.783 GM: /incoming help
+20:50:24.467 GM: /incoming rule
+20:50:28.374 GM: /incoming status
+20:51:10.965 GM: /incoming rule
+20:51:24.605 Nuclear detonation #4: 1 kt, ground burst, 3140 63 -699, scale 1.0, 6 ms
+20:52:01.687 Clear with nukes — ZentixUA: projectiles 0 (off-world 0), launchers 0, salvos 0; detonations ended 1 (their ruins finish where the wave reached)
+20:53:44.761 GM: /incoming nuke now at 3478 71 -642 1 ground
+20:53:44.881 Nuclear detonation #6: 1 kt, ground burst, 3478 63 -642, scale 1.0, 3 ms
+20:53:49.665 GM: /incoming status
+20:53:59.893 Clear with nukes — ZentixUA: projectiles 0 (off-world 0), launchers 0, salvos 0; detonations ended 1 (their ruins finish where the wave reached)
+20:55:28.715 GM: /incoming nuke now at -824 64 1262 1 ground
+20:55:28.718 Nuclear detonation #7: 1 kt, ground burst, -824 64 1262, scale 1.0, 2 ms
+20:57:12.461 GM: /incoming nuke now at -280 65 -236 1 ground
+20:57:12.466 Nuclear detonation #8: 1 kt, ground burst, -280 65 -236, scale 1.0, 3 ms
+20:59:45.661 GM: /incoming nuke now at 2283 63 1391 1 ground
+20:59:45.664 Nuclear detonation #9: 1 kt, ground burst, 2283 63 1391, scale 1.0, 1 ms
+21:00:46.710 GM: /incoming nuke now at -1614 63 -138 4 ground
+21:00:46.712 Nuclear detonation #10: 4 kt, ground burst, -1614 63 -138, scale 1.0, 1 ms
+21:01:30.809 GM: /incoming nuke now at 1826 64 -549 2 ground
+21:01:30.811 Nuclear detonation #11: 2 kt, ground burst, 1826 64 -549, scale 1.0, 1 ms
+21:01:46.910 GM: /incoming nuke now at -2041 63 156 3 ground
+21:01:46.912 Nuclear detonation #12: 3 kt, ground burst, -2041 63 156, scale 1.0, 1 ms
+21:01:57.016 GM: /incoming nuke now at 561 64 938 4 ground
+21:01:57.019 Nuclear detonation #13: 4 kt, ground burst, 561 64 938, scale 1.0, 2 ms
+21:03:44.715 GM: /incoming nuke now at -1134 64 1109 2 ground
+21:03:44.717 Nuclear detonation #14: 2 kt, ground burst, -1134 64 1109, scale 1.0, 1 ms
+21:03:52.916 GM: /incoming nuke now at 673 97 -662 2 ground
+21:03:52.918 Nuclear detonation #15: 2 kt, ground burst, 673 97 -662, scale 1.0, 1 ms
+21:03:59.063 GM: /incoming nuke now at -391 64 1096 5 ground
+21:03:59.066 Nuclear detonation #16: 5 kt, ground burst, -391 64 1096, scale 1.0, 2 ms
+21:04:08.373 GM: /incoming nuke now at 263 79 544 2 ground
+21:04:08.376 Nuclear detonation #17: 2 kt, ground burst, 263 79 544, scale 1.0, 2 ms
+21:04:24.572 GM: /incoming nuke now at -1424 72 572 3 ground
+21:04:24.577 Nuclear detonation #18: 3 kt, ground burst, -1424 72 572, scale 1.0, 4 ms
+21:04:37.722 GM: /incoming nuke now at 2977 63 1330 4 ground
+21:04:37.724 Nuclear detonation #19: 4 kt, ground burst, 2977 63 1330, scale 1.0, 1 ms
+21:04:48.030 GM: /incoming nuke now at -716 67 807 2 ground
+21:04:48.033 Nuclear detonation #20: 2 kt, ground burst, -716 67 807, scale 1.0, 2 ms
+21:05:09.526 GM: /incoming nuke now at -726 64 81 2 ground
+21:05:09.529 Nuclear detonation #21: 2 kt, ground burst, -726 64 81, scale 1.0, 2 ms
+21:05:25.779 GM: /incoming nuke now at 731 64 975 4 ground
+21:05:25.785 Nuclear detonation #22: 4 kt, ground burst, 731 64 975, scale 1.0, 4 ms
+21:06:28.127 GM: /incoming nuke now at 1344 71 -328 4 ground
+21:06:28.134 Nuclear detonation #23: 4 kt, ground burst, 1344 71 -328, scale 1.0, 5 ms
+21:07:18.766 GM: /incoming nuke now at 2485 70 328 5 ground
+21:07:18.768 Nuclear detonation #24: 5 kt, ground burst, 2485 70 328, scale 1.0, 1 ms
+21:07:37.636 Clear with nukes — ZentixUA: projectiles 0 (off-world 0), launchers 0, salvos 0; detonations ended 18 (their ruins finish where the wave reached)
+21:08:22.673 GM: /incoming nuke now at -4137 71 -495 3 ground
+21:08:22.675 Nuclear detonation #25: 3 kt, ground burst, -4137 71 -495, scale 1.0, 2 ms
+21:09:27.563 GM: /incoming nuke now at -152 84 4990 4 ground
+21:09:27.565 Nuclear detonation #26: 4 kt, ground burst, -152 84 4990, scale 1.0, 1 ms
+21:09:51.567 GM: /incoming nuke now at 247 63 4054 5 ground
+21:09:51.569 Nuclear detonation #27: 5 kt, ground burst, 247 63 4054, scale 1.0, 1 ms
+21:10:25.324 GM: /incoming nuke now at -4263 63 -4265 4 ground
+21:10:25.327 Nuclear detonation #28: 4 kt, ground burst, -4263 63 -4265, scale 1.0, 2 ms
+21:10:53.863 GM: /incoming nuke now at -4505 63 -4070 4 ground
+21:10:53.865 Nuclear detonation #29: 4 kt, ground burst, -4505 63 -4070, scale 1.0, 1 ms
+21:10:59.529 GM: /incoming nuke now at -3453 63 33 4 ground
+21:10:59.531 Nuclear detonation #30: 4 kt, ground burst, -3453 63 33, scale 1.0, 1 ms
+21:11:23.876 GM: /incoming nuke now at 1896 63 -3539 2 ground
+21:11:23.879 Nuclear detonation #31: 2 kt, ground burst, 1896 63 -3539, scale 1.0, 2 ms
+21:11:37.134 GM: /incoming nuke now at 4012 63 -595 5 ground
+21:11:37.137 Nuclear detonation #32: 5 kt, ground burst, 4012 63 -595, scale 1.0, 2 ms
+21:11:53.140 GM: /incoming nuke now at -4619 63 3376 2 ground
+21:11:53.143 Nuclear detonation #33: 2 kt, ground burst, -4619 63 3376, scale 1.0, 2 ms
+21:12:01.355 GM: /incoming nuke now at 1076 64 -36 2 ground
+21:12:01.358 Nuclear detonation #34: 2 kt, ground burst, 1076 64 -36, scale 1.0, 3 ms
+21:12:09.290 GM: /incoming nuke now at 5091 69 1623 4 ground
+21:12:09.293 Nuclear detonation #35: 4 kt, ground burst, 5091 69 1623, scale 1.0, 2 ms
+21:12:13.812 GM: /incoming nuke now at 2967 63 -1534 2 ground
+21:12:13.815 Nuclear detonation #36: 2 kt, ground burst, 2967 63 -1534, scale 1.0, 2 ms
+21:12:30.985 GM: /incoming nuke now at -3998 72 -1787 5 ground
+21:12:30.988 Nuclear detonation #37: 5 kt, ground burst, -3998 72 -1787, scale 1.0, 1 ms
+21:12:37.495 GM: /incoming nuke now at -1016 63 -2875 2 ground
+21:12:37.498 Nuclear detonation #38: 2 kt, ground burst, -1016 63 -2875, scale 1.0, 1 ms
+21:12:54.483 GM: /incoming nuke now at -2309 72 114 5 ground
+21:12:54.487 Nuclear detonation #39: 5 kt, ground burst, -2309 72 114, scale 1.0, 2 ms
+21:13:12.270 GM: /incoming nuke now at -5131 78 -5474 4 ground
+21:13:12.274 Nuclear detonation #40: 4 kt, ground burst, -5131 78 -5474, scale 1.0, 1 ms
+21:13:19.630 GM: /incoming nuke now at 5489 86 -2168 4 ground
+21:13:19.632 Nuclear detonation #41: 4 kt, ground burst, 5489 86 -2168, scale 1.0, 1 ms
+21:13:30.510 GM: /incoming nuke now at -5497 68 5558 5 ground
+21:13:30.512 Nuclear detonation #42: 5 kt, ground burst, -5497 68 5558, scale 1.0, 1 ms
+21:13:42.423 GM: /incoming nuke now at 1186 67 4961 3 ground
+21:13:42.425 Nuclear detonation #43: 3 kt, ground burst, 1186 67 4961, scale 1.0, 1 ms
+21:13:49.782 GM: /incoming nuke now at 5280 66 -4662 2 ground
+21:13:49.785 Nuclear detonation #44: 2 kt, ground burst, 5280 66 -4662, scale 1.0, 1 ms
+21:14:05.020 GM: /incoming nuke now at -3867 77 -3701 5 ground
+21:14:05.023 Nuclear detonation #45: 5 kt, ground burst, -3867 77 -3701, scale 1.0, 1 ms
+21:14:17.793 GM: /incoming nuke now at -1188 63 5384 2 ground
+21:14:17.796 Nuclear detonation #46: 2 kt, ground burst, -1188 63 5384, scale 1.0, 1 ms
+21:14:59.821 Clear with nukes — ZentixUA: projectiles 0 (off-world 0), launchers 0, salvos 0; detonations ended 22 (their ruins finish where the wave reached)
+21:17:25.366 GM: /incoming nuke now at 737 74 -29 10 ground
+21:17:25.533 Nuclear detonation #48: 10 kt, ground burst, 737 74 -29, scale 1.0, 2 ms
+21:17:45.339 Clear with nukes — ZentixUA: projectiles 0 (off-world 0), launchers 0, salvos 0; detonations ended 1 (their ruins finish where the wave reached)
+21:17:48.785 GM: /incoming nuke now at 737 74 -29 10 ground
+21:17:48.789 Nuclear detonation #49: 10 kt, ground burst, 737 58 -29, scale 1.0, 2 ms
+21:18:06.221 Clear with nukes — ZentixUA: projectiles 0 (off-world 0), launchers 0, salvos 0; detonations ended 1 (their ruins finish where the wave reached)
+21:18:08.379 GM: /incoming nuke now at 737 74 -29 10 ground
+21:18:08.383 Nuclear detonation #50: 10 kt, ground burst, 737 58 -29, scale 1.0, 3 ms
+21:18:25.824 Clear with nukes — ZentixUA: projectiles 0 (off-world 0), launchers 0, salvos 0; detonations ended 1 (their ruins finish where the wave reached)
+21:18:37.339 GM: /incoming nuke now at 737 74 -29 10 ground
+21:18:37.427 Nuclear detonation #52: 10 kt, ground burst, 737 58 -29, scale 1.0, 2 ms
+21:21:14.001 Clear with nukes — ZentixUA: projectiles 0 (off-world 0), launchers 0, salvos 0; detonations ended 1 (their ruins finish where the wave reached)
+21:21:17.935 GM: /incoming nuke now at 737 74 -29 10 ground
+21:21:18.018 Nuclear detonation #54: 10 kt, ground burst, 737 10 -29, scale 1.0, 3 ms
+21:21:46.809 Clear with nukes — ZentixUA: projectiles 0 (off-world 0), launchers 0, salvos 0; detonations ended 1 (their ruins finish where the wave reached)
+21:21:59.517 GM: /incoming nuke now at 737 74 -29 10 ground
+21:21:59.622 Nuclear detonation #56: 10 kt, ground burst, 737 -1 -29, scale 1.0, 3 ms
+21:23:48.030 Clear with nukes — ZentixUA: projectiles 0 (off-world 0), launchers 0, salvos 0; detonations ended 1 (their ruins finish where the wave reached)

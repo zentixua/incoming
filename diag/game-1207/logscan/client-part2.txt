@@ -1,0 +1,64 @@
+== Mod errors and warnings: 1
+  21:06:28 Nuclear dust wave: 17 detonations' dust in view, the nearest 16 drawn (once per session)
+
+== Work budget: 0
+
+== Mod loading: 0
+
+== Strikes and nuclear detonations: 0
+
+== Collapse: replans, stops, claim-kept plans: 0
+
+== Server lateness: 0
+
+== Projectiles: lost targets, self-destruction, interceptions: 0
+
+== Legacy datapack migration: 0
+
+== Unknown sounds: 0
+
+== Sable sub-levels (added/removed): 0
+
+== Player chat: 0
+
+== Player connections: 306
+  20:32:08 [CHAT] [bot] Chaos07 left the game
+  20:32:08 [CHAT] [bot] Chaos08 left the game
+  20:32:08 [CHAT] [bot] Chaos09 left the game
+  20:32:09 [CHAT] [bot] Chaos10 left the game
+  20:32:09 [CHAT] [bot] Chaos11 left the game
+  20:32:09 [CHAT] [bot] Chaos12 left the game
+  20:32:09 [CHAT] [bot] Chaos13 left the game
+  20:32:09 [CHAT] [bot] Chaos14 left the game
+  20:32:10 [CHAT] [bot] Chaos15 left the game
+  20:32:10 [CHAT] [bot] Chaos16 left the game
+  20:32:10 [CHAT] [bot] Chaos17 left the game
+  20:32:10 [CHAT] [bot] Chaos18 left the game
+  20:32:10 [CHAT] [bot] Chaos19 left the game
+  20:32:10 [CHAT] [bot] Chaos20 left the game
+  20:32:10 [CHAT] [bot] Chaos21 left the game
+  20:32:11 [CHAT] [bot] Chaos22 left the game
+  20:32:11 [CHAT] [bot] Chaos23 left the game
+  20:32:11 [CHAT] [bot] Chaos24 left the game
+  20:32:11 [CHAT] [bot] Chaos25 left the game
+  20:32:11 [CHAT] [bot] Chaos26 left the game
+  20:32:11 [CHAT] [bot] Chaos27 left the game
+  20:32:11 [CHAT] [bot] Chaos28 left the game
+  20:32:11 [CHAT] [bot] Chaos29 left the game
+  20:32:12 [CHAT] [bot] Chaos30 left the game
+  20:35:59 [CHAT] [bot] Anchor01 joined the game
+  20:36:01 [CHAT] [bot] Anchor02 joined the game
+  20:36:03 [CHAT] [bot] Anchor03 joined the game
+  20:36:05 [CHAT] [bot] Anchor04 joined the game
+  20:36:08 [CHAT] [bot] Anchor05 joined the game
+  20:36:10 [CHAT] [bot] Anchor06 joined the game
+  20:36:12 [CHAT] [bot] Anchor07 joined the game
+  20:36:14 [CHAT] [bot] Anchor08 joined the game
+  20:42:19 [CHAT] [bot] Anchor01 left the game
+  20:42:19 [CHAT] [bot] Anchor02 left the game
+  20:42:19 [CHAT] [bot] Anchor03 left the game
+  20:42:19 [CHAT] [bot] Anchor04 left the game
+  20:42:19 [CHAT] [bot] Anchor05 left the game
+  20:42:19 [CHAT] [bot] Anchor06 left the game
+  20:42:19 [CHAT] [bot] Anchor07 left the game
+  20:42:19 [CHAT] [bot] Anchor08 left the game

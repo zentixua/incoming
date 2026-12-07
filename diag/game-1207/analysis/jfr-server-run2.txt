@@ -1,0 +1,405 @@
+== npc_bots 20:20:00-20:28:00 UTC: Server thread samples 14839
+   incl vanilla chunk map/tickets        6404  43.2%
+   incl almighty                         5091  34.3%
+   incl almighty bot movement            5007  33.7%
+   incl vanilla entity tracker           3989  26.9%
+   incl vanilla entity tick              2437  16.4%
+   incl sable entity tracking            1787  12.0%
+   incl vanilla DistanceManager          1107   7.5%
+   incl sable                             769   5.2%
+   incl lithium                           595   4.0%
+   incl incoming                          441   3.0%
+   incl vanilla network                   405   2.7%
+   incl vanilla chunk IO/serialize        368   2.5%
+   incl vanilla light                     225   1.5%
+   incl xaero                             144   1.0%
+   incl opac                              129   0.9%
+   incl create/aeronautics                 79   0.5%
+   incl servercore                         72   0.5%
+   incl vanilla worldgen                   62   0.4%
+   incl groovy(almighty scripts)           61   0.4%
+   incl lss                                59   0.4%
+   top self frames:
+       1072   7.2% net.minecraft.world.entity.Entity.level < net.minecraft.server.level.ChunkMap$TrackedEntity.redirect$cpj000$sable$trackSubLevelEntities < net.minecraf
+        704   4.7% it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet.remove < net.minecraft.server.level.ChunkMap$TrackedEntity.updatePlayer < net.minecraft.server.leve
+        612   4.1% net.mehvahdjukaar.vista.common.chunk_tracking.ExtraChunkViewData.containsChunk < net.minecraft.server.level.ChunkMap$TrackedEntity.localvar$baa000$vis
+        598   4.0% net.minecraft.world.level.chunk.PalettedContainer.get < net.minecraft.world.level.chunk.PalettedContainer.get < net.minecraft.world.level.chunk.LevelC
+        531   3.6% net.minecraft.server.level.ChunkMap.move < net.minecraft.server.level.ServerChunkCache.move < ua.zentix.almighty.bot.Controls.move
+        525   3.5% net.minecraft.server.level.ChunkMap.wrapOperation$cpn000$sable$wrapEntityTickingRange < net.minecraft.server.level.ChunkMap.tick < net.minecraft.serve
+        461   3.1% net.minecraft.server.level.ChunkMap$TrackedEntity.updatePlayer < net.minecraft.server.level.ChunkMap.move < net.minecraft.server.level.ServerChunkCach
+        333   2.2% net.minecraft.world.entity.Entity.position < net.minecraft.server.level.ChunkMap$TrackedEntity.redirect$cpj000$sable$trackSubLevelEntities < net.minec
+        323   2.2% net.minecraft.world.level.Level.wrapOperation$dhh000$incoming$noteRemoved < net.minecraft.world.level.Level.tickBlockEntities < net.minecraft.server.l
+        243   1.6% net.minecraft.world.level.chunk.LevelChunkSection.isRandomlyTickingBlocks < net.minecraft.world.level.chunk.LevelChunkSection.isRandomlyTicking < net.
+        215   1.4% net.minecraft.util.Mth.floor < dev.ryanhcode.sable.ActiveSableCompanion.getContaining < net.minecraft.server.level.ChunkMap$TrackedEntity.redirect$cpj
+        207   1.4% net.minecraft.world.level.Level.tickBlockEntities < net.minecraft.server.level.ServerLevel.tick < net.minecraft.server.MinecraftServer.tickChildren
+   incoming methods (inclusive):
+        210   1.4% ua.zentix.incoming.strike.StrikeWorld.projectiles
+        201   1.4% ua.zentix.incoming.nuclear.world.RuinContext.submit
+        152   1.0% ua.zentix.incoming.work.WorkScheduler.onServerTick
+        120   0.8% ua.zentix.incoming.nuclear.NuclearStrikes.work
+        103   0.7% ua.zentix.incoming.nuclear.NuclearStrikes.tick
+        100   0.7% ua.zentix.incoming.nuclear.world.NuclearPrep.work
+        100   0.7% ua.zentix.incoming.nuclear.world.NuclearPrep.tick
+        100   0.7% ua.zentix.incoming.nuclear.world.NuclearWorld.tick
+         85   0.6% ua.zentix.incoming.nuclear.world.ChunkShot.rawPrint
+         82   0.6% ua.zentix.incoming.strike.FarFlights.onServerTick
+         74   0.5% ua.zentix.incoming.nuclear.world.NuclearPrep.submit
+         71   0.5% ua.zentix.incoming.strike.FarFlights.flights
+== nuke2_3kt 20:28:30-20:31:50 UTC: Server thread samples 6737
+   incl vanilla chunk map/tickets        3634  53.9%
+   incl vanilla entity tracker           2705  40.2%
+   incl almighty                         2615  38.8%
+   incl almighty bot movement            2594  38.5%
+   incl sable entity tracking            1174  17.4%
+   incl incoming                          722  10.7%
+   incl vanilla network                   649   9.6%
+   incl vanilla entity tick               579   8.6%
+   incl sable                             473   7.0%
+   incl vanilla DistanceManager           440   6.5%
+   incl vanilla chunk IO/serialize        207   3.1%
+   incl lithium                           183   2.7%
+   incl vanilla light                     150   2.2%
+   incl xaero                              49   0.7%
+   incl opac                               34   0.5%
+   incl servercore                         32   0.5%
+   incl create/aeronautics                 26   0.4%
+   incl vanilla worldgen                   23   0.3%
+   incl lss                                23   0.3%
+   incl groovy(almighty scripts)           13   0.2%
+   top self frames:
+        778  11.5% net.minecraft.world.entity.Entity.level < net.minecraft.server.level.ChunkMap$TrackedEntity.redirect$cpj000$sable$trackSubLevelEntities < net.minecraf
+        557   8.3% net.mehvahdjukaar.vista.common.chunk_tracking.ExtraChunkViewData.containsChunk < net.minecraft.server.level.ChunkMap$TrackedEntity.localvar$baa000$vis
+        435   6.5% it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet.remove < net.minecraft.server.level.ChunkMap$TrackedEntity.updatePlayer < net.minecraft.server.leve
+        318   4.7% net.minecraft.server.level.ChunkMap$TrackedEntity.updatePlayer < net.minecraft.server.level.ChunkMap.move < net.minecraft.server.level.ServerChunkCach
+        212   3.1% net.minecraft.server.level.ChunkMap.move < net.minecraft.server.level.ServerChunkCache.move < ua.zentix.almighty.bot.Controls.move
+        190   2.8% net.minecraft.server.level.ChunkMap.wrapOperation$cpn000$sable$wrapEntityTickingRange < net.minecraft.server.level.ChunkMap.tick < net.minecraft.serve
+        188   2.8% net.minecraft.world.level.chunk.PalettedContainer.get < net.minecraft.world.level.chunk.PalettedContainer.get < net.minecraft.world.level.chunk.LevelC
+        184   2.7% net.minecraft.world.entity.Entity.position < net.minecraft.server.level.ChunkMap$TrackedEntity.redirect$cpj000$sable$trackSubLevelEntities < net.minec
+        147   2.2% net.minecraft.util.Mth.floor < dev.ryanhcode.sable.ActiveSableCompanion.getContaining < net.minecraft.server.level.ChunkMap$TrackedEntity.redirect$cpj
+        107   1.6% net.minecraft.world.level.Level.wrapOperation$dhh000$incoming$noteRemoved < net.minecraft.world.level.Level.tickBlockEntities < net.minecraft.server.l
+         89   1.3% net.minecraft.world.level.chunk.LevelChunkSection.isRandomlyTickingBlocks < net.minecraft.world.level.chunk.LevelChunkSection.isRandomlyTicking < net.
+         79   1.2% net.minecraft.world.level.chunk.LevelChunk$RebindableTickingBlockEntityWrapper.tick < net.minecraft.world.level.Level.tickBlockEntities < net.minecraf
+   incoming methods (inclusive):
+        569   8.4% ua.zentix.incoming.work.WorkScheduler.onServerTick
+        454   6.7% ua.zentix.incoming.nuclear.NuclearStrikes.work
+        450   6.7% ua.zentix.incoming.nuclear.NuclearStrikes.tick
+        441   6.5% ua.zentix.incoming.nuclear.world.NuclearWorld.tick
+        356   5.3% ua.zentix.incoming.nuclear.world.RuinPlanner.blastsReady
+        311   4.6% ua.zentix.incoming.nuclear.world.BlastFront.advance
+        250   3.7% ua.zentix.incoming.nuclear.world.NuclearWorld.afterFront
+        244   3.6% ua.zentix.incoming.nuclear.world.ScarQueue.work
+        244   3.6% ua.zentix.incoming.nuclear.world.ScarQueue.queue
+        244   3.6% ua.zentix.incoming.nuclear.world.ScarQueue.workSeen
+        244   3.6% ua.zentix.incoming.nuclear.world.NuclearWorld.lambda$tick$5
+        206   3.1% ua.zentix.incoming.nuclear.world.ScarQueue.ruin
+== autosave_stall 20:31:52-20:31:56 UTC: Server thread samples 118
+   incl vanilla chunk map/tickets         101  85.6%
+   incl vanilla save                       91  77.1%
+   incl vanilla chunk IO/serialize         86  72.9%
+   incl vanilla entity tracker             10   8.5%
+   incl almighty                            9   7.6%
+   incl almighty bot movement               8   6.8%
+   incl sable entity tracking               7   5.9%
+   incl lss                                 6   5.1%
+   incl lithium                             6   5.1%
+   incl vanilla network                     5   4.2%
+   incl vanilla light                       5   4.2%
+   incl incoming                            4   3.4%
+   incl sable                               4   3.4%
+   incl vanilla entity tick                 4   3.4%
+   incl almighty rules/scripts              1   0.8%
+   incl groovy(almighty scripts)            1   0.8%
+   incl vanilla DistanceManager             1   0.8%
+   top self frames:
+         31  26.3% net.minecraft.util.SimpleBitStorage.lithium$compact < net.minecraft.world.level.chunk.PalettedContainer.pack < net.minecraft.world.level.chunk.Palette
+          5   4.2% com.mojang.serialization.DataResult$Instance.ap2 < com.mojang.serialization.DataResult.apply2stable < com.mojang.serialization.ListBuilder$Builder.add
+          4   3.4% it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap.<init> < it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap.<init> < net.minecraft.nbt.Comp
+          4   3.4% net.minecraft.world.entity.Entity.level < net.minecraft.server.level.ChunkMap$TrackedEntity.redirect$cpj000$sable$trackSubLevelEntities < net.minecraf
+          3   2.5% net.caffeinemc.mods.lithium.common.world.chunk.LithiumHashPalette.valueFor < net.minecraft.util.SimpleBitStorage.lithium$compact < net.minecraft.world
+          3   2.5% net.minecraft.util.Mth.floor < dev.ryanhcode.sable.ActiveSableCompanion.getContaining < net.minecraft.server.level.ChunkMap$TrackedEntity.redirect$cpj
+          2   1.7% net.minecraft.nbt.CompoundTag.getTagType < net.minecraft.nbt.CompoundTag.contains < net.minecraft.nbt.CompoundTag.getString
+          2   1.7% net.minecraft.world.level.lighting.DataLayerStorageMap.getLayer < net.minecraft.world.level.lighting.LayerLightSectionStorage.getDataLayer < net.minec
+          2   1.7% java.util.IdentityHashMap.get < net.minecraft.core.MappedRegistry.wrapAsHolder < net.minecraft.core.Registry.lambda$byNameCodec$0
+          2   1.7% com.mojang.serialization.MapCodec$2.encode < com.mojang.serialization.codecs.KeyDispatchCodec.encode < com.mojang.serialization.MapCodec$MapCodecCodec
+          2   1.7% net.minecraft.world.level.chunk.PalettedContainer.pack < net.minecraft.world.level.chunk.PalettedContainer.lambda$codec$5 < com.mojang.serialization.E
+          2   1.7% net.minecraft.world.entity.player.Inventory.getItem < net.minecraft.world.inventory.Slot.getItem < net.minecraft.world.inventory.AbstractContainerMenu
+   incoming methods (inclusive):
+          3   2.5% ua.zentix.incoming.grid.ChunkSaves.relightPalette
+          3   2.5% ua.zentix.incoming.grid.ChunkSaves.onSave
+          1   0.8% ua.zentix.incoming.nuclear.NuclearStrikes.tick
+          1   0.8% ua.zentix.incoming.nuclear.NuclearStrikes.work
+          1   0.8% ua.zentix.incoming.work.WorkScheduler.onServerTick
+== spreadplayers_stall 20:34:18-20:34:27 UTC: Server thread samples 411
+   incl almighty rules/scripts            391  95.1%
+   incl almighty                          391  95.1%
+   incl groovy(almighty scripts)          391  95.1%
+   incl incoming                            8   1.9%
+   incl vanilla entity tick                 6   1.5%
+   incl vanilla chunk map/tickets           6   1.5%
+   incl vanilla chunk IO/serialize          4   1.0%
+   incl lithium                             1   0.2%
+   incl create/aeronautics                  1   0.2%
+   top self frames:
+        366  89.1% net.minecraft.server.commands.SpreadPlayersCommand.spreadPositions < net.minecraft.server.commands.SpreadPlayersCommand.spreadPlayers < net.minecraft.
+         24   5.8% net.minecraft.server.commands.SpreadPlayersCommand$Position.dist < net.minecraft.server.commands.SpreadPlayersCommand.spreadPositions < net.minecraft.
+          4   1.0% net.minecraft.util.SimpleBitStorage.lithium$compact < net.minecraft.world.level.chunk.PalettedContainer.pack < net.minecraft.world.level.chunk.Palette
+          2   0.5% it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap$ValueIterator.next < net.minecraft.server.level.ChunkMap.processUnloads < net.minecraft.serve
+          1   0.2% ua.zentix.incoming.nuclear.world.RuinWindow.<init> < ua.zentix.incoming.nuclear.world.RuinWindow.<init> < ua.zentix.incoming.nuclear.world.RuinContext
+          1   0.2% it.unimi.dsi.fastutil.ints.IntArrayList.grow < it.unimi.dsi.fastutil.ints.IntArrayList.add < ua.zentix.incoming.nuclear.world.Blast$Solver.decide
+          1   0.2% net.caffeinemc.mods.lithium.common.world.chunk.LithiumHashPalette.valueFor < net.minecraft.world.level.chunk.PalettedContainer.get < net.minecraft.wor
+          1   0.2% net.minecraft.server.level.GenerationChunkHolder.getChunkIfPresentUnchecked < ua.zentix.incoming.work.BlockLighting$Batch.lightChunk < ua.zentix.incom
+          1   0.2% net.minecraft.server.commands.SpreadPlayersCommand$Position.clamp < net.minecraft.server.commands.SpreadPlayersCommand.spreadPositions < net.minecraft
+          1   0.2% net.minecraft.world.entity.Mob.getItemBySlot < com.simibubi.create.content.equipment.armor.DivingBootsItem.getWornItem < com.simibubi.create.content.e
+          1   0.2% ua.zentix.incoming.nuclear.world.Blast$Props.leaves < ua.zentix.incoming.nuclear.world.Collapse.leafDistances < ua.zentix.incoming.nuclear.world.Colla
+          1   0.2% net.minecraft.world.entity.Entity.redirect$boh000$lithium$clearIfNotEmpty < net.minecraft.world.entity.Entity.updateFluidOnEyes < net.minecraft.world.
+   incoming methods (inclusive):
+         10   2.4% ua.zentix.incoming.nuclear.world.RuinPlanner.blastsReady
+          9   2.2% ua.zentix.incoming.nuclear.world.ScarQueue.work
+          7   1.7% ua.zentix.incoming.work.WorkScheduler.onServerTick
+          6   1.5% ua.zentix.incoming.nuclear.world.ScarQueue.ruin
+          6   1.5% ua.zentix.incoming.nuclear.world.ScarQueue.queue
+          6   1.5% ua.zentix.incoming.nuclear.world.NuclearWorld.afterFront
+          6   1.5% ua.zentix.incoming.nuclear.world.NuclearWorld.tick
+          6   1.5% ua.zentix.incoming.nuclear.NuclearStrikes.tick
+          6   1.5% ua.zentix.incoming.nuclear.NuclearStrikes.work
+          5   1.2% ua.zentix.incoming.nuclear.world.RuinContext$Grid.blast
+          5   1.2% ua.zentix.incoming.nuclear.world.RuinContext.blastsReady
+          4   1.0% ua.zentix.incoming.nuclear.world.RuinWindow.<init>
+== calm 20:45:00-20:55:00 UTC: Server thread samples 9224
+   incl incoming                         4901  53.1%
+   incl vanilla chunk map/tickets        2026  22.0%
+   incl vanilla entity tick               858   9.3%
+   incl vanilla DistanceManager           438   4.7%
+   incl vanilla chunk IO/serialize        348   3.8%
+   incl lithium                           339   3.7%
+   incl vanilla network                   233   2.5%
+   incl sable                             142   1.5%
+   incl vanilla light                     114   1.2%
+   incl vanilla entity tracker            101   1.1%
+   incl lss                                58   0.6%
+   incl create/aeronautics                 41   0.4%
+   incl servercore                         36   0.4%
+   incl sable entity tracking              34   0.4%
+   incl vanilla worldgen                   32   0.3%
+   incl almighty                           22   0.2%
+   incl xaero                              21   0.2%
+   incl opac                               21   0.2%
+   incl spark                               4   0.0%
+   incl groovy(almighty scripts)            2   0.0%
+   top self frames:
+        543   5.9% it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap$ValueIterator.next < net.minecraft.server.level.ChunkMap.processUnloads < net.minecraft.serve
+        380   4.1% ua.zentix.incoming.nuclear.world.Blast$Solver.open < ua.zentix.incoming.nuclear.world.Blast$Solver.decide < ua.zentix.incoming.nuclear.world.Blast$Sol
+        353   3.8% ua.zentix.incoming.nuclear.world.Blast$Solver.decide < ua.zentix.incoming.nuclear.world.Blast$Solver.run < ua.zentix.incoming.nuclear.world.Blast.solv
+        308   3.3% ua.zentix.incoming.nuclear.world.ChunkShot.mix < ua.zentix.incoming.nuclear.world.ChunkShot.rawPrint < ua.zentix.incoming.nuclear.world.ChunkShot.rawP
+        244   2.6% it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap$MapIterator.nextEntry < it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap$ValueIterato
+        211   2.3% ua.zentix.incoming.nuclear.world.Blast$Solver.run < ua.zentix.incoming.nuclear.world.Blast.solve < ua.zentix.incoming.nuclear.world.RuinContext$Grid.b
+        208   2.3% ua.zentix.incoming.nuclear.world.Blast$Solver.skyAir < ua.zentix.incoming.nuclear.world.Blast$Solver.run < ua.zentix.incoming.nuclear.world.Blast.solv
+        208   2.3% net.minecraft.server.level.ChunkMap.wrapOperation$cpn000$sable$wrapEntityTickingRange < net.minecraft.server.level.ChunkMap.tick < net.minecraft.serve
+        163   1.8% net.minecraft.world.level.Level.wrapOperation$dhh000$incoming$noteRemoved < net.minecraft.world.level.Level.tickBlockEntities < net.minecraft.server.l
+        147   1.6% net.minecraft.world.level.chunk.PalettedContainer.get < net.minecraft.world.level.chunk.PalettedContainer.get < net.minecraft.world.level.chunk.LevelC
+        140   1.5% ua.zentix.incoming.nuclear.world.Blast$Solver.aroundBreaks < ua.zentix.incoming.nuclear.world.Blast$Solver.run < ua.zentix.incoming.nuclear.world.Blas
+        138   1.5% net.minecraft.world.level.chunk.LevelChunk$RebindableTickingBlockEntityWrapper.tick < net.minecraft.world.level.Level.tickBlockEntities < net.minecraf
+   incoming methods (inclusive):
+       8812  95.5% ua.zentix.incoming.nuclear.world.ScarQueue.work
+       8608  93.3% ua.zentix.incoming.nuclear.world.RuinPlanner.blastsReady
+       4544  49.3% ua.zentix.incoming.work.WorkScheduler.onServerTick
+       4508  48.9% ua.zentix.incoming.nuclear.NuclearStrikes.work
+       4495  48.7% ua.zentix.incoming.nuclear.NuclearStrikes.tick
+       4492  48.7% ua.zentix.incoming.nuclear.world.NuclearWorld.tick
+       4433  48.1% ua.zentix.incoming.nuclear.world.NuclearWorld.afterFront
+       4423  48.0% ua.zentix.incoming.nuclear.world.ScarQueue.queue
+       4402  47.7% ua.zentix.incoming.nuclear.world.NuclearWorld.lambda$tick$9
+       4337  47.0% ua.zentix.incoming.nuclear.world.ScarQueue.ruin
+       4304  46.7% ua.zentix.incoming.nuclear.world.RuinContext.blastsReady
+       3656  39.6% ua.zentix.incoming.nuclear.world.RuinContext$Grid.blast
+== nuke_series 20:55:00-21:15:00 UTC: Server thread samples 22960
+   incl incoming                         9279  40.4%
+   incl vanilla chunk map/tickets        8499  37.0%
+   incl vanilla chunk IO/serialize       1559   6.8%
+   incl vanilla entity tick              1058   4.6%
+   incl vanilla DistanceManager          1041   4.5%
+   incl lss                               823   3.6%
+   incl sable                             776   3.4%
+   incl lithium                           655   2.9%
+   incl vanilla network                   611   2.7%
+   incl vanilla light                     554   2.4%
+   incl vanilla entity tracker            337   1.5%
+   incl sable entity tracking             151   0.7%
+   incl vanilla worldgen                  117   0.5%
+   incl xaero                              86   0.4%
+   incl servercore                         84   0.4%
+   incl opac                               81   0.4%
+   incl create/aeronautics                 54   0.2%
+   incl almighty                           37   0.2%
+   incl spark                              20   0.1%
+   incl groovy(almighty scripts)            6   0.0%
+   top self frames:
+       2455  10.7% it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap$ValueIterator.next < net.minecraft.server.level.ChunkMap.processUnloads < net.minecraft.serve
+        893   3.9% it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap$MapIterator.nextEntry < it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap$ValueIterato
+        640   2.8% ua.zentix.incoming.nuclear.world.ChunkShot.mix < ua.zentix.incoming.nuclear.world.ChunkShot.rawPrint < ua.zentix.incoming.nuclear.world.ChunkShot.rawP
+        478   2.1% net.minecraft.server.level.ChunkMap.wrapOperation$cpn000$sable$wrapEntityTickingRange < net.minecraft.server.level.ChunkMap.tick < net.minecraft.serve
+        434   1.9% ua.zentix.incoming.nuclear.world.Blast$Solver.decide < ua.zentix.incoming.nuclear.world.Blast$Solver.run < ua.zentix.incoming.nuclear.world.Blast.solv
+        402   1.8% net.minecraft.util.SimpleBitStorage.lithium$compact < net.minecraft.world.level.chunk.PalettedContainer.pack < net.minecraft.world.level.chunk.Palette
+        392   1.7% net.minecraft.world.level.Level.wrapOperation$dhh000$incoming$noteRemoved < net.minecraft.world.level.Level.tickBlockEntities < net.minecraft.server.l
+        392   1.7% ua.zentix.incoming.nuclear.world.Blast$Solver.open < ua.zentix.incoming.nuclear.world.Blast$Solver.decide < ua.zentix.incoming.nuclear.world.Blast$Sol
+        382   1.7% net.minecraft.server.level.ChunkHolder.isReadyForSaving < net.minecraft.server.level.ChunkMap.saveChunkIfNeeded < net.minecraft.server.level.ChunkMap.
+        360   1.6% net.minecraft.world.level.chunk.PalettedContainer.get < net.minecraft.world.level.chunk.PalettedContainer.get < net.minecraft.world.level.chunk.LevelC
+        290   1.3% net.minecraft.world.level.chunk.LevelChunk$RebindableTickingBlockEntityWrapper.tick < net.minecraft.world.level.Level.tickBlockEntities < net.minecraf
+        249   1.1% ua.zentix.incoming.nuclear.world.Blast$Solver.run < ua.zentix.incoming.nuclear.world.Blast.solve < ua.zentix.incoming.nuclear.world.RuinContext$Grid.b
+   incoming methods (inclusive):
+      12571  54.8% ua.zentix.incoming.nuclear.world.ScarQueue.work
+      10586  46.1% ua.zentix.incoming.nuclear.world.RuinPlanner.blastsReady
+       8150  35.5% ua.zentix.incoming.work.WorkScheduler.onServerTick
+       7838  34.1% ua.zentix.incoming.nuclear.NuclearStrikes.work
+       7780  33.9% ua.zentix.incoming.nuclear.NuclearStrikes.tick
+       7771  33.8% ua.zentix.incoming.nuclear.world.NuclearWorld.tick
+       7097  30.9% ua.zentix.incoming.nuclear.world.NuclearWorld.afterFront
+       6719  29.3% ua.zentix.incoming.nuclear.world.ScarQueue.queue
+       6023  26.2% ua.zentix.incoming.nuclear.world.NuclearWorld.lambda$tick$9
+       5488  23.9% ua.zentix.incoming.nuclear.world.ScarQueue.ruin
+       5293  23.1% ua.zentix.incoming.nuclear.world.RuinContext.blastsReady
+       4472  19.5% ua.zentix.incoming.nuclear.world.RuinContext$Grid.blast
+== tp_stall 21:05:02-21:05:07 UTC: Server thread samples 45
+   incl vanilla chunk map/tickets          28  62.2%
+   incl incoming                           17  37.8%
+   incl vanilla chunk IO/serialize         17  37.8%
+   incl sable                               4   8.9%
+   incl vanilla DistanceManager             4   8.9%
+   incl vanilla light                       3   6.7%
+   incl lss                                 3   6.7%
+   incl vanilla entity tracker              2   4.4%
+   incl vanilla network                     2   4.4%
+   incl vanilla worldgen                    1   2.2%
+   top self frames:
+          6  13.3% net.minecraft.util.SimpleBitStorage.lithium$compact < net.minecraft.world.level.chunk.PalettedContainer.pack < net.minecraft.world.level.chunk.Palette
+          3   6.7% it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap$MapIterator.nextEntry < it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap$ValueIterato
+          2   4.4% net.minecraft.server.level.ChunkMap$TrackedEntity.updatePlayer < net.minecraft.server.level.ChunkMap.move < net.minecraft.server.level.ServerChunkCach
+          2   4.4% dev.vox.lss.networking.server.SectionSerializer.hasNonZero < dev.vox.lss.networking.server.SectionSerializer.hasNonZeroData < dev.vox.lss.networking.s
+          1   2.2% net.minecraft.world.phys.AABB.intersects < net.minecraft.world.level.entity.EntitySection.getEntities < net.minecraft.world.level.entity.EntitySection
+          1   2.2% it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.get < net.minecraft.world.level.entity.EntitySectionStorage.forEachAccessibleNonEmptySection < net.
+          1   2.2% net.minecraft.world.level.lighting.DataLayerStorageMap.getLayer < net.minecraft.world.level.lighting.LayerLightSectionStorage.getDataLayer < net.minec
+          1   2.2% ua.zentix.incoming.nuclear.world.RuinContext.key < ua.zentix.incoming.nuclear.world.RuinContext.shadow < ua.zentix.incoming.nuclear.world.RuinContext.
+          1   2.2% net.minecraft.server.level.ChunkMap.wrapOperation$cpn000$sable$wrapEntityTickingRange < net.minecraft.server.level.ChunkMap.tick < net.minecraft.serve
+          1   2.2% ua.zentix.incoming.nuclear.world.BlastBody.object < net.minecraft.world.level.Level.lambda$getEntities$1 < net.minecraft.util.AbortableIterationConsum
+          1   2.2% it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap$ValueIterator.next < net.minecraft.server.level.ChunkMap.processUnloads < net.minecraft.serve
+          1   2.2% net.minecraft.world.level.storage.DimensionDataStorage.computeIfAbsent < ua.zentix.incoming.grid.PowerGrid.get < ua.zentix.incoming.grid.ChunkLights.a
+   incoming methods (inclusive):
+         11  24.4% ua.zentix.incoming.work.WorkScheduler.onServerTick
+          9  20.0% ua.zentix.incoming.nuclear.world.NuclearWorld.tick
+          9  20.0% ua.zentix.incoming.nuclear.NuclearStrikes.tick
+          9  20.0% ua.zentix.incoming.nuclear.NuclearStrikes.work
+          8  17.8% ua.zentix.incoming.nuclear.world.BlastFront.advance
+          6  13.3% ua.zentix.incoming.nuclear.world.ScarQueue.work
+          6  13.3% ua.zentix.incoming.work.UnitQueue.work
+          5  11.1% ua.zentix.incoming.nuclear.world.NuclearWorld.afterFront
+          4   8.9% ua.zentix.incoming.nuclear.world.ScarQueue.queue
+          3   6.7% ua.zentix.incoming.compat.VoxyLods.send
+          3   6.7% ua.zentix.incoming.nuclear.world.NuclearWorld.lambda$tick$9
+          3   6.7% ua.zentix.incoming.work.BlockLighting$Batch.advance
+== tick2s 21:13:06-21:13:09 UTC: Server thread samples 7
+   incl vanilla chunk map/tickets           5  71.4%
+   incl vanilla DistanceManager             2  28.6%
+   incl vanilla chunk IO/serialize          1  14.3%
+   top self frames:
+          1  14.3% net.minecraft.server.level.Ticket.compareTo < net.minecraft.server.level.Ticket.compareTo < java.util.Comparators$NaturalOrderComparator.compare
+          1  14.3% net.minecraft.server.level.ChunkMap.wrapOperation$cpn000$sable$wrapEntityTickingRange < net.minecraft.server.level.ChunkMap.tick < net.minecraft.serve
+          1  14.3% net.minecraft.world.level.block.Block$BlockStatePairKey.equals < it.unimi.dsi.fastutil.objects.Object2ByteLinkedOpenHashMap.getAndMoveToFirst < net.mi
+          1  14.3% java.lang.String.length < net.mehvahdjukaar.moonlight.core.misc.ResourceLocationSanityCheck.validateNamespace < net.minecraft.resources.ResourceLocati
+          1  14.3% net.minecraft.server.level.GenerationChunkHolder.getChunkIfPresentUnchecked < net.minecraft.server.level.GenerationChunkHolder.getLatestChunk < net.mi
+          1  14.3% java.lang.Long.compare < net.minecraft.world.ticks.ScheduledTick.lambda$static$0 < java.util.PriorityQueue.siftDownUsingComparator
+          1  14.3% it.unimi.dsi.fastutil.objects.Reference2IntArrayMap.getInt < malte0811.ferritecore.fastmap.FastMap.getKeyFor < malte0811.ferritecore.fastmap.FastMap.g
+   incoming methods (inclusive):
+== kt10_series 21:17:00-21:24:30 UTC: Server thread samples 6959
+   incl incoming                         3036  43.6%
+   incl vanilla chunk map/tickets        2079  29.9%
+   incl vanilla entity tick              1113  16.0%
+   incl vanilla chunk IO/serialize        753  10.8%
+   incl lithium                           561   8.1%
+   incl vanilla DistanceManager           399   5.7%
+   incl vanilla network                   258   3.7%
+   incl vanilla light                     254   3.6%
+   incl sable                             224   3.2%
+   incl lss                               141   2.0%
+   incl vanilla entity tracker             77   1.1%
+   incl vanilla worldgen                   60   0.9%
+   incl xaero                              36   0.5%
+   incl opac                               35   0.5%
+   incl servercore                         28   0.4%
+   incl sable entity tracking              25   0.4%
+   incl create/aeronautics                 21   0.3%
+   incl spark                               9   0.1%
+   incl almighty                            8   0.1%
+   incl vanilla save                        1   0.0%
+   top self frames:
+        358   5.1% it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap$ValueIterator.next < net.minecraft.server.level.ChunkMap.processUnloads < net.minecraft.serve
+        325   4.7% ua.zentix.incoming.nuclear.world.ChunkShot.mix < ua.zentix.incoming.nuclear.world.ChunkShot.rawPrint < ua.zentix.incoming.nuclear.world.ChunkShot.rawP
+        189   2.7% net.minecraft.util.SimpleBitStorage.lithium$compact < net.minecraft.world.level.chunk.PalettedContainer.pack < net.minecraft.world.level.chunk.Palette
+        174   2.5% net.minecraft.server.level.ChunkMap.wrapOperation$cpn000$sable$wrapEntityTickingRange < net.minecraft.server.level.ChunkMap.tick < net.minecraft.serve
+        138   2.0% net.minecraft.world.level.chunk.PalettedContainer.get < net.minecraft.world.level.chunk.PalettedContainer.get < net.minecraft.world.level.chunk.LevelC
+        136   2.0% ua.zentix.incoming.nuclear.world.ChunkShot.mix < ua.zentix.incoming.nuclear.world.ChunkShot.rawPrint < ua.zentix.incoming.nuclear.world.ChunkShot.<ini
+        135   1.9% it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap$MapIterator.nextEntry < it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap$ValueIterato
+        123   1.8% ua.zentix.incoming.nuclear.world.ChunkShot.rawPrint < ua.zentix.incoming.nuclear.world.ChunkShot.rawPrint < ua.zentix.incoming.nuclear.world.ChunkShot
+         85   1.2% net.minecraft.world.level.chunk.LevelChunk$RebindableTickingBlockEntityWrapper.tick < net.minecraft.world.level.Level.tickBlockEntities < net.minecraf
+         84   1.2% net.minecraft.world.level.Level.wrapOperation$dhh000$incoming$noteRemoved < net.minecraft.world.level.Level.tickBlockEntities < net.minecraft.server.l
+         72   1.0% net.minecraft.world.level.entity.EntitySectionStorage$Anonymous$8fc12bc9b91f442faffe52a67fbe831e.computeNext < net.minecraft.world.level.entity.Entity
+         66   0.9% net.minecraft.server.level.ChunkHolder.isReadyForSaving < net.minecraft.server.level.ChunkMap.saveChunkIfNeeded < net.minecraft.server.level.ChunkMap.
+   incoming methods (inclusive):
+       2901  41.7% ua.zentix.incoming.nuclear.world.ScarQueue.work
+       2390  34.3% ua.zentix.incoming.work.WorkScheduler.onServerTick
+       2382  34.2% ua.zentix.incoming.nuclear.world.RuinContext.submit
+       2237  32.1% ua.zentix.incoming.nuclear.NuclearStrikes.work
+       2220  31.9% ua.zentix.incoming.nuclear.NuclearStrikes.tick
+       2214  31.8% ua.zentix.incoming.nuclear.world.NuclearWorld.tick
+       2057  29.6% ua.zentix.incoming.nuclear.world.NuclearWorld.afterFront
+       1947  28.0% ua.zentix.incoming.nuclear.world.ScarQueue.queue
+       1305  18.8% ua.zentix.incoming.nuclear.world.ChunkShot.rawPrint
+       1236  17.8% ua.zentix.incoming.nuclear.world.RuinContext.grid
+       1184  17.0% ua.zentix.incoming.nuclear.world.RuinContext.shot
+        987  14.2% ua.zentix.incoming.nuclear.world.NuclearWorld.lambda$tick$9
+== after 21:25:00-21:40:00 UTC: Server thread samples 5955
+   incl incoming                         3337  56.0%
+   incl vanilla chunk map/tickets        2448  41.1%
+   incl vanilla chunk IO/serialize        800  13.4%
+   incl vanilla DistanceManager           464   7.8%
+   incl sable                             233   3.9%
+   incl lithium                           214   3.6%
+   incl vanilla light                     169   2.8%
+   incl vanilla network                   146   2.5%
+   incl lss                                62   1.0%
+   incl vanilla worldgen                   58   1.0%
+   incl xaero                              24   0.4%
+   incl opac                               24   0.4%
+   incl servercore                         20   0.3%
+   incl create/aeronautics                 14   0.2%
+   incl almighty                           13   0.2%
+   incl spark                              11   0.2%
+   incl groovy(almighty scripts)            1   0.0%
+   incl vanilla save                        1   0.0%
+   incl mapsyncer                           1   0.0%
+   incl almighty rules/scripts              1   0.0%
+   top self frames:
+        496   8.3% it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap$ValueIterator.next < net.minecraft.server.level.ChunkMap.processUnloads < net.minecraft.serve
+        368   6.2% net.minecraft.server.level.ChunkMap.wrapOperation$cpn000$sable$wrapEntityTickingRange < net.minecraft.server.level.ChunkMap.tick < net.minecraft.serve
+        190   3.2% net.minecraft.util.SimpleBitStorage.lithium$compact < net.minecraft.world.level.chunk.PalettedContainer.pack < net.minecraft.world.level.chunk.Palette
+        178   3.0% ua.zentix.incoming.nuclear.world.ChunkShot.mix < ua.zentix.incoming.nuclear.world.ChunkShot.rawPrint < ua.zentix.incoming.nuclear.world.ChunkShot.<ini
+        175   2.9% it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap$MapIterator.nextEntry < it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap$ValueIterato
+        135   2.3% net.minecraft.world.level.entity.EntitySectionStorage$Anonymous$8fc12bc9b91f442faffe52a67fbe831e.computeNext < net.minecraft.world.level.entity.Entity
+        115   1.9% ua.zentix.incoming.nuclear.world.ChunkShot.mix < ua.zentix.incoming.nuclear.world.ChunkShot.rawPrint < ua.zentix.incoming.nuclear.world.ChunkShot.rawP
+        114   1.9% net.minecraft.world.level.entity.EntityLookup.getEntities < net.minecraft.world.level.entity.LevelEntityGetterAdapter.get < dev.ryanhcode.sable.util.S
+        104   1.7% java.util.ImmutableCollections$ListItr.next < java.lang.Iterable.forEach < net.neoforged.neoforge.network.bundle.BundlePacketUtils.flatten
+         84   1.4% it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap.get < ua.zentix.incoming.nuclear.world.Blast.props < ua.zentix.incoming.nuclear.world.Blast.
+         80   1.3% ua.zentix.incoming.nuclear.world.Blast$Solver.aroundBreaks < ua.zentix.incoming.nuclear.world.Blast$Solver.run < ua.zentix.incoming.nuclear.world.Blas
+         71   1.2% ua.zentix.incoming.nuclear.world.Blast.props < ua.zentix.incoming.nuclear.world.Blast.ensure < ua.zentix.incoming.nuclear.world.ChunkShot.ensure
+   incoming methods (inclusive):
+       4623  77.6% ua.zentix.incoming.nuclear.world.ScarQueue.work
+       2477  41.6% ua.zentix.incoming.work.WorkScheduler.onServerTick
+       2401  40.3% ua.zentix.incoming.nuclear.NuclearStrikes.work
+       2391  40.2% ua.zentix.incoming.nuclear.NuclearStrikes.tick
+       2390  40.1% ua.zentix.incoming.nuclear.world.NuclearWorld.tick
+       2342  39.3% ua.zentix.incoming.nuclear.world.NuclearWorld.afterFront
+       2339  39.3% ua.zentix.incoming.nuclear.world.ScarQueue.queue
+       2314  38.9% ua.zentix.incoming.nuclear.world.NuclearWorld.lambda$tick$9
+       1576  26.5% ua.zentix.incoming.nuclear.world.RuinPlanner.blastsReady
+       1537  25.8% ua.zentix.incoming.nuclear.world.RuinContext.submit
+       1074  18.0% ua.zentix.incoming.work.UnitQueue.work
+       1051  17.6% ua.zentix.incoming.nuclear.world.ScarQueue.ruin

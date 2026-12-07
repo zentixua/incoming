@@ -1,0 +1,23 @@
+== Mod errors and warnings: 0
+
+== Work budget: 0
+
+== Mod loading: 0
+
+== Strikes and nuclear detonations: 0
+
+== Collapse: replans, stops, claim-kept plans: 0
+
+== Server lateness: 0
+
+== Projectiles: lost targets, self-destruction, interceptions: 0
+
+== Legacy datapack migration: 0
+
+== Unknown sounds: 0
+
+== Sable sub-levels (added/removed): 0
+
+== Player chat: 0
+
+== Player connections: 0
