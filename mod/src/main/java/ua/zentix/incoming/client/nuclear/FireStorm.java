@@ -271,10 +271,9 @@ public final class FireStorm {
     private int[] rank = new int[0];
     /** Weighing turn; first-pass reading position (cells before it were read at least once). */
     private int surveyAt, readAt;
-    /** Cells to read again (ring of {@link #queued} from {@link #head}), each once ({@link #inQueue}). */
-    private int[] queue = new int[0];
-    private boolean[] inQueue = new boolean[0];
-    private int head, queued, retryAt;
+    /** Cells to read again. */
+    private SurveyQueue queue = new SurveyQueue(0);
+    private int retryAt;
     /** {@link GroundChanges} read up to here. */
     private long changes;
     private long reads;
@@ -414,10 +413,10 @@ public final class FireStorm {
     /** Zone cells read per {@link #survey} tick: full 15 kt zone in 7 seconds; also the cells weighed per tick. */
     static final int SURVEY_CELLS = 128;
     /**
-     * Zone cells read per client tick for all detonations together ({@link FireStorms#tick}): one storm surveys at
-     * {@link #SURVEY_CELLS}, several share this; a surveyed zone reads nothing.
+     * Zone cells read per client tick for all detonations together ({@link FireStorms#tick}), in even shares of at most
+     * {@link #SURVEY_CELLS}; a surveyed zone reads nothing.
      */
-    static final int TICK_BUDGET = 2 * SURVEY_CELLS;
+    static final int TICK_BUDGET = 4 * SURVEY_CELLS;
     /** Cells with points still unknown are retried in turn, the whole zone per this many ticks (a source that tells no change). */
     static final int RETRY_TICKS = 6000;
     /** Points per cell side (3 × 3). */
@@ -442,8 +441,8 @@ public final class FireStorm {
      * fills or whose map tile reads water would otherwise mark every unseen cell wet within one survey sweep, and the whole storm would
      * go out while the city still burns. {@code ticks} — detonation clock.
      * <p>
-     * Reading costs the world's blocks and tiles, weighing a cell costs nine stored points: a point is read once (at most
-     * {@code budget} cells a tick, returned) and again only where {@link GroundChanges} says its ground changed or first became known,
+     * Reading costs the world's blocks and tiles, weighing a cell costs nine stored points: at most {@code budget} cells are
+     * read a tick (returned); a point is read once and again only where {@link GroundChanges} says its ground changed or first became known,
      * or while it is unknown once per {@link #RETRY_TICKS}; a point read as water or land keeps that reading until its ground changes.
      * Unsettled cells are weighed {@link #SURVEY_CELLS} a tick in turn from what their points hold (the land share follows
      * {@link #landFuel} as more land is classified).
@@ -465,9 +464,8 @@ public final class FireStorm {
             rank = new int[order.length];
             for (int k = 0; k < order.length; k++) rank[order[k]] = k;
             readAt = surveyAt = 0;
-            queue = new int[g.index.length];
-            inQueue = new boolean[g.index.length];
-            head = queued = retryAt = 0;
+            queue = new SurveyQueue(g.index.length);
+            retryAt = 0;
             changes = GroundChanges.head();
             // a map filled before the first survey treated everything as land: refill immediately
             filledAt = Double.NaN;
@@ -484,14 +482,14 @@ public final class FireStorm {
         while (read < budget) {
             int k;
             if (readAt < order.length) k = order[readAt++];
-            else if (queued > 0) k = dequeue();
+            else if (!queue.isEmpty()) k = queue.poll();
             else break;
             if (frozen[k]) continue;
             read++;
+            reads++;
             readCell(g, k, surface, b, half, ticks);
             weigh(k, water.under());
         }
-        reads += read;
         // weigh in turn: the land share changes as other cells are classified
         int n = Math.min(SURVEY_CELLS, g.index.length);
         for (int s = 0; s < n; s++) {
@@ -571,20 +569,9 @@ public final class FireStorm {
         return false;
     }
 
-    /** Cell k into the reading queue: only a settled-free cell the first pass has read, once. */
+    /** Cell k into the reading queue: only an unsettled cell the first pass has read. */
     private void enqueue(int k) {
-        if (frozen[k] || inQueue[k] || rank[k] >= readAt) return;
-        inQueue[k] = true;
-        queue[(head + queued) % queue.length] = k;
-        queued++;
-    }
-
-    private int dequeue() {
-        int k = queue[head];
-        head = (head + 1) % queue.length;
-        queued--;
-        inQueue[k] = false;
-        return k;
+        if (!frozen[k] && rank[k] < readAt) queue.add(k);
     }
 
     /** Zone cells read so far (the cost check: a surveyed zone reads none). */

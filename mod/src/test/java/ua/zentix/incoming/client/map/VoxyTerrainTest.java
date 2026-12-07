@@ -74,6 +74,30 @@ class VoxyTerrainTest {
         assertEquals(engine.acquired, engine.released, "each section released");
     }
 
+    /**
+     * Voxy tells no change for data it first holds: a section column read for the first time is reported once as known ground
+     * ({@link TerrainSource#known}), its block area, so ground surveys that keep what they read learn it at once.
+     */
+    @Test
+    void firstReadIsReportedAsKnownGround() {
+        int grass = engine.mapper.id(Blocks.GRASS_BLOCK.defaultBlockState());
+        put(0, -40, 120, -3, grass);
+        VoxyTerrain t = new VoxyTerrain(null, -64, 320);
+        assertTrue(t.active());
+        List<int[]> got = new java.util.ArrayList<>();
+        t.known(null, (x0, z0, x1, z1) -> got.add(new int[]{x0, z0, x1, z1}));
+        assertTrue(got.isEmpty(), "nothing read, nothing known");
+        assertNotNull(t.open(null, 0).column(-40, -3));
+        t.known(null, (x0, z0, x1, z1) -> got.add(new int[]{x0, z0, x1, z1}));
+        assertEquals(1, got.size());
+        int[] a = got.get(0);
+        assertTrue(a[0] <= -40 && a[2] >= -40 && a[1] <= -3 && a[3] >= -3, "the column's area " + java.util.Arrays.toString(a));
+        assertEquals(VoxyColumns.SIDE - 1, a[2] - a[0]);
+        got.clear();
+        t.known(null, (x0, z0, x1, z1) -> got.add(new int[]{x0, z0, x1, z1}));
+        assertTrue(got.isEmpty(), "reported once");
+    }
+
     @Test
     void coarseTileReadsCoarseSections() {
         int stone = engine.mapper.id(Blocks.STONE.defaultBlockState());

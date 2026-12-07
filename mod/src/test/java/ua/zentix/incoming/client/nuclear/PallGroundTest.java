@@ -257,6 +257,59 @@ class PallGroundTest {
         assertEquals(17, g.survey(0, 0, 0, hills, null, null, null, 17));
         assertEquals(0, g.survey(0, 0, 0, hills, null, null, null, 0));
         assertEquals(PallGround.PER_TICK, g.survey(0, 0, 0, hills, null, null, null, PallGround.PER_TICK));
+        assertEquals(17 + PallGround.PER_TICK, g.reads());
+    }
+
+    /**
+     * Eleven detonations at once: the tick reads no more than {@link PallGround#TICK_BUDGET} cells, and every map is read
+     * through in the time the budget allows, none starved by the younger ones.
+     */
+    @Test
+    void aSalvoKeepsTheTickBudgetAndFillsEveryMap() {
+        int n = 11;
+        PallGround[] maps = new PallGround[n];
+        for (int i = 0; i < n; i++) maps[i] = ground();
+        Sightline.Heights hills = (x, z) -> 80 + 30 * Math.sin(x / 700.0);
+        int cells = PallGround.SIDE * PallGround.SIDE, ticks = (n * cells + PallGround.TICK_BUDGET - 1) / PallGround.TICK_BUDGET;
+        for (int t = 0; t < ticks; t++) {
+            int left = PallGround.TICK_BUDGET;
+            for (int i = 0; i < n; i++) left -= maps[i].survey(0, 0, 0, hills, null, null, null, SurveyQueue.share(left, i, n, PallGround.PER_TICK));
+            assertTrue(left >= 0, "tick " + t + " over budget");
+        }
+        for (int i = 0; i < n; i++) assertEquals(cells, maps[i].reads(), "map " + i + " read through");
+    }
+
+    /** Rereads are shared evenly, youngest first: what one survey leaves goes to the older ones, none starves. */
+    @Test
+    void rereadsAreSharedEvenly() {
+        int left = PallGround.TICK_BUDGET, n = 11;
+        int[] got = new int[n];
+        for (int i = 0; i < n; i++) left -= got[i] = SurveyQueue.share(left, i, n, PallGround.PER_TICK);
+        for (int i = 0; i < n; i++) assertTrue(got[i] >= PallGround.TICK_BUDGET / n, "survey " + i + " gets " + got[i]);
+        assertEquals(0, left);
+        // a survey with nothing to reread leaves its share to the next
+        left = PallGround.TICK_BUDGET;
+        int first = SurveyQueue.share(left, 0, 2, PallGround.PER_TICK);
+        assertEquals(PallGround.PER_TICK, SurveyQueue.share(left, 1, 2, PallGround.PER_TICK), "nothing spent by the first: " + first);
+    }
+
+    /** After {@link GroundChanges#all} (and {@link GroundChanges#reset}) each map is read again once, not on every tick after it. */
+    @Test
+    void wholeChangeRereadsOnce() {
+        PallGround g = ground();
+        Sightline.Heights hills = (x, z) -> 80 + 30 * Math.sin(x / 700.0);
+        surveyAll(g, hills);
+        GroundChanges.all();
+        surveyAll(g, hills);
+        long read = g.reads();
+        for (int i = 0; i < 100; i++) g.survey(0, 0, 0, hills, null);
+        assertEquals(read, g.reads(), "a reread map stays read");
+        assertTrue(read >= 2L * PallGround.SIDE * PallGround.SIDE, "the whole map was read again: " + read);
+        GroundChanges.reset();
+        surveyAll(g, hills);
+        read = g.reads();
+        for (int i = 0; i < 100; i++) g.survey(0, 0, 0, hills, null);
+        assertEquals(read, g.reads(), "after a reset too");
     }
 
     /**

@@ -45,7 +45,8 @@ import java.util.stream.IntStream;
  * {@link FireStorm#survey}). Refill the map at most once per second and only after learning something (changed water resolution beneath
  * ground zero — immediately); upload by {@link #version} ({@code PallPass}, RGBA16F: height, water, hard ground, sand). Per-frame cost:
  * map samples along rays into empty space and a water sample per pall ray step where water exists below; per-tick cost — up to
- * {@link #PER_TICK} cells of four columns while cells are new or changed, none once the map is known.
+ * {@link #PER_TICK} cells of four columns while cells are new or changed, at most {@link #TICK_BUDGET} for all detonations
+ * together, none once the map is known.
  */
 public final class PallGround {
     /** Cells per map side. */
@@ -55,10 +56,10 @@ public final class PallGround {
     /** Cells per tick: the full map in 6.4 s. */
     static final int PER_TICK = 128;
     /**
-     * Cells read per client tick for all detonations together ({@link ClientNuclear}): one detonation surveys at
-     * {@link #PER_TICK}, several share this; settled maps read nothing.
+     * Cells read per client tick for all detonations together ({@link ClientNuclear}), in even shares of at most
+     * {@link #PER_TICK}: up to four maps fill at full pace, eleven bursting together in 18 s; settled maps read nothing.
      */
-    static final int TICK_BUDGET = 2 * PER_TICK;
+    static final int TICK_BUDGET = 4 * PER_TICK;
     /**
      * Cells with columns still unknown are retried in turn, the whole map per this many ticks: a terrain source that reports no
      * change (sources report chunks they change, tiles their first terrain) is learned within five minutes.
@@ -120,10 +121,9 @@ public final class PallGround {
     private boolean dirty;
     /** Whether a cell's columns were all known at its last reading ({@link #survey}): otherwise it is retried. */
     private boolean[] settled = new boolean[SIDE * SIDE];
-    /** Cells to read again (ring of {@link #queued} from {@link #head}), each once ({@link #inQueue}). */
-    private final int[] queue = new int[SIDE * SIDE];
-    private final boolean[] inQueue = new boolean[SIDE * SIDE];
-    private int head, queued, retryAt;
+    /** Cells to read again. */
+    private final SurveyQueue queue = new SurveyQueue(SIDE * SIDE);
+    private int retryAt;
     /** {@link GroundChanges} read up to here. */
     private long changes = GroundChanges.head();
     private long reads;
@@ -252,9 +252,10 @@ public final class PallGround {
             while (read < budget) {
                 int i;
                 if (next < ORDER.length) i = ORDER[next++];
-                else if (queued > 0) i = dequeue();
+                else if (!queue.isEmpty()) i = queue.poll();
                 else break;
                 read++;
+                reads++;
                 boolean all = true;
                 if (heights != null) {
                     double h = measure(i, heights::at);
@@ -279,7 +280,6 @@ public final class PallGround {
                 settled[i] = all;
             }
         }
-        reads += read;
         if (grew || (float) pall.under() != filledUnder || ++sinceFill >= FILL_TICKS && dirty) fill();
         return read;
     }
@@ -298,20 +298,9 @@ public final class PallGround {
         for (int k = 0; k < next; k++) enqueue(ORDER[k]);
     }
 
-    /** Cell i into the reading queue, unless the first pass has yet to reach it or it waits there already. */
+    /** Cell i into the reading queue, unless the first pass has yet to reach it. */
     private void enqueue(int i) {
-        if (inQueue[i] || RANK[i] >= next) return;
-        inQueue[i] = true;
-        queue[(head + queued) % queue.length] = i;
-        queued++;
-    }
-
-    private int dequeue() {
-        int i = queue[head];
-        head = (head + 1) % queue.length;
-        queued--;
-        inQueue[i] = false;
-        return i;
+        if (RANK[i] < next) queue.add(i);
     }
 
     /** Cells read so far (the cost check: a settled map reads none). */
@@ -389,8 +378,8 @@ public final class PallGround {
             // new cells: the first pass again, outward from ground zero
             next = 0;
             settled = new boolean[SIDE * SIDE];
-            Arrays.fill(inQueue, false);
-            head = queued = retryAt = 0;
+            queue.clear();
+            retryAt = 0;
         }
         half = h;
         cell = c;

@@ -19,6 +19,7 @@ import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.world.Kindling;
 import ua.zentix.incoming.registry.ModTags;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
@@ -89,14 +90,18 @@ final class FireStorms {
             a.storm.gate(was + GATE_RATE * (a.storm.trust() - was));
         }
         if (level == null) return;
-        // fuel survey: FireStorm.TICK_BUDGET cells for all storms together, the youngest first; surveyed zones read nothing
+        // fuel survey: FireStorm.TICK_BUDGET cells for all storms together in even shares, the youngest first (what one
+        // leaves goes to the older); surveyed zones read nothing
         SURVEYS.clear();
         SURVEYS.addAll(all);
-        if (SURVEYS.size() > 1) SURVEYS.sort(java.util.Comparator.comparingDouble(a -> a.ticks(0)));
+        if (SURVEYS.size() > 1) SURVEYS.sort(Comparator.comparingDouble(a -> a.ticks(0)));
         FireStorm.Surface surface = surface(level);
-        net.minecraft.world.phys.Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         int left = FireStorm.TICK_BUDGET;
-        for (ClientNuclear.Active a : SURVEYS) left -= a.storm.survey(surface, a.water, eye, a.ticks(0), Math.min(FireStorm.SURVEY_CELLS, left));
+        for (int i = 0, n = SURVEYS.size(); i < n; i++) {
+            ClientNuclear.Active a = SURVEYS.get(i);
+            left -= a.storm.survey(surface, a.water, eye, a.ticks(0), SurveyQueue.share(left, i, n, FireStorm.SURVEY_CELLS));
+        }
         SURVEYS.clear();
     }
 

@@ -17,11 +17,11 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.client.far.GroundChanges;
 import ua.zentix.incoming.registry.ModItems;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 
-import ua.zentix.incoming.client.far.GroundChanges;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -133,6 +133,11 @@ public final class TerrainTiles {
 
         boolean has(int i) {
             return height[i] != NONE;
+        }
+
+        /** Same height, colour and water in every column (what ground surveys read). */
+        boolean sameAs(Columns o) {
+            return Arrays.equals(height, o.height) && Arrays.equals(color, o.color) && Arrays.equals(depth, o.depth);
         }
 
         void set(int i, TerrainSource.Column c) {
@@ -389,6 +394,7 @@ public final class TerrainTiles {
                 changed(layer, chunkX, chunkZ);
                 GroundChanges.tile(chunkX, chunkZ, SIZE);
             });
+            layer.source.known(current, GroundChanges::area);
         }
         if (++ticks % PREFETCH_PERIOD == 0) {
             boolean shown = shownAt != 0 && System.nanoTime() - shownAt < SHOWN_NS;
@@ -1064,8 +1070,8 @@ public final class TerrainTiles {
             }
         }
         if (c == null) return;
-        // a tile's first terrain: columns that read unknown may be known now
-        if (t.columns == null && !c.empty()) {
+        // new terrain in a tile (first build, a rebuild after a source change or refresh): what surveys read may differ now
+        if (!c.empty() && (t.columns == null || !c.sameAs(t.columns))) {
             int span = SIZE << b.key.level();
             GroundChanges.area(b.key.tx() * span, b.key.tz() * span, (b.key.tx() + 1) * span - 1, (b.key.tz() + 1) * span - 1);
         }

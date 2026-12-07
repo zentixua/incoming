@@ -9,6 +9,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.MapColor;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.client.far.GroundChanges;
 import ua.zentix.incoming.util.Terrain;
 
 import java.util.HashSet;
@@ -42,7 +43,7 @@ final class LoadedChunksTerrain implements TerrainSource {
         }
         arrived.add(e.getChunk().getPos().toLong());
         // the chunk's columns are known now, or changed (a resent chunk)
-        ua.zentix.incoming.client.far.GroundChanges.chunk(e.getChunk().getPos().x, e.getChunk().getPos().z);
+        GroundChanges.chunk(e.getChunk().getPos().x, e.getChunk().getPos().z);
     }
 
     /** World exit: do not retain it. */

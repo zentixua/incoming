@@ -168,25 +168,32 @@ class SurveyCostProbeTest {
 
     /**
      * One client tick of both surveys, as {@code ClientNuclear.survey} and {@code FireStorms.tick} call them (after the fix: one
-     * budget for all detonations, youngest first; here all are the same age); terrain reads counted in the world.
+     * budget for rereads, shared evenly, youngest first; here all are the same age); terrain reads counted in the world.
      */
     private static void tick(List<Live> all, World w, Sightline.Heights heights, FarTerrain.Water water, FarTerrain.Water hard,
                              FarTerrain.Water sand, FireStorm.Surface surface, Vec3 eye, double ticks) {
         try {
             int left = GROUND_SHARE;
-            for (Live l : all) {
+            for (int i = 0, n = all.size(); i < n; i++) {
+                Live l = all.get(i);
                 double seen = Math.hypot(eye.x - l.d().burst().x, eye.z - l.d().burst().z);
                 if (GROUND_BUDGET == null) l.ground().survey(ticks, 0, seen, heights, water, hard, sand);
-                else left -= (int) GROUND_BUDGET.invoke(l.ground(), ticks, 0.0, seen, heights, water, hard, sand, Math.min(PallGround.PER_TICK, left));
+                else left -= (int) GROUND_BUDGET.invoke(l.ground(), ticks, 0.0, seen, heights, water, hard, sand, share(left, i, n, PallGround.PER_TICK));
             }
             left = STORM_SHARE;
-            for (Live l : all) {
+            for (int i = 0, n = all.size(); i < n; i++) {
+                Live l = all.get(i);
                 if (STORM_BUDGET == null) l.storm().survey(surface, l.water(), eye, ticks);
-                else left -= (int) STORM_BUDGET.invoke(l.storm(), surface, l.water(), eye, ticks, Math.min(FireStorm.SURVEY_CELLS, left));
+                else left -= (int) STORM_BUDGET.invoke(l.storm(), surface, l.water(), eye, ticks, share(left, i, n, FireStorm.SURVEY_CELLS));
             }
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** {@code SurveyQueue.share}, copied: the probe also runs on the code before the fix. */
+    private static int share(int left, int i, int n, int cap) {
+        return Math.min(cap, (left + n - i - 1) / (n - i));
     }
 
     /** {@link #TICKS} ticks with {@code changes} raid chunks a tick (a crater at tick 600 when raiding): mean ms, p99 ms, reads a tick. */

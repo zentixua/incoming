@@ -184,10 +184,12 @@ Ruins and `nuclear/world/`: `nuclear-world.md`. Ground fallout and ground fields
 ## Ground surveys
 - `PallGround` (map cells, 4 columns) and `FireStorm` (zone cells, 3 × 3 points) read the client's ground once, then only
   where `far/GroundChanges` logs a change or first knowledge (client chunk arrival or block change via
-  `ClientBlockChangeMixin`, a LOD source's changed chunk, a map tile's first terrain), after a remap, or, while still
-  unknown, in a trickle of one turn per `RETRY_TICKS` (5 min). All detonations share one budget a tick (`TICK_BUDGET`,
-  youngest first): a sweep rereading every live map costs ~3 ms a tick with 11 detonations (`SurveyCostProbeTest`).
-  `FireStorm` weighs cells from stored points in turn (`landFuel` moves); a new terrain source must report its changes.
+  `ClientBlockChangeMixin`, a LOD source's changed chunk, data a source first holds (`TerrainSource.known`: Voxy has no
+  change events), a map tile's new terrain), after a remap, or, while still unknown, in a trickle of one turn per
+  `RETRY_TICKS` (5 min). All reads share one budget a tick (`TICK_BUDGET`, four maps at full pace; `SurveyQueue.share`:
+  even shares, youngest first; 11 bursting together fill in 18 s): exempt first passes or a sweep rereading every live map
+  cost ~3 ms a tick with 11 detonations (`SurveyCostProbeTest`), and a remap restarts a first pass. `FireStorm` weighs cells from stored points in turn (`landFuel` moves); a
+  new terrain source must report its changes and first data.
 
 ## Pitfalls: mushroom render
 - Far clip is `renderDistance × 4`: sphere and sky beyond are compressed (`NukeRenderer`).

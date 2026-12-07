@@ -5,7 +5,7 @@ import net.minecraft.world.level.ChunkPos;
 
 /**
  * Where the client's knowledge of the ground changed: a client chunk arrived or changed a block, a distant-terrain source
- * (LSS, Voxy, DH) reported a changed chunk, a terrain-map tile first got terrain. Ground surveys that keep what they read
+ * (LSS, Voxy, DH) reported a changed chunk or data it first holds, a terrain-map tile got new terrain. Ground surveys that keep what they read
  * ({@code PallGround}, {@code FireStorm}) read each sample once and read it again only where this log says its ground changed or
  * first became known; without the log they reread every sample every few seconds for each live detonation.
  * <p>
@@ -19,8 +19,8 @@ public final class GroundChanges {
     private static final int[] X0 = new int[CAPACITY], Z0 = new int[CAPACITY], X1 = new int[CAPACITY], Z1 = new int[CAPACITY];
     /** Entries written so far; entry n sits at n % CAPACITY. */
     private static long head;
-    /** Sequence at the last {@link #all}: readers behind it resurvey everything. */
-    private static long wholeAt = -1;
+    /** Sequence just past the last {@link #all}: readers before it resurvey everything. */
+    private static long wholeAt;
     /** Chunks already logged this tick (block changes come one block at a time). */
     private static final LongOpenHashSet THIS_TICK = new LongOpenHashSet(), TILES_THIS_TICK = new LongOpenHashSet();
 
@@ -73,6 +73,12 @@ public final class GroundChanges {
 
     /** Everything may have changed (a source reloaded its store, world change): every reader resurveys once. */
     public static void all() {
+        whole();
+    }
+
+    /** An empty entry marks the point: readers that stand before it resurvey, readers that stand at the head after it do not. */
+    private static void whole() {
+        area(Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE);
         wholeAt = head;
     }
 
@@ -81,7 +87,7 @@ public final class GroundChanges {
      * since): treat the whole area as changed. Either way the reader then stands at {@link #head}.
      */
     public static boolean since(long from, Sink sink) {
-        if (from <= wholeAt || head - from > CAPACITY) return false;
+        if (from < wholeAt || head - from > CAPACITY) return false;
         for (long n = from; n < head; n++) {
             int i = (int) (n % CAPACITY);
             sink.changed(X0[i], Z0[i], X1[i], Z1[i]);
@@ -93,6 +99,6 @@ public final class GroundChanges {
     public static void reset() {
         THIS_TICK.clear();
         TILES_THIS_TICK.clear();
-        wholeAt = head;
+        whole();
     }
 }

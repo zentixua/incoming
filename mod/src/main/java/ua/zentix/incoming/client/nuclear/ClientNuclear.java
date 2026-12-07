@@ -768,18 +768,18 @@ public final class ClientNuclear {
     private static final List<Active> SURVEYS = new ArrayList<>();
 
     /**
-     * Pall ground of this tick's detonations ({@link PallGround#survey}): {@link PallGround#TICK_BUDGET} cells for all of them
-     * together, the youngest first, each at most {@link PallGround#PER_TICK}; maps already known read nothing, so the cost no
-     * longer grows with the detonations alive.
+     * Pall ground of this tick's detonations ({@link PallGround#survey}): {@link PallGround#TICK_BUDGET} cells for all
+     * together in even shares, the youngest first (what one leaves goes to the older); known maps read nothing.
      */
     static void survey(List<Active> all, Vec3 eye, @Nullable Sightline.Heights heights, @Nullable FarTerrain.Water water,
                        @Nullable FarTerrain.Water hard, @Nullable FarTerrain.Water sand) {
         if (all.size() > 1) all.sort(Comparator.comparingDouble(a -> a.ticks(0)));
         int left = PallGround.TICK_BUDGET;
-        for (Active a : all) {
+        for (int i = 0, n = all.size(); i < n; i++) {
+            Active a = all.get(i);
             double wall = a.wall.reach(a.seconds(0));
             double seen = Math.hypot(eye.x - a.d.burst().x, eye.z - a.d.burst().z);
-            left -= a.ground.survey(a.ticks(0), wall, seen, heights, water, hard, sand, Math.min(PallGround.PER_TICK, left));
+            left -= a.ground.survey(a.ticks(0), wall, seen, heights, water, hard, sand, SurveyQueue.share(left, i, n, PallGround.PER_TICK));
         }
     }
 
