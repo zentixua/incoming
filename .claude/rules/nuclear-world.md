@@ -227,23 +227,23 @@ paths:
     buffers at half `PLANS_CAP` limit admission (the rest is for player windows). Durable marks
     (`RuinContext.durableBytes`, ~1.8 KB a chunk) are left to the heap guard and kept old blocks to `KEPT_CAP`; both are
     excluded from `PLANS_CAP` checks (`NuclearWorld.workingRuinBytes`), else a whole-map pass stops for good and starves
-    later preparation (`durableMarksLeaveSettlementRoom`, `nuke_settle_kept`). Count live pool threads, not cores (idle threads expire after 30 s; a 46-thread
-    estimate alone exceeds 256 MiB and stops a 48-core server forever).
+    later preparation (`durableMarksLeaveSettlementRoom`, `nuke_settle_kept`). Count live pool threads, not cores (idle
+    threads expire after 30 s; a 46-thread estimate alone exceeds 256 MiB and stops a 48-core server forever).
   - Under 64 MiB headroom evict cold re-readable snapshots and their fractures (LRU, ≤ 64 MiB per context and pass,
-    every context; active and awaiting windows protected), keeping changed-block deltas and pre-wave shadow heights: they rebuild
-    the original world from ruined disk chunks (`nuke_settle_cache`); else the frontier fills the cache and admission
-    stays at zero. Editor maps prime four missing-heightmap snapshots per request (dropping partial batches livelocks:
-    `nuke_settle_window`). Preparation gating is separate from headroom: a launch must not evict a healthy cache.
-    An idle context is evicted normally; a long pass resumes.
-  - An applied chunk keeps only its old blocks (`RuinPlan.oldBlocks`, ~0.9 of a dense-city plan's bytes) for neighbors' windows
-    until its 5×5 square stands or will never be planned (`RuinContext.finished`; `never`: out of the ruin radius, or
-    `RuinContext.settledBefore`: behind the durable cursor and not pending, region absent, or past a clear's reach; header-skipped chunks call
-    `finished`). They form a band ~3× the ring's circumference that grows with radius and frees only with progress
-    (1000 kt dense city resumed at radius 63 chunks: 1100–1360 chunks, ~180 KB each), so they are not working memory: counted against admission they shrink the window
-    to 1 and stop the pass for good. Held ≤ `NuclearWorld.KEPT_CAP` (256 MiB) per level, oldest dropped first (a later
-    neighbor then reads the ruined chunk as its original world, as after a restart). Holes in `stood` (empty plans,
-    absent chunks, restart ring, zone edge) otherwise pin neighbors' blocks forever (`nuke_settle_empty`,
-    `nuke_settle_resume`).
+    every context; active and awaiting windows protected), keeping changed-block deltas and pre-wave shadow heights:
+    they rebuild the original world from ruined disk chunks (`nuke_settle_cache`); else the frontier fills the cache and
+    admission stays at zero. Editor maps prime four missing-heightmap snapshots per request (dropping partial batches
+    livelocks: `nuke_settle_window`). Preparation gating is separate from headroom: a launch must not evict a healthy
+    cache. An idle context is evicted normally; a long pass resumes.
+  - An applied chunk keeps only its old blocks (`RuinPlan.oldBlocks`, ~0.9 of a dense-city plan's bytes) for neighbors'
+    windows until its 5×5 square stands or will never be planned (`RuinContext.finished`; `never`: out of the ruin
+    radius, or `RuinContext.settledBefore`: behind the durable cursor and not pending, region absent, or past a clear's
+    reach; header-skipped chunks call `finished`). They form a band ~3× the ring's circumference that grows with radius
+    and frees only with progress (1000 kt dense city resumed at radius 63 chunks: 1100–1360 chunks, ~180 KB each), so
+    they are not working memory: counted against admission they shrink the window to 1 and stop the pass for good. Held
+    ≤ `NuclearWorld.KEPT_CAP` (256 MiB) per level, oldest dropped first (a later neighbor then reads the ruined chunk as
+    its original world, as after a restart). Holes in `stood` (empty plans, absent chunks, restart ring, zone edge)
+    otherwise pin neighbors' blocks forever (`nuke_settle_empty`, `nuke_settle_resume`).
   - Overlapping zones: a chunk's load offers every detonation over it (`NuclearWorld.onChunkLoad`), and settlement keeps
     it held until no ruins are due (`ScarQueue.dueRuins`), so the passes after the first confirm it from disk
     (`nuke_settle_overlap`; four 1000 kt zones over one map: OVERLAP_NUMBERS). One pass at a time stays.
