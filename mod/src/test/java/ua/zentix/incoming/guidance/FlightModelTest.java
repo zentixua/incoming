@@ -20,20 +20,24 @@ class FlightModelTest {
     private static final List<WeaponSpec.Airframe> POWERED = List.of(WeaponSpec.DRONE.airframe(), WeaponSpec.MISSILE.airframe(),
             WeaponSpec.LOITER.airframe(), WeaponSpec.BUNKER.airframe());
 
-    /** Turn to 180°: angular velocity is not higher than spec, it increases and decreases no faster than its acceleration. */
+    /**
+     * Turn to 180° at cruise speed: the lateral acceleration never exceeds the airframe's load limit (turn rate a / v),
+     * the bank changes no faster than the roll rate, and the heading is reached.
+     */
     @Test
     void turnNeverFasterThanPassport() {
         for (WeaponSpec.Airframe air : POWERED) {
-            for (WeaponSpec.Agility a : List.of(air.handling().climb(), air.handling().cruise(), air.handling().dive())) {
+            WeaponSpec.Handling h = air.handling();
+            for (WeaponSpec.Envelope e : List.of(h.cruise(), h.dive())) {
+                double v = air.cruiseSpeed();
                 FlightController f = new FlightController(0, 0);
-                float yaw = f.yaw();
-                double rate = 0;
-                for (int t = 0; t < 400; t++) {
-                    f.steerYaw(180, 0.15, a.turnRate(), a.turnAccel());
-                    double r = Mth.wrapDegrees(f.yaw() - yaw);
-                    assertTrue(Math.abs(r) <= a.turnRate() + 1e-4, air.entity() + ": reversal " + r + " °/tick");
-                    assertTrue(Math.abs(r - rate) <= a.turnAccel() + 1e-4, "inertia: " + (r - rate));
-                    rate = r;
+                float yaw = f.yaw(), bank = 0;
+                for (int t = 0; t < 2000; t++) {
+                    f.steerYaw(180, FlightController.COURSE * e.lag(), v, e);
+                    double r = Math.toRadians(Mth.wrapDegrees(f.yaw() - yaw));
+                    assertTrue(Math.abs(r) * v <= e.accel() * 1.0001, air.entity() + ": " + Math.abs(r) * v / e.accel() + " of the load limit");
+                    assertTrue(Math.abs(f.bank() - bank) <= e.roll() + 1e-4, "roll rate: " + (f.bank() - bank));
+                    bank = f.bank();
                     yaw = f.yaw();
                 }
                 assertEquals(180, Math.abs(f.yaw()), 1, "entrusted");
@@ -41,14 +45,22 @@ class FlightModelTest {
         }
     }
 
-    /** The roll increases with the turning speed and does not exceed 70°. */
+    /** Bank follows the turn: tan φ = a / g (coordinated turn), level when flying straight. */
     @Test
-    void bankFollowsTurnRate() {
+    void bankFollowsTurn() {
+        WeaponSpec.Airframe air = WeaponSpec.MISSILE.airframe();
+        WeaponSpec.Envelope e = air.handling().cruise();
+        double v = air.cruiseSpeed();
         FlightController f = new FlightController(0, 0);
-        assertEquals(0, f.bankAngle(2.1), 1e-6);
-        for (int t = 0; t < 20; t++) f.steerYaw(90, 0.15, 3, 0.3);
-        float bank = f.bankAngle(2.1);
-        assertTrue(Math.abs(bank) > 40 && Math.abs(bank) <= 70, "roll " + bank);
+        assertEquals(0, f.bank(), 1e-6);
+        float yaw = f.yaw();
+        for (int t = 0; t < 60; t++) {
+            yaw = f.yaw();
+            f.steerYaw(120, FlightController.COURSE * e.lag(), v, e);
+        }
+        double a = Math.toRadians(Mth.wrapDegrees(f.yaw() - yaw)) * v;
+        assertEquals(Math.toDegrees(Math.atan(a / Ballistics.GRAVITY)), f.bank(), 0.5, "bank of the turn flown");
+        assertTrue(Math.abs(f.bank()) > 60 && Math.abs(f.bank()) < 80, "full-load turn bank " + f.bank());
     }
 
     /** During the climb, the speed drops, at the peak it increases (not higher than the maximum), then it returns to cruising speed. */

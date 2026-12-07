@@ -24,7 +24,7 @@ class ClimbOutTest {
     private static final WeaponSpec.Loiter L = H.loiter();
     /** Target far beyond the ridge, on the launcher's ground level. */
     private static final Vec3 TARGET = new Vec3(0, 0, 600);
-    private static final Autopilot.Turn CRUISE_TURN = Autopilot.Turn.of(L.cruiseYawGain(), H.cruise());
+    private static final Autopilot.Turn CRUISE_TURN = Autopilot.Turn.cruise(H);
 
     /** Flight scenario {@code loiter_rail.point.hill.11}: ridge 30.5 high, crest 87.4 blocks from the rail. */
     @Test
@@ -110,7 +110,7 @@ class ClimbOutTest {
         Vec3 waypoint = new Vec3(0.5, 0, 96.5);
         AutopilotPropertiesTest.Model c = new AutopilotPropertiesTest.Model((x, z) -> z >= 145 ? 115 : 0, pos, AIR.cruiseSpeed());
         Route route = Route.operator(List.of(waypoint), pos);
-        route.update(pos, WeaponSpec.LOITER.capture());
+        route.update(pos, AIR.cruiseSpeed(), H, TARGET);
         Vec3 nav = route.current();
         ClimbOut sensor = new ClimbOut();
         sensor.measure(c, nav, CRUISE_TURN, H.climbAngle(), Math.min(ClimbOut.REACH, nav.subtract(pos).horizontalDistance()), 1);
@@ -127,7 +127,6 @@ class ClimbOutTest {
         Vec3 rail = new Vec3(0.5, 2, 0.5);
         AutopilotPropertiesTest.Model c = new AutopilotPropertiesTest.Model(ground, rail, 0);
         c.setPhase(FlightPhase.CLIMB);
-        c.altitude.reset(rail.y);
         c.flight.set(0, -WeaponSpec.LOITER.rack().elevation());
         for (int boost = 1; boost <= AIR.launchProfile().boostTicks(); boost++) {
             c.speed = AIR.launchProfile().boost(c.flight, c.speed, boost);
@@ -137,22 +136,21 @@ class ClimbOutTest {
         double cruiseAlt = Math.max(rail.y + L.launchClearance(), aim.y + AIR.cruiseHeight());
         for (c.tick = 1; c.tick < 1000 && c.pos.z < 150; c.tick++) {
             boolean climbing = c.phase == FlightPhase.CLIMB;
-            WeaponSpec.Agility a = climbing ? H.climb() : H.cruise();
-            double yawGain = climbing ? L.climbYawGain() : L.cruiseYawGain();
+            Autopilot.Turn turn = CRUISE_TURN;
             double yaw = Math.toRadians(c.flight.yaw());
             Vec3 ahead = c.pos.add(-Math.sin(yaw) * AIR.reliefLookahead(), 0, Math.cos(yaw) * AIR.reliefLookahead());
             double floor = Autopilot.reliefAlong(new double[]{c.pos.x, c.pos.z, ahead.x, ahead.z}, c.reliefSurvey()) + L.terrainClearance();
             c.throttle(AIR, AIR.cruiseSpeed());
-            sensor.measure(c, aim, Autopilot.Turn.of(yawGain, a), H.climbAngle(), Math.min(ClimbOut.REACH, c.pos.subtract(aim).horizontalDistance()), preferred);
+            sensor.measure(c, aim, turn, H.climbAngle(), Math.min(ClimbOut.REACH, c.pos.subtract(aim).horizontalDistance()), preferred);
             cruiseAlt = Math.max(cruiseAlt, sensor.ridge() + L.terrainClearance());
             int side = sensor.circle(c.pos);
-            c.holdAltitude(Math.max(cruiseAlt, floor), L.altitudeGain(), H, a);
+            c.holdAltitude(Math.max(cruiseAlt, floor), H, H.cruise());
             if (side != 0) {
-                c.flight.steerYaw(c.flight.yaw() + side * 90.0, yawGain, a.turnRate(), a.turnAccel());
+                c.flight.steerYaw(c.flight.yaw() + side * 90.0, turn.ticks(), c.speed, turn.envelope());
             } else if (climbing) {
-                c.flight.steerYaw(Bearing.of(c.pos, aim).yaw(), yawGain, a.turnRate(), a.turnAccel());
+                c.flight.steerYaw(Bearing.of(c.pos, aim).yaw(), turn.ticks(), c.speed, turn.envelope());
             } else {
-                new Orbit(L.radius(), preferred).steer(c.flight, c.pos, aim, Vec3.ZERO, c.speed);
+                new Orbit(AIR.orbitRadius(0, 1), preferred).steer(c.flight, c.pos, aim, Vec3.ZERO, c.speed, CRUISE_TURN);
             }
             if (climbing && c.phaseAge() > L.climbTicks()) c.setPhase(FlightPhase.CRUISE);
             Vec3 dir = c.flight.forward();
@@ -180,7 +178,6 @@ class ClimbOutTest {
         Vec3 rail = new Vec3(0.5, 2, 0.5);
         AutopilotPropertiesTest.Model c = new AutopilotPropertiesTest.Model(ground, rail, AIR.cruiseSpeed());
         c.phase = FlightPhase.CLIMB;
-        c.altitude.reset(rail.y);
         c.flight.set(FlightController.anglesTo(rail, new Vec3(TARGET.x, rail.y, TARGET.z))[0], -15);
         ClimbOut sensor = new ClimbOut();
         double cruiseAlt = Math.max(rail.y + L.launchClearance(), TARGET.y + AIR.cruiseHeight());
@@ -191,16 +188,16 @@ class ClimbOutTest {
             int side = 0;
             if (climbOut) {
                 double reach = Math.min(ClimbOut.REACH, Math.hypot(TARGET.x - c.pos.x, TARGET.z - c.pos.z));
-                sensor.measure(c, TARGET, Autopilot.Turn.of(L.climbYawGain(), H.climb()), H.climbAngle(), reach, 1);
+                sensor.measure(c, TARGET, CRUISE_TURN, H.climbAngle(), reach, 1);
                 cruiseAlt = Math.max(cruiseAlt, sensor.ridge() + L.terrainClearance());
                 side = sensor.circle(c.pos);
             }
-            c.holdAltitude(cruiseAlt, L.altitudeGain(), H, H.climb());
+            c.holdAltitude(cruiseAlt, H, H.cruise());
             if (side != 0) {
                 circling++;
-                c.flight.steerYaw(c.flight.yaw() + side * 90.0, L.climbYawGain(), H.climb().turnRate(), H.climb().turnAccel());
+                c.flight.steerYaw(c.flight.yaw() + side * 90.0, CRUISE_TURN.ticks(), c.speed, CRUISE_TURN.envelope());
             } else {
-                c.flight.steerYaw(FlightController.anglesTo(c.pos, TARGET)[0], L.climbYawGain(), H.climb().turnRate(), H.climb().turnAccel());
+                c.flight.steerYaw(FlightController.anglesTo(c.pos, TARGET)[0], CRUISE_TURN.ticks(), c.speed, CRUISE_TURN.envelope());
             }
             Vec3 dir = c.flight.forward();
             for (double d = 0; d <= c.speed; d += 0.25) {

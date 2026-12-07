@@ -19,7 +19,7 @@ import java.util.Arrays;
  * Under a roof (terrain top above the craft at its own column: overhang, Nether ceiling) the surface heights say
  * nothing about the air the craft flies in: no circling, no raised altitude.
  * <p>
- * One sensor per craft, measuring every {@link Autopilot#REFRESH_TICKS} ticks like {@link Autopilot.ReliefSensor}: the
+ * One sensor per craft, measuring every {@link Autopilot#SENSE_STEP} blocks of flight like {@link Autopilot.ReliefSensor}: the
  * corridor spans hundreds of columns. Between measurements the needed altitude grows by the climb gradient times the
  * distance flown since the measurement (columns ahead are closer: upper bound). A new course point or a jump of the
  * craft (return into the world) measures at once. Unsaved: measures right after load.
@@ -62,14 +62,14 @@ public final class ClimbOut {
      */
     public void measure(Craft c, Vec3 nav, Autopilot.Turn turn, double climbAngle, double lookahead, int preferred) {
         Vec3 pos = c.position();
-        if (at != null && age < Autopilot.REFRESH_TICKS && sameCourse(pos, nav)) {
+        if (at != null && age * Math.max(speed, 0.5) < Autopilot.SENSE_STEP && sameCourse(pos, nav)) {
             age++;
             return;
         }
         gradient = Math.tan(Math.toRadians(climbAngle));
         Relief relief = c.reliefSurvey();
         roofed = relief.at((int) Math.floor(pos.x), (int) Math.floor(pos.z)) > pos.y;
-        double[] highest = Corridor.both(Autopilot.track(c, nav, turn, 0, lookahead), Autopilot.CORRIDOR_HALF_WIDTH,
+        double[] highest = Corridor.both(Autopilot.track(c, nav, turn, 0, 0, lookahead, false), Autopilot.CORRIDOR_HALF_WIDTH,
                 new Corridor.Climb(0, gradient), relief);
         ridge = highest[0];
         need = highest[1] + HULL;
@@ -110,7 +110,7 @@ public final class ClimbOut {
         arc[n++] = z;
         for (int t = 1; t <= ARC_TICKS_MAX && turned < 360; t++) {
             float before = f.yaw();
-            f.steerYaw(before + side * 90.0, turn.gain(), turn.rate(), turn.accel());
+            f.steerYaw(before + side * 90.0, turn.ticks(), step, turn.envelope());
             turned += Math.abs(Mth.wrapDegrees(f.yaw() - before));
             double yaw = Math.toRadians(f.yaw());
             x -= Math.sin(yaw) * step;

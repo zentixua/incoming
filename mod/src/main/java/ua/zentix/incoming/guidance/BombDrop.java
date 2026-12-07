@@ -27,6 +27,13 @@ public final class BombDrop {
     public static final double EDGE_REACH = 30;
     /** Bomb controls: maximum pitch speed °/tick and acceleration °/tick² (game values, not physical). */
     private static final double FIN_RATE = 7, FIN_ACCEL = 0.8;
+    /**
+     * Fin guidance gain in the pitch plane: proportional navigation θ̇ = N·λ̇ with λ̇ ≈ v·(λ − θ)/D (Zarchan, N = 3–5;
+     * game value within that range).
+     */
+    private static final double FIN_NAVIGATION = 3.2;
+    /** Heading: fraction of the bearing error turned per tick, at most {@link #FIN_YAW_RATE}°/tick and {@link #FIN_YAW_ACCEL}°/tick² (game values). */
+    private static final double FIN_YAW_GAIN = 0.15, FIN_YAW_RATE = 3.0, FIN_YAW_ACCEL = 0.3;
     /** Ground this far above aim point: B-2 aims at top-block center; bomb strikes its top. */
     public static final double GROUND_ABOVE_AIM = 0.5;
     /**
@@ -71,9 +78,9 @@ public final class BombDrop {
         // (at bomb height or above, already passed) means simply fall steeply, without relying on controls.
         boolean below = a[1] >= MIN_DIVE && !passed(pos, aim, flight.yaw());
         float floor = Math.min(MIN_DIVE, flight.pitch());
-        flight.arcPitch(below ? a[1] : FALL_PITCH, speed, pos.distanceTo(aim), FIN_RATE, FIN_ACCEL);
+        flight.finPitch(FIN_NAVIGATION * speed * ((below ? a[1] : FALL_PITCH) - flight.pitch()) / Math.max(pos.distanceTo(aim), 1.0), speed, FIN_RATE, FIN_ACCEL);
         if (flight.pitch() < floor) flight.set(flight.yaw(), floor);
-        if (below && horizontal > 8) flight.steerYaw(a[0], 0.15, 3.0, 0.3);
+        if (below && horizontal > 8) flight.slewYaw(a[0], FIN_YAW_GAIN, FIN_YAW_RATE, FIN_YAW_ACCEL);
         double drag = fall.at(pos.y, speed);
         return Math.max(0, speed - Ballistics.GRAVITY * flight.forward().y - drag * speed * speed);
     }
