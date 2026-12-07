@@ -466,7 +466,7 @@ public final class FarFlightView {
      * point (trail invisible at this speed and height) breaks ribbon: next visible point starts a new one.
      */
     private static void put(Far f, TrailPoints points, long t, Trail style, Light light) {
-        // projectile speed from the track's server-reported velocity (FlightTrack): positions per client tick follow packet arrival,
+        // projectile speed from the track's velocity (FlightTrack): positions per client tick follow packet arrival,
         // so the path's last tick alternates 0.67× and 2× the flight, and with it each point's matter per metre, rise and width
         double speed = f.track.velocity(t).length() * 20;
         for (int k = 0, n = Math.min(MAX_NOZZLES, f.nozzles.size()); k < n; k++) {

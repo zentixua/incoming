@@ -8,6 +8,7 @@ import ua.zentix.incoming.client.ClientWeaponSpec.FarLook;
 import ua.zentix.incoming.util.Air;
 import ua.zentix.incoming.client.fx.plume.Flame;
 import ua.zentix.incoming.util.Stability;
+import ua.zentix.incoming.client.fx.plume.TrailModel;
 import ua.zentix.incoming.client.fx.plume.TrailModel.Trail;
 import ua.zentix.incoming.util.Wind;
 import ua.zentix.incoming.client.flight.FlightTrack;
@@ -18,6 +19,7 @@ import ua.zentix.incoming.strike.WeaponType;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -460,17 +462,17 @@ class FarFlightViewTest {
                         long seed = 0x51EDL + (long) (stability * 131 + wind * 17 + spacing * 7);
                         double s = 37 * spacing, swing = 0, off = 0, offAge = 0;
                         int k0 = 0, k1 = next.applyAsInt(0);
-                        ua.zentix.incoming.client.fx.plume.TrailModel.wander(seed, s, k0 / 20.0, stability, wind, spacing, clearance, b0);
-                        ua.zentix.incoming.client.fx.plume.TrailModel.wander(seed, s, k1 / 20.0, stability, wind, spacing, clearance, b1);
+                        TrailModel.wander(seed, s, k0 / 20.0, stability, wind, spacing, clearance, b0);
+                        TrailModel.wander(seed, s, k1 / 20.0, stability, wind, spacing, clearance, b1);
                         for (double age = 0.25; age < 3000; age += 0.5) {
                             while (age >= k1) {
                                 k0 = k1;
                                 k1 = next.applyAsInt(k0);
                                 System.arraycopy(b1, 0, b0, 0, 3);
-                                ua.zentix.incoming.client.fx.plume.TrailModel.wander(seed, s, k1 / 20.0, stability, wind, spacing, clearance, b1);
+                                TrailModel.wander(seed, s, k1 / 20.0, stability, wind, spacing, clearance, b1);
                                 calls++;
                             }
-                            ua.zentix.incoming.client.fx.plume.TrailModel.wander(seed, s, age / 20.0, stability, wind, spacing, clearance, exact);
+                            TrailModel.wander(seed, s, age / 20.0, stability, wind, spacing, clearance, exact);
                             double f = (age - k0) / (k1 - k0), d = 0, m = 0;
                             for (int c = 0; c < 3; c++) {
                                 d += Math.pow(b0[c] + (b1[c] - b0[c]) * f - exact[c], 2);
@@ -494,9 +496,9 @@ class FarFlightViewTest {
     }
 
     /**
-     * Artem's ICBM launch (06.12): packets arrive at uneven client ticks (one a tick late, the next on time), and each trail point's
-     * matter per metre, rise and width followed the path's last tick (0.67× and 2× the flight in turn): neighbouring points 12–16 m
-     * apart drew 66 and 102 m wide, 54 and 75 m risen, a zigzag of slabs. Every point takes the flight's speed.
+     * Packets arrive at uneven client ticks (one a tick late, the next on time), so the path's last tick runs 0.67× and 2× the
+     * flight in turn; a point's matter per metre, and with it its rise and width, follows the flight's speed, never that tick
+     * (neighbouring points of one column otherwise differ 1.5× in width: a zigzag of slabs).
      */
     @Test
     void trailMatterFollowsTheFlightNotPacketArrival() {
@@ -522,17 +524,18 @@ class FarFlightViewTest {
 
     /**
      * The ribbon draws a node every point or, where its pieces span several points, every piece (up to {@link FarFlightView#PIECE_WIDTHS}
-     * σ): bends shorter than a few nodes drew the straight pieces between them as zigzags (Artem's ICBM launch, 06.12; 10–110° turns
-     * per node: 50 m bends on 128 m pieces at an old column's base, bends four nodes long drawn as triangle waves). Axis bends at the
-     * drawn nodes turn by a few degrees (median 1.7°, 95th percentile 11.9°; bends by every point step at four per bend: 11.4°, 56.6°).
-     * What turns more is the law's own meander: unstable air's ~1 km eddies swing a minute-old trail by 60–80 m, a curve of ~350 m
-     * radius that 100 m pieces draw 17° a node.
+     * σ): bends shorter than a few nodes draw the straight pieces between them as zigzags (50 m bends on 128 m pieces: 10–110° turns
+     * per node; bends four nodes long: triangle waves). Axis bends at the drawn nodes turn by a few degrees (median 3.2°, 95th
+     * percentile 17.4°; cut by point steps at four per bend: 11.4°, 56.6°). What turns most is the law's own meander, which
+     * every point keeps: the ~1 km eddies, the largest, alone bend the widest columns (128 m pieces: median 5.8°, 95th 25°), and
+     * swing a minute-old trail in unstable air by 60–80 m.
      */
     @Test
     void trailBendsTurnLittleAtTheDrawnNodes() {
         double[] a = new double[3], b = new double[3], c = new double[3];
         List<Double> turns = new ArrayList<>();
-        java.util.Random r = new java.util.Random(7);
+        int straight = 0;
+        Random r = new Random(7);
         // (point spacing, σ) at an ICBM trail's base and high up, a Shahed booster's and a slow trail's
         double[][] cases = {{12.5, 50}, {100, 20}, {25, 10}, {5, 3}};
         for (double[] k : cases)
@@ -544,9 +547,10 @@ class FarFlightViewTest {
                         double spacing = FarFlightView.nodes(k[0], k[1]);
                         for (int j = 0; j < 40; j++) {
                             double s = 300 + j * node;
-                            ua.zentix.incoming.client.fx.plume.TrailModel.wander(sd, s, age, stability, 5, spacing, Double.POSITIVE_INFINITY, a);
-                            ua.zentix.incoming.client.fx.plume.TrailModel.wander(sd, s + node, age, stability, 5, spacing, Double.POSITIVE_INFINITY, b);
-                            ua.zentix.incoming.client.fx.plume.TrailModel.wander(sd, s + 2 * node, age, stability, 5, spacing, Double.POSITIVE_INFINITY, c);
+                            TrailModel.wander(sd, s, age, stability, 5, spacing, Double.POSITIVE_INFINITY, a);
+                            if (a[0] == 0 && a[2] == 0) straight++;
+                            TrailModel.wander(sd, s + node, age, stability, 5, spacing, Double.POSITIVE_INFINITY, b);
+                            TrailModel.wander(sd, s + 2 * node, age, stability, 5, spacing, Double.POSITIVE_INFINITY, c);
                             // the path runs up along y; the bends move the nodes off it
                             double ux = b[0] - a[0], uy = node + b[1] - a[1], uz = b[2] - a[2];
                             double wx = c[0] - b[0], wy = node + c[1] - b[1], wz = c[2] - b[2];
@@ -556,8 +560,8 @@ class FarFlightViewTest {
                     }
         turns.sort(null);
         double median = turns.get(turns.size() / 2), p95 = turns.get((int) (0.95 * turns.size()));
-        System.out.printf(java.util.Locale.ROOT, "trail turn per drawn node: median %.2f°, 95th %.2f°, max %.2f°%n", median, p95, turns.getLast());
-        assertTrue(median < 3, "median turn " + median + "°");
-        assertTrue(p95 < 15, "95th percentile turn " + p95 + "°");
+        assertEquals(0, straight, "points with no bend: the law's meander is drawn at every node step");
+        assertTrue(median < 4, "median turn " + median + "°");
+        assertTrue(p95 < 20, "95th percentile turn " + p95 + "°");
     }
 }

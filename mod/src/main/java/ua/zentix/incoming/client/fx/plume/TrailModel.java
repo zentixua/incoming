@@ -321,7 +321,7 @@ public final class TrailModel {
      * walk; variance contribution v²·t·min(t, T). Octave λ = 4·2^k m — smooth noise along path (s/λ) and time (t/T):
      * eddy-length bends; small eddies change quickly, large ones over minutes. Eddies smaller than the trail itself (σ_r) or
      * {@link #POINTS_PER_EDDY} drawn node steps spacing (m: the ribbon's straight pieces, a point step or a piece over several) are
-     * not rendered — their variance goes to larger eddies (same total).
+     * not rendered — their variance goes to larger eddies (same total), the largest one keeping it all past its own length.
      * (est.) Octave decomposition estimates shape; only total variance follows the law.
      */
     public static void wander(long seed, double s, double age, double stability, double wind, double spacing, double clearance, double[] out) {
@@ -336,8 +336,11 @@ public final class TrailModel {
         // octave threshold: λ_k = 4·2^k; octave share smooth over two octaves above threshold (axis gradually moves into trail width)
         double below = Math.log(cut / SMALLEST_EDDY) / Math.log(2), ce = Math.cbrt(eps);
         double total = 0, ax = 0, ay = 0, az = 0;
-        for (int k = Math.max(0, (int) Math.floor(below)); k < OCTAVES; k++) {
+        for (int k = Math.clamp((int) Math.floor(below), 0, OCTAVES - 1); k < OCTAVES; k++) {
             double fade = Math.clamp((k - below) / 2, 0, 1);
+            // the largest eddy is the last that takes the variance: once the cut passes it, it carries it all, as it does
+            // alone just below that cut (the sum is normalised); dropping it too would snap a wide trail's axis straight
+            if (fade <= 0 && k == OCTAVES - 1 && total <= 0) fade = 1;
             if (fade <= 0) continue;
             double v = ce * CBRT_EDDY[k], turnover = EDDY[k] / v;
             fade = fade * fade * (3 - 2 * fade);

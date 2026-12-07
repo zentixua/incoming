@@ -385,11 +385,11 @@ paths:
   ticks, `trailMatterFollowsTheFlightNotPacketArrival`).
   Distant readings of `FarFlight.INTERCEPTOR` continue the entity's UUID until the break message (`ended`): else a track living
   only on the entity leaves the draw before the march regime; `SamTrailScreenTest` goes from the packet to the vertices and the raster alpha of the
-  real textures at 15/30/60 s. Laid at once as a puff: width is Richardson–Obukhov relative
-  dispersion g·ε·t³/6 (ε by class, `TrailModel.dissipation`) capped by Briggs's σ_y·σ_z (a too wide width); the rest of
-  Briggs bends the axis (`TrailModel.wander`: Fourier modes per eddy octave along the path, not into the ground,
-  `TrailPoints.clearance`; eddies under the trail or 8 drawn nodes, a point step or ≤4σ piece (`FarFlightView.nodes`),
-  not drawn (zigzag), `trailBendsTurnLittleAtTheDrawnNodes`).
+  real textures at 15/30/60 s. Laid at once as a puff: width is Richardson–Obukhov
+  spread g·ε·t³/6 (ε by class, `TrailModel.dissipation`), at most Briggs's σ_y·σ_z; the rest of Briggs bends the
+  axis (`TrailModel.wander`: Fourier modes per eddy octave along the path, not into the ground, `TrailPoints.clearance`).
+  Eddies shorter than the trail or 8 drawn nodes (`FarFlightView.nodes`: point step or 4σ piece) are not drawn, else
+  zigzags; larger ones, the largest last, take their variance (`trailBendsTurnLittleAtTheDrawnNodes`).
 
 - Eye adaptation is one per frame for all the light of conventional weapons (`Sight.exposure`, `FarView.exposure`:
   sky light plus fire light at the eye: balls, puddles, fires and debris of this frame — `HeatPass` collects them before
