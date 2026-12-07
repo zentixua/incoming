@@ -466,17 +466,9 @@ public final class FarFlightView {
      * point (trail invisible at this speed and height) breaks ribbon: next visible point starts a new one.
      */
     private static void put(Far f, TrailPoints points, long t, Trail style, Light light) {
-        // projectile speed is path length last tick (same for entity and packets); no path up to t — velocity
-        // from entity or packet
-        double speed;
-        if (t - 1 >= f.track.start() && f.track.covers(t - 1)) {
-            f.track.at(t, POS);
-            f.track.at(t - 1, NOZZLE);
-            double dx = POS[0] - NOZZLE[0], dy = POS[1] - NOZZLE[1], dz = POS[2] - NOZZLE[2];
-            speed = Math.sqrt(dx * dx + dy * dy + dz * dz) * 20;
-        } else {
-            speed = f.track.velocity(t).length() * 20;
-        }
+        // projectile speed from the track's velocity (FlightTrack): positions per client tick follow packet arrival,
+        // so the path's last tick alternates 0.67× and 2× the flight, and with it each point's matter per metre, rise and width
+        double speed = f.track.velocity(t).length() * 20;
         for (int k = 0, n = Math.min(MAX_NOZZLES, f.nozzles.size()); k < n; k++) {
             f.track.at(t, POS);
             f.track.offset(t, f.nozzles.get(k), POS);
@@ -1105,10 +1097,23 @@ public final class FarFlightView {
         return k + Math.clamp(k / 8, 1, 20);
     }
 
-    /** Point i's {@link TrailModel#wander} at age ticks into {@link #BEND}. */
+    /**
+     * Point i's {@link TrailModel#wander} at age ticks into {@link #BEND}, its bends no shorter than the ribbon's drawn nodes allow
+     * ({@link #nodes}).
+     */
     private static void wanderAt(TrailPoints trail, int i, Trail style, int age) {
         TrailModel.wander(BENDS ^ trail.owner[i] * 0x9E3779B97F4A7C15L, trail.path[i], age / 20.0, trail.stability[i], trail.wind[i],
-                spacing(trail, i, style), trail.clearance[i], BEND);
+                nodes(spacing(trail, i, style), TrailModel.sigma(style, age / 20.0, trail.rise[i], trail.brunt[i], trail.stability[i],
+                        trail.wind[i])), trail.clearance[i], BEND);
+    }
+
+    /**
+     * Distance between the ribbon's drawn nodes at a point, m: its point spacing, or where pieces span several points the piece
+     * ({@link #anchor}: the path grid's step, up to {@link #PIECE_WIDTHS} σ). Bends shorter than a few of these draw the straight
+     * pieces between nodes as a zigzag (a 50 m bend on 128 m pieces at an old column's base, 10–110° turns per node).
+     */
+    static double nodes(double spacing, double sigma) {
+        return Math.max(spacing, PIECE_WIDTHS * sigma);
     }
 
     /** Ribbon point spacing at point i, m: to previous point in same ribbon; absent — from laying speed. */

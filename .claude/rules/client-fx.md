@@ -383,13 +383,13 @@ paths:
   real flow over the real path (`Trail.inverseSpeed`: t/section, not 1/the projectile's speed; `FarFlightView.laying`,
   `FarFlightViewTest.gradTrailCoversTheRealBurnPath`). The Grad's ribbon runs from the first tick of acceleration
   (`FarLook.ignition`; ignited in the tube, a wider ribbon would stick out). A point every `Trail.step` ticks per nozzle
-  (B-2: four).
-  Distant readings of `FarFlight.INTERCEPTOR` keep the entity's UUID until the break message (`ended`): else an entity-only
-  track leaves the draw before the march regime (`SamTrailScreenTest`: packet to vertices and raster alpha, 15/30/60 s).
-  Width is not Briggs's σ_y·σ_z (minutes-averaged with the plume's wobble: too wide) but the puff's relative dispersion,
-  Richardson–Obukhov g·ε·t³/6 (ε by class, `TrailModel.dissipation`), capped by Briggs; the rest is axis bends
-  (`TrailModel.wander`: random Fourier modes over eddy octaves along the path, above ground by `TrailPoints.clearance`;
-  eddies under the trail's width or four point steps dropped: zigzag).
+  (B-2: four). Point speed: the track's velocity, not the last tick's path (uneven packets).
+  Distant `FarFlight.INTERCEPTOR` readings keep the entity's UUID until `ended`, else an entity-only track
+  leaves the draw before the march regime (`SamTrailScreenTest`).
+  Width is the puff's relative dispersion, Richardson–Obukhov g·ε·t³/6 (ε by class, `TrailModel.dissipation`), capped
+  by Briggs's σ_y·σ_z (too wide: it averages the wobble); the rest bends the axis (`TrailModel.wander`: Fourier
+  modes per eddy octave, above ground by `TrailPoints.clearance`). Eddies shorter than the trail or 8 drawn nodes
+  (`FarFlightView.nodes`: point step or 4σ) are dropped (zigzag); larger ones take their variance.
 
 - Eye adaptation is one per frame for all the light of conventional weapons (`Sight.exposure`, `FarView.exposure`:
   sky light plus fire light at the eye: balls, puddles, fires and debris of this frame — `HeatPass` collects them before
