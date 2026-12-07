@@ -483,6 +483,15 @@ public final class ScarQueue {
         return TILE_HOLDS - tileHolds;
     }
 
+    /**
+     * Chunk has ruins due now: its current detonation's wave has reached it. Settlement keeps the chunk loaded until the
+     * ruins of every detonation over it stand, so overlapping zones load each chunk once.
+     */
+    public boolean dueRuins(long chunk, long now) {
+        Job j = jobs.get(chunk);
+        return j != null && j.event < j.events.size() && j.wave <= now;
+    }
+
     /** Whether chunk job awaits neighbors ({@link #holdForTile} can release square). */
     public boolean waitsNeighbours(long chunk) {
         Job j = jobs.get(chunk);
