@@ -50,7 +50,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * Tick waits for neither disk nor generator: first chunk query requests survey, returns null (“unknown yet”); answer
  * arrives at tick end ({@link #publish}). In-memory chunks answer themselves; on leaving memory ({@code ChunkEvent.Unload}),
  * leave their heightmap with the survey — same as disk data: no answer gap even for one tick, regardless of
- * when vanilla unloads them (in spare tick time), and old disk answers cannot replace it. Per-world state,
+ * when vanilla unloads them (in spare tick time), and old disk answers cannot replace it. An order lives while
+ * flights keep asking for it ({@link #expire}). Per-world state,
  * unsaved ({@link ModAttachments#TERRAIN_SURVEY}).
  */
 public final class TerrainSurvey {
@@ -58,11 +59,11 @@ public final class TerrainSurvey {
     public static final int GENERATOR_STEP = 8;
     /**
      * Reads submitted to chunk I/O at once per world: same queue loads player chunks, so hundreds of reads
-     * would delay them. Other requests wait in their own queue, never dropped: otherwise neighboring flights
-     * and disk speed would decide whose request is accepted.
+     * would delay them. Other requests wait in their own queue; admission drops none (otherwise neighboring flights
+     * and disk speed would decide whose request is accepted), only an order nobody asks for any more expires.
      */
     public static final int MAX_READS = 64;
-    /** Maximum queued requests (memory; even a salvo over unexplored land does not reach this many). */
+    /** Maximum queued requests (memory bound; expiry keeps a raid over unexplored land well below it). */
     static final int MAX_QUEUED = 8192;
     /** Generator chunks computed at once: one shared Minecraft thread, leaving others for worldgen; next starts immediately on completion. */
     static final int GENERATOR_WORKERS = 1;
@@ -72,6 +73,17 @@ public final class TerrainSurvey {
     static final int RETRY_TICKS = 200;
     /** Forget chunks not queried for this many ticks. */
     static final int FORGET_TICKS = 6000;
+    /**
+     * Longest interval between a flight's repeated asks for a chunk it still needs: lookahead preorders run every
+     * this many ticks ({@code StrikeProjectile.surveyAhead}), relief sensors every few ticks while the column is in their
+     * corridor. Also the period of the expiry sweep ({@link #expire}).
+     */
+    public static final int RENEW_TICKS = 20;
+    /**
+     * An order not asked again for this many ticks is dropped before it is read or generated: no flight needs it any
+     * more (it landed, or flew past the chunk). Three renew periods, so one late or skipped ask never drops a live need.
+     */
+    static final int LEASE_TICKS = 3 * RENEW_TICKS;
     /** Clear node memory when generator node count exceeds this (≈1.5 MB). */
     static final int MAX_POINTS = 65_536;
 
@@ -90,20 +102,30 @@ public final class TerrainSurvey {
     /** Requests awaiting read (server thread): sensor queries first, preorders afterward. */
     private final Orders toRead = new Orders();
 
-    /** Tagged chunk request (awaiting read or generator). */
+    /**
+     * Tagged chunk request (awaiting read or generator). {@code asked}: game tick of the latest query or preorder for
+     * it, renewed by every repeat ({@link #order}); orders without demand for {@link #LEASE_TICKS} expire.
+     */
     static final class Order {
         final Heightmap.Types type;
         final long chunk;
         volatile boolean urgent;
+        volatile long asked;
 
-        Order(Heightmap.Types type, long chunk, boolean urgent) {
+        Order(Heightmap.Types type, long chunk, boolean urgent, long asked) {
             this.type = type;
             this.chunk = chunk;
             this.urgent = urgent;
+            this.asked = asked;
         }
     }
 
-    /** Two FIFOs with promotion of already waiting requests; I/O and generator threads also access the queue. */
+    /**
+     * Two FIFOs with promotion of already waiting requests; I/O and generator threads also access the queue. FIFO by
+     * first ask: a waiting order unasked for a lease is dropped ({@link #expire}), and among those still asked the
+     * oldest is the one its flight has been nearest to longest (a chunk enters the lookahead far ahead and is asked
+     * until the flight passes it).
+     */
     static final class Orders {
         private final Map<Order, Order> urgent = new LinkedHashMap<>(), later = new LinkedHashMap<>();
 
@@ -131,6 +153,18 @@ public final class TerrainSurvey {
             Order o = i.next();
             i.remove();
             return o;
+        }
+
+        /** Remove and return waiting orders last asked before {@code before}. */
+        synchronized List<Order> expire(long before) {
+            List<Order> gone = new ArrayList<>();
+            for (Map<Order, Order> q : List.of(urgent, later))
+                q.keySet().removeIf(o -> {
+                    if (o.asked >= before) return false;
+                    gone.add(o);
+                    return true;
+                });
+            return gone;
         }
 
         synchronized int size() {
@@ -233,16 +267,20 @@ public final class TerrainSurvey {
     }
 
     private void request(ServerLevel level, Heightmap.Types type, long chunk, boolean urgent) {
-        order(type, chunk, urgent);
+        order(type, chunk, urgent, level.getGameTime());
         submit(level, MAX_READS);
     }
 
-    /** One live request per chunk and map kind; total limit includes waiting for generator answer. */
+    /**
+     * One live request per chunk and map kind; total limit includes waiting for generator answer. A repeat renews the
+     * order's lease ({@link #LEASE_TICKS}).
+     */
     @Nullable
-    Order order(Heightmap.Types type, long chunk, boolean urgent) {
+    Order order(Heightmap.Types type, long chunk, boolean urgent, long now) {
         Map<Long, Order> waiting = pending.get(type);
         Order existing = waiting.get(chunk);
         if (existing != null) {
+            existing.asked = now;
             if (urgent) {
                 toRead.promote(existing);
                 toGenerate.promote(existing);
@@ -251,7 +289,7 @@ public final class TerrainSurvey {
         }
         // Half the slots reserved for sensor queries: preorders cannot displace a newly needed column.
         if (pendingCount() >= (urgent ? MAX_QUEUED : MAX_QUEUED / 2)) return null;
-        Order order = new Order(type, chunk, urgent);
+        Order order = new Order(type, chunk, urgent, now);
         waiting.put(chunk, order);
         toRead.add(order);
         return order;
@@ -404,11 +442,24 @@ public final class TerrainSurvey {
         s.generating.removeIf(CompletableFuture::isDone);
         long now = level.getGameTime();
         s.publish(now);
+        if (now % RENEW_TICKS == 0) s.expire(now);
         s.submit(level, MAX_READS);
         if (now % 1200 == 0) {
             for (Map<Long, Heights> m : s.known.values()) m.values().removeIf(h -> now - h.used > FORGET_TICKS);
             if (s.points.size() > MAX_POINTS) s.points.clear();
         }
+    }
+
+    /**
+     * Drop waiting orders nobody asked for in {@link #LEASE_TICKS} (server thread): the flights that wanted them landed
+     * or flew on, so reading or generating them would only delay the chunks flights still ask for. Orders already being
+     * read or generated finish (at most {@link #MAX_READS} reads and {@link #GENERATOR_WORKERS} chunks); a later ask
+     * orders the chunk again.
+     */
+    void expire(long now) {
+        long before = now - LEASE_TICKS;
+        for (Orders q : List.of(toRead, toGenerate))
+            for (Order o : q.expire(before)) pending.get(o.type).remove(o.chunk, o);
     }
 
     /**
