@@ -162,8 +162,10 @@ cloud turns golden, then red, and the edge of the earth's shadow climbs the stem
 while after sunset on the ground.
 
 A ground burst leaves a crater and radioactive fallout downwind. Over water the same wave tears up white spray instead of
-dust: lower, and gone within a few minutes. A burst on water also throws out a base surge, a ring of droplet fog rolling out
-from the falling water column.
+dust: lower, and gone within a few minutes. Dust torn up on the shore spreads out over the water as the air mixes it, so
+the haze clears from open water first and its edge along the shore is a soft fringe that widens with time: about a hundred
+blocks after two minutes, several hundred after twenty. A burst on water also throws out a base surge, a ring of droplet
+fog rolling out from the falling water column.
 The wave tears the dust up from the ground exactly where it touches it: every spot raises its own dust, a little more or
 less, a little earlier or later than its neighbours, and that dust shoots up and stays where it was torn up while the
 wave runs on. Each spot's dust rises to about one and a half times the height of the layer and settles back to it within

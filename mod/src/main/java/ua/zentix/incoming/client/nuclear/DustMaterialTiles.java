@@ -145,32 +145,100 @@ public final class DustMaterialTiles {
     }
 
     /**
-     * Hard ground's share at ground point (rx, rz) from ground zero, as the dust wave reads it ({@code dustwall.glsl}:
-     * {@code dwMaterial}: the fine tile inside its border, else the coarse one, bilinear between cell centres).
+     * Hard ground's share at ground point (rx, rz) from ground zero in dust of age seconds, as the dust wave reads it
+     * ({@code dustwall.glsl}: {@code dwMaterial}: the fine tile inside its border, else the coarse one, at the mip level of
+     * the dust's sideways spread, {@link #share}).
      */
-    public double hard(double rx, double rz) {
-        return share(rx, rz, 2);
+    public double hard(double rx, double rz, double age) {
+        return share(rx, rz, 2, age);
     }
 
-    /** Channel c's share (0 water, 1 sand, 2 hard ground) at ground point (rx, rz), as {@link #hard}. */
-    public double share(double rx, double rz, int c) {
-        double x = burstX + rx, z = burstZ + rz;
+    /** Box mip levels below a tile's cells: level {@code LEVELS} is one texel a tile ({@code DustWallPass}'s atlas). */
+    public static final int LEVELS = 8;
+    /** Largest level the spread reads ({@code dwMaterialLod}). */
+    static final double MAX_LOD = 6;
+    /** Lateral turbulence (m/s) and Lagrangian time scale (s) of the spread, {@code dustwall.glsl} {@code DW_SPREAD_V/TL}. */
+    static final double SPREAD_V = 1, SPREAD_TL = 50;
+
+    /**
+     * How far the air's turbulence has spread dust sideways at its age (s), blocks: Taylor's (1921) lateral σ,
+     * σ² = 2·σv²·T_L·(a − T_L·(1 − e^(−a/T_L))) ({@code dwSpread}; constants (est.) there).
+     */
+    public static double spread(double age) {
+        double a = Math.max(age, 0);
+        return SPREAD_V * Math.sqrt(2 * SPREAD_TL * Math.max(a - SPREAD_TL * (1 - Math.exp(-a / SPREAD_TL)), 0));
+    }
+
+    /** The mip level a tile of cell size cell reads for spread s ({@code dwMaterialLod}). */
+    static double lod(double s, double cell) {
+        return Math.clamp(Math.log(Math.max(2 * s / cell, 1)) / Math.log(2), 0, MAX_LOD);
+    }
+
+    /**
+     * Channel c's share (0 water, 1 sand, 2 hard ground) at ground point (rx, rz) in dust of age seconds, as the shader reads
+     * it: trilinear between the two box levels around {@link #lod}, bilinear between texel centres, clamped inside the tile
+     * at the coarser level.
+     */
+    public double share(double rx, double rz, int c, double age) {
+        double x = burstX + rx, z = burstZ + rz, s = spread(age);
         int t = 1;
+        double l = lod(s, cell[0]), b = Math.max(1, 0.5 * Math.pow(2, Math.ceil(l)));
         double cx = (x - originX[0]) / cell[0], cz = (z - originZ[0]) / cell[0];
-        if (cx >= 1 && cz >= 1 && cx < SIDE - 1 && cz < SIDE - 1) t = 0;
-        else {
+        if (!(cx >= b && cz >= b && cx < SIDE - b && cz < SIDE - b)) {
+            t = 1;
+            l = lod(s, cell[1]);
             cx = (x - originX[1]) / cell[1];
             cz = (z - originZ[1]) / cell[1];
-        }
-        cx = Math.clamp(cx, 0.5, SIDE - 0.5) - 0.5;
-        cz = Math.clamp(cz, 0.5, SIDE - 0.5) - 0.5;
-        int i = Math.min((int) cx, SIDE - 2), j = Math.min((int) cz, SIDE - 2);
-        double fx = cx - i, fz = cz - j;
-        return (1 - fz) * ((1 - fx) * at(t, i, j, c) + fx * at(t, i + 1, j, c)) + fz * ((1 - fx) * at(t, i, j + 1, c) + fx * at(t, i + 1, j + 1, c));
+        } else t = 0;
+        double h = 0.5 * Math.pow(2, Math.ceil(l));
+        cx = Math.clamp(cx, h, SIDE - h);
+        cz = Math.clamp(cz, h, SIDE - h);
+        int k = (int) Math.floor(l);
+        double f = l - k, v = level(t, k, cx, cz, c);
+        return f > 0 ? v + f * (level(t, k + 1, cx, cz, c) - v) : v;
     }
 
-    private double at(int t, int i, int j, int c) {
-        return (rgba[4 * (t * SIDE * SIDE + j * SIDE + i) + c] & 255) / 255.0;
+    /** Channel c of tile t's box level k, bilinear at (cx, cz) in level-0 cells (GL's sampling: texel centres). */
+    private double level(int t, int k, double cx, double cz, int c) {
+        float[] m = mips(t, k);
+        int n = SIDE >> k;
+        double u = Math.clamp(cx / (1 << k), 0.5, n - 0.5) - 0.5, w = Math.clamp(cz / (1 << k), 0.5, n - 0.5) - 0.5;
+        int i = Math.min((int) u, Math.max(n - 2, 0)), j = Math.min((int) w, Math.max(n - 2, 0));
+        int i1 = Math.min(i + 1, n - 1), j1 = Math.min(j + 1, n - 1);
+        double fx = u - i, fz = w - j;
+        return (1 - fz) * ((1 - fx) * m[4 * (j * n + i) + c] + fx * m[4 * (j * n + i1) + c])
+                + fz * ((1 - fx) * m[4 * (j1 * n + i) + c] + fx * m[4 * (j1 * n + i1) + c]);
+    }
+
+    /** Box levels of both tiles (shares 0..1), rebuilt when the cells changed: [tile][level][4 · cells]. */
+    private float[][][] mips;
+    private int mipsVersion = -1;
+
+    private float[] mips(int t, int k) {
+        if (mips == null || mipsVersion != version) {
+            if (mips == null) {
+                mips = new float[2][LEVELS + 1][];
+                for (int tt = 0; tt < 2; tt++) for (int l = 0; l <= LEVELS; l++) mips[tt][l] = new float[4 * (SIDE >> l) * (SIDE >> l)];
+            }
+            for (int tt = 0; tt < 2; tt++) {
+                float[] m0 = mips[tt][0];
+                for (int i = 0; i < m0.length; i++) m0[i] = (rgba[tt * SIDE * SIDE * 4 + i] & 255) / 255f;
+                for (int l = 1; l <= LEVELS; l++) {
+                    float[] lo = mips[tt][l - 1], hi = mips[tt][l];
+                    int n = SIDE >> l, p = n * 2;
+                    for (int j = 0; j < n; j++) {
+                        for (int i = 0; i < n; i++) {
+                            for (int ch = 0; ch < 4; ch++) {
+                                hi[4 * (j * n + i) + ch] = 0.25f * (lo[4 * (2 * j * p + 2 * i) + ch] + lo[4 * (2 * j * p + 2 * i + 1) + ch]
+                                        + lo[4 * ((2 * j + 1) * p + 2 * i) + ch] + lo[4 * ((2 * j + 1) * p + 2 * i + 1) + ch]);
+                            }
+                        }
+                    }
+                }
+            }
+            mipsVersion = version;
+        }
+        return mips[t][k];
     }
 
     /**

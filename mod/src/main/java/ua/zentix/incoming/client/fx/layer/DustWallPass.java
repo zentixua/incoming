@@ -495,11 +495,18 @@ public final class DustWallPass {
             GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, GROUND_SIDE * (MAX_SOURCES + 2), GROUND_SIDE, 0, GL11.GL_RGBA,
                     GL11.GL_FLOAT, null);
             int side = ua.zentix.incoming.client.nuclear.DustMaterialTiles.SIDE;
+            // box mip levels down to one texel a tile (DustMaterialTiles.LEVELS): the dust's sideways spread reads them
+            // (dwMaterial); a tile's levels never mix with its neighbours' (tiles are 2^LEVELS texels on the atlas grid)
             materialAtlas = texture(GlConst.GL_LINEAR);
-            GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, 2 * side, side * MAX_SOURCES, 0, GL11.GL_RGBA,
-                    GL11.GL_UNSIGNED_BYTE, null);
+            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR_MIPMAP_LINEAR);
+            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, ua.zentix.incoming.client.nuclear.DustMaterialTiles.LEVELS);
+            for (int l = 0; l <= ua.zentix.incoming.client.nuclear.DustMaterialTiles.LEVELS; l++) {
+                GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, l, GL11.GL_RGBA8, 2 * side >> l, side * MAX_SOURCES >> l, 0, GL11.GL_RGBA,
+                        GL11.GL_UNSIGNED_BYTE, null);
+            }
         }
         int count = warming ? 1 : f.count;
+        boolean materialChanged = false;
         for (int k = 0; k < count; k++) {
             Source src = f.sources[k];
             int s = warming ? 0 : slot(src.id);
@@ -534,6 +541,7 @@ public final class DustWallPass {
             }
             var mat = src.material;
             if (mat != null && (MATERIAL_IN[s] != mat || mat.stale())) {
+                materialChanged = true;
                 int side = ua.zentix.incoming.client.nuclear.DustMaterialTiles.SIDE;
                 GlStateManager._bindTexture(materialAtlas);
                 unpack(1);
@@ -545,6 +553,11 @@ public final class DustWallPass {
                 mat.uploaded();
                 MATERIAL_IN[s] = mat;
             }
+        }
+        if (materialChanged) {
+            // the box levels of every changed tile at once (one pass: reads the 8 MB atlas, writes 2.7 MB of levels)
+            GlStateManager._bindTexture(materialAtlas);
+            GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D);
         }
         if (!warming) uploadTerrain(f);
         GlStateManager._pixelStore(GL11.GL_UNPACK_ALIGNMENT, 4);

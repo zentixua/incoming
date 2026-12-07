@@ -349,16 +349,15 @@ public final class DustSources {
         // the eye's height above the dust's ground (the march's floor, DustGround), not above ground zero's ground
         float floor = (float) (DustGround.floor(eye.x, eye.z, d.groundY() + a.ground.at(eye.x, eye.z)) - d.groundY());
         float[] at = {ex, ey - floor, ez};
-        double xe = Math.min(Math.hypot(ex, ez) / Math.max(reach, 1), 1) * (n - 1);
-        int je = (int) Math.min(Math.floor(xe), n - 2);
-        double haze = 1 - PallField.textured(t - (table[4 * je] + (xe - je) * (table[4 * (je + 1)] - table[4 * je])));
-        double target = adapt * Math.exp(DUST_ADAPT_INSIDE * DUST_K * eyeDepth(table, n, end, reach, t, at, m.hard(at[0], at[2])) * haze);
+        double eyeAge = PallField.dustAge(table, n, reach, t, ex, ez), eyeHard = m.hard(at[0], at[2], eyeAge);
+        double haze = 1 - PallField.textured(eyeAge);
+        double target = adapt * Math.exp(DUST_ADAPT_INSIDE * DUST_K * eyeDepth(table, n, end, reach, t, at, eyeHard) * haze);
         if (DIAG && lead != null && !ua.zentix.incoming.client.fx.layer.FxViews.secondary()) {
             double[] c = COLUMN;
-            PallField.drawnColumn(table, n, end, reach, t, at[0], at[2], m.hard(at[0], at[2]), c);
+            PallField.drawnColumn(table, n, end, reach, t, at[0], at[2], eyeHard, c);
             eyeLine = String.format(java.util.Locale.ROOT, "eye %.1f m over the dust's floor (map's %.1f), material water %.2f sand %.2f "
-                    + "hard %.2f, drawn column depth %.2f top %.0f m", at[1], ey - a.ground.at(eye.x, eye.z),
-                    m.share(at[0], at[2], 0), m.share(at[0], at[2], 1), m.share(at[0], at[2], 2), c[0], c[1]);
+                    + "hard %.2f (spread %.0f m), drawn column depth %.2f top %.0f m", at[1], ey - a.ground.at(eye.x, eye.z),
+                    m.share(at[0], at[2], 0, eyeAge), m.share(at[0], at[2], 1, eyeAge), eyeHard, DustMaterialTiles.spread(eyeAge), c[0], c[1]);
         }
         // the eye takes it over time (presentation, as NukeExposure and Sight.adapted: opening ~2 s, closing ~8 s, est.), on the
         // detonation's clock (the time the player watches; a seek or jump restarts it at the target)
