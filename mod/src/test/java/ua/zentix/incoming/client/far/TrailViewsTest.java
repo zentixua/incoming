@@ -8,7 +8,7 @@ import java.util.Locale;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * Extra world views of one frame (camera feeds: any mod's second render of the world, four TV screens on 06.12) take the frame's trail
+ * Extra world views of one frame (camera feeds: any mod's second render of the world, such as several TV screens) take the frame's trail
  * law from the view that laid it first ({@link FarFlightView#share}) and draw what they drew working it out themselves, to the byte.
  */
 class TrailViewsTest {

@@ -1579,6 +1579,7 @@ public final class FarFlightView {
                 double d = Math.sqrt(sq(e.x) + sq(e.y) + sq(e.z));
                 if (seen != null && d > 0 && inFrame(seen, e.x, e.y, e.z, d, 0)) {
                     sustainInCone++;
+                    optics(i);
                     sustainAlpha = Math.max(sustainAlpha, e.alpha());
                 }
             }

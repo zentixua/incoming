@@ -12,8 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Trail pieces off the frame are skipped ({@link FarFlightView#unseen}) and the frame stays the same to the byte: a raid's trails
  * ({@link TrailRaid}) seen from inside and beside its batteries, every way round, against drawing every piece. A raid fills the
- * point ring, and every piece of it was laid each frame (06.12: 6.9 ms a frame of the render thread in trails alone, 83 % of the
- * pieces off the screen).
+ * point ring, and most of its pieces lie off the screen.
  */
 class TrailCullTest {
     @Test
@@ -44,6 +43,34 @@ class TrailCullTest {
             }
             System.out.printf(Locale.ROOT, "TRAILCULL %d views the same, %d with quads, %d pieces skipped%n", views, pieces, skipped);
             assertTrue(pieces > views / 2, "most views see trails");
+        } finally {
+            FarFlightView.cull = true;
+        }
+    }
+
+    @Test
+    void zoomWideFieldAndOtherFramesKeepTheFrame() throws Exception {
+        try (TrailRaid raid = new TrailRaid()) {
+            raid.sample(TrailRaid.LAUNCH + 300);
+            int views = 0;
+            // binoculars, an ordinary field, a wide one past the cone's own limit; 21:9, 16:9, 4:3 and a square feed
+            for (double fov : new double[]{8, 70, 110}) {
+                for (int[] size : new int[][]{{2560, 1080}, {1920, 1080}, {1024, 768}, {320, 320}}) {
+                    for (int yaw = 0; yaw < 360; yaw += 60) {
+                        double y = Math.toRadians(yaw);
+                        raid.look(TrailRaid.EYE.add(300, 60, 200), new Vector3f((float) Math.sin(y), 0.15f, (float) Math.cos(y)), fov, size[0], size[1]);
+                        double t = TrailRaid.LAUNCH + 300.4;
+                        FarFlightView.cull = false;
+                        raid.frame(t);
+                        long all = raid.fingerprint();
+                        FarFlightView.cull = true;
+                        raid.frame(t);
+                        assertEquals(all, raid.fingerprint(), "the frame changed at fov " + fov + " on " + size[0] + "x" + size[1] + " yaw " + yaw);
+                        views++;
+                    }
+                }
+            }
+            System.out.printf(Locale.ROOT, "TRAILCULL %d zoomed, wide and other-frame views the same%n", views);
         } finally {
             FarFlightView.cull = true;
         }
