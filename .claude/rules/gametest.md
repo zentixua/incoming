@@ -67,6 +67,9 @@ paths:
   settlement layouts, chunk I/O, `RuinWorkers`, then `InstantChunks.settle`), counting clocks (shared and
   `usePreparationClockForTest`) and `work.OpenLoadPace`; its 60 s wall limit only catches hangs. At 50 ms/tick,
   `nuke_prep_border`'s plan readiness otherwise follows the runner.
+- A conventional collapse solves on `Util.backgroundExecutor` in wall time (~0.1 s on CI) while an idle GameTest server
+  runs 100 ticks in about a millisecond: a test whose tick deadline spans a collapse finishes the solve every tick
+  (`StrikeSupport.awaitSolvesForTest`, `WorkGameTests.settleSolves`).
 - Never assert a fixed tick latency for a wall-time-bounded burst: `dh_front` uses a separate per-preparation send clock
   (stationary: exact section deadline); `dh_front_budget` charges a full send budget per copy (one section per tick).
   Production stays `System.nanoTime`; both wait for completed async copies before arming the front.
