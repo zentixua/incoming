@@ -231,10 +231,7 @@ final class RuinSettle {
             if (chunk != null) {
                 ScarQueue scars = NuclearWorld.get(level).scars();
                 scars.offer(chunk, detonation);
-                // The load offered every detonation over the chunk (NuclearWorld.onChunkLoad): keep it until the ruins
-                // of all those already due stand, so a later detonation's pass confirms it from disk instead of loading
-                // it again (four overlapping 1000 kt zones loaded every chunk four times, one detonation per load).
-                if (chunk.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) >= detonation.id() && !scars.dueRuins(key, now)) {
+                if (chunk.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) >= detonation.id()) {
                     e.applied = true;
                     release(level, e);
                 } else if (scars.waitsNeighbours(e.pos.toLong()) && scars.tileHoldsLeft() > 0) {

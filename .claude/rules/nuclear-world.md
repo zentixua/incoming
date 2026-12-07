@@ -249,9 +249,9 @@ paths:
     finished detonations before live ones, with their pre-flash plans (a later neighbor then reads the ruined chunk as
     its original world, as after a restart). Holes in `stood` (empty plans, absent chunks, restart ring, zone edge)
     otherwise pin neighbors' blocks forever (`nuke_settle_empty`, `nuke_settle_resume`).
-  - Overlapping zones: a chunk's load offers every detonation over it (`NuclearWorld.onChunkLoad`), and settlement keeps
-    it held until no ruins are due (`ScarQueue.dueRuins`), so the passes after the first confirm it from disk
-    (`nuke_settle_overlap`; four 1000 kt zones over one map: OVERLAP_NUMBERS). One pass at a time stays.
+  - Overlapping zones load each chunk once per pass. Holding a loaded chunk until every detonation's ruins stand, so
+    later passes confirm it from disk, made holds ~4× longer in a memory-bound window: four 1000 kt zones over one map
+    ran the first pass at 9 instead of 22 loads/s, about twice the total time for a quarter of the loads; not held.
   - The report line gives memory room, kept old blocks against the cap (here, dropped early), snapshots and how often
     admission waited for memory, heap or a strike's preparation: a stall names its limit.
   - A held chunk waiting for neighbors takes `ScarQueue.holdForTile` within `tileHoldsLeft`; a job born under another
