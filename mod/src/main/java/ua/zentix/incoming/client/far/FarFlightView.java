@@ -1418,11 +1418,20 @@ public final class FarFlightView {
      * (a mitred node's mean direction, {@link FarSprites.End#tanX}) the piece is a cubic Hermite curve with those directions at its
      * ends, drawn as mitred sub-pieces each turning on the screen no more than {@link #CURVE_TURN}; else one straight piece. Straight pieces
      * between nodes put the turn of a meander all at the node, a corner as wide as the strip (a far column drawn by ~20 pieces
-     * turns 40–57° at its sharpest nodes: a zigzag). Returns whether the last sub-piece laid a strip; joint as there.
+     * turns 40–57° at its sharpest nodes: a zigzag). A piece widening more than {@link #CURVE_WIDEN} is split the same way
+     * along its straight chord. Returns whether the last sub-piece laid a strip; joint as there.
      */
     static boolean curve(FarView view, SmokeRibbons.Out out, FarSprites.End a, FarSprites.End b, int seed, float[] joint) {
         double cx = b.x - a.x, cy = b.y - a.y, cz = b.z - a.z, l = Math.sqrt(cx * cx + cy * cy + cz * cz);
-        if (!(l > 1e-6) || (Float.isNaN(a.tanX) && Float.isNaN(b.tanX))) return SmokeRibbons.ribbon(view, out, a, b, seed, joint);
+        double ha = a.half(), hb = b.half(), wide = ha > 0 && hb > 0 ? Math.abs(Math.log(hb / ha)) / Math.log(CURVE_WIDEN) : 0;
+        if (!(l > 1e-6) || (Float.isNaN(a.tanX) && Float.isNaN(b.tanX) && wide <= 1)) return SmokeRibbons.ribbon(view, out, a, b, seed, joint);
+        // splitting shapes the strip only: a piece seen along itself is its end-on capsule whole (its nodes still meet their
+        // neighbours' curves along the tangents)
+        if (FarSprites.RibbonShape.stripShare(view.far(), a, b) <= CURVE_STRIP) {
+            tangentJoint(a);
+            tangentJoint(b);
+            return SmokeRibbons.ribbon(view, out, a, b, seed, joint);
+        }
         cx /= l;
         cy /= l;
         cz /= l;
@@ -1430,8 +1439,10 @@ public final class FarFlightView {
         double bx = Float.isNaN(b.tanX) ? cx : b.tanX, by = Float.isNaN(b.tanX) ? cy : b.tanY, bz = Float.isNaN(b.tanX) ? cz : b.tanZ;
         // the turn the eye sees at each end: the directions across the view ray there (a turn along the ray shows as none; a piece
         // climbing away from the eye shows its turn as many times larger)
-        double turn = seenTurn(a, ax, ay, az, cx, cy, cz) + seenTurn(b, bx, by, bz, cx, cy, cz);
-        int n = Math.min(CURVE_PIECES, (int) Math.ceil(turn / CURVE_TURN - 1e-9));
+        double ca = seenTurnCos(a, ax, ay, az, cx, cy, cz), cb = seenTurnCos(b, bx, by, bz, cx, cy, cz);
+        // both under half the step: no sub-piece for the turn (most nodes; no arc cosine)
+        double turn = ca >= HALF_TURN_COS && cb >= HALF_TURN_COS ? 0 : Math.acos(ca) + Math.acos(cb);
+        int n = Math.min(CURVE_PIECES, (int) Math.ceil(Math.max(turn / CURVE_TURN, wide) - 1e-9));
         if (n <= 1) return SmokeRibbons.ribbon(view, out, a, b, seed, joint);
         // the curve meets its nodes along their tangents: no chord corner there to widen or shorten (a straight neighbour turns
         // at most its own CURVE_TURN share there, under 1 % of width)
@@ -1465,10 +1476,10 @@ public final class FarFlightView {
         e.miterIn = 0;
     }
 
-    /** Angle on the screen at end e between the directions t and c (unit, in the world), radians: both across the ray to e. */
-    private static double seenTurn(FarSprites.End e, double tx, double ty, double tz, double cx, double cy, double cz) {
+    /** Cosine of the angle on the screen at end e between the directions t and c (unit, in the world): both across the ray to e. */
+    private static double seenTurnCos(FarSprites.End e, double tx, double ty, double tz, double cx, double cy, double cz) {
         double l = Math.sqrt(e.x * e.x + e.y * e.y + e.z * e.z);
-        if (!(l > 1e-9)) return 0;
+        if (!(l > 1e-9)) return 1;
         double rx = e.x / l, ry = e.y / l, rz = e.z / l, t = tx * rx + ty * ry + tz * rz, c = cx * rx + cy * ry + cz * rz;
         tx -= t * rx;
         ty -= t * ry;
@@ -1477,7 +1488,7 @@ public final class FarFlightView {
         cy -= c * ry;
         cz -= c * rz;
         double d = Math.sqrt((tx * tx + ty * ty + tz * tz) * (cx * cx + cy * cy + cz * cz));
-        return d > 1e-12 ? Math.acos(Math.clamp((tx * cx + ty * cy + tz * cz) / d, -1, 1)) : 0;
+        return d > 1e-12 ? Math.clamp((tx * cx + ty * cy + tz * cz) / d, -1, 1) : 1;
     }
 
     /** Point s (0…1) of {@link #curve}'s Hermite curve from a to b (chord l, unit end directions), its look between theirs. */
@@ -1508,6 +1519,15 @@ public final class FarFlightView {
 
     /** Most a {@link #curve} sub-piece turns from the next, radians: below this a corner on the drawn axis does not show. */
     static final double CURVE_TURN = Math.toRadians(8);
+    /**
+     * Most a {@link #curve} sub-piece's strip widens from end to end. A strip's across place is interpolated over its quad's two
+     * triangles, so on a trapezoid it runs along the diagonal: at a 2.8× wider end (a column's root) the dense core lies half its
+     * half-width off the axis, optical depth 2 where the law's tube gives 0.3. At 1.15 the core stays within 0.07 half-widths.
+     */
+    static final double CURVE_WIDEN = 1.15;
+    private static final double HALF_TURN_COS = Math.cos(CURVE_TURN / 2);
+    /** Strip share at or below which a {@link #curve} piece is not split (its strip is under the 2 % contrast threshold). */
+    static final double CURVE_STRIP = 0.02;
     /** Most sub-pieces of one {@link #curve} piece (a sharper turn keeps its rest at the nodes). */
     static final int CURVE_PIECES = 8;
     /** {@link #curve}'s nodes (the render thread). */

@@ -3,12 +3,15 @@ package ua.zentix.incoming.client.flight;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.entity.BomberEntity;
 import ua.zentix.incoming.entity.InterceptorEntity;
 import ua.zentix.incoming.entity.StrikeProjectile;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.strike.Hearing;
 import ua.zentix.incoming.strike.WeaponType;
+
+import net.minecraft.world.phys.Vec3;
 
 import java.util.Collection;
 import java.util.Collections;
@@ -134,6 +137,12 @@ public final class FlightTracks {
     public static void impact(UUID id) {
         FlightTrack t = TRACKS.get(id);
         if (t != null) t.impact(tick);
+    }
+
+    /** Projectile exploded at {@code at} (blast packet): flight ended this tick there ({@link FlightTrack#impact(long, Vec3)}). */
+    public static void impact(UUID id, Vec3 at) {
+        FlightTrack t = TRACKS.get(id);
+        if (t != null) t.impact(tick, at);
     }
 
     /** Conventional all-clear: these flights ended immediately (no explosion, no fading trail). */

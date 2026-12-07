@@ -217,9 +217,40 @@ public final class FlightTrack implements Acoustics.Path {
      * not earlier with a silent gap before it.
      */
     public void impact(long tick) {
-        confirmedEnd = true;
-        if (last >= 0 && !isDead()) death = Math.max(last, tick);
+        impact(tick, null);
     }
+
+    /**
+     * {@link #impact(long)} at the blast's point: the path ends there on the impact tick, so the trail and the body reach the
+     * block the strike landed on. The client shows its entity a few ticks behind the server ({@code ArrivalQueue} plays the
+     * positions out with a lag, packets come every 2–4 ticks) and the server sends no position for the tick it detonated: the
+     * path's last point lies 2–3 ticks of flight short (20–30 blocks for a missile diving at 10 blocks/tick). A point the
+     * flight does not explain (farther than the fastest speed seen covers in those ticks and the lag) is not joined.
+     */
+    public void impact(long tick, @Nullable Vec3 at) {
+        confirmedEnd = true;
+        if (last < 0 || isDead()) return;
+        long when = Math.max(last, tick);
+        if (at != null) {
+            int i = (int) (last % CAPACITY);
+            double gap = Math.sqrt(sq(at.x - xs[i]) + sq(at.y - ys[i]) + sq(at.z - zs[i]));
+            // the blast comes after the last point (the same tick: the next), so the point shown stays where it was
+            long reach = Math.max(last + 1, tick);
+            if (gap > 1e-6 && gap <= maxSpeed * (reach - last + REACH_TICKS) + REACH_BLOCKS) {
+                when = reach;
+                append(when, new Sample(at, new Vec3(vxs[i], vys[i], vzs[i]), yaws[i], pitches[i], rolls[i], phases[i],
+                        phaseAges[i] + (int) (when - last), at, servers[i]));
+            }
+        }
+        death = Math.max(last, when);
+    }
+
+    /**
+     * Ticks of flight the path's last point may lie behind the blast ({@link #impact(long, Vec3)}): the playout lag, the tick the
+     * server sends no position for, and a packet period; and blocks besides (the fuze's stand-off, a craft's step).
+     */
+    static final int REACH_TICKS = 6;
+    static final double REACH_BLOCKS = 4;
 
     /** Path currently follows server packets (client has no entity). */
     public boolean fromServer() {

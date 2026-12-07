@@ -185,6 +185,8 @@ class TrailPacketTimingTest {
     /** Drawn pieces in the order the frame lays them: eye-relative ends a and b. */
     private static final class Pieces implements SmokeRibbons.Out {
         final List<double[]> pieces = new ArrayList<>();
+        /** The view's fold distance (strip shares as the frame takes them). */
+        double far = 1e9;
 
         @Override
         public void veil(SmokeRibbons.Veil veil, int light) {
@@ -192,7 +194,8 @@ class TrailPacketTimingTest {
 
         @Override
         public boolean ribbon(FarSprites.End a, FarSprites.End b, int seed, float[] joint) {
-            pieces.add(new double[]{a.x, a.y, a.z, b.x, b.y, b.z, Math.max(widened(a), widened(b)), a.tip || b.tip ? 1 : 0});
+            pieces.add(new double[]{a.x, a.y, a.z, b.x, b.y, b.z, Math.max(widened(a), widened(b)), a.tip || b.tip ? 1 : 0,
+                    FarSprites.RibbonShape.stripShare(far, a, b)});
             joint[0] = 0;
             return true;
         }
@@ -233,6 +236,7 @@ class TrailPacketTimingTest {
                 FarView view = new FarView(eye, f, left, up, 0, 1000, 2 * Math.tan(Math.toRadians(35)) / 1080, Math.toRadians(55), 1, 1,
                         new org.joml.Vector3f(1, 1, 1), 32000, 192, 192, 0, Sight.Air.at(0, 20000));
                 Pieces out = new Pieces();
+                out.far = view.far();
                 SmokeRibbons.resetBudget();
                 FarFlightView.collectTrails(view, out, seconds * 20, points, air);
                 SmokeRibbons.flush();
@@ -242,6 +246,8 @@ class TrailPacketTimingTest {
                 for (int k = 1; k < out.pieces.size(); k++) {
                     double[] p = out.pieces.get(k - 1), q = out.pieces.get(k);
                     if (Math.abs(p[3] - q[0]) + Math.abs(p[4] - q[1]) + Math.abs(p[5] - q[2]) > 1e-6) continue;
+                    // a piece drawn as its end-on capsule alone has no strip edge to show a corner
+                    if (Math.min(p[8], q[8]) <= FarFlightView.CURVE_STRIP) continue;
                     // on the screen: the eye sees a turn along its ray as none
                     double[] s0 = screen(view, p[0], p[1], p[2]), s1 = screen(view, p[3], p[4], p[5]), s2 = screen(view, q[3], q[4], q[5]);
                     double ux = s1[0] - s0[0], uy = s1[1] - s0[1], wx = s2[0] - s1[0], wy = s2[1] - s1[1];
@@ -319,5 +325,86 @@ class TrailPacketTimingTest {
             assertTrue(ends <= RibbonNoise.END_PIECES + 1, "the root's pieces join\n" + report);
         }
         System.out.print(report);
+    }
+
+    /**
+     * The column drawn shows the law's optical depth: from the side and from under it, no spot of the drawn ribbon is denser than the
+     * law's Gaussian tubes through the same pieces by more than an end-on capsule's soft end gives. A piece whose strip widens 2.8×
+     * from end to end (the root, σ 12.6 → 35.5 m over 159 m) drew its dense core along its quad's diagonal: optical depth 2.1 where the
+     * law gives 0.3, a lump of opacity +0.6 beside the axis, the same from 1.5 km off.
+     */
+    @Test
+    void theColumnDrawsTheLawsDepth() {
+        int ticks = 55 * 20;
+        Path path = Path.icbm(ticks);
+        Air air = new Air(new Wind(30, 5), Stability.D, 0.5);
+        FarFlightView.air = air;
+        TrailPoints points = lay(path, ticks, false, 0);
+        // eye, look-at point, most excess opacity: from the side 1.5 km off the strips alone; near, under the turning column, the
+        // capsules' soft ends (smoothstep against the law's Gaussian end: +0.33 at most, the column's whole opacity below the law)
+        double[][] eyes = {{0, 72, 1500, 0, 400, 0, 0.05}, {-150, 72, 0, 0, 290, 0, 0.35}, {150, 72, 0, 0, 290, 0, 0.35},
+                {0, 72, 150, 0, 290, 0, 0.35}, {600, 72, 40, 300, 400, 0, 0.35}};
+        StringBuilder report = new StringBuilder();
+        for (double[] e : eyes) {
+            Vec3 eye = new Vec3(e[0], e[1], e[2]);
+            FarView view = LayerScreen.view(eye, new Vec3(e[3], e[4], e[5]).subtract(eye).toVector3f());
+            List<double[]> ends = new ArrayList<>();
+            LayerScreen.Screen out = new LayerScreen.Screen(view) {
+                int depth;
+
+                @Override
+                public boolean ribbon(FarSprites.End a, FarSprites.End b, int seed, float[] joint) {
+                    if (depth == 0) ends.add(new double[]{a.x, a.y, a.z, a.sigma, a.tau, b.x, b.y, b.z, b.sigma, b.tau});
+                    depth++;
+                    boolean r = super.ribbon(a, b, seed, joint);
+                    depth--;
+                    return r;
+                }
+            };
+            SmokeRibbons.resetBudget();
+            FarFlightView.collectTrails(view, out, ticks, points, air);
+            SmokeRibbons.flush();
+            // the law: each piece's tube as Gaussian blobs every quarter σ, line density λ = τ·√(2π)·σ
+            List<double[]> blobs = new ArrayList<>();
+            for (double[] q : ends) {
+                double len = Math.sqrt(sq(q[5] - q[0]) + sq(q[6] - q[1]) + sq(q[7] - q[2]));
+                int n = Math.max(1, (int) Math.ceil(len / (0.25 * Math.min(q[3], q[8]))));
+                for (int k = 0; k < n; k++) {
+                    double t = (k + 0.5) / n, sg = q[3] + (q[8] - q[3]) * t, tau = q[4] + (q[9] - q[4]) * t;
+                    blobs.add(new double[]{q[0] + (q[5] - q[0]) * t, q[1] + (q[6] - q[1]) * t, q[2] + (q[7] - q[2]) * t, sg,
+                            tau * Math.sqrt(2 * Math.PI) * sg * len / n});
+                }
+            }
+            org.joml.Vector3f f = view.forward(), l = view.left(), u = view.up();
+            double worst = 0, drawnSum = 0, lawSum = 0, step = 6 * LayerScreen.PIXEL;
+            for (double v = -LayerScreen.H; v <= LayerScreen.H; v += step)
+                for (double uu = -LayerScreen.W; uu <= LayerScreen.W; uu += step) {
+                    double rx = f.x + uu * l.x + v * u.x, ry = f.y + uu * l.y + v * u.y, rz = f.z + uu * l.z + v * u.z;
+                    double rn = Math.sqrt(rx * rx + ry * ry + rz * rz);
+                    rx /= rn;
+                    ry /= rn;
+                    rz /= rn;
+                    double law = 0;
+                    for (double[] b : blobs) {
+                        double along = b[0] * rx + b[1] * ry + b[2] * rz;
+                        if (along < 0) continue;
+                        double d2 = b[0] * b[0] + b[1] * b[1] + b[2] * b[2] - along * along;
+                        law += b[4] / (2 * Math.PI * b[3] * b[3]) * Math.exp(-d2 / (2 * b[3] * b[3]));
+                    }
+                    double drawn = 1 - out.transmittanceRay(rx, ry, rz), lawn = 1 - Math.exp(-law);
+                    drawnSum += drawn;
+                    lawSum += lawn;
+                    worst = Math.max(worst, drawn - lawn);
+                }
+            report.append(String.format(java.util.Locale.ROOT, "eye %.0f %.0f %.0f: %d pieces, most excess opacity %.3f, opacity summed %.0f against the law's %.0f%n",
+                    e[0], e[1], e[2], ends.size(), worst, drawnSum, lawSum));
+            assertTrue(worst <= e[6], "no lump denser than the law\n" + report);
+            assertTrue(drawnSum <= 1.05 * lawSum, "no more matter than the law\n" + report);
+        }
+        System.out.print(report);
+    }
+
+    private static double sq(double x) {
+        return x * x;
     }
 }
