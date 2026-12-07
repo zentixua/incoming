@@ -31,8 +31,18 @@ public final class FlightTrack implements Acoustics.Path {
      * {@link Hearing#RANGE}), plus margin for uneven packet arrival.
      */
     private static final int CAPACITY = Hearing.MAX_DELAY + 64;
-    /** Longer data gap means another flight in hearing range: restart history. */
+    /**
+     * Longer data gap: the path between is unknown (left hearing range and came back) unless the samples on both sides agree
+     * with a flight between them ({@link #flewThrough}); otherwise history restarts.
+     */
     private static final int MAX_GAP = 8;
+    /**
+     * A gap's far sample lies within this share of the distance flown (plus {@link #BRIDGE_BLOCKS}) of where the near sample's and
+     * its own velocities carry the near one over the flight time between them (trapezoid: exact at constant acceleration): the
+     * projectile flew through the gap,
+     * which a stalled connection or server leaves (0.5–1 s with no packet, then the backlog in one tick), not elsewhere.
+     */
+    private static final double BRIDGE_ERROR = 0.1, BRIDGE_BLOCKS = 2;
 
     public final UUID id;
     /** Weapon; null — SAM missile ({@link #interceptor}): separate path registry ({@link FlightTracks#interceptors}). */
@@ -125,14 +135,14 @@ public final class FlightTrack implements Acoustics.Path {
     }
 
     /**
-     * New path point; missing ticks before it interpolate linearly (angles by shortest turn), long gap restarts
-     * history. Same-tick point corrects last: rebuild line from previous point.
+     * New path point; missing ticks before it interpolate linearly (angles by shortest turn), a long gap the flight does not
+     * explain ({@link #flewThrough}) restarts history. Same-tick point corrects last: rebuild line from previous point.
      */
     private void append(long tick, Sample s) {
         if (tick < last) return;
         if (tick > last) previous = last;
         long from = previous;
-        if (from >= 0 && tick - from > MAX_GAP) first = tick;
+        if (from >= 0 && tick - from > MAX_GAP && !flewThrough(from, tick, s)) first = tick;
         else if (from >= 0 && tick - from > 1) {
             int i0 = (int) (from % CAPACITY);
             Vec3 p0 = new Vec3(xs[i0], ys[i0], zs[i0]), v0 = new Vec3(vxs[i0], vys[i0], vzs[i0]);
@@ -145,6 +155,22 @@ public final class FlightTrack implements Acoustics.Path {
             }
         }
         put(tick, s);
+    }
+
+    /**
+     * Sample s at tick agrees with a flight from the point at tick from ({@link #BRIDGE_ERROR}): a data gap there is a stall,
+     * bridged by the same straight line as any interval between packets. Restarting there cut a trail into separate ribbons
+     * whose ends lay with no taper and whose path length lost the gap, shifting the bends past it.
+     */
+    private boolean flewThrough(long from, long tick, Sample s) {
+        int i = (int) (from % CAPACITY);
+        // flight time between them: the server's ticks of one phase (a backlog lands in one client tick, its first packet only a
+        // tick or two after the last one before the stall), else client ticks
+        double dt = s.phase == phases[i] && s.phaseAge > phaseAges[i] ? s.phaseAge - phaseAges[i] : tick - from;
+        double ex = xs[i] + (vxs[i] + s.vel.x) / 2 * dt - s.pos.x, ey = ys[i] + (vys[i] + s.vel.y) / 2 * dt - s.pos.y,
+                ez = zs[i] + (vzs[i] + s.vel.z) / 2 * dt - s.pos.z;
+        double flown = Math.sqrt(sq(s.pos.x - xs[i]) + sq(s.pos.y - ys[i]) + sq(s.pos.z - zs[i]));
+        return Math.sqrt(ex * ex + ey * ey + ez * ez) <= BRIDGE_ERROR * flown + BRIDGE_BLOCKS;
     }
 
     private void put(long tick, Sample s) {

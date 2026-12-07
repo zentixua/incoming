@@ -481,9 +481,12 @@ public final class FarFlightView {
                 continue;
             }
             double brunt = air.brunt();
+            // the heat the ground takes into the launch cloud rises there (LaunchCloud's thermal), not along the trail: the point rises
+            // on what the ground leaves it; on the whole heat a column's base rose 2–3 times higher than the column laid above it, a fold
+            double kept = f.impinging ? 1 - f.share : 1;
             f.chain[k] = points.add(POS[0], POS[1], POS[2], t, style, light.at(POS[0], POS[1], POS[2]), f.owner, f.chain[k], (float) inv,
                     (float) (BIRTH[0] * 20), (float) (BIRTH[1] * 20), (float) u, (float) TrailModel.excess(POS[1], air),
-                    (float) TrailModel.riseScale(style, inv, brunt), (float) brunt, (float) air.stability());
+                    (float) TrailModel.riseScale(style, inv * kept, brunt), (float) brunt, (float) air.stability());
             // jet strikes ground: point matter belongs to launch cloud, ribbon only carries nozzle jet column
             int at = TrailPoints.index(f.chain[k]);
             points.cloud[at] = f.impinging ? f.cloud : null;
@@ -761,36 +764,11 @@ public final class FarFlightView {
                 LOOK[5] = LAWS[o + 5];
                 LOOK[6] = LAWS[o + 6];
             } else {
-                // point still in plume — its matter glows in it
-                Far owner = BY_OWNER.get(trail.owner[i]);
-                double smoke = owner == null || owner.track.isDead() ? 1 : TrailModel.emerged(owner.framePath - trail.path[i], owner.flame);
-                // point in launch cloud: cloud draws its matter (baked billows); while jet strikes ground, nozzle-to-ground
-                // column is jet itself (from current nozzle position); once jet leaves ground, column stays as it was
-                LaunchCloud cloud = trail.cloud[i];
-                if (cloud != null && owner != null && owner.cloud == cloud && owner.impinging && owner.cloudMotor != null)
-                    trail.column[i] = (float) LaunchCloud.column(owner.cloudMotor, owner.framePath - trail.path[i], trail.inverse[i]);
-                double mass = cloud == null ? 1 : LaunchCloud.pointMatter(trail.ground[i], trail.column[i]);
-                TrailModel.look(style, age / 20, trail.inverse[i], trail.ice[i] / 20, trail.wind[i], trail.excess[i], trail.rise[i],
-                        trail.brunt[i], trail.stability[i], mass * smoke, LOOK);
-                double drift = trail.wind[i] * Math.max(0, age - LAG) / 20;
-                // vortices larger than trail bend its axis: averaged Briggs plume is trail spreading plus axis wandering; one axis
-                // for every point, a launch cloud's too (its ribbon is the trail's matter and the jet column; the cloud's own matter
-                // is the cloud's): an unbent point among bent ones would step the axis by a whole bend, as wide as the tube there
-                bend(trail, i, style, age);
-                wx = trail.x[i] + air.wind().x() * drift + BEND[0];
-                wy = trail.y[i] + LOOK[2] + BEND[1];
-                wz = trail.z[i] + air.wind().z() * drift + BEND[2];
+                law(trail, s, i, t, age, style, air);
                 int o = LAW * i;
-                LAWS[o] = wx;
-                LAWS[o + 1] = wy;
-                LAWS[o + 2] = wz;
-                LAWS[o + 3] = LOOK[1];
-                LAWS[o + 4] = LOOK[4];
-                LAWS[o + 5] = LOOK[5];
-                LAWS[o + 6] = LOOK[6];
-                LAW_T[i] = t;
-                LAW_SERIAL[i] = s;
-                LAW_BIRTH[i] = trail.birth[i];
+                wx = LAWS[o];
+                wy = LAWS[o + 1];
+                wz = LAWS[o + 2];
             }
             end(LOOK, wx - cam.x, wy - cam.y, wz - cam.z, trail.light[i], view, i, trail.path[i], age);
             EOWNER[i] = trail.owner[i];
@@ -823,13 +801,51 @@ public final class FarFlightView {
     }
 
     /**
+     * Point i's (record number s) law at frame time t, age ticks old, into {@link #LAWS} ({@link #LAW} numbers: its place in the
+     * world with rise, drift and bend, then its look's centre opacity, σ, extinction and albedo) and {@link #LOOK}.
+     */
+    static void law(TrailPoints trail, long s, int i, double t, double age, Trail style, Air air) {
+        // point still in plume — its matter glows in it
+        Far owner = BY_OWNER.get(trail.owner[i]);
+        double smoke = owner == null || owner.track.isDead() ? 1 : TrailModel.emerged(owner.framePath - trail.path[i], owner.flame);
+        // point in launch cloud: cloud draws its matter (baked billows); while jet strikes ground, nozzle-to-ground
+        // column is jet itself (from current nozzle position); once jet leaves ground, column stays as it was
+        LaunchCloud cloud = trail.cloud[i];
+        if (cloud != null && owner != null && owner.cloud == cloud && owner.impinging && owner.cloudMotor != null)
+            trail.column[i] = (float) LaunchCloud.column(owner.cloudMotor, owner.framePath - trail.path[i], trail.inverse[i]);
+        double mass = cloud == null ? 1 : LaunchCloud.pointMatter(trail.ground[i], trail.column[i]);
+        TrailModel.look(style, age / 20, trail.inverse[i], trail.ice[i] / 20, trail.wind[i], trail.excess[i], trail.rise[i],
+                trail.brunt[i], trail.stability[i], mass * smoke, LOOK);
+        double drift = trail.wind[i] * Math.max(0, age - LAG) / 20;
+        // vortices larger than trail bend its axis: averaged Briggs plume is trail spreading plus axis wandering; one axis
+        // for every point, a launch cloud's too (its ribbon is the trail's matter and the jet column; the cloud's own matter
+        // is the cloud's): an unbent point among bent ones would step the axis by a whole bend, as wide as the tube there
+        bend(trail, i, style, age);
+        double wx = trail.x[i] + air.wind().x() * drift + BEND[0];
+        double wy = trail.y[i] + LOOK[2] + BEND[1];
+        double wz = trail.z[i] + air.wind().z() * drift + BEND[2];
+        int o = LAW * i;
+        LAWS[o] = wx;
+        LAWS[o + 1] = wy;
+        LAWS[o + 2] = wz;
+        LAWS[o + 3] = LOOK[1];
+        LAWS[o + 4] = LOOK[4];
+        LAWS[o + 5] = LOOK[5];
+        LAWS[o + 6] = LOOK[6];
+        LAW_T[i] = t;
+        LAW_SERIAL[i] = s;
+        LAW_BIRTH[i] = trail.birth[i];
+    }
+
+    /**
      * Each point's law at a frame time, shared by every view of that frame (the player's and any other world render in it, a camera
      * feed's): its place in the world (rise, drift and bend) and its look's matter, width, depth and albedo, which no eye changes. A
      * view of the same frame time ({@code LAW_T[i] == t}, the same point by its record number and birth) takes them; each view lays
      * its own ends and pieces. Keyed on the point ring and the air they were laid with.
      */
-    private static final int LAW = 7;
-    private static final double[] LAWS = new double[LAW * TrailPoints.CAPACITY], LAW_T = new double[TrailPoints.CAPACITY];
+    static final int LAW = 7;
+    static final double[] LAWS = new double[LAW * TrailPoints.CAPACITY];
+    private static final double[] LAW_T = new double[TrailPoints.CAPACITY];
     private static final long[] LAW_SERIAL = new long[TrailPoints.CAPACITY], LAW_BIRTH = new long[TrailPoints.CAPACITY];
 
     static {
