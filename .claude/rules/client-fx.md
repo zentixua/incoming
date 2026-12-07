@@ -349,6 +349,14 @@ paths:
   `LaunchCloud.column`: ṁ/u(x) per meter, u(x) = u₀·B·d′/x, Pope), at the nozzle's current place, and when the jet has let
   go of the ground, at the place it had (else nothing below ~38 m). Their axis bends with the trail's (else a fold).
   Trail points take no budget room.
+  A raid fills the point ring (16 384) and most of its pieces lie off the frame: a piece, node or trail end whose sphere
+  (ends plus `FarFlightView.REACH` half-widths and 5σ: strip corners, end disc, elbow and cap tube ends) lies outside the
+  view's cone with the eye beyond its diameter lays nothing and is skipped (`unseen`); what it leaves its neighbours (the
+  across vector at its end, the arriving share, a node's mitre, a first end's across vector) is worked out only when a
+  drawn piece takes it (`resolve`, `rejoin`, `capNow`), and an end's colour and air share only for drawn pieces
+  (`optics`). The frame stays the same to the byte (`TrailCullTest`, cull off against on from 288 views of `TrailRaid`).
+  Bench `TrailCostTest` (16 384 points, 420 trails): 13.3–13.9 → 8.3–9.0 ms per frame; what is left is each point's law
+  (look, bend, its end) every frame.
   The ribbon is the trail at every width (`FarSprites.ribbon`, `fx/layer/RibbonNoise`, `fx.fsh` `ribbonAlpha`): a
   camera-facing strip whose fragments draw the law's Gaussian tube seen across, τ(y) = τ₀·e^(−y²/2σ²), out to where the
   depth falls to `RibbonNoise.EDGE_TAU` (3–5σ; τ₀ in the `Emit` byte). Pieces are a strip's width long or more

@@ -743,6 +743,8 @@ public final class FarFlightView {
         frame++;
         seen = view;
         points = 0;
+        skipped = 0;
+        laid = 0;
         Vec3 cam = view.camera();
         for (long s = trail.first(), end = trail.end(); s < end; s++) {
             int i = TrailPoints.index(s);
@@ -975,15 +977,39 @@ public final class FarFlightView {
      */
     private static void end(double[] look, double dx, double dy, double dz, int light, FarView view, int slot, double along, double ticks) {
         double d = Math.sqrt(dx * dx + dy * dy + dz * dz), sigma = look[4], e = look[1] > 0 ? look[5] : 0;
-        float c = FarSprites.Ribbons.colour(look[6], sigma > 0 ? look[5] / (Math.sqrt(2 * Math.PI) * sigma) : 0);
         FarSprites.End end = END[slot];
         if (end == null) END[slot] = end = new FarSprites.End();
-        FarSprites.Ribbons.end(end, dx, dy, dz, sigma, e, c, c, c, view.air(d, dy), light, along, ticks, view.pixel());
+        // the colour and the air's share only for an end a drawn piece takes ({@link #optics}): most of a raid's points lie off the frame
+        FarSprites.Ribbons.end(end, dx, dy, dz, sigma, e, 0, 0, 0, 0, light, along, ticks, view.pixel());
+        OPT_D[slot] = d;
+        OPT_DY[slot] = dy;
+        OPT_ALBEDO[slot] = look[6];
+        OPT_TAU[slot] = sigma > 0 ? look[5] / (Math.sqrt(2 * Math.PI) * sigma) : 0;
+        OPTICS[slot] = frame;
+        HALF[slot] = end.half();
         // the smoke's albedo after delta-Eddington (its sun shade, FarSprites.End#albedo)
         double fw = ua.zentix.incoming.client.fx.plume.Smoke.ASYMMETRY * ua.zentix.incoming.client.fx.plume.Smoke.ASYMMETRY;
         end.albedo = (float) ((1 - fw) * look[6] / (1 - fw * look[6]));
         DRAWN[slot] = frame;
+        if (!cull) optics(slot);
     }
+
+    /** End slot's colour per opacity and the air's share to the eye ({@link #end}), once a piece that may draw takes it. */
+    private static void optics(int slot) {
+        if (OPTICS[slot] != frame) return;
+        OPTICS[slot] = 0;
+        FarSprites.End end = END[slot];
+        float c = FarSprites.Ribbons.colour(OPT_ALBEDO[slot], OPT_TAU[slot]);
+        end.r = c;
+        end.g = c;
+        end.b = c;
+        end.share = (float) seen.air(OPT_D[slot], OPT_DY[slot]);
+    }
+
+    /** {@link #optics}' inputs by end slot (frame {@link #OPTICS}: not yet taken), and each end's half-width ({@link #unseen}). */
+    private static double[] OPT_D = new double[ENDS], OPT_DY = new double[ENDS], OPT_ALBEDO = new double[ENDS], OPT_TAU = new double[ENDS],
+            HALF = new double[ENDS];
+    private static int[] OPTICS = new int[ENDS];
 
     /**
      * Trail axis bend at point i aged age ticks into {@link #BEND}: interpolate bends computed at knots of the point's age
@@ -1087,14 +1113,35 @@ public final class FarFlightView {
         FarSprites.End a = END[s], to = END[b];
         double dx = a.x - to.x, dy = a.y - to.y, dz = a.z - to.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (view == null || !(d > 1e-6)) return;
+        double share = FarSprites.RibbonShape.shareAt(view.far(), a, to);
+        // an end off the frame lays nothing: a trail's last end leaves nothing for others, its first one only the across vector its
+        // first piece starts with, worked out if that piece is drawn (capNow)
+        if (cull && unseenPiece(view, s, s)) {
+            skipped++;
+            if (!start) return;
+            CAP[s] = frame;
+            CAP_U[3 * s] = dx / d;
+            CAP_U[3 * s + 1] = dy / d;
+            CAP_U[3 * s + 2] = dz / d;
+            CAP_SHARE[s] = share;
+            CAP_OUT[s] = out;
+            return;
+        }
+        laid++;
+        optics(s);
         if (!start) {
+            resolve(s);
             if (ACROSS[s] != frame) return;
             JOINT[0] = NX[s];
             JOINT[1] = NY[s];
             JOINT[2] = NZ[s];
         }
-        SmokeRibbons.taper(view, out, a, dx / d, dy / d, dz / d, start, FarSprites.RibbonShape.shareAt(view.far(), a, to),
-                SmokeRibbons.noiseSeed(EOWNER[s]), JOINT);
+        lay(out, s, dx / d, dy / d, dz / d, start, share);
+    }
+
+    /** A trail end's tube end at s along the unit (ux, uy, uz) ({@link #cap}); a first end keeps its across vector for its piece. */
+    private static void lay(SmokeRibbons.Out out, int s, double ux, double uy, double uz, boolean start, double share) {
+        SmokeRibbons.taper(seen, out, END[s], ux, uy, uz, start, share, SmokeRibbons.noiseSeed(EOWNER[s]), JOINT);
         if (start && !Float.isNaN(JOINT[0])) {
             NX[s] = JOINT[0];
             NY[s] = JOINT[1];
@@ -1102,6 +1149,21 @@ public final class FarFlightView {
             ACROSS[s] = frame;
         }
     }
+
+    /** The first end {@link #cap} skipped at s, laid now: its first piece is drawn and takes its across vector. */
+    private static void capNow(int s) {
+        if (CAP[s] != frame) return;
+        CAP[s] = 0;
+        SmokeRibbons.Out out = CAP_OUT[s];
+        CAP_OUT[s] = null;
+        optics(s);
+        lay(out, s, CAP_U[3 * s], CAP_U[3 * s + 1], CAP_U[3 * s + 2], true, CAP_SHARE[s]);
+    }
+
+    /** {@link #cap}'s skipped first ends: frame, direction, strip share and the frame's output. */
+    private static int[] CAP = new int[ENDS];
+    private static double[] CAP_U = new double[3 * ENDS], CAP_SHARE = new double[ENDS];
+    private static SmokeRibbons.Out[] CAP_OUT = new SmokeRibbons.Out[ENDS];
 
     /**
      * Ribbon piece between frame-cache ends a and b ({@code SmokeRibbons.ribbon}: into the frame's plan and fill budget), drawn once the
@@ -1126,6 +1188,17 @@ public final class FarFlightView {
     private static void join(SmokeRibbons.Out out, int p, int a, int b) {
         FarSprites.End e0 = END[p], e1 = END[a], e2 = END[b];
         PEND[a] = -1;
+        if (cull && unseen(seen, p, a) && unseen(seen, a, b)) {
+            // neither piece can draw, nor the hairpin's tube ends at a: the node is worked out only if the piece a–b is (rejoin)
+            skipped++;
+            DEFER[a] = frame;
+            DEFER_FROM[a] = p;
+            REJOIN[a] = frame;
+            REJOIN_P[a] = p;
+            REJOIN_B[a] = b;
+            REJOIN_TIP[a] = e2.tip;
+            return;
+        }
         if (mitre(e0, e1, e2)) {
             e1.strip = (float) Math.min(FarSprites.RibbonShape.stripShare(seen.far(), e0, e1),
                     FarSprites.RibbonShape.stripShare(seen.far(), e1, e2));
@@ -1135,6 +1208,8 @@ public final class FarFlightView {
         double l1 = Math.sqrt(sq(e1.x - e0.x) + sq(e1.y - e0.y) + sq(e1.z - e0.z)), l2 = Math.sqrt(sq(e2.x - e1.x) + sq(e2.y - e1.y) + sq(e2.z - e1.z));
         e1.tip = true;
         draw(out, p, a);
+        resolve(a);
+        optics(a);
         if (l1 > 1e-6 && ACROSS[a] == frame) {
             JOINT[0] = NX[a];
             JOINT[1] = NY[a];
@@ -1228,10 +1303,25 @@ public final class FarFlightView {
         pendings = 0;
     }
 
-    /** Ribbon piece a–b now: its across vector at a shared with the piece before it, b's saved for the piece after it. */
+    /**
+     * Ribbon piece a–b now: its across vector at a shared with the piece before it, b's saved for the piece after it. A piece that
+     * cannot reach the frame ({@link #unseen}) is only noted ({@link #DEFER}): it would lay nothing, and what it leaves at b for its
+     * neighbours is worked out only if one of them is drawn ({@link #resolve}).
+     */
     private static void draw(SmokeRibbons.Out out, int a, int b) {
         FarView view = seen;
         if (view == null) return;
+        if (cull && unseen(view, a, b)) {
+            skipped++;
+            DEFER[b] = frame;
+            DEFER_FROM[b] = a;
+            return;
+        }
+        laid++;
+        capNow(a);
+        resolve(a);
+        optics(a);
+        optics(b);
         JOINT[0] = ACROSS[a] == frame ? NX[a] : Float.NaN;
         JOINT[1] = NY[a];
         JOINT[2] = NZ[a];
@@ -1241,6 +1331,119 @@ public final class FarFlightView {
         NZ[b] = JOINT[2];
         ACROSS[b] = frame;
     }
+
+    /**
+     * Off-screen pieces are skipped ({@link #draw}); false draws every piece (the check that the frame stays the same,
+     * {@code TrailCullTest}).
+     */
+    static boolean cull = true;
+    /** Pieces and trail ends skipped and laid in the last trail pass (tests). */
+    static int skipped, laid;
+    /** The piece into each end that {@link #draw} skipped this frame ({@code DEFER[b] == frame}), from {@code DEFER_FROM[b]}. */
+    private static int[] DEFER = new int[ENDS], DEFER_FROM = new int[ENDS];
+    /** {@link #resolve}'s strip outline: the piece's own, apart from the frame's plan. */
+    private static final FarSprites.RibbonShape RESOLVE = new FarSprites.RibbonShape();
+    private static final float[] RESOLVE_JOINT = new float[3];
+
+    /**
+     * What the skipped piece into end b leaves there for its neighbours, as {@code SmokeRibbons.ribbon} leaves it: the strip share it
+     * arrives with ({@link FarSprites.End#arrive}, an elbow's) and, if it lays a strip, its across vector at b. Neither depends on the
+     * across vector it starts with ({@link FarSprites.RibbonShape#set} takes that only for its first edge), so no chain of skipped
+     * pieces is walked back.
+     */
+    private static void resolve(int b) {
+        if (DEFER[b] != frame) return;
+        DEFER[b] = 0;
+        FarView view = seen;
+        rejoin(DEFER_FROM[b]);
+        optics(DEFER_FROM[b]);
+        optics(b);
+        FarSprites.End a = END[DEFER_FROM[b]], e = END[b];
+        org.joml.Vector3f f = view.forward();
+        RESOLVE_JOINT[0] = Float.NaN;
+        boolean strip = RESOLVE.set(view.far(), f.x, f.y, f.z, a, e, RESOLVE_JOINT);
+        e.arrive = RESOLVE.shareB;
+        if (!strip) return;
+        NX[b] = RESOLVE.nx;
+        NY[b] = RESOLVE.ny;
+        NZ[b] = RESOLVE.nz;
+        ACROSS[b] = frame;
+    }
+
+    /**
+     * Whether nothing of the piece a–b can reach the frame or the eye: its strip and end disc ({@link FarSprites.RibbonShape#fill}),
+     * an elbow's tube ends at a ({@code SmokeRibbons.taper}) and its veil around the eye. Each lies within {@link #REACH} of the
+     * piece's ends (corners within √2 of the strip's half-width at a mitre, the disc's square within √2 of {@link FarSprites#GLOW}
+     * half-depth widths, an end's nodes within its half-width), and the move nearer ({@code FarDraw.fold}) scales a place along its
+     * own ray: the sphere around them outside the view's cone ({@link #inFrame}, the frame's diagonal) lays nothing. With the eye
+     * at least that sphere's diameter from its centre every place in it is farther from the eye than any half-width there, so no
+     * veil ({@code RibbonShape.inside}).
+     */
+    private static boolean unseen(FarView view, int i, int j) {
+        // one piece runs into each end a frame: its answer is kept for the node's join and the piece's draw
+        if (UNSEEN_AT[j] == frame && UNSEEN_FROM[j] == i) return UNSEEN[j];
+        boolean unseen = unseenPiece(view, i, j);
+        UNSEEN_AT[j] = frame;
+        UNSEEN_FROM[j] = i;
+        UNSEEN[j] = unseen;
+        return unseen;
+    }
+
+    /** {@link #unseen}'s cache by the piece's end b: frame, start, answer. */
+    private static int[] UNSEEN_AT = new int[ENDS], UNSEEN_FROM = new int[ENDS];
+    private static boolean[] UNSEEN = new boolean[ENDS];
+
+    /**
+     * A node {@link #join} left unworked ({@code REJOIN[a] == frame}: both its pieces off the frame), between the ends
+     * {@code REJOIN_P[a]} and {@code REJOIN_B[a]}, and the far end's tip flag then (a hairpin there sets it later).
+     */
+    private static int[] REJOIN = new int[ENDS], REJOIN_P = new int[ENDS], REJOIN_B = new int[ENDS];
+    private static boolean[] REJOIN_TIP = new boolean[ENDS];
+
+    /**
+     * The node a as {@link #join} would have left it (its mitre and strip share, or a hairpin's tip), once the skipped piece out of
+     * it is resolved for a drawn neighbour ({@link #resolve}): the piece's outline takes both its ends' nodes.
+     */
+    private static void rejoin(int a) {
+        if (REJOIN[a] != frame) return;
+        REJOIN[a] = 0;
+        FarSprites.End e0 = END[REJOIN_P[a]], e1 = END[a], e2 = END[REJOIN_B[a]];
+        boolean tip = e2.tip;
+        e2.tip = REJOIN_TIP[a];
+        if (mitre(e0, e1, e2)) {
+            e1.strip = (float) Math.min(FarSprites.RibbonShape.stripShare(seen.far(), e0, e1), FarSprites.RibbonShape.stripShare(seen.far(), e1, e2));
+        } else {
+            e1.tip = true;
+        }
+        e2.tip = tip;
+    }
+
+    private static boolean unseenPiece(FarView view, int i, int j) {
+        FarSprites.End a = END[i], b = END[j];
+        double ha = HALF[i], hb = HALF[j], m = Math.max(REACH * ha + 5 * a.sigma, REACH * hb + 5 * b.sigma);
+        if (!(m >= 0) || Math.max(ha, hb) > 0.4 * view.far()) return false;
+        double mx = 0.5 * (a.x + b.x), my = 0.5 * (a.y + b.y), mz = 0.5 * (a.z + b.z), d = Math.sqrt(mx * mx + my * my + mz * mz);
+        double r = 0.5 * Math.sqrt(sq(b.x - a.x) + sq(b.y - a.y) + sq(b.z - a.z)) + m;
+        return d >= 2 * r && beside(view, mx, my, mz, d, 1.01 * r + 1e-3);
+    }
+
+    /**
+     * Whether the sphere of radius r at (x, y, z), distance d &gt; r from the eye, lies wholly outside the view's cone ({@link #inFrame}
+     * without its arcsine): the angle θ from the gaze to the centre less the sphere's angular radius α exceeds the cone's half-angle,
+     * cos(θ − α) = cos θ·cos α + sin θ·sin α below cos of it while θ &gt; α.
+     */
+    static boolean beside(FarView view, double x, double y, double z, double d, double r) {
+        double edge = view.edge();
+        if (edge >= 0.5 * Math.PI) return false;
+        Vector3f f = view.forward();
+        double c = (x * f.x() + y * f.y() + z * f.z()) / d, s = Math.sqrt(Math.max(0, 1 - c * c));
+        double sa = r / d, ca = Math.sqrt(Math.max(0, 1 - sa * sa));
+        if (c >= ca) return false;
+        return c * ca + s * sa < Math.cos(edge);
+    }
+
+    /** {@link #unseen}'s margin around a piece's ends, half-widths (strip corners √2, an elbow's end and its piece's corners 1 + √2). */
+    static final double REACH = 3;
 
     /** The piece waiting into each end for the piece out of it ({@link #segment}): its start, in frame {@link #PEND_AT}. */
     private static int[] PEND = new int[ENDS], PEND_AT = new int[ENDS], PENDING = new int[64];
@@ -1387,6 +1590,16 @@ public final class FarFlightView {
         private int[] START = new int[ENDS];
         private int[] PEND = new int[ENDS];
         private int[] PEND_AT = new int[ENDS];
+        private int[] DEFER = new int[ENDS];
+        private int[] DEFER_FROM = new int[ENDS];
+        private double[] OPT_D = new double[ENDS], OPT_DY = new double[ENDS], OPT_ALBEDO = new double[ENDS], OPT_TAU = new double[ENDS],
+                HALF = new double[ENDS];
+        private int[] OPTICS = new int[ENDS];
+        private int[] UNSEEN_AT = new int[ENDS], UNSEEN_FROM = new int[ENDS], REJOIN = new int[ENDS], REJOIN_P = new int[ENDS], REJOIN_B = new int[ENDS];
+        private boolean[] UNSEEN = new boolean[ENDS], REJOIN_TIP = new boolean[ENDS];
+        private int[] CAP = new int[ENDS];
+        private double[] CAP_U = new double[3 * ENDS], CAP_SHARE = new double[ENDS];
+        private SmokeRibbons.Out[] CAP_OUT = new SmokeRibbons.Out[ENDS];
         private ViewRays viewRays = new ViewRays(FarBlasts.TRACES_PER_TICK, 0);
         private FarView seen;
         private FarSprites.End[] END = new FarSprites.End[ENDS];
@@ -1436,6 +1649,25 @@ public final class FarFlightView {
             int[] oldSTART = FarFlightView.START; FarFlightView.START = START; START = oldSTART;
             int[] oldPEND = FarFlightView.PEND; FarFlightView.PEND = PEND; PEND = oldPEND;
             int[] oldPEND_AT = FarFlightView.PEND_AT; FarFlightView.PEND_AT = PEND_AT; PEND_AT = oldPEND_AT;
+            int[] oldDEFER = FarFlightView.DEFER; FarFlightView.DEFER = DEFER; DEFER = oldDEFER;
+            int[] oldDEFER_FROM = FarFlightView.DEFER_FROM; FarFlightView.DEFER_FROM = DEFER_FROM; DEFER_FROM = oldDEFER_FROM;
+            double[] oldOPT_D = FarFlightView.OPT_D; FarFlightView.OPT_D = OPT_D; OPT_D = oldOPT_D;
+            double[] oldOPT_DY = FarFlightView.OPT_DY; FarFlightView.OPT_DY = OPT_DY; OPT_DY = oldOPT_DY;
+            double[] oldOPT_ALBEDO = FarFlightView.OPT_ALBEDO; FarFlightView.OPT_ALBEDO = OPT_ALBEDO; OPT_ALBEDO = oldOPT_ALBEDO;
+            double[] oldOPT_TAU = FarFlightView.OPT_TAU; FarFlightView.OPT_TAU = OPT_TAU; OPT_TAU = oldOPT_TAU;
+            double[] oldHALF = FarFlightView.HALF; FarFlightView.HALF = HALF; HALF = oldHALF;
+            int[] oldOPTICS = FarFlightView.OPTICS; FarFlightView.OPTICS = OPTICS; OPTICS = oldOPTICS;
+            int[] oldUNSEEN_AT = FarFlightView.UNSEEN_AT; FarFlightView.UNSEEN_AT = UNSEEN_AT; UNSEEN_AT = oldUNSEEN_AT;
+            int[] oldUNSEEN_FROM = FarFlightView.UNSEEN_FROM; FarFlightView.UNSEEN_FROM = UNSEEN_FROM; UNSEEN_FROM = oldUNSEEN_FROM;
+            boolean[] oldUNSEEN = FarFlightView.UNSEEN; FarFlightView.UNSEEN = UNSEEN; UNSEEN = oldUNSEEN;
+            int[] oldREJOIN = FarFlightView.REJOIN; FarFlightView.REJOIN = REJOIN; REJOIN = oldREJOIN;
+            int[] oldREJOIN_P = FarFlightView.REJOIN_P; FarFlightView.REJOIN_P = REJOIN_P; REJOIN_P = oldREJOIN_P;
+            int[] oldREJOIN_B = FarFlightView.REJOIN_B; FarFlightView.REJOIN_B = REJOIN_B; REJOIN_B = oldREJOIN_B;
+            boolean[] oldREJOIN_TIP = FarFlightView.REJOIN_TIP; FarFlightView.REJOIN_TIP = REJOIN_TIP; REJOIN_TIP = oldREJOIN_TIP;
+            int[] oldCAP = FarFlightView.CAP; FarFlightView.CAP = CAP; CAP = oldCAP;
+            double[] oldCAP_U = FarFlightView.CAP_U; FarFlightView.CAP_U = CAP_U; CAP_U = oldCAP_U;
+            double[] oldCAP_SHARE = FarFlightView.CAP_SHARE; FarFlightView.CAP_SHARE = CAP_SHARE; CAP_SHARE = oldCAP_SHARE;
+            SmokeRibbons.Out[] oldCAP_OUT = FarFlightView.CAP_OUT; FarFlightView.CAP_OUT = CAP_OUT; CAP_OUT = oldCAP_OUT;
             int oldframe = FarFlightView.frame;
             FarFlightView.frame = frame;
             frame = oldframe;

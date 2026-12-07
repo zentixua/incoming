@@ -294,12 +294,22 @@ public final class TrailModel {
         return Math.min(RICHARDSON * dissipation(stability) * age * age * age / 6, Stability.sigmaY(stability, x) * Stability.sigmaZ(stability, x));
     }
 
-    /** Dissipation rate in class stability, m²/s³ ({@link #DISSIPATION}). */
+    /**
+     * Dissipation rate in class stability, m²/s³ ({@link #DISSIPATION}). Every trail point asks it every frame with its birth class,
+     * one or a few classes in the air at once: the last answer is kept (a {@code pow} a point was a tenth of a raid's trail pass).
+     */
     static double dissipation(double stability) {
+        double[] last = lastDissipation;
+        if (last[0] == stability) return last[1];
         double c = Math.clamp(stability, Stability.A, Stability.F);
         int k = (int) Math.min(4, Math.floor(c));
-        return DISSIPATION[k] * Math.pow(DISSIPATION[k + 1] / DISSIPATION[k], c - k);
+        double e = DISSIPATION[k] * Math.pow(DISSIPATION[k + 1] / DISSIPATION[k], c - k);
+        lastDissipation = new double[]{stability, e};
+        return e;
     }
+
+    /** {@link #dissipation}'s last class and rate (one array, replaced whole: any thread reads a matching pair). */
+    private static volatile double[] lastDissipation = {Double.NaN, 0};
 
     /**
      * Trail axis displacement by larger eddies into out (world x, y, z, m): trail point seed, s metres along projectile path from
