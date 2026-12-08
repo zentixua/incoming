@@ -117,7 +117,10 @@ class RibbonMitreTest {
         double[][] c = {{q.x0 - q.px * am, q.y0 - q.py * am, q.z0 - q.pz * am}, {q.x0 + q.px * ap, q.y0 + q.py * ap, q.z0 + q.pz * ap},
                 {q.x1 + q.nx * bp, q.y1 + q.ny * bp, q.z1 + q.nz * bp}, {q.x1 - q.nx * bm, q.y1 - q.ny * bm, q.z1 - q.nz * bm}};
         double[][] s = new double[4][];
-        for (int k = 0; k < 4; k++) s[k] = new double[]{c[k][0] / -c[k][2], c[k][1] / -c[k][2]};
+        for (int k = 0; k < 4; k++) {
+            if (!(c[k][2] < 0)) return null;
+            s[k] = new double[]{c[k][0] / -c[k][2], c[k][1] / -c[k][2]};
+        }
         return s;
     }
 
@@ -149,6 +152,50 @@ class RibbonMitreTest {
             for (double[][] q : new double[][][]{screenQuad(e0, e1, none), screenQuad(e1, e2, none.clone())})
                 assertFalse(cross(q[0], q[1], q[3], q[2]), "the piece's end edges do not cross (" + across + " m across the ray)");
         }
+    }
+
+    /**
+     * Random trails seen at any slant (a node every 1–5σ, bends to 50° about any axis, 30–430 m away): no mitred piece larger than
+     * 20 thousandths of the view on screen has end edges that cross. Both ends of a piece turning the same way crowd one side;
+     * each taking half its seen length, the edges met at its far end and perspective crossed them in 24 of 155 000 pieces.
+     */
+    @Test
+    void noMitredPieceTwistsAtAnySlant() {
+        java.util.Random r = new java.util.Random(7);
+        int tried = 0, crossed = 0;
+        for (int it = 0; it < 200_000; it++) {
+            double d = 30 + r.nextDouble() * 400, sigma = 0.5 + r.nextDouble() * 10, len = (1 + r.nextDouble() * 4) * sigma;
+            double[] p = {(r.nextDouble() - 0.5) * 0.3 * d, (r.nextDouble() - 0.5) * 0.3 * d, -d};
+            double tilt = Math.toRadians(r.nextDouble() * 40), az = r.nextDouble() * 2 * Math.PI;
+            double[] t = {Math.sin(tilt) * Math.cos(az), Math.sin(tilt) * Math.sin(az), -Math.cos(tilt) * (r.nextBoolean() ? 1 : -1)};
+            FarSprites.End[] e = new FarSprites.End[4];
+            for (int i = 0; i < 4; i++) {
+                e[i] = end(p[0], p[1], p[2], sigma);
+                double bend = Math.toRadians(r.nextDouble() * 50);
+                double[] k = {r.nextGaussian(), r.nextGaussian(), r.nextGaussian()};
+                double[] c = {t[1] * k[2] - t[2] * k[1], t[2] * k[0] - t[0] * k[2], t[0] * k[1] - t[1] * k[0]};
+                double cl = Math.sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
+                for (int j = 0; j < 3; j++) t[j] = t[j] * Math.cos(bend) + c[j] / cl * Math.sin(bend);
+                double tl = Math.sqrt(t[0] * t[0] + t[1] * t[1] + t[2] * t[2]);
+                for (int j = 0; j < 3; j++) {
+                    t[j] /= tl;
+                    p[j] += t[j] * len;
+                }
+            }
+            if (!FarFlightView.mitre(e[0], e[1], e[2]) || !FarFlightView.mitre(e[1], e[2], e[3])) continue;
+            // a piece wholly end-on is its disc, no strip
+            if (!new FarSprites.RibbonShape().set(1e9, 0, 0, -1, e[1], e[2], new float[]{Float.NaN, 0, 0})) continue;
+            double[][] s = screenQuad(e[1], e[2], new float[]{Float.NaN, 0, 0});
+            // a corner behind the eye has no place on screen
+            if (s == null) continue;
+            double big = 0;
+            for (double[] a : s) for (double[] b : s) big = Math.max(big, Math.hypot(a[0] - b[0], a[1] - b[1]));
+            if (big < 0.02) continue;
+            tried++;
+            if (cross(s[0], s[1], s[3], s[2])) crossed++;
+        }
+        assertTrue(tried > 100_000, "pieces checked: " + tried);
+        assertEquals(0, crossed, "pieces whose end edges cross, of " + tried);
     }
 
     /**

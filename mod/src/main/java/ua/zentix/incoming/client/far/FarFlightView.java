@@ -1314,7 +1314,7 @@ public final class FarFlightView {
     /**
      * Mitres node e1 between pieces e0–e1 and e1–e2 ({@link FarSprites.End#miterX}): both take the bisector of their across vectors
      * and the trail's mean direction for their shading; the side inside a sharp turn is shortened so neither piece's inner side
-     * folds (each keeps at least {@link #FOLD} of its length), as a bent tube's inner side crowds (pieces ending apart cross at a
+     * folds (each end takes at most {@link #FOLD} of its length), as a bent tube's inner side crowds (pieces ending apart cross at a
      * booster's turn to cruise and draw two layers shaded apart: thin straight lines across the trail). False — a hairpin
      * ({@link #HAIRPIN}).
      */
@@ -1368,8 +1368,12 @@ public final class FarFlightView {
     /** {@link #mitre}'s scratch (the render thread). */
     private static final double[] N1 = new double[3], N2 = new double[3];
 
-    /** A mitre keeps each piece's inner side at least this share of its length ({@link #mitre}). */
-    static final double FOLD = 0.5;
+    /**
+     * Share of a piece's seen length a mitre's inner side may take at each end ({@link #mitre}): a piece turning the same way at
+     * both ends gives its inner side to both, so the two leave it a fifth: at half each the end edges meet at its far end and
+     * perspective crosses them ({@code RibbonMitreTest.noMitredPieceTwistsAtAnySlant}).
+     */
+    static final double FOLD = 0.4;
 
     /** The piece a–b's own across vector (its direction × the ray to its middle, unit) into n; its length, m (0 — none). */
     private static double across(FarSprites.End a, FarSprites.End b, double[] n) {

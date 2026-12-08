@@ -354,8 +354,8 @@ paths:
   camera-facing strip whose fragments draw the law's Gaussian tube seen across, τ(y) = τ₀·e^(−y²/2σ²), out to where the
   depth falls to `RibbonNoise.EDGE_TAU` (3–5σ; τ₀ in the `Emit` byte). Pieces are a strip's width long or more
   (`anchor`, `Puffs.keepNodes`: 4σ grid; drawn, ≥ the half-width, `wide`), meet on the bisector of their across vectors
-  and a mean tangent (`mitre`, `miterX`, `tanX`), a sharp turn's inner side kept within each piece's length across the view ray (`miterIn`, `seenLength`: a piece
-  seen along itself is a sliver, its end edges cross: a bow-tie, a needle; `curve`'s ends keep it; concave, split at the
+  and a mean tangent (`mitre`, `miterX`, `tanX`), a sharp turn's inner side kept within each piece's length across the view ray (`miterIn`, `seenLength`, `FOLD` 0.4 an end: a
+  piece seen along itself is a sliver, its end edges cross: a bow-tie, a needle; `curve`'s ends keep it; concave, split at the
   reflex corner, `reflex`); a hairpin ends both. A node's strip share is all its pieces' (`End.strip`: a mitre's lesser,
   an end's its piece's); a piece's rest is its disc (`blob`: its matter on its screen span as C(x+h) − C(x−h), C
   smoothstep ±√5σ: rows sum flat; ramps apart and under 12 px: 1 piece, else 4; lit around its axis,
@@ -1298,8 +1298,8 @@ paths:
   down by up to 1.7 m/s per tick, and the air behind the phase shifts by decimetres. The upward launch is boosted as
   presentation (19–35° to the surface, throw speed magnitude kept); the size and number of pieces are also
   presentation (`PER_M2`, `MAX`). The throw is an exact step at the wind of the middle of the step (`BlastLitter.STEPS`
-  32, second order: less than 0.2 % off the small-step integral; the previous 400 semi-implicit steps for 900 pieces
-  took 4–8 ms in the tick of the blast's birth). `FrontDust` shows coarse grit from the cover (size estimate — 120 μm
+  32, second order: less than 0.2 % off the small-step integral; 400 semi-implicit steps for 900 pieces
+  take 4–8 ms in the blast's birth tick). `FrontDust` shows coarse grit from the cover (size estimate — 120 μm
   `DustModel` bin, settling 0.745 m/s): the phase ends the presentation, and what was lifted falls out as exp(−v·t/h).
   Mixing layer height 1.3 m, vertical thickness 0.5 and billow thickness no more than 0.8 are presentation (0.08 — the
   ring is not visible; 2.8 per billow — a brown wall across the frame). The reserve for the source area is finite and
