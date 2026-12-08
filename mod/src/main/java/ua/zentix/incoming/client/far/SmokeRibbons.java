@@ -1046,7 +1046,9 @@ public final class SmokeRibbons {
             boolean strip = q.set(view.far(), f.x, f.y, f.z, a, b, joint), broke = q.broke;
             float shareA = q.shareA;
             b.arrive = q.shareB;
-            if (q.inside > 0) veilPiece(out, view, a, b, q.inside, AROUND_EYE);
+            // the matter around the eye goes to the veil; a curved piece's sub-pieces (End#lays) hand over their strip's share, its
+            // capsule its end-on share, each by its own inside, so what the frame draws and the veil sum to the piece's matter
+            if (q.inside > 0) veilPiece(out, view, a, b, q.inside * veiled(view, a, b), AROUND_EYE);
             double fill = q.fill(view, strip);
             if (fill > 0) {
                 if ((ribbonCount + 1) * RIBBON_FIELDS > ribbons.length) ribbons = java.util.Arrays.copyOf(ribbons, 2 * ribbons.length);
@@ -1068,6 +1070,18 @@ public final class SmokeRibbons {
             } else if (q.cap) joint[0] = Float.NaN;
             if (broke && !tapering) elbow(view, out, a, b, seed, jx, jy, jz, a.arrive, shareA);
             return strip;
+        }
+
+        /**
+         * The share of a piece's matter it lays ({@link FarSprites.End#lays}): a curved piece's sub-piece its strip, the mean of its
+         * nodes' shares; its capsule the rest, at the piece's shares as {@code FarFlightView.curve} sets them; a whole piece all.
+         */
+        private static double veiled(FarView view, FarSprites.End a, FarSprites.End b) {
+            if (a.lays == FarSprites.End.STRIP) return Math.clamp(0.5 * (a.strip + b.strip), 0, 1);
+            if (a.lays != FarSprites.End.CAPSULE) return 1;
+            double chord = Float.isNaN(a.strip) || Float.isNaN(b.strip) ? FarSprites.RibbonShape.stripShare(view.far(), a, b) : 0;
+            double sa = Float.isNaN(a.strip) ? chord : a.strip, sb = Float.isNaN(b.strip) ? chord : b.strip;
+            return Math.clamp(1 - 0.5 * (sa + sb), 0, 1);
         }
 
         /**

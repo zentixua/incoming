@@ -460,6 +460,14 @@ public final class FarSprites implements SmokeRibbons.Out {
          */
         public boolean tip;
         /**
+         * What the piece from this end lays ({@link RibbonShape#set}): {@link #BOTH}, its strip and its end-on capsule;
+         * {@link #STRIP}, the strip alone (a sub-piece of a curved piece, {@code FarFlightView.curve}: the piece lays its end-on share
+         * as one capsule over its whole span, {@link #CAPSULE}, so splitting shapes its strip only and its matter splits between
+         * strip and capsule as the unsplit piece's).
+         */
+        public byte lays = BOTH;
+        public static final byte BOTH = 0, STRIP = 1, CAPSULE = 2;
+        /**
          * The strip share the piece drawn into this node this frame had here ({@link RibbonShape#shareB}; {@code NaN} — none): the
          * share its end keeps where the next piece cannot share its across vector ({@code SmokeRibbons.Draw.elbow}). Not stored.
          */
@@ -474,13 +482,13 @@ public final class FarSprites implements SmokeRibbons.Out {
 
         /** Half-width of the strip's quad, m: where its depth falls to {@link RibbonNoise#EDGE_TAU} (the code the shader decodes). */
         double half() {
-            return sigma * RibbonNoise.edge(RibbonNoise.tau(RibbonNoise.code(tau)));
+            return sigma * RibbonNoise.edgeOf(RibbonNoise.code(tau));
         }
 
         public End copy(End o) {
             x = o.x; y = o.y; z = o.z; sigma = o.sigma; tau = o.tau; share = o.share; r = o.r; g = o.g; b = o.b; light = o.light;
             along = o.along; ticks = o.ticks; sparse = o.sparse; width = o.width; albedo = o.albedo;
-            miterX = o.miterX; miterY = o.miterY; miterZ = o.miterZ; miterIn = o.miterIn; strip = o.strip; tip = o.tip; arrive = o.arrive;
+            miterX = o.miterX; miterY = o.miterY; miterZ = o.miterZ; miterIn = o.miterIn; strip = o.strip; tip = o.tip; lays = o.lays; arrive = o.arrive;
             tanX = o.tanX; tanY = o.tanY; tanZ = o.tanZ;
             return this;
         }
@@ -533,6 +541,7 @@ public final class FarSprites implements SmokeRibbons.Out {
             out.miterIn = 0;
             out.strip = Float.NaN;
             out.tip = false;
+            out.lays = End.BOTH;
             out.arrive = Float.NaN;
             out.tanX = Float.NaN;
             out.sparse = ua.zentix.incoming.client.fx.plume.TrailModel.torn(tau);
@@ -576,7 +585,7 @@ public final class FarSprites implements SmokeRibbons.Out {
             c[o + 20] = e.tanY;
             c[o + 21] = e.tanZ;
             c[o + 22] = e.strip;
-            c[o + 23] = e.tip ? 1 : 0;
+            c[o + 23] = (e.tip ? 1 : 0) + 2 * e.lays;
         }
 
         /** End from a flat record, moved by (ox, oy, oz) (a plan replayed at another eye) and its share scaled by keep. */
@@ -604,7 +613,9 @@ public final class FarSprites implements SmokeRibbons.Out {
             e.tanY = (float) c[o + 20];
             e.tanZ = (float) c[o + 21];
             e.strip = (float) c[o + 22];
-            e.tip = c[o + 23] != 0;
+            int flags = (int) c[o + 23];
+            e.tip = (flags & 1) != 0;
+            e.lays = (byte) (flags >> 1);
             return e;
         }
     }
@@ -656,14 +667,16 @@ public final class FarSprites implements SmokeRibbons.Out {
         // shortened inner side) makes the quad concave, and the split then lays a triangle outside it, at the strip's full depth
         // up to the diagonal (a straight cut) and folded back over its neighbour; split at the reflex corner instead
         int first = reflex(c) % 2;
+        float scaleA = (float) RibbonNoise.scale(a.width), scaleB = b.width == a.width ? scaleA : (float) RibbonNoise.scale(b.width);
+        float shadeA = shadeCode(a.albedo), shadeB = b.albedo == a.albedo ? shadeA : shadeCode(b.albedo);
         for (int i = 0; i < 4; i++) {
             int k = (first + i) & 3;
             boolean atA = k < 2;
             End e = atA ? a : b;
             float s = atA ? sa : sb;
-            if (i == 0 || k == 0 || k == 2) out.ribbon(atA ? q.tauA : q.tauB, (float) RibbonNoise.scale(e.width), (float) e.sparse, e.ticks, seed);
+            if (i == 0 || k == 0 || k == 2) out.ribbon(atA ? q.tauA : q.tauB, atA ? scaleA : scaleB, (float) e.sparse, e.ticks, seed);
             out.vertex(c[3 * k], c[3 * k + 1], c[3 * k + 2], u[k], (float) e.along, Math.min(1, e.r) * s, Math.min(1, e.g) * s, Math.min(1, e.b) * s,
-                    s, soft, atA ? ka : kb, atA ? la : lb, shadeCode(e.albedo));
+                    s, soft, atA ? ka : kb, atA ? la : lb, atA ? shadeA : shadeB);
         }
         out.glowShape(false);
         out.part(was);
@@ -707,6 +720,7 @@ public final class FarSprites implements SmokeRibbons.Out {
         c.along = 0.5 * (a.along + b.along);
         c.strip = 1;
         c.tip = false;
+        c.lays = End.BOTH;
         c.miterX = c.miterY = c.miterZ = Float.NaN;
         c.miterIn = 0;
         if (tl > 1e-9) {
@@ -950,8 +964,9 @@ public final class FarSprites implements SmokeRibbons.Out {
             cap = broke = false;
             keepA = a.share;
             keepB = b.share;
-            tauA = RibbonNoise.tau(RibbonNoise.code(a.tau));
-            tauB = RibbonNoise.tau(RibbonNoise.code(b.tau));
+            int codeA = RibbonNoise.code(a.tau), codeB = RibbonNoise.code(b.tau);
+            tauA = RibbonNoise.tau(codeA);
+            tauB = RibbonNoise.tau(codeB);
             float alphaA = a.alpha(), alphaB = b.alpha();
             if (alphaA < 0.002f && alphaB < 0.002f) return false;
             da = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z);
@@ -979,7 +994,9 @@ public final class FarSprites implements SmokeRibbons.Out {
             // the eye in the tube (within the strip's visible half-width of the piece's axis, smoothly from it): rays from the eye
             // cross the tube at every slant and a strip through its axis cannot stand for them, so this share of its matter is the
             // frame's veil instead, ray by ray through it (as the puffs of a cloud around the eye)
-            double reach = 0.5 * (a.half() * ka + b.half() * kb), in = 1 - smoothstep(0.5 * reach, reach, gap);
+            // each end's strip half-width (End#half: its drawn depth code's edge), once a piece
+            double halfA = a.sigma * RibbonNoise.edgeOf(codeA), halfB = b.sigma * RibbonNoise.edgeOf(codeB);
+            double reach = 0.5 * (halfA * ka + halfB * kb), in = 1 - smoothstep(0.5 * reach, reach, gap);
             if (in > 0) {
                 inside = (float) in;
                 keepA *= 1 - inside;
@@ -991,7 +1008,8 @@ public final class FarSprites implements SmokeRibbons.Out {
             // end-on — only when the piece and the ray are almost parallel (sine up to 0.35, toward 0.5 smoothly to the strip):
             // from the side a short piece of a wide old trail is a strip, or the discs of neighbouring pieces would lie over each
             // other and thicken the trail; or when it narrows faster on screen than a strip can draw it
-            double sin = sine(a, b), side = stripShare(across, sin, hw, narrows(a, b, ka, kb));
+            // (the piece's own share only where an end has no node's: a mitred node and a capsule's pieces carry theirs)
+            double side = Float.isNaN(a.strip) || Float.isNaN(b.strip) ? stripShare(across, sine(a, b), hw, narrows(a, b, ka, kb)) : Double.NaN;
             // a piece of a tube's drawn end (both nodes carry a share and no mitre, End#strip) is a strip at the share of the piece
             // it closes, whose disc, when it has one, stands for the end too
             boolean end = !Float.isNaN(a.strip) && Float.isNaN(a.miterX) && !Float.isNaN(b.strip) && Float.isNaN(b.miterX);
@@ -1001,7 +1019,8 @@ public final class FarSprites implements SmokeRibbons.Out {
             shareB = (float) (Float.isNaN(b.strip) ? side : b.strip);
             // the piece's matter the strip leaves at its ends' shares is its end-on disc (a strip between end-on neighbours, whose
             // nodes take their share, is wholly the disc)
-            double disc = end ? 0 : 1 - 0.5 * (shareA + shareB);
+            // a curved piece's sub-piece lays its strip alone: the piece's own capsule holds its end-on share (End#lays)
+            double disc = end || a.lays == End.STRIP ? 0 : 1 - 0.5 * (shareA + shareB);
             if (disc > 0) {
                 // the end-on share: the piece's matter as a soft blob of the tube's own material (#blob), a 2D Gaussian holding
                 // what the piece holds, so the depth per path is the strip's whichever way the piece is seen
@@ -1017,6 +1036,8 @@ public final class FarSprites implements SmokeRibbons.Out {
             }
             keepA *= shareA;
             keepB *= shareB;
+            // a curved piece's capsule: its sub-pieces lay the strip (End#lays)
+            if (a.lays == End.CAPSULE) return false;
             if ((shareA <= 0 && shareB <= 0) || len < 1e-6f) {
                 cap = disc > 0;
                 return false;
@@ -1049,8 +1070,8 @@ public final class FarSprites implements SmokeRibbons.Out {
                 ny = (float) (b.miterY / wb);
                 nz = (float) (b.miterZ / wb);
             }
-            ha = (float) (a.half() * ka * wa);
-            hb = (float) (b.half() * kb * wb);
+            ha = (float) (halfA * ka * wa);
+            hb = (float) (halfB * kb * wb);
             uaM = uaP = ubP = ubM = 1;
             if (!Float.isNaN(a.miterX) && a.miterIn != 0) {
                 if (a.miterIn > 0) uaP = a.miterIn;
@@ -1177,7 +1198,7 @@ public final class FarSprites implements SmokeRibbons.Out {
                 double x = fillX[j];
                 double wx = c[0] + c[3] * x, wy = c[1] + c[4] * x, wz = c[2] + c[5] * x, d = Math.sqrt(wx * wx + wy * wy + wz * wz);
                 double kk = FarDraw.fold(d, far), tau = (float) fillTau[j];
-                double h = blobSigma * RibbonNoise.edge(RibbonNoise.tau(RibbonNoise.code(tau))) * kk;
+                double h = blobSigma * RibbonNoise.edgeOf(RibbonNoise.code(tau)) * kk;
                 double ox = wx * kk, oy = wy * kk, oz = wz * kk;
                 int p = 3 * j, m = 3 * (2 * nodes - 1 - j);
                 q[p] = ox + nx * h;
