@@ -18,6 +18,7 @@ final class DustWallSteps {
         String[] kv = arg.split("=", 2);
         String v = kv.length > 1 ? kv[1].strip() : "";
         switch (kv[0].strip()) {
+            case "heroprobe" -> ua.zentix.incoming.client.far.FarBlasts.scenarioHeroProbe(Integer.parseInt(v));
             case "rung" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.rung = Integer.parseInt(v);
             case "history" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.history = !v.equals("0");
             case "interleave" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.interleave = !v.equals("0");
