@@ -455,7 +455,18 @@ public final class FireSmoke {
         // the billows ride with the wind: the phase advances by the air's travel, never jumps when the wind changes
         if (!Double.isNaN(phaseAt)) phase = (phase + u * Math.max(seconds - phaseAt, 0) / (4 * noise)) % 1.0;
         phaseAt = seconds;
-        return PlumeShape.write(x - eye.x, y - eye.y, z - eye.z, wx, wz, knotsFar, rise, sy, sz, lambda, from, to, noise, phase, table, at);
+        double[] o = origin(own, x, y, z, wx, wz);
+        return PlumeShape.write(o[0] - eye.x, o[1] - eye.y, o[2] - eye.z, wx, wz, knotsFar, rise, sy, sz, lambda, from, to, noise, phase, table, at);
+    }
+
+    /**
+     * The plume row's origin for a source at x, y, z (its surface) with its own flame {@code own}, wind toward (wx, wz): the
+     * flame's tip, where the smoke is released ({@link FirePlume#tipHeight}, {@link FirePlume#tipPath}); the row's frame, knots and
+     * edges run from there.
+     */
+    static double[] origin(FirePlume own, double x, double y, double z, double wx, double wz) {
+        double along = own.tipPath();
+        return new double[] {x + wx * along, y + own.tipHeight(), z + wz * along};
     }
 
     /** The plume's own seed (its place and start). */

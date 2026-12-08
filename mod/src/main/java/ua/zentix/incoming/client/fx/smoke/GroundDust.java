@@ -1540,6 +1540,8 @@ public final class GroundDust {
      * lift it; house wider than clump holds it), but gap with one or two samples (ravine, ditch) does not take the entire clump;
      * all unknown: {@link Double#NaN}.
      */
+    /** The surface under heavy dust is the {@code n / UNDER_RANK}-th lowest of n samples under it (the lower sixth). */
+    static final int UNDER_RANK = 6;
     /** Clump footprint samples as half-width fractions. */
     static final double[][] FOOTPRINT = {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}, {0.62, 0}, {-0.62, 0}, {0, 0.62}, {0, -0.62},
             {0.71, 0.71}, {-0.71, 0.71}, {0.71, -0.71}, {-0.71, -0.71}};
@@ -1553,7 +1555,7 @@ public final class GroundDust {
         }
         if (n == 0) return Double.NaN;
         java.util.Arrays.sort(h, 0, n);
-        return h[Math.min(n - 1, n / 6)];
+        return h[Math.min(n - 1, n / UNDER_RANK)];
     }
 
     /**

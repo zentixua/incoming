@@ -1207,7 +1207,13 @@ public final class FarBlasts {
 
     private static int heroProbe;
 
-    /** Client scenarios: probe channels of the hero shape (bits: roll, billows, shear, stem and skirt off; 16 no pall history; 32 see-through as without heroes; 64 no crater floor). */
+    /** The scenario probe's mask ({@link #scenarioHeroProbe}). */
+    public static int heroProbe() {
+        return heroProbe;
+    }
+
+    /** Client scenarios: probe channels of the hero shape (bits: roll, billows, shear, stem and skirt off; 16 no pall history; 32 see-through as without heroes; 64 no ground grid, the
+     * low dust over its base; 128 no fire plume rows; 256 no matter rows; 512 no ground dust). */
     public static void scenarioHeroProbe(int mask) {
         heroProbe = mask;
         ua.zentix.incoming.client.fx.layer.PallPass.heroesSeen = (mask & 32) == 0;
@@ -1352,6 +1358,7 @@ public final class FarBlasts {
             if ((heroProbe & 2) != 0) table[at + 2 * 4 + 3] = 0;
             if ((heroProbe & 4) != 0) { table[at + 2 * 4] = 0; table[at + 2 * 4 + 1] = 0; }
             if ((heroProbe & 8) != 0) { table[at + 4 * 4 + 3] = 0; table[at + 6 * 4 + 1] = 0; }
+            if ((heroProbe & 512) != 0) table[at + 14 * 4 + 1] = 0;
             // the ground under the low dust, as the world holds it now (its crater included)
             lowGround(e, table, at);
             // eye-relative positions (cap, stem ends, skirt, bounds)
@@ -1395,16 +1402,21 @@ public final class FarBlasts {
 
     /** The frame's ground blocks under the volumes' low dust ({@link LowGround}, table rows {@link MushroomField#GROUND_ROW}). */
     public static final float[] GROUND = new float[MushroomField.WIDTH * MushroomField.GROUND_ROWS * 4];
-    /** Client time a frame's ground reads take at most before the rest wait (est.: one read ~0.1-0.3 ms). */
+    /** Client time a frame's ground reads take at most before the rest wait (est.: a column read ~0.1-0.3 µs, a build ≤ 110² of them). */
     static final long GROUND_NANOS = 500_000L;
-    private static long groundSpent, groundFrom;
-    /** Grid reads (and their ns) since the last describe line. */
+    private static long groundSpent, groundFrom, groundFrame;
+    /** Grids built (and their ns) since the last describe line. */
     private static long groundReads, groundNanos;
+    /** The one grid read under way ({@link LowGround.Build}: over as many frames as {@link #GROUND_NANOS} takes), its cloud, the frame it last read in. */
+    private static final LowGround.Build GROUND_BUILD = new LowGround.Build();
+    private static @org.jetbrains.annotations.Nullable Event groundFor;
+    private static long groundForFrame;
 
     /**
      * The ground under cloud {@code e}'s low dust whose shape is at {@code at} (base-relative): its grid is read when it has none,
-     * when the discs left or outgrew it, or after {@link LowGround#REFRESH_TICKS}, within {@link #GROUND_NANOS} a frame (a cloud
-     * without a grid lies on its own base until then); the crater its burst dug goes into it each frame.
+     * when the discs left or outgrew it, or after {@link LowGround#REFRESH_TICKS}, one cloud's read at a time within
+     * {@link #GROUND_NANOS} a frame; until it ends the grid it replaces draws while it holds the discs, and a cloud without one
+     * lies on its own base. The crater its burst dug goes into it each frame.
      */
     static void lowGround(Event e, float[] table, int at) {
         double x0 = Double.MAX_VALUE, z0 = Double.MAX_VALUE, x1 = -Double.MAX_VALUE, z1 = -Double.MAX_VALUE, base = Double.NaN;
@@ -1425,20 +1437,39 @@ public final class FarBlasts {
             base = e.y;
         }
         long tick = BlastTime.ticks();
+        if (groundFrom != volFrom) {
+            groundFrom = volFrom;
+            groundSpent = 0;
+            groundFrame++;
+        }
+        // a read whose cloud no longer asks (gone, out of its slot) leaves the turn to the next
+        if (groundFor != null && groundFor != e && (!drawn(groundFor) || groundFrame - groundForFrame > 1)) {
+            GROUND_BUILD.cancel();
+            groundFor = null;
+        }
         if (!e.low.serves(x0, z0, x1, z1, tick)) {
-            long now = System.nanoTime();
-            if (groundFrom != volFrom) {
-                groundFrom = volFrom;
-                groundSpent = 0;
+            if ((heroProbe & 64) != 0) e.low.flat(x0, z0, x1, z1, base);
+            else {
+                if (groundFor == null) {
+                    groundFor = e;
+                    GROUND_BUILD.start(e.low, x0, z0, x1, z1, base, tick);
+                }
+                if (groundFor == e) {
+                    groundForFrame = groundFrame;
+                    if (groundSpent < GROUND_NANOS) {
+                        long now = System.nanoTime();
+                        boolean done = GROUND_BUILD.step(FarTerrain.dust(e.level)::at, now + GROUND_NANOS - groundSpent);
+                        long spent = System.nanoTime() - now;
+                        groundSpent += spent;
+                        groundNanos += spent;
+                        if (done) {
+                            groundFor = null;
+                            groundReads++;
+                        }
+                    }
+                }
+                if (!e.low.covers(x0, z0, x1, z1)) e.low.flat(x0, z0, x1, z1, base);
             }
-            if (groundSpent < GROUND_NANOS) {
-                if ((heroProbe & 64) == 0) e.low.build(FarTerrain.dust(e.level)::at, x0, z0, x1, z1, base, tick);
-                else e.low.flat(x0, z0, x1, z1, base);
-                long spent = System.nanoTime() - now;
-                groundSpent += spent;
-                groundNanos += spent;
-                groundReads++;
-            } else if (!e.low.ready()) e.low.flat(x0, z0, x1, z1, base);
         }
         // the crater its burst dug, as the world holds it now (read once a tick)
         if ((heroProbe & 64) == 0) e.low.lower(e.x, e.z, e.model.crater, e.crater());
@@ -1631,6 +1662,8 @@ public final class FarBlasts {
                 heroCandidates, slotted, heroesShown, HERO_MAX, heroEntered, heroLeft, heroSpentCalls > 0 ? heroSpentNanos * 1e-6 / heroSpentCalls : 0,
                 heroSpentMax * 1e-6));
         b.append(" builds ").append(volBuilds);
+        b.append(String.format(Locale.ROOT, " ground grids %d in %.2f ms", groundReads, groundNanos * 1e-6));
+        groundReads = groundNanos = 0;
         heroSpentNanos = heroSpentMax = 0;
         heroSpentCalls = 0;
         volBuilds = 0;

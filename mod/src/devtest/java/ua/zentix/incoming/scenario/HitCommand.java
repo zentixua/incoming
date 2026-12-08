@@ -82,7 +82,19 @@ public final class HitCommand {
                                             com.mojang.brigadier.arguments.FloatArgumentType.getFloat(ctx, "yaw"),
                                             com.mojang.brigadier.arguments.FloatArgumentType.getFloat(ctx, "pitch"));
                                     return 1;
-                                }))))));
+                                })))))
+                // One air in every run: the mod's wind is a function of game time (Wind.at), which /time leaves alone
+                .then(Commands.literal("gametime").then(Commands.argument("ticks", com.mojang.brigadier.arguments.LongArgumentType.longArg(0))
+                        .executes(ctx -> {
+                            var server = ctx.getSource().getServer();
+                            var world = server.overworld();
+                            ((net.minecraft.world.level.storage.ServerLevelData) world.getLevelData())
+                                    .setGameTime(com.mojang.brigadier.arguments.LongArgumentType.getLong(ctx, "ticks"));
+                            server.getPlayerList().broadcastAll(new net.minecraft.network.protocol.game.ClientboundSetTimePacket(
+                                    world.getGameTime(), world.getDayTime(),
+                                    world.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DAYLIGHT)));
+                            return 1;
+                        }))));
     }
 
     private static int siteX, siteZ, siteGround;

@@ -234,52 +234,56 @@ float heroStemPeak(float h) {
     return 2.0 * heroT(4).w / (3.14159265 * r * r);
 }
 
-// height of the loaded cloud's ground node (i, j) (LowGround: four a texel along i)
-float heroGroundNode(int i, int j) {
-    vec4 t = texelFetch(Sampler7, gGAt + ivec2(1 + j * 4 + i / 4, 0), 0);
-    return dot(t, vec4(equal(ivec4(i - i / 4 * 4), ivec4(0, 1, 2, 3))));
+// the loaded cloud's ground node (i, j): its stand and floor (LowGround: two a texel, row by row). The node's half by a mask: a
+// vector indexed at run time goes through scratch memory on AMD's compiler
+vec2 heroGroundNode(int i, int j) {
+    int k = j * GROUND_N + i;
+    vec4 t = texelFetch(Sampler7, gGAt + ivec2(1 + k / 2, 0), 0);
+    return mix(t.xy, t.zw, float(k - k / 2 * 2));
 }
 
-// the ground under eye-relative xz the loaded cloud's low dust lies on (LowGround: the lowest dust-carrying surface around each
-// node of a grid over its discs, read from the client's terrain cache, bilinear between nodes; past the grid its edge). The
-// height fog of current engines over a heightfield, density by height above the terrain under the point (Frostbite's and
-// Unreal's height fog take the ground as a plane; ground-hugging fog in open worlds reads a terrain height map, as the nuclear
-// pall does here, pallRelief)
-float heroGround(vec2 xz) {
+// the ground under eye-relative xz the loaded cloud's low dust lies on (LowGround, read from the client's terrain cache over a
+// grid of its discs, bilinear between nodes; past the grid its edge): x the stand, where its profile stands (the lower sixth of
+// the surface over a node's cell, the heavy dust's own rule: streets and lower ground count, a pit does not), y the floor it fills
+// down to (the lowest surface around). The height fog of current engines over a heightfield, density by height above the terrain
+// under the point (Frostbite's and Unreal's height fog take the ground as a plane; ground-hugging fog in open worlds reads a
+// terrain height map, as the nuclear pall does here, pallRelief)
+vec2 heroGround(vec2 xz) {
     vec4 h = texelFetch(Sampler7, gGAt, 0);
     vec2 u = clamp((xz - h.xz) / max(h.w, 1e-3) * 0.5 + 0.5, 0.0, 1.0) * float(GROUND_N - 1);
     ivec2 i = min(ivec2(u), ivec2(GROUND_N - 2));
     vec2 f = u - vec2(i);
-    float a = mix(heroGroundNode(i.x, i.y), heroGroundNode(i.x + 1, i.y), f.x);
-    float b = mix(heroGroundNode(i.x, i.y + 1), heroGroundNode(i.x + 1, i.y + 1), f.x);
+    vec2 a = mix(heroGroundNode(i.x, i.y), heroGroundNode(i.x + 1, i.y), f.x);
+    vec2 b = mix(heroGroundNode(i.x, i.y + 1), heroGroundNode(i.x + 1, i.y + 1), f.x);
     return mix(a, b, f.y);
 }
 
 // a low part's distance in its shape (skirt, ground dust: centre c, radius c.w, height h over the ground under the point, g,
-// heroGround): a flat superellipsoid over the ground, (ρ⁴ + s⁴)^¼ with s the height over that ground in heights. Its dust lies on
-// whatever ground it covers (a street, a meadow below the town, a slope) and thins upward over its own height there: one flat
-// shape from the burst's ground hung a flat floor in the air over lower ground and stood a straight wall over higher. Below
-// the ground the distance is the ground's, in heights (heroGap steps by it)
-float heroFlatD(vec3 p, vec4 c, float h, float g) {
-    float s = (p.y - g) / max(h, 1e-3);
-    if (s < 0.0) return 1.0 - s;
-    vec2 r = vec2(length(p.xz - c.xz) / max(c.w, 1e-3), s);
+// heroGround): a flat superellipsoid over the ground, (ρ⁴ + s⁴)^¼ with s the height over its stand g.x in heights, and between
+// its floor g.y and the stand its foot's (a heavy layer fills the hollows under it: a street, a crater, the lower ground past a
+// terrace's edge). Its dust lies on whatever ground it covers and thins upward over its own height there: one flat shape from the
+// burst's ground hung a flat floor in the air over lower ground and stood a straight wall over higher. Below the floor the
+// distance is the floor's, in heights (heroGap steps by it)
+float heroFlatD(vec3 p, vec4 c, float h, vec2 g) {
+    float k = 1.0 / max(h, 1e-3);
+    if (p.y < g.y) return 1.0 + (g.y - p.y) * k;
+    vec2 r = vec2(length(p.xz - c.xz) / max(c.w, 1e-3), max(p.y - g.x, 0.0) * k);
     r *= r;
     return sqrt(sqrt(dot(r, r)));
 }
 
-float heroSkirtD(vec3 p, float g) {
+float heroSkirtD(vec3 p, vec2 g) {
     return heroFlatD(p, heroT(5), heroT(6).x, g);
 }
 
 // wave-lifted ground dust: the skirt's shape with its own moments (texels 13, 14)
-float heroGroundD(vec3 p, float g) {
+float heroGroundD(vec3 p, vec2 g) {
     return heroFlatD(p, heroT(13), heroT(14).x, g);
 }
 
-// the ground under p where the loaded cloud has low dust (the one read both low parts share)
-float heroLowGround(vec3 p) {
-    float g = 0.0;
+// the ground under p where the loaded cloud has low dust (the one read both low parts share): stand, floor
+vec2 heroLowGround(vec3 p) {
+    vec2 g = vec2(0.0);
     if (heroT(6).y > 0.0 || heroT(14).y > 0.0) g = heroGround(p.xz);
     return g;
 }
@@ -302,7 +306,7 @@ vec3 heroSmooth(vec3 p) {
         vec2 st = heroStemAt(p);
         s.y = heroStemPeak(st.y) * max(1.0 - st.x * st.x, 0.0) * (1.0 - smoothstep(0.85, 1.0, st.y));
     }
-    float g = heroLowGround(p);
+    vec2 g = heroLowGround(p);
     if (heroT(6).y > 0.0) {
         float k = heroSkirtD(p, g);
         s.z = heroT(6).y * max(1.0 - k * k, 0.0);
@@ -326,7 +330,8 @@ float heroGap(vec3 p) {
     float g = (heroCapD(length(u.xz), u.y, heroT(1).y) - 1.0 - HERO_LOBES * heroT(2).w / 0.55) * min(heroT(0).w, heroT(1).x) * 0.6;
     if (heroT(4).w > 0.0) g = min(g, (heroStemAt(p).x - 1.0) * min(heroT(3).w, heroT(12).x) * 0.9);
     // a low part's normalised distance grows by at most 1/R across and (1 + slope)/h up a ground as steep as the grid's steepest
-    float gy = heroLowGround(p), slope = 1.0 + texelFetch(Sampler7, gGAt, 0).y;
+    vec2 gy = heroLowGround(p);
+    float slope = 1.0 + texelFetch(Sampler7, gGAt, 0).y;
     if (heroT(6).y > 0.0) g = min(g, (heroSkirtD(p, gy) - 1.0) * min(heroT(5).w, heroT(6).x / slope) * 0.7);
     if (heroT(14).y > 0.0) g = min(g, (heroGroundD(p, gy) - 1.0) * min(heroT(13).w, heroT(14).x / slope) * 0.7);
     return g;
@@ -745,7 +750,7 @@ vec4 heroLightDepths(vec3 p, int g) {
         // light from below: the sunlit ground under the point, shaded by the matter between that ground and the sun (three
         // samples up the sun's ray to the cap's top), not by the column through the point: that put every point under a thick
         // cap in the ground's full shadow, a flat black underside (street view: sRGB 16 over a quarter of the frame)
-        float groundY = heroGround(p.xz), topY = heroT(0).y + heroT(1).x;
+        float groundY = heroGround(p.xz).x, topY = heroT(0).y + heroT(1).x;
         vec3 g0 = vec3(p.x, groundY, p.z);
         float L = max(topY - groundY, 1.0) / gSun.y;
         d.x = (heroSmoothSum(g0 + gSun * (0.17 * L)) + heroSmoothSum(g0 + gSun * (0.5 * L)) + heroSmoothSum(g0 + gSun * (0.83 * L)))
@@ -888,12 +893,12 @@ vec3 heroSig(vec3 p, float cone, out float sg) {
             }
         }
         // the low parts' billows ride over the ground under them as their dust does
-        float gy = 0.0;
+        vec2 gy = vec2(0.0);
         if (!gMatter) gy = heroLowGround(p);
         if (!gMatter && heroT(6).y > 0.0) {
             float k = heroSkirtD(p, gy);
             if (k < 1.0) {
-                vec3 c = (p - vec3(heroT(5).x, gy, heroT(5).z)) / max(2.0 * heroT(6).x, 1.0) * 0.5 + vec3(0.77, 0.19, 0.43) + seed;
+                vec3 c = (p - vec3(heroT(5).x, gy.x, heroT(5).z)) / max(2.0 * heroT(6).x, 1.0) * 0.5 + vec3(0.77, 0.19, 0.43) + seed;
                 float n = texture(PallNoise, c).b;
                 sig.z = heroT(6).y * heroErode(1.0 - k * k, n, 0.5) / 0.75;
             }
@@ -903,7 +908,7 @@ vec3 heroSig(vec3 p, float cone, out float sg) {
         if (!gMatter && heroT(14).y > 0.0) {
             float k = heroGroundD(p, gy);
             if (k < 1.0) {
-                vec3 c = (p - vec3(heroT(13).x, gy, heroT(13).z)) / max(2.0 * heroT(14).x, 1.0) * 0.5 + vec3(0.29, 0.83, 0.57) + seed;
+                vec3 c = (p - vec3(heroT(13).x, gy.x, heroT(13).z)) / max(2.0 * heroT(14).x, 1.0) * 0.5 + vec3(0.29, 0.83, 0.57) + seed;
                 float n = texture(PallNoise, c).g;
                 sg = heroT(14).y * heroErode(1.0 - k * k, n, 0.5) / 0.75;
             }

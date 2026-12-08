@@ -224,17 +224,32 @@ paths:
   volume alone, the rows drew it 20 times denser, `Review852SkirtPathsTest`); the model keeps the whole mass for its
   laws and life; the wave-lifted ground
   dust at its law (GroundDust settles it by size bins: at the skirt's share it drew 5 % of the law).
-  Both stand on the lowest surface under a tenth of their dust (`HeroShape.LOW_SHARE`), as tall as their clumps' tops over
-  that base (`HeroShape.Low`): dust that fell off a roof or a tower top takes them down to the street once that share has
-  landed, a small low cell stays out of it, and level ground keeps the burst's own base and height (`HeroSkirtTest`; the
-  lowest clump as base made a 2 % ditch a 14 m dome). Below the base they are mirrored (`heroFlatD`): over ground lower than
-  the base (a street under a roof, a slope) the dust reaches down instead of ending on a flat floor in the air, down to the lowest surface
-  one of its clumps rests on (`HeroShape.Low.floor`, texel 12.z skirt, 12.w ground dust, moved with the base by `ShapeTrack`) or the burst's crater floor as the world holds it now, whichever is lower (`HeroShape.sink` on the drawn shape: the lowest column within the crater radius, `FarBlasts.craterFloor`, read once a tick, so a pit or shaft inside that radius takes dust too, as dust spills over edges; the mirror reaches as deep below the base as the part stands above it; the clumps' relief is read before the crater exists and would leave the crater clear under a flat dust ceiling). `CloudModel.crater` is the server's crater, one law: the charge's bowl in the ground's soil wherever the ground lies within its depth plus a block (`CraterModel.digs`, also `Craters.dig`), a breaching bomb's ejecta crater in the soil at the bore's mouth (`CloudModel.ejecta`; `CraterDustTest`):
-  dust never lies below that, and water stops it as ground does, so a river under the part is that surface or gets none of
-  the mirror (the composite lays matter behind a water surface as seen through it: a mirror past it drew a brown mass in a
-  river; water looked up at the burst's cells or at clump centres missed rivers between them, 6-49 m of dust under a river
-  in review probes). Limit: dry ground lower than water under the same part (a river on a terrace, a pond on a hill). Limit: one flat shape cannot follow a slope; on a 17° slope the
-  dust draining downhill spans its levels at 0.4-0.6 of the density on level ground.
+  Their density is a profile of the height over the ground under each point (height fog over a heightfield, as the nuclear
+  pall over `PallGround`; Frostbite's and Unreal's height fog take a plane): `heroFlatD`, `heroSkirtD`, `heroGroundD` take
+  `heroGround`, the cloud's own `LowGround` grid of 15 × 15 nodes over a square holding both discs (table rows
+  `MushroomField.GROUND_ROW`, two clouds a row, `hero_list.glsl` GROUND_*, `LowGroundLayoutTest`; header centre, steepest
+  slope, half size), read bilinearly. One flat shape with one floor hung over ground lower than its floor as a slab: a cruise
+  missile's skirt over a meadow 6 m below its town, bottom 3.9 m up, top a level plane through tree crowns
+  (`HeroSkirtTest.lowDustLiesOnTheGroundUnderIt`). A node holds two heights of the dust-carrying surface (`FarTerrain.dust`:
+  water and roofs stop it, leaves do not), read on a lattice `LowGround.step` apart (1 m, or the square over 96): the stand,
+  the lower sixth of the surface over its own cell (`GroundDust.UNDER_RANK`, the heavy dust's own rule for the ground under
+  it), where the profile stands; the floor, the lowest surface over its four cells and a lattice step past them, so the
+  bilinear floor is at or below every surface a step wide or more. Between floor and stand the dust has its foot's density
+  (a heavy layer fills a street between roofs, a crater, the lower ground past a terrace's edge), nothing below the floor;
+  what lies under a surface is hidden by the world. A min alone as the stand dropped the layer into every pit around it (the
+  dust around an 8 m crater lay under the ground there, `CraterDustTest`); 3 × 3 points half a cell apart missed a 6 m street
+  under a 32 m cell (a ceiling at the roofs). A grid is read by `LowGround.Build`, one cloud at a time within
+  `FarBlasts.GROUND_NANOS` (0.5 ms) a frame, again when the discs leave or outgrow its square or after `REFRESH_TICKS`; the
+  old grid draws while it holds the discs, a cloud with none lies on its own base (`HeroShape.Low`: the lowest surface under a
+  tenth of its dust, the noise's centre and bounds' floor). The burst's crater as the world holds it now (`LowGround.lower`,
+  `FarBlasts.craterFloor`: the lowest column within the crater radius, read once a tick; the grid's relief may predate the
+  crater) lowers each frame the floor of the nodes its disc reaches and the stand of the cells it fills a sixth of.
+  `CloudModel.crater` is the server's crater, one law: the charge's bowl in the ground's soil wherever the ground lies within
+  its depth plus a block (`CraterModel.digs`, also `Craters.dig`), a breaching bomb's ejecta crater in the soil at the bore's
+  mouth (`CloudModel.ejecta`; `CraterDustTest`). Light from below takes the stand (`heroGround`). Limits: a hollow narrower
+  than the lattice step (a 6 m street under a grid square wider than 576 m: a bunker-buster's dust at 2 min) holds no dust of
+  its own; a raised surface narrower than a sixth of a cell (a tower top, a roof under a large cloud) has the dust of the
+  lower ground around it; ground the client has not loaded takes the part's base.
   The composite lays the rays' matter in front of a see-through surface (pane, water) when the frame has heroes
   (`PallHeroes` in `fx_pall_composite` `mediumTo`): heroes are marched from the eye, not from the near volume's end, so
   the near-volume split laid a street's smoke behind every pane, tinted, in near-volume cells. The rays hold the

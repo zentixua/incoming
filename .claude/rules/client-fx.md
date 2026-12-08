@@ -1066,22 +1066,22 @@ paths:
   its own — the world draws the fire itself; from 0.8 of draw distance, where fire
   blocks melt, the body of the flame far away and, at any range, the glare and the veil (`FireSmoke.far`, as for the
   substations' oil); the flame's light on the world — still `HeatPass` (`FireSmoke.heat`: the light of block 15 dies out
-  over ~14 blocks, while a 2–3 MW flame lights the surroundings for tens of metres at night; without it the frame is
-  darker at night than before — check FV), but from the middle of the cells where the fuel burns.
-  Particle flames hung in the air where the roof was already gone. Smoke and sound — at the
+  over ~14 blocks, while a 2–3 MW flame lights the surroundings for tens of metres at night), but from the middle of the cells where the fuel burns.
+  Smoke and sound — at the
   client, from the `S2C.FuelFire` packet — the state of the crater (`BlastEffects.fuelFire` → `FireSmoke.fuel`,
   `FuelBurn`): the hearth `FireSmoke.pool` above the middle of the burning cells (heat and soot of the fuel,
   `FuelPool.share` by age from the strike's tick × the share of cells that by the law are still to burn, which have not
   run out before their time; if it lay on a smaller area — `WeaponSpec.pool(lit)`, as at the server), the Briggs plume
-  and the flame's light on the smoke (`FxLights`), the hum `CraterFire` there too; a new state of the same crater
+  and the flame's light on the smoke (`FxLights`), the hum `CraterFire` there too; the plume starts at the flame tip
+  (`FireSmoke.origin`: Heskestad, Thomas tilt; from the pool its soot hid the fire under depth 4.8, `FirePlumeTipTest`); a new state of the same crater
   (glass, filled in, flooded) carries the hearth and the hum over and cuts the area; when everything is over the hearth
   goes out (`FuelBurnTest`). With
   `blast_effects` = false — none of this (fire on blocks belongs to the world; the mod has no smoke of its own above
   it). `FireWatch` does not count fire on fuel cells toward the fire of a nuclear city (`FuelCells`: the cell's column,
   not above it — fuel drips only downward; otherwise it would also go into the detonation fires' hum, on top of the
-  crater's hum). If the packet did not arrive (a player who joined later, beyond the packet's range) — there is no
-  hearth; on blocks — the world's fire. On water there is no fire in the crater (the server decides: fuel falls on
-  water — there are no cells).
+  crater's hum). If the packet did not arrive (a later joiner, beyond the packet's range) — there is no
+  hearth; on blocks — the world's fire. On water there is no fire in the crater (the server decides: fuel on
+  water makes no cells).
   The visible flame light (the body of the oil far away, light on the smoke and the world) — from luminous soot
   (`FirePlume.flameLight`: 140 kW/m² of the luminous part per Mudan–Croce, flicker ⚠ 200 K — ~0.1 of the white wall,
   orange), not `FLAME_K` of the mean flow.

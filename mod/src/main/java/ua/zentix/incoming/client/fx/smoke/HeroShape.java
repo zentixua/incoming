@@ -133,9 +133,9 @@ public final class HeroShape {
     }
 
     /**
-     * Skirt distance: superellipse (ρ⁴ + s⁴)^¼ in skirt units (Rs, Hs), s the height over the ground under the point, nothing
-     * below it. Same as {@code heroSkirtD}. The moments above ({@link #SKIRT_VOLUME}, {@link #SKIRT_RHO2}, {@link #SKIRT_Y2}) are
-     * this shape's over level ground; over any ground each column holds the same matter.
+     * Skirt distance: superellipse (ρ⁴ + s⁴)^¼ in skirt units (Rs, Hs), s the height over the ground the layer stands on, nothing
+     * below level ground. Same as {@code heroFlatD} (which also fills the hollows under the stand, {@link LowGround}). The moments
+     * above ({@link #SKIRT_VOLUME}, {@link #SKIRT_RHO2}, {@link #SKIRT_Y2}) are this shape's over level ground.
      */
     static double skirtDistance(double rho, double y) {
         return y < 0 ? 1 - y : Math.pow(Math.pow(rho, 4) + Math.pow(y, 4), 0.25);
@@ -143,15 +143,17 @@ public final class HeroShape {
 
     /**
      * Noise-free extinction of the low parts written at {@code at} (skirt texels 5, 6; ground dust 13, 14) at x, y, z in the same
-     * frame, over {@code ground} there ({@code hero.glsl} heroSmooth's low share, {@link LowGround#at}).
+     * frame, over the ground there ({@code hero.glsl} heroSmooth's low share; {@link LowGround#at} the stand its profile stands on,
+     * {@link LowGround#floorAt} the floor it fills down to at its foot's density).
      */
-    public static double lowSmooth(float[] out, int at, double x, double y, double z, double ground) {
+    public static double lowSmooth(float[] out, int at, double x, double y, double z, double stand, double floor) {
+        if (y < floor) return 0;
         double s = 0;
         for (int k = 0; k < 2; k++) {
             int c = at + (k == 0 ? 20 : 52);
             double peak = out[c + 5];
             if (!(peak > 0)) continue;
-            double d = skirtDistance(Math.hypot(x - out[c], z - out[c + 2]) / Math.max(out[c + 3], 1e-3), (y - ground) / Math.max(out[c + 4], 1e-3));
+            double d = skirtDistance(Math.hypot(x - out[c], z - out[c + 2]) / Math.max(out[c + 3], 1e-3), Math.max(y - stand, 0) / Math.max(out[c + 4], 1e-3));
             s += peak * Math.max(1 - d * d, 0);
         }
         return s;
@@ -322,7 +324,8 @@ public final class HeroShape {
     /**
      * The low parts written at {@code at} (eye-relative, as the frame's table holds them) lie on {@code ground}: its block goes to
      * {@code blocks} at {@code bat} ({@link LowGround#TEXELS}, relative to the eye at ex, ey, ez) and their bounds reach from its
-     * lowest node to their height over its highest (texels 10.y, 11.y, 15.y: the ray marches and the tiles list what is drawn).
+     * lowest floor to their height over its highest stand (texels 10.y, 11.y, 15.y: the ray marches and the tiles list what is
+     * drawn).
      */
     public static void ground(float[] out, int at, float[] blocks, int bat, LowGround ground, double ex, double ey, double ez) {
         ground.write(blocks, bat, ex, ey, ez);

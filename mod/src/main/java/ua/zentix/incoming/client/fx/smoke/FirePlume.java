@@ -93,8 +93,16 @@ public final class FirePlume {
     /** Optical depth visibility threshold. */
     static final double SEEN = CloudModel.SEEN;
 
-    /** Heat W; buoyancy flux m⁴/s³; wind m/s; stability class; N² 1/s²; source half-size m; soot per J. */
+    /**
+     * Heat of combustion the flame's tilt takes for the burning rate per area, J/kg (est.: liquid hydrocarbons 42-46 MJ/kg, wood
+     * 15-18; the tilt takes its cube root, within 3 % for the fuels and 1.4 for wood).
+     */
+    static final double TILT_HEAT = 44e6;
+
+    /** Heat W; buoyancy flux m⁴/s³; wind m/s (at least {@link #CALM}); stability class; N² 1/s²; source half-size m; soot per J. */
     public final double watts, flux, wind, stability, s, size, sootPerJoule;
+    /** Wind at the source, m/s, as given (the flame's tilt: calm stands it upright). */
+    private final double air;
     /** Final rise, m, and wind path to it, m. */
     public final double finalRise, finalX;
 
@@ -115,6 +123,7 @@ public final class FirePlume {
         this.sootPerJoule = sootPerJoule;
         flux = CloudModel.G * CONVECTIVE * watts / (Math.PI * CloudModel.CP * CloudModel.RHO * CloudModel.T_AIR);
         this.wind = Math.max(CALM, wind);
+        air = Math.max(0, wind);
         this.stability = stability;
         double n = Stability.brunt(stability);
         s = n * n;
@@ -193,6 +202,33 @@ public final class FirePlume {
     public double axisSpeed(double z) {
         double c = 3.4 * Math.cbrt(CloudModel.G / (CloudModel.CP * CloudModel.RHO * CloudModel.T_AIR));
         return c * Math.cbrt(CONVECTIVE * watts) * Math.pow(Math.max(z, 0.1), -1.0 / 3);
+    }
+
+    /**
+     * Cosine of the flame's tilt from the vertical in this wind: Thomas (1963), as the SFPE Handbook and the TNO Yellow Book
+     * (CPR 14E, 2.5.5) give it for pool fires, cos θ = 0.7·u*^−0.49 with u* = u / (g·m''·D/ρ_a)^⅓, the burning rate per area m''
+     * the heat over the source area at {@link #TILT_HEAT}; upright where that exceeds 1 (the correlation's own form steps from 1
+     * to 0.7 at u* = 1; this takes it on to u* = 0.48, where it reaches 1).
+     */
+    public double flameTilt() {
+        double r = 2 * size, burn = watts / (TILT_HEAT * Math.PI * r * r);
+        double scale = Math.cbrt(CloudModel.G * burn * 2 * r / CloudModel.RHO);
+        if (!(scale > 0) || air <= 0) return 1;
+        return Math.min(1, 0.7 * Math.pow(air / scale, -0.49));
+    }
+
+    /**
+     * Height of the flame's tip over the source, m: where its smoke leaves the flame (Heskestad length, tilted by the wind). Below
+     * and upwind of it the fire is flame, which the world draws; the plume's matter is released there.
+     */
+    public double tipHeight() {
+        return flameHeight() * flameTilt();
+    }
+
+    /** Downwind distance of the flame's tip from the source, m. */
+    public double tipPath() {
+        double c = flameTilt();
+        return flameHeight() * Math.sqrt(Math.max(0, 1 - c * c));
     }
 
     /** Heskestad flame height, m: L = 0.235·Q^⅖ − 1.02·D (Q kW, D source diameter); at least half a metre. */

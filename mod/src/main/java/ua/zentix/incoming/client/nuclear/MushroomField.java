@@ -57,10 +57,10 @@ public final class MushroomField {
      */
     public static final int GRID_ROW = HERO_ROW + HERO_ROWS + HERO_LIST_ROWS, GRID_ROWS = 288;
     /**
-     * The ground under each cloud's low dust ({@code fx/smoke/LowGround}, {@code hero_list.glsl} GROUND_ROW): three clouds a row
+     * The ground under each cloud's low dust ({@code fx/smoke/LowGround}, {@code hero_list.glsl} GROUND_ROW): two clouds a row
      * after the grid's lists, one block per volume slot.
      */
-    public static final int GROUND_ROW = GRID_ROW + GRID_ROWS, GROUND_ROWS = (HERO_ROWS * WIDTH / 16 + 2) / 3;
+    public static final int GROUND_ROW = GRID_ROW + GRID_ROWS, GROUND_ROWS = (HERO_ROWS * WIDTH / 16 + 1) / 2;
     public static final int ROWS = GROUND_ROW + GROUND_ROWS;
     /**
      * Billow edge-displacement amplitude — cap, stem, skirt ({@code MUSH_*_LOBES}), in each part's billow units: cap — smaller
