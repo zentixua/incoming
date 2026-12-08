@@ -65,7 +65,8 @@ class FlightTrackTest {
         t.record(10, at(0, 10, 100));
         t.record(11, at(10, 10, 101));
         t.impact(12, new Vec3(900, 80, 0));
-        assertEquals(10, x(t, t.deathTick()), 10 + 1e-6, "no farther than its own flight");
+        double end = x(t, t.deathTick());
+        assertTrue(end >= 10 && end <= 20 + 1e-6, "no farther than its own flight: " + end);
     }
 
     @Test

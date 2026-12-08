@@ -358,8 +358,8 @@ paths:
   vectors and a mean tangent (`mitre`, `miterX`, `tanX`), a sharp turn's inner side shortened (`miterIn`; concave, split at
   the reflex corner, `reflex`); a hairpin ends both. A node's strip share is all its pieces' (`End.strip`: a mitre's lesser,
   an end's its piece's); a piece's rest is its disc (`blob`: its matter on its
-  screen span as C(x+h) − C(x−h), C smoothstep ±√5σ: rows sum flat; a ramp is 1 piece under 12 px, else 3). Turns > 8° on
-  screen, or a strip widening > 1.15 (a trapezoid's core runs on its diagonal): Hermite pieces (`curve`; not for a disc-only
+  screen span as C(x+h) − C(x−h), C smoothstep ±√5σ: rows sum flat; ramps apart and under 12 px: 1 piece, else 4). Turns > 8° on
+  screen, or a strip widening > 1.15 (a trapezoid's core: its diagonal): Hermite pieces (`curve`; not for a disc-only
   piece). Every end (trail, hairpin, `elbow`, puff run) is a tube's end
   (`Draw.taper`: depth Gaussian along as across), across the view ray, lit as the tube; a piece at an end narrowing on
   screen past the tilt sines is its disc (`End.tip`; `SamLaunchTrailTest`, `TubeEndTest`). Direct light

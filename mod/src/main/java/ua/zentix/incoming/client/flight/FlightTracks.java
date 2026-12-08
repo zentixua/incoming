@@ -11,8 +11,6 @@ import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.strike.Hearing;
 import ua.zentix.incoming.strike.WeaponType;
 
-import net.minecraft.world.phys.Vec3;
-
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;

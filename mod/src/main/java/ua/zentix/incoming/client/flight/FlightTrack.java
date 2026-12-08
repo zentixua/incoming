@@ -236,10 +236,13 @@ public final class FlightTrack implements Acoustics.Path {
             double gap = Math.sqrt(sq(at.x - xs[i]) + sq(at.y - ys[i]) + sq(at.z - zs[i]));
             // the blast comes after the last point (the same tick: the next), so the point shown stays where it was
             long reach = Math.max(last + 1, tick);
-            if (gap > 1e-6 && gap <= maxSpeed * (reach - last + REACH_TICKS) + REACH_BLOCKS) {
+            // within a data gap the path keeps (no restart past MAX_GAP), and the catch-up is no flight speed (sound, reach)
+            if (gap > 1e-6 && reach - last <= MAX_GAP && gap <= maxSpeed * (reach - last + REACH_TICKS) + REACH_BLOCKS) {
                 when = reach;
+                double fastest = maxSpeed;
                 append(when, new Sample(at, new Vec3(vxs[i], vys[i], vzs[i]), yaws[i], pitches[i], rolls[i], phases[i],
                         phaseAges[i] + (int) (when - last), at, servers[i]));
+                maxSpeed = fastest;
                 // the server removes the entity with the blast: the far view draws the body's last stretch from the path
                 fromEntity = false;
             }

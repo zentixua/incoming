@@ -127,4 +127,27 @@ class TubeEndTest {
         concave[4] = -6;
         assertEquals(1, FarSprites.reflex(concave));
     }
+
+    /**
+     * A blob's nodes hold its matter at any span and screen size: end-on (span 0), half and whole σ, near and kilometres off. Its
+     * ramps on one piece each where they overlap left the nodes off the centre, where an end-on piece's depth is: a far trail seen
+     * along itself drew 0.3 % of its matter.
+     */
+    @Test
+    void blobNodesHoldTheMatterAtEverySize() {
+        double sigma = 3, matter = 60, pixel = 2 * Math.tan(Math.toRadians(35)) / 1080;
+        double[] xs = new double[16], taus = new double[16];
+        for (double h : new double[]{0, 0.5 * sigma, sigma, 3 * sigma, 10 * sigma})
+            for (double d : new double[]{30, 300, 3000, 30000}) {
+                double[] axis = {0, 0, d, 1, 0, 0, h};
+                int n = FarSprites.blobNodes(matter, sigma, h, FarSprites.blobPieces(sigma, axis, pixel), xs, taus);
+                double held = 0;
+                for (int k = 1; k < n; k++) held += 0.5 * (taus[k] + taus[k - 1]) * (xs[k] - xs[k - 1]);
+                assertEquals(matter, held, 0.07 * matter, "span " + h + " m at " + d + " m");
+                double peak = 0;
+                for (int k = 0; k < n; k++) peak = Math.max(peak, taus[k]);
+                // the ramps' nodes straddle the centre between end-on and apart: 5 % under the peak at half a σ
+                assertEquals(FarSprites.blobPeak(matter, sigma, h), peak, 0.06 * peak, "its centre depth, span " + h + " m at " + d + " m");
+            }
+    }
 }

@@ -793,13 +793,15 @@ public final class FarSprites implements SmokeRibbons.Out {
     }
 
     /**
-     * Pieces of each ramp of the blob on {@link #blobAxis} axis, pixel angle pixel: the ramp's smoothstep drawn piecewise linear
-     * is off by 0.096 of its depth on one piece, 0.011 on three (two lie on the line); a ramp shorter than
-     * {@link #BLOB_SMOOTH_PX} on screen shows no difference.
+     * Pieces of each ramp of the blob on {@link #blobAxis} axis, pixel angle pixel: one where the two ramps lie apart (the span's
+     * half-length past the ramp's, so every node sits on a ramp's end and the linear ramps keep the matter whole) and a ramp spans
+     * under {@link #BLOB_SMOOTH_PX} on screen (its smoothstep drawn linear is off by 0.096 of its depth, unseen there); else
+     * {@link #BLOB_RAMP_PIECES}. Overlapping ramps (a piece seen along itself) need their inner nodes: on one piece the nodes
+     * miss the centre, where all the depth is, and an end-on piece drew 0.3 % of its matter.
      */
     static int blobPieces(double sigma, double[] axis, double pixel) {
-        double d = Math.sqrt(axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]);
-        return 2 * BLOB_RAMP * sigma < BLOB_SMOOTH_PX * pixel * d ? 1 : BLOB_RAMP_PIECES;
+        double d = Math.sqrt(axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]), r = BLOB_RAMP * sigma;
+        return axis[6] >= r && 2 * r < BLOB_SMOOTH_PX * pixel * d ? 1 : BLOB_RAMP_PIECES;
     }
 
     /** The deepest of {@link #blobNodes}: the blob's centre depth. */
@@ -825,8 +827,8 @@ public final class FarSprites implements SmokeRibbons.Out {
      * a piece seen end-on is as round along as across.
      */
     static final double BLOB_RAMP = Math.sqrt(5);
-    /** Pieces of each {@link #blobNodes} ramp ({@link #blobPieces}). */
-    static final int BLOB_RAMP_PIECES = 3;
+    /** Pieces of each {@link #blobNodes} ramp ({@link #blobPieces}): its smoothstep drawn linear is off by 0.035 of its depth. */
+    static final int BLOB_RAMP_PIECES = 4;
     /** Screens below which a blob's fill is its bounding box ({@code RibbonShape.fill}): a thousand of them miss a tenth of a screen. */
     static final double BLOB_FILL_BOUND = 1e-4;
     /** A ramp spanning fewer pixels than this is one piece ({@link #blobPieces}). */

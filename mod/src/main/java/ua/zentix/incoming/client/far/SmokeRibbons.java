@@ -83,12 +83,13 @@ public final class SmokeRibbons {
      */
     static double boxFill(FarView view, double x, double y, double z, double a, double b) {
         org.joml.Vector3f f = view.forward(), l = view.left(), u = view.up();
-        double depth = x * f.x + y * f.y + z * f.z, d = Math.sqrt(x * x + y * y + z * z), r = Math.max(a, b) / Math.max(depth, 1e-9);
+        double depth = x * f.x + y * f.y + z * f.z, d = Math.sqrt(x * x + y * y + z * z), r = Math.max(a, b) * d / Math.max(depth * depth, 1e-18);
         double diag = Math.tan(Math.min(view.edge(), 1.5)), w = diag * 16 / Math.sqrt(337), h = diag * 9 / Math.sqrt(337);
         if (depth < NEAR_CLIP + Math.max(a, b)) return -1;
         double su = (x * l.x + y * l.y + z * l.z) / depth, sv = (x * u.x + y * u.y + z * u.z) / depth;
         if (Math.abs(su) + r > w || Math.abs(sv) + r > h) return -1;
-        return 4 * a * b / (d * d) / (4 * w * h);
+        // on the frame's tangent plane a face-on box off the axis stretches by d/depth
+        return 4 * a * b * d / (depth * depth * depth) / (4 * w * h);
     }
 
     /**
@@ -119,7 +120,7 @@ public final class SmokeRibbons {
         }
         if (inside) return Math.min(1, Math.abs(whole) * 0.5 / (4 * w * h));
         PolygonScratch scratch = POLYGONS.get();
-        scratch.reserve(6 * n + 5);
+        scratch.reserve(32 * n + 5);
         double[] a = scratch.a, b = scratch.b;
         // in eye axes: (left, up, depth); clipping by the near plane
         int m = 0;
@@ -173,7 +174,7 @@ public final class SmokeRibbons {
 
     /**
      * A convex polygon gains at most one vertex at each of the five clipping planes; a capsule's outline ({@code blobFill}), not
-     * convex where its width bends, at most one an edge at each.
+     * convex where its width bends, can double at each: 32 times its vertices.
      */
     private static final class PolygonScratch {
         double[] a = new double[48], b = new double[48];

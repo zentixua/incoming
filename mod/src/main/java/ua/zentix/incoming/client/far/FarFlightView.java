@@ -1423,7 +1423,8 @@ public final class FarFlightView {
      */
     static boolean curve(FarView view, SmokeRibbons.Out out, FarSprites.End a, FarSprites.End b, int seed, float[] joint) {
         double cx = b.x - a.x, cy = b.y - a.y, cz = b.z - a.z, l = Math.sqrt(cx * cx + cy * cy + cz * cz);
-        double ha = a.half(), hb = b.half(), wide = ha > 0 && hb > 0 ? Math.abs(Math.log(hb / ha)) / Math.log(CURVE_WIDEN) : 0;
+        // sub-pieces take σ linear along: the first of n widens 1 + (ratio − 1)/n
+        double ha = a.half(), hb = b.half(), wide = ha > 0 && hb > 0 ? (Math.max(ha, hb) / Math.min(ha, hb) - 1) / (CURVE_WIDEN - 1) : 0;
         if (!(l > 1e-6) || (Float.isNaN(a.tanX) && Float.isNaN(b.tanX) && wide <= 1)) return SmokeRibbons.ribbon(view, out, a, b, seed, joint);
         // splitting shapes the strip only: a piece seen along itself is its end-on capsule whole (its nodes still meet their
         // neighbours' curves along the tangents)
@@ -1521,8 +1522,9 @@ public final class FarFlightView {
     static final double CURVE_TURN = Math.toRadians(8);
     /**
      * Most a {@link #curve} sub-piece's strip widens from end to end. A strip's across place is interpolated over its quad's two
-     * triangles, so on a trapezoid it runs along the diagonal: at a 2.8× wider end (a column's root) the dense core lies half its
-     * half-width off the axis, optical depth 2 where the law's tube gives 0.3. At 1.15 the core stays within 0.07 half-widths.
+     * triangles, so on a trapezoid it runs along the diagonal, the core (r − 1)/(r + 1) half-widths off the axis at a ratio r: a
+     * column's root widening 2.8× in one piece drew optical depth 2 where the law's tube gives 0.3. At 1.15, 0.07; the
+     * {@link #CURVE_PIECES} cap holds it to a 2.2× widening (the root's first sub-piece: 1.23, 0.10).
      */
     static final double CURVE_WIDEN = 1.15;
     private static final double HALF_TURN_COS = Math.cos(CURVE_TURN / 2);
