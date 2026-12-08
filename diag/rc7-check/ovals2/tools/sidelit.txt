@@ -1,0 +1,1 @@
+gamemode spectator;time set 1000;tp @s -216 100 -150 90 -25;wait:100;hud:off;wait:200;incoming salvo grad 4 0 at -296 -9000 from -296 4;wait:180;shot:grad_side_09s;tp @s -296 110 154 180 -30;wait:400;incoming nuke at -296 100 -40000 100 air from -296 4;wait:440;shot:icbm_side_22s;tp @s -296 110 154 180 -45;wait:300;shot:icbm_side_37s
