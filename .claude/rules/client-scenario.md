@@ -33,7 +33,8 @@ paths:
 Client scenarios log `SCENARIO …` lines (sounds, fps, flash; `SCENARIO far`: distant visuals and last distant roll;
 `SCENARIO nuke-sound`: nuclear echo, rays, reflection delay/level, tracks, start anchor `by sound|tick`; burning city,
 own OpenAL sources with obstruction, per-tick `FireWatch` cost). Use these and frames to check look/sound.
-`commands` scenario (`incoming.commands`, semicolon-separated steps, `ScenarioCommands`/`CommandPlan`): commands,
+`commands` scenario (`incoming.commands`, semicolon-separated steps, `ScenarioCommands`/`CommandPlan`; logs `SCENARIO hearing`,
+`Deafness.describe`, every 20 ticks: shift, filter, ringing level): commands,
 `wait:N`, `shot:<name>`, `hud:off|on`, `wait:nuke` (wait for detonation packet), `wait:front` (once: later steps wait until the newest detonation's
 in-game front has passed the ground under the camera; after `incoming nuke now` use it alone, since `wait:nuke` after
 the command's own gap waits for a second detonation), `wait:blast` (wait for next server
