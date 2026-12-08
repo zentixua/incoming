@@ -370,7 +370,9 @@ paths:
   beam's tube share, a thin lump taking ≤ along·(⅓ + ⅔·along) of it; past it whole
   (`SunlitReliefProbeTest`).
   presentation: the lumps' relief, the clumps half a cell toward the light and their rise over the place (`ribbonSunLump` ↔
-  `sunLump`, `RELIEF` of the local column: ±17 % at τ₀ 6). A clump factor of
+  `sunLump`): a rise adds the tube's matter over half a cell at the matter shown (`RELIEF` √(ln 2/π) × τ·e^(−r²/2)), about
+  one optical depth at any thickness; as a share of the centre depth a launch column (τ₀ 15–40) swung between full sun and a
+  fifth of it, rings and a white oval up its length (`ColumnReliefTest`). A clump factor of
   mean 1 (value noise over across, along and age, isotropic cells of 4/16/64/256 m by width, two levels cross-faded; each
   sample standardized by the noise's local spread; an octave finer than two pixels fades to its mean; cells per σ drew wide
   trails as streaks) moves matter, never adds it (`RibbonNoiseTest`: within 5 % at any break-up; `tools/ribbon_noise_gl.py`).

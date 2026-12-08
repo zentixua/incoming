@@ -88,4 +88,34 @@ class CapsuleLightTest {
         int thin = words(a, b, sun[0], sun[1], sun[2]).get(0)[0], wide = words(c, d, sun[0], sun[1], sun[2]).get(0)[0];
         assertEquals((byte) (thin >>> 8) / 127.0, (byte) (wide >>> 8) / 127.0, 1.5 / 127, "one depth across, one light");
     }
+
+    /**
+     * The end-on body is not darker than the strip it crossfades with (a launch column seen along itself beside its side-on
+     * strip): at the same depth across, the capsule's light is no more than 0.04 under the strip's mean seen side-on with the light across
+     * it in its plane, as at noon over a column running toward the eye, and within the side-on strip's range of lights (across,
+     * from behind the eye, from behind the tube) (white smoke and soot, τ₀ 0.5–50; strip and capsule take the same colour per opacity).
+     */
+    @Test
+    void anEndOnBodyIsLitAsItsStripSeenFromTheSide() {
+        for (double albedo : new double[]{0.98, 0.25})
+            for (double tau : new double[]{0.5, 1, 2, 4, 8, 16, 32, 50}) {
+                double s = FarSprites.shadeCode((float) albedo), capsule = FarSprites.capsuleSun(0, 0, -1, 0, 1, 0, tau, s);
+                double across = strip(tau, s, 1, 0), front = strip(tau, s, 0, -1), back = strip(tau, s, 0, 1);
+                String at = "albedo " + albedo + ", tau " + tau + ": capsule " + capsule + ", strip " + across;
+                assertTrue(capsule > across - 0.04, at);
+                assertTrue(capsule >= Math.min(across, Math.min(front, back)) - 1e-3 && capsule <= Math.max(across, Math.max(front, back)) + 1e-3,
+                        at + ", lit from the front " + front + ", from behind " + back);
+            }
+    }
+
+    /** A side-on strip's share of the light, its matter's mean over its width, the light across it (sp in its plane, sv away). */
+    private static double strip(double tau, double s, double sp, double sv) {
+        double lit = 0, weight = 0;
+        for (double y = -3; y <= 3; y += 0.05) {
+            double w = 1 - Math.exp(-tau * Math.exp(-0.5 * y * y));
+            lit += w * ua.zentix.incoming.client.fx.layer.RibbonNoise.sunShare(y, tau, sp, sv, 1, s, 1, 0);
+            weight += w;
+        }
+        return lit / weight;
+    }
 }
