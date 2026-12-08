@@ -229,6 +229,7 @@ session records and machine notes stay outside the repository.
   held by tests; documentation only: CI. Look and sound: the `look` skill; the player's eye decides, numbers inform;
   tests cannot judge beauty or lag. Look changes iterate in the sandbox or dev client, the default place to check every
   change, wherever the agent works, the cloud included (Artem, 08.12: a fast loop as in any team, seconds per change);
+  so does any change a player can notice in play (flight, behaviour, sound, interface); what play cannot show, tests;
   whole-pack takes and the matrix only for the final set. Before/after frames or WAV in the PR (`client-scenario.md`);
   a version for Artem goes beside the one he last saw, at the same times, so what he accepted still holds by number.
   The scene bench (frame cost, 100 strikes against `main`) runs only for a change that can change it (render or FX code,
