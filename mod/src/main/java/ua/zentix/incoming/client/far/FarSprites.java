@@ -1001,9 +1001,9 @@ public final class FarSprites implements SmokeRibbons.Out {
         return weight > 0 ? lit / weight : 1;
     }
 
-    /** {@link #capsuleSun}'s table: light across in 32 steps, depth 10⁻³…100 in 96 log steps, s in 63 (est.: under the byte's step). */
-    private static final int CAPSULE_F = 33, CAPSULE_T = 97, CAPSULE_S = 64;
-    private static final double CAPSULE_TAU_MIN = 1e-3, CAPSULE_TAU_MAX = 100, LOG_TAU_MIN = Math.log(CAPSULE_TAU_MIN), LOG_TAU_MAX = Math.log(CAPSULE_TAU_MAX);
+    /** {@link #capsuleSun}'s table: light across in 32 steps, depth 10⁻³ to the strip code's {@link RibbonNoise#TAU_MAX} in 100 log steps, s in 63 (est.: under the byte's step). */
+    private static final int CAPSULE_F = 33, CAPSULE_T = 101, CAPSULE_S = 64;
+    private static final double CAPSULE_TAU_MIN = 1e-3, CAPSULE_TAU_MAX = RibbonNoise.TAU_MAX, LOG_TAU_MIN = Math.log(CAPSULE_TAU_MIN), LOG_TAU_MAX = Math.log(CAPSULE_TAU_MAX);
     private static final float[] CAPSULE_TABLE = new float[CAPSULE_S * CAPSULE_T * CAPSULE_F];
 
     static {
