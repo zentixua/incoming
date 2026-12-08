@@ -163,7 +163,8 @@ while after sunset on the ground.
 
 Up to four mushroom clouds are drawn at a time: the four that fill the most of your view, wherever they stand on the
 map. Clouds beside you or behind you never take the place of one in front of you. With more than four in view, the
-ones covering the least of the screen are not drawn.
+ones covering the least of the screen are not drawn; a cloud already drawn keeps its place against a slightly larger one,
+and by day a free place goes to a cloud whose shadow alone falls into view.
 
 A ground burst leaves a crater and radioactive fallout downwind. Over water the same wave tears up white spray instead of
 dust: lower, and gone within a few minutes. A burst on water also throws out a base surge, a ring of droplet fog rolling out

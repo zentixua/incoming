@@ -156,6 +156,9 @@ class MushroomSlotsTest {
         Matrix4f level = view(0, 0, 1);
         int n = MushroomField.body(d, s, null, NO_FOOT, 0, 200, 0, boxes);
         assertTrue(MushroomField.screen(level, boxes, n) >= 1, "inside the stem");
+        // inside the stem on ground 40 blocks under ground zero's, looking down: the stem goes on down to that ground
+        n = MushroomField.body(d, s, null, NO_FOOT, 0, 24 + 1.62, 0, boxes);
+        assertTrue(MushroomField.screen(view(0, 60, 1), boxes, n) >= 1, "inside the stem on lower ground");
         // far ahead, small: its share is about its prisms' angular area
         n = MushroomField.body(d, s, null, NO_FOOT, 0, 64, -200_000, boxes);
         double share = MushroomField.screen(level, boxes, n);
@@ -224,5 +227,19 @@ class MushroomSlotsTest {
             if (Math.hypot(x - cx, z - cz) <= parts[o + 6] + e) return;
         }
         throw new AssertionError(String.format(Locale.ROOT, "%s: (%.1f %.1f %.1f) at height %.1f outside every prism", what, x, y, z, h));
+    }
+
+    /** Slot choice cost on the CPU: every live mushroom's share once a frame, the 22-burst map (printed; bounded loosely). */
+    @Test
+    void choosingSlotsIsCheap() {
+        List<Mushroom> all = layout(200, 8);
+        Matrix4f normal = view(YAW, PITCH, 1);
+        for (int k = 0; k < 500; k++) chosen(all, normal);
+        int frames = 3000;
+        long t = System.nanoTime();
+        for (int k = 0; k < frames; k++) chosen(all, normal);
+        double us = (System.nanoTime() - t) / 1e3 / frames;
+        System.out.println(String.format(Locale.ROOT, "slot choice: %.1f us a frame for %d mushrooms", us, all.size()));
+        assertTrue(us < 1000, us + " us");
     }
 }
