@@ -218,8 +218,15 @@ public final class RibbonNoise {
         out[1] = w;
     }
 
-    /** presentation: the share of the local column's depth a lump's rise toward the light adds to it ({@link #sunShare}). */
-    public static final double RELIEF = 0.5;
+    /**
+     * The tube's matter per its centre depth over half a clump cell (½/{@link #ACROSS} σ) at the matter shown, per unit of the
+     * Gaussian's density e^(−z²/2): ½/(ACROSS·√(2π)) = √(ln 2/π). A lump's rise toward the light ({@link #sunShare}) adds that much
+     * matter times its rise: the depth a lump half a cell sunward holds beside the matter shown, about one optical depth at any
+     * thickness (the matter shown lies near half the view ray's opacity). A share of the centre depth instead grew without bound:
+     * on a launch column (τ₀ 15–40) a lump's ±0.3 rise swung the light between full sun and a fifth of it, a stack of bright and
+     * dark rings with a white oval at the foot (lit share spread 0.26 against 0.09).
+     */
+    public static final double RELIEF = Math.sqrt(Math.log(2) / Math.PI);
     /** Delta-Eddington share of the depth the sun's beam meets in the trail's smoke ({@link #sunShare}; white smoke, est.). */
     public static final double SUN_DEPTH = 0.5;
     /** Asymmetry after delta-Eddington of the trail's smoke, g/(1 + g) at g 0.7 ({@code Smoke.ASYMMETRY}; {@link #sunShare}). */
@@ -259,8 +266,8 @@ public final class RibbonNoise {
         double ty = Math.max(tau * Math.exp(-0.5 * y * y), 0.001);
         double x = Math.log(2 / (1 + Math.exp(-ty))) / ty, z = Math.log(x / (1 - x)) / 1.702;
         double q = y * sp + z * sv, b2 = Math.max(y * y + z * z - q * q, 0);
-        // presentation: next to the matter shown, the lump the light crosses holds (rise) more or less than the matter shown, a part
-        // RELIEF of the local column's depth: a lump's far flank lies in its shade, its sunward flank is lit
+        // presentation: next to the matter shown, the lump the light crosses holds (rise) more or less than the matter shown: rise times
+        // the tube's matter over half a cell there (RELIEF): a lump's far flank lies in its shade, its sunward flank is lit
         // the beam's path over SUN_PATH: the share of the tube's depth between the matter shown and f·L toward the sun, over f. A cap
         // on f alone keeps a lit side where the sun runs along the trail, picked by the sign of a vanishing part across it: a
         // near-vertical column under the noon sun flips between lit through and its own shade (hard white ovals)
@@ -271,7 +278,7 @@ public final class RibbonNoise {
         double along = Math.min(fl / SUN_ALONG, 1), spread = Math.sqrt(along);
         // there the relief also fades to the share of the tube the beam crosses (none on the sunlit face, where a thin lump sunward
         // lights a dense column's face flat white); across the trail a lump sunward shades the lit face as the far one
-        double relief = RELIEF * ty * rise * spread * (crossed + (1 - crossed) * along);
+        double relief = RELIEF * ty * Math.exp(-0.5 * z * z) * rise * spread * (crossed + (1 - crossed) * along);
         // One thin lump sunward takes off at most its own share of the beam's depth. The beam's matter path holds 1/share clump
         // cells: one across the tube (share 1: a thin lump lights the face to the full), SUN_ALONG of the path along the trail,
         // where the beam runs through 1/along as many crossings (one sample emptying the beam drew flat white spots in a column

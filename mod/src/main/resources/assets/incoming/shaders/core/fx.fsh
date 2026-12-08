@@ -326,7 +326,9 @@ vec2 ribbonSunLump(vec2 uv, float scale, vec3 look, float edge, vec2 sun, vec2 p
 // depth is the slab's two-stream transmission, so white smoke's far side is grey, soot's dark
 const float RIBBON_SUN_DEPTH = 0.5;
 const float RIBBON_SUN_G = 0.4117647;
-const float RIBBON_RELIEF = 0.5;
+// the tube's matter over half a clump cell per its centre depth and density e^(−z²/2), √(ln 2/π) (RibbonNoise.RELIEF): a lump's
+// relief is about one optical depth at any thickness
+const float RIBBON_RELIEF = 0.4697186;
 // the beam's path along the tube toward the sun, σ (RibbonNoise.SUN_PATH; not physical)
 const float RIBBON_SUN_PATH = 7.0;
 // the sun's sine to the axis below which the beam along the trail averages its clumps, 1/(RIBBON_ACROSS·RIBBON_SUN_PATH)
@@ -339,15 +341,15 @@ float ribbonSun(float y, float tau, float sp, float sv, float f, float s, float 
     float z = log2(x / (1.0 - x)) * 0.6931472 / 1.702;
     float q = y * sp + z * sv;
     float b2 = max(y * y + z * z - q * q, 0.0);
-    // presentation: the lump toward the light holds more or less than the matter shown (rise), a part RIBBON_RELIEF of the local
-    // column's depth: a lump's far flank in its shade, its sunward flank lit
+    // presentation: the lump toward the light holds more or less than the matter shown (rise) times the tube's matter over half a
+    // cell there (RIBBON_RELIEF): a lump's far flank in its shade, its sunward flank lit
     // the share of the tube's depth between the matter shown and f·L toward the sun, over f (RibbonNoise.sunShare)
     float crossed = 1.0 / (1.0 + exp(1.702 * q)), fl = max(f, 1e-4);
     float path = crossed - 1.0 / (1.0 + exp(1.702 * (q + fl * RIBBON_SUN_PATH)));
     // nearer the axis than RIBBON_SUN_ALONG the beam along the trail averages its clumps, spread √(f/RIBBON_SUN_ALONG), and the
     // relief fades to the share of the tube the beam crosses (RibbonNoise.sunShare)
     float along = min(fl / RIBBON_SUN_ALONG, 1.0), spread = sqrt(along);
-    float relief = RIBBON_RELIEF * ty * rise * spread * (crossed + (1.0 - crossed) * along);
+    float relief = RIBBON_RELIEF * ty * exp(-0.5 * z * z) * rise * spread * (crossed + (1.0 - crossed) * along);
     // one thin lump sunward takes off at most its own share of the beam's depth: 1 across the tube, RIBBON_SUN_ALONG of the path
     // along the trail (RibbonNoise.sunShare)
     float column = tau * exp(-0.5 * b2) * path / fl * (1.0 + (lump - 1.0) * spread), share = along * (RIBBON_SUN_ALONG + (1.0 - RIBBON_SUN_ALONG) * along);

@@ -15,13 +15,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SunlitReliefProbeTest {
     private static final double WHITE = Math.sqrt(0.02 / (1 - 0.98 * RibbonNoise.SUN_G)), SOOT = Math.sqrt(0.75 / (1 - 0.25 * RibbonNoise.SUN_G));
 
-    /** The law before PR #908: an endless tube, f capped at 0.2, one clump sample for the whole beam. */
+    /** The law without the beam's finite path: an endless tube, f capped at 0.2, one clump sample for the whole beam. */
     private static double mainShare(double y, double tau, double sp, double sv, double f, double s, double lump, double rise) {
         double ty = Math.max(tau * Math.exp(-0.5 * y * y), 0.001);
         double x = Math.log(2 / (1 + Math.exp(-ty))) / ty, z = Math.log(x / (1 - x)) / 1.702;
         double q = y * sp + z * sv, b2 = Math.max(y * y + z * z - q * q, 0);
         double depth = Math.max(0, RibbonNoise.SUN_DEPTH * (tau * Math.exp(-0.5 * b2) / (1 + Math.exp(1.702 * q)) / Math.max(f, 0.2) * lump
-                + RibbonNoise.RELIEF * ty * rise));
+                + RibbonNoise.RELIEF * ty * Math.exp(-0.5 * z * z) * rise));
         double r = (1 - s) / (1 + s), k = 2 * s * (1 - RibbonNoise.SUN_G) / (1 - s * s * RibbonNoise.SUN_G), e = Math.exp(-k * depth);
         if (s < 1e-3) return 1 / (1 + (1 - RibbonNoise.SUN_G) * depth);
         return (1 - r * r) * e / (1 - r * r * e * e);
