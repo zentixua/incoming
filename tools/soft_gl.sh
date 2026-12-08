@@ -78,6 +78,31 @@ soft_mem_ok() {
   fi
 }
 
+# A host where systemd is not init (a cloud container) has no user manager to put jobs in: laptop_job.sh runs a non-GPU
+# job as a plain child there, and the sandbox and dev client track it by its process group leader in a pid file. A host
+# with systemd as init whose user bus is unreachable is not this case: its jobs fail at systemd-run, as before.
+no_user_manager() { [ ! -d /run/systemd/system ]; }
+# the pid file holds the leader's pid and start time (/proc stat field 22), so a reused pid never counts as the job
+job_pid_write() { echo "$2 $(awk '{print $22}' "/proc/$2/stat" 2>/dev/null)" > "$1"; }
+# the job's leader, if its group is still alive and the pid is still that process (or its group outlived a dead leader)
+job_pid_lead() {
+  local pid start now
+  read -r pid start < "$1" 2>/dev/null || return 1
+  [ -n "$pid" ] || return 1
+  now=$(awk '{print $22}' "/proc/$pid/stat" 2>/dev/null)
+  if [ -n "$now" ]; then [ "$now" = "$start" ] || return 1; fi
+  pgrep -g "$pid" >/dev/null 2>&1 || return 1
+  echo "$pid"
+}
+# stop the job's whole group: TERM, then KILL after 20 s; the pid file goes with it
+job_pid_stop() {
+  local lead; lead=$(job_pid_lead "$1") || { rm -f "$1"; return 0; }
+  kill -TERM -- "-$lead" 2>/dev/null
+  for _ in $(seq 200); do pgrep -g "$lead" >/dev/null || break; sleep 0.1; done
+  kill -KILL -- "-$lead" 2>/dev/null
+  rm -f "$1"
+}
+
 tree_id() {
   local root; root=$(readlink -m "${1:-$(dirname "${BASH_SOURCE[0]}")/..}")
   # name cut to 40 bytes: wayland-incoming-soft-sandbox-<id> stays inside the 107-byte socket path limit

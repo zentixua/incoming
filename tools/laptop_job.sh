@@ -173,6 +173,18 @@ if [ "$mode" = gpu ]; then
   done
 fi
 
+# systemd not init (a cloud container): no unit, ceiling, slice, admission or private TMPDIR exists, so a job that needs no
+# GPU lease runs as a plain child in its own process group, the container's own memory limit its ceiling; TERM, Ctrl+C or
+# HUP on this script stops that group as they stop the unit elsewhere (soft_gl.sh no_user_manager)
+source "$(dirname "$(readlink -f "$0")")/soft_gl.sh"
+if [ "$mode" != gpu ] && no_user_manager; then
+  echo "laptop_job $name: systemd is not init here: running without a unit" >&2
+  set -m; "$@" & child=$!; set +m
+  trap 'kill -TERM -- "-$child" 2>/dev/null; wait $child; echo "laptop_job $name: stopped" 2>/dev/null; exit 143' TERM INT HUP
+  code=0; wait $child || code=$?
+  echo "laptop_job $name: exit $code"
+  exit "$code"
+fi
 # service environment contains only what the job needs (service does not inherit shell environment)
 envs=()
 while IFS= read -r line; do envs+=(-E "$line"); done < <(env | grep -E '^(JAVA_HOME|MC_DIR|MODS|INCOMING_[A-Z_]+|DELEGATE_[A-Z_]+|PYTHON_CPU_COUNT|XDG_RUNTIME_DIR|XDG_STATE_HOME)=' || true)

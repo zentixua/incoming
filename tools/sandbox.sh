@@ -64,6 +64,7 @@ export INCOMING_GPU_OWNER="${INCOMING_GPU_OWNER:-$(lease_owner "$ROOT")}"
 # the sandbox's client is alive: its laptop job's unit, or (check) the display wrapper this shell started
 running() {
   if [ -n "${CHECK_PID:-}" ]; then kill -0 "$CHECK_PID" 2>/dev/null
+  elif no_user_manager; then job_pid_lead "$FX/job.pid" >/dev/null
   else [ -n "$(systemctl --user list-units "$UNIT-*" --state=active --no-legend --plain)" ]; fi
 }
 
@@ -319,8 +320,11 @@ start() {
   local build; build=$(since "$t0")
   local w=${size%x*} h=${size#*x}
   local jobmode=--light; [ -n "${INCOMING_SANDBOX_VANILLA:-}" ] && jobmode=--soft
-  INCOMING_SANDBOX=1 nohup "$ROOT/tools/laptop_job.sh" $jobmode "sandbox-$TREE_ID" -- "$ROOT/tools/sandbox.sh" _run "$w" "$h" > "$RUN/logs/job.log" 2>&1 &
+  # without a user manager the job leads its own process group, so `stop` ends the client and its display together
+  local own=(); no_user_manager && own=(setsid)
+  INCOMING_SANDBOX=1 nohup "${own[@]}" "$ROOT/tools/laptop_job.sh" $jobmode "sandbox-$TREE_ID" -- "$ROOT/tools/sandbox.sh" _run "$w" "$h" > "$RUN/logs/job.log" 2>&1 &
   local job=$! waited=0
+  no_user_manager && job_pid_write "$FX/job.pid" $job
   # The job started: its client holds the lease; interrupting this wait (Ctrl+C, timeout) does not take the lease from a live client;
   # release it only if the job itself failed to start
   trap - EXIT
@@ -408,6 +412,14 @@ stop() {
   # and Xwayland, and the client dies with its display before the dump. JVMs anywhere in the unit's own cgroup subtree
   # only; a vanished unit (empty ControlGroup) signals nothing
   local u cg p java=()
+  if no_user_manager; then
+    local lead; lead=$(job_pid_lead "$FX/job.pid")
+    for p in $(pgrep -g "$lead" -x java); do java+=("$p"); done
+    stop_jvms "${java[@]}"
+    job_pid_stop "$FX/job.pid"
+    echo "sandbox stopped"
+    return 0
+  fi
   for u in $(systemctl --user list-units "$UNIT-*" --state=active --no-legend --plain | awk '{print $1}'); do
     cg=$(systemctl --user show "$u" -p ControlGroup --value)
     [[ $cg == */"$u" ]] && [ -d "/sys/fs/cgroup$cg" ] || continue
@@ -501,7 +513,7 @@ shot() {
 # Start check (CI "Песочница"): the client `start` runs in vanilla mode, prepared the same way, on a CPU display
 # (soft_gl.sh: nested KWin or xvfb-run), until its world is ready and a `blast drone` frame is on disk; then stopped.
 # As with `start`, Gradle prepares outside any ceiling and the client alone goes into a `tools/laptop_job.sh --soft` job
-# (memory admission and ceiling) wherever a systemd user manager exists (laptop, netcup, GitHub's runner), unless the
+# (memory admission and ceiling) wherever a systemd user manager exists (laptop, netcup), unless the
 # check already runs inside a laptop job. A client that cannot start
 # (a crash at launch, a screen before the world) fails it with the log tail and the crash report.
 # INCOMING_SANDBOX_CHECK_LIMIT: seconds for the client to reach its world (default 900: a cold llvmpipe compiles shaders)
