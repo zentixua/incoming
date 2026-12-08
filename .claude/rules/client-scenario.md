@@ -134,8 +134,8 @@ with Iris.
   cold decompile overruns; refused while this tree's sandbox runs), waits for the world (`INCOMING_SANDBOX_CHECK_LIMIT`,
   900 s), takes one `blast drone` frame and stops; laptop, warm: build 5 s, world 69 s, done in 84 s (CI: 68, 105,
   196 s). That the check catches a holder calling Sable: `tools/probes/sandbox-check-catches-holder.sh` (by hand, two starts).
-  Without a systemd user manager (a cloud container) `laptop_job.sh` runs a non-GPU job as a plain child (no unit or
-  ceiling: the container's limit is it), and the sandbox keeps its job's process group leader in `fx/job.pid` for
+  Where systemd is not init (a cloud container) `laptop_job.sh` runs a non-GPU job as a plain child in its own group (no unit or
+  ceiling: the container's limit is it), and the sandbox and dev client keep its leader (pid and start time) in `fx/job.pid`, `dev/job.pid` for
   `running`/`stop` (`test_sandbox.sh`); measured 08.12 in a 4-CPU cloud container: start 116 s cold, 40 s warm, a
   `real bunker town 1` shot with two frames and sound 134 s.
   In a container without a systemd user manager or player instance (no `/run/user/<uid>`, no Sable on the classpath),

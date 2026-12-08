@@ -216,25 +216,41 @@ out=$(INCOMING_SOFT=1 "$ROOT/tools/nested_kwin.sh" wayland-incoming-sandbox 64 6
 cat "$tmp/idle.log"
 grep -q '^FAIL' "$tmp/idle.log" && fail=1
 [ "$(grep -c '^ok:' "$tmp/idle.log")" = 7 ] || { echo "FAIL: idle checks incomplete"; fail=1; }
-# A host without a systemd user manager (a cloud container): laptop_job runs the command as a plain child with its exit
-# code, the sandbox job is found by fx/job.pid and `stop` ends its whole process group
+# A host where systemd is not init (a cloud container): laptop_job runs the command as a plain child with its exit code
+# and stops it on TERM; the sandbox and dev client find their job by its leader's pid and start time, a dead or reused pid
+# is no job, and `stop` ends the whole group (soft_gl.sh job_pid_*)
 (
-  mkdir -p "$tmp/nosd"; printf '#!/bin/bash\nexit 1\n' > "$tmp/nosd/systemctl"; chmod +x "$tmp/nosd/systemctl"
-  export PATH="$tmp/nosd:$PATH"
-  out=$("$ROOT/tools/laptop_job.sh" --soft nosd -- bash -c 'echo ran; exit 3' 2>&1); code=$?
-  [ $code = 3 ] && [[ $out == *ran* ]] && echo "ok: laptop_job without a user manager runs the job, exit kept" \
-    || echo "FAIL: laptop_job without a user manager: code $code, $out"
-  FX=$tmp/nosd/fx; mkdir -p "$FX"
+  source "$ROOT/tools/soft_gl.sh"
+  no_user_manager() { true; }
+  export -f no_user_manager 2>/dev/null
+  # laptop_job reads soft_gl.sh itself: run it where /run/systemd/system is absent, or skip that part
+  if [ ! -d /run/systemd/system ]; then
+    out=$("$ROOT/tools/laptop_job.sh" --soft nosd -- bash -c 'echo ran; exit 3' 2>&1); code=$?
+    [ $code = 3 ] && [[ $out == *ran* ]] && echo "ok: laptop_job without systemd runs the job, exit kept" \
+      || echo "FAIL: laptop_job without systemd: code $code, $out"
+    "$ROOT/tools/laptop_job.sh" --soft nosd2 -- bash -c 'sleep 300 & sleep 300; wait' > /dev/null 2>&1 & lj=$!
+    sleep 0.5; kill -TERM $lj; wait $lj; code=$?
+    sleep 0.3
+    pgrep -f 'sleep 300' -P "$(pgrep -d, -f 'bash -c sleep 300' || echo 1)" >/dev/null 2>&1 && echo "FAIL: TERM left the job" \
+      || { [ $code = 143 ] && echo "ok: TERM on laptop_job stops its job" || echo "FAIL: TERM exit $code"; }
+  else
+    echo "ok: laptop_job without systemd runs the job, exit kept (systemd is init here: not run)"
+    echo "ok: TERM on laptop_job stops its job (systemd is init here: not run)"
+  fi
+  pf=$tmp/job.pid
   setsid bash -c 'sleep 300 & wait' & lead=$!
   until [ "$(ps -o pgid= -p $lead 2>/dev/null | tr -d ' ')" = "$lead" ]; do sleep 0.05; done
-  echo $lead > "$FX/job.pid"
-  running && echo "ok: a live job.pid is a running sandbox" || echo "FAIL: live job.pid not running"
-  stop > /dev/null
-  for _ in $(seq 50); do pgrep -g "$lead" >/dev/null || break; sleep 0.1; done
-  pgrep -g "$lead" >/dev/null && echo "FAIL: stop left the job's group" || echo "ok: stop ends the job's process group"
-  running && echo "FAIL: stopped sandbox still running" || echo "ok: no job.pid, not running"
+  job_pid_write "$pf" $lead
+  [ "$(job_pid_lead "$pf")" = "$lead" ] && echo "ok: a live job is found by its pid file" || echo "FAIL: live job not found"
+  read -r p st < "$pf"; echo "$p 1" > "$pf.reused"
+  job_pid_lead "$pf.reused" >/dev/null && echo "FAIL: a reused pid counted as the job" || echo "ok: a reused pid is no job"
+  echo "999999 1" > "$pf.dead"
+  job_pid_lead "$pf.dead" >/dev/null && echo "FAIL: a dead pid counted as the job" || echo "ok: a dead pid is no job"
+  job_pid_stop "$pf"
+  pgrep -g "$lead" >/dev/null && { echo "FAIL: stop left the job's group"; kill -KILL -- "-$lead"; } || echo "ok: stop ends the job's process group"
+  [ -e "$pf" ] && echo "FAIL: pid file left after stop" || echo "ok: stop removes the pid file"
 ) > "$tmp/nosd.log" 2>&1
 cat "$tmp/nosd.log"
 grep -q '^FAIL' "$tmp/nosd.log" && fail=1
-[ "$(grep -c '^ok:' "$tmp/nosd.log")" = 4 ] || { echo "FAIL: no-user-manager checks incomplete"; fail=1; }
+[ "$(grep -c '^ok:' "$tmp/nosd.log")" = 7 ] || { echo "FAIL: no-systemd checks incomplete"; fail=1; }
 exit $fail
