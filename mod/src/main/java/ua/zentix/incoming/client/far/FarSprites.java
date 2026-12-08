@@ -699,14 +699,13 @@ public final class FarSprites implements SmokeRibbons.Out {
      * piece's span on screen (the standard way a camera-facing ribbon renderer keeps a trail seen along itself: overlapping soft
      * sprites where the ribbon degenerates, each fading into the next). Across the view ray along the piece's span
      * ({@link #blobNodes}: neighbours sum to the strip's even depth, seen end-on round), Gaussian of the tube's σ across, lit as
-     * the tube (tangent: the piece), noise and colour its own: from the side it is the strip, seen along it gathers the piece's
+     * a tube along that span (tangent: its axis across the view ray, {@code CapsuleLightTest}), noise and colour its own: from the side it is the strip, seen along it gathers the piece's
      * length, so the crossfade ({@link RibbonShape#stripShare}) shows no seam and a column seen from under it stays one soft body.
      */
     static void blob(SmokeRibbons.Out out, End a, End b, double matter, double air, double wa, double wb, double sigma, int seed, double pixel) {
         double[] axis = BLOB_AXIS;
         if (!blobAxis(a, b, axis)) return;
         double mx = axis[0], my = axis[1], mz = axis[2], ux = axis[3], uy = axis[4], uz = axis[5];
-        double tx = b.x - a.x, ty = b.y - a.y, tz = b.z - a.z, tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
         End c = BLOB_C, p = BLOB_P, n = BLOB_N;
         c.copy(a);
         c.x = mx;
@@ -723,11 +722,12 @@ public final class FarSprites implements SmokeRibbons.Out {
         c.lays = End.BOTH;
         c.miterX = c.miterY = c.miterZ = Float.NaN;
         c.miterIn = 0;
-        if (tl > 1e-9) {
-            c.tanX = (float) (tx / tl);
-            c.tanY = (float) (ty / tl);
-            c.tanZ = (float) (tz / tl);
-        }
+        // the light's frame is the capsule's own axis across the view ray: with the piece's direction (along the ray end-on) the
+        // across-both vector lies on screen, its side away from the eye flips with each vertex's offset, and the shader reads
+        // that screen direction as the view ray: the disc lit through from the eye (a flat white oval) beside a dark half
+        c.tanX = (float) ux;
+        c.tanY = (float) uy;
+        c.tanZ = (float) uz;
         float[] joint = BLOB_JOINT;
         joint[0] = Float.NaN;
         double[] xs = BLOB_X, taus = BLOB_TAU;
