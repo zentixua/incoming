@@ -1,6 +1,7 @@
 package ua.zentix.incoming.client.far;
 
 import ua.zentix.incoming.client.fx.smoke.HeroShape;
+import ua.zentix.incoming.client.fx.smoke.SmokePreparation;
 
 /**
  * One cloud's volume shape over its age ({@link HeroShape} floats). A rebuild at age t takes the shape on screen and
@@ -51,10 +52,10 @@ final class ShapeTrack {
     private static final float[] NOW = new float[FLOATS];
 
     /**
-     * Longest age between two draws, s, over which the drawn shape still holds (est.: below 2 frames/s play no longer reads as
-     * motion; a fresh rebuild a frame then costs 20-40 µs a cloud).
+     * Longest age between two draws over which the drawn shape still holds, s ({@link SmokePreparation#GAP}; a fresh
+     * rebuild a frame then costs 20-40 µs a cloud).
      */
-    static final double GAP = 0.5;
+    static final double GAP = SmokePreparation.GAP;
 
     /** Spans a starved track moves on past its target. */
     static final double PAST = 2;

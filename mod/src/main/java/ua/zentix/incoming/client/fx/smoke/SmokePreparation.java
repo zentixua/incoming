@@ -17,6 +17,15 @@ public final class SmokePreparation {
     private static final long MIN_RESERVE = 50_000;
     /** Presentation: never draw an obsolete position when the camera returns. */
     static final double MAX_SAMPLE_AGE = 0.25;
+    /**
+     * Longest time between two draws, s, over which the drawn picture still holds (est.: below 2 frames/s play no
+     * longer reads as motion). The frame after a longer one (a hidden game window: the clock ran, nothing drew) starts
+     * every cloud afresh at the present: it refreshes every selected source, past {@link #UPDATES} and the frame budget
+     * (each still within its {@link #SOURCE_NANOS}), with no rate over the gap; the volume shapes' tracks ({@code
+     * ShapeTrack}) rebuild alike. Refreshed a round at a time, the clouds past the first {@link #UPDATES} drew where
+     * they stood when the window was hidden.
+     */
+    public static final double GAP = 0.5;
     private static long deadline = Long.MAX_VALUE;
     private static LongSupplier clock = System::nanoTime;
     private static final Pause PAUSE = new Pause();
@@ -51,8 +60,13 @@ public final class SmokePreparation {
     private final ArrayList<Entry> maintenance = new ArrayList<>();
     private final java.util.PriorityQueue<Entry> nearest = new java.util.PriorityQueue<>(Comparator.comparingDouble(e -> e.priority));
     private long frame;
+    /** Grid time of the last draw, s (NaN: none yet, the first draw finds nothing to start afresh). */
+    private double drawnAt = Double.NaN;
 
-    public void reset() { entries.clear(); selected.clear(); nearest.clear(); maintenance.clear(); }
+    public void reset() {
+        entries.clear(); selected.clear(); nearest.clear(); maintenance.clear();
+        drawnAt = Double.NaN;
+    }
 
     public void draw(List<SmokeGrid.Source> sources, double seconds,
                      double x, double y, double z, Predicate<SmokeBounds> visible, Draw draw) {
@@ -62,6 +76,8 @@ public final class SmokePreparation {
     void draw(List<SmokeGrid.Source> sources, double seconds,
               double x, double y, double z, Predicate<SmokeBounds> visible, Draw draw, LongSupplier timer) {
         frame++;
+        boolean gap = seconds - drawnAt > GAP;
+        drawnAt = seconds;
         long frameDeadline = timer.getAsLong() + NANOS;
         selected.clear();
         unbounded.clear();
@@ -122,12 +138,12 @@ public final class SmokePreparation {
             int updates = 0;
             for (Entry e : selected) {
                 // The refresh count limits blast clouds; plumes and launch clouds are limited by the time alone.
-                if (e.bounded && updates >= UPDATES) continue;
+                if (e.bounded && updates >= UPDATES && !gap) continue;
                 long now = timer.getAsLong();
-                if (now + MIN_RESERVE > visibleDeadline) break;
+                if (!gap && now + MIN_RESERVE > visibleDeadline) break;
                 // Reserve the measured source cost (with margin), not just the instant of starting emit.
-                if (now + e.estimate > visibleDeadline) continue;
-                deadline = Math.min(visibleDeadline, now + SOURCE_NANOS);
+                if (!gap && now + e.estimate > visibleDeadline) continue;
+                deadline = gap ? now + SOURCE_NANOS : Math.min(visibleDeadline, now + SOURCE_NANOS);
                 if (e.bounded) updates++;
                 if (e.staging == null) e.staging = new Snapshot();
                 e.staging.clear();
@@ -135,7 +151,8 @@ public final class SmokePreparation {
                     if (!e.source.emit(seconds, e.staging)) { e.dead = true; continue; }
                     Snapshot swap = e.ready; e.ready = e.staging; e.staging = swap;
                     // the sample before (now in staging) gives each entry its rate of change until the next refresh
-                    if (e.hasSample && swap != null && seconds > e.sampledAt) e.ready.rates(swap, seconds - e.sampledAt);
+                    if (e.hasSample && swap != null && seconds > e.sampledAt && !gap)
+                        e.ready.rates(swap, seconds - e.sampledAt);
                     else e.ready.still();
                     e.sampledAt = seconds;
                     e.hasSample = true;

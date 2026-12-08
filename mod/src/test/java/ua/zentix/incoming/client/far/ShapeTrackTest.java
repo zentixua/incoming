@@ -199,9 +199,10 @@ class ShapeTrackTest {
 
     /**
      * A cloud drawn at 60 frames/s, then hidden for a while (a minimized window: the compositor holds its buffer swaps or lets one
-     * through a second): the first frame after it is the model's shape at the present age, and so is every frame after it. Measure: the largest float difference from the model over the
-     * cap radius in the 5 s after the gap; a track moving from the shape last drawn toward the present over its next rebuilds
-     * plays the hidden time as a fast-forward (0.72 of the cap radius off after a 10 s gap).
+     * through a second): the first frame after it is the model's shape at the present age, and so is every frame after
+     * it. Measure: the largest float difference from the model over the cap radius in the 5 s after the gap; a track
+     * moving from the shape last drawn toward the present over its next rebuilds plays the hidden time as a
+     * fast-forward (0.72 of the cap radius off after a 10 s gap).
      */
     @Test
     void aTrackNoFrameDrewShowsThePresentAtOnce() {

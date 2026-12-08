@@ -27,7 +27,10 @@ paths:
   on at each entry's rate from the sample before (matched by identity, `Sink.slot`: every group whose count changes takes
   its own numbers, or the matter after it moves at another entry's rate, `WaterReplayTest`), no farther ahead than that interval:
   held still, a cloud of a 100-strike round stood for ~6 frames and stepped every 0.1 s (`SmokePreparationTest.matterMovesEveryFrameBetweenRefreshes`).
-  Preserve original source order during replay: the matter rows bin clumps in emission order.
+  Preserve original source order during replay: the matter rows bin clumps in emission order. The frame after a gap
+  over `GAP` (0.5 s with no draw while the grid clock ran: a hidden window) refreshes every selected source, past the 16
+  and the frame budget (each within its 0.5 ms), with no rate over the gap: refreshed a round at a time, the rest drew
+  where they stood when the window was hidden (`SmokePreparationTest.aFrameAfterAGapDrawsNoSampleFromBeforeIt`).
 - Selection uses distance to the bound centre: broad empty margins must not dominate nearby clouds.
   `GroundDust.support` builds interval bounds from displayed-ring mass moments, monotone lofted fractions and
   entrainment survival; common ring settling cancels. Positive/negative wind sums cover terrain delays.
@@ -209,9 +212,10 @@ paths:
   (`ShapeTrack`), rebuilt every 4 % of their age (most overdue first, `volPlan`, ~1 ms a frame): a rebuild starts from the
   drawn shape toward the model's one interval ahead, never snaps (snapping an extrapolated shape popped every edge), and a
   starved track moves on by the rate of its last two model targets, never the drawn rate (that fed corrections back:
-  `ShapeTrackTest`). A track no frame drew for over `ShapeTrack.GAP` (0.5 s; a minimized window) starts afresh at the
-  present: moving from the stale drawn shape plays the hidden time as a fast-forward. A part one end lacks keeps the other end's shape and fades by its extinction, and every drawn shape
-  takes its box and column (texels 10, 11, 15) from its drawn parts (`HeroShape.bounds`): carried along as floats of their
+  `ShapeTrackTest`). A track no frame drew for over `SmokePreparation.GAP` (0.5 s; a minimized window) starts afresh at
+  the present: moving from the stale drawn shape plays the hidden time as a fast-forward. A part one end lacks keeps the
+  other end's shape and fades by its extinction, and every drawn shape takes its box and column (texels 10, 11, 15) from
+  its drawn parts (`HeroShape.bounds`): carried along as floats of their
   own, the corners left a raid's ending stems and moved-on low dust up to 450 m outside, and the ray, which marches only the
   box, cut them flat: straight-edged sheets and a dark mass over the bay at camera 1a in a third of the renders
   (`drawnPartsStayInTheirBox`, `aPartEndingFadesInPlace`). Screen tiles (`HeroTiles`, 32 × 18; a matter row by its capsules; each cloud binned as its column and its low parts' own
