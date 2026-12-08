@@ -1,8 +1,10 @@
 package ua.zentix.incoming.nuclear.model;
 
 import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.strike.WeaponType;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** hearing after the wave: energy of the audible front, threshold shift, recovery, membranes, volume during shift. */
@@ -213,6 +215,17 @@ class HearingModelTest {
         }
     }
 
+    /** Guide (defense.md): a wave hurts the ears from about 75 blocks for a Shahed, 30 for a Lancet, 110 for a cruise missile. */
+    @Test
+    void weaponsHurtTheEarsWhereTheGuideSays() {
+        double[][] cases = {{WeaponType.DRONE.spec().charge(), 75}, {WeaponType.LOITER.spec().charge(), 30}, {WeaponType.MISSILE.spec().charge(), 110}};
+        for (double[] c : cases) {
+            double m = onset(c[0]);
+            System.out.printf(java.util.Locale.ROOT, "EARONSET %.1f kg: %.0f m%n", c[0], m);
+            assertEquals(c[1], m, 0.1 * c[1], c[0] + " kg");
+        }
+    }
+
     /** As far as you can hear: continue with the charge; for the rocket - further than the previous 8 km packages; at this range the energy is the background of the night. */
     @Test
     void audibleRangeGrowsWithChargeAndEndsAtTheNightBackground() {
@@ -245,18 +258,13 @@ class HearingModelTest {
     @Test
     void ringingIsAFaintToneAboveTheShiftedThreshold() {
         assertEquals(0, HearingModel.ringing(0), 0);
-        // 15 dB above the shifted threshold, against 70 dB game sound
-        assertEquals(Math.pow(10, (40 + 15 - 70) / 20.0), HearingModel.ringing(40), 1e-12);
-        assertEquals(1, HearingModel.ringing(55), 1e-12);
-        // a 1.2 psi wave (15 kt at 3 km): ringing 40 dB under the world, below the client's audible floor (0.01 of the cap)
+        // 15 dB above the shifted threshold, heard through recruitment against 70 dB game sound (RingingTest)
+        assertEquals(Math.pow(10, (100 * 15 / 60.0 - 70) / 20.0), HearingModel.ringing(40), 1e-12);
+        // a 1.2 psi wave (15 kt at 3 km) dulls hearing but does not ring
         double far = HearingModel.shift(HearingModel.exposure(1.23 * PSI));
-        assertTrue(HearingModel.ringing(far) < 0.01, () -> "far ringing " + HearingModel.ringing(far));
-        // 5 psi trauma: ringing still under the world but clearly audible in quiet
+        assertFalse(HearingModel.rings(far), () -> "far ringing " + HearingModel.ringing(far));
+        // 5 psi trauma rings, still 20 dB or more under the world: heard only in quiet
         double trauma = HearingModel.ringing(HearingModel.shift(HearingModel.exposure(5 * PSI)));
-        assertTrue(trauma > 0.3 && trauma < 1, () -> "trauma ringing " + trauma);
-        // recovery: a 39 dB shift (15 kt at 1.5 km) falls under the client's floor (0.01 of a 0.75 cap) within 1.5 game
-        // hours, while hearing is still dulled
-        assertTrue(0.75 * HearingModel.ringing(HearingModel.shiftAfter(39, 1.5)) < 0.01);
-        assertTrue(HearingModel.shiftAfter(39, 1.5) > 10);
+        assertTrue(trauma >= HearingModel.RING_QUIET && trauma <= 0.1 + 1e-12, () -> "trauma ringing " + trauma);
     }
 }

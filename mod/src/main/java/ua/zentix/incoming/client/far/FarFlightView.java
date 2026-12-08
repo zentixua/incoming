@@ -481,9 +481,15 @@ public final class FarFlightView {
                 continue;
             }
             double brunt = air.brunt();
+            // the heat the ground takes into the launch cloud rises there (LaunchCloud's thermal), not along the trail: the point rises
+            // by the share of heat it keeps (on the whole heat a column's base would rise 2–3 times higher than the column laid above
+            // it: a fold). not physical (est.): linear in the kept share, the line thermal taken as the whole jet's, its eddies the
+            // trail's width mixing what the cloud takes and what stays; an isolated thermal of the kept heat alone (rise ∝ its cube
+            // root) puts a fifth of the rise in the first 0.7 % kept, a 35 m step over 7 m of path, a flat funnel on screen
+            double kept = f.impinging ? 1 - f.share : 1;
             f.chain[k] = points.add(POS[0], POS[1], POS[2], t, style, light.at(POS[0], POS[1], POS[2]), f.owner, f.chain[k], (float) inv,
                     (float) (BIRTH[0] * 20), (float) (BIRTH[1] * 20), (float) u, (float) TrailModel.excess(POS[1], air),
-                    (float) TrailModel.riseScale(style, inv, brunt), (float) brunt, (float) air.stability());
+                    (float) (kept * TrailModel.riseScale(style, inv, brunt)), (float) brunt, (float) air.stability());
             // jet strikes ground: point matter belongs to launch cloud, ribbon only carries nozzle jet column
             int at = TrailPoints.index(f.chain[k]);
             points.cloud[at] = f.impinging ? f.cloud : null;
@@ -761,36 +767,11 @@ public final class FarFlightView {
                 LOOK[5] = LAWS[o + 5];
                 LOOK[6] = LAWS[o + 6];
             } else {
-                // point still in plume — its matter glows in it
-                Far owner = BY_OWNER.get(trail.owner[i]);
-                double smoke = owner == null || owner.track.isDead() ? 1 : TrailModel.emerged(owner.framePath - trail.path[i], owner.flame);
-                // point in launch cloud: cloud draws its matter (baked billows); while jet strikes ground, nozzle-to-ground
-                // column is jet itself (from current nozzle position); once jet leaves ground, column stays as it was
-                LaunchCloud cloud = trail.cloud[i];
-                if (cloud != null && owner != null && owner.cloud == cloud && owner.impinging && owner.cloudMotor != null)
-                    trail.column[i] = (float) LaunchCloud.column(owner.cloudMotor, owner.framePath - trail.path[i], trail.inverse[i]);
-                double mass = cloud == null ? 1 : LaunchCloud.pointMatter(trail.ground[i], trail.column[i]);
-                TrailModel.look(style, age / 20, trail.inverse[i], trail.ice[i] / 20, trail.wind[i], trail.excess[i], trail.rise[i],
-                        trail.brunt[i], trail.stability[i], mass * smoke, LOOK);
-                double drift = trail.wind[i] * Math.max(0, age - LAG) / 20;
-                // vortices larger than trail bend its axis: averaged Briggs plume is trail spreading plus axis wandering; one axis
-                // for every point, a launch cloud's too (its ribbon is the trail's matter and the jet column; the cloud's own matter
-                // is the cloud's): an unbent point among bent ones would step the axis by a whole bend, as wide as the tube there
-                bend(trail, i, style, age);
-                wx = trail.x[i] + air.wind().x() * drift + BEND[0];
-                wy = trail.y[i] + LOOK[2] + BEND[1];
-                wz = trail.z[i] + air.wind().z() * drift + BEND[2];
+                law(trail, s, i, t, age, style, air);
                 int o = LAW * i;
-                LAWS[o] = wx;
-                LAWS[o + 1] = wy;
-                LAWS[o + 2] = wz;
-                LAWS[o + 3] = LOOK[1];
-                LAWS[o + 4] = LOOK[4];
-                LAWS[o + 5] = LOOK[5];
-                LAWS[o + 6] = LOOK[6];
-                LAW_T[i] = t;
-                LAW_SERIAL[i] = s;
-                LAW_BIRTH[i] = trail.birth[i];
+                wx = LAWS[o];
+                wy = LAWS[o + 1];
+                wz = LAWS[o + 2];
             }
             end(LOOK, wx - cam.x, wy - cam.y, wz - cam.z, trail.light[i], view, i, trail.path[i], age);
             EOWNER[i] = trail.owner[i];
@@ -823,13 +804,56 @@ public final class FarFlightView {
     }
 
     /**
+     * Point i's (record number s) law at frame time t, age ticks old, into {@link #LAWS} ({@link #LAW} numbers: its place in the
+     * world with rise, drift and bend, then its look's centre opacity, σ, extinction and albedo) and {@link #LOOK}.
+     */
+    static void law(TrailPoints trail, long s, int i, double t, double age, Trail style, Air air) {
+        // point still in plume — its matter glows in it
+        Far owner = BY_OWNER.get(trail.owner[i]);
+        double smoke = owner == null || owner.track.isDead() ? 1 : TrailModel.emerged(owner.framePath - trail.path[i], owner.flame);
+        // point in launch cloud: cloud draws its matter (baked billows); while jet strikes ground, nozzle-to-ground
+        // column is jet itself (from current nozzle position); once jet leaves ground, column stays as it was
+        LaunchCloud cloud = trail.cloud[i];
+        if (cloud != null && owner != null && owner.cloud == cloud && owner.impinging && owner.cloudMotor != null)
+            trail.column[i] = (float) LaunchCloud.column(owner.cloudMotor, owner.framePath - trail.path[i], trail.inverse[i]);
+        double mass = cloud == null ? 1 : LaunchCloud.pointMatter(trail.ground[i], trail.column[i]);
+        TrailModel.look(style, age / 20, trail.inverse[i], trail.ice[i] / 20, trail.wind[i], trail.excess[i], trail.rise[i],
+                trail.brunt[i], trail.stability[i], mass * smoke, LOOK);
+        double drift = trail.wind[i] * Math.max(0, age - LAG) / 20;
+        // vortices larger than trail bend its axis: averaged Briggs plume is trail spreading plus axis wandering; one axis
+        // for every point, a launch cloud's too (its ribbon is the trail's matter and the jet column; the cloud's own matter
+        // is the cloud's): an unbent point among bent ones would step the axis by a whole bend, as wide as the tube there
+        bend(trail, i, style, age);
+        double wx = trail.x[i] + air.wind().x() * drift + BEND[0];
+        double wy = trail.y[i] + LOOK[2] + BEND[1];
+        double wz = trail.z[i] + air.wind().z() * drift + BEND[2];
+        int o = LAW * i;
+        LAWS[o] = wx;
+        LAWS[o + 1] = wy;
+        LAWS[o + 2] = wz;
+        LAWS[o + 3] = LOOK[1];
+        LAWS[o + 4] = LOOK[4];
+        LAWS[o + 5] = LOOK[5];
+        LAWS[o + 6] = LOOK[6];
+        LAW_T[i] = t;
+        LAW_SERIAL[i] = s;
+        LAW_BIRTH[i] = trail.birth[i];
+    }
+
+    /**
      * Each point's law at a frame time, shared by every view of that frame (the player's and any other world render in it, a camera
      * feed's): its place in the world (rise, drift and bend) and its look's matter, width, depth and albedo, which no eye changes. A
      * view of the same frame time ({@code LAW_T[i] == t}, the same point by its record number and birth) takes them; each view lays
      * its own ends and pieces. Keyed on the point ring and the air they were laid with.
      */
-    private static final int LAW = 7;
-    private static final double[] LAWS = new double[LAW * TrailPoints.CAPACITY], LAW_T = new double[TrailPoints.CAPACITY];
+    static final int LAW = 7;
+
+    /** Forget the laws laid outside a frame ({@link #law} called directly, tests): no later view takes them. */
+    static void forgetLaws() {
+        Arrays.fill(LAW_T, Double.NaN);
+    }
+    static final double[] LAWS = new double[LAW * TrailPoints.CAPACITY];
+    private static final double[] LAW_T = new double[TrailPoints.CAPACITY];
     private static final long[] LAW_SERIAL = new long[TrailPoints.CAPACITY], LAW_BIRTH = new long[TrailPoints.CAPACITY];
 
     static {
@@ -1382,11 +1406,137 @@ public final class FarFlightView {
         JOINT[0] = ACROSS[a] == frame ? NX[a] : Float.NaN;
         JOINT[1] = NY[a];
         JOINT[2] = NZ[a];
-        if (!SmokeRibbons.ribbon(view, out, END[a], END[b], SmokeRibbons.noiseSeed(EOWNER[a]), JOINT)) return;
+        if (!curve(view, out, END[a], END[b], SmokeRibbons.noiseSeed(EOWNER[a]), JOINT)) return;
         NX[b] = JOINT[0];
         NY[b] = JOINT[1];
         NZ[b] = JOINT[2];
         ACROSS[b] = frame;
+    }
+
+    /**
+     * The piece a–b laid along the trail's axis through its nodes ({@code SmokeRibbons.ribbon}): where the axis turns at its ends
+     * (a mitred node's mean direction, {@link FarSprites.End#tanX}) the piece is a cubic Hermite curve with those directions at its
+     * ends, drawn as mitred sub-pieces each turning on the screen no more than {@link #CURVE_TURN}; else one straight piece. Straight pieces
+     * between nodes put the turn of a meander all at the node, a corner as wide as the strip (a far column drawn by ~20 pieces
+     * turns 40–57° at its sharpest nodes: a zigzag). A piece widening more than {@link #CURVE_WIDEN} is split the same way
+     * along its straight chord. Returns whether the last sub-piece laid a strip; joint as there.
+     */
+    static boolean curve(FarView view, SmokeRibbons.Out out, FarSprites.End a, FarSprites.End b, int seed, float[] joint) {
+        double cx = b.x - a.x, cy = b.y - a.y, cz = b.z - a.z, l = Math.sqrt(cx * cx + cy * cy + cz * cz);
+        // sub-pieces take σ linear along: the first of n widens 1 + (ratio − 1)/n
+        double ha = a.half(), hb = b.half(), wide = ha > 0 && hb > 0 ? (Math.max(ha, hb) / Math.min(ha, hb) - 1) / (CURVE_WIDEN - 1) : 0;
+        if (!(l > 1e-6) || (Float.isNaN(a.tanX) && Float.isNaN(b.tanX) && wide <= 1)) return SmokeRibbons.ribbon(view, out, a, b, seed, joint);
+        // splitting shapes the strip only: a piece seen along itself is its end-on capsule whole (its nodes still meet their
+        // neighbours' curves along the tangents)
+        if (FarSprites.RibbonShape.stripShare(view.far(), a, b) <= CURVE_STRIP) {
+            tangentJoint(a);
+            tangentJoint(b);
+            return SmokeRibbons.ribbon(view, out, a, b, seed, joint);
+        }
+        cx /= l;
+        cy /= l;
+        cz /= l;
+        double ax = Float.isNaN(a.tanX) ? cx : a.tanX, ay = Float.isNaN(a.tanX) ? cy : a.tanY, az = Float.isNaN(a.tanX) ? cz : a.tanZ;
+        double bx = Float.isNaN(b.tanX) ? cx : b.tanX, by = Float.isNaN(b.tanX) ? cy : b.tanY, bz = Float.isNaN(b.tanX) ? cz : b.tanZ;
+        // the turn the eye sees at each end: the directions across the view ray there (a turn along the ray shows as none; a piece
+        // climbing away from the eye shows its turn as many times larger)
+        double ca = seenTurnCos(a, ax, ay, az, cx, cy, cz), cb = seenTurnCos(b, bx, by, bz, cx, cy, cz);
+        // both under half the step: no sub-piece for the turn (most nodes; no arc cosine)
+        double turn = ca >= HALF_TURN_COS && cb >= HALF_TURN_COS ? 0 : Math.acos(ca) + Math.acos(cb);
+        int n = Math.min(CURVE_PIECES, (int) Math.ceil(Math.max(turn / CURVE_TURN, wide) - 1e-9));
+        if (n <= 1) return SmokeRibbons.ribbon(view, out, a, b, seed, joint);
+        // the curve meets its nodes along their tangents: no chord corner there to widen or shorten (a straight neighbour turns
+        // at most its own CURVE_TURN share there, under 1 % of width)
+        tangentJoint(a);
+        tangentJoint(b);
+        FarSprites.End[] sub = SUB;
+        sub[0] = a;
+        sub[n] = b;
+        for (int k = 1; k < n; k++) hermite(SUB_ENDS[k], a, b, (double) k / n, l, ax, ay, az, bx, by, bz);
+        for (int k = 1; k < n; k++) sub[k] = SUB_ENDS[k];
+        double far = view.far();
+        for (int k = 1; k < n; k++) {
+            FarSprites.End e = sub[k];
+            if (mitre(sub[k - 1], e, sub[k + 1]))
+                e.strip = (float) Math.min(FarSprites.RibbonShape.stripShare(far, sub[k - 1], e), FarSprites.RibbonShape.stripShare(far, e, sub[k + 1]));
+        }
+        boolean strip = false;
+        for (int k = 0; k < n; k++) strip = SmokeRibbons.ribbon(view, out, sub[k], sub[k + 1], seed, joint);
+        return strip;
+    }
+
+    /** A mitred node joined along its tangent: its across vector unit, no inner side shortened. */
+    private static void tangentJoint(FarSprites.End e) {
+        if (Float.isNaN(e.miterX)) return;
+        double m = Math.sqrt((double) e.miterX * e.miterX + (double) e.miterY * e.miterY + (double) e.miterZ * e.miterZ);
+        if (m > 1e-9) {
+            e.miterX /= (float) m;
+            e.miterY /= (float) m;
+            e.miterZ /= (float) m;
+        }
+        e.miterIn = 0;
+    }
+
+    /** Cosine of the angle on the screen at end e between the directions t and c (unit, in the world): both across the ray to e. */
+    private static double seenTurnCos(FarSprites.End e, double tx, double ty, double tz, double cx, double cy, double cz) {
+        double l = Math.sqrt(e.x * e.x + e.y * e.y + e.z * e.z);
+        if (!(l > 1e-9)) return 1;
+        double rx = e.x / l, ry = e.y / l, rz = e.z / l, t = tx * rx + ty * ry + tz * rz, c = cx * rx + cy * ry + cz * rz;
+        tx -= t * rx;
+        ty -= t * ry;
+        tz -= t * rz;
+        cx -= c * rx;
+        cy -= c * ry;
+        cz -= c * rz;
+        double d = Math.sqrt((tx * tx + ty * ty + tz * tz) * (cx * cx + cy * cy + cz * cz));
+        return d > 1e-12 ? Math.clamp((tx * cx + ty * cy + tz * cz) / d, -1, 1) : 1;
+    }
+
+    /** Point s (0…1) of {@link #curve}'s Hermite curve from a to b (chord l, unit end directions), its look between theirs. */
+    private static void hermite(FarSprites.End into, FarSprites.End a, FarSprites.End b, double s, double l,
+                                double ax, double ay, double az, double bx, double by, double bz) {
+        double s2 = s * s, s3 = s2 * s, h00 = 2 * s3 - 3 * s2 + 1, h10 = s3 - 2 * s2 + s, h01 = -2 * s3 + 3 * s2, h11 = s3 - s2;
+        into.copy(s < 0.5 ? a : b);
+        into.x = h00 * a.x + h01 * b.x + l * (h10 * ax + h11 * bx);
+        into.y = h00 * a.y + h01 * b.y + l * (h10 * ay + h11 * by);
+        into.z = h00 * a.z + h01 * b.z + l * (h10 * az + h11 * bz);
+        double r = 1 - s;
+        into.sigma = r * a.sigma + s * b.sigma;
+        into.tau = r * a.tau + s * b.tau;
+        into.share = (float) (r * a.share + s * b.share);
+        into.r = (float) (r * a.r + s * b.r);
+        into.g = (float) (r * a.g + s * b.g);
+        into.b = (float) (r * a.b + s * b.b);
+        into.albedo = (float) (r * a.albedo + s * b.albedo);
+        into.along = r * a.along + s * b.along;
+        into.ticks = r * a.ticks + s * b.ticks;
+        into.sparse = r * a.sparse + s * b.sparse;
+        into.width = r * a.width + s * b.width;
+        into.miterX = into.tanX = Float.NaN;
+        into.miterIn = 0;
+        into.strip = into.arrive = Float.NaN;
+        into.tip = false;
+    }
+
+    /** Most a {@link #curve} sub-piece turns from the next, radians: below this a corner on the drawn axis does not show. */
+    static final double CURVE_TURN = Math.toRadians(8);
+    /**
+     * Most a {@link #curve} sub-piece's strip widens from end to end. A strip's across place is interpolated over its quad's two
+     * triangles, so on a trapezoid it runs along the diagonal, the core (r − 1)/(r + 1) half-widths off the axis at a ratio r: a
+     * column's root widening 2.8× in one piece drew optical depth 2 where the law's tube gives 0.3. At 1.15, 0.07; the
+     * {@link #CURVE_PIECES} cap holds it to a 2.2× widening (the root's first sub-piece: 1.23, 0.10).
+     */
+    static final double CURVE_WIDEN = 1.15;
+    private static final double HALF_TURN_COS = Math.cos(CURVE_TURN / 2);
+    /** Strip share at or below which a {@link #curve} piece is not split (its strip is under the 2 % contrast threshold). */
+    static final double CURVE_STRIP = 0.02;
+    /** Most sub-pieces of one {@link #curve} piece (a sharper turn keeps its rest at the nodes). */
+    static final int CURVE_PIECES = 8;
+    /** {@link #curve}'s nodes (the render thread). */
+    private static final FarSprites.End[] SUB = new FarSprites.End[CURVE_PIECES + 1], SUB_ENDS = new FarSprites.End[CURVE_PIECES + 1];
+
+    static {
+        for (int k = 0; k < SUB_ENDS.length; k++) SUB_ENDS[k] = new FarSprites.End();
     }
 
     /**

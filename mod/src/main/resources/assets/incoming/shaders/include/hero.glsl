@@ -1156,6 +1156,16 @@ void heroCuts(vec3 dir, float scene, vec2 ndc) {
 // the wrong side of a near one). One list walk a pixel, bounded (GRID_CARVE_READS entries, GRID_CARVE boxes, GRID_ENVELOPED
 // crossings with envelope): where a bound stops it, the cells' depth from the depth bin it stopped in stays, less their blur of
 // every crossing it saw there (a cloud's margin from the bin before running past the stop kept its halo)
+// presentation: the optical depth of the crossing the eye stands in, its billowed depth moved to its noise-free envelope's by the
+// dust at the eye (extinction eyeSigma per m), 1 - exp(-eyeSigma·HERO_EYE_SMOOTH); outside a cloud (eyeSigma 0) the billows stay.
+// From inside, the billows within sight are a few mean free paths of one fog; three billowed places over its 100-200 m span gave
+// every pixel its own depth, a grey speckle, and the history's mean of their transmittances drew the dust see-through (Jensen:
+// mean of exp(-τ) above exp(-mean τ)): six bunker-busters at one spot, eye 2 m up, high-pass 8.4 of 255 with history, 12.8
+// without, against 1.3 for the cells alone (ShaderSourceTest.theEyesOwnCloudIsAFogNotSpeckle)
+float heroEyeDepth(float billowed, float smoothDepth, float eyeSigma) {
+    return mix(billowed, smoothDepth, 1.0 - exp(-eyeSigma * HERO_EYE_SMOOTH));
+}
+
 void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
     if (HeroGridOn < 0.5 || (int(PallRayDiag + 0.5) & 65536) != 0) return;
     ivec2 tile = clamp(ivec2(floor((ndc * 0.5 + 0.5) * vec2(GRID_TX, GRID_TY))), ivec2(0), ivec2(GRID_TX - 1, GRID_TY - 1));
@@ -1219,7 +1229,16 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
         // a raid's smoke crosses dozens of bounds; the billowed samples are the carve's cost)
         float a = gChIn, b = gChOut, env = 0.0;
         gReach = true;
-        for (int q = 0; q < 3 + int(min(PallHeroes, 0.0)); q++) env += heroSmoothSum(dir * mix(a, b, (float(q) + 0.5) / 3.0));
+        // and a fourth at the eye where the eye stands within its parts' span (its noise-free extinction there; one loop: a second
+        // inlined envelope took fx_pall_hero's code past its AMD budget)
+        float atEye = 0.0;
+        int places = a > 0.0 ? 3 : 4;
+        for (int q = 0; q < places + int(min(PallHeroes, 0.0)); q++) {
+            float tq = q == 3 ? 0.0 : mix(a, b, (float(q) + 0.5) / 3.0);
+            float sq = heroSmoothSum(dir * tq);
+            if (q == 3) atEye = sq;
+            else env += sq;
+        }
         gReach = false;
         float wgt = heroT(7).w, smoothDepth = wgt * env * (b - a) / 3.0;
         if (smoothDepth <= GRID_TRACE) continue;
@@ -1233,7 +1252,7 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
                 break;
             }
             enveloped += 1;
-            own = wgt * heroCarveHere(dir, a, b) * (b - a);
+            own = heroEyeDepth(wgt * heroCarveHere(dir, a, b) * (b - a), smoothDepth, wgt * atEye);
         }
         // its own depth into the stretches between the near crossings, the cells' blur of it (its envelope's) alike
         vec4 s = heroCutShares(a, b);
