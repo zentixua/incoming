@@ -223,11 +223,14 @@ paths:
   `FarBlasts.Event.emit` for the matter rows (calibration to footage, foot τ 0.35–0.55 over a meadow; applied in the
   volume alone, the rows drew it 20 times denser, `Review852SkirtPathsTest`); the model keeps the whole mass for its
   laws and life; the wave-lifted ground
-  dust at its law (GroundDust settles it by size bins: at the skirt's share it drew 5 % of the law).
+  dust at its law (GroundDust settles it by size bins: at the skirt's share it drew 5 % of the law). Dust raised without
+  heat (`CloudModel.dust`, buoyancy 0: a collapse, a bomb's entry) is that ground dust part, never a cap (`HeroShape` `blob`):
+  a cap is a plateau with a sharp edge at the height the dust started, and drifted over lower ground it hung a flat
+  underside there (a bunker-buster's collapse dust, 1.2 /m from 6 m over a meadow, nothing under it; `ColdDustTest`).
   Their density is a profile of the height over the ground under each point (height fog over a heightfield, as the nuclear
   pall over `PallGround`; Frostbite's and Unreal's height fog take a plane): `heroFlatD`, `heroSkirtD`, `heroGroundD` take
   `heroGround`, the cloud's own `LowGround` grid of 15 × 15 nodes over a square holding both discs (table rows
-  `MushroomField.GROUND_ROW`, two clouds a row, `hero_list.glsl` GROUND_*, `LowGroundLayoutTest`; header centre, steepest
+  `MushroomField.GROUND_ROW`, a cloud a row, a texel a node and its neighbour across, `hero_list.glsl` GROUND_*, `LowGroundLayoutTest`; header centre, steepest
   slope, half size), read bilinearly. One flat shape with one floor hung over ground lower than its floor as a slab: a cruise
   missile's skirt over a meadow 6 m below its town, bottom 3.9 m up, top a level plane through tree crowns
   (`HeroSkirtTest.lowDustLiesOnTheGroundUnderIt`). A node holds two heights of the dust-carrying surface (`FarTerrain.dust`:

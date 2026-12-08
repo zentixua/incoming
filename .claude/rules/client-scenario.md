@@ -378,7 +378,11 @@ times and the pall's budget are not frame costs: frame cost belongs to the GPU a
 - netcup has no Prism instance: `client_scenario.sh` takes `MC_DIR=<dir>` whose `mods` links to a checkout's
   `run/ci-mods` (`fetch_runtime_mods.py`); it renders on llvmpipe under `xvfb-run`. Aimed hits for before/after frames:
   `client_scenario.sh commands` with `INCOMING_COMMANDS` and the devtest `/incomingtest hit <weapon> <from> <to>` (a
-  guided flight picks its own approach and may miss a small house).
+  guided flight picks its own approach and may miss a small house). A player's strike replayed from the server log: the
+  same order form (a map spot is `at x z`, a ground column; `at x y z` is a point at that height), `/incomingtest
+  gametime <ticks>` for the same wind, and `/incomingtest seed <seed> <ticks>` before it: the launch's random draws (salvo yaw, guidance miss on the spec's error) come from the
+  world's random in the salvo's tick, so unseeded the same order lands blocks apart and two trees' frames differ by
+  the server's outcome (a bunker-buster 5 m off: another collapse, 746 against 1302 blocks fallen).
 - Headless client works in cloud without KWin/shaders:
   `INCOMING_SCENARIO=launch LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClientScenario
   -PmcModsDir=run/ci-mods` (mods from `tools/fetch_runtime_mods.py`, 3–6 fps). llvmpipe builds chunk sections slowly:

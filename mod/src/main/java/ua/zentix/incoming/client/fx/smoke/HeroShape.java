@@ -189,6 +189,7 @@ public final class HeroShape {
         p.clear(SmokeGrid.dustK(capW[0], capW[1], capW[2]), SmokeGrid.dustK(stemW[0], stemW[1], stemW[2]),
                 skirtFine * SmokeGrid.dustK(skirtW[0], skirtW[1], skirtW[2]));
         p.groundOn = ground;
+        p.cold = !(m.buoyancy > 0);
         // the wave-lifted ground dust at its law's extinction: GroundDust lofts and settles it by size bins (DustModel), so the
         // skirt's sand-size share does not apply; at that share the layer drew 5 % of its law (a Shahed-136 over a meadow: foot
         // τ 0.07 at 2 s, 0.02 at 8 s against the law's 1.5 and 0.38) and differed from the same matter as puffs
@@ -244,7 +245,7 @@ public final class HeroShape {
             put(out, at, 6, 1, 0, p.kelvin(), (seed >>> 40) / (double) (1L << 24));
         }
         double wave = 0;
-        if (ground && p.groundW > 0) {
+        if (p.groundW > 0) {
             double gx = p.ground[0] / p.groundW, gz = p.ground[2] / p.groundW;
             double rho2 = p.ground[3] / p.groundW - gx * gx - gz * gz + p.ground[4] / p.groundW;
             double gy = p.groundLow.base(m.hob), h2 = p.groundLow.h2();
@@ -416,6 +417,8 @@ public final class HeroShape {
         final Low skirtLow = new Low(), groundLow = new Low();
         double capW, capSoot, capDust, stemExt, stemSoot, stemLen, skirtW, skirtDust, kelvinW, kelvinSum, groundW;
         boolean groundOn;
+        /** The model has no heat ({@link CloudModel#buoyancy} 0): its clumps are ground dust ({@link #blob}). */
+        boolean cold;
         private double kCap, kStem, kSkirt;
         /** Ground dust extinction per kg: the surface dust's, at the skirt's fine share (the same coarse surface grains). */
         double kGround;
@@ -442,6 +445,13 @@ public final class HeroShape {
         public void blob(double x, double y, double z, double sh, double sv, double soot, double dust, double water, double kelvin, double rise) {
             double ks = CloudModel.SOOT_K * soot, kd = kCap * dust, e = ks + kd;
             if (!(e > 0)) return;
+            if (cold) {
+                // dust raised without heat (a collapse, a bomb's entry) does not rise as a thermal: it is ground dust, lying on the
+                // ground under it as the wave-lifted dust does. A cap is a plateau with a sharp edge at the height the dust started:
+                // drifted over lower ground it draws a flat underside with clear air under it (ColdDustTest)
+                low(e, x, y, z, sh, sv);
+                return;
+            }
             capSoot += ks;
             capDust += kd;
             capW += e;
@@ -461,6 +471,11 @@ public final class HeroShape {
             if (!groundOn) return;
             double e = kGround * dust;
             if (!(e > 0)) return;
+            low(e, x, y, z, sh, sv);
+        }
+
+        /** A clump of the ground dust part (texels 13, 14). */
+        private void low(double e, double x, double y, double z, double sh, double sv) {
             groundW += e;
             flat(ground, e, x, z, sh);
             groundLow.add(e, y, sv);
