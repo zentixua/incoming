@@ -1101,6 +1101,7 @@ public final class SmokeRibbons {
                 elbowJoint[2] = pz;
                 taper(view, out, a, ex / el, ey / el, ez / el, false, before, seed, elbowJoint);
             }
+            RibbonDiag.elbows++;
             double dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
             if (d > 1e-9) taper(view, out, a, dx / d, dy / d, dz / d, true, share, seed, elbowJoint);
         }
@@ -1145,6 +1146,8 @@ public final class SmokeRibbons {
             if (leading) joint[0] = Float.NaN;
             FarSprites.End at = taperS;
             at.copy(s);
+            RibbonDiag.tapers++;
+            if (RibbonDiag.on(RibbonDiag.TINT)) { at.r = Math.min(1f, at.r * 1.6f); at.g = Math.min(1f, at.g * 1.6f); at.b *= 0.2f; }
             at.strip = share;
             at.tanX = tx;
             at.tanY = ty;

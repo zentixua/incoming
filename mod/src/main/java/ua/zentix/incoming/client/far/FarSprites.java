@@ -474,6 +474,11 @@ public final class FarSprites implements SmokeRibbons.Out {
         public float arrive = Float.NaN;
         /** The trail's direction at a mitred node (the pieces' mean, unit; {@code NaN} in x — the piece's own): its shading. */
         public float tanX = Float.NaN, tanY, tanZ;
+        /**
+         * The share of the direct light an end-on capsule's matter gets ({@link FarSprites#capsuleSun}; {@code NaN} — a strip, lit
+         * across its own axes, {@link #sunWord}). Not stored: capsules are laid when their piece is drawn.
+         */
+        public float sunMean = Float.NaN;
 
         /** Opacity at the strip's centre as the eye gets it. */
         float alpha() {
@@ -489,7 +494,7 @@ public final class FarSprites implements SmokeRibbons.Out {
             x = o.x; y = o.y; z = o.z; sigma = o.sigma; tau = o.tau; share = o.share; r = o.r; g = o.g; b = o.b; light = o.light;
             along = o.along; ticks = o.ticks; sparse = o.sparse; width = o.width; albedo = o.albedo;
             miterX = o.miterX; miterY = o.miterY; miterZ = o.miterZ; miterIn = o.miterIn; strip = o.strip; tip = o.tip; lays = o.lays; arrive = o.arrive;
-            tanX = o.tanX; tanY = o.tanY; tanZ = o.tanZ;
+            tanX = o.tanX; tanY = o.tanY; tanZ = o.tanZ; sunMean = o.sunMean;
             return this;
         }
     }
@@ -544,6 +549,7 @@ public final class FarSprites implements SmokeRibbons.Out {
             out.lays = End.BOTH;
             out.arrive = Float.NaN;
             out.tanX = Float.NaN;
+            out.sunMean = Float.NaN;
             out.sparse = ua.zentix.incoming.client.fx.plume.TrailModel.torn(tau);
             out.width = 2 * HALF_DEPTH * sigma;
             return out;
@@ -641,17 +647,35 @@ public final class FarSprites implements SmokeRibbons.Out {
         if (!q.set(far, fx, fy, fz, a, b, joint)) {
             if (q.cap) joint[0] = Float.NaN;
             out.part(was);
-            if (q.blobShare > 0) blob(this, a, b, q.blobMatter, q.blobAir, q.blobWA, q.blobWB, q.blobSigma, seed, pixel);
+            if (!RibbonDiag.inBlob) RibbonDiag.blob(q.blobShare, 0);
+            if (q.blobShare > 0 && !RibbonDiag.on(RibbonDiag.NO_BLOB)) blob(this, a, b, q.blobMatter, q.blobAir, q.blobWA, q.blobWB, q.blobSigma, seed, pixel);
             return false;
         }
         double blobMatter = q.blobMatter, blobShare = q.blobShare, blobSigma = q.blobSigma, blobAir = q.blobAir, blobWA = q.blobWA, blobWB = q.blobWB;
+        if (RibbonDiag.on(RibbonDiag.NO_BLOB)) blobShare = 0;
+        if (!RibbonDiag.inBlob) RibbonDiag.blob(blobShare, 0.5 * (Math.min(1, q.keepA) + Math.min(1, q.keepB)));
+        boolean diagSkip = !RibbonDiag.inBlob && RibbonDiag.on(RibbonDiag.NO_STRIP);
+        float tr = 1, tg = 1, tbl = 1;
+        if (RibbonDiag.on(RibbonDiag.TINT)) {
+            if (RibbonDiag.inBlob) { tr = 0.4f; tg = 0.5f; tbl = 1.6f; }
+            else if ((RibbonDiag.piece++ & 1) == 0) { tr = 1.6f; tg = 0.5f; tbl = 0.4f; }
+            else { tr = 0.5f; tg = 1.5f; tbl = 0.4f; }
+        }
+        if (diagSkip) {
+            out.part(was);
+            if (blobShare > 0) blob(this, a, b, blobMatter, blobAir, blobWA, blobWB, blobSigma, seed, pixel);
+            joint[0] = q.nx; joint[1] = q.ny; joint[2] = q.nz;
+            return true;
+        }
         float soft = (float) Math.max(q.ha / q.ka, q.hb / q.kb), ka = (float) q.ka, kb = (float) q.kb;
         float sa = Math.min(1, q.keepA), sb = Math.min(1, q.keepB);
         out.quad((float) Math.max(q.da, q.db));
         float tx = q.x1 - q.x0, ty = q.y1 - q.y0, tz = q.z1 - q.z0;
         boolean ta = !Float.isNaN(a.tanX), tb = !Float.isNaN(b.tanX);
-        int la = sunWord(a.light, q.px, q.py, q.pz, ta ? a.tanX : tx, ta ? a.tanY : ty, ta ? a.tanZ : tz, q.x0, q.y0, q.z0, lx, ly, lz);
-        int lb = sunWord(b.light, q.nx, q.ny, q.nz, tb ? b.tanX : tx, tb ? b.tanY : ty, tb ? b.tanZ : tz, q.x1, q.y1, q.z1, lx, ly, lz);
+        int la = !Float.isNaN(a.sunMean) ? meanWord(a.light, a.sunMean)
+                : sunWord(a.light, q.px, q.py, q.pz, ta ? a.tanX : tx, ta ? a.tanY : ty, ta ? a.tanZ : tz, q.x0, q.y0, q.z0, lx, ly, lz);
+        int lb = !Float.isNaN(b.sunMean) ? meanWord(b.light, b.sunMean)
+                : sunWord(b.light, q.nx, q.ny, q.nz, tb ? b.tanX : tx, tb ? b.tanY : ty, tb ? b.tanZ : tz, q.x1, q.y1, q.z1, lx, ly, lz);
         float am = q.ha * q.uaM, ap = q.ha * q.uaP, bp = q.hb * q.ubP, bm = q.hb * q.ubM;
         float[] c = CORNERS;
         c[0] = q.x0 - q.px * am; c[1] = q.y0 - q.py * am; c[2] = q.z0 - q.pz * am;
@@ -669,13 +693,15 @@ public final class FarSprites implements SmokeRibbons.Out {
         int first = reflex(c) % 2;
         float scaleA = (float) RibbonNoise.scale(a.width), scaleB = b.width == a.width ? scaleA : (float) RibbonNoise.scale(b.width);
         float shadeA = shadeCode(a.albedo), shadeB = b.albedo == a.albedo ? shadeA : shadeCode(b.albedo);
+        if (RibbonDiag.on(RibbonDiag.PROBE) && !RibbonDiag.inBlob) RibbonDiag.node(c, q.tauA, q.tauB, sa, sb, la, lb, scaleA, scaleB, (float) a.along,
+                (float) b.along, a.r, b.r, soft, ka, kb, (float) a.ticks, (float) b.ticks, (float) a.sparse, (float) b.sparse);
         for (int i = 0; i < 4; i++) {
             int k = (first + i) & 3;
             boolean atA = k < 2;
             End e = atA ? a : b;
             float s = atA ? sa : sb;
             if (i == 0 || k == 0 || k == 2) out.ribbon(atA ? q.tauA : q.tauB, atA ? scaleA : scaleB, (float) e.sparse, e.ticks, seed);
-            out.vertex(c[3 * k], c[3 * k + 1], c[3 * k + 2], u[k], (float) e.along, Math.min(1, e.r) * s, Math.min(1, e.g) * s, Math.min(1, e.b) * s,
+            out.vertex(c[3 * k], c[3 * k + 1], c[3 * k + 2], u[k], (float) e.along, Math.min(1, Math.min(1, e.r) * tr) * s, Math.min(1, Math.min(1, e.g) * tg) * s, Math.min(1, Math.min(1, e.b) * tbl) * s,
                     s, soft, atA ? ka : kb, atA ? la : lb, atA ? shadeA : shadeB);
         }
         out.glowShape(false);
@@ -722,17 +748,20 @@ public final class FarSprites implements SmokeRibbons.Out {
         c.lays = End.BOTH;
         c.miterX = c.miterY = c.miterZ = Float.NaN;
         c.miterIn = 0;
-        // the light's frame is the capsule's own axis across the view ray: with the piece's direction (along the ray end-on) the
-        // across-both vector lies on screen, its side away from the eye flips with each vertex's offset, and the shader reads
-        // that screen direction as the view ray: the disc lit through from the eye (a flat white oval) beside a dark half
-        c.tanX = (float) ux;
-        c.tanY = (float) uy;
-        c.tanZ = (float) uz;
+        c.tanX = Float.NaN;
         float[] joint = BLOB_JOINT;
         joint[0] = Float.NaN;
+        boolean wasIn = RibbonDiag.inBlob;
+        RibbonDiag.inBlob = true;
+        try {
         double[] xs = BLOB_X, taus = BLOB_TAU;
         int nodes = blobNodes(matter, sigma, axis[6], blobPieces(sigma, axis, pixel), xs, taus);
-        double h = axis[6];
+        double h = axis[6], peak = 0;
+        for (int j = 0; j < nodes; j++) peak = Math.max(peak, taus[j]);
+        // one light for the whole capsule, the frame's sun around the piece's own axis (a strip's light needs an across vector
+        // the eye sees the tube from; end-on there is none)
+        c.sunMean = (Boolean.getBoolean("incoming.diag.oldCapsule") || RibbonDiag.on(512)) ? Float.NaN : out instanceof FarSprites f ? (float) capsuleSun(b.x - a.x, b.y - a.y, b.z - a.z, f.lx, f.ly, f.lz, peak, shadeCode(c.albedo))
+                : Float.NaN;
         // from one tip along the piece's span on screen to the other, at the share the strip leaves there (1 − its share at a,
         // to 1 − its share at b: a capsule meeting a strip's node takes there what the strip leaves, so the two sum whole)
         blobNode(p, c, xs[0], taus[0], ux, uy, uz);
@@ -745,6 +774,7 @@ public final class FarSprites implements SmokeRibbons.Out {
             p = n;
             n = swap;
         }
+        } finally { RibbonDiag.inBlob = wasIn; }
     }
 
     /**
@@ -923,6 +953,45 @@ public final class FarSprites implements SmokeRibbons.Out {
         }
         int block = Math.clamp((light & 0xFFFF) >> 4, 0, 15), sky = Math.clamp((light >>> 16 & 0xFFFF) >> 4, 0, 15);
         return block | sky << 4 | (signedByte(away) & 0xFF) << 8 | (signedByte(across) & 0xFF) << 16 | (signedByte(along) & 0xFF) << 24;
+    }
+
+    /**
+     * The share of the direct light an end-on capsule's matter gets: the strip's law ({@link RibbonNoise#sunShare}) at the tube's
+     * centre depth {@code tau} and smoke parameter {@code s}, its matter's mean over the cross-section and over every side the light
+     * can come from around the piece's direction t (the light l, unit). A strip is lit across the axes the eye sees its tube
+     * from; a capsule stands where the piece runs along the view ray, so its axes across are only the wobble of the piece's
+     * direction on screen, which turns from one capsule to the next: lit across them, overlapping capsules each turned their dark
+     * half another way, and a column seen along itself drew as a stack of crescents with hard rims (rings, beads). The mean
+     * depends on the angle between the light and the axis alone, so neighbouring capsules agree; the end-on body has no sunlit
+     * side (a strip beside it keeps its own).
+     */
+    static double capsuleSun(double tx, double ty, double tz, double lx, double ly, double lz, double tau, double s) {
+        double tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
+        double along = tl > 1e-9 ? (lx * tx + ly * ty + lz * tz) / tl : 0, f = Math.sqrt(Math.max(0, 1 - along * along));
+        double lit = 0, weight = 0;
+        for (int i = 0; i < CAPSULE_Y.length; i++) {
+            double y = CAPSULE_Y[i], w = 1 - Math.exp(-tau * Math.exp(-0.5 * y * y));
+            for (int k = 0; k < CAPSULE_SIDES; k++) {
+                double phi = Math.PI * (k + 0.5) / CAPSULE_SIDES;
+                lit += w * RibbonNoise.sunShare(y, tau, Math.cos(phi), Math.sin(phi), f, s, 1, 0);
+                weight += w;
+            }
+        }
+        return weight > 0 ? lit / weight : 1;
+    }
+
+    /** {@link #capsuleSun}'s places across, σ (the tube to its 3σ edge), and its sides of the light: half a turn, as y takes both signs. */
+    private static final double[] CAPSULE_Y = {-2.25, -1.5, -0.75, 0, 0.75, 1.5, 2.25};
+    private static final int CAPSULE_SIDES = 4;
+
+    /**
+     * A capsule vertex's light word: the world light levels as {@link #sunWord}'s, the direct light's share in its byte toward the
+     * far side and −128 in its byte along the trail (a part of a unit vector never takes it): {@code fx.fsh} lights the fragment
+     * by that share instead of the tube's own axes.
+     */
+    static int meanWord(int light, float share) {
+        int block = Math.clamp((light & 0xFFFF) >> 4, 0, 15), sky = Math.clamp((light >>> 16 & 0xFFFF) >> 4, 0, 15);
+        return block | sky << 4 | (signedByte(share) & 0xFF) << 8 | 0x80 << 24;
     }
 
     /** A part of a unit vector, −1…1, as a signed byte (×127). */

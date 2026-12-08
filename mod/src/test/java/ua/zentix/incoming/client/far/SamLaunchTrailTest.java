@@ -101,7 +101,7 @@ class SamLaunchTrailTest {
         }
     }
 
-    private interface Check {
+    interface Check {
         void accept(TrailPoints points, FxQuads quads, FarView view) throws Exception;
     }
 
@@ -110,7 +110,7 @@ class SamLaunchTrailTest {
      * the first 10 m of the climb, two later points flagged as the share flickers over uneven ground beneath), drawn seconds after
      * the launch by the far view into a layer's quads.
      */
-    private static void scene(boolean clouds, double seconds, Check check) throws Exception {
+    static void scene(boolean clouds, double seconds, Check check) throws Exception {
         UUID id = UUID.randomUUID();
         Air before = FarFlightView.air;
         Air air = new Air(new Wind(-1.98, 12), Stability.C, 0.5);

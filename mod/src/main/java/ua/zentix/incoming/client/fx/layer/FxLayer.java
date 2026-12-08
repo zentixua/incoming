@@ -520,7 +520,7 @@ public final class FxLayer {
      */
     private static void sun(ShaderInstance s, ClientLevel level, float partial) {
         float[] sun = sunLight(level, partial, SUN);
-        s.safeGetUniform("FxSun").set(sun[0], sun[1], sun[2], sun[3]);
+        s.safeGetUniform("FxSun").set(sun[0], sun[1], sun[2], ua.zentix.incoming.client.far.RibbonDiag.on(ua.zentix.incoming.client.far.RibbonDiag.NO_SUN) ? 0f : sun[3] + (ua.zentix.incoming.client.far.RibbonDiag.on(16) ? 10f : 0f));
     }
 
     /** {@link #sun}'s scratch (render thread). */
