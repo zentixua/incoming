@@ -89,6 +89,15 @@ public final class CraterModel {
         return 2 * CHARGE_DEPTH * chargeRadius(tntKg, soil);
     }
 
+    /**
+     * Whether a charge {@code height} m above (negative: below) the ground's top digs a crater {@code depth} m deep: the ground
+     * lies within the crater's depth plus one block of it. One rule for the server's dig ({@code Craters.dig}) and the client's
+     * crater dust ({@code CloudModel.crater}).
+     */
+    public static boolean digs(double depth, double height) {
+        return depth > 0 && Math.abs(height) <= depth + 1;
+    }
+
     /** Charge crater bowl volume (paraboloid π/2·r²·h), m³: this much soil is ejected. */
     public static double chargeVolume(double tntKg, Soil soil) {
         double r = chargeRadius(tntKg, soil);

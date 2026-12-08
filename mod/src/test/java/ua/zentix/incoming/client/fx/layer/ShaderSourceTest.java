@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.client.nuclear.GlslFunction;
 
 import java.io.IOException;
 import java.net.URISyntaxException;
@@ -181,6 +182,42 @@ class ShaderSourceTest {
         }
         assertTrue(programs > 5, "programs " + programs);
         assertTrue(bad.isEmpty(), "uniform without JSON or JSON without uniform: " + bad);
+    }
+
+    /**
+     * The eye inside a strike cloud sees its own crossing by the noise-free envelope as far as the dust at the eye makes it a fog
+     * ({@code heroEyeDepth}): three billowed places over a 100-200 m crossing gave each pixel its own depth, a grey speckle over
+     * trees and sky, and the history's mean transmittance drew dense dust see-through (six bunker-busters at one spot, eye 2 m
+     * up, rung 10: luminance high-pass 8.4 of 255 with history against 1.3 for the cells). Outside a cloud the billows stay; the
+     * blend follows the dust at the eye without a step; the dust at the eye is sampled at the eye, and only where the eye stands
+     * within the crossing.
+     */
+    @Test
+    void theEyesOwnCloudIsAFogNotSpeckle() throws IOException, URISyntaxException {
+        Path include = Path.of(ShaderSourceTest.class.getResource("/assets/incoming/shaders/include").toURI());
+        String hero = Files.readString(include.resolve("hero.glsl"));
+        String source = (Files.readString(include.resolve("hero_list.glsl")) + hero).replaceAll("//[^\\n]*", "");
+        GlslFunction eye = GlslFunction.parse(source, "heroEyeDepth");
+        java.util.function.DoubleUnaryOperator at = sigma -> eye.call(java.util.Map.of("billowed", 3.0, "smoothDepth", 5.0, "eyeSigma", sigma));
+        assertEquals(3.0, at.applyAsDouble(0), 1e-12, "outside a cloud the crossing keeps its billows");
+        assertEquals(5.0, at.applyAsDouble(10), 1e-9, "in dense dust (visibility 0.4 m) the eye's crossing is its envelope");
+        // visibility 3.9/σ: a fog of 40 m mostly smooth, haze of 400 m mostly billowed
+        double fog = (at.applyAsDouble(3.9 / 40) - 3) / 2, haze = (at.applyAsDouble(3.9 / 400) - 3) / 2;
+        assertTrue(fog > 0.5 && fog < 0.75, "40 m visibility: envelope share " + fog);
+        assertTrue(haze > 0.05 && haze < 0.15, "400 m visibility: envelope share " + haze);
+        // the steepest the blend may rise: (smooth − billowed) · HERO_EYE_SMOOTH per unit of σ, 0.02 per 0.001
+        double last = at.applyAsDouble(0);
+        for (int i = 1; i <= 1000; i++) {
+            double v = at.applyAsDouble(i * 1e-3);
+            assertTrue(v >= last && v - last <= 0.0201, "a step in the blend at sigma " + i * 1e-3 + ": " + last + " -> " + v);
+            last = v;
+        }
+        String carve = body(hero, "void heroCarve(").replaceAll("\\s+", " ");
+        assertTrue(carve.contains("int places = a > 0.0 ? 3 : 4;"), "heroCarve: the eye's sample only where the eye is within the crossing");
+        assertTrue(carve.contains("float tq = q == 3 ? 0.0 :"), "heroCarve: the fourth sample is not at the eye");
+        assertTrue(carve.contains("if (q == 3) atEye = sq; else env += sq;"), "heroCarve: the eye's sample enters the envelope's mean");
+        assertTrue(carve.contains("own = heroEyeDepth(wgt * heroCarveHere(dir, a, b) * (b - a), smoothDepth, wgt * atEye);"),
+                "heroCarve: the eye's crossing does not take heroEyeDepth of its billowed and envelope depths by the dust at the eye");
     }
 
     /**
