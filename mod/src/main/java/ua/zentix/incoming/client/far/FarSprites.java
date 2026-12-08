@@ -674,7 +674,8 @@ public final class FarSprites implements SmokeRibbons.Out {
         // interpolate linearly and their ratio is u at every pixel. One factor per node end: neighbours agree along their shared
         // edge. The ends only move nearer (the unfold word carries it back to the real distance, as for ka, kb)
         double hMin = Math.min(q.ha, q.hb);
-        float fa = q.ha > 0 ? (float) Math.max(MIN_UNFOLD, hMin / q.ha) : 1, fb = q.hb > 0 ? (float) Math.max(MIN_UNFOLD, hMin / q.hb) : 1;
+        float fa = q.ha > 0 ? (float) Math.min(1, Math.max(Math.max(MIN_UNFOLD, hMin / q.ha), MIN_WORD / q.ka)) : 1;
+        float fb = q.hb > 0 ? (float) Math.min(1, Math.max(Math.max(MIN_UNFOLD, hMin / q.hb), MIN_WORD / q.kb)) : 1;
         for (int k = 0; k < 6; k++) c[k] *= fa;
         for (int k = 6; k < 12; k++) c[k] *= fb;
         float[] u = ACROSS_U;
@@ -717,8 +718,9 @@ public final class FarSprites implements SmokeRibbons.Out {
      * The end-on share of the piece a–b: its matter ({@code matter}, τ·m) as a soft capsule of the strip's own material over the
      * piece's span on screen (the standard way a camera-facing ribbon renderer keeps a trail seen along itself: overlapping soft
      * sprites where the ribbon degenerates, each fading into the next). Across the view ray along the piece's span
-     * ({@link #blobNodes}: neighbours sum to the strip's even depth, seen end-on round), Gaussian of the tube's σ across, lit as
-     * a tube along that span (tangent: its axis across the view ray, {@code CapsuleLightTest}), noise and colour its own: from the side it is the strip, seen along it gathers the piece's
+     * ({@link #blobNodes}: neighbours sum to the strip's even depth, seen end-on round), Gaussian of the tube's σ across, one light
+     * for its whole body ({@link #capsuleSun}, {@code CapsuleLightTest}), noise and colour its own: from the side it is the strip,
+     * seen along it gathers the piece's
      * length, so the crossfade ({@link RibbonShape#stripShare}) shows no seam and a column seen from under it stays one soft body.
      */
     static void blob(SmokeRibbons.Out out, End a, End b, double matter, double air, double wa, double wb, double sigma, int seed, double pixel,
@@ -747,11 +749,10 @@ public final class FarSprites implements SmokeRibbons.Out {
         joint[0] = Float.NaN;
         double[] xs = BLOB_X, taus = BLOB_TAU;
         int nodes = blobNodes(matter, sigma, axis[6], blobPieces(sigma, axis, pixel), xs, taus);
-        double h = axis[6], peak = 0;
-        for (int j = 0; j < nodes; j++) peak = Math.max(peak, taus[j]);
-        // one light for the whole capsule, the frame's sun around the piece's own axis (a strip's light needs an across vector
-        // the eye sees the tube from; end-on there is none)
-        c.sunMean = (float) capsuleSun(b.x - a.x, b.y - a.y, b.z - a.z, lx, ly, lz, peak, shadeCode(c.albedo));
+        double h = axis[6];
+        // one light for the whole capsule, the frame's sun around the piece's own axis at the tube's depth across (the light
+        // crosses the tube from the side, as the strip's; the capsule's depth along the view ray gathers the piece's length)
+        c.sunMean = (float) capsuleSun(b.x - a.x, b.y - a.y, b.z - a.z, lx, ly, lz, 0.5 * (a.tau + b.tau), shadeCode(c.albedo));
         // from one tip along the piece's span on screen to the other, at the share the strip leaves there (1 − its share at a,
         // to 1 − its share at b: a capsule meeting a strip's node takes there what the strip leaves, so the two sum whole)
         blobNode(p, c, xs[0], taus[0], ux, uy, uz);
@@ -889,12 +890,16 @@ public final class FarSprites implements SmokeRibbons.Out {
     private static final float[] ACROSS_U = new float[4];
 
     /**
+     * The nearest a ribbon end moves for its projective weight (its width against the piece's narrower end, ≥ 1/8), and the least
+     * unfold word it leaves with an end already moved nearer ({@link FarDraw#fold}): the word is a 15-bit share, so the real
+     * distance it carries back stays within ~1.5 % (presentation bound, est.).
+     */
+    private static final double MIN_UNFOLD = 0.125, MIN_WORD = 0.02;
+
+    /**
      * The corner of the quad c (four corners x y z, relative to the eye, in order around it) at which it is concave as seen from the
      * eye: the turn there has the other sign than at the rest; 0 — none (convex, or no single such corner).
      */
-    /** The nearest a ribbon end moves for its projective weight (its width against the piece's narrower end, ≥ 1/8). */
-    private static final double MIN_UNFOLD = 0.125;
-
     static int reflex(float[] c) {
         int pos = 0, neg = 0, lastPos = 0, lastNeg = 0;
         for (int k = 0; k < 4; k++) {
@@ -952,19 +957,43 @@ public final class FarSprites implements SmokeRibbons.Out {
      * centre depth {@code tau} and smoke parameter {@code s}, its matter's mean over the cross-section and over every side the light
      * can come from around the piece's direction t (the light l, unit). A strip is lit across the axes the eye sees its tube
      * from; a capsule stands where the piece runs along the view ray, so its axes across are only the wobble of the piece's
-     * direction on screen, which turns from one capsule to the next: lit across them, overlapping capsules each turned their dark
-     * half another way, and a column seen along itself drew as a stack of crescents with hard rims (rings, beads). The mean
-     * depends on the angle between the light and the axis alone, so neighbouring capsules agree; the end-on body has no sunlit
-     * side (a strip beside it keeps its own).
+     * direction on screen, which turns from one capsule to the next: lit across them, overlapping capsules turn their dark halves
+     * different ways, and a column seen along itself is a stack of crescents with hard rims (rings, beads). The mean depends on
+     * the angle between the light and the axis and the depth across alone, so neighbouring capsules agree; the end-on body has no
+     * sunlit side (a strip beside it keeps its own).
      */
     static double capsuleSun(double tx, double ty, double tz, double lx, double ly, double lz, double tau, double s) {
         double tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
         double along = tl > 1e-9 ? (lx * tx + ly * ty + lz * tz) / tl : 0, f = Math.sqrt(Math.max(0, 1 - along * along));
+        // a table over the light's angle, the depth (log) and s: the law costs ~10 µs a capsule (56 two-stream solutions)
+        double fi = Math.clamp(f, 0, 1) * (CAPSULE_F - 1);
+        double ti = (Math.log(Math.clamp(tau, CAPSULE_TAU_MIN, CAPSULE_TAU_MAX)) - LOG_TAU_MIN) / (LOG_TAU_MAX - LOG_TAU_MIN) * (CAPSULE_T - 1);
+        int si = (int) Math.round(Math.clamp(s, 0, 1) * (CAPSULE_S - 1));
+        int f0 = Math.min((int) fi, CAPSULE_F - 2), t0 = Math.min((int) ti, CAPSULE_T - 2);
+        double wf = fi - f0, wt = ti - t0;
+        return (1 - wt) * ((1 - wf) * capsuleNode(si, t0, f0) + wf * capsuleNode(si, t0, f0 + 1))
+                + wt * ((1 - wf) * capsuleNode(si, t0 + 1, f0) + wf * capsuleNode(si, t0 + 1, f0 + 1));
+    }
+
+    /** {@link #capsuleSun}'s table node (filled at first use; a race writes the same value). */
+    private static double capsuleNode(int si, int ti, int fi) {
+        int k = (si * CAPSULE_T + ti) * CAPSULE_F + fi;
+        float v = CAPSULE_TABLE[k];
+        if (Float.isNaN(v)) {
+            double tau = Math.exp(LOG_TAU_MIN + ti * (LOG_TAU_MAX - LOG_TAU_MIN) / (CAPSULE_T - 1));
+            v = (float) capsuleLaw(fi / (double) (CAPSULE_F - 1), tau, si / (double) (CAPSULE_S - 1));
+            CAPSULE_TABLE[k] = v;
+        }
+        return v;
+    }
+
+    /** The law {@link #capsuleSun} tabulates: the strip's share over the tube's section and a whole turn of sides, f the light across. */
+    static double capsuleLaw(double f, double tau, double s) {
         double lit = 0, weight = 0;
         for (int i = 0; i < CAPSULE_Y.length; i++) {
             double y = CAPSULE_Y[i], w = 1 - Math.exp(-tau * Math.exp(-0.5 * y * y));
             for (int k = 0; k < CAPSULE_SIDES; k++) {
-                double phi = Math.PI * (k + 0.5) / CAPSULE_SIDES;
+                double phi = 2 * Math.PI * (k + 0.5) / CAPSULE_SIDES;
                 lit += w * RibbonNoise.sunShare(y, tau, Math.cos(phi), Math.sin(phi), f, s, 1, 0);
                 weight += w;
             }
@@ -972,9 +1001,18 @@ public final class FarSprites implements SmokeRibbons.Out {
         return weight > 0 ? lit / weight : 1;
     }
 
-    /** {@link #capsuleSun}'s places across, σ (the tube to its 3σ edge), and its sides of the light: half a turn, as y takes both signs. */
+    /** {@link #capsuleSun}'s table: light across in 32 steps, depth 10⁻³…100 in 96 log steps, s in 63 (est.: under the byte's step). */
+    private static final int CAPSULE_F = 33, CAPSULE_T = 97, CAPSULE_S = 64;
+    private static final double CAPSULE_TAU_MIN = 1e-3, CAPSULE_TAU_MAX = 100, LOG_TAU_MIN = Math.log(CAPSULE_TAU_MIN), LOG_TAU_MAX = Math.log(CAPSULE_TAU_MAX);
+    private static final float[] CAPSULE_TABLE = new float[CAPSULE_S * CAPSULE_T * CAPSULE_F];
+
+    static {
+        java.util.Arrays.fill(CAPSULE_TABLE, Float.NaN);
+    }
+
+    /** {@link #capsuleSun}'s places across, σ (the tube to its 3σ edge), and its sides of the light around the axis: a whole turn. */
     private static final double[] CAPSULE_Y = {-2.25, -1.5, -0.75, 0, 0.75, 1.5, 2.25};
-    private static final int CAPSULE_SIDES = 4;
+    private static final int CAPSULE_SIDES = 8;
 
     /**
      * A capsule vertex's light word: the world light levels as {@link #sunWord}'s, the direct light's share in its byte toward the

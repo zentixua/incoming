@@ -357,24 +357,16 @@ paths:
   and a mean tangent (`mitre`, `miterX`, `tanX`), a sharp turn's inner side shortened (`miterIn`; concave, split at the
   reflex corner, `reflex`); a hairpin ends both. A node's strip share is all its pieces' (`End.strip`: a mitre's lesser,
   an end's its piece's); a piece's rest is its disc (`blob`: its matter on its screen span as C(x+h) − C(x−h), C
-  smoothstep ±√5σ: rows sum flat; ramps apart and under 12 px: 1 piece, else 4; one light for its whole body, the strip's
-  law averaged over its section and every side around the piece's axis, `FarSprites.capsuleSun` → `meanWord` (−128 in the
-  byte along marks it for `fx.fsh`): lit across any axes of its own, each capsule's dark half turned with the wobble of the
-  piece's direction, ovals and crescent rings along a column seen along itself, `CapsuleLightTest`, `EndOnTrailLightTest`).
-  A piece's quad interpolates projectively across (the q of a tapered ribbon's texture): each end moves along its rays to a
-  depth ∝ 1/its half-width (factor `MIN_UNFOLD`…1, carried back in the unfold word), so u·h and h interpolate linearly and
-  their ratio is u. Per triangle, an end wider than the other kinked the Gaussian along the quad's diagonal: one straight
-  wedge per piece, a launch column as a stack of rings (21–36 % of a SAM trail's pixels moved > 2 % with the split, worst
-  0.23; `RibbonDiagonalTest`: none). One factor per node end, so neighbours agree along the shared edge. Turns > 8° on screen, or a strip widening > 1.15 (a trapezoid's core:
-  its diagonal): Hermite pieces (`curve`, not for a disc-only piece; one disc, `End.lays`: one a sub-piece 1.4–1.7× CPU,
+  smoothstep ±√5σ: rows sum flat; ramps apart and under 12 px: 1 piece, else 4; lit around its axis,
+  `capsuleSun`). Quads are projective across (Reed 2012: ends along their rays at depth ∝ 1/half-width; affine, each kinks on its diagonal, `RibbonDiagonalTest`). Turns > 8° on screen, or a strip
+  widening > 1.15: Hermite pieces (`curve`, not for a disc-only piece; one disc, `End.lays`: one a sub-piece 1.4–1.7× CPU,
   `StandSalvoTest`). Every end (trail, hairpin, `elbow`, puff run) is a tube's end
   (`Draw.taper`: depth Gaussian along as across), across the view ray, lit as the tube; a piece at an end narrowing on
   screen past the tilt sines is its disc (`End.tip`; `SamLaunchTrailTest`, `TubeEndTest`). Direct light
   (`ribbonSun` ↔ `RibbonNoise.sunShare`, `RibbonLookTest`): at the half-opacity depth, through the tube toward the light, a
   two-stream slab of ω' (s in the fog byte); lit = 1 − w + w·T, w `FxSun.w`; the light's parts across the tube
   ride the vertices (`FarSprites.sunWord`, `UV2`: screen derivatives faceted every quad); an end disc takes the centre's.
-  The beam's path is `SUN_PATH` 7σ (not physical: an endless tube's 1/f lets a vanishing sun part across pick the lit
-  side). Within `SUN_ALONG` 20° of the axis the clumps' and relief's spread is √(f/`SUN_ALONG`), the relief fading to the
+  The beam's path is `SUN_PATH` 7σ (not physical: with 1/f a tiny sun part across picks the lit side). Within `SUN_ALONG` 20° of the axis the clumps' and relief's spread is √(f/`SUN_ALONG`), the relief fading to the
   beam's tube share, a thin lump taking ≤ along·(⅓ + ⅔·along) of it; past it whole
   (`SunlitReliefProbeTest`).
   presentation: the lumps' relief, the clumps half a cell toward the light and their rise over the place (`ribbonSunLump` ↔
@@ -386,8 +378,7 @@ paths:
   threshold, logarithmic between; `RibbonNoise.clump` shifts its mean so a fully torn trail is half clear air).
   Colour per opacity is the finite slab's in two streams (`Smoke.perOpacity`: thin → ω', thick → R∞; `GradRibbonTest`). A tube narrower than `Sight.MIN_PIXELS` is drawn that wide with its depth
   lowered by as much, and fades out over the last doubling of depth before the threshold (`FarSprites.Ribbons.end`; a cut blinked
-  torn clumps off, `RibbonFadeTest`). Pieces enter the plan and fill budget (below); wide ones draw at
-  half resolution. Puff trails (`Puffs.trail`, below) are the same ribbons through `Sink.strip` (`SmokeRibbons.strip`; `StripJoint`: no across vector across runs;
+  torn clumps off, `RibbonFadeTest`). Pieces enter the plan and fill budget (below). Puff trails (`Puffs.trail`, below) are the same ribbons through `Sink.strip` (`SmokeRibbons.strip`; `StripJoint`: no across vector across runs;
   never `MatterRows` capsules). Shahed-136 and cruise missile trails only while the booster burns (`FarLookTest`).
   Matter nearer the nozzle than the visible torch (`TrailModel.emerged`: path flown since birth against the flame's
   length now; age × speed holed a SAM launch's trail) is still flame (smoke over fire: a dark clump). A trail with a real

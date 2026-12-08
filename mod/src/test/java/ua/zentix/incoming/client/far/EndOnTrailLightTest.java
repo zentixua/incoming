@@ -15,9 +15,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * A launcher's trail seen nearly along itself in sunlight (a column climbing toward or away from the eye, here the SAM's boost
  * trail from 100 m, {@link SamLaunchTrailTest#scene}) is one soft body: its light per opacity changes smoothly over the frame. The
  * layer's ribbon quads, lit as {@code fx.fsh} lights them (the strip's own axes, {@code ribbonSun} ↔ {@link RibbonNoise#sunShare};
- * an end-on capsule's mean, {@link FarSprites#capsuleSun}) without the clumps' noise, composited far to near. Each capsule lit across
- * its own axes on screen (the wobble of the piece's direction, turning from one capsule to the next) laid its dark half another way
- * than its neighbour: a column seen along itself drew as a stack of crescents with hard rims (rings, beads).
+ * an end-on capsule's mean, {@link FarSprites#capsuleSun}) without the clumps' noise, composited far to near. A capsule lit across
+ * its own axes on screen (the wobble of the piece's direction, turning from one capsule to the next) lays its dark half another way
+ * than its neighbour: a column seen along itself is then a stack of crescents with hard rims (rings, beads).
  */
 class EndOnTrailLightTest {
     static final int W = 1920, H = 1080;
@@ -36,8 +36,7 @@ class EndOnTrailLightTest {
                 System.out.printf(Locale.ROOT, "SAM trail along the view at %.0f s: %d px of column, rims %.4f of it, steepest step %.3f%n",
                         seconds, (int) m[0], m[1], m[2]);
                 assertTrue(m[0] > 2000, "the trail covers the frame at " + seconds + " s: " + m[0] + " px");
-                // each capsule lit across its own axes: 1.8 % of the column at 4 s in rims, steps of up to 0.11 of white in one
-                // pixel (0.055 at 6 s); one light per capsule around its axis: none, 0.011
+                // capsules lit across their own axes put ~2 % of the column at 4 s in rims, light steps of ~0.13 of white in one pixel
                 assertTrue(m[1] < 0.002, "rims over " + m[1] + " of the column at " + seconds + " s");
                 assertTrue(m[2] < 0.03, "the light steps by " + m[2] + " in one pixel at " + seconds + " s");
             });

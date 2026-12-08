@@ -69,9 +69,23 @@ class CapsuleLightTest {
                         }
                     // the same piece moved elsewhere in the frame keeps its light: it follows the light's angle to the axis alone
                     FarSprites.End a2 = end(30, -12, -170, 4), b2 = end(30 + len * dx, -12 + len * dy, -170 + len * dz, 4);
-                    double share = (byte) (first >>> 8) / 127.0, moved = (byte) (words(a2, b2, l[0], l[1], l[2]).get(0)[0] >>> 8) / 127.0;
-                    assertEquals(share, moved, 0.03, "the light moves with the piece, " + at);
+                    assertEquals(first, words(a2, b2, l[0], l[1], l[2]).get(0)[0], "the light moves with the piece, " + at);
+                    double share = (byte) (first >>> 8) / 127.0;
                     assertTrue(share >= 0 && share <= 1, "a share of the light, " + at + ": " + share);
                 }
+    }
+
+    @Test
+    void aCapsuleIsLitAtItsTubesDepthAcross() {
+        // the light crosses the tube from the side: a long thin piece and a short wide one of the same depth across take one light,
+        // though seen along the view ray the first gathers several times the second's depth
+        float[] sun = {0, 0.6f, -0.8f};
+        double t = Math.toRadians(6);
+        double dx = Math.sin(t), dz = -Math.cos(t);
+        FarSprites.End a = end(0, 0, -140, 2), b = end(50 * dx, 0, -140 + 50 * dz, 2);
+        FarSprites.End c = end(0, 0, -140, 4), d = end(20 * dx, 0, -140 + 20 * dz, 4);
+        a.tau = b.tau = c.tau = d.tau = 2;
+        int thin = words(a, b, sun[0], sun[1], sun[2]).get(0)[0], wide = words(c, d, sun[0], sun[1], sun[2]).get(0)[0];
+        assertEquals((byte) (thin >>> 8) / 127.0, (byte) (wide >>> 8) / 127.0, 1.5 / 127, "one depth across, one light");
     }
 }
