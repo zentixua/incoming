@@ -329,8 +329,7 @@ paths:
   part of the debris transverse to a street's axis stays on the puff's path in steps (`GroundDust.canyon`, the axis is `axis`,
   Dobre et al. 2005), and the debris and the growth into a wall above the middle of the puff likewise; the remainder at the
   edge of the street is `out`. Walls are counted from the ground around (`GroundDust.floor`: an impact into a crater or a pit
-  does not make the edges and the field around them walls). In the open field (everything open) it is bit for bit the
-  previous one. Particles are pulled toward the air's velocity (`FxParticle`). Seen along a piece, a strip degenerates
+  does not make the edges and the field around them walls). Particles are pulled toward the air's velocity (`FxParticle`). Seen along a piece, a strip degenerates
   (a “stick”): by its world sine to the ray (`sine`; folded, far pieces lie across it) it is its disc (`endOn`).
   An eye within the strip's half-width of a piece's axis fades the strip (a plane through the eye: a grey “sheet”) and
   hands that matter to the frame's veil, Gaussians along the piece ray by ray
@@ -354,13 +353,13 @@ paths:
   The ribbon is the trail at every width (`FarSprites.ribbon`, `fx/layer/RibbonNoise`, `fx.fsh` `ribbonAlpha`): a
   camera-facing strip whose fragments draw the law's Gaussian tube seen across, τ(y) = τ₀·e^(−y²/2σ²), out to where the
   depth falls to `RibbonNoise.EDGE_TAU` (3–5σ; τ₀ in the `Emit` byte). Pieces are a strip's width long or more
-  (`anchor`, `Puffs.keepNodes`: 4σ grid; drawn, ≥ the half-width, `wide`), meet on the bisector of their across
-  vectors and a mean tangent (`mitre`, `miterX`, `tanX`), a sharp turn's inner side shortened (`miterIn`; concave, split at
-  the reflex corner, `reflex`); a hairpin ends both. A node's strip share is all its pieces' (`End.strip`: a mitre's lesser,
-  an end's its piece's); a piece's rest is its disc (`blob`: its matter on its
-  screen span as C(x+h) − C(x−h), C smoothstep ±√5σ: rows sum flat; ramps apart and under 12 px: 1 piece, else 4). Turns > 8° on
-  screen, or a strip widening > 1.15 (a trapezoid's core: its diagonal): Hermite pieces (`curve`; not for a disc-only
-  piece). Every end (trail, hairpin, `elbow`, puff run) is a tube's end
+  (`anchor`, `Puffs.keepNodes`: 4σ grid; drawn, ≥ the half-width, `wide`), meet on the bisector of their across vectors
+  and a mean tangent (`mitre`, `miterX`, `tanX`), a sharp turn's inner side shortened (`miterIn`; concave, split at the
+  reflex corner, `reflex`); a hairpin ends both. A node's strip share is all its pieces' (`End.strip`: a mitre's lesser,
+  an end's its piece's); a piece's rest is its disc (`blob`: its matter on its screen span as C(x+h) − C(x−h), C
+  smoothstep ±√5σ: rows sum flat; ramps apart and under 12 px: 1 piece, else 4). Turns > 8° on screen, or a strip
+  widening > 1.15 (a trapezoid's core: its diagonal): Hermite pieces (`curve`, not for a disc-only piece; one disc,
+  `End.lays`: one a sub-piece 1.4–1.7× CPU, `StandSalvoTest`). Every end (trail, hairpin, `elbow`, puff run) is a tube's end
   (`Draw.taper`: depth Gaussian along as across), across the view ray, lit as the tube; a piece at an end narrowing on
   screen past the tilt sines is its disc (`End.tip`; `SamLaunchTrailTest`, `TubeEndTest`). Direct light
   (`ribbonSun` ↔ `RibbonNoise.sunShare`, `RibbonLookTest`): at the half-opacity depth, through the tube toward the light, a
