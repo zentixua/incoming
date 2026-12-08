@@ -329,6 +329,9 @@ const float RIBBON_SUN_G = 0.4117647;
 const float RIBBON_RELIEF = 0.5;
 // the beam's path along the tube toward the sun, σ (RibbonNoise.SUN_PATH; not physical)
 const float RIBBON_SUN_PATH = 7.0;
+// the sun's sine to the axis below which the beam along the trail averages its clumps, 1/(RIBBON_ACROSS·RIBBON_SUN_PATH)
+// (RibbonNoise.SUN_ALONG)
+const float RIBBON_SUN_ALONG = 0.3364029;
 
 float ribbonSun(float y, float tau, float sp, float sv, float f, float s, float lump, float rise) {
     float ty = max(tau * exp(-0.5 * y * y), 0.001);
@@ -341,10 +344,11 @@ float ribbonSun(float y, float tau, float sp, float sv, float f, float s, float 
     // the share of the tube's depth between the matter shown and f·L toward the sun, over f (RibbonNoise.sunShare)
     float crossed = 1.0 / (1.0 + exp(1.702 * q)), fl = max(f, 1e-4);
     float path = crossed - 1.0 / (1.0 + exp(1.702 * (q + fl * RIBBON_SUN_PATH)));
-    // the clumps along the beam: a beam 1/f as long as one across the tube crosses 1/f as many, their mean's spread √f; the relief
-    // only over the share of the tube the beam crosses, crossed (RibbonNoise.sunShare)
-    float spread = sqrt(min(fl, 1.0));
-    float depth = max(0.0, RIBBON_SUN_DEPTH * (tau * exp(-0.5 * b2) * path / fl * (1.0 + (lump - 1.0) * spread) + RIBBON_RELIEF * ty * rise * spread * crossed));
+    // nearer the axis than RIBBON_SUN_ALONG the beam along the trail averages its clumps, spread √(f/RIBBON_SUN_ALONG), and the
+    // relief fades to the share of the tube the beam crosses (RibbonNoise.sunShare)
+    float along = min(fl / RIBBON_SUN_ALONG, 1.0), spread = sqrt(along);
+    float relief = RIBBON_RELIEF * ty * rise * spread * (crossed + (1.0 - crossed) * along);
+    float depth = max(0.0, RIBBON_SUN_DEPTH * (tau * exp(-0.5 * b2) * path / fl * (1.0 + (lump - 1.0) * spread) + relief));
     float r = (1.0 - s) / (1.0 + s), k = 2.0 * s * (1.0 - RIBBON_SUN_G) / (1.0 - s * s * RIBBON_SUN_G), e = exp(-k * depth);
     if (s < 0.001) return 1.0 / (1.0 + (1.0 - RIBBON_SUN_G) * depth);
     return (1.0 - r * r) * e / (1.0 - r * r * e * e);

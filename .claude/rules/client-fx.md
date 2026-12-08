@@ -358,16 +358,17 @@ paths:
   reflex corner, `reflex`); a hairpin ends both. A node's strip share is all its pieces' (`End.strip`: a mitre's lesser,
   an end's its piece's); a piece's rest is its disc (`blob`: its matter on its screen span as C(x+h) − C(x−h), C
   smoothstep ±√5σ: rows sum flat; ramps apart and under 12 px: 1 piece, else 4; lit as a tube along that span, its axis
-  across the ray the tangent, `CapsuleLightTest`). Turns > 8° on screen, or a strip widening > 1.15 (a trapezoid's core: its diagonal): Hermite pieces (`curve`, not for a disc-only piece; one disc,
-  `End.lays`: one a sub-piece 1.4–1.7× CPU, `StandSalvoTest`). Every end (trail, hairpin, `elbow`, puff run) is a tube's end
+  across the ray the tangent, `CapsuleLightTest`). Turns > 8° on screen, or a strip widening > 1.15 (a trapezoid's core:
+  its diagonal): Hermite pieces (`curve`, not for a disc-only piece; one disc, `End.lays`: one a sub-piece 1.4–1.7× CPU,
+  `StandSalvoTest`). Every end (trail, hairpin, `elbow`, puff run) is a tube's end
   (`Draw.taper`: depth Gaussian along as across), across the view ray, lit as the tube; a piece at an end narrowing on
   screen past the tilt sines is its disc (`End.tip`; `SamLaunchTrailTest`, `TubeEndTest`). Direct light
   (`ribbonSun` ↔ `RibbonNoise.sunShare`, `RibbonLookTest`): at the half-opacity depth, through the tube toward the light, a
   two-stream slab of ω' (s in the fog byte); lit = 1 − w + w·T, w `FxSun.w`; the light's parts across the tube
   ride the vertices (`FarSprites.sunWord`, `UV2`: screen derivatives faceted every quad); an end disc takes the centre's.
   The beam's path is `SUN_PATH` 7σ (not physical: an endless tube's 1/f lets the sign of a vanishing sun part across pick
-  the lit side); the clumps' and relief's spread is √f (a beam 1/f long crosses as many clumps), the relief only on the
-  tube's share the beam crosses (`RibbonLookTest`).
+  the lit side). Within `SUN_ALONG` 20° of the axis the clumps' and relief's spread is √(f/`SUN_ALONG`), the relief fading
+  to the tube's share the beam crosses; past it whole (`SunlitReliefProbeTest`).
   presentation: the lumps' relief, the clumps half a cell toward the light and their rise over the place (`ribbonSunLump` ↔
   `sunLump`, `RELIEF` of the local column: ±17 % at τ₀ 6, not a smooth tube). A clump factor of
   mean 1 (value noise over across, along and age, isotropic cells of 4/16/64/256 m by width, two levels cross-faded; each
@@ -401,7 +402,7 @@ paths:
   fire of only the previous frame over-lit the first frame of a flash): the fire body, glare and veil, light on smoke,
   particles and the world, the jet at an entity. With a single night ×1200 (`Sight.adapted`), the glare of a booster
   torch at 8 m flooded the whole frame, while light on the world was already adapting to the fire (night launch from
-  behind, 22.10). `Sight.adapted` applies only to nukes, to `Sight`, and to the flash on screen (`ExposureSourceTest`).
+  behind). `Sight.adapted` applies only to nukes, to `Sight`, and to the flash on screen (`ExposureSourceTest`).
   Sky light on the veil and the ribbons matches in brightness the light on blocks and particles in the open (`FarView.sky`:
   light map, sky 15, block 0; at night ~0.3), not `FarView.ambient` (0.17): with it, white smoke at night was darker than
   stone lit by the moon. The tint comes from Minecraft's clouds (`ClientLevel.getCloudColor`), not from the light map: the
@@ -992,7 +993,7 @@ paths:
   over clumps from 16–17 m, erasing their detail. Reordering preserves T, so a
   transmittance-only test misses it. A key per cell (mean of its four corners) put neighbouring cells on opposite sides
   of a club between their depths: the lighter veil lay over the club in one cell and under it in the next — hard
-  screen-aligned rectangles and steps in smoke, 0.1 of the frame diagonal per cell (RECT, 27.10: 51/255 in RGB at equal
+  screen-aligned rectangles and steps in smoke, 0.1 of the frame diagonal per cell (RECT: 51/255 in RGB at equal
   transmittance). `VeilDepthTest` checks one key for all cells, ordering between near/far clumps and dense eye-local
   matter's old order.
   `EyeInSmokeTest` — a tube through the eye against the matter by rays and without jumps. Inside a dense tube the haze
@@ -1164,7 +1165,7 @@ paths:
   world's air as on land (`FarBlasts.humidity`), not saturated air: that draws a 40 m Wilson cloud (`WaterBlastAirTest`). Spray — droplets with recomputed attenuation in the matter rows; clods — particles `BlastEffects.splash`. Ordinary foam — lace in the
   decal's noise, no more opaque than 0.6 (presentation; flag in the profile's B); nuclear whitecaps stay as they were.
   The front of an ordinary wave — `waveRadius`; its dark edge is smooth, without a rise to the column's radius.
-- The blast family by target — `fx/smoke/BlastTarget` (front F, physics.md 25.10): ground, solid, a slab over a void,
+- The blast family by target — `fx/smoke/BlastTarget`: ground, solid, a slab over a void,
   water, air — from what the client knows, not “roof or not” (Artem's decision, 23.10): the packet's material;
   connectivity and support — the packet's support `S2C.Blast.Support`: the server computes it (`SlabBreach.support`: the
   same `locate` and `march` as the breach rays, with one ray along the face's normal inward into the obstacle — not along
@@ -1172,9 +1173,8 @@ paths:
   2 m stone deck “did not breach” what the rays cut through, `BreachGameTests`
   `obliqueMissileOnTwoMetresOneDecision`; `Warheads.support` — the blast for a rule without events; the packet also has
   the normal and `lift` — the charge lies at `pos − normal·lift`), the packet goes out before the rays. The client has no
-  slab rule of its own: mismatches (thickness from the blast point, not from the face;
-  `SurfaceBlocks.solid` instead of `SlabBreach.cell`) — the Grad over a metre of planks showed a breach the server did not
-  make. The match is held by the GameTest `BreachGameTests` (packet support = breach: planks and stone, half-blocks, a
+  slab rule of its own: one drifts from the server's (thickness from the blast point, not the face; `SurfaceBlocks.solid`
+  for `SlabBreach.cell`: a Grad over a metre of planks shows a breach the server does not make). The match is held by the GameTest `BreachGameTests` (packet support = breach: planks and stone, half-blocks, a
   crown over the exit, obsidian, an oblique strike). If there is no support in the packet (a repeat before the field
   arrives, a blast without a server, a charge not at a face) — by the material's substance (`BlastTarget.Matter.loose`),
   the support is solid. The packet's support is contact: its family, mass and cold dust do not depend on the height

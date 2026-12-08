@@ -95,6 +95,28 @@ class RibbonLookTest {
         }
     }
 
+    /**
+     * A near-vertical column under the noon sun (the sun 0–6° off its axis, its part across the tube any way round) draws no white
+     * spots: over the clumps (0–2 of the mean) and their relief (rise ±2) no matter of a column (τ₀ 1–8, |y| ≤ 1.5) is lit to white
+     * (0.97 of full light). One clump sample for the whole beam lit 16 % of these to white.
+     */
+    @Test
+    void aColumnUnderTheNoonSunHasNoWhiteSpots() {
+        int n = 0, white = 0;
+        for (int deg = 0; deg <= 6; deg++)
+            for (int a = 0; a < 16; a++)
+                for (double tau : new double[]{1, 2, 4, 8})
+                    for (double y = -1.5; y <= 1.5; y += 0.25)
+                        for (double lump : new double[]{0, 0.25, 0.5, 1, 1.5, 2})
+                            for (double rise : new double[]{-2, -1, -0.5, 0, 0.5, 1, 2}) {
+                                double f = Math.sin(Math.toRadians(deg));
+                                double b = 0.2 + 0.8 * RibbonNoise.sunShare(y, tau, Math.cos(a * Math.PI / 8), Math.sin(a * Math.PI / 8), f, WHITE, lump, rise);
+                                n++;
+                                if (b > 0.97) white++;
+                            }
+        assertTrue(white < 0.002 * n, "white spots in the noon column: " + white + " of " + n);
+    }
+
     private static double along(double y, double tau, double sp, double sv, double f) {
         return 0.2 + 0.8 * RibbonNoise.sunShare(y, tau, sp, sv, f, WHITE, 1, 0);
     }
