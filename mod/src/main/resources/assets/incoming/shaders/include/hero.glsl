@@ -1108,8 +1108,9 @@ void heroGridTo(vec3 dir, float t) {
 // a grid volume's billowed matter on this pixel's ray over its parts' span [a, b]: places stratified at the pixel's jitter (the
 // ray's history averages them, as it does a crowd crossing's two samples), three, or for a matter row one a noise cell of its
 // billows along the span (matterAt: a cell is the row's size, its tile four cells of 4·size), at most HERO_CARVE_MOST. Three
-// places over a launch cloud's span six cells deep left each pixel's depth to which billows three planes cut: the history
-// held a flat grey slab with straight edges and a speckled fringe (12 places, or the smooth envelope, drew it round)
+// places over a span several cells deep leave each pixel the billows three planes cut, and the history averages them into a
+// flat grey slab with straight edges. A fire plume keeps three: its chord runs along its path, hundreds of metres, and would
+// always take the most in every crater fire of a raid
 const int HERO_CARVE_MOST = 12;
 float heroCarveHere(vec3 dir, float a, float b) {
     float sum = 0.0, sg;

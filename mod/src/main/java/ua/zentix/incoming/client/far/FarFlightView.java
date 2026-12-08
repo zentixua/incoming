@@ -1338,9 +1338,10 @@ public final class FarFlightView {
         double toward = (t2x - t1x) * mx + (t2y - t1y) * my + (t2z - t1z) * mz, reach = e1.half() * scale;
         // each piece's length as the eye sees it, across the ray to the node: a piece seen nearly along itself is a sliver on
         // screen however long it is, and its ends' edges turning by the bend cross inside the strip unless its inner side is that
-        // short (by the world length a launch column turning toward the eye drew bow-tie quads, needles across the column)
-        double keep = sin > 1e-9 && reach > 0 ? Math.min(1, FOLD * Math.min(seenLength(e1, t1x, t1y, t1z, l1), seenLength(e1, t2x, t2y, t2z, l2))
-                / (sin * reach)) : 1;
+        // short (a quad whose end edges cross is a bow-tie, drawn twice: a needle across the column); never 0, which means no
+        // shortening at all
+        double keep = sin > 1e-9 && reach > 0 ? Math.clamp(FOLD * Math.min(seenLength(e1, t1x, t1y, t1z, l1), seenLength(e1, t2x, t2y, t2z, l2))
+                / (sin * reach), 1e-3, 1) : 1;
         e1.miterIn = keep < 1 ? (float) (toward >= 0 ? keep : -keep) : 0;
         double tx = t1x + t2x, ty = t1y + t2y, tz = t1z + t2z, tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
         if (tl > 1e-9) {
@@ -1497,8 +1498,8 @@ public final class FarFlightView {
 
     /**
      * A mitred node joined along its tangent: its across vector unit; its inner side stays as short as the mitre made it, shared by
-     * both pieces: a trail turning on screen tighter than its half-width crowds its inner side along the curve too (zeroed here,
-     * the sub-pieces at a curve's ends of a launch column turning toward the eye twisted into bow-ties, needles across it).
+     * both pieces: a trail turning on screen tighter than its half-width crowds its inner side along the curve too, and a curve's end
+     * sub-piece at full inner width would twist into a bow-tie, a needle across the column.
      */
     private static void tangentJoint(FarSprites.End e) {
         if (Float.isNaN(e.miterX)) return;

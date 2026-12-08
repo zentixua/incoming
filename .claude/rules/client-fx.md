@@ -163,8 +163,8 @@ paths:
   squares of its own pixels with a hard cut edge at 0.1 (frames of a substation arc knocked out by a nuclear strike,
   scenario `flash`). The halo `far/glow` (glare, veil, fire glow, trail ribbons, `FxQuads.glowShape`) larger than a quarter
   of its picture on screen is computed by the formula in `fx.fsh` (`glowAlpha`, the same as in `tools/gen_particles.py`;
-  `PallGlslTest` checks it against the picture). Smooth from a 64×64 picture, the veil of a fireball across the screen used
-  to go in steps of 25-pixel squares (a kink of the bilinear sample at every picture pixel, and 8 bits in the pale tail);
+  `PallGlslTest` checks it against the picture). From a 64×64 picture a screen-wide fireball veil
+  steps in 25-pixel squares (a bilinear kink at every picture pixel, 8 bits in the pale tail);
   smaller ones come from the picture and its copies. The head of the warhead's trail and the afterimage of the nuclear flash
   (`NukeRenderer`, `NukeFlash`) use only the formula, with the own `nuke_flare` shader (no picture). The glare and veil of
   the nuclear fireball are handled as for any bright source (`FarSprites.eyeLight`, the visibility probe); the body is the
@@ -354,8 +354,8 @@ paths:
   camera-facing strip whose fragments draw the law's Gaussian tube seen across, τ(y) = τ₀·e^(−y²/2σ²), out to where the
   depth falls to `RibbonNoise.EDGE_TAU` (3–5σ; τ₀ in the `Emit` byte). Pieces are a strip's width long or more
   (`anchor`, `Puffs.keepNodes`: 4σ grid; drawn, ≥ the half-width, `wide`), meet on the bisector of their across vectors
-  and a mean tangent (`mitre`, `miterX`, `tanX`), a sharp turn's inner side kept within each piece's length across the view ray (`miterIn`, `seenLength`: by the world
-  length, a piece seen along itself twisted into a bow-tie, a needle; `curve`'s end nodes keep it; concave, split at the
+  and a mean tangent (`mitre`, `miterX`, `tanX`), a sharp turn's inner side kept within each piece's length across the view ray (`miterIn`, `seenLength`: a piece
+  seen along itself is a sliver, its end edges cross: a bow-tie, a needle; `curve`'s ends keep it; concave, split at the
   reflex corner, `reflex`); a hairpin ends both. A node's strip share is all its pieces' (`End.strip`: a mitre's lesser,
   an end's its piece's); a piece's rest is its disc (`blob`: its matter on its screen span as C(x+h) − C(x−h), C
   smoothstep ±√5σ: rows sum flat; ramps apart and under 12 px: 1 piece, else 4; lit around its axis,
@@ -367,7 +367,7 @@ paths:
   (`ribbonSun` ↔ `RibbonNoise.sunShare`, `RibbonLookTest`): at the half-opacity depth, through the tube toward the light, a
   two-stream slab of ω' (s in the fog byte); lit = 1 − w + w·T, w `FxSun.w`; the light's parts across the tube
   ride the vertices (`FarSprites.sunWord`, `UV2`: screen derivatives faceted every quad); an end disc takes the centre's.
-  The beam's path is `SUN_PATH` 7σ (not physical). Within `SUN_ALONG` 20° of the axis the clumps' and relief's spread is √(f/`SUN_ALONG`), the relief fading to the
+  The beam's path is `SUN_PATH` 7σ (not physical: with 1/f a tiny sun part across picks the lit side). Within `SUN_ALONG` 20° of the axis the clumps' and relief's spread is √(f/`SUN_ALONG`), the relief fading to the
   beam's tube share, a thin lump taking ≤ along·(⅓ + ⅔·along) of it; past it whole
   (`SunlitReliefProbeTest`).
   presentation: the lumps' relief, the clumps half a cell toward the light and their rise over the place (`ribbonSunLump` ↔
@@ -391,9 +391,9 @@ paths:
   speed (smoke without fire, not physical). Matter per meter is the
   real flow over the real path (`Trail.inverseSpeed`: t/section, not 1/the projectile's speed; `FarFlightView.laying`,
   `FarFlightViewTest.gradTrailCoversTheRealBurnPath`). The Grad's ribbon runs from the first tick of acceleration
-  (`FarLook.ignition`). A point per `Trail.step` ticks per nozzle
+  (`FarLook.ignition`: lit in the tube). A point per `Trail.step` ticks per nozzle
   (B-2: four). Point speed: the track's velocity; a gap the flight explains is bridged.
-  Distant `FarFlight.INTERCEPTOR` readings keep the entity's UUID until `ended` (`SamTrailScreenTest`).
+  Distant `FarFlight.INTERCEPTOR` readings keep the entity's UUID until `ended`: an entity-only track leaves the draw before its march (`SamTrailScreenTest`).
   Width is the puff's relative dispersion, Richardson–Obukhov g·ε·t³/6 (ε by class, `TrailModel.dissipation`), capped
   by Briggs's σ_y·σ_z (too wide: it averages the wobble); the rest bends the axis (`TrailModel.wander`: Fourier
   modes per eddy octave, above ground by `TrailPoints.clearance`). Eddies shorter than the trail or 8 drawn nodes
@@ -425,7 +425,7 @@ paths:
   is gone). The limit is 1200 at `Particles: All`. When there is no room, a new piece nearer the camera evicts the
   farthest one (the wave travels toward the camera: else distant chunks' leaves took every slot, `wall` frames), found
   through a heap
-  (`fx/FarthestPool`: built once per tick when the slots ran out, that tick's new pieces joining it; `FarthestPoolTest`): a salvo of 8 Shaheds makes thousands of scraps a tick. A new source
+  (`fx/FarthestPool`: built once per tick when the slots ran out, that tick's new pieces joining it; `FarthestPoolTest` against the scan): a salvo of 8 Shaheds makes thousands of scraps a tick. A new source
   asks for slots through `Fragments.share`: free ones, but no fewer than a quarter of the limit (`FrontLitter`: 8 × 900
   scraps for 1200 slots). In open air a piece steps without vanilla's sweep (`util/OpenBox.clear`: no collision shape
   within a block of the swept box); near blocks or a Sable craft (`SubLevels.mayHaveCraftNear`, per 16-block cell)
@@ -658,9 +658,8 @@ paths:
   k²μ² − 1, vanishes: within ±0.05 the beam is shifted entirely to its edge, both in the solution and in transmission
   (`pallBeamMu`). A clamped denominator at the same μ was not a solution: near noon, smoke's light in the layer came out
   several times wrong. g' = g/(1 + g) (dust, smoke and haze g = 0.6, droplets 0.85, soot 0.5). A thick pall takes the
-  colours of the dust wall and spray; a thin one glows over its own thickness (the former “three quarters of light
-  without thickness”, a limit for multiply-scattered light, applied to thick layers too, and thin fog came out as a white
-  wall). In dense dust the light fades as e^(−kτ): brown dusk below, not black and not a flat colour.
+  colours of the dust wall and spray; a thin one glows over its own thickness (“three quarters of light without
+  thickness”, the multiple-scattering limit, draws thin fog a white wall). In dense dust the light fades as e^(−kτ): brown dusk below, not black and not a flat colour.
   The layer's floor is the terrain under the point (`pallField`: `floorUp` = `pallRelief`, map `PallGround`; the same for
   the ray, the layer's squares and the shadow on the world). In a valley the pall above it is also a layer, with fires
   and ground at the bottom. Above a hill (terrain higher than the ground under the epicentre), the layer rises from its

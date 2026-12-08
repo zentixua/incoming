@@ -206,7 +206,7 @@ public final class RibbonNoise {
             // across cells per σ: the trail's width over this field's length, so a lump is as wide as it is long
             double across = ACROSS * Math.pow(STEP, level - kk);
             double cells = Math.max(pxAlong / span, pxAcross * across), fine = octave(2 * cells);
-            // the axis at a cell's middle, off the lattice planes where value noise is most varied
+            // the axis half a cell off the lattice's origin; the turned lattice crosses its planes along the strip
             double c0 = y * across + 0.5, c = turnX(c0, a), b = turnY(c0, a);
             n += share * (0.65 * (value(c, b, z) - 0.5) + 0.35 * fine * (value(2 * c + 17.3, 2 * b + 17.3, 2 * z + 17.3) - 0.5));
             var += share * share * (0.65 * 0.65 * valueVariance(c, b, z) + 0.35 * 0.35 * fine * fine * valueVariance(2 * c + 17.3, 2 * b + 17.3, 2 * z + 17.3));
@@ -332,7 +332,6 @@ public final class RibbonNoise {
      * (σ in metres: cells per σ times a cell's length, the same at every level); 1 without a footprint.
      */
     static double slant(double pxAlong, double pxAcross, double level) {
-        if (!(pxAcross > 0)) return 1;
         return Math.max(pxAlong / Math.max(pxAcross * ACROSS * LENGTH * Math.pow(STEP, level), 1e-6), 1);
     }
 

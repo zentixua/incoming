@@ -278,7 +278,7 @@ float ribbonAlpha(vec2 uv, float scale, vec3 look, float tau, float edge, vec2 p
         if (k == 1) share = coarse;
         float kf = base + float(k);
         float span = RIBBON_LENGTH * pow(RIBBON_STEP, kf), a = uv.y / span;
-        // across cells per σ: the trail's width over this field's length, a lump as wide as long; the axis at a cell's middle
+        // across cells per σ: the trail's width over this field's length, a lump as wide as long; the axis half a cell off the lattice's origin
         float across = RIBBON_ACROSS * pow(RIBBON_STEP, level - kf);
         float cells = max(px.x / span, px.y * across);
         float fine = ribbonOctave(2.0 * cells);
