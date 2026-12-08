@@ -381,7 +381,7 @@ public final class FxLayer {
             for (int i = 0; i < 4; i++) QUADS.vertex(i % 2, i / 2, -16, 0, 0, 0, 0, 0, 0, 1, 1, LightTexture.FULL_BRIGHT, 0);
             QUADS.seenBy(0);
         }
-        PallPass.Frame pall = NukePall.frame(level, view.camera(), view.partial(), FRUSTUM);
+        PallPass.Frame pall = NukePall.frame(level, view.camera(), view.partial(), VIEW_PROJECTION, FRUSTUM);
         // conventional blast cloud volumes in the same pass: with the nuke or without it
         pall = SmokeFrame.frame(level, view.camera(), view.partial(), pall);
         // In-place recompilation can happen outside a resource reload. Stage it on primary frames as well.
