@@ -153,10 +153,13 @@ public final class DustMaterialTiles {
         return share(rx, rz, 2, age);
     }
 
-    /** Box mip levels below a tile's cells: level {@code LEVELS} is one texel a tile ({@code DustWallPass}'s atlas). */
-    public static final int LEVELS = 8;
+    /**
+     * Box mip levels below a tile's cells that the spread reads ({@code dwMaterialLod}'s cap): {@code DustWallPass}'s atlas
+     * builds exactly these. Level 6 is 64 × 64 cells a texel: σ 2 km on the 256-block coarse tile, past the haze's life.
+     */
+    public static final int LEVELS = 6;
     /** Largest level the spread reads ({@code dwMaterialLod}). */
-    static final double MAX_LOD = 6;
+    static final double MAX_LOD = LEVELS;
     /** Lateral turbulence (m/s) and Lagrangian time scale (s) of the spread, {@code dustwall.glsl} {@code DW_SPREAD_V/TL}. */
     static final double SPREAD_V = 1, SPREAD_TL = 50;
 
@@ -200,45 +203,57 @@ public final class DustMaterialTiles {
 
     /** Channel c of tile t's box level k, bilinear at (cx, cz) in level-0 cells (GL's sampling: texel centres). */
     private double level(int t, int k, double cx, double cz, int c) {
-        float[] m = mips(t, k);
         int n = SIDE >> k;
         double u = Math.clamp(cx / (1 << k), 0.5, n - 0.5) - 0.5, w = Math.clamp(cz / (1 << k), 0.5, n - 0.5) - 0.5;
         int i = Math.min((int) u, Math.max(n - 2, 0)), j = Math.min((int) w, Math.max(n - 2, 0));
         int i1 = Math.min(i + 1, n - 1), j1 = Math.min(j + 1, n - 1);
         double fx = u - i, fz = w - j;
-        return (1 - fz) * ((1 - fx) * m[4 * (j * n + i) + c] + fx * m[4 * (j * n + i1) + c])
-                + fz * ((1 - fx) * m[4 * (j1 * n + i) + c] + fx * m[4 * (j1 * n + i1) + c]);
+        return (1 - fz) * ((1 - fx) * texel(t, k, i, j, c) + fx * texel(t, k, i1, j, c))
+                + fz * ((1 - fx) * texel(t, k, i, j1, c) + fx * texel(t, k, i1, j1, c));
     }
 
-    /** Box levels of both tiles (shares 0..1), rebuilt when the cells changed: [tile][level][4 · cells]. */
-    private float[][][] mips;
-    private int mipsVersion = -1;
+    /** Box-mean texels last read (shares 0..1, four channels), keyed by tiles' version, tile, level and texel. */
+    private static final int TEXEL_CACHE = 2 * (LEVELS + 1) * 4;
+    private final long[] texelKey = new long[TEXEL_CACHE];
+    private final float[] texelValue = new float[4 * TEXEL_CACHE];
+    /** Cells summed by {@link #texel} so far (DustMaterialReadCostTest: the render thread's work while tiles fill). */
+    long cellReads;
 
-    private float[] mips(int t, int k) {
-        if (mips == null || mipsVersion != version) {
-            if (mips == null) {
-                mips = new float[2][LEVELS + 1][];
-                for (int tt = 0; tt < 2; tt++) for (int l = 0; l <= LEVELS; l++) mips[tt][l] = new float[4 * (SIDE >> l) * (SIDE >> l)];
-            }
-            for (int tt = 0; tt < 2; tt++) {
-                float[] m0 = mips[tt][0];
-                for (int i = 0; i < m0.length; i++) m0[i] = (rgba[tt * SIDE * SIDE * 4 + i] & 255) / 255f;
-                for (int l = 1; l <= LEVELS; l++) {
-                    float[] lo = mips[tt][l - 1], hi = mips[tt][l];
-                    int n = SIDE >> l, p = n * 2;
-                    for (int j = 0; j < n; j++) {
-                        for (int i = 0; i < n; i++) {
-                            for (int ch = 0; ch < 4; ch++) {
-                                hi[4 * (j * n + i) + ch] = 0.25f * (lo[4 * (2 * j * p + 2 * i) + ch] + lo[4 * (2 * j * p + 2 * i + 1) + ch]
-                                        + lo[4 * ((2 * j + 1) * p + 2 * i) + ch] + lo[4 * ((2 * j + 1) * p + 2 * i + 1) + ch]);
-                            }
-                        }
-                    }
+    {
+        java.util.Arrays.fill(texelKey, -1);
+    }
+
+    /**
+     * Channel c of texel (i, j) of tile t's box level k: the mean of its 2^k × 2^k cells, summed straight from the cells (a
+     * read touches at most eight texels, so no level is ever built whole; DustWallPass's atlas builds them on the GPU),
+     * cached until the cells change.
+     */
+    private float texel(int t, int k, int i, int j, int c) {
+        long key = (long) version << 21 | (long) t << 20 | (long) k << 16 | (long) j << 8 | i;
+        // one slot per tile, level and texel parity: a read's eight texels (2 × 2 at two levels) never evict each other
+        int slot = (t * (LEVELS + 1) + k) << 2 | (j & 1) << 1 | (i & 1);
+        if (texelKey[slot] != key) {
+            int size = 1 << k, x0 = i << k, z0 = j << k;
+            long r = 0, g = 0, b = 0, a = 0;
+            for (int z = z0; z < z0 + size; z++) {
+                int row = 4 * (t * SIDE * SIDE + z * SIDE + x0);
+                for (int x = 0; x < size; x++) {
+                    int o = row + 4 * x;
+                    r += rgba[o] & 255;
+                    g += rgba[o + 1] & 255;
+                    b += rgba[o + 2] & 255;
+                    a += rgba[o + 3] & 255;
                 }
             }
-            mipsVersion = version;
+            cellReads += (long) size * size;
+            float norm = 1f / (255f * size * size);
+            texelValue[4 * slot] = r * norm;
+            texelValue[4 * slot + 1] = g * norm;
+            texelValue[4 * slot + 2] = b * norm;
+            texelValue[4 * slot + 3] = a * norm;
+            texelKey[slot] = key;
         }
-        return mips[t][k];
+        return texelValue[4 * slot + c];
     }
 
     /**

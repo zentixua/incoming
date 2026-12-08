@@ -161,7 +161,7 @@ float dwOpen(vec3 q) {
 // Taylor's diffusion, σ² = 2·σv²·T_L·(a − T_L·(1 − e^(−a/T_L))) (Taylor 1921; linear in a while young, √(2Ka) later, K = σv²·T_L)
 // with σv 1 m/s, T_L 50 s (est.: near-ground lateral turbulence 0.2–0.3 of a few m/s of wind, Lagrangian scale of the surface
 // layer, Hanna 1982): ~86 m at 2 min, ~340 m at 20 (Pasquill–Gifford class C over 600 m of travel: 64 m). Blocks
-// (PallField.SPREAD_*: DustMaterialTiles.spread)
+// (DustMaterialTiles.SPREAD_V/SPREAD_TL, DustMaterialTiles.spread)
 const float DW_SPREAD_V = 1.0, DW_SPREAD_TL = 50.0;
 float dwSpread(float a) {
     a = max(a, 0.0);

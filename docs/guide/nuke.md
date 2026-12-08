@@ -163,8 +163,9 @@ while after sunset on the ground.
 
 A ground burst leaves a crater and radioactive fallout downwind. Over water the same wave tears up white spray instead of
 dust: lower, and gone within a few minutes. Dust torn up on the shore spreads out over the water as the air mixes it, so
-the haze clears from open water first and its edge along the shore is a soft fringe that widens with time: about a hundred
-blocks after two minutes, several hundred after twenty. A burst on water also throws out a base surge, a ring of droplet
+the haze clears from open water first and its edge along the shore is a soft fringe that widens with time: the dust
+reaches about a hundred blocks out over the water in two minutes and several hundred in twenty, and the fringe from thick
+haze to clear air is about two and a half times that wide. A burst on water also throws out a base surge, a ring of droplet
 fog rolling out from the falling water column.
 The wave tears the dust up from the ground exactly where it touches it: every spot raises its own dust, a little more or
 less, a little earlier or later than its neighbours, and that dust shoots up and stays where it was torn up while the

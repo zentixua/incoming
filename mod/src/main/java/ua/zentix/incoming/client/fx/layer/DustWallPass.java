@@ -495,8 +495,8 @@ public final class DustWallPass {
             GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, GROUND_SIDE * (MAX_SOURCES + 2), GROUND_SIDE, 0, GL11.GL_RGBA,
                     GL11.GL_FLOAT, null);
             int side = ua.zentix.incoming.client.nuclear.DustMaterialTiles.SIDE;
-            // box mip levels down to one texel a tile (DustMaterialTiles.LEVELS): the dust's sideways spread reads them
-            // (dwMaterial); a tile's levels never mix with its neighbours' (tiles are 2^LEVELS texels on the atlas grid)
+            // the box mip levels the dust's sideways spread reads (dwMaterial, up to DustMaterialTiles.LEVELS: 64 × 64 cells a
+            // texel); a tile's levels never mix with its neighbours' (tiles are 256 = 2^8 texels on the atlas grid)
             materialAtlas = texture(GlConst.GL_LINEAR);
             GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR_MIPMAP_LINEAR);
             GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, ua.zentix.incoming.client.nuclear.DustMaterialTiles.LEVELS);
@@ -555,7 +555,9 @@ public final class DustWallPass {
             }
         }
         if (materialChanged) {
-            // the box levels of every changed tile at once (one pass: reads the 8 MB atlas, writes 2.7 MB of levels)
+            // the box levels of every changed tile at once, only on a frame whose tiles changed (while a source's cells fill,
+            // a few seconds): one pass reads the 8 MB atlas and writes its 2.7 MB of levels 1-6, ~0.05-0.1 ms of memory
+            // bandwidth on a laptop GPU (est.: 10.7 MB at ~200 GB/s), whatever the number of sources filling at once
             GlStateManager._bindTexture(materialAtlas);
             GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D);
         }

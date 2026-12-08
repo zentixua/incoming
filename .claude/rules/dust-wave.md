@@ -51,7 +51,9 @@ paths:
   the server's dense/outer cell; RGBA8 water/sand/hard/known, 1024 cells a frame from `SourceMaterial`; known cells
   never change). Water is a material of the same wave (`dwDustDensity` mixes in the spray row); base surge is a second
   term (`dwSurge`). The density reads the shares at the dust's age through the tiles' box mip levels (`dwMaterial`,
-  `glGenerateMipmap` on upload; Java `DustMaterialTiles.share`): lateral turbulent spread σ by Taylor's law (`dwSpread`:
+  levels 1-6, `glGenerateMipmap` on upload; Java `DustMaterialTiles.share` sums the few texels a read touches straight from
+  the cells, never a whole level: a render-thread rebuild per filling frame costs ~0.6 ms a source,
+  `DustMaterialReadCostTest`): lateral turbulent spread σ by Taylor's law (`dwSpread`:
   σv 1 m/s, T_L 50 s, est.; 86 m at 2 min), level log2(2σ/cell). Level 0 alone draws a shore as 64 m cell stairs with a
   razor edge for the haze's whole life; bilinear box levels leave a ripple under 0.15 σ (`DustShoreSpreadTest`). No dust
   indoors (outdoor-air window) or under the fireball's footprint.
