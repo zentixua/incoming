@@ -1144,9 +1144,10 @@ public final class PallField {
         if (table == null) return;
         DustMaterialTiles m = materials;
         // (the water share mixes the column before the haze level's hold, as dwDustDensity does)
-        double wet = water.at(w[0], w[1]);
-        column(table, ua.zentix.incoming.client.fx.layer.DustWallPass.NODES, lifetimeEnd(), reach, air(ticks) / (20.0 * d.scale()),
-                w[0], w[1], m == null ? 0 : m.hard(w[0], w[1]), wet, c);
+        double wet = water.at(w[0], w[1]), t = air(ticks) / (20.0 * d.scale());
+        int n = ua.zentix.incoming.client.fx.layer.DustWallPass.NODES;
+        column(table, n, lifetimeEnd(), reach, t, w[0], w[1], m == null ? 0 : m.hard(w[0], w[1], dustAge(table, n, reach, t, w[0], w[1])),
+                wet, c);
         if (c[0] <= 0) return;
         double top = c[1];
         l[0] = 1.25 * c[0] / Math.max(0.9483 * top - 2.854, 1);
@@ -1182,6 +1183,17 @@ public final class PallField {
     }
 
     /**
+     * The age (model s) of the dust at source point (rx, rz) from ground zero at model time t: since the table's front reached
+     * it ({@code dustwall.glsl}: {@code a0}); negative before. The age its material is read at ({@link DustMaterialTiles#hard}).
+     */
+    public static double dustAge(float[] table, int n, double reach, double t, double rx, double rz) {
+        double r = Math.hypot(rx, rz), x = Math.min(r / Math.max(reach, 1), 1) * (n - 1);
+        int j = (int) Math.min(Math.floor(x), n - 2);
+        double fx = x - j;
+        return t - (table[4 * j] + fx * (table[4 * (j + 1)] - table[4 * j]));
+    }
+
+    /**
      * {@link #drawnColumn} into out: drawn depth, drawn top, and where out holds them, the age (model s), the table's depth
      * (the law's), the table's top and the fire zone's share (row 0).
      */
@@ -1192,7 +1204,7 @@ public final class PallField {
         double r = Math.hypot(rx, rz), x = Math.min(r / Math.max(reach, 1), 1) * (n - 1);
         int j = (int) Math.min(Math.floor(x), n - 2);
         double fx = x - j;
-        double age = t - (table[4 * j] + fx * (table[4 * (j + 1)] - table[4 * j]));
+        double age = dustAge(table, n, reach, t, rx, rz);
         if (age <= 0) return;
         double u = Math.log1p(age / AGE0) / Math.log1p(end / AGE0) * (AGES - 1);
         if (u >= AGES - 1) return;
