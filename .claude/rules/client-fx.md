@@ -358,7 +358,9 @@ paths:
   vectors and a mean tangent (`mitre`, `miterX`, `tanX`), a sharp turn's inner side shortened (`miterIn`; concave, split at
   the reflex corner, `reflex`); a hairpin ends both. A node's strip share is all its pieces' (`End.strip`: a mitre's lesser,
   an end's its piece's); a piece's rest is its disc (`blob`: its matter on its
-  screen span as C(x+h) − C(x−h), C smoothstep ±√5σ: rows sum flat; ramps apart and under 12 px: 1 piece, else 4). Turns > 8° on
+  screen span as C(x+h) − C(x−h), C smoothstep ±√5σ: rows sum flat; ramps apart and under 12 px: 1 piece, else 4;
+  lit as a tube along that span, its axis across the ray the tangent: the piece's own put the side away from the eye on
+  screen, flipping mid-disc, and drew white ovals, `CapsuleLightTest`). Turns > 8° on
   screen, or a strip widening > 1.15 (a trapezoid's core: its diagonal): Hermite pieces (`curve`; not for a disc-only
   piece): its sub-pieces lay the strip alone, the piece its disc once (`End.lays`; a disc each doubled a raid's trail CPU,
   `StandSalvoTest`). Every end (trail, hairpin, `elbow`, puff run) is a tube's end
@@ -367,6 +369,10 @@ paths:
   (`ribbonSun` ↔ `RibbonNoise.sunShare`, `RibbonLookTest`): at the half-opacity depth, through the tube toward the light, a
   two-stream slab of ω' (s in the fog byte); lit = 1 − w + w·T, w `FxSun.w`; the light's parts across the tube
   ride the vertices (`FarSprites.sunWord`, `UV2`: screen derivatives faceted every quad); an end disc takes the centre's.
+  The beam's path is `SUN_PATH` 7σ (not physical; with the endless tube's 1/f and f capped, the sign of a vanishing part
+  across picks a lit side where the sun runs along the trail: hard white ovals in a near-vertical column under the noon
+  sun); the clumps' and relief's spread about their mean is √f (a beam 1/f as long crosses as many clumps), and the
+  relief covers only the share of the tube the beam crosses (`RibbonLookTest`).
   presentation: the lumps' relief, the clumps half a cell toward the light and their rise over the place (`ribbonSunLump` ↔
   `sunLump`, `RELIEF` of the local column: ±17 % at τ₀ 6, not a smooth tube). A clump factor of
   mean 1 (value noise over across, along and age, isotropic cells of 4/16/64/256 m by width, two levels cross-faded; each
