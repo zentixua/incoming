@@ -348,7 +348,10 @@ float ribbonSun(float y, float tau, float sp, float sv, float f, float s, float 
     // relief fades to the share of the tube the beam crosses (RibbonNoise.sunShare)
     float along = min(fl / RIBBON_SUN_ALONG, 1.0), spread = sqrt(along);
     float relief = RIBBON_RELIEF * ty * rise * spread * (crossed + (1.0 - crossed) * along);
-    float depth = max(0.0, RIBBON_SUN_DEPTH * (tau * exp(-0.5 * b2) * path / fl * (1.0 + (lump - 1.0) * spread) + relief));
+    // one thin lump sunward takes off at most its own share of the beam's depth: 1 across the tube, RIBBON_SUN_ALONG of the path
+    // along the trail (RibbonNoise.sunShare)
+    float column = tau * exp(-0.5 * b2) * path / fl * (1.0 + (lump - 1.0) * spread), share = along * (RIBBON_SUN_ALONG + (1.0 - RIBBON_SUN_ALONG) * along);
+    float depth = RIBBON_SUN_DEPTH * max(column * (1.0 - share), column + relief);
     float r = (1.0 - s) / (1.0 + s), k = 2.0 * s * (1.0 - RIBBON_SUN_G) / (1.0 - s * s * RIBBON_SUN_G), e = exp(-k * depth);
     if (s < 0.001) return 1.0 / (1.0 + (1.0 - RIBBON_SUN_G) * depth);
     return (1.0 - r * r) * e / (1.0 - r * r * e * e);

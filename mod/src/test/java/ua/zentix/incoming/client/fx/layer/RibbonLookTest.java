@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.nuclear.GlslFunction;
 
 import java.io.IOException;
+import java.util.Locale;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
@@ -96,25 +97,52 @@ class RibbonLookTest {
     }
 
     /**
-     * A near-vertical column under the noon sun (the sun 0–6° off its axis, its part across the tube any way round) draws no white
-     * spots: over the clumps (0–2 of the mean) and their relief (rise ±2) no matter of a column (τ₀ 1–8, |y| ≤ 1.5) is lit to white
-     * (0.97 of full light). One clump sample for the whole beam lit 16 % of these to white.
+     * A thick near-vertical column under the noon sun (the sun 0–14° off its axis, its part across the tube any way round) draws no
+     * bright spots: over its clumps (0.8–1.2 of the mean) and their relief (rise ±0.5), as a launch column's skin holds them (τ₀
+     * 4–32, |y| ≤ 1.5), no spot is lit more than 0.25 of full light above the column around it (the mean clump, no relief). One
+     * thin lump emptying the beam lit spots 0.56 above it, the flat white ovals of a column 10° off the noon sun.
      */
     @Test
-    void aColumnUnderTheNoonSunHasNoWhiteSpots() {
-        int n = 0, white = 0;
-        for (int deg = 0; deg <= 6; deg++)
+    void aColumnUnderTheNoonSunHasNoBrightSpots() {
+        double worst = 0;
+        String at = "";
+        for (int deg = 0; deg <= 14; deg++)
             for (int a = 0; a < 16; a++)
-                for (double tau : new double[]{1, 2, 4, 8})
-                    for (double y = -1.5; y <= 1.5; y += 0.25)
-                        for (double lump : new double[]{0, 0.25, 0.5, 1, 1.5, 2})
-                            for (double rise : new double[]{-2, -1, -0.5, 0, 0.5, 1, 2}) {
-                                double f = Math.sin(Math.toRadians(deg));
-                                double b = 0.2 + 0.8 * RibbonNoise.sunShare(y, tau, Math.cos(a * Math.PI / 8), Math.sin(a * Math.PI / 8), f, WHITE, lump, rise);
-                                n++;
-                                if (b > 0.97) white++;
+                for (double tau : new double[]{4, 8, 16, 32})
+                    for (double y = -1.5; y <= 1.5; y += 0.25) {
+                        double f = Math.sin(Math.toRadians(deg)), sp = Math.cos(a * Math.PI / 8), sv = Math.sin(a * Math.PI / 8);
+                        double column = 0.2 + 0.8 * RibbonNoise.sunShare(y, tau, sp, sv, f, WHITE, 1, 0);
+                        for (double lump : new double[]{0.8, 1, 1.2})
+                            for (double rise : new double[]{-0.5, -0.25, 0.25, 0.5}) {
+                                double spot = 0.2 + 0.8 * RibbonNoise.sunShare(y, tau, sp, sv, f, WHITE, lump, rise) - column;
+                                if (spot > worst) {
+                                    worst = spot;
+                                    at = String.format(Locale.ROOT, "%d° tau %.0f y %.2f lump %.1f rise %.2f", deg, tau, y, lump, rise);
+                                }
                             }
-        assertTrue(white < 0.002 * n, "white spots in the noon column: " + white + " of " + n);
+                    }
+        assertTrue(worst <= 0.25, "bright spot in the noon column: " + worst + " above the column at " + at);
+    }
+
+    /**
+     * The light follows the sun without a step as it turns from the trail's axis to straight across: 10⁴ steps of f, none moving it
+     * by 0.005 (a law switched at an angle jumps there; the steepest ramp, at 20° where the clumps' averaging begins, moves 0.003).
+     */
+    @Test
+    void theLightHasNoStepAtAnySunAngle() {
+        for (double s : new double[]{WHITE, 0.914})
+            for (double tau : new double[]{1, 8, 32})
+                for (double y = -1.5; y <= 1.5; y += 1)
+                    for (double rise : new double[]{-2, -0.5, 0.5})
+                        for (double lump : new double[]{0.3, 1, 2}) {
+                            double was = RibbonNoise.sunShare(y, tau, 0.6, -0.8, 0, s, lump, rise);
+                            for (int i = 1; i <= 10000; i++) {
+                                double now = RibbonNoise.sunShare(y, tau, 0.6, -0.8, i / 10000.0, s, lump, rise);
+                                assertTrue(Math.abs(now - was) < 0.005, String.format(Locale.ROOT,
+                                        "step %.4f at f %.4f (s %.3f tau %.0f y %.1f rise %.1f lump %.1f)", now - was, i / 10000.0, s, tau, y, rise, lump));
+                                was = now;
+                            }
+                        }
     }
 
     private static double along(double y, double tau, double sp, double sv, double f) {

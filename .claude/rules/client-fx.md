@@ -366,11 +366,12 @@ paths:
   (`ribbonSun` ↔ `RibbonNoise.sunShare`, `RibbonLookTest`): at the half-opacity depth, through the tube toward the light, a
   two-stream slab of ω' (s in the fog byte); lit = 1 − w + w·T, w `FxSun.w`; the light's parts across the tube
   ride the vertices (`FarSprites.sunWord`, `UV2`: screen derivatives faceted every quad); an end disc takes the centre's.
-  The beam's path is `SUN_PATH` 7σ (not physical: an endless tube's 1/f lets the sign of a vanishing sun part across pick
-  the lit side). Within `SUN_ALONG` 20° of the axis the clumps' and relief's spread is √(f/`SUN_ALONG`), the relief fading
-  to the tube's share the beam crosses; past it whole (`SunlitReliefProbeTest`).
+  The beam's path is `SUN_PATH` 7σ (not physical: an endless tube's 1/f lets a vanishing sun part across pick the lit
+  side). Within `SUN_ALONG` 20° of the axis the clumps' and relief's spread is √(f/`SUN_ALONG`), the relief fading to the
+  beam's tube share, a thin lump taking at most its cell's share (⅓ on axis); past it whole
+  (`SunlitReliefProbeTest`).
   presentation: the lumps' relief, the clumps half a cell toward the light and their rise over the place (`ribbonSunLump` ↔
-  `sunLump`, `RELIEF` of the local column: ±17 % at τ₀ 6, not a smooth tube). A clump factor of
+  `sunLump`, `RELIEF` of the local column: ±17 % at τ₀ 6). A clump factor of
   mean 1 (value noise over across, along and age, isotropic cells of 4/16/64/256 m by width, two levels cross-faded; each
   sample standardized by the noise's local spread; an octave finer than two pixels fades to its mean; cells per σ drew wide
   trails as streaks) moves matter, never adds it (`RibbonNoiseTest`: within 5 % at any break-up; `tools/ribbon_noise_gl.py`).

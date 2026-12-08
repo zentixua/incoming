@@ -252,7 +252,8 @@ public final class RibbonNoise {
      * its far side and core in its own shade; a thin one is lit through. {@code lump}: the clumps' share of that depth, {@code rise}
      * the lump's toward the light over the matter shown ({@link #sunLump}): the lumps' own relief. With the sun nearer the axis than
      * {@link #SUN_ALONG} both spread about their mean as √(f/SUN_ALONG), a beam along the trail crossing as many more clumps, and the
-     * relief fades to the share of the tube the beam crosses (none on the sunlit face); farther off they are whole.
+     * relief fades to the share of the tube the beam crosses (none on the sunlit face); farther off they are whole. One thin lump
+     * sunward takes off at most its own share of the beam's depth: the whole across the trail, about a third along it.
      */
     public static double sunShare(double y, double tau, double sp, double sv, double f, double s, double lump, double rise) {
         double ty = Math.max(tau * Math.exp(-0.5 * y * y), 0.001);
@@ -271,7 +272,12 @@ public final class RibbonNoise {
         // there the relief also fades to the share of the tube the beam crosses (none on the sunlit face, where a thin lump sunward
         // lights a dense column's face flat white); across the trail a lump sunward shades the lit face as the far one
         double relief = RELIEF * ty * rise * spread * (crossed + (1 - crossed) * along);
-        double depth = Math.max(0, SUN_DEPTH * (tau * Math.exp(-0.5 * b2) * path / fl * (1 + (lump - 1) * spread) + relief));
+        // One thin lump sunward takes off at most its own share of the beam's depth. The beam's matter path holds 1/share clump
+        // cells: one across the tube (share 1: a thin lump lights the face to the full), SUN_ALONG of the path along the trail,
+        // where the beam runs through 1/along as many crossings (one sample emptying the beam drew flat white spots in a column
+        // 10° off the noon sun)
+        double column = tau * Math.exp(-0.5 * b2) * path / fl * (1 + (lump - 1) * spread), share = along * (SUN_ALONG + (1 - SUN_ALONG) * along);
+        double depth = SUN_DEPTH * Math.max(column * (1 - share), column + relief);
         double r = (1 - s) / (1 + s), k = 2 * s * (1 - SUN_G) / (1 - s * s * SUN_G), e = Math.exp(-k * depth);
         // conservative scattering (s → 0): R∞ → 1, T → 1/(1 + (1 − g')·τ)
         if (s < 1e-3) return 1 / (1 + (1 - SUN_G) * depth);
