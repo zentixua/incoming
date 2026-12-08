@@ -150,4 +150,32 @@ class RibbonMitreTest {
                 assertFalse(cross(q[0], q[1], q[3], q[2]), "the piece's end edges do not cross (" + across + " m across the ray)");
         }
     }
+
+    /**
+     * A trail turning on screen tighter than its half-width (a launch column turning toward the eye): the curved piece's
+     * sub-pieces at its ends keep the node's crowded inner side. With the end nodes' inner sides at full width there, the first
+     * and last sub-pieces twisted into bow-ties, needles across the column.
+     */
+    @Test
+    void aCurveTighterThanItsWidthDoesNotTwistAtItsEnds() {
+        double sigma = 3, radius = 8, step = Math.toRadians(40);
+        FarSprites.End[] e = new FarSprites.End[5];
+        for (int i = 0; i < e.length; i++)
+            e[i] = end(radius * Math.cos(i * step), radius * Math.sin(i * step), -200, sigma);
+        for (int i = 1; i < e.length - 1; i++) assertTrue(FarFlightView.mitre(e[i - 1], e[i], e[i + 1]), "node " + i + " mitred");
+        FarView view = LayerScreen.view(net.minecraft.world.phys.Vec3.ZERO, new org.joml.Vector3f(0, 0, -1));
+        LayerScreen.Screen screen = new LayerScreen.Screen(view);
+        float[] joint = {Float.NaN, 0, 0};
+        SmokeRibbons.resetBudget();
+        FarFlightView.curve(view, screen, e[1], e[2], 7, joint);
+        SmokeRibbons.flush();
+        SmokeRibbons.resetBudget();
+        assertTrue(screen.polygons.size() > 1, "the piece is curved: " + screen.polygons.size());
+        for (double[] p : screen.polygons) {
+            double[][] q = new double[4][];
+            for (int k = 0; k < 4; k++) q[k] = new double[]{p[3 * k] / -p[3 * k + 2], p[3 * k + 1] / -p[3 * k + 2]};
+            assertFalse(cross(q[0], q[1], q[3], q[2]), "a sub-piece's end edges do not cross");
+        }
+    }
 }
+

@@ -1457,8 +1457,8 @@ public final class FarFlightView {
         double turn = ca >= HALF_TURN_COS && cb >= HALF_TURN_COS ? 0 : Math.acos(ca) + Math.acos(cb);
         int n = Math.min(CURVE_PIECES, (int) Math.ceil(Math.max(turn / CURVE_TURN, wide) - 1e-9));
         if (n <= 1) return SmokeRibbons.ribbon(view, out, a, b, seed, joint);
-        // the curve meets its nodes along their tangents: no chord corner there to widen or shorten (a straight neighbour turns
-        // at most its own CURVE_TURN share there, under 1 % of width)
+        // the curve meets its nodes along their tangents: no chord corner there to widen (a straight neighbour turns at most its own
+        // CURVE_TURN share there, under 1 % of width)
         tangentJoint(a);
         tangentJoint(b);
         // the piece's strip and end-on shares at its ends, as unsplit (End#strip, else its own): its end-on share is one capsule over
@@ -1495,7 +1495,11 @@ public final class FarFlightView {
         return strip;
     }
 
-    /** A mitred node joined along its tangent: its across vector unit, no inner side shortened. */
+    /**
+     * A mitred node joined along its tangent: its across vector unit; its inner side stays as short as the mitre made it, shared by
+     * both pieces: a trail turning on screen tighter than its half-width crowds its inner side along the curve too (zeroed here,
+     * the sub-pieces at a curve's ends of a launch column turning toward the eye twisted into bow-ties, needles across it).
+     */
     private static void tangentJoint(FarSprites.End e) {
         if (Float.isNaN(e.miterX)) return;
         double m = Math.sqrt((double) e.miterX * e.miterX + (double) e.miterY * e.miterY + (double) e.miterZ * e.miterZ);
@@ -1504,7 +1508,6 @@ public final class FarFlightView {
             e.miterY /= (float) m;
             e.miterZ /= (float) m;
         }
-        e.miterIn = 0;
     }
 
     /** Cosine of the angle on the screen at end e between the directions t and c (unit, in the world): both across the ray to e. */

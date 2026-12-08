@@ -355,7 +355,7 @@ paths:
   depth falls to `RibbonNoise.EDGE_TAU` (3–5σ; τ₀ in the `Emit` byte). Pieces are a strip's width long or more
   (`anchor`, `Puffs.keepNodes`: 4σ grid; drawn, ≥ the half-width, `wide`), meet on the bisector of their across vectors
   and a mean tangent (`mitre`, `miterX`, `tanX`), a sharp turn's inner side kept within each piece's length across the view ray (`miterIn`, `seenLength`: by the world
-  length, a piece seen along itself twisted into a bow-tie, a needle; concave, split at the
+  length, a piece seen along itself twisted into a bow-tie, a needle; `curve`'s end nodes keep it; concave, split at the
   reflex corner, `reflex`); a hairpin ends both. A node's strip share is all its pieces' (`End.strip`: a mitre's lesser,
   an end's its piece's); a piece's rest is its disc (`blob`: its matter on its screen span as C(x+h) − C(x−h), C
   smoothstep ±√5σ: rows sum flat; ramps apart and under 12 px: 1 piece, else 4; lit around its axis,
@@ -391,7 +391,7 @@ paths:
   speed (smoke without fire, not physical). Matter per meter is the
   real flow over the real path (`Trail.inverseSpeed`: t/section, not 1/the projectile's speed; `FarFlightView.laying`,
   `FarFlightViewTest.gradTrailCoversTheRealBurnPath`). The Grad's ribbon runs from the first tick of acceleration
-  (`FarLook.ignition`: lit in the tube, a wider one sticks out). A point per `Trail.step` ticks per nozzle
+  (`FarLook.ignition`). A point per `Trail.step` ticks per nozzle
   (B-2: four). Point speed: the track's velocity; a gap the flight explains is bridged.
   Distant `FarFlight.INTERCEPTOR` readings keep the entity's UUID until `ended` (`SamTrailScreenTest`).
   Width is the puff's relative dispersion, Richardson–Obukhov g·ε·t³/6 (ε by class, `TrailModel.dissipation`), capped
