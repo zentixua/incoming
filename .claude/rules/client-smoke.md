@@ -209,7 +209,8 @@ paths:
   (`ShapeTrack`), rebuilt every 4 % of their age (most overdue first, `volPlan`, ~1 ms a frame): a rebuild starts from the
   drawn shape toward the model's one interval ahead, never snaps (snapping an extrapolated shape popped every edge), and a
   starved track moves on by the rate of its last two model targets, never the drawn rate (that fed corrections back:
-  `ShapeTrackTest`). A part one end lacks keeps the other end's shape and fades by its extinction, and every drawn shape
+  `ShapeTrackTest`). A track no frame drew for over `ShapeTrack.GAP` (0.5 s; a minimized window) starts afresh at the
+  present: moving from the stale drawn shape plays the hidden time as a fast-forward. A part one end lacks keeps the other end's shape and fades by its extinction, and every drawn shape
   takes its box and column (texels 10, 11, 15) from its drawn parts (`HeroShape.bounds`): carried along as floats of their
   own, the corners left a raid's ending stems and moved-on low dust up to 450 m outside, and the ray, which marches only the
   box, cut them flat: straight-edged sheets and a dark mass over the bay at camera 1a in a third of the renders
