@@ -11,6 +11,7 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.FrustumIntersection;
+import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 import ua.zentix.incoming.IncomingConfig;
@@ -231,12 +232,13 @@ public final class NukePall {
     /**
      * Frame pall and mushrooms for the effects layer: pall slots for up to two detonations nearest the camera by their haze or Wilson
      * cloud edge ({@link #outside}), among those with haze in their table, a Wilson cloud, a mushroom or a firestorm ({@link #slot})
-     * and bounds in frame ({@code frustum} — eye frustum without far plane); mushrooms — {@link MushroomField#frame}. Pall disabled in settings means
+     * and bounds in frame ({@code frustum} — eye frustum without far plane); mushrooms — {@link MushroomField#frame} (by their
+     * share of the screen through {@code view}, the eye-relative view-projection the frustum is built from). Pall disabled in settings means
      * mushrooms only at LOW (no alternative mushroom). null — no pall or mushroom in frame, nor a ball lighting the world
      * ({@link MushroomField#balls}): the layer spends no passes on them.
      */
     @Nullable
-    public static PallPass.Frame frame(ClientLevel level, Vec3 eye, float partial, FrustumIntersection frustum) {
+    public static PallPass.Frame frame(ClientLevel level, Vec3 eye, float partial, Matrix4fc view, FrustumIntersection frustum) {
         if (!PallPass.available()) return null;
         List<ClientNuclear.Active> all = ClientNuclear.detonations();
         if (all.isEmpty()) return null;
@@ -250,7 +252,7 @@ public final class NukePall {
         light(level, eye, partial, f);
         // the dust wave: every detonation's ground dust, independent of the pall's slots (DustSources)
         boolean dust = DustSources.frame(all, eye, partial, f);
-        f.mushroomCount = MushroomField.frame(all, eye, partial, frustum, f.sun, f.sunUp(), level.getMinBuildHeight(), level.getMaxBuildHeight(), f.mushrooms);
+        f.mushroomCount = MushroomField.frame(all, eye, partial, view, frustum, f.sun, f.sunUp(), level.getMinBuildHeight(), level.getMaxBuildHeight(), f.mushrooms);
         // ball light on world from all detonations: a ball behind the viewer lights ground ahead
         openSky(level, f.openSky, f.faceShade);
         double open = 0.2126 * PallLight.linear(f.openSky.x) + 0.7152 * PallLight.linear(f.openSky.y) + 0.0722 * PallLight.linear(f.openSky.z);
@@ -743,10 +745,10 @@ public final class NukePall {
                 SKY.sun[0], SKY.sun[1], SKY.sun[2], cap);
         return String.format(java.util.Locale.ROOT, "sigma at camera %.4f /block (visibility %.0f blocks; mist %.4f), depth up %.2f down %.2f, muffle %.2f, ash %d, quality %s, "
                         + "light: %s, fires %.2f × %.2f, ball r %.0f blocks, black body %.3g %.3g %.3g, under the pall: %s, "
-                        + "frames: %s; mushrooms %d (exposure %.6g); firestorm: %s; nuclear camera: %s; young wall: %s; pall box %.0f %.0f %.0f .. %.0f %.0f %.0f (table reach %.0f)",
+                        + "frames: %s; mushrooms %d %s (exposure %.6g); firestorm: %s; nuclear camera: %s; young wall: %s; pall box %.0f %.0f %.0f .. %.0f %.0f %.0f (table reach %.0f)",
                 sigma, sigma > 1e-5f ? 3.912 / sigma : Double.POSITIVE_INFINITY, mist, tauUp, tauDown, muffle, NukeAsh.alive(), quality(),
                 sun, f.glowOnSmoke, f.glow0.y, f.glow0.x, f.hot0.x, f.hot0.y, f.hot0.z, under,
-                mc.level == null ? "-" : PallPass.describe(), f.mushroomCount, f.exposure, FireStorms.describe(), NukeLight.describe(), youngDescribe(f),
+                mc.level == null ? "-" : PallPass.describe(), f.mushroomCount, MushroomField.describe(f.mushroomCount), f.exposure, FireStorms.describe(), NukeLight.describe(), youngDescribe(f),
                 f.min.x, f.min.y, f.min.z, f.max.x, f.max.y, f.max.z, f.slot0.m03());
     }
 

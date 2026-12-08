@@ -1217,7 +1217,7 @@ public final class FarBlasts {
     /** Slot fade in and out, s (a fresh blast takes its slot at once). */
     static final double HERO_FADE = 0.6;
     /** Retention: a slotted cloud's priority counts this much more (no flip-flop at equal size). */
-    static final double HERO_KEEP = 1.2;
+    public static final double HERO_KEEP = 1.2;
     private static long heroNanos;
     private static final float[] CAP_W = new float[3], STEM_W = new float[3], SKIRT_W = new float[3];
     private static int heroesShown;
