@@ -27,10 +27,13 @@ package ua.zentix.incoming.client.fx.smoke;
 public final class LowGround {
     /** Nodes per side. */
     public static final int N = 15;
-    /** Table texels per cloud ({@code hero_list.glsl} GROUND_TEXELS): a header (centre x, steepest slope, centre z, half size), then the nodes' stand and floor two a texel. */
-    public static final int TEXELS = 1 + (N * N + 1) / 2;
+    /**
+     * Table texels per cloud ({@code hero_list.glsl} GROUND_TEXELS): a header (centre x, steepest slope, centre z, half size), then
+     * each node row in {@link #N} − 1 texels, texel i holding node i's and node i + 1's stand and floor: a bilinear read is two texels.
+     */
+    public static final int TEXELS = 1 + (N - 1) * N;
     /** Clouds a table row of 256 texels holds ({@code hero_list.glsl} GROUND_PER_ROW). */
-    public static final int PER_ROW = 2;
+    public static final int PER_ROW = 1;
     /** Ticks a grid stands before it is read again (est.: a crater digs and blocks fall within a second). */
     public static final int REFRESH_TICKS = 20;
     /** Smallest half size, m: a cell of about 1 m. */
@@ -312,11 +315,14 @@ public final class LowGround {
         out[at + 1] = (float) slope;
         out[at + 2] = (float) (cz - oz);
         out[at + 3] = (float) half;
-        for (int k = 0; k < N * N; k++) {
-            out[at + 4 + 2 * k] = (float) (stand[k] - oy);
-            out[at + 5 + 2 * k] = (float) (floor[k] - oy);
-        }
-        // the last texel's unused half
-        for (int k = 4 + 2 * N * N; k < 4 * TEXELS; k++) out[at + k] = 0;
+        int t = at + 4;
+        for (int j = 0; j < N; j++)
+            for (int i = 0; i + 1 < N; i++, t += 4) {
+                int k = j * N + i;
+                out[t] = (float) (stand[k] - oy);
+                out[t + 1] = (float) (floor[k] - oy);
+                out[t + 2] = (float) (stand[k + 1] - oy);
+                out[t + 3] = (float) (floor[k + 1] - oy);
+            }
     }
 }

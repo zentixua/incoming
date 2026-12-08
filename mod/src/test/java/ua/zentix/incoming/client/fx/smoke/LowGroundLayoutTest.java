@@ -47,12 +47,12 @@ class LowGroundLayoutTest {
         assertEquals(MushroomField.GROUND_ROW, c.get("GROUND_ROW"));
         // a row holds its grids, the nodes fit their texels, and every cloud of the hero rows has a grid
         assertTrue(LowGround.PER_ROW * LowGround.TEXELS <= MushroomField.WIDTH);
-        assertTrue(4 * (LowGround.TEXELS - 1) >= 2 * LowGround.N * LowGround.N);
+        assertEquals(1 + (LowGround.N - 1) * LowGround.N, LowGround.TEXELS);
         int clouds = MushroomField.HERO_ROWS * MushroomField.WIDTH / HeroShape.TEXELS;
         assertTrue(MushroomField.GROUND_ROWS * LowGround.PER_ROW >= clouds, "grids " + MushroomField.GROUND_ROWS * LowGround.PER_ROW + " for " + clouds);
     }
 
-    /** {@code hero.glsl} heroGroundNode and heroGround over the table: (stand, floor) at eye-relative x, z of grid k. */
+    /** {@code hero.glsl} heroGround over the table: (stand, floor) at eye-relative x, z of grid k. */
     private static double[] heroGround(float[] table, int k, double x, double z) {
         int row = k / LowGround.PER_ROW, col = (k % LowGround.PER_ROW) * LowGround.TEXELS;
         int at = (row * MushroomField.WIDTH + col) * 4;
@@ -62,25 +62,19 @@ class LowGroundLayoutTest {
         int i = Math.min((int) u, n - 2), j = Math.min((int) v, n - 2);
         double fu = u - i, fv = v - j;
         double[] out = new double[2];
-        for (int s = 0; s < 2; s++) {
-            double a = node(table, at, i, j, s) + (node(table, at, i + 1, j, s) - node(table, at, i, j, s)) * fu;
-            double b = node(table, at, i, j + 1, s) + (node(table, at, i + 1, j + 1, s) - node(table, at, i, j + 1, s)) * fu;
-            out[s] = a + (b - a) * fv;
-        }
+        // the texel of node i in row j (with node i + 1) and the one under it, mixed down then across
+        int t0 = at + 4 * (1 + j * (n - 1) + i), t1 = t0 + 4 * (n - 1);
+        double[] r = new double[4];
+        for (int c = 0; c < 4; c++) r[c] = table[t0 + c] + (table[t1 + c] - table[t0 + c]) * fv;
+        for (int s = 0; s < 2; s++) out[s] = r[s] + (r[2 + s] - r[s]) * fu;
         return out;
-    }
-
-    private static double node(float[] table, int at, int i, int j, int s) {
-        int k = j * LowGround.N + i, texel = at + 4 * (1 + k / 2);
-        // mix(t.xy, t.zw, odd)
-        return table[texel + 2 * (k % 2) + s];
     }
 
     @Test
     void theRayReadsTheGridsOwnGround() {
         Random r = new Random(7);
-        float[] table = new float[MushroomField.WIDTH * 4 * 3];
         LowGround[] grids = new LowGround[5];
+        float[] table = new float[MushroomField.WIDTH * 4 * ((grids.length + LowGround.PER_ROW - 1) / LowGround.PER_ROW)];
         double ox = 1003.5, oy = 70.25, oz = -2001.75;
         for (int k = 0; k < grids.length; k++) {
             double bx = 1000 + 40 * k, bz = -2000 - 25 * k, w = 10 + 30 * k;

@@ -234,14 +234,6 @@ float heroStemPeak(float h) {
     return 2.0 * heroT(4).w / (3.14159265 * r * r);
 }
 
-// the loaded cloud's ground node (i, j): its stand and floor (LowGround: two a texel, row by row). The node's half by a mask: a
-// vector indexed at run time goes through scratch memory on AMD's compiler
-vec2 heroGroundNode(int i, int j) {
-    int k = j * GROUND_N + i;
-    vec4 t = texelFetch(Sampler7, gGAt + ivec2(1 + k / 2, 0), 0);
-    return mix(t.xy, t.zw, float(k - k / 2 * 2));
-}
-
 // the ground under eye-relative xz the loaded cloud's low dust lies on (LowGround, read from the client's terrain cache over a
 // grid of its discs, bilinear between nodes; past the grid its edge): x the stand, where its profile stands (the lower sixth of
 // the surface over a node's cell, the heavy dust's own rule: streets and lower ground count, a pit does not), y the floor it fills
@@ -253,9 +245,11 @@ vec2 heroGround(vec2 xz) {
     vec2 u = clamp((xz - h.xz) / max(h.w, 1e-3) * 0.5 + 0.5, 0.0, 1.0) * float(GROUND_N - 1);
     ivec2 i = min(ivec2(u), ivec2(GROUND_N - 2));
     vec2 f = u - vec2(i);
-    vec2 a = mix(heroGroundNode(i.x, i.y), heroGroundNode(i.x + 1, i.y), f.x);
-    vec2 b = mix(heroGroundNode(i.x, i.y + 1), heroGroundNode(i.x + 1, i.y + 1), f.x);
-    return mix(a, b, f.y);
+    // a texel holds a node and its neighbour across (LowGround.write): two reads per point (four, each a node's half by a mask,
+    // took AMD's compiler 1 KB of code at every inlined read)
+    ivec2 at = gGAt + ivec2(1 + i.y * (GROUND_N - 1) + i.x, 0);
+    vec4 r = mix(texelFetch(Sampler7, at, 0), texelFetch(Sampler7, at + ivec2(GROUND_N - 1, 0), 0), f.y);
+    return mix(r.xy, r.zw, f.x);
 }
 
 // a low part's distance in its shape (skirt, ground dust: centre c, radius c.w, height h over the ground under the point, g,
@@ -727,14 +721,22 @@ float heroLightR() {
 vec4 heroLightDepths(vec3 p, int g) {
     float R = heroLightR(), h2 = 0.15 * R, h3 = 0.3 * R;
     if (g == 0) {
-        float sun = 0.0, away = 0.0;
-        if (PallSun.w > 0.0) {
-            sun = heroSmoothSum(p + gSun * h3) * (h3 - h2) + heroSmoothSum(p + gSun * (0.6 * R)) * (0.5 * R)
-                    + heroSmoothSum(p + gSun * (1.4 * R)) * (0.9 * R) + heroCapAbove(p, gSun, 2.3 * R);
-            away = heroSmoothSum(p - gSun * (0.5 * R)) * R;
+        // the envelope's samples in one loop the compiler keeps a loop (each inlines the whole envelope: nine written out took
+        // AMD's compiler 66 KB of code against 48): q 0-2 toward the sun, 3 away from it, 4-6 up, 7-8 down, each at its distance
+        // standing for its length
+        vec4 s = vec4(0.0);
+        for (int q = PallSun.w > 0.0 ? 0 : 4; q < 9 + int(min(PallHeroes, 0.0)); q++) {
+            vec3 dir = q < 3 ? gSun : q == 3 ? -gSun : q < 7 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, -1.0, 0.0);
+            float at = q == 0 || q == 4 ? h3 : q == 1 || q == 5 ? 0.6 * R : q == 2 ? 1.4 * R : q == 3 ? 0.5 * R : q == 7 ? 0.4 * R : 1.2 * R;
+            float len = q == 0 || q == 4 ? h3 - h2 : q == 1 ? 0.5 * R : q == 2 ? 0.9 * R : q == 5 ? 0.4 * R : q == 7 ? 0.6 * R : R;
+            float v = heroSmoothSum(p + dir * at) * len;
+            if (q < 3) s.x += v;
+            else if (q == 3) s.w += v;
+            else if (q < 7) s.y += v;
+            else s.z += v;
         }
-        float up = heroSmoothSum(p + vec3(0.0, h3, 0.0)) * (h3 - h2) + heroSmoothSum(p + vec3(0.0, 0.6 * R, 0.0)) * (0.4 * R)
-                + heroSmoothSum(p + vec3(0.0, 1.2 * R, 0.0)) * R;
+        float sun = s.x, away = s.w, up = s.y;
+        if (PallSun.w > 0.0) sun += heroCapAbove(p, gSun, 2.3 * R);
         // sky from above: a high cap hides only its share of the dome, R² / (R² + H²) (est.: a disc seen from below), so the
         // sky's depth takes the cap's depth through that share, not whole (a cap 50 m wide 200 m up hides ~6 % of the sky)
         float capUp = heroCapAbove(p, vec3(0.0, 1.0, 0.0), 2.2 * R);
@@ -742,8 +744,7 @@ vec4 heroLightDepths(vec3 p, int g) {
             float H = heroT(0).y - p.y, dome = R * R / (R * R + H * H);
             up += -log(1.0 - dome + dome * exp(-min(capUp, 30.0)));
         }
-        float down = heroSmoothSum(p - vec3(0.0, 0.4 * R, 0.0)) * (0.6 * R) + heroSmoothSum(p - vec3(0.0, 1.2 * R, 0.0)) * R;
-        return vec4(sun, up, down, away);
+        return vec4(sun, up, s.z, away);
     }
     vec4 d = vec4(0.0);
     if (g == 1 && !gMatter && gSun.y > 0.05) {
