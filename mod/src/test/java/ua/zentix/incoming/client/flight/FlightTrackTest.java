@@ -32,6 +32,43 @@ class FlightTrackTest {
         return p[0];
     }
 
+    /**
+     * A missile at 10 blocks/tick, shown by the client through its playout lag ({@link ua.zentix.incoming.entity.ArrivalQueue}),
+     * detonates at its target: the server sends no position for that tick, only the blast. The path ends on the blast's point on
+     * the impact tick, never short of it (it stopped 2–3 ticks of flight short, 20–30 blocks: the strike missed its block on
+     * screen) and never beyond it.
+     */
+    @Test
+    void pathEndsOnTheBlastPoint() {
+        FlightTrack t = new FlightTrack(ID, WeaponType.MISSILE, false);
+        ua.zentix.incoming.entity.ArrivalQueue q = new ua.zentix.incoming.entity.ArrivalQueue();
+        int impactTick = 40;
+        double x = 0;
+        for (int k = 1; k <= impactTick; k++) {
+            // the server's position of tick k − 1 reaches the client at tick k; the impact tick's never comes
+            if (k - 1 < impactTick) q.add(new ua.zentix.incoming.entity.ArrivalQueue.Sample(10.0 * (k - 1), 80, 0, 0, 0));
+            ua.zentix.incoming.entity.ArrivalQueue.Sample s = q.next(x, 80, 0, 0, 0);
+            if (s != null) x = s.x();
+            t.record(k, at(x, 10, 100 + k));
+        }
+        double blast = 10.0 * impactTick, shown = x;
+        assertTrue(blast - shown > 15, "the client shows the missile behind the server: " + shown);
+        t.impact(impactTick + 1, new Vec3(blast, 80, 0));
+        assertEquals(blast, x(t, t.deathTick()), 1e-6, "the path ends on the blast");
+        for (double time = impactTick; time <= t.deathTick(); time += 0.25) assertTrue(x(t, time) <= blast + 1e-6, "never beyond it");
+    }
+
+    /** A blast the flight cannot reach (another projectile's point, a stale packet) does not pull the path there. */
+    @Test
+    void farBlastPointIsNotJoined() {
+        FlightTrack t = new FlightTrack(ID, WeaponType.MISSILE, false);
+        t.record(10, at(0, 10, 100));
+        t.record(11, at(10, 10, 101));
+        t.impact(12, new Vec3(900, 80, 0));
+        double end = x(t, t.deathTick());
+        assertTrue(end >= 10 && end <= 20 + 1e-6, "no farther than its own flight: " + end);
+    }
+
     @Test
     void ticksBetweenPacketsFollowStraightLine() {
         FlightTrack t = new FlightTrack(ID, WeaponType.MISSILE, false);
@@ -84,6 +121,25 @@ class FlightTrackTest {
         t.record(40, at(300, 130));
         assertEquals(40, t.start(), 1e-9);
         assertEquals(300, x(t, 30), 1e-9);
+    }
+
+    @Test
+    void stallTheFlightExplainsIsOneLine() {
+        // a stalled connection: nothing for 17 ticks, then the backlog in one tick, first its oldest packet (a server tick after the
+        // last one), then the newest; the projectile flew straight on at 11.5 blocks a tick
+        FlightTrack t = new FlightTrack(ID, WeaponType.MISSILE, false);
+        t.record(10, at(0, 100));
+        t.record(12, at(23, 102));
+        t.record(29, at(46, 104));
+        t.record(29, at(230, 120));
+        assertEquals(10, t.start(), 1e-9, "history goes on through the stall");
+        assertEquals(23 + (230 - 23) * 0.5, x(t, 20.5), 1e-9, "the stall is the straight line between its samples");
+        // far from where the flight carries it (turned away out of hearing and back): history starts over
+        FlightTrack s = new FlightTrack(ID, WeaponType.MISSILE, false);
+        s.record(10, at(0, 100));
+        s.record(12, at(23, 102));
+        s.record(29, at(400, 120));
+        assertEquals(29, s.start(), 1e-9);
     }
 
     @Test

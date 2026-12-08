@@ -16,7 +16,8 @@ Particles and the effects layer: `client-fx.md`; models: `client-models.md`; sou
   plume), `sound/` (sound delay and Doppler: delay-equation solution, `EngineSound`; projectile track is
   `flight/FlightTrack` (shared by sound and distant visuals, registry `flight/FlightTracks`): from entity, otherwise
   `S2C.FarFlights` packets, one track per UUID; explosion packet `S2C.Blast` names the projectile, ending its track on
-  explosion tick (`FlightTrack.impact`); engine sounds until the front reaches the ear, then fades beneath it
+  explosion tick at the blast point when the flight explains the gap (`FlightTrack.impact`: the 2-tick playout lag leaves a
+  diving round 20–30 blocks short); engine sounds until the front reaches the ear, then fades beneath it
   (`ClientSounds.FADE`): the last distant-projectile packet can precede the explosion by several ticks, otherwise
   engine would stop before the front, leaving silence before explosion; `BlastSounds`: all explosion sound by range,
   charge from spec (`fx/BlastSource`, weapon in packet): within 640 blocks, perspectives of one recording `BlastMix`
