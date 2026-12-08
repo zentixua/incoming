@@ -133,8 +133,11 @@ paths:
   else sea level (`getBaseHeight` ~3 ms/point, never per tick; `Level.getSeaLevel` is always 63). May go down to 16
   blocks below the target (`BELOW_AIM`); ballistics below a risen floor hits the surface overhead, guided `climbs`;
   never below world bottom. Cave targets below the heightmap are unreachable.
-- Client position via `ArrivalQueue`, one per client tick (uneven packets, Flashback too, would jerk the chase camera):
-  predict on credit ≤ 2 ticks, length ≤ 2, jump > 64 blocks immediate (`ArrivalQueueTest`). Predict from the last
+- Client position via `ArrivalQueue`, played out on the server's clock (the n-th position received is server tick n):
+  even steps at the counted server rate, `LAG` 2 ticks behind, predicting ≤ `MAX_DEBT` 4 past the last position, ≤ 20
+  through a stall (none for two ticks) so its trail stays even, never backward (a hitch without a burst holds); after a
+  longer quiet spell the rate restarts, and a round that stood (launcher wait) shows the newest position; jump > 64
+  blocks immediate (`ArrivalQueueTest`). Predict from the last
   received position and its step; predicting from own position drifts hundreds of blocks at < 20 TPS. First-frame
   rotation from the spawn packet (`recreateFromPacket`), or the model turns from south.
 - Pitch capped ±89°: the residual drift follows the heading, so a vertical dive cannot catch a target behind it.

@@ -32,30 +32,130 @@ class ArrivalQueueTest {
         return out;
     }
 
+    /** Steps between consecutive positions, from the first move on. */
+    private static List<Double> steps(List<Double> x) {
+        List<Double> out = new ArrayList<>();
+        for (int k = 1; k < x.size(); k++) out.add(x.get(k) - x.get(k - 1));
+        return out;
+    }
+
+    private static void even(List<Double> x, double tolerance) {
+        for (double step : steps(x)) assertEquals(2.0, step, 2.0 * tolerance, "steps " + steps(x));
+    }
+
     @Test
-    void evenPacketsPassAsIs() {
-        assertEquals(List.of(2.0, 4.0, 6.0, 8.0), play(1, 1, 1, 1));
+    void evenPacketsPassEvenly() {
+        List<Double> x = play(1, 1, 1, 1, 1, 1);
+        even(x, 0.11);
+        assertEquals(12.0, x.getLast(), 2.0, "a tick behind the server at most");
     }
 
     @Test
     void missedTickGoesOnByLastStep() {
-        // without queue: 2, 2, 6, 8 - stands tick and jumps two steps
-        assertEquals(List.of(2.0, 4.0, 6.0, 8.0), play(1, 0, 2, 1));
+        even(play(1, 1, 0, 2, 1, 1, 1), 0.11);
     }
 
     @Test
-    void burstQueuesOneTickBehind() {
-        // two packages at once: the projectile goes step by step, lagging behind by a tick, until the pass eats up the reserve
-        assertEquals(List.of(2.0, 4.0, 6.0, 8.0, 10.0, 12.0), play(1, 2, 1, 1, 0, 1));
+    void burstGoesOnEvenly() {
+        even(play(1, 2, 1, 1, 0, 1, 1), 0.11);
+    }
+
+    /**
+     * A stall (a full TCP window, a server pause): no position for 0.5–0.8 s, then all of them at once. The projectile flies on
+     * through it by its step and goes on from the server's positions: even steps, so the trail laid from them is even
+     * (standing through it laid the still ticks' matter in one bead).
+     */
+    @Test
+    void stallGoesOnByTheFlight() {
+        int[] packets = new int[40];
+        java.util.Arrays.fill(packets, 1);
+        for (int k = 10; k < 24; k++) packets[k] = 0;
+        packets[24] = 15;
+        List<Double> x = play(packets);
+        even(x, 0.11);
+        assertEquals(2.0 * 40, x.getLast(), 2.0 * 2, "back near the server");
+    }
+
+    /** A connection over the internet: packets late by 60–200 ms with a long tail and a stall now and then; even steps. */
+    @Test
+    void internetTimingKeepsEvenSteps() {
+        java.util.Random r = new java.util.Random(7);
+        int ticks = 1200;
+        int[] packets = new int[ticks];
+        double server = 0, line = 0;
+        for (int n = 0; n < ticks - 40; n++) {
+            server += 50 + 15 * r.nextGaussian();
+            double delay = 60 + 40 * -Math.log(1 - r.nextDouble());
+            if (r.nextDouble() < 1 / 240.0) delay += 500 + 300 * r.nextDouble();
+            line = Math.max(line, server + delay);
+            int at = (int) Math.ceil(line / 50);
+            if (at < ticks) packets[at]++;
+        }
+        List<Double> x = play(packets);
+        double worst = 0;
+        int at = 0;
+        for (int k = 20; k < ticks - 60; k++) {
+            double off = Math.abs(steps(x).get(k) / 2 - 1);
+            if (off > worst) {
+                worst = off;
+                at = k;
+            }
+        }
+        StringBuilder around = new StringBuilder();
+        for (int k = Math.max(0, at - 25); k < Math.min(ticks, at + 5); k++) around.append(packets[k]).append(':').append(String.format(java.util.Locale.ROOT, "%.2f ", steps(x).get(k)));
+        assertTrue(worst < 0.5, "steps within half a step of the flight's, worst " + worst + " at " + at + ": " + around);
+        // a step stood still or doubled is what a bead is made of
+        long uneven = steps(x).subList(20, ticks - 60).stream().filter(s -> Math.abs(s / 2 - 1) > 0.2).count();
+        assertTrue(uneven < (ticks - 80) / 50, uneven + " steps off by over a fifth");
     }
 
     @Test
-    void longStallStandsAfterDebt() {
-        // the server costs 4 tick: two ticks with the forecast, then stand; then catches up in batches at once
-        List<Double> x = play(1, 1, 0, 0, 0, 0, 5, 1);
-        assertEquals(List.of(2.0, 4.0, 6.0, 8.0, 8.0, 8.0), x.subList(0, 6));
-        // for the debt, two packets were missed, extra old ones too: no further than a tick from the server
-        assertEquals(16.0, x.get(7), 2.0);
+    void longStallStandsAfterPrediction() {
+        // the server's positions stop for good: the projectile flies on for at most MAX_PREDICT ticks, then stands
+        int[] packets = new int[90];
+        packets[0] = packets[1] = packets[2] = 1;
+        List<Double> x = play(packets);
+        assertEquals(x.get(3 + ArrivalQueue.MAX_PREDICT + 2), x.getLast());
+        assertTrue(x.getLast() <= 2.0 * (3 + ArrivalQueue.MAX_PREDICT) + 1e-9);
+    }
+
+    /**
+     * A round standing on its launcher: the server sends a still entity's position every 60 ticks, then one a tick once it moves.
+     * It leaves its tube from where it stood, in even steps, never ahead of the server by more than {@link ArrivalQueue#MAX_DEBT}
+     * (counting the standing spell as stalls flew it out tens of blocks ahead and then skipped back).
+     */
+    @Test
+    void standingRoundLeavesItsTubeEvenly() {
+        ArrivalQueue q = new ArrivalQueue();
+        double x = 0, sent = 0;
+        List<Double> flight = new ArrayList<>();
+        for (int t = 0; t < 400; t++) {
+            boolean moving = t >= 300;
+            if (moving) q.add(at(sent += 2));
+            else if (t % 60 == 0) q.add(at(sent));
+            ArrivalQueue.Sample s = q.next(x, 64, 0, 0, 0);
+            if (s != null) x = s.x();
+            assertTrue(x <= sent + 2 * ArrivalQueue.MAX_DEBT + 1e-9, "tick " + t + ": " + x + " against the server's " + sent);
+            if (!moving) assertEquals(0.0, x, "tick " + t + ": stands");
+            else flight.add(x);
+        }
+        even(flight.subList(3, flight.size()), 0.11);
+    }
+
+    /**
+     * A server hitch that skips its ticks (no burst follows): the clock flew on through the quiet, so it is ahead when positions
+     * resume; it holds there, never backward, until they reach it, then goes on at the server's pace.
+     */
+    @Test
+    void hitchWithoutBurstNeverRunsBackOrFarAhead() {
+        int[] packets = new int[120];
+        java.util.Arrays.fill(packets, 1);
+        for (int k = 40; k < 70; k++) packets[k] = 0;
+        List<Double> x = play(packets);
+        for (double step : steps(x)) assertTrue(step >= 0, "never backward: " + steps(x));
+        double server = 2.0 * (120 - 30);
+        assertTrue(x.getLast() <= server + 2 * ArrivalQueue.MAX_DEBT, "back with the server: " + x.getLast() + " against " + server);
+        even(x.subList(70 + ArrivalQueue.MAX_PREDICT + 5, x.size()), 0.11);
     }
 
     @Test
@@ -63,7 +163,7 @@ class ArrivalQueueTest {
         ArrivalQueue q = new ArrivalQueue();
         q.add(at(2));
         assertEquals(2.0, q.next(0, 64, 0, 0, 0).x());
-        assertEquals(4.0, q.next(2, 64, 0, 0, 0).x());  // in debt
+        assertEquals(2.0, q.next(2, 64, 0, 0, 0).x());  // one position: no step to fly on by
         q.add(at(500));
         ArrivalQueue.Sample s = q.next(4, 64, 0, 0, 0);
         assertEquals(500.0, s.x());
@@ -96,8 +196,8 @@ class ArrivalQueueTest {
 
     @Test
     void missedTickWithoutCatchUpGoesOnEvenly() {
-        // skip tick without catching up: then the projectile goes tick ahead of the last place, exactly in step
-        assertEquals(List.of(2.0, 4.0, 6.0, 8.0, 10.0, 12.0), play(1, 0, 1, 1, 1, 1));
+        // a server tick skipped for good: the projectile goes on evenly, a tick further behind the server
+        even(play(1, 1, 0, 1, 1, 1, 1, 1), 0.11);
     }
 
     @Test
