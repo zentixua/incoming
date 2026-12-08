@@ -65,6 +65,8 @@ public final class ScarQueue {
         int held;
         /** Due: in ready queue ({@link #readySeen}/{@link #readyUnseen}), not {@link #byDue}. */
         boolean ready;
+        /** Waits for room in the ruin pool ({@link #poolWait}), in neither {@link #byDue} nor a ready queue. */
+        boolean pooled;
         /** Awaiting neighbors (loaded-world edge): may never contribute detonation work. */
         boolean waitsNeighbours;
         /** Awaited neighbor radius ({@link #waitNeighbours}; 0 if chunk itself below full loading). */
@@ -150,6 +152,15 @@ public final class ScarQueue {
      * ~10 a tick, 18-30 ticks behind the wave; 12 ms about doubles that pace, still only while visible ruins wait.
      */
     static final long SEEN_BUSY_NANOS = 12_000_000L;
+    /**
+     * Unseen chunks whose background plan the ruin pool has no room for, by wave arrival: as room appears the earliest
+     * waves take it ({@link #releasePool}), as when every waiting chunk retried each tick, without inspecting them all.
+     * Retries on independent timers hand a freed slot to whichever chunk comes due first: the nearest chunk of a 1 kt
+     * burst on a two-thread pool then waits about twice as long (mean 145 against 74 ticks, {@code nuke_pipeline}).
+     */
+    private final PriorityQueue<Job> poolWait = new PriorityQueue<>(Comparator.<Job>comparingLong(j -> j.wave).thenComparingLong(j -> j.chunk));
+    /** Tick of the last full release of {@link #poolWait} (every {@link #ADMIT_RETRY} ticks). */
+    private long poolSweep = Long.MIN_VALUE;
     /** Retry delay for chunk/neighbors below full loading, ticks. */
     private static final int NEIGHBOUR_RETRY = 10;
     /**
@@ -309,6 +320,38 @@ public final class ScarQueue {
         return jobs.size();
     }
 
+    private void pool(Job job) {
+        job.pooled = true;
+        poolWait.add(job);
+    }
+
+    /**
+     * Waiting unseen chunks back to the ready queue, earliest wave first: as many as the pool has room for beside the
+     * window places, or all every {@link #ADMIT_RETRY} ticks (a chunk a player came to see, a detonation whose plans were
+     * collected meanwhile). Each re-checks admission in {@link #work}; one refused again waits again.
+     */
+    private void releasePool(ServerLevel level, long now) {
+        if (poolWait.isEmpty()) return;
+        int room = RuinWorkers.capacity() - RuinWorkers.inFlight(RuinWorkers.Priority.NEAR) - assembling.size();
+        if (now - poolSweep >= ADMIT_RETRY) {
+            poolSweep = now;
+            room = poolWait.size();
+        }
+        if (room <= 0) return;
+        List<Job> out = new ArrayList<>(Math.min(room, poolWait.size()));
+        while (out.size() < room && !poolWait.isEmpty()) {
+            Job job = poolWait.poll();
+            job.pooled = false;
+            if (jobs.get(job.chunk) == job) out.add(job);
+        }
+        // to the queue's head in wave order: an unseen job behind due jobs would wait out the tick's budget
+        for (int i = out.size() - 1; i >= 0; i--) {
+            Job job = out.get(i);
+            job.ready = true;
+            (watched(level, new ChunkPos(job.chunk)) ? readySeen : readyUnseen).addFirst(job);
+        }
+    }
+
     /**
      * Whether an unseen chunk may read (or keep reading) the window of its background plan: its detonation takes another
      * task, and the chunk holds a place or the pool admits another plan and a place is free. Places of chunks gone or not
@@ -379,7 +422,7 @@ public final class ScarQueue {
         }
         for (Job j : background) if (jobs.get(j.chunk) == j) inBackground++;
         return jobs.size() + " jobs (" + neighbours + " wait neighbours, " + held + " hold tickets, " + inBackground + " in background, "
-                + ready + " ready, " + due + " due, " + later + " before their wave; " + ahead + " detonations ahead)";
+                + ready + " ready, " + due + " due, " + poolWait.size() + " wait the pool, " + later + " before their wave; " + ahead + " detonations ahead)";
     }
 
     /**
@@ -676,15 +719,15 @@ public final class ScarQueue {
         if (job == null) {
             job = new Job(key, !underHold.containsKey(key));
             jobs.put(key, job);
-        } else if (!job.ready) {
+        } else if (!job.ready && !job.pooled) {
             byDue.remove(job);
         }
         if (job.events.stream().noneMatch(e -> e.id() == d.id())) {
             job.events.add(d);
             job.events.sort(Comparator.comparingInt(Detonation::id));
         }
-        // ready queue means already due; newer detonation taken next
-        if (job.ready) return;
+        // ready queue means already due; newer detonation taken next; a pooled job keeps its place in the pool's order
+        if (job.ready || job.pooled) return;
         job.due = job.wave = due(job.events.get(job.event), chunk.getPos());
         byDue.add(job);
         lookAheadLater(job);
@@ -793,6 +836,11 @@ public final class ScarQueue {
             job.asked = now;
             // player awaiting unseen queued chunk (became visible after due, teleport): promote to visible
             if (job.ready && readyUnseen.remove(job)) readySeen.add(job);
+            else if (job.pooled && poolWait.remove(job)) {
+                job.pooled = false;
+                job.ready = true;
+                readySeen.add(job);
+            }
         }
         return now - job.asked < WITHHOLD_LIMIT;
     }
@@ -895,7 +943,8 @@ public final class ScarQueue {
         Job job = jobs.remove(pos.toLong());
         if (job != null) release(level, job);
         // ready queue removes lazily: process job only if still in jobs
-        if (job != null && !job.ready) byDue.remove(job);
+        // pool wait removes lazily too
+        if (job != null && !job.ready && !job.pooled) byDue.remove(job);
         logs.remove(pos.toLong());
     }
 
@@ -943,6 +992,7 @@ public final class ScarQueue {
         jobs.clear();
         assembling.clear();
         byDue.clear();
+        poolWait.clear();
         ahead.clear();
         planAhead.clear();
         planAheadReading.clear();
@@ -1117,6 +1167,7 @@ public final class ScarQueue {
         }
         // second pass of a tick (work after workSeen): one tick early only for jobs not retried this tick, which
         // carry due = now + 1 and would be inspected again before their retry tick
+        releasePool(level, now);
         long horizon = queueTick == now ? now : now + EARLY;
         while (!byDue.isEmpty() && byDue.peek().due <= horizon) {
             Job job = byDue.poll();
@@ -1558,11 +1609,14 @@ public final class ScarQueue {
             return LOOKED;
         }
         if (submit && !seen && !windowAdmitted(level, job, ctx, d.id(), now)) {
-            // the pool takes no more unseen plans: read no window for it (its snapshots would wait in the detonation's
-            // memory) and look again when a task may have finished
+            // the pool or the detonation takes no more unseen plans: read no window for it (its snapshots would wait in
+            // the detonation's memory); wait for pool room in wave order, or look again when a plan may be collected
             waited(job, NukeDiag.Wait.ADMIT);
-            job.due = now + ADMIT_RETRY;
-            byDue.add(job);
+            if (ctx.takesTask()) pool(job);
+            else {
+                job.due = now + ADMIT_RETRY;
+                byDue.add(job);
+            }
             return LOOKED;
         }
         int reading = submit ? ctx.requestWindow(level, pos, priority) : 0;
@@ -1575,7 +1629,13 @@ public final class ScarQueue {
             // neighbor snapshots reading or detonation has too many tasks: retry next tick (a visible chunk) or when a
             // task may have finished
             waited(job, reading > 0 ? NukeDiag.Wait.WINDOW : NukeDiag.Wait.ADMIT);
-            job.due = now + (reading > 0 || seen ? 1 : ADMIT_RETRY);
+            if (reading == 0 && !seen) {
+                // the pool filled while the window was read: wait for room in wave order
+                leaveAssembly(level, job.chunk);
+                pool(job);
+                return LOOKED;
+            }
+            job.due = now + 1;
             byDue.add(job);
             return LOOKED;
         }

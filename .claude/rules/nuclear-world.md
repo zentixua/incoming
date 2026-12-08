@@ -25,12 +25,14 @@ paths:
     chunks wait 38 ticks).
   - An unseen chunk reads its background-plan window only while the pool admits a plan and its detonation takes
     another task (`RuinContext.takesTask`), at most `RuinWorkers.capacity` windows assembling per dimension
-    (`ScarQueue.assembling`), and retries a full pool or a refused submit after `ADMIT_RETRY` (20) ticks without its
+    (`ScarQueue.assembling`); a detonation's refused submit retries after `ADMIT_RETRY` (20) ticks without its
     place. A window read per waiting chunk keeps 25 snapshots each in every detonation over a bot-held area (680–750
     windows in one detonation against a pool of 8), and ~500 pool-full re-inspections a tick take the lane: dozens of
     detonations close settlement admission for good (`nuke_settle_windows`, bench `nuke_settle_series`). A detonation
     jammed by uncollected plans holding places would stall every other detonation's unseen ruins
-    (`nuke_settle_jammed`).
+    (`nuke_settle_jammed`). Chunks refused by a full pool wait in `ScarQueue.poolWait` by wave arrival and take room
+    earliest wave first (`releasePool`, all every `ADMIT_RETRY` ticks); retries on independent timers hand freed slots
+    out of wave order and double the nearest chunk's wait on a two-thread pool (`detonationRunsBudgetedQueue`).
   - Planless visible chunks get a background plan `PLAN_AHEAD` (300) ticks before the wave, own stage after urgent flash
     layers, before craters, bounded by heap guard and view, not the preparation cap (precheck-only planning: 1 Mt
     flight-less, 2 FPS, ruins 58 ticks late; `seenChunkPlannedLongBeforeWave`). Windows still reading wait aside
