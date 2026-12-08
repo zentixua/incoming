@@ -28,7 +28,7 @@ public final class IcbmArrivalGameTests {
         c.nukeEffectsScale.set(0.01);
         c.nukeFires.set(false);
         StrikeGameTests.afterTest(h, () -> {
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
             c.nukeEffectsScale.set(scale); c.scalePreset.set(preset); c.nukeFires.set(fires);
         });
         BlockPos at = h.absolutePos(new BlockPos(24, 3, 24));

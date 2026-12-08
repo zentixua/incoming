@@ -93,8 +93,8 @@ class GroundDustTest {
                 double r0 = outer * Math.pow((double) i / n, 2), r1 = outer * Math.pow((i + 1.0) / n, 2), r = 0.5 * (r0 + r1);
                 sum += DustModel.chemical(r, 0, y, ball).mass() * Math.PI * (r1 * r1 - r0 * r0);
             }
-            GroundDust g = new CloudModel(BlastSource.of(kg > 100 ? WeaponType.MISSILE : WeaponType.DRONE, false), DAY).ground;
-            if (kg == 6.4) g = new CloudModel(BlastSource.of(WeaponType.ROCKET, false), DAY).ground;
+            GroundDust g = new CloudModel(BlastSource.of(kg > 100 ? WeaponType.MISSILE : WeaponType.DRONE, false), DAY).ground();
+            if (kg == 6.4) g = new CloudModel(BlastSource.of(WeaponType.ROCKET, false), DAY).ground();
             assertEquals(1, (g.total + g.underBall(1e3)) / sum, 0.05, kg + " kg: raised by the layer against the integral of the law");
         }
     }
@@ -108,11 +108,11 @@ class GroundDustTest {
         CloudModel m = new CloudModel(BlastSource.of(WeaponType.DRONE, false), DAY);
         double before = -1;
         for (double t : new double[]{0, 0.002, 0.005, 0.01, 0.03, 0.06, 0.1, 0.2, 0.3, 1}) {
-            double front = m.ground.front(t), mass = 0;
+            double front = m.ground().front(t), mass = 0;
             for (double[] b : waveBlobs(m, t)) {
                 if (b[6] <= 0 || b[5] > 0 || b[1] > 2 * b[4] + 0.5) continue; // dust near the ground (cloud and stem - higher)
                 mass += b[6];
-                double r = Math.hypot(b[0] - m.ground.drift(t, b[1])[0], b[2] - m.ground.drift(t, b[1])[1]);
+                double r = Math.hypot(b[0] - m.ground().drift(t, b[1])[0], b[2] - m.ground().drift(t, b[1])[1]);
                 // visible edge of billows (thickness at the edge - 0,05: for a thick one ~3,7σ, no further than 4σ) - not behind the front
                 assertTrue(r + GroundDust.EDGE_SIGMAS * b[3] <= front + 0.5, "t " + t + ": billows on " + r + " m, σ " + b[3] + " - behind the front " + front);
                 if (t <= 0.1) assertTrue(b[4] < 1, "t " + t + ": σ of the layer vertically " + b[4] + " — Kuhl, decimeters");
@@ -139,14 +139,14 @@ class GroundDustTest {
         for (double hob : new double[]{CloudModel.CRATER_HOB * ball * 1.5, 10, 45, 100, 300}) {
             CloudModel m = new CloudModel(sam, DAY, false, hob);
             assertEquals(0, m.dust, hob + " m: no dust crater");
-            if (hob > ball) assertEquals(0, m.ground.underBall(10), hob + " m: the ball does not touch the earth");
+            if (hob > ball) assertEquals(0, m.ground().underBall(10), hob + " m: the ball does not touch the earth");
             for (double t : new double[]{0.05, 0.1, 0.5, 1, 3, 10, 30}) {
                 double aloft = 0;
                 for (double[] b : blobs(m, t)) if (b[6] > 0 && b[1] + hob > 3 * b[4] + 10) aloft += b[6];
                 // rupture at flight altitude Shahed and above: dust in the air (above the layer near the ground) - less than 0,1 kg: no cloud of dust at the
                 //  rupture point, no “plate”; below - the stem suction can raise the dust of the layer (the law of the nuke)
                 if (hob >= 45) assertTrue(aloft < 0.1, hob + " m, t " + t + ": dust in the air " + aloft + " kg");
-                if (hob >= 100) assertTrue(m.ground.total < 0.5, hob + " m: dust near the ground " + m.ground.total + " kg (Shahed has hundreds on the ground)");
+                if (hob >= 100) assertTrue(m.ground().total < 0.5, hob + " m: dust near the ground " + m.ground().total + " kg (Shahed has hundreds on the ground)");
             }
         }
     }
@@ -172,7 +172,7 @@ class GroundDustTest {
     void grassHoldsTheSoil() {
         BlastSource s = BlastSource.of(WeaponType.DRONE, false);
         CloudModel bare = new CloudModel(s, DAY, false, 0, GroundDust.Ground.BARE), meadow = new CloudModel(s, DAY, false, 0, GroundDust.Ground.uniform(0, 1));
-        assertTrue(meadow.ground.total < 0.25 * bare.ground.total, "meadow " + meadow.ground.total + " against " + bare.ground.total);
+        assertTrue(meadow.ground().total < 0.25 * bare.ground().total, "meadow " + meadow.ground().total + " against " + bare.ground().total);
         DustModel.Column far = DustModel.chemical(20, 0, CloudModel.equivalentKt(50), 6.3, DustModel.Surface.COVERED);
         assertTrue(far.soil() * DustModel.K_MIX < 0.01, "in the meadow at 20 m there is almost no dust: thick " + far.soil() * DustModel.K_MIX);
     }
@@ -189,9 +189,9 @@ class GroundDustTest {
         int land = 0;
         for (double t : new double[]{0.1, 1, 3}) {
             // Test the wave's source, not land-origin crushed material that can be thrown/carried over water.
-            for (double[] b : layer(m.ground, t)) {
+            for (double[] b : layer(m.ground(), t)) {
                 if (b[5] <= 0) continue;
-                double[] d = m.ground.drift(t, b[1]);
+                double[] d = m.ground().drift(t, b[1]);
                 double ang = Math.atan2(b[2] - d[1], b[0] - d[0]);
                 if (ang < 0) ang += 2 * Math.PI;
                 int sector = (int) (ang / (2 * Math.PI) * GroundDust.SECTORS);
@@ -215,7 +215,7 @@ class GroundDustTest {
         }
         CloudModel m = new CloudModel(BlastSource.of(WeaponType.MISSILE, false), DAY, false, 0, new GroundDust.Ground(loose, covered));
         CloudModel open = new CloudModel(BlastSource.of(WeaponType.MISSILE, false), DAY, false, 0, GroundDust.Ground.BARE);
-        assertTrue(m.ground.total < 0.3 * open.ground.total, "beach " + m.ground.total + " against a bare field " + open.ground.total);
+        assertTrue(m.ground().total < 0.3 * open.ground().total, "beach " + m.ground().total + " against a bare field " + open.ground().total);
     }
 
     /**
@@ -226,7 +226,7 @@ class GroundDustTest {
     void dustStaysAtTheGround() {
         CloudModel m = new CloudModel(BlastSource.of(WeaponType.DRONE, false), DAY);
         assertTrue(m.groundTauForTest(30) > 0.5, "30 s: layer visible, " + m.groundTauForTest(30));
-        assertTrue(m.ground.life > 120, "the layer lives for minutes: " + m.ground.life);
+        assertTrue(m.ground().life > 120, "the layer lives for minutes: " + m.ground().life);
         double low = Double.MAX_VALUE;
         for (double[] b : blobs(m, 30)) if (b[6] > 0 && b[5] == 0) low = Math.min(low, b[1]);
         assertTrue(low < 0.5 * m.height(30), "the earth has dust, and not just a cloud: " + low + " against " + m.height(30));
@@ -244,7 +244,7 @@ class GroundDustTest {
     void crushedMaterialAtAnEdgeStartsAtTheImpactBeforeFalling() {
         CloudModel.Air air = new CloudModel.Air(CloudModel.N_STANDARD, 4, 0, 0.1, (int) Stability.C, 0.5);
         // The impact is on a narrow ledge. Every 3 m band sample already sees the street 15 m below it.
-        var dust = new CloudModel(BlastSource.of(WeaponType.DRONE, false), air, false, 0, house(1)).crushed;
+        var dust = new CloudModel(BlastSource.of(WeaponType.DRONE, false), air, false, 0, house(1)).crushed();
         var first = layer(dust, 0.1);
         assertTrue(!first.isEmpty());
         for (double[] b : first) assertTrue(b[1] - 0.8 * b[4] > -1, "not born on the street below the impact");
@@ -271,7 +271,7 @@ class GroundDustTest {
                 GroundDust.Ground.filled(0), (x, z) -> 0);
         for (WeaponType w : List.of(WeaponType.DRONE, WeaponType.MISSILE)) {
             BlastSource src = BlastSource.of(w, false);
-            GroundDust dust = new CloudModel(src, calm, false, 0, flat).crushed;
+            GroundDust dust = new CloudModel(src, calm, false, 0, flat).crushed();
             double reach = GroundDust.SKIRT_R0 * 2 * Math.cbrt(src.chargeKg());
             double last = 0;
             for (double t = 0.05; t <= 2 + 1e-9; t += 0.05) {
@@ -308,10 +308,10 @@ class GroundDustTest {
                 GroundDust.Ground.filled(0), (x, z) -> 0);
         CloudModel townModel = new CloudModel(BlastSource.of(WeaponType.DRONE, false), calm, false, 0, streets),
                 fieldModel = new CloudModel(BlastSource.of(WeaponType.DRONE, false), calm, false, 0, field);
-        GroundDust inTown = townModel.crushed, inField = fieldModel.crushed;
+        GroundDust inTown = townModel.crushed(), inField = fieldModel.crushed();
         // the skirt also takes its share of the surface dust under the fireball, which follows the surfaces there
-        assertEquals(inField.total - CloudModel.SKIRT_SHARE * fieldModel.ground.underBall(CloudModel.LIFE_MAX),
-                inTown.total - CloudModel.SKIRT_SHARE * townModel.ground.underBall(CloudModel.LIFE_MAX), 1e-9 * inField.total);
+        assertEquals(inField.total - CloudModel.SKIRT_SHARE * fieldModel.ground().underBall(CloudModel.LIFE_MAX),
+                inTown.total - CloudModel.SKIRT_SHARE * townModel.ground().underBall(CloudModel.LIFE_MAX), 1e-9 * inField.total);
         // billows that the player sees (review of R468: the direction was chosen at the original radii, and the billows were stretched by range
         //  and drain - at the impact in 6,5 m from the intersection 8 from 22 the middles were in houses): to 2 s in calm in the middle of all noticeable
         //  skirt puffs - on the pavement (at the edge - up to a meter), and at the intersection, and in the streets next to it
@@ -319,7 +319,7 @@ class GroundDustTest {
             GroundDust.Relief shifted = (x, z) -> town.at(x + at[0], z + at[1]);
             GroundDust.Ground g = new GroundDust.Ground(GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), GroundDust.Ground.filled(1),
                     GroundDust.Ground.filled(0), shifted);
-            GroundDust d = new CloudModel(BlastSource.of(WeaponType.DRONE, false), calm, false, 0, g).crushed;
+            GroundDust d = new CloudModel(BlastSource.of(WeaponType.DRONE, false), calm, false, 0, g).crushed();
             int seen = 0;
             for (double t = 0.25; t <= 2 + 1e-9; t += 0.25) {
                 for (double[] c : layer(d, t)) {
@@ -392,7 +392,7 @@ class GroundDustTest {
             for (int b = 0; b < GroundDust.BANDS.length; b++) h[k][b] = house.at(GroundDust.BANDS[b] * Math.cos(ang), GroundDust.BANDS[b] * Math.sin(ang));
         }
         GroundDust.Ground g = new GroundDust.Ground(GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), GroundDust.Ground.filled(1), h, house);
-        GroundDust dust = new CloudModel(BlastSource.of(WeaponType.DRONE, false), air, false, 0, g).crushed;
+        GroundDust dust = new CloudModel(BlastSource.of(WeaponType.DRONE, false), air, false, 0, g).crushed();
         for (double t = 0.25; t <= 30; t += 0.25) {
             for (double[] b : layer(dust, t)) {
                 double base = b[1] - 0.8 * b[4];
@@ -519,7 +519,7 @@ class GroundDustTest {
         GroundDust.Ground g = new GroundDust.Ground(GroundDust.Ground.filled(0), GroundDust.Ground.filled(0),
                 GroundDust.Ground.filled(1), GroundDust.Ground.filled(0), town);
         CloudModel.Air breeze = new CloudModel.Air(CloudModel.N_STANDARD, wind[0], wind[1], 0.1, (int) Stability.C, 0.5);
-        return new CloudModel(BlastSource.of(WeaponType.DRONE, false), breeze, false, 0, g).crushed;
+        return new CloudModel(BlastSource.of(WeaponType.DRONE, false), breeze, false, 0, g).crushed();
     }
 
     private static List<double[]> layer(GroundDust g, double t) {
@@ -557,7 +557,7 @@ class GroundDustTest {
         for (double drop : new double[]{0, 20}) {
             GroundDust.Ground flat = new GroundDust.Ground(GroundDust.Ground.filled(1), GroundDust.Ground.filled(0), GroundDust.Ground.filled(0),
                     GroundDust.Ground.filled(-drop), (x, z) -> -drop);
-            GroundDust a = new CloudModel(s, DAY, false, 0, flat).ground, b = new CloudModel(s, DAY, false, drop, GroundDust.Ground.BARE).ground;
+            GroundDust a = new CloudModel(s, DAY, false, 0, flat).ground(), b = new CloudModel(s, DAY, false, drop, GroundDust.Ground.BARE).ground();
             assertEquals(b.total, a.total, 1e-9 * b.total);
             for (double t : new double[]{0.1, 1, 10, 60}) {
                 List<double[]> la = layer(a, t), lb = layer(b, t);
@@ -598,7 +598,7 @@ class GroundDustTest {
             for (double wind : new double[]{4, 0}) for (boolean crushed : new boolean[]{false, true}) {
                 CloudModel.Air air = new CloudModel.Air(CloudModel.N_STANDARD, wind, 0, 0.1, (int) Stability.C, 0.5);
                 CloudModel model = new CloudModel(BlastSource.of(WeaponType.DRONE, false), air, false, 0, house(roof));
-                GroundDust dust = crushed ? model.crushed : model.ground;
+                GroundDust dust = crushed ? model.crushed() : model.ground();
                 List<Double> ts = nodes(1, 180);
                 int n = layer(dust, ts.getFirst()).size();
                 double[] lifted = new double[n], crossed = new double[n], last = new double[n];
@@ -668,7 +668,7 @@ class GroundDustTest {
         for (double wind : new double[]{0.5, 2, 5}) {
             CloudModel.Air air = new CloudModel.Air(CloudModel.N_STANDARD, wind, 0, 0.1, (int) Stability.D, 0.5);
             CloudModel model = new CloudModel(BlastSource.of(WeaponType.DRONE, false), air, false, 0, GroundDust.Ground.read(cells, tiles, y, none, cells));
-            for (GroundDust dust : List.of(model.ground, model.crushed)) {
+            for (GroundDust dust : List.of(model.ground(), model.crushed())) {
                 double high = 0, all = 0;
                 for (double[] b : layer(dust, 170)) {
                     all += b[6];
@@ -706,7 +706,7 @@ class GroundDustTest {
         BlastSource s = BlastSource.of(WeaponType.MISSILE, false);
         GroundDust.Ground stone = new GroundDust.Ground(GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), GroundDust.Ground.filled(1),
                 GroundDust.Ground.filled(Double.NaN), GroundDust.Relief.UNKNOWN);
-        GroundDust hard = new CloudModel(s, DAY, false, 0, stone).ground, bare = new CloudModel(s, DAY, false, 0, GroundDust.Ground.BARE).ground;
+        GroundDust hard = new CloudModel(s, DAY, false, 0, stone).ground(), bare = new CloudModel(s, DAY, false, 0, GroundDust.Ground.BARE).ground();
         double outer = HobBlast.rangeFor(GroundDust.OUTER_PSI, 0, CloudModel.equivalentKt(s.chargeKg()));
         assertTrue(hard.total + hard.underBall(1e3) <= DustModel.Surface.HARD.supply() * Math.PI * outer * outer * 1.0001, "no more than settled dust");
         assertTrue(hard.total < 0.05 * bare.total, "stone " + hard.total + " against bare ground " + bare.total);
@@ -718,7 +718,7 @@ class GroundDustTest {
      */
     @Test
     void dustSheetSlumpsLikeAGravityCurrent() {
-        GroundDust g = new CloudModel(BlastSource.of(WeaponType.DRONE, false), CloudModel.Air.STANDARD).ground;
+        GroundDust g = new CloudModel(BlastSource.of(WeaponType.DRONE, false), CloudModel.Air.STANDARD).ground();
         double r2 = (Math.pow(g.stretch(1.5), 2) - Math.pow(g.stretch(1), 2)) * g.slumpFrom / 0.5;
         double law = 2 * GroundDust.FR * Math.sqrt(CloudModel.G * g.total / (Math.PI * CloudModel.RHO));
         assertTrue(r2 <= law * 1.02 && r2 > 0.6 * law, "d(R²)/dt " + r2 + " against the law over all the dust raised " + law);
@@ -743,7 +743,7 @@ class GroundDustTest {
                 return x > 40 && x < 70 && Math.abs(z) < 15 ? 0 : -15;
             };
             GroundDust.Ground g = new GroundDust.Ground(GroundDust.Ground.filled(1), GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), h, relief);
-            GroundDust dust = new CloudModel(BlastSource.of(WeaponType.DRONE, false), air, false, 0, g).ground;
+            GroundDust dust = new CloudModel(BlastSource.of(WeaponType.DRONE, false), air, false, 0, g).ground();
             // with 3 s: in the first seconds the place of billows in the frame is sandwiched by the wave front and does not coincide with the path
             List<Double> ts = nodes(3, 120);
             for (double t : nodes(0.25, 3)) layer(dust, t);
@@ -785,7 +785,7 @@ class GroundDustTest {
             }
             GroundDust.Relief relief = (x, z) -> Math.floor(slope * x);
             GroundDust.Ground g = new GroundDust.Ground(GroundDust.Ground.filled(1), GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), h, relief);
-            GroundDust dust = new CloudModel(BlastSource.of(WeaponType.DRONE, false), air, false, 0, g).ground;
+            GroundDust dust = new CloudModel(BlastSource.of(WeaponType.DRONE, false), air, false, 0, g).ground();
             // as in the game - from the first frame (the path is built according to what the first call saw); check - with 3 s: in the first
             //  second the growing trace lowers the bottom under the billows faster than the layer can lie down (by law)
             for (double t = 1 / 60.0; t < 3; t += 1 / 60.0) layer(dust, t);
@@ -815,7 +815,7 @@ class GroundDustTest {
         GroundDust.Ground open = new GroundDust.Ground(GroundDust.Ground.filled(1), GroundDust.Ground.filled(0), GroundDust.Ground.filled(0),
                 GroundDust.Ground.filled(0), (x, z) -> 0);
         BlastSource s = BlastSource.of(WeaponType.MISSILE, false);
-        GroundDust a = new CloudModel(s, air, false, 0, withPosts).ground, b = new CloudModel(s, air, false, 0, open).ground;
+        GroundDust a = new CloudModel(s, air, false, 0, withPosts).ground(), b = new CloudModel(s, air, false, 0, open).ground();
         for (double t = 0.3; t <= 60; t += 0.5) {
             List<double[]> la = layer(a, t), lb = layer(b, t);
             assertEquals(lb.size(), la.size());
@@ -841,7 +841,7 @@ class GroundDustTest {
         for (double[] row : h) for (int b = 0; b < row.length; b++) row[b] = GroundDust.BANDS[b] < 10 ? 0 : -15;
         GroundDust.Relief known = (x, z) -> Math.hypot(x, z) < 10 ? 0 : Math.hypot(x, z) < 14 ? -15 : Double.NaN;
         GroundDust.Ground g = new GroundDust.Ground(GroundDust.Ground.filled(1), GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), h, known);
-        GroundDust dust = new CloudModel(BlastSource.of(WeaponType.DRONE, false), air, false, 0, g).ground;
+        GroundDust dust = new CloudModel(BlastSource.of(WeaponType.DRONE, false), air, false, 0, g).ground();
         for (double t = 0.3; t <= 120; t += 0.5) if (!hiddenGap || t <= 5 || t >= 30) layer(dust, t);
         for (double[] b : layer(dust, 120)) assertTrue(b[1] - 0.8 * b[4] <= -15 + 1 + 1e-6, "120 s: billows in " + b[0] + " m, bottom " + (b[1] - 0.8 * b[4]));
     }
@@ -862,7 +862,7 @@ class GroundDustTest {
             for (int b = 0; b < GroundDust.BANDS.length; b++) h[k][b] = town.at(GroundDust.BANDS[b] * Math.cos(ang), GroundDust.BANDS[b] * Math.sin(ang));
         }
         GroundDust.Ground g = new GroundDust.Ground(GroundDust.Ground.filled(1), GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), h, town);
-        GroundDust dust = new CloudModel(BlastSource.of(WeaponType.DRONE, false), CloudModel.Air.STANDARD, false, 0, g).ground;
+        GroundDust dust = new CloudModel(BlastSource.of(WeaponType.DRONE, false), CloudModel.Air.STANDARD, false, 0, g).ground();
         List<Double> ts = nodes(1, 240);
         List<double[]> first = layer(dust, ts.getFirst());
         for (double t : ts) {
@@ -902,7 +902,7 @@ class GroundDustTest {
                 for (int b = 0; b < GroundDust.BANDS.length; b++) h[k][b] = relief.at(GroundDust.BANDS[b] * Math.cos(ang), GroundDust.BANDS[b] * Math.sin(ang));
             }
             GroundDust.Ground g = new GroundDust.Ground(GroundDust.Ground.filled(1), GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), h, relief);
-            GroundDust dust = new CloudModel(BlastSource.of(WeaponType.DRONE, false), air, false, 0, g).ground;
+            GroundDust dust = new CloudModel(BlastSource.of(WeaponType.DRONE, false), air, false, 0, g).ground();
             String scene = relief == town ? "quarter" : "tower";
             List<Double> ts = nodes(1, 120);
             List<double[]> first = layer(dust, ts.getFirst());
@@ -950,7 +950,7 @@ class GroundDustTest {
                 for (int b = 0; b < GroundDust.BANDS.length; b++) h[k][b] = step.at(GroundDust.BANDS[b] * Math.cos(ang), GroundDust.BANDS[b] * Math.sin(ang));
             }
             GroundDust.Ground g = new GroundDust.Ground(GroundDust.Ground.filled(1), GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), h, step);
-            GroundDust dust = new CloudModel(BlastSource.of(WeaponType.DRONE, false), air, false, 0, g).ground;
+            GroundDust dust = new CloudModel(BlastSource.of(WeaponType.DRONE, false), air, false, 0, g).ground();
             for (double t : nodes(3, 90)) {
                 if (hiddenGap && t > 5 && t < 30) continue;
                 for (double[] b : layer(dust, t)) {
@@ -993,7 +993,7 @@ class GroundDustTest {
             for (int b = 0; b < GroundDust.BANDS.length; b++) h[k][b] = cliff.at(GroundDust.BANDS[b] * Math.cos(ang), GroundDust.BANDS[b] * Math.sin(ang));
         }
         GroundDust.Ground g = new GroundDust.Ground(GroundDust.Ground.filled(1), GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), h, cliff);
-        GroundDust dust = new CloudModel(BlastSource.of(WeaponType.MISSILE, false), air, false, 0, g).ground;
+        GroundDust dust = new CloudModel(BlastSource.of(WeaponType.MISSILE, false), air, false, 0, g).ground();
         for (double t = 1 / 60.0; t < 60; t += 1 / 60.0) layer(dust, t);
         for (double t : nodes(60, 240)) {
             for (double[] b : layer(dust, t)) {
@@ -1023,7 +1023,7 @@ class GroundDustTest {
                 for (int b = 0; b < GroundDust.BANDS.length; b++) h[k][b] = relief.at(GroundDust.BANDS[b] * Math.cos(ang), GroundDust.BANDS[b] * Math.sin(ang));
             }
             GroundDust.Ground g = new GroundDust.Ground(GroundDust.Ground.filled(1), GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), h, relief);
-            GroundDust dust = new CloudModel(BlastSource.of(WeaponType.MISSILE, false), air, false, 0, g).ground;
+            GroundDust dust = new CloudModel(BlastSource.of(WeaponType.MISSILE, false), air, false, 0, g).ground();
             String scene = relief == gully ? "ravine" : "slope";
             for (double t = 1 / 60.0; t < 3; t += 1 / 60.0) layer(dust, t);
             boolean[] inside = new boolean[layer(dust, 3).size()];

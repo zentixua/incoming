@@ -61,12 +61,18 @@ paths:
   Assert on real light, not a tick delay or a hand-filled light array.
 - Platform chunks load synchronously, neighbours in background: anything needed by a deadline stays in chunks whose
   neighbours are on the platform (x, z 16–47 of a 64×64 platform).
+- A bench of work done between ticks (disk chunk decodes, `ChunkLoadPace`) installs `gametest/RealTicks`: the
+  dedicated server's 20-tick schedule and its task running while waiting; without it the GameTest server's schedule
+  runs minutes ahead and load pacing measures nothing (`RuinSettleScaleGameTests`).
 - Never measure wall time on CI (shared runners stall): use counting clocks `WorkClock.counting` (1 unit = 1 ms) for
   queue budgets and wherever the result depends on how work splits across ticks.
 - When the outcome depends on when background work lands, finish it every tick with `BackgroundSettle.settle` (zone and
   settlement layouts, chunk I/O, `RuinWorkers`, then `InstantChunks.settle`), counting clocks (shared and
   `usePreparationClockForTest`) and `work.OpenLoadPace`; its 60 s wall limit only catches hangs. At 50 ms/tick,
   `nuke_prep_border`'s plan readiness otherwise follows the runner.
+- A conventional collapse solves on `Util.backgroundExecutor` in wall time (~0.1 s on CI) while an idle GameTest server
+  runs 100 ticks in about a millisecond: a test whose tick deadline spans a collapse finishes the solve every tick
+  (`StrikeSupport.awaitSolvesForTest`, `WorkGameTests.settleSolves`).
 - Never assert a fixed tick latency for a wall-time-bounded burst: `dh_front` uses a separate per-preparation send clock
   (stationary: exact section deadline); `dh_front_budget` charges a full send budget per copy (one section per tick).
   Production stays `System.nanoTime`; both wait for completed async copies before arming the front.

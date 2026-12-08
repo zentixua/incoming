@@ -31,8 +31,19 @@ public final class FlightTrack implements Acoustics.Path {
      * {@link Hearing#RANGE}), plus margin for uneven packet arrival.
      */
     private static final int CAPACITY = Hearing.MAX_DELAY + 64;
-    /** Longer data gap means another flight in hearing range: restart history. */
+    /**
+     * Longer data gap: the path between is unknown (left hearing range and came back) unless the samples on both sides agree
+     * with a flight between them ({@link #flewThrough}); otherwise history restarts.
+     */
     private static final int MAX_GAP = 8;
+    /**
+     * A gap's far sample lies within this share of the distance flown (plus {@link #BRIDGE_BLOCKS}) of where the near sample's and
+     * its own velocities carry the near one over the flight time between them (trapezoid: exact at constant acceleration): the
+     * projectile flew through the gap, which a stalled connection or server leaves (0.5–1 s with no packet, then the backlog in
+     * one tick), not elsewhere. Game tolerances (est.): a straight fill of a 41-tick gap under gravity sags ≤ 5 blocks, a turn
+     * away from hearing misses by far more.
+     */
+    private static final double BRIDGE_ERROR = 0.1, BRIDGE_BLOCKS = 2;
 
     public final UUID id;
     /** Weapon; null — SAM missile ({@link #interceptor}): separate path registry ({@link FlightTracks#interceptors}). */
@@ -125,14 +136,14 @@ public final class FlightTrack implements Acoustics.Path {
     }
 
     /**
-     * New path point; missing ticks before it interpolate linearly (angles by shortest turn), long gap restarts
-     * history. Same-tick point corrects last: rebuild line from previous point.
+     * New path point; missing ticks before it interpolate linearly (angles by shortest turn), a long gap the flight does not
+     * explain ({@link #flewThrough}) restarts history. Same-tick point corrects last: rebuild line from previous point.
      */
     private void append(long tick, Sample s) {
         if (tick < last) return;
         if (tick > last) previous = last;
         long from = previous;
-        if (from >= 0 && tick - from > MAX_GAP) first = tick;
+        if (from >= 0 && tick - from > MAX_GAP && !flewThrough(from, tick, s)) first = tick;
         else if (from >= 0 && tick - from > 1) {
             int i0 = (int) (from % CAPACITY);
             Vec3 p0 = new Vec3(xs[i0], ys[i0], zs[i0]), v0 = new Vec3(vxs[i0], vys[i0], vzs[i0]);
@@ -145,6 +156,22 @@ public final class FlightTrack implements Acoustics.Path {
             }
         }
         put(tick, s);
+    }
+
+    /**
+     * Sample s at tick agrees with a flight from the point at tick from ({@link #BRIDGE_ERROR}): a data gap there is a stall,
+     * bridged by the same straight line as any interval between packets. A restart there would cut a trail into separate
+     * ribbons whose ends lie with no taper and whose path length misses the gap, shifting the bends past it.
+     */
+    private boolean flewThrough(long from, long tick, Sample s) {
+        int i = (int) (from % CAPACITY);
+        // flight time between them: the server's ticks of one phase (a backlog lands in one client tick, its first packet only a
+        // tick or two after the last one before the stall), else client ticks
+        double dt = s.phase == phases[i] && s.phaseAge > phaseAges[i] ? s.phaseAge - phaseAges[i] : tick - from;
+        double ex = xs[i] + (vxs[i] + s.vel.x) / 2 * dt - s.pos.x, ey = ys[i] + (vys[i] + s.vel.y) / 2 * dt - s.pos.y,
+                ez = zs[i] + (vzs[i] + s.vel.z) / 2 * dt - s.pos.z;
+        double flown = Math.sqrt(sq(s.pos.x - xs[i]) + sq(s.pos.y - ys[i]) + sq(s.pos.z - zs[i]));
+        return Math.sqrt(ex * ex + ey * ey + ez * ez) <= BRIDGE_ERROR * flown + BRIDGE_BLOCKS;
     }
 
     private void put(long tick, Sample s) {
@@ -190,9 +217,45 @@ public final class FlightTrack implements Acoustics.Path {
      * not earlier with a silent gap before it.
      */
     public void impact(long tick) {
-        confirmedEnd = true;
-        if (last >= 0 && !isDead()) death = Math.max(last, tick);
+        impact(tick, null);
     }
+
+    /**
+     * {@link #impact(long)} at the blast's point: the path ends there on the impact tick, so the trail and the body (drawn from
+     * the path once the entity is gone) reach the block the strike landed on. The client shows its entity a few ticks behind the server ({@code ArrivalQueue} plays the
+     * positions out with a lag, packets come every 2–4 ticks) and the server sends no position for the tick it detonated: the
+     * path's last point lies 2–3 ticks of flight short (20–30 blocks for a missile diving at 10 blocks/tick). A point the
+     * flight does not explain (farther than the fastest speed seen covers in those ticks and the lag) is not joined.
+     */
+    public void impact(long tick, @Nullable Vec3 at) {
+        confirmedEnd = true;
+        if (last < 0 || isDead()) return;
+        long when = Math.max(last, tick);
+        if (at != null) {
+            int i = (int) (last % CAPACITY);
+            double gap = Math.sqrt(sq(at.x - xs[i]) + sq(at.y - ys[i]) + sq(at.z - zs[i]));
+            // the blast comes after the last point (the same tick: the next), so the point shown stays where it was
+            long reach = Math.max(last + 1, tick);
+            // within a data gap the path keeps (no restart past MAX_GAP), and the catch-up is no flight speed (sound, reach)
+            if (gap > 1e-6 && reach - last <= MAX_GAP && gap <= maxSpeed * (reach - last + REACH_TICKS) + REACH_BLOCKS) {
+                when = reach;
+                double fastest = maxSpeed;
+                append(when, new Sample(at, new Vec3(vxs[i], vys[i], vzs[i]), yaws[i], pitches[i], rolls[i], phases[i],
+                        phaseAges[i] + (int) (when - last), at, servers[i]));
+                maxSpeed = fastest;
+                // the server removes the entity with the blast: the far view draws the body's last stretch from the path
+                fromEntity = false;
+            }
+        }
+        death = Math.max(last, when);
+    }
+
+    /**
+     * Ticks of flight the path's last point may lie behind the blast ({@link #impact(long, Vec3)}): the playout lag, the tick the
+     * server sends no position for, and a packet period; and blocks besides (the fuze's stand-off, a craft's step).
+     */
+    static final int REACH_TICKS = 6;
+    static final double REACH_BLOCKS = 4;
 
     /** Path currently follows server packets (client has no entity). */
     public boolean fromServer() {

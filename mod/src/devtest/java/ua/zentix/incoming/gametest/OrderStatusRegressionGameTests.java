@@ -257,7 +257,7 @@ public final class OrderStatusRegressionGameTests {
         NuclearWorld world = NuclearWorld.get(level);
         boolean crater = IncomingConfig.SERVER.nukeCrater.get(), damage = IncomingConfig.SERVER.nukeBlockDamage.get();
         StrikeGameTests.afterTest(h, () -> {
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
             IncomingConfig.SERVER.nukeCrater.set(crater);
             IncomingConfig.SERVER.nukeBlockDamage.set(damage);
         });

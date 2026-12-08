@@ -8,6 +8,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.client.far.GroundChanges;
 import ua.zentix.incoming.compat.HandleFailures;
 
 import java.lang.invoke.MethodHandle;
@@ -171,6 +172,11 @@ final class VoxyTerrain implements TerrainSource {
     private boolean resolvedOnce;
     /** Chunks ({@code ChunkPos.asLong}) beneath changed reread summaries: rebuild their tiles. */
     private final Set<Long> changed = ConcurrentHashMap.newKeySet();
+    /**
+     * Section columns ({@link #key}) read for the first time or after eviction: their area is first known to {@link #peek}
+     * ({@link #known}), without a tile rebuild.
+     */
+    private final Set<Long> fresh = ConcurrentHashMap.newKeySet();
     private volatile boolean scanning, closed;
     /** Scan completed (section columns visited, duration); where and when last started. */
     private volatile boolean scanned;
@@ -315,6 +321,7 @@ final class VoxyTerrain implements TerrainSource {
         for (int c : columns) any |= c != 0;
         Section now = new Section(columns, System.nanoTime(), any);
         Section was = e.cache.put(key(lvl, sx, sz), now);
+        if (was == null && any) fresh.add(key(lvl, sx, sz));
         if (was != null && !Arrays.equals(was.columns, columns)) {
             markChanged(lvl, sx, sz);
             // Finer summaries below it predate the change (crater, ruins): rays and sound ({@link #peek}) prefer detailed data.
@@ -516,6 +523,18 @@ final class VoxyTerrain implements TerrainSource {
             if (cache.remove(a[0]) != null) done++;
         }
         return done;
+    }
+
+    @Override
+    public void known(ClientLevel level, GroundChanges.Sink sink) {
+        if (fresh.isEmpty()) return;
+        for (var it = fresh.iterator(); it.hasNext(); ) {
+            long k = it.next();
+            it.remove();
+            int lvl = (int) (k >>> 60), span = VoxyColumns.SIDE << lvl;
+            int x0 = (int) (k << 4 >> 34) * span, z0 = (int) (k << 34 >> 34) * span;
+            sink.changed(x0, z0, x0 + span - 1, z0 + span - 1);
+        }
     }
 
     @Override

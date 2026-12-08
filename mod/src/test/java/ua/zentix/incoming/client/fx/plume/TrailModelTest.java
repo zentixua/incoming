@@ -211,27 +211,31 @@ class TrailModelTest {
         assertEquals(1, std, 0.01);
     }
 
-    /** The shaking of the axis and the blurring of the trail together is the average Briggs trail: Var(displacement) = σ_y² − σ_r² (σ_z² − σ_r² in height). */
+    /**
+     * The shaking of the axis and the blurring of the trail together is the average Briggs trail: Var(displacement) = σ_y² − σ_r²
+     * (σ_z² − σ_r² in height), at every drawn node step, past the largest eddy's own length too.
+     */
     @Test
     void bendsMakeUpTheAveragedPlume() {
         double[] out = new double[3];
         for (double c : new double[]{Stability.B, Stability.D, Stability.F}) {
-            for (double age : new double[]{10, 60, 300}) {
-                double u = 5, x = u * age, rel = TrailModel.spread(age, c, u);
-                double side = Stability.sigmaY(c, x), up = Stability.sigmaZ(c, x);
-                double vx = 0, vy = 0, vz = 0;
-                int n = 20_000;
-                java.util.Random r = new java.util.Random(11);
-                for (int i = 0; i < n; i++) {
-                    TrailModel.wander(r.nextLong(), r.nextDouble() * 5000, age, c, u, 1, Double.POSITIVE_INFINITY, out);
-                    vx += out[0] * out[0];
-                    vy += out[1] * out[1];
-                    vz += out[2] * out[2];
+            for (double age : new double[]{10, 60, 300})
+                for (double nodes : new double[]{1, 100, 127, 128, 129, 300}) {
+                    double u = 5, x = u * age, rel = TrailModel.spread(age, c, u);
+                    double side = Stability.sigmaY(c, x), up = Stability.sigmaZ(c, x);
+                    double vx = 0, vy = 0, vz = 0;
+                    int n = 20_000;
+                    java.util.Random r = new java.util.Random(11);
+                    for (int i = 0; i < n; i++) {
+                        TrailModel.wander(r.nextLong(), r.nextDouble() * 5000, age, c, u, nodes, Double.POSITIVE_INFINITY, out);
+                        vx += out[0] * out[0];
+                        vy += out[1] * out[1];
+                        vz += out[2] * out[2];
+                    }
+                    assertEquals(side * side - rel, vx / n, 0.1 * (side * side - rel), "sideways, class " + c + ", " + age + " s, nodes " + nodes + " m");
+                    assertEquals(side * side - rel, vz / n, 0.1 * (side * side - rel), "sideways, class " + c + ", " + age + " s, nodes " + nodes + " m");
+                    assertEquals(up * up - rel, vy / n, 0.1 * (up * up - rel), "by height, class " + c + ", " + age + " s, nodes " + nodes + " m");
                 }
-                assertEquals(side * side - rel, vx / n, 0.1 * (side * side - rel), "sideways, class " + c + ", " + age + " s");
-                assertEquals(side * side - rel, vz / n, 0.1 * (side * side - rel), "sideways, class " + c + ", " + age + " s");
-                assertEquals(up * up - rel, vy / n, 0.1 * (up * up - rel), "by height, class " + c + ", " + age + " s");
-            }
         }
         TrailModel.wander(1, 100, 0, Stability.B, 5, 1, Double.POSITIVE_INFINITY, out);
         assertEquals(0, Math.abs(out[0]) + Math.abs(out[1]) + Math.abs(out[2]), 0, "no one bent the axle of the nozzle");

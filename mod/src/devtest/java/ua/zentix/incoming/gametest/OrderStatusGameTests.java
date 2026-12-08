@@ -320,7 +320,7 @@ public final class OrderStatusGameTests {
         String tag = "a2nuke";
         boolean enabled = IncomingConfig.SERVER.nukeEnabled.get();
         StrikeGameTests.afterTest(h, () -> {
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
             IncomingConfig.SERVER.nukeEnabled.set(enabled);
         });
         IncomingConfig.SERVER.nukeEnabled.set(true);

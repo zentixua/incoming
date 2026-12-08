@@ -257,8 +257,8 @@ final class RuinContext {
     void noPlan(long chunk) {
         if (planned.add(chunk)) {
             ChunkPos pos = new ChunkPos(chunk);
-            forget(pos, 1, planned, k -> blasts.remove(key(k)));
-            forget(pos, RuinPlanner.REACH, planned, this::dropShot);
+            forget(pos, 1, this::plannedOrNever, k -> blasts.remove(key(k)));
+            forget(pos, RuinPlanner.REACH, this::plannedOrNever, this::dropShot);
         }
     }
 
@@ -391,6 +391,19 @@ final class RuinContext {
      */
     long durableBytes() {
         return heights.size() * 1100L + applied.size() * 640L + (planned.size() + stood.size()) * 32L;
+    }
+
+    /**
+     * What this context holds, by term (settlement report, probes): snapshots and their count, shadow heightmaps,
+     * applied plans still kept for neighbors and their count, flash-layer plans, windows waiting (assembling or for a
+     * worker), background tasks, neighbor reads in flight and read results not yet taken.
+     */
+    record Memory(long shots, int shotCount, long heights, long plans, int plansKept, long flashed, int windows, int tasks,
+                  int reading, int queued) {}
+
+    Memory memory() {
+        return new Memory(shotBytes, shots.size(), heights.size() * 1100L, appliedBytes, kept.size(), flashedBytes,
+                pendingWindows.size(), tasks.size(), reading.size(), reads.size());
     }
 
     /** For tests: shadow heightmaps of {@code n} far chunks, as a long settlement pass leaves them. */
@@ -747,45 +760,138 @@ final class RuinContext {
     void planned(ChunkPos pos) {
         pendingWindows.remove(pos.toLong());
         planned.add(pos.toLong());
-        forget(pos, 1, planned, k -> blasts.remove(key(k)));
-        forget(pos, RuinPlanner.REACH, planned, this::dropShot);
+        forget(pos, 1, this::plannedOrNever, k -> blasts.remove(key(k)));
+        forget(pos, RuinPlanner.REACH, this::plannedOrNever, this::dropShot);
     }
 
-    /** Chunk ruins applied from plan. */
+    /**
+     * Chunk ruins applied from plan. Neighbors planned later read this chunk's original world from the plan's old blocks
+     * ({@link ChunkShot}), so only those are kept ({@link RuinPlan#oldBlocks}), until the whole 5×5 square around it
+     * stands ({@link #finished}).
+     */
     void applied(LevelChunk chunk, RuinPlan plan, short[] motion) {
         ChunkPos pos = chunk.getPos();
-        Applied old = applied.put(pos.toLong(), new Applied(plan, motion));
-        appliedBytes += plan.bytes() - (old == null || old.plan == null ? 0 : old.plan.bytes());
+        long key = pos.toLong();
+        RuinPlan old = plan.oldBlocks();
+        Applied was = applied.put(key, new Applied(old, motion));
+        appliedBytes += (old == null ? 0 : old.bytes()) - (was == null || was.plan == null ? 0 : was.plan.bytes());
+        if (old != null) kept.addAndMoveToLast(key);
+        else kept.remove(key);
         finished(pos);
     }
 
-    /** Empty plans also complete their neighbors' old-world retention window. */
+    /** Chunk ruins stand (an empty plan too): neighbors stop keeping their old world and snapshots for its windows. */
     void finished(ChunkPos pos) {
         pendingWindows.remove(pos.toLong());
         planned.add(pos.toLong());
         stood.add(pos.toLong());
-        forget(pos, 1, stood, k -> blasts.remove(key(k)));
-        forget(pos, RuinPlanner.REACH, stood, this::dropShot);
-        forget(pos, 2, stood, k -> {
-            Applied a = applied.get(k);
-            if (a != null && a.plan != null) {
-                appliedBytes -= a.plan.bytes();
-                applied.put(k, new Applied(null, a.motion));
-            }
-            // pre-flash world no longer needed: surrounding windows built
-            RuinPlan f = flashed.remove(k);
-            if (f != null) flashedBytes -= f.bytes();
+        releaseAround(pos);
+    }
+
+    /**
+     * Settlement will not visit the chunk again (read as absent, unfinished or ruined already; {@link #settledBefore}
+     * now holds for it): neighbors whose squares it completed stop keeping their old world. Not recorded in
+     * {@link #stood} (one entry per confirmed position of a whole-map pass); a window or plan of the chunk in progress
+     * keeps it open (the zone behind the wave may be planning an unfinished chunk now).
+     */
+    void neverPlanned(ChunkPos pos) {
+        long k = pos.toLong();
+        if (pendingWindows.contains(k) || tasks.containsKey(k)) return;
+        releaseAround(pos);
+    }
+
+    private void releaseAround(ChunkPos pos) {
+        forget(pos, 1, this::stoodOrNever, k -> blasts.remove(key(k)));
+        forget(pos, RuinPlanner.REACH, this::stoodOrNever, this::dropShot);
+        forget(pos, 2, this::stoodOrNever, k -> {
+            release(k);
+            dropFlashed(k);
         });
     }
 
-    /** Chunks within radius r of pos whose entire radius-r square in {@code done} go into {@code drop}. */
-    private static void forget(ChunkPos pos, int r, LongOpenHashSet done, java.util.function.LongConsumer drop) {
+    /** Pre-flash world of a chunk no longer needed: surrounding windows built, or its old blocks dropped. */
+    private void dropFlashed(long k) {
+        RuinPlan f = flashed.remove(k);
+        if (f != null) flashedBytes -= f.bytes();
+    }
+
+    /** Applied chunk's kept old blocks dropped: its ruins now stand for the original world in every later window. */
+    private void release(long k) {
+        Applied a = applied.get(k);
+        if (a != null && a.plan != null) {
+            appliedBytes -= a.plan.bytes();
+            applied.put(k, new Applied(null, a.motion));
+        }
+        kept.remove(k);
+    }
+
+    /**
+     * Chunks this context will never plan although they are not in {@link #stood}: those a settlement pass confirmed
+     * before a restart (behind its durable cursor, {@link RuinSettle}), set by the pass while it runs. Chunks beyond
+     * the ruin radius are never planned either. Without them a resumed pass keeps every plan along its restart ring for
+     * good, and the zone's outer edge keeps its last two rings.
+     */
+    java.util.function.LongPredicate settledBefore = k -> false;
+
+    private boolean stoodOrNever(long k) {
+        return stood.contains(k) || never(k);
+    }
+
+    private boolean plannedOrNever(long k) {
+        return planned.contains(k) || never(k);
+    }
+
+    private boolean never(long k) {
+        // a chunk being planned here now is not "never" whatever the pass says (one generated after the layout)
+        if (pendingWindows.contains(k) || tasks.containsKey(k)) return false;
+        return !ScarQueue.inRange(new ChunkPos(k), d) || settledBefore.test(k);
+    }
+
+    /** Applied chunks still keeping old blocks, oldest first (apply order). */
+    private final it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet kept = new it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet();
+    /** Kept old blocks dropped early for the memory cap ({@link #evictKept}), since the context was made. */
+    private long evicted;
+
+    /** Bytes of old blocks kept for neighbors' windows ({@link #applied}). */
+    long keptBytes() {
+        return appliedBytes;
+    }
+
+    long evictedKept() {
+        return evicted;
+    }
+
+    /**
+     * Drop the oldest kept old blocks (and the chunk's pre-flash world) until {@code bytesToFree} are freed, within the
+     * clock. A neighbor planned later then reads the ruined chunk as its original world (as after a restart, which forgets
+     * them all).
+     *
+     * @return bytes freed
+     */
+    long evictKept(long bytesToFree, WorkClock clock) {
+        long before = appliedBytes, limit = Math.max(0, appliedBytes - bytesToFree);
+        while (appliedBytes > limit && !kept.isEmpty() && clock.canStart()) {
+            long unit = clock.begin();
+            try {
+                for (int i = 0; i < 64 && appliedBytes > limit && !kept.isEmpty(); i++) {
+                    long k = kept.firstLong();
+                    release(k);
+                    dropFlashed(k);
+                    evicted++;
+                }
+            } finally { clock.end(unit); }
+        }
+        return before - appliedBytes;
+    }
+
+    /** Chunks within radius r of pos whose entire radius-r square is {@code done} go into {@code drop}. */
+    private static void forget(ChunkPos pos, int r, java.util.function.LongPredicate done, java.util.function.LongConsumer drop) {
         for (int dx = -r; dx <= r; dx++) {
             for (int dz = -r; dz <= r; dz++) {
                 int x = pos.x + dx, z = pos.z + dz;
                 boolean all = true;
                 for (int ex = -r; all && ex <= r; ex++) {
-                    for (int ez = -r; all && ez <= r; ez++) all = done.contains(ChunkPos.asLong(x + ex, z + ez));
+                    for (int ez = -r; all && ez <= r; ez++) all = done.test(ChunkPos.asLong(x + ex, z + ez));
                 }
                 if (all) drop.accept(ChunkPos.asLong(x, z));
             }

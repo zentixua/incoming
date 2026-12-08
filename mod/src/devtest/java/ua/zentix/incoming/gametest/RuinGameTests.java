@@ -134,7 +134,7 @@ public final class RuinGameTests {
         });
         Runnable done = () -> {
             chunks.removeRegionTicket(HOLD, e, 0, e);
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
         };
         h.startSequence()
                 .thenWaitUntil(() -> h.assertTrue(chunks.getChunkNow(e.x, e.z) != null, "E is loading"))
@@ -550,7 +550,7 @@ public final class RuinGameTests {
             NuclearWorld.useClock(level.getServer(), new WorkClock());
             w.usePreparationClockForTest(null);
             ua.zentix.incoming.work.OpenLoadPace.restore(level.getServer(), pace);
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
         });
         h.onEachTick(() -> {
             BackgroundSettle.settle(level);

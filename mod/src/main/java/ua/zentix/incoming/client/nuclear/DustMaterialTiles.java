@@ -145,32 +145,115 @@ public final class DustMaterialTiles {
     }
 
     /**
-     * Hard ground's share at ground point (rx, rz) from ground zero, as the dust wave reads it ({@code dustwall.glsl}:
-     * {@code dwMaterial}: the fine tile inside its border, else the coarse one, bilinear between cell centres).
+     * Hard ground's share at ground point (rx, rz) from ground zero in dust of age seconds, as the dust wave reads it
+     * ({@code dustwall.glsl}: {@code dwMaterial}: the fine tile inside its border, else the coarse one, at the mip level of
+     * the dust's sideways spread, {@link #share}).
      */
-    public double hard(double rx, double rz) {
-        return share(rx, rz, 2);
+    public double hard(double rx, double rz, double age) {
+        return share(rx, rz, 2, age);
     }
 
-    /** Channel c's share (0 water, 1 sand, 2 hard ground) at ground point (rx, rz), as {@link #hard}. */
-    public double share(double rx, double rz, int c) {
-        double x = burstX + rx, z = burstZ + rz;
+    /**
+     * Box mip levels below a tile's cells that the spread reads ({@code dwMaterialLod}'s cap): {@code DustWallPass}'s atlas
+     * builds exactly these. Level 6 is 64 × 64 cells a texel: σ 2 km on the 256-block coarse tile, past the haze's life.
+     */
+    public static final int LEVELS = 6;
+    /** Largest level the spread reads ({@code dwMaterialLod}). */
+    static final double MAX_LOD = LEVELS;
+    /** Lateral turbulence (m/s) and Lagrangian time scale (s) of the spread, {@code dustwall.glsl} {@code DW_SPREAD_V/TL}. */
+    static final double SPREAD_V = 1, SPREAD_TL = 50;
+
+    /**
+     * How far the air's turbulence has spread dust sideways at its age (s), blocks: Taylor's (1921) lateral σ,
+     * σ² = 2·σv²·T_L·(a − T_L·(1 − e^(−a/T_L))) ({@code dwSpread}; constants (est.) there).
+     */
+    public static double spread(double age) {
+        double a = Math.max(age, 0);
+        return SPREAD_V * Math.sqrt(2 * SPREAD_TL * Math.max(a - SPREAD_TL * (1 - Math.exp(-a / SPREAD_TL)), 0));
+    }
+
+    /** The mip level a tile of cell size cell reads for spread s ({@code dwMaterialLod}). */
+    static double lod(double s, double cell) {
+        return Math.clamp(Math.log(Math.max(2 * s / cell, 1)) / Math.log(2), 0, MAX_LOD);
+    }
+
+    /**
+     * Channel c's share (0 water, 1 sand, 2 hard ground) at ground point (rx, rz) in dust of age seconds, as the shader reads
+     * it: trilinear between the two box levels around {@link #lod}, bilinear between texel centres, clamped inside the tile
+     * at the coarser level.
+     */
+    public double share(double rx, double rz, int c, double age) {
+        double x = burstX + rx, z = burstZ + rz, s = spread(age);
         int t = 1;
+        double l = lod(s, cell[0]), b = Math.max(1, 0.5 * Math.pow(2, Math.ceil(l)));
         double cx = (x - originX[0]) / cell[0], cz = (z - originZ[0]) / cell[0];
-        if (cx >= 1 && cz >= 1 && cx < SIDE - 1 && cz < SIDE - 1) t = 0;
-        else {
+        if (!(cx >= b && cz >= b && cx < SIDE - b && cz < SIDE - b)) {
+            t = 1;
+            l = lod(s, cell[1]);
             cx = (x - originX[1]) / cell[1];
             cz = (z - originZ[1]) / cell[1];
-        }
-        cx = Math.clamp(cx, 0.5, SIDE - 0.5) - 0.5;
-        cz = Math.clamp(cz, 0.5, SIDE - 0.5) - 0.5;
-        int i = Math.min((int) cx, SIDE - 2), j = Math.min((int) cz, SIDE - 2);
-        double fx = cx - i, fz = cz - j;
-        return (1 - fz) * ((1 - fx) * at(t, i, j, c) + fx * at(t, i + 1, j, c)) + fz * ((1 - fx) * at(t, i, j + 1, c) + fx * at(t, i + 1, j + 1, c));
+        } else t = 0;
+        double h = 0.5 * Math.pow(2, Math.ceil(l));
+        cx = Math.clamp(cx, h, SIDE - h);
+        cz = Math.clamp(cz, h, SIDE - h);
+        int k = (int) Math.floor(l);
+        double f = l - k, v = level(t, k, cx, cz, c);
+        return f > 0 ? v + f * (level(t, k + 1, cx, cz, c) - v) : v;
     }
 
-    private double at(int t, int i, int j, int c) {
-        return (rgba[4 * (t * SIDE * SIDE + j * SIDE + i) + c] & 255) / 255.0;
+    /** Channel c of tile t's box level k, bilinear at (cx, cz) in level-0 cells (GL's sampling: texel centres). */
+    private double level(int t, int k, double cx, double cz, int c) {
+        int n = SIDE >> k;
+        double u = Math.clamp(cx / (1 << k), 0.5, n - 0.5) - 0.5, w = Math.clamp(cz / (1 << k), 0.5, n - 0.5) - 0.5;
+        int i = Math.min((int) u, Math.max(n - 2, 0)), j = Math.min((int) w, Math.max(n - 2, 0));
+        int i1 = Math.min(i + 1, n - 1), j1 = Math.min(j + 1, n - 1);
+        double fx = u - i, fz = w - j;
+        return (1 - fz) * ((1 - fx) * texel(t, k, i, j, c) + fx * texel(t, k, i1, j, c))
+                + fz * ((1 - fx) * texel(t, k, i, j1, c) + fx * texel(t, k, i1, j1, c));
+    }
+
+    /** Box-mean texels last read (shares 0..1, four channels), keyed by tiles' version, tile, level and texel. */
+    private static final int TEXEL_CACHE = 2 * (LEVELS + 1) * 4;
+    private final long[] texelKey = new long[TEXEL_CACHE];
+    private final float[] texelValue = new float[4 * TEXEL_CACHE];
+    /** Cells summed by {@link #texel} so far (DustMaterialReadCostTest: the render thread's work while tiles fill). */
+    long cellReads;
+
+    {
+        java.util.Arrays.fill(texelKey, -1);
+    }
+
+    /**
+     * Channel c of texel (i, j) of tile t's box level k: the mean of its 2^k × 2^k cells, summed straight from the cells (a
+     * read touches at most eight texels, so no level is ever built whole; DustWallPass's atlas builds them on the GPU),
+     * cached until the cells change.
+     */
+    private float texel(int t, int k, int i, int j, int c) {
+        long key = (long) version << 21 | (long) t << 20 | (long) k << 16 | (long) j << 8 | i;
+        // one slot per tile, level and texel parity: a read's eight texels (2 × 2 at two levels) never evict each other
+        int slot = (t * (LEVELS + 1) + k) << 2 | (j & 1) << 1 | (i & 1);
+        if (texelKey[slot] != key) {
+            int size = 1 << k, x0 = i << k, z0 = j << k;
+            long r = 0, g = 0, b = 0, a = 0;
+            for (int z = z0; z < z0 + size; z++) {
+                int row = 4 * (t * SIDE * SIDE + z * SIDE + x0);
+                for (int x = 0; x < size; x++) {
+                    int o = row + 4 * x;
+                    r += rgba[o] & 255;
+                    g += rgba[o + 1] & 255;
+                    b += rgba[o + 2] & 255;
+                    a += rgba[o + 3] & 255;
+                }
+            }
+            cellReads += (long) size * size;
+            float norm = 1f / (255f * size * size);
+            texelValue[4 * slot] = r * norm;
+            texelValue[4 * slot + 1] = g * norm;
+            texelValue[4 * slot + 2] = b * norm;
+            texelValue[4 * slot + 3] = a * norm;
+            texelKey[slot] = key;
+        }
+        return texelValue[4 * slot + c];
     }
 
     /**

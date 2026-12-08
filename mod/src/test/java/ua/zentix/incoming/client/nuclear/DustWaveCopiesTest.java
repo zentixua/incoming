@@ -87,7 +87,7 @@ class DustWaveCopiesTest {
             SourceMaterial all = new SourceMaterial(d, null, (x, z) -> ua.zentix.incoming.nuclear.material.DustMaterial.HARD);
             DustMaterialTiles tiles = new DustMaterialTiles(d, all);
             for (int i = 0; i < 300 && tiles.fill(); i++) { }
-            assertEquals(1, tiles.hard(0.3 * reach, 0.1 * reach), 1e-9, "hard share from the tiles");
+            assertEquals(1, tiles.hard(0.3 * reach, 0.1 * reach, 120), 1e-9, "hard share from the tiles");
             int j = n / 3;
             double r = j / (double) (n - 1) * reach, ticks = (table[4 * j] + 5) * 20 * d.scale();
             double before = f.drawnTau(r, 0, ticks, PallField.Water.DRY);

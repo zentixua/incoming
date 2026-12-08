@@ -774,6 +774,19 @@ public final class RuinPlan {
         return null;
     }
 
+    /**
+     * What an applied plan's neighbors still need: positions and their old states ({@link #oldState}, {@link #anyOld},
+     * {@link #oldTops}, {@link #forEachOld}), nothing for replacement, light, fire or fingerprints; null without positions
+     * (the chunk then reads as itself). Positions and old states are most of a plan (~0.9 of its bytes in a dense city:
+     * 180 vs 200 KB); a settlement ring keeps one for every applied chunk whose 5×5 square is not settled yet, a band of
+     * about three times the ring's circumference ({@link NuclearWorld#KEPT_CAP}).
+     */
+    @Nullable
+    RuinPlan oldBlocks() {
+        if (cells.length == 0) return null;
+        return new RuinPlan(cells, oldHashes, NO_STATES, olds, NONE, NONE, NO_LONGS, null, null, null, null, null, NO_LONGS, null);
+    }
+
     /** Each old plan-position state (with duplicates). */
     void forEachOld(java.util.function.Consumer<BlockState> each) {
         for (BlockState o : olds) each.accept(o);

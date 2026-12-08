@@ -81,7 +81,7 @@ public final class LateExposureOrderGameTests {
             h.succeed();
         } finally {
             c.discard();
-            events.clear();
+            events.resetForTest();
         }
     }
 
@@ -127,7 +127,7 @@ public final class LateExposureOrderGameTests {
             h.succeed();
         } finally {
             c.discard();
-            events.clear();
+            events.resetForTest();
         }
     }
 
@@ -182,7 +182,7 @@ public final class LateExposureOrderGameTests {
             h.succeed();
         } finally {
             c.discard();
-            events.clear();
+            events.resetForTest();
         }
     }
 
@@ -219,7 +219,7 @@ public final class LateExposureOrderGameTests {
             h.succeed();
         } finally {
             c.discard();
-            events.clear();
+            events.resetForTest();
         }
     }
 
@@ -244,7 +244,7 @@ public final class LateExposureOrderGameTests {
             h.succeed();
         } finally {
             c.discard();
-            events.clear();
+            events.resetForTest();
         }
     }
 }

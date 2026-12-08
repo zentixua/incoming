@@ -1,0 +1,104 @@
+package ua.zentix.incoming.client.far;
+
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import net.minecraft.world.level.ChunkPos;
+
+/**
+ * Where the client's knowledge of the ground changed: a client chunk arrived or changed a block, a distant-terrain source
+ * (LSS, Voxy, DH) reported a changed chunk or data it first holds, a terrain-map tile got new terrain. Ground surveys that keep what they read
+ * ({@code PallGround}, {@code FireStorm}) read each sample once and read it again only where this log says its ground changed or
+ * first became known; without the log they reread every sample every few seconds for each live detonation.
+ * <p>
+ * One append-only ring of block rectangles with a running sequence: a reader keeps the sequence it has read up to and asks
+ * {@link #since} for the rest. A reader that fell more than {@link #CAPACITY} entries behind (or any reader after {@link #all})
+ * gets {@code false} and treats its whole area as changed. Block changes are merged per chunk per client tick. Game thread only.
+ */
+public final class GroundChanges {
+    /** Entries kept: a reader behind by more resurveys everything once. */
+    static final int CAPACITY = 4096;
+    private static final int[] X0 = new int[CAPACITY], Z0 = new int[CAPACITY], X1 = new int[CAPACITY], Z1 = new int[CAPACITY];
+    /** Entries written so far; entry n sits at n % CAPACITY. */
+    private static long head;
+    /** Sequence just past the last {@link #all}: readers before it resurvey everything. */
+    private static long wholeAt;
+    /** Chunks already logged this tick (block changes come one block at a time). */
+    private static final LongOpenHashSet THIS_TICK = new LongOpenHashSet(), TILES_THIS_TICK = new LongOpenHashSet();
+
+    @FunctionalInterface
+    public interface Sink {
+        /** Ground in blocks [x0, x1] × [z0, z1] (inclusive) changed or first became known. */
+        void changed(int x0, int z0, int x1, int z1);
+    }
+
+    private GroundChanges() {}
+
+    /** The sequence a new reader starts from (it surveys everything once anyway). */
+    public static long head() {
+        return head;
+    }
+
+    /** A client tick begins: block changes in the same chunk merge into one entry per tick. */
+    public static void tick() {
+        THIS_TICK.clear();
+        TILES_THIS_TICK.clear();
+    }
+
+    /** Chunk (chunk coordinates) changed or arrived. */
+    public static void chunk(int chunkX, int chunkZ) {
+        if (!THIS_TICK.add(ChunkPos.asLong(chunkX, chunkZ))) return;
+        area(chunkX << 4, chunkZ << 4, (chunkX << 4) + 15, (chunkZ << 4) + 15);
+    }
+
+    /** The {@code size}-block square (a terrain-map tile of level 0) holding chunk (chunkX, chunkZ) changed. */
+    public static void tile(int chunkX, int chunkZ, int size) {
+        int x0 = Math.floorDiv(chunkX << 4, size) * size, z0 = Math.floorDiv(chunkZ << 4, size) * size;
+        if (!TILES_THIS_TICK.add(ChunkPos.asLong(x0 / size, z0 / size))) return;
+        area(x0, z0, x0 + size - 1, z0 + size - 1);
+    }
+
+    /** A block changed in a client chunk. */
+    public static void block(int x, int z) {
+        chunk(x >> 4, z >> 4);
+    }
+
+    /** Blocks [x0, x1] × [z0, z1] (inclusive) changed or first became known. */
+    public static void area(int x0, int z0, int x1, int z1) {
+        int i = (int) (head % CAPACITY);
+        X0[i] = x0;
+        Z0[i] = z0;
+        X1[i] = x1;
+        Z1[i] = z1;
+        head++;
+    }
+
+    /** Everything may have changed (a source reloaded its store, world change): every reader resurveys once. */
+    public static void all() {
+        whole();
+    }
+
+    /** An empty entry marks the point: readers that stand before it resurvey, readers that stand at the head after it do not. */
+    private static void whole() {
+        area(Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE);
+        wholeAt = head;
+    }
+
+    /**
+     * Entries from {@code from} to the head into {@code sink}; false — the reader missed entries (too far behind, or {@link #all}
+     * since): treat the whole area as changed. Either way the reader then stands at {@link #head}.
+     */
+    public static boolean since(long from, Sink sink) {
+        if (from < wholeAt || head - from > CAPACITY) return false;
+        for (long n = from; n < head; n++) {
+            int i = (int) (n % CAPACITY);
+            sink.changed(X0[i], Z0[i], X1[i], Z1[i]);
+        }
+        return true;
+    }
+
+    /** World exit: nothing carries over (detonations of the old world are gone). */
+    public static void reset() {
+        THIS_TICK.clear();
+        TILES_THIS_TICK.clear();
+        whole();
+    }
+}

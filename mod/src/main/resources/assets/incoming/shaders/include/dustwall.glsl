@@ -157,23 +157,43 @@ float dwOpen(vec3 q) {
     if (any(lessThan(w, vec3(0.0))) || any(greaterThanEqual(w, vec3(96.0, 64.0, 96.0)))) return 1.0;
     return texelFetch(PallOpen, (ivec3(floor(w)) + ivec3(PallOpenWrap)) % ivec3(96, 64, 96), 0).r;
 }
+// How far the air's turbulence has spread the dust of one ground point sideways at its age a (s): the lateral σ of
+// Taylor's diffusion, σ² = 2·σv²·T_L·(a − T_L·(1 − e^(−a/T_L))) (Taylor 1921; linear in a while young, √(2Ka) later, K = σv²·T_L)
+// with σv 1 m/s, T_L 50 s (est.: near-ground lateral turbulence 0.2–0.3 of a few m/s of wind, Lagrangian scale of the surface
+// layer, Hanna 1982): ~86 m at 2 min, ~340 m at 20 (Pasquill–Gifford class C over 600 m of travel: 64 m). Blocks
+// (DustMaterialTiles.SPREAD_V/SPREAD_TL, DustMaterialTiles.spread)
+const float DW_SPREAD_V = 1.0, DW_SPREAD_TL = 50.0;
+float dwSpread(float a) {
+    a = max(a, 0.0);
+    return DW_SPREAD_V * sqrt(2.0 * DW_SPREAD_TL * max(a - DW_SPREAD_TL * (1.0 - exp(-a / DW_SPREAD_TL)), 0.0));
+}
+// the mip level of a material tile of cell size cell whose read spreads its shares by σ s: a box level k read bilinear spreads
+// by ~2^k / 2 cells (box (4^k)/12 plus tent (4^k)/6 in variance); level 0 alone keeps the cells (DustMaterialTiles.lod)
+float dwMaterialLod(float s, float cell) {
+    return clamp(log2(max(2.0 * s / cell, 1.0)), 0.0, 6.0);
+}
 // the ground material at ground point xz (from ground zero), shares: water, sand, hard ground (a cell the server has not
 // committed yet holds the detonation's ground-zero material until it does: it commits each cell before the front reaches it,
-// so no point with dust changes on screen)
-vec3 dwMaterialTile(vec4 tile, float row, vec2 xz) {
+// so no point with dust changes on screen), as the air over it carries it at age a (s): dust from neighbouring ground mixed
+// sideways by the air's turbulence (dwSpread), read from the tiles' box mip levels (DustMaterialTiles.share: the same read)
+vec3 dwMaterialTile(vec4 tile, float row, vec2 xz, float lod) {
     vec2 c = (xz - tile.xy) / tile.z;
+    // (inside the tile at the coarser level read: no neighbouring tile in the atlas bleeds in)
+    float h = 0.5 * exp2(ceil(lod));
     vec2 size = vec2(textureSize(Sampler4, 0));
-    vec2 at = (vec2(row * DW_MATERIAL_SIDE, float(gDwSlot) * DW_MATERIAL_SIDE) + clamp(c, vec2(0.5), vec2(tile.w - 0.5))) / size;
-    vec4 m = textureLod(Sampler4, at, 0.0);
+    vec2 at = (vec2(row * DW_MATERIAL_SIDE, float(gDwSlot) * DW_MATERIAL_SIDE) + clamp(c, vec2(h), vec2(tile.w - h))) / size;
+    vec4 m = textureLod(Sampler4, at, lod);
     return m.rgb;
 }
-vec3 dwMaterial(vec2 xz) {
+vec3 dwMaterial(vec2 xz, float a) {
+    float s = dwSpread(a);
     if (DwMatFine.z > 0.0) {
+        float lod = dwMaterialLod(s, DwMatFine.z), b = max(1.0, 0.5 * exp2(ceil(lod)));
         vec2 c = (xz - DwMatFine.xy) / DwMatFine.z;
-        if (all(greaterThanEqual(c, vec2(1.0))) && all(lessThan(c, vec2(DwMatFine.w - 1.0)))) return dwMaterialTile(DwMatFine, 0.0, xz);
+        if (all(greaterThanEqual(c, vec2(b))) && all(lessThan(c, vec2(DwMatFine.w - b)))) return dwMaterialTile(DwMatFine, 0.0, xz, lod);
     }
     if (DwMatCoarse.z <= 0.0) return vec3(0.0);
-    return dwMaterialTile(DwMatCoarse, 1.0, xz);
+    return dwMaterialTile(DwMatCoarse, 1.0, xz, dwMaterialLod(s, DwMatCoarse.z));
 }
 // presentation: the eye height over the drawn world's edge up to which a ray with no world behind it is drawn as from the
 // ground (DustWallPass.HORIZON_LIFT; 0 when an LOD mod drew the far ground this frame: no strip to close)
@@ -270,7 +290,7 @@ float dwFloorMap(vec2 xz) {
 float dwOpen(vec3 q) {
     return dwOpenEye(q - DwEye.xyz);
 }
-vec3 dwMaterial(vec2 xz) {
+vec3 dwMaterial(vec2 xz, float a) {
     vec2 soil = dwSoilAt(xz);
     return vec3(0.0, soil.y, soil.x);
 }
@@ -852,8 +872,9 @@ float dwDustDensity(vec3 g, bool coarse) {
     gDwWhy = 3.0;
     if (law.y <= 0.0) return 0.0;
     gDwWhy = 6.0;
-    // the source ground's material (one fetch): over water the column is spray's, at a shore both by share
-    vec3 mat = dwMaterial(q.xz);
+    // the source ground's material (one fetch), spread sideways by the air's turbulence since its birth (dwSpread): over
+    // water the column is spray's, at a shore both by share, and land dust spreads over the water's edge as it ages
+    vec3 mat = dwMaterial(q.xz, a0);
     gDwMatNow = mat;
     // the law's column (the column of a source point whose ground is water by share: the dust law's and the spray's by share, a shore point
     // carrying both; dust carried over water stays dust: the share is the source ground's)

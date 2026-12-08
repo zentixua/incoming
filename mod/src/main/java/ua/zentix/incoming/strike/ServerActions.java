@@ -987,7 +987,7 @@ public final class ServerActions {
         PacketDistributor.sendToAllPlayers(new S2C.Cleared(Optional.empty(), nuclear, projectiles));
         Incoming.LOG.info("Clear{} — {}: projectiles {} (off-world {}), launchers {}, salvos {}{}{}", nuclear ? " with nukes" : "", who,
                 projectiles.size(), virtual, launchersRemoved, salvos, strikes.isEmpty() ? "" : "; " + String.join(", ", strikes),
-                detonations == 0 ? "" : "; detonations forgotten " + detonations);
+                detonations == 0 ? "" : "; detonations ended " + detonations + " (their ruins finish where the wave reached)");
         return n + projectiles.size();
     }
 
@@ -1150,8 +1150,12 @@ public final class ServerActions {
         }
     }
 
-    /** Abort result to issuer: whether nuclear strikes were canceled too. */
-    public static MutableComponent clearedMessage(int n, boolean nuclear) {
-        return Component.translatable(nuclear ? "incoming.cleared" : "incoming.cleared.conventional", n);
+    /** Abort result to issuer: whether nuclear strikes were canceled too; after a nuclear clear, whose ruins keep settling. */
+    public static MutableComponent clearedMessage(MinecraftServer server, int n, boolean nuclear) {
+        MutableComponent message = Component.translatable(nuclear ? "incoming.cleared" : "incoming.cleared.conventional", n);
+        if (!nuclear) return message;
+        int ruins = 0;
+        for (ServerLevel level : server.getAllLevels()) ruins += ua.zentix.incoming.nuclear.world.NuclearWorld.get(level).settling(level).size();
+        return ruins == 0 ? message : message.append(" ").append(Component.translatable("incoming.cleared.ruins", ruins));
     }
 }

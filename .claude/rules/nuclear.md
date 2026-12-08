@@ -181,8 +181,26 @@ Ruins and `nuclear/world/`: `nuclear-world.md`. Ground fallout and ground fields
   under 0.1 ms (0.07/0.13). Static level reference resets when nothing burns and on world change. Cost:
   `SCENARIO nuke-sound … watch` (`INCOMING_CITY`).
 
+## Ground surveys
+- `PallGround` (map cells, 4 columns) and `FireStorm` (zone cells, 3 × 3 points) read the client's ground once, then only
+  where `far/GroundChanges` logs a change or first knowledge (client chunk arrival or block change via
+  `ClientBlockChangeMixin`, a LOD source's changed chunk, data a source first holds (`TerrainSource.known`: Voxy has no
+  change events), a map tile's new terrain), after a remap, or, while still unknown, in a trickle of one turn per
+  `RETRY_TICKS` (5 min). All reads share one budget a tick (`TICK_BUDGET`, four maps at full pace; `SurveyQueue.share`:
+  even shares, youngest first; 11 bursting together fill in 18 s): exempt first passes or a sweep rereading every live map
+  cost ~3 ms a tick with 11 detonations (`SurveyCostProbeTest`), and a remap restarts a first pass. `FireStorm` weighs cells from stored points in turn (`landFuel` moves); a
+  new terrain source must report its changes and first data.
+
 ## Pitfalls: mushroom render
 - Far clip is `renderDistance × 4`: sphere and sky beyond are compressed (`NukeRenderer`).
+- Slots (`MUSHROOMS` 4) go by screen share: `MushroomField.body` bounds each part by an octagonal prism around the
+  drifted axis over its own heights (split at the rise end, stem pieces at their own radius), `screen` measures the union
+  of the parts' near-cut silhouettes through the layer's eye-relative view-projection (bob, zoom) row by row, retention
+  `KEEP` (`HELD` per view); shadow-only ones fill what is left (`describe` lists slots in `SCENARIO shot … nuke:`). Summed
+  part areas overcount 1.3–2.8× by view and age (skirt and cap over the stem) and misrank. Square boxes are not enough:
+  a 5 kt stem's reach is ~1 km at 4 min, and a box corner seen diagonally enters the view from 90° off axis while the
+  body stays out. A whole-shape world box ranked by angle starves the mushroom in the middle (`MushroomSlotsTest`: a
+  22-burst map with the centre mushroom 4 km away, the client scene, the union against a raster).
 - Table epicentre is (x, z, ground y) like the pall slot: shaders read `t0.xzy`.
 - The stem has no floor (a floor clears ground below the horizon): world depth ends rays; outdoor air only
   (`pallOpenHere`). Light/shadow paths end 5 % of height under ground zero, `mushTauOf` adds the stem below

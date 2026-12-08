@@ -46,7 +46,7 @@ public final class NuclearCarrierGameTests {
     @GameTest(template = "range", batch = "nuke_carrier_collision", timeoutTicks = 40, skyAccess = true)
     public static void armedCruiseCollisionUsesActualObstacleWithoutPostponingFlash(GameTestHelper h) {
         var level = h.getLevel();
-        NuclearStrikes.clear(level);
+        NuclearStrikes.resetForTest(level);
         Vec3 at = Vec3.atCenterOf(h.absolutePos(new BlockPos(24, 25, 24)));
         Vec3 aim = at.add(0, 0, 2000);
         var p = missile(level, at, aim, false);
@@ -57,7 +57,7 @@ public final class NuclearCarrierGameTests {
         try {
             h.assertFalse(p.advance(level, aim, 0), "Missile passed through early obstacle");
             event(h, expected.burst(), expected.groundY(), expected.surface(), level.getGameTime());
-        } finally { p.discard(); NuclearStrikes.clear(level); }
+        } finally { p.discard(); NuclearStrikes.resetForTest(level); }
         h.succeed();
     }
 
@@ -67,14 +67,14 @@ public final class NuclearCarrierGameTests {
         Vec3 at = Vec3.atCenterOf(h.absolutePos(new BlockPos(24, 25, 24)));
         try {
             for (FlightPhase phase : new FlightPhase[]{FlightPhase.CRUISE, FlightPhase.TERMINAL}) {
-                NuclearStrikes.clear(level);
+                NuclearStrikes.resetForTest(level);
                 var p = missile(level, at, at.add(0, 0, 2000), true);
                 p.setPhase(phase);
                 var expected = NuclearWarhead.geometry(level, NuclearStrikes.ground(level, at), 15, true, 1);
                 h.assertTrue(p.hurt(level.damageSources().generic(), Float.MAX_VALUE), "Ordinary damage ignored");
                 event(h, expected.burst(), expected.groundY(), expected.surface(), level.getGameTime());
             }
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
             var intercepted = missile(level, at, at.add(0, 0, 2000), true);
             intercepted.intercepted(level, "GameTest", null, null);
             h.assertTrue(intercepted.isRemoved() && NuclearEvents.get(level).detonations().isEmpty(), "SAM interception detonated nuclear payload");
@@ -82,14 +82,14 @@ public final class NuclearCarrierGameTests {
             unarmed.launchPos = at; unarmed.setPhase(FlightPhase.IGNITION);
             unarmed.hurt(level.damageSources().generic(), Float.MAX_VALUE);
             h.assertTrue(unarmed.isRemoved() && NuclearEvents.get(level).detonations().isEmpty(), "Unarmed damage detonated payload");
-        } finally { NuclearStrikes.clear(level); }
+        } finally { NuclearStrikes.resetForTest(level); }
         h.succeed();
     }
 
     @GameTest(template = "range", batch = "nuke_carrier_roof", timeoutTicks = 40, skyAccess = true)
     public static void nuclearBombHitsUnexpectedRoofBeforeItsAim(GameTestHelper h) {
         var level = h.getLevel();
-        NuclearStrikes.clear(level);
+        NuclearStrikes.resetForTest(level);
         Vec3 at = Vec3.atCenterOf(h.absolutePos(new BlockPos(24, 25, 24)));
         BlockPos roof = BlockPos.containing(at.add(0, -4, 0));
         level.setBlock(roof, Blocks.OBSIDIAN.defaultBlockState(), 2);
@@ -101,14 +101,14 @@ public final class NuclearCarrierGameTests {
         try {
             h.assertFalse(p.advance(level, p.aimPoint(), 0), "Bomb passed through unexpected roof");
             event(h, expected.burst(), expected.groundY(), expected.surface(), level.getGameTime());
-        } finally { p.discard(); NuclearStrikes.clear(level); }
+        } finally { p.discard(); NuclearStrikes.resetForTest(level); }
         h.succeed();
     }
 
     @GameTest(template = "range", batch = "nuke_carrier_retarget", timeoutTicks = 40, skyAccess = true)
     public static void movingTargetRetargetAndReloadDoNotTeleportEarlyBurst(GameTestHelper h) {
         var level = h.getLevel();
-        NuclearStrikes.clear(level);
+        NuclearStrikes.resetForTest(level);
         Vec3 at = Vec3.atCenterOf(h.absolutePos(new BlockPos(24, 25, 24)));
         var target = h.spawn(EntityType.COW, new BlockPos(32, 12, 32));
         target.setNoAi(true);
@@ -127,7 +127,7 @@ public final class NuclearCarrierGameTests {
             var expected = NuclearWarhead.geometry(level, NuclearStrikes.ground(level, restored.position()), 15, false, 1);
             h.assertTrue(restored.hurt(level.damageSources().generic(), Float.MAX_VALUE), "Reloaded carrier ignored lethal damage");
             event(h, expected.burst(), expected.groundY(), expected.surface(), level.getGameTime());
-        } finally { p.discard(); target.discard(); NuclearStrikes.clear(level); }
+        } finally { p.discard(); target.discard(); NuclearStrikes.resetForTest(level); }
         h.succeed();
     }
 }

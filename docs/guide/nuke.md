@@ -75,8 +75,8 @@ with a nuclear warhead still waits 90 seconds before launch, even with early war
   from windows between you and the burst. A wall right behind you reflects the wave and at least doubles the pressure
   on your lungs. A house that collapses buries those inside: dig yourself out before you suffocate.
 - **The wave deafens.** At 15 kt it dulls sound out to about 4 km, and closer in everything sounds as if your ears
-  were stuffed with cotton. Hearing comes back over game hours: up to 16 beyond 1.5 km, two game days at 1 km. A faint ringing comes with it,
-  heard only when it is quiet: beyond 1.5 km for less than a game hour, loud and long only within about 1 km. From 5 psi
+  were stuffed with cotton. Hearing comes back over game hours: up to 16 beyond 1.5 km, two game days at 1 km. Within about 2 km your ears
+  ring faintly right after the wave, for a few seconds, up to about half a minute close in; you hear it only when it is quiet. From 5 psi
   (about 1.1 km) eardrums can tear, and everything stays dull for 4–8 game weeks. Death restores your hearing; logging
   out and back in does not.
 - **Do not look at the fireball.** Its light reaches only those who can see it, under open sky or through a window, and
@@ -161,9 +161,17 @@ The cap stands kilometres above the haze, so it keeps the sun longer than the gr
 cloud turns golden, then red, and the edge of the earth's shadow climbs the stem and the cap; a large cap stays lit for a
 while after sunset on the ground.
 
+Up to four mushroom clouds are drawn at a time: the four that fill the most of your view, wherever they stand on the
+map. Clouds beside you or behind you never take the place of one in front of you. With more than four in view, the
+ones covering the least of the screen are not drawn; a cloud already drawn keeps its place against a slightly larger one,
+and by day a free place goes to a cloud whose shadow alone falls into view.
+
 A ground burst leaves a crater and radioactive fallout downwind. Over water the same wave tears up white spray instead of
-dust: lower, and gone within a few minutes. A burst on water also throws out a base surge, a ring of droplet fog rolling out
-from the falling water column.
+dust: lower, and gone within a few minutes. Dust torn up on the shore spreads out over the water as the air mixes it, so
+the haze clears from open water first and its edge along the shore is a soft fringe that widens with time: the dust
+reaches about a hundred blocks out over the water in two minutes and several hundred in twenty, and the fringe from thick
+haze to clear air is about two and a half times that wide. A burst on water also throws out a base surge, a ring of droplet
+fog rolling out from the falling water column.
 The wave tears the dust up from the ground exactly where it touches it: every spot raises its own dust, a little more or
 less, a little earlier or later than its neighbours, and that dust shoots up and stays where it was torn up while the
 wave runs on. Each spot's dust rises to about one and a half times the height of the layer and settles back to it within
@@ -242,8 +250,12 @@ The host or an operator can end everything nuclear at once with `/incoming clear
 it makes the world forget past nuclear blasts: for every player the mushroom cloud, the dust wave and the smoke, the
 firestorm and black rain disappear, and fallout stops irradiating. What the blast already did stays: ruins and
 scorched ground, blocks that are burning (ordinary fire, burning out as usual) and the dose players have taken
-(`/incoming radiation clear` removes it). The ruin zone stops growing, so chunks it had not reached yet stay as they
-were. An ordinary player's `/incoming clear` only recalls their own conventional strikes.
+(`/incoming radiation clear` removes it). Everywhere the blast wave had already reached, the ruins are finished as
+without the clear, the fires they start included (ordinary fire): the server keeps applying them to saved chunks there,
+with nobody near and after a restart, a chunk loaded later still gets them, and an unfinished crater is dug to the end. Chunks the wave had not
+reached yet stay as they were. The clear's message says how many blasts' ruins are still being finished, and
+`/incoming status` shows each one's progress. An ordinary player's `/incoming clear` only recalls their own
+conventional strikes.
 
 ### Saved ruins beyond view distance
 
@@ -253,3 +265,6 @@ these changes through their normal updates. The pass expands outward from the bu
 Concurrency follows spare server time and available memory. Simultaneous strikes share preparation memory across
 dimensions; busy preparation can leave distant updates for this background pass. Player-visible ruins take priority.
 The pass resumes after a server restart and also catches up retained nuclear strikes from older versions.
+`/incoming status` lists every blast whose ruins are still being applied: waiting for its wave to cross the zone,
+queued behind another blast, or in progress, with how many of the zone's chunks it has checked once it has counted
+them.

@@ -48,7 +48,7 @@ public final class HiddenLaunchGameTests {
         ServerLevel level = h.getLevel();
         StrikeGameTests.afterTest(h, () -> {
             NuclearKeys.cancelAll(level.getServer(), List.of(), null, "test completed");
-            NuclearStrikes.clear(level);
+            NuclearStrikes.resetForTest(level);
             VirtualFlights.get(level).clear(level, p -> true);
             new ArrayList<>(StrikeWorld.projectiles(level)).forEach(Entity::discard);
             SalvoData.get(level).cancel(level, null, List.of());

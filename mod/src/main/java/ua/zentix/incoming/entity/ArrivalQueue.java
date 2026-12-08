@@ -5,79 +5,185 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayDeque;
 
 /**
- * Projectile positions from server to client, one per client tick. The server sends a position each server tick,
- * but packets can arrive in either of two adjacent client ticks (the server falls behind and catches up;
- * Flashback recordings store them by client tick too). Taking “the last packet per tick” makes the projectile
- * stand still for a tick then jump two steps, jerking the tracking camera along with it (for example, a Shahed
- * stutters in a chase shot).
+ * Projectile positions from server to client, played out on the server's clock. The server sends a position each server
+ * tick it moved the projectile, so the n-th position received is the projectile at the n-th server tick: positions are
+ * numbered as they come, whenever they come. They come unevenly: in either of two adjacent client ticks (the server falls
+ * behind and catches up; Flashback recordings store them by client tick too), or after a stall of 0.5–0.8 s all at once
+ * (a full TCP window, a server pause). The projectile shows the server tick the playout clock is at (between two
+ * received positions, the line between them), and the clock moves at the server's rate whatever arrived this tick
+ * ({@link #rate}): even steps, so the trail laid from its positions is even (a projectile moved as positions arrive
+ * stands through a stall and then jumps, and its trail lays the still ticks' matter in one bead and a gap).
  * <p>
- * The queue yields one position per tick. When empty, predict from the last received position using its step per
- * server tick (a borrowed tick, at most {@link #MAX_DEBT} ticks ahead; then stop). Positions received later for
- * borrowed ticks are not queued because prediction already showed them, but prediction starts from them: the
- * projectile stays within {@link #MAX_DEBT} steps of the server and follows its path even below 20 server ticks/s
- * (fewer packets than client ticks, so debt never clears), rather than a straight line. If the queue exceeds
- * {@link #MAX_QUEUE}, skip older entries: the projectile stays at most one tick behind the server. A position
- * farther than {@link #JUMP} from the previous one (materialization, teleport) applies immediately and clears the
- * queue and debt.
+ * Past the last received position the clock runs on by its last step (prediction): within {@link #MAX_DEBT} ticks while
+ * positions keep coming (a server slower than 20 ticks/s, whose rate the clock follows), up to {@link #MAX_PREDICT}
+ * through a stall (no position for two ticks running: the server's projectile flies on, and its positions arrive later
+ * in a burst), then the projectile stands. A stall ends when the late positions pass the clock or positions come two ticks
+ * running; a clock then still ahead (a server hitch skips its ticks, no burst follows) holds until positions reach it.
+ * The clock keeps {@link #LAG} ticks behind the last received position, a little faster when further behind, a little
+ * slower when ahead; more than {@link #MAX_QUEUE} ticks behind (a client freeze) it skips to {@link #LAG}. A position
+ * farther than {@link #JUMP} from the previous one (materialization, teleport) applies immediately and restarts the clock. A
+ * position after a quiet spell longer than {@link #MAX_PREDICT} restarts the rate, and the clock too where the projectile
+ * stood through it (a round on its launcher: the server sends a still entity's position every 60 ticks).
  */
 public final class ArrivalQueue {
-    static final int MAX_QUEUE = 2, MAX_DEBT = 2;
+    static final int MAX_QUEUE = 40, MAX_DEBT = 4, MAX_PREDICT = 20;
     static final double JUMP = 64;
+    /** Server ticks the clock keeps behind the last received position: arrival jitter over the internet (60–250 ms). */
+    static final double LAG = 2;
+    /** Share of the server rate by which the clock speeds up or slows down per tick of distance from {@link #LAG}. */
+    static final double PULL = 0.05;
+    /** Least and most of the server rate the clock runs at while it pulls toward {@link #LAG}. */
+    static final double SLOWEST = 0.95, FASTEST = 1.5;
+    /**
+     * Client ticks over which the server's rate is counted ({@link #rate}): long against a tick's jitter and a stall (a tick
+     * without a position counted over a few ticks slows the projectile by a fifth for them).
+     */
+    static final int RATE_TICKS = 200;
 
     /** Position and rotation: x, y, z, yaw, pitch. */
     public record Sample(double x, double y, double z, float yRot, float xRot) {}
 
+    /** Received positions from server tick {@link #first} on (the one shown and later). */
     private final ArrayDeque<Sample> queue = new ArrayDeque<>();
-    /** Ticks shown by prediction beyond the last received position. */
-    private int debt;
+    /** Server tick (count of received positions) of the queue's first entry. */
+    private long first;
+    /** Server ticks received (the next position's number). */
+    private long received;
+    /** The playout clock: server tick shown, fractional; NaN — not started. */
+    private double shown = Double.NaN;
+    /** Server ticks per client tick, as positions arrived ({@link #RATE_TICKS}; 1 until a quarter of them have passed). */
+    private double rate = 1;
+    /** Client ticks counted, up to {@link #RATE_TICKS}. */
+    private int ticks;
+    /**
+     * The clock is predicting through a stall: from the second tick running without a position until the late positions
+     * pass it (they may come over several ticks).
+     */
+    private boolean stalled;
+    /** The server's rate when the stall began: the quiet ticks are no measure of it (the late burst makes them up). */
+    private double pace = 1;
+    /** Positions that arrived in each of the last {@link #RATE_TICKS} client ticks, and their sum. */
+    private final int[] counts = new int[RATE_TICKS];
+    private int counted, countAt;
+    /** Positions arrived since the last client tick; client ticks running with none; client ticks running with some. */
+    private int arrived, quiet, steady;
+    /** The positions before the quiet spell stood still: its prediction stood. */
+    private boolean still;
     /** Last received position and the one before it: their difference is the prediction step. */
     @Nullable
     private Sample last, before;
-    /** Last tick's step, blocks: prediction while only one position has arrived. */
-    private double stepX, stepY, stepZ;
 
     /** A position packet arrived. */
     public void add(Sample s) {
         if (last != null && Math.abs(s.x() - last.x()) + Math.abs(s.y() - last.y()) + Math.abs(s.z() - last.z()) > JUMP) {
             queue.clear();
-            debt = 0;
-            stepX = stepY = stepZ = 0;
+            first = received;
+            shown = Double.NaN;
+            stalled = false;
+            before = null;
             last = null;
         }
         before = last;
         last = s;
-        if (debt > 0) {
-            // Prediction has already shown this position.
-            debt--;
-            return;
-        }
+        if (queue.isEmpty()) first = received;
         queue.add(s);
-        while (queue.size() > MAX_QUEUE) queue.poll();
+        // a projectile not ticked (a frozen world) keeps no more than the clock can reach
+        if (queue.size() > MAX_QUEUE + MAX_PREDICT) {
+            queue.poll();
+            first++;
+        }
+        received++;
+        arrived++;
     }
 
     /**
-     * Where the projectile goes this client tick from {@code x, y, z}: a queued position, prediction from the
-     * last received position (borrowed tick), or null to stay still.
+     * Where the projectile goes this client tick from {@code x, y, z}: the server tick the playout clock reaches, or null
+     * to stay still.
      */
     @Nullable
     public Sample next(double x, double y, double z, float yRot, float xRot) {
-        Sample s = queue.poll();
-        if (s != null) {
-            // After a jump (materialization), prediction stays still until a second position arrives.
-            boolean jump = Math.abs(s.x() - x) + Math.abs(s.y() - y) + Math.abs(s.z() - z) > JUMP;
-            stepX = jump ? 0 : s.x() - x;
-            stepY = jump ? 0 : s.y() - y;
-            stepZ = jump ? 0 : s.z() - z;
-            return s;
+        if (last == null) return null;
+        long newest = received - 1;
+        int came = arrived;
+        arrived = 0;
+        if (came > 0 && quiet > MAX_PREDICT) restart();
+        quiet = came > 0 ? 0 : quiet + 1;
+        if (came == 0) still = before == null || (before.x() == last.x() && before.y() == last.y() && before.z() == last.z());
+        steady = came > 0 ? steady + 1 : 0;
+        boolean stall = quiet >= 2 || (stalled && steady < 2 && !Double.isNaN(shown) && newest < shown);
+        // the server's rate: positions per client tick over the last RATE_TICKS (a stall's burst makes up its quiet ticks)
+        counted += came - counts[countAt];
+        counts[countAt] = came;
+        countAt = (countAt + 1) % RATE_TICKS;
+        if (ticks < RATE_TICKS) ticks++;
+        if (ticks >= RATE_TICKS / 4) rate = (double) counted / ticks;
+        if (!stalled) pace = rate;
+        if (Double.isNaN(shown)) {
+            // the first position, or the first after a jump: shown as it comes
+            shown = newest;
+        } else {
+            double behind = newest - shown, was = shown;
+            if (behind > MAX_QUEUE) shown = newest - LAG;
+            // through a stall the server's projectile flies on at its rate: no pull toward positions that have not come
+            else shown += stall ? pace : Math.max(rate, 0) * Math.clamp(1 + PULL * (behind - LAG), SLOWEST, FASTEST);
+            // else the clock runs no more than MAX_DEBT past the last position (a slower server); a clock already past that
+            // holds where it is (a hitch without a burst): never backward
+            shown = Math.min(shown, Math.max(newest + (stall ? MAX_PREDICT : MAX_DEBT), was));
         }
-        if (last == null || debt >= MAX_DEBT) return null;
-        debt++;
-        if (before != null) {
-            stepX = last.x() - before.x();
-            stepY = last.y() - before.y();
-            stepZ = last.z() - before.z();
+        stalled = stall;
+        while (queue.size() > 2 && first + 1 < Math.floor(shown)) {
+            queue.poll();
+            first++;
         }
-        return new Sample(last.x() + stepX * debt, last.y() + stepY * debt, last.z() + stepZ * debt, last.yRot(), last.xRot());
+        return at(shown, newest);
+    }
+
+    /**
+     * After a quiet spell the rate is counted anew (the spell is no measure of it). A projectile that stood through it (a round on
+     * its launcher) is shown at the newest position at once; one that flew on (a hitch whose ticks the server skipped) keeps its
+     * clock, which holds until the positions reach it.
+     */
+    private void restart() {
+        if (still) {
+            while (queue.size() > 1) {
+                queue.poll();
+                first++;
+            }
+            shown = Double.NaN;
+        }
+        stalled = false;
+        rate = pace = 1;
+        ticks = 0;
+        counted = 0;
+        java.util.Arrays.fill(counts, 0);
+    }
+
+    /** The projectile at server tick t: between received positions, or past the last one by its last step. */
+    private Sample at(double t, long newest) {
+        if (t >= newest) {
+            Sample s = last;
+            if (before == null || t == newest) return s;
+            double k = t - newest;
+            return new Sample(s.x() + (s.x() - before.x()) * k, s.y() + (s.y() - before.y()) * k, s.z() + (s.z() - before.z()) * k,
+                    s.yRot(), s.xRot());
+        }
+        long i = (long) Math.floor(t);
+        Sample a = null, b = null;
+        long n = first;
+        for (Sample s : queue) {
+            if (n == i) a = s;
+            if (n == i + 1) {
+                b = s;
+                break;
+            }
+            n++;
+        }
+        if (a == null) return b != null ? b : queue.peekFirst();
+        if (b == null) return a;
+        double k = t - i;
+        if (k == 0) return a;
+        return new Sample(a.x() + (b.x() - a.x()) * k, a.y() + (b.y() - a.y()) * k, a.z() + (b.z() - a.z()) * k,
+                k < 0.5 ? a.yRot() : b.yRot(), k < 0.5 ? a.xRot() : b.xRot());
     }
 
     /** Last received position (where the projectile is heading); null if none arrived. */

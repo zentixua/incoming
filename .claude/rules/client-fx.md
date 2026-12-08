@@ -23,6 +23,7 @@ paths:
   `NukeLight.prepared`, exposure and fog belong to the view; body flash, hearing, concussion and camera shake belong to
   the player. A delayed smoke worker must capture its own Draw, never the currently bound view's static job.
   Secondary visibility rays have per-view tick budgets (16 terrain traces, 8 glowing-ball checks; no catch-up burst).
+  Views of one frame time reuse the first one's trail point laws (`FarFlightView.LAW_T`; `TrailViewsTest`).
   Preserve initializer sentinels too: bloom texture/FBO arrays start at -1, never zero/default framebuffer.
   Regression fixture: `tools/client_scenario.sh viewfx vista`, `INCOMING_VIEWFX_FEEDS=4` for four TVs, `INCOMING_VIEWFX_STRIKES=100` for raid cost; omit `vista` for
   the ordinary renderer. Vista/Moonlight are scenario-only runtime mods; no production dependency or camera-mod mixin.
@@ -329,33 +330,37 @@ paths:
   Dobre et al. 2005), and the debris and the growth into a wall above the middle of the puff likewise; the remainder at the
   edge of the street is `out`. Walls are counted from the ground around (`GroundDust.floor`: an impact into a crater or a pit
   does not make the edges and the field around them walls). In the open field (everything open) it is bit for bit the
-  previous one. Particles are pulled by the air toward its velocity (`FxParticle`). Seen along a piece, a strip degenerates
-  (a “stick”): a piece shorter than its width on screen is a disc of its section, as thick along the view as it is long
-  (`endOn`).
+  previous one. Particles are pulled toward the air's velocity (`FxParticle`). Seen along a piece, a strip degenerates
+  (a “stick”): by its world sine to the ray (`sine`; folded, far pieces lie across it) it is its disc (`endOn`).
   An eye within the strip's half-width of a piece's axis fades the strip (a plane through the eye: a grey “sheet”) and
   hands that matter to the frame's veil, Gaussians along the piece ray by ray
-  (`RibbonShape.inside`, `Draw.veilPiece`, `EyeInSmokeTest`). While the jet hits the ground before its
+  (`RibbonShape.inside`, `Draw.veilPiece`, `EyeInSmokeTest`). While the jet hits ground before its
   Mortonian length (`LaunchCloud.groundShare`: 1 to 0 over a factor 5 of reach/L_M centred on it, Papanicolaou–List; a switch
   holed the trail; only while the booster burns), that share of products forms the launch cloud
-  (`fx/smoke/LaunchCloud`: the thermal `Thermal`, dust by the looseness of the ground; the rebuild happens when the heat has
-  grown 1.25 times; its matter rows draw it). A launch whose jet strikes a cloud still sitting on the ground (its thermal's
-  centre within its radius, the jet's ground point inside it, fed within 2 s, `LaunchCloud.joins`) feeds that cloud, so
-  one cloud serves several flights (each keeps its own `share`, `impinging`, `cloudMotor`); a Grad salvo makes a cloud
-  per ~1.4 s, not per rocket (coincident clouds, each eroded by its own billows, average them away). The dust near the ground is carried by the wall jet `fx/smoke/WallJet`: the
+  (`fx/smoke/LaunchCloud`: thermal `Thermal`, dust by the ground's looseness; rebuilt when its heat grows ×1.25;
+  drawn by its matter rows). A jet striking a cloud still on the ground (its thermal's
+  centre within its radius, the jet's ground point inside, fed within 2 s, `LaunchCloud.joins`) feeds it, so
+  one cloud serves several flights (each keeps its own `share`, `impinging`, `cloudMotor`); a Grad salvo: a cloud
+  per ~1.4 s, not per rocket (coincident clouds' own billows blur). The dust near the ground is carried by the wall jet `fx/smoke/WallJet`: the
   share by azimuth per Hasson–Peck, equal shares by the inverse Kepler equation, the entrainment r⁴ ∝ ∫i dt (by the flow's
-  history: I·t − Σ dI·τ), up to where the wind overtakes it. A dust puff is a segment along the horizontal share of the jet, its middle and spread along and
-  across from the moments of the dust of the entrainment (`WallJetTest`). Points laid then are its
+  history: I·t − Σ dI·τ), until the wind overtakes it. A dust puff is a segment along the jet's horizontal share, middle and spreads
+  from the entrained dust's moments (`WallJetTest`). Points laid then are its
   (`TrailPoints.cloud`). Their ribbon carries the rest and the column of the jet itself to the ground (`pointMatter`;
-  `LaunchCloud.column`: ṁ/u(x) per meter, u(x) = u₀·B·d′/x, Pope), at the nozzle's current place, and when the jet has let
-  go of the ground, at the place it had (else nothing below ~38 m). Their axis bends with the trail's (else a fold).
-  Trail points take no budget room.
+  `LaunchCloud.column`: ṁ/u(x) per meter, u(x) = u₀·B·d′/x, Pope), at the nozzle's place, after the jet lets go
+  of the ground at the place it had (else nothing below ~38 m). They bend with the trail's axis, rise by the heat share the
+  ground leaves, linear (not physical; else folds), take no budget room.
+  Off-frame pieces, nodes and ends (`unseen`: `REACH` half-widths + 5σ outside the view cone) are skipped; neighbour
+  shares, `optics` only for drawn ones; frame byte-identical (`TrailCullTest`, `TrailCostTest`).
   The ribbon is the trail at every width (`FarSprites.ribbon`, `fx/layer/RibbonNoise`, `fx.fsh` `ribbonAlpha`): a
   camera-facing strip whose fragments draw the law's Gaussian tube seen across, τ(y) = τ₀·e^(−y²/2σ²), out to where the
   depth falls to `RibbonNoise.EDGE_TAU` (3–5σ; τ₀ in the `Emit` byte). Pieces are a strip's width long or more
-  (`anchor`, `Puffs.keepNodes`: a 4σ path grid; drawn, ≥ the half-width, `wide`), meet on the bisector of their across
+  (`anchor`, `Puffs.keepNodes`: 4σ grid; drawn, ≥ the half-width, `wide`), meet on the bisector of their across
   vectors and a mean tangent (`mitre`, `miterX`, `tanX`), a sharp turn's inner side shortened (`miterIn`; concave, split at
   the reflex corner, `reflex`); a hairpin ends both. A node's strip share is all its pieces' (`End.strip`: a mitre's lesser,
-  an end's its piece's); a piece's rest is its disc. Every end (trail, hairpin, `elbow`, puff run) is a tube's end
+  an end's its piece's); a piece's rest is its disc (`blob`: its matter on its
+  screen span as C(x+h) − C(x−h), C smoothstep ±√5σ: rows sum flat; ramps apart and under 12 px: 1 piece, else 4). Turns > 8° on
+  screen, or a strip widening > 1.15 (a trapezoid's core: its diagonal): Hermite pieces (`curve`; not for a disc-only
+  piece). Every end (trail, hairpin, `elbow`, puff run) is a tube's end
   (`Draw.taper`: depth Gaussian along as across), across the view ray, lit as the tube; a piece at an end narrowing on
   screen past the tilt sines is its disc (`End.tip`; `SamLaunchTrailTest`, `TubeEndTest`). Direct light
   (`ribbonSun` ↔ `RibbonNoise.sunShare`, `RibbonLookTest`): at the half-opacity depth, through the tube toward the light, a
@@ -372,24 +377,21 @@ paths:
   lowered by as much, and fades out over the last doubling of depth before the threshold (`FarSprites.Ribbons.end`; a cut blinked
   torn clumps off, `RibbonFadeTest`). Pieces enter the plan and fill budget (below); wide ones draw at
   half resolution. Puff trails (`Puffs.trail`, below) are the same ribbons through `Sink.strip` (`SmokeRibbons.strip`; `StripJoint`: no across vector across runs;
-  never `MatterRows` capsules). The Shahed-136 and the cruise missile lay a trail only while their booster burns
-  (`FarLookTest`).
-  Matter at a point closer to the nozzle than the visible torch (`TrailModel.emerged`: path flown since its birth
-  against the flame's length now; age × speed holed a SAM launch's trail) is still the flame (smoke over fire: a
-  dark clump). A trail with a real burnout section (`Trail.reach`, `Article.burnPath`:
-  Grad 683·1.9/2 ≈ 650 m) lies along that section, past the flame phase at game speed (smoke without fire, not physical). The matter per meter is the
+  never `MatterRows` capsules). Shahed-136 and cruise missile trails only while the booster burns (`FarLookTest`).
+  Matter nearer the nozzle than the visible torch (`TrailModel.emerged`: path flown since birth against the flame's
+  length now; age × speed holed a SAM launch's trail) is still flame (smoke over fire: a dark clump). A trail with a real
+  burnout section (`Trail.reach`, `Article.burnPath`: Grad 683·1.9/2 ≈ 650 m) lies along it, past the flame phase at game
+  speed (smoke without fire, not physical). Matter per meter is the
   real flow over the real path (`Trail.inverseSpeed`: t/section, not 1/the projectile's speed; `FarFlightView.laying`,
   `FarFlightViewTest.gradTrailCoversTheRealBurnPath`). The Grad's ribbon runs from the first tick of acceleration
-  (`FarLook.ignition`; ignited in the tube, a wider ribbon would stick out). Points come every `Trail.step` ticks
-  at each nozzle (the B-2 has four trails).
-  The trail's width is not Briggs's σ_y·σ_z (minutes-averaged, with the plume's wobble: too wide).
-  Distant readings of `FarFlight.INTERCEPTOR` continue the entity's UUID until the break message (`ended`): else a track living
-  only on the entity leaves the draw before the march regime; `SamTrailScreenTest` goes from the packet to the vertices and the raster alpha of the
-  real textures at 15/30/60 s. The trail is laid all at once as a puff: the width is the relative dispersion of Richardson–
-  Obukhov g·ε·t³/6 (ε by class, `TrailModel.dissipation`), not wider than Briggs, and the rest from Briggs is the bends of the
-  axis (`TrailModel.wander`: random Fourier modes over the eddy octaves along the point's path, `TrailPoints.clearance`, not
-  into the ground; eddies smaller than the trail and smaller than four point steps are not drawn, or the segments would break
-  into a zigzag).
+  (`FarLook.ignition`: lit in the tube, a wider one sticks out). A point per `Trail.step` ticks per nozzle
+  (B-2: four). Point speed: the track's velocity; a gap the flight explains is bridged.
+  Distant `FarFlight.INTERCEPTOR` readings keep the entity's UUID until `ended`, else an entity-only track
+  leaves the draw before the march regime (`SamTrailScreenTest`).
+  Width is the puff's relative dispersion, Richardson–Obukhov g·ε·t³/6 (ε by class, `TrailModel.dissipation`), capped
+  by Briggs's σ_y·σ_z (too wide: it averages the wobble); the rest bends the axis (`TrailModel.wander`: Fourier
+  modes per eddy octave, above ground by `TrailPoints.clearance`). Eddies shorter than the trail or 8 drawn nodes
+  (`FarFlightView.nodes`: point step or 4σ) are dropped (zigzag); larger ones take their variance.
 
 - Eye adaptation is one per frame for all the light of conventional weapons (`Sight.exposure`, `FarView.exposure`:
   sky light plus fire light at the eye: balls, puddles, fires and debris of this frame — `HeatPass` collects them before
@@ -444,10 +446,8 @@ paths:
   `FxBloom.mode` of `effects_quality`: OFF none, LOW and MEDIUM FAST, HIGH FULL). The layer's pass is the same as without it. After the squares, the same `fx` shader
   (`FxGlowPass`) draws the squares again from the farthest glowing one (`FxQuads.drawGlow`, from the same vertex buffer)
   at the level of the pyramid `FxBloom.glowLevel` (FULL — one octave finer than the halo's first level: at 1080, half
-  the frame; at 1600, a quarter; FAST — the first level itself), over the whole frame. (Within the scissor box, dust over
-  the ground at the glowing sources cut the halo only inside it, giving a rectangular halo edge; the box was only there
-  to skip the pass when nothing glowed in the frame. A full-frame pass for a rocket at night at 2560×1600 costs
-  0.12–0.19 ms against 0.04–0.08 with the scissor box.) It starts from the depth of the farthest glowing one plus its
+  the frame; at 1600, a quarter; FAST — the first level itself), over the whole frame (a scissor box let dust cut the halo
+  in a rectangle; the full frame costs 0.12–0.19 ms against 0.04–0.08, a rocket at night, 2560×1600). It starts from the depth of the farthest glowing one plus its
   half-size (`FxQuads.glowStart`: the fireball's frame stands at the front half of the ball, and from the start the
   farthest glowing sleeve to the side, at mid-ball depth, was not sent to the pass and did not cut the halo). Emission
   (R11F_G11F_B10F) and the share of the pixel covered in front of the halo (R8, `bloomCovers`: for glowing squares, by
@@ -618,8 +618,8 @@ paths:
   the camera, where the layer's floor and the ray's end are seen up close (15 kt, wind 8 m/s: a cell at one hour ~0.5 km,
   at one and a half 0.6–0.7), whereas with the bounded map the camera at the epicentre is 0.17–0.24 km from the end of the
   pall. Dust carried beyond the map lies on the terrain of its edge (the layer's floor, the ray's end); the substance is
-  at the place it was lifted from, and that is at the source, on the map. Each tick samples 128 cells in a circle outward
-  from the epicentre (4 columns each: client chunks, terrain map tiles — with DH and far away); once seen, a value stays.
+  at the place it was lifted from, and that is at the source, on the map. A cell is read once, outward from the
+  epicentre (4 columns: client chunks, map tiles), then only on `far/GroundChanges` (`SurveyCostProbeTest`).
   An unknown height is taken from the known around it (pull-push); the ground under the epicentre (which the server
   knows) counts with the weight of one cell; where nothing is known, its height. The second channel is the water share
   (`FarTerrain.water`); unknown is taken from the nearest known (the epicentre — by `NukeWater.under`; a flag, not a

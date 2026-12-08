@@ -32,7 +32,7 @@ public final class MaterialJoinGameTests {
         var pos = h.absolutePos(new BlockPos(24, 20, 24));
         level.setBlock(pos, net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), 2);
         var viewer = HiddenLaunchGameTests.Watcher.at(h, "dust_unwarned", Vec3.atCenterOf(pos).add(32, 1, 0));
-        StrikeGameTests.afterTest(h, () -> NuclearStrikes.clear(level));
+        StrikeGameTests.afterTest(h, () -> NuclearStrikes.resetForTest(level));
         h.assertFalse(viewer.has(S2C.NukeWarning.class), "viewer was warned");
         var d = ua.zentix.incoming.nuclear.NuclearWarhead.detonate(level, Vec3.atBottomCenterOf(pos.above()), 1, false, null, .01f);
         var packet = viewer.got.stream().filter(S2C.NukeDetonation.class::isInstance).map(S2C.NukeDetonation.class::cast)

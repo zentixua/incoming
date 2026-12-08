@@ -199,7 +199,13 @@ paths:
 - Claims (`claims.md`): every world write of a detonation (layer, silhouettes, ruins, crater, trunks, LOD copies)
   follows `NuclearClaims` per detonation and chunk; a denied chunk's ruins are `RuinPlan.EMPTY`.
 - `RuinSettle` settles the whole saved ruin zone after its wave (also `NuclearEvents.past`) without players or LODs; no
-  settings.
+  settings. An operator's clear keeps each burst detonation as `NuclearEvents.Cleared` (saved, read only by ruin code:
+  chunk load, settlement, flash mark, claims, crater; never late exposure, fallout or the air) and settles it to the
+  wave's reach at the clear (`ScarQueue.reached`; `nuke_clear_settle`, `_restart`), lighting fires as without the
+  clear (`Cleared.fires`: live at the clear; a no-fire budget quenches the flash layer's fire in reached chunks). A
+  pass starts only after its wave crossed the whole zone, so a clear never shortens a started pass's layout (cursor
+  stays valid). Tests and the sandbox reset with `NuclearStrikes.resetForTest`, else a cleanup clear ruins later
+  platforms (or a reused detonation number shares a `Cleared` entry).
   - Only final-block disk chunks (`DiskStatus.blocksFinal`; skip absent/PARTIAL; old FINAL/retrogen ones may need
     vanilla's async upgrade generation). Load via `AreaLoader` with non-ticking level-33 tickets, reuse `ScarQueue`, let
     vanilla save; every plan, even empty, saves `CHUNK_SCAR`; no direct region edits.
@@ -219,25 +225,47 @@ paths:
     strike in flight (`NuclearPrep.preparing`), never by a detonation's own zone behind the wave (that stops it for the
     10-minute hold: `settlementRunsBesideZoneBehindTheWave`). Heap pressure and retained ruin data plus live-worker
     buffers at half `PLANS_CAP` limit admission (the rest is for player windows). Durable marks
-    (`RuinContext.durableBytes`, ~1.8 KB a chunk) are left to the heap guard and excluded from `PLANS_CAP` checks
-    (`NuclearWorld.workingRuinBytes`), else a whole-map pass stops for good and starves later preparation
-    (`durableMarksLeaveSettlementRoom`). Count live pool threads, not cores (idle threads expire after 30 s; a 46-thread
-    estimate alone exceeds 256 MiB and stops a 48-core server forever).
-  - Under 64 MiB headroom evict cold re-readable snapshots and their fractures (LRU, ≤ 64 MiB of this detonation per
-    pass; active and awaiting windows protected), keeping changed-block deltas and pre-wave shadow heights: they rebuild
-    the original world from ruined disk chunks (`nuke_settle_cache`); else the frontier fills the cache and admission
-    stays at zero. Editor maps prime four missing-heightmap snapshots per request (dropping partial batches livelocks:
-    `nuke_settle_window`). Preparation gating is separate from headroom: a launch must not evict a healthy cache.
-    `RuinContext.retainedBytes` counts old applied plans; empty plans call `RuinContext.finished` (else holes in `stood`
-    pin neighbors' plans: `nuke_settle_empty`). An idle context is evicted normally; a long pass resumes.
+    (`RuinContext.durableBytes`, ~1.8 KB a chunk) are left to the heap guard and kept old blocks to `KEPT_CAP`; both are
+    excluded from `PLANS_CAP` checks (`NuclearWorld.workingRuinBytes`), else a whole-map pass stops for good and starves
+    later preparation (`durableMarksLeaveSettlementRoom`, `nuke_settle_kept`). Count live pool threads, not cores (idle
+    threads expire after 30 s; a 46-thread estimate alone exceeds 256 MiB and stops a 48-core server forever).
+  - Under 64 MiB headroom evict cold re-readable snapshots and their fractures (LRU, ≤ 64 MiB per context and pass,
+    every context; active and awaiting windows protected), keeping changed-block deltas and pre-wave shadow heights:
+    they rebuild the original world from ruined disk chunks (`nuke_settle_cache`); else the frontier fills the cache and
+    admission stays at zero. Editor maps prime four missing-heightmap snapshots per request (dropping partial batches
+    livelocks: `nuke_settle_window`). Preparation gating is separate from headroom: a launch must not evict a healthy
+    cache. An idle context is evicted normally; a long pass resumes.
+  - An applied chunk keeps only its old blocks (`RuinPlan.oldBlocks`, ~0.9 of a dense-city plan's bytes) for neighbors'
+    windows until every chunk of its 5×5 square stands or is one settlement will not visit again
+    (`RuinContext.finished`; `never`: out of the ruin radius, or `RuinContext.settledBefore`: behind the durable cursor
+    and not pending, region absent, or past a clear's reach). Header-skipped chunks call `neverPlanned`: neighbors only,
+    not recorded in `stood` (one entry per confirmed position of a whole-map pass), none while the chunk has a window or
+    plan in progress (the zone behind the wave may be planning an unfinished chunk). A chunk planned later anyway (region
+    created during the pass, unfinished chunk completed by a player) reads ruined neighbors as their original world, as
+    after a restart. Kept blocks form a band ~3× the ring's circumference that grows with radius and frees only with
+    progress (1000 kt dense city resumed at radius 63 chunks: 1100–1360 chunks, ~180 KB each), so they are not working
+    memory: counted against admission they shrink the window to 1 and stop the pass for good. `NuclearWorld.trimKept`
+    holds them ≤ `KEPT_CAP` (256 MiB, half `PLANS_CAP` like settlement's room) per level every tick, oldest first,
+    finished detonations before live ones, with their pre-flash plans (a later neighbor then reads the ruined chunk as
+    its original world, as after a restart). Holes in `stood` (empty plans, absent chunks, restart ring, zone edge)
+    otherwise pin neighbors' blocks forever (`nuke_settle_empty`, `nuke_settle_resume`).
+  - Overlapping zones load each chunk once per pass. Holding a loaded chunk until every detonation's ruins stand, so
+    later passes confirm it from disk, made holds ~4× longer in a memory-bound window: four 1000 kt zones over one map
+    ran the first pass at 9 instead of 22 loads/s, about twice the total time for a quarter of the loads; not held.
+  - The report line gives memory room, kept old blocks against the cap (here, dropped early), snapshots and how often
+    admission waited for memory, heap or a strike's preparation: a stall names its limit.
   - A held chunk waiting for neighbors takes `ScarQueue.holdForTile` within `tileHoldsLeft`; a job born under another
     scar's ticket has `mayHold=false` (`nuke_settle_neighbours`: finishes without timeout, incl. a Create plan needing
     radius 2).
   - `RuinProgress` saves cursor and unconfirmed positions; confirm a chunk only after an async storage read sees its
     scar (reads observe pending saves); a restart retries them even behind the cursor. Shutdown releases settlement
     tickets before `StopDrain`; storage reads return only detached headers.
-  - Regressions `nuke_settle_disk`, `_restart`, `_budget`, `_visits`, `_load`, `_many`; `RuinSettleTest` (order,
-    cursor restore/migration, admission growth/backoff).
+  - Regressions `nuke_settle_disk`, `_restart`, `_budget`, `_visits`, `_load`, `_many`, `_kept`, `_overlap`,
+    `_resume`; `RuinSettleTest` (order, cursor restore/migration, admission growth/backoff). Benches (log `SETTLESCALE`,
+    run alone, dedicated-server tick loop `gametest/RealTicks`): `nuke_settle_scale`, `_dense`, `_scale4`,
+    `_resume_dense`; measure dense city (`_dense`, `_resume_dense`: towers 40–240 blocks), where plans are largest.
+  - Progress per detonation (`NuclearWorld.settling`: state, settled of `RuinProgress.Pass.total`) feeds `/incoming
+    status` and the clear report; completion posts `NuclearRuinsSettledEvent`.
 - `LateExposure`: `PulseJob`/`BlastFront` see only loaded entities, so on `EntityJoinLevelEvent` a mob or player loaded
   from disk is queued for what it missed: `NuclearWarhead.expose` with `late` (burns, prompt dose, sickness via
   `RadiationTicker.addDose(…, at)`; no flash panic or clothes fire) and `BlastBody.late` (injury, no throw). `NUKE_SEEN`

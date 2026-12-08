@@ -217,6 +217,10 @@ public final class ClientScenario {
             new StrikeProfile(); // steps and server tick measurement - your own (StrikeProfile); world - player copy (onScreen)
             return;
         }
+        if ("wreck-rest".equals(scenario)) {
+            new WreckRest(); // tick cost of 60 kept wrecks at rest, server and client ms/s (WreckRest)
+            return;
+        }
         if ("probe".equals(scenario)) {
             new ProbeScenario(); // look gate of pictures and sound: same scenes in any version (tools/look_gate)
             return;
@@ -392,6 +396,7 @@ public final class ClientScenario {
             if (!nuke.isEmpty()) Incoming.LOG.info("SCENARIO nuke-sound {}", nuke);
             String blast = ua.zentix.incoming.client.sound.BlastSounds.describe();
             if (!blast.isEmpty()) Incoming.LOG.info("SCENARIO blast-sound {}", blast);
+            if ("commands".equals(System.getProperty("incoming.scenario"))) Incoming.LOG.info("SCENARIO hearing {}", ua.zentix.incoming.client.nuclear.Deafness.describe());
         }
         // a live detonation in view is not "far": its layer GPU by pass, smoke fill and near dust every half second, from
         // the flash on (the "far" line above starts only once distant blasts exist)
@@ -2157,7 +2162,8 @@ public final class ClientScenario {
         }
         at(start, () -> {
             smokeArmed = true;
-            if (salvo) cmd(String.format(java.util.Locale.ROOT, "incoming salvo rocket 40 15 at %.1f %.1f %.1f", target.x, target.y, target.z));
+            if (salvo && SMOKE_FIXED) fixedSalvo();
+            else if (salvo) cmd(String.format(java.util.Locale.ROOT, "incoming salvo rocket 40 15 at %.1f %.1f %.1f", target.x, target.y, target.z));
             else if (mass) {
                 // salvos below
             } else if (war) {
@@ -2168,10 +2174,11 @@ public final class ClientScenario {
         });
         for (int t = 20; t <= 20000; t += 20) {
             at(t, () -> {
-                Incoming.LOG.info("SCENARIO smoke sources {}, pall {}, layer {}, {}, hero {}, {}", ua.zentix.incoming.client.fx.smoke.SmokeGrid.sources(),
+                Incoming.LOG.info("SCENARIO smoke sources {}, pall {}, layer {}, {}, hero {}, {}, arrival {}", ua.zentix.incoming.client.fx.smoke.SmokeGrid.sources(),
                         ua.zentix.incoming.client.fx.layer.PallPass.describe(), ua.zentix.incoming.client.fx.layer.FxLayer.describeTiming(),
                         ua.zentix.incoming.client.fx.FireSmoke.describe(), ua.zentix.incoming.client.far.FarBlasts.heroDescribe(),
-                        ua.zentix.incoming.client.fx.layer.HeroTiles.describe() + ", " + ua.zentix.incoming.client.far.MatterRows.describe());
+                        ua.zentix.incoming.client.fx.layer.HeroTiles.describe() + ", " + ua.zentix.incoming.client.far.MatterRows.describe(),
+                        ua.zentix.incoming.client.far.FarBlasts.buildDescribe());
             });
         }
         smokeMode = mode;
@@ -2640,6 +2647,41 @@ public final class ClientScenario {
     }
 
     private String smokeMode;
+    /**
+     * {@code smoke-salvo} with {@code INCOMING_SMOKE_FIXED=1}: the salvo's blasts land on the client alone at fixed places and
+     * ticks (40 Grad rockets within 60 m over 3 s, seed 7), no mobs: two runs draw the same frames, so a client change is
+     * compared frame by frame (the ground dust built inline against on its worker). The server's salvo scatters by chance.
+     */
+    private static final boolean SMOKE_FIXED = Boolean.getBoolean("incoming.smoke.fixed");
+
+    private void fixedSalvo() {
+        cmd("gamerule doMobSpawning false");
+        cmd("kill @e[type=!minecraft:player]");
+        // a CPU-drawn client makes ~3 frames a second: at 20 ticks a second each frame catches up several ticks and draws
+        // whichever state its frame ends on; slowed through the landing and the first seconds after it, a frame a tick
+        // draws each tick's state (frames compare run to run)
+        cmd("tick rate 4");
+        java.util.Random rnd = new java.util.Random(7);
+        int first = tick + 2;
+        at(first + 60 + 13 * 20, () -> cmd("tick rate 20"));
+        for (int i = 0; i < 40; i++) {
+            double a = 2 * Math.PI * rnd.nextDouble(), r = 60 * Math.sqrt(rnd.nextDouble());
+            double x = target.x + r * Math.cos(a), z = target.z + r * Math.sin(a);
+            long seed = i + 1;
+            at(first + Math.round(i * 1.5f), () -> {
+                Minecraft mc = Minecraft.getInstance();
+                if (mc.level == null) return;
+                if (smokeBlastTick < 0) smokeBlastTick = tick;
+                int y = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(x), (int) Math.floor(z));
+                Vec3 pos = new Vec3(x, y, z);
+                var mat = ua.zentix.incoming.warhead.GroundMaterial.sample(mc.level, net.minecraft.core.BlockPos.containing(pos));
+                ua.zentix.incoming.net.ClientHooks.get().blast(new ua.zentix.incoming.net.S2C.Blast(ua.zentix.incoming.net.S2C.Blast.ROCKET, pos,
+                        mat.ordinal(), (float) y, seed, java.util.Optional.empty(), ua.zentix.incoming.strike.WeaponType.ROCKET.id(),
+                        ua.zentix.incoming.net.S2C.Blast.DOWN));
+            });
+        }
+    }
+
     private int smokeBlastTick = -1;
     private boolean smokeArmed, smokeShotsPlanned;
 
