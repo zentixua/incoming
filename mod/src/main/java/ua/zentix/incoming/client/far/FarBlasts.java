@@ -624,8 +624,9 @@ public final class FarBlasts {
             CloudModel.Air air = air(level, pos, resent);
             GroundDust.Ground around = ground(level, top, p.around());
             Executor worker = dustWorker();
-            CloudModel model = worker == null ? CloudModel.buried(source, air, law, ground.isWater(), around)
-                    : CloudModel.buried(source, air, law, ground.isWater(), around, worker);
+            CloudModel model = (worker == null ? CloudModel.buried(source, air, law, ground.isWater(), around)
+                    : CloudModel.buried(source, air, law, ground.isWater(), around, worker))
+                    .ejecta(law, GroundMaterial.sample(level, net.minecraft.core.BlockPos.containing(top)));
             return cloud(level, source, model, top, ground, p.seed(), source, resent);
         }
         // The impact is on whatever is under the point (ground, roof, wall — it does not matter; above a craft in the air — the terrain far below): what

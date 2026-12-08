@@ -448,8 +448,9 @@ bursts low over the ground. Of the fine dust a hit crushes, and tears up under i
 rises in the hot cloud and a quarter in the column; the gas carries the rest, two thirds, out of the crater or the hole
 along the surfaces around as a low surge, as measured at explosive tests: within half a second it is tens of blocks
 across (about 30 for a Shahed) and about 15 blocks high for a Shahed, born at the level of the hit, and from there it
-settles, drifts and spills over edges like the layer above. It also fills the crater the hit dug, down to its floor, and follows
-the crater as it changes: dug deeper, fallen in or flooded. Walls taller than a person turn the surge into the open
+settles, drifts and spills over edges like the layer above. It also sinks into the crater the hit dug, as deep as it stands above
+the ground, so a crater deeper than that fills only that far; it follows the crater as it changes: dug deeper, fallen in
+or flooded. Walls taller than a person turn the surge into the open
 ground, so at a crossroads it runs down the streets, and farther than in a field: the same gas has less room (an estimate). Below the roofs the wind in a street blows
 along it, and the walls hold the dust, so the haze drifts down the street instead of into the houses. Only a small share of crushed stone and concrete is fine
 enough to hang in the air, so a Shahed in a street leaves a grey haze you can see through: thick at a few seconds,

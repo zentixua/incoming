@@ -48,7 +48,7 @@ public final class HitCommand {
                                     Warheads.detonateHeading(level, w, b.at(), b.holed(), dir);
                                     return 1;
                                 })))))
-                // bunker-buster bursts at one site (B-2 dust report 07.12): bunkersite takes the executor's column and its ground, bunker
+                // bunker-buster bursts at one site (the crater-dust repro): bunkersite takes the executor's column and its ground, bunker
                 // drills a one-block bore from the ground there now and bursts depth below it, eye puts the player over the site
                 .then(Commands.literal("bunkersite").executes(ctx -> {
                     ServerLevel level = ctx.getSource().getLevel();
