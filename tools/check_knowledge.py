@@ -46,7 +46,8 @@ ANCHORS = {
         (r"`/tick freeze`", "the defect's moment is held with vanilla /tick freeze, the burst plays once per session"),
     ],
     Path("AGENTS.md"): [
-        (r"Look\s+changes\s+iterate\s+in\s+the\s+dev\s+client", "look changes iterate in the dev client"),
+        (r"Look\s+changes\s+iterate\s+in\s+the\s+sandbox\s+or\s+dev\s+client,\s+the\s+default\s+place\s+to\s+check\s+every\s+change,\s+wherever\s+the\s+agent\s+works,\s+the\s+cloud\s+included",
+         "look changes iterate in the sandbox or dev client, the default check of every change, the cloud included"),
         (r"whole-pack\s+takes\s+and\s+the\s+matrix\s+only\s+for\s+the\s+final\s+set",
          "whole-pack takes and the matrix only for the final set"),
     ],

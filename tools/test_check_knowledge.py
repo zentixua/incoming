@@ -94,7 +94,7 @@ class GateTest(unittest.TestCase):
         text = (ROOT / skill).read_text(encoding="utf-8")
         self.repo.write(str(skill), text)
         self.repo.write("docs/dev-pipeline.md", (ROOT / "docs/dev-pipeline.md").read_text(encoding="utf-8"))
-        self.repo.write("AGENTS.md", AGENTS + "- Look changes iterate in the dev client; whole-pack takes and the matrix only for the\n  final set.\n")
+        self.repo.write("AGENTS.md", AGENTS + "- Look changes iterate in the sandbox or dev client, the default place to check every change, wherever the agent\n  works, the cloud included; whole-pack takes and the matrix only for the\n  final set.\n")
         self.assertEqual(self.problems(), [])
         start, end = text.index("## 4. Iterate in the dev client"), text.index("## 5. Judge in motion")
         self.repo.write(str(skill), text[:start] + text[end:])
