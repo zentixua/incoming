@@ -96,16 +96,22 @@ public final class HitCommand {
                                     world.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DAYLIGHT)));
                             return 1;
                         })))
-                // One launch in every run: a strike's random draws (salvo yaw, guidance miss: StrikeService) come from the world's
-                // random in the salvo's tick (StrikeWorld.onLevelTick); seeded just before it for the next ticks, a replayed strike
-                // lands on the same block in every tree
+                // One launch in every run: a strike's random draws (guidance miss: StrikeService.launch; a salvo's yaw before it) come
+                // from the world's random, in the order's command for a launch that goes at once, in the salvo's tick
+                // (StrikeWorld.onLevelTick) for one waiting for its site. Seeded before the command and before salvos tick for the
+                // next ticks, a replayed strike lands on the same block in every tree
                 .then(Commands.literal("seed").then(Commands.argument("seed", com.mojang.brigadier.arguments.LongArgumentType.longArg())
-                        .then(Commands.argument("ticks", IntegerArgumentType.integer(1)).executes(ctx -> {
-                            seed = com.mojang.brigadier.arguments.LongArgumentType.getLong(ctx, "seed");
-                            seedTicks = IntegerArgumentType.getInteger(ctx, "ticks");
-                            Incoming.LOG.info("SCENARIO world random seeded {} for {} ticks", seed, seedTicks);
-                            return 1;
-                        })))));
+                        .then(Commands.argument("ticks", IntegerArgumentType.integer(0)).then(Commands.argument("command", StringArgumentType.greedyString())
+                                .executes(ctx -> {
+                                    ServerLevel level = ctx.getSource().getLevel();
+                                    seed = com.mojang.brigadier.arguments.LongArgumentType.getLong(ctx, "seed");
+                                    seedTicks = IntegerArgumentType.getInteger(ctx, "ticks");
+                                    Incoming.LOG.info("SCENARIO world random seeded {} for {} ticks", seed, seedTicks);
+                                    level.random.setSeed(seed);
+                                    ctx.getSource().getServer().getCommands().performPrefixedCommand(ctx.getSource(),
+                                            StringArgumentType.getString(ctx, "command"));
+                                    return 1;
+                                }))))));
     }
 
     private static void reseed(net.neoforged.neoforge.event.tick.LevelTickEvent.Post e) {

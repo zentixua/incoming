@@ -380,9 +380,12 @@ times and the pall's budget are not frame costs: frame cost belongs to the GPU a
   `client_scenario.sh commands` with `INCOMING_COMMANDS` and the devtest `/incomingtest hit <weapon> <from> <to>` (a
   guided flight picks its own approach and may miss a small house). A player's strike replayed from the server log: the
   same order form (a map spot is `at x z`, a ground column; `at x y z` is a point at that height), `/incomingtest
-  gametime <ticks>` for the same wind, and `/incomingtest seed <seed> <ticks>` before it: the launch's random draws (salvo yaw, guidance miss on the spec's error) come from the
-  world's random in the salvo's tick, so unseeded the same order lands blocks apart and two trees' frames differ by
-  the server's outcome (a bunker-buster 5 m off: another collapse, 746 against 1302 blocks fallen).
+  gametime <ticks>` for the same wind, and the order run as `/incomingtest seed <seed> <ticks> <order>`: the launch's
+  random draws (guidance miss on the spec's error) come from the world's random, in the order's command for a launch
+  that goes at once (two Gaussians), in the salvo's tick after its yaw for one waiting for its unready site (reseeded
+  for `<ticks>`), so unseeded the same order lands blocks apart and two trees' frames differ by the server's outcome
+  (a bunker-buster 5 m off: another collapse, 746 against 1302 blocks fallen). Building collapse still varies with
+  chunk readiness.
 - Headless client works in cloud without KWin/shaders:
   `INCOMING_SCENARIO=launch LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClientScenario
   -PmcModsDir=run/ci-mods` (mods from `tools/fetch_runtime_mods.py`, 3–6 fps). llvmpipe builds chunk sections slowly:
