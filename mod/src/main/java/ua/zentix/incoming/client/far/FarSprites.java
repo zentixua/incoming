@@ -968,9 +968,14 @@ public final class FarSprites implements SmokeRibbons.Out {
         // a table over the light's angle, the depth (log) and s: the law costs ~10 µs a capsule (56 two-stream solutions)
         double fi = Math.clamp(f, 0, 1) * (CAPSULE_F - 1);
         double ti = (Math.log(Math.clamp(tau, CAPSULE_TAU_MIN, CAPSULE_TAU_MAX)) - LOG_TAU_MIN) / (LOG_TAU_MAX - LOG_TAU_MIN) * (CAPSULE_T - 1);
-        int si = (int) Math.round(Math.clamp(s, 0, 1) * (CAPSULE_S - 1));
-        int f0 = Math.min((int) fi, CAPSULE_F - 2), t0 = Math.min((int) ti, CAPSULE_T - 2);
-        double wf = fi - f0, wt = ti - t0;
+        double sf = Math.clamp(s, 0, 1) * (CAPSULE_S - 1);
+        int f0 = Math.min((int) fi, CAPSULE_F - 2), t0 = Math.min((int) ti, CAPSULE_T - 2), s0 = Math.min((int) sf, CAPSULE_S - 2);
+        double wf = fi - f0, wt = ti - t0, ws = sf - s0;
+        return (1 - ws) * capsuleSlice(s0, t0, f0, wt, wf) + ws * capsuleSlice(s0 + 1, t0, f0, wt, wf);
+    }
+
+    /** {@link #capsuleSun}'s table at s node si, bilinear in depth and light across. */
+    private static double capsuleSlice(int si, int t0, int f0, double wt, double wf) {
         return (1 - wt) * ((1 - wf) * capsuleNode(si, t0, f0) + wf * capsuleNode(si, t0, f0 + 1))
                 + wt * ((1 - wf) * capsuleNode(si, t0 + 1, f0) + wf * capsuleNode(si, t0 + 1, f0 + 1));
     }
@@ -1001,7 +1006,7 @@ public final class FarSprites implements SmokeRibbons.Out {
         return weight > 0 ? lit / weight : 1;
     }
 
-    /** {@link #capsuleSun}'s table: light across in 32 steps, depth 10⁻³ to the strip code's {@link RibbonNoise#TAU_MAX} in 100 log steps, s in 63 (est.: under the byte's step). */
+    /** {@link #capsuleSun}'s table, interpolated in all three: light across in 32 steps, depth 10⁻³ to the strip code's {@link RibbonNoise#TAU_MAX} in 100 log steps, s in 63. */
     private static final int CAPSULE_F = 33, CAPSULE_T = 101, CAPSULE_S = 64;
     private static final double CAPSULE_TAU_MIN = 1e-3, CAPSULE_TAU_MAX = RibbonNoise.TAU_MAX, LOG_TAU_MIN = Math.log(CAPSULE_TAU_MIN), LOG_TAU_MAX = Math.log(CAPSULE_TAU_MAX);
     private static final float[] CAPSULE_TABLE = new float[CAPSULE_S * CAPSULE_T * CAPSULE_F];

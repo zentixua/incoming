@@ -1539,10 +1539,11 @@ public final class FarFlightView {
     /** Most a {@link #curve} sub-piece turns from the next, radians: below this a corner on the drawn axis does not show. */
     static final double CURVE_TURN = Math.toRadians(8);
     /**
-     * Most a {@link #curve} sub-piece's strip widens from end to end. A strip's across place is interpolated over its quad's two
-     * triangles, so on a trapezoid it runs along the diagonal, the core (r − 1)/(r + 1) half-widths off the axis at a ratio r: a
-     * column's root widening 2.8× in one piece drew optical depth 2 where the law's tube gives 0.3. At 1.15, 0.07; the
-     * {@link #CURVE_PIECES} cap holds it to a 2.2× widening (the root's first sub-piece: 1.23, 0.10).
+     * Most a {@link #curve} sub-piece's strip widens from end to end. The strip's quad is projective across
+     * ({@code FarSprites.ribbon}: its ends at depths ∝ 1/half-width), so every other value it carries (the distance for the soft
+     * edge at the world, the place along for the noise, the light) is interpolated by width, not by distance: mid-piece it is
+     * off by (r − 1)/(r + 1) of its change along the piece at a ratio r. At 1.15, 7 %; the {@link #CURVE_PIECES} cap holds it to
+     * a 2.2× widening (the root's first sub-piece: 1.23, 10 %; a sub-piece 100 → 300 m away reads 158 m mid-piece for 150).
      */
     static final double CURVE_WIDEN = 1.15;
     private static final double HALF_TURN_COS = Math.cos(CURVE_TURN / 2);

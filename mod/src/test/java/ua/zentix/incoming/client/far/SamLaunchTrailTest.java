@@ -244,7 +244,7 @@ class SamLaunchTrailTest {
     }
 
     private static boolean same(double[] a, double[] b) {
-        // the unfold word is a 16-bit share: a real place comes back within ~2e-5 of its distance
+        // the unfold word is a 15-bit share (/32767): a real place comes back within ~2e-5 of its distance
         double d = Math.abs(a[0]) + Math.abs(a[1]) + Math.abs(a[2]);
         return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 1e-3 + 1e-4 * d;
     }

@@ -380,7 +380,8 @@ paths:
   threshold, logarithmic between; `RibbonNoise.clump` shifts its mean so a fully torn trail is half clear air).
   Colour per opacity is the finite slab's in two streams (`Smoke.perOpacity`: thin → ω', thick → R∞; `GradRibbonTest`). A tube narrower than `Sight.MIN_PIXELS` is drawn that wide with its depth
   lowered by as much, and fades out over the last doubling of depth before the threshold (`FarSprites.Ribbons.end`; a cut blinked
-  torn clumps off, `RibbonFadeTest`). Pieces enter the plan and fill budget (below). Puff trails (`Puffs.trail`, below) are the same ribbons through `Sink.strip` (`SmokeRibbons.strip`; `StripJoint`: no across vector across runs;
+  torn clumps off, `RibbonFadeTest`). Pieces enter the plan and fill budget (below); wide ones draw at
+  half resolution. Puff trails (`Puffs.trail`, below) are the same ribbons through `Sink.strip` (`SmokeRibbons.strip`; `StripJoint`: no across vector across runs;
   never `MatterRows` capsules). Shahed-136 and cruise missile trails only while the booster burns (`FarLookTest`).
   Matter nearer the nozzle than the visible torch (`TrailModel.emerged`: path flown since birth against the flame's
   length now; age × speed holed a SAM launch's trail) is still flame (smoke over fire: a dark clump). A trail with a real
