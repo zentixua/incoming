@@ -64,7 +64,9 @@ or pitfall. Do as an experienced modern team does.
   headless client `tools/client_scenario.sh`, `tools/logscan.py` after play).
 - Never delete what your task did not create (worlds, saves, files, worktrees) without Artem's word; move surplus aside.
 - **Act as the engineer, finish without questions** (Artem, 04.11): Artem sets goals as a player; we decide how and take
-  obvious engineering steps without waiting; ask him only what team.md reserves for his word. **Plans are targets, not
+  obvious engineering steps without waiting; ask him only what team.md reserves for his word. His ideas are a player's
+  wishes, not specs: weigh them, stop a bad one, study each change against current standards first (team.md, "Ideas,
+  not specs"). **Plans are targets, not
   decisions** (Artem, 03.11, 20.11): a clearly better way found mid-work, even a rewrite of an existing feature, is
   taken and recorded in the PR; limits: the concept below, public steps.
 - **Public steps** (GitHub release, a release's version bump, Modrinth, CurseForge, YouTube, replies to players) need
