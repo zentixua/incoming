@@ -319,14 +319,16 @@ vec2 ribbonSunLump(vec2 uv, float scale, vec3 look, float edge, vec2 sun, vec2 p
 // numbers): y — the place across in σ; tau — the tube's centre depth across; sp, sv — the sun's direction across the tube's axis,
 // unit, along the strip's across vector and along the view ray (away from the eye); f — the length of that part of the sun's
 // direction. The matter shown is the view ray's half-opacity depth z (σ, toward the eye in a thick tube), and the light reaches
-// it through the Gaussian tube's depth toward the sun, τ₀·e^(−b²/2)·Φ(−q)/f (q along the sun's direction, b across it; Φ as
-// the logistic 1/(1 + e^(1.702 q))), in delta-Eddington depth (RIBBON_SUN_DEPTH): a thick trail's sunlit side bright, its far
-// side and core in its own shade; a thin one lit through.
+// it through the Gaussian tube's depth toward the sun over RIBBON_SUN_PATH, τ₀·e^(−b²/2)·(Φ(−q) − Φ(−q − f·L))/f (q along the
+// sun's direction, b across it; Φ as the logistic 1/(1 + e^(1.702 q))), in delta-Eddington depth (RIBBON_SUN_DEPTH): a thick
+// trail's sunlit side bright, its far side and core in its own shade; a thin one lit through.
 // s — the smoke's two-stream parameter √((1 − ω')/(1 − ω'g')) (the vertex's fog byte, FarSprites.shadeCode): the light passing that
 // depth is the slab's two-stream transmission, so white smoke's far side is grey, soot's dark
 const float RIBBON_SUN_DEPTH = 0.5;
 const float RIBBON_SUN_G = 0.4117647;
 const float RIBBON_RELIEF = 0.5;
+// the beam's path along the tube toward the sun, σ (RibbonNoise.SUN_PATH; not physical)
+const float RIBBON_SUN_PATH = 7.0;
 
 float ribbonSun(float y, float tau, float sp, float sv, float f, float s, float lump, float rise) {
     float ty = max(tau * exp(-0.5 * y * y), 0.001);
@@ -336,7 +338,13 @@ float ribbonSun(float y, float tau, float sp, float sv, float f, float s, float 
     float b2 = max(y * y + z * z - q * q, 0.0);
     // presentation: the lump toward the light holds more or less than the matter shown (rise), a part RIBBON_RELIEF of the local
     // column's depth: a lump's far flank in its shade, its sunward flank lit
-    float depth = max(0.0, RIBBON_SUN_DEPTH * (tau * exp(-0.5 * b2) / (1.0 + exp(1.702 * q)) / max(f, 0.2) * lump + RIBBON_RELIEF * ty * rise));
+    // the share of the tube's depth between the matter shown and f·L toward the sun, over f (RibbonNoise.sunShare)
+    float crossed = 1.0 / (1.0 + exp(1.702 * q)), fl = max(f, 1e-4);
+    float path = crossed - 1.0 / (1.0 + exp(1.702 * (q + fl * RIBBON_SUN_PATH)));
+    // the clumps along the beam: a beam 1/f as long as one across the tube crosses 1/f as many, their mean's spread √f; the relief
+    // only over the share of the tube the beam crosses, crossed (RibbonNoise.sunShare)
+    float spread = sqrt(min(fl, 1.0));
+    float depth = max(0.0, RIBBON_SUN_DEPTH * (tau * exp(-0.5 * b2) * path / fl * (1.0 + (lump - 1.0) * spread) + RIBBON_RELIEF * ty * rise * spread * crossed));
     float r = (1.0 - s) / (1.0 + s), k = 2.0 * s * (1.0 - RIBBON_SUN_G) / (1.0 - s * s * RIBBON_SUN_G), e = exp(-k * depth);
     if (s < 0.001) return 1.0 / (1.0 + (1.0 - RIBBON_SUN_G) * depth);
     return (1.0 - r * r) * e / (1.0 - r * r * e * e);
@@ -398,11 +406,13 @@ void main() {
     } else if (abs(nearest - RIBBON_MODE) < 0.004) {
         float alpha = ribbonAlpha(texCoord0, opacity, ribbonLook, ribbonTau, ribbonEdge, vec2(fwidth(texCoord0.y), fwidth(texCoord0.x) * ribbonEdge));
         // the direct light's part across the tube in the strip's axes, interpolated from its vertices (FarSprites.sunWord)
+        // (the sun along the tube, f → 0: its side across is no longer defined and ribbonSun needs none)
         float f = length(ribbonSunAcross.xy), lit = 1.0;
-        if (FxSun.w > 0.0 && f > 1e-4) {
+        if (FxSun.w > 0.0) {
             vec2 px = vec2(fwidth(texCoord0.y), fwidth(texCoord0.x) * ribbonEdge);
             vec2 lump = ribbonSunLump(texCoord0, opacity, ribbonLook, ribbonEdge, vec2(ribbonSunAcross.x, ribbonSunAcross.z), px);
-            lit = 1.0 - FxSun.w + FxSun.w * ribbonSun(texCoord0.x * ribbonEdge, ribbonTau, ribbonSunAcross.x / f, ribbonSunAcross.y / f, min(f, 1.0), fog, lump.x, lump.y);
+            vec2 side = f > 1e-4 ? ribbonSunAcross.xy / f : vec2(1.0, 0.0);
+            lit = 1.0 - FxSun.w + FxSun.w * ribbonSun(texCoord0.x * ribbonEdge, ribbonTau, side.x, side.y, min(f, 1.0), fog, lump.x, lump.y);
         }
         tex = vec4(vec3(alpha * lit), alpha);
     } else if (nearest > 0.68) {

@@ -273,7 +273,7 @@ paths:
   the plume fades by the same share).
   The projectile's entity appears on the client at the edge of the draw distance (the server cuts the tracking range
   of its own), and there the Minecraft and shaderpack fog eats the plume, and it has no glare: with the light only in the
-  distance, the torch at the edge went out (complaint 18.10, scenario `flame-edge`).
+  distance, the torch at the edge went out (scenario `flame-edge`).
 - The thrust of a booster stage (Shahed, rocket) over time is `strike/ThrustCurve` (`Airframe.thrust`): reaching the regime
   in 6 ticks, a shelf, a decline to separation; the remains of the grain burn out in 5 % of the real work (⚠ an estimate;
   for the Tomahawk 0.6 s), with pressure per Saint-Robert p ∝ S^(1/(1−n)), n = 0.35. By the thrust share, the flame
@@ -357,14 +357,17 @@ paths:
   and a mean tangent (`mitre`, `miterX`, `tanX`), a sharp turn's inner side shortened (`miterIn`; concave, split at the
   reflex corner, `reflex`); a hairpin ends both. A node's strip share is all its pieces' (`End.strip`: a mitre's lesser,
   an end's its piece's); a piece's rest is its disc (`blob`: its matter on its screen span as C(x+h) − C(x−h), C
-  smoothstep ±√5σ: rows sum flat; ramps apart and under 12 px: 1 piece, else 4). Turns > 8° on screen, or a strip
-  widening > 1.15 (a trapezoid's core: its diagonal): Hermite pieces (`curve`, not for a disc-only piece; one disc,
+  smoothstep ±√5σ: rows sum flat; ramps apart and under 12 px: 1 piece, else 4; lit as a tube along that span, its axis
+  across the ray the tangent, `CapsuleLightTest`). Turns > 8° on screen, or a strip widening > 1.15 (a trapezoid's core: its diagonal): Hermite pieces (`curve`, not for a disc-only piece; one disc,
   `End.lays`: one a sub-piece 1.4–1.7× CPU, `StandSalvoTest`). Every end (trail, hairpin, `elbow`, puff run) is a tube's end
   (`Draw.taper`: depth Gaussian along as across), across the view ray, lit as the tube; a piece at an end narrowing on
   screen past the tilt sines is its disc (`End.tip`; `SamLaunchTrailTest`, `TubeEndTest`). Direct light
   (`ribbonSun` ↔ `RibbonNoise.sunShare`, `RibbonLookTest`): at the half-opacity depth, through the tube toward the light, a
   two-stream slab of ω' (s in the fog byte); lit = 1 − w + w·T, w `FxSun.w`; the light's parts across the tube
   ride the vertices (`FarSprites.sunWord`, `UV2`: screen derivatives faceted every quad); an end disc takes the centre's.
+  The beam's path is `SUN_PATH` 7σ (not physical: an endless tube's 1/f lets the sign of a vanishing sun part across pick
+  the lit side); the clumps' and relief's spread is √f (a beam 1/f long crosses as many clumps), the relief only on the
+  tube's share the beam crosses (`RibbonLookTest`).
   presentation: the lumps' relief, the clumps half a cell toward the light and their rise over the place (`ribbonSunLump` ↔
   `sunLump`, `RELIEF` of the local column: ±17 % at τ₀ 6, not a smooth tube). A clump factor of
   mean 1 (value noise over across, along and age, isotropic cells of 4/16/64/256 m by width, two levels cross-faded; each
@@ -461,21 +464,21 @@ paths:
   b·exposure / fireLightAt^2.2; the frame is shown at its own exposure, and by the shown value the glow was 10 times
   weaker), not brighter than the white point of the film curve, 7.24. Halos in the eye, smoke and models — 0. A square
   only three pixels across the pass (a spark, a distant torch, a distant core) hit or missed pixel centres, so the glow
-  vanished and flickered (review #442). Such a square goes into the pass as spots (`FxBloom.spots`: halo `far/glow` by
+  vanished and flickered. Such a square goes into the pass as spots (`FxBloom.spots`: halo `far/glow` by
   the formula, half-size 3 pixels, along its length no more than half-size apart, up to 8; energy the same within 1 % at
   any shift, `FxBloomTest.spotKeepsItsEnergyWhereverItFalls`), with its energy — the average light of the place on the
   sheet (`FxAtlas.means`: sums over 4×4 cells accumulated along the row, by the same law as `bloomLight`) × colour ×
   overexposure × solid angle. The square itself does not go into the pass (`SKIP`); the spot is only in the pass (its
   vertices leave the frame in another pass). The spot's light and covered share are stored in the 16 bits of `UV2` on a
   logarithmic scale (`FxBloom.magnitude`, step 0.07 %; a spot needs no light map), and its tint is in the colour: in the
-  colour byte a source 0.09 pixels across the pass was zeroed, and at 0.10 it got 187 % (review #442; `FxQuadsGlowTest`
+  colour byte a source 0.09 pixels across the pass was zeroed, and at 0.10 it got 187 % (`FxQuadsGlowTest`
   goes through the real vertex writing of `FxQuads`, and fails without spots).
   The halo is fire light scattered by the air around it (glare and veil in the eye have their own squares,
   `FarSprites.glare`), and in a pixel it passes through the share not covered by the layer in front of it
   (`bloomThrough`). On the glowing one itself there is none: with the model's overexposure it lit the folds and soot of
   the fire into “soap”. Smoke nearer than the farthest glowing one cuts the halo with its opacity: with one share of the
   glowing one, the halo of the open parts of the ball laid a milky veil over the sleeves of smoke in front of it
-  (review #442, `FxBloomTest.smokeInFrontAbsorbsTheHalo`, `FxQuadsGlowTest.glowPassTakesWhatStandsWithinTheFire`).
+  (`FxBloomTest.smokeInFrontAbsorbsTheHalo`, `FxQuadsGlowTest.glowPassTakesWhatStandsWithinTheFire`).
   ⚠ There is no depth of the halo in a pixel: smoke between fires (behind the near one, in front of the far one) also
   cuts the near one's halo.
   The pyramid is the Jimenez 2014 downsample (13 samples), with the levels gathered in one pass by a B-spline (4 samples
@@ -505,7 +508,7 @@ paths:
   (AT), read by `texelFetch`. `SCENARIO shot` lines print the eye's levels, the kept share and moving-light cost.
 - Nuclear dust pall (`fx/layer/PallPass`) — a volume in the same stage of the layer, before the squares: rays per frame
   are a factor of 2 coarser per axis (`fx_pall`; never coarser: a third and a quarter drew distant ridges as stairs and
-  grain on Artem's laptop 08.11; budget per setting, `Quality.budget`), and on lower rungs interleaved: one ray pixel of
+  grain; budget per setting, `Quality.budget`), and on lower rungs interleaved: one ray pixel of
   every n × n block per frame (n up to 2, `Step.interleave`, order `ORDER`), the others keep their reprojected history;
   the rays start at the near volume's far boundary (below);
   accumulation over frames with transfer by world depth (`fx_pall_resolve`): a pixel taking a ray keeps history weight 0.9
@@ -557,7 +560,7 @@ paths:
   the point along its straight line — a false band at the stem's base at a low sun; ⚠ the stem between the point and
   the middle gives the shadow no blanket). The dust blanket under the cap is in the cap's shadow, as is the stem, which
   the cap shades from the sun (`mushSunTau`). Without this, the grey stem in shadow stood on the blanket in full sun with
-  a sharp border (host screenshots 3.6.0, `ShaderSourceTest.pallUnderTheCapIsInItsShadow`). By day, per step — up to 3
+  a sharp border (`ShaderSourceTest.pallUnderTheCapIsInItsShadow`). By day, per step — up to 3
   samples of the table and one of the map per mushroom whose tile covers the point. The mushroom's shadow on the layer's
   particles does not yet exist. Also there — the light of the fireballs on the world (`ballLight`): up to 4 balls from
   all detonations, not only the visible ones (`MushroomField.balls`: the light falls even when the ball is behind one's
@@ -594,7 +597,7 @@ paths:
   onto a face — (1 − n.y)/2; nearer than ~0.05 V the Glasstone formula is below the direct, so there is no scattered
   part): `mushBallFace` in `mushroom.glsl` ↔ `MushroomField.ballFace` (`MushroomGlslTest`). Without them, a face turned
   away from the ball at 15 kt, at 4 km in the second maximum, stayed at one daylight, while a face toward it was ~250
-  times brighter than noon (complaint of 18.10: “second sun”, sharp shadows across the whole map). With them: 7 noons
+  times brighter than noon (a “second sun”, sharp shadows across the whole map). With them: 7 noons
   away, 45 at the side, 70 upward (`ballLightsWhatFacesAway`) — the whole world white, and after 2 s a face toward the
   ball is 5–6 times brighter than a side one. The brightness and size of the ball are right: a disc of ~6° at an
   altitude of ~9°, in the second maximum ~250 noons, as by the light power of Glasstone and Dolan (P_max = 4·W^0.56 kt/s).
@@ -909,7 +912,7 @@ paths:
   almost no old settled stock. The dust of the ring rises with the front's arrival by the share `lifted`, in phase — the
   top of Kuhl (decimetres for a Shahed), then the layer grows the air's turbulence (Briggs by class; the flashes that
   heat the ground are absent for HE) and the wind carries it off its surface; what was torn off under the fireball — is
-  in the cloud. A layer heavier than air (complaint 23.10: a brown stratum at roof height stretched over the street):
+  in the cloud. A layer heavier than air (a brown stratum at roof height stretched over the street):
   the stratum spreads by gravity current (Huppert–Simpson, R² = R₀² + 2Fr√(gM/(πρ))t, Fr 1.19, M — dust in the air;
   `GroundDust.stretch`), and the path of the puff (`GroundDust.level`: the grid `PATH` 0.25–2 s, each node counted once,
   between nodes the level and the delay — in a straight line; a rewind — anew; catch-up — no more than `CATCH_UP` nodes
@@ -917,7 +920,7 @@ paths:
   runs outward) goes from the surface under the puff's trail at its place, if from the strip's point to it is one
   surface (a slope, a yard: at the outer ring the puff is tens of metres farther than the strip's point), and if a wall
   lies between them — no higher than the surface from which the dust was lifted: heavy dust itself does not get onto the
-  roof (`GroundDust.begin`; complaint 23.10 — street dust started on the roof of a house by the street). Heavy air goes
+  roof (`GroundDust.begin`; street dust started on the roof of a house by the street). Heavy air goes
   down to the bottom it reaches: the surface under the puff is the third from the bottom of the 13 terrain samples under
   the trail, the lower ~20 % (`GroundDust.under`: the terrain `GroundDust.Relief` — `FarTerrain` — at the points
   `FOOTPRINT` at ±σh/2, ±0.62·σh/2 and the diagonals; a street between houses, the foot of a slope, a street beyond the
@@ -1032,7 +1035,7 @@ paths:
   and smoke, glare — still the model's black body, not brighter than the frame's fire on screen. The frame — by the
   model ball's state (`FxAtlas.fireballFrame`: burning — by time, cooling — by temperature), size — the model ball's
   radius at that moment. Frames: 48 — 32 for burning equal in time to the simulation, 16 for cooling down to the last
-  glowing; 10 frames over 2–3 s of burning took ~0.23 s per frame, and the silhouette stood still (review #426).
+  glowing; 10 frames over 2–3 s of burning took ~0.23 s per frame, and the silhouette stood still.
   Frames 256²; the top does not rotate (variety — by mirroring u); the blend of neighbouring frames is one fragment in
   `fx.fsh` (`fireFrames`) along the frame's motion vectors (`fireballv_*`, 128², Farneback), with
   multiplied alpha: two squares with weights would give a brightness dip. The frame holds all the matter
@@ -1063,7 +1066,7 @@ paths:
   substations' oil); the flame's light on the world — still `HeatPass` (`FireSmoke.heat`: the light of block 15 dies out
   over ~14 blocks, while a 2–3 MW flame lights the surroundings for tens of metres at night; without it the frame is
   darker at night than before — check FV), but from the middle of the cells where the fuel burns.
-  Particle flames hung in the air where the roof was already gone (Artem's screenshot, 24.10). Smoke and sound — at the
+  Particle flames hung in the air where the roof was already gone. Smoke and sound — at the
   client, from the `S2C.FuelFire` packet — the state of the crater (`BlastEffects.fuelFire` → `FireSmoke.fuel`,
   `FuelBurn`): the hearth `FireSmoke.pool` above the middle of the burning cells (heat and soot of the fuel,
   `FuelPool.share` by age from the strike's tick × the share of cells that by the law are still to burn, which have not
@@ -1088,8 +1091,7 @@ paths:
 - Smoke over the fires of a strike — the client's plume (`fx/FireSmoke`, a volume plume row): hearths — the fuel of
   craters and the substations' oil. The Minecraft fire on blocks, including one a strike ignited, the mod does not smoke
   or inspect: it is the game's fire, and its look belongs to vanilla or the mod that runs the burning (Artem's decision,
-  26.10: the mod does not change what is not its weapon or its mechanic, and keeps no code for individual mods; earlier
-  smoke rose over any fire in draw distance, with Burnt — two smoke layers). `fx/FireWatch` watches fire only at nuclear
+  26.10: the mod does not change what is not its weapon or its mechanic, and keeps no code for individual mods). `fx/FireWatch` watches fire only at nuclear
   detonations (the hum of a burning city, `NukeAfter`). The Briggs plume (`fx/smoke/FirePlume`: rise along the path, the
   final one by the stability class, spreading by Pasquill–Gifford and by rise, the soot — its own for the fuel), drawn
   as a plume row in the volume ray (`client-smoke.md`); it grows from the
@@ -1170,19 +1172,18 @@ paths:
   2 m stone deck “did not breach” what the rays cut through, `BreachGameTests`
   `obliqueMissileOnTwoMetresOneDecision`; `Warheads.support` — the blast for a rule without events; the packet also has
   the normal and `lift` — the charge lies at `pos − normal·lift`), the packet goes out before the rays. The client has no
-  slab rule of its own: review 1 of front F caught the mismatches (thickness from the blast point, not from the face;
+  slab rule of its own: mismatches (thickness from the blast point, not from the face;
   `SurfaceBlocks.solid` instead of `SlabBreach.cell`) — the Grad over a metre of planks showed a breach the server did not
   make. The match is held by the GameTest `BreachGameTests` (packet support = breach: planks and stone, half-blocks, a
   crown over the exit, obsidian, an oblique strike). If there is no support in the packet (a repeat before the field
   arrives, a blast without a server, a charge not at a face) — by the material's substance (`BlastTarget.Matter.loose`),
   the support is solid. The packet's support is contact: its family, mass and cold dust do not depend on the height
   above the relief (`overSurface`) (far away, a `FarTerrain` tile without the house made the roof's breach an air burst
-  without mass — review 2 of front F, `BlastTargetSupportTest.serverContactOutranksCoarseHeight`); an air burst — only
+  without mass, `BlastTargetSupportTest.serverContactOutranksCoarseHeight`); an air burst — only
   without support. The cold dust of what was destroyed at such a target is born at the blast point
   (`BlastTarget.atFace` → `GroundDust.crushed` with height 0); the relief — only for run-off; the wave's dust — from the
-  relief heights as they are (review 3, `crushedDustStartsAtTheFace`). The mass of what was destroyed — the bowl law by
-  `GroundMaterial.soil()` × the bulk density of the substance (for a slab — the breach √(R² − t²) × t); earlier any
-  target — dry soil × 1600. The cloud's dust — this mass × the share of fines of the substance (`Matter.fines`: loose and
+  relief heights as they are (`crushedDustStartsAtTheFace`). The mass of what was destroyed — the bowl law by
+  `GroundMaterial.soil()` × the bulk density of the substance (for a slab — the breach √(R² − t²) × t). The cloud's dust — this mass × the share of fines of the substance (`Matter.fines`: loose and
   planks — `DUST_LOFTED` 0.02, cohesive — 0.1 ⚠: the bowl in concrete and stone is a crushing zone; with 0.02 a strike on
   concrete gave a dust layer thinner than the ground); colours — three: the dust of the surrounding surfaces
   (`CloudModel.Blobs.ground`, the stem — `dustColour`), the target's dust (`Blobs.crushed` — `Matter` r, g, b), the
