@@ -224,19 +224,36 @@ public final class RibbonNoise {
     public static final double SUN_DEPTH = 0.5;
     /** Asymmetry after delta-Eddington of the trail's smoke, g/(1 + g) at g 0.7 ({@code Smoke.ASYMMETRY}; {@link #sunShare}). */
     public static final double SUN_G = 0.7 / 1.7;
+    /**
+     * Length of the beam's path toward the sun through the tube, σ ({@link #sunShare}; not physical: the endless tube's depth grows
+     * as 1/f where the sun lines up with the trail, f its sine to the axis). Where the sun crosses the trail more than 30° off its
+     * axis the depth is the endless tube's within 7 % (1 % past 45°); where it runs along the trail the depth is the matter's own
+     * density × the path, alike on either side: no lit side to pick. 7σ: there a trail's matter takes the mean light of its lit and
+     * shaded sides with the sun 6° off its axis (within 0.04 at τ₀ 1–8): a near-vertical column under the noon sun keeps its grey.
+     */
+    public static final double SUN_PATH = 7;
+    /**
+     * The sun's sine to the trail's axis below which the beam along it averages its clumps ({@link #sunShare}; presentation, est.):
+     * the beam crosses a clump cell's width (1/{@link #ACROSS} σ, the strip's half-width) of the tube while that crossing,
+     * 1/(ACROSS·f), fits in {@link #SUN_PATH}; nearer the axis it runs along the trail through more cells. 0.34, the sun 20° off the axis.
+     */
+    public static final double SUN_ALONG = 1 / (ACROSS * SUN_PATH);
 
     /**
      * Share of the direct light (sun, moon) that reaches the matter a strip shows at y σ across ({@code fx.fsh} {@code ribbonSun}):
      * a tube of centre depth tau across; the sun's direction across the tube's axis, unit, sp along the strip's across vector and
      * sv along the view ray (away from the eye), f the length of that part. The matter shown is the view ray's half-opacity depth z
      * (toward the eye in a thick tube: 1 − e^(−τ_y·Φ(z)) is half the ray's opacity); the beam reaches it through the Gaussian
-     * tube's depth toward the sun, τ₀·e^(−b²/2)·Φ(−q)/f, q along the sun's direction, b across it, Φ as the logistic
-     * 1/(1 + e^(−1.702x)); what of the sun's light passes that depth is the two-stream slab's transmission of the smoke's own
-     * albedo (s = √((1 − ω')/(1 − ω'g')), {@link #SUN_G}: R∞ = (1 − s)/(1 + s), k = 2s(1 − g')/(1 − s²g'),
+     * tube's depth toward the sun over {@link #SUN_PATH}, τ₀·e^(−b²/2)·(Φ(−q) − Φ(−q − f·L))/f, q along the sun's direction, b
+     * across it, Φ as the logistic 1/(1 + e^(−1.702x)); what of the sun's light passes that depth is the two-stream slab's
+     * transmission of the smoke's own albedo (s = √((1 − ω')/(1 − ω'g')), {@link #SUN_G}: R∞ = (1 − s)/(1 + s), k = 2s(1 − g')/(1 − s²g'),
      * T = (1 − R∞²)e^(−kτ)/(1 − R∞²e^(−2kτ))): white smoke passes most of it on scattered and its far side is grey, soot's is dark.
      * With the beam alone the far side of a white SAM trail goes near black. A thick trail's sunlit side is bright,
      * its far side and core in its own shade; a thin one is lit through. {@code lump}: the clumps' share of that depth, {@code rise}
-     * the lump's toward the light over the matter shown ({@link #sunLump}): the lumps' own relief.
+     * the lump's toward the light over the matter shown ({@link #sunLump}): the lumps' own relief. With the sun nearer the axis than
+     * {@link #SUN_ALONG} both spread about their mean as √(f/SUN_ALONG), a beam along the trail crossing as many more clumps, and the
+     * relief fades to the share of the tube the beam crosses (none on the sunlit face); farther off they are whole. One thin lump
+     * sunward takes off at most its own share of the beam's depth: the whole across the trail, about a third along it.
      */
     public static double sunShare(double y, double tau, double sp, double sv, double f, double s, double lump, double rise) {
         double ty = Math.max(tau * Math.exp(-0.5 * y * y), 0.001);
@@ -244,7 +261,23 @@ public final class RibbonNoise {
         double q = y * sp + z * sv, b2 = Math.max(y * y + z * z - q * q, 0);
         // presentation: next to the matter shown, the lump the light crosses holds (rise) more or less than the matter shown, a part
         // RELIEF of the local column's depth: a lump's far flank lies in its shade, its sunward flank is lit
-        double depth = Math.max(0, SUN_DEPTH * (tau * Math.exp(-0.5 * b2) / (1 + Math.exp(1.702 * q)) / Math.max(f, 0.2) * lump + RELIEF * ty * rise));
+        // the beam's path over SUN_PATH: the share of the tube's depth between the matter shown and f·L toward the sun, over f. A cap
+        // on f alone keeps a lit side where the sun runs along the trail, picked by the sign of a vanishing part across it: a
+        // near-vertical column under the noon sun flips between lit through and its own shade (hard white ovals)
+        double crossed = 1 / (1 + Math.exp(1.702 * q)), fl = Math.max(f, 1e-4), path = crossed - 1 / (1 + Math.exp(1.702 * (q + fl * SUN_PATH)));
+        // the clumps' one sample (half a cell toward the light, sunLump) stands for a beam across the tube; nearer the axis than
+        // SUN_ALONG a beam along the trail crosses f/SUN_ALONG as many independent clumps: their mean's spread about 1 is √(f/SUN_ALONG).
+        // One sample for the whole beam along a column under the noon sun clears its depth wherever the clump sunward is thin
+        double along = Math.min(fl / SUN_ALONG, 1), spread = Math.sqrt(along);
+        // there the relief also fades to the share of the tube the beam crosses (none on the sunlit face, where a thin lump sunward
+        // lights a dense column's face flat white); across the trail a lump sunward shades the lit face as the far one
+        double relief = RELIEF * ty * rise * spread * (crossed + (1 - crossed) * along);
+        // One thin lump sunward takes off at most its own share of the beam's depth. The beam's matter path holds 1/share clump
+        // cells: one across the tube (share 1: a thin lump lights the face to the full), SUN_ALONG of the path along the trail,
+        // where the beam runs through 1/along as many crossings (one sample emptying the beam drew flat white spots in a column
+        // 10° off the noon sun)
+        double column = tau * Math.exp(-0.5 * b2) * path / fl * (1 + (lump - 1) * spread), share = along * (SUN_ALONG + (1 - SUN_ALONG) * along);
+        double depth = SUN_DEPTH * Math.max(column * (1 - share), column + relief);
         double r = (1 - s) / (1 + s), k = 2 * s * (1 - SUN_G) / (1 - s * s * SUN_G), e = Math.exp(-k * depth);
         // conservative scattering (s → 0): R∞ → 1, T → 1/(1 + (1 − g')·τ)
         if (s < 1e-3) return 1 / (1 + (1 - SUN_G) * depth);
