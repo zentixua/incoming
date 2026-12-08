@@ -743,7 +743,6 @@ public final class FarFlightView {
             lawTrail = trail;
             lawAir = air;
         }
-        RibbonDiag.tick();
         frame++;
         seen = view;
         points = 0;
@@ -1282,7 +1281,6 @@ public final class FarFlightView {
             return;
         }
         if (mitre(e0, e1, e2)) {
-            RibbonDiag.mitres++;
             e1.strip = (float) Math.min(FarSprites.RibbonShape.stripShare(seen.far(), e0, e1),
                     FarSprites.RibbonShape.stripShare(seen.far(), e1, e2));
             draw(out, p, a);
@@ -1290,7 +1288,6 @@ public final class FarFlightView {
         }
         double l1 = Math.sqrt(sq(e1.x - e0.x) + sq(e1.y - e0.y) + sq(e1.z - e0.z)), l2 = Math.sqrt(sq(e2.x - e1.x) + sq(e2.y - e1.y) + sq(e2.z - e1.z));
         e1.tip = true;
-        RibbonDiag.hairpins++;
         draw(out, p, a);
         resolve(a);
         optics(a);

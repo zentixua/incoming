@@ -69,6 +69,11 @@ class EndOnTrailLightTest {
      * The layer's ribbon quads on a W × H screen, far to near by their sort key, lit grey: light (premultiplied) and opacity per pixel.
      */
     static void raster(FxQuads quads, FarView view, double[] light, double[] alpha) throws Exception {
+        raster(quads, view, light, alpha, false);
+    }
+
+    /** {@link #raster(FxQuads, FarView, double[], double[])} with each quad split along its other diagonal when {@code flip}. */
+    static void raster(FxQuads quads, FarView view, double[] light, double[] alpha, boolean flip) throws Exception {
         Field stage = FxQuads.class.getDeclaredField("stage"), keyField = FxQuads.class.getDeclaredField("keys");
         stage.setAccessible(true);
         keyField.setAccessible(true);
@@ -115,8 +120,9 @@ class EndOnTrailLightTest {
             }
             for (int y = Math.max(0, (int) minY); y <= Math.min(H - 1, (int) maxY + 1); y++) {
                 for (int x = Math.max(0, (int) minX); x <= Math.min(W - 1, (int) maxX + 1); x++) {
-                    double[] at = interpolate(v[0], v[1], v[2], x + .5, y + .5);
-                    if (at == null) at = interpolate(v[0], v[2], v[3], x + .5, y + .5);
+                    int o = flip ? 1 : 0;
+                    double[] at = interpolate(v[o], v[o + 1], v[(o + 2) & 3], x + .5, y + .5);
+                    if (at == null) at = interpolate(v[o], v[(o + 2) & 3], v[(o + 3) & 3], x + .5, y + .5);
                     if (at == null) continue;
                     double u = Math.abs(at[3]), tau = at[6], k = RibbonNoise.edge(tau);
                     if (u >= 1) continue;

@@ -647,26 +647,10 @@ public final class FarSprites implements SmokeRibbons.Out {
         if (!q.set(far, fx, fy, fz, a, b, joint)) {
             if (q.cap) joint[0] = Float.NaN;
             out.part(was);
-            if (!RibbonDiag.inBlob) RibbonDiag.blob(q.blobShare, 0);
-            if (q.blobShare > 0 && !RibbonDiag.on(RibbonDiag.NO_BLOB)) blob(this, a, b, q.blobMatter, q.blobAir, q.blobWA, q.blobWB, q.blobSigma, seed, pixel);
+            if (q.blobShare > 0) blob(this, a, b, q.blobMatter, q.blobAir, q.blobWA, q.blobWB, q.blobSigma, seed, pixel, lx, ly, lz);
             return false;
         }
         double blobMatter = q.blobMatter, blobShare = q.blobShare, blobSigma = q.blobSigma, blobAir = q.blobAir, blobWA = q.blobWA, blobWB = q.blobWB;
-        if (RibbonDiag.on(RibbonDiag.NO_BLOB)) blobShare = 0;
-        if (!RibbonDiag.inBlob) RibbonDiag.blob(blobShare, 0.5 * (Math.min(1, q.keepA) + Math.min(1, q.keepB)));
-        boolean diagSkip = !RibbonDiag.inBlob && RibbonDiag.on(RibbonDiag.NO_STRIP);
-        float tr = 1, tg = 1, tbl = 1;
-        if (RibbonDiag.on(RibbonDiag.TINT)) {
-            if (RibbonDiag.inBlob) { tr = 0.4f; tg = 0.5f; tbl = 1.6f; }
-            else if ((RibbonDiag.piece++ & 1) == 0) { tr = 1.6f; tg = 0.5f; tbl = 0.4f; }
-            else { tr = 0.5f; tg = 1.5f; tbl = 0.4f; }
-        }
-        if (diagSkip) {
-            out.part(was);
-            if (blobShare > 0) blob(this, a, b, blobMatter, blobAir, blobWA, blobWB, blobSigma, seed, pixel);
-            joint[0] = q.nx; joint[1] = q.ny; joint[2] = q.nz;
-            return true;
-        }
         float soft = (float) Math.max(q.ha / q.ka, q.hb / q.kb), ka = (float) q.ka, kb = (float) q.kb;
         float sa = Math.min(1, q.keepA), sb = Math.min(1, q.keepB);
         out.quad((float) Math.max(q.da, q.db));
@@ -682,6 +666,17 @@ public final class FarSprites implements SmokeRibbons.Out {
         c[3] = q.x0 + q.px * ap; c[4] = q.y0 + q.py * ap; c[5] = q.z0 + q.pz * ap;
         c[6] = q.x1 + q.nx * bp; c[7] = q.y1 + q.ny * bp; c[8] = q.z1 + q.nz * bp;
         c[9] = q.x1 - q.nx * bm; c[10] = q.y1 - q.ny * bm; c[11] = q.z1 - q.nz * bm;
+        // projective interpolation across the strip (the "q" of a tapered ribbon's texture, as trail renderers map a trapezoid):
+        // the across coordinate is u = d/h, the distance from the axis over the local half-width, which no triangle interpolates
+        // linearly where the two ends differ in width (a widening trail, ends moved nearer by different factors): split on a
+        // diagonal, the profile kinks along it and each piece draws a straight hard wedge. The GPU weights a vertex by 1/its depth;
+        // moving each end along its rays to depth ∝ 1/its half-width (on screen nothing moves) weights it by its width, so u·h and h
+        // interpolate linearly and their ratio is u at every pixel. One factor per node end: neighbours agree along their shared
+        // edge. The ends only move nearer (the unfold word carries it back to the real distance, as for ka, kb)
+        double hMin = Math.min(q.ha, q.hb);
+        float fa = q.ha > 0 ? (float) Math.max(MIN_UNFOLD, hMin / q.ha) : 1, fb = q.hb > 0 ? (float) Math.max(MIN_UNFOLD, hMin / q.hb) : 1;
+        for (int k = 0; k < 6; k++) c[k] *= fa;
+        for (int k = 6; k < 12; k++) c[k] *= fb;
         float[] u = ACROSS_U;
         u[0] = -q.uaM;
         u[1] = q.uaP;
@@ -693,16 +688,14 @@ public final class FarSprites implements SmokeRibbons.Out {
         int first = reflex(c) % 2;
         float scaleA = (float) RibbonNoise.scale(a.width), scaleB = b.width == a.width ? scaleA : (float) RibbonNoise.scale(b.width);
         float shadeA = shadeCode(a.albedo), shadeB = b.albedo == a.albedo ? shadeA : shadeCode(b.albedo);
-        if (RibbonDiag.on(RibbonDiag.PROBE) && !RibbonDiag.inBlob) RibbonDiag.node(c, q.tauA, q.tauB, sa, sb, la, lb, scaleA, scaleB, (float) a.along,
-                (float) b.along, a.r, b.r, soft, ka, kb, (float) a.ticks, (float) b.ticks, (float) a.sparse, (float) b.sparse);
         for (int i = 0; i < 4; i++) {
             int k = (first + i) & 3;
             boolean atA = k < 2;
             End e = atA ? a : b;
             float s = atA ? sa : sb;
             if (i == 0 || k == 0 || k == 2) out.ribbon(atA ? q.tauA : q.tauB, atA ? scaleA : scaleB, (float) e.sparse, e.ticks, seed);
-            out.vertex(c[3 * k], c[3 * k + 1], c[3 * k + 2], u[k], (float) e.along, Math.min(1, Math.min(1, e.r) * tr) * s, Math.min(1, Math.min(1, e.g) * tg) * s, Math.min(1, Math.min(1, e.b) * tbl) * s,
-                    s, soft, atA ? ka : kb, atA ? la : lb, atA ? shadeA : shadeB);
+            out.vertex(c[3 * k], c[3 * k + 1], c[3 * k + 2], u[k], (float) e.along, Math.min(1, e.r) * s, Math.min(1, e.g) * s, Math.min(1, e.b) * s,
+                    s, soft, atA ? ka * fa : kb * fb, atA ? la : lb, atA ? shadeA : shadeB);
         }
         out.glowShape(false);
         out.part(was);
@@ -712,7 +705,7 @@ public final class FarSprites implements SmokeRibbons.Out {
         joint[2] = q.nz;
         if (blobShare > 0) {
             float jx = q.nx, jy = q.ny, jz = q.nz;
-            blob(this, a, b, blobMatter, blobAir, blobWA, blobWB, blobSigma, seed, pixel);
+            blob(this, a, b, blobMatter, blobAir, blobWA, blobWB, blobSigma, seed, pixel, lx, ly, lz);
             joint[0] = jx;
             joint[1] = jy;
             joint[2] = jz;
@@ -728,7 +721,8 @@ public final class FarSprites implements SmokeRibbons.Out {
      * a tube along that span (tangent: its axis across the view ray, {@code CapsuleLightTest}), noise and colour its own: from the side it is the strip, seen along it gathers the piece's
      * length, so the crossfade ({@link RibbonShape#stripShare}) shows no seam and a column seen from under it stays one soft body.
      */
-    static void blob(SmokeRibbons.Out out, End a, End b, double matter, double air, double wa, double wb, double sigma, int seed, double pixel) {
+    static void blob(SmokeRibbons.Out out, End a, End b, double matter, double air, double wa, double wb, double sigma, int seed, double pixel,
+                     double lx, double ly, double lz) {
         double[] axis = BLOB_AXIS;
         if (!blobAxis(a, b, axis)) return;
         double mx = axis[0], my = axis[1], mz = axis[2], ux = axis[3], uy = axis[4], uz = axis[5];
@@ -751,17 +745,13 @@ public final class FarSprites implements SmokeRibbons.Out {
         c.tanX = Float.NaN;
         float[] joint = BLOB_JOINT;
         joint[0] = Float.NaN;
-        boolean wasIn = RibbonDiag.inBlob;
-        RibbonDiag.inBlob = true;
-        try {
         double[] xs = BLOB_X, taus = BLOB_TAU;
         int nodes = blobNodes(matter, sigma, axis[6], blobPieces(sigma, axis, pixel), xs, taus);
         double h = axis[6], peak = 0;
         for (int j = 0; j < nodes; j++) peak = Math.max(peak, taus[j]);
         // one light for the whole capsule, the frame's sun around the piece's own axis (a strip's light needs an across vector
         // the eye sees the tube from; end-on there is none)
-        c.sunMean = (Boolean.getBoolean("incoming.diag.oldCapsule") || RibbonDiag.on(512)) ? Float.NaN : out instanceof FarSprites f ? (float) capsuleSun(b.x - a.x, b.y - a.y, b.z - a.z, f.lx, f.ly, f.lz, peak, shadeCode(c.albedo))
-                : Float.NaN;
+        c.sunMean = (float) capsuleSun(b.x - a.x, b.y - a.y, b.z - a.z, lx, ly, lz, peak, shadeCode(c.albedo));
         // from one tip along the piece's span on screen to the other, at the share the strip leaves there (1 − its share at a,
         // to 1 − its share at b: a capsule meeting a strip's node takes there what the strip leaves, so the two sum whole)
         blobNode(p, c, xs[0], taus[0], ux, uy, uz);
@@ -774,7 +764,6 @@ public final class FarSprites implements SmokeRibbons.Out {
             p = n;
             n = swap;
         }
-        } finally { RibbonDiag.inBlob = wasIn; }
     }
 
     /**
@@ -903,6 +892,9 @@ public final class FarSprites implements SmokeRibbons.Out {
      * The corner of the quad c (four corners x y z, relative to the eye, in order around it) at which it is concave as seen from the
      * eye: the turn there has the other sign than at the rest; 0 — none (convex, or no single such corner).
      */
+    /** The nearest a ribbon end moves for its projective weight (its width against the piece's narrower end, ≥ 1/8). */
+    private static final double MIN_UNFOLD = 0.125;
+
     static int reflex(float[] c) {
         int pos = 0, neg = 0, lastPos = 0, lastNeg = 0;
         for (int k = 0; k < 4; k++) {

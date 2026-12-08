@@ -219,7 +219,6 @@ float ribbonPhi(float x) {
 // px: the pixel's footprint, metres along the matter and σ across (fwidth of the strip's coordinates); look, tau, edge: the
 // vertex's ribbonLook, ribbonTau, ribbonEdge (passed in: tools/ribbon_noise_gl.py runs this function as shipped)
 // scale: the noise level as a share of the top one (RibbonNoise.scale: lengths ×RIBBON_STEP from RIBBON_LENGTH m by the width)
-float DIAG_FLAT = 0.0;
 float ribbonAlpha(vec2 uv, float scale, vec3 look, float tau, float edge, vec2 px) {
     float sparse = look.x, t = look.y * RIBBON_BOIL + look.z * 7.1;
     float y = uv.x * edge, level = scale * (RIBBON_LEVELS - 1.0);
@@ -267,7 +266,7 @@ float ribbonAlpha(vec2 uv, float scale, vec3 look, float tau, float edge, vec2 p
     float mean = mu * ribbonPhi(x) + k * exp(-0.5 * x * x) * 0.39894228;
     // the clumps where the first octave resolves; their mean, 1, where it is finer than the pixel
     float clump = max(0.0, mu + k * n / spread) / mean;
-    return 1.0 - exp(-tau * profile * mix(1.0, clump, detail * (1.0 - DIAG_FLAT)));
+    return 1.0 - exp(-tau * profile * mix(1.0, clump, detail));
 }
 
 // The clump factor half a noise cell toward the direct light (RibbonNoise.sunLump, the same numbers): sun — the light's direction in
@@ -412,20 +411,19 @@ void main() {
         soft = nearest < 0.95 ? 1.0 : 0.0;
         tex = particle(texCoord0, dx, dy, soft, lod);
     } else if (abs(nearest - RIBBON_MODE) < 0.004) {
-        float diagW = FxSun.w;
-        if (diagW > 5.0) { DIAG_FLAT = 1.0; diagW -= 10.0; }
+        float sunW = FxSun.w;
         float alpha = ribbonAlpha(texCoord0, opacity, ribbonLook, ribbonTau, ribbonEdge, vec2(fwidth(texCoord0.y), fwidth(texCoord0.x) * ribbonEdge));
         // the direct light's part across the tube in the strip's axes, interpolated from its vertices (FarSprites.sunWord)
         // (the sun along the tube, f → 0: its side across is no longer defined and ribbonSun needs none)
         float f = length(ribbonSunAcross.xy), lit = 1.0;
-        if (diagW > 0.0 && ribbonSunAcross.z < -1.004) {
+        if (sunW > 0.0 && ribbonSunAcross.z < -1.004) {
             // an end-on capsule (FarSprites.meanWord: −128 along the trail): its matter's mean share of the light around its axis
-            lit = 1.0 - diagW + diagW * clamp(ribbonSunAcross.y, 0.0, 1.0);
-        } else if (diagW > 0.0) {
+            lit = 1.0 - sunW + sunW * clamp(ribbonSunAcross.y, 0.0, 1.0);
+        } else if (sunW > 0.0) {
             vec2 px = vec2(fwidth(texCoord0.y), fwidth(texCoord0.x) * ribbonEdge);
             vec2 lump = ribbonSunLump(texCoord0, opacity, ribbonLook, ribbonEdge, vec2(ribbonSunAcross.x, ribbonSunAcross.z), px);
             vec2 side = f > 1e-4 ? ribbonSunAcross.xy / f : vec2(1.0, 0.0);
-            lit = 1.0 - diagW + diagW * ribbonSun(texCoord0.x * ribbonEdge, ribbonTau, side.x, side.y, min(f, 1.0), fog, lump.x * (1.0 - DIAG_FLAT) + DIAG_FLAT, lump.y * (1.0 - DIAG_FLAT));
+            lit = 1.0 - sunW + sunW * ribbonSun(texCoord0.x * ribbonEdge, ribbonTau, side.x, side.y, min(f, 1.0), fog, lump.x, lump.y);
         }
         tex = vec4(vec3(alpha * lit), alpha);
     } else if (nearest > 0.68) {

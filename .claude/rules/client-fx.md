@@ -357,8 +357,15 @@ paths:
   and a mean tangent (`mitre`, `miterX`, `tanX`), a sharp turn's inner side shortened (`miterIn`; concave, split at the
   reflex corner, `reflex`); a hairpin ends both. A node's strip share is all its pieces' (`End.strip`: a mitre's lesser,
   an end's its piece's); a piece's rest is its disc (`blob`: its matter on its screen span as C(x+h) − C(x−h), C
-  smoothstep ±√5σ: rows sum flat; ramps apart and under 12 px: 1 piece, else 4; lit as a tube along that span, its axis
-  across the ray the tangent, `CapsuleLightTest`). Turns > 8° on screen, or a strip widening > 1.15 (a trapezoid's core:
+  smoothstep ±√5σ: rows sum flat; ramps apart and under 12 px: 1 piece, else 4; one light for its whole body, the strip's
+  law averaged over its section and every side around the piece's axis, `FarSprites.capsuleSun` → `meanWord` (−128 in the
+  byte along marks it for `fx.fsh`): lit across any axes of its own, each capsule's dark half turned with the wobble of the
+  piece's direction, ovals and crescent rings along a column seen along itself, `CapsuleLightTest`, `EndOnTrailLightTest`).
+  A piece's quad interpolates projectively across (the q of a tapered ribbon's texture): each end moves along its rays to a
+  depth ∝ 1/its half-width (factor `MIN_UNFOLD`…1, carried back in the unfold word), so u·h and h interpolate linearly and
+  their ratio is u. Per triangle, an end wider than the other kinked the Gaussian along the quad's diagonal: one straight
+  wedge per piece, a launch column as a stack of rings (21–36 % of a SAM trail's pixels moved > 2 % with the split, worst
+  0.23; `RibbonDiagonalTest`: none). One factor per node end, so neighbours agree along the shared edge. Turns > 8° on screen, or a strip widening > 1.15 (a trapezoid's core:
   its diagonal): Hermite pieces (`curve`, not for a disc-only piece; one disc, `End.lays`: one a sub-piece 1.4–1.7× CPU,
   `StandSalvoTest`). Every end (trail, hairpin, `elbow`, puff run) is a tube's end
   (`Draw.taper`: depth Gaussian along as across), across the view ray, lit as the tube; a piece at an end narrowing on
