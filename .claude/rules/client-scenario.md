@@ -38,7 +38,7 @@ own OpenAL sources with obstruction, per-tick `FireWatch` cost). Use these and f
 `wait:N`, `shot:<name>`, `hud:off|on`, `wait:nuke` (wait for detonation packet), `wait:front` (once: later steps wait until the newest detonation's
 in-game front has passed the ground under the camera; after `incoming nuke now` use it alone, since `wait:nuke` after
 the command's own gap waits for a second detonation), `wait:blast` (wait for next server
-explosion, at most 3600 ticks), `maxyield:<kt>` (server yield ceiling), `burnable` (to the most flammable land
+explosion, on a joined server the next blast packet the client receives; at most 3600 ticks), `maxyield:<kt>` (server yield ceiling), `burnable` (to the most flammable land
 within 4 km, 200 blocks up), `skip:<s>` (time skip to that many seconds after the last detonation, as scenario
 `firestorm`), `storm:on|off`, `frames:<name>:<count>:<yaw>:<blocks>` (consecutive frames while turning/moving, each
 with its `SCENARIO frame` pall line: trails and shimmer), `site:<biomes>` (fresh ground zero whose 2 km ring and 16 km southern
@@ -328,8 +328,8 @@ times and the pall's budget are not frame costs: frame cost belongs to the GPU a
 - The player's server case: `commands` with `--prop incoming.server=host:port` and no `--world` joins that server (its
   resource pack accepted, as a player who answered yes; a failed or dropped join ends the run). The server must be in
   offline mode with the scenario's user (`Dev`) as operator, and its own config holds what `maxyield:` and `wave:` set in
-  a world (they only log there; a world's scenario sets the CUSTOM preset); `burnable`, `site:`, `skip:` and
-  `wait:blast` need the world's own server and are skipped. `spark …` profiles the server, `sparkc …` the client.
+  a world (they only log there; a world's scenario sets the CUSTOM preset); `burnable`, `site:` and
+  `skip:` need the world's own server and are skipped. `spark …` profiles the server, `sparkc …` the client.
 - `pall-front`: night post-front pall, camera 400 m from surface 15 kt, 120 m above ground (like host replay frame),
   frames relative to camera-front arrival. `INCOMING_EXPORT=2560x1440`: game frame larger than window, like Flashback
   video export; window reports output size (`Window.framebufferWidth/Height` fields via reflection; Flashback mixes

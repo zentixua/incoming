@@ -4196,10 +4196,9 @@ public final class ClientScenario {
         for (String w : plan.warnings()) Incoming.LOG.warn("SCENARIO commands: {}", w);
         if (plan.nukeGate() >= 0) nukeGate = plan.nukeGate();
         if (plan.frontGate() >= 0) frontGate = plan.frontGate();
-        // wait:blast counts the integrated server's explosions: on a joined server it would only wait out its limit
-        if (JOIN != null && !plan.blastGates().isEmpty()) Incoming.LOG.warn("SCENARIO commands: wait:blast needs the world's own server, skipped on {}", JOIN);
-        else blastGates.addAll(plan.blastGates());
-        if (!blastGates.isEmpty()) {
+        // wait:blast counts the integrated server's explosions; on a joined server, the blasts whose packet the client received
+        blastGates.addAll(plan.blastGates());
+        if (!blastGates.isEmpty() && JOIN == null) {
             NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.ExplosionEvent.Start e) -> {
                 if (!e.getLevel().isClientSide()) serverBlasts.incrementAndGet();
             });
@@ -4542,13 +4541,25 @@ public final class ClientScenario {
         holdLater();
     }
 
+    private String clientBlastLast;
+    private int clientBlastCount;
+
+    /** Blasts the client has received since the first call: each change of the newest distant blast ({@code FarBlasts.describeLast}). */
+    private int clientBlasts() {
+        String last = ua.zentix.incoming.client.far.FarBlasts.describeLast();
+        if (clientBlastLast != null && !last.equals(clientBlastLast)) clientBlastCount++;
+        clientBlastLast = last;
+        return clientBlastCount;
+    }
+
     /**
-     * {@code wait:blast}: Until a new explosion has started on the embedded server, all steps after this tick (and the following
+     * {@code wait:blast}: Until a new explosion has started on the embedded server (on a joined
+     * server: until the client has received a new blast's packet), all steps after this tick (and the following
      *  waiting points) are shifted by tick; the light of the explosion reaches the client with the next package. There is no explosion for
      * {@link #BLAST_WAIT} tick - a line in the log, and the steps move on.
      */
     private void holdForBlast() {
-        int now = serverBlasts.get();
+        int now = JOIN == null ? serverBlasts.get() : clientBlasts();
         if (blastGateSeen < 0) blastGateSeen = now;
         boolean arrived = now > blastGateSeen;
         if (arrived || blastGateWaited >= BLAST_WAIT) {
