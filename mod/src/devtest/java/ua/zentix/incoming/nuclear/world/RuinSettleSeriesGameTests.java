@@ -162,7 +162,7 @@ public final class RuinSettleSeriesGameTests {
     }
 
     /**
-     * The 07.12 cause in small: chunks held by bots, several detonations over them long past their wave, and a ruin pool
+     * The series stall in small: chunks held by bots, several detonations over them long past their wave, and a ruin pool
      * that takes no more plans. Waiting chunks never assemble more background-plan windows than the pool admits, so
      * each detonation's memory does not keep a copy of the held area; once the pool frees, the waiting windows are
      * submitted. A window read for every waiting chunk put 680–750 windows into one detonation against a pool of 8, and
@@ -237,6 +237,68 @@ public final class RuinSettleSeriesGameTests {
                 return;
             }
             Incoming.LOG.info("SETTLEWINDOWS peak {} windows, pool {}, plans submitted after the pool freed", peak[0], RuinWorkers.capacity());
+            h.succeed();
+        });
+    }
+
+    /**
+     * A detonation jammed by plans nobody collects (twice the pool, as chunks that dropped below full after their task was
+     * submitted leave them) holds no window place: its waiting chunks give their places back and retry later, so
+     * another detonation's held area still gets its plans. Places shared by the dimension and kept by the jammed
+     * detonation's every-tick retries stalled every detonation's unseen ruins for as long as the jam lasted.
+     */
+    @GameTest(template = "range", batch = "nuke_settle_jammed", timeoutTicks = 1200, skyAccess = true)
+    public static void jammedDetonationHoldsNoWindowPlace(GameTestHelper h) {
+        StrikeGameTests.gameSpeed(h);
+        ServerLevel level = h.getLevel();
+        NuclearWorld world = NuclearWorld.get(level);
+        NuclearEvents events = NuclearEvents.get(level);
+        ChunkPos pad = new ChunkPos(h.absolutePos(new BlockPos(32, 1, 32)));
+        ChunkPos jammedAt = new ChunkPos(pad.x + 1000, pad.z), freeAt = new ChunkPos(pad.x + 1250, pad.z);
+        int half = 4;
+        AreaLoader.Area jammedBots = new AreaLoader.Area(BOTS, jammedAt, half + 1, new UUID(1207, 2), false);
+        AreaLoader.Area freeBots = new AreaLoader.Area(BOTS, freeAt, half + 1, new UUID(1207, 3), false);
+        Detonation jammed = new Detonation(events.nextId(), new Vec3(jammedAt.getMiddleBlockX(), 64, jammedAt.getMiddleBlockZ()), 64, 10,
+                true, level.getGameTime() - 100_000, 0, 0, 20000, 61, 0.05f, false, 0.35f, 0, false);
+        Detonation free = new Detonation(events.nextId(), new Vec3(freeAt.getMiddleBlockX(), 64, freeAt.getMiddleBlockZ()), 64, 10,
+                true, level.getGameTime() - 100_000, 0, 0, 20000, 62, 0.05f, false, 0.35f, 0, false);
+        h.assertFalse(ScarQueue.inRange(freeAt, jammed) || ScarQueue.inRange(jammedAt, free), "fixture zones overlap");
+        StrikeWorld.get(level).areas().hold(level, jammedBots);
+        StrikeWorld.get(level).areas().hold(level, freeBots);
+        StrikeGameTests.afterTest(h, () -> {
+            StrikeWorld.get(level).areas().release(level, jammedBots);
+            StrikeWorld.get(level).areas().release(level, freeBots);
+            world.clear(level);
+        });
+        long[] at = {-1};
+        h.onEachTick(() -> {
+            long now = level.getGameTime();
+            if (at[0] < 0) {
+                for (ChunkPos c : new ChunkPos[]{jammedAt, freeAt})
+                    for (int x = -half; x <= half; x++) for (int z = -half; z <= half; z++)
+                        if (level.getChunkSource().getChunkNow(c.x + x, c.z + z) == null) return;
+                world.ruins(level, jammed, now).jamForTest(2 * RuinWorkers.capacity());
+                // the jammed detonation's chunks come first, so they would take every place
+                for (Detonation d : List.of(jammed, free)) {
+                    ChunkPos c = d == jammed ? jammedAt : freeAt;
+                    for (int x = -half; x <= half; x++) for (int z = -half; z <= half; z++)
+                        world.scars().offer(level.getChunkSource().getChunkNow(c.x + x, c.z + z), d);
+                }
+                at[0] = now;
+                return;
+            }
+            int held = world.scars().assemblingForTest(jammed.id());
+            h.assertTrue(held == 0, "jammed detonation #" + jammed.id() + " holds " + held + " window places of "
+                    + RuinWorkers.capacity() + " (" + world.scars().censusForTest(now) + ")");
+            RuinContext ctx = world.ruinsIfKept(free.id());
+            int planned = ctx == null ? 0 : ctx.tasks();
+            if (planned == 0) {
+                h.assertTrue(now - at[0] < 400, "no plan of the free detonation #" + free.id() + " in 400 ticks beside a jammed one ("
+                        + world.scars().censusForTest(now) + ")");
+                return;
+            }
+            Incoming.LOG.info("SETTLEJAMMED free detonation planned {} chunks {} ticks after the offer, jammed one held no place",
+                    planned, now - at[0]);
             h.succeed();
         });
     }

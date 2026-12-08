@@ -15,6 +15,7 @@ import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.incoming.registry.ModAttachments;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -237,8 +238,8 @@ public final class NuclearWorld {
     String workingReport() {
         StringBuilder out = new StringBuilder();
         out.append("preparation ").append(prep.retainedBytes() >> 20).append(" MB, dust surveys ").append(materials.reservedBytes() >> 20).append(" MB");
-        java.util.List<RuinContext> top = new java.util.ArrayList<>(ruins.values());
-        top.sort(java.util.Comparator.comparingLong(RuinContext::workingBytes).reversed());
+        List<RuinContext> top = new ArrayList<>(ruins.values());
+        top.sort(Comparator.comparingLong(RuinContext::workingBytes).reversed());
         long rest = 0;
         for (int i = 0; i < top.size(); i++) {
             RuinContext ctx = top.get(i);

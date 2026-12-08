@@ -118,8 +118,8 @@ final class RuinSettle {
         RuinContext own = world.ruinsIfKept(detonation.id());
         if (own != null) own.settledBefore = behind;
         // Held and reading entries first: they need no memory, and a cache trim over every detonation's snapshots could
-        // otherwise spend the lane before them (07.12: 4 chunks stayed held 11 minutes, past the 5-minute hold limit,
-        // while the room was zero). Only entries that can move are visited: a pass keeps PENDING entries, most waiting for a load slot, and
+        // otherwise spend the lane before them, and held chunks then outstay the 5-minute hold limit while the room is
+        // zero. Only entries that can move are visited: a pass keeps PENDING entries, most waiting for a load slot, and
         // visiting all of them every tick took 0.75 ms of server thread and spent the lane, so the window was cut for
         // "mod budget" with the server thread 40–47 % idle (250 kt, Zearth 07.11.2026). Each set rotates, so a short
         // work window does not starve its tail, and a player-held chunk awaiting autosave cannot block other work.

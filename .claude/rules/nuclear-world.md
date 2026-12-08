@@ -23,11 +23,14 @@ paths:
     `seenChunkEnqueuedPastDiskPlans`).
   - A chunk needing another unit (neighbor fracture, stale plan) goes to its queue's tail, not head (else ready visible
     chunks wait 38 ticks).
-  - An unseen chunk reads its background-plan window only while the pool admits a plan, at most
-    `RuinWorkers.capacity` windows assembling (`ScarQueue.assembling`), and retries a full pool after `ADMIT_RETRY`
-    (20) ticks. A window read per waiting chunk kept 25 snapshots each in every detonation over a bot-held area
-    (680–750 windows in one detonation against a pool of 8), and ~500 pool-full re-inspections a tick took the lane:
-    49 detonations closed settlement admission for good (07.12; `nuke_settle_windows`, bench `nuke_settle_series`).
+  - An unseen chunk reads its background-plan window only while the pool admits a plan and its detonation takes
+    another task (`RuinContext.takesTask`), at most `RuinWorkers.capacity` windows assembling per dimension
+    (`ScarQueue.assembling`), and retries a full pool or a refused submit after `ADMIT_RETRY` (20) ticks without its
+    place. A window read per waiting chunk keeps 25 snapshots each in every detonation over a bot-held area (680–750
+    windows in one detonation against a pool of 8), and ~500 pool-full re-inspections a tick take the lane: dozens of
+    detonations close settlement admission for good (`nuke_settle_windows`, bench `nuke_settle_series`). A detonation
+    jammed by uncollected plans holding places would stall every other detonation's unseen ruins
+    (`nuke_settle_jammed`).
   - Planless visible chunks get a background plan `PLAN_AHEAD` (300) ticks before the wave, own stage after urgent flash
     layers, before craters, bounded by heap guard and view, not the preparation cap (precheck-only planning: 1 Mt
     flight-less, 2 FPS, ruins 58 ticks late; `seenChunkPlannedLongBeforeWave`). Windows still reading wait aside
@@ -241,7 +244,7 @@ paths:
     livelocks: `nuke_settle_window`). Preparation gating is separate from headroom: a launch must not evict a healthy
     cache. An idle context is evicted normally; a long pass resumes. Held and reading entries advance before the trim,
     which visits ≤ `TRIM_VISITS` (1024) snapshots a tick across contexts in rotation (visiting every detonation's
-    snapshots took the lane each tick: 4 chunks stayed held past the hold limit, 07.12).
+    snapshots takes the lane each tick and held chunks outstay the hold limit).
   - An applied chunk keeps only its old blocks (`RuinPlan.oldBlocks`, ~0.9 of a dense-city plan's bytes) for neighbors'
     windows until every chunk of its 5×5 square stands or is one settlement will not visit again
     (`RuinContext.finished`; `never`: out of the ruin radius, or `RuinContext.settledBefore`: behind the durable cursor
@@ -269,9 +272,10 @@ paths:
     scar (reads observe pending saves); a restart retries them even behind the cursor. Shutdown releases settlement
     tickets before `StopDrain`; storage reads return only detached headers.
   - Regressions `nuke_settle_disk`, `_restart`, `_budget`, `_visits`, `_load`, `_many`, `_kept`, `_overlap`,
-    `_resume`, `_windows`; `RuinSettleTest` (order, cursor restore/migration, admission growth/backoff). Benches (log `SETTLESCALE`,
-    run alone, dedicated-server tick loop `gametest/RealTicks`): `nuke_settle_scale`, `_dense`, `_scale4`,
-    `_resume_dense`, `_series` (07.12: 47 bursts over a held bot area, clears; log `SETTLESERIES`); measure dense city (`_dense`, `_resume_dense`: towers 40–240 blocks), where plans are largest.
+    `_resume`, `_windows`, `_jammed`; `RuinSettleTest` (order, cursor restore/migration, admission growth/backoff).
+    Benches (log `SETTLESCALE`, run alone, dedicated-server tick loop `gametest/RealTicks`): `nuke_settle_scale`,
+    `_dense`, `_scale4`, `_resume_dense`, `_series` (47 bursts over held bot areas after one 3 kt zone; log
+    `SETTLESERIES`); measure dense city (`_dense`, `_resume_dense`: towers 40–240 blocks), where plans are largest.
   - Progress per detonation (`NuclearWorld.settling`: state, settled of `RuinProgress.Pass.total`) feeds `/incoming
     status` and the clear report; completion posts `NuclearRuinsSettledEvent`.
 - `LateExposure`: `PulseJob`/`BlastFront` see only loaded entities, so on `EntityJoinLevelEvent` a mob or player loaded

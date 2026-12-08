@@ -390,20 +390,20 @@ final class RuinContext {
     }
 
     /**
+     * Part of {@link #retainedBytes} that admission caps bound ({@link NuclearWorld#workingRuinBytes}): snapshots and
+     * applied plans not yet reduced to kept old blocks, without durable marks and kept old blocks.
+     */
+    long workingBytes() {
+        return retainedBytes() - durableBytes() - keptBytes();
+    }
+
+    /**
      * Part of {@link #retainedBytes} kept for every chunk the pass has touched until the context is forgotten:
      * pre-wave shadow heightmaps, applied-chunk marks with their pre-replacement heightmaps, planned/stood sets (about
      * 1.8 KB a chunk). It grows with the ruined area, not with work in flight, so it is bounded by the heap guard,
      * not by the plan cap: 250 kt over Zearth (313 344 positions) stalled at 93 062 when these marks alone filled the
      * settlement's half of the cap (07.11.2026).
      */
-    /**
-     * Part of {@link #retainedBytes} that admission caps bound ({@link NuclearWorld#workingRuinBytes}): snapshots and
-     * flash-layer plans, without durable marks and kept old blocks.
-     */
-    long workingBytes() {
-        return retainedBytes() - durableBytes() - keptBytes();
-    }
-
     long durableBytes() {
         return heights.size() * 1100L + applied.size() * 640L + (planned.size() + stood.size()) * 32L;
     }
@@ -623,7 +623,7 @@ final class RuinContext {
         if (tasks.containsKey(key)) return true;
         // running and ready-uncollected tasks bounded: ready plan retains memory. Player-visible tasks use only
         // their priority capacity: tasks preparation handed to detonation do not block them
-        if (!RuinWorkers.admit(priority) || priority != RuinWorkers.Priority.SEEN && tasks.size() >= 2 * RuinWorkers.capacity()) return false;
+        if (!RuinWorkers.admit(priority) || priority != RuinWorkers.Priority.SEEN && !takesTask()) return false;
         int band = RuinCost.band(d, pos);
         long t0 = System.nanoTime();
         Grid g = grid(level, pos, true);
@@ -654,6 +654,20 @@ final class RuinContext {
      */
     void abandonWindow(long chunk) {
         pendingWindows.remove(chunk);
+    }
+
+    /**
+     * Whether another plan below {@link RuinWorkers.Priority#SEEN} fits beside this detonation's running and
+     * uncollected ones (twice the pool: a ready plan retains memory until its chunk collects it).
+     */
+    boolean takesTask() {
+        return tasks.size() < 2 * RuinWorkers.capacity();
+    }
+
+    /** For tests: {@code n} finished plans nobody collects, for chunks far outside the zone (a jammed detonation). */
+    void jamForTest(int n) {
+        for (int i = 0; i < n; i++)
+            tasks.put(ChunkPos.asLong(1_000_000 + i, 1_000_000), new Task(java.util.concurrent.CompletableFuture.completedFuture(null), 0, now, RuinWorkers.Priority.NEAR));
     }
 
     /** Chunk has running or ready background plan. */

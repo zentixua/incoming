@@ -153,22 +153,34 @@ public final class ScarQueue {
     /** Retry delay for chunk/neighbors below full loading, ticks. */
     private static final int NEIGHBOUR_RETRY = 10;
     /**
-     * Retry delay for an unseen chunk whose background plan the ruin pool does not take yet, ticks: a plan takes the
-     * pool 0.5–1.3 s, and a full pool re-inspected every tick took the whole nuclear lane (995 jobs inspected, 991
-     * waiting, 53 ms a tick on the 07.12 server; ~500 waits a tick in {@code nuke_settle_series}), so disk settlement
-     * after it got no time at all.
+     * Retry delay for an unseen chunk whose background plan the ruin pool or its detonation does not take yet, ticks: a
+     * plan takes the pool 0.5–1.3 s, and a full pool re-inspected every tick takes the whole nuclear lane (~500 waits a
+     * tick in {@code nuke_settle_series}), so disk settlement after it gets no time at all.
      */
     static final int ADMIT_RETRY = 20;
     /**
-     * Unseen chunks assembling a background-plan window (snapshots read from disk), with the tick each last asked: at
-     * most {@link RuinWorkers#capacity} at a time ({@link #windowAdmitted}). A window read for every waiting chunk kept
-     * up to 25 snapshots per chunk in that detonation's memory until the pool took the plan, so every detonation over
-     * a held chunk area kept its own copy of the area (07.12: 49 detonations over chunks held by 31–100 bots; 680–750
-     * windows in one detonation against a pool of 8 in {@code nuke_settle_series}), and that memory closed disk
-     * settlement's admission for good. A place not asked for twice {@link #ADMIT_RETRY} ticks is free again: a chunk that
-     * turned to wait for something else (below full load at a held area's edge) would otherwise keep it forever.
+     * Unseen chunks assembling a background-plan window (snapshots read from disk), with their detonation and the tick
+     * each last asked: at most {@link RuinWorkers#capacity} places in the dimension ({@link #windowAdmitted}). A window
+     * read for every waiting chunk keeps up to 25 snapshots per chunk in that detonation's memory until the pool takes
+     * the plan, so every detonation over a held chunk area keeps its own copy of the area (680–750 windows in one
+     * detonation against a pool of 8 in {@code nuke_settle_series}), and that memory closes disk settlement's admission
+     * for good. A place not asked for twice {@link #ADMIT_RETRY} ticks is free again: a chunk that turned to wait for
+     * something else (below full load at a held area's edge) would otherwise keep it forever. A detonation that takes
+     * no more tasks ({@link RuinContext#takesTask}) holds no place, else its retries keep every place and stall every
+     * other detonation in the dimension.
      */
-    private final it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap assembling = new it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap();
+    private final Long2ObjectOpenHashMap<Place> assembling = new Long2ObjectOpenHashMap<>();
+
+    /** One window place: whose window it reads and when its chunk last asked. */
+    private static final class Place {
+        final int detonation;
+        long asked;
+
+        Place(int detonation, long asked) {
+            this.detonation = detonation;
+            this.asked = asked;
+        }
+    }
     /**
      * Removed chunk positions sent as player debris: dozens of front chunks in view, each position
      * one or two client pieces ({@code Fragments}: at most 1200 live).
@@ -298,35 +310,55 @@ public final class ScarQueue {
     }
 
     /**
-     * Whether an unseen chunk may read (or keep reading) the window of its background plan: it holds a place, or the
-     * pool admits another plan and a place is free. Places of chunks gone or not asked for twice {@link #ADMIT_RETRY} ticks
-     * are freed first. A chunk refused while its detonation still keeps its window lets the window go, so its
-     * snapshots are an ordinary cache again.
+     * Whether an unseen chunk may read (or keep reading) the window of its background plan: its detonation takes another
+     * task, and the chunk holds a place or the pool admits another plan and a place is free. Places of chunks gone or not
+     * asked for twice {@link #ADMIT_RETRY} ticks are freed first, letting their windows go; a refused chunk without a
+     * place reads no window, so other requests for that window keep it.
      */
-    private boolean windowAdmitted(Job job, RuinContext ctx, long now) {
-        if (assembling.containsKey(job.chunk)) {
-            assembling.put(job.chunk, now);
+    private boolean windowAdmitted(ServerLevel level, Job job, RuinContext ctx, int detonation, long now) {
+        Place place = assembling.get(job.chunk);
+        if (place != null && (place.detonation != detonation || !ctx.takesTask())) {
+            // the chunk turned to another detonation's plan, or its detonation is jammed by uncollected plans
+            leaveAssembly(level, job.chunk);
+            place = null;
+        }
+        if (!ctx.takesTask()) return false;
+        if (place != null) {
+            place.asked = now;
             return true;
         }
-        if (RuinWorkers.admit(RuinWorkers.Priority.NEAR)) {
-            int capacity = RuinWorkers.capacity();
-            if (assembling.size() >= capacity)
-                assembling.long2LongEntrySet().removeIf(e -> jobs.get(e.getLongKey()) == null || now - e.getLongValue() > 2L * ADMIT_RETRY);
-            if (assembling.size() < capacity) {
-                assembling.put(job.chunk, now);
-                return true;
+        if (!RuinWorkers.admit(RuinWorkers.Priority.NEAR)) return false;
+        int capacity = RuinWorkers.capacity();
+        if (assembling.size() >= capacity) {
+            var it = assembling.long2ObjectEntrySet().fastIterator();
+            while (it.hasNext()) {
+                var e = it.next();
+                if (jobs.get(e.getLongKey()) != null && now - e.getValue().asked <= 2L * ADMIT_RETRY) continue;
+                it.remove();
+                abandon(level, e.getLongKey(), e.getValue());
             }
         }
-        // refused after its place lapsed: the window it read is cache again
-        ctx.abandonWindow(job.chunk);
-        return false;
+        if (assembling.size() >= capacity) return false;
+        assembling.put(job.chunk, new Place(detonation, now));
+        return true;
     }
 
-    /** An assembling chunk turns to another wait: its place and its detonation's window go. */
-    private void leaveAssembly(Job job, RuinContext ctx) {
-        if (!assembling.containsKey(job.chunk)) return;
-        assembling.remove(job.chunk);
-        ctx.abandonWindow(job.chunk);
+    /** An assembling chunk turns to another wait or is refused: its place and the window it read go. */
+    private void leaveAssembly(ServerLevel level, long chunk) {
+        Place place = assembling.remove(chunk);
+        if (place != null) abandon(level, chunk, place);
+    }
+
+    private static void abandon(ServerLevel level, long chunk, Place place) {
+        RuinContext ctx = NuclearWorld.get(level).ruinsIfKept(place.detonation);
+        if (ctx != null) ctx.abandonWindow(chunk);
+    }
+
+    /** For tests: places held by the detonation's waiting chunks ({@link #assembling}). */
+    int assemblingForTest(int detonation) {
+        int n = 0;
+        for (Place p : assembling.values()) if (p.detonation == detonation) n++;
+        return n;
     }
 
     /** For tests: unseen background-plan windows being assembled ({@link #assembling}). */
@@ -1501,14 +1533,14 @@ public final class ScarQueue {
         boolean ready = hasPlan(d.id(), job.chunk), background = background(ctx, job.chunk);
         if (chunk == null) {
             // below full loading (view edge): ruin when full
-            leaveAssembly(job, ctx);
+            leaveAssembly(level, job.chunk);
             waited(job, NukeDiag.Wait.BELOW_FULL);
             waitNeighbours(level, job, now, 0);
             return LOOKED;
         }
         if (!ready && !background && !NuclearTickets.neighbourhoodLoaded(level, pos, RuinPlanner.REACH)) {
             // server-thread plan reads world window: ticket loads neighbors
-            leaveAssembly(job, ctx);
+            leaveAssembly(level, job.chunk);
             waited(job, NukeDiag.Wait.SERVER_PLAN);
             waitNeighbours(level, job, now, RuinPlanner.REACH);
             return LOOKED;
@@ -1525,7 +1557,7 @@ public final class ScarQueue {
             this.background.add(job);
             return LOOKED;
         }
-        if (submit && !seen && !windowAdmitted(job, ctx, now)) {
+        if (submit && !seen && !windowAdmitted(level, job, ctx, d.id(), now)) {
             // the pool takes no more unseen plans: read no window for it (its snapshots would wait in the detonation's
             // memory) and look again when a task may have finished
             waited(job, NukeDiag.Wait.ADMIT);
@@ -1554,8 +1586,11 @@ public final class ScarQueue {
                 this.background.add(job);
                 assembling.remove(job.chunk);
             } else {
+                // the detonation takes no more tasks (uncollected plans): an unseen chunk gives its place to other
+                // detonations and looks again when a plan may have been collected
                 waited(job, NukeDiag.Wait.SUBMIT);
-                job.due = now + 1;
+                if (!seen) leaveAssembly(level, job.chunk);
+                job.due = now + (seen ? 1 : ADMIT_RETRY);
                 byDue.add(job);
             }
             return WORKED;
