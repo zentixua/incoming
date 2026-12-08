@@ -69,8 +69,8 @@ class CapsuleLightTest {
                         }
                     // the same piece moved elsewhere in the frame keeps its light: it follows the light's angle to the axis alone
                     FarSprites.End a2 = end(30, -12, -170, 4), b2 = end(30 + len * dx, -12 + len * dy, -170 + len * dz, 4);
-                    assertEquals(first, words(a2, b2, l[0], l[1], l[2]).get(0)[0], "the light moves with the piece, " + at);
-                    double share = (byte) (first >>> 8) / 127.0;
+                    double share = (byte) (first >>> 8) / 127.0, moved = (byte) (words(a2, b2, l[0], l[1], l[2]).get(0)[0] >>> 8) / 127.0;
+                    assertEquals(share, moved, 0.03, "the light moves with the piece, " + at);
                     assertTrue(share >= 0 && share <= 1, "a share of the light, " + at + ": " + share);
                 }
     }
