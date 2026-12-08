@@ -62,8 +62,11 @@ export JAVA_HOME="${JAVA_HOME:-$HOME/.var/app/org.prismlauncher.PrismLauncher/da
 source "$(dirname "$0")/gpu_lease.sh"
 export INCOMING_GPU_OWNER="${INCOMING_GPU_OWNER:-$(lease_owner "$ROOT")}"
 # the sandbox's client is alive: its laptop job's unit, or (check) the display wrapper this shell started
+# No systemd user manager (a cloud container): the job is a plain process group, its leader's pid in fx/job.pid
+no_user_manager() { ! systemctl --user show-environment >/dev/null 2>&1; }
 running() {
   if [ -n "${CHECK_PID:-}" ]; then kill -0 "$CHECK_PID" 2>/dev/null
+  elif no_user_manager; then [ -s "$FX/job.pid" ] && kill -0 "$(cat "$FX/job.pid")" 2>/dev/null
   else [ -n "$(systemctl --user list-units "$UNIT-*" --state=active --no-legend --plain)" ]; fi
 }
 
@@ -319,8 +322,11 @@ start() {
   local build; build=$(since "$t0")
   local w=${size%x*} h=${size#*x}
   local jobmode=--light; [ -n "${INCOMING_SANDBOX_VANILLA:-}" ] && jobmode=--soft
-  INCOMING_SANDBOX=1 nohup "$ROOT/tools/laptop_job.sh" $jobmode "sandbox-$TREE_ID" -- "$ROOT/tools/sandbox.sh" _run "$w" "$h" > "$RUN/logs/job.log" 2>&1 &
+  # without a user manager the job leads its own process group, so `stop` ends the client and its display together
+  local own=(); no_user_manager && own=(setsid)
+  INCOMING_SANDBOX=1 nohup "${own[@]}" "$ROOT/tools/laptop_job.sh" $jobmode "sandbox-$TREE_ID" -- "$ROOT/tools/sandbox.sh" _run "$w" "$h" > "$RUN/logs/job.log" 2>&1 &
   local job=$! waited=0
+  no_user_manager && echo $job > "$FX/job.pid"
   # The job started: its client holds the lease; interrupting this wait (Ctrl+C, timeout) does not take the lease from a live client;
   # release it only if the job itself failed to start
   trap - EXIT
@@ -408,6 +414,15 @@ stop() {
   # and Xwayland, and the client dies with its display before the dump. JVMs anywhere in the unit's own cgroup subtree
   # only; a vanished unit (empty ControlGroup) signals nothing
   local u cg p java=()
+  if no_user_manager; then
+    local lead; lead=$(cat "$FX/job.pid")
+    for p in $(pgrep -g "$lead" -x java); do java+=("$p"); done
+    stop_jvms "${java[@]}"
+    kill -TERM -- "-$lead" 2>/dev/null
+    rm -f "$FX/job.pid"
+    echo "sandbox stopped"
+    return 0
+  fi
   for u in $(systemctl --user list-units "$UNIT-*" --state=active --no-legend --plain | awk '{print $1}'); do
     cg=$(systemctl --user show "$u" -p ControlGroup --value)
     [[ $cg == */"$u" ]] && [ -d "/sys/fs/cgroup$cg" ] || continue

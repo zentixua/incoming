@@ -216,4 +216,25 @@ out=$(INCOMING_SOFT=1 "$ROOT/tools/nested_kwin.sh" wayland-incoming-sandbox 64 6
 cat "$tmp/idle.log"
 grep -q '^FAIL' "$tmp/idle.log" && fail=1
 [ "$(grep -c '^ok:' "$tmp/idle.log")" = 7 ] || { echo "FAIL: idle checks incomplete"; fail=1; }
+# A host without a systemd user manager (a cloud container): laptop_job runs the command as a plain child with its exit
+# code, the sandbox job is found by fx/job.pid and `stop` ends its whole process group
+(
+  mkdir -p "$tmp/nosd"; printf '#!/bin/bash\nexit 1\n' > "$tmp/nosd/systemctl"; chmod +x "$tmp/nosd/systemctl"
+  export PATH="$tmp/nosd:$PATH"
+  out=$("$ROOT/tools/laptop_job.sh" --soft nosd -- bash -c 'echo ran; exit 3' 2>&1); code=$?
+  [ $code = 3 ] && [[ $out == *ran* ]] && echo "ok: laptop_job without a user manager runs the job, exit kept" \
+    || echo "FAIL: laptop_job without a user manager: code $code, $out"
+  FX=$tmp/nosd/fx; mkdir -p "$FX"
+  setsid bash -c 'sleep 300 & wait' & lead=$!
+  until [ "$(ps -o pgid= -p $lead 2>/dev/null | tr -d ' ')" = "$lead" ]; do sleep 0.05; done
+  echo $lead > "$FX/job.pid"
+  running && echo "ok: a live job.pid is a running sandbox" || echo "FAIL: live job.pid not running"
+  stop > /dev/null
+  for _ in $(seq 50); do pgrep -g "$lead" >/dev/null || break; sleep 0.1; done
+  pgrep -g "$lead" >/dev/null && echo "FAIL: stop left the job's group" || echo "ok: stop ends the job's process group"
+  running && echo "FAIL: stopped sandbox still running" || echo "ok: no job.pid, not running"
+) > "$tmp/nosd.log" 2>&1
+cat "$tmp/nosd.log"
+grep -q '^FAIL' "$tmp/nosd.log" && fail=1
+[ "$(grep -c '^ok:' "$tmp/nosd.log")" = 4 ] || { echo "FAIL: no-user-manager checks incomplete"; fail=1; }
 exit $fail

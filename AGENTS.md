@@ -227,11 +227,12 @@ session records and machine notes stay outside the repository.
   outcomes go to a follow-up PR. Split large work.
 - **Checks fit the change.** Code: `./gradlew build` plus the touched area's GameTest; numeric claims and guide promises
   held by tests; documentation only: CI. Look and sound: the `look` skill; the player's eye decides, numbers inform;
-  tests cannot judge beauty or lag. Look changes iterate in the dev client; whole-pack takes and the matrix only for the
-  final set. Before/after frames or WAV in the PR (`client-scenario.md`); a version for Artem goes beside the one he
-  last saw, at the same times, so what he accepted still holds by number. The scene bench (frame cost, 100 strikes
-  against `main`) runs only for a change that can change it (render or FX code, shaders, particle or draw counts; Artem,
-  30.10), once on the final head; never merge above the frame-cost limit or with a bench look flag unanswered. A release
+  tests cannot judge beauty or lag. Look changes iterate in the sandbox or dev client, the default place to check every
+  change, wherever the agent works, the cloud included (Artem, 08.12: a fast loop as in any team, seconds per change);
+  whole-pack takes and the matrix only for the final set. Before/after frames or WAV in the PR (`client-scenario.md`);
+  a version for Artem goes beside the one he last saw, at the same times, so what he accepted still holds by number.
+  The scene bench (frame cost, 100 strikes against `main`) runs only for a change that can change it (render or FX code,
+  shaders, particle or draw counts; Artem, 30.10), once on the final head; never merge above the frame-cost limit or with a bench look flag unanswered. A release
   or hotfix runs what its own changes call for, nothing by ritual.
 - **Evidence, not guesses** (Artem, 18.11, 20.11): a look or performance defect is measured before it is fixed
   (`deep-debug` skill) and the fix edits the cause the numbers name. A run is planned to answer its questions at once;

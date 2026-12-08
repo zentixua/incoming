@@ -173,6 +173,14 @@ if [ "$mode" = gpu ]; then
   done
 fi
 
+# No systemd user manager (a cloud container, GitHub's runner): no unit, ceiling or slice exists to put the job in, so a
+# job that needs no GPU lease runs as a plain child; the container's own memory limit is the ceiling there
+if [ "$mode" != gpu ] && ! systemctl --user show-environment >/dev/null 2>&1; then
+  echo "laptop_job $name: no systemd user manager here: running without a unit" >&2
+  code=0; "$@" || code=$?
+  echo "laptop_job $name: exit $code"
+  exit "$code"
+fi
 # service environment contains only what the job needs (service does not inherit shell environment)
 envs=()
 while IFS= read -r line; do envs+=(-E "$line"); done < <(env | grep -E '^(JAVA_HOME|MC_DIR|MODS|INCOMING_[A-Z_]+|DELEGATE_[A-Z_]+|PYTHON_CPU_COUNT|XDG_RUNTIME_DIR|XDG_STATE_HOME)=' || true)

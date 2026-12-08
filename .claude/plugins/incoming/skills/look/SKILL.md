@@ -64,7 +64,9 @@ per lag, so shorten `--lag` for fast fronts) and from the law.
 ## 4. Iterate in the dev client; whole-pack takes only for acceptance
 The loop is the standard modder one (docs/dev-pipeline.md, section 2): one dev client stays up in a saved world, each
 change goes into it in seconds, and the frame is looked at in the same game. A whole-pack take (burst plus minutes of
-world in the full pack) is the final acceptance set of section 5 and the matrix, never a step of the loop.
+world in the full pack) is the final acceptance set of section 5 and the matrix, never a step of the loop. The dev client
+and the sandbox run wherever the agent works, a cloud container included (vanilla on the CPU); the laptop only where its
+GPU is the measurement.
 - Start once: `tools/dev_client.sh start <save> --from <world>` (ModDevGradle `runClient` with the mod and its
   dependencies, straight into the save; JetBrains Runtime). A terrain-dependent defect (valley, coast, hills) runs in a
   copy of that real map, its spot reached by `/tp`; the copy is made once and kept, never a fresh map per try.

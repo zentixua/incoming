@@ -143,6 +143,7 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
                                            `take` row of its task in the load log),
                                            from measured unit peaks; past it the unit stops itself and the output says “memory ceiling …
                                            reached”; INCOMING_JOB_MEM/INCOMING_JOB_SWAP for one job; without a sleep inhibitor where none is allowed (a server);
+                                           without a systemd user manager (cloud container) a non-GPU job runs as a plain child;
                                            every job runs in agents.slice (laptop-agents: one ceiling for all agent work, rigs.md); a job
                                            killed because the slice is full says “agent work memory … is full”; TMPDIR: its own on disk, removed at stop;
                                            TERM/Ctrl+C/HUP on laptop_job.sh, or its systemd-run killed, stops its service (the client never outlives the command)
