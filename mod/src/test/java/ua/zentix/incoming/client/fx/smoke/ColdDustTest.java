@@ -42,4 +42,20 @@ class ColdDustTest {
             }
         }
     }
+
+    /**
+     * Its matter is torn soil's lofted share, the crushed skirt's own, drawn at the skirt's extinction per kilogram ({@link
+     * HeroShape#SKIRT_FINE} of the fines'): at the fines' a bunker-buster's collapse dust stood 2 /m at the eye of a player 50 m
+     * away at 86 s, a brown wall.
+     */
+    @Test
+    void heatlessDustHasTheSkirtsExtinction() {
+        CloudModel m = CloudModel.dust(new BlastSource(WeaponType.BUNKER, 0, 0, true, true), AIR, 300, Math.cbrt(3 * 300 / (4 * Math.PI)));
+        for (double t : new double[]{2, 20, 85}) {
+            float[] fine = new float[HeroShape.TEXELS * 4], all = new float[HeroShape.TEXELS * 4];
+            assertTrue(HeroShape.write(m, t, W, W, W, 1, true, HeroShape.SKIRT_FINE, fine, 0));
+            assertTrue(HeroShape.write(m, t, W, W, W, 1, true, 1, all, 0));
+            assertEquals(HeroShape.SKIRT_FINE, fine[57] / all[57], 1e-6, t + " s: the skirt's share of the fines' extinction");
+        }
+    }
 }

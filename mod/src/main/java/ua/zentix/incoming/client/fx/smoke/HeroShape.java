@@ -448,8 +448,11 @@ public final class HeroShape {
             if (cold) {
                 // dust raised without heat (a collapse, a bomb's entry) does not rise as a thermal: it is ground dust, lying on the
                 // ground under it as the wave-lifted dust does. A cap is a plateau with a sharp edge at the height the dust started:
-                // drifted over lower ground it draws a flat underside with clear air under it (ColdDustTest)
-                low(e, x, y, z, sh, sv);
+                // drifted over lower ground it draws a flat underside with clear air under it (ColdDustTest). Its matter is torn
+                // soil's lofted share, the crushed skirt's own (CloudModel.dust), so it has the skirt's extinction per kilogram
+                // (SKIRT_FINE: mostly sand-size grains); at the fines' it stood 2 /m at the eye of a player 50 m from a
+                // bunker-buster's collapse at 86 s, a brown wall
+                low(ks + kSkirt * dust, x, y, z, sh, sv);
                 return;
             }
             capSoot += ks;
