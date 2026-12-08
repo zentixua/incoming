@@ -78,7 +78,22 @@ public final class SmokeRibbons {
     }
 
     /**
-     * Screen share under a flat polygon with vertices xyz (from the eye, in order, convex): clipped by the near plane
+     * Screens a box of half-sizes a and b (m) facing the eye at (x, y, z) fills, its square around the centre's place on screen
+     * (half-size the larger over the depth); −1 when that square is not wholly in front of the eye and in the frame.
+     */
+    static double boxFill(FarView view, double x, double y, double z, double a, double b) {
+        org.joml.Vector3f f = view.forward(), l = view.left(), u = view.up();
+        double depth = x * f.x + y * f.y + z * f.z, d = Math.sqrt(x * x + y * y + z * z), r = Math.max(a, b) * d / Math.max(depth * depth, 1e-18);
+        double diag = Math.tan(Math.min(view.edge(), 1.5)), w = diag * 16 / Math.sqrt(337), h = diag * 9 / Math.sqrt(337);
+        if (depth < NEAR_CLIP + Math.max(a, b)) return -1;
+        double su = (x * l.x + y * l.y + z * l.z) / depth, sv = (x * u.x + y * u.y + z * u.z) / depth;
+        if (Math.abs(su) + r > w || Math.abs(sv) + r > h) return -1;
+        // on the frame's tangent plane a face-on box off the axis stretches by d/depth
+        return 4 * a * b * d / (depth * depth * depth) / (4 * w * h);
+    }
+
+    /**
+     * Screen share under a flat polygon with vertices xyz (from the eye, in order, convex or a blob's outline): clipped by the near plane
      * and by the frame ({@link #cover}: 16:9 with a half-diagonal {@link FarView#edge}); the projected area — from the
      * vertices themselves. A square facing the camera — the same rectangle as for {@link #cover}; a lying puff and a
      * ribbon strip on screen — a trapezoid; the near edge which for dust at an angle is several times larger than at
@@ -88,8 +103,24 @@ public final class SmokeRibbons {
         org.joml.Vector3f f = view.forward(), l = view.left(), u = view.up();
         double diag = Math.tan(Math.min(view.edge(), 1.5)), w = diag * 16 / Math.sqrt(337), h = diag * 9 / Math.sqrt(337);
         int n = xyz.length / 3;
+        // wholly in front of the near plane and inside the frame (most pieces): the clipping keeps it whole
+        double whole = 0;
+        boolean inside = true;
+        for (int i = 0; i < n && inside; i++) {
+            int j = (i + 1) % n;
+            double za = xyz[3 * i] * f.x + xyz[3 * i + 1] * f.y + xyz[3 * i + 2] * f.z, zb = xyz[3 * j] * f.x + xyz[3 * j + 1] * f.y + xyz[3 * j + 2] * f.z;
+            if (za < NEAR_CLIP || zb < NEAR_CLIP) {
+                inside = false;
+                break;
+            }
+            double ua = (xyz[3 * i] * l.x + xyz[3 * i + 1] * l.y + xyz[3 * i + 2] * l.z) / za, va = (xyz[3 * i] * u.x + xyz[3 * i + 1] * u.y + xyz[3 * i + 2] * u.z) / za;
+            double ub = (xyz[3 * j] * l.x + xyz[3 * j + 1] * l.y + xyz[3 * j + 2] * l.z) / zb, vb = (xyz[3 * j] * u.x + xyz[3 * j + 1] * u.y + xyz[3 * j + 2] * u.z) / zb;
+            inside = Math.abs(ua) <= w && Math.abs(va) <= h;
+            whole += ua * vb - ub * va;
+        }
+        if (inside) return Math.min(1, Math.abs(whole) * 0.5 / (4 * w * h));
         PolygonScratch scratch = POLYGONS.get();
-        scratch.reserve(n + 5);
+        scratch.reserve(32 * n + 5);
         double[] a = scratch.a, b = scratch.b;
         // in eye axes: (left, up, depth); clipping by the near plane
         int m = 0;
@@ -141,7 +172,10 @@ public final class SmokeRibbons {
         return Math.min(1, Math.abs(area) * 0.5 / (4 * w * h));
     }
 
-    /** A convex polygon gains at most one vertex at each of the five clipping planes. */
+    /**
+     * A convex polygon gains at most one vertex at each of the five clipping planes; a capsule's outline ({@code blobFill}), not
+     * convex where its width bends, can double at each: 32 times its vertices.
+     */
     private static final class PolygonScratch {
         double[] a = new double[48], b = new double[48];
 

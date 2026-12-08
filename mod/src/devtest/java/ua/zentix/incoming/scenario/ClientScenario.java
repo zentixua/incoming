@@ -396,6 +396,7 @@ public final class ClientScenario {
             if (!nuke.isEmpty()) Incoming.LOG.info("SCENARIO nuke-sound {}", nuke);
             String blast = ua.zentix.incoming.client.sound.BlastSounds.describe();
             if (!blast.isEmpty()) Incoming.LOG.info("SCENARIO blast-sound {}", blast);
+            if ("commands".equals(System.getProperty("incoming.scenario"))) Incoming.LOG.info("SCENARIO hearing {}", ua.zentix.incoming.client.nuclear.Deafness.describe());
         }
         // a live detonation in view is not "far": its layer GPU by pass, smoke fill and near dust every half second, from
         // the flash on (the "far" line above starts only once distant blasts exist)

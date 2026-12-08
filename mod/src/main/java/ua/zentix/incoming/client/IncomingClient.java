@@ -397,7 +397,7 @@ public final class IncomingClient {
         public void blast(S2C.Blast p) {
             Replay.event("blast", live -> {
                 if (!live) return;
-                p.projectile().ifPresent(FlightTracks::impact);
+                p.projectile().ifPresent(id -> FlightTracks.impact(id, p.pos()));
                 if (ownBlasts()) BlastEffects.blast(p);
                 ClientStrikeClouds.live(p);
             });
