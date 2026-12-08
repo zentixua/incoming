@@ -1105,16 +1105,23 @@ void heroGridTo(vec3 dir, float t) {
     gGridSeen = g;
 }
 
-// a grid volume's billowed matter on this pixel's ray over its parts' span [a, b]: three places, stratified at the pixel's jitter
-// (the ray's history averages them, as it does a crowd crossing's two samples)
+// a grid volume's billowed matter on this pixel's ray over its parts' span [a, b]: places stratified at the pixel's jitter (the
+// ray's history averages them, as it does a crowd crossing's two samples), three, or for a matter row one a noise cell of its
+// billows along the span (matterAt: a cell is the row's size, its tile four cells of 4·size), at most HERO_CARVE_MOST. Three
+// places over a launch cloud's span six cells deep left each pixel's depth to which billows three planes cut: the history
+// held a flat grey slab with straight edges and a speckled fringe (12 places, or the smooth envelope, drew it round)
+const int HERO_CARVE_MOST = 12;
 float heroCarveHere(vec3 dir, float a, float b) {
     float sum = 0.0, sg;
-    for (int q = 0; q < 3 + int(min(PallHeroes, 0.0)); q++) {
-        float tq = mix(a, b, (float(q) + gJitter) / 3.0);
+    int n = 3;
+    if (gMatter && !gPlume) n = int(clamp(ceil((b - a) / max(heroT(9).y, 1.0)), 3.0, float(HERO_CARVE_MOST)));
+    for (int q = 0; q < HERO_CARVE_MOST + int(min(PallHeroes, 0.0)); q++) {
+        if (q >= n) break;
+        float tq = mix(a, b, (float(q) + gJitter) / float(n));
         vec3 sq = heroSig(dir * tq, tq * gPixel, sg);
         sum += sq.x + sq.y + sq.z + sg;
     }
-    return sum / 3.0;
+    return sum / float(n);
 }
 
 // The near crossings' entries on this pixel's ray, as heroSetup will reach them (the same crossings, heroCrossing, in the same

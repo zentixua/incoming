@@ -162,20 +162,23 @@ public final class RibbonNoise {
                                    double pxAlong, double pxAcross) {
         double t = seconds * BOIL + seed * 7.1, level = scale * (LEVELS - 1);
         int base = Math.min((int) Math.floor(level), LEVELS - 2);
-        double coarse = level - base;
+        double coarse = level - base, r = slant(pxAlong, pxAcross, level);
         int first = coarse > 0.999 ? 1 : 0, last = coarse < 0.001 ? 1 : 2;
-        double n = 0, var = 0, here = 0, varHere = 0, detail = 0;
+        double n = 0, var = 0, here = 0, varHere = 0, detail = 0, cum = 0, cumHere = 0;
         for (int f = first; f < last; f++) {
             int kk = base + f;
             double share = f == 0 ? 1 - coarse : coarse, span = LENGTH * Math.pow(STEP, kk), a = along / span + 0.5 * sunAlong, z = t + 31 * kk;
             double across = ACROSS * Math.pow(STEP, level - kk);
             double cells = Math.max(pxAlong / span, pxAcross * across);
-            double c = y * across + 0.5, a0 = along / span;
-            n += share * 0.65 * (value(c + 0.5 * sunAcross, a, z) - 0.5);
-            var += share * share * 0.65 * 0.65 * valueVariance(c + 0.5 * sunAcross, a, z);
-            here += share * 0.65 * (value(c, a0, z) - 0.5);
-            varHere += share * share * 0.65 * 0.65 * valueVariance(c, a0, z);
-            detail += share * octave(cells);
+            double c = y * across + 0.5, a0 = along / span, sc = c + 0.5 * sunAcross;
+            double tc = turnX(sc, a), ta = turnY(sc, a), hc = turnX(c, a0), ha = turnY(c, a0);
+            n += share * 0.65 * (value(tc, ta, z) - 0.5);
+            var += share * share * 0.65 * 0.65 * valueVariance(tc, ta, z);
+            cum += Math.pow(share * 0.65, 4) * valueCumulant(tc, ta, z);
+            here += share * 0.65 * (value(hc, ha, z) - 0.5);
+            varHere += share * share * 0.65 * 0.65 * valueVariance(hc, ha, z);
+            cumHere += Math.pow(share * 0.65, 4) * valueCumulant(hc, ha, z);
+            detail += share * octave(cells) * through(across, r);
         }
         double kept = first == 1 ? coarse : last == 1 ? 1 - coarse : 1;
         n /= kept;
@@ -183,7 +186,8 @@ public final class RibbonNoise {
         detail /= kept;
         var /= kept * kept;
         varHere /= kept * kept;
-        double toward = 1 + detail * (clump(n / Math.sqrt(var), sparse) - 1), at = 1 + detail * (clump(here / Math.sqrt(varHere), sparse) - 1);
+        double k4 = Math.pow(kept, 4), toward = 1 + detail * (clump(n / Math.sqrt(var), sparse, cum / k4 / (var * var)) - 1),
+                at = 1 + detail * (clump(here / Math.sqrt(varHere), sparse, cumHere / k4 / (varHere * varHere)) - 1);
         return new double[]{toward, toward - at};
     }
 
@@ -192,10 +196,10 @@ public final class RibbonNoise {
                               double[] out) {
         double t = seconds * BOIL + seed * 7.1, level = scale * (LEVELS - 1);
         int base = Math.min((int) Math.floor(level), LEVELS - 2);
-        double coarse = level - base;
+        double coarse = level - base, r = slant(pxAlong, pxAcross, level);
         // as the shader: a field whose share is under a thousandth is not evaluated
         int first = coarse > 0.999 ? 1 : 0, last = coarse < 0.001 ? 1 : 2;
-        double n = 0, var = 0, w = 0, detail = 0;
+        double n = 0, var = 0, w = 0, detail = 0, cum = 0;
         for (int f = first; f < last; f++) {
             int kk = base + f;
             double share = f == 0 ? 1 - coarse : coarse, span = LENGTH * Math.pow(STEP, kk), a = along / span, z = t + 31 * kk;
@@ -203,18 +207,20 @@ public final class RibbonNoise {
             double across = ACROSS * Math.pow(STEP, level - kk);
             double cells = Math.max(pxAlong / span, pxAcross * across), fine = octave(2 * cells);
             // the axis at a cell's middle, off the lattice planes where value noise is most varied
-            double c = y * across + 0.5;
-            n += share * (0.65 * (value(c, a, z) - 0.5) + 0.35 * fine * (value(2 * c + 17.3, 2 * a + 17.3, 2 * z + 17.3) - 0.5));
-            var += share * share * (0.65 * 0.65 * valueVariance(c, a, z) + 0.35 * 0.35 * fine * fine * valueVariance(2 * c + 17.3, 2 * a + 17.3, 2 * z + 17.3));
+            double c0 = y * across + 0.5, c = turnX(c0, a), b = turnY(c0, a);
+            n += share * (0.65 * (value(c, b, z) - 0.5) + 0.35 * fine * (value(2 * c + 17.3, 2 * b + 17.3, 2 * z + 17.3) - 0.5));
+            var += share * share * (0.65 * 0.65 * valueVariance(c, b, z) + 0.35 * 0.35 * fine * fine * valueVariance(2 * c + 17.3, 2 * b + 17.3, 2 * z + 17.3));
+            cum += Math.pow(share, 4) * (Math.pow(0.65, 4) * valueCumulant(c, b, z)
+                    + Math.pow(0.35 * fine, 4) * valueCumulant(2 * c + 17.3, 2 * b + 17.3, 2 * z + 17.3));
             w += share * value(a * 1.3, t, 50 + 31 * kk);
-            detail += share * octave(cells);
+            detail += share * octave(cells) * through(across, r);
         }
         double kept = first == 1 ? coarse : last == 1 ? 1 - coarse : 1;
         n /= kept;
         w /= kept;
         detail /= kept;
         var /= kept * kept;
-        out[0] = 1 + detail * (clump(n / Math.sqrt(var), sparse) - 1);
+        out[0] = 1 + detail * (clump(n / Math.sqrt(var), sparse, cum / Math.pow(kept, 4) / (var * var)) - 1);
         out[1] = w;
     }
 
@@ -291,6 +297,45 @@ public final class RibbonNoise {
         return (1 - r * r) * e / (1 - r * r * e * e);
     }
 
+    /**
+     * presentation: the noise lattice's turn against the strip's axes, rad ({@code fx.fsh} {@code RIBBON_TURN}). Sampled along the
+     * axis, a lattice aligned with it repeats once a cell: the clumps string along a trail at one period (beads, a column's bands).
+     */
+    public static final double TURN = 0.5;
+    private static final double TURN_COS = Math.cos(TURN), TURN_SIN = Math.sin(TURN);
+
+    /** Lattice coordinates of a place c cells across, a along, turned by {@link #TURN}: first ({@code fx.fsh} {@code ribbonTurn}). */
+    static double turnX(double c, double a) {
+        return TURN_COS * c - TURN_SIN * a;
+    }
+
+    /** {@link #turnX}'s second coordinate. */
+    static double turnY(double c, double a) {
+        return TURN_SIN * c + TURN_COS * a;
+    }
+
+    /** presentation: the tube's depth a view ray crosses, σ: the matter within ±1σ of the axis (est.; {@link #through}). */
+    public static final double DEPTH = 2;
+
+    /**
+     * The share of a noise octave's clump contrast a view ray keeps through the tube ({@code fx.fsh} {@code ribbonThrough}):
+     * {@code across} cells per σ, the ray crossing the axis at sine 1/r. It runs {@link #DEPTH}·σ/sine through the tube and averages
+     * the independent cells on its way, √((1 + DEPTH·across)/(1 + DEPTH·across·r)) of the contrast seen side-on. The strip shows
+     * one cell where the ray averages several: a column turning toward the eye drew its compressed cells as a stack of bands.
+     */
+    public static double through(double across, double r) {
+        return Math.sqrt((1 + DEPTH * across) / (1 + DEPTH * across * r));
+    }
+
+    /**
+     * 1/sine of the axis to the view ray from a pixel's footprint ({@code fx.fsh}): metres along per pixel over metres across
+     * (σ in metres: cells per σ times a cell's length, the same at every level); 1 without a footprint.
+     */
+    static double slant(double pxAlong, double pxAcross, double level) {
+        if (!(pxAcross > 0)) return 1;
+        return Math.max(pxAlong / Math.max(pxAcross * ACROSS * LENGTH * Math.pow(STEP, level), 1e-6), 1);
+    }
+
     /** Weight of a noise octave whose cells span {@code cells} per pixel: 1 to a quarter, 0 from half ({@code fx.fsh} {@code ribbonOctave}). */
     public static double octave(double cells) {
         double x = Math.clamp((cells - 0.25) / 0.25, 0, 1);
@@ -303,16 +348,29 @@ public final class RibbonNoise {
         return Math.exp(-0.5 * y * y) * e * e * (3 - 2 * e);
     }
 
-    /** Clump factor g of the depth at standardized noise z ((n − ½)/σ_n) and break-up s (mean 1 over the noise). */
+    /** Clump factor g of the depth at standardized noise z ((n − ½)/σ_n) and break-up s (mean 1 over a normal noise). */
     public static double clump(double z, double s) {
-        double c = CONTRAST + CONTRAST_AGE * s, mu = 1 - SHIFT * s;
-        return Math.max(0, mu + c * z) / mean(mu, c);
+        return clump(z, s, 0);
     }
 
-    /** E[max(0, μ + c·z)] for a standard normal z. */
-    static double mean(double mu, double c) {
-        double x = mu / c;
-        return mu * phiCdf(x) + c * Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI);
+    /**
+     * Clump factor g at standardized noise z and break-up s, its mean 1 over a noise of excess kurtosis {@code kurtosis} there
+     * ({@link #valueCumulant} over the variance squared). The lattice turned off the strip's axes ({@link #TURN}) samples the
+     * noise on its lattice planes too, where it is a few lattice values (one at a lattice point, kurtosis −1.2) and clips less
+     * than a normal noise: normalized as normal, a torn trail kept 91-93 % of its matter ({@code RibbonNoiseTest}).
+     */
+    public static double clump(double z, double s, double kurtosis) {
+        double c = CONTRAST + CONTRAST_AGE * s, mu = 1 - SHIFT * s;
+        return Math.max(0, mu + c * z) / mean(mu, c, kurtosis);
+    }
+
+    /**
+     * E[max(0, μ + c·z)] for a standardized z of excess kurtosis κ, symmetric (Edgeworth: density φ(z)(1 + κ/24·He₄(z)), whose
+     * term integrates to φ''(x) = (x² − 1)φ(x)); κ 0 — a standard normal.
+     */
+    static double mean(double mu, double c, double kurtosis) {
+        double x = mu / c, phi = Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI);
+        return mu * phiCdf(x) + c * phi * (1 + kurtosis / 24 * (x * x - 1));
     }
 
     /** Standard normal distribution function (Abramowitz–Stegun 7.1.26 erf, |error| below 1.5·10⁻⁷; the shader's). */
@@ -339,10 +397,24 @@ public final class RibbonNoise {
         return weight(x) * weight(y) * weight(z) / 12;
     }
 
+    /**
+     * Fourth cumulant of {@link #value} at its place: lattice values uniform on 0…1 (κ₄ −1/120), each to the fourth power of its
+     * smoothstep weight, ((1 − s)⁴ + s⁴) per axis ({@code fx.fsh} {@code ribbonValueCum}).
+     */
+    static double valueCumulant(double x, double y, double z) {
+        return -weight4(x) * weight4(y) * weight4(z) / 120;
+    }
+
     private static double weight(double v) {
         double f = v - Math.floor(v);
         f = f * f * (3 - 2 * f);
         return (1 - f) * (1 - f) + f * f;
+    }
+
+    private static double weight4(double v) {
+        double f = v - Math.floor(v);
+        f = f * f * (3 - 2 * f);
+        return Math.pow(1 - f, 4) + Math.pow(f, 4);
     }
 
     /** Two-octave value noise, mean ½ ({@code fx.fsh} {@code ribbonFbm}). */

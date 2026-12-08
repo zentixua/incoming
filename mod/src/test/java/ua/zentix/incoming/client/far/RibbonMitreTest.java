@@ -108,4 +108,46 @@ class RibbonMitreTest {
         FarSprites.End h0 = end(-len, 0, -200, sigma), h1 = end(0, 0, -200, sigma), h2 = end(-len * Math.cos(0.1), len * Math.sin(0.1), -200, sigma);
         assertFalse(FarFlightView.mitre(h0, h1, h2), "a hairpin ends both pieces");
     }
+
+    /** A piece's four corners on screen (a −, a +, b +, b −; the view along −z), as laid: a mitre's inner side shortened. */
+    private static double[][] screenQuad(FarSprites.End a, FarSprites.End b, float[] joint) {
+        FarSprites.RibbonShape q = new FarSprites.RibbonShape();
+        assertTrue(q.set(1e9, 0, 0, -1, a, b, joint), "a strip");
+        double am = q.ha * q.uaM, ap = q.ha * q.uaP, bp = q.hb * q.ubP, bm = q.hb * q.ubM;
+        double[][] c = {{q.x0 - q.px * am, q.y0 - q.py * am, q.z0 - q.pz * am}, {q.x0 + q.px * ap, q.y0 + q.py * ap, q.z0 + q.pz * ap},
+                {q.x1 + q.nx * bp, q.y1 + q.ny * bp, q.z1 + q.nz * bp}, {q.x1 - q.nx * bm, q.y1 - q.ny * bm, q.z1 - q.nz * bm}};
+        double[][] s = new double[4][];
+        for (int k = 0; k < 4; k++) s[k] = new double[]{c[k][0] / -c[k][2], c[k][1] / -c[k][2]};
+        return s;
+    }
+
+    /** Whether the screen segments p0–p1 and p2–p3 cross. */
+    private static boolean cross(double[] p0, double[] p1, double[] p2, double[] p3) {
+        double d1 = side(p2, p3, p0), d2 = side(p2, p3, p1), d3 = side(p0, p1, p2), d4 = side(p0, p1, p3);
+        return d1 * d2 < 0 && d3 * d4 < 0;
+    }
+
+    private static double side(double[] a, double[] b, double[] p) {
+        return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+    }
+
+    /**
+     * A column turning while seen nearly along itself (pieces 5 m long, 2-3 m of it across the view ray, a 20 m half-width):
+     * on screen each piece is a sliver whose ends' edges turn by the bend. Its inner side kept by the world length, the
+     * edges crossed inside the strip, a bow-tie quad drawn twice over: bright needles across a launch column turning toward
+     * the eye. Kept by the length the eye sees, no piece's ends cross.
+     */
+    @Test
+    void aPieceSeenAlongItselfDoesNotTwistAtATurn() {
+        double sigma = 4, turn = Math.toRadians(50);
+        for (double across : new double[]{2, 2.5, 3}) {
+            double along = Math.sqrt(25 - across * across);
+            FarSprites.End e0 = end(-across, 0, -200 + along, sigma), e1 = end(0, 0, -200, sigma),
+                    e2 = end(across * Math.cos(turn), across * Math.sin(turn), -200 - along, sigma);
+            assertTrue(FarFlightView.mitre(e0, e1, e2), "the turn is mitred");
+            float[] none = {Float.NaN, 0, 0};
+            for (double[][] q : new double[][][]{screenQuad(e0, e1, none), screenQuad(e1, e2, none.clone())})
+                assertFalse(cross(q[0], q[1], q[3], q[2]), "the piece's end edges do not cross (" + across + " m across the ray)");
+        }
+    }
 }

@@ -334,8 +334,8 @@ paths:
   An eye within the strip's half-width of a piece's axis fades the strip (a plane through the eye: a grey “sheet”) and
   hands that matter to the frame's veil, Gaussians along the piece ray by ray
   (`RibbonShape.inside`, `Draw.veilPiece`, `EyeInSmokeTest`). While the jet hits ground before its
-  Mortonian length (`LaunchCloud.groundShare`: 1 to 0 over a factor 5 of reach/L_M centred on it, Papanicolaou–List; a switch
-  holed the trail; only while the booster burns), that share of products forms the launch cloud
+  Mortonian length (`LaunchCloud.groundShare`: 1 to 0 over a factor 5 of reach/L_M centred on it, Papanicolaou–List,
+  not a switch; only while the booster burns), that share of products forms the launch cloud
   (`fx/smoke/LaunchCloud`: thermal `Thermal`, dust by the ground's looseness; rebuilt when its heat grows ×1.25;
   drawn by its matter rows). A jet striking a cloud still on the ground (its thermal's
   centre within its radius, the jet's ground point inside, fed within 2 s, `LaunchCloud.joins`) feeds it, so
@@ -354,7 +354,8 @@ paths:
   camera-facing strip whose fragments draw the law's Gaussian tube seen across, τ(y) = τ₀·e^(−y²/2σ²), out to where the
   depth falls to `RibbonNoise.EDGE_TAU` (3–5σ; τ₀ in the `Emit` byte). Pieces are a strip's width long or more
   (`anchor`, `Puffs.keepNodes`: 4σ grid; drawn, ≥ the half-width, `wide`), meet on the bisector of their across vectors
-  and a mean tangent (`mitre`, `miterX`, `tanX`), a sharp turn's inner side shortened (`miterIn`; concave, split at the
+  and a mean tangent (`mitre`, `miterX`, `tanX`), a sharp turn's inner side kept within each piece's length across the view ray (`miterIn`, `seenLength`: by the world
+  length, a piece seen along itself twisted into a bow-tie, a needle; concave, split at the
   reflex corner, `reflex`); a hairpin ends both. A node's strip share is all its pieces' (`End.strip`: a mitre's lesser,
   an end's its piece's); a piece's rest is its disc (`blob`: its matter on its screen span as C(x+h) − C(x−h), C
   smoothstep ±√5σ: rows sum flat; ramps apart and under 12 px: 1 piece, else 4; lit around its axis,
@@ -366,16 +367,17 @@ paths:
   (`ribbonSun` ↔ `RibbonNoise.sunShare`, `RibbonLookTest`): at the half-opacity depth, through the tube toward the light, a
   two-stream slab of ω' (s in the fog byte); lit = 1 − w + w·T, w `FxSun.w`; the light's parts across the tube
   ride the vertices (`FarSprites.sunWord`, `UV2`: screen derivatives faceted every quad); an end disc takes the centre's.
-  The beam's path is `SUN_PATH` 7σ (not physical: with 1/f a tiny sun part across picks the lit side). Within `SUN_ALONG` 20° of the axis the clumps' and relief's spread is √(f/`SUN_ALONG`), the relief fading to the
+  The beam's path is `SUN_PATH` 7σ (not physical). Within `SUN_ALONG` 20° of the axis the clumps' and relief's spread is √(f/`SUN_ALONG`), the relief fading to the
   beam's tube share, a thin lump taking ≤ along·(⅓ + ⅔·along) of it; past it whole
   (`SunlitReliefProbeTest`).
   presentation: the lumps' relief, the clumps half a cell toward the light and their rise over the place (`ribbonSunLump` ↔
   `sunLump`): a rise adds the tube's matter over half a cell at the matter shown (`RELIEF` √(ln 2/π) × τ·e^(−r²/2)), about
-  one optical depth at any thickness; as a share of the centre depth a launch column (τ₀ 15–40) swung between full sun and a
-  fifth of it, rings and a white oval up its length (`ColumnReliefTest`). A clump factor of
-  mean 1 (value noise over across, along and age, isotropic cells of 4/16/64/256 m by width, two levels cross-faded; each
-  sample standardized by the noise's local spread; an octave finer than two pixels fades to its mean; cells per σ drew wide
-  trails as streaks) moves matter, never adds it (`RibbonNoiseTest`: within 5 % at any break-up; `tools/ribbon_noise_gl.py`).
+  one optical depth at any thickness (a share of the centre depth ringed launch columns, `ColumnReliefTest`). A clump factor
+  of mean 1 (value noise over across, along and age, cells of 4/16/64/256 m by width, two levels cross-faded, the lattice
+  turned `TURN` 0.5 rad off the axis: aligned, it strung lumps at one period; each sample standardized by the noise's local
+  spread and its mean kept 1 by its local kurtosis (`valueCumulant`; on lattice planes it clips less than a normal noise); an octave finer than two pixels fades to its mean, and its contrast falls as a ray along the tube averages
+  `DEPTH` 2σ of matter over 1/sine cells, `through`; cells per σ drew streaks) moves matter, never adds it
+  (`RibbonNoiseTest`: within 5 % at any break-up; `tools/ribbon_noise_gl.py`).
   Break-up is the law's (`TrailModel.torn`: 0 while τ₀ ≥ `INTACT` 0.1, BM-21 trails whole ~10 s; 1 at the
   threshold, logarithmic between; `RibbonNoise.clump` shifts its mean so a fully torn trail is half clear air).
   Colour per opacity is the finite slab's in two streams (`Smoke.perOpacity`: thin → ω', thick → R∞; `GradRibbonTest`). A tube narrower than `Sight.MIN_PIXELS` is drawn that wide with its depth
@@ -383,16 +385,15 @@ paths:
   torn clumps off, `RibbonFadeTest`). Pieces enter the plan and fill budget (below); wide ones draw at
   half resolution. Puff trails (`Puffs.trail`, below) are the same ribbons through `Sink.strip` (`SmokeRibbons.strip`; `StripJoint`: no across vector across runs;
   never `MatterRows` capsules). Shahed-136 and cruise missile trails only while the booster burns (`FarLookTest`).
-  Matter nearer the nozzle than the visible torch (`TrailModel.emerged`: path flown since birth against the flame's
-  length now; age × speed holed a SAM launch's trail) is still flame (smoke over fire: a dark clump). A trail with a real
+  Matter nearer the nozzle than the visible torch (`TrailModel.emerged`: path flown since birth, not age ×
+  speed, against the flame's length) is still flame (smoke over fire: a dark clump). A trail with a real
   burnout section (`Trail.reach`, `Article.burnPath`: Grad 683·1.9/2 ≈ 650 m) lies along it, past the flame phase at game
   speed (smoke without fire, not physical). Matter per meter is the
   real flow over the real path (`Trail.inverseSpeed`: t/section, not 1/the projectile's speed; `FarFlightView.laying`,
   `FarFlightViewTest.gradTrailCoversTheRealBurnPath`). The Grad's ribbon runs from the first tick of acceleration
   (`FarLook.ignition`: lit in the tube, a wider one sticks out). A point per `Trail.step` ticks per nozzle
   (B-2: four). Point speed: the track's velocity; a gap the flight explains is bridged.
-  Distant `FarFlight.INTERCEPTOR` readings keep the entity's UUID until `ended`, else an entity-only track
-  leaves the draw before the march regime (`SamTrailScreenTest`).
+  Distant `FarFlight.INTERCEPTOR` readings keep the entity's UUID until `ended` (`SamTrailScreenTest`).
   Width is the puff's relative dispersion, Richardson–Obukhov g·ε·t³/6 (ε by class, `TrailModel.dissipation`), capped
   by Briggs's σ_y·σ_z (too wide: it averages the wobble); the rest bends the axis (`TrailModel.wander`: Fourier
   modes per eddy octave, above ground by `TrailPoints.clearance`). Eddies shorter than the trail or 8 drawn nodes
@@ -401,22 +402,19 @@ paths:
 - Eye adaptation is one per frame for all the light of conventional weapons (`Sight.exposure`, `FarView.exposure`:
   sky light plus fire light at the eye: balls, puddles, fires and debris of this frame — `HeatPass` collects them before
   the squares are collected; torches of projectiles — of the previous frame, their places are counted by the collection;
-  fire of only the previous frame over-lit the first frame of a flash): the fire body, glare and veil, light on smoke,
-  particles and the world, the jet at an entity. With a single night ×1200 (`Sight.adapted`), the glare of a booster
-  torch at 8 m flooded the whole frame, while light on the world was already adapting to the fire (night launch from
-  behind). `Sight.adapted` applies only to nukes, to `Sight`, and to the flash on screen (`ExposureSourceTest`).
+  the previous frame's fire alone over-lit a flash's first frame): the fire body, glare and veil, light on smoke,
+  particles and the world, the jet at an entity (one night ×1200 let a booster torch at 8 m flood the frame).
+  `Sight.adapted` applies only to nukes, to `Sight`, and to the flash on screen (`ExposureSourceTest`).
   Sky light on the veil and the ribbons matches in brightness the light on blocks and particles in the open (`FarView.sky`:
-  light map, sky 15, block 0; at night ~0.3), not `FarView.ambient` (0.17): with it, white smoke at night was darker than
-  stone lit by the moon. The tint comes from Minecraft's clouds (`ClientLevel.getCloudColor`), not from the light map: the
-  map turns blue linearly as the sky darkens, and at sunset (13000) it is almost as blue as at night, so the distant trail
-  came out dark blue next to the grey clouds of a shader pack (VXC4); clouds turn blue only when the light has gone.
-  Particles and ribbons take their light from the map in `fx.vsh` — their sky share is multiplied by `FxSkyFix` (smoke
-  light / map, `FarViewSkyTest`). Fire light on particles is a share of white (without the sky-light multiplier): the
-  night is already in eye adaptation. The substance's veil at the eye also takes the frame's fire (`FxLights`).
+  light map, sky 15, block 0; at night ~0.3), not `FarView.ambient` (0.17: white smoke darker than moonlit stone). The tint
+  is Minecraft's clouds' (`ClientLevel.getCloudColor`), not the light map's (as blue at sunset 13000 as at night: a dark blue
+  trail beside a shader pack's grey clouds); clouds turn blue only when the light has gone.
+  Particles and ribbons take the map's light in `fx.vsh`, the sky share × `FxSkyFix` (smoke light / map, `FarViewSkyTest`);
+  fire light on particles is a share of white (the night is in eye adaptation). The substance's veil at the eye also takes the frame's fire (`FxLights`).
 - Blast fragment hits — `fx/FragmentHits` (not to be confused with the nuke's `fx/Fragments`): the first `SHOWN` ×
   `Fx.density` rays of the same seed and axis as the server (`warhead/FragmentModel`, `FragmentTrace`), no farther than
   `RANGE` blocks — a puff of block particles, sparks off solid faster than `SPARK_SPEED`, glass shards; on the tick of
-  arrival (queue `BlastEffects.FragmentQueue`). The fragment itself is not drawn: ~500–700 K, below the Draper point.
+  arrival (queue `BlastEffects.FragmentQueue`). The fragment itself (~500–700 K, below the Draper point) is not drawn.
   Burning fuel drops (`Explosions.solids`) only if the tank held fuel; each sheds a smoke trail (`Fx.Spec.smoke` →
   `Puffs.trail`, soot by `FUEL_DROP_BURN`·`FUEL_SOOT`, est.).
 - Block chunks (`fx/Fragments`: nuke debris, surface chunks at a dust wall) are vanilla engine particles on the block
@@ -425,10 +423,9 @@ paths:
   camera. The engine queue silently evicts old particles and is cleared on a world change without `remove`, so
   `Fragments` counts live pieces itself (its own list of live ones: a piece the engine has not ticked for over 2 ticks
   is gone). The limit is 1200 at `Particles: All`. When there is no room, a new piece nearer the camera evicts the
-  farthest one: the wave travels toward the camera, so near slots come last; otherwise all slots would go to the leaves
-  of distant chunks (`wall` frames). The rule is the old scan of all pieces on each new one, but done through a heap
-  (`fx/FarthestPool`: built once per tick, when the slots ran out; new pieces of that tick join it themselves;
-  `FarthestPoolTest` checks it against the scan): a salvo of 8 Shaheds makes thousands of scraps a tick. A new source
+  farthest one (the wave travels toward the camera: else distant chunks' leaves took every slot, `wall` frames), found
+  through a heap
+  (`fx/FarthestPool`: built once per tick when the slots ran out, that tick's new pieces joining it; `FarthestPoolTest`): a salvo of 8 Shaheds makes thousands of scraps a tick. A new source
   asks for slots through `Fragments.share`: free ones, but no fewer than a quarter of the limit (`FrontLitter`: 8 × 900
   scraps for 1200 slots). In open air a piece steps without vanilla's sweep (`util/OpenBox.clear`: no collision shape
   within a block of the swept box); near blocks or a Sable craft (`SubLevels.mayHaveCraftNear`, per 16-block cell)

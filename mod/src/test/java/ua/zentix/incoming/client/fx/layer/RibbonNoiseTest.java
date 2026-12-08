@@ -66,20 +66,22 @@ class RibbonNoiseTest {
     @Test
     void depthAcrossTheStripIsTheLawsMatter() {
         // ∫τ dy across the strip, averaged along it and over its ages (the noise boils), against the tube's E/σ = √(2π)·τ₀ (in σ
-        // units): the fade of the last quarter, the axis wobble and the clumps' clipping move a few per cent at most
+        // units): the fade of the last quarter, the axis wobble and the clumps' clipping move a few per cent at most. Over sixteen
+        // trails, each its own seed and stretch of the lattice: one trail's few hundred cells along scatter its own mean by ±5-10 %
         double[] ages = {12.5, 13.6, 14.9, 16.3, 17.4};
+        int[] seeds = {77, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
         for (double tau : new double[]{0.05, 0.65, 3}) for (double s : new double[]{0, 0.5, 1}) {
             double k = RibbonNoise.edge(tau), sum = 0;
-            int along = 1500, across = 240;
-            for (double age : ages) for (int i = 0; i < along; i++) {
-                double a = i * 0.37, row = 0;
+            int along = 600, across = 120;
+            for (int seed : seeds) for (double age : ages) for (int i = 0; i < along; i++) {
+                double a = i * 0.37 * 2.5 + seed * 4111.7, row = 0;
                 for (int j = 0; j < across; j++) {
                     double u = -1 + (j + 0.5) * 2.0 / across;
-                    row += RibbonNoise.depth(u, k, tau, a, 0.3, s, age, 77) * (2.0 * k / across);
+                    row += RibbonNoise.depth(u, k, tau, a, 0.3, s, age, seed) * (2.0 * k / across);
                 }
                 sum += row;
             }
-            double mean = sum / (along * ages.length), law = Math.sqrt(2 * Math.PI) * tau;
+            double mean = sum / (along * ages.length * seeds.length), law = Math.sqrt(2 * Math.PI) * tau;
             assertEquals(law, mean, 0.05 * law, "depth across at τ₀ " + tau + ", break-up " + s);
         }
     }

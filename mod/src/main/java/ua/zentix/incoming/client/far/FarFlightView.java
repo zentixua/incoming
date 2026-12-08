@@ -1336,7 +1336,11 @@ public final class FarFlightView {
         double t1x = (e1.x - e0.x) / l1, t1y = (e1.y - e0.y) / l1, t1z = (e1.z - e0.z) / l1;
         double t2x = (e2.x - e1.x) / l2, t2y = (e2.y - e1.y) / l2, t2z = (e2.z - e1.z) / l2;
         double toward = (t2x - t1x) * mx + (t2y - t1y) * my + (t2z - t1z) * mz, reach = e1.half() * scale;
-        double keep = sin > 1e-9 && reach > 0 ? Math.min(1, FOLD * Math.min(l1, l2) / (sin * reach)) : 1;
+        // each piece's length as the eye sees it, across the ray to the node: a piece seen nearly along itself is a sliver on
+        // screen however long it is, and its ends' edges turning by the bend cross inside the strip unless its inner side is that
+        // short (by the world length a launch column turning toward the eye drew bow-tie quads, needles across the column)
+        double keep = sin > 1e-9 && reach > 0 ? Math.min(1, FOLD * Math.min(seenLength(e1, t1x, t1y, t1z, l1), seenLength(e1, t2x, t2y, t2z, l2))
+                / (sin * reach)) : 1;
         e1.miterIn = keep < 1 ? (float) (toward >= 0 ? keep : -keep) : 0;
         double tx = t1x + t2x, ty = t1y + t2y, tz = t1z + t2z, tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
         if (tl > 1e-9) {
@@ -1345,6 +1349,14 @@ public final class FarFlightView {
             e1.tanZ = (float) (tz / tl);
         }
         return true;
+    }
+
+    /** Length l of a piece along the unit direction t as seen from the eye at node e: its part across the ray to e. */
+    static double seenLength(FarSprites.End e, double tx, double ty, double tz, double l) {
+        double r = Math.sqrt(e.x * e.x + e.y * e.y + e.z * e.z);
+        if (!(r > 1e-9)) return l;
+        double along = (tx * e.x + ty * e.y + tz * e.z) / r;
+        return l * Math.sqrt(Math.max(0, 1 - along * along));
     }
 
     /** Least cosine between two pieces' across vectors that a mitre joins; a sharper turn (a hairpin) ends both as tubes do. */
