@@ -117,6 +117,25 @@ final class RuinSettle {
         NuclearWorld world = NuclearWorld.get(level);
         RuinContext own = world.ruinsIfKept(detonation.id());
         if (own != null) own.settledBefore = behind;
+        // Held and reading entries first: they need no memory, and a cache trim over every detonation's snapshots could
+        // otherwise spend the lane before them, and held chunks then outstay the 5-minute hold limit while the room is
+        // zero. Only entries that can move are visited: a pass keeps PENDING entries, most waiting for a load slot, and
+        // visiting all of them every tick took 0.75 ms of server thread and spent the lane, so the window was cut for
+        // "mod budget" with the server thread 40–47 % idle (250 kt, Zearth 07.11.2026). Each set rotates, so a short
+        // work window does not starve its tail, and a player-held chunk awaiting autosave cannot block other work.
+        visited = 0;
+        for (int n = active.size(); n > 0 && !active.isEmpty() && clock.canStart(); n--) {
+            long key = active.removeFirstLong();
+            visited++;
+            Entry e = entries.get(key);
+            long unit = clock.begin();
+            try {
+                advance(level, key, e, now, progress);
+            } finally {
+                refile(key, e);
+                clock.end(unit);
+            }
+        }
         long room = Math.max(0, world.settleMemoryRoom(level) - (long) order.length * Long.BYTES);
         if (room < NuclearPrep.PLANS_CAP / 8) {
             world.trimSettleCache(clock);
@@ -134,23 +153,6 @@ final class RuinSettle {
             adaptAt = now + 20;
         }
         loadingLimit = admit ? window.limit(room, level.getHeight()) : 0;
-        // Only entries that can move are visited: a pass keeps PENDING entries, most waiting for a load slot, and
-        // visiting all of them every tick took 0.75 ms of server thread and spent the lane, so the window was cut for
-        // "mod budget" with the server thread 40–47 % idle (250 kt, Zearth 07.11.2026). Each set rotates, so a short
-        // work window does not starve its tail, and a player-held chunk awaiting autosave cannot block other work.
-        visited = 0;
-        for (int n = active.size(); n > 0 && !active.isEmpty() && clock.canStart(); n--) {
-            long key = active.removeFirstLong();
-            visited++;
-            Entry e = entries.get(key);
-            long unit = clock.begin();
-            try {
-                advance(level, key, e, now, progress);
-            } finally {
-                refile(key, e);
-                clock.end(unit);
-            }
-        }
         // A disk load decodes on the server thread after this tick: start loads only as fast as they decode before the
         // next tick (ChunkLoadPace); in bursts they started 20 % of ticks 18–32 ms late after 1 Mt (Zearth r4 run6).
         ChunkLoadPace pace = ChunkLoadPace.of(level.getServer());
@@ -525,11 +527,11 @@ final class RuinSettle {
         NuclearWorld world = NuclearWorld.get(level);
         RuinContext ctx = world.ruinsIfKept(detonation.id());
         RuinContext.Memory m = ctx == null ? null : ctx.memory();
-        Incoming.LOG.info("Ruin settlement #{}{}: {} of {} positions scanned, {} saved chunks confirmed, {} loads, {} pending ({} held, admission {}, {} reads), {}, {} ticks; memory room {} MB, old blocks kept {} MB of {} MB ({} chunks here, {} dropped early), snapshots here {} MB ({}); admission waited for memory {}, heap {}, a strike's preparation {} times{}",
+        Incoming.LOG.info("Ruin settlement #{}{}: {} of {} positions scanned, {} saved chunks confirmed, {} loads, {} pending ({} held, admission {}, {} reads), {}, {} ticks; memory room {} MB, old blocks kept {} MB of {} MB ({} chunks here, {} dropped early), snapshots here {} MB ({}); working memory: {}; admission waited for memory {}, heap {}, a strike's preparation {} times{}",
                 detonation.id(), until == Long.MAX_VALUE ? "" : " (cleared, to the wave's reach at tick " + until + ")",
                 pass.cursor, total(), settled, loaded, entries.size(), held(), loadingLimit, reads(),
                 window.report(), now - began, lastRoom >> 20, world.keptRuinBytes() >> 20, NuclearWorld.KEPT_CAP >> 20,
-                m == null ? 0 : m.plansKept(), ctx == null ? 0 : ctx.evictedKept(), m == null ? 0 : m.shots() >> 20, m == null ? 0 : m.shotCount(),
+                m == null ? 0 : m.plansKept(), ctx == null ? 0 : ctx.evictedKept(), m == null ? 0 : m.shots() >> 20, m == null ? 0 : m.shotCount(), world.workingReport(),
                 blockedRoom, blockedHeap, blockedPrep, done ? "; complete" : "");
         blockedRoom = blockedHeap = blockedPrep = 0;
     }

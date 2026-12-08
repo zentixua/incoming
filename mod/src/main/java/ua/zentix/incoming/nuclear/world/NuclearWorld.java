@@ -15,6 +15,7 @@ import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.incoming.registry.ModAttachments;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -226,8 +227,32 @@ public final class NuclearWorld {
      */
     long workingRuinBytes() {
         long bytes = prep.retainedBytes() + materials.reservedBytes();
-        for (RuinContext ctx : ruins.values()) bytes += ctx.retainedBytes() - ctx.durableBytes() - ctx.keptBytes();
+        for (RuinContext ctx : ruins.values()) bytes += ctx.workingBytes();
         return bytes;
+    }
+
+    /**
+     * Who holds {@link #workingRuinBytes} (settlement report): preparation, dust surveys and the three largest detonation
+     * contexts with their waiting windows and tasks, so a stall at zero room names its holder.
+     */
+    String workingReport() {
+        StringBuilder out = new StringBuilder();
+        out.append("preparation ").append(prep.retainedBytes() >> 20).append(" MB, dust surveys ").append(materials.reservedBytes() >> 20).append(" MB");
+        List<RuinContext> top = new ArrayList<>(ruins.values());
+        top.sort(Comparator.comparingLong(RuinContext::workingBytes).reversed());
+        long rest = 0;
+        for (int i = 0; i < top.size(); i++) {
+            RuinContext ctx = top.get(i);
+            if (i >= 3) {
+                rest += ctx.workingBytes();
+                continue;
+            }
+            RuinContext.Memory m = ctx.memory();
+            out.append(", #").append(ctx.d.id()).append(' ').append(ctx.workingBytes() >> 20).append(" MB (")
+                    .append(m.shotCount()).append(" snapshots, ").append(m.windows()).append(" windows, ").append(m.tasks()).append(" tasks)");
+        }
+        if (top.size() > 3) out.append(", ").append(top.size() - 3).append(" more detonations ").append(rest >> 20).append(" MB");
+        return out.toString();
     }
 
     /**
@@ -286,8 +311,23 @@ public final class NuclearWorld {
      * a settled chunk takes the ruins of every detonation over it at once, each in its own context.
      */
     void trimSettleCache(WorkClock clock) {
-        for (RuinContext ctx : ruins.values()) ctx.trimShots(NuclearPrep.PLANS_CAP / 8, clock);
+        if (ruins.isEmpty()) return;
+        int[] ids = ruins.keySet().toIntArray();
+        int visits = TRIM_VISITS;
+        for (int i = 0; i < ids.length && visits > 0; i++) {
+            RuinContext ctx = ruins.get(ids[Math.floorMod(trimFrom + i, ids.length)]);
+            visits -= ctx.trimShots(NuclearPrep.PLANS_CAP / 8, clock, visits);
+        }
+        trimFrom++;
     }
+
+    /**
+     * Snapshots a settlement cache trim visits per tick, across contexts, starting at a different one each tick. Each
+     * visit checks the snapshot's 5×5 square for windows in use; dozens of detonations over a held chunk area hold
+     * thousands of snapshots, and visiting them all spent the whole nuclear lane every tick.
+     */
+    private static final int TRIM_VISITS = 1024;
+    private int trimFrom;
 
     /** Ruin-queue jobs inspected last tick (budget tests). */
     public int scarInspectedLastTick() {

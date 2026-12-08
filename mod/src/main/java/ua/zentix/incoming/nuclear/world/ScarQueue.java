@@ -65,6 +65,8 @@ public final class ScarQueue {
         int held;
         /** Due: in ready queue ({@link #readySeen}/{@link #readyUnseen}), not {@link #byDue}. */
         boolean ready;
+        /** Waits for room in the ruin pool ({@link #poolWait}), in neither {@link #byDue} nor a ready queue. */
+        boolean pooled;
         /** Awaiting neighbors (loaded-world edge): may never contribute detonation work. */
         boolean waitsNeighbours;
         /** Awaited neighbor radius ({@link #waitNeighbours}; 0 if chunk itself below full loading). */
@@ -150,8 +152,46 @@ public final class ScarQueue {
      * ~10 a tick, 18-30 ticks behind the wave; 12 ms about doubles that pace, still only while visible ruins wait.
      */
     static final long SEEN_BUSY_NANOS = 12_000_000L;
+    /**
+     * Unseen chunks whose background plan the ruin pool has no room for, by wave arrival: as room appears the earliest
+     * waves take it ({@link #releasePool}), as when every waiting chunk retried each tick, without inspecting them all.
+     * Retries on independent timers hand a freed slot to whichever chunk comes due first: the nearest chunk of a 1 kt
+     * burst on a two-thread pool then waits about twice as long (mean 145 against 74 ticks, {@code nuke_pipeline}).
+     */
+    private final PriorityQueue<Job> poolWait = new PriorityQueue<>(Comparator.<Job>comparingLong(j -> j.wave).thenComparingLong(j -> j.chunk));
+    /** Tick of the last full release of {@link #poolWait} (every {@link #ADMIT_RETRY} ticks). */
+    private long poolSweep = Long.MIN_VALUE;
     /** Retry delay for chunk/neighbors below full loading, ticks. */
     private static final int NEIGHBOUR_RETRY = 10;
+    /**
+     * Retry delay for an unseen chunk whose background plan the ruin pool or its detonation does not take yet, ticks: a
+     * plan takes the pool 0.5–1.3 s, and a full pool re-inspected every tick takes the whole nuclear lane (~500 waits a
+     * tick in {@code nuke_settle_series}), so disk settlement after it gets no time at all.
+     */
+    static final int ADMIT_RETRY = 20;
+    /**
+     * Unseen chunks assembling a background-plan window (snapshots read from disk), with their detonation and the tick
+     * each last asked: at most {@link RuinWorkers#capacity} places in the dimension ({@link #windowAdmitted}). A window
+     * read for every waiting chunk keeps up to 25 snapshots per chunk in that detonation's memory until the pool takes
+     * the plan, so every detonation over a held chunk area keeps its own copy of the area (680–750 windows in one
+     * detonation against a pool of 8 in {@code nuke_settle_series}), and that memory closes disk settlement's admission
+     * for good. A place not asked for twice {@link #ADMIT_RETRY} ticks is free again: a chunk that turned to wait for
+     * something else (below full load at a held area's edge) would otherwise keep it forever. A detonation that takes
+     * no more tasks ({@link RuinContext#takesTask}) holds no place, else its retries keep every place and stall every
+     * other detonation in the dimension.
+     */
+    private final Long2ObjectOpenHashMap<Place> assembling = new Long2ObjectOpenHashMap<>();
+
+    /** One window place: whose window it reads and when its chunk last asked. */
+    private static final class Place {
+        final int detonation;
+        long asked;
+
+        Place(int detonation, long asked) {
+            this.detonation = detonation;
+            this.asked = asked;
+        }
+    }
     /**
      * Removed chunk positions sent as player debris: dozens of front chunks in view, each position
      * one or two client pieces ({@code Fragments}: at most 1200 live).
@@ -278,6 +318,111 @@ public final class ScarQueue {
 
     public int size() {
         return jobs.size();
+    }
+
+    private void pool(Job job) {
+        job.pooled = true;
+        poolWait.add(job);
+    }
+
+    /**
+     * Waiting unseen chunks back to the ready queue, earliest wave first: as many as the pool has room for beside the
+     * window places, or all every {@link #ADMIT_RETRY} ticks (a chunk a player came to see, a detonation whose plans were
+     * collected meanwhile). Each re-checks admission in {@link #work}; one refused again waits again.
+     */
+    private void releasePool(ServerLevel level, long now) {
+        if (poolWait.isEmpty()) return;
+        int room = RuinWorkers.capacity() - RuinWorkers.inFlight(RuinWorkers.Priority.NEAR) - assembling.size();
+        if (now - poolSweep >= ADMIT_RETRY) {
+            poolSweep = now;
+            room = poolWait.size();
+        }
+        if (room <= 0) return;
+        List<Job> out = new ArrayList<>(Math.min(room, poolWait.size()));
+        while (out.size() < room && !poolWait.isEmpty()) {
+            Job job = poolWait.poll();
+            job.pooled = false;
+            if (jobs.get(job.chunk) == job) out.add(job);
+        }
+        // to the queue's head in wave order: an unseen job behind due jobs would wait out the tick's budget
+        for (int i = out.size() - 1; i >= 0; i--) {
+            Job job = out.get(i);
+            job.ready = true;
+            (watched(level, new ChunkPos(job.chunk)) ? readySeen : readyUnseen).addFirst(job);
+        }
+    }
+
+    /**
+     * Whether an unseen chunk may read (or keep reading) the window of its background plan: its detonation takes another
+     * task, and the chunk holds a place or the pool admits another plan and a place is free. Places of chunks gone or not
+     * asked for twice {@link #ADMIT_RETRY} ticks are freed first, letting their windows go; a refused chunk without a
+     * place reads no window, so other requests for that window keep it.
+     */
+    private boolean windowAdmitted(ServerLevel level, Job job, RuinContext ctx, int detonation, long now) {
+        Place place = assembling.get(job.chunk);
+        if (place != null && (place.detonation != detonation || !ctx.takesTask())) {
+            // the chunk turned to another detonation's plan, or its detonation is jammed by uncollected plans
+            leaveAssembly(level, job.chunk);
+            place = null;
+        }
+        if (!ctx.takesTask()) return false;
+        if (place != null) {
+            place.asked = now;
+            return true;
+        }
+        if (!RuinWorkers.admit(RuinWorkers.Priority.NEAR)) return false;
+        int capacity = RuinWorkers.capacity();
+        if (assembling.size() >= capacity) {
+            var it = assembling.long2ObjectEntrySet().fastIterator();
+            while (it.hasNext()) {
+                var e = it.next();
+                if (jobs.get(e.getLongKey()) != null && now - e.getValue().asked <= 2L * ADMIT_RETRY) continue;
+                it.remove();
+                abandon(level, e.getLongKey(), e.getValue());
+            }
+        }
+        if (assembling.size() >= capacity) return false;
+        assembling.put(job.chunk, new Place(detonation, now));
+        return true;
+    }
+
+    /** An assembling chunk turns to another wait or is refused: its place and the window it read go. */
+    private void leaveAssembly(ServerLevel level, long chunk) {
+        Place place = assembling.remove(chunk);
+        if (place != null) abandon(level, chunk, place);
+    }
+
+    private static void abandon(ServerLevel level, long chunk, Place place) {
+        RuinContext ctx = NuclearWorld.get(level).ruinsIfKept(place.detonation);
+        if (ctx != null) ctx.abandonWindow(chunk);
+    }
+
+    /** For tests: places held by the detonation's waiting chunks ({@link #assembling}). */
+    int assemblingForTest(int detonation) {
+        int n = 0;
+        for (Place p : assembling.values()) if (p.detonation == detonation) n++;
+        return n;
+    }
+
+    /** For tests: unseen background-plan windows being assembled ({@link #assembling}). */
+    int assemblingForTest() {
+        return assembling.size();
+    }
+
+    /** For tests: jobs by state, and detonations still ahead of them in total. */
+    String censusForTest(long now) {
+        int neighbours = 0, held = 0, inBackground = 0, ready = readySeen.size() + readyUnseen.size(), due = 0, later = 0;
+        long ahead = 0;
+        for (Job j : jobs.values()) {
+            if (j.waitsNeighbours) neighbours++;
+            if (j.held > 0) held++;
+            ahead += j.events.size() - j.event;
+            if (!j.ready && j.due <= now + 1) due++;
+            if (!j.ready && j.wave > now) later++;
+        }
+        for (Job j : background) if (jobs.get(j.chunk) == j) inBackground++;
+        return jobs.size() + " jobs (" + neighbours + " wait neighbours, " + held + " hold tickets, " + inBackground + " in background, "
+                + ready + " ready, " + due + " due, " + poolWait.size() + " wait the pool, " + later + " before their wave; " + ahead + " detonations ahead)";
     }
 
     /**
@@ -574,15 +719,15 @@ public final class ScarQueue {
         if (job == null) {
             job = new Job(key, !underHold.containsKey(key));
             jobs.put(key, job);
-        } else if (!job.ready) {
+        } else if (!job.ready && !job.pooled) {
             byDue.remove(job);
         }
         if (job.events.stream().noneMatch(e -> e.id() == d.id())) {
             job.events.add(d);
             job.events.sort(Comparator.comparingInt(Detonation::id));
         }
-        // ready queue means already due; newer detonation taken next
-        if (job.ready) return;
+        // ready queue means already due; newer detonation taken next; a pooled job keeps its place in the pool's order
+        if (job.ready || job.pooled) return;
         job.due = job.wave = due(job.events.get(job.event), chunk.getPos());
         byDue.add(job);
         lookAheadLater(job);
@@ -691,6 +836,11 @@ public final class ScarQueue {
             job.asked = now;
             // player awaiting unseen queued chunk (became visible after due, teleport): promote to visible
             if (job.ready && readyUnseen.remove(job)) readySeen.add(job);
+            else if (job.pooled && poolWait.remove(job)) {
+                job.pooled = false;
+                job.ready = true;
+                readySeen.add(job);
+            }
         }
         return now - job.asked < WITHHOLD_LIMIT;
     }
@@ -793,7 +943,8 @@ public final class ScarQueue {
         Job job = jobs.remove(pos.toLong());
         if (job != null) release(level, job);
         // ready queue removes lazily: process job only if still in jobs
-        if (job != null && !job.ready) byDue.remove(job);
+        // pool wait removes lazily too
+        if (job != null && !job.ready && !job.pooled) byDue.remove(job);
         logs.remove(pos.toLong());
     }
 
@@ -839,7 +990,9 @@ public final class ScarQueue {
         awaitingMemory.clear();
         background.clear();
         jobs.clear();
+        assembling.clear();
         byDue.clear();
+        poolWait.clear();
         ahead.clear();
         planAhead.clear();
         planAheadReading.clear();
@@ -1014,6 +1167,7 @@ public final class ScarQueue {
         }
         // second pass of a tick (work after workSeen): one tick early only for jobs not retried this tick, which
         // carry due = now + 1 and would be inspected again before their retry tick
+        releasePool(level, now);
         long horizon = queueTick == now ? now : now + EARLY;
         while (!byDue.isEmpty() && byDue.peek().due <= horizon) {
             Job job = byDue.poll();
@@ -1430,12 +1584,14 @@ public final class ScarQueue {
         boolean ready = hasPlan(d.id(), job.chunk), background = background(ctx, job.chunk);
         if (chunk == null) {
             // below full loading (view edge): ruin when full
+            leaveAssembly(level, job.chunk);
             waited(job, NukeDiag.Wait.BELOW_FULL);
             waitNeighbours(level, job, now, 0);
             return LOOKED;
         }
         if (!ready && !background && !NuclearTickets.neighbourhoodLoaded(level, pos, RuinPlanner.REACH)) {
             // server-thread plan reads world window: ticket loads neighbors
+            leaveAssembly(level, job.chunk);
             waited(job, NukeDiag.Wait.SERVER_PLAN);
             waitNeighbours(level, job, now, RuinPlanner.REACH);
             return LOOKED;
@@ -1452,6 +1608,17 @@ public final class ScarQueue {
             this.background.add(job);
             return LOOKED;
         }
+        if (submit && !seen && !windowAdmitted(level, job, ctx, d.id(), now)) {
+            // the pool or the detonation takes no more unseen plans: read no window for it (its snapshots would wait in
+            // the detonation's memory); wait for pool room in wave order, or look again when a plan may be collected
+            waited(job, NukeDiag.Wait.ADMIT);
+            if (ctx.takesTask()) pool(job);
+            else {
+                job.due = now + ADMIT_RETRY;
+                byDue.add(job);
+            }
+            return LOOKED;
+        }
         int reading = submit ? ctx.requestWindow(level, pos, priority) : 0;
         long[] st = preparedStats.get(d.id());
         if (st != null) {
@@ -1459,8 +1626,15 @@ public final class ScarQueue {
             st[22] = ctx.windowAbsent;
         }
         if (submit && (reading > 0 || !RuinWorkers.admit(priority))) {
-            // neighbor snapshots reading or detonation has too many tasks: retry next tick
+            // neighbor snapshots reading or detonation has too many tasks: retry next tick (a visible chunk) or when a
+            // task may have finished
             waited(job, reading > 0 ? NukeDiag.Wait.WINDOW : NukeDiag.Wait.ADMIT);
+            if (reading == 0 && !seen) {
+                // the pool filled while the window was read: wait for room in wave order
+                leaveAssembly(level, job.chunk);
+                pool(job);
+                return LOOKED;
+            }
             job.due = now + 1;
             byDue.add(job);
             return LOOKED;
@@ -1468,10 +1642,15 @@ public final class ScarQueue {
         ColumnScar.Budget budget = budget(level, d);
         if (submit) {
             // no plan: snapshots this unit, background plan; job awaits in background
-            if (ctx.submit(level, chunk, priority)) this.background.add(job);
-            else {
+            if (ctx.submit(level, chunk, priority)) {
+                this.background.add(job);
+                assembling.remove(job.chunk);
+            } else {
+                // the detonation takes no more tasks (uncollected plans): an unseen chunk gives its place to other
+                // detonations and looks again when a plan may have been collected
                 waited(job, NukeDiag.Wait.SUBMIT);
-                job.due = now + 1;
+                if (!seen) leaveAssembly(level, job.chunk);
+                job.due = now + (seen ? 1 : ADMIT_RETRY);
                 byDue.add(job);
             }
             return WORKED;
