@@ -1,0 +1,1 @@
+gamemode spectator;time set 6000;tp @s -296 200 1504 180 -8;wait:100;tp @s -296 110 154 180 -10;hud:off;wait:200;incoming nuke at -296 100 -40000 100 air from -296 4;wait:160;shot:icbm_near_08s;tp @s -296 200 1504 180 -8;wait:40;shot:icbm_far_10s;tp @s -296 110 154 180 -30;wait:200;shot:icbm_near_22s;tp @s -296 110 154 180 -45;wait:300;shot:icbm_near_37s

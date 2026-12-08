@@ -1,0 +1,779 @@
+{
+ "name": "rc7fix/B-2",
+ "label": "fix/trail-cost-1208 6ad030cf3 (PR merge de981fedbc)",
+ "jar": {
+  "label": "fix/trail-cost-1208 6ad030cf3 (PR merge de981fedbc)",
+  "file": "incoming-3.14.3-dev+de981fedbc.jar",
+  "sha256": "5b8644960551c6e1ac3d1ec90f5f9faaca34b36237abfa452ce4e9e6d3a3c877",
+  "spec": "/home/artem/Incoming-3.15.0/check-rc7/rebench/jar/incoming-3.14.3-dev+de981fedbc.jar"
+ },
+ "context": {
+  "stand": "0d733b0f22e850bc5cb51465ce95ba555528bfeb4fefe13687f7098421765d94",
+  "mods": {
+   "sodium": "4f537696af95411e9daf15795fb5fcbc49913d488a96fa912fa8f1d7db408710995e8a1461190f3cd0f8217bf9e35e9539176592428ed587ca2d7aa84450a390",
+   "iris": "33fddb430e16222902eac75b8b3d57c381b0f3cc729f3b56c4628df12ca108f23a0b11e2feb167923d6d14d1fc7e8ee1a977ec421b19d1951bdca74c4092b9c5"
+  },
+  "packs": {
+   "none": "none"
+  },
+  "scenes": [
+   "100"
+  ],
+  "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+  "driver": "620.85.02",
+  "size": "2560x1600",
+  "java": "21.0.7",
+  "kwin": "kwin 6.8.4",
+  "power": "performance"
+ },
+ "started": "2026-12-08T08:26:54+00:00",
+ "packs": {
+  "none": {
+   "windows": {
+    "100-hit": {
+     "duration_s": 10.0,
+     "frames": 376,
+     "fps": 37.6,
+     "interval": {
+      "n": 376,
+      "mean": 25.988300531914895,
+      "p50": 25.462,
+      "p95": 34.37875,
+      "p99": 39.3005,
+      "max": 61.907
+     },
+     "cpu": {
+      "n": 376,
+      "mean": 21.519340425531915,
+      "p50": 21.0045,
+      "p95": 26.9675,
+      "p99": 33.32325,
+      "max": 43.984
+     },
+     "thread": {
+      "n": 376,
+      "mean": 21.28931914893617,
+      "p50": 20.9135,
+      "p95": 25.68175,
+      "p99": 31.59,
+      "max": 42.122
+     },
+     "gpu": {
+      "n": 376,
+      "mean": 25.476343085106382,
+      "p50": 25.43,
+      "p95": 31.2865,
+      "p99": 35.85375,
+      "max": 44.604
+     },
+     "stages": {
+      "after_block_entities": {
+       "p50": 0.001,
+       "mean": 0.0005585106382978724
+      },
+      "after_block_entities+": {
+       "p50": 0.245,
+       "mean": 0.24098404255319147
+      },
+      "after_cutout_blocks": {
+       "p50": 0.001,
+       "mean": 0.0005585106382978724
+      },
+      "after_cutout_blocks+": {
+       "p50": 0.001,
+       "mean": 0.0006223404255319149
+      },
+      "after_cutout_mipped_blocks": {
+       "p50": 0.001,
+       "mean": 0.0006037234042553191
+      },
+      "after_cutout_mipped_blocks+": {
+       "p50": 0.001,
+       "mean": 0.0005877659574468085
+      },
+      "after_entities": {
+       "p50": 0.008,
+       "mean": 0.008502659574468085
+      },
+      "after_entities+": {
+       "p50": 0.001,
+       "mean": 0.0005957446808510638
+      },
+      "after_level": {
+       "p50": 0.001,
+       "mean": 0.0005638297872340426
+      },
+      "after_level+": {
+       "p50": 22.9165,
+       "mean": 20.460473404255318
+      },
+      "after_particles": {
+       "p50": 0.018,
+       "mean": 0.01969946808510638
+      },
+      "after_particles+": {
+       "p50": 0.001,
+       "mean": 0.0005984042553191489
+      },
+      "after_sky": {
+       "p50": 0.034,
+       "mean": 0.03411170212765958
+      },
+      "after_sky+": {
+       "p50": 0.001,
+       "mean": 0.000625
+      },
+      "after_solid_blocks": {
+       "p50": 0.077,
+       "mean": 0.29065425531914896
+      },
+      "after_solid_blocks+": {
+       "p50": 0.001,
+       "mean": 0.0005824468085106383
+      },
+      "after_translucent_blocks": {
+       "p50": 0.05,
+       "mean": 4.3181515957446805
+      },
+      "after_translucent_blocks+": {
+       "p50": 0.035,
+       "mean": 0.04142021276595745
+      },
+      "after_tripwire_blocks": {
+       "p50": 0.001,
+       "mean": 0.000648936170212766
+      },
+      "after_tripwire_blocks+": {
+       "p50": 0.001,
+       "mean": 0.0005930851063829787
+      },
+      "after_weather": {
+       "p50": 0.002,
+       "mean": 0.0015345744680851062
+      },
+      "after_weather+": {
+       "p50": 0.001,
+       "mean": 0.0006436170212765957
+      },
+      "tail": {
+       "p50": 0.051,
+       "mean": 0.0529281914893617
+      }
+     },
+     "mspt": {
+      "n": 10,
+      "mean": 10.79516,
+      "p50": 10.762699999999999,
+      "p95": 13.42901,
+      "p99": 13.704842,
+      "max": 13.7738
+     },
+     "projectiles": 66,
+     "entities": 151,
+     "bound": "gpu",
+     "probes": {
+      "FxLayer.describeTiming": "quads 9747, 17.697 ms (longest in the second 20.459; without GC 20.459, CPU 20.393; frames with GC 0), GPU 24.546 ms (longest 25.878, 40 frames; dust wall 0.000, longest 0.000, 0 frames; heat pass 1.498, longest 1.893, 40 frames — heat lights 4 hot 4 front 2 jets 0, area 1 rects (1 lit) 100.0% {R 305 L 2.8 dn 2.41e-06..2.41e-06 most 16.1 px} {R 115 L 2.7 dn 6.55e-06..6.55e-06 most 24.6 px} [r 16.2 h 32 dT 39 px 0.68] [r 13.6 h 27 dT 72 px 1.07] [r 10.0 h 20 dT 1192 px 0.99] [r 11.0 h 22 dT 766 px 1.26]; bloom FAST 0.251 ms (longest 0.266, 40 frames; glow pass 0.055, pyramid 0.111, out 0.068; 2560x1600, glow level 3, levels 3-9)), depth: world, see-through blend; GPU by pass (ms, mean of 40 frames; a pass's tail may spill into the next): models 0.05 depth 0.25 water 0.01 pall 21.90 heat 1.51 probes 0.01 quads 0.87 bloom 0.26 (sum 24.85); drained frame: none (-Dincoming.fx.drain=true); half-resolution smoke 2883 quads, full 8188 (a quad over both kinds of tiles counts in each), lays 1, uploads 0.152 ms a draw (longest 0.177, all views)",
+      "FarRenderer.describeSmoke": "fill 1.23 screens (budget 16, kept 1.23, before the budget 1.23), veil gaussians 0, ribbon pieces 5096, plan 0.28 ms off-thread, veil set 0",
+      "PallPass.describe": "40 frames, 1280×800, near volume 160×100×64 to 256 blocks, detail 1/2 × 12 steps, rays 1/4 per frame, near volume 1/4 per frame (step 10 of 10, setting 1/2 × 28 steps, by GPU budget, 2 changes), gpu 21.77 ms (longest 22.97, budget 5.0; preparation 1.21, near volume 4.18 + sums 0.16, rays 14.05, accumulation 0.60, wall march 0.00, pack 0.00, wall resolve 0.00, composites 1.57); lamps: off, lit voxels 0, at eye block light 0 (light engine 0) sky 15: lamp light 0.000, kept under full shadow 0.00; moving light: no LambDynamicLights"
+     },
+     "slow": {
+      "count": 0,
+      "worst_ms": 61.907,
+      "ms": 0
+     },
+     "low1_fps": 25.444968893525527,
+     "incoming_gpu": 20.460473404255318,
+     "pall": {
+      "mean": 11.767777777777777,
+      "max": 21.77,
+      "n": 9,
+      "off": 0,
+      "off_why": []
+     },
+     "host": {
+      "samples": 3,
+      "covered": 1.0,
+      "gpu_covered": 1.0,
+      "cpu_foreign_max": 1.24,
+      "cpu_foreign": 0.47,
+      "gpu_foreign": 0,
+      "gpu_foreign_mean": 0.0,
+      "load1": 4.82,
+      "units": {},
+      "profiles": [
+       "performance"
+      ]
+     }
+    },
+    "100/outside": {
+     "duration_s": 20.001820999999996,
+     "frames": 1550,
+     "fps": 77.49294426742446,
+     "interval": {
+      "n": 1550,
+      "mean": 12.904349677419354,
+      "p50": 12.779,
+      "p95": 14.72505,
+      "p99": 15.21053,
+      "max": 16.597
+     },
+     "cpu": {
+      "n": 1550,
+      "mean": 3.3563787096774194,
+      "p50": 3.214,
+      "p95": 4.389449999999999,
+      "p99": 5.2819899999999995,
+      "max": 7.923
+     },
+     "thread": {
+      "n": 1550,
+      "mean": 3.336716129032258,
+      "p50": 3.1995,
+      "p95": 4.35855,
+      "p99": 5.21775,
+      "max": 6.62
+     },
+     "gpu": {
+      "n": 1550,
+      "mean": 12.724169677419354,
+      "p50": 12.619,
+      "p95": 13.6115,
+      "p99": 14.255509999999997,
+      "max": 15.051
+     },
+     "stages": {
+      "after_block_entities": {
+       "p50": 0.001,
+       "mean": 0.0006148387096774194
+      },
+      "after_block_entities+": {
+       "p50": 0.007,
+       "mean": 0.06455870967741936
+      },
+      "after_cutout_blocks": {
+       "p50": 0.001,
+       "mean": 0.000632258064516129
+      },
+      "after_cutout_blocks+": {
+       "p50": 0.001,
+       "mean": 0.0006258064516129032
+      },
+      "after_cutout_mipped_blocks": {
+       "p50": 0.001,
+       "mean": 0.0006174193548387098
+      },
+      "after_cutout_mipped_blocks+": {
+       "p50": 0.001,
+       "mean": 0.0006206451612903225
+      },
+      "after_entities": {
+       "p50": 0.009,
+       "mean": 0.011535483870967742
+      },
+      "after_entities+": {
+       "p50": 0.001,
+       "mean": 0.0006303225806451613
+      },
+      "after_level": {
+       "p50": 0.001,
+       "mean": 0.0006399999999999999
+      },
+      "after_level+": {
+       "p50": 12.307,
+       "mean": 12.44230129032258
+      },
+      "after_particles": {
+       "p50": 0.001,
+       "mean": 0.0006187096774193549
+      },
+      "after_particles+": {
+       "p50": 0.001,
+       "mean": 0.0006225806451612904
+      },
+      "after_sky": {
+       "p50": 0.034,
+       "mean": 0.035352258064516126
+      },
+      "after_sky+": {
+       "p50": 0.001,
+       "mean": 0.0006122580645161291
+      },
+      "after_solid_blocks": {
+       "p50": 0.082,
+       "mean": 0.08796709677419356
+      },
+      "after_solid_blocks+": {
+       "p50": 0.001,
+       "mean": 0.0006335483870967742
+      },
+      "after_translucent_blocks": {
+       "p50": 0.012,
+       "mean": 0.01254
+      },
+      "after_translucent_blocks+": {
+       "p50": 0.002,
+       "mean": 0.010777419354838709
+      },
+      "after_tripwire_blocks": {
+       "p50": 0.001,
+       "mean": 0.0006270967741935484
+      },
+      "after_tripwire_blocks+": {
+       "p50": 0.001,
+       "mean": 0.0006154838709677419
+      },
+      "after_weather": {
+       "p50": 0.001,
+       "mean": 0.0012096774193548388
+      },
+      "after_weather+": {
+       "p50": 0.001,
+       "mean": 0.0006212903225806452
+      },
+      "tail": {
+       "p50": 0.047,
+       "mean": 0.04838838709677419
+      }
+     },
+     "mspt": {
+      "n": 20,
+      "mean": 1.10087,
+      "p50": 1.1266500000000002,
+      "p95": 1.146795,
+      "p99": 1.158879,
+      "max": 1.1619
+     },
+     "projectiles": 0,
+     "entities": 67,
+     "bound": "gpu",
+     "probes": {
+      "FxLayer.describeTiming": "quads 1467, 2.878 ms (longest in the second 3.731; without GC 3.731, CPU 3.709; frames with GC 0), GPU 11.903 ms (longest 12.362, 79 frames; dust wall 0.000, longest 0.000, 0 frames; heat pass 0.526, longest 0.812, 79 frames — heat lights 4 hot 4 front 0 jets 0, area 3 rects (3 lit) 35.7% [r 2.3 h 19 dT 63 px 1.01] [r 2.5 h 21 dT 63 px 1.04] [r 2.5 h 21 dT 63 px 1.06] [r 2.5 h 21 dT 63 px 1.04]; bloom FAST 0.217 ms (longest 0.221, 79 frames; glow pass 0.015, pyramid 0.113, out 0.070; 2560x1600, glow level 3, levels 3-9)), depth: world, see-through off; GPU by pass (ms, mean of 79 frames; a pass's tail may spill into the next): models 0.00 depth 0.19 water 0.01 pall 10.12 heat 0.56 probes 0.01 quads 0.99 bloom 0.22 (sum 12.10); drained frame: none (-Dincoming.fx.drain=true); half-resolution smoke 749 quads, full 1173 (a quad over both kinds of tiles counts in each), lays 1, uploads 0.034 ms a draw (longest 0.057, all views)",
+      "FarRenderer.describeSmoke": "fill 0.81 screens (budget 16, kept 0.81, before the budget 0.81), veil gaussians 0, ribbon pieces 1070, plan 0.03 ms off-thread, veil set 0",
+      "PallPass.describe": "79 frames, 1280×800, near volume 160×100×64 to 256 blocks, detail 1/2 × 12 steps, rays 1/4 per frame, near volume 1/4 per frame (step 10 of 10, setting 1/2 × 28 steps, by GPU budget, 2 changes), gpu 10.08 ms (longest 10.58, budget 5.0; preparation 0.61, near volume 1.35 + sums 0.16, rays 5.75, accumulation 0.69, wall march 0.00, pack 0.00, wall resolve 0.00, composites 1.51); lamps: off, lit voxels 0, at eye block light 0 (light engine 0) sky 15: lamp light 0.000, kept under full shadow 0.00; moving light: no LambDynamicLights"
+     },
+     "slow": {
+      "count": 0,
+      "worst_ms": 16.597,
+      "ms": 0
+     },
+     "low1_fps": 65.74392871254322,
+     "incoming_gpu": 12.44230129032258,
+     "pall": {
+      "mean": 10.40263157894737,
+      "max": 11.32,
+      "n": 19,
+      "off": 0,
+      "off_why": []
+     },
+     "host": {
+      "samples": 5,
+      "covered": 1.0,
+      "gpu_covered": 1.0,
+      "cpu_foreign_max": 0.15,
+      "cpu_foreign": 0.1,
+      "gpu_foreign": 0,
+      "gpu_foreign_mean": 0.0,
+      "load1": 2.76,
+      "units": {},
+      "profiles": [
+       "performance"
+      ]
+     }
+    },
+    "100/edge": {
+     "duration_s": 20.053614000000003,
+     "frames": 950,
+     "fps": 47.3730071796535,
+     "interval": {
+      "n": 950,
+      "mean": 21.108728421052632,
+      "p50": 21.149,
+      "p95": 22.95715,
+      "p99": 23.60483,
+      "max": 24.634
+     },
+     "cpu": {
+      "n": 950,
+      "mean": 3.219963157894737,
+      "p50": 3.089,
+      "p95": 4.225099999999999,
+      "p99": 5.00015,
+      "max": 6.385
+     },
+     "thread": {
+      "n": 950,
+      "mean": 3.2024926315789473,
+      "p50": 3.0725,
+      "p95": 4.199799999999999,
+      "p99": 4.969659999999999,
+      "max": 6.351
+     },
+     "gpu": {
+      "n": 950,
+      "mean": 20.92172105263158,
+      "p50": 20.808999999999997,
+      "p95": 22.04185,
+      "p99": 22.71903,
+      "max": 23.904
+     },
+     "stages": {
+      "after_block_entities": {
+       "p50": 0.001,
+       "mean": 0.0006505263157894737
+      },
+      "after_block_entities+": {
+       "p50": 0.007,
+       "mean": 0.06477052631578947
+      },
+      "after_cutout_blocks": {
+       "p50": 0.001,
+       "mean": 0.0006715789473684211
+      },
+      "after_cutout_blocks+": {
+       "p50": 0.001,
+       "mean": 0.0006526315789473684
+      },
+      "after_cutout_mipped_blocks": {
+       "p50": 0.001,
+       "mean": 0.0007547368421052631
+      },
+      "after_cutout_mipped_blocks+": {
+       "p50": 0.001,
+       "mean": 0.0006263157894736841
+      },
+      "after_entities": {
+       "p50": 0.01,
+       "mean": 0.009813684210526316
+      },
+      "after_entities+": {
+       "p50": 0.001,
+       "mean": 0.0006326315789473684
+      },
+      "after_level": {
+       "p50": 0.001,
+       "mean": 0.0006642105263157895
+      },
+      "after_level+": {
+       "p50": 20.4835,
+       "mean": 20.618004210526315
+      },
+      "after_particles": {
+       "p50": 0.001,
+       "mean": 0.0006778947368421053
+      },
+      "after_particles+": {
+       "p50": 0.001,
+       "mean": 0.0006631578947368421
+      },
+      "after_sky": {
+       "p50": 0.039,
+       "mean": 0.038844210526315794
+      },
+      "after_sky+": {
+       "p50": 0.001,
+       "mean": 0.0006126315789473683
+      },
+      "after_solid_blocks": {
+       "p50": 0.082,
+       "mean": 0.08255263157894736
+      },
+      "after_solid_blocks+": {
+       "p50": 0.001,
+       "mean": 0.0006357894736842106
+      },
+      "after_translucent_blocks": {
+       "p50": 0.025,
+       "mean": 0.025277894736842103
+      },
+      "after_translucent_blocks+": {
+       "p50": 0.002,
+       "mean": 0.014853684210526314
+      },
+      "after_tripwire_blocks": {
+       "p50": 0.001,
+       "mean": 0.0006421052631578947
+      },
+      "after_tripwire_blocks+": {
+       "p50": 0.001,
+       "mean": 0.0006557894736842105
+      },
+      "after_weather": {
+       "p50": 0.005,
+       "mean": 0.005817894736842105
+      },
+      "after_weather+": {
+       "p50": 0.001,
+       "mean": 0.0006336842105263158
+      },
+      "tail": {
+       "p50": 0.051,
+       "mean": 0.05212210526315789
+      }
+     },
+     "mspt": {
+      "n": 20,
+      "mean": 1.196015,
+      "p50": 1.19205,
+      "p95": 1.294505,
+      "p99": 1.296101,
+      "max": 1.2965
+     },
+     "projectiles": 0,
+     "entities": 72,
+     "bound": "gpu",
+     "probes": {
+      "FxLayer.describeTiming": "quads 404, 2.654 ms (longest in the second 3.517; without GC 3.517, CPU 3.507; frames with GC 0), GPU 21.144 ms (longest 21.840, 46 frames; dust wall 0.000, longest 0.000, 0 frames; heat pass 2.469, longest 2.513, 46 frames — heat lights 4 hot 4 front 0 jets 0, area 1 rects (1 lit) 100.0% [r 2.5 h 21 dT 63 px 1.37] [r 2.5 h 21 dT 63 px 1.37] [r 2.5 h 21 dT 63 px 1.37] [r 2.5 h 21 dT 63 px 1.37]; bloom FAST 0.233 ms (longest 0.239, 46 frames; glow pass 0.014, pyramid 0.123, out 0.077; 2560x1600, glow level 3, levels 3-9)), depth: world, see-through off; GPU by pass (ms, mean of 46 frames; a pass's tail may spill into the next): models 0.00 depth 0.24 water 0.01 pall 18.25 heat 2.48 probes 0.01 quads 0.16 bloom 0.24 (sum 21.40); drained frame: none (-Dincoming.fx.drain=true); half-resolution smoke 128 quads, full 313 (a quad over both kinds of tiles counts in each), lays 1, uploads 0.019 ms a draw (longest 0.059, all views)",
+      "FarRenderer.describeSmoke": "fill 0.06 screens (budget 16, kept 0.06, before the budget 0.06), veil gaussians 0, ribbon pieces 115, plan 0.00 ms off-thread, veil set 0",
+      "PallPass.describe": "46 frames, 1280×800, near volume 160×100×64 to 256 blocks, detail 1/2 × 12 steps, rays 1/4 per frame, near volume 1/4 per frame (step 10 of 10, setting 1/2 × 28 steps, by GPU budget, 2 changes), gpu 18.18 ms (longest 18.86, budget 5.0; preparation 0.72, near volume 5.91 + sums 0.27, rays 8.88, accumulation 0.65, wall march 0.00, pack 0.00, wall resolve 0.00, composites 1.75); lamps: on, lit voxels 33995, at eye block light 4 (light engine 4) sky 15: lamp light 0.051, kept under full shadow 0.05; moving light: no LambDynamicLights"
+     },
+     "slow": {
+      "count": 0,
+      "worst_ms": 24.634,
+      "ms": 0
+     },
+     "low1_fps": 42.364211053415765,
+     "incoming_gpu": 20.618004210526315,
+     "pall": {
+      "mean": 17.315263157894737,
+      "max": 18.18,
+      "n": 19,
+      "off": 0,
+      "off_why": []
+     },
+     "host": {
+      "samples": 5,
+      "covered": 1.0,
+      "gpu_covered": 1.0,
+      "cpu_foreign_max": 0.11,
+      "cpu_foreign": 0.1,
+      "gpu_foreign": 0,
+      "gpu_foreign_mean": 0.0,
+      "load1": 1.73,
+      "units": {},
+      "profiles": [
+       "performance"
+      ]
+     }
+    },
+    "100/inside": {
+     "duration_s": 20.00207799999998,
+     "frames": 938,
+     "fps": 46.8951275962428,
+     "interval": {
+      "n": 938,
+      "mean": 21.324162046908313,
+      "p50": 21.271,
+      "p95": 22.818900000000003,
+      "p99": 23.09204,
+      "max": 23.523
+     },
+     "cpu": {
+      "n": 938,
+      "mean": 3.796734541577825,
+      "p50": 3.639,
+      "p95": 4.872,
+      "p99": 5.88756,
+      "max": 7.338
+     },
+     "thread": {
+      "n": 938,
+      "mean": 3.7775170575692965,
+      "p50": 3.62,
+      "p95": 4.8436,
+      "p99": 5.8446,
+      "max": 7.295
+     },
+     "gpu": {
+      "n": 938,
+      "mean": 21.13550959488273,
+      "p50": 21.143,
+      "p95": 21.66675,
+      "p99": 21.89963,
+      "max": 22.051
+     },
+     "stages": {
+      "after_block_entities": {
+       "p50": 0.001,
+       "mean": 0.0006652452025586354
+      },
+      "after_block_entities+": {
+       "p50": 0.006,
+       "mean": 0.0708731343283582
+      },
+      "after_cutout_blocks": {
+       "p50": 0.001,
+       "mean": 0.000615138592750533
+      },
+      "after_cutout_blocks+": {
+       "p50": 0.001,
+       "mean": 0.00067590618336887
+      },
+      "after_cutout_mipped_blocks": {
+       "p50": 0.001,
+       "mean": 0.0006130063965884863
+      },
+      "after_cutout_mipped_blocks+": {
+       "p50": 0.001,
+       "mean": 0.0006599147121535181
+      },
+      "after_entities": {
+       "p50": 0.01,
+       "mean": 0.013160980810234542
+      },
+      "after_entities+": {
+       "p50": 0.001,
+       "mean": 0.0005970149253731343
+      },
+      "after_level": {
+       "p50": 0.001,
+       "mean": 0.000636460554371002
+      },
+      "after_level+": {
+       "p50": 20.813499999999998,
+       "mean": 20.823691897654584
+      },
+      "after_particles": {
+       "p50": 0.001,
+       "mean": 0.0006535181236673774
+      },
+      "after_particles+": {
+       "p50": 0.001,
+       "mean": 0.000636460554371002
+      },
+      "after_sky": {
+       "p50": 0.044,
+       "mean": 0.04359808102345415
+      },
+      "after_sky+": {
+       "p50": 0.001,
+       "mean": 0.0006556503198294243
+      },
+      "after_solid_blocks": {
+       "p50": 0.07,
+       "mean": 0.07155223880597014
+      },
+      "after_solid_blocks+": {
+       "p50": 0.001,
+       "mean": 0.0006332622601279318
+      },
+      "after_translucent_blocks": {
+       "p50": 0.023,
+       "mean": 0.02785181236673774
+      },
+      "after_translucent_blocks+": {
+       "p50": 0.002,
+       "mean": 0.0123955223880597
+      },
+      "after_tripwire_blocks": {
+       "p50": 0.001,
+       "mean": 0.000615138592750533
+      },
+      "after_tripwire_blocks+": {
+       "p50": 0.001,
+       "mean": 0.0006609808102345416
+      },
+      "after_weather": {
+       "p50": 0.011,
+       "mean": 0.011085287846481875
+      },
+      "after_weather+": {
+       "p50": 0.001,
+       "mean": 0.0006460554371002132
+      },
+      "tail": {
+       "p50": 0.05,
+       "mean": 0.05198827292110874
+      }
+     },
+     "mspt": {
+      "n": 20,
+      "mean": 1.301295,
+      "p50": 1.3193000000000001,
+      "p95": 1.423205,
+      "p99": 1.4688809999999999,
+      "max": 1.4803
+     },
+     "projectiles": 0,
+     "entities": 74,
+     "bound": "gpu",
+     "probes": {
+      "FxLayer.describeTiming": "quads 1206, 3.606 ms (longest in the second 4.961; without GC 4.961, CPU 4.935; frames with GC 0), GPU 20.203 ms (longest 20.806, 48 frames; dust wall 0.000, longest 0.000, 0 frames; heat pass 1.215, longest 1.223, 48 frames — heat lights 4 hot 4 front 0 jets 0, area 1 rects (1 lit) 100.0% [r 2.1 h 17 dT 63 px 1.32] [r 2.0 h 17 dT 63 px 1.32] [r 2.5 h 21 dT 63 px 1.37] [r 2.5 h 21 dT 63 px 1.37]; bloom FAST 0.238 ms (longest 0.243, 48 frames; glow pass 0.021, pyramid 0.122, out 0.076; 2560x1600, glow level 3, levels 3-9)), depth: world, see-through off; GPU by pass (ms, mean of 48 frames; a pass's tail may spill into the next): models 0.00 depth 0.24 water 0.01 pall 17.71 heat 1.22 probes 0.01 quads 1.01 bloom 0.24 (sum 20.45); drained frame: none (-Dincoming.fx.drain=true); half-resolution smoke 964 quads, full 644 (a quad over both kinds of tiles counts in each), lays 1, uploads 0.033 ms a draw (longest 0.064, all views)",
+      "FarRenderer.describeSmoke": "fill 1.67 screens (budget 16, kept 1.67, before the budget 1.67), veil gaussians 0, ribbon pieces 828, plan 0.03 ms off-thread, veil set 0",
+      "PallPass.describe": "48 frames, 1280×800, near volume 160×100×64 to 256 blocks, detail 1/2 × 12 steps, rays 1/4 per frame, near volume 1/4 per frame (step 10 of 10, setting 1/2 × 28 steps, by GPU budget, 2 changes), gpu 17.63 ms (longest 18.22, budget 5.0; preparation 0.57, near volume 5.81 + sums 0.31, rays 8.55, accumulation 0.65, wall march 0.00, pack 0.00, wall resolve 0.00, composites 1.73); lamps: on, lit voxels 42598, at eye block light 0 (light engine 0) sky 15: lamp light 0.000, kept under full shadow 0.00; moving light: no LambDynamicLights"
+     },
+     "slow": {
+      "count": 0,
+      "worst_ms": 23.523,
+      "ms": 0
+     },
+     "low1_fps": 43.304965693806174,
+     "incoming_gpu": 20.823691897654584,
+     "pall": {
+      "mean": 17.9345,
+      "max": 18.15,
+      "n": 20,
+      "off": 0,
+      "off_why": []
+     },
+     "host": {
+      "samples": 5,
+      "covered": 1.0,
+      "gpu_covered": 1.0,
+      "cpu_foreign_max": 0.22,
+      "cpu_foreign": 0.14,
+      "gpu_foreign": 0,
+      "gpu_foreign_mean": 0.0,
+      "load1": 1.19,
+      "units": {},
+      "profiles": [
+       "performance"
+      ]
+     }
+    }
+   },
+   "checks": [],
+   "meta": {
+    "gl": {
+     "renderer": "NVIDIA GeForce RTX 4060 Laptop GPU/PCIe/SSE2",
+     "version": "4.6.0 NVIDIA 620.85.02",
+     "vendor": "NVIDIA Corporation",
+     "width": 2560,
+     "height": 1600
+    },
+    "once": {
+     "net.irisshaders.iris.Iris#getCurrentPackName": "(off)",
+     "net.irisshaders.iris.Iris#isPackInUseQuick": "false"
+    },
+    "impacts": {
+     "100": {
+      "got": 100,
+      "expect": 100,
+      "why": "all",
+      "took_s": 27.7028
+     }
+    },
+    "done": {
+     "type": "done",
+     "t_ms": 208786.941,
+     "frames": 67519,
+     "repeated_stages": 0,
+     "steps_done": 20
+    },
+    "frames": 67516,
+    "duration_s": 172.731299,
+    "shots": [
+     "100-hit_0.2s",
+     "100-hit_10s",
+     "100-hit_1s",
+     "100-hit_3s",
+     "100_edge",
+     "100_inside",
+     "100_outside"
+    ],
+    "exit": 0,
+    "gpu_minutes": 3.81
+   },
+   "load": []
+  }
+ }
+}
