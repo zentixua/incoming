@@ -50,20 +50,37 @@ public final class RibbonNoise {
     public static final double TAU_MIN = 0.002, TAU_MAX = 200;
     private static final double CODE_STEP = Math.log(TAU_MAX / TAU_MIN) / 254;
 
+    /** Least depth with a code ({@link #code}). */
+    private static final double CODE_FLOOR = TAU_MIN * Math.exp(-0.5 * CODE_STEP);
+
     /** Byte code of centre depth τ₀ (0 — none; 1…255 — log steps, 2.3 % apart): the vertex's {@code Emit} in ribbon mode. */
     public static int code(double tau) {
-        if (!(tau >= TAU_MIN * Math.exp(-0.5 * CODE_STEP))) return 0;
+        if (!(tau >= CODE_FLOOR)) return 0;
         return Math.clamp(Math.round(Math.log(tau / TAU_MIN) / CODE_STEP) + 1, 1, 255);
     }
 
     /** Centre depth of byte code c ({@link #code}; {@code fx.vsh} {@code ribbonTau}). */
     public static double tau(int c) {
-        return c <= 0 ? 0 : TAU_MIN * Math.exp((c - 1) * CODE_STEP);
+        return c <= 0 ? 0 : c < CODES ? TAUS[c] : TAU_MIN * Math.exp((c - 1) * CODE_STEP);
     }
 
     /** Strip half-width in σ for centre depth τ₀ (where τ falls to {@link #EDGE_TAU}; {@code fx.vsh} the same). */
     public static double edge(double tau) {
         return Math.clamp(Math.sqrt(2 * Math.log(Math.max(tau, EDGE_TAU) / EDGE_TAU)), EDGE_MIN, EDGE_MAX);
+    }
+
+    /** {@link #edge} of code c's depth, {@code edge(tau(c))} (a strip's drawn half-width, σ, read for every ribbon end a frame). */
+    public static double edgeOf(int c) {
+        return c >= 0 && c < CODES ? EDGES[c] : edge(tau(c));
+    }
+
+    /** Depths and half-widths by code ({@link #tau}, {@link #edgeOf}): the same numbers, without their logarithm and exponents. */
+    private static final int CODES = 256;
+    private static final double[] TAUS = new double[CODES], EDGES = new double[CODES];
+
+    static {
+        for (int c = 1; c < CODES; c++) TAUS[c] = TAU_MIN * Math.exp((c - 1) * CODE_STEP);
+        for (int c = 0; c < CODES; c++) EDGES[c] = edge(tau(c));
     }
 
     /**

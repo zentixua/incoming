@@ -1449,17 +1449,30 @@ public final class FarFlightView {
         // at most its own CURVE_TURN share there, under 1 % of width)
         tangentJoint(a);
         tangentJoint(b);
+        // the piece's strip and end-on shares at its ends, as unsplit (End#strip, else its own): its end-on share is one capsule over
+        // the piece, laid as the unsplit piece lays it; the sub-pieces lay the strip alone at these shares, linear along (each one's
+        // own share by its short chord made every sub-piece of a partly end-on piece a capsule of its own: a curved piece laid
+        // up to CURVE_PIECES capsules, each 2 BLOB_RAMP_PIECES + 1 quads, for the one piece's end-on matter)
+        double far = view.far(), chord = FarSprites.RibbonShape.stripShare(far, a, b);
+        double sa = Float.isNaN(a.strip) ? chord : a.strip, sb = Float.isNaN(b.strip) ? chord : b.strip;
+        if (sa < 1 || sb < 1) {
+            CAPSULE_A.copy(a).lays = FarSprites.End.CAPSULE;
+            CAPSULE_B.copy(b).lays = FarSprites.End.BOTH;
+            CAPSULE_JOINT[0] = Float.NaN;
+            SmokeRibbons.ribbon(view, out, CAPSULE_A, CAPSULE_B, seed, CAPSULE_JOINT);
+        }
         FarSprites.End[] sub = SUB;
-        sub[0] = a;
+        sub[0] = SUB_ENDS[0].copy(a);
+        sub[0].strip = (float) sa;
         sub[n] = b;
         for (int k = 1; k < n; k++) hermite(SUB_ENDS[k], a, b, (double) k / n, l, ax, ay, az, bx, by, bz);
         for (int k = 1; k < n; k++) sub[k] = SUB_ENDS[k];
-        double far = view.far();
         for (int k = 1; k < n; k++) {
             FarSprites.End e = sub[k];
-            if (mitre(sub[k - 1], e, sub[k + 1]))
-                e.strip = (float) Math.min(FarSprites.RibbonShape.stripShare(far, sub[k - 1], e), FarSprites.RibbonShape.stripShare(far, e, sub[k + 1]));
+            mitre(sub[k - 1], e, sub[k + 1]);
+            e.strip = (float) (sa + (sb - sa) * k / n);
         }
+        for (int k = 0; k < n; k++) sub[k].lays = FarSprites.End.STRIP;
         boolean strip = false;
         for (int k = 0; k < n; k++) strip = SmokeRibbons.ribbon(view, out, sub[k], sub[k + 1], seed, joint);
         return strip;
@@ -1534,6 +1547,9 @@ public final class FarFlightView {
     static final int CURVE_PIECES = 8;
     /** {@link #curve}'s nodes (the render thread). */
     private static final FarSprites.End[] SUB = new FarSprites.End[CURVE_PIECES + 1], SUB_ENDS = new FarSprites.End[CURVE_PIECES + 1];
+    /** {@link #curve}'s capsule ends and joint (the render thread). */
+    private static final FarSprites.End CAPSULE_A = new FarSprites.End(), CAPSULE_B = new FarSprites.End();
+    private static final float[] CAPSULE_JOINT = new float[3];
 
     static {
         for (int k = 0; k < SUB_ENDS.length; k++) SUB_ENDS[k] = new FarSprites.End();

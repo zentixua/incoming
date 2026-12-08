@@ -194,6 +194,8 @@ class TrailPacketTimingTest {
 
         @Override
         public boolean ribbon(FarSprites.End a, FarSprites.End b, int seed, float[] joint) {
+            // a curved piece's end-on capsule: the layer lays no strip for it (FarSprites.RibbonShape#set)
+            if (a.lays == FarSprites.End.CAPSULE) return false;
             pieces.add(new double[]{a.x, a.y, a.z, b.x, b.y, b.z, Math.max(widened(a), widened(b)), a.tip || b.tip ? 1 : 0,
                     FarSprites.RibbonShape.stripShare(far, a, b)});
             joint[0] = 0;
@@ -354,7 +356,7 @@ class TrailPacketTimingTest {
 
                 @Override
                 public boolean ribbon(FarSprites.End a, FarSprites.End b, int seed, float[] joint) {
-                    if (depth == 0) ends.add(new double[]{a.x, a.y, a.z, a.sigma, a.tau, b.x, b.y, b.z, b.sigma, b.tau});
+                    if (depth == 0 && a.lays != FarSprites.End.CAPSULE) ends.add(new double[]{a.x, a.y, a.z, a.sigma, a.tau, b.x, b.y, b.z, b.sigma, b.tau});
                     depth++;
                     boolean r = super.ribbon(a, b, seed, joint);
                     depth--;

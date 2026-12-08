@@ -1046,7 +1046,8 @@ public final class SmokeRibbons {
             boolean strip = q.set(view.far(), f.x, f.y, f.z, a, b, joint), broke = q.broke;
             float shareA = q.shareA;
             b.arrive = q.shareB;
-            if (q.inside > 0) veilPiece(out, view, a, b, q.inside, AROUND_EYE);
+            // a curved piece's capsule (End#lays): its sub-pieces hand the piece's matter around the eye to the veil
+            if (q.inside > 0 && a.lays != FarSprites.End.CAPSULE) veilPiece(out, view, a, b, q.inside, AROUND_EYE);
             double fill = q.fill(view, strip);
             if (fill > 0) {
                 if ((ribbonCount + 1) * RIBBON_FIELDS > ribbons.length) ribbons = java.util.Arrays.copyOf(ribbons, 2 * ribbons.length);
