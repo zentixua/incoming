@@ -54,7 +54,12 @@ or pitfall. Do as an experienced modern team does.
 - **No chronicles** (Artem, 12.10): every text states only the current state; no "before/now", version history or
   dated incident stories; a rule's reason is a present-tense fact. Exceptions: `docs/releases/`, `legacy/` code.
 - **Fix the reported symptom as reported:** a measurement that does not reproduce it missed it: find the reproducing
-  case or restate the exact symptom before coding. Never change look or behaviour nobody asked to change (Artem, 10.11).
+  case or restate the exact symptom before coding. A play report goes: triage (a defect against the concept, or
+  intended behaviour, then explained, not changed), reproduction in the reported world, place and conditions, cause
+  with its number, fix with a regression test, before/after at the same spot, patch release, the player confirms in
+  play; the usual evidence: the map (a server map's golden copy), that game's log lines matched to the
+  screenshot times (weapon, target block), the player's camera from F3 (Artem, 08.12). Never change look or behaviour
+  nobody asked to change (Artem, 10.11).
 - **Never control Artem's computer and don't ask him to check in game:** verify ourselves (unit tests, GameTest,
   headless client `tools/client_scenario.sh`, `tools/logscan.py` after play).
 - Never delete what your task did not create (worlds, saves, files, worktrees) without Artem's word; move surplus aside.
