@@ -1464,9 +1464,12 @@ public final class FarFlightView {
         FarSprites.End[] sub = SUB;
         sub[0] = SUB_ENDS[0].copy(a);
         sub[0].strip = (float) sa;
-        sub[n] = b;
+        sub[n] = SUB_ENDS[n].copy(b);
+        sub[n].strip = (float) sb;
         for (int k = 1; k < n; k++) hermite(SUB_ENDS[k], a, b, (double) k / n, l, ax, ay, az, bx, by, bz);
         for (int k = 1; k < n; k++) sub[k] = SUB_ENDS[k];
+        // every sub-node carries its share, mitred or not (a hairpin's): with strip shares at both ends and no mitre a piece
+        // reads as a tube's drawn end (RibbonShape#set), which lays no disc; a STRIP sub-piece lays none either way
         for (int k = 1; k < n; k++) {
             FarSprites.End e = sub[k];
             mitre(sub[k - 1], e, sub[k + 1]);
@@ -1475,6 +1478,8 @@ public final class FarFlightView {
         for (int k = 0; k < n; k++) sub[k].lays = FarSprites.End.STRIP;
         boolean strip = false;
         for (int k = 0; k < n; k++) strip = SmokeRibbons.ribbon(view, out, sub[k], sub[k + 1], seed, joint);
+        // the share the piece arrives at b with, for the next piece's elbow (SmokeRibbons.Draw#elbow)
+        b.arrive = sub[n].arrive;
         return strip;
     }
 

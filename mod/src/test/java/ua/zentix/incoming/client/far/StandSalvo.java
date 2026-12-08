@@ -3,7 +3,9 @@ package ua.zentix.incoming.client.far;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.client.flight.FlightTracks;
 import ua.zentix.incoming.entity.FlightPhase;
+import ua.zentix.incoming.entity.LauncherRack;
 import ua.zentix.incoming.net.S2C;
+import ua.zentix.incoming.strike.WeaponSpec;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.util.Air;
 import ua.zentix.incoming.util.Stability;
@@ -31,9 +33,15 @@ final class StandSalvo implements AutoCloseable {
     static final Vec3 EYE = new Vec3(800, 95, 0), LOOK = new Vec3(1000, 80, 0);
     /** Ground of the bench's flat world (top of the grass) and the rail's height above it. */
     static final double GROUND = 65, RAIL = 1.5;
-    /** Launch profile of the Shahed-136 (WeaponSpec.DRONE_LAUNCH): ignition ticks, boost ticks, boost acceleration, climb. */
-    static final int IGNITION = 8, BOOST = 38;
-    static final double ACCEL = 0.075, CLIMB = Math.toRadians(15), CRUISE = 2.5;
+    /** The Shahed-136's launch profile: ignition ticks, boost ticks, boost acceleration (blocks/tick²). */
+    static final WeaponSpec.LaunchProfile LAUNCH = Objects.requireNonNull(WeaponType.DRONE.spec().airframe().launchProfile());
+    static final int IGNITION = LAUNCH.ignitionTicks(), BOOST = LAUNCH.boostTicks();
+    static final double ACCEL = LAUNCH.boostAccel(), CRUISE = WeaponType.DRONE.spec().airframe().gameCruise();
+    /**
+     * Climb through the boost: the rack's rail elevation, held the whole boost (est. of the fixture: the game slews the nose
+     * toward {@code boostEndPitch} after {@code railTicks}).
+     */
+    static final double CLIMB = Math.toRadians(LauncherRack.DRONE.elevation());
     /** First salvo tick. */
     static final int START = 100;
 

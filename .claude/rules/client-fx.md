@@ -273,7 +273,7 @@ paths:
   the plume fades by the same share).
   The projectile's entity appears on the client at the edge of the draw distance (the server cuts the tracking range
   of its own), and there the Minecraft and shaderpack fog eats the plume, and it has no glare: with the light only in the
-  distance, the torch at the edge went out (scenario `flame-edge`).
+  distance, the torch at the edge went out (complaint 18.10, scenario `flame-edge`).
 - The thrust of a booster stage (Shahed, rocket) over time is `strike/ThrustCurve` (`Airframe.thrust`): reaching the regime
   in 6 ticks, a shelf, a decline to separation; the remains of the grain burn out in 5 % of the real work (⚠ an estimate;
   for the Tomahawk 0.6 s), with pressure per Saint-Robert p ∝ S^(1/(1−n)), n = 0.35. By the thrust share, the flame
@@ -329,8 +329,7 @@ paths:
   part of the debris transverse to a street's axis stays on the puff's path in steps (`GroundDust.canyon`, the axis is `axis`,
   Dobre et al. 2005), and the debris and the growth into a wall above the middle of the puff likewise; the remainder at the
   edge of the street is `out`. Walls are counted from the ground around (`GroundDust.floor`: an impact into a crater or a pit
-  does not make the edges and the field around them walls). In the open field (everything open) it is bit for bit the
-  previous one. Particles are pulled toward the air's velocity (`FxParticle`). Seen along a piece, a strip degenerates
+  does not make the edges and the field around them walls). Particles are pulled toward the air's velocity (`FxParticle`). Seen along a piece, a strip degenerates
   (a “stick”): by its world sine to the ray (`sine`; folded, far pieces lie across it) it is its disc (`endOn`).
   An eye within the strip's half-width of a piece's axis fades the strip (a plane through the eye: a grey “sheet”) and
   hands that matter to the frame's veil, Gaussians along the piece ray by ray
@@ -354,14 +353,13 @@ paths:
   The ribbon is the trail at every width (`FarSprites.ribbon`, `fx/layer/RibbonNoise`, `fx.fsh` `ribbonAlpha`): a
   camera-facing strip whose fragments draw the law's Gaussian tube seen across, τ(y) = τ₀·e^(−y²/2σ²), out to where the
   depth falls to `RibbonNoise.EDGE_TAU` (3–5σ; τ₀ in the `Emit` byte). Pieces are a strip's width long or more
-  (`anchor`, `Puffs.keepNodes`: 4σ grid; drawn, ≥ the half-width, `wide`), meet on the bisector of their across
-  vectors and a mean tangent (`mitre`, `miterX`, `tanX`), a sharp turn's inner side shortened (`miterIn`; concave, split at
-  the reflex corner, `reflex`); a hairpin ends both. A node's strip share is all its pieces' (`End.strip`: a mitre's lesser,
-  an end's its piece's); a piece's rest is its disc (`blob`: its matter on its
-  screen span as C(x+h) − C(x−h), C smoothstep ±√5σ: rows sum flat; ramps apart and under 12 px: 1 piece, else 4). Turns > 8° on
-  screen, or a strip widening > 1.15 (a trapezoid's core: its diagonal): Hermite pieces (`curve`; not for a disc-only
-  piece): its sub-pieces lay the strip alone, the piece its disc once (`End.lays`; a disc each doubled a raid's trail CPU,
-  `StandSalvoTest`). Every end (trail, hairpin, `elbow`, puff run) is a tube's end
+  (`anchor`, `Puffs.keepNodes`: 4σ grid; drawn, ≥ the half-width, `wide`), meet on the bisector of their across vectors
+  and a mean tangent (`mitre`, `miterX`, `tanX`), a sharp turn's inner side shortened (`miterIn`; concave, split at the
+  reflex corner, `reflex`); a hairpin ends both. A node's strip share is all its pieces' (`End.strip`: a mitre's lesser,
+  an end's its piece's); a piece's rest is its disc (`blob`: its matter on its screen span as C(x+h) − C(x−h), C
+  smoothstep ±√5σ: rows sum flat; ramps apart and under 12 px: 1 piece, else 4). Turns > 8° on screen, or a strip
+  widening > 1.15 (a trapezoid's core: its diagonal): Hermite pieces (`curve`, not for a disc-only piece; one disc,
+  `End.lays`: one a sub-piece 1.4–1.7× CPU, `StandSalvoTest`). Every end (trail, hairpin, `elbow`, puff run) is a tube's end
   (`Draw.taper`: depth Gaussian along as across), across the view ray, lit as the tube; a piece at an end narrowing on
   screen past the tilt sines is its disc (`End.tip`; `SamLaunchTrailTest`, `TubeEndTest`). Direct light
   (`ribbonSun` ↔ `RibbonNoise.sunShare`, `RibbonLookTest`): at the half-opacity depth, through the tube toward the light, a
@@ -1065,7 +1063,7 @@ paths:
   substations' oil); the flame's light on the world — still `HeatPass` (`FireSmoke.heat`: the light of block 15 dies out
   over ~14 blocks, while a 2–3 MW flame lights the surroundings for tens of metres at night; without it the frame is
   darker at night than before — check FV), but from the middle of the cells where the fuel burns.
-  Particle flames hung in the air where the roof was already gone. Smoke and sound — at the
+  Particle flames hung in the air where the roof was already gone (Artem's screenshot, 24.10). Smoke and sound — at the
   client, from the `S2C.FuelFire` packet — the state of the crater (`BlastEffects.fuelFire` → `FireSmoke.fuel`,
   `FuelBurn`): the hearth `FireSmoke.pool` above the middle of the burning cells (heat and soot of the fuel,
   `FuelPool.share` by age from the strike's tick × the share of cells that by the law are still to burn, which have not
@@ -1083,7 +1081,7 @@ paths:
   (`FirePlume.flameLight`: 140 kW/m² of the luminous part per Mudan–Croce, flicker ⚠ 200 K — ~0.1 of the white wall,
   orange), not `FLAME_K` of the mean flow.
   The plume bends with the wind per Briggs: at a ground wind of ~5 m/s a 2 MW fire lays it flat — ~3.5 m of rise over
-  the first 10 m, ~11 m over 60 m. The plume's
+  the first 10 m, ~11 m over 60 m; the “column” of 3.4.1 from a hand-made table does not exist in such wind. The plume's
   wind and stability are taken at the fire's moment, for the whole burning. Fuel smoke and sound are one-off events:
   after a Flashback replay seek (`Replay`: a one-off event from a seek is the past) they do not come back; fire on
   blocks — as recorded.
@@ -1183,7 +1181,8 @@ paths:
   without support. The cold dust of what was destroyed at such a target is born at the blast point
   (`BlastTarget.atFace` → `GroundDust.crushed` with height 0); the relief — only for run-off; the wave's dust — from the
   relief heights as they are (review 3, `crushedDustStartsAtTheFace`). The mass of what was destroyed — the bowl law by
-  `GroundMaterial.soil()` × the bulk density of the substance (for a slab — the breach √(R² − t²) × t). The cloud's dust — this mass × the share of fines of the substance (`Matter.fines`: loose and
+  `GroundMaterial.soil()` × the bulk density of the substance (for a slab — the breach √(R² − t²) × t); earlier any
+  target — dry soil × 1600. The cloud's dust — this mass × the share of fines of the substance (`Matter.fines`: loose and
   planks — `DUST_LOFTED` 0.02, cohesive — 0.1 ⚠: the bowl in concrete and stone is a crushing zone; with 0.02 a strike on
   concrete gave a dust layer thinner than the ground); colours — three: the dust of the surrounding surfaces
   (`CloudModel.Blobs.ground`, the stem — `dustColour`), the target's dust (`Blobs.crushed` — `Matter` r, g, b), the
