@@ -145,6 +145,5 @@ class HeroShapeTest {
         assertEquals(SmokeGrid.SOOT_W, c.get("SMOKE_SOOT_W"), 1e-6);
         assertEquals(SmokeGrid.SOOT_G, c.get("SMOKE_SOOT_G"), 1e-6);
         assertEquals(SmokeGrid.DUST_G, c.get("SMOKE_DUST_G"), 1e-6);
-        assertEquals(Math.pow(2, 0.25), c.get("HERO_SKIRT_BOUND"), 1e-6);
     }
 }

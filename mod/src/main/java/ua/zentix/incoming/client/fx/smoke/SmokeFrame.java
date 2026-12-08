@@ -73,6 +73,10 @@ public final class SmokeFrame {
         int row = MushroomField.HERO_ROW * MushroomField.WIDTH * 4;
         f.heroCount = FarBlasts.heroesShown() + matter;
         System.arraycopy(probe, 0, f.mushrooms, row, Math.min(probe.length, f.heroCount * HeroShape.TEXELS * 4));
+        // the ground blocks under the clouds' low dust (LowGround, one per cloud, three a row)
+        int groundRows = (clouds + LowGround.PER_ROW - 1) / LowGround.PER_ROW;
+        System.arraycopy(FarBlasts.GROUND, 0, f.mushrooms, MushroomField.GROUND_ROW * MushroomField.WIDTH * 4, groundRows * MushroomField.WIDTH * 4);
+        f.groundRows = groundRows;
         if (f.heroCount > 0) {
             // the puffs' sky light (FarView.sky: open-sky light map, clouds' tint), linear, less the sun on a white horizontal wall
             org.joml.Vector3f s = ua.zentix.incoming.client.far.FarView.sky(net.minecraft.client.Minecraft.getInstance().gameRenderer.lightTexture(),

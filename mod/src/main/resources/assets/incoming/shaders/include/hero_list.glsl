@@ -16,6 +16,13 @@ const int HERO_POOL = 768;
 // entries whose boxes begin in an earlier bin: listed first), from texel GRID_POOL the pool of entries four a texel, nearest first; an entry is the volume's number + 1 + 1024 · its first
 // slice in the cluster's tile + 65536 · its last (HeroTiles.packed)
 const int GRID_ROW = HERO_LIST_ROW + 96;
+// the ground under each cloud's low dust (LowGround, hero.glsl heroGround) after the grid's lists: GROUND_PER_ROW clouds a row,
+// GROUND_TEXELS texels each: a header (centre x, steepest slope, centre z, half size), then GROUND_N × GROUND_N heights four a
+// texel, row by row
+const int GROUND_ROW = GRID_ROW + 288;
+const int GROUND_N = 16;
+const int GROUND_TEXELS = 65;
+const int GROUND_PER_ROW = 3;
 const int GRID_TX = 16;
 const int GRID_TY = 9;
 const int GRID_BINS = 16;

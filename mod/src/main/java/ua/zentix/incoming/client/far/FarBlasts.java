@@ -2,6 +2,8 @@ package ua.zentix.incoming.client.far;
 
 import net.minecraft.client.Minecraft;
 import ua.zentix.incoming.client.fx.smoke.HeroShape;
+import ua.zentix.incoming.client.fx.smoke.LowGround;
+import ua.zentix.incoming.client.nuclear.MushroomField;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -298,6 +300,8 @@ public final class FarBlasts {
         boolean heroWanted;
         /** The volume's shape over its age (base-relative, {@link #volShape}). */
         final ShapeTrack vol = new ShapeTrack();
+        /** The ground under its low dust ({@link #lowGround}). */
+        final ua.zentix.incoming.client.fx.smoke.LowGround low = new ua.zentix.incoming.client.fx.smoke.LowGround();
         /** Among this frame's most overdue rebuilds ({@link #volPlan}). */
         boolean volGo;
 
@@ -1348,8 +1352,8 @@ public final class FarBlasts {
             if ((heroProbe & 2) != 0) table[at + 2 * 4 + 3] = 0;
             if ((heroProbe & 4) != 0) { table[at + 2 * 4] = 0; table[at + 2 * 4 + 1] = 0; }
             if ((heroProbe & 8) != 0) { table[at + 4 * 4 + 3] = 0; table[at + 6 * 4 + 1] = 0; }
-            // the low dust rests on its crater's floor as the world holds it now (not the model's: a fact of the ground, as the eye)
-            if ((heroProbe & 64) == 0) HeroShape.sink(table, at, e.crater() - e.y);
+            // the ground under the low dust, as the world holds it now (its crater included)
+            lowGround(e, table, at);
             // eye-relative positions (cap, stem ends, skirt, bounds)
             float ox = (float) (e.x - eye.x), oy = (float) (e.y - eye.y), oz = (float) (e.z - eye.z);
             for (int texel : HERO_POSITIONS) {
@@ -1358,9 +1362,8 @@ public final class FarBlasts {
                 table[i + 1] += oy;
                 table[i + 2] += oz;
             }
-            // the lowest surfaces the low parts' dust rests on, where their mirror ends (skirt, ground dust)
-            table[at + 12 * 4 + 2] += oy;
-            table[at + 12 * 4 + 3] += oy;
+            int block = ((count / LowGround.PER_ROW) * MushroomField.WIDTH + (count % LowGround.PER_ROW) * LowGround.TEXELS) * 4;
+            HeroShape.ground(table, at, GROUND, block, e.low, eye.x, eye.y, eye.z);
             // the glowing ball is the fire body: the cap's smoke shows by the share the body melts
             double smoke = 1 - CloudModel.glowShare(e.model.kelvin(t), sky);
             // the slot's share weighs the whole cloud, the glowing ball melts only the cap's smoke
@@ -1389,6 +1392,57 @@ public final class FarBlasts {
     }
 
     private static final int[] HERO_POSITIONS = {0, 3, 4, 5, 10, 11, 13, 15};
+
+    /** The frame's ground blocks under the volumes' low dust ({@link LowGround}, table rows {@link MushroomField#GROUND_ROW}). */
+    public static final float[] GROUND = new float[MushroomField.WIDTH * MushroomField.GROUND_ROWS * 4];
+    /** Client time a frame's ground reads take at most before the rest wait (est.: one read ~0.1-0.3 ms). */
+    static final long GROUND_NANOS = 500_000L;
+    private static long groundSpent, groundFrom;
+    /** Grid reads (and their ns) since the last describe line. */
+    private static long groundReads, groundNanos;
+
+    /**
+     * The ground under cloud {@code e}'s low dust whose shape is at {@code at} (base-relative): its grid is read when it has none,
+     * when the discs left or outgrew it, or after {@link LowGround#REFRESH_TICKS}, within {@link #GROUND_NANOS} a frame (a cloud
+     * without a grid lies on its own base until then); the crater its burst dug goes into it each frame.
+     */
+    static void lowGround(Event e, float[] table, int at) {
+        double x0 = Double.MAX_VALUE, z0 = Double.MAX_VALUE, x1 = -Double.MAX_VALUE, z1 = -Double.MAX_VALUE, base = Double.NaN;
+        for (int k = 0; k < 2; k++) {
+            int c = at + (k == 0 ? 20 : 52);
+            if (!(table[c + 5] > 0)) continue;
+            double r = table[c + 3];
+            x0 = Math.min(x0, e.x + table[c] - r);
+            x1 = Math.max(x1, e.x + table[c] + r);
+            z0 = Math.min(z0, e.z + table[c + 2] - r);
+            z1 = Math.max(z1, e.z + table[c + 2] + r);
+            if (Double.isNaN(base)) base = e.y + table[c + 1];
+        }
+        if (!(x1 >= x0)) {
+            // no low dust: a flat grid at the burst's ground (light from below reads it)
+            x0 = x1 = e.x;
+            z0 = z1 = e.z;
+            base = e.y;
+        }
+        long tick = BlastTime.ticks();
+        if (!e.low.serves(x0, z0, x1, z1, tick)) {
+            long now = System.nanoTime();
+            if (groundFrom != volFrom) {
+                groundFrom = volFrom;
+                groundSpent = 0;
+            }
+            if (groundSpent < GROUND_NANOS) {
+                if ((heroProbe & 64) == 0) e.low.build(FarTerrain.dust(e.level)::at, x0, z0, x1, z1, base, tick);
+                else e.low.flat(x0, z0, x1, z1, base);
+                long spent = System.nanoTime() - now;
+                groundSpent += spent;
+                groundNanos += spent;
+                groundReads++;
+            } else if (!e.low.ready()) e.low.flat(x0, z0, x1, z1, base);
+        }
+        // the crater its burst dug, as the world holds it now (read once a tick)
+        if ((heroProbe & 64) == 0) e.low.lower(e.x, e.z, e.model.crater, e.crater());
+    }
     /**
      * Volume shape refresh ({@link ShapeTrack}: from the drawn shape toward the model's one {@link ShapeTrack#interval} ahead,
      * {@link ua.zentix.incoming.client.fx.smoke.HeroShape#write}: the model's emission and its moments): at most
