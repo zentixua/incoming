@@ -1,0 +1,523 @@
+{
+ "state": "fail",
+ "pass": false,
+ "packs": {
+  "none": {
+   "state": "fail",
+   "fails": [
+    "none: accepted run A1 is invalid: frame after salvo 100 past deadline: 257.8 s beyond 15 s after last explosion; frame after salvo 100 past deadline: 251.0 s beyond 45.5 s after last explosion; frame after salvo 100 past deadline: 242.9 s beyond 76 s after last explosion; salvo 100: 97 hits out of 100 (timeout)"
+   ],
+   "rows": [
+    {
+     "pack": "none",
+     "window": "100-hit",
+     "metric": "gpu.p50",
+     "cand": 28.102,
+     "base": 24.703,
+     "bases": [
+      24.703,
+      23.490000000000002
+     ],
+     "change": 0.13759462413472057,
+     "tol": null,
+     "gated": false,
+     "fail": false
+    },
+    {
+     "pack": "none",
+     "window": "100-hit",
+     "metric": "thread.p95",
+     "cand": 29.0578,
+     "base": 31.011900000000004,
+     "bases": [
+      29.681000000000004,
+      31.011900000000004
+     ],
+     "change": -0.06301129566392272,
+     "tol": null,
+     "gated": false,
+     "fail": false
+    },
+    {
+     "pack": "none",
+     "window": "100-hit",
+     "metric": "cpu.p95",
+     "cand": 29.910000000000007,
+     "base": 31.543100000000003,
+     "bases": [
+      30.416800000000002,
+      31.543100000000003
+     ],
+     "change": -0.05177360500394679,
+     "tol": null,
+     "gated": false,
+     "fail": false
+    },
+    {
+     "pack": "none",
+     "window": "100-hit",
+     "metric": "interval.p95",
+     "cand": 38.76340000000002,
+     "base": 40.213450000000016,
+     "bases": [
+      39.23980000000001,
+      40.213450000000016
+     ],
+     "change": -0.036058831062741326,
+     "tol": null,
+     "gated": false,
+     "fail": false
+    },
+    {
+     "pack": "none",
+     "window": "100/edge",
+     "metric": "gpu.p50",
+     "cand": 19.411,
+     "base": 18.883,
+     "bases": [
+      0.697,
+      18.883
+     ],
+     "change": 0.027961658634750863,
+     "tol": 0.25,
+     "gated": true,
+     "fail": false
+    },
+    {
+     "pack": "none",
+     "window": "100/edge",
+     "metric": "thread.p95",
+     "cand": 4.4853,
+     "base": 4.8556,
+     "bases": [
+      1.462,
+      4.8556
+     ],
+     "change": -0.07626245984018454,
+     "tol": 0.25,
+     "gated": true,
+     "fail": false
+    },
+    {
+     "pack": "none",
+     "window": "100/edge",
+     "metric": "cpu.p95",
+     "cand": 4.5119,
+     "base": 4.893400000000001,
+     "bases": [
+      1.477,
+      4.893400000000001
+     ],
+     "change": -0.07796215310418131,
+     "tol": null,
+     "gated": false,
+     "fail": false
+    },
+    {
+     "pack": "none",
+     "window": "100/edge",
+     "metric": "interval.p95",
+     "cand": 21.049799999999998,
+     "base": 20.9938,
+     "bases": [
+      4.732,
+      20.9938
+     ],
+     "change": 0.0026674542007638635,
+     "tol": null,
+     "gated": false,
+     "fail": false
+    },
+    {
+     "pack": "none",
+     "window": "100/inside",
+     "metric": "gpu.p50",
+     "cand": 21.2395,
+     "base": 18.924,
+     "bases": [
+      1.358,
+      18.924
+     ],
+     "change": 0.12235785246248154,
+     "tol": 0.25,
+     "gated": true,
+     "fail": false
+    },
+    {
+     "pack": "none",
+     "window": "100/inside",
+     "metric": "thread.p95",
+     "cand": 4.7665,
+     "base": 4.408799999999999,
+     "bases": [
+      1.991,
+      4.408799999999999
+     ],
+     "change": 0.08113318816911641,
+     "tol": 0.25,
+     "gated": true,
+     "fail": false
+    },
+    {
+     "pack": "none",
+     "window": "100/inside",
+     "metric": "cpu.p95",
+     "cand": 4.8077499999999995,
+     "base": 4.4338,
+     "bases": [
+      2.005,
+      4.4338
+     ],
+     "change": 0.08434074608687814,
+     "tol": null,
+     "gated": false,
+     "fail": false
+    },
+    {
+     "pack": "none",
+     "window": "100/inside",
+     "metric": "interval.p95",
+     "cand": 23.179,
+     "base": 20.752599999999997,
+     "bases": [
+      2.4300999999999986,
+      20.752599999999997
+     ],
+     "change": 0.1169202895058934,
+     "tol": null,
+     "gated": false,
+     "fail": false
+    },
+    {
+     "pack": "none",
+     "window": "100/outside",
+     "metric": "gpu.p50",
+     "cand": 13.031,
+     "base": 11.827,
+     "bases": [
+      4.537,
+      11.827
+     ],
+     "change": 0.10180096389616988,
+     "tol": 0.25,
+     "gated": true,
+     "fail": false
+    },
+    {
+     "pack": "none",
+     "window": "100/outside",
+     "metric": "thread.p95",
+     "cand": 4.4185,
+     "base": 4.22455,
+     "bases": [
+      1.686,
+      4.22455
+     ],
+     "change": 0.04591021528920236,
+     "tol": 0.25,
+     "gated": true,
+     "fail": false
+    },
+    {
+     "pack": "none",
+     "window": "100/outside",
+     "metric": "cpu.p95",
+     "cand": 4.44225,
+     "base": 4.244799999999999,
+     "bases": [
+      1.698,
+      4.244799999999999
+     ],
+     "change": 0.04651573690162092,
+     "tol": null,
+     "gated": false,
+     "fail": false
+    },
+    {
+     "pack": "none",
+     "window": "100/outside",
+     "metric": "interval.p95",
+     "cand": 14.9305,
+     "base": 14.16,
+     "bases": [
+      5.647500000000001,
+      14.16
+     ],
+     "change": 0.054413841807909646,
+     "tol": null,
+     "gated": false,
+     "fail": false
+    }
+   ],
+   "notes": [],
+   "tries": 2,
+   "earlier": [
+    {
+     "state": "fail",
+     "fails": [
+      "none: candidate run is invalid: frame after salvo 100 past deadline: 258.9 s beyond 15 s after last explosion; frame after salvo 100 past deadline: 252.5 s beyond 45.5 s after last explosion; frame after salvo 100 past deadline: 244.5 s beyond 76 s after last explosion; salvo 100: 99 hits out of 100 (timeout)",
+      "none: accepted run A2 is invalid: frame after salvo 100 past deadline: 261.8 s beyond 15 s after last explosion; frame after salvo 100 past deadline: 255.1 s beyond 45.5 s after last explosion; frame after salvo 100 past deadline: 247.0 s beyond 76 s after last explosion; salvo 100: 98 hits out of 100 (timeout)"
+     ]
+    }
+   ]
+  }
+ },
+ "notes": [],
+ "fails": [
+  "none: accepted run A1 is invalid: frame after salvo 100 past deadline: 257.8 s beyond 15 s after last explosion; frame after salvo 100 past deadline: 251.0 s beyond 45.5 s after last explosion; frame after salvo 100 past deadline: 242.9 s beyond 76 s after last explosion; salvo 100: 97 hits out of 100 (timeout)"
+ ],
+ "rows": [
+  {
+   "pack": "none",
+   "window": "100-hit",
+   "metric": "gpu.p50",
+   "cand": 28.102,
+   "base": 24.703,
+   "bases": [
+    24.703,
+    23.490000000000002
+   ],
+   "change": 0.13759462413472057,
+   "tol": null,
+   "gated": false,
+   "fail": false
+  },
+  {
+   "pack": "none",
+   "window": "100-hit",
+   "metric": "thread.p95",
+   "cand": 29.0578,
+   "base": 31.011900000000004,
+   "bases": [
+    29.681000000000004,
+    31.011900000000004
+   ],
+   "change": -0.06301129566392272,
+   "tol": null,
+   "gated": false,
+   "fail": false
+  },
+  {
+   "pack": "none",
+   "window": "100-hit",
+   "metric": "cpu.p95",
+   "cand": 29.910000000000007,
+   "base": 31.543100000000003,
+   "bases": [
+    30.416800000000002,
+    31.543100000000003
+   ],
+   "change": -0.05177360500394679,
+   "tol": null,
+   "gated": false,
+   "fail": false
+  },
+  {
+   "pack": "none",
+   "window": "100-hit",
+   "metric": "interval.p95",
+   "cand": 38.76340000000002,
+   "base": 40.213450000000016,
+   "bases": [
+    39.23980000000001,
+    40.213450000000016
+   ],
+   "change": -0.036058831062741326,
+   "tol": null,
+   "gated": false,
+   "fail": false
+  },
+  {
+   "pack": "none",
+   "window": "100/edge",
+   "metric": "gpu.p50",
+   "cand": 19.411,
+   "base": 18.883,
+   "bases": [
+    0.697,
+    18.883
+   ],
+   "change": 0.027961658634750863,
+   "tol": 0.25,
+   "gated": true,
+   "fail": false
+  },
+  {
+   "pack": "none",
+   "window": "100/edge",
+   "metric": "thread.p95",
+   "cand": 4.4853,
+   "base": 4.8556,
+   "bases": [
+    1.462,
+    4.8556
+   ],
+   "change": -0.07626245984018454,
+   "tol": 0.25,
+   "gated": true,
+   "fail": false
+  },
+  {
+   "pack": "none",
+   "window": "100/edge",
+   "metric": "cpu.p95",
+   "cand": 4.5119,
+   "base": 4.893400000000001,
+   "bases": [
+    1.477,
+    4.893400000000001
+   ],
+   "change": -0.07796215310418131,
+   "tol": null,
+   "gated": false,
+   "fail": false
+  },
+  {
+   "pack": "none",
+   "window": "100/edge",
+   "metric": "interval.p95",
+   "cand": 21.049799999999998,
+   "base": 20.9938,
+   "bases": [
+    4.732,
+    20.9938
+   ],
+   "change": 0.0026674542007638635,
+   "tol": null,
+   "gated": false,
+   "fail": false
+  },
+  {
+   "pack": "none",
+   "window": "100/inside",
+   "metric": "gpu.p50",
+   "cand": 21.2395,
+   "base": 18.924,
+   "bases": [
+    1.358,
+    18.924
+   ],
+   "change": 0.12235785246248154,
+   "tol": 0.25,
+   "gated": true,
+   "fail": false
+  },
+  {
+   "pack": "none",
+   "window": "100/inside",
+   "metric": "thread.p95",
+   "cand": 4.7665,
+   "base": 4.408799999999999,
+   "bases": [
+    1.991,
+    4.408799999999999
+   ],
+   "change": 0.08113318816911641,
+   "tol": 0.25,
+   "gated": true,
+   "fail": false
+  },
+  {
+   "pack": "none",
+   "window": "100/inside",
+   "metric": "cpu.p95",
+   "cand": 4.8077499999999995,
+   "base": 4.4338,
+   "bases": [
+    2.005,
+    4.4338
+   ],
+   "change": 0.08434074608687814,
+   "tol": null,
+   "gated": false,
+   "fail": false
+  },
+  {
+   "pack": "none",
+   "window": "100/inside",
+   "metric": "interval.p95",
+   "cand": 23.179,
+   "base": 20.752599999999997,
+   "bases": [
+    2.4300999999999986,
+    20.752599999999997
+   ],
+   "change": 0.1169202895058934,
+   "tol": null,
+   "gated": false,
+   "fail": false
+  },
+  {
+   "pack": "none",
+   "window": "100/outside",
+   "metric": "gpu.p50",
+   "cand": 13.031,
+   "base": 11.827,
+   "bases": [
+    4.537,
+    11.827
+   ],
+   "change": 0.10180096389616988,
+   "tol": 0.25,
+   "gated": true,
+   "fail": false
+  },
+  {
+   "pack": "none",
+   "window": "100/outside",
+   "metric": "thread.p95",
+   "cand": 4.4185,
+   "base": 4.22455,
+   "bases": [
+    1.686,
+    4.22455
+   ],
+   "change": 0.04591021528920236,
+   "tol": 0.25,
+   "gated": true,
+   "fail": false
+  },
+  {
+   "pack": "none",
+   "window": "100/outside",
+   "metric": "cpu.p95",
+   "cand": 4.44225,
+   "base": 4.244799999999999,
+   "bases": [
+    1.698,
+    4.244799999999999
+   ],
+   "change": 0.04651573690162092,
+   "tol": null,
+   "gated": false,
+   "fail": false
+  },
+  {
+   "pack": "none",
+   "window": "100/outside",
+   "metric": "interval.p95",
+   "cand": 14.9305,
+   "base": 14.16,
+   "bases": [
+    5.647500000000001,
+    14.16
+   ],
+   "change": 0.054413841807909646,
+   "tol": null,
+   "gated": false,
+   "fail": false
+  }
+ ],
+ "cand": {
+  "label": "e6891c50f@e6891c50",
+  "file": "incoming-3.14.3-dev+472021bac9.jar",
+  "sha256": "5e45691f25e5790da4049af8cfa0b9ddb0d8614e6ce073384aaf84a59a4470fa",
+  "spec": "ci:e6891c50f"
+ },
+ "base": {
+  "label": "85f50b20d@85f50b20",
+  "file": "incoming-3.14.3-dev+e5f2ca33ca.jar",
+  "sha256": "dc21c73161ccd0035468a776a3ad0226edb6bae851640376bde7141664807abc",
+  "spec": "ci:85f50b20d"
+ }
+}
