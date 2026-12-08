@@ -42,10 +42,9 @@ TREE_ID=$(tree_id "$ROOT")
 UNIT="incoming-job-devclient-$TREE_ID"
 export JAVA_HOME="${JAVA_HOME:-$HOME/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/java/java-runtime-delta}"
 
-# No systemd user manager (a cloud container): the job is a plain process group, its leader's pid in dev/job.pid
-no_user_manager() { ! systemctl --user show-environment >/dev/null 2>&1; }
+# where systemd is not init (a cloud container) the job is a plain process group, its leader in dev/job.pid (soft_gl.sh)
 running() {
-  if no_user_manager; then [ -s "$DEV/job.pid" ] && kill -0 "$(cat "$DEV/job.pid")" 2>/dev/null
+  if no_user_manager; then job_pid_lead "$DEV/job.pid" >/dev/null
   else [ -n "$(systemctl --user list-units "$UNIT-*" --state=active --no-legend --plain)" ]; fi
 }
 since() { awk -v a="$1" -v b="$(date +%s.%N)" 'BEGIN { printf "%.1f", b - a }'; }
@@ -175,7 +174,7 @@ EOF
   local own=(); no_user_manager && own=(setsid)
   nohup "${own[@]}" "$ROOT/tools/laptop_job.sh" --soft "devclient-$TREE_ID" -- "$ROOT/tools/dev_client.sh" _run "$w" "$h" > "$DEV/job.log" 2>&1 &
   local job=$!
-  no_user_manager && echo $job > "$DEV/job.pid"
+  no_user_manager && job_pid_write "$DEV/job.pid" $job
   # the unit exists once laptop_job.sh passed its admission lock; a refusal ends the job first
   until running; do kill -0 $job 2>/dev/null || { cat "$DEV/job.log" >&2; exit 1; }; sleep 0.2; done
   # vanilla's one-time warning for a world with experimental settings (a map made with the pack's datapacks): the answer
@@ -196,7 +195,7 @@ stop() {
   # Xwayland; JVMs of the unit's own cgroup subtree only (tools/sandbox.sh stop)
   local u cg p own java=() alive lead=
   if no_user_manager; then
-    lead=$(cat "$DEV/job.pid"); java=($(pgrep -g "$lead" -x java))
+    lead=$(job_pid_lead "$DEV/job.pid"); java=($(pgrep -g "$lead" -x java))
   fi
   for u in $(systemctl --user list-units "$UNIT-*" --state=active --no-legend --plain | awk '{print $1}'); do
     cg=$(systemctl --user show "$u" -p ControlGroup --value)
@@ -213,7 +212,7 @@ stop() {
       [ $alive = 0 ] && break; sleep 0.1
     done
   fi
-  if [ -n "$lead" ]; then kill -TERM -- "-$lead" 2>/dev/null; rm -f "$DEV/job.pid"
+  if [ -n "$lead" ]; then job_pid_stop "$DEV/job.pid"
   else systemctl --user stop "$UNIT-*"; fi
   echo "dev client stopped"
 }

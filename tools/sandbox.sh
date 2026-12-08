@@ -62,11 +62,9 @@ export JAVA_HOME="${JAVA_HOME:-$HOME/.var/app/org.prismlauncher.PrismLauncher/da
 source "$(dirname "$0")/gpu_lease.sh"
 export INCOMING_GPU_OWNER="${INCOMING_GPU_OWNER:-$(lease_owner "$ROOT")}"
 # the sandbox's client is alive: its laptop job's unit, or (check) the display wrapper this shell started
-# No systemd user manager (a cloud container): the job is a plain process group, its leader's pid in fx/job.pid
-no_user_manager() { ! systemctl --user show-environment >/dev/null 2>&1; }
 running() {
   if [ -n "${CHECK_PID:-}" ]; then kill -0 "$CHECK_PID" 2>/dev/null
-  elif no_user_manager; then [ -s "$FX/job.pid" ] && kill -0 "$(cat "$FX/job.pid")" 2>/dev/null
+  elif no_user_manager; then job_pid_lead "$FX/job.pid" >/dev/null
   else [ -n "$(systemctl --user list-units "$UNIT-*" --state=active --no-legend --plain)" ]; fi
 }
 
@@ -326,7 +324,7 @@ start() {
   local own=(); no_user_manager && own=(setsid)
   INCOMING_SANDBOX=1 nohup "${own[@]}" "$ROOT/tools/laptop_job.sh" $jobmode "sandbox-$TREE_ID" -- "$ROOT/tools/sandbox.sh" _run "$w" "$h" > "$RUN/logs/job.log" 2>&1 &
   local job=$! waited=0
-  no_user_manager && echo $job > "$FX/job.pid"
+  no_user_manager && job_pid_write "$FX/job.pid" $job
   # The job started: its client holds the lease; interrupting this wait (Ctrl+C, timeout) does not take the lease from a live client;
   # release it only if the job itself failed to start
   trap - EXIT
@@ -415,11 +413,10 @@ stop() {
   # only; a vanished unit (empty ControlGroup) signals nothing
   local u cg p java=()
   if no_user_manager; then
-    local lead; lead=$(cat "$FX/job.pid")
+    local lead; lead=$(job_pid_lead "$FX/job.pid")
     for p in $(pgrep -g "$lead" -x java); do java+=("$p"); done
     stop_jvms "${java[@]}"
-    kill -TERM -- "-$lead" 2>/dev/null
-    rm -f "$FX/job.pid"
+    job_pid_stop "$FX/job.pid"
     echo "sandbox stopped"
     return 0
   fi
@@ -516,7 +513,7 @@ shot() {
 # Start check (CI "Песочница"): the client `start` runs in vanilla mode, prepared the same way, on a CPU display
 # (soft_gl.sh: nested KWin or xvfb-run), until its world is ready and a `blast drone` frame is on disk; then stopped.
 # As with `start`, Gradle prepares outside any ceiling and the client alone goes into a `tools/laptop_job.sh --soft` job
-# (memory admission and ceiling) wherever a systemd user manager exists (laptop, netcup, GitHub's runner), unless the
+# (memory admission and ceiling) wherever a systemd user manager exists (laptop, netcup), unless the
 # check already runs inside a laptop job. A client that cannot start
 # (a crash at launch, a screen before the world) fails it with the log tail and the crash report.
 # INCOMING_SANDBOX_CHECK_LIMIT: seconds for the client to reach its world (default 900: a cold llvmpipe compiles shaders)
