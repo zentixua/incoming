@@ -406,7 +406,9 @@ public final class FarBlasts {
                     public void blob(double bx, double by, double bz, double sh, double sv, double soot, double dustKg, double water, double kelvin,
                                      double rise) {
                         out.hero(true);
-                        out.blob(x + bx, y + by, z + bz, sh, sv, soot, dustKg, water, cr, cg, cb, kelvin, rise);
+                        // dust raised without heat at its seen share (HeroShape.HEATLESS_FINE), as the volume draws it
+                        double kg = model.buoyancy > 0 ? dustKg : dustKg * HeroShape.HEATLESS_FINE;
+                        out.blob(x + bx, y + by, z + bz, sh, sv, soot, kg, water, cr, cg, cb, kelvin, rise);
                     }
 
                     @Override

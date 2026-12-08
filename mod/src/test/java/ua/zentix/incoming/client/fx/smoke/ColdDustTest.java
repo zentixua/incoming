@@ -44,18 +44,36 @@ class ColdDustTest {
     }
 
     /**
-     * Its matter is torn soil's lofted share, the crushed skirt's own, drawn at the skirt's extinction per kilogram ({@link
-     * HeroShape#SKIRT_FINE} of the fines'): at the fines' a bunker-buster's collapse dust stood 2 /m at the eye of a player 50 m
-     * away at 86 s, a brown wall.
+     * Its extinction per kilogram is its own ({@link HeroShape#HEATLESS_FINE} of the fines'), held to street-level collapse
+     * footage, not the thrown-out skirt's ({@link HeroShape#SKIRT_FINE}): at the skirt's share a cruise missile's town collapse was
+     * a faint wisp, at the fines' whole a bunker-buster's collapse dust was a brown wall at the eye of a player in it.
      */
     @Test
-    void heatlessDustHasTheSkirtsExtinction() {
+    void heatlessDustHasItsOwnExtinction() {
         CloudModel m = CloudModel.dust(new BlastSource(WeaponType.BUNKER, 0, 0, true, true), AIR, 300, Math.cbrt(3 * 300 / (4 * Math.PI)));
         for (double t : new double[]{2, 20, 85}) {
-            float[] fine = new float[HeroShape.TEXELS * 4], all = new float[HeroShape.TEXELS * 4];
-            assertTrue(HeroShape.write(m, t, W, W, W, 1, true, HeroShape.SKIRT_FINE, fine, 0));
+            float[] skirt = new float[HeroShape.TEXELS * 4], all = new float[HeroShape.TEXELS * 4];
+            assertTrue(HeroShape.write(m, t, W, W, W, 1, true, HeroShape.SKIRT_FINE, skirt, 0));
             assertTrue(HeroShape.write(m, t, W, W, W, 1, true, 1, all, 0));
-            assertEquals(HeroShape.SKIRT_FINE, fine[57] / all[57], 1e-6, t + " s: the skirt's share of the fines' extinction");
+            assertEquals(all[57], skirt[57], 1e-6 * all[57], t + " s: the skirt's share does not reach it");
+        }
+    }
+
+    /**
+     * A cruise missile's town collapse (64 blocks, 7.7 m³ of material, in a light wind) stands as a dense mass at street level
+     * for tens of seconds: footage shows the street inside it seen 10-20 m deep (est.), by Koschmieder (V = 3.9/σ) 0.2-0.4 /m,
+     * so at least 0.2 /m through its first minute (at the skirt's share it was a faint wisp, 0.09 /m at 52 s).
+     */
+    @Test
+    void aTownCollapseIsDenseDustAtStreetLevelForAMinute() {
+        CloudModel.Air light = new CloudModel.Air(CloudModel.N_STANDARD, 1, 0, 0.1, (int) Stability.C, 0.5);
+        double volume = 64 * 0.12;
+        CloudModel m = CloudModel.dust(new BlastSource(WeaponType.MISSILE, 0, 0, true, true), light, volume,
+                Math.cbrt(3 * volume / (4 * Math.PI)));
+        for (double t : new double[]{10, 30, 52, 60}) {
+            float[] o = new float[HeroShape.TEXELS * 4];
+            assertTrue(HeroShape.write(m, t, W, W, W, 1, true, HeroShape.SKIRT_FINE, o, 0));
+            assertTrue(o[57] >= 0.2, t + " s: " + o[57] + " /m");
         }
     }
 }

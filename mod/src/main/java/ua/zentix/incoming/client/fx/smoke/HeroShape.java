@@ -68,6 +68,17 @@ public final class HeroShape {
      * ∝ 1/d, tens of times below the fines'; this share stands for the fines until COMBIC's size classes are sourced.
      */
     public static final double SKIRT_FINE = 0.05;
+    /**
+     * Share of the fines' dust extinction that dust raised without heat (a collapse, a bomb's entry; {@code CloudModel.dust})
+     * draws on every path (est., not physical: a calibration to footage pending size bins). Street-level footage of building
+     * collapses and of bombs in town shows a dense brown-grey mass at street level for tens of seconds, the street inside it
+     * seen 10-20 m deep (est., read by eye): by Koschmieder (V = 3.9/σ) 0.2-0.4 /m. At this share a cruise missile's
+     * 64-block town collapse (7.7 m³ of material) peaks at 0.78 /m 52 s on and 0.18 /m at 72 s; at the skirt's share it was a
+     * faint wisp. A bunker-buster's 685-block collapse (82 m³) holds a player 45 m downwind in dust seen 12 m deep at 85 s,
+     * 30 m at 104 s and 57 m at 120 s: ten times the material, more dust. At the fines' whole extinction that player stood in a
+     * brown wall (2 /m).
+     */
+    public static final double HEATLESS_FINE = 0.15;
 
     private static final int NODES = 11;
     /** Cap profile volume (in R²·Rv) by torus share, numerically from the same d as the shader. */
@@ -186,8 +197,9 @@ public final class HeroShape {
         if (t < 0 || t >= m.life()) return false;
         java.util.Arrays.fill(out, at, at + TEXELS * 4, 0f);
         Parts p = PARTS.get();
-        p.clear(SmokeGrid.dustK(capW[0], capW[1], capW[2]), SmokeGrid.dustK(stemW[0], stemW[1], stemW[2]),
-                skirtFine * SmokeGrid.dustK(skirtW[0], skirtW[1], skirtW[2]));
+        double kMatter = SmokeGrid.dustK(skirtW[0], skirtW[1], skirtW[2]);
+        p.clear(SmokeGrid.dustK(capW[0], capW[1], capW[2]), SmokeGrid.dustK(stemW[0], stemW[1], stemW[2]), skirtFine * kMatter);
+        p.kHeatless = HEATLESS_FINE * kMatter;
         p.groundOn = ground;
         p.cold = !(m.buoyancy > 0);
         // the wave-lifted ground dust at its law's extinction: GroundDust lofts and settles it by size bins (DustModel), so the
@@ -422,6 +434,8 @@ public final class HeroShape {
         private double kCap, kStem, kSkirt;
         /** Ground dust extinction per kg: the surface dust's, at the skirt's fine share (the same coarse surface grains). */
         double kGround;
+        /** Extinction per kg of dust raised without heat ({@link #HEATLESS_FINE} of the target matter's fines'). */
+        double kHeatless;
 
         void clear(double kCap, double kStem, double kSkirt) {
             java.util.Arrays.fill(cap, 0);
@@ -448,11 +462,9 @@ public final class HeroShape {
             if (cold) {
                 // dust raised without heat (a collapse, a bomb's entry) does not rise as a thermal: it is ground dust, lying on the
                 // ground under it as the wave-lifted dust does. A cap is a plateau with a sharp edge at the height the dust started:
-                // drifted over lower ground it draws a flat underside with clear air under it (ColdDustTest). Its matter is torn
-                // soil's lofted share, the crushed skirt's own (CloudModel.dust), so it has the skirt's extinction per kilogram
-                // (SKIRT_FINE: mostly sand-size grains); at the fines' it stood 2 /m at the eye of a player 50 m from a
-                // bunker-buster's collapse at 86 s, a brown wall
-                low(ks + kSkirt * dust, x, y, z, sh, sv);
+                // drifted over lower ground it draws a flat underside with clear air under it (ColdDustTest). Its extinction per
+                // kilogram is HEATLESS_FINE's, held to collapse footage
+                low(ks + kHeatless * dust, x, y, z, sh, sv);
                 return;
             }
             capSoot += ks;

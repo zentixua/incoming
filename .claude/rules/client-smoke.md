@@ -227,8 +227,10 @@ paths:
   heat (`CloudModel.dust`, buoyancy 0: a collapse, a bomb's entry) is that ground dust part, never a cap (`HeroShape` `blob`):
   a cap is a plateau with a sharp edge at the height the dust started, and drifted over lower ground it hung a flat
   underside there (a bunker-buster's collapse dust, 1.2 /m from 6 m over a meadow, nothing under it; `ColdDustTest`). Its
-  matter is torn soil's lofted share, the crushed skirt's own, at the skirt's extinction per kilogram (`SKIRT_FINE`): at the
-  fines' it stood 2 /m at the eye of a player in it, a brown wall.
+  extinction per kilogram is its own (`HEATLESS_FINE`, est.), held to street-level collapse footage (a dense mass, the street
+  seen 10-20 m deep: 0.2-0.4 /m): a cruise missile's 7.7 m³ town collapse peaks at 0.78 /m 52 s on; at the skirt's share
+  (`SKIRT_FINE`) it was a faint wisp, at the fines' whole a player 45 m from a bunker-buster's 82 m³ collapse stood in a
+  brown wall (2 /m; 0.33 /m at 85 s at this share, clear by 120 s).
   Their density is a profile of the height over the ground under each point (height fog over a heightfield, as the nuclear
   pall over `PallGround`; Frostbite's and Unreal's height fog take a plane): `heroFlatD`, `heroSkirtD`, `heroGroundD` take
   `heroGround`, the cloud's own `LowGround` grid of 15 × 15 nodes over a square holding both discs (table rows
