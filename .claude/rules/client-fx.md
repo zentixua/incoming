@@ -368,7 +368,7 @@ paths:
   ride the vertices (`FarSprites.sunWord`, `UV2`: screen derivatives faceted every quad); an end disc takes the centre's.
   The beam's path is `SUN_PATH` 7σ (not physical: an endless tube's 1/f lets a vanishing sun part across pick the lit
   side). Within `SUN_ALONG` 20° of the axis the clumps' and relief's spread is √(f/`SUN_ALONG`), the relief fading to the
-  beam's tube share, a thin lump taking at most its cell's share (⅓ on axis); past it whole
+  beam's tube share, a thin lump taking ≤ along·(⅓ + ⅔·along) of it; past it whole
   (`SunlitReliefProbeTest`).
   presentation: the lumps' relief, the clumps half a cell toward the light and their rise over the place (`ribbonSunLump` ↔
   `sunLump`, `RELIEF` of the local column: ±17 % at τ₀ 6). A clump factor of
