@@ -6,11 +6,13 @@ import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.material.MapColor;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.compat.LodSections;
 import ua.zentix.incoming.util.Terrain;
 
 import java.io.DataInputStream;
@@ -102,6 +104,60 @@ final class LssColumns {
         boolean empty();
 
         BlockState block(int x, int y, int z);
+    }
+
+    /** Adapt a vanilla {@link LevelChunkSection} for {@link #summarize(int, Section[])}. */
+    static Section of(LevelChunkSection section) {
+        return new Section() {
+            @Override
+            public boolean empty() {
+                return section.hasOnlyAir();
+            }
+
+            @Override
+            public BlockState block(int x, int y, int z) {
+                return section.getBlockState(x, y, z);
+            }
+        };
+    }
+
+    /** Lowest section index in a list of {@link LodSections.Section}s (0 if empty). */
+    static int minSection(List<LodSections.Section> sections) {
+        int min = Integer.MAX_VALUE;
+        for (LodSections.Section s : sections) min = Math.min(min, s.y());
+        return min == Integer.MAX_VALUE ? 0 : min;
+    }
+
+    /**
+     * Tops of all 256 chunk columns from decoded {@link LodSections.Section}s (from {@code S2C.VoxyChunk}).
+     */
+    static int[] summarize(List<LodSections.Section> sections) {
+        if (sections.isEmpty()) return new int[FULL];
+        int min = minSection(sections), max = min - 1;
+        for (LodSections.Section s : sections) max = Math.max(max, s.y());
+        Section[] out = new Section[max - min + 1];
+        for (LodSections.Section s : sections) {
+            if (s.blocks() != null) out[s.y() - min] = of(s.blocks());
+        }
+        return summarize(min, out);
+    }
+
+    /**
+     * Preserve previously stored columns whose top block lies strictly below {@code minBlockY} when a bottom-trimmed
+     * {@link LodSections.DiskCopy} update leaves those columns all air in its upper sections. Columns whose old top
+     * was at or above {@code minBlockY} were covered by the update and stay erased if now air.
+     */
+    static int[] mergePartial(int[] updated, @Nullable int[] existing, int minBlockY) {
+        if (existing == null) return updated;
+        for (int z = 0; z < 16; z++) {
+            for (int x = 0; x < 16; x++) {
+                int i = z * 16 + x;
+                if (present(updated[i])) continue;
+                int old = at(existing, x, z);
+                if (present(old) && height(old) <= minBlockY) updated[i] = old;
+            }
+        }
+        return updated;
     }
 
     /**
@@ -231,6 +287,20 @@ final class LssColumns {
         void put(int chunkX, int chunkZ, int[] columns) {
             int[] old = regions.computeIfAbsent(region(chunkX, chunkZ), r -> new AtomicReferenceArray<>(1024)).getAndSet(slot(chunkX, chunkZ), columns);
             count(old, columns);
+        }
+
+        /**
+         * Apply decoded {@link LodSections.Section}s (from {@code S2C.VoxyChunk}) to the stored summary for
+         * {@code (chunkX, chunkZ)}, preserving columns strictly below a bottom-trimmed slice when
+         * {@code minSection > worldMinSection}. Returns true if the store was updated.
+         */
+        boolean applySections(int chunkX, int chunkZ, List<LodSections.Section> sections, int worldMinSection) {
+            if (sections.isEmpty()) return false;
+            int min = minSection(sections);
+            int[] columns = summarize(sections);
+            if (min > worldMinSection) mergePartial(columns, chunk(chunkX, chunkZ), min * 16);
+            put(chunkX, chunkZ, columns);
+            return true;
         }
 
         /** Only if the chunk is absent (disk read does not overwrite data received from the server). */
