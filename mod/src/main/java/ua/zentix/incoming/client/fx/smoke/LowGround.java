@@ -110,15 +110,7 @@ public final class LowGround {
      * wave-lifted dust's clumps and this grid's stand take; NaN when none is known.
      */
     public static double rest(Surface surface, double x, double z, double w) {
-        double[] h = new double[GroundDust.FOOTPRINT.length];
-        int n = 0;
-        for (double[] d : GroundDust.FOOTPRINT) {
-            double v = surface.at((int) Math.floor(x + w * d[0]), (int) Math.floor(z + w * d[1]));
-            if (!Double.isNaN(v)) h[n++] = v;
-        }
-        if (n == 0) return Double.NaN;
-        java.util.Arrays.sort(h, 0, n);
-        return h[Math.min(n - 1, n / GroundDust.UNDER_RANK)];
+        return GroundDust.under((ax, az) -> surface.at((int) Math.floor(ax), (int) Math.floor(az)), x, z, w);
     }
 
     /** Whether the grid was read from the world (not a flat stand-in). */

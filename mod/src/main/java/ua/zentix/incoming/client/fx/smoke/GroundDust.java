@@ -1546,12 +1546,16 @@ public final class GroundDust {
      * lift it; house wider than clump holds it), but gap with one or two samples (ravine, ditch) does not take the entire clump;
      * all unknown: {@link Double#NaN}.
      */
-
     double under(double x, double z, double w) {
+        return under(relief::at, x, z, w);
+    }
+
+    /** {@link #under} on any surface: {@code at} gives its height at x, z (in the caller's frame) or NaN where unknown. */
+    static double under(java.util.function.DoubleBinaryOperator at, double x, double z, double w) {
         double[] h = new double[FOOTPRINT.length];
         int n = 0;
         for (double[] d : FOOTPRINT) {
-            double v = relief.at(x + w * d[0], z + w * d[1]);
+            double v = at.applyAsDouble(x + w * d[0], z + w * d[1]);
             if (!Double.isNaN(v)) h[n++] = v;
         }
         if (n == 0) return Double.NaN;

@@ -124,8 +124,8 @@ public final class FireSmoke {
     double downwind;
     /**
      * Height of the flame the world draws on a burning cell, m: Minecraft fire is a block tall. A crater's fuel burns as that fire
-     * on its cells ({@code warhead/FuelFires}); substation oil has none near the eye ({@link #far} draws its flame only beyond
-     * 0.8 of the render distance).
+     * on its cells ({@code warhead/FuelFires}); substation oil has no cells: its flame is the law's
+     * ({@link #far} draws it beyond 0.8 of the render distance), so its smoke leaves the law's tip.
      */
     static final double CELL_FLAME = 1;
     /** Source/fire history; strongest fire in that history. */
@@ -464,7 +464,9 @@ public final class FireSmoke {
         // the billows ride with the wind: the phase advances by the air's travel, never jumps when the wind changes
         if (!Double.isNaN(phaseAt)) phase = (phase + u * Math.max(seconds - phaseAt, 0) / (4 * noise)) % 1.0;
         phaseAt = seconds;
-        double[] o = origin(own, x, y, z, wx, wz, burn != null ? CELL_FLAME : 0, downwind);
+        // substation oil has no burning cells: its flame is the law's own ({@link #far} draws it), the smoke leaves the law's tip
+        double[] o = burn != null ? origin(own, x, y, z, wx, wz, CELL_FLAME, downwind)
+                : origin(own, x, y, z, wx, wz, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY);
         return PlumeShape.write(o[0] - eye.x, o[1] - eye.y, o[2] - eye.z, wx, wz, knotsFar, rise, sy, sz, lambda, from, to, noise, phase, table, at);
     }
 
@@ -472,7 +474,7 @@ public final class FireSmoke {
      * The plume row's origin for a source at x, y, z (its surface) with its own flame {@code own}, wind toward (wx, wz): the tip of
      * the flame the world draws there, where the smoke leaves it. The law's tip ({@link FirePlume#tipHeight},
      * {@link FirePlume#tipPath}: Heskestad, Thomas tilt), no higher than the drawn flame ({@code drawn}, m: {@link #CELL_FLAME} on
-     * burning cells, 0 where none is drawn) and no farther downwind than that flame leaning flat from the burning cells' edge
+     * burning cells; infinite for a source without cells, whose drawn flame is the law's own) and no farther downwind than that flame leaning flat from the burning cells' edge
      * ({@code reach}, m, past the source). The law's tip alone stood the plume's foot 1.8-2 m over a calm crater whose block fire
      * is 1 m tall: smoke from clear air over the fire. The row's frame, knots and edges run from there.
      */

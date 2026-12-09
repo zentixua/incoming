@@ -83,8 +83,8 @@ class FirePlumeTipTest {
 
     /**
      * The smoke leaves the fire the world draws: over a crater it is a block of fire on each burning cell, so the plume's foot is
-     * no higher than that block and no farther downwind than it leans past the cells' edge; substation oil draws no flame near the eye, so its
-     * plume starts at the source. The law's tip alone stood it 1.8-2 m over a calm crater.
+     * no higher than that block and no farther downwind than it leans past the cells' edge; substation oil has no cells and its drawn
+     * flame is the law's own, so its plume starts at the law's tip, never inside that flame. The law's tip alone stood it 1.8-2 m over a calm crater.
      */
     @Test
     void theSmokeLeavesTheDrawnFire() {
@@ -98,10 +98,11 @@ class FirePlumeTipTest {
                 assertTrue(one[0] <= 0.5 + FireSmoke.CELL_FLAME + 1e-9, "one cell, u " + u + ": foot " + one[0] + " downwind");
                 // in calm the law's tip stands over the drawn fire: the foot is the drawn flame's top
                 if (u == 0) assertEquals(FireSmoke.CELL_FLAME, one[1], 1e-9);
-                // no drawn flame: the source itself
-                double[] oil = FireSmoke.origin(own, 3, 4, 5, 1, 0, 0, 0);
-                assertEquals(3, oil[0], 1e-12);
-                assertEquals(4, oil[1], 1e-12);
+                // no cells (substation oil): the law's tip, above the flame drawn from the same law
+                double inf = Double.POSITIVE_INFINITY;
+                double[] oil = FireSmoke.origin(own, 3, 4, 5, 1, 0, inf, inf);
+                assertEquals(3 + own.tipPath(), oil[0], 1e-9);
+                assertEquals(4 + own.tipHeight(), oil[1], 1e-9);
                 assertEquals(5, oil[2], 1e-12);
             }
         }
