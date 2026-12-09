@@ -229,7 +229,8 @@ paths:
   volume alone, the rows drew it 20 times denser, `Review852SkirtPathsTest`); the model keeps the whole mass for its
   laws and life; the wave-lifted ground
   dust at its law (GroundDust settles it by size bins: at the skirt's share it drew 5 % of the law). Dust raised without
-  heat (`CloudModel.dust`, buoyancy 0: a collapse, a bomb's entry) is that ground dust part, never a cap (`HeroShape` `blob`):
+  heat (`CloudModel.dust`, buoyancy 0: a collapse, a bomb's entry) is that ground dust part, never a cap (`HeroShape` `blob`; as
+  matter rows its clumps lie on the same ground, centre 0.8·σv over the surface their footprint rests on, `HeroShape.cold`):
   a cap is a plateau with a sharp edge at the height the dust started, and drifted over lower ground it hung a flat
   underside there (a bunker-buster's collapse dust, 1.2 /m from 6 m over a meadow, nothing under it; `ColdDustTest`). Its
   extinction per kilogram is its own (`HEATLESS_FINE`, est.), held to street-level collapse footage (a dense mass, the street
@@ -250,12 +251,15 @@ paths:
   (a heavy layer fills a street between roofs, a crater, the lower ground past a terrace's edge), nothing below the floor;
   what lies under a surface is hidden by the world. A min alone as the stand dropped the layer into every pit around it (the
   dust around an 8 m crater lay under the ground there, `CraterDustTest`); 3 × 3 points half a cell apart missed a 6 m street
-  under a 32 m cell (a ceiling at the roofs). A grid is read by `LowGround.Build`, one cloud at a time within
-  `FarBlasts.GROUND_NANOS` (0.5 ms) a frame, again when the discs leave or outgrow its square or after `REFRESH_TICKS`; the
-  old grid draws while it holds the discs, a cloud with none lies on its own base (`HeroShape.Low`: the lowest surface under a
-  tenth of its dust, the noise's centre and bounds' floor). The burst's crater as the world holds it now (`LowGround.lower`,
-  `FarBlasts.craterFloor`: the lowest column within the crater radius, read once a tick; the grid's relief may predate the
-  crater) lowers each frame the floor of the nodes its disc reaches and the stand of the cells it fills a sixth of.
+  under a 32 m cell (a ceiling at the roofs). A grid is read by `LowGround.Reads`, one cloud at a time within
+  `FarBlasts.GROUND_NANOS` (0.5 ms) a frame, resumed across frames, again when the discs leave or outgrow its square or after
+  `REFRESH_TICKS`; the old grid draws while it holds the discs, a cloud with none lies on a flat stand-in at its own base
+  (`HeroShape.Low`: the lowest surface under a tenth of its dust, the noise's centre and bounds' floor) that never counts as
+  read. The next turn goes to last frame's neediest cloud: no grid read first, then the stalest (`LowGroundReadsTest`: a
+  stand-in that counted as read left every cloud after a frame's first, a Grad salvo's, flat for life; a turn in asking order
+  starves a salvo's later clouds). The burst's crater as the world holds it now (`LowGround.lower`, `FarBlasts.craterFloor`:
+  the lowest column within the crater radius, read once a tick; the grid's relief may predate the crater) lowers the floor of
+  the nodes its disc reaches and the stand of the cells it fills a sixth of, walked only when the crater or the grid changed.
   `CloudModel.crater` is the server's crater, one law: the charge's bowl in the ground's soil wherever the ground lies within
   its depth plus a block (`CraterModel.digs`, also `Craters.dig`), a breaching bomb's ejecta crater in the soil at the bore's
   mouth (`CloudModel.ejecta`; `CraterDustTest`). Light from below takes the stand (`heroGround`). Limits: a hollow narrower

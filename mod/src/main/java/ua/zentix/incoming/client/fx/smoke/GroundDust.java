@@ -1532,6 +1532,12 @@ public final class GroundDust {
         return new double[]{d[0] + mean * ux, d[1] + mean * uz};
     }
 
+    /** The surface under heavy dust is the {@code n / UNDER_RANK}-th lowest of n samples under it (the lower sixth). */
+    static final int UNDER_RANK = 6;
+    /** Clump footprint samples as half-width fractions. */
+    static final double[][] FOOTPRINT = {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}, {0.62, 0}, {-0.62, 0}, {0, 0.62}, {0, -0.62},
+            {0.71, 0.71}, {-0.71, 0.71}, {0.71, -0.71}, {-0.71, -0.71}};
+
     /**
      * Surface under clump centered at (x, z), half-width w, m relative to explosion: third lowest of 13 relief samples
      * (lower ~20% of footprint), at center and
@@ -1540,11 +1546,6 @@ public final class GroundDust {
      * lift it; house wider than clump holds it), but gap with one or two samples (ravine, ditch) does not take the entire clump;
      * all unknown: {@link Double#NaN}.
      */
-    /** The surface under heavy dust is the {@code n / UNDER_RANK}-th lowest of n samples under it (the lower sixth). */
-    static final int UNDER_RANK = 6;
-    /** Clump footprint samples as half-width fractions. */
-    static final double[][] FOOTPRINT = {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}, {0.62, 0}, {-0.62, 0}, {0, 0.62}, {0, -0.62},
-            {0.71, 0.71}, {-0.71, 0.71}, {0.71, -0.71}, {-0.71, -0.71}};
 
     double under(double x, double z, double w) {
         double[] h = new double[FOOTPRINT.length];

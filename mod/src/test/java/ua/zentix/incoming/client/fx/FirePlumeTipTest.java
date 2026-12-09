@@ -57,7 +57,7 @@ class FirePlumeTipTest {
             double r = Math.sqrt(f.area() / Math.PI);
             for (double[] c : new double[][] {{0.5, Stability.F}, {1, Stability.F}, {2, Stability.D}, {3, Stability.D}, {5, Stability.D}, {8, Stability.D}}) {
                 FirePlume own = f.plume(1, c[0], c[1]);
-                float[] tip = row(f, c[0], c[1], FireSmoke.origin(own, 0, 0, 0, 1, 0)), pool = row(f, c[0], c[1], new double[3]);
+                float[] tip = row(f, c[0], c[1], FireSmoke.origin(own, 0, 0, 0, 1, 0, FireSmoke.CELL_FLAME, r)), pool = row(f, c[0], c[1], new double[3]);
                 double worst = 0, rooted = 0;
                 for (double x = -r; x <= 0; x += 0.25 * r)
                     for (double y = 0.25; y <= 0.75; y += 0.25) {
@@ -65,15 +65,44 @@ class FirePlumeTipTest {
                         rooted = Math.max(rooted, across(pool, x, y));
                     }
                 // the smoke is released, not lost: past the tip each metre of path carries the law's soot, ṁ/u at its extinction
-                double d = 10, x = own.tipPath() + d, section = section(tip, x, own.tipHeight() + own.rise(d), Math.max(own.sigmaY(d), own.sigmaZ(d)));
+                double[] o = FireSmoke.origin(own, 0, 0, 0, 1, 0, FireSmoke.CELL_FLAME, r);
+                double d = 10, x = o[0] + d, section = section(tip, x, o[1] + own.rise(d), Math.max(own.sigmaY(d), own.sigmaZ(d)));
                 double lambda = ua.zentix.incoming.client.fx.smoke.CloudModel.SOOT_K * own.sootPerMetre();
                 String name = String.format(Locale.ROOT, "%s u %.1f", spec == WeaponSpec.MISSILE ? "missile" : "drone", c[0]);
-                System.out.printf(Locale.ROOT, "%s: tip %.2f up %.2f along (cos %.2f), flame zone depth %.2f (rooted at the pool %.2f), section 10 m past the tip %.3f (law %.3f)%n",
-                        name, own.tipHeight(), own.tipPath(), own.flameTilt(), worst, rooted, section, lambda);
-                // the fire's lower half seen through at most a fifth of what the foot laid on it, and clear in any wind
-                assertTrue(worst <= 0.2 * rooted, name + ": flame zone depth " + worst + " against " + rooted + " rooted at the pool");
-                if (c[0] >= 1) assertTrue(worst <= 0.5, name + ": flame zone depth " + worst);
+                System.out.printf(Locale.ROOT, "%s: law's tip %.2f up %.2f along (cos %.2f), drawn tip %.2f up %.2f along, flame zone depth %.2f (rooted at the pool %.2f), section 10 m past the tip %.3f (law %.3f)%n",
+                        name, own.tipHeight(), own.tipPath(), own.flameTilt(), o[1], o[0], worst, rooted, section, lambda);
+                // the fire's lower half seen through at most a quarter of what the foot laid on it, and clear in any wind. Released
+                // at the drawn flame's top (a block, below the law's 1.25-1.76 m tip in light air) the foot is that much nearer the
+                // flame: a calm missile crater's 1.38 (1.20 at the law's tip), 0.50 at 1 m/s (0.48)
+                assertTrue(worst <= 0.25 * rooted, name + ": flame zone depth " + worst + " against " + rooted + " rooted at the pool");
+                if (c[0] >= 1) assertTrue(worst <= 0.55, name + ": flame zone depth " + worst);
                 assertEquals(lambda, section, 0.03 * lambda, name + ": soot per metre past the tip");
+            }
+        }
+    }
+
+    /**
+     * The smoke leaves the fire the world draws: over a crater it is a block of fire on each burning cell, so the plume's foot is
+     * no higher than that block and no farther downwind than it leans past the cells' edge; substation oil draws no flame near the eye, so its
+     * plume starts at the source. The law's tip alone stood it 1.8-2 m over a calm crater.
+     */
+    @Test
+    void theSmokeLeavesTheDrawnFire() {
+        for (WeaponSpec spec : new WeaponSpec[] {WeaponSpec.MISSILE, WeaponSpec.DRONE}) {
+            FireSmoke.Fuel f = fuel(spec);
+            for (double u : new double[] {0, 0.5, 1, 2, 5, 8}) {
+                FirePlume own = f.plume(1, u, Stability.D);
+                // one burning cell: its downwind edge half a block from its centre
+                double[] one = FireSmoke.origin(own, 0, 0, 0, 1, 0, FireSmoke.CELL_FLAME, 0.5);
+                assertTrue(one[1] <= FireSmoke.CELL_FLAME + 1e-9 && one[1] > 0, "one cell, u " + u + ": foot " + one[1] + " up");
+                assertTrue(one[0] <= 0.5 + FireSmoke.CELL_FLAME + 1e-9, "one cell, u " + u + ": foot " + one[0] + " downwind");
+                // in calm the law's tip stands over the drawn fire: the foot is the drawn flame's top
+                if (u == 0) assertEquals(FireSmoke.CELL_FLAME, one[1], 1e-9);
+                // no drawn flame: the source itself
+                double[] oil = FireSmoke.origin(own, 3, 4, 5, 1, 0, 0, 0);
+                assertEquals(3, oil[0], 1e-12);
+                assertEquals(4, oil[1], 1e-12);
+                assertEquals(5, oil[2], 1e-12);
             }
         }
     }

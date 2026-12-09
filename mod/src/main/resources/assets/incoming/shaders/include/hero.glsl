@@ -723,7 +723,8 @@ vec4 heroLightDepths(vec3 p, int g) {
     if (g == 0) {
         // the envelope's samples in one loop the compiler keeps a loop (each inlines the whole envelope: nine written out took
         // AMD's compiler 66 KB of code against 48): q 0-2 toward the sun, 3 away from it, 4-6 up, 7-8 down, each at its distance
-        // standing for its length
+        // standing for its length. The bound adds int(min(PallHeroes, 0.0)), always 0 (the frame's hero count), which the
+        // compiler cannot fold: with a constant bound it unrolls the loop and inlines the envelope nine times again
         vec4 s = vec4(0.0);
         for (int q = PallSun.w > 0.0 ? 0 : 4; q < 9 + int(min(PallHeroes, 0.0)); q++) {
             vec3 dir = q < 3 ? gSun : q == 3 ? -gSun : q < 7 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, -1.0, 0.0);

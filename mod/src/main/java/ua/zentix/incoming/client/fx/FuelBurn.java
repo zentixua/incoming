@@ -63,6 +63,16 @@ public final class FuelBurn {
         return out;
     }
 
+    /**
+     * How far downwind (unit wind toward wx, wz) of {@link #centre} the burning cells reach, m: the farthest live cell's downwind
+     * edge (a block is 1 m), at least half a block.
+     */
+    double reach(double wx, double wz) {
+        double far = 0.5;
+        for (BlockPos p : live()) far = Math.max(far, (p.getX() + 0.5 - centre.x) * wx + (p.getZ() + 0.5 - centre.z) * wz + 0.5 * (Math.abs(wx) + Math.abs(wz)));
+        return far;
+    }
+
     /** Fuel law on this crater's cells. */
     public FuelPool law() {
         return law;

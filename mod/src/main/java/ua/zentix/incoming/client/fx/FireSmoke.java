@@ -120,6 +120,14 @@ public final class FireSmoke {
     double wx, wz;
     /** Visible downwind reach of the strongest historical source's plume, m; own source flame height, m. */
     double visible, flame;
+    /** How far downwind of the source its burning cells reach, m (0 for a source without cells: substation oil). */
+    double downwind;
+    /**
+     * Height of the flame the world draws on a burning cell, m: Minecraft fire is a block tall. A crater's fuel burns as that fire
+     * on its cells ({@code warhead/FuelFires}); substation oil has none near the eye ({@link #far} draws its flame only beyond
+     * 0.8 of the render distance).
+     */
+    static final double CELL_FLAME = 1;
     /** Source/fire history; strongest fire in that history. */
     private final ua.zentix.incoming.client.fx.smoke.History history = new ua.zentix.incoming.client.fx.smoke.History(HISTORY),
             fires = new ua.zentix.incoming.client.fx.smoke.History(HISTORY);
@@ -174,6 +182,7 @@ public final class FireSmoke {
         // the whole fire's flame)
         own = fuel.plume(blocks, u, ClientAir.now().stability());
         flame = own.flameHeight();
+        downwind = burn != null ? burn.reach(wx, wz) : 0;
         visible = fuel.plume(strongest, u, ClientAir.now().stability()).visible(REACH);
     }
 
@@ -455,18 +464,21 @@ public final class FireSmoke {
         // the billows ride with the wind: the phase advances by the air's travel, never jumps when the wind changes
         if (!Double.isNaN(phaseAt)) phase = (phase + u * Math.max(seconds - phaseAt, 0) / (4 * noise)) % 1.0;
         phaseAt = seconds;
-        double[] o = origin(own, x, y, z, wx, wz);
+        double[] o = origin(own, x, y, z, wx, wz, burn != null ? CELL_FLAME : 0, downwind);
         return PlumeShape.write(o[0] - eye.x, o[1] - eye.y, o[2] - eye.z, wx, wz, knotsFar, rise, sy, sz, lambda, from, to, noise, phase, table, at);
     }
 
     /**
-     * The plume row's origin for a source at x, y, z (its surface) with its own flame {@code own}, wind toward (wx, wz): the
-     * flame's tip, where the smoke is released ({@link FirePlume#tipHeight}, {@link FirePlume#tipPath}); the row's frame, knots and
-     * edges run from there.
+     * The plume row's origin for a source at x, y, z (its surface) with its own flame {@code own}, wind toward (wx, wz): the tip of
+     * the flame the world draws there, where the smoke leaves it. The law's tip ({@link FirePlume#tipHeight},
+     * {@link FirePlume#tipPath}: Heskestad, Thomas tilt), no higher than the drawn flame ({@code drawn}, m: {@link #CELL_FLAME} on
+     * burning cells, 0 where none is drawn) and no farther downwind than that flame leaning flat from the burning cells' edge
+     * ({@code reach}, m, past the source). The law's tip alone stood the plume's foot 1.8-2 m over a calm crater whose block fire
+     * is 1 m tall: smoke from clear air over the fire. The row's frame, knots and edges run from there.
      */
-    static double[] origin(FirePlume own, double x, double y, double z, double wx, double wz) {
-        double along = own.tipPath();
-        return new double[] {x + wx * along, y + own.tipHeight(), z + wz * along};
+    static double[] origin(FirePlume own, double x, double y, double z, double wx, double wz, double drawn, double reach) {
+        double d = Math.max(drawn, 0), along = Math.min(own.tipPath(), Math.max(reach, 0) + d), up = Math.min(own.tipHeight(), d);
+        return new double[] {x + wx * along, y + up, z + wz * along};
     }
 
     /** The plume's own seed (its place and start). */

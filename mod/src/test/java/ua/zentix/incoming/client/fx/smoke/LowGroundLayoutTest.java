@@ -45,11 +45,13 @@ class LowGroundLayoutTest {
         assertEquals(MushroomField.HERO_ROW, c.get("HERO_ROW"));
         assertEquals(MushroomField.GRID_ROW, c.get("GRID_ROW"));
         assertEquals(MushroomField.GROUND_ROW, c.get("GROUND_ROW"));
-        // a row holds its grids, the nodes fit their texels, and every cloud of the hero rows has a grid
+        // a row holds its grids, the nodes fit their texels, and every volume slot has a grid (no more: plumes and matter rows,
+        // the rest of the hero rows, have none)
         assertTrue(LowGround.PER_ROW * LowGround.TEXELS <= MushroomField.WIDTH);
         assertEquals(1 + (LowGround.N - 1) * LowGround.N, LowGround.TEXELS);
-        int clouds = MushroomField.HERO_ROWS * MushroomField.WIDTH / HeroShape.TEXELS;
-        assertTrue(MushroomField.GROUND_ROWS * LowGround.PER_ROW >= clouds, "grids " + MushroomField.GROUND_ROWS * LowGround.PER_ROW + " for " + clouds);
+        int clouds = ua.zentix.incoming.client.far.FarBlasts.HERO_CAP;
+        assertTrue(clouds <= MushroomField.HERO_ROWS * MushroomField.WIDTH / HeroShape.TEXELS);
+        assertEquals((clouds + LowGround.PER_ROW - 1) / LowGround.PER_ROW, MushroomField.GROUND_ROWS, "grid rows for " + clouds + " slots");
     }
 
     /** {@code hero.glsl} heroGround over the table: (stand, floor) at eye-relative x, z of grid k. */

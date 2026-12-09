@@ -58,9 +58,12 @@ public final class MushroomField {
     public static final int GRID_ROW = HERO_ROW + HERO_ROWS + HERO_LIST_ROWS, GRID_ROWS = 288;
     /**
      * The ground under each cloud's low dust ({@code fx/smoke/LowGround}, {@code hero_list.glsl} GROUND_ROW): a cloud a row after
-     * the grid's lists, one block per volume slot.
+     * the grid's lists, one block per volume slot ({@code FarBlasts.HERO_CAP}: only clouds' volumes have one, plumes and matter rows
+     * none).
      */
-    public static final int GROUND_ROW = GRID_ROW + GRID_ROWS, GROUND_ROWS = HERO_ROWS * WIDTH / 16;
+    public static final int GROUND_ROW = GRID_ROW + GRID_ROWS,
+            GROUND_ROWS = (ua.zentix.incoming.client.far.FarBlasts.HERO_CAP + ua.zentix.incoming.client.fx.smoke.LowGround.PER_ROW - 1)
+                    / ua.zentix.incoming.client.fx.smoke.LowGround.PER_ROW;
     public static final int ROWS = GROUND_ROW + GROUND_ROWS;
     /**
      * Billow edge-displacement amplitude — cap, stem, skirt ({@code MUSH_*_LOBES}), in each part's billow units: cap — smaller

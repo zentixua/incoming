@@ -1073,7 +1073,10 @@ paths:
   `FuelPool.share` by age from the strike's tick × the share of cells that by the law are still to burn, which have not
   run out before their time; if it lay on a smaller area — `WeaponSpec.pool(lit)`, as at the server), the Briggs plume
   and the flame's light on the smoke (`FxLights`), the hum `CraterFire` there too; the plume starts at the flame tip
-  (`FireSmoke.origin`: Heskestad, Thomas tilt; from the pool its soot hid the fire under depth 4.8, `FirePlumeTipTest`); a new state of the same crater
+  (`FireSmoke.origin`: Heskestad, Thomas tilt; from the pool its soot hid the fire under depth 4.8, `FirePlumeTipTest`), no
+  higher than the fire the world draws (`CELL_FLAME`: a block of fire on each cell; substation oil, no flame near the eye,
+  from its source) and no farther downwind than that flame leans past the cells' edge (the law's 1.8-2 m tip stood the smoke
+  over clear air above a calm crater's block fire); a new state of the same crater
   (glass, filled in, flooded) carries the hearth and the hum over and cuts the area; when everything is over the hearth
   goes out (`FuelBurnTest`). With
   `blast_effects` = false — none of this (fire on blocks belongs to the world; the mod has no smoke of its own above

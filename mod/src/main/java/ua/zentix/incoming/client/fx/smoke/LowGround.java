@@ -34,9 +34,16 @@ public final class LowGround {
     public static final int TEXELS = 1 + (N - 1) * N;
     /** Clouds a table row of 256 texels holds ({@code hero_list.glsl} GROUND_PER_ROW). */
     public static final int PER_ROW = 1;
-    /** Ticks a grid stands before it is read again (est.: a crater digs and blocks fall within a second). */
+    /**
+     * Ticks a grid stands before it is read again (est.: the world under a cloud changes within a second of a strike, a crater dug
+     * and blocks falling; a crater dug since is lowered into it at once, {@link #lower}, so this only bounds how long a fallen
+     * wall or a filled street stays out of it).
+     */
     public static final int REFRESH_TICKS = 20;
-    /** Smallest half size, m: a cell of about 1 m. */
+    /**
+     * Smallest half size, m (est.: the lattice is a block, the dust-carrying surface's own resolution, so a 15-node grid of a cell
+     * about a metre holds every step of it; a smaller square would only repeat the same columns).
+     */
     static final double HALF_MIN = 7.5;
     /** Lattice steps across the grid's square at most (the read cost: at most 112² columns a build, the footprints a cell and a step past it). */
     static final int LATTICE = 96;
@@ -50,8 +57,13 @@ public final class LowGround {
     private final float[] stand = new float[N * N], floor = new float[N * N];
     private final float[][] both = {stand, floor};
     private double cx, cz, half, min, max, slope;
-    private long built = Long.MIN_VALUE;
-    private boolean ready;
+    private long built;
+    /** Holds data at all; read from the world (a flat stand-in is not: it is replaced as soon as a read is free). */
+    private boolean ready, read;
+    /** The crater last lowered into this grid's read ({@link #lower}): NaN once a read or a stand-in replaces it. */
+    private double loweredX = Double.NaN, loweredZ, loweredR, loweredBottom;
+    /** The frame this grid last asked for its read ({@link Reads}). */
+    private long asked = Long.MIN_VALUE;
 
     public boolean ready() {
         return ready;
@@ -59,6 +71,11 @@ public final class LowGround {
 
     public double half() {
         return half;
+    }
+
+    /** The tick it was read at ({@link #read}). */
+    long built() {
+        return built;
     }
 
     /** Lowest floor and highest stand, absolute. */
@@ -88,11 +105,34 @@ public final class LowGround {
     }
 
     /**
-     * Whether the grid serves discs within [x0, x1] × [z0, z1] (absolute) at {@code tick}: built, covering them, not twice as coarse
-     * as they need, and read within {@link #REFRESH_TICKS}.
+     * The surface heavy dust rests on under a clump at absolute x, z of half-width {@code w}: the lower sixth
+     * ({@link GroundDust#UNDER_RANK}) of the known surface at its footprint's samples ({@link GroundDust#FOOTPRINT}), the rule the
+     * wave-lifted dust's clumps and this grid's stand take; NaN when none is known.
+     */
+    public static double rest(Surface surface, double x, double z, double w) {
+        double[] h = new double[GroundDust.FOOTPRINT.length];
+        int n = 0;
+        for (double[] d : GroundDust.FOOTPRINT) {
+            double v = surface.at((int) Math.floor(x + w * d[0]), (int) Math.floor(z + w * d[1]));
+            if (!Double.isNaN(v)) h[n++] = v;
+        }
+        if (n == 0) return Double.NaN;
+        java.util.Arrays.sort(h, 0, n);
+        return h[Math.min(n - 1, n / GroundDust.UNDER_RANK)];
+    }
+
+    /** Whether the grid was read from the world (not a flat stand-in). */
+    public boolean read() {
+        return read;
+    }
+
+    /**
+     * Whether the grid serves discs within [x0, x1] × [z0, z1] (absolute) at {@code tick}: read from the world (a flat stand-in
+     * never serves: it waits for its read), covering them, not twice as coarse as they need, and read within
+     * {@link #REFRESH_TICKS}.
      */
     public boolean serves(double x0, double z0, double x1, double z1, long tick) {
-        if (!ready || tick - built >= REFRESH_TICKS || tick < built) return false;
+        if (!read || tick - built >= REFRESH_TICKS || tick < built) return false;
         double need = 0.5 * Math.max(x1 - x0, z1 - z0);
         return covers(x0, z0, x1, z1) && half <= 2 * halfFor(need);
     }
@@ -150,13 +190,18 @@ public final class LowGround {
 
         /** Reads rows until {@code deadline} ({@link System#nanoTime}); true once the grid is built (then the build is idle). */
         public boolean step(Surface surface, long deadline) {
+            return step(surface, deadline, System::nanoTime);
+        }
+
+        /** Reads rows until {@code clock} passes {@code deadline}; true once the grid is built (then the build is idle). */
+        boolean step(Surface surface, long deadline, java.util.function.LongSupplier clock) {
             if (target == null) return true;
             while (row < side) {
                 double z = cz + from + row * step;
                 int bz = (int) Math.floor(z), at = row * side;
                 for (int i = 0; i < side; i++) lattice[at + i] = (float) surface.at((int) Math.floor(cx + from + i * step), bz);
                 row++;
-                if (row < side && System.nanoTime() > deadline) return false;
+                if (row < side && clock.getAsLong() > deadline) return false;
             }
             finish();
             return true;
@@ -196,6 +241,8 @@ public final class LowGround {
             g.settle();
             g.built = tick;
             g.ready = true;
+            g.read = true;
+            g.loweredX = Double.NaN;
         }
 
         /** Node (i, j)'s stand: the lower sixth of the known surface over its cell ({@link GroundDust#UNDER_RANK}); NaN when none is known. */
@@ -224,25 +271,118 @@ public final class LowGround {
         }
     }
 
-    /** A flat grid at {@code level} (absolute) over those discs: until the first read, or with no terrain at all. */
+    /**
+     * The frame's grid reads for many clouds: one read at a time within a budget a frame, resumed across frames. A cloud that asks
+     * while another's read runs keeps its old grid while it covers its discs, or a flat stand-in. When a read ends, the next turn
+     * goes to the cloud that needed it most last frame: a cloud with no grid read from the world first (it draws a stand-in), then
+     * the stalest grid. A turn in the order clouds ask kept the first clouds' grids fresh every {@link #REFRESH_TICKS} while a
+     * salvo's later clouds waited.
+     */
+    public static final class Reads {
+        private final Build build = new Build();
+        private final long budget;
+        private final java.util.function.LongSupplier clock;
+        private long frame, spent;
+        private LowGround owner, pick, best;
+        private double bestNeed = Double.NEGATIVE_INFINITY;
+        /** Grids read and their clock time since {@link #counted}. */
+        private long reads, nanos;
+
+        /** Reads within {@code budget} of {@code clock} (ns: {@link System#nanoTime}) a frame. */
+        public Reads(long budget, java.util.function.LongSupplier clock) {
+            this.budget = budget;
+            this.clock = clock;
+        }
+
+        /** A new frame: its budget is whole, and last frame's neediest cloud takes the next turn. */
+        public void frame() {
+            frame++;
+            spent = 0;
+            pick = best;
+            best = null;
+            bestNeed = Double.NEGATIVE_INFINITY;
+        }
+
+        /**
+         * Cloud grid {@code g} for discs within [x0, x1] × [z0, z1] (absolute) at {@code tick}: kept while it serves; otherwise read
+         * (its turn, within the budget), and until the read ends the old grid while it covers the discs or a flat stand-in at
+         * {@code base} (absolute).
+         */
+        public void serve(LowGround g, Surface surface, double x0, double z0, double x1, double z1, double base, long tick) {
+            g.asked = frame;
+            // a read whose cloud stopped asking (gone, out of its slot) leaves the turn to the next
+            if (owner != null && owner != g && owner.asked < frame - 1) {
+                build.cancel();
+                owner = null;
+            }
+            if (g.serves(x0, z0, x1, z1, tick)) return;
+            if (!g.covers(x0, z0, x1, z1)) g.flat(x0, z0, x1, z1, base);
+            double need = g.read ? tick - g.built : Double.POSITIVE_INFINITY;
+            if (owner != g && need > bestNeed) {
+                best = g;
+                bestNeed = need;
+            }
+            if (owner == null && (pick == null || pick == g || pick.asked < frame - 1)) {
+                owner = g;
+                build.start(g, x0, z0, x1, z1, base, tick);
+            }
+            if (owner != g || spent >= budget) return;
+            long now = clock.getAsLong();
+            boolean done = build.step(surface, now + budget - spent, clock);
+            long took = clock.getAsLong() - now;
+            spent += took;
+            nanos += took;
+            if (done) {
+                owner = null;
+                if (pick == g) pick = null;
+                reads++;
+            }
+        }
+
+        /** Grids read since the last call, and their time (ns), then counts afresh. */
+        public long[] counted() {
+            long[] c = {reads, nanos};
+            reads = nanos = 0;
+            return c;
+        }
+    }
+
+    /**
+     * A flat stand-in at {@code level} (absolute) over those discs until the grid's read ends ({@link Reads}); it never
+     * {@link #serves}. The same stand-in again is kept as it is (with the crater lowered into it).
+     */
     public void flat(double x0, double z0, double x1, double z1, double level) {
-        cx = 0.5 * (x0 + x1);
-        cz = 0.5 * (z0 + z1);
-        half = halfFor(0.5 * Math.max(x1 - x0, z1 - z0) + 1);
+        // its square snapped as a read's ({@link Build#start}): a drifting cloud keeps the same stand-in, its crater walked once
+        double h = halfFor(0.5 * Math.max(x1 - x0, z1 - z0) + 1), q = 0.25 * h;
+        double x = q * Math.round(0.5 * (x0 + x1) / q), z = q * Math.round(0.5 * (z0 + z1) / q);
+        if (ready && !read && x == cx && z == cz && h == half && level == flatLevel) return;
+        cx = x;
+        cz = z;
+        half = h;
+        flatLevel = level;
         java.util.Arrays.fill(stand, (float) level);
         java.util.Arrays.fill(floor, (float) level);
         settle();
-        built = Long.MIN_VALUE;
         ready = true;
+        read = false;
+        loweredX = Double.NaN;
     }
+
+    private double flatLevel = Double.NaN;
 
     /**
      * The crater dug since the relief was read (centre x, z, radius r, floor {@code bottom}, absolute), as the read would take it:
      * the floor of every node whose footprint it reaches goes down to its floor, and the stand of every node whose cell it fills a
-     * sixth of or more ({@link GroundDust#UNDER_RANK}).
+     * sixth of or more ({@link GroundDust#UNDER_RANK}). The same crater over the same read again changes nothing and is not walked
+     * (a walk is 450 distances; the crater is read once a tick).
      */
     public void lower(double x, double z, double r, double bottom) {
         if (!ready || !(r > 0) || !(bottom < Double.MAX_VALUE)) return;
+        if (x == loweredX && z == loweredZ && r == loweredR && bottom == loweredBottom) return;
+        loweredX = x;
+        loweredZ = z;
+        loweredR = r;
+        loweredBottom = bottom;
         double c = 2 * half / (N - 1), reach = c + step(half);
         boolean moved = false;
         for (int j = 0; j < N; j++)

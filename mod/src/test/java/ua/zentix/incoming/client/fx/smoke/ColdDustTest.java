@@ -44,6 +44,45 @@ class ColdDustTest {
     }
 
     /**
+     * Where its cloud is drawn as matter rows (past the volume slots, or fading out of one) its clumps lie on the same ground as
+     * its volume, centre 0.8·σv over the surface their footprint rests on ({@link HeroShape#cold}), never at the height the dust
+     * started: there a collapse's dust drifted over a meadow 6 m below hung as round blobs over clear air while the volume laid
+     * it on the meadow, two shapes of one dust at the handover.
+     */
+    @Test
+    void itsMatterRowsLieOnTheSameGround() {
+        BlastSource none = new BlastSource(WeaponType.BUNKER, 0, 0, true, true);
+        double[] hung = {0};
+        for (double volume : new double[]{30, 300, 3000}) {
+            CloudModel m = CloudModel.dust(none, AIR, volume, Math.cbrt(3 * volume / (4 * Math.PI)));
+            for (double t : new double[]{2, 20, 85}) {
+                if (t >= m.life()) continue;
+                String at = volume + " m³ at " + t + " s";
+                double[] seen = {0};
+                m.blobs(t, (x, y, z, sh, sv, soot, dust, water, kelvin, rise) -> {
+                    if (!(dust > 0)) return;
+                    seen[0]++;
+                    // as the clump starts: its foot over the meadow
+                    hung[0] = Math.max(hung[0], y - 2 * sv + LOWER);
+                    double[] c = HeroShape.cold((bx, bz) -> -LOWER, x, y, z, sh, sv, 0);
+                    assertEquals(x, c[0], 0, at);
+                    assertEquals(z, c[2], 0, at);
+                    assertEquals(-LOWER + 0.8 * sv, c[1], 1e-9, at + ": centre 0.8 σv over the meadow");
+                    // no ground known: its own surface, the burst's ground at most
+                    double[] blind = HeroShape.cold((bx, bz) -> Double.NaN, x, y, z, sh, sv, 0);
+                    assertEquals(Math.min(y - 0.8 * sv, 0) + 0.8 * sv, blind[1], 1e-9, at + ": no ground known");
+                });
+                assertTrue(seen[0] > 0, at + ": clumps");
+            }
+        }
+        assertTrue(hung[0] > 0, "as it started its clumps hung over the meadow (foot " + hung[0] + " m up)");
+        // a footprint over a street between roofs rests on the street (the lower sixth), as the volume's stand
+        LowGround.Surface street = (bx, bz) -> Math.abs(bx) < 3 ? 0 : 8;
+        double[] c = HeroShape.cold(street, 0.5, 20, 0.5, 6, 2, 0);
+        assertEquals(0.8 * 2, c[1], 1e-9, "dust over a street rests on it");
+    }
+
+    /**
      * Its extinction per kilogram is its own ({@link HeroShape#HEATLESS_FINE} of the fines'), held to street-level collapse
      * footage, not the thrown-out skirt's ({@link HeroShape#SKIRT_FINE}): at the skirt's share a cruise missile's town collapse was
      * a faint wisp, at the fines' whole a bunker-buster's collapse dust was a brown wall at the eye of a player in it.

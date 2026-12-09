@@ -357,6 +357,20 @@ public final class HeroShape {
         out[at + 61] = (float) top;
     }
 
+    /**
+     * Where a clump of dust raised without heat (its model's buoyancy 0; absolute x, y, z, σh, σv) is drawn as a matter row: on the
+     * ground under it, as the volume lays it ({@link Parts#blob}: the ground dust part, its profile over the ground under each
+     * point, its centre 0.8·σv over the surface its clumps rest on, {@link GroundDust#emit}). The surface is the one its footprint
+     * rests on ({@link LowGround#rest}); where none is known the clump's own, the burst's ground {@code burst} at most
+     * ({@link Low#base}). At the height it started, a collapse's dust drifted over lower ground hung there as round blobs while
+     * its volume lay on the ground: one dust, two shapes at the handover.
+     */
+    public static double[] cold(LowGround.Surface surface, double x, double y, double z, double sh, double sv, double burst) {
+        double ground = LowGround.rest(surface, x, z, sh);
+        if (Double.isNaN(ground)) ground = Math.min(y - 0.8 * sv, burst);
+        return new double[] {x, ground + 0.8 * sv, z};
+    }
+
     /** Share of a low part's dust whose surface sets the part's base ({@link Low#base}): a ditch's few percent stay out of it. */
     static final double LOW_SHARE = 0.1;
 
