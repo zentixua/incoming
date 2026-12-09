@@ -1073,14 +1073,11 @@ paths:
   `FuelPool.share` by age from the strike's tick × the share of cells that by the law are still to burn, which have not
   run out before their time; if it lay on a smaller area — `WeaponSpec.pool(lit)`, as at the server), the Briggs plume
   and the flame's light on the smoke (`FxLights`), the hum `CraterFire` there too; the plume starts at the flame tip
-  (`FireSmoke.origin`: Heskestad, Thomas tilt; from the pool its soot hid the fire under depth 4.8, `FirePlumeTipTest`), no
-  higher than the fire the world draws (`CELL_FLAME`: a block of fire on each cell; substation oil, no flame near the eye,
-  from its source) and no farther downwind than that flame leans past the cells' edge (the law's 1.8-2 m tip stood the smoke
-  over clear air above a calm crater's block fire); a new state of the same crater
+  (`FireSmoke.origin`: Heskestad, Thomas tilt; rooted at the pool its soot hid the fire, `FirePlumeTipTest`), capped by the
+  drawn fire (`CELL_FLAME`; oil: its source); a new state of the same crater
   (glass, filled in, flooded) carries the hearth and the hum over and cuts the area; when everything is over the hearth
   goes out (`FuelBurnTest`). With
-  `blast_effects` = false — none of this (fire on blocks belongs to the world; the mod has no smoke of its own above
-  it). `FireWatch` does not count fire on fuel cells toward the fire of a nuclear city (`FuelCells`: the cell's column,
+  `blast_effects` = false — none of this (block fire is the world's). `FireWatch` does not count fire on fuel cells toward the fire of a nuclear city (`FuelCells`: the cell's column,
   not above it — fuel drips only downward; otherwise it would also go into the detonation fires' hum, on top of the
   crater's hum). If the packet did not arrive (a later joiner, beyond the packet's range) — there is no
   hearth; on blocks — the world's fire. On water there is no fire in the crater (the server decides: fuel on
