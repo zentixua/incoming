@@ -80,9 +80,13 @@ bool gMatter = false;
 // a fire plume (FireSmoke, PlumeShape, kind 2 in texel 10.w): a matter row whose matter is the Gaussian plume law itself
 bool gPlume = false;
 
+// the loaded cloud's ground block (LowGround: header, then the heights under its low dust)
+ivec2 gGAt = ivec2(0);
+
 void heroLoad(int k) {
     gHK = k;
     gHAt = ivec2((k % HERO_PER_ROW) * HERO_TEXELS, HERO_ROW + k / HERO_PER_ROW);
+    gGAt = ivec2((k % GROUND_PER_ROW) * GROUND_TEXELS, GROUND_ROW + k / GROUND_PER_ROW);
     float kind = heroT(10).w;
     gMatter = kind > 0.5;
     gPlume = kind > 1.5;
@@ -230,29 +234,52 @@ float heroStemPeak(float h) {
     return 2.0 * heroT(4).w / (3.14159265 * r * r);
 }
 
-// a low part's distance in its shape (skirt, ground dust: base centre c, radius c.w, height h): a flat superellipsoid drawn from
-// its base up and mirrored below it. Over the ground it stands on the lower half lies underground and the world hides it; where
-// the ground falls away (a street under a roof, a slope, the 600 m a two-minute-old layer spans) the dust reaches down toward
-// it, as its clumps' vertical spread does, instead of ending on a flat floor in the air. It ends at the lowest surface its dust
-// rests on, w (texel 12.z skirt, 12.w ground dust, HeroShape.Low.floor; water stops the dust as ground does, and the composite
-// lays matter behind a water surface as seen through it: a mirror past it drew a brown mass in a river beside a bank strike);
-// below it the distance is the floor's, in heights (heroGap steps by it)
-float heroFlatD(vec3 p, vec4 c, float h, float w) {
-    vec3 q = p - c.xyz;
-    // below its base and its floor both (min(floor, base) in one test took the volumes' ray from 168 to 229 AMD VGPRs)
-    if (q.y < 0.0 && p.y < w) return 1.0 + (w - p.y) / max(h, 1e-3);
-    vec2 r = vec2(length(q.xz) / max(c.w, 1e-3), q.y / max(h, 1e-3));
+// the ground under eye-relative xz the loaded cloud's low dust lies on (LowGround, read from the client's terrain cache over a
+// grid of its discs, bilinear between nodes; past the grid its edge): x the stand, where its profile stands (the lower sixth of
+// the surface over a node's cell, the heavy dust's own rule: streets and lower ground count, a pit does not), y the floor it fills
+// down to (the lowest surface around). The height fog of current engines over a heightfield, density by height above the terrain
+// under the point (Frostbite's and Unreal's height fog take the ground as a plane; ground-hugging fog in open worlds reads a
+// terrain height map, as the nuclear pall does here, pallRelief)
+vec2 heroGround(vec2 xz) {
+    vec4 h = texelFetch(Sampler7, gGAt, 0);
+    vec2 u = clamp((xz - h.xz) / max(h.w, 1e-3) * 0.5 + 0.5, 0.0, 1.0) * float(GROUND_N - 1);
+    ivec2 i = min(ivec2(u), ivec2(GROUND_N - 2));
+    vec2 f = u - vec2(i);
+    // a texel holds a node and its neighbour across (LowGround.write): two reads per point (four, each a node's half by a mask,
+    // took AMD's compiler 1 KB of code at every inlined read)
+    ivec2 at = gGAt + ivec2(1 + i.y * (GROUND_N - 1) + i.x, 0);
+    vec4 r = mix(texelFetch(Sampler7, at, 0), texelFetch(Sampler7, at + ivec2(GROUND_N - 1, 0), 0), f.y);
+    return mix(r.xy, r.zw, f.x);
+}
+
+// a low part's distance in its shape (skirt, ground dust: centre c, radius c.w, height h over the ground under the point, g,
+// heroGround): a flat superellipsoid over the ground, (ρ⁴ + s⁴)^¼ with s the height over its stand g.x in heights, and between
+// its floor g.y and the stand its foot's (a heavy layer fills the hollows under it: a street, a crater, the lower ground past a
+// terrace's edge). Its dust lies on whatever ground it covers and thins upward over its own height there: one flat shape from the
+// burst's ground hung a flat floor in the air over lower ground and stood a straight wall over higher. Below the floor the
+// distance is the floor's, in heights (heroGap steps by it)
+float heroFlatD(vec3 p, vec4 c, float h, vec2 g) {
+    float k = 1.0 / max(h, 1e-3);
+    if (p.y < g.y) return 1.0 + (g.y - p.y) * k;
+    vec2 r = vec2(length(p.xz - c.xz) / max(c.w, 1e-3), max(p.y - g.x, 0.0) * k);
     r *= r;
     return sqrt(sqrt(dot(r, r)));
 }
 
-float heroSkirtD(vec3 p) {
-    return heroFlatD(p, heroT(5), heroT(6).x, heroT(12).z);
+float heroSkirtD(vec3 p, vec2 g) {
+    return heroFlatD(p, heroT(5), heroT(6).x, g);
 }
 
 // wave-lifted ground dust: the skirt's shape with its own moments (texels 13, 14)
-float heroGroundD(vec3 p) {
-    return heroFlatD(p, heroT(13), heroT(14).x, heroT(12).w);
+float heroGroundD(vec3 p, vec2 g) {
+    return heroFlatD(p, heroT(13), heroT(14).x, g);
+}
+
+// the ground under p where the loaded cloud has low dust (the one read both low parts share): stand, floor
+vec2 heroLowGround(vec3 p) {
+    vec2 g = vec2(0.0);
+    if (heroT(6).y > 0.0 || heroT(14).y > 0.0) g = heroGround(p.xz);
+    return g;
 }
 
 // heroSmooth's cap reaches the billows' extent (the screen grid's envelope samples)
@@ -273,12 +300,13 @@ vec3 heroSmooth(vec3 p) {
         vec2 st = heroStemAt(p);
         s.y = heroStemPeak(st.y) * max(1.0 - st.x * st.x, 0.0) * (1.0 - smoothstep(0.85, 1.0, st.y));
     }
+    vec2 g = heroLowGround(p);
     if (heroT(6).y > 0.0) {
-        float k = heroSkirtD(p);
+        float k = heroSkirtD(p, g);
         s.z = heroT(6).y * max(1.0 - k * k, 0.0);
     }
     if (heroT(14).y > 0.0) {
-        float k = heroGroundD(p);
+        float k = heroGroundD(p, g);
         s.z += heroT(14).y * max(1.0 - k * k, 0.0);
     }
     return s;
@@ -295,8 +323,11 @@ float heroGap(vec3 p) {
     vec3 u = heroCapU(p);
     float g = (heroCapD(length(u.xz), u.y, heroT(1).y) - 1.0 - HERO_LOBES * heroT(2).w / 0.55) * min(heroT(0).w, heroT(1).x) * 0.6;
     if (heroT(4).w > 0.0) g = min(g, (heroStemAt(p).x - 1.0) * min(heroT(3).w, heroT(12).x) * 0.9);
-    if (heroT(6).y > 0.0) g = min(g, (heroSkirtD(p) - 1.0) * min(heroT(5).w, heroT(6).x) * 0.7);
-    if (heroT(14).y > 0.0) g = min(g, (heroGroundD(p) - 1.0) * min(heroT(13).w, heroT(14).x) * 0.7);
+    // a low part's normalised distance grows by at most 1/R across and (1 + slope)/h up a ground as steep as the grid's steepest
+    vec2 gy = heroLowGround(p);
+    float slope = 1.0 + texelFetch(Sampler7, gGAt, 0).y;
+    if (heroT(6).y > 0.0) g = min(g, (heroSkirtD(p, gy) - 1.0) * min(heroT(5).w, heroT(6).x / slope) * 0.7);
+    if (heroT(14).y > 0.0) g = min(g, (heroGroundD(p, gy) - 1.0) * min(heroT(13).w, heroT(14).x / slope) * 0.7);
     return g;
 }
 
@@ -453,8 +484,6 @@ float heroCapAbove(vec3 p, vec3 d, float reach) {
 // t·dir, Q(t) = a·(t − tm)² + k2 (1 at the part's edge). A ray that crosses a cloud's box but none of its parts' bounds is skipped
 // without a sample; the march takes only the parts' span (the box span drew grain over its empty part); past the pixel's samples a
 // matter row is its noise-free depth (its Gaussian law integrates in closed form) lit once (heroCrowd)
-// the skirt's and ground dust's superellipsoid (ρ⁴ + y⁴)^¼ < 1 lies within 2^¼ of its radii
-const float HERO_SKIRT_BOUND = 1.1892071;
 // a matter capsule's support: HERO_MATTER_REACH σ around its segment (matterGap); its two Gaussian ends as the tube's own
 // extension by √(π/2)·σ each (the ends' matter (2π)^{3/2}σ³ is the tube's 2πσ² over √(2π)·σ)
 const float HERO_MATTER_REACH = 3.0;
@@ -530,21 +559,21 @@ vec3 heroTubeQuadric(vec3 dir, vec3 a, vec3 ab, out vec2 slab, float ext, float 
     return heroQuadric(dir - de * e, a - ae * e);
 }
 
-// the bounds of the skirt or the ground dust (base centre and radius c, height hgt; mirrored below the base down to the lowest
-// surface its dust rests on, w, heroFlatD)
-void heroFlatChord(vec3 dir, vec4 c, float hgt, float peak, float kind, float lo, float hi, float w) {
+// the bounds of the skirt or the ground dust (centre and radius c over the ground, heroFlatD): the upright cylinder of its disc
+// between the lowest ground under the cloud's low parts (texel 10.y, the box's floor) and their top over the highest (15.y)
+void heroFlatChord(vec3 dir, vec4 c, float peak, float kind, float lo, float hi) {
     if (peak <= 0.0) return;
-    float floorY = min(w, c.y);
+    float y0 = heroT(10).y, y1 = heroT(15).y;
     if (abs(dir.y) > 1e-5) {
-        float ty = floorY / dir.y;
-        if (dir.y > 0.0) lo = max(lo, ty);
-        else hi = min(hi, ty);
-    } else if (floorY > 0.0) {
+        float ta = y0 / dir.y, tb = y1 / dir.y;
+        lo = max(lo, min(ta, tb));
+        hi = min(hi, max(ta, tb));
+    } else if (y0 > 0.0 || y1 < 0.0) {
         return;
     }
     if (hi <= lo) return;
-    vec3 inv = 1.0 / max(vec3(c.w, hgt, c.w), vec3(1e-3));
-    heroChordPart(heroInside(heroQuadric(dir * inv / HERO_SKIRT_BOUND, c.xyz * inv / HERO_SKIRT_BOUND), lo, hi), 0.0, 0.0, kind, 0.0);
+    vec3 inv = vec3(1.0, 0.0, 1.0) / max(c.w, 1e-3);
+    heroChordPart(heroInside(heroQuadric(dir * inv, c.xyz * inv), lo, hi), 0.0, 0.0, kind, 0.0);
 }
 
 // the support of the loaded fire plume along t·dir within [lo, hi] (PlumeShape.span, its Java twin): each piece of the path
@@ -667,8 +696,8 @@ void heroChord(vec3 dir, float lo, float hi) {
         vec2 bound = heroInside(vec3(qr.x / (rm * rm), qr.y, qr.z / (rm * rm)), slab.x, slab.y);
         heroChordPart(bound, 0.0, 0.0, 1.0, 0.0);
     }
-    heroFlatChord(dir, heroT(5), heroT(6).x, heroT(6).y, 2.0, lo, hi, heroT(12).z);
-    heroFlatChord(dir, heroT(13), heroT(14).x, heroT(14).y, 3.0, lo, hi, heroT(12).w);
+    heroFlatChord(dir, heroT(5), heroT(6).y, 2.0, lo, hi);
+    heroFlatChord(dir, heroT(13), heroT(14).y, 3.0, lo, hi);
 }
 
 // Light cache (fx_hero_light, PallPass): every volume's light depths of its smooth envelope, baked once a frame at
@@ -692,14 +721,23 @@ float heroLightR() {
 vec4 heroLightDepths(vec3 p, int g) {
     float R = heroLightR(), h2 = 0.15 * R, h3 = 0.3 * R;
     if (g == 0) {
-        float sun = 0.0, away = 0.0;
-        if (PallSun.w > 0.0) {
-            sun = heroSmoothSum(p + gSun * h3) * (h3 - h2) + heroSmoothSum(p + gSun * (0.6 * R)) * (0.5 * R)
-                    + heroSmoothSum(p + gSun * (1.4 * R)) * (0.9 * R) + heroCapAbove(p, gSun, 2.3 * R);
-            away = heroSmoothSum(p - gSun * (0.5 * R)) * R;
+        // the envelope's samples in one loop the compiler keeps a loop (each inlines the whole envelope: nine written out took
+        // AMD's compiler 66 KB of code against 48): q 0-2 toward the sun, 3 away from it, 4-6 up, 7-8 down, each at its distance
+        // standing for its length. The bound adds int(min(PallHeroes, 0.0)), always 0 (the frame's hero count), which the
+        // compiler cannot fold: with a constant bound it unrolls the loop and inlines the envelope nine times again
+        vec4 s = vec4(0.0);
+        for (int q = PallSun.w > 0.0 ? 0 : 4; q < 9 + int(min(PallHeroes, 0.0)); q++) {
+            vec3 dir = q < 3 ? gSun : q == 3 ? -gSun : q < 7 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, -1.0, 0.0);
+            float at = q == 0 || q == 4 ? h3 : q == 1 || q == 5 ? 0.6 * R : q == 2 ? 1.4 * R : q == 3 ? 0.5 * R : q == 7 ? 0.4 * R : 1.2 * R;
+            float len = q == 0 || q == 4 ? h3 - h2 : q == 1 ? 0.5 * R : q == 2 ? 0.9 * R : q == 5 ? 0.4 * R : q == 7 ? 0.6 * R : R;
+            float v = heroSmoothSum(p + dir * at) * len;
+            if (q < 3) s.x += v;
+            else if (q == 3) s.w += v;
+            else if (q < 7) s.y += v;
+            else s.z += v;
         }
-        float up = heroSmoothSum(p + vec3(0.0, h3, 0.0)) * (h3 - h2) + heroSmoothSum(p + vec3(0.0, 0.6 * R, 0.0)) * (0.4 * R)
-                + heroSmoothSum(p + vec3(0.0, 1.2 * R, 0.0)) * R;
+        float sun = s.x, away = s.w, up = s.y;
+        if (PallSun.w > 0.0) sun += heroCapAbove(p, gSun, 2.3 * R);
         // sky from above: a high cap hides only its share of the dome, R² / (R² + H²) (est.: a disc seen from below), so the
         // sky's depth takes the cap's depth through that share, not whole (a cap 50 m wide 200 m up hides ~6 % of the sky)
         float capUp = heroCapAbove(p, vec3(0.0, 1.0, 0.0), 2.2 * R);
@@ -707,15 +745,14 @@ vec4 heroLightDepths(vec3 p, int g) {
             float H = heroT(0).y - p.y, dome = R * R / (R * R + H * H);
             up += -log(1.0 - dome + dome * exp(-min(capUp, 30.0)));
         }
-        float down = heroSmoothSum(p - vec3(0.0, 0.4 * R, 0.0)) * (0.6 * R) + heroSmoothSum(p - vec3(0.0, 1.2 * R, 0.0)) * R;
-        return vec4(sun, up, down, away);
+        return vec4(sun, up, s.z, away);
     }
     vec4 d = vec4(0.0);
     if (g == 1 && !gMatter && gSun.y > 0.05) {
         // light from below: the sunlit ground under the point, shaded by the matter between that ground and the sun (three
         // samples up the sun's ray to the cap's top), not by the column through the point: that put every point under a thick
         // cap in the ground's full shadow, a flat black underside (street view: sRGB 16 over a quarter of the frame)
-        float groundY = heroT(5).y, topY = heroT(0).y + heroT(1).x;
+        float groundY = heroGround(p.xz).x, topY = heroT(0).y + heroT(1).x;
         vec3 g0 = vec3(p.x, groundY, p.z);
         float L = max(topY - groundY, 1.0) / gSun.y;
         d.x = (heroSmoothSum(g0 + gSun * (0.17 * L)) + heroSmoothSum(g0 + gSun * (0.5 * L)) + heroSmoothSum(g0 + gSun * (0.83 * L)))
@@ -857,10 +894,13 @@ vec3 heroSig(vec3 p, float cone, out float sg) {
                 sig.y = heroStemPeak(st.y) * heroErode(1.0 - st.x * st.x, n, 0.5) * (1.0 - smoothstep(0.85, 1.0, st.y)) / 0.75;
             }
         }
+        // the low parts' billows ride over the ground under them as their dust does
+        vec2 gy = vec2(0.0);
+        if (!gMatter) gy = heroLowGround(p);
         if (!gMatter && heroT(6).y > 0.0) {
-            float k = heroSkirtD(p);
+            float k = heroSkirtD(p, gy);
             if (k < 1.0) {
-                vec3 c = (p - heroT(5).xyz) / max(2.0 * heroT(6).x, 1.0) * 0.5 + vec3(0.77, 0.19, 0.43) + seed;
+                vec3 c = (p - vec3(heroT(5).x, gy.x, heroT(5).z)) / max(2.0 * heroT(6).x, 1.0) * 0.5 + vec3(0.77, 0.19, 0.43) + seed;
                 float n = texture(PallNoise, c).b;
                 sig.z = heroT(6).y * heroErode(1.0 - k * k, n, 0.5) / 0.75;
             }
@@ -868,9 +908,9 @@ vec3 heroSig(vec3 p, float cone, out float sg) {
         // wave-lifted ground dust: thin, eroded by its own noise riding with it, surface dust albedo (the stem's)
         sg = 0.0;
         if (!gMatter && heroT(14).y > 0.0) {
-            float k = heroGroundD(p);
+            float k = heroGroundD(p, gy);
             if (k < 1.0) {
-                vec3 c = (p - heroT(13).xyz) / max(2.0 * heroT(14).x, 1.0) * 0.5 + vec3(0.29, 0.83, 0.57) + seed;
+                vec3 c = (p - vec3(heroT(13).x, gy.x, heroT(13).z)) / max(2.0 * heroT(14).x, 1.0) * 0.5 + vec3(0.29, 0.83, 0.57) + seed;
                 float n = texture(PallNoise, c).g;
                 sg = heroT(14).y * heroErode(1.0 - k * k, n, 0.5) / 0.75;
             }

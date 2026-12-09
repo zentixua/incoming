@@ -603,6 +603,8 @@ public final class PallPass {
         public int mushroomCount;
         /** Hero volumes in the table's row {@link MushroomField#HERO_ROW} ({@code HeroVolumes}, {@code hero.glsl}), and count. */
         public int heroCount;
+        /** Rows of the clouds' ground blocks ({@link MushroomField#GROUND_ROW}, {@code LowGround}) this frame holds. */
+        public int groundRows;
         /**
          * Sky light on hero volumes, linear (white horizontal wall = 1): the puffs' law, light on matter under open sky as on
          * blocks there (FarView.sky: the light map's open-sky value with the clouds' tint) less the sun's share on that wall,
@@ -1092,6 +1094,13 @@ public final class PallPass {
             mushroomBuffer.clear();
             mushroomBuffer.put(f.mushrooms, from, MushroomField.WIDTH * rows * 4).flip();
             GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, MushroomField.HERO_ROW, MushroomField.WIDTH, rows, GL11.GL_RGBA, GL11.GL_FLOAT, mushroomBuffer);
+            // the ground under the clouds' low dust (LowGround)
+            if (f.groundRows > 0) {
+                mushroomBuffer.clear();
+                mushroomBuffer.put(f.mushrooms, MushroomField.GROUND_ROW * MushroomField.WIDTH * 4, MushroomField.WIDTH * f.groundRows * 4).flip();
+                GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, MushroomField.GROUND_ROW, MushroomField.WIDTH, f.groundRows, GL11.GL_RGBA,
+                        GL11.GL_FLOAT, mushroomBuffer);
+            }
             // the tile headers and the pool's filled rows (HeroTiles: a raid's peak fills 55 of 96, a lone strike 4)
             int lists = MushroomField.HERO_ROW + MushroomField.HERO_ROWS, listRows = HeroTiles.rowsUsed();
             mushroomBuffer.clear();

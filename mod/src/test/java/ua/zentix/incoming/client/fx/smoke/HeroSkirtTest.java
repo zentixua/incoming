@@ -172,75 +172,91 @@ class HeroSkirtTest {
         }
     }
 
-    /** The low parts' lowest drawn height (skirt and ground dust with matter: the base less the height, cut at its floor). */
-    private static double lowBottom(float[] out) {
-        double bottom = Double.POSITIVE_INFINITY;
-        for (int k = 0; k < 2; k++) {
-            int c = (k == 0 ? 5 : 13) * 4, h = (k == 0 ? 6 : 14) * 4;
-            if (!(out[h + 1] > 0)) continue;
-            bottom = Math.min(bottom, Math.max(out[c + 1] - out[h], Math.min(out[c + 1], out[12 * 4 + 2 + k])));
-        }
-        return bottom;
+    /** A town whose streets lie 2 m below its yards, and from x = 80 m a meadow 6 m below it (the 08.12 screens). */
+    private static double town(double x, double z) {
+        if (x >= 80) return -6;
+        return Math.floorMod((long) Math.floor(z), 24) < 6 ? -2 : 0;
     }
 
-    /**
-     * Bank strikes beside a river 1.5 m below the bank, 3, 6 and 14 m wide, from 8 to 42 m out, the wind toward, along and
-     * away from it or calm, from 1 to 60 s; and a roof strike 10 m over a street with a river 1 m lower beyond 20 m: no low
-     * part's mirror reaches under the water, where the composite lays it as seen through the surface (review of #873: water
-     * read at the burst's cells or at the clumps' centres missed rivers between them, 6-49 m of dust drawn under a river).
-     * The river is the lowest ground here, so nothing may be drawn below its surface.
-     */
-    @Test
-    void theMirrorNeverReachesUnderARiver() {
-        double[][] rivers = {{8, 3, -1.5}, {15, 6, -1.5}, {28, 14, -1.5}};
-        double[][] winds = {{4, 0}, {0, 4}, {-4, 0}, {0, 0}};
-        for (double[] r : rivers)
-            for (double[] w : winds) {
-                GroundDust.Relief relief = (x, z) -> x > r[0] && x < r[0] + r[1] ? r[2] : 0;
-                check("river " + r[1] + " m at " + r[0] + " m, wind " + w[0] + "," + w[1], relief, r[2], w);
-            }
-        check("roof over a street and a river", (x, z) -> Math.hypot(x, z) < 4 ? 0 : x > 20 ? -11 : -10, -11, new double[]{0, 0});
-    }
-
-    private static void check(String what, GroundDust.Relief relief, double river, double[] wind) {
-        CloudModel.Air air = new CloudModel.Air(CloudModel.N_STANDARD, wind[0], wind[1], 0.1, (int) Stability.C, 0.5);
+    private static GroundDust.Ground ground(GroundDust.Relief relief) {
         double[][] h = new double[GroundDust.SECTORS][GroundDust.BANDS.length];
         for (int k = 0; k < GroundDust.SECTORS; k++)
             for (int b = 0; b < GroundDust.BANDS.length; b++) {
-                double phi = 2 * Math.PI * (k + 0.5) / GroundDust.SECTORS, rb = GroundDust.BANDS[b];
-                h[k][b] = relief.at(rb * Math.cos(phi), rb * Math.sin(phi));
+                double phi = 2 * Math.PI * (k + 0.5) / GroundDust.SECTORS, r = GroundDust.BANDS[b];
+                h[k][b] = relief.at(r * Math.cos(phi), r * Math.sin(phi));
             }
-        GroundDust.Ground g = new GroundDust.Ground(GroundDust.Ground.filled(1), GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), h, relief);
-        CloudModel m = new CloudModel(BlastSource.of(WeaponType.DRONE, false), air, false, 0, g);
-        for (double t : new double[]{1, 2, 5, 10, 20, 45, 60}) {
-            if (t >= m.life()) break;
-            float[] out = write(m, t);
-            double bottom = lowBottom(out);
-            if (Double.isInfinite(bottom)) continue;
-            assertTrue(bottom >= river - 1e-3, what + ", " + t + " s: low dust drawn down to " + bottom + ", under the water at " + river);
-        }
+        return new GroundDust.Ground(GroundDust.Ground.filled(1), GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), h, relief);
+    }
+
+    /** Whether the ground at x, z is level 6 m around it (wider than the narrow streets and river). */
+    private static boolean wide(GroundDust.Relief relief, double x, double z) {
+        double v = relief.at(x, z);
+        return relief.at(x + 6, z) == v && relief.at(x - 6, z) == v && relief.at(x, z + 6) == v && relief.at(x, z - 6) == v;
     }
 
     /**
-     * The mirror follows the dust down: a hilltop burst whose ground falls 0.3 m/m beyond 12 m, its wave dust drained down the
-     * flanks, draws the dust below its base down to the lowest surface it rests on; on level ground nothing lies below the base.
+     * The low dust lies on the ground under it wherever it is ({@link LowGround}, {@code hero.glsl} heroGround): over a town and
+     * the meadow 6 m below it, a hill's flank falling 0.3 m/m and a bank beside a river 1.5 m below it, a cruise missile, a
+     * Shahed-136 and a bunker-buster 10 m down, the wind 1, 2 and 4 m/s carrying it over the lower ground, from 10 s to 2 min:
+     * in every column with dust its matter begins on the ground (within 0.5 m: it fills down to the lowest surface around a node),
+     * stands no taller over the ground it stands on than its part's own height (over level ground, that ground), nothing is drawn
+     * under the grid's floor, and that floor is at or below every surface at least its lattice step wide (the 6 m streets and river while the step is 6 m or less, to a
+     * dust 480 m across; the wider ground beside them always). One flat shape
+     * with one floor hung over the meadow with its bottom 3.9 m up and its top a level plane (cruise missile, 1 m/s, 10 s).
      */
     @Test
-    void theMirrorFollowsTheDustDownAHill() {
-        CloudModel.Air wind = new CloudModel.Air(CloudModel.N_STANDARD, 4, 0, 0.1, (int) Stability.C, 0.5);
-        double[][] h = new double[GroundDust.SECTORS][GroundDust.BANDS.length];
-        for (double[] row : h) for (int b = 0; b < row.length; b++) row[b] = GroundDust.BANDS[b] <= 12 ? 0 : -0.3 * (GroundDust.BANDS[b] - 12);
-        GroundDust.Relief hill = (x, z) -> {
-            double r = Math.hypot(x, z);
-            return r <= 12 ? 0 : -0.3 * (r - 12);
-        };
-        CloudModel m = new CloudModel(BlastSource.of(WeaponType.DRONE, false), wind, false, 0,
-                new GroundDust.Ground(GroundDust.Ground.filled(1), GroundDust.Ground.filled(0), GroundDust.Ground.filled(0), h, hill));
-        float[] out = write(m, 20);
-        assertTrue(lowBottom(out) < -20, "20 s: the low dust drawn down to " + lowBottom(out) + " only, its dust 38 m down the flank");
-        GroundDust.Ground level = new GroundDust.Ground(GroundDust.Ground.filled(1), GroundDust.Ground.filled(0), GroundDust.Ground.filled(0),
-                GroundDust.Ground.filled(0), (x, z) -> 0);
-        float[] flat = write(new CloudModel(BlastSource.of(WeaponType.DRONE, false), AIR, false, 0, level), 5);
-        assertEquals(flat[5 * 4 + 1], flat[12 * 4 + 2], 1e-4, "level ground: the skirt's floor is its base");
+    void lowDustLiesOnTheGroundUnderIt() {
+        GroundDust.Relief hill = (x, z) -> Math.hypot(x, z) <= 12 ? 0 : -0.3 * (Math.hypot(x, z) - 12);
+        GroundDust.Relief river = (x, z) -> x > 15 && x < 21 ? -1.5 : 0;
+        GroundDust.Relief[] reliefs = {HeroSkirtTest::town, hill, river};
+        String[] names = {"town over a meadow", "hill", "river bank"};
+        int columns = 0;
+        for (int r = 0; r < reliefs.length; r++)
+            for (double wind : new double[]{1, 2, 4})
+                for (WeaponType w : new WeaponType[]{WeaponType.MISSILE, WeaponType.DRONE, WeaponType.BUNKER}) {
+                    GroundDust.Relief relief = reliefs[r];
+                    CloudModel.Air air = new CloudModel.Air(CloudModel.N_STANDARD, wind, 0, 0.1, (int) Stability.D, 0.5);
+                    CloudModel m;
+                    if (w == WeaponType.BUNKER) {
+                        ua.zentix.incoming.warhead.BuriedBlast law = new ua.zentix.incoming.warhead.BuriedBlast(WeaponType.BUNKER.spec().warheadTnt(), 10);
+                        m = CloudModel.buried(BlastSource.buried(-10, 0), air, law, false, ground(relief))
+                                .ejecta(law, ua.zentix.incoming.warhead.GroundMaterial.DIRT);
+                    } else m = new CloudModel(BlastSource.of(w, false), air, false, 0, ground(relief));
+                    for (double t : new double[]{10, 30, 60, 120}) {
+                        if (t >= m.life()) break;
+                        float[] out = new float[HeroShape.TEXELS * 4];
+                        if (!HeroShape.write(m, t, W, W, W, 1, true, HeroShape.SKIRT_FINE, out, 0)) continue;
+                        double reach = 0, tallest = 0;
+                        for (int c : new int[]{20, 52}) {
+                            if (!(out[c + 5] > 0)) continue;
+                            reach = Math.max(reach, Math.max(Math.abs(out[c]), Math.abs(out[c + 2])) + out[c + 3]);
+                            tallest = Math.max(tallest, out[c + 4]);
+                        }
+                        if (reach == 0) continue;
+                        LowGround grid = new LowGround();
+                        grid.build((bx, bz) -> relief.at(bx + 0.5, bz + 0.5), -reach, -reach, reach, reach, 0, 0);
+                        String what = names[r] + ", " + w + ", wind " + wind + ", " + t + " s";
+                        // the grid reads surfaces a lattice step wide or wider: the 6 m streets and river below that step
+                        boolean read = LowGround.step(grid.half()) <= 6;
+                        for (double x = -reach; x <= reach; x += reach / 24)
+                            for (double z = -reach; z <= reach; z += reach / 6) {
+                                double g = grid.at(x, z), f = grid.floorAt(x, z), surface = relief.at(x, z), bottom = Double.NaN, top = Double.NaN;
+                                if (read) assertTrue(f <= surface + 1e-6, what + ", x " + x + ", z " + z + ": the grid's floor " + f + " over the surface " + surface);
+                                for (double y = f - 2; y < Math.max(g, surface) + tallest + 8; y += 0.1) {
+                                    if (!(HeroShape.lowSmooth(out, 0, x, y, z, g, f) > 0)) continue;
+                                    if (Double.isNaN(bottom)) bottom = y;
+                                    top = y;
+                                }
+                                if (Double.isNaN(bottom)) continue;
+                                columns++;
+                                assertTrue(bottom >= f - 1e-9, what + ", x " + x + ": dust drawn under the floor");
+                                if (wide(relief, x, z) && Math.abs(g - surface) < 0.05) assertTrue(top - surface <= tallest + 0.1, what + ", x " + x
+                                        + ": over level ground the dust stands " + (top - surface) + " m, its part " + tallest + " m tall");
+                                if (read || wide(relief, x, z)) assertTrue(bottom <= surface + 0.5, what + ", x " + x + ": the dust begins " + (bottom - surface) + " m over the ground");
+                                assertTrue(top - g <= tallest + 0.1, what + ", x " + x + ": the dust stands " + (top - g) + " m over its stand, its part " + tallest + " m tall");
+                            }
+                    }
+                }
+        assertTrue(columns > 5000, "columns with dust checked: " + columns);
     }
 }
