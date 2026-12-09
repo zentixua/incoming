@@ -101,7 +101,7 @@ class SamLaunchTrailTest {
         }
     }
 
-    private interface Check {
+    interface Check {
         void accept(TrailPoints points, FxQuads quads, FarView view) throws Exception;
     }
 
@@ -110,7 +110,7 @@ class SamLaunchTrailTest {
      * the first 10 m of the climb, two later points flagged as the share flickers over uneven ground beneath), drawn seconds after
      * the launch by the far view into a layer's quads.
      */
-    private static void scene(boolean clouds, double seconds, Check check) throws Exception {
+    static void scene(boolean clouds, double seconds, Check check) throws Exception {
         UUID id = UUID.randomUUID();
         Air before = FarFlightView.air;
         Air air = new Air(new Wind(-1.98, 12), Stability.C, 0.5);
@@ -198,9 +198,11 @@ class SamLaunchTrailTest {
             double[][] c = new double[4][5];
             for (int k = 0; k < 4; k++) {
                 long p = start + k * (long) FxQuads.VERTEX;
-                c[k][0] = MemoryUtil.memGetFloat(p);
-                c[k][1] = MemoryUtil.memGetFloat(p + 4);
-                c[k][2] = MemoryUtil.memGetFloat(p + 8);
+                // the corner's real place, as fx.vsh takes it (Position / unfold: an end moved along its rays for its weight)
+                double unfold = Math.max(MemoryUtil.memGetShort(p + 26) / 32767.0, 1e-4);
+                c[k][0] = MemoryUtil.memGetFloat(p) / unfold;
+                c[k][1] = MemoryUtil.memGetFloat(p + 4) / unfold;
+                c[k][2] = MemoryUtil.memGetFloat(p + 8) / unfold;
                 double share = (MemoryUtil.memGetByte(p + 23) & 255) / 255.0, tau = RibbonNoise.tau(MemoryUtil.memGetByte(p + 35) & 255);
                 c[k][3] = share * (1 - Math.exp(-tau));
                 // the place along the trail: both corners of an end share it
@@ -242,7 +244,9 @@ class SamLaunchTrailTest {
     }
 
     private static boolean same(double[] a, double[] b) {
-        return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 1e-3;
+        // the unfold word is a 15-bit share (/32767): a real place comes back within ~2e-5 of its distance
+        double d = Math.abs(a[0]) + Math.abs(a[1]) + Math.abs(a[2]);
+        return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 1e-3 + 1e-4 * d;
     }
 
     private static void free(FxQuads quads) throws Exception {

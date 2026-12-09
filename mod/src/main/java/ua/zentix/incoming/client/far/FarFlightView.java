@@ -1314,7 +1314,7 @@ public final class FarFlightView {
     /**
      * Mitres node e1 between pieces e0–e1 and e1–e2 ({@link FarSprites.End#miterX}): both take the bisector of their across vectors
      * and the trail's mean direction for their shading; the side inside a sharp turn is shortened so neither piece's inner side
-     * folds (each keeps at least {@link #FOLD} of its length), as a bent tube's inner side crowds (pieces ending apart cross at a
+     * folds (each end takes at most {@link #FOLD} of its length), as a bent tube's inner side crowds (pieces ending apart cross at a
      * booster's turn to cruise and draw two layers shaded apart: thin straight lines across the trail). False — a hairpin
      * ({@link #HAIRPIN}).
      */
@@ -1336,7 +1336,12 @@ public final class FarFlightView {
         double t1x = (e1.x - e0.x) / l1, t1y = (e1.y - e0.y) / l1, t1z = (e1.z - e0.z) / l1;
         double t2x = (e2.x - e1.x) / l2, t2y = (e2.y - e1.y) / l2, t2z = (e2.z - e1.z) / l2;
         double toward = (t2x - t1x) * mx + (t2y - t1y) * my + (t2z - t1z) * mz, reach = e1.half() * scale;
-        double keep = sin > 1e-9 && reach > 0 ? Math.min(1, FOLD * Math.min(l1, l2) / (sin * reach)) : 1;
+        // each piece's length as the eye sees it, across the ray to the node: a piece seen nearly along itself is a sliver on
+        // screen however long it is, and its ends' edges turning by the bend cross inside the strip unless its inner side is that
+        // short (a quad whose end edges cross is a bow-tie, drawn twice: a needle across the column); never 0, which means no
+        // shortening at all
+        double keep = sin > 1e-9 && reach > 0 ? Math.clamp(FOLD * Math.min(seenLength(e1, t1x, t1y, t1z, l1), seenLength(e1, t2x, t2y, t2z, l2))
+                / (sin * reach), 1e-3, 1) : 1;
         e1.miterIn = keep < 1 ? (float) (toward >= 0 ? keep : -keep) : 0;
         double tx = t1x + t2x, ty = t1y + t2y, tz = t1z + t2z, tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
         if (tl > 1e-9) {
@@ -1347,6 +1352,14 @@ public final class FarFlightView {
         return true;
     }
 
+    /** Length l of a piece along the unit direction t as seen from the eye at node e: its part across the ray to e. */
+    static double seenLength(FarSprites.End e, double tx, double ty, double tz, double l) {
+        double r = Math.sqrt(e.x * e.x + e.y * e.y + e.z * e.z);
+        if (!(r > 1e-9)) return l;
+        double along = (tx * e.x + ty * e.y + tz * e.z) / r;
+        return l * Math.sqrt(Math.max(0, 1 - along * along));
+    }
+
     /** Least cosine between two pieces' across vectors that a mitre joins; a sharper turn (a hairpin) ends both as tubes do. */
     static final double HAIRPIN = -0.5;
     /** Most a mitred node widens its edge, ×: past a right angle the outer corner is bevelled. */
@@ -1355,8 +1368,12 @@ public final class FarFlightView {
     /** {@link #mitre}'s scratch (the render thread). */
     private static final double[] N1 = new double[3], N2 = new double[3];
 
-    /** A mitre keeps each piece's inner side at least this share of its length ({@link #mitre}). */
-    static final double FOLD = 0.5;
+    /**
+     * Share of a piece's seen length a mitre's inner side may take at each end ({@link #mitre}): a piece turning the same way at
+     * both ends gives its inner side to both, so the two leave it a fifth: at half each the end edges meet at its far end and
+     * perspective crosses them ({@code RibbonMitreTest.noMitredPieceTwistsAtAnySlant}).
+     */
+    static final double FOLD = 0.4;
 
     /** The piece a–b's own across vector (its direction × the ray to its middle, unit) into n; its length, m (0 — none). */
     private static double across(FarSprites.End a, FarSprites.End b, double[] n) {
@@ -1445,8 +1462,8 @@ public final class FarFlightView {
         double turn = ca >= HALF_TURN_COS && cb >= HALF_TURN_COS ? 0 : Math.acos(ca) + Math.acos(cb);
         int n = Math.min(CURVE_PIECES, (int) Math.ceil(Math.max(turn / CURVE_TURN, wide) - 1e-9));
         if (n <= 1) return SmokeRibbons.ribbon(view, out, a, b, seed, joint);
-        // the curve meets its nodes along their tangents: no chord corner there to widen or shorten (a straight neighbour turns
-        // at most its own CURVE_TURN share there, under 1 % of width)
+        // the curve meets its nodes along their tangents: no chord corner there to widen (a straight neighbour turns at most its own
+        // CURVE_TURN share there, under 1 % of width)
         tangentJoint(a);
         tangentJoint(b);
         // the piece's strip and end-on shares at its ends, as unsplit (End#strip, else its own): its end-on share is one capsule over
@@ -1483,7 +1500,11 @@ public final class FarFlightView {
         return strip;
     }
 
-    /** A mitred node joined along its tangent: its across vector unit, no inner side shortened. */
+    /**
+     * A mitred node joined along its tangent: its across vector unit; its inner side stays as short as the mitre made it, shared by
+     * both pieces: a trail turning on screen tighter than its half-width crowds its inner side along the curve too, and a curve's end
+     * sub-piece at full inner width would twist into a bow-tie, a needle across the column.
+     */
     private static void tangentJoint(FarSprites.End e) {
         if (Float.isNaN(e.miterX)) return;
         double m = Math.sqrt((double) e.miterX * e.miterX + (double) e.miterY * e.miterY + (double) e.miterZ * e.miterZ);
@@ -1492,7 +1513,6 @@ public final class FarFlightView {
             e.miterY /= (float) m;
             e.miterZ /= (float) m;
         }
-        e.miterIn = 0;
     }
 
     /** Cosine of the angle on the screen at end e between the directions t and c (unit, in the world): both across the ray to e. */
@@ -1539,10 +1559,11 @@ public final class FarFlightView {
     /** Most a {@link #curve} sub-piece turns from the next, radians: below this a corner on the drawn axis does not show. */
     static final double CURVE_TURN = Math.toRadians(8);
     /**
-     * Most a {@link #curve} sub-piece's strip widens from end to end. A strip's across place is interpolated over its quad's two
-     * triangles, so on a trapezoid it runs along the diagonal, the core (r − 1)/(r + 1) half-widths off the axis at a ratio r: a
-     * column's root widening 2.8× in one piece drew optical depth 2 where the law's tube gives 0.3. At 1.15, 0.07; the
-     * {@link #CURVE_PIECES} cap holds it to a 2.2× widening (the root's first sub-piece: 1.23, 0.10).
+     * Most a {@link #curve} sub-piece's strip widens from end to end. The strip's quad is projective across
+     * ({@code FarSprites.ribbon}: its ends at depths ∝ 1/half-width), so every other value it carries (the distance for the soft
+     * edge at the world, the place along for the noise, the light) is interpolated by width, not by distance: mid-piece it is
+     * off by (r − 1)/(r + 1) of its change along the piece at a ratio r. At 1.15, 7 %; the {@link #CURVE_PIECES} cap holds it to
+     * a 2.2× widening (the root's first sub-piece: 1.23, 10 %; a sub-piece 100 → 300 m away reads 158 m mid-piece for 150).
      */
     static final double CURVE_WIDEN = 1.15;
     private static final double HALF_TURN_COS = Math.cos(CURVE_TURN / 2);

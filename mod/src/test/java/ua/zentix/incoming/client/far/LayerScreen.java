@@ -72,7 +72,7 @@ final class LayerScreen {
             // the end-on blob as FarSprites lays it: its own strip pieces
             if (blobShare > 0) {
                 float jx = joint[0], jy = joint[1], jz = joint[2];
-                FarSprites.blob(this, a, b, blobMatter, blobAir, blobWA, blobWB, blobSigma, seed, view.pixel());
+                FarSprites.blob(this, a, b, blobMatter, blobAir, blobWA, blobWB, blobSigma, seed, view.pixel(), 0, 1, 0);
                 joint[0] = jx;
                 joint[1] = jy;
                 joint[2] = jz;

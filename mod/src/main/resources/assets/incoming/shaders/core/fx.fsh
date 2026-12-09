@@ -202,10 +202,38 @@ float ribbonValueVar(vec3 p) {
     return w.x * w.y * w.z / 12.0;
 }
 
+// fourth cumulant of ribbonValue at its place (RibbonNoise.valueCumulant): uniform lattice values (−1/120), each to the fourth
+// power of its smoothstep weight
+float ribbonValueCum(vec3 p) {
+    vec3 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    vec3 g = 1.0 - f;
+    vec3 w = g * g * g * g + f * f * f * f;
+    return -w.x * w.y * w.z / 120.0;
+}
+
 // weight of a noise octave whose cells span `cells` per pixel (RibbonNoise.octave): finer than two pixels a cell shimmers as the
 // noise boils, so it fades to its mean
 float ribbonOctave(float cells) {
     return 1.0 - smoothstep(0.25, 0.5, cells);
+}
+
+// the noise lattice turned against the strip's axes by RibbonNoise.TURN (cos, sin): sampled along the axis, an axis-aligned
+// value-noise lattice repeats once a cell (lumps strung at one period)
+const vec2 RIBBON_TURN = vec2(0.87758256, 0.47942554);
+
+vec2 ribbonTurn(vec2 p) {
+    return vec2(RIBBON_TURN.x * p.x - RIBBON_TURN.y * p.y, RIBBON_TURN.y * p.x + RIBBON_TURN.x * p.y);
+}
+
+// the tube's depth a view ray crosses, σ (RibbonNoise.DEPTH)
+const float RIBBON_DEPTH = 2.0;
+
+// The share of a noise octave's clump contrast a view ray keeps through the tube (RibbonNoise.through): across cells per σ, and
+// r — the strip's metres along per pixel over its metres across, 1/sine of the axis to the ray. A ray crossing the tube at that
+// sine runs RIBBON_DEPTH·σ/sine through it and averages its independent cells
+float ribbonThrough(float across, float r) {
+    return sqrt((1.0 + RIBBON_DEPTH * across) / (1.0 + RIBBON_DEPTH * across * r));
 }
 
 // standard normal distribution function (Abramowitz–Stegun 7.1.26)
@@ -214,6 +242,13 @@ float ribbonPhi(float x) {
     float erf = 1.0 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * exp(-z * z);
     if (x < 0.0) erf = -erf;
     return 0.5 * (1.0 + erf);
+}
+
+// E[max(0, mu + k·z)] for a standardized noise z of excess kurtosis kurt (RibbonNoise.mean, Edgeworth): the turned lattice samples
+// the noise on its lattice planes too, a few lattice values there, which clip less than a normal noise
+float ribbonClumpMean(float mu, float k, float kurt) {
+    float x = mu / k, phi = exp(-0.5 * x * x) * 0.39894228;
+    return mu * ribbonPhi(x) + k * phi * (1.0 + kurt / 24.0 * (x * x - 1.0));
 }
 
 // px: the pixel's footprint, metres along the matter and σ across (fwidth of the strip's coordinates); look, tau, edge: the
@@ -227,9 +262,12 @@ float ribbonAlpha(vec2 uv, float scale, vec3 look, float tau, float edge, vec2 p
     // share is under a thousandth is not evaluated (below the 8-bit step: a thin trail is all fine, a wide one all coarse). One
     // loop body over the fields with bounds the compiler cannot fold: three inlined copies of the noise doubled the program's
     // AMD code (tools/amd_shader_check.py)
+    // the strip's metres along over its metres across per pixel (σ in metres: cells per σ × a cell's length, the same at every level)
+    float r = max(px.x / max(px.y * RIBBON_ACROSS * RIBBON_LENGTH * pow(RIBBON_STEP, level), 1e-6), 1.0);
     float n = 0.0;
     float w = 0.0;
     float spread = 0.0;
+    float cum = 0.0;
     float detail = 0.0;
     int first = 0;
     int last = 2;
@@ -240,16 +278,18 @@ float ribbonAlpha(vec2 uv, float scale, vec3 look, float tau, float edge, vec2 p
         if (k == 1) share = coarse;
         float kf = base + float(k);
         float span = RIBBON_LENGTH * pow(RIBBON_STEP, kf), a = uv.y / span;
-        // across cells per σ: the trail's width over this field's length, a lump as wide as long; the axis at a cell's middle
+        // across cells per σ: the trail's width over this field's length, a lump as wide as long; the axis half a cell off the lattice's origin
         float across = RIBBON_ACROSS * pow(RIBBON_STEP, level - kf);
         float cells = max(px.x / span, px.y * across);
         float fine = ribbonOctave(2.0 * cells);
-        vec3 q = vec3(y * across + 0.5, a, t + 31.0 * kf);
+        vec3 q = vec3(ribbonTurn(vec2(y * across + 0.5, a)), t + 31.0 * kf);
         vec3 q2 = 2.0 * q + 17.3;
         n += share * (0.65 * (ribbonValue(q) - 0.5) + 0.35 * fine * (ribbonValue(q2) - 0.5));
         spread += share * share * (0.4225 * ribbonValueVar(q) + 0.1225 * fine * fine * ribbonValueVar(q2));
+        float s2 = share * share, f2 = fine * fine;
+        cum += s2 * s2 * (0.17850625 * ribbonValueCum(q) + 0.01500625 * f2 * f2 * ribbonValueCum(q2));
         w += share * ribbonValue(vec3(a * 1.3, t, 50.0 + 31.0 * kf));
-        detail += share * ribbonOctave(cells);
+        detail += share * ribbonOctave(cells) * ribbonThrough(across, r);
     }
     // a field left out carries a share under a thousandth: the kept one stands for the whole
     float kept = 1.0;
@@ -258,14 +298,14 @@ float ribbonAlpha(vec2 uv, float scale, vec3 look, float tau, float edge, vec2 p
     n /= kept;
     w /= kept;
     detail /= kept;
+    float kurt = cum / (spread * spread);
     spread = sqrt(spread) / kept;
     float yw = y + RIBBON_WOBBLE * 2.0 * (w - 0.5);
     float e = clamp((1.0 - abs(uv.x)) / 0.25, 0.0, 1.0);
     float profile = exp(-0.5 * yw * yw) * e * e * (3.0 - 2.0 * e);
-    float k = RIBBON_CONTRAST + RIBBON_CONTRAST_AGE * sparse, mu = 1.0 - RIBBON_SHIFT * sparse, x = mu / k;
-    float mean = mu * ribbonPhi(x) + k * exp(-0.5 * x * x) * 0.39894228;
+    float k = RIBBON_CONTRAST + RIBBON_CONTRAST_AGE * sparse, mu = 1.0 - RIBBON_SHIFT * sparse;
     // the clumps where the first octave resolves; their mean, 1, where it is finer than the pixel
-    float clump = max(0.0, mu + k * n / spread) / mean;
+    float clump = max(0.0, mu + k * n / spread) / ribbonClumpMean(mu, k, kurt);
     return 1.0 - exp(-tau * profile * mix(1.0, clump, detail));
 }
 
@@ -276,10 +316,13 @@ vec2 ribbonSunLump(vec2 uv, float scale, vec3 look, float edge, vec2 sun, vec2 p
     float sparse = look.x, t = look.y * RIBBON_BOIL + look.z * 7.1;
     float y = uv.x * edge, level = scale * (RIBBON_LEVELS - 1.0);
     float base = min(floor(level), RIBBON_LEVELS - 2.0), coarse = level - base;
+    float r = max(px.x / max(px.y * RIBBON_ACROSS * RIBBON_LENGTH * pow(RIBBON_STEP, level), 1e-6), 1.0);
     float n = 0.0;
     float spread = 0.0;
     float here = 0.0;
     float spreadHere = 0.0;
+    float cum = 0.0;
+    float cumHere = 0.0;
     float detail = 0.0;
     int first = 0;
     int last = 2;
@@ -292,13 +335,16 @@ vec2 ribbonSunLump(vec2 uv, float scale, vec3 look, float edge, vec2 sun, vec2 p
         float span = RIBBON_LENGTH * pow(RIBBON_STEP, kf);
         float across = RIBBON_ACROSS * pow(RIBBON_STEP, level - kf);
         float cells = max(px.x / span, px.y * across);
-        vec3 q0 = vec3(y * across + 0.5, uv.y / span, t + 31.0 * kf);
-        vec3 q = q0 + vec3(0.5 * sun.x, 0.5 * sun.y, 0.0);
+        vec3 q0 = vec3(ribbonTurn(vec2(y * across + 0.5, uv.y / span)), t + 31.0 * kf);
+        vec3 q = q0 + vec3(ribbonTurn(0.5 * sun), 0.0);
         n += share * 0.65 * (ribbonValue(q) - 0.5);
         spread += share * share * 0.4225 * ribbonValueVar(q);
+        float s4 = share * share * share * share * 0.17850625;
+        cum += s4 * ribbonValueCum(q);
         here += share * 0.65 * (ribbonValue(q0) - 0.5);
         spreadHere += share * share * 0.4225 * ribbonValueVar(q0);
-        detail += share * ribbonOctave(cells);
+        cumHere += s4 * ribbonValueCum(q0);
+        detail += share * ribbonOctave(cells) * ribbonThrough(across, r);
     }
     float kept = 1.0;
     if (coarse < 0.001) kept = 1.0 - coarse;
@@ -306,12 +352,12 @@ vec2 ribbonSunLump(vec2 uv, float scale, vec3 look, float edge, vec2 sun, vec2 p
     n /= kept;
     here /= kept;
     detail /= kept;
+    float kurt = cum / (spread * spread), kurtHere = cumHere / (spreadHere * spreadHere);
     spread = sqrt(spread) / kept;
     spreadHere = sqrt(spreadHere) / kept;
-    float k = RIBBON_CONTRAST + RIBBON_CONTRAST_AGE * sparse, mu = 1.0 - RIBBON_SHIFT * sparse, x = mu / k;
-    float mean = mu * ribbonPhi(x) + k * exp(-0.5 * x * x) * 0.39894228;
-    float toward = mix(1.0, max(0.0, mu + k * n / spread) / mean, detail);
-    float at = mix(1.0, max(0.0, mu + k * here / spreadHere) / mean, detail);
+    float k = RIBBON_CONTRAST + RIBBON_CONTRAST_AGE * sparse, mu = 1.0 - RIBBON_SHIFT * sparse;
+    float toward = mix(1.0, max(0.0, mu + k * n / spread) / ribbonClumpMean(mu, k, kurt), detail);
+    float at = mix(1.0, max(0.0, mu + k * here / spreadHere) / ribbonClumpMean(mu, k, kurtHere), detail);
     return vec2(toward, toward - at);
 }
 
@@ -326,7 +372,9 @@ vec2 ribbonSunLump(vec2 uv, float scale, vec3 look, float edge, vec2 sun, vec2 p
 // depth is the slab's two-stream transmission, so white smoke's far side is grey, soot's dark
 const float RIBBON_SUN_DEPTH = 0.5;
 const float RIBBON_SUN_G = 0.4117647;
-const float RIBBON_RELIEF = 0.5;
+// the tube's matter over half a clump cell per its centre depth and density e^(−z²/2), √(ln 2/π) (RibbonNoise.RELIEF): a lump's
+// relief is about one optical depth at any thickness
+const float RIBBON_RELIEF = 0.4697186;
 // the beam's path along the tube toward the sun, σ (RibbonNoise.SUN_PATH; not physical)
 const float RIBBON_SUN_PATH = 7.0;
 // the sun's sine to the axis below which the beam along the trail averages its clumps, 1/(RIBBON_ACROSS·RIBBON_SUN_PATH)
@@ -339,15 +387,15 @@ float ribbonSun(float y, float tau, float sp, float sv, float f, float s, float 
     float z = log2(x / (1.0 - x)) * 0.6931472 / 1.702;
     float q = y * sp + z * sv;
     float b2 = max(y * y + z * z - q * q, 0.0);
-    // presentation: the lump toward the light holds more or less than the matter shown (rise), a part RIBBON_RELIEF of the local
-    // column's depth: a lump's far flank in its shade, its sunward flank lit
+    // presentation: the lump toward the light holds more or less than the matter shown (rise) times the tube's matter over half a
+    // cell there (RIBBON_RELIEF): a lump's far flank in its shade, its sunward flank lit
     // the share of the tube's depth between the matter shown and f·L toward the sun, over f (RibbonNoise.sunShare)
     float crossed = 1.0 / (1.0 + exp(1.702 * q)), fl = max(f, 1e-4);
     float path = crossed - 1.0 / (1.0 + exp(1.702 * (q + fl * RIBBON_SUN_PATH)));
     // nearer the axis than RIBBON_SUN_ALONG the beam along the trail averages its clumps, spread √(f/RIBBON_SUN_ALONG), and the
     // relief fades to the share of the tube the beam crosses (RibbonNoise.sunShare)
     float along = min(fl / RIBBON_SUN_ALONG, 1.0), spread = sqrt(along);
-    float relief = RIBBON_RELIEF * ty * rise * spread * (crossed + (1.0 - crossed) * along);
+    float relief = RIBBON_RELIEF * ty * exp(-0.5 * z * z) * rise * spread * (crossed + (1.0 - crossed) * along);
     // one thin lump sunward takes off at most its own share of the beam's depth: 1 across the tube, RIBBON_SUN_ALONG of the path
     // along the trail (RibbonNoise.sunShare)
     float column = tau * exp(-0.5 * b2) * path / fl * (1.0 + (lump - 1.0) * spread), share = along * (RIBBON_SUN_ALONG + (1.0 - RIBBON_SUN_ALONG) * along);
@@ -411,15 +459,19 @@ void main() {
         soft = nearest < 0.95 ? 1.0 : 0.0;
         tex = particle(texCoord0, dx, dy, soft, lod);
     } else if (abs(nearest - RIBBON_MODE) < 0.004) {
+        float sunW = FxSun.w;
         float alpha = ribbonAlpha(texCoord0, opacity, ribbonLook, ribbonTau, ribbonEdge, vec2(fwidth(texCoord0.y), fwidth(texCoord0.x) * ribbonEdge));
         // the direct light's part across the tube in the strip's axes, interpolated from its vertices (FarSprites.sunWord)
         // (the sun along the tube, f → 0: its side across is no longer defined and ribbonSun needs none)
         float f = length(ribbonSunAcross.xy), lit = 1.0;
-        if (FxSun.w > 0.0) {
+        if (sunW > 0.0 && ribbonSunAcross.z < -1.004) {
+            // an end-on capsule (FarSprites.meanWord: −128 along the trail): its matter's mean share of the light around its axis
+            lit = 1.0 - sunW + sunW * clamp(ribbonSunAcross.y, 0.0, 1.0);
+        } else if (sunW > 0.0) {
             vec2 px = vec2(fwidth(texCoord0.y), fwidth(texCoord0.x) * ribbonEdge);
             vec2 lump = ribbonSunLump(texCoord0, opacity, ribbonLook, ribbonEdge, vec2(ribbonSunAcross.x, ribbonSunAcross.z), px);
             vec2 side = f > 1e-4 ? ribbonSunAcross.xy / f : vec2(1.0, 0.0);
-            lit = 1.0 - FxSun.w + FxSun.w * ribbonSun(texCoord0.x * ribbonEdge, ribbonTau, side.x, side.y, min(f, 1.0), fog, lump.x, lump.y);
+            lit = 1.0 - sunW + sunW * ribbonSun(texCoord0.x * ribbonEdge, ribbonTau, side.x, side.y, min(f, 1.0), fog, lump.x, lump.y);
         }
         tex = vec4(vec3(alpha * lit), alpha);
     } else if (nearest > 0.68) {
