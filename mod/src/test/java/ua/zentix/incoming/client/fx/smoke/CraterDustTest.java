@@ -12,25 +12,32 @@ import ua.zentix.incoming.warhead.BuriedBlast;
 import ua.zentix.incoming.warhead.GroundMaterial;
 
 /**
- * A blast cloud's low dust fills the crater its burst dug ({@link HeroShape#sink}), as deep below the ground as the low part
- * stands above it. The cloud's low parts end at the lowest surface their clumps rest on, read from the relief when the blast
- * arrived, before the crater is dug: without the crater's floor read again, the crater, the cloud's own source, is cut out of
- * the dust (six bunker-busters at one spot: the bomb hole clear air under a flat dust ceiling a few blocks over the eye).
+ * A blast cloud's low dust fills the crater its burst dug ({@link LowGround#lower}): the crater, dug after the blast arrived and
+ * read from the world as it is now, is a hollow under the ground the dust stands on, and the dust fills it down to its floor.
+ * Without the crater read again the crater, the cloud's own source, was cut out of the dust (six bunker-busters at one spot: the
+ * bomb hole clear air under a flat dust ceiling a few blocks over the eye); taken as the ground the whole layer stands on, the
+ * dust around it went under the ground.
  */
 class CraterDustTest {
     private static final float[] W = {0.6f, 0.55f, 0.5f};
     private static final CloudModel.Air AIR = new CloudModel.Air(CloudModel.N_STANDARD, 4, 0, 0.1, (int) Stability.C, 0.5);
 
-    /** The skirt's density at a point relative to the blast base: {@code hero.glsl heroFlatD} and {@code heroSmooth}'s skirt term. */
-    static double skirt(float[] o, double x, double y, double z) {
-        double qx = x - o[20], qy = y - o[21], qz = z - o[22], h = Math.max(o[24], 1e-3), w = o[50];
-        if (qy < 0 && y < w) return 0;
-        double rx = Math.hypot(qx, qz) / Math.max(o[23], 1e-3), ry = qy / h;
-        double k2 = Math.sqrt(rx * rx * rx * rx + ry * ry * ry * ry);
-        return o[25] * Math.max(1 - k2, 0);
+    /** A grid over the shape's low discs on level ground at the blast base (relative frame), read before the crater exists. */
+    static LowGround level(float[] o) {
+        LowGround g = new LowGround();
+        double r = Math.max(o[23], o[55]);
+        g.build((x, z) -> 0, -r, -r, r, r, 0, 0);
+        return g;
     }
 
-    /** A bomb 10 m down (λ 0.75) breaks out over level ground, the relief read before its crater: its skirt fills the crater. */
+    static double dust(float[] o, LowGround g, double x, double y) {
+        return HeroShape.lowSmooth(o, 0, x, y, 0, g.at(x, 0), g.floorAt(x, 0));
+    }
+
+    /**
+     * A bomb 10 m down (λ 0.75) breaks out over level ground, the relief read before its crater: its skirt fills the crater down
+     * to its floor, and the ground two cells past its rim keeps the dust it had.
+     */
     @Test
     void lowDustFillsTheCraterDugAfterTheBlastArrived() {
         BuriedBlast law = new BuriedBlast(WeaponType.BUNKER.spec().warheadTnt(), 10);
@@ -41,19 +48,27 @@ class CraterDustTest {
         for (double t : new double[]{2, 8, 16, 23, 45}) {
             float[] o = new float[HeroShape.TEXELS * 4];
             assertTrue(HeroShape.write(m, t, W, W, W, 1, true, HeroShape.SKIRT_FINE, o, 0));
-            double base = o[21];
-            assertEquals(0, base, 1e-3, t + " s: level ground, the skirt stands on it");
-            // over the crater's middle, near its floor or as deep as the skirt stands, whichever is higher: clear before
-            double x = 0, y = -0.9 * Math.min(-bottom, o[24]);
-            assertEquals(0, skirt(o, x, y, 0), 0, t + " s: before, the crater is cut out of the dust");
-            HeroShape.sink(o, 0, bottom);
-            assertEquals(bottom, o[50], 1e-4, t + " s: the skirt rests on the crater's floor");
-            double inside = skirt(o, x, y, 0), above = skirt(o, x, 0.5, 0);
+            LowGround g = level(o);
+            double cell = 2 * g.half() / (LowGround.N - 1), far = m.crater + 2 * cell;
+            double[] around = new double[8];
+            for (int k = 0; k < around.length; k++) around[k] = dust(o, g, far + k * cell / 2, 0.5);
+            // over the crater's middle, near its floor: clear before
+            double x = 0, y = 0.9 * bottom;
+            assertEquals(0, dust(o, g, x, y), 0, t + " s: before, the crater is cut out of the dust");
+            g.lower(0, 0, m.crater, bottom);
+            assertEquals(bottom, g.floorAt(0, 0), 1e-4, t + " s: the floor under the crater's middle is its floor");
+            for (double r = 0; r < m.crater; r += 0.5)
+                assertTrue(g.floorAt(r, 0) <= bottom + 1e-4, t + " s: the floor at " + r + " m is at or below the crater's, " + g.floorAt(r, 0));
+            double inside = dust(o, g, x, y), above = dust(o, g, x, 0.5);
             assertTrue(inside > 0.2 * above, t + " s: dust in the crater " + inside + " against " + above + " over its rim");
+            for (int k = 0; k < around.length; k++)
+                assertEquals(around[k], dust(o, g, far + k * cell / 2, 0.5), 1e-9, t + " s: the crater takes no dust off the ground "
+                        + (far + k * cell / 2) + " m out");
+            HeroShape.ground(o, 0, new float[LowGround.TEXELS * 4], 0, g, 0, 0, 0);
             assertTrue(o[41] <= bottom + 1e-3, t + " s: the box reaches the crater's floor, " + o[41]);
             // never up: a floor already lower stays
-            HeroShape.sink(o, 0, bottom + 3);
-            assertEquals(bottom, o[50], 1e-4, t + " s: a higher floor never lifts the dust's floor");
+            g.lower(0, 0, m.crater, bottom + 3);
+            assertEquals(bottom, g.floorAt(0, 0), 1e-4, t + " s: a higher floor never lifts the ground");
         }
     }
 
@@ -86,20 +101,21 @@ class CraterDustTest {
         assertEquals(0, bomb.ejecta(law, GroundMaterial.WATER).crater, 0, "a bomb under water digs none");
     }
 
-    /** No part with dust, no crater reading: nothing moves (a cloud without low parts, a crater with no loaded column). */
+    /** No crater reading moves no ground; a cloud without low parts keeps its bounds. */
     @Test
-    void sinkLeavesWhatHasNoFloor() {
+    void noReadingMovesNothing() {
         BuriedBlast law = new BuriedBlast(WeaponType.BUNKER.spec().warheadTnt(), 10);
         CloudModel m = CloudModel.buried(BlastSource.buried(-10, 0), AIR, law, false, GroundDust.Ground.BARE).ejecta(law, GroundMaterial.DIRT);
         float[] o = new float[HeroShape.TEXELS * 4];
         assertTrue(HeroShape.write(m, 8, W, W, W, 1, true, HeroShape.SKIRT_FINE, o, 0));
-        float[] before = o.clone();
-        HeroShape.sink(o, 0, Double.MAX_VALUE);
-        assertTrue(java.util.Arrays.equals(before, o), "no reading");
+        LowGround g = level(o);
+        g.lower(0, 0, m.crater, Double.MAX_VALUE);
+        assertEquals(0, g.min(), 0, "no reading");
         o[25] = 0;
         o[57] = 0;
         float[] empty = o.clone();
-        HeroShape.sink(o, 0, -30);
-        assertTrue(java.util.Arrays.equals(empty, o), "no low dust");
+        g.lower(0, 0, m.crater, -30);
+        HeroShape.ground(o, 0, new float[LowGround.TEXELS * 4], 0, g, 0, 0, 0);
+        assertTrue(java.util.Arrays.equals(empty, o), "no low dust: its bounds stay");
     }
 }

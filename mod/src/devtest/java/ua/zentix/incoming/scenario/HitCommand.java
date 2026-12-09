@@ -30,6 +30,7 @@ import java.util.Locale;
 public final class HitCommand {
     public HitCommand() {
         NeoForge.EVENT_BUS.addListener(HitCommand::register);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, HitCommand::reseed);
     }
 
     private static void register(RegisterCommandsEvent e) {
@@ -82,8 +83,45 @@ public final class HitCommand {
                                             com.mojang.brigadier.arguments.FloatArgumentType.getFloat(ctx, "yaw"),
                                             com.mojang.brigadier.arguments.FloatArgumentType.getFloat(ctx, "pitch"));
                                     return 1;
+                                })))))
+                // One air in every run: the mod's wind is a function of game time (Wind.at), which /time leaves alone
+                .then(Commands.literal("gametime").then(Commands.argument("ticks", com.mojang.brigadier.arguments.LongArgumentType.longArg(0))
+                        .executes(ctx -> {
+                            var server = ctx.getSource().getServer();
+                            var world = server.overworld();
+                            ((net.minecraft.world.level.storage.ServerLevelData) world.getLevelData())
+                                    .setGameTime(com.mojang.brigadier.arguments.LongArgumentType.getLong(ctx, "ticks"));
+                            server.getPlayerList().broadcastAll(new net.minecraft.network.protocol.game.ClientboundSetTimePacket(
+                                    world.getGameTime(), world.getDayTime(),
+                                    world.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DAYLIGHT)));
+                            return 1;
+                        })))
+                // One launch in every run: a strike's random draws (guidance miss: StrikeService.launch; a salvo's yaw before it) come
+                // from the world's random, in the order's command for a launch that goes at once, in the salvo's tick
+                // (StrikeWorld.onLevelTick) for one waiting for its site. Seeded before the command and before salvos tick for the
+                // next ticks, a replayed strike lands on the same block in every tree
+                .then(Commands.literal("seed").then(Commands.argument("seed", com.mojang.brigadier.arguments.LongArgumentType.longArg())
+                        .then(Commands.argument("ticks", IntegerArgumentType.integer(0)).then(Commands.argument("command", StringArgumentType.greedyString())
+                                .executes(ctx -> {
+                                    ServerLevel level = ctx.getSource().getLevel();
+                                    seed = com.mojang.brigadier.arguments.LongArgumentType.getLong(ctx, "seed");
+                                    seedTicks = IntegerArgumentType.getInteger(ctx, "ticks");
+                                    Incoming.LOG.info("SCENARIO world random seeded {} for {} ticks", seed, seedTicks);
+                                    level.random.setSeed(seed);
+                                    ctx.getSource().getServer().getCommands().performPrefixedCommand(ctx.getSource(),
+                                            StringArgumentType.getString(ctx, "command"));
+                                    return 1;
                                 }))))));
     }
+
+    private static void reseed(net.neoforged.neoforge.event.tick.LevelTickEvent.Post e) {
+        if (seedTicks <= 0 || !(e.getLevel() instanceof ServerLevel level) || level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return;
+        seedTicks--;
+        level.random.setSeed(seed);
+    }
+
+    private static long seed;
+    private static int seedTicks;
 
     private static int siteX, siteZ, siteGround;
 }

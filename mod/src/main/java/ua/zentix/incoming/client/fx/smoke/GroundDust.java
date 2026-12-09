@@ -1532,6 +1532,12 @@ public final class GroundDust {
         return new double[]{d[0] + mean * ux, d[1] + mean * uz};
     }
 
+    /** The surface under heavy dust is the {@code n / UNDER_RANK}-th lowest of n samples under it (the lower sixth). */
+    static final int UNDER_RANK = 6;
+    /** Clump footprint samples as half-width fractions. */
+    static final double[][] FOOTPRINT = {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}, {0.62, 0}, {-0.62, 0}, {0, 0.62}, {0, -0.62},
+            {0.71, 0.71}, {-0.71, 0.71}, {0.71, -0.71}, {-0.71, -0.71}};
+
     /**
      * Surface under clump centered at (x, z), half-width w, m relative to explosion: third lowest of 13 relief samples
      * (lower ~20% of footprint), at center and
@@ -1540,20 +1546,21 @@ public final class GroundDust {
      * lift it; house wider than clump holds it), but gap with one or two samples (ravine, ditch) does not take the entire clump;
      * all unknown: {@link Double#NaN}.
      */
-    /** Clump footprint samples as half-width fractions. */
-    static final double[][] FOOTPRINT = {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}, {0.62, 0}, {-0.62, 0}, {0, 0.62}, {0, -0.62},
-            {0.71, 0.71}, {-0.71, 0.71}, {0.71, -0.71}, {-0.71, -0.71}};
-
     double under(double x, double z, double w) {
+        return under(relief::at, x, z, w);
+    }
+
+    /** {@link #under} on any surface: {@code at} gives its height at x, z (in the caller's frame) or NaN where unknown. */
+    static double under(java.util.function.DoubleBinaryOperator at, double x, double z, double w) {
         double[] h = new double[FOOTPRINT.length];
         int n = 0;
         for (double[] d : FOOTPRINT) {
-            double v = relief.at(x + w * d[0], z + w * d[1]);
+            double v = at.applyAsDouble(x + w * d[0], z + w * d[1]);
             if (!Double.isNaN(v)) h[n++] = v;
         }
         if (n == 0) return Double.NaN;
         java.util.Arrays.sort(h, 0, n);
-        return h[Math.min(n - 1, n / 6)];
+        return h[Math.min(n - 1, n / UNDER_RANK)];
     }
 
     /**

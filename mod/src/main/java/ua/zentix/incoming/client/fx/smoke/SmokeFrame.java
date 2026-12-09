@@ -61,9 +61,9 @@ public final class SmokeFrame {
         // matter in rows (MatterRows)
         int shown = FarBlasts.heroesShown();
         org.joml.Vector3f look = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getLookVector();
-        int plumes = on ? ua.zentix.incoming.client.fx.FireSmoke.rows(eye, new Vec3(look.x(), look.y(), look.z()), SmokeGrid.seconds(partial), probe, 0, shown,
+        int plumes = on && (FarBlasts.heroProbe() & 128) == 0 ? ua.zentix.incoming.client.fx.FireSmoke.rows(eye, new Vec3(look.x(), look.y(), look.z()), SmokeGrid.seconds(partial), probe, 0, shown,
                 HERO_ROWS_ALL - shown) : 0;
-        int matter = on && MatterRows.on() ? MatterRows.write(eye, probe, 0, shown + plumes, HERO_ROWS_ALL - shown - plumes) : 0;
+        int matter = on && MatterRows.on() && (FarBlasts.heroProbe() & 256) == 0 ? MatterRows.write(eye, probe, 0, shown + plumes, HERO_ROWS_ALL - shown - plumes) : 0;
         matter += plumes;
         if (clouds + matter == 0) {
             if (pall != null) pall.heroCount = 0;
@@ -73,6 +73,10 @@ public final class SmokeFrame {
         int row = MushroomField.HERO_ROW * MushroomField.WIDTH * 4;
         f.heroCount = FarBlasts.heroesShown() + matter;
         System.arraycopy(probe, 0, f.mushrooms, row, Math.min(probe.length, f.heroCount * HeroShape.TEXELS * 4));
+        // the ground blocks under the clouds' low dust (LowGround, one per cloud, LowGround.PER_ROW a row)
+        int groundRows = (clouds + LowGround.PER_ROW - 1) / LowGround.PER_ROW;
+        System.arraycopy(FarBlasts.GROUND, 0, f.mushrooms, MushroomField.GROUND_ROW * MushroomField.WIDTH * 4, groundRows * MushroomField.WIDTH * 4);
+        f.groundRows = groundRows;
         if (f.heroCount > 0) {
             // the puffs' sky light (FarView.sky: open-sky light map, clouds' tint), linear, less the sun on a white horizontal wall
             org.joml.Vector3f s = ua.zentix.incoming.client.far.FarView.sky(net.minecraft.client.Minecraft.getInstance().gameRenderer.lightTexture(),

@@ -38,7 +38,7 @@ own OpenAL sources with obstruction, per-tick `FireWatch` cost). Use these and f
 `wait:N`, `shot:<name>`, `hud:off|on`, `wait:nuke` (wait for detonation packet), `wait:front` (once: later steps wait until the newest detonation's
 in-game front has passed the ground under the camera; after `incoming nuke now` use it alone, since `wait:nuke` after
 the command's own gap waits for a second detonation), `wait:blast` (wait for next server
-explosion, at most 3600 ticks), `maxyield:<kt>` (server yield ceiling), `burnable` (to the most flammable land
+explosion, on a joined server the next blast packet the client receives; at most 3600 ticks), `maxyield:<kt>` (server yield ceiling), `burnable` (to the most flammable land
 within 4 km, 200 blocks up), `skip:<s>` (time skip to that many seconds after the last detonation, as scenario
 `firestorm`), `storm:on|off`, `frames:<name>:<count>:<yaw>:<blocks>` (consecutive frames while turning/moving, each
 with its `SCENARIO frame` pall line: trails and shimmer), `site:<biomes>` (fresh ground zero whose 2 km ring and 16 km southern
@@ -332,8 +332,8 @@ times and the pall's budget are not frame costs: frame cost belongs to the GPU a
 - The player's server case: `commands` with `--prop incoming.server=host:port` and no `--world` joins that server (its
   resource pack accepted, as a player who answered yes; a failed or dropped join ends the run). The server must be in
   offline mode with the scenario's user (`Dev`) as operator, and its own config holds what `maxyield:` and `wave:` set in
-  a world (they only log there; a world's scenario sets the CUSTOM preset); `burnable`, `site:`, `skip:` and
-  `wait:blast` need the world's own server and are skipped. `spark …` profiles the server, `sparkc …` the client.
+  a world (they only log there; a world's scenario sets the CUSTOM preset); `burnable`, `site:` and
+  `skip:` need the world's own server and are skipped. `spark …` profiles the server, `sparkc …` the client.
 - `pall-front`: night post-front pall, camera 400 m from surface 15 kt, 120 m above ground (like host replay frame),
   frames relative to camera-front arrival. `INCOMING_EXPORT=2560x1440`: game frame larger than window, like Flashback
   video export; window reports output size (`Window.framebufferWidth/Height` fields via reflection; Flashback mixes
@@ -382,7 +382,14 @@ times and the pall's budget are not frame costs: frame cost belongs to the GPU a
 - netcup has no Prism instance: `client_scenario.sh` takes `MC_DIR=<dir>` whose `mods` links to a checkout's
   `run/ci-mods` (`fetch_runtime_mods.py`); it renders on llvmpipe under `xvfb-run`. Aimed hits for before/after frames:
   `client_scenario.sh commands` with `INCOMING_COMMANDS` and the devtest `/incomingtest hit <weapon> <from> <to>` (a
-  guided flight picks its own approach and may miss a small house).
+  guided flight picks its own approach and may miss a small house). A player's strike replayed from the server log: the
+  same order form (a map spot is `at x z`, a ground column; `at x y z` is a point at that height), `/incomingtest
+  gametime <ticks>` for the same wind, and the order run as `/incomingtest seed <seed> <ticks> <order>`: the launch's
+  random draws (guidance miss on the spec's error) come from the world's random, in the order's command for a launch
+  that goes at once (two Gaussians), in the salvo's tick after its yaw for one waiting for its unready site (reseeded
+  for `<ticks>`), so unseeded the same order lands blocks apart and two trees' frames differ by the server's outcome
+  (a bunker-buster 5 m off: another collapse, 746 against 1302 blocks fallen). Building collapse still varies with
+  chunk readiness.
 - Headless client works in cloud without KWin/shaders:
   `INCOMING_SCENARIO=launch LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClientScenario
   -PmcModsDir=run/ci-mods` (mods from `tools/fetch_runtime_mods.py`, 3–6 fps). llvmpipe builds chunk sections slowly:

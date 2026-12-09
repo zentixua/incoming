@@ -448,9 +448,11 @@ bursts low over the ground. Of the fine dust a hit crushes, and tears up under i
 rises in the hot cloud and a quarter in the column; the gas carries the rest, two thirds, out of the crater or the hole
 along the surfaces around as a low surge, as measured at explosive tests: within half a second it is tens of blocks
 across (about 30 for a Shahed) and about 15 blocks high for a Shahed, born at the level of the hit, and from there it
-settles, drifts and spills over edges like the layer above. It also sinks into the crater the hit dug, as deep as it stands above
-the ground, so a crater deeper than that fills only that far; it follows the crater as it changes: dug deeper, fallen in
-or flooded. Walls taller than a person turn the surge into the open
+settles, drifts and spills over edges like the layer above. Wherever it drifts it lies on the ground under it and thins
+upward from there: over lower ground past a terrace or a town's edge it comes down to that ground, and it fills the crater
+the hit dug to its bottom, following the crater as it changes: dug deeper, fallen in or flooded. Dust raised without a
+blast's heat, where a building comes down or a bunker bomb drives into the ground, is the same crushed soil and lies on the
+ground the same way: it does not rise into a cloud. Walls taller than a person turn the surge into the open
 ground, so at a crossroads it runs down the streets, and farther than in a field: the same gas has less room (an estimate). Below the roofs the wind in a street blows
 along it, and the walls hold the dust, so the haze drifts down the street instead of into the houses. Only a small share of crushed stone and concrete is fine
 enough to hang in the air, so a Shahed in a street leaves a grey haze you can see through: thick at a few seconds,
@@ -562,7 +564,8 @@ and an oil fire next to them are one fire: they send up one tall column, not sev
 it stays low and drifts flat. Near or kilometres away, the column is one soft body of smoke, thickest along its middle,
 never a row of separate puffs; its billows drift along it with the wind. By day its
 underside sees only the ground's reflected light and stays darker than its top. At night the
-flames light the smoke from below. The column grows from the fire at the
+flames light the smoke from below. The smoke leaves the fire at the tips of its flames, so the flames stay in sight under
+the column rather than buried in their own soot. The column grows from the fire at the
 speed of the wind, and when the fire goes out the last of the smoke drifts away. Blocks the blast sets on fire burn as
 ordinary Minecraft fire and look like any other fire in your game: vanilla, or the way a fire mod you have installed
 draws it. Incoming draws no smoke over fire on blocks, whatever started it; a nuclear detonation's burning city is part
