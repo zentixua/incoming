@@ -90,8 +90,10 @@ class SmokePreparationTest {
         for (int i = 0; i < 1000; i++) sources.add(new Source(i * 100));
         for (int frame = 0; frame < 64; frame++) {
             int before = sources.stream().mapToInt(s -> ((Source)s).calls).sum();
-            prep.draw(sources, frame, 0, 0, 0, b -> true, (s,t) -> DISCARD, () -> 0);
-            assertEquals(SmokePreparation.UPDATES, sources.stream().mapToInt(s -> ((Source)s).calls).sum() - before);
+            // frames at play rate: a frame after a gap (SmokePreparation.GAP) refreshes every source
+            prep.draw(sources, frame / 60.0, 0, 0, 0, b -> true, (s,t) -> DISCARD, () -> 0);
+            int calls = sources.stream().mapToInt(s -> ((Source)s).calls).sum() - before;
+            assertEquals(SmokePreparation.UPDATES, calls);
         }
         for (int i = 0; i < SmokePreparation.SOURCES; i++) assertTrue(((Source)sources.get(i)).calls > 0);
         for (int i = SmokePreparation.SOURCES; i < sources.size(); i++) assertEquals(0, ((Source)sources.get(i)).calls);
@@ -141,6 +143,31 @@ class SmokePreparationTest {
         prep.draw(sources, 11, 0, 0, 0, b -> true, draw,
                 () -> ++checks[0] < 3 ? 0 : SmokePreparation.NANOS);
         assertEquals(10.4, seen[0], "a fresh continuously visible snapshot must not expire");
+    }
+
+    /**
+     * A hidden game window draws no frame while the grid clock runs: the first frame after it refreshes every cloud and
+     * shows no position from before it. Refreshed a round at a time ({@link SmokePreparation#UPDATES} a frame), the
+     * others drew where they stood when the window was hidden.
+     */
+    @Test void aFrameAfterAGapDrawsNoSampleFromBeforeIt() {
+        for (double gap : new double[]{1, 10, 120}) {
+            var prep = new SmokePreparation();
+            var sources = new ArrayList<SmokeGrid.Source>();
+            for (int i = 0; i < SmokePreparation.SOURCES; i++) sources.add(new Source(i * 100));
+            double[] oldest = {0};
+            double[] now = {0};
+            SmokePreparation.Draw draw = (s, t) -> { oldest[0] = Math.max(oldest[0], now[0] - t); return DISCARD; };
+            for (int frame = 0; frame < 120; frame++)
+                prep.draw(sources, now[0] = frame / 60.0, 0, 0, 0, b -> true, draw, () -> 0);
+            double hidden = now[0];
+            for (int frame = 0; frame < 30; frame++) {
+                oldest[0] = 0;
+                prep.draw(sources, now[0] = hidden + gap + frame / 60.0, 0, 0, 0, b -> true, draw, () -> 0);
+                assertTrue(oldest[0] <= SmokePreparation.MAX_SAMPLE_AGE,
+                        "frame " + frame + " after " + gap + " s hidden drew a sample " + oldest[0] + " s old");
+            }
+        }
     }
 
     @Test void onePausedCloudDoesNotAbortOtherUpdates() {

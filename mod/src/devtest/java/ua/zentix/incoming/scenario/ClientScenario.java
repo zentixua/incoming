@@ -4246,12 +4246,91 @@ public final class ClientScenario {
                 case SKIP -> at(step.tick(), () -> fsSkip(Double.parseDouble(step.arg())));
                 case FRAMES -> at(step.tick(), () -> frameRun(step.arg()));
                 case LEAVE -> at(step.tick(), ReplayCheck::leaveAndStop);
+                case RENDER -> at(step.tick(), () -> renderSwitch(step.arg().equals("on")));
+                case STALL -> at(step.tick(), () -> {
+                    long ms = 50L * Integer.parseInt(step.arg());
+                    Incoming.LOG.info("SCENARIO stall {} ms", ms);
+                    try {
+                        Thread.sleep(ms);
+                    } catch (InterruptedException ex) {
+                        Thread.currentThread().interrupt();
+                    }
+                    afterGap = 0;
+                    renderSwitch(true);
+                });
             }
         }
         at(plan.end(), () -> {
             Incoming.LOG.info("SCENARIO done");
             Minecraft.getInstance().stop();
         });
+    }
+
+    /**
+     * Frames drawn since the last {@code render:on} (-1: none hidden yet), the frame's start and the volume rebuilds
+     * before it.
+     */
+    private static int afterGap = -1;
+    private static long gapFrameFrom;
+    private static int gapVolBuilds;
+    private static boolean gapListening;
+    private static final int GAP_FRAMES = 12;
+
+    /**
+     * {@code render:off|on}: a hidden game window (client ticks run, {@code Minecraft.noRender} skips the game
+     * renderer). The first {@link #GAP_FRAMES} frames after it come back each log their render time, the volume shapes
+     * rebuilt in them ({@code FarBlasts.volShape}: count, time) and the matter rows' samples (sources selected, the
+     * oldest sample's age).
+     */
+    private static void renderSwitch(boolean on) {
+        Minecraft.getInstance().noRender = !on;
+        Incoming.LOG.info("SCENARIO render {}", on ? "on" : "off");
+        if (!on) return;
+        afterGap = 0;
+        if (gapListening) return;
+        gapListening = true;
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Pre e) -> {
+            if (afterGap < 0 || afterGap >= GAP_FRAMES) return;
+            gapFrameFrom = System.nanoTime();
+            gapVolBuilds = (int) farLong("volBuilds");
+        });
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Post e) -> {
+            if (afterGap < 0 || afterGap >= GAP_FRAMES) return;
+            long took = System.nanoTime() - gapFrameFrom;
+            // the matter rows' sources after this frame's preparation: selected, refreshed in it (sample age 0), the
+            // oldest sample drawn
+            String smoke = ua.zentix.incoming.client.fx.smoke.SmokeGrid.describeSources();
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("sel (true|false) sample ([0-9.]+|none)")
+                    .matcher(smoke);
+            int all = 0, sel = 0, fresh = 0, none = 0;
+            double oldest = 0;
+            while (m.find()) {
+                all++;
+                if (!m.group(1).equals("true")) continue;
+                sel++;
+                if (m.group(2).equals("none")) { none++; continue; }
+                double age = Double.parseDouble(m.group(2));
+                if (age == 0) fresh++;
+                oldest = Math.max(oldest, age);
+            }
+            // volSpent: this frame's volume rebuild time (FarBlasts.heroes resets it each frame)
+            Incoming.LOG.info(String.format(java.util.Locale.ROOT,
+                    "SCENARIO after gap frame %d: render %.1f ms, volume rebuilds %d in %.2f ms; matter sources %d, "
+                            + "selected %d, refreshed %d, without a sample %d, oldest sample drawn %.2f s",
+                    afterGap, took / 1e6, farLong("volBuilds") - gapVolBuilds, farLong("volSpent") / 1e6, all, sel,
+                    fresh, none, oldest));
+            afterGap++;
+        });
+    }
+
+    private static long farLong(String name) {
+        try {
+            java.lang.reflect.Field f = ua.zentix.incoming.client.far.FarBlasts.class.getDeclaredField(name);
+            f.setAccessible(true);
+            return ((Number) f.get(null)).longValue();
+        } catch (ReflectiveOperationException ex) {
+            return -1;
+        }
     }
 
     /**

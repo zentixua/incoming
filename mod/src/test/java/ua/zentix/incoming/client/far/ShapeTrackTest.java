@@ -196,4 +196,44 @@ class ShapeTrackTest {
         }
         return worst;
     }
+
+    /**
+     * A cloud drawn at 60 frames/s, then hidden for a while (a minimized window: the compositor holds its buffer swaps or lets one
+     * through a second): the first frame after it is the model's shape at the present age, and so is every frame after
+     * it. Measure: the largest float difference from the model over the cap radius in the 5 s after the gap; a track
+     * moving from the shape last drawn toward the present over its next rebuilds plays the hidden time as a
+     * fast-forward (0.72 of the cap radius off after a 10 s gap).
+     */
+    @Test
+    void aTrackNoFrameDrewShowsThePresentAtOnce() {
+        for (WeaponType w : new WeaponType[]{WeaponType.DRONE, WeaponType.MISSILE}) {
+            CloudModel m = new CloudModel(BlastSource.of(w, false), CloudModel.Air.STANDARD, false, 0, GroundDust.Ground.uniform(0, 1));
+            float[] c = {0.8f, 0.75f, 0.7f};
+            ShapeTrack.Model model = (age, out) -> HeroShape.write(m, age, c, c, c, 7, true, HeroShape.SKIRT_FINE, out, 0);
+            for (double[] gap : new double[][]{{1, 0}, {10, 0}, {60, 0}, {10, 1}, {60, 1}}) {
+                double hidden = gap[0], rate = gap[1];
+                ShapeTrack track = new ShapeTrack();
+                float[] drawn = new float[ShapeTrack.FLOATS], want = new float[ShapeTrack.FLOATS];
+                double t = 0.2;
+                for (; t < 20; t += 1 / FPS) frame(track, t, m.life(), model, drawn);
+                double back = t + hidden, worst = 0;
+                if (rate > 0) for (double h = t + 1 / rate; h < back; h += 1 / rate) frame(track, h, m.life(), model, drawn);
+                for (t = back; t < back + 5 && t < m.life() - 1; t += 1 / FPS) {
+                    frame(track, t, m.life(), model, drawn);
+                    assertTrue(model.write(t, want));
+                    double r = Math.max(want[3], 1);
+                    for (int i : WATCH) worst = Math.max(worst, Math.abs(drawn[i] - want[i]) / (i == 6 ? Math.max(want[6], 1e-9) : r));
+                }
+                assertTrue(worst < 0.02, String.format(Locale.ROOT, "%s, hidden %.0f s at %.0f frames/s: the drawn shape off the present by %.3f",
+                        w, hidden, rate, worst));
+            }
+        }
+    }
+
+    /** One frame: the rebuild a frame makes when due (no starving), then the draw. */
+    private static void frame(ShapeTrack track, double t, double life, ShapeTrack.Model model, float[] out) {
+        double iv = ShapeTrack.interval(t);
+        if (track.fresh(t) || track.overdue(t, iv) >= 0) track.rebuild(t, iv, life, model);
+        track.draw(t, out, 0);
+    }
 }
