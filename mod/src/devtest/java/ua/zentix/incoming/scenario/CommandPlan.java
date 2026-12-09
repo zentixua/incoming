@@ -22,7 +22,8 @@ record CommandPlan(List<Step> steps, int nukeGate, List<Integer> blastGates, int
     static final int START = 100, TAIL = 100;
 
     enum Kind {
-        COMMAND, SHOT, HUD_OFF, HUD_ON, SKIP, FRAMES, STORM, BURNABLE, MAX_YIELD, WAVE, PALL, PAIR, SITE, DW, PAUSE, SLEEP, LEAVE;
+        COMMAND, SHOT, HUD_OFF, HUD_ON, SKIP, FRAMES, STORM, BURNABLE, MAX_YIELD, WAVE, PALL, PAIR, SITE, DW, PAUSE,
+        SLEEP, LEAVE, RENDER, STALL;
 
         /** Reads or moves the world's own server (the client's integrated one): a joined server skips it. */
         boolean ownServer() {
@@ -127,6 +128,16 @@ record CommandPlan(List<Step> steps, int nukeGate, List<Integer> blastGates, int
                 // leave the world as "Save and Quit" does; the run ends once Flashback has written its replay (ReplayCheck.leaveAndStop):
                 // later steps never run
                 steps.add(new Step(t, Kind.LEAVE, ""));
+                t += 1;
+            } else if (c.startsWith("stall:")) {
+                // a window whose buffer swaps are held: the client thread blocks for that many ticks (no frames, no
+                // client ticks; vanilla runs at most 10 of the ticks owed a frame after it), the server runs on
+                steps.add(new Step(t, Kind.STALL, c.substring("stall:".length()).strip()));
+                t += 1;
+            } else if (c.equals("render:off") || c.equals("render:on")) {
+                // a hidden game window: client ticks run, no frame is drawn (Minecraft.noRender skips the game
+                // renderer)
+                steps.add(new Step(t, Kind.RENDER, c.substring("render:".length())));
                 t += 1;
             } else if (c.equals("hud:off") || c.equals("hud:on")) {
                 steps.add(new Step(t, c.equals("hud:off") ? Kind.HUD_OFF : Kind.HUD_ON, ""));
