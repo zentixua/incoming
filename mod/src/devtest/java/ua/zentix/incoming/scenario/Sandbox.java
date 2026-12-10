@@ -215,7 +215,7 @@ final class Sandbox {
     @Nullable
     private Capture armed, capture;
 
-    private enum Pending { SERVER, LAUNCH, FLIGHT, SITE, NUKE, SAM, POND }
+    private enum Pending { SERVER, LAUNCH, FLIGHT, APPROACH, SITE, NUKE, SAM, POND }
 
     private int pendingSince;
     private SandboxCommand pendingCmd;
@@ -877,12 +877,16 @@ final class Sandbox {
                 else placeCamera();
                 pending = Pending.SITE;
             }
-            case LAUNCH, FLIGHT, INBOUND -> {
+            case LAUNCH, FLIGHT, APPROACH, INBOUND -> {
                 placeCamera();
                 // own launch — on behalf of the player: the server takes the owner from the command's source
                 String as = c.own() ? "execute as " + mc.player.getGameProfile().getName() + " run " : "";
                 server(as + c.order((int) Math.floor(site.x), (int) Math.floor(site.z)));
-                pending = c.verb() == SandboxCommand.Verb.FLIGHT ? Pending.FLIGHT : Pending.LAUNCH;
+                pending = switch (c.verb()) {
+                    case LAUNCH, INBOUND -> Pending.LAUNCH;
+                    case APPROACH -> Pending.APPROACH;
+                    default -> Pending.FLIGHT;
+                };
             }
             case SAM -> {
                 // One air for comparing different branches: Wind depends on gameTime, and /time changes only dayTime.
@@ -1082,6 +1086,7 @@ final class Sandbox {
                     }
                 }
                 case LAUNCH, FLIGHT -> watchFlight(mc);
+                case APPROACH -> watchApproach();
                 case SAM -> watchSam();
                 case POND -> {
                     if (mc.level.getFluidState(BlockPos.containing(site).atY(GROUND)).isSource()) {
@@ -1590,6 +1595,20 @@ final class Sandbox {
             begin();
         }
         closest = Math.min(closest, d);
+    }
+
+    /** {@code approach}: the clock starts when the nearest round of the weapon is within {@link SandboxCommand#APPROACH_LEG} of the point. */
+    private void watchApproach() {
+        double[] at = new double[3];
+        for (FlightTrack t : FlightTracks.all()) {
+            if (t.weapon != pendingCmd.weapon() || t.isDead() || !t.predict(FlightTracks.now() - 1, at)) continue;
+            if (Math.hypot(at[0] - site.x, at[2] - site.z) <= SandboxCommand.APPROACH_LEG) {
+                projectile = t;
+                Incoming.LOG.info("SANDBOX approach: first round within {} blocks", SandboxCommand.APPROACH_LEG);
+                begin();
+                return;
+            }
+        }
     }
 
     // ---------------------------------------------------------------- frames

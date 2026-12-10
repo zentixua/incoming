@@ -46,6 +46,11 @@ import java.util.Locale;
  *       (by default {@link #FLIGHT_FROM}), the target — as many to the north; for a weapon with an operator route (Shahed, missile,
  *       Lancet) the route point is the point itself ({@link #order}); time — from the nearest place to it; for {@code launch} and
  *       {@code flight} the last word {@code own} — a launch by the player (own projectiles: the list and marks on screen);</li>
+ *   <li>{@code approach <weapon> [count] [from, blocks]} — a salvo of {@code count} (1–8, by default 4) at the point itself,
+ *       launched that many blocks to the south (by default {@link #APPROACH_FROM}), through a route point halfway (without
+ *       one a Shahed or missile loops behind the shooter); time — from the moment the first round is within
+ *       {@link #APPROACH_LEG} blocks of the point (the missile's approach strip): the camera at the target sees each round
+ *       come in;</li>
  *   <li>{@code spent <weapon> [height]} — a spent booster ({@code SpentBoosterEntity}) at the height above the point (by
  *       default 20 m): it falls tumbling and lies; time — from the end of its engine's work (hot nozzle, {@code NozzleGlow});</li>
  *   <li>{@code fire [side]} — a fire: a square of netherrack with fire at the point;</li>
@@ -90,17 +95,21 @@ record SandboxCommand(Verb verb, List<String> args) {
     static final int LAUNCH_RANGE = 3000;
     /** {@code flight}: the launch — that many blocks south of the point (+Z), the target — as many to the north (−Z). */
     static final int FLIGHT_FROM = 600;
+    /** {@code approach}: the launch — that many blocks south of the point by default. */
+    static final int APPROACH_FROM = 3000;
+    /** {@code approach}: the effect clock starts when the first round is this close to the point, blocks. */
+    static final int APPROACH_LEG = 512;
     /** {@code blast … water}: side and depth of the pond, blocks (the pond is wider than the Shahed's column and spray ring). */
     static final int POND = 64, POND_DEPTH = 4;
     /** {@code pane}: the wall's distance in front of the camera by default, blocks. */
     static final double PANE_DISTANCE = 4;
 
-    enum Verb { ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, FIRE, SPENT, CAM, STANCE, WEATHER, TIME, HUD, OVERLAY, ZOOM, TRACK, SHOTS, AGAIN, CLEAR, RELOAD, WAIT, RAID, SAM, HOUSE, SCENERY, SURFACE, TURN, UI, COLLAPSE, PANE, MOB, GRAPHICS, DW, VANILLA, INBOUND }
+    enum Verb { ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, APPROACH, FIRE, SPENT, CAM, STANCE, WEATHER, TIME, HUD, OVERLAY, ZOOM, TRACK, SHOTS, AGAIN, CLEAR, RELOAD, WAIT, RAID, SAM, HOUSE, SCENERY, SURFACE, TURN, UI, COLLAPSE, PANE, MOB, GRAPHICS, DW, VANILLA, INBOUND }
 
     /** An effect (repeated by {@code again} and captured by {@code shots}). */
     boolean effect() {
         return switch (verb) {
-            case ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, FIRE, SPENT, RAID, SAM, SURFACE, UI, VANILLA, INBOUND -> true;
+            case ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, APPROACH, FIRE, SPENT, RAID, SAM, SURFACE, UI, VANILLA, INBOUND -> true;
             default -> false;
         };
     }
@@ -155,6 +164,12 @@ record SandboxCommand(Verb verb, List<String> args) {
                 int n = args.size() - (water() ? 1 : 0);
                 if (n > 1) seedAt(1);
                 if (n > 2 && (number(2) < 0 || number(2) > 200)) throw new IllegalArgumentException("height 0–200 m");
+            }
+            case APPROACH -> {
+                need(1, 3);
+                weapon();
+                if (args.size() > 1 && !(number(1) >= 1 && number(1) <= 8)) throw new IllegalArgumentException("count 1–8");
+                if (args.size() > 2 && !(number(2) >= 600 && number(2) <= 5000)) throw new IllegalArgumentException("from the point 600–5000 blocks");
             }
             case LAUNCH, FLIGHT, INBOUND -> {
                 need(1, own() ? 3 : 2);
@@ -366,6 +381,11 @@ record SandboxCommand(Verb verb, List<String> args) {
         if (verb == Verb.LAUNCH) return String.format(Locale.ROOT, "incoming salvo %s 1 0 at %d %d from %d %d", w.getSerializedName(), x, z - LAUNCH_RANGE, x, z);
         // inbound: launched that many blocks south of the point (default as flight), aimed at the point itself
         if (verb == Verb.INBOUND) return String.format(Locale.ROOT, "incoming salvo %s 1 0 at %d %d from %d %d", w.getSerializedName(), x, z, x, z + flightFrom());
+        if (verb == Verb.APPROACH) {
+            int count = args.size() > 1 ? (int) number(1) : 4, from = args.size() > 2 ? (int) number(2) : APPROACH_FROM;
+            String s = String.format(Locale.ROOT, "incoming salvo %s %d 0 at %d %d from %d %d", w.getSerializedName(), count, x, z, x, z + from);
+            return w.spec().route().waypoints() ? s + String.format(Locale.ROOT, " via %d %d", x, z + from / 2) : s;
+        }
         if (verb != Verb.FLIGHT) throw new IllegalStateException("not a launch: " + this);
         int from = flightFrom();
         String s = String.format(Locale.ROOT, "incoming salvo %s 1 0 at %d %d from %d %d", w.getSerializedName(), x, z - from, x, z + from);

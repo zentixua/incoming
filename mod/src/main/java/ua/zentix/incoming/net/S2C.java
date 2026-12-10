@@ -84,8 +84,8 @@ public final class S2C {
         private static final StreamCodec<ByteBuf, Optional<Around>> AROUND = StreamCodecs.trailing(ByteBufCodecs.optional(Around.CODEC), Optional.empty());
         /**
          * A bomb's charge in an open void (a room, a cellar, a cave: {@code warhead.BunkerCover#inVoid}): untamped, the
-         * whole charge goes off in the void and is heard as a blast in air muffled by the walls; the cover still decides
-         * breakout. False in recordings that predate the field.
+         * whole charge goes off in the void, a blast in air for a player in it; the cover still decides breakout and
+         * what everyone else hears. False in recordings that predate the field.
          */
         private static final StreamCodec<ByteBuf, Boolean> OPEN = StreamCodecs.trailing(ByteBufCodecs.BOOL, false);
         public static final StreamCodec<ByteBuf, Blast> CODEC = StreamCodec.of((b, p) -> {

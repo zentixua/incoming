@@ -165,8 +165,9 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`.
 - Law by scaled depth λ = d/W^⅓, shared with the client (`airCharge`). Depth from the top above the charge without its
   shaft (`BunkerCover`: lower median of the column ring, no foliage). A charge in an open void (most of the ring at
   its own level open: a room, cellar, cave; `BunkerCover.inVoid`) goes off whole in the void (`SlabBreach`); the packet
-  says so (`S2C.Blast.open`) and the client plays the whole charge from the charge, muffled by the walls, while the cover
-  still decides breakout, crater, cloud and shatter (a cave under 30 blocks of rock does not erupt).
+  says so (`S2C.Blast.open`): a player in that void (clear line from the charge to the eye, `BlastEffects.inVoid`) gets
+  the whole charge as a blast in air, sound and body; everyone else gets what the cover lets out, and the cover still
+  decides breakout, crater, cloud and shatter (a cave under 30 blocks of rock does not erupt, not even to the ear).
 - The charge's wave from the detonation point (hits only void: bunker, cave, cavity); at λ < 1 also the above-ground
   share's wave (same area/tick); then units: crushing-zone bodies, cavity and crushing by layers, crack-zone vaults
   (held by `CraterFalls`), ejection crater (`Craters.dig`), shaft gases (`S2C.Vent`), after `CHIMNEY_TICK` the collapse
@@ -263,7 +264,9 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`.
   fractures; one protected in the own context stops the plan (`overlappingHolesKeepBothClaimContexts`,
   `claimAtOneHouseDoesNotHoldUpTheOther`).
 - Stale plan (a removal or watch/hole cell holds a bearing block again) → rest dropped, re-collapse from fresh
-  snapshots, ≤ `MAX_REPLANS` = 2 (`rebuiltSupportHolds`, `braceBuiltDuringSolveHolds`). Strike rubble at rest is no
+  snapshots, ≤ `MAX_REPLANS` = 2 (`rebuiltSupportHolds`, `braceBuiltDuringSolveHolds`). `prepare` checks every hole and
+  watch cell before the first block falls; checked only per falling block, whatever preceded the first block beside a
+  new support in fall order (which follows chunk alignment) fell first (51–93 of 432 in ~7 % of runs). Strike rubble at rest is no
   support built back (`StrikeRemovals.looseRubble`: thrown pieces, direct landings, live collapse falls where they land,
   recorded while sources are open, forgotten where a strike removes the cell), neither for staleness nor as a refilled
   loss in a snapshot; else one strike's rubble in a salvo replans and stops another's collapse

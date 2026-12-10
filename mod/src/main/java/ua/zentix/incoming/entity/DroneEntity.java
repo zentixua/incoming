@@ -71,12 +71,14 @@ public class DroneEntity extends StrikeProjectile {
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
-        autopilot.setCruiseAlt(tag.getDouble("cruise_alt"));
+        autopilot.load(tag.contains("autopilot") ? tag.getCompound("autopilot") : tag);
     }
 
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
-        tag.putDouble("cruise_alt", autopilot.cruiseAlt());
+        CompoundTag a = new CompoundTag();
+        autopilot.save(a);
+        tag.put("autopilot", a);
     }
 }

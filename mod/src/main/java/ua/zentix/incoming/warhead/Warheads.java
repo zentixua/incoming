@@ -300,6 +300,11 @@ public final class Warheads {
             return job.stats.replans;
         }
 
+        /** Blocks a plan had already dropped when it was found stale. */
+        public int droppedByStalePlans() {
+            return job.stats.droppedByStale;
+        }
+
         /** Run {@code r} on the server thread when the solve is in and before anything falls (tests: change the world then). */
         public void beforeFall(Runnable r) {
             job.beforeFall = r;
@@ -782,7 +787,7 @@ public final class Warheads {
         private final BuriedBlast law;
         /** Top above charge, excluding own bore. */
         private final int cover;
-        /** Charge in an open void ({@link BunkerCover#inVoid}): heard whole, as a blast in air muffled by the walls. */
+        /** Charge in an open void ({@link BunkerCover#inVoid}): a blast in air for a player in that void. */
         private final boolean open;
         /** Bomb bore cross-section, m². */
         private final double hole;

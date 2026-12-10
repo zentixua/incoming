@@ -1,9 +1,11 @@
 package ua.zentix.incoming.guidance;
 
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.strike.WeaponSpec;
+import ua.zentix.incoming.util.Nbt;
 import ua.zentix.incoming.util.Relief;
 import java.util.Arrays;
 
@@ -87,7 +89,7 @@ public final class Autopilot {
      * The extension is held until then, not dropped at the circle's edge: a point on the edge is reached only by the
      * ideal sustained turn, and the real one (bank building with the response lag) runs a little wider, so turning at
      * the edge brings the point back inside, and a projectile switching there banks back and forth around the target at
-     * twice its turn radius. Unsaved: a projectile reloaded mid-extension decides again from the circle.
+     * twice its turn radius. Saved with the flight ({@link #save}).
      */
     public static final class Reapproach {
         private boolean extending;
@@ -118,6 +120,22 @@ public final class Autopilot {
         public void reset() {
             extending = false;
             point = null;
+        }
+
+        /**
+         * Saved with the flight: the latch is a decision of this approach, and an off-world flight continues as a copy made
+         * from the save ({@code VirtualFlights.park}) every time it crosses the edge of ticking chunks; a copy without it
+         * tests the circle per tick, turns back at its edge and orbits at 2R until its range runs out
+         * ({@code ParkedFlightTest}).
+         */
+        public void save(CompoundTag tag) {
+            tag.putBoolean("extending", extending);
+            if (point != null) Nbt.putVec(tag, "point", point);
+        }
+
+        public void load(CompoundTag tag) {
+            extending = tag.getBoolean("extending");
+            point = Nbt.getVec(tag, "point");
         }
     }
 
@@ -247,13 +265,12 @@ public final class Autopilot {
         private boolean blocked;
         /**
          * Attack already forced: do not measure the line until approach ends, otherwise after turning
-         * its nose the projectile would resume climbing. Not saved: loading mid-dive makes missile pull into pop-up for a few
-         * ticks until the deadline forces attack again.
+         * its nose the projectile would resume climbing.
          */
         private boolean committed;
         /** Ticks before remeasuring the line (unsaved: measure immediately after load). */
         private int wait;
-        /** The line was blocked at some measurement of this approach: the dive is committed over an obstacle (unsaved). */
+        /** The line was blocked at some measurement of this approach: the dive is committed over an obstacle. */
         private boolean obstructed;
 
         /**
@@ -301,6 +318,20 @@ public final class Autopilot {
             blocked = false;
             obstructed = false;
             committed = false;
+        }
+
+        /** Saved with the flight, like {@link Reapproach#save}: a forced attack stays forced in the off-world copy. */
+        public void save(CompoundTag tag) {
+            tag.putBoolean("blocked", blocked);
+            tag.putBoolean("committed", committed);
+            tag.putBoolean("obstructed", obstructed);
+        }
+
+        public void load(CompoundTag tag) {
+            blocked = tag.getBoolean("blocked");
+            committed = tag.getBoolean("committed");
+            obstructed = tag.getBoolean("obstructed");
+            wait = 0;
         }
     }
 
@@ -442,7 +473,7 @@ public final class Autopilot {
         for (int t = 1; t <= TRACK_TICKS && travelled < lookahead; t++) {
             Vec3 here = new Vec3(x, pos.y, z);
             Bearing toNav = Bearing.of(here, nav);
-            extending = next(extending, here, f, step, nav, toNav, reattackMin, reach, turn.envelope());
+            extending = next(extending, here, f, step, nav, toNav, reattackMin, reach, f.flown(turn.envelope()));
             steer(f, step, extending, toNav, turn, false);
             double yaw = Math.toRadians(f.yaw()), d = Math.min(step, lookahead - travelled);
             x -= Math.sin(yaw) * d;

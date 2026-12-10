@@ -59,8 +59,9 @@ public final class BlastEffects {
         // crater fuel: the server sends its block fire in a separate packet (fuelFire); in replays recorded before that packet and for
         // a blast without a server (sandbox), smoke and rumble remain at the impact point as before
         if (!p.fuelApart() && cloud != null && cloud.poolWatts > 0) legacyPool(p.pos(), cloud.pool);
+        boolean inside = inVoid(p);
         if (bodyOnly(p.pos())) Effects.add(new Body(p.pos(), GroundMaterial.byId(p.material()), p.seed(),
-                p.kind() == S2C.Blast.BUNKER && p.open() ? BlastSource.inVoid() : BlastSource.of(p)));
+                inside ? BlastSource.inVoid() : BlastSource.of(p)));
         else if (FarBlasts.near(p.pos())) {
             GroundMaterial mat = GroundMaterial.byId(p.material());
             if (cloud == null && p.kind() != S2C.Blast.BUNKER) cloud = FarBlasts.model(p);
@@ -69,7 +70,10 @@ public final class BlastEffects {
             Vec3 axis = p.weapon() == S2C.Blast.NO_WEAPON ? null : p.axis();
             switch (p.kind()) {
                 case S2C.Blast.MISSILE -> Effects.add(new Missile(p.pos(), mat, p.seed(), axis, cloud));
-                case S2C.Blast.BUNKER -> Effects.add(new Bunker(p.pos(), mat, p.surfaceY(), p.seed(), cloud, p.open()));
+                case S2C.Blast.BUNKER -> {
+                    Effects.add(new Bunker(p.pos(), mat, p.surfaceY(), p.seed(), cloud, inside));
+                    if (inside) Effects.add(new InVoid(p.pos(), mat, p.seed()));
+                }
                 case S2C.Blast.ROCKET -> Effects.add(new Drone(p.pos(), mat, p.seed(), axis, true, cloud));
                 default -> Effects.add(new Drone(p.pos(), mat, p.seed(), axis, false, cloud));
             }
@@ -95,6 +99,22 @@ public final class BlastEffects {
     }
 
     /**
+     * A bunker-buster's charge went off in an open void ({@link S2C.Blast#open}: a room, a cellar, a cave) and the player
+     * is in that void: a clear line from the charge to the eye. Then the whole charge is a blast in air for them
+     * ({@link InVoid}); whoever the void's walls hide from it gets what the cover lets out, as for any buried charge
+     * ({@link Bunker}). One clip per blast, only over chunks the client holds ({@link ChunkLine}); fluid is a wall, as in the server's void test.
+     */
+    private static boolean inVoid(S2C.Blast p) {
+        Player player = Minecraft.getInstance().player;
+        ClientLevel level = Minecraft.getInstance().level;
+        if (p.kind() != S2C.Blast.BUNKER || !p.open() || player == null || level == null) return false;
+        Vec3 eye = player.getEyePosition(), charge = Vec3.atCenterOf(BlockPos.containing(p.pos()));
+        if (eye.distanceTo(charge) > FarBlasts.NEAR
+                || !ChunkLine.loaded(charge.x, charge.z, eye.x, eye.z, (x, z) -> level.getChunkSource().hasChunk(x, z))) return false;
+        return level.clip(new ClipContext(charge, eye, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, player)).getType() == HitResult.Type.MISS;
+    }
+
+    /**
      * The camera is far away (projectile camera), but the player's body is closer than {@link FarBlasts#NEAR}: {@link FarBlasts} manages visuals and sound
      * at the camera, while the wave still hits the player's ears and pushes the body ({@link Body}).
      */
@@ -116,6 +136,18 @@ public final class BlastEffects {
 
         @Override
         void arrive(ClientLevel level, int band) {
+        }
+    }
+
+    /** The whole bunker-buster charge as a blast in air at the charge, for a player in the same open void ({@link #inVoid}). */
+    static final class InVoid extends Timeline {
+        InVoid(Vec3 charge, GroundMaterial mat, long seed) {
+            super(charge, mat, seed, BlastSource.inVoid());
+        }
+
+        @Override
+        boolean run(ClientLevel level, int t) {
+            return t <= 60;
         }
     }
 
@@ -297,7 +329,7 @@ public final class BlastEffects {
             Vec3 to = light.subtract(eye);
             double d = to.length();
             if (d >= range) return;
-            boolean visible = level.clip(new ClipContext(eye, light, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player))
+            boolean visible = level.clip(new ClipContext(eye, light, ClipContext.Block.VISUAL, ClipContext.Fluid.ANY, player))
                     .getType() == HitResult.Type.MISS;
             double cos = d < 1e-6 ? 1 : new Vec3(camera.getLookVector()).dot(to) / d;
             float s = FlashFalloff.strength(d, near, range, cos, visible) * daylight;
@@ -597,10 +629,7 @@ public final class BlastEffects {
     // ================================================================ bunker-busting bomb (bfx)
 
     static final class Bunker extends Timeline {
-        /**
-         * Charge position; effect base ({@link #pos}) is the surface above it (the charge itself in an open void): the flash,
-         * clods and sound originate there.
-         */
+        /** Charge position; effect base ({@link #pos}) is the surface above it: the flash, clods and sound originate there. */
         private final Vec3 charge;
         private final Vec3 surface;
         private final int depth;
@@ -609,13 +638,12 @@ public final class BlastEffects {
         /** Breakout cloud ({@link FarBlasts#add}); null — underground blast. */
         @Nullable
         private final CloudModel cloud;
-        /** Charge in an open void ({@link S2C.Blast#open}): the whole charge, heard from the charge through the walls. */
-        private final boolean open;
+        /** The player is in the charge's open void ({@link #inVoid}): {@link InVoid} is their sound and front, not this. */
+        private final boolean inside;
 
-        Bunker(Vec3 pos, GroundMaterial mat, float surfaceY, long seed, @Nullable CloudModel cloud, boolean open) {
-            // in an open void the front starts at the charge itself, not at the surface above it
-            super(open ? pos : new Vec3(pos.x, surfaceY, pos.z), mat, seed, open ? BlastSource.inVoid() : BlastSource.buried(pos.y, surfaceY));
-            this.open = open;
+        Bunker(Vec3 pos, GroundMaterial mat, float surfaceY, long seed, @Nullable CloudModel cloud, boolean inside) {
+            super(new Vec3(pos.x, surfaceY, pos.z), mat, seed, inside ? null : BlastSource.buried(pos.y, surfaceY));
+            this.inside = inside;
             this.charge = pos;
             this.surface = new Vec3(pos.x, surfaceY, pos.z);
             this.depth = BunkerCover.depth((int) surfaceY, charge.y);
@@ -663,13 +691,11 @@ public final class BlastEffects {
             }
         }
 
-        /**
-         * In an open void — the whole charge's blast from the charge, muffled by the walls between it and the ear; breakout —
-         * blast sound for the charge share that enters the air ({@link BlastSounds#arrive}); deeper down — a muffled thud.
-         */
+        /** Breakout — blast sound for the charge share that enters the air ({@link BlastSounds#arrive}); deeper down — a muffled thud. */
         @Override
         void arrive(ClientLevel level, int band) {
-            if (open || !source.underground()) {
+            if (inside) return;
+            if (!source.underground()) {
                 super.arrive(level, band);
                 return;
             }

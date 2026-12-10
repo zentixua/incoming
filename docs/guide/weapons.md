@@ -357,7 +357,8 @@ cube root of the charge (all radii here are estimates with a wide range, U.S. Ar
   (about one and a half times that) at around half that depth, and shrinking to nothing towards 13 blocks. The closer to the surface, the more of the charge goes into
   the air: blast wave, broken windows and the cloud above are those of a surface blast of that part of the charge.
 - Anything in a void next to the charge, a bunker room or a cave, takes the blast wave and the gas pressure like a
-  room hit by any warhead. Anyone in the crushed zone dies.
+  room hit by any warhead; a player in that void hears and feels the whole charge go off, while outside it one hears
+  only what reaches the surface: a breakout or a dull thud. Anyone in the crushed zone dies.
 
 ## Nuclear (ICBM)
 
