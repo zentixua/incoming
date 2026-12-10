@@ -72,7 +72,8 @@ public final class DroneAutopilot {
     /**
      * The decisions of this approach (reapproach latch, sightline, the dive over an obstacle, the obstacle top): an
      * off-world flight goes on as a copy made from the save at every edge of ticking chunks ({@code VirtualFlights.park}),
-     * and a copy that forgot them flew another approach than the one it was on.
+     * and a copy without them flies another approach than the one it is on. Sensor readings (relief, the sightline's
+     * recheck wait) are measured again by the copy.
      */
     public void save(CompoundTag tag) {
         tag.putDouble("cruise_alt", cruiseAlt);

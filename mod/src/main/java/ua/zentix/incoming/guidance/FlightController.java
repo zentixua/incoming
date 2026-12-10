@@ -163,9 +163,9 @@ public final class FlightController {
      * pulls out of the dive with the load it dived with (the cruise load from 18° down at 10 blocks/tick needs some 28
      * blocks of height: a missile retargeted 100 blocks before its aim met the ground), and the acceleration it flies
      * fits {@code next}: the pitch plane's within its load and push, the lateral one within the turn its steering gives
-     * from the present roll, a bank-to-turn airframe's within one tick of its roll rate. Handing over earlier cut the
-     * pull-out from −5.3 g to the Shahed's 2 g in one tick while the turn and the roll already flew the cruise law
-     * ({@code ManeuverLawTest.cancelledDiveHandsOverWhole}).
+     * from the present roll, a bank-to-turn airframe's within one tick of its roll rate. A handover before the
+     * acceleration fits cuts the pull-out to the next envelope's limit in one tick (a Shahed from −5.3 g to its 2 g)
+     * while the turn and the roll already fly the other law ({@code ManeuverLawTest.cancelledDiveHandsOverWhole}).
      */
     public WeaponSpec.Envelope flown(WeaponSpec.Envelope next) {
         if (dive == null || dive.equals(next)) return next;
@@ -443,8 +443,9 @@ public final class FlightController {
         dive = null;
         if (tag.contains("dive")) {
             CompoundTag d = tag.getCompound("dive");
-            WeaponSpec.Steering steering = WeaponSpec.Steering.SKID.name().equals(d.getString("steering")) ? WeaponSpec.Steering.SKID
-                    : WeaponSpec.Steering.BANK;
+            // every dive steers skid-to-turn: a missing or unknown name reads as SKID
+            WeaponSpec.Steering steering = WeaponSpec.Steering.BANK.name().equals(d.getString("steering")) ? WeaponSpec.Steering.BANK
+                    : WeaponSpec.Steering.SKID;
             dive = new WeaponSpec.Envelope(d.getDouble("accel"), d.getDouble("roll"), d.getDouble("lag"), steering, d.getDouble("floor"));
         }
     }

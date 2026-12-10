@@ -320,8 +320,8 @@ class ManeuverLawTest {
      * A dive cancelled by the aim jumping inside the turn circle, or by a retarget, hands the dive envelope over whole:
      * while it is flown the roll never grows (skid-to-turn), and the cruise envelope takes over only once the dive's own
      * law has brought the acceleration strictly inside it: a handover on or past the cruise limit leaves the cruise law
-     * to cut the load (a Shahed cancelled 15 ticks into its dive stepped from −5.3 g to −2.0 g in one tick when its nose
-     * came level).
+     * to cut the load in one tick (a Shahed cancelled 15 ticks into its dive: from −5.3 g to −2.0 g as its nose comes
+     * level).
      */
     @Test
     void cancelledDiveHandsOverWhole() {

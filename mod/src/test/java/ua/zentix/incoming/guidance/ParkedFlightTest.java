@@ -17,9 +17,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * An off-world flight goes on as a copy made from the projectile's save every time it crosses the edge of ticking chunks
  * ({@code VirtualFlights.park}), and back into the world the same way: the copy must fly the same flight. The scene
  * bench's salvo (a Shahed launched 400 blocks out, routed through its aim point, so it passes over the aim and comes
- * back) crossed the target area's edge several times per approach; its copies forgot the reapproach latch, turned back
- * at the turn circle's edge, orbited at 2R and ran out of range off-world (bench salvo-100: 98–99 hits of 100, the rest
- * never arrived).
+ * back) crosses the target area's edge several times per approach; a copy without the reapproach latch turns back at
+ * the turn circle's edge, orbits at 2R and runs out of range off-world. Half the flights here route beside the aim, so
+ * they extend and turn back; a copy that loses the latch (control) must diverge.
  */
 class ParkedFlightTest {
     private static final int FLIGHTS = 40;

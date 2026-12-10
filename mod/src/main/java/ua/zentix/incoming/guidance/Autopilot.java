@@ -124,9 +124,9 @@ public final class Autopilot {
 
         /**
          * Saved with the flight: the latch is a decision of this approach, and an off-world flight continues as a copy made
-         * from the save ({@code VirtualFlights.park}) every time it crosses the edge of ticking chunks. A copy that
-         * forgot it tested the circle per tick, turned back at its edge and orbited at 2R until its range ran out (scene
-         * bench salvo-100, {@code ParkedFlightTest}).
+         * from the save ({@code VirtualFlights.park}) every time it crosses the edge of ticking chunks; a copy without it
+         * tests the circle per tick, turns back at its edge and orbits at 2R until its range runs out
+         * ({@code ParkedFlightTest}).
          */
         public void save(CompoundTag tag) {
             tag.putBoolean("extending", extending);
@@ -473,7 +473,7 @@ public final class Autopilot {
         for (int t = 1; t <= TRACK_TICKS && travelled < lookahead; t++) {
             Vec3 here = new Vec3(x, pos.y, z);
             Bearing toNav = Bearing.of(here, nav);
-            extending = next(extending, here, f, step, nav, toNav, reattackMin, reach, turn.envelope());
+            extending = next(extending, here, f, step, nav, toNav, reattackMin, reach, f.flown(turn.envelope()));
             steer(f, step, extending, toNav, turn, false);
             double yaw = Math.toRadians(f.yaw()), d = Math.min(step, lookahead - travelled);
             x -= Math.sin(yaw) * d;

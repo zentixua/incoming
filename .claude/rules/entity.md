@@ -130,8 +130,9 @@ paths:
   entity (which releases only its `ChunkHold`). Tickets do not persist through restart. `AreaHandoverGameTests`.
 - Off-world projectile is an entity object outside the world (`isVirtual()`): never add it (duplicate UUID); `park`
   makes a new entity from the saved tag at every ticking edge, so find by UUID, and everything a flight decides by
-  (controller dive envelope, autopilot latches: `Reapproach`, `Sightline`, obstacle, missile arrival) is saved: a copy
-  that forgot the reapproach latch circled its aim at 2R until its range ran out (`ParkedFlightTest`). Return samples
+  (controller dive envelope, autopilot latches: `Reapproach`, `Sightline`, obstacle, missile arrival) is saved; sensor
+  readings (relief, sightline recheck wait) are measured again. A copy without the reapproach latch circles its aim at
+  2R until its range runs out (`ParkedFlightTest`). Return samples
   every block over 5 flight ticks (4-block steps miss walls); `pathEnd` stops at the target (terrain beyond lifts a missile onto a cliff). Floor `groundCrossing`: ready heightmap,
   else sea level (`getBaseHeight` ~3 ms/point, never per tick; `Level.getSeaLevel` is always 63). May go down to 16
   blocks below the target (`BELOW_AIM`); ballistics below a risen floor hits the surface overhead, guided `climbs`;
