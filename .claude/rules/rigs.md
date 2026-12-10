@@ -11,6 +11,10 @@ paths:
 - Heavy laptop jobs go through `tools/laptop_job.sh` (own systemd service; `--gpu` waits for Artem's game to close and
   leases the GPU; `--soft` vanilla clients run at idle CPU priority; each job has a memory ceiling). Full-pack jobs (≈12
   GB, `--full --acceptance`) run singly; GPU-free jobs may overlap within 32 GB; fix excess use in code.
+- A lost GPU (the NVIDIA driver stops answering under load: `NV_ERR_RESET_REQUIRED` in the kernel log, `nvidia-smi`
+  fails) recovers only by reboot, and further clients on it end in a frozen screen (the dGPU drives the panel). New GPU
+  clients and each bench client check it (`gpu_lost`, `stand.py gpu_lost`) and stop with 69: tell the lead, never
+  retry; Artem reboots.
 - All agent work (missions, delegate runs, `laptop_job.sh` jobs, units agents start) shares the user unit `agents.slice`
   (MemoryMax/MemorySwapMax, no MemoryHigh). Without it systemd-oomd kills the cgroup with most swap, always the Claude
   desktop app: a `java` started directly from an app session counts as the app, so heavy runs never start directly.

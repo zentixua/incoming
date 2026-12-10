@@ -28,7 +28,7 @@
 #            order); renews lease while running. Also waits until Artem's game closes (Java in Prism instance
 #            directory): shared machine. If caller exits (timeout, lost session) while job waits for game, job never starts (code 75).
 #            His game started while the job runs (polled every second) stops the job: "Artem's game started at T: job
-#            stopped", code 75
+#            stopped", code 75. A lost GPU (gpu_lost: nvidia-smi does not answer) refuses with code 69
 #   --light  same as no flag: immediate, no lease (GameTest, build, server need no GPU)
 #   --soft   vanilla client (tools/soft_gl.sh: shared GPU slot or CPU): immediate, no lease, idle CPU priority (CPUWeight=idle:
 #            Artem's game and every normal process go first), memory capped (soft_gl.sh soft_mem_cap) without swap; a CPU client keeps running while Artem plays
@@ -161,6 +161,7 @@ read -r mem_max mem_swap <<< "$(_ceiling "$([ -n "$full" ] && echo full || echo 
 
 # GPU lease belongs to session: foreign holder refuses (or waits with --wait); before service for immediate refusal
 if [ "$mode" = gpu ]; then
+  if why=$(gpu_lost); then echo "$why" >&2; echo "laptop_job $name: exit 69"; exit 69; fi
   export INCOMING_GPU_OWNER="${INCOMING_GPU_OWNER:-$(lease_owner)}"
   # without --wait, immediate refusal; with --wait, lease queue waits for running client (lease_take)
   if [ -z "$wait" ] && who=$(gpu_client_busy); then echo "$who" >&2; echo "laptop_job $name: exit 75"; exit 75; fi
