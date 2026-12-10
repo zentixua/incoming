@@ -40,6 +40,8 @@ import java.util.function.DoubleSupplier;
  */
 public final class ClientSounds {
     private static final Map<UUID, Tracked> TRACKS = new HashMap<>();
+    /** Engine mix bus per loudness law ({@link #mix}). */
+    private static final PowerMix[] MIX = java.util.Arrays.stream(Loudness.Law.values()).map(l -> new PowerMix()).toArray(PowerMix[]::new);
     private static final RandomSource RANDOM = RandomSource.create();
     /** Engines dip under a loud blast. */
     private static final Ducking DUCK = new Ducking();
@@ -97,9 +99,15 @@ public final class ClientSounds {
             this.layer = layer;
         }
 
+        /** What the layer would play alone this tick; its game gain comes from the engine mix ({@link #mixed}). */
         void hear(Emission e) {
             heard = e;
             tone = e == null ? null : layer.tone(track, e);
+        }
+
+        /** Game gain {@code gain}: this layer's share of the engine mix. */
+        void mixed(double gain) {
+            if (tone != null) tone = tone.mixed(gain);
             quiet = gain() >= VoiceBudget.AUDIBLE ? 0 : quiet + 1;
             if (sound != null) sound.aim(heard, tone);
         }
@@ -228,7 +236,26 @@ public final class ClientSounds {
                 voices.add(v);
             }
         }
+        mix(voices);
         return voices;
+    }
+
+    /**
+     * Engine mix: every engine layer's real ear power sums per loudness law and maps once, each layer playing its power
+     * share ({@link PowerMix}); one projectile alone plays as its law maps it. Mapped layer by layer, a raid's 48
+     * layers summed game powers: 10·lg N dB louder, though the law hears only its fraction of that rise.
+     */
+    private static void mix(List<Voice> voices) {
+        for (PowerMix m : MIX) m.clear();
+        double[] weight = new double[voices.size()];
+        for (int i = 0; i < weight.length; i++) {
+            EngineSound.Tone t = voices.get(i).tone;
+            if (t != null) weight[i] = MIX[t.law().ordinal()].add(t.level(), t.factor());
+        }
+        for (int i = 0; i < weight.length; i++) {
+            Voice v = voices.get(i);
+            v.mixed(v.tone == null ? 0 : MIX[v.tone.law().ordinal()].gain(v.tone.law(), weight[i]));
+        }
     }
 
     /** Layers selected by {@link VoiceBudget} play: extras release their channels, missing ones start. */
@@ -282,7 +309,7 @@ public final class ClientSounds {
                 live++;
                 // without the sound the engine substitutes at start (no device), the layer does not play
                 // gain relative to reference (Loudness.gain), not file volume: line values do not depend on file mixing
-                if (s.getSound() != null && s.loudness() > 0.01) layers.append(String.format(Locale.ROOT, " %s %.2f×%.2f", s.describe(), s.loudness(), s.getPitch()));
+                if (s.getSound() != null && s.loudness() >= VoiceBudget.AUDIBLE) layers.append(String.format(Locale.ROOT, " %s %.2f×%.2f", s.describe(), s.loudness(), s.getPitch()));
             }
             if (layers.isEmpty()) continue;
             t.track.at(t.track.lastTick(), p);

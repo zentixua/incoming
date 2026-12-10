@@ -14,7 +14,12 @@ import java.util.stream.IntStream;
  * a playing layer yields to a newcomer only if it is {@link #KEEP} times louder.
  */
 final class VoiceBudget {
-    /** Below this layer is inaudible: do not start (presentation: −46 dB relative to reference, not hearing threshold; audibility itself is the margin over background, {@code Loudness}). */
+    /**
+     * Gain relative to {@link Loudness#ENGINE_LUFS} below which a layer or one-shot is silent in game and takes no
+     * channel: −46 dB, −65 LUFS, 26 dB under the ambience the player hears ({@link Loudness#BACKGROUND_LUFS}).
+     * presentation: a channel floor, not hearing; audibility itself is the margin over background
+     * ({@link Loudness#fade}), the same the server decides by ({@code Hearing.audible}).
+     */
     static final float AUDIBLE = 0.005f;
     /** Layer inaudible for this many consecutive ticks releases channel (budget). */
     static final int HOLD = 20;

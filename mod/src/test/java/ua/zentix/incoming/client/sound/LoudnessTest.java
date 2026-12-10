@@ -103,7 +103,7 @@ class LoudnessTest {
         for (Sources.Source s : List.of(Sources.SIREN, Sources.GRID_FAIL, Sources.GRID_SPARK, Sources.GRID_HUM,
                 Sources.GRID_POWER_DOWN, Sources.GRID_POWER_UP)) {
             double l = level(s.lwA() - s.spectrum().aWeighting(), s.spectrum(), 1);
-            double want = Math.min(s.ceilingLufs(), Loudness.ENGINE_LUFS + Loudness.SLOPE * (l - Loudness.REF));
+            double want = Math.min(s.law().ceilingLufs(), Loudness.ENGINE_LUFS + s.law().slope * (l - s.law().ref));
             assertTrue(s.fileLufs() >= want - 0.05, s + ": file " + s.fileLufs() + " LUFS, and in the meter you need " + want);
         }
         assertEquals(1, Loudness.fileGain(Loudness.ENGINE_LUFS), 1e-12);
@@ -111,36 +111,42 @@ class LoudnessTest {
 
     /**
      * A Shahed-136 or a cruise missile flying past 80 m away at its game cruise speed (Artem's report 10.12: nearly
-     * silent at 80 m outdoors) plays clearly over the ambience the player hears: at least 12 dB over the friends
-     * pack's daytime ambience, measured in game (AmbientSounds, scenario WAV 10.12: −47 LUFS integrated, −43 at file
-     * level). The half-decibel law anchored at the ceiling played both at the ambience itself (−43.5 and −42 LUFS).
+     * silent at 80 m outdoors) stands over the daytime ambience the player hears by at least the law's share of its
+     * real margin over the daytime background: a sound 37 dB over the background outside plays 9 dB over the
+     * ambience in game. A law that played both at the ambience itself (−43.5 and −42 LUFS) fails this.
      */
     @Test
     void passingEnginesPlayOverTheAmbience() {
-        double ambience = -47 + 4;
         for (WeaponType w : List.of(WeaponType.DRONE, WeaponType.MISSILE)) {
             var a = w.spec().airframe();
             double[] bands = new double[Propagation.BANDS];
             double level = a.noise().hear(FlightPhase.CRUISE, 200, a.cruiseSpeed(), false,
                     new Propagation.Path(80, Math.min(80, a.cruiseHeight()), Propagation.EAR, Propagation.MEADOW, Propagation.Weather.NOON), bands);
             double lufs = Loudness.ENGINE_LUFS + 20 * Math.log10(Loudness.gain(level, Propagation.margin(bands, Propagation.Weather.NOON)));
-            assertTrue(lufs > ambience + 12, w + " at 80 m: " + level + " dBA at the ear plays " + lufs + " LUFS, ambience " + ambience);
+            double over = Loudness.SLOPE * (level - Propagation.DAY);
+            assertTrue(over > 6, w + ": a clear margin outside");
+            assertTrue(lufs - Loudness.AMBIENCE_DAY_LUFS >= over, w + " at 80 m: " + level + " dBA at the ear plays " + lufs
+                    + " LUFS, ambience " + Loudness.AMBIENCE_DAY_LUFS + ", wanted at least " + over + " dB over it");
         }
     }
 
-    /** The nuclear strike's world sounds keep their own ceiling, the measure, under the same law as every other sound. */
+    /**
+     * The nuclear strike's sounds keep the law they were accepted with ({@code docs/DESIGN-nuke.md}): half the
+     * decibels, 126.04 dBA at the reference −19 LUFS, ceiling −19 LUFS, its world sounds and the ICBM under it.
+     */
     @Test
-    void nukeKeepsItsCeiling() {
-        for (Sources.Source s : List.of(Sources.NUKE_ALARM, Sources.NUKE_COLLAPSE, Sources.RUIN_DEBRIS, Sources.NUKE_LAUNCH)) {
-            assertEquals(Loudness.ENGINE_LUFS, s.ceilingLufs(), 1e-12, s.toString());
+    void nuclearLawKeepsItsNumbers() {
+        for (Sources.Source s : List.of(Sources.NUKE_ALARM, Sources.NUKE_COLLAPSE, Sources.RUIN_DEBRIS, Sources.NUKE_LAUNCH,
+                Sources.RUIN_GLASS, Sources.RUIN_CLATTER, Sources.NUKE_FIRE)) {
+            assertEquals(Loudness.Law.NUCLEAR, s.law(), s.toString());
         }
+        assertEquals(Loudness.Law.NUCLEAR, ua.zentix.incoming.client.ClientWeaponSpec.of(WeaponType.NUKE).loudness());
+        assertEquals(-19, Loudness.Law.NUCLEAR.ceilingLufs(), 1e-12);
         for (double level = 100; level < 180; level += 5) {
-            double old = Math.min(1, Math.pow(10, Loudness.SLOPE * (level - Loudness.REF) / 20));
-            assertEquals(old, Loudness.gain(level, BIG[0], Loudness.ENGINE_LUFS), 1e-12);
-            assertEquals(Math.min(1, old * Loudness.fileGain(Spectra.NUKE_LAUNCH_LUFS)),
-                    Loudness.volume(Loudness.gain(level, BIG[0], Loudness.ENGINE_LUFS), Spectra.NUKE_LAUNCH_LUFS), 1e-6);
-            assertEquals(Math.min(1, old) * Loudness.fileGain(Loudness.MOTOR_LUFS),
-                    Loudness.motor(Loudness.gain(level, BIG[0], Loudness.ENGINE_LUFS)), 1e-6, "ICBM: accelerator loop");
+            double fixed = Math.min(1, Math.pow(10, (level - 126.0412) / 40));
+            assertEquals(fixed, Loudness.Law.NUCLEAR.gain(level, BIG[0]), 1e-5, level + " dBA");
+            assertEquals(Math.min(1, fixed * Loudness.fileGain(Spectra.NUKE_LAUNCH_LUFS)),
+                    Loudness.volume(Loudness.Law.NUCLEAR.gain(level, BIG[0]), Spectra.NUKE_LAUNCH_LUFS), 1e-5);
         }
     }
 }

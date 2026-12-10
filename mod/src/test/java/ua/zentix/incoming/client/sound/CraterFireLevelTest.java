@@ -92,6 +92,6 @@ class CraterFireLevelTest {
         assertTrue(fire.hear(EAR, Propagation.Weather.NIGHT));
         fire.mix(mix, OPEN_PATH, 1);
         // Undo the game's playback mapping for an unmasked source below the ceiling.
-        return Loudness.REF + 20 / Loudness.SLOPE * Math.log10(mix.volume(0) / Loudness.fileGain(Spectra.BLAST_FIRE_LUFS));
+        return Loudness.REF + 20 / Loudness.SLOPE * Math.log10(mix.volume(0, Loudness.Law.STRIKE, Spectra.BLAST_FIRE_LUFS) / Loudness.fileGain(Spectra.BLAST_FIRE_LUFS));
     }
 }

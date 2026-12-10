@@ -37,7 +37,8 @@ public final class Hearing {
         double d = at.distanceTo(ear);
         if (d > RANGE) return Double.NEGATIVE_INFINITY;
         Propagation.Path path = Propagation.Path.over(d, height(at, ear), weather);
-        return p.airframe().noise().margin(p.flightPhase(), p.phaseAge(), p.velocity().length(), drilling(p), path);
+        Vec3 v = p.velocity();
+        return p.airframe().noise().margin(p.flightPhase(), p.phaseAge(), v.length(), toward(p, v, ear.subtract(at), d), drilling(p), path);
     }
 
     /** Whether projectile is audible now at {@code ear}. */
@@ -73,6 +74,15 @@ public final class Hearing {
     private static boolean heard(Noise noise, FlightPhase ph, double age, double v, boolean drilling, double d, double below, Propagation.Weather w) {
         Propagation.Path path = Propagation.Path.over(d, Math.min(d, below) + Propagation.EAR, w);
         return noise.margin(ph, age, v, drilling, path) > 0;
+    }
+
+    /**
+     * Speed toward the ear, blocks/tick, for the convective factor ({@link Noise#convective}); 0 for the ICBM: the
+     * nuclear strike's sound keeps the law it was accepted with ({@code docs/DESIGN-nuke.md}), the client likewise
+     * ({@code client.sound.Emission}).
+     */
+    public static double toward(StrikeProjectile p, Vec3 v, Vec3 toEar, double d) {
+        return p.weapon() == WeaponType.NUKE || d <= 0 ? 0 : v.dot(toEar) / d;
     }
 
     private static boolean drilling(StrikeProjectile p) {

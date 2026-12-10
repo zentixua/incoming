@@ -255,7 +255,7 @@ final class NukeAfter {
         ClientLevel level = Minecraft.getInstance().level;
         fire.finish(src.spectrum(), level == null ? Propagation.Weather.NIGHT : ua.zentix.incoming.util.Air.weather(level));
         for (int q = 0; q < QUADRANTS; q++) {
-            roarVolume[q] = fire.volume(q, src.fileLufs(), src.ceilingLufs());
+            roarVolume[q] = fire.volume(q, src.fileLufs(), src.law());
             roarDistance[q] = fire.distance(q);
         }
     }
