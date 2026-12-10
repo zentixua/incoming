@@ -294,12 +294,13 @@ public final class Route {
     }
 
     /**
-     * Within the reattack range the dive takes the target (px, pz) relative to here, heading (dx, dz), as the autopilot
-     * decides ({@link Turning}, {@code Autopilot.next}).
+     * Within the reattack range the craft turns or dives onto the target (px, pz) relative to here, heading (dx, dz),
+     * without flying out, as the autopilot decides ({@link Turning}, {@code Autopilot.next}): committed, behind, or
+     * reached by the dive.
      */
     private static boolean dives(double px, double pz, double dx, double dz, Turning t) {
         if (t.committed()) return true;
-        return px * dx + pz * dz >= 0 && Autopilot.diveReaches(Math.sqrt(px * px + pz * pz), t.below(), t.pitch(), t.reattackMin(), t.margin());
+        return px * dx + pz * dz < 0 || Autopilot.diveReaches(Math.sqrt(px * px + pz * pz), t.below(), t.pitch(), t.reattackMin(), t.margin());
     }
 
     /** Straight distance along (dx, dz) until the point (px, pz) relative to here is {@code reach} away. */

@@ -146,17 +146,17 @@ public final class Autopilot {
     /**
      * Next extension state for {@code pos}, nose {@code forward}, speed {@code speed} ({@link Reapproach}, {@link #track}).
      * Within {@code reattackMin} the dive swings onto the point unless the attack is not yet {@code committed} and the
-     * dive cannot reach it ({@link #diveReaches}): then the craft flies past and comes back as for a point inside the turn
-     * circle.
+     * dive cannot reach a point ahead ({@link #diveReaches}): then the craft flies past and comes back as for a point
+     * inside the turn circle. A point behind is turned toward (an overshot dive's second pass).
      */
     static boolean next(boolean extending, Vec3 pos, FlightController f, double speed, Vec3 nav, Bearing toNav, double reattackMin, double reach,
                         WeaponSpec.Envelope e, boolean committed) {
         if (toNav.horizontal() <= reattackMin) {
             if (committed) return false;
             Vec3 ahead = f.forward();
-            // A point behind the craft is not reached by any dive ahead of it.
+            // A point behind is turned toward, as one beside: only a dive ahead overshoots it.
             boolean behind = (nav.x - pos.x) * ahead.x + (nav.z - pos.z) * ahead.z < 0;
-            return behind || !diveReaches(toNav.horizontal(), pos.y - nav.y, f.pitch(), reattackMin, reach);
+            return !behind && !diveReaches(toNav.horizontal(), pos.y - nav.y, f.pitch(), reattackMin, reach);
         }
         if (insideTurn(pos, f, speed, nav, e, reach)) return true;
         Vec3 forward = f.forward();

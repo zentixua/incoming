@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -33,5 +34,28 @@ class DiveOverOwnAimTest {
             }
         }
         assertTrue(misses.isEmpty(), misses.size() + " of " + n + " flights missed:\n" + String.join("\n", misses));
+    }
+
+    /**
+     * Within the reattack range only a point ahead that the dive overshoots is flown past. A point behind (an overshot
+     * dive's second pass: scenario {@code drone_rail.player.teleport_near}, the Shahed turns back onto the player) is
+     * turned toward, and a point the dive reaches is dived on.
+     */
+    @Test
+    void onlyAnOvershotPointAheadIsFlownPast() {
+        WeaponSpec.Airframe air = WeaponSpec.DRONE.airframe();
+        double r = air.attack().reattackMin(), reach = air.reachPad(), v = air.cruiseSpeed();
+        WeaponSpec.Envelope e = Autopilot.Turn.cruise(air.handling()).envelope();
+        FlightController f = new FlightController(0, 0); // level, nose along +z
+        Vec3 pos = new Vec3(0, 55, 0);
+        Vec3 overhead = new Vec3(0, 10, 0.1 * r), behind = new Vec3(0, 10, -0.5 * r), far = new Vec3(0, 50, 0.9 * r);
+        assertTrue(Autopilot.next(false, pos, f, v, overhead, Bearing.of(pos, overhead), r, reach, e, false),
+                "a point ahead and almost below is overshot by the dive: fly past");
+        assertFalse(Autopilot.next(false, pos, f, v, behind, Bearing.of(pos, behind), r, reach, e, false),
+                "a point behind is turned toward");
+        assertFalse(Autopilot.next(false, pos, f, v, far, Bearing.of(pos, far), r, reach, e, false),
+                "a point the level dive reaches is dived on");
+        assertFalse(Autopilot.next(false, pos, f, v, overhead, Bearing.of(pos, overhead), r, reach, e, true),
+                "a committed dive keeps its point");
     }
 }
