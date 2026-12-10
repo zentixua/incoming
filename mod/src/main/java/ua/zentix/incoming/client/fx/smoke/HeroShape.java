@@ -176,10 +176,24 @@ public final class HeroShape {
         return CAP_VOLUME[i] + (CAP_VOLUME[i + 1] - CAP_VOLUME[i]) * (f - i);
     }
 
-    /** Torus share at age t: from the end of the fire stage, the thermal's vortex rolls up over its rise (est.). */
+    /**
+     * The vortex section's turn at which the cap has rolled up ({@link #TORUS_MAX}), rad: a quarter turn, its outer edge curled
+     * under (est.).
+     */
+    static final double ROLLED = Math.PI / 2;
+
+    /**
+     * Torus share at age t: the thermal's own vortex rolls its cap up as its section turns. A thermal is a vortex ring from its
+     * start, the same shape at every height (Scorer 1957; Turner 1957), and the burning fuel ball is one as it lifts (CCPS's
+     * rising, mushrooming fireball); its section turns by ∫U/(b·R)dt = ln(z/z0)/(α·b) (R = αz), so the cap has rolled up once its
+     * centre has risen by a factor e^(α·b·{@link #ROLLED}) (1.3) over where it started. A roll-up over a share of the rise to the
+     * apex (π/N, 5 min in the standard atmosphere, never in neutral air) left every strike's cap a ball for its first minutes:
+     * torus 0.00 at 1.9 s and 0.03 at 15 s for a cruise missile, a black ball over the airport roof.
+     */
     static double torus(CloudModel m, double t) {
-        double from = m.fireSeconds, to = Math.max(m.topSeconds, from + 1);
-        double u = Math.max(0, Math.min(1, (t - from) / (0.35 * (to - from))));
+        double z0 = Math.max(m.height(0), 1), z = Math.max(m.height(t), z0);
+        double turn = Math.log(z / z0) / (CloudModel.ALPHA * (1 - RING * TORUS_MAX));
+        double u = Math.min(1, turn / ROLLED);
         return TORUS_MAX * u * u * (3 - 2 * u);
     }
 
