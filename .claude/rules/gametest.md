@@ -155,7 +155,10 @@ paths:
 - Position hashes move with the platform: threshold jitter ±15 % (`BlockResponse.jitterAt`) moves the edge −17…+22 %.
   Compare a block with its own threshold, posts at fixed fractions of its radius (`BlastGameTests.radiusTest`).
   `BlastGameTests.layPosts` puts posts on ray steps (`sampledPosts`): an even 16³ grid has no zero-component rays, so a
-  block may fall between all rays; `surface_layout` keeps the reproducing position and 31 offsets.
+  block may fall between all rays; `surface_layout` keeps the reproducing position and 31 offsets. A post's share is
+  what the law reads: its nearest 0.3 m ray sample over `ownRange` (spread divides pressure and impulse); the nearest
+  face over Jarrett's range of the spread threshold put a +15 % rocket board post 1.5 m out at 0.74; the law
+  reads it at 1.8 m, its own edge (`surface_rocket_nearby`: intact in 7 of 120).
 - Thrown rubble is a position hash at its element's share (`StrikeSupport.rubbleOf`, brick 0.43): a claim about a few
   pieces sums several far-apart houses (`brickRoofFallsIntoTheRoom`: one roof leaves none inside in 7 of 40 runs).
 - Hits aim by spec miss (`WeaponSpec.Route#miss`, Shahed axial σ 3 m): compare with `aimPoint`, not the target.

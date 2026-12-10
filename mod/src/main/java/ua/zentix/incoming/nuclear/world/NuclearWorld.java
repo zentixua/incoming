@@ -57,6 +57,13 @@ public final class NuclearWorld {
     private final MobFallout mobFallout = new MobFallout();
     private final LateExposure late = new LateExposure();
     private final BlastFront blast = new BlastFront();
+    /**
+     * Detonation sites still held loaded after the burst ({@code NuclearStrikes}): released once the detonation's ruins
+     * in the area's loaded chunks are written, so none of them unloads first and gets its ruins and Distant Horizons LOD
+     * only after the wave ({@link FarLods}); the area's own lease ends the hold at the latest.
+     */
+    private record GroundHold(int detonation, ChunkPos centre, int radius, Runnable release) {}
+    private final List<GroundHold> groundHolds = new ArrayList<>();
     private long lastFrontNanos, lastPulseNanos, lastScorchNanos, lastCraterNanos, lastScarNanos, lastPrepNanos, lastFalloutNanos, lastSettleNanos;
     /**
      * Chunks loaded since with flash-layer fire from forgotten detonation (no ruins coming): schedule fire ticks on world tick
@@ -536,8 +543,9 @@ public final class NuclearWorld {
     }
 
     /**
-     * An operator's clear ({@link NuclearEvents#clear} first): every queue stopped as by {@link #clear}, then what the
-     * blasts already did resumes from saved state: unfinished craters of cleared detonations keep digging, chunks in memory
+     * An operator's clear ({@link NuclearEvents#clear} first): every queue stopped as by {@link #clear} except the hits
+     * the fronts already queued on bodies and craft ({@link BlastFront#stopFronts}), which are still worked under the
+     * budget; then what the blasts already did resumes from saved state: unfinished craters of cleared detonations keep digging, chunks in memory
      * that their waves had reached are queued again, and the settlement pass takes their reached zones
      * ({@link RuinSettle}).
      */
@@ -564,8 +572,26 @@ public final class NuclearWorld {
         blast.clear();
     }
 
+    /**
+     * Keep detonation {@code detonation}'s site ({@code radius} chunks around {@code centre}) loaded until its ruins
+     * there are written ({@link ScarQueue#ruinsPendingAround}), then run {@code release}.
+     */
+    public void holdGroundUntilRuins(int detonation, ChunkPos centre, int radius, Runnable release) {
+        groundHolds.add(new GroundHold(detonation, centre, radius, release));
+    }
+
+    private void releaseGround() {
+        groundHolds.removeIf(g -> {
+            if (scars.ruinsPendingAround(g.detonation(), g.centre(), g.radius())) return false;
+            g.release().run();
+            return true;
+        });
+    }
+
     /** Every queue but the blast fronts' stopped. */
     private void stopQueues(ServerLevel level) {
+        groundHolds.forEach(g -> g.release().run());
+        groundHolds.clear();
         materials.clear();
         // preparation before FarLods: copies return claimed requests there, to be removed with its queues
         settle.clear(level);
@@ -644,6 +670,7 @@ public final class NuclearWorld {
         NuclearEvents events = NuclearEvents.get(level);
         if (!restored) restore(events);
         sweepRuins(now);
+        releaseGround();
         // background plans: stuck ones fall back to server thread; active threads follow server tick
         for (RuinContext ctx : ruins.values()) ctx.expire(now);
         RuinWorkers.adapt(level.getServer());

@@ -157,6 +157,8 @@ final class ScenarioRun {
      *  and collapse, and the final state of the place says nothing about whether the explosion demolished it.
      */
     private final Map<BlockPos, Block> blasted = new HashMap<>();
+    /** What the strike's claim queries offered ({@code ClaimQuery}): candidates, not the explosion's choice (logged only). */
+    private final Map<BlockPos, Block> offered = new HashMap<>();
     /** How many blocks did the explosions select (for the total row). */
     private int blastedTotal;
     private final Consumer<BlockEvent.NeighborNotifyEvent> onBlockUpdate = this::onBlockUpdate;
@@ -647,6 +649,12 @@ final class ScenarioRun {
         UUID by = StressDirector.blastBy(e.getExplosion());
         // collision before arming (crash) - explosion without destroying blocks: it has the list Detonate, but vanilla does not demolish it
         if (by == null || !tracks.containsKey(by) || !e.getExplosion().interactsWithBlocks()) return;
+        // the strike's claim queries (crater, collapse, fire, rubble landing) offer candidates, not removals: the crater
+        // digs only a share of its edge cells, a collapse plan may be dropped; only the explosion's own list is chosen
+        if (e.getExplosion() instanceof ua.zentix.incoming.api.ClaimQuery) {
+            for (BlockPos q : e.getAffectedBlocks()) if (!level.getBlockState(q).isAir()) offered.putIfAbsent(q.immutable(), level.getBlockState(q).getBlock());
+            return;
+        }
         Vec3 c = e.getExplosion().center();
         double reach = e.getExplosion().radius() * 2 + 2;
         for (BlockPos q : e.getAffectedBlocks()) {
@@ -825,6 +833,8 @@ final class ScenarioRun {
         List<WorkBudgetWatch.Violation> over = WorkBudgetWatch.since(launchServerTick);
         h.assertTrue(over.isEmpty(), "work budget per tick exceeded: " + over);
         h.assertTrue(WorkBudgetWatch.emptiedSince(endServerTick), "the hit queue was not empty in " + IMPACT_LIMIT + " tick after flight");
+        long standing = offered.entrySet().stream().filter(this::untouched).count();
+        if (standing > 0) Incoming.LOG.info("SCENARIO flight {}: {} of {} cells the strike's claim queries offered still stand", s.id(), standing, offered.size());
         List<String> left = blasted.entrySet().stream().filter(this::untouched).limit(5)
                 .map(q -> q.getKey().toShortString() + " " + level.getBlockState(q.getKey())).toList();
         h.assertTrue(left.isEmpty(), "explosions were chosen, but not demolished (" + blastedTotal + " selected): " + left);

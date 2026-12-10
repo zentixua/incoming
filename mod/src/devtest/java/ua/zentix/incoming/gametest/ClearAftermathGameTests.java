@@ -154,7 +154,7 @@ public final class ClearAftermathGameTests {
     }
 
     private static boolean blasted(net.minecraft.world.entity.LivingEntity e, Detonation d) {
-        return e.getData(ua.zentix.incoming.ModAttachments.NUKE_SEEN).blasted(d.id());
+        return e.getData(ua.zentix.incoming.registry.ModAttachments.NUKE_SEEN).blasted(d.id());
     }
 
     /** Craft the front caught keep their queued explosion through the clear, as bodies do (craft need Aeronautics: the queue alone). */

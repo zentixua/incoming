@@ -104,8 +104,9 @@ public final class BlastGameTests {
     private static final double POST_GAP = Math.toRadians(3);
 
     /**
-     * Column: location, distance from the charge to the nearest point of the block (the beam breaks the block upon entering it), Jarrett's radius of its
-     * threshold, azimuth and angular half-width of the block from the charge.
+     * Column: location; distance at which the wave reads it (the nearest 0.3 m ray sample inside the block: the charge's
+     * rays take pressure and impulse at their step, {@code StagedExplosion.wave}); the radius at which the block's own law
+     * breaks it ({@link #ownRange}); azimuth and angular half-width of the block from the charge.
      */
     record Post(BlockPos pos, double distance, double jarrett, double bearing, double halfWidth) {
         double share() {
@@ -122,13 +123,14 @@ public final class BlastGameTests {
     static List<Post> layPosts(BlockPos c, Vec3 at, double psi, double tnt, double nominal, List<Post> taken,
                                java.util.function.DoublePredicate side) {
         int n = (int) Math.ceil(nominal * 1.6);
-        Set<BlockPos> sampled = sampledPosts(c, at, n);
+        java.util.Map<BlockPos, Double> sampled = sampledDistances(c, at, n);
         List<Post> candidates = new ArrayList<>();
-        for (BlockPos p : sampled) {
+        for (var e : sampled.entrySet()) {
+            BlockPos p = e.getKey();
             if (Math.abs(p.getX() - c.getX()) > n || Math.abs(p.getZ() - c.getZ()) > n) continue;
-            double distance = Math.sqrt(new AABB(p).distanceToSqr(at));
-            if (distance < 1 || !side.test(Math.atan2(p.getZ() + 0.5 - at.z, p.getX() + 0.5 - at.x))) continue;
-            double jarrett = BlastDamage.breakRange(BlastModel.kpa(psi * BlockResponse.jitterAt(p)), tnt);
+            if (Math.sqrt(new AABB(p).distanceToSqr(at)) < 1 || !side.test(Math.atan2(p.getZ() + 0.5 - at.z, p.getX() + 0.5 - at.x))) continue;
+            double distance = Math.max(0.25, e.getValue());
+            double jarrett = ownRange(psi, tnt, BlockResponse.jitterAt(p));
             double bearing = Math.atan2(p.getZ() + 0.5 - at.z, p.getX() + 0.5 - at.x), half = 0;
             for (int cx = 0; cx <= 1; cx++) {
                 for (int cz = 0; cz <= 1; cz++) {
@@ -165,7 +167,12 @@ public final class BlastGameTests {
      * missile's outer masonry posts (1.35 × 10.3 m); the rays rising into the next layer sample them there.
      */
     static Set<BlockPos> sampledPosts(BlockPos c, Vec3 at, int n) {
-        Set<BlockPos> sampled = new HashSet<>();
+        return new HashSet<>(sampledDistances(c, at, n).keySet());
+    }
+
+    /** {@link #sampledPosts} with the nearest ray sample distance in each block: where the wave reads its pressure there. */
+    static java.util.Map<BlockPos, Double> sampledDistances(BlockPos c, Vec3 at, int n) {
+        java.util.Map<BlockPos, Double> sampled = new java.util.HashMap<>();
         for (int j = 0; j < 16; j++) for (int k = 0; k < 16; k++) for (int l = 0; l < 16; l++) {
             if (j != 0 && j != 15 && k != 0 && k != 15 && l != 0 && l != 15) continue;
             double x = (float) j / 15.0F * 2.0F - 1.0F;
@@ -176,10 +183,26 @@ public final class BlastGameTests {
             for (double d = 0; d <= 2 * n + 2; d += 0.3) {
                 BlockPos p = BlockPos.containing(at.x + x * d, at.y + y * d, at.z + z * d);
                 if (p.getY() < c.getY() || p.getY() > c.getY() + 1) break;
-                sampled.add(p);
+                sampled.merge(p, d, Math::min);
             }
         }
         return sampled;
+    }
+
+    /**
+     * Ground range at which a wall block of threshold {@code psi} and threshold spread {@code jitter} still breaks: the
+     * law of {@code BlockResponse.breaksAt}, which divides pressure and impulse by the spread. Jarrett's range of the
+     * spread threshold ({@code BlastDamage.breakRange(kpa(psi · jitter))}) leaves the impulse unscaled: at a +15 % block
+     * it is 12 % too long for a rocket's boards (2.03 m against the law's 1.80 m).
+     */
+    static double ownRange(double psi, double tnt, double jitter) {
+        double pc = BlastModel.kpa(psi), lo = 0.05, hi = 1e4;
+        for (int i = 0; i < 80; i++) {
+            double r = Math.sqrt(lo * hi);
+            if (BlastDamage.breaks(BlastModel.surfaceOverpressureKpa(r, tnt) / jitter, BlastModel.chemicalImpulse(r, tnt, true) / jitter, pc, true)) lo = r;
+            else hi = r;
+        }
+        return lo;
     }
 
     /** Shahed (50 kg): half of the masonry breaks up to ~5,2 m (Jarrett B). */

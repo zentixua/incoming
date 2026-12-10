@@ -2597,6 +2597,57 @@ public final class NuclearGameTests {
         });
     }
 
+    /**
+     * The held detonation site stays loaded after the burst until the detonation's ruins in it are written: a chunk released
+     * at the burst could unload first and get its ruins and Distant Horizons LOD only after the wave (a prebuilt front copy
+     * skips the held chunks: {@code dh_front} saw one 43 ticks late). Released by the ruins, well before the area's lease.
+     */
+    @GameTest(template = "range", timeoutTicks = 2400, batch = "nuke_ground_ruins", skyAccess = true)
+    public static void nukeGroundHeldUntilItsRuinsStand(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        StrikeGameTests.gameSpeed(h);
+        double scale = IncomingConfig.SERVER.nukeEffectsScale.get();
+        Vec3 target = Vec3.atBottomCenterOf(h.absolutePos(CENTER).offset(-2500, 0, 2500));
+        ChunkPos ground = new ChunkPos(BlockPos.containing(target));
+        StrikeGameTests.afterTest(h, () -> {
+            IncomingConfig.SERVER.nukeEffectsScale.set(scale);
+            NuclearStrikes.resetForTest(level);
+        });
+        IncomingConfig.SERVER.nukeEffectsScale.set(0.25);
+        NuclearEvents events = NuclearEvents.get(level);
+        int strike = events.nextId();
+        long start = level.getGameTime();
+        events.schedule(new NuclearEvents.ScheduledStrike(strike, target, 1, false, start, start + 200, target, java.util.Optional.empty(), true));
+        Detonation[] det = {null};
+        int radius = ua.zentix.incoming.strike.FlightTickets.DISTANCE;
+        h.onEachTick(() -> {
+            NuclearWorld world = NuclearWorld.get(level);
+            if (det[0] == null) {
+                det[0] = events.detonations().stream().filter(x -> Math.abs(x.burst().x - target.x) < 20 && Math.abs(x.burst().z - target.z) < 20)
+                        .findFirst().orElse(null);
+                if (det[0] == null) return;
+                // the burst tick: the loaded-chunk scan is queued, so its ruins are pending and the site must stay held
+                h.assertTrue(world.scars().ruinsPendingAround(det[0].id(), ground, radius), "no ruins pending at the site on the burst tick");
+                h.assertTrue(NuclearStrikes.groundHeldForTest(level, strike), "the site was released at the burst, before its ruins");
+                return;
+            }
+            if (NuclearStrikes.groundHeldForTest(level, strike)) return;
+            long held = level.getGameTime() - det[0].gameTime();
+            h.assertTrue(held < NuclearStrikes.GIVE_UP_TICKS, "the site was held to its lease end (" + held + " ticks), not released by its ruins");
+            h.assertFalse(world.scars().ruinsPendingAround(det[0].id(), ground, radius), "the site was released while its ruins were pending");
+            int ruined = 0;
+            for (int x = ground.x - radius; x <= ground.x + radius; x++) {
+                for (int z = ground.z - radius; z <= ground.z + radius; z++) {
+                    var chunk = level.getChunkSource().getChunkNow(x, z);
+                    if (chunk != null && chunk.getExistingData(ua.zentix.incoming.registry.ModAttachments.CHUNK_SCAR).orElse(0) >= det[0].id()) ruined++;
+                }
+            }
+            h.assertTrue(ruined > 0, "no chunk of the site got its ruins while held");
+            Incoming.LOG.info("Nuclear site held {} ticks after the burst, {} of its chunks ruined in the world", held, ruined);
+            h.succeed();
+        });
+    }
+
     /** How many tick is the location of the detonation checked without a tick after the square 3 × 3 around it is ready. */
     private static final int HELD = 40;
 
