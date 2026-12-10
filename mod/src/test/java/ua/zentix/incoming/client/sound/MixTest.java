@@ -113,6 +113,37 @@ class MixTest {
     }
 
     /** The sum of shares is G and not higher than the ceiling, the ratio of shares is the square of the power ratio (vital difference). */
+    /**
+     * Inside a barrage at the ceiling a nearer arrival stands out (Artem 07.12: Grad rockets at 13–50 m, "13 m sounds
+     * like 50 m"): ten Grad bursts 50 m away fill the ceiling, then one lands 13 m away. Its share is its pressure
+     * share by the same half-decibel law above 1 psi as below; capping each blast at 1 psi before the mix gave the
+     * 13 m burst 4.7 dB over a 50 m one instead.
+     */
+    @Test
+    void nearerArrivalStandsOutOfABarrage() {
+        BlastSource rocket = BlastSource.of(WeaponType.ROCKET, false);
+        float[] e = flat(1, 40);
+        Mix mix = new Mix();
+        Mix.Blast far = null;
+        for (int i = 0; i < 10; i++) far = blast(mix, 0, BlastMix.at(rocket, 50), e);
+        Mix.Blast near = blast(mix, 0, BlastMix.at(rocket, 13), e);
+        mix.at(1);
+        double pressures = 20 * Math.log10(BlastMix.pressure(rocket, 13) / BlastMix.pressure(rocket, 50));
+        assertEquals(1, mix.heard(), 1e-6, "the barrage fills the ceiling");
+        // perspective shares differ by distance (air, crack): within a decibel of the pressure share
+        assertEquals(pressures, db(near.heard() / far.heard()), 1, "13 m over 50 m by its pressure share");
+        assertTrue(db(near.heard() / far.heard()) > 10, "13 m over 50 m: " + db(near.heard() / far.heard()) + " dB");
+    }
+
+    private static Mix.Blast blast(Mix mix, double tick, BlastMix.Layers l, float[] e) {
+        Mix.Blast b = mix.blast(tick);
+        b.add(new Mix.Layer(e, 1, l.near()));
+        b.add(new Mix.Layer(e, 1, l.mid()));
+        b.add(new Mix.Layer(e, 1, l.far()));
+        b.add(new Mix.Layer(e, 1, l.sub(), true));
+        return b;
+    }
+
     @Test
     void shareKeepsLifeRatiosAndTheSumUnderTheCeiling() {
         Random r = new Random(25_10_2026L);

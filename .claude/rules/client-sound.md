@@ -158,7 +158,9 @@ file changes.
   use one or the other, otherwise echo doubles. libsndfile crashes on one large Vorbis write; `build_sounds.py` writes
   chunks.
 - Explosion mix (`Mix`): game volume is half the decibels of total level at the ear; ceiling applies to the sum, not
-  each sound. Mapping sounds individually made speaker power add: Grad salvos at 30 blocks were 4–5 dB above ceiling,
+  each sound. A blast's mix power keeps growing above 1 psi (`BlastMix.loudness`, layer volumes over 1 before the
+  factor): capped per blast, every hit within ~85 m of a 150 kg charge weighed the same, and in a barrage a hit at 13 m
+  sounded like one at 50 m (Artem 07.12; `MixTest.nearerArrivalStandsOutOfABarrage`). Mapping sounds individually made speaker power add: Grad salvos at 30 blocks were 4–5 dB above ceiling,
   hitting full scale (0 dBFS clips in RV1 run, 3.4.1 had 0–1). An explosion is one wave: perspectives of one recording
   add by amplitude; separate recordings (chest hit, ear hit, echo, `Mix.Kind.APART`/`OWN`) by power (amplitude addition
   left a 1 psi explosion 3 dB below ceiling — F4 review). Different explosions: total G = min(1, (Σ p²)^½), explosion
