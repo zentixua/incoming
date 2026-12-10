@@ -313,6 +313,24 @@ public final class NuclearStrikes {
         else StrikeWorld.get(level).areas().release(level, area);
     }
 
+    /**
+     * The held site after its burst: its chunks are loaded, so the prebuilt LOD copies skip them ({@code FrontLods}) and
+     * their ruins come from the world. Released at once, a chunk could unload before its ruins were written and get them,
+     * and its Distant Horizons LOD, only after the wave; so the hold lasts until the ruins there stand, at most
+     * {@link #GIVE_UP_TICKS} (then released as before).
+     */
+    private static void releaseGroundAfterRuins(ServerLevel level, NuclearEvents.ScheduledStrike s, Detonation d, long now) {
+        AreaLoader.Area area = new AreaLoader.Area(GROUND, new ChunkPos(BlockPos.containing(s.target())), GROUND_AREA, new UUID(0L, s.id()), false);
+        AreaLoader areas = StrikeWorld.get(level).areas();
+        areas.renew(area, now + GIVE_UP_TICKS);
+        NuclearWorld.get(level).holdGroundUntilRuins(d.id(), area.centre(), GROUND_AREA, () -> areas.release(level, area));
+    }
+
+    /** For tests: whether strike {@code strike}'s site is still held loaded. */
+    public static boolean groundHeldForTest(ServerLevel level, int strike) {
+        return StrikeWorld.get(level).areas().count(GROUND, new UUID(0L, strike)) > 0;
+    }
+
     // ---------------------------------------------------------------- world events
 
     /**
@@ -369,12 +387,21 @@ public final class NuclearStrikes {
         }
         for (NuclearEvents.ScheduledStrike s : due) {
             events.unschedule(s);
-            holdGround(level, s, false);
             Vec3 at = s.surface() ? NuclearWarhead.surfaceAt(level, s.target()) : s.target();
             Detonation committed = s.arrival().map(IcbmArrival::geometry).orElse(null);
             RoundRef round = s.round().orElse(null);
-            Detonation d = NuclearWarhead.detonate(level, at, s.yieldKt(), s.airBurst(), s.owner().orElse(null),
-                    committed == null ? (float) IncomingConfig.SERVER.effectsScale() : committed.scale(), committed, s.id(), round);
+            boolean ground = groundLoaded(level, s.target());
+            Detonation d;
+            try {
+                d = NuclearWarhead.detonate(level, at, s.yieldKt(), s.airBurst(), s.owner().orElse(null),
+                        committed == null ? (float) IncomingConfig.SERVER.effectsScale() : committed.scale(), committed, s.id(), round);
+            } catch (RuntimeException e) {
+                holdGround(level, s, false);
+                throw e;
+            }
+            // a site that never loaded (the countdown gave up on it) has no ruins of its own to wait for
+            if (ground) releaseGroundAfterRuins(level, s, d, now);
+            else holdGround(level, s, false);
             if (round != null) Orders.ended(level, round, WeaponType.NUKE, s.owner().orElse(null), RoundEnd.nuclear(d.burst(), d.yieldKt()));
         }
         // One batched clocked snapshot per server tick, only during terminal flight. No client extrapolation to

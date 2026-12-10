@@ -69,7 +69,7 @@ public final class TargetAreaHold {
 
     /**
      * Approach lane while target area is held: acquire when someone can watch at target ({@link FlightTickets#watched}),
-     * release when no watchers remain. No world capacity ({@link FlightTickets#APPROACH_LIMIT}):
+     * release when no watchers remain. No world capacity ({@link FlightTickets#APPROACH_CHUNKS}):
      * retry in one second.
      */
     private void updateApproach(ServerLevel level, UUID owner, Vec3 pos, Vec3 aim, double visibleLeg, @Nullable Route route) {

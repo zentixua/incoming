@@ -264,7 +264,9 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`.
   fractures; one protected in the own context stops the plan (`overlappingHolesKeepBothClaimContexts`,
   `claimAtOneHouseDoesNotHoldUpTheOther`).
 - Stale plan (a removal or watch/hole cell holds a bearing block again) → rest dropped, re-collapse from fresh
-  snapshots, ≤ `MAX_REPLANS` = 2 (`rebuiltSupportHolds`, `braceBuiltDuringSolveHolds`). Strike rubble at rest is no
+  snapshots, ≤ `MAX_REPLANS` = 2 (`rebuiltSupportHolds`, `braceBuiltDuringSolveHolds`). `prepare` checks every hole and
+  watch cell before the first block falls; checked only per falling block, whatever preceded the first block beside a
+  new support in fall order (which follows chunk alignment) fell first (51–93 of 432 in ~7 % of runs). Strike rubble at rest is no
   support built back (`StrikeRemovals.looseRubble`: thrown pieces, direct landings, live collapse falls where they land,
   recorded while sources are open, forgotten where a strike removes the cell), neither for staleness nor as a refilled
   loss in a snapshot; else one strike's rubble in a salvo replans and stops another's collapse

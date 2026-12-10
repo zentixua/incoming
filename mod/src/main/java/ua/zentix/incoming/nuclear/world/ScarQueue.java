@@ -569,6 +569,23 @@ public final class ScarQueue {
         return false;
     }
 
+    /**
+     * Whether detonation {@code detonation} may still write ruins into a loaded chunk within {@code radius} chunks of
+     * {@code centre}: its loaded-chunk snapshot is not yet enqueued, or a chunk there has a queued job for it that does
+     * not wait for neighbours ({@link #pending}).
+     */
+    public boolean ruinsPendingAround(int detonation, ChunkPos centre, int radius) {
+        for (Scan s : scans) if (s.d.id() == detonation) return true;
+        for (int x = centre.x - radius; x <= centre.x + radius; x++) {
+            for (int z = centre.z - radius; z <= centre.z + radius; z++) {
+                Job j = jobs.get(ChunkPos.asLong(x, z));
+                if (j == null || j.waitsNeighbours) continue;
+                for (int e = j.event; e < j.events.size(); e++) if (j.events.get(e).id() == detonation) return true;
+            }
+        }
+        return false;
+    }
+
     /** Chunk ruined by detonation (only prepared detonations while remembered). */
     public boolean ruined(int detonation, long chunk) {
         var set = ruinedBy.get(detonation);

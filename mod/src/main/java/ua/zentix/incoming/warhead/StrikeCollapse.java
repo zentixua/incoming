@@ -97,7 +97,7 @@ final class StrikeCollapse implements UnitQueue.Job {
     private LongOpenHashSet kept = new LongOpenHashSet();
     /** Preparation cursors: removals checked for a support built back, fall positions offered to claim handlers. */
     @Nullable
-    private LongIterator holes;
+    private LongIterator holes, beside;
     private int offered, peerWindow, peerSource, peerOffered;
     private boolean claimsChanged;
     private boolean prepared;
@@ -115,10 +115,10 @@ final class StrikeCollapse implements UnitQueue.Job {
     /**
      * Measurement of a collapse and its replans: blocks dropped, falling entities, rubble placed at once, positions changed
      * since the snapshot or kept by claims or unready chunks, chunks solved, fall portions and the largest one (blocks),
-     * replans; every job of the chain ended (tests).
+     * replans and what plans found stale had dropped by then; every job of the chain ended (tests).
      */
     static final class Stats {
-        int dropped, live, direct, placed, changed, solved, portions, largestPortion, replans;
+        int dropped, live, direct, placed, changed, solved, portions, largestPortion, replans, droppedByStale;
         boolean finished;
         /** Jobs of the chain not yet ended. */
         private int open;
@@ -338,6 +338,7 @@ final class StrikeCollapse implements UnitQueue.Job {
             }
             stats.solved += result.solved();
             holes = result.lostPositions().iterator();
+            beside = result.watch().iterator();
             if (sharedDust == null && !result.peerClaims().isEmpty()) sharedDust = new Long2ObjectLinkedOpenHashMap<>();
         }
         LongSupplier watch = watch(level);
@@ -349,6 +350,18 @@ final class StrikeCollapse implements UnitQueue.Job {
             if (Terrain.ready(level, at) && holds(level, at.asLong(), now = level.getBlockState(at))) {
                 // the solve decides again whether what it holds up still lacks support
                 replan(level, refilled(at, now));
+                prepared = true;
+                return;
+            }
+            if ((i & 63) == 63 && watch.getAsLong() - start >= PORTION_NANOS) return;
+        }
+        // a support built beside what falls while the solve ran: found before anything falls, not when the fall order
+        // first reaches a block next to it (by then the blocks before it in that order are down)
+        for (int i = 0; beside.hasNext(); i++) {
+            BlockPos at = BlockPos.of(beside.nextLong());
+            BlockState now;
+            if (Terrain.ready(level, at) && holds(level, at.asLong(), now = level.getBlockState(at))) {
+                replan(level, "a support beside the plan at " + at.toShortString() + " (" + name(now) + ")");
                 prepared = true;
                 return;
             }
@@ -472,6 +485,7 @@ final class StrikeCollapse implements UnitQueue.Job {
     private void replan(ServerLevel level, String why) {
         result = emptyResult();
         next = 0;
+        stats.droppedByStale += droppedAt.size();
         String at = BlockPos.containing(centre).toShortString();
         if (replans >= MAX_REPLANS) {
             Incoming.LOG.info("Collapse at {} stopped: {} after {} replans", at, why, replans);
