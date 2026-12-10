@@ -13,6 +13,8 @@ paths:
   passed". S2C and C2S payloads may not share an id (loading fails); `PayloadIdsTest` checks uniqueness.
 - Subset: `-PgametestOnly='<batch regex>'` (`GameTestShards.only`, combines with `-PgametestShard`). Nuclear ground
   traces: batch `nuke_scorch`.
+- A flake's rate: `-PgametestOnly=… -PgametestRepeat=N` runs each selected batch N times in one server (copies are
+  batches `<batch>#k` on fresh platforms); grep `failed at` in the log.
 - CI runs six shards (`-PgametestShard=i/n`, `GameTestShards`): a batch stays in one shard, balanced by
   `gametest-durations.json` (refresh with `tools/gametest_durations.py` when durations drift). A red in one shard only
   usually means order, neighbours or a cold JVM; adding a batch reshuffles shards, so it surfaces on unrelated PRs.
@@ -153,7 +155,10 @@ paths:
 - Position hashes move with the platform: threshold jitter ±15 % (`BlockResponse.jitterAt`) moves the edge −17…+22 %.
   Compare a block with its own threshold, posts at fixed fractions of its radius (`BlastGameTests.radiusTest`).
   `BlastGameTests.layPosts` puts posts on ray steps (`sampledPosts`): an even 16³ grid has no zero-component rays, so a
-  block may fall between all rays; `surface_layout` keeps the reproducing position and 31 offsets.
+  block may fall between all rays; `surface_layout` keeps the reproducing position and 31 offsets. A post's share is
+  what the law reads: its nearest 0.3 m ray sample over `ownRange` (spread divides pressure and impulse); the nearest
+  face over Jarrett's range of the spread threshold put a +15 % rocket board post 1.5 m out at 0.74; the law
+  reads it at 1.8 m, its own edge (`surface_rocket_nearby`: intact in 7 of 120).
 - Thrown rubble is a position hash at its element's share (`StrikeSupport.rubbleOf`, brick 0.43): a claim about a few
   pieces sums several far-apart houses (`brickRoofFallsIntoTheRoom`: one roof leaves none inside in 7 of 40 runs).
 - Hits aim by spec miss (`WeaponSpec.Route#miss`, Shahed axial σ 3 m): compare with `aimPoint`, not the target.
@@ -181,6 +186,9 @@ paths:
 - Work lanes (root 1) count work (`WorkBudgetWatch`): each flight's tick budget is checked; "explosion" comes from
   `ExplosionEvent.Start` in impact work. Removal of the chosen block is recorded by `BlockEvent.NeighborNotifyEvent`
   with air or fire (debris falls in before batches finish); `StagedExplosion` skips a position whose block changed.
+  Chosen is the explosion's own `Detonate` list; the strike's `ClaimQuery` detonates (crater, collapse, fire, rubble
+  landing) offer candidates and are only logged: a crater cell dug less than a metre into cohesive ground stays as saved
+  damage (`CraterJob.digColumn` `damagedPos`, `SurfaceDamage`; `drone_far.mob.quarry.1`–`4` left 1–3 of them standing).
 - The world is deleted before launch. Flight before detonation must not touch `level.random` (shared by the batch); bomb
   drilling does, so its baseline ends at ground entry.
 - New disturbances append to `Scenario.Disturbance`; new weapons/target types shift everything: rerecord. Flaws fixed by

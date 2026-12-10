@@ -61,7 +61,26 @@ public final class GameTestShards {
         int total = tests.size();
         java.util.regex.Pattern p = java.util.regex.Pattern.compile(regex);
         tests.removeIf(t -> !p.matcher(t.batchName()).matches());
-        Incoming.LOG.info("GameTest: only batch “{}” - tests {} from {}", regex, tests.size(), total);
+        int repeat = Integer.getInteger("incoming.gametest.repeat", 1);
+        tests.addAll(repeated(List.copyOf(tests), repeat));
+        Incoming.LOG.info("GameTest: only batch “{}” - tests {} from {}, each batch {} time(s)", regex, tests.size(), total, repeat);
+    }
+
+    /**
+     * Copies of the selected batches for {@code -PgametestRepeat=N} (a flake's rate measured in one server): copy k of
+     * batch b is batch {@code b#k}, a batch of its own on its own platforms (the runner's batch order is not guaranteed;
+     * with {@code -PgametestShard} copies balance at the median duration). Tests reaching far from their platform need
+     * their own place per copy, else copies meet each other's chunks.
+     */
+    static List<TestFunction> repeated(List<TestFunction> tests, int times) {
+        List<TestFunction> out = new ArrayList<>();
+        for (int k = 1; k < times; k++) {
+            for (TestFunction t : tests) {
+                out.add(new TestFunction(t.batchName() + "#" + k, t.testName(), t.structureName(), t.rotation(), t.maxTicks(), t.setupTicks(),
+                        t.required(), t.manualOnly(), t.maxAttempts(), t.requiredSuccesses(), t.skyAccess(), t.function()));
+            }
+        }
+        return out;
     }
 
     private static void select(ServerAboutToStartEvent e, String spec) {

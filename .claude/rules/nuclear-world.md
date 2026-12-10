@@ -212,8 +212,9 @@ paths:
   settings. An operator's clear keeps each burst detonation as `NuclearEvents.Cleared` (saved, read only by ruin code:
   chunk load, settlement, flash mark, claims, crater; never late exposure, fallout or the air) and settles it to the
   wave's reach at the clear (`ScarQueue.reached`; `nuke_clear_settle`, `_restart`), lighting fires as without the
-  clear (`Cleared.fires`: live at the clear; a no-fire budget quenches the flash layer's fire in reached chunks). A
-  pass starts only after its wave crossed the whole zone, so a clear never shortens a started pass's layout (cursor
+  clear (`Cleared.fires`: live at the clear; a no-fire budget quenches the flash layer's fire in reached chunks). The
+  fronts stop at the clear (`BlastFront.stopFronts`); hits they already queued on bodies and craft are still worked
+  under the budget (`nuke_clear_hits`). A pass starts only after its wave crossed the whole zone, so a clear never shortens a started pass's layout (cursor
   stays valid). Tests and the sandbox reset with `NuclearStrikes.resetForTest`, else a cleanup clear ruins later
   platforms (or a reused detonation number shares a `Cleared` entry).
   - Only final-block disk chunks (`DiskStatus.blocksFinal`; skip absent/PARTIAL; old FINAL/retrogen ones may need

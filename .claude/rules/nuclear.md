@@ -346,6 +346,10 @@ Ruins and `nuclear/world/`: `nuclear-world.md`. Ground fallout and ground fields
   `ScheduledStrike.arrival`. Window ≤ 30 s (`WINDOW`; real speed: ≤ `ONSET` 80 km), never in first-stage burn (`BOOST`
   61 s); shorter flights split climb/fall proportionally (`IcbmArrival.boost`; default 90 s: 60.3 climb,
   29.7 fall); no flight setting. Unready targets get no speculative head.
+- The site (`NuclearStrikes.GROUND`, 9×9 chunks held from launch) stays held after the burst until the detonation's
+  ruins there are written (`ScarQueue.ruinsPendingAround`), at most `GIVE_UP_TICKS`: front LOD copies skip its loaded
+  chunks, and one released at the burst could unload first and get ruins and its Distant Horizons LOD after the wave
+  (`dh_front`: 43 ticks late; `nuke_ground_ruins`).
 - `NukeApproach`: active paths + epoch, one-tick interpolation, no extrapolation; a stalled server pauses upstream.
   `NukeDetonation.strikeId` consumes its head; the wake (≤ `WAKE`) survives warning removal. Legacy
   packets keep location matching. Clear/dimension/replay reset arrival state.
