@@ -298,11 +298,6 @@ public final class Interceptor {
         return at;
     }
 
-    /** Coast turn rate planned for the tip-over between the jets' pulses, °/tick; negative until the missile clears the canister. */
-    double tipRate() {
-        return tipRate;
-    }
-
     /**
      * Where the motor lights: the rest of the vertical cold-ejection coast from here, this tick's move included (the
      * same speed law as {@link #steer}). The coasting nose aims from there: the powered flight starts there.

@@ -289,8 +289,10 @@ public final class Exhaust {
         int age = e.age(), lit = InterceptorSpec.SAM.litAge(e.age());
         Vec3 back = Local.offset(e.getYRot(), e.getXRot(), 0, 0, -1);
         if (age <= PUFF_TICKS && EJECTED.putIfAbsent(e, Boolean.TRUE) == null) canisterPuff(level, e, back, age);
+        // the jet is the server's at the drawn moment (InterceptorEntity.jet): zero under power, so no motor clock gates it (the
+        // client's age runs ahead of the drawn missile by up to three ticks and cut the stop pulse at the end of the coast)
         Vec3 jet = e.jet();
-        if (lit < 0 && jet.length() >= JET_SEEN) jetPuff(level, e, back, jet, age);
+        if (puffs(jet)) jetPuff(level, e, back, jet);
         if (!igniting(lit) || IGNITED.putIfAbsent(e, Boolean.TRUE) != null) return;
         Vec3 nozzle = e.position().add(back.scale(InterceptorSpec.SAM.noseLength()));
         burst(level, FlameModel.at(ClientWeaponSpec.SAM_BOOST, e.getY() - Terrain.sea(level)), nozzle, back, 1);
@@ -328,6 +330,11 @@ public final class Exhaust {
      */
     static final double JET_SEEN = 0.1;
 
+    /** Whether the tip-over jet {@code jet} ({@code InterceptorEntity.jet}) at the drawn moment shows a puff. */
+    public static boolean puffs(Vec3 jet) {
+        return jet.length() >= JET_SEEN;
+    }
+
     /**
      * The gas-dynamic tip-over jet's puff, one tick of it: the gas generator's products ({@code InterceptorSpec.TipJets}: ~3.7 kg/s, a
      * full tick ~0.18 kg) leave the nozzle near the nose ({@code TipJets.station}) along {@code jet} (opposite the push on the nose),
@@ -335,19 +342,20 @@ public final class Exhaust {
      * life (est. from cold-launch footage: a white-grey puff a metre or two across that fades within ~1.5 s, the same products as the
      * canister puff); a partial-thrust tick gives a puff of its share of the mass, size by its cube root.
      */
-    private static void jetPuff(ClientLevel level, InterceptorEntity e, Vec3 back, Vec3 jet, int age) {
+    private static void jetPuff(ClientLevel level, InterceptorEntity e, Vec3 back, Vec3 jet) {
         InterceptorSpec spec = InterceptorSpec.SAM;
         InterceptorSpec.Passport p = spec.passport();
         double share = Math.min(1, jet.length()), k = Math.cbrt(share);
         Vec3 out = jet.normalize();
         Vec3 nozzle = e.position().subtract(back.scale(p.tipJets().station(p.length()) * spec.noseLength()));
-        // the products keep the body's vertical coast speed as they leave (InterceptorSpec.ejectSpeed under gravity)
-        double rise = Math.max(0, spec.ejectSpeed() - age * Ballistics.GRAVITY);
+        // the products keep the drawn body's coast velocity as they leave
+        Vec3 carried = e.position().subtract(e.xo, e.yo, e.zo);
         RandomSource r = level.random;
         jetWisps = Wisps.shared(jetWisps, 0x7E7A11L, true).burst();
         for (int i = 0; i < 3; i++) {
             double fast = 0.5 + 0.4 * r.nextDouble();
-            Wisps.spec().vel(out.x * fast + r.nextGaussian() * 0.05, rise + out.y * fast + r.nextGaussian() * 0.05, out.z * fast + r.nextGaussian() * 0.05)
+            Wisps.spec().vel(carried.x + out.x * fast + r.nextGaussian() * 0.05, carried.y + out.y * fast + r.nextGaussian() * 0.05,
+                            carried.z + out.z * fast + r.nextGaussian() * 0.05)
                     .size(0.2 * k, (1.1 + 0.4 * r.nextFloat()) * k).life(24 + r.nextInt(10)).color(0xE6E8EA).alpha(0.5).fadeIn(1, 0).fadeFrom(0.3)
                     .drag(0.7).wind(1).add(jetWisps, nozzle.x, nozzle.y, nozzle.z, ClientAir.now());
         }

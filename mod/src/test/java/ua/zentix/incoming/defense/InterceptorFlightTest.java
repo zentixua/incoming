@@ -267,8 +267,8 @@ class InterceptorFlightTest {
      * The coasting tip-over has a visible cause: the nose's angular velocity changes only on a tick the gas-dynamic side jets
      * fire, by the jet law (share × {@code tipAccel}), and each jet's products leave across the body opposite the push on the
      * nose. Toward a target low on the horizon the turn is a start pulse blowing away from the target, a free turn with no jet,
-     * and a stop pulse blowing toward it; no jet fires under power. Without the jets (the former free 4θ/T² ease) the nose
-     * turned on every coast tick with nothing to show for it.
+     * and a stop pulse blowing toward it, ending before the motor lights, every pulse tick drawn as a puff ({@code
+     * Exhaust.puffs}); no jet fires under power.
      */
     @Test
     void tipOverFollowsTheJets() {
@@ -283,6 +283,7 @@ class InterceptorFlightTest {
             Vec3 lastSpin = Vec3.ZERO, away = new Vec3(c[0].x, 0, c[0].z).normalize();
             List<Double> shares = new ArrayList<>();
             List<Double> sides = new ArrayList<>(), along = new ArrayList<>();
+            List<Vec3> jets = new ArrayList<>();
             for (int i = 1; i <= SPEC.ejectTicks() + 20; i++) {
                 Vec3 nose = f.nose();
                 target = target.add(velocity);
@@ -306,6 +307,7 @@ class InterceptorFlightTest {
                     assertTrue(push.dot(jet.normalize()) < -0.99, what + "tick " + i + ": products not opposite the push on the nose");
                 }
                 shares.add(share);
+                jets.add(jet);
                 sides.add(share > 0 ? jet.normalize().dot(away) : 0);
                 along.add(share > 0 && swing.lengthSqr() > 1e-12 ? jet.normalize().dot(swing.normalize()) : 0);
             }
@@ -324,6 +326,10 @@ class InterceptorFlightTest {
             int quiet = 0;
             for (int i = first; i <= last; i++) if (shares.get(i) < 0.5) quiet++;
             assertTrue(quiet >= 3, what + "no free turn between the pulses: " + shares);
+            assertTrue(last < SPEC.ejectTicks() - 1, what + "stop pulse still firing as the motor lights: " + shares);
+            for (int i = first; i <= last; i++) {
+                if (shares.get(i) >= 0.5) assertTrue(ua.zentix.incoming.client.fx.Exhaust.puffs(jets.get(i)), what + "jet " + i + " drawn without a puff");
+            }
         }
     }
 

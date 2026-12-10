@@ -119,8 +119,10 @@ public record InterceptorSpec(double radarRange, double engageRange, int railTic
 
         /**
          * Angular acceleration one tip-over jet gives the coasting body, °/tick²: torque over inertia, F·l / I (rad/s²), 1 s² =
-         * 400 tick². Aerodynamic moments are left out: at the coast's 16–29 m/s the dynamic pressure is 0.2–0.5 kPa, a body
-         * moment two orders below the jet's.
+         * 400 tick². Aerodynamic moments are left out: at the coast's 16–29 m/s (dynamic pressure 0.2–0.5 kPa) the cross-flow on
+         * a body tipped well over gives at most ~0.8 kN·m of restoring moment, an order below the jet's ~9.7 kN·m. Not physical: the
+         * jet's side force on the whole body (10 m/s² for ~0.2 s, ~2 blocks of drift toward the target before the stop pulse
+         * cancels it) is left out; the coasting path stays vertical.
          */
         public double tipAccel() {
             return Math.toDegrees(tipJets.thrust() * tipJets.arm() / pitchInertia()) / 400;
