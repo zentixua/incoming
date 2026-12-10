@@ -141,4 +141,33 @@ class LowGroundReadsTest {
         assertTrue(outgrown > 0, "the probe outgrows its grids");
         assertEquals(0, flat, "cloud-frames on a flat stand-in after their grid was read");
     }
+
+    /**
+     * Grids their clouds have left take turns by staleness: in a strong wind (10 m/s) every cloud of a salvo of 40 outruns its
+     * grid between reads; in asking order the last one waited 61 ticks outside it, by staleness 9.
+     */
+    @Test
+    void cloudsLeavingTheirGridsTakeTurns() {
+        int clouds = 40;
+        LowGround[] g = new LowGround[clouds];
+        for (int k = 0; k < clouds; k++) g[k] = new LowGround();
+        long[] clock = {0};
+        LowGround.Surface surface = meadow(clock);
+        LowGround.Reads reads = new LowGround.Reads(500_000, () -> clock[0]);
+        long[] last = new long[clouds];
+        long worst = 0;
+        for (int frame = 0; frame < 60 * 60; frame++) {
+            long tick = frame / 3;
+            reads.frame();
+            for (int k = 0; k < clouds; k++) {
+                double r = 10, x = 500 * k + 0.5 * tick, z = 0;
+                boolean covered = g[k].read() && g[k].covers(x - r, z - r, x + r, z + r);
+                reads.serve(g[k], surface, x - r, z - r, x + r, z + r, 64, tick);
+                if (covered || !g[k].read()) last[k] = tick;
+                worst = Math.max(worst, tick - last[k]);
+            }
+        }
+        System.out.printf("salvo of %d in a 10 m/s wind: longest wait outside its grid %d ticks%n", clouds, worst);
+        assertTrue(worst < 30, "a cloud waits outside its grid at most 1.5 s: " + worst + " ticks");
+    }
 }

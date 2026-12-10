@@ -121,25 +121,27 @@ class HeroShapeTest {
     }
 
     /**
-     * The cap rolls up by its own vortex's turn as it rises, within its first seconds, smoothly and never back: tied to the rise
-     * to the apex (π/N, 5 min in the standard atmosphere) it stayed a ball, torus 0.00 at 1.9 s and 0.03 at 15 s for a cruise
-     * missile, a round black ball over the roof it struck (#914).
+     * The cap rolls up by its own vortex's turn, ln(R/R0)/(α·b) of the model's radius, over its fuel ball's burning: smoothly, a
+     * tick at a time, and never back. A turn by ln(z/z0) of the centre's height (R = αz, not this model's R = R0 + αΔz) rolled a
+     * Grad or Lancet cap up in a tick inside its glow; tied to the rise to the apex (π/N), a cap stayed a ball for minutes.
      */
     @Test
-    void capRollsUpInItsFirstSeconds() {
+    void capRollsUpOverItsBurning() {
+        double b = CloudModel.ALPHA * (1 - HeroShape.RING * HeroShape.TORUS_MAX);
         for (WeaponType w : new WeaponType[]{WeaponType.DRONE, WeaponType.MISSILE, WeaponType.ROCKET, WeaponType.LOITER}) {
             CloudModel m = new CloudModel(BlastSource.of(w, false), CloudModel.Air.STANDARD);
-            assertTrue(HeroShape.torus(m, 0) < 0.05, w + " starts a ball");
-            assertTrue(HeroShape.torus(m, 2) > 0.75 * HeroShape.TORUS_MAX, w + " rolled up by 2 s: " + HeroShape.torus(m, 2));
-            double last = 0;
-            for (double t = 0; t <= 60; t += 0.01) {
+            double rolled = Double.NaN, last = 0;
+            for (double t = 0; t <= 60; t += 0.05) {
                 double torus = HeroShape.torus(m, t);
-                assertTrue(torus >= last - 1e-9 && torus - last < 0.1, w + " smooth, never back, at " + t);
+                double u = Math.min(1, Math.log(m.radius(t) / m.radius(0)) / b / HeroShape.ROLLED);
+                assertEquals(HeroShape.TORUS_MAX * u * u * (3 - 2 * u), torus, 1e-9, w + " the vortex law at " + t);
+                assertTrue(torus >= last - 1e-9 && torus - last < 0.1, w + " a tick's step at " + t + ": " + (torus - last));
+                if (Double.isNaN(rolled) && torus >= 0.95 * HeroShape.TORUS_MAX) rolled = t;
                 last = torus;
             }
+            System.out.printf(java.util.Locale.ROOT, "ROLLUP %s rolled %.2f s, burning %.2f s%n", w, rolled, m.burnSeconds);
+            assertTrue(rolled > 0.3 * m.burnSeconds && rolled < 2 * m.burnSeconds + 1, w + " rolls up over its burning: " + rolled);
         }
-        CloudModel missile = new CloudModel(BlastSource.of(WeaponType.MISSILE, false), CloudModel.Air.STANDARD);
-        assertTrue(HeroShape.torus(missile, 0.5) < 0.5 * HeroShape.TORUS_MAX, "a burning fuel ball still rolling up at 0.5 s");
     }
 
     /** The cap profile's volume falls continuously from the plateau ball (3.88 R³) as the ring rolls up. */

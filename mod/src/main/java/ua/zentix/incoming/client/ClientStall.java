@@ -61,14 +61,27 @@ public final class ClientStall {
 
     private ClientStall() {}
 
+    /** The level the dropped ticks were lost in: a new one (respawn, dimension change) starts its clock at 0 until the server's time. */
+    private static Object level;
+
     /** {@code DeltaTracker.Timer.advanceTime} returned {@code asked} client ticks for this frame (client thread). */
     public static void frame(int asked) {
-        if (Minecraft.getInstance().level == null) LOST.clear();
-        else LOST.frame(asked);
+        Object now = Minecraft.getInstance().level;
+        if (now != level) {
+            LOST.clear();
+            level = now;
+        }
+        if (now != null) LOST.frame(asked);
     }
 
     /** The server's game time {@code server} is about to replace the level's {@code local} (client thread, in packet order). */
     public static void serverTime(long local, long server) {
+        // a level made since the last frame (its respawn and time packets handled in one batch) lost nothing yet
+        if (Minecraft.getInstance().level != level) {
+            LOST.clear();
+            level = Minecraft.getInstance().level;
+            return;
+        }
         long jump = LOST.server(local, server);
         if (jump <= 0) return;
         Minecraft mc = Minecraft.getInstance();

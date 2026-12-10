@@ -277,6 +277,8 @@ public final class LowGround {
         private long frame, spent;
         private LowGround owner, pick, best;
         private double bestNeed = Double.NEGATIVE_INFINITY;
+        /** Need added to a grid that no longer covers its cloud: above any staleness in ticks. */
+        private static final double OUTGROWN = 1e15;
         /** Grids read and their clock time since {@link #counted}. */
         private long reads, nanos;
 
@@ -309,13 +311,13 @@ public final class LowGround {
             }
             if (g.serves(x0, z0, x1, z1, tick)) return;
             // a grid read from the world keeps drawing its relief until its next read, also once the discs outgrew or left its
-            // square (read clamped at its edge, the ground there going on as at the edge): a flat stand-in in its place laid an
-            // outgrown cloud's dust on its base for as long as a busy queue kept it waiting (40 clouds: 6.4 % of cloud-frames,
-            // up to 1.75 s); only a cloud never read lies on one
+            // square (read clamped at its edge, the ground there going on as at the edge), however long a busy queue keeps it
+            // waiting; only a cloud never read lies on a flat stand-in at its base
             boolean covers = g.covers(x0, z0, x1, z1);
             if (!covers && !g.read) g.flat(x0, z0, x1, z1, base);
-            // the turn: a cloud never read first, then one its grid no longer covers, then the stalest
-            double need = !g.read ? Double.POSITIVE_INFINITY : !covers ? Double.MAX_VALUE : tick - g.built;
+            // the turn: a cloud never read first, then one its grid no longer covers, each tier by staleness (equal needs went
+            // in asking order, and a salvo's last cloud waited for ever)
+            double need = !g.read ? Double.POSITIVE_INFINITY : (covers ? 0 : OUTGROWN) + tick - g.built;
             if (owner != g && need > bestNeed) {
                 best = g;
                 bestNeed = need;
