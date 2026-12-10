@@ -12,9 +12,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The low haze of a strike on a meadow lives its law: the soil torn turf frees ({@link GroundDust#TURF_SOIL}) is the same wave
  * layer as loose soil's, so its fines stay up for minutes and drift with the wind. Measure: the wide low layer's optical depth
  * seen across the wind at eye height (1.6 m), the most over every crosswind line from the site downwind (the haze drifts:
- * at 3 m/s it is 180 m off at a minute). Reference: field footage of 50–150 kg surface bursts on grass, a see-through beige low
- * haze over the site for one to two minutes (τ about 0.5–1.5 at 10–30 s, est. from footage), never gone in seconds, never a
- * brown wall (the turf's whole soil supply: τ 30–40 at 3–5 s).
+ * at 3 m/s it is 180 m off at a minute). Reference: field footage of surface bursts on grass, a see-through beige low haze
+ * over the site for one to two minutes (est.), never gone in seconds, never a brown wall (the turf's whole soil supply: τ 30–40
+ * at 3–5 s). The light 3 m/s wind here is the slow end: a cruise missile's layer at its densest line is τ 1–4 at 10 s and
+ * 0.25–1.5 at 30 s; a 6–7 m/s wind halves it at 10 s and carries it off sooner.
  */
 class TurfHazeTest {
     private static final CloudModel.Air AIR = new CloudModel.Air(CloudModel.N_STANDARD, 3, 0, 0.1, (int) Stability.C, 0.5);

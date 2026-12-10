@@ -47,17 +47,20 @@ class HazeAtTheEyeTest {
     /**
      * Shahed into pavement beside a lawn (complaint: an impact beside grass left a brown wall at 40 m at 6 s; turf released a
      * centimeter of soil like bare ground). Grass surrounds the crater: the torn turf frees a share of its soil
-     * ({@code GroundDust.TURF_SOIL}), a light haze, nothing like bare soil (τ 135 in 40 m at 6 s): under a tenth of it, the
-     * haze itself see-through at 6 and 10 s, clear by a minute.
+     * ({@code GroundDust.TURF_SOIL}), a light haze, nothing like bare soil (τ 135 in 40 m at 6 s): what is drawn in 40 m (cap,
+     * ground layer, the skirt at its drawn share {@link HeroShape#SKIRT_FINE}) stays see-through, τ ≈ 3 at 6 s and 2 at 10 s,
+     * under a twentieth of bare soil, clear by a minute.
      */
     @Test
     void streetHitByALawnIsNotABrownWall() {
         CloudModel m = scene(WeaponType.DRONE, false, CALM, GroundDust.Ground.filled(1), GroundDust.Ground.filled(0));
         CloudModel bare = scene(WeaponType.DRONE, false, CALM, GroundDust.Ground.filled(1), GroundDust.Ground.filled(0), GroundDust.Ground.filled(0));
-        for (double t : new double[]{6, 10}) {
-            double tau = tau(m, 0, t, 40), soil = tau(bare, 0, t, 40), haze = parts(m, 0, t, 40)[1];
-            assertTrue(tau < 0.1 * soil, t + " s: τ in 40 m " + tau + " " + java.util.Arrays.toString(parts(m, 0, t, 40)) + ", bare soil " + soil);
-            assertTrue(haze < 3, t + " s: the haze's τ in 40 m " + haze);
+        double[][] bound = {{6, 3.5}, {10, 2.5}};
+        for (double[] at : bound) {
+            double[] p = parts(m, 0, at[0], 40), q = parts(bare, 0, at[0], 40);
+            double drawn = p[0] + p[1] + HeroShape.SKIRT_FINE * p[2], soil = q[0] + q[1] + HeroShape.SKIRT_FINE * q[2];
+            assertTrue(drawn < at[1] && drawn < 0.05 * soil,
+                    at[0] + " s: drawn τ in 40 m " + drawn + " " + java.util.Arrays.toString(p) + ", bare soil " + soil);
         }
         assertTrue(tau(m, 0, 60, 40) < 0.2, "minute: τ in 40 m " + tau(m, 0, 60, 40));
     }

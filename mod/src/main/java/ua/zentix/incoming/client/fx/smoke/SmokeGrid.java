@@ -52,10 +52,10 @@ public final class SmokeGrid {
         default boolean budgeted() { return false; }
 
         /**
-         * The source's matter lies in many small parts far apart (front dust patches around a blast, breach streaks and flash
-         * smoke over a nuclear city): each part, the matter from one {@link Sink#part} call to the next, is its own capsule of the
-         * matter rows ({@code MatterRows}). Ten capsules in emission order over hundreds of such clumps smeared them into
-         * 300–660 m blobs over clear air.
+         * The source's matter lies in many small parts far apart (breach streaks and flash smoke over a nuclear city): each
+         * part, the matter from one {@link Sink#part} call to the next, is its own capsule of the matter rows
+         * ({@code MatterRows}). Ten capsules in emission order over hundreds of such clumps smeared them into 300–660 m blobs
+         * over clear air.
          */
         default boolean scattered() { return false; }
 

@@ -14,7 +14,7 @@ import java.util.Map;
  * Every smoke and dust source that is not a blast cloud's analytic volume ({@link HeroShape}) as matter rows of the
  * same table ({@code hero.glsl}, kind 1): fire-smoke plumes of crater fuel and substations, the ejecta curtain, condensation,
  * water spray and mist, launch clouds, burning-debris smoke, blast clouds past the volume cap, and a cloud's own parts while
- * its volume slot fades, front dust, breach streaks and other scattered matter. The matter is the clumps the source emits,
+ * its volume slot fades, breach streaks and other scattered matter. The matter is the clumps the source emits,
  * replayed by the preparation ({@code SmokePreparation}: budgeted refreshes, moved on by each clump's rate between them), so
  * its laws stay the source's.
  * <p>
@@ -23,7 +23,7 @@ import java.util.Map;
  * of extinction (a clump on a boundary split there), so a bin holds the same matter frame to frame. A source takes
  * {@link #ROWS_PER_SOURCE} rows by screen
  * size while rows last; past them, sources share rows one capsule each (the far, small ones merged). A scattered source
- * ({@link SmokeGrid.Source#scattered}: front dust patches, breach streaks, the flash's wisps) is one capsule per part instead,
+ * ({@link SmokeGrid.Source#scattered}: breach streaks, the flash's wisps) is one capsule per part instead,
  * five a row in spatial order, within {@link #SCATTERED_ROWS} of the rows. Render thread only.
  */
 public final class MatterRows {

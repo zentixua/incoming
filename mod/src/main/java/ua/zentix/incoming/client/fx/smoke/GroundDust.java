@@ -433,11 +433,12 @@ public final class GroundDust {
     /**
      * Share of the soil the post-front wind moves over turf (the entrainment law at the turf threshold
      * {@code DustModel.Surface.COVERED}, Gaj &amp; Small: grass from u* 3 m/s) that the torn turf frees into the air: roots hold
-     * the sod, the front strips blades and thatch and lays bare the soil between tufts. Est., held to field footage of 50–150 kg
-     * surface bursts on grass (a see-through beige low haze over the site for one to two minutes: DIRT-III's low skirt ~2 min,
-     * FAB-500 on a field still beige at +19 s): a cruise missile's layer seen across at eye height in a 3 m/s wind τ ≈ 2 at 10 s,
-     * 0.5 at 30 s, 0.15 at a minute ({@code TurfHazeTest}). The whole supply (share 1) draws a brown wall (τ 30–40 at 3–5 s);
-     * the grass's settled dust alone leaves the meadow without haze a few seconds after the hit.
+     * the sod, the front strips blades and thatch and lays bare the soil between tufts. Est., held to field footage of surface
+     * bursts on grass (a see-through beige low haze over the site for one to two minutes; a FAB-500, heavier than the 50–150 kg
+     * charges here, leaves a field still beige at +19 s): a cruise missile's layer seen across at eye height τ ≈ 2 at 10 s,
+     * 0.5 at 30 s, 0.15 at a minute in a 3 m/s wind, about half that at 10 s in a 6–7 m/s wind, which carries it off sooner
+     * ({@code TurfHazeTest}). The whole supply (share 1) draws a brown wall (τ 30–40 at 3–5 s); the grass's settled dust alone
+     * leaves the meadow without haze a few seconds after the hit.
      */
     static final double TURF_SOIL = 0.1;
 
