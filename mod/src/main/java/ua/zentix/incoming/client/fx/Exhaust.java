@@ -339,7 +339,7 @@ public final class Exhaust {
      * The gas-dynamic tip-over jet's puff, one tick of it: the gas generator's products ({@code InterceptorSpec.TipJets}: ~3.7 kg/s, a
      * full tick ~0.18 kg) leave the nozzle near the nose ({@code TipJets.station}) along {@code jet} (opposite the push on the nose),
      * carried up with the coasting body; air stops them within a few metres and the wind takes them. presentation: size, opacity and
-     * life (est. from cold-launch footage: a white-grey puff a metre or two across that fades within ~1.5 s, the same products as the
+     * life (est. from cold-launch footage: a dense white-grey puff a metre or two across that fades within ~2 s, the same products as the
      * canister puff); a partial-thrust tick gives a puff of its share of the mass, size by its cube root.
      */
     private static void jetPuff(ClientLevel level, InterceptorEntity e, Vec3 back, Vec3 jet) {
@@ -352,12 +352,14 @@ public final class Exhaust {
         Vec3 carried = e.position().subtract(e.xo, e.yo, e.zo);
         RandomSource r = level.random;
         jetWisps = Wisps.shared(jetWisps, 0x7E7A11L, true).burst();
-        for (int i = 0; i < 3; i++) {
-            double fast = 0.5 + 0.4 * r.nextDouble();
+        for (int i = 0; i < 4; i++) {
+            // the jet blows the whole tick: its products lie along the nozzle's path since the last tick, one smear, not beads
+            Vec3 at = nozzle.subtract(carried.scale((i + r.nextDouble()) / 4));
+            double fast = 0.4 + 0.5 * r.nextDouble();
             Wisps.spec().vel(carried.x + out.x * fast + r.nextGaussian() * 0.05, carried.y + out.y * fast + r.nextGaussian() * 0.05,
                             carried.z + out.z * fast + r.nextGaussian() * 0.05)
-                    .size(0.2 * k, (1.1 + 0.4 * r.nextFloat()) * k).life(24 + r.nextInt(10)).color(0xE6E8EA).alpha(0.5).fadeIn(1, 0).fadeFrom(0.3)
-                    .drag(0.7).wind(1).add(jetWisps, nozzle.x, nozzle.y, nozzle.z, ClientAir.now());
+                    .size(0.3 * k, (1.3 + 0.4 * r.nextFloat()) * k).life(30 + r.nextInt(12)).color(0xE6E8EA).alpha(0.85).fadeIn(1, 0).fadeFrom(0.5)
+                    .drag(0.7).wind(1).add(jetWisps, at.x, at.y, at.z, ClientAir.now());
         }
     }
 
