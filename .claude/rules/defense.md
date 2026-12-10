@@ -77,8 +77,10 @@ paths:
   (`catchesTargetPassingOverhead`, `catchesDivingTargetOverhead`; 30 g misses 18 blocks short or overhead, the second
   missile in `shootsDownHostileDrones`). The nose eases: its angular velocity changes by at most `bodyAccel`
   4°/tick² under power, braking capped by the error (no overshoot); clear of the canister (`clearance`: tail out of the
-  mouth) the tip-over is planned once to end as the motor lights (4θ/T² for the coast ticks left, ~0.6°/tick² for
-  90°), aimed at the meeting point as seen from where the motor lights (`ignitionPoint`: a close target drops below
+  mouth) the coasting nose turns only under the gas-dynamic side jets (`Passport.tipJets`, α = F·l/I = 1.24°/tick²):
+  a start pulse, a free turn at `tipRate` (planned once so the nose arrives as the motor lights: θ = α·τ·(T − τ)), a
+  stop pulse; `Interceptor.jet` reports each tick's jet from the change of angular velocity
+  (`tipOverFollowsTheJets`), aimed at the meeting point as seen from where the motor lights (`ignitionPoint`: a close target drops below
   the rising missile). The path
   follows the nose only under power, within `pathTurnLimit` (capping it by `bodyRate` loses a diving Shahed at 36–37
   blocks), so path and nose part only around ignition, about a block. Guards (`InterceptorFlightTest.launchEasesOntoCourse`,
@@ -91,7 +93,8 @@ paths:
 - Cold ejection: gas throws the missile at `ejectSpeed` to coast unpowered to `EJECT_HEIGHT` 30 m (phase READY,
   `ejectTicks` ~27, synced via age); powered from `litAge` 0, the tick the client lights the flame. Every motor clock (rail, boost, fuel, arming, plume, sound, flash) counts `litAge`
   from ignition; READY has no flame or motor sound. Presentation: gas pop `InterceptorSound.POP`,
-  `Exhaust.canisterPuff`, ignition burst `Exhaust.igniting` (`FireFramesTest`). Minimum range ~35 blocks (34 diving, 19.5 level;
+  `Exhaust.canisterPuff`, tip-over jet puffs `Exhaust.jetPuff` (`InterceptorEntity` syncs the jet, played on the
+  `ArrivalQueue` clock so the puff leaves the drawn nose), ignition burst `Exhaust.igniting` (`FireFramesTest`). Minimum range ~35 blocks (34 diving, 19.5 level;
   `SamPopUpProbeTest`, in the guide).
 - The motor scales with flight scale like speed. Real top speed in the game's 1.5 s would be ~70 g: lit at 9
   blocks/tick, it climbs ~800 blocks before levelling, above any cruise missile. At real speeds pure pursuit misses
