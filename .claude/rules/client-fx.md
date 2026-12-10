@@ -723,8 +723,8 @@ paths:
   keeps its patches. The laws are in `nuclear.md`. Noise is a cascade (`coarseAt`, `fineAt`): large puffs by tile (`VolumeNoise.shape`: smoothly from gaps
   to twice the mean; a “there/not there” step gave one density and shadow); within them, small ones by tile four
   times finer (`pallDetail`, 0.3–1.7, mean 1: the field's density and visibility kept, `PallNoiseTest`) while the ray
-  resolves them (pixel width or a third of a step ≤ 1/32 tile; beyond, their mean, unsampled); puffs (60/256 tile), edges (20/256) by pixel width
-  (`pallResolved`: unmipped noise shimmered far off; by step, low rungs lost all: `PallFarBillowsTest`). One field at any eye position. The puffs' shadow (the foot inflow's dust only; the thin mixed haze casts none) is the
+  resolves them (pixel width or a third of a step ≤ 1/32 tile; beyond, their mean, unsampled); puffs, edges: ¼ to ½ their decorrelation by pixel
+  (`pallResolved`: unmipped noise shimmered far; by step low rungs lost all; `PallFarBillowsTest`). One field at any eye position. The puffs' shadow (the foot inflow's dust only; the thin mixed haze casts none) is the
   deviation of optical depth toward the main light from the average,
   summed over the cascade's scales: large ones by two samples at 0.06 and 0.22 tile, small ones at 0.015 and 0.055 (its
   quarters), × the density of the large puff (`clumpShade`). For each light: how far it is from the main one's side. It

@@ -257,22 +257,23 @@ vec3 clumpUv(mat4 S, vec3 p, vec3 warp) {
     return vec3(p.x - S[0].x - S[1].x, (p.y - S[0].z) * 1.3 - 0.3 * min(t, 600.0), p.z - S[0].y - S[1].y) / tile + warp;
 }
 
-// Share of a noise scale of feature size (blocks) that a pixel footprint wide shows: all of it to half its size, none from its size
+// Share of a noise scale that a pixel footprint wide (blocks) shows, by the length over which the noise decorrelates (blocks):
+// all of it to a quarter of that, none from half (a pixel half a billow wide averages it; wider, it took a random part of one)
 float pallResolved(float footprint, float size) {
-    return 1.0 - smoothstep(0.5, 1.0, footprint / size);
+    return 1.0 - smoothstep(0.25, 0.5, footprint / size);
 }
 
 // coarse billows at tile position q; footprint: the pixel's width there (blocks). Each scale shows while the pixel resolves it
-// and gives way to its mean finer than that (NukePall.TILE_M: billows 60 and edges 20 of a 256 tile): billows (r) to the
-// field's mean density 1, their edges (g) to their mean 0.5. The noise has no mipmaps: unfiltered, a pixel kilometres out
-// covering many edges took one at random, another each frame as the ray jitter moved, and the far pall shimmered. Across the
-// pixel, not along the ray (a third of a step, the fine billows' rule): at the floor rung's few long steps that flattened
-// every billow of the pall; along the ray the step jitter averages over frames
+// and gives way to its mean finer than that, at the noise's own size (VolumeNoise, 64 voxels a tile: billows R decorrelate
+// over 12 voxels, their edges G, sampled 3.1 times finer, over 3): billows to the field's mean density 1, edges to their mean
+// 0.5. The noise has no mipmaps: unfiltered, a pixel kilometres out covering many edges took one at random, another each
+// frame as the ray jitter moved, and the far pall shimmered. Across the pixel, not along the ray (a third of a step, the fine
+// billows' rule): at the floor rung's few long steps that flattened every billow; along the ray the jitter averages over frames
 float coarseAt(mat4 S, vec3 q, float fill, float footprint) {
     float tile = S[3].y, t = S[3].z;
-    float billows = pallResolved(footprint, tile * (60.0 / 256.0));
+    float billows = pallResolved(footprint, tile * (12.0 / 64.0));
     if (billows <= 0.0) return 1.0;
-    float edges = pallResolved(footprint, tile * (20.0 / 256.0));
+    float edges = pallResolved(footprint, tile * (3.0 / (64.0 * 3.1)));
     float r = texture(PallNoise, q).r;
     float g = edges > 0.0 ? texture(PallNoise, q * 3.1 + vec3(0.37, 0.11 * min(t, 600.0) / tile, 0.71)).g : 0.5;
     return mix(1.0, pallShape(vec2(r, mix(0.5, g, edges)), fill), billows);

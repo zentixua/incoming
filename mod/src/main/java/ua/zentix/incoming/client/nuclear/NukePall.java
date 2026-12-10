@@ -32,7 +32,7 @@ import java.util.List;
  * the field follows the detonation model.
  */
 public final class NukePall {
-    /** Noise tile at 15 kt, blocks per scale meter: billows 60 m, small edges 20. */
+    /** Noise tile at 15 kt, blocks per scale meter: billows decorrelate over 48, their edges over 4 (fx_pall coarseAt). */
     static final double TILE_M = 256;
     /** Dust density at camera (1/block) → muffling: 0.9 in the densest dust (visibility 40 m). */
     static final double MUFFLE_PER_SIGMA = 25;
