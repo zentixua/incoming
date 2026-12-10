@@ -19,9 +19,10 @@ import java.util.List;
  * <li>a blast is one wave: perspectives of one recording sum by amplitude, separate recordings (chest hit, model
  * impact at ear, terrain echoes) by power; p_b is game power relative to ceiling before allocation;</li>
  * <li>the mix keeps one window gain L for all blasts (HDR audio: Wwise, Frostbite — Clerwall, GDC 2009): the window
- * top H is the highest mix level (Σ p_b²)^½ over the last {@link #HOLD} ticks (a bus limiter's attack, hold and
- * release), known from the recordings' envelopes, and L = min(1, 1/H). A blast alone above 1 psi plays at the ceiling
- * at its peak and then follows its recording's decay: the hold outlasts the fall to the ceiling;</li>
+ * top is H = (Σ h_b²)^½, where h_b is blast b's peak so far, held until its own power falls under {@link #FLOOR}
+ * (known from the recordings' envelopes; attack, hold and release as a bus limiter), and L = min(1, 1/H). A blast
+ * alone above 1 psi plays at the ceiling at its peak and then follows its recording's decay to under the
+ * background;</li>
  * <li>blast b's share is Q_b = L·p_b²/(Σ p²)^½, its power factor k_b² = Q_b / p_b = L·p_b/(Σ p²)^½. One blast below
  * ceiling plays as is (k = 1); N equal blasts: k² = 1/√N, above ceiling: 1/(N·p); near at p = 1 plus a hundred
  * distant at 0.01: near is 0.04 dB quieter than alone, each distant 40 dB below it, all together 20 dB below
@@ -29,7 +30,7 @@ import java.util.List;
  * <li>a blast added to the mix only raises H and the sum Σp², so it never raises another blast (attack: the window
  * comes down in the tick the blast starts, before it sounds); a nearer blast inside a barrage stands out by its
  * pressure share, and the rest stay under it by at most the weight range above 1 psi (7 dB at 5 psi);</li>
- * <li>when H falls (the hold passed the loud part or its recording ended), L rises at {@link #RELEASE}, the engines' duck release
+ * <li>when H falls (a blast fell under the floor or its recording ended), L rises at {@link #RELEASE}, the engines' duck release
  * ({@link Ducking#RELEASE}), so the remaining blasts come back to their level without a jump.</li>
  * </ul>
  * The audible sum sets the window top; ratios inside are preserved. Presentation, not a reconstruction of life: p_b
@@ -39,7 +40,7 @@ import java.util.List;
  * <p>
  * Current sound follows the recording's own envelope ({@link Envelope}: momentary loudness looking 400 ms ahead
  * from each tick, faster or slower with pitch), so an early blast's tail takes a share of the window only as much
- * as it still sounds; the window itself stays at the loudest level of the last {@link #HOLD} ticks. A blast without an engine voice (yielded its slot,
+ * as it still sounds; the window itself stays at each blast's held peak. A blast without an engine voice (yielded its slot,
  * {@link BlastVoices}) stays in the mix with the same power, played by rumble ({@link Rumble}); rumble itself is
  * not mixed again, or the sum would depend on channel count.
  */
@@ -49,12 +50,12 @@ final class Mix {
     /** Window release, dB per tick: as the engines' duck ({@link Ducking#RELEASE}), one mix behaviour for both. */
     static final double RELEASE = Ducking.RELEASE;
     /**
-     * Window hold, ticks: the top is the highest mix level over the last {@code HOLD} ticks. Blast recordings (near,
-     * sub) fall 10 dB from their peak, the most a blast weighs above the ceiling (near and sub at 5 psi,
-     * {@link BlastMix#TOP_PA}), within 1.05 s at pitch 1, so within 2.1 s at the lowest pitch, 0.5: a blast alone
-     * follows its decay down to the ceiling, and a long quiet tail holds nothing.
+     * A blast holds its peak in the window top until its own power falls under this, relative to the ceiling: the
+     * quiet-night background of the strike law ({@link Loudness#BACKGROUND_LUFS}, 25.5 dB under the ceiling). Lifting
+     * the window then cannot be heard on its own tail (it stays under the background even unducked), while a tail
+     * that has gone quiet stops holding later blasts down.
      */
-    static final int HOLD = 40;
+    static final double FLOOR = Envelope.meanSquare(Loudness.BACKGROUND_LUFS) / CEILING;
 
     /** What plays a layer. */
     enum Kind {
@@ -126,9 +127,10 @@ final class Mix {
         /** Power before allocation and volume factor at {@link Mix#now} tick. */
         private double p, k = 1;
         /**
-         * Its power squared at whole ticks from {@link #base} to its playing recordings' last sounding tick
-         * ({@link #last}): its part of the window top. Ticks before {@link #from} count 0: a blast rejoining the mix
-         * (an echo after its direct sound ended) holds only what it still plays.
+         * Its held power h squared at whole ticks from {@link #base} to its playing recordings' last sounding tick
+         * ({@link #last}): its part of the window top, the peak so far until its power falls under {@link #FLOOR}.
+         * Ticks before {@link #from} count 0: a blast rejoining the mix (an echo after its direct sound ended) holds
+         * only what it still plays.
          */
         private double[] squares = new double[0];
         private long base, last, from = Long.MIN_VALUE;
@@ -226,9 +228,11 @@ final class Mix {
                 }
             }
             squares = new double[(int) (last - base + 1)];
+            double h = 0;
             for (int i = 0; i < squares.length; i++) {
                 double p = base + i < from ? 0 : power(base + i);
-                squares[i] = p * p;
+                h = p < FLOOR ? p : Math.max(h, p);
+                squares[i] = h * h;
             }
             silent = false;
             held = true;
@@ -322,7 +326,8 @@ final class Mix {
         settle();
         double sq = 0;
         for (Blast b : blasts) {
-            b.p = b.power(now);
+            // its playing recordings ended: it plays nothing (the envelope is the loudest variant's)
+            b.p = b.silent ? 0 : b.power(now);
             sq += b.p * b.p;
         }
         double root = Math.sqrt(sq);
@@ -330,12 +335,9 @@ final class Mix {
         for (Blast b : blasts) b.k = sq > 0 ? Math.sqrt(Math.min(1, window * b.p / root)) : 1;
     }
 
-    /**
-     * Window top H: the highest (Σ p²)^½ at a whole tick from {@link #HOLD} ticks back to the next tick (a fractional
-     * tick lies between two whole ones).
-     */
+    /** Window top H: the highest (Σ h²)^½ at this whole tick and the next (mix ticks are whole in play). */
     private double top() {
-        long lo = (long) Math.floor(now) - HOLD, hi = (long) Math.floor(now) + 2;
+        long lo = (long) Math.floor(now), hi = lo + 2;
         double[] sum = new double[(int) (hi - lo)];
         for (Blast b : blasts) {
             if (b.silent) continue;

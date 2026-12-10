@@ -165,10 +165,11 @@ file changes.
   adds: a Grad salvo at 30 blocks plays 4–5 dB above ceiling, reaching full scale. An explosion is one wave:
   perspectives of one recording add by amplitude; separate recordings (chest hit, ear hit, echo,
   `Mix.Kind.APART`/`OWN`) by power (amplitude addition leaves a 1 psi explosion 3 dB below ceiling). Different
-  explosions share one window gain L = min(1, 1/H), H the highest (Σ p²)^½ over the last `Mix.HOLD` ticks (2 s: blast
-  recordings fall 10 dB, the most a blast weighs over the ceiling, within 2.1 s at pitch 0.5; a bus limiter's attack,
-  hold and release); a hold to each recording's end would keep a later blast 8–10 dB down behind a long inaudible
-  tail (`aQuietTailHoldsNothing`); share Q_b = L·p_b²/(Σp²)^½, factor k_b² = L·p_b/(Σp²)^½ (`Mix.Blast.factor`). So a blast alone
+  explosions share one window gain L = min(1, 1/H), H = (Σ h_b²)^½, h_b a blast's peak so far held until its own power falls under
+  `Mix.FLOOR`, the strike law's quiet-night background (attack, hold, release of a bus limiter). A hold to each
+  recording's end keeps a later blast 8–10 dB down behind a long inaudible tail (`aQuietTailHoldsNothing`); a fixed
+  2 s hold ends while a near blast's rumble still sits ~10 dB under its peak, and the release pumps that tail back to
+  the hit's level (`aLoneTailIsNeverLifted`). Share Q_b = L·p_b²/(Σp²)^½, factor k_b² = L·p_b/(Σp²)^½ (`Mix.Blast.factor`). So a blast alone
   follows its recording's decay (`aBlastAloneFollowsItsDecay`), an added blast never raises another
   (`aLaterBlastNeverRaisesAnEarlierOne`), a near blast over a hundred far ones is −0.04 dB from alone and the far ones
   together −20 dB (`nearStaysOverAHundredFar`). With shares by pressure, a gain per blast cannot keep both the lone

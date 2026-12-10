@@ -245,9 +245,9 @@ class MixTest {
     }
 
     /**
-     * A loud blast whose recording goes on quietly holds the window {@link Mix#HOLD} ticks after its loud part, not
-     * for its whole recording: a blast after it plays as alone once the release is over (sealed-room bomb, 2.4 t at
-     * 3 m: the collapse after it was held 16 dB down).
+     * A loud blast whose recording goes on under the background ({@link Mix#FLOOR}) no longer holds the window: a
+     * blast after it plays as alone once the release is over (a Grad at 13 m held a 50 m one 7.8 dB down 5 s later,
+     * a cruise missile at 5 m a Grad 9.7 dB down 10 s later, with tails 38–89 dB under their peaks).
      */
     @Test
     void aQuietTailHoldsNothing() {
@@ -256,13 +256,39 @@ class MixTest {
         java.util.Arrays.fill(e, 0, 10, (float) (10 * Mix.CEILING));
         Mix mix = new Mix();
         mix.blast(0).add(new Mix.Layer(e, 1, 1));
-        for (int t = 1; t <= 9 + Mix.HOLD; t++) mix.at(t);
+        for (int t = 1; t <= 9; t++) mix.at(t);
         assertEquals(0.1, mix.gain(), 1e-6, "held at the loud part's peak");
         Mix.Blast later = mix.blast(80);
         later.add(new Mix.Layer(flat(0.5, 100), 1, 1));
         for (int t = 81; t < 120; t++) mix.at(t);
         assertEquals(0, db(later.heard() / 0.5), 0.01, "the quiet tail no longer holds the window");
         assertTrue(mix.heard() <= 1 + 1e-9);
+    }
+
+    /**
+     * A blast alone is never lifted while it can be heard: a rumble plateau 10 dB under a peak 10 dB over the ceiling
+     * (a cruise missile at 5 m, a 2.4 t bomb at 3 m) plays 10 dB under the hit for as long as it lasts, then drops
+     * under the background; the window rises only there.
+     */
+    @Test
+    void aLoneTailIsNeverLifted() {
+        float[] e = new float[200];
+        java.util.Arrays.fill(e, 0, 5, (float) (10 * Mix.CEILING));
+        java.util.Arrays.fill(e, 5, 150, (float) (1 * Mix.CEILING));
+        java.util.Arrays.fill(e, 150, 200, (float) (0.5 * Mix.FLOOR * Mix.CEILING));
+        Mix mix = new Mix();
+        Mix.Blast b = mix.blast(0);
+        b.add(new Mix.Layer(e, 1, 1));
+        mix.at(2);
+        assertEquals(1, b.heard(), 1e-6, "the hit at the ceiling");
+        for (int t = 6; t < 150; t++) {
+            mix.at(t);
+            assertEquals(0.1, b.heard(), 1e-6, "tick " + t + ": the plateau stays 10 dB under the hit");
+        }
+        for (int t = 150; t < 200; t++) {
+            mix.at(t);
+            assertTrue(b.heard() <= Mix.FLOOR, "tick " + t + ": lifted only under the background");
+        }
     }
 
     /**
