@@ -132,10 +132,11 @@ paths:
   sums, idle in such frames) sliced to `HeroTiles.gridFar` (the farthest grid volume's far depth, a power of two in 256–16384
   blocks; the previous volume keeps its own slicing, `HeroGridPrev`). A cell keeps its history length (points held, R8 beside the
   medium atlases, `PallPass.VOLUME_AGES`, read on `Sampler4`): a young cell (under `GRID_YOUNG` 8 points) takes 4 points
-  without history, 2 while young, spread over `GRID_SPREAD` 3 cells narrowing to its own, blended as a running mean never
-  below the converged share, and skips the floor rungs' slice turn. The converged cell is spread over about three cells by
-  its own bilinear reprojection; a cell coming into view from one point of its own cell drew the cloud as a grid of sharp
-  cells with grain after a turn (`tools/hero_grid_gl.py`: more points alone, unspread, came out worse). The per-pixel ray beside the grid (the largest few on
+  without history, 2 while young (divided by the slice interleave: 2 and 1 on the floor rungs, whose young cells keep the
+  interleave, so a turn costs no more than twice one point a cell there), spread over `GRID_SPREAD` 3 cells narrowing to its
+  own, blended as a running mean never below the converged share. The converged cell is spread over about three cells by
+  its own bilinear reprojection; a cell coming into view from one point of its own cell is a sharp cell with grain, a grid
+  after a turn (`tools/hero_grid_gl.py`: more points alone, unspread, are worse). The per-pixel ray beside the grid (the largest few on
   screen, crossfading by size) drew hard planes, straight cuts, slabs and a dark mass with a hole where ray and grid met in a raid
   (frames against the all-ray reference, `INCOMING_DIAG_NEAR` > 0); the grid alone draws a raid clean in every render and a
   Shahed-136 or Grad cloud from ~140 m as the split did. Billows come back at the pixel by the carve (below), not a close

@@ -1857,12 +1857,13 @@ void main() {
 // each cell's history length, the points its value holds (R8, n / 255; PallPass.VOLUME_AGES; the previous lengths are Sampler4,
 // which the grid reads for no fire map). A converged cell is a mean of many frames' points, each taken from the reprojected
 // history bilinearly at a jittered place: its value is spread over about three cells (variance 1/12 + 1/6 cell² a frame,
-// summed over the 0.9 history: ~2.3 cell², sigma ~1.5 cells). A cell that comes into view (no history: a camera turn) took
-// one point of its own cell, so the cloud came back as a grid of sharp cells with billow grain until the history blurred it.
-// A young cell takes more points a frame (GRID_POINTS_NEW, GRID_POINTS_YOUNG) spread over GRID_SPREAD cells, narrowing to its
-// own cell by GRID_YOUNG points, and blends them as a running mean, points / (n + points), never below the converged share
-// PallFroxelFrame.z: from GRID_YOUNG points on a cell is exactly as it was (tools/hero_grid_gl.py: a flick back to a cloud
-// within 1.5 x the still grid's grain from the first frame, against the fourth to fifth)
+// summed over the 0.9 history: ~2.3 cell², sigma ~1.5 cells). A cell with no history (in view after a turn) taking one point
+// of its own cell is a sharp cell with billow grain beside its blurred neighbours: a grid until the history blurs it. A young
+// cell takes more points (GRID_POINTS_NEW, GRID_POINTS_YOUNG) spread over GRID_SPREAD cells, narrowing to its own cell by
+// GRID_YOUNG points, and blends them as a running mean, points / (n + points), never below the converged share
+// PallFroxelFrame.z: from GRID_YOUNG points on a cell is exactly as a converged one. The numbers are tools/hero_grid_gl.py's:
+// a flick back within 1.5 x the still grid's grain from the third frame on every slice (1.38 x; one point unspread: 1.55 x)
+// and on the floor rungs' one slice in four (1.38 x; one point spread: 1.53 x, spread 2: 1.59 x)
 out vec4 fragAge;
 #define GRID_HISTORY_CAP 32.0
 #define GRID_YOUNG 8.0
@@ -1915,9 +1916,9 @@ void main() {
     rays = before.w >= 0.0 ? clamp(floor(rays + 0.5), 1.0, GRID_HISTORY_CAP) : 0.0;
     fragAge = vec4(rays / 255.0);
     bool young = rays < GRID_YOUNG;
-    // interleaved slices on the coarse rungs (PallFroxel.w), as the pall's near volume; a young cell takes its points every frame
+    // interleaved slices on the coarse rungs (PallFroxel.w), as the pall's near volume
     int every = int(PallFroxel.w + 0.5);
-    if (every > 1 && !young && (k + int(PallFrame.x)) % every != 0) {
+    if (every > 1 && before.w >= 0.0 && (k + int(PallFrame.x)) % every != 0) {
         fragColor = before;
         return;
     }
@@ -1936,16 +1937,18 @@ void main() {
         }
     }
     // this frame's points: one for a converged cell, more for a young one, spread over the cell (a stratified shift of the
-    // frame's jittered point)
+    // frame's jittered point); divided by the interleave, at least GRID_POINTS_YOUNG without history: on every slice a new cell
+    // takes 4 and a young one 2 for about three frames; on the floor rungs a new cell takes 2 (twice one point a cell, for the
+    // turn's first frame) and a young one keeps the interleave with one, as a converged one
     int points = 1;
-    if (before.w < 0.0) points = GRID_POINTS_NEW;
-    else if (young) points = GRID_POINTS_YOUNG;
+    if (before.w < 0.0) points = max(GRID_POINTS_NEW / every, GRID_POINTS_YOUNG);
+    else if (young) points = max(GRID_POINTS_YOUNG / every, 1);
     float spread = mix(GRID_SPREAD, 1.0, clamp(rays / GRID_YOUNG, 0.0, 1.0));
     vec4 cur = vec4(0.0);
     for (int i = 0; i < GRID_POINTS_NEW; i++) {
         if (i >= points) break;
         vec3 ji = fract(j + float(i) / float(points) * vec3(1.0, 0.6180340, 0.3819660));
-        vec2 pixelI = (vec2(cell) + 0.5 + (ji.xy - 0.5) * spread) * PallFroxel.x;
+        vec2 pixelI = clamp((vec2(cell) + 0.5 + (ji.xy - 0.5) * spread) * PallFroxel.x, vec2(0.5), PallFroxelFrame.xy - 0.5);
         vec2 ndcI = pixelI / PallFroxelFrame.xy * 2.0 - 1.0;
         vec4 farI = InvViewProj * vec4(ndcI, 1.0, 1.0);
         vec3 dirI = normalize(farI.xyz / farI.w);

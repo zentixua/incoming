@@ -54,7 +54,7 @@ uniform float PallClamp;
 out vec4 fragColor;
 // the history length at each history pixel (r: rays averaged, / 255; the history's second target, Sampler5 the previous one),
 // as SVGF and ReBLUR keep it: a pixel with no history (newly in view after a turn, uncovered, rejected) starts from one frame's
-// rays, and with the fixed weight PallHistory alone that first frame kept 0.9 of the pixel for its next ray, 0.9² for the one
+// rays, and with the fixed weight PallHistory alone that first frame keeps 0.9 of the pixel for its next ray, 0.9² for the one
 // after: one jittered ray's grain over the cloud for ~13 rays (0.4 s at 30 fps; at interleave 2, 1.7 s). A young pixel
 // takes the running mean (weight n/(n + 1), up to PallHistory) and, for its first HISTORY_YOUNG rays, the same-place rays
 // around it this frame (fill) in place of its own one, as volumetric clouds upsample a pixel without history from a wider
@@ -179,9 +179,9 @@ void main() {
         lo = loAll;
         hi = hiAll;
     }
-    // (a pixel's first value is the same-place rays around it: a pixel without history, young below)
+    // no history in the whole frame (the first, a jump, history off): its ray, the same-place rays around between rays
     if (PallReproject.w < 0.5) {
-        fragColor = fill;
+        fragColor = curOk ? cur : fill;
         fragAge = vec4(1.0 / 255.0);
         return;
     }

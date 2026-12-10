@@ -67,8 +67,8 @@ import java.util.Locale;
  *   <li>{@code time day|night|<tick>}, {@code hud on|off}, {@code overlay on|off} — light, interface, model numbers;</li>
  *   <li>{@code track on|off} — the view keeps the effect's projectile ({@code launch}/{@code flight}) in the middle of the frame (as a player
  *       who follows it with zoom);</li>
- *   <li>{@code turn <deg/s> [from s]} — the view turns at this rate from that effect second, by the effect clock (camera-turn
- *       clips; {@code turn 0} stops);</li>
+ *   <li>{@code turn <deg/s> [from s] [until s]} — the view turns at this rate from that effect second, by the effect clock, and
+ *       holds from {@code until} on (camera-turn clips, a quick turn that stops; {@code turn 0} stops);</li>
  *   <li>{@code zoom <k>} — zoom ×k (1–256; 1 — no zoom): the field of view k times narrower (tangent of the half-angle), as in Ok Zoomer, —
  *       last, after all who change it;</li>
  *   <li>{@code shots <name> <seconds, comma-separated | none[@s]> [wav]} — frames and sound of the next effect: frames at those
@@ -254,9 +254,10 @@ record SandboxCommand(Verb verb, List<String> args) {
                 if (number(0) < 1 || number(0) > 256) throw new IllegalArgumentException("zoom 1–256");
             }
             case TURN -> {
-                need(1, 2);
+                need(1, 3);
                 if (Math.abs(number(0)) > 720) throw new IllegalArgumentException("turn rate -720..720 degrees per second");
                 if (args.size() > 1 && number(1) < 0) throw new IllegalArgumentException("turn start >= 0 s");
+                if (args.size() > 2 && number(2) < number(1)) throw new IllegalArgumentException("turn end >= its start");
             }
             case SHOTS -> {
                 need(2, 3);

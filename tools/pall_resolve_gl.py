@@ -41,11 +41,11 @@ REPROJECT_MAX = 600.0
 # a jittered ray's error, share of the value (est.)
 RAY_NOISE = 0.35
 # turn sequence in frames (30 fps): settle, turn away, hold 3 s, turn back, hold 3 s
-SETTLE, TURN, AWAY, BACK = 90, 10, 90, 90
+SETTLE, TURN, AWAY, BACK = 200, 10, 90, 90
 AWAY_YAW = 120.0
 # the still image's noise and error with the fixed history weight alone (this script on main's fx_pall_resolve, the same
 # rays): interleave → (noise, error)
-CONVERGED = {1: (0.0487, 0.0311), 2: (0.0420, 0.0363)}
+CONVERGED = {1: (0.0487, 0.0310), 2: (0.0434, 0.0332)}
 
 
 def projection():

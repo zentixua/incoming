@@ -1323,7 +1323,8 @@ public final class PallPass {
                 // the previous frame's sums for the cells they hid (Sampler3: the grid reads no fire map)
                 boolean sumsPast = gridVolume && volumePast && sumsGrid && gridSum >= 0;
                 if (sumsPast) RenderSystem.setShaderTexture(3, gridSum);
-                // the previous cells' history lengths (Sampler4: the grid reads no fire map)
+                // the previous cells' history lengths (Sampler4: the grid reads no fire map; the sums after it in a grid frame
+                // read unit 4 too and find no fire slot, as a grid frame has none)
                 int ages = gridVolume ? VOLUME[VOLUME_AGES + volumeLatest] : -1;
                 if (ages >= 0) RenderSystem.setShaderTexture(4, ages);
                 m.safeGetUniform("HeroGridPrev").set(volumeGridFar, sumsPast ? 1f : 0f, ages >= 0 ? 1f : 0f, 0f);
