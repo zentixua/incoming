@@ -1,5 +1,6 @@
 package ua.zentix.incoming.guidance;
 
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.strike.WeaponSpec;
@@ -38,7 +39,7 @@ public final class DroneAutopilot {
     private double cruiseAlt;
     /** Line to target on approach. */
     private final Autopilot.Sightline sight = new Autopilot.Sightline();
-    /** This dive was committed over an obstacle ({@link Autopilot.Sightline#overObstacle}); unsaved, like the sightline. */
+    /** This dive was committed over an obstacle ({@link Autopilot.Sightline#overObstacle}). */
     private boolean overObstacle;
     private final Autopilot.Reapproach reapproach = new Autopilot.Reapproach();
 
@@ -50,8 +51,7 @@ public final class DroneAutopilot {
     private int pathWait;
     /**
      * Top of an obstacle ahead on our path, found while target line blocked: cruise stays {@link #ABOVE_RELIEF}
-     * above it; {@code -Infinity} means none. Reset outside the dive window (not saved: check immediately after
-     * loading).
+     * above it; {@code -Infinity} means none. Reset outside the dive window.
      */
     private double obstacleTop = Double.NEGATIVE_INFINITY;
 
@@ -67,6 +67,31 @@ public final class DroneAutopilot {
 
     public void setCruiseAlt(double cruiseAlt) {
         this.cruiseAlt = cruiseAlt;
+    }
+
+    /**
+     * The decisions of this approach (reapproach latch, sightline, the dive over an obstacle, the obstacle top): an
+     * off-world flight goes on as a copy made from the save at every edge of ticking chunks ({@code VirtualFlights.park}),
+     * and a copy that forgot them flew another approach than the one it was on.
+     */
+    public void save(CompoundTag tag) {
+        tag.putDouble("cruise_alt", cruiseAlt);
+        CompoundTag r = new CompoundTag();
+        reapproach.save(r);
+        tag.put("reapproach", r);
+        CompoundTag s = new CompoundTag();
+        sight.save(s);
+        tag.put("sight", s);
+        tag.putBoolean("over_obstacle", overObstacle);
+        if (obstacleTop != Double.NEGATIVE_INFINITY) tag.putDouble("obstacle_top", obstacleTop);
+    }
+
+    public void load(CompoundTag tag) {
+        cruiseAlt = tag.getDouble("cruise_alt");
+        reapproach.load(tag.getCompound("reapproach"));
+        sight.load(tag.getCompound("sight"));
+        overObstacle = tag.getBoolean("over_obstacle");
+        obstacleTop = tag.contains("obstacle_top") ? tag.getDouble("obstacle_top") : Double.NEGATIVE_INFINITY;
     }
 
     /**
@@ -109,7 +134,7 @@ public final class DroneAutopilot {
             if (c.phaseAge() > 60 && Math.abs(cruiseAlt - c.position().y) < 6) c.setPhase(FlightPhase.CRUISE);
         }
         // Target inside turning circle: cancel dive, continue straight while climbing, and approach again.
-        boolean outOfTurn = reapproach.update(c, nav, n, air.attack().reattackMin(), air.reachPad(), turn.envelope(), finalLeg);
+        boolean outOfTurn = reapproach.update(c, nav, n, air.attack().reattackMin(), air.reachPad(), c.flight().flown(turn.envelope()), finalLeg);
         if (outOfTurn && c.phase() == FlightPhase.TERMINAL) c.setPhase(FlightPhase.CRUISE);
         // Dive as soon as target reaches the required angle, even while still climbing (nearby target, retargeting);
         // check target line last: block trace costs more than other conditions. Do not check during dive: the dive arc lies
@@ -133,7 +158,7 @@ public final class DroneAutopilot {
             c.throttle(air, air.cruiseSpeed());
             double terrain = relief.reliefAhead(c, nav, turn, air, reapproach.extending());
             double desired = Math.max(Math.max(Math.max(terrain, obstacleTop) + ABOVE_RELIEF, cruiseAlt), aim.y + ABOVE_TARGET);
-            // A cancelled dive levels out within its dive envelope (FlightController.holdPitch): at the cruise load a
+            // A cancelled dive levels out within its dive envelope (FlightController.flown): at the cruise load a
             // steep nose keeps descending for dozens of blocks and meets the ground beside the target (DroneDiveTest).
             c.holdAltitude(desired, h, h.cruise());
         } else if (c.phase() == FlightPhase.TERMINAL) {

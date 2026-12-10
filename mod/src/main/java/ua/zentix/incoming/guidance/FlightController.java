@@ -52,7 +52,11 @@ public final class FlightController {
     private double normal;
     /** Fin slew rate, °/tick ({@link #finPitch}); NaN until the fins steer (after a load: derived from {@link #normal}). */
     private double finRate = Double.NaN;
-    /** Envelope of the dive in progress ({@link #arcPitch}) until the nose is level ({@link #holdPitch}); unsaved. */
+    /**
+     * Envelope of the dive in progress ({@link #arcPitch}), flown in both planes until it is handed over ({@link #flown});
+     * null outside a dive.
+     */
+    @Nullable
     private WeaponSpec.Envelope dive;
     /** Lateral acceleration the airframe has built up, blocks/tick², > 0 toward increasing yaw. */
     private double lateral;
@@ -130,7 +134,8 @@ public final class FlightController {
         double v = Math.max(speed, WeaponSpec.MIN_SPEED);
         double push = e.push(pitch);
         double command = Mth.clamp(v * Math.toRadians(commandRate), -e.accel(), push);
-        // An envelope switch (dive to cruise) takes the airframe's present acceleration down to the new limit at once.
+        // Never outside the envelope: a dive hands over only once its acceleration fits the next one (flown), and a caller
+        // passing another envelope directly gets the present acceleration cut to it.
         normal = Mth.clamp(normal + (command - normal) * e.follow(), -e.accel(), push);
         float next = (float) (pitch + Math.toDegrees(normal / v));
         pitch = Mth.clamp(next, -MAX_PITCH, MAX_PITCH);
@@ -139,15 +144,46 @@ public final class FlightController {
     }
 
     /**
-     * Hold pitch {@code target}: rate = error / ({@link #PATH} response times). A dive in progress ({@link #arcPitch})
-     * keeps its envelope until the nose is level, whatever ends it (a cancelled dive, a retarget, a pop-up): the
-     * airframe pulls out of the dive with the load it dived with, not with the cruise load, which from 18° down at
-     * 10 blocks/tick needs some 28 blocks of height (a missile retargeted 100 blocks before its aim met the ground).
+     * Hold pitch {@code target}: rate = error / ({@link #PATH} response times), within the envelope flown ({@link #flown}).
      */
     public void holdPitch(double target, double speed, WeaponSpec.Envelope e) {
-        if (dive != null && pitch <= 0) dive = null;
-        WeaponSpec.Envelope use = dive != null ? dive : e;
+        WeaponSpec.Envelope use = flown(e);
         steerPitch((target - pitch) / (PATH * use.lag()), speed, use);
+    }
+
+    /** Whether a dive envelope is flown ({@link #flown}). */
+    boolean diving() {
+        return dive != null;
+    }
+
+    /**
+     * The envelope the airframe flies when guidance asks for {@code next}: one envelope at a time, in both planes (load,
+     * push, lag, steering). A dive in progress ({@link #arcPitch}) keeps its own, whatever ends it (a cancelled dive, a
+     * retarget, a pop-up), until it can hand over to {@code next} without a jump: the nose is level, so the airframe
+     * pulls out of the dive with the load it dived with (the cruise load from 18° down at 10 blocks/tick needs some 28
+     * blocks of height: a missile retargeted 100 blocks before its aim met the ground), and the acceleration it flies
+     * fits {@code next}: the pitch plane's within its load and push, the lateral one within the turn its steering gives
+     * from the present roll, a bank-to-turn airframe's within one tick of its roll rate. Handing over earlier cut the
+     * pull-out from −5.3 g to the Shahed's 2 g in one tick while the turn and the roll already flew the cruise law
+     * ({@code ManeuverLawTest.cancelledDiveHandsOverWhole}).
+     */
+    public WeaponSpec.Envelope flown(WeaponSpec.Envelope next) {
+        if (dive == null || dive.equals(next)) return next;
+        if (pitch <= 0 && fits(next)) {
+            dive = null;
+            return next;
+        }
+        return dive;
+    }
+
+    /** The present accelerations lie within {@code e}, as its steering flies them from the present roll. */
+    private boolean fits(WeaponSpec.Envelope e) {
+        if (Math.abs(normal) > e.accel() || normal > e.push(pitch)) return false;
+        double left = left(e);
+        if (Math.abs(lateral) > left) return false;
+        if (e.steering() == WeaponSpec.Steering.SKID) return true;
+        double lift = lift(), side = lift * Math.tan(Math.toRadians(bank));
+        return Math.abs(lateral - side) <= Math.abs(lift) * Math.tan(Math.toRadians(e.roll()));
     }
 
     /**
@@ -254,7 +290,8 @@ public final class FlightController {
      * Curve heading: add error / {@code ticks} to {@code feedForward} (°/tick, how fast the curve itself turns, e.g.
      * v/R on an orbit). Without feed-forward, steady-turn heading lags and the craft drifts outward from the curve.
      */
-    public void trackYaw(double targetYaw, double feedForward, double ticks, double speed, WeaponSpec.Envelope e) {
+    public void trackYaw(double targetYaw, double feedForward, double ticks, double speed, WeaponSpec.Envelope next) {
+        WeaponSpec.Envelope e = flown(next);
         double err = Mth.wrapDegrees(targetYaw - yaw);
         double rate = feedForward + err / Math.max(ticks, 1);
         double vh = horizontalSpeed(speed);
@@ -264,7 +301,8 @@ public final class FlightController {
     }
 
     /** Level the wings: the turn eases off at the roll rate (leave heading alone directly above target). */
-    public void settleYaw(double speed, WeaponSpec.Envelope e) {
+    public void settleYaw(double speed, WeaponSpec.Envelope next) {
+        WeaponSpec.Envelope e = flown(next);
         build(0, left(e), e);
         turn(horizontalSpeed(speed), e);
     }
@@ -380,6 +418,16 @@ public final class FlightController {
         tag.putDouble("normal", normal);
         tag.putDouble("lateral", lateral);
         tag.putFloat("yaw_rate", yawRate);
+        if (dive != null) {
+            // An off-world flight goes on as a copy made from the save at every edge of ticking chunks: its dive keeps its envelope.
+            CompoundTag d = new CompoundTag();
+            d.putDouble("accel", dive.accel());
+            d.putDouble("roll", dive.roll());
+            d.putDouble("lag", dive.lag());
+            d.putString("steering", dive.steering().name());
+            d.putDouble("floor", dive.floor());
+            tag.put("dive", d);
+        }
     }
 
     /**
@@ -392,6 +440,13 @@ public final class FlightController {
         normal = tag.getDouble("normal");
         lateral = tag.getDouble("lateral");
         yawRate = tag.getFloat("yaw_rate");
+        dive = null;
+        if (tag.contains("dive")) {
+            CompoundTag d = tag.getCompound("dive");
+            WeaponSpec.Steering steering = WeaponSpec.Steering.SKID.name().equals(d.getString("steering")) ? WeaponSpec.Steering.SKID
+                    : WeaponSpec.Steering.BANK;
+            dive = new WeaponSpec.Envelope(d.getDouble("accel"), d.getDouble("roll"), d.getDouble("lag"), steering, d.getDouble("floor"));
+        }
     }
 
     /** Angle to a point: [yaw, pitch] in degrees. */

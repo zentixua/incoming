@@ -55,8 +55,9 @@ paths:
   `Steering.SKID` (Lancet, every dive): the roll eases level, lateral directly. Distances from `Envelope` (`radius`, `onset` from `turnBank`).
   Dive `arcPitch`: PN N = 3 (N = 2 for a dive committed over an obstacle, `Sightline.overObstacle`, captured before
   TERMINAL forgets the sightline), or where that N's own arc would pass the 89° stop (`MAX_PITCH`) the arc turning
-  vertical over the aim; the gain's distance floors at N·v·lag (1/D outruns the airframe and reverses the nose). The
-  dive envelope holds in `holdPitch` until the nose is level (retarget mid-dive).
+  vertical over the aim; the gain's distance floors at N·v·lag (1/D outruns the airframe and reverses the nose). A dive
+  ended by anything (cancel, retarget, pop-up) keeps its whole envelope in both planes until the nose is level and the
+  acceleration fits the next one (`FlightController.flown`, `cancelledDiveHandsOverWhole`).
   Bank is the synced `DATA_ROLL`, lerped on the client (`StrikeProjectile.roll(partial)`). `ManeuverLawTest` holds
   the load cap, steady level nose, roll-rate bound and v² radius;
   `Handling`/`Airframe.airspeed` (motor toward desired speed, climb trades `Handling.TRADE`·g·sin γ, capped
@@ -128,8 +129,10 @@ paths:
 - `TargetAreaHold` belongs to the mission UUID: `VirtualFlights.park` copies, `handOverTargetArea`, then removes the old
   entity (which releases only its `ChunkHold`). Tickets do not persist through restart. `AreaHandoverGameTests`.
 - Off-world projectile is an entity object outside the world (`isVirtual()`): never add it (duplicate UUID); `park`
-  makes a new entity, so find by UUID. Return samples every block over 5 flight ticks (4-block steps miss walls);
-  `pathEnd` stops at the target (terrain beyond lifts a missile onto a cliff). Floor `groundCrossing`: ready heightmap,
+  makes a new entity from the saved tag at every ticking edge, so find by UUID, and everything a flight decides by
+  (controller dive envelope, autopilot latches: `Reapproach`, `Sightline`, obstacle, missile arrival) is saved: a copy
+  that forgot the reapproach latch circled its aim at 2R until its range ran out (`ParkedFlightTest`). Return samples
+  every block over 5 flight ticks (4-block steps miss walls); `pathEnd` stops at the target (terrain beyond lifts a missile onto a cliff). Floor `groundCrossing`: ready heightmap,
   else sea level (`getBaseHeight` ~3 ms/point, never per tick; `Level.getSeaLevel` is always 63). May go down to 16
   blocks below the target (`BELOW_AIM`); ballistics below a risen floor hits the surface overhead, guided `climbs`;
   never below world bottom. Cave targets below the heightmap are unreachable.
