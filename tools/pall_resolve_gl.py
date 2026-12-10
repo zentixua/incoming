@@ -4,7 +4,7 @@
 """The pall's temporal accumulation (fx_pall_resolve) when the camera turns back to a cloud: the shipped shader on Mesa
 llvmpipe, no game or GPU.
 
-    uv run tools/pall_resolve_gl.py [--frames]
+    uv run tools/pall_resolve_gl.py [--frames] [checkout]   (a checkout: its shaders, numbers only, no gates)
 
 A cloud against the sky (light and transmittance a smooth field of world direction, as the hero volumes draw a strike cloud)
 is marched by jittered rays: each frame every ray takes the true value plus its own independent error (RAY_NOISE of the value,
@@ -43,6 +43,9 @@ RAY_NOISE = 0.35
 # turn sequence in frames (30 fps): settle, turn away, hold 3 s, turn back, hold 3 s
 SETTLE, TURN, AWAY, BACK = 90, 10, 90, 90
 AWAY_YAW = 120.0
+# the still image's noise and error with the fixed history weight alone (this script on main's fx_pall_resolve, the same
+# rays): interleave → (noise, error)
+CONVERGED = {1: (0.0487, 0.0311), 2: (0.0420, 0.0363)}
 
 
 def projection():
@@ -92,8 +95,8 @@ def high_pass(img, mask):
     return float(np.sqrt(np.mean(d ** 2)))
 
 
-def run(program, n, rng):
-    age = "PallAge" in (CORE / "fx_pall_resolve.fsh").read_text()
+def run(program, n, rng, back_turn):
+    age = "fragAge" in (gl["CORE"] / "fx_pall_resolve.fsh").read_text()
     proj = projection()
     cells_w, cells_h = (LOW_W + n - 1) // n, (LOW_H + n - 1) // n
     rgba16 = (g.GL_RGBA16F, g.GL_RGBA)
@@ -107,7 +110,13 @@ def run(program, n, rng):
         if age:
             ages = texture(g.GL_R8, g.GL_RED, 2 * LOW_W, LOW_H)
             g.glFramebufferTexture2D(g.GL_FRAMEBUFFER, g.GL_COLOR_ATTACHMENT1, g.GL_TEXTURE_2D, ages, 0)
-            g.glDrawBuffers(2, [g.GL_COLOR_ATTACHMENT0, g.GL_COLOR_ATTACHMENT1])
+            # each output to its target by the location the link gave it (GLSL 150), as PallPass does
+            buffers = [g.GL_NONE, g.GL_NONE]
+            for o, name in enumerate(("fragColor", "fragAge")):
+                at = g.glGetFragDataLocation(program, name)
+                if 0 <= at < 2:
+                    buffers[at] = g.GL_COLOR_ATTACHMENT0 + o
+            g.glDrawBuffers(2, buffers)
         if g.glCheckFramebufferStatus(g.GL_FRAMEBUFFER) != g.GL_FRAMEBUFFER_COMPLETE:
             sys.exit("history framebuffer incomplete")
         histories.append((tex, ages))
@@ -117,8 +126,8 @@ def run(program, n, rng):
     rays = texture(*rgba16, cells_w, cells_h)
     order = [[0], [0, 3, 1, 2]][n - 1]
     yaws = ([0.0] * SETTLE + list(np.linspace(0, AWAY_YAW, TURN + 1)[1:]) + [AWAY_YAW] * AWAY
-            + list(np.linspace(AWAY_YAW, 0, TURN + 1)[1:]) + [0.0] * BACK)
-    back = SETTLE + TURN + AWAY + TURN
+            + list(np.linspace(AWAY_YAW, 0, back_turn + 1)[1:]) + [0.0] * BACK)
+    back = SETTLE + TURN + AWAY + back_turn
     latest, prev_vp, frames = 0, None, []
     for f, yaw in enumerate(yaws):
         vp = proj @ view(yaw)
@@ -143,9 +152,7 @@ def run(program, n, rng):
         bind(program, 3, table)
         bind(program, 4, sky)
         if age:
-            g.glActiveTexture(g.GL_TEXTURE5)
-            g.glBindTexture(g.GL_TEXTURE_2D, histories[latest][1])
-            g.glUniform1i(loc(program, "PallAge"), 5)
+            bind(program, 5, histories[latest][1])
         g.glUniformMatrix4fv(loc(program, "InvViewProj"), 1, True, inv.astype(np.float32))
         g.glUniformMatrix4fv(loc(program, "PrevViewProj"), 1, True, (prev_vp if prev_vp is not None else vp).astype(np.float32))
         fwd = np.linalg.inv(view(yaw))[:3, :3] @ np.array([0, 0, -1.0])
@@ -171,34 +178,49 @@ def run(program, n, rng):
 
 
 def main():
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    if args:
+        # another tree's shaders (the before numbers: a checkout of main)
+        shaders = Path(args[0]).resolve() / "mod/src/main/resources/assets/incoming/shaders"
+        gl["CORE"], gl["INCLUDE"] = shaders / "core", shaders / "include"
     context()
     program = link("fx_pall_resolve")
     verbose = "--frames" in sys.argv
-    for n in (1, 2):
-        frames, back = run(program, n, np.random.default_rng(7 + n))
-        # converged: the last second of the first look and of the hold after the turn back
-        settled = [r for r in frames[SETTLE - 30:SETTLE]]
-        tail = frames[-30:]
-        conv_noise = np.mean([r[2] for r in settled])
-        conv_error = np.mean([r[3] for r in settled])
-        tail_noise = np.mean([r[2] for r in tail])
-        tail_error = np.mean([r[3] for r in tail])
-        after = [r for r in frames if r[0] >= 1]
-        if verbose:
-            for k, yaw, noise, error in after[:40]:
-                print(f"  n={n} frame {k:3d} yaw {yaw:6.1f}: noise {noise:.4f} ({noise / conv_noise:4.2f}×), "
-                      f"error {error:.4f} ({error / conv_error:4.2f}×)")
-        worst3 = max(r[2] for r in after if r[0] >= 3) / conv_noise
-        first = after[0][2] / conv_noise
-        smooth = next((r[0] for r in after if all(q[2] <= 1.5 * conv_noise for q in after if q[0] >= r[0])), None)
-        worst10 = max(r[3] for r in after if r[0] >= 10) / conv_error
-        print(f"interleave {n}: converged noise {conv_noise:.4f}, error {conv_error:.4f}; after the turn back frame 1 "
-              f"{first:.2f}×, worst from frame 3 {worst3:.2f}×, within 1.5× from frame {smooth}; error from frame 10 "
-              f"worst {worst10:.2f}×; settled again noise {tail_noise / conv_noise:.2f}×, error {tail_error / conv_error:.2f}×")
-        check(worst3 <= 1.5, f"interleave {n}: noise within 1.5× of the converged image from the third frame back in view")
-        check(worst10 <= 1.5, f"interleave {n}: error against the true cloud within 1.5× of the converged one from frame 10")
-        check(abs(tail_noise / conv_noise - 1) < 0.05 and abs(tail_error / conv_error - 1) < 0.05,
-              f"interleave {n}: the still image settles back to the same noise and error")
+    gate = not args
+    # the turn back: a sweep over 10 frames (a third of a second at 30 fps) and a flick (one frame: F5, or a fast turn at low
+    # frame rates), each at interleave 1 (HIGH, MEDIUM) and 2 (LOW and below)
+    for back_turn in (10, 1):
+        for n in (1, 2):
+            case = f"interleave {n}, turn back in {back_turn} frame{'s' if back_turn > 1 else ''}"
+            frames, back = run(program, n, np.random.default_rng(7 + n), back_turn)
+            # converged: the last second of the first look and of the hold after the turn back
+            settled = frames[SETTLE - 30:SETTLE]
+            tail = frames[-30:]
+            conv_noise = np.mean([r[2] for r in settled])
+            conv_error = np.mean([r[3] for r in settled])
+            tail_noise = np.mean([r[2] for r in tail])
+            tail_error = np.mean([r[3] for r in tail])
+            after = [r for r in frames if r[0] >= 1]
+            if verbose:
+                for k, yaw, noise, error in after[:40]:
+                    print(f"  {case}: frame {k:3d} yaw {yaw:6.1f}: noise {noise:.4f} ({noise / conv_noise:4.2f}×), "
+                          f"error {error:.4f} ({error / conv_error:4.2f}×)")
+            worst3 = max(r[2] for r in after if r[0] >= 3) / conv_noise
+            first = after[0][2] / conv_noise
+            smooth = next((r[0] for r in after if all(q[2] <= 1.5 * conv_noise for q in after if q[0] >= r[0])), None)
+            worst30 = max(r[3] for r in after if r[0] >= 30) / conv_error
+            print(f"{case}: converged noise {conv_noise:.4f}, error {conv_error:.4f}; after the turn back frame 1 "
+                  f"{first:.2f}×, worst from frame 3 {worst3:.2f}×, within 1.5× from frame {smooth}; error from frame 30 "
+                  f"worst {worst30:.2f}×; settled again noise {tail_noise / conv_noise:.2f}×, error {tail_error / conv_error:.2f}×")
+            if not gate:
+                continue
+            check(worst3 <= 1.5, f"{case}: noise within 1.5× of the converged image from the third frame back in view")
+            check(worst30 <= 1.5, f"{case}: error against the true cloud within 1.5× of the converged one from frame 30")
+            check(abs(tail_noise / conv_noise - 1) < 0.05 and abs(tail_error / conv_error - 1) < 0.05,
+                  f"{case}: the still image settles back to the same noise and error")
+            check(abs(conv_noise - CONVERGED[n][0]) / CONVERGED[n][0] < 0.05
+                  and abs(conv_error - CONVERGED[n][1]) / CONVERGED[n][1] < 0.05,
+                  f"{case}: the still image is the fixed 0.9 weight's ({CONVERGED[n][0]:.4f}, {CONVERGED[n][1]:.4f})")
     if gl["FAILED"]:
         sys.exit(1)
 

@@ -52,6 +52,20 @@ uniform vec4 PallInterleave;
 uniform float PallClamp;
 
 out vec4 fragColor;
+// the history length at each history pixel (r: rays averaged, / 255; the history's second target, Sampler5 the previous one),
+// as SVGF and ReBLUR keep it: a pixel with no history (newly in view after a turn, uncovered, rejected) starts from one frame's
+// rays, and with the fixed weight PallHistory alone that first frame kept 0.9 of the pixel for its next ray, 0.9² for the one
+// after: one jittered ray's grain over the cloud for ~13 rays (0.4 s at 30 fps; at interleave 2, 1.7 s). A young pixel
+// takes the running mean (weight n/(n + 1), up to PallHistory) and, for its first HISTORY_YOUNG rays, the same-place rays
+// around it this frame (fill) in place of its own one, as volumetric clouds upsample a pixel without history from a wider
+// neighbourhood (Frostbite 2015, Unreal): a still view's converged pixel is the same as with the fixed weight alone
+uniform sampler2D Sampler5;
+out vec4 fragAge;
+// the history length stops counting here (well past the fixed weight's 1/(1 − PallHistory) = 10 rays)
+#define HISTORY_CAP 32.0
+// rays a pixel takes from its neighbourhood before its own (tools/pall_resolve_gl.py: noise within 1.5× of a still view's
+// from the third frame back in view)
+#define HISTORY_YOUNG 3.0
 // the history holds PallHalf.y halves side by side (1: the whole ray; 2: and the conventional volumes alone, fx_pall heroColor);
 // this draw resolves half PallHalf.x, its rays in Sampler0, the same rules for both
 uniform vec2 PallHalf;
@@ -73,11 +87,12 @@ ivec2 historyAt() {
 // flight, the hand, a mob) leaves history of another place there; held against the rays around, interleaved rays pulled it
 // away only 1/n per frame, a trail behind every silhouette. Taken weight: how much of the bilinear footprint was the same
 // place (0: none — the pixel restarts from its rays).
-vec4 placed(vec2 at, vec2 point, ivec2 fullSize, float expect, bool far, out float taken) {
+vec4 placed(vec2 at, vec2 point, ivec2 fullSize, float expect, bool far, out float taken, out float age) {
     ivec2 size = historySize(), off = historyAt();
     vec2 b = floor(at), f = at - b;
     vec4 sum = vec4(0.0);
     taken = 0.0;
+    age = 0.0;
     for (int j = 0; j <= 1; j++) {
         for (int i = 0; i <= 1; i++) {
             ivec2 t = clamp(ivec2(b) + ivec2(i, j), ivec2(0), size - 1);
@@ -90,8 +105,10 @@ vec4 placed(vec2 at, vec2 point, ivec2 fullSize, float expect, bool far, out flo
             float same = far ? step(0.9 * expect, there) : step(0.2, pallAlike(there, expect));
             sum += w * same * v;
             taken += w * same;
+            age += w * same * texelFetch(Sampler5, t + off, 0).r;
         }
     }
+    age = taken > 0.0 ? 255.0 * age / taken : 0.0;
     return taken > 0.0 ? sum / taken : vec4(0.0);
 }
 
@@ -114,6 +131,7 @@ void main() {
     // the hand's empty history, a trail behind it. Invalid here, a pixel reprojecting onto it restarts from its rays
     if (pallHand(depth)) {
         fragColor = vec4(0.0, 0.0, 0.0, -1.0);
+        fragAge = vec4(0.0);
         return;
     }
     // history bounds use valid ray-pixel neighbors at same place as this pixel (its surface by world distance,
@@ -161,8 +179,10 @@ void main() {
         lo = loAll;
         hi = hiAll;
     }
+    // (a pixel's first value is the same-place rays around it: a pixel without history, young below)
     if (PallReproject.w < 0.5) {
-        fragColor = curOk ? cur : fill;
+        fragColor = fill;
+        fragAge = vec4(1.0 / 255.0);
         return;
     }
     vec2 ndc = (vec2(full) + 0.5) / vec2(fullSize) * 2.0 - 1.0;
@@ -190,22 +210,42 @@ void main() {
     // interleaving, since history there may come from the other side of it (parallax, a mob crossing the dust)
     bool byWorld = near >= 1e8 && PallPrevScene > 0.5;
     vec4 past = vec4(0.0);
-    float taken = 1.0;
+    float taken = 1.0, rays = 0.0;
     if (seen && byWorld) {
-        past = placed(lattice, uv * vec2(fullSize), fullSize, prev.w, scene >= PallFrame.w, taken);
+        past = placed(lattice, uv * vec2(fullSize), fullSize, prev.w, scene >= PallFrame.w, taken, rays);
     } else if (seen) {
         vec2 inHalf = clamp(lattice, vec2(0.0), vec2(historySize() - 1));
-        past = texture(Sampler1, (inHalf + 0.5 + vec2(historyAt())) / vec2(textureSize(Sampler1, 0)));
+        vec2 st = (inHalf + 0.5 + vec2(historyAt())) / vec2(textureSize(Sampler1, 0));
+        past = texture(Sampler1, st);
+        rays = 255.0 * texture(Sampler5, st).r;
     }
     bool pastOk = seen && taken > 0.0 && pallValid(past) && all(lessThanEqual(lo, hi));
     float pull = PallClamp;
     if (edge && !byWorld) pull = 1.0;
     vec4 held = mix(past, clamp(past, lo, hi), pull);
-    if (!curOk) {
-        // between rays (or an invalid ray): history held to the rays around it; none — the nearest such ray
-        if (pastOk) fragColor = traced ? past : held;
-        else fragColor = fill;
+    // no history: the same-place rays around (fill), one ray's worth of history
+    if (!pastOk) {
+        fragColor = fill;
+        fragAge = vec4(1.0 / 255.0);
         return;
     }
-    fragColor = pastOk ? mix(cur, held, PallInterleave.w) : cur;
+    // (bilinear history between a young and an old pixel: its weighted length, so the old one's part is not restarted)
+    rays = clamp(floor(rays + 0.5), 1.0, HISTORY_CAP);
+    float keep = min(PallInterleave.w, rays / (rays + 1.0));
+    bool young = rays < HISTORY_YOUNG && fillWeight > 0.0;
+    if (young) {
+        // a young pixel takes this frame's same-place rays every frame, traced or not: at interleave 2 its own ray would come
+        // once in four frames
+        fragColor = mix(fill, held, keep);
+        fragAge = vec4((rays + 1.0) / 255.0);
+        return;
+    }
+    if (!curOk) {
+        // between rays (or an invalid ray): history held to the rays around it
+        fragColor = traced ? past : held;
+        fragAge = vec4(rays / 255.0);
+        return;
+    }
+    fragColor = mix(cur, held, keep);
+    fragAge = vec4(min(rays + 1.0, HISTORY_CAP) / 255.0);
 }
