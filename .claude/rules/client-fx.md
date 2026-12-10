@@ -512,13 +512,13 @@ paths:
   every n × n block per frame (n up to 2, `Step.interleave`, order `ORDER`), the others keep their reprojected history;
   the rays start at the near volume's far boundary (below);
   accumulation over frames with transfer by world depth (`fx_pall_resolve`): a pixel taking a ray keeps history weight 0.9
-  for any n (with 0.9^n² it showed nearly one jittered ray: grain on thin lobes against the sky), and history moves 1/n of
-  the way to the bounds of the neighbour rays per frame (snapped, a whole block took one frame's chance bound: square
-  tiles). History is taken only from history pixels that saw the same place: their previous-frame world distance
-  (`SceneDepth.previous`, `Sampler4`) against this point's distance from the previous eye (`placed`, standard TAA depth
-  rejection). The edge heuristic alone (clamp outright at an object edge) missed edges the frame's rays did not catch:
-  a tree passed in flight and the hand left trails; it remains only without previous distances; a pixel without history
-  takes the same-place rays weighted by screen distance (the nearest alone left n × n blocks for seconds). The
+  for any n (0.9^n² drew grain on thin lobes against the sky), and history moves 1/n of
+  the way to the bounds of the neighbour rays per frame (snapped: square tiles). History comes only from pixels that saw the same place: their previous-frame world distance
+  (`SceneDepth.previous`, `Sampler4`) against this point's from the previous eye (`placed`, TAA depth rejection). The edge clamp alone missed edges the rays did not catch (trails behind a passed tree, the hand); it
+  remains only without previous distances; a pixel without history
+  takes the same-place rays weighted by screen distance (the nearest alone left n × n blocks). A history
+  pixel keeps its length n (R8 `fragAge`, `PallPass.AGES`): weight min(0.9, n/(n + 1)), still pixels unchanged; under 3
+  rays it blends the fill (`tools/pall_resolve_gl.py`). The
   march's viewport is the ray cells; the accumulation sets the whole reduced frame itself. Mushroom mean optical depths
   (up, down, away from the eye, sunward past the billow layer, away from the sun, toward and away from the ball) are
   smooth fields of position, baked once per frame into a 48³ grid per mushroom (`fx_mush_taus`, `Sampler10`,
