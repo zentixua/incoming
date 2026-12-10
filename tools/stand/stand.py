@@ -229,7 +229,11 @@ GPU_LOST = 69
 
 
 def gpu_lost():
-    """Reason when the NVIDIA driver lost the card (nvidia-smi fails or hangs), else None; no nvidia-smi: None."""
+    """Reason when the NVIDIA driver lost the card (nvidia-smi fails or hangs), else None; as gpu_lost in
+gpu_lease.sh: no nvidia-smi or no GPU bound to the driver is not lost."""
+    gpus = Path(os.environ.get("INCOMING_NV_GPUS", "/proc/driver/nvidia/gpus"))
+    if not gpus.is_dir() or not any(gpus.iterdir()):
+        return None
     try:
         r = subprocess.run(["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"], capture_output=True, timeout=20)
     except FileNotFoundError:

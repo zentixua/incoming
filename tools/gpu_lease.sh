@@ -266,9 +266,12 @@ artem_playing() {
 
 # NVIDIA driver lost the card (GSP firmware stopped answering, NV_ERR_RESET_REQUIRED in the kernel log): nvidia-smi
 # fails or hangs, every new GL context lands on a dead GPU, and on this laptop (dGPU drives the panel) further clients
-# end in a frozen screen. Only a reboot recovers it. Prints the reason (code 0) or nothing (code 1); no nvidia-smi: 1.
+# end in a frozen screen. Only a reboot recovers it. Prints the reason (code 0) or nothing (code 1). Lost needs the
+# driver bound to a GPU (an entry in /proc/driver/nvidia/gpus, INCOMING_NV_GPUS in tests): a machine without the
+# driver or GPU is not "lost"
 gpu_lost() {
   command -v nvidia-smi >/dev/null || return 1
+  [ -n "$(ls -A "${INCOMING_NV_GPUS:-/proc/driver/nvidia/gpus}" 2>/dev/null)" ] || return 1
   timeout 20 nvidia-smi --query-gpu=name --format=csv,noheader >/dev/null 2>&1 && return 1
   echo "GPU lost: nvidia-smi does not answer (the NVIDIA driver needs a reboot; Artem reboots, never an agent)"
 }

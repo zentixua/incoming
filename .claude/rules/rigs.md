@@ -13,7 +13,7 @@ paths:
   GB, `--full --acceptance`) run singly; GPU-free jobs may overlap within 32 GB; fix excess use in code.
 - A lost GPU (the NVIDIA driver stops answering under load: `NV_ERR_RESET_REQUIRED` in the kernel log, `nvidia-smi`
   fails) recovers only by reboot, and further clients on it end in a frozen screen (the dGPU drives the panel). New GPU
-  clients and each bench client check it (`gpu_lost`, `stand.py gpu_lost`) and stop with 69: tell the lead, never
+  clients and each bench client check it (`gpu_lost` in `gpu_lease.sh`, `gpu_lost()` in `stand.py`) and stop with 69 (callers keep the code): tell the lead, never
   retry; Artem reboots.
 - All agent work (missions, delegate runs, `laptop_job.sh` jobs, units agents start) shares the user unit `agents.slice`
   (MemoryMax/MemorySwapMax, no MemoryHigh). Without it systemd-oomd kills the cgroup with most swap, always the Claude

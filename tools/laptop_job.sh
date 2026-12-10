@@ -113,7 +113,7 @@ if [ "${1:-}" = --in-unit ]; then
   # --gpu job is one GPU client for its whole lifetime (Blender itself, clients inside as components), and
   # session lease renews while it holds the lock
   tree=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
-  gpu_client_hold "$INCOMING_GPU_OWNER" "$tree" "job $name" || exit 75
+  gpu_client_hold "$INCOMING_GPU_OWNER" "$tree" "job $name" || exit $?
   # Artem's game started during the job (19.11: a GPU run measured frame times while he watched a replay): poll every
   # second, stop the whole job (its own process group: TERM, KILL after 10 s) and say so; the job ends with 75.
   # The service stops whatever else is left in its group when this script exits
