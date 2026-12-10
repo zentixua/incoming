@@ -235,7 +235,7 @@ class InterceptorFlightTest {
                 Vec3 spin = spin(nose, f.nose());
                 double turn = spin.length();
                 assertTrue(turn <= SPEC.turnLimit(speed) + 1e-9, what + "tick " + i + ": nose turned " + turn + "°");
-                double accel = lit ? SPEC.bodyAccel() : Math.max(0, f.tipAccel());
+                double accel = lit ? SPEC.bodyAccel() : SPEC.tipAccel();
                 double change = spin.subtract(lastSpin).length();
                 // + 0.01: the landing step's residual of the discrete braking profile
                 assertTrue(change <= accel + 0.01, what + "tick " + i + ": nose angular velocity changed by " + change + "°/tick");
@@ -262,6 +262,70 @@ class InterceptorFlightTest {
 
     /** Most the nose turns over the first second of burn after the tip-over, degrees. */
     private static final double AFTER_IGNITION = 5;
+
+    /**
+     * The coasting tip-over has a visible cause: the nose's angular velocity changes only on a tick the gas-dynamic side jets
+     * fire, by the jet law (share × {@code tipAccel}), and each jet's products leave across the body opposite the push on the
+     * nose. Toward a target low on the horizon the turn is a start pulse blowing away from the target, a free turn with no jet,
+     * and a stop pulse blowing toward it; no jet fires under power. Without the jets (the former free 4θ/T² ease) the nose
+     * turned on every coast tick with nothing to show for it.
+     */
+    @Test
+    void tipOverFollowsTheJets() {
+        double drone = WeaponType.DRONE.spec().airframe().cruiseSpeed();
+        Vec3[][] cases = {
+                {new Vec3(0, 100, 1500), Vec3.ZERO}, {new Vec3(-1500, 60, -300), Vec3.ZERO}, {new Vec3(300, 60, 0), Vec3.ZERO},
+                {new Vec3(-200, 50, 200), new Vec3(drone, 0, 0)}, {new Vec3(0, 50, 57 * drone), new Vec3(0, 0, -drone)}};
+        for (Vec3[] c : cases) {
+            Vec3 target = RAIL.add(c[0]), velocity = c[1];
+            Interceptor f = new Interceptor(SPEC, UUID.randomUUID(), null, "test", RAIL, Interceptor.railDirection(RAIL, target, SPEC));
+            String what = "target at " + c[0] + " flying " + velocity + ": ";
+            Vec3 lastSpin = Vec3.ZERO, away = new Vec3(c[0].x, 0, c[0].z).normalize();
+            List<Double> shares = new ArrayList<>();
+            List<Double> sides = new ArrayList<>(), along = new ArrayList<>();
+            for (int i = 1; i <= SPEC.ejectTicks() + 20; i++) {
+                Vec3 nose = f.nose();
+                target = target.add(velocity);
+                f.moveTo(f.steer(target, velocity));
+                Vec3 spin = spin(nose, f.nose()), change = spin.subtract(lastSpin), jet = f.jet();
+                // which way the nose is swinging over this tick
+                Vec3 swing = lastSpin.add(spin).cross(nose);
+                lastSpin = spin;
+                if (SPEC.litAge(f.age()) >= 0) {
+                    assertEquals(Vec3.ZERO, jet, what + "tick " + i + ": a tip-over jet fired under power");
+                    continue;
+                }
+                double share = jet.length();
+                // the nose's angular velocity changes by the jet's impulse and by nothing else
+                assertEquals(share * SPEC.tipAccel(), change.length(), 0.02, what + "tick " + i + ": nose angular velocity changed by "
+                        + change.length() + "°/tick with a jet of share " + share);
+                if (share > 0) {
+                    assertTrue(share <= 1 + 1e-9, what + "tick " + i + ": jet above full thrust");
+                    assertEquals(0, jet.normalize().dot(nose), 0.05, what + "tick " + i + ": jet not across the body");
+                    Vec3 push = change.cross(nose).normalize();
+                    assertTrue(push.dot(jet.normalize()) < -0.99, what + "tick " + i + ": products not opposite the push on the nose");
+                }
+                shares.add(share);
+                sides.add(share > 0 ? jet.normalize().dot(away) : 0);
+                along.add(share > 0 && swing.lengthSqr() > 1e-12 ? jet.normalize().dot(swing.normalize()) : 0);
+            }
+            int first = -1, last = -1;
+            for (int i = 0; i < shares.size(); i++) {
+                if (shares.get(i) < 0.5) continue;
+                if (first < 0) first = i;
+                last = i;
+            }
+            assertTrue(first >= 0, what + "no jet pulse");
+            // the start pulse blows against the nose's swing (away from the target), the stop pulse with it
+            if (velocity.equals(Vec3.ZERO)) assertTrue(sides.get(first) < -0.9, what + "start pulse blows " + sides.get(first) + " toward the target");
+            assertTrue(along.get(first) < -0.9, what + "start pulse blows " + along.get(first) + " along the swing, not against it");
+            assertTrue(along.get(last) > 0.9, what + "stop pulse blows " + along.get(last) + " against the swing, not along it");
+            // two short pulses and a free turn between them, not a jet held all the way up
+            int quiet = 0;
+            for (int i = first; i <= last; i++) if (shares.get(i) < 0.5) quiet++;
+            assertTrue(quiet >= 3, what + "no free turn between the pulses: " + shares);
+        }
+    }
 
     /**
       * Where is Shahed via {@code tick} tick: with {@code z0} it goes on 46 blocks above SAM, in 6 blocks on the side,

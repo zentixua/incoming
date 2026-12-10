@@ -32,8 +32,8 @@ import ua.zentix.incoming.util.Air;
  * @param bodyRate fastest turn of the body, °/tick: the nose's turn limit while slow ({@link #turnLimit}), where
  * one lateral acceleration would allow an almost instant swing
  * @param bodyAccel fastest change of the nose's turn rate under power, °/tick²: the nose eases into a turn and
- * out of it ({@link Interceptor}); while it coasts up from a cold ejection the tip-over is planned to end as the motor
- * lights, never faster
+ * out of it ({@link Interceptor}); while it coasts up from a cold ejection the gas-dynamic jets turn it instead ({@link
+ * #tipAccel}, {@link #tipRate})
  * @param fuelTicks flight duration in ticks before self-destruct
  * @param fuse proximity fuze radius, blocks (beyond half the target body length)
  * @param noseLength half the body length, blocks (model and nozzle exit: {@code
@@ -104,10 +104,27 @@ public record InterceptorSpec(double radarRange, double engageRange, int railTic
      * @param boost engine (flow and exhaust also used for the client's plume)
      * @param sustain sustain mode after game acceleration until the end of game flight: not physical, see {@link
      * #M96}
+     * @param tipJets gas-dynamic side jets near the nose that tip the cold-ejected missile over ({@link TipJets})
      */
     public record Passport(double launchMass, double length, double diameter, double maxSpeed, double lateralG, double rangeMin,
                            double rangeMax, double altitudeMin, double altitudeMax, Article.Charge warhead, double fuse,
-                           Article.SolidMotor boost, Article.SolidMotor sustain) {
+                           Article.SolidMotor boost, Article.SolidMotor sustain, TipJets tipJets) {
+        /**
+         * Pitch moment of inertia about the centre of mass, kg·m²: a uniform slender body, m·L²/12 (est.: the real mass
+         * distribution is unpublished).
+         */
+        public double pitchInertia() {
+            return launchMass * length * length / 12;
+        }
+
+        /**
+         * Angular acceleration one tip-over jet gives the coasting body, °/tick²: torque over inertia, F·l / I (rad/s²), 1 s² =
+         * 400 tick². Aerodynamic moments are left out: at the coast's 16–29 m/s the dynamic pressure is 0.2–0.5 kPa, a body
+         * moment two orders below the jet's.
+         */
+        public double tipAccel() {
+            return Math.toDegrees(tipJets.thrust() * tipJets.arm() / pitchInertia()) / 400;
+        }
         /**
          * Mean boost acceleration, blocks/tick²: the ideal speed gain over the burn (Tsiolkovsky, Δv = w ln(m₀ /
          * (m₀ − propellant))) divided by the burn time; gravity and climb losses are left to the flight law
@@ -118,6 +135,36 @@ public record InterceptorSpec(double radarRange, double engageRange, int railTic
             return dv / boost.burn() / 400;
         }
     }
+
+    /**
+     * Gas-dynamic tip-over jets: short side nozzles near the nose fed by a gas generator. A jet pushes the nose sideways, its
+     * products blowing out the opposite way as a visible puff; the jet on the side away from the turn starts it, the opposite one
+     * stops it. Real data for the 9M96 and 48N6 are unpublished beyond "a gas-dynamic system tends the missile toward the target"
+     * while it lifts (GlobalSecurity, "S-300PMU2 Favorit"); every number here is (est.).
+     *
+     * @param thrust one jet's thrust, N (est.: a small solid gas generator, ~3.7 kg/s of products at {@link #exhaust})
+     * @param arm the jets' distance ahead of the centre of mass, m (est.: 0.6 m behind the nose tip of a 5.65 m body with its centre
+     * of mass mid-length)
+     * @param exhaust products' exhaust speed, m/s (est.: a cool gas-generator propellant, about half a rocket motor's)
+     */
+    public record TipJets(double thrust, double arm, double exhaust) {
+        /** Products blown out per second by one jet, kg/s. */
+        public double flow() {
+            return thrust / exhaust;
+        }
+
+        /** Where the jets sit along a body {@code length} long, as a share of half its length ahead of the centre. */
+        public double station(double length) {
+            return arm / (length / 2);
+        }
+    }
+
+    /**
+     * 9M96 tip-over jets (est., {@link TipJets}): 4.4 kN at 2.2 m ahead of the centre of mass, 1200 m/s products. On the 420 kg, 5.65 m
+     * body (I ≈ 1120 kg·m²) that is ~8.7 rad/s², 1.24°/tick²: a 0.2 s pulse gives ~5°/tick, and 90° between the canister and the
+     * motor's start (~1.1 s of coast) takes two pulses, a start and a stop, the body turning freely between them.
+     */
+    static final TipJets M96_JETS = new TipJets(4400, 2.2, 1200);
 
     /**
      * 9M96E2 (S-400; the S-350's 9M96E is 333 kg, 4.75 m, 900 m/s, 1–40 km, up to 20 km): 420 kg, length 5.65 m
@@ -135,7 +182,7 @@ public record InterceptorSpec(double radarRange, double engageRange, int railTic
      * physical flight (air-defense step).
      */
     static final Passport M96 = new Passport(420, 5.65, 0.24, 1000, 20, 1000, 120_000, 5, 30_000,
-            new Article.Charge(10, 10, 14, 0.24, 0, 0, true), 5, new Article.SolidMotor(15 * 2350, 2350, 11, 0), new Article.SolidMotor(3 * 2350, 2350, (300 - 30) / 20.0, 0));
+            new Article.Charge(10, 10, 14, 0.24, 0, 0, true), 5, new Article.SolidMotor(15 * 2350, 2350, 11, 0), new Article.SolidMotor(3 * 2350, 2350, (300 - 30) / 20.0, 0), M96_JETS);
 
     /**
      * 9M96 SAM missile ({@link #M96}). Game model, not physical (slower than the real one so flight is visible):
@@ -152,8 +199,9 @@ public record InterceptorSpec(double radarRange, double engageRange, int railTic
      * tended toward the target by a gas-dynamic system”, GlobalSecurity, “S-300PMU2 Favorit”,
      * https://www.globalsecurity.org/military/world/russia/s-300pmu2.htm): the missile rises along the canister axis; clear of the
      * canister, the gas-dynamic thrusters tip its nose toward the meeting point (seen from where the motor lights) while it coasts up, the flight path still vertical.
-     * The tip-over eases in and out and is planned, as it clears the canister, to end as the motor lights (presentation: the footage
-     * shows the nose arriving with the motor start; 90° toward a target low on the horizon takes ~1.2 s at 0.6°/tick², peak ~7°/tick).
+     * The tip-over is the gas-dynamic jets' impulse ({@link #M96_JETS}): a start pulse and a stop pulse, timed as it clears the canister so
+     * that the nose arrives as the motor lights (presentation: the footage shows the nose arriving with the motor start; 90° toward a
+     * target low on the horizon: two ~0.2 s pulses at 1.24°/tick², a free turn at ~5°/tick between them).
      * From ignition the path follows the nose under the
      * lateral acceleration (at 0.8 blocks/tick it swings onto the nose within a tick or two, a block across), so the trail starts on
      * the course. Under power the nose turns at up to 18°/tick with 4°/tick² (not physical: the real 9M96 builds “about 20 g in
@@ -218,6 +266,23 @@ public record InterceptorSpec(double radarRange, double engageRange, int railTic
      */
     public double pathTurnLimit(double speed) {
         return Math.toDegrees(lateralG * Ballistics.GRAVITY / Math.max(speed, launchSpeed));
+    }
+
+    /** Angular acceleration of a tip-over jet pulse, °/tick² ({@link Passport#tipAccel}): the coasting nose turns only under it. */
+    public double tipAccel() {
+        return passport.tipAccel();
+    }
+
+    /**
+     * Turn rate the tip-over jets give the coasting nose to turn {@code angle}° in {@code ticks} ticks from rest to rest, °/tick: a
+     * start pulse of τ ticks at full thrust ({@link #tipAccel} α), a free turn at α·τ, and an equal stop pulse, so θ = α·τ·(T − τ),
+     * τ = (T − √(T² − 4θ/α)) / 2. A turn the jets cannot finish in time (4θ/α > T²) gets back-to-back pulses, α·T/2, and the motor's
+     * control finishes it.
+     */
+    public double tipRate(double angle, double ticks) {
+        double a = tipAccel(), room = ticks * ticks - 4 * angle / a;
+        double tau = room <= 0 ? ticks / 2 : (ticks - Math.sqrt(room)) / 2;
+        return a * Math.max(tau, 0);
     }
 
     /**
