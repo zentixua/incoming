@@ -2,6 +2,8 @@ package ua.zentix.incoming.client.fx.smoke;
 
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.BlastSource;
+import ua.zentix.incoming.nuclear.model.BlastLitter;
+import ua.zentix.incoming.nuclear.model.ChemicalFront;
 import ua.zentix.incoming.nuclear.model.DustModel;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.util.Stability;
@@ -30,6 +32,44 @@ class TurfHazeTest {
         assertTrue(t60 > 0.08, "a minute: still a visible haze, " + t60);
         assertTrue(t120 < 0.15, "two minutes: thinned out, " + t120);
         for (double t = 1; t <= 30; t += 1) assertTrue(layer(missile, t) < 5, t + " s: no brown wall, " + layer(missile, t));
+    }
+
+    /**
+     * From the front's passage the freed soil lies over the whole torn ring, not only under the cloud's foot: at 3 s the layer's
+     * column across the wind at 0.7 of the turf-tearing radius (the grass ring's own law) is a visible haze, and the soil lies
+     * where the front tore the turf, nothing beyond it.
+     */
+    @Test
+    void earlyLayerCoversTheTornRing() {
+        for (WeaponType w : new WeaponType[]{WeaponType.MISSILE, WeaponType.DRONE}) {
+            CloudModel m = meadow(w);
+            double torn = tornRadius(BlastSource.of(w, false).chargeKg());
+            double mid = column(m, 3, 0, 0.7 * torn), side = column(m, 3, 0, -0.7 * torn), past = column(m, 1, 0, 1.6 * torn);
+            assertTrue(mid > 0.05 && side > 0.05, w + ": 3 s at 0.7 of the torn " + torn + " m: " + mid + ", " + side);
+            assertTrue(past < 0.1 * mid, w + ": 1 s, beyond the torn ring: " + past);
+        }
+    }
+
+    /** Turf-tearing radius of a surface burst of {@code kg} TNT, m (the grass ring's law). */
+    static double tornRadius(double kg) {
+        ChemicalFront front = ChemicalFront.cached(kg, true);
+        double torn = 0;
+        for (double r = 1; r < 300; r += 0.5) if (BlastLitter.tearsTurf(front, r, 0)) torn = r;
+        return torn;
+    }
+
+    /** Vertical optical depth of the wave-lifted ground layer over ground point (x, z) at age t. */
+    static double column(CloudModel m, double t, double x, double z) {
+        double sum[] = new double[1];
+        m.blobs(t, new CloudModel.Blobs() {
+            public void blob(double bx, double by, double bz, double sh, double sv, double soot, double dust, double water, double k, double rise) {}
+            public void ground(double bx, double by, double bz, double sh, double sv, double dust, double k) {
+                if (sh > 0) sum[0] += DustModel.K_MIX * dust / (2 * Math.PI * sh * sh)
+                        * Math.exp(-0.5 * ((bx - x) * (bx - x) + (bz - z) * (bz - z)) / (sh * sh));
+            }
+            public void tube(double ax, double ay, double az, double sa, double ma, double bx, double by, double bz, double sb, double mb, double k, double rise) {}
+        });
+        return sum[0];
     }
 
     /** A Shahed-136 (50 kg) leaves less haze than a cruise missile (150 kg), and it thins sooner; both live their law. */
