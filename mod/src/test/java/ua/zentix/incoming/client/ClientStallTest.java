@@ -119,5 +119,10 @@ class ClientStallTest {
         Class<?> packet = Class.forName("net.minecraft.network.protocol.game.ClientboundSetTimePacket", false, l);
         Class.forName("net.minecraft.client.multiplayer.ClientPacketListener", false, l).getMethod("handleSetTime", packet);
         Class.forName("net.minecraft.client.multiplayer.ClientLevel", false, l).getMethod("setGameTime", long.class);
+        // a NeoForge server sends its own payload in place of vanilla's packet to a client with its channel (every client here)
+        Class<?> neo = Class.forName("net.neoforged.neoforge.network.payload.ClientboundCustomSetTimePayload", false, l);
+        Class<?> context = Class.forName("net.neoforged.neoforge.network.handling.IPayloadContext", false, l);
+        Class.forName("net.neoforged.neoforge.network.handlers.ClientPayloadHandler", false, l).getMethod("handle", neo, context);
+        assertEquals(long.class, neo.getMethod("gameTime").getReturnType());
     }
 }
