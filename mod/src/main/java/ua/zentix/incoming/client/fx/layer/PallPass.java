@@ -735,7 +735,7 @@ public final class PallPass {
      * frame ({@link #HALF}: a three-layer array, light, the medium in front of its entry, the share behind the media;
      * fx_pall_composite DwHalfRead). Framebuffer {@link #HALF} draws 3 and the array's layers at once (the layer-frame composite).
      */
-    private static int[] TEXTURES = {-1, -1, -1, -1, -1, -1}, FBOS = {-1, -1, -1, -1, -1};
+    private static int[] TEXTURES = {-1, -1, -1, -1, -1, -1, -1, -1}, FBOS = {-1, -1, -1, -1, -1};
     /** The ray frame's 2D targets (TEXTURES[0..3]) and the index of the dust's ray-frame read and its framebuffer. */
     private static final int RAY_TARGETS = 4, HALF = 4;
     /**
@@ -746,6 +746,12 @@ public final class PallPass {
      * of the dust wave for a volume's box (Review852CompositeSplitTest).
      */
     private static final int HERO_RAYS = 5;
+    /**
+     * Each history's length (TEXTURES[1], [2] → [AGES], [AGES + 1]): R8, the rays averaged at each history pixel, the
+     * resolve's second output (fx_pall_resolve fragAge): a pixel new in view (a turn back to the cloud) averages its first
+     * rays and its neighbours' instead of keeping one jittered ray at the fixed weight for seconds.
+     */
+    private static final int AGES = 6;
     /** The history's right half holds the volumes of the previous frame (else the volumes' resolve starts fresh). */
     private static boolean heroHistory;
     /** Unit of the dust's ray-frame read in the display composite (after the glass's 16): one unit, the composite's sixteenth sampler. */
@@ -1368,10 +1374,12 @@ public final class PallPass {
         // 2. accumulation: from previous history into the other frame
         int next = 1 + (1 - latest);
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, FBOS[next]);
+        drawBuffers(r, "fragColor", "fragAge");
         // every pixel of the reduced frame, not only the ray cells the march drew
         RenderSystem.viewport(0, 0, lowW, lowH);
         RenderSystem.setShaderTexture(0, TEXTURES[0]);
         RenderSystem.setShaderTexture(1, TEXTURES[1 + latest]);
+        RenderSystem.setShaderTexture(5, TEXTURES[AGES + latest]);
         RenderSystem.setShaderTexture(2, scene);
         RenderSystem.setShaderTexture(3, mushrooms);
         // the previous frame's world distances: history taken only where it came from the same place
@@ -1999,6 +2007,18 @@ public final class PallPass {
             GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, width, lowH, 0, GL11.GL_RGBA, GL11.GL_FLOAT, null);
             GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, FBOS[i]);
             GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GlConst.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, TEXTURES[i], 0);
+            if (i == 1 || i == 2) {
+                // the history's length beside it, the same size and filter (bilinear history, bilinear length)
+                int age = AGES + i - 1;
+                if (TEXTURES[age] < 0) TEXTURES[age] = GlStateManager._genTexture();
+                GlStateManager._bindTexture(TEXTURES[age]);
+                GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GlConst.GL_LINEAR);
+                GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_LINEAR);
+                GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_S, GlConst.GL_CLAMP_TO_EDGE);
+                GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_T, GlConst.GL_CLAMP_TO_EDGE);
+                GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL30.GL_R8, width, lowH, 0, GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, null);
+                GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT1, GlConst.GL_TEXTURE_2D, TEXTURES[age], 0);
+            }
             ok &= GlStateManager.glCheckFramebufferStatus(GlConst.GL_FRAMEBUFFER) == GlConst.GL_FRAMEBUFFER_COMPLETE;
         }
         ok &= halfTargets();
@@ -2071,13 +2091,22 @@ public final class PallPass {
      * ray only) to the volumes' (GLSL 150 leaves output locations to the linker).
      */
     private static void rayBuffers(ShaderInstance m) {
-        int[] buffers = {GL11.GL_NONE, GL11.GL_NONE};
-        String[] outputs = {"fragColor", "heroColor"};
-        for (int o = 0; o < 2; o++) {
+        drawBuffers(m, "fragColor", "heroColor");
+    }
+
+    /** The bound framebuffer's draw buffers: attachment o takes program {@code m}'s output {@code outputs[o]} wherever the link put it. */
+    private static void drawBuffers(ShaderInstance m, String... outputs) {
+        int[] buffers = new int[outputs.length];
+        java.util.Arrays.fill(buffers, GL11.GL_NONE);
+        boolean any = false;
+        for (int o = 0; o < outputs.length; o++) {
             int location = GL30.glGetFragDataLocation(m.getId(), outputs[o]);
-            if (location >= 0 && location < 2) buffers[location] = GL30.GL_COLOR_ATTACHMENT0 + o;
+            if (location >= 0 && location < outputs.length) {
+                buffers[location] = GL30.GL_COLOR_ATTACHMENT0 + o;
+                any = true;
+            }
         }
-        if (buffers[0] == GL11.GL_NONE && buffers[1] == GL11.GL_NONE) buffers[0] = GL30.GL_COLOR_ATTACHMENT0;
+        if (!any) buffers[0] = GL30.GL_COLOR_ATTACHMENT0;
         GL20.glDrawBuffers(buffers);
     }
 
@@ -2382,7 +2411,7 @@ public final class PallPass {
         private int interleave = 1;
         private int cellsW;
         private int cellsH;
-        private int[] TEXTURES = {-1, -1, -1, -1, -1, -1};
+        private int[] TEXTURES = {-1, -1, -1, -1, -1, -1, -1, -1};
         private int[] FBOS = {-1, -1, -1, -1, -1};
         private boolean heroHistory;
         private int[] VOLUME = {-1, -1, -1, -1};
