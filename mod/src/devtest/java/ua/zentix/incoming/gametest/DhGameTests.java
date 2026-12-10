@@ -636,10 +636,13 @@ public final class DhGameTests {
         heavyZoneLods(h, true);
     }
 
+    private static final java.util.concurrent.atomic.AtomicInteger HEAVY_RUNS = new java.util.concurrent.atomic.AtomicInteger();
+
     private static void heavyZoneLods(GameTestHelper h, boolean exhaustedBudget) {
         ServerLevel level = h.getLevel();
         // its place in the distance: zone 1 kt with a scale of 0,25 - 110 blocks, with the edge of the zone and windows of the ruins - 10 chunks from the middle
-        ChunkPos t = farTile(h, -9000, 9000);
+        // each run its own place: repeated copies (-PgametestRepeat) would otherwise meet chunks an earlier copy's site still holds
+        ChunkPos t = farTile(h, -9000, 9000 + 640 * HEAVY_RUNS.getAndIncrement());
         int reach = 10 + RuinPlanner.REACH;
         List<ChunkPos> area = new ArrayList<>();
         for (int x = t.x - reach; x <= t.x + reach; x++) for (int z = t.z - reach; z <= t.z + reach; z++) area.add(new ChunkPos(x, z));

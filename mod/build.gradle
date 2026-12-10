@@ -279,6 +279,8 @@ neoForge {
             systemProperty 'incoming.gametest.shard', (project.findProperty('gametestShard') ?: '').toString()
             // only batches matching a regular expression: -PgametestOnly='nuke_scorch|nuke_fresh'
             systemProperty 'incoming.gametest.only', (project.findProperty('gametestOnly') ?: '').toString()
+            // with -PgametestOnly: each selected batch N times in one server (a flake's rate): -PgametestRepeat=100
+            systemProperty 'incoming.gametest.repeat', (project.findProperty('gametestRepeat') ?: '1').toString()
         }
         // Flight scenarios (gametest/scenario): all seeds (-PscenarioSeeds, 16 by default) without the other GameTests
         // — the scenario template in its own namespace incoming_sweep. -PscenarioOnly=<regular expression> — only
