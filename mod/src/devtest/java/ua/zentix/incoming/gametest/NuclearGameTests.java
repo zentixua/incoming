@@ -2625,6 +2625,7 @@ public final class NuclearGameTests {
         events.schedule(new NuclearEvents.ScheduledStrike(strike, target, 1, false, start, start + 100_000, target, java.util.Optional.empty(), true));
         Detonation[] det = {null};
         boolean[] armed = {false};
+        int[] ruined = {0};
         int radius = ua.zentix.incoming.strike.FlightTickets.DISTANCE;
         h.onEachTick(() -> {
             NuclearWorld world = NuclearWorld.get(level);
@@ -2646,21 +2647,30 @@ public final class NuclearGameTests {
                 h.assertTrue(NuclearStrikes.groundHeldForTest(level, strike), "the site was released at the burst, before its ruins");
                 return;
             }
-            if (NuclearStrikes.groundHeldForTest(level, strike)) return;
+            if (NuclearStrikes.groundHeldForTest(level, strike)) {
+                // counted while held: a site released while still loading drops its chunks at once (AreaLoader)
+                ruined[0] = Math.max(ruined[0], ruinedAround(level, ground, radius, det[0].id()));
+                return;
+            }
             long held = level.getGameTime() - det[0].gameTime();
             h.assertTrue(held < NuclearStrikes.GIVE_UP_TICKS, "the site was held to its lease end (" + held + " ticks), not released by its ruins");
             h.assertFalse(world.scars().ruinsPendingAround(det[0].id(), ground, radius), "the site was released while its ruins were pending");
-            int ruined = 0;
-            for (int x = ground.x - radius; x <= ground.x + radius; x++) {
-                for (int z = ground.z - radius; z <= ground.z + radius; z++) {
-                    var chunk = level.getChunkSource().getChunkNow(x, z);
-                    if (chunk != null && chunk.getExistingData(ua.zentix.incoming.registry.ModAttachments.CHUNK_SCAR).orElse(0) >= det[0].id()) ruined++;
-                }
-            }
-            h.assertTrue(ruined > 0, "no chunk of the site got its ruins while held");
-            Incoming.LOG.info("Nuclear site held {} ticks after the burst, {} of its chunks ruined in the world", held, ruined);
+            h.assertTrue(ruined[0] > 0, "no chunk of the site got its ruins while held");
+            Incoming.LOG.info("Nuclear site held {} ticks after the burst, {} of its chunks ruined in the world while held", held, ruined[0]);
             h.succeed();
         });
+    }
+
+    /** Chunks of the square around {@code ground} that hold ruins of detonation {@code id} or a later one. */
+    private static int ruinedAround(ServerLevel level, ChunkPos ground, int radius, int id) {
+        int ruined = 0;
+        for (int x = ground.x - radius; x <= ground.x + radius; x++) {
+            for (int z = ground.z - radius; z <= ground.z + radius; z++) {
+                var chunk = level.getChunkSource().getChunkNow(x, z);
+                if (chunk != null && chunk.getExistingData(ua.zentix.incoming.registry.ModAttachments.CHUNK_SCAR).orElse(0) >= id) ruined++;
+            }
+        }
+        return ruined;
     }
 
     /** How many tick is the location of the detonation checked without a tick after the square 3 × 3 around it is ready. */
