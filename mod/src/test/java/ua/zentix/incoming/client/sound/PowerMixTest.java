@@ -40,7 +40,7 @@ class PowerMixTest {
                 float[] gain = new float[n];
                 for (int i = 0; i < n; i++) w[i] = m.add(at[0] + 0.01 * i, at[1]);
                 for (int i = 0; i < n; i++) gain[i] = (float) m.gain(LAW, w[i]);
-                float[] plays = VoiceBudget.spread(gain, w, VoiceBudget.CAP);
+                float[] plays = VoiceBudget.spread(gain, w, new boolean[n], VoiceBudget.CAP);
                 boolean[] keep = VoiceBudget.select(plays, new boolean[n], new int[n], VoiceBudget.CAP);
                 double scale = VoiceBudget.scale(w, keep), played = 0;
                 for (int i = 0; i < n; i++) if (keep[i]) played += Math.pow(gain[i] * scale, 2);
@@ -64,9 +64,32 @@ class PowerMixTest {
         for (int i = 0; i < n; i++) w[i] = m.add(30, 0.2);
         for (int i = 0; i < n; i++) gain[i] = (float) m.gain(LAW, w[i]);
         assertTrue(m.gain(LAW) >= VoiceBudget.AUDIBLE && gain[0] < VoiceBudget.AUDIBLE, "case: bus audible, shares not");
-        float[] plays = VoiceBudget.spread(gain, w, VoiceBudget.CAP);
+        float[] plays = VoiceBudget.spread(gain, w, new boolean[n], VoiceBudget.CAP);
         int heard = 0;
         for (float p : plays) if (p >= VoiceBudget.AUDIBLE) heard++;
         assertTrue(heard >= 1 && heard <= VoiceBudget.CAP, heard + " layers over the floor");
+    }
+
+    /**
+     * Past the channel budget a playing member keeps its channel against a newcomer up to {@link VoiceBudget#KEEP}
+     * louder, as any layer does: ranked by weight alone, drones circling at like levels swapped channels 8–16 times a
+     * second (review R4).
+     */
+    @Test
+    void aPlayingMemberKeepsItsChannelAgainstASlightlyLouderNewcomer() {
+        int n = VoiceBudget.CAP + 1;
+        PowerMix m = new PowerMix();
+        double[] w = new double[n];
+        float[] gain = new float[n];
+        boolean[] live = new boolean[n];
+        for (int i = 0; i < n; i++) {
+            w[i] = m.add(i == n - 1 ? 70.5 : 70, 1);
+            live[i] = i < n - 1;
+        }
+        for (int i = 0; i < n; i++) gain[i] = (float) m.gain(LAW, w[i]);
+        float[] plays = VoiceBudget.spread(gain, w, live, VoiceBudget.CAP);
+        boolean[] keep = VoiceBudget.select(plays, live, new int[n], VoiceBudget.CAP);
+        for (int i = 0; i < n - 1; i++) assertTrue(keep[i], "playing member " + i + " keeps its channel");
+        assertTrue(!keep[n - 1], "a newcomer 0.5 dB louder waits");
     }
 }

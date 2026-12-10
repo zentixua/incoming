@@ -278,12 +278,12 @@ public final class ClientSounds {
             Voice v = voices.get(i);
             gain[i] = v.gain();
             weight[i] = v.weight;
+            live[i] = v.live();
         }
         // audibility is what a layer would play with the bus's power in the layers that can hold a channel
-        float[] plays = VoiceBudget.spread(gain, weight, VoiceBudget.CAP);
+        float[] plays = VoiceBudget.spread(gain, weight, live, VoiceBudget.CAP);
         for (int i = 0; i < n; i++) {
             Voice v = voices.get(i);
-            live[i] = v.live();
             v.quiet = plays[i] >= VoiceBudget.AUDIBLE ? 0 : v.quiet + 1;
             quiet[i] = v.quiet;
         }

@@ -57,13 +57,15 @@ final class VoiceBudget {
      * {@link #AUDIBLE} even so, give their power to the louder members and play 0; other layers keep their gain. So the floor applies to
      * what a layer would play, and a raid is audible as soon as its bus is: shares tested before this go under the
      * floor as N^-3/8 and a raid of 100 layers near the edge of hearing stayed silent while one alone played.
+     * Members rank as {@link #select} ranks layers: a playing one ({@code live}) counts {@link #KEEP} times louder, so a
+     * newcomer takes a playing member's channel only past that margin.
      */
-    static float[] spread(float[] gain, double[] weight, int cap) {
+    static float[] spread(float[] gain, double[] weight, boolean[] live, int cap) {
         int n = gain.length;
         double all = 0;
         for (double w : weight) all += w;
         Integer[] bus = IntStream.range(0, n).filter(i -> weight[i] > 0).boxed()
-                .sorted(Comparator.comparingDouble((Integer i) -> weight[i]).reversed()).toArray(Integer[]::new);
+                .sorted(Comparator.comparingDouble((Integer i) -> weight[i] * (live[i] ? KEEP * KEEP : 1)).reversed()).toArray(Integer[]::new);
         // the most members that each still play over the floor: the m-th's share grows as fewer members carry the bus
         double kept = 0, scale = 1;
         int m = 0;

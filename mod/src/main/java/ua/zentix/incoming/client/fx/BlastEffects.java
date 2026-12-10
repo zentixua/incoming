@@ -102,15 +102,16 @@ public final class BlastEffects {
      * A bunker-buster's charge went off in an open void ({@link S2C.Blast#open}: a room, a cellar, a cave) and the player
      * is in that void: a clear line from the charge to the eye. Then the whole charge is a blast in air for them
      * ({@link InVoid}); whoever the void's walls hide from it gets what the cover lets out, as for any buried charge
-     * ({@link Bunker}). One clip over loaded client chunks per blast.
+     * ({@link Bunker}). One clip per blast, only over chunks the client holds ({@link ChunkLine}); water is no wall.
      */
     private static boolean inVoid(S2C.Blast p) {
         Player player = Minecraft.getInstance().player;
         ClientLevel level = Minecraft.getInstance().level;
         if (p.kind() != S2C.Blast.BUNKER || !p.open() || player == null || level == null) return false;
         Vec3 eye = player.getEyePosition(), charge = Vec3.atCenterOf(BlockPos.containing(p.pos()));
-        if (eye.distanceTo(charge) > FarBlasts.NEAR) return false;
-        return level.clip(new ClipContext(charge, eye, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, player)).getType() == HitResult.Type.MISS;
+        if (eye.distanceTo(charge) > FarBlasts.NEAR
+                || !ChunkLine.loaded(charge.x, charge.z, eye.x, eye.z, (x, z) -> level.getChunkSource().hasChunk(x, z))) return false;
+        return level.clip(new ClipContext(charge, eye, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getType() == HitResult.Type.MISS;
     }
 
     /**
