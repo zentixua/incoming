@@ -1544,6 +1544,18 @@ public final class StrikeGameTests {
     public static void missileFromLauncherKeepsSpeedAndEta(GameTestHelper h) {
         gameSpeed(h);
         ServerLevel level = h.getLevel();
+        { // PROBE (temporary): what stands past the runway's -Z edge on the boost path
+            java.util.Map<String, int[]> seenBlocks = new java.util.TreeMap<>();
+            for (BlockPos q : BlockPos.betweenClosed(h.absolutePos(new BlockPos(0, 0, -14)), h.absolutePos(new BlockPos(40, 60, 0)))) {
+                var st = level.getBlockState(q);
+                if (st.isAir()) continue;
+                BlockPos r = h.relativePos(q);
+                int[] e = seenBlocks.computeIfAbsent(st.getBlock().toString(), k -> new int[] {0, Integer.MIN_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE});
+                e[0]++; e[1] = Math.max(e[1], r.getY()); e[2] = Math.min(e[2], r.getZ()); e[3] = Math.max(e[3], r.getZ());
+            }
+            seenBlocks.forEach((k, v) -> ua.zentix.incoming.Incoming.LOG.info("PROBE missile path {}: {} blocks, top y {}, z {}..{}", k, v[0], v[1], v[2], v[3]));
+            ua.zentix.incoming.Incoming.LOG.info("PROBE missile origin {}", h.absolutePos(BlockPos.ZERO));
+        }
         BlockPos deck = new BlockPos(RUNWAY_TARGET.getX(), 47, RUNWAY_TARGET.getZ());
         for (BlockPos b : BlockPos.betweenClosed(deck.offset(-4, -3, -4), deck.offset(4, 0, 4))) h.setBlock(b, Blocks.STONE);
         Vec3 point = Vec3.atBottomCenterOf(h.absolutePos(deck.above()));
