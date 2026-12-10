@@ -430,4 +430,67 @@ class PallDetailTest {
                     q + ": the floor's cost scales by its cells");
         }
     }
+
+    /**
+     * Seconds the ladder spends below {@code start} after a 2 s turn to a cloud at 60 fps with the still view at {@code still} ms,
+     * the turn's half-second windows at the sandbox's measured ratios (a cruise-missile cloud, 360° in 2 s at MEDIUM: 1.15, 1.28,
+     * 1.37, 1.10 of the still view); {@code turning} — the frames report their view direction.
+     */
+    private static double belowAfterTurn(double still, boolean turning) {
+        PallPass.Detail d = new PallPass.Detail();
+        d.setting(PallPass.Quality.MEDIUM);
+        int start = d.level;
+        long[] clock = {0};
+        org.joml.Vector3f look = new org.joml.Vector3f(0, 0, -1);
+        frames(d, still, 600, clock);
+        assertEquals(start, d.level, "the still view holds its rung");
+        double[] turn = {1.15, 1.28, 1.37, 1.10};
+        double below = 0;
+        for (int i = 0; i < 4 * 30 + 60 * 20; i++) {
+            clock[0] += 16 * MS;
+            boolean inTurn = i < 4 * 30;
+            if (turning) {
+                // 180°/s about the vertical while turning, then still
+                if (inTurn) look.rotateY((float) Math.toRadians(180 * 0.016));
+                d.look(look, clock[0]);
+            }
+            // the GPU time follows the rung's ray cost
+            double ms = (inTurn ? still * turn[i / 30] : still) * PallPass.LADDER[d.level].cost() / PallPass.LADDER[start].cost();
+            d.sample(ms, ms, 0, 0, d.generation, clock[0]);
+            if (d.level > start) below += 0.016;
+        }
+        return below;
+    }
+
+    /**
+     * A turn to a cloud does not leave the still view on a coarser rung: before, a still view at 0.85 of the budget (a rung the
+     * ladder climbs to holds ≤ 0.9) dropped on the turn's windows and came back only after the 3 s hold and two calm windows.
+     */
+    @Test
+    void aTurnToTheCloudKeepsTheRung() {
+        for (double share : new double[] {0.75, 0.85, 0.9}) {
+            double before = belowAfterTurn(share * B, false), after = belowAfterTurn(share * B, true);
+            System.out.printf(java.util.Locale.ROOT, "PALLTURN still %.2f budget: below the rung %.2f s unmarked, %.2f s marked%n", share,
+                    before, after);
+            assertEquals(0, after, 1e-9, "a turn at " + share + " of the budget lowered the rung");
+            if (share >= 0.85) assertTrue(before >= 3, "the replay no longer reproduces the drop: " + before);
+        }
+    }
+
+    /** Looking around for longer than {@link PallPass.Detail#TURN_MAX_NS} is judged: a real overload still steps down. */
+    @Test
+    void lookingAroundStillStepsDown() {
+        PallPass.Detail d = new PallPass.Detail();
+        d.setting(PallPass.Quality.MEDIUM);
+        int start = d.level;
+        long[] clock = {0};
+        org.joml.Vector3f look = new org.joml.Vector3f(0, 0, -1);
+        for (int i = 0; i < 60 * 5; i++) {
+            clock[0] += 16 * MS;
+            look.rotateY((float) Math.toRadians(90 * 0.016));
+            d.look(look, clock[0]);
+            d.sample(1.5 * B, 1.5 * B, 0, 0, d.generation, clock[0]);
+        }
+        assertTrue(d.level > start, "a constant turn at 1.5 budgets kept the rung");
+    }
 }

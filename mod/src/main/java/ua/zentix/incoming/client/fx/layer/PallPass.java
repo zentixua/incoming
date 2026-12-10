@@ -283,6 +283,15 @@ public final class PallPass {
         static final double UP_SHARE = 0.9, FAR_OVER = 1.25;
         static final long WINDOW_NS = 500_000_000L, HOLD_NS = 3_000_000_000L, QUIET_NS = 1_000_000_000L;
         static final int MIN_SAMPLES = 4, CALM_WINDOWS = 2;
+        /**
+         * A turn: the view rotates at least 15°/s (a fifth of a 70° view a second; slower, the history covers the new edge in a
+         * few frames). Its marks reach the window for TURN_LAG_NS more (the GPU timestamps are read 2–3 frames late), and only
+         * a turn shorter than TURN_MAX_NS is not judged.
+         */
+        static final double TURN_DEG_S = 15;
+        static final long TURN_LAG_NS = 150_000_000L, TURN_MAX_NS = 2_500_000_000L;
+        private final Vector3f look = new Vector3f();
+        private long lookAt = Long.MIN_VALUE, turnedAt = Long.MIN_VALUE, turnSince = Long.MIN_VALUE;
 
         /** Current and finest rung (from setting); −1 — not set yet. */
         int level = -1, ceiling = -1;
@@ -392,6 +401,15 @@ public final class PallPass {
             sum = 0;
             raySum = wallMarchSum = wallResolveSum = nearSum = 0;
             samples = 0;
+            // a turning view's frames pay the accumulation's disocclusion (young history, new cells) only while it turns: a
+            // step down decided from them lands as the view comes to rest and holds the still cloud on a coarse rung for
+            // HOLD_NS and more. Sandbox, a cruise-missile cloud, 360° in 2 s at MEDIUM: turn frames 1.22× the still view, the
+            // worst window 1.37×, so a rung the ladder had climbed to (≤ UP_SHARE) dropped. A turn longer than TURN_MAX_NS
+            // is a player looking around: its cost is judged as any other.
+            if (turnedAt >= windowStart - TURN_LAG_NS && now - turnSince < TURN_MAX_NS) {
+                calm = 0;
+                return false;
+            }
             int floor = LADDER.length - 1;
             over = mean > budget ? over + 1 : 0;
             if (mean > budget && level < floor && (over >= 2 || mean > FAR_OVER * budget)) {
@@ -437,6 +455,22 @@ public final class PallPass {
         void viewChanged(long now) {
             restart();
             quietUntil = now + QUIET_NS;
+        }
+
+        /**
+         * The frame's view direction {@code forward} (unit) drawn at {@code now}: a view turning at {@link #TURN_DEG_S} or faster
+         * marks its windows as a turn ({@link #sample}).
+         */
+        void look(Vector3f forward, long now) {
+            if (lookAt != Long.MIN_VALUE && now > lookAt) {
+                double rate = Math.toDegrees(look.angle(forward)) / ((now - lookAt) * 1e-9);
+                if (rate >= TURN_DEG_S) {
+                    if (turnedAt == Long.MIN_VALUE || now - turnedAt > TURN_LAG_NS) turnSince = now;
+                    turnedAt = now;
+                }
+            }
+            look.set(forward);
+            lookAt = now;
         }
 
         /** Last rung from now on, whatever the setting, pin or measurements ask ({@link GpuWatch#FLOOR_MS}). */
@@ -1133,6 +1167,7 @@ public final class PallPass {
             }
         }
         view.positiveZ(FORWARD).negate();
+        if (!warming) DETAIL.look(FORWARD, System.nanoTime());
         if (previousEye == null || previousEye.distanceToSqr(eye) > JUMP * JUMP) history = false;
         float dx = (float) (previousEye == null ? 0 : eye.x - previousEye.x), dy = (float) (previousEye == null ? 0 : eye.y - previousEye.y),
                 dz = (float) (previousEye == null ? 0 : eye.z - previousEye.z);

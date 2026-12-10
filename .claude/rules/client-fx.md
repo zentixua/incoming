@@ -760,7 +760,9 @@ paths:
   its estimate is ≤ 0.9 of the budget two windows running, 3 s after the last change. Estimates scale rays and wall march
   by samples, wall pack/resolve by pixels, near volume by cells per frame; composites are fixed (scaling them, or dropping
   on one window 0.04 ms over, kept MEDIUM at the floor for minutes: `PallDetailTest.oneWindowOverBudgetKeepsTheRung`,
-  `fixedPassesDoNotKeepDetailDown`). A game-mode switch skips 1 s (`Detail.viewChanged`); world exit resets the ladder
+  `fixedPassesDoNotKeepDetailDown`). A game-mode switch skips 1 s (`Detail.viewChanged`); windows of a view turning ≥ 15°/s are not judged
+  for the first 2.5 s of the turn (`Detail.look`: its disocclusion cost ends with the turn, a drop decided from it held the still
+  cloud a rung lower 3.7 s, 12 s after a recent climb; `PallDetailTest.aTurnToTheCloudKeepsTheRung`, `lookingAroundStillStepsDown`); world exit resets the ladder
   (`PallPass.leaveWorld`). Never above the setting, below half frame or interleave 2 (3–4 burnt a lattice into a still
   view); the settings' rungs keep their pictures; the two below LOW take 16/12 ray and 88/80 dust steps, a quarter of
   near-volume slices a frame in cells a third wider (`Step.volume`, `volumeTile`), dust 1/7 on the last (8 ray steps saved
