@@ -617,9 +617,10 @@ public final class FxQuads {
      * to clip space. Per sorted place k: {@code half[k]} — a veil, glare or ribbon quad at least {@code wide} pixels across
      * along both edges on screen; {@code tiles[4k..4k+3]} — tiles of {@code tile} pixels it covers (x0, y0, x1, y1
      * inclusive; x0 > x1 off screen). A quad reaching behind the eye covers what its part in front of the near plane does
-     * ({@link #screenRect}).
+     * ({@link #screenRect}); {@code trail[k]} — a ribbon's trail key (its noise seed + 1: one per trail, {@link #ribbon}), 0 for
+     * every other quad.
      */
-    void screen(org.joml.Matrix4fc viewProjection, int w, int h, int tile, double wide, boolean[] half, int[] tiles) {
+    void screen(org.joml.Matrix4fc viewProjection, int w, int h, int tile, double wide, boolean[] half, int[] tiles, int[] trail) {
         int tx = (w + tile - 1) / tile - 1, ty = (h + tile - 1) / tile - 1;
         org.joml.Vector4f c = SCREEN;
         float[] px = SCREEN_X, py = SCREEN_Y;
@@ -662,6 +663,7 @@ public final class FxQuads {
             boolean soft = part == Part.VEIL.ordinal() || part == Part.GLARE.ordinal() || part == Part.RIBBONS.ordinal();
             if (soft && !behind) soft = wideOnScreen(part == Part.RIBBONS.ordinal(), px, py, wide);
             half[k] = soft;
+            trail[k] = part == Part.RIBBONS.ordinal() && MemoryUtil.memGetByte(q + 33) == RIBBON ? trailKey(q) : 0;
         }
     }
 
@@ -675,6 +677,11 @@ public final class FxQuads {
         double first = Math.hypot(px[1] - px[0], py[1] - py[0]);
         double second = ribbon ? Math.hypot(px[3] - px[2], py[3] - py[2]) : Math.hypot(px[2] - px[1], py[2] - py[1]);
         return Math.min(first, second) >= wide;
+    }
+
+    /** Trail key of the ribbon quad at q: its seed (the high byte of its look word) + 1. */
+    static int trailKey(long q) {
+        return (MemoryUtil.memGetInt(q + 36) >>> 24) + 1;
     }
 
     private static final org.joml.Vector4f SCREEN = new org.joml.Vector4f();
