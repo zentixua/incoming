@@ -126,14 +126,15 @@ public final class ClearAftermathGameTests {
         Vec3 at = Vec3.atBottomCenterOf(h.absolutePos(GROUND));
         net.minecraft.world.entity.animal.Cow cow = h.spawn(net.minecraft.world.entity.EntityType.COW, GROUND);
         // a small burst to the west whose front crosses the cow a few ticks from now at three times the hit minimum, and a
-        // second cow farther east, still inside the hit range, that the front would cross at least two ticks later (one
-        // tick's path apart, both would be caught together)
+        // second cow farther east, still inside the hit range, that the front would cross at least a tick later (arrival
+        // a whole tick apart falls on a later tick; the clear comes on the tick the near cow's hit is queued, and the check
+        // below refuses a setup where the far cow was already reached)
         Detonation plan = new Detonation(0, at, at.y, 0.1, true, 0, 0, 0, 20_000, 0, 0.1f, false, 0.35f);
         double radius = plan.groundRange(3 * Detonation.HIT_KPA);
         Vec3 origin = at.add(-radius, 0, 0);
         int gap = 2;
-        while (plan.arrivalTicks(radius + gap) - plan.arrivalTicks(radius) < 2) gap++;
-        h.assertTrue(radius + gap + 1 < plan.groundRange(Detonation.HIT_KPA) && gap <= 24, "no place for the far cow inside the hit range: gap " + gap);
+        while (plan.arrivalTicks(radius + gap) - plan.arrivalTicks(radius) < 1) gap++;
+        h.assertTrue(radius + gap + 1 < plan.groundRange(Detonation.HIT_KPA) && gap <= 30, "no place for the far cow inside the hit range: gap " + gap);
         net.minecraft.world.entity.animal.Cow beyond = h.spawn(net.minecraft.world.entity.EntityType.COW, GROUND.east(gap));
         double farAt = radius + gap + 1;
         w.holdFrontHitsForTest(true);
