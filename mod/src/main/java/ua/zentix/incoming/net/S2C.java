@@ -55,7 +55,7 @@ public final class S2C {
      * ({@link #NO_WEAPON}) — infer from kind as kind was chosen then ({@link #weaponType}).
      */
     public record Blast(int kind, Vec3 pos, int material, float surfaceY, long seed, Optional<UUID> projectile, int weapon, Vec3 axis,
-                        boolean fuelApart, Optional<Support> support, int show, Optional<Around> around) implements CustomPacketPayload {
+                        boolean fuelApart, Optional<Support> support, int show, Optional<Around> around, boolean open) implements CustomPacketPayload {
         public static final int DRONE = 0, MISSILE = 1, BUNKER = 2, ROCKET = 3;
         /** No weapon in packet (recording predates this field). */
         public static final int NO_WEAPON = -1;
@@ -82,6 +82,12 @@ public final class S2C {
                 ua.zentix.incoming.warhead.StrikeShow.NONE);
         /** No surroundings (recording predates the field; serverless explosion): the client reads only its own chunks. */
         private static final StreamCodec<ByteBuf, Optional<Around>> AROUND = StreamCodecs.trailing(ByteBufCodecs.optional(Around.CODEC), Optional.empty());
+        /**
+         * A bomb's charge in an open void (a room, a cellar, a cave: {@code warhead.BunkerCover#inVoid}): untamped, the
+         * whole charge goes off in the void, a blast in air for a player in it; the cover still decides breakout and
+         * what everyone else hears. False in recordings that predate the field.
+         */
+        private static final StreamCodec<ByteBuf, Boolean> OPEN = StreamCodecs.trailing(ByteBufCodecs.BOOL, false);
         public static final StreamCodec<ByteBuf, Blast> CODEC = StreamCodec.of((b, p) -> {
             ByteBufCodecs.VAR_INT.encode(b, p.kind);
             StreamCodecs.VEC3.encode(b, p.pos);
@@ -95,9 +101,16 @@ public final class S2C {
             SUPPORT.encode(b, p.support);
             SHOW.encode(b, p.show);
             AROUND.encode(b, p.around);
+            OPEN.encode(b, p.open);
         }, b -> new Blast(ByteBufCodecs.VAR_INT.decode(b), StreamCodecs.VEC3.decode(b), ByteBufCodecs.VAR_INT.decode(b),
                 ByteBufCodecs.FLOAT.decode(b), ByteBufCodecs.VAR_LONG.decode(b), PROJECTILE.decode(b), WEAPON.decode(b), AXIS.decode(b),
-                FUEL_APART.decode(b), SUPPORT.decode(b), SHOW.decode(b), AROUND.decode(b)));
+                FUEL_APART.decode(b), SUPPORT.decode(b), SHOW.decode(b), AROUND.decode(b), OPEN.decode(b)));
+
+        /** Not a bomb in an open void. */
+        public Blast(int kind, Vec3 pos, int material, float surfaceY, long seed, Optional<UUID> projectile, int weapon, Vec3 axis,
+                     boolean fuelApart, Optional<Support> support, int show, Optional<Around> around) {
+            this(kind, pos, material, surfaceY, seed, projectile, weapon, axis, fuelApart, support, show, around, false);
+        }
 
         /** Explosion without surroundings ({@link Around}): the client reads only its own chunks. */
         public Blast(int kind, Vec3 pos, int material, float surfaceY, long seed, Optional<UUID> projectile, int weapon, Vec3 axis,

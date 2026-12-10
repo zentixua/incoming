@@ -6,6 +6,10 @@ import java.util.Arrays;
  * Rock/structure cover above bunker-buster charge, without Minecraft for testing. Charge-column heightmap is bomb
  * bore bottom (bore extends up to one block sideways), so top comes from column ring 2 blocks around: structure
  * roof, ground. Surface breakout uses scaled depth ({@link BuriedBlast#breaches}).
+ * <p>
+ * A charge in an open void (a room, a cellar, a cave: the ring around it at its own level open, wider than the bore)
+ * is untamped inside it: the whole charge goes off in the void ({@code SlabBreach} sends it there) a blast in air for
+ * a player in that void ({@code S2C.Blast#open}); the cover above still decides breakout, crater and cloud.
  */
 public final class BunkerCover {
     /** Ring columns: (dx, dz) offsets from charge column. */
@@ -25,5 +29,15 @@ public final class BunkerCover {
     /** Charge depth below top, blocks. */
     public static int depth(int surface, double chargeY) {
         return (int) Math.floor(surface - chargeY);
+    }
+
+    /**
+     * Charge in an open void: most ring cells at the charge's level ({@link #RING}) are open (no collision, no fluid),
+     * so the void is wider than the bomb's own bore (at most one block sideways).
+     */
+    public static boolean inVoid(boolean[] open) {
+        int n = 0;
+        for (boolean o : open) if (o) n++;
+        return 2 * n > open.length;
     }
 }

@@ -138,8 +138,8 @@ public final class FireRoar {
         return distance[q];
     }
 
-    /** Game volume of quarter {@code q} for a {@code fileLufs} file, ceiling {@code ceilingLufs}. */
-    public float volume(int q, double fileLufs, double ceilingLufs) {
-        return Loudness.volume(Loudness.gain(level[q], margin[q], ceilingLufs), fileLufs);
+    /** Game volume of quarter {@code q} for a {@code fileLufs} file under {@code law}. */
+    public float volume(int q, double fileLufs, Loudness.Law law) {
+        return Loudness.volume(law.gain(level[q], margin[q]), fileLufs);
     }
 }

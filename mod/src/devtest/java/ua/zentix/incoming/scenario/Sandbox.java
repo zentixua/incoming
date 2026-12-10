@@ -189,11 +189,13 @@ final class Sandbox {
     /** Look follows the effect's projectile ({@code track}). */
     private boolean track;
     /**
-     * {@code turn <deg/s> [from s]}: from that effect second the view turns at this rate, by the effect clock (the same
-     * yaw in every run at the same effect instant); 0 — none. Effects and {@code clear} keep it; the start yaw is the
-     * view's at the effect's first frame.
+     * {@code turn <deg/s> [from s] [until s]}: from that effect second the view turns at this rate, by the effect clock (the
+     * same yaw in every run at the same effect instant), and holds from {@code until} on (a quick turn that stops, as a flick); 0 — none.
+     * Effects and {@code clear} keep it; the start yaw is the view's at the effect's first frame.
      */
-    private double turn, turnFrom;
+    private double turn, turnFrom, turnUntil = Double.POSITIVE_INFINITY;
+    /** {@code trace}: per-frame state lines from {@code traceStart} until {@code traceUntil} (System.nanoTime). */
+    private long traceStart, traceUntil;
     private float turnYaw = Float.NaN;
     @Nullable
     private SandboxCommand lastEffect;
@@ -215,7 +217,7 @@ final class Sandbox {
     @Nullable
     private Capture armed, capture;
 
-    private enum Pending { SERVER, LAUNCH, FLIGHT, SITE, NUKE, SAM, POND }
+    private enum Pending { SERVER, LAUNCH, FLIGHT, APPROACH, SITE, NUKE, SAM, POND }
 
     private int pendingSince;
     private SandboxCommand pendingCmd;
@@ -607,7 +609,13 @@ final class Sandbox {
             case TURN -> {
                 turn = c.number(0);
                 turnFrom = c.number(1, 0);
+                turnUntil = c.number(2, Double.POSITIVE_INFINITY);
                 turnYaw = Float.NaN;
+                finish("ok");
+            }
+            case TRACE -> {
+                traceStart = System.nanoTime();
+                traceUntil = traceStart + (long) (c.number(0) * 1e9);
                 finish("ok");
             }
             case SHOTS -> {
@@ -846,6 +854,16 @@ final class Sandbox {
                 if (c.water()) pond();
                 else raidStart(mc, c);
             }
+            case VANILLA -> {
+                // loudness reference: the vanilla sound at the point as the game plays it (TNT: Explosion's
+                // ClientboundExplodePacket sound, BLOCKS 4.0 at the mean pitch 0.7; creeper fuse: HOSTILE 1.0, 0.5)
+                placeCamera();
+                boolean tnt = c.args().getFirst().equals("tnt");
+                Vec3 at = site.add(0, 1, 0);
+                level.playLocalSound(at.x, at.y, at.z, tnt ? net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value() : net.minecraft.sounds.SoundEvents.CREEPER_PRIMED,
+                        tnt ? net.minecraft.sounds.SoundSource.BLOCKS : net.minecraft.sounds.SoundSource.HOSTILE, tnt ? 4 : 1, tnt ? 0.7f : 0.5f, false);
+                begin();
+            }
             case AIRBURST -> {
                 placeCamera();
                 long seed = c.args().isEmpty() ? 1 : c.seed();
@@ -867,12 +885,16 @@ final class Sandbox {
                 else placeCamera();
                 pending = Pending.SITE;
             }
-            case LAUNCH, FLIGHT -> {
+            case LAUNCH, FLIGHT, APPROACH, INBOUND -> {
                 placeCamera();
                 // own launch — on behalf of the player: the server takes the owner from the command's source
                 String as = c.own() ? "execute as " + mc.player.getGameProfile().getName() + " run " : "";
                 server(as + c.order((int) Math.floor(site.x), (int) Math.floor(site.z)));
-                pending = c.verb() == SandboxCommand.Verb.LAUNCH ? Pending.LAUNCH : Pending.FLIGHT;
+                pending = switch (c.verb()) {
+                    case LAUNCH, INBOUND -> Pending.LAUNCH;
+                    case APPROACH -> Pending.APPROACH;
+                    default -> Pending.FLIGHT;
+                };
             }
             case SAM -> {
                 // One air for comparing different branches: Wind depends on gameTime, and /time changes only dayTime.
@@ -1072,6 +1094,7 @@ final class Sandbox {
                     }
                 }
                 case LAUNCH, FLIGHT -> watchFlight(mc);
+                case APPROACH -> watchApproach();
                 case SAM -> watchSam();
                 case POND -> {
                     if (mc.level.getFluidState(BlockPos.containing(site).atY(GROUND)).isSource()) {
@@ -1090,6 +1113,9 @@ final class Sandbox {
         if (cap != null && effectTick >= 0 && cap.next >= cap.times.length && tick >= cap.audioTick + Math.round(cap.wavSeconds * 20) + 10) {
             capture = null;
             write(cap.out.resolve("capture.json"), json(cap));
+            // the take's last blast at the ear: what its WAV is measured against
+            String sound = ua.zentix.incoming.client.sound.BlastSounds.describe();
+            if (!sound.isEmpty()) Incoming.LOG.info("SANDBOX sound {}", sound);
             // the next command may be a frame take: answer once the window is its size again
             quiet(false);
             afterRestore("ok " + cap.out);
@@ -1237,14 +1263,19 @@ final class Sandbox {
             begin();
             return;
         }
-        if ((c.masonry() || c.town() || c.block()) && paved < 0) {
-            // city: paving around, not lawn; the client must get it before the blast packet (dust ground — at the
-            // client)
+        if ((c.masonry() || c.town() || c.block() || c.sealed()) && paved < 0) {
+            // city: paving around, not lawn; a sealed room: its walls and roof; the client must get them before the
+            // blast packet (dust ground and sound paths — at the client)
             paved = tick;
-            server("fill %d %d %d %d %d %d minecraft:gray_concrete".formatted(s.getX() - 48, GROUND, s.getZ() - 48, s.getX() + 48, GROUND, s.getZ() + 48));
+            if (c.sealed()) {
+                BlockPos o = BlockPos.containing(site.x, GROUND + 1, site.z);
+                onServer(false, server -> buildSealed(server, o));
+            } else {
+                server("fill %d %d %d %d %d %d minecraft:gray_concrete".formatted(s.getX() - 48, GROUND, s.getZ() - 48, s.getX() + 48, GROUND, s.getZ() + 48));
+            }
             return;
         }
-        if ((c.masonry() || c.town() || c.block()) && tick - paved < 20) return;
+        if ((c.masonry() || c.town() || c.block() || c.sealed()) && tick - paved < 20) return;
         paved = -1;
         pending = Pending.SERVER;
         knownNukes.clear();
@@ -1311,6 +1342,17 @@ final class Sandbox {
             String order = String.format(Locale.ROOT, "incoming nuke now at %.1f %.1f %.1f %d %s", at.x + a[0], at.y, at.z + a[1],
                     (int) c.number(0), c.air() ? "air" : "ground");
             also.add(new Object[] {tick + (int) Math.round(a[2] * 20), order});
+        }
+    }
+
+    /** Closed room for {@code real … sealed} around floor point {@code o} (the charge): see {@link SandboxCommand#sealed}. */
+    private static void buildSealed(MinecraftServer server, BlockPos o) {
+        int x = o.getX(), y = o.getY(), z = o.getZ();
+        for (String cmd : List.of(
+                "fill %d %d %d %d %d %d minecraft:gray_concrete".formatted(x - 6, y - 1, z - 6, x + 6, y + 3, z + 6),
+                "fill %d %d %d %d %d %d minecraft:stone".formatted(x - 6, y + 4, z - 6, x + 6, y + 11, z + 6),
+                "fill %d %d %d %d %d %d minecraft:air".formatted(x - 4, y, z - 4, x + 4, y + 3, z + 4))) {
+            run(server, cmd);
         }
     }
 
@@ -1579,6 +1621,20 @@ final class Sandbox {
         closest = Math.min(closest, d);
     }
 
+    /** {@code approach}: the clock starts when the nearest round of the weapon is within {@link SandboxCommand#APPROACH_LEG} of the point. */
+    private void watchApproach() {
+        double[] at = new double[3];
+        for (FlightTrack t : FlightTracks.all()) {
+            if (t.weapon != pendingCmd.weapon() || t.isDead() || !t.predict(FlightTracks.now() - 1, at)) continue;
+            if (Math.hypot(at[0] - site.x, at[2] - site.z) <= SandboxCommand.APPROACH_LEG) {
+                projectile = t;
+                Incoming.LOG.info("SANDBOX approach: first round within {} blocks", SandboxCommand.APPROACH_LEG);
+                begin();
+                return;
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- frames
 
     /**
@@ -1589,7 +1645,7 @@ final class Sandbox {
         if (turn != 0 && effectTick >= 0 && mc.player != null) {
             if (Float.isNaN(turnYaw)) turnYaw = mc.player.getYRot();
             double t = (tick - effectTick + e.getPartialTick().getGameTimeDeltaPartialTick(true)) / 20.0;
-            float yaw = (float) (turnYaw + turn * Math.max(0, t - turnFrom));
+            float yaw = (float) (turnYaw + turn * Math.max(0, Math.min(t, turnUntil) - turnFrom));
             mc.player.setYRot(yaw);
             mc.player.yRotO = yaw;
         }
@@ -1610,6 +1666,12 @@ final class Sandbox {
         if (mc.level == null || !ready) return;
         float partial = e.getPartialTick().getGameTimeDeltaPartialTick(true);
         if (overlay) drawOverlay(mc, partial);
+        long now = System.nanoTime();
+        if (now < traceUntil && mc.player != null) {
+            Incoming.LOG.info(String.format(Locale.ROOT, "SANDBOX trace %.3f s effect %.2f s yaw %.1f fps %d pall: %s heroes: %s", (now - traceStart) * 1e-9,
+                    effectTick >= 0 ? (tick - effectTick + partial) / 20.0 : -1, mc.player.getYRot(), mc.getFps(),
+                    ua.zentix.incoming.client.fx.layer.PallPass.trace(), ua.zentix.incoming.client.far.FarBlasts.heroTrace(partial)));
+        }
         Capture cap = capture;
         if (cap == null || effectTick < 0 || cap.next >= cap.times.length) return;
         double t = cap.times[cap.next];

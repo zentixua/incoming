@@ -130,7 +130,13 @@ paths:
   screen grid (`HeroTiles.bin` with the grid: flag 0 in texel 11.w; only one wholly past `GRID_FAR_MAX` keeps the per-pixel ray,
   flag 1): the near volume's froxels (`fx_hero_froxel`, `hero.glsl` `heroGridCell`; the pall's own atlases, reprojection and
   sums, idle in such frames) sliced to `HeroTiles.gridFar` (the farthest grid volume's far depth, a power of two in 256–16384
-  blocks; the previous volume keeps its own slicing, `HeroGridPrev`). The per-pixel ray beside the grid (the largest few on
+  blocks; the previous volume keeps its own slicing, `HeroGridPrev`). A cell keeps its history length (points held, R8 beside the
+  medium atlases, `PallPass.VOLUME_AGES`, read on `Sampler4`): a young cell (under `GRID_YOUNG` 8 points) takes 4 points
+  without history, 2 while young (divided by the slice interleave: 2 and 1 on the floor rungs, whose young cells keep the
+  interleave, so a turn costs no more than twice one point a cell there), spread over `GRID_SPREAD` 3 cells narrowing to its
+  own, blended as a running mean never below the converged share. The converged cell is spread over about three cells by
+  its own bilinear reprojection; a cell coming into view from one point of its own cell is a sharp cell with grain, a grid
+  after a turn (`tools/hero_grid_gl.py`: more points alone, unspread, are worse). The per-pixel ray beside the grid (the largest few on
   screen, crossfading by size) drew hard planes, straight cuts, slabs and a dark mass with a hole where ray and grid met in a raid
   (frames against the all-ray reference, `INCOMING_DIAG_NEAR` > 0); the grid alone draws a raid clean in every render and a
   Shahed-136 or Grad cloud from ~140 m as the split did. Billows come back at the pixel by the carve (below), not a close
@@ -253,9 +259,10 @@ paths:
   dust around an 8 m crater lay under the ground there, `CraterDustTest`); 3 × 3 points half a cell apart missed a 6 m street
   under a 32 m cell (a ceiling at the roofs). A grid is read by `LowGround.Reads`, one cloud at a time within
   `FarBlasts.GROUND_NANOS` (0.5 ms) a frame, resumed across frames, again when the discs leave or outgrow its square or after
-  `REFRESH_TICKS`; the old grid draws while it holds the discs, a cloud with none lies on a flat stand-in at its own base
+  `REFRESH_TICKS`; the old grid draws until then, past its edge as at its edge however long the queue holds it
+  (`anOutgrownGridKeepsItsReliefWhileItWaits`), a cloud never read lies on a flat stand-in at its own base
   (`HeroShape.Low`: the lowest surface under a tenth of its dust, the noise's centre and bounds' floor) that never counts as
-  read. The next turn goes to last frame's neediest cloud: no grid read first, then the stalest (`LowGroundReadsTest`: a
+  read. The next turn goes to last frame's neediest cloud: no grid read first, then one its grid no longer covers, each tier by staleness (`LowGroundReadsTest`: a
   stand-in that counted as read left every cloud after a frame's first, a Grad salvo's, flat for life; a turn in asking order
   starves a salvo's later clouds). The burst's crater as the world holds it now (`LowGround.lower`, `FarBlasts.craterFloor`:
   the lowest column within the crater radius, read once a tick; the grid's relief may predate the crater) lowers the floor of

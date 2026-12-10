@@ -49,7 +49,7 @@ public final class HeroShape {
     static final double BALL_SIGMAS = 2.29;
     /** Tube profile (1 − r²/rs²): rs = √6·σ per axis. */
     static final double TUBE_SIGMAS = Math.sqrt(6);
-    /** Torus share at the end of rise: a thermal vortex ring is a cap-shaped ring (Scorer 1957; Turner 1957) (est.). */
+    /** Torus share once rolled up ({@link #torus}): a thermal vortex ring is a cap-shaped ring (Scorer 1957; Turner 1957) (est.). */
     static final double TORUS_MAX = 0.8;
     /**
      * presentation: roll rate share. The vortex section turns by ∫U/(b·R)dt; with R = αz this is ln(z/z0)/(αb); half
@@ -176,10 +176,23 @@ public final class HeroShape {
         return CAP_VOLUME[i] + (CAP_VOLUME[i + 1] - CAP_VOLUME[i]) * (f - i);
     }
 
-    /** Torus share at age t: from the end of the fire stage, the thermal's vortex rolls up over its rise (est.). */
+    /**
+     * The vortex section's turn at which the cap has rolled up ({@link #TORUS_MAX}), rad: a quarter turn, its outer edge curled
+     * under (est.).
+     */
+    static final double ROLLED = Math.PI / 2;
+
+    /**
+     * Torus share at age t: the thermal's own vortex rolls its cap up as its section turns. A thermal is a vortex ring from its
+     * start, the same shape at every height (Scorer 1957; Turner 1957), and the burning fuel ball is one as it lifts (CCPS's
+     * rising, mushrooming fireball); its section turns by ∫U/(b·R)dt, and with dR/dz = α that is ln(R/R0)/(α·b) of the model's
+     * own radius (R0 at birth, b the ring's share of the radius), so the cap has rolled up ({@link #ROLLED}) once its radius has
+     * grown by e^(α·b·ROLLED) (1.3): while its fireball burns and glows (Grad 0.85 s, cruise missile 2.45 s).
+     */
     static double torus(CloudModel m, double t) {
-        double from = m.fireSeconds, to = Math.max(m.topSeconds, from + 1);
-        double u = Math.max(0, Math.min(1, (t - from) / (0.35 * (to - from))));
+        double r0 = Math.max(m.radius(0), 1e-3), r = Math.max(m.radius(t), r0);
+        double turn = Math.log(r / r0) / (CloudModel.ALPHA * (1 - RING * TORUS_MAX));
+        double u = Math.min(1, turn / ROLLED);
         return TORUS_MAX * u * u * (3 - 2 * u);
     }
 

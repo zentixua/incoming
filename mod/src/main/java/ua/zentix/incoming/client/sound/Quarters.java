@@ -6,7 +6,7 @@ import java.util.Arrays;
 
 /**
  * Sum of incoherent sources of one sound into {@link #N} loops around the ear (without Minecraft, covered by a unit
- * test): powers add, direction is cos²/sin² between neighbouring loops (weights sum to 1, like {@link Rumble} and
+ * test): real powers at the ear add and map to game volume once ({@link PowerMix}), direction is cos²/sin² between neighbouring loops (weights sum to 1, like {@link Rumble} and
  * {@link FireRoar}), highs are power-weighted means. This plays crater fires ({@link CraterFire}): raids have hundreds,
  * engine has 247 channels for everything; one loop per fire exhausted them (300-Shahed raid: ~150 fire channels and
  * engine refusals every half-second as loops tried restarting).
@@ -25,19 +25,24 @@ final class Quarters {
     /** Quarters around the ear (budget: direction precision vs channels; power preserved). */
     static final int N = 4;
 
+    /** All sources: their real power sums and maps once ({@link PowerMix}); quarters take power shares of it. */
+    private final PowerMix mix = new PowerMix();
+    /** Quarter weights (power × post-mapping factor², {@link PowerMix#add}) and the same × high fraction. */
     private final double[] power = new double[N], highs = new double[N];
 
     void clear() {
+        mix.clear();
         Arrays.fill(power, 0);
         Arrays.fill(highs, 0);
     }
 
     /**
-     * Source at {@code azimuth} from ear (atan2(dz, dx)), {@code volume} (like Minecraft sound, before filtering),
-     * passing barrier with gain fraction {@code gain} and high fraction {@code highs}.
+     * Source at {@code azimuth} from ear (atan2(dz, dx)) with A-level {@code level} at the ear over the open path, dBA,
+     * post-mapping factor {@code factor} (partial masking {@link Loudness#fade} × a barrier's gain) and high fraction
+     * {@code highs}.
      */
-    void add(double azimuth, double volume, double gain, double highs) {
-        double p = volume * volume * gain * gain;
+    void add(double azimuth, double level, double factor, double highs) {
+        double p = mix.add(level, factor);
         if (!(p > 0)) return;
         double u = (azimuth < 0 ? azimuth + 2 * Math.PI : azimuth) / (2 * Math.PI / N);
         int q0 = (int) Math.floor(u) % N, q1 = (q0 + 1) % N;
@@ -52,15 +57,12 @@ final class Quarters {
     }
 
     /**
-     * Loop {@code q} volume (0..1): square root of summed powers. Fire loops are built at game ceiling
-     * ({@code FIRE_LUFS} in {@code build_sounds.py}; Minecraft cannot play louder than file): power 1 is ceiling.
-     * Ceiling applies to all quarters' sum, like blast mix: above it, all quarters attenuate equally, preserving
-     * directions; a per-loop ceiling would make a fire field between two loops 3 dB louder than on one loop's axis.
+     * Loop {@code q} volume (0..1) for a {@code fileLufs} recording under {@code law}: the summed level maps once and the
+     * quarter plays its power share. The ceiling holds for all quarters' sum, like the blast mix: a per-loop ceiling
+     * would make a fire field between two loops 3 dB louder than on one loop's axis.
      */
-    float volume(int q) {
-        double sum = 0;
-        for (double p : power) sum += p;
-        return (float) Math.sqrt(power[q] / Math.max(1, sum));
+    float volume(int q, Loudness.Law law, double fileLufs) {
+        return Loudness.volume(mix.gain(law, power[q]), fileLufs);
     }
 
     /** High fraction of loop {@code q}: power-weighted mean. */
@@ -70,7 +72,7 @@ final class Quarters {
 
     /**
      * Whether sum is audible: contains an audible source. Each source's audibility was decided at ear, in the
-     * calibrated measure, before sum ({@link CraterFire#volume}); no file-volume threshold here: remixing changes
+     * calibrated measure, before sum ({@link CraterFire#hear}); no file-volume threshold here: remixing changes
      * it and would change audible range (review R11).
      */
     boolean heard() {

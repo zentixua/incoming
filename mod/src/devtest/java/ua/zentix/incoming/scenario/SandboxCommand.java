@@ -46,6 +46,11 @@ import java.util.Locale;
  *       (by default {@link #FLIGHT_FROM}), the target — as many to the north; for a weapon with an operator route (Shahed, missile,
  *       Lancet) the route point is the point itself ({@link #order}); time — from the nearest place to it; for {@code launch} and
  *       {@code flight} the last word {@code own} — a launch by the player (own projectiles: the list and marks on screen);</li>
+ *   <li>{@code approach <weapon> [count] [from, blocks]} — a salvo of {@code count} (1–8, by default 4) at the point itself,
+ *       launched that many blocks to the south (by default {@link #APPROACH_FROM}), through a route point halfway (without
+ *       one a Shahed or missile loops behind the shooter); time — from the moment the first round is within
+ *       {@link #APPROACH_LEG} blocks of the point (the missile's approach strip): the camera at the target sees each round
+ *       come in;</li>
  *   <li>{@code spent <weapon> [height]} — a spent booster ({@code SpentBoosterEntity}) at the height above the point (by
  *       default 20 m): it falls tumbling and lies; time — from the end of its engine's work (hot nozzle, {@code NozzleGlow});</li>
  *   <li>{@code fire [side]} — a fire: a square of netherrack with fire at the point;</li>
@@ -67,8 +72,10 @@ import java.util.Locale;
  *   <li>{@code time day|night|<tick>}, {@code hud on|off}, {@code overlay on|off} — light, interface, model numbers;</li>
  *   <li>{@code track on|off} — the view keeps the effect's projectile ({@code launch}/{@code flight}) in the middle of the frame (as a player
  *       who follows it with zoom);</li>
- *   <li>{@code turn <deg/s> [from s]} — the view turns at this rate from that effect second, by the effect clock (camera-turn
- *       clips; {@code turn 0} stops);</li>
+ *   <li>{@code turn <deg/s> [from s] [until s]} — the view turns at this rate from that effect second, by the effect clock, and
+ *       holds from {@code until} on (camera-turn clips, a quick turn that stops; {@code turn 0} stops);</li>
+ *   <li>{@code trace <s>} — every frame for that many seconds of the clock, a {@code SANDBOX trace} log line: the view's
+ *       yaw, the pall's rung and histories, its last GPU time and each cloud's volume slot ({@code trace 0} stops);</li>
  *   <li>{@code zoom <k>} — zoom ×k (1–256; 1 — no zoom): the field of view k times narrower (tangent of the half-angle), as in Ok Zoomer, —
  *       last, after all who change it;</li>
  *   <li>{@code shots <name> <seconds, comma-separated | none[@s]> [wav]} — frames and sound of the next effect: frames at those
@@ -90,24 +97,28 @@ record SandboxCommand(Verb verb, List<String> args) {
     static final int LAUNCH_RANGE = 3000;
     /** {@code flight}: the launch — that many blocks south of the point (+Z), the target — as many to the north (−Z). */
     static final int FLIGHT_FROM = 600;
+    /** {@code approach}: the launch — that many blocks south of the point by default. */
+    static final int APPROACH_FROM = 3000;
+    /** {@code approach}: the effect clock starts when the first round is this close to the point, blocks. */
+    static final int APPROACH_LEG = 512;
     /** {@code blast … water}: side and depth of the pond, blocks (the pond is wider than the Shahed's column and spray ring). */
     static final int POND = 64, POND_DEPTH = 4;
     /** {@code pane}: the wall's distance in front of the camera by default, blocks. */
     static final double PANE_DISTANCE = 4;
 
-    enum Verb { ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, FIRE, SPENT, CAM, STANCE, WEATHER, TIME, HUD, OVERLAY, ZOOM, TRACK, SHOTS, AGAIN, CLEAR, RELOAD, WAIT, RAID, SAM, HOUSE, SCENERY, SURFACE, TURN, UI, COLLAPSE, PANE, MOB, GRAPHICS, DW }
+    enum Verb { ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, APPROACH, FIRE, SPENT, CAM, STANCE, WEATHER, TIME, HUD, OVERLAY, ZOOM, TRACK, SHOTS, AGAIN, CLEAR, RELOAD, WAIT, RAID, SAM, HOUSE, SCENERY, SURFACE, TURN, TRACE, UI, COLLAPSE, PANE, MOB, GRAPHICS, DW, VANILLA, INBOUND }
 
     /** An effect (repeated by {@code again} and captured by {@code shots}). */
     boolean effect() {
         return switch (verb) {
-            case ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, FIRE, SPENT, RAID, SAM, SURFACE, UI -> true;
+            case ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, APPROACH, FIRE, SPENT, RAID, SAM, SURFACE, UI, VANILLA, INBOUND -> true;
             default -> false;
         };
     }
 
     /** A launch by the player ({@code own} as the last word): the player owns the projectile — the list and marks of projectiles on screen, as in the game. */
     boolean own() {
-        return (verb == Verb.LAUNCH || verb == Verb.FLIGHT) && args.size() > 1 && args.getLast().equals("own");
+        return (verb == Verb.LAUNCH || verb == Verb.FLIGHT || verb == Verb.INBOUND) && args.size() > 1 && args.getLast().equals("own");
     }
 
     static SandboxCommand parse(String line) {
@@ -146,9 +157,9 @@ record SandboxCommand(Verb verb, List<String> args) {
                 if (w == WeaponType.NUKE) throw new IllegalArgumentException("for a nuke use nuke <kt>");
                 if (verb == Verb.REAL) {
                     if (town() || field() ? args.size() > 3 || args.size() == 3 && !args.get(2).matches("([1-9]|1[0-2])")
-                            : houses() || roof() || masonry() || block() || paved() ? args.size() != 2
+                            : houses() || roof() || masonry() || block() || sealed() || paved() ? args.size() != 2
                             : args.size() > 1 && (args.size() != 3 || !List.of("deck", "concrete").contains(args.get(1)) || number(2) < 1 || number(2) > 6)) {
-                        throw new IllegalArgumentException("real <weapon> [deck|concrete <1–6 m> | houses | roof | masonry | town [1–12] | field [1–12] | block | paved]");
+                        throw new IllegalArgumentException("real <weapon> [deck|concrete <1–6 m> | houses | roof | masonry | town [1–12] | field [1–12] | block | sealed | paved]");
                     }
                     break;
                 }
@@ -156,7 +167,13 @@ record SandboxCommand(Verb verb, List<String> args) {
                 if (n > 1) seedAt(1);
                 if (n > 2 && (number(2) < 0 || number(2) > 200)) throw new IllegalArgumentException("height 0–200 m");
             }
-            case LAUNCH, FLIGHT -> {
+            case APPROACH -> {
+                need(1, 3);
+                weapon();
+                if (args.size() > 1 && !(number(1) >= 1 && number(1) <= 8)) throw new IllegalArgumentException("count 1–8");
+                if (args.size() > 2 && !(number(2) >= 600 && number(2) <= 5000)) throw new IllegalArgumentException("from the point 600–5000 blocks");
+            }
+            case LAUNCH, FLIGHT, INBOUND -> {
                 need(1, own() ? 3 : 2);
                 weapon();
                 if (args.size() > (own() ? 2 : 1) && !(number(1) >= 50 && number(1) <= 5000)) throw new IllegalArgumentException("from the point 50–5000 blocks");
@@ -196,6 +213,10 @@ record SandboxCommand(Verb verb, List<String> args) {
                 if (number(2, 3) < 0 || number(2, 3) > 30) throw new IllegalArgumentException("between explosions 0–30 s");
             }
             case SAM -> need(0, 0);
+            case VANILLA -> {
+                need(1, 1);
+                if (!List.of("tnt", "creeper").contains(args.getFirst())) throw new IllegalArgumentException("vanilla tnt|creeper");
+            }
             case AIRBURST -> {
                 need(0, 1);
                 if (!args.isEmpty()) seed();
@@ -254,9 +275,14 @@ record SandboxCommand(Verb verb, List<String> args) {
                 if (number(0) < 1 || number(0) > 256) throw new IllegalArgumentException("zoom 1–256");
             }
             case TURN -> {
-                need(1, 2);
+                need(1, 3);
                 if (Math.abs(number(0)) > 720) throw new IllegalArgumentException("turn rate -720..720 degrees per second");
                 if (args.size() > 1 && number(1) < 0) throw new IllegalArgumentException("turn start >= 0 s");
+                if (args.size() > 2 && number(2) < number(1)) throw new IllegalArgumentException("turn end >= its start");
+            }
+            case TRACE -> {
+                need(1, 1);
+                if (number(0) < 0 || number(0) > 600) throw new IllegalArgumentException("trace 0–600 s");
             }
             case SHOTS -> {
                 need(2, 3);
@@ -360,6 +386,13 @@ record SandboxCommand(Verb verb, List<String> args) {
     String order(int x, int z) {
         WeaponType w = weapon();
         if (verb == Verb.LAUNCH) return String.format(Locale.ROOT, "incoming salvo %s 1 0 at %d %d from %d %d", w.getSerializedName(), x, z - LAUNCH_RANGE, x, z);
+        // inbound: launched that many blocks south of the point (default as flight), aimed at the point itself
+        if (verb == Verb.INBOUND) return String.format(Locale.ROOT, "incoming salvo %s 1 0 at %d %d from %d %d", w.getSerializedName(), x, z, x, z + flightFrom());
+        if (verb == Verb.APPROACH) {
+            int count = args.size() > 1 ? (int) number(1) : 4, from = args.size() > 2 ? (int) number(2) : APPROACH_FROM;
+            String s = String.format(Locale.ROOT, "incoming salvo %s %d 0 at %d %d from %d %d", w.getSerializedName(), count, x, z, x, z + from);
+            return w.spec().route().waypoints() ? s + String.format(Locale.ROOT, " via %d %d", x, z + from / 2) : s;
+        }
         if (verb != Verb.FLIGHT) throw new IllegalStateException("not a launch: " + this);
         int from = flightFrom();
         String s = String.format(Locale.ROOT, "incoming salvo %s 1 0 at %d %d from %d %d", w.getSerializedName(), x, z - from, x, z + from);
@@ -424,6 +457,14 @@ record SandboxCommand(Verb verb, List<String> args) {
      */
     boolean block() {
         return verb == Verb.REAL && args.size() > 1 && args.get(1).equals("block");
+    }
+
+    /**
+     * {@code real … sealed}: a closed room (9 × 9 m, 4 m high, 2 m concrete walls, 8 m stone roof, no openings), the
+     * charge on its floor in the middle: a bomb inside a room under a thick roof.
+     */
+    boolean sealed() {
+        return verb == Verb.REAL && args.size() > 1 && args.get(1).equals("sealed");
     }
 
     WeaponType weapon() {

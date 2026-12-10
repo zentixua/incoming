@@ -12,6 +12,9 @@
     "defaultRequire": 0
   },
   "client": [
+    "client.ClientTimerMixin",
+    "client.NeoServerTimeMixin",
+    "client.ServerTimeMixin",
     "level.ClientBlockChangeMixin",
     "xaero.BlockTextureColorLockMixin"
   ]

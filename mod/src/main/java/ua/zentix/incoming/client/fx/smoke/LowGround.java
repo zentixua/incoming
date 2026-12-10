@@ -22,7 +22,7 @@ package ua.zentix.incoming.client.fx.smoke;
  * <p>
  * Built on the client thread from the terrain cache ({@code FarBlasts}) by a {@link Build} that reads its lattice over as many
  * frames as the read budget takes, kept per cloud and rebuilt when the discs leave its square, outgrow it or after
- * {@link #REFRESH_TICKS} (blocks broken, a crater dug); the grid it replaces draws until then.
+ * {@link #REFRESH_TICKS} (blocks broken, a crater dug); the grid it replaces draws until then, past its edge as at its edge.
  */
 public final class LowGround {
     /** Nodes per side. */
@@ -265,9 +265,9 @@ public final class LowGround {
 
     /**
      * The frame's grid reads for many clouds: one read at a time within a budget a frame, resumed across frames. A cloud that asks
-     * while another's read runs keeps its old grid while it covers its discs, or a flat stand-in. When a read ends, the next turn
-     * goes to the cloud that needed it most last frame: a cloud with no grid read from the world first (it draws a stand-in), then
-     * the stalest grid. A turn in the order clouds ask kept the first clouds' grids fresh every {@link #REFRESH_TICKS} while a
+     * while another's read runs keeps its old grid read from the world (outgrown or left behind, read clamped at its edge), or a
+     * flat stand-in if it was never read. When a read ends, the next turn goes to the cloud that needed it most last frame: a cloud
+     * with no grid read from the world first (it draws a stand-in), then one its grid no longer covers, then the stalest grid. A turn in the order clouds ask kept the first clouds' grids fresh every {@link #REFRESH_TICKS} while a
      * salvo's later clouds waited.
      */
     public static final class Reads {
@@ -277,6 +277,8 @@ public final class LowGround {
         private long frame, spent;
         private LowGround owner, pick, best;
         private double bestNeed = Double.NEGATIVE_INFINITY;
+        /** Need added to a grid that no longer covers its cloud: above any staleness in ticks. */
+        private static final double OUTGROWN = 1e15;
         /** Grids read and their clock time since {@link #counted}. */
         private long reads, nanos;
 
@@ -297,8 +299,8 @@ public final class LowGround {
 
         /**
          * Cloud grid {@code g} for discs within [x0, x1] × [z0, z1] (absolute) at {@code tick}: kept while it serves; otherwise read
-         * (its turn, within the budget), and until the read ends the old grid while it covers the discs or a flat stand-in at
-         * {@code base} (absolute).
+         * (its turn, within the budget), and until the read ends the old grid read from the world, or a flat stand-in at
+         * {@code base} (absolute) for a cloud never read.
          */
         public void serve(LowGround g, Surface surface, double x0, double z0, double x1, double z1, double base, long tick) {
             g.asked = frame;
@@ -308,8 +310,14 @@ public final class LowGround {
                 owner = null;
             }
             if (g.serves(x0, z0, x1, z1, tick)) return;
-            if (!g.covers(x0, z0, x1, z1)) g.flat(x0, z0, x1, z1, base);
-            double need = g.read ? tick - g.built : Double.POSITIVE_INFINITY;
+            // a grid read from the world keeps drawing its relief until its next read, also once the discs outgrew or left its
+            // square (read clamped at its edge, the ground there going on as at the edge), however long a busy queue keeps it
+            // waiting; only a cloud never read lies on a flat stand-in at its base
+            boolean covers = g.covers(x0, z0, x1, z1);
+            if (!covers && !g.read) g.flat(x0, z0, x1, z1, base);
+            // the turn: a cloud never read first, then one its grid no longer covers, each tier by staleness (equal needs went
+            // in asking order, and a salvo's last cloud waited for ever)
+            double need = !g.read ? Double.POSITIVE_INFINITY : (covers ? 0 : OUTGROWN) + tick - g.built;
             if (owner != g && need > bestNeed) {
                 best = g;
                 bestNeed = need;

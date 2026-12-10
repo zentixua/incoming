@@ -186,6 +186,16 @@ public final class ArrivalQueue {
                 k < 0.5 ? a.yRot() : b.yRot(), k < 0.5 ? a.xRot() : b.xRot());
     }
 
+    /** Server tick of the last received position (the count of positions received, less one); −1 if none arrived. */
+    public long newest() {
+        return received - 1;
+    }
+
+    /** The playout clock: the server tick shown, fractional; NaN before the first position. */
+    public double shown() {
+        return shown;
+    }
+
     /** Last received position (where the projectile is heading); null if none arrived. */
     @Nullable
     public Sample latest() {

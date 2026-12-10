@@ -160,10 +160,11 @@ with Iris.
   `water` uses pond like `blast` (Grad water salvo, scene `grad-day`: `raid 12 15 1 rocket water`,
   `--cam '30 14 0 6'`); `SANDBOX shot` logs fps, layer GPU time (`FxLayer.describeTiming`), smoke fill
   (`FarRenderer.describeSmoke`) (`ClientHooks.blast`): game look/sound, without server crater/fire/debris, ground
-  intact, repeatable explosion. `real <weapon> [deck|concrete <m> | paved]`: real warhead explosion
+  intact, repeatable explosion. `real <weapon> [deck|concrete <m> | paved | sealed]`: real warhead explosion
   (`Warheads.detonate`) on untouched ground each time (320-block +X steps; other effects return to original point;
   `deck` hits bridge center: stone deck this many meters above water channel along X, slab breach; `concrete`
-  same concrete deck; `paved` meter of black concrete on ground; `town [n]`/`field [n]`: town block or grass with
+  same concrete deck; `paved` meter of black concrete on ground; `sealed` a closed 9×9×4 m room (2 m concrete walls,
+  8 m stone roof) around the charge, built 20 ticks before it (camera inside: `--cam '3 1.6 0 0'`); `town [n]`/`field [n]`: town block or grass with
   white/black concrete marker pairs along the street, faces 4.5–59.5 m from the camera `cam 15 1.6 0 1.6`, n ≤ 12 rounds at
   once at the side-street crossings, none in the marker street: the eye inside a B-2 ×12 salvo's dust; the shot log's
   `veil set` lists the veil Gaussians, from which the law's transmittance to each marker follows). `nuke <kt> [air|ground]`: `/incoming nuke now`
@@ -177,6 +178,10 @@ with Iris.
   route: launch `from` blocks south (default 600, 50–5000), target same distance north; Shahed/missile/Lancet use
   point itself as `via` waypoint (`SandboxCommand.order`), otherwise loop behind shooter, pass 200–350 blocks from
   point and sandbox times out (“effect did not start”); Grad/B-2 ignore waypoints and fly straight themselves.
+  `inbound <weapon> [from]`: a real strike launched `from` blocks south (default 600) onto the point itself, time from
+  first projectile motion: approach and impact in one WAV. `vanilla tnt|creeper`: the vanilla sound at the point as the
+  game plays it (TNT: `BLOCKS` 4.0, pitch 0.7), the loudness reference. A sound take ends with `SANDBOX sound`: the
+  take's last blast at the ear (`BlastSounds.describe`).
   `spent <weapon> [height]`: spent booster above point (default 20 m), time from motor burnout (hot nozzle: launch
   rarely shows it, booster tumbles in own trail). `fire [side]`: square netherrack fire (`clear` restores grass).
   Charge from weapon spec (no arbitrary charge: `BlastSource` supplies visual charge from packet weapon); B-2 bomb

@@ -108,4 +108,66 @@ class LowGroundReadsTest {
         g.lower(0, 0, 4, 55);
         assertEquals(55, g.floorAt(0, 0), 1e-6, "the crater in the new read");
     }
+
+    /**
+     * A salvo's clouds growing past their grids while forty share the reads: an outgrown or drifted grid keeps the relief it read
+     * (the meadow 6 m below the burst's ground) until its next read, never a flat stand-in at the burst's ground. The stand-in in
+     * its place laid 6.4 % of the cloud-frames' dust on the base, up to 1.75 s at a time.
+     */
+    @Test
+    void anOutgrownGridKeepsItsReliefWhileItWaits() {
+        int clouds = 40;
+        LowGround[] g = new LowGround[clouds];
+        for (int k = 0; k < clouds; k++) g[k] = new LowGround();
+        long[] clock = {0};
+        LowGround.Surface surface = meadow(clock);
+        LowGround.Reads reads = new LowGround.Reads(500_000, () -> clock[0]);
+        long flat = 0, frames = 0, outgrown = 0;
+        for (int frame = 0; frame < 60 * 40; frame++) {
+            long tick = frame / 3;
+            reads.frame();
+            for (int k = 0; k < clouds; k++) {
+                // discs growing from 10 m to 160 m across over 40 s and drifting 2 m/s downwind
+                double r = 10 + 75 * tick / 800.0, x = 500 * k + 0.1 * tick, z = 0;
+                boolean wasRead = g[k].read();
+                reads.serve(g[k], surface, x - r, z - r, x + r, z + r, 64, tick);
+                if (!wasRead) continue;
+                frames++;
+                if (!g[k].covers(x - r, z - r, x + r, z + r)) outgrown++;
+                if (!g[k].read() || Math.abs(g[k].at(x + r, z + r) - 58) > 1e-6 || Math.abs(g[k].floorAt(x - r, z) - 58) > 1e-6) flat++;
+            }
+        }
+        System.out.printf("salvo of %d growing: %d cloud-frames after a read, %d outgrown, %d on a stand-in%n", clouds, frames, outgrown, flat);
+        assertTrue(outgrown > 0, "the probe outgrows its grids");
+        assertEquals(0, flat, "cloud-frames on a flat stand-in after their grid was read");
+    }
+
+    /**
+     * Grids their clouds have left take turns by staleness: in a strong wind (10 m/s) every cloud of a salvo of 40 outruns its
+     * grid between reads; in asking order the last one waited 61 ticks outside it, by staleness 9.
+     */
+    @Test
+    void cloudsLeavingTheirGridsTakeTurns() {
+        int clouds = 40;
+        LowGround[] g = new LowGround[clouds];
+        for (int k = 0; k < clouds; k++) g[k] = new LowGround();
+        long[] clock = {0};
+        LowGround.Surface surface = meadow(clock);
+        LowGround.Reads reads = new LowGround.Reads(500_000, () -> clock[0]);
+        long[] last = new long[clouds];
+        long worst = 0;
+        for (int frame = 0; frame < 60 * 60; frame++) {
+            long tick = frame / 3;
+            reads.frame();
+            for (int k = 0; k < clouds; k++) {
+                double r = 10, x = 500 * k + 0.5 * tick, z = 0;
+                boolean covered = g[k].read() && g[k].covers(x - r, z - r, x + r, z + r);
+                reads.serve(g[k], surface, x - r, z - r, x + r, z + r, 64, tick);
+                if (covered || !g[k].read()) last[k] = tick;
+                worst = Math.max(worst, tick - last[k]);
+            }
+        }
+        System.out.printf("salvo of %d in a 10 m/s wind: longest wait outside its grid %d ticks%n", clouds, worst);
+        assertTrue(worst < 30, "a cloud waits outside its grid at most 1.5 s: " + worst + " ticks");
+    }
 }

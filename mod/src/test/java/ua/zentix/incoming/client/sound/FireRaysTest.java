@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.FuelBurn;
 import ua.zentix.incoming.nuclear.model.FuelPool;
 import ua.zentix.incoming.sound.Propagation;
+import ua.zentix.incoming.sound.Spectra;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -82,20 +83,20 @@ class FireRaysTest {
         }
     }
 
-    /** Power of the sum: as much as all audible fires give through the real openness of their path (to the ceiling). */
+    /** Power of the sum: all audible fires' summed ear power through the law once, each weighted by its real openness (to the ceiling). */
     private static double law(List<CraterFire> fires, World world) {
-        double p = 0;
+        PowerMix mix = new PowerMix();
         for (CraterFire f : fires) {
-            double v = CraterFire.volume(Sources.BLAST_FIRE, f.wattsNow(EAR), f.burnCentre(), EAR, Propagation.Weather.NIGHT);
+            Sources.Ear e = CraterFire.ear(Sources.BLAST_FIRE, f.wattsNow(EAR), f.burnCentre(), EAR, Propagation.Weather.NIGHT);
             double g = SoundFilters.blockedGain((float) world.open.applyAsDouble(f.burnCentre().add(0, 1.5, 0)));
-            p += v * v * g * g;
+            if (Loudness.fade(e.margin()) > 0) mix.add(e.level(), Loudness.fade(e.margin()) * g);
         }
-        return Math.min(1, p);
+        return Math.min(1, Math.pow(Loudness.volume(mix.gain(Loudness.Law.STRIKE), Spectra.BLAST_FIRE_LUFS), 2));
     }
 
     private static double power(Quarters q) {
         double p = 0;
-        for (int k = 0; k < Quarters.N; k++) p += q.volume(k) * q.volume(k);
+        for (int k = 0; k < Quarters.N; k++) p += Math.pow(q.volume(k, Loudness.Law.STRIKE, Spectra.BLAST_FIRE_LUFS), 2);
         return p;
     }
 

@@ -3,6 +3,8 @@ package ua.zentix.incoming.entity;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
@@ -13,6 +15,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3f;
 import ua.zentix.incoming.defense.DefenseWorld;
 import ua.zentix.incoming.defense.Interceptor;
 import ua.zentix.incoming.registry.ModEntities;
@@ -31,6 +34,17 @@ public class InterceptorEntity extends Entity implements IEntityWithComplexSpawn
     private int age;
     /** Client: server positions one per tick ({@link ArrivalQueue}); server tick packets arrive unevenly. */
     private final ArrivalQueue arrivals = new ArrivalQueue();
+    /**
+     * The tip-over jet firing at the server's tick ({@link Interceptor#jet}): sent as it changes, with the position of the same
+     * tick (the server sends the move before the entity's data).
+     */
+    private static final EntityDataAccessor<Vector3f> JET = SynchedEntityData.defineId(InterceptorEntity.class, EntityDataSerializers.VECTOR3);
+    /** Client: jet changes by the server tick they arrived with ({@link ArrivalQueue#newest}), played out on the queue's clock. */
+    private final java.util.ArrayDeque<Jet> jets = new java.util.ArrayDeque<>();
+    /** Client: the jet at the server tick shown this client tick. */
+    private Vec3 jet = Vec3.ZERO;
+
+    private record Jet(long tick, Vec3 jet) {}
 
     public InterceptorEntity(EntityType<? extends InterceptorEntity> type, Level level) {
         super(type, level);
@@ -61,6 +75,25 @@ public class InterceptorEntity extends Entity implements IEntityWithComplexSpawn
         setXRot(a[1]);
         setDeltaMovement(f.direction().scale(f.speed()));
         age = f.age();
+        Vec3 j = f.jet();
+        entityData.set(JET, new Vector3f((float) j.x, (float) j.y, (float) j.z));
+    }
+
+    /**
+     * Client: the tip-over jet firing at the moment shown ({@link Interceptor#jet}: products' direction times share of full
+     * thrust), zero when none.
+     */
+    public Vec3 jet() {
+        return jet;
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (key.equals(JET) && level().isClientSide) {
+            Vector3f j = entityData.get(JET);
+            jets.add(new Jet(arrivals.newest(), new Vec3(j.x, j.y, j.z)));
+        }
     }
 
     public int age() {
@@ -73,6 +106,9 @@ public class InterceptorEntity extends Entity implements IEntityWithComplexSpawn
         if (level().isClientSide) {
             ArrivalQueue.Sample s = arrivals.next(getX(), getY(), getZ(), getYRot(), getXRot());
             if (s != null) lerpPositionAndRotationStep(1, s.x(), s.y(), s.z(), s.yRot(), s.xRot());
+            // a jet shows when the drawn missile reaches the server tick it fired at (before any position: at once)
+            double shown = arrivals.shown();
+            while (!jets.isEmpty() && (Double.isNaN(shown) || jets.peek().tick() <= shown)) jet = jets.poll().jet();
             age++;
             return;
         }
@@ -150,7 +186,9 @@ public class InterceptorEntity extends Entity implements IEntityWithComplexSpawn
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {}
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(JET, new Vector3f());
+    }
 
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {}

@@ -1424,7 +1424,7 @@ public final class FarBlasts {
     /**
      * The ground under cloud {@code e}'s low dust whose shape is at {@code at} (base-relative): its grid is read when it has none,
      * when the discs left or outgrew it, or after {@link LowGround#REFRESH_TICKS} ({@link LowGround.Reads}); until it ends the
-     * grid it replaces draws while it holds the discs, and a cloud without one lies on its own base. The crater its burst dug goes
+     * grid it replaces draws (past its edge as at its edge), and a cloud never read lies on its own base. The crater its burst dug goes
      * into it when it changes.
      */
     static void lowGround(Event e, float[] table, int at) {
@@ -1636,6 +1636,17 @@ public final class FarBlasts {
     private static int heroCandidates, heroCalls, heroEntered, heroLeft, heroSpentCalls;
     /** Client-thread time of {@link #heroes} since the last {@link #heroDescribe}: sum and worst call, ns. */
     private static long heroSpentNanos, heroSpentMax;
+
+    /** Diagnostics (the sandbox's per-frame trace): each live cloud's age, slot, slot share, wanted, drawn and volume share. */
+    public static String heroTrace(float partial) {
+        StringBuilder b = new StringBuilder();
+        for (Event e : EVENTS) {
+            if (!e.alive) continue;
+            b.append(String.format(Locale.ROOT, "[age %.1f slot %b hero %.2f wanted %b drawn %b share %.2f]",
+                    BlastTime.seconds(BlastTime.ticks(), e.born, partial), e.heroSlot, e.hero, e.heroWanted, drawn(e), e.volumeShare));
+        }
+        return b.toString();
+    }
 
     /** Scenario log: calls, events, slotted, written. */
     public static String heroDescribe() {

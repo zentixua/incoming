@@ -36,9 +36,12 @@ like motor loops: Minecraft cannot play louder than the file, so a quieter loop 
 the ceiling (peak-normalized to −1 dBFS, −21.6 LUFS, they lost 5.1 dB on 300 fires of 2 MW at 30 m — R10 review;
 `CraterFireTest.summedFiresPlayAsComputedUpToTheCeiling`). Clicks exceed RMS by 20–22 dB, while the ceiling-level file
 allows at most 12.5: a limiter with 10 ms release cuts them (deeper than 1 dB for 4–5 % of the time); crackling remains
-stronger than 483304. Ceiling applies to the sum of all quarters (`Quarters.volume`), not each: otherwise a fire field
-between two loops would be 3 dB above ceiling. Fire audibility is at the ear in the shared calibrated measure
-(`Sources.gain` → `Loudness.gain` > 0: at least one octave above background, `CraterFire.volume`), not file volume:
+stronger than 483304. Fires sum their real ear power and map once (`PowerMix`: one source alone plays as the law maps
+it; mapped one by one, N fires under the quarter law reached the ceiling with 37 fires at 30 m instead of ~1,500);
+masking fade and barrier gain are post-mapping factors weighted by power. Ceiling applies to the sum of all quarters
+(`Quarters.volume`), not each: otherwise a fire field between two loops would be 3 dB above ceiling. Fire audibility
+is at the ear in the shared calibrated measure (`CraterFire.ear` → `Loudness.fade` > 0: at least one octave above
+background), not file volume:
 the ceiling-level file is 8.1 dB louder, playback gain 2.54 times lower, and its `AUDIBLE` threshold cut a 2 MW fire's
 range from 1630 to 790 m (R11 review; `CraterFireTest.audibilityIsAtTheEarNotInTheFile` makes the same decision for
 the file and one 8.1 dB quieter). A tracked fire fades to the modeled masking boundary (0.2/2/20 MW, clear night, open
@@ -99,17 +102,29 @@ file changes.
   propeller from RPM, RPM ∝ entity speed; turbofan via Lighthill; solid rocket as a fraction of jet mechanical power;
   flow via Curle dipole), recording octaves (`sound/Spectra`, written by `build_sounds.py`) and path
   (`sound/Propagation`: ISO 9613-1 and -2 per octave, daytime shadow, octave background — audible while any octave
-  exceeds background). In-game `Loudness`: half decibels (like explosions), `ENGINE_LUFS` reference at `Loudness.REF`
-  (~126 dBA), quiet-night background at `VoiceBudget.AUDIBLE` relative to reference, ceiling `CEILING_LUFS` (near
-  explosion from 1 psi, ~137 dBA for motors). Loop and start files are at ceiling (`MOTOR_LUFS`, build events `MOTOR`;
-  MLRS launch rail exit 2 dB lower, separation pop and catapult at reference: never louder than `REF`); Minecraft volume
+  exceeds background); a moving source's convective amplification (`Noise.convective`, mean-square pressure × C⁻², C the
+  modified Doppler factor, 0 square to the path where flyovers are certified) in both `Hearing` (server) and `Emission`
+  (client), not for the ICBM. In-game `Loudness.Law.STRIKE`: a quarter of the decibels (`SLOPE`) between two anchors,
+  the quiet-night background at `BACKGROUND_LUFS` (between the day and night ambience players hear: AmbientSounds
+  measured in game) and `CEILING_LEVEL` (137 dBA) at the ceiling `CEILING_LUFS` (near explosion from 1 psi);
+  `ENGINE_LUFS` falls at `Loudness.REF` (~115 dBA). A steeper law left the background 20–30 dB under the ambience: a
+  Shahed-136 or cruise missile 80 m away played at the ambience itself, under a creeper's fuse at 3 m (Artem 10.12;
+  `LoudnessTest.passingEnginesPlayOverTheAmbience`). All engine layers sum their real ear power per law and map once
+  (`ClientSounds.mix`, `PowerMix`); a layer's recording share is power, masking and the projectile camera are
+  post-mapping factors. Blasts keep their own half-pressure-decibel
+  law (`BlastMix`, `Outdoor`): at 1 psi they already play as loud as vanilla TNT at 10–30 m. Loop and start files are at ceiling (`MOTOR_LUFS`, build events `MOTOR`;
+  MLRS launch rail exit 2 dB lower, separation pop and catapult at reference: never louder than `REF` where a player
+  can stand); Minecraft volume
   is `Loudness.motor`/`volume` (volume relative to reference × file volume); `VoiceBudget` chooses layers by volume
-  relative to reference. A file quieter than calculated clips volume below ceiling: in 3.5.0 all files were at reference,
-  so missile ignition within ~45 m of the launcher and booster roar within ~20 m sounded identical
+  relative to reference (`AUDIBLE`: a channel floor at −65 LUFS, not audibility). A file quieter than calculated clips
+  volume below ceiling: with all files at reference, missile ignition within ~45 m of the launcher and booster roar
+  within ~20 m sounded identical
   (`SoundAssetsTest.motorFilesAtTheirLoudness`, `LoudnessTest`). Starts at 25–45 m (probe scenes) are 5–10 dB quieter than
   3.4.1 for another reason: 3.4.1 mixed them by ear louder than a Shahed explosion at 50 m, while data gives a quieter
-  launch than explosion (PR #372). The nuke's ceiling remains the reference (`EngineSound.ceiling`,
-  `Sources.Source.ceilingLufs`), its sound unchanged. File-volume-only changes: `build_sounds.py --relevel` (no Freesound
+  launch than explosion (PR #372). The nuclear strike's sounds keep their own `Loudness.Law.NUCLEAR` (half the
+  decibels, 126.04 dBA at the reference, ceiling at the reference: `EngineSound.law`, `Sources.Source.law`,
+  `LoudnessTest.nuclearLawKeepsItsNumbers`), their sound unchanged; sirens fade out over a second once coasted
+  (`SirenSound.COASTED`). File-volume-only changes: `build_sounds.py --relevel` (no Freesound
   recordings). Distant sounds are near ones through `FAR_M` of air (`EngineSound.FAR_AIR`), distant high-cut filter
   applies only beyond that. The server chooses path recipients with the same calculation (`Hearing.audible`): do not
   raise volume “to make it audible”, which would desynchronize server and client. Weapon-specific sound numbers go
@@ -143,13 +158,26 @@ file changes.
   use one or the other, otherwise echo doubles. libsndfile crashes on one large Vorbis write; `build_sounds.py` writes
   chunks.
 - Explosion mix (`Mix`): game volume is half the decibels of total level at the ear; ceiling applies to the sum, not
-  each sound. Mapping sounds individually made speaker power add: Grad salvos at 30 blocks were 4–5 dB above ceiling,
-  hitting full scale (0 dBFS clips in RV1 run, 3.4.1 had 0–1). An explosion is one wave: perspectives of one recording
-  add by amplitude; separate recordings (chest hit, ear hit, echo, `Mix.Kind.APART`/`OWN`) by power (amplitude addition
-  left a 1 psi explosion 3 dB below ceiling — F4 review). Different explosions: total G = min(1, (Σ p²)^½), explosion
-  share is its real-life power share, Q_b = G·p_b²/Σp², each has its own factor k_b² = G·p_b/Σp² (`Mix.Blast.factor`;
-  common k² = G/Σp before 3.7.1 reduced everyone equally: a near blast over a hundred far ones lost 3 dB, and the far
-  ones together sounded equal to it — now −0.04 dB and −20 dB, `MixTest.nearStaysOverAHundredFar`). This is presentation
+  each sound. A blast's mix weight keeps growing above 1 psi up to the eardrum-rupture onset, 5 psi (`BlastMix.loudness`,
+  `TOP_PA`; layer and bomb-sound volumes over 1 before the factor): capped at 1 psi, every Grad hit within ~30 m would
+  weigh the same and a hit at 13 m would sound like one at 50 m (`MixTest.nearerArrivalStandsOutOfABarrage`); uncapped,
+  a point-blank B-2 would push everything else ~40 dB down. Mapped per sound, speaker power
+  adds: a Grad salvo at 30 blocks plays 4–5 dB above ceiling, reaching full scale. An explosion is one wave:
+  perspectives of one recording add by amplitude; separate recordings (chest hit, ear hit, echo,
+  `Mix.Kind.APART`/`OWN`) by power (amplitude addition leaves a 1 psi explosion 3 dB below ceiling). Different
+  explosions share one window gain L = min(1, 1/H), H = (Σ h_b²)^½, h_b a blast's peak so far held until the recordings it plays fall under
+  `Mix.FLOOR`, the strike law's quiet-night background (not the loudest variant: a 13.9 s variant at pitch 0.5 held
+  later blasts 5–9 dB down for seconds, `theChosenVariantEndsTheHold`) (attack, hold, release of a bus limiter). A hold to each
+  recording's end keeps a later blast 8–10 dB down behind a long inaudible tail (`aQuietTailHoldsNothing`); a fixed
+  2 s hold ends while a near blast's rumble still sits ~10 dB under its peak, and the release pumps that tail back to
+  the hit's level (`aLoneTailIsNeverLifted`). Share Q_b = L·p_b²/(Σp²)^½, factor k_b² = L·p_b/(Σp²)^½ (`Mix.Blast.factor`). So a blast alone
+  follows its recording's decay (`aBlastAloneFollowsItsDecay`), an added blast never raises another
+  (`aLaterBlastNeverRaisesAnEarlierOne`), a near blast over a hundred far ones is −0.04 dB from alone and the far ones
+  together −20 dB (`nearStaysOverAHundredFar`). With shares by pressure, a gain per blast cannot keep both the lone
+  decay and no-raise (a cap fixed at one blast's peak lets a later blast's arrival lift its tail); one shared gain
+  does. When H falls, L rises at `Mix.RELEASE` (0.3 dB/tick, the engines' `Ducking.RELEASE`) from where it is
+  (`staggeredEndsKeepTheReleaseGoing`); with nothing playing it returns at once. An echo rejoining its blast holds
+  only what it still plays. This is presentation
   (HDR audio window: Wwise, Frostbite), not recreating life: p is power after mapping over the largest window, masking
   is by loudness only. Perspectives and bomb sounds are ticking `ClientSounds.MixedShot` (volume read each tick,
   self-removes at recording end); ear hit and own-source echoes use `OwnSources.play(…, blast::factor)` each frame.
