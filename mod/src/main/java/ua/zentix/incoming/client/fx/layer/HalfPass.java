@@ -64,7 +64,7 @@ final class HalfPass {
     private static Plan PLAN = new Plan();
     /** Per sorted quad: may draw at half resolution, and its tiles x0, y0, x1, y1 (inclusive; x0 > x1 — off screen). */
     private static boolean[] soft = new boolean[0];
-    private static int[] tiles = new int[0];
+    private static int[] tiles = new int[0], trails = new int[0];
     private static int[] VIEWPORT = new int[4];
     /** Last frame: quads by kind and lays, for the scenario line. */
     private static int lastLow, lastFull, lastFlushes, lastScene = -1;
@@ -128,6 +128,14 @@ final class HalfPass {
          * screen), {@code soft[k]} — may draw at half resolution: fills {@link #where}.
          */
         void classify(boolean[] soft, int[] t, int n) {
+            classify(soft, t, null, n);
+        }
+
+        /**
+         * As {@link #classify(boolean[], int[], int)}, with each quad's trail ({@code trail[k]}: a ribbon's trail key, 0 — no
+         * trail; null — none at all): on every tile one trail draws in one pass ({@link #oneTrailOnePass}).
+         */
+        void classify(boolean[] soft, int[] t, @Nullable int[] trail, int n) {
             if (where.length < n) {
                 where = new int[Math.max(n, 2 * where.length)];
                 behind = new int[4 * where.length];
@@ -142,6 +150,7 @@ final class HalfPass {
                     for (int x = t[4 * k]; x <= t[4 * k + 2]; x++) cut[y * tilesX + x] = k;
                 }
             }
+            if (trail != null) oneTrailOnePass(t, trail, n);
             for (int k = 0; k < late; k++) {
                 if (!soft[k] || t[4 * k] > t[4 * k + 2]) {
                     where[k] = FRAME;
@@ -184,6 +193,87 @@ final class HalfPass {
 
         boolean laid(int i) {
             return (pending[i >>> 6] & 1L << (i & 63)) != 0;
+        }
+
+        /** Per tile (prefix sums, tilesX·tilesY + 1) the trail pieces over it: sorted places and trail keys, place order. */
+        private int[] tileStart = new int[0], entryPlace = new int[0], entryTrail = new int[0];
+        /** Trails already at full resolution on the tile being settled (a bit per key). */
+        private long[] full = new long[0];
+
+        /**
+         * One trail, one pass on each tile: where any piece of a trail draws at full resolution on a tile (a thin piece, one behind
+         * the tile's cut, one after the lay), the tile's cut moves up to that trail's nearest piece there, so all its pieces
+         * on the tile draw in the frame (and every soft quad behind them, the layer's order). A trail's pieces meet edge to
+         * edge at their nodes: one piece at half resolution beside its neighbour at full drew the node's edge through the
+         * upsampler's bilinear ramp against a sharp one, a thin light line across the trail at every flip (the root of a far
+         * column measures 23–30 px against {@link #WIDE}: three flips on one root). Raised this way a trail changes pass only
+         * on a tile line, where the upsampler never mixes tiles with different cuts and a tile holds whole half-resolution
+         * pixels. Repeated until no cut moves: a raised cut can bring another trail's piece to full resolution.
+         */
+        private void oneTrailOnePass(int[] t, int[] trail, int n) {
+            int count = tilesX * tilesY;
+            if (tileStart.length < count + 1) tileStart = new int[count + 1];
+            Arrays.fill(tileStart, 0, count + 1, 0);
+            int entries = 0;
+            for (int k = 0; k < n; k++) {
+                if (trail[k] == 0 || t[4 * k] > t[4 * k + 2]) continue;
+                for (int y = t[4 * k + 1]; y <= t[4 * k + 3]; y++) {
+                    for (int x = t[4 * k]; x <= t[4 * k + 2]; x++) tileStart[y * tilesX + x + 1]++;
+                }
+            }
+            for (int i = 0; i < count; i++) {
+                entries += tileStart[i + 1];
+                tileStart[i + 1] = entries;
+            }
+            if (entries == 0) return;
+            if (entryPlace.length < entries) {
+                entryPlace = new int[Math.max(entries, 2 * entryPlace.length)];
+                entryTrail = new int[entryPlace.length];
+            }
+            // fill in place order: each tile's run then lists its pieces far to near; tileStart[i] walks to tile i's end
+            for (int k = 0; k < n; k++) {
+                if (trail[k] == 0 || t[4 * k] > t[4 * k + 2]) continue;
+                for (int y = t[4 * k + 1]; y <= t[4 * k + 3]; y++) {
+                    for (int x = t[4 * k]; x <= t[4 * k + 2]; x++) {
+                        int e = tileStart[y * tilesX + x]++;
+                        entryPlace[e] = k;
+                        entryTrail[e] = trail[k];
+                    }
+                }
+            }
+            int words = (maxKey(trail, n) >>> 6) + 1;
+            if (full.length < words) full = new long[words];
+            for (int i = count - 1; i >= 0; i--) {
+                int from = i == 0 ? 0 : tileStart[i - 1], to = tileStart[i];
+                if (from == to) continue;
+                float c = cut[i];
+                while (true) {
+                    Arrays.fill(full, 0, words, 0);
+                    boolean anyFull = false;
+                    for (int e = from; e < to; e++) {
+                        int k = entryPlace[e];
+                        if (k <= c || k >= late) {
+                            full[entryTrail[e] >>> 6] |= 1L << (entryTrail[e] & 63);
+                            anyFull = true;
+                        }
+                    }
+                    if (!anyFull) break;
+                    float raised = c;
+                    for (int e = from; e < to; e++) {
+                        int k = entryPlace[e];
+                        if (k < late && k > raised && (full[entryTrail[e] >>> 6] & 1L << (entryTrail[e] & 63)) != 0) raised = k;
+                    }
+                    if (raised == c) break;
+                    c = raised;
+                }
+                cut[i] = c;
+            }
+        }
+
+        private static int maxKey(int[] trail, int n) {
+            int m = 0;
+            for (int k = 0; k < n; k++) m = Math.max(m, trail[k]);
+            return m;
         }
     }
 
@@ -301,10 +391,11 @@ final class HalfPass {
             if (soft.length < n) {
                 soft = new boolean[Math.max(n, 2 * soft.length)];
                 tiles = new int[4 * soft.length];
+                trails = new int[soft.length];
             }
             plan.begin((w + TILE - 1) / TILE, (h + TILE - 1) / TILE);
-            q.screen(viewProjection, w, h, TILE, WIDE, soft, tiles);
-            plan.classify(soft, tiles, n);
+            q.screen(viewProjection, w, h, TILE, WIDE, soft, tiles, trails);
+            plan.classify(soft, tiles, trails, n);
         }
         // nothing for the target (or no target): the layer as it always drew, without the half pass's fixed cost
         if (!usable(scene, w, h) || !plan.any || !begin(scene, w, h)) {

@@ -823,6 +823,25 @@ public final class FarSprites implements SmokeRibbons.Out {
         for (int j = 0; j <= n; j++) xs[k++] = hh + r * (-1 + 2.0 * j / n);
         java.util.Arrays.sort(xs, 0, k);
         for (int j = 0; j < k; j++) taus[j] = matter * (ramp((xs[j] + hh) / r) - ramp((xs[j] - hh) / r)) / (2 * hh);
+        // the two ramps' nodes fall together wherever the span 2h is near a multiple of a ramp step (end-on, h → 0, all of them):
+        // a piece between two such nodes, millimetres long and metres wide, folded into a bow-tie on screen and drew a line
+        // where it straddled a pixel row. They become one node at their middle, its depth keeping the matter of the pieces
+        // around it (the drawn profile is linear between nodes)
+        int m = 0;
+        for (int j = 0; j < k; j++) {
+            if (m == 0 || xs[j] - xs[m - 1] >= BLOB_MERGE * r) {
+                xs[m] = xs[j];
+                taus[m++] = taus[j];
+                continue;
+            }
+            double xa = m >= 2 ? xs[m - 2] : xs[m - 1], ta = m >= 2 ? taus[m - 2] : 0;
+            double xb = j + 1 < k ? xs[j + 1] : xs[j], tb = j + 1 < k ? taus[j + 1] : 0;
+            double x1 = xs[m - 1], t1 = taus[m - 1], x2 = xs[j], t2 = taus[j], xm = 0.5 * (x1 + x2);
+            double held = 0.5 * ((ta + t1) * (x1 - xa) + (t1 + t2) * (x2 - x1) + (t2 + tb) * (xb - x2));
+            xs[m - 1] = xm;
+            taus[m - 1] = xb > xa ? Math.max(0, (2 * held - ta * (xm - xa) - tb * (xb - xm)) / (xb - xa)) : 0.5 * (t1 + t2);
+        }
+        k = m;
         return k;
     }
 
@@ -861,6 +880,11 @@ public final class FarSprites implements SmokeRibbons.Out {
      * a piece seen end-on is as round along as across.
      */
     static final double BLOB_RAMP = Math.sqrt(5);
+    /**
+     * Nodes of {@link #blobNodes} nearer than this share of the ramp's half-length are one: a twentieth of a ramp piece (0.056σ);
+     * the merged profile keeps the matter and stays within 1 % of the peak depth ({@code TubeEndTest.blobNodesNeverFallTogether}).
+     */
+    static final double BLOB_MERGE = 0.025;
     /** Pieces of each {@link #blobNodes} ramp ({@link #blobPieces}): its smoothstep drawn linear is off by 0.035 of its depth. */
     static final int BLOB_RAMP_PIECES = 4;
     /** Screens below which a blob's fill is its bounding box ({@code RibbonShape.fill}): a thousand of them miss a tenth of a screen. */

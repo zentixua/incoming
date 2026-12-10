@@ -31,6 +31,32 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Projectile in the distance: shadow of the body and trail at any range, torch day and night, trail points by phases and packets. */
 class FarFlightViewTest {
+
+    /**
+     * An ICBM's oldest pad points seen from 1.5 km (the pad's chunk unloaded, no LOD tiles): the client's ground is
+     * unknown, so their clearance comes from the launch cloud's ground. Unbounded, the wander bent the column's foot,
+     * laid 2 m over the pad, 9–14 m down into the ground (a hook at the lowest tip); bounded, no seed and no age puts
+     * it under the ground.
+     */
+    @Test
+    void padPointsWithoutClientGroundStayAboveTheLaunchGround() {
+        double pad = 65, y = 66.99;
+        assertEquals(Double.POSITIVE_INFINITY, FarFlightView.clearance(y, Double.NaN, Double.NaN));
+        assertEquals(1.99, FarFlightView.clearance(y, Double.NaN, pad), 1e-9);
+        assertEquals(1.0, FarFlightView.clearance(y, 65.99, pad), 1e-9, "the client's own ground comes first");
+        double[] out = new double[3];
+        double unbounded = 0, bounded = Double.POSITIVE_INFINITY;
+        for (long seed = 0; seed < 64; seed++) {
+            for (double age = 0.5; age <= 15; age += 0.5) {
+                TrailModel.wander(seed * 0x9E3779B97F4A7C15L, 3, age, Stability.D, 8.2, 11, Double.POSITIVE_INFINITY, out);
+                unbounded = Math.min(unbounded, y + out[1] - pad);
+                TrailModel.wander(seed * 0x9E3779B97F4A7C15L, 3, age, Stability.D, 8.2, 11, FarFlightView.clearance(y, Double.NaN, pad), out);
+                bounded = Math.min(bounded, y + out[1] - pad);
+            }
+        }
+        assertTrue(unbounded < -3, "without a ground the foot goes under the pad: " + unbounded);
+        assertTrue(bounded > 0, "the foot stays above the pad: " + bounded);
+    }
     private static final double PIXEL = Math.toRadians(70) / 1080;
     private static final UUID ID = UUID.randomUUID();
 

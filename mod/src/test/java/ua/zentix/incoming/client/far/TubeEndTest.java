@@ -150,4 +150,74 @@ class TubeEndTest {
                 assertEquals(FarSprites.blobPeak(matter, sigma, h), peak, 0.06 * peak, "its centre depth, span " + h + " m at " + d + " m");
             }
     }
+
+    /**
+     * A blob's nodes never lie on top of each other: where the span 2h is near a multiple of a ramp step the two ramps' nodes fell
+     * together (end-on, h = 0, all of them), and the piece between them, millimetres long and metres wide, drew its full depth
+     * along a pixel row it straddled (a straight line across a launch column, a Grad salvo's capsules) and folded into a bow-tie.
+     * One node in their middle draws the same profile: against the unmerged nodes' profile within 1 % of the peak, the matter
+     * within 0.01 % (a merge at a tip leaves the depth there to the piece it no longer draws: 0.006 %).
+     */
+    @Test
+    void blobNodesNeverFallTogether() {
+        double sigma = 1.43, matter = 5, r = FarSprites.BLOB_RAMP * sigma;
+        double[] xs = new double[16], taus = new double[16];
+        double worstProfile = 0, worstMatter = 0, nearest = Double.MAX_VALUE;
+        for (int pieces : new int[]{1, FarSprites.BLOB_RAMP_PIECES}) {
+            for (int i = 0; i <= 40000; i++) {
+                double h = 4 * r * i / 40000.0;
+                // one piece a ramp only where the ramps lie apart (FarSprites.blobPieces)
+                if (pieces == 1 && h < r) continue;
+                int n = FarSprites.blobNodes(matter, sigma, h, pieces, xs, taus);
+                for (int k = 1; k < n; k++) nearest = Math.min(nearest, xs[k] - xs[k - 1]);
+                double[] ox = new double[16], ot = new double[16];
+                int on = unmerged(matter, sigma, h, pieces, ox, ot);
+                double peak = 0;
+                for (int k = 0; k < on; k++) peak = Math.max(peak, ot[k]);
+                for (int s = 0; s <= 400; s++) {
+                    double x = ox[0] + (ox[on - 1] - ox[0]) * s / 400.0;
+                    worstProfile = Math.max(worstProfile, Math.abs(polyline(xs, taus, n, x) - polyline(ox, ot, on, x)) / peak);
+                }
+                worstMatter = Math.max(worstMatter, Math.abs(held(xs, taus, n) / held(ox, ot, on) - 1));
+            }
+        }
+        System.out.printf(java.util.Locale.ROOT, "blob nodes: nearest %.4f r, profile off by %.4f of the peak, matter by %.5f%n", nearest / r,
+                worstProfile, worstMatter);
+        assertTrue(nearest >= FarSprites.BLOB_MERGE * r * (1 - 1e-9), "two nodes closer than the merge distance: " + nearest / r + " r");
+        assertTrue(worstProfile < 0.01, "profile off by " + worstProfile);
+        assertTrue(worstMatter < 1e-4, "matter off by " + worstMatter);
+    }
+
+    /** The nodes as laid without merging (both ramps' nodes, sorted). */
+    private static int unmerged(double matter, double sigma, double h, int n, double[] xs, double[] taus) {
+        double r = FarSprites.BLOB_RAMP * sigma, hh = Math.max(h, 1e-3 * r);
+        int k = 0;
+        for (int j = 0; j <= n; j++) xs[k++] = -hh + r * (-1 + 2.0 * j / n);
+        for (int j = 0; j <= n; j++) xs[k++] = hh + r * (-1 + 2.0 * j / n);
+        java.util.Arrays.sort(xs, 0, k);
+        for (int j = 0; j < k; j++) taus[j] = matter * (smooth((xs[j] + hh) / r) - smooth((xs[j] - hh) / r)) / (2 * hh);
+        return k;
+    }
+
+    private static double smooth(double u) {
+        double t = Math.clamp((u + 1) / 2, 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+
+    private static double polyline(double[] xs, double[] taus, int n, double x) {
+        if (x <= xs[0]) return taus[0];
+        for (int k = 1; k < n; k++) {
+            if (x <= xs[k]) {
+                double w = xs[k] - xs[k - 1];
+                return w > 0 ? taus[k - 1] + (taus[k] - taus[k - 1]) * (x - xs[k - 1]) / w : taus[k];
+            }
+        }
+        return taus[n - 1];
+    }
+
+    private static double held(double[] xs, double[] taus, int n) {
+        double held = 0;
+        for (int k = 1; k < n; k++) held += 0.5 * (taus[k] + taus[k - 1]) * (xs[k] - xs[k - 1]);
+        return held;
+    }
 }
