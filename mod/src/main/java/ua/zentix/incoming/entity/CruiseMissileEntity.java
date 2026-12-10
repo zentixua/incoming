@@ -110,6 +110,7 @@ public class CruiseMissileEntity extends StrikeProjectile {
         // Saved at a higher cruise speed (2.3.0 and earlier): now flies at the new one; route speed drops automatically
         // to cruise, but popup would retain the old speed. Remaining path in blocks is speed-independent (range).
         if (savedCruiseSpeed(tag) > AIR.cruiseSpeed()) speed = Math.min(speed, AIR.cruiseSpeed());
+        autopilot.load(tag.getCompound("autopilot"));
     }
 
     /** Saved cruise speed; without {@code cruise_speed}, 2.3.0 and earlier. */
@@ -122,5 +123,8 @@ public class CruiseMissileEntity extends StrikeProjectile {
     protected void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putDouble("cruise_speed", AIR.cruiseSpeed());
+        CompoundTag a = new CompoundTag();
+        autopilot.save(a);
+        tag.put("autopilot", a);
     }
 }

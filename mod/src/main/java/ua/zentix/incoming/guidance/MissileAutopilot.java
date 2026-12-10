@@ -1,5 +1,6 @@
 package ua.zentix.incoming.guidance;
 
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.strike.WeaponSpec;
@@ -26,8 +27,7 @@ public final class MissileAutopilot {
 
     /**
      * Arrival angle of the dive in progress, degrees below the horizon: the declared one, or the steepest a short
-     * approach still reaches when it commits ({@link #fly}); NaN outside the dive. Unsaved: a dive resumed after loading
-     * holds the line it is on.
+     * approach still reaches when it commits ({@link #fly}); NaN outside the dive.
      */
     private double arrival = Double.NaN;
 
@@ -39,6 +39,26 @@ public final class MissileAutopilot {
     /** Flying past the target to come back to it ({@link Autopilot.Reapproach}), held from the last tick. */
     public boolean extending() {
         return reapproach.extending();
+    }
+
+    /**
+     * The decisions of this approach (reapproach latch, sightline, arrival angle): an off-world flight goes on as a copy
+     * made from the save at every edge of ticking chunks ({@code VirtualFlights.park}).
+     */
+    public void save(CompoundTag tag) {
+        CompoundTag r = new CompoundTag();
+        reapproach.save(r);
+        tag.put("reapproach", r);
+        CompoundTag s = new CompoundTag();
+        sight.save(s);
+        tag.put("sight", s);
+        if (!Double.isNaN(arrival)) tag.putDouble("arrival", arrival);
+    }
+
+    public void load(CompoundTag tag) {
+        reapproach.load(tag.getCompound("reapproach"));
+        sight.load(tag.getCompound("sight"));
+        arrival = tag.contains("arrival") ? tag.getDouble("arrival") : Double.NaN;
     }
 
     public MissileAutopilot(WeaponSpec.Airframe air) {
@@ -97,11 +117,12 @@ public final class MissileAutopilot {
             if (c.speed() >= air.cruiseSpeed() * 0.95 && c.phaseAge() > 40) c.setPhase(FlightPhase.CRUISE);
         }
         // Target inside turning circle (moved sideways during attack, retargeted, player teleported): cancel
-        // attack, continue straight until target leaves the circle, then approach again. A dive judges by its own envelope.
+        // attack, continue straight until target leaves the circle, then approach again. A dive judges by its own envelope,
+        // also while it is still flown after the dive ended (FlightController.flown).
         boolean diving = c.phase() == FlightPhase.TERMINAL;
         Autopilot.Turn turn = diving ? diveTurn : cruiseTurn;
         WeaponSpec.Attack attack = air.attack();
-        boolean outOfTurn = reapproach.update(c, nav, n, attack.reattackMin(), air.reachPad(), turn.envelope(), finalLeg);
+        boolean outOfTurn = reapproach.update(c, nav, n, attack.reattackMin(), air.reachPad(), c.flight().flown(turn.envelope()), finalLeg);
         if (outOfTurn && (c.phase() == FlightPhase.TERMINAL || c.phase() == FlightPhase.POP_UP)) c.setPhase(FlightPhase.CRUISE);
         // The attack is flown in the vertical plane: it starts once the turn onto the target is done (a pop-up pulls
         // with the whole limit and would leave the turn none). A missile still turning at the pop-up range pops up
