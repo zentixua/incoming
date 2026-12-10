@@ -110,7 +110,7 @@ final class Mix {
          */
         double played(double age) {
             double m = 0, step = 1 / Math.max(pitch, 1e-6);
-            for (int j = 0; j <= WINDOW_TICKS; j++) m = Math.max(m, at(energy, age + j * step));
+            for (int j = 0; j < WINDOW_TICKS; j++) m = Math.max(m, at(energy, age + j * step));
             return volume * volume * m / CEILING;
         }
 
@@ -247,10 +247,13 @@ final class Mix {
             }
             squares = new double[(int) (last - base + 1)];
             double h = 0;
+            boolean released = false;
             for (int i = 0; i < squares.length; i++) {
                 double p = base + i < from ? 0 : power(base + i);
-                // under the floor by the recording it plays, not the loudest variant's longer tail
-                h = base + i < from || power(base + i, true) < FLOOR ? p : Math.max(h, p);
+                // under the floor by the recording it plays, not the loudest variant's longer tail; once under it, a
+                // tail hovering at the floor does not hold again
+                if (base + i >= from && !released && power(base + i, true) < FLOOR && h > 0) released = true;
+                h = released || base + i < from ? p : Math.max(h, p);
                 squares[i] = h * h;
             }
             silent = false;
