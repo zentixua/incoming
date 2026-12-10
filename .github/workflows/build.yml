@@ -321,7 +321,7 @@ jobs:
           PULSE_SERVER: unix:/nonexistent/incoming-no-audio
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y xvfb libgl1-mesa-dri libopenal1
+          sudo apt-get install -y xvfb libgl1-mesa-dri libopenal-dev
           python3 tools/clean_install.py mod/build/libs/incoming-*.jar --client
       - name: Clean installation logs
         if: always()

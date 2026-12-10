@@ -120,6 +120,30 @@ class HeroShapeTest {
         return x * x;
     }
 
+    /**
+     * The cap rolls up by its own vortex's turn, ln(R/R0)/(α·b) of the model's radius, over its fuel ball's burning: smoothly, a
+     * tick at a time, and never back. A turn by ln(z/z0) of the centre's height (R = αz, not this model's R = R0 + αΔz) rolled a
+     * Grad or Lancet cap up in a tick inside its glow; tied to the rise to the apex (π/N), a cap stayed a ball for minutes.
+     */
+    @Test
+    void capRollsUpOverItsBurning() {
+        double b = CloudModel.ALPHA * (1 - HeroShape.RING * HeroShape.TORUS_MAX);
+        for (WeaponType w : new WeaponType[]{WeaponType.DRONE, WeaponType.MISSILE, WeaponType.ROCKET, WeaponType.LOITER}) {
+            CloudModel m = new CloudModel(BlastSource.of(w, false), CloudModel.Air.STANDARD);
+            double rolled = Double.NaN, last = 0;
+            for (double t = 0; t <= 60; t += 0.05) {
+                double torus = HeroShape.torus(m, t);
+                double u = Math.min(1, Math.log(m.radius(t) / m.radius(0)) / b / HeroShape.ROLLED);
+                assertEquals(HeroShape.TORUS_MAX * u * u * (3 - 2 * u), torus, 1e-9, w + " the vortex law at " + t);
+                assertTrue(torus >= last - 1e-9 && torus - last < 0.1, w + " a tick's step at " + t + ": " + (torus - last));
+                if (Double.isNaN(rolled) && torus >= 0.95 * HeroShape.TORUS_MAX) rolled = t;
+                last = torus;
+            }
+            System.out.printf(java.util.Locale.ROOT, "ROLLUP %s rolled %.2f s, burning %.2f s%n", w, rolled, m.burnSeconds);
+            assertTrue(rolled > 0.3 * m.burnSeconds && rolled < 2 * m.burnSeconds + 1, w + " rolls up over its burning: " + rolled);
+        }
+    }
+
     /** The cap profile's volume falls continuously from the plateau ball (3.88 R³) as the ring rolls up. */
     @Test
     void ballVolumeIsThePlateau() {
