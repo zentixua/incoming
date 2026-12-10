@@ -300,6 +300,11 @@ public final class Warheads {
             return job.stats.replans;
         }
 
+        /** Blocks a plan had already dropped when it was found stale. */
+        public int droppedByStalePlans() {
+            return job.stats.droppedByStale;
+        }
+
         /** Run {@code r} on the server thread when the solve is in and before anything falls (tests: change the world then). */
         public void beforeFall(Runnable r) {
             job.beforeFall = r;

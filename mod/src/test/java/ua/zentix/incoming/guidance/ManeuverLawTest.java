@@ -317,6 +317,68 @@ class ManeuverLawTest {
     }
 
     /**
+     * A dive cancelled by the aim jumping inside the turn circle, or by a retarget, hands the dive envelope over whole:
+     * while it is flown the roll never grows (skid-to-turn), and the cruise envelope takes over only once the dive's own
+     * law has brought the acceleration strictly inside it: a handover on or past the cruise limit leaves the cruise law
+     * to cut the load in one tick (a Shahed cancelled 15 ticks into its dive: from −5.3 g to −2.0 g as its nose comes
+     * level).
+     */
+    @Test
+    void cancelledDiveHandsOverWhole() {
+        List<String> faults = new ArrayList<>();
+        int handovers = 0;
+        for (boolean missileWeapon : new boolean[] {false, true}) {
+            WeaponSpec.Airframe air = (missileWeapon ? WeaponSpec.MISSILE : WeaponSpec.DRONE).airframe();
+            WeaponSpec.Envelope cruise = air.handling().cruise();
+            for (int after = 3; after <= 30; after += 3) {
+                for (int jump : missileWeapon ? new int[] {150, 0} : new int[] {40, 60, 90}) {
+                    boolean retarget = jump == 0;
+                    String name = String.format(Locale.ROOT, "%s cancelled %d ticks in %s", missileWeapon ? "missile" : "Shahed", after, retarget ? "by retarget" : "by a " + jump + "-block jump");
+                    Vec3 aim = new Vec3(0, 64.5, 0);
+                    Vec3 start = new Vec3(0, 0, missileWeapon ? -3000 : -1200);
+                    DroneAutopilot drone = missileWeapon ? null : new DroneAutopilot(air);
+                    MissileAutopilot missile = missileWeapon ? new MissileAutopilot(air) : null;
+                    double y = drone != null ? drone.airborneAltitude(start, aim, 64) : missile.airborneAltitude(aim, 64);
+                    AutopilotPropertiesTest.Model c = new AutopilotPropertiesTest.Model((x, z) -> 64, new Vec3(start.x, y, start.z), air.cruiseSpeed());
+                    c.flight.set(FlightController.anglesTo(start, aim)[0], 0);
+                    int dived = -1;
+                    boolean handed = false;
+                    for (c.tick = 0; c.tick < 3000; c.tick++) {
+                        if (dived < 0 && c.phase == FlightPhase.TERMINAL) dived = c.tick;
+                        if (dived >= 0 && c.tick == dived + after) {
+                            if (retarget) missile.retarget(c, aim = aim.add(600, 0, 0));
+                            else aim = aim.add(jump, 0, 0);
+                        }
+                        boolean diveFlown = c.flight.diving();
+                        double normal0 = c.flight.normal();
+                        float bank0 = c.flight.bank();
+                        if (drone != null) drone.fly(c, aim, aim, true);
+                        else missile.fly(c, aim, aim, true);
+                        if (dived >= 0 && c.tick > dived + after) {
+                            boolean cruiseFlown = !c.flight.diving();
+                            if (!cruiseFlown && Math.abs(c.flight.bank()) > Math.abs(bank0) + 1e-6)
+                                faults.add(String.format(Locale.ROOT, "%s tick %d: roll grew to %.2f° under the dive envelope", name, c.tick, c.flight.bank()));
+                            if (diveFlown && cruiseFlown) {
+                                handed = true;
+                                double normal = c.flight.normal();
+                                if (Math.abs(normal) >= cruise.accel() - 1e-9)
+                                    faults.add(String.format(Locale.ROOT, "%s tick %d: handed over at %.2f g (%.2f g a tick before), on or past the cruise limit %.2f g",
+                                            name, c.tick, normal / Ballistics.GRAVITY, normal0 / Ballistics.GRAVITY, cruise.accel() / Ballistics.GRAVITY));
+                            }
+                        }
+                        if (c.pos.distanceTo(aim) <= c.speed + air.reachPad() || c.pos.y < 64) break;
+                        c.pos = c.pos.add(c.flight.forward().scale(c.speed));
+                    }
+                    if (dived < 0) faults.add(name + ": never dived");
+                    if (handed) handovers++;
+                }
+            }
+        }
+        assertTrue(faults.isEmpty(), String.join("\n", faults));
+        assertTrue(handovers >= 3, "cancelled dives handed over to cruise: " + handovers);
+    }
+
+    /**
      * One airframe at two speeds in a sustained level turn: the load reaches its limit at both, and the radius is
      * v²/a, so it grows with the square of the speed.
      */

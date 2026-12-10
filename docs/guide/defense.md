@@ -60,7 +60,8 @@ target's owner joins the team while a missile chases it, the missile blows itsel
 
 The block itself is the radar cabin. Four missile canisters stand upright on top of it, so the whole SAM is about five
 and a half blocks tall. An interceptor is thrown out of its canister straight up by gas with a loud pop and a puff of grey gas, unpowered. Clear of
-the canister, it smoothly tips its nose over toward the target as it rises; about 30 m up its motor lights in the air, and it curves
+the canister, small side jets near its nose fire in short white puffs: the first swings the nose over toward the target as it
+rises, and on a larger turn a second on the other side stops the swing; about 30 m up its motor lights in the air, and it curves
 onto its course toward the point where it will meet the target. The motor lights 1.35 s after
 launch, so the SAM has a minimum range: a Shahed it first fires on when the Shahed is already within about 50 blocks (popping up from
 behind a hill straight at it) gets through.
