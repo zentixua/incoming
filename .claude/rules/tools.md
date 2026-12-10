@@ -111,9 +111,9 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
     mushroom_stem_floor_gl.py [checkout] ← the stem's extinction along rays 5° up and 5° down from eyes under ground zero's ground
                                            (mushLine, mushGap, mushMean as shipped): the same stem both ways at every depth. CI
                                            “Компилятор AMD”, run by dust_wall_gl.py.
-    hero_front_gl.py [checkout]          ← fx.vsh pall() as shipped over a synthetic screen grid holding a cloud of optical
+    hero_front_gl.py [checkout]          ← fx.vsh pall() and fx.fsh heroFrontAt as shipped over a synthetic screen grid holding a cloud of optical
                                            depth 2: a quad's point behind it passes e^-2, in front all, beside it all, no grid
-                                           all (fails where pall() ignores strike smoke). CI “Компилятор AMD”.
+                                           all (fails where the quads ignore strike smoke). CI “Компилятор AMD”.
     heat_shimmer_gl.py [--checkout D]    ← fx_heat on llvmpipe with a frame copy of pixel coordinates (output = exact shift):
                                            two frames 1/30 s apart, a still camera; small fires, the 100-strike bench's
                                            crater fires and a firestorm map with no fire near the camera; exit 1 if a pixel

@@ -1,7 +1,8 @@
 # /// script
 # dependencies = ["pyopengl", "numpy"]
 # ///
-"""Strike smoke hides what lies behind it: the shipped layer quads' front law (fx.vsh pall, pall_front.glsl heroFrontThrough)
+"""Strike smoke hides what lies behind it: the shipped layer quads' front law (fx.vsh pall and heroClip, fx.fsh hero_front.glsl
+heroFrontAt per fragment)
 on Mesa llvmpipe, no game or GPU.
 
     uv run tools/hero_front_gl.py [checkout]
@@ -46,7 +47,8 @@ out vec4 fragColor;
 %s
 void main() {
     // column i: the eye-relative point Probe[i].xyz
-    fragColor = vec4(pall(Probe[int(gl_FragCoord.x)].xyz), 0.0, 0.0, 1.0);
+    vec3 p = Probe[int(gl_FragCoord.x)].xyz;
+    fragColor = vec4(pall(p) * heroFrontAt(%s), 0.0, 0.0, 1.0);
 }
 """
 
@@ -94,8 +96,11 @@ def view_projection():
 def main():
     context()
     pall = shipped(root / "mod/src/main/resources/assets/incoming/shaders/core/fx.vsh", "float pall(vec3 p)")
+    # the quad's place as fx.vsh hands it to the fragment (heroClip), with its point as p
+    vsh = (root / "mod/src/main/resources/assets/incoming/shaders/core/fx.vsh").read_text()
+    clip = vsh[vsh.index("heroClip = (DwViewProj"):].split("=", 1)[1].split(";", 1)[0].replace("Position / unfold", "p").strip()
     program = namespace["compileProgram"](namespace["compileShader"](VERTEX, g.GL_VERTEX_SHADER),
-                                          namespace["compileShader"](namespace["expand"](FRAGMENT % pall), g.GL_FRAGMENT_SHADER),
+                                          namespace["compileShader"](namespace["expand"](FRAGMENT % (pall, clip)), g.GL_FRAGMENT_SHADER),
                                           validate=False)
     vp = view_projection()
     # a point at the screen's left-half centre (x −0.5 in NDC) or right-half centre (+0.5) at view depth d
