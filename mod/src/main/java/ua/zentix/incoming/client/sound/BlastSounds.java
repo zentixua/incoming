@@ -581,14 +581,18 @@ public final class BlastSounds {
         if (v >= AUDIBLE) bomb(ModSounds.BOMB_QUAKE.get(), pos, v, 0.8f);
     }
 
-    /** Playback volume of a {@code fileLufs} recording for pressure {@code pa} at the ear ({@link BlastMix#loudness}). */
+    /**
+     * Volume of a {@code fileLufs} bomb recording for pressure {@code pa} at the ear, before the mix
+     * ({@link BlastMix#loudness}): over 1 above the ceiling, like blast layers ({@link BlastMix#at}); the mix factor
+     * brings it under.
+     */
     static float byPressure(double pa, double fileLufs) {
-        return BlastMix.gain(BlastMix.loudness(pa) - fileLufs);
+        return BlastMix.uncapped(BlastMix.loudness(pa) - fileLufs);
     }
 
     /** Playback volume of a {@code fileLufs} recording for blast {@code s} at the near model's edge ({@link Outdoor#NEAR}). */
     static float atNear(BlastSource s, double fileLufs) {
-        return byPressure(BlastMix.pressure(s, Outdoor.NEAR), fileLufs);
+        return BlastMix.gain(BlastMix.loudness(BlastMix.pressure(s, Outdoor.NEAR)) - fileLufs);
     }
 
     private static Vec3 ear() {

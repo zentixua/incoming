@@ -56,7 +56,7 @@ public final class HearingModel {
     /** High-frequency shift at 5 psi, dB. */
     static final double TRAUMA_SHIFT = 50;
     /** Eardrum rupture threshold pressure, kPa (5 psi). */
-    static final double RUPTURE_ONSET_KPA = BlastModel.kpa(5);
+    public static final double RUPTURE_ONSET_KPA = BlastModel.kpa(5);
     /** Low-frequency fraction of high-frequency shift. */
     static final double LOW_SHARE = 1 / 3.0;
     /** Hour when the recovery line starts (2 minutes); blasts within this many hours form one dose ({@link Ear}). */

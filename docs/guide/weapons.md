@@ -572,8 +572,9 @@ ordinary Minecraft fire and look like any other fire in your game: vanilla, or t
 draws it. Incoming draws no smoke over fire on blocks, whatever started it; a nuclear detonation's burning city is part
 of the detonation and has its own firestorm.
 
-In a big raid each blast is heard as its share of the din: the nearest one sounds about as loud as it would alone, the
-far ones lie under it about as much quieter as in life and come back up once it has faded. When more blasts sound at
+In a big raid each blast is heard as its share of the din: the nearest one sounds about as loud as it would alone, a
+nearer hit stands out over farther ones, and the far ones lie under it while it can still be heard, then come back up
+within a second or two. When more blasts sound at
 once than the game has sound channels for, the quietest stop being separate sounds and merge into a low rumble around
 you, just as loud.
 

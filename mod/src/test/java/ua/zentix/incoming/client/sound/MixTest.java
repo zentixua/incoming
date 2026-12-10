@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Mixture of explosions ({@link Mix}): the volume in the game is half the decibels of the total level, the ceiling is the sum, the share of each
- *  explosion is its share of power in life (Q_b = G·p_b²/Σp²). The "Grad" salvo in 30 blocks (look gate scene grad-day/grad-night)
+ *  explosion is its share of power in life (Q_b = L·p_b²/(Σp²)^½, one window gain L). The "Grad" salvo in 30 blocks (look gate scene grad-day/grad-night)
  *  from real recordings is not higher than the ceiling (in 3.5.x - at 4–5 dB higher and cuts at full scale); near over a hundred distant
  *  sounds like one.
  */
@@ -106,13 +106,251 @@ class MixTest {
         assertEquals(40, db(nearHeard / farOne), 0.1, "each distant one - for a life difference (0,01/1)²");
         assertEquals(20, db(nearHeard / farAll), 0.1, "all distant ones together - 1% of the power of the near one");
         assertEquals(1, mix.heard(), 1e-6, "amount - ceiling");
-        // near verse: a hundred distant ones are like a hundred equals, each with 1/√100
-        mix.at(30);
+        // near verse: a hundred distant ones are like a hundred equals, each with 1/√100, after the window's release
+        for (int t = 6; t <= 22; t++) mix.at(t);
         assertEquals(0.1, mix.heard(), 1e-6);
         assertEquals(0.1, far.get(0).factor() * far.get(0).factor(), 1e-6);
     }
 
-    /** The sum of shares is G and not higher than the ceiling, the ratio of shares is the square of the power ratio (vital difference). */
+    /**
+     * Inside a barrage at the ceiling a nearer arrival stands out (Artem 07.12: Grad rockets at 13–50 m, "13 m sounds
+     * like 50 m"): ten Grad bursts 50 m away fill the ceiling, then one lands 13 m away. Its share is its pressure
+     * share by the same half-decibel law above 1 psi as below; with each blast's weight capped at 1 psi, the 13 m
+     * burst would stand only 4.7 dB over a 50 m one.
+     */
+    @Test
+    void nearerArrivalStandsOutOfABarrage() {
+        BlastSource rocket = BlastSource.of(WeaponType.ROCKET, false);
+        float[] e = flat(1, 40);
+        Mix mix = new Mix();
+        Mix.Blast far = null;
+        for (int i = 0; i < 10; i++) far = blast(mix, 0, BlastMix.at(rocket, 50), e);
+        Mix.Blast near = blast(mix, 0, BlastMix.at(rocket, 13), e);
+        mix.at(1);
+        double pressures = 20 * Math.log10(BlastMix.pressure(rocket, 13) / BlastMix.pressure(rocket, 50));
+        assertEquals(1, mix.heard(), 1e-6, "the barrage fills the ceiling");
+        // perspective shares differ by distance (air, crack): within a decibel of the pressure share
+        assertEquals(pressures, db(near.heard() / far.heard()), 1, "13 m over 50 m by its pressure share");
+        assertTrue(db(near.heard() / far.heard()) > 10, "13 m over 50 m: " + db(near.heard() / far.heard()) + " dB");
+    }
+
+    private static Mix.Blast blast(Mix mix, double tick, BlastMix.Layers l, float[] e) {
+        Mix.Blast b = mix.blast(tick);
+        b.add(new Mix.Layer(e, 1, l.near()));
+        b.add(new Mix.Layer(e, 1, l.mid()));
+        b.add(new Mix.Layer(e, 1, l.far()));
+        b.add(new Mix.Layer(e, 1, l.sub(), true));
+        return b;
+    }
+
+    /**
+     * A blast alone above 1 psi (a Grad at 13 m, the B-2 charge) plays at the ceiling at its peak and then follows its
+     * recording's decay: the window holds its peak for its life (a window following the current power would hold a
+     * blast 12 dB over the ceiling flat for its first 12 dB of decay).
+     */
+    @Test
+    void aBlastAloneFollowsItsDecay() {
+        float[] decay = new float[40];
+        for (int i = 0; i < decay.length; i++) decay[i] = (float) (Mix.CEILING * Math.pow(10, -i / 10.0));
+        for (double over : new double[]{0, 12, 20}) {
+            Mix mix = new Mix();
+            Mix.Blast b = mix.blast(0);
+            b.add(new Mix.Layer(decay, 1, Math.pow(10, over / 20)));
+            for (int t = 0; t < 30; t++) {
+                mix.at(t);
+                assertEquals(-t, db(b.heard()), 0.01, over + " dB over 1 psi, tick " + t + ": its recording's decay from the ceiling");
+            }
+        }
+    }
+
+    /** Envelope decaying {@code dbPerTick} from {@code peak} (power against the ceiling at volume 1). */
+    private static float[] decay(double peak, double dbPerTick, int ticks) {
+        float[] e = new float[ticks];
+        for (int i = 0; i < ticks; i++) e[i] = (float) (Mix.CEILING * peak * Math.pow(10, -dbPerTick * i / 10));
+        return e;
+    }
+
+    /**
+     * A blast added later never raises one already in the mix, at any tick of its life: random barrages of decaying
+     * blasts above and below 1 psi, each heard with and without the ones that start after it; the first case is a
+     * blast 12 dB over the ceiling, 9 dB into its tail, then one at 0.5.
+     */
+    @Test
+    void aLaterBlastNeverRaisesAnEarlierOne() {
+        Random r = new Random(10_12_2026L);
+        for (int trial = 0; trial < 300; trial++) {
+            int n = trial == 0 ? 2 : 2 + r.nextInt(12);
+            double[] at = new double[n], peak = new double[n], fall = new double[n];
+            for (int i = 0; i < n; i++) {
+                at[i] = trial == 0 ? 9 * i : (i == 0 ? 0 : at[i - 1] + r.nextInt(30));
+                peak[i] = trial == 0 ? (i == 0 ? 16 : 0.5) : Math.pow(10, 3 * r.nextDouble() - 2);
+                fall[i] = trial == 0 ? 1 : 0.2 + 2 * r.nextDouble();
+            }
+            for (int first = 0; first < n - 1; first++) {
+                // the mix up to and including blast `first`, and the full mix, both run tick by tick as in game
+                Mix alone = new Mix(), all = new Mix();
+                Mix.Blast a = null, b = null;
+                int next = 0, last = (int) at[n - 1] + 60;
+                for (int t = 0; t <= last; t++) {
+                    alone.at(t);
+                    all.at(t);
+                    for (; next < n && at[next] <= t; next++) {
+                        float[] e = decay(peak[next], fall[next], 60);
+                        if (next <= first) {
+                            Mix.Blast x = alone.blast(t);
+                            x.add(new Mix.Layer(e, 1, 1));
+                            if (next == first) a = x;
+                        }
+                        Mix.Blast y = all.blast(t);
+                        y.add(new Mix.Layer(e, 1, 1));
+                        if (next == first) b = y;
+                    }
+                    if (a == null) continue;
+                    double without = a.heard(), with = b.heard();
+                    assertTrue(with <= without * (1 + 1e-9) + 1e-15, "trial " + trial + ", blast " + first + ", tick " + t + ": "
+                            + db(with / without) + " dB louder with later blasts");
+                }
+            }
+        }
+    }
+
+    /**
+     * The window holds the loudest blast's peak while its recording plays, then rises at {@link Mix#RELEASE} dB a
+     * tick, never at once; the ceiling holds at every tick.
+     */
+    @Test
+    void windowReleasesAtTheDuckRate() {
+        Mix mix = new Mix();
+        Mix.Blast loud = mix.blast(0), quiet = mix.blast(0);
+        loud.add(new Mix.Layer(flat(16, 20), 1, 1));
+        quiet.add(new Mix.Layer(flat(0.5, 200), 1, 1));
+        mix.at(5);
+        assertEquals(1, mix.heard(), 1e-9);
+        double top = Math.sqrt(16 * 16 + 0.5 * 0.5);
+        for (int t = 6; t < 20; t++) mix.at(t);
+        assertEquals(0.5 * 0.5 / (top * top), quiet.heard(), 1e-6, "the window holds the loud blast's peak while it plays");
+        mix.at(20);
+        assertEquals(0.5 / top * Math.pow(10, Mix.RELEASE / 10), quiet.heard(), 1e-6, "its recording ended: the window rises from this tick");
+        double last = quiet.heard();
+        int t = 21;
+        for (; quiet.heard() < 0.5 * (1 - 1e-6) && t < 200; t++) {
+            mix.at(t);
+            assertTrue(mix.heard() <= 1 + 1e-9);
+            double step = db(quiet.heard() / last);
+            assertTrue(step >= -1e-9 && step <= Mix.RELEASE + 1e-6, "tick " + t + ": " + step + " dB");
+            last = quiet.heard();
+        }
+        assertEquals(20 + Math.ceil(db(top) / Mix.RELEASE), t - 1, 1, "12 dB at the release rate");
+        assertEquals(0.5, quiet.heard(), 1e-6, "alone it plays as is");
+    }
+
+    /**
+     * A loud blast whose recording goes on under the background ({@link Mix#FLOOR}) no longer holds the window: a
+     * blast after it plays as alone once the release is over (a Grad at 13 m held a 50 m one 7.8 dB down 5 s later,
+     * a cruise missile at 5 m a Grad 9.7 dB down 10 s later, with tails 38–89 dB under their peaks).
+     */
+    @Test
+    void aQuietTailHoldsNothing() {
+        float[] e = new float[400];
+        java.util.Arrays.fill(e, (float) (0.001 * Mix.CEILING));
+        java.util.Arrays.fill(e, 0, 10, (float) (10 * Mix.CEILING));
+        Mix mix = new Mix();
+        mix.blast(0).add(new Mix.Layer(e, 1, 1));
+        for (int t = 1; t <= 9; t++) mix.at(t);
+        assertEquals(0.1, mix.gain(), 1e-6, "held at the loud part's peak");
+        Mix.Blast later = mix.blast(80);
+        later.add(new Mix.Layer(flat(0.5, 100), 1, 1));
+        for (int t = 81; t < 120; t++) mix.at(t);
+        assertEquals(0, db(later.heard() / 0.5), 0.01, "the quiet tail no longer holds the window");
+        assertTrue(mix.heard() <= 1 + 1e-9);
+    }
+
+    /**
+     * The floor is judged on the recording that plays, not the loudest variant: a short variant at pitch 0.5 under a
+     * long loudest one (bomb or cruise missile mid perspective: 13.9 s variant) stops holding when it goes quiet
+     * (a Grad at 50 m 12–16 s after a bomb at 50 m played 9.2 dB down).
+     */
+    @Test
+    void theChosenVariantEndsTheHold() {
+        float[] longest = new float[300], chosen = new float[300];
+        java.util.Arrays.fill(longest, 0, 10, (float) (10 * Mix.CEILING));
+        java.util.Arrays.fill(longest, 10, 300, (float) (0.1 * Mix.CEILING));
+        java.util.Arrays.fill(chosen, 0, 10, (float) (10 * Mix.CEILING));
+        java.util.Arrays.fill(chosen, 10, 300, (float) (1e-5 * Mix.CEILING));
+        Mix mix = new Mix();
+        mix.blast(0).add(new Mix.Layer(longest, chosen, 0.5f, 1, Mix.Kind.VIEW, 0));
+        for (int t = 1; t < 100; t++) mix.at(t);
+        Mix.Blast later = mix.blast(100);
+        later.add(new Mix.Layer(flat(0.5, 60), 1, 1));
+        mix.at(101);
+        assertEquals(0, db(later.heard() / 0.5), 0.2, "the quiet chosen recording holds nothing");
+    }
+
+    /**
+     * A blast alone is never lifted while it can be heard: a rumble plateau 10 dB under a peak 10 dB over the ceiling
+     * (a cruise missile at 5 m, a 2.4 t bomb at 3 m) plays 10 dB under the hit for as long as it lasts, then drops
+     * under the background; the window rises only there.
+     */
+    @Test
+    void aLoneTailIsNeverLifted() {
+        float[] e = new float[200];
+        java.util.Arrays.fill(e, 0, 5, (float) (10 * Mix.CEILING));
+        java.util.Arrays.fill(e, 5, 150, (float) (1 * Mix.CEILING));
+        java.util.Arrays.fill(e, 150, 200, (float) (0.5 * Mix.FLOOR * Mix.CEILING));
+        Mix mix = new Mix();
+        Mix.Blast b = mix.blast(0);
+        b.add(new Mix.Layer(e, 1, 1));
+        mix.at(2);
+        assertEquals(1, b.heard(), 1e-6, "the hit at the ceiling");
+        for (int t = 6; t < 150; t++) {
+            mix.at(t);
+            assertEquals(0.1, b.heard(), 1e-6, "tick " + t + ": the plateau stays 10 dB under the hit");
+        }
+        for (int t = 150; t < 200; t++) {
+            mix.at(t);
+            assertTrue(b.heard() <= Mix.FLOOR, "tick " + t + ": lifted only under the background");
+        }
+    }
+
+    /**
+     * Loud blasts ending one per tick (the end of a barrage): each lowers the window top, and the window keeps rising
+     * at its rate from where it is, not restarting.
+     */
+    @Test
+    void staggeredEndsKeepTheReleaseGoing() {
+        Mix mix = new Mix();
+        mix.at(0);
+        for (int i = 0; i < 20; i++) mix.blast(0).add(new Mix.Layer(flat(4, 20 + i), 1, 1));
+        Mix.Blast quiet = mix.blast(0);
+        quiet.add(new Mix.Layer(flat(0.5, 200), 1, 1));
+        double last = 0;
+        for (int t = 1; t < 120; t++) {
+            mix.at(t);
+            double gain = mix.gain(), step = last > 0 ? db(gain / last) : 0;
+            assertTrue(mix.heard() <= 1 + 1e-9, "tick " + t);
+            if (t > 20) assertTrue(step >= -1e-9 && step <= Mix.RELEASE + 1e-9, "tick " + t + ": " + step + " dB");
+            if (t > 20 && t < 60) assertTrue(step > 0.05, "tick " + t + ": the release goes on, " + step + " dB");
+            last = gain;
+        }
+        assertEquals(0.5, quiet.heard(), 1e-6);
+    }
+
+    /** An echo joining its blast after the direct sound ended holds only what it plays, not the past peak. */
+    @Test
+    void rejoiningEchoDoesNotHoldItsPastPeak() {
+        Mix mix = new Mix();
+        Mix.Blast a = mix.blast(0), b = mix.blast(0);
+        a.add(new Mix.Layer(flat(4, 20), 1, 1));
+        b.add(new Mix.Layer(flat(0.5, 200), 1, 1));
+        for (int t = 1; t <= 80; t++) mix.at(t);
+        double before = b.heard();
+        assertEquals(0.5, before, 1e-6);
+        a.add(Mix.Layer.own(flat(0.05, 20), flat(0.05, 20), 1, 80));
+        mix.at(81);
+        assertEquals(0, db(b.heard() / before), 0.05, "only the echo's own share");
+    }
+
+    /** The sum of shares is L·(Σp²)^½ and not higher than the ceiling, the ratio of shares is the square of the power ratio (vital difference). */
     @Test
     void shareKeepsLifeRatiosAndTheSumUnderTheCeiling() {
         Random r = new Random(25_10_2026L);
