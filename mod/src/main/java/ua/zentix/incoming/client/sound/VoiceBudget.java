@@ -14,7 +14,7 @@ import java.util.stream.IntStream;
  * a playing layer yields to a newcomer only if it is {@link #KEEP} times louder.
  */
 final class VoiceBudget {
-    /** Below this layer is inaudible: do not start (presentation: −46 dB relative to reference, not hearing threshold; in {@code Loudness.REF}). */
+    /** Below this layer is inaudible: do not start (presentation: −46 dB relative to reference, not hearing threshold; audibility itself is the margin over background, {@code Loudness}). */
     static final float AUDIBLE = 0.005f;
     /** Layer inaudible for this many consecutive ticks releases channel (budget). */
     static final int HOLD = 20;

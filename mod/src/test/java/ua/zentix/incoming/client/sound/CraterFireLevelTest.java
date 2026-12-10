@@ -40,7 +40,7 @@ class CraterFireLevelTest {
         }
     };
 
-    /** 2 MW at 100 m: 4.1 dB quieter in game than with the 10⁻⁶ law; the recording alone changes nothing; beyond the new masking edge silent. */
+    /** 2 MW at 100 m: 8.2 dB quieter at the ear than with the 10⁻⁶ law (8.2·SLOPE in game); the recording alone changes nothing; beyond the new masking edge silent. */
     @Test
     void historicalBaselineIncludesItsOwnFlameEfficiency() {
         double watts = 2e6;
@@ -50,7 +50,8 @@ class CraterFireLevelTest {
         float sameLawAsCurrent = historicalVolume(watts, near, Sources.POOL_FLAME_EFFICIENCY);
         double playbackDelta = Spectra.BLAST_FIRE_LUFS - OLD_LOOP_MEAN_LUFS + 20 * Math.log10(current / historical);
         double equalLawDelta = Spectra.BLAST_FIRE_LUFS - OLD_LOOP_MEAN_LUFS + 20 * Math.log10(current / sameLawAsCurrent);
-        assertEquals(-4.1, playbackDelta, 0.3);
+        // 8.2 dB quieter at the ear, heard in game through the playback law
+        assertEquals(-8.2 * Loudness.SLOPE, playbackDelta, 0.3);
         assertEquals(0, equalLawDelta, 0.3);
 
         Vec3 far = new Vec3(1500.5, 64, 0.5);
@@ -91,6 +92,6 @@ class CraterFireLevelTest {
         assertTrue(fire.hear(EAR, Propagation.Weather.NIGHT));
         fire.mix(mix, OPEN_PATH, 1);
         // Undo the game's playback mapping for an unmasked source below the ceiling.
-        return Loudness.REF + 40 * Math.log10(mix.volume(0) / Loudness.fileGain(Spectra.BLAST_FIRE_LUFS));
+        return Loudness.REF + 20 / Loudness.SLOPE * Math.log10(mix.volume(0) / Loudness.fileGain(Spectra.BLAST_FIRE_LUFS));
     }
 }

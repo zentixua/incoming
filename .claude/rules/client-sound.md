@@ -99,10 +99,15 @@ file changes.
   propeller from RPM, RPM ∝ entity speed; turbofan via Lighthill; solid rocket as a fraction of jet mechanical power;
   flow via Curle dipole), recording octaves (`sound/Spectra`, written by `build_sounds.py`) and path
   (`sound/Propagation`: ISO 9613-1 and -2 per octave, daytime shadow, octave background — audible while any octave
-  exceeds background). In-game `Loudness`: half decibels (like explosions), `ENGINE_LUFS` reference at `Loudness.REF`
-  (~126 dBA), quiet-night background at `VoiceBudget.AUDIBLE` relative to reference, ceiling `CEILING_LUFS` (near
-  explosion from 1 psi, ~137 dBA for motors). Loop and start files are at ceiling (`MOTOR_LUFS`, build events `MOTOR`;
-  MLRS launch rail exit 2 dB lower, separation pop and catapult at reference: never louder than `REF`); Minecraft volume
+  exceeds background). In-game `Loudness`: a quarter of the decibels (`SLOPE`) between two anchors, the
+  quiet-night background at `BACKGROUND_LUFS` (where the pack's own ambience plays: AmbientSounds measured in game) and
+  `CEILING_LEVEL` (137 dBA) at the ceiling `CEILING_LUFS` (near explosion from 1 psi); `ENGINE_LUFS` falls at
+  `Loudness.REF` (~115 dBA). The half-decibel law anchored at the ceiling put the background at −65 LUFS, 20–30 dB under
+  the ambience players hear: a Shahed-136 or cruise missile 80 m away played at the ambience itself, under a creeper's
+  fuse at 3 m (Artem 10.12; `LoudnessTest.passingEnginesPlayOverTheAmbience`). Blasts keep their own half-pressure-decibel
+  law (`BlastMix`, `Outdoor`): at 1 psi they already play as loud as vanilla TNT at 10–30 m. Loop and start files are at ceiling (`MOTOR_LUFS`, build events `MOTOR`;
+  MLRS launch rail exit 2 dB lower, separation pop and catapult at reference: never louder than `REF` where a player
+  can stand); Minecraft volume
   is `Loudness.motor`/`volume` (volume relative to reference × file volume); `VoiceBudget` chooses layers by volume
   relative to reference. A file quieter than calculated clips volume below ceiling: in 3.5.0 all files were at reference,
   so missile ignition within ~45 m of the launcher and booster roar within ~20 m sounded identical

@@ -44,14 +44,14 @@ class LoudnessTest {
         return Double.parseDouble(m.group(1));
     }
 
-    /** The motor is 2 dB louder at the ear - 1 dB louder in the game, and so on all the way to the ceiling; on the ceiling is the entire file. */
+    /** The motor is 4 dB louder at the ear - 4·SLOPE dB (≈ 1) louder in the game, and so on all the way to the ceiling; on the ceiling is the entire file. */
     @Test
     void motorsGrowUpToTheCeiling() {
         double prev = 0;
-        for (double level = Propagation.NIGHT; level <= Loudness.CEILING_LEVEL; level += 2) {
+        for (double level = Propagation.NIGHT; level <= Loudness.CEILING_LEVEL; level += 4) {
             double v = Loudness.motor(Loudness.gain(level, BIG[0]));
             assertTrue(v > prev, level + " dBA: " + v + " no louder " + prev);
-            if (prev > 0) assertEquals(1, 20 * Math.log10(v / prev), 1e-4, level + " dBA");
+            if (prev > 0) assertEquals(4 * Loudness.SLOPE, 20 * Math.log10(v / prev), 1e-4, level + " dBA");
             prev = v;
         }
         assertEquals(1, Loudness.motor(Loudness.gain(Loudness.CEILING_LEVEL, BIG[0])), 1e-6);
@@ -90,7 +90,7 @@ class LoudnessTest {
     void quietLaunchCuesNeverReachTheirFile() {
         double sep = WeaponType.MISSILE.spec().airframe().noise().separation() - Spectra.BOOSTER_SEPARATE.aWeighting();
         double cat = WeaponType.LOITER.spec().airframe().noise().catapult() - Spectra.LOITER_LAUNCH.aWeighting();
-        assertTrue(level(sep, Spectra.BOOSTER_SEPARATE, 1) < Loudness.REF, "branch in 1 m");
+        assertTrue(level(sep, Spectra.BOOSTER_SEPARATE, 2) < Loudness.REF, "separation in 2 m (it pops in flight)");
         assertTrue(level(cat, Spectra.LOITER_LAUNCH, 1) < Loudness.REF, "catapult in 1 m");
     }
 
@@ -103,20 +103,39 @@ class LoudnessTest {
         for (Sources.Source s : List.of(Sources.SIREN, Sources.GRID_FAIL, Sources.GRID_SPARK, Sources.GRID_HUM,
                 Sources.GRID_POWER_DOWN, Sources.GRID_POWER_UP)) {
             double l = level(s.lwA() - s.spectrum().aWeighting(), s.spectrum(), 1);
-            double want = Math.min(s.ceilingLufs(), Loudness.ENGINE_LUFS + (l - Loudness.REF) / 2);
+            double want = Math.min(s.ceilingLufs(), Loudness.ENGINE_LUFS + Loudness.SLOPE * (l - Loudness.REF));
             assertTrue(s.fileLufs() >= want - 0.05, s + ": file " + s.fileLufs() + " LUFS, and in the meter you need " + want);
         }
         assertEquals(1, Loudness.fileGain(Loudness.ENGINE_LUFS), 1e-12);
     }
 
-    /** A nuclear strike does not change: its sounds have the same ceiling - a measure, as in 3.5.0. */
+    /**
+     * A Shahed-136 or a cruise missile flying past 80 m away at its game cruise speed (Artem's report 10.12: nearly
+     * silent at 80 m outdoors) plays clearly over the ambience the player hears: at least 12 dB over the friends
+     * pack's daytime ambience, measured in game (AmbientSounds, scenario WAV 10.12: −47 LUFS integrated, −43 at file
+     * level). The half-decibel law anchored at the ceiling played both at the ambience itself (−43.5 and −42 LUFS).
+     */
+    @Test
+    void passingEnginesPlayOverTheAmbience() {
+        double ambience = -47 + 4;
+        for (WeaponType w : List.of(WeaponType.DRONE, WeaponType.MISSILE)) {
+            var a = w.spec().airframe();
+            double[] bands = new double[Propagation.BANDS];
+            double level = a.noise().hear(FlightPhase.CRUISE, 200, a.cruiseSpeed(), false,
+                    new Propagation.Path(80, Math.min(80, a.cruiseHeight()), Propagation.EAR, Propagation.MEADOW, Propagation.Weather.NOON), bands);
+            double lufs = Loudness.ENGINE_LUFS + 20 * Math.log10(Loudness.gain(level, Propagation.margin(bands, Propagation.Weather.NOON)));
+            assertTrue(lufs > ambience + 12, w + " at 80 m: " + level + " dBA at the ear plays " + lufs + " LUFS, ambience " + ambience);
+        }
+    }
+
+    /** The nuclear strike's world sounds keep their own ceiling, the measure, under the same law as every other sound. */
     @Test
     void nukeKeepsItsCeiling() {
         for (Sources.Source s : List.of(Sources.NUKE_ALARM, Sources.NUKE_COLLAPSE, Sources.RUIN_DEBRIS, Sources.NUKE_LAUNCH)) {
             assertEquals(Loudness.ENGINE_LUFS, s.ceilingLufs(), 1e-12, s.toString());
         }
         for (double level = 100; level < 180; level += 5) {
-            double old = Math.min(1, Math.pow(10, (level - Loudness.REF) / 40));
+            double old = Math.min(1, Math.pow(10, Loudness.SLOPE * (level - Loudness.REF) / 20));
             assertEquals(old, Loudness.gain(level, BIG[0], Loudness.ENGINE_LUFS), 1e-12);
             assertEquals(Math.min(1, old * Loudness.fileGain(Spectra.NUKE_LAUNCH_LUFS)),
                     Loudness.volume(Loudness.gain(level, BIG[0], Loudness.ENGINE_LUFS), Spectra.NUKE_LAUNCH_LUFS), 1e-6);

@@ -71,7 +71,7 @@ class CraterFireTest {
                 else assertEquals(Loudness.CEILING_LUFS, played, 0.3, n + " fires, azimuth " + azimuth + ": above the ceiling - the amount has a ceiling");
                 crossed |= wanted > Loudness.CEILING_LUFS;
             }
-            if (n == 300) assertTrue(wanted < Loudness.CEILING_LUFS, "review scene - below the ceiling: " + wanted);
+            if (n == 10) assertTrue(wanted < Loudness.CEILING_LUFS, "ten fires - below the ceiling: " + wanted);
         }
         assertTrue(crossed, "check reaches the ceiling");
     }
