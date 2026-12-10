@@ -519,11 +519,18 @@ void main() {
         vec4 frame = texture(Sampler6, frag / ScreenSize);
         // invalid pall pixel (NaN, infinity) — there is no pall in front of the square: NaN would give a black square
         if (!pallValid(frame)) frame = vec4(0.0, 0.0, 0.0, 1.0);
-        float front = max(pallFront * heroFrontAt(heroClip), frame.a);
+        float front = max(pallFront, frame.a);
         vec3 before = mix(PallAmbient.rgb, frame.rgb / max(1.0 - frame.a, 1e-3), smoothstep(0.02, 0.15, 1.0 - frame.a));
         color.rgb = color.rgb * front + color.a * before * (1.0 - front);
         glow *= front;
     }
+    // the strike volumes in front of the square (the screen grid's share at its pixel and depth) are already on the frame, over
+    // what lies behind them: the square shows through them by that share, its cover with it, so their light is counted once.
+    // Laying their mean light over the square instead, as the pall's above, drew a launch column inside its cloud as a light
+    // patch with the column's straight edges
+    float heroSeen = heroFrontAt(heroClip);
+    color *= heroSeen;
+    glow *= heroSeen;
     // visible share of the square — colour and emission have the same one
     float seen = 1.0;
     bool veil = abs(nearest - VEIL_MODE) < 0.004;
