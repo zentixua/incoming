@@ -524,10 +524,10 @@ shimmer runs out from the fireball over the sky and the ground: a few pixels for
 pressure drops. On grass and under trees the front tears off grass, turf and leaves as it arrives and flicks them up,
 so a ring of flying bits races out at the speed of the front and settles right behind it: the air behind the front
 moves only a few tenths of a block, so nothing is carried far. A Shahed tears them within about 50 blocks, a cruise
-missile within about 85, a Lancet within about 20. The soil the torn turf lets go rises with the ring: its coarse grit
+missile within about 85, a Lancet within about 20. Bare soil, sand and snow give dust there. The soil the torn turf lets go rises with the ring: its coarse grit
 settles within seconds, its fine dust stays as the low haze described above.
 Refraction, clump size, lift and contrast are emphasised for presentation; the ring keeps the pressure front’s radius
-and timing. The shimmer shifts the image by no more than three pixels. Bare soil, sand and snow give dust instead.
+and timing. The shimmer shifts the image by no more than three pixels.
 
 When the front reaches you, you feel it. It throws your head back for a moment and the picture shakes briefly.
 Everything light within about 16 blocks of you, grass, leaves, grit and fine dust, jumps and is blown away from the
