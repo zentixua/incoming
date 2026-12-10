@@ -862,6 +862,9 @@ public final class PallPass {
      */
     private static final boolean SCENARIO = System.getProperty("incoming.scenario") != null && !Boolean.getBoolean("incoming.pall.adaptive");
     private static double gpuSum, gpuMax, lastGpuMean, lastGpuMax;
+    /** The last measured pall frame's GPU time, ms, and the frames drawn so far (diagnostics: {@link #trace}). */
+    private static double lastFrameMs;
+    private static long drawnTotal;
     /** GPU time per part (preparation, near volume medium and sums, rays, accumulation, composite) over the last second, ms per frame. */
     private static double[] PART_SUM = new double[STAMPS - 1], LAST_PART = new double[STAMPS - 1];
     private static int gpuFrames, drawn, lastDrawn;
@@ -1525,7 +1528,10 @@ public final class PallPass {
         PREVIOUS.set(VIEW_PROJECTION);
         previousEye = eye;
         history = true;
-        if (!warming) drawn++;
+        if (!warming) {
+            drawn++;
+            drawnTotal++;
+        }
         if (warming) {
             if (prepared.finishStage()) {
                 // Only the primary prepares programs. A new camera's private history never drains the shared context.
@@ -2297,6 +2303,7 @@ public final class PallPass {
                 before = Math.max(before, at);
             }
             gpuSum += ms;
+            lastFrameMs = ms;
             gpuMax = Math.max(gpuMax, ms);
             gpuFrames++;
             if (ms - SUBMIT[i] / 1e6 >= GpuWatch.FLOOR_MS && watch().watched()) {
@@ -2395,6 +2402,17 @@ public final class PallPass {
         lastDrawn = drawn;
         gpuSum = gpuMax = 0;
         gpuFrames = drawn = 0;
+    }
+
+    /**
+     * Diagnostics (the sandbox's per-frame trace): frames drawn, the rung, its ray interleave and near-volume slice turn, the
+     * histories kept (rays, the volumes' half, the near volume), the last measured GPU time and the ladder's state.
+     */
+    public static String trace() {
+        Step step = LADDER[Math.max(0, DETAIL.level)];
+        return String.format(Locale.ROOT, "drawn %d rung %d interleave %d slices 1/%d history %b/%b/%b gpu %.2f ms budget %.1f window %.2f changes %d",
+                drawnTotal, DETAIL.level, step.interleave(), step.volume(), history, heroHistory, volumeHistory, lastFrameMs, DETAIL.budget,
+                DETAIL.lastMean, DETAIL.changes);
     }
 
     /** Scenario line: pall frames per second, resolution, detail rung, GPU time. */
