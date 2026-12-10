@@ -120,6 +120,28 @@ class HeroShapeTest {
         return x * x;
     }
 
+    /**
+     * The cap rolls up by its own vortex's turn as it rises, within its first seconds, smoothly and never back: tied to the rise
+     * to the apex (π/N, 5 min in the standard atmosphere) it stayed a ball, torus 0.00 at 1.9 s and 0.03 at 15 s for a cruise
+     * missile, a round black ball over the roof it struck (#914).
+     */
+    @Test
+    void capRollsUpInItsFirstSeconds() {
+        for (WeaponType w : new WeaponType[]{WeaponType.DRONE, WeaponType.MISSILE, WeaponType.ROCKET, WeaponType.LOITER}) {
+            CloudModel m = new CloudModel(BlastSource.of(w, false), CloudModel.Air.STANDARD);
+            assertTrue(HeroShape.torus(m, 0) < 0.05, w + " starts a ball");
+            assertTrue(HeroShape.torus(m, 2) > 0.75 * HeroShape.TORUS_MAX, w + " rolled up by 2 s: " + HeroShape.torus(m, 2));
+            double last = 0;
+            for (double t = 0; t <= 60; t += 0.01) {
+                double torus = HeroShape.torus(m, t);
+                assertTrue(torus >= last - 1e-9 && torus - last < 0.1, w + " smooth, never back, at " + t);
+                last = torus;
+            }
+        }
+        CloudModel missile = new CloudModel(BlastSource.of(WeaponType.MISSILE, false), CloudModel.Air.STANDARD);
+        assertTrue(HeroShape.torus(missile, 0.5) < 0.5 * HeroShape.TORUS_MAX, "a burning fuel ball still rolling up at 0.5 s");
+    }
+
     /** The cap profile's volume falls continuously from the plateau ball (3.88 R³) as the ring rolls up. */
     @Test
     void ballVolumeIsThePlateau() {
