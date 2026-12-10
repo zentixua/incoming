@@ -1854,17 +1854,21 @@ void main() {
 }
 
 #elif defined(PALL_HERO_GRID)
-// each cell's history length, the points its value holds (R8, n / 255; PallPass.VOLUME_AGES): a cell with a short history blends
-// its points as a running mean, 1/(n + points), until the share falls to PallFroxelFrame.z, and one without history, or with a
-// short one, takes more points a frame (GRID_POINTS_NEW, GRID_POINTS_YOUNG): a cell that comes into view starts from the mean of
-// several points rather than from one point decaying by 0.9 a frame (a grain over the whole cloud for seconds after a turn;
-// the previous lengths are Sampler4, which the grid reads for no fire map);
-// the share never falls below the converged one, so a converged cell is as it was
+// each cell's history length, the points its value holds (R8, n / 255; PallPass.VOLUME_AGES; the previous lengths are Sampler4,
+// which the grid reads for no fire map). A converged cell is a mean of many frames' points, each taken from the reprojected
+// history bilinearly at a jittered place: its value is spread over about three cells (variance 1/12 + 1/6 cell² a frame,
+// summed over the 0.9 history: ~2.3 cell², sigma ~1.5 cells). A cell that comes into view (no history: a camera turn) took
+// one point of its own cell, so the cloud came back as a grid of sharp cells with billow grain until the history blurred it.
+// A young cell takes more points a frame (GRID_POINTS_NEW, GRID_POINTS_YOUNG) spread over GRID_SPREAD cells, narrowing to its
+// own cell by GRID_YOUNG points, and blends them as a running mean, points / (n + points), never below the converged share
+// PallFroxelFrame.z: from GRID_YOUNG points on a cell is exactly as it was (tools/hero_grid_gl.py: a flick back to a cloud
+// within 1.5 x the still grid's grain from the first frame, against the fourth to fifth)
 out vec4 fragAge;
 #define GRID_HISTORY_CAP 32.0
 #define GRID_YOUNG 8.0
 #define GRID_POINTS_NEW 4
 #define GRID_POINTS_YOUNG 2
+#define GRID_SPREAD 3.0
 // The screen grid's medium (fx_hero_froxel, PallPass: the near volume's atlases in frames of the conventional volumes alone): each
 // cell's volumes (hero.glsl heroGridCell) at a point jittered across the cell by blue noise and frame, blended into the previous
 // medium reprojected in world space, as the pall's near volume (PALL_FROXEL below, Wronski 2014, Frostbite): an average of many
@@ -1936,11 +1940,12 @@ void main() {
     int points = 1;
     if (before.w < 0.0) points = GRID_POINTS_NEW;
     else if (young) points = GRID_POINTS_YOUNG;
+    float spread = mix(GRID_SPREAD, 1.0, clamp(rays / GRID_YOUNG, 0.0, 1.0));
     vec4 cur = vec4(0.0);
     for (int i = 0; i < GRID_POINTS_NEW; i++) {
         if (i >= points) break;
         vec3 ji = fract(j + float(i) / float(points) * vec3(1.0, 0.6180340, 0.3819660));
-        vec2 pixelI = (vec2(cell) + ji.xy) * PallFroxel.x;
+        vec2 pixelI = (vec2(cell) + 0.5 + (ji.xy - 0.5) * spread) * PallFroxel.x;
         vec2 ndcI = pixelI / PallFroxelFrame.xy * 2.0 - 1.0;
         vec4 farI = InvViewProj * vec4(ndcI, 1.0, 1.0);
         vec3 dirI = normalize(farI.xyz / farI.w);
