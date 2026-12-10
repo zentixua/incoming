@@ -760,11 +760,11 @@ paths:
   its estimate is ≤ 0.9 of the budget two windows running, 3 s after the last change. Estimates scale rays and wall march
   by samples, wall pack/resolve by pixels, near volume by cells per frame; composites are fixed (scaled, or a drop on
   one window 0.04 ms over, held MEDIUM at the floor for minutes: `PallDetailTest`). A game-mode switch skips 1 s
-  (`Detail.viewChanged`); a turn's first 2.5 s (≥ 15°/s, `Detail.look`) is not judged: its cost ends with it, a drop held the
-  still cloud a rung lower 3.7–12 s (`aTurnToTheCloudKeepsTheRung`); world exit resets the ladder (`PallPass.leaveWorld`).
+  (`Detail.viewChanged`); turn windows (≥ 30°/s, `Detail.look`) never step down for 2.5 s of credit still windows refill (their cost
+  ends with the turn; a drop held a still cloud a rung down 3.7–12 s); world exit resets the ladder (`PallPass.leaveWorld`).
   Never above the setting, below half frame or interleave 2 (3–4 burnt a lattice into a still view); the settings' rungs
   keep their pictures; the two below LOW take 16/12 ray and 88/80 dust steps, a quarter of near-volume slices a frame in
-  cells a third wider (`Step.volume`, `volumeTile`), dust 1/7 on the last (rays alone left the old floor at 27 vs 15 ms). A new cell width remakes the atlases the frame writes (its layout
+  cells a third wider (`Step.volume`, `volumeTile`), dust 1/7 on the last (rays alone left the old floor at 27 ms). A new cell width remakes the atlases the frame writes (its layout
   from `PallFroxel.x`) and reads the previous medium volume in its own cells (`volumeRemade`, `PallReproject.w`;
   `aWiderCellKeepsTheNearVolumesHistory`, `tools/pall_froxel_tile_change_probe.py`). Budgets: RTX 4060 Laptop, 2560×1600, 150 kt firestorm (LOW ≤ 6.1, MEDIUM ≤ 12.5, HIGH ≤ 19.2 ms
   looking up); measure the passage with adaptive detail on. INFO logs rung changes. The timing

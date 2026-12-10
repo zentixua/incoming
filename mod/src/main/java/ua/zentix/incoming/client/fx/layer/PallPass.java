@@ -284,14 +284,19 @@ public final class PallPass {
         static final long WINDOW_NS = 500_000_000L, HOLD_NS = 3_000_000_000L, QUIET_NS = 1_000_000_000L;
         static final int MIN_SAMPLES = 4, CALM_WINDOWS = 2;
         /**
-         * A turn: the view rotates at least 15°/s (a fifth of a 70° view a second; slower, the history covers the new edge in a
-         * few frames). Its marks reach the window for TURN_LAG_NS more (the GPU timestamps are read 2–3 frames late), and only
-         * a turn shorter than TURN_MAX_NS is not judged.
+         * A turn: the view's net rotation over TURN_SPAN_NS at TURN_DEG_S or more (camera shake oscillates within the span: ground
+         * shake 5.1 Hz ±1.6° never counts, the strongest tremor ±5° for 0.3–1.7 s at most spends credit). Its windows may not step the rung down, for at most TURN_CREDIT_NS of windows, earned back one to
+         * one by windows without a turn: a turn's disocclusion cost ends with it, while bursts of turning, shake or a slow frame
+         * rate soon spend the credit and are judged as any other frames.
          */
-        static final double TURN_DEG_S = 15;
-        static final long TURN_LAG_NS = 150_000_000L, TURN_MAX_NS = 2_500_000_000L;
-        private final Vector3f look = new Vector3f();
-        private long lookAt = Long.MIN_VALUE, turnedAt = Long.MIN_VALUE, turnSince = Long.MIN_VALUE;
+        static final double TURN_DEG_S = 30;
+        static final long TURN_SPAN_NS = 250_000_000L, TURN_CREDIT_NS = 2_500_000_000L;
+        private final Vector3f anchor = new Vector3f();
+        private long anchorAt = Long.MIN_VALUE, credit = TURN_CREDIT_NS;
+        /** The view of the frame being drawn turns ({@link #look}); kept per timestamp pair ({@link #issued}). */
+        boolean turning;
+        private final boolean[] turned = new boolean[RING];
+        private boolean windowTurned;
 
         /** Current and finest rung (from setting); −1 — not set yet. */
         int level = -1, ceiling = -1;
@@ -377,6 +382,11 @@ public final class PallPass {
 
         /** As above, with the near volume's medium pass {@code nearMs} (it follows the rung's {@link Step#volume}). */
         boolean sample(double ms, double rayMs, double wallMarchMs, double wallResolveMs, double nearMs, int gen, long now) {
+            return sample(ms, rayMs, wallMarchMs, wallResolveMs, nearMs, gen, false, now);
+        }
+
+        /** As above, for a frame whose view turned ({@link #turning} when its pair was issued). */
+        boolean sample(double ms, double rayMs, double wallMarchMs, double wallResolveMs, double nearMs, int gen, boolean turn, long now) {
             if (gen != generation || ceiling < 0 || pinned) return false;
             if (now < quietUntil) {
                 samples = 0;
@@ -388,6 +398,7 @@ public final class PallPass {
                 return false;
             }
             if (samples == 0) windowStart = now;
+            windowTurned |= turn;
             sum += ms;
             raySum += Math.min(Math.max(rayMs, 0), ms);
             wallMarchSum += wallMarchMs;
@@ -404,15 +415,15 @@ public final class PallPass {
             // a turning view's frames pay the accumulation's disocclusion (young history, new cells) only while it turns: a
             // step down decided from them lands as the view comes to rest and holds the still cloud on a coarse rung for
             // HOLD_NS and more. Sandbox, a cruise-missile cloud, 360° in 2 s at MEDIUM: turn frames 1.22× the still view, the
-            // worst window 1.37×, so a rung the ladder had climbed to (≤ UP_SHARE) dropped. A turn longer than TURN_MAX_NS
-            // is a player looking around: its cost is judged as any other.
-            if (turnedAt >= windowStart - TURN_LAG_NS && now - turnSince < TURN_MAX_NS) {
-                calm = 0;
-                return false;
-            }
+            // worst window 1.37×, so a rung the ladder had climbed to (≤ UP_SHARE) dropped for 3.7 s, 12 s after a recent climb.
+            long span = now - windowStart;
+            boolean spare = windowTurned && credit >= span;
+            if (spare) credit -= span;
+            else if (!windowTurned) credit = Math.min(TURN_CREDIT_NS, credit + span);
+            windowTurned = false;
             int floor = LADDER.length - 1;
-            over = mean > budget ? over + 1 : 0;
-            if (mean > budget && level < floor && (over >= 2 || mean > FAR_OVER * budget)) {
+            if (!spare) over = mean > budget ? over + 1 : 0;
+            if (!spare && mean > budget && level < floor && (over >= 2 || mean > FAR_OVER * budget)) {
                 int to = level + 1;
                 while (to < floor && estimate(mean, rays, wallMarch, wallResolve, near, to) > budget) to++;
                 over = 0;
@@ -457,20 +468,29 @@ public final class PallPass {
             quietUntil = now + QUIET_NS;
         }
 
-        /**
-         * The frame's view direction {@code forward} (unit) drawn at {@code now}: a view turning at {@link #TURN_DEG_S} or faster
-         * marks its windows as a turn ({@link #sample}).
-         */
+        /** The frame's view direction {@code forward} (unit) at {@code now}: {@link #turning} by the net rotation over a span. */
         void look(Vector3f forward, long now) {
-            if (lookAt != Long.MIN_VALUE && now > lookAt) {
-                double rate = Math.toDegrees(look.angle(forward)) / ((now - lookAt) * 1e-9);
-                if (rate >= TURN_DEG_S) {
-                    if (turnedAt == Long.MIN_VALUE || now - turnedAt > TURN_LAG_NS) turnSince = now;
-                    turnedAt = now;
-                }
+            if (anchorAt == Long.MIN_VALUE || now - anchorAt > 4 * TURN_SPAN_NS) {
+                // first frame, or the pall was out of view: no rate to take
+                anchor.set(forward);
+                anchorAt = now;
+                turning = false;
+                return;
             }
-            look.set(forward);
-            lookAt = now;
+            if (now - anchorAt < TURN_SPAN_NS) return;
+            turning = Math.toDegrees(anchor.angle(forward)) >= TURN_DEG_S * (now - anchorAt) * 1e-9;
+            anchor.set(forward);
+            anchorAt = now;
+        }
+
+        /** Timestamp pair {@code pair} issued for the frame being drawn: it keeps that frame's {@link #turning}. */
+        void issued(int pair) {
+            turned[pair] = turning;
+        }
+
+        /** Whether the frame of timestamp pair {@code pair} turned. */
+        boolean turned(int pair) {
+            return turned[pair];
         }
 
         /** Last rung from now on, whatever the setting, pin or measurements ask ({@link GpuWatch#FLOOR_MS}). */
@@ -492,6 +512,7 @@ public final class PallPass {
             sum = 0;
             raySum = wallMarchSum = wallResolveSum = nearSum = 0;
             samples = 0;
+            windowTurned = false;
         }
     }
 
@@ -2348,7 +2369,7 @@ public final class PallPass {
             }
             measured(ms - SUBMIT[i] / 1e6);
             int was = DETAIL.level;
-            if (DETAIL.sample(ms, rays, wallMarch, wallResolve, near, ISSUED[i], now)) {
+            if (DETAIL.sample(ms, rays, wallMarch, wallResolve, near, ISSUED[i], DETAIL.turned(i), now)) {
                 Step to = LADDER[DETAIL.level];
                 Incoming.LOG.info(String.format(Locale.ROOT,
                         "Nuclear volume rung %d → %d (setting %d, %.2f ms, budget %.1f ms), wall 1/%d × %d steps",
@@ -2423,6 +2444,7 @@ public final class PallPass {
         EVENTS[pair] = note.toString();
         note = new StringBuilder();
         ISSUED[pair] = DETAIL.generation;
+        DETAIL.issued(pair);
         ring = (pair + 1) % RING;
     }
 
