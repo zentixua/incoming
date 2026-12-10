@@ -111,6 +111,12 @@ final class Mix {
         double end;
         /** Power before allocation and volume factor at {@link Mix#now} tick. */
         private double p, k = 1;
+        /**
+         * Its own cap: the ceiling over its peak power (1 when the peak is under the ceiling), fixed for its life, so a
+         * blast alone above 1 psi plays at the ceiling at its peak and then follows its recording's decay
+         * ({@link #capped}).
+         */
+        private double cap = 1;
         /** In the mix (not ended). */
         private boolean live = true;
 
@@ -123,6 +129,9 @@ final class Mix {
         void add(Layer l) {
             layers.add(l);
             end = Math.max(end, start + l.ticks());
+            double peak = 0;
+            for (double t = start; t <= end; t++) peak = Math.max(peak, power(t));
+            cap = peak > 1 ? 1 / peak : 1;
             if (!live) {
                 live = true;
                 blasts.add(this);
@@ -190,6 +199,11 @@ final class Mix {
             return now;
         }
 
+        /** Power under its own cap at {@code tick} ({@link #cap}): what it adds toward the mix's ceiling. */
+        double capped(double tick) {
+            return cap * power(tick);
+        }
+
         /** Current volume factor for this blast's sounds (0..1): k_b = (G·p_b / Σ p²)^½. */
         double factor() {
             update();
@@ -237,12 +251,14 @@ final class Mix {
     private void update() {
         if (!dirty) return;
         dirty = false;
-        double sq = 0;
+        // the ceiling holds on the blasts' sum under their own caps; their shares of it follow their uncapped powers
+        double sq = 0, capped = 0;
         for (Blast b : blasts) {
             b.p = b.power(now);
             sq += b.p * b.p;
+            capped += Math.pow(b.cap * b.p, 2);
         }
-        double g = Math.min(1, Math.sqrt(sq));
+        double g = Math.min(1, Math.sqrt(capped));
         // silence — factor 1: sound unknown to the envelope is not attenuated
         for (Blast b : blasts) b.k = sq > 0 ? Math.sqrt(Math.min(1, g * b.p / sq)) : 1;
     }

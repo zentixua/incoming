@@ -112,12 +112,11 @@ class MixTest {
         assertEquals(0.1, far.get(0).factor() * far.get(0).factor(), 1e-6);
     }
 
-    /** The sum of shares is G and not higher than the ceiling, the ratio of shares is the square of the power ratio (vital difference). */
     /**
      * Inside a barrage at the ceiling a nearer arrival stands out (Artem 07.12: Grad rockets at 13–50 m, "13 m sounds
      * like 50 m"): ten Grad bursts 50 m away fill the ceiling, then one lands 13 m away. Its share is its pressure
-     * share by the same half-decibel law above 1 psi as below; capping each blast at 1 psi before the mix gave the
-     * 13 m burst 4.7 dB over a 50 m one instead.
+     * share by the same half-decibel law above 1 psi as below; with each blast's weight capped at 1 psi, the 13 m
+     * burst would stand only 4.7 dB over a 50 m one.
      */
     @Test
     void nearerArrivalStandsOutOfABarrage() {
@@ -144,6 +143,27 @@ class MixTest {
         return b;
     }
 
+    /**
+     * A blast alone above 1 psi (a Grad at 13 m, the B-2 charge) plays at the ceiling at its peak and then follows its
+     * recording's decay: its cap is fixed for its life, not renewed each tick (renewed, the mix held a blast 12 dB over
+     * the ceiling flat for its first 12 dB of decay).
+     */
+    @Test
+    void aBlastAloneFollowsItsDecay() {
+        float[] decay = new float[40];
+        for (int i = 0; i < decay.length; i++) decay[i] = (float) (Mix.CEILING * Math.pow(10, -i / 10.0));
+        for (double over : new double[]{0, 12, 20}) {
+            Mix mix = new Mix();
+            Mix.Blast b = mix.blast(0);
+            b.add(new Mix.Layer(decay, 1, Math.pow(10, over / 20)));
+            for (int t = 0; t < 30; t++) {
+                mix.at(t);
+                assertEquals(-t, db(b.heard()), 0.01, over + " dB over 1 psi, tick " + t + ": its recording's decay from the ceiling");
+            }
+        }
+    }
+
+    /** The sum of shares is G and not higher than the ceiling, the ratio of shares is the square of the power ratio (vital difference). */
     @Test
     void shareKeepsLifeRatiosAndTheSumUnderTheCeiling() {
         Random r = new Random(25_10_2026L);
