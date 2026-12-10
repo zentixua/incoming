@@ -137,7 +137,12 @@ on each frame and tick query, including direct renders during export. Clock limi
   partial, which keeps cycling for the player's own motion and would rock a held clock every tick. What follows the
   eye or the body (screen flash fade, concussion, hearing, foot support) keeps ticking, and its frame reader takes the
   camera event's partial: foot support under a held lean (`CameraShake.offsets` `bodyPartial`) otherwise steps at
-  20 Hz. Wall time converts to client ticks at `ClientTicks.nanos()` (the client timer's own length,
+  20 Hz. A blocked client thread (a long frame, a GC pause) loses ticks: `Minecraft.runTick` runs at most ten a frame and
+  drops the rest. `client/ClientStall` counts them (`DeltaTracker.Timer.advanceTime`) and, when the server's game time
+  arrives ahead of the level's, moves the effects by the lesser of the two through `CountedJump` (a 30 s stall: 29.85 s
+  behind without it, 0.05 s with it; `ClientStallTest`). A client with NeoForge's channel gets the time as
+  `ClientboundCustomSetTimePayload`, not vanilla's packet: both are watched. Paused, frozen, a replay seek or video export
+  move nothing. Wall time converts to client ticks at `ClientTicks.nanos()` (the client timer's own length,
   `Minecraft.getTickTargetMillis`, which Flashback sets from the replay speed), never at 50 ms.
 - `ClientLevel` calculates sky darkness (`Level.skyDarken`, `updateSkyBrightness`) only in constructor on world entry:
   client `getMaxLocalRawBrightness(pos)` stays daytime all evening. Time-of-day sky light at eye:
