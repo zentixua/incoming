@@ -114,6 +114,14 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
     hero_front_gl.py [checkout]          ← fx.vsh pall() as shipped over a synthetic screen grid holding a cloud of optical
                                            depth 2: a quad's point behind it passes e^-2, in front all, beside it all, no grid
                                            all (fails where pall() ignores strike smoke). CI “Компилятор AMD”.
+    pall_resolve_gl.py [--frames] [checkout] ← fx_pall_resolve as shipped on llvmpipe: a synthetic cloud marched by noisy rays,
+                                           the camera turns away and back (a 10-frame turn and a flick), interleave 1 and 2: grain
+                                           within 1.5 × the still image's from the third frame back, the still image the fixed
+                                           0.9 weight's; exit 1 otherwise; a checkout: its numbers, no gates. CI “Компилятор AMD”
+    hero_grid_gl.py [--frames] [checkout] ← fx_hero_froxel as shipped (heroGridCell a synthetic billowed cloud) on llvmpipe: the
+                                           same turn for the strike smoke's screen grid, every slice and the floor rungs' one in
+                                           four: cell grain within 1.5 × the still grid's from the third frame back, the still
+                                           grid unchanged; exit 1 otherwise. CI “Компилятор AMD”
     heat_shimmer_gl.py [--checkout D]    ← fx_heat on llvmpipe with a frame copy of pixel coordinates (output = exact shift):
                                            two frames 1/30 s apart, a still camera; small fires, the 100-strike bench's
                                            crater fires and a firestorm map with no fire near the camera; exit 1 if a pixel

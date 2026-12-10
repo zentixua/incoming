@@ -1637,6 +1637,17 @@ public final class FarBlasts {
     /** Client-thread time of {@link #heroes} since the last {@link #heroDescribe}: sum and worst call, ns. */
     private static long heroSpentNanos, heroSpentMax;
 
+    /** Diagnostics (the sandbox's per-frame trace): each live cloud's age, slot, slot share, wanted, drawn and volume share. */
+    public static String heroTrace(float partial) {
+        StringBuilder b = new StringBuilder();
+        for (Event e : EVENTS) {
+            if (!e.alive) continue;
+            b.append(String.format(Locale.ROOT, "[age %.1f slot %b hero %.2f wanted %b drawn %b share %.2f]",
+                    BlastTime.seconds(BlastTime.ticks(), e.born, partial), e.heroSlot, e.hero, e.heroWanted, drawn(e), e.volumeShare));
+        }
+        return b.toString();
+    }
+
     /** Scenario log: calls, events, slotted, written. */
     public static String heroDescribe() {
         int slotted = 0;
