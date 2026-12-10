@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Mixture of explosions ({@link Mix}): the volume in the game is half the decibels of the total level, the ceiling is the sum, the share of each
- *  explosion is its share of power in life (Q_b = G·p_b²/Σp²). The "Grad" salvo in 30 blocks (look gate scene grad-day/grad-night)
+ *  explosion is its share of power in life (Q_b = L·p_b²/(Σp²)^½, one window gain L). The "Grad" salvo in 30 blocks (look gate scene grad-day/grad-night)
  *  from real recordings is not higher than the ceiling (in 3.5.x - at 4–5 dB higher and cuts at full scale); near over a hundred distant
  *  sounds like one.
  */
@@ -106,8 +106,8 @@ class MixTest {
         assertEquals(40, db(nearHeard / farOne), 0.1, "each distant one - for a life difference (0,01/1)²");
         assertEquals(20, db(nearHeard / farAll), 0.1, "all distant ones together - 1% of the power of the near one");
         assertEquals(1, mix.heard(), 1e-6, "amount - ceiling");
-        // near verse: a hundred distant ones are like a hundred equals, each with 1/√100
-        mix.at(30);
+        // near verse: a hundred distant ones are like a hundred equals, each with 1/√100, after the window's release
+        for (int t = 6; t <= 20 + Mix.RELEASE; t++) mix.at(t);
         assertEquals(0.1, mix.heard(), 1e-6);
         assertEquals(0.1, far.get(0).factor() * far.get(0).factor(), 1e-6);
     }
@@ -145,8 +145,8 @@ class MixTest {
 
     /**
      * A blast alone above 1 psi (a Grad at 13 m, the B-2 charge) plays at the ceiling at its peak and then follows its
-     * recording's decay: its cap is fixed for its life, not renewed each tick (renewed, the mix held a blast 12 dB over
-     * the ceiling flat for its first 12 dB of decay).
+     * recording's decay: the window holds its peak for its life (a window following the current power would hold a
+     * blast 12 dB over the ceiling flat for its first 12 dB of decay).
      */
     @Test
     void aBlastAloneFollowsItsDecay() {
@@ -163,7 +163,88 @@ class MixTest {
         }
     }
 
-    /** The sum of shares is G and not higher than the ceiling, the ratio of shares is the square of the power ratio (vital difference). */
+    /** Envelope decaying {@code dbPerTick} from {@code peak} (power against the ceiling at volume 1). */
+    private static float[] decay(double peak, double dbPerTick, int ticks) {
+        float[] e = new float[ticks];
+        for (int i = 0; i < ticks; i++) e[i] = (float) (Mix.CEILING * peak * Math.pow(10, -dbPerTick * i / 10));
+        return e;
+    }
+
+    /**
+     * A blast added later never raises one already in the mix, at any tick of its life (Artem 3.15.2: one window
+     * gain over the whole mix). Random barrages of decaying blasts above and below 1 psi, each heard with and without
+     * the ones that start after it; the review probe is the first case: a blast 12 dB over the ceiling, 9 dB into its
+     * tail, then one at 0.5.
+     */
+    @Test
+    void aLaterBlastNeverRaisesAnEarlierOne() {
+        Random r = new Random(10_12_2026L);
+        for (int trial = 0; trial < 300; trial++) {
+            int n = trial == 0 ? 2 : 2 + r.nextInt(12);
+            double[] at = new double[n], peak = new double[n], fall = new double[n];
+            for (int i = 0; i < n; i++) {
+                at[i] = trial == 0 ? 9 * i : (i == 0 ? 0 : at[i - 1] + r.nextInt(30));
+                peak[i] = trial == 0 ? (i == 0 ? 16 : 0.5) : Math.pow(10, 3 * r.nextDouble() - 2);
+                fall[i] = trial == 0 ? 1 : 0.2 + 2 * r.nextDouble();
+            }
+            for (int first = 0; first < n - 1; first++) {
+                // the mix up to and including blast `first`, and the full mix, both run tick by tick as in game
+                Mix alone = new Mix(), all = new Mix();
+                Mix.Blast a = null, b = null;
+                int next = 0, last = (int) at[n - 1] + 60;
+                for (int t = 0; t <= last; t++) {
+                    alone.at(t);
+                    all.at(t);
+                    for (; next < n && at[next] <= t; next++) {
+                        float[] e = decay(peak[next], fall[next], 60);
+                        if (next <= first) {
+                            Mix.Blast x = alone.blast(t);
+                            x.add(new Mix.Layer(e, 1, 1));
+                            if (next == first) a = x;
+                        }
+                        Mix.Blast y = all.blast(t);
+                        y.add(new Mix.Layer(e, 1, 1));
+                        if (next == first) b = y;
+                    }
+                    if (a == null) continue;
+                    double without = a.heard(), with = b.heard();
+                    assertTrue(with <= without * (1 + 1e-9) + 1e-15, "trial " + trial + ", blast " + first + ", tick " + t + ": "
+                            + db(with / without) + " dB louder with later blasts");
+                }
+            }
+        }
+    }
+
+    /**
+     * The window holds the loudest blast's peak for its life, then rises over {@link Mix#RELEASE} (the 400 ms
+     * momentary window), linear in decibels: 12 dB in 8 ticks, never at once; the ceiling holds at every tick.
+     */
+    @Test
+    void windowReleasesOverTheMomentaryWindow() {
+        Mix mix = new Mix();
+        Mix.Blast loud = mix.blast(0), quiet = mix.blast(0);
+        loud.add(new Mix.Layer(flat(16, 20), 1, 1));
+        quiet.add(new Mix.Layer(flat(0.5, 100), 1, 1));
+        mix.at(5);
+        assertEquals(1, mix.heard(), 1e-9);
+        double top = Math.sqrt(16 * 16 + 0.5 * 0.5);
+        // the loud recording sounds until tick 20: until then the window stays at its peak
+        for (int t = 6; t < 20; t++) mix.at(t);
+        assertEquals(0.5 * 0.5 / (top * Math.sqrt(16 * 16 + 0.5 * 0.5)), quiet.heard(), 1e-6, "the window holds the loud blast's peak for its life");
+        mix.at(20);
+        assertEquals(0.5 / top, quiet.heard(), 1e-6, "silent from tick 20, the loud blast still holds the window for this tick");
+        double last = quiet.heard();
+        for (int t = 21; t <= 20 + (int) Mix.RELEASE; t++) {
+            mix.at(t);
+            assertTrue(mix.heard() <= 1 + 1e-9);
+            double step = db(quiet.heard() / last);
+            assertTrue(step >= -1e-9 && step <= db(top) / Mix.RELEASE + 1e-3, "tick " + t + ": " + step + " dB");
+            last = quiet.heard();
+        }
+        assertEquals(0.5, quiet.heard(), 1e-6, "alone it plays as is");
+    }
+
+    /** The sum of shares is L·(Σp²)^½ and not higher than the ceiling, the ratio of shares is the square of the power ratio (vital difference). */
     @Test
     void shareKeepsLifeRatiosAndTheSumUnderTheCeiling() {
         Random r = new Random(25_10_2026L);

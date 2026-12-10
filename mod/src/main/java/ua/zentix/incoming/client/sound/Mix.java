@@ -20,27 +20,40 @@ import java.util.List;
  * <ul>
  * <li>a blast is one wave: perspectives of one recording sum by amplitude, separate recordings (chest hit, model
  * impact at ear, terrain echoes) by power; p_b is game power relative to ceiling before allocation;</li>
- * <li>game sum is half the sum's decibels: G = min(1, (Σ p_b²)^½), no louder than ceiling;</li>
- * <li>blast b's share is Q_b = G·p_b² / Σ p², its power factor k_b² = Q_b / p_b = G·p_b / Σ p². One blast below
- * ceiling plays as before (k = 1); N equal blasts: k² = 1/√N, above ceiling: 1/(N·p); near at p = 1 plus a hundred
+ * <li>the mix keeps one window gain L for all blasts (HDR audio: Wwise, Frostbite — Clerwall, GDC 2009): the window
+ * top H is the highest mix peak (Σ p_b²)^½ over the lives of the live blasts, past and predicted ticks alike, known
+ * from their recordings' envelopes, and L = min(1, 1/H). Each blast counts at its peak for its whole life (Wwise's
+ * HDR without envelope tracking), so a blast alone above 1 psi plays at the ceiling at its peak and then follows its
+ * recording's decay;</li>
+ * <li>blast b's share is Q_b = L·p_b²/(Σ p²)^½, its power factor k_b² = Q_b / p_b = L·p_b/(Σ p²)^½. One blast below
+ * ceiling plays as is (k = 1); N equal blasts: k² = 1/√N, above ceiling: 1/(N·p); near at p = 1 plus a hundred
  * distant at 0.01: near is 0.04 dB quieter than alone, each distant 40 dB below it, all together 20 dB below
- * (a common k² = G/Σp would give −3 dB and equal loudness); ΣQ_b = G.</li>
+ * (a common k² = L/(Σp²)^½ would give −3 dB and equal loudness); ΣQ_b ≤ 1;</li>
+ * <li>a blast added to the mix only raises H and the sum Σp², so it never raises another blast (attack: the window
+ * comes down in the tick the blast starts, before it sounds); a nearer blast inside a barrage stands out by its
+ * pressure share;</li>
+ * <li>when a blast leaves the mix and H falls, L rises over {@link #RELEASE} (release), linear in decibels, so the
+ * remaining blasts come back to their level without a jump.</li>
  * </ul>
- * Games with a “loudness window” maintain volume this way (HDR audio: Wwise, Frostbite — Clerwall, GDC 2009): the
- * audible sum sets the window top; ratios inside are preserved. Presentation, not a reconstruction of life: p_b
+ * The audible sum sets the window top; ratios inside are preserved. Presentation, not a reconstruction of life: p_b
  * is power after half-decibel mapping over the largest 400 ms window ({@link Envelope#of}); its square is only
  * approximately physical power (real life uses mean-square pressure, no window or variant maximum); masking is
  * by loudness only, without bands or temporal masking.
  * <p>
  * Current sound follows the recording's own envelope ({@link Envelope}: momentary loudness looking 400 ms ahead
- * from each tick, faster or slower with pitch), so an early blast's tail reduces a later one only as much as it
- * still sounds, and distant blasts return as near fades. A blast without an engine voice (yielded its slot,
+ * from each tick, faster or slower with pitch), so an early blast's tail takes a share of the window only as much
+ * as it still sounds; the window itself stays at the loudest blast's peak until that blast ends. A blast without an engine voice (yielded its slot,
  * {@link BlastVoices}) stays in the mix with the same power, played by rumble ({@link Rumble}); rumble itself is
  * not mixed again, or the sum would depend on channel count.
  */
 final class Mix {
     /** Ceiling momentary-loudness mean square ({@link Loudness#CEILING_LUFS}). */
     static final double CEILING = Envelope.meanSquare(Loudness.CEILING_LUFS);
+    /**
+     * Window release, ticks: the 400 ms momentary-loudness window (EBU R 128) on which the ceiling is measured
+     * ({@link Envelope#of}), so a release never shows as a step in the loudness the mix is held to.
+     */
+    static final double RELEASE = 8;
 
     /** What plays a layer. */
     enum Kind {
@@ -111,32 +124,30 @@ final class Mix {
         double end;
         /** Power before allocation and volume factor at {@link Mix#now} tick. */
         private double p, k = 1;
-        /**
-         * Its own cap: the ceiling over its peak power (1 when the peak is under the ceiling), fixed for its life, so a
-         * blast alone above 1 psi plays at the ceiling at its peak and then follows its recording's decay
-         * ({@link #capped}).
-         */
-        private double cap = 1;
+        /** Its power squared at whole ticks from {@link #base} to {@link #end}: its part of the window top. */
+        private double[] squares = new double[0];
+        private long base;
+        /** Its last sounding tick; past it the blast no longer holds the window ({@link #silent}). */
+        private long last;
+        private boolean silent;
         /** In the mix (not ended). */
         private boolean live = true;
 
         Blast(double start) {
             this.start = start;
             this.end = start;
+            this.base = (long) Math.floor(start);
         }
 
         /** Add layer to mix; blast whose previous layers ended (echo ready after direct impact) rejoins it. */
         void add(Layer l) {
             layers.add(l);
             end = Math.max(end, start + l.ticks());
-            double peak = 0;
-            for (double t = start; t <= end; t++) peak = Math.max(peak, power(t));
-            cap = peak > 1 ? 1 / peak : 1;
             if (!live) {
                 live = true;
                 blasts.add(this);
             }
-            dirty = true;
+            squares();
         }
 
         /**
@@ -147,7 +158,7 @@ final class Mix {
             if (!(ticks > 0)) return;
             start += ticks;
             end += ticks;
-            dirty = true;
+            squares();
         }
 
         /**
@@ -199,12 +210,21 @@ final class Mix {
             return now;
         }
 
-        /** Power under its own cap at {@code tick} ({@link #cap}): what it adds toward the mix's ceiling. */
-        double capped(double tick) {
-            return cap * power(tick);
+        private void squares() {
+            base = (long) Math.floor(start);
+            squares = new double[(int) (Math.ceil(end) - base) + 1];
+            last = base - 1;
+            for (int i = 0; i < squares.length; i++) {
+                double p = power(base + i);
+                squares[i] = p * p;
+                if (p > 0) last = base + i;
+            }
+            silent = false;
+            held = true;
+            dirty = true;
         }
 
-        /** Current volume factor for this blast's sounds (0..1): k_b = (G·p_b / Σ p²)^½. */
+        /** Current volume factor for this blast's sounds (0..1): k_b = (L·p_b / (Σ p²)^½)^½. */
         double factor() {
             update();
             return k;
@@ -225,12 +245,16 @@ final class Mix {
     /** Tick for which factors were computed. */
     private double now = Double.NaN;
     private boolean dirty = true;
+    /** Window gain L, its release start value and tick, and its target 1/H; {@code held}: H needs recomputing. */
+    private double window = 1, from = 1, since, target = 1;
+    private boolean held;
 
     /** Blast starting at {@code tick}: add layers with {@link Blast#add}. */
     Blast blast(double tick) {
         at(tick);
         Blast b = new Blast(tick);
         blasts.add(b);
+        held = true;
         dirty = true;
         return b;
     }
@@ -244,26 +268,72 @@ final class Mix {
         blasts.removeIf(b -> {
             if (!b.ended(tick)) return false;
             b.live = false;
+            held = true;
             return true;
         });
+        // a blast whose recordings ended releases the window at once, not at its end margin
+        for (Blast b : blasts) {
+            if (b.silent || b.last >= tick) continue;
+            b.silent = true;
+            held = true;
+        }
+        // the release starts in the tick a blast leaves, whenever the factors are next read
+        if (held) window();
     }
 
     private void update() {
         if (!dirty) return;
         dirty = false;
-        // the ceiling holds on the blasts' sum under their own caps; their shares of it follow their uncapped powers
-        double sq = 0, capped = 0;
+        window();
+        double sq = 0;
         for (Blast b : blasts) {
             b.p = b.power(now);
             sq += b.p * b.p;
-            capped += Math.pow(b.cap * b.p, 2);
         }
-        double g = Math.min(1, Math.sqrt(capped));
+        double root = Math.sqrt(sq);
         // silence — factor 1: sound unknown to the envelope is not attenuated
-        for (Blast b : blasts) b.k = sq > 0 ? Math.sqrt(Math.min(1, g * b.p / sq)) : 1;
+        for (Blast b : blasts) b.k = sq > 0 ? Math.sqrt(Math.min(1, window * b.p / root)) : 1;
     }
 
-    /** Game mix power at {@code tick}, relative to ceiling: Σ Q_b = G (checked in tests). */
+    /** Window gain at {@link #now}: down at once to a higher top, up over {@link #RELEASE} to a lower one. */
+    private void window() {
+        if (held) {
+            held = false;
+            double t = 1 / Math.max(1, top());
+            if (blasts.isEmpty() || t <= window) window = from = target = t;
+            else if (t != target) {
+                from = window;
+                since = now;
+                target = t;
+            }
+        }
+        if (window < target) {
+            double f = (now - since) / RELEASE;
+            window = from * Math.pow(target / from, f >= 1 ? 1 : f > 0 ? f : 0);
+        }
+    }
+
+    /** Window top H: the highest (Σ p²)^½ at a whole tick over the lives of the live blasts still sounding. */
+    private double top() {
+        long lo = Long.MAX_VALUE, hi = Long.MIN_VALUE;
+        for (Blast b : blasts) {
+            if (b.silent) continue;
+            lo = Math.min(lo, b.base);
+            hi = Math.max(hi, b.base + b.squares.length);
+        }
+        if (lo >= hi) return 0;
+        double[] sum = new double[(int) (hi - lo)];
+        for (Blast b : blasts) {
+            if (b.silent) continue;
+            int at = (int) (b.base - lo);
+            for (int i = 0; i < b.squares.length; i++) sum[at + i] += b.squares[i];
+        }
+        double top = 0;
+        for (double v : sum) top = Math.max(top, v);
+        return Math.sqrt(top);
+    }
+
+    /** Game mix power at {@code tick}, relative to ceiling: Σ Q_b = L·(Σ p²)^½ ≤ 1 (checked in tests). */
     double heard(double tick) {
         at(tick);
         return heard();
@@ -280,6 +350,7 @@ final class Mix {
     void reset() {
         blasts.forEach(b -> b.live = false);
         blasts.clear();
+        held = true;
         dirty = true;
     }
 
