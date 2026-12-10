@@ -14,7 +14,7 @@ printf '#!/bin/sh\nexit 1\n' > "$t/bin/pgrep"
 printf '#!/bin/sh\necho "compositor stub reached"\n' > "$t/bin/dbus-run-session"
 printf '#!/bin/sh\nexit 1\n' > "$t/bin/nvidia-smi"
 chmod +x "$t/bin/"*
-export PATH="$t/bin:$PATH" XDG_RUNTIME_DIR="$t" INCOMING_GPU_LEASE="$t/lease"
+export PATH="$t/bin:$PATH" XDG_RUNTIME_DIR="$t" INCOMING_GPU_LEASE="$t/lease" INCOMING_NV_GPUS="$t/no-gpus"
 export INCOMING_GPU_TURN=1800 INCOMING_GPU_YIELD=90 INCOMING_GPU_LEASE_IDLE=600 INCOMING_GPU_RENEW=1
 export INCOMING_GPU_OWNER=A DELEGATE_LOAD_LOG="$t/load.tsv" INCOMING_GPU_KWIN=no-such-kwin
 unset INCOMING_GPU_WAIT INCOMING_SOFT INCOMING_GPU_SHARED DELEGATE_TASK
