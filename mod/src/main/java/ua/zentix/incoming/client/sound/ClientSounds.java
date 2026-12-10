@@ -284,7 +284,7 @@ public final class ClientSounds {
         float[] plays = VoiceBudget.spread(gain, weight, live, VoiceBudget.CAP);
         for (int i = 0; i < n; i++) {
             Voice v = voices.get(i);
-            v.quiet = plays[i] >= VoiceBudget.AUDIBLE ? 0 : v.quiet + 1;
+            v.quiet = plays[i] >= VoiceBudget.floor(live[i]) ? 0 : v.quiet + 1;
             quiet[i] = v.quiet;
         }
         boolean[] keep = VoiceBudget.select(plays, live, quiet, VoiceBudget.CAP);

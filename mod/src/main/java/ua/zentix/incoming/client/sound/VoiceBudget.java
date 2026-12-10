@@ -53,12 +53,10 @@ final class VoiceBudget {
 
     /**
      * What each layer would play once the engine bus's power goes to the layers that can hold a channel: bus members
-     * ({@code weight > 0}, {@link PowerMix#add}) past the {@code cap}-th loudest, and those whose share would stay under
-     * {@link #AUDIBLE} even so, give their power to the louder members and play 0; other layers keep their gain. So the floor applies to
-     * what a layer would play, and a raid is audible as soon as its bus is: shares tested before this go under the
-     * floor as N^-3/8 and a raid of 100 layers near the edge of hearing stayed silent while one alone played.
-     * Members rank as {@link #select} ranks layers: a playing one ({@code live}) counts {@link #KEEP} times louder, so a
-     * newcomer takes a playing member's channel only past that margin.
+     * ({@code weight > 0}, {@link PowerMix#add}) rank as {@link #select} ranks layers (a playing one counts {@link #KEEP}
+     * times louder); the first {@code cap} that each still play over their {@link #floor} carry the whole bus, the rest
+     * play 0; other layers keep their gain. So a raid is audible as soon as its bus is, and a newcomer takes a playing
+     * member's channel only past the KEEP margin.
      */
     static float[] spread(float[] gain, double[] weight, boolean[] live, int cap) {
         int n = gain.length;
@@ -71,7 +69,7 @@ final class VoiceBudget {
         int m = 0;
         for (; m < Math.min(cap, bus.length); m++) {
             double s = Math.sqrt(all / (kept + weight[bus[m]]));
-            if (gain[bus[m]] * s < AUDIBLE && m > 0) break;
+            if (gain[bus[m]] * s < floor(live[bus[m]]) && m > 0) break;
             kept += weight[bus[m]];
             scale = s;
         }
@@ -79,6 +77,11 @@ final class VoiceBudget {
         float[] out = gain.clone();
         for (int j = 0; j < bus.length; j++) out[bus[j]] = j < m ? (float) (gain[bus[j]] * scale) : 0;
         return out;
+    }
+
+    /** Audibility floor for a layer: a playing one keeps its channel down to {@link #KEEP} times quieter, as in {@link #select}. */
+    static float floor(boolean live) {
+        return live ? AUDIBLE / KEEP : AUDIBLE;
     }
 
     /**

@@ -26,9 +26,9 @@ class PowerMixTest {
     /**
      * A raid of N equal engine layers (Shahed-136s at like distances) plays louder the larger it is, past the channel
      * budget too ({@link VoiceBudget#CAP}): the bus's power stays in the layers that hold a channel. Shared out
-     * before the budget, 300 layers played 1.8 dB under one alone (review R2-S1). Near the edge of hearing too: tested
+     * before the budget, 300 layers played 1.8 dB under one alone. Near the edge of hearing too: tested
      * on its unspread share, a raid of 100 layers at 40 dBA behind a wall (factor 0.2) stayed silent while one alone
-     * played (review R3).
+     * played.
      */
     @Test
     void aBiggerRaidNeverPlaysQuieter() {
@@ -73,7 +73,7 @@ class PowerMixTest {
     /**
      * Past the channel budget a playing member keeps its channel against a newcomer up to {@link VoiceBudget#KEEP}
      * louder, as any layer does: ranked by weight alone, drones circling at like levels swapped channels 8–16 times a
-     * second (review R4).
+     * second.
      */
     @Test
     void aPlayingMemberKeepsItsChannelAgainstASlightlyLouderNewcomer() {

@@ -102,7 +102,7 @@ public final class BlastEffects {
      * A bunker-buster's charge went off in an open void ({@link S2C.Blast#open}: a room, a cellar, a cave) and the player
      * is in that void: a clear line from the charge to the eye. Then the whole charge is a blast in air for them
      * ({@link InVoid}); whoever the void's walls hide from it gets what the cover lets out, as for any buried charge
-     * ({@link Bunker}). One clip per blast, only over chunks the client holds ({@link ChunkLine}); water is no wall.
+     * ({@link Bunker}). One clip per blast, only over chunks the client holds ({@link ChunkLine}); fluid is a wall, as in the server's void test.
      */
     private static boolean inVoid(S2C.Blast p) {
         Player player = Minecraft.getInstance().player;
@@ -111,7 +111,7 @@ public final class BlastEffects {
         Vec3 eye = player.getEyePosition(), charge = Vec3.atCenterOf(BlockPos.containing(p.pos()));
         if (eye.distanceTo(charge) > FarBlasts.NEAR
                 || !ChunkLine.loaded(charge.x, charge.z, eye.x, eye.z, (x, z) -> level.getChunkSource().hasChunk(x, z))) return false;
-        return level.clip(new ClipContext(charge, eye, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getType() == HitResult.Type.MISS;
+        return level.clip(new ClipContext(charge, eye, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, player)).getType() == HitResult.Type.MISS;
     }
 
     /**
@@ -329,7 +329,7 @@ public final class BlastEffects {
             Vec3 to = light.subtract(eye);
             double d = to.length();
             if (d >= range) return;
-            boolean visible = level.clip(new ClipContext(eye, light, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player))
+            boolean visible = level.clip(new ClipContext(eye, light, ClipContext.Block.VISUAL, ClipContext.Fluid.ANY, player))
                     .getType() == HitResult.Type.MISS;
             double cos = d < 1e-6 ? 1 : new Vec3(camera.getLookVector()).dot(to) / d;
             float s = FlashFalloff.strength(d, near, range, cos, visible) * daylight;
