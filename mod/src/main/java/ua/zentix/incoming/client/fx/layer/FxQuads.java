@@ -617,7 +617,7 @@ public final class FxQuads {
      * to clip space. Per sorted place k: {@code half[k]} — a veil, glare or ribbon quad at least {@code wide} pixels across
      * along both edges on screen; {@code tiles[4k..4k+3]} — tiles of {@code tile} pixels it covers (x0, y0, x1, y1
      * inclusive; x0 > x1 off screen). A quad reaching behind the eye covers what its part in front of the near plane does
-     * ({@link #screenRect}); {@code trail[k]} — a ribbon's trail key (its noise seed + 1: one per trail, {@link #ribbon}), 0 for
+     * ({@link #screenRect}); {@code trail[k]} — a ribbon's trail key (its noise seed byte + 1, {@link #ribbon}; trails sharing a byte only keep more of their pieces at full resolution), 0 for
      * every other quad.
      */
     void screen(org.joml.Matrix4fc viewProjection, int w, int h, int tile, double wide, boolean[] half, int[] tiles, int[] trail) {
@@ -679,7 +679,10 @@ public final class FxQuads {
         return Math.min(first, second) >= wide;
     }
 
-    /** Trail key of the ribbon quad at q: its seed (the high byte of its look word) + 1. */
+    /**
+     * Trail key of the ribbon quad at q: its seed (the high byte of its look word) + 1. 256 keys: two trails (or a puff source's
+     * strips) sharing one are one trail to {@code HalfPass}, which costs half-resolution coverage, never order.
+     */
     static int trailKey(long q) {
         return (MemoryUtil.memGetInt(q + 36) >>> 24) + 1;
     }

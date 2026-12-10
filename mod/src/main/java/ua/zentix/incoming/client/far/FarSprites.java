@@ -881,7 +881,7 @@ public final class FarSprites implements SmokeRibbons.Out {
      */
     static final double BLOB_RAMP = Math.sqrt(5);
     /**
-     * Nodes of {@link #blobNodes} nearer than this share of the ramp's half-length are one: a tenth of a ramp piece (0.056σ);
+     * Nodes of {@link #blobNodes} nearer than this share of the ramp's half-length are one: a twentieth of a ramp piece (0.056σ);
      * the merged profile keeps the matter and stays within 1 % of the peak depth ({@code TubeEndTest.blobNodesNeverFallTogether}).
      */
     static final double BLOB_MERGE = 0.025;
