@@ -75,13 +75,7 @@ public final class FrontLitter {
     }
 
     private static boolean tears(ChemicalFront front, double ground, double hob) {
-        double slant = Math.hypot(ground, hob);
-        return BlastLitter.tearsCover(front.kpa(slant), along(ground, slant));
-    }
-
-    /** Dynamic-pressure fraction along the ground: above-ground bursts have an obliquely incident front (cos²). */
-    static double along(double ground, double slant) {
-        return slant <= 0 ? 1 : (ground / slant) * (ground / slant);
+        return BlastLitter.tearsTurf(front, ground, hob);
     }
 
     /** Presentation redirects the kick upward; it must not add speed or kinetic energy to the drag integral. */
@@ -123,7 +117,7 @@ public final class FrontLitter {
             m.set(bx, grows ? top + 1 : top, bz);
             // canopy and material above the blast see the airborne wave, rather than its ground-aligned component
             double y = top + (grows ? 1.2 : 1.05), dy = y - pos.y, slant = Math.sqrt(r * r + dy * dy);
-            double share = leaves || y > groundY + 2 ? 1 : along(r, Math.hypot(r, Math.max(0, hob)));
+            double share = leaves || y > groundY + 2 ? 1 : BlastLitter.along(r, Math.hypot(r, Math.max(0, hob)));
             double kpa = front.kpa(slant);
             if (!BlastLitter.tearsCover(kpa, share)) continue;
             double v = BlastLitter.kick(BlastModel.windSpeed(kpa) * Math.sqrt(share), BlastModel.chemicalPhaseSeconds(slant, front.tntKg, front.surface),

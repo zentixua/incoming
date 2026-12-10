@@ -104,7 +104,7 @@ record SandboxCommand(Verb verb, List<String> args) {
     /** {@code pane}: the wall's distance in front of the camera by default, blocks. */
     static final double PANE_DISTANCE = 4;
 
-    enum Verb { ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, APPROACH, FIRE, SPENT, CAM, STANCE, WEATHER, TIME, HUD, OVERLAY, ZOOM, TRACK, SHOTS, AGAIN, CLEAR, RELOAD, WAIT, RAID, SAM, HOUSE, SCENERY, SURFACE, TURN, UI, COLLAPSE, PANE, MOB, GRAPHICS, DW }
+    enum Verb { ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, APPROACH, FIRE, SPENT, CAM, STANCE, WEATHER, AIR, TIME, HUD, OVERLAY, ZOOM, TRACK, SHOTS, AGAIN, CLEAR, RELOAD, WAIT, RAID, SAM, HOUSE, SCENERY, SURFACE, TURN, UI, COLLAPSE, PANE, MOB, GRAPHICS, DW }
 
     /** An effect (repeated by {@code again} and captured by {@code shots}). */
     boolean effect() {
@@ -243,6 +243,12 @@ record SandboxCommand(Verb verb, List<String> args) {
             case STANCE -> {
                 need(1, 1);
                 if (!List.of("stand", "fly").contains(args.getFirst())) throw new IllegalArgumentException("stand or fly");
+            }
+            case AIR -> {
+                need(1, 1);
+                // the world's wind is a function of game time: standard (6.6 m/s at 10 m), light (2.9 m/s) or a tick
+                if (!List.of("standard", "light").contains(args.getFirst()) && (number(0) < 0 || number(0) != Math.rint(number(0))))
+                    throw new IllegalArgumentException("air standard|light|<game tick>");
             }
             case WEATHER -> {
                 need(1, 1);

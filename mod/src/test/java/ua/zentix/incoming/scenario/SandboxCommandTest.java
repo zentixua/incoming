@@ -30,6 +30,8 @@ class SandboxCommandTest {
         assertFalse(SandboxCommand.parse("stance stand").effect());
         assertEquals(SandboxCommand.Verb.STANCE, SandboxCommand.parse("stance fly").verb());
         assertEquals(SandboxCommand.Verb.WEATHER, SandboxCommand.parse("weather rain").verb());
+        assertEquals(SandboxCommand.Verb.AIR, SandboxCommand.parse("air light").verb());
+        assertEquals(SandboxCommand.Verb.AIR, SandboxCommand.parse("air 468000").verb());
         assertFalse(SandboxCommand.parse("weather clear").effect());
         assertTrue(SandboxCommand.parse("flight drone 600 own").own());
         assertTrue(SandboxCommand.parse("launch missile own").own());
@@ -166,7 +168,7 @@ class SandboxCommandTest {
         for (String bad : new String[]{"", "boom", "blast", "blast tank", "blast nuke", "nuke 1001", "nuke 5 high", "cam far",
                 "fire 99", "hud maybe", "again now", "time noon", "time -100", "time 3e9", "time 13000.5", "zoom 0.5", "zoom",
                 "zoom 1000", "surface 0", "surface 1.1", "surface NaN", "surface 0.5 red", "flight drone own 600", "flight drone 600 mine", "flight drone 0", "flight drone 9000", "flight drone NaN", "track maybe",
-                "stance", "stance fly now", "stance maybe", "weather", "weather snow", "weather rain now"}) {
+                "stance", "stance fly now", "stance maybe", "weather", "weather snow", "weather rain now", "air", "air calm", "air -5", "air light now"}) {
             assertThrows(IllegalArgumentException.class, () -> SandboxCommand.parse(bad), bad);
         }
     }

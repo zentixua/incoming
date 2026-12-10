@@ -119,6 +119,13 @@ final class Sandbox {
      * Wind.at}), the same for every run.
      */
     static final long NEAR_GAME_TIME = 6000;
+    /**
+     * Game time of a light wind ({@code air light}): 2.9 m/s at 10 m, toward the north-north-east like the standard
+     * air's 6.6 m/s ({@code Wind.at}: 4.6 m/s at 1000 m, between two days' winds), unstable at noon.
+     */
+    static final long LIGHT_GAME_TIME = 468_000;
+    /** Game time {@code blast}, {@code raid}, {@code fire} and {@code sam} take their air at ({@code air}). */
+    private long airTime = NEAR_GAME_TIME;
 
     private final Path dir = FMLPaths.GAMEDIR.get().resolve("fx");
     private final Path inbox = dir.resolve("inbox");
@@ -503,6 +510,11 @@ final class Sandbox {
                 onServer(false, s -> s.overworld().setWeatherParameters(rain ? 0 : 6000, rain ? 6000 : 0, rain, false));
                 finish("ok");
             }
+            case AIR -> {
+                String a = c.args().getFirst();
+                airTime = a.equals("standard") ? NEAR_GAME_TIME : a.equals("light") ? LIGHT_GAME_TIME : (long) c.number(0);
+                finish("ok air at game time " + airTime);
+            }
             case TIME -> {
                 String t = c.args().getFirst();
                 long day = t.equals("day") ? 6000 : t.equals("night") ? 18000 : (long) c.number(0);
@@ -882,7 +894,7 @@ final class Sandbox {
                 // One air for comparing different branches: Wind depends on gameTime, and /time changes only dayTime.
                 onServer(false, s -> {
                     var world = s.overworld();
-                    ((net.minecraft.world.level.storage.ServerLevelData) world.getLevelData()).setGameTime(NEAR_GAME_TIME);
+                    ((net.minecraft.world.level.storage.ServerLevelData) world.getLevelData()).setGameTime(airTime);
                     s.getPlayerList().broadcastAll(new net.minecraft.network.protocol.game.ClientboundSetTimePacket(world.getGameTime(),
                             world.getDayTime(), world.getGameRules().getBoolean(GameRules.RULE_DAYLIGHT)));
                 });
@@ -934,14 +946,15 @@ final class Sandbox {
     /**
      * One air for {@code blast}, {@code raid} and {@code fire} in any run and on any branch: wind and stability — a
      * function of game time ({@code Wind.at}, at the client — {@code ClientAir}), and {@code time} changes only the
-     * time of day. The client takes {@link #NEAR_GAME_TIME} at once (the blast packet — in this same tick), the server
+     * time of day. The client takes {@link #airTime} ({@link #NEAR_GAME_TIME} unless {@code air} chose another) at once (the blast packet — in this same tick), the server
      * — with its own task, and sends it to all.
      */
     private void sameAir(Minecraft mc) {
-        mc.level.setGameTime(NEAR_GAME_TIME);
+        long t = airTime;
+        mc.level.setGameTime(t);
         onServer(false, s -> {
             var world = s.overworld();
-            ((net.minecraft.world.level.storage.ServerLevelData) world.getLevelData()).setGameTime(NEAR_GAME_TIME);
+            ((net.minecraft.world.level.storage.ServerLevelData) world.getLevelData()).setGameTime(t);
             s.getPlayerList().broadcastAll(new net.minecraft.network.protocol.game.ClientboundSetTimePacket(world.getGameTime(),
                     world.getDayTime(), world.getGameRules().getBoolean(GameRules.RULE_DAYLIGHT)));
         });
