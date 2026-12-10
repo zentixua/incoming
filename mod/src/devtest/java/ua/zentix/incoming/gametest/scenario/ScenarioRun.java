@@ -649,8 +649,9 @@ final class ScenarioRun {
         UUID by = StressDirector.blastBy(e.getExplosion());
         // collision before arming (crash) - explosion without destroying blocks: it has the list Detonate, but vanilla does not demolish it
         if (by == null || !tracks.containsKey(by) || !e.getExplosion().interactsWithBlocks()) return;
-        // the strike's claim queries (crater, collapse, fire, rubble landing) offer candidates, not removals: the crater
-        // digs only a share of its edge cells, a collapse plan may be dropped; only the explosion's own list is chosen
+        // the strike's claim queries (crater, collapse, fire, rubble landing) offer candidates, not removals: a crater
+        // cell whose dig is under a metre in cohesive ground stays standing with saved damage (SurfaceDamage), a collapse plan
+        // may be dropped; only the explosion's own list is chosen
         if (e.getExplosion() instanceof ua.zentix.incoming.api.ClaimQuery) {
             for (BlockPos q : e.getAffectedBlocks()) if (!level.getBlockState(q).isAir()) offered.putIfAbsent(q.immutable(), level.getBlockState(q).getBlock());
             return;

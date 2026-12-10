@@ -2602,12 +2602,15 @@ public final class NuclearGameTests {
      * at the burst could unload first and get its ruins and Distant Horizons LOD only after the wave (a prebuilt front copy
      * skips the held chunks: {@code dh_front} saw one 43 ticks late). Released by the ruins, well before the area's lease.
      */
+    private static final java.util.concurrent.atomic.AtomicInteger GROUND_RUINS_RUNS = new java.util.concurrent.atomic.AtomicInteger();
+
     @GameTest(template = "range", timeoutTicks = 2400, batch = "nuke_ground_ruins", skyAccess = true)
     public static void nukeGroundHeldUntilItsRuinsStand(GameTestHelper h) {
+        // each run its own site (see heavyZoneLods)
         ServerLevel level = h.getLevel();
         StrikeGameTests.gameSpeed(h);
         double scale = IncomingConfig.SERVER.nukeEffectsScale.get();
-        Vec3 target = Vec3.atBottomCenterOf(h.absolutePos(CENTER).offset(-2500, 0, 2500));
+        Vec3 target = Vec3.atBottomCenterOf(h.absolutePos(CENTER).offset(-2500, 0, 2500 + 400 * GROUND_RUINS_RUNS.getAndIncrement()));
         ChunkPos ground = new ChunkPos(BlockPos.containing(target));
         StrikeGameTests.afterTest(h, () -> {
             IncomingConfig.SERVER.nukeEffectsScale.set(scale);
@@ -2617,11 +2620,23 @@ public final class NuclearGameTests {
         NuclearEvents events = NuclearEvents.get(level);
         int strike = events.nextId();
         long start = level.getGameTime();
-        events.schedule(new NuclearEvents.ScheduledStrike(strike, target, 1, false, start, start + 200, target, java.util.Optional.empty(), true));
+        // the burst is armed only once the held site's ground is ready: a burst over an unready site holds nothing, which
+        // would say nothing about the hold (the background load's speed follows the runner)
+        events.schedule(new NuclearEvents.ScheduledStrike(strike, target, 1, false, start, start + 100_000, target, java.util.Optional.empty(), true));
         Detonation[] det = {null};
+        boolean[] armed = {false};
         int radius = ua.zentix.incoming.strike.FlightTickets.DISTANCE;
         h.onEachTick(() -> {
             NuclearWorld world = NuclearWorld.get(level);
+            if (!armed[0]) {
+                if (!aroundReady(level, ground)) return;
+                var scheduled = events.scheduled().stream().filter(x -> x.id() == strike).findFirst().orElseThrow();
+                events.unschedule(scheduled);
+                events.schedule(new NuclearEvents.ScheduledStrike(strike, target, 1, false, start, level.getGameTime() + 20, target,
+                        java.util.Optional.empty(), true));
+                armed[0] = true;
+                return;
+            }
             if (det[0] == null) {
                 det[0] = events.detonations().stream().filter(x -> Math.abs(x.burst().x - target.x) < 20 && Math.abs(x.burst().z - target.z) < 20)
                         .findFirst().orElse(null);

@@ -389,7 +389,7 @@ public final class SurfaceGameTests {
     // ---------------------------------------------------------------- next: walls and glass
     /** Masonry, boards, glass. */
     private static final double BRICK_PSI = 12, WOOD_PSI = 4;
-    /** Fractions of the radius of the threshold of the glass: the near ones are knocked out, the distant ones are intact (edge of the model 0,9–1,11). */
+    /** Fractions of the radius of the threshold of the glass: the near ones are knocked out, the distant ones are intact (each judged by its own range, {@code BlastGameTests.ownRange}). */
     private static final double[] GLASS_AT = {0.7, 0.8, 1.25, 1.4};
 
     /**

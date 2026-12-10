@@ -186,6 +186,9 @@ paths:
 - Work lanes (root 1) count work (`WorkBudgetWatch`): each flight's tick budget is checked; "explosion" comes from
   `ExplosionEvent.Start` in impact work. Removal of the chosen block is recorded by `BlockEvent.NeighborNotifyEvent`
   with air or fire (debris falls in before batches finish); `StagedExplosion` skips a position whose block changed.
+  Chosen is the explosion's own `Detonate` list; the strike's `ClaimQuery` detonates (crater, collapse, fire, rubble
+  landing) offer candidates and are only logged: a crater cell dug less than a metre into cohesive ground stays as saved
+  damage (`CraterJob.digColumn` `damagedPos`, `SurfaceDamage`; `drone_far.mob.quarry.1`–`4` left 1–3 of them standing).
 - The world is deleted before launch. Flight before detonation must not touch `level.random` (shared by the batch); bomb
   drilling does, so its baseline ends at ground entry.
 - New disturbances append to `Scenario.Disturbance`; new weapons/target types shift everything: rerecord. Flaws fixed by

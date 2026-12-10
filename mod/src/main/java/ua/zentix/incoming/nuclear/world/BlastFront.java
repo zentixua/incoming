@@ -273,7 +273,8 @@ final class BlastFront {
     /**
      * An operator's clear: the fronts travel no farther, but what they already reached still happens. Bodies and craft the
      * front caught before the clear keep their queued hits (and a body the ruins buried its burial injury), worked under
-     * the budget as before; their remembered windows and walls stay until worked.
+     * the budget as before. Windows and walls remembered for them ({@link BlastBody.Before}) go with the stopped fronts,
+     * as when a front ends: a late hit reads the current world.
      */
     void stopFronts() {
         reached.clear();

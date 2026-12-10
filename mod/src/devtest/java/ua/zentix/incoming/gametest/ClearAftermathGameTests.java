@@ -126,11 +126,16 @@ public final class ClearAftermathGameTests {
         Vec3 at = Vec3.atBottomCenterOf(h.absolutePos(GROUND));
         net.minecraft.world.entity.animal.Cow cow = h.spawn(net.minecraft.world.entity.EntityType.COW, GROUND);
         // a small burst to the west whose front crosses the cow a few ticks from now at three times the hit minimum, and a
-        // second cow 12 blocks farther east that it would cross only later
+        // second cow farther east, still inside the hit range, that the front would cross at least two ticks later (one
+        // tick's path apart, both would be caught together)
         Detonation plan = new Detonation(0, at, at.y, 0.1, true, 0, 0, 0, 20_000, 0, 0.1f, false, 0.35f);
         double radius = plan.groundRange(3 * Detonation.HIT_KPA);
         Vec3 origin = at.add(-radius, 0, 0);
-        net.minecraft.world.entity.animal.Cow beyond = h.spawn(net.minecraft.world.entity.EntityType.COW, GROUND.east(12));
+        int gap = 2;
+        while (plan.arrivalTicks(radius + gap) - plan.arrivalTicks(radius) < 2) gap++;
+        h.assertTrue(radius + gap + 1 < plan.groundRange(Detonation.HIT_KPA) && gap <= 24, "no place for the far cow inside the hit range: gap " + gap);
+        net.minecraft.world.entity.animal.Cow beyond = h.spawn(net.minecraft.world.entity.EntityType.COW, GROUND.east(gap));
+        double farAt = radius + gap + 1;
         w.holdFrontHitsForTest(true);
         Detonation d = new Detonation(NuclearGameTests.nextId(level), origin, origin.y, plan.yieldKt(), true, level.getGameTime(), 0, 0,
                 20_000, 0, plan.scale(), false, plan.wave());
@@ -148,6 +153,8 @@ public final class ClearAftermathGameTests {
                 h.fail("cleared; waiting for the hit");
             }
             h.assertTrue(blasted(cow, d), "the cow the front reached before the clear was never hit");
+            // judge the far cow only once an unstopped front would have reached it
+            if (level.getGameTime() < d.gameTime() + (long) Math.ceil(d.arrivalTicks(farAt)) + 2) h.fail("waiting past the far cow's arrival");
             h.assertTrue(w.queuedFrontHitsForTest(d.id()) == 0, "hits still queued");
             h.assertFalse(blasted(beyond, d), "the front kept travelling after the clear");
         });

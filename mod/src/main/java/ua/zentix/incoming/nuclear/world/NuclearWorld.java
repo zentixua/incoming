@@ -190,10 +190,6 @@ public final class NuclearWorld {
         Blast.releaseBuffers();
     }
 
-    /**
-     * {@code d}'s blast front at {@code now}: travelling, or its hits on bodies and craft still queued. A nuclear round's
-     * impact work ({@link ua.zentix.incoming.nuclear.NuclearEvents.Impact}).
-     */
     /** Tests: front hits stay queued while held (a clear that comes before the budget works them). */
     private boolean holdFrontHits;
 
@@ -206,6 +202,10 @@ public final class NuclearWorld {
         return blast.queued(detonation);
     }
 
+    /**
+     * {@code d}'s blast front at {@code now}: travelling, or its hits on bodies and craft still queued. A nuclear round's
+     * impact work ({@link ua.zentix.incoming.nuclear.NuclearEvents.Impact}).
+     */
     public boolean frontBusy(Detonation d, long now) {
         return now <= BlastFront.frontEnd(d) || blast.pending(d.id());
     }
@@ -545,7 +545,8 @@ public final class NuclearWorld {
     /**
      * An operator's clear ({@link NuclearEvents#clear} first): every queue stopped as by {@link #clear} except the hits
      * the fronts already queued on bodies and craft ({@link BlastFront#stopFronts}), which are still worked under the
-     * budget; then what the blasts already did resumes from saved state: unfinished craters of cleared detonations keep digging, chunks in memory
+     * budget (a body its light pulse had not yet reached takes the hit without it: the pulse queue stops with the rest);
+     * then what the blasts already did resumes from saved state: unfinished craters of cleared detonations keep digging, chunks in memory
      * that their waves had reached are queued again, and the settlement pass takes their reached zones
      * ({@link RuinSettle}).
      */

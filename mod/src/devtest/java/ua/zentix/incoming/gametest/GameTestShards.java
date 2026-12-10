@@ -68,7 +68,9 @@ public final class GameTestShards {
 
     /**
      * Copies of the selected batches for {@code -PgametestRepeat=N} (a flake's rate measured in one server): copy k of
-     * batch b is batch {@code b#k}, run after the original with its whole batch, on its own platforms.
+     * batch b is batch {@code b#k}, a batch of its own on its own platforms (the runner's batch order is not guaranteed;
+     * with {@code -PgametestShard} copies balance at the median duration). Tests reaching far from their platform need
+     * their own place per copy, else copies meet each other's chunks.
      */
     static List<TestFunction> repeated(List<TestFunction> tests, int times) {
         List<TestFunction> out = new ArrayList<>();

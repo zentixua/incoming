@@ -390,9 +390,18 @@ public final class NuclearStrikes {
             Vec3 at = s.surface() ? NuclearWarhead.surfaceAt(level, s.target()) : s.target();
             Detonation committed = s.arrival().map(IcbmArrival::geometry).orElse(null);
             RoundRef round = s.round().orElse(null);
-            Detonation d = NuclearWarhead.detonate(level, at, s.yieldKt(), s.airBurst(), s.owner().orElse(null),
-                    committed == null ? (float) IncomingConfig.SERVER.effectsScale() : committed.scale(), committed, s.id(), round);
-            releaseGroundAfterRuins(level, s, d, now);
+            boolean ground = groundLoaded(level, s.target());
+            Detonation d;
+            try {
+                d = NuclearWarhead.detonate(level, at, s.yieldKt(), s.airBurst(), s.owner().orElse(null),
+                        committed == null ? (float) IncomingConfig.SERVER.effectsScale() : committed.scale(), committed, s.id(), round);
+            } catch (RuntimeException e) {
+                holdGround(level, s, false);
+                throw e;
+            }
+            // a site that never loaded (the countdown gave up on it) has no ruins of its own to wait for
+            if (ground) releaseGroundAfterRuins(level, s, d, now);
+            else holdGround(level, s, false);
             if (round != null) Orders.ended(level, round, WeaponType.NUKE, s.owner().orElse(null), RoundEnd.nuclear(d.burst(), d.yieldKt()));
         }
         // One batched clocked snapshot per server tick, only during terminal flight. No client extrapolation to
