@@ -41,7 +41,7 @@ public final class TargetAreaHold {
     /**
      * Hold area around {@code aim} once within {@code preload}: if target moves at least 2 chunks, area
      * follows it. Ticking once {@code ticks}. Approach lane of {@code visibleLeg} length (0 — none)
-     * when area acquired and once per second.
+     * when area acquired and once per second, while all strips fit in {@code cap} chunks ({@link FlightTickets#approachCap}).
      *
      * @param size  area size: {@link FlightTickets} ticket level
      * @param ticks area should tick: projectile in final approach seconds
@@ -49,7 +49,7 @@ public final class TargetAreaHold {
      * @param age   projectile age, ticks: used for once-per-second updates
      */
     public void hold(ServerLevel level, UUID owner, Vec3 pos, Vec3 aim, double preload, int size, boolean ticks, double visibleLeg,
-                     @Nullable Route route, int age) {
+                     int cap, @Nullable Route route, int age) {
         if (area != null && area.getChessboardDistance(new ChunkPos(BlockPos.containing(aim))) >= 2) release(level, owner);
         boolean taken = false;
         if (area == null && pos.distanceTo(aim) <= preload) {
@@ -64,15 +64,15 @@ public final class TargetAreaHold {
             FlightTickets.hold(level, area, this.size, owner, false, false);
             ticking = true;
         }
-        if (area != null && visibleLeg > 0 && (taken || age % 20 == 0)) updateApproach(level, owner, pos, aim, visibleLeg, route);
+        if (area != null && visibleLeg > 0 && (taken || age % 20 == 0)) updateApproach(level, owner, pos, aim, visibleLeg, cap, route);
     }
 
     /**
      * Approach lane while target area is held: acquire when someone can watch at target ({@link FlightTickets#watched}),
-     * release when no watchers remain. No world capacity ({@link FlightTickets#APPROACH_CHUNKS}):
+     * release when no watchers remain. No world capacity ({@link FlightTickets#approachCap}):
      * retry in one second.
      */
-    private void updateApproach(ServerLevel level, UUID owner, Vec3 pos, Vec3 aim, double visibleLeg, @Nullable Route route) {
+    private void updateApproach(ServerLevel level, UUID owner, Vec3 pos, Vec3 aim, double visibleLeg, int cap, @Nullable Route route) {
         if (!FlightTickets.watched(level, aim, visibleLeg)) {
             FlightTickets.releaseApproach(level, approach, owner);
             approach = List.of();
@@ -88,7 +88,7 @@ public final class TargetAreaHold {
         }
         path.add(pos);
         List<ChunkPos> centres = FlightTickets.approach(path, visibleLeg);
-        if (FlightTickets.holdApproach(level, centres, owner)) approach = centres;
+        if (FlightTickets.holdApproach(level, centres, owner, cap)) approach = centres;
     }
 
     /** Target area acquired with ticking: projectile in final approach seconds. */

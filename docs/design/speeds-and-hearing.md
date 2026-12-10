@@ -63,9 +63,11 @@ sees ~200 blocks (12 chunks) of real blocks, more with Voxy LODs; a missile is i
   the closest diving Shahed a SAM catches is ~50 blocks out at launch, one passing overhead ~36 (`SamPopUpProbeTest`,
   guide).
 - **Approach strip:** a missile holds its last 512 route blocks entity-ticking when a player is at the target (16 strip
-  areas loading 259–310 chunks). The world cap counts loaded chunks, the cost, not areas: 620
-  (`FlightTickets.APPROACH_CHUNKS`), two diagonal strips, or a salvo's lanes, whose strips load nearly the same chunks
-  (a four-missile salvo 460–560); a missile whose strip does not fit enters at its target area.
+  areas loading 259–310 chunks). The world cap counts loaded chunks, the cost, not areas: as many as one salvo can load
+  at one point (`FlightTickets.approachCap`, 1217 at game scale). Each round flies its final leg on its own heading
+  (the salvo's ±35° scatter) and lane, so a salvo's strips fan out from the aim, and the cap is every bearing of that
+  fan (a four-missile salvo often loads more than two strips' 620; thirty rounds up to 1180, `ApproachCapTest`). A missile whose strip does not fit enters at
+  its target area.
 
 ## Sound sources
 

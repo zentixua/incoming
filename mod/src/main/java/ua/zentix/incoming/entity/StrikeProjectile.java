@@ -523,16 +523,17 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
      * direct without route, on this projectile's {@link #turning}, blocks.
      */
     protected final double pathTo(Vec3 aim) {
-        Route.Turning t = turning();
+        Route.Turning t = turning(aim);
         if (route != null && !route.finished()) return route.flown(position(), flight.forward(), aim, t);
         return Route.flownDirect(position(), flight.forward(), aim, t);
     }
 
     /**
      * How this projectile turns, for its path estimate ({@link #pathToAim}): the airframe's cruise turn; a weapon whose
-     * autopilot flies past a target inside its turn circle and comes back ({@code Autopilot.Reapproach}) counts that too.
+     * autopilot flies past a target inside its turn circle and comes back ({@code Autopilot.Reapproach}) counts that too,
+     * as it decides for {@code aim}.
      */
-    protected Route.Turning turning() {
+    protected Route.Turning turning(Vec3 aim) {
         return Route.Turning.of(airframe().turnRadius(cruiseSpeed()));
     }
 
@@ -978,7 +979,8 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         if (tracker == null || isRemoved()) return;
         // Outside-world path ended at surface: load impact location, not target.
         Vec3 aim = grounded != null ? grounded : areaCenter();
-        aimArea.hold(level, getUUID(), position(), aim, preloadDistance(), targetArea(), targetAreaTicks(), visibleLeg(), route, age);
+        aimArea.hold(level, getUUID(), position(), aim, preloadDistance(), targetArea(), targetAreaTicks(), visibleLeg(),
+                FlightTickets.approachCap(weapon().spec()), route, age);
     }
 
     /** Target-area center: target point; unguided — actual predicted arrival. */

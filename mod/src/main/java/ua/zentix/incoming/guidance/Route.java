@@ -164,20 +164,30 @@ public final class Route {
     /**
      * How a craft turns, for {@link #flown}: turn radius, roll-in distance before the turn ({@link
      * WeaponSpec.Envelope#onset}), and its target reapproach ({@link Autopilot.Reapproach}): a target inside the turn
-     * circle by more than {@code margin}, beyond {@code reattackMin} horizontally (within it, one the dive cannot reach:
-     * {@link Autopilot#diveReaches}), is flown past and come back to;
-     * {@code extending}: the autopilot already flies past it.
+     * circle by more than {@code margin}, beyond {@code reattackMin} horizontally, is flown past and come back to;
+     * {@code extending}: the autopilot already flies past it. Within {@code reattackMin} the dive takes the target unless
+     * it is not yet {@code committed} and cannot reach it ({@link Autopilot#diveReaches}) from path angle {@code pitch}
+     * (degrees, positive down) and {@code below} blocks above it; then it too is flown past and come back to.
      */
-    public record Turning(double radius, double onset, double reattackMin, double margin, boolean extending) {
-        /** Turns of {@code radius}, no reapproach (a bomber's release, a loitering orbit). */
-        public static Turning of(double radius) {
-            return new Turning(radius, 0, Double.POSITIVE_INFINITY, 0, false);
+    public record Turning(double radius, double onset, double reattackMin, double margin, boolean extending, boolean committed, double pitch,
+                          double below) {
+        /** A craft in level flight with the target below its dive's arc, not committed. */
+        public Turning(double radius, double onset, double reattackMin, double margin, boolean extending) {
+            this(radius, onset, reattackMin, margin, extending, false, 0, Double.POSITIVE_INFINITY);
         }
 
-        /** The airframe's cruise turns at {@code speed} with its reapproach, {@code extending} now or not. */
-        public static Turning of(WeaponSpec.Airframe air, double speed, boolean extending) {
+        /** Turns of {@code radius}, no reapproach (a bomber's release, a loitering orbit). */
+        public static Turning of(double radius) {
+            return new Turning(radius, 0, Double.POSITIVE_INFINITY, 0, false, true, 0, 0);
+        }
+
+        /**
+         * The airframe's cruise turns at {@code speed} with its reapproach, {@code extending} now or not, its dive
+         * {@code committed} or not, at path angle {@code pitch} {@code below} blocks above the target.
+         */
+        public static Turning of(WeaponSpec.Airframe air, double speed, boolean extending, boolean committed, double pitch, double below) {
             WeaponSpec.Envelope e = air.handling().cruise();
-            return new Turning(e.radius(speed), e.onset(speed), air.attack().reattackMin(), air.reachPad(), extending);
+            return new Turning(e.radius(speed), e.onset(speed), air.attack().reattackMin(), air.reachPad(), extending, committed, pitch, below);
         }
     }
 
@@ -283,14 +293,9 @@ public final class Route {
         return out(px, pz, dx, dz, Math.hypot(t.onset(), t.radius()) + t.radius());
     }
 
-    /**
-     * Within the reattack range the dive takes the target (px, pz) relative to here unless it cannot reach it ({@link
-     * Autopilot#diveReaches}): from level flight with the target below its arc, as the route knows no heights.
-     */
+    /** Within the reattack range the dive takes the target (px, pz) relative to here, as the autopilot decides ({@link Turning}). */
     private static boolean dives(double px, double pz, Turning t) {
-        // No reapproach (Turning.of(radius)): the whole circle is the reattack range.
-        if (Double.isInfinite(t.reattackMin())) return true;
-        return Autopilot.diveReaches(Math.sqrt(px * px + pz * pz), Double.POSITIVE_INFINITY, 0, t.reattackMin(), t.margin());
+        return t.committed() || Autopilot.diveReaches(Math.sqrt(px * px + pz * pz), t.below(), t.pitch(), t.reattackMin(), t.margin());
     }
 
     /** Straight distance along (dx, dz) until the point (px, pz) relative to here is {@code reach} away. */

@@ -53,6 +53,14 @@ import java.util.UUID;
 public final class SalvoData extends SavedData {
     private static final String NAME = Incoming.MOD_ID + "_salvos";
     private static final Factory<SalvoData> FACTORY = new Factory<>(SalvoData::new, SalvoData::load, null);
+    /**
+     * Each round's approach heading scatters uniformly about the salvo's by up to this, hundredths of a degree: a salvo
+     * arrives as a wave from a sector, each round on its own final leg, not on one line. Approach strips are sized by it
+     * ({@link FlightTickets#approachCap}).
+     */
+    private static final int HEADING_SCATTER_CENTI = 3500;
+    /** {@link #HEADING_SCATTER_CENTI} in degrees. */
+    public static final double HEADING_SCATTER = HEADING_SCATTER_CENTI / 100.0;
     private final List<Salvo> salvos = new ArrayList<>();
 
     public static SalvoData get(ServerLevel level) {
@@ -431,7 +439,7 @@ public final class SalvoData extends SavedData {
                 point = place.resolve(level).orElseThrow();
                 shot = center instanceof Target.Sighted sighted ? sighted.at(point) : place;
             }
-            float shotYaw = yaw + (level.random.nextInt(7001) - 3500) / 100f;
+            float shotYaw = yaw + (level.random.nextInt(2 * HEADING_SCATTER_CENTI + 1) - HEADING_SCATTER_CENTI) / 100f;
             double lane = weapon.spec().lanes().offset(seed, total - remaining, total);
             // One siren per salvo: first projectile enables it when “seen” approaching.
             RoundRef round = order == null ? null : RoundRef.of(order, index, tag, rules);

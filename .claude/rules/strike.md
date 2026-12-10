@@ -36,8 +36,9 @@ paths:
 - `ChunkTickets`/`FlightTickets` (own `TicketType`s): projectile own/ahead chunks (ready only); target area loads early
   in background and ticks only for the last `AREA_TICK_LEAD` ticks (Lancet: whole circle); a missile also holds its last
   512 route blocks entity-ticking (`approach`) when a player is at the target, so it is visible even under short
-  simulation distance; salvos share strip areas (`holdApproach`); all strips together load ≤ `APPROACH_CHUNKS` chunks
-  per world.
+  simulation distance; salvos share strip areas (`holdApproach`); all strips together load ≤ `approachCap` chunks
+  per world: one salvo's whole fan (its ±35° heading scatter `SalvoData.HEADING_SCATTER` plus lanes), so every round
+  of a watched salvo gets its strip (`ApproachCapTest`, `missileSalvoEntersWorldAtApproachEdge`).
 - `AreaLoader`, `ArrivalTickets`: `server-chunks.md`. `VirtualFlights`: `entity.md`.
 - `ImpactCost` logs impact time: tick > 50 ms "Impacts (…)", queue > 20 ticks "N jobs queued", per `BlastArea` "Strike
   summary (…)", after 100 quiet ticks "Impact series summary (…)" (`tools/logscan.py`).

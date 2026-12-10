@@ -124,7 +124,7 @@ class RouteTest {
      * A target inside the turn circle beyond the reattack range is flown past until it lies a circle's reach away
      * ({@link Autopilot#turnReach}), then turned back to ({@link Autopilot.Reapproach}); within the reattack range it
      * counts straight only where the dive from level flight reaches it ({@link Autopilot#diveReaches}: R·(1 − sin 0) of
-     * horizontal range), else it too is flown past and come back to.
+     * horizontal range), else it too is flown past and come back to, unless the dive is already committed.
      */
     @Test
     void targetInsideTheCircleCountsTheReapproach() {
@@ -144,6 +144,9 @@ class RouteTest {
         double outNear = Math.sqrt(4 * r * r - reattack * reattack * 0.25);
         double backNear = Route.flownDirect(LAUNCH.add(south.scale(outNear)), south, near, Route.Turning.of(r));
         assertEquals(outNear + backNear, Route.flownDirect(LAUNCH, south, near, padded), 1e-6, "short of the dive's reach: out and back");
+        // a committed dive is not cancelled there: the estimate of a missile in its terminal dive must not jump to a loop
+        Route.Turning diving = new Route.Turning(r, 0, reattack, 0.2 * reattack, false, true, 60, 0.5 * reattack);
+        assertEquals(reattack * 0.5, Route.flownDirect(LAUNCH, south, near, diving), 1e-6, "committed dive: straight");
     }
 
     /**

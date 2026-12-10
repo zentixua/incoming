@@ -156,8 +156,9 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
   reach pad, beyond the reattack range, or already extending; out to `turnReach`, then the turn back). A missile
   launched away from its target or routed through a hairpin flies up to several times its straight legs, and counting
   the legs would announce it at a fraction of its flight time and give it too little range. Within the reattack range
-  the target counts straight where the dive from level flight reaches it, as the autopilot does not loop there, so the
-  estimate does not jump near impact; nearer, it counts the fly-out and the turn back.
+  the target counts straight once the dive is committed or where it reaches it (path angle and height above the
+  target, `Route.Turning`), as the autopilot does not loop there, so the estimate does not jump near impact; otherwise
+  it counts the fly-out and the turn back.
 - **Route plan.** A turn sharper than 90° onto the final leg ends R·(tan(Δψ/2) − 1) further along it, so the entry
   point moves out by that much, at most to half the route length (`Route.plan` with a radius).
 
