@@ -24,7 +24,7 @@ public final class SirenSound extends AbstractTickableSoundInstance implements S
     static final float SPIN_DOWN = 0.035f;
     /**
      * Rotor power fraction at which the coast-down's sweep is over and the siren fades out over {@link #RELEASE} ticks:
-     * the rotor at 7 % speed, pitch within 4 % of its floor, 23 dB down at the source. presentation.
+     * the rotor at 7 % speed, pitch 3.5 % of full above its floor, 23 dB down at the source. presentation.
      */
     static final float COASTED = 0.005f;
     /** Ticks of the final fade-out: a stop at any volume would cut audibly. */

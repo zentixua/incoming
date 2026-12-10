@@ -59,7 +59,8 @@ public final class BlastEffects {
         // crater fuel: the server sends its block fire in a separate packet (fuelFire); in replays recorded before that packet and for
         // a blast without a server (sandbox), smoke and rumble remain at the impact point as before
         if (!p.fuelApart() && cloud != null && cloud.poolWatts > 0) legacyPool(p.pos(), cloud.pool);
-        if (bodyOnly(p.pos())) Effects.add(new Body(p.pos(), GroundMaterial.byId(p.material()), p.seed(), BlastSource.of(p)));
+        if (bodyOnly(p.pos())) Effects.add(new Body(p.pos(), GroundMaterial.byId(p.material()), p.seed(),
+                p.kind() == S2C.Blast.BUNKER && p.open() ? BlastSource.inVoid() : BlastSource.of(p)));
         else if (FarBlasts.near(p.pos())) {
             GroundMaterial mat = GroundMaterial.byId(p.material());
             if (cloud == null && p.kind() != S2C.Blast.BUNKER) cloud = FarBlasts.model(p);
@@ -68,7 +69,7 @@ public final class BlastEffects {
             Vec3 axis = p.weapon() == S2C.Blast.NO_WEAPON ? null : p.axis();
             switch (p.kind()) {
                 case S2C.Blast.MISSILE -> Effects.add(new Missile(p.pos(), mat, p.seed(), axis, cloud));
-                case S2C.Blast.BUNKER -> Effects.add(new Bunker(p.pos(), mat, p.surfaceY(), p.seed(), cloud));
+                case S2C.Blast.BUNKER -> Effects.add(new Bunker(p.pos(), mat, p.surfaceY(), p.seed(), cloud, p.open()));
                 case S2C.Blast.ROCKET -> Effects.add(new Drone(p.pos(), mat, p.seed(), axis, true, cloud));
                 default -> Effects.add(new Drone(p.pos(), mat, p.seed(), axis, false, cloud));
             }
@@ -596,7 +597,10 @@ public final class BlastEffects {
     // ================================================================ bunker-busting bomb (bfx)
 
     static final class Bunker extends Timeline {
-        /** Charge position; effect base ({@link #pos}) is the surface above it: the flash, clods and sound originate there. */
+        /**
+         * Charge position; effect base ({@link #pos}) is the surface above it (the charge itself in an open void): the flash,
+         * clods and sound originate there.
+         */
         private final Vec3 charge;
         private final Vec3 surface;
         private final int depth;
@@ -605,9 +609,13 @@ public final class BlastEffects {
         /** Breakout cloud ({@link FarBlasts#add}); null — underground blast. */
         @Nullable
         private final CloudModel cloud;
+        /** Charge in an open void ({@link S2C.Blast#open}): the whole charge, heard from the charge through the walls. */
+        private final boolean open;
 
-        Bunker(Vec3 pos, GroundMaterial mat, float surfaceY, long seed, @Nullable CloudModel cloud) {
-            super(new Vec3(pos.x, surfaceY, pos.z), mat, seed, BlastSource.buried(pos.y, surfaceY));
+        Bunker(Vec3 pos, GroundMaterial mat, float surfaceY, long seed, @Nullable CloudModel cloud, boolean open) {
+            // in an open void the front starts at the charge itself, not at the surface above it
+            super(open ? pos : new Vec3(pos.x, surfaceY, pos.z), mat, seed, open ? BlastSource.inVoid() : BlastSource.buried(pos.y, surfaceY));
+            this.open = open;
             this.charge = pos;
             this.surface = new Vec3(pos.x, surfaceY, pos.z);
             this.depth = BunkerCover.depth((int) surfaceY, charge.y);
@@ -655,10 +663,13 @@ public final class BlastEffects {
             }
         }
 
-        /** Breakout — blast sound for the charge share that enters the air ({@link BlastSounds#arrive}); deeper down — a muffled thud. */
+        /**
+         * In an open void — the whole charge's blast from the charge, muffled by the walls between it and the ear; breakout —
+         * blast sound for the charge share that enters the air ({@link BlastSounds#arrive}); deeper down — a muffled thud.
+         */
         @Override
         void arrive(ClientLevel level, int band) {
-            if (!source.underground()) {
+            if (open || !source.underground()) {
                 super.arrive(level, band);
                 return;
             }

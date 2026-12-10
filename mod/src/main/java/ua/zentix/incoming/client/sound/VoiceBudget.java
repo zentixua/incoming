@@ -50,4 +50,18 @@ final class VoiceBudget {
         for (int i : wanted) keep[i] = true;
         return keep;
     }
+
+    /**
+     * Gain multiplier for the layers that play ({@code keep}) so the engine bus's power stays whole: the shares
+     * ({@code weight}, {@link PowerMix#add}) of layers left without a channel go to those that play, as rumble keeps the
+     * power of blasts without a voice. Without it a raid past {@link #CAP} layers would play quieter than a smaller one.
+     */
+    static double scale(double[] weight, boolean[] keep) {
+        double all = 0, kept = 0;
+        for (int i = 0; i < weight.length; i++) {
+            all += weight[i];
+            if (keep[i]) kept += weight[i];
+        }
+        return kept > 0 ? Math.sqrt(all / kept) : 1;
+    }
 }

@@ -25,19 +25,16 @@ class BunkerCoverTest {
 
     /**
      * A B-2 bomb going off in the player's own room (Artem 07.12, lead note 10.12): the room around the charge is open
-     * wider than its bore, so the charge is untamped (depth 0) and goes off whole in the room, heard and seen as a
-     * blast in air muffled by the walls, not as 0.35 % of it from a buried charge (8.5 of 2,423 kg). A bore in soil
-     * (open only in the charge column) and a charge against a wall (a minority of the ring open) stay tamped.
+     * wider than its bore, so the charge is in an open void and is heard whole, not as 0.35 % of it from a buried
+     * charge (8.5 of 2,423 kg). A bore in soil (open only in the charge column) and a charge against a wall (a minority
+     * of the ring open) stay tamped.
      */
     @Test
-    void chargeInAnOpenRoomIsUntamped() {
+    void chargeInAnOpenRoomIsInAVoid() {
         assertTrue(BunkerCover.inVoid(new boolean[]{true, true, true, true, true, true, true, true}), "room");
         assertTrue(BunkerCover.inVoid(new boolean[]{true, true, true, false, true, true, false, false}), "room corner: 5 of 8 open");
         assertFalse(BunkerCover.inVoid(new boolean[8]), "bore in soil");
         assertFalse(BunkerCover.inVoid(new boolean[]{true, true, true, true, false, false, false, false}), "half open: tamped");
-        assertEquals(0, BunkerCover.depth(70, 70.5), "cover is the charge itself");
-        BuriedBlast room = new BuriedBlast(MOP, BunkerCover.depth(70, 70.5));
-        assertEquals(MOP, room.airCharge(0.1), 1e-9, "the whole charge in the room");
     }
 
     /** Movement in open ground on the 24 block: top - ground around, not the bottom of the movement; explosion underground, no breakthrough. */

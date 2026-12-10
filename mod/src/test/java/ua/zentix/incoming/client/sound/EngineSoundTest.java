@@ -203,7 +203,6 @@ class EngineSoundTest {
         assertTrue(passed > 40, "the rocket went behind the listener: sample following " + passed);
     }
 
-
     /**
      * A moving source radiates more power forward ({@link Noise#convective}): the cruise missile's engine heard head-on
      * at its game speed is 5.2 dB louder at the ear than the same engine heard square to its path, receding 3.3 dB
@@ -227,6 +226,7 @@ class EngineSoundTest {
         assertTrue(n != null && n.approaching());
         assertEquals(0, n.moving(), 1e-12, "ICBM: no convective factor");
     }
+
     @Test
     void layersOfOneEngineShareItsPower() {
         // shahed's near and far recordings together sound like one motor: the sum of the powers equals the volume level at the ear

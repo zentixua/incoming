@@ -7,9 +7,9 @@ import java.util.Arrays;
  * bore bottom (bore extends up to one block sideways), so top comes from column ring 2 blocks around: structure
  * roof, ground. Surface breakout uses scaled depth ({@link BuriedBlast#breaches}).
  * <p>
- * Cover tamps a charge only where it touches it: a charge in an open void (a room, a cellar, a cave: the ring
- * around it at its own level open, wider than the bore) is untamped, its cover is the charge itself (depth 0): the
- * whole charge goes off in the void, heard and seen as a blast in air, muffled by the walls around it.
+ * A charge in an open void (a room, a cellar, a cave: the ring around it at its own level open, wider than the bore)
+ * is untamped inside it: the whole charge goes off in the void ({@code SlabBreach} sends it there) and is heard as a
+ * blast in air muffled by the walls ({@code S2C.Blast#open}); the cover above still decides breakout, crater and cloud.
  */
 public final class BunkerCover {
     /** Ring columns: (dx, dz) offsets from charge column. */
@@ -26,9 +26,9 @@ public final class BunkerCover {
         return h[(h.length - 1) / 2];
     }
 
-    /** Charge depth below top, blocks (0 — untamped: at the surface or in an open void). */
+    /** Charge depth below top, blocks. */
     public static int depth(int surface, double chargeY) {
-        return Math.max(0, (int) Math.floor(surface - chargeY));
+        return (int) Math.floor(surface - chargeY);
     }
 
     /**
