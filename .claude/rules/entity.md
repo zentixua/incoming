@@ -92,7 +92,9 @@ paths:
   `Autopilot.withinTurn` (PN N = 3), the missile's at the climb top onto its arrival line (`Airframe.impactAngle`,
   `FlightController.lineDive`, `docs/design/flight-control.md`); the missile's attack and the Shahed's dive start only on course
   (`Autopilot.onCourse`): pulling the whole load in the pitch plane leaves the turn none. Target inside the turn circle on the final leg:
-  `Autopilot.Reapproach` latches fly-on until the aim is a turn beyond (`turnReach`), then turns back; waypoints are
+  `Autopilot.Reapproach` latches fly-on until the aim is a turn beyond (`turnReach`), then turns back; within the
+  reattack range too where an uncommitted dive cannot reach it (`Autopilot.diveReaches`: R·(1 − sin γ) of horizontal
+  range to turn vertical, the aim below that arc; via = aim, `DiveOverOwnAimTest`); waypoints are
   flown by, never re-approached. Inside means inside by more than `reachPad`: an aim dead ahead at the roll-in
   distance lies on the circle, and a hair of offset would cancel a dive for a tick (`DroneDiveTest` 70/54). Guards:
   `DroneDiveTest`, `MissileBuildingGameTests`, `AutopilotPropertiesTest` (10 000 random flights, every one hits).

@@ -103,7 +103,11 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
 - **Turn circle.** Its centre sits one roll-in distance ahead (`Envelope.onset` from the current bank) and R to the
   side; a target inside it on the final leg latches a fly-on (`Reapproach`) until it is `turnReach` = hypot(onset, R)
   + R away, then the craft turns back. A latch, not a per-tick test: at the circle's edge a per-tick test flips and
-  the craft orbits at 2R. Waypoints are flown by, never re-approached.
+  the craft orbits at 2R. Waypoints are flown by, never re-approached. Within the reattack range (the dive radius at
+  cruise speed) the dive takes the target only where it reaches it (`Autopilot.diveReaches`): turning the path to
+  vertical takes R·(1 − sin γ) of horizontal range at the dive load, and a nearer target below that arc is overflown
+  (a Shahed routed through its own aim starts its final leg with the aim nearly below and would come down 25–28 blocks
+  past it), so before the dive commits the craft flies on and comes back as for a target inside the circle.
 - **Dive commit.** A short approach dives when PN with N = 3 would need the whole dive load (`withinTurn`); a blocked
   line waits until the N = 2 arc, counted one lag of travel on, needs it (`lastChance`), or, for a covered aim, until
   overflight. No loop over a covered target. That arc ends turned 2ε from the path; where it would pass the 89° pitch
@@ -152,7 +156,8 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
   reach pad, beyond the reattack range, or already extending; out to `turnReach`, then the turn back). A missile
   launched away from its target or routed through a hairpin flies up to several times its straight legs, and counting
   the legs would announce it at a fraction of its flight time and give it too little range. Within the reattack range
-  the target counts straight, as the autopilot does not loop there, so the estimate does not jump near impact.
+  the target counts straight where the dive from level flight reaches it, as the autopilot does not loop there, so the
+  estimate does not jump near impact; nearer, it counts the fly-out and the turn back.
 - **Route plan.** A turn sharper than 90° onto the final leg ends R·(tan(Δψ/2) − 1) further along it, so the entry
   point moves out by that much, at most to half the route length (`Route.plan` with a radius).
 

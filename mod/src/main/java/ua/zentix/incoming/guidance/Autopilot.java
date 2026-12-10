@@ -108,7 +108,7 @@ public final class Autopilot {
             // Another point (next waypoint, retarget): a moving target shifts by less than the projectile flies in a tick.
             if (point != null && point.distanceToSqr(nav) > c.speed() * c.speed()) extending = false;
             point = nav;
-            extending = next(extending, c.position(), c.flight(), c.speed(), nav, toNav, reattackMin, reach, e);
+            extending = next(extending, c.position(), c.flight(), c.speed(), nav, toNav, reattackMin, reach, e, c.phase() == FlightPhase.TERMINAL);
             return extending;
         }
 
@@ -139,14 +139,40 @@ public final class Autopilot {
         }
     }
 
-    /** Next extension state for {@code pos}, nose {@code forward}, speed {@code speed} ({@link Reapproach}, {@link #track}). */
+    /**
+     * Next extension state for {@code pos}, nose {@code forward}, speed {@code speed} ({@link Reapproach}, {@link #track}).
+     * Within {@code reattackMin} the dive swings onto the point unless it is not yet committed ({@code diving}) and
+     * cannot reach it ({@link #diveReaches}): then the craft flies past and comes back as for a point inside the turn circle.
+     */
     static boolean next(boolean extending, Vec3 pos, FlightController f, double speed, Vec3 nav, Bearing toNav, double reattackMin, double reach,
-                        WeaponSpec.Envelope e) {
-        if (toNav.horizontal() <= reattackMin) return false;
+                        WeaponSpec.Envelope e, boolean diving) {
+        if (toNav.horizontal() <= reattackMin) {
+            return !diving && !diveReaches(toNav.horizontal(), pos.y - nav.y, f.pitch(), reattackMin, reach);
+        }
+        if (insideTurn(pos, f, speed, nav, e, reach)) return true;
         Vec3 forward = f.forward();
         double fl = Math.sqrt(forward.x * forward.x + forward.z * forward.z);
-        if (insideTurn(pos, f, speed, nav, e, reach)) return true;
         return extending && toNav.horizontal() < turnReach(speed * fl, e);
+    }
+
+    /**
+     * Whether a dive committed now reaches a point {@code range} blocks away horizontally and {@code below} blocks
+     * below, within {@code reach}. The dive takes its whole load in the pitch plane ({@link FlightController}: the turn
+     * gets what is left), pulling the path down on an arc of radius {@code radius} (v²/a at the dive load) from path
+     * angle γ ({@code pitch}, degrees, positive down), and holds it vertical once there ({@link
+     * FlightController#MAX_PITCH}); turning to vertical takes R·(1 − sin γ) of horizontal travel. A point at least that
+     * far is reached (by this arc or a gentler one), and so is one above the arc (a gentler pull reaches it); a nearer
+     * point below the arc is overflown: the dive comes down beside it. A Shahed routed through its own aim
+     * starts its final leg some 45 blocks over the aim with the aim nearly below; a dive committed there comes down
+     * 25–28 blocks past it ({@code DiveOverOwnAimTest}).
+     */
+    static boolean diveReaches(double range, double below, double pitch, double radius, double reach) {
+        double sine = Math.sin(Math.toRadians(pitch)), turn = radius * (1 - sine);
+        if (range >= turn - reach) return true;
+        // Depth of the arc at that range: its centre lies R·(−sin γ, cos γ) from here in (range, below).
+        double x = radius * sine + range;
+        double arc = radius * Math.cos(Math.toRadians(pitch)) - Math.sqrt(Math.max(0, radius * radius - x * x));
+        return below <= arc + reach;
     }
 
     /**
@@ -469,11 +495,12 @@ public final class Autopilot {
         out[n++] = pos.z;
         if (lookahead <= 0) return Arrays.copyOf(out, n);
         FlightController f = c.flight().copy();
+        boolean diving = c.phase() == FlightPhase.TERMINAL;
         double step = Math.max(0.5, c.speed()), x = pos.x, z = pos.z, travelled = 0;
         for (int t = 1; t <= TRACK_TICKS && travelled < lookahead; t++) {
             Vec3 here = new Vec3(x, pos.y, z);
             Bearing toNav = Bearing.of(here, nav);
-            extending = next(extending, here, f, step, nav, toNav, reattackMin, reach, f.flown(turn.envelope()));
+            extending = next(extending, here, f, step, nav, toNav, reattackMin, reach, f.flown(turn.envelope()), diving);
             steer(f, step, extending, toNav, turn, false);
             double yaw = Math.toRadians(f.yaw()), d = Math.min(step, lookahead - travelled);
             x -= Math.sin(yaw) * d;

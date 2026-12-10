@@ -123,7 +123,8 @@ class RouteTest {
     /**
      * A target inside the turn circle beyond the reattack range is flown past until it lies a circle's reach away
      * ({@link Autopilot#turnReach}), then turned back to ({@link Autopilot.Reapproach}); within the reattack range it
-     * counts straight, the fuze covers it.
+     * counts straight only where the dive from level flight reaches it ({@link Autopilot#diveReaches}: R·(1 − sin 0) of
+     * horizontal range), else it too is flown past and come back to.
      */
     @Test
     void targetInsideTheCircleCountsTheReapproach() {
@@ -136,8 +137,13 @@ class RouteTest {
         double back = Route.flownDirect(LAUNCH.add(south.scale(out)), south, inside, Route.Turning.of(r));
         assertEquals(out + back, Route.flownDirect(LAUNCH, south, inside, t), 1e-6, "out to 2R, then the turn back");
         assertTrue(out + back > Math.PI * r, "a loop, not the straight " + Math.sqrt(d2));
+        Route.Turning padded = new Route.Turning(r, 0, reattack, 0.2 * reattack, false);
         Vec3 close = LAUNCH.add(reattack * 0.9, 0, 0);
-        assertEquals(reattack * 0.9, Route.flownDirect(LAUNCH, south, close, t), 1e-6, "within the reattack range: straight");
+        assertEquals(reattack * 0.9, Route.flownDirect(LAUNCH, south, close, padded), 1e-6, "within the dive's reach: straight");
+        Vec3 near = LAUNCH.add(reattack * 0.5, 0, 0);
+        double outNear = Math.sqrt(4 * r * r - reattack * reattack * 0.25);
+        double backNear = Route.flownDirect(LAUNCH.add(south.scale(outNear)), south, near, Route.Turning.of(r));
+        assertEquals(outNear + backNear, Route.flownDirect(LAUNCH, south, near, padded), 1e-6, "short of the dive's reach: out and back");
     }
 
     /**

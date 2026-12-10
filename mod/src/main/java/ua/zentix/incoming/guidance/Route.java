@@ -164,7 +164,8 @@ public final class Route {
     /**
      * How a craft turns, for {@link #flown}: turn radius, roll-in distance before the turn ({@link
      * WeaponSpec.Envelope#onset}), and its target reapproach ({@link Autopilot.Reapproach}): a target inside the turn
-     * circle by more than {@code margin}, beyond {@code reattackMin} horizontally, is flown past and come back to;
+     * circle by more than {@code margin}, beyond {@code reattackMin} horizontally (within it, one the dive cannot reach:
+     * {@link Autopilot#diveReaches}), is flown past and come back to;
      * {@code extending}: the autopilot already flies past it.
      */
     public record Turning(double radius, double onset, double reattackMin, double margin, boolean extending) {
@@ -187,7 +188,7 @@ public final class Route {
      * (one radius at most) and turns from there. A turn point inside the turn circle is passed on the turn ({@link
      * #update}), so the turn goes on toward the next one. A target inside the circle ({@link Autopilot#insideTurn}) is
      * flown past to the circle's reach ({@link Autopilot#turnReach}) and turned back to, as the autopilot does; within
-     * the reattack range it counts straight. Radius 0 or no heading: the legs ({@link #remaining}).
+     * the reattack range it counts straight where the dive reaches it. Radius 0 or no heading: the legs ({@link #remaining}).
      */
     public double flown(Vec3 pos, Vec3 heading, Vec3 target, Turning t) {
         double hx = heading.x, hz = heading.z, hl = Math.sqrt(hx * hx + hz * hz);
@@ -264,8 +265,8 @@ public final class Route {
      */
     private static double extension(double x, double z, double dx, double dz, double qx, double qz, Turning t) {
         double px = qx - x, pz = qz - z, d2 = px * px + pz * pz, r = t.radius();
-        if (d2 <= t.reattackMin() * t.reattackMin()) return 0;
         double reach = Math.hypot(t.onset(), r) + r;
+        if (d2 <= t.reattackMin() * t.reattackMin()) return dives(px, pz, t) ? 0 : out(px, pz, dx, dz, reach);
         if (!t.extending() || d2 >= reach * reach) {
             double side = dx * pz - dz * px >= 0 ? 1 : -1;
             double cx = px - dx * t.onset() + side * dz * r, cz = pz - dz * t.onset() - side * dx * r;
@@ -278,8 +279,18 @@ public final class Route {
     /** Fly-out past target (qx, qz) to the turn's reach regardless of the circle test; 0 within the reattack range. */
     private static double flyOut(double x, double z, double dx, double dz, double qx, double qz, Turning t) {
         double px = qx - x, pz = qz - z;
-        if (px * px + pz * pz <= t.reattackMin() * t.reattackMin()) return 0;
+        if (px * px + pz * pz <= t.reattackMin() * t.reattackMin() && dives(px, pz, t)) return 0;
         return out(px, pz, dx, dz, Math.hypot(t.onset(), t.radius()) + t.radius());
+    }
+
+    /**
+     * Within the reattack range the dive takes the target (px, pz) relative to here unless it cannot reach it ({@link
+     * Autopilot#diveReaches}): from level flight with the target below its arc, as the route knows no heights.
+     */
+    private static boolean dives(double px, double pz, Turning t) {
+        // No reapproach (Turning.of(radius)): the whole circle is the reattack range.
+        if (Double.isInfinite(t.reattackMin())) return true;
+        return Autopilot.diveReaches(Math.sqrt(px * px + pz * pz), Double.POSITIVE_INFINITY, 0, t.reattackMin(), t.margin());
     }
 
     /** Straight distance along (dx, dz) until the point (px, pz) relative to here is {@code reach} away. */
