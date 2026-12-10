@@ -9,6 +9,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -50,10 +51,13 @@ public final class FlightTickets {
     /** Approach-strip center spacing, blocks: two chunks, so adjacent 3×3 squares overlap even diagonally. */
     private static final double APPROACH_STEP = 32;
     /**
-     * Maximum world approach-strip areas: 2 missile strips of 512 blocks (16 areas each), or a salvo's strips
-     * sharing areas. Neighboring areas overlap: ~300 loaded chunks per missile strip, ~600 total.
+     * Most chunks the world's approach strips may load together: two diagonal missile strips (16 areas 32 blocks apart,
+     * each loading 7×7 chunks: 310 chunks a strip; along an axis 259). Loaded chunks, not areas, are the cost: a
+     * salvo's lanes run a few chunks apart and their strips load nearly the same chunks, so counting areas refused the
+     * third round of a four-missile salvo its strip, and it entered the world at its target area 53 blocks before impact
+     * ({@code missileSalvoEntersWorldAtApproachEdge}).
      */
-    public static final int APPROACH_LIMIT = 32;
+    public static final int APPROACH_CHUNKS = 620;
     /** Shared strip-area key for all projectiles; holders tracked in {@link StrikeWorld#approach}. */
     private static final UUID APPROACH_KEY = UUID.nameUUIDFromBytes("incoming:approach".getBytes(StandardCharsets.UTF_8));
 
@@ -101,21 +105,34 @@ public final class FlightTickets {
     /**
      * Acquire approach strip for {@code flight}. World strip areas are shared (one key): a salvo at one point
      * from one direction holds one strip, rather than one per projectile; release an area when no projectile
-     * holds it. At most {@link #APPROACH_LIMIT} world strip areas: reject entire strip if it does not fit
-     * (false); projectile enters at target area instead. Each strip area loads 7×7 chunks; in ungenerated terrain
-     * this shares players' generation queue.
+     * holds it. At most {@link #APPROACH_CHUNKS} chunks loaded by all strip areas together: reject entire strip if it
+     * does not fit (false); projectile enters at target area instead. Each strip area loads 7×7 chunks; in ungenerated
+     * terrain this shares players' generation queue.
      */
     public static boolean holdApproach(ServerLevel level, List<ChunkPos> centres, UUID flight) {
         StrikeWorld world = StrikeWorld.get(level);
         Map<ChunkPos, Set<UUID>> refs = world.approach();
-        long fresh = centres.stream().filter(c -> !refs.containsKey(c)).count();
-        if (refs.size() + fresh > APPROACH_LIMIT) return false;
+        if (centres.stream().anyMatch(c -> !refs.containsKey(c))) {
+            Set<ChunkPos> all = new HashSet<>(refs.keySet());
+            all.addAll(centres);
+            if (loaded(all) > APPROACH_CHUNKS) return false;
+        }
         for (ChunkPos c : centres) {
             Set<UUID> by = refs.computeIfAbsent(c, k -> new HashSet<>());
             if (by.isEmpty()) world.areas().hold(level, approachArea(c));
             by.add(flight);
         }
         return true;
+    }
+
+    /** Chunks loaded by strip areas centred at {@code centres}: their squares of radius {@link #APPROACH_DISTANCE}. */
+    static int loaded(Collection<ChunkPos> centres) {
+        Set<Long> chunks = new HashSet<>();
+        int r = APPROACH_DISTANCE;
+        for (ChunkPos c : centres) {
+            for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) chunks.add(ChunkPos.asLong(c.x + dx, c.z + dz));
+        }
+        return chunks.size();
     }
 
     /** Release {@code flight}'s approach strip: release areas nobody else holds. */
@@ -133,6 +150,11 @@ public final class FlightTickets {
     /** World approach-strip areas acquired (tests). */
     public static int approachAreas(ServerLevel level) {
         return StrikeWorld.get(level).areas().count(TYPE, APPROACH_KEY);
+    }
+
+    /** Chunks the world's approach strips load together (tests). */
+    public static int approachChunks(ServerLevel level) {
+        return loaded(StrikeWorld.get(level).approach().keySet());
     }
 
     private static AreaLoader.Area approachArea(ChunkPos c) {
