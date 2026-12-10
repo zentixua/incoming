@@ -208,8 +208,8 @@ public final class Clatter {
         return Math.floorMod(q, QUADRANTS);
     }
 
-    /** Game volume of sound {@code p} for a {@code fileLufs} file, with {@code ceilingLufs} ceiling ({@link Loudness}). */
-    public static float volume(Play p, double fileLufs, double ceilingLufs) {
-        return Loudness.volume(Loudness.gain(p.level, p.margin, ceilingLufs), fileLufs);
+    /** Game volume of sound {@code p} for a {@code fileLufs} file under {@code law}. */
+    public static float volume(Play p, double fileLufs, Loudness.Law law) {
+        return Loudness.volume(law.gain(p.level, p.margin), fileLufs);
     }
 }

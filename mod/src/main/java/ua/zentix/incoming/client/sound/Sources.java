@@ -27,17 +27,17 @@ import java.util.List;
  */
 public final class Sources {
     /**
-     * Source: A-weighted sound power level, dBA; recording spectrum and loudness, LUFS; game loudness ceiling,
-     * LUFS ({@link Loudness#CEILING_LUFS}; nuclear-strike sounds keep old {@link Loudness#ENGINE_LUFS}: unchanged).
+     * Source: A-weighted sound power level, dBA; recording spectrum and loudness, LUFS; game loudness law
+     * ({@link Loudness.Law#STRIKE}; the nuclear strike's sounds keep {@link Loudness.Law#NUCLEAR}).
      */
-    public record Source(double lwA, Spectrum spectrum, double fileLufs, double ceilingLufs) {
+    public record Source(double lwA, Spectrum spectrum, double fileLufs, Loudness.Law law) {
         Source(double lwA, Spectrum spectrum, double fileLufs) {
-            this(lwA, spectrum, fileLufs, Loudness.CEILING_LUFS);
+            this(lwA, spectrum, fileLufs, Loudness.Law.STRIKE);
         }
 
         /** Same source at different power (source law computes it from its own numbers). */
         public Source power(double lwA) {
-            return new Source(lwA, spectrum, fileLufs, ceilingLufs);
+            return new Source(lwA, spectrum, fileLufs, law);
         }
     }
 
@@ -49,7 +49,7 @@ public final class Sources {
      */
     public static final Source SIREN = new Source(153, Spectra.SIREN, Spectra.SIREN_LUFS);
     /** Nuclear alarm siren — same outdoor siren ({@link #SIREN}), own recording. */
-    public static final Source NUKE_ALARM = new Source(153, Spectra.NUKE_ALARM, Spectra.NUKE_ALARM_LUFS, Loudness.ENGINE_LUFS);
+    public static final Source NUKE_ALARM = new Source(153, Spectra.NUKE_ALARM, Spectra.NUKE_ALARM_LUFS, Loudness.Law.NUCLEAR);
     /**
      * Substation arc short circuit: (est.) ~140 dBA (~120 dBA at 10 m; no public sound measurements found for
      * distribution-substation arc faults — order of nearby thunder, whose recording was used to build it).
@@ -68,14 +68,14 @@ public final class Sources {
     public static final Source GRID_POWER_DOWN = new Source(100, Spectra.GRID_POWER_DOWN, Spectra.GRID_POWER_DOWN_LUFS);
     public static final Source GRID_POWER_UP = new Source(100, Spectra.GRID_POWER_UP, Spectra.GRID_POWER_UP_LUFS);
     /** House collapse in nuclear ruins: (est.) ~125 dBA (building demolition ~100–110 dBA at 100 m around it). */
-    public static final Source NUKE_COLLAPSE = new Source(125, Spectra.NUKE_COLLAPSE, Spectra.NUKE_COLLAPSE_LUFS, Loudness.ENGINE_LUFS);
+    public static final Source NUKE_COLLAPSE = new Source(125, Spectra.NUKE_COLLAPSE, Spectra.NUKE_COLLAPSE_LUFS, Loudness.Law.NUCLEAR);
     /** Debris fall in ruins: (est.) ~110 dBA. */
-    public static final Source RUIN_DEBRIS = new Source(110, Spectra.DEBRIS_FALL, Spectra.DEBRIS_FALL_LUFS, Loudness.ENGINE_LUFS);
+    public static final Source RUIN_DEBRIS = new Source(110, Spectra.DEBRIS_FALL, Spectra.DEBRIS_FALL_LUFS, Loudness.Law.NUCLEAR);
     /**
      * ICBM launch — recording of pad launch; power from first-stage solid motor law in spec
      * ({@link Noise.Rocket#power}, {@code WeaponSpec.ICBM_NOISE}); only recording here.
      */
-    public static final Source NUKE_LAUNCH = new Source(Double.NaN, Spectra.NUKE_LAUNCH, Spectra.NUKE_LAUNCH_LUFS, Loudness.ENGINE_LUFS);
+    public static final Source NUKE_LAUNCH = new Source(Double.NaN, Spectra.NUKE_LAUNCH, Spectra.NUKE_LAUNCH_LUFS, Loudness.Law.NUCLEAR);
 
     /**
      * Burning-city flame noise: 10⁻⁶ of heat release becomes sound (est.; no measured fire-storm sound level). It lies
@@ -109,9 +109,9 @@ public final class Sources {
      * Glass blown out by nuclear wave near listener: recording of windows blown out along a street, power from
      * shard energy ({@link Clatter#watts}). Nuclear ceiling ({@link Loudness#ENGINE_LUFS}).
      */
-    public static final Source RUIN_GLASS = new Source(Double.NaN, Spectra.NUKE_GLASS, Spectra.NUKE_GLASS_LUFS, Loudness.ENGINE_LUFS);
+    public static final Source RUIN_GLASS = new Source(Double.NaN, Spectra.NUKE_GLASS, Spectra.NUKE_GLASS_LUFS, Loudness.Law.NUCLEAR);
     /** Debris torn off by nuclear wave near listener: fall recording, power from debris energy ({@link Clatter#watts}). */
-    public static final Source RUIN_CLATTER = new Source(Double.NaN, Spectra.DEBRIS_FALL, Spectra.DEBRIS_FALL_LUFS, Loudness.ENGINE_LUFS);
+    public static final Source RUIN_CLATTER = new Source(Double.NaN, Spectra.DEBRIS_FALL, Spectra.DEBRIS_FALL_LUFS, Loudness.Law.NUCLEAR);
     /**
      * Conventional strike destruction near the listener through the nuclear mechanism ({@link Clatter}, {@link StrikeClatter}),
      * power from the clatter law: glass a charge's wave broke (the windows recording), material a collapse dropped (the
@@ -125,7 +125,7 @@ public final class Sources {
      * Burning-city roar: large-fire recording, power from burning heat ({@link #FLAME_EFFICIENCY}: model storm and fire in
      * local chunks, {@code NukeAfter}).
      */
-    public static final Source NUKE_FIRE = new Source(Double.NaN, Spectra.NUKE_FIRE, Spectra.NUKE_FIRE_LUFS, Loudness.ENGINE_LUFS);
+    public static final Source NUKE_FIRE = new Source(Double.NaN, Spectra.NUKE_FIRE, Spectra.NUKE_FIRE_LUFS, Loudness.Law.NUCLEAR);
 
     /** Sound still travelling to ear: event, position, pitch, source, ticks in transit, who plays it. */
     private record Pending(SoundEvent event, Vec3 at, float pitch, Source source, ClientLevel level, long born, @Nullable Player player) {}
@@ -170,16 +170,27 @@ public final class Sources {
 
     /**
      * Source {@code s} gain at ear in shared calibrated measure — relative to {@link Loudness#ENGINE_LUFS},
-     * without file ({@link Loudness#gain}): 0 — every octave below background, inaudible. Determines audibility;
+     * without file ({@link Loudness.Law#gain}): 0 — every octave below background, inaudible. Determines audibility;
      * file volume ({@link #volume}) is for playback only: remixing changes it, whereas audibility belongs to
      * sound at the ear.
      */
     static double gain(Source s, Vec3 at, Vec3 ear, Propagation.Weather weather) {
-        if (Double.isNaN(s.lwA) || s.lwA == Noise.SILENT) return 0;
+        Ear e = ear(s, at, ear, weather);
+        return s.law.gain(e.level, e.margin);
+    }
+
+    /** A-level at the ear, dBA, and margin over background in the best octave, dB ({@link Propagation#margin}). */
+    record Ear(double level, double margin) {
+        static final Ear SILENT = new Ear(Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY);
+    }
+
+    /** What source {@code s} at {@code at} gives at the ear {@code ear} over the open ISO 9613 path. */
+    static Ear ear(Source s, Vec3 at, Vec3 ear, Propagation.Weather weather) {
+        if (Double.isNaN(s.lwA) || s.lwA == Noise.SILENT) return Ear.SILENT;
         double[] bands = new double[Propagation.BANDS];
         Propagation.Path path = Propagation.Path.over(at.distanceTo(ear), Hearing.height(at, ear), weather);
         double level = Propagation.level(s.lwA - s.spectrum.aWeighting(), s.spectrum, path, bands);
-        return Loudness.gain(level, Propagation.margin(bands, weather), s.ceilingLufs);
+        return new Ear(level, Propagation.margin(bands, weather));
     }
 
     /** Current volume at camera ear (0 — no world). */
@@ -191,7 +202,7 @@ public final class Sources {
 
     /**
      * One-shot of source {@code s} at {@code at}: plays when its front reaches ear (sound speed
-     * {@link Noise#SOUND}), at that instant's path-based volume; below audible threshold — skipped.
+     * {@link Noise#SOUND}), at that instant's path-based volume; silent in game ({@link VoiceBudget#AUDIBLE}) — skipped.
      */
     public static void play(SoundEvent event, Vec3 at, Source s, float pitch) {
         play(event, at, s, pitch, null);
@@ -229,8 +240,10 @@ public final class Sources {
             }
             if (path < d) continue;
             it.remove();
-            float v = volume(p.source, p.at, ear, weather);
-            if (v < VoiceBudget.AUDIBLE) continue;
+            // in the shared measure, never the file volume: a relevelled file must not move where it is heard
+            double g = gain(p.source, p.at, ear, weather);
+            if (g < VoiceBudget.AUDIBLE) continue;
+            float v = Loudness.volume(g, p.source.fileLufs);
             if (p.player == null) ClientSounds.atEar(p.event, p.at, v, p.pitch);
             else p.player.play(p.event, p.at, v, p.pitch);
         }

@@ -100,8 +100,8 @@ class SoundAssetsTest {
             EchoMix.fft(re[i], im[i], false);
         }
         Quarters mid = new Quarters();
-        mid.add(Math.PI / 4, 1, 1, 1);
-        double ga = mid.volume(0), gb = mid.volume(1);
+        mid.add(Math.PI / 4, Loudness.REF, 1, 1);
+        double ga = mid.volume(0, Loudness.Law.STRIKE, Loudness.ENGINE_LUFS), gb = mid.volume(1, Loudness.Law.STRIKE, Loudness.ENGINE_LUFS);
         for (int i = 0; i < loops.length; i++) {
             for (int j = i + 1; j < loops.length; j++) {
                 double[] cr = new double[size], ci = new double[size];

@@ -46,29 +46,33 @@ class CraterFireTest {
     }
 
     /**
-     * The sum of fires in a quarter sounds as it was calculated, right up to the very ceiling of the game - and does not previously rest on the volume of the
-     *  file (it does not play louder than the Minecraft file): fire loops are collected on the ceiling (review #456, circle 5 - collected by peak
-     * −1 dBFS, −21,6 LUFS, they cut 300 fires by 2 MW in 30 m by 5,1 dB). Above the ceiling - the ceiling is for the sum of all
-     *  quarters, and not for each. On the axis of the quarter and in the middle between the two.
+     * Fires in the quarters sound as computed, right up to the game's ceiling, and never rest on the file's loudness
+     * (Minecraft plays no louder than the file): fire loops are built at the ceiling (review #456, round 5: built by
+     * peak −1 dBFS, −21.6 LUFS, they cut 300 fires of 2 MW at 30 m by 5.1 dB). Their real power sums at the ear and
+     * maps once ({@link PowerMix}): n fires play as one fire n times as powerful, not n times its game power. Above
+     * the ceiling the ceiling holds for all quarters' sum, not for each. On a quarter's axis and between two.
      */
     @Test
     void summedFiresPlayAsComputedUpToTheCeiling() throws java.io.IOException {
         double file = SoundAssetsTest.loopMean("blast.fire");
         assertEquals(Loudness.CEILING_LUFS, file, 0.3, "fire loops - on the ceiling");
-        float v = volume(2e6, 30, Sources.BLAST_FIRE);
+        double one = CraterFire.ear(Sources.BLAST_FIRE, 2e6, new Vec3(30, 64, 0), new Vec3(0, 65.62, 0), Propagation.Weather.NIGHT).level();
         boolean crossed = false;
-        for (int n : new int[]{1, 10, 100, 300, 1000, 3000, 10000}) {
-            // as calculated: the volume in the game of one fire (according to the law) and the amount of n in power
-            double wanted = Loudness.ENGINE_LUFS + 20 * Math.log10(v / Loudness.fileGain(Spectra.BLAST_FIRE_LUFS)) + 10 * Math.log10(n);
+        // and the count that reaches the ceiling, 1 dB over it
+        int top = (int) Math.ceil(Math.pow(10, (Loudness.CEILING_LEVEL + 1 - one) / 10));
+        for (int n : new int[]{1, 10, 100, 300, 1000, top}) {
+            // as computed: n fires' summed power at the ear, through the law once
+            double ear = one + 10 * Math.log10(n);
+            double wanted = Loudness.ENGINE_LUFS + Loudness.SLOPE * (ear - Loudness.REF);
             for (double azimuth : new double[]{0, Math.PI / 4}) {
                 Quarters q = new Quarters();
-                for (int i = 0; i < n; i++) q.add(azimuth, v, 1, 1);
+                for (int i = 0; i < n; i++) q.add(azimuth, one, 1, 1);
                 double power = 0;
-                for (int k = 0; k < Quarters.N; k++) power += q.volume(k) * q.volume(k);
+                for (int k = 0; k < Quarters.N; k++) power += Math.pow(q.volume(k, Loudness.Law.STRIKE, Spectra.BLAST_FIRE_LUFS), 2);
                 // what it sounds like: files with their real average volume at loop volumes
                 double played = file + 10 * Math.log10(power);
-                if (wanted <= Loudness.CEILING_LUFS) assertEquals(wanted, played, 0.3, n + " fires, azimuth " + azimuth + ": amount below ceiling - as calculated");
-                else assertEquals(Loudness.CEILING_LUFS, played, 0.3, n + " fires, azimuth " + azimuth + ": above the ceiling - the amount has a ceiling");
+                if (wanted <= Loudness.CEILING_LUFS) assertEquals(wanted, played, 0.3, n + " fires, azimuth " + azimuth + ": sum below the ceiling - as computed");
+                else assertEquals(Loudness.CEILING_LUFS, played, 0.3, n + " fires, azimuth " + azimuth + ": above the ceiling - the sum has a ceiling");
                 crossed |= wanted > Loudness.CEILING_LUFS;
             }
             if (n == 300) assertTrue(wanted < Loudness.CEILING_LUFS, "review scene - below the ceiling: " + wanted);
@@ -112,8 +116,8 @@ class CraterFireTest {
             double last = 0, lastThen = 0;
             for (int d = 5; d <= 12000; d += 5) {
                 Vec3 at = new Vec3(d, 64, 0);
-                boolean now = plays(CraterFire.volume(Sources.BLAST_FIRE, watts, at, ear, Propagation.Weather.NIGHT));
-                assertEquals(now, plays(CraterFire.volume(quiet, watts, at, ear, Propagation.Weather.NIGHT)), watts + " W in " + d + " m: the file is quieter - the solution is the same");
+                boolean now = plays(Sources.BLAST_FIRE, watts, at, ear);
+                assertEquals(now, plays(quiet, watts, at, ear), watts + " W in " + d + " m: the file is quieter - the solution is the same");
                 boolean wasPlaying = volume(watts, d, then) >= VoiceBudget.AUDIBLE;
                 assertTrue(!wasPlaying || now, watts + " W in " + d + " m: with the 6763a1c8 file at the same law it sounded - it still sounds");
                 double gain = Sources.gain(Sources.BLAST_FIRE.power(Sources.poolFlame(watts, Spectra.BLAST_FIRE)), at, ear, Propagation.Weather.NIGHT);
@@ -126,10 +130,11 @@ class CraterFireTest {
         }
     }
 
-    /** The decision to start a loop of one fire with a volume of {@code volume}: as in {@link BlastSounds#fireLoops}. */
-    private static boolean plays(float volume) {
+    /** The decision to start a loop of one fire of {@code watts} at {@code at}: as {@link CraterFire#hear}, then {@link BlastSounds#fireLoops}. */
+    private static boolean plays(Sources.Source source, double watts, Vec3 at, Vec3 ear) {
+        Sources.Ear e = CraterFire.ear(source, watts, at, ear, Propagation.Weather.NIGHT);
         Quarters q = new Quarters();
-        q.add(0, volume, 1, 1);
+        q.add(0, e.level(), Loudness.fade(e.margin()), 1);
         return q.plays(0);
     }
 

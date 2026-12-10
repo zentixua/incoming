@@ -18,7 +18,7 @@ import ua.zentix.incoming.sound.Propagation;
  * </ul>
  * Audibility margin M = 20·lg(R0/d) − low-band losses; R0 is audible blast range in normal conditions, already
  * including low-band ground reflection. Game volume starts from the near model's edge ({@link #NEAR}) and falls
- * by a quarter of the margin decibels (10^(ΔM/40): hearing compresses loudness), smoothly to zero over the final
+ * by half the margin decibels (10^(ΔM/40): hearing compresses loudness), smoothly to zero over the final
  * {@link #FADE} dB. At the edge, open path on a dry night gives the same volume as the near model: no step.
  */
 public final class Outdoor {

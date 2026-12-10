@@ -104,19 +104,19 @@ record SandboxCommand(Verb verb, List<String> args) {
     /** {@code pane}: the wall's distance in front of the camera by default, blocks. */
     static final double PANE_DISTANCE = 4;
 
-    enum Verb { ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, APPROACH, FIRE, SPENT, CAM, STANCE, WEATHER, TIME, HUD, OVERLAY, ZOOM, TRACK, SHOTS, AGAIN, CLEAR, RELOAD, WAIT, RAID, SAM, HOUSE, SCENERY, SURFACE, TURN, UI, COLLAPSE, PANE, MOB, GRAPHICS, DW }
+    enum Verb { ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, APPROACH, FIRE, SPENT, CAM, STANCE, WEATHER, TIME, HUD, OVERLAY, ZOOM, TRACK, SHOTS, AGAIN, CLEAR, RELOAD, WAIT, RAID, SAM, HOUSE, SCENERY, SURFACE, TURN, UI, COLLAPSE, PANE, MOB, GRAPHICS, DW, VANILLA, INBOUND }
 
     /** An effect (repeated by {@code again} and captured by {@code shots}). */
     boolean effect() {
         return switch (verb) {
-            case ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, APPROACH, FIRE, SPENT, RAID, SAM, SURFACE, UI -> true;
+            case ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, APPROACH, FIRE, SPENT, RAID, SAM, SURFACE, UI, VANILLA, INBOUND -> true;
             default -> false;
         };
     }
 
     /** A launch by the player ({@code own} as the last word): the player owns the projectile — the list and marks of projectiles on screen, as in the game. */
     boolean own() {
-        return (verb == Verb.LAUNCH || verb == Verb.FLIGHT) && args.size() > 1 && args.getLast().equals("own");
+        return (verb == Verb.LAUNCH || verb == Verb.FLIGHT || verb == Verb.INBOUND) && args.size() > 1 && args.getLast().equals("own");
     }
 
     static SandboxCommand parse(String line) {
@@ -171,7 +171,7 @@ record SandboxCommand(Verb verb, List<String> args) {
                 if (args.size() > 1 && !(number(1) >= 1 && number(1) <= 8)) throw new IllegalArgumentException("count 1–8");
                 if (args.size() > 2 && !(number(2) >= 600 && number(2) <= 5000)) throw new IllegalArgumentException("from the point 600–5000 blocks");
             }
-            case LAUNCH, FLIGHT -> {
+            case LAUNCH, FLIGHT, INBOUND -> {
                 need(1, own() ? 3 : 2);
                 weapon();
                 if (args.size() > (own() ? 2 : 1) && !(number(1) >= 50 && number(1) <= 5000)) throw new IllegalArgumentException("from the point 50–5000 blocks");
@@ -211,6 +211,10 @@ record SandboxCommand(Verb verb, List<String> args) {
                 if (number(2, 3) < 0 || number(2, 3) > 30) throw new IllegalArgumentException("between explosions 0–30 s");
             }
             case SAM -> need(0, 0);
+            case VANILLA -> {
+                need(1, 1);
+                if (!List.of("tnt", "creeper").contains(args.getFirst())) throw new IllegalArgumentException("vanilla tnt|creeper");
+            }
             case AIRBURST -> {
                 need(0, 1);
                 if (!args.isEmpty()) seed();
@@ -375,6 +379,8 @@ record SandboxCommand(Verb verb, List<String> args) {
     String order(int x, int z) {
         WeaponType w = weapon();
         if (verb == Verb.LAUNCH) return String.format(Locale.ROOT, "incoming salvo %s 1 0 at %d %d from %d %d", w.getSerializedName(), x, z - LAUNCH_RANGE, x, z);
+        // inbound: launched that many blocks south of the point (default as flight), aimed at the point itself
+        if (verb == Verb.INBOUND) return String.format(Locale.ROOT, "incoming salvo %s 1 0 at %d %d from %d %d", w.getSerializedName(), x, z, x, z + flightFrom());
         if (verb == Verb.APPROACH) {
             int count = args.size() > 1 ? (int) number(1) : 4, from = args.size() > 2 ? (int) number(2) : APPROACH_FROM;
             String s = String.format(Locale.ROOT, "incoming salvo %s %d 0 at %d %d from %d %d", w.getSerializedName(), count, x, z, x, z + from);

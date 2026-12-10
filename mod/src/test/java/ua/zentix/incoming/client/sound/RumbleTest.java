@@ -128,19 +128,19 @@ class RumbleTest {
         double v = 1.2 * VoiceBudget.AUDIBLE;
         for (double az : new double[]{0, Math.PI / 8, Math.PI / 4, Math.PI / 2, -3 * Math.PI / 4}) {
             Quarters f = new Quarters();
-            f.add(az, v, 1, 1);
+            f.add(az, Loudness.REF, v, 1);
             double played = 0;
-            for (int q = 0; q < Quarters.N; q++) if (f.plays(q)) played += f.volume(q) * f.volume(q);
+            for (int q = 0; q < Quarters.N; q++) if (f.plays(q)) played += v(f, q) * v(f, q);
             assertEquals(v * v, played, 1e-9, "azimuth " + az + ": the loops that play carry all the fire");
         }
         Quarters axis = new Quarters(), mid = new Quarters(), quiet = new Quarters();
-        axis.add(0, v, 1, 1);
+        axis.add(0, Loudness.REF, v, 1);
         assertTrue(axis.plays(0) && !axis.plays(1) && !axis.plays(3), "on the axis - one loop");
-        mid.add(Math.PI / 4, v, 1, 1);
-        assertTrue(mid.volume(0) < VoiceBudget.AUDIBLE && mid.volume(1) < VoiceBudget.AUDIBLE, "each half is quieter than the threshold");
+        mid.add(Math.PI / 4, Loudness.REF, v, 1);
+        assertTrue(v(mid, 0) < VoiceBudget.AUDIBLE && v(mid, 1) < VoiceBudget.AUDIBLE, "each half is quieter than the threshold");
         assertTrue(mid.plays(0) && mid.plays(1) && !mid.plays(2) && !mid.plays(3), "in the middle - both loops");
         assertTrue(!quiet.heard() && !quiet.plays(0), "there are no fires - no one is playing");
-        quiet.add(Math.PI / 4, 0.8 * VoiceBudget.AUDIBLE, 1, 1);
+        quiet.add(Math.PI / 4, Loudness.REF, 0.8 * VoiceBudget.AUDIBLE, 1);
         assertTrue(quiet.heard() && quiet.plays(0) && quiet.plays(1), "an audible fire (is it audible - it’s decided by the ear) plays and is quieter than the previous file threshold");
 
         Mix mix = new Mix();
@@ -196,32 +196,43 @@ class RumbleTest {
     }
 
     /**
-     * Fires in the crater - the sum of powers in quarters ({@link Quarters}): the loudness of the loop is the root of the sum, on the axis of the loop -
-     *  all the power in it, between the two - equally, the tops are average in power, the sum in quarters is the sum of fires.
+     * Crater fires sum in quarters ({@link Quarters}): their real ear power sums and maps once ({@link PowerMix}); on a
+     * loop's axis all of a fire's share is in that loop, between two equally; a barrier's gain and masking are
+     * post-mapping factors weighted by power; highs are power-weighted; three hundred fires play as one source of
+     * their summed power, whatever their azimuths.
      */
     @Test
     void firesAddUpByPowerIntoQuarters() {
+        Loudness.Law law = Loudness.Law.STRIKE;
         Quarters f = new Quarters();
-        f.add(0, 0.3, 1, 1);
-        f.add(0, 0.4, 1, 0.5);
-        assertEquals(0.5, f.volume(0), 1e-6, "√(0,3² + 0,4²)");
-        assertEquals((0.09 + 0.16 * 0.5) / 0.25, f.highs(0), 1e-6);
+        f.add(0, Loudness.REF - 10, 1, 1);
+        f.add(0, Loudness.REF - 10, 1, 0.5);
+        assertEquals(law.map(Loudness.REF - 10 + 10 * Math.log10(2)), v(f, 0), 1e-6, "two equal fires - one of their summed power");
+        assertEquals(0.75, f.highs(0), 1e-6);
+        Quarters alone = new Quarters();
+        alone.add(0, Loudness.REF - 10, 0.5, 1);
+        assertEquals(0.5 * law.map(Loudness.REF - 10), v(alone, 0), 1e-6, "one fire alone - its law × its factor");
         Quarters g = new Quarters();
-        g.add(Math.PI / 4, 0.2, 0.5, 1);
-        assertEquals(0.1 * Math.sqrt(0.5), g.volume(0), 1e-6, "behind the barrier - × its share, between the loops - equally");
-        assertEquals(g.volume(0), g.volume(1), 1e-6);
-        assertEquals(0, g.volume(2) + g.volume(3), 1e-9);
+        g.add(Math.PI / 4, Loudness.REF, 0.5, 1);
+        assertEquals(0.5 * Math.sqrt(0.5), v(g, 0), 1e-6, "behind the barrier - × its share, between the loops - equally");
+        assertEquals(v(g, 0), v(g, 1), 1e-6);
+        assertEquals(0, v(g, 2) + v(g, 3), 1e-9);
         Quarters many = new Quarters();
         Random rnd = new Random(3);
         double sum = 0;
         for (int i = 0; i < 300; i++) {
-            double v = 0.02 * rnd.nextDouble();
-            many.add(2 * Math.PI * rnd.nextDouble() - Math.PI, v, 1, 1);
-            sum += v * v;
+            double level = Loudness.REF - 40 + 10 * rnd.nextDouble();
+            many.add(2 * Math.PI * rnd.nextDouble() - Math.PI, level, 1, 1);
+            sum += Math.pow(10, level / 10);
         }
         double got = 0;
-        for (int q = 0; q < Quarters.N; q++) got += many.volume(q) * many.volume(q);
-        assertEquals(sum, got, 1e-6 * sum, "three hundred fires - four loops of the same power");
+        for (int q = 0; q < Quarters.N; q++) got += v(many, q) * v(many, q);
+        assertEquals(Math.pow(law.map(10 * Math.log10(sum)), 2), got, 1e-6, "three hundred fires - their summed power through the law once");
+    }
+
+    /** Quarter {@code q}'s gain relative to {@link Loudness#ENGINE_LUFS} (a file at the reference). */
+    private static float v(Quarters f, int q) {
+        return f.volume(q, Loudness.Law.STRIKE, Loudness.ENGINE_LUFS);
     }
 
     /**

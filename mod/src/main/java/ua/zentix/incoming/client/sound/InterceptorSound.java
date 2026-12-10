@@ -56,15 +56,15 @@ public final class InterceptorSound {
 
     /** Engine volume, pitch and high fraction at the ear from what the listener hears now. */
     static EngineSound.Tone tone(Emission e) {
-        double lw = power(e);
+        double lw = power(e) + e.moving();
         if (lw == Noise.SILENT) return EngineSound.Tone.SILENT;
         Propagation.Path path = e.path(e.distance());
         double[] bands = new double[Propagation.BANDS];
         double level = Propagation.level(lw, Spectra.SAM_ENGINE, path, bands);
-        double gain = Loudness.gain(level, Propagation.margin(bands, e.weather()));
+        double factor = Loudness.fade(Propagation.margin(bands, e.weather()));
         // Minecraft pitch limit is 0.5…2 (SoundEngine)
         double pitch = Math.max(0.5, Math.min(2, e.doppler()));
-        return new EngineSound.Tone(gain, pitch, Emission.highs(lw, Spectra.SAM_ENGINE, path));
+        return EngineSound.Tone.of(level, 1, factor, Loudness.Law.STRIKE, pitch, Emission.highs(lw, Spectra.SAM_ENGINE, path));
     }
 
     /**
@@ -81,7 +81,7 @@ public final class InterceptorSound {
                 double[] bands = new double[Propagation.BANDS];
                 double level = Propagation.level(POP - Spectra.LOITER_LAUNCH.aWeighting(), Spectra.LOITER_LAUNCH, e.path(e.distance()), bands);
                 double v = Loudness.gain(level, Propagation.margin(bands, e.weather()));
-                if (v > 0.01) ClientSounds.atEar(ModSounds.LOITER_LAUNCH.get(), at, Loudness.volume(v, Loudness.ENGINE_LUFS), POP_VOICE);
+                if (v >= VoiceBudget.AUDIBLE) ClientSounds.atEar(ModSounds.LOITER_LAUNCH.get(), at, Loudness.volume(v, Loudness.ENGINE_LUFS), POP_VOICE);
             }
             return;
         }
@@ -89,6 +89,6 @@ public final class InterceptorSound {
         double[] bands = new double[Propagation.BANDS];
         double level = Propagation.level(BOOST.power(FlightPhase.BOOST, 0), Spectra.SAM_LAUNCH, e.path(e.distance()), bands);
         double v = Loudness.gain(level, Propagation.margin(bands, e.weather()));
-        if (v > 0.01) ClientSounds.atEar(ModSounds.SAM_LAUNCH.get(), at, Loudness.motor(v), 1);
+        if (v >= VoiceBudget.AUDIBLE) ClientSounds.atEar(ModSounds.SAM_LAUNCH.get(), at, Loudness.motor(v), 1);
     }
 }
