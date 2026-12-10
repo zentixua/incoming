@@ -1424,7 +1424,7 @@ public final class FarBlasts {
     /**
      * The ground under cloud {@code e}'s low dust whose shape is at {@code at} (base-relative): its grid is read when it has none,
      * when the discs left or outgrew it, or after {@link LowGround#REFRESH_TICKS} ({@link LowGround.Reads}); until it ends the
-     * grid it replaces draws while it holds the discs, and a cloud without one lies on its own base. The crater its burst dug goes
+     * grid it replaces draws (past its edge as at its edge), and a cloud never read lies on its own base. The crater its burst dug goes
      * into it when it changes.
      */
     static void lowGround(Event e, float[] table, int at) {
