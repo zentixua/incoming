@@ -158,8 +158,7 @@ jobs:
     name: Сборка
     needs: changes
     if: needs.changes.outputs.mod == 'true' && needs.changes.outputs.reuse == ''
-    # ubuntu-26.04 (ubuntu-latest) has no libopenal1 package
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
       run:
