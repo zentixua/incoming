@@ -430,4 +430,113 @@ class PallDetailTest {
                     q + ": the floor's cost scales by its cells");
         }
     }
+
+    /**
+     * A frame clock with the GPU read 3 frames late: each frame turns the view by {@code deg} about the vertical, costs {@code ms}
+     * and is sampled with its own pair's turn flag, as {@code PallPass.poll} does.
+     */
+    private static final class Frames {
+        final PallPass.Detail d = new PallPass.Detail();
+        final org.joml.Vector3f look = new org.joml.Vector3f(0, 0, -1);
+        final double[] cost = new double[4];
+        final int[] gen = new int[4];
+        long now;
+        int n;
+
+        Frames(PallPass.Quality q) {
+            d.setting(q);
+        }
+
+        void frame(double deg, double ms, long frameNs) {
+            now += frameNs;
+            look.rotateY((float) Math.toRadians(deg));
+            d.look(look, now);
+            int pair = n % 4;
+            if (n >= 3) {
+                int read = (n - 3) % 4;
+                d.sample(cost[read], cost[read], 0, 0, 0, gen[read], d.turned(read), now);
+            }
+            cost[pair] = ms;
+            gen[pair] = d.generation;
+            d.issued(pair);
+            n++;
+        }
+    }
+
+    /**
+     * Seconds the ladder spends below its rung after a 2 s turn (180°/s) to a cloud at 60 fps with the still view at {@code share}
+     * of the budget, the turn's half-second windows at the sandbox's measured ratios (a cruise-missile cloud, 360° in 2 s at MEDIUM:
+     * 1.15, 1.28, 1.37, 1.10 of the still view); {@code turning} false — the frames report no view (the ladder before turns
+     * counted).
+     */
+    private static double belowAfterTurn(double share, boolean turning) {
+        Frames f = new Frames(PallPass.Quality.MEDIUM);
+        int start = f.d.level;
+        double still = share * B;
+        for (int i = 0; i < 600; i++) f.frame(0, still, 16 * MS);
+        assertEquals(start, f.d.level, "the still view holds its rung");
+        double[] turn = {1.15, 1.28, 1.37, 1.10};
+        double below = 0;
+        for (int i = 0; i < 4 * 30 + 60 * 20; i++) {
+            boolean inTurn = i < 4 * 30;
+            // the GPU time follows the rung's ray cost
+            double ms = (inTurn ? still * turn[i / 30] : still) * PallPass.LADDER[f.d.level].cost() / PallPass.LADDER[start].cost();
+            if (turning) f.frame(inTurn ? 180 * 0.016 : 0, ms, 16 * MS);
+            else {
+                f.now += 16 * MS;
+                f.d.sample(ms, ms, 0, 0, f.d.generation, f.now);
+            }
+            if (f.d.level > start) below += 0.016;
+        }
+        return below;
+    }
+
+    /**
+     * A turn to a cloud does not leave the still view on a coarser rung: before, a still view at 0.85 of the budget (a rung the
+     * ladder climbs to holds ≤ 0.9) dropped on the turn's windows and came back only after the 3 s hold and two calm windows.
+     */
+    @Test
+    void aTurnToTheCloudKeepsTheRung() {
+        for (double share : new double[] {0.75, 0.85, 0.9}) {
+            double before = belowAfterTurn(share, false), after = belowAfterTurn(share, true);
+            System.out.printf(java.util.Locale.ROOT, "PALLTURN still %.2f budget: below the rung %.2f s unmarked, %.2f s marked%n", share,
+                    before, after);
+            assertEquals(0, after, 1e-9, "a turn at " + share + " of the budget lowered the rung");
+            if (share >= 0.85) assertTrue(before >= 3, "the replay no longer reproduces the drop: " + before);
+        }
+    }
+
+    /** A real overload still steps down while the view turns: a long turn, bursts of turning, and a slow frame rate. */
+    @Test
+    void turningOverloadStillStepsDown() {
+        // a constant look-around at 90°/s, 1.1 budgets (two windows over, not far over)
+        Frames f = new Frames(PallPass.Quality.MEDIUM);
+        int start = f.d.level;
+        for (int i = 0; i < 60 * 5; i++) f.frame(90 * 0.016, 1.1 * B, 16 * MS);
+        assertTrue(f.d.level > start, "a constant turn at 1.1 budgets kept the rung");
+        // bursts: 2 s at 90°/s, 0.3 s still, repeated
+        f = new Frames(PallPass.Quality.MEDIUM);
+        for (int i = 0; i < 60 * 8; i++) f.frame(i % 138 < 120 ? 90 * 0.016 : 0, 1.1 * B, 16 * MS);
+        assertTrue(f.d.level > start, "bursts of turning at 1.1 budgets kept the rung");
+        // a slow frame rate: 160 ms frames while turning at 45°/s, far over budget
+        f = new Frames(PallPass.Quality.MEDIUM);
+        for (int i = 0; i < 40; i++) f.frame(45 * 0.16, 3 * B, 160 * MS);
+        assertTrue(f.d.level > start, "a slow turning view kept the rung");
+    }
+
+    /** Small aim corrections do not keep a lower rung from climbing back: a turn only spares a step down. */
+    @Test
+    void turningDoesNotHoldTheLadderDown() {
+        Frames f = new Frames(PallPass.Quality.MEDIUM);
+        int start = f.d.level;
+        for (int i = 0; i < 60; i++) f.frame(0, 2 * B, 16 * MS);
+        int low = f.d.level;
+        assertTrue(low > start);
+        // half a second of a 40°/s nudge every second, at a cost that fits the rung above
+        for (int i = 0; i < 60 * 20; i++) {
+            double ms = 0.6 * B * PallPass.LADDER[f.d.level].cost() / PallPass.LADDER[start].cost();
+            f.frame(i % 60 < 30 ? 40 * 0.016 : 0, ms, 16 * MS);
+        }
+        assertTrue(f.d.level < low, "aim corrections kept the ladder down");
+    }
 }

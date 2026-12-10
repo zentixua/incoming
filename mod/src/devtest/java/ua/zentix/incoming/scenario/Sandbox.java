@@ -189,11 +189,13 @@ final class Sandbox {
     /** Look follows the effect's projectile ({@code track}). */
     private boolean track;
     /**
-     * {@code turn <deg/s> [from s]}: from that effect second the view turns at this rate, by the effect clock (the same
-     * yaw in every run at the same effect instant); 0 — none. Effects and {@code clear} keep it; the start yaw is the
-     * view's at the effect's first frame.
+     * {@code turn <deg/s> [from s] [until s]}: from that effect second the view turns at this rate, by the effect clock (the
+     * same yaw in every run at the same effect instant), and holds from {@code until} on (a quick turn that stops, as a flick); 0 — none.
+     * Effects and {@code clear} keep it; the start yaw is the view's at the effect's first frame.
      */
-    private double turn, turnFrom;
+    private double turn, turnFrom, turnUntil = Double.POSITIVE_INFINITY;
+    /** {@code trace}: per-frame state lines from {@code traceStart} until {@code traceUntil} (System.nanoTime). */
+    private long traceStart, traceUntil;
     private float turnYaw = Float.NaN;
     @Nullable
     private SandboxCommand lastEffect;
@@ -607,7 +609,13 @@ final class Sandbox {
             case TURN -> {
                 turn = c.number(0);
                 turnFrom = c.number(1, 0);
+                turnUntil = c.number(2, Double.POSITIVE_INFINITY);
                 turnYaw = Float.NaN;
+                finish("ok");
+            }
+            case TRACE -> {
+                traceStart = System.nanoTime();
+                traceUntil = traceStart + (long) (c.number(0) * 1e9);
                 finish("ok");
             }
             case SHOTS -> {
@@ -1637,7 +1645,7 @@ final class Sandbox {
         if (turn != 0 && effectTick >= 0 && mc.player != null) {
             if (Float.isNaN(turnYaw)) turnYaw = mc.player.getYRot();
             double t = (tick - effectTick + e.getPartialTick().getGameTimeDeltaPartialTick(true)) / 20.0;
-            float yaw = (float) (turnYaw + turn * Math.max(0, t - turnFrom));
+            float yaw = (float) (turnYaw + turn * Math.max(0, Math.min(t, turnUntil) - turnFrom));
             mc.player.setYRot(yaw);
             mc.player.yRotO = yaw;
         }
@@ -1658,6 +1666,12 @@ final class Sandbox {
         if (mc.level == null || !ready) return;
         float partial = e.getPartialTick().getGameTimeDeltaPartialTick(true);
         if (overlay) drawOverlay(mc, partial);
+        long now = System.nanoTime();
+        if (now < traceUntil && mc.player != null) {
+            Incoming.LOG.info(String.format(Locale.ROOT, "SANDBOX trace %.3f s effect %.2f s yaw %.1f fps %d pall: %s heroes: %s", (now - traceStart) * 1e-9,
+                    effectTick >= 0 ? (tick - effectTick + partial) / 20.0 : -1, mc.player.getYRot(), mc.getFps(),
+                    ua.zentix.incoming.client.fx.layer.PallPass.trace(), ua.zentix.incoming.client.far.FarBlasts.heroTrace(partial)));
+        }
         Capture cap = capture;
         if (cap == null || effectTick < 0 || cap.next >= cap.times.length) return;
         double t = cap.times[cap.next];
