@@ -214,6 +214,8 @@ const int PALL_BODIES = 1;
 const int PALL_BODIES = MUSHROOMS;
 #endif
 vec3 gDir = vec3(0.0, 0.0, -1.0);
+// angle between neighbouring rays of the frame (rad): a pixel's width per block of distance
+float gPixel = 0.0;
 int gFoot0 = -1, gFoot1 = -1;
 vec2 gFootSpan0 = vec2(0.0, 1e9), gFootSpan1 = vec2(0.0, 1e9);
 const int FOOT_LIGHT_AZ = 64;
@@ -255,20 +257,22 @@ vec3 clumpUv(mat4 S, vec3 p, vec3 warp) {
     return vec3(p.x - S[0].x - S[1].x, (p.y - S[0].z) * 1.3 - 0.3 * min(t, 600.0), p.z - S[0].y - S[1].y) / tile + warp;
 }
 
-// coarse billows at tile position q; cone: smallest resolved size here (blocks). Like the fine billows (slot), each scale
-// shows while the ray resolves it and gives way to its mean finer than that: billows (r, about 1/8 tile) to the field's mean
-// density 1, their small edges (g, 3.1 times finer) to their mean 0.5. The noise has no mipmaps: unfiltered, a pixel kilometers
-// out covering many edges took one of them at random, another each frame as the ray jitter moved, and the far pall shimmered
-// Share of a noise scale of feature size (blocks) a ray resolving cone shows: all of it to half its size, none from its size
-float pallResolved(float cone, float size) {
-    return 1.0 - smoothstep(0.5, 1.0, cone / size);
+// Share of a noise scale of feature size (blocks) that a pixel footprint wide shows: all of it to half its size, none from its size
+float pallResolved(float footprint, float size) {
+    return 1.0 - smoothstep(0.5, 1.0, footprint / size);
 }
 
-float coarseAt(mat4 S, vec3 q, float fill, float cone) {
+// coarse billows at tile position q; footprint: the pixel's width there (blocks). Each scale shows while the pixel resolves it
+// and gives way to its mean finer than that (NukePall.TILE_M: billows 60 and edges 20 of a 256 tile): billows (r) to the
+// field's mean density 1, their edges (g) to their mean 0.5. The noise has no mipmaps: unfiltered, a pixel kilometres out
+// covering many edges took one at random, another each frame as the ray jitter moved, and the far pall shimmered. Across the
+// pixel, not along the ray (a third of a step, the fine billows' rule): at the floor rung's few long steps that flattened
+// every billow of the pall; along the ray the step jitter averages over frames
+float coarseAt(mat4 S, vec3 q, float fill, float footprint) {
     float tile = S[3].y, t = S[3].z;
-    float billows = pallResolved(cone, tile / 8.0);
+    float billows = pallResolved(footprint, tile * (60.0 / 256.0));
     if (billows <= 0.0) return 1.0;
-    float edges = pallResolved(cone, tile / (8.0 * 3.1));
+    float edges = pallResolved(footprint, tile * (20.0 / 256.0));
     float r = texture(PallNoise, q).r;
     float g = edges > 0.0 ? texture(PallNoise, q * 3.1 + vec3(0.37, 0.11 * min(t, 600.0) / tile, 0.71)).g : 0.5;
     return mix(1.0, pallShape(vec2(r, mix(0.5, g, edges)), fill), billows);
@@ -318,10 +322,10 @@ void carpetUv(mat4 S, vec3 p, vec3 warp, vec4 flow, out vec3 a, out vec3 b, out 
     blend = mushLayerWeight(fract(flow.w));
 }
 
-float carpetCoarse(mat4 S, vec3 a, vec3 b, float blend, float fill, float cone) {
-    float raw = coarseAt(S, a, fill, cone);
+float carpetCoarse(mat4 S, vec3 a, vec3 b, float blend, float fill, float footprint) {
+    float raw = coarseAt(S, a, fill, footprint);
     if (blend >= 1.0) return raw;
-    return mix(coarseAt(S, b, fill, cone), raw, blend);
+    return mix(coarseAt(S, b, fill, footprint), raw, blend);
 }
 
 // fine billows at tile position q (coarse multiplier)
@@ -465,7 +469,8 @@ void slot(mat4 S, sampler2D ground, vec4 R, vec4 G, vec4 H, vec3 p, vec3 sunDir,
     float tile = S[3].y, fine = 1.0 - smoothstep(0.5, 1.0, cone * 32.0 / tile);
     // billows of the haze: a mixed layer (pallMixed, fluctuations PALL_MIXED of the patches); the freshly lifted inflow dust keeps
     // its patches
-    float raw = carpetCoarse(S, uvA, uvB, phaseBlend, 0.0, cone), detail = fine > 0.0 ? carpetFine(uvA, uvB, phaseBlend) : 1.0;
+    float footprint = length(p) * gPixel;
+    float raw = carpetCoarse(S, uvA, uvB, phaseBlend, 0.0, footprint), detail = fine > 0.0 ? carpetFine(uvA, uvB, phaseBlend) : 1.0;
     float shape = raw * mix(1.0, detail, fine), mixed = pallMixed(shape, 1.0);
     s.clumps = mixed;
     float h = f.sigma * mix(1.0, mixed, 0.5), d = lifted * (1.0 - wet) * shape, m = lifted * wet * shape;
@@ -476,8 +481,8 @@ void slot(mat4 S, sampler2D ground, vec4 R, vec4 G, vec4 H, vec3 p, vec3 sunDir,
     // blotches instead of lit/shaded sides. The haze, thin and mixed, casts none
     if (lifted > 0.0) {
         vec3 lightUv = keyDir * vec3(1.0, 1.3, 1.0);
-        float clump = clumpShade(raw, carpetCoarse(S, uvA + lightUv * 0.06, uvB + lightUv * 0.06, phaseBlend, 0.0, cone),
-                carpetCoarse(S, uvA + lightUv * 0.22, uvB + lightUv * 0.22, phaseBlend, 0.0, cone)) * lifted * tile;
+        float clump = clumpShade(raw, carpetCoarse(S, uvA + lightUv * 0.06, uvB + lightUv * 0.06, phaseBlend, 0.0, footprint),
+                carpetCoarse(S, uvA + lightUv * 0.22, uvB + lightUv * 0.22, phaseBlend, 0.0, footprint)) * lifted * tile;
         if (fine > 0.0) {
             clump += fine * clumpShade(detail, carpetFine(uvA + lightUv * 0.015, uvB + lightUv * 0.015, phaseBlend),
                     carpetFine(uvA + lightUv * 0.055, uvB + lightUv * 0.055, phaseBlend)) * lifted * raw * (0.25 * tile);
@@ -839,7 +844,6 @@ float gMv = 0.0;
 vec3 gSootK = vec3(0.0);
 float gSootSun = 0.0;
 vec3 gFlame = vec3(0.0);
-float gPixel = 0.0;
 float gJitter = 0.5;
 // whirls: light/transmittance of each and ray entry (main); likewise Wilson crossings (two per slot)
 mat4 gWhirlLight = mat4(0.0);
