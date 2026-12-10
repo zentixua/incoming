@@ -1538,30 +1538,22 @@ public final class StrikeGameTests {
      * of barriers (for “range” — 40 blocks; at low level it would hit the neighbour's wall 110 blocks to the side). The detour — to the east:
      * GameTest places pads in rows from west to east, and east of this one, while it runs, there are no pads, but west of it, within
      * 5 blocks of the strip, a “range” may stand — on acceleration the missile is still 20 blocks above the ground and would hit its wall
-     * (with GameTest in parts, the neighbour can be any).
+     * (with GameTest in parts, the neighbour can be any). The row behind (north) may hold a “range” too: the launch stands far enough
+     * from the strip's north end that the boost is above its wall there.
      */
     @GameTest(template = "runway", timeoutTicks = 1200, batch = "missile_launcher", skyAccess = true)
     public static void missileFromLauncherKeepsSpeedAndEta(GameTestHelper h) {
         gameSpeed(h);
         ServerLevel level = h.getLevel();
-        { // PROBE (temporary): what stands past the runway's -Z edge on the boost path
-            java.util.Map<String, int[]> seenBlocks = new java.util.TreeMap<>();
-            for (BlockPos q : BlockPos.betweenClosed(h.absolutePos(new BlockPos(0, 0, -14)), h.absolutePos(new BlockPos(40, 60, 0)))) {
-                var st = level.getBlockState(q);
-                if (st.isAir()) continue;
-                BlockPos r = h.relativePos(q);
-                int[] e = seenBlocks.computeIfAbsent(st.getBlock().toString(), k -> new int[] {0, Integer.MIN_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE});
-                e[0]++; e[1] = Math.max(e[1], r.getY()); e[2] = Math.min(e[2], r.getZ()); e[3] = Math.max(e[3], r.getZ());
-            }
-            seenBlocks.forEach((k, v) -> ua.zentix.incoming.Incoming.LOG.info("PROBE missile path {}: {} blocks, top y {}, z {}..{}", k, v[0], v[1], v[2], v[3]));
-            ua.zentix.incoming.Incoming.LOG.info("PROBE missile origin {}", h.absolutePos(BlockPos.ZERO));
-        }
         BlockPos deck = new BlockPos(RUNWAY_TARGET.getX(), 47, RUNWAY_TARGET.getZ());
         for (BlockPos b : BlockPos.betweenClosed(deck.offset(-4, -3, -4), deck.offset(4, 0, 4))) h.setBlock(b, Blocks.STONE);
         Vec3 point = Vec3.atBottomCenterOf(h.absolutePos(deck.above()));
         // The route as play plans it (StrikeService.Loop): the configured flight time at cruise, the final leg, the detour to
         // the east, the airframe's turn radius; the pack, as in play (StrikeService.fromLauncher), faces its first point
-        Vec3 site = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(16, 4, 12)));
+        // The first route point lies far to the north-east (about 480 east, 1100 north): the boost climbs about 0.6 blocks
+        // per block it flies north. Launched 12 blocks from the strip's north end it crossed the row behind 20 blocks up,
+        // into a "range" neighbour's 41-block barrier wall; from 96 it is above 50 blocks before that row.
+        Vec3 site = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(16, 4, 96)));
         Vec3 approach = new Vec3(0, 0, 1);
         WeaponSpec.Airframe air = WeaponSpec.MISSILE.airframe();
         double length = air.cruiseSpeed() * WeaponSpec.MISSILE.route().seconds() * 20, radius = air.turnRadius(air.cruiseSpeed());
