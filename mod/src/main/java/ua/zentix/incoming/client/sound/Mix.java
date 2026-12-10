@@ -49,6 +49,8 @@ final class Mix {
     static final double CEILING = Envelope.meanSquare(Loudness.CEILING_LUFS);
     /** Window release, dB per tick: as the engines' duck ({@link Ducking#RELEASE}), one mix behaviour for both. */
     static final double RELEASE = Ducking.RELEASE;
+    /** Ticks in the momentary window ({@link Envelope#WINDOW}). */
+    private static final int WINDOW_TICKS = (int) Math.round(Envelope.WINDOW / Envelope.STEP);
     /**
      * A blast holds its peak in the window top until its own power falls under this, relative to the ceiling: the
      * quiet-night background of the strike law ({@link Loudness#BACKGROUND_LUFS}, 25.5 dB under the ceiling). Lifting
@@ -99,6 +101,17 @@ final class Mix {
         /** Playing recording energy after {@code age} ticks, relative to ceiling. */
         double energy(double age) {
             return volume * volume * at(energy, age) / CEILING;
+        }
+
+        /**
+         * The playing recording's loudest 400 ms window containing {@code age}, relative to ceiling: {@link #power} for
+         * the chosen variant, not the loudest one (an energy tick closes the window that started
+         * {@link Envelope#WINDOW} earlier).
+         */
+        double played(double age) {
+            double m = 0, step = 1 / Math.max(pitch, 1e-6);
+            for (int j = 0; j <= WINDOW_TICKS; j++) m = Math.max(m, at(energy, age + j * step));
+            return volume * volume * m / CEILING;
         }
 
         private double at(float[] e, double age) {
@@ -176,9 +189,14 @@ final class Mix {
          * from 1 psi, making it play 3 dB below ceiling).
          */
         double power(double tick) {
+            return power(tick, false);
+        }
+
+        /** Like {@link #power}, from the recordings it plays ({@link Layer#played}) or the loudest variants. */
+        private double power(double tick, boolean played) {
             double a = 0, apart = 0;
             for (Layer l : layers) {
-                double p = l.power(tick - start);
+                double p = played ? l.played(tick - start) : l.power(tick - start);
                 if (l.apart()) apart += p;
                 else a += Math.sqrt(p);
             }
@@ -231,7 +249,8 @@ final class Mix {
             double h = 0;
             for (int i = 0; i < squares.length; i++) {
                 double p = base + i < from ? 0 : power(base + i);
-                h = p < FLOOR ? p : Math.max(h, p);
+                // under the floor by the recording it plays, not the loudest variant's longer tail
+                h = base + i < from || power(base + i, true) < FLOOR ? p : Math.max(h, p);
                 squares[i] = h * h;
             }
             silent = false;

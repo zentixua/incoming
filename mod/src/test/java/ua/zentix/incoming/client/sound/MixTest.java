@@ -266,6 +266,27 @@ class MixTest {
     }
 
     /**
+     * The floor is judged on the recording that plays, not the loudest variant: a short variant at pitch 0.5 under a
+     * long loudest one (bomb or cruise missile mid perspective: 13.9 s variant) stops holding when it goes quiet
+     * (a Grad at 50 m 12–16 s after a bomb at 50 m played 9.2 dB down).
+     */
+    @Test
+    void theChosenVariantEndsTheHold() {
+        float[] longest = new float[300], chosen = new float[300];
+        java.util.Arrays.fill(longest, 0, 10, (float) (10 * Mix.CEILING));
+        java.util.Arrays.fill(longest, 10, 300, (float) (0.1 * Mix.CEILING));
+        java.util.Arrays.fill(chosen, 0, 10, (float) (10 * Mix.CEILING));
+        java.util.Arrays.fill(chosen, 10, 300, (float) (1e-5 * Mix.CEILING));
+        Mix mix = new Mix();
+        mix.blast(0).add(new Mix.Layer(longest, chosen, 0.5f, 1, Mix.Kind.VIEW, 0));
+        for (int t = 1; t < 100; t++) mix.at(t);
+        Mix.Blast later = mix.blast(100);
+        later.add(new Mix.Layer(flat(0.5, 60), 1, 1));
+        mix.at(101);
+        assertEquals(0, db(later.heard() / 0.5), 0.2, "the quiet chosen recording holds nothing");
+    }
+
+    /**
      * A blast alone is never lifted while it can be heard: a rumble plateau 10 dB under a peak 10 dB over the ceiling
      * (a cruise missile at 5 m, a 2.4 t bomb at 3 m) plays 10 dB under the hit for as long as it lasts, then drops
      * under the background; the window rises only there.

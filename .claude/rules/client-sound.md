@@ -165,8 +165,9 @@ file changes.
   adds: a Grad salvo at 30 blocks plays 4–5 dB above ceiling, reaching full scale. An explosion is one wave:
   perspectives of one recording add by amplitude; separate recordings (chest hit, ear hit, echo,
   `Mix.Kind.APART`/`OWN`) by power (amplitude addition leaves a 1 psi explosion 3 dB below ceiling). Different
-  explosions share one window gain L = min(1, 1/H), H = (Σ h_b²)^½, h_b a blast's peak so far held until its own power falls under
-  `Mix.FLOOR`, the strike law's quiet-night background (attack, hold, release of a bus limiter). A hold to each
+  explosions share one window gain L = min(1, 1/H), H = (Σ h_b²)^½, h_b a blast's peak so far held until the recordings it plays fall under
+  `Mix.FLOOR`, the strike law's quiet-night background (not the loudest variant: a 13.9 s variant at pitch 0.5 held
+  later blasts 5–9 dB down for seconds, `theChosenVariantEndsTheHold`) (attack, hold, release of a bus limiter). A hold to each
   recording's end keeps a later blast 8–10 dB down behind a long inaudible tail (`aQuietTailHoldsNothing`); a fixed
   2 s hold ends while a near blast's rumble still sits ~10 dB under its peak, and the release pumps that tail back to
   the hit's level (`aLoneTailIsNeverLifted`). Share Q_b = L·p_b²/(Σp²)^½, factor k_b² = L·p_b/(Σp²)^½ (`Mix.Blast.factor`). So a blast alone
