@@ -7,6 +7,7 @@ import ua.zentix.incoming.sound.Noise;
 import ua.zentix.incoming.sound.Propagation;
 import ua.zentix.incoming.sound.Spectrum;
 import ua.zentix.incoming.strike.Hearing;
+import ua.zentix.incoming.strike.WeaponType;
 
 /**
  * What the listener hears from a projectile this tick: “retarded” emission {@code time} and everything sound layers
@@ -18,10 +19,12 @@ import ua.zentix.incoming.strike.Hearing;
  * @param radial  velocity projected onto it (positive — projectile approaches listener)
  * @param height  source height above ground below listener, m ({@link Hearing#height})
  * @param onboard listener is on the projectile itself (projectile camera)
+ * @param moving  convective amplification, dB ({@link Noise#convective}; 0 for the nuclear strike's ICBM, as the
+ *                server's {@link Hearing#toward})
  */
 record Emission(double time, double x, double y, double z, double distance, double nx, double ny, double nz, Vec3 velocity,
                 double radial, double doppler, int phase, double phaseAge, double height, Propagation.Weather weather, boolean onboard,
-                Heard[] parts) {
+                double moving, Heard[] parts) {
     /** Listener ahead if projectile approaches within this angle of heading; behind from {@link #BEHIND_DEG} (est.). */
     static final double AHEAD_DEG = 45, BEHIND_DEG = 100;
     private static final double AHEAD_COS = Math.cos(Math.toRadians(AHEAD_DEG)), BEHIND_COS = Math.cos(Math.toRadians(BEHIND_DEG));
@@ -44,7 +47,9 @@ record Emission(double time, double x, double y, double z, double distance, doub
         Vec3 v = track.velocity(te);
         return new Emission(te, p[0], p[1], p[2], d, nx, ny, nz, v, v.x * nx + v.y * ny + v.z * nz,
                 Acoustics.doppler(v.x, v.y, v.z, nx, ny, nz), track.phase(te), track.phaseAge(te),
-                Hearing.height(new Vec3(p[0], p[1], p[2]), ear), weather, onboard, new Heard[Noise.Part.values().length]);
+                Hearing.height(new Vec3(p[0], p[1], p[2]), ear), weather, onboard,
+                track.weapon == WeaponType.NUKE ? 0 : Noise.convective(v.x * nx + v.y * ny + v.z * nz, v.length()),
+                new Heard[Noise.Part.values().length]);
     }
 
     /** Sound path to the ear: ear {@link Propagation#EAR} above meadow, source at {@link #height}. */
@@ -56,7 +61,7 @@ record Emission(double time, double x, double y, double z, double distance, doub
     Heard heard(Noise noise, Noise.Part part, boolean drilling) {
         Heard h = parts[part.ordinal()];
         if (h != null) return h;
-        double lw = noise.power(part, FlightPhase.byId(phase), phaseAge, velocity.length(), drilling);
+        double lw = noise.power(part, FlightPhase.byId(phase), phaseAge, velocity.length(), drilling) + moving;
         if (lw == Noise.SILENT) h = Heard.SILENT;
         else {
             Spectrum spectrum = noise.spectrum(part);

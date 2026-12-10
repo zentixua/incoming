@@ -39,7 +39,7 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
 | Properties | load n, dive load n_d, steering (bank- or skid-to-turn), cruise lift floor, roll rate p, response τ, climb and descent angles, motor | `WeaponSpec.Handling(load, diveLoad, steering, liftFloor, rollRate, response, climbAngle, descentAngle, accel, relax)`; `Envelope(accel, roll, lag, steering, floor)` per phase (push limit `Envelope.push`) |
 | Course loop | ψ̇_c = Δψ / T_ψ | `FlightController.steerYaw/trackYaw`, `Autopilot.Turn` with T_ψ = `COURSE`·τ = 3τ |
 | Altitude | γ_c from the height error, limited by climb/descent and by a pull-out the load allows | `Craft.holdAltitude`: T = `HEIGHT`·`PATH`·τ, pull-out at `PULL_SHARE` of the load |
-| Dive | PN in the vertical plane, N = 3 (N = 2 over an obstacle); where its own arc would pass vertical, the arc that turns vertical over the aim; gain capped within N lags of travel; inside one lag the command holds (blind range); dive load held until the nose is level | `FlightController.arcPitch`, `holdPitch` |
+| Dive | PN in the vertical plane, N = 3 (N = 2 over an obstacle); where its own arc would pass vertical, the arc that turns vertical over the aim; gain capped within N lags of travel; inside one lag the command holds (blind range); dive envelope held in both planes until the nose is level and the acceleration fits the next one | `FlightController.arcPitch`, `flown` |
 | Impact-angle dive (missile) | arrival angle ι declared; the fillet a = v²/r, r = (h·sin ι − y·cos ι)/(1 − cos(ι − θ)), onto the line through the aim at ι, then PN on the line | `Airframe.impactAngle`, `FlightController.lineDive`, `arrivalLine` |
 | Waypoints | fly-by at R·tan(Δψ/2) + roll-in distance | `Route.lead`: fillet of the turn from where the craft comes in (a corner over 90° as 90°) bounded by the adjacent legs plus `Envelope.onset` |
 | Path length | Dubins CS (turn, then the tangent) per leg, fillets at the corners, the reapproach | `Route.flown`: time to impact, range |
@@ -130,8 +130,12 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
 - **Gain near the aim.** PN's command grows as 1/D; within N response lags of travel it outruns the airframe and
   flips the nose back and forth in the last ticks. The distance in the gain stops shrinking at N·v·τ; within one
   lag of travel the command holds (blind range). `ManeuverLawTest.diveHoldsOneSenseOfPitch`.
-- **Dive envelope until level.** A dive keeps its dive load until the nose is level again, whatever phase follows
-  (a retarget mid-dive): the cruise load would need twice the height to pull out of the same dive.
+- **One envelope at a time.** A dive keeps its whole envelope (load, push, lag, skid-to-turn) in both planes, whatever
+  ends it (a cancelled dive, a retarget, a pop-up), until the nose is level and the acceleration it flies already fits
+  the next envelope; that one then takes over in both planes (`FlightController.flown`). The cruise load would need
+  twice the height to pull out of the same dive, and a pitch plane handed over before the acceleration fits is cut to
+  the cruise limit in one tick (Shahed −5.3 g to −2.0 g) while the turn already banks by the cruise law.
+  `ManeuverLawTest.cancelledDiveHandsOverWhole`.
 - **Reach margin.** A target counts as inside the turn circle only by more than the craft's reach pad: the turn passes
   within reach of a point closer to the circle. A point dead ahead at the roll-in distance lies on the circle, and a
   hair of sideways offset would cancel a dive for a tick.

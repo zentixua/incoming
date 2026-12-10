@@ -252,7 +252,8 @@ firestorm and black rain disappear, and fallout stops irradiating. What the blas
 scorched ground, blocks that are burning (ordinary fire, burning out as usual) and the dose players have taken
 (`/incoming radiation clear` removes it). Everywhere the blast wave had already reached, the ruins are finished as
 without the clear, the fires they start included (ordinary fire): the server keeps applying them to saved chunks there,
-with nobody near and after a restart, a chunk loaded later still gets them, and an unfinished crater is dug to the end. Chunks the wave had not
+with nobody near and after a restart, a chunk loaded later still gets them, and an unfinished crater is dug to the end. Mobs,
+players and Create Aeronautics craft the wave had already reached still take its hit. Chunks, mobs, players and craft the wave had not
 reached yet stay as they were. The clear's message says how many blasts' ruins are still being finished, and
 `/incoming status` shows each one's progress. An ordinary player's `/incoming clear` only recalls their own
 conventional strikes.

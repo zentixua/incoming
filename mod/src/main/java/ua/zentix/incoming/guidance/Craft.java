@@ -55,7 +55,7 @@ public interface Craft {
     boolean covered(Vec3 aim, double margin);
 
     /**
-     * Hold {@code desired} altitude within envelope {@code e}: climb angle = height error / (v · altitude loop time),
+     * Hold {@code desired} altitude within the envelope flown ({@link FlightController#flown}): climb angle = height error / (v · altitude loop time),
      * up to the spec climb and descent angles ({@link WeaponSpec.Handling}), the flight-path loop turning the nose to it
      * ({@link FlightController#holdPitch}); altitude loop time {@link FlightController#HEIGHT} flight-path loop times
      * (Beard and McLain, Small Unmanned Aircraft, 9.2: altitude hold through a commanded flight-path angle). A large
@@ -63,7 +63,8 @@ public interface Craft {
      * levels off at the setpoint (the time-optimal square-root law: height of a pull-out R·(1 − cos γ)), so the
      * craft meets its height without overshoot.
      */
-    default void holdAltitude(double desired, WeaponSpec.Handling h, WeaponSpec.Envelope e) {
+    default void holdAltitude(double desired, WeaponSpec.Handling h, WeaponSpec.Envelope next) {
+        WeaponSpec.Envelope e = flight().flown(next);
         double v = Math.max(speed(), WeaponSpec.MIN_SPEED);
         double error = desired - position().y;
         double ticks = FlightController.HEIGHT * FlightController.PATH * e.lag();

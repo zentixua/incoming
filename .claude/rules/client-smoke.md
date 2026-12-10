@@ -259,9 +259,10 @@ paths:
   dust around an 8 m crater lay under the ground there, `CraterDustTest`); 3 × 3 points half a cell apart missed a 6 m street
   under a 32 m cell (a ceiling at the roofs). A grid is read by `LowGround.Reads`, one cloud at a time within
   `FarBlasts.GROUND_NANOS` (0.5 ms) a frame, resumed across frames, again when the discs leave or outgrow its square or after
-  `REFRESH_TICKS`; the old grid draws while it holds the discs, a cloud with none lies on a flat stand-in at its own base
+  `REFRESH_TICKS`; the old grid draws until then, past its edge as at its edge however long the queue holds it
+  (`anOutgrownGridKeepsItsReliefWhileItWaits`), a cloud never read lies on a flat stand-in at its own base
   (`HeroShape.Low`: the lowest surface under a tenth of its dust, the noise's centre and bounds' floor) that never counts as
-  read. The next turn goes to last frame's neediest cloud: no grid read first, then the stalest (`LowGroundReadsTest`: a
+  read. The next turn goes to last frame's neediest cloud: no grid read first, then one its grid no longer covers, each tier by staleness (`LowGroundReadsTest`: a
   stand-in that counted as read left every cloud after a frame's first, a Grad salvo's, flat for life; a turn in asking order
   starves a salvo's later clouds). The burst's crater as the world holds it now (`LowGround.lower`, `FarBlasts.craterFloor`:
   the lowest column within the crater radius, read once a tick; the grid's relief may predate the crater) lowers the floor of

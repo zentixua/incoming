@@ -300,6 +300,11 @@ public final class Warheads {
             return job.stats.replans;
         }
 
+        /** Blocks a plan had already dropped when it was found stale. */
+        public int droppedByStalePlans() {
+            return job.stats.droppedByStale;
+        }
+
         /** Run {@code r} on the server thread when the solve is in and before anything falls (tests: change the world then). */
         public void beforeFall(Runnable r) {
             job.beforeFall = r;
@@ -782,6 +787,8 @@ public final class Warheads {
         private final BuriedBlast law;
         /** Top above charge, excluding own bore. */
         private final int cover;
+        /** Charge in an open void ({@link BunkerCover#inVoid}): a blast in air for a player in that void. */
+        private final boolean open;
         /** Bomb bore cross-section, m². */
         private final double hole;
         private final BlastArea area;
@@ -798,6 +805,7 @@ public final class Warheads {
             GroundMaterial mat = GroundMaterial.sample(level, c);
             this.ventMat = GroundMaterial.sample(level, BlockPos.containing(entry));
             this.cover = surfaceAbove(level, c);
+            this.open = inVoid(level, c);
             WeaponSpec.Airframe bomb = WeaponSpec.BUNKER.payload();
             this.law = new BuriedBlast(WeaponSpec.BUNKER.warheadTnt(), BunkerCover.depth(cover, pos.y));
             this.hole = Math.PI * bomb.article().diameter() * bomb.article().diameter() / 4;
@@ -819,7 +827,7 @@ public final class Warheads {
                 area.show(level.getGameTime() + show);
                 StrikeClouds.send(level, pos, reach,
                         new S2C.Blast(S2C.Blast.BUNKER, pos, mat.ordinal(), cover, level.random.nextLong(), Optional.ofNullable(direct).map(Entity::getUUID),
-                                WeaponType.BUNKER.id(), S2C.Blast.DOWN, false, Optional.empty(), show, StrikeClouds.around(level, pos)));
+                                WeaponType.BUNKER.id(), S2C.Blast.DOWN, false, Optional.empty(), show, StrikeClouds.around(level, pos), open));
 
                 // One charge: in voids around charge, fraction not escaped to air; above ground, escaped share (at surface,
                 // entire charge as surface wave).
@@ -921,6 +929,21 @@ public final class Warheads {
                 h[i] = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c.getX() + BunkerCover.RING[i][0], c.getZ() + BunkerCover.RING[i][1]);
             }
             return BunkerCover.surface(h);
+        }
+
+        /**
+         * Charge in an open void ({@link BunkerCover#inVoid}): the ring at the charge's level open (no collision, no
+         * fluid). The ring lies beside the bomb's own column, in chunks the falling bomb kept loaded, as the heightmap
+         * read above.
+         */
+        private static boolean inVoid(ServerLevel level, BlockPos c) {
+            boolean[] open = new boolean[BunkerCover.RING.length];
+            for (int i = 0; i < open.length; i++) {
+                BlockPos p = c.offset(BunkerCover.RING[i][0], 0, BunkerCover.RING[i][1]);
+                BlockState state = level.getBlockState(p);
+                open[i] = state.getFluidState().isEmpty() && state.getCollisionShape(level, p).isEmpty();
+            }
+            return BunkerCover.inVoid(open);
         }
 
         /** Bodies in crushing zone. Returns affected count. */

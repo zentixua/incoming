@@ -36,9 +36,12 @@ like motor loops: Minecraft cannot play louder than the file, so a quieter loop 
 the ceiling (peak-normalized to −1 dBFS, −21.6 LUFS, they lost 5.1 dB on 300 fires of 2 MW at 30 m — R10 review;
 `CraterFireTest.summedFiresPlayAsComputedUpToTheCeiling`). Clicks exceed RMS by 20–22 dB, while the ceiling-level file
 allows at most 12.5: a limiter with 10 ms release cuts them (deeper than 1 dB for 4–5 % of the time); crackling remains
-stronger than 483304. Ceiling applies to the sum of all quarters (`Quarters.volume`), not each: otherwise a fire field
-between two loops would be 3 dB above ceiling. Fire audibility is at the ear in the shared calibrated measure
-(`Sources.gain` → `Loudness.gain` > 0: at least one octave above background, `CraterFire.volume`), not file volume:
+stronger than 483304. Fires sum their real ear power and map once (`PowerMix`: one source alone plays as the law maps
+it; mapped one by one, N fires under the quarter law reached the ceiling with 37 fires at 30 m instead of ~1,500);
+masking fade and barrier gain are post-mapping factors weighted by power. Ceiling applies to the sum of all quarters
+(`Quarters.volume`), not each: otherwise a fire field between two loops would be 3 dB above ceiling. Fire audibility
+is at the ear in the shared calibrated measure (`CraterFire.ear` → `Loudness.fade` > 0: at least one octave above
+background), not file volume:
 the ceiling-level file is 8.1 dB louder, playback gain 2.54 times lower, and its `AUDIBLE` threshold cut a 2 MW fire's
 range from 1630 to 790 m (R11 review; `CraterFireTest.audibilityIsAtTheEarNotInTheFile` makes the same decision for
 the file and one 8.1 dB quieter). A tracked fire fades to the modeled masking boundary (0.2/2/20 MW, clear night, open
@@ -99,17 +102,29 @@ file changes.
   propeller from RPM, RPM ∝ entity speed; turbofan via Lighthill; solid rocket as a fraction of jet mechanical power;
   flow via Curle dipole), recording octaves (`sound/Spectra`, written by `build_sounds.py`) and path
   (`sound/Propagation`: ISO 9613-1 and -2 per octave, daytime shadow, octave background — audible while any octave
-  exceeds background). In-game `Loudness`: half decibels (like explosions), `ENGINE_LUFS` reference at `Loudness.REF`
-  (~126 dBA), quiet-night background at `VoiceBudget.AUDIBLE` relative to reference, ceiling `CEILING_LUFS` (near
-  explosion from 1 psi, ~137 dBA for motors). Loop and start files are at ceiling (`MOTOR_LUFS`, build events `MOTOR`;
-  MLRS launch rail exit 2 dB lower, separation pop and catapult at reference: never louder than `REF`); Minecraft volume
+  exceeds background); a moving source's convective amplification (`Noise.convective`, mean-square pressure × C⁻², C the
+  modified Doppler factor, 0 square to the path where flyovers are certified) in both `Hearing` (server) and `Emission`
+  (client), not for the ICBM. In-game `Loudness.Law.STRIKE`: a quarter of the decibels (`SLOPE`) between two anchors,
+  the quiet-night background at `BACKGROUND_LUFS` (between the day and night ambience players hear: AmbientSounds
+  measured in game) and `CEILING_LEVEL` (137 dBA) at the ceiling `CEILING_LUFS` (near explosion from 1 psi);
+  `ENGINE_LUFS` falls at `Loudness.REF` (~115 dBA). A steeper law left the background 20–30 dB under the ambience: a
+  Shahed-136 or cruise missile 80 m away played at the ambience itself, under a creeper's fuse at 3 m (Artem 10.12;
+  `LoudnessTest.passingEnginesPlayOverTheAmbience`). All engine layers sum their real ear power per law and map once
+  (`ClientSounds.mix`, `PowerMix`); a layer's recording share is power, masking and the projectile camera are
+  post-mapping factors. Blasts keep their own half-pressure-decibel
+  law (`BlastMix`, `Outdoor`): at 1 psi they already play as loud as vanilla TNT at 10–30 m. Loop and start files are at ceiling (`MOTOR_LUFS`, build events `MOTOR`;
+  MLRS launch rail exit 2 dB lower, separation pop and catapult at reference: never louder than `REF` where a player
+  can stand); Minecraft volume
   is `Loudness.motor`/`volume` (volume relative to reference × file volume); `VoiceBudget` chooses layers by volume
-  relative to reference. A file quieter than calculated clips volume below ceiling: in 3.5.0 all files were at reference,
-  so missile ignition within ~45 m of the launcher and booster roar within ~20 m sounded identical
+  relative to reference (`AUDIBLE`: a channel floor at −65 LUFS, not audibility). A file quieter than calculated clips
+  volume below ceiling: with all files at reference, missile ignition within ~45 m of the launcher and booster roar
+  within ~20 m sounded identical
   (`SoundAssetsTest.motorFilesAtTheirLoudness`, `LoudnessTest`). Starts at 25–45 m (probe scenes) are 5–10 dB quieter than
   3.4.1 for another reason: 3.4.1 mixed them by ear louder than a Shahed explosion at 50 m, while data gives a quieter
-  launch than explosion (PR #372). The nuke's ceiling remains the reference (`EngineSound.ceiling`,
-  `Sources.Source.ceilingLufs`), its sound unchanged. File-volume-only changes: `build_sounds.py --relevel` (no Freesound
+  launch than explosion (PR #372). The nuclear strike's sounds keep their own `Loudness.Law.NUCLEAR` (half the
+  decibels, 126.04 dBA at the reference, ceiling at the reference: `EngineSound.law`, `Sources.Source.law`,
+  `LoudnessTest.nuclearLawKeepsItsNumbers`), their sound unchanged; sirens fade out over a second once coasted
+  (`SirenSound.COASTED`). File-volume-only changes: `build_sounds.py --relevel` (no Freesound
   recordings). Distant sounds are near ones through `FAR_M` of air (`EngineSound.FAR_AIR`), distant high-cut filter
   applies only beyond that. The server chooses path recipients with the same calculation (`Hearing.audible`): do not
   raise volume “to make it audible”, which would desynchronize server and client. Weapon-specific sound numbers go

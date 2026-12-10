@@ -100,8 +100,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
@@ -1538,7 +1540,8 @@ public final class StrikeGameTests {
      * of barriers (for “range” — 40 blocks; at low level it would hit the neighbour's wall 110 blocks to the side). The detour — to the east:
      * GameTest places pads in rows from west to east, and east of this one, while it runs, there are no pads, but west of it, within
      * 5 blocks of the strip, a “range” may stand — on acceleration the missile is still 20 blocks above the ground and would hit its wall
-     * (with GameTest in parts, the neighbour can be any).
+     * (with GameTest in parts, the neighbour can be any). The row behind (north) may hold a “range” too: the launch stands far enough
+     * from the strip's north end that the boost is above its wall there.
      */
     @GameTest(template = "runway", timeoutTicks = 1200, batch = "missile_launcher", skyAccess = true)
     public static void missileFromLauncherKeepsSpeedAndEta(GameTestHelper h) {
@@ -1549,7 +1552,10 @@ public final class StrikeGameTests {
         Vec3 point = Vec3.atBottomCenterOf(h.absolutePos(deck.above()));
         // The route as play plans it (StrikeService.Loop): the configured flight time at cruise, the final leg, the detour to
         // the east, the airframe's turn radius; the pack, as in play (StrikeService.fromLauncher), faces its first point
-        Vec3 site = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(16, 4, 12)));
+        // The first route point lies far to the north-east (about 480 east, 1100 north): the boost climbs about 0.6 blocks
+        // per block it flies north. Launched 12 blocks from the strip's north end it crossed the row behind 20 blocks up,
+        // into a "range" neighbour's 41-block barrier wall; from 96 it is above 50 blocks before that row.
+        Vec3 site = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(16, 4, 96)));
         Vec3 approach = new Vec3(0, 0, 1);
         WeaponSpec.Airframe air = WeaponSpec.MISSILE.airframe();
         double length = air.cruiseSpeed() * WeaponSpec.MISSILE.route().seconds() * 20, radius = air.turnRadius(air.cruiseSpeed());
@@ -1758,7 +1764,7 @@ public final class StrikeGameTests {
     }
 
     /**
-     * The approach strip — only when there is someone to watch at the target; shared by a salvo and within {@link FlightTickets#APPROACH_LIMIT}
+     * The approach strip — only when there is someone to watch at the target; shared by a salvo and within {@link FlightTickets#APPROACH_CHUNKS}
      * per world (a strip per missile — ~300 chunks; a salvo of 30 missiles — thousands of chunks in the generation queue).
      * Two missiles to one point from one direction hold one set of areas; the player left — the strip is released; a strip
      * that does not fit in the world is not taken.
@@ -1805,8 +1811,8 @@ public final class StrikeGameTests {
                     if (!FlightTickets.holdApproach(level, c, other)) break;
                     taken++;
                 }
-                int full = FlightTickets.approachAreas(level);
-                if (full > FlightTickets.APPROACH_LIMIT || taken == 0) fail[0] = "strip limit: areas " + full + ", strips taken " + taken;
+                int full = FlightTickets.approachChunks(level);
+                if (full > FlightTickets.APPROACH_CHUNKS || taken == 0) fail[0] = "strip limit: chunks " + full + ", strips taken " + taken;
                 for (int k = 1; k <= taken; k++) {
                     double a = Math.toRadians(k * 5.625);
                     FlightTickets.releaseApproach(level, FlightTickets.approach(List.of(point, point.add(1000 * Math.sin(a), 0, -1000 * Math.cos(a))),
@@ -1821,6 +1827,59 @@ public final class StrikeGameTests {
             if (fail[0] != null) throw new GameTestAssertException(fail[0]);
             h.assertTrue(n >= 6, "strip of " + n + " areas");
             h.succeed();
+        });
+    }
+
+    /**
+     * A watched missile salvo: every round of four, flying its own lane from 3000 blocks, enters the world at the edge
+     * of the approach strip, not at the target's area a second before impact or partway along a neighbour's strip
+     * (four lanes' strips take 52–64 areas but load only 460–570 chunks; a round refused its strip enters at 53–265 blocks). Strip chunks over the salvo's
+     * wedge are generated beforehand (the bench measures background generation); chunks load between ticks as on a
+     * dedicated server ({@link RealTicks}): at game pace without it they become ready at under a chunk a tick.
+     */
+    @GameTest(template = "runway", timeoutTicks = 2400, batch = "missile_approach_salvo", skyAccess = true)
+    public static void missileSalvoEntersWorldAtApproachEdge(GameTestHelper h) {
+        RealTicks ticks = RealTicks.install();
+        afterTest(h, ticks::remove);
+        ServerLevel level = h.getLevel();
+        Vec3 point = top(h, RUNWAY_TARGET);
+        Vec3 from = point.add(3000, 0, 0);
+        double leg = WeaponSpec.MISSILE.airframe().visibleLeg();
+        int r = FlightTickets.APPROACH_DISTANCE + 1;
+        int half = (int) Math.ceil(WeaponSpec.MISSILE.lanes().halfWidth() / 16) + r;
+        int cz = Mth.floor(point.z) >> 4;
+        for (int cx = (Mth.floor(point.x) >> 4) - r; cx <= (Mth.floor(point.x + leg) >> 4) + r; cx++) {
+            for (int dz = -half; dz <= half; dz++) level.getChunk(cx, cz + dz);
+        }
+        placeReady(h, from);
+        watcher(h, point);
+        afterTest(h, () -> {
+            SalvoData.get(level).cancel(level, null, List.of());
+            VirtualFlights.get(level).clear(level, p -> p instanceof CruiseMissileEntity);
+            level.getEntities(EntityTypeTest.forClass(CruiseMissileEntity.class), p -> true).forEach(Entity::discard);
+        });
+        h.assertTrue(command(h, String.format(Locale.ROOT, "incoming salvo missile 4 0 at %.2f %.2f %.2f", point.x, point.y, point.z)
+                + fromArg(from)) == 4, "salvo of 4 not admitted");
+        Map<UUID, Double> entered = new LinkedHashMap<>();
+        Set<UUID> seen = new HashSet<>();
+        int[] most = {0};
+        h.onEachTick(() -> {
+            most[0] = Math.max(most[0], FlightTickets.approachChunks(level));
+            for (StrikeProjectile p : VirtualFlights.get(level).flights()) if (p instanceof CruiseMissileEntity) seen.add(p.getUUID());
+            for (CruiseMissileEntity m : level.getEntities(EntityTypeTest.forClass(CruiseMissileEntity.class), m -> !m.isRemoved() && !m.isVirtual())) {
+                // in the world after flying outside it: where it came back
+                if (seen.contains(m.getUUID())) entered.putIfAbsent(m.getUUID(), Math.hypot(m.getX() - point.x, m.getZ() - point.z));
+            }
+        });
+        h.succeedWhen(() -> {
+            h.assertTrue(entered.size() == 4 && seen.stream().allMatch(id -> findProjectile(level, id) == null),
+                    "returned to the world " + entered.size() + " of " + seen.size() + " missiles, still flying "
+                            + seen.stream().filter(id -> findProjectile(level, id) != null).count());
+            Incoming.LOG.info("SALVO-APPROACH entered at {} blocks; strips loaded at most {} chunks", entered.values().stream()
+                    .map(d -> String.format(Locale.ROOT, "%.0f", d)).toList(), most[0]);
+            // the strip's 3×3 ticking squares end some 24 blocks past its last centre: held, a missile enters 512–540 out
+            h.assertTrue(entered.values().stream().allMatch(d -> d >= leg - 64), "missiles returned to the world at "
+                    + entered.values().stream().map(d -> String.format(Locale.ROOT, "%.0f", d)).toList() + " blocks from the target, not at the strip edge");
         });
     }
 

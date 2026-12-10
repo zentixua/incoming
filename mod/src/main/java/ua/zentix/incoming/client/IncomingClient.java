@@ -306,6 +306,7 @@ public final class IncomingClient {
         ClientNuclear.rewound();
         // conventional clouds and crater smoke at the new position's ages, from the last list read
         ClientStrikeClouds.rewound();
+        ClientStall.reset();
     }
 
     /** Mouse wheel in binoculars selects a weapon instead of a hotbar slot. */
@@ -347,6 +348,7 @@ public final class IncomingClient {
     /** Everything the client holds about the world: sounds, tracks, effects, the nuke, map; world exit (and devtest effects sandbox). */
     public static void resetSession() {
         ua.zentix.incoming.client.fx.layer.FxViews.clear();
+        ClientStall.reset();
         VoxyIngest.reset();
         ua.zentix.incoming.client.fx.BlastTime.reset();
         ClientSounds.reset();
