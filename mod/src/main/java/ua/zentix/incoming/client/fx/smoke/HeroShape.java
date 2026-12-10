@@ -307,9 +307,11 @@ public final class HeroShape {
             minZ = Math.min(minZ, Math.min(out[o + 14], out[o + 18]) - rm);
             maxZ = Math.max(maxZ, Math.max(out[o + 14], out[o + 18]) + rm);
         }
-        double colX0 = minX, colX1 = maxX, colZ0 = minZ, colZ1 = maxZ, lowTop = -Double.MAX_VALUE;
+        double colX0 = minX, colX1 = maxX, colZ0 = minZ, colZ1 = maxZ, lowBase = -Double.MAX_VALUE, lowH = 0;
         // the low parts (skirt: texels 5, 6; ground dust: 13, 14): base centre and radius, height, over the burst's ground until
-        // the ground under them is known ({@link #ground})
+        // the ground under them is known ({@link #ground}); their top (15.y) is the highest base plus the larger height, as
+        // ground() lays it (its highest stand plus the larger height): each part's own top is that less the other's excess
+        // height (hero.glsl heroFlatChord)
         for (int k = 0; k < 2; k++) {
             int c = o + (k == 0 ? 20 : 52);
             if (!(out[c + 5] > 0)) continue;
@@ -318,10 +320,12 @@ public final class HeroShape {
             maxX = Math.max(maxX, out[c] + r);
             minY = Math.min(minY, out[c + 1]);
             maxY = Math.max(maxY, out[c + 1] + h);
-            lowTop = Math.max(lowTop, out[c + 1] + h);
+            lowBase = Math.max(lowBase, out[c + 1]);
+            lowH = Math.max(lowH, h);
             minZ = Math.min(minZ, out[c + 2] - r);
             maxZ = Math.max(maxZ, out[c + 2] + r);
         }
+        double lowTop = lowBase > -Double.MAX_VALUE ? lowBase + lowH : -Double.MAX_VALUE;
         if (!(maxX >= minX)) {
             minX = minY = minZ = maxX = maxY = maxZ = 0;
             lowTop = -Double.MAX_VALUE;

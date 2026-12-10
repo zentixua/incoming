@@ -514,6 +514,10 @@ float heroErf(float x) {
 // the chord's running sums: depth, depth × t, the bounds' span (in, out), and the deepest part's depth, its place and its kind
 // (0 cap or a matter row, 1 stem, 2 skirt, 3 ground dust) with its density there
 float gChTau = 0.0, gChTauT = 0.0, gChIn = 1e9, gChOut = -1e9, gChTop = 0.0, gChAt = 0.0, gChKind = 0.0, gChSig = 0.0;
+// the low parts' span (skirt, ground dust) and the rest's, and the empty stretch between them where they do not overlap (gChGap:
+// from, to; empty y ≤ x): a wide thin ground layer the eye stands in and the cap past it are one crossing whose samples skip it
+float gChLoIn = 1e9, gChLoOut = -1e9, gChHiIn = 1e9, gChHiOut = -1e9;
+vec2 gChGap = vec2(0.0);
 // this crossing is past the pixel's samples (heroCrowd): heroStep takes these extinctions at the chord's place
 bool gCrowd = false;
 // light rate (heroMarch): where what lies in front lets less than HERO_LIGHT_HALF through, a sample lights itself every second
@@ -532,6 +536,13 @@ void heroChordPart(vec2 bound, float tau, float tauT, float kind, float sig) {
     if (bound.y <= bound.x) return;
     gChIn = min(gChIn, bound.x);
     gChOut = max(gChOut, bound.y);
+    if (kind > 1.5) {
+        gChLoIn = min(gChLoIn, bound.x);
+        gChLoOut = max(gChLoOut, bound.y);
+    } else {
+        gChHiIn = min(gChHiIn, bound.x);
+        gChHiOut = max(gChHiOut, bound.y);
+    }
     gChTau += tau;
     gChTauT += tauT;
     if (tau > gChTop) {
@@ -559,11 +570,15 @@ vec3 heroTubeQuadric(vec3 dir, vec3 a, vec3 ab, out vec2 slab, float ext, float 
     return heroQuadric(dir - de * e, a - ae * e);
 }
 
-// the bounds of the skirt or the ground dust (centre and radius c over the ground, heroFlatD): the upright cylinder of its disc
-// between the lowest ground under the cloud's low parts (texel 10.y, the box's floor) and their top over the highest (15.y)
-void heroFlatChord(vec3 dir, vec4 c, float peak, float kind, float lo, float hi) {
+// the bounds of the skirt or the ground dust (centre and radius c, height h over the ground, heroFlatD): the upright cylinder of
+// its disc between the lowest ground under the cloud's low parts (texel 10.y, the box's floor) and its own top over the highest
+// stand (15.y, the low parts' larger height over it, less the other part's excess: heroFlatD is zero past h over its stand). At
+// the low parts' shared top a wide thin layer's bounds reached the skirt's height (21 m round a cruise missile), and an eye in
+// that layer had one crossing from itself to the cap
+void heroFlatChord(vec3 dir, vec4 c, float h, float peak, float kind, float lo, float hi) {
     if (peak <= 0.0) return;
-    float y0 = heroT(10).y, y1 = heroT(15).y;
+    float most = max(heroT(6).y > 0.0 ? heroT(6).x : 0.0, heroT(14).y > 0.0 ? heroT(14).x : 0.0);
+    float y0 = heroT(10).y, y1 = heroT(15).y - (most - h);
     if (abs(dir.y) > 1e-5) {
         float ta = y0 / dir.y, tb = y1 / dir.y;
         lo = max(lo, min(ta, tb));
@@ -634,6 +649,11 @@ void heroChord(vec3 dir, float lo, float hi) {
     gChAt = 0.5 * (lo + hi);
     gChKind = 0.0;
     gChSig = 0.0;
+    gChLoIn = 1e9;
+    gChLoOut = -1e9;
+    gChHiIn = 1e9;
+    gChHiOut = -1e9;
+    gChGap = vec2(0.0);
     if (gPlume) {
         // a fire plume: its span is where the ray crosses its eight path pieces' boxes (plumeSpan), its depth unknown (gChTau −1:
         // marched, two stratified samples past the pixel's samples). A closed form at the ray's crossing of its plane is local: its
@@ -696,8 +716,12 @@ void heroChord(vec3 dir, float lo, float hi) {
         vec2 bound = heroInside(vec3(qr.x / (rm * rm), qr.y, qr.z / (rm * rm)), slab.x, slab.y);
         heroChordPart(bound, 0.0, 0.0, 1.0, 0.0);
     }
-    heroFlatChord(dir, heroT(5), heroT(6).y, 2.0, lo, hi);
-    heroFlatChord(dir, heroT(13), heroT(14).y, 3.0, lo, hi);
+    heroFlatChord(dir, heroT(5), heroT(6).x, heroT(6).y, 2.0, lo, hi);
+    heroFlatChord(dir, heroT(13), heroT(14).x, heroT(14).y, 3.0, lo, hi);
+    if (gChLoOut > gChLoIn && gChHiOut > gChHiIn) {
+        if (gChLoOut < gChHiIn) gChGap = vec2(gChLoOut, gChHiIn);
+        else if (gChHiOut < gChLoIn) gChGap = vec2(gChHiOut, gChLoIn);
+    }
 }
 
 // Light cache (fx_hero_light, PallPass): every volume's light depths of its smooth envelope, baked once a frame at
@@ -1152,13 +1176,25 @@ void heroGridTo(vec3 dir, float t) {
 // flat grey slab with straight edges. A fire plume keeps three: its chord runs along its path, hundreds of metres, and would
 // always take the most in every crater fire of a raid
 const int HERO_CARVE_MOST = 12;
+// the crossing's matter span [a, b] less its empty gap (gChGap), m
+float heroSpan(float a, float b) {
+    return b - a - max(gChGap.y - gChGap.x, 0.0);
+}
+
+// the place a share u of the way through the crossing's matter span [a, b], its empty gap (gChGap) skipped
+float heroPlace(float a, float b, float u) {
+    float t = a + u * heroSpan(a, b);
+    if (gChGap.y > gChGap.x && t > gChGap.x) t += gChGap.y - gChGap.x;
+    return t;
+}
+
 float heroCarveHere(vec3 dir, float a, float b) {
     float sum = 0.0, sg;
     int n = 3;
     if (gMatter && !gPlume) n = int(clamp(ceil((b - a) / max(heroT(9).y, 1.0)), 3.0, float(HERO_CARVE_MOST)));
     for (int q = 0; q < HERO_CARVE_MOST + int(min(PallHeroes, 0.0)); q++) {
         if (q >= n) break;
-        float tq = mix(a, b, (float(q) + gJitter) / float(n));
+        float tq = heroPlace(a, b, (float(q) + gJitter) / float(n));
         vec3 sq = heroSig(dir * tq, tq * gPixel, sg);
         sum += sq.x + sq.y + sq.z + sg;
     }
@@ -1282,13 +1318,13 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
         float atEye = 0.0;
         int places = a > 0.0 ? 3 : 4;
         for (int q = 0; q < places + int(min(PallHeroes, 0.0)); q++) {
-            float tq = q == 3 ? 0.0 : mix(a, b, (float(q) + 0.5) / 3.0);
+            float tq = q == 3 ? 0.0 : heroPlace(a, b, (float(q) + 0.5) / 3.0);
             float sq = heroSmoothSum(dir * tq);
             if (q == 3) atEye = sq;
             else env += sq;
         }
         gReach = false;
-        float wgt = heroT(7).w, smoothDepth = wgt * env * (b - a) / 3.0;
+        float wgt = heroT(7).w, smoothDepth = wgt * env * heroSpan(a, b) / 3.0;
         if (smoothDepth <= GRID_TRACE) continue;
         // matter too thin to carve (an old raid's spread haze) is its smooth envelope's depth (smooth matter has no billows to
         // sample); a crossing with more envelope its billows' depth here (none at a silhouette's edge or a gap between billows),
@@ -1300,7 +1336,7 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
                 break;
             }
             enveloped += 1;
-            own = heroEyeDepth(wgt * heroCarveHere(dir, a, b) * (b - a), smoothDepth, wgt * atEye);
+            own = heroEyeDepth(wgt * heroCarveHere(dir, a, b) * heroSpan(a, b), smoothDepth, wgt * atEye);
         }
         // its own depth into the stretches between the near crossings, the cells' blur of it (its envelope's) alike
         vec4 s = heroCutShares(a, b);
