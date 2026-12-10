@@ -2620,8 +2620,8 @@ public final class NuclearGameTests {
         NuclearEvents events = NuclearEvents.get(level);
         int strike = events.nextId();
         long start = level.getGameTime();
-        // the burst is armed only once the held site's ground is ready: a burst over an unready site holds nothing, which
-        // would say nothing about the hold (the background load's speed follows the runner)
+        // the burst is armed only once the whole held site is loaded, as after an ICBM's flight: chunks still loading at the
+        // burst get ruins later, after any release, which would say nothing about the hold (load speed follows the runner)
         events.schedule(new NuclearEvents.ScheduledStrike(strike, target, 1, false, start, start + 100_000, target, java.util.Optional.empty(), true));
         Detonation[] det = {null};
         boolean[] armed = {false};
@@ -2630,7 +2630,9 @@ public final class NuclearGameTests {
         h.onEachTick(() -> {
             NuclearWorld world = NuclearWorld.get(level);
             if (!armed[0]) {
-                if (!aroundReady(level, ground)) return;
+                for (int x = ground.x - radius; x <= ground.x + radius; x++) {
+                    for (int z = ground.z - radius; z <= ground.z + radius; z++) if (level.getChunkSource().getChunkNow(x, z) == null) return;
+                }
                 var scheduled = events.scheduled().stream().filter(x -> x.id() == strike).findFirst().orElseThrow();
                 events.unschedule(scheduled);
                 events.schedule(new NuclearEvents.ScheduledStrike(strike, target, 1, false, start, level.getGameTime() + 20, target,
