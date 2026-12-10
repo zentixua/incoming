@@ -430,6 +430,16 @@ public final class GroundDust {
      * (est.).
      */
     static final double SKIRT_SEEN = 5;
+    /**
+     * Share of the soil the post-front wind moves over turf (the entrainment law at the turf threshold
+     * {@code DustModel.Surface.COVERED}, Gaj &amp; Small: grass from u* 3 m/s) that the torn turf frees into the air: roots hold
+     * the sod, the front strips blades and thatch and lays bare the soil between tufts. Est., held to field footage of 50–150 kg
+     * surface bursts on grass (a see-through beige low haze over the site for one to two minutes: DIRT-III's low skirt ~2 min,
+     * FAB-500 on a field still beige at +19 s): a cruise missile's layer seen across at eye height in a 3 m/s wind τ ≈ 2 at 10 s,
+     * 0.5 at 30 s, 0.15 at a minute ({@code TurfHazeTest}). The whole supply (share 1) draws a brown wall (τ 30–40 at 3–5 s);
+     * the grass's settled dust alone leaves the meadow without haze a few seconds after the hit.
+     */
+    static final double TURF_SOIL = 0.1;
 
     private GroundDust(double tntKg, double hobM, double ballM, Ground ground, CloudModel.Air air, double skirtKg) {
         this.air = air;
@@ -475,11 +485,11 @@ public final class GroundDust {
                 }
                 Rings f = fields[b], c = covers[b];
                 // on hard surfaces only deposited dust is loose: same entrainment law, capped by inventory (threshold as soil);
-                // on turf too, only dust on grass: roots hold soil; soil fines come from crater (its
-                // skirt); torn grass crumbs are FrontDust (coarse, settle in seconds). ⚠ Est.: grass dust loading equals
-                // quiet road (HARD inventory); previously turf supplied a centimeter of soil like bare ground, producing a brown wall at
-                // 6 s from 40 m at a lawn impact
-                double hard = Math.min(hardSupply * area[i], f.mass[i]), turf = Math.min(hardSupply * area[i], c.mass[i]);
+                // turf: the dust lying on the grass (HARD inventory, est.) plus the soil the wind tears out where it is above the
+                // turf's threshold, at the share TURF_SOIL, outside the fireball (under it the torn ground is the crater's own dust,
+                // the skirt's footage-held mass); its fines and its coarse grit are this layer's bins
+                double hard = Math.min(hardSupply * area[i], f.mass[i]);
+                double turf = Math.min(hardSupply * area[i], c.mass[i]) + (c.ball[i] ? 0 : TURF_SOIL * c.mass[i]);
                 mass[k][i] = (ground.loose()[k][b] * f.mass[i] + ground.covered()[k][b] * turf + ground.hard()[k][b] * hard) / SECTORS;
                 arrival[k][i] = f.arrival[i];
                 positive[k][i] = f.positive[i];

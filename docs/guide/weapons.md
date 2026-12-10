@@ -437,7 +437,9 @@ over hills (Taylor and Lee 1984); the numbers are estimates. A projectile in fli
 The blast wind tears dust off every surface it reaches, ground, roof or hillside alike, the same way as the wave of a
 nuclear strike does. Bare dirt, sand, gravel and snow give it up easily: a low ring of light dust races out with the
 wave, a few tens of blocks for a Shahed, then thickens to several blocks, hangs for minutes and drifts with the wind near
-the ground. Grass holds the soil, so on a meadow the dust rises only around the crater; stone, brick and planks
+the ground. Grass holds most of the soil: where the wave tears the turf, about a tenth as much soil goes up as off
+bare ground, so a meadow is left with a light beige haze you can see through, which drifts with the wind and thins out
+over a minute or two after a cruise missile, a little sooner after a Shahed. Stone, brick and planks
 carry only a thin film of settled dust. A leafy canopy is permeable: the surface beneath it supplies the forest
 dust. Water gives none: by a shore the dust lies mostly over the land. Dusty air is heavier
 than clean air, so the dust spreads out along the surface it came from and follows the ground up and down gentle
@@ -521,8 +523,8 @@ shimmer runs out from the fireball over the sky and the ground: a few pixels for
 pressure drops. On grass and under trees the front tears off grass, turf and leaves as it arrives and flicks them up,
 so a ring of flying bits races out at the speed of the front and settles right behind it: the air behind the front
 moves only a few tenths of a block, so nothing is carried far. A Shahed tears them within about 50 blocks, a cruise
-missile within about 85, a Lancet within about 20. Pale puffs from the torn turf mark the travelling ring, then drift
-and settle over seconds. They stay in the air after the pressure pulse has passed.
+missile within about 85, a Lancet within about 20. The soil the torn turf lets go rises with the ring: its coarse grit
+settles within seconds, its fine dust stays as the low haze described above.
 Refraction, clump size, lift and contrast are emphasised for presentation; the ring keeps the pressure front’s radius
 and timing. The shimmer shifts the image by no more than three pixels. Bare soil, sand and snow give dust instead.
 

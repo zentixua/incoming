@@ -888,7 +888,10 @@ paths:
   Kuhl layer, baskets, suction into the stem, without debris dust; saltation develops over `SALTATION_S` 0.25 s — the
   wave phase for HE is milliseconds, for the nuke the law is steady; surface — by 8 sectors and 5 radii (3–48 m) of the
   top blocks around, `FarBlasts.ground`: each has its material and the height of its top above the blast point, without
-  "ground or a building" (Artem's decision 23.10); loose `Surface.FIELD` 0.34 m/s, turf `Surface.COVERED` 3 m/s, solid
+  "ground or a building" (Artem's decision 23.10); loose `Surface.FIELD` 0.34 m/s, turf `Surface.COVERED` 3 m/s
+  (the soil the wind moves there, at `TURF_SOIL` 0.1 outside the fireball: torn turf frees soil between tufts, est. from
+  field footage; under the ball the torn ground is the crater's own dust, the footage-held skirt (`HeroShapeTest`); the whole
+  supply is a brown wall, the settled dust alone leaves a meadow without haze; `TurfHazeTest`), solid
   (stone, brick, planks — roof or rock) `Surface.HARD`: only settled dust, 0.6 g/m² after AP-42; water — no dust). Under
   a permeable crown: the forest floor (`FarTerrain.dustY`: only foliage and air pass). Material sets the source and the
   cold flow's terrain; `FarTerrain.dust` caches samples per tick (rewinds too); no chunk — the server's columns
@@ -1299,26 +1302,10 @@ paths:
   presentation (19–35° to the surface, throw speed magnitude kept); the size and number of pieces are also
   presentation (`PER_M2`, `MAX`). The throw is an exact step at the wind of the middle of the step (`BlastLitter.STEPS`
   32, second order: less than 0.2 % off the small-step integral; 400 semi-implicit steps for 900 pieces
-  take 4–8 ms in the blast's birth tick). `FrontDust` shows coarse grit from the cover (size estimate — 120 μm
-  `DustModel` bin, settling 0.745 m/s): the phase ends the presentation, and what was lifted falls out as exp(−v·t/h).
-  Mixing layer height 1.3 m, vertical thickness 0.5 and billow thickness no more than 0.8 are presentation (0.08 — the
-  ring is not visible; 2.8 per billow — a brown wall across the frame). The reserve for the source area is finite and
-  does not grow when the billow expands by Briggs. A billow at the leading edge, still compressed by the front, takes from
-  it no thicker than the grown layer and `EDGE_TAU` (otherwise an opaque point), and stands on the ground: the middle
-  is at its own σ vertically. The grid of patches is one step along and across the ring (`STEP` 5.6 m, billow σ = 0.6
-  steps), no more than `PATCHES` (400) per blast and `ALL_PATCHES` (800) visible across all blasts (`FrontDust.share`):
-  beyond it, the blast whose share is larger is thinned first, the oldest of them, then the farthest. The thinning level
-  is half as often along the arc or by rings (at least three groups per ring); a group is one patch at the first by
-  number with the same mass at the centre of mass and σ per group step, so the ring stays covered
-  (`FrontDustTest.sharedLimitHoldsWithoutLosingTheRings`: volleys of up to 40 blasts, every spot of the ring within 2σ
-  of a billow). If there is no one to thin, a new one draws no dust. A patch fainter than 0.004 at its centre gives up an
-  empty billow, and the source ends with the last one (~10 s, not 20 s of settling down to 10⁻⁵). The patches are
-  volume matter: the source's ten capsules are ten sectors of the ring (`FrontDust.order`, client-smoke.md). Colour is albedo from the screen colour (`SmokeGrid.dustAlbedo`), as
-  for all sources: using the screen colour instead of albedo gave a grey thick layer with dark centres
-  (“doughnuts”); the colour is dry light soil dust, ω' ≈ 0.9 (est.). Wind is the air's, at the moment of stripping; the
-  dust does not outrun the front: the tick fraction, the sod threshold and the arrival of `ChemicalFront`;
-  no dust before arrival. This is presentation of the details of the stripped cover, not a change of mass and settling
-  of the `GroundDust` layer; bare ground stays with it. A piece's wait is rounded up so that it does not fly out before
+  take 4–8 ms in the blast's birth tick). The dust of the torn cover is no particle and no source of its own: the soil the turf frees is
+  `GroundDust`'s wave layer (`GroundDust.TURF_SOIL`, ground dust above), whose coarse bins are the grit that settles in seconds
+  and whose fines are the haze that drifts for minutes. Never a second, presentation-only grit ring beside it: two models of one
+  dust, the drawn one without mass, leave a meadow without haze after ~4 s. A piece's wait is rounded up so that it does not fly out before
   the front. The refraction of an ordinary front is boosted as presentation in pixels after projection: weak — up to
   24×, strong smoothly capped at 3 px for the sum of ordinary fronts (`chemicalFrontScale` in `fx_heat.fsh`,
   `ChemicalFrontGlslTest`). Boosting dn itself before the optics turned the ripple into a white dome of glare drawn into

@@ -27,7 +27,6 @@ class ScatteredMatterTest {
     @Test
     void sourcesSayWhetherTheyAreScattered() throws Exception {
         assertTrue(scattered("ua.zentix.incoming.client.nuclear.BlastDust"), "breach streaks");
-        assertFalse(scattered("ua.zentix.incoming.client.fx.FrontDust"), "front dust: ten sectors of its ring (FrontDustTest)");
         assertTrue(new Puffs(CloudModel.Air.STANDARD, 0.7f, 0.7f, 0.7f, 1, s -> s).spread().scattered(), "the flash's smoke");
         assertFalse(new Puffs(CloudModel.Air.STANDARD, 0.2f, 0.2f, 0.2f, 1).scattered(), "burning debris smoke");
         assertFalse(scattered("ua.zentix.incoming.client.fx.smoke.LaunchCloud"), "launch clouds");

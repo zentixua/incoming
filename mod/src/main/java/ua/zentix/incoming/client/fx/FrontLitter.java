@@ -53,11 +53,6 @@ public final class FrontLitter {
 
     private FrontLitter() {}
 
-    /** World exit (and sandbox reset): remove blasts with visible dust from the shared patch cap ({@link FrontDust}). */
-    public static void reset() {
-        FrontDust.reset();
-    }
-
     /**
      * Ground grass/leaf detachment ring {inner, outer radius}, m: where u* behind the front exceeds the turf threshold. Searched from
      * {@code from} (fireball edge: closer material burns and leaves with crater soil) to {@link #TEAR_MAX}; {@code hob}
@@ -107,7 +102,6 @@ public final class FrontLitter {
         Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         if (Math.hypot(eye.x - pos.x, eye.z - pos.z) > outer + REACH) return;
         int n = Math.min(Fragments.share(MAX), (int) Math.round(PER_M2 * Math.PI * (outer * outer - inner * inner)));
-        FrontDust.spawn(level, pos, front, inner, outer, hob);
         double terminal = Fragments.terminal(Fragments.Kind.LEAF, 0, 0);
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         double groundY = pos.y - Math.max(0, hob);

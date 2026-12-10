@@ -95,10 +95,9 @@ paths:
   (`MatterRows.morton`), within `SCATTERED_ROWS` (half) of the rows, past it the parts nearest the eye. Ten capsules in
   emission order smeared 256 streaks over a city into 304–660 m blobs (`ScatteredMatterTest`). A part's grouping and its
   clumps' identities are separate calls: `slot` numbers matter for the replay's rates. Near the eye in conventional play
-  each row of five is a volume that competes for the near slots (`HeroTiles`): a Shahed-136's torn-turf ring as a capsule
-  per four patches (~15 rows) pushed its own cloud into the screen grid (a soft ball, sandbox frames), so `FrontDust` and
-  `NearLitter`'s site dust are ordinary sources (ten capsules in emission order; front dust emits by angle, `FrontDust.order`,
-  so they are ten sectors of its ring).
+  each row of five is a volume that competes for the near slots (`HeroTiles`): a near source scattered a capsule per few
+  clumps (~15 rows) pushes the strike's own cloud into the screen grid (a soft ball, sandbox frames), so `NearLitter`'s
+  site dust is an ordinary source (ten capsules in emission order).
 - `Wisps` (fx/smoke): small short billows a thing throws (site dust beside the eye `NearLitter.dust`, vapour collars, the SAM
   canister puff), moving as the effects particles do (per tick: push added, moved, velocity × drag; closed form
   `Wisps.moved`), half-size two σ, opacity the Gaussian's centre depth (`WispsTest`); one shared source per use

@@ -45,16 +45,19 @@ class HazeAtTheEyeTest {
     }
 
     /**
-     * Shahed into pavement beside a lawn (complaint: an impact beside grass left a brown wall at 40 m at 6 s;
-     * turf released a centimeter of soil like bare ground). Grass surrounds the crater. At 6 and 10 s, haze
-     * at 40 m matches the street case; clear by one minute.
+     * Shahed into pavement beside a lawn (complaint: an impact beside grass left a brown wall at 40 m at 6 s; turf released a
+     * centimeter of soil like bare ground). Grass surrounds the crater: the torn turf frees a share of its soil
+     * ({@code GroundDust.TURF_SOIL}), a light haze, nothing like bare soil (τ 135 in 40 m at 6 s): under a tenth of it, the
+     * haze itself see-through at 6 and 10 s, clear by a minute.
      */
     @Test
     void streetHitByALawnIsNotABrownWall() {
         CloudModel m = scene(WeaponType.DRONE, false, CALM, GroundDust.Ground.filled(1), GroundDust.Ground.filled(0));
+        CloudModel bare = scene(WeaponType.DRONE, false, CALM, GroundDust.Ground.filled(1), GroundDust.Ground.filled(0), GroundDust.Ground.filled(0));
         for (double t : new double[]{6, 10}) {
-            double tau = tau(m, 0, t, 40);
-            assertTrue(tau < 3, t + " s: τ in 40 m " + tau + " " + java.util.Arrays.toString(parts(m, 0, t, 40)));
+            double tau = tau(m, 0, t, 40), soil = tau(bare, 0, t, 40), haze = parts(m, 0, t, 40)[1];
+            assertTrue(tau < 0.1 * soil, t + " s: τ in 40 m " + tau + " " + java.util.Arrays.toString(parts(m, 0, t, 40)) + ", bare soil " + soil);
+            assertTrue(haze < 3, t + " s: the haze's τ in 40 m " + haze);
         }
         assertTrue(tau(m, 0, 60, 40) < 0.2, "minute: τ in 40 m " + tau(m, 0, 60, 40));
     }
@@ -122,6 +125,11 @@ class HazeAtTheEyeTest {
 
     /** Scene with surfaces around: the share of turf {@code covered} and hard {@code hard} by sectors and stripes. */
     static CloudModel scene(WeaponType weapon, boolean roof, CloudModel.Air air, double[][] covered, double[][] hard) {
+        return scene(weapon, roof, air, GroundDust.Ground.filled(0), covered, hard);
+    }
+
+    /** Shahed into the pavement (or a roof) with these shares of bare soil, turf and hard ground around it. */
+    static CloudModel scene(WeaponType weapon, boolean roof, CloudModel.Air air, double[][] loose, double[][] covered, double[][] hard) {
         BlastSource source = BlastSource.of(weapon, false);
         double w = source.chargeKg(), h = roof ? 8 : 0;
         BlastTarget target = BlastTarget.of(GroundMaterial.STONE, false, roof ? 1 : 0,
@@ -132,7 +140,7 @@ class HazeAtTheEyeTest {
             double angle = 2 * Math.PI * (s + 0.5) / GroundDust.SECTORS, r = GroundDust.BANDS[b];
             heights[s][b] = relief.at(r * Math.cos(angle), r * Math.sin(angle));
         }
-        var ground = new GroundDust.Ground(GroundDust.Ground.filled(0), covered, hard, heights, relief);
+        var ground = new GroundDust.Ground(loose, covered, hard, heights, relief);
         return new CloudModel(source, air, target, 0, ground);
     }
 
