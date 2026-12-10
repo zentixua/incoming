@@ -157,9 +157,9 @@ record SandboxCommand(Verb verb, List<String> args) {
                 if (w == WeaponType.NUKE) throw new IllegalArgumentException("for a nuke use nuke <kt>");
                 if (verb == Verb.REAL) {
                     if (town() || field() ? args.size() > 3 || args.size() == 3 && !args.get(2).matches("([1-9]|1[0-2])")
-                            : houses() || roof() || masonry() || block() || paved() ? args.size() != 2
+                            : houses() || roof() || masonry() || block() || sealed() || paved() ? args.size() != 2
                             : args.size() > 1 && (args.size() != 3 || !List.of("deck", "concrete").contains(args.get(1)) || number(2) < 1 || number(2) > 6)) {
-                        throw new IllegalArgumentException("real <weapon> [deck|concrete <1–6 m> | houses | roof | masonry | town [1–12] | field [1–12] | block | paved]");
+                        throw new IllegalArgumentException("real <weapon> [deck|concrete <1–6 m> | houses | roof | masonry | town [1–12] | field [1–12] | block | sealed | paved]");
                     }
                     break;
                 }
@@ -457,6 +457,14 @@ record SandboxCommand(Verb verb, List<String> args) {
      */
     boolean block() {
         return verb == Verb.REAL && args.size() > 1 && args.get(1).equals("block");
+    }
+
+    /**
+     * {@code real … sealed}: a closed room (9 × 9 m, 4 m high, 2 m concrete walls, 8 m stone roof, no openings), the
+     * charge on its floor in the middle: a bomb inside a room under a thick roof.
+     */
+    boolean sealed() {
+        return verb == Verb.REAL && args.size() > 1 && args.get(1).equals("sealed");
     }
 
     WeaponType weapon() {

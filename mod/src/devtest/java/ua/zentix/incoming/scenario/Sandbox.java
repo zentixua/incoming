@@ -1263,14 +1263,19 @@ final class Sandbox {
             begin();
             return;
         }
-        if ((c.masonry() || c.town() || c.block()) && paved < 0) {
-            // city: paving around, not lawn; the client must get it before the blast packet (dust ground — at the
-            // client)
+        if ((c.masonry() || c.town() || c.block() || c.sealed()) && paved < 0) {
+            // city: paving around, not lawn; a sealed room: its walls and roof; the client must get them before the
+            // blast packet (dust ground and sound paths — at the client)
             paved = tick;
-            server("fill %d %d %d %d %d %d minecraft:gray_concrete".formatted(s.getX() - 48, GROUND, s.getZ() - 48, s.getX() + 48, GROUND, s.getZ() + 48));
+            if (c.sealed()) {
+                BlockPos o = BlockPos.containing(site.x, GROUND + 1, site.z);
+                onServer(false, server -> buildSealed(server, o));
+            } else {
+                server("fill %d %d %d %d %d %d minecraft:gray_concrete".formatted(s.getX() - 48, GROUND, s.getZ() - 48, s.getX() + 48, GROUND, s.getZ() + 48));
+            }
             return;
         }
-        if ((c.masonry() || c.town() || c.block()) && tick - paved < 20) return;
+        if ((c.masonry() || c.town() || c.block() || c.sealed()) && tick - paved < 20) return;
         paved = -1;
         pending = Pending.SERVER;
         knownNukes.clear();
@@ -1337,6 +1342,17 @@ final class Sandbox {
             String order = String.format(Locale.ROOT, "incoming nuke now at %.1f %.1f %.1f %d %s", at.x + a[0], at.y, at.z + a[1],
                     (int) c.number(0), c.air() ? "air" : "ground");
             also.add(new Object[] {tick + (int) Math.round(a[2] * 20), order});
+        }
+    }
+
+    /** Closed room for {@code real … sealed} around floor point {@code o} (the charge): see {@link SandboxCommand#sealed}. */
+    private static void buildSealed(MinecraftServer server, BlockPos o) {
+        int x = o.getX(), y = o.getY(), z = o.getZ();
+        for (String cmd : List.of(
+                "fill %d %d %d %d %d %d minecraft:gray_concrete".formatted(x - 6, y - 1, z - 6, x + 6, y + 3, z + 6),
+                "fill %d %d %d %d %d %d minecraft:stone".formatted(x - 6, y + 4, z - 6, x + 6, y + 11, z + 6),
+                "fill %d %d %d %d %d %d minecraft:air".formatted(x - 4, y, z - 4, x + 4, y + 3, z + 4))) {
+            run(server, cmd);
         }
     }
 

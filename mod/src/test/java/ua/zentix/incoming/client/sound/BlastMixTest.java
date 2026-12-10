@@ -63,7 +63,9 @@ class BlastMixTest {
                 assertTrue(v <= prev + 0.05, w + ": louder on " + d + " bl");
                 // volume - by pressure: the angles together give it (the near and middle are equal, the far is quieter)
                 assertEquals(BlastMix.loudness(BlastMix.pressure(s, d)), v, 1.6, w + " on " + d);
-                assertTrue(l.near() <= 1 && l.mid() <= 1 && l.far() <= 1 && l.sub() <= 1 && l.pulse() <= 1);
+                // up to 1 psi a layer is at most its file; above it grows by the same law and the mix brings it to the ceiling
+                double top = Math.max(1, Math.sqrt(BlastMix.pressure(s, d) / BlastMix.FULL_PA)) + 1e-6;
+                assertTrue(l.near() <= top && l.mid() <= top && l.far() <= top && l.sub() <= top && l.pulse() <= top, w + " on " + d + ": " + l);
                 prev = v;
             }
         }
@@ -84,7 +86,7 @@ class BlastMixTest {
     void crackIsTheNearPerspectiveUpCloseAndTheModelFurther() {
         BlastSource shahed = of(WeaponType.DRONE);
         BlastMix.Layers close = BlastMix.at(shahed, 10);
-        assertTrue(close.near() > 0.95 && close.mid() < 0.05 && close.pulse() < 0.05, "in 10 m: " + close);
+        assertTrue(close.near() > 0.95 && close.mid() < 0.05 * close.near() && close.pulse() < 0.05 * close.near(), "in 10 m: " + close);
         assertEquals(close.near(), close.sub(), 1e-6, "blow to the chest - low close-up");
         assertTrue(BlastMix.crack(10_000) > 0.99 && BlastMix.crack(300) < 0.1);
         BlastMix.Layers mid = BlastMix.at(shahed, 400);
