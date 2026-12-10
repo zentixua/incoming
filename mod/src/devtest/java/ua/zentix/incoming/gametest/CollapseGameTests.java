@@ -309,6 +309,8 @@ public final class CollapseGameTests {
                 if (!stands(h, r, e.getValue())) aboveGone++;
             }
             h.assertTrue(probe.replans() >= 1, "the plan was not made again after the pillars went in");
+            // the pillars stood before the fall began: the stale plan drops nothing, whatever its fall order
+            h.assertTrue(probe.droppedByStalePlans() == 0, "the stale plan dropped " + probe.droppedByStalePlans() + " blocks before it saw the pillars");
             h.assertTrue(aboveGone * 10 < above, "storeys fell onto new pillars: " + aboveGone + "/" + above);
         });
     }

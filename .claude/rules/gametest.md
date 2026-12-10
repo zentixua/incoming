@@ -13,6 +13,8 @@ paths:
   passed". S2C and C2S payloads may not share an id (loading fails); `PayloadIdsTest` checks uniqueness.
 - Subset: `-PgametestOnly='<batch regex>'` (`GameTestShards.only`, combines with `-PgametestShard`). Nuclear ground
   traces: batch `nuke_scorch`.
+- A flake's rate: `-PgametestOnly=… -PgametestRepeat=N` runs each selected batch N times in one server (copies are
+  batches `<batch>#k` on fresh platforms); grep `failed at` in the log.
 - CI runs six shards (`-PgametestShard=i/n`, `GameTestShards`): a batch stays in one shard, balanced by
   `gametest-durations.json` (refresh with `tools/gametest_durations.py` when durations drift). A red in one shard only
   usually means order, neighbours or a cold JVM; adding a batch reshuffles shards, so it surfaces on unrelated PRs.

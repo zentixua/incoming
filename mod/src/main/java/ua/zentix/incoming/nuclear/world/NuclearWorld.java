@@ -187,6 +187,18 @@ public final class NuclearWorld {
      * {@code d}'s blast front at {@code now}: travelling, or its hits on bodies and craft still queued. A nuclear round's
      * impact work ({@link ua.zentix.incoming.nuclear.NuclearEvents.Impact}).
      */
+    /** Tests: front hits stay queued while held (a clear that comes before the budget works them). */
+    private boolean holdFrontHits;
+
+    public void holdFrontHitsForTest(boolean hold) {
+        holdFrontHits = hold;
+    }
+
+    /** Tests: front hits of {@code detonation} on bodies and craft waiting for the budget. */
+    public int queuedFrontHitsForTest(int detonation) {
+        return blast.queued(detonation);
+    }
+
     public boolean frontBusy(Detonation d, long now) {
         return now <= BlastFront.frontEnd(d) || blast.pending(d.id());
     }
@@ -533,7 +545,9 @@ public final class NuclearWorld {
         NuclearEvents events = NuclearEvents.get(level);
         java.util.List<CraterJob> digging = new java.util.ArrayList<>();
         craters.removeIf(c -> events.cleared(c.detonation().id()) != null && digging.add(c));
-        clear(level);
+        stopQueues(level);
+        // bodies and craft the fronts already reached keep their hits (BlastFront#stopFronts)
+        blast.stopFronts();
         craters.addAll(digging);
         for (net.minecraft.server.level.ChunkHolder holder : level.getChunkSource().chunkMap.getChunks()) {
             LevelChunk chunk = NuclearTickets.inMemory(level, holder.getPos().toLong());
@@ -546,6 +560,12 @@ public final class NuclearWorld {
 
     /** Cancel: queues stopped (destruction not restored). */
     public void clear(ServerLevel level) {
+        stopQueues(level);
+        blast.clear();
+    }
+
+    /** Every queue but the blast fronts' stopped. */
+    private void stopQueues(ServerLevel level) {
         materials.clear();
         // preparation before FarLods: copies return claimed requests there, to be removed with its queues
         settle.clear(level);
@@ -562,7 +582,6 @@ public final class NuclearWorld {
         unburnt.clear();
         craters.forEach(c -> c.release(level));
         craters.clear();
-        blast.clear();
         mobFallout.clear();
         releaseBuffers();
     }
@@ -660,7 +679,7 @@ public final class NuclearWorld {
         lastPulseNanos = frontStart - pulseStart;
         try {
             blast.advance(level, events.detonations(), now);
-            blast.work(level, clock, id -> pulses.stream().noneMatch(p -> p.detonation().id() == id));
+            if (!holdFrontHits) blast.work(level, clock, id -> pulses.stream().noneMatch(p -> p.detonation().id() == id));
         } catch (RuntimeException e) {
             // retain front reach, otherwise everyone inside hit again
             Incoming.LOG.error("Blast wave on entities failed with an exception; queued hits dropped", e);

@@ -433,20 +433,34 @@ public final class SurfaceGameTests {
             StrikeGameTests.afterTest(h, () -> level.setBlock(pane, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS));
             glass.add(new double[]{bestShare});
         }
+        // a post the wave broke can be refilled by the time the strike ends (a board piece thrown from the next post lands in
+        // the first free cell, rubble of the collapse): broken is its cell emptied, not the block standing at the end
+        Set<BlockPos> watched = new HashSet<>(), emptied = new HashSet<>();
+        for (BlastGameTests.Post p : bricks) watched.add(p.pos());
+        for (BlastGameTests.Post p : planks) watched.add(p.pos());
+        Consumer<net.neoforged.neoforge.event.level.BlockEvent.NeighborNotifyEvent> removal = e -> {
+            if (e.getLevel() == level && watched.contains(e.getPos())
+                    && (e.getState().isAir() || e.getState().getBlock() instanceof net.minecraft.world.level.block.BaseFireBlock)) {
+                emptied.add(e.getPos().immutable());
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(removal);
+        StrikeGameTests.afterTest(h, () -> NeoForge.EVENT_BUS.unregister(removal));
         Warheads.detonate(level, weapon, at, striker(level, weapon), null);
         List<Row> rows = new ArrayList<>();
         h.succeedWhen(() -> {
             h.assertTrue(StrikeWorld.get(level).idle(), "the impact is in progress");
-            if (rows.isEmpty()) nearbyRows(level, weapon, tnt, bricks, planks, panes, glass, rows);
+            if (rows.isEmpty()) nearbyRows(level, weapon, tnt, bricks, planks, panes, glass, emptied, rows);
             for (Row row : rows) h.assertTrue(row.ok, row.line());
         });
     }
 
     /** Rows “nearby”: columns of masonry and boards, glass (printed once). */
     private static void nearbyRows(ServerLevel level, WeaponType weapon, double tnt, List<BlastGameTests.Post> bricks,
-                                   List<BlastGameTests.Post> planks, List<BlockPos> panes, List<double[]> glass, List<Row> rows) {
-        rows.add(posts(level, weapon, "walls: stone brick 12 psi", bricks, Blocks.STONE_BRICKS, Blocks.CRACKED_STONE_BRICKS, tnt, BRICK_PSI));
-        rows.add(posts(level, weapon, "walls: boards 4 psi", planks, Blocks.OAK_PLANKS, Blocks.OAK_PLANKS, tnt, WOOD_PSI));
+                                   List<BlastGameTests.Post> planks, List<BlockPos> panes, List<double[]> glass, Set<BlockPos> emptied,
+                                   List<Row> rows) {
+        rows.add(posts(level, weapon, "walls: stone brick 12 psi", bricks, Blocks.STONE_BRICKS, Blocks.CRACKED_STONE_BRICKS, tnt, BRICK_PSI, emptied));
+        rows.add(posts(level, weapon, "walls: boards 4 psi", planks, Blocks.OAK_PLANKS, Blocks.OAK_PLANKS, tnt, WOOD_PSI, emptied));
         StringBuilder got = new StringBuilder();
         boolean ok = true;
         for (int k = 0; k < panes.size(); k++) {
@@ -460,16 +474,19 @@ public final class SurfaceGameTests {
         report("surface_" + weapon.name().toLowerCase(Locale.ROOT) + "_nearby", rows);
     }
 
-    /** A row of columns of one material: fractions of the Jarrett radius of its threshold, broken (x) or intact (|). */
+    /**
+     * A row of columns of one material: fractions of the Jarrett radius of its threshold, broken (x) or intact (|); a
+     * broken post whose cell rubble filled again is {@code x+}.
+     */
     private static Row posts(ServerLevel level, WeaponType weapon, String what, List<BlastGameTests.Post> posts, Block material, Block cracked,
-                             double tnt, double psi) {
+                             double tnt, double psi, Set<BlockPos> emptied) {
         StringBuilder got = new StringBuilder();
         boolean ok = true;
         for (BlastGameTests.Post p : posts) {
             BlockState now = level.getBlockState(p.pos());
             // splinter pothole (cracked masonry) - worth
-            boolean gone = !now.is(material) && !now.is(cracked);
-            got.append(String.format(Locale.ROOT, " %.2f%s", p.share(), gone ? "x" : "|"));
+            boolean stands = now.is(material) || now.is(cracked), gone = emptied.contains(p.pos()) || !stands;
+            got.append(String.format(Locale.ROOT, " %.2f%s", p.share(), gone ? stands ? "x+" : "x" : "|"));
             if (p.share() <= 0.8 && !gone || p.share() >= 1.25 && gone) {
                 ok = false;
                 // a wrong post names its block and threshold spread, so the site's geometry can be rebuilt

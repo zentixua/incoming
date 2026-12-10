@@ -24,6 +24,7 @@ import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.NuclearEvents;
 import ua.zentix.incoming.nuclear.NuclearStrikes;
+import ua.zentix.incoming.nuclear.world.NuclearWorld;
 import ua.zentix.incoming.strike.ServerActions;
 
 import java.util.ArrayList;
@@ -107,5 +108,78 @@ public final class ClearAftermathGameTests {
         public void send(Packet<?> packet, @Nullable PacketSendListener listener) {
             if (packet instanceof ClientboundCustomPayloadPacket custom && custom.payload() instanceof S2C.NukeSync sync) syncs.add(sync);
         }
+    }
+
+    /**
+     * What the blast already did still happens after an operator's clear: a mob the front reached before the clear, whose
+     * hit still waited for the budget (held here), is hit after the clear; the front travels no farther. Own batch: the
+     * clear is world-wide.
+     */
+    @GameTest(template = "range", timeoutTicks = 600, batch = "nuke_clear_hits", skyAccess = true)
+    public static void clearKeepsHitsTheFrontAlreadyCaused(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        NuclearWorld w = NuclearWorld.get(level);
+        StrikeGameTests.afterTest(h, () -> {
+            w.holdFrontHitsForTest(false);
+            NuclearStrikes.resetForTest(level);
+        });
+        Vec3 at = Vec3.atBottomCenterOf(h.absolutePos(GROUND));
+        net.minecraft.world.entity.animal.Cow cow = h.spawn(net.minecraft.world.entity.EntityType.COW, GROUND);
+        // a small burst to the west whose front crosses the cow a few ticks from now at three times the hit minimum, and a
+        // second cow 12 blocks farther east that it would cross only later
+        Detonation plan = new Detonation(0, at, at.y, 0.1, true, 0, 0, 0, 20_000, 0, 0.1f, false, 0.35f);
+        double radius = plan.groundRange(3 * Detonation.HIT_KPA);
+        Vec3 origin = at.add(-radius, 0, 0);
+        net.minecraft.world.entity.animal.Cow beyond = h.spawn(net.minecraft.world.entity.EntityType.COW, GROUND.east(12));
+        w.holdFrontHitsForTest(true);
+        Detonation d = new Detonation(NuclearGameTests.nextId(level), origin, origin.y, plan.yieldKt(), true, level.getGameTime(), 0, 0,
+                20_000, 0, plan.scale(), false, plan.wave());
+        NuclearEvents.get(level).add(d, level);
+        boolean[] cleared = {false};
+        h.succeedWhen(() -> {
+            if (!cleared[0]) {
+                if (w.queuedFrontHitsForTest(d.id()) == 0) h.fail("waiting for the front to reach the cow");
+                h.assertFalse(blasted(cow, d), "the held hit was worked before the clear");
+                h.assertTrue(w.queuedFrontHitsForTest(d.id()) == 1, "the front reached the far cow before the clear: not a check of the reach");
+                ServerActions.clearAll(level.getServer(), true, "check: clear with queued front hits");
+                h.assertTrue(w.queuedFrontHitsForTest(d.id()) > 0, "the clear dropped the queued front hit");
+                cleared[0] = true;
+                w.holdFrontHitsForTest(false);
+                h.fail("cleared; waiting for the hit");
+            }
+            h.assertTrue(blasted(cow, d), "the cow the front reached before the clear was never hit");
+            h.assertTrue(w.queuedFrontHitsForTest(d.id()) == 0, "hits still queued");
+            h.assertFalse(blasted(beyond, d), "the front kept travelling after the clear");
+        });
+    }
+
+    private static boolean blasted(net.minecraft.world.entity.LivingEntity e, Detonation d) {
+        return e.getData(ua.zentix.incoming.ModAttachments.NUKE_SEEN).blasted(d.id());
+    }
+
+    /** Craft the front caught keep their queued explosion through the clear, as bodies do (craft need Aeronautics: the queue alone). */
+    @GameTest(template = "range", timeoutTicks = 20, batch = "nuke_clear_hits", skyAccess = true)
+    public static void clearKeepsQueuedCraftBlasts(GameTestHelper h) throws ReflectiveOperationException {
+        ServerLevel level = h.getLevel();
+        Vec3 at = Vec3.atBottomCenterOf(h.absolutePos(GROUND));
+        Detonation d = new Detonation(-7, at, at.y, 0.1, true, level.getGameTime(), 0, 0, 20_000, 0, 0.1f, false, 0.35f);
+        Class<?> type = Class.forName("ua.zentix.incoming.nuclear.world.BlastFront");
+        var make = type.getDeclaredConstructor();
+        make.setAccessible(true);
+        Object front = make.newInstance();
+        var hit = Class.forName("ua.zentix.incoming.nuclear.world.BlastFront$AircraftHit").getDeclaredConstructor(Detonation.class, Vec3.class, float.class);
+        hit.setAccessible(true);
+        var queue = type.getDeclaredField("aircraft");
+        queue.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        java.util.ArrayDeque<Object> aircraft = (java.util.ArrayDeque<Object>) queue.get(front);
+        aircraft.add(hit.newInstance(d, at.add(0, 20, 0), 12f));
+        var stop = type.getDeclaredMethod("stopFronts");
+        stop.setAccessible(true);
+        stop.invoke(front);
+        var queued = type.getDeclaredMethod("queued", int.class);
+        queued.setAccessible(true);
+        h.assertTrue((int) queued.invoke(front, d.id()) == 1, "the clear dropped the craft's queued blast");
+        h.succeed();
     }
 }

@@ -128,6 +128,14 @@ final class BlastFront {
         return false;
     }
 
+    /** Hits of {@code detonation} on bodies and craft waiting for the budget. */
+    int queued(int detonation) {
+        int n = 0;
+        for (Hit h : hits) if (h.d().id() == detonation) n++;
+        for (AircraftHit a : aircraft) if (a.d().id() == detonation) n++;
+        return n;
+    }
+
     /** Front traveling or hits queued (common-budget NUCLEAR lane). */
     boolean busy() {
         return !reached.isEmpty() || !hits.isEmpty() || !aircraft.isEmpty();
@@ -255,14 +263,23 @@ final class BlastFront {
         hits.add(new Hit(d, e, owners.get(d.id()), true, null));
     }
 
-    /** Cancel. */
+    /** Cancel: the fronts stop and their queued hits are dropped (server stop). */
     void clear() {
+        stopFronts();
+        before.clear();
+        dropHits();
+    }
+
+    /**
+     * An operator's clear: the fronts travel no farther, but what they already reached still happens. Bodies and craft the
+     * front caught before the clear keep their queued hits (and a body the ruins buried its burial injury), worked under
+     * the budget as before; their remembered windows and walls stay until worked.
+     */
+    void stopFronts() {
         reached.clear();
         owners.clear();
-        before.clear();
         windy.clear();
         struck.clear();
-        dropHits();
     }
 
     /** Clear queued hits; keep front reach (otherwise everyone inside would be hit again). */
