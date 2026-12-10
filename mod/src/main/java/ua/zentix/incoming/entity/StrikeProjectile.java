@@ -980,7 +980,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         // Outside-world path ended at surface: load impact location, not target.
         Vec3 aim = grounded != null ? grounded : areaCenter();
         aimArea.hold(level, getUUID(), position(), aim, preloadDistance(), targetArea(), targetAreaTicks(), visibleLeg(),
-                FlightTickets.approachCap(weapon().spec()), route, age);
+                weapon().spec(), route, age);
     }
 
     /** Target-area center: target point; unguided — actual predicted arrival. */

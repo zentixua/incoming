@@ -1834,7 +1834,7 @@ public final class StrikeGameTests {
      * A watched missile salvo: every round of four, flying its own heading and lane from 3000 blocks, enters the world at
      * the edge of the approach strip, not at the target's area a second before impact or partway along a neighbour's
      * strip (the rounds' strips fan over the salvo's heading scatter and load up to the whole fan's chunks, {@link
-     * FlightTickets#approachCap}; a round refused its strip enters at 180–390 blocks). Strip chunks over the salvo's
+     * FlightTickets#approachCap}; a round refused its strip enters at 250–390 blocks). Strip chunks over the salvo's
      * wedge are generated beforehand (the bench measures background generation); chunks load between ticks as on a
      * dedicated server ({@link RealTicks}): at game pace without it they become ready at under a chunk a tick.
      */
@@ -1882,8 +1882,12 @@ public final class StrikeGameTests {
             h.assertTrue(entered.size() == 4 && seen.stream().allMatch(id -> findProjectile(level, id) == null),
                     "returned to the world " + entered.size() + " of " + seen.size() + " missiles, still flying "
                             + seen.stream().filter(id -> findProjectile(level, id) != null).count());
-            Incoming.LOG.info("SALVO-APPROACH entered at {} blocks; strips loaded at most {} chunks", entered.values().stream()
-                    .map(d -> String.format(Locale.ROOT, "%.0f", d)).toList(), most[0]);
+            // the strips' load on the server tick (chunks pregenerated: loading and ticking, not generation)
+            long[] times = level.getServer().getTickTimesNanos();
+            Incoming.LOG.info("SALVO-APPROACH entered at {} blocks; strips loaded at most {} chunks; server tick mean {} ms, max {} ms of the last {}",
+                    entered.values().stream().map(d -> String.format(Locale.ROOT, "%.0f", d)).toList(), most[0],
+                    String.format(Locale.ROOT, "%.2f", Arrays.stream(times).average().orElse(0) / 1e6),
+                    String.format(Locale.ROOT, "%.2f", Arrays.stream(times).max().orElse(0) / 1e6), times.length);
             // the strip's 3×3 ticking squares end some 24 blocks past its last centre: held, a missile enters 512–540 out
             h.assertTrue(entered.values().stream().allMatch(d -> d >= leg - 64), "missiles returned to the world at "
                     + entered.values().stream().map(d -> String.format(Locale.ROOT, "%.0f", d)).toList() + " blocks from the target, not at the strip edge");

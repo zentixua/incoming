@@ -129,7 +129,7 @@ class RouteTest {
     @Test
     void targetInsideTheCircleCountsTheReapproach() {
         double r = 580, reattack = 0.4 * r;
-        Route.Turning t = new Route.Turning(r, 0, reattack, 0, false);
+        Route.Turning t = new Route.Turning(r, 0, reattack, 0, false, false, 0, Double.POSITIVE_INFINITY);
         Vec3 south = new Vec3(0, 0, 1);
         Vec3 inside = LAUNCH.add(r / 2, 0, r / 4);
         double along = r / 4, d2 = r * r / 4 + r * r / 16;
@@ -137,7 +137,8 @@ class RouteTest {
         double back = Route.flownDirect(LAUNCH.add(south.scale(out)), south, inside, Route.Turning.of(r));
         assertEquals(out + back, Route.flownDirect(LAUNCH, south, inside, t), 1e-6, "out to 2R, then the turn back");
         assertTrue(out + back > Math.PI * r, "a loop, not the straight " + Math.sqrt(d2));
-        Route.Turning padded = new Route.Turning(r, 0, reattack, 0.2 * reattack, false);
+        // a Shahed-like dive from level cruise, the target far below its arc
+        Route.Turning padded = new Route.Turning(r, 0, reattack, 0.2 * reattack, false, false, 0, Double.POSITIVE_INFINITY);
         Vec3 close = LAUNCH.add(reattack * 0.9, 0, 0);
         assertEquals(reattack * 0.9, Route.flownDirect(LAUNCH, south, close, padded), 1e-6, "within the dive's reach: straight");
         Vec3 near = LAUNCH.add(reattack * 0.5, 0, 0);
@@ -173,7 +174,7 @@ class RouteTest {
      */
     @Test
     void aimJustInsideTheCircleAfterAHairpinCountsTheFlyOut() {
-        Route.Turning t = new Route.Turning(580.5, 92.86, 232.2, 6.5, false);
+        Route.Turning t = new Route.Turning(580.5, 92.86, 232.2, 6.5, false, true, 0, 0); // a missile: its pop-up takes any target within reattack range
         Vec3 aim = new Vec3(3253384.5, 0, 2073736.5);
         Vec3 rail = new Vec3(3253355.75, 0, 2074040.44).subtract(aim);
         Route route = new Route(List.of(new Vec3(3252388.14, 0, 2074112.46).subtract(aim), new Vec3(3253325.08, 0, 2074364.64).subtract(aim)), rail);

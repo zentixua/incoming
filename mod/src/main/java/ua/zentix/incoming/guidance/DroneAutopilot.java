@@ -135,7 +135,8 @@ public final class DroneAutopilot {
             if (c.phaseAge() > 60 && Math.abs(cruiseAlt - c.position().y) < 6) c.setPhase(FlightPhase.CRUISE);
         }
         // Target inside turning circle: cancel dive, continue straight while climbing, and approach again.
-        boolean outOfTurn = reapproach.update(c, nav, n, air.attack().reattackMin(), air.reachPad(), c.flight().flown(turn.envelope()), finalLeg);
+        boolean outOfTurn = reapproach.update(c, nav, n, air.attack().reattackMin(), air.reachPad(), c.flight().flown(turn.envelope()), finalLeg,
+                Autopilot.divesFromCruise(air));
         if (outOfTurn && c.phase() == FlightPhase.TERMINAL) c.setPhase(FlightPhase.CRUISE);
         // Dive as soon as target reaches the required angle, even while still climbing (nearby target, retargeting);
         // check target line last: block trace costs more than other conditions. Do not check during dive: the dive arc lies

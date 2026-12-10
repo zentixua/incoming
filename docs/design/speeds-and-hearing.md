@@ -64,9 +64,10 @@ sees ~200 blocks (12 chunks) of real blocks, more with Voxy LODs; a missile is i
   guide).
 - **Approach strip:** a missile holds its last 512 route blocks entity-ticking when a player is at the target (16 strip
   areas loading 259–310 chunks). The world cap counts loaded chunks, the cost, not areas: as many as one salvo can load
-  at one point (`FlightTickets.approachCap`, 1217 at game scale). Each round flies its final leg on its own heading
+  at one point (`FlightTickets.approachCap`, worked out from the fan below). Each round flies its final leg on its own heading
   (the salvo's ±35° scatter) and lane, so a salvo's strips fan out from the aim, and the cap is every bearing of that
-  fan (a four-missile salvo often loads more than two strips' 620; thirty rounds up to 1180, `ApproachCapTest`). A missile whose strip does not fit enters at
+  fan (a four-missile salvo often loads more than two strips' 620 chunks, `ApproachCapTest`). A salvo spread around its point,
+  a moving target or waypoints within the leg can load more than the fan; a missile whose strip does not fit enters at
   its target area.
 
 ## Sound sources

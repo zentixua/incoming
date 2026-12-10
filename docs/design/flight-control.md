@@ -104,7 +104,8 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
   side; a target inside it on the final leg latches a fly-on (`Reapproach`) until it is `turnReach` = hypot(onset, R)
   + R away, then the craft turns back. A latch, not a per-tick test: at the circle's edge a per-tick test flips and
   the craft orbits at 2R. Waypoints are flown by, never re-approached. Within the reattack range (the dive radius at
-  cruise speed) the dive takes the target only where it reaches it (`Autopilot.diveReaches`): turning the path to
+  cruise speed) a dive from cruise (the Shahed; the missile's pop-up plans its own reach, `Autopilot.divesFromCruise`)
+  takes the target only where it reaches it (`Autopilot.diveReaches`): turning the path to
   vertical takes R·(1 − sin γ) of horizontal range at the dive load, and a nearer target below that arc is overflown
   (a Shahed routed through its own aim starts its final leg with the aim nearly below and would come down 25–28 blocks
   past it), so before the dive commits the craft flies on and comes back as for a target inside the circle.

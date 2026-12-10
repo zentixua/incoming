@@ -171,11 +171,6 @@ public final class Route {
      */
     public record Turning(double radius, double onset, double reattackMin, double margin, boolean extending, boolean committed, double pitch,
                           double below) {
-        /** A craft in level flight with the target below its dive's arc, not committed. */
-        public Turning(double radius, double onset, double reattackMin, double margin, boolean extending) {
-            this(radius, onset, reattackMin, margin, extending, false, 0, Double.POSITIVE_INFINITY);
-        }
-
         /** Turns of {@code radius}, no reapproach (a bomber's release, a loitering orbit). */
         public static Turning of(double radius) {
             return new Turning(radius, 0, Double.POSITIVE_INFINITY, 0, false, true, 0, 0);
@@ -183,11 +178,13 @@ public final class Route {
 
         /**
          * The airframe's cruise turns at {@code speed} with its reapproach, {@code extending} now or not, its dive
-         * {@code committed} or not, at path angle {@code pitch} {@code below} blocks above the target.
+         * {@code committed} or not (a pop-up attack always is, {@link Autopilot#divesFromCruise}), at path angle
+         * {@code pitch} {@code below} blocks above the target.
          */
         public static Turning of(WeaponSpec.Airframe air, double speed, boolean extending, boolean committed, double pitch, double below) {
             WeaponSpec.Envelope e = air.handling().cruise();
-            return new Turning(e.radius(speed), e.onset(speed), air.attack().reattackMin(), air.reachPad(), extending, committed, pitch, below);
+            return new Turning(e.radius(speed), e.onset(speed), air.attack().reattackMin(), air.reachPad(), extending,
+                    committed || !Autopilot.divesFromCruise(air), pitch, below);
         }
     }
 
@@ -276,7 +273,7 @@ public final class Route {
     private static double extension(double x, double z, double dx, double dz, double qx, double qz, Turning t) {
         double px = qx - x, pz = qz - z, d2 = px * px + pz * pz, r = t.radius();
         double reach = Math.hypot(t.onset(), r) + r;
-        if (d2 <= t.reattackMin() * t.reattackMin()) return dives(px, pz, t) ? 0 : out(px, pz, dx, dz, reach);
+        if (d2 <= t.reattackMin() * t.reattackMin()) return dives(px, pz, dx, dz, t) ? 0 : out(px, pz, dx, dz, reach);
         if (!t.extending() || d2 >= reach * reach) {
             double side = dx * pz - dz * px >= 0 ? 1 : -1;
             double cx = px - dx * t.onset() + side * dz * r, cz = pz - dz * t.onset() - side * dx * r;
@@ -286,16 +283,23 @@ public final class Route {
         return out(px, pz, dx, dz, reach);
     }
 
-    /** Fly-out past target (qx, qz) to the turn's reach regardless of the circle test; 0 within the reattack range. */
+    /**
+     * Fly-out past target (qx, qz) to the turn's reach regardless of the circle test; 0 within the reattack range where
+     * the dive takes it.
+     */
     private static double flyOut(double x, double z, double dx, double dz, double qx, double qz, Turning t) {
         double px = qx - x, pz = qz - z;
-        if (px * px + pz * pz <= t.reattackMin() * t.reattackMin() && dives(px, pz, t)) return 0;
+        if (px * px + pz * pz <= t.reattackMin() * t.reattackMin() && dives(px, pz, dx, dz, t)) return 0;
         return out(px, pz, dx, dz, Math.hypot(t.onset(), t.radius()) + t.radius());
     }
 
-    /** Within the reattack range the dive takes the target (px, pz) relative to here, as the autopilot decides ({@link Turning}). */
-    private static boolean dives(double px, double pz, Turning t) {
-        return t.committed() || Autopilot.diveReaches(Math.sqrt(px * px + pz * pz), t.below(), t.pitch(), t.reattackMin(), t.margin());
+    /**
+     * Within the reattack range the dive takes the target (px, pz) relative to here, heading (dx, dz), as the autopilot
+     * decides ({@link Turning}, {@code Autopilot.next}).
+     */
+    private static boolean dives(double px, double pz, double dx, double dz, Turning t) {
+        if (t.committed()) return true;
+        return px * dx + pz * dz >= 0 && Autopilot.diveReaches(Math.sqrt(px * px + pz * pz), t.below(), t.pitch(), t.reattackMin(), t.margin());
     }
 
     /** Straight distance along (dx, dz) until the point (px, pz) relative to here is {@code reach} away. */

@@ -19,8 +19,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Approach strips of one watched missile salvo always fit the world's cap ({@link FlightTickets#approachCap}): each
  * round flies its own heading (scatter {@link SalvoData#HEADING_SCATTER}) and lane, planned as the launch plans it
  * ({@link Route#plan}, {@link Route#inLane}), and takes its strip from the aim back along its route as {@code
- * TargetAreaHold} does. A cap of two strips refused a round of a four-round salvo in about one salvo of three, and the
- * round entered the world 180–390 blocks out ({@code missileSalvoEntersWorldAtApproachEdge}).
+ * TargetAreaHold} does. A cap of two strips refuses a round of a four-round salvo in about one salvo of three, and the
+ * round enters the world 250–390 blocks out ({@code missileSalvoEntersWorldAtApproachEdge}).
  */
 class ApproachCapTest {
     private static final WeaponSpec SPEC = WeaponSpec.MISSILE;
