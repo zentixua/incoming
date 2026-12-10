@@ -1854,12 +1854,23 @@ void main() {
 }
 
 #elif defined(PALL_HERO_GRID)
+// each cell's history length, the points its value holds (R8, n / 255; PallPass.VOLUME_AGES): a cell with a short history blends
+// its points as a running mean, 1/(n + points), until the share falls to PallFroxelFrame.z, and one without history, or with a
+// short one, takes more points a frame (GRID_POINTS_NEW, GRID_POINTS_YOUNG): a cell that comes into view starts from the mean of
+// several points rather than from one point decaying by 0.9 a frame (a grain over the whole cloud for seconds after a turn;
+// the previous lengths are Sampler4, which the grid reads for no fire map);
+// the share never falls below the converged one, so a converged cell is as it was
+out vec4 fragAge;
+#define GRID_HISTORY_CAP 32.0
+#define GRID_YOUNG 8.0
+#define GRID_POINTS_NEW 4
+#define GRID_POINTS_YOUNG 2
 // The screen grid's medium (fx_hero_froxel, PallPass: the near volume's atlases in frames of the conventional volumes alone): each
 // cell's volumes (hero.glsl heroGridCell) at a point jittered across the cell by blue noise and frame, blended into the previous
 // medium reprojected in world space, as the pall's near volume (PALL_FROXEL below, Wronski 2014, Frostbite): an average of many
 // points of the cell without noise. Its slicing reaches the grid's far boundary (PallFroxel.z, HeroTiles.gridFar), the previous
 // volume's its own (HeroGridPrev.x): a boundary moved by a far strike keeps the history. Sampler0 the previous medium, Sampler2 blue
-// noise, Sampler7 the volume table and the grid's lists
+// noise, Sampler4 the previous history lengths, Sampler7 the volume table and the grid's lists
 void main() {
     ivec2 at = ivec2(gl_FragCoord.xy);
     int width = int(PallFroxel.x + 0.5);
@@ -1877,6 +1888,7 @@ void main() {
     float t0 = z0 / axis, t1 = z1 / axis;
     vec3 p = dir * mix(t0, t1, j.z);
     vec4 before = vec4(-1.0);
+    float rays = 0.0;
     if (PallFroxelFrame.w > 0.5) {
         vec4 clip = PrevViewProj * vec4(p + PallReproject.xyz, 1.0);
         if (clip.w > 1e-3) {
@@ -1888,13 +1900,20 @@ void main() {
             float s = clip.w < first ? 0.0 : log(clip.w / F0.y) / froxelGrowth(F0) - 0.5;
             if (all(greaterThanEqual(was, vec2(-0.5))) && all(lessThanEqual(was, vec2(tileBefore) - 0.5)) && s <= float(PALL_FROXEL_SLICES) - 0.5) {
                 vec4 b0 = froxelLerp(Sampler0, was, s);
-                if (pallValid(vec4(b0.rgb, 0.0)) && b0.w >= 0.0 && b0.w < 6.0e4) before = b0;
+                if (pallValid(vec4(b0.rgb, 0.0)) && b0.w >= 0.0 && b0.w < 6.0e4) {
+                    before = b0;
+                    // the history length where it came from (HeroGridPrev.z 1: the previous atlas has one, a volume of this grid)
+                    rays = HeroGridPrev.z > 0.5 ? 255.0 * froxelLerp(Sampler4, was, s).r : GRID_HISTORY_CAP;
+                }
             }
         }
     }
-    // interleaved slices on the coarse rungs (PallFroxel.w), as the pall's near volume
+    rays = before.w >= 0.0 ? clamp(floor(rays + 0.5), 1.0, GRID_HISTORY_CAP) : 0.0;
+    fragAge = vec4(rays / 255.0);
+    bool young = rays < GRID_YOUNG;
+    // interleaved slices on the coarse rungs (PallFroxel.w), as the pall's near volume; a young cell takes its points every frame
     int every = int(PallFroxel.w + 0.5);
-    if (every > 1 && before.w >= 0.0 && (k + int(PallFrame.x)) % every != 0) {
+    if (every > 1 && !young && (k + int(PallFrame.x)) % every != 0) {
         fragColor = before;
         return;
     }
@@ -1912,15 +1931,39 @@ void main() {
             }
         }
     }
-    pallLighting(dir);
-    // the cell's width at distance 1: billows finer than the cell average out (heroStep's cone)
-    vec4 farNext = InvViewProj * vec4(((pixel + vec2(0.0, PallFroxel.x)) / PallFroxelFrame.xy) * 2.0 - 1.0, 1.0, 1.0);
-    gPixel = length(normalize(farNext.xyz / farNext.w) - dir);
-    gJitter = j.z;
-    vec4 cur = heroGridCell(dir, t0, t1, j.z, ndc, k);
-    if (all(equal(cur.rgb, cur.rgb))) cur.rgb = min(cur.rgb, vec3(5.0e4));
-    if (!pallValid(vec4(cur.rgb, 0.0)) || !(cur.w >= 0.0 && cur.w < 6.0e4)) cur = vec4(0.0);
-    fragColor = before.w >= 0.0 ? mix(before, cur, PallFroxelFrame.z) : cur;
+    // this frame's points: one for a converged cell, more for a young one, spread over the cell (a stratified shift of the
+    // frame's jittered point)
+    int points = 1;
+    if (before.w < 0.0) points = GRID_POINTS_NEW;
+    else if (young) points = GRID_POINTS_YOUNG;
+    vec4 cur = vec4(0.0);
+    for (int i = 0; i < GRID_POINTS_NEW; i++) {
+        if (i >= points) break;
+        vec3 ji = fract(j + float(i) / float(points) * vec3(1.0, 0.6180340, 0.3819660));
+        vec2 pixelI = (vec2(cell) + ji.xy) * PallFroxel.x;
+        vec2 ndcI = pixelI / PallFroxelFrame.xy * 2.0 - 1.0;
+        vec4 farI = InvViewProj * vec4(ndcI, 1.0, 1.0);
+        vec3 dirI = normalize(farI.xyz / farI.w);
+        float axisI = max(dot(dirI, PallForward), 1e-3);
+        pallLighting(dirI);
+        // the cell's width at distance 1: billows finer than the cell average out (heroStep's cone)
+        vec4 farNext = InvViewProj * vec4(((pixelI + vec2(0.0, PallFroxel.x)) / PallFroxelFrame.xy) * 2.0 - 1.0, 1.0, 1.0);
+        gPixel = length(normalize(farNext.xyz / farNext.w) - dirI);
+        gJitter = ji.z;
+        vec4 one = heroGridCell(dirI, z0 / axisI, z1 / axisI, ji.z, ndcI, k);
+        if (all(equal(one.rgb, one.rgb))) one.rgb = min(one.rgb, vec3(5.0e4));
+        if (!pallValid(vec4(one.rgb, 0.0)) || !(one.w >= 0.0 && one.w < 6.0e4)) one = vec4(0.0);
+        cur += one;
+    }
+    cur /= float(points);
+    if (before.w < 0.0) {
+        fragColor = cur;
+        fragAge = vec4(float(points) / 255.0);
+        return;
+    }
+    float share = max(PallFroxelFrame.z, float(points) / (rays + float(points)));
+    fragColor = mix(before, cur, share);
+    fragAge = vec4(min(rays + float(points), GRID_HISTORY_CAP) / 255.0);
 }
 
 #elif defined(PALL_HERO_LIGHT)

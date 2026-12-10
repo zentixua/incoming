@@ -765,7 +765,15 @@ public final class PallPass {
      * Near volume atlases: two medium volumes (previous/current), the pall seen to each slice, and the sums' blocks
      * (fx_pall_froxel_sum: one row of tiles, VOLUME_SLICES / 8 blocks = VOLUME_COLUMNS).
      */
-    private static int[] VOLUME = {-1, -1, -1, -1}, VOLUME_FBOS = {-1, -1, -1, -1};
+    private static int[] VOLUME = {-1, -1, -1, -1, -1, -1}, VOLUME_FBOS = {-1, -1, -1, -1};
+    /**
+     * The two medium volumes' history lengths (VOLUME[0], [1] → VOLUME[VOLUME_AGES], [VOLUME_AGES + 1]): R8, the points each
+     * screen-grid cell's value holds ({@code fx_pall.glsl} PALL_HERO_GRID {@code fragAge}), a second attachment of the same
+     * framebuffer at the atlas's size. A young cell blends as a running mean and takes more points a frame, so a cell that
+     * comes into view after a camera turn starts from several points, not one.
+     */
+    private static final int VOLUME_AGES = 4;
+
     private static int volumeW, volumeH, volumeLatest, volumeFrameW, volumeFrameH;
     /**
      * Cell width each atlas was made for: a rung's new cell width ({@link Step#volumeTile}) remakes the atlases it writes, the
@@ -1222,6 +1230,9 @@ public final class PallPass {
                 RenderSystem.viewport(0, 0, MUSH_TAU_N * MUSH_TAU_N, 2 * MUSH_TAU_N * Math.max(1, f.mushroomCount));
             } else if (pass == 2) {
                 GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, VOLUME_FBOS[volumeNext]);
+                // the screen grid also writes each cell's history length; the pall's medium the volume alone
+                if (gridVolume) drawBuffers(m, "fragColor", "fragAge");
+                else drawBuffers(m, "fragColor");
                 RenderSystem.viewport(0, 0, volumeW, volumeH);
             } else {
                 GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, FBOS[0]);
@@ -1312,7 +1323,10 @@ public final class PallPass {
                 // the previous frame's sums for the cells they hid (Sampler3: the grid reads no fire map)
                 boolean sumsPast = gridVolume && volumePast && sumsGrid && gridSum >= 0;
                 if (sumsPast) RenderSystem.setShaderTexture(3, gridSum);
-                m.safeGetUniform("HeroGridPrev").set(volumeGridFar, sumsPast ? 1f : 0f, 0f, 0f);
+                // the previous cells' history lengths (Sampler4: the grid reads no fire map)
+                int ages = gridVolume ? VOLUME[VOLUME_AGES + volumeLatest] : -1;
+                if (ages >= 0) RenderSystem.setShaderTexture(4, ages);
+                m.safeGetUniform("HeroGridPrev").set(volumeGridFar, sumsPast ? 1f : 0f, ages >= 0 ? 1f : 0f, 0f);
                 m.safeGetUniform("PallFroxelFrame").set(w, h, warming ? VOLUME_CURRENT : volumeShare(step.volume()), volumePast ? 1f : 0f);
                 m.safeGetUniform("PrevViewProj").set(PREVIOUS);
                 // (w: the previous volume's cell width, its own across a floor rung's wider cells)
@@ -2162,7 +2176,7 @@ public final class PallPass {
         }
         int previous = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         boolean ok = true;
-        for (int i = 0; i < VOLUME.length; i++) {
+        for (int i = 0; i < VOLUME_FBOS.length; i++) {
             if ((remake & 1 << i) == 0) continue;
             VOLUME_TILES[i] = tile;
             if (VOLUME[i] < 0) VOLUME[i] = GlStateManager._genTexture();
@@ -2176,6 +2190,17 @@ public final class PallPass {
                     GL11.GL_RGBA, GL11.GL_FLOAT, null);
             GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, VOLUME_FBOS[i]);
             GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GlConst.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, VOLUME[i], 0);
+            if (i < 2) {
+                int age = VOLUME_AGES + i;
+                if (VOLUME[age] < 0) VOLUME[age] = GlStateManager._genTexture();
+                GlStateManager._bindTexture(VOLUME[age]);
+                GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GlConst.GL_LINEAR);
+                GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_LINEAR);
+                GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_S, GlConst.GL_CLAMP_TO_EDGE);
+                GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_T, GlConst.GL_CLAMP_TO_EDGE);
+                GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL30.GL_R8, vw, vh, 0, GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, null);
+                GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT1, GlConst.GL_TEXTURE_2D, VOLUME[age], 0);
+            }
             ok &= GlStateManager.glCheckFramebufferStatus(GlConst.GL_FRAMEBUFFER) == GlConst.GL_FRAMEBUFFER_COMPLETE;
         }
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, previous);
@@ -2414,7 +2439,7 @@ public final class PallPass {
         private int[] TEXTURES = {-1, -1, -1, -1, -1, -1, -1, -1};
         private int[] FBOS = {-1, -1, -1, -1, -1};
         private boolean heroHistory;
-        private int[] VOLUME = {-1, -1, -1, -1};
+        private int[] VOLUME = {-1, -1, -1, -1, -1, -1};
         private int[] VOLUME_FBOS = {-1, -1, -1, -1};
         private int volumeW;
         private int volumeH;
