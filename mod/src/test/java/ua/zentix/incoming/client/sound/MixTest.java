@@ -230,7 +230,7 @@ class MixTest {
         for (int t = 6; t < 20; t++) mix.at(t);
         assertEquals(0.5 * 0.5 / (top * top), quiet.heard(), 1e-6, "the window holds the loud blast's peak while it plays");
         mix.at(20);
-        assertEquals(0.5 / top, quiet.heard(), 1e-6, "its recording ended: the window starts to rise from here");
+        assertEquals(0.5 / top * Math.pow(10, Mix.RELEASE / 10), quiet.heard(), 1e-6, "its recording ended: the window rises from this tick");
         double last = quiet.heard();
         int t = 21;
         for (; quiet.heard() < 0.5 * (1 - 1e-6) && t < 200; t++) {
@@ -242,6 +242,27 @@ class MixTest {
         }
         assertEquals(20 + Math.ceil(db(top) / Mix.RELEASE), t - 1, 1, "12 dB at the release rate");
         assertEquals(0.5, quiet.heard(), 1e-6, "alone it plays as is");
+    }
+
+    /**
+     * A loud blast whose recording goes on quietly holds the window {@link Mix#HOLD} ticks after its loud part, not
+     * for its whole recording: a blast after it plays as alone once the release is over (sealed-room bomb, 2.4 t at
+     * 3 m: the collapse after it was held 16 dB down).
+     */
+    @Test
+    void aQuietTailHoldsNothing() {
+        float[] e = new float[400];
+        java.util.Arrays.fill(e, (float) (0.001 * Mix.CEILING));
+        java.util.Arrays.fill(e, 0, 10, (float) (10 * Mix.CEILING));
+        Mix mix = new Mix();
+        mix.blast(0).add(new Mix.Layer(e, 1, 1));
+        for (int t = 1; t <= 9 + Mix.HOLD; t++) mix.at(t);
+        assertEquals(0.1, mix.gain(), 1e-6, "held at the loud part's peak");
+        Mix.Blast later = mix.blast(80);
+        later.add(new Mix.Layer(flat(0.5, 100), 1, 1));
+        for (int t = 81; t < 120; t++) mix.at(t);
+        assertEquals(0, db(later.heard() / 0.5), 0.01, "the quiet tail no longer holds the window");
+        assertTrue(mix.heard() <= 1 + 1e-9);
     }
 
     /**

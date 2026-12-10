@@ -573,8 +573,8 @@ draws it. Incoming draws no smoke over fire on blocks, whatever started it; a nu
 of the detonation and has its own firestorm.
 
 In a big raid each blast is heard as its share of the din: the nearest one sounds about as loud as it would alone, a
-nearer hit stands out over farther ones, and the far ones lie under it until its sound has ended, then come back up
-within a second or two. When more blasts sound at
+nearer hit stands out over farther ones, and the far ones lie under it for about two seconds, then come back up within
+a second or two as it fades. When more blasts sound at
 once than the game has sound channels for, the quietest stop being separate sounds and merge into a low rumble around
 you, just as loud.
 
