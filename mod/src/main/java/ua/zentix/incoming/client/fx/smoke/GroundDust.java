@@ -445,6 +445,23 @@ public final class GroundDust {
      */
     static final double TURF_TAU = 0.15;
 
+    /** The ring where {@code front} tears the turf {@code over} m below the burst, to {@code outer} (per height, in {@code seen}). */
+    private static double[] tornRing(ChemicalFront front, double over, double outer, java.util.Map<Double, double[]> seen) {
+        return seen.computeIfAbsent(over, h -> BlastLitter.turfRing(front, 0.5, h, outer));
+    }
+
+    /**
+     * Share of calculation ring i's area (log rings from {@link #INNER} to {@code outer}) inside the torn ring {inner, outer}: the
+     * ring the front's tearing edge crosses frees its torn part's soil, so the layer's edge follows the tear's (a whole ring in or
+     * out stepped the drawn shape as the front passed it).
+     */
+    static double tornShare(int i, double outer, double[] torn) {
+        if (!(torn[1] > torn[0])) return 0;
+        double r0 = i == 0 ? 0 : INNER * Math.pow(outer / INNER, (double) i / RINGS), r1 = INNER * Math.pow(outer / INNER, (i + 1.0) / RINGS);
+        double lo = Math.max(r0, torn[0]), hi = Math.min(r1, torn[1]);
+        return hi > lo ? (hi * hi - lo * lo) / (r1 * r1 - r0 * r0) : 0;
+    }
+
     /** Soil the torn turf frees per square metre, kg ({@link #TURF_TAU}). */
     static double turfSoil() {
         return TURF_TAU / DustModel.K_MIX;
@@ -486,6 +503,7 @@ public final class GroundDust {
         double hardSupply = DustModel.Surface.HARD.supply(), freed = turfSoil();
         // the front that tears the turf: reflected by the ground while the products' ball reaches it
         ChemicalFront front = tntKg > 0 ? ChemicalFront.cached(tntKg, hob <= ballM) : null;
+        java.util.Map<Double, double[]> tears = new java.util.HashMap<>();
         for (int k = 0; k < SECTORS && outer > INNER; k++) {
             Rings[] fields = new Rings[BANDS.length], covers = new Rings[BANDS.length];
             for (int i = 0; i < RINGS; i++) {
@@ -500,8 +518,8 @@ public final class GroundDust {
                 // (TURF_TAU) outside the fireball (under it the torn ground is the crater's own dust, the skirt's footage-held
                 // mass); its fines and its coarse grit are this layer's bins
                 double hard = Math.min(hardSupply * area[i], f.mass[i]);
-                boolean torn = front != null && !f.ball[i] && BlastLitter.tearsTurf(front, ring(i), over[k][b]);
-                double turf = Math.min(hardSupply * area[i], c.mass[i]) + (torn ? Math.min(freed * area[i], f.mass[i]) : 0);
+                double torn = front == null || f.ball[i] ? 0 : tornShare(i, outer, tornRing(front, over[k][b], outer, tears));
+                double turf = Math.min(hardSupply * area[i], c.mass[i]) + torn * Math.min(freed * area[i], f.mass[i]);
                 mass[k][i] = (ground.loose()[k][b] * f.mass[i] + ground.covered()[k][b] * turf + ground.hard()[k][b] * hard) / SECTORS;
                 arrival[k][i] = f.arrival[i];
                 positive[k][i] = f.positive[i];

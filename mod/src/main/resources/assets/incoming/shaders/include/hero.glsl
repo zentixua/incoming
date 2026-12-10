@@ -514,8 +514,9 @@ float heroErf(float x) {
 // the chord's running sums: depth, depth × t, the bounds' span (in, out), and the deepest part's depth, its place and its kind
 // (0 cap or a matter row, 1 stem, 2 skirt, 3 ground dust) with its density there
 float gChTau = 0.0, gChTauT = 0.0, gChIn = 1e9, gChOut = -1e9, gChTop = 0.0, gChAt = 0.0, gChKind = 0.0, gChSig = 0.0;
-// the low parts' span (skirt, ground dust) and the rest's, and the empty stretch between them where they do not overlap (gChGap:
-// from, to; empty y ≤ x): a wide thin ground layer the eye stands in and the cap past it are one crossing whose samples skip it
+// the ground dust's span and the other parts' (the skirt lies under the cap), and the empty stretch between them where they do
+// not overlap (gChGap: from, to; empty y ≤ x): a wide thin ground layer the eye stands in and the cap past it are one crossing
+// whose samples skip it
 float gChLoIn = 1e9, gChLoOut = -1e9, gChHiIn = 1e9, gChHiOut = -1e9;
 vec2 gChGap = vec2(0.0);
 // this crossing is past the pixel's samples (heroCrowd): heroStep takes these extinctions at the chord's place
@@ -536,7 +537,7 @@ void heroChordPart(vec2 bound, float tau, float tauT, float kind, float sig) {
     if (bound.y <= bound.x) return;
     gChIn = min(gChIn, bound.x);
     gChOut = max(gChOut, bound.y);
-    if (kind > 1.5) {
+    if (kind > 2.5) {
         gChLoIn = min(gChLoIn, bound.x);
         gChLoOut = max(gChLoOut, bound.y);
     } else {

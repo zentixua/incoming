@@ -60,6 +60,20 @@ public final class BlastLitter {
         return tearsCover(front.kpa(slant), along(ground, slant));
     }
 
+    /**
+     * The ring {inner, outer radius} where front {@code front} tears the turf ({@link #tearsTurf}), m, searched every half metre
+     * from {@code from} to {@code max}; {0, 0} — nowhere.
+     */
+    public static double[] turfRing(ChemicalFront front, double from, double hob, double max) {
+        double inner = 0, outer = 0;
+        for (double r = Math.max(from, 0.5); r <= max; r += 0.5) {
+            if (!tearsTurf(front, r, hob)) continue;
+            if (inner == 0) inner = r;
+            outer = r;
+        }
+        return new double[]{inner, outer};
+    }
+
     /** Dynamic-pressure fraction along the ground: above-ground bursts have an obliquely incident front (cos²). */
     public static double along(double ground, double slant) {
         return slant <= 0 ? 1 : (ground / slant) * (ground / slant);

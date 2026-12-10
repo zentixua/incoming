@@ -83,10 +83,16 @@ class ShapeTrackTest {
                 // nothing, and the box takes it whole as it fades in
                 if (parts(drawn[f - 1]) != parts(drawn[f]) || parts(drawn[f]) != parts(drawn[f + 1])) continue;
                 // lengths over the cap radius, the cap's extinction over its peak; less the model's own largest within ±3 frames
+                // and the frames a starved rebuild waits (STARVE): a track meets the model's own kink up to that late, and up to
+                // a rebuild's lead early (LEAD_MIN 0.1 s, six frames: its target is the model ahead) (the ground layer's edge runs
+                // 48 → 78 m round a Shahed-136 as the front crosses the torn turf in 0.1 s, and the drawn box met it eight frames on)
                 double r = Math.max(drawn[f][3], 1);
                 for (int q : WATCH) {
-                    double n = q == 6 ? sigmaPeak : r, d2 = Math.abs(drawn[f][q] - (drawn[f - 1][q] + drawn[f + 1][q]) / 2) / n, m2 = 0;
-                    for (int g = f - 3; g <= f + 3; g++)
+                    // the box's corners over its own half width: the widest part sets them (a meadow's ground layer 80 m round
+                    // a cap of 4 m at 0.3 s), and over the cap's radius a step of a metre there read as a quarter of the cloud
+                    double box = q == 10 * 4 || q == 11 * 4 + 1 ? Math.max(r, 0.5 * (drawn[f][11 * 4] - drawn[f][10 * 4])) : r;
+                    double n = q == 6 ? sigmaPeak : box, d2 = Math.abs(drawn[f][q] - (drawn[f - 1][q] + drawn[f + 1][q]) / 2) / n, m2 = 0;
+                    for (int g = Math.max(1, f - 3 - STARVE); g <= Math.min(frames - 2, f + 3 + STARVE); g++)
                         if (rawOk[g - 1] && rawOk[g] && rawOk[g + 1]) m2 = Math.max(m2, Math.abs(raw[g][q] - (raw[g - 1][q] + raw[g + 1][q]) / 2) / n);
                     if (d2 - m2 > worst) { worst = d2 - m2; at = 0.2 + f / FPS; which = q; own = m2; }
                 }

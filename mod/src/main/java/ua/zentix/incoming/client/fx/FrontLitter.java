@@ -60,13 +60,7 @@ public final class FrontLitter {
      * is burst height above ground: below an airburst the wind points down, so the ring starts farther out. {0, 0} — nowhere.
      */
     static double[] tearRing(ChemicalFront front, double from, double hob) {
-        double r = Math.max(from, 0.5), inner = 0, outer = 0;
-        for (; r <= TEAR_MAX; r += 0.5) {
-            if (!tears(front, r, hob)) continue;
-            if (inner == 0) inner = r;
-            outer = r;
-        }
-        return new double[]{inner, outer};
+        return BlastLitter.turfRing(front, from, hob, TEAR_MAX);
     }
 
     /** Outer detachment ring radius, m ({@link #tearRing}). */
@@ -74,9 +68,6 @@ public final class FrontLitter {
         return tearRing(front, from, hob)[1];
     }
 
-    private static boolean tears(ChemicalFront front, double ground, double hob) {
-        return BlastLitter.tearsTurf(front, ground, hob);
-    }
 
     /** Presentation redirects the kick upward; it must not add speed or kinetic energy to the drag integral. */
     static double[] launch(double speed, double lift) {
