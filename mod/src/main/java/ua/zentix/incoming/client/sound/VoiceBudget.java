@@ -52,6 +52,34 @@ final class VoiceBudget {
     }
 
     /**
+     * What each layer would play once the engine bus's power goes to the layers that can hold a channel: bus members
+     * ({@code weight > 0}, {@link PowerMix#add}) past the {@code cap}-th loudest, and those whose share would stay under
+     * {@link #AUDIBLE} even so, give their power to the louder members and play 0; other layers keep their gain. So the floor applies to
+     * what a layer would play, and a raid is audible as soon as its bus is: shares tested before this go under the
+     * floor as N^-3/8 and a raid of 100 layers near the edge of hearing stayed silent while one alone played.
+     */
+    static float[] spread(float[] gain, double[] weight, int cap) {
+        int n = gain.length;
+        double all = 0;
+        for (double w : weight) all += w;
+        Integer[] bus = IntStream.range(0, n).filter(i -> weight[i] > 0).boxed()
+                .sorted(Comparator.comparingDouble((Integer i) -> weight[i]).reversed()).toArray(Integer[]::new);
+        // the most members that each still play over the floor: the m-th's share grows as fewer members carry the bus
+        double kept = 0, scale = 1;
+        int m = 0;
+        for (; m < Math.min(cap, bus.length); m++) {
+            double s = Math.sqrt(all / (kept + weight[bus[m]]));
+            if (gain[bus[m]] * s < AUDIBLE && m > 0) break;
+            kept += weight[bus[m]];
+            scale = s;
+        }
+        // members past the m-th carry nothing: their power plays in the first m
+        float[] out = gain.clone();
+        for (int j = 0; j < bus.length; j++) out[bus[j]] = j < m ? (float) (gain[bus[j]] * scale) : 0;
+        return out;
+    }
+
+    /**
      * Gain multiplier for the layers that play ({@code keep}) so the engine bus's power stays whole: the shares
      * ({@code weight}, {@link PowerMix#add}) of layers left without a channel go to those that play, as rumble keeps the
      * power of blasts without a voice. Without it a raid past {@link #CAP} layers would play quieter than a smaller one.

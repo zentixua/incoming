@@ -782,7 +782,7 @@ public final class Warheads {
         private final BuriedBlast law;
         /** Top above charge, excluding own bore. */
         private final int cover;
-        /** Charge in an open void ({@link BunkerCover#inVoid}): heard whole, as a blast in air muffled by the walls. */
+        /** Charge in an open void ({@link BunkerCover#inVoid}): a blast in air for a player in that void. */
         private final boolean open;
         /** Bomb bore cross-section, m². */
         private final double hole;

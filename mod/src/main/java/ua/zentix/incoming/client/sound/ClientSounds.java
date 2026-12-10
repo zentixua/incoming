@@ -111,7 +111,6 @@ public final class ClientSounds {
         /** Game gain {@code gain}: this layer's share of the engine mix, before the channel budget. */
         void mixed(double gain) {
             if (tone != null) tone = tone.mixed(gain);
-            quiet = gain() >= VoiceBudget.AUDIBLE ? 0 : quiet + 1;
         }
 
         /** Play what the mix gave it, × {@code scale} (the bus's share of layers left without a channel). */
@@ -274,15 +273,21 @@ public final class ClientSounds {
         float[] gain = new float[n];
         boolean[] live = new boolean[n];
         int[] quiet = new int[n];
+        double[] weight = new double[n];
         for (int i = 0; i < n; i++) {
             Voice v = voices.get(i);
             gain[i] = v.gain();
+            weight[i] = v.weight;
+        }
+        // audibility is what a layer would play with the bus's power in the layers that can hold a channel
+        float[] plays = VoiceBudget.spread(gain, weight, VoiceBudget.CAP);
+        for (int i = 0; i < n; i++) {
+            Voice v = voices.get(i);
             live[i] = v.live();
+            v.quiet = plays[i] >= VoiceBudget.AUDIBLE ? 0 : v.quiet + 1;
             quiet[i] = v.quiet;
         }
-        boolean[] keep = VoiceBudget.select(gain, live, quiet, VoiceBudget.CAP);
-        double[] weight = new double[n];
-        for (int i = 0; i < n; i++) weight[i] = voices.get(i).weight;
+        boolean[] keep = VoiceBudget.select(plays, live, quiet, VoiceBudget.CAP);
         double scale = VoiceBudget.scale(weight, keep);
         for (int i = 0; i < n; i++) {
             Voice v = voices.get(i);

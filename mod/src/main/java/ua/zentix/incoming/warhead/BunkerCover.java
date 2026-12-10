@@ -8,8 +8,8 @@ import java.util.Arrays;
  * roof, ground. Surface breakout uses scaled depth ({@link BuriedBlast#breaches}).
  * <p>
  * A charge in an open void (a room, a cellar, a cave: the ring around it at its own level open, wider than the bore)
- * is untamped inside it: the whole charge goes off in the void ({@code SlabBreach} sends it there) and is heard as a
- * blast in air muffled by the walls ({@code S2C.Blast#open}); the cover above still decides breakout, crater and cloud.
+ * is untamped inside it: the whole charge goes off in the void ({@code SlabBreach} sends it there) a blast in air for
+ * a player in that void ({@code S2C.Blast#open}); the cover above still decides breakout, crater and cloud.
  */
 public final class BunkerCover {
     /** Ring columns: (dx, dz) offsets from charge column. */

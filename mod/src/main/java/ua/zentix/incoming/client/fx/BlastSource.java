@@ -104,7 +104,7 @@ public record BlastSource(@Nullable WeaponType weapon, double chargeKg, double f
 
     /**
      * Bomb charge in an open void ({@code S2C.Blast#open}: a room, a cellar, a cave): untamped inside it, the whole
-     * charge goes off in the void, a blast in air for whoever is there or hears it through the walls.
+     * charge goes off in the void, a blast in air for a player in that void.
      */
     public static BlastSource inVoid() {
         return new BlastSource(WeaponType.BUNKER, WeaponType.BUNKER.spec().warheadTnt(), 0, true, false);
