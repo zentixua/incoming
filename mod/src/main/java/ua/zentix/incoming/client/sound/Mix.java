@@ -11,8 +11,8 @@ import java.util.List;
  * <p>
  * Each blast's volume follows pressure at the ear — half the pressure decibels, below and above 1 psi
  * ({@link BlastMix#loudness}); the ceiling ({@link Loudness#CEILING_LUFS}) applies to the sum, so one blast from 1 psi
- * plays at the ceiling and inside a barrage a nearer one takes a larger share (capped per blast at 1 psi, a hit at
- * 13 m sounded like one at 50 m: Artem 07.12). This maps to speakers, not a law: outside has ~110 dB
+ * plays at the ceiling and inside a barrage a nearer one takes a larger share (a cap per blast at 1 psi would make a
+ * hit at 13 m sound like one at 50 m: Artem 07.12). This maps to speakers, not a law: outside has ~110 dB
  * from quiet night to near blast, home speakers ~60. But mapping was per sound, while speaker sounds sum by power:
  * two simultaneous blasts give +3 dB in game though real level rose 3 dB, mapped to 1.5; a Grad salvo of 40 bursts
  * at 30 blocks ran 4–5 dB above ceiling (−8.6 LUFS vs −13.5 ceiling), hitting full scale (0 dBFS clipping in RV1,
