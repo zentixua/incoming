@@ -158,19 +158,23 @@ file changes.
   use one or the other, otherwise echo doubles. libsndfile crashes on one large Vorbis write; `build_sounds.py` writes
   chunks.
 - Explosion mix (`Mix`): game volume is half the decibels of total level at the ear; ceiling applies to the sum, not
-  each sound. A blast's mix power keeps growing above 1 psi (`BlastMix.loudness`, layer volumes over 1 before the
-  factor): capped per blast, every hit within ~85 m of a 150 kg charge would weigh the same and in a barrage a hit at
-  13 m would sound like one at 50 m (Artem 07.12; `MixTest.nearerArrivalStandsOutOfABarrage`). Mapped per sound,
-  speaker power adds: Grad salvos at 30 blocks ran 4–5 dB above ceiling, hitting full scale. An explosion is one wave:
+  each sound. A blast's mix weight keeps growing above 1 psi up to the eardrum-rupture onset, 5 psi (`BlastMix.loudness`,
+  `TOP_PA`; layer and bomb-sound volumes over 1 before the factor): capped at 1 psi, every Grad hit within ~30 m would
+  weigh the same and a hit at 13 m would sound like one at 50 m (`MixTest.nearerArrivalStandsOutOfABarrage`); uncapped,
+  a point-blank B-2 would hold everything else ~40 dB down for its whole recording. Mapped per sound, speaker power
+  adds: a Grad salvo at 30 blocks plays 4–5 dB above ceiling, reaching full scale. An explosion is one wave:
   perspectives of one recording add by amplitude; separate recordings (chest hit, ear hit, echo,
   `Mix.Kind.APART`/`OWN`) by power (amplitude addition leaves a 1 psi explosion 3 dB below ceiling). Different
-  explosions share one window gain L = min(1, 1/H), H the highest (Σ p²)^½ over the lives of the live blasts (each
-  counts at its peak for its life, Wwise HDR without envelope tracking); share Q_b = L·p_b²/(Σp²)^½, factor
-  k_b² = L·p_b/(Σp²)^½ (`Mix.Blast.factor`). So a blast alone follows its recording's decay
-  (`aBlastAloneFollowsItsDecay`), an added blast never raises another (`aLaterBlastNeverRaisesAnEarlierOne`), a near
-  blast over a hundred far ones is −0.04 dB from alone and the far ones together −20 dB (`nearStaysOverAHundredFar`).
-  Per-blast caps cannot give both decay and no-raise with pressure shares: only one shared gain can. When H falls (its
-  blast ended), L rises over `Mix.RELEASE` (400 ms, the momentary window), never at once. This is presentation
+  explosions share one window gain L = min(1, 1/H), H the highest (Σ p²)^½ over the live blasts until their playing
+  recordings end (the chosen variant's `energy`, not the longest variant; each counts at its peak, Wwise HDR without
+  envelope tracking); share Q_b = L·p_b²/(Σp²)^½, factor k_b² = L·p_b/(Σp²)^½ (`Mix.Blast.factor`). So a blast alone
+  follows its recording's decay (`aBlastAloneFollowsItsDecay`), an added blast never raises another
+  (`aLaterBlastNeverRaisesAnEarlierOne`), a near blast over a hundred far ones is −0.04 dB from alone and the far ones
+  together −20 dB (`nearStaysOverAHundredFar`). With shares by pressure, a gain per blast cannot keep both the lone
+  decay and no-raise (a cap fixed at one blast's peak lets a later blast's arrival lift its tail); one shared gain
+  does. When H falls, L rises at `Mix.RELEASE` (0.3 dB/tick, the engines' `Ducking.RELEASE`) from where it is
+  (`staggeredEndsKeepTheReleaseGoing`); with nothing playing it returns at once. An echo rejoining its blast holds
+  only what it still plays. This is presentation
   (HDR audio window: Wwise, Frostbite), not recreating life: p is power after mapping over the largest window, masking
   is by loudness only. Perspectives and bomb sounds are ticking `ClientSounds.MixedShot` (volume read each tick,
   self-removes at recording end); ear hit and own-source echoes use `OwnSources.play(…, blast::factor)` each frame.

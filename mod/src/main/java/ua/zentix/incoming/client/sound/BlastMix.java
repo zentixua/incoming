@@ -2,6 +2,7 @@ package ua.zentix.incoming.client.sound;
 
 import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.nuclear.model.BlastModel;
+import ua.zentix.incoming.nuclear.model.HearingModel;
 import ua.zentix.incoming.sound.Air;
 
 /**
@@ -41,6 +42,12 @@ public final class BlastMix {
     public static final double REFERENCE_KG = 50;
     /** Volume is full from this peak pressure, Pa (1 psi — as with the nuclear strike, {@code NukeSounds}). */
     public static final double FULL_PA = 1000 * BlastModel.kpa(1);
+    /**
+     * A blast's weight in the mix grows with pressure up to here, Pa: the eardrum-rupture onset (5 psi,
+     * {@link HearingModel#RUPTURE_ONSET_KPA}). Above it the hearing model (ringing, torn eardrums) decides what the ear
+     * still hears; a heavier weight would only hold every other blast further under it ({@link Mix}: at most 7 dB).
+     */
+    public static final double TOP_PA = 1000 * HearingModel.RUPTURE_ONSET_KPA;
     /** Pitch played by Minecraft ({@code SoundEngine.calculatePitch}). */
     static final double PITCH_MIN = 0.5, PITCH_MAX = 2;
     /**
@@ -77,11 +84,12 @@ public final class BlastMix {
 
     /**
      * Direct-sound loudness at the ear before the ceiling, LUFS: near perspective at {@link #FULL_PA}, half the pressure
-     * decibels below and above it. Above the ceiling it is what the blast weighs in the mix ({@link Mix}: the ceiling
-     * applies to the sum, so a blast at 13 m takes more of it than one at 50 m); one blast alone plays at the ceiling.
+     * decibels below and above it, up to {@link #TOP_PA}. Above the ceiling it is what the blast weighs in the mix
+     * ({@link Mix}: the ceiling applies to the sum, so a blast at 13 m takes more of it than one at 50 m); one blast
+     * alone plays at the ceiling.
      */
     public static double loudness(double pa) {
-        return NEAR_LUFS + 10 * Math.log10(Math.max(1e-12, pa / FULL_PA));
+        return NEAR_LUFS + 10 * Math.log10(Math.max(1e-12, Math.min(pa, TOP_PA) / FULL_PA));
     }
 
     /**
@@ -107,14 +115,14 @@ public final class BlastMix {
 
     /**
      * Layers of blast {@code s} at distance {@code d} blocks, before the mix: above {@link #FULL_PA} a volume exceeds 1
-     * by the half-decibel law, and the mix factor ({@link Mix.Blast#factor}) brings the sum to the ceiling.
+     * by the half-decibel law up to {@link #TOP_PA}, and the mix factor ({@link Mix.Blast#factor}) brings the sum to the ceiling.
      */
     public static Layers at(BlastSource s, double d) {
         double pa = pressure(s, d), l = loudness(pa), far = far(d), crack = crack(pa);
         double near = (1 - far) * crack, mid = (1 - far) * (1 - crack);
         float nearV = (float) near * uncapped(l - NEAR_LUFS);
         return new Layers(nearV, (float) mid * uncapped(l - MID_LUFS), (float) far * uncapped(l - FAR_LUFS), nearV,
-                (float) ((1 - near) * Math.sqrt(pa / FULL_PA)));
+                (float) ((1 - near) * Math.sqrt(Math.min(pa, TOP_PA) / FULL_PA)));
     }
 
     /** Volume multiplier for a difference of db, at most 1 (Minecraft cannot play louder than the file). */
