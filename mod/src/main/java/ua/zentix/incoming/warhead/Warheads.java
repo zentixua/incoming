@@ -912,15 +912,21 @@ public final class Warheads {
         }
 
         /**
-         * Top above charge excluding its bore ({@link BunkerCover}); ignore leaves (canopy not cover). Server
-         * only: {@code …_NO_LEAVES} heightmap exists only there.
+         * Top above charge excluding its bore ({@link BunkerCover}); ignore leaves (canopy not cover). A charge in an
+         * open void ({@link BunkerCover#inVoid}) is untamped: its own block. Server only: {@code …_NO_LEAVES} heightmap
+         * exists only there; the ring lies in the detonation's own chunks, loaded.
          */
         private static int surfaceAbove(ServerLevel level, BlockPos c) {
             int[] h = new int[BunkerCover.RING.length];
+            boolean[] open = new boolean[h.length];
             for (int i = 0; i < h.length; i++) {
-                h[i] = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c.getX() + BunkerCover.RING[i][0], c.getZ() + BunkerCover.RING[i][1]);
+                int x = c.getX() + BunkerCover.RING[i][0], z = c.getZ() + BunkerCover.RING[i][1];
+                h[i] = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                BlockPos p = new BlockPos(x, c.getY(), z);
+                BlockState state = level.getBlockState(p);
+                open[i] = state.getFluidState().isEmpty() && state.getCollisionShape(level, p).isEmpty();
             }
-            return BunkerCover.surface(h);
+            return BunkerCover.inVoid(open) ? c.getY() : BunkerCover.surface(h);
         }
 
         /** Bodies in crushing zone. Returns affected count. */

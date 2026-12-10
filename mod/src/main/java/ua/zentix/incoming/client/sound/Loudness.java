@@ -39,7 +39,7 @@ public final class Loudness {
     /**
      * MLRS launch rail exit file loudness, LUFS ({@code ROCKET_LAUNCH_LUFS} in build; presentation): a short impact
      * cannot reach ceiling without compression — 2 dB lower, hits file limit from
-     * {@code CEILING_LEVEL − 2/SLOPE} ≈ 129 dBA at ear. Booster separation bang and catapult are at
+     * {@code CEILING_LEVEL − 2/SLOPE} ≈ 129 dBA at ear, within ~21 m of the launcher. Booster separation bang and catapult are at
      * {@link #ENGINE_LUFS}: neither exceeds {@link #REF} where a player can stand: the catapult at one metre, the
      * separation (in flight, tens of metres out) at two ({@code LoudnessTest}).
      */

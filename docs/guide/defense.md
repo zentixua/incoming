@@ -19,7 +19,7 @@ Projectiles can be seen from up to 8 km away. How far you hear one depends on it
 night a Shahed is heard about 6 km away (its two-stroke has no muffler), a Lancet only a few hundred blocks away, a cruise missile's turbine
 about 5 km away, some 20 seconds before it arrives, and a burning rocket motor many kilometres away. By day the warm ground bends sound upwards, and in rain the noise hides it,
 so you hear everything from closer. Damp air takes less of the high notes: in rain a distant engine sounds brighter,
-even though you lose it sooner. An air defence missile's motor is heard by the same law, far away too; its ignition is recorded at real air defence launches. Sound travels at the speed of sound: a distant flash shows up before you hear the
+even though you lose it sooner. An air defence missile's motor is heard by the same law, far away too; its ignition is recorded at real air defence launches. A projectile flying straight at you is louder than the same one passing by: a moving engine throws more of its sound forward, so its roar builds as it comes and drops once it is past. Sound travels at the speed of sound: a distant flash shows up before you hear the
 explosion, and you hear a fast projectile only shortly before it arrives. A projectile faster than sound is not heard
 until its shock wave reaches you: first comes the crack, then its own sound. At GAME speeds, a Grad rocket fired from a fixed launcher at a target more than about 7 km away can already be
 supersonic: its exit speed is solved for the distance (about 480 m/s at 10 km). With REAL, or CUSTOM toward real
