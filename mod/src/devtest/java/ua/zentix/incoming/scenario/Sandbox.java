@@ -846,6 +846,16 @@ final class Sandbox {
                 if (c.water()) pond();
                 else raidStart(mc, c);
             }
+            case VANILLA -> {
+                // loudness reference: the vanilla sound at the point as the game plays it (TNT: Explosion's
+                // ClientboundExplodePacket sound, BLOCKS 4.0 at the mean pitch 0.7; creeper fuse: HOSTILE 1.0, 0.5)
+                placeCamera();
+                boolean tnt = c.args().getFirst().equals("tnt");
+                Vec3 at = site.add(0, 1, 0);
+                level.playLocalSound(at.x, at.y, at.z, tnt ? net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value() : net.minecraft.sounds.SoundEvents.CREEPER_PRIMED,
+                        tnt ? net.minecraft.sounds.SoundSource.BLOCKS : net.minecraft.sounds.SoundSource.HOSTILE, tnt ? 4 : 1, tnt ? 0.7f : 0.5f, false);
+                begin();
+            }
             case AIRBURST -> {
                 placeCamera();
                 long seed = c.args().isEmpty() ? 1 : c.seed();
@@ -867,13 +877,13 @@ final class Sandbox {
                 else placeCamera();
                 pending = Pending.SITE;
             }
-            case LAUNCH, FLIGHT, APPROACH -> {
+            case LAUNCH, FLIGHT, APPROACH, INBOUND -> {
                 placeCamera();
                 // own launch — on behalf of the player: the server takes the owner from the command's source
                 String as = c.own() ? "execute as " + mc.player.getGameProfile().getName() + " run " : "";
                 server(as + c.order((int) Math.floor(site.x), (int) Math.floor(site.z)));
                 pending = switch (c.verb()) {
-                    case LAUNCH -> Pending.LAUNCH;
+                    case LAUNCH, INBOUND -> Pending.LAUNCH;
                     case APPROACH -> Pending.APPROACH;
                     default -> Pending.FLIGHT;
                 };
@@ -1095,6 +1105,9 @@ final class Sandbox {
         if (cap != null && effectTick >= 0 && cap.next >= cap.times.length && tick >= cap.audioTick + Math.round(cap.wavSeconds * 20) + 10) {
             capture = null;
             write(cap.out.resolve("capture.json"), json(cap));
+            // the take's last blast at the ear: what its WAV is measured against
+            String sound = ua.zentix.incoming.client.sound.BlastSounds.describe();
+            if (!sound.isEmpty()) Incoming.LOG.info("SANDBOX sound {}", sound);
             // the next command may be a frame take: answer once the window is its size again
             quiet(false);
             afterRestore("ok " + cap.out);

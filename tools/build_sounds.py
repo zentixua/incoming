@@ -517,20 +517,21 @@ def friedlander(dur, positive, b=1.2):
 # ---------------------------------------------------------------- motor loops
 
 # In-game loudness reference, LUFS (maximum momentary): motor sound with Loudness.REF at the ear
-# (client/sound/Loudness: source power from sound spec and path, half the level decibels).
+# (client/sound/Loudness: source power from sound spec and path, a quarter of the level decibels, ≈115 dBA).
 ENGINE_LUFS = -19.0
 # Loudness of all motor loops and launch one-shots, LUFS (maximum momentary, like explosions): one shared value,
 # the in-game ceiling, near explosion perspective (NEAR_LUFS, 1 psi; Loudness.CEILING_LUFS). In-game volume follows
 # level at the ear; the file only sets timbre. The client drives volume from ENGINE_LUFS to the ceiling, and a file
-# at ceiling does not clip it early: in 3.5.0 files were at ENGINE_LUFS, so anything above Loudness.REF (≈126 dBA: missile
+# at ceiling does not clip it early: in 3.5.0 files were at ENGINE_LUFS, so anything above that reference (missile
 # ignition hit within ~45 m of the launcher, booster roar within ~20 m) sounded identical.
 MOTOR_LUFS = -13.5
 # MLRS launch rail exit is a short hissing hit: cannot reach ceiling without crushing (limiter at most 6 dB deep),
-# but 2 dB below is possible; it reaches file ceiling at ~133 dBA at the ear (within ~25 m of the Grad launcher).
+# but 2 dB below is possible; it reaches file ceiling at ~129 dBA at the ear (Loudness.CEILING_LEVEL − 2/SLOPE).
 ROCKET_LAUNCH_LUFS = MOTOR_LUFS - 2
 # Events built at MOTOR_LUFS (SoundAssetsTest measures their files; --relevel remasters built files). Booster separation
 # pop and catapult use ENGINE_LUFS: the hit cannot reach ceiling without crushing (limiter at most
-# 6 dB deep), and neither exceeds Loudness.REF even at a meter (~125 and ~120 dBA sound power: 117 and 112 dBA; LoudnessTest).
+# 6 dB deep), and neither exceeds Loudness.REF (≈115 dBA) where a player can stand: the catapult at a meter (~120 dBA sound
+# power: 112 dBA), the separation two meters away (~125: 111 dBA; it pops in flight, tens of meters out; LoudnessTest).
 MOTOR = {"drone.engine", "drone.engine.far", "missile.engine", "missile.engine.rear", "missile.dive", "missile.engine.far",
          "missile.whistle", "launch.booster", "booster.engine", "bomber.engine", "bomber.engine.far", "bomb.fall",
          "bomb.fall.far", "bomb.drill", "rocket.launch", "rocket.incoming", "loiter.engine", "loiter.engine.far", "loiter.dive",

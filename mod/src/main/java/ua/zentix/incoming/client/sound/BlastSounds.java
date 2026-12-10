@@ -360,7 +360,7 @@ public final class BlastSounds {
     }
 
     /**
-     * Quarter fire-roar loops, once per tick: volume is the square root of summed quarter fire powers, highs are
+     * Quarter fire-roar loops, once per tick: the fires' summed ear power maps once and each quarter plays its share, highs are
      * power-weighted means; all quarters with a share of the audible sum play ({@link Quarters#plays}: threshold on
      * the sum, not the loop); restart a loop the engine does not hold (every {@code 20} ticks); release after one
      * second without playing; do not start while the “Ambient” slider is zero. Each quarter has its own `blast.fire`
@@ -372,7 +372,7 @@ public final class BlastSounds {
         Vec3 ear = ear();
         for (int q = 0; q < Quarters.N; q++) {
             if (FIRE_RETRY[q] > 0) FIRE_RETRY[q]--;
-            float v = FIRE.volume(q);
+            float v = FIRE.volume(q, Sources.BLAST_FIRE.law(), Sources.BLAST_FIRE.fileLufs());
             boolean plays = FIRE.plays(q);
             FIRE_QUIET[q] = plays ? 0 : FIRE_QUIET[q] + 1;
             double az = Quarters.azimuth(q);

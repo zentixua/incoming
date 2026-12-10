@@ -26,6 +26,29 @@ public record Noise(@Nullable Engine engine, @Nullable Rocket motor, @Nullable B
     /** Silence — absent level. */
     public static final double SILENT = Double.NEGATIVE_INFINITY;
 
+    /**
+     * Finite-coherence term of the modified Doppler factor, α ({@link #convective}): keeps the factor finite where the
+     * source moves straight at the ear at Mach 1. Ffowcs Williams (1963), “The noise from turbulence convected at high
+     * speed”, Phil. Trans. R. Soc. A 255: α ≈ 0.3 (est.: their jet-eddy value, used here for every part).
+     */
+    static final double COHERENCE = 0.3;
+
+    /**
+     * Convective amplification of a moving source, dB: mean-square pressure × C<sup>−2</sup>, C the modified Doppler
+     * factor √((1 − M<sub>r</sub>)² + (αM)²), relative to the same source heard square to its path (where flyover
+     * levels are certified, so a measured source keeps its measurement). A moving source radiates more power forward:
+     * the moving point monopole's (1 − M<sub>r</sub>)<sup>−2</sup> (Dowling &amp; Ffowcs Williams, “Sound and Sources of
+     * Sound”, 1983, ch. 9); Dowling (1976, J. Fluid Mech. 74) finds real bodies at least as strong, so this is the
+     * conservative end. At the cruise missile's game speed head-on +5.2 dB, receding −3.3 dB; the approach builds up.
+     *
+     * @param toward speed toward the ear at emission, blocks/tick (negative — receding)
+     * @param speed  speed, blocks/tick
+     */
+    public static double convective(double toward, double speed) {
+        double m = speed * 20 / SOUND, mr = toward * 20 / SOUND, a = COHERENCE * m;
+        return 10 * Math.log10((1 + a * a) / ((1 - mr) * (1 - mr) + a * a));
+    }
+
     /** Noise sources: each part has its own law and recording. */
     public enum Part { ENGINE, MOTOR, BODY, DRILL }
 
@@ -252,18 +275,25 @@ public record Noise(@Nullable Engine engine, @Nullable Rocket motor, @Nullable B
     }
 
     /**
-     * What reaches the ear from all currently emitting parts over {@code path} (without obstacles): A-weighted octaves
-     * in {@code bands}.
+     * What reaches the ear from all currently emitting parts over {@code path} (without obstacles), heard square to the
+     * path: A-weighted octaves in {@code bands}.
      *
      * @param speed speed, blocks/tick
      * @return total A-weighted level, dBA ({@link #SILENT} — no sound)
      */
     public double hear(FlightPhase ph, double age, double speed, boolean drilling, Propagation.Path path, double[] bands) {
+        return hear(ph, age, speed, 0, drilling, path, bands);
+    }
+
+    /** Same, moving {@code toward} blocks/tick toward the ear at emission ({@link #convective}). */
+    public double hear(FlightPhase ph, double age, double speed, double toward, boolean drilling, Propagation.Path path, double[] bands) {
+        double moving = convective(toward, speed);
         double[] sum = new double[Propagation.BANDS], part = new double[Propagation.BANDS];
         boolean any = false;
         for (Part p : Part.values()) {
             double lw = power(p, ph, age, speed, drilling);
             if (lw == SILENT) continue;
+            lw += moving;
             any = true;
             Propagation.level(lw, spectrum(p), path, part);
             for (int b = 0; b < sum.length; b++) sum[b] += Math.pow(10, part[b] / 10);
@@ -276,8 +306,13 @@ public record Noise(@Nullable Engine engine, @Nullable Rocket motor, @Nullable B
         return any ? 10 * Math.log10(total) : SILENT;
     }
 
-    /** How far current combined noise exceeds the ear's background in the most favorable octave, dB (negative — inaudible). */
+    /** How far current combined noise, heard square to the path, exceeds the ear's background in the most favorable octave, dB (negative — inaudible). */
     public double margin(FlightPhase ph, double age, double speed, boolean drilling, Propagation.Path path) {
+        return margin(ph, age, speed, 0, drilling, path);
+    }
+
+    /** Same, moving {@code toward} blocks/tick toward the ear ({@link #convective}). */
+    public double margin(FlightPhase ph, double age, double speed, double toward, boolean drilling, Propagation.Path path) {
         // upper bound: all power in one octave, no air, maximum ground and A boost — still inaudible
         double sum = 0;
         for (Part p : Part.values()) {
@@ -285,9 +320,9 @@ public record Noise(@Nullable Engine engine, @Nullable Rocket motor, @Nullable B
             if (lw != SILENT) sum += Math.pow(10, lw / 10);
         }
         if (sum <= 0) return Double.NEGATIVE_INFINITY;
-        double bound = 10 * Math.log10(sum) - Propagation.divergence(path.d()) + Propagation.MAX_GAIN - Propagation.quietest(path.weather());
+        double bound = 10 * Math.log10(sum) + convective(toward, speed) - Propagation.divergence(path.d()) + Propagation.MAX_GAIN - Propagation.quietest(path.weather());
         if (bound <= 0) return bound;
         double[] bands = new double[Propagation.BANDS];
-        return hear(ph, age, speed, drilling, path, bands) == SILENT ? Double.NEGATIVE_INFINITY : Propagation.margin(bands, path.weather());
+        return hear(ph, age, speed, toward, drilling, path, bands) == SILENT ? Double.NEGATIVE_INFINITY : Propagation.margin(bands, path.weather());
     }
 }

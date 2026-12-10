@@ -40,6 +40,8 @@ import java.util.function.DoubleSupplier;
  */
 public final class ClientSounds {
     private static final Map<UUID, Tracked> TRACKS = new HashMap<>();
+    /** Engine mix bus of strike engine layers ({@link #mix}). */
+    private static final PowerMix STRIKE_BUS = new PowerMix();
     private static final RandomSource RANDOM = RandomSource.create();
     /** Engines dip under a loud blast. */
     private static final Ducking DUCK = new Ducking();
@@ -97,10 +99,23 @@ public final class ClientSounds {
             this.layer = layer;
         }
 
+        /** What the layer would play alone this tick; its game gain comes from the engine mix ({@link #mixed}). */
         void hear(Emission e) {
             heard = e;
             tone = e == null ? null : layer.tone(track, e);
-            quiet = gain() >= VoiceBudget.AUDIBLE ? 0 : quiet + 1;
+        }
+
+        /** Weight in its law's engine bus ({@link PowerMix#add}): power × post-mapping factor². */
+        double weight;
+
+        /** Game gain {@code gain}: this layer's share of the engine mix, before the channel budget. */
+        void mixed(double gain) {
+            if (tone != null) tone = tone.mixed(gain);
+        }
+
+        /** Play what the mix gave it, × {@code scale} (the bus's share of layers left without a channel). */
+        void aim(double scale) {
+            if (tone != null && scale != 1) tone = tone.mixed(tone.gain() * scale);
             if (sound != null) sound.aim(heard, tone);
         }
 
@@ -228,7 +243,28 @@ public final class ClientSounds {
                 voices.add(v);
             }
         }
+        mix(voices);
         return voices;
+    }
+
+    /**
+     * Engine mix: every audible strike engine layer's real ear power sums and maps once ({@link Loudness.Law#STRIKE}),
+     * each layer playing its power share ({@link PowerMix}); one projectile alone plays as the law maps it. Mapped layer
+     * by layer, a raid's 48 layers summed game powers: 10·lg N dB louder, though the law hears only its fraction of that
+     * rise. Masked layers (factor 0) add nothing, as inaudible crater fires. The nuclear strike's ICBM maps alone, as its
+     * law was accepted ({@link Loudness.Law#NUCLEAR}). The channel budget then plays the loudest shares, and the bus's
+     * power left without a channel goes to them ({@link #budget}), as rumble keeps the power of blasts without a voice.
+     */
+    private static void mix(List<Voice> voices) {
+        STRIKE_BUS.clear();
+        for (Voice v : voices) {
+            EngineSound.Tone t = v.tone;
+            v.weight = t != null && t.law() == Loudness.Law.STRIKE && t.factor() > 0 ? STRIKE_BUS.add(t.level(), t.factor()) : 0;
+        }
+        for (Voice v : voices) {
+            EngineSound.Tone t = v.tone;
+            v.mixed(t == null ? 0 : t.law() == Loudness.Law.STRIKE ? STRIKE_BUS.gain(Loudness.Law.STRIKE, v.weight) : t.gain());
+        }
     }
 
     /** Layers selected by {@link VoiceBudget} play: extras release their channels, missing ones start. */
@@ -237,13 +273,26 @@ public final class ClientSounds {
         float[] gain = new float[n];
         boolean[] live = new boolean[n];
         int[] quiet = new int[n];
+        double[] weight = new double[n];
         for (int i = 0; i < n; i++) {
             Voice v = voices.get(i);
             gain[i] = v.gain();
+            weight[i] = v.weight;
             live[i] = v.live();
+        }
+        // audibility is what a layer would play with the bus's power in the layers that can hold a channel
+        float[] plays = VoiceBudget.spread(gain, weight, live, VoiceBudget.CAP);
+        for (int i = 0; i < n; i++) {
+            Voice v = voices.get(i);
+            v.quiet = plays[i] >= VoiceBudget.floor(live[i]) ? 0 : v.quiet + 1;
             quiet[i] = v.quiet;
         }
-        boolean[] keep = VoiceBudget.select(gain, live, quiet, VoiceBudget.CAP);
+        boolean[] keep = VoiceBudget.select(plays, live, quiet, VoiceBudget.CAP);
+        double scale = VoiceBudget.scale(weight, keep);
+        for (int i = 0; i < n; i++) {
+            Voice v = voices.get(i);
+            v.aim(keep[i] && v.weight > 0 ? scale : 1);
+        }
         for (int i = 0; i < n; i++) {
             Voice v = voices.get(i);
             if (live[i]) {
@@ -282,7 +331,7 @@ public final class ClientSounds {
                 live++;
                 // without the sound the engine substitutes at start (no device), the layer does not play
                 // gain relative to reference (Loudness.gain), not file volume: line values do not depend on file mixing
-                if (s.getSound() != null && s.loudness() > 0.01) layers.append(String.format(Locale.ROOT, " %s %.2f×%.2f", s.describe(), s.loudness(), s.getPitch()));
+                if (s.getSound() != null && s.loudness() >= VoiceBudget.AUDIBLE) layers.append(String.format(Locale.ROOT, " %s %.2f×%.2f", s.describe(), s.loudness(), s.getPitch()));
             }
             if (layers.isEmpty()) continue;
             t.track.at(t.track.lastTick(), p);

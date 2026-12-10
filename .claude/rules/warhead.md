@@ -163,7 +163,11 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`.
 
 ## Bomb (`Warheads.BunkerBlast`, `BuriedBlast`)
 - Law by scaled depth λ = d/W^⅓, shared with the client (`airCharge`). Depth from the top above the charge without its
-  shaft (`BunkerCover`: lower median of the column ring, no foliage).
+  shaft (`BunkerCover`: lower median of the column ring, no foliage). A charge in an open void (most of the ring at
+  its own level open: a room, cellar, cave; `BunkerCover.inVoid`) goes off whole in the void (`SlabBreach`); the packet
+  says so (`S2C.Blast.open`): a player in that void (clear line from the charge to the eye, `BlastEffects.inVoid`) gets
+  the whole charge as a blast in air, sound and body; everyone else gets what the cover lets out, and the cover still
+  decides breakout, crater, cloud and shatter (a cave under 30 blocks of rock does not erupt, not even to the ear).
 - The charge's wave from the detonation point (hits only void: bunker, cave, cavity); at λ < 1 also the above-ground
   share's wave (same area/tick); then units: crushing-zone bodies, cavity and crushing by layers, crack-zone vaults
   (held by `CraterFalls`), ejection crater (`Craters.dig`), shaft gases (`S2C.Vent`), after `CHIMNEY_TICK` the collapse

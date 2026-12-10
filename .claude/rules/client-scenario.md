@@ -177,6 +177,10 @@ with Iris.
   route: launch `from` blocks south (default 600, 50–5000), target same distance north; Shahed/missile/Lancet use
   point itself as `via` waypoint (`SandboxCommand.order`), otherwise loop behind shooter, pass 200–350 blocks from
   point and sandbox times out (“effect did not start”); Grad/B-2 ignore waypoints and fly straight themselves.
+  `inbound <weapon> [from]`: a real strike launched `from` blocks south (default 600) onto the point itself, time from
+  first projectile motion: approach and impact in one WAV. `vanilla tnt|creeper`: the vanilla sound at the point as the
+  game plays it (TNT: `BLOCKS` 4.0, pitch 0.7), the loudness reference. A sound take ends with `SANDBOX sound`: the
+  take's last blast at the ear (`BlastSounds.describe`).
   `spent <weapon> [height]`: spent booster above point (default 20 m), time from motor burnout (hot nozzle: launch
   rarely shows it, booster tumbles in own trail). `fire [side]`: square netherrack fire (`clear` restores grass).
   Charge from weapon spec (no arbitrary charge: `BlastSource` supplies visual charge from packet weapon); B-2 bomb
