@@ -71,9 +71,12 @@ or pitfall. Do as an experienced modern team does.
 - **Public steps** (GitHub release, a release's version bump, Modrinth, CurseForge, YouTube, replies to players) need
   Artem's explicit instruction. What a release changes we check first, in proportion to the change (his shader pack and
   preset where the look changed), and found nothing to fault; he approves, he does not test for us.
-- **Release scope** (Artem, 29.11, 04.12): a release ships a confident, pleasant-to-play state against done criteria
-  agreed with Artem as the player sees them, not perfection; polishing follows in patch releases with play-test time
-  between. During release work a finding that does not block those criteria goes to a next-update list, never into it.
+- **Release scope** (Artem, 29.11, 04.12, 11.12): a release ships a confident, pleasant-to-play state against done
+  criteria agreed with Artem as the player sees them, not perfection; polishing follows in patch releases with play-test
+  time between. During release work a finding that does not block those criteria goes to a next-update list, never into
+  it. The polishing patch release after his play-test closes that whole list and his new findings: each gets its
+  clean fix, none is deferred again; "needs a rework" only means finding the smallest clean fix within the current
+  systems. Only a rework Artem ordered separately waits for his command.
 - Store pages and the README first screen follow the popular-mod layout (`docs/store/listing.md`).
 
 ## Build and run
