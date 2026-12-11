@@ -524,7 +524,7 @@ final class Sandbox {
             case SCENERY -> {
                 // Deterministic surfaces for the same dust-source comparison on both versions. Only this test world.
                 BlockPos s = BlockPos.containing(HOME);
-                for (int y = GROUND + 1; y <= GROUND + 9; y += 3) {
+                for (int y = GROUND + 1; y <= GROUND + 24; y += 3) {
                     server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", s.getX() - 48, y, s.getZ() - 48,
                             s.getX() + 48, y + 2, s.getZ() + 48));
                 }
@@ -540,6 +540,23 @@ final class Sandbox {
                     int x0 = s.getX() - 10, z0 = s.getZ() - 10, x1 = s.getX() + 10, z1 = s.getZ() + 10;
                     server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:stone_bricks hollow", x0, GROUND + 1, z0, x1, GROUND + 5, z1));
                     server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:oak_planks", x0, GROUND + 5, z0, x1, GROUND + 5, z1));
+                }
+                if (kind.equals("house")) {
+                    // beside the point, east: walls of stone brick, a plank roof, a doorway and two window holes toward the point
+                    int x0 = s.getX() + 10, z0 = s.getZ() - 6, x1 = s.getX() + 21, z1 = s.getZ() + 2;
+                    server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:stone_bricks hollow", x0, GROUND + 1, z0, x1, GROUND + 6, z1));
+                    server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:oak_planks", x0, GROUND + 6, z0, x1, GROUND + 6, z1));
+                    server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", x0, GROUND + 1, s.getZ() - 1, x0, GROUND + 2, s.getZ()));
+                    server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", x0, GROUND + 3, s.getZ() - 5, x0, GROUND + 4, s.getZ() - 4));
+                    server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", x0, GROUND + 3, s.getZ() + 1, x0, GROUND + 4, s.getZ() + 1));
+                }
+                if (kind.equals("hill")) {
+                    // a ridge across the view south of the point: 20 m high, slopes of one block per block
+                    for (int h = 1; h <= 20; h++) {
+                        int z0 = s.getZ() + 28 + Math.max(0, h - 12), z1 = s.getZ() + 44 - Math.max(0, h - 12);
+                        server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:stone", s.getX() - 48, GROUND + h, z0, s.getX() + 48,
+                                GROUND + h, z1));
+                    }
                 }
                 if (kind.equals("forest")) {
                     for (int x = -40; x <= 40; x += 8) for (int z = -40; z <= 40; z += 8) {
