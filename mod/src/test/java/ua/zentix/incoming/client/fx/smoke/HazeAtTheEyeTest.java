@@ -47,7 +47,7 @@ class HazeAtTheEyeTest {
     /**
      * Shahed into pavement beside a lawn (complaint: an impact beside grass left a brown wall at 40 m at 6 s; turf released a
      * centimeter of soil like bare ground). Grass surrounds the crater: the torn turf frees a share of its soil
-     * ({@code GroundDust.TURF_SOIL}), a light haze, nothing like bare soil (τ 135 in 40 m at 6 s): what is drawn in 40 m (cap,
+     * ({@code GroundDust.turfSoil}), a light haze, nothing like bare soil (τ 135 in 40 m at 6 s): what is drawn in 40 m (cap,
      * ground layer, the skirt at its drawn share {@link HeroShape#SKIRT_FINE}) stays see-through, τ ≈ 3 at 6 s and 2 at 10 s,
      * under a twentieth of bare soil, clear by a minute.
      */

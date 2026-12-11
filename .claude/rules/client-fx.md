@@ -889,9 +889,9 @@ paths:
   wave phase for HE is milliseconds, for the nuke the law is steady; surface — by 8 sectors and 5 radii (3–48 m) of the
   top blocks around, `FarBlasts.ground`: each has its material and the height of its top above the blast point, without
   "ground or a building" (Artem's decision 23.10); loose `Surface.FIELD` 0.34 m/s, turf `Surface.COVERED` 3 m/s
-  (the soil the wind moves there, at `TURF_SOIL` 0.1 outside the fireball: torn turf frees soil between tufts, est. from
-  field footage; under the ball the torn ground is the crater's own dust, the footage-held skirt (`HeroShapeTest`); the whole
-  supply is a brown wall, the settled dust alone leaves a meadow without haze; `TurfHazeTest`), solid
+  (soil freed where the front tears turf, `BlastLitter.tearsTurf`, ~85 m for a cruise missile: each ring's torn area share at
+  `TURF_TAU` 0.15 (presentation, est. from field footage), outside the fireball (under it, the skirt); τ 0.5 is a brown wall, the ~20 m
+  entrainment ring alone no wide layer; `TurfHazeTest`), solid
   (stone, brick, planks — roof or rock) `Surface.HARD`: only settled dust, 0.6 g/m² after AP-42; water — no dust). Under
   a permeable crown: the forest floor (`FarTerrain.dustY`: only foliage and air pass). Material sets the source and the
   cold flow's terrain; `FarTerrain.dust` caches samples per tick (rewinds too); no chunk — the server's columns
@@ -1303,7 +1303,7 @@ paths:
   presentation (`PER_M2`, `MAX`). The throw is an exact step at the wind of the middle of the step (`BlastLitter.STEPS`
   32, second order: less than 0.2 % off the small-step integral; 400 semi-implicit steps for 900 pieces
   take 4–8 ms in the blast's birth tick). The dust of the torn cover is no particle and no source of its own: the soil the turf frees is
-  `GroundDust`'s wave layer (`GroundDust.TURF_SOIL`, ground dust above), whose coarse bins are the grit that settles in seconds
+  `GroundDust`'s wave layer (`GroundDust.turfSoil`, ground dust above), whose coarse bins are the grit that settles in seconds
   and whose fines are the haze that drifts for minutes. Never a second, presentation-only grit ring beside it: two models of one
   dust, the drawn one without mass, leave a meadow without haze after ~4 s. A piece's wait is rounded up so that it does not fly out before
   the front. The refraction of an ordinary front is boosted as presentation in pixels after projection: weak — up to

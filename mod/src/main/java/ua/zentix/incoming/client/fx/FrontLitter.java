@@ -24,7 +24,7 @@ import ua.zentix.incoming.nuclear.model.ChemicalFront;
  * dust detachment law ({@link BlastLitter#tearsCover}: u* behind the front above the turf threshold); launch speed —
  * foliage tuft drag under phase wind ({@link BlastLitter#kick}); timing — front arrival at the site
  * ({@link ChemicalFront}). Dust belongs to the wave dust layer ({@code GroundDust}), not here: off bare soil, sand and snow, and the soil
- * the torn turf frees ({@code GroundDust.TURF_SOIL}).
+ * the torn turf frees ({@code GroundDust.turfSoil}, over the ring {@link BlastLitter#turfRing} tears).
  * <p>
  * Pieces are {@link Fragments} (leaf with block texture and colour: grass green, foliage from its tree), launching at the
  * imparted velocity into still air (phase lasts milliseconds, less than a tick), then gliding down. Count is a visual sample

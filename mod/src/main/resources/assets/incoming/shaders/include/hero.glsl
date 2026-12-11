@@ -1243,6 +1243,9 @@ void heroCuts(vec3 dir, float scene, vec2 ndc) {
 // every crossing it saw there (a cloud's margin from the bin before running past the stop kept its halo)
 // presentation: the optical depth of the crossing the eye stands in, its billowed depth moved to its noise-free envelope's by the
 // dust at the eye (extinction eyeSigma per m), 1 - exp(-eyeSigma·HERO_EYE_SMOOTH); outside a cloud (eyeSigma 0) the billows stay.
+// Only a crossing that is the eye's own part alone: past an empty gap (gChGap, a wide ground layer the eye stands in and the cap
+// beyond it) the far parts keep their billows; any share of the smooth depth filled their gaps, and a cruise missile's cap seen from
+// 90 m inside its torn turf's soil drew as a smooth balloon at 3 s.
 // From inside, the billows within sight are a few mean free paths of one fog; three billowed places over its 100-200 m span gave
 // every pixel its own depth, a grey speckle, and the history's mean of their transmittances drew the dust see-through (Jensen:
 // mean of exp(-τ) above exp(-mean τ)): six bunker-busters at one spot, eye 2 m up, high-pass 8.4 of 255 with history, 12.8
@@ -1337,7 +1340,7 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
                 break;
             }
             enveloped += 1;
-            own = heroEyeDepth(wgt * heroCarveHere(dir, a, b) * heroSpan(a, b), smoothDepth, wgt * atEye);
+            own = heroEyeDepth(wgt * heroCarveHere(dir, a, b) * heroSpan(a, b), smoothDepth, wgt * atEye * step(gChGap.y, gChGap.x));
         }
         // its own depth into the stretches between the near crossings, the cells' blur of it (its envelope's) alike
         vec4 s = heroCutShares(a, b);

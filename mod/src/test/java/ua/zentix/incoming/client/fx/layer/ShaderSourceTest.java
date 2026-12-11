@@ -216,8 +216,9 @@ class ShaderSourceTest {
         assertTrue(carve.contains("int places = a > 0.0 ? 3 : 4;"), "heroCarve: the eye's sample only where the eye is within the crossing");
         assertTrue(carve.contains("float tq = q == 3 ? 0.0 :"), "heroCarve: the fourth sample is not at the eye");
         assertTrue(carve.contains("if (q == 3) atEye = sq; else env += sq;"), "heroCarve: the eye's sample enters the envelope's mean");
-        assertTrue(carve.contains("own = heroEyeDepth(wgt * heroCarveHere(dir, a, b) * heroSpan(a, b), smoothDepth, wgt * atEye);"),
-                "heroCarve: the eye's crossing does not take heroEyeDepth of its billowed and envelope depths by the dust at the eye");
+        assertTrue(carve.contains("own = heroEyeDepth(wgt * heroCarveHere(dir, a, b) * heroSpan(a, b), smoothDepth, wgt * atEye * step(gChGap.y, gChGap.x));"),
+                "heroCarve: the eye's crossing does not take heroEyeDepth of its billowed and envelope depths by the dust at the eye, "
+                        + "only where no empty gap parts the eye's ground layer from the cloud beyond (a cap past it keeps its billows)");
         // the eye in a wide thin ground layer: its crossing reaches from the eye to the cap, and samples over the empty stretch
         // between them left the cap one billowed sample (a smooth balloon over a cruise missile on a meadow, sandbox at 90 m)
         assertTrue(carve.contains("heroPlace(a, b, (float(q) + 0.5) / 3.0)") && carve.contains("smoothDepth = wgt * env * heroSpan(a, b) / 3.0;"),

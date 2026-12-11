@@ -11,13 +11,14 @@ import ua.zentix.incoming.util.Stability;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The low haze of a strike on a meadow lives its law: the soil torn turf frees ({@link GroundDust#TURF_SOIL}) is the same wave
+ * The low haze of a strike on a meadow lives its law: the soil torn turf frees over the ring the front tears
+ * ({@link GroundDust#turfSoil}) is the same wave
  * layer as loose soil's, so its fines stay up for minutes and drift with the wind. Measure: the wide low layer's optical depth
  * seen across the wind at eye height (1.6 m), the most over every crosswind line from the site downwind (the haze drifts:
  * at 3 m/s it is 180 m off at a minute). Reference: field footage of surface bursts on grass, a see-through beige low haze
  * over the site for one to two minutes (est.), never gone in seconds, never a brown wall (the turf's whole soil supply: τ 30–40
- * at 3–5 s). The light 3 m/s wind here is the slow end: a cruise missile's layer at its densest line is τ 1–4 at 10 s and
- * 0.25–1.5 at 30 s; a 6–7 m/s wind halves it at 10 s and carries it off sooner.
+ * at 3–5 s). The light 3 m/s wind here is the slow end: a cruise missile's layer at its densest line is τ 2–6 at 10 s,
+ * 0.5–2 at 30 s and still a haze at a minute; a 6–7 m/s wind halves it at 10 s and carries it off sooner.
  */
 class TurfHazeTest {
     private static final CloudModel.Air AIR = new CloudModel.Air(CloudModel.N_STANDARD, 3, 0, 0.1, (int) Stability.C, 0.5);
@@ -27,11 +28,11 @@ class TurfHazeTest {
     void meadowHazeLastsMinutesAndIsNoWall() {
         CloudModel missile = meadow(WeaponType.MISSILE);
         double t10 = layer(missile, 10), t30 = layer(missile, 30), t60 = layer(missile, 60), t120 = layer(missile, 120);
-        assertTrue(t10 > 1 && t10 < 4, "10 s: " + t10);
-        assertTrue(t30 > 0.25 && t30 < 1.5, "30 s: " + t30);
-        assertTrue(t60 > 0.08, "a minute: still a visible haze, " + t60);
-        assertTrue(t120 < 0.15, "two minutes: thinned out, " + t120);
-        for (double t = 1; t <= 30; t += 1) assertTrue(layer(missile, t) < 5, t + " s: no brown wall, " + layer(missile, t));
+        assertTrue(t10 > 2 && t10 < 6, "10 s: " + t10);
+        assertTrue(t30 > 0.5 && t30 < 2, "30 s: " + t30);
+        assertTrue(t60 > 0.2, "a minute: still a visible haze, " + t60);
+        assertTrue(t120 < 0.3 && t120 < 0.5 * t60, "two minutes: thinned out, " + t120);
+        for (double t = 1; t <= 30; t += 1) assertTrue(layer(missile, t) < 9, t + " s: no brown wall, " + layer(missile, t));
     }
 
     /**
