@@ -273,10 +273,10 @@ const float PALL_BILLOW_VAR = 1.63;
 const float PALL_EDGE_VAR = 0.20;
 
 // Share of a noise scale's variance a box average keeps: across a pixel w wide (two axes), along a step a long, integral
-// length l (blocks): x — kept in all, y — kept along the ray alone (1/(1 + L/l) per axis: 1 below l, l/L far above it)
-vec2 pallKept(float w, float a, float l) {
+// length l (blocks), 1/(1 + L/l) per axis: 1 below l, l/L far above it; w = 0 gives what the step alone keeps
+float pallKept(float w, float a, float l) {
     float along = 1.0 / (1.0 + a / max(l, 1e-3)), across = 1.0 / (1.0 + w / max(l, 1e-3));
-    return vec2(along * across * across, along);
+    return along * across * across;
 }
 
 // ∫ smoothstep(lo, 0.7, x) dx from lo to u
@@ -301,7 +301,7 @@ float pallThin(float mu, float v) {
 }
 
 // coarse billows at tile position q; kr, kg: the share of the billows' and the edges' deviation the footprint keeps
-// (pallKept: square roots of the kept variances)
+// (square roots of the kept variance shares, pallKept)
 float coarseAt(mat4 S, vec3 q, float fill, float kr, float kg) {
     float tile = S[3].y, t = S[3].z;
     float r = texture(PallNoise, q).r;
@@ -504,9 +504,9 @@ void slot(mat4 S, sampler2D ground, vec4 R, vec4 G, vec4 H, vec3 p, vec3 sunDir,
     // footprint of this sample (pixel across, step along) by scale (coarseAt): deviation shares kept, and the variance taken
     // across the pixel that pallThin turns back into transmittance
     float across = length(p) * gPixel, along = max(gStep, across);
-    vec2 keptR = pallKept(across, along, tile * PALL_BILLOW_L), keptG = pallKept(across, along, tile * PALL_EDGE_L);
-    vec2 k = sqrt(vec2(keptR.x, keptG.x));
-    float lost = PALL_BILLOW_VAR * (keptR.y - keptR.x) + PALL_EDGE_VAR * (keptG.y - keptG.x);
+    float lR = tile * PALL_BILLOW_L, lG = tile * PALL_EDGE_L, keptR = pallKept(across, along, lR), keptG = pallKept(across, along, lG);
+    vec2 k = sqrt(vec2(keptR, keptG));
+    float lost = PALL_BILLOW_VAR * (pallKept(0.0, along, lR) - keptR) + PALL_EDGE_VAR * (pallKept(0.0, along, lG) - keptG);
     float raw = carpetCoarse(S, uvA, uvB, phaseBlend, 0.0, k), detail = fine > 0.0 ? carpetFine(uvA, uvB, phaseBlend) : 1.0;
     float shape = raw * mix(1.0, detail, fine), mixed = pallMixed(shape, 1.0);
     s.clumps = mixed;
@@ -515,8 +515,10 @@ void slot(mat4 S, sampler2D ground, vec4 R, vec4 G, vec4 H, vec3 p, vec3 sunDir,
     if (lost > 0.0 && along > 0.0) {
         float a2 = along * along, hm = 0.5 * PALL_MIXED;
         h *= pallThin(h * along, f.sigma * f.sigma * a2 * hm * hm * lost);
-        d *= pallThin(d * along, lifted * lifted * (1.0 - wet) * (1.0 - wet) * a2 * lost);
-        m *= pallThin(m * along, lifted * lifted * wet * wet * a2 * lost);
+        // dust and droplets are one field split by the water share: one thinning for their sum
+        float thin = pallThin((d + m) * along, lifted * lifted * a2 * lost);
+        d *= thin;
+        m *= thin;
     }
     // Local/neighbor billow shadow of the lifted dust: depth toward key light relative to mean (clumpShade). Density is coarse ×
     // fine; depth deviation sums scales: coarse samples at 0.06 and 0.22 tile toward light, fine four times closer × containing

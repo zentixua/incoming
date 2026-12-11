@@ -65,10 +65,10 @@ class PallLodTest {
         return VolumeNoise.shape(billow(x, y, z), edge(x, y, z), 0);
     }
 
-    /** pallKept in Java: kept variance share, (all, along). */
-    private static double[] kept(double w, double a, double l) {
-        double along = 1 / (1 + a / l), across = 1 / (1 + w / l);
-        return new double[]{along * across * across, along};
+    /** The shader's pallKept: kept variance share, (all, along the step alone: no pixel width). */
+    private static double[] kept(double w, double a, double l) throws IOException {
+        GlslFunction kept = GlslFunction.parse(source(), "pallKept");
+        return new double[]{kept.call(Map.of("w", w, "a", a, "l", l)), kept.call(Map.of("w", 0.0, "a", a, "l", l))};
     }
 
     /** The shader's edge mean, by its numeric mean over a uniform edge channel. */
