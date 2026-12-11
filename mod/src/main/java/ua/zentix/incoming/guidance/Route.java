@@ -213,24 +213,16 @@ public final class Route {
     }
 
     /**
-     * Where the final straight onto {@code target} begins on the path as flown ({@link #flown}): past the last turn
-     * point, at the end of the turn onto the target. A craft still turning, or leading a corner over 90°, arrives along
-     * the tangent from its turn circle, not along the line from the last point or from where it is now. The last
-     * remaining point without a heading or a radius ({@code pos} without points).
+     * Where the final straight onto {@code target} begins for a craft at {@code pos} on {@code heading} with no turn
+     * point left ({@link #flownDirect}): at the end of its turn onto the target. A craft still turning arrives along the
+     * tangent from its turn circle, not along the line from where it is now. {@code pos} without a heading or a radius.
      */
-    public Vec3 lineStart(Vec3 pos, Vec3 heading, Vec3 target, Turning t) {
+    public static Vec3 lineStart(Vec3 pos, Vec3 heading, Vec3 target, Turning t) {
         double hx = heading.x, hz = heading.z, hl = Math.sqrt(hx * hx + hz * hz);
-        if (t.radius() <= 0 || hl < 1e-3) return finished() ? pos : points.getLast();
-        List<Vec3> ahead = new ArrayList<>(points.subList(next, points.size()));
-        ahead.add(target);
+        if (t.radius() <= 0 || hl < 1e-3) return pos;
         double[] line = new double[2];
-        flown(ahead, pos, hx / hl, hz / hl, t, line);
+        flown(List.of(target), pos, hx / hl, hz / hl, t, line);
         return new Vec3(line[0], target.y, line[1]);
-    }
-
-    /** {@link #lineStart} without turn points. */
-    public static Vec3 lineStartDirect(Vec3 pos, Vec3 heading, Vec3 target, Turning t) {
-        return direct().lineStart(pos, heading, target, t);
     }
 
     /** {@code line}, when given: receives where the final straight begins (x, z). */

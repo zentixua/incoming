@@ -11,6 +11,7 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -116,12 +117,38 @@ public final class FlightTickets {
             all.addAll(centres);
             if (loaded(all) > cap) return false;
         }
+        take(level, centres, flight);
+        return true;
+    }
+
+    /**
+     * Move {@code flight}'s strip from {@code held} to {@code centres} where they fit {@code cap} without the part
+     * only it holds; the shared and new areas are held before the old ones go, so no chunk drops a level between.
+     * False: no room, the old strip stays.
+     */
+    public static boolean moveApproach(ServerLevel level, List<ChunkPos> held, List<ChunkPos> centres, UUID flight, int cap) {
+        Map<ChunkPos, Set<UUID>> refs = StrikeWorld.get(level).approach();
+        Set<ChunkPos> all = new HashSet<>(centres);
+        for (Map.Entry<ChunkPos, Set<UUID>> e : refs.entrySet()) {
+            Set<UUID> by = e.getValue();
+            if (!(by.size() == 1 && by.contains(flight))) all.add(e.getKey());
+        }
+        if (loaded(all) > cap) return false;
+        take(level, centres, flight);
+        List<ChunkPos> left = new ArrayList<>(held);
+        left.removeAll(centres);
+        releaseApproach(level, left, flight);
+        return true;
+    }
+
+    private static void take(ServerLevel level, List<ChunkPos> centres, UUID flight) {
+        StrikeWorld world = StrikeWorld.get(level);
+        Map<ChunkPos, Set<UUID>> refs = world.approach();
         for (ChunkPos c : centres) {
             Set<UUID> by = refs.computeIfAbsent(c, k -> new HashSet<>());
             if (by.isEmpty()) world.areas().hold(level, approachArea(c));
             by.add(flight);
         }
-        return true;
     }
 
     /**

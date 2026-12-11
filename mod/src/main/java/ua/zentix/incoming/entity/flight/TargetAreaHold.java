@@ -73,7 +73,7 @@ public final class TargetAreaHold {
     /**
      * Approach lane while target area is held: acquire when someone can watch at target ({@link FlightTickets#watched}),
      * release when no watchers remain. No world capacity ({@link FlightTickets#approachCap}):
-     * retry in one second.
+     * retry in one second. Once the route is flown, moved each second onto the final straight if that leaves it.
      */
     private void updateApproach(ServerLevel level, UUID owner, Vec3 pos, Vec3 aim, double visibleLeg, WeaponSpec spec, @Nullable Route route,
                                 Vec3 heading, Route.Turning turning) {
@@ -82,22 +82,37 @@ public final class TargetAreaHold {
             approach = List.of();
             return;
         }
-        if (!approach.isEmpty()) return;
-        // Backward along projectile path: target, the start of the final straight, waypoints from last (entry point) to
-        // nearest, projectile itself. The final straight begins where the turn onto the target ends (Route#lineStart): a
-        // salvo round still turning off its scattered heading, or leading a corner over 90°, arrives up to 20° off the
-        // line from the last point or from where it is, past the strip's 3-chunk width
-        // (missileSalvoEntersWorldAtApproachEdge).
+        // Backward along projectile path: target, waypoints from last (entry point) to nearest, projectile itself; the
+        // craft flies the line from the last waypoint to the target. Past the last waypoint the final straight begins
+        // where the turn onto the target ends (Route#lineStart): a salvo round turning off its scattered heading or out
+        // of a corner arrives up to 20° off the line it was given, past the strip's 3-chunk width, so the strip moves
+        // onto the straight once the route is flown (missileSalvoEntersWorldAtApproachEdge).
+        boolean last = route == null || route.finished();
+        if (!approach.isEmpty() && !last) return;
         List<Vec3> path = new ArrayList<>();
         path.add(aim);
-        Route r = route != null ? route : Route.direct();
-        Vec3 start = r.lineStart(pos, heading, aim, turning);
-        if (start.distanceToSqr(aim) > 1) path.add(start);
-        List<Vec3> pts = r.points();
-        for (int i = pts.size() - 1; i >= r.index(); i--) path.add(pts.get(i));
+        if (last) {
+            Vec3 start = Route.lineStart(pos, heading, aim, turning);
+            if (start.distanceToSqr(aim) > 1 && start.distanceToSqr(pos) > 1) path.add(start);
+        } else {
+            List<Vec3> pts = route.points();
+            for (int i = pts.size() - 1; i >= route.index(); i--) path.add(pts.get(i));
+        }
         path.add(pos);
         List<ChunkPos> centres = FlightTickets.approach(path, visibleLeg);
-        if (FlightTickets.holdApproach(level, centres, owner, FlightTickets.approachCap(spec))) approach = centres;
+        int cap = FlightTickets.approachCap(spec);
+        if (approach.isEmpty()) {
+            if (FlightTickets.holdApproach(level, centres, owner, cap)) approach = centres;
+        } else if (!centres.isEmpty() && !covers(approach, centres.getLast())
+                && FlightTickets.moveApproach(level, approach, centres, owner, cap)) {
+            approach = centres;
+        }
+    }
+
+    /** The far end of a strip lies within {@code strip}'s ticking squares: the craft arrives inside it. */
+    private static boolean covers(List<ChunkPos> strip, ChunkPos end) {
+        for (ChunkPos c : strip) if (Math.max(Math.abs(c.x - end.x), Math.abs(c.z - end.z)) <= 1) return true;
+        return false;
     }
 
     /** Target area acquired with ticking: projectile in final approach seconds. */

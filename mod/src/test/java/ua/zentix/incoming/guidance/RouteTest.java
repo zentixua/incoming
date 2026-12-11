@@ -215,26 +215,20 @@ class RouteTest {
 
     /**
      * A craft turning onto its target arrives along the tangent from its turn circle ({@link Route#lineStart}): heading
-     * +x 1000 blocks from a target on +z, radius 400, the straight starts on the circle, and its line touches it. Past
-     * a corner up to 90° it arrives on the line from the last point (the fillet ends on it).
+     * +x 1000 blocks from a target on +z, radius 400, the straight starts on the circle, and its line touches it.
      */
     @Test
     void lineStartIsWhereTheTurnOntoTheTargetEnds() {
         double r = 400;
         Vec3 pos = Vec3.ZERO, target = new Vec3(0, 0, 1000);
-        Vec3 start = Route.lineStartDirect(pos, new Vec3(1, 0, 0), target, Route.Turning.of(r));
+        Vec3 start = Route.lineStart(pos, new Vec3(1, 0, 0), target, Route.Turning.of(r));
         Vec3 centre = new Vec3(0, 0, r);
         assertEquals(r, Math.hypot(start.x - centre.x, start.z - centre.z), 1e-6, "on the turn circle");
         double lx = target.x - start.x, lz = target.z - start.z, ll = Math.hypot(lx, lz);
         double reach = Math.abs((centre.x - start.x) * lz - (centre.z - start.z) * lx) / ll;
         assertEquals(r, reach, 1e-6, "tangent to it");
         assertTrue(start.x > 0, "ahead of the craft, where the turn takes it");
-        // Already heading at the target: the straight starts here; inside the turn circle: here too.
-        assertEquals(0, Route.lineStartDirect(pos, new Vec3(0, 0, 1), target, Route.Turning.of(r)).distanceTo(pos), 1e-6);
-        // A 45° corner at (0, 0, 1000) onto a target at (1000, 0, 2000): the straight begins on that line.
-        Vec3 corner = new Vec3(0, 0, 1000), far = new Vec3(1000, 0, 2000);
-        Vec3 after = new Route(List.of(corner)).lineStart(pos, new Vec3(0, 0, 1), far, Route.Turning.of(r));
-        double cx = far.x - corner.x, cz = far.z - corner.z;
-        assertEquals(0, ((after.x - corner.x) * cz - (after.z - corner.z) * cx) / Math.hypot(cx, cz), 1e-6, "on the line from the corner");
+        // Already heading at the target: the straight starts here.
+        assertEquals(0, Route.lineStart(pos, new Vec3(0, 0, 1), target, Route.Turning.of(r)).distanceTo(pos), 1e-6);
     }
 }
