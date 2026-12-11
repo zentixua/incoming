@@ -1,14 +1,14 @@
 # /// script
 # dependencies = ["pyopengl", "numpy"]
 # ///
-"""Strike smoke hides what lies behind it: the shipped layer quads' front law (fx.vsh pall, pall_front.glsl heroFrontThrough)
-on Mesa llvmpipe, no game or GPU.
+"""Strike smoke hides what lies behind it: the shipped source probes' front law (pall_front.glsl heroFrontThrough, fx_probe) on
+Mesa llvmpipe, no game or GPU.
 
     uv run tools/hero_front_gl.py [checkout]
 
-A frame of strike smoke alone keeps its volumes in the screen grid (PallPass, HeroTiles); the layer's quads behind them (a
-fireball sprite, sparks, flames, trails, far models) take the grid's sums at their own pixel and depth, as the volumes' ray reads
-them. A synthetic grid (320 × 180 frame, cells 20 pixels, slices from 1 to 256 blocks as PallPass lays them) holds a cloud of
+A frame of strike smoke alone keeps its volumes in the screen grid (PallPass, HeroTiles); a source probe behind them (a fireball's glare
+and veil) takes the grid's sums at its own pixel and depth, as the volumes' ray reads them (layer quads take their pixel's box
+share instead, fx.fsh heroFront). A synthetic grid (320 × 180 frame, cells 20 pixels, slices from 1 to 256 blocks as PallPass lays them) holds a cloud of
 optical depth 2 between 60 and 120 blocks over the left half of the screen. A point straight ahead at 200 blocks behind it must
 pass e^-2 of its light, one at 30 blocks in front all of it, one in the cloud's middle about e^-1, and one behind the right half
 (no cloud there) all of it; without a grid this frame (HeroFrontF.w 0) every point passes all. Exit 1 on a failed check."""
@@ -43,10 +43,9 @@ FRAGMENT = """#version 150
 uniform sampler2D Sampler1;
 uniform vec4 Probe[8];
 out vec4 fragColor;
-%s
 void main() {
     // column i: the eye-relative point Probe[i].xyz
-    fragColor = vec4(pall(Probe[int(gl_FragCoord.x)].xyz), 0.0, 0.0, 1.0);
+    fragColor = vec4(heroFrontThrough(Probe[int(gl_FragCoord.x)].xyz), 0.0, 0.0, 1.0);
 }
 """
 
@@ -93,9 +92,8 @@ def view_projection():
 
 def main():
     context()
-    pall = shipped(root / "mod/src/main/resources/assets/incoming/shaders/core/fx.vsh", "float pall(vec3 p)")
     program = namespace["compileProgram"](namespace["compileShader"](VERTEX, g.GL_VERTEX_SHADER),
-                                          namespace["compileShader"](namespace["expand"](FRAGMENT % pall), g.GL_FRAGMENT_SHADER),
+                                          namespace["compileShader"](namespace["expand"](FRAGMENT), g.GL_FRAGMENT_SHADER),
                                           validate=False)
     vp = view_projection()
     # a point at the screen's left-half centre (x −0.5 in NDC) or right-half centre (+0.5) at view depth d
