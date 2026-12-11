@@ -1010,7 +1010,7 @@ public final class PallPass {
         OpenAir.bind(s, drawn);
         // the strike smoke's screen grid (pall_front.glsl heroFrontThrough): bound past the cached units, as OpenAir's
         boolean heroes = drawn && frontGrid >= 0;
-        if (heroes) s.safeGetUniform("HeroFrontF").set(FRONT_GRID);
+        if (heroes) s.safeGetUniform("HeroFrontF").set(FRONT_GRID.x, FRONT_GRID.y, FRONT_GRID.z, heroFrontMode());
         else s.safeGetUniform("HeroFrontF").set(0f, 0f, 0f, 0f);
         s.safeGetUniform("HeroFrontFrame").set((float) Math.max(frontGridW, 1), (float) Math.max(frontGridH, 1));
         int unit = GlStateManager._getActiveTexture();
@@ -1021,6 +1021,16 @@ public final class PallPass {
         ProgramManager.glUseProgram(s.getId());
         Uniform.uploadInteger(Uniform.glGetUniformLocation(s.getId(), "HeroFront"), HERO_FRONT_UNIT);
         ProgramManager.glUseProgram(program);
+    }
+
+    /** HeroFrontF.w (pall_front.glsl): 1 the pixel's amount by the grid's depth share, 2 the grid cells' mean (diagnostic). */
+    private static float heroFrontMode() {
+        int mode = DustWallDiag.heroFront;
+        if (mode == 2) {
+            var level = net.minecraft.client.Minecraft.getInstance().level;
+            mode = level != null && (level.getGameTime() & 1) == 0 ? 1 : 0;
+        }
+        return mode == 0 ? 2f : 1f;
     }
 
     /**

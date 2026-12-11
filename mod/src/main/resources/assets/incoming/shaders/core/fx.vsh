@@ -64,6 +64,9 @@ out float nearest;
 out float opacity;
 // how much the pall between the eye and the square passes (its light — in fx.fsh, by the pall on the frame)
 out float pallFront;
+// share of the strike volumes' optical depth at the square's pixel lying in front of it (pall_front.glsl heroFrontShare; below 0 —
+// none); fx.fsh takes the amount at the pixel
+out float heroShare;
 // smoke ribbon (FxQuads.ribbon, Normal.y RIBBON_MODE): break-up 0…1, matter age, s, trail seed 0…255; centre optical depth across
 // (RibbonNoise.tau of the Emit byte) and the strip's half-width in σ (RibbonNoise.edge)
 out vec3 ribbonLook;
@@ -124,12 +127,12 @@ vec3 firelight(sampler2D map, mat4 S, mat4 F, vec3 p) {
 // Pall, mushrooms and strike smoke in front of point p (the real one, from the eye): their volumes are already on
 // the frame (PallPass) — up to the world behind
 // the pixel; a square nearer than the world must be behind that part of them which is between it and the eye
-// (pallThrough; mushrooms — likewise, by their own noise-free field; strike smoke by the screen grid's sums, heroFrontThrough)
+// (pallThrough; mushrooms — likewise, by their own noise-free field; strike smoke in fx.fsh, by heroShare of the frame at the pixel)
 float pall(vec3 p) {
     float len = length(p);
     if (PallAmbient.w < 0.5 || len < 1e-3) return 1.0;
     vec3 dir = p / len;
-    return pallThrough(Sampler1, dir, len) * mushTransmit(Sampler11, dir, len, 6) * heroFrontThrough(p);
+    return pallThrough(Sampler1, dir, len) * mushTransmit(Sampler11, dir, len, 6) * (HeroFrontF.w > 1.5 ? heroFrontThrough(p) : 1.0);
 }
 
 void main() {
@@ -225,5 +228,9 @@ void main() {
     // of the square at the eye they must not be counted — light at the eye comes from the source, and the glare's
     // corner in its own cap would dim it above it
     pallFront = 1.0;
-    if (UV1.x >= 0 || FxProbes < 0.5) pallFront = pall(Position / unfold);
+    heroShare = -1.0;
+    if (UV1.x >= 0 || FxProbes < 0.5) {
+        pallFront = pall(Position / unfold);
+        if (PallAmbient.w > 0.5) heroShare = heroFrontShare(Sampler1, Position / unfold);
+    }
 }

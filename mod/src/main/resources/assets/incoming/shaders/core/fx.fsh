@@ -55,6 +55,7 @@ in float fog;
 in float nearest;
 in float opacity;
 in float pallFront;
+in float heroShare;
 // glow (FxBloom): how many times brighter than shown the light is; 0 — does not glow
 in float emitGain;
 // 1 — a spot of small glow (FxBloom.spots): halo far/glow by the formula at any size, colour — linear light
@@ -517,7 +518,11 @@ void main() {
         vec4 frame = texture(Sampler6, frag / ScreenSize);
         // invalid pall pixel (NaN, infinity) — there is no pall in front of the square: NaN would give a black square
         if (!pallValid(frame)) frame = vec4(0.0, 0.0, 0.0, 1.0);
-        float front = max(pallFront, frame.a);
+        // the strike volumes in front of the square: the pixel's own transmittance (the carve's billows and gaps at this pixel), its
+        // share in front by the screen grid's depth layout (heroShare); interpolated, a share between vertices with and without
+        // volume stays at or above 0 on the side that has it
+        float heroes = heroShare > 0.0 ? pow(max(frame.a, 1e-4), heroShare) : 1.0;
+        float front = max(pallFront * heroes, frame.a);
         vec3 before = mix(PallAmbient.rgb, frame.rgb / max(1.0 - frame.a, 1e-3), smoothstep(0.02, 0.15, 1.0 - frame.a));
         color.rgb = color.rgb * front + color.a * before * (1.0 - front);
         glow *= front;
