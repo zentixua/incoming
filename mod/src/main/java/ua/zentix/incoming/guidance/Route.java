@@ -310,6 +310,20 @@ public final class Route {
     }
 
     /**
+     * Where the straight onto {@code target} begins when flown from {@code pos} on {@code heading} with turn radius
+     * {@code radius} (the end of the turn onto it, {@link #flown}): a craft still turning off its heading arrives along
+     * the tangent from its turn circle, not along the line from where it is now. {@code pos} without a heading or a
+     * radius, or with the target inside the turn circle.
+     */
+    public static Vec3 lineStart(Vec3 pos, Vec3 heading, Vec3 target, double radius) {
+        double hl = Math.sqrt(heading.x * heading.x + heading.z * heading.z);
+        if (radius <= 0 || hl < 1e-3) return pos;
+        double[] arc = turnThenStraight(pos.x, pos.z, heading.x / hl, heading.z / hl, target.x, target.z, radius);
+        if (arc == null) return pos;
+        return new Vec3(target.x - arc[1] * arc[3], pos.y, target.z - arc[2] * arc[3]);
+    }
+
+    /**
      * Turn on {@code r} toward point (qx, qz) from (x, z) heading (dx, dz), then straight to it: [length, heading
      * at the point x, z, straight part]. A point inside the circle: null.
      */
