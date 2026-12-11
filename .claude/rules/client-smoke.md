@@ -273,8 +273,9 @@ paths:
   than the lattice step (a 6 m street under a grid square wider than 576 m: a bunker-buster's dust at 2 min) holds no dust of
   its own; a raised surface narrower than a sixth of a cell (a tower top, a roof under a large cloud) has the dust of the
   lower ground around it; ground the client has not loaded takes the part's base.
-  Strike smoke and dust are outdoor air: every density of a volume (envelope `heroSmooth`, billows `heroSig`, the crowd's
-  chord `heroCrowd`) × `heroOpen`, the share from `OpenAir`'s skylight (the pall's window, unit 13, bound for `fx_pall`,
+  Strike smoke and dust are outdoor air: every density the eye sees (the carve's and grid cells' envelope samples
+  `heroSmoothSeen`, billows `heroSig`, the crowd's chord `heroCrowd`) × `heroOpen` (light depths keep the whole envelope:
+  the share in every light path took `fx_pall_hero` and `fx_hero_froxel` 12–13 % past their AMD code budget), the share from `OpenAir`'s skylight (the pall's window, unit 13, bound for `fx_pall`,
   `fx_pall_hero`, `fx_hero_froxel` and `fx_hero_light`): 1 at skylight 14–15, falling to 0 over `HERO_OPEN_REACH` 3 more
   blocks (a doorway's reach for a minute-old cloud, presentation, est.), 0 in opaque blocks; the larger of the voxel's own
   and the trilinear value (a ground face beside a solid voxel keeps its share); past the window 1 (`HeroOpenGlslTest`).

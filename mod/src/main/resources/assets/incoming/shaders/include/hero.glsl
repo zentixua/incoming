@@ -299,15 +299,16 @@ float heroOpen(vec3 p) {
     if (PallOpenAt.w < 0.5) return 1.0;
     vec3 q = p - PallOpenAt.xyz;
     if (any(lessThan(q, vec3(0.0))) || any(greaterThanEqual(q, PALL_OPEN_SIZE))) return 1.0;
-    float own = texelFetch(PallOpen, (ivec3(floor(q)) + ivec3(PallOpenWrap)) % ivec3(PALL_OPEN_SIZE), 0).r;
-    float lin = texture(PallOpen, (q + PallOpenWrap) / PALL_OPEN_SIZE).r;
+    // its own voxel at the voxel's centre (the texture repeats: no integer wrap, whose modulo cost a few KB of AMD code a call)
+    float own = textureLod(PallOpen, (floor(q) + 0.5 + PallOpenWrap) / PALL_OPEN_SIZE, 0.0).r;
+    float lin = textureLod(PallOpen, (q + PallOpenWrap) / PALL_OPEN_SIZE, 0.0).r;
     return max(heroOpenShare(own), heroOpenShare(lin));
 }
 
 // heroSmooth's cap reaches the billows' extent (the screen grid's envelope samples)
 bool gReach = false;
 // noise-free extinction of the hero's three parts (cap, stem, skirt), 1/block
-vec3 heroSmoothAll(vec3 p) {
+vec3 heroSmooth(vec3 p) {
     if (gMatter) {
         float pk;
         return vec3(matterSmooth(p, pk), 0.0, 0.0);
@@ -334,14 +335,16 @@ vec3 heroSmoothAll(vec3 p) {
     return s;
 }
 
-// heroSmoothAll in outdoor air (heroOpen)
-vec3 heroSmooth(vec3 p) {
-    return heroSmoothAll(p) * heroOpen(p);
-}
-
 float heroSmoothSum(vec3 p) {
     vec3 s = heroSmooth(p);
     return s.x + s.y + s.z;
+}
+
+// the envelope as the eye sees it: in outdoor air (heroOpen). Light depths keep the whole envelope (a wall between a point
+// and the sun shades it as the dust beside it would); only seen matter takes the share, so the share is inlined where the
+// ray takes its samples, not in every light path (AMD code budget of fx_pall_hero and fx_hero_froxel)
+float heroSmoothSeen(vec3 p) {
+    return heroSmoothSum(p) * heroOpen(p);
 }
 
 // distance to the nearest part's support (blocks), conservative (0.7 of the normalised distance by the smallest radius)
@@ -943,9 +946,7 @@ vec3 heroSig(vec3 p, float cone, out float sg) {
             }
         }
     }
-    float open = heroOpen(p);
-    sg *= open;
-    return sig * open;
+    return sig;
 }
 
 vec4 heroStep(vec3 p, float cone) {
@@ -953,7 +954,13 @@ vec4 heroStep(vec3 p, float cone) {
     // light: a second inlined copy took the general ray's AMD compiler memory past its budget)
     vec3 sig = gCrowdSig;
     float sg = gCrowdSg;
-    if (!gCrowd) sig = heroSig(p, cone, sg);
+    if (!gCrowd) {
+        // the billowed matter in outdoor air (heroOpen)
+        sig = heroSig(p, cone, sg);
+        float open = heroOpen(p);
+        sig *= open;
+        sg *= open;
+    }
     if (gReuse && gHaveS) return vec4(gLastS * (sig.x + sig.y + sig.z + sg), sig.x + sig.y + sig.z + sg);
     vec4 r = heroShade(p, sig, sg, cone);
     if (r.w > 1e-7) {
@@ -1192,7 +1199,7 @@ float heroCarveHere(vec3 dir, float a, float b) {
         if (q >= n) break;
         float tq = mix(a, b, (float(q) + gJitter) / float(n));
         vec3 sq = heroSig(dir * tq, tq * gPixel, sg);
-        sum += sq.x + sq.y + sq.z + sg;
+        sum += (sq.x + sq.y + sq.z + sg) * heroOpen(dir * tq);
     }
     return sum / float(n);
 }
@@ -1315,7 +1322,7 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
         int places = a > 0.0 ? 3 : 4;
         for (int q = 0; q < places + int(min(PallHeroes, 0.0)); q++) {
             float tq = q == 3 ? 0.0 : mix(a, b, (float(q) + 0.5) / 3.0);
-            float sq = heroSmoothSum(dir * tq);
+            float sq = heroSmoothSeen(dir * tq);
             if (q == 3) atEye = sq;
             else env += sq;
         }
@@ -1430,7 +1437,7 @@ vec4 heroGridCell(vec3 dir, float t0, float t1, float jitter, vec2 ndc, int k) {
             float len = gChOut - gChIn, best = 0.0, at = 0.5 * (gChIn + gChOut), env = 0.0;
             gReach = true;
             for (int q = 0; q < GRID_ENVELOPE + int(min(PallHeroes, 0.0)); q++) {
-                float tq = gChIn + len * (float(q) + jitter) / float(GRID_ENVELOPE), sq = heroSmoothSum(dir * tq);
+                float tq = gChIn + len * (float(q) + jitter) / float(GRID_ENVELOPE), sq = heroSmoothSeen(dir * tq);
                 env += sq;
                 if (sq > best) {
                     best = sq;

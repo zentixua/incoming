@@ -45,8 +45,10 @@ class HeroOpenGlslTest {
     @Test
     void everyDensityTakesTheShare() throws IOException {
         String glsl = source();
-        // the envelope, the billowed samples and the crowd's chord: no path keeps matter indoors
-        assertTrue(glsl.contains("return heroSmoothAll(p) * heroOpen(p);"), "heroSmooth");
+        // the seen envelope (the carve's and the grid cells' samples), the billowed samples and the crowd's chord: no path the
+        // eye sees keeps matter indoors
+        assertTrue(glsl.contains("return heroSmoothSum(p) * heroOpen(p);"), "heroSmoothSeen");
+        assertEquals(2, glsl.split("sq = heroSmoothSeen\\(dir \\* tq\\);", -1).length - 1, "the carve's and the grid's envelope samples");
         assertTrue(glsl.contains("float open = heroOpen(p);"), "heroSig");
         assertTrue(glsl.contains("float open = heroOpen(dir * gChAt);"), "heroCrowd");
         // a voxel's own skylight keeps the full share at a ground face beside an opaque block
