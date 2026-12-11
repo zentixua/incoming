@@ -100,18 +100,22 @@ public final class RibbonNoise {
      */
     private static final double[] END_DEPTHS = {3, 0.8, 0.18};
 
+    /** Shortest end piece, share of an even split of the rest of the end. */
+    static final double END_GAP = 0.5;
+
     /**
-     * Node k's distance (0 … {@link #END_PIECES}) from the end's inner node, σ, for centre depth τ₀ {@code tau}: an inner node where
-     * the Gaussian falls to its {@link #END_DEPTHS}, or, where τ₀ is no deeper than that (a thin trail), the rest of the way to the
-     * edge split evenly.
+     * Node k's distance (0 … {@link #END_PIECES}) from the end's inner node, σ, for centre depth τ₀ {@code tau}: where the Gaussian
+     * falls to its {@link #END_DEPTHS}, each piece at least {@link #END_GAP} of an even split of the rest of the way to the edge.
+     * A switch to the even split where the depth's place fell short of the node before drew pieces a thousandth of σ long and
+     * moved a node by 0.8σ between neighbouring τ₀ codes (a fading trail's end popped).
      */
     public static double endAt(int k, double tau) {
         double e = edge(tau);
         if (k <= 0) return 0;
         if (k >= END_PIECES) return e;
-        double prev = endAt(k - 1, tau), target = END_DEPTHS[k - 1];
+        double prev = endAt(k - 1, tau), target = END_DEPTHS[k - 1], gap = END_GAP * (e - prev) / (END_PIECES - k + 1);
         double x = tau > target ? Math.sqrt(2 * Math.log(tau / target)) : 0;
-        return x > prev && x < e ? x : prev + (e - prev) / (END_PIECES - k + 1);
+        return Math.clamp(x, prev + gap, e - (END_PIECES - k) * gap);
     }
 
     /** Node k's share of the inner node's depth: the Gaussian at {@link #endAt}, the last node nothing. */

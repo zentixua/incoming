@@ -171,9 +171,9 @@ paths:
   mushroom's volume. The probe also takes the transmission of the pall, the dust walls and mushrooms of the frame, for all
   sources: the world depth does not see their volume. The pall counts up to the front edge of the source, mushrooms up to
   its middle, except their own cap. The pall uses the same code and numbers as the layer's quads (`pall_front.glsl`:
-  `pallThrough`, maps and numbers in `PallPass.bindFront`); strike smoke: probes by the grid's sums at the point (`heroFrontThrough`, unit
-  `HERO_FRONT_UNIT`; `tools/hero_front_gl.py`), quads by their pixel's box share of the frame's (`fx.fsh`
-  `heroFront`: a slice cannot place a launch cloud); none in nuclear frames. Mushrooms use `fx_probe`: `probeMush` (a fireball behind
+  `pallThrough`, maps and numbers in `PallPass.bindFront`); strike smoke: probes by the grid's sums (`heroFrontThrough`,
+  `HERO_FRONT_UNIT`; `tools/hero_front_gl.py`), quads by its slices, then box length (`fx.fsh`
+  `heroFront`); none in nuclear frames. Mushrooms use `fx_probe`: `probeMush` (a fireball behind
   someone else's cap or stem; a mushroom whose cap middle is the source itself does not block itself with its cap, which
   blocks only up to the front edge with the span of the puffs, while the stem, skirt and water column in front of the cap
   do block). So the glare and veil quad with its probe is not cut at its corners by the pall and mushrooms (`fx.vsh`): the
@@ -233,7 +233,7 @@ paths:
   neighboring ones meet smoothly, with the same noise strength. An angle from the direction to the camera dragged the pattern
   sideways when the camera circles the detonation (a boat, a wave throw, a replay), and an arc from one axis for the whole
   circle skews the streaks far from it (the arc grows along the radius too).
-  The ring profiles are their own 64×4 RGBA8 texture. Under a shaderpack the pack
+  The ring profiles are their own 64×4 RGBA8 texture (written once, then `glTexSubImage2D`). Under a shaderpack the pack
   draws the water, and the decal lies over it after that and only darkens and whitens what the pack drew (the sky
   reflections it shows under the decal darken together with the water).
 - Particle places are counted by `FxBudget` groups (fire, shock rings, litter scraps, splashes, flashes, sparks, ash). A full
@@ -363,7 +363,7 @@ paths:
   `capsuleSun`). Quads are projective across (Reed 2012: ends along their rays at depth ∝ 1/half-width; affine, each kinks on its diagonal, `RibbonDiagonalTest`). Turns > 8° on screen, or a strip
   widening > 1.15: Hermite pieces (`curve`, not for a disc-only piece; one disc, `End.lays`: one a sub-piece 1.4–1.7× CPU,
   `StandSalvoTest`). Every end (trail, hairpin, `elbow`, puff run) is a tube's end
-  (`Draw.taper`: depth Gaussian along as across, `END_DEPTHS`), across the view ray, lit as the tube; a piece at an end narrowing on
+  (`Draw.taper`: depth Gaussian along as across), across the view ray, lit as the tube; a piece at an end narrowing on
   screen past the tilt sines is its disc (`End.tip`; `SamLaunchTrailTest`, `TubeEndTest`). Direct light
   (`ribbonSun` ↔ `RibbonNoise.sunShare`, `RibbonLookTest`): at the half-opacity depth, through the tube toward the light, a
   two-stream slab of ω' (s in the fog byte); lit = 1 − w + w·T, w `FxSun.w`; the light's parts across the tube
@@ -473,7 +473,7 @@ paths:
   vertices leave the frame in another pass). The spot's light and covered share are stored in the 16 bits of `UV2` on a
   logarithmic scale (`FxBloom.magnitude`, step 0.07 %; a spot needs no light map), and its tint is in the colour: in the
   colour byte a source 0.09 pixels across the pass was zeroed, and at 0.10 it got 187 % (`FxQuadsGlowTest`:
-  the real vertex writing, fails without spots).
+  the real vertex writing of `FxQuads`, fails without spots).
   The halo is fire light scattered by the air around it (glare and veil in the eye have their own squares,
   `FarSprites.glare`), and in a pixel it passes through the share not covered by the layer in front of it
   (`bloomThrough`). On the glowing one itself there is none: with the model's overexposure it lit the folds and soot of
@@ -788,7 +788,7 @@ paths:
   never waited for. Not `GL_TIME_ELAPSED`: that query is single in OpenGL for everyone, and Minecraft holds it for the whole frame
   while F3's GPU load is on screen (`TimerQuery`) — a nested one would not start. Pairs taken before the pall had gone
   from the frame (`PallPass.reset`), or before a change of frame size, are not counted (`Detail.restart`: a new
-  generation of the step). In the client scenario, and while Flashback exports video (`FlashbackReplay.exporting`), the step is pinned to the setting (`Detail.pin`): frames there are not real-time, a slow frame
+  generation of the step). In the client scenario, and while Flashback exports video (`FlashbackReplay.exporting` — `Flashback.EXPORT_JOB`), the step is pinned to the setting (`Detail.pin`): frames there are not real-time, a slow frame
   costs nothing, while the trailer and the guide's frames with a coarsened pall would come out worse. The `SCENARIO pall`
   line shows the step, “pinned” and the GPU time; when pinned — an INFO line “Nuclear dust pall: … detail pinned at the
   setting …”, a step change in game — DEBUG “Nuclear dust pall: … ms on the GPU”.

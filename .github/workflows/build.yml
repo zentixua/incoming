@@ -568,7 +568,7 @@ jobs:
         run: uv run tools/mushroom_stem_floor_gl.py
       - name: The smoke ribbon draws RibbonNoise's law (Mesa llvmpipe)
         run: uv run tools/ribbon_noise_gl.py
-      - name: Strike smoke hides the quads behind it (Mesa llvmpipe)
+      - name: Strike smoke hides the light sources behind it (Mesa llvmpipe)
         run: uv run tools/hero_front_gl.py
       - name: The pall's accumulation after a camera turn (Mesa llvmpipe)
         run: uv run tools/pall_resolve_gl.py

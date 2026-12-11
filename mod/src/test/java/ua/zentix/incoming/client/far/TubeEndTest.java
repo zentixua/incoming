@@ -40,6 +40,19 @@ class TubeEndTest {
         return e;
     }
 
+    /** An end's nodes move with τ₀ without jumps and its pieces keep a length: a thinning trail's end never pops. */
+    @Test
+    void endNodesMoveSmoothlyWithDepth() {
+        for (double tau = 0.02; tau < 300; tau *= 1.01) {
+            for (int k = 1; k <= ua.zentix.incoming.client.fx.layer.RibbonNoise.END_PIECES; k++) {
+                double a = ua.zentix.incoming.client.fx.layer.RibbonNoise.endAt(k, tau), b = ua.zentix.incoming.client.fx.layer.RibbonNoise.endAt(k, tau * 1.01);
+                double piece = a - ua.zentix.incoming.client.fx.layer.RibbonNoise.endAt(k - 1, tau);
+                assertTrue(Math.abs(b - a) < 0.05, String.format(java.util.Locale.ROOT, "node %d at τ₀ %.3f moves %.3fσ", k, tau, b - a));
+                assertTrue(piece > 0.1, String.format(java.util.Locale.ROOT, "piece %d at τ₀ %.3f is %.4fσ long", k, tau, piece));
+            }
+        }
+    }
+
     @Test
     void aConeAtATubesEndSeenNearlyAlongIsItsDisc() {
         FarSprites.End puff = end(87, 21, -46, 7.0, 2.94), next = end(110, 10, -58, 3.4, 2.58);

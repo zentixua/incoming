@@ -63,6 +63,9 @@ in vec3 eyeAt;
 uniform sampler2D Sampler11;
 uniform float HeroFrontN;
 uniform vec4 HeroFrontF;
+// the screen grid's sums (pall_front.glsl: bound by PallPass.bindFront on its own unit) and the frame they were made for, pixels
+uniform sampler2D HeroFront;
+uniform vec2 HeroFrontFrame;
 // glow (FxBloom): how many times brighter than shown the light is; 0 — does not glow
 in float emitGain;
 // 1 — a spot of small glow (FxBloom.spots): halo far/glow by the formula at any size, colour — linear light
@@ -452,21 +455,37 @@ float veilBefore(float scene, float a) {
 
 // Share of light from the square at this pixel that the strike volumes in front of it pass: the pixel's own transmittance on the
 // frame (to the world behind it, as the volumes' ray and carve resolve it: billows and gaps at this pixel) to the power of the
-// share of the volumes lying in front of the square on this pixel's ray, by the length of their boxes in front over their length
-// up to the world (hero_list.glsl heroBoxesTo, as the pall composite splits them at a see-through surface). The screen grid's
-// sums at the square's depth (pall_front.glsl heroFrontThrough) gave both the amount, a 12-16 px cell's mean, and the place in
-// depth, a slice ~190 m deep at 1.5 km against a 24 m launch cloud: the ICBM column's foot in its launch cloud became a flat
-// light patch with the column's straight edges, behind the cloud or in front of it by where its depth fell in a slice. Where the
-// frame holds no strike smoke at the pixel, 1
+// share of their optical depth lying in front of the square. The screen grid's sums (pall_front.glsl HeroFront) place the matter
+// slice by slice; within the slice holding the square its matter splits by the length of the volumes' boxes on this ray in front
+// of the square over their length in the slice (hero_list.glsl heroBoxesTo). The grid alone, at the square's depth, gave the
+// amount as a 12-16 px cell's mean and the place within a slice ~190 m deep at 1.5 km: the ICBM column's foot in its 24 m launch
+// cloud was a flat light patch with the column's straight edges. Boxes alone over the whole ray weigh every volume by its box's
+// length: a fireball in the clear air of a bent plume's box, in front of a dense cloud, took most of that cloud (0.15 for 0.95).
+// Without strike smoke at the pixel, or in a frame without a grid, 1
 float heroFront(vec2 frag, float through) {
-    if (HeroFrontN < 0.5 || HeroFrontF.w > 1.5 || through > 0.999) return 1.0;
+    if (HeroFrontN < 0.5 || HeroFrontF.w < 0.5 || HeroFrontF.w > 1.5 || through > 0.999) return 1.0;
     float len = length(eyeAt);
     if (len < 1e-3 || viewDistance <= 0.0) return 1.0;
-    float world = pallScene(texture(Sampler1, frag / ScreenSize).r) * len / viewDistance;
-    if (!(world > len)) return 1.0;
-    vec4 boxes = heroBoxesTo(Sampler11, eyeAt / len, frag / ScreenSize * 2.0 - 1.0, len, len, world, int(HeroFrontN + 0.5));
-    if (boxes.z <= 0.0) return 1.0;
-    return pow(max(through, 1e-4), boxes.x / boxes.z);
+    vec2 uv = frag / ScreenSize, pixel = uv * HeroFrontFrame;
+    float z = viewDistance, ray = len / viewDistance, zw = pallScene(texture(Sampler1, uv).r);
+    if (!(zw > z)) return 1.0;
+    // the slice holding the square: boundaries k and k + 1 (0 the eye), past the grid's far boundary all of it in front
+    float k = 0.0;
+    if (z >= froxelBoundary(HeroFrontF, 1.0)) k = floor(log(z / HeroFrontF.y) / froxelGrowth(HeroFrontF));
+    float z0 = min(froxelBoundary(HeroFrontF, k), z), z1 = clamp(froxelBoundary(HeroFrontF, k + 1.0), z, zw);
+    // the grid's optical depth to the slice's two boundaries and to the world
+    float tau0 = -log(clamp(froxelNear(HeroFront, HeroFrontF, pixel, z0).a, 1e-4, 1.0));
+    float tau1 = -log(clamp(froxelNear(HeroFront, HeroFrontF, pixel, z1).a, 1e-4, 1.0));
+    float whole = -log(clamp(froxelNear(HeroFront, HeroFrontF, pixel, zw).a, 1e-4, 1.0));
+    // nothing the grid holds up to the world (a volume past its far bound is drawn by the per-pixel ray: beyond 16 km)
+    if (whole < 1e-3) return 1.0;
+    vec4 boxes = heroBoxesTo(Sampler11, eyeAt / len, uv * 2.0 - 1.0, z0 * ray, len, z1 * ray, int(HeroFrontN + 0.5));
+    // a ray crossing no box in the slice holds none of its matter: the cells' share there is their blur of a neighbouring ray's
+    // volume (12-16 px), and taken as in front it hid the launch cloud's quads and the trail's foot beside the cloud
+    float inSlice = boxes.z - boxes.x, share = 0.0;
+    if (inSlice > 0.0) share = clamp((boxes.y - boxes.x) / inSlice, 0.0, 1.0);
+    float front = tau0 + max(tau1 - tau0, 0.0) * share;
+    return pow(max(through, 1e-4), clamp(front / whole, 0.0, 1.0));
 }
 
 void main() {
