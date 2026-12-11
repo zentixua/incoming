@@ -47,12 +47,12 @@ paths:
   is `SeeThrough.glass`. One surface per pixel (vanilla Fabulous keeps one): a fragment behind it is laid as
   T·light + opacity·X; the pall composite splits its medium at the surface (`mediumTo`: near volume to the surface, the
   rays cut there by the noiseless field and the smoke's mean field); heat shimmer bends only air in front of it; flash and
-  fireball light relight the world behind it, W = (frame − X)/T, never the surface's own light; probes take T; the water
-  decal and the half-resolution upsampler key on g (its reduction keeps one frame pixel's pair). Exact compositing:
+  fireball light relight the world behind, W = (frame − X)/T, taking T×its change (`seeRelit`); probes take T;
+  the water decal and the half-resolution upsampler key on g (its reduction keeps one frame pixel's pair). Exact compositing:
   `SeeThroughGlslTest`. Readers of the surface's distance use g of the distance texture they already sample: the pall
   composite is at 16 samplers, GL's minimum (Apple: exactly 16; CI `tools/shader_samplers_gl.py`): the lightmap
   is the mushroom table's row (`MushroomField.LIGHTMAP_ROW`), the dust's ray-frame read one array (`DwHalfRead`). Limits: smoke between two separate panes takes
-  both tints, mushroom extinction at the pane uses its mean field, two coplanar panes mix across half a
+  both tints, mushroom extinction at the pane uses its mean field, two coplanar panes mix over half a
   half-resolution pixel, an opaque vanilla particle behind a pane hides the layer at the pane, a vanilla particle drawn
   after translucent terrain in front of a pane is looked through with the pane's tint, beyond the near volume (256 m) the
   pall split shares the rays' light by extinction (dark smoke in front of a far pane with lit smoke behind it: 0.25
@@ -171,8 +171,9 @@ paths:
   mushroom's volume. The probe also takes the transmission of the pall, the dust walls and mushrooms of the frame, for all
   sources: the world depth does not see their volume. The pall counts up to the front edge of the source, mushrooms up to
   its middle, except their own cap. The pall uses the same code and numbers as the layer's quads (`pall_front.glsl`:
-  `pallThrough`, maps and numbers in `PallPass.bindFront`); strike smoke by the screen grid's sums at the point
-  (`heroFrontThrough`, unit `PallPass.HERO_FRONT_UNIT`; `tools/hero_front_gl.py`; none in nuclear frames). Mushrooms use `fx_probe`: `probeMush` (a fireball behind
+  `pallThrough`, maps and numbers in `PallPass.bindFront`); strike smoke: probes by the grid's sums (`heroFrontThrough`,
+  `HERO_FRONT_UNIT`; `tools/hero_front_gl.py`), quads by its slices, then box length (`fx.fsh`
+  `heroFront`); none in nuclear frames. Mushrooms use `fx_probe`: `probeMush` (a fireball behind
   someone else's cap or stem; a mushroom whose cap middle is the source itself does not block itself with its cap, which
   blocks only up to the front edge with the span of the puffs, while the stem, skirt and water column in front of the cap
   do block). So the glare and veil quad with its probe is not cut at its corners by the pall and mushrooms (`fx.vsh`): the
@@ -471,8 +472,8 @@ paths:
   overexposure × solid angle. The square itself does not go into the pass (`SKIP`); the spot is only in the pass (its
   vertices leave the frame in another pass). The spot's light and covered share are stored in the 16 bits of `UV2` on a
   logarithmic scale (`FxBloom.magnitude`, step 0.07 %; a spot needs no light map), and its tint is in the colour: in the
-  colour byte a source 0.09 pixels across the pass was zeroed, and at 0.10 it got 187 % (`FxQuadsGlowTest`
-  goes through the real vertex writing of `FxQuads`, and fails without spots).
+  colour byte a source 0.09 pixels across the pass was zeroed, and at 0.10 it got 187 % (`FxQuadsGlowTest`:
+  the real vertex writing of `FxQuads`, fails without spots).
   The halo is fire light scattered by the air around it (glare and veil in the eye have their own squares,
   `FarSprites.glare`), and in a pixel it passes through the share not covered by the layer in front of it
   (`bloomThrough`). On the glowing one itself there is none: with the model's overexposure it lit the folds and soot of
@@ -783,12 +784,11 @@ paths:
   boundary are injected into the cells; the rays take them from the boundary on, ordering near matter against near haze. The Wilson cloud stays in the rays, which begin at the volume's far boundary; the march, the composite (read-out and upsample correction) and `fx_pall_mix` take the same boundary
   (`ShaderSourceTest.nearVolumeEndsWhereTheRaysBegin`). Emission past half-float range is
   clamped, not dropped (a hole). Same-frame A/B only (32-px checker tiles, history off): volume over 0–256 = the per-pixel ray (red 100.8 vs 101.2).
-  Time — `glQueryCounter(GL_TIMESTAMP)` marks before and after the passes, in a ring of 4 pairs, read when ready (without
-  waiting). Not `GL_TIME_ELAPSED`: that query is single in OpenGL for everyone, and Minecraft holds it for the whole frame
+  Time — `glQueryCounter(GL_TIMESTAMP)` marks before and after the passes, in a ring of 4 pairs, read when ready,
+  never waited for. Not `GL_TIME_ELAPSED`: that query is single in OpenGL for everyone, and Minecraft holds it for the whole frame
   while F3's GPU load is on screen (`TimerQuery`) — a nested one would not start. Pairs taken before the pall had gone
   from the frame (`PallPass.reset`), or before a change of frame size, are not counted (`Detail.restart`: a new
-  generation of the step). In the client scenario, and while Flashback exports video (`FlashbackReplay.exporting` —
-  `Flashback.EXPORT_JOB`), the step is pinned to the setting (`Detail.pin`): frames there are not real-time, a slow frame
+  generation of the step). In the client scenario, and while Flashback exports video (`FlashbackReplay.exporting` — `Flashback.EXPORT_JOB`), the step is pinned to the setting (`Detail.pin`): frames there are not real-time, a slow frame
   costs nothing, while the trailer and the guide's frames with a coarsened pall would come out worse. The `SCENARIO pall`
   line shows the step, “pinned” and the GPU time; when pinned — an INFO line “Nuclear dust pall: … detail pinned at the
   setting …”, a step change in game — DEBUG “Nuclear dust pall: … ms on the GPU”.

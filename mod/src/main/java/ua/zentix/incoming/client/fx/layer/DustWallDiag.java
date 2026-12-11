@@ -43,6 +43,12 @@ public final class DustWallDiag {
     /** False: layer quads and source probes read no dust in front of them (pall_front.glsl dustWallThrough). */
     public static volatile boolean frontDust = true;
     /**
+     * Layer quads behind strike smoke: 1 the pixel's own transmittance by the share of the volumes' boxes in front (fx.fsh heroFront,
+     * shipped), 0 the grid cells' mean (pall_front.glsl heroFrontThrough), 2 the two on alternate ticks of the level (A/B frames
+     * one tick apart in one take).
+     */
+    public static volatile int heroFront = 1;
+    /**
      * The pall composite's terms switched for a per-term probe (fx_pall_composite PallDiag): a sum of 1 no wall foreground, 2
      * the wall in front of all the pall's air, 4 no pall air, 8 no dust, 16 no shading of the world (the pall's and mushrooms'
      * shadow, lamps, fireball light); 0 as shipped.

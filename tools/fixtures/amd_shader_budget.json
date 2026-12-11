@@ -9,9 +9,9 @@
    "scratch": 0
   },
   "fx": {
-   "code_vert": 169496,
-   "code_frag": 15548,
-   "memory_mb": 391,
+   "code_vert": 89140,
+   "code_frag": 17616,
+   "memory_mb": 143,
    "scratch": 0
   },
   "fx_bloom": {
