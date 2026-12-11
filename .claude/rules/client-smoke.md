@@ -281,7 +281,8 @@ paths:
   and the trilinear value (a ground face beside a solid voxel keeps its share); past the window 1 (`HeroOpenGlslTest`).
   Without it the low dust's heightfield floor ran under roofs and the eye fog filled a house beside an impact (sandbox
   `scenery house`, camera in the room); the scene depth already ends rays at walls and hills. Limit: under a leaf canopy
-  (skylight 13) dust is thinned to two thirds.
+  (skylight 13) dust is thinned to two thirds. A held `OpenAir` section whose light layer the client's engine replaced
+  (copy-on-write: a broken wall, a dug crater; `OpenAir.changed`) counts as missing, reread nearest first.
   The composite lays the rays' matter in front of a see-through surface (pane, water) when the frame has heroes
   (`PallHeroes` in `fx_pall_composite` `mediumTo`): heroes are marched from the eye, not from the near volume's end, so
   the near-volume split laid a street's smoke behind every pane, tinted, in near-volume cells. The rays hold the

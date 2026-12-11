@@ -803,8 +803,7 @@ paths:
   (`fx_pall_composite`, place — the air block in front of the surface) — × the share of outdoor air at the point
   (`pall.glsl`: `pallOpen`): Minecraft's sky light / 15 in the window of 96×64×96 blocks around the eye
   (`fx/layer/OpenAir`, R8 3D on the block of texture 13, by sections modulo the size: at most `OpenAir.FILL` (12) section reads
-  a frame, missing ones nearest first, then 4 held ones in turn; a held section whose light layer the client's engine replaced
-  (copy-on-write: a broken wall, a dug crater; `OpenAir.changed`) counts as missing and keeps its old light until reread; unread is open air (a whole fresh window cost 349 ms
+  a frame, missing ones nearest first, then 4 held ones in turn; unread is open air (a whole fresh window cost 349 ms
   in one frame; `OpenAirTest`); where there is no chunk — 1; beyond the window — open above the coarse terrain map of the slot
   (the pall beyond the far mouth of an adit is visible from its depth); below it — the share of the block where the ray
   from the eye left the window: all places of the pall and its shadow lie on rays from the eye through air, so a long
