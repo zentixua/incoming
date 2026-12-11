@@ -720,11 +720,11 @@ paths:
   large puff), and at uniform light the colour is even: the structure comes from differences in light and from puffs,
   which the eye tells apart.
   The haze is a mixed layer (`pallMixed` at full mixing, half its puffs' contrast); the dust the stem's foot inflow lifts
-  keeps its patches. The laws are in `nuclear.md`. Noise is a cascade (`coarseAt`, `fineAt`): large puffs by tile (`VolumeNoise.shape`: smoothly from gaps
-  to twice as dense as the average — a “there / not there” step gave one density and one shadow); within them, small ones
-  by tile four times finer (`pallDetail`, 0.3–1.7, averaging 1: density and visibility of the field are the same,
-  `PallNoiseTest`), as long as the ray distinguishes them (pixel width or a third of a step no more than 1/32 of a tile;
-  beyond that — their average, without a sample). The field is one at any eye position: from the eye more detail is
+  keeps its patches. Laws: `nuclear.md`. Noise is a cascade (`coarseAt`, `fineAt`): large puffs by tile
+  (`VolumeNoise.shape`: gaps to twice the mean; a step gave one density); within them small ones four times finer (`pallDetail`, 0.3–1.7, mean 1, `PallNoiseTest`) while the ray resolves them (pixel or a
+  third of a step ≤ 1/32 tile; beyond, their mean). Puffs keep a box average's spread over the footprint (`pallKept`:
+  pixel, step `gStep`); what the pixel averages returns as transmittance (`pallThin`). Point samples shimmered 3× too
+  clear; mean density, a wall (`PallLodTest`). The field is one at any eye position: from the eye more detail is
   visible, not other puffs. The puffs' shadow (the foot inflow's dust only; the thin mixed haze casts none) is the
   deviation of optical depth toward the main light from the average,
   summed over the cascade's scales: large ones by two samples at 0.06 and 0.22 tile, small ones at 0.015 and 0.055 (its
