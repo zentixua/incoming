@@ -654,12 +654,7 @@ public final class FarSprites implements SmokeRibbons.Out {
         float soft = (float) Math.max(q.ha / q.ka, q.hb / q.kb), ka = (float) q.ka, kb = (float) q.kb;
         float sa = Math.min(1, q.keepA), sb = Math.min(1, q.keepB);
         out.quad((float) Math.max(q.da, q.db));
-        float tx = q.x1 - q.x0, ty = q.y1 - q.y0, tz = q.z1 - q.z0;
-        boolean ta = !Float.isNaN(a.tanX), tb = !Float.isNaN(b.tanX);
-        int la = !Float.isNaN(a.sunMean) ? meanWord(a.light, a.sunMean)
-                : sunWord(a.light, q.px, q.py, q.pz, ta ? a.tanX : tx, ta ? a.tanY : ty, ta ? a.tanZ : tz, q.x0, q.y0, q.z0, lx, ly, lz);
-        int lb = !Float.isNaN(b.sunMean) ? meanWord(b.light, b.sunMean)
-                : sunWord(b.light, q.nx, q.ny, q.nz, tb ? b.tanX : tx, tb ? b.tanY : ty, tb ? b.tanZ : tz, q.x1, q.y1, q.z1, lx, ly, lz);
+        int la = lightWord(q, a, b, true, lx, ly, lz), lb = lightWord(q, a, b, false, lx, ly, lz);
         float am = q.ha * q.uaM, ap = q.ha * q.uaP, bp = q.hb * q.ubP, bm = q.hb * q.ubM;
         float[] c = CORNERS;
         c[0] = q.x0 - q.px * am; c[1] = q.y0 - q.py * am; c[2] = q.z0 - q.pz * am;
@@ -942,6 +937,22 @@ public final class FarSprites implements SmokeRibbons.Out {
         if (pos == 3 && neg == 1) return lastNeg;
         if (neg == 3 && pos == 1) return lastPos;
         return 0;
+    }
+
+    /**
+     * The light word ({@link #sunWord}, {@link #meanWord}) of strip piece a–b laid as {@code q} at its end a ({@code atA}) or b. A node
+     * without a tangent of its own (a trail's end) takes the piece's direction as its ends lie, not as laid (each pulled in front of
+     * the far plane by its own factor, the laid chord turns): the direction the tube's end beside it is lit by
+     * ({@code SmokeRibbons.taper}). Lit by the laid chord, an ICBM column at 1.5 km and its end took different light at their shared
+     * node, a step across the column there ({@code TubeEndTest.anEndIsLitAsThePieceItCloses}).
+     */
+    static int lightWord(RibbonShape q, End a, End b, boolean atA, float lx, float ly, float lz) {
+        End e = atA ? a : b;
+        if (!Float.isNaN(e.sunMean)) return meanWord(e.light, e.sunMean);
+        boolean own = !Float.isNaN(e.tanX);
+        float tx = own ? e.tanX : (float) (b.x - a.x), ty = own ? e.tanY : (float) (b.y - a.y), tz = own ? e.tanZ : (float) (b.z - a.z);
+        return atA ? sunWord(e.light, q.px, q.py, q.pz, tx, ty, tz, q.x0, q.y0, q.z0, lx, ly, lz)
+                : sunWord(e.light, q.nx, q.ny, q.nz, tx, ty, tz, q.x1, q.y1, q.z1, lx, ly, lz);
     }
 
     /**
