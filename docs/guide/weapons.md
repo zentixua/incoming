@@ -451,7 +451,9 @@ along the surfaces around as a low surge, as measured at explosive tests: within
 across (about 30 for a Shahed) and about 15 blocks high for a Shahed, born at the level of the hit, and from there it
 settles, drifts and spills over edges like the layer above. Wherever it drifts it lies on the ground under it and thins
 upward from there: over lower ground past a terrace or a town's edge it comes down to that ground, and it fills the crater
-the hit dug to its bottom, following the crater as it changes: dug deeper, fallen in or flooded. Dust raised without a
+the hit dug to its bottom, following the crater as it changes: dug deeper, fallen in or flooded. Smoke and dust stay
+in the open air: they never stand inside walls or hills, and a cloud outside a house reaches only a few blocks into a
+room through its door or windows. Dust raised without a
 blast's heat, where a building comes down or a bunker bomb drives into the ground, is the same crushed soil and lies on the
 ground the same way: it does not rise into a cloud. Walls taller than a person turn the surge into the open
 ground, so at a crossroads it runs down the streets, and farther than in a field: the same gas has less room (an estimate). Below the roofs the wind in a street blows

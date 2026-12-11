@@ -1280,19 +1280,21 @@ final class Sandbox {
             begin();
             return;
         }
-        if ((c.masonry() || c.town() || c.block() || c.sealed()) && paved < 0) {
+        if ((c.masonry() || c.town() || c.block() || c.sealed() || c.pit() > 0) && paved < 0) {
             // city: paving around, not lawn; a sealed room: its walls and roof; the client must get them before the
             // blast packet (dust ground and sound paths — at the client)
             paved = tick;
             if (c.sealed()) {
                 BlockPos o = BlockPos.containing(site.x, GROUND + 1, site.z);
                 onServer(false, server -> buildSealed(server, o));
+            } else if (c.pit() > 0) {
+                onServer(false, server -> digPit(server, BlockPos.containing(site), c.pit()));
             } else {
                 server("fill %d %d %d %d %d %d minecraft:gray_concrete".formatted(s.getX() - 48, GROUND, s.getZ() - 48, s.getX() + 48, GROUND, s.getZ() + 48));
             }
             return;
         }
-        if ((c.masonry() || c.town() || c.block() || c.sealed()) && tick - paved < 20) return;
+        if ((c.masonry() || c.town() || c.block() || c.sealed() || c.pit() > 0) && tick - paved < 20) return;
         paved = -1;
         pending = Pending.SERVER;
         knownNukes.clear();
@@ -1332,20 +1334,6 @@ final class Sandbox {
                     return;
                 }
                 if (c.block()) buildBlock(server, BlockPos.containing(site));
-                if (c.pit() > 0) {
-                    // a bowl: a spherical cap of the depth and 1.5 depths' radius, each column dug down to it
-                    BlockPos o = BlockPos.containing(site);
-                    int d = c.pit();
-                    double r = 1.5 * d, sphere = (r * r + d * d) / (2.0 * d);
-                    for (int x = -(int) r; x <= r; x++)
-                        for (int z = -(int) r; z <= r; z++) {
-                            double q = x * x + z * z;
-                            if (q > r * r) continue;
-                            int floor = (int) Math.round(GROUND - d + sphere - Math.sqrt(sphere * sphere - q));
-                            if (floor < GROUND) run(server, "fill %d %d %d %d %d %d minecraft:air".formatted(o.getX() + x, floor + 1, o.getZ() + z,
-                                    o.getX() + x, GROUND, o.getZ() + z));
-                        }
-                }
                 if (c.masonry()) {
                     BlockPos o = BlockPos.containing(site);
                     run(server, "fill %d %d %d %d %d %d minecraft:air".formatted(o.getX() - 11, o.getY() + 6, o.getZ() - 3,
@@ -1353,6 +1341,8 @@ final class Sandbox {
                     run(server, "fill %d %d %d %d %d %d minecraft:gray_concrete".formatted(o.getX() - 12, o.getY() + 7, o.getZ() - 4,
                             o.getX() - 4, o.getY() + 7, o.getZ() + 4));
                 }
+                for (int i = 1; i < c.pitRounds(); i++)
+                    SandboxStrikes.detonate(server.overworld(), c.weapon(), at.add(SALVO_AT[i % SALVO_AT.length][0] * 0.1, -c.pit(), SALVO_AT[i % SALVO_AT.length][1] * 0.1));
                 SandboxStrikes.detonate(server.overworld(), c.weapon(),
                         c.houses() ? at.add(8, 0, 5) : c.roof() ? at.add(8, 6, 0) : c.masonry() ? at.add(-8, 8, 0)
                                 : c.block() ? at.add(-4, 1, 3.5) : c.pit() > 0 ? at.add(0, -c.pit(), 0) : at);
@@ -1374,6 +1364,22 @@ final class Sandbox {
                     (int) c.number(0), c.air() ? "air" : "ground");
             also.add(new Object[] {tick + (int) Math.round(a[2] * 20), order});
         }
+    }
+
+    /**
+     * The bowl of {@code real … pit <d>} at floor point {@code o}: a spherical cap d deep and 1.5 d in radius, each column dug
+     * down to it, 20 ticks before the charge (the client holds the crater, as after earlier bombs on one spot).
+     */
+    private static void digPit(MinecraftServer server, BlockPos o, int d) {
+        double r = 1.5 * d, sphere = (r * r + d * d) / (2.0 * d);
+        for (int x = -(int) r; x <= r; x++)
+            for (int z = -(int) r; z <= r; z++) {
+                double q = x * x + z * z;
+                if (q > r * r) continue;
+                int floor = (int) Math.round(GROUND - d + sphere - Math.sqrt(sphere * sphere - q));
+                if (floor < GROUND) run(server, "fill %d %d %d %d %d %d minecraft:air".formatted(o.getX() + x, floor + 1, o.getZ() + z,
+                        o.getX() + x, GROUND, o.getZ() + z));
+            }
     }
 
     /** Closed room for {@code real … sealed} around floor point {@code o} (the charge): see {@link SandboxCommand#sealed}. */

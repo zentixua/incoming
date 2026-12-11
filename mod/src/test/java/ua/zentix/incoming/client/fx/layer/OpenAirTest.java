@@ -73,4 +73,38 @@ class OpenAirTest {
         assertEquals(OpenAir.REFRESH, n);
         for (int k = 0; k < n; k++) assertEquals((210 + k) % OpenAir.SECTIONS, due[k]);
     }
+
+    /**
+     * A section whose light layer the client's engine replaced (a wall broken, a crater dug: copy-on-write gives the section a
+     * new layer) is due at once, nearest first with the missing ones, not after a whole rotation of
+     * {@link OpenAir#SECTIONS} / {@link OpenAir#REFRESH} frames: until it is reread, dust stays out of the old walls.
+     */
+    @Test
+    void aChangedSectionIsRereadAtOnce() {
+        long key = net.minecraft.core.SectionPos.asLong(3, 4, 5);
+        Object sky = new Object(), lamps = new Object();
+        assertEquals(key, OpenAir.changed(key, sky, sky, lamps, lamps), "unchanged layers keep the slot");
+        assertEquals(~key, OpenAir.changed(key, sky, new Object(), lamps, lamps), "new skylight");
+        assertEquals(~key, OpenAir.changed(key, sky, sky, lamps, new Object()), "new block light");
+        assertEquals(~key, OpenAir.changed(key, sky, null, lamps, lamps), "skylight gone");
+        // a whole window with one section changed far from the eye: planned in the next frame, before any rotation
+        long[] stored = new long[OpenAir.SECTIONS], keys = new long[OpenAir.SECTIONS];
+        int ex = 120, ey = 4, ez = -37, i = 0;
+        int sx0 = OpenAir.start(ex * 16, OpenAir.SIZE_XZ) >> 4, sy0 = OpenAir.start(ey * 16, OpenAir.SIZE_Y) >> 4,
+                sz0 = OpenAir.start(ez * 16, OpenAir.SIZE_XZ) >> 4;
+        for (int sx = sx0; sx < sx0 + OpenAir.SIZE_XZ / 16; sx++)
+            for (int sy = sy0; sy < sy0 + OpenAir.SIZE_Y / 16; sy++)
+                for (int sz = sz0; sz < sz0 + OpenAir.SIZE_XZ / 16; sz++) keys[i++] = net.minecraft.core.SectionPos.asLong(sx, sy, sz);
+        for (long k : keys)
+            stored[OpenAir.slot(net.minecraft.core.SectionPos.x(k), net.minecraft.core.SectionPos.y(k), net.minecraft.core.SectionPos.z(k))] = k;
+        int far = OpenAir.SECTIONS - 1;
+        long k = keys[far];
+        int slot = OpenAir.slot(net.minecraft.core.SectionPos.x(k), net.minecraft.core.SectionPos.y(k), net.minecraft.core.SectionPos.z(k));
+        stored[slot] = OpenAir.changed(k, sky, new Object(), lamps, lamps);
+        int[] due = new int[OpenAir.FILL];
+        int n = OpenAir.plan(keys, stored, ex, ey, ez, 0, due);
+        boolean planned = false;
+        for (int d = 0; d < n; d++) planned |= due[d] == far;
+        assertTrue(planned, "the changed section is due in the next frame");
+    }
 }

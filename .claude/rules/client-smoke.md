@@ -273,6 +273,14 @@ paths:
   than the lattice step (a 6 m street under a grid square wider than 576 m: a bunker-buster's dust at 2 min) holds no dust of
   its own; a raised surface narrower than a sixth of a cell (a tower top, a roof under a large cloud) has the dust of the
   lower ground around it; ground the client has not loaded takes the part's base.
+  Strike smoke and dust are outdoor air: every density of a volume (envelope `heroSmooth`, billows `heroSig`, the crowd's
+  chord `heroCrowd`) × `heroOpen`, the share from `OpenAir`'s skylight (the pall's window, unit 13, bound for `fx_pall`,
+  `fx_pall_hero`, `fx_hero_froxel` and `fx_hero_light`): 1 at skylight 14–15, falling to 0 over `HERO_OPEN_REACH` 3 more
+  blocks (a doorway's reach for a minute-old cloud, presentation, est.), 0 in opaque blocks; the larger of the voxel's own
+  and the trilinear value (a ground face beside a solid voxel keeps its share); past the window 1 (`HeroOpenGlslTest`).
+  Without it the low dust's heightfield floor ran under roofs and the eye fog filled a house beside an impact (sandbox
+  `scenery house`, camera in the room); the scene depth already ends rays at walls and hills. Limit: under a leaf canopy
+  (skylight 13) dust is thinned to two thirds.
   The composite lays the rays' matter in front of a see-through surface (pane, water) when the frame has heroes
   (`PallHeroes` in `fx_pall_composite` `mediumTo`): heroes are marched from the eye, not from the near volume's end, so
   the near-volume split laid a street's smoke behind every pane, tinted, in near-volume cells. The rays hold the
