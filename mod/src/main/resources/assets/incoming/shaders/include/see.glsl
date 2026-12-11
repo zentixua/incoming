@@ -30,3 +30,12 @@ bool seeBehind(float distance, float surface) {
 float seeMediumLight(float light, float tau, float lightFront, float tauFront, float glassLight, float through) {
     return through * light + (1.0 - through) * lightFront + (tauFront - tau) * glassLight;
 }
+
+// The world behind the surface relit (fx_heat): frame V = X + T·W, the world W = (V − X) / T read as shown (clamped to the
+// display's range) and shown again as relit: the frame takes the change the light makes, seen through the surface. The pixel
+// is unchanged where the light adds nothing, whatever the estimate of W: the frame there already holds smoke the pall laid
+// over the surface, and V = X + T·relit drew X alone wherever that smoke made V − X negative (a pale box over a pond, the heat
+// pass's screen rectangle, at a strike on the water; SeeThroughGlslTest).
+float seeRelit(float frame, float through, float world, float shown) {
+    return frame + through * (shown - world);
+}

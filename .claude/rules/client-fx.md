@@ -47,12 +47,12 @@ paths:
   is `SeeThrough.glass`. One surface per pixel (vanilla Fabulous keeps one): a fragment behind it is laid as
   T·light + opacity·X; the pall composite splits its medium at the surface (`mediumTo`: near volume to the surface, the
   rays cut there by the noiseless field and the smoke's mean field); heat shimmer bends only air in front of it; flash and
-  fireball light relight the world behind it, W = (frame − X)/T, never the surface's own light; probes take T; the water
-  decal and the half-resolution upsampler key on g (its reduction keeps one frame pixel's pair). Exact compositing:
+  fireball light relight the world behind, W = (frame − X)/T, taking T×its change (`seeRelit`); probes take T;
+  the water decal and the half-resolution upsampler key on g (its reduction keeps one frame pixel's pair). Exact compositing:
   `SeeThroughGlslTest`. Readers of the surface's distance use g of the distance texture they already sample: the pall
   composite is at 16 samplers, GL's minimum (Apple: exactly 16; CI `tools/shader_samplers_gl.py`): the lightmap
   is the mushroom table's row (`MushroomField.LIGHTMAP_ROW`), the dust's ray-frame read one array (`DwHalfRead`). Limits: smoke between two separate panes takes
-  both tints, mushroom extinction at the pane uses its mean field, two coplanar panes mix across half a
+  both tints, mushroom extinction at the pane uses its mean field, two coplanar panes mix over half a
   half-resolution pixel, an opaque vanilla particle behind a pane hides the layer at the pane, a vanilla particle drawn
   after translucent terrain in front of a pane is looked through with the pane's tint, beyond the near volume (256 m) the
   pall split shares the rays' light by extinction (dark smoke in front of a far pane with lit smoke behind it: 0.25

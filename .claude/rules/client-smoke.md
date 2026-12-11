@@ -207,7 +207,7 @@ paths:
   extinction shares (a clump on a share's boundary split there; a full source always its ten bins: whole clumps or a bin
   count following the clumps regrouped a water strike's mist ring with its landing jets, a ray's transmittance 0.61 in one
   frame at the street camera, `WaterMatterSwitchTest`) and moment-matched to capsules (Gaussian of σ around a segment), five
-  a row, two rows a source while rows last, then one capsule each, shared (`MatterRowsTest`). A capsule reaches where its
+  a row, two rows a source while rows last, then one capsule each, shared (`MatterRowsTest`); a row's bounds end at its sources' `Source.floor` (a burst on water: its surface; front dust: the cover it tore). A capsule reaches where its
   τ across falls to 0.01 (1.5–3σ, `MatterRows.reach`); matter rows take 3 to half-share steps. Each capsule is eroded against
   its own peak and divided by the erosion's mean keep (body 0.568, ends 0.407: its matter whole, `FirePlumeRowTest`);
   against the row's largest peak a bent row's far capsules drew 6–27 % of their matter. Few steps (matter rows, every crossing
