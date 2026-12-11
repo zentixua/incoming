@@ -78,6 +78,11 @@ public final class OpenAir {
     private static int lit;
     /** World section in each window slot ({@link SectionPos#asLong}); {@link Long#MIN_VALUE} — none. */
     private static long[] STORED = new long[SX * SY * SX];
+    /**
+     * The light engine's skylight and block-light layers each slot was read from ({@link #changed}); null for a placeholder or a
+     * section without its own layer.
+     */
+    private static final Object[] SKY_SEEN = new Object[SX * SY * SX], LAMPS_SEEN = new Object[SX * SY * SX];
     private static int refreshAt;
     /** Lower world window corner (blocks), and whether this frame has a window. */
     private static int x0, y0, z0;
@@ -124,6 +129,13 @@ public final class OpenAir {
         for (int sx = sx0; sx < sx0 + SX; sx++)
             for (int sy = sy0; sy < sy0 + SY; sy++)
                 for (int sz = sz0; sz < sz0 + SX; sz++) KEYS[i++] = SectionPos.asLong(sx, sy, sz);
+        for (int k = 0; k < SECTIONS; k++) {
+            long key = KEYS[k];
+            int slot = slot(SectionPos.x(key), SectionPos.y(key), SectionPos.z(key));
+            if (STORED[slot] != key) continue;
+            SectionPos at = SectionPos.of(key);
+            STORED[slot] = changed(key, SKY_SEEN[slot], sky.getDataLayerData(at), LAMPS_SEEN[slot], block.getDataLayerData(at));
+        }
         int n = plan(KEYS, STORED, ex >> 4, ey >> 4, ez >> 4, refreshAt, DUE);
         for (int k = 0; k < n; k++) {
             long key = KEYS[DUE[k]];
@@ -144,6 +156,18 @@ public final class OpenAir {
         MovingLight.overlay(level, ex, ey, ez);
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, 0);
         return ready = true;
+    }
+
+    /**
+     * What a held section's slot stores now: {@code key} while the light engine still holds the layers it was read from, else
+     * {@code ~key}, a section waiting to be read again ({@link #plan}: nearest the eye first), its old light kept until then. The
+     * light engine writes a changed section's light into a copy of its layer ({@code LayerLightSectionStorage.getDataLayerToWrite})
+     * and shows the copy, so a wall or roof a blast broke, a crater it dug, or a chunk that arrived is a new layer object. The
+     * rotation alone ({@link #REFRESH}) took up to {@link #SECTIONS} / {@code REFRESH} frames (seconds at a strike's frame rate) to
+     * see a fresh crater, whose dust stayed hidden in it as in solid ground (strike smoke is outdoor air: {@code hero.glsl heroOpen}).
+     */
+    static long changed(long key, Object skySeen, Object skyNow, Object lampsSeen, Object lampsNow) {
+        return skySeen == skyNow && lampsSeen == lampsNow ? key : ~key;
     }
 
     /**
@@ -196,6 +220,8 @@ public final class OpenAir {
     /** Section (sx, sy, sz) into window slot {@code slot}: from the light engine, or outdoor air while it waits ({@code placeholder}). */
     private static void load(ClientLevel level, LayerLightEventListener sky, LayerLightEventListener block, int sx, int sy, int sz, int slot,
                              boolean placeholder) {
+        SKY_SEEN[slot] = null;
+        LAMPS_SEEN[slot] = null;
         if (placeholder) {
             for (int k = 0; k < 4096; k++) {
                 VOXELS[2 * k] = (byte) 255;
@@ -203,6 +229,9 @@ public final class OpenAir {
             }
         } else {
             fill(level, sky, block, sx, sy, sz);
+            SectionPos at = SectionPos.of(sx, sy, sz);
+            SKY_SEEN[slot] = sky.getDataLayerData(at);
+            LAMPS_SEEN[slot] = block.getDataLayerData(at);
         }
         int tx = Math.floorMod(sx, SX) * 16, ty = Math.floorMod(sy, SY) * 16, tz = Math.floorMod(sz, SX) * 16;
         int lamps = 0;

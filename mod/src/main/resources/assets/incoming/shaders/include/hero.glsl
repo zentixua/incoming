@@ -282,10 +282,32 @@ vec2 heroLowGround(vec3 p) {
     return g;
 }
 
+// Strike smoke and dust are outdoor air: their share at eye-relative p from Minecraft's skylight in the eye's window
+// (client/fx/layer/OpenAir, pall.glsl PALL_OPEN_SIZE). Inside an opaque block (a wall, a roof, a hill's ground) skylight is 0 and
+// nothing stands there; behind a doorway or a window hole skylight falls a level a block, and a cloud living a minute or two reaches
+// HERO_OPEN_REACH blocks into the room (presentation, est.: the pall's haze, hours old, fills a room by skylight / 15, pallOpen;
+// a room of a house beside a cruise missile's impact stood in its skirt's full fog). Under open sky, eaves and a leaf canopy (15,
+// 14) the whole. Linear between the window's voxels for an opening's gradient, and at least its own voxel's share: a blend with
+// the solid voxel under the ground would thin a skirt's lowest half-block to a clear gap. Past the window the whole: rooms far
+// from the eye are behind their walls, and the low dust lies on the ground it reads (heroGround)
+const float HERO_OPEN_REACH = 3.0;
+float heroOpenShare(float sky) {
+    return clamp((sky * 15.0 - 14.0) / HERO_OPEN_REACH + 1.0, 0.0, 1.0);
+}
+
+float heroOpen(vec3 p) {
+    if (PallOpenAt.w < 0.5) return 1.0;
+    vec3 q = p - PallOpenAt.xyz;
+    if (any(lessThan(q, vec3(0.0))) || any(greaterThanEqual(q, PALL_OPEN_SIZE))) return 1.0;
+    float own = texelFetch(PallOpen, (ivec3(floor(q)) + ivec3(PallOpenWrap)) % ivec3(PALL_OPEN_SIZE), 0).r;
+    float lin = texture(PallOpen, (q + PallOpenWrap) / PALL_OPEN_SIZE).r;
+    return max(heroOpenShare(own), heroOpenShare(lin));
+}
+
 // heroSmooth's cap reaches the billows' extent (the screen grid's envelope samples)
 bool gReach = false;
 // noise-free extinction of the hero's three parts (cap, stem, skirt), 1/block
-vec3 heroSmooth(vec3 p) {
+vec3 heroSmoothAll(vec3 p) {
     if (gMatter) {
         float pk;
         return vec3(matterSmooth(p, pk), 0.0, 0.0);
@@ -310,6 +332,11 @@ vec3 heroSmooth(vec3 p) {
         s.z += heroT(14).y * max(1.0 - k * k, 0.0);
     }
     return s;
+}
+
+// heroSmoothAll in outdoor air (heroOpen)
+vec3 heroSmooth(vec3 p) {
+    return heroSmoothAll(p) * heroOpen(p);
 }
 
 float heroSmoothSum(vec3 p) {
@@ -916,7 +943,9 @@ vec3 heroSig(vec3 p, float cone, out float sg) {
             }
         }
     }
-    return sig;
+    float open = heroOpen(p);
+    sg *= open;
+    return sig * open;
 }
 
 vec4 heroStep(vec3 p, float cone) {
@@ -1000,15 +1029,18 @@ vec4 heroMarch(int k, vec3 dir, float ta, float tb, float jitter, int steps, boo
 
 // a crossing past the pixel's samples (gCrowd): the loaded cloud's noise-free depth along the ray (heroChord) in one sample at its
 // deepest part's depth-weighted place, lit by that part's matter there without billow light samples
-void heroCrowd() {
-    float d = max(gChSig, 1e-4);
+void heroCrowd(vec3 dir) {
+    gChAt = max(gChAt, 0.0);
+    // the noise-free chord in outdoor air at its deepest place (heroOpen)
+    float open = heroOpen(dir * gChAt);
+    gChTau *= open;
+    float d = max(gChSig, 1e-4) * open;
     gCrowdSig = vec3(0.0);
     gCrowdSg = 0.0;
     if (gChKind < 0.5) gCrowdSig.x = d;
     else if (gChKind < 1.5) gCrowdSig.y = d;
     else if (gChKind < 2.5) gCrowdSig.z = d;
     else gCrowdSg = d;
-    gChAt = max(gChAt, 0.0);
     gCrowd = true;
     gHeroFine = false;
 }
@@ -1387,7 +1419,7 @@ vec4 heroGridCell(vec3 dir, float t0, float t1, float jitter, vec2 ndc, int k) {
         if (gMatter && !gPlume) {
             // a matter row: its noise-free law over the span, lit once at its deepest place (heroCrowd, as past a pixel's samples)
             if (gChTau <= 1e-6) continue;
-            heroCrowd();
+            heroCrowd(dir);
             r = heroStep(dir * gChAt, gChAt * gPixel);
             tau = gChTau;
             gCrowd = false;
@@ -1479,7 +1511,7 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
             if (gMatter && gChTau >= 0.0) {
                 // a matter row past the pixel's samples: its noise-free Gaussian law along the ray, lit once
                 if (gChTau <= 1e-5) continue;
-                heroCrowd();
+                heroCrowd(dir);
                 steps = 1;
             } else {
                 // a cloud past them: two stratified samples over its parts' span, lit by the light cache alone (its billows

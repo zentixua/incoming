@@ -1332,6 +1332,20 @@ final class Sandbox {
                     return;
                 }
                 if (c.block()) buildBlock(server, BlockPos.containing(site));
+                if (c.pit() > 0) {
+                    // a bowl: a spherical cap of the depth and 1.5 depths' radius, each column dug down to it
+                    BlockPos o = BlockPos.containing(site);
+                    int d = c.pit();
+                    double r = 1.5 * d, sphere = (r * r + d * d) / (2.0 * d);
+                    for (int x = -(int) r; x <= r; x++)
+                        for (int z = -(int) r; z <= r; z++) {
+                            double q = x * x + z * z;
+                            if (q > r * r) continue;
+                            int floor = (int) Math.round(GROUND - d + sphere - Math.sqrt(sphere * sphere - q));
+                            if (floor < GROUND) run(server, "fill %d %d %d %d %d %d minecraft:air".formatted(o.getX() + x, floor + 1, o.getZ() + z,
+                                    o.getX() + x, GROUND, o.getZ() + z));
+                        }
+                }
                 if (c.masonry()) {
                     BlockPos o = BlockPos.containing(site);
                     run(server, "fill %d %d %d %d %d %d minecraft:air".formatted(o.getX() - 11, o.getY() + 6, o.getZ() - 3,
@@ -1341,7 +1355,7 @@ final class Sandbox {
                 }
                 SandboxStrikes.detonate(server.overworld(), c.weapon(),
                         c.houses() ? at.add(8, 0, 5) : c.roof() ? at.add(8, 6, 0) : c.masonry() ? at.add(-8, 8, 0)
-                                : c.block() ? at.add(-4, 1, 3.5) : at);
+                                : c.block() ? at.add(-4, 1, 3.5) : c.pit() > 0 ? at.add(0, -c.pit(), 0) : at);
                 return;
             }
             if (c.near()) {

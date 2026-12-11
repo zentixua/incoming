@@ -25,7 +25,7 @@ import java.util.Locale;
  *   a slab over the void;</li>
  *   <li>{@code house <height> [half-width] [top]} — a stone brick house under the point (height 0 — remove), by
  *       default 21×21 blocks; top — the roof block ({@code coarse_dirt} — a garden roof with loose earth);</li>
- *   <li>{@code real <weapon> [deck <m> | houses | roof]} — a real warhead explosion on the server (crater, fires, debris)
+ *   <li>{@code real <weapon> [deck <m> | houses | roof | pit <m>]} — a real warhead explosion on the server (crater, fires, debris)
  *   at a new place; {@code deck} — a strike at the middle of a bridge: a stone deck that many meters above a riverbed with water (slab
  *   breach); {@code houses} — at the plank house of the {@code debris} scene (houses and oaks nearby): what catches fire and how it smokes;
  *   {@code roof} — the same houses, a strike at the middle of the plank roof: where it falls and where the fuel burns; {@code masonry} — the same houses,
@@ -162,8 +162,10 @@ record SandboxCommand(Verb verb, List<String> args) {
                 if (verb == Verb.REAL) {
                     if (town() || field() ? args.size() > 3 || args.size() == 3 && !args.get(2).matches("([1-9]|1[0-2])")
                             : houses() || roof() || masonry() || block() || sealed() || paved() ? args.size() != 2
+                            : pit() > 0 ? pit() < 2 || pit() > 30
                             : args.size() > 1 && (args.size() != 3 || !List.of("deck", "concrete").contains(args.get(1)) || number(2) < 1 || number(2) > 6)) {
-                        throw new IllegalArgumentException("real <weapon> [deck|concrete <1–6 m> | houses | roof | masonry | town [1–12] | field [1–12] | block | sealed | paved]");
+                        throw new IllegalArgumentException("real <weapon> [deck|concrete <1–6 m> | houses | roof | masonry | town [1–12] | field [1–12] | block | sealed | paved"
+                                + " | pit <2–30 m>]");
                     }
                     break;
                 }
@@ -412,6 +414,15 @@ record SandboxCommand(Verb verb, List<String> args) {
     /** {@code real … deck <m>}: thickness of the bridge deck, m; 0 — a strike on the ground. */
     int deck() {
         return verb == Verb.REAL && args.size() == 3 && List.of("deck", "concrete").contains(args.get(1)) ? (int) number(2) : 0;
+    }
+
+    /**
+     * {@code real <weapon> pit <m>}: the depth of a bowl dug at the point before the strike (radius 1.5 depths), the charge on its
+     * floor: a deep crater as many bunker-busters at one spot leave it, its dust seen from inside ({@code cam 0 2 0 0} looks
+     * down from the bowl's middle, {@code cam 6 -8 0 -10} stands on its slope 8 m under the ground).
+     */
+    int pit() {
+        return verb == Verb.REAL && args.size() == 3 && args.get(1).equals("pit") ? (int) number(2) : 0;
     }
 
     /** A metre of concrete resting on the existing earth, for supported-surface comparisons. */

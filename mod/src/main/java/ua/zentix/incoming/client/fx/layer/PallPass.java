@@ -1244,6 +1244,8 @@ public final class PallPass {
             hl.safeGetUniform("PallHeroes").set((float) f.heroCount);
             hl.safeGetUniform("PallSun").set(f.sun.x, f.sun.y, f.sun.z, f.sun.w);
             hl.safeGetUniform("SmokeBalls").set(f.smokeBalls);
+            // the envelopes toward the lights are outdoor air as the volumes' matter (hero.glsl heroOpen)
+            if (submits(hl, warming)) OpenAir.bind(hl, open, warming);
             quad(hl, false, warming);
         }
         boolean heroCache = heroLit && !warming;
