@@ -202,17 +202,39 @@ public final class Route {
         if (t.radius() <= 0 || hl < 1e-3) return remaining(pos, target);
         List<Vec3> ahead = new ArrayList<>(points.subList(next, points.size()));
         ahead.add(target);
-        return flown(ahead, pos, hx / hl, hz / hl, t);
+        return flown(ahead, pos, hx / hl, hz / hl, t, null);
     }
 
     /** {@link #flown} without turn points: the turn onto {@code target}, then straight. */
     public static double flownDirect(Vec3 pos, Vec3 heading, Vec3 target, Turning t) {
         double hx = heading.x, hz = heading.z, hl = Math.sqrt(hx * hx + hz * hz);
         if (t.radius() <= 0 || hl < 1e-3) return horizontal(pos, target);
-        return flown(List.of(target), pos, hx / hl, hz / hl, t);
+        return flown(List.of(target), pos, hx / hl, hz / hl, t, null);
     }
 
-    private static double flown(List<Vec3> ahead, Vec3 pos, double hx, double hz, Turning t) {
+    /**
+     * Where the final straight onto {@code target} begins on the path as flown ({@link #flown}): past the last turn
+     * point, at the end of the turn onto the target. A craft still turning, or leading a corner over 90°, arrives along
+     * the tangent from its turn circle, not along the line from the last point or from where it is now. The last
+     * remaining point without a heading or a radius ({@code pos} without points).
+     */
+    public Vec3 lineStart(Vec3 pos, Vec3 heading, Vec3 target, Turning t) {
+        double hx = heading.x, hz = heading.z, hl = Math.sqrt(hx * hx + hz * hz);
+        if (t.radius() <= 0 || hl < 1e-3) return finished() ? pos : points.getLast();
+        List<Vec3> ahead = new ArrayList<>(points.subList(next, points.size()));
+        ahead.add(target);
+        double[] line = new double[2];
+        flown(ahead, pos, hx / hl, hz / hl, t, line);
+        return new Vec3(line[0], target.y, line[1]);
+    }
+
+    /** {@link #lineStart} without turn points. */
+    public static Vec3 lineStartDirect(Vec3 pos, Vec3 heading, Vec3 target, Turning t) {
+        return direct().lineStart(pos, heading, target, t);
+    }
+
+    /** {@code line}, when given: receives where the final straight begins (x, z). */
+    private static double flown(List<Vec3> ahead, Vec3 pos, double hx, double hz, Turning t, double @Nullable [] line) {
         double radius = t.radius(), len = 0, x = pos.x, z = pos.z, dx = hx, dz = hz;
         for (int i = 0; i < ahead.size(); i++) {
             Vec3 q = ahead.get(i);
@@ -232,12 +254,16 @@ public final class Route {
                 // margin passed by the corner model above): the craft cannot turn onto it and flies out to the turn's
                 // reach and back, as the reapproach does; within the reattack range it dives straight.
                 double out = flyOut(x, z, dx, dz, q.x, q.z, t);
-                if (out <= 0) return len + Math.hypot(q.x - x, q.z - z);
+                if (out <= 0) return straight(len, x, z, q, line);
                 len += out;
                 x += dx * out;
                 z += dz * out;
                 arc = turnThenStraight(x, z, dx, dz, q.x, q.z, radius);
-                if (arc == null) return len + Math.hypot(q.x - x, q.z - z);
+                if (arc == null) return straight(len, x, z, q, line);
+            }
+            if (last && line != null) {
+                line[0] = q.x - arc[1] * arc[3];
+                line[1] = q.z - arc[2] * arc[3];
             }
             len += arc[0];
             dx = arc[1];
@@ -309,18 +335,13 @@ public final class Route {
         return along + Math.sqrt(Math.max(0, along * along - d2 + reach * reach));
     }
 
-    /**
-     * Where the straight onto {@code target} begins when flown from {@code pos} on {@code heading} with turn radius
-     * {@code radius} (the end of the turn onto it, {@link #flown}): a craft still turning off its heading arrives along
-     * the tangent from its turn circle, not along the line from where it is now. {@code pos} without a heading or a
-     * radius, or with the target inside the turn circle.
-     */
-    public static Vec3 lineStart(Vec3 pos, Vec3 heading, Vec3 target, double radius) {
-        double hl = Math.sqrt(heading.x * heading.x + heading.z * heading.z);
-        if (radius <= 0 || hl < 1e-3) return pos;
-        double[] arc = turnThenStraight(pos.x, pos.z, heading.x / hl, heading.z / hl, target.x, target.z, radius);
-        if (arc == null) return pos;
-        return new Vec3(target.x - arc[1] * arc[3], pos.y, target.z - arc[2] * arc[3]);
+    /** Straight from (x, z) to {@code q} after {@code len}: the final straight begins here. */
+    private static double straight(double len, double x, double z, Vec3 q, double @Nullable [] line) {
+        if (line != null) {
+            line[0] = x;
+            line[1] = z;
+        }
+        return len + Math.hypot(q.x - x, q.z - z);
     }
 
     /**

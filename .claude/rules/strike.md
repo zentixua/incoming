@@ -35,9 +35,9 @@ paths:
   `client/ClientWeaponSpec`. No weapon `switch` outside command-name parsing. `WeaponSpecTest`.
 - `ChunkTickets`/`FlightTickets` (own `TicketType`s): projectile own/ahead chunks (ready only); target area loads early
   in background and ticks only for the last `AREA_TICK_LEAD` ticks (Lancet: whole circle); a missile also holds its last
-  512 route blocks entity-ticking (`approach`; past the last route point along the straight its turn onto the
-  target ends in, `Route.lineStart`: a round still turning off its scattered heading arrives up to 20° off the line
-  from where it is) when a player is at the target, so it is visible even under short
+  512 route blocks entity-ticking (`approach`; back from the aim along the final straight as flown,
+  `Route.lineStart`: a round still turning off its scattered heading or leading a corner over 90° arrives up to 20°
+  off the line from its last route point or from where it is) when a player is at the target, so it is visible even under short
   simulation distance; salvos share strip areas (`holdApproach`); all strips together load ≤ `approachCap` chunks
   per world: one salvo's whole fan (its ±35° heading scatter `SalvoData.HEADING_SCATTER` plus lanes), so every round
   of a watched salvo at one point gets its strip (`ApproachCapTest`, `missileSalvoEntersWorldAtApproachEdge`); spread

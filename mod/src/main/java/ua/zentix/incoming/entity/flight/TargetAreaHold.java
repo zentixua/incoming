@@ -47,12 +47,12 @@ public final class TargetAreaHold {
      * @param size  area size: {@link FlightTickets} ticket level
      * @param ticks area should tick: projectile in final approach seconds
      * @param route projectile route (lane follows it backward from target), or null
-     * @param heading projectile heading, and {@code turnRadius} its turn radius: the strip of a projectile still turning
-     *                onto the target follows the straight it will arrive on ({@link Route#lineStart})
+     * @param heading projectile heading, and {@code turning} how it turns: the strip runs back from the target along the
+     *                straight it will arrive on ({@link Route#lineStart})
      * @param age   projectile age, ticks: used for once-per-second updates
      */
     public void hold(ServerLevel level, UUID owner, Vec3 pos, Vec3 aim, double preload, int size, boolean ticks, double visibleLeg,
-                     WeaponSpec spec, @Nullable Route route, Vec3 heading, double turnRadius, int age) {
+                     WeaponSpec spec, @Nullable Route route, Vec3 heading, Route.Turning turning, int age) {
         if (area != null && area.getChessboardDistance(new ChunkPos(BlockPos.containing(aim))) >= 2) release(level, owner);
         boolean taken = false;
         if (area == null && pos.distanceTo(aim) <= preload) {
@@ -67,7 +67,7 @@ public final class TargetAreaHold {
             FlightTickets.hold(level, area, this.size, owner, false, false);
             ticking = true;
         }
-        if (area != null && visibleLeg > 0 && (taken || age % 20 == 0)) updateApproach(level, owner, pos, aim, visibleLeg, spec, route, heading, turnRadius);
+        if (area != null && visibleLeg > 0 && (taken || age % 20 == 0)) updateApproach(level, owner, pos, aim, visibleLeg, spec, route, heading, turning);
     }
 
     /**
@@ -76,26 +76,25 @@ public final class TargetAreaHold {
      * retry in one second.
      */
     private void updateApproach(ServerLevel level, UUID owner, Vec3 pos, Vec3 aim, double visibleLeg, WeaponSpec spec, @Nullable Route route,
-                                Vec3 heading, double turnRadius) {
+                                Vec3 heading, Route.Turning turning) {
         if (!FlightTickets.watched(level, aim, visibleLeg)) {
             FlightTickets.releaseApproach(level, approach, owner);
             approach = List.of();
             return;
         }
         if (!approach.isEmpty()) return;
-        // Backward along projectile path: target, waypoints from last (entry point) to nearest, projectile itself. Past
-        // the last waypoint the final straight begins where the turn onto the target ends: a salvo round still turning
-        // off its scattered launch heading 2400 blocks out arrives up to 20° off the line from where it is, past the
-        // strip's 3-chunk width (missileSalvoEntersWorldAtApproachEdge).
+        // Backward along projectile path: target, the start of the final straight, waypoints from last (entry point) to
+        // nearest, projectile itself. The final straight begins where the turn onto the target ends (Route#lineStart): a
+        // salvo round still turning off its scattered heading, or leading a corner over 90°, arrives up to 20° off the
+        // line from the last point or from where it is, past the strip's 3-chunk width
+        // (missileSalvoEntersWorldAtApproachEdge).
         List<Vec3> path = new ArrayList<>();
         path.add(aim);
-        if (route != null && !route.finished()) {
-            List<Vec3> pts = route.points();
-            for (int i = pts.size() - 1; i >= route.index(); i--) path.add(pts.get(i));
-        } else {
-            Vec3 start = Route.lineStart(pos, heading, aim, turnRadius);
-            if (start.distanceToSqr(pos) > 1) path.add(start);
-        }
+        Route r = route != null ? route : Route.direct();
+        Vec3 start = r.lineStart(pos, heading, aim, turning);
+        if (start.distanceToSqr(aim) > 1) path.add(start);
+        List<Vec3> pts = r.points();
+        for (int i = pts.size() - 1; i >= r.index(); i--) path.add(pts.get(i));
         path.add(pos);
         List<ChunkPos> centres = FlightTickets.approach(path, visibleLeg);
         if (FlightTickets.holdApproach(level, centres, owner, FlightTickets.approachCap(spec))) approach = centres;

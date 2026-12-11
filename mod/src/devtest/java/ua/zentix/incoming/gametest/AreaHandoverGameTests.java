@@ -184,7 +184,7 @@ public final class AreaHandoverGameTests {
     // Use the entity's real TargetAreaHold without ticking guidance: area readiness and phase stay fixed during handovers.
     private static void hold(StrikeProjectile p, Vec3 aim, boolean ticks) {
         TargetAreaHold area = field(p, StrikeProjectile.class, "aimArea", TargetAreaHold.class);
-        area.hold((ServerLevel) p.level(), p.getUUID(), p.position(), aim, 2000, 2, ticks, 64, WeaponSpec.MISSILE, null, Vec3.ZERO, 0, 1);
+        area.hold((ServerLevel) p.level(), p.getUUID(), p.position(), aim, 2000, 2, ticks, 64, WeaponSpec.MISSILE, null, Vec3.ZERO, Route.Turning.of(0), 1);
     }
 
     @SuppressWarnings("unchecked")
