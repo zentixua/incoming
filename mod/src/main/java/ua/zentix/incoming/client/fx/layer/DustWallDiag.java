@@ -43,8 +43,9 @@ public final class DustWallDiag {
     /** False: layer quads and source probes read no dust in front of them (pall_front.glsl dustWallThrough). */
     public static volatile boolean frontDust = true;
     /**
-     * Layer quads behind strike smoke (pall_front.glsl heroFrontShare): 1 the pixel's own transmittance by the grid's depth share
-     * (shipped), 0 the grid cells' mean alone, 2 the two on alternate ticks of the level (A/B frames one tick apart in one take).
+     * Layer quads behind strike smoke: 1 the pixel's own transmittance by the share of the volumes' boxes in front (fx.fsh heroFront,
+     * shipped), 0 the grid cells' mean (pall_front.glsl heroFrontThrough), 2 the two on alternate ticks of the level (A/B frames
+     * one tick apart in one take).
      */
     public static volatile int heroFront = 1;
     /**

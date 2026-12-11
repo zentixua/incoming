@@ -54,37 +54,15 @@ uniform vec4 HeroFrontF;
 uniform vec2 HeroFrontFrame;
 
 // Share of light from eye-relative p that the strike volumes in front of it pass: the screen grid's sums at p's pixel and view
-// depth, as the volumes' ray reads them (heroGridTo; the cells' mean, not the carve's billows). Without a grid this frame, 1
+// depth, as the volumes' ray reads them (heroGridTo; the cells' mean, not the carve's billows). Without a grid this frame, 1.
+// Source probes take it; layer quads take the frame's own transmittance at their pixel (fx.fsh heroFront), this only as the
+// diagnostic DustWallDiag.heroFront 0
 float heroFrontThrough(vec3 p) {
     if (HeroFrontF.w < 0.5) return 1.0;
     vec4 clip = DwViewProj * vec4(p, 1.0);
     if (clip.w <= 0.0) return 1.0;
     vec2 uv = clamp(clip.xy / clip.w * 0.5 + 0.5, vec2(0.0), vec2(1.0));
     return clamp(froxelNear(HeroFront, HeroFrontF, uv * HeroFrontFrame, clip.w).a, 0.0, 1.0);
-}
-
-// Share of the strike volumes' optical depth at eye-relative p's pixel that lies in front of p: the screen grid's depth at p over
-// its depth up to the world behind that pixel (scene: Sampler1 distance). The grid gives where along the ray the matter lies, never
-// how much: its 12-16 px cells hold a cell's average, so a layer quad veiled by the cells' amount inside a billowed cloud drew the
-// cells' flat light with its own straight edges (the column's foot in its launch cloud). fx.fsh takes the amount at the quad's
-// own pixel, the frame's transmittance there as the carve resolves it, and veils the quad by this share of it. Below 0: no
-// strike volume at the pixel (nothing veils the quad)
-float heroFrontShare(sampler2D scene, vec3 p) {
-    if (HeroFrontF.w < 0.5 || HeroFrontF.w > 1.5) return -1.0;
-    vec4 clip = DwViewProj * vec4(p, 1.0);
-    float len = length(p);
-    if (clip.w <= 0.0 || len < 1e-3) return -1.0;
-    vec2 uv = clamp(clip.xy / clip.w * 0.5 + 0.5, vec2(0.0), vec2(1.0));
-    vec2 pixel = uv * HeroFrontFrame;
-    float whole = clamp(froxelNear(HeroFront, HeroFrontF, pixel, HeroFrontF.z).a, 0.0, 1.0);
-    if (whole > 0.999) return -1.0;
-    // the world behind the pixel, as view-axis depth along p's ray (clip.w / len: axis depth per metre of distance)
-    ivec2 size = textureSize(scene, 0);
-    float world = pallScene(texelFetch(scene, ivec2(min(uv * vec2(size), vec2(size - 1))), 0).r) * clip.w / len;
-    float behind = clamp(froxelNear(HeroFront, HeroFrontF, pixel, min(world, HeroFrontF.z)).a, 0.0, 1.0);
-    float before = clamp(froxelNear(HeroFront, HeroFrontF, pixel, clip.w).a, 0.0, 1.0);
-    if (!(world > clip.w) || behind > 0.999) behind = whole;
-    return clamp(log(max(before, 1e-6)) / log(min(behind, 0.999)), 0.0, 1.0);
 }
 
 // outdoor-air share at p (pall.glsl: pallOpen), outside-window terrain from first available slot map

@@ -1013,6 +1013,8 @@ public final class PallPass {
         if (heroes) s.safeGetUniform("HeroFrontF").set(FRONT_GRID.x, FRONT_GRID.y, FRONT_GRID.z, heroFrontMode());
         else s.safeGetUniform("HeroFrontF").set(0f, 0f, 0f, 0f);
         s.safeGetUniform("HeroFrontFrame").set((float) Math.max(frontGridW, 1), (float) Math.max(frontGridH, 1));
+        // the strike volumes in the table on unit 11 (fx.fsh heroFront: their boxes in front of a layer quad); 0 without a grid
+        s.safeGetUniform("HeroFrontN").set(heroes ? (float) front.heroCount : 0f);
         int unit = GlStateManager._getActiveTexture();
         GlStateManager._activeTexture(GL13.GL_TEXTURE0 + HERO_FRONT_UNIT);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, heroes ? frontGrid : fallback);
@@ -1023,7 +1025,7 @@ public final class PallPass {
         ProgramManager.glUseProgram(program);
     }
 
-    /** HeroFrontF.w (pall_front.glsl): 1 the pixel's amount by the grid's depth share, 2 the grid cells' mean (diagnostic). */
+    /** HeroFrontF.w (pall_front.glsl): 1 layer quads by fx.fsh heroFront, 2 by the grid cells' mean (diagnostic). */
     private static float heroFrontMode() {
         int mode = DustWallDiag.heroFront;
         if (mode == 2) {

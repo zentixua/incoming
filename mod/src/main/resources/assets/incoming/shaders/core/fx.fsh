@@ -1,6 +1,7 @@
 #version 330
 
 #moj_import <incoming:pall.glsl>
+#moj_import <incoming:hero_list.glsl>
 #moj_import <incoming:bloom.glsl>
 #moj_import <incoming:see.glsl>
 
@@ -55,7 +56,13 @@ in float fog;
 in float nearest;
 in float opacity;
 in float pallFront;
-in float heroShare;
+// the square's place relative to the eye (fx.vsh: its real one)
+in vec3 eyeAt;
+// the strike volumes in front of a square (PallPass.bindFront): the frame's table with their boxes and tile lists (hero_list.glsl),
+// how many volumes it holds (0: none this frame) and the screen grid's slicing (w 2: the diagnostic grid cells' mean in fx.vsh)
+uniform sampler2D Sampler11;
+uniform float HeroFrontN;
+uniform vec4 HeroFrontF;
 // glow (FxBloom): how many times brighter than shown the light is; 0 — does not glow
 in float emitGain;
 // 1 — a spot of small glow (FxBloom.spots): halo far/glow by the formula at any size, colour — linear light
@@ -443,6 +450,25 @@ float veilBefore(float scene, float a) {
     return min((1.0 - exp(-depth)) / a, 1.0);
 }
 
+// Share of light from the square at this pixel that the strike volumes in front of it pass: the pixel's own transmittance on the
+// frame (to the world behind it, as the volumes' ray and carve resolve it: billows and gaps at this pixel) to the power of the
+// share of the volumes lying in front of the square on this pixel's ray, by the length of their boxes in front over their length
+// up to the world (hero_list.glsl heroBoxesTo, as the pall composite splits them at a see-through surface). The screen grid's
+// sums at the square's depth (pall_front.glsl heroFrontThrough) gave both the amount, a 12-16 px cell's mean, and the place in
+// depth, a slice ~190 m deep at 1.5 km against a 24 m launch cloud: the ICBM column's foot in its launch cloud became a flat
+// light patch with the column's straight edges, behind the cloud or in front of it by where its depth fell in a slice. Where the
+// frame holds no strike smoke at the pixel, 1
+float heroFront(vec2 frag, float through) {
+    if (HeroFrontN < 0.5 || HeroFrontF.w > 1.5 || through > 0.999) return 1.0;
+    float len = length(eyeAt);
+    if (len < 1e-3 || viewDistance <= 0.0) return 1.0;
+    float world = pallScene(texture(Sampler1, frag / ScreenSize).r) * len / viewDistance;
+    if (!(world > len)) return 1.0;
+    vec4 boxes = heroBoxesTo(Sampler11, eyeAt / len, frag / ScreenSize * 2.0 - 1.0, len, len, world, int(HeroFrontN + 0.5));
+    if (boxes.z <= 0.0) return 1.0;
+    return pow(max(through, 1e-4), boxes.x / boxes.z);
+}
+
 void main() {
     // derivatives — before the branch (outside it they are defined for all pixels)
     vec2 dx = dFdx(texCoord0), dy = dFdy(texCoord0);
@@ -518,11 +544,7 @@ void main() {
         vec4 frame = texture(Sampler6, frag / ScreenSize);
         // invalid pall pixel (NaN, infinity) — there is no pall in front of the square: NaN would give a black square
         if (!pallValid(frame)) frame = vec4(0.0, 0.0, 0.0, 1.0);
-        // the strike volumes in front of the square: the pixel's own transmittance (the carve's billows and gaps at this pixel), its
-        // share in front by the screen grid's depth layout (heroShare); interpolated, a share between vertices with and without
-        // volume stays at or above 0 on the side that has it
-        float heroes = heroShare > 0.0 ? pow(max(frame.a, 1e-4), heroShare) : 1.0;
-        float front = max(pallFront * heroes, frame.a);
+        float front = max(pallFront * heroFront(frag, frame.a), frame.a);
         vec3 before = mix(PallAmbient.rgb, frame.rgb / max(1.0 - frame.a, 1e-3), smoothstep(0.02, 0.15, 1.0 - frame.a));
         color.rgb = color.rgb * front + color.a * before * (1.0 - front);
         glow *= front;

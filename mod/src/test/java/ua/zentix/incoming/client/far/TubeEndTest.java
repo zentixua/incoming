@@ -220,4 +220,32 @@ class TubeEndTest {
         for (int k = 1; k < n; k++) held += 0.5 * (taus[k] + taus[k - 1]) * (xs[k] - xs[k - 1]);
         return held;
     }
+
+    /**
+     * The drawn end's opacity along it (depth linear between its nodes) against the law's Gaussian tube end, at every centre depth a
+     * trail or column draws: nodes spaced evenly along it put an ICBM column's (τ₀ 200) fade into one piece, opacity off by 0.35.
+     */
+    @Test
+    void endFadesAsTheGaussianAtEveryDepth() {
+        double worst = 0, most = 0;
+        for (double lt = Math.log(0.02); lt <= Math.log(RibbonNoise.TAU_MAX); lt += 0.05) {
+            double tau = Math.exp(lt), e = RibbonNoise.edge(tau);
+            for (int k = 0; k < RibbonNoise.END_PIECES; k++)
+                assertTrue(RibbonNoise.endAt(k + 1, tau) > RibbonNoise.endAt(k, tau), "nodes in order at τ₀ " + tau);
+            for (int i = 0; i <= 400; i++) {
+                double x = e * i / 400, drawn = 0;
+                for (int k = 0; k < RibbonNoise.END_PIECES; k++) {
+                    double a = RibbonNoise.endAt(k, tau), b = RibbonNoise.endAt(k + 1, tau);
+                    if (x < a || x > b) continue;
+                    double f = (x - a) / (b - a);
+                    drawn = tau * ((1 - f) * RibbonNoise.endShare(k, tau) + f * RibbonNoise.endShare(k + 1, tau));
+                    break;
+                }
+                worst = Math.max(worst, Math.abs(Math.exp(-drawn) - Math.exp(-tau * Math.exp(-0.5 * x * x))));
+            }
+            most = Math.max(most, RibbonNoise.endMatter(tau) / Math.sqrt(Math.PI / 2));
+        }
+        assertTrue(worst < 0.07, "opacity off the Gaussian's by " + worst);
+        assertTrue(most < 1.4, "an end's matter over the Gaussian's: " + most);
+    }
 }
