@@ -282,14 +282,16 @@ vec2 heroLowGround(vec3 p) {
     return g;
 }
 
-// Strike smoke and dust are outdoor air: their share at eye-relative p from Minecraft's skylight in the eye's window
-// (client/fx/layer/OpenAir, pall.glsl PALL_OPEN_SIZE). Inside an opaque block (a wall, a roof, a hill's ground) skylight is 0 and
-// nothing stands there; behind a doorway or a window hole skylight falls a level a block, and a cloud living a minute or two reaches
-// HERO_OPEN_REACH blocks into the room (presentation, est.: the pall's haze, hours old, fills a room by skylight / 15, pallOpen;
-// a room of a house beside a cruise missile's impact stood in its skirt's full fog). Under open sky, eaves and a leaf canopy (15,
-// 14) the whole. Linear between the window's voxels for an opening's gradient, and at least its own voxel's share: a blend with
-// the solid voxel under the ground would thin a skirt's lowest half-block to a clear gap. Past the window the whole: rooms far
-// from the eye are behind their walls, and the low dust lies on the ground it reads (heroGround)
+// Strike smoke and dust are outdoor air: their share at eye-relative p from the eye's window (client/fx/layer/OpenAir, its B
+// channel, pall.glsl PALL_OPEN_SIZE): the whole above the column's dust surface, which leaves and air let through as they let the
+// low dust's own ground (a forest floor under a closed canopy, skylight 11 or less); below it the voxel's skylight. Inside an
+// opaque block (a wall, a roof, a hill's ground) that is 0 and nothing stands there; behind a doorway or a window hole skylight
+// falls a level a block, and a cloud living a minute or two reaches HERO_OPEN_REACH blocks into the room (presentation, est.:
+// the pall's haze, hours old, fills a room by skylight / 15, pallOpen; a room of a house beside a cruise missile's impact stood
+// in its skirt's full fog). Linear between the window's voxels for an opening's gradient (clamped half a voxel inside the window:
+// the texture repeats, and past that the blend reached the opposite face), and at least its own voxel's share: a blend with the
+// solid voxel under the ground would thin a skirt's lowest half-block to a clear gap. Past the window the whole: rooms far from
+// the eye are behind their walls, and the low dust lies on the ground it reads (heroGround)
 const float HERO_OPEN_REACH = 3.0;
 float heroOpenShare(float sky) {
     return clamp((sky * 15.0 - 14.0) / HERO_OPEN_REACH + 1.0, 0.0, 1.0);
@@ -300,8 +302,8 @@ float heroOpen(vec3 p) {
     vec3 q = p - PallOpenAt.xyz;
     if (any(lessThan(q, vec3(0.0))) || any(greaterThanEqual(q, PALL_OPEN_SIZE))) return 1.0;
     // its own voxel at the voxel's centre (the texture repeats: no integer wrap, whose modulo cost a few KB of AMD code a call)
-    float own = textureLod(PallOpen, (floor(q) + 0.5 + PallOpenWrap) / PALL_OPEN_SIZE, 0.0).r;
-    float lin = textureLod(PallOpen, (q + PallOpenWrap) / PALL_OPEN_SIZE, 0.0).r;
+    float own = textureLod(PallOpen, (floor(q) + 0.5 + PallOpenWrap) / PALL_OPEN_SIZE, 0.0).b;
+    float lin = textureLod(PallOpen, (clamp(q, vec3(0.5), PALL_OPEN_SIZE - 0.5) + PallOpenWrap) / PALL_OPEN_SIZE, 0.0).b;
     return max(heroOpenShare(own), heroOpenShare(lin));
 }
 

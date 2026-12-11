@@ -15,7 +15,6 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL20;
-import org.lwjgl.opengl.GL30;
 import org.lwjgl.system.MemoryUtil;
 
 import java.lang.ref.WeakReference;
@@ -24,7 +23,7 @@ import java.util.Arrays;
 
 /**
  * Outdoor air and block light near the camera: Minecraft skylight and block light in a 96×64×96-block window around the eye,
- * as a 3D texture (RG8: skylight / 15, block light / 15). Pall dust and haze, wall head — matter in outdoor air: it enters tunnels, caves and basements
+ * as a 3D texture (RGBA8: skylight / 15, block light / 15, the strike dust's open share, unused). Pall dust and haze, wall head — matter in outdoor air: it enters tunnels, caves and basements
  * only through openings; pall rays (and pall shadow on the world, and pall before layer quads) use field extinction ×
  * this fraction ({@code pall.glsl}: {@code pallOpen}). Without it the pall field depends on height above coarse terrain, and
  * a few-block ray to a wall in a mine below the pall passed through dense dust — underground haze.
@@ -40,9 +39,15 @@ import java.util.Arrays;
  * with LambDynamicLights) is not in the light engine; {@link MovingLight} overlays it near the eye, as the larger of the two,
  * the way that mod lights blocks.
  * <p>
+ * Strike smoke and dust ({@code B}, {@code hero.glsl heroOpen}) lie on the surface leaves and air let them through (the low dust's
+ * own ground, {@link ua.zentix.incoming.util.Terrain#dustTop}): above it a voxel is open (1) whatever the leaves left of its
+ * skylight (a forest floor under a closed canopy reads skylight 11 or less); below it (under a roof, in the ground) its skylight,
+ * so a room is reached only through its openings. Skylight alone read every forest floor as a room.
+ * <p>
  * Window uses 16³ sections, wrapped modulo texture size (world section (x, y, z) always uses the same texture slot): eye
  * enters a neighbouring section — fill only newly included sections; reread {@link #REFRESH} sections per frame
- * in rotation (light changes as the shock wave breaks walls and roofs): entire window in 54 frames. A frame reads at most
+ * in rotation (light changes as the shock wave breaks walls and roofs): entire window in 54 frames; a held section whose light
+ * layer the engine replaced is read again at once, nearest first ({@link #changed}). A frame reads at most
  * {@link #FILL} sections from the light engine, nearest the eye first ({@link #plan}): a fresh window (the first pall frame
  * of a detonation, a teleport) read all 216 sections in one frame, 349 ms with cold code in a 300 kt repro; sections still
  * waiting read as outdoor air, as an unloaded chunk does, until their turn (a whole fresh window in 18 frames).
@@ -64,14 +69,16 @@ public final class OpenAir {
 
     private static int texture = -1;
     private static ByteBuffer section;
+    /** Bytes per voxel: skylight, block light, the strike dust's open share, unused (RGBA8). */
+    static final int TEXEL = 4;
     /** One section in texture order before upload. */
-    private static final byte[] VOXELS = new byte[2 * 4096];
+    private static final byte[] VOXELS = new byte[TEXEL * 4096];
     /** This frame's window sections (x, y, z order), and those to read ({@link #plan}): window indices. */
     private static final long[] KEYS = new long[SECTIONS];
     private static final int[] DUE = new int[FILL];
     /** Sections waiting (not yet read), window index and squared distance to the eye section, for {@link #plan}. */
     private static final int[] WAIT = new int[SECTIONS], WAIT_D = new int[SECTIONS];
-    /** Window contents as uploaded from the light engine (RG per voxel, texture layout): the moving-light overlay restores from it. */
+    /** Window contents as uploaded from the light engine ({@link #TEXEL} per voxel, texture layout): the moving-light overlay restores from it. */
     private static byte[] mirror;
     /** Voxels with block light above 0 in each slot (debug line), and their sum. */
     private static int[] LIT = new int[SX * SY * SX];
@@ -82,7 +89,15 @@ public final class OpenAir {
      * The light engine's skylight and block-light layers each slot was read from ({@link #changed}); null for a placeholder or a
      * section without its own layer.
      */
-    private static final Object[] SKY_SEEN = new Object[SX * SY * SX], LAMPS_SEEN = new Object[SX * SY * SX];
+    private static Object[] SKY_SEEN = new Object[SX * SY * SX], LAMPS_SEEN = new Object[SX * SY * SX];
+    /**
+     * Frames in a row on which every held section of a full window came back as a new layer ({@link #engineCopies}), and whether
+     * that latched: a light engine that hands out a fresh copy on each read (Starlight-style engines' vanilla view) would mark the
+     * whole window changed every frame, and the nearest {@link #FILL} would be all it ever reread. Latched, held sections refresh
+     * by the rotation alone.
+     */
+    private static int allChanged;
+    private static boolean copies;
     private static int refreshAt;
     /** Lower world window corner (blocks), and whether this frame has a window. */
     private static int x0, y0, z0;
@@ -129,12 +144,22 @@ public final class OpenAir {
         for (int sx = sx0; sx < sx0 + SX; sx++)
             for (int sy = sy0; sy < sy0 + SY; sy++)
                 for (int sz = sz0; sz < sz0 + SX; sz++) KEYS[i++] = SectionPos.asLong(sx, sy, sz);
-        for (int k = 0; k < SECTIONS; k++) {
+        int held = 0, renewed = 0;
+        for (int k = 0; k < SECTIONS && !copies; k++) {
             long key = KEYS[k];
             int slot = slot(SectionPos.x(key), SectionPos.y(key), SectionPos.z(key));
             if (STORED[slot] != key) continue;
             SectionPos at = SectionPos.of(key);
             STORED[slot] = changed(key, SKY_SEEN[slot], sky.getDataLayerData(at), LAMPS_SEEN[slot], block.getDataLayerData(at));
+            // a section with a layer of its own counts toward the copy check (an empty sky section has none)
+            if (SKY_SEEN[slot] == null) continue;
+            held++;
+            if (STORED[slot] != key) renewed++;
+        }
+        allChanged = held >= SECTIONS / 2 && renewed == held ? allChanged + 1 : 0;
+        if (engineCopies(allChanged) && !copies) {
+            copies = true;
+            ua.zentix.incoming.Incoming.LOG.info("Outdoor air: the light engine hands out a new layer on every read; changed sections wait for the rotation");
         }
         int n = plan(KEYS, STORED, ex >> 4, ey >> 4, ez >> 4, refreshAt, DUE);
         for (int k = 0; k < n; k++) {
@@ -163,11 +188,20 @@ public final class OpenAir {
      * {@code ~key}, a section waiting to be read again ({@link #plan}: nearest the eye first), its old light kept until then. The
      * light engine writes a changed section's light into a copy of its layer ({@code LayerLightSectionStorage.getDataLayerToWrite})
      * and shows the copy, so a wall or roof a blast broke, a crater it dug, or a chunk that arrived is a new layer object. The
-     * rotation alone ({@link #REFRESH}) took up to {@link #SECTIONS} / {@code REFRESH} frames (seconds at a strike's frame rate) to
-     * see a fresh crater, whose dust stayed hidden in it as in solid ground (strike smoke is outdoor air: {@code hero.glsl heroOpen}).
+     * rotation ({@link #REFRESH}) needs up to {@link #SECTIONS} / {@code REFRESH} frames (seconds at a strike's frame rate) to
+     * reach a section; a fresh crater's dust would wait that long hidden in it as in solid ground ({@code hero.glsl heroOpen}).
      */
     static long changed(long key, Object skySeen, Object skyNow, Object lampsSeen, Object lampsNow) {
         return skySeen == skyNow && lampsSeen == lampsNow ? key : ~key;
+    }
+
+    /**
+     * Whether {@code frames} frames in a row with every held section of a full window renewed mean an engine that copies its
+     * layers on every read: vanilla renews only the sections whose light changed, and the frames of a broken town light up
+     * section by section.
+     */
+    static boolean engineCopies(int frames) {
+        return frames >= 3;
     }
 
     /**
@@ -224,8 +258,10 @@ public final class OpenAir {
         LAMPS_SEEN[slot] = null;
         if (placeholder) {
             for (int k = 0; k < 4096; k++) {
-                VOXELS[2 * k] = (byte) 255;
-                VOXELS[2 * k + 1] = 0;
+                VOXELS[TEXEL * k] = (byte) 255;
+                VOXELS[TEXEL * k + 1] = 0;
+                VOXELS[TEXEL * k + 2] = (byte) 255;
+                VOXELS[TEXEL * k + 3] = 0;
             }
         } else {
             fill(level, sky, block, sx, sy, sz);
@@ -237,20 +273,21 @@ public final class OpenAir {
         int lamps = 0;
         for (int z = 0; z < 16; z++) {
             for (int y = 0; y < 16; y++) {
-                int from = 2 * ((z * 16 + y) * 16);
-                System.arraycopy(VOXELS, from, mirror, 2 * (((tz + z) * SIZE_Y + ty + y) * SIZE_XZ + tx), 32);
-                for (int b = 1; b < 32; b += 2) if (VOXELS[from + b] != 0) lamps++;
+                int from = TEXEL * ((z * 16 + y) * 16);
+                System.arraycopy(VOXELS, from, mirror, TEXEL * (((tz + z) * SIZE_Y + ty + y) * SIZE_XZ + tx), TEXEL * 16);
+                for (int b = 1; b < TEXEL * 16; b += TEXEL) if (VOXELS[from + b] != 0) lamps++;
             }
         }
         lit += lamps - LIT[slot];
         LIT[slot] = lamps;
         section.clear();
         section.put(VOXELS).flip();
-        GL12.glTexSubImage3D(GL12.GL_TEXTURE_3D, 0, tx, ty, tz, 16, 16, 16, GL30.GL_RG, GL11.GL_UNSIGNED_BYTE, section);
+        GL12.glTexSubImage3D(GL12.GL_TEXTURE_3D, 0, tx, ty, tz, 16, 16, 16, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, section);
     }
 
     /**
-     * Section skylight and block light into {@link #VOXELS} (two bytes per voxel; x fastest, then y, then z — texture order).
+     * Section skylight, block light and the strike dust's open share into {@link #VOXELS} ({@link #TEXEL} bytes per voxel; x
+     * fastest, then y, then z — texture order).
      */
     private static void fill(ClientLevel level, LayerLightEventListener sky, LayerLightEventListener block, int sx, int sy, int sz) {
         byte[] v = VOXELS;
@@ -258,8 +295,10 @@ public final class OpenAir {
             // no chunk — unknown: outdoor air, no lamps; above world — sky, below — enclosed
             byte open = sy < level.getMinSection() ? 0 : (byte) 255;
             for (int k = 0; k < 4096; k++) {
-                v[2 * k] = open;
-                v[2 * k + 1] = 0;
+                v[TEXEL * k] = open;
+                v[TEXEL * k + 1] = 0;
+                v[TEXEL * k + 2] = open;
+                v[TEXEL * k + 3] = 0;
             }
             return;
         }
@@ -268,22 +307,38 @@ public final class OpenAir {
         // block light: a section without data has none (BlockLightSectionStorage: no light there)
         DataLayer lamps = block.getDataLayerData(at);
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        net.minecraft.world.level.chunk.LevelChunk chunk = level.getChunkSource().getChunkNow(sx, sz);
         for (int z = 0; z < 16; z++) {
             for (int x = 0; x < 16; x++) {
                 // sections without their own data take skylight from the column above (SkyLightSectionStorage): same at every column height
                 int column = data == null ? sky.getLightValue(pos.set(sx * 16 + x, sy * 16, sz * 16 + z)) : -1;
+                // the strike dust's surface in this column (leaves and air pass): open above it
+                int surface = ua.zentix.incoming.util.Terrain.dustTop(chunk, sx * 16 + x, sz * 16 + z) - sy * 16;
                 for (int y = 0; y < 16; y++) {
                     int s = column >= 0 ? column : data.get(x, y, z), k = (z * 16 + y) * 16 + x;
-                    v[2 * k] = (byte) (s * 17);
-                    v[2 * k + 1] = (byte) (lamps == null ? 0 : lamps.get(x, y, z) * 17);
+                    v[TEXEL * k] = (byte) (s * 17);
+                    v[TEXEL * k + 1] = (byte) (lamps == null ? 0 : lamps.get(x, y, z) * 17);
+                    v[TEXEL * k + 2] = (byte) dustOpen(y > surface, s);
+                    v[TEXEL * k + 3] = 0;
                 }
             }
         }
     }
 
-    /** Uploaded light-engine voxel at texture voxel (tx, ty, tz): skylight (channel 0) or block light (1), 0..255. */
+    /**
+     * The strike dust's open share of a voxel, 0..255 ({@code hero.glsl heroOpen} maps it): open air above the column's dust
+     * surface ({@code above}), its skylight {@code sky} (0..15) below it.
+     */
+    static int dustOpen(boolean above, int sky) {
+        return above ? 255 : sky * 17;
+    }
+
+    /**
+     * Uploaded light-engine voxel at texture voxel (tx, ty, tz): skylight (channel 0), block light (1) or the strike dust's open
+     * share (2), 0..255.
+     */
     static int stored(int tx, int ty, int tz, int channel) {
-        return mirror[2 * ((tz * SIZE_Y + ty) * SIZE_XZ + tx) + channel] & 0xFF;
+        return mirror[TEXEL * ((tz * SIZE_Y + ty) * SIZE_XZ + tx) + channel] & 0xFF;
     }
 
     /** Texture voxel of world block coordinate {@code c} along an axis of {@code size} (the window wraps modulo the size). */
@@ -355,7 +410,7 @@ public final class OpenAir {
     }
 
     static void bind(ShaderInstance s, boolean on, boolean warming) {
-        // Compile with the real RG8 window and its linear filtering even before a world can fill it.
+        // Compile with the real RGBA8 window and its linear filtering even before a world can fill it.
         boolean window = warming && ensure();
         on &= ready && texture >= 0;
         s.safeGetUniform("PallOpenAt").set((float) (x0 - eye.x), (float) (y0 - eye.y), (float) (z0 - eye.z), on ? 1f : 0f);
@@ -375,8 +430,8 @@ public final class OpenAir {
 
     private static boolean ensure() {
         if (texture >= 0) return true;
-        section = MemoryUtil.memAlloc(2 * 4096);
-        mirror = new byte[2 * SIZE_XZ * SIZE_Y * SIZE_XZ];
+        section = MemoryUtil.memAlloc(TEXEL * 4096);
+        mirror = new byte[TEXEL * SIZE_XZ * SIZE_Y * SIZE_XZ];
         Arrays.fill(STORED, Long.MIN_VALUE);
         Arrays.fill(LIT, 0);
         lit = 0;
@@ -389,7 +444,7 @@ public final class OpenAir {
         GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_WRAP_S, GL11.GL_REPEAT);
         GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_WRAP_T, GL11.GL_REPEAT);
         GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL12.GL_TEXTURE_WRAP_R, GL11.GL_REPEAT);
-        GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30.GL_RG8, SIZE_XZ, SIZE_Y, SIZE_XZ, 0, GL30.GL_RG, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
+        GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL11.GL_RGBA8, SIZE_XZ, SIZE_Y, SIZE_XZ, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, 0);
         return true;
     }
@@ -402,6 +457,7 @@ public final class OpenAir {
         private int[] LIT = new int[SX * SY * SX];
         private int lit;
         private long[] STORED = new long[SX * SY * SX];
+        private Object[] SKY_SEEN = new Object[SX * SY * SX], LAMPS_SEEN = new Object[SX * SY * SX];
         private int refreshAt;
         private int x0;
         private int y0;
@@ -433,6 +489,12 @@ public final class OpenAir {
             long[] oldSTORED = OpenAir.STORED;
             OpenAir.STORED = STORED;
             STORED = oldSTORED;
+            Object[] oldSky = OpenAir.SKY_SEEN;
+            OpenAir.SKY_SEEN = SKY_SEEN;
+            SKY_SEEN = oldSky;
+            Object[] oldLamps = OpenAir.LAMPS_SEEN;
+            OpenAir.LAMPS_SEEN = LAMPS_SEEN;
+            LAMPS_SEEN = oldLamps;
             int oldrefreshAt = OpenAir.refreshAt;
             OpenAir.refreshAt = refreshAt;
             refreshAt = oldrefreshAt;

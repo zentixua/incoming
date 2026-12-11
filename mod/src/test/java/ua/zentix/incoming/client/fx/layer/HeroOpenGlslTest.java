@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Strike smoke and dust are outdoor air ({@code hero.glsl} {@code heroOpen}): none inside opaque blocks (skylight 0), none in
- * a room beyond a few blocks of its doorway, the whole of it under open sky. The density, the crowd chord and the billows
+ * a room beyond a few blocks of its doorway, the whole of it under open sky and under a leaf canopy. The density, the crowd chord and the billows
  * all take the share, so smoke beside a house neither stands in its walls nor fills its rooms.
  */
 class HeroOpenGlslTest {
@@ -40,6 +40,19 @@ class HeroOpenGlslTest {
         assertEquals(1 / 3.0, share(share, 12), 1e-6);
         // deeper in a room and inside opaque blocks: none
         for (int s = 11; s >= 0; s--) assertEquals(0, share(share, s), 1e-9, "skylight " + s);
+    }
+
+    @Test
+    void aForestFloorIsOpenAirARoomIsNot() throws IOException {
+        GlslFunction share = GlslFunction.parse(source(), "heroOpenShare");
+        // the window's B channel (OpenAir.dustOpen) as the shader reads it: above the column's dust surface, which leaves let
+        // through, the whole at any skylight (a closed canopy leaves the floor 11 or less); under a roof the doorway falloff
+        for (int s = 0; s <= 15; s++) assertEquals(1, share(share, OpenAir.dustOpen(true, s) / 17), 1e-9, "forest floor, skylight " + s);
+        assertEquals(1, share(share, OpenAir.dustOpen(false, 14) / 17), 1e-9);
+        assertEquals(2 / 3.0, share(share, OpenAir.dustOpen(false, 13) / 17), 1e-6);
+        for (int s = 11; s >= 0; s--) assertEquals(0, share(share, OpenAir.dustOpen(false, s) / 17), 1e-9, "room, skylight " + s);
+        // the shader reads that channel, its own voxel and the blend
+        assertEquals(2, source().split("PALL_OPEN_SIZE, 0\\.0\\)\\.b;", -1).length - 1, "heroOpen reads the B channel twice");
     }
 
     @Test

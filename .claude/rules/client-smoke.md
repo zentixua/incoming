@@ -274,15 +274,20 @@ paths:
   its own; a raised surface narrower than a sixth of a cell (a tower top, a roof under a large cloud) has the dust of the
   lower ground around it; ground the client has not loaded takes the part's base.
   Strike smoke and dust are outdoor air: every density the eye sees (the carve's and grid cells' envelope samples
-  `heroSmoothSeen`, billows `heroSig`, the crowd's chord `heroCrowd`) × `heroOpen` (light depths keep the whole envelope:
-  the share in every light path took `fx_pall_hero` and `fx_hero_froxel` 12–13 % past their AMD code budget), the share from `OpenAir`'s skylight (the pall's window, unit 13, bound for `fx_pall`,
-  `fx_pall_hero`, `fx_hero_froxel` and `fx_hero_light`): 1 at skylight 14–15, falling to 0 over `HERO_OPEN_REACH` 3 more
-  blocks (a doorway's reach for a minute-old cloud, presentation, est.), 0 in opaque blocks; the larger of the voxel's own
-  and the trilinear value (a ground face beside a solid voxel keeps its share); past the window 1 (`HeroOpenGlslTest`).
-  Without it the low dust's heightfield floor ran under roofs and the eye fog filled a house beside an impact (sandbox
-  `scenery house`, camera in the room); the scene depth already ends rays at walls and hills. Limit: under a leaf canopy
-  (skylight 13) dust is thinned to two thirds. A held `OpenAir` section whose light layer the client's engine replaced
-  (copy-on-write: a broken wall, a dug crater; `OpenAir.changed`) counts as missing, reread nearest first.
+  `heroSmoothSeen`, billows `heroSig`, the crowd's chord `heroCrowd` at its deepest point) × `heroOpen`; light depths keep
+  the whole envelope (the share in every light path costs `fx_pall_hero` and `fx_hero_froxel` 12–13 % of AMD code). The
+  share is `OpenAir`'s B channel (`OpenAir.dustOpen`; the pall's window, unit 13, bound for `fx_pall`, `fx_pall_hero`,
+  `fx_hero_froxel` and, declared only, `fx_hero_light`): 1 above the column's dust surface (`Terrain.dustTop`: leaves and air
+  pass, the low dust's own ground; a closed canopy leaves its floor skylight 11 or less), below it the voxel's skylight, 1 at
+  14–15, falling to 0 over `HERO_OPEN_REACH` 3 more blocks (a doorway's reach for a minute-old cloud, presentation, est.), 0 in
+  opaque blocks; the larger of the voxel's own and the trilinear value (a ground face beside a solid voxel keeps its share),
+  the blend clamped half a voxel inside the window; past the window 1 (`HeroOpenGlslTest`). The reason: the low dust's
+  heightfield floor runs under roofs and the eye fog would fill a house beside an impact (sandbox `scenery house`, camera in
+  the room); the scene depth already ends rays at walls and hills. Limits: under an open-sided roof (a pavilion, a bridge)
+  dust reaches three blocks in from its edge; glass passes skylight, so a glazed room takes smoke 1–2 blocks in.
+  A held `OpenAir` section whose light layer the client's engine replaced (copy-on-write: a broken wall, a dug crater;
+  `OpenAir.changed`) counts as missing, reread nearest first; an engine that hands out a new layer on every read (a whole
+  window renewed three frames running, `OpenAir.engineCopies`) latches to the rotation alone, with one INFO line.
   The composite lays the rays' matter in front of a see-through surface (pane, water) when the frame has heroes
   (`PallHeroes` in `fx_pall_composite` `mediumTo`): heroes are marched from the eye, not from the near volume's end, so
   the near-volume split laid a street's smoke behind every pane, tinted, in near-volume cells. The rays hold the

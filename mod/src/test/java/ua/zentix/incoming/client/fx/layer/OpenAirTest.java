@@ -107,4 +107,11 @@ class OpenAirTest {
         for (int d = 0; d < n; d++) planned |= due[d] == far;
         assertTrue(planned, "the changed section is due in the next frame");
     }
+
+    @Test
+    void anEngineThatCopiesEveryLayerFallsBackToTheRotation() {
+        // a vanilla frame renews only what changed; a window renewed whole three frames in a row is an engine copying on read
+        assertTrue(!OpenAir.engineCopies(2));
+        assertTrue(OpenAir.engineCopies(3));
+    }
 }
