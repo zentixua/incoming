@@ -77,6 +77,8 @@ layer: `client-fx.md`; all nuclear ground dust: `dust-wave.md`; the laws: `nucle
 ## Matter and space
 - The pall's own matter is the fire-zone haze only (one table row per slot, `PallField.ROWS`); ground dust, spray and
   base surge are the dust pass's. The noise field is one at any eye position (detail, never other puffs).
+  Far puffs keep a box average's spread over the pixel and step (`pallKept`, `gStep`); what the pixel averages returns
+  as transmittance (`pallThin`): point samples shimmered 3× too clear, mean density drew a wall (`PallLodTest`).
 - Outdoor air (`pallOpen`, `fx/layer/OpenAir` sky light / 15 in a 96×64×96 window): at most `OpenAir.FILL` section
   reads a frame, unread is open (a fresh window cost 349 ms in one frame, `OpenAirTest`); beyond the window, the share of
   the block where the eye's ray left it. Every new pall matter path goes through `pallOpen`
