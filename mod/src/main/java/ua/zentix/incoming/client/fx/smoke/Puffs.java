@@ -430,14 +430,19 @@ public final class Puffs implements SmokeGrid.Source {
     }
 
     /**
-     * Centre depth across of a run's end node i, from its matter over the share of axis its ends would hold as the Gaussian's
-     * √(π/2)σ each: sets the length and profile of its ends ({@link #cap}), whose drawn matter {@link #share} then counts.
+     * Centre depth across of a run's end node i, from its matter over the share of axis it stands for with its ends as drawn
+     * ({@link RibbonNoise#endMatter}, which itself follows the depth: two steps from the Gaussian's √(π/2)σ settle it within 0.1 %):
+     * sets the length and profile of its ends ({@link #cap}) at the depth {@link #share} gives the node, so each end node lies where
+     * the drawn depth falls to its {@code RibbonNoise} depth.
      */
     private double endTau(int i) {
         int o = 7 * i, ends = (behind[i] < 0 ? 1 : 0) + (ahead[i] < 0 ? 1 : 0);
-        double share = Math.max(inner(i) + sigma(i) * HALF_PI_ROOT * ends, 1e-3);
         double k = SmokeGrid.dustK(dustR, dustG, dustB);
-        return (CloudModel.SOOT_K * at[o + 5] + k * at[o + 6]) / share / Math.sqrt(2 * Math.PI * at[o + 3] * at[o + 4]);
+        double perShare = (CloudModel.SOOT_K * at[o + 5] + k * at[o + 6]) / Math.sqrt(2 * Math.PI * at[o + 3] * at[o + 4]);
+        double tau = perShare / Math.max(inner(i) + sigma(i) * HALF_PI_ROOT * ends, 1e-3);
+        if (ends == 0) return tau;
+        for (int n = 0; n < 2; n++) tau = perShare / Math.max(inner(i) + sigma(i) * RibbonNoise.endMatter(tau) * ends, 1e-3);
+        return tau;
     }
 
     private static final double HALF_PI_ROOT = Math.sqrt(Math.PI / 2);

@@ -453,6 +453,21 @@ public final class FarFlightView {
         f.cloudMotor = motor;
     }
 
+    /**
+     * A trail point's height above the ground under it at birth ({@code TrailPoints.clearance}, the wander's vertical bound,
+     * {@link TrailModel#wander}): the client's terrain; where the client has none (the pad's chunk beyond the render distance,
+     * no LOD tiles), a point whose jet strikes the ground takes its launch cloud's ground, the ground the jet strikes there
+     * (the server's launch ground): unbounded, the oldest pad points bent 9–14 m down into the ground, a hook at the column's
+     * foot. Unknown: no bound.
+     *
+     * @param under       ground under the point (first air), NaN — unknown
+     * @param cloudGround ground of the launch cloud the point belongs to, NaN — none
+     */
+    static double clearance(double y, double under, double cloudGround) {
+        double g = Double.isNaN(under) ? cloudGround : under;
+        return Double.isNaN(g) ? Double.POSITIVE_INFINITY : Math.max(0, y - g);
+    }
+
     /** Launch clouds (remove on reset). */
     private static final List<LaunchCloud> CLOUDS = new ArrayList<>();
 
@@ -497,8 +512,8 @@ public final class FarFlightView {
             points.column[at] = f.impinging && f.cloudMotor != null ? (float) LaunchCloud.column(f.cloudMotor, 0, inv) : 0;
             points.path[TrailPoints.index(f.chain[k])] = f.path;
             ClientLevel lv = level;
-            double under = lv == null ? Double.NaN : ground(lv, POS[0], POS[2]);
-            if (!Double.isNaN(under)) points.clearance[at] = (float) Math.max(0, POS[1] - under);
+            points.clearance[at] = (float) clearance(POS[1], lv == null ? Double.NaN : ground(lv, POS[0], POS[2]),
+                    f.impinging && f.cloud != null ? f.cloud.groundY() : Double.NaN);
         }
         f.chainTick = t;
         f.started = true;

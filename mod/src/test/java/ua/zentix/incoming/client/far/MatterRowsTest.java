@@ -68,7 +68,7 @@ class MatterRowsTest {
         double[] bins = new double[12];
         MatterRows.bin(c, 1, bins, 0);
         float[] row = new float[HeroShape.TEXELS * 4];
-        MatterRows.writeRow(row, 0, bins, 0, 1, Vec3.ZERO, c);
+        MatterRows.writeRow(row, 0, bins, 0, 1, Vec3.ZERO, c.source.floor());
         double sx = row[0], sy = row[1], sz = row[2], s = row[3], ax = row[4], ay = row[5], az = row[6], peak = row[7];
         double sum = 0, h = 0.25;
         for (double x = -16; x <= 16; x += h)

@@ -158,6 +158,28 @@ class SeeThroughGlslTest {
         }
     }
 
+    /**
+     * The heat pass relights the world behind a surface (fx_heat {@code seeRelit}): where its light adds nothing the pixel stays
+     * as it was, also where the world read through the surface clamps (smoke the pall laid over a pond: frame 0.30 under the
+     * water's own light 0.50 read the world as 0, and X + T·W drew 0.50, a pale box over the water in the pass's rectangle);
+     * where it adds light, the world behind takes it through the surface's T.
+     */
+    @Test
+    void lightOnTheWorldBehindASurfaceChangesOnlyWhatItLights() throws IOException {
+        String glsl = Files.readString(Path.of("src/main/resources/assets/incoming/shaders/include/see.glsl")).replaceAll("//[^\\n]*", "");
+        GlslFunction relit = GlslFunction.parse(glsl, "seeRelit");
+        Random r = new Random(5);
+        for (int i = 0; i < 2000; i++) {
+            double frame = r.nextDouble(), x = r.nextDouble(), t = 0.02 + 0.98 * r.nextDouble();
+            double world = Math.clamp((frame - x) / t, 0, 1);
+            assertEquals(frame, relit.call(Map.of("frame", frame, "through", t, "world", world, "shown", world)), 1e-12, "no light, no change");
+            double lit = Math.min(1, world + 0.1);
+            assertEquals(frame + t * (lit - world), relit.call(Map.of("frame", frame, "through", t, "world", world, "shown", lit)), 1e-12);
+        }
+        String heat = Files.readString(Path.of("src/main/resources/assets/incoming/shaders/core/fx_heat.fsh"));
+        assertTrue(heat.contains("seeRelit(frame.r, glass.a, world.r, shown.r)"), "fx_heat lays the relit world by seeRelit");
+    }
+
     @Test
     void everyPassThatLaysTheLayerLooksThroughTheSurface() throws IOException {
         Path core = Path.of("src/main/resources/assets/incoming/shaders/core");

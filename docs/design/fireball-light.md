@@ -316,7 +316,7 @@ the air blast, seconds later.
 | 4.5 shadows (follow-up) | flash-mark masks and a height-map march; not built | about 10 s per burst |
 | 4.6 glitter path | a term in the water decal | while the ball shines over water |
 
-Each item is measured on the GPU during implementation and gets the scene bench on its final head (AGENTS.md).
+Each item is measured on the GPU during implementation; the scene bench runs before the release that ships it.
 
 ## 7. Not proposed, and why
 - Camera shake, sway or tilt at the flash: reality lacks it (section 5).

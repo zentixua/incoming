@@ -120,7 +120,24 @@ final class FrontDust implements SmokeGrid.Source {
         this.dr = dr;
         java.util.Arrays.fill(groupCount, -1);
         order = order(this.patches, cx, cz);
+        double low = Double.POSITIVE_INFINITY;
+        for (Patch p : this.patches) low = Math.min(low, p.y - LIFT_OFF);
+        floor = low;
         show(this.patches);
+    }
+
+    /** A patch's centre over the cover's top it was torn from, m. */
+    static final double LIFT_OFF = 0.05;
+    /** The lowest cover top the patches were torn from: grit lies over the surface it rose from ({@link #floor()}). */
+    private final double floor;
+
+    /**
+     * The grit lies over the lowest cover it was torn from: a sector's capsule merges its patches, and its Gaussian reached under
+     * that cover, around a pond into the water, where the composite laid that share behind the surface ({@code WaterFloorTest}).
+     */
+    @Override
+    public double floor() {
+        return floor;
     }
 
     /** Site cover: top height and whether it is foliage. */
@@ -171,7 +188,7 @@ final class FrontDust implements SmokeGrid.Source {
                 double x = pos.x + r * Math.cos(a), z = pos.z + r * Math.sin(a);
                 Cover cover = ground.at(Mth.floor(x), Mth.floor(z));
                 if (cover == null) continue;
-                double y = cover.top() + 1.05, slant = Math.sqrt(r * r + (y - pos.y) * (y - pos.y));
+                double y = cover.top() + 1 + LIFT_OFF, slant = Math.sqrt(r * r + (y - pos.y) * (y - pos.y));
                 double along = cover.leaves() || y > pos.y - Math.max(0, hob) + 2 ? 1 : FrontLitter.along(r, Math.hypot(r, hob));
                 double friction = BlastLitter.friction(front.kpa(slant), along);
                 if (!BlastLitter.tearsCover(front.kpa(slant), along)) continue;

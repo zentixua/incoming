@@ -384,6 +384,11 @@ public final class LaunchCloud implements SmokeGrid.Source {
         return lo;
     }
 
+    /** Ground height at the launcher: the ground the jet strikes (a joining launch's within half a block, {@link #joins}). */
+    public double groundY() {
+        return groundY;
+    }
+
     /** No more feed and cloud faded, or world changed ({@link #end}). */
     @Override
     public boolean ended() {

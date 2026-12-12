@@ -383,6 +383,12 @@ public final class FarBlasts {
         @Override
         public boolean budgeted() { return true; }
 
+        /** On water its matter lies over the surface the jets start at ({@link SmokeGrid.Source#floor}). */
+        @Override
+        public double floor() {
+            return water == null ? Double.NEGATIVE_INFINITY : y + water.depth;
+        }
+
         /** Cloud source: the model's clumps in the world, the condensation cloud and the explosion's spray on water. */
         @Override
         public boolean emit(double seconds, SmokeGrid.Sink out) {

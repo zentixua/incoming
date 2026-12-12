@@ -30,7 +30,7 @@
 #                                          160×90 window at 20 fps (Sandbox.quiet), about 1/10 of a frame take's CPU
 #                                          Each shot sets its own time: --time, default day (noon).
 #                                          The nuke near the camera: shot wall 'nuke 15 near' --cam '60 15 0 5' --at -0.5,0.1,1 —
-#                                          houses from the debris scene; time starts when the front reaches them (client-scenario.md)
+#                                          houses from the debris scene; time starts when the front reaches them (client-runs skill)
 #   tools/sandbox.sh restart [start options] stop and start again (after a change that hot swap cannot apply)
 #   tools/sandbox.sh check                 start check (CI): the vanilla client on a CPU display (the client in its own
 #                                          laptop job where a systemd user manager exists), its world and one frame, then stop; code 1 with the

@@ -11,7 +11,7 @@ paths:
 
 # Settings and map scale
 
-- **Four kinds of settings** (AGENTS.md "Player sets conditions, world answers"): world rules (phenomena, permissions,
+- **Four kinds of settings** (AGENTS.md "Settings"): world rules (phenomena, permissions,
   salvos, flight time, real-product choices such as nuclear yield 1–15 kt and burst height); map time/distance scale;
   performance (one work budget per tick, quality); convenience. Laws compute crater size, destruction, kill
   probability, penetration, audibility, smoke amount and lifetime. Signs of an excess setting: named after a
@@ -23,4 +23,4 @@ paths:
   real sourced `Article.Envelope`) and one world `scale.flight_speed` (`strike/FlightScale`). Real-speed fast weapons
   would cross the render range (a few hundred blocks) in fractions of a second. Never derive game speed from render
   distance: each player's differs, server flight is shared.
-- No time setting (AGENTS.md "Time").
+- No time setting (`docs/design/time.md` §8.3).
