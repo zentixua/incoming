@@ -222,7 +222,7 @@ class ShaderSourceTest {
         assertTrue(carve.contains("own = heroEyeDepth(billowedLow, smoothLow, wgt * atEyeLow) + heroEyeDepth(billowed - billowedLow, smoothDepth - smoothLow, wgt * (atEye - atEyeLow));"),
                 "heroCarve: the eye's crossing does not take heroEyeDepth part by part, the low parts by the low dust at the eye and the "
                         + "cap and stem by theirs");
-        assertTrue(body(hero, "float heroCarveHere(").replaceAll("\\s+", " ").contains("low += sq.z + sg;"),
+        assertTrue(body(hero, "float heroCarveHere(").replaceAll("\\s+", " ").contains("low += (sq.z + sg) * open;"),
                 "heroCarveHere: the low parts' billowed share is not kept");
         // the eye in a wide thin ground layer: one crossing from the eye to the cap gave the cap a sample or two, and its history
         // converged on the envelope (a smooth dark dome with a hard rim, sandbox, cruise missile at 50 m)

@@ -61,7 +61,11 @@ class HeroOpenGlslTest {
         // the seen envelope (the carve's and the grid cells' samples), the billowed samples and the crowd's chord: no path the
         // eye sees keeps matter indoors
         assertTrue(glsl.contains("return heroSmoothSum(p) * heroOpen(p);"), "heroSmoothSeen");
-        assertEquals(2, glsl.split("sq = heroSmoothSeen\\(dir \\* tq\\);", -1).length - 1, "the carve's and the grid's envelope samples");
+        assertEquals(1, glsl.split("sq = heroSmoothSeen\\(dir \\* tq\\);", -1).length - 1, "the grid's envelope samples");
+        // the carve's envelope keeps its parts (the low share apart) and the billowed sum its low part, all in outdoor air
+        assertTrue(glsl.contains("vec3 s3 = heroSmooth(dir * tq) * heroOpen(dir * tq);"), "the carve's envelope samples");
+        assertTrue(glsl.contains("sum += (sq.x + sq.y + sq.z + sg) * open;"), "the carve's billowed samples");
+        assertTrue(glsl.contains("low += (sq.z + sg) * open;"), "the carve's billowed low part");
         assertTrue(glsl.contains("float open = heroOpen(p);"), "heroSig");
         assertTrue(glsl.contains("float open = heroOpen(dir * gChAt);"), "heroCrowd");
         // a voxel's own skylight keeps the full share at a ground face beside an opaque block
