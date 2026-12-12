@@ -499,7 +499,7 @@ paths:
   layer. The pyramid on the CPU (`FxBloom.halo`) uses the same samples: the test holds energy, roundness, 1/r² and
   stability to shift in both settings. The nuclear ball (the pall's volume) does not glow here. Time — the layer's line
   (`bloom`).
-- Block light in the pall: `OpenAir`'s window is RG8 (skylight, block light from the client light engine); with
+- Block light in the pall: `OpenAir`'s window is RGBA8 (skylight, block light; B: strike dust, client-smoke.md); with
   LambDynamicLights (`compat/DynamicLights`, reflection on its public runtime class: its `api` package has no level query)
   `MovingLight` overlays light carried by entities in a 17³ box around the eye (asked on a 2-block grid, interpolated; the
   previous box restored from the CPU mirror each frame). Dust scatters block light by Minecraft's own lightmap

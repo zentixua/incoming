@@ -524,7 +524,7 @@ final class Sandbox {
             case SCENERY -> {
                 // Deterministic surfaces for the same dust-source comparison on both versions. Only this test world.
                 BlockPos s = BlockPos.containing(HOME);
-                for (int y = GROUND + 1; y <= GROUND + 9; y += 3) {
+                for (int y = GROUND + 1; y <= GROUND + 24; y += 3) {
                     server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", s.getX() - 48, y, s.getZ() - 48,
                             s.getX() + 48, y + 2, s.getZ() + 48));
                 }
@@ -540,6 +540,23 @@ final class Sandbox {
                     int x0 = s.getX() - 10, z0 = s.getZ() - 10, x1 = s.getX() + 10, z1 = s.getZ() + 10;
                     server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:stone_bricks hollow", x0, GROUND + 1, z0, x1, GROUND + 5, z1));
                     server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:oak_planks", x0, GROUND + 5, z0, x1, GROUND + 5, z1));
+                }
+                if (kind.equals("house")) {
+                    // beside the point, east: walls of stone brick, a plank roof, a doorway and two window holes toward the point
+                    int x0 = s.getX() + 10, z0 = s.getZ() - 6, x1 = s.getX() + 21, z1 = s.getZ() + 2;
+                    server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:stone_bricks hollow", x0, GROUND + 1, z0, x1, GROUND + 6, z1));
+                    server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:oak_planks", x0, GROUND + 6, z0, x1, GROUND + 6, z1));
+                    server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", x0, GROUND + 1, s.getZ() - 1, x0, GROUND + 2, s.getZ()));
+                    server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", x0, GROUND + 3, s.getZ() - 5, x0, GROUND + 4, s.getZ() - 4));
+                    server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", x0, GROUND + 3, s.getZ() + 1, x0, GROUND + 4, s.getZ() + 1));
+                }
+                if (kind.equals("hill")) {
+                    // a ridge across the view south of the point: 20 m high, slopes of one block per block
+                    for (int h = 1; h <= 20; h++) {
+                        int z0 = s.getZ() + 28 + Math.max(0, h - 12), z1 = s.getZ() + 44 - Math.max(0, h - 12);
+                        server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:stone", s.getX() - 48, GROUND + h, z0, s.getX() + 48,
+                                GROUND + h, z1));
+                    }
                 }
                 if (kind.equals("forest")) {
                     for (int x = -40; x <= 40; x += 8) for (int z = -40; z <= 40; z += 8) {
@@ -1263,19 +1280,21 @@ final class Sandbox {
             begin();
             return;
         }
-        if ((c.masonry() || c.town() || c.block() || c.sealed()) && paved < 0) {
+        if ((c.masonry() || c.town() || c.block() || c.sealed() || c.pit() > 0) && paved < 0) {
             // city: paving around, not lawn; a sealed room: its walls and roof; the client must get them before the
             // blast packet (dust ground and sound paths — at the client)
             paved = tick;
             if (c.sealed()) {
                 BlockPos o = BlockPos.containing(site.x, GROUND + 1, site.z);
                 onServer(false, server -> buildSealed(server, o));
+            } else if (c.pit() > 0) {
+                onServer(false, server -> digPit(server, BlockPos.containing(site), c.pit()));
             } else {
                 server("fill %d %d %d %d %d %d minecraft:gray_concrete".formatted(s.getX() - 48, GROUND, s.getZ() - 48, s.getX() + 48, GROUND, s.getZ() + 48));
             }
             return;
         }
-        if ((c.masonry() || c.town() || c.block() || c.sealed()) && tick - paved < 20) return;
+        if ((c.masonry() || c.town() || c.block() || c.sealed() || c.pit() > 0) && tick - paved < 20) return;
         paved = -1;
         pending = Pending.SERVER;
         knownNukes.clear();
@@ -1322,9 +1341,11 @@ final class Sandbox {
                     run(server, "fill %d %d %d %d %d %d minecraft:gray_concrete".formatted(o.getX() - 12, o.getY() + 7, o.getZ() - 4,
                             o.getX() - 4, o.getY() + 7, o.getZ() + 4));
                 }
+                for (int i = 1; i < c.pitRounds(); i++)
+                    SandboxStrikes.detonate(server.overworld(), c.weapon(), at.add(SALVO_AT[i % SALVO_AT.length][0] * 0.1, -c.pit(), SALVO_AT[i % SALVO_AT.length][1] * 0.1));
                 SandboxStrikes.detonate(server.overworld(), c.weapon(),
                         c.houses() ? at.add(8, 0, 5) : c.roof() ? at.add(8, 6, 0) : c.masonry() ? at.add(-8, 8, 0)
-                                : c.block() ? at.add(-4, 1, 3.5) : at);
+                                : c.block() ? at.add(-4, 1, 3.5) : c.pit() > 0 ? at.add(0, -c.pit(), 0) : at);
                 return;
             }
             if (c.near()) {
@@ -1343,6 +1364,22 @@ final class Sandbox {
                     (int) c.number(0), c.air() ? "air" : "ground");
             also.add(new Object[] {tick + (int) Math.round(a[2] * 20), order});
         }
+    }
+
+    /**
+     * The bowl of {@code real … pit <d>} at floor point {@code o}: a spherical cap d deep and 1.5 d in radius, each column dug
+     * down to it, 20 ticks before the charge (the client holds the crater, as after earlier bombs on one spot).
+     */
+    private static void digPit(MinecraftServer server, BlockPos o, int d) {
+        double r = 1.5 * d, sphere = (r * r + d * d) / (2.0 * d);
+        for (int x = -(int) r; x <= r; x++)
+            for (int z = -(int) r; z <= r; z++) {
+                double q = x * x + z * z;
+                if (q > r * r) continue;
+                int floor = (int) Math.round(GROUND - d + sphere - Math.sqrt(sphere * sphere - q));
+                if (floor < GROUND) run(server, "fill %d %d %d %d %d %d minecraft:air".formatted(o.getX() + x, floor + 1, o.getZ() + z,
+                        o.getX() + x, GROUND, o.getZ() + z));
+            }
     }
 
     /** Closed room for {@code real … sealed} around floor point {@code o} (the charge): see {@link SandboxCommand#sealed}. */

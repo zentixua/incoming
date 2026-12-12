@@ -16,12 +16,16 @@ import java.util.Locale;
  *       above the ground, m (a strike on a roof — at the height of the {@code house}, otherwise — a point in the air above the grass); the last word
  *       {@code water} — a strike into a pond {@link #POND}×{@link #POND} blocks, depth {@link #POND_DEPTH} (water on the server and
  *       client, the ground in the packet — water; {@code clear} returns the grass);</li>
- *   <li>{@code scenery grass|paved|forest|roof} — the surface and the same forest for comparing dust (first remove the house); roof —
+ *   <li>{@code scenery grass|paved|forest|roof|house|hill} — the surface and the same forest for comparing dust (first remove the house);
+ *   house — a stone brick house beside the point (12 × 9 m, 6 m high, plank roof, a doorway and two window holes toward the
+ *   point, its near wall 10 m east of it): strike smoke stays outside its walls and rooms (camera in its room:
+ *   {@code cam 16 1.6 270 1.6 180}); hill — a stone ridge 20 m high across the view 28–44 m south of the point (camera
+ *   {@code cam 80 4 0 8}): smoke behind it is hidden by it; roof —
  *   a plank roof a meter above an empty room 21×21 and 3 m high (walls and floor of stone brick): a strike {@code blast <weapon> 1 5} — on the roof,
  *   a slab over the void;</li>
  *   <li>{@code house <height> [half-width] [top]} — a stone brick house under the point (height 0 — remove), by
  *       default 21×21 blocks; top — the roof block ({@code coarse_dirt} — a garden roof with loose earth);</li>
- *   <li>{@code real <weapon> [deck <m> | houses | roof]} — a real warhead explosion on the server (crater, fires, debris)
+ *   <li>{@code real <weapon> [deck <m> | houses | roof | pit <m> [n]]} — a real warhead explosion on the server (crater, fires, debris)
  *   at a new place; {@code deck} — a strike at the middle of a bridge: a stone deck that many meters above a riverbed with water (slab
  *   breach); {@code houses} — at the plank house of the {@code debris} scene (houses and oaks nearby): what catches fire and how it smokes;
  *   {@code roof} — the same houses, a strike at the middle of the plank roof: where it falls and where the fuel burns; {@code masonry} — the same houses,
@@ -152,14 +156,16 @@ record SandboxCommand(Verb verb, List<String> args) {
                 if (!List.of("remote", "map", "review", "keyboard", "air", "mapair").contains(args.getFirst())) throw new IllegalArgumentException("ui remote|map|review|keyboard|air|mapair");
             }
             case BLAST, REAL -> {
-                need(1, verb == Verb.BLAST && water() ? 4 : 3);
+                need(1, verb == Verb.BLAST && water() || verb == Verb.REAL && args.size() > 1 && args.get(1).equals("pit") ? 4 : 3);
                 WeaponType w = weapon();
                 if (w == WeaponType.NUKE) throw new IllegalArgumentException("for a nuke use nuke <kt>");
                 if (verb == Verb.REAL) {
                     if (town() || field() ? args.size() > 3 || args.size() == 3 && !args.get(2).matches("([1-9]|1[0-2])")
                             : houses() || roof() || masonry() || block() || sealed() || paved() ? args.size() != 2
+                            : pit() > 0 ? pit() < 2 || pit() > 30 || pitRounds() < 1 || pitRounds() > 12
                             : args.size() > 1 && (args.size() != 3 || !List.of("deck", "concrete").contains(args.get(1)) || number(2) < 1 || number(2) > 6)) {
-                        throw new IllegalArgumentException("real <weapon> [deck|concrete <1–6 m> | houses | roof | masonry | town [1–12] | field [1–12] | block | sealed | paved]");
+                        throw new IllegalArgumentException("real <weapon> [deck|concrete <1–6 m> | houses | roof | masonry | town [1–12] | field [1–12] | block | sealed | paved"
+                                + " | pit <2–30 m> [1–12]]");
                     }
                     break;
                 }
@@ -303,7 +309,8 @@ record SandboxCommand(Verb verb, List<String> args) {
             }
             case SCENERY -> {
                 need(1, 1);
-                if (!List.of("grass", "paved", "forest", "roof").contains(args.getFirst())) throw new IllegalArgumentException("scenery grass|paved|forest|roof");
+                if (!List.of("grass", "paved", "forest", "roof", "house", "hill").contains(args.getFirst()))
+                    throw new IllegalArgumentException("scenery grass|paved|forest|roof|house|hill");
             }
             case PANE -> {
                 need(1, 2);
@@ -407,6 +414,20 @@ record SandboxCommand(Verb verb, List<String> args) {
     /** {@code real … deck <m>}: thickness of the bridge deck, m; 0 — a strike on the ground. */
     int deck() {
         return verb == Verb.REAL && args.size() == 3 && List.of("deck", "concrete").contains(args.get(1)) ? (int) number(2) : 0;
+    }
+
+    /**
+     * {@code real <weapon> pit <m>}: the depth of a bowl dug at the point before the strike (radius 1.5 depths), the charge on its
+     * floor: a deep crater as many bunker-busters at one spot leave it, its dust seen from inside ({@code cam 0 2 0 0} looks
+     * down from the bowl's middle, {@code cam 6 -8 0 -10} stands on its slope 8 m under the ground).
+     */
+    int pit() {
+        return verb == Verb.REAL && (args.size() == 3 || args.size() == 4) && args.get(1).equals("pit") ? (int) number(2) : 0;
+    }
+
+    /** {@code real … pit <m> <n>}: n charges at once on the bowl's floor (several bombs on one spot), 1 without n. */
+    int pitRounds() {
+        return pit() > 0 && args.size() == 4 ? (int) number(3) : 1;
     }
 
     /** A metre of concrete resting on the existing earth, for supported-surface comparisons. */

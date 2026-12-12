@@ -1256,6 +1256,9 @@ public final class PallPass {
             hl.safeGetUniform("PallHeroes").set((float) f.heroCount);
             hl.safeGetUniform("PallSun").set(f.sun.x, f.sun.y, f.sun.z, f.sun.w);
             hl.safeGetUniform("SmokeBalls").set(f.smokeBalls);
+            // the program declares PallOpen through hero.glsl though its light depths do not read it: a 3D sampler left on unit 0
+            // beside the 2D ones is an invalid draw wherever a driver keeps it (Mesa: GL_INVALID_OPERATION while it was read)
+            if (submits(hl, warming)) OpenAir.bind(hl, open, warming);
             quad(hl, false, warming);
         }
         boolean heroCache = heroLit && !warming;

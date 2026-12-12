@@ -94,8 +94,8 @@
   },
   "fx_hero_froxel": {
    "code_vert": 476,
-   "code_frag": 32736,
-   "memory_mb": 164,
+   "code_frag": 36964,
+   "memory_mb": 176,
    "scratch": 0
   },
   "fx_hero_light": {
@@ -148,8 +148,8 @@
   },
   "fx_pall_hero": {
    "code_vert": 476,
-   "code_frag": 48320,
-   "memory_mb": 220,
+   "code_frag": 54180,
+   "memory_mb": 230,
    "scratch": 0
   },
   "fx_pall_mix": {

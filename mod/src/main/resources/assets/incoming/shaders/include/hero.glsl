@@ -282,6 +282,31 @@ vec2 heroLowGround(vec3 p) {
     return g;
 }
 
+// Strike smoke and dust are outdoor air: their share at eye-relative p from the eye's window (client/fx/layer/OpenAir, its B
+// channel, pall.glsl PALL_OPEN_SIZE): the whole above the column's dust surface, which leaves and air let through as they let the
+// low dust's own ground (a forest floor under a closed canopy, skylight 11 or less); below it the voxel's skylight. Inside an
+// opaque block (a wall, a roof, a hill's ground) that is 0 and nothing stands there; behind a doorway or a window hole skylight
+// falls a level a block, and a cloud living a minute or two reaches HERO_OPEN_REACH blocks into the room (presentation, est.:
+// the pall's haze, hours old, fills a room by skylight / 15, pallOpen; a room of a house beside a cruise missile's impact stood
+// in its skirt's full fog). Linear between the window's voxels for an opening's gradient (clamped half a voxel inside the window:
+// the texture repeats, and past that the blend reached the opposite face), and at least its own voxel's share: a blend with the
+// solid voxel under the ground would thin a skirt's lowest half-block to a clear gap. Past the window the whole: rooms far from
+// the eye are behind their walls, and the low dust lies on the ground it reads (heroGround)
+const float HERO_OPEN_REACH = 3.0;
+float heroOpenShare(float sky) {
+    return clamp((sky * 15.0 - 14.0) / HERO_OPEN_REACH + 1.0, 0.0, 1.0);
+}
+
+float heroOpen(vec3 p) {
+    if (PallOpenAt.w < 0.5) return 1.0;
+    vec3 q = p - PallOpenAt.xyz;
+    if (any(lessThan(q, vec3(0.0))) || any(greaterThanEqual(q, PALL_OPEN_SIZE))) return 1.0;
+    // its own voxel at the voxel's centre (the texture repeats: no integer wrap, whose modulo cost a few KB of AMD code a call)
+    float own = textureLod(PallOpen, (floor(q) + 0.5 + PallOpenWrap) / PALL_OPEN_SIZE, 0.0).b;
+    float lin = textureLod(PallOpen, (clamp(q, vec3(0.5), PALL_OPEN_SIZE - 0.5) + PallOpenWrap) / PALL_OPEN_SIZE, 0.0).b;
+    return max(heroOpenShare(own), heroOpenShare(lin));
+}
+
 // heroSmooth's cap reaches the billows' extent (the screen grid's envelope samples)
 bool gReach = false;
 // noise-free extinction of the hero's three parts (cap, stem, skirt), 1/block
@@ -315,6 +340,13 @@ vec3 heroSmooth(vec3 p) {
 float heroSmoothSum(vec3 p) {
     vec3 s = heroSmooth(p);
     return s.x + s.y + s.z;
+}
+
+// the envelope as the eye sees it: in outdoor air (heroOpen). Light depths keep the whole envelope (a wall between a point
+// and the sun shades it as the dust beside it would); only seen matter takes the share, so the share is inlined where the
+// ray takes its samples, not in every light path (AMD code budget of fx_pall_hero and fx_hero_froxel)
+float heroSmoothSeen(vec3 p) {
+    return heroSmoothSum(p) * heroOpen(p);
 }
 
 // distance to the nearest part's support (blocks), conservative (0.7 of the normalised distance by the smallest radius)
@@ -924,7 +956,13 @@ vec4 heroStep(vec3 p, float cone) {
     // light: a second inlined copy took the general ray's AMD compiler memory past its budget)
     vec3 sig = gCrowdSig;
     float sg = gCrowdSg;
-    if (!gCrowd) sig = heroSig(p, cone, sg);
+    if (!gCrowd) {
+        // the billowed matter in outdoor air (heroOpen)
+        sig = heroSig(p, cone, sg);
+        float open = heroOpen(p);
+        sig *= open;
+        sg *= open;
+    }
     if (gReuse && gHaveS) return vec4(gLastS * (sig.x + sig.y + sig.z + sg), sig.x + sig.y + sig.z + sg);
     vec4 r = heroShade(p, sig, sg, cone);
     if (r.w > 1e-7) {
@@ -1000,15 +1038,18 @@ vec4 heroMarch(int k, vec3 dir, float ta, float tb, float jitter, int steps, boo
 
 // a crossing past the pixel's samples (gCrowd): the loaded cloud's noise-free depth along the ray (heroChord) in one sample at its
 // deepest part's depth-weighted place, lit by that part's matter there without billow light samples
-void heroCrowd() {
-    float d = max(gChSig, 1e-4);
+void heroCrowd(vec3 dir) {
+    gChAt = max(gChAt, 0.0);
+    // the noise-free chord in outdoor air at its deepest place (heroOpen)
+    float open = heroOpen(dir * gChAt);
+    gChTau *= open;
+    float d = max(gChSig, 1e-4) * open;
     gCrowdSig = vec3(0.0);
     gCrowdSg = 0.0;
     if (gChKind < 0.5) gCrowdSig.x = d;
     else if (gChKind < 1.5) gCrowdSig.y = d;
     else if (gChKind < 2.5) gCrowdSig.z = d;
     else gCrowdSg = d;
-    gChAt = max(gChAt, 0.0);
     gCrowd = true;
     gHeroFine = false;
 }
@@ -1160,7 +1201,7 @@ float heroCarveHere(vec3 dir, float a, float b) {
         if (q >= n) break;
         float tq = mix(a, b, (float(q) + gJitter) / float(n));
         vec3 sq = heroSig(dir * tq, tq * gPixel, sg);
-        sum += sq.x + sq.y + sq.z + sg;
+        sum += (sq.x + sq.y + sq.z + sg) * heroOpen(dir * tq);
     }
     return sum / float(n);
 }
@@ -1283,7 +1324,7 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
         int places = a > 0.0 ? 3 : 4;
         for (int q = 0; q < places + int(min(PallHeroes, 0.0)); q++) {
             float tq = q == 3 ? 0.0 : mix(a, b, (float(q) + 0.5) / 3.0);
-            float sq = heroSmoothSum(dir * tq);
+            float sq = heroSmoothSeen(dir * tq);
             if (q == 3) atEye = sq;
             else env += sq;
         }
@@ -1387,7 +1428,7 @@ vec4 heroGridCell(vec3 dir, float t0, float t1, float jitter, vec2 ndc, int k) {
         if (gMatter && !gPlume) {
             // a matter row: its noise-free law over the span, lit once at its deepest place (heroCrowd, as past a pixel's samples)
             if (gChTau <= 1e-6) continue;
-            heroCrowd();
+            heroCrowd(dir);
             r = heroStep(dir * gChAt, gChAt * gPixel);
             tau = gChTau;
             gCrowd = false;
@@ -1398,7 +1439,7 @@ vec4 heroGridCell(vec3 dir, float t0, float t1, float jitter, vec2 ndc, int k) {
             float len = gChOut - gChIn, best = 0.0, at = 0.5 * (gChIn + gChOut), env = 0.0;
             gReach = true;
             for (int q = 0; q < GRID_ENVELOPE + int(min(PallHeroes, 0.0)); q++) {
-                float tq = gChIn + len * (float(q) + jitter) / float(GRID_ENVELOPE), sq = heroSmoothSum(dir * tq);
+                float tq = gChIn + len * (float(q) + jitter) / float(GRID_ENVELOPE), sq = heroSmoothSeen(dir * tq);
                 env += sq;
                 if (sq > best) {
                     best = sq;
@@ -1479,7 +1520,7 @@ void heroSetup(vec3 dir, float scene, float jitter, vec2 ndc) {
             if (gMatter && gChTau >= 0.0) {
                 // a matter row past the pixel's samples: its noise-free Gaussian law along the ray, lit once
                 if (gChTau <= 1e-5) continue;
-                heroCrowd();
+                heroCrowd(dir);
                 steps = 1;
             } else {
                 // a cloud past them: two stratified samples over its parts' span, lit by the light cache alone (its billows
