@@ -228,8 +228,12 @@ public final class FlightController {
             // terminal corrections are small, within the onset rate's reach (Envelope.delay), where the response is the lag.
             a = normal;
         } else if ((n * losPitch - pitch) / (n - 1) > MAX_PITCH) {
-            double h = distance * Math.cos(Math.toRadians(losPitch));
-            a = v * v * (1 - Math.sin(Math.toRadians(pitch))) / Math.max(h, 1.0);
+            double h = distance * Math.cos(Math.toRadians(losPitch)), bend = v * v * (1 - Math.sin(Math.toRadians(pitch)));
+            // Turn anticipation: a load still to build at the onset rate (Envelope.delay beyond the lag) reaches the
+            // path that much later, so the arc is planned from where it then starts; planned from here, a Shahed
+            // forced over a roof 12 blocks before its point turned vertical past the roof edge into it.
+            double ramp = e.delay(Math.max(0, bend / Math.max(h, 1.0) - normal)) - e.lag();
+            a = bend / Math.max(h - v * Math.cos(Math.toRadians(pitch)) * ramp, 1.0);
         } else {
             // The gain stops growing within N response times: proportional navigation's command changes on the time
             // scale t_go / N, faster there than the airframe follows, and a gain still growing as 1/D drives the nose
