@@ -9,6 +9,9 @@ paths:
 
 # Own particles, effects layer, trails
 
+Neighbouring rules: `client-pall.md` (nuclear pall volume), `client-plume.md` (flame, boosters, trail),
+`client-blast-fx.md` (conventional blast effects), `client-smoke.md` (cloud volumes).
+
 ## Pitfalls
 - Camera feeds are render invocations, not player frames. `FxViews` remembers the true primary camera/target outside
   nested rendering: camera mods can replace both Minecraft getters. A secondary scope starts before nuclear fog/light

@@ -2,11 +2,10 @@
 
 The bench captures one Incoming version in identical scenes of real strikes, comparing it with a baseline
 (PRs: `main` head with a green build; acceptance and one-off comparisons: a release) captured as a pair in
-the same session: CPU/GPU frame time by render stage, server tick, reviewer frames. A change that can alter
-frame cost (render/FX code, shaders, particle or draw counts) cannot merge if frame time at 100 strikes is worse than
-`main` (AGENTS.md, Workflow; Artem, 24.10); the bench runs once on its final head, and other changes skip it (Artem, 30.10).
-Below, "accepted" means the pair baseline. The sandbox (`tools/sandbox.sh`) remains for frames during work;
-the bench is for PRs and releases.
+the same session: CPU/GPU frame time by render stage, server tick, reviewer frames. It runs once before a release
+whose changes can alter frame cost (render/FX code, shaders, particle or draw counts), or when Artem asks or a change's
+cost is in question (AGENTS.md, "Checks fit the change"). Below, "accepted" means the pair baseline. The sandbox
+(`tools/sandbox.sh`) gives frames during work.
 
 ## Why a separate bench
 Sandbox and `ProbeScenario` live in the captured version devtest; neither exists in 3.4.1/3.5.0, and the
@@ -216,7 +215,7 @@ different smoky-pixel share or brightness against nearest A1/A2 is flagged for t
 (`stand.py gate`, `pr`, `report.py`: one path, `stand.judge_pair`) always reparse raw pair data; parser
 changes need no recapture.
 
-PR look gate uses scene "100" (merge condition: frame time at 100 strikes; ~2–3 min per run, 9 runs plus
+A PR pair uses scene "100" (verdict: frame time at 100 strikes; ~2–3 min per run, 9 runs plus
 warm-up). First strike and accumulation belong to a full run (`run.sh` without `--scenes`) and its report;
 they gate only if included in the captured pair. "Стенд сцен" status (`stand.py pr --post`) requires all
 packs, scene "100", default window. PRs changing nothing a player sees/hears (`facing.py`, both old/new

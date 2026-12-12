@@ -200,7 +200,7 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
                                            A1, B, A2 in one session (run.sh takes the GPU through its own laptop_job.sh --gpu --wait:
                                            never wrap it in another GPU job, the inner one refuses with 75; INCOMING_* variables reach
                                            the client; ci:main finds no jar when main's head changed only docs (CI builds
-                                           none): build main's jar and pass its path); stand.py pr <PR> [--post] — PR against main: the pair's verdict,
+                                           none): build main's jar and pass its path); stand.py pr <PR> [--post] — a PR against main when its cost is in question: the pair's verdict,
                                            the `Стенд сцен` status and a comment; stand.py release ci:<SHA> --post — the
                                            performance target (target.json, target.py) on a release candidate, status
                                            `Цель производительности` (when the release can change frame cost); report.py — tables, frame sheets; gate

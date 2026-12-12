@@ -23,7 +23,9 @@ foresee, and skip steps that add nothing. A rule that forces pointless work gets
   ours, recorded in the PR.
 - **Public steps** (GitHub release, version bump for a release, Modrinth, CurseForge, YouTube, replies to players)
   need Artem's explicit word. A release ships a confident, pleasant-to-play state, not perfection; what does not block
-  it goes to the next patch release.
+  it goes to a next-update list, and the polishing patch release after his play-test closes that whole list and his
+  new findings, each with its clean fix. A release with a large diff gets one audit of the whole diff since the last
+  release.
 - **Workflow:** branch → code → checks the change needs → PR (draft at once so CI runs) → one independent review →
   merge. The owner of a task implements, reviews findings, and merges with squash auto-merge on green Итог. Commits end
   with your own agent's `Co-Authored-By:`.
@@ -31,6 +33,7 @@ foresee, and skip steps that add nothing. A rule that forces pointless work gets
   docs. A change players can see or hear is looked at in the dev client or sandbox once when it is done (again only if
   review changed it), with before/after frames or WAV in the PR. The laptop GPU, whole-pack takes and the scene bench
   are for one final pre-release check of changes that can affect frame cost, or when Artem asks.
+- **Never change look or behaviour nobody asked to change.**
 - **Bugs and play reports:** reproduce the reported symptom (or restate it exactly) before coding, fix the cause, add
   a regression test. A performance or look defect is measured before it is fixed (`deep-debug` skill). If a few
   attempts bring no measured progress, stop and find the root cause from the data instead of trying more knobs.
@@ -38,9 +41,10 @@ foresee, and skip steps that add nothing. A rule that forces pointless work gets
   wrong behaviour, crash, data loss, tick or frame budget breach; merge only with none open. Minor findings are fixed
   without another round.
 - **Effort:** medium by default; high for unknown-cause diagnosis, physics, rendering, performance, concurrency.
-- **Ready-made first:** mods, libraries, community tools and the mod's own systems before custom code; core systems
-  (rendering paths, simulation cores, networking) follow the published industry architecture. A new required pack mod
-  needs Artem's word.
+- **Ready-made first:** mods, libraries, community tools and the mod's own systems before custom code. Foundations other
+  parts build on (rendering paths such as volume smoke, simulation cores, networking) follow the published industry
+  architecture at every depth, mapped in a design document and checked by an independent design review before code. A
+  new required pack mod needs Artem's word.
 - **License** GPL-3.0-only. Any mod may be read or decompiled for reference; code is copied only under compatible
   licenses (GPL-3.0, MIT, CC0).
 - Never delete what your task did not create (worlds, saves, files, worktrees) without Artem's word.
@@ -51,12 +55,13 @@ foresee, and skip steps that add nothing. A rule that forces pointless work gets
   (`en_us`/`ru_ru`). A player-visible change updates the guide in both languages.
 - Public text is plain and precise, every claim checked against code; no emoji, advertising or filler. Weapons go by
   real names (Shahed-136, Lancet, Grad; «Шахед-136», «Ланцет», «Град»), never "Shahed-style".
-- Game terms: a strike's outcome is what the game does (blocks break, mobs and players take damage); a real-world
-  source is named only as the source of a game number.
+- Game terms: a strike's outcome is what the game does (blocks break, mobs and players take damage), never harm to
+  people or to a real place; a real-world source is named only as the source of a game number.
 - Texts state the current state, no history (exceptions: `docs/releases/`, `legacy/`).
 - Knowledge has one home: session-wide rules here; one code area's structure and pitfalls in
   `.claude/rules/<area>.md` (open the rule whose `paths:` covers a file before editing it; project threads and Codex
-  don't load them automatically); procedures in plugin skills (`.claude/plugins/incoming`); team and operations in
+  don't load them automatically); procedures in plugin skills (`.claude/plugins/incoming`, synced by claude.ai from `main`; project threads read
+  neither `.claude/skills/` nor `.claude/settings.json`); team and operations in
   open-skies-friends `.claude/rules/team.md`. A changed fact is rewritten in its home in the same PR. Work from
   `origin/main` (a stale checkout has stale rules).
 
@@ -67,8 +72,8 @@ tests, `run/` launch folders (ignored). Artem's playing instance (`tools/paths.p
 Create/Sable/Aeronautics for dev runs: never change it, only copies.
 ```sh
 export JAVA_HOME=~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/java/java-runtime-delta
-cd mod && ./gradlew --daemon build      # compile (-Xlint:all, no warnings) + unit tests; never `gradlew --stop`
-                                       # (it kills every session's daemons)
+cd mod && ./gradlew --daemon build      # compile (-Xlint:all, no warnings) + unit tests; --daemon only for
+                                       # build/test/compile; never `gradlew --stop` (kills every session's daemons)
 cd mod && ./gradlew runGameTestServer   # GameTest with Create 6.0.10, Sable 2.0.6, Aeronautics 1.3.3;
                                        # -PgametestOnly=<regex>; without an instance: python3
                                        # tools/fetch_runtime_mods.py, then -PmcModsDir=run/ci-mods
@@ -117,7 +122,8 @@ like the best real footage, and the world remembers it.
   it originates where and when its cause acts. Inside that frame the picture decides.
 - **Model no deeper than the screen shows.** Community tools, then a simple rule, then our own model; go deeper only
   when frames or numbers show the simpler one fails. Avoid both "childish" (finished objects at the wrong place or
-  time, eyeballed numbers) and "excess" (cost invisible in game).
+  time, eyeballed numbers) and "excess" (cost invisible in game). Smoke and dust lifetimes and sizes come from real
+  observation, not hidden heavy physics.
 - **Presentation is free within plausibility:** light, colour, contrast, detail, motion, sound and camera may be
   strengthened toward the reference, marked `presentation:` in code; sizes and shapes serving the agreed look are the
   owner's call. Never add what reality lacks (fire on every block, smoke from nowhere, Hollywood craters, cartoon looks).
@@ -144,8 +150,9 @@ like the best real footage, and the world remembers it.
 
 ## Mod boundaries and compatibility
 - Change only our own: our weapons and mechanics (strikes and aftermath, blackout, mod wind, nuclear mob panic).
-  General fire, smoke over arbitrary fire, vanilla explosions and world sounds belong to vanilla and overhaul mods;
-  custom smoke and heat only at our sources.
+  General fire, smoke over arbitrary fire, vanilla explosions and world sounds belong to vanilla and overhaul mods.
+  Block fire, strike-ignited included, is ordinary game fire; custom smoke and heat only at our sources (blast cloud,
+  crater fuel, substation oil, the nuke).
 - Compatibility through loader channels (NeoForge events, tags, data maps, configs, vanilla identity). Integrations are
   optional `compat/` modules on public APIs, loaded only with that mod. Never adopt or disable other mods' mechanics.
 - A conflicting mod: its settings or the pack's choice first; its bug goes to its author; a crash without API gets a
@@ -154,7 +161,7 @@ like the best real footage, and the world remembers it.
 ## Environment
 Key mods: Create 6.0.10, Create Aeronautics 1.3.3 + Sable 2.0.6 (craft are sub-levels with blocks in a distant "plot";
 vanilla explosion breaks them through a Sable mixin), Sodium, host Iris with shaders, Voxy (via Roxy) with LOD Server
-Support (Distant Horizons stays an optional `compat/` path), Flashback, Essential. Server and clients both require the
+Support (Distant Horizons is not in the pack; its support stays an optional `compat/` path), Flashback, Essential. Server and clients both require the
 mod jar.
 
 ## `.claude/rules/` files
