@@ -1,0 +1,76 @@
+---
+paths:
+  - "mod/src/main/java/ua/zentix/incoming/client/fx/layer/SeeThrough.java"
+  - "mod/src/main/java/ua/zentix/incoming/client/fx/layer/HalfPass.java"
+  - "mod/src/main/java/ua/zentix/incoming/client/fx/layer/WaterDecal.java"
+  - "mod/src/main/resources/assets/incoming/shaders/core/fx_see*"
+  - "mod/src/main/resources/assets/incoming/shaders/core/fx_half*"
+  - "mod/src/main/resources/assets/incoming/shaders/core/fx_water*"
+  - "mod/src/main/resources/assets/incoming/shaders/include/see.glsl"
+  - "mod/src/test/java/ua/zentix/incoming/client/fx/layer/SeeThrough*"
+  - "mod/src/test/java/ua/zentix/incoming/client/fx/layer/HalfPass*"
+  - "mod/src/test/java/ua/zentix/incoming/client/fx/layer/WaterDecal*"
+  - "tools/see_through*"
+---
+
+# Effects-layer passes: see-through blocks, half resolution, water decal
+
+The layer itself: `client-fx.md`.
+
+## See-through blocks (`SeeThrough`, `include/see.glsl`)
+- By `AFTER_LEVEL` translucent terrain (stained glass, ice, slime, honey, water, portal) has written depth: tested
+  against it the layer loses everything behind a window. Cutout blocks (glass, panes, leaves, bars) write no depth in
+  their holes.
+- Fast/Fancy and Sodium: at `AFTER_BLOCK_ENTITIES` copy opaque depth and colour and clear frame alpha; at
+  `AFTER_TRANSLUCENT_BLOCKS` `fx_see` writes X = after − T·before and T into `SeeThrough.glass` (RGBA8) only where
+  coverage is partial; fully covered and uncovered pixels stay (0,0,0,0) and hide the layer as on main. Fabulous copies
+  main depth at `AFTER_TRANSLUCENT_BLOCKS` and runs `fx_see` on vanilla's translucent target: by `AFTER_LEVEL` the
+  transparency chain has replaced main depth, so without the copy Fabulous loses the layer's occlusion. Shader packs and
+  secondary views stay `NONE` (the layer is then hidden behind translucent blocks).
+- The copies cost +0.6–0.7 ms at 2560×1600 (100 strikes): run only while the layer drew last frame, something was drawn
+  between stages (`Drawn` query) and `fx_see` found a partial pixel recently (`SURFACES` query; else every fourth frame
+  looks). Queries are read when available, never waited for: a window coming into view is seen
+  through within four frames.
+- `fx_depth` writes RG32F (r: what hides the layer; g: nearest surface, see-through or not) and hardware depth `hard`;
+  `FxGlass` is unit 16. One surface per pixel: behind it a fragment is T·light + opacity·X; the pall splits its medium
+  at the surface (`mediumTo`); shimmer bends only air in front; flash light relights behind as W = (frame − X)/T
+  (`seeRelit`); probes take T; the water decal and half upsampler key on g. Exactness: `SeeThroughGlslTest`.
+- The pall composite is at 16 samplers, GL's minimum (Apple: exactly 16; CI `tools/shader_samplers_gl.py`): readers
+  use g of a distance texture they already sample; lightmap is the mushroom table's row
+  (`MushroomField.LIGHTMAP_ROW`), dust's half read one array (`DwHalfRead`).
+- Known limits: smoke between two panes takes both tints; mushroom extinction at a pane uses its mean field; a vanilla
+  particle drawn in front of a pane takes its tint; relight behind a pane is inferred from the composited frame (exact
+  alone, 0.30 vs 0.22 under pall or rain); two coplanar panes mix over half a half-res pixel; an opaque
+  vanilla particle behind a pane hides the layer at the pane; past 256 m the pall split shares light by extinction; a
+  pane under dense pall keeps its unattenuated X; piston-moved glass is no surface; an effect's first frame tests world
+  depth. Checks: `tools/see_through_check.sh` (sandbox `pane`), `tools/see_through_gl.py`.
+
+## Half resolution (`HalfPass`, GPU Gems 3 ch. 23)
+- Soft quads at least `HalfPass.WIDE` (24 px) across (smoke ribbons by width, veil cells, eye glare) draw into an
+  RGBA16F half target (premultiplied light, alpha transmittance), laid once (`fx_half_composite`) with depth-aware
+  upsampling over a checkerboard min/max depth (`fx_half_depth`): bilinear where four samples share the pixel's depth
+  (10 %), else the nearest-depth sample. Thinner quads stay full resolution (steps and holes at half). No hardware
+  depth: world occlusion by distance (`FxHalf`); outputs clamp to 0..1 (a NaN drew black blocks).
+- Order per 64 px tile: the cut is the sorted place of its last full-resolution quad; soft quads behind it draw in the
+  frame, in front into the target, so layer order holds exactly. Nearer late quads (eye glare, particles at the camera)
+  draw over the lay and set no cuts (`Plan.late`). A quad spanning both sides draws in both passes clipped
+  (`gl_ClipDistance`) to its tiles' rectangle (`HalfCut`, `HalfRect`). Two draws plus one lay a frame: per-fire lays
+  (~30–40 µs each), whole-quad decisions and per-run draw calls all cost more. `HalfPassTest` composes random tiles.
+- Cut and rectangle textures upload through an unpack buffer with new storage (from client memory: 14–18 ms a frame,
+  `HalfPassUploadTest`, layer line `uploads`).
+
+## Water decal (`WaterDecal`, `fx_water`: a nuclear wave's dark ring)
+- Full-frame pass before the quads, no hardware depth: place from `SceneDepth` and inverse matrices (distance along
+  the view axis: vanilla view sway is in the projection). Still-water top at 8/9 block; Fabulous lacks water depth (no
+  ring on lakes).
+- The surface is a horizontal plane from neighbour samples on both sides of each axis (nearer in height wins), never
+  `dFdx`/`dFdy` (an edge jumps to the background: dots on treetops and ridges). Tolerated drop: depth noise plus a tenth
+  of the step across the ray, ≤ three pixel steps; height tolerance 0.01 block near (chest, snow layers within 0.014 of
+  8/9) to 0.037 at the draw edge.
+- Under a shader pack (`IrisApi.isShaderPackInUse` by reflection) waves move the top: band widened `PACK_DROP` down,
+  `PACK_RISE` up, `PACK_STEP` between vertices, `PACK_JITTER` for TAA jitter (`WaterDecalGlslTest`); swaying foliage still leaves rare dots; the decal darkens
+  what the pack drew. Beyond 0.8 draw distance the surface is sea level (DH draws whole-block water): sea-level beaches
+  and gullies below it darken, lakes above do not.
+- Ripple and foam noise is per ring from its centre (world coordinates in float lose fractions, modulo tears); foam
+  streaks along the wind in the ring's polar frame with the angle in 24 world-axis sectors (camera-relative angles drag
+  the pattern as the camera circles). Ring profiles: own 64×4 RGBA8 texture.

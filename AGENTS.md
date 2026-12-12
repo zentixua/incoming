@@ -180,7 +180,8 @@ mod jar.
   chunk delivery); `grid.md` (blackout, lamps, chunk light).
 - `settings.md` (settings kinds, map scale); `server-chunks.md` (chunks, tickets, world exit, entities, ground);
   `sable.md`; `dh.md` (Distant Horizons/LSS terrain, distant LODs); `voxy.md` (Voxy via Roxy).
-- `client.md` (client structure, heightmaps, Iris, `AFTER_LEVEL`); `client-fx.md` (particles, effects layer, light);
+- `client.md` (client ticks, heightmaps, Iris, camera); `client-fx.md` (particles, effects layer, light); `client-views.md`
+  (camera feeds); `client-fx-passes.md` (see-through, half resolution, water decal); `client-bloom.md`; `client-heat.md`;
   `client-pall.md` (nuclear pall volume); `client-plume.md` (flame, boosters, trail); `client-blast-fx.md`
   (conventional blast effects); `client-smoke.md` (blast clouds, terrain cache); `dust-wave.md` (nuclear dust); `client-models.md` (OBJ);
   `client-sound.md` (OpenAL, volume, loops); `replay.md` (Flashback).
