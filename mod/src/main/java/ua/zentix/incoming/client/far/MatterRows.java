@@ -180,9 +180,124 @@ public final class MatterRows {
 
     private MatterRows() {}
 
-    /** The volume available this frame; without it strike smoke is not drawn ({@link SmokeRibbons#collect}). */
+    /** The volume available this frame; without it the sources' matter is drawn as ribbons ({@link #ribbons}). */
     public static boolean on() {
         return ua.zentix.incoming.client.fx.smoke.SmokeFrame.volumeOn;
+    }
+
+    /**
+     * Rows the ribbon fallback plans at most ({@link #ribbons}): 160 capsules, each one ribbon piece and two tube ends, at most
+     * 1440 pieces into the ribbon budget, which keeps the most visible of them ({@code SmokeRibbons.Draw.fit}).
+     */
+    static final int FALLBACK_ROWS = 32;
+    /**
+     * Rows a whole source takes in the fallback: the volume's ten capsules (five merged a cloud's cap and skirt into one
+     * blob twice the cloud's size). A ribbon below the visibility threshold fades out ({@code FarSprites.Ribbons.end}), so a
+     * thin cloud's overlapping capsules lose matter the volume would sum.
+     */
+    static final int FALLBACK_PER_SOURCE = ROWS_PER_SOURCE;
+    /** The fallback's fade out once the volume is back, s: a cloud's slot fade ({@code FarBlasts.HERO_FADE}). */
+    static final double FALLBACK_FADE = 0.6;
+    /** Share of the sources' matter the ribbons draw: 1 while the volume is off, then down to 0 over {@link #FALLBACK_FADE}. */
+    static double fallback;
+    static long fallbackNanos;
+
+    /** The frame's volume state ({@code SmokeFrame.build}, every view): moves the {@link #fallback} share by the wall time since. */
+    public static void volume(boolean on) {
+        long now = System.nanoTime();
+        double dt = fallbackNanos == 0 ? 0 : Math.min(0.25, (now - fallbackNanos) * 1e-9);
+        fallbackNanos = now;
+        fallback = fallback(fallback, on, dt);
+    }
+
+    /**
+     * The fallback share after dt seconds: whole at once while the volume is off (nothing else draws the matter then), fading out
+     * over {@link #FALLBACK_FADE} once it is on, while the rows take the rest ({@link #write}): matter rows and clouds' volumes
+     * come back as a crossfade, not a swap.
+     */
+    static double fallback(double share, boolean on, double dt) {
+        return on ? Math.max(0, share - dt / FALLBACK_FADE) : 1;
+    }
+
+    /**
+     * Without the volume (its programs failed, the GPU watch turned it off, its first seconds before it is ready) the frame's
+     * sources are the matter rows' capsules ({@link #plan}, at most {@link #FALLBACK_ROWS}) drawn as smoke ribbons, the trails' own
+     * mechanism ({@link SmokeRibbons#strip}): each capsule a tube of its σ along its axis with soft tube ends
+     * ({@code RibbonNoise} end pieces, as {@code Puffs} lays a lone puff), its soot and its dust at its own colour, at the
+     * {@link #fallback} share of its matter. Simpler than the volume (no billows of its own, the ribbon's light), never nothing.
+     * Called after the frame's sources were sunk ({@code frame}: their capture frame).
+     */
+    static void ribbons(FarView view, SmokeRibbons.Out out, long frame) {
+        double share = fallback;
+        if (!(share > 0) || frame != frameId || ua.zentix.incoming.client.fx.smoke.SmokeFrame.scenarioVolume < 0) return;
+        long t0 = System.nanoTime();
+        plan(view.camera(), FALLBACK_ROWS, FALLBACK_PER_SOURCE, (index, bins, first, count, floor) -> {
+            for (int j = first; j < first + count; j++) {
+                Capture c = BIN_SOURCE[j];
+                if (c != null) capsule(view, out, bins, j * 12, share, SmokeRibbons.noiseSeed(c.source.seed() + j));
+            }
+        });
+        nanos = System.nanoTime() - t0;
+    }
+
+    private static final SmokeRibbons.StripJoint JOINT = new SmokeRibbons.StripJoint();
+    private static final FarSprites.End END_A = new FarSprites.End(), END_B = new FarSprites.End();
+
+    /**
+     * One capsule at {@code o} of {@code bins} as ribbon pieces at {@code share} of its matter: its segment as one piece (none if
+     * shorter than its σ: a sliver across the tube) and a tube end beyond each end of it, along the axis (upright for a point
+     * clump), each end holding its matter as drawn ({@code RibbonNoise.endMatter}), so the pieces hold the capsule's whole.
+     */
+    static void capsule(FarView view, SmokeRibbons.Out out, double[] bins, int o, double share, int seed) {
+        double e = bins[o + 7] * share;
+        if (!(e > 0)) return;
+        double es = bins[o + 8] * share, en = Math.max(e - es, 0), sigma = bins[o + 6];
+        float wr = 0.5f, wg = 0.5f, wb = 0.5f;
+        if (en > 0) {
+            wr = (float) Math.clamp(bins[o + 9] * share / en, 0, 1);
+            wg = (float) Math.clamp(bins[o + 10] * share / en, 0, 1);
+            wb = (float) Math.clamp(bins[o + 11] * share / en, 0, 1);
+        }
+        // the capsule's matter in the strip's terms: soot at the volume's extinction, dust (and drops) at the mixture's colour
+        double soot = es / ua.zentix.incoming.client.fx.smoke.CloudModel.SOOT_K, dust = en / SmokeGrid.dustK(wr, wg, wb);
+        double ax = bins[o + 3], ay = bins[o + 4], az = bins[o + 5], a = Math.sqrt(ax * ax + ay * ay + az * az);
+        boolean point = 2 * a < sigma;
+        double ux = 0, uy = 1, uz = 0, half = 0;
+        if (!point) {
+            ux = ax / a;
+            uy = ay / a;
+            uz = az / a;
+            half = a;
+        }
+        // centre depth across the tube: the matter over the axis it covers, its ends as drawn (two steps settle it, as Puffs.endTau)
+        double perSigma = e / (Math.sqrt(2 * Math.PI) * sigma);
+        double tau = perSigma / (2 * half + 2 * sigma * Math.sqrt(Math.PI / 2));
+        for (int n = 0; n < 2; n++) tau = perSigma / (2 * half + 2 * sigma * ua.zentix.incoming.client.fx.layer.RibbonNoise.endMatter(tau));
+        double length = 2 * half + 2 * sigma * ua.zentix.incoming.client.fx.layer.RibbonNoise.endMatter(tau);
+        double ls = soot / length, ld = dust / length;
+        double cx = bins[o], cy = bins[o + 1], cz = bins[o + 2];
+        JOINT.reset();
+        end(view, out, cx - ux * half, cy - uy * half, cz - uz * half, -ux, -uy, -uz, sigma, tau, ls, ld, wr, wg, wb, -half, true, seed);
+        if (!point) SmokeRibbons.strip(view, out, cx - ux * half, cy - uy * half, cz - uz * half, sigma, ls, ld, cx + ux * half, cy + uy * half,
+                cz + uz * half, sigma, ls, ld, wr, wg, wb, 1, -half, half, 0, 0, seed, JOINT, END_A, END_B);
+        end(view, out, cx + ux * half, cy + uy * half, cz + uz * half, ux, uy, uz, sigma, tau, ls, ld, wr, wg, wb, half, false, seed);
+    }
+
+    /**
+     * A tube's end from its node (x, y, z) outward along (ux, uy, uz) in {@code RibbonNoise.END_PIECES} pieces, its matter falling
+     * as the Gaussian across: {@code inward} — laid from its outer tip in to the node (the capsule's first end), else from the node out.
+     */
+    private static void end(FarView view, SmokeRibbons.Out out, double x, double y, double z, double ux, double uy, double uz, double sigma,
+                            double tau, double soot, double dust, float wr, float wg, float wb, double along, boolean inward, int seed) {
+        int n = ua.zentix.incoming.client.fx.layer.RibbonNoise.END_PIECES;
+        for (int m = 1; m <= n; m++) {
+            int ka = inward ? n - m + 1 : m - 1, kb = inward ? n - m : m;
+            double xa = ua.zentix.incoming.client.fx.layer.RibbonNoise.endAt(ka, tau) * sigma, xb = ua.zentix.incoming.client.fx.layer.RibbonNoise.endAt(kb, tau) * sigma;
+            double fa = ua.zentix.incoming.client.fx.layer.RibbonNoise.endShare(ka, tau), fb = ua.zentix.incoming.client.fx.layer.RibbonNoise.endShare(kb, tau);
+            double sa = along + (inward ? -xa : xa), sb = along + (inward ? -xb : xb);
+            SmokeRibbons.strip(view, out, x + ux * xa, y + uy * xa, z + uz * xa, sigma, soot * fa, dust * fa, x + ux * xb, y + uy * xb, z + uz * xb,
+                    sigma, soot * fb, dust * fb, wr, wg, wb, 1, sa, sb, 0, 0, seed, JOINT, END_A, END_B);
+        }
     }
 
     /** The sink for source s this frame (the preparation replays its clumps into it); its strips go to the frame's ribbons. */
@@ -219,9 +334,29 @@ public final class MatterRows {
 
     /**
      * This frame's matter rows into {@code table} after the volume rows at {@code row} (cloud numbers {@code from} on, at most
-     * {@code max}), eye-relative: the number of rows written.
+     * {@code max}), eye-relative: the number of rows written. While the ribbons still hold a share of the matter ({@link #fallback},
+     * the volume's first frames back) the rows take the rest.
      */
     public static int write(Vec3 eye, float[] table, int row, int from, int max) {
+        double keep = 1 - fallback;
+        return plan(eye, max, ROWS_PER_SOURCE, (index, bins, first, count, floor) ->
+                writeRow(table, row + (from + index) * HeroShape.TEXELS * 4, bins, first, count, eye, floor, keep));
+    }
+
+    /** Where {@link #plan} puts each row: its index, capsules {@code first}… of {@code bins} ({@link #BIN_SOURCE} their sources), floor. */
+    interface Rows {
+        void row(int index, double[] bins, int first, int count, double floor);
+    }
+
+    /** The source of each capsule in {@link #BINS} as {@link #plan} hands a row over. */
+    private static final Capture[] BIN_SOURCE = new Capture[ROWS_PER_SOURCE * PER_ROW];
+
+    /**
+     * This frame's captured sources as at most {@code max} rows of capsules into {@code rows}: scattered sources' parts first
+     * within their share, then whole sources ({@code perSource} rows each) largest on screen first while the rest can share rows
+     * one capsule each. The number of rows.
+     */
+    static int plan(Vec3 eye, int max, int perSource, Rows rows) {
         long t0 = System.nanoTime();
         int k = 0;
         clumps = 0;
@@ -263,8 +398,11 @@ public final class MatterRows {
             int need = (take + PER_ROW - 1) / PER_ROW;
             for (int r = 0; r < need; r++) {
                 int nr = Math.min(PER_ROW, take - r * PER_ROW);
-                for (int j = 0; j < nr; j++) System.arraycopy(PARTS, (int) (PACK[r * PER_ROW + j] & 0xFFFFF) * 12, BINS, j * 12, 12);
-                writeRow(table, row + (from + written) * HeroShape.TEXELS * 4, BINS, 0, nr, eye, c.source.floor());
+                for (int j = 0; j < nr; j++) {
+                    System.arraycopy(PARTS, (int) (PACK[r * PER_ROW + j] & 0xFFFFF) * 12, BINS, j * 12, 12);
+                    BIN_SOURCE[j] = c;
+                }
+                rows.row(written, BINS, 0, nr, c.source.floor());
                 written++;
                 caps += nr;
             }
@@ -285,16 +423,17 @@ public final class MatterRows {
         int i = 0;
         for (; i < k; i++) {
             int left = k - i - 1, rowsLeft = max - written;
-            int need = ROWS_PER_SOURCE + (left + PER_ROW - 1) / PER_ROW;
+            int need = perSource + (left + PER_ROW - 1) / PER_ROW;
             if (need > rowsLeft) break;
             Capture c = ORDER[i];
             // always its two rows' bins, however few clumps: a bin count following the clumps (min(10, n)) regrouped the whole
             // source when n crossed it (a water strike's last jets landing: 10 bins to 8, a ray's transmittance 0.27 in a frame)
-            int bins = ROWS_PER_SOURCE * PER_ROW;
+            int bins = perSource * PER_ROW;
             bin(c, bins, BINS);
+            Arrays.fill(BIN_SOURCE, c);
             for (int r = 0; r * PER_ROW < bins; r++) {
                 int nr = Math.min(PER_ROW, bins - r * PER_ROW);
-                writeRow(table, row + (from + written) * HeroShape.TEXELS * 4, BINS, r * PER_ROW, nr, eye, c.source.floor());
+                rows.row(written, BINS, r * PER_ROW, nr, c.source.floor());
                 written++;
                 caps += nr;
             }
@@ -305,16 +444,18 @@ public final class MatterRows {
             double floor = Double.POSITIVE_INFINITY;
             for (int j = 0; j < nr; j++) {
                 bin(ORDER[i + j], 1, BINS, j * 12);
+                BIN_SOURCE[j] = ORDER[i + j];
                 floor = Math.min(floor, ORDER[i + j].source.floor());
             }
-            writeRow(table, row + (from + written) * HeroShape.TEXELS * 4, BINS, 0, nr, eye, floor);
+            rows.row(written, BINS, 0, nr, floor);
             written++;
             caps += nr;
             merged += nr;
             i += nr;
         }
         Arrays.fill(ORDER, 0, k, null);
-        rows = written;
+        Arrays.fill(BIN_SOURCE, null);
+        MatterRows.rows = written;
         capsules = caps;
         shared = merged;
         nanos = System.nanoTime() - t0;
@@ -429,13 +570,18 @@ public final class MatterRows {
      * marches matter only inside them.
      */
     static void writeRow(float[] table, int at, double[] bins, int first, int count, Vec3 eye, double floor) {
+        writeRow(table, at, bins, first, count, eye, floor, 1);
+    }
+
+    /** As {@link #writeRow(float[], int, double[], int, int, Vec3, double)} at {@code keep} of the capsules' matter. */
+    static void writeRow(float[] table, int at, double[] bins, int first, int count, Vec3 eye, double floor, double keep) {
         Arrays.fill(table, at, at + HeroShape.TEXELS * 4, 0f);
         double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE, minZ = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE,
                 maxZ = -Double.MAX_VALUE;
         double w = 0, es = 0, cr = 0, cg = 0, cb = 0, size = 0;
         for (int j = 0; j < count; j++) {
             int o = (first + j) * 12;
-            double e = bins[o + 7];
+            double e = bins[o + 7] * keep;
             if (!(e > 0)) continue;
             double s = bins[o + 6], ax = bins[o + 3], ay = bins[o + 4], az = bins[o + 5], a = Math.sqrt(ax * ax + ay * ay + az * az);
             double peak = e / (2 * Math.PI * s * s * 2 * a + Math.pow(2 * Math.PI, 1.5) * s * s * s);
@@ -447,7 +593,7 @@ public final class MatterRows {
             minX = Math.min(minX, x - Math.abs(ax) - r); maxX = Math.max(maxX, x + Math.abs(ax) + r);
             minY = Math.min(minY, y - Math.abs(ay) - r); maxY = Math.max(maxY, y + Math.abs(ay) + r);
             minZ = Math.min(minZ, z - Math.abs(az) - r); maxZ = Math.max(maxZ, z + Math.abs(az) + r);
-            w += e; es += bins[o + 8]; cr += bins[o + 9]; cg += bins[o + 10]; cb += bins[o + 11];
+            w += e; es += bins[o + 8] * keep; cr += bins[o + 9] * keep; cg += bins[o + 10] * keep; cb += bins[o + 11] * keep;
             size = Math.max(size, s + a);
         }
         if (!(w > 0)) return;

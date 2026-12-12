@@ -239,7 +239,8 @@ public final class SmokeRibbons {
 
     /**
      * The frame's smoke sources ({@link SmokeGrid#quads}), each to its matter rows ({@link MatterRows#sink}: its clumps for the
-     * volume's rows, its strips into this frame's ribbons). Without the volume its rows are not drawn; its strips still are.
+     * volume's rows, its strips into this frame's ribbons). Without the volume its rows are not drawn: their capsules are ribbons
+     * ({@link MatterRows#ribbons}).
      */
     static void collect(FarView view, FarSprites out) {
         // a frame without smoke inputs still draws the last plan at its own eye
@@ -249,6 +250,8 @@ public final class SmokeRibbons {
         long frame = ++collectFrame;
         SmokeGrid.quads(seconds, view.camera().x, view.camera().y, view.camera().z,
                 b -> SmokeVisibility.visible(view, b), (s, sampledAt) -> MatterRows.sink(s, frame, view, out));
+        // without the volume (and while it fades back in) the sources' capsules as ribbons, never no strike smoke
+        MatterRows.ribbons(view, out, frame);
     }
 
     /**
