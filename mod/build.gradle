@@ -411,6 +411,9 @@ test {
         if (project.findProperty('testGroup') == 'rest') excludeTags 'slow'
     }
     maxParallelForks = (project.findProperty('testForks') ?: '1') as int
+    // Gradle's default 512 MB left a fork no room: MaterialRecommitLatencyTest's 1000 kt grid alone needs 256–384 MB,
+    // so whichever classes shared its JVM decided an OutOfMemoryError. Four forks of 1 GB fit CI's 16 GB runner.
+    maxHeapSize = '1g'
 }
 
 // Mod load order for runs from Gradle. simulated, offroad and aeronautics (all of Create Aeronautics) in their own

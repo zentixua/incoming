@@ -77,20 +77,14 @@ public final class DroneAutopilot {
      */
     public void save(CompoundTag tag) {
         tag.putDouble("cruise_alt", cruiseAlt);
-        CompoundTag r = new CompoundTag();
-        reapproach.save(r);
-        tag.put("reapproach", r);
-        CompoundTag s = new CompoundTag();
-        sight.save(s);
-        tag.put("sight", s);
+        Autopilot.saveApproach(tag, reapproach, sight);
         tag.putBoolean("over_obstacle", overObstacle);
         if (obstacleTop != Double.NEGATIVE_INFINITY) tag.putDouble("obstacle_top", obstacleTop);
     }
 
     public void load(CompoundTag tag) {
         cruiseAlt = tag.getDouble("cruise_alt");
-        reapproach.load(tag.getCompound("reapproach"));
-        sight.load(tag.getCompound("sight"));
+        Autopilot.loadApproach(tag, reapproach, sight);
         overObstacle = tag.getBoolean("over_obstacle");
         obstacleTop = tag.contains("obstacle_top") ? tag.getDouble("obstacle_top") : Double.NEGATIVE_INFINITY;
     }
@@ -135,7 +129,8 @@ public final class DroneAutopilot {
             if (c.phaseAge() > 60 && Math.abs(cruiseAlt - c.position().y) < 6) c.setPhase(FlightPhase.CRUISE);
         }
         // Target inside turning circle: cancel dive, continue straight while climbing, and approach again.
-        boolean outOfTurn = reapproach.update(c, nav, n, air.attack().reattackMin(), air.reachPad(), c.flight().flown(turn.envelope()), finalLeg);
+        boolean outOfTurn = reapproach.update(c, nav, n, air.attack(), air.reachPad(), c.flight().flown(turn.envelope()), finalLeg,
+                Autopilot.divesFromCruise(air));
         if (outOfTurn && c.phase() == FlightPhase.TERMINAL) c.setPhase(FlightPhase.CRUISE);
         // Dive as soon as target reaches the required angle, even while still climbing (nearby target, retargeting);
         // check target line last: block trace costs more than other conditions. Do not check during dive: the dive arc lies

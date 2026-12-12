@@ -149,6 +149,7 @@ public final class Incoming {
         NeoForge.EVENT_BUS.addListener(FarFlights::onServerTick);
         NeoForge.EVENT_BUS.addListener(FlashbackReplay::onServerTick);
         NeoForge.EVENT_BUS.addListener(DhChunks::onServerStarting);
+        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.strike.FlightTickets::onServerStarted);
         NeoForge.EVENT_BUS.addListener(DhChunks::onServerStopped);
         NeoForge.EVENT_BUS.addListener(DhUpdates::onLevelTick);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.compat.VoxyLods::onServerTick);

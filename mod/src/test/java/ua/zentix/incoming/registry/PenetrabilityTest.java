@@ -64,4 +64,16 @@ class PenetrabilityTest {
         assertEquals(2.5, material / thin.thickness(), 1e-9);
         assertEquals(250 * Math.sqrt(1 - 0.5 / Penetration.depth(body, 0.84, 250)), run.speed(), 1e-9);
     }
+
+    /** Release audit #886: an unlisted full wooden block of another mod (a log, a mushroom block) is no board. */
+    @Test
+    void unlistedWoodIsBoardsOnlyWhenNotAFullBlock() {
+        var boards = read("{\"kind\":\"rock\",\"s\":1.5,\"breach\":\"poor\",\"thickness\":0.04}");
+        var solid = read("{\"kind\":\"rock\",\"s\":1.0,\"breach\":\"poor\"}");
+        assertSame(boards, ModDataMaps.Penetrability.unlistedWood(false, boards, solid));
+        assertSame(solid, ModDataMaps.Penetrability.unlistedWood(true, boards, solid));
+        assertEquals(1, ModDataMaps.Penetrability.unlistedWood(true, boards, solid).thickness());
+        assertSame(ModDataMaps.Penetrability.OTHER, ModDataMaps.Penetrability.unlistedWood(true, boards, null));
+        assertSame(ModDataMaps.Penetrability.OTHER, ModDataMaps.Penetrability.unlistedWood(false, null, solid));
+    }
 }

@@ -2,6 +2,7 @@ package ua.zentix.incoming.guidance;
 
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
+import ua.zentix.incoming.strike.WeaponSpec;
 import ua.zentix.incoming.util.Relief;
 
 import java.util.Arrays;
@@ -69,7 +70,7 @@ public final class ClimbOut {
         gradient = Math.tan(Math.toRadians(climbAngle));
         Relief relief = c.reliefSurvey();
         roofed = relief.at((int) Math.floor(pos.x), (int) Math.floor(pos.z)) > pos.y;
-        double[] highest = Corridor.both(Autopilot.track(c, nav, turn, 0, 0, lookahead, false), Autopilot.CORRIDOR_HALF_WIDTH,
+        double[] highest = Corridor.both(Autopilot.track(c, nav, turn, WeaponSpec.Attack.NONE, 0, lookahead, false, false), Autopilot.CORRIDOR_HALF_WIDTH,
                 new Corridor.Climb(0, gradient), relief);
         ridge = highest[0];
         need = highest[1] + HULL;

@@ -34,7 +34,9 @@ Advancements and statistics: `progress.md`. Every friend-or-foe test asks `Sides
 - `ChunkTickets`/`FlightTickets` (own `TicketType`s): projectile chunks only when ready; the target area loads early in
   background and ticks only for the last `AREA_TICK_LEAD` ticks (Lancet: whole circle). A missile also holds its last
   route blocks entity-ticking (`approach`) when a player is at the target, so it is visible even under short simulation
-  distance; salvos share strip areas (`holdApproach`); all strips together are capped per world (`APPROACH_CHUNKS`).
+  distance; salvos share strip areas (`holdApproach`); all strips together are capped per world (`approachCap`: one salvo's whole fan, heading scatter
+  `SalvoData.HEADING_SCATTER` plus lanes, `ApproachCapTest`). Once the route is flown a strip moves onto the final
+  straight (`Route.lineStart`): a salvo round turning onto the aim arrives off the line it was given.
   `AreaLoader`, `ArrivalTickets`: `server-chunks.md`. `VirtualFlights`: `entity.md`.
 - `FarFlights`: tracks of projectiles absent as entities, audible to `Hearing.audible` (`sound/Propagation`; the same number gives
   client volume; obstruction is client-only) and visible to `visibility.far_range` nearest first;

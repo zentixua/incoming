@@ -44,16 +44,16 @@ class ParkedFlightTest {
         assertTrue(diverged > FLIGHTS / 2, "a copy without the reapproach latch diverged in only " + diverged + " flights");
     }
 
-    private enum Copy { NONE, SAVE, LATCH_LOST }
+    enum Copy { NONE, SAVE, LATCH_LOST }
 
-    private static Vec3 aim(long seed) {
+    static Vec3 aim(long seed) {
         SplittableRandom r = new SplittableRandom(seed);
         double rad = 120 * Math.sqrt(r.nextDouble()), ang = r.nextDouble(Math.PI * 2);
         return new Vec3(rad * Math.cos(ang), 64.5, rad * Math.sin(ang));
     }
 
     /** The bench's strike: 400 blocks out at a bearing within ±45°, routed through the aim or beside it; positions per tick. */
-    private static List<Vec3> fly(boolean missileWeapon, long seed, Copy copy) {
+    static List<Vec3> fly(boolean missileWeapon, long seed, Copy copy) {
         WeaponSpec.Airframe air = (missileWeapon ? WeaponSpec.MISSILE : WeaponSpec.DRONE).airframe();
         AutopilotPropertiesTest.Ground ground = (x, z) -> 64;
         SplittableRandom r = new SplittableRandom(seed * 31 + 7);

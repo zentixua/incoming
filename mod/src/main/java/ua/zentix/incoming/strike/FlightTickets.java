@@ -7,9 +7,11 @@ import net.minecraft.world.level.ChunkPos;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
 
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -18,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Projectile target area: chunks load (and generate) in background during approach, so entities tick by arrival
@@ -52,13 +55,9 @@ public final class FlightTickets {
     /** Approach-strip center spacing, blocks: two chunks, so adjacent 3×3 squares overlap even diagonally. */
     private static final double APPROACH_STEP = 32;
     /**
-     * Most chunks the world's approach strips may load together: two diagonal missile strips (16 areas 32 blocks apart,
-     * each loading 7×7 chunks: 310 chunks a strip; along an axis 259). Loaded chunks, not areas, are the cost: a
-     * salvo's lanes run a few chunks apart and their strips load nearly the same chunks (four missiles: 52–64 areas,
-     * 460–570 chunks), so a cap on areas would leave rounds of a small salvo to enter the world at their target area a
-     * second before impact ({@code missileSalvoEntersWorldAtApproachEdge}).
+     * Approach-strip cap per strip length and fan ({@link #approachCap}): computed once, a pure function of its key.
      */
-    public static final int APPROACH_CHUNKS = 620;
+    private static final Map<Fan, Integer> CAPS = new ConcurrentHashMap<>();
     /** Shared strip-area key for all projectiles; holders tracked in {@link StrikeWorld#approach}. */
     private static final UUID APPROACH_KEY = UUID.nameUUIDFromBytes("incoming:approach".getBytes(StandardCharsets.UTF_8));
 
@@ -104,26 +103,100 @@ public final class FlightTickets {
     }
 
     /**
-     * Acquire approach strip for {@code flight}. World strip areas are shared (one key): a salvo at one point
-     * from one direction holds one strip, rather than one per projectile; release an area when no projectile
-     * holds it. At most {@link #APPROACH_CHUNKS} chunks loaded by all strip areas together: reject entire strip if it
-     * does not fit (false); projectile enters at target area instead. Each strip area loads 7×7 chunks; in ungenerated
-     * terrain this shares players' generation queue.
+     * Acquire approach strip for {@code flight}. World strip areas are shared (one key): the strips of a salvo at one
+     * point share their areas near the aim and wherever their headings run together; release an area when no
+     * projectile holds it. At most {@code cap} chunks ({@link #approachCap}) loaded by all strip areas together: reject entire
+     * strip if it does not fit (false); projectile enters at target area instead. Each strip area loads 7×7 chunks; in
+     * ungenerated terrain this shares players' generation queue.
      */
-    public static boolean holdApproach(ServerLevel level, List<ChunkPos> centres, UUID flight) {
+    public static boolean holdApproach(ServerLevel level, List<ChunkPos> centres, UUID flight, int cap) {
         StrikeWorld world = StrikeWorld.get(level);
         Map<ChunkPos, Set<UUID>> refs = world.approach();
         if (centres.stream().anyMatch(c -> !refs.containsKey(c))) {
             Set<ChunkPos> all = new HashSet<>(refs.keySet());
             all.addAll(centres);
-            if (loaded(all) > APPROACH_CHUNKS) return false;
+            if (loaded(all) > cap) return false;
         }
+        take(level, centres, flight);
+        return true;
+    }
+
+    /**
+     * Move {@code flight}'s strip from {@code held} to {@code centres} where they fit {@code cap} without the part
+     * only it holds; the shared and new areas are held before the old ones go, so no chunk drops a level between.
+     * False: no room, the old strip stays.
+     */
+    public static boolean moveApproach(ServerLevel level, List<ChunkPos> held, List<ChunkPos> centres, UUID flight, int cap) {
+        Map<ChunkPos, Set<UUID>> refs = StrikeWorld.get(level).approach();
+        Set<ChunkPos> all = new HashSet<>(centres);
+        for (Map.Entry<ChunkPos, Set<UUID>> e : refs.entrySet()) {
+            Set<UUID> by = e.getValue();
+            if (!(by.size() == 1 && by.contains(flight))) all.add(e.getKey());
+        }
+        if (loaded(all) > cap) return false;
+        take(level, centres, flight);
+        List<ChunkPos> left = new ArrayList<>(held);
+        left.removeAll(centres);
+        releaseApproach(level, left, flight);
+        return true;
+    }
+
+    private static void take(ServerLevel level, List<ChunkPos> centres, UUID flight) {
+        StrikeWorld world = StrikeWorld.get(level);
+        Map<ChunkPos, Set<UUID>> refs = world.approach();
         for (ChunkPos c : centres) {
             Set<UUID> by = refs.computeIfAbsent(c, k -> new HashSet<>());
             if (by.isEmpty()) world.areas().hold(level, approachArea(c));
             by.add(flight);
         }
-        return true;
+    }
+
+    /**
+     * Most chunks the world's approach strips may load together, for strips of {@code spec}'s visible leg: as many as
+     * one salvo of it can load at one point however its rounds come in. A round flies its final leg on its own heading
+     * (salvo scatter {@link SalvoData#HEADING_SCATTER}) and lane ({@link WeaponSpec.Lanes}: up to halfWidth aside,
+     * converging over the last {@code converge} blocks), so its strip runs from the aim within that many degrees of the
+     * salvo's heading plus the lane's angle, atan(halfWidth / converge): the strips of every bearing in that fan load at
+     * most this many (sampled over headings and aim positions within the chunk; {@code ApproachCapTest} plans salvos
+     * with the launch's routes against it). A smaller cap, such as two strips (620 chunks), leaves a round of a watched four-round
+     * salvo to enter partway along a neighbour's strip, 250–390 blocks out, in about one salvo of three ({@code
+     * missileSalvoEntersWorldAtApproachEdge}). A salvo spread around its point, a moving target or waypoints within the
+     * leg can load more than the fan: a strip that does not fit is refused. Another strike's strips fit beside a salvo
+     * only while it spreads narrower. 0 without a visible leg. Worked out for every weapon at server start ({@link
+     * #onServerStarted}); a flight scale changed in play works out its own on first use.
+     */
+    public static int approachCap(WeaponSpec spec) {
+        double leg = spec.airframe().visibleLeg();
+        if (leg <= 0) return 0;
+        WeaponSpec.Lanes lanes = spec.lanes();
+        double lane = lanes.halfWidth() > 0 && lanes.converge() > 0 ? Math.toDegrees(Math.atan2(lanes.halfWidth(), lanes.converge())) : 0;
+        return CAPS.computeIfAbsent(new Fan(leg, SalvoData.HEADING_SCATTER + lane), FlightTickets::fanChunks);
+    }
+
+    private record Fan(double leg, double half) {}
+
+    /** Approach caps worked out before the first strike: sampling the fan takes tens of milliseconds. */
+    public static void onServerStarted(ServerStartedEvent e) {
+        for (WeaponType w : WeaponType.values()) approachCap(w.spec());
+    }
+
+    /** Chunks loaded by strips of {@code f.leg} from one aim on every bearing within ±{@code f.half} degrees of a heading, worst case. */
+    private static int fanChunks(Fan f) {
+        // Bearings two blocks apart at the strip's end: a strip between two of them meets no chunk both miss.
+        double step = Math.toDegrees(2 / f.leg());
+        int worst = 0;
+        for (int heading = 0; heading < 90; heading += 5) {
+            for (double[] at : new double[][] {{0.5, 0.5}, {8, 8}, {15.5, 15.5}, {0.5, 15.5}}) {
+                Vec3 aim = new Vec3(at[0], 0, at[1]);
+                Set<ChunkPos> centres = new HashSet<>();
+                for (double b = heading - f.half(); b <= heading + f.half() + 1e-9; b += step) {
+                    double a = Math.toRadians(b);
+                    centres.addAll(approach(List.of(aim, aim.add(2 * f.leg() * Math.cos(a), 0, 2 * f.leg() * Math.sin(a))), f.leg()));
+                }
+                worst = Math.max(worst, loaded(centres));
+            }
+        }
+        return worst;
     }
 
     /** Chunks loaded by strip areas centred at {@code centres}: their squares of radius {@link #APPROACH_DISTANCE}. */

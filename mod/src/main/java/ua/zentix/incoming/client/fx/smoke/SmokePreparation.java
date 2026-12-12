@@ -18,6 +18,12 @@ public final class SmokePreparation {
     /** Presentation: never draw an obsolete position when the camera returns. */
     static final double MAX_SAMPLE_AGE = 0.25;
     /**
+     * Selection hysteresis (engineering choice, not physical): a selected cloud's rank counts 20 % higher, so at the
+     * {@link #SOURCES} boundary two clouds of near-equal rank do not swap every frame as the camera moves; 20 % of
+     * {@code size²/distance²} is a 10 % distance change, so a replaced cloud has really moved down the order.
+     */
+    static final double RETAIN = 1.2;
+    /**
      * Longest time between two draws, s, over which the drawn picture still holds (est.: below 2 frames/s play no
      * longer reads as motion). The frame after a longer one (a hidden game window: the clock ran, nothing drew) starts
      * every cloud afresh at the present: it refreshes every selected source, past {@link #UPDATES} and the frame budget
@@ -110,7 +116,7 @@ public final class SmokePreparation {
             }
             e.priority = e.bounds.priority(x, y, z);
             // Keep selected clouds across small camera movements at the capacity boundary.
-            if (retained) e.priority *= 1.2;
+            if (retained) e.priority *= RETAIN;
             if (nearest.size() < SOURCES) nearest.add(e);
             else if (e.priority > nearest.element().priority) { nearest.poll(); nearest.add(e); }
         }

@@ -89,20 +89,31 @@ public final class ModDataMaps {
         }
 
         /**
-         * Block entry; without one, other mods' blocks by their mining tool: wood without a block entity (boards, panels,
-         * beams: mined with an axe, no container or machine inside) as the shipped {@code #minecraft:planks} entry,
-         * otherwise {@link #OTHER} (a solid metre). Vanilla's solid axe blocks that are not boards (bookshelf, workstations,
-         * produce) have their own entries. Other mods' glass joins the shipped glazing entries through the common
-         * {@code c:glass_blocks} and {@code c:glass_panes} tags.
+         * Block entry; without one, other mods' blocks by their mining tool: wood without a block entity (no container or
+         * machine inside) is a board only where its shape is not a full block (panels, beams, ladders, furniture: the
+         * shipped {@code #minecraft:planks} entry); a full wooden block (a log, a mushroom block, solid goods) is a solid
+         * metre of poor timber as the shipped bookshelf entry ({@code solid_wood_goods}), else {@link #OTHER} (a solid
+         * metre). Other mods' glass joins the shipped glazing entries through the common {@code c:glass_blocks} and
+         * {@code c:glass_panes} tags.
          */
         public static Penetrability of(BlockState state) {
             Penetrability p = find(state);
             if (p != null) return p;
-            if (state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_AXE) && !state.hasBlockEntity()) {
-                Penetrability boards = find(net.minecraft.world.level.block.Blocks.OAK_PLANKS.defaultBlockState());
-                if (boards != null) return boards;
-            }
-            return OTHER;
+            boolean wood = state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_AXE) && !state.hasBlockEntity();
+            if (!wood) return OTHER;
+            boolean full = state.isCollisionShapeFullBlock(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO);
+            return unlistedWood(full, find(net.minecraft.world.level.block.Blocks.OAK_PLANKS.defaultBlockState()),
+                    find(net.minecraft.world.level.block.Blocks.BOOKSHELF.defaultBlockState()));
+        }
+
+        /**
+         * Unlisted axe-mined block without a block entity: boards when its shape is not full, solid wood when it is;
+         * a missing shipped entry (a pack removed it) falls back to {@link #OTHER}.
+         */
+        static Penetrability unlistedWood(boolean fullBlock, @org.jetbrains.annotations.Nullable Penetrability boards,
+                                          @org.jetbrains.annotations.Nullable Penetrability solidWood) {
+            Penetrability p = fullBlock ? solidWood : boards;
+            return p != null ? p : OTHER;
         }
 
         /** Block entry; null — absent. */

@@ -22,8 +22,9 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
    Tahk, "Optimal Guidance Laws with Terminal Impact Angle Constraint", J. Guidance, Control, and Dynamics 28(4),
    2005): the path is turned onto the line through the target at that angle and held on it; the turn onto a line is
    Beard & McLain's straight-line following with a fillet of the turn radius.
-2. **Airframe and autopilot**: the achieved acceleration follows the command with a first-order lag τ and saturates
-   at the load limit n·g, pushing nose-down far less than pulling. A bank-to-turn airframe turns by rolling its lift
+2. **Airframe and autopilot**: the achieved acceleration follows the command with a first-order lag τ, builds no
+   faster than the airframe's load onset rate j (the g-onset rate of aviation, a rate-limited first-order response)
+   and saturates at the load limit n·g, pushing nose-down far less than pulling. A bank-to-turn airframe turns by rolling its lift
    onto the commanded acceleration, tan φ = a_lat / (g·cos γ − a_n) in the flight-path frame (a level coordinated
    turn: ψ̇ = g·tan φ / v, Beard & McLain; Stevens, Lewis and Johnson, *Aircraft Control and Simulation*), at the roll
    rate, and turns with what that roll gives; a skid-to-turn airframe (cruciform missile) takes the lateral acceleration without rolling (Arrow, "An
@@ -36,14 +37,14 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
 
 | Block | Standard item | Ours |
 |---|---|---|
-| Properties | load n, dive load n_d, steering (bank- or skid-to-turn), cruise lift floor, roll rate p, response τ, climb and descent angles, motor | `WeaponSpec.Handling(load, diveLoad, steering, liftFloor, rollRate, response, climbAngle, descentAngle, accel, relax)`; `Envelope(accel, roll, lag, steering, floor)` per phase (push limit `Envelope.push`) |
+| Properties | load n, dive load n_d, steering (bank- or skid-to-turn), cruise lift floor, roll rate p, response τ, load onset rate j, climb and descent angles, motor | `WeaponSpec.Handling(load, diveLoad, steering, liftFloor, rollRate, response, loadRate, climbAngle, descentAngle, accel, relax)`; `Envelope(accel, roll, lag, jerk, steering, floor)` per phase (push limit `Envelope.push`) |
 | Course loop | ψ̇_c = Δψ / T_ψ | `FlightController.steerYaw/trackYaw`, `Autopilot.Turn` with T_ψ = `COURSE`·τ = 3τ |
 | Altitude | γ_c from the height error, limited by climb/descent and by a pull-out the load allows | `Craft.holdAltitude`: T = `HEIGHT`·`PATH`·τ, pull-out at `PULL_SHARE` of the load |
 | Dive | PN in the vertical plane, N = 3 (N = 2 over an obstacle); where its own arc would pass vertical, the arc that turns vertical over the aim; gain capped within N lags of travel; inside one lag the command holds (blind range); dive envelope held in both planes until the nose is level and the acceleration fits the next one | `FlightController.arcPitch`, `flown` |
 | Impact-angle dive (missile) | arrival angle ι declared; the fillet a = v²/r, r = (h·sin ι − y·cos ι)/(1 − cos(ι − θ)), onto the line through the aim at ι, then PN on the line | `Airframe.impactAngle`, `FlightController.lineDive`, `arrivalLine` |
 | Waypoints | fly-by at R·tan(Δψ/2) + roll-in distance | `Route.lead`: fillet of the turn from where the craft comes in (a corner over 90° as 90°) bounded by the adjacent legs plus `Envelope.onset` |
 | Path length | Dubins CS (turn, then the tangent) per leg, fillets at the corners, the reapproach | `Route.flown`: time to impact, range |
-| Lag and limit | first-order τ on each acceleration; ‖a‖ ≤ n·g | pitch plane first (terrain and dive), the turn gets √(a² − a_n²) |
+| Lag and limit | first-order τ on each acceleration, changing by at most j a tick (`Envelope.respond`); ‖a‖ ≤ n·g; distances counted one response on take its mean delay `Envelope.delay` | pitch plane first (terrain and dive), the turn gets √(a² − a_n²) |
 | Push limit | bank-to-turn cruise: lift ≥ 0.5·g·cos γ (est.), so a_n ≤ 0.5·g·cos γ nose-down; the dive's commanded pushover takes the whole load (skid-to-turn) | `Envelope.push`, `FlightController.steerPitch` (terrain hold, pop-up) |
 | Roll and turn | bank-to-turn: φ → atan(a_lat / (g·cos γ − a_n)) within ±90° (BTT-90), φ̇ ≤ p; the path turns with (g·cos γ − a_n)·tan φ, within the load left; skid-to-turn (Lancet, every dive): φ → 0 at p, a_lat directly | `FlightController.rollFor`, `build/turn`; `turnBank` (the turn flown as a level bank, for `Envelope.onset`); bank saved, synced as `DATA_ROLL`, lerped on the client |
 | Terrain sensor | sample by distance | `Autopilot.ReliefSensor`: every `SENSE_STEP` 8 blocks, no sooner than 4 ticks; the answer is held, the setting column's climb allowance shrinks as it comes closer |
@@ -62,6 +63,17 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
   it needs and the turn gets the rest. So an attack that pulls the whole load in the pitch plane cannot also turn: the
   missile's pop-up and the Shahed's dive start only on course (`Autopilot.onCourse`: heading error within one course
   loop of turn).
+- **Load onset rate.** The first-order lag alone steps the pitch rate by f·a_c/v in the first tick of a new command
+  (f = 1 − e^(−1/τ)): a Shahed-136 committing its 11.9 g dive would take 0.283 of it in one tick, ~760 °/s² of pitch acceleration at cruise speed. Two lags in series
+  (critically damped second order) cut that step by only ~15 % at τ = 3 ticks, so the airframe declares a load onset
+  rate (`Handling.loadRate`, g/s; NaN: the lag alone): the acceleration changes by at most j a tick, the pitch rate by
+  at most j/v (`DiveOnsetTest`). A large command then builds over a ramp, and every distance counted one response on
+  (turn onset and waypoint lead `Envelope.onset`, dive deadline `lastChance`, `turnTicks`, pop-up delay, `reaction`,
+  `lineDive`'s turn anticipation `Envelope.coast`) takes the response's mean delay: τ within the rate's reach (Δa ≤ jτ),
+  Δa/(2j) + jτ²/(2Δa) above it, for the load actually asked: the dive deadline's arc at dive speed asks a·(v/v_d)² at
+  the present speed v, and a dive from cruise not yet committed takes a point only if its arc, one `Attack.diveLead`
+  on, reaches it (`Autopilot.diveReaches`; else it flies past and comes back). The PN gain floor N·v·τ and the blind range keep τ: terminal corrections are small,
+  within that reach. Only the Shahed-136 declares a rate (25 g/s est.); the other airframes fly the lag alone.
 - **Lateral lag on the acceleration, not the bank.** The lateral acceleration follows its command with τ; the roll
   follows it, limited by the roll rate, and the turn follows the roll. A lag on the bank alone lets a fast-rolling airframe (Lancet, 400°/s est.)
   overshoot its dive corrections.
@@ -103,7 +115,12 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
 - **Turn circle.** Its centre sits one roll-in distance ahead (`Envelope.onset` from the current bank) and R to the
   side; a target inside it on the final leg latches a fly-on (`Reapproach`) until it is `turnReach` = hypot(onset, R)
   + R away, then the craft turns back. A latch, not a per-tick test: at the circle's edge a per-tick test flips and
-  the craft orbits at 2R. Waypoints are flown by, never re-approached.
+  the craft orbits at 2R. Waypoints are flown by, never re-approached. Within the reattack range (the dive radius at
+  cruise speed) a dive from cruise (the Shahed; the missile's pop-up plans its own reach, `Autopilot.divesFromCruise`)
+  takes the target only where it reaches it (`Autopilot.diveReaches`): turning the path to
+  vertical takes R·(1 − sin γ) of horizontal range at the dive load, and a nearer target below that arc is overflown
+  (a Shahed routed through its own aim starts its final leg with the aim nearly below and would come down 25–28 blocks
+  past it), so before the dive commits the craft flies on and comes back as for a target inside the circle.
 - **Dive commit.** A short approach dives when PN with N = 3 would need the whole dive load (`withinTurn`); a blocked
   line waits until the N = 2 arc, counted one lag of travel on, needs it (`lastChance`), or, for a covered aim, until
   overflight. No loop over a covered target. That arc ends turned 2ε from the path; where it would pass the 89° pitch
@@ -152,7 +169,9 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
   reach pad, beyond the reattack range, or already extending; out to `turnReach`, then the turn back). A missile
   launched away from its target or routed through a hairpin flies up to several times its straight legs, and counting
   the legs would announce it at a fraction of its flight time and give it too little range. Within the reattack range
-  the target counts straight, as the autopilot does not loop there, so the estimate does not jump near impact.
+  the target counts straight once the dive is committed or where it reaches it (path angle and height above the
+  target, `Route.Turning`), as the autopilot does not loop there, so the estimate does not jump near impact; otherwise
+  it counts the fly-out and the turn back.
 - **Route plan.** A turn sharper than 90° onto the final leg ends R·(tan(Δψ/2) − 1) further along it, so the entry
   point moves out by that much, at most to half the route length (`Route.plan` with a radius).
 

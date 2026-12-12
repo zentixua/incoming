@@ -28,6 +28,7 @@ paths:
   - "mod/src/test/java/ua/zentix/incoming/client/far/WaterReplayTest.java"
   - "mod/src/test/java/ua/zentix/incoming/client/far/WaterSmudgeTest.java"
   - "mod/src/test/java/ua/zentix/incoming/client/far/SmokeRaidTest.java"
+  - "mod/src/test/java/ua/zentix/incoming/client/far/VolumeFallbackTest.java"
   - "mod/src/main/java/ua/zentix/incoming/client/far/DustHeightCache.java"
   - "mod/src/test/java/ua/zentix/incoming/client/far/DustHeightCacheTest.java"
 ---
@@ -42,8 +43,12 @@ ribbons and veil: `client-ribbons.md`.
 - A cloud source is a `SmokeGrid.Source`: explosion clouds (the `FarBlasts` event, with condensation) and launch
   clouds (`LaunchCloud`); fire smoke is a plume row, not a source. Every source goes to its matter rows
   (`SmokeRibbons.collect` → `MatterRows.sink`): clumps to the volume's rows, strips to the frame's ribbons. With the
-  volume off (programs failed, the GPU watch turned it off, the first seconds before it is ready) strike smoke is absent;
-  ribbons still draw.
+  volume off (programs failed, the GPU watch turned it off, the first seconds before it is ready) the rows' capsules are
+  ribbons (`MatterRows.ribbons`, `FALLBACK_ROWS` 32, ten capsules a whole source: five merged cap and skirt into one
+  blob twice the cloud), each a tube piece with `RibbonNoise` ends; back on, they fade out over `FALLBACK_FADE` as the
+  rows take the rest (`VolumeFallbackTest`). Limits: no billows, the ribbon's light (a dense core shows ±10/255 bands
+  where capsules' end nodes meet); a capsule under the ribbons' visibility fade drops out; fire plume rows stay
+  undrawn. `dw volume=0` (−1: no fallback) forces it.
 - Construction never integrates future wind or walks future terrain. `Thermal` shares bounded immutable rise tables
   keyed by buoyancy, initial acceleration, minimum radius and stratification; drift is per cloud and advances only to
   the asked age; `CloudModel.shear` and `GroundDust.support` advance their grids on demand. Dust extinction and life

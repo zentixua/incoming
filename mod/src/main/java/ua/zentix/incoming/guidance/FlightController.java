@@ -13,7 +13,8 @@ import ua.zentix.incoming.strike.WeaponSpec;
  * <ul>
  * <li>Pitch plane: the commanded pitch rate becomes a normal acceleration v·ω, limited to the envelope's
  * {@link WeaponSpec.Envelope#accel} pulling and {@link WeaponSpec.Envelope#push} pushing, reached with its response
- * lag; pitch rate = a / v.</li>
+ * lag and no faster than the load onset rate ({@link WeaponSpec.Envelope#respond}); pitch rate = a / v, so the pitch
+ * acceleration stays within jerk / v.</li>
  * <li>Horizontal turn: the commanded turn rate becomes a lateral acceleration within what the pitch plane leaves of
  * the limit, reached with the response lag like the pitch plane's. A bank-to-turn airframe rolls its lift onto the
  * commanded acceleration, tan φ = a_lat / (g·cos γ − a_n) in the flight-path frame within ±90° (a level coordinated turn:
@@ -125,7 +126,8 @@ public final class FlightController {
 
     /**
      * Pitch: commanded rate → normal acceleration v·ω within {@code e} (pulling up to the load, pushing up to
-     * {@link WeaponSpec.Envelope#push}), reached with its lag; pitch turns by a / v.
+     * {@link WeaponSpec.Envelope#push}), reached with its lag and onset rate ({@link WeaponSpec.Envelope#respond});
+     * pitch turns by a / v.
      *
      * @param commandRate desired pitch rate, °/tick (> 0 nose down)
      * @param speed       blocks/tick
@@ -136,7 +138,7 @@ public final class FlightController {
         double command = Mth.clamp(v * Math.toRadians(commandRate), -e.accel(), push);
         // Never outside the envelope: a dive hands over only once its acceleration fits the next one (flown), and a caller
         // passing another envelope directly gets the present acceleration cut to it.
-        normal = Mth.clamp(normal + (command - normal) * e.follow(), -e.accel(), push);
+        normal = Mth.clamp(e.respond(normal, command), -e.accel(), push);
         float next = (float) (pitch + Math.toDegrees(normal / v));
         pitch = Mth.clamp(next, -MAX_PITCH, MAX_PITCH);
         // At the stop nothing turns further: no acceleration winds up against it.
@@ -169,11 +171,22 @@ public final class FlightController {
      */
     public WeaponSpec.Envelope flown(WeaponSpec.Envelope next) {
         if (dive == null || dive.equals(next)) return next;
-        if (pitch <= 0 && fits(next)) {
+        if (handsOver(next)) {
             dive = null;
             return next;
         }
         return dive;
+    }
+
+    /** The envelope {@link #flown} would fly for {@code next}, without handing over: for tests of the turn ahead. */
+    public WeaponSpec.Envelope flying(WeaponSpec.Envelope next) {
+        if (dive == null || dive.equals(next) || handsOver(next)) return next;
+        return dive;
+    }
+
+    /** The dive in progress can hand over to {@code next} without a jump ({@link #flown}). */
+    private boolean handsOver(WeaponSpec.Envelope next) {
+        return pitch <= 0 && fits(next);
     }
 
     /** The present accelerations lie within {@code e}, as its steering flies them from the present roll. */
@@ -219,11 +232,16 @@ public final class FlightController {
         double n = overObstacle ? 2 : NAVIGATION, a;
         if (distance <= v * e.lag()) {
             // Within one response time of the target the airframe can no longer follow a new command: the guidance
-            // holds its acceleration (blind range, Zarchan ch. 2).
+            // holds its acceleration (blind range, Zarchan ch. 2). The plain lag here and in the gain floor below: the
+            // terminal corrections are small, within the onset rate's reach (Envelope.delay), where the response is the lag.
             a = normal;
         } else if ((n * losPitch - pitch) / (n - 1) > MAX_PITCH) {
-            double h = distance * Math.cos(Math.toRadians(losPitch));
-            a = v * v * (1 - Math.sin(Math.toRadians(pitch))) / Math.max(h, 1.0);
+            double h = distance * Math.cos(Math.toRadians(losPitch)), bend = v * v * (1 - Math.sin(Math.toRadians(pitch)));
+            // Turn anticipation: a load still to build at the onset rate (Envelope.delay beyond the lag) reaches the
+            // path that much later, so the arc is planned from where it then starts; planned from here, a Shahed
+            // forced over a roof 12 blocks before its point turned vertical past the roof edge into it.
+            double ramp = e.delay(Math.max(0, bend / Math.max(h, 1.0) - normal)) - e.lag();
+            a = bend / Math.max(h - v * Math.cos(Math.toRadians(pitch)) * ramp, 1.0);
         } else {
             // The gain stops growing within N response times: proportional navigation's command changes on the time
             // scale t_go / N, faster there than the airframe follows, and a gain still growing as 1/D drives the nose
@@ -249,8 +267,9 @@ public final class FlightController {
                          WeaponSpec.Envelope e) {
         double v = Math.max(speed, WeaponSpec.MIN_SPEED);
         // Turn anticipation: the acceleration lags its command, so the arc is planned from where the present
-        // acceleration, decaying with the lag, leaves the nose and the path ((1 − f)/f ticks of it at the present rate).
-        double coast = (1 - e.follow()) / e.follow();
+        // acceleration, easing off with the response, leaves the nose and the path (Envelope.coast ticks of it at the
+        // present rate).
+        double coast = e.coast(Math.max(0, normal));
         double turned = Math.toDegrees(Math.max(0, normal) / v) * coast;
         double mid = Math.toRadians(pitch + turned / 2), th = Math.toRadians(pitch + turned), io = Math.toRadians(arrival);
         double h = horizontal - v * coast * Math.cos(mid), y = height - v * coast * Math.sin(mid);
@@ -313,7 +332,7 @@ public final class FlightController {
      * level.
      */
     private void build(double command, double left, WeaponSpec.Envelope e) {
-        lateral = Mth.clamp(lateral + (command - lateral) * e.follow(), -left, left);
+        lateral = Mth.clamp(e.respond(lateral, command), -left, left);
         double target = e.steering() == WeaponSpec.Steering.SKID ? 0 : rollFor(lateral, lift());
         bank = (float) (bank + Mth.clamp(target - bank, -e.roll(), e.roll()));
     }
@@ -424,6 +443,7 @@ public final class FlightController {
             d.putDouble("accel", dive.accel());
             d.putDouble("roll", dive.roll());
             d.putDouble("lag", dive.lag());
+            d.putDouble("jerk", dive.jerk());
             d.putString("steering", dive.steering().name());
             d.putDouble("floor", dive.floor());
             tag.put("dive", d);
@@ -446,7 +466,9 @@ public final class FlightController {
             // every dive steers skid-to-turn: a missing or unknown name reads as SKID
             WeaponSpec.Steering steering = WeaponSpec.Steering.BANK.name().equals(d.getString("steering")) ? WeaponSpec.Steering.BANK
                     : WeaponSpec.Steering.SKID;
-            dive = new WeaponSpec.Envelope(d.getDouble("accel"), d.getDouble("roll"), d.getDouble("lag"), steering, d.getDouble("floor"));
+            // a save from before the onset rate: the lag alone
+            double jerk = d.contains("jerk") ? d.getDouble("jerk") : Double.POSITIVE_INFINITY;
+            dive = new WeaponSpec.Envelope(d.getDouble("accel"), d.getDouble("roll"), d.getDouble("lag"), jerk, steering, d.getDouble("floor"));
         }
     }
 
