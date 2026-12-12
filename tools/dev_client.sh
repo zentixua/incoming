@@ -32,7 +32,7 @@
 #                                               frame to mod/run/client/shots/<name>.png
 #   tools/dev_client.sh stop | status
 # INCOMING_SOFT_HEAP sets the heap (default 3g); the unit's ceiling is the heap plus 6 GB (INCOMING_JOB_MEM overrides).
-# Look work loop and timings: client-scenario.md "Standard dev client".
+# Look work loop and timings: plugin skill client-runs, "Dev client"; pitfalls: client-scenario.md.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 RUN="$ROOT/mod/run/client"

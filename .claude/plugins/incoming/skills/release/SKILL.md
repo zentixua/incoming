@@ -1,0 +1,31 @@
+---
+name: release
+description: "Cut a release, a test build (rc) or move main to the next -dev version: version bump, release notes, the build workflow with release=true, store upload, the pack update, pinned Create/Sable/Aeronautics versions. Only on Artem's explicit word (a public step)."
+---
+
+# Release
+
+A release is a public step: only on Artem's explicit word (AGENTS.md, "How we work"). CI and workflows: `tools.md`.
+
+## Steps
+1. Bump `mod_version` in `mod/gradle.properties`.
+2. Write `docs/releases/<version>.md`: English, then the same in Russian under `## Русский` (the preflight requires
+   it); no HTML comments, one line per paragraph, the compatibility line first.
+3. A release whose changes can affect frame cost: `tools/stand/stand.py release ci:<SHA> --post` on that commit's CI
+   jar, its branch up to date with `main` (status `Цель производительности`, `target.json`/`target.py`).
+4. Merge into `main` and run the `build` workflow manually on `main` with `release=true`. After all checks it releases
+   `v<version>` with the jar (friends take it from there), and `publish` uploads the same jar to Modrinth and
+   CurseForge by itself (step `release`; a manual `publish release` re-sends a version and skips stores that already
+   have the jar).
+   If `main` has moved on from the commit checked in the game: a branch `claude/release-…` from that commit with only
+   the notes, and the run on it.
+5. The open-skies-friends build takes the jar by itself (its `update` workflow runs every 3 hours; start it manually on
+   its `main` to run at once), checks it and releases it; players with auto-update get it on their next launch.
+6. A PR moves `mod_version` on `main` to the next `X.Y.Z-dev`.
+
+## Test builds and pins
+- A test build for players or a server is `X.Y.Z-rc.N` (the next N for every rebuild; the release preflight refuses
+  any pre-release label: a release is plain X.Y.Z).
+- CI step `Version label` (`release_checks.py version-label`) fails while a released `X.Y.Z` labels changed mod sources.
+- Create, Sable and Aeronautics are pinned in the pack: a new version of them is a PR in open-skies-friends together
+  with the pins here (`gradle.properties`, `tools/fetch_runtime_mods.py`).

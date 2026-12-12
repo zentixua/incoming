@@ -1,42 +1,111 @@
 ---
 paths:
-  - "tools/**"
+  - "tools/laptop_job.sh"
+  - "tools/gpu_lease.sh"
+  - "tools/nested_kwin*"
+  - "tools/soft_gl.sh"
+  - "tools/stray_clients.sh"
+  - "tools/rig_*"
+  - "tools/test_rig_procs.sh"
+  - "tools/free_port.py"
+  - "tools/stress.sh"
+  - "tools/mp_scenario.sh"
+  - "tools/prod_client.py"
+  - "tools/x11_record.py"
+  - "tools/clip_check.py"
+  - "tools/headless_mods.py"
+  - "tools/probes/**"
+  - "tools/{sandbox,client_scenario,dev_client}.sh"
+  - "tools/test_{gpu_lease,sandbox,stray_clients}.sh"
+  - "tools/{stand,look_gate,laptop-jobs,media,clips,replayscan}/**"
+  - "tools/trailer/record.sh"
   - "mod/src/devtest/java/ua/zentix/incoming/rig/**"
   - "mod/src/devtest/java/ua/zentix/incoming/stress/**"
 ---
 
-# Rigs, multiplayer, nested KWin, full-pack client
+# Rigs: laptop jobs, GPU lease, isolation, multiplayer, full-pack client
 
-## Laptop jobs and memory
-- Heavy laptop jobs go through `tools/laptop_job.sh` (own systemd service; `--gpu` waits for Artem's game to close and
-  leases the GPU; `--soft` vanilla clients run at idle CPU priority; each job has a memory ceiling). Full-pack jobs (≈12
-  GB, `--full --acceptance`) run singly; GPU-free jobs may overlap within 32 GB; fix excess use in code.
-- A lost GPU (the NVIDIA driver stops answering under load: `NV_ERR_RESET_REQUIRED` in the kernel log, `nvidia-smi`
-  fails) recovers only by reboot, and further clients on it end in a frozen screen (the dGPU drives the panel). New GPU
-  clients and each bench client check it (`gpu_lost` in `gpu_lease.sh`, `gpu_lost()` in `stand.py`) and stop with 69 (callers keep the code): tell the lead, never
-  retry; Artem reboots.
-- All agent work (missions, delegate runs, `laptop_job.sh` jobs, units agents start) shares the user unit `agents.slice`
-  (MemoryMax/MemorySwapMax, no MemoryHigh). Without it systemd-oomd kills the cgroup with most swap, always the Claude
-  desktop app: a `java` started directly from an app session counts as the app, so heavy runs never start directly.
+Commands and catalogs: plugin skill `client-runs`.
+
+## Laptop jobs and memory (`tools/laptop_job.sh`)
+- Heavy laptop jobs go through `laptop_job.sh`: its own temporary systemd service (not in the Claude group), the laptop
+  does not sleep (no sleep inhibitor where none is allowed: a server), no queue, everything stopped on exit.
+  TERM/Ctrl+C/HUP on the script, an `ssh -t` link dropping or its systemd-run killed stops the service: the client never
+  outlives the command.
+- Gradle in a job or unit runs `--no-daemon`: a daemon started by an agent's turn dies with that turn, and a build that
+  joined it fails ("daemon disappeared unexpectedly").
+- The command runs in the job's own unit: environment set on an outer systemd-run does not reach it (a script
+  re-invoking itself passes its mode as an argument).
+- Every job has a memory ceiling from measured unit peaks (`--ceiling <mode>`): 10 GB + 4 GB swap; `--full` (whole pack,
+  ≈12 GB) 20 GB and only with `--acceptance` (a final take; refused with 2 without it, counted as a `take` row in the
+  load log); `--soft` heap + 2 GB without swap, `CPUWeight=idle`. Past it the unit stops itself ("memory ceiling …
+  reached"); `INCOMING_JOB_MEM`/`INCOMING_JOB_SWAP` for one job. Full-pack jobs run singly; GPU-free jobs may overlap
+  within 32 GB; fix excess use in code.
+- A `--soft` start is refused (75) when available memory, less the unused ceilings of running CPU clients, cannot hold
+  its ceiling plus a 4 GB reserve; the check holds a lock until the unit exists, so simultaneous starts cannot both pass.
+  Gradle preparation (`rigLaunch`, `swap`) is ordinary build work outside the ceiling.
+- All agent work (missions, delegate runs, jobs, units agents start) shares the user unit `agents.slice`
+  (MemoryMax/MemorySwapMax, no MemoryHigh; laptop-agents sets one ceiling): a job killed because it is full says "agent
+  work memory … is full". Without it systemd-oomd kills the cgroup with most swap, always the Claude desktop app: a
+  `java` started directly from an app session counts as the app, so heavy runs never start directly.
+- Task load: at stop (`ExecStopPost` `laptop_job.sh --account`) the unit's CPU goes to the load log (`cpu` row, task =
+  `DELEGATE_TASK`; job and task names only, never arguments); laptop-agents mission-load sums it.
+- Where systemd is not init (cloud container) a non-GPU job runs as a plain child in its own group: no unit or ceiling,
+  the container's limit is it.
 - `/tmp` is a RAM tmpfs (16 GB): large clones, instance copies and frames go to disk (ignored `mod/run/`), temporary
-  files to `$TMPDIR` (on disk in agent units).
+  files to `$TMPDIR` (each job's own on disk, removed at stop).
 - The rig runs the tree's `build/classes`: never compile in that tree while it runs (a queued GPU job starts later on
   whatever is compiled then).
 
+## GPU lease (`tools/gpu_lease.sh`)
+- One GPU, one session with a picture: a written rule does not stop concurrent GPU jobs and process semaphores (`sem`,
+  `ts`) do not hold the GPU between frames while editing, hence a lease. The owner is the delegated task
+  (`DELEGATE_TASK`), else found by the tree `wt-<S>…`. Running work extends it; without work it expires in 10 min.
+- A client on the GPU holds the client lock (`nested_kwin.sh`). Another session: refusal 75 "GPU held by <owner>
+  (<tree>), since <time>"; a client already running, even the session's own in another tree: 75 "client running on GPU
+  …"; a live nested KWin without the lock (a launch bypassing the lease): busy, since a client outside the lease would
+  displace the leased one. `nested_kwin.sh` refuses a second KWin on the same socket (it would crash the first).
+- `--wait`: a fair FIFO queue (`$LEASE.queue`; without it a waiting `start --wait` can lose the GPU to each newer
+  session in turn): a free GPU goes to the first waiter; without `--wait` a queued free GPU
+  cannot be taken ("waiting: …"); the queue never evicts the holder, an interrupted waiter removes itself. A holder past
+  its turn (`INCOMING_GPU_TURN`, 30 min) with a waiter queues its new takes and yields after `INCOMING_GPU_YIELD` (90 s)
+  without work. At most `INCOMING_GPU_QUEUE_MAX` (2) other sessions wait; a newcomer beyond is refused (75): a driver
+  retries a refused `--wait` job and watches the client job itself, never only its server.
+- `laptop_job.sh --gpu` waits until Artem's game is closed; his game starting during the job (polled every second)
+  stops it: "Artem's game started at T: job stopped", exit 75. `artem_playing` is java in his instance's folder or in
+  the Prism group, never a command-line match.
+- Shared slots (`gpu_slot_take`, `INCOMING_GPU_SLOTS` 3, `$LEASE.slot<N>` locks plus a shared hold of the client lock,
+  so the kernel refuses any exclusive client beside them): vanilla clients side by side, never while the lease is held
+  or queued for, never waiting (busy admission falls back to the CPU). The exclusive side sees slot holders as busy and
+  waits for them: a measurement never shares the GPU. A shared client stops with its whole process group when Artem's
+  game starts (75, slot freed; a restart lands on the CPU); a CPU client keeps running.
+- A nested KWin on a `wayland-incoming-soft-…` socket is a CPU session, not a GPU client: the socket name is how the
+  lease tells them apart (kwin_wayland has file capabilities, its environment is unreadable). Units and sockets carry
+  `tree_id` (tree name cut to 40 bytes and a path hash).
+- On the laptop a CPU client takes Mesa's GLX (`__GLX_VENDOR_LIBRARY_NAME=mesa`): GLVND otherwise hands it the NVIDIA
+  vendor Xwayland names, and NVIDIA ignores `LIBGL_ALWAYS_SOFTWARE`.
+- While a client holds the lock, each renewal appends a `gpu` row (utilization) billed to its `DELEGATE_TASK` to the
+  load log (`DELEGATE_LOAD_LOG`, default `~/.local/state/delegate/load.tsv`). Test: `test_gpu_lease.sh`; review
+  probes kept as regression tests: `tools/probes/`.
+- A lost GPU (the NVIDIA driver stops answering under load: `NV_ERR_RESET_REQUIRED` in the kernel log, `nvidia-smi`
+  fails) recovers only by reboot, and further clients on it freeze the screen (the dGPU drives the panel). New GPU
+  clients and each bench client check it (`gpu_lost` in `gpu_lease.sh`, `gpu_lost()` in `stand.py`) and stop with 69
+  (callers keep the code): tell the lead, never retry; Artem reboots.
+
 ## Isolation
-- Test servers listen on loopback only (`server-ip=127.0.0.1`, free port from `tools/free_port.py` in `stress.sh`,
-  `mp_scenario.sh`): scanners find a 0.0.0.0 server with `online-mode=false`. `rig/LoopbackGuard` crashes the server
-  (before world load; a LAN world on tick) on a non-loopback socket, including Sable's UDP channel and NeoForge LAN
-  advertisement (`advertiseDedicatedServerToLan`, multicast 224.0.2.60:4445), which scripts disable via
-  `tools/rig_config.py`. `/publish` opens a LAN socket on every interface: the guard stops the server and the client
-  sits in the menu, so take wrappers stop on a guard line or a silent log.
+- Test servers listen on loopback only (`server-ip=127.0.0.1`, free port from `tools/free_port.py`): scanners find a
+  0.0.0.0 server with `online-mode=false`. `rig/LoopbackGuard` crashes the server (before world load; a LAN world on
+  tick) on a non-loopback socket, including Sable's UDP channel and NeoForge LAN advertisement
+  (`advertiseDedicatedServerToLan`, multicast 224.0.2.60:4445), which scripts disable via `tools/rig_config.py`.
+  `/publish` opens a LAN socket on every interface: the guard stops the server and the client sits in the menu, so take
+  wrappers stop on a guard line or a silent log.
 - Gradle's file-lock UDP socket binds 0.0.0.0, so Gradle only prepares: `./gradlew rigLaunch -PrigRun=<run… task>
   -PrigOut=<name>` writes `build/rig/<name>.sh` (java, copied MDG @files, classpath, directory, environment and `-P`
   values captured at preparation); the game runs without a live Gradle.
 - Each rig/multiplayer server and client has its own session (`tools/rig_procs.sh`: `rig_spawn`, `rig_trap`): the client
   JVM is a grandchild of the wrapper (xvfb-run, nested_kwin → dbus-run-session → kwin), so killing the wrapper orphans
-  it. Script exit (completion, error, Ctrl+C, TERM) sends TERM, then KILL after 20 s (a second Ctrl+C does not
-  interrupt), then exits with the same signal; only sessions with `INCOMING_RIG_TAG` are stopped (PID reuse).
+  it. Script exit (completion, error, Ctrl+C, TERM) sends TERM, then KILL after 20 s (`RIG_GRACE`; a second Ctrl+C does
+  not interrupt), then exits with the same signal; only sessions with `INCOMING_RIG_TAG` are stopped (PID reuse).
 - Stop background scripts by PID: `pkill -f <pattern>` also matches and kills your own shell.
 - Test clients never open host audio: `PIPEWIRE_REMOTE`/`PULSE_SERVER` point to nonexistent sockets (`nested_kwin.sh`
   and the `xvfb-run` path); OpenAL's "wave" driver writes scenario audio to a file. New launch scripts do the same.
@@ -47,6 +116,8 @@ paths:
   xdg-document-portal unmounts the host's `/run/user/1000/doc`, breaking Flatpak apps (Prism: "bwrap: Can't find source
   path …/doc/by-app/…"; fix `systemctl --user restart xdg-document-portal.service`). Check `findmnt /run/user/1000/doc`
   is the same before and after.
+- `tools/stray_clients.sh` only reports (job units whose caller is gone, sandboxes and dev clients idle past the limit,
+  other jobs over 12 h, client JVMs whose wrapper is gone; exit 1 when any): stopping a stray is its owner's call.
 
 ## Stress rig and measurement server
 - `tools/stress.sh` (`MODS=run/ci-mods` in the cloud): server and three clients on 4 cores/16 GB; JVM limits in
@@ -70,6 +141,10 @@ paths:
   the launcher file layout: "Could not determine clean minecraft artifact path"). `prod_client.py` uses Prism's
   libraries and ForgeWrapper with an instance copy in `mod/run/prod`. Each take overwrites `logs/run.jfr` and `gc.log`:
   copy them out per take. LSS serves single-player only with `--prop lss.test.integratedServer=true`.
+- Every game copy for frames, takes and clips leaves out `tools/headless_mods.py` mods by jar mod id (Essential: its
+  update and login prompt blocks a headless start); never the player's `mods/`.
+- In the copy Dynamic FPS is off (`idle.timeout 0`): a laptop with a charge limit counts as "on battery", and after
+  300 s without input the scene ran at exactly 15 fps.
 - `--server` without a scenario stops at the resource-pack prompt (never joins): before `--no-copy` set the entry's
   `acceptTextures` byte to 1 in the copy's `servers.dat`; the `commands` scenario accepts the pack itself.
 - `--video` copies Artem's `options.txt`; with `fullscreen:true` `x11_record.py` (exact `--size` only) records nothing
