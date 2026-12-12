@@ -515,9 +515,8 @@ float heroErf(float x) {
 // (0 cap or a matter row, 1 stem, 2 skirt, 3 ground dust) with its density there
 float gChTau = 0.0, gChTauT = 0.0, gChIn = 1e9, gChOut = -1e9, gChTop = 0.0, gChAt = 0.0, gChKind = 0.0, gChSig = 0.0;
 // the low parts' span (skirt and ground dust) and the other parts' (cap, stem), and the empty stretch between them where they do
-// not overlap (gChGap: from, to; empty y ≤ x): a wide thin ground layer or skirt the eye stands in and the cap past it are one
-// crossing whose samples skip it (with the skirt counted as the cap's, an eye in a calm strike's skirt at 50 m had no gap, and the
-// cap over it drew as a smooth dome with a hard rim at 10 s)
+// not overlap (gChGap: from, to; empty y ≤ x): heroCarve carves a wide thin ground layer or skirt the eye stands in and the cap
+// past it as two crossings
 float gChLoIn = 1e9, gChLoOut = -1e9, gChHiIn = 1e9, gChHiOut = -1e9;
 vec2 gChGap = vec2(0.0);
 // this crossing is past the pixel's samples (heroCrowd): heroStep takes these extinctions at the chord's place
@@ -1178,18 +1177,6 @@ void heroGridTo(vec3 dir, float t) {
 // flat grey slab with straight edges. A fire plume keeps three: its chord runs along its path, hundreds of metres, and would
 // always take the most in every crater fire of a raid
 const int HERO_CARVE_MOST = 12;
-// the crossing's matter span [a, b] less its empty gap (gChGap), m
-float heroSpan(float a, float b) {
-    return b - a - max(gChGap.y - gChGap.x, 0.0);
-}
-
-// the place a share u of the way through the crossing's matter span [a, b], its empty gap (gChGap) skipped
-float heroPlace(float a, float b, float u) {
-    float t = a + u * heroSpan(a, b);
-    if (gChGap.y > gChGap.x && t > gChGap.x) t += gChGap.y - gChGap.x;
-    return t;
-}
-
 // heroCarveHere's mean billowed extinction of the low parts alone (skirt and ground dust), 1/block
 float gCarveLow = 0.0;
 
@@ -1199,7 +1186,7 @@ float heroCarveHere(vec3 dir, float a, float b) {
     if (gMatter && !gPlume) n = int(clamp(ceil((b - a) / max(heroT(9).y, 1.0)), 3.0, float(HERO_CARVE_MOST)));
     for (int q = 0; q < HERO_CARVE_MOST + int(min(PallHeroes, 0.0)); q++) {
         if (q >= n) break;
-        float tq = heroPlace(a, b, (float(q) + gJitter) / float(n));
+        float tq = mix(a, b, (float(q) + gJitter) / float(n));
         vec3 sq = heroSig(dir * tq, tq * gPixel, sg);
         sum += sq.x + sq.y + sq.z + sg;
         low += sq.z + sg;
@@ -1326,6 +1313,7 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
         // all-ray reference and the cells alone drew billows)
         vec2 gap = gChGap;
         float a0 = gChIn, b0 = gChOut;
+        bool counted = false;
         for (int part = 0; part < 2 + int(min(PallHeroes, 0.0)); part++) {
         if (part == 1 && gap.y <= gap.x) break;
         float a = a0, b = b0, env = 0.0;
@@ -1333,7 +1321,6 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
             if (part == 0) b = gap.x;
             else a = gap.y;
         }
-        gChGap = vec2(0.0);
         // its noise-free envelope (to the billows' reach) on this ray first, three places: none, and it is not the one (a ray beside
         // a raid's smoke crosses dozens of bounds; the billowed samples are the carve's cost)
         gReach = true;
@@ -1343,7 +1330,7 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
         float atEye = 0.0, atEyeLow = 0.0, envLow = 0.0;
         int places = a > 0.0 ? 3 : 4;
         for (int q = 0; q < places + int(min(PallHeroes, 0.0)); q++) {
-            float tq = q == 3 ? 0.0 : heroPlace(a, b, (float(q) + 0.5) / 3.0);
+            float tq = q == 3 ? 0.0 : mix(a, b, (float(q) + 0.5) / 3.0);
             vec3 s3 = heroSmooth(dir * tq);
             float sq = s3.x + s3.y + s3.z;
             if (q == 3) {
@@ -1355,20 +1342,24 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
             }
         }
         gReach = false;
-        float wgt = heroT(7).w, smoothDepth = wgt * env * heroSpan(a, b) / 3.0;
+        float wgt = heroT(7).w, smoothDepth = wgt * env * (b - a) / 3.0;
         if (smoothDepth <= GRID_TRACE) continue;
         // matter too thin to carve (an old raid's spread haze) is its smooth envelope's depth (smooth matter has no billows to
         // sample); a crossing with more envelope its billows' depth here (none at a silhouette's edge or a gap between billows),
         // within GRID_ENVELOPED such crossings (their billows are the carve's cost: stopped there)
         float own = smoothDepth;
         if (smoothDepth > GRID_VISIBLE) {
-            if (enveloped >= GRID_ENVELOPED) {
-                stopped = true;
-                break;
+            // a crossing carved as two parts counts once against GRID_ENVELOPED
+            if (part == 0 || !counted) {
+                if (enveloped >= GRID_ENVELOPED) {
+                    stopped = true;
+                    break;
+                }
+                enveloped += 1;
+                counted = true;
             }
-            enveloped += 1;
-            float billowed = wgt * heroCarveHere(dir, a, b) * heroSpan(a, b), billowedLow = wgt * gCarveLow * heroSpan(a, b);
-            float smoothLow = wgt * envLow * heroSpan(a, b) / 3.0;
+            float billowed = wgt * heroCarveHere(dir, a, b) * (b - a), billowedLow = wgt * gCarveLow * (b - a);
+            float smoothLow = wgt * envLow * (b - a) / 3.0;
             own = heroEyeDepth(billowedLow, smoothLow, wgt * atEyeLow)
                 + heroEyeDepth(billowed - billowedLow, smoothDepth - smoothLow, wgt * (atEye - atEyeLow));
         }

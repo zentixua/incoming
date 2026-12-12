@@ -79,7 +79,7 @@ public final class SmokeGrid {
 
         /**
          * World height its matter cannot lie below: a burst on water's surface (nothing it throws stays in air under the water),
-         * the cover front dust was torn from, else none. The matter rows' bounds end there ({@code MatterRows}), so the volume ray
+         * else none. The matter rows' bounds end there ({@code MatterRows}), so the volume ray
          * draws none of a Gaussian's tail under the surface and the composite, which splits a volume at a see-through surface by
          * its bounds' length in front, lays no share of it behind the water (0.69-1 of a Grad's rows there, {@code WaterFloorTest}).
          */

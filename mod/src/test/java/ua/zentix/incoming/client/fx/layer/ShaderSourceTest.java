@@ -224,17 +224,17 @@ class ShaderSourceTest {
                         + "cap and stem by theirs");
         assertTrue(body(hero, "float heroCarveHere(").replaceAll("\\s+", " ").contains("low += sq.z + sg;"),
                 "heroCarveHere: the low parts' billowed share is not kept");
-        // the eye in a wide thin ground layer: its crossing reaches from the eye to the cap, and samples over the empty stretch
-        // between them left the cap one billowed sample (a smooth balloon over a cruise missile on a meadow, sandbox at 90 m)
-        assertTrue(carve.contains("heroPlace(a, b, (float(q) + 0.5) / 3.0)") && carve.contains("smoothDepth = wgt * env * heroSpan(a, b) / 3.0;"),
-                "heroCarve: the envelope's places skip the crossing's empty gap");
-        assertTrue(body(hero, "float heroCarveHere(").contains("heroPlace(a, b,"), "heroCarveHere: the billowed places skip the empty gap");
+        // the eye in a wide thin ground layer: one crossing from the eye to the cap gave the cap a sample or two, and its history
+        // converged on the envelope (a smooth dark dome with a hard rim, sandbox, cruise missile at 50 m)
+        assertTrue(carve.contains("if (part == 1 && gap.y <= gap.x) break;") && carve.contains("if (part == 0) b = gap.x; else a = gap.y;"),
+                "heroCarve: a crossing parted by the low parts' gap is not carved as two");
+        assertTrue(carve.contains("if (part == 0 || !counted) {"), "heroCarve: a crossing carved as two counts twice against GRID_ENVELOPED");
         // a matter row's billows sampled once a noise cell (its size, heroT(9).y) along the crossing: three places over a launch
         // cloud six cells deep drew it a flat grey box with straight edges
         String here = body(hero, "float heroCarveHere(").replaceAll("\\s+", " ");
         assertTrue(here.contains("if (gMatter && !gPlume) n = int(clamp(ceil((b - a) / max(heroT(9).y, 1.0)), 3.0, float(HERO_CARVE_MOST)));"),
                 "heroCarveHere: a matter row's samples follow its crossing over its billows' cell");
-        assertTrue(here.contains("float tq = heroPlace(a, b, (float(q) + gJitter) / float(n));") && here.contains("return sum / float(n);"),
+        assertTrue(here.contains("float tq = mix(a, b, (float(q) + gJitter) / float(n));") && here.contains("return sum / float(n);"),
                 "heroCarveHere: the samples stratified over the crossing, their mean");
     }
 

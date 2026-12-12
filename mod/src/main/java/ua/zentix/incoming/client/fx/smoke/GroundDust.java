@@ -502,7 +502,7 @@ public final class GroundDust {
         ball = new boolean[SECTORS][RINGS];
         double hardSupply = DustModel.Surface.HARD.supply(), freed = turfSoil();
         // the front that tears the turf: reflected by the ground while the products' ball reaches it
-        ChemicalFront front = tntKg > 0 ? ChemicalFront.cached(tntKg, hob <= ballM) : null;
+        ChemicalFront front = tntKg > 0 && !(skirtKg > 0) ? ChemicalFront.cached(tntKg, hob <= ballM) : null;
         java.util.Map<Double, double[]> tears = new java.util.HashMap<>();
         for (int k = 0; k < SECTORS && outer > INNER; k++) {
             Rings[] fields = new Rings[BANDS.length], covers = new Rings[BANDS.length];
