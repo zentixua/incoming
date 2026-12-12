@@ -260,7 +260,7 @@ public final class MatterRows {
             for (int r = 0; r < need; r++) {
                 int nr = Math.min(PER_ROW, take - r * PER_ROW);
                 for (int j = 0; j < nr; j++) System.arraycopy(PARTS, (int) (PACK[r * PER_ROW + j] & 0xFFFFF) * 12, BINS, j * 12, 12);
-                writeRow(table, row + (from + written) * HeroShape.TEXELS * 4, BINS, 0, nr, eye, c);
+                writeRow(table, row + (from + written) * HeroShape.TEXELS * 4, BINS, 0, nr, eye, c.source.floor());
                 written++;
                 caps += nr;
             }
@@ -290,7 +290,7 @@ public final class MatterRows {
             bin(c, bins, BINS);
             for (int r = 0; r * PER_ROW < bins; r++) {
                 int nr = Math.min(PER_ROW, bins - r * PER_ROW);
-                writeRow(table, row + (from + written) * HeroShape.TEXELS * 4, BINS, r * PER_ROW, nr, eye, c);
+                writeRow(table, row + (from + written) * HeroShape.TEXELS * 4, BINS, r * PER_ROW, nr, eye, c.source.floor());
                 written++;
                 caps += nr;
             }
@@ -298,8 +298,12 @@ public final class MatterRows {
         // the rest: one capsule each, PER_ROW to a row (the far, small sources merged)
         while (i < k && written < max) {
             int nr = Math.min(PER_ROW, k - i);
-            for (int j = 0; j < nr; j++) bin(ORDER[i + j], 1, BINS, j * 12);
-            writeRow(table, row + (from + written) * HeroShape.TEXELS * 4, BINS, 0, nr, eye, ORDER[i]);
+            double floor = Double.POSITIVE_INFINITY;
+            for (int j = 0; j < nr; j++) {
+                bin(ORDER[i + j], 1, BINS, j * 12);
+                floor = Math.min(floor, ORDER[i + j].source.floor());
+            }
+            writeRow(table, row + (from + written) * HeroShape.TEXELS * 4, BINS, 0, nr, eye, floor);
             written++;
             caps += nr;
             merged += nr;
@@ -416,9 +420,11 @@ public final class MatterRows {
 
     /**
      * One matter row (kind 1, layout in {@code hero.glsl}): capsules {@code first}…{@code first + count − 1} of {@code bins},
-     * eye-relative, with the peak extinction of each (the capsule's integral 2πσ²·2a + (2π)^{3/2}σ³ holds its extinction).
+     * eye-relative, with the peak extinction of each (the capsule's integral 2πσ²·2a + (2π)^{3/2}σ³ holds its extinction). Its
+     * bounds end at world height {@code floor} ({@link SmokeGrid.Source#floor}; a shared row: its sources' lowest): the ray
+     * marches matter only inside them.
      */
-    static void writeRow(float[] table, int at, double[] bins, int first, int count, Vec3 eye, Capture src) {
+    static void writeRow(float[] table, int at, double[] bins, int first, int count, Vec3 eye, double floor) {
         Arrays.fill(table, at, at + HeroShape.TEXELS * 4, 0f);
         double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE, minZ = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE,
                 maxZ = -Double.MAX_VALUE;
@@ -441,6 +447,11 @@ public final class MatterRows {
             size = Math.max(size, s + a);
         }
         if (!(w > 0)) return;
+        minY = Math.max(minY, floor - eye.y);
+        if (!(minY < maxY)) {
+            Arrays.fill(table, at, at + HeroShape.TEXELS * 4, 0f);
+            return;
+        }
         double dust = Math.max(w - es, 1e-9);
         // 7: dust (and drop) albedo ω' of the non-soot matter, the row's weight
         table[at + 28] = (float) (cr / dust); table[at + 29] = (float) (cg / dust); table[at + 30] = (float) (cb / dust); table[at + 31] = 1f;

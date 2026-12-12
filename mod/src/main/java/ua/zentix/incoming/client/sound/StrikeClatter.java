@@ -66,7 +66,7 @@ public final class StrikeClatter {
         CLATTER.tick(ticks, ear.x, ear.y, ear.z, ua.zentix.incoming.util.Air.weather(level), PLAYS);
         for (Clatter.Play play : PLAYS) {
             Sources.Source s = SOURCES[play.kind()];
-            float v = Clatter.volume(play, s.fileLufs(), s.ceilingLufs());
+            float v = Clatter.volume(play, s.fileLufs(), s.law());
             if (v > 0) ClientSounds.atEar(event(play.kind()), new Vec3(play.x(), play.y(), play.z()), v, 1);
         }
         PLAYS.clear();

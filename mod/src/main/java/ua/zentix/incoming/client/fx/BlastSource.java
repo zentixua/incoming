@@ -102,6 +102,14 @@ public record BlastSource(@Nullable WeaponType weapon, double chargeKg, double f
         return new BlastSource(WeaponType.BUNKER, law.airCharge(hole()), 0, true, !law.breaches());
     }
 
+    /**
+     * Bomb charge in an open void ({@code S2C.Blast#open}: a room, a cellar, a cave): untamped inside it, the whole
+     * charge goes off in the void, a blast in air for a player in that void.
+     */
+    public static BlastSource inVoid() {
+        return new BlastSource(WeaponType.BUNKER, WeaponType.BUNKER.spec().warheadTnt(), 0, true, false);
+    }
+
     /** Bomb detonation law at {@code chargeY} below surface {@code surfaceY}. */
     public static BuriedBlast law(double chargeY, float surfaceY) {
         return new BuriedBlast(WeaponType.BUNKER.spec().warheadTnt(), BunkerCover.depth((int) surfaceY, chargeY));

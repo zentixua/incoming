@@ -137,14 +137,15 @@ public final class EngineSound extends AbstractTickableSoundInstance implements 
                 case BOMB_DRILL -> pitch = 0.85;
                 case BOOSTER -> pitch *= ClientWeaponSpec.of(track.weapon).booster().pitch();
             }
-            double gain = Loudness.gain(level, heard.margin() + level - heard.level(), ceiling(track)) * share;
+            // after the mapping: masking and the projectile camera (below)
+            double factor = Loudness.fade(heard.margin() + level - heard.level());
             // distant recording already passed through FAR_AIR of air: filter only the excess
             double highs = this.air > 0 ? Math.min(1, heard.highs() / e.heardAt(noise, part, drilling, this.air)) : heard.highs();
             // projectile camera: listener sits on it — engine at point-blank range, but not deafening (not physical: camera
             // is operator's view, not ears on the body)
-            if (e.onboard()) gain *= 0.5;
+            if (e.onboard()) factor *= 0.5;
             // Minecraft pitch limit is 0.5…2 (SoundEngine): pitch cannot go beyond it
-            return new Tone(gain, Math.max(0.5, Math.min(2.0, pitch)), highs);
+            return Tone.of(level, share, factor, law(track), Math.max(0.5, Math.min(2.0, pitch)), highs);
         }
     }
 
@@ -185,12 +186,9 @@ public final class EngineSound extends AbstractTickableSoundInstance implements 
         return Double.isFinite(change) ? change : 0;
     }
 
-    /**
-     * Projectile loudness ceiling, LUFS: {@link Loudness#CEILING_LUFS} for all, old {@link Loudness#ENGINE_LUFS} for
-     * ICBM (nuclear strike unchanged; under the same law its launch near the pad would be up to 5.5 dB louder).
-     */
-    static double ceiling(FlightTrack track) {
-        return ClientWeaponSpec.of(track.weapon).ceilingLufs();
+    /** Projectile loudness law: {@link Loudness.Law#STRIKE}, the ICBM {@link Loudness.Law#NUCLEAR} ({@link ClientWeaponSpec#loudness}). */
+    static Loudness.Law law(FlightTrack track) {
+        return track.weapon == null ? Loudness.Law.STRIKE : ClientWeaponSpec.of(track.weapon).loudness();
     }
 
     /** Noise of this path's projectile: craft spec (B-2 uses aircraft, its bomb uses bomb). */
@@ -210,9 +208,25 @@ public final class EngineSound extends AbstractTickableSoundInstance implements 
         return 10 * Math.log10(0.3 + 0.7 * front * front);
     }
 
-    /** Layer volume, pitch and high fraction this tick. */
-    record Tone(double gain, double pitch, double highs) {
-        static final Tone SILENT = new Tone(0, 1, 1);
+    /**
+     * What a layer plays this tick: its power at the ear over the open path ({@code level}, dBA: its part's level with
+     * directivity × the recording's power share), the factor applied after the mapping ({@code factor}: masking,
+     * camera), its law, pitch, high fraction and game gain ({@code gain}: its projectile alone until the engine mix
+     * gives it its share of all layers, {@link #mixed}).
+     */
+    record Tone(double level, double factor, Loudness.Law law, double pitch, double highs, double gain) {
+        static final Tone SILENT = new Tone(Double.NEGATIVE_INFINITY, 0, Loudness.Law.STRIKE, 1, 1, 0);
+
+        /** Part ear level {@code part}, dBA, the recording's amplitude share {@code share} of it (shares sum by power to 1). */
+        static Tone of(double part, double share, double factor, Loudness.Law law, double pitch, double highs) {
+            double alone = factor > 0 && share > 0 ? law.map(part) * share * factor : 0;
+            return new Tone(part + 20 * Math.log10(share), factor, law, pitch, highs, alone);
+        }
+
+        /** The same with game gain {@code gain} from the engine mix ({@link PowerMix}). */
+        Tone mixed(double gain) {
+            return new Tone(level, factor, law, pitch, highs, gain);
+        }
     }
 
     private final FlightTrack track;
@@ -332,22 +346,22 @@ public final class EngineSound extends AbstractTickableSoundInstance implements 
                 case ROCKET_TUBE -> {
                     // rocket rail exit: sharp “fsh-sh” with crackle; half-second cadence merges into salvo roar
                     double v = shot(motor, Spectra.ROCKET_LAUNCH, e);
-                    if (v > 0.01) ClientSounds.atEar(ModSounds.ROCKET_LAUNCH.get(), at, Loudness.volume(v, Loudness.ROCKET_LAUNCH_LUFS), 0.94f + (float) Math.random() * 0.12f);
+                    if (v >= VoiceBudget.AUDIBLE) ClientSounds.atEar(ModSounds.ROCKET_LAUNCH.get(), at, Loudness.volume(v, Loudness.ROCKET_LAUNCH_LUFS), 0.94f + (float) Math.random() * 0.12f);
                 }
                 case CATAPULT -> {
                     // loitering munition catapult: piston impact and guide whistle
                     double v = shot(noise.catapult() - Spectra.LOITER_LAUNCH.aWeighting(), Spectra.LOITER_LAUNCH, e);
-                    if (v > 0.01) ClientSounds.atEar(ModSounds.LOITER_LAUNCH.get(), at, Loudness.volume(v, Loudness.ENGINE_LUFS), 0.95f + (float) Math.random() * 0.1f);
+                    if (v >= VoiceBudget.AUDIBLE) ClientSounds.atEar(ModSounds.LOITER_LAUNCH.get(), at, Loudness.volume(v, Loudness.ENGINE_LUFS), 0.95f + (float) Math.random() * 0.1f);
                 }
                 case BOOSTER, BOOSTER_LOW -> {
                     double v = shot(motor, Spectra.LAUNCH_BOOSTER, e);
-                    if (v > 0.01) ClientSounds.atEar(ModSounds.LAUNCH_BOOSTER.get(), at, Loudness.motor(v), spec.launch() == ClientWeaponSpec.LaunchCue.BOOSTER_LOW ? 0.92f : 1.05f);
+                    if (v >= VoiceBudget.AUDIBLE) ClientSounds.atEar(ModSounds.LAUNCH_BOOSTER.get(), at, Loudness.motor(v), spec.launch() == ClientWeaponSpec.LaunchCue.BOOSTER_LOW ? 0.92f : 1.05f);
                 }
                 case NONE -> {}
             }
         } else if (ph == FlightPhase.CLIMB && prev >= 0 && FlightPhase.byId(prev).boosterLit() && spec.separates()) {
             double v = shot(noise.separation() - Spectra.BOOSTER_SEPARATE.aWeighting(), Spectra.BOOSTER_SEPARATE, e);
-            if (v > 0.01) ClientSounds.atEar(ModSounds.BOOSTER_SEPARATE.get(), at, Loudness.volume(v, Loudness.ENGINE_LUFS), 1);
+            if (v >= VoiceBudget.AUDIBLE) ClientSounds.atEar(ModSounds.BOOSTER_SEPARATE.get(), at, Loudness.volume(v, Loudness.ENGINE_LUFS), 1);
         }
     }
 

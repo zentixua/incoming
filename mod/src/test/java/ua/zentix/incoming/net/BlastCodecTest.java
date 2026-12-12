@@ -11,6 +11,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Explosion in a package: with a shell that exploded (its path ends with the client), and without it. */
 class BlastCodecTest {
@@ -31,6 +32,22 @@ class BlastCodecTest {
         assertEquals(WeaponType.MISSILE, new S2C.Blast(S2C.Blast.MISSILE, Vec3.ZERO, 0, 0, 1, Optional.empty(), S2C.Blast.NO_WEAPON).weaponType());
         assertEquals(WeaponType.ROCKET, new S2C.Blast(S2C.Blast.ROCKET, Vec3.ZERO, 0, 0, 1, Optional.empty(), S2C.Blast.NO_WEAPON).weaponType());
         assertEquals(WeaponType.BUNKER, new S2C.Blast(S2C.Blast.BUNKER, Vec3.ZERO, 0, 0, 1, Optional.empty(), S2C.Blast.NO_WEAPON).weaponType());
+    }
+
+    /** A bomb's charge in an open void comes back as such; a recording made before the field reads as not in a void. */
+    @Test
+    void openVoidComesBackAndOldRecordingsAreNotInAVoid() {
+        S2C.Blast open = new S2C.Blast(S2C.Blast.BUNKER, new Vec3(4.5, 66, 3.5), 0, 80, 7, Optional.empty(), WeaponType.BUNKER.id(),
+                S2C.Blast.DOWN, false, Optional.empty(), 100, Optional.empty(), true);
+        assertTrue(roundTrip(open).open());
+        ByteBuf buf = Unpooled.buffer();
+        try {
+            S2C.Blast.CODEC.encode(buf, open);
+            buf.writerIndex(buf.writerIndex() - 1);
+            assertFalse(S2C.Blast.CODEC.decode(buf).open());
+        } finally {
+            buf.release();
+        }
     }
 
     private static S2C.Blast roundTrip(S2C.Blast b) {

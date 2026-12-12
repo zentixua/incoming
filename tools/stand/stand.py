@@ -223,6 +223,26 @@ def gpu_info():
         return "unknown", "unknown"
 
 
+# A run on a lost GPU measures nothing and, on a laptop whose dGPU drives the panel, a new client there ends in a frozen
+# screen (gpu_lost in tools/gpu_lease.sh). Exit code of a bench stopped for it, as laptop_job.sh refuses a --gpu job.
+GPU_LOST = 69
+
+
+def gpu_lost():
+    """Reason when the NVIDIA driver lost the card (nvidia-smi fails or hangs), else None; as gpu_lost in
+gpu_lease.sh: no nvidia-smi or no GPU bound to the driver is not lost."""
+    gpus = Path(os.environ.get("INCOMING_NV_GPUS", "/proc/driver/nvidia/gpus"))
+    if not gpus.is_dir() or not any(gpus.iterdir()):
+        return None
+    try:
+        r = subprocess.run(["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"], capture_output=True, timeout=20)
+    except FileNotFoundError:
+        return None
+    except (OSError, subprocess.SubprocessError) as e:
+        return f"GPU lost: nvidia-smi {type(e).__name__}"
+    return f"GPU lost: nvidia-smi exit {r.returncode}" if r.returncode else None
+
+
 def kwin_version():
     """Version of the compositor hosting the client (system package updates automatically)."""
     try:
@@ -262,6 +282,10 @@ def jar_info(jar, label, spec):
 def shoot(out, pack, jar, files, scenes_sel, size, log_name, quiet=True):
     """One client: jar version × pack → raw data in out/<pack>; return (exit code, GPU minutes). quiet waits
 for quiet before the client (client.run)."""
+    lost = gpu_lost()
+    if lost:
+        log(f"{log_name}: {lost}; bench stopped, Artem reboots the laptop")
+        return GPU_LOST, 0.0
     p = client.prepare_game(GAME, jar, files[pack][0] if PACKS[pack] else None, [files[m][0] for m in MODS], scenes_sel)
     t0 = time.time()
     log(f"{log_name}: pack {pack}, {len(p['steps'])} steps")
@@ -315,8 +339,8 @@ def cmd_play(a):
     for pack in a.packs:
         code, took = shoot(out, pack, jar, files, a.scenes, a.size, a.name)
         add_pack(out, meta, pack, code, took, files)
-        if code == 75:
-            return 75
+        if code in (75, GPU_LOST):
+            return code
         worst = worst or code
     analyze(out)
     log(f"{a.name}: results in {out}")
@@ -345,8 +369,8 @@ pack (gate.compare_pack: metric failure or invalid run) immediately gets the nex
     # difference from heating rather than noise; exclude warm-up from verdict
     if not a.no_warmup and a.packs:
         code, _ = shoot(out / "warmup", a.packs[0], base_jar, files, a.scenes, a.size, f"{a.name} warm-up")
-        if code == 75:
-            return 75
+        if code in (75, GPU_LOST):
+            return code
     for pack in a.packs:
         for attempt in range(1, a.tries + 1):
             for role in ROLES:
@@ -357,8 +381,8 @@ pack (gate.compare_pack: metric failure or invalid run) immediately gets the nex
                 # A1/B/A2 bracket cannot cancel it
                 code, took = shoot(d, pack, j, files, a.scenes, a.size, f"{a.name} {d.name}", quiet=True)
                 add_pack(d, meta, pack, code, took, files)
-                if code == 75:
-                    return 75
+                if code in (75, GPU_LOST):
+                    return code
             rs = [analyze(role_dir(out, r, attempt), write=False)["packs"][pack] for r in ROLES]
             v = gate.compare_pack(pack, rs[1], [rs[0], rs[2]])
             log(f"{a.name}: pack {pack}, pair {attempt} — {v['state']}" + "".join(f"\n  {x}" for x in v["fails"]))

@@ -22,9 +22,12 @@ final class CraterFire {
     /** Tick of the last ray and the fire's turn among the not yet rayed of its sector this tick ({@link FireRays}). */
     long rayAt = Long.MIN_VALUE;
     int turn;
-    /** What {@link #hear} found this tick: heard at all, loop volume, azimuth from the ear (atan2(dz, dx)), distance. */
+    /**
+     * What {@link #hear} found this tick: heard at all, A-level at the ear over the open path (dBA) and masking fade
+     * ({@link Loudness#fade}), azimuth from the ear (atan2(dz, dx)), distance.
+     */
     boolean heard;
-    private float volume;
+    private double level, fade;
     double azimuth;
     private double distance;
 
@@ -46,15 +49,18 @@ final class CraterFire {
     }
 
     /**
-     * Loop volume (the file's) of a fire releasing {@code watts} at {@code pos}, 0 if it is not heard at all: below the
-     * background in every octave ({@link Loudness#gain}, the calibrated level at the ear, no file in it). Audibility is a
-     * property of the sound at the ear, not of the file: gated on the file's volume, the threshold moved with every
-     * relevel of the file (at the ceiling, 8.1 dB louder, a 2 MW fire went silent at 790 m instead of 1630 m — review R11).
+     * Ear A-level and margin of a fire releasing {@code watts} at {@code pos} ({@link Sources#poolFlame}, ISO 9613).
+     * Audibility is a property of the sound at the ear, not of the file: gated on the file's volume, the threshold
+     * moved with every relevel of the file (review R11).
      */
+    static Sources.Ear ear(Sources.Source source, double watts, Vec3 pos, Vec3 ear, Propagation.Weather weather) {
+        return Sources.ear(source.power(Sources.poolFlame(watts, source.spectrum())), pos, ear, weather);
+    }
+
+    /** File volume of this fire heard alone (checks): what its loops play when no other fire burns. */
     static float volume(Sources.Source source, double watts, Vec3 pos, Vec3 ear, Propagation.Weather weather) {
-        Sources.Source s = source.power(Sources.poolFlame(watts, source.spectrum()));
-        double gain = Sources.gain(s, pos, ear, weather);
-        return gain > 0 ? Loudness.volume(gain, s.fileLufs()) : 0;
+        Sources.Ear e = ear(source, watts, pos, ear, weather);
+        return Loudness.volume(source.law().gain(e.level(), e.margin()), source.fileLufs());
     }
 
     /** One tick: is it heard now ({@link #hear}); false — the fire is over (or the world changed). */
@@ -74,15 +80,17 @@ final class CraterFire {
         double watts = heat(burn, seconds, distance);
         // fuel gone by the law or put out (covered, washed) before it: once heard silent, it stays silent
         if (emitted >= burn.law().seconds() || emitted > 0 && watts <= 0 || seconds > burn.law().seconds() + Hearing.MAX_DELAY / 20.0) return false;
-        volume = watts <= 0 || distance > Hearing.RANGE ? 0 : volume(Sources.BLAST_FIRE, watts, pos, ear, weather);
-        heard = volume > 0;
+        Sources.Ear e = watts <= 0 || distance > Hearing.RANGE ? Sources.Ear.SILENT : ear(Sources.BLAST_FIRE, watts, pos, ear, weather);
+        level = e.level();
+        fade = Loudness.fade(e.margin());
+        heard = fade > 0;
         azimuth = Math.atan2(pos.z - ear.z, pos.x - ear.x);
         return true;
     }
 
     /** Into {@code loops}, if heard, through the open share {@code open} of the path (air and settings through {@code path}). */
     void mix(Quarters loops, SoundFilters.Path path, float open) {
-        if (heard) loops.add(azimuth, volume, SoundFilters.blockedGain(open), path.air(distance) * SoundFilters.blockedHighs(open));
+        if (heard) loops.add(azimuth, level, fade * SoundFilters.blockedGain(open), path.air(distance) * SoundFilters.blockedHighs(open));
     }
 
     /** Has the fire had an obstruction ray yet. */

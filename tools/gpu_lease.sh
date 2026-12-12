@@ -264,6 +264,18 @@ artem_playing() {
   return 1
 }
 
+# NVIDIA driver lost the card (GSP firmware stopped answering, NV_ERR_RESET_REQUIRED in the kernel log): nvidia-smi
+# fails or hangs, every new GL context lands on a dead GPU, and on this laptop (dGPU drives the panel) further clients
+# end in a frozen screen. Only a reboot recovers it. Prints the reason (code 0) or nothing (code 1). Lost needs the
+# driver bound to a GPU (an entry in /proc/driver/nvidia/gpus, INCOMING_NV_GPUS in tests): a machine without the
+# driver or GPU is not "lost"
+gpu_lost() {
+  command -v nvidia-smi >/dev/null || return 1
+  [ -n "$(ls -A "${INCOMING_NV_GPUS:-/proc/driver/nvidia/gpus}" 2>/dev/null)" ] || return 1
+  timeout 20 nvidia-smi --query-gpu=name --format=csv,noheader >/dev/null 2>&1 && return 1
+  echo "GPU lost: nvidia-smi does not answer (the NVIDIA driver needs a reboot; Artem reboots, never an agent)"
+}
+
 # current GPU client outside our job: "who" line (code 0), or nothing (code 1)
 gpu_client_busy() {
   local holder= c
@@ -334,9 +346,10 @@ gpu_slot_take() {
 
 # gpu_client_hold <owner> <worktree> <description> — acquire client lock on fd 199 (inherited by exec and descendants:
 # held while client or job lives), renew lease while held; busy refuses with 75. A job component whose job already holds
-# the lock (bench, multiplayer, --gpu job client) does not acquire it
+# the lock (bench, multiplayer, --gpu job client) does not acquire it. A lost GPU (gpu_lost) refuses with 69
 gpu_client_hold() {
   gpu_client_inherited && return 0
+  local lost; if lost=$(gpu_lost); then echo "$lost" >&2; return 69; fi
   exec 199>"$GPU_CLIENT"
   # wait up to 2 s: a neighboring `flock -n` probe (status, renewal) holds the lock briefly
   if ! flock -w 2 199; then

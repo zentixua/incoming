@@ -47,13 +47,16 @@ float dustWallThrough(sampler2D scene, vec3 p) {
 
 // the screen grid of the strike volumes (fx_hero_froxel, PallPass): its sums (froxelNear: light, rgb, and the share still seen
 // from the eye, a) on their own texture unit, their slicing as PallFroxel's (cell width in full-frame pixels, first boundary, far
-// boundary; w 1: a grid this frame) and the full frame's size in pixels
+// boundary; w 1: a grid this frame, 2: a grid, and layer quads veiled by its cells' mean, DustWallDiag.heroFront) and the full
+// frame's size in pixels
 uniform sampler2D HeroFront;
 uniform vec4 HeroFrontF;
 uniform vec2 HeroFrontFrame;
 
 // Share of light from eye-relative p that the strike volumes in front of it pass: the screen grid's sums at p's pixel and view
-// depth, as the volumes' ray reads them (heroGridTo; the cells' mean, not the carve's billows). Without a grid this frame, 1
+// depth, as the volumes' ray reads them (heroGridTo; the cells' mean, not the carve's billows). Without a grid this frame, 1.
+// Source probes take it; layer quads take the frame's own transmittance at their pixel (fx.fsh heroFront), this only as the
+// diagnostic DustWallDiag.heroFront 0
 float heroFrontThrough(vec3 p) {
     if (HeroFrontF.w < 0.5) return 1.0;
     vec4 clip = DwViewProj * vec4(p, 1.0);

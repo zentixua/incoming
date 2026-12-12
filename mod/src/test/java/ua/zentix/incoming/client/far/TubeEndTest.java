@@ -1,7 +1,21 @@
 package ua.zentix.incoming.client.far;
 
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
+import ua.zentix.incoming.client.flight.FlightTrack;
+import ua.zentix.incoming.entity.FlightPhase;
+import ua.zentix.incoming.net.S2C;
+import ua.zentix.incoming.strike.WeaponSpec;
+import ua.zentix.incoming.strike.WeaponType;
+import ua.zentix.incoming.util.Air;
+import ua.zentix.incoming.util.Stability;
+import ua.zentix.incoming.util.Wind;
 import ua.zentix.incoming.client.fx.layer.RibbonNoise;
 import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -24,6 +38,19 @@ class TubeEndTest {
         e.tau = tau;
         e.share = 0.98f;
         return e;
+    }
+
+    /** An end's nodes move with τ₀ without jumps and its pieces keep a length: a thinning trail's end never pops. */
+    @Test
+    void endNodesMoveSmoothlyWithDepth() {
+        for (double tau = 0.02; tau < 300; tau *= 1.01) {
+            for (int k = 1; k <= ua.zentix.incoming.client.fx.layer.RibbonNoise.END_PIECES; k++) {
+                double a = ua.zentix.incoming.client.fx.layer.RibbonNoise.endAt(k, tau), b = ua.zentix.incoming.client.fx.layer.RibbonNoise.endAt(k, tau * 1.01);
+                double piece = a - ua.zentix.incoming.client.fx.layer.RibbonNoise.endAt(k - 1, tau);
+                assertTrue(Math.abs(b - a) < 0.05, String.format(java.util.Locale.ROOT, "node %d at τ₀ %.3f moves %.3fσ", k, tau, b - a));
+                assertTrue(piece > 0.1, String.format(java.util.Locale.ROOT, "piece %d at τ₀ %.3f is %.4fσ long", k, tau, piece));
+            }
+        }
     }
 
     @Test
@@ -149,5 +176,181 @@ class TubeEndTest {
                 // the ramps' nodes straddle the centre between end-on and apart: 5 % under the peak at half a σ
                 assertEquals(FarSprites.blobPeak(matter, sigma, h), peak, 0.06 * peak, "its centre depth, span " + h + " m at " + d + " m");
             }
+    }
+
+    /**
+     * A blob's nodes never lie on top of each other: where the span 2h is near a multiple of a ramp step the two ramps' nodes fell
+     * together (end-on, h = 0, all of them), and the piece between them, millimetres long and metres wide, drew its full depth
+     * along a pixel row it straddled (a straight line across a launch column, a Grad salvo's capsules) and folded into a bow-tie.
+     * One node in their middle draws the same profile: against the unmerged nodes' profile within 1 % of the peak, the matter
+     * within 0.01 % (a merge at a tip leaves the depth there to the piece it no longer draws: 0.006 %).
+     */
+    @Test
+    void blobNodesNeverFallTogether() {
+        double sigma = 1.43, matter = 5, r = FarSprites.BLOB_RAMP * sigma;
+        double[] xs = new double[16], taus = new double[16];
+        double worstProfile = 0, worstMatter = 0, nearest = Double.MAX_VALUE;
+        for (int pieces : new int[]{1, FarSprites.BLOB_RAMP_PIECES}) {
+            for (int i = 0; i <= 40000; i++) {
+                double h = 4 * r * i / 40000.0;
+                // one piece a ramp only where the ramps lie apart (FarSprites.blobPieces)
+                if (pieces == 1 && h < r) continue;
+                int n = FarSprites.blobNodes(matter, sigma, h, pieces, xs, taus);
+                for (int k = 1; k < n; k++) nearest = Math.min(nearest, xs[k] - xs[k - 1]);
+                double[] ox = new double[16], ot = new double[16];
+                int on = unmerged(matter, sigma, h, pieces, ox, ot);
+                double peak = 0;
+                for (int k = 0; k < on; k++) peak = Math.max(peak, ot[k]);
+                for (int s = 0; s <= 400; s++) {
+                    double x = ox[0] + (ox[on - 1] - ox[0]) * s / 400.0;
+                    worstProfile = Math.max(worstProfile, Math.abs(polyline(xs, taus, n, x) - polyline(ox, ot, on, x)) / peak);
+                }
+                worstMatter = Math.max(worstMatter, Math.abs(held(xs, taus, n) / held(ox, ot, on) - 1));
+            }
+        }
+        System.out.printf(java.util.Locale.ROOT, "blob nodes: nearest %.4f r, profile off by %.4f of the peak, matter by %.5f%n", nearest / r,
+                worstProfile, worstMatter);
+        assertTrue(nearest >= FarSprites.BLOB_MERGE * r * (1 - 1e-9), "two nodes closer than the merge distance: " + nearest / r + " r");
+        assertTrue(worstProfile < 0.01, "profile off by " + worstProfile);
+        assertTrue(worstMatter < 1e-4, "matter off by " + worstMatter);
+    }
+
+    /** The nodes as laid without merging (both ramps' nodes, sorted). */
+    private static int unmerged(double matter, double sigma, double h, int n, double[] xs, double[] taus) {
+        double r = FarSprites.BLOB_RAMP * sigma, hh = Math.max(h, 1e-3 * r);
+        int k = 0;
+        for (int j = 0; j <= n; j++) xs[k++] = -hh + r * (-1 + 2.0 * j / n);
+        for (int j = 0; j <= n; j++) xs[k++] = hh + r * (-1 + 2.0 * j / n);
+        java.util.Arrays.sort(xs, 0, k);
+        for (int j = 0; j < k; j++) taus[j] = matter * (smooth((xs[j] + hh) / r) - smooth((xs[j] - hh) / r)) / (2 * hh);
+        return k;
+    }
+
+    private static double smooth(double u) {
+        double t = Math.clamp((u + 1) / 2, 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+
+    private static double polyline(double[] xs, double[] taus, int n, double x) {
+        if (x <= xs[0]) return taus[0];
+        for (int k = 1; k < n; k++) {
+            if (x <= xs[k]) {
+                double w = xs[k] - xs[k - 1];
+                return w > 0 ? taus[k - 1] + (taus[k] - taus[k - 1]) * (x - xs[k - 1]) / w : taus[k];
+            }
+        }
+        return taus[n - 1];
+    }
+
+    private static double held(double[] xs, double[] taus, int n) {
+        double held = 0;
+        for (int k = 1; k < n; k++) held += 0.5 * (taus[k] + taus[k - 1]) * (xs[k] - xs[k - 1]);
+        return held;
+    }
+
+    /**
+     * The drawn end's opacity along it (depth linear between its nodes) against the law's Gaussian tube end, at every centre depth a
+     * trail or column draws: nodes spaced evenly along it put an ICBM column's (τ₀ 200) fade into one piece, opacity off by 0.35.
+     */
+    @Test
+    void endFadesAsTheGaussianAtEveryDepth() {
+        double worst = 0, most = 0;
+        for (double lt = Math.log(0.02); lt <= Math.log(RibbonNoise.TAU_MAX); lt += 0.05) {
+            double tau = Math.exp(lt), e = RibbonNoise.edge(tau);
+            for (int k = 0; k < RibbonNoise.END_PIECES; k++)
+                assertTrue(RibbonNoise.endAt(k + 1, tau) > RibbonNoise.endAt(k, tau), "nodes in order at τ₀ " + tau);
+            for (int i = 0; i <= 400; i++) {
+                double x = e * i / 400, drawn = 0;
+                for (int k = 0; k < RibbonNoise.END_PIECES; k++) {
+                    double a = RibbonNoise.endAt(k, tau), b = RibbonNoise.endAt(k + 1, tau);
+                    if (x < a || x > b) continue;
+                    double f = (x - a) / (b - a);
+                    drawn = tau * ((1 - f) * RibbonNoise.endShare(k, tau) + f * RibbonNoise.endShare(k + 1, tau));
+                    break;
+                }
+                worst = Math.max(worst, Math.abs(Math.exp(-drawn) - Math.exp(-tau * Math.exp(-0.5 * x * x))));
+            }
+            most = Math.max(most, RibbonNoise.endMatter(tau) / Math.sqrt(Math.PI / 2));
+        }
+        assertTrue(worst < 0.07, "opacity off the Gaussian's by " + worst);
+        assertTrue(most < 1.4, "an end's matter over the Gaussian's: " + most);
+    }
+
+    /**
+     * An ICBM's column 14 s after launch from 1.5 km at zoom 4, its old end hanging under it: the strip piece the end closes and the
+     * end's first piece meet at one node and take one light there (the direct light's parts in the strip's axes, {@link
+     * FarSprites#lightWord}). Both ends of a piece lie past the far plane's fold, each pulled in by its own factor: lit along the laid
+     * chord, the strip turned its lit side 21 of 127 away from the end's, a light step straight across the column.
+     */
+    @Test
+    void anEndIsLitAsThePieceItCloses() {
+        UUID id = UUID.randomUUID();
+        WeaponSpec.Ascent ascent = WeaponSpec.NUKE.ascent();
+        int ticks = 14 * 20;
+        float[] angles = ascent.pathAngles();
+        Vec3[] pos = new Vec3[ticks + 1], vel = new Vec3[ticks + 1];
+        Vec3 at = new Vec3(0, 70, 0);
+        double speed = 0;
+        for (int t = 0; t <= ticks; t++) {
+            if (t > 0) speed = Math.min(WeaponSpec.NUKE.airframe().cruiseSpeed(), ascent.step(speed, t));
+            double g = Math.toRadians(angles[Math.min(t, angles.length - 1)]);
+            Vec3 v = new Vec3(Math.cos(g) * speed, Math.sin(g) * speed, 0);
+            at = at.add(v);
+            pos[t] = at;
+            vel[t] = v;
+        }
+        Air air = new Air(new Wind(8, 2), Stability.D, 0.5);
+        FarFlightView.air = air;
+        FarFlightView.Launch launch = (f, t, stage) -> {
+            double[] nozzle = new double[3];
+            f.track.at(t, nozzle);
+            f.track.offset(t, f.airframe.nozzle(stage), nozzle);
+            f.cloudMotor = stage.flow();
+            f.share = f.cloudMotor == null ? 0 : ua.zentix.incoming.client.fx.smoke.LaunchCloud.groundShare(f.cloudMotor, nozzle[1] - 59, -1);
+            f.impinging = f.share > 0;
+        };
+        FlightTrack track = new FlightTrack(id, WeaponType.NUKE, false);
+        FarFlightView.Far far = new FarFlightView.Far(track, 1);
+        TrailPoints points = new TrailPoints();
+        for (int now = 0; now <= ticks; now++) {
+            if (now % S2C.FarFlights.PERIOD == 0)
+                track.record(now, new S2C.FarFlight(id, WeaponType.NUKE.id(), false, false, true, pos[now], vel[now], 0, -90, 0,
+                        FlightPhase.BOOST.ordinal(), now, new Vec3(30_000, 70, 0)));
+            if (track.lastTick() >= 0) FarFlightView.sample(far, Math.min(track.lastTick(), now - 1), points, (x, y, z) -> 0xF000F0, launch);
+        }
+        Vec3 eye = new Vec3(0, 89, 1500);
+        Vector3f fwd = new Vec3(0, 75, 0).subtract(eye).toVector3f().normalize();
+        Vector3f left = new Vector3f(0, 1, 0).cross(fwd, new Vector3f()).normalize(), up = fwd.cross(left, new Vector3f()).normalize();
+        FarView view = new FarView(eye, fwd, left, up, 0, 1000, LayerScreen.PIXEL / 4, LayerScreen.EDGE / 4, 1, 1, new Vector3f(1, 1, 1), 32000,
+                192, 192, 0, Sight.Air.at(0, 20000));
+        float ll = (float) Math.sqrt(0.4 * 0.4 + 0.8 * 0.8 + 0.45 * 0.45), lx = 0.4f / ll, ly = 0.8f / ll, lz = 0.45f / ll;
+        // per strip piece: its ends as laid and their light words
+        List<double[]> pieces = new ArrayList<>();
+        LayerScreen.Screen out = new LayerScreen.Screen(view) {
+            @Override
+            public boolean ribbon(FarSprites.End a, FarSprites.End b, int seed, float[] joint) {
+                FarSprites.RibbonShape q = new FarSprites.RibbonShape();
+                Vector3f f = view.forward();
+                if (q.set(view.far(), f.x, f.y, f.z, a, b, joint.clone()))
+                    pieces.add(new double[]{q.x0, q.y0, q.z0, q.x1, q.y1, q.z1, FarSprites.lightWord(q, a, b, true, lx, ly, lz),
+                            FarSprites.lightWord(q, a, b, false, lx, ly, lz), q.tauA, q.tauB});
+                return super.ribbon(a, b, seed, joint);
+            }
+        };
+        SmokeRibbons.resetBudget();
+        FarFlightView.collectTrails(view, out, ticks, points, air);
+        SmokeRibbons.flush();
+        int ends = 0;
+        for (int i = 1; i < pieces.size(); i++) {
+            double[] p = pieces.get(i - 1), n = pieces.get(i);
+            if (Math.abs(p[3] - n[0]) + Math.abs(p[4] - n[1]) + Math.abs(p[5] - n[2]) > 1e-3) continue;
+            // an end beside its strip: one of them at the column's full depth, the other falling
+            if (Math.max(p[8], n[9]) > 100 && Math.min(p[8], n[9]) < 10) ends++;
+            int w = (int) p[7], v = (int) n[6];
+            for (int shift = 8; shift < 32; shift += 8)
+                assertTrue(Math.abs((byte) (w >> shift) - (byte) (v >> shift)) <= 1, "light at a node, byte " + shift / 8 + ": " + (byte) (w >> shift)
+                        + " against " + (byte) (v >> shift) + " (depths " + p[9] + ", " + n[8] + ")");
+        }
+        assertTrue(ends > 0, "the column's end beside its strip: " + pieces.size() + " pieces");
     }
 }

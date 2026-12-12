@@ -5,7 +5,11 @@ paths:
   - "mod/src/main/java/ua/zentix/incoming/client/render/DhDepth*.java"
   - "mod/src/main/java/ua/zentix/incoming/nuclear/world/FarLods.java"
   - "mod/src/main/java/ua/zentix/incoming/nuclear/world/FarZone.java"
-  - "mod/src/main/java/ua/zentix/incoming/grid/**"
+  - "mod/src/main/java/ua/zentix/incoming/nuclear/world/FrontLods.java"
+  - "mod/src/main/java/ua/zentix/incoming/nuclear/world/FrontSchedule.java"
+  - "mod/src/main/java/ua/zentix/incoming/client/ServerCacheKey.java"
+  - "mod/src/main/java/ua/zentix/incoming/grid/BlackoutWorld.java"
+  - "mod/src/main/java/ua/zentix/incoming/grid/ChunkLights.java"
 ---
 
 # Distant Horizons and LOD Server Support

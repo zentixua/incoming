@@ -6,15 +6,17 @@ changes what agents know. Checks:
   - CLAUDE.md is exactly `@AGENTS.md` (Claude Code reads AGENTS.md through it; Codex reads AGENTS.md directly).
   - AGENTS.md <= AGENTS_MAX bytes: Codex stops reading project AGENTS.md files at 32 KiB (project_doc_max_bytes;
     its global ~/.codex/AGENTS.md is not counted, measured 20.11), and every line costs every session attention.
-  - Every .claude/rules/*.md is <= RULE_MAX bytes (an agent reads the whole rule before touching its paths; a 190 KB
-    rule costs ~50k tokens of every such session), except RULE_OVERSIZE entries, whose ceiling only falls: rewrite
-    instead of appending, split by paths, then drop the entry.
+  - Every .claude/rules/*.md is <= RULE_MAX bytes and <= RULE_LINES_MAX lines, and the rules whose `paths:` match any
+    one tracked file add up to <= LOAD_MAX bytes. Claude Code loads every matching rule whole and warns past ~40k
+    characters of instructions (bytes >= characters, so the byte limits are on the safe side); its memory docs
+    advise under 200 lines per file (/doctor, 12.12). RULE_OVERSIZE entries are exceptions whose ceiling only falls:
+    rewrite instead of appending, split by paths, drop the entry.
   - Every .claude/rules/*.md has strict frontmatter with a `paths:` list (Claude Code treats a rule with broken
     frontmatter as unscoped: it would load into every session) whose globs each match a tracked file (a rename leaves
     no dead rule), and appears in AGENTS.md's rule list; every rule AGENTS.md lists exists; no nested rule folders
     (Claude Code reads .claude/rules recursively, the list and the hooks do not).
   - The marketplace lists the `incoming` plugin at its folder; the plugin's hooks.json registers knowledge.py for
-    SessionStart, InstructionsLoaded, PostToolUse and Stop; every hook script named exists.
+    SessionStart, InstructionsLoaded and PostToolUse; every hook script named exists.
   - Rules that must always hold keep their anchor text in their home (ANCHORS), checked where the plugin's skills
     exist: a rewrite that drops the rule fails here instead of silently.
   - Public repository: no IPv4 addresses (except loopback/any/multicast), private mounts, personal e-mail addresses
@@ -31,26 +33,17 @@ import sys
 from pathlib import Path
 
 AGENTS_MAX = 28 * 1024
-RULE_MAX = 64 * 1024
-RULE_OVERSIZE = {"client-fx.md": 154_428}  # bytes; lower it when the rule shrinks, drop it once under RULE_MAX
+RULE_MAX = 20 * 1024
+RULE_LINES_MAX = 200
+LOAD_MAX = 40 * 1024  # all rules that load for one tracked file together
+RULE_OVERSIZE: dict[str, int] = {}  # bytes; lower it when the rule shrinks, drop it once under RULE_MAX
 RULE_SLACK = 1024  # an oversized rule may sit this far under its ceiling; further shrinking must lower the ceiling
-HOOK_EVENTS = {"SessionStart", "InstructionsLoaded", "PostToolUse", "Stop"}
+HOOK_EVENTS = {"SessionStart", "InstructionsLoaded", "PostToolUse"}
 HOOK_COMMAND = 'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/knowledge.py"'
 POST_TOOLS = {"Read", "Edit", "Write", "MultiEdit", "NotebookEdit", "Bash"}
 PLUGIN = Path(".claude/plugins/incoming")
 # home file -> (anchor regex, the rule it guards)
 ANCHORS = {
-    PLUGIN / "skills/look/SKILL.md": [
-        (r"## \d+\. Iterate in the dev client; whole-pack takes only for acceptance",
-         "look changes iterate in the standard dev client in seconds; whole-pack takes only for the acceptance set"),
-        (r"`/tick freeze`", "the defect's moment is held with vanilla /tick freeze, the burst plays once per session"),
-    ],
-    Path("AGENTS.md"): [
-        (r"Look\s+changes\s+iterate\s+in\s+the\s+sandbox\s+or\s+dev\s+client,\s+the\s+default\s+place\s+to\s+check\s+every\s+change,\s+wherever\s+the\s+agent\s+works,\s+the\s+cloud\s+included",
-         "look changes iterate in the sandbox or dev client, the default check of every change, the cloud included"),
-        (r"whole-pack\s+takes\s+and\s+the\s+matrix\s+only\s+for\s+the\s+final\s+set",
-         "whole-pack takes and the matrix only for the final set"),
-    ],
     Path("docs/dev-pipeline.md"): [
         (r"--quickPlaySingleplayer", "the dev client opens the saved test world directly (vanilla quick play)"),
         (r"AllowEnhancedClassRedefinition", "code goes into the running client by hot swap on JetBrains Runtime"),
@@ -115,6 +108,9 @@ def check(root: Path) -> list[str]:
         elif f.name in RULE_OVERSIZE and size < ceiling - RULE_SLACK:
             problems.append(f"{f.name} shrank to {size} B: lower its RULE_OVERSIZE ceiling to that size, so it cannot "
                             "grow back")
+        lines = len(text.splitlines())
+        if lines > RULE_LINES_MAX:
+            problems.append(f"{f.name} has {lines} lines > {RULE_LINES_MAX}: condense it or split it by paths")
         globs = rule_paths(text)
         if not globs:
             problems.append(f"{f.name}: no strict `paths:` frontmatter (only `paths:` with `  - \"glob\"` items and an "
@@ -126,6 +122,20 @@ def check(root: Path) -> list[str]:
                 problems.append(f"{f.name}: paths glob `{g}` matches no tracked file")
         if f.name not in listed:
             problems.append(f"{f.name}: missing from AGENTS.md's `.claude/rules/` files list")
+    matchers = []
+    for f in rules:
+        globs = rule_paths(f.read_text(encoding="utf-8")) or []
+        matchers.append((f.name, len(f.read_bytes()), [glob_regex(g) for g in globs]))
+    heavy: dict[tuple[str, ...], tuple[int, list[str]]] = {}  # rule set -> (bytes, files it loads for)
+    for t in files:
+        hit = [(n, s) for n, s, rxs in matchers if any(rx.match(t) for rx in rxs)]
+        total = sum(s for _, s in hit)
+        if total > LOAD_MAX:
+            heavy.setdefault(tuple(n for n, _ in hit), (total, []))[1].append(t)
+    for names, (total, paths) in sorted(heavy.items(), key=lambda kv: -kv[1][0]):
+        more = f" and {len(paths) - 1} more files" if len(paths) > 1 else ""
+        problems.append(f"{paths[0]}{more} load {total} B of rules > {LOAD_MAX} B ({', '.join(names)}): condense them "
+                        "or narrow their paths")
     for name in sorted(listed - {f.name for f in rules}):
         problems.append(f"AGENTS.md lists `{name}` but .claude/rules/{name} does not exist")
 

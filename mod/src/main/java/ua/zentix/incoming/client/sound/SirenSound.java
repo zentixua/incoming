@@ -10,7 +10,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Civil-defense siren at a fixed world position — loops during alarm. Siren pitch is rotor speed: when switched
- * on it spins up (pitch and volume rise), when off ({@link #off}) it coasts down and falls silent itself; sound
+ * on it spins up (pitch and volume rise), when off ({@link #off}) it coasts down and fades out itself; sound
  * power is full-speed rotor power ({@link Sources#NUKE_ALARM}) × squared speed fraction. Volume at ear follows
  * source law ({@link Sources#volume}: ISO 9613 path and background) each tick: vanilla takes attenuation range
  * from volume only once at start, but a spinning-up siren's volume rises from zero. Air and barriers between
@@ -22,6 +22,13 @@ public final class SirenSound extends AbstractTickableSoundInstance implements S
     static final float SPIN_UP = 0.05f;
     /** Speed fraction lost per tick while coasting: falls silent in ~4 s. */
     static final float SPIN_DOWN = 0.035f;
+    /**
+     * Rotor power fraction at which the coast-down's sweep is over and the siren fades out over {@link #RELEASE} ticks:
+     * the rotor at 7 % speed, pitch 3.5 % of full above its floor, 23 dB down at the source. presentation.
+     */
+    static final float COASTED = 0.005f;
+    /** Ticks of the final fade-out: a stop at any volume would cut audibly. */
+    static final int RELEASE = 20;
 
     private final Vec3 at;
     /** Full-speed pitch: neighbouring sirens differ slightly and “drift” together, as outdoors. */
@@ -30,6 +37,8 @@ public final class SirenSound extends AbstractTickableSoundInstance implements S
     /** Rotor speed, fraction of full. */
     private float speed;
     private boolean on = true;
+    /** Ticks left of the final fade-out; −1 — not fading. */
+    private int release = -1;
     private float filterGain = 1, filterHighs = 1;
 
     public SirenSound(SoundEvent event, Vec3 at, float tone) {
@@ -88,13 +97,15 @@ public final class SirenSound extends AbstractTickableSoundInstance implements S
         if (isStopped()) return;
         speed = on ? speed + (1 - speed) * SPIN_UP : speed * (1 - SPIN_DOWN);
         float power = speed * speed;
-        if (!on && power <= VoiceBudget.AUDIBLE) {
+        if (!on && release < 0 && power <= COASTED) release = RELEASE;
+        if (release == 0) {
             stop();
             return;
         }
+        float fade = release < 0 ? 1 : release-- / (float) RELEASE;
         Vec3 ear = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         double d = ear.distanceTo(at);
-        this.volume = power <= 0 ? 0 : Sources.volume(Sources.NUKE_ALARM.power(Sources.NUKE_ALARM.lwA() + 10 * Math.log10(power)), at);
+        this.volume = power <= 0 ? 0 : fade * Sources.volume(Sources.NUKE_ALARM.power(Sources.NUKE_ALARM.lwA() + 10 * Math.log10(power)), at);
         // vanilla cannot play below half pitch: rotor falls silent there
         this.pitch = tone * (0.5f + 0.5f * speed);
         if (volume > VoiceBudget.AUDIBLE) {

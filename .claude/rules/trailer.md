@@ -6,12 +6,16 @@ paths:
 
 # Trailer
 
+`tools/trailer/record.sh [shaders]` shoots the `trailer` client scenario frame by frame at 60 fps; `edit.py` cuts it to
+music (Kevin MacLeod, CC BY) with titles and sound from the log; usage in their headers. `icon_from_frames.py` made the
+old Shahed-against-the-sky icon; the pixel icon replaced it.
+
 ## Pitfalls
-- Trailer: while the plan's camera waits for chunks to load, the scenario freezes the world (`/tick freeze`); otherwise
+- While the plan's camera waits for chunks to load, the scenario freezes the world (`/tick freeze`); otherwise
   the projectile reaches the target before recording starts; while frozen, the whole mod stops (`StrikeWorld`: salvos,
   projectiles outside the world, explosions). The frame is exactly `INCOMING_SIZE`: the nested KWin screen is larger
   than the window, the window has no frame (`Trailer.exactFrame`); otherwise recording will not start.
-- Trailer: in hidden plans an invisible entity follows the camera (`followCamera`), so the camera waiting for a
+- In hidden plans an invisible entity follows the camera (`followCamera`), so the camera waiting for a
   projectile must stay where it will re-enter the world (`CineCamera.chase` with a start point); otherwise chunks at the
   target unload and the projectile outside the world (B-2) never appears. Onboard video starts only when the missile is
   in the world; recording runs with a simulation distance of 16 chunks.
@@ -25,7 +29,7 @@ paths:
   (`Exhaust.volume`): otherwise the last stretch lands in front of the lens. Game language during filming is
   `INCOMING_LANG`; plans with game text in frame (`.hud()`) are shot in en_us and ru_ru, `edit.py` takes the take by
   `--lang`.
-- Trailer: sound is assembled from the log (`Recorder`), and the engine reports a sound only at start: loops started
+- Sound is assembled from the log (`Recorder`), and the engine reports a sound only at start: loops started
   before the plan (the projectile's motor since launch): `Recorder.start` writes them into the log itself; without this
   the chase plans have no motor.
 - Flashback PNG-sequence export is CPU-bound in one encoder thread: ~3.4 frames/s at 1080p, ~1.9 at 1440p; plan

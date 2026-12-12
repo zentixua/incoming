@@ -76,10 +76,7 @@ final class FlybySound {
     private static final int RINGOUT = 140;
     /** Longer than this, the case does not wait for its shells (the server in the cloud lags behind). */
     private static final int TIMEOUT = 4000;
-    /**
-     * The volume of the layer at which it is considered audible in tests: the layer takes the channel from it ({@code VoiceBudget.AUDIBLE}) -
-     *  the volume of the sound at the background level of a quiet night ({@code Loudness}).
-     */
+    /** Layer gain from which it takes a channel and plays in game ({@code VoiceBudget.AUDIBLE}, the same value). */
     private static final double HEARD = 0.005;
     /** Shells in a MLRS salvo. */
     private static final int GRAD = 32;

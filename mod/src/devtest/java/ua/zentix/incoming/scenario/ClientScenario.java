@@ -4250,6 +4250,8 @@ public final class ClientScenario {
                 case STALL -> at(step.tick(), () -> {
                     long ms = 50L * Integer.parseInt(step.arg());
                     Incoming.LOG.info("SCENARIO stall {} ms", ms);
+                    stallBlast = ua.zentix.incoming.client.fx.BlastTime.ticks();
+                    stallServer = serverGameTime();
                     try {
                         Thread.sleep(ms);
                     } catch (InterruptedException ex) {
@@ -4320,7 +4322,23 @@ public final class ClientScenario {
                     afterGap, took / 1e6, farLong("volBuilds") - gapVolBuilds, farLong("volSpent") / 1e6, all, sel,
                     fresh, none, oldest));
             afterGap++;
+            if (stallServer >= 0) {
+                // how far the effects' clock (blast ages, smoke grid) is behind the server's since the stall began
+                long server = serverGameTime() - stallServer, effects = ua.zentix.incoming.client.fx.BlastTime.ticks() - stallBlast;
+                Incoming.LOG.info(String.format(java.util.Locale.ROOT,
+                        "SCENARIO after stall: server ran %d ticks, effects %d, behind %.2f s (moved %d)", server, effects,
+                        (server - effects) / 20.0, ua.zentix.incoming.client.ClientStall.moved()));
+            }
         });
+    }
+
+    /** At the stall: the effects' clock and the integrated server's game time; -1 none. */
+    private static long stallBlast, stallServer = -1;
+
+    /** The integrated server's overworld game time (-1 on a joined server). */
+    private static long serverGameTime() {
+        var server = Minecraft.getInstance().getSingleplayerServer();
+        return server == null ? -1 : server.overworld().getGameTime();
     }
 
     private static long farLong(String name) {

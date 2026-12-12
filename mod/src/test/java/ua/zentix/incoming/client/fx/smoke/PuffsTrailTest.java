@@ -178,12 +178,16 @@ class PuffsTrailTest {
             assertEquals(last.tauB() * RibbonNoise.endShare(end - k, last.tauB()), d.tauB(), 1e-3 * last.tauB() + 1e-12, "new end's depth");
         }
         assertTrue(first.tauA() > 1, "a dense trail: " + first.tauA());
-        // opacity steps no more than 0.75 between neighbouring end nodes, each about a σ apart
+        // opacity steps no more than 0.75 between neighbouring end nodes, and the end no longer than the strip's edge (where its
+        // opacity follows the Gaussian: TubeEndTest.endFadesAsTheGaussianAtEveryDepth)
+        double drawn = 0;
         for (int k = 0; k < end; k++) {
             Piece c = pieces.get(k);
             assertTrue(Math.abs(Math.exp(-c.tauB()) - Math.exp(-c.tauA())) < 0.75, "end piece " + k + ": " + c);
-            assertTrue(c.length() < 1.5 * c.sigma(), "end piece " + k + " no longer than its σ: " + c.length());
+            drawn += c.length();
         }
+        double tau0 = pieces.get(end).tauA();
+        assertEquals(RibbonNoise.edge(tau0) * pieces.get(0).sigma(), drawn, 1e-3 * drawn, "the end reaches the strip's edge");
         assertEquals(0, pieces.getFirst().tauA(), 0);
         assertEquals(0, pieces.getLast().tauB(), 0);
     }

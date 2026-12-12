@@ -534,8 +534,9 @@ void main() {
         if (HeatShadow.x > 0.0) heatSeen(px, depth, ballSeen, jetSeen);
         vec3 added = heatLight(p, n, ballSeen, jetSeen) * seen;
         if (dot(added, LUMA) > 1e-6) {
-            // behind a see-through surface: the world W = (frame − X) / T is lit, the surface's own light X stays
+            // behind a see-through surface: the world W = (frame − X) / T is lit, the surface's own light X stays (seeRelit)
             vec4 glass = vec4(0.0, 0.0, 0.0, 1.0);
+            vec3 frame = world;
             if (FxSee > 0.5 && seeBehind(depth, pallScene(texelFetch(Sampler1, px, 0).g))) {
                 glass = texelFetch(FxGlass, px, 0);
                 world = clamp((world - glass.rgb) / max(glass.a, 1.0 / 255.0), 0.0, 1.0);
@@ -545,7 +546,9 @@ void main() {
             // reaches a few whites at most, where the hue-kept ceiling reads as the fire's own colour)
             lit += vec3(CROSS * max(dot(lit, LUMA) - 1.0, 0.0));
             vec3 shown = vec3(pallDisplay(lit.r), pallDisplay(lit.g), pallDisplay(lit.b));
-            world = glass.rgb + glass.a * (shown / max(max(max(shown.r, shown.g), shown.b), 1.0));
+            shown /= max(max(max(shown.r, shown.g), shown.b), 1.0);
+            world = vec3(seeRelit(frame.r, glass.a, world.r, shown.r), seeRelit(frame.g, glass.a, world.g, shown.g),
+                    seeRelit(frame.b, glass.a, world.b, shown.b));
         }
     }
     fragColor = vec4(world, 1.0);

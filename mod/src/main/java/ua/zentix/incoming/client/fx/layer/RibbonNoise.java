@@ -91,9 +91,31 @@ public final class RibbonNoise {
      */
     public static final int END_PIECES = 4;
 
-    /** Node k's distance (0 … {@link #END_PIECES}) from the end's inner node, σ, for centre depth τ₀ {@code tau}. */
+    /**
+     * Depths the end's inner nodes take ({@link #endAt}): where the eye sees the end fade (opacity 0.95, 0.55, 0.16). Nodes evenly
+     * spaced in x put an ICBM column's whole fade (τ₀ 200: 116, 2.35, then nothing) into one node: opaque right above it, a thin
+     * bulb below, a straight edge across the column; its opacity strayed from the Gaussian's by up to 0.35. These depths hold it
+     * within 0.07 for every τ₀ ({@code TubeEndTest.endFadesAsTheGaussianAtEveryDepth}); the matter of an opaque end's core, which
+     * no eye sees, is what they leave inexact ({@link #endMatter}).
+     */
+    private static final double[] END_DEPTHS = {3, 0.8, 0.18};
+
+    /** Shortest end piece, share of an even split of the rest of the end. */
+    static final double END_GAP = 0.5;
+
+    /**
+     * Node k's distance (0 … {@link #END_PIECES}) from the end's inner node, σ, for centre depth τ₀ {@code tau}: where the Gaussian
+     * falls to its {@link #END_DEPTHS}, each piece at least {@link #END_GAP} of an even split of the rest of the way to the edge.
+     * A switch to the even split where the depth's place fell short of the node before drew pieces a thousandth of σ long and
+     * moved a node by 0.8σ between neighbouring τ₀ codes (a fading trail's end popped).
+     */
     public static double endAt(int k, double tau) {
-        return k * edge(tau) / END_PIECES;
+        double e = edge(tau);
+        if (k <= 0) return 0;
+        if (k >= END_PIECES) return e;
+        double prev = endAt(k - 1, tau), target = END_DEPTHS[k - 1], gap = END_GAP * (e - prev) / (END_PIECES - k + 1);
+        double x = tau > target ? Math.sqrt(2 * Math.log(tau / target)) : 0;
+        return Math.clamp(x, prev + gap, e - (END_PIECES - k) * gap);
     }
 
     /** Node k's share of the inner node's depth: the Gaussian at {@link #endAt}, the last node nothing. */
@@ -105,11 +127,11 @@ public final class RibbonNoise {
 
     /**
      * Matter an end holds as drawn (depth linear between its nodes), in σ lengths of the inner node's matter per metre: about
-     * √(π/2), the Gaussian's.
+     * √(π/2), the Gaussian's, up to a fifth more for a deep tube's core (τ₀ 200: 1.48).
      */
     public static double endMatter(double tau) {
-        double sum = 0, step = endAt(1, tau);
-        for (int k = 0; k < END_PIECES; k++) sum += 0.5 * (endShare(k, tau) + endShare(k + 1, tau)) * step;
+        double sum = 0;
+        for (int k = 0; k < END_PIECES; k++) sum += 0.5 * (endShare(k, tau) + endShare(k + 1, tau)) * (endAt(k + 1, tau) - endAt(k, tau));
         return sum;
     }
 

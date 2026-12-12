@@ -283,6 +283,20 @@ public final class PallPass {
         static final double UP_SHARE = 0.9, FAR_OVER = 1.25;
         static final long WINDOW_NS = 500_000_000L, HOLD_NS = 3_000_000_000L, QUIET_NS = 1_000_000_000L;
         static final int MIN_SAMPLES = 4, CALM_WINDOWS = 2;
+        /**
+         * A turn: the view's net rotation over TURN_SPAN_NS at TURN_DEG_S or more (camera shake oscillates within the span: ground
+         * shake 5.1 Hz ±1.6° never counts, the strongest tremor ±5° for 0.3–1.7 s at most spends credit). Its windows may not step the rung down, for at most TURN_CREDIT_NS of windows, earned back one to
+         * one by windows without a turn: a turn's disocclusion cost ends with it, while bursts of turning, shake or a slow frame
+         * rate soon spend the credit and are judged as any other frames.
+         */
+        static final double TURN_DEG_S = 30;
+        static final long TURN_SPAN_NS = 250_000_000L, TURN_CREDIT_NS = 2_500_000_000L;
+        private final Vector3f anchor = new Vector3f();
+        private long anchorAt = Long.MIN_VALUE, credit = TURN_CREDIT_NS;
+        /** The view of the frame being drawn turns ({@link #look}); kept per timestamp pair ({@link #issued}). */
+        boolean turning;
+        private final boolean[] turned = new boolean[RING];
+        private boolean windowTurned;
 
         /** Current and finest rung (from setting); −1 — not set yet. */
         int level = -1, ceiling = -1;
@@ -368,6 +382,11 @@ public final class PallPass {
 
         /** As above, with the near volume's medium pass {@code nearMs} (it follows the rung's {@link Step#volume}). */
         boolean sample(double ms, double rayMs, double wallMarchMs, double wallResolveMs, double nearMs, int gen, long now) {
+            return sample(ms, rayMs, wallMarchMs, wallResolveMs, nearMs, gen, false, now);
+        }
+
+        /** As above, for a frame whose view turned ({@link #turning} when its pair was issued). */
+        boolean sample(double ms, double rayMs, double wallMarchMs, double wallResolveMs, double nearMs, int gen, boolean turn, long now) {
             if (gen != generation || ceiling < 0 || pinned) return false;
             if (now < quietUntil) {
                 samples = 0;
@@ -379,6 +398,7 @@ public final class PallPass {
                 return false;
             }
             if (samples == 0) windowStart = now;
+            windowTurned |= turn;
             sum += ms;
             raySum += Math.min(Math.max(rayMs, 0), ms);
             wallMarchSum += wallMarchMs;
@@ -392,9 +412,18 @@ public final class PallPass {
             sum = 0;
             raySum = wallMarchSum = wallResolveSum = nearSum = 0;
             samples = 0;
+            // a turning view's frames pay the accumulation's disocclusion (young history, new cells) only while it turns: a
+            // step down decided from them lands as the view comes to rest and holds the still cloud on a coarse rung for
+            // HOLD_NS and more. Sandbox, a cruise-missile cloud, 360° in 2 s at MEDIUM: turn frames 1.22× the still view, the
+            // worst window 1.37×, so a rung the ladder had climbed to (≤ UP_SHARE) dropped for 3.7 s, 12 s after a recent climb.
+            long span = now - windowStart;
+            boolean spare = windowTurned && credit >= span;
+            if (spare) credit -= span;
+            else if (!windowTurned) credit = Math.min(TURN_CREDIT_NS, credit + span);
+            windowTurned = false;
             int floor = LADDER.length - 1;
-            over = mean > budget ? over + 1 : 0;
-            if (mean > budget && level < floor && (over >= 2 || mean > FAR_OVER * budget)) {
+            if (!spare) over = mean > budget ? over + 1 : 0;
+            if (!spare && mean > budget && level < floor && (over >= 2 || mean > FAR_OVER * budget)) {
                 int to = level + 1;
                 while (to < floor && estimate(mean, rays, wallMarch, wallResolve, near, to) > budget) to++;
                 over = 0;
@@ -439,6 +468,31 @@ public final class PallPass {
             quietUntil = now + QUIET_NS;
         }
 
+        /** The frame's view direction {@code forward} (unit) at {@code now}: {@link #turning} by the net rotation over a span. */
+        void look(Vector3f forward, long now) {
+            if (anchorAt == Long.MIN_VALUE || now - anchorAt > 4 * TURN_SPAN_NS) {
+                // first frame, or the pall was out of view: no rate to take
+                anchor.set(forward);
+                anchorAt = now;
+                turning = false;
+                return;
+            }
+            if (now - anchorAt < TURN_SPAN_NS) return;
+            turning = Math.toDegrees(anchor.angle(forward)) >= TURN_DEG_S * (now - anchorAt) * 1e-9;
+            anchor.set(forward);
+            anchorAt = now;
+        }
+
+        /** Timestamp pair {@code pair} issued for the frame being drawn: it keeps that frame's {@link #turning}. */
+        void issued(int pair) {
+            turned[pair] = turning;
+        }
+
+        /** Whether the frame of timestamp pair {@code pair} turned. */
+        boolean turned(int pair) {
+            return turned[pair];
+        }
+
         /** Last rung from now on, whatever the setting, pin or measurements ask ({@link GpuWatch#FLOOR_MS}). */
         void floor() {
             floored = true;
@@ -458,6 +512,7 @@ public final class PallPass {
             sum = 0;
             raySum = wallMarchSum = wallResolveSum = nearSum = 0;
             samples = 0;
+            windowTurned = false;
         }
     }
 
@@ -735,7 +790,7 @@ public final class PallPass {
      * frame ({@link #HALF}: a three-layer array, light, the medium in front of its entry, the share behind the media;
      * fx_pall_composite DwHalfRead). Framebuffer {@link #HALF} draws 3 and the array's layers at once (the layer-frame composite).
      */
-    private static int[] TEXTURES = {-1, -1, -1, -1, -1, -1}, FBOS = {-1, -1, -1, -1, -1};
+    private static int[] TEXTURES = {-1, -1, -1, -1, -1, -1, -1, -1}, FBOS = {-1, -1, -1, -1, -1};
     /** The ray frame's 2D targets (TEXTURES[0..3]) and the index of the dust's ray-frame read and its framebuffer. */
     private static final int RAY_TARGETS = 4, HALF = 4;
     /**
@@ -746,6 +801,12 @@ public final class PallPass {
      * of the dust wave for a volume's box (Review852CompositeSplitTest).
      */
     private static final int HERO_RAYS = 5;
+    /**
+     * Each history's length (TEXTURES[1], [2] → [AGES], [AGES + 1]): R8, the rays averaged at each history pixel, the
+     * resolve's second output (fx_pall_resolve fragAge): a pixel new in view (a turn back to the cloud) averages its first
+     * rays and its neighbours' instead of keeping one jittered ray at the fixed weight for seconds.
+     */
+    private static final int AGES = 6;
     /** The history's right half holds the volumes of the previous frame (else the volumes' resolve starts fresh). */
     private static boolean heroHistory;
     /** Unit of the dust's ray-frame read in the display composite (after the glass's 16): one unit, the composite's sixteenth sampler. */
@@ -759,7 +820,15 @@ public final class PallPass {
      * Near volume atlases: two medium volumes (previous/current), the pall seen to each slice, and the sums' blocks
      * (fx_pall_froxel_sum: one row of tiles, VOLUME_SLICES / 8 blocks = VOLUME_COLUMNS).
      */
-    private static int[] VOLUME = {-1, -1, -1, -1}, VOLUME_FBOS = {-1, -1, -1, -1};
+    private static int[] VOLUME = {-1, -1, -1, -1, -1, -1}, VOLUME_FBOS = {-1, -1, -1, -1};
+    /**
+     * The two medium volumes' history lengths (VOLUME[0], [1] → VOLUME[VOLUME_AGES], [VOLUME_AGES + 1]): R8, the points each
+     * screen-grid cell's value holds ({@code fx_pall.glsl} PALL_HERO_GRID {@code fragAge}), a second attachment of the same
+     * framebuffer at the atlas's size. A young cell blends as a running mean and takes more points a frame, so a cell that
+     * comes into view after a camera turn starts from several points, not one.
+     */
+    private static final int VOLUME_AGES = 4;
+
     private static int volumeW, volumeH, volumeLatest, volumeFrameW, volumeFrameH;
     /**
      * Cell width each atlas was made for: a rung's new cell width ({@link Step#volumeTile}) remakes the atlases it writes, the
@@ -848,6 +917,9 @@ public final class PallPass {
      */
     private static final boolean SCENARIO = System.getProperty("incoming.scenario") != null && !Boolean.getBoolean("incoming.pall.adaptive");
     private static double gpuSum, gpuMax, lastGpuMean, lastGpuMax;
+    /** The last measured pall frame's GPU time, ms, and the frames drawn so far (diagnostics: {@link #trace}). */
+    private static double lastFrameMs;
+    private static long drawnTotal;
     /** GPU time per part (preparation, near volume medium and sums, rays, accumulation, composite) over the last second, ms per frame. */
     private static double[] PART_SUM = new double[STAMPS - 1], LAST_PART = new double[STAMPS - 1];
     private static int gpuFrames, drawn, lastDrawn;
@@ -938,9 +1010,11 @@ public final class PallPass {
         OpenAir.bind(s, drawn);
         // the strike smoke's screen grid (pall_front.glsl heroFrontThrough): bound past the cached units, as OpenAir's
         boolean heroes = drawn && frontGrid >= 0;
-        if (heroes) s.safeGetUniform("HeroFrontF").set(FRONT_GRID);
+        if (heroes) s.safeGetUniform("HeroFrontF").set(FRONT_GRID.x, FRONT_GRID.y, FRONT_GRID.z, heroFrontMode());
         else s.safeGetUniform("HeroFrontF").set(0f, 0f, 0f, 0f);
         s.safeGetUniform("HeroFrontFrame").set((float) Math.max(frontGridW, 1), (float) Math.max(frontGridH, 1));
+        // the strike volumes in the table on unit 11 (fx.fsh heroFront: their boxes in front of a layer quad); 0 without a grid
+        s.safeGetUniform("HeroFrontN").set(heroes ? (float) front.heroCount : 0f);
         int unit = GlStateManager._getActiveTexture();
         GlStateManager._activeTexture(GL13.GL_TEXTURE0 + HERO_FRONT_UNIT);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, heroes ? frontGrid : fallback);
@@ -949,6 +1023,16 @@ public final class PallPass {
         ProgramManager.glUseProgram(s.getId());
         Uniform.uploadInteger(Uniform.glGetUniformLocation(s.getId(), "HeroFront"), HERO_FRONT_UNIT);
         ProgramManager.glUseProgram(program);
+    }
+
+    /** HeroFrontF.w (pall_front.glsl): 1 layer quads by fx.fsh heroFront, 2 by the grid cells' mean (diagnostic). */
+    private static float heroFrontMode() {
+        int mode = DustWallDiag.heroFront;
+        if (mode == 2) {
+            var level = net.minecraft.client.Minecraft.getInstance().level;
+            mode = level != null && (level.getGameTime() & 1) == 0 ? 1 : 0;
+        }
+        return mode == 0 ? 2f : 1f;
     }
 
     /**
@@ -1116,6 +1200,7 @@ public final class PallPass {
             }
         }
         view.positiveZ(FORWARD).negate();
+        if (!warming) DETAIL.look(FORWARD, System.nanoTime());
         if (previousEye == null || previousEye.distanceToSqr(eye) > JUMP * JUMP) history = false;
         float dx = (float) (previousEye == null ? 0 : eye.x - previousEye.x), dy = (float) (previousEye == null ? 0 : eye.y - previousEye.y),
                 dz = (float) (previousEye == null ? 0 : eye.z - previousEye.z);
@@ -1216,6 +1301,9 @@ public final class PallPass {
                 RenderSystem.viewport(0, 0, MUSH_TAU_N * MUSH_TAU_N, 2 * MUSH_TAU_N * Math.max(1, f.mushroomCount));
             } else if (pass == 2) {
                 GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, VOLUME_FBOS[volumeNext]);
+                // the screen grid also writes each cell's history length; the pall's medium the volume alone
+                if (gridVolume) drawBuffers(m, "fragColor", "fragAge");
+                else drawBuffers(m, "fragColor");
                 RenderSystem.viewport(0, 0, volumeW, volumeH);
             } else {
                 GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, FBOS[0]);
@@ -1306,7 +1394,11 @@ public final class PallPass {
                 // the previous frame's sums for the cells they hid (Sampler3: the grid reads no fire map)
                 boolean sumsPast = gridVolume && volumePast && sumsGrid && gridSum >= 0;
                 if (sumsPast) RenderSystem.setShaderTexture(3, gridSum);
-                m.safeGetUniform("HeroGridPrev").set(volumeGridFar, sumsPast ? 1f : 0f, 0f, 0f);
+                // the previous cells' history lengths (Sampler4: the grid reads no fire map; the sums after it in a grid frame
+                // read unit 4 too and find no fire slot, as a grid frame has none)
+                int ages = gridVolume ? VOLUME[VOLUME_AGES + volumeLatest] : -1;
+                if (ages >= 0) RenderSystem.setShaderTexture(4, ages);
+                m.safeGetUniform("HeroGridPrev").set(volumeGridFar, sumsPast ? 1f : 0f, ages >= 0 ? 1f : 0f, 0f);
                 m.safeGetUniform("PallFroxelFrame").set(w, h, warming ? VOLUME_CURRENT : volumeShare(step.volume()), volumePast ? 1f : 0f);
                 m.safeGetUniform("PrevViewProj").set(PREVIOUS);
                 // (w: the previous volume's cell width, its own across a floor rung's wider cells)
@@ -1368,10 +1460,12 @@ public final class PallPass {
         // 2. accumulation: from previous history into the other frame
         int next = 1 + (1 - latest);
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, FBOS[next]);
+        drawBuffers(r, "fragColor", "fragAge");
         // every pixel of the reduced frame, not only the ray cells the march drew
         RenderSystem.viewport(0, 0, lowW, lowH);
         RenderSystem.setShaderTexture(0, TEXTURES[0]);
         RenderSystem.setShaderTexture(1, TEXTURES[1 + latest]);
+        RenderSystem.setShaderTexture(5, TEXTURES[AGES + latest]);
         RenderSystem.setShaderTexture(2, scene);
         RenderSystem.setShaderTexture(3, mushrooms);
         // the previous frame's world distances: history taken only where it came from the same place
@@ -1502,7 +1596,10 @@ public final class PallPass {
         PREVIOUS.set(VIEW_PROJECTION);
         previousEye = eye;
         history = true;
-        if (!warming) drawn++;
+        if (!warming) {
+            drawn++;
+            drawnTotal++;
+        }
         if (warming) {
             if (prepared.finishStage()) {
                 // Only the primary prepares programs. A new camera's private history never drains the shared context.
@@ -1999,6 +2096,18 @@ public final class PallPass {
             GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, width, lowH, 0, GL11.GL_RGBA, GL11.GL_FLOAT, null);
             GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, FBOS[i]);
             GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GlConst.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, TEXTURES[i], 0);
+            if (i == 1 || i == 2) {
+                // the history's length beside it, the same size and filter (bilinear history, bilinear length)
+                int age = AGES + i - 1;
+                if (TEXTURES[age] < 0) TEXTURES[age] = GlStateManager._genTexture();
+                GlStateManager._bindTexture(TEXTURES[age]);
+                GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GlConst.GL_LINEAR);
+                GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_LINEAR);
+                GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_S, GlConst.GL_CLAMP_TO_EDGE);
+                GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_T, GlConst.GL_CLAMP_TO_EDGE);
+                GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL30.GL_R8, width, lowH, 0, GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, null);
+                GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT1, GlConst.GL_TEXTURE_2D, TEXTURES[age], 0);
+            }
             ok &= GlStateManager.glCheckFramebufferStatus(GlConst.GL_FRAMEBUFFER) == GlConst.GL_FRAMEBUFFER_COMPLETE;
         }
         ok &= halfTargets();
@@ -2071,13 +2180,22 @@ public final class PallPass {
      * ray only) to the volumes' (GLSL 150 leaves output locations to the linker).
      */
     private static void rayBuffers(ShaderInstance m) {
-        int[] buffers = {GL11.GL_NONE, GL11.GL_NONE};
-        String[] outputs = {"fragColor", "heroColor"};
-        for (int o = 0; o < 2; o++) {
+        drawBuffers(m, "fragColor", "heroColor");
+    }
+
+    /** The bound framebuffer's draw buffers: attachment o takes program {@code m}'s output {@code outputs[o]} wherever the link put it. */
+    private static void drawBuffers(ShaderInstance m, String... outputs) {
+        int[] buffers = new int[outputs.length];
+        java.util.Arrays.fill(buffers, GL11.GL_NONE);
+        boolean any = false;
+        for (int o = 0; o < outputs.length; o++) {
             int location = GL30.glGetFragDataLocation(m.getId(), outputs[o]);
-            if (location >= 0 && location < 2) buffers[location] = GL30.GL_COLOR_ATTACHMENT0 + o;
+            if (location >= 0 && location < outputs.length) {
+                buffers[location] = GL30.GL_COLOR_ATTACHMENT0 + o;
+                any = true;
+            }
         }
-        if (buffers[0] == GL11.GL_NONE && buffers[1] == GL11.GL_NONE) buffers[0] = GL30.GL_COLOR_ATTACHMENT0;
+        if (!any) buffers[0] = GL30.GL_COLOR_ATTACHMENT0;
         GL20.glDrawBuffers(buffers);
     }
 
@@ -2133,7 +2251,7 @@ public final class PallPass {
         }
         int previous = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         boolean ok = true;
-        for (int i = 0; i < VOLUME.length; i++) {
+        for (int i = 0; i < VOLUME_FBOS.length; i++) {
             if ((remake & 1 << i) == 0) continue;
             VOLUME_TILES[i] = tile;
             if (VOLUME[i] < 0) VOLUME[i] = GlStateManager._genTexture();
@@ -2147,6 +2265,17 @@ public final class PallPass {
                     GL11.GL_RGBA, GL11.GL_FLOAT, null);
             GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, VOLUME_FBOS[i]);
             GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GlConst.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, VOLUME[i], 0);
+            if (i < 2) {
+                int age = VOLUME_AGES + i;
+                if (VOLUME[age] < 0) VOLUME[age] = GlStateManager._genTexture();
+                GlStateManager._bindTexture(VOLUME[age]);
+                GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GlConst.GL_LINEAR);
+                GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_LINEAR);
+                GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_S, GlConst.GL_CLAMP_TO_EDGE);
+                GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_T, GlConst.GL_CLAMP_TO_EDGE);
+                GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL30.GL_R8, vw, vh, 0, GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, null);
+                GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT1, GlConst.GL_TEXTURE_2D, VOLUME[age], 0);
+            }
             ok &= GlStateManager.glCheckFramebufferStatus(GlConst.GL_FRAMEBUFFER) == GlConst.GL_FRAMEBUFFER_COMPLETE;
         }
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, previous);
@@ -2242,6 +2371,7 @@ public final class PallPass {
                 before = Math.max(before, at);
             }
             gpuSum += ms;
+            lastFrameMs = ms;
             gpuMax = Math.max(gpuMax, ms);
             gpuFrames++;
             if (ms - SUBMIT[i] / 1e6 >= GpuWatch.FLOOR_MS && watch().watched()) {
@@ -2251,7 +2381,7 @@ public final class PallPass {
             }
             measured(ms - SUBMIT[i] / 1e6);
             int was = DETAIL.level;
-            if (DETAIL.sample(ms, rays, wallMarch, wallResolve, near, ISSUED[i], now)) {
+            if (DETAIL.sample(ms, rays, wallMarch, wallResolve, near, ISSUED[i], DETAIL.turned(i), now)) {
                 Step to = LADDER[DETAIL.level];
                 Incoming.LOG.info(String.format(Locale.ROOT,
                         "Nuclear volume rung %d → %d (setting %d, %.2f ms, budget %.1f ms), wall 1/%d × %d steps",
@@ -2326,6 +2456,7 @@ public final class PallPass {
         EVENTS[pair] = note.toString();
         note = new StringBuilder();
         ISSUED[pair] = DETAIL.generation;
+        DETAIL.issued(pair);
         ring = (pair + 1) % RING;
     }
 
@@ -2340,6 +2471,17 @@ public final class PallPass {
         lastDrawn = drawn;
         gpuSum = gpuMax = 0;
         gpuFrames = drawn = 0;
+    }
+
+    /**
+     * Diagnostics (the sandbox's per-frame trace): frames drawn, the rung, its ray interleave and near-volume slice turn, the
+     * histories kept (rays, the volumes' half, the near volume), the last measured GPU time and the ladder's state.
+     */
+    public static String trace() {
+        Step step = LADDER[Math.max(0, DETAIL.level)];
+        return String.format(Locale.ROOT, "drawn %d rung %d interleave %d slices 1/%d history %b/%b/%b gpu %.2f ms budget %.1f window %.2f changes %d",
+                drawnTotal, DETAIL.level, step.interleave(), step.volume(), history, heroHistory, volumeHistory, lastFrameMs, DETAIL.budget,
+                DETAIL.lastMean, DETAIL.changes);
     }
 
     /** Scenario line: pall frames per second, resolution, detail rung, GPU time. */
@@ -2382,10 +2524,10 @@ public final class PallPass {
         private int interleave = 1;
         private int cellsW;
         private int cellsH;
-        private int[] TEXTURES = {-1, -1, -1, -1, -1, -1};
+        private int[] TEXTURES = {-1, -1, -1, -1, -1, -1, -1, -1};
         private int[] FBOS = {-1, -1, -1, -1, -1};
         private boolean heroHistory;
-        private int[] VOLUME = {-1, -1, -1, -1};
+        private int[] VOLUME = {-1, -1, -1, -1, -1, -1};
         private int[] VOLUME_FBOS = {-1, -1, -1, -1};
         private int volumeW;
         private int volumeH;

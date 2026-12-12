@@ -42,7 +42,7 @@ saved test world and each change goes into it in seconds.
 
 `tools/dev_client.sh` runs this loop without a screen, for agents: the same `runClient` on a headless display, whose
 keyboard the game never sees, so the commands, F3+T, F2 and F1 go in as files a devtest listener reads
-([client-scenario.md](../.claude/rules/client-scenario.md), "Standard dev client").
+([client-runs skill](../.claude/plugins/incoming/skills/client-runs/SKILL.md), "Dev client").
 `tools/sandbox.sh` adds what the loop lacks: frames and WAV at exact effect seconds, repeated against `main`.
 `tools/client_scenario.sh` runs scripted client scenarios. A whole-pack client is for the final acceptance set
 only (`tools/laptop_job.sh --full --acceptance`).
@@ -71,8 +71,8 @@ is not a fix. Local batch selection, scenario controls and test pitfalls are doc
 
 ## 4. Visual and audio checks
 
-Inspect frames and audio during implementation and include before/after evidence in the PR. Unit tests and
-code review alone cannot judge appearance, sound or frame cost.
+Look at frames and listen to audio when a visible or audible change is done, and include before/after evidence in
+the PR. Unit tests and code review alone cannot judge appearance, sound or frame cost.
 
 The main visual target is vanilla rendering without shader packs; a shader pack adds on top and must not break
 it (AGENTS.md, "Vanilla first"). Vanilla frames take a shared GPU slot when one is free (up to three clients,
@@ -82,9 +82,8 @@ NeoForge start clients there: the sandbox and headless scenarios default to it, 
 run side by side, on the laptop or netcup. The GPU alone (the lease) is reserved for shader-pack (Iris), Voxy/DH
 frames, frame time and the scene bench.
 
-Changes that can affect frame cost also require the scene bench (`tools/stand`), with the scope and exceptions
-in AGENTS.md: compare frame cost at 100 strikes against `main`
-in the same GPU session. The reviewer checks the bench frames and the relevant WAV alongside the code.
+The scene bench (`tools/stand`) compares frame cost at 100 strikes against `main` in one GPU session. It runs once
+before a release whose changes can affect frame cost, or when Artem asks.
 See [the scene bench instructions](../tools/stand/README.md) for sampling and paired runs.
 
 Only one session may use the GPU at a time. `tools/gpu_lease.sh` coordinates ownership and caps its queue at

@@ -50,6 +50,12 @@ class EngineSoundTest {
         return Double.isNaN(te) || !t.covers(te) ? null : Emission.at(t, te, ear, false, NIGHT);
     }
 
+    /** {@code e} without the convective factor: what the layers' handoffs alone do to the sum. */
+    private static Emission still(Emission e) {
+        return new Emission(e.time(), e.x(), e.y(), e.z(), e.distance(), e.nx(), e.ny(), e.nz(), e.velocity(), e.radial(), e.doppler(),
+                e.phase(), e.phaseAge(), e.height(), e.weather(), e.onboard(), 0, new Emission.Heard[Noise.Part.values().length]);
+    }
+
     private static double gain(EngineSound.Layer layer, FlightTrack t, double now, Vec3 ear) {
         Emission e = heard(t, now, ear);
         return e == null ? 0 : layer.tone(t, e).gain();
@@ -125,14 +131,14 @@ class EngineSoundTest {
             assertEquals(row.explosive(), spec.explosive(), row.weapon().name());
             assertEquals(row.explosive(), BlastSource.of(row.weapon(), false).explosive());
             assertEquals(row.pitch(), spec.booster().pitch());
-            assertEquals(row.ceiling(), spec.ceilingLufs());
+            assertEquals(row.ceiling(), spec.loudness().ceilingLufs());
             for (boolean bomber : new boolean[]{false, true}) {
                 var track = new FlightTrack(ID, row.weapon(), bomber);
-                assertEquals(row.ceiling(), EngineSound.ceiling(track));
+                assertEquals(spec.loudness(), EngineSound.law(track));
                 if (EngineSound.noise(track).motor() == null) continue;
                 for (double doppler : new double[]{0.5, 1, 2}) {
                     var emission = new Emission(0, 20, 3, 0, 20, -1, 0, 0, Vec3.ZERO,
-                            0, doppler, FlightPhase.BOOST.ordinal(), 1, 3, NIGHT, false,
+                            0, doppler, FlightPhase.BOOST.ordinal(), 1, 3, NIGHT, false, 0,
                             new Emission.Heard[Noise.Part.values().length]);
                     var tone = EngineSound.Layer.BOOSTER.tone(track, emission);
                     assertTrue(tone.gain() > 0, row.weapon().name());
@@ -181,6 +187,8 @@ class EngineSoundTest {
         for (double now = 5; now <= 600; now += 0.5) {
             Emission e = heard(t, now, EAR);
             if (e == null) continue;
+            // the convective factor peaks the approach before overhead by itself (missileApproachBuildsUp): without it
+            e = still(e);
             double power = 0;
             for (EngineSound.Layer l : MISSILE) power += Math.pow(l.tone(t, e).gain(), 2);
             if (prev >= 0 && e.approaching() == prevApproaching) {
@@ -193,6 +201,30 @@ class EngineSoundTest {
             prevApproaching = e.approaching();
         }
         assertTrue(passed > 40, "the rocket went behind the listener: sample following " + passed);
+    }
+
+    /**
+     * A moving source radiates more power forward ({@link Noise#convective}): the cruise missile's engine heard head-on
+     * at its game speed is 5.2 dB louder at the ear than the same engine heard square to its path, receding 3.3 dB
+     * quieter; the ICBM keeps the nuclear strike's sound without it.
+     */
+    @Test
+    void approachingEngineIsLouderAhead() {
+        FlightTrack t = missile(1200, new Vec3(-3000, 0, 0), 600);
+        Emission e = null;
+        for (double now = 5; e == null && now < 600; now += 0.5) e = heard(t, now, EAR);
+        assertTrue(e != null && e.approaching() && e.radial() > 0.9 * e.velocity().length(), "head-on approach: " + e);
+        double v = WeaponType.MISSILE.spec().airframe().cruiseSpeed();
+        assertEquals(5.2, Noise.convective(v, v), 0.1, "head-on, Mach " + v * 20 / Noise.SOUND);
+        assertEquals(-3.3, Noise.convective(-v, v), 0.1, "receding");
+        assertEquals(0, Noise.convective(0, v), 1e-12, "square to the path: as measured");
+        assertEquals(Noise.convective(e.radial(), e.velocity().length()), e.moving(), 1e-9);
+        assertTrue(e.moving() > 1, "the track's head-on approach is louder: " + e.moving());
+        FlightTrack nuke = straight(WeaponType.NUKE, 1200, 12, V, FlightPhase.CRUISE, new Vec3(-3000, 0, 0), 600, 1);
+        Emission n = null;
+        for (double now = 5; n == null && now < 600; now += 0.5) n = heard(nuke, now, EAR);
+        assertTrue(n != null && n.approaching());
+        assertEquals(0, n.moving(), 1e-12, "ICBM: no convective factor");
     }
 
     @Test

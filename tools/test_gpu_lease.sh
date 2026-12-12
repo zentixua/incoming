@@ -409,4 +409,16 @@ out=$(DELEGATE_LOAD_LOG=$tmp/takes.tsv DELEGATE_TASK=t1 "$ROOT/tools/laptop_job.
 out=$(DELEGATE_LOAD_LOG=$tmp/takes.tsv DELEGATE_TASK=t1 INCOMING_GPU_OWNER=FZC timeout 20 "$ROOT/tools/laptop_job.sh" --full --acceptance take2 -- true 2>&1); rc=$?
 [[ $out == *"whole-pack take 1 of task t1"* ]] && [ "$(awk -F'\t' '$1 == "take" && $3 == "t1" && $4 == "take2"' "$tmp/takes.tsv" | wc -l)" = 1 ] \
   && ok "--full --acceptance counted for its task (code $rc)" || bad "--full --acceptance: $rc $out"
+# A lost GPU (nvidia-smi fails) refuses every new GPU client with 69, before any lock or lease, and callers keep 69:
+# 75 would tell a driver to retry on a dead GPU
+mkdir -p "$tmp/nvgpus/0000:01:00.0" "$tmp/lost"; export INCOMING_NV_GPUS=$tmp/nvgpus; printf '#!/bin/bash\nexit 9\n' > "$tmp/lost/nvidia-smi"; chmod +x "$tmp/lost/nvidia-smi"
+( PATH="$tmp/lost:$PATH" INCOMING_NV_GPUS=$tmp/none gpu_lost >/dev/null ); [ $? = 1 ] && ok "no GPU bound to the driver is not lost" || bad "gpu_lost without GPU"
+( PATH="$tmp/lost:$PATH"; gpu_lost >/dev/null ) && ! ( PATH="$tmp/smi:$PATH"; gpu_lost >/dev/null ) \
+  && ok "gpu_lost: failing nvidia-smi is lost, answering one is not" || bad "gpu_lost"
+out=$( PATH="$tmp/lost:$PATH"; gpu_client_hold LOST /x/wt-LOST "lost client" 2>&1; echo "rc=$? fd=$([ -e /proc/$BASHPID/fd/199 ] && echo open || echo closed)" )
+[[ $out == *"GPU lost"*"rc=69 fd=closed"* ]] && ok "gpu_client_hold on a lost GPU: 69, no lock" || bad "gpu_client_hold lost: $out"
+out=$(PATH="$tmp/lost:$PATH" INCOMING_GPU_OWNER=LOST "$ROOT/tools/laptop_job.sh" --gpu lostjob -- true 2>&1); rc=$?
+[ $rc = 69 ] && [[ $out == *"GPU lost"* ]] && ok "laptop_job --gpu on a lost GPU: 69" || bad "laptop_job lost: $rc $out"
+out=$(PATH="$tmp/lost:$PATH" python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import stand; stand.log = lambda m: None; print(stand.shoot(None, "none", None, None, None, None, "t"))' "$ROOT/tools/stand" 2>&1)
+[ "$out" = "(69, 0.0)" ] && ok "bench client on a lost GPU: 69 before launch" || bad "stand.shoot lost: $out"
 exit $fail

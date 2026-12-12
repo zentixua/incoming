@@ -1,37 +1,24 @@
 ---
 name: deep-debug
-description: "Any lag, freeze, FPS drop, bug from Artem's game or odd mod behavior: collect absolutely all debug data in the first pass, name the cause with a number, no guesses."
+description: "Lag, freezes, FPS drops, bugs from Artem's game or odd mod behavior: plan a run that answers the question at once, name the cause with a number, then fix that cause."
 ---
 
-# Deep debug: collect everything in the first pass
+# Deep debug
 
-Artem's rule (08.11.2026, 07:16 and 08:40): "don't drag it out: collect absolutely all possible debug data at once, so
-you know exactly what is happening and why", "as complete and rich as possible… no guessing at all". Every
-"measured → not enough → rerun" loop costs hours. The first run must already show where, what and why; then the fix
-takes minutes.
+Measure before fixing. Plan each run to answer its question in one go: think "if my hypothesis fails, what will I
+need?" and record that too, because a "measured, not enough, rerun" loop costs hours. Use it for lag, freezes,
+stutter, FPS drops, graphical artifacts, crashes and behavior that does not match expectations; an approved change
+without a problem needs none of it.
 
-Use it for: server lag, freezes, stutter, FPS drops, graphical artifacts, a bug from Artem's or friends' game, a crash,
-"ruins in the wrong place / at the wrong time", any behavior that does not match expectations.
-Do not use it for: an approved change without a problem. That has its own CI and merge; extra runs are not needed
-(AGENTS.md "How these rules work": checks fit the change).
+- **Name the cause with a number** (ms, share of samples, tick, chunk, stack, class); without one it is a hypothesis
+  and is called that.
+- **Check the gauge measures what you think** (traps below); make sure every probe actually recorded.
+- **Separate layers:** our code, vanilla, other mods, GC, host; server or client; CPU or GPU; inside a tick or between.
+- **Truth from outside:** check world state directly (`getChunkNow`, NBT of a world copy, packets), not only our
+  counters, and measure each term separately: the first "cause" is often a different term.
+- **Fix the root,** add a test that catches a recurrence, and compare before/after on the same rig.
 
-## Main rules
-
-1. **One run, the full set.** A second run only verifies the fix; it does not collect missing data. Before starting,
-   go through the checklist below and ask: "if my hypothesis fails, what will I need?" Collect that now too.
-2. **Data first, conclusion second.** A cause is named with a number: ms, share of samples, tick, chunk, stack, class.
-   Without a number it is a hypothesis, and we call it that. An eyeballed model was wrong twice (smoke estimate,
-   PR #460).
-3. **Check that the gauge measures what you think.** Trap examples below. Before concluding, make sure every probe
-   actually recorded (JFR not empty, Almighty rules not disabled by budget, flags visible in the log).
-4. **Separate layers.** Inside a tick or between ticks; our code, vanilla, other mods, GC, host. Server or client. CPU
-   or GPU. Each share with its own number.
-5. **Truth from outside, not only our counters.** Check world state directly (chunk status via `getChunkNow`, NBT of a
-   world copy, bot packets), not only our "done" counters.
-6. **Each term separately.** The first "cause" is often false (a "chunk edges" defect can be samples below ground,
-   visible only to a per-term probe). Measure each term, not the total.
-7. **Root, not symptom.** Fix the cause found by a number. Then a test that catches a recurrence, and a repeat of the
-   same run on the same rig: before and after numbers in one table.
+The checklists below are a menu of probes and where they live; take what the question needs.
 
 ## Checklist: server (ticks, freezes, stutter)
 
@@ -78,13 +65,13 @@ many long ticks coincided with GC. Server ms per loaded chunk. Distribution in 5
 
 ## Checklist: client (FPS, graphics, shaders)
 
-Where: Artem's laptop, only when he is not playing (`tools/gpu_lease.sh --wait`), only world copies.
+Where: the dev client or sandbox wherever you work (vanilla on the CPU); the laptop GPU only when the GPU itself is the
+measurement (GPU time, shader packs, Voxy), while Artem is not playing (`tools/gpu_lease.sh --wait`), on world copies.
 
 - **GPU time per pass**: `LayerTimes` (F3 and the bench line: non-blocking pass averages; exact passes and quad parts only with `-Dincoming.fx.drain=true`).
 - **RenderDoc**: frame capture in `mod/run/renderdoc/`, cost per draw call, overdraw, analysis with its Python
   (`renderdoccmd` needs `-d "$PWD"`; run the qrenderdoc Python analysis outside nested KWin).
-- **Pixel defects** (dark spots, specks, holes, bands, flicker on an effect; Artem, 24.11: "no guessing, find the
-  exact cause"): a RenderDoc capture of the defect frame, then pixel history and shader debug of 2–3 bad pixels beside
+- **Pixel defects** (dark spots, specks, holes, bands, flicker on an effect): a RenderDoc capture of the defect frame, then pixel history and shader debug of 2–3 bad pixels beside
   a good neighbour. Log every term per pixel (march samples, density, transmittance, light and shadow terms, history
   blend) and name the term that differs, with its numbers, before any fix attempt. Changing a knob and re-judging
   frames is guessing.
@@ -113,11 +100,6 @@ the viewer: frame-time windows at the front run without it; a recorder or a star
 threads and its JIT to the client's CPU, so a hitch seen there is checked on a dedicated server too (`incoming.server`,
 client-scenario.md) before it is called the player's.
 
-## Checklist: look defect
-
-The look skill holds the whole procedure (target, mechanism, technique probes, judging in motion); this skill's
-rule of one full run per round applies to every look round.
-
 ## Checklist: bug from Artem's game
 
 - His whole log: `latest.log` and rotated `logs/*.log.gz` for the session, `crash-reports/`, the server log for the
@@ -137,22 +119,9 @@ rule of one full run per round applies to every look round.
 - Truth from outside (world, packets, NBT) compared with what the mod thinks.
 - A GameTest that reproduces the bug before the fix and passes after.
 
-## Brief for a run (RC on netcup, laptop, Codex)
-
-One brief holds everything at once:
-- the goal and what exactly must become visible; the main hypothesis **and** alternatives;
-- all probes from the relevant checklist and the time window (for example, from −5 s to +6 min after detonation);
-- a new results folder (`~/airstrike-work/<run>/analysis-*/`); do not change existing files;
-- heavy analysis under `nice -n 19`, netcup host keeps ≥ 4 GB free memory;
-- at the start, check that every probe records; if something is missing, stop and restart rather than make it up
-  later;
-- a text report: top 10 numbers first, then tables, the folder path; then stop the server.
-
-## Answer to Artem
-
-In Russian, briefly: the cause in one sentence with a number, what we fix, when the check happens. Tables and raw data
-go in run files and the PR, not in chat. New knowledge (a gauge trap, a new probe, the path to analysis scripts) goes
-into that area's `.claude/rules` or this skill by PR in the same thread; status and numbers go into the report.
+## Reporting
+To Artem in Russian, briefly: the cause in one sentence with a number and what we fix. Tables and raw data go in run
+files and the PR. A new gauge trap or probe goes into the area rule or this skill in the same PR.
 
 ## Gauges that lie
 - Lag a bulk sender adds to game packets on one connection is the socket's unsent bytes at line rate plus `rtt` minus
