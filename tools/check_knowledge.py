@@ -8,8 +8,9 @@ changes what agents know. Checks:
     its global ~/.codex/AGENTS.md is not counted, measured 20.11), and every line costs every session attention.
   - Every .claude/rules/*.md is <= RULE_MAX bytes and <= RULE_LINES_MAX lines, and the rules whose `paths:` match any
     one tracked file add up to <= LOAD_MAX bytes. Claude Code loads every matching rule whole and warns past ~40k
-    characters of instructions (bytes >= characters, so the byte limits are on the safe side); its memory docs advise under 200 lines per file (/doctor, 12.12). RULE_OVERSIZE
-    entries are exceptions whose ceiling only falls: rewrite instead of appending, split by paths, drop the entry.
+    characters of instructions (bytes >= characters, so the byte limits are on the safe side); its memory docs
+    advise under 200 lines per file (/doctor, 12.12). RULE_OVERSIZE entries are exceptions whose ceiling only falls:
+    rewrite instead of appending, split by paths, drop the entry.
   - Every .claude/rules/*.md has strict frontmatter with a `paths:` list (Claude Code treats a rule with broken
     frontmatter as unscoped: it would load into every session) whose globs each match a tracked file (a rename leaves
     no dead rule), and appears in AGENTS.md's rule list; every rule AGENTS.md lists exists; no nested rule folders
