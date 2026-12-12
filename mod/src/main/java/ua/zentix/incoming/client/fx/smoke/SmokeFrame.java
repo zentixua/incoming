@@ -19,6 +19,11 @@ public final class SmokeFrame {
     public static boolean heroOn;
     /** This frame's volume passes exist ({@link #build}): every source is drawn as volume ({@code MatterRows}). */
     public static boolean volumeOn;
+    /**
+     * Sandbox and scenario diagnostics ({@code dw volume=}): 1 the volume as available, 0 off (the ribbon fallback draws the
+     * sources, {@code MatterRows.ribbons}), −1 off without the fallback.
+     */
+    public static int scenarioVolume = 1;
 
     /** This frame's hero row before it goes into the pall frame's table. */
     private static final org.joml.Vector3f HERO_SKY = new org.joml.Vector3f();
@@ -29,18 +34,21 @@ public final class SmokeFrame {
 
     private SmokeFrame() {}
 
-    /** The volume slots at the eye, before collecting far-view quads: sources emit by them this frame. */
-    public static void build(Vec3 eye, float partial) {
+    /**
+     * The volume slots at the eye looking along {@code forward} (this view's camera: a camera feed draws by its own, {@code FxViews}),
+     * before collecting far-view quads: sources emit by them this frame.
+     */
+    public static void build(Vec3 eye, org.joml.Vector3fc forward, float partial) {
         FarBlasts.frame();
-        volumeOn = PallPass.available();
+        volumeOn = PallPass.available() && scenarioVolume > 0;
+        // without the volume the sources' matter is drawn as ribbons (MatterRows.ribbons), faded out as the volume comes back
+        MatterRows.volume(volumeOn);
         // the volume slots before any source emits this frame (FarBlasts.heroSlots): emission and the matter rows' share read
-        // them. Without the volume (its programs failed, the GPU watchdog turned it off) no cloud holds a slot: the puffs draw
-        // them whole. A single pall frame not drawn keeps the slots (nothing else draws that frame; resetting them crossfaded
+        // them. Without the volume (its programs failed, the GPU watchdog turned it off) no cloud holds a slot: its clumps go whole
+        // to the ribbon fallback. A single pall frame not drawn keeps the slots (nothing else draws that frame; resetting them crossfaded
         // every cloud from matter rows back to its volume over the next 0.6 s)
-        if (volumeOn) {
-            org.joml.Vector3f look = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getLookVector();
-            FarBlasts.heroSlots(eye, new Vec3(look.x(), look.y(), look.z()), partial);
-        } else FarBlasts.heroesLost();
+        if (volumeOn) FarBlasts.heroSlots(eye, new Vec3(forward.x(), forward.y(), forward.z()), partial);
+        else FarBlasts.heroesLost();
     }
 
     /**
@@ -49,8 +57,8 @@ public final class SmokeFrame {
      * entirely as quads. null — neither pall nor volumes.
      */
     @Nullable
-    public static PallPass.Frame frame(ClientLevel level, Vec3 eye, float partial, @Nullable PallPass.Frame pall) {
-        boolean on = PallPass.available();
+    public static PallPass.Frame frame(ClientLevel level, Vec3 eye, org.joml.Vector3fc forward, float partial, @Nullable PallPass.Frame pall) {
+        boolean on = volumeOn;
         // cloud volumes go in the same ray (FarBlasts.heroes): their row is written after the frame's mushrooms (lightFrame
         // clears the table)
         double sky = ua.zentix.incoming.client.far.FarView.skyLuminance(level, partial);
@@ -60,8 +68,7 @@ public final class SmokeFrame {
         // fire plumes as their own rows after the clouds (FireSmoke.rows: the plume law in the ray), then every other source's
         // matter in rows (MatterRows)
         int shown = FarBlasts.heroesShown();
-        org.joml.Vector3f look = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getLookVector();
-        int plumes = on && (FarBlasts.heroProbe() & 128) == 0 ? ua.zentix.incoming.client.fx.FireSmoke.rows(eye, new Vec3(look.x(), look.y(), look.z()), SmokeGrid.seconds(partial), probe, 0, shown,
+        int plumes = on && (FarBlasts.heroProbe() & 128) == 0 ? ua.zentix.incoming.client.fx.FireSmoke.rows(eye, new Vec3(forward.x(), forward.y(), forward.z()), SmokeGrid.seconds(partial), probe, 0, shown,
                 HERO_ROWS_ALL - shown) : 0;
         int matter = on && MatterRows.on() && (FarBlasts.heroProbe() & 256) == 0 ? MatterRows.write(eye, probe, 0, shown + plumes, HERO_ROWS_ALL - shown - plumes) : 0;
         matter += plumes;
