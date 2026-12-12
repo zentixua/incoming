@@ -8,7 +8,7 @@ changes what agents know. Checks:
     its global ~/.codex/AGENTS.md is not counted, measured 20.11), and every line costs every session attention.
   - Every .claude/rules/*.md is <= RULE_MAX bytes and <= RULE_LINES_MAX lines, and the rules whose `paths:` match any
     one tracked file add up to <= LOAD_MAX bytes. Claude Code loads every matching rule whole and warns past ~40k
-    characters of instructions; its memory docs advise under 200 lines per file (/doctor, 12.12). RULE_OVERSIZE
+    characters of instructions (bytes >= characters, so the byte limits are on the safe side); its memory docs advise under 200 lines per file (/doctor, 12.12). RULE_OVERSIZE
     entries are exceptions whose ceiling only falls: rewrite instead of appending, split by paths, drop the entry.
   - Every .claude/rules/*.md has strict frontmatter with a `paths:` list (Claude Code treats a rule with broken
     frontmatter as unscoped: it would load into every session) whose globs each match a tracked file (a rename leaves
@@ -107,7 +107,7 @@ def check(root: Path) -> list[str]:
         elif f.name in RULE_OVERSIZE and size < ceiling - RULE_SLACK:
             problems.append(f"{f.name} shrank to {size} B: lower its RULE_OVERSIZE ceiling to that size, so it cannot "
                             "grow back")
-        lines = text.count("\n")
+        lines = len(text.splitlines())
         if lines > RULE_LINES_MAX:
             problems.append(f"{f.name} has {lines} lines > {RULE_LINES_MAX}: condense it or split it by paths")
         globs = rule_paths(text)
@@ -125,17 +125,16 @@ def check(root: Path) -> list[str]:
     for f in rules:
         globs = rule_paths(f.read_text(encoding="utf-8")) or []
         matchers.append((f.name, len(f.read_bytes()), [glob_regex(g) for g in globs]))
-    heavy = []
+    heavy: dict[tuple[str, ...], tuple[int, list[str]]] = {}  # rule set -> (bytes, files it loads for)
     for t in files:
         hit = [(n, s) for n, s, rxs in matchers if any(rx.match(t) for rx in rxs)]
         total = sum(s for _, s in hit)
         if total > LOAD_MAX:
-            heavy.append((total, t, [n for n, _ in hit]))
-    for total, t, names in sorted(heavy, reverse=True)[:5]:
-        problems.append(f"{t} loads {total} B of rules > {LOAD_MAX} B ({', '.join(names)}): condense them or narrow "
-                        "their paths")
-    if len(heavy) > 5:
-        problems.append(f"... and {len(heavy) - 5} more files over {LOAD_MAX} B of rules")
+            heavy.setdefault(tuple(n for n, _ in hit), (total, []))[1].append(t)
+    for names, (total, paths) in sorted(heavy.items(), key=lambda kv: -kv[1][0]):
+        more = f" and {len(paths) - 1} more files" if len(paths) > 1 else ""
+        problems.append(f"{paths[0]}{more} load {total} B of rules > {LOAD_MAX} B ({', '.join(names)}): condense them "
+                        "or narrow their paths")
     for name in sorted(listed - {f.name for f in rules}):
         problems.append(f"AGENTS.md lists `{name}` but .claude/rules/{name} does not exist")
 

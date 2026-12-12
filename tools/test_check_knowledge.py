@@ -121,7 +121,7 @@ class GateTest(unittest.TestCase):
         self.repo.write(".claude/rules/area.md", RULE + body)
         self.repo.write(".claude/rules/area2.md", RULE.replace("# A", "# A2") + body)
         self.repo.write("AGENTS.md", AGENTS + "- `area2.md` (b)\n")
-        self.assertTrue(any("src/a/B.java loads" in p for p in self.problems()))
+        self.assertTrue(any("src/a/B.java" in p and "of rules >" in p for p in self.problems()))
 
     def test_oversize_ceiling_only_falls(self):
         for name, ceiling in check_knowledge.RULE_OVERSIZE.items():
