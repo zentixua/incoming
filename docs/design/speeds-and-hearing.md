@@ -66,7 +66,7 @@ sees ~200 blocks (12 chunks) of real blocks, more with Voxy LODs; a missile is i
   areas loading 259–310 chunks). The world cap counts loaded chunks, the cost, not areas: as many as one salvo can load
   at one point (`FlightTickets.approachCap`, worked out from the fan below). Each round flies its final leg on its own heading
   (the salvo's ±35° scatter) and lane, so a salvo's strips fan out from the aim, and the cap is every bearing of that
-  fan (a four-missile salvo often loads more than two strips' 620 chunks, `ApproachCapTest`). A salvo spread around its point,
+  fan: 1217 chunks for the cruise missile at game scale (a four-missile salvo often loads more than two strips' 620 chunks, `ApproachCapTest`; a watched 30-missile salvo held at most 1110 in `missileSalvoEntersWorldAtApproachEdge` run with 30 rounds, server tick mean 3.3–3.7 ms on the GameTest's flat ground). A salvo spread around its point,
   a moving target or waypoints within the leg can load more than the fan; a missile whose strip does not fit enters at
   its target area.
 
