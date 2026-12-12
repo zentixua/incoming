@@ -119,15 +119,14 @@ with Iris.
   before building. Another session holds GPU: exit 75, line “GPU held by <owner> (<tree>), since <time>”; client
   already running (even own session's sandbox in another tree/look gate): exit 75, “client running on GPU …”;
   live nested KWin without lock (pre-lease script client or bypass launch): exit 75, “client running on GPU without
-  lease …” (23.10 ZM sandbox ran under a “free” lease and FX client displaced it; `nested_kwin.sh` refuses second
-  KWin on same socket, which used to crash first); `--wait` joins lease queue: fair FIFO (`$LEASE.queue`), first
+  lease …” (a client outside the lease would displace the leased one; `nested_kwin.sh` refuses a second KWin on the
+  same socket, which would crash the first); `--wait` joins lease queue: fair FIFO (`$LEASE.queue`), first
   arrival gets released GPU; without `--wait` a queued free GPU cannot be taken (“waiting: …”); queue does not
-  evict holder, interrupted waiter removes itself; holder/waiters via `tools/gpu_lease.sh status` (23.10 without
-  queue, `start --wait` waited ~35 min while V3, L1, WV successively took GPU). A session restarts own sandbox
+  evict holder, interrupted waiter removes itself; holder/waiters via `tools/gpu_lease.sh status` (without the
+  queue a waiting `start --wait` can lose the GPU to each newer session in turn). A session restarts own sandbox
   without waiting; GPU-free jobs (GameTest/build) cannot stop it. Failed startup releases a newly acquired lease.
   Finish visuals with `stop`, then `tools/gpu_lease.sh release`; otherwise lease expires after 10 idle minutes.
-  Why lease instead of job queue/memory rule: rule failed (23.10 three GPU jobs at once, sandbox restarted five
-  times), process semaphores (`sem`, `ts`) do not hold GPU between frames while editing.
+  Why lease instead of job queue/memory rule: a written rule does not stop concurrent GPU jobs, and process semaphores (`sem`, `ts`) do not hold GPU between frames while editing.
   The client runs `devtest` without Create and Sable: a GameTest holder that calls them directly stops it at launch
   (`gametest.md`, optional mods). `tools/sandbox.sh check` starts the same vanilla client on a CPU display in its own
   shell (CI “Песочница”: Xvfb; as with `start`, Gradle prepares outside any ceiling and, where a systemd user manager
@@ -198,8 +197,8 @@ with Iris.
   (`audio.from` seconds since effect start; `nuke … near` with pre-front frames starts from first frame). Effect
   clock uses world ticks, paused during resource reload/menus. Each shot sets own time (`--time`, default `day`):
   sandbox daylight cycle disabled, so previous shot's night would persist. `time` sends client time immediately,
-  ends once client receives it (no receipt in 2 s: `error`): server normally sends every 20 ticks; an effect
-  immediately after command previously spent first second in old light.
+  ends once client receives it (no receipt in 2 s: `error`): server normally sends every 20 ticks, so without
+  that wait an effect right after the command would spend its first second in the old light.
   `--at none`: sound only (WAV and the take's `capture.json`; the shot's directory is replaced once the WAV exists). A shot
   name is its output directory: any take under that name, frames or sound only, replaces it; reuse a name only to redo that take.
   Shot names: one directory name (letters, digits, `_ . -`). A take without frames (`shots <name> none… <s>`, also the CPU frame

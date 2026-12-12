@@ -50,7 +50,7 @@ Inaudible individual fires do not enter the sum. Obstruction rays to audible fir
 most 16 per tick, first untraced fires, one per each of 16 sectors, then oldest);
 the ray itself stops at the last loaded chunk (`SoundFilters.reach`: beyond it the client world is empty, same result).
 A ray to every audible fire each tick costs ~1.4 million block/fluid reads per tick for 300 fires at 1.7–1.9 km
-(Sol scene client tick after #456: 0.85 → 17.9 ms; ray share from counters, no scene profile). Budget refines obstruction,
+(Sol scene client tick 17.9 ms with per-fire rays against 0.85 ms before fire sound; ray share from counters, no scene profile). Budget refines obstruction,
 not audibility: audible fires join the sum that tick, before their ray using known sector openness (`FireRays.known`:
 sector-ray average, nearest sector if empty); keeping untraced fires silent took 19 ticks to build a 300-fire raid's
 power (R12 review). Tick order: hearing for all (`CraterFire.hear`), rays, mix (`FireRays.tick`). Budget cost is delayed
@@ -59,8 +59,8 @@ not hide it — volume approaches the target by 0.05 per tick. Check: `FireRaysT
 at 30, 300 and 3000 fires; sum power from tick 0 on open paths, behind a wall, and with a wall covering half the circle).
 Fire tick core has no Minecraft; world and setting pass through `SoundFilters.Path`. Loops play while the sum has an
 audible fire (`Quarters.plays`), not by a threshold on each loop: a fire between two loops splits in half, so per-loop
-thresholds removed it entirely (R9 review); explosion rumble does the same (`Rumble.plays`). Do not restore repetition
-every 260 ticks: the old file faded for its last 5 s, and weapon-dependent speed caused gaps or overlaps. Channel
+thresholds removed it entirely (R9 review); explosion rumble does the same (`Rumble.plays`). No repetition every 260 ticks:
+a file that fades over its last 5 s and a weapon-dependent speed give gaps or overlaps. Channel
 restart after device/slider changes uses `AmbientLoop.playing`, not `isActive`. Section `fire` in `build_sounds.py`
 builds `blast_fire_1..4` (uses recordings: without Freesound login, `--previews fire`); remeasure spectrum and LUFS after
 file changes.
@@ -68,8 +68,8 @@ file changes.
 ## Pitfalls
 - Quarter-loop recording variants are chosen by sound seed (`Quarters.seed`: Minecraft chooses a variant with the
   first weighted `nextInt`). Scatter seeds over `long`: `LegacyRandomSource`'s first values for small seeds are nearly
-  identical; seeds 0–4095 yield neither 0 nor 1 from `nextInt(4)`, so the old search silently returned the fallback
-  seed — three of four rumble loops played one file.
+  identical; seeds 0–4095 yield neither 0 nor 1 from `nextInt(4)`, so a search over small seeds silently returns the
+  fallback seed and several rumble loops play one file.
 - OpenAL filters (`SoundFilters`: air, obstructions, deafness) attach in `PlaySoundSourceEvent` (sound thread) and remain
   until sound end; update projectile motors each tick via `SoundEngine.instanceToChannel`, other loops (water, Nether,
   beacon, minecart) via `SoundFilters.loops` on client tick: while deafness/pall filter differs from 1 (with Sound
