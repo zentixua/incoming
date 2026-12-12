@@ -15,23 +15,17 @@ paths:
 
 # The nuclear dust wave
 
-## Structure
-- Sole owner of nuclear ground dust (soil, sand, water spray, a water burst's base surge) from contact line to last
-  haze, in every condition (water, several detonations, secondary views, presets): one ray-marched pass, one model.
-  `DustSources` builds inputs, `fx/layer/DustWallPass` draws (march → pack → resolve), `include/dustwall.glsl` is the
-  model. `DustOwnershipTest` holds the owner per condition (`DustSources.owner`; none with dust OFF or programs not
-  ready) and fails if another ground-dust drawing appears. The pall draws no ground dust (haze row only,
-  `PallField.ROWS` 1); no camera dust, HUD veil or crossfade; `NukeDust` draws litter only.
-- Picture: a ramp born on the contact line leaning back (never ahead of the front: the ring cuts it), crest 1.4–1.6 of
-  the settled layer, back within 0.5–1 s (`DustWallGlslTest`); billows fixed in the air, lifted by the dust's own
-  column. Textured young level → haze level (`PallField.textured`: 1 to 24 s, 0 at 60 s), thinning by the law. Per point
-  a world-fixed seed sets birth delay, amount, column height, overshoot; the column settles by its own age where born.
-  Behind the front one law of time-since-passage moves it (surge, weaker reverse, afterwind, eddies decaying ~25 s,
-  swells, tongues, wind). Light: fireball, sun, sky, multiple scattering in soil colour (no near-black).
-- Sources: `DustSources.frame`, nearest first, ≤ 16 (`DustWallPass.MAX_SOURCES`), in every view (own targets and
-  history, `DustWallPass.ViewState` inside `PallPass.ViewState`). One table, `DW_ROWS` 35 per source (`dwLoad`); slots
-  stable per detonation (`SLOT_OF`, freed after 120 idle frames). A ray draws its 8 nearest crossings in full, others
-  noise-free (`gDwFull`). A source first drawn already aged fades in over 1 s (live only).
+## Ownership
+- One ray-marched pass owns all nuclear ground dust (soil, sand, spray, base surge) from contact line to last haze in
+  every condition: `DustSources` inputs, `fx/layer/DustWallPass` draws, `include/dustwall.glsl` is the model.
+  `DustOwnershipTest` fails if another ground-dust drawing appears. The pall keeps only its haze row; no camera dust,
+  HUD veil or crossfade; `NukeDust` draws litter only.
+- Picture: a ramp born on the contact line leaning back, never ahead of the front (`DustWallGlslTest`); billows fixed
+  in the air; per point a world-fixed seed; behind the front one law of time since passage moves it. Textured young
+  level hands over to the haze level (`PallField.textured`). Multiple scattering in soil colour: no near-black.
+- Sources nearest first (`DustSources.frame`, `DustWallPass.MAX_SOURCES`), own targets and history per view
+  (`DustWallPass.ViewState` inside `PallPass.ViewState`); slots stable per detonation (`SLOT_OF`). A ray draws its 8
+  nearest crossings in full, others noise-free (`gDwFull`). A source first drawn already aged fades in over 1 s.
 - Ground (`DustGround`): two 128² eye-centred tiles (fine 4–16 m by render distance, coarse 32 m over 4 km; atlas
   `DwTerrain0/1`) from `FarTerrain.dust` (client chunks below permeable canopies, then LSS/Voxy/DH ground,
   `TerrainTiles.dustGround`). A column under leaves without measured ground is unknown (canopy tops stood dust 20–35 m
@@ -112,8 +106,8 @@ paths:
 - Composites (`fx_pall_composite`, `wall_layer.glsl`) run at full resolution (4.9–7.6 ms at 2560×1600). Display reads
   dust from `DwHalfRead` (light, medium in front, share behind) at the rays' upsample taps of its depth class: medium
   and share over dust-reading taps only (averaging dust-free taps let dust show through a cap ×3.7,
-  `tools/pall_half_edge_probe.py`); unmatched or see-through pixels read dust directly. Artem's Zearth +165 s MEDIUM:
-  8.5 → 4.8 ms; contract `half`. Gather: four nearest march pixels (a 3 × 3 tent cost 1.7–2.5 ms more).
+  `tools/pall_half_edge_probe.py`); unmatched or see-through pixels read dust directly. Contract `half`.
+  Gather: four nearest march pixels (a 3 × 3 tent cost 1.7–2.5 ms more).
 
 ## Pitfalls
 - From above, ground shows through dust only where something is drawn behind (vanilla render distance is a sphere: 12
