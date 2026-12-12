@@ -182,12 +182,16 @@ public final class MatterRows {
     }
 
     /**
-     * Rows the ribbon fallback plans at most ({@link #ribbons}), one row (five capsules) a whole source: 160 capsules, each one
-     * ribbon piece and two tube ends, at most 1440 pieces into the ribbon budget, which keeps the most visible of them
-     * ({@code SmokeRibbons.Draw.fit}). Five capsules, not the volume's ten: a ribbon below the visibility threshold fades out
-     * ({@code FarSprites.Ribbons.end}), so thinner overlapping capsules lose matter the volume would sum.
+     * Rows the ribbon fallback plans at most ({@link #ribbons}): 160 capsules, each one ribbon piece and two tube ends, at most
+     * 1440 pieces into the ribbon budget, which keeps the most visible of them ({@code SmokeRibbons.Draw.fit}).
      */
     static final int FALLBACK_ROWS = 32;
+    /**
+     * Rows a whole source takes in the fallback: the volume's ten capsules (five merged a cloud's cap and skirt into one
+     * blob twice the cloud's size). A ribbon below the visibility threshold fades out ({@code FarSprites.Ribbons.end}), so a
+     * thin cloud's overlapping capsules lose matter the volume would sum.
+     */
+    static final int FALLBACK_PER_SOURCE = ROWS_PER_SOURCE;
     /** The fallback's fade out once the volume is back, s: a cloud's slot fade ({@code FarBlasts.HERO_FADE}). */
     static final double FALLBACK_FADE = 0.6;
     /** Share of the sources' matter the ribbons draw: 1 while the volume is off, then down to 0 over {@link #FALLBACK_FADE}. */
@@ -223,7 +227,7 @@ public final class MatterRows {
         double share = fallback;
         if (!(share > 0) || frame != frameId || ua.zentix.incoming.client.fx.smoke.SmokeFrame.scenarioVolume < 0) return;
         long t0 = System.nanoTime();
-        plan(view.camera(), FALLBACK_ROWS, 1, (index, bins, first, count, floor) -> {
+        plan(view.camera(), FALLBACK_ROWS, FALLBACK_PER_SOURCE, (index, bins, first, count, floor) -> {
             for (int j = first; j < first + count; j++) {
                 Capture c = BIN_SOURCE[j];
                 if (c != null) capsule(view, out, bins, j * 12, share, SmokeRibbons.noiseSeed(c.source.seed() + j));

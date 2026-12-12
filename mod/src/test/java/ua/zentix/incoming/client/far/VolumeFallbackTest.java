@@ -152,10 +152,10 @@ class VolumeFallbackTest {
             s.blob(i * 30, 10, 400, 3, 3, 0.01, 0.0, 0, W, W, W, 300, 0);
         }
         int[] capsules = {0};
-        int rows = MatterRows.plan(Vec3.ZERO, MatterRows.FALLBACK_ROWS, 1, (index, bins, first, count, floor) -> capsules[0] += count);
+        int rows = MatterRows.plan(Vec3.ZERO, MatterRows.FALLBACK_ROWS, MatterRows.FALLBACK_PER_SOURCE, (index, bins, first, count, floor) -> capsules[0] += count);
         assertTrue(rows <= MatterRows.FALLBACK_ROWS, "rows " + rows);
         assertTrue(capsules[0] <= MatterRows.FALLBACK_ROWS * MatterRows.PER_ROW, "capsules " + capsules[0]);
-        assertEquals(128, (MatterRows.capsules - MatterRows.shared) / MatterRows.PER_ROW + MatterRows.shared,
+        assertEquals(128, (MatterRows.capsules - MatterRows.shared) / (MatterRows.FALLBACK_PER_SOURCE * MatterRows.PER_ROW) + MatterRows.shared,
                 "every source keeps a capsule");
     }
 
