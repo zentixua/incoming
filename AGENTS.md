@@ -172,12 +172,14 @@ mod jar.
 - `tools.md` (layout, `tools/`, CI, release steps); `rigs.md` (bench, multiplayer, nested KWin, full-pack client,
   laptop jobs); `gametest.md` (GameTest, flight scenarios); `client-scenario.md` (headless client, dev client,
   sandbox); `trailer.md`.
-- `strike.md` (`strike/`, `target/`, `progress/`: orders, spec, launch, virtual flight, areas, hits, credit);
-  `entity.md` (`entity/`, `guidance/`: flight, autopilots, virtual projectile, client entity tracking); `work.md` (tick
-  budget, bulk damage); `warhead.md` (staged blast, glass, crater falls); `defense.md` (air defense); `launcher.md`
-  (fixed launcher, redstone); `claims.md` (claim protection).
-- `nuclear.md` (nuke except ruins and fallout); `fallout.md`; `nuclear-world.md` (ruins, zone behind the wave, player
-  chunk delivery); `grid.md` (blackout, lamps, chunk light).
+- `strike.md` (`strike/`, `target/`: orders, spec, launch, virtual flight, areas, hits, owner attribution);
+  `progress.md` (advancements, statistics); `sides.md` (friend or foe, team mods); `entity.md` (`entity/`, `guidance/`:
+  flight, autopilots, virtual projectile, client entity tracking); `work.md` (tick budget, bulk damage); `warhead.md`
+  (staged blast, glass, crater falls); `defense.md` (air defense); `launcher.md` (fixed launcher, redstone);
+  `claims.md` (claim protection).
+- `nuclear.md` (nuke server side except ruins and fallout); `nuclear-client.md` (mushroom render, `client/nuclear/`);
+  `fallout.md`; `nuclear-world.md` (ruins, zone behind the wave, player chunk delivery); `nuclear-settle.md` (ruin
+  settling); `grid.md` (blackout, lamps, chunk light).
 - `settings.md` (settings kinds, map scale); `server-chunks.md` (chunks, tickets, world exit, entities, ground);
   `sable.md`; `dh.md` (Distant Horizons/LSS terrain, distant LODs); `voxy.md` (Voxy via Roxy).
 - `client.md` (client ticks, heightmaps, Iris, camera); `client-fx.md` (particles, effects layer, light); `client-views.md`
