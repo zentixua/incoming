@@ -28,6 +28,8 @@ paths:
   - "mod/src/test/java/ua/zentix/incoming/client/far/WaterReplayTest.java"
   - "mod/src/test/java/ua/zentix/incoming/client/far/WaterSmudgeTest.java"
   - "mod/src/test/java/ua/zentix/incoming/client/far/SmokeRaidTest.java"
+  - "mod/src/main/java/ua/zentix/incoming/client/far/DustHeightCache.java"
+  - "mod/src/test/java/ua/zentix/incoming/client/far/DustHeightCacheTest.java"
 ---
 
 # Blast smoke sources and preparation
@@ -52,7 +54,7 @@ ribbons and veil: `client-ribbons.md`.
   condensation and water. `SmokeVisibility` uses the real layer matrix (bob, zoom), side planes (distant effects fold in
   front of the far plane) and haze at the nearest/highest bound edge. Selection uses distance to the bound centre, so
   broad empty margins do not outrank near clouds. `GroundDust.support` bounds from displayed-ring mass moments,
-  monotone lofted fractions and entrainment survival; positive/negative wind sums cover terrain delays.
+  monotone lofted fractions and entrainment survival (common ring settling cancels); positive/negative wind sums cover terrain delays.
 - Sources compare grid seconds only as differences.
 
 ## Preparation budget
@@ -71,7 +73,8 @@ ribbons and veil: `client-ribbons.md`.
   (`aFrameAfterAGapDrawsNoSampleFromBeforeIt`).
 - Dust keeps its fine `PATH` nodes and sampling density: coarse hidden steps skip walls and put street dust on roofs.
   `Source.maintain` advances only hidden terrain paths, no emission, in a rotating 0.5 ms share of the 2 ms (0.125 ms
-  slices); completed nodes survive a yield. Terrain access stays on the client thread; a return never bypasses the
+  slices); completed nodes survive a yield and a
+  completed path bracket is reused until the next node. Terrain access stays on the client thread; a return never bypasses the
   budget to catch up or publishes a partial or pre-hide snapshot.
 - `FarTerrain.dust` shares one weakly world-owned cell cache across strikes, before every `TerrainTiles` backend (LSS,
   Voxy, DH): loaded columns for a tick, distant for a second, absent heights included; loading chunks or a rewind
@@ -130,8 +133,9 @@ ribbons and veil: `client-ribbons.md`.
   `BlastTime`, the grid clock and trail births (`TrailPoints.age`) move by an unseen jump once, when `ClientClock.set`
   reports it (`fx/CountedJump`), with no crossfade; a counted jump is at least an hour, past `CloudModel.LIFE_MAX` and
   every trail's life. Crater fuel ages alike on both sides: server cells (`warhead/FuelFires.follow`), the smoke source
-  (`FireSmoke.jump`: ends where its law ran out) and its roar (`BlastSounds.jump`); an oil fire burns on while its
-  substation is out. A new source must not hold its own clock that skips jumps.
+  (`FireSmoke.jump`: ends where its law ran out) and its roar (`BlastSounds.jump`); crater fuel burns within its
+  show, where S is M; an oil fire burns on while its substation is out, its plume at its present strength (the history
+  interpolates across the jump). A new source must not hold its own clock that skips jumps.
 
 ## Look reference
 - Conventional strike (Artem, 25.10, real strike footage): flash → fireball → debris → a light, see-through dust haze

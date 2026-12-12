@@ -49,13 +49,16 @@ pitfalls: `client-glsl.md`.
   the grid alone draws a raid clean and a Shahed-136 or Grad cloud from ~140 m as the split did (bench floor rung,
   2560×1600, 100 strikes: 12.9/19.6/20.0 ms outside/edge/inside against 15.3/24.1/25.4).
 - History: a cell keeps its point count (R8 beside the medium atlases, `PallPass.VOLUME_AGES`, `Sampler4`). A young cell
-  (under `GRID_YOUNG`) takes 4 points without history, 2 while young (halved by the slice interleave on floor rungs),
+  (under `GRID_YOUNG`) takes 4 points without history, 2 while young (halved by the slice interleave on floor rungs,
+  whose young cells keep it, so a turn costs at most twice one point a cell there),
   spread over `GRID_SPREAD` cells narrowing to its own, as a running mean never below the converged share; a cell from
   one point of its own is sharp with grain after a turn (`tools/hero_grid_gl.py`: more points unspread are worse).
-- Grid cells hold a cell's mean colour: billows come back at the pixel by the carve, and a cloud's billows' own shadow
+- Grid cells hold a cell's mean colour. Limit, for the volume smoke redesign (#881): a young Shahed-136 cap seen from
+  77 m draws flatter and darker than the per-pixel ray (billow high-pass 26 against 36 at 8 s). Billows come back at the
+  pixel by the carve, and a cloud's billows' own shadow
   is lit only when it is `HERO_FINE_PX` across. Lighting the carve's first crossing at the pixel failed both ways (one
   lit sample fell between billows; a whole march brought the ray's defects back and cost 168 → 235 AMD VGPRs). AMD's
-  compiler is fickle here: a second light call, state over the walk, an int flag or one `min` in `heroFlatD` each took
+  compiler is fickle here: a second light call, state over the walk, an int flag, a second factor where the grid is read or one `min` in `heroFlatD` each took
   it to 228–261 (`tools/amd_shader_check.py`).
 - Clusters, as clustered lighting (`HeroTiles.gridLists`, `MushroomField.GRID_ROW`): 16 × 9 tiles × `BINS` depth bins,
   each entry the volume and its slices packed in one float (`HeroTiles.packed`); a cell skips entries outside its slice.
@@ -83,7 +86,7 @@ pitfalls: `client-glsl.md`.
   (`ShaderSourceTest.theEyesOwnCloudIsAFogNotSpeckle`).
 - The first `GRID_CUTS` near crossings (`heroCuts`, `heroSetup` order via `heroCrossing`) cut the ray into the stretches
   `heroGridTo` reads, each crossing's depth into them exactly by its span's share (every bounded summary tried drew a
-  halo or the wrong side); past the fourth, the walk's depth moments (worst-stretch p99 0.13–0.14 over five crossings
+  halo or the wrong side); past the fourth, the walk's depth moments (the cells' layout drew nothing where they held nothing; worst-stretch p99 0.13–0.14 over five crossings
   against 0.04 under).
 - Bounds `GRID_CARVE_READS`, `GRID_CARVE`, `GRID_ENVELOPED`; where one stops it, the cells' depth from the stop bin
   (`gStopZ`) stays for unseen crossings, less the blur of all it saw past there (stop and previous bin exactly, older as
@@ -97,7 +100,8 @@ pitfalls: `client-glsl.md`.
 - `heroGridTo` is read at one place, `heroSetup`'s last pass (inlined twice it doubled the code). The ray reads the grid's
   sums in depth order: before each crossing the grid from the last point to its entry, after the last to the world, as
   differences of sums, so both composite front to back as one medium; composite and layer mix then find the near
-  volume cleared. The composite's surface split (`heroBoxesTo`) walks clusters too, bounded by `GRID_SPLIT_READS`.
+  volume cleared. The composite's surface split (`heroBoxesTo`) walks clusters too, from each bin's first volume begun there, bounded by
+  `GRID_SPLIT_READS`.
 - Bench splits read from the client environment: `INCOMING_DIAG_NEAR` (> 0: all-ray reference), `INCOMING_DIAG_RAYS`
   (65536: no carve), `INCOMING_DIAG_RUNG` (−2: follow the GPU budget as in play).
 
@@ -123,7 +127,7 @@ pitfalls: `client-glsl.md`.
   last, then one capsule each (`MatterRowsTest`). A row's bounds end at `Source.floor` (water surface; torn cover).
 - A capsule reaches where τ across falls to 0.01 (`MatterRows.reach`); rows take 3 to half-share steps. Each capsule is
   eroded against its own peak and divided by the erosion's mean keep (body 0.568, ends 0.407, `FirePlumeRowTest`):
-  against the row's peak a bent row's far capsules drew 6–27 %. Few steps are stratified over the whole crossing (an
+  against the row's peak a bent row's far capsules drew 6–27 %. Few steps (matter rows, every crossing past three budgets at two samples) are stratified over the whole crossing (an
   adaptive jittered march drew a 0.67-τ capsule at 0.50).
 
 ## Shape tracks and tiles
@@ -137,7 +141,7 @@ pitfalls: `client-glsl.md`.
   (`drawnPartsStayInTheirBox`, `aPartEndingFadesInPlace`).
 - `HeroTiles` (32 × 18; a row by its capsules, a cloud by its column and low parts' discs) lists every overlapping box
   nearest first in one shared pool (`RaidTilesTest`: a raid's densest tile asks 231; fixed lists of 64 dropped the far
-  half; past the pool every tile keeps its nearest). The ray takes the tile's clouds front to back, each with its own
+  half; past the pool every tile keeps the same most, its nearest). The ray takes the tile's clouds front to back, each with its own
   air, stopping when opaque; steps (4 × the rung's) are shared among boxes the ray crosses, never the tile list (a list
   change stepped whole tiles).
 
@@ -145,7 +149,7 @@ pitfalls: `client-glsl.md`.
 - The skirt, heatless dust and the per-cloud ground grid (`LowGround`): `client-low-ground.md`.
 
 ## Surfaces in the composite
-- The composite lays the rays' matter in front of a see-through surface (pane, water) when the frame has heroes
+- The composite lays the rays' matter in front of a see-through surface (pane, water, the dust wave's entry) when the frame has heroes
   (`PallHeroes`, `fx_pall_composite` `mediumTo`): heroes march from the eye, so the near-volume split put street smoke
   behind every pane. The ray pass also writes the volumes alone (`fx_pall` `heroColor`) into the right half of a
   double-width history (`PallPass.HERO_RAYS`, `PallHalf`, read as `PallHeroHalf`).
@@ -165,7 +169,7 @@ pitfalls: `client-glsl.md`.
   noise of a per-source size drifting by a CPU-advanced phase (no jumps on size or wind change).
 - `HeroTiles` bins a plume by `PlumeShape.SEGMENTS`; bounds are the boxes of its path pieces in its own frame, 3σ with
   the slope's widening (`plumeSpan`, Java twin `PlumeShape.span`, `PlumeSpanTest`: no closed form holds; its whole box
-  marched ~770 m). Rows go largest on screen first (insertion order dropped the newest fires); knots rebuild every
+  marched ~770 m). Rows go largest on screen first (reach over distance, a tenth behind the eye; insertion order dropped the newest fires); knots rebuild every
   `KNOTS_EVERY`, at most `KNOT_BUILDS` a frame. A plume is no preparation source (`FireSmoke.PLUMES`); with the volume
   off it is not drawn. `plumeKnot` maps knots to texels as code.
 

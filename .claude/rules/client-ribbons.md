@@ -8,6 +8,9 @@ paths:
   - "mod/src/test/java/ua/zentix/incoming/client/far/SmokePipelineTest.java"
   - "mod/src/test/java/ua/zentix/incoming/client/far/Ribbon*"
   - "mod/src/test/java/ua/zentix/incoming/client/far/GradRibbonTest.java"
+  - "mod/src/main/java/ua/zentix/incoming/client/far/FarSprites.java"
+  - "mod/src/test/java/ua/zentix/incoming/client/far/FarSpritesTest.java"
+  - "mod/src/test/java/ua/zentix/incoming/client/fx/layer/VeilGlslTest.java"
 ---
 
 # Smoke ribbons and the veil
@@ -51,19 +54,21 @@ paths:
   eye and a clump ahead; half-Gaussian parts leave a gap along a trail in the gaze.
 - τ is the ray's true depth: the byte alpha carries at most −ln 0.001, the fog byte (the veil takes no Minecraft fog)
   the ratio beyond, log₁₀₀₀ (`Veil.deeper`); a capped τ squeezes the parts apart. Words: middle and width ahead in
-  quarter metres (UV2, to 8 km), near share in `Normal.z`, its extent in softness; `fx.vsh` turns them into each part's
+  quarter metres (UV2, to 8 km: a budget clump at the edge of distant terrain keeps its place), near share in `Normal.z`, its extent in softness; `fx.vsh` turns them into each part's
   depth so a cell interpolates depths, not share × total (that put a wall mid-cell), and a vertex without a part does
   not pull it. `VeilGlslTest` ties the shader to the Java words.
 - ⚠ Two even segments are the 6-numbers-per-vertex limit: a cloud centred at the eye (σ 5 m, depth 2) leaves a wall at
   6.25 m, T 0.137 against 0.206. Exact would be every Gaussian per pixel (`VeilRegressionTest`, `VeilSplitTest`).
   `SmokeRibbonsTest.veilFadesToTheWorld…` holds the share within 0.2 and world transmittance within 35 % where above
-  0.05.
+  0.05 (SAM trail, distant clump, thin haze, dense dust off its middle, haze with a clump ahead, eye at a cloud's edge,
+  small cloud centred at the eye).
 - The mesh lies at `SmokeRibbons.MESH_AT` (exempt from the near-plane fade); the hand (`SmokeRibbons.HAND` =
   `PALL_HAND`) takes no veil. The frame's depth cuts the mesh at 2 m: a surface crossing 2 m shows a hard edge and nearer
   walls lose the veil. A linear ramp from the mesh instead of the law lays the whole veil on everything past ~3 m.
   Without a scene depth texture the veil covers everything.
 - Sort key: the matter's half-opacity depth (`Veil.depth`, alpha-weighted over all nodes), one key for all cells. A
   2 m key put veil matter over clumps nearer than it; a key per cell put neighbour cells on opposite sides of a clump
-  (hard screen rectangles in smoke). Reordering preserves T, so a transmittance-only test misses it (`VeilDepthTest`).
+  (hard screen rectangles in smoke). Reordering preserves T, so a transmittance-only test misses it (`VeilDepthTest`: one key for all cells,
+  near/far clump order, dense eye-local matter keeps its order).
 - `EyeInSmokeTest`: a tube through the eye against ray-traced matter, without jumps. Inside a dense tube the haze is
   almost even by the law; it shows where denser (along the tube) and where it ends.

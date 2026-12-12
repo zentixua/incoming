@@ -12,16 +12,18 @@ paths:
 Deafness and ringing after nuclear and conventional waves. Sound laws and filters: `client-sound.md`.
 
 - Deafness (`client/nuclear/Deafness`, `nuclear/model/HearingModel`): threshold shift follows the wave's A-weighted
-  energy (`exposure(pa, t₊)`; a long nuclear wave counts its shock, peak − 38.7 dB), not peak: a 140 dB peak rule
-  deafens players 70 km from a nuke. `Deafness.gain`/`highs` (cochlear loss with recruitment plus conductive), own
+  energy (`exposure(pa, t₊)`; a long nuclear wave counts its shock, peak − 38.7 dB; a conventional positive phase lasts milliseconds, so its
+  whole wave is audible), not peak: a 140 dB peak rule deafens players 70 km from a nuke and a kilometre from a Shahed. `Deafness.gain`/`highs` (cochlear loss with recruitment plus conductive), own
   sources too. Clock `util/RecoveryClock` (time.md rule 8): real during the show (`Deafness.nuke`,
   `ClientNuclear.showEnd`; `Deafness.blast` via `S2C.Blast.show`, `Deafness.announce`), then `ClientClock.rateClock`;
   every jump counts (sleep heals), counters per dimension (rebaseline on `ClientClock.dimension`: a portal is no sleep).
   Told to the server every `TELL_TICKS` while hurt (`C2S.Ear`, never from a replay), restored on login (`S2C.Ear`).
-  Respawn: `ClientPlayerNetworkEvent.Clone` with old player dead (dimension change clones too).
-- Waves within 2 minutes are one dose (`HearingModel.Ear`). Wave sounds (hit, pops, glass, own shock `before`) use
+  Respawn: `ClientPlayerNetworkEvent.Clone` with old player dead (a dimension change also clones; hearing remains).
+- Waves within 2 minutes are one dose (`HearingModel.Ear`, event time: real plus counted jumps). Wave sounds (hit, pops, glass, own shock `before`) use
   `Deafness.before`, else a decoding recording is muffled by its own wave.
 - Ringing only after a close blast (`HearingModel.Ring`, `ringingAfter`): heard through the same recruitment (≤ −20 dB
-  under it), fading by e per 10 client-tick seconds (presentation, ≤ ~35 s), never from the hours-long shift: a tone for
-  minutes makes players turn hearing damage off (`RingingTest`). Its own `relative` loop (`nuke.tinnitus`, steady 10 s),
+  under it), fading by e per 10 client-tick seconds (presentation, ≤ ~35 s; ticks, not the wall clock: a client stall at the
+  blast would spend the ring unheard), never from the hours-long shift: a tone for
+  minutes makes players turn hearing damage off (`RingingTest`). Its own `relative` loop inside the head (an
+  ear-positioned source lags a tick and pans while walking; `nuke.tinnitus`, a steady 10 s loop of whole periods),
   excluded from deafness, non-positional `MASTER` excluded from pall.

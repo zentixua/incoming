@@ -6,6 +6,7 @@ paths:
   - "mod/src/test/java/ua/zentix/incoming/client/fx/smoke/LoftShareProbe.java"
   - "mod/src/test/java/ua/zentix/incoming/client/fx/smoke/HazeAtTheEyeTest.java"
   - "mod/src/test/java/ua/zentix/incoming/client/fx/smoke/R483*"
+  - "mod/src/main/java/ua/zentix/incoming/client/fx/smoke/CloudModel.java"
 ---
 
 # Conventional ground dust and stem
@@ -22,14 +23,14 @@ how the dust is drawn on the ground: `client-smoke-volume.md`; preparation and o
   floor counts (`FarTerrain.dustY`: only foliage and air pass). On a paved road low dust remains even with almost no
   settled stock.
 - Terrain: `FarTerrain.dust` caches samples per tick (rewinds too). Without a chunk the server's columns
-  (`S2C.Blast.around`: beyond view, replays); the layer's terrain falls back to the nearest known; else soil at the
+  (`S2C.Blast.around`: beyond view, replays; without them a far roof's dust lay in a disc at roof height); the layer's terrain falls back to the nearest known; else soil at the
   tile's ground; no tile at all: at the blast height above what is under the point, lower (else a far SAM break's dust
-  lies as a plate in air; a far roof's dust as a disc at roof height).
+  lies as a plate in air). Material sets the source and the cold flow's terrain.
 - Power: a nuclear burst of the same surface pressure (`CloudModel.equivalentKt`: W/0.5, the nuke's wave share is half;
   Broad against Kinney–Graham within a third, `GroundDustTest`). Height above each surface is its own (a surface hit
   `CloudModel.hob` 0; a SAM break above terrain, `FarBlasts.heightAbove`; contact by what is under the point,
   `FarBlasts.overSurface`: roof and wall 0, an aircraft its height).
-- A sector puff has the one surface it was lifted from: mass-share mixing jumps between roof and street. Each charge's
+- The ring of display is the surface's radius. A sector puff has the one surface it was lifted from: mass-share mixing jumps between roof and street. Each charge's
   rings are counted once (cached).
 - Crushed fines at the target: `CloudModel.crushed`, a second `GroundDust`, mass = what was destroyed
   (`BlastTarget.mass`) × 0.02, not from `HARD`. Total mass is preserved: the charge's fines (crater fines and, at
@@ -66,7 +67,7 @@ how the dust is drawn on the ground: `client-smoke-volume.md`; preparation and o
   (`dustClimbsStepsAndHillsBehindThem`); no path memory jumps it onto a roof (`fallenDustStaysDown`); a per-step
   threshold tears it off slopes (`dustFollowsSlopes`); unknown terrain leaves it hanging
   (`fallingDustOverUnknownReliefStillFalls`). Also `dustNeverHangsOverTheVoid` (life exactly the law) and
-  `roofAndGroundAreOneLaw`.
+  `roofAndGroundAreOneLaw` (a roof on all sides and bare ground give one layer).
 
 ## Stem
 - Suction dust from the ground to the cloud base: `STEM_PIECES` pieces of a tube (`CloudModel.Blobs.tube`), σ from

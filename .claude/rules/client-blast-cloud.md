@@ -40,8 +40,8 @@ blast effects: `client-blast-fx.md`; preparation and sources: `client-smoke.md`;
   `FarView.skyLuminance`; exactly 0 and 1 beyond the 0.02 contrast threshold both ways, between by the log of the
   ratio). B/(B + s) never reaches 1, and the ball carries tons of dust: 0.04 % of it is a dark clump by day.
 - Matter inside the glowing ball (stem, ground dust) takes the ball's temperature (`CloudModel.inBall`). Eye adaptation
-  is not modelled: adapting to the ball drew cold gas near the eye at night as a black clump over it; one temperature
-  for the whole ball drew a ~1.3 t bomb's ball solid orange by day for 3 s.
+  is not modelled: adapting to the ball drew cold gas near the eye at night as a black clump over it; temperature
+  alone (no sky contrast) kept a ~1.3 t bomb's ball solid orange by day for 3 s.
 - The ball's light outward is one flux (`CloudModel.emittedLight`: a grey body with the `FireballRadiation` budget ×
   `glowShare(K)`), taken alike by `FxLights`, the grid's smoke (`FarBlasts.fireballs`), the world (`FarBlasts.heat` →
   `HeatPass`) and the clouds' glow, independent of sky light (`ShownLightTest`). The body's contrast with day smoke is

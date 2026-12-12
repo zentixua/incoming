@@ -20,7 +20,8 @@ AGENTS.md). Files and `build_sounds.py`: `client-sound-assets.md`.
   (between the day and night ambience measured in game) and `CEILING_LEVEL` 137 dBA at `CEILING_LUFS` (near explosion
   from 1 psi); `ENGINE_LUFS` at `Loudness.REF` (~115 dBA). A steeper law left a Shahed-136 or cruise missile at 80 m at
   the ambience, under a creeper's fuse at 3 m (Artem 10.12; `LoudnessTest.passingEnginesPlayOverTheAmbience`). The nuke
-  keeps `Loudness.Law.NUCLEAR` (half the decibels, ceiling at reference; `LoudnessTest.nuclearLawKeepsItsNumbers`).
+  keeps `Loudness.Law.NUCLEAR` (half the decibels, ceiling at reference; chosen in `EngineSound.law`, `Sources.Source.law`;
+  `LoudnessTest.nuclearLawKeepsItsNumbers`).
 - Engine layers sum their real ear power and map once (`ClientSounds.mix`, `PowerMix`); recording share is power;
   masking and the projectile camera are post-mapping factors. Minecraft volume is `Loudness.motor`/`volume`;
   `VoiceBudget` picks layers by volume relative to reference (`AUDIBLE` is a −65 LUFS channel floor, not audibility).
@@ -42,8 +43,9 @@ AGENTS.md). Files and `build_sounds.py`: `client-sound-assets.md`.
   `sound/SonicBoom`, `Outdoor.pressureVolume`); the early root is not played. Doppler unlimited, pitch within 0.5…2.
   Path history `Hearing.MAX_DELAY`; nothing carried beyond `Hearing.RANGE`.
 - Path air uses world surface humidity (`util/Air.surfaceHumidity`) via `Propagation.Weather.humidity` and
-  `SoundFilters.air` (5 kHz). `sound/Air` (20 °C, 70 %) are the recordings' conditions: air already in a distant
-  recording (`Emission.heardAt`, `Weather.recorded`, `BlastMix.AIR_4K`). `PropagationTest.airFollowsWorldHumidity`.
+  `SoundFilters.air` (5 kHz). `sound/Air` (20 °C, 70 %) are the recordings' conditions, used for air already in a
+  distant recording (`Emission.heardAt`, `Weather.recorded`) and for explosion perspective changes (`BlastMix.AIR_4K`).
+  The weather is the same on server and client. `PropagationTest.airFollowsWorldHumidity`.
 - World sounds other than motors and blasts (sirens, substation, districts, ruin collapse, ICBM launch, fire roar, crater
   falls) use `Sources`: spec source power (sourced or `(est.)`), ISO 9613 path, `Loudness`, arrival at sound speed. No
   manual ranges (`ClientSounds.at` with volume > 1). Vanilla `LINEAR` attenuation fixes the distance at `play()` from
@@ -66,7 +68,7 @@ AGENTS.md). Files and `build_sounds.py`: `client-sound-assets.md`.
   (`FarBlasts.Event.voice`: entry/collapse as an underground thud from a share of impact energy, `BlastEffects.thud`;
   gas vent by its charge). `BombSoundWaitTest`.
 - Mix (`Mix`): game volume is half the decibels of total ear level; the ceiling applies to the sum. Mix weight grows
-  above 1 psi up to eardrum-rupture onset, 5 psi (`BlastMix.loudness`, `TOP_PA`): capped at 1 psi a Grad hit at 13 m
+  above 1 psi up to eardrum-rupture onset, 5 psi (`BlastMix.loudness`, `TOP_PA`; layer and bomb-sound volumes may exceed 1 before the factor): capped at 1 psi a Grad hit at 13 m
   sounded like one at 50 m (`MixTest.nearerArrivalStandsOutOfABarrage`); uncapped, a point-blank B-2 pushes all else
   ~40 dB down. Blasts keep this half-pressure-decibel law (`BlastMix`, `Outdoor`): at 1 psi as loud as vanilla TNT at
   10–30 m. Perspectives of one recording add by amplitude; separate recordings (`Mix.Kind.APART`/`OWN`) by power.
@@ -83,11 +85,12 @@ AGENTS.md). Files and `build_sounds.py`: `client-sound-assets.md`.
   is outside the mix. The mix starts at actual sound start (`Mix.Blast.late`, `OwnSources.Anchor`). Current level follows
   the envelope (`Envelope.of`: loudest 400 ms window containing the tick; `Envelopes` max over variants, read on
   reload), an upper estimate. The nuke has no mix. `MixTest.gradSalvoStaysUnderTheCeiling`: peaks pass full scale only
-  on the hit tick (near and chest hits start at the first sample); OpenAL Soft's limiter catches them.
+  on the hit tick (near and chest hits start at the first sample); OpenAL Soft's limiter, enabled automatically on integer output,
+  catches them.
 - Channels (`BlastVoices`, like motor `VoiceBudget`): without a ceiling the engine silently refuses (`SoundEngine.play`
   logs "Failed to create new sound handle" only in dev), losing near sounds in a raid. OpenAL Soft: 255 mono, 247 static
   (`Library.init`); our `OwnSources.MAX` use the same 256, leaving 236 (`BlastVoices.reach`, `OwnSources.deviceSources`
-  on engine load). `BlastVoices.CAP` = 236 minus motors, rumble, fire, nuke, world (est.), yield reserve. Crater ejecta
+  on engine load: the engine-constructor event has no context). `BlastVoices.CAP` = 236 minus motors, rumble, fire, nuke, world (est.), yield reserve. Crater ejecta
   falls are one-shot blasts in this budget (`BlastSounds.oneShot`), not world sounds.
 - A channel is held while `ChannelAccess.ChannelHandle.isStopped` is false (`Sound.held`): `stop()` sets a flag, the
   engine frees the channel next tick in a later sound-thread task, and `instanceToChannel` keeps entries up to 20 ticks:
@@ -101,7 +104,7 @@ AGENTS.md). Files and `build_sounds.py`: `client-sound-assets.md`.
   `BlastVoicesTest.reserveNeverYieldsTheLoudestNorAProtectedAttack`, `theReserveBelongsToTheLoudest`,
   `stressSceneOf300KeepsTheNearVoice`. `SCENARIO blast-sound` reports `voices`.
 - Rumble (`Rumble`): voiceless blasts sum by power into 4 `blast.rumble` loops (cos²/sin² between neighbours); a member is
-  k_b² × the blast's engine-voice energy (`Mix.Blast.voiced`) by the playing variant's profile (`Envelope.energy`, last
+  k_b² × the blast's engine-voice energy (`Mix.Blast.voiced`, without own sources) by the playing variant's profile (`Envelope.energy`, last
   400 ms; the ceiling envelope rose before impact), × obstruction, minus f² × still-fading voices (`Member.power`);
   engine-refused sounds join in full at once. Voices and loops share the sound engine's tick (`SoundEngine.tickCount`):
   loops compute in `BlastSounds.RumbleLoop`, before `ClientTickEvent.Post` (on client tick, a handover lagged a tick).
@@ -127,8 +130,8 @@ AGENTS.md). Files and `build_sounds.py`: `client-sound-assets.md`.
 - No loop per fire (a 300-Shahed raid saturated the pool): all fires sum by power into 4 quarter loops (`Quarters`,
   `BlastSounds.fireLoops`; cos²/sin², highs power-averaged), each its own file (`client-sound-assets.md`). Real ear
   powers sum and map once (`PowerMix`; mapped one by one, 37 fires reached the ceiling instead of ~1 500); masking and
-  barrier are post-mapping factors; the ceiling holds for all quarters together (`Quarters.volume`).
-- Audibility is at the ear in the shared calibrated measure (`CraterFire.ear` → `Loudness.fade` > 0), not file volume
+  barrier are post-mapping factors weighted by power; the ceiling holds for all quarters together (`Quarters.volume`), else a fire between two loops is 3 dB over.
+- Audibility is at the ear in the shared calibrated measure (`CraterFire.ear` → `Loudness.fade` > 0: at least one octave above background), not file volume
   (`audibilityIsAtTheEarNotInTheFile`). A tracked fire fades at the modelled masking edge (`CraterFireTest`); one first
   reported beyond `FarBlasts.near` does not start; inaudible fires stay out of the sum. Loops play while the sum holds
   an audible fire (`Quarters.plays`).
@@ -143,7 +146,8 @@ AGENTS.md). Files and `build_sounds.py`: `client-sound-assets.md`.
 - `SoundFilters` (air, obstruction, deafness) attach in `PlaySoundSourceEvent` (sound thread) and last to sound end;
   motors update each tick via `SoundEngine.instanceToChannel`, other loops (water, Nether, beacon, minecart) via
   `SoundFilters.loops` on client tick while deafness/pall differs from 1 (with Sound Physics every tick, else on a 0.005
-  change) and once on return (`restoreLoops`). Reapply after engine restart. AT (`META-INF/accesstransformer.cfg`):
+  change) and once on return (`restoreLoops`): hearing returns over hours, so a loop started before the wave would
+  stay clear. Reapply after engine restart. AT (`META-INF/accesstransformer.cfg`):
   `Channel.source`, `SoundManager.soundEngine`, `instanceToChannel`, `SoundEngine.tickCount`.
 - Pall muffle (`NukePall.muffle`: dust at ear and along the distance) combines with deafness while the pall is not OFF and
   `sound_muffling` is on.
@@ -153,7 +157,7 @@ AGENTS.md). Files and `build_sounds.py`: `client-sound-assets.md`.
   cut twice; `update_moving_sounds` reapplies SPR every few ticks, and `SoundFilters.loops` in `ClientTickEvent.Post`
   restores ours (`SoundFilters.OWN`). Rate 0 for every `incoming:` sound in its `sound_rates.properties` (README; no `*`)
   removes its reflections over our echo. Other sounds stay SPR's: our deafness/pall multiplies its filter
-  (`SoundFilters.Spr`), read from `SoundPhysics.directFilter0` by reflection at `PlaySoundSourceEvent` (same task as
+  (`SoundFilters.Spr`: a source has one direct filter and the pall muffles for minutes), read from `SoundPhysics.directFilter0` by reflection at `PlaySoundSourceEvent` (same task as
   `play()`); other loops keep its start filter (`SPR_AT_START`).
 - Projectile openness (`Occlusion`, `SoundFilters.open` through `level.clip`, which Sable overrides, so no own traversal):
   at most `Occlusion.RAYS` rays a tick for all (`Occlusion.Budget`, in turn; openness eases to the last ray)
@@ -167,10 +171,10 @@ AGENTS.md). Files and `build_sounds.py`: `client-sound-assets.md`.
   reflections. One OpenAL context per process: call from the client thread (frame, tick). At most 12 (OpenAL Soft 256,
   the engine takes up to 255). Engine restart (`SoundEngineLoadEvent`, device change, F3+T) destroys our objects: forget
   them without AL calls (`OwnSources.engineLoaded`). Gain over 1 via `AL_MAX_GAIN` (track at peak 0.98); master is
-  listener gain. `alGetError` is shared with the sound thread: check success through objects (`alIsSource`,
+  listener gain; their category is "Master". `alGetError` is shared with the sound thread: check success through objects (`alIsSource`,
   `alIsBuffer`, sizes, types read back) and consume our own error (`OwnSources.spent`), else `Channel.create` loses a
   source. Own sources keep our obstruction with SPR (`SoundFilters.openToward`: three rays over 12 blocks when the voice
-  starts; direct and reverb send), else indoor echo was louder than the hit.
+  starts, which may be ~24 s later, after the player entered a house; direct and reverb send), else indoor echo was louder than the hit.
 - Echo time starts at the direct hit's real onset (`OwnSources.Anchor` from `PlaySoundSourceEvent`), not a tick (a
   decoding recording and a headless client put echo 0.27 s early). Create the anchor before `play`: a held buffer starts
   before `play` returns. Refused sounds (`isActive` false) use tick time. Wall-clock playing time converts at the client

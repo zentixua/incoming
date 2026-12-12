@@ -86,7 +86,7 @@ preparation: `client-smoke.md`; the effects layer: `client-fx.md`.
   each).
 - What a moving thing sheds is a trail (`Puffs.trail`, `Sink.strip` pieces between chain neighbours, matter per metre
   = each puff's mass over its share of the axis, placed along by path and `CHAIN_FLOW`), drawn as a ribbon
-  (`client-ribbons.md`). A puff fades over its last `END_FADE` of life (a dense strip's end was cut at depth 3 every
+  (`client-ribbons.md`). A run ends as a tube does; a puff fades over its last `END_FADE` of life (a dense strip's end was cut at depth 3 every
   0.1 s). All trails hold at most `TRAIL_PUFFS`; a strike's burning drops one source (100 strikes: 34 000 pieces,
   35 ms → 2 845, 2.4–3.7 ms). Trails: burning debris (`Exhaust.debris`: a tree's face `FirePlume.BLOCK_WATTS` per
   0.1 s of path), loose clod dust (only `BlockTags.MINEABLE_WITH_SHOVEL`: stone and planks shed none, BLASTSEQ D12;
@@ -126,7 +126,8 @@ preparation: `client-smoke.md`; the effects layer: `client-fx.md`.
   (Artem 23.10). Support comes in the packet (`S2C.Blast.Support`, sent before the rays), computed by the server
   (`SlabBreach.support`: the breach rays' `locate` and `march` with one ray along the face normal inward, not along the
   course, since normal rays breach first; `Warheads.support` for a rule without events; also the normal and `lift`,
-  charge at `pos − normal·lift`). The client has no slab rule of its own: one drifts (a Grad over a metre of planks
+  charge at `pos − normal·lift`). The client has no slab rule of its own: one drifts (thickness from the blast point, not the face;
+  `SurfaceBlocks.solid` for `SlabBreach.cell`: a Grad over a metre of planks
   shows a breach the server does not make). GameTest `BreachGameTests` holds packet = breach (planks, stone,
   half-blocks, crown over the exit, obsidian, oblique strike, `obliqueMissileOnTwoMetresOneDecision`).
 - No support in the packet (repeat before the field, no server, charge not at a face): by substance
@@ -134,7 +135,7 @@ preparation: `client-smoke.md`; the effects layer: `client-fx.md`.
   height over relief (a far tile without the house made a roof breach an air burst,
   `BlastTargetSupportTest.serverContactOutranksCoarseHeight`); air burst only without support.
 - Destroyed mass: the bowl law by `GroundMaterial.soil()` × bulk density (slab: breach √(R² − t²) × t). Its cold dust is
-  born at the blast point (`BlastTarget.atFace` → `GroundDust.crushed`, height 0; relief only for run-off;
+  born at the blast point (`BlastTarget.atFace` → `GroundDust.crushed`, height 0; relief only for run-off; the wave's dust from relief heights as they are;
   `crushedDustStartsAtTheFace`). Cloud dust = mass × fines (`Matter.fines`: loose and planks `DUST_LOFTED` 0.02,
   cohesive 0.1 ⚠: concrete and stone bowls are crushing zones; 0.02 gave concrete less dust than ground).
 - Three colours: surrounding surfaces (`CloudModel.Blobs.ground`, stem `dustColour`), the target (`Blobs.crushed`,
@@ -171,7 +172,8 @@ preparation: `client-smoke.md`; the effects layer: `client-fx.md`.
   ten ring sectors (`FrontDust.order`, `client-smoke.md`).
 - Colour is albedo from screen colour (`SmokeGrid.dustAlbedo`) as for all sources (screen colour drew grey doughnuts),
   dry light soil ω' ≈ 0.9 (est.). Wind is the air's at stripping; no dust before arrival. This presents the stripped
-  cover, not the `GroundDust` layer's mass or settling.
+  cover, not the `GroundDust` layer's mass or settling; bare ground stays with
+  `GroundDust`.
 - Ordinary front refraction is boosted after projection (weak up to 24×, the sum smoothly capped at 3 px;
   `chemicalFrontScale` in `fx_heat.fsh`, `ChemicalFrontGlslTest`): boosting dn before the optics drew a white glare dome.
   In `HeatPass` it is `chemicalFront`, not the nuke's slot; `FarBlasts.front` and the nuke's refraction are unchanged.
