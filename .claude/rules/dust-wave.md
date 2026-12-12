@@ -24,7 +24,9 @@ paths:
 - Picture: a ramp born on the contact line leaning back, never ahead of the front (`DustWallGlslTest`); billows fixed
   in the air; per point a world-fixed seed; behind the front one law of time since passage moves it. Textured young
   level hands over to the haze level (`PallField.textured`). Multiple scattering in soil colour: no near-black.
-- Sources nearest first (`DustSources.frame`, `DustWallPass.MAX_SOURCES`), own targets and history per view
+- Sources nearest first (`DustSources.frame`, `DustWallPass.MAX_SOURCES`); over the cap, those whose `dwRaySpan` bound
+  meets the view first (`DustSources.rank`/`inView`, `DustViewRankTest`: nearest-first drew dust behind the camera and
+  dropped dust ahead), within it the view changes nothing; own targets and history per view
   (`DustWallPass.ViewState` inside `PallPass.ViewState`); slots stable per detonation (`SLOT_OF`). A ray draws its 8
   nearest crossings in full, others noise-free (`gDwFull`). A source first drawn already aged fades in over 1 s.
 - Ground (`DustGround`): two 128² eye-centred tiles (fine 4–16 m by render distance, coarse 32 m over 4 km; atlas
