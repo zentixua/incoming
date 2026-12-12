@@ -1,8 +1,9 @@
 # Design: nuclear ruins on blocks (`nuclear/world/`)
 
 How a nuclear strike's wave and light turn Minecraft blocks into ruins. Physics and numbers of the nuke itself:
-`DESIGN-nuke.md`; scheduling, memory and pitfalls: `.claude/rules/nuclear-world.md`. Every law below runs off the
-server thread (`RuinWorkers`) on block properties the server published (`Blast.Props`) and gives the same plan in
+`DESIGN-nuke.md`; scheduling, memory and pitfalls: `.claude/rules/nuclear-world.md`. Every law below except the crater
+(`CraterJob`, server thread under the budget) runs off the server thread (`RuinWorkers`) on block properties the server
+published (`Blast.Props`) and gives the same plan in
 advance, on site, from disk and in any chunk order.
 
 ## Pressure (`Blast`)

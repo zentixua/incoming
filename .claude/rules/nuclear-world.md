@@ -2,6 +2,7 @@
 paths:
   - "mod/src/main/java/ua/zentix/incoming/nuclear/world/**"
   - "mod/src/main/java/ua/zentix/incoming/mixin/net/**"
+  - "mod/src/test/java/ua/zentix/incoming/nuclear/world/**"
 ---
 
 # Nuclear strike ruins (`nuclear/world/`)
@@ -54,8 +55,8 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
 - Ruins are section deltas from `Blast` and `Collapse` over the original window (`RuinWindow`: old blocks at an applied
   neighbour's plan positions), so a plan is identical in advance, on site and in any chunk order. Randomness only from
   coordinate hashes. Background plans use a 5×5 window (`requestWindow`); a neighbour absent on disk is solid mass like
-  the world edge (`readyPlanSameWithoutNeighbours`, `windowWithoutNeighboursOnDisk`). Ruins wait for ready chunks within
-  `RuinPlanner.REACH`.
+  the world edge, else view-edge chunks reach players intact (`readyPlanSameWithoutNeighbours`,
+  `windowWithoutNeighboursOnDisk`). Ruins wait for ready chunks within `RuinPlanner.REACH`.
 - `ChunkShot` snapshots stay valid while section fingerprints match (a darkened lamp is the same lamp).
 - `RuinWorkers` code (`Blast`, `Collapse`, `RuinPlanner.finish`) never calls world or block code; block properties
   come from `Blast.Props`, filled by the server from palettes (`Blast.publish`). Guarded by
@@ -87,8 +88,8 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
 
 ## Applying ruins (`RuinPlan`, `ColumnScar`)
 - The mod does not listen for chunk changes: if "before" blocks differ (`sameBlocks`) `RuinPlan` rescans plan columns;
-  an old-state hash mismatch means replan. One light task per chunk (AT). Delivery via `work/ChunkDelivery`, client debris `ScarQueue.thrown`, DH LODs
-  `compat/DhChunks`; block entities and POIs go through the world after.
+  an old-state hash mismatch means replan. One light task per chunk (AT). Delivery via `work/ChunkDelivery`, client
+  debris `ScarQueue.thrown`, DH LODs `compat/DhChunks`; block entities and POIs go through the world after.
 - Direct section writes skip `onRemove`, POI, Sable and block events. Near craft (`compat/SableTerrain`) `RuinPlan`
   calls `SableCommonEvents.handleBlockChange` per position (`sable.md`). `ColumnScar.replace` first registers POIs
   missing from world data (WorldEdit/schematic cities: `poiInRuinsStayConsistent`).
@@ -121,9 +122,10 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
   completion; FarLods tags results by cancellation generation (late ones release slots, never publish).
 
 ## Zone behind the wave
-- The ≥ 5 psi zone loads in 5×5 squares behind the front, tickets paced by `ChunkLoadPace`. A chunk whose 5×5 window is
-  whole on disk (`DiskStatus.State.WHOLE`; 1.17 retrogen chunks need generation and wait for players or LODs) or in
-  memory gets its own level-33 load-only non-ticking ticket (`zoneLoadsEveryChunkWithPlan`).
+- The ≥ 5 psi zone loads in 5×5 squares behind the front, tickets paced by `ChunkLoadPace` (unpaced, 150 disk loads land
+  in one gap). A chunk whose 5×5 window is whole on disk (`DiskStatus.State.WHOLE`; 1.17 retrogen chunks need generation
+  and wait for players or LODs) or in memory gets its own level-33 load-only non-ticking ticket
+  (`zoneLoadsEveryChunkWithPlan`).
 - A square already in memory takes no slot and is held only for ready plans (else it unloads and loses them); after a
   heap stop partly held squares take only planned chunks. A chunk
   refused for a newer `CHUNK_SCAR` drops its plan (`refusedChunkDropsItsPreparedPlan`). A square is released when its
@@ -181,12 +183,12 @@ sandbox reset with `NuclearStrikes.resetForTest`, else a cleanup clear ruins lat
 ## Late exposure (`LateExposure`)
 - `PulseJob` and `BlastFront` see only loaded entities, so a mob or player loaded from disk (`EntityJoinLevelEvent`) is
   queued for what it missed: `NuclearWarhead.expose` with `late` (burns, prompt dose, sickness via
-  `RadiationTicker.addDose(…, at)`; no flash panic or
-  clothes fire) and `BlastBody.late` (injury, no throw). `NUKE_SEEN` (`NukeSeen`) holds per-detonation pulse and wave
-  numbers (a later pulse may precede an earlier queued one); pulse, front and late queue all check and set it, first wins. The join event only measures distances; the
-  rest runs one per `LateExposure.work` unit. Detonations below `NuclearEvents.lateFrom` stay untouched. A late body
-  reads the world as loaded (ruins may have replaced its shelter). `LateExposureGameTests`,
-  `LateExposureOrderGameTests`; `MobFallout`: `fallout.md`.
+  `RadiationTicker.addDose(…, at)`; no flash panic or clothes fire) and `BlastBody.late` (injury, no throw). `NUKE_SEEN`
+  (`NukeSeen`) holds per-detonation pulse and wave numbers (a later pulse may precede an earlier queued one); pulse,
+  front and late queue all check and set it, first wins. The join event only measures distances; the rest runs one per
+  `LateExposure.work` unit. Detonations below `NuclearEvents.lateFrom` stay untouched. A late body reads the world as
+  loaded (ruins may have replaced its shelter). `LateExposureGameTests`, `LateExposureOrderGameTests`; `MobFallout`:
+  `fallout.md`.
 
 ## Surface samples for dust (`MaterialSurveys`)
 - Refresh four surface columns per ready chunk and pin a copy-on-write snapshot at birth; ready observations supersede

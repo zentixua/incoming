@@ -1,12 +1,6 @@
 ---
 paths:
-  - "mod/src/main/java/ua/zentix/incoming/util/**"
-  - "mod/src/main/java/ua/zentix/incoming/strike/{AreaLoader,ArrivalTickets,StrikeWorld,LaunchSite,FlightTickets}*.java"
-  - "mod/src/main/java/ua/zentix/incoming/guidance/{Corridor,Craft}.java"
-  - "mod/src/main/java/ua/zentix/incoming/work/BlockLighting*.java"
-  - "mod/src/main/java/ua/zentix/incoming/nuclear/world/{NuclearTickets,ColumnScar}*.java"
-  - "mod/src/main/java/ua/zentix/incoming/grid/BlackoutWorld.java"
-  - "mod/src/main/java/ua/zentix/incoming/mixin/level/**"
+  - "mod/src/main/java/ua/zentix/incoming/{strike,entity,guidance,target,work,warhead,nuclear,grid,util,compat,mixin,command,claim}/**"
   - "mod/src/main/java/ua/zentix/incoming/Incoming.java"
   - "mod/src/main/resources/META-INF/accesstransformer.cfg"
   - "mod/src/devtest/java/ua/zentix/incoming/gametest/{Arrival,ArrivalScope,AreaHandover,ChunkDelivery,Lifecycle,StopDrainScope}GameTests.java"
@@ -41,7 +35,8 @@ Never reading unloaded chunks from tick: AGENTS.md. This rule holds the pitfalls
 - A region ticket ticks by level, not neighbour readiness: an edge beehive or trial spawner then reads a generating
   neighbour synchronously (2–12 s stall). `AreaLoader` places a load-only ticket at once and grows the region ticket over
   ready squares only. Rejected on the rig: capping loading chunks, waiting for the whole area, level-33 rings, lower
-  priority (all miss projectile deadlines).
+  priority (the first three make projectiles wait in vain; lower priority left a nuclear site unready after an ICBM
+  flight beside salvo areas).
 - Tickets apply at once (`DistanceManager.runAllUpdates`), not `runDistanceManagerUpdates` (copies the chunk map per new
   holder).
 - `ArrivalTickets` load below any area centre, run only while the dimension has area requests, and drop once players'
@@ -50,7 +45,8 @@ Never reading unloaded chunks from tick: AGENTS.md. This rule holds the pitfalls
   ≥ `JUMP` chunks gets an arrival ticket, else vanilla's revived unload tasks spin `processUnloads` to its deadline.
 - Never change the block-entity ticking rule (Artem: the mod does not change the game or other mods globally). The
   one-pass ticker removal (`mixin/level/BlockEntityTickerRemovalMixin`, `work.md`) keeps the same ticks. Lithium
-  sleeping block entities have a dummy ticker with null `getPos()`. `@Shadow` only members the target declares (no
+  sleeping block entities have a dummy ticker with null `getPos()`: code iterating `Level.blockEntityTickers` checks
+  null. Outer-class reference in mixins: `this$0`. `@Shadow` only members the target declares (no
   refMap, Mojang names).
 - Release: vanilla drains 200 unloads a tick and saves the excess above 2000 at once (hundreds of released areas:
   6.8 s/tick). `AreaLoader.release` holds ready areas with a non-ticking release ticket and releases area by area at
@@ -63,7 +59,8 @@ Never reading unloaded chunks from tick: AGENTS.md. This rule holds the pitfalls
 - `ChunkEvent.Load` fires once per in-memory lifetime; a view-edge chunk drops below full and returns without events,
   and a returned ticket revives a pending-unload chunk without `Load`. In-memory check: `NuclearTickets.inMemory`.
   `Unload` fires only for a full `LevelChunk`; an edge `ImposterProtoChunk` leaves silently (clean by
-  `getVisibleChunkIfPresent == null`, as `BlackoutWorld` does).
+  `getVisibleChunkIfPresent == null`, as `BlackoutWorld` does). Chunk-keyed queues remove entries only on
+  `ChunkEvent.Unload` (a view-edge drop below full is not an unload).
 - Unticked fresh chunks keep block entities as pending data: change world blocks via `ColumnScar.replace`, which
   materializes them first (else "Tried to load a DUMMY block entity").
 - Never kill entities while iterating `level.getAllEntities()`; snapshot with `getEntitiesOfClass`.

@@ -43,7 +43,8 @@ paths:
   rubble landings ask one position at a time, bounded by their unit.
 - A strike area without a charge (`Warheads.testCollapse`) asks sourceless; every play path has a charge or entity.
 - Denied chunks are still planned in the background and dropped at `ScarQueue.claimed`: bounded waste.
-- Our own `Detonate` listeners must skip `ClaimQuery` (`Blackouts.onExplosion`).
+- Our own `Detonate` listeners must skip `ClaimQuery` (`Blackouts.onExplosion`); `StagedExplosion.CHARGES`/`RULES` never
+  hold one.
 - A LOD copy of a disk-only chunk cannot be asked: it shows ruins unless already denied; the world write asks on load.
 - `ClaimGameTests` (`claim_*`) cover every weapon beside a claim edge, follow-ups, query side effects, nuclear denial
   per detonation and across save/load, and the query centre.

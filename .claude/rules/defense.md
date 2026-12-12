@@ -68,7 +68,8 @@ paths:
   tests: timing depends on sweep phase.
 - Shot down: `StrikeProjectile.intercepted` (warhead does not fire), `DebrisSpawner.wreck` throws the weapon's own
   `WreckPart`s with its velocity, only in ticking chunks; `S2C.Intercept` to nearby clients, `S2C.RadarScope` to
-  friendlies near the SAM; `AirAlert` lines go to all friendlies, rate-limited per side.
+  friendlies near the SAM; `AirAlert`: one line per new hostile target to friendly
+  players in that world, the sound at most once per `SOUND_GAP` per side; a target unseen for `FORGET` alerts again.
 
 ## Look and sound
 - `InterceptorEntity` exists only over ready ticking chunks, unsaved; the client track `FlightTracks.interceptors`

@@ -36,14 +36,15 @@ paths:
   forever.
 - Launch follows the player-order path (`ServerActions.fromLauncher`, origin `LaunchOrigin.Fixed`), only from its rack:
   a blocked sector, unready chunk or missing block fails the launch (no distant approach). Projectiles act for the owner
-  (friendliness, Cancel, active limit); owner rules go through `strike/Authority` even offline; ownerless has none.
-  Busy (`LauncherOrders.busy`) while its salvo runs or its rack is not silent; `aimFixed` turns a silent rack onto the
-  route, a busy one fires on its heading. `/incoming launcher <x y z>` (operator, no player rules): ready chunk only.
+  (friendliness, Cancel, active limit); owner rules go through `strike/Authority` even offline; ownerless has none. Busy
+  (`LauncherOrders.busy`) while its salvo runs or its rack is not silent; `aimFixed` turns a silent rack onto the route,
+  a busy one fires on its heading; a busy launcher takes no orders or missions, and `mission`/`clear` refuse it.
+  `/incoming launcher <x y z>` (operator, no player rules): ready chunk only.
 - A launcher salvo waits while its chunk is unready, loads it (`LaunchPlaces` area), ends if the block is gone.
 - `info/` holds no foreign types: `LauncherOrders.problem` is the one "why it cannot fire" law. Owner, mission and
   refusals outside `Readout.PUBLIC_REFUSALS` show only to `Readout.privileged` (operator or friendly side; ownerless:
-  operators), in Jade, the empty-hand status line and computers alike (`MissionPrivacyGameTests`). `info/Automation`:
-  nothing changes a mission.
+  operators), in Jade and the empty-hand status line; computers have no identity and always get the stranger's view
+  (`MissionPrivacyGameTests`). `info/Automation`: nothing changes a mission.
 - Bridges: `compat/jade` is found by Jade's `@WailaPlugin` scan, never named; `compat/computercraft` sits behind
   `isLoaded`; `OptionalModsTest` scans bytecode for other references. Neither mod is in the GameTest runtime:
   `ReadoutGameTests`, `AutomationGameTests` probe the core, `LinesTest`, `PeripheralsTest` the adapters.

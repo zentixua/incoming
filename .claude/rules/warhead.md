@@ -36,7 +36,8 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`. Published method behind eac
   `ModSounds.SILENT`; the picture is `BlastEffects`. A collision before arming (`StrikeProjectile.crash`) stays vanilla.
 - Pack mixins on the explosion path (recheck with javap on pack updates): amendments only `FireballExplosion`;
   supplementaries client `finalizeExplosion` and `onExplosionHit`; copycats have position-dependent resistance, correct
-  via the real-level calculator; alltheleaks `BlockBehaviorMixinSquared` unanalyzed.
+  via the real-level calculator; alltheleaks `BlockBehaviorMixinSquared` unanalyzed. Checked harmless: collective
+  (Fabric-only), createpropulsion (CBC only), Lithium entity calculator.
 
 ## Conventional blast
 - By passport charge (`WeaponSpec.charge`), not vanilla force; `breakReach` serves only events and drops. Rays: vanilla's
@@ -66,8 +67,8 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`. Published method behind eac
 - Support, not block name (`SurfaceBlocks`): the panel threshold needs a free back face. Ray face = actual entry
   (`SlabBreach.exitFace`); never take the normal from "charge → block centre" (a tall wall over a floor charge gets a
   steep normal and the block above counts as back support). Contact rays into an obstacle only through `SlabBreach`.
-- A claim-cancelled explosion digs, burns, shatters and throws nothing; on a craft no crater and no fuel ball. No
-  secondary detonations, fire ring or knockback belts.
+- Every follow-up block writer asks claims (`claims.md`). A claim-cancelled explosion digs, burns, shatters and throws
+  nothing; on a craft no crater and no fuel ball. No secondary detonations, fire ring or knockback belts.
 - `S2C.Blast.surfaceY` for a ground blast is the strike point: the server does not decide where the ground is (Artem,
   23.10: "the universe does not check whether this is a roof or not"); the client reads surfaces itself; the packet
   also carries the server's columns around the point (`S2C.Blast.around`: measurement, not a decision). A bomb: the top
@@ -187,5 +188,6 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`. Published method behind eac
   hundreds of ms): the container's own item carries table and seed. `CollapseLootGameTests`.
 - `S2C.Collapse`: one per strike, or per chunk for a shared plan; sends share the fall deadline.
 - Telemetry: impact kind `COLLAPSE`; `Impact series summary` ends with blocks fallen and the longest collapse unit.
-- GameTest batch `collapse` (fixed point: with everything gone as removals nothing more falls). Bench batches `collapse_salvo`/`collapse_salvo_off` run only when selected alone (their
-  houses cover later batches' platform spawns).
+- GameTest batch `collapse` (fixed point: with everything gone as removals nothing more falls). Bench batches
+  `collapse_salvo`/`collapse_salvo_off` run only when selected alone (their houses cover later batches' platform
+  spawns).

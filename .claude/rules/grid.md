@@ -22,8 +22,8 @@ paths:
   there are rechecked when a neighbour loads (`BlackoutWorld.neighbourLoaded`).
 - Sable plots: assembly writes sections directly, plot blocks do not tick and Sable saves the plot with no event, so
   `BlackoutWorld.relightPlots` scans plots periodically and a twin relights on a neighbour update during assembly
-  (`Unlit.neighborChanged`). Known gap: a twin written raw into a powered chunk's section (Sable disassembly, raw
-  structure placement) stays dark until that chunk reloads.
+  (`Unlit.neighborChanged`). Known gap: a twin written raw into a powered chunk's section (Sable disassembly within one
+  `BlackoutWorld.PLOT_SCAN` of assembly, raw structure placement) stays dark until that chunk reloads.
 - Substation `powered` is written without neighbour updates, notified via `util/SignalEdge`, every node rechecked once
   after a start (`BlackoutWorld.signalled`); default state dead, `onPlace` sets the grid's (no false 15;
   `RedstoneGameTests`).

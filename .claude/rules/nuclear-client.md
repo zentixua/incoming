@@ -7,7 +7,7 @@ paths:
 # Nuclear strike: client (`client/nuclear/`, mushroom render)
 
 Models, clocks M/S, packets and flash marks on the server: `nuclear.md`. Pall volume pass: `client-pall.md`; dust pass:
-`dust-wave.md`; shader import rules: `client-fx.md`.
+`dust-wave.md`; shader import rules: `client-blast-fx.md`.
 
 ## Mushroom and fireball (design and the full list: `docs/design/nuke-mushroom.md`)
 - The mushroom is a volume in the pall pass (`fx_pall`); table `MushroomField`, shader `include/mushroom.glsl` + `mush*`

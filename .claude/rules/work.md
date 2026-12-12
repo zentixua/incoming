@@ -24,7 +24,8 @@ paths:
   fallback); it cannot foresee new vanilla or GC stalls. Both windows share one clock (`WorkClock.resume`): an overrun
   forbids Post's last unit; Post is always bounded by the next-tick deadline; freeze stops both. State is an unsaved
   overworld attachment. `WorkClock.accountWindow` charges readiness checks, bookkeeping and releases (else Post refunds
-  early overhead); readiness scans are indivisible.
+  early overhead); readiness scans are indivisible (an all-waiting window may exceed its
+  allowance).
   GameTests `work_impact_*`.
 - `ImpactTiming` tees `ProfilerFiller` for one tick, restored at LOWEST Post; `chunk_unload` is reserved only when vanilla
   must work with `hasTime=false` (removable `toDrop` holders or > 2000 unload callbacks). Don't evaluate section-name

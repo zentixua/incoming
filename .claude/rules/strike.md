@@ -2,6 +2,7 @@
 paths:
   - "mod/src/main/java/ua/zentix/incoming/strike/**"
   - "mod/src/main/java/ua/zentix/incoming/target/**"
+  - "mod/src/main/java/ua/zentix/incoming/net/{C2S,S2C}.java"
   - "mod/src/test/java/ua/zentix/incoming/strike/**"
 ---
 
@@ -10,8 +11,8 @@ paths:
 Advancements and statistics: `progress.md`. Every friend-or-foe test asks `Sides` (`sides.md`).
 
 ## Orders and payment
-- `ServerActions.rules` = an order under player rules (every remote, operators' too). Every refusal speaks through `ServerActions.refuse` (`RefusalChannelTest`); every key named in code exists in both lang
-  files (`LangTest`).
+- `ServerActions.rules` = an order under player rules (every remote, operators' too). Every refusal speaks through
+  `ServerActions.refuse` (`RefusalChannelTest`); every key named in code exists in both lang files (`LangTest`).
 - `Munitions`: non-creative `rules` orders are paid in full when issued (a nuclear warhead on a carrier costs an extra
   `nuclear_warhead`). Short stock refuses, never truncates. Failed (also throwing) launches refund; a cancelled salvo
   refunds unfired rounds to the online owner (full inventory: at feet; dead: at death place); offline: log line only.
@@ -87,7 +88,7 @@ Advancements and statistics: `progress.md`. Every friend-or-foe test asks `Sides
 ## Order lifecycle (`ua.zentix.incoming.api`, `strike/Orders`)
 - Every entry is admitted by `Orders.admit` after our checks, before payment: `Request` → one `Rejected`/`Accepted`,
   posted at once (the next order must see the last `Accepted`). Each entry starts with `Orders.elsewhere` (off thread or
-  inside a `Request` listener: rerun later with all checks).
+  inside a `Request` listener: rerun later with all checks and a live player, `ServerActions.live`).
 - Round, detonation and grid events go to one server-wide queue (`Orders.queue`, overworld `StrikeWorld`), delivered at
   world/server-tick end and last in `onServerStopping`. Synchronous posts let listeners clear inside our loops (double
   endings, `ConcurrentModificationException`) and reorder Released/Ended; per-world queues misorder rounds changing
@@ -99,9 +100,10 @@ Advancements and statistics: `progress.md`. Every friend-or-foe test asks `Sides
 - Status reads rounds where they live, never a parallel registry (carriers, `Orders.carrierPending`,
   `VirtualFlights.inFlight`), plus impact work: conventional `ImpactWork` (a new impact job must retain the round's
   `BlastArea`, a throwing setup releases its holder), nuclear `NuclearEvents.Impact` (kept while `frontBusy` or
-  `craterDigging`). Unfinished = Accepted until Ended, plus impact work. Tags are world-wide on `RoundRef`; `clear tag` follows `clear`'s owner rules, leaves launchers
-  (`LauncherEntity.serves`), removes the ICBM of a cancelled strike and sends clients only what is gone (`S2C.Cleared`,
-  `S2C.NukeCancelled`: a full `NukeSync` restarts live detonations). `OrderStatus*Test(s)`, `Tagged*Test`.
+  `craterDigging`). Unfinished = Accepted until Ended, plus impact work. Tags are world-wide on `RoundRef`; `clear tag`
+  follows `clear`'s owner rules, leaves launchers (`LauncherEntity.serves`), removes the ICBM of a cancelled strike and
+  sends clients only what is gone (`S2C.Cleared`, `S2C.NukeCancelled`: a full `NukeSync` restarts live detonations).
+  `OrderStatus*Test(s)`, `Tagged*Test`.
 
 ## Owner identity (`strike/StrikeOwner`)
 - Attribution is the owner UUID on every carrier (orders, `RoundRef`, projectile NBT, `ScheduledStrike`,
