@@ -420,7 +420,10 @@ public final class FarBlasts {
                             out.blob(c[0], c[1], c[2], sh, sv, soot, dustKg * HeroShape.HEATLESS_FINE, water, dustR, dustG, dustB, kelvin, 0);
                             return;
                         }
-                        out.blob(x + bx, y + by, z + bz, sh, sv, soot, dustKg, water, cr, cg, cb, kelvin, rise);
+                        // presentation: the cap's soot drawn in soot's colour by its seen share, the rest as cap dust of the same
+                        // extinction (CloudModel.CAP_SOOT_SEEN), as the volume draws it
+                        out.blob(x + bx, y + by, z + bz, sh, sv, CloudModel.seenSoot(soot), dustKg + CloudModel.sootAsDust(soot, SmokeGrid.dustK(cr, cg, cb)),
+                                water, cr, cg, cb, kelvin, rise);
                     }
 
                     @Override

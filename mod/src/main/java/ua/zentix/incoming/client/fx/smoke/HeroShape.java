@@ -52,8 +52,8 @@ public final class HeroShape {
     /** Torus share once rolled up ({@link #torus}): a thermal vortex ring is a cap-shaped ring (Scorer 1957; Turner 1957) (est.). */
     static final double TORUS_MAX = 0.8;
     /**
-     * presentation: roll rate share. The vortex section turns by ∫U/(b·R)dt; with R = αz this is ln(z/z0)/(αb); half
-     * of it reads as the slow overturning seen in strike footage (est.).
+     * presentation: roll rate share of the vortex section's turn ({@link #turn}, MTT ln(R/R0)/(α·b), the cap's own roll-up
+     * law); this share reads as the slow overturning seen in strike footage (est.).
      */
     static final double ROLL_SHARE = 0.3;
     /** presentation: billow amplitude in cap radii at erosion 0.55 ({@code hero.glsl} HERO_LOBES). */
@@ -183,6 +183,15 @@ public final class HeroShape {
     static final double ROLLED = Math.PI / 2;
 
     /**
+     * The thermal vortex section's turn at age t, rad: ∫U/(b·R)dt = ln(R/R0)/(α·b) of the model's own radius (R0 at birth, b the
+     * ring's share of the radius). One law for the cap's roll-up ({@link #torus}) and its billows' roll ({@link #ROLL_SHARE}).
+     */
+    static double turn(CloudModel m, double t) {
+        double r0 = Math.max(m.radius(0), 1e-3), r = Math.max(m.radius(t), r0);
+        return Math.log(r / r0) / (CloudModel.ALPHA * (1 - RING * TORUS_MAX));
+    }
+
+    /**
      * Torus share at age t: the thermal's own vortex rolls its cap up as its section turns. A thermal is a vortex ring from its
      * start, the same shape at every height (Scorer 1957; Turner 1957), and the burning fuel ball is one as it lifts (CCPS's
      * rising, mushrooming fireball); its section turns by ∫U/(b·R)dt, and with dR/dz = α that is ln(R/R0)/(α·b) of the model's
@@ -190,9 +199,7 @@ public final class HeroShape {
      * grown by e^(α·b·ROLLED) (1.3): while its fireball burns and glows (Grad 0.85 s, cruise missile 2.45 s).
      */
     static double torus(CloudModel m, double t) {
-        double r0 = Math.max(m.radius(0), 1e-3), r = Math.max(m.radius(t), r0);
-        double turn = Math.log(r / r0) / (CloudModel.ALPHA * (1 - RING * TORUS_MAX));
-        double u = Math.min(1, turn / ROLLED);
+        double u = Math.min(1, turn(m, t) / ROLLED);
         return TORUS_MAX * u * u * (3 - 2 * u);
     }
 
@@ -235,8 +242,7 @@ public final class HeroShape {
             double r = BALL_SIGMAS * sgh, rv = BALL_SIGMAS * sgv, topShift = slope * rv;
             double ext = p.capSoot + p.capDust;
             sigma = ext / (capVolume(torus) * r * r * rv);
-            double z0 = Math.max(m.height(m.fireSeconds), 1), z = Math.max(cy, z0);
-            double roll = ROLL_SHARE * Math.log(z / z0) / (CloudModel.ALPHA * (1 - RING * TORUS_MAX));
+            double roll = ROLL_SHARE * turn(m, t);
             // erosion: presentation, billows bite as deep through the cap's whole life as while it churns (judge round 1: a cap
             // whose billows faded with the handoff read as smooth fog at 20–60 s, footage keeps its cauliflower edge)
             double erosion = 0.55 + 0.25 * torus;
@@ -498,8 +504,10 @@ public final class HeroShape {
                 low(ks + kHeatless * dust, x, y, z, sh, sv);
                 return;
             }
-            capSoot += ks;
-            capDust += kd;
+            // presentation: the cap's soot drawn in soot's colour only by its seen share, the rest in the cap dust's at the same
+            // extinction (CloudModel.CAP_SOOT_SEEN; the matter rows take the same split, FarBlasts)
+            capSoot += ks * CloudModel.CAP_SOOT_SEEN;
+            capDust += kd + ks * (1 - CloudModel.CAP_SOOT_SEEN);
             capW += e;
             cap[0] += e * x; cap[1] += e * y; cap[2] += e * z;
             cap[3] += e * x * x; cap[4] += e * y * y; cap[5] += e * z * z;
