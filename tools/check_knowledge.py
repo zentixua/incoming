@@ -6,9 +6,10 @@ changes what agents know. Checks:
   - CLAUDE.md is exactly `@AGENTS.md` (Claude Code reads AGENTS.md through it; Codex reads AGENTS.md directly).
   - AGENTS.md <= AGENTS_MAX bytes: Codex stops reading project AGENTS.md files at 32 KiB (project_doc_max_bytes;
     its global ~/.codex/AGENTS.md is not counted, measured 20.11), and every line costs every session attention.
-  - Every .claude/rules/*.md is <= RULE_MAX bytes (an agent reads the whole rule before touching its paths; a 190 KB
-    rule costs ~50k tokens of every such session), except RULE_OVERSIZE entries, whose ceiling only falls: rewrite
-    instead of appending, split by paths, then drop the entry.
+  - Every .claude/rules/*.md is <= RULE_MAX bytes and <= RULE_LINES_MAX lines, and the rules whose `paths:` match any
+    one tracked file add up to <= LOAD_MAX bytes. Claude Code loads every matching rule whole and warns past ~40k
+    characters of instructions; its memory docs advise under 200 lines per file (/doctor, 12.12). RULE_OVERSIZE
+    entries are exceptions whose ceiling only falls: rewrite instead of appending, split by paths, drop the entry.
   - Every .claude/rules/*.md has strict frontmatter with a `paths:` list (Claude Code treats a rule with broken
     frontmatter as unscoped: it would load into every session) whose globs each match a tracked file (a rename leaves
     no dead rule), and appears in AGENTS.md's rule list; every rule AGENTS.md lists exists; no nested rule folders
@@ -31,7 +32,9 @@ import sys
 from pathlib import Path
 
 AGENTS_MAX = 28 * 1024
-RULE_MAX = 64 * 1024
+RULE_MAX = 20 * 1024
+RULE_LINES_MAX = 200
+LOAD_MAX = 40 * 1024  # all rules that load for one tracked file together
 RULE_OVERSIZE: dict[str, int] = {}  # bytes; lower it when the rule shrinks, drop it once under RULE_MAX
 RULE_SLACK = 1024  # an oversized rule may sit this far under its ceiling; further shrinking must lower the ceiling
 HOOK_EVENTS = {"SessionStart", "InstructionsLoaded", "PostToolUse"}
@@ -104,6 +107,9 @@ def check(root: Path) -> list[str]:
         elif f.name in RULE_OVERSIZE and size < ceiling - RULE_SLACK:
             problems.append(f"{f.name} shrank to {size} B: lower its RULE_OVERSIZE ceiling to that size, so it cannot "
                             "grow back")
+        lines = text.count("\n")
+        if lines > RULE_LINES_MAX:
+            problems.append(f"{f.name} has {lines} lines > {RULE_LINES_MAX}: condense it or split it by paths")
         globs = rule_paths(text)
         if not globs:
             problems.append(f"{f.name}: no strict `paths:` frontmatter (only `paths:` with `  - \"glob\"` items and an "
@@ -115,6 +121,21 @@ def check(root: Path) -> list[str]:
                 problems.append(f"{f.name}: paths glob `{g}` matches no tracked file")
         if f.name not in listed:
             problems.append(f"{f.name}: missing from AGENTS.md's `.claude/rules/` files list")
+    matchers = []
+    for f in rules:
+        globs = rule_paths(f.read_text(encoding="utf-8")) or []
+        matchers.append((f.name, len(f.read_bytes()), [glob_regex(g) for g in globs]))
+    heavy = []
+    for t in files:
+        hit = [(n, s) for n, s, rxs in matchers if any(rx.match(t) for rx in rxs)]
+        total = sum(s for _, s in hit)
+        if total > LOAD_MAX:
+            heavy.append((total, t, [n for n, _ in hit]))
+    for total, t, names in sorted(heavy, reverse=True)[:5]:
+        problems.append(f"{t} loads {total} B of rules > {LOAD_MAX} B ({', '.join(names)}): condense them or narrow "
+                        "their paths")
+    if len(heavy) > 5:
+        problems.append(f"... and {len(heavy) - 5} more files over {LOAD_MAX} B of rules")
     for name in sorted(listed - {f.name for f in rules}):
         problems.append(f"AGENTS.md lists `{name}` but .claude/rules/{name} does not exist")
 

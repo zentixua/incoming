@@ -112,6 +112,17 @@ class GateTest(unittest.TestCase):
         self.repo.write(f".claude/rules/{name}", text + "x" * check_knowledge.RULE_MAX)
         self.assertTrue(any(f"{name} is" in p for p in self.problems()))
 
+    def test_rule_line_cap(self):
+        self.repo.write(".claude/rules/area.md", RULE + "x\n" * (check_knowledge.RULE_LINES_MAX + 1))
+        self.assertTrue(any("area.md has" in p and "lines" in p for p in self.problems()))
+
+    def test_combined_load_cap(self):
+        body = ("y" * 99 + "\n") * (check_knowledge.LOAD_MAX // 2 // 100 + 10)  # two such rules pass LOAD_MAX
+        self.repo.write(".claude/rules/area.md", RULE + body)
+        self.repo.write(".claude/rules/area2.md", RULE.replace("# A", "# A2") + body)
+        self.repo.write("AGENTS.md", AGENTS + "- `area2.md` (b)\n")
+        self.assertTrue(any("src/a/B.java loads" in p for p in self.problems()))
+
     def test_oversize_ceiling_only_falls(self):
         for name, ceiling in check_knowledge.RULE_OVERSIZE.items():
             self.assertGreater(ceiling, check_knowledge.RULE_MAX)
