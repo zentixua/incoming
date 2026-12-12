@@ -214,6 +214,10 @@ const int PALL_BODIES = 1;
 const int PALL_BODIES = MUSHROOMS;
 #endif
 vec3 gDir = vec3(0.0, 0.0, -1.0);
+// angle between neighbouring rays of the frame (rad): a pixel's width per block of distance
+float gPixel = 0.0;
+// length of path the current ray step stands for (blocks, pallStep); 0: no step (froxel cells, light samples)
+float gStep = 0.0;
 int gFoot0 = -1, gFoot1 = -1;
 vec2 gFootSpan0 = vec2(0.0, 1e9), gFootSpan1 = vec2(0.0, 1e9);
 const int FOOT_LIGHT_AZ = 64;
@@ -255,12 +259,55 @@ vec3 clumpUv(mat4 S, vec3 p, vec3 warp) {
     return vec3(p.x - S[0].x - S[1].x, (p.y - S[0].z) * 1.3 - 0.3 * min(t, 600.0), p.z - S[0].y - S[1].y) / tile + warp;
 }
 
-// coarse billows at tile position q
-float coarseAt(mat4 S, vec3 q, float fill) {
+// Noise level of detail for one sample standing for a footprint (pixel width across, ray step along): the sample's deviation
+// from the scale's mean is scaled to the spread a box average over that footprint has, scale by scale (variance-matched, as
+// a mip level keeps it: VolumeNoise's billows R and their edges G at their own integral lengths, PallLodTest). The density's
+// mean is unchanged. Unfiltered, a pixel kilometres out showed one billow edge of the many it covers, another each frame as
+// the step jitter moved: the far pall shimmered and looked ragged. What the box average removes across the pixel the pixel
+// would have shown as mean transmittance, which exceeds the transmittance of mean density: pallThin restores it.
+// Integral lengths, tile shares: billows R; edges G (sampled 3.1 times finer)
+const float PALL_BILLOW_L = 0.24;
+const float PALL_EDGE_L = 0.016;
+// variance of the shape over the tile (mean 1) carried by each scale: billows (pallEdgeMean of R), edges about that mean
+const float PALL_BILLOW_VAR = 1.63;
+const float PALL_EDGE_VAR = 0.20;
+
+// Share of a noise scale's variance a box average keeps: across a pixel w wide (two axes), along a step a long, integral
+// length l (blocks), 1/(1 + L/l) per axis: 1 below l, l/L far above it; w = 0 gives what the step alone keeps
+float pallKept(float w, float a, float l) {
+    float along = 1.0 / (1.0 + a / max(l, 1e-3)), across = 1.0 / (1.0 + w / max(l, 1e-3));
+    return along * across * across;
+}
+
+// ∫ smoothstep(lo, 0.7, x) dx from lo to u
+float pallShapeInt(float u, float lo) {
+    float t = clamp((u - lo) / (0.7 - lo), 0.0, 1.0);
+    return (0.7 - lo) * (t * t * t - 0.5 * t * t * t * t) + max(u - 0.7, 0.0);
+}
+
+// pallShape's mean over its edges G (uniform channel) at billow value r: the shape with edges averaged out
+float pallEdgeMean(float r, float fill) {
+    float lo = 0.4 - 0.45 * fill;
+    return (pallShapeInt(r, lo) - pallShapeInt(r - 0.3, lo)) / (0.3 * (0.3 + 0.225 * fill));
+}
+
+// Optical depth share that keeps mean transmittance when the variance v of a step's optical depth mu is averaged away
+// (Gamma-distributed depth: <e^-x> = (1 + v/mu)^(-mu²/v)); 1 for thin matter, lower for thick clumps with clear gaps
+float pallThin(float mu, float v) {
+    if (mu <= 1e-6) return 1.0;
+    float th = v / mu;
+    if (th <= 1e-6) return 1.0;
+    return log2(1.0 + th) * 0.6931472 / th;
+}
+
+// coarse billows at tile position q; kr, kg: the share of the billows' and the edges' deviation the footprint keeps
+// (square roots of the kept variance shares, pallKept)
+float coarseAt(mat4 S, vec3 q, float fill, float kr, float kg) {
     float tile = S[3].y, t = S[3].z;
     float r = texture(PallNoise, q).r;
-    float g = texture(PallNoise, q * 3.1 + vec3(0.37, 0.11 * min(t, 600.0) / tile, 0.71)).g;
-    return pallShape(vec2(r, g), fill);
+    float billows = pallEdgeMean(r, fill), edges = billows;
+    if (kg > 0.01) edges = pallShape(vec2(r, texture(PallNoise, q * 3.1 + vec3(0.37, 0.11 * min(t, 600.0) / tile, 0.71)).g), fill);
+    return max(1.0 + (billows - 1.0) * kr + (edges - billows) * kg, 0.0);
 }
 
 // Pattern backflow near stem: ground air moves inward, then upward. Path length stemRise; turn direction and weak
@@ -307,10 +354,10 @@ void carpetUv(mat4 S, vec3 p, vec3 warp, vec4 flow, out vec3 a, out vec3 b, out 
     blend = mushLayerWeight(fract(flow.w));
 }
 
-float carpetCoarse(mat4 S, vec3 a, vec3 b, float blend, float fill) {
-    float raw = coarseAt(S, a, fill);
+float carpetCoarse(mat4 S, vec3 a, vec3 b, float blend, float fill, vec2 k) {
+    float raw = coarseAt(S, a, fill, k.x, k.y);
     if (blend >= 1.0) return raw;
-    return mix(coarseAt(S, b, fill), raw, blend);
+    return mix(coarseAt(S, b, fill, k.x, k.y), raw, blend);
 }
 
 // fine billows at tile position q (coarse multiplier)
@@ -454,10 +501,25 @@ void slot(mat4 S, sampler2D ground, vec4 R, vec4 G, vec4 H, vec3 p, vec3 sunDir,
     float tile = S[3].y, fine = 1.0 - smoothstep(0.5, 1.0, cone * 32.0 / tile);
     // billows of the haze: a mixed layer (pallMixed, fluctuations PALL_MIXED of the patches); the freshly lifted inflow dust keeps
     // its patches
-    float raw = carpetCoarse(S, uvA, uvB, phaseBlend, 0.0), detail = fine > 0.0 ? carpetFine(uvA, uvB, phaseBlend) : 1.0;
+    // footprint of this sample (pixel across, step along) by scale (coarseAt): deviation shares kept, and the variance taken
+    // across the pixel that pallThin turns back into transmittance
+    float across = length(p) * gPixel, along = max(gStep, across);
+    float lR = tile * PALL_BILLOW_L, lG = tile * PALL_EDGE_L, keptR = pallKept(across, along, lR), keptG = pallKept(across, along, lG);
+    vec2 k = sqrt(vec2(keptR, keptG));
+    float lost = PALL_BILLOW_VAR * (pallKept(0.0, along, lR) - keptR) + PALL_EDGE_VAR * (pallKept(0.0, along, lG) - keptG);
+    float raw = carpetCoarse(S, uvA, uvB, phaseBlend, 0.0, k), detail = fine > 0.0 ? carpetFine(uvA, uvB, phaseBlend) : 1.0;
     float shape = raw * mix(1.0, detail, fine), mixed = pallMixed(shape, 1.0);
     s.clumps = mixed;
+    // the haze's billows have a tenth of the shape's contrast (pallMixed, half of it): their lost variance a hundredth
     float h = f.sigma * mix(1.0, mixed, 0.5), d = lifted * (1.0 - wet) * shape, m = lifted * wet * shape;
+    if (lost > 0.0 && along > 0.0) {
+        float a2 = along * along, hm = 0.5 * PALL_MIXED;
+        h *= pallThin(h * along, f.sigma * f.sigma * a2 * hm * hm * lost);
+        // dust and droplets are one field split by the water share: one thinning for their sum
+        float thin = pallThin((d + m) * along, lifted * lifted * a2 * lost);
+        d *= thin;
+        m *= thin;
+    }
     // Local/neighbor billow shadow of the lifted dust: depth toward key light relative to mean (clumpShade). Density is coarse ×
     // fine; depth deviation sums scales: coarse samples at 0.06 and 0.22 tile toward light, fine four times closer × containing
     // coarse density (nearly constant across a couple fine billows). Coarse shadows give large light/dark masses; fine shadows
@@ -465,8 +527,8 @@ void slot(mat4 S, sampler2D ground, vec4 R, vec4 G, vec4 H, vec3 p, vec3 sunDir,
     // blotches instead of lit/shaded sides. The haze, thin and mixed, casts none
     if (lifted > 0.0) {
         vec3 lightUv = keyDir * vec3(1.0, 1.3, 1.0);
-        float clump = clumpShade(raw, carpetCoarse(S, uvA + lightUv * 0.06, uvB + lightUv * 0.06, phaseBlend, 0.0),
-                carpetCoarse(S, uvA + lightUv * 0.22, uvB + lightUv * 0.22, phaseBlend, 0.0)) * lifted * tile;
+        float clump = clumpShade(raw, carpetCoarse(S, uvA + lightUv * 0.06, uvB + lightUv * 0.06, phaseBlend, 0.0, k),
+                carpetCoarse(S, uvA + lightUv * 0.22, uvB + lightUv * 0.22, phaseBlend, 0.0, k)) * lifted * tile;
         if (fine > 0.0) {
             clump += fine * clumpShade(detail, carpetFine(uvA + lightUv * 0.015, uvB + lightUv * 0.015, phaseBlend),
                     carpetFine(uvA + lightUv * 0.055, uvB + lightUv * 0.055, phaseBlend)) * lifted * raw * (0.25 * tile);
@@ -828,7 +890,6 @@ float gMv = 0.0;
 vec3 gSootK = vec3(0.0);
 float gSootSun = 0.0;
 vec3 gFlame = vec3(0.0);
-float gPixel = 0.0;
 float gJitter = 0.5;
 // whirls: light/transmittance of each and ray entry (main); likewise Wilson crossings (two per slot)
 mat4 gWhirlLight = mat4(0.0);
@@ -1013,7 +1074,9 @@ void pallStep(float ta, float ds, float grid, inout vec3 light, inout float tran
     float open = pallOpenHere(p);
     if (open <= 0.0) return;
     vec3 dustLight;
+    gStep = ds;
     vec4 matter = pallSource(p, cone, vec4(0.0), dustLight);
+    gStep = 0.0;
     if (matter.w <= 1e-7) return;
     float tr = exp(-matter.w * open * ds);
     passMatter(ta, matter.rgb * (1.0 - tr) / matter.w, tr, light, transmit, haze);
