@@ -30,6 +30,7 @@ OFF none, LOW/MEDIUM FAST, HIGH FULL). The layer itself: `client-fx.md`.
   from the sheet's mean light (`FxAtlas.means`); the quad itself is `SKIP`. Spot light and cover live in the 16 bits of
   `UV2`, logarithmic (`FxBloom.magnitude`), tint in the colour (a colour byte zeroed 0.09 px sources and gave 187 % at
   0.10; `FxQuadsGlowTest`).
+- The halo is air scatter around the source; eye glare and veil are separate quads (`FarSprites.glare`).
 - The halo passes only the share not covered in front (`bloomThrough`); none on the glowing quad itself (it lit folds
   and soot into "soap"). Smoke nearer than the farthest glowing quad cuts the halo by its opacity
   (`smokeInFrontAbsorbsTheHalo`). ⚠ No halo depth per pixel: smoke between two fires also cuts the near one's halo.

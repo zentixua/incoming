@@ -26,10 +26,11 @@ The layer itself: `client-fx.md`.
   coverage is partial; fully covered and uncovered pixels stay (0,0,0,0) and hide the layer as on main. Fabulous copies
   main depth at `AFTER_TRANSLUCENT_BLOCKS` and runs `fx_see` on vanilla's translucent target: by `AFTER_LEVEL` the
   transparency chain has replaced main depth, so without the copy Fabulous loses the layer's occlusion. Shader packs and
-  secondary views stay `NONE`.
+  secondary views stay `NONE` (the layer is then hidden behind translucent blocks).
 - The copies cost +0.6–0.7 ms at 2560×1600 (100 strikes): run only while the layer drew last frame, something was drawn
   between stages (`Drawn` query) and `fx_see` found a partial pixel recently (`SURFACES` query; else every fourth frame
-  looks). Queries are read when available, never waited for.
+  looks). Queries are read when available, never waited for: a window coming into view is seen
+  through within four frames.
 - `fx_depth` writes RG32F (r: what hides the layer; g: nearest surface, see-through or not) and hardware depth `hard`;
   `FxGlass` is unit 16. One surface per pixel: behind it a fragment is T·light + opacity·X; the pall splits its medium
   at the surface (`mediumTo`); shimmer bends only air in front; flash light relights behind as W = (frame − X)/T
@@ -37,7 +38,9 @@ The layer itself: `client-fx.md`.
 - The pall composite is at 16 samplers, GL's minimum (Apple: exactly 16; CI `tools/shader_samplers_gl.py`): readers
   use g of a distance texture they already sample; lightmap is the mushroom table's row
   (`MushroomField.LIGHTMAP_ROW`), dust's half read one array (`DwHalfRead`).
-- Known limits: smoke between two panes takes both tints; two coplanar panes mix over half a half-res pixel; an opaque
+- Known limits: smoke between two panes takes both tints; mushroom extinction at a pane uses its mean field; a vanilla
+  particle drawn in front of a pane takes its tint; relight behind a pane is inferred from the composited frame (exact
+  alone, 0.30 vs 0.22 under pall or rain); two coplanar panes mix over half a half-res pixel; an opaque
   vanilla particle behind a pane hides the layer at the pane; past 256 m the pall split shares light by extinction; a
   pane under dense pall keeps its unattenuated X; piston-moved glass is no surface; an effect's first frame tests world
   depth. Checks: `tools/see_through_check.sh` (sandbox `pane`), `tools/see_through_gl.py`.
@@ -65,7 +68,7 @@ The layer itself: `client-fx.md`.
   of the step across the ray, ≤ three pixel steps; height tolerance 0.01 block near (chest, snow layers within 0.014 of
   8/9) to 0.037 at the draw edge.
 - Under a shader pack (`IrisApi.isShaderPackInUse` by reflection) waves move the top: band widened `PACK_DROP` down,
-  `PACK_RISE` up, `PACK_STEP` between vertices, `PACK_JITTER` for TAA jitter (`WaterDecalGlslTest`); the decal darkens
+  `PACK_RISE` up, `PACK_STEP` between vertices, `PACK_JITTER` for TAA jitter (`WaterDecalGlslTest`); swaying foliage still leaves rare dots; the decal darkens
   what the pack drew. Beyond 0.8 draw distance the surface is sea level (DH draws whole-block water): sea-level beaches
   and gullies below it darken, lakes above do not.
 - Ripple and foam noise is per ring from its centre (world coordinates in float lose fractions, modulo tears); foam

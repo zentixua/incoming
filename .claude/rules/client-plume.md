@@ -13,7 +13,8 @@ paths:
 
 # Projectile flame, booster and trail
 
-Flame, thrust, hot nozzle, spent boosters and the trail ribbon; the effects layer that draws them: `client-fx.md`.
+Flame, thrust, hot nozzle, spent boosters and the trail ribbon; the effects layer that draws them: `client-fx.md`
+(its layer rules apply to every quad written here).
 
 ## Flame
 - One flame model near and far from one record, `fx/plume/Flame`, derived by `FlameModel` from the spec's motor
@@ -44,7 +45,7 @@ Flame, thrust, hot nozzle, spent boosters and the trail ribbon; the effects laye
   step under a quarter of the table step and a tenth of the decline (coarser runs came out 90–125 K cold;
   `NozzleGlowTest` against a 3× finer grid). Real time (`NozzleGlow.seconds`); the table is computed in the background
   (`ClientWeaponSpec.nozzleGlow`: ~0.1 s, a frame hitch on the render thread). Drawn by `PlumeRenderer.glow`
-  (`FarSprites.glowPlate`, throat through the exit `Shine.throatSeen`); under 1.5 px a camera-facing blob. Smoke near a
+  (`FarSprites.glowPlate`, throat through the exit `Shine.throatSeen`); under 1.5 px a camera-facing blob. The hull does not glow (heat shield inside). Smoke near a
   glowing entity comes only from the layer (`Exhaust.spent`): vanilla translucent particles write depth and hide what
   the layer draws behind. Close-up: sandbox `spent <weapon> [height]`.
 - Empty booster cleanup is not physical (`BoosterLifetime`): grid, shadow and nozzle fade together over 2 s, a second
@@ -64,13 +65,14 @@ Flame, thrust, hot nozzle, spent boosters and the trail ribbon; the effects laye
 - Launch cloud (`fx/smoke/LaunchCloud`): the ground-hitting share of the jet by `groundShare` (Papanicolaou–List, a
   ramp, only while the booster burns); a jet into a cloud still on the ground feeds it (`joins`): a Grad salvo makes a
   cloud per ~1.4 s, not per rocket. Near-ground dust by the wall jet `fx/smoke/WallJet` (`WallJetTest`). The jet column
-  to the ground (`LaunchCloud.column`) rises linearly by heat (not physical; else folds) and takes no budget room.
+  to the ground (`LaunchCloud.column`) is laid after the jet leaves the ground (else empty below ~38 m), rises linearly by heat (not physical; else folds) and takes no budget room.
 - Off-frame pieces, nodes and ends are skipped with byte-identical frames (`TrailCullTest`, `TrailCostTest`).
 - Ribbon (`FarSprites.ribbon`, `fx/layer/RibbonNoise`, `fx.fsh` `ribbonAlpha`): a camera-facing strip drawing the law's
   Gaussian tube to `RibbonNoise.EDGE_TAU`. Seen along itself a piece becomes its disc (`endOn`); an eye inside a strip's
   half-width fades it into the frame's veil (`EyeInSmokeTest`). Joins on mitres with the inner side bounded (`miterIn`,
   `FOLD`; else bow-ties and needles), reflex corners split; quads projective across (Reed 2012; affine kinks,
-  `RibbonDiagonalTest`); sharp turns or widening use Hermite pieces (`curve`). Every end is a tube end (`Draw.taper`,
+  `RibbonDiagonalTest`); sharp turns or widening use Hermite pieces (`curve`; one disc per piece: sub-piece discs cost
+  1.4–1.7× CPU, `StandSalvoTest`). Every end is a tube end (`Draw.taper`,
   `TubeEndTest`).
 - Ribbon sun (`ribbonSun` ↔ `RibbonNoise.sunShare`, `RibbonLookTest`): two-stream slab at the half-opacity depth; the
   light's parts ride the vertices (`FarSprites.sunWord`, screen derivatives facet every quad); beam path `SUN_PATH` 7σ
@@ -85,7 +87,7 @@ Flame, thrust, hot nozzle, spent boosters and the trail ribbon; the effects laye
 - Shahed-136 and cruise-missile trails only while the booster burns (`FarLookTest`). Matter nearer the nozzle than the
   torch is still flame (`TrailModel.emerged`, by path flown). Matter per metre is the real flow over the real path
   (`Trail.inverseSpeed`, `FarFlightViewTest.gradTrailCoversTheRealBurnPath`); the Grad's burnout section is laid at game
-  speed (not physical) and its ribbon starts on the first acceleration tick (`FarLook.ignition`). Distant interceptor
+  speed (not physical) and its ribbon starts on the first acceleration tick (`FarLook.ignition`). Point speed is the track's velocity; a gap the flight explains is bridged. Distant interceptor
   readings keep the entity UUID until `ended` (`SamTrailScreenTest`).
 - Width is relative dispersion (Richardson–Obukhov, capped by Briggs σ_y·σ_z); the rest bends the axis
   (`TrailModel.wander`); eddies shorter than the trail or 8 drawn nodes are dropped (zigzag), larger ones take their

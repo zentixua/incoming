@@ -18,7 +18,8 @@ paths:
 ## Ownership
 - One ray-marched pass owns all nuclear ground dust (soil, sand, spray, base surge) from contact line to last haze in
   every condition: `DustSources` inputs, `fx/layer/DustWallPass` draws, `include/dustwall.glsl` is the model.
-  `DustOwnershipTest` fails if another ground-dust drawing appears. The pall keeps only its haze row; no camera dust,
+  `DustOwnershipTest` checks `DustSources.owner` per condition (water, several detonations, secondary views,
+  presets; none with dust OFF or programs not ready) and fails if another ground-dust drawing appears. The pall keeps only its haze row; no camera dust,
   HUD veil or crossfade; `NukeDust` draws litter only.
 - Picture: a ramp born on the contact line leaning back, never ahead of the front (`DustWallGlslTest`); billows fixed
   in the air; per point a world-fixed seed; behind the front one law of time since passage moves it. Textured young

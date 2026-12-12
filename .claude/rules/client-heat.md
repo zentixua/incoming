@@ -33,7 +33,7 @@ pixels. The layer itself: `client-fx.md`. Nuclear balls light the world in `fx_p
 - Shadows come from blocks, not frame depth (behind a visible face may be a house or the void behind a pole): occluder
   window `fx/layer/Solids` (full `isSolidRender` blocks only: `canOcclude` gave snow layers, paths, slabs, carpets a
   full-cell shadow; 192×96×192 by modulus like `OpenAir`; block reads ≤ 1 ms a frame, at most half to sections near the
-  frame's sources, the rest new ones and rings from the eye, at least one; air-only or full-only sections by palette;
+  frame's sources, the rest new ones and rings from the eye, at least one: else sections at fires took the whole budget and the window never filled; air-only or full-only sections by palette;
   unchanged sections skipped by fingerprint). Sections upload in one batch through a new PBO per frame (direct upload
   into a texture the previous frame reads waited +6.7 ms). No shadows beyond the window.
 - Shadow ray: Amanatides–Woo through the window (`HeatPass.blocked` = `heatBlocked`, ≤ 160 cells), no divisions or
@@ -50,14 +50,14 @@ pixels. The layer itself: `client-fx.md`. Nuclear balls light the world in `fx_p
 - Along hot-gas columns on their own axis (`HeatPass.Frame.hot`/`plume` upward, `exhaust` along a jet): Kolmogorov
   arrival angle (`hazeAngle`), the eye averages fast eddies (`hazeSeen`); shift in arc-minutes, not pixels (`resolve`,
   presentation: true sub-pixel shifts are unseen). Pattern carried by flow with two layers half a cycle apart on level
-  time (`HeatClock`). Replicas `haze*` in `fx_heat.fsh` (`HazeGlslTest`), visibility `HazeTest`.
+  time (`HeatClock`; float time shifted by place tears jets to grain). Replicas `haze*` in `fx_heat.fsh` (`HazeGlslTest`), visibility `HazeTest`.
 - Nuclear front (`client/nuclear/NukeHeat`, up to two spheres `HeatPass.Frame.front`): Rankine–Hugoniot and
   Gladstone–Dale index jump, Dawson path, deflection averaged over the pixel (a tangent ray has infinite slope: sparks),
   ≤ √(2δn) per crossing (`nuclear/model/ShockOptics`, replica `front*`, `ShockOpticsGlslTest`). Air burst uses the free
   wave (`HobBlast.freeAirPsi`), ground Mach region the stem (`Detonation.overpressureKpa`, an upper estimate). Shifts
   under `SHIFT_MIN` are not taken and unshifted pixels copied by `texelFetch` (else idle nuclear frames blur).
 - Firestorm air (`HeatPass.Frame.storm`): own RG16F (f, f²) map copy, `stormShift` marching the hot layer (≤ 8 cells,
-  4 taps a step), Heskestad plume (`storm*` = `FirePlume`) at share mean(f²)/mean(f); ⚠ height from ground zero's
+  4 taps a step: a wide read skips fireless steps; llvmpipe's anisotropic read is a point sample), Heskestad plume (`storm*` = `FirePlume`) at share mean(f²)/mean(f); ⚠ height from ground zero's
   ground. `tools/heat_shimmer_gl.py` (CI).
 - Conventional fronts use the same `front` (`FarBlasts.front`, `nuclear/model/ChemicalFront` table per charge while
   beyond the fireball, thickness `DECAY_SHARE` × t₊·U). Sound and body shove take arrival from the same table

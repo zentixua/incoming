@@ -41,7 +41,10 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `client-pall.
   number (`FxQuads.seenBy`). A terrain ray (`Sightline`) alone misses DH LODs: fire outside the city shone through
   distant houses. The probe also takes pall, dust wall and mushroom transmission (`pall_front.glsl` `pallThrough`, same
   numbers as quads via `PallPass.bindFront`; strike smoke by grid sums `heroFrontThrough`, `tools/hero_front_gl.py`;
-  mushrooms `probeMush`, a cap never blocks its own ball). Glare quads are not cut at corners by pall or mushrooms
+  quads by its slices, `fx.fsh` `heroFront`, none in nuclear frames). Probe depths: pall to the source's front edge,
+  mushrooms to its middle; a ball's own cap counts only to its front minus the billow reach, while stem, skirt and water
+  column in front still block (`probeMush`). The nuclear ball's glare and veil use the same probe (`FarSprites.eyeLight`);
+  its body is the mushroom volume. Glare quads are not cut at corners by pall or mushrooms
   (`fx.vsh`: light comes from the source). The probe runs after the pall pass.
 - Under Iris the layer runs after the pack's passes: the pack neither lights nor fogs it. Light is the Minecraft light
   map (except `Fx.Spec.prelit`); where the client has no chunk, open sky (vanilla is dark there: salvo smoke turned to
@@ -63,7 +66,8 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `client-pall.
 - Sky light on veil and ribbons equals light on blocks in the open (`FarView.sky`: light map sky 15, block 0, ~0.3 at
   night), not `FarView.ambient` (0.17: smoke darker than moonlit stone); the tint is Minecraft's cloud colour
   (`ClientLevel.getCloudColor`), not the light map's (blue at sunset). Particles and ribbons take the map in `fx.vsh`,
-  sky share × `FxSkyFix` (`FarViewSkyTest`).
+  sky share × `FxSkyFix` (`FarViewSkyTest`). Fire light on particles is a share of white (night lives in eye
+  adaptation); the veil at the eye also takes the frame's fire (`FxLights`).
 
 ## Particles and pieces
 - Particle slots by `FxBudget` group (fire, shock rings, litter, splashes, flashes, sparks, ash): a full group refuses
@@ -81,7 +85,7 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `client-pall.
   nearer piece evicts the farthest (the wave travels toward the camera) (`fx/FarthestPool` heap, `FarthestPoolTest`); sources share slots (`Fragments.share`,
   at least a quarter each). Open air skips vanilla's sweep (`util/OpenBox.clear`; near blocks or Sable craft
   `Particle.move` decides; `OpenBoxGameTests`). A grounded piece stops tumbling and crumbles after a second; first tick
-  pulls its box out of blocks. Pieces are bodies of their material (`Fragments.Kind`) under wind with quadratic drag,
+  pulls its box out of blocks. Pieces are bodies of their material (`Fragments.Kind`) under wind (`Fragments.Wind`, nuke `BlastGust`) with quadratic drag,
   exact per-tick step (`Fragments.step`: a leaf's 3-tick settling diverges under Euler); lift 0.02–0.12 off ground,
   up to tan 25° off an edge (`LIFT_EDGE`); real gravity 0.0245. A crown piece is a foliage tuft (a single leaf is
   subpixel at 60 blocks); glass texture from a block-sheet corner (particles skip transparent pixels).

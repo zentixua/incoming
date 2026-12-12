@@ -47,21 +47,23 @@ Effects layer and particles: `client-fx.md`; models: `client-models.md`; sound: 
   the camera (glare at 0.25 block) swings a third of the screen. Own view `FarDraw.begin(e, eye)`, frustum
   `FarDraw.viewProjection`.
 - GUI layers below the crosshair (flash, concussion) hide with F1 like pumpkin blur; sandbox frames of them need
-  `hud on`. GUI post-processing: `GuiGraphics.flush()` first, then `getMainRenderTarget().bindWrite(false)`, size by
+  `hud on`. GUI post-processing: `GuiGraphics.flush()` first (else camera overlays cover the blurred frame), then
+  `getMainRenderTarget().bindWrite(false)` (the pass leaves its own target bound), size by
   per-frame `resize`. `PostChain` misses `RadiusMultiplier` nested in `BlurDir` (vanilla `post/blur.json`): per-pass
   values need their own `uniforms` entry; `PostChain.setUniform` sets every pass.
 - Distant visuals (`FarSprites`) are premultiplied alpha, haze via opacity, real angular size without a minimum (a
   subpixel object is a 1.5 px spot with the same energy). The fireball frame stands at the sphere's front half
   (`FarSprites.BALL_FRONT`): a plane through the centre sinks into the ground seen from above. Glare occlusion: 7 rays
   over the visible disk (two rays at a tower corner both hit it), terrain beyond render distance, blocks within, plus
-  the screen probe (`client-fx.md`). An occluded ball's air halo (`FarBlasts.behind`) sits where lit air begins: a quad
+  the screen probe (`client-fx.md`). An occluded ball's air halo (`FarBlasts.behind`) sits where lit air begins, never brighter than the open ball's veil: a quad
   at the source cuts houses at its distance into strips.
 - A diving round's track ends at the blast point on the explosion tick (`FlightTrack.impact`): the 2-tick playout lag
   leaves it 20–30 blocks short. Engine sound lasts until the blast front reaches the ear (`ClientSounds.FADE`): the last
   far-flight packet can precede the explosion by ticks.
 - Zoom mods (Ok Zoomer) change FOV at the `GameRenderer.getFov` return: the target frame takes angular size from the
   frame matrix (`ScreenProjection.rect`); `ComputeFov`/`options.fov` miss zoom.
-- `BlastHit.feel`: an air-defense burst reaches the body even with `blast_effects` off. Litter fragments are drawn
+- Concussion and camera litter run only with `blast_effects`; `BlastHit.feel`: an air-defense burst reaches the body
+  even with it off. Litter fragments are drawn
   larger but fly as the law's body (fall speed passed apart from size).
 - The projectile camera's viewpoint outside the projectile is a client `Marker`, never added to the world. Binocular
   aim past block range marches over `FarTerrain` (`Designator.far`) and is sent as `C2S.AimHint.GROUND`: the server
