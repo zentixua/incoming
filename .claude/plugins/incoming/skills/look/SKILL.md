@@ -25,7 +25,7 @@ features are born where the front passes and stay there. A shape number (height,
 mechanism; it is not the model. `tools/clip_metrics.py change` measures apparent feature speeds in footage and takes.
 
 ## Technique
-Name what in the mod or the community already draws the nearest phenomenon (`client-fx.md`) and check its resolution
+Name what in the mod or the community already draws the nearest phenomenon (`client-fx.md`, `client-pall.md`, `client-plume.md`, `client-blast-fx.md`) and check its resolution
 against the feature size. If it cannot draw the target, try an alternative briefly and pick by clip and frame cost,
 recording why in the PR. Physics, sound and gameplay read the law, never the drawing.
 
