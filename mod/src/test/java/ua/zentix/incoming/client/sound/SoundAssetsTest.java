@@ -6,6 +6,8 @@ import com.google.gson.JsonParser;
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import net.minecraft.client.sounds.JOrbisAudioStream;
 import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.client.nuclear.Deafness;
+import ua.zentix.incoming.nuclear.model.HearingModel;
 import ua.zentix.incoming.strike.WeaponSpec;
 
 import java.io.IOException;
@@ -255,6 +257,20 @@ class SoundAssetsTest {
                 assertEquals(want, got, 0.5, file + ": volume, LUFS");
             }
         }
+    }
+
+    /**
+     * The ear ringing as played: the tinnitus loop at its loudest ring ({@link HearingModel#ringing} at any dose, through
+     * {@link Deafness#RINGING}) stays under the quietest ambience the player hears ({@link Loudness#AMBIENCE_DAY_LUFS}, the
+     * same file-level measure): a soft ring heard only in quiet, never over the background.
+     */
+    @Test
+    void ringingPlaysUnderTheQuietAmbience() throws IOException {
+        double file = momentaryMax(ASSETS + "sounds/nuke_tinnitus.ogg", true);
+        double loudest = file + 20 * Math.log10(Deafness.RINGING) + 20 * Math.log10(HearingModel.ringing(1000));
+        System.out.printf(java.util.Locale.ROOT, "RINGING file %.1f LUFS, loudest ring plays %.1f LUFS, day ambience %.1f%n", file, loudest,
+                Loudness.AMBIENCE_DAY_LUFS);
+        assertTrue(loudest <= Loudness.AMBIENCE_DAY_LUFS, () -> "loudest ring " + loudest + " LUFS over the day ambience " + Loudness.AMBIENCE_DAY_LUFS);
     }
 
     /**
