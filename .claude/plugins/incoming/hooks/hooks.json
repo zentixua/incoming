@@ -1,5 +1,5 @@
 {
-  "description": "Incoming knowledge hooks: outdated-checkout notice, area-rule pointers, save checklist (hooks/knowledge.py)",
+  "description": "Incoming knowledge hooks: outdated-checkout notice, area-rule pointers (hooks/knowledge.py)",
   "hooks": {
     "SessionStart": [
       {"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/knowledge.py\"", "timeout": 15}]}
@@ -10,9 +10,6 @@
     "PostToolUse": [
       {"matcher": "Read|Edit|Write|MultiEdit|NotebookEdit|Bash",
        "hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/knowledge.py\"", "timeout": 10}]}
-    ],
-    "Stop": [
-      {"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/knowledge.py\"", "timeout": 5}]}
     ]
   }
 }

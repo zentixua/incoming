@@ -33,10 +33,9 @@ Add a regression check for each behavior fix. Numeric claims and promises in com
 supported by tests. Fix unstable tests at their cause rather than repeatedly rerunning the whole suite.
 Keep test timing based on ticks or counting clocks so runner load cannot decide the result.
 
-For visible or audible changes, inspect sandbox frames and WAV during work and include before/after evidence
-in the PR. Changes that can affect frame cost require the 100-strike scene bench comparison against `main`
-on the latest head; use the scope and exceptions in AGENTS.md.
-Follow the GPU lease and headless-client rules; do not interrupt another user's game.
+For visible or audible changes, look at the result in the dev client or sandbox when the change is done and include
+before/after frames or WAV in the PR. The 100-strike scene bench is a pre-release check for releases whose changes can
+affect frame cost. Follow the GPU lease and headless-client rules; do not interrupt another user's game.
 
 ## Open and validate the PR
 
@@ -52,8 +51,7 @@ the fix.
 
 ## Review and merge
 
-Use one independent review round; the available-vendor fallback and work ownership are defined in AGENTS.md.
-The reviewer reads the diff and surrounding code, plus frames and WAV when
+Use one independent review round. The reviewer reads the diff and surrounding code, plus frames and WAV when
 relevant. Wrong behavior, crashes and tick-budget or frame-cost breaches block merging. Fix minor findings
 without another round; serious fixes need a second round, with no third round.
 

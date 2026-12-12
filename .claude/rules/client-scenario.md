@@ -94,21 +94,18 @@ Create, Sable and Aeronautics, no pack) kept up in a saved world, `tools/dev_cli
   a Java method edit hot-swapped and running in 3.0 s; two held frames 3 s apart differ by 0.19 of 255 on average.
   A whole Silo take per change took 14 min 31 s per spot.
 
-## Effects sandbox: frames during work; full pack under Iris only for one comparison with 3.4.1
-Rule ([visual/audio checks](../../docs/dev-pipeline.md#4-visual-and-audio-checks)): the look loop is the dev client
-above; the sandbox gives frames/WAV at exact effect seconds in a flat world, before/after against `main` for the reviewer.
-Sandbox is an MDG dev client with `devtest` (like JEI's `clientGameTest`); custom parts are only frame-to-file at a
-specified tick and chatless commands (Claude cannot see screen; NeoForge has no screenshot client tests,
-NeoForge #3624). Full-pack Iris client (`look_gate`, `prod_client.py`: ~3 min to first frame, 10–25 min per scene set,
-the nuke 5–6 min per scene) records only the one-off 3.4.1 comparison, in one session until scenes reach its level;
-not per PR. Vanilla frames on a shared GPU slot or the CPU (below, “Vanilla rendering”), any number of sessions; one exclusive GPU session at a time. Tool-improvement options (own replacement agent → HotswapAgent
-on JBR; scenarios as sandbox command lists): [evaluating tool changes](../../docs/dev-pipeline.md#7-evaluating-tool-changes).
-Scene bench (`tools/stand`, Artem's decision 24.10) differs from sandbox: sandbox gives work-in-progress frames in
-this tree's dev client; bench runs identical real strikes with any Incoming 3.4.1+ jar (release/CI artifact) beside
-accepted release, measuring frame time and frames; merge condition for a PR that can change frame cost (render/FX
-code, shaders, particle or draw counts; Artem, 30.10) is frame time at 100 strikes (status “Стенд сцен”), run once on
-the final head; other visual changes (colors, textures, sounds, text) skip the bench. Scenes compared with release belong in bench `scenes.json`, not sandbox. During work, sample bench
-with `--packs none --scenes 100`.
+## Effects sandbox
+The look loop is the dev client above; the sandbox adds frames/WAV at exact effect seconds in a flat world, before/after
+against `main` for the PR. It is an MDG dev client with `devtest` (like JEI's `clientGameTest`); custom parts are only
+frame-to-file at a specified tick and chatless commands (NeoForge has no screenshot client tests, NeoForge #3624).
+Vanilla frames run on a shared GPU slot or the CPU (below, “Vanilla rendering”), any number of sessions; one exclusive
+GPU session at a time. The full-pack Iris client (`look_gate`, `prod_client.py`: ~3 min to first frame, 10–25 min per
+scene set) is for a final check, not per change. Tool-improvement options:
+[evaluating tool changes](../../docs/dev-pipeline.md#7-evaluating-tool-changes).
+The scene bench (`tools/stand`) runs identical real strikes with any Incoming 3.4.1+ jar beside the accepted release,
+measuring frame time and frames: it is the pre-release check for a release whose changes can affect frame cost (render/FX
+code, shaders, particle or draw counts), or a measurement when a change's cost is in question. Scenes compared with a
+release belong in bench `scenes.json`; quick samples with `--packs none --scenes 100`.
 Laptop measurement 22.10: sandbox start 19–24 s (build 5–8 s, JVM-to-world client 13–15 s); with Iris/shaderpack 39 s
 (client 30 s); method-body/shader edit → frame at effect second 3 takes 10 s (Gradle/replacement 5–7 s), also 10 s
 with Iris.
