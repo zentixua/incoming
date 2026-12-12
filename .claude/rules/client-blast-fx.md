@@ -224,7 +224,7 @@ Ground dust, fireball, fire smoke, puffs, water blasts, the blast family by targ
   (`FirePlume.flameLight`: 140 kW/m² of the luminous part per Mudan–Croce, flicker ⚠ 200 K — ~0.1 of the white wall,
   orange), not `FLAME_K` of the mean flow.
   The plume bends with the wind per Briggs: at a ground wind of ~5 m/s a 2 MW fire lays it flat — ~3.5 m of rise over
-  the first 10 m, ~11 m over 60 m; the “column” of 3.4.1 from a hand-made table does not exist in such wind. The plume's
+  the first 10 m, ~11 m over 60 m; no upright column stands in such wind. The plume's
   wind and stability are taken at the fire's moment, for the whole burning. Fuel smoke and sound are one-off events:
   after a Flashback replay seek (`Replay`: a one-off event from a seek is the past) they do not come back; fire on
   blocks — as recorded.

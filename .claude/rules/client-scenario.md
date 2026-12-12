@@ -104,7 +104,7 @@ scene set) is for a final check, not per change. Tool-improvement options:
 [evaluating tool changes](../../docs/dev-pipeline.md#7-evaluating-tool-changes).
 The scene bench (`tools/stand`) runs identical real strikes with any Incoming 3.4.1+ jar beside the accepted release,
 measuring frame time and frames: it is the pre-release check for a release whose changes can affect frame cost (render/FX
-code, shaders, particle or draw counts), or a measurement when a change's cost is in question. Scenes compared with a
+code, shaders, particle or draw counts), or when Artem asks. Scenes compared with a
 release belong in bench `scenes.json`; quick samples with `--packs none --scenes 100`.
 Laptop measurement 22.10: sandbox start 19–24 s (build 5–8 s, JVM-to-world client 13–15 s); with Iris/shaderpack 39 s
 (client 30 s); method-body/shader edit → frame at effect second 3 takes 10 s (Gradle/replacement 5–7 s), also 10 s

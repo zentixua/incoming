@@ -3,8 +3,7 @@
 The bench captures one Incoming version in identical scenes of real strikes, comparing it with a baseline
 (PRs: `main` head with a green build; acceptance and one-off comparisons: a release) captured as a pair in
 the same session: CPU/GPU frame time by render stage, server tick, reviewer frames. It runs once before a release
-whose changes can alter frame cost (render/FX code, shaders, particle or draw counts), or when Artem asks or a change's
-cost is in question (AGENTS.md, "Checks fit the change"). Below, "accepted" means the pair baseline. The sandbox
+whose changes can alter frame cost (render/FX code, shaders, particle or draw counts), or when Artem asks (AGENTS.md, "Checks fit the change"). Below, "accepted" means the pair baseline. The sandbox
 (`tools/sandbox.sh`) gives frames during work.
 
 ## Why a separate bench
