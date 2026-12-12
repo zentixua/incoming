@@ -158,7 +158,7 @@ public final class FlightTickets {
      * converging over the last {@code converge} blocks), so its strip runs from the aim within that many degrees of the
      * salvo's heading plus the lane's angle, atan(halfWidth / converge): the strips of every bearing in that fan load at
      * most this many (sampled over headings and aim positions within the chunk; {@code ApproachCapTest} plans salvos
-     * with the launch's routes against it). A cap of two strips (620 chunks) leaves a round of a watched four-round
+     * with the launch's routes against it). A smaller cap, such as two strips (620 chunks), leaves a round of a watched four-round
      * salvo to enter partway along a neighbour's strip, 250–390 blocks out, in about one salvo of three ({@code
      * missileSalvoEntersWorldAtApproachEdge}). A salvo spread around its point, a moving target or waypoints within the
      * leg can load more than the fan: a strip that does not fit is refused. Another strike's strips fit beside a salvo

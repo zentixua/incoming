@@ -164,19 +164,20 @@ public final class Route {
     /**
      * How a craft turns, for {@link #flown}: turn radius, roll-in distance before the turn ({@link
      * WeaponSpec.Envelope#onset}), and its target reapproach ({@link Autopilot.Reapproach}): a target inside the turn
-     * circle by more than {@code margin}, beyond {@code reattackMin} horizontally, is flown past and come back to;
-     * {@code extending}: the autopilot already flies past it. Within {@code reattackMin} the dive takes the target unless
-     * it is not yet {@code committed} and cannot reach it ({@link Autopilot#diveReaches}) from path angle {@code pitch}
-     * (degrees, positive down) and {@code below} blocks above it; then it too is flown past and come back to.
+     * circle by more than {@code margin}, beyond {@link #band} horizontally, is flown past and come back to;
+     * {@code extending}: the autopilot already flies past it. Within the band the dive takes the target unless it is not
+     * yet {@code committed} and cannot reach it, one {@code lead} on ({@link Autopilot#diveReaches}), from path angle
+     * {@code pitch} (degrees, positive down) and {@code below} blocks above it; then it too is flown past and come back
+     * to, down to {@code reattackMin}.
      */
     public record Turning(double radius, double onset, double reattackMin, double lead, double margin, boolean extending, boolean committed, double pitch,
                           double below) {
-        /** Turns of {@code radius}, no reapproach (a bomber's release, a loitering orbit). */
         /** Range within which the reapproach asks whether the dive reaches the target ({@code Autopilot.next}). */
         double band() {
             return committed ? reattackMin : reattackMin + lead;
         }
 
+        /** Turns of {@code radius}, no reapproach (a bomber's release, a loitering orbit). */
         public static Turning of(double radius) {
             return new Turning(radius, 0, Double.POSITIVE_INFINITY, 0, 0, false, true, 0, 0);
         }

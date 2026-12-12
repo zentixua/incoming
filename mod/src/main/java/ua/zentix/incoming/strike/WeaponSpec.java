@@ -1302,8 +1302,8 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * Shahed: 2 g sustained (est.: no load factor of the Shahed-136 is published; a propeller delta-wing cruise drone),
      * the 128-block turn at 50 m/s, banked up to atan 2 = 63°; 11.9 g in the dive (game value, not physical); rolls at
      * 190°/s (its turn builds in under half a second); response 0.15 s; load onset 25 g/s (est.: its whole dive load
-     * builds in half a second, the nose pitching in at up to 280 °/s² at cruise speed instead of a step of 0.28 of the
-     * load in the first tick; slower onsets overshoot dives committed late, coming on course near the aim); climbs up to 15°. Engine recovers speed over ~20 ticks (0.05 fraction/tick: the climb speed loss is a look, ~13 % at 15°,
+     * builds in half a second, the nose pitching in at up to 280 °/s² at cruise speed where the lag alone steps by 0.28 of
+     * the load in the first tick; slower onsets overshoot dives committed late, coming on course near the aim); climbs up to 15°. Engine recovers speed over ~20 ticks (0.05 fraction/tick: the climb speed loss is a look, ~13 % at 15°,
      * {@link Handling#TRADE}), acceleration capped at 0.057 blocks/tick².
      */
     static final Handling DRONE_HANDLING = new Handling(2, 11.9, Steering.BANK, 0.5, 190, 0.15, 25, 15, 12, 0.057, 0.05);

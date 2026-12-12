@@ -15,8 +15,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * tick to tick) stays within what the airframe's load onset rate gives at its speed, j / v (plus the turn the same
  * load gains as the speed changes, a·Δv / v²)
  * ({@link WeaponSpec.Handling#loadRate}), over whole flights from every side, direct and routed, flat and hilly.
- * Before the onset rate the first dive tick alone took 0.283 of the whole dive load at once (the first-order lag's own
- * step): 510 °/s².
+ * Without the rate (the lag alone) the first dive tick takes 0.283 of the whole dive load at once, ~760 °/s² at cruise
+ * speed.
  */
 class DiveOnsetTest {
     private static final int FLIGHTS = 300;

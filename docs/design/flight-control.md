@@ -64,7 +64,7 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
   missile's pop-up and the Shahed's dive start only on course (`Autopilot.onCourse`: heading error within one course
   loop of turn).
 - **Load onset rate.** The first-order lag alone steps the pitch rate by f·a_c/v in the first tick of a new command
-  (f = 1 − e^(−1/τ)): a Shahed-136 committing its 11.9 g dive pitched in at 510 °/s² at once. Two lags in series
+  (f = 1 − e^(−1/τ)): a Shahed-136 committing its 11.9 g dive would take 0.283 of it in one tick, ~760 °/s² of pitch acceleration at cruise speed. Two lags in series
   (critically damped second order) cut that step by only ~15 % at τ = 3 ticks, so the airframe declares a load onset
   rate (`Handling.loadRate`, g/s; NaN: the lag alone): the acceleration changes by at most j a tick, the pitch rate by
   at most j/v (`DiveOnsetTest`). A large command then builds over a ramp, and every distance counted one response on
