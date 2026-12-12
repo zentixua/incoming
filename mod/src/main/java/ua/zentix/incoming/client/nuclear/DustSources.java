@@ -1,6 +1,7 @@
 package ua.zentix.incoming.client.nuclear;
 
 import net.minecraft.world.phys.Vec3;
+import org.joml.FrustumIntersection;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.fx.layer.DustWallPass;
 import ua.zentix.incoming.client.fx.layer.PallPass;
@@ -19,8 +20,9 @@ import java.util.WeakHashMap;
  * (the pall keeps the mushroom, the Wilson shell and fire smoke). Dust OFF draws none ({@link #wanted}).
  * <p>
  * Builds the pass's inputs per frame ({@link DustWallPass.Frame}): the detonations whose dust is still on their table, nearest
- * first, at most {@link DustWallPass#MAX_SOURCES}; per source the whole-lifetime law table ({@link PallField#lifetime}, built once),
- * the frame inputs, its terrain map and its committed ground material.
+ * first, at most {@link DustWallPass#MAX_SOURCES} (with more, those whose dust can reach the view first: {@link #rank}); per
+ * source the whole-lifetime law table ({@link PallField#lifetime}, built once), the frame inputs, its terrain map and its
+ * committed ground material.
  */
 public final class DustSources {
     private DustSources() {}
@@ -104,14 +106,19 @@ public final class DustSources {
     private static final float[] GLOW = new float[8];
     /** Per-frame scratch (client thread): the frame's drawn sources, a source's surge, fire colours, the eye's column. */
     private static final List<ClientNuclear.Active> DRAWN = new ArrayList<>();
+    /** The frame order key of each eligible source ({@link #rank}). */
+    private static final it.unimi.dsi.fastutil.objects.Object2DoubleOpenHashMap<ClientNuclear.Active> RANK = new it.unimi.dsi.fastutil.objects.Object2DoubleOpenHashMap<>();
     private static final double[] SURGE = new double[3], COLUMN = new double[2];
     private static final float[] FIRE_COLOUR = new float[3], LIT = new float[3];
 
     /**
      * The dust wave's inputs for this frame into {@code f.dustWall} (frame light already in {@code f}); false — no source (none
      * visible, dust OFF, or the pass not ready: the latter warns after {@link #UNDRAWN_FRAMES} frames, once per detonation).
+     * {@code frustum}: the view's eye-relative frustum (no far plane); {@code bottom}, {@code top}: the world's bottom and top (y),
+     * the vertical reach of a source's ground ({@link #inView}).
      */
-    static boolean frame(List<ClientNuclear.Active> all, Vec3 eye, float partial, PallPass.Frame f) {
+    static boolean frame(List<ClientNuclear.Active> all, Vec3 eye, float partial, PallPass.Frame f, FrustumIntersection frustum,
+                         double bottom, double top) {
         DustWallPass.Frame w = f.dustWall;
         w.active = false;
         w.count = 0;
@@ -132,11 +139,14 @@ public final class DustSources {
             summary(drawn, w);
             return false;
         }
-        drawn.sort(Comparator.comparingDouble(a -> outside(a, eye, partial)));
-        if (drawn.size() > DustWallPass.MAX_SOURCES && !warnedCap) {
+        boolean over = drawn.size() > DustWallPass.MAX_SOURCES;
+        RANK.clear();
+        for (ClientNuclear.Active a : drawn) RANK.put(a, rank(outside(a, eye, partial), over && inView(a, eye, partial, frustum, bottom, top), over));
+        drawn.sort(Comparator.comparingDouble(RANK::getDouble));
+        if (over && !warnedCap) {
             warnedCap = true;
-            Incoming.LOG.warn("Nuclear dust wave: {} detonations' dust in view, the nearest {} drawn (once per session)", drawn.size(),
-                    DustWallPass.MAX_SOURCES);
+            Incoming.LOG.warn("Nuclear dust wave: {} detonations' dust on the map, {} drawn: those reaching the view first, nearest first "
+                    + "(once per session)", drawn.size(), DustWallPass.MAX_SOURCES);
         }
         // the haze level alone once every drawn source's youngest dust is past the textured level's window (dwTextured: 0 from
         // 60 s): the next frame's march takes a quarter of the rays
@@ -245,6 +255,70 @@ public final class DustSources {
         return seconds(a, partial) > last + 60;
     }
 
+    /**
+     * Frame order key of a source ({@link #frame}: ascending) whose dust edge is {@code outside} blocks from the eye: nearest first;
+     * with more sources than the pass draws ({@code over}), every source whose dust can reach the view ({@code inView},
+     * {@link #inView}) before any that cannot. Dust wholly outside the view is on no view ray (march, pall limit, quad and probe
+     * reads all go along view rays), so a slot it took from dust in front of the camera left that dust undrawn: 22 bursts spread
+     * over a map drew the nearest 16, the ones beside and behind the camera among them. With no more sources than slots the order
+     * stays nearest first and the view changes nothing.
+     */
+    static double rank(double outside, boolean inView, boolean over) {
+        return over && !inView ? OUT_OF_VIEW + outside : outside;
+    }
+
+    /** Order offset of a source with no dust in view ({@link #rank}): beyond any distance on a map. */
+    static final double OUT_OF_VIEW = 1e12;
+
+    /**
+     * Whether source a's dust can reach the view ({@code frustum}: eye-relative, sides and near plane): the bound of the slab and disc
+     * the march clips each ray to ({@code dustwall.glsl} {@code dwRaySpan}: front radius + 4 blocks + the oldest dust's drift
+     * around ground zero), from the world's bottom to its top plus the dust envelope over the ground ({@link #envelope}). The bound
+     * holds all the dust a ray can find, so a source counted out of view has none on screen.
+     */
+    static boolean inView(ClientNuclear.Active a, Vec3 eye, float partial, FrustumIntersection frustum, double bottom, double top) {
+        double t = seconds(a, partial);
+        double r = a.d.blocks(a.wall.shock(t)) + 4 + a.d.blocks(a.d.windSpeed()) * PallField.DRIFT * a.d.scale() * Math.max(t, 0);
+        return inView(a.d.burst().x - eye.x, a.d.burst().z - eye.z, r, bottom - 1 - eye.y,
+                Math.max(top, a.d.groundY()) + envelope(a, t, ticks(a, partial)) - eye.y, frustum);
+    }
+
+    /**
+     * Whether the upright box over the disc of radius {@code r} around eye-relative ({@code x}, {@code z}), heights {@code lo}..{@code hi}
+     * from the eye, meets {@code frustum}'s sides and near plane (dust is drawn to any distance: no far plane).
+     */
+    static boolean inView(double x, double z, double r, double lo, double hi, FrustumIntersection frustum) {
+        return frustum.intersectAab((float) (x - r), (float) lo, (float) (z - r), (float) (x + r), (float) hi, (float) (z + r), SIDES_AND_NEAR) < 0;
+    }
+
+    /** Frustum planes but the far one ({@link #inView}). */
+    private static final int SIDES_AND_NEAR = FrustumIntersection.PLANE_MASK_NX | FrustumIntersection.PLANE_MASK_PX
+            | FrustumIntersection.PLANE_MASK_NY | FrustumIntersection.PLANE_MASK_PY | FrustumIntersection.PLANE_MASK_NZ;
+
+    /**
+     * Source a's dust envelope over the ground at dust age {@code t}, blocks ({@code dwLoad} {@code DwRing.z}, the march's slab top over
+     * the relief): the drawn layer top over {@link DustWallPass#TOP_OVER_LAYER}, or the base surge's at detonation ticks {@code ticks}.
+     */
+    private static double envelope(ClientNuclear.Active a, double t, double ticks) {
+        a.pall.surge(ticks, SURGE);
+        return Math.max(layerTop(table(a), a.pall.lifetimeEnd(), t) * DustWallPass.TOP_OVER_LAYER + 6, SURGE[0] > 0 ? SURGE[1] * 1.3 + 6 : 0);
+    }
+
+    /** The drawn layer top of a source's law table {@code table} with life end {@code end} at dust age {@code t}: its highest node now. */
+    private static double layerTop(float[] table, double end, double t) {
+        int n = DustWallPass.NODES;
+        double top = 0;
+        for (int j = 0; j < n; j++) {
+            double age = t - table[4 * j];
+            if (age <= 0) continue;
+            // the layer top at this node now: the age node just above its age (the top grows with age)
+            double u = Math.min(Math.log1p(age / PallField.AGE0) / Math.log1p(end / PallField.AGE0) * (PallField.AGES - 1), PallField.AGES - 1);
+            int k = (int) Math.min(Math.ceil(u), PallField.AGES - 1);
+            top = Math.max(top, table[4 * ((1 + k) * n + j)]);
+        }
+        return top;
+    }
+
     /** How far the eye is outside a's dust (along the ground), blocks; 0 — inside. Nearest first in the frame. */
     private static double outside(ClientNuclear.Active a, Vec3 eye, float partial) {
         double t = seconds(a, partial);
@@ -280,15 +354,7 @@ public final class DustSources {
         s.id = a;
         s.table = table;
         double end = a.pall.lifetimeEnd(), reach = a.pall.reach();
-        double top = 0;
-        for (int j = 0; j < n; j++) {
-            double age = t - table[4 * j];
-            if (age <= 0) continue;
-            // the layer top at this node now: the age node just above its age (the top grows with age)
-            double u = Math.min(Math.log1p(age / PallField.AGE0) / Math.log1p(end / PallField.AGE0) * (PallField.AGES - 1), PallField.AGES - 1);
-            int k = (int) Math.min(Math.ceil(u), PallField.AGES - 1);
-            top = Math.max(top, table[4 * ((1 + k) * n + j)]);
-        }
+        double top = layerTop(table, end, t);
         float[] p = s.params;
         float ex = (float) (eye.x - d.burst().x), ey = (float) (eye.y - d.groundY()), ez = (float) (eye.z - d.burst().z);
         double front = d.blocks(a.wall.shock(t));
