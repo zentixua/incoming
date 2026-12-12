@@ -77,20 +77,14 @@ public final class DroneAutopilot {
      */
     public void save(CompoundTag tag) {
         tag.putDouble("cruise_alt", cruiseAlt);
-        CompoundTag r = new CompoundTag();
-        reapproach.save(r);
-        tag.put("reapproach", r);
-        CompoundTag s = new CompoundTag();
-        sight.save(s);
-        tag.put("sight", s);
+        Autopilot.saveApproach(tag, reapproach, sight);
         tag.putBoolean("over_obstacle", overObstacle);
         if (obstacleTop != Double.NEGATIVE_INFINITY) tag.putDouble("obstacle_top", obstacleTop);
     }
 
     public void load(CompoundTag tag) {
         cruiseAlt = tag.getDouble("cruise_alt");
-        reapproach.load(tag.getCompound("reapproach"));
-        sight.load(tag.getCompound("sight"));
+        Autopilot.loadApproach(tag, reapproach, sight);
         overObstacle = tag.getBoolean("over_obstacle");
         obstacleTop = tag.contains("obstacle_top") ? tag.getDouble("obstacle_top") : Double.NEGATIVE_INFINITY;
     }

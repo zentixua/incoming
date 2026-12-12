@@ -1869,9 +1869,10 @@ public final class StrikeGameTests {
                 + fromArg(from)) == 4, "salvo of 4 not admitted");
         Map<UUID, Double> entered = new LinkedHashMap<>();
         Set<UUID> seen = new HashSet<>();
-        int[] most = {0};
+        int[] most = {0, 0};
         h.onEachTick(() -> {
             most[0] = Math.max(most[0], FlightTickets.approachChunks(level));
+            most[1] = Math.max(most[1], FlightTickets.approachAreas(level));
             for (StrikeProjectile p : VirtualFlights.get(level).flights()) if (p instanceof CruiseMissileEntity) seen.add(p.getUUID());
             for (CruiseMissileEntity m : level.getEntities(EntityTypeTest.forClass(CruiseMissileEntity.class), m -> !m.isRemoved() && !m.isVirtual())) {
                 // in the world after flying outside it: where it came back
@@ -1884,8 +1885,8 @@ public final class StrikeGameTests {
                             + seen.stream().filter(id -> findProjectile(level, id) != null).count());
             // the strips' load on the server tick (chunks pregenerated: loading and ticking, not generation)
             long[] times = level.getServer().getTickTimesNanos();
-            Incoming.LOG.info("SALVO-APPROACH entered at {} blocks; strips loaded at most {} chunks; server tick mean {} ms, max {} ms of the last {}",
-                    entered.values().stream().map(d -> String.format(Locale.ROOT, "%.0f", d)).toList(), most[0],
+            Incoming.LOG.info("SALVO-APPROACH entered at {} blocks; strips loaded at most {} chunks in {} areas; server tick mean {} ms, max {} ms of the last {}",
+                    entered.values().stream().map(d -> String.format(Locale.ROOT, "%.0f", d)).toList(), most[0], most[1],
                     String.format(Locale.ROOT, "%.2f", Arrays.stream(times).average().orElse(0) / 1e6),
                     String.format(Locale.ROOT, "%.2f", Arrays.stream(times).max().orElse(0) / 1e6), times.length);
             // the strip's 3×3 ticking squares end some 24 blocks past its last centre: held, a missile enters 512–540 out

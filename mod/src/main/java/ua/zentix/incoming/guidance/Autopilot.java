@@ -224,7 +224,26 @@ public final class Autopilot {
     public static boolean onCourse(Craft c, Bearing toNav, Turn turn) {
         Vec3 f = c.flight().forward();
         double vh = c.speed() * Math.sqrt(f.x * f.x + f.z * f.z);
-        return Math.abs(Mth.wrapDegrees(toNav.yaw() - c.flight().yaw())) <= turn.ticks() * turn.envelope().rate(vh);
+        // The envelope the turn flies now: a dive still handing over (FlightController.flown) turns by its own.
+        WeaponSpec.Envelope e = c.flight().flying(turn.envelope());
+        double ticks = turn.ticks() * e.lag() / turn.envelope().lag();
+        return Math.abs(Mth.wrapDegrees(toNav.yaw() - c.flight().yaw())) <= ticks * e.rate(vh);
+    }
+
+    /** Saves the approach decisions every guided law keeps ({@link Reapproach}, {@link Sightline}) under one layout. */
+    static void saveApproach(CompoundTag tag, Reapproach reapproach, Sightline sight) {
+        CompoundTag r = new CompoundTag();
+        reapproach.save(r);
+        tag.put("reapproach", r);
+        CompoundTag s = new CompoundTag();
+        sight.save(s);
+        tag.put("sight", s);
+    }
+
+    /** Loads what {@link #saveApproach} saved. */
+    static void loadApproach(CompoundTag tag, Reapproach reapproach, Sightline sight) {
+        reapproach.load(tag.getCompound("reapproach"));
+        sight.load(tag.getCompound("sight"));
     }
 
     // ---------------------------------------------------------------- straight target approach
@@ -246,7 +265,7 @@ public final class Autopilot {
 
     /**
      * Ticks for the nose to pitch from its current pitch to the line to {@code aim} within the dive envelope {@code dive}
-     * at {@code speed}: the response lag, then the turn at the envelope's rate a / v. A target behind (beyond the plane
+     * at {@code speed}: the response delay ({@link WeaponSpec.Envelope#delay}), then the turn at the envelope's rate a / v. A target behind (beyond the plane
      * across heading) has a line past vertical: 180° − angle below horizon.
      */
     static double turnTicks(Craft c, Vec3 aim, Bearing toAim, WeaponSpec.Envelope dive) {
@@ -254,7 +273,7 @@ public final class Autopilot {
         boolean behind = (aim.x - pos.x) * f.x + (aim.z - pos.z) * f.z < 0;
         double los = behind ? 180 - toAim.pitch() : toAim.pitch();
         double turn = Math.max(0, los - c.flight().pitch());
-        return dive.lag() + turn / dive.rate(c.speed());
+        return dive.delay(dive.accel()) + turn / dive.rate(c.speed());
     }
 
     /**
@@ -281,7 +300,7 @@ public final class Autopilot {
      */
     static boolean lastChance(Craft c, Vec3 aim, Bearing toAim, WeaponSpec.Envelope dive, double diveSpeed) {
         double off = Math.min(90, offNose(c, aim));
-        double v = Math.max(diveSpeed, c.speed()), lead = v * dive.lag();
+        double v = Math.max(diveSpeed, c.speed()), lead = v * dive.delay(dive.accel());
         if (2 * v * v * Math.sin(Math.toRadians(off)) >= dive.accel() * Math.max(toAim.distance() - lead, 1)) return true;
         double path = c.flight().pitch();
         if (path + 2 * off <= FlightController.MAX_PITCH) return false;
@@ -446,7 +465,7 @@ public final class Autopilot {
      */
     static double reaction(double speed, WeaponSpec.Handling h) {
         WeaponSpec.Envelope e = h.cruise();
-        double ticks = e.lag() * (1 + FlightController.PATH * (1 + FlightController.HEIGHT));
+        double ticks = e.delay(e.accel() * PULL_SHARE) + e.lag() * FlightController.PATH * (1 + FlightController.HEIGHT);
         double radius = e.radius(speed) / PULL_SHARE;
         return speed * ticks + radius * Math.tan(Math.toRadians(h.climbAngle() * CLIMB_SHARE / 2));
     }

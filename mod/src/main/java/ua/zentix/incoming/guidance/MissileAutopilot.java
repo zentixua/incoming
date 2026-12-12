@@ -46,18 +46,12 @@ public final class MissileAutopilot {
      * made from the save at every edge of ticking chunks ({@code VirtualFlights.park}).
      */
     public void save(CompoundTag tag) {
-        CompoundTag r = new CompoundTag();
-        reapproach.save(r);
-        tag.put("reapproach", r);
-        CompoundTag s = new CompoundTag();
-        sight.save(s);
-        tag.put("sight", s);
+        Autopilot.saveApproach(tag, reapproach, sight);
         if (!Double.isNaN(arrival)) tag.putDouble("arrival", arrival);
     }
 
     public void load(CompoundTag tag) {
-        reapproach.load(tag.getCompound("reapproach"));
-        sight.load(tag.getCompound("sight"));
+        Autopilot.loadApproach(tag, reapproach, sight);
         arrival = tag.contains("arrival") ? tag.getDouble("arrival") : Double.NaN;
     }
 
@@ -181,7 +175,7 @@ public final class MissileAutopilot {
     private double commit(Craft c, Vec3 aim, Bearing b) {
         WeaponSpec.Envelope dive = air.handling().dive();
         double v = c.speed(), vd = Math.max(air.diveSpeed(), v), pitch = c.flight().pitch();
-        double lead = v * dive.lag(), down = Math.toRadians(pitch);
+        double lead = v * dive.delay(dive.accel()), down = Math.toRadians(pitch);
         double[] line = FlightController.arrivalLine(b.horizontal() - lead * Math.cos(down), c.position().y - aim.y - lead * Math.sin(down),
                 pitch, dive.radius(vd));
         if (line == null) return Math.min(air.impactAngle(), b.pitch());

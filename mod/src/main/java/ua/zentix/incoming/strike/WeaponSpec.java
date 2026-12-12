@@ -1,5 +1,6 @@
 package ua.zentix.incoming.strike;
 
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
@@ -480,7 +481,7 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
             double commitX = line * Math.cos(iota) + rd * (Math.sin(iota) + Math.sin(gamma));
             double commitH = line * Math.sin(iota) + rd * (Math.cos(gamma) - Math.cos(iota));
             double climb = Math.max(0, commitH - cruiseHeight(x) - r * (1 - Math.cos(gamma))) / Math.tan(gamma);
-            double delay = v * cruise.lag() * (1 + ua.zentix.incoming.guidance.FlightController.PATH);
+            double delay = v * (cruise.delay(cruise.accel()) + cruise.lag() * ua.zentix.incoming.guidance.FlightController.PATH);
             return delay + r * Math.sin(gamma) + climb + commitX;
         }
 
@@ -535,7 +536,39 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * first-order lag
      * @param steering how the airframe turns sideways ({@link Steering})
      */
-    public record Envelope(double accel, double roll, double lag, Steering steering, double floor) {
+    public record Envelope(double accel, double roll, double lag, double jerk, Steering steering, double floor) {
+        /**
+         * Acceleration after one tick of response from {@code current} toward {@code command}, blocks/tick²: the
+         * first-order lag ({@link #follow}), changing by at most {@link #jerk} a tick (the load onset rate,
+         * {@link Handling#loadRate}). The pitch rate a / v then changes by at most jerk / v a tick: the nose takes up a
+         * new load smoothly instead of stepping a share of it in the first tick.
+         */
+        public double respond(double current, double command) {
+            return current + Mth.clamp((command - current) * follow(), -jerk, jerk);
+        }
+
+        /**
+         * Mean delay of the response to a step of {@code change} blocks/tick² in the command, ticks: the area between
+         * command and response over the step. Within the onset rate's reach (change ≤ jerk·τ) the plain lag τ; above
+         * it the ramp first, change / (2·jerk) + jerk·τ² / (2·change) (continuous at change = jerk·τ). Every distance
+         * the law counts "one response on" (turn onset, waypoint lead, dive deadline, pop-up delay) takes this.
+         */
+        public double delay(double change) {
+            double c = Math.abs(change), knee = jerk * lag;
+            if (!(c > knee)) return lag;
+            return c / (2 * jerk) + jerk * lag * lag / (2 * c);
+        }
+
+        /**
+         * Path the present acceleration {@code current} still turns while it eases to zero, in ticks of its present
+         * rate: the lag's (1 − f)/f, behind a ramp at {@link #jerk} where the lag would ease faster than that.
+         */
+        public double coast(double current) {
+            double c = Math.abs(current), f = follow(), knee = jerk / f, tail = (1 - f) / f;
+            if (!(c > knee)) return tail;
+            return ((c * c - knee * knee) / (2 * jerk) + knee * tail) / c;
+        }
+
         /**
          * Largest nose-down (pushing) acceleration in the pitch plane at pitch {@code pitch}° (> 0 nose down),
          * blocks/tick²: the load limit, and for a bank-to-turn cruise envelope the push that keeps the lift at
@@ -575,13 +608,14 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
          * {@link #onset(double)} for a craft whose turn built up is that of a level turn banked {@code bank}° into it
          * ({@code FlightController.turnBank}; negative: turning the other way):
          * the heading the roll-in from φ to the sustained bank Φ at the roll rate p loses against an instant turn,
-         * (Φ − φ)² / (2pΦ), and the lag's share of what is left to roll, τ·(Φ − φ)/Φ; none at the sustained bank. A
-         * skid-to-turn airframe rolls nothing: the lateral acceleration builds with the lag alone, v·τ.
+         * (Φ − φ)² / (2pΦ), and the response's share of what is left to roll, {@link #delay}(a)·(Φ − φ)/Φ; none at the sustained bank. A
+         * skid-to-turn airframe rolls nothing: the lateral acceleration builds with the response alone, v·{@link #delay}(a).
          */
         public double onset(double speed, double bank) {
-            if (steering == Steering.SKID) return speed * lag;
+            double response = delay(accel);
+            if (steering == Steering.SKID) return speed * response;
             double full = bank(), left = Math.max(0, full - bank);
-            return speed * (left * left / (2 * roll * full) + lag * left / full);
+            return speed * (left * left / (2 * roll * full) + response * left / full);
         }
 
         /** Fastest turn of the path at {@code speed}, °/tick: a / v. */
@@ -629,6 +663,9 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * no faster about a near-vertical path (every airframe)
      * @param response airframe and autopilot response time constant τ, s ({@link Envelope#lag}); the guidance loops
      * run a fixed multiple of it slower ({@code guidance.FlightController})
+     * @param loadRate load onset rate, g/s (the g-onset rate of aviation): the load builds at most this fast
+     * ({@link Envelope#jerk}), so the pitch and turn rates change by at most loadRate·g / v per second; NaN: the
+     * response time alone bounds it
      * @param climbAngle maximum climb angle, ° (climb rate: v · sin angle)
      * @param descentAngle maximum route descent angle, °
      * @param accel maximum engine speed gain, blocks/tick²
@@ -636,11 +673,11 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * engine raises speed no faster than {@code accel}; above, drag removes excess
      */
     public record Handling(double load, double diveLoad, Steering steering, double liftFloor, double rollRate, double response,
-                           double climbAngle, double descentAngle, double accel, double relax, @Nullable Loiter loiter,
+                           double loadRate, double climbAngle, double descentAngle, double accel, double relax, @Nullable Loiter loiter,
                            @Nullable Bombing bombing) {
         public Handling(double load, double diveLoad, Steering steering, double liftFloor, double rollRate, double response,
-                        double climbAngle, double descentAngle, double accel, double relax) {
-            this(load, diveLoad, steering, liftFloor, rollRate, response, climbAngle, descentAngle, accel, relax, null, null);
+                        double loadRate, double climbAngle, double descentAngle, double accel, double relax) {
+            this(load, diveLoad, steering, liftFloor, rollRate, response, loadRate, climbAngle, descentAngle, accel, relax, null, null);
         }
 
         /** Route, terrain-following and pop-up limits ({@link #load}; the push within {@link #liftFloor}). */
@@ -664,7 +701,9 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
         }
 
         private Envelope envelope(double n, Steering steering, double floor) {
-            return new Envelope(n * ua.zentix.incoming.guidance.Ballistics.GRAVITY, rollRate / 20, response * 20, steering, floor);
+            double g = ua.zentix.incoming.guidance.Ballistics.GRAVITY;
+            double jerk = Double.isNaN(loadRate) ? Double.POSITIVE_INFINITY : loadRate * g / 20;
+            return new Envelope(n * g, rollRate / 20, response * 20, jerk, steering, floor);
         }
 
         /** Sustained turn radius at {@code speed} blocks/tick, blocks: v² / (n·g). */
@@ -1259,17 +1298,18 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     /**
      * Shahed: 2 g sustained (est.: no load factor of the Shahed-136 is published; a propeller delta-wing cruise drone),
      * the 128-block turn at 50 m/s, banked up to atan 2 = 63°; 11.9 g in the dive (game value, not physical); rolls at
-     * 190°/s (its turn builds in under half a second); response 0.15 s; climbs up to 15°. Engine recovers speed over ~20 ticks (0.05 fraction/tick: the climb speed loss is a look, ~13 % at 15°,
+     * 190°/s (its turn builds in under half a second); response 0.15 s; load onset 15 g/s (est.: its whole dive load
+     * builds in 0.8 s, the nose pitching in at up to 170 °/s² at cruise speed, not a step); climbs up to 15°. Engine recovers speed over ~20 ticks (0.05 fraction/tick: the climb speed loss is a look, ~13 % at 15°,
      * {@link Handling#TRADE}), acceleration capped at 0.057 blocks/tick².
      */
-    static final Handling DRONE_HANDLING = new Handling(2, 11.9, Steering.BANK, 0.5, 190, 0.15, 15, 12, 0.057, 0.05);
+    static final Handling DRONE_HANDLING = new Handling(2, 11.9, Steering.BANK, 0.5, 190, 0.15, 15, 15, 12, 0.057, 0.05);
 
     /**
      * Cruise missile: 4.5 g sustained, 10 g in the dive (chosen game values: no load factor of a Tomahawk or Kh-101 is
      * published; turn radius ~580 blocks at 160 m/s, bank up to 77°); rolls at 90°/s, response 0.15 s (est.); climb
      * up to 20° (also popup); turbine accelerates up to 0.4 blocks/tick².
      */
-    static final Handling MISSILE_HANDLING = new Handling(4.5, 10, Steering.BANK, 0.5, 90, 0.15, 20, 12, 0.4, 0.2775);
+    static final Handling MISSILE_HANDLING = new Handling(4.5, 10, Steering.BANK, 0.5, 90, 0.15, Double.NaN, 20, 12, 0.4, 0.2775);
 
     /**
      * Lancet: 3 g sustained (est.: no load factor of the Lancet-3 is published), the 35-block turn at 32 m/s; 22.8 g in
@@ -1277,7 +1317,7 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * are a cruciform airframe that takes lateral load without rolling ({@link Steering#SKID}); rolls about a
      * near-vertical path at 400°/s, response 0.1 s (est.: the dive corrects at camera rate, a small airframe).
      */
-    static final Handling LOITER_HANDLING = new Handling(3, 22.8, Steering.SKID, Double.NaN, 400, 0.1, 15, 12, 0.1, 0.08,
+    static final Handling LOITER_HANDLING = new Handling(3, 22.8, Steering.SKID, Double.NaN, 400, 0.1, Double.NaN, 15, 12, 0.1, 0.08,
             new Loiter(1.2, 0.25, 0.58, 140, 25, 20, 0.8, 0.4, 30, 15, 40, 30, 15, 40), null);
 
     /**
@@ -1285,7 +1325,7 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * 160°/s, response 0.25 s; climbs and descends at up to 6° (a heavy bomber's level change and departure climb,
      * est.); heavy, slow speed change.
      */
-    static final Handling BOMBER_HANDLING = new Handling(8.55, 8.55, Steering.BANK, 0.5, 160, 0.25, 6, 6, 0.02, 0.02, null,
+    static final Handling BOMBER_HANDLING = new Handling(8.55, 8.55, Steering.BANK, 0.5, 160, 0.25, Double.NaN, 6, 6, 0.02, 0.02, null,
             new Bombing(20, 400, 60, 20, 40));
 
     /**
