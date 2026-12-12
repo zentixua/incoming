@@ -236,13 +236,19 @@ public final class RuinSettleGameTests {
         clearedPass(h, true);
     }
 
+    /** Runs of {@link #clearedPass} so far: each its own place. */
+    private static final java.util.concurrent.atomic.AtomicInteger CLEARED_RUNS = new java.util.concurrent.atomic.AtomicInteger();
+
     private static void clearedPass(GameTestHelper h, boolean restart) {
         StrikeGameTests.gameSpeed(h);
         ServerLevel level = h.getLevel();
         ChunkPos pad = new ChunkPos(h.absolutePos(new BlockPos(32, 1, 32)));
         NuclearEvents events = NuclearEvents.get(level);
         int id = events.nextId();
-        DiskFixture probe = DiskFixture.traced(level, new ChunkPos(pad.x + (restart ? 300 : 260), pad.z + 260), id);
+        // each run its own place, 64 chunks apart (zone about 8 chunks around, the far chunk up to 16 east): repeated copies
+        // (-PgametestRepeat) sit on platforms 4 chunks apart, and a copy's settlement loaded an earlier copy's fixture chunk
+        // on disk inside its zone and waited for it past the timeout (1 of 40)
+        DiskFixture probe = DiskFixture.traced(level, new ChunkPos(pad.x + (restart ? 300 : 260), pad.z + 260 + 64 * CLEARED_RUNS.getAndIncrement()), id);
         Detonation geometry = probe.d;
         // the far chunk: east, inside the ruin zone, at least four chunks beyond the near one, with planned changes
         DiskFixture far = null;
