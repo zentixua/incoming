@@ -4,7 +4,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
-import org.lwjgl.opengl.GL30;
 import org.lwjgl.system.MemoryUtil;
 import ua.zentix.incoming.compat.DynamicLights;
 
@@ -58,7 +57,7 @@ final class MovingLight {
             nanos = System.nanoTime() - t0;
             return;
         }
-        if (upload == null) upload = MemoryUtil.memAlloc(2 * SIZE * SIZE * SIZE);
+        if (upload == null) upload = MemoryUtil.memAlloc(OpenAir.TEXEL * SIZE * SIZE * SIZE);
         GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
         // previous box back to the light engine's light (the eye moved, or the light went out)
         if (had) write(bx, by, bz, false);
@@ -128,11 +127,13 @@ final class MovingLight {
                     if (light) block = Math.max(block, Math.round(17 * at(px + i - x, py + j - y, pz + k - z)));
                     upload.put(n++, (byte) sky);
                     upload.put(n++, (byte) Math.min(block, 255));
+                    upload.put(n++, (byte) OpenAir.stored(tx + i, ty + j, tz + k, 2));
+                    upload.put(n++, (byte) 0);
                 }
             }
         }
         upload.limit(n);
-        GL12.glTexSubImage3D(GL12.GL_TEXTURE_3D, 0, tx, ty, tz, w, h, d, GL30.GL_RG, GL11.GL_UNSIGNED_BYTE, upload);
+        GL12.glTexSubImage3D(GL12.GL_TEXTURE_3D, 0, tx, ty, tz, w, h, d, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, upload);
         uploaded += n;
     }
 
