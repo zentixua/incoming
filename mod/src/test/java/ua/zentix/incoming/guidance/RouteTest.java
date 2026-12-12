@@ -123,12 +123,13 @@ class RouteTest {
     /**
      * A target inside the turn circle beyond the reattack range is flown past until it lies a circle's reach away
      * ({@link Autopilot#turnReach}), then turned back to ({@link Autopilot.Reapproach}); within the reattack range it
-     * counts straight, the fuze covers it.
+     * counts straight only where the dive from level flight reaches it ({@link Autopilot#diveReaches}: R·(1 − sin 0) of
+     * horizontal range), else it too is flown past and come back to, unless the dive is already committed.
      */
     @Test
     void targetInsideTheCircleCountsTheReapproach() {
         double r = 580, reattack = 0.4 * r;
-        Route.Turning t = new Route.Turning(r, 0, reattack, 0, false);
+        Route.Turning t = new Route.Turning(r, 0, reattack, 0, 0, false, false, 0, Double.POSITIVE_INFINITY);
         Vec3 south = new Vec3(0, 0, 1);
         Vec3 inside = LAUNCH.add(r / 2, 0, r / 4);
         double along = r / 4, d2 = r * r / 4 + r * r / 16;
@@ -136,8 +137,17 @@ class RouteTest {
         double back = Route.flownDirect(LAUNCH.add(south.scale(out)), south, inside, Route.Turning.of(r));
         assertEquals(out + back, Route.flownDirect(LAUNCH, south, inside, t), 1e-6, "out to 2R, then the turn back");
         assertTrue(out + back > Math.PI * r, "a loop, not the straight " + Math.sqrt(d2));
+        // a Shahed-like dive from level cruise, the target far below its arc
+        Route.Turning padded = new Route.Turning(r, 0, reattack, 0, 0.2 * reattack, false, false, 0, Double.POSITIVE_INFINITY);
         Vec3 close = LAUNCH.add(reattack * 0.9, 0, 0);
-        assertEquals(reattack * 0.9, Route.flownDirect(LAUNCH, south, close, t), 1e-6, "within the reattack range: straight");
+        assertEquals(reattack * 0.9, Route.flownDirect(LAUNCH, south, close, padded), 1e-6, "within the dive's reach: straight");
+        Vec3 near = LAUNCH.add(reattack * 0.5, 0, 0);
+        double outNear = Math.sqrt(4 * r * r - reattack * reattack * 0.25);
+        double backNear = Route.flownDirect(LAUNCH.add(south.scale(outNear)), south, near, Route.Turning.of(r));
+        assertEquals(outNear + backNear, Route.flownDirect(LAUNCH, south, near, padded), 1e-6, "short of the dive's reach: out and back");
+        // a committed dive is not cancelled there: the estimate of a missile in its terminal dive must not jump to a loop
+        Route.Turning diving = new Route.Turning(r, 0, reattack, 0, 0.2 * reattack, false, true, 60, 0.5 * reattack);
+        assertEquals(reattack * 0.5, Route.flownDirect(LAUNCH, south, near, diving), 1e-6, "committed dive: straight");
     }
 
     /**
@@ -164,7 +174,7 @@ class RouteTest {
      */
     @Test
     void aimJustInsideTheCircleAfterAHairpinCountsTheFlyOut() {
-        Route.Turning t = new Route.Turning(580.5, 92.86, 232.2, 6.5, false);
+        Route.Turning t = new Route.Turning(580.5, 92.86, 232.2, 0, 6.5, false, true, 0, 0); // a missile: its pop-up takes any target within reattack range
         Vec3 aim = new Vec3(3253384.5, 0, 2073736.5);
         Vec3 rail = new Vec3(3253355.75, 0, 2074040.44).subtract(aim);
         Route route = new Route(List.of(new Vec3(3252388.14, 0, 2074112.46).subtract(aim), new Vec3(3253325.08, 0, 2074364.64).subtract(aim)), rail);
@@ -201,5 +211,24 @@ class RouteTest {
         double hairpin = Route.lead(new Vec3(0, 0, -1000), Vec3.ZERO, new Vec3(50, 0, -1000), SHAHED, e);
         assertEquals(e.radius(SHAHED) + e.onset(SHAHED), right, 1e-9);
         assertEquals(right, hairpin, 1e-9);
+    }
+
+    /**
+     * A craft turning onto its target arrives along the tangent from its turn circle ({@link Route#lineStart}): heading
+     * +x 1000 blocks from a target on +z, radius 400, the straight starts on the circle, and its line touches it.
+     */
+    @Test
+    void lineStartIsWhereTheTurnOntoTheTargetEnds() {
+        double r = 400;
+        Vec3 pos = Vec3.ZERO, target = new Vec3(0, 0, 1000);
+        Vec3 start = Route.lineStart(pos, new Vec3(1, 0, 0), target, Route.Turning.of(r));
+        Vec3 centre = new Vec3(0, 0, r);
+        assertEquals(r, Math.hypot(start.x - centre.x, start.z - centre.z), 1e-6, "on the turn circle");
+        double lx = target.x - start.x, lz = target.z - start.z, ll = Math.hypot(lx, lz);
+        double reach = Math.abs((centre.x - start.x) * lz - (centre.z - start.z) * lx) / ll;
+        assertEquals(r, reach, 1e-6, "tangent to it");
+        assertTrue(start.x > 0, "ahead of the craft, where the turn takes it");
+        // Already heading at the target: the straight starts here.
+        assertEquals(0, Route.lineStart(pos, new Vec3(0, 0, 1), target, Route.Turning.of(r)).distanceTo(pos), 1e-6);
     }
 }

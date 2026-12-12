@@ -23,6 +23,7 @@ import ua.zentix.incoming.strike.AreaLoader;
 import ua.zentix.incoming.strike.FlightTickets;
 import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.strike.VirtualFlights;
+import ua.zentix.incoming.strike.WeaponSpec;
 import ua.zentix.incoming.target.Target;
 import ua.zentix.incoming.util.Terrain;
 
@@ -86,7 +87,7 @@ public final class AreaHandoverGameTests {
         hold(p, aim, ticks);
         h.assertTrue(FlightTickets.held(level, id) == 1 + approach.size(), "target/approach not held");
         // A second projectile shares the approach: cancelling the first must preserve the other reference.
-        h.assertTrue(FlightTickets.holdApproach(level, approach, neighbour), "shared approach refused");
+        h.assertTrue(FlightTickets.holdApproach(level, approach, neighbour, FlightTickets.approachCap(WeaponSpec.MISSILE)), "shared approach refused");
         Map<ChunkPos, Set<UUID>> refs = new HashMap<>(approachRefs(level));
         List<Ticket<?>> before = areaTickets(level);
         Map<ChunkHolder, Integer> levels = holderLevels(level);
@@ -183,7 +184,7 @@ public final class AreaHandoverGameTests {
     // Use the entity's real TargetAreaHold without ticking guidance: area readiness and phase stay fixed during handovers.
     private static void hold(StrikeProjectile p, Vec3 aim, boolean ticks) {
         TargetAreaHold area = field(p, StrikeProjectile.class, "aimArea", TargetAreaHold.class);
-        area.hold((ServerLevel) p.level(), p.getUUID(), p.position(), aim, 2000, 2, ticks, 64, null, 1);
+        area.hold((ServerLevel) p.level(), p.getUUID(), p.position(), aim, 2000, 2, ticks, 64, WeaponSpec.MISSILE, null, Vec3.ZERO, Route.Turning.of(0), 1);
     }
 
     @SuppressWarnings("unchecked")
