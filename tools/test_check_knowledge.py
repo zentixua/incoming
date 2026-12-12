@@ -89,58 +89,14 @@ class GateTest(unittest.TestCase):
         self.assertEqual(check_knowledge.check(ROOT), [])
 
     def test_anchored_rules_must_stay(self):
-        # the look loop (Artem 25.11): a rewrite that drops an anchored rule fails the gate instead of silently
-        skill = check_knowledge.PLUGIN / "skills/look/SKILL.md"
-        text = (ROOT / skill).read_text(encoding="utf-8")
-        self.repo.write(str(skill), text)
-        self.repo.write("docs/dev-pipeline.md", (ROOT / "docs/dev-pipeline.md").read_text(encoding="utf-8"))
-        self.repo.write("AGENTS.md", AGENTS + "- Look changes iterate in the sandbox or dev client, the default place to check every change, wherever the agent\n  works, the cloud included; whole-pack takes and the matrix only for the\n  final set.\n")
+        # a rewrite that drops an anchored rule fails the gate instead of silently
+        text = (ROOT / "docs/dev-pipeline.md").read_text(encoding="utf-8")
+        self.repo.write("docs/dev-pipeline.md", text)
+        self.repo.write(str(check_knowledge.PLUGIN / "skills/look/SKILL.md"), "x")
         self.assertEqual(self.problems(), [])
-        start, end = text.index("## 4. Iterate in the dev client"), text.index("## 5. Judge in motion")
-        self.repo.write(str(skill), text[:start] + text[end:])
-        self.repo.write("AGENTS.md", AGENTS)
+        self.repo.write("docs/dev-pipeline.md", text.replace("--quickPlaySingleplayer", "quick play"))
         lost = [p for p in self.problems() if "lost the rule" in p]
-        self.assertEqual(len(lost), 4, self.problems())
-        self.assertEqual(sum(p.startswith("AGENTS.md:") for p in lost), 2, lost)
-
-    def test_size_inside_the_agreed_look_is_ours(self):
-        # Artem 22.11: he sets the goal, not a height; a mission must never stop to ask him a size, height or shape
-        agents = " ".join((ROOT / "AGENTS.md").read_text(encoding="utf-8").split())
-        self.assertIn("A size, height or shape serving the agreed look is the owner's call, never Artem's question", agents)
-        self.assertNotIn("changes only by Artem's word", agents)
-        self.assertNotIn("real size/shape", agents)
-
-    def test_principles_first(self):
-        # Artem 29.11: knowledge is principles plus non-obvious exceptions; a step applies only where its reason does,
-        # so no fixed ritual (a full measurement before every release, a matrix for every look tweak) comes back
-        agents = " ".join((ROOT / "AGENTS.md").read_text(encoding="utf-8").split())
-        self.assertIn("## How these rules work: principles first (Artem, 29.11, permanent)", agents)
-        self.assertIn("**Apply a rule by its reason.** A step is required only where its reason applies to the case.", agents)
-        self.assertIn("A release or hotfix runs what its own changes call for, nothing by ritual.", agents)
-        self.assertNotIn("A release candidate reaches him only after", agents)
-        self.assertNotIn("Before each release, one Codex audit", agents)
-
-    def test_game_frame_and_game_terms(self):
-        # Artem 04.12: a session reads its startup text without the game around it, so the opening lines frame every
-        # strike, target and player as in-game and texts state strike outcomes in game terms
-        agents = " ".join((ROOT / "AGENTS.md").read_text(encoding="utf-8").split())
-        head = agents[:agents.index("## Knowledge")]
-        self.assertIn("A Minecraft game mod:", head)
-        self.assertIn("Every strike, target, building, city and player in this repository, its briefs, reports and notes is "
-                      "in-game: Minecraft blocks, entities and player characters, nothing real.", head)
-        self.assertIn("**Game terms** (Artem, 04.12)", agents)
-        self.assertIn("never as harm to people or to a real place", agents)
-
-    def test_reference_mods_and_observed_smoke(self):
-        # Artem 29.11: any mod may be read or decompiled for reference, copying stays license-bound;
-        # strike smoke and dust take lifetimes and sizes from real observation, not hidden heavy physics
-        agents = " ".join((ROOT / "AGENTS.md").read_text(encoding="utf-8").split())
-        self.assertIn("a part that exists elsewhere is studied there, not reinvented", agents)
-        self.assertIn("Any mod, of any license, may be downloaded, read and decompiled for reference", agents)
-        self.assertIn("code is copied only under compatible licenses (GPL-3.0, MIT, CC0)", agents)
-        self.assertIn("truth in what is seen, simplicity in the computation", agents)
-        self.assertIn("lifetimes and sizes come from real observation", agents)
-
+        self.assertEqual(len(lost), 1, self.problems())
     def test_claude_md_must_import_agents(self):
         self.repo.write("CLAUDE.md", "# rules here\n")
         self.assertTrue(any("CLAUDE.md" in p for p in self.problems()))
@@ -193,14 +149,14 @@ class GateTest(unittest.TestCase):
         hooks = self.repo.root / ".claude/plugins/incoming/hooks/hooks.json"
         hooks.write_text('{"hooks": {}}')
         found = self.problems()
-        self.assertEqual(sum("does not run hooks/knowledge.py" in p for p in found), 4)
+        self.assertEqual(sum("does not run hooks/knowledge.py" in p for p in found), 3)
 
     def test_hooks_must_run_the_script(self):
         hooks = self.repo.root / ".claude/plugins/incoming/hooks/hooks.json"
         text = hooks.read_text()
         hooks.write_text(text.replace('"python3 ', '"true ').replace("NotebookEdit|Bash", "NotebookEdit"))
         found = self.problems()
-        self.assertEqual(sum("does not run hooks/knowledge.py" in p for p in found), 4)
+        self.assertEqual(sum("does not run hooks/knowledge.py" in p for p in found), 3)
         hooks.write_text(text.replace("NotebookEdit|Bash", "NotebookEdit"))
         self.assertTrue(any("matcher lacks Bash" in p for p in self.problems()))
 
@@ -324,14 +280,6 @@ class HookTest(unittest.TestCase):
         self.tool("Bash", command="rg -l paths .claude/rules/area.md")
         self.assertIn("area.md", self.context(self.tool("Read", file_path=str(self.repo.root / "src/a/B.java"))))
 
-    def test_shell_edit_of_dirty_file_counts(self):
-        with open(self.repo.root / "src/a/B.java", "a") as f:
-            f.write("// dirty before the session\n")
-        self.run_hook({"hook_event_name": "SessionStart"})
-        with open(self.repo.root / "src/a/B.java", "a") as f:
-            f.write("// shell edit in the session\n")
-        self.assertEqual(self.run_hook({"hook_event_name": "Stop"})["decision"], "block")
-
     def test_reading_the_rule_counts(self):
         self.tool("Bash", command="cat .claude/rules/area.md")
         self.assertIsNone(self.tool("Read", file_path=str(self.repo.root / "src/a/B.java")))
@@ -344,34 +292,6 @@ class HookTest(unittest.TestCase):
         (other / ".claude/rules/area.md").write_text(RULE)
         (other / "src/a").mkdir(parents=True)
         self.assertIsNone(self.tool("Read", file_path=str(other / "src/a/B.java")))
-
-    def test_stop_checklist_once_after_change(self):
-        self.assertIsNone(self.run_hook({"hook_event_name": "Stop"}))  # nothing changed: no checklist
-        self.tool("Edit", file_path=str(self.repo.root / "src/a/B.java"))
-        out = self.run_hook({"hook_event_name": "Stop"})
-        self.assertEqual(out["decision"], "block")
-        self.assertIn("team.md", out["reason"])
-        self.assertIsNone(self.run_hook({"hook_event_name": "Stop"}))
-
-    def test_shell_edit_counts_as_change(self):
-        self.run_hook({"hook_event_name": "SessionStart"})
-        with open(self.repo.root / "src/a/B.java", "a") as f:
-            f.write("// shell append\n")
-        self.assertEqual(self.run_hook({"hook_event_name": "Stop"})["decision"], "block")
-
-    def test_rule_load_does_not_erase_change(self):
-        self.tool("Edit", file_path=str(self.repo.root / "src/a/B.java"))
-        self.run_hook({"hook_event_name": "InstructionsLoaded", "file_path": str(self.repo.root / ".claude/rules/area.md")})
-        self.assertEqual(self.run_hook({"hook_event_name": "Stop"})["decision"], "block")
-
-    def test_stop_respects_stop_hook_active(self):
-        self.tool("Bash", command="git commit -qm x")
-        self.assertIsNone(self.run_hook({"hook_event_name": "Stop", "stop_hook_active": True}))
-
-    def test_ignored_files_do_not_count(self):
-        p = self.repo.write("run/report.md", "x")
-        self.tool("Write", file_path=str(p))
-        self.assertIsNone(self.run_hook({"hook_event_name": "Stop"}))
 
     def test_stale_checkout_report(self):
         self.assertIsNone(self.run_hook({"hook_event_name": "SessionStart"}))

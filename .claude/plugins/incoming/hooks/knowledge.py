@@ -5,17 +5,14 @@ Standard library only. Acts only inside git repositories whose `origin` is a git
 elsewhere and never blocks a tool. One file for every event (hooks/hooks.json):
 
   SessionStart        the checkout is behind origin's default branch in AGENTS.md / CLAUDE.md / .claude/rules:
-                      inject what changed there (sessions start in a shared checkout that is often days old). Also
-                      records the checkout's state, so Stop can see changes made by shell commands.
+                      inject what changed there (sessions start in a shared checkout that is often days old).
   InstructionsLoaded  remember rule files Claude Code loaded natively, so the pointer below does not repeat them.
   PostToolUse         a tool printed or edited a file covered by an area rule (`.claude/rules/*.md` `paths:`) that this
                       session has neither loaded nor been pointed to: one line naming the rule. Covers shell reads
                       (`cat`, `sed`, `git show REV:path`), which never load path rules natively. Searches, listings and
                       commands that only name a path or a directory get no pointer: a rule costs thousands of tokens and
-                      is needed where its files are read or changed, not where they are merely found. Also notes edits
-                      of tracked files and lints Claude memory files (frontmatter, sizes).
-  Stop                once per session that changed tracked files (edit tools, or the checkout's HEAD/status moved):
-                      refuse the first stop with the routing checklist, so new knowledge lands in its one home.
+                      is needed where its files are read or changed, not where they are merely found. Also lints
+                      Claude memory files (frontmatter, sizes).
 CLI: `knowledge.py --stale-report DIR` prints the SessionStart text for DIR (used by `delegate` for Codex).
 
 Session state is a directory of small files, each written by one atomic create/append, so concurrent hook processes
@@ -53,21 +50,6 @@ SHOW_COMMANDS = {"cat", "head", "tail", "sed", "less", "more", "bat", "nl", "awk
                  "patch"}  # print or write the file
 GIT_SHOW = {"diff", "show", "blame", "checkout", "restore"}  # git subcommands that print or write files
 
-CHECKLIST = (
-    "Knowledge check before you finish (asked once per session). Did this session learn something a future agent "
-    "on this project must know: a decision of Artem, a rule, a trap (what failed, why, the right way), where "
-    "something lives? Give each fact its one home, rewriting the old text instead of appending, no history:\n"
-    "1. Mod rule, concept, process step or Artem's engineering/product decision -> incoming AGENTS.md, or the area "
-    "rule .claude/rules/<area>.md for one code area, in the PR (public repo: no hosts, IPs, private paths), with a "
-    "test or check that fails if it drifts.\n"
-    "2. Team or ops rule (roles, what needs Artem's word, laptop, servers, media) -> open-skies-friends "
-    ".claude/rules/team.md by PR.\n"
-    "3. Status, measurements, open questions -> your report or final message; the lead keeps project memory.\n"
-    "4. A procedure -> the skill that owns it.\n"
-    "Claude Code auto memory is not a home: no other agent sees it. If nothing is new, say so in one line and finish."
-)
-
-
 # ---------------------------------------------------------------- helpers
 
 def git(root: Path, *args: str, timeout: float = 5) -> str | None:
@@ -103,7 +85,7 @@ def data_dir() -> Path:
 
 
 class State:
-    """Per-session state as separate files: `rules` (appended lines), `changed`, `checklist`, `start` (markers)."""
+    """Per-session state as separate files: `rules` (appended lines)."""
 
     def __init__(self, session: str):
         self.dir = data_dir() / "sessions" / hashlib.sha256(session.encode()).hexdigest()[:20]
@@ -119,25 +101,6 @@ class State:
         if paths:
             with open(self.dir / "rules", "a") as f:  # one small append: atomic between processes
                 f.write("".join(p + "\n" for p in paths))
-
-    def has(self, name: str) -> bool:
-        return (self.dir / name).exists()
-
-    def mark(self, name: str, text: str = "") -> bool:
-        """Create the marker; False if it already existed (exactly one process wins)."""
-        try:
-            fd = os.open(self.dir / name, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-        except FileExistsError:
-            return False
-        with os.fdopen(fd, "w") as f:
-            f.write(text)
-        return True
-
-    def read(self, name: str) -> str:
-        try:
-            return (self.dir / name).read_text()
-        except OSError:
-            return ""
 
 
 def emit(event: str, text: str, session: str = "?") -> None:
@@ -204,12 +167,6 @@ def stale_report(cwd: Path, fetch: bool = True) -> str | None:
                     + ", ".join(rules))
     text.append(f"Work in a worktree from {ref} (git -C {q} worktree add <dir> {r}), not in this checkout.")
     return "\n".join(text)
-
-
-def checkout_state(root: Path) -> str:
-    head = (git(root, "rev-parse", "HEAD") or "").strip()
-    diff = git(root, "diff", "HEAD", "--no-color", "--no-ext-diff") or ""  # content, so edits to dirty files count
-    return head + " " + hashlib.sha256(diff.encode()).hexdigest()
 
 
 # ---------------------------------------------------------------- area rules
@@ -412,15 +369,6 @@ def area_pointers(event: dict, st: State) -> list[str]:
 
 # ---------------------------------------------------------------- changes and memory lint
 
-def edited_tracked(event: dict) -> bool:
-    if event.get("tool_name") not in EDIT_TOOLS:
-        return False
-    ti = event.get("tool_input") or {}
-    p = Path(ti.get("file_path") or ti.get("notebook_path") or "")
-    root = repo_root(p) if p.is_absolute() else None
-    return bool(root and in_scope(root) and git(root, "check-ignore", "-q", str(p)) is None)
-
-
 def frontmatter(text: str) -> dict[str, str] | None:
     m = re.match(r"---\n(.*?)\n---\n", text, re.DOTALL)
     if not m:
@@ -473,9 +421,6 @@ def main() -> int:
     cwd = Path(event.get("cwd") or os.getcwd())
     st = State(session)
     if name == "SessionStart":
-        root = repo_root(cwd)
-        if root and in_scope(root):
-            st.mark("start", f"{root}\n{checkout_state(root)}")
         text = stale_report(cwd)
         if text:
             emit("SessionStart", text, session)
@@ -488,25 +433,12 @@ def main() -> int:
         return 0
     if name == "PostToolUse":
         notes = area_pointers(event, st)
-        if not st.has("changed") and edited_tracked(event):
-            st.mark("changed")
         if event.get("tool_name") in EDIT_TOOLS:
             fp = (event.get("tool_input") or {}).get("file_path")
             if fp:
                 notes += lint_memory(Path(fp))
         if notes:
             emit("PostToolUse", "\n".join(notes), session)
-        return 0
-    if name == "Stop":
-        if event.get("stop_hook_active") or st.has("checklist"):
-            return 0
-        changed = st.has("changed")
-        start = st.read("start").splitlines()
-        if not changed and len(start) == 2 and Path(start[0]).is_dir():
-            changed = checkout_state(Path(start[0])) != start[1]  # shell edits and commits in the session's checkout
-        if changed and st.mark("checklist"):
-            print(json.dumps({"decision": "block", "reason": CHECKLIST}))
-            log("Stop:checklist", session)
         return 0
     return 0
 

@@ -19,7 +19,7 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
 ```
 /mnt/data/projects/incoming/             ← this project (git)
   mod/                                   ← mod sources (ModDevGradle 2, NeoForge 21.1.264, Parchment, Java 21)
-    src/main/java/ua/zentix/incoming/   ← code (packages: in the root CLAUDE.md)
+    src/main/java/ua/zentix/incoming/   ← code (packages: in AGENTS.md)
     src/main/resources/                  ← assets (sounds, textures, lang ru/en), data (tags, damage types), AT
     src/devtest/                         ← GameTest, test-pad templates, client scenario (not in the jar)
       …/gametest/scenario/               ← flight scenarios: weapon × target × disturbance × seed, flight properties,
@@ -190,7 +190,7 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
     probes/                              ← review probes kept as regression tests (run by test_gpu_lease.sh, test_sandbox.sh, test_stray_clients.sh)
     test_rig_procs.sh                    ← check of rig_procs.sh (CI): Ctrl+C, TERM, end of script, a foreign session, fd, RIG_GRACE timeout: no orphans
     look_gate/run.sh <name> <tree> [scenes] ← picture-and-sound gate: ProbeScenario scenes under Iris with the whole build (README.md
-                                           there): only a one-off comparison with 3.4.1, then to be removed; hearing always without deafening, sampling in the order of the reference and in the air of its game time;
+                                           there): for a final check only; hearing always without deafening, sampling in the order of the reference and in the air of its game time;
                                            a run's validity: check.py on the log (code 1); test: test_check.py (CI `Шлагбаум`)
     stand/                               ← scene bench (README.md there): a mod wrapper without dependency on Incoming (its own project
                                            MDG) plays scenes.json in a flat world: real strikes of 1, 16, 40, 100 Shaheds,
@@ -200,7 +200,7 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
                                            A1, B, A2 in one session (run.sh takes the GPU through its own laptop_job.sh --gpu --wait:
                                            never wrap it in another GPU job, the inner one refuses with 75; INCOMING_* variables reach
                                            the client; ci:main finds no jar when main's head changed only docs (CI builds
-                                           none): build main's jar and pass its path); stand.py pr <PR> [--post] — PR against main: the pair's verdict,
+                                           none): build main's jar and pass its path); stand.py pr <PR> [--post] — a PR against main: the pair's verdict,
                                            the `Стенд сцен` status and a comment; stand.py release ci:<SHA> --post — the
                                            performance target (target.json, target.py) on a release candidate, status
                                            `Цель производительности` (when the release can change frame cost); report.py — tables, frame sheets; gate
@@ -261,7 +261,7 @@ Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/` (`tools/
     trailer/icon_from_frames.py <frames> <folder> ← the old Shahed-against-the-sky icon from frames (superseded by the pixel icon)
   docs/DESIGN-nuke.md                    ← nuclear strike design
   docs/design/universal-integration.md   ← integration roadmap (events, permissions, claims, data, compat), status table
-  docs/design/time.md                    ← time principle proposal (clocks of every consequence, pack conditions)
+  docs/design/time.md                    ← time principle (clocks of every consequence, pack conditions)
   docs/guide/                            ← player guide in English (pages by topic, pictures in img/),
                                            docs/guide/ru/ — the same in Russian
   docs/store/                            ← Modrinth and CurseForge page texts

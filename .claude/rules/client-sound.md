@@ -81,7 +81,7 @@ file changes.
   ear and sound distance), combined with deafness while pall is not OFF and `sound_muffling` is enabled. Our sound
   paths (air, obstructions) remain ours with Sound Physics Remastered: our sounds play 3 blocks from the ear (or at
   the delayed audible position), while our model computes path volume/highs; SPR would see only those 3 blocks,
-  making distant impacts sound near (before PR #450 we removed our air/obstructions with SPR). Our sound's direct
+  making distant impacts sound near. Our sound's direct
   filter (`Muffled`) replaces its filter (`SoundFilters.direct`, `SoundFiltersTest`), and its
   `AL_AIR_ABSORPTION_FACTOR` (SPR sets it on every sound, even at rate 0) resets to 0 (`ownPath`), otherwise OpenAL would
   cut distant motor highs twice. `update_moving_sounds` reassesses playing sounds every few ticks (even at rate 0);
@@ -119,9 +119,8 @@ file changes.
   relative to reference (`AUDIBLE`: a channel floor at −65 LUFS, not audibility). A file quieter than calculated clips
   volume below ceiling: with all files at reference, missile ignition within ~45 m of the launcher and booster roar
   within ~20 m sounded identical
-  (`SoundAssetsTest.motorFilesAtTheirLoudness`, `LoudnessTest`). Starts at 25–45 m (probe scenes) are 5–10 dB quieter than
-  3.4.1 for another reason: 3.4.1 mixed them by ear louder than a Shahed explosion at 50 m, while data gives a quieter
-  launch than explosion (PR #372). The nuclear strike's sounds keep their own `Loudness.Law.NUCLEAR` (half the
+  (`SoundAssetsTest.motorFilesAtTheirLoudness`, `LoudnessTest`). Starts at 25–45 m (probe scenes) play quieter than a
+  Shahed-136 explosion at 50 m: the data gives a quieter launch than explosion. The nuclear strike's sounds keep their own `Loudness.Law.NUCLEAR` (half the
   decibels, 126.04 dBA at the reference, ceiling at the reference: `EngineSound.law`, `Sources.Source.law`,
   `LoudnessTest.nuclearLawKeepsItsNumbers`), their sound unchanged; sirens fade out over a second once coasted
   (`SirenSound.COASTED`). File-volume-only changes: `build_sounds.py --relevel` (no Freesound

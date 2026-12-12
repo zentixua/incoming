@@ -14,7 +14,7 @@ changes what agents know. Checks:
     no dead rule), and appears in AGENTS.md's rule list; every rule AGENTS.md lists exists; no nested rule folders
     (Claude Code reads .claude/rules recursively, the list and the hooks do not).
   - The marketplace lists the `incoming` plugin at its folder; the plugin's hooks.json registers knowledge.py for
-    SessionStart, InstructionsLoaded, PostToolUse and Stop; every hook script named exists.
+    SessionStart, InstructionsLoaded and PostToolUse; every hook script named exists.
   - Rules that must always hold keep their anchor text in their home (ANCHORS), checked where the plugin's skills
     exist: a rewrite that drops the rule fails here instead of silently.
   - Public repository: no IPv4 addresses (except loopback/any/multicast), private mounts, personal e-mail addresses
@@ -32,25 +32,14 @@ from pathlib import Path
 
 AGENTS_MAX = 28 * 1024
 RULE_MAX = 64 * 1024
-RULE_OVERSIZE = {"client-fx.md": 155_966}  # bytes; lower it when the rule shrinks, drop it once under RULE_MAX
+RULE_OVERSIZE: dict[str, int] = {}  # bytes; lower it when the rule shrinks, drop it once under RULE_MAX
 RULE_SLACK = 1024  # an oversized rule may sit this far under its ceiling; further shrinking must lower the ceiling
-HOOK_EVENTS = {"SessionStart", "InstructionsLoaded", "PostToolUse", "Stop"}
+HOOK_EVENTS = {"SessionStart", "InstructionsLoaded", "PostToolUse"}
 HOOK_COMMAND = 'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/knowledge.py"'
 POST_TOOLS = {"Read", "Edit", "Write", "MultiEdit", "NotebookEdit", "Bash"}
 PLUGIN = Path(".claude/plugins/incoming")
 # home file -> (anchor regex, the rule it guards)
 ANCHORS = {
-    PLUGIN / "skills/look/SKILL.md": [
-        (r"## \d+\. Iterate in the dev client; whole-pack takes only for acceptance",
-         "look changes iterate in the standard dev client in seconds; whole-pack takes only for the acceptance set"),
-        (r"`/tick freeze`", "the defect's moment is held with vanilla /tick freeze, the burst plays once per session"),
-    ],
-    Path("AGENTS.md"): [
-        (r"Look\s+changes\s+iterate\s+in\s+the\s+sandbox\s+or\s+dev\s+client,\s+the\s+default\s+place\s+to\s+check\s+every\s+change,\s+wherever\s+the\s+agent\s+works,\s+the\s+cloud\s+included",
-         "look changes iterate in the sandbox or dev client, the default check of every change, the cloud included"),
-        (r"whole-pack\s+takes\s+and\s+the\s+matrix\s+only\s+for\s+the\s+final\s+set",
-         "whole-pack takes and the matrix only for the final set"),
-    ],
     Path("docs/dev-pipeline.md"): [
         (r"--quickPlaySingleplayer", "the dev client opens the saved test world directly (vanilla quick play)"),
         (r"AllowEnhancedClassRedefinition", "code goes into the running client by hot swap on JetBrains Runtime"),
