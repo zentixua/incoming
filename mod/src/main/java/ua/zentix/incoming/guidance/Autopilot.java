@@ -102,7 +102,7 @@ public final class Autopilot {
          * crossed nearby ({@link Route#update}). {@code fromCruise}: the attack is a dive from cruise ({@link
          * #divesFromCruise}), which takes a point within {@code reattackMin} only where it reaches it ({@link #next}).
          */
-        public boolean update(Craft c, Vec3 nav, Bearing toNav, double reattackMin, double reach, WeaponSpec.Envelope e, boolean target,
+        public boolean update(Craft c, Vec3 nav, Bearing toNav, WeaponSpec.Attack attack, double reach, WeaponSpec.Envelope e, boolean target,
                               boolean fromCruise) {
             if (!target) {
                 reset();
@@ -111,7 +111,7 @@ public final class Autopilot {
             // Another point (next waypoint, retarget): a moving target shifts by less than the projectile flies in a tick.
             if (point != null && point.distanceToSqr(nav) > c.speed() * c.speed()) extending = false;
             point = nav;
-            extending = next(extending, c.position(), c.flight(), c.speed(), nav, toNav, reattackMin, reach, e,
+            extending = next(extending, c.position(), c.flight(), c.speed(), nav, toNav, attack, reach, e,
                     !fromCruise || c.phase() == FlightPhase.TERMINAL);
             return extending;
         }
@@ -149,14 +149,18 @@ public final class Autopilot {
      * dive cannot reach a point ahead ({@link #diveReaches}): then the craft flies past and comes back as for a point
      * inside the turn circle. A point behind is turned toward (an overshot dive's second pass).
      */
-    static boolean next(boolean extending, Vec3 pos, FlightController f, double speed, Vec3 nav, Bearing toNav, double reattackMin, double reach,
-                        WeaponSpec.Envelope e, boolean committed) {
-        if (toNav.horizontal() <= reattackMin) {
-            if (committed) return false;
+    static boolean next(boolean extending, Vec3 pos, FlightController f, double speed, Vec3 nav, Bearing toNav, WeaponSpec.Attack attack,
+                        double reach, WeaponSpec.Envelope e, boolean committed) {
+        double range = toNav.horizontal(), reattackMin = attack.reattackMin();
+        if (committed && range <= reattackMin) return false;
+        // A dive from cruise not yet committed answers one response on (Attack.diveLead): within that much more it
+        // commits only where it reaches the point, else flies past and comes back.
+        if (!committed && range <= reattackMin + attack.diveLead()) {
             Vec3 ahead = f.forward();
             // A point behind is turned toward, as one beside: only a dive ahead overshoots it.
             boolean behind = (nav.x - pos.x) * ahead.x + (nav.z - pos.z) * ahead.z < 0;
-            return !behind && !diveReaches(toNav.horizontal(), pos.y - nav.y, f.pitch(), reattackMin, reach);
+            if (!behind && !diveReaches(range, pos.y - nav.y, f.pitch(), reattackMin, attack.diveLead(), reach)) return true;
+            if (range <= reattackMin) return false;
         }
         if (insideTurn(pos, f, speed, nav, e, reach)) return true;
         Vec3 forward = f.forward();
@@ -177,8 +181,11 @@ public final class Autopilot {
      * starts its final leg some 45 blocks over the aim with the aim nearly below; a dive committed there comes down
      * 25–28 blocks past it ({@code DiveOverOwnAimTest}).
      */
-    static boolean diveReaches(double range, double below, double pitch, double radius, double reach) {
+    static boolean diveReaches(double range, double below, double pitch, double radius, double lead, double reach) {
         double sine = Math.sin(Math.toRadians(pitch)), turn = radius * (1 - sine);
+        // the arc starts one response on: lead blocks along the path, lead·cos γ of them horizontal and lead·sin γ down
+        below -= lead * sine;
+        range = Math.max(0, range - lead * Math.cos(Math.toRadians(pitch)));
         if (range >= turn - reach) return true;
         // Depth of the arc at that range: its centre lies R·(−sin γ, cos γ) from here in (range, below).
         double x = radius * sine + range;
@@ -300,7 +307,10 @@ public final class Autopilot {
      */
     static boolean lastChance(Craft c, Vec3 aim, Bearing toAim, WeaponSpec.Envelope dive, double diveSpeed) {
         double off = Math.min(90, offNose(c, aim));
-        double v = Math.max(diveSpeed, c.speed()), lead = v * dive.delay(dive.accel());
+        double v = Math.max(diveSpeed, c.speed());
+        // The airframe answers once the load the deadline's arc (radius v²/a at dive speed) asks at the present speed is
+        // built: v_c²/R = a·(v_c/v)² (Envelope.delay; the whole load would count a ramp the slower craft never flies).
+        double share = c.speed() / v, lead = v * dive.delay(dive.accel() * share * share);
         if (2 * v * v * Math.sin(Math.toRadians(off)) >= dive.accel() * Math.max(toAim.distance() - lead, 1)) return true;
         double path = c.flight().pitch();
         if (path + 2 * off <= FlightController.MAX_PITCH) return false;
@@ -435,7 +445,7 @@ public final class Autopilot {
 
     /** {@link Corridor#both} over the predicted path: [highest, needed now, column x, z, its top]. */
     private static double[] measure(Craft c, Vec3 nav, Turn turn, WeaponSpec.Airframe air, boolean extending) {
-        return Corridor.both(track(c, nav, turn, air.attack().reattackMin(), air.reachPad(), air.reliefLookahead(), extending, divesFromCruise(air)),
+        return Corridor.both(track(c, nav, turn, air.attack(), air.reachPad(), air.reliefLookahead(), extending, divesFromCruise(air)),
                 CORRIDOR_HALF_WIDTH,
                 climb(c.speed(), air.handling()), c.reliefSurvey());
     }
@@ -527,7 +537,7 @@ public final class Autopilot {
      * {@link Reapproach}, starting from {@code extending}) for at most {@link #TRACK_TICKS} ticks, then straight. Current horizontal speed:
      * conservative during climb/descent.
      */
-    static double[] track(Craft c, Vec3 nav, Turn turn, double reattackMin, double reach, double lookahead, boolean extending, boolean fromCruise) {
+    static double[] track(Craft c, Vec3 nav, Turn turn, WeaponSpec.Attack attack, double reach, double lookahead, boolean extending, boolean fromCruise) {
         Vec3 pos = c.position();
         double[] out = new double[2 * (TRACK_TICKS / TRACK_STEP + 3)];
         int n = 0;
@@ -540,7 +550,7 @@ public final class Autopilot {
         for (int t = 1; t <= TRACK_TICKS && travelled < lookahead; t++) {
             Vec3 here = new Vec3(x, pos.y, z);
             Bearing toNav = Bearing.of(here, nav);
-            extending = next(extending, here, f, step, nav, toNav, reattackMin, reach, f.flown(turn.envelope()), committed);
+            extending = next(extending, here, f, step, nav, toNav, attack, reach, f.flown(turn.envelope()), committed);
             steer(f, step, extending, toNav, turn, false);
             double yaw = Math.toRadians(f.yaw()), d = Math.min(step, lookahead - travelled);
             x -= Math.sin(yaw) * d;

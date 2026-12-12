@@ -70,8 +70,10 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
   at most j/v (`DiveOnsetTest`). A large command then builds over a ramp, and every distance counted one response on
   (turn onset and waypoint lead `Envelope.onset`, dive deadline `lastChance`, `turnTicks`, pop-up delay, `reaction`,
   `lineDive`'s turn anticipation `Envelope.coast`) takes the response's mean delay: τ within the rate's reach (Δa ≤ jτ),
-  Δa/(2j) + jτ²/(2Δa) above it. The PN gain floor N·v·τ and the blind range keep τ: terminal corrections are small,
-  within that reach. Only the Shahed-136 declares a rate (15 g/s est.); the other airframes fly the lag alone.
+  Δa/(2j) + jτ²/(2Δa) above it, for the load actually asked: the dive deadline's arc at dive speed asks a·(v/v_d)² at
+  the present speed v, and a dive from cruise not yet committed takes a point only if its arc, one `Attack.diveLead`
+  on, reaches it (`Autopilot.diveReaches`; else it flies past and comes back). The PN gain floor N·v·τ and the blind range keep τ: terminal corrections are small,
+  within that reach. Only the Shahed-136 declares a rate (25 g/s est.); the other airframes fly the lag alone.
 - **Lateral lag on the acceleration, not the bank.** The lateral acceleration follows its command with τ; the roll
   follows it, limited by the roll rate, and the turn follows the roll. A lag on the bank alone lets a fast-rolling airframe (Lancet, 400°/s est.)
   overshoot its dive corrections.

@@ -44,18 +44,19 @@ class DiveOverOwnAimTest {
     @Test
     void onlyAnOvershotPointAheadIsFlownPast() {
         WeaponSpec.Airframe air = WeaponSpec.DRONE.airframe();
-        double r = air.attack().reattackMin(), reach = air.reachPad(), v = air.cruiseSpeed();
+        WeaponSpec.Attack a = air.attack();
+        double r = a.reattackMin(), lead = a.diveLead(), reach = air.reachPad(), v = air.cruiseSpeed();
         WeaponSpec.Envelope e = Autopilot.Turn.cruise(air.handling()).envelope();
         FlightController f = new FlightController(0, 0); // level, nose along +z
         Vec3 pos = new Vec3(0, 55, 0);
-        Vec3 overhead = new Vec3(0, 10, 0.1 * r), behind = new Vec3(0, 10, -0.5 * r), far = new Vec3(0, 50, 0.9 * r);
-        assertTrue(Autopilot.next(false, pos, f, v, overhead, Bearing.of(pos, overhead), r, reach, e, false),
+        Vec3 overhead = new Vec3(0, 10, 0.1 * r), behind = new Vec3(0, 10, -0.5 * r), far = new Vec3(0, 50, lead + 0.9 * r);
+        assertTrue(Autopilot.next(false, pos, f, v, overhead, Bearing.of(pos, overhead), a, reach, e, false),
                 "a point ahead and almost below is overshot by the dive: fly past");
-        assertFalse(Autopilot.next(false, pos, f, v, behind, Bearing.of(pos, behind), r, reach, e, false),
+        assertFalse(Autopilot.next(false, pos, f, v, behind, Bearing.of(pos, behind), a, reach, e, false),
                 "a point behind is turned toward");
-        assertFalse(Autopilot.next(false, pos, f, v, far, Bearing.of(pos, far), r, reach, e, false),
-                "a point the level dive reaches is dived on");
-        assertFalse(Autopilot.next(false, pos, f, v, overhead, Bearing.of(pos, overhead), r, reach, e, true),
+        assertFalse(Autopilot.next(false, pos, f, v, far, Bearing.of(pos, far), a, reach, e, false),
+                "a point the level dive reaches, one response on, is dived on");
+        assertFalse(Autopilot.next(false, pos, f, v, overhead, Bearing.of(pos, overhead), a, reach, e, true),
                 "a committed dive keeps its point");
     }
 }

@@ -460,8 +460,8 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
         public Attack attack(double x) {
             if (handling == null) return Attack.NONE;
             double v = cruiseSpeed(x);
-            double reattack = handling.dive().radius(v);
-            return new Attack(reattack, impactAngle <= 0 ? 0 : popUpRange(x));
+            Envelope dive = handling.dive();
+            return new Attack(dive.radius(v), impactAngle <= 0 ? 0 : popUpRange(x), v * dive.delay(dive.accel()));
         }
 
         /**
@@ -835,9 +835,12 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * envelope's turn at cruise speed swings onto the point (v²/a_dive)
      * @param terminalRange the pop-up starts this far from the target (0 none): {@link Airframe#popUpRange}; a closer
      * approach climbs at once
+     * @param diveLead travel at cruise speed before a dive from cruise takes its whole load, blocks: one response
+     * ({@link Envelope#delay}) of the dive envelope; a dive not yet committed reaches a point only from beyond it
+     * ({@code guidance.Autopilot#diveReaches})
      */
-    public record Attack(double reattackMin, double terminalRange) {
-        static final Attack NONE = new Attack(0, 0);
+    public record Attack(double reattackMin, double terminalRange, double diveLead) {
+        public static final Attack NONE = new Attack(0, 0, 0);
     }
 
     /** Final straight target leg on world flight scale, blocks ({@link #finalLeg(double)}). */
@@ -1298,11 +1301,12 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     /**
      * Shahed: 2 g sustained (est.: no load factor of the Shahed-136 is published; a propeller delta-wing cruise drone),
      * the 128-block turn at 50 m/s, banked up to atan 2 = 63°; 11.9 g in the dive (game value, not physical); rolls at
-     * 190°/s (its turn builds in under half a second); response 0.15 s; load onset 15 g/s (est.: its whole dive load
-     * builds in 0.8 s, the nose pitching in at up to 170 °/s² at cruise speed, not a step); climbs up to 15°. Engine recovers speed over ~20 ticks (0.05 fraction/tick: the climb speed loss is a look, ~13 % at 15°,
+     * 190°/s (its turn builds in under half a second); response 0.15 s; load onset 25 g/s (est.: its whole dive load
+     * builds in half a second, the nose pitching in at up to 280 °/s² at cruise speed instead of a step of 0.28 of the
+     * load in the first tick; slower onsets overshoot dives committed late, coming on course near the aim); climbs up to 15°. Engine recovers speed over ~20 ticks (0.05 fraction/tick: the climb speed loss is a look, ~13 % at 15°,
      * {@link Handling#TRADE}), acceleration capped at 0.057 blocks/tick².
      */
-    static final Handling DRONE_HANDLING = new Handling(2, 11.9, Steering.BANK, 0.5, 190, 0.15, 15, 15, 12, 0.057, 0.05);
+    static final Handling DRONE_HANDLING = new Handling(2, 11.9, Steering.BANK, 0.5, 190, 0.15, 25, 15, 12, 0.057, 0.05);
 
     /**
      * Cruise missile: 4.5 g sustained, 10 g in the dive (chosen game values: no load factor of a Tomahawk or Kh-101 is

@@ -170,15 +170,23 @@ public final class FlightController {
      * while the turn and the roll already fly the other law ({@code ManeuverLawTest.cancelledDiveHandsOverWhole}).
      */
     public WeaponSpec.Envelope flown(WeaponSpec.Envelope next) {
-        WeaponSpec.Envelope e = flying(next);
-        if (e == next) dive = null;
-        return e;
+        if (dive == null || dive.equals(next)) return next;
+        if (handsOver(next)) {
+            dive = null;
+            return next;
+        }
+        return dive;
     }
 
     /** The envelope {@link #flown} would fly for {@code next}, without handing over: for tests of the turn ahead. */
     public WeaponSpec.Envelope flying(WeaponSpec.Envelope next) {
-        if (dive == null || dive.equals(next) || pitch <= 0 && fits(next)) return next;
+        if (dive == null || dive.equals(next) || handsOver(next)) return next;
         return dive;
+    }
+
+    /** The dive in progress can hand over to {@code next} without a jump ({@link #flown}). */
+    private boolean handsOver(WeaponSpec.Envelope next) {
+        return pitch <= 0 && fits(next);
     }
 
     /** The present accelerations lie within {@code e}, as its steering flies them from the present roll. */

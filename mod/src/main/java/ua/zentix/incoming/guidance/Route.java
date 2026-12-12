@@ -169,11 +169,16 @@ public final class Route {
      * it is not yet {@code committed} and cannot reach it ({@link Autopilot#diveReaches}) from path angle {@code pitch}
      * (degrees, positive down) and {@code below} blocks above it; then it too is flown past and come back to.
      */
-    public record Turning(double radius, double onset, double reattackMin, double margin, boolean extending, boolean committed, double pitch,
+    public record Turning(double radius, double onset, double reattackMin, double lead, double margin, boolean extending, boolean committed, double pitch,
                           double below) {
         /** Turns of {@code radius}, no reapproach (a bomber's release, a loitering orbit). */
+        /** Range within which the reapproach asks whether the dive reaches the target ({@code Autopilot.next}). */
+        double band() {
+            return committed ? reattackMin : reattackMin + lead;
+        }
+
         public static Turning of(double radius) {
-            return new Turning(radius, 0, Double.POSITIVE_INFINITY, 0, false, true, 0, 0);
+            return new Turning(radius, 0, Double.POSITIVE_INFINITY, 0, 0, false, true, 0, 0);
         }
 
         /**
@@ -183,7 +188,8 @@ public final class Route {
          */
         public static Turning of(WeaponSpec.Airframe air, double speed, boolean extending, boolean committed, double pitch, double below) {
             WeaponSpec.Envelope e = air.handling().cruise();
-            return new Turning(e.radius(speed), e.onset(speed), air.attack().reattackMin(), air.reachPad(), extending,
+            WeaponSpec.Attack a = air.attack();
+            return new Turning(e.radius(speed), e.onset(speed), a.reattackMin(), a.diveLead(), air.reachPad(), extending,
                     committed || !Autopilot.divesFromCruise(air), pitch, below);
         }
     }
@@ -291,7 +297,9 @@ public final class Route {
     private static double extension(double x, double z, double dx, double dz, double qx, double qz, Turning t) {
         double px = qx - x, pz = qz - z, d2 = px * px + pz * pz, r = t.radius();
         double reach = Math.hypot(t.onset(), r) + r;
-        if (d2 <= t.reattackMin() * t.reattackMin()) return dives(px, pz, dx, dz, t) ? 0 : out(px, pz, dx, dz, reach);
+        double band = t.band();
+        if (d2 <= band * band && !dives(px, pz, dx, dz, t)) return out(px, pz, dx, dz, reach);
+        if (d2 <= t.reattackMin() * t.reattackMin()) return 0;
         if (!t.extending() || d2 >= reach * reach) {
             double side = dx * pz - dz * px >= 0 ? 1 : -1;
             double cx = px - dx * t.onset() + side * dz * r, cz = pz - dz * t.onset() - side * dx * r;
@@ -318,7 +326,7 @@ public final class Route {
      */
     private static boolean dives(double px, double pz, double dx, double dz, Turning t) {
         if (t.committed()) return true;
-        return px * dx + pz * dz < 0 || Autopilot.diveReaches(Math.sqrt(px * px + pz * pz), t.below(), t.pitch(), t.reattackMin(), t.margin());
+        return px * dx + pz * dz < 0 || Autopilot.diveReaches(Math.sqrt(px * px + pz * pz), t.below(), t.pitch(), t.reattackMin(), t.lead(), t.margin());
     }
 
     /** Straight distance along (dx, dz) until the point (px, pz) relative to here is {@code reach} away. */
