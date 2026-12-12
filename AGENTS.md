@@ -169,9 +169,9 @@ Support (Distant Horizons is not in the pack; its support stays an optional `com
 mod jar.
 
 ## `.claude/rules/` files
-- `tools.md` (layout, `tools/`, CI, release steps); `rigs.md` (bench, multiplayer, nested KWin, full-pack client,
-  laptop jobs); `gametest.md` (GameTest, flight scenarios); `client-scenario.md` (headless client, dev client,
-  sandbox); `trailer.md`.
+- `tools.md` (paths, `tools/` scripts, CI); `rigs.md` (laptop jobs, GPU lease, isolation, multiplayer, full-pack
+  client); `gametest.md` (GameTest, flight scenarios); `unit-tests.md`; `client-scenario.md` (client run pitfalls;
+  procedures in the `client-runs` skill, releases in the `release` skill); `trailer.md`.
 - `strike.md` (`strike/`, `target/`, `progress/`: orders, spec, launch, virtual flight, areas, hits, credit);
   `entity.md` (`entity/`, `guidance/`: flight, autopilots, virtual projectile, client entity tracking); `work.md` (tick
   budget, bulk damage); `warhead.md` (staged blast, glass, crater falls); `defense.md` (air defense); `launcher.md`

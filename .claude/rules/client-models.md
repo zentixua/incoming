@@ -1,6 +1,14 @@
 ---
 paths:
-  - "mod/src/main/java/ua/zentix/incoming/client/render/**"
+  - "mod/src/main/java/ua/zentix/incoming/client/render/*Model*.java"
+  - "mod/src/main/java/ua/zentix/incoming/client/render/QuadMesh.java"
+  - "mod/src/main/java/ua/zentix/incoming/client/render/FarDraw.java"
+  - "mod/src/main/java/ua/zentix/incoming/client/render/ProjectilePose.java"
+  - "mod/src/main/java/ua/zentix/incoming/client/render/*LauncherRenderer.java"
+  - "mod/src/main/java/ua/zentix/incoming/client/render/SamRenderer.java"
+  - "mod/src/main/java/ua/zentix/incoming/client/render/StrikeProjectileRenderer.java"
+  - "mod/src/main/java/ua/zentix/incoming/client/render/InterceptorRenderer.java"
+  - "mod/src/main/java/ua/zentix/incoming/client/render/SpentBoosterRenderer.java"
   - "tools/gen_models.py"
   - "mod/src/main/resources/assets/incoming/models/**"
 ---

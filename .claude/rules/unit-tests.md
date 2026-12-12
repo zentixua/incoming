@@ -1,0 +1,12 @@
+---
+paths:
+  - "mod/src/test/**"
+---
+
+# Unit tests
+
+- Unit tests share one JVM: a test calling `Bootstrap.bootStrap()` first stubs the mod list as `PackDocsTest` does (`if
+  (LoadingModList.get() == null) LoadingModList.of(…)`), else `Blocks` init fails and dozens of unrelated tests fail
+  with `NoClassDefFoundError`.
+- Never measure wall time (shared CI runners stall): use counting clocks (`WorkClock.counting`); GameTest pitfalls:
+  `gametest.md`.

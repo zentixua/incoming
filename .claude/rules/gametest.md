@@ -1,12 +1,18 @@
 ---
 paths:
-  - "mod/src/devtest/java/ua/zentix/incoming/**"
+  - "mod/src/devtest/java/ua/zentix/incoming/gametest/**"
+  - "mod/src/devtest/java/ua/zentix/incoming/compat/**"
+  - "mod/src/devtest/java/ua/zentix/incoming/entity/**"
+  - "mod/src/devtest/java/ua/zentix/incoming/nuclear/**"
+  - "mod/src/devtest/java/ua/zentix/incoming/warhead/**"
+  - "mod/src/devtest/java/ua/zentix/incoming/work/**"
   - "mod/src/devtest/resources/**"
   - "mod/scripts/gen_test_structures.py"
-  - "mod/src/test/**"
 ---
 
 # GameTest and flight scenarios
+
+Unit tests (`mod/src/test`): `unit-tests.md`.
 
 ## Running
 - `runGameTestServer` says BUILD SUCCESSFUL even when mod loading failed: read the log for "All N required tests
@@ -32,9 +38,6 @@ paths:
   `DisplayLinkGameTests.Board`). NeoForge loads every `@GameTestHolder` (dev clients too) and the verifier loads every
   type passed, even in lambdas: one direct call stops a client lacking the mod (`NoClassDefFoundError`). CI "Песочница"
   (`tools/sandbox.sh check`) starts the mod-alone client.
-- Unit tests share one JVM: a test calling `Bootstrap.bootStrap()` first stubs the mod list as `PackDocsTest` does (`if
-  (LoadingModList.get() == null) LoadingModList.of(…)`), else `Blocks` init fails and dozens of unrelated tests fail
-  with `NoClassDefFoundError`.
 
 ## Test world layout
 - Without `skyAccess = true` a barrier ceiling covers the template (flight terrain); a barrier wall always surrounds it
@@ -96,7 +99,7 @@ paths:
 ## Global state
 - Flight scale is server-wide: a scale-1 check sets it via `StrikeGameTests.flightScale` (CUSTOM, restored) in its own
   `flight_scale_*` batch. Tests mutating/restoring global config (e.g. delayed nuclear review: ops-only/cap) need
-  separate batches; a shared `nuclear_review` batch gave an empty review.
+  separate batches (sharing one, a delayed review came back empty).
 - Saving the server config (`/incoming rule`, `SERVER_SPEC.save()`) writes all in-memory values, other tests'
   temporaries too, into `run/gametest/config/incoming-server.toml`, and FML's watcher reloads it ~500 ms later,
   replacing everything (GameTest's `TestScale.realWaveOnStart` CUSTOM/wave 1.0 is memory-only): later nuclear tests get

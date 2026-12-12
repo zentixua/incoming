@@ -42,7 +42,7 @@ saved test world and each change goes into it in seconds.
 
 `tools/dev_client.sh` runs this loop without a screen, for agents: the same `runClient` on a headless display, whose
 keyboard the game never sees, so the commands, F3+T, F2 and F1 go in as files a devtest listener reads
-([client-scenario.md](../.claude/rules/client-scenario.md), "Standard dev client").
+([client-runs skill](../.claude/plugins/incoming/skills/client-runs/SKILL.md), "Dev client").
 `tools/sandbox.sh` adds what the loop lacks: frames and WAV at exact effect seconds, repeated against `main`.
 `tools/client_scenario.sh` runs scripted client scenarios. A whole-pack client is for the final acceptance set
 only (`tools/laptop_job.sh --full --acceptance`).
