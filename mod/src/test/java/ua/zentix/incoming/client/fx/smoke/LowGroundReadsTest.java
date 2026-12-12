@@ -170,4 +170,36 @@ class LowGroundReadsTest {
         System.out.printf("salvo of %d in a 10 m/s wind: longest wait outside its grid %d ticks%n", clouds, worst);
         assertTrue(worst < 30, "a cloud waits outside its grid at most 1.5 s: " + worst + " ticks");
     }
+
+    /**
+     * Review of #926: clouds never read tied in asking order. Forty clouds arriving one every 2 ticks (a read every 2 ticks
+     * at the frame budget), asked newest first: in asking order the first waited for its grid until the last arrived; by its
+     * wait each cloud goes in turn.
+     */
+    @Test
+    void cloudsNeverReadGoInTheOrderTheyCame() {
+        int clouds = 40;
+        LowGround[] g = new LowGround[clouds];
+        for (int k = 0; k < clouds; k++) g[k] = new LowGround();
+        long[] clock = {0};
+        LowGround.Surface surface = meadow(clock);
+        LowGround.Reads reads = new LowGround.Reads(500_000, () -> clock[0]);
+        long[] born = new long[clouds];
+        long worst = 0;
+        for (int frame = 0; frame < 60 * 30; frame++) {
+            long tick = frame / 3;
+            reads.frame();
+            for (int k = clouds - 1; k >= 0; k--) {
+                if (tick < 2L * k) continue;
+                if (tick == 2L * k && frame % 3 == 0) born[k] = tick;
+                double x = 200 * k, z = 0, r = 30;
+                boolean before = g[k].read();
+                reads.serve(g[k], surface, x - r, z - r, x + r, z + r, 64, tick);
+                if (!before && g[k].read()) worst = Math.max(worst, tick - born[k]);
+            }
+        }
+        for (int k = 0; k < clouds; k++) assertTrue(g[k].read(), "cloud " + k + " read");
+        System.out.printf("%d clouds arriving every 2 ticks, newest asked first: longest wait for a first read %d ticks%n", clouds, worst);
+        assertTrue(worst < 30, "a new cloud waits for its first read at most 1.5 s: " + worst + " ticks");
+    }
 }

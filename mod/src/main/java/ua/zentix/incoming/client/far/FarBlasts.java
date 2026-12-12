@@ -292,12 +292,8 @@ public final class FarBlasts {
             return model.capMatterShare(t);
         }
 
-        /** Hero volume slot share (0..1, {@link #heroes}); the matter rows of its hero parts take the rest. */
-        double hero;
-        /** Holds a hero slot (fading in or out). */
-        boolean heroSlot;
-        /** Hero selection wants it this frame. */
-        boolean heroWanted;
+        /** Its volume slot in the view being drawn ({@link Slot}; each secondary view swaps in its own, {@link ViewState}). */
+        Slot slot = new Slot();
         /** The volume's shape over its age (base-relative, {@link #volShape}). */
         final ShapeTrack vol = new ShapeTrack();
         /** The ground under its low dust ({@link #lowGround}). */
@@ -305,13 +301,10 @@ public final class FarBlasts {
         /** Among this frame's most overdue rebuilds ({@link #volPlan}). */
         boolean volGo;
 
-        /** This frame's share of the cloud its volume draws (set before it emits, {@link #heroSlots}); the rest is matter rows. */
-        double volumeShare;
-
         /** The share its volume draws: its clumps go to the matter rows at the rest ({@code Sink.hero}). */
         @Override
         public double heroShare() {
-            return volumeShare;
+            return slot.volumeShare;
         }
 
         /** The model's volume shape at an age ({@link ShapeTrack}). */
@@ -399,7 +392,7 @@ public final class FarBlasts {
             // a land cloud wholly drawn by its volume (hero.glsl) emits no cap, stem, skirt or ground clumps; otherwise they go to the
             // matter rows at the share it leaves (heroShare: a slot fading, a cloud past the slot cap), so the cloud is drawn for its
             // whole life. Curtain, condensation and water, and a water strike's cloud, go to the matter rows (MatterRows)
-            if (ready && t < model.life() && !(water == null && volumeShare >= 1 - 1e-4)) {
+            if (ready && t < model.life() && !(water == null && slot.volumeShare >= 1 - 1e-4)) {
                 double share = model.capMatterShare(t);
                 float cr = mix(matterR, dustR, share), cg = mix(matterG, dustG, share), cb = mix(matterB, dustB, share);
                 LowGround.Surface under = model.buoyancy > 0 ? null : FarTerrain.dust(level)::at;
@@ -1263,8 +1256,8 @@ public final class FarBlasts {
         int slotted = 0, candidates = 0;
         heroCalls++;
         for (Event e : EVENTS) {
-            e.heroWanted = false;
-            if (e.heroSlot) slotted++;
+            e.slot.heroWanted = false;
+            if (e.slot.heroSlot) slotted++;
         }
         if (HERO_MAX > 0) {
             // the HERO_MAX largest on screen are wanted (slotted ones by HERO_KEEP), the rest fade out
@@ -1281,7 +1274,7 @@ public final class FarBlasts {
                 double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
                 double p = r / Math.max(d - 0.5 * r, 0.5 * r);
                 if ((dx * forward.x + dy * forward.y + dz * forward.z) < -r) p *= 0.3;
-                if (e.heroSlot) p *= HERO_KEEP;
+                if (e.slot.heroSlot) p *= HERO_KEEP;
                 if (t < HERO_FADE) p += 10;
                 int at = slotFor(score, n, HERO_MAX, p);
                 if (at < 0) continue;
@@ -1289,38 +1282,38 @@ public final class FarBlasts {
                 best[at] = e;
                 score[at] = p;
             }
-            for (int i = 0; i < n; i++) best[i].heroWanted = true;
+            for (int i = 0; i < n; i++) best[i].slot.heroWanted = true;
             Arrays.fill(best, null);
         }
         for (Event e : EVENTS) {
-            if (e.heroWanted && !e.heroSlot) {
+            if (e.slot.heroWanted && !e.slot.heroSlot) {
                 double age = BlastTime.seconds(BlastTime.ticks(), e.born, partial);
-                if (slotted >= (age < HERO_FADE ? HERO_CAP : HERO_MAX)) e.heroWanted = false;
+                if (slotted >= (age < HERO_FADE ? HERO_CAP : HERO_MAX)) e.slot.heroWanted = false;
                 else {
-                    e.heroSlot = true;
+                    e.slot.heroSlot = true;
                     slotted++;
                     heroEntered++;
                     double t = BlastTime.seconds(BlastTime.ticks(), e.born, partial);
-                    e.hero = t < HERO_FADE ? 1 : 0;
+                    e.slot.hero = t < HERO_FADE ? 1 : 0;
                 }
             }
-            if (!e.heroSlot) {
-                e.hero = 0;
+            if (!e.slot.heroSlot) {
+                e.slot.hero = 0;
                 continue;
             }
-            e.hero = Math.clamp(e.hero + (e.heroWanted ? dt : -dt) / HERO_FADE, 0, 1);
-            if (e.hero <= 0 && !e.heroWanted) {
-                e.heroSlot = false;
+            e.slot.hero = Math.clamp(e.slot.hero + (e.slot.heroWanted ? dt : -dt) / HERO_FADE, 0, 1);
+            if (e.slot.hero <= 0 && !e.slot.heroWanted) {
+                e.slot.heroSlot = false;
                 heroLeft++;
             }
         }
         // this frame's shares, before any cloud emits: volume (its slot), the rest matter rows
         for (Event e : EVENTS) {
-            e.volumeShare = 0;
+            e.slot.volumeShare = 0;
             if (!drawn(e) || !e.model.ready()) continue;
             double t = BlastTime.seconds(BlastTime.ticks(), e.born, partial);
             if (t < 0 || t >= e.model.life()) continue;
-            e.volumeShare = shares(e.heroSlot ? e.hero : 0)[0];
+            e.slot.volumeShare = shares(e.slot.heroSlot ? e.slot.hero : 0)[0];
         }
         heroCandidates = candidates;
         long spent = System.nanoTime() - now;
@@ -1363,7 +1356,7 @@ public final class FarBlasts {
         volFrom = now;
         volPlan(partial);
         for (Event e : EVENTS) {
-            if (!e.heroSlot || e.hero <= 0) continue;
+            if (!e.slot.heroSlot || e.slot.hero <= 0) continue;
             if (count >= HERO_CAP) continue;
             double t = BlastTime.seconds(BlastTime.ticks(), e.born, partial);
             int at = row + count * HeroShape.TEXELS * 4;
@@ -1389,7 +1382,7 @@ public final class FarBlasts {
             // the glowing ball is the fire body: the cap's smoke shows by the share the body melts
             double smoke = 1 - CloudModel.glowShare(e.model.kelvin(t), sky);
             // the slot's share weighs the whole cloud, the glowing ball melts only the cap's smoke
-            table[at + 7 * 4 + 3] = (float) e.volumeShare;
+            table[at + 7 * 4 + 3] = (float) e.slot.volumeShare;
             table[at + 14 * 4 + 2] = (float) smoke;
             count++;
         }
@@ -1543,9 +1536,9 @@ public final class FarBlasts {
     /** The volume is off ({@code SmokeFrame}): no cloud holds a slot (nothing draws the clouds then). */
     public static void heroesLost() {
         for (Event e : EVENTS) {
-            e.hero = 0;
-            e.heroSlot = false;
-            e.volumeShare = 0;
+            e.slot.hero = 0;
+            e.slot.heroSlot = false;
+            e.slot.volumeShare = 0;
         }
         heroesShown = 0;
     }
@@ -1649,7 +1642,7 @@ public final class FarBlasts {
         for (Event e : EVENTS) {
             if (!e.alive) continue;
             b.append(String.format(Locale.ROOT, "[age %.1f slot %b hero %.2f wanted %b drawn %b share %.2f]",
-                    BlastTime.seconds(BlastTime.ticks(), e.born, partial), e.heroSlot, e.hero, e.heroWanted, drawn(e), e.volumeShare));
+                    BlastTime.seconds(BlastTime.ticks(), e.born, partial), e.slot.heroSlot, e.slot.hero, e.slot.heroWanted, drawn(e), e.slot.volumeShare));
         }
         return b.toString();
     }
@@ -1658,7 +1651,7 @@ public final class FarBlasts {
     public static String heroDescribe() {
         int slotted = 0;
         StringBuilder b = new StringBuilder();
-        for (Event e : EVENTS) if (e.heroSlot) slotted++;
+        for (Event e : EVENTS) if (e.slot.heroSlot) slotted++;
         b.append(String.format(Locale.ROOT, "calls %d events %d slotted %d shown %d max %d entered %d left %d cpu %.2f ms/frame (max %.2f)", heroCalls,
                 heroCandidates, slotted, heroesShown, HERO_MAX, heroEntered, heroLeft, heroSpentCalls > 0 ? heroSpentNanos * 1e-6 / heroSpentCalls : 0,
                 heroSpentMax * 1e-6));
@@ -1671,7 +1664,7 @@ public final class FarBlasts {
         if (EVENTS.size() > 4) return b.toString();
         for (Event e : EVENTS) {
             double t = BlastTime.seconds(BlastTime.ticks(), e.born, 0);
-            b.append(String.format(Locale.ROOT, " [t %.1f life %.1f w %.2f alive %b water %b]", t, e.model.life(), e.hero, e.alive, e.water != null));
+            b.append(String.format(Locale.ROOT, " [t %.1f life %.1f w %.2f alive %b water %b]", t, e.model.life(), e.slot.hero, e.alive, e.water != null));
         }
         return b.toString();
     }
@@ -1947,6 +1940,12 @@ public final class FarBlasts {
         }
         private ViewRays viewRays = new ViewRays(TRACES_PER_TICK, CLEARS_PER_TICK);
         private double[] BRIGHTEST = new double[5];
+        /** This view's volume slots: a feed chooses and fades its own, at its own camera, and leaves the main view's alone. */
+        private final Slots<Event> slots = new Slots<>();
+        private long heroNanos, fallbackNanos;
+        private int heroesShown;
+        /** And its own ribbon fallback ({@link MatterRows#fallback}): a feed without the volume leaves the main view's alone. */
+        private double fallback;
 
         public void swap() {
             ViewRays oldRays = FarBlasts.viewRays; FarBlasts.viewRays = viewRays; viewRays = oldRays;
@@ -1955,6 +1954,55 @@ public final class FarBlasts {
             double[] oldBRIGHTEST = FarBlasts.BRIGHTEST;
             FarBlasts.BRIGHTEST = BRIGHTEST;
             BRIGHTEST = oldBRIGHTEST;
+            slots.swap(EVENTS, e -> e.slot, (e, s) -> e.slot = s, e -> e.alive);
+            long nanos = FarBlasts.heroNanos; FarBlasts.heroNanos = heroNanos; heroNanos = nanos;
+            int shown = FarBlasts.heroesShown; FarBlasts.heroesShown = heroesShown; heroesShown = shown;
+            double f = MatterRows.fallback; MatterRows.fallback = fallback; fallback = f;
+            long fn = MatterRows.fallbackNanos; MatterRows.fallbackNanos = fallbackNanos; fallbackNanos = fn;
+        }
+    }
+
+    /** A cloud's volume slot in one view ({@link #heroSlots}): its share, held (fading in or out), wanted this frame, volume share. */
+    static final class Slot {
+        /** Slot share 0..1 ({@link #heroes}); the matter rows of its volume parts take the rest. */
+        double hero;
+        /** Holds a slot (fading in or out). */
+        boolean heroSlot;
+        /** The selection wants it this frame. */
+        boolean heroWanted;
+        /** This frame's share of the cloud its volume draws (set before it emits, {@link #heroSlots}); the rest is matter rows. */
+        double volumeShare;
+
+        Slot copy() {
+            Slot s = new Slot();
+            s.hero = hero;
+            s.heroSlot = heroSlot;
+            s.heroWanted = heroWanted;
+            s.volumeShare = volumeShare;
+            return s;
+        }
+    }
+
+    /**
+     * One secondary view's slots per cloud, swapped in at its scope's start and out at its end ({@link ViewState#swap}): shared
+     * slots let a camera feed choose the slots by its own screen and fade the main view's clouds in and out. A cloud the view
+     * meets for the first time starts from the main view's slot (a feed opens without fading every volume in); one born inside
+     * the view's scope leaves the main view a fresh slot.
+     */
+    static final class Slots<K> {
+        private final java.util.Map<K, Slot> held = new java.util.IdentityHashMap<>();
+        private boolean inside;
+
+        void swap(Iterable<K> clouds, java.util.function.Function<K, Slot> get, java.util.function.BiConsumer<K, Slot> set,
+                  java.util.function.Predicate<K> alive) {
+            inside = !inside;
+            held.keySet().removeIf(alive.negate());
+            for (K k : clouds) {
+                Slot current = get.apply(k), other = held.get(k);
+                if (other == null) other = inside ? current.copy() : new Slot();
+                held.put(k, current);
+                set.accept(k, other);
+            }
         }
     }
 }

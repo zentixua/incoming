@@ -251,7 +251,7 @@ public final class NukePall {
         // frame light before mushrooms: by day include mushrooms whose shadow enters the frame (MushroomField.frame)
         light(level, eye, partial, f);
         // the dust wave: every detonation's ground dust, independent of the pall's slots (DustSources)
-        boolean dust = DustSources.frame(all, eye, partial, f);
+        boolean dust = DustSources.frame(all, eye, partial, f, frustum, level.getMinBuildHeight(), level.getMaxBuildHeight());
         f.mushroomCount = MushroomField.frame(all, eye, partial, view, frustum, f.sun, f.sunUp(), level.getMinBuildHeight(), level.getMaxBuildHeight(), f.mushrooms);
         // ball light on world from all detonations: a ball behind the viewer lights ground ahead
         openSky(level, f.openSky, f.faceShade);

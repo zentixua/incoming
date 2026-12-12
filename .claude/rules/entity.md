@@ -33,6 +33,11 @@ paths:
   dive ended by anything (cancel, retarget, pop-up) keeps its whole envelope in both planes until the nose is level and
   the acceleration fits the next one (`FlightController.flown`, `cancelledDiveHandsOverWhole`). The N = 2 flag over an
   obstacle (`Sightline.overObstacle`) is captured before TERMINAL forgets the sightline. `ManeuverLawTest`.
+  Accelerations change at most by the load onset rate (`Envelope.respond`, `Handling.loadRate`, `DiveOnsetTest`); a
+  distance counted "one response on" takes `Envelope.delay` of the load actually asked, never the bare lag: the
+  dive deadline counts the load its arc asks at the present speed (the whole dive load committed a Shahed early into a
+  wide arc onto a roof edge, `DroneDiveTest`), the reapproach asks a dive from cruise to reach its point one
+  `Attack.diveLead` on (a Shahed coming on course 29 blocks out overshot).
 - `Route`: a corner over 90° leads as a right angle; the lead's turn is measured from where the craft comes in, not along
   the leg; `flown` (the path as flown) gives time to impact and range, since counting straight legs announces a hairpin
   route at a fraction of its flight and cuts its range; a turn point inside the turn circle is passed on the turn; the
@@ -53,7 +58,9 @@ paths:
   first never fires and a covered line never opens. Forcing an uncovered aim drives the Shahed into the building beside
   it (`ShahedCityGameTests`). The missile's attack and the Shahed's dive start only on course (`Autopilot.onCourse`):
   pulling the whole load in the pitch plane leaves the turn none.
-- Target inside the turn circle on the final leg: `Autopilot.Reapproach` latches fly-on, then turns back; waypoints are
+- Target inside the turn circle on the final leg: `Autopilot.Reapproach` latches fly-on, then turns back;
+  also where an uncommitted dive from cruise cannot reach an aim ahead (`Autopilot.diveReaches`, via = aim,
+  `DiveOverOwnAimTest`); waypoints are
   flown by. Inside means by more than `reachPad`: an aim dead ahead at roll-in distance lies on the circle, and a hair
   of offset would cancel a dive for a tick (`DroneDiveTest`). Guards: `MissileBuildingGameTests`,
   `AutopilotPropertiesTest` (random flights, every one hits).

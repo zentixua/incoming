@@ -1808,11 +1808,11 @@ public final class StrikeGameTests {
                     double a = Math.toRadians(k * 5.625);
                     List<ChunkPos> c = FlightTickets.approach(List.of(point, point.add(1000 * Math.sin(a), 0, -1000 * Math.cos(a))),
                             WeaponSpec.MISSILE.airframe().visibleLeg());
-                    if (!FlightTickets.holdApproach(level, c, other)) break;
+                    if (!FlightTickets.holdApproach(level, c, other, FlightTickets.approachCap(WeaponSpec.MISSILE))) break;
                     taken++;
                 }
                 int full = FlightTickets.approachChunks(level);
-                if (full > FlightTickets.APPROACH_CHUNKS || taken == 0) fail[0] = "strip limit: chunks " + full + ", strips taken " + taken;
+                if (full > FlightTickets.approachCap(WeaponSpec.MISSILE) || taken == 0) fail[0] = "strip limit: chunks " + full + ", strips taken " + taken;
                 for (int k = 1; k <= taken; k++) {
                     double a = Math.toRadians(k * 5.625);
                     FlightTickets.releaseApproach(level, FlightTickets.approach(List.of(point, point.add(1000 * Math.sin(a), 0, -1000 * Math.cos(a))),
@@ -1831,9 +1831,10 @@ public final class StrikeGameTests {
     }
 
     /**
-     * A watched missile salvo: every round of four, flying its own lane from 3000 blocks, enters the world at the edge
-     * of the approach strip, not at the target's area a second before impact or partway along a neighbour's strip
-     * (four lanes' strips take 52–64 areas but load only 460–570 chunks; a round refused its strip enters at 53–265 blocks). Strip chunks over the salvo's
+     * A watched missile salvo: every round of four, flying its own heading and lane from 3000 blocks, enters the world at
+     * the edge of the approach strip, not at the target's area a second before impact or partway along a neighbour's
+     * strip (the rounds' strips fan over the salvo's heading scatter and load up to the whole fan's chunks, {@link
+     * FlightTickets#approachCap}; a round refused its strip enters at 250–390 blocks). Strip chunks over the salvo's
      * wedge are generated beforehand (the bench measures background generation); chunks load between ticks as on a
      * dedicated server ({@link RealTicks}): at game pace without it they become ready at under a chunk a tick.
      */
@@ -1845,12 +1846,18 @@ public final class StrikeGameTests {
         Vec3 point = top(h, RUNWAY_TARGET);
         Vec3 from = point.add(3000, 0, 0);
         double leg = WeaponSpec.MISSILE.airframe().visibleLeg();
-        int r = FlightTickets.APPROACH_DISTANCE + 1;
-        int half = (int) Math.ceil(WeaponSpec.MISSILE.lanes().halfWidth() / 16) + r;
-        int cz = Mth.floor(point.z) >> 4;
-        for (int cx = (Mth.floor(point.x) >> 4) - r; cx <= (Mth.floor(point.x + leg) >> 4) + r; cx++) {
-            for (int dz = -half; dz <= half; dz++) level.getChunk(cx, cz + dz);
+        // the rounds' strips run back from the point toward the launch (+X) within the salvo's heading scatter and lanes
+        WeaponSpec.Lanes lanes = WeaponSpec.MISSILE.lanes();
+        double fan = SalvoData.HEADING_SCATTER + Math.toDegrees(Math.atan2(lanes.halfWidth(), lanes.converge()));
+        Set<ChunkPos> centres = new HashSet<>();
+        for (double b = -fan; b <= fan; b += 0.1) {
+            double a = Math.toRadians(b);
+            centres.addAll(FlightTickets.approach(List.of(point, point.add(2 * leg * Math.cos(a), 0, 2 * leg * Math.sin(a))), leg));
         }
+        int r = FlightTickets.APPROACH_DISTANCE + 1;
+        Set<ChunkPos> square = new HashSet<>();
+        for (ChunkPos c : centres) for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) square.add(new ChunkPos(c.x + dx, c.z + dz));
+        for (ChunkPos c : square) level.getChunk(c.x, c.z);
         placeReady(h, from);
         watcher(h, point);
         afterTest(h, () -> {
@@ -1862,9 +1869,10 @@ public final class StrikeGameTests {
                 + fromArg(from)) == 4, "salvo of 4 not admitted");
         Map<UUID, Double> entered = new LinkedHashMap<>();
         Set<UUID> seen = new HashSet<>();
-        int[] most = {0};
+        int[] most = {0, 0};
         h.onEachTick(() -> {
             most[0] = Math.max(most[0], FlightTickets.approachChunks(level));
+            most[1] = Math.max(most[1], FlightTickets.approachAreas(level));
             for (StrikeProjectile p : VirtualFlights.get(level).flights()) if (p instanceof CruiseMissileEntity) seen.add(p.getUUID());
             for (CruiseMissileEntity m : level.getEntities(EntityTypeTest.forClass(CruiseMissileEntity.class), m -> !m.isRemoved() && !m.isVirtual())) {
                 // in the world after flying outside it: where it came back
@@ -1875,8 +1883,12 @@ public final class StrikeGameTests {
             h.assertTrue(entered.size() == 4 && seen.stream().allMatch(id -> findProjectile(level, id) == null),
                     "returned to the world " + entered.size() + " of " + seen.size() + " missiles, still flying "
                             + seen.stream().filter(id -> findProjectile(level, id) != null).count());
-            Incoming.LOG.info("SALVO-APPROACH entered at {} blocks; strips loaded at most {} chunks", entered.values().stream()
-                    .map(d -> String.format(Locale.ROOT, "%.0f", d)).toList(), most[0]);
+            // the strips' load on the server tick (chunks pregenerated: loading and ticking, not generation)
+            long[] times = level.getServer().getTickTimesNanos();
+            Incoming.LOG.info("SALVO-APPROACH entered at {} blocks; strips loaded at most {} chunks in {} areas; server tick mean {} ms, max {} ms of the last {}",
+                    entered.values().stream().map(d -> String.format(Locale.ROOT, "%.0f", d)).toList(), most[0], most[1],
+                    String.format(Locale.ROOT, "%.2f", Arrays.stream(times).average().orElse(0) / 1e6),
+                    String.format(Locale.ROOT, "%.2f", Arrays.stream(times).max().orElse(0) / 1e6), times.length);
             // the strip's 3×3 ticking squares end some 24 blocks past its last centre: held, a missile enters 512–540 out
             h.assertTrue(entered.values().stream().allMatch(d -> d >= leg - 64), "missiles returned to the world at "
                     + entered.values().stream().map(d -> String.format(Locale.ROOT, "%.0f", d)).toList() + " blocks from the target, not at the strip edge");

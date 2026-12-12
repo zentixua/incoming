@@ -359,7 +359,7 @@ public final class FxLayer {
         QUADS.nearestTexels(true);
         FxPool.INSTANCE.collect(new FxFrame(view, FRUSTUM, FOG), QUADS, view.partial());
         QUADS.nearestTexels(false);
-        SmokeFrame.build(view.camera(), view.partial());
+        SmokeFrame.build(view.camera(), view.forward(), view.partial());
         FarRenderer.collect(view, QUADS, LIGHTS, PROBES, sunLight(level, view.partial(), SUN)[3]);
         // flames of fires and burning debris light the smoke and particles around
         ua.zentix.incoming.client.fx.FireSmoke.lights(view, LIGHTS);
@@ -383,7 +383,7 @@ public final class FxLayer {
         }
         PallPass.Frame pall = NukePall.frame(level, view.camera(), view.partial(), VIEW_PROJECTION, FRUSTUM);
         // conventional blast cloud volumes in the same pass: with the nuke or without it
-        pall = SmokeFrame.frame(level, view.camera(), view.partial(), pall);
+        pall = SmokeFrame.frame(level, view.camera(), view.forward(), view.partial(), pall);
         // In-place recompilation can happen outside a resource reload. Stage it on primary frames as well.
         if (!VolumeReload.active() && PallPass.cold()) pall = PallPass.warmupFrame();
         lastQuads = QUADS.size();

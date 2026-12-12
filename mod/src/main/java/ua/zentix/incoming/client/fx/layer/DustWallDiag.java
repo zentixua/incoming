@@ -2,14 +2,16 @@ package ua.zentix.incoming.client.fx.layer;
 
 /**
  * Diagnostics of the dust wave's passes, set only by the client scenario's {@code dw:} steps (devtest); the defaults draw as
- * shipped. One run switches them between shots, so one take answers which pass a defect comes from.
+ * shipped. One run switches them between shots, so one take answers which pass a defect comes from. The scene bench sets
+ * {@link #heroNear}, {@link #rays} and {@link #rung} from its client environment (tools/stand {@code DiagSwitches}); the mod
+ * itself reads no environment.
  */
 public final class DustWallDiag {
     /**
      * The pall's rung: −1 as shipped (a client scenario pins the setting's rung), −2 follows the GPU budget as in play, 0 and up
      * pins that rung (never finer than the setting's), in a client scenario and in the dev client alike.
      */
-    public static volatile int rung = env("INCOMING_DIAG_RUNG", -1);
+    public static volatile int rung = -1;
     /** False: every frame's march is resolved without the history. */
     public static volatile boolean history = true;
     /** The pall rays' accumulation (fx_pall_resolve): false takes each frame's rays alone (hero-volume probes). */
@@ -55,13 +57,13 @@ public final class DustWallDiag {
      */
     public static volatile int composite;
     /** Diagnostics: above 0, every conventional volume in the per-pixel ray (the all-ray reference); else the screen grid as shipped. */
-    public static volatile int heroNear = env("INCOMING_DIAG_NEAR", -1);
+    public static volatile int heroNear = -1;
 
     /**
      * The pall ray's terms left out for a cost split (fx_pall / fx_pall_single PallRayDiag): a sum of 1 mushroom steps, 2 the
      * storm frame, 4 smoke steps, 8 pall steps; 0 as shipped.
      */
-    public static volatile int rays = env("INCOMING_DIAG_RAYS", 0);
+    public static volatile int rays;
     /** False: the pall rays ignore the depth where the dust lets DUST_SEEN_T through (fx_pall.glsl PALL_DUST_SEEN). */
     public static volatile boolean dustSeen = true;
     /** Above 0: the pall rays take this many steps instead of the rung's (a cost split of a lower floor); 0 as shipped. */
@@ -72,14 +74,4 @@ public final class DustWallDiag {
     public static volatile String dump;
 
     private DustWallDiag() {}
-
-    /** A diagnostic's start value from the environment (a scene bench split: the bench passes its environment to the client). */
-    private static int env(String name, int otherwise) {
-        String v = System.getenv(name);
-        try {
-            return v == null ? otherwise : Integer.parseInt(v.strip());
-        } catch (NumberFormatException e) {
-            return otherwise;
-        }
-    }
 }
