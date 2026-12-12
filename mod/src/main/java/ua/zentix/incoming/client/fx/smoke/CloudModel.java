@@ -103,6 +103,29 @@ public final class CloudModel {
      * this albedo, absorption 6.25 m²/g, near the 7.5 m²/g of fresh black carbon at 550 nm (Bond &amp; Bergstrom 2006).
      */
     public static final double SOOT_K = 1e4, SOOT_W = 0.375, SOOT_G = 0.5;
+    /**
+     * presentation: share of a blast cap's soot extinction drawn in soot's colour; the rest is drawn in the cap dust's colour
+     * at the same extinction ({@link #seenSoot}, {@link #sootAsDust}), so opacity, life and every law keep the whole soot. The
+     * model's cap is near all soot by extinction (a cruise missile's 206 kg of JP-10 in the ball at the pool-fire yield: 8 kg
+     * soot against 12 kg of cap dust, 97-99 % of the extinction from 2 s; a Shahed-136 likewise), which draws it black
+     * (ω' 0.31). Strike footage (Artem's reels of missile and Shahed-136 hits, 12.12) shows a grey-brown cloud: with this share
+     * the cap's ω' is ~0.6 over turf dust. Not physical: no measurement gives the soot of a fuel fireball dispersed by a charge
+     * (the yield is a pool fire's, SFPE); the colour is held to footage, est.
+     */
+    public static final double CAP_SOOT_SEEN = 0.35;
+
+    /** Soot of a cap clump drawn in soot's colour, kg ({@link #CAP_SOOT_SEEN}). */
+    public static double seenSoot(double soot) {
+        return soot * CAP_SOOT_SEEN;
+    }
+
+    /**
+     * Dust, kg at {@code dustK} m²/kg, with the extinction of the cap soot not drawn in soot's colour ({@link #CAP_SOOT_SEEN}):
+     * added to a cap clump's dust it keeps the clump's whole extinction.
+     */
+    public static double sootAsDust(double soot, double dustK) {
+        return dustK > 0 ? soot * (1 - CAP_SOOT_SEEN) * SOOT_K / dustK : 0;
+    }
     /** Condensation drops, 5 µm: 3·2/(2·1000·5·10⁻⁶), m²/kg; asymmetry. */
     public static final double DROP_K = 600, DROP_G = 0.85;
     /**

@@ -514,6 +514,11 @@ float heroErf(float x) {
 // the chord's running sums: depth, depth × t, the bounds' span (in, out), and the deepest part's depth, its place and its kind
 // (0 cap or a matter row, 1 stem, 2 skirt, 3 ground dust) with its density there
 float gChTau = 0.0, gChTauT = 0.0, gChIn = 1e9, gChOut = -1e9, gChTop = 0.0, gChAt = 0.0, gChKind = 0.0, gChSig = 0.0;
+// the low parts' span (skirt and ground dust) and the other parts' (cap, stem), and the empty stretch between them where they do
+// not overlap (gChGap: from, to; empty y ≤ x): heroCarve carves a wide thin ground layer or skirt the eye stands in and the cap
+// past it as two crossings
+float gChLoIn = 1e9, gChLoOut = -1e9, gChHiIn = 1e9, gChHiOut = -1e9;
+vec2 gChGap = vec2(0.0);
 // this crossing is past the pixel's samples (heroCrowd): heroStep takes these extinctions at the chord's place
 bool gCrowd = false;
 // light rate (heroMarch): where what lies in front lets less than HERO_LIGHT_HALF through, a sample lights itself every second
@@ -532,6 +537,13 @@ void heroChordPart(vec2 bound, float tau, float tauT, float kind, float sig) {
     if (bound.y <= bound.x) return;
     gChIn = min(gChIn, bound.x);
     gChOut = max(gChOut, bound.y);
+    if (kind > 1.5) {
+        gChLoIn = min(gChLoIn, bound.x);
+        gChLoOut = max(gChLoOut, bound.y);
+    } else {
+        gChHiIn = min(gChHiIn, bound.x);
+        gChHiOut = max(gChHiOut, bound.y);
+    }
     gChTau += tau;
     gChTauT += tauT;
     if (tau > gChTop) {
@@ -559,11 +571,15 @@ vec3 heroTubeQuadric(vec3 dir, vec3 a, vec3 ab, out vec2 slab, float ext, float 
     return heroQuadric(dir - de * e, a - ae * e);
 }
 
-// the bounds of the skirt or the ground dust (centre and radius c over the ground, heroFlatD): the upright cylinder of its disc
-// between the lowest ground under the cloud's low parts (texel 10.y, the box's floor) and their top over the highest (15.y)
-void heroFlatChord(vec3 dir, vec4 c, float peak, float kind, float lo, float hi) {
+// the bounds of the skirt or the ground dust (centre and radius c, height h over the ground, heroFlatD): the upright cylinder of
+// its disc between the lowest ground under the cloud's low parts (texel 10.y, the box's floor) and its own top over the highest
+// stand (15.y, the low parts' larger height over it, less the other part's excess: heroFlatD is zero past h over its stand). At
+// the low parts' shared top a wide thin layer's bounds reached the skirt's height (21 m round a cruise missile), and an eye in
+// that layer had one crossing from itself to the cap
+void heroFlatChord(vec3 dir, vec4 c, float h, float peak, float kind, float lo, float hi) {
     if (peak <= 0.0) return;
-    float y0 = heroT(10).y, y1 = heroT(15).y;
+    float most = max(heroT(6).y > 0.0 ? heroT(6).x : 0.0, heroT(14).y > 0.0 ? heroT(14).x : 0.0);
+    float y0 = heroT(10).y, y1 = heroT(15).y - (most - h);
     if (abs(dir.y) > 1e-5) {
         float ta = y0 / dir.y, tb = y1 / dir.y;
         lo = max(lo, min(ta, tb));
@@ -634,6 +650,11 @@ void heroChord(vec3 dir, float lo, float hi) {
     gChAt = 0.5 * (lo + hi);
     gChKind = 0.0;
     gChSig = 0.0;
+    gChLoIn = 1e9;
+    gChLoOut = -1e9;
+    gChHiIn = 1e9;
+    gChHiOut = -1e9;
+    gChGap = vec2(0.0);
     if (gPlume) {
         // a fire plume: its span is where the ray crosses its eight path pieces' boxes (plumeSpan), its depth unknown (gChTau −1:
         // marched, two stratified samples past the pixel's samples). A closed form at the ray's crossing of its plane is local: its
@@ -696,8 +717,12 @@ void heroChord(vec3 dir, float lo, float hi) {
         vec2 bound = heroInside(vec3(qr.x / (rm * rm), qr.y, qr.z / (rm * rm)), slab.x, slab.y);
         heroChordPart(bound, 0.0, 0.0, 1.0, 0.0);
     }
-    heroFlatChord(dir, heroT(5), heroT(6).y, 2.0, lo, hi);
-    heroFlatChord(dir, heroT(13), heroT(14).y, 3.0, lo, hi);
+    heroFlatChord(dir, heroT(5), heroT(6).x, heroT(6).y, 2.0, lo, hi);
+    heroFlatChord(dir, heroT(13), heroT(14).x, heroT(14).y, 3.0, lo, hi);
+    if (gChLoOut > gChLoIn && gChHiOut > gChHiIn) {
+        if (gChLoOut < gChHiIn) gChGap = vec2(gChLoOut, gChHiIn);
+        else if (gChHiOut < gChLoIn) gChGap = vec2(gChHiOut, gChLoIn);
+    }
 }
 
 // Light cache (fx_hero_light, PallPass): every volume's light depths of its smooth envelope, baked once a frame at
@@ -1152,8 +1177,11 @@ void heroGridTo(vec3 dir, float t) {
 // flat grey slab with straight edges. A fire plume keeps three: its chord runs along its path, hundreds of metres, and would
 // always take the most in every crater fire of a raid
 const int HERO_CARVE_MOST = 12;
+// heroCarveHere's mean billowed extinction of the low parts alone (skirt and ground dust), 1/block
+float gCarveLow = 0.0;
+
 float heroCarveHere(vec3 dir, float a, float b) {
-    float sum = 0.0, sg;
+    float sum = 0.0, low = 0.0, sg;
     int n = 3;
     if (gMatter && !gPlume) n = int(clamp(ceil((b - a) / max(heroT(9).y, 1.0)), 3.0, float(HERO_CARVE_MOST)));
     for (int q = 0; q < HERO_CARVE_MOST + int(min(PallHeroes, 0.0)); q++) {
@@ -1161,7 +1189,9 @@ float heroCarveHere(vec3 dir, float a, float b) {
         float tq = mix(a, b, (float(q) + gJitter) / float(n));
         vec3 sq = heroSig(dir * tq, tq * gPixel, sg);
         sum += sq.x + sq.y + sq.z + sg;
+        low += sq.z + sg;
     }
+    gCarveLow = low / float(n);
     return sum / float(n);
 }
 
@@ -1206,6 +1236,10 @@ void heroCuts(vec3 dir, float scene, vec2 ndc) {
 // every crossing it saw there (a cloud's margin from the bin before running past the stop kept its halo)
 // presentation: the optical depth of the crossing the eye stands in, its billowed depth moved to its noise-free envelope's by the
 // dust at the eye (extinction eyeSigma per m), 1 - exp(-eyeSigma·HERO_EYE_SMOOTH); outside a cloud (eyeSigma 0) the billows stay.
+// Each part by the eye's own dust of that part: the low parts (skirt and ground dust) by the low dust at the eye, the cap and stem
+// by theirs. An eye in a wide ground layer or skirt leaves the cap past it its billows; smoothing the whole crossing by any dust at
+// the eye filled the billows' gaps (a cruise missile's cap from 50-90 m inside its torn turf's soil drew a smooth dome with a hard
+// rim at 3-10 s, with or without an empty stretch between the layer and the cap).
 // From inside, the billows within sight are a few mean free paths of one fog; three billowed places over its 100-200 m span gave
 // every pixel its own depth, a grey speckle, and the history's mean of their transmittances drew the dust see-through (Jensen:
 // mean of exp(-τ) above exp(-mean τ)): six bunker-busters at one spot, eye 2 m up, high-pass 8.4 of 255 with history, 12.8
@@ -1273,19 +1307,39 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
         taken += 1;
         heroChord(dir, sp.x, sp.y);
         if (gChOut <= gChIn) continue;
+        // a crossing whose low parts (skirt, ground dust) and cap are parted by an empty stretch (gChGap) is carved as two, each with
+        // its own samples: one crossing from an eye in a wide ground layer to the cap past it gave the cap a sample or two, whose
+        // history converged on its envelope (a smooth dark dome with a hard rim under a cruise missile's cap from 50 m at 3-10 s; the
+        // all-ray reference and the cells alone drew billows)
+        vec2 gap = gChGap;
+        float a0 = gChIn, b0 = gChOut;
+        bool counted = false;
+        for (int part = 0; part < 2 + int(min(PallHeroes, 0.0)); part++) {
+        if (part == 1 && gap.y <= gap.x) break;
+        float a = a0, b = b0, env = 0.0;
+        if (gap.y > gap.x) {
+            if (part == 0) b = gap.x;
+            else a = gap.y;
+        }
         // its noise-free envelope (to the billows' reach) on this ray first, three places: none, and it is not the one (a ray beside
         // a raid's smoke crosses dozens of bounds; the billowed samples are the carve's cost)
-        float a = gChIn, b = gChOut, env = 0.0;
         gReach = true;
         // and a fourth at the eye where the eye stands within its parts' span (its noise-free extinction there; one loop: a second
         // inlined envelope took fx_pall_hero's code past its AMD budget)
-        float atEye = 0.0;
+        // (the low parts' share of each: heroSmooth's third part is skirt and ground dust)
+        float atEye = 0.0, atEyeLow = 0.0, envLow = 0.0;
         int places = a > 0.0 ? 3 : 4;
         for (int q = 0; q < places + int(min(PallHeroes, 0.0)); q++) {
             float tq = q == 3 ? 0.0 : mix(a, b, (float(q) + 0.5) / 3.0);
-            float sq = heroSmoothSum(dir * tq);
-            if (q == 3) atEye = sq;
-            else env += sq;
+            vec3 s3 = heroSmooth(dir * tq);
+            float sq = s3.x + s3.y + s3.z;
+            if (q == 3) {
+                atEye = sq;
+                atEyeLow = s3.z;
+            } else {
+                env += sq;
+                envLow += s3.z;
+            }
         }
         gReach = false;
         float wgt = heroT(7).w, smoothDepth = wgt * env * (b - a) / 3.0;
@@ -1295,12 +1349,19 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
         // within GRID_ENVELOPED such crossings (their billows are the carve's cost: stopped there)
         float own = smoothDepth;
         if (smoothDepth > GRID_VISIBLE) {
-            if (enveloped >= GRID_ENVELOPED) {
-                stopped = true;
-                break;
+            // a crossing carved as two parts counts once against GRID_ENVELOPED
+            if (part == 0 || !counted) {
+                if (enveloped >= GRID_ENVELOPED) {
+                    stopped = true;
+                    break;
+                }
+                enveloped += 1;
+                counted = true;
             }
-            enveloped += 1;
-            own = heroEyeDepth(wgt * heroCarveHere(dir, a, b) * (b - a), smoothDepth, wgt * atEye);
+            float billowed = wgt * heroCarveHere(dir, a, b) * (b - a), billowedLow = wgt * gCarveLow * (b - a);
+            float smoothLow = wgt * envLow * (b - a) / 3.0;
+            own = heroEyeDepth(billowedLow, smoothLow, wgt * atEyeLow)
+                + heroEyeDepth(billowed - billowedLow, smoothDepth - smoothLow, wgt * (atEye - atEyeLow));
         }
         // its own depth into the stretches between the near crossings, the cells' blur of it (its envelope's) alike
         vec4 s = heroCutShares(a, b);
@@ -1316,6 +1377,8 @@ void heroCarve(vec3 dir, float scene, float axis, vec2 ndc) {
             carryRest += w * heroCutRest(lo, hi);
         }
         if (b > after) blurMoments = heroMoments(blurMoments, smoothDepth * (b - after) / max(b - a, 1e-3), max(a, after), b);
+        }
+        if (stopped) break;
     }
     if (stopped) gStopZ = bin == 0 ? 0.0 : froxelBoundary(HeroGridF, float(bin * perBin));
     }

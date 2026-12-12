@@ -23,7 +23,8 @@ import ua.zentix.incoming.nuclear.model.ChemicalFront;
  * its terminal fall speed and lands half a metre away (laws below; tuft lift enhanced as presentation). Detachment sites —
  * dust detachment law ({@link BlastLitter#tearsCover}: u* behind the front above the turf threshold); launch speed —
  * foliage tuft drag under phase wind ({@link BlastLitter#kick}); timing — front arrival at the site
- * ({@link ChemicalFront}). Dust from bare soil, sand and snow belongs to the wave dust layer ({@code GroundDust}), not here.
+ * ({@link ChemicalFront}). Dust belongs to the wave dust layer ({@code GroundDust}), not here: off bare soil, sand and snow, and the soil
+ * the torn turf frees ({@code GroundDust.turfSoil}, over the ring {@link BlastLitter#turfRing} tears).
  * <p>
  * Pieces are {@link Fragments} (leaf with block texture and colour: grass green, foliage from its tree), launching at the
  * imparted velocity into still air (phase lasts milliseconds, less than a tick), then gliding down. Count is a visual sample
@@ -53,24 +54,13 @@ public final class FrontLitter {
 
     private FrontLitter() {}
 
-    /** World exit (and sandbox reset): remove blasts with visible dust from the shared patch cap ({@link FrontDust}). */
-    public static void reset() {
-        FrontDust.reset();
-    }
-
     /**
      * Ground grass/leaf detachment ring {inner, outer radius}, m: where u* behind the front exceeds the turf threshold. Searched from
      * {@code from} (fireball edge: closer material burns and leaves with crater soil) to {@link #TEAR_MAX}; {@code hob}
      * is burst height above ground: below an airburst the wind points down, so the ring starts farther out. {0, 0} — nowhere.
      */
     static double[] tearRing(ChemicalFront front, double from, double hob) {
-        double r = Math.max(from, 0.5), inner = 0, outer = 0;
-        for (; r <= TEAR_MAX; r += 0.5) {
-            if (!tears(front, r, hob)) continue;
-            if (inner == 0) inner = r;
-            outer = r;
-        }
-        return new double[]{inner, outer};
+        return BlastLitter.turfRing(front, from, hob, TEAR_MAX);
     }
 
     /** Outer detachment ring radius, m ({@link #tearRing}). */
@@ -78,15 +68,6 @@ public final class FrontLitter {
         return tearRing(front, from, hob)[1];
     }
 
-    private static boolean tears(ChemicalFront front, double ground, double hob) {
-        double slant = Math.hypot(ground, hob);
-        return BlastLitter.tearsCover(front.kpa(slant), along(ground, slant));
-    }
-
-    /** Dynamic-pressure fraction along the ground: above-ground bursts have an obliquely incident front (cos²). */
-    static double along(double ground, double slant) {
-        return slant <= 0 ? 1 : (ground / slant) * (ground / slant);
-    }
 
     /** Presentation redirects the kick upward; it must not add speed or kinetic energy to the drag integral. */
     static double[] launch(double speed, double lift) {
@@ -107,7 +88,6 @@ public final class FrontLitter {
         Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         if (Math.hypot(eye.x - pos.x, eye.z - pos.z) > outer + REACH) return;
         int n = Math.min(Fragments.share(MAX), (int) Math.round(PER_M2 * Math.PI * (outer * outer - inner * inner)));
-        FrontDust.spawn(level, pos, front, inner, outer, hob);
         double terminal = Fragments.terminal(Fragments.Kind.LEAF, 0, 0);
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         double groundY = pos.y - Math.max(0, hob);
@@ -128,7 +108,7 @@ public final class FrontLitter {
             m.set(bx, grows ? top + 1 : top, bz);
             // canopy and material above the blast see the airborne wave, rather than its ground-aligned component
             double y = top + (grows ? 1.2 : 1.05), dy = y - pos.y, slant = Math.sqrt(r * r + dy * dy);
-            double share = leaves || y > groundY + 2 ? 1 : along(r, Math.hypot(r, Math.max(0, hob)));
+            double share = leaves || y > groundY + 2 ? 1 : BlastLitter.along(r, Math.hypot(r, Math.max(0, hob)));
             double kpa = front.kpa(slant);
             if (!BlastLitter.tearsCover(kpa, share)) continue;
             double v = BlastLitter.kick(BlastModel.windSpeed(kpa) * Math.sqrt(share), BlastModel.chemicalPhaseSeconds(slant, front.tntKg, front.surface),

@@ -14,6 +14,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.client.far.FarBlasts;
 import ua.zentix.incoming.client.fx.smoke.Wisps;
+import ua.zentix.incoming.nuclear.model.BlastLitter;
 import ua.zentix.incoming.nuclear.model.DustModel;
 import ua.zentix.incoming.nuclear.model.LocalLitter;
 import ua.zentix.incoming.nuclear.model.ShockAtBody;
@@ -210,7 +211,7 @@ public final class NearLitter {
                 boolean crown = c.torn == coverState && coverState.is(BlockTags.LEAVES);
                 double ground = Math.hypot(x - blast.x, z - blast.z), slant = Math.hypot(ground, y - blast.y);
                 // canopy and material above the blast see the airborne wave
-                double along = crown || y > groundY + 2 ? 1 : FrontLitter.along(ground, slant);
+                double along = crown || y > groundY + 2 ? 1 : BlastLitter.along(ground, slant);
                 // law once per distance and dynamic-pressure fraction step (loose-soil entrainment integral ~6 μs per site, with up to
                 // a thousand sites per blast): ShockAtBody depends only on distance, tuft and grit on material, rather than size
                 int ri = (int) Math.round(slant / SLANT_STEP), ai = (int) Math.round(along / ALONG_STEP);

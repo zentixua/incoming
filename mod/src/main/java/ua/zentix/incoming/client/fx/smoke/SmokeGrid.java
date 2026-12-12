@@ -52,10 +52,10 @@ public final class SmokeGrid {
         default boolean budgeted() { return false; }
 
         /**
-         * The source's matter lies in many small parts far apart (front dust patches around a blast, breach streaks and flash
-         * smoke over a nuclear city): each part, the matter from one {@link Sink#part} call to the next, is its own capsule of the
-         * matter rows ({@code MatterRows}). Ten capsules in emission order over hundreds of such clumps smeared them into
-         * 300–660 m blobs over clear air.
+         * The source's matter lies in many small parts far apart (breach streaks and flash smoke over a nuclear city): each
+         * part, the matter from one {@link Sink#part} call to the next, is its own capsule of the matter rows
+         * ({@code MatterRows}). Ten capsules in emission order over hundreds of such clumps smeared them into 300–660 m blobs
+         * over clear air.
          */
         default boolean scattered() { return false; }
 
@@ -79,7 +79,7 @@ public final class SmokeGrid {
 
         /**
          * World height its matter cannot lie below: a burst on water's surface (nothing it throws stays in air under the water),
-         * the cover front dust was torn from, else none. The matter rows' bounds end there ({@code MatterRows}), so the volume ray
+         * else none. The matter rows' bounds end there ({@code MatterRows}), so the volume ray
          * draws none of a Gaussian's tail under the surface and the composite, which splits a volume at a see-through surface by
          * its bounds' length in front, lays no share of it behind the water (0.69-1 of a Grad's rows there, {@code WaterFloorTest}).
          */

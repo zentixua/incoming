@@ -215,9 +215,20 @@ class ShaderSourceTest {
         String carve = body(hero, "void heroCarve(").replaceAll("\\s+", " ");
         assertTrue(carve.contains("int places = a > 0.0 ? 3 : 4;"), "heroCarve: the eye's sample only where the eye is within the crossing");
         assertTrue(carve.contains("float tq = q == 3 ? 0.0 :"), "heroCarve: the fourth sample is not at the eye");
-        assertTrue(carve.contains("if (q == 3) atEye = sq; else env += sq;"), "heroCarve: the eye's sample enters the envelope's mean");
-        assertTrue(carve.contains("own = heroEyeDepth(wgt * heroCarveHere(dir, a, b) * (b - a), smoothDepth, wgt * atEye);"),
-                "heroCarve: the eye's crossing does not take heroEyeDepth of its billowed and envelope depths by the dust at the eye");
+        assertTrue(carve.contains("if (q == 3) { atEye = sq; atEyeLow = s3.z; } else { env += sq; envLow += s3.z; }"),
+                "heroCarve: the eye's sample does not enter the envelope's mean, or the low parts' shares are not kept");
+        // each part by the eye's own dust of that part: an eye in a calm strike's ground layer or skirt smoothed the whole crossing,
+        // and the cap past it drew as a smooth dome with a hard rim (sandbox, cruise missile, 50 m, 3-10 s)
+        assertTrue(carve.contains("own = heroEyeDepth(billowedLow, smoothLow, wgt * atEyeLow) + heroEyeDepth(billowed - billowedLow, smoothDepth - smoothLow, wgt * (atEye - atEyeLow));"),
+                "heroCarve: the eye's crossing does not take heroEyeDepth part by part, the low parts by the low dust at the eye and the "
+                        + "cap and stem by theirs");
+        assertTrue(body(hero, "float heroCarveHere(").replaceAll("\\s+", " ").contains("low += sq.z + sg;"),
+                "heroCarveHere: the low parts' billowed share is not kept");
+        // the eye in a wide thin ground layer: one crossing from the eye to the cap gave the cap a sample or two, and its history
+        // converged on the envelope (a smooth dark dome with a hard rim, sandbox, cruise missile at 50 m)
+        assertTrue(carve.contains("if (part == 1 && gap.y <= gap.x) break;") && carve.contains("if (part == 0) b = gap.x; else a = gap.y;"),
+                "heroCarve: a crossing parted by the low parts' gap is not carved as two");
+        assertTrue(carve.contains("if (part == 0 || !counted) {"), "heroCarve: a crossing carved as two counts twice against GRID_ENVELOPED");
         // a matter row's billows sampled once a noise cell (its size, heroT(9).y) along the crossing: three places over a launch
         // cloud six cells deep drew it a flat grey box with straight edges
         String here = body(hero, "float heroCarveHere(").replaceAll("\\s+", " ");

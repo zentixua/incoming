@@ -52,6 +52,34 @@ public final class BlastLitter {
     }
 
     /**
+     * Whether front {@code front} tears the turf {@code ground} m from below the burst, which is {@code hob} m above that
+     * ground: the grass ring ({@code FrontLitter}) and the soil the torn turf frees ({@code GroundDust}) are one footprint.
+     */
+    public static boolean tearsTurf(ChemicalFront front, double ground, double hob) {
+        double slant = Math.hypot(ground, Math.max(0, hob));
+        return tearsCover(front.kpa(slant), along(ground, slant));
+    }
+
+    /**
+     * The ring {inner, outer radius} where front {@code front} tears the turf ({@link #tearsTurf}), m, searched every half metre
+     * from {@code from} to {@code max}; {0, 0} — nowhere.
+     */
+    public static double[] turfRing(ChemicalFront front, double from, double hob, double max) {
+        double inner = 0, outer = 0;
+        for (double r = Math.max(from, 0.5); r <= max; r += 0.5) {
+            if (!tearsTurf(front, r, hob)) continue;
+            if (inner == 0) inner = r;
+            outer = r;
+        }
+        return new double[]{inner, outer};
+    }
+
+    /** Dynamic-pressure fraction along the ground: above-ground bursts have an obliquely incident front (cos²). */
+    public static double along(double ground, double slant) {
+        return slant <= 0 ? 1 : (ground / slant) * (ground / slant);
+    }
+
+    /**
      * Speed at which post-front wind throws a light plate of terminal velocity {@code terminal} m/s: immediate post-front
      * wind {@code windMs}, positive phase {@code tPlus} s. Plate starts at rest, m/s along the wind.
      */

@@ -19,7 +19,13 @@ how the dust is drawn on the ground: `client-smoke-volume.md`; preparation and o
   debris dust). Saltation develops over `SALTATION_S`: the HE wave phase is milliseconds, the nuke's law is steady.
 - Surface: 8 sectors × 5 radii (3–48 m) of top blocks (`FarBlasts.ground`), each with its material and top height
   above the blast point; no "ground or building" split (Artem 23.10). `Surface.FIELD` loose, `COVERED` turf, `HARD`
-  (stone, brick, planks, roof or rock) only settled dust after AP-42; water no dust. Under a permeable crown the forest
+  (stone, brick, planks, roof or rock) only settled dust after AP-42; water no dust.
+- Turf gives the dust lying on the grass (the `HARD` inventory) and, where the front tears it (`BlastLitter.tearsTurf`,
+  the grass ring's law, ~1 psi: ~85 m round a cruise missile, ~50 m round a Shahed-136), the soil it frees: each ring's
+  torn area share at `GroundDust.TURF_TAU` (presentation, est. from field footage), capped by the loose-soil law's mass,
+  outside the fireball rings (under them it is the skirt's). It is the wave layer itself: a wide low beige layer from the
+  front's passage that drifts and settles for one to two minutes (`TurfHazeTest`). The ~20 m entrainment ring alone
+  gives no wide layer; the turf's whole soil supply is a brown wall (τ 30–40 at 3–5 s). Under a permeable crown the forest
   floor counts (`FarTerrain.dustY`: only foliage and air pass). On a paved road low dust remains even with almost no
   settled stock.
 - Terrain: `FarTerrain.dust` caches samples per tick (rewinds too). Without a chunk the server's columns

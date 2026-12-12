@@ -426,10 +426,11 @@ over hills (Taylor and Lee 1984); the numbers are estimates. A projectile in fli
   around with an orange glow. Far away, where the fire blocks fade out, the fire is a glowing spot of the same colour
   and brightness, with a glare at night. Its black smoke rises from the fire the whole time and leans downwind: in a stiff breeze it
   trails low, in calm air it stands taller. The smoke of the ball, with the dust
-  torn up under it, rises a few hundred blocks as a dark cloud.
+  torn up under it, rises a few hundred blocks as a grey-brown cloud on a column of dust from the ground.
 - **Cruise missile**: a bigger flash and a fuel ball about 34 blocks across that burns for about 2.7 seconds; the fuel left
   in the crater burns for about a quarter of an hour on about nine blocks. Its own charge gives little soot, so the smoke is mostly from the burning fuel,
-  with a lot of dust.
+  with a lot of dust. The cloud is drawn grey-brown, as in footage of such strikes: the soot of the burning fuel is
+  drawn lighter than its own colour (a presentation choice, listed among the deviations).
 - **Grad**: a flash and a small grey-brown puff, no fuel ball: mostly dust, a little darker from the charge's smoke (an
   open blast burns nearly all its carbon; measured detonations leave about 1.5 % of it as soot). A salvo leaves a
   field of puffs that merge and drift downwind, over a carpet of dust from all the hits.
@@ -438,7 +439,10 @@ over hills (Taylor and Lee 1984); the numbers are estimates. A projectile in fli
 The blast wind tears dust off every surface it reaches, ground, roof or hillside alike, the same way as the wave of a
 nuclear strike does. Bare dirt, sand, gravel and snow give it up easily: a low ring of light dust races out with the
 wave, a few tens of blocks for a Shahed, then thickens to several blocks, hangs for minutes and drifts with the wind near
-the ground. Grass holds the soil, so on a meadow the dust rises only around the crater; stone, brick and planks
+the ground. Grass holds most of the soil: where the wave tears the turf, only a small part of the soil between the tufts
+goes up, far less than off bare ground, so a meadow is left with a light beige haze you can see through. It drifts with
+the wind and, in a light wind, thins out over a minute or two after a cruise missile, a little sooner after a Shahed; a
+strong wind carries it off sooner. Stone, brick and planks
 carry only a thin film of settled dust. A leafy canopy is permeable: the surface beneath it supplies the forest
 dust. Water gives none: by a shore the dust lies mostly over the land. Dusty air is heavier
 than clean air, so the dust spreads out along the surface it came from and follows the ground up and down gentle
@@ -522,10 +526,10 @@ shimmer runs out from the fireball over the sky and the ground: a few pixels for
 pressure drops. On grass and under trees the front tears off grass, turf and leaves as it arrives and flicks them up,
 so a ring of flying bits races out at the speed of the front and settles right behind it: the air behind the front
 moves only a few tenths of a block, so nothing is carried far. A Shahed tears them within about 50 blocks, a cruise
-missile within about 85, a Lancet within about 20. Pale puffs from the torn turf mark the travelling ring, then drift
-and settle over seconds. They stay in the air after the pressure pulse has passed.
+missile within about 85, a Lancet within about 20. Bare soil, sand and snow give dust there. The soil the torn turf lets go rises with the ring: its coarse grit
+settles within seconds, its fine dust stays as the low haze described above.
 Refraction, clump size, lift and contrast are emphasised for presentation; the ring keeps the pressure front’s radius
-and timing. The shimmer shifts the image by no more than three pixels. Bare soil, sand and snow give dust instead.
+and timing. The shimmer shifts the image by no more than three pixels.
 
 When the front reaches you, you feel it. It throws your head back for a moment and the picture shakes briefly.
 Everything light within about 16 blocks of you, grass, leaves, grit and fine dust, jumps and is blown away from the
