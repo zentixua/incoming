@@ -86,7 +86,7 @@ Neighbouring rules: `client-pall.md` (nuclear pall volume), `client-plume.md` (f
   Verify first use in a fresh process with the driver cache disabled. A second detonation uses compiled programs;
   a one-pixel dummy pass with placeholder textures misses first-use specialization on the real targets.
   See `NuclearVolumeBudgetTest` and `tools/nuclear_volume_warmup_gl.py`.
-- Drivers differ where GL leaves behaviour undefined (#656: a nuke froze an RX 6600 XT while sound went on; the RTX 4060
+- Drivers differ where GL leaves behaviour undefined (a nuke can freeze an RX 6600 XT while sound goes on, #656; the RTX 4060
   laptop shows 0 GL errors and ≤ 13.8 ms of pall GPU per frame in the same scene). Module globals start with a value
   (`ShaderSourceTest.everyGlobalStartsWithAValue`: NVIDIA zeroes registers, others do not; Mesa found 20 in `fx_pall.glsl`).
   An absent 3D map binds `Empty3D`, never object 0 (an active sampler on an incomplete texture: 229 070 NVIDIA debug
@@ -94,9 +94,9 @@ Neighbouring rules: `client-pall.md` (nuclear pall volume), `client-plume.md` (f
   its floor, ≥ 1 s turns the volume off for the session with one chat line (`incoming.pall.gpu_off`). It takes GPU time
   minus the render thread's time between the pair's stamps (`PallPass.SUBMIT`): a cold-cache driver compile idles the
   GPU between stamps for seconds. Software renderers (llvmpipe) are not watched. The interval includes the dust wave through its composite.
-  The wall divisor and step cap follow the effective pall rung. The watch belongs to the session, not to a view: it lives outside `PallPass.ViewState` (a view's own timer init once replaced it, re-enabling OFF), OFF also
+  The wall divisor and step cap follow the effective pall rung. The watch belongs to the session, not to a view: it lives outside `PallPass.ViewState` (a view's own timer init would replace it and re-enable OFF), OFF also
   stops the cold warm-up (`cold`, `draw`), and FLOOR is a latch each view's detail takes at its next sample or draw
-  (`PallPass.latch`; a per-view floor on the transition alone left the other views at HIGH), `PallWatchViewsTest`.
+  (`PallPass.latch`; a per-view floor on the transition alone leaves the other views at HIGH), `PallWatchViewsTest`.
   Second-compiler check without a GPU:
   Mesa llvmpipe through EGL surfaceless prints "used uninitialized" and link errors for every core program.
 - The vanilla shader `position_tex_color` discards fragments with alpha below 0.1: faint things (distant smoke, glow,

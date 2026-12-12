@@ -169,8 +169,8 @@ paths:
   matter (under `GRID_VISIBLE`) takes its smooth envelope's depth, a crossing with more its billowed depth over three samples, a matter row's one a noise cell of its billows along the crossing (3–`HERO_CARVE_MOST` 12, `heroCarveHere`: three over a cloud cells deep draw a flat grey box with straight edges). The crossing the eye stands in moves to its envelope's depth by the dust at the eye, 1 − e^(−σ·`HERO_EYE_SMOOTH`) (`heroEyeDepth`; 10 m, presentation, the owner's call): three billowed places over a 100-200 m crossing give each pixel its own depth, a grey speckle, and the history's mean transmittance draws dense dust see-through (bunker-busters, eye 2 m up, rung 10: high-pass 8.4 of 255 converged against 1.3 for the cells; `ShaderSourceTest.theEyesOwnCloudIsAFogNotSpeckle`).
   The first `GRID_CUTS` 4 near crossings' entries on the ray (`heroCuts`, the same crossings in `heroSetup`'s order through
   `heroCrossing`) cut it into the stretches `heroGridTo` reads, and each crossing's depth goes into them exactly by its span's
-  share, so it keeps its side of every near volume (five review rounds found rays where a bounded summary of the crossings,
-  records, a weighted place, depth-group moments, drew a halo or put matter on the wrong side). Past the fourth cut the rest
+  share, so it keeps its side of every near volume (any bounded summary of the crossings, whether records, a weighted place
+  or depth-group moments, draws a halo or puts matter on the wrong side on some rays). Past the fourth cut the rest
   is laid by the walk's own depth moments there (the cells' layout drew nothing where they held nothing; on raid rays
   crossing five or more near volumes both give a worst stretch error 99th percentile 0.13-0.14 against 0.04 under five).
   The walk is bounded (`GRID_CARVE_READS` 640 entries, `GRID_CARVE` 240 bounds, `GRID_ENVELOPED` 16 crossings with envelope);

@@ -13,6 +13,8 @@ changes what agents know. Checks:
     frontmatter as unscoped: it would load into every session) whose globs each match a tracked file (a rename leaves
     no dead rule), and appears in AGENTS.md's rule list; every rule AGENTS.md lists exists; no nested rule folders
     (Claude Code reads .claude/rules recursively, the list and the hooks do not).
+  - `.claude/settings.json` declares the zentixua-incoming marketplace and enables the plugin (Claude Code sessions,
+    cloud ones included, load it only from there).
   - The marketplace lists the `incoming` plugin at its folder; the plugin's hooks.json registers knowledge.py for
     SessionStart, InstructionsLoaded and PostToolUse; every hook script named exists.
   - Rules that must always hold keep their anchor text in their home (ANCHORS), checked where the plugin's skills
@@ -145,6 +147,17 @@ def check(root: Path) -> list[str]:
                                 registered.add(event)
             for event in sorted(HOOK_EVENTS - registered):
                 problems.append(f"hooks.json: {event} does not run hooks/knowledge.py")
+
+    # Claude Code sessions (cloud ones included) load the plugin only through the shared project settings.
+    try:
+        settings = json.loads((root / ".claude/settings.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        problems.append(f".claude/settings.json: {e}")
+    else:
+        if settings.get("enabledPlugins", {}).get("incoming@zentixua-incoming") is not True:
+            problems.append(".claude/settings.json does not enable incoming@zentixua-incoming")
+        if "zentixua-incoming" not in settings.get("extraKnownMarketplaces", {}):
+            problems.append(".claude/settings.json does not declare the zentixua-incoming marketplace")
 
     if (root / PLUGIN / "skills").is_dir():
         for home, anchors in ANCHORS.items():

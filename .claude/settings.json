@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "zentixua-incoming": {
+      "source": {
+        "source": "github",
+        "repo": "zentixua/incoming"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "incoming@zentixua-incoming": true
+  }
+}

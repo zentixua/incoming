@@ -14,5 +14,4 @@ fzc/
 .idea/
 *.iml
 .vscode/
-.claude/settings.json
 .claude/settings.local.json
