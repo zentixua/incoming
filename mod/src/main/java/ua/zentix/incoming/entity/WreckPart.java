@@ -9,6 +9,9 @@ import java.util.List;
  * A real-size part of a weapon's own model ({@code client.render.WeaponModels.Mesh} of the same name) flying or lying as debris
  * ({@link DebrisEntity#wreck}): a shot-down projectile falls as all its parts, a blast throws the parts that survive their own
  * warhead. Mass, kg (sources or est.), for the hit it gives and how far the blast throws it.
+ *
+ * <p>Append new parts at the end only: the ordinal is saved in kept wrecks' NBT ({@link DebrisEntity} {@code part}) and sent to
+ * clients, so reordering or removing a constant turns saved wrecks into other parts.
  */
 public enum WreckPart {
     /** Shahed-136 airframe with its warhead (200 kg launch mass less engine and fuel, Wikipedia "HESA Shahed 136"; est.). */

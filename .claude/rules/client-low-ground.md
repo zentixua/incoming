@@ -37,8 +37,8 @@ How a blast cloud's low dust lies on the ground in its volume (`HeroShape` low p
 - `LowGround.Reads` reads one cloud at a time within `FarBlasts.GROUND_NANOS` a frame, resumed across frames, again
   when the discs leave or outgrow the square or after `REFRESH_TICKS`; the old grid draws until then
   (`anOutgrownGridKeepsItsReliefWhileItWaits`); a never-read cloud lies on a flat stand-in (`HeroShape.Low`) that never
-  counts as read. Turns go to the neediest: unread first, then uncovered, each by staleness (`LowGroundReadsTest`: a
-  stand-in counted as read left a Grad salvo flat for life).
+  counts as read. Turns go to the neediest: unread first by its wait, then uncovered, then the rest by staleness (`LowGroundReadsTest`: a
+  stand-in counted as read left a Grad salvo flat for life; ties in asking order kept a new cloud flat 77 ticks).
 - The crater as the world holds it now (`LowGround.lower`, `FarBlasts.craterFloor`, once a tick; the grid's relief may
   predate it) lowers the floor of nodes its disc reaches and the stand of cells it fills a sixth of, walked only when
   the crater or the grid changed. `CloudModel.crater` is the server's one law (`CraterModel.digs`, `Craters.dig`; a breaching bomb's

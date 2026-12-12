@@ -433,7 +433,7 @@ An entry changes how far the B-2's bomb goes into the block, how far the charge 
 blows through into a room or cave behind, and whether the bomb's underground blast crushes it: blocks of kind `rock` or
 `concrete` turn to gravel around the charge (natural stone to cobblestone or cobbled deepslate). A block without an entry
 counts as brick for the bomb (`s` 1, a full metre), is not crushed (chests and machines stay), and resists a charge by the tool that mines
-it. A block without an entry that is mined with an axe counts as planks for both (0.04 m of boards). Glass of any mod joins the shipped
+it. A block without an entry that is mined with an axe and has no container or machine inside counts as planks for both (0.04 m of boards) when its shape is not a full block; a full one (a log, a solid wooden block) counts as a bookshelf, a full metre of timber. Glass of any mod joins the shipped
 glazing entry (8 mm per full block) through the common `c:glass_blocks` and `c:glass_panes` tags. Otherwise a charge goes by the tool: axe as timber, shovel or hoe as earth, pickaxe up to cobblestone's hardness as stone, anything harder as reinforced
 concrete. No charge blows through a block with blast resistance 1200 or more.
 

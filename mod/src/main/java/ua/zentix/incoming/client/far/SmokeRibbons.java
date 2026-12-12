@@ -294,7 +294,7 @@ public final class SmokeRibbons {
             // The last plan was made for another projection (zoom), far from this eye, or a fast turn brings more of it
             // onto the screen than the budget's fading share: this frame is planned now and drawn at once, as inline
             // planning would.
-            boolean drained = !running || p.await(DRAIN_NANOS);
+            boolean drained = !running || p.await(ZOOM_WAIT_NANOS);
             if (running && drained) collect();
             shown.clear();
             if (view == null || !drained) {
@@ -303,7 +303,7 @@ public final class SmokeRibbons {
                 return;
             }
             start(p);
-            if (p.await(DRAIN_NANOS)) {
+            if (p.await(ZOOM_WAIT_NANOS)) {
                 collect();
                 shown.trim(lastView, budget);
                 shown.replay(lastView, lastOut, VEIL);
@@ -320,9 +320,11 @@ public final class SmokeRibbons {
     }
 
     /**
-     * Longest wait for a plan the frame cannot do without (projection change, world exit): a plan's own bounded cost.
+     * Longest wait on the client thread for a plan after a projection change or jump (one slow frame): a plan running
+     * longer leaves this frame without ribbons, and the next frames draw the plan once it is done (10 s waits froze the
+     * frame on a stalled planner, release audit #886). World exit drains through {@link Planner#stop}.
      */
-    static final long DRAIN_NANOS = 10_000_000_000L;
+    static final long ZOOM_WAIT_NANOS = 50_000_000L;
 
     /** The finished plan becomes the drawn one. */
     private static void collect() {

@@ -148,7 +148,11 @@ public final class MatterRows {
                     sootB * visB, dustB * visB, albedoR, albedoG, albedoB, 1, alongA, alongB, ageA, ageB, SmokeRibbons.noiseSeed(source.seed()), joint, a, b);
         }
 
-        /** Projected size from eye e: extent over distance (row priority). */
+        /**
+         * Projected size from eye e: extent over distance (row priority; a ranking, not a physical quantity). A clump spans its
+         * half-axes plus 2σ (95 % of a Gaussian's mass); distance to the box, floored at half its size plus a block, so a box
+         * around the eye ranks by its size and not as infinitely near.
+         */
         double priority(Vec3 eye) {
             if (n == 0) return 0;
             double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE, minZ = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE,

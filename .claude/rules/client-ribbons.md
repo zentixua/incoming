@@ -27,7 +27,7 @@ paths:
   an unfinished plan after `WAIT_NANOS` keeps the previous one drawn.
 - A plan draws only across a small change of projection and eye (`Recording.fits`: 3 % pixel angle and half-diagonal,
   1 m): after a zoom or jump the frame is planned at once and drawn the same frame (a 4× zoom drew 121 screens of the
-  old plan). At any other view the recording is measured on the current screen by the plan's fill law
+  old plan), waiting at most `ZOOM_WAIT_NANOS` on the client thread (a slower plan: no ribbons until it is done). At any other view the recording is measured on the current screen by the plan's fill law
   (`Recording.trim`: a 30° turn brings 20.2 screens of a 13.3-screen plan into view); over budget the most visible are
   kept in `fit`'s order; over by more than 1 − `FIT_FADE` the frame is replanned at once. Never draw a recording
   without `trim`.
