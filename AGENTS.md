@@ -63,9 +63,9 @@ foresee, and skip steps that add nothing. A rule that forces pointless work gets
 - Texts state the current state, no history (exceptions: `docs/releases/`, `legacy/`).
 - Knowledge has one home: session-wide rules here; one code area's structure and pitfalls in
   `.claude/rules/<area>.md` (open the rule whose `paths:` covers a file before editing it; project threads and Codex
-  don't load them automatically); procedures in plugin skills (`.claude/plugins/incoming`: claude.ai syncs it from `main`, Claude Code sessions,
-  cloud ones included, enable it through `.claude/settings.json`; project threads read neither `.claude/skills/` nor
-  `.claude/settings.json`); team and operations in
+  don't load them automatically); procedures in plugin skills (`.claude/plugins/incoming`: claude.ai syncs it from `main` for project threads and
+  for the cloud sessions of each account that adds it on claude.ai; laptop CLIs install it per account; cloud sessions
+  do not install plugins named in a repository's `.claude/settings.json`); team and operations in
   open-skies-friends `.claude/rules/team.md`. A changed fact is rewritten in its home in the same PR. Work from
   `origin/main` (a stale checkout has stale rules).
 

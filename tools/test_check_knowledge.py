@@ -55,7 +55,6 @@ class Repo:
         for rel in [".claude-plugin/plugin.json", "hooks/hooks.json", "hooks/knowledge.py"]:
             self.write(f".claude/plugins/incoming/{rel}", (plugin / rel).read_text())
         self.write(".claude-plugin/marketplace.json", (ROOT / ".claude-plugin/marketplace.json").read_text())
-        self.write(".claude/settings.json", (ROOT / ".claude/settings.json").read_text())
         self.commit("init")
         sh(self.root, "git", "push", "-q", "origin", "main")
         sh(self.root, "git", "fetch", "-q", "origin")
@@ -168,12 +167,6 @@ class GateTest(unittest.TestCase):
     def test_marketplace_must_list_plugin(self):
         self.repo.write(".claude-plugin/marketplace.json", '{"name": "m", "plugins": []}')
         self.assertTrue(any("does not list plugin" in p for p in self.problems()))
-
-    def test_settings_must_enable_plugin(self):
-        self.repo.write(".claude/settings.json", '{"enabledPlugins": {}}')
-        problems = self.problems()
-        self.assertTrue(any("does not enable incoming@zentixua-incoming" in p for p in problems))
-        self.assertTrue(any("does not declare the zentixua-incoming marketplace" in p for p in problems))
 
     def test_nested_rules_rejected(self):
         self.repo.write(".claude/rules/sub/x.md", RULE)
