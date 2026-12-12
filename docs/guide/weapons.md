@@ -426,10 +426,11 @@ over hills (Taylor and Lee 1984); the numbers are estimates. A projectile in fli
   around with an orange glow. Far away, where the fire blocks fade out, the fire is a glowing spot of the same colour
   and brightness, with a glare at night. Its black smoke rises from the fire the whole time and leans downwind: in a stiff breeze it
   trails low, in calm air it stands taller. The smoke of the ball, with the dust
-  torn up under it, rises a few hundred blocks as a dark cloud.
+  torn up under it, rises a few hundred blocks as a grey-brown cloud on a column of dust from the ground.
 - **Cruise missile**: a bigger flash and a fuel ball about 34 blocks across that burns for about 2.7 seconds; the fuel left
   in the crater burns for about a quarter of an hour on about nine blocks. Its own charge gives little soot, so the smoke is mostly from the burning fuel,
-  with a lot of dust.
+  with a lot of dust. The cloud is drawn grey-brown, as in footage of such strikes: the soot of the burning fuel is
+  drawn lighter than its own colour (a presentation choice, listed among the deviations).
 - **Grad**: a flash and a small grey-brown puff, no fuel ball: mostly dust, a little darker from the charge's smoke (an
   open blast burns nearly all its carbon; measured detonations leave about 1.5 % of it as soot). A salvo leaves a
   field of puffs that merge and drift downwind, over a carpet of dust from all the hits.

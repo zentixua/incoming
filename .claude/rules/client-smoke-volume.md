@@ -83,7 +83,10 @@ pitfalls: `client-glsl.md`.
   matter row's a noise cell of its billows (3–`HERO_CARVE_MOST`, `heroCarveHere`: three over a deep cloud drew a flat
   grey box). The crossing the eye stands in moves to its envelope depth by 1 − e^(−σ·`HERO_EYE_SMOOTH`) (`heroEyeDepth`,
   presentation, owner's call): billowed places over a 100–200 m crossing gave grey speckle and see-through dense dust
-  (`ShaderSourceTest.theEyesOwnCloudIsAFogNotSpeckle`).
+  (`ShaderSourceTest.theEyesOwnCloudIsAFogNotSpeckle`). The ground dust and the rest of a cloud keep separate spans on
+  the ray (`heroChord`: low span, high span and the gap between, `gChGap`; the carve's places skip the gap, `heroPlace`,
+  `heroSpan`), and the eye's smoothing takes only a crossing without a gap: a wide ground layer the eye stands in leaves
+  the cap past it its billows (a cruise missile's cap from 90 m drew a smooth balloon at 3 s).
 - The first `GRID_CUTS` near crossings (`heroCuts`, `heroSetup` order via `heroCrossing`) cut the ray into the stretches
   `heroGridTo` reads, each crossing's depth into them exactly by its span's share (every bounded summary tried drew a
   halo or the wrong side); past the fourth, the walk's depth moments (the cells' layout drew nothing where they held nothing; worst-stretch p99 0.13–0.14 over five crossings

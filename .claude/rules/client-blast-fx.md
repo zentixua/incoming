@@ -12,7 +12,6 @@ paths:
   - "mod/src/main/java/ua/zentix/incoming/client/fx/FuelCells.java"
   - "mod/src/main/java/ua/zentix/incoming/client/fx/FireWatch.java"
   - "mod/src/main/java/ua/zentix/incoming/client/fx/FrontLitter.java"
-  - "mod/src/main/java/ua/zentix/incoming/client/fx/FrontDust.java"
   - "mod/src/main/java/ua/zentix/incoming/client/fx/BlastTime.java"
   - "mod/src/test/java/ua/zentix/incoming/client/fx/smoke/BlastTarget*"
   - "mod/src/test/java/ua/zentix/incoming/client/fx/smoke/Ejecta*"
@@ -152,7 +151,7 @@ preparation: `client-smoke.md`; the effects layer: `client-fx.md`.
   legs); clods tens of cm across hardly hold light and are near particles. Mass: air + ground = grains, ejecta + dust =
   crater, chunks + grains + dust = mass (`EjectaTest`).
 
-## Front litter and front dust
+## Front litter
 - `fx/FrontLitter` over grass: at front arrival (a `Fragments` piece's delay, arrival by `ChemicalFront`) blades, sod and
   leaves tear off where u* behind the front exceeds the sod threshold (`nuclear/model/BlastLitter`, `DustModel.friction`,
   ~1 psi; an air burst's ring starts farther out). Throw speed resisted over the positive phase (`BlastLitter.kick`,
@@ -160,20 +159,10 @@ preparation: `client-smoke.md`; the effects layer: `client-fx.md`.
   (`PER_M2`, `MAX`) are presentation, throw speed kept. The throw is an exact step at mid-step wind (`BlastLitter.STEPS`,
   second order, < 0.2 % off: 400 semi-implicit steps for 900 pieces took 4–8 ms in the birth tick). A piece's wait
   rounds up so it never leaves before the front.
-- `FrontDust` is coarse grit (120 μm `DustModel` bin, 0.745 m/s): the phase ends the presentation and it falls out as
-  exp(−v·t/h). Presentation: mixing height 1.3 m, vertical thickness 0.5, billow ≤ 0.8 (0.08 invisible; 2.8 a brown
-  wall). The source's reserve is finite and does not grow as the billow widens. A billow at the leading edge takes no
-  thicker than the grown layer and `EDGE_TAU` (else an opaque point) and stands on the ground.
-- Patch grid `STEP` along and across the ring (σ 0.6 steps), at most `PATCHES` per blast and `ALL_PATCHES` across
-  blasts (`FrontDust.share`): past it the blast with the larger share thins first, oldest, then farthest; thinning
-  halves along the arc or by rings (≥ 3 groups a ring) into one patch of equal mass at the centre of mass, so the ring
-  stays covered (`FrontDustTest.sharedLimitHoldsWithoutLosingTheRings`). Nothing to thin: a new one draws no dust. A
-  patch under 0.004 at its centre leaves an empty billow; the source ends with the last (~10 s). Its ten capsules are
-  ten ring sectors (`FrontDust.order`, `client-smoke.md`).
-- Colour is albedo from screen colour (`SmokeGrid.dustAlbedo`) as for all sources (screen colour drew grey doughnuts),
-  dry light soil ω' ≈ 0.9 (est.). Wind is the air's at stripping; no dust before arrival. This presents the stripped
-  cover, not the `GroundDust` layer's mass or settling; bare ground stays with
-  `GroundDust`.
+- The torn cover's dust is no particle and no source of its own: the soil torn turf frees is `GroundDust`'s wave layer
+  (`client-ground-dust.md`), its coarse bins the grit that settles in seconds, its fines the haze that drifts for
+  minutes. Never a second, presentation-only grit ring beside it: two models of one dust, the drawn one without mass,
+  left a meadow without haze ~4 s after the hit. `FrontLitter` and that soil share one footprint (`BlastLitter.tearsTurf`).
 - Ordinary front refraction is boosted after projection (weak up to 24×, the sum smoothly capped at 3 px;
   `chemicalFrontScale` in `fx_heat.fsh`, `ChemicalFrontGlslTest`): boosting dn before the optics drew a white glare dome.
   In `HeatPass` it is `chemicalFront`, not the nuke's slot; `FarBlasts.front` and the nuke's refraction are unchanged.

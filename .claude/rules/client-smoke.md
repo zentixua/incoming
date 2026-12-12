@@ -106,9 +106,9 @@ ribbons and veil: `client-ribbons.md`.
   cells (`MatterRows.morton`), within `SCATTERED_ROWS` of the rows, past it the parts nearest the eye. Ten capsules in
   emission order smeared 256 streaks into 304–660 m blobs (`ScatteredMatterTest`). Grouping and clump identities are
   separate calls: `slot` numbers matter for replay rates.
-- Near the eye each row of five competes for near slots (`HeroTiles`): a Shahed-136's torn-turf ring as a capsule per
-  four patches pushed its own cloud into the screen grid, so `FrontDust` and `NearLitter`'s site dust are ordinary
-  sources (ten capsules; front dust emits by angle, ten ring sectors).
+- Near the eye each row of five competes for near slots (`HeroTiles`): a near source scattered a capsule per few clumps
+  pushes the strike's own cloud into the screen grid (a soft ball), so `NearLitter`'s site dust is an ordinary source
+  (ten capsules in emission order).
 - `Wisps`: small short billows a thing throws (site dust `NearLitter.dust`, vapour collars, SAM canister puff), moving
   like effect particles (per tick push, move, drag; closed form `Wisps.moved`), half-size two σ, opacity the Gaussian's
   centre depth (`WispsTest`); one shared source per use (`Wisps.shared`, new after a world change), scattered except

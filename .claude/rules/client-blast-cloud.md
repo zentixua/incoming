@@ -31,6 +31,11 @@ blast effects: `client-blast-fx.md`; preparation and sources: `client-smoke.md`;
   any gram. Life ends by thinning to the 0.02 threshold (`CloudModel.thin`), never a cut.
 - Clumps are Gaussians of mass (`CloudModel.blobs`); dust counts by extinction in kg of mix (`DustModel.K_MIX`,
   `extinctionAloft`: coarse settles, fine extinguishes).
+- Cap colour (presentation, `CloudModel.CAP_SOOT_SEEN`): a fuel-carrying weapon's cap is 97–99 % soot by extinction
+  (pool-fire yield on the ball's fuel), black at soot's ω'; only that share of the cap's soot draws in soot's colour,
+  the rest in the cap dust's at the same extinction (`seenSoot`, `sootAsDust`), in the volume (`HeroShape`) and the
+  matter rows (`FarBlasts`) alike; opacity, life and laws keep the whole soot. Held to strike footage: grey-brown.
+  `SOOT_W` itself is shared with fire smoke and stays sourced.
 - `SmokeGrid` is only the cloud sources' registry and clock: no eye-centred voxel grid. Fixed 8–32 m cells around the
   eye smear a cloud metres wide into cubes and soap.
 

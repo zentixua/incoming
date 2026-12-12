@@ -83,6 +83,8 @@ list: `SandboxCommand`.
   distance, last and distant explosions, ear sound with pressure/echo/hearing, fires, `describe` lines of the same
   classes as `SCENARIO`; with `near`, front relative to point/eye, pressure at the point, debris/dust streaks
   `NukeDust.describe`); `clear` removes everything (`IncomingClient.resetSession`, like a world exit).
+- `air standard|light|<tick>`: the game time `blast`, `raid`, `fire` and `sam` take their wind at (`Wind.at`;
+  standard 6.6 m/s at 10 m, light 2.9 m/s, tick 20842100 is calm); it stays set until changed.
 - `dw <key>=<value>`: one dust-wave diagnostic, as the scenario's `dw:` step (`DustWallSteps`: `probe=-2` each ray's
   end, `dump=<name>` the march targets into `run/sandbox/screenshots`, `freezeage=1` a still wave); it stays set.
 
