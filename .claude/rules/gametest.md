@@ -1,11 +1,6 @@
 ---
 paths:
-  - "mod/src/devtest/java/ua/zentix/incoming/gametest/**"
-  - "mod/src/devtest/java/ua/zentix/incoming/compat/**"
-  - "mod/src/devtest/java/ua/zentix/incoming/entity/**"
-  - "mod/src/devtest/java/ua/zentix/incoming/nuclear/**"
-  - "mod/src/devtest/java/ua/zentix/incoming/warhead/**"
-  - "mod/src/devtest/java/ua/zentix/incoming/work/**"
+  - "mod/src/devtest/java/ua/zentix/incoming/{gametest,compat,entity,nuclear,warhead,work}/**"
   - "mod/src/devtest/resources/**"
   - "mod/scripts/gen_test_structures.py"
 ---
