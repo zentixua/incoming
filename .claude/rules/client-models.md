@@ -1,7 +1,7 @@
 ---
 paths:
   - "mod/src/main/java/ua/zentix/incoming/client/render/*Model*.java"
-  - "mod/src/main/java/ua/zentix/incoming/client/render/QuadMesh.java"
+  - "mod/src/main/java/ua/zentix/incoming/client/render/{QuadMesh,DebrisRenderer}.java"
   - "mod/src/main/java/ua/zentix/incoming/client/render/FarDraw.java"
   - "mod/src/main/java/ua/zentix/incoming/client/render/ProjectilePose.java"
   - "mod/src/main/java/ua/zentix/incoming/client/render/*LauncherRenderer.java"

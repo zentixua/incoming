@@ -72,7 +72,9 @@ pack into `run/scenario/shaderpacks`, `iris.properties` with `enableShaders=true
 - `models`, `far-models`: `client-models.md`. `onboard`: `trailer.md`.
 - Volume smoke (`planSmoke`): `smoke-salvo` (full Grad pack, 40 rockets, spread 15, onto a plain 30 blocks before the
   viewer, `smoke_salvo_<s>s` through a minute; `INCOMING_SMOKE_FIXED=1` lands the 40 blasts client-side at fixed places
-  and ticks without mobs, `fixedSalvo`, at 4 ticks a second through the landing and 13 s after, so two runs compare);
+  and ticks without mobs, `fixedSalvo`, at 4 ticks a second through the landing and 13 s after (a CPU-drawn client draws
+  a frame a tick), so two runs compare: the server's salvo scatters by chance, blocks break, the viewer can fall through
+  ice);
   `smoke-salvo-pall` (the same inside a live surface 15 kt pall 2.5 km away: worst budget); `smoke-column` (Shahed,
   viewer flies through the cloud after 30 s); `smoke-war` (night, 8 Shaheds and 4 cruise missiles over 120 m, viewer
   700 m off, to 5 min); `smoke-mass` (~160 hits over 600 m in 3 min, viewer 420 m off, to 7 min); `smoke-fire` (night
@@ -128,7 +130,8 @@ pack into `run/scenario/shaderpacks`, `iris.properties` with `enableShaders=true
   1.5 km from the epicentre: old pall is one blanket from above, no patches), `flash` (day fireball light, airburst
   15 kt 4 km over land, spectator 30 above ground across the explosion direction; `pall_flash_*` before and 2–60 ticks
   after; frame age from `ball r` in `SCENARIO pall`: 226 blocks ~0.3 s, 250 ~1 s, 265 ~2.5 s).
-- `firestorm` (`INCOMING_FIRESTORM=night|day`): airburst 15 kt over the most flammable land within 1.6 km; `fs_*` from
+- `firestorm` (`INCOMING_FIRESTORM=night|day`): airburst 15 kt over the most flammable land within 1.6 km (the scenario spawn has ice/sea and
+  no village within 1.6 km); `fs_*` from
   2 km, 800 m and beside the fire tornado at ~1/5/15 min over flammable land; the roof alternates 2 s storm on/off
   windows (`SCENARIO firestorm gpu`; llvmpipe compares only these). Minutes are skipped by server `setGameTime` plus a time packet (client `ClientNuclear.rewound`, like
   a replay seek); night detonates at 4000, then `time set 18000` and seeks, so morning follows the detonation's time of

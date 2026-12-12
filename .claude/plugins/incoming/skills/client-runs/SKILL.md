@@ -67,7 +67,7 @@ slot N of 3` or `renderer: CPU (llvmpipe): <reason>`; `sandbox.sh start` repeats
   `tools/client_scenario.sh <name>` with `INCOMING_SOFT_UNIT=1` (the client runs directly, no unit or admission:
   serialize clients with a shared `flock`), `INCOMING_SOFT_HEAP=1536m`, `ORG_GRADLE_PROJECT_mcModsDir=run/ci-mods`.
   Without the script: `INCOMING_SCENARIO=launch LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24"
-  ./gradlew runClientScenario -PmcModsDir=run/ci-mods` (3–10 fps) with a hand-written `options.txt` like the script's.
+  ./gradlew runClientScenario -PmcModsDir=run/ci-mods` (3–6 fps; ~10 fps in `fx`) with a hand-written `options.txt` like the script's.
   The sandbox and dev client keep a plain child's leader in `fx/job.pid`, `dev/job.pid`.
 - netcup (no Prism instance): `MC_DIR=<dir>` whose `mods` links to a checkout's `run/ci-mods`; llvmpipe under
   `xvfb-run`. Little free memory: Gradle with `-PnoRecompile` (Vineflower's decompile needs ~4 GB), no daemon,
@@ -92,5 +92,6 @@ and the nuke without live explosions or flashes).
   wait in its own unit and name that unit in a mission's WAITING:
   `systemd-run --user --unit=incoming-wait-<name> --collect -p WorkingDirectory=$PWD --setenv=PATH="$PATH"
   --setenv=HOME="$HOME" --setenv=XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" --setenv=DELEGATE_TASK="${DELEGATE_TASK:-}"
-  -p ExecStopPost="\"$PWD/tools/laptop_job.sh\" --account" bash -c '…'`.
+  -p ExecStopPost="\"$PWD/tools/laptop_job.sh\" --account" bash -c '…'` (its own CPU, such as Gradle preparation
+  in the wrapper, then counts to the task).
 - After a GPU job the lease stays with the launching tree for 10 min: run `tools/gpu_lease.sh release` from that tree.

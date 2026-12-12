@@ -7,7 +7,7 @@ paths:
 
 # GameTest and flight scenarios
 
-Unit tests (`mod/src/test`): `unit-tests.md`.
+Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `ClimbOutTest` named here): `unit-tests.md`.
 
 ## Running
 - `runGameTestServer` says BUILD SUCCESSFUL even when mod loading failed: read the log for "All N required tests

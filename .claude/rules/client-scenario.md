@@ -1,6 +1,6 @@
 ---
 paths:
-  - "mod/src/devtest/java/ua/zentix/incoming/scenario/**"
+  - "mod/src/devtest/java/ua/zentix/incoming/{scenario,client}/**"
   - "tools/client_scenario.sh"
   - "tools/dev_client.sh"
   - "tools/prod_client.py"
@@ -12,7 +12,9 @@ paths:
 # Client runs: pitfalls
 
 How to run the dev client, sandbox, scenarios and full-pack client, their catalogs and timings: plugin skill
-`client-runs`. Laptop jobs, GPU lease, nested KWin: `rigs.md`.
+`client-runs`; the design reasons behind `Sandbox`/`SandboxCommand` (time receipt, quiet window, `nuke … near`
+determinism, hot-swap limits) are in its `sandbox.md`, the scenario environment (`INCOMING_EXPORT`, `INCOMING_SIZE`)
+in its `scenarios.md`. Laptop jobs, GPU lease, nested KWin: `rigs.md`.
 
 ## Page media (Artem's shot rules)
 - A fixed camera per page clip: no keyframe motion, pan or zoom unless Artem asks. The mod's effects, impact camera
@@ -33,8 +35,7 @@ How to run the dev client, sandbox, scenarios and full-pack client, their catalo
 ## Input and reload
 - XTEST events (xdotool) never reach the game's Xwayland window inside a nested KWin `--virtual`: input goes through
   `DevHands` inbox files (dev client) or `SandboxCommand` (sandbox).
-- The dev client's bare `reload` reads `build/resources`: a shader edit in `src` needs `swap`. A held burst keeps what
-  was built at its birth: changes there need a new burst.
+- The dev client's bare `reload` reads `build/resources`: a shader edit in `src` needs `swap` (held bursts: look skill).
 - Single-player pauses during a resource reload and the screen takes ~1 s more to fade: effects started then stand
   still, so `reload` waits for the loading screen to go and the pause to end.
 - A server burst leaves its ruins in the dev client's world copy (saved on `stop`): an untouched map is a new `<save>`

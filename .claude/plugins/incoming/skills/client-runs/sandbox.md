@@ -92,7 +92,8 @@ and a plank roof, a glass-windowed plank house (dry fuel behind north windows, h
 three oaks (`ClientScenario.debrisEvents` layout); the burst `m` north (default 2000). Effect time (`--at`) is front
 arrival at the houses by the client detonation clock; frames from −10 s are allowed. Camera `--cam '60 15 0 5'`. The
 wave is the scenarios' (sound-speed scale 1.0 via `TestScale`): a 15 kt front reaches houses 2 km away in ~4 game
-seconds, the whole scene ~6. Same blocks break in the same wind each run: threshold scatter (`BlockResponse.jitterAt`)
+seconds, the whole scene ~6 (the epicentre ground loads at once, so the detonation comes on the command's tick, not
+deferred). Same blocks break in the same wind each run: threshold scatter (`BlockResponse.jitterAt`)
 cancels the location shift (x k·2¹⁶, z k·2¹⁰ in `Long.hashCode(BlockPos.asLong())`), detonation ID 9000, detonation game
 time 6000 (`Wind.at`; the world clock is rewound, so earlier block ticks wait longer: `clear` removes them). Trail noise
 and debris sampling still differ, as between scenario runs. Unlike the full scenario: regular block canopies, flat

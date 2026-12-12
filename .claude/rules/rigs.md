@@ -15,6 +15,10 @@ paths:
   - "tools/clip_check.py"
   - "tools/headless_mods.py"
   - "tools/probes/**"
+  - "tools/{sandbox,client_scenario,dev_client}.sh"
+  - "tools/test_{gpu_lease,sandbox,stray_clients}.sh"
+  - "tools/{stand,look_gate,laptop-jobs,media,clips,replayscan}/**"
+  - "tools/trailer/record.sh"
   - "mod/src/devtest/java/ua/zentix/incoming/rig/**"
   - "mod/src/devtest/java/ua/zentix/incoming/stress/**"
 ---
@@ -61,7 +65,8 @@ Commands and catalogs: plugin skill `client-runs`.
   (<tree>), since <time>"; a client already running, even the session's own in another tree: 75 "client running on GPU
   …"; a live nested KWin without the lock (a launch bypassing the lease): busy, since a client outside the lease would
   displace the leased one. `nested_kwin.sh` refuses a second KWin on the same socket (it would crash the first).
-- `--wait`: a fair FIFO queue (`$LEASE.queue`): a free GPU goes to the first waiter; without `--wait` a queued free GPU
+- `--wait`: a fair FIFO queue (`$LEASE.queue`; without it a waiting `start --wait` can lose the GPU to each newer
+  session in turn): a free GPU goes to the first waiter; without `--wait` a queued free GPU
   cannot be taken ("waiting: …"); the queue never evicts the holder, an interrupted waiter removes itself. A holder past
   its turn (`INCOMING_GPU_TURN`, 30 min) with a waiter queues its new takes and yields after `INCOMING_GPU_YIELD` (90 s)
   without work. At most `INCOMING_GPU_QUEUE_MAX` (2) other sessions wait; a newcomer beyond is refused (75): a driver
