@@ -172,16 +172,22 @@ mod jar.
 - `tools.md` (paths, `tools/` scripts, CI); `rigs.md` (laptop jobs, GPU lease, isolation, multiplayer, full-pack
   client); `gametest.md` (GameTest, flight scenarios); `unit-tests.md`; `client-scenario.md` (client run pitfalls;
   procedures in the `client-runs` skill, releases in the `release` skill); `trailer.md`.
-- `strike.md` (`strike/`, `target/`, `progress/`: orders, spec, launch, virtual flight, areas, hits, credit);
-  `entity.md` (`entity/`, `guidance/`: flight, autopilots, virtual projectile, client entity tracking); `work.md` (tick
-  budget, bulk damage); `warhead.md` (staged blast, glass, crater falls); `defense.md` (air defense); `launcher.md`
-  (fixed launcher, redstone); `claims.md` (claim protection).
-- `nuclear.md` (nuke except ruins and fallout); `fallout.md`; `nuclear-world.md` (ruins, zone behind the wave, player
-  chunk delivery); `grid.md` (blackout, lamps, chunk light).
+- `strike.md` (`strike/`, `target/`: orders, spec, launch, virtual flight, areas, hits, owner attribution);
+  `progress.md` (advancements, statistics); `sides.md` (friend or foe, team mods); `entity.md` (`entity/`, `guidance/`:
+  flight, autopilots, virtual projectile, client entity tracking); `work.md` (tick budget, bulk damage); `warhead.md`
+  (staged blast, glass, crater falls); `defense.md` (air defense); `launcher.md` (fixed launcher, redstone);
+  `claims.md` (claim protection).
+- `nuclear.md` (nuke server side except ruins and fallout); `nuclear-client.md` (mushroom render, `client/nuclear/`);
+  `fallout.md`; `nuclear-world.md` (ruins, zone behind the wave, player chunk delivery); `nuclear-settle.md` (ruin
+  settling); `grid.md` (blackout, lamps, chunk light).
 - `settings.md` (settings kinds, map scale); `server-chunks.md` (chunks, tickets, world exit, entities, ground);
   `sable.md`; `dh.md` (Distant Horizons/LSS terrain, distant LODs); `voxy.md` (Voxy via Roxy).
 - `client.md` (client ticks, heightmaps, Iris, camera); `client-fx.md` (particles, effects layer, light); `client-views.md`
   (camera feeds); `client-fx-passes.md` (see-through, half resolution, water decal); `client-bloom.md`; `client-heat.md`;
   `client-pall.md` (nuclear pall volume); `client-plume.md` (flame, boosters, trail); `client-blast-fx.md`
-  (conventional blast effects); `client-smoke.md` (blast clouds, terrain cache); `dust-wave.md` (nuclear dust); `client-models.md` (OBJ);
-  `client-sound.md` (OpenAL, volume, loops); `replay.md` (Flashback).
+  (fire smoke, puffs, water blast, blast family, ejecta, front litter); `client-blast-cloud.md` (cloud law, fireball);
+  `client-ground-dust.md` (ground dust, stem); `client-smoke.md` (smoke sources, preparation, time); `client-ribbons.md`
+  (ribbon planning, veil); `client-smoke-volume.md` (blast cloud volumes, screen grid, plume rows); `client-low-ground.md`
+  (low dust on the ground); `client-glsl.md` (our GLSL under Veil); `dust-wave.md` (nuclear dust); `client-models.md`
+  (OBJ); `client-sound.md` (sound laws, mix, channels, OpenAL); `client-sound-assets.md` (sound files, build_sounds.py);
+  `client-hearing.md` (deafness, ringing); `replay.md` (Flashback).

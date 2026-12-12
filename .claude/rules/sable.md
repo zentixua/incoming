@@ -1,6 +1,6 @@
 ---
 paths:
-  - "mod/src/main/java/ua/zentix/incoming/compat/**"
+  - "mod/src/main/java/ua/zentix/incoming/compat/{SableTerrain,SplitGuard,SubLevels}.java"
   - "mod/src/main/java/ua/zentix/incoming/mixin/sable/**"
   - "mod/src/main/java/ua/zentix/incoming/nuclear/world/**"
   - "mod/src/main/java/ua/zentix/incoming/warhead/**"
