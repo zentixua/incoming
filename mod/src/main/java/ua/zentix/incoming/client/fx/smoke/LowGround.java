@@ -64,6 +64,8 @@ public final class LowGround {
     private double loweredX = Double.NaN, loweredZ, loweredR, loweredBottom;
     /** The frame this grid last asked for its read ({@link Reads}). */
     private long asked = Long.MIN_VALUE;
+    /** The tick this never-read grid first asked for its read ({@link Reads}: the longest waiting goes first). */
+    private long waiting = Long.MIN_VALUE;
 
     public boolean ready() {
         return ready;
@@ -267,7 +269,7 @@ public final class LowGround {
      * The frame's grid reads for many clouds: one read at a time within a budget a frame, resumed across frames. A cloud that asks
      * while another's read runs keeps its old grid read from the world (outgrown or left behind, read clamped at its edge), or a
      * flat stand-in if it was never read. When a read ends, the next turn goes to the cloud that needed it most last frame: a cloud
-     * with no grid read from the world first (it draws a stand-in), then one its grid no longer covers, then the stalest grid. A turn in the order clouds ask kept the first clouds' grids fresh every {@link #REFRESH_TICKS} while a
+     * with no grid read from the world first (it draws a stand-in; the longest waiting of them first), then one its grid no longer covers, then the stalest grid. A turn in the order clouds ask kept the first clouds' grids fresh every {@link #REFRESH_TICKS} while a
      * salvo's later clouds waited.
      */
     public static final class Reads {
@@ -279,6 +281,8 @@ public final class LowGround {
         private double bestNeed = Double.NEGATIVE_INFINITY;
         /** Need added to a grid that no longer covers its cloud: above any staleness in ticks. */
         private static final double OUTGROWN = 1e15;
+        /** Need of a cloud never read, plus its wait in ticks: above any outgrown grid (doubles keep whole ticks up to 2^53). */
+        private static final double UNREAD = 2 * OUTGROWN;
         /** Grids read and their clock time since {@link #counted}. */
         private long reads, nanos;
 
@@ -315,9 +319,10 @@ public final class LowGround {
             // waiting; only a cloud never read lies on a flat stand-in at its base
             boolean covers = g.covers(x0, z0, x1, z1);
             if (!covers && !g.read) g.flat(x0, z0, x1, z1, base);
-            // the turn: a cloud never read first, then one its grid no longer covers, each tier by staleness (equal needs went
-            // in asking order, and a salvo's last cloud waited for ever)
-            double need = !g.read ? Double.POSITIVE_INFINITY : (covers ? 0 : OUTGROWN) + tick - g.built;
+            // the turn: a cloud never read first, by how long it has waited, then one its grid no longer covers, then the rest,
+            // each by staleness (equal needs went in asking order, and a salvo's last cloud waited for ever)
+            if (!g.read && g.waiting == Long.MIN_VALUE) g.waiting = tick;
+            double need = !g.read ? UNREAD + (tick - g.waiting) : (covers ? 0 : OUTGROWN) + tick - g.built;
             if (owner != g && need > bestNeed) {
                 best = g;
                 bestNeed = need;

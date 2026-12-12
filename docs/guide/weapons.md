@@ -205,7 +205,7 @@ A building block represents an element made of its material: boarding or a mason
 | Natural soil, rock and ores; terracotta; logs | 1.00 | Solid material, with the previous laws unchanged. |
 | Glass blocks and panes, other mods' included through the common `c:glass_blocks` and `c:glass_panes` tags | 0.008 | Double glazing of two 4 mm float panes (EN 572-2 nominal 4 mm); a pane's 2/16-block shape gives the same 8 mm. |
 | Bookshelves, workstations, note blocks, composters, pumpkins, melons and mushroom blocks | 1.00 | Solid wooden goods fill their block; they breach as timber. |
-| Other mods' wood without an entry (blocks mined with an axe, without a container or machine inside) | 0.04 | Counted as planks. |
+| Other mods' wood without an entry (blocks mined with an axe, without a container or machine inside) | 0.04 if not a full block, 1 if full | A thin shape counts as planks, a full block as a bookshelf. |
 | Smooth stone, polished stone, quartz and prismarine; other blocks without a thickness entry | 1.00 | No unambiguous thin element is assumed. Missing material entries retain the previous mining-tool fallback for breach and rock-like bomb fallback. |
 
 Known limits: the injury thresholds are those for long nuclear pulses, so near a small charge they slightly overstate

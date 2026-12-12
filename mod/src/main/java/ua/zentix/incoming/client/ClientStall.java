@@ -50,6 +50,31 @@ public final class ClientStall {
             dropped = 0;
         }
 
+        /** The level the dropped ticks were lost in: a new one (respawn, dimension change) starts at 0 until the server's time. */
+        private Object level;
+
+        /** {@link #frame} in {@code now} (null: no level, nothing counts); another level than the last forgets what was dropped. */
+        public void frame(Object now, int asked) {
+            if (now != level) {
+                clear();
+                level = now;
+            }
+            if (now != null) frame(asked);
+        }
+
+        /**
+         * {@link #server} in {@code now}: a level made since the last frame (its respawn and time packets handled in one batch)
+         * lost nothing yet, so it moves nothing and forgets what the old level dropped.
+         */
+        public long server(Object now, long local, long server) {
+            if (now != level) {
+                clear();
+                level = now;
+                return 0;
+            }
+            return server(local, server);
+        }
+
         public long dropped() {
             return dropped;
         }
@@ -61,30 +86,16 @@ public final class ClientStall {
 
     private ClientStall() {}
 
-    /** The level the dropped ticks were lost in: a new one (respawn, dimension change) starts its clock at 0 until the server's time. */
-    private static Object level;
-
     /** {@code DeltaTracker.Timer.advanceTime} returned {@code asked} client ticks for this frame (client thread). */
     public static void frame(int asked) {
-        Object now = Minecraft.getInstance().level;
-        if (now != level) {
-            LOST.clear();
-            level = now;
-        }
-        if (now != null) LOST.frame(asked);
+        LOST.frame(Minecraft.getInstance().level, asked);
     }
 
     /** The server's game time {@code server} is about to replace the level's {@code local} (client thread, in packet order). */
     public static void serverTime(long local, long server) {
-        // a level made since the last frame (its respawn and time packets handled in one batch) lost nothing yet
-        if (Minecraft.getInstance().level != level) {
-            LOST.clear();
-            level = Minecraft.getInstance().level;
-            return;
-        }
-        long jump = LOST.server(local, server);
-        if (jump <= 0) return;
         Minecraft mc = Minecraft.getInstance();
+        long jump = LOST.server(mc.level, local, server);
+        if (jump <= 0) return;
         // paused or frozen, the effects stand still with the level; a replay's seek and video export set the position themselves
         if (mc.isPaused() || mc.level == null || !mc.level.tickRateManager().runsNormally()) return;
         if (Replay.active() && (!Replay.steady() || FlashbackReplay.exporting())) return;

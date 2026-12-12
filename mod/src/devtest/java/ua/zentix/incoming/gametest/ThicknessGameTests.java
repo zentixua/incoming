@@ -47,6 +47,22 @@ public final class ThicknessGameTests {
         h.succeed();
     }
 
+    /**
+     * Unlisted axe-mined blocks (stand-ins for other mods' wood): a full block is solid timber like the bookshelf, a thin
+     * shape boards like planks (release audit #886: every one counted as planks).
+     */
+    @GameTest(template = "range", timeoutTicks = 30, batch = "thickness_material", skyAccess = true)
+    public static void unlistedWoodIsBoardsOnlyWhenThin(GameTestHelper h) {
+        var bamboo = Blocks.BAMBOO_BLOCK.defaultBlockState();
+        var ladder = Blocks.LADDER.defaultBlockState();
+        for (var state : List.of(bamboo, ladder)) {
+            h.assertTrue(Penetrability.find(state) == null && state.is(BlockTags.MINEABLE_WITH_AXE), "not an unlisted axe block: " + state);
+        }
+        h.assertValueEqual(Penetrability.of(bamboo), Penetrability.of(Blocks.BOOKSHELF.defaultBlockState()), "full wooden block");
+        h.assertValueEqual(Penetrability.of(ladder), Penetrability.of(Blocks.OAK_PLANKS.defaultBlockState()), "thin wooden block");
+        h.succeed();
+    }
+
     /** Adding thickness must not also change the former tool-based breach group of a newly mapped block. */
     @GameTest(template = "range", timeoutTicks = 30, batch = "thickness_material", skyAccess = true)
     public static void newEntriesPreserveLegacyMaterialFallback(GameTestHelper h) {

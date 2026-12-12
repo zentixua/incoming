@@ -282,6 +282,40 @@ class SmokePipelineTest {
     }
 
     /**
+     * Release audit #886: after a zoom the client thread waited up to 10 s for the plan. A planner slower than a frame
+     * never holds it past {@link SmokeRibbons#ZOOM_WAIT_NANOS}; the zoomed plan is drawn once it is done.
+     */
+    @Test
+    void zoomNeverWaitsLongerThanAFrameForASlowPlan() {
+        double now = 1000;
+        List<SmokeGrid.Source> raid = SmokeRaidTest.raid(now);
+        FarView wide = SmokeRaidTest.view(0);
+        double pixel = wide.pixel() / 4;
+        FarView zoom = new FarView(wide.camera(), new Vector3f(wide.forward()), new Vector3f(wide.left()), new Vector3f(wide.up()), 0, 1000,
+                pixel, Math.atan(0.5 * pixel * Math.hypot(1920, 1080)), 1, 1, new Vector3f(1, 1, 1), 32000, 192, 192, 0, Sight.Air.at(0, 20000));
+        final class Slow implements SmokeRibbons.Planner {
+            Runnable pending;
+            int asked;
+            long longest;
+            @Override public void start(Runnable plan) { pending = plan; asked = 0; }
+            @Override public boolean await(long nanos) {
+                longest = Math.max(longest, nanos);
+                // done only at the second wait after its start: every plan outlasts the wait that follows it
+                if (pending != null && ++asked >= 2) { pending.run(); pending = null; }
+                return pending == null;
+            }
+            @Override public void stop() { if (pending != null) pending.run(); pending = null; }
+        }
+        Slow slow = new Slow();
+        List<FarView> views = new ArrayList<>();
+        for (int k = 0; k < 8; k++) views.add(wide);
+        for (int k = 0; k < 6; k++) views.add(zoom);
+        List<Calls> inline = run(raid, now, views, null), planned = run(raid, now, views, slow);
+        assertTrue(slow.longest <= SmokeRibbons.ZOOM_WAIT_NANOS, "client thread waited " + slow.longest / 1e6 + " ms");
+        assertEquals(null, compare(inline.getLast(), planned.getLast(), 0, 0, 0, 0), "the zoomed plan is drawn once done");
+    }
+
+    /**
      * Review of #511, round 2: turning or a zoom within {@code Recording.fits} brought planned quads beside the old frame onto
      * the screen (outside camera, 30° turn: 20.2 screens of a 13.3-screen plan; edge 5° and 15°: 16.9 and 18.3; inside, pixel
      * angle ×0.971: 16.2). The replay measures the recorded quads and ribbons on the current screen and, as {@code fit} does,

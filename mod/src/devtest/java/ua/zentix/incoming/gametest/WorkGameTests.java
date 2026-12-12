@@ -598,7 +598,12 @@ public final class WorkGameTests {
         };
         List<String> left = new ArrayList<>();
         boolean[] checked = {false};
+        // per tick from the detonation until the body is reached: hull blocks standing, body seen from the blast
+        List<String> trace = new ArrayList<>();
         Consumer<ServerTickEvent.Post> afterScheduler = e -> {
+            if (detonatedAt[0] >= 0 && damaged[0] < 0 && trace.size() < 40) trace.add((level.getGameTime() - detonatedAt[0]) + ":"
+                    + plot.stream().filter(p -> !level.getBlockState(p).isAir()).count() + "/"
+                    + String.format(Locale.ROOT, "%.2f", net.minecraft.world.level.Explosion.getSeenPercent(c.add(0, 1 + 1e-5, 0), body)));
             if (damaged[0] < 0 || checked[0]) return;
             checked[0] = true;
             for (BlockPos p : plot) if (!level.getBlockState(p).isAir()) left.add(p + " " + level.getBlockState(p));
@@ -628,7 +633,7 @@ public final class WorkGameTests {
                     + ", now " + level.getGameTime() + ", strike idle " + StrikeWorld.get(level).idle() + ", craft blocks selected " + plot.size()
                     + ", still standing " + plot.stream().filter(p -> !level.getBlockState(p).isAir()).count() + ", body "
                     + (body.isAlive() ? "alive" : "dead") + " at " + body.position() + ", seen from the blast "
-                    + net.minecraft.world.level.Explosion.getSeenPercent(c.add(0, 1 + 1e-5, 0), body));
+                    + net.minecraft.world.level.Explosion.getSeenPercent(c.add(0, 1 + 1e-5, 0), body) + ", per tick (hull standing/seen) " + trace);
             h.assertTrue(hullGoneAtDamage[0], "hull still intact when damaging the body behind it");
             h.assertFalse(plot.isEmpty(), "rays selected no craft blocks");
             // craft blocks in the selection mean rays ran through vanilla explode() with the Sable mixin

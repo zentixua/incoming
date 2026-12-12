@@ -125,4 +125,29 @@ class ClientStallTest {
         Class.forName("net.neoforged.neoforge.network.handlers.ClientPayloadHandler", false, l).getMethod("handle", neo, context);
         assertEquals(long.class, neo.getMethod("gameTime").getReturnType());
     }
+
+    /**
+     * Review of #926: the dimension-change guard. Ticks dropped in one level never move the next one's effects: a new
+     * level (respawn, dimension change) seen first by a frame or first by the server's time starts from nothing.
+     */
+    @Test
+    void anotherLevelForgetsWhatTheOldOneDropped() {
+        Object overworld = new Object(), nether = new Object();
+        var lost = new ClientStall.Lost();
+        lost.frame(overworld, 40);
+        assertEquals(30, lost.dropped());
+        lost.frame(nether, 1);
+        assertEquals(0, lost.dropped(), "a frame in a new level");
+        assertEquals(0, lost.server(nether, 100, 200), "nothing dropped there yet");
+
+        lost.frame(overworld, 40);
+        assertEquals(0, lost.server(nether, 100, 200), "the server's time first in a new level");
+        assertEquals(0, lost.dropped());
+        lost.frame(nether, 15);
+        assertEquals(5, lost.server(nether, 100, 200), "the new level's own drop still moves it");
+
+        lost.frame(overworld, 40);
+        lost.frame(null, 40);
+        assertEquals(0, lost.dropped(), "no level counts nothing");
+    }
 }

@@ -44,8 +44,11 @@ import java.util.WeakHashMap;
 public final class Deafness {
     /** World-clock ticks per hour. */
     private static final double HOUR_TICKS = ua.zentix.incoming.util.WorldClock.HOUR;
-    /** Ringing loop volume for a tone as loud as world sound ({@link HearingModel#ringing} 1) (est.). */
-    private static final float RINGING = 0.75f;
+    /**
+     * Ringing loop volume for a tone as loud as world sound ({@link HearingModel#ringing} 1) (est.); at the ring's ceiling the
+     * loop plays under the quiet ambience ({@code SoundAssetsTest.ringingPlaysUnderTheQuietAmbience}).
+     */
+    public static final float RINGING = 0.75f;
 
     /** How often the client tells the server its ear while it is hurt, game ticks. */
     static final int TELL_TICKS = 100;
