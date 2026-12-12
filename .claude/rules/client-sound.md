@@ -50,7 +50,7 @@ Inaudible individual fires do not enter the sum. Obstruction rays to audible fir
 most 16 per tick, first untraced fires, one per each of 16 sectors, then oldest);
 the ray itself stops at the last loaded chunk (`SoundFilters.reach`: beyond it the client world is empty, same result).
 A ray to every audible fire each tick costs ~1.4 million block/fluid reads per tick for 300 fires at 1.7–1.9 km
-(Sol scene client tick 17.9 ms with per-fire rays, 0.85 ms without; ray share from counters, no scene profile). Budget refines obstruction,
+(Sol scene client tick 17.9 ms with per-fire rays against 0.85 ms before fire sound; ray share from counters, no scene profile). Budget refines obstruction,
 not audibility: audible fires join the sum that tick, before their ray using known sector openness (`FireRays.known`:
 sector-ray average, nearest sector if empty); keeping untraced fires silent took 19 ticks to build a 300-fire raid's
 power (R12 review). Tick order: hearing for all (`CraterFire.hear`), rays, mix (`FireRays.tick`). Budget cost is delayed

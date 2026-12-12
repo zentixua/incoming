@@ -120,7 +120,7 @@ with Iris.
   already running (even own session's sandbox in another tree/look gate): exit 75, “client running on GPU …”;
   live nested KWin without lock (pre-lease script client or bypass launch): exit 75, “client running on GPU without
   lease …” (a client outside the lease would displace the leased one; `nested_kwin.sh` refuses a second KWin on the
-  same socket); `--wait` joins lease queue: fair FIFO (`$LEASE.queue`), first
+  same socket, which would crash the first); `--wait` joins lease queue: fair FIFO (`$LEASE.queue`), first
   arrival gets released GPU; without `--wait` a queued free GPU cannot be taken (“waiting: …”); queue does not
   evict holder, interrupted waiter removes itself; holder/waiters via `tools/gpu_lease.sh status` (without the
   queue a waiting `start --wait` can lose the GPU to each newer session in turn). A session restarts own sandbox
@@ -198,7 +198,7 @@ with Iris.
   clock uses world ticks, paused during resource reload/menus. Each shot sets own time (`--time`, default `day`):
   sandbox daylight cycle disabled, so previous shot's night would persist. `time` sends client time immediately,
   ends once client receives it (no receipt in 2 s: `error`): server normally sends every 20 ticks, so without
-  it an effect right after the command would spend its first second in the old light.
+  that wait an effect right after the command would spend its first second in the old light.
   `--at none`: sound only (WAV and the take's `capture.json`; the shot's directory is replaced once the WAV exists). A shot
   name is its output directory: any take under that name, frames or sound only, replaces it; reuse a name only to redo that take.
   Shot names: one directory name (letters, digits, `_ . -`). A take without frames (`shots <name> none… <s>`, also the CPU frame

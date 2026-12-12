@@ -86,7 +86,7 @@ Neighbouring rules: `client-pall.md` (nuclear pall volume), `client-plume.md` (f
   Verify first use in a fresh process with the driver cache disabled. A second detonation uses compiled programs;
   a one-pixel dummy pass with placeholder textures misses first-use specialization on the real targets.
   See `NuclearVolumeBudgetTest` and `tools/nuclear_volume_warmup_gl.py`.
-- Drivers differ where GL leaves behaviour undefined (a nuke can freeze an RX 6600 XT while sound goes on, #656; the RTX 4060
+- Drivers differ where GL leaves behaviour undefined (a nuke froze an RX 6600 XT while sound went on where a global started undefined, #656; the RTX 4060
   laptop shows 0 GL errors and ≤ 13.8 ms of pall GPU per frame in the same scene). Module globals start with a value
   (`ShaderSourceTest.everyGlobalStartsWithAValue`: NVIDIA zeroes registers, others do not; Mesa found 20 in `fx_pall.glsl`).
   An absent 3D map binds `Empty3D`, never object 0 (an active sampler on an incomplete texture: 229 070 NVIDIA debug
