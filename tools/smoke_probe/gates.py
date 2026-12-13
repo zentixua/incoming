@@ -26,6 +26,7 @@ METRICS = [sys.executable, str(HERE / "metrics.py")]
 # regions of the fixed cameras (fractions of the 1280 x 720 frame), chosen once on the 3.15.2 frames
 ROOM_WALL = "0.47,0.33,0.70,0.39"     # far wall band under the ceiling, across the 9 m room (room camera)
 ROOM_DOOR = "0.49,0.47,0.555,0.58"    # the doorway: the outdoor level seen through the opening
+HANDOFF_BOX = "0.30,0.05,0.70,0.80"   # the missile cloud from 90 m (handoff take)
 LATE_BOX = "0.38,0.15,0.62,0.75"      # the missile cloud at 56-70 s from 600 m (late take, light air)
 CRATER = "0.35,0.33,0.65,0.55"        # the crater and the air just above it (30 m camera; the 90 m camera frames it alike)
 
@@ -87,10 +88,15 @@ def per_label(label: str, out: Path, log: Path | None) -> dict:
         d = take(label, "crater", k)
         if d.is_dir() and live.is_dir():
             res[k] = run(["same", str(live), str(d), "--at", "20.5", *floor], out)
-    # the handover is at the seed (the cloud's apex, 60 s in sandbox air): the late take frames it (light air)
+    # the handover at 90 m: 2-4.5 s on the revised core (seed at 2 s, resolvability); the fireball's own growth moves the
+    # level there too, so the gate is the probe's jump minus 3.15.2's on the same take (main())
+    d = take(label, "missile", "handoff")
+    if d.is_dir():
+        res["handoff"] = run(["handoff", str(d), "--box", HANDOFF_BOX, "--window", "2,4.5", "--until", "7"], out)
+    # continuity long after: 60-65 s from 600 m (light air); both versions should read ~0
     d = take(label, "late", "handover")
     if d.is_dir():
-        res["handoff"] = run(["handoff", str(d), "--box", LATE_BOX, "--window", "60,65", "--until", "70"], out)
+        res["handoff late"] = run(["handoff", str(d), "--box", LATE_BOX, "--window", "60,65", "--until", "70"], out)
     for v in ("door", "glass"):
         clean = frame(take(label, f"house-{v}", "clean"), 1)
         for sec in (15, 60, 120):
@@ -145,8 +151,9 @@ SHOW = [
     ("live floor", "Live = live again at +0.5 s (floor of the next two)", "share_gt8", "-"),
     ("seek", "Seek = live at +0.5 s (share > 8)", "share_gt8", "≤ max(0.005, 2× floor)"),
     ("join", "Late join = live at +0.5 s (share > 8)", "share_gt8", "≤ max(0.005, 2× floor)"),
-    ("handoff", "Handoff at the seed (60-65 s): level jump of the column", "jump", "±0.05"),
-    ("handoff", "Handoff at the seed (60-65 s): worst off-trend step", "worst_step", "≤ 0.05"),
+    ("handoff", "Handoff at 90 m (2-4.5 s): column level jump, probe minus 3.15.2", "jump", "±0.05 vs 3.15.2"),
+    ("handoff", "Handoff at 90 m (2-4.5 s): worst off-trend step", "worst_step", "≤ 0.05"),
+    ("handoff late", "Continuity at 60-65 s, 600 m: column level jump", "jump", "±0.05"),
     ("wall door 60s", "Closed door: indoor τ at 60 s", "tau", "< 0.02"),
     ("wall glass 60s", "Glass: indoor τ at 60 s", "tau", "< 0.02"),
     ("fill", "Open door: half outdoor level (s)", "half_s", "box model ±25 %"),
@@ -177,8 +184,11 @@ def main(argv: list[str] | None = None) -> int:
         if key == "far" and b and "error" not in b:
             bval = f"{cell(b, 'width_ratio_h')} / {cell(b, 'width_ratio_v')}"
         ok = "-" if not r or "pass" not in r or limit == "-" else ("pass" if r["pass"] else "FAIL")
-        if key == "handoff" and r and "error" not in r and r.get(field) is not None:
-            ok = "pass" if abs(r[field]) <= 0.05 else "FAIL"
+        if key.startswith("handoff") and r and "error" not in r and r.get(field) is not None:
+            v = r[field]
+            if key == "handoff" and field == "jump":
+                v = v - b[field] if b and "error" not in b and b.get(field) is not None else None
+            ok = "-" if v is None else ("pass" if abs(v) <= 0.05 else "FAIL")
         md.append(f"| {title} | {val} | {bval} | {limit} | {ok} |")
     near_shares = [(k, v["fields"].get("nearShare", {}).get("mean")) for k, v in res.items() if k.startswith("cost ")]
     if near_shares:
