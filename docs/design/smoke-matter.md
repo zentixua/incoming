@@ -191,9 +191,11 @@ The claim "GL 3.2 has no 3D targets" (`client-pall.md`) is wrong for rendering i
   share the young cloud's own roll-up (`HeroShape.capTorus`, 0.8 once rolled), edge band 0.05, its edge shifted in and
   out by dome noise of amplitude 0.32 cap radii (two domes per cap radius plus a half-weight octave, riding with the cap
   at its first layer's phase). Its matter is per unit cap volume (`ProbeMath.capVolume`), divided by the shift's mean
-  keep (`ProbeMath.capKeep`: the cells shift each point, the froxels each ray where it passes nearest the centre; both
-  keep a distance's mean over the shift). The cells take the kernel's mean over eight sub-cell points; the froxels
-  sixteen samples along the ray in each slice, lit by eight-sample depths toward and across the sun. A cap is never
+  keep (`ProbeMath.capKeep`: cells and froxels shift each point, keeping a distance's mean over the shift). The cells
+  take the kernel's mean over eight sub-cell points; the froxels sixteen samples along the ray in each slice, with the
+  young cloud's fine octave (0.2) while a froxel resolves a 32nd of the cap, lit by eight-sample depths toward and
+  across the sun from the matter's centre on the ray (one shift per ray drew a smooth hard outline, and light taken
+  nearest the centre fell in the ring's hollow and lit the underside). A cap is never
   haze. Measured on the Grad ledger at 20 s, the layers' own Gaussians drew the cap 0.73 as wide as 3.15.2 and stacked
   it as a tall column over the stem; a plateau on each layer alone widens it only 1.10x (the width is the layers'
   spread).

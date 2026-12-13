@@ -3,8 +3,8 @@
 // widened by the froxel's footprint; plus that depth times the puff's own sun transmittance, times its soot share and times
 // its whole optical depth along the sun's line through the slice (the slab the sun crosses: the light's "away" part); the
 // puff's billows where it is densest on the ray. A strike's cap: the young cloud's cap kernel along the ray in the slice
-// (sixteen samples), its edge shifted by the dome noise where the ray passes nearest the centre (one shift per ray, the
-// same in every slice), lit by its depths toward and across the sun.
+// (sixteen samples), its edge shifted by the dome noise at every sample, lit by its depths toward and across the sun from
+// the matter's centre on the ray.
 #include common
 in vec4 vPuff;
 in vec4 vMatter;
@@ -20,49 +20,66 @@ uniform float Billows;  // 1 drawn; 0 the exact Gaussians (core_gl_check)
 uniform float CapKeep;   // the edge shift's mean keep (ProbeMath.capKeep; 1 without billows)
 out vec4 fragColor;
 
-// the cap's extinction at eye-relative p (1/m) with the ray's edge shift
-float capAt(vec3 p, vec3 r, float torus, float shift, float rho) {
-    vec3 un = (p - vPuff.xyz) / r;
-    return rho * probeCapProfile(probeCapD(length(un.xz), un.y, torus) - shift);
+// the cap's shape at eye-relative p: its torus share, billow phase, shift amplitude (cap radii, 0: smooth) and fine octave
+// weight; cap radii r, matter per unit volume rho
+struct Cap { vec3 r; float torus, phase, amp, fine, rho; };
+
+// the cap's extinction at eye-relative p (1/m): its edge shifted by the dome noise there (the young cloud's law: every point
+// its own shift, hero.glsl heroCapAt), with the fine octave while the froxel resolves a 32nd of the cap
+float capAt(vec3 p, Cap c) {
+    vec3 un = (p - vPuff.xyz) / c.r;
+    float d = probeCapD(length(un.xz), un.y, c.torus);
+    if (d > 1.0 + 1.5 * c.amp) return 0.0;
+    if (c.amp > 0.0) {
+        float lobes = probeCapLobes(Noise, un, c.phase);
+        if (c.fine > 0.0) lobes += 0.2 * c.fine * (texture(Noise, un + c.phase * vec3(7.31, 3.17, 5.71) + vec3(0.53, 0.29, 0.17)).r - 0.5);
+        d -= 2.0 * c.amp * lobes;
+    }
+    return c.rho * probeCapProfile(d);
 }
 
 // optical depth of the cap from p along d over [a, b]: midpoint samples
-float capDepth(vec3 p, vec3 d, float a, float b, vec3 r, float torus, float shift, float rho) {
+float capDepth(vec3 p, vec3 d, float a, float b, Cap c) {
     float sum = 0.0, h = (b - a) / 8.0;
-    for (int i = 0; i < 8; i++) sum += capAt(p + d * (a + (float(i) + 0.5) * h), r, torus, shift, rho);
+    for (int i = 0; i < 8; i++) sum += capAt(p + d * (a + (float(i) + 0.5) * h), c);
     return sum * max(h, 0.0);
 }
 
 void cap(vec3 dir, float t0, float t1) {
-    vec3 r = vec3(vPuff.w, vMatter.x, vPuff.w) * PROBE_CAP_R;
+    Cap c;
+    c.r = vec3(vPuff.w, vMatter.x, vPuff.w) * PROBE_CAP_R;
     vec2 tag = probeCapTag(vMatter.w);
-    vec3 q = dir / r;
-    float tm = dot(vPuff.xyz / r, q) / dot(q, q);
-    // one shift per ray: the dome noise where it passes nearest the centre (the same in every slice)
-    float amp = PROBE_CAP_LOBES * Billows;
-    float shift = amp > 0.0 ? 2.0 * amp * probeCapLobes(Noise, (dir * tm - vPuff.xyz) / r, tag.x) : 0.0;
-    // the cap's reach: its edge pushed out by the shift, the smooth join's bulge
-    float reach = 1.05 + max(shift, 0.0);
-    vec2 ch = probeEllipsoid(vec3(0.0), dir, vPuff.xyz, r.x * reach, r.y * reach);
+    c.torus = tag.y;
+    c.phase = tag.x;
+    c.amp = PROBE_CAP_LOBES * Billows;
+    c.fine = 1.0 - smoothstep(0.5, 1.0, 0.5 * (Depths.x + Depths.y) * PixelAngle * 32.0 / max(c.r.x, 1e-3));
+    c.rho = vMatter.y / (c.r.x * c.r.y * c.r.z * CapKeep);
+    // the cap's reach: its edge pushed out by the largest shift
+    float reach = 1.05 + 1.5 * c.amp;
+    vec2 ch = probeEllipsoid(vec3(0.0), dir, vPuff.xyz, c.r.x * reach, c.r.y * reach);
     float a = max(ch.x, t0), b = min(ch.y, t1);
     if (b <= a) {
         fragColor = vec4(0.0);
         return;
     }
-    float rho = vMatter.y / (r.x * r.y * r.z * CapKeep);
-    // sixteen samples over the slice's chord
-    float tau = 0.0, h = (b - a) / 16.0;
-    for (int i = 0; i < 16; i++) tau += capAt(dir * (a + (float(i) + 0.5) * h), r, tag.y, shift, rho);
-    tau *= h;
+    // sixteen samples over the slice's chord, and the matter's centre along it
+    float tau = 0.0, tc = 0.0, h = (b - a) / 16.0;
+    for (int i = 0; i < 16; i++) {
+        float t = a + (float(i) + 0.5) * h, k = capAt(dir * t, c);
+        tau += k;
+        tc += k * t;
+    }
     if (tau <= 0.0) {
         fragColor = vec4(0.0);
         return;
     }
-    // light depths toward and across the sun from the ray's point nearest the centre within the slice's chord
-    vec3 mid = dir * clamp(tm, a, b);
-    vec2 sun = probeEllipsoid(mid, SunDir, vPuff.xyz, r.x * reach, r.y * reach);
-    float toSun = capDepth(mid, SunDir, 0.0, max(sun.y, 0.0), r, tag.y, shift, rho);
-    float across = toSun + capDepth(mid, SunDir, min(sun.x, 0.0), 0.0, r, tag.y, shift, rho);
+    tc /= tau;
+    tau *= h;
+    // light depths toward and across the sun from the matter's centre on the ray within the slice
+    vec3 mid = dir * tc;
+    vec2 sun = probeEllipsoid(mid, SunDir, vPuff.xyz, c.r.x * reach, c.r.y * reach);
+    float toSun = capDepth(mid, SunDir, 0.0, max(sun.y, 0.0), c);
+    float across = toSun + capDepth(mid, SunDir, min(sun.x, 0.0), 0.0, c);
     float soot = vMatter.y > 0.0 ? vMatter.z / vMatter.y : 0.0;
     fragColor = vec4(tau, tau * exp(-toSun), tau * soot, tau * across);
 }

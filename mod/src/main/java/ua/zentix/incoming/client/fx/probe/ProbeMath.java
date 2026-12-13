@@ -210,9 +210,9 @@ public final class ProbeMath {
     }
 
     /**
-     * The edge-shifted cap's mean matter over its own at torus share {@code torus}: the cells shift each point's distance
-     * by the noise there, the froxels each ray's by the noise where it passes nearest the centre; either way a distance d
-     * keeps the profile's mean over the shift's distribution.
+     * The edge-shifted cap's mean matter over its own at torus share {@code torus}: the cells and the froxels shift each
+     * point's distance by the noise there, so a distance d keeps the profile's mean over the shift's distribution (the
+     * froxels' fine octave, while a froxel resolves a 32nd of the cap, adds under 1 %: {@code core_gl_check}).
      */
     public static double capKeep(byte[] noise, double torus) {
         double[] l = lobes(noise);
