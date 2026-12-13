@@ -42,7 +42,9 @@ reads the property). Nuclear scenes are `heavy`: one per sandbox start with `INC
   (`GasOccupancyReference`) into `fx/out/<name>/occupancy.json`.
 
 ## Fixed choices
-- **Share in grid ≥ 0.5** of the visible optical depth in the near takes (in, near, room, m90). The 25.10 grid carried
+- **Share in grid ≥ 0.5** of the visible optical depth in every near take (3 m inside the dust, 25 m, 90 m, the B-2
+  crater from 30 m, 40 m inside the raid, the house from 25 m, the near clips): the mean of the probe's `nearShare` over
+  the take's log lines, without its -1 rows (no readback yet). The 25.10 grid carried
   about none and was deleted unseen; below one half the near picture is still decided by the per-pixel puffs, so walls and
   rooms would not come from the grid and the gate would not test the architecture. 300 m and beyond: reported only.
 - **Flicker**: share of pixels whose luma (Rec. 709, 0-255) changes by more than 8 levels between frames 1 s apart, static
@@ -50,14 +52,25 @@ reads the property). Nuclear scenes are `heavy`: one per sandbox start with `INC
   < 0.5 % far band; the 07.12 numbers (1.4 % whole, 3.9-4.8 % far band) were the same measure.
 - **Turn**: frames 0.1 / 0.25 / 0.5 / 1 s after a 180° turn (360°/s for 0.5 s) stops, against a take whose camera stood at
   the final yaw; clean = share > 8 levels at +0.25 s ≤ max(0.5 %, twice the share at +1 s).
-- **Seek / late join**: the rejoin take against the live take 0.5 s after the rejoin second; same threshold as the turn
-  against the live-vs-live floor.
-- **Far**: the cap's opacity FWHM in the frame (zoom 4, 1280 × 720, 70°) against the exact opacity FWHM; density as the
-  cap box's integrated contrast against the 3.15.2 frame (whose width is checked against the exact too). ±10 %.
+- **Seek / late join**: the rejoin take against the live take 0.5 s after the rejoin second, ≤ max(0.5 %, twice the
+  live-vs-live floor). Each `real` strike lands at a fresh place with its own random dust, so two live takes already
+  differ by 10-16 % of pixels; the gate catches a lost or misplaced cloud, not small detail. Taken at 20 s and again at
+  80 s.
+- **Far**: the cap's opacity FWHM in the frame (zoom 4, 1280 × 720, 70°), horizontal and full vertical, and the cap
+  box's integrated contrast, against the 3.15.2 frame of the same instant (the picture reference; the young cloud draws
+  its cap as a plateau, 1.3-1.5× the Gaussian's width for the same matter, so the exact closed form is reported beside,
+  not judged). ±10 %.
 - **Walls**: indoor τ from the far wall's relative luma change against the same camera without the strike, < 0.02.
   Open door: indoor contrast reaches half the outdoor contrast at the doorway within ±25 % of the box-model
   t½ = ln 2 · V / Q, Q = max(0.025 · A · U, 0.05 · A) (Warren & Parkins 1985 single-opening wind-driven exchange, the law the probe design uses), U at the room mid-height 3.5 m from 6.6 m/s at 10 m by the neutral profile (exponent 0.15): 280 m³, 4 m², 5.64 m/s → 344 s.
-- **Handoff**: the cloud box's integrated contrast per frame (every 0.2 s through 1-9 s) as the column-depth proxy; no
-  frame-to-frame step off the local trend by more than 5 %.
+- **Handoff**: the cloud box's integrated contrast per frame as the column-depth proxy. Two numbers: the worst
+  frame-to-frame step off the local trend, and the level jump across the handover window (lines fitted before and
+  after, compared at its middle): a crossfade spreads any change over small steps, so the step alone passed a doubled
+  cloud. At 90 m (2-4.5 s) the fireball's own growth moves 3.15.2's level too (+19.5 %), so the gate is the probe's
+  jump minus 3.15.2's, ±5 %; the 60-65 s take from 600 m checks continuity long after (3.15.2: -1.1 %).
 - **Cost**: only the `[smoke-probe]` stats line on a real GPU (RTX 4060 laptop); cloud llvmpipe runs give function and
-  look numbers only.
+  look numbers only. Per take, the lines between the take's start and end (`run.jsonl`, log time); -1 rows dropped.
+- **llvmpipe clock:** client stalls on llvmpipe jump the effect clock, so a near take can show a cloud a little older than
+  its label; each frame's real age is in `capture.json`.
+- **Clips** go to the branch `claude/smoke-probe-clips` (clips and the legend only, no shared history, never merged): this
+  session type may not create releases, so the draft release the brief names could not be made.

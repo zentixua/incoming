@@ -26,6 +26,10 @@ METRICS = [sys.executable, str(HERE / "metrics.py")]
 # regions of the fixed cameras (fractions of the 1280 x 720 frame), chosen once on the 3.15.2 frames
 ROOM_WALL = "0.47,0.33,0.70,0.39"     # far wall band under the ceiling, across the 9 m room (room camera)
 ROOM_DOOR = "0.49,0.47,0.555,0.58"    # the doorway: the outdoor level seen through the opening
+# near takes for the share-in-grid gate: take -> what the camera is
+NEAR_TAKES = {"missile/in": "inside the dust, 3 m", "missile/near": "25 m", "missile/m90": "90 m", "crater/near": "B-2 crater, 30 m",
+              "raid/in": "raid, 40 m inside", "house-open/near": "Shahed-136 at the house, 25 m", "missile/clip-near": "clip, 25 m",
+              "crater/clip-dust": "clip, beside the crater, 6 m"}
 HANDOFF_BOX = "0.30,0.05,0.70,0.80"   # the missile cloud from 90 m (handoff take)
 LATE_BOX = "0.38,0.15,0.62,0.75"      # the missile cloud at 56-70 s from 600 m (late take, light air)
 CRATER = "0.35,0.33,0.65,0.55"        # the crater and the air just above it (30 m camera; the 90 m camera frames it alike)
@@ -143,7 +147,7 @@ def cell(r: dict | None, key: str, fmt: str = "{:.3f}") -> str:
 
 
 SHOW = [
-    ("far", "Far: cap width h / v (x exact), density (x 3.15.2)", "width_ratio_h", "±10 %"),
+    ("far", "Far: Grad cap at 20 s from 500 m, width h / v and density × the 3.15.2 frame (full FWHM; × exact beside)", "vs_main_h", "±10 % of 3.15.2"),
     ("flicker missile", "Flicker, missile 300 m, far band", "far", "< 0.005"),
     ("flicker raid", "Flicker, raid 1 km outside, far band", "far", "< 0.005"),
     ("flicker late", "Flicker, missile cloud after the handover (66-70 s, 600 m), far band", "far", "< 0.005"),
@@ -175,14 +179,21 @@ def main(argv: list[str] | None = None) -> int:
     res = per_label(a.label, out, Path(a.log))
     base = per_label(a.base, d / f"gates-{a.base}.jsonl", None) if a.base != a.label else {}
     md = [f"| Gate | {a.label} | {a.base} | limit | pass |", "|---|---|---|---|---|"]
+    # share in grid (design gate >= 0.5): every near take, the mean of the probe's measured nearShare during the take
+    for t in NEAR_TAKES:
+        c = res.get(f"cost {t}")
+        v = c["fields"].get("nearShare", {}).get("mean") if c and "error" not in c else None
+        md.append(f"| Share in grid, {t} ({NEAR_TAKES[t]}) | {'not measured' if v is None else f'{v:.3f}'} | - | ≥ 0.5 | "
+                  f"{'-' if v is None else ('pass' if v >= 0.5 else 'FAIL')} |")
     for key, title, field, limit in SHOW:
         r, b = res.get(key), base.get(key)
         val = cell(r, field)
         if key == "far" and r and "error" not in r:
-            val = f"{cell(r, 'width_ratio_h')} / {cell(r, 'width_ratio_v')}, {cell(r, 'density_ratio')}"
+            val = (f"{cell(r, 'vs_main_h')} / {cell(r, 'vs_main_v')}, {cell(r, 'density_ratio')} "
+                   f"(exact {cell(r, 'width_ratio_h')} / {cell(r, 'width_ratio_v')})")
         bval = cell(b, field)
         if key == "far" and b and "error" not in b:
-            bval = f"{cell(b, 'width_ratio_h')} / {cell(b, 'width_ratio_v')}"
+            bval = f"exact {cell(b, 'width_ratio_h')} / {cell(b, 'width_ratio_v')}"
         ok = "-" if not r or "pass" not in r or limit == "-" else ("pass" if r["pass"] else "FAIL")
         if key.startswith("handoff") and r and "error" not in r and r.get(field) is not None:
             v = r[field]
@@ -192,13 +203,13 @@ def main(argv: list[str] | None = None) -> int:
         md.append(f"| {title} | {val} | {bval} | {limit} | {ok} |")
     near_shares = [(k, v["fields"].get("nearShare", {}).get("mean")) for k, v in res.items() if k.startswith("cost ")]
     if near_shares:
-        md += ["", "| Take | nearShare mean | GPU p95 ms (sum) | cpu p95 ms | upload p95 KB | VRAM MB |", "|---|---|---|---|---|---|"]
+        md += ["", "| Take | nearShare mean | gridShare mean | GPU p95 ms (sum) | cpu p95 ms | upload p95 KB | VRAM MB |", "|---|---|---|---|---|---|---|"]
         for k, v in res.items():
             if not k.startswith("cost "):
                 continue
             f = v["fields"]
             g = lambda n, s="p95": f.get(n, {}).get(s, float("nan"))
-            md.append(f"| {k[5:]} | {g('nearShare', 'mean'):.3f} | {v['gpu_p95_ms']:.2f} | {g('cpuMs'):.2f} | {g('uploadKB'):.0f} | {g('vramMB', 'max'):.0f} |")
+            md.append(f"| {k[5:]} | {g('nearShare', 'mean'):.3f} | {g('gridShare', 'mean'):.3f} | {v['gpu_p95_ms']:.2f} | {g('cpuMs'):.2f} | {g('uploadKB'):.0f} | {g('vramMB', 'max'):.0f} |")
         if any(v.get("cpu_renderer") for k, v in res.items() if k.startswith("cost ")):
             md.append("\nGPU times above are llvmpipe (CPU renderer): not frame costs.")
     (d / "gates.md").write_text("\n".join(md) + "\n")

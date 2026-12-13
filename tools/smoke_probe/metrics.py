@@ -26,9 +26,9 @@ Regions and bands are fractions of the frame (x0,y0,x1,y1 / y0,y1). Each command
         Far gate: the Grad cap at 20 s from 500 m. Opacity profile o = |frame − sky| / |sat − sky| (sat: the cap's most
         opaque luma, 95th percentile of |Δ|) through the frame centre, where the camera aims at the cap centre; FWHM in px
         against the exact closed form's opacity FWHM (REF, px of a 70° vertical view at H rows × zoom), the vertical one as
-        twice the upper half-width (the stem and ground dust below are not in the cap reference). Density: integrated |Δ|
-        over the upper half of the cap box against MAIN (the 3.15.2 frame of the same instant, whose per-pixel analytic ray is checked against the
-        exact width here too). Gate: width and density within ±10 %.
+        the full FWHM through the centre column (twice the upper half-width as a diagnostic). With MAIN (the 3.15.2 frame of
+        the same instant, the picture reference): widths and density (integrated |Δ| over the upper half of the cap box)
+        against it, exact ratios reported beside. Gate: within ±10 % of MAIN; without MAIN, of exact.
   handoff TAKE_DIR --box R [--window A,B] [--since S] [--until S]
         Column optical depth through the young-to-puff handover: per frame the box's integrated contrast against the
         first frame's sky rows (top 5 % of the box) as a column-depth proxy. Two numbers: the largest frame-to-frame step
@@ -241,35 +241,46 @@ def cmd_gradcap(a, out: Out):
             raise SystemExit(f"{path}: no cap against the sky frame")
         o, d, _, _ = p
         # the camera looks at the reference's cap centre (scenes.json: look height = centre height), so the profiles
-        # go through the frame centre; below the cap hang the stem and the ground dust (not in the cap reference), so
-        # the vertical width is twice the upper half-width
+        # go through the frame centre. Vertical: the full FWHM through the centre column, like the reference's full
+        # FWHM (the core's diagnosis on #959: twice the upper half-width read 0.854 of the full width on the exact
+        # reference); twice the upper half-width stays as a diagnostic
         cy, cx = o.shape[0] // 2, o.shape[1] // 2
         wh = fwhm_px(o[cy, :])
         col = o[:, cx]
         peak = float(col[max(cy - 3, 0):cy + 4].max())
-        up = cy
-        while up > 0 and col[up] >= 0.5 * peak:
-            up -= 1
-        frac = (col[up + 1] - 0.5 * peak) / max(col[up + 1] - col[up], 1e-9) if up + 1 < len(col) else 0.0
-        wv = 2 * (cy - (up + 1) + frac)
+
+        def edge(step):
+            i = cy
+            while 0 < i < len(col) - 1 and col[i] >= 0.5 * peak:
+                i += step
+            j = i - step
+            frac = (col[j] - 0.5 * peak) / max(col[j] - col[i], 1e-9)
+            return abs(j - cy) + frac
+
+        up, down = edge(-1), edge(1)
+        wv, wv_upper2 = up + down, 2 * up
         hb, wb = int(1.5 * max(exact["vertical"], 4)), int(1.5 * max(exact["horizontal"], 4))
         box = d[max(cy - hb, 0):cy, max(cx - wb, 0):cx + wb]
-        return {"fwhm_h_px": wh, "fwhm_v_px": wv, "integral_upper": float(box.sum()), "centre": [cx, cy], "peak_opacity_rel": peak}
+        return {"fwhm_h_px": wh, "fwhm_v_px": wv, "fwhm_v_upper2_px": wv_upper2, "integral_upper": float(box.sum()), "centre": [cx, cy], "peak_opacity_rel": peak}
 
     m = measure(a.frame)
     r = {"frame": a.frame, "exact_fwhm_h_px": exact["horizontal"], "exact_fwhm_v_px": exact["vertical"], **m,
          "width_ratio_h": m["fwhm_h_px"] / exact["horizontal"], "width_ratio_v": m["fwhm_v_px"] / exact["vertical"]}
+    # without a 3.15.2 frame (the baseline itself): judged against the exact closed form
     ok = abs(r["width_ratio_h"] - 1) <= GATE["gradcap"] and abs(r["width_ratio_v"] - 1) <= GATE["gradcap"]
     text = f"width h x{r['width_ratio_h']:.3f} v x{r['width_ratio_v']:.3f} of exact ({exact['horizontal']:.1f} / {exact['vertical']:.1f} px)"
     if a.main:
+        # the picture reference is the 3.15.2 young cloud's frame of the same instant (lead, #958); exact is reported
         mm = measure(a.main)
         r["main"] = mm
         r["density_ratio"] = m["integral_upper"] / max(mm["integral_upper"], 1e-9)
+        r["vs_main_h"] = m["fwhm_h_px"] / max(mm["fwhm_h_px"], 1e-9)
+        r["vs_main_v"] = m["fwhm_v_px"] / max(mm["fwhm_v_px"], 1e-9)
         r["main_width_ratio_h"] = mm["fwhm_h_px"] / exact["horizontal"]
         r["main_width_ratio_v"] = mm["fwhm_v_px"] / exact["vertical"]
-        ok = ok and abs(r["density_ratio"] - 1) <= GATE["gradcap"]
-        text += (f", density x{r['density_ratio']:.3f} of 3.15.2 (3.15.2 width h x{r['main_width_ratio_h']:.3f} "
-                 f"v x{r['main_width_ratio_v']:.3f} of exact)")
+        ok = all(abs(r[k] - 1) <= GATE["gradcap"] for k in ("vs_main_h", "vs_main_v", "density_ratio"))
+        text = (f"width h x{r['vs_main_h']:.3f} v x{r['vs_main_v']:.3f}, density x{r['density_ratio']:.3f} of 3.15.2; "
+                + text + f" (3.15.2: h x{r['main_width_ratio_h']:.3f} v x{r['main_width_ratio_v']:.3f} of exact)")
     out.emit("gradcap", r, ok, text + " (gate +-10 %)")
 
 
@@ -397,7 +408,7 @@ def cmd_cost(a, out: Out):
     summary = {}
     for k in keys:
         # nearShare is -1 until the probe's reductions have run: not a measured share
-        v = np.array([r[k] for r in rows if k in r and not (k == "nearShare" and r[k] < 0)])
+        v = np.array([r[k] for r in rows if k in r and not (k in ("nearShare", "gridShare") and r[k] < 0)])
         if v.size == 0:
             continue
         summary[k] = {"mean": float(v.mean()), "p95": float(np.percentile(v, 95)), "max": float(v.max())}
