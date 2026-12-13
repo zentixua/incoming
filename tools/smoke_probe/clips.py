@@ -1,0 +1,96 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["numpy", "pillow"]
+# ///
+"""Side-by-side comparison clips «3.15.2 / проба» from two takes of the same scene and camera (run.py dense takes).
+
+  uv run tools/smoke_probe/clips.py <left_take_dir> <right_take_dir> <out.mp4> [--title "…"] [--fps 10] [--crf 14]
+
+Frames are paired by effect second (file suffix `_<age>s.png`, ±0.03 s); a second missing on either side is skipped.
+Each half carries its label at the top left and the effect second at the bottom right; the title line goes under the
+pair. Encoding: H.264 yuv420p, CRF 14 (near-source), the frames' own size per half. Before cutting, check jitter by frame
+measure (metrics.py flicker on each take): a clip must not show an old defect that could pass for the technique.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+AGE = re.compile(r"_([-+]?\d+(?:\.\d+)?)s\.png$")
+
+
+def frames(d: Path) -> dict[float, Path]:
+    out = {}
+    for p in d.glob("*.png"):
+        m = AGE.search(p.name)
+        if m:
+            out[round(float(m.group(1)), 2)] = p
+    return out
+
+
+def font(size: int):
+    for f in ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"):
+        if Path(f).exists():
+            return ImageFont.truetype(f, size)
+    return ImageFont.load_default()
+
+
+def label(img: Image.Image, text: str, corner: str, f) -> None:
+    d = ImageDraw.Draw(img)
+    x0, y0, x1, y1 = d.textbbox((0, 0), text, font=f)
+    w, h = x1 - x0, y1 - y0
+    x = 12 if corner.endswith("l") else img.width - w - 12
+    y = 10 if corner.startswith("t") else img.height - h - 16
+    d.rectangle((x - 6, y - 4, x + w + 6, y + h + 8), fill=(0, 0, 0))
+    d.text((x, y - y0), text, fill=(255, 255, 255), font=f)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("left")
+    ap.add_argument("right")
+    ap.add_argument("out")
+    ap.add_argument("--left-label", default="3.15.2")
+    ap.add_argument("--right-label", default="проба")
+    ap.add_argument("--title", default="")
+    ap.add_argument("--fps", type=float, default=10)
+    ap.add_argument("--crf", type=int, default=14)
+    a = ap.parse_args(argv)
+    left, right = frames(Path(a.left)), frames(Path(a.right))
+    seconds = sorted(s for s in left if any(abs(s - r) <= 0.03 for r in right))
+    if not seconds:
+        raise SystemExit("no common seconds")
+    f, fs = font(26), font(22)
+    with tempfile.TemporaryDirectory() as tmp:
+        for i, s in enumerate(seconds):
+            r = min(right, key=lambda x: abs(x - s))
+            li, ri = Image.open(left[s]).convert("RGB"), Image.open(right[r]).convert("RGB")
+            ri = ri.resize(li.size)
+            bar = 44 if a.title else 0
+            pair = Image.new("RGB", (li.width * 2 + 8, li.height + bar), (0, 0, 0))
+            label(li, a.left_label, "tl", f)
+            label(ri, a.right_label, "tl", f)
+            label(ri, f"{s:.1f} с", "br", fs)
+            pair.paste(li, (0, 0))
+            pair.paste(ri, (li.width + 8, 0))
+            if a.title:
+                ImageDraw.Draw(pair).text((12, li.height + 10), a.title, fill=(255, 255, 255), font=fs)
+            if pair.width % 2 or pair.height % 2:
+                pair = pair.crop((0, 0, pair.width - pair.width % 2, pair.height - pair.height % 2))
+            pair.save(Path(tmp) / f"f{i:05d}.png")
+        cmd = ["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(a.fps), "-i", str(Path(tmp) / "f%05d.png"), "-c:v", "libx264",
+               "-preset", "slow", "-crf", str(a.crf), "-pix_fmt", "yuv420p", "-movflags", "+faststart", a.out]
+        subprocess.run(cmd, check=True)
+    print(f"{a.out}: {len(seconds)} frames, {seconds[0]}-{seconds[-1]} s at {a.fps} fps")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

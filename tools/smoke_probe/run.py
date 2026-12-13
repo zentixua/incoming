@@ -10,7 +10,7 @@ The sandbox must already run in the tree under test (tools/sandbox.sh start; for
 scene's setup commands, the take's own `turn`/`rejoin`, then `tools/sandbox.sh shot` with the camera and frames
 (`dense: [from, to, step]` expands to frames every step seconds). Output: mod/run/smoke_probe/<label>/<scene>/<take>/
 (frames, capture.json) and run.jsonl (one line per take: command, seconds, result). Scenes marked heavy (nuclear)
-run only with --heavy (restart the sandbox between nuclear takes: INCOMING_SOFT_HEAP=4g, client-runs skill).
+run only with --heavy; dense clip takes (`clip`) only with --clips (restart the sandbox between nuclear takes: INCOMING_SOFT_HEAP=4g, client-runs skill).
 """
 
 from __future__ import annotations
@@ -49,6 +49,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--takes")
     ap.add_argument("--heavy", action="store_true")
     ap.add_argument("--dry", action="store_true")
+    ap.add_argument("--clips", action="store_true", help="play only the dense clip takes")
     a = ap.parse_args(argv)
     spec = json.loads((Path(__file__).parent / "scenes.json").read_text())
     want = set(a.scenes.split(",")) if a.scenes else None
@@ -63,6 +64,8 @@ def main(argv: list[str] | None = None) -> int:
             continue
         for tname, take in scene["takes"].items():
             if want_takes and tname not in want_takes:
+                continue
+            if bool(take.get("clip")) != a.clips:
                 continue
             effect = take.get("effect", scene["effect"])
             at = ",".join(f"{s:g}" for s in frames_of(take))

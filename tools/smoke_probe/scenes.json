@@ -1,5 +1,5 @@
 {
-  "what": "Fixed scenes and cameras of the smoke and dust matter probe (README.md). Each take is one sandbox shot: setup commands, then the effect with frames at `at` seconds. `cam` is the sandbox camera: distance from the point, height above the ground, azimuth (0 south, 90 west, 270 east, as player yaw), look height, yaw turn after facing the point. Client-only `blast`/`raid` packets repeat exactly by seed; `real` strikes are server strikes on fresh ground (they also exercise seek and late join). Air: `standard` (6.6 m/s at 10 m) for every take.",
+  "what": "Fixed scenes and cameras of the smoke and dust matter probe (README.md). Each take is one sandbox shot: setup commands, then the effect with frames at `at` seconds. `cam` is the sandbox camera: distance from the point, height above the ground, azimuth (0 south, 90 west, 270 east, as player yaw), look height, yaw turn after facing the point. Client-only `blast`/`raid` packets repeat exactly by seed; `real` strikes are server strikes on fresh ground (they also exercise seek and late join). Air: `standard` (6.6 m/s at 10 m) for every take. Takes marked `clip` are dense frame runs for the comparison clips (clips.py); run.py plays them only with --clips.",
   "classes": {
     "in": "inside the dust, 2-5 m from the column",
     "near": "2-30 m",
@@ -104,6 +104,15 @@
             11,
             11.5
           ]
+        },
+        "clip-in": {
+          "cam": "3 2 0 3",
+          "dense": [
+            0.5,
+            12.0,
+            0.25
+          ],
+          "clip": true
         }
       }
     },
@@ -157,6 +166,15 @@
           "at": [
             1
           ]
+        },
+        "clip-near": {
+          "cam": "25 1.6 0 6",
+          "dense": [
+            0.5,
+            20.0,
+            0.25
+          ],
+          "clip": true
         }
       }
     },
@@ -262,6 +280,15 @@
           "at": [
             1
           ]
+        },
+        "clip-room": {
+          "cam": "19.5 1.6 270 1.6",
+          "dense": [
+            0.5,
+            20.0,
+            0.25
+          ],
+          "clip": true
         }
       }
     },
@@ -440,6 +467,24 @@
             96.0,
             0.5
           ]
+        },
+        "clip-in": {
+          "cam": "40 1.6 0 10",
+          "dense": [
+            30.0,
+            50.0,
+            0.25
+          ],
+          "clip": true
+        },
+        "clip-km1": {
+          "cam": "1600 1.6 0 40",
+          "dense": [
+            30.0,
+            50.0,
+            0.25
+          ],
+          "clip": true
         }
       }
     },
