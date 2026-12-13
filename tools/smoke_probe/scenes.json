@@ -389,6 +389,15 @@
             30,
             60
           ]
+        },
+        "live2": {
+          "what": "the same live take again: the live-vs-live floor of the seek and join gates (each real strike lands at a fresh place)",
+          "cam": "90 20 0 0",
+          "at": [
+            20.5,
+            30,
+            60
+          ]
         }
       }
     },

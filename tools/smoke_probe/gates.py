@@ -74,11 +74,16 @@ def per_label(label: str, out: Path, log: Path | None) -> dict:
     t, s = take(label, "missile", "turn"), take(label, "missile", "turn-static")
     if t.is_dir() and s.is_dir():
         res["turn"] = run(["converge", str(t), str(s), "--stop", "10.5"], out)
-    live = take(label, "crater", "live")
+    live, live2 = take(label, "crater", "live"), take(label, "crater", "live2")
+    floor = []
+    if live.is_dir() and live2.is_dir():
+        res["live floor"] = run(["same", str(live), str(live2), "--at", "20.5"], out)
+        if res["live floor"]:
+            floor = ["--floor", str(res["live floor"]["share_gt8"])]
     for k in ("seek", "join"):
         d = take(label, "crater", k)
         if d.is_dir() and live.is_dir():
-            res[k] = run(["same", str(live), str(d), "--at", "20.5"], out)
+            res[k] = run(["same", str(live), str(d), "--at", "20.5", *floor], out)
     d = take(label, "missile", "handoff")
     if d.is_dir():
         res["handoff"] = run(["handoff", str(d), "--box", HANDOFF_BOX], out)
@@ -132,8 +137,9 @@ SHOW = [
     ("flicker missile", "Flicker, missile 300 m, far band", "far", "< 0.005"),
     ("flicker raid", "Flicker, raid 1 km outside, far band", "far", "< 0.005"),
     ("turn", "180° turn: share > 8 levels at +0.25 s", "after.0.25.share_gt8", "≤ max(0.005, 2× +1 s)"),
-    ("seek", "Seek = live at +0.5 s (share > 8)", "share_gt8", "≤ 0.005"),
-    ("join", "Late join = live at +0.5 s (share > 8)", "share_gt8", "≤ 0.005"),
+    ("live floor", "Live = live again at +0.5 s (floor of the next two)", "share_gt8", "-"),
+    ("seek", "Seek = live at +0.5 s (share > 8)", "share_gt8", "≤ max(0.005, 2× floor)"),
+    ("join", "Late join = live at +0.5 s (share > 8)", "share_gt8", "≤ max(0.005, 2× floor)"),
     ("handoff", "Handoff: worst off-trend column step", "worst_step", "≤ 0.05"),
     ("wall door 60s", "Closed door: indoor τ at 60 s", "tau", "< 0.02"),
     ("wall glass 60s", "Glass: indoor τ at 60 s", "tau", "< 0.02"),
