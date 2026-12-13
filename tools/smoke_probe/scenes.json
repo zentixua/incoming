@@ -104,6 +104,26 @@
             11,
             11.5
           ]
+        },
+        "clip-near": {
+          "what": "clip: cruise missile from 25 m, first 30 s",
+          "clip": true,
+          "cam": "25 1.6 0 10",
+          "dense": [
+            0.5,
+            30,
+            0.25
+          ]
+        },
+        "clip-km1": {
+          "what": "clip: cruise missile from 1 km, 2-120 s",
+          "clip": true,
+          "cam": "1000 1.6 0 30",
+          "dense": [
+            2,
+            120,
+            1
+          ]
         }
       }
     },
@@ -126,16 +146,6 @@
             75,
             90,
             120
-          ]
-        },
-        "clip-handover": {
-          "what": "clip: cruise missile cloud handover to the probe and after (seed at the apex)",
-          "clip": true,
-          "cam": "600 1.6 254 346",
-          "dense": [
-            50,
-            80,
-            0.25
           ]
         }
       }
@@ -190,16 +200,6 @@
           "at": [
             1
           ]
-        },
-        "clip-room": {
-          "what": "clip: the room with the door open as the outdoor smoke passes and fills it, time-lapse every 5 s",
-          "clip": true,
-          "cam": "19.5 1.6 270 1.6",
-          "dense": [
-            5,
-            600,
-            5
-          ]
         }
       }
     },
@@ -238,16 +238,6 @@
           "at": [
             1
           ]
-        },
-        "clip-room": {
-          "what": "clip: the room (door) as the outdoor smoke passes, time-lapse every 5 s",
-          "clip": true,
-          "cam": "19.5 1.6 270 1.6",
-          "dense": [
-            5,
-            600,
-            5
-          ]
         }
       }
     },
@@ -275,16 +265,6 @@
           "effect": "vanilla tnt",
           "at": [
             1
-          ]
-        },
-        "clip-room": {
-          "what": "clip: the room (glass) as the outdoor smoke passes, time-lapse every 5 s",
-          "clip": true,
-          "cam": "19.5 1.6 270 1.6",
-          "dense": [
-            5,
-            600,
-            5
           ]
         }
       }
@@ -327,13 +307,13 @@
           ]
         },
         "clip-room": {
-          "what": "clip: the room (broken) as the outdoor smoke passes, time-lapse every 5 s",
+          "what": "clip: the room with the broken wall as the Shahed-136 smoke passes, every 2.5 s",
           "clip": true,
           "cam": "19.5 1.6 270 1.6",
           "dense": [
-            5,
-            600,
-            5
+            2.5,
+            300,
+            2.5
           ]
         }
       }
@@ -484,12 +464,12 @@
           ]
         },
         "clip-dust": {
-          "what": "clip: close range inside the crater dust, at eye height beside the crater",
+          "what": "clip: close range inside the B-2 crater dust",
           "clip": true,
           "cam": "6 1.6 0 2",
           "dense": [
-            50,
-            110,
+            1,
+            60,
             0.5
           ]
         }
@@ -572,22 +552,24 @@
           ]
         },
         "clip-in": {
+          "what": "clip: raid of 300 Shahed-136 from 40 m inside the circle",
+          "clip": true,
           "cam": "40 1.6 0 10",
           "dense": [
-            50,
-            110,
+            5,
+            90,
             0.5
-          ],
-          "clip": true
+          ]
         },
         "clip-km1": {
+          "what": "clip: raid of 300 Shahed-136 from 1.4 km",
+          "clip": true,
           "cam": "1400 1.6 0 40",
           "dense": [
-            50,
-            110,
+            5,
+            90,
             0.5
-          ],
-          "clip": true
+          ]
         }
       }
     },
@@ -611,6 +593,16 @@
           "effect": "vanilla tnt",
           "at": [
             1
+          ]
+        },
+        "clip-cap": {
+          "what": "clip: Grad rocket cap from 500 m (zoom 4), 1-30 s",
+          "clip": true,
+          "cam": "500 1.6 0 28",
+          "dense": [
+            1,
+            30,
+            0.25
           ]
         }
       }

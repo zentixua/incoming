@@ -1945,22 +1945,18 @@ final class Sandbox {
             java.lang.reflect.Method count = snap.getClass().getDeclaredMethod("count");
             count.setAccessible(true);
             long now = ua.zentix.incoming.client.fx.BlastTime.ticks();
-            Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
             StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "drawing=%s snapshotPuffs=%s now=%d", drawing.get(null), count.invoke(snap), now));
             for (Object st : ((java.util.Map<?, ?>) strikes.get(null)).values()) {
-                java.util.function.Function<String, Object> f = n -> {
-                    try {
-                        java.lang.reflect.Field x = st.getClass().getDeclaredField(n);
-                        x.setAccessible(true);
-                        return x.get(st);
-                    } catch (ReflectiveOperationException ex) {
-                        return "?";
-                    }
-                };
-                double x = (double) f.apply("x"), y = (double) f.apply("y"), z = (double) f.apply("z");
-                b.append(String.format(Locale.ROOT, " | id=%s born=%s age=%.2f seedAge=%.2f sigma=%.2f at=(%.0f,%.0f,%.0f) d=%.1f share=%.3f",
-                        f.apply("id"), f.apply("born"), (now - (long) f.apply("born")) / 20.0, (double) f.apply("seedAge"), (double) f.apply("sigma"),
-                        x, y, z, eye.distanceTo(new Vec3(x, y, z)), (double) f.apply("share")));
+                // every primitive field of the probe's strike record, whatever its current shape
+                b.append(" |");
+                for (java.lang.reflect.Field x : st.getClass().getDeclaredFields()) {
+                    if (!x.getType().isPrimitive() || java.lang.reflect.Modifier.isStatic(x.getModifiers())) continue;
+                    x.setAccessible(true);
+                    Object v = x.get(st);
+                    b.append(' ').append(x.getName()).append('=')
+                            .append(v instanceof Double dv ? String.format(Locale.ROOT, "%.3f", dv) : String.valueOf(v));
+                    if (x.getName().equals("born") && v instanceof Long born) b.append(String.format(Locale.ROOT, " age=%.2f", (now - born) / 20.0));
+                }
             }
             return b.toString();
         } catch (ReflectiveOperationException | RuntimeException ex) {
