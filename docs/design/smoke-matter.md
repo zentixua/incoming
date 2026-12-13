@@ -81,7 +81,7 @@ Guided phase (`Guide`, `ProbeSeeds.sample`): a strike enters the ledger at the b
 dust; heatless clumps on the strike's floor at `HEATLESS_FINE`; wave dust whole and the skirt at `SKIRT_FINE`, both
 split 0.4 fine / 0.6 coarse (heavy puffs); the stem's tube pieces as Gaussians spaced by sigma, each with its soot
 and dust. Water, condensation and the ejecta curtain stay with the young cloud's path and are never faded. Samples are
-taken from 0 s, 0.1 s apart while the cloud is small and fast and a quarter of its age apart after (2 s at most: 52
+taken from 0 s, 0.1 s apart while the cloud is small and fast and a quarter of its age apart after (2 s at most: 45
 samples to 60 s), on the client thread (the model is client-thread state; 0.5 ms a tick, one sample ahead of
 now, the most behind first) with the sampler's own ground-dust clump paths (`GroundDust.swapPaths`: sampling ahead of
 the frames sent their paths back to the start at every sample); between samples a clump known in both moves linearly
@@ -131,23 +131,26 @@ around the eye (the 1 m level), uploaded per 16^3 section like `Solids`; section
 
 - With the probe on and its renderer drawing, a conventional strike's smoke and dust (cap, stem, wave dust, skirt, ground
   dust) are drawn only by the probe, from the blast to the end: the young cloud's volume and matter rows are not drawn
-  (`SmokeProbe.keep` = 0, one sink wrapper in `FarBlasts` and the volume slot's share). The fireball and flash, fire,
-  ejecta and solid debris, water, condensation and the curtain keep their own paths (other phenomena). A failed
-  renderer gives the young cloud back whole (keep 1).
+  (`SmokeProbe.keep(id)` = 0, one sink wrapper in `FarBlasts` and the volume slot's share). The fireball and flash, fire,
+  ejecta and solid debris, water, condensation and the curtain keep their own paths (other phenomena). A strike the
+  puffs do not draw yet (its model pending, behind the clock, re-integrating after a seek) and a failed renderer keep
+  the young cloud whole (keep 1): no strike is ever drawn by neither.
 - The glowing ball is the fire body: it melts the cap's drawn smoke by its glow share (`SmokeProbe.capSmoke`, 1 -
   `CloudModel.glowShare(kelvin, sky)`, as the young cloud's volume does); the ledger's matter is kept.
 - Each puff keeps one kernel and one law for its whole life. The only switch is by distance: the clipmap near, the
   froxels and the haze far, the same puffs. The clipmap draws a puff whole while its near edge (2 sigma) is within 40 m
   of the eye and hands it to the froxels over the next 30 m (`ProbePass.clipNear`): a clipmap cell is many pixels wide
   farther out (1 m is 9 px at 57 m; the cap drawn in 2 m cells at 90 m was a smooth blurred ball), a froxel about two
-  pixels at any distance; puffs around the eye stay in the grid however large. A puff leaving the outer clipmap level
+  pixels at any distance; puffs around the eye stay in the grid up to the splat cap. A puff leaving the outer clipmap level
   moves its matter to the far layers smoothly too (`ProbePass.clipShare`): whole deep inside, none where its 3 sigma box meets the level's edge (a band of 0.12
   of the extent, 61 m) or its fill reaches the splat cap (by its share of it); the rest draws in the froxels or the haze,
   which the march reads inside the clipmap span too. No step above 5 % of its matter for a metre's move or a 1 %
   growth (`ProbeGridTest.distanceSwitchHasNoStep`). Between clipmap levels a puff moves whole (both draw its exact
   extinction; the finer level draws more billow detail).
 - Early seconds: the cloud is small and fast; the guide follows it at 0.1 s samples, and where the grid cannot resolve
-  a puff the far layers' exact integrals (froxel footprint widening) draw it.
+  a puff the far layers' exact integrals (froxel footprint widening) draw it. A cap draws as its plateau only where its
+  layer resolves it (`ProbePass.capResolved`: its radius 2.29 sigma_h over one cell of its layer none, over two whole),
+  else as the joint Gaussian of the same moments (a sub-froxel plateau was caught or missed by whole columns).
 
 ## 8. The fill path: GL facts (re-checked 13.12)
 

@@ -352,11 +352,16 @@ public final class SmokeProbe {
     }
 
     /**
-     * The young cloud's drawn share of its own smoke and dust (its volume and matter rows): 0 while the renderer draws (the
-     * puffs draw every strike from its blast), 1 with the probe off or its renderer failed.
+     * The young cloud's drawn share of strike {@code id}'s own smoke and dust (its volume and matter rows): 0 while the
+     * renderer draws and the published snapshot lists the strike (its puffs draw it from its blast), else 1: with the probe
+     * off, its renderer failed, or the strike not drawn by the puffs yet.
      */
-    public static double keep() {
-        return ON && drawing ? 0 : 1;
+    public static double keep(long id) {
+        if (!ON || !drawing) return 1;
+        // a strike the puffs do not draw yet (model pending, behind the clock, re-integrating after a seek) keeps its young
+        // cloud whole, so no strike is ever drawn by neither
+        Snapshot snap = LATEST.get();
+        return STRIKES.containsKey(id) && snap.has(id) ? 0 : 1;
     }
 
     /**
@@ -364,11 +369,23 @@ public final class SmokeProbe {
      * ball is the fire body, drawn by its own path, and melts the cap's smoke by its glow share, as the young cloud does
      * ({@code FarBlasts.heroes}: 1 − {@code CloudModel.glowShare}); 1 once the ball has cooled or the model is gone.
      */
-    public static double capSmoke(long id, double sky) {
+    public static double capSmoke(long id, double sky, float partial) {
         Strike s = STRIKES.get(id);
         if (s == null || s.model == null) return 1;
-        double age = Math.max(0, BlastTime.ticks() - s.born) / 20.0;
+        double age = Math.max(0, ua.zentix.incoming.client.TickTime.at(BlastTime.ticks(), partial) - s.born) / 20.0;
         return 1 - CloudModel.glowShare(s.model.kelvin(age), sky);
+    }
+
+    /** Whether strike {@code id}'s cloud is still guided (its model sampled: the young cloud's rise). */
+    public static boolean guided(long id) {
+        Strike s = STRIKES.get(id);
+        return s != null && s.guide != null;
+    }
+
+    /** Strike {@code id}'s cap billow phase (0..1), fixed for its life. */
+    public static double phase(long id) {
+        long h = id * 0x9E3779B97F4A7C15L;
+        return ((h >>> 40) & 0xFFFFFF) / (double) 0x1000000;
     }
 
     /** Whether strike {@code id} is known on the render thread (its puffs draw whole from the blast). */

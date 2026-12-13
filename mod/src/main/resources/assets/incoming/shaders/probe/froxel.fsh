@@ -75,12 +75,17 @@ void cap(vec3 dir, float t0, float t1) {
     }
     tc /= tau;
     tau *= h;
+    float soot = vMatter.y > 0.0 ? vMatter.z / vMatter.y : 0.0;
+    // a faint slice is lit as open air (its light depths cost 16 samples more)
+    if (tau < 1e-4) {
+        fragColor = vec4(tau, tau, tau * soot, 0.0);
+        return;
+    }
     // light depths toward and across the sun from the matter's centre on the ray within the slice
     vec3 mid = dir * tc;
     vec2 sun = probeEllipsoid(mid, SunDir, vPuff.xyz, c.r.x * reach, c.r.y * reach);
     float toSun = capDepth(mid, SunDir, 0.0, max(sun.y, 0.0), c);
     float across = toSun + capDepth(mid, SunDir, min(sun.x, 0.0), 0.0, c);
-    float soot = vMatter.y > 0.0 ? vMatter.z / vMatter.y : 0.0;
     fragColor = vec4(tau, tau * exp(-toSun), tau * soot, tau * across);
 }
 

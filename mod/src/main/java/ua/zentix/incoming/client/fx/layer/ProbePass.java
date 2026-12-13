@@ -83,17 +83,20 @@ public final class ProbePass {
     private static float keepDisc = 1;
     /** The cap kernel's edge shift: its mean keep at full roll-up ({@link ProbeMath#capKeep}). */
     private static float capKeep = 1;
-    /** The unit cap's volume by torus share 0, 0.1 ... 1 ({@link ProbeMath#capVolume}). */
-    private static final double[] CAP_VOLUME = new double[11];
+    /** The unit cap's volume by torus share 0, 0.1 ... 1 ({@link ProbeMath#capVolume}): a holder the probe-on path loads. */
+    private static final class CapVolumes {
+        static final double[] TABLE = new double[11];
 
-    static {
-        for (int i = 0; i < CAP_VOLUME.length; i++) CAP_VOLUME[i] = ProbeMath.capVolume(i / 10.0);
+        static {
+            for (int i = 0; i < TABLE.length; i++) TABLE[i] = ProbeMath.capVolume(i / 10.0);
+        }
     }
 
     static double capVolume(double torus) {
+        double[] t = CapVolumes.TABLE;
         double f = Math.clamp(torus, 0, 1) * 10;
         int i = (int) Math.min(9, Math.floor(f));
-        return CAP_VOLUME[i] + (CAP_VOLUME[i + 1] - CAP_VOLUME[i]) * (f - i);
+        return t[i] + (t[i + 1] - t[i]) * (f - i);
     }
     /** This frame's air ({@code NukePall.air}): air (4), airlight sky (3), fog and render distance (4). */
     private static final float[] AIR = new float[11];
@@ -149,7 +152,7 @@ public final class ProbePass {
         SmokeProbe.froxelPerM = froxelPerM(viewProjection);
         Frame f = collect(snap, eye, partial);
         light(level, eye, partial);
-        // rooms hold the puffs' matter: none drawn before any strike's handover (the young cloud keeps its wall mask)
+        // rooms hold the puffs' matter: drawn while any strike is listed
         boolean any = f.count > 0 || f.hazeCount > 0 || f.hMax > 0 && hasRooms(snap);
         if (!any) {
             restoreTarget(prevFbo, prevRead, viewport);
@@ -255,13 +258,16 @@ public final class ProbePass {
         }
         double dtS = Math.clamp((TickTime.at(BlastTime.ticks(), partial) - s.tick()) / 20.0, 0, 0.5);
         double[] share = new double[s.ids().length], capShown = new double[share.length];
+        boolean[] guided = new boolean[share.length];
         float[][] albedo = new float[share.length][];
+        double froxelPerM = SmokeProbe.froxelPerM;
         net.minecraft.client.multiplayer.ClientLevel level = Minecraft.getInstance().level;
         double sky = level == null ? 1 : ua.zentix.incoming.client.far.FarView.skyLuminance(level, partial);
         for (int i = 0; i < share.length; i++) {
             // every strike the ledger lists draws whole from its blast (no handover); its cap's smoke by the glowing ball's share
             share[i] = SmokeProbe.known(s.ids()[i]) ? 1 : 0;
-            capShown[i] = SmokeProbe.capSmoke(s.ids()[i], sky);
+            capShown[i] = SmokeProbe.capSmoke(s.ids()[i], sky, partial);
+            guided[i] = SmokeProbe.guided(s.ids()[i]);
             f.hMax = Math.max(f.hMax, share[i]);
             albedo[i] = SmokeProbe.albedo(s.ids()[i]);
         }
@@ -279,9 +285,10 @@ public final class ProbePass {
         for (int i = 0; i < s.count(); i++) {
             int o = i * PuffLedger.STRIDE, seed = (int) p[o + PuffLedger.HEAVY];
             if (p[o + PuffLedger.KIND] != PuffLedger.CLOUD || seed >= share.length) continue;
-            double y = p[o + PuffLedger.Y] + p[o + PuffLedger.VY] * dtS;
-            stemLo[seed] = Math.min(stemLo[seed], y);
-            stemHi[seed] = Math.max(stemHi[seed], y);
+            // the stem's pieces are spaced by their sigma along it: its ends lie half a sigma past the end clumps' centres
+            double y = p[o + PuffLedger.Y] + p[o + PuffLedger.VY] * dtS, half = 0.5 * (p[o + PuffLedger.SV] + p[o + PuffLedger.GV] * dtS);
+            stemLo[seed] = Math.min(stemLo[seed], y - half);
+            stemHi[seed] = Math.max(stemHi[seed], y + half);
         }
         for (int i = 0; i < s.count(); i++) {
             int o = i * PuffLedger.STRIDE;
@@ -307,7 +314,8 @@ public final class ProbePass {
                 double[] c = caps[seed];
                 if (c == null) {
                     c = caps[seed] = new double[CAP_SUMS];
-                    c[10] = noise;
+                    // one billow phase per strike for its whole life (a row's phase changed with merges and removals)
+                    c[10] = SmokeProbe.phase(s.ids()[seed]);
                 }
                 c[0] += e;
                 c[1] += soot;
@@ -321,9 +329,10 @@ public final class ProbePass {
                 c[9] += e * sv * sv;
                 continue;
             }
-            if (p[o + PuffLedger.KIND] == PuffLedger.CLOUD && seed < share.length) {
+            if (p[o + PuffLedger.KIND] == PuffLedger.CLOUD && seed < share.length && guided[seed]) {
                 // presentation: the young cloud's stem fades over the top 15 % of its length under the cap (hero.glsl
-                // heroStemAt: 1 - smoothstep(0.85, 1, h)); the probe's stem clumps draw by the same share of their span
+                // heroStemAt: 1 - smoothstep(0.85, 1, h)) while it rises; the probe's stem clumps draw by the same share of
+                // the stem (its ends half a clump sigma past the end clumps)
                 double fade = stemFade(y + eye.y, stemLo[seed], stemHi[seed]);
                 if (fade <= 0) continue;
                 e *= fade;
@@ -341,7 +350,13 @@ public final class ProbePass {
             double sh = Math.sqrt(c[8] / w + 0.5 * (vx + vz)), sv = Math.sqrt(c[9] / w + vy);
             // the young cloud's cap shape: its torus share in the tag's whole part (hundredths), the matter per unit cap volume
             double torus = SmokeProbe.torus(s.ids()[seed]), v = capVolume(torus);
-            place(f, fwd, wide, s, eye.y, seed, x, y, z, sh, sv, w / v, c[1] / v, CAP_TAG + Math.round(torus * 100) + 0.999 * c[10], w);
+            // the plateau where its layer resolves it (a cap radius over two of its cells or froxels), the joint Gaussian
+            // of the same moments where it does not (a sub-froxel plateau was caught or missed by whole columns), between
+            // them both by the ratio
+            double plateau = capResolved(x, y, z, sh, sv, froxelPerM);
+            if (plateau > 0) place(f, fwd, wide, s, eye.y, seed, x, y, z, sh, sv, plateau * w / v, plateau * c[1] / v,
+                    CAP_TAG + Math.round(torus * 100) + 0.999 * c[10], plateau * w);
+            if (plateau < 1) place(f, fwd, wide, s, eye.y, seed, x, y, z, sh, sv, (1 - plateau) * w, (1 - plateau) * c[1], c[10], (1 - plateau) * w);
         }
         wide.sort((a, b) -> Double.compare(b[5], a[5]));
         for (int i = 0; i < wide.size(); i++) {
@@ -362,6 +377,16 @@ public final class ProbePass {
 
 
 
+
+    /**
+     * The share of a cap drawn as its plateau: none while its radius (2.29 sigma_h) is within one cell of its layer (the
+     * clipmap's cell by {@link #clipNear}, else the froxel's lateral size), whole from two cells.
+     */
+    static double capResolved(double x, double y, double z, double sh, double sv, double froxelPerM) {
+        double near = clipNear(x, y, z, sh, sv), d = Math.sqrt(x * x + y * y + z * z);
+        double cell = near * CELL[0] + (1 - near) * d * froxelPerM;
+        return ProbeMath.smoothstep(ProbeMath.CAP_R * Math.min(sh, sv) / Math.max(cell, 1e-6) - 1);
+    }
 
     /** The young cloud's stem top fade at height {@code y} of a stem whose clumps span {@code lo} to {@code hi}. */
     static double stemFade(double y, double lo, double hi) {
@@ -389,7 +414,9 @@ public final class ProbePass {
             double c = CELL[k], lo = 0, hi = CELLS * c;
             if (fillCells(sh, sv, c) > SPLAT_COST) continue;
             double qx = x - f.origin[k][0], qy = y - f.origin[k][1], qz = z - f.origin[k][2];
-            if (qx - 3 * sh >= lo && qx + 3 * sh <= hi && qz - 3 * sh >= lo && qz + 3 * sh <= hi && qy - 3 * sv >= lo && qy + 3 * sv <= hi) level = k;
+            // a cap's plateau with its billows reaches 3.5 sigma, a Gaussian's footprint 3
+            double r = noise >= CAP_TAG ? 3.5 : 3;
+            if (qx - r * sh >= lo && qx + r * sh <= hi && qz - r * sh >= lo && qz + r * sh <= hi && qy - r * sv >= lo && qy + r * sv <= hi) level = k;
         }
         double w = level < 0 ? 0 : Math.min(clipNear(x, y, z, sh, sv),
                 level < LEVELS - 1 ? 1 : clipShare(f.origin[level], CELL[level], x, y, z, sh, sv));
@@ -557,8 +584,7 @@ public final class ProbePass {
 
     /**
      * The froxel's lateral size per metre of distance in this frame (field of view, zoom, aspect): the larger of a row and a
-     * column, so the handover's resolvability holds both ways on any screen. Set every frame, froxels drawn or not: the
-     * handover is decided before any puff of a strike is drawn.
+     * column, so a cap's resolvability ({@link #capResolved}) holds both ways on any screen. Set every frame.
      */
     static double froxelPerM(Matrix4f viewProjection) {
         double sx = Math.sqrt(viewProjection.m00() * viewProjection.m00() + viewProjection.m10() * viewProjection.m10() + viewProjection.m20() * viewProjection.m20());
@@ -583,7 +609,7 @@ public final class ProbePass {
         float sx = (float) Math.sqrt(viewProjection.m00() * viewProjection.m00() + viewProjection.m10() * viewProjection.m10() + viewProjection.m20() * viewProjection.m20());
         float sy = (float) Math.sqrt(viewProjection.m01() * viewProjection.m01() + viewProjection.m11() * viewProjection.m11() + viewProjection.m21() * viewProjection.m21());
         GL20.glUniform2f(GL20.glGetUniformLocation(froxel, "ProjScale"), sx, sy);
-        // the handover's froxel size: the larger of a row and a column
+        // the froxel's lateral size: the larger of a row and a column
         GL20.glUniform1f(GL20.glGetUniformLocation(froxel, "PixelAngle"), (float) SmokeProbe.froxelPerM);
         GL20.glUniform3f(GL20.glGetUniformLocation(froxel, "SunDir"), sun.x(), sun.y(), sun.z());
         GL20.glUniform1f(GL20.glGetUniformLocation(froxel, "Keep"), keepDisc);

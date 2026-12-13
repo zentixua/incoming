@@ -62,4 +62,18 @@ class ProbeGridTest {
             prev = w;
         }
     }
+
+    /** A cap draws as its plateau where its layer resolves it, as the joint Gaussian where a froxel is wider than it. */
+    @Test
+    void unresolvedCapsDrawAsTheirGaussian() {
+        double perM = 2 * Math.tan(Math.toRadians(35)) / 288;
+        assertEquals(1, ProbePass.capResolved(500, 0, 0, 8, 6, perM), 1e-12, "a Grad cap at 500 m");
+        assertEquals(0, ProbePass.capResolved(3000, 0, 0, 1, 1, perM), 1e-12, "a 1 m cap at 3 km");
+        double prev = 0;
+        for (double sg = 0.5; sg < 20; sg *= 1.02) {
+            double w = ProbePass.capResolved(2000, 0, 0, sg, sg, perM);
+            assertTrue(w >= prev && w - prev <= 0.1, "smooth with growth at " + sg);
+            prev = w;
+        }
+    }
 }

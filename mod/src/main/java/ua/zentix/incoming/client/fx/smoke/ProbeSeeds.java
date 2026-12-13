@@ -38,8 +38,10 @@ public final class ProbeSeeds {
         double life = Math.min(m.life(), CloudModel.LIFE_MAX);
         double[] heights = new double[(int) Math.ceil(life / Guide.RISE_STEP) + 1];
         for (int i = 0; i < heights.length; i++) heights[i] = m.height(i * Guide.RISE_STEP);
-        return new Guide(x, y, z, START, end(m), m.thinning(), CloudModel.SLOT_GROUND * (double) KEYS,
-                CloudModel.SLOT_STEM * (double) KEYS, heights);
+        // a heatless cloud's clumps lie on the floor as ground dust (the young cloud's HeroShape.cold): all ground, no cap
+        boolean heatless = m.buoyancy <= 0;
+        return new Guide(x, y, z, START, end(m), m.thinning(), heatless ? Double.NEGATIVE_INFINITY : CloudModel.SLOT_GROUND * (double) KEYS,
+                heatless ? Double.NEGATIVE_INFINITY : CloudModel.SLOT_STEM * (double) KEYS, heights);
     }
 
     /**
