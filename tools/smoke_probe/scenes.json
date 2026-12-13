@@ -116,6 +116,29 @@
         }
       }
     },
+    "late": {
+      "what": "the probe's own state: every conventional seed comes at the cloud's apex, 60 s in sandbox air (ProbeSeeds.seedAge cap), so handover, far flicker and look of the puffs are taken over 56-120 s. Light air keeps the drifted cloud (seed 207 m east, 282 m up) in one fixed frame",
+      "setup": [
+        "scenery grass",
+        "air light"
+      ],
+      "effect": "blast missile 1",
+      "takes": {
+        "handover": {
+          "cam": "600 1.6 254 346",
+          "dense": [
+            56,
+            70,
+            0.5
+          ],
+          "at": [
+            75,
+            90,
+            120
+          ]
+        }
+      }
+    },
     "house-open": {
       "what": "Shahed-136 beside the house, open door, glass windows: the room fills through the door then airs out",
       "setup": [
@@ -397,6 +420,44 @@
             20.5,
             30,
             60
+          ]
+        },
+        "seek-late": {
+          "cam": "90 20 0 0",
+          "rejoin": "seek 80",
+          "at": [
+            80.5,
+            90,
+            120
+          ],
+          "what": "seek after the probe's handover (seed at 60 s)"
+        },
+        "join-late": {
+          "cam": "90 20 0 0",
+          "rejoin": "join 80",
+          "at": [
+            80.5,
+            90,
+            120
+          ],
+          "what": "join after the probe's handover (seed at 60 s)"
+        },
+        "live-late": {
+          "cam": "90 20 0 0",
+          "at": [
+            80.5,
+            90,
+            120
+          ],
+          "what": "live after the probe's handover (seed at 60 s)"
+        },
+        "live2-late": {
+          "what": "live2 after the probe's handover (seed at 60 s)",
+          "cam": "90 20 0 0",
+          "at": [
+            80.5,
+            90,
+            120
           ]
         }
       }
