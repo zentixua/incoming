@@ -1464,7 +1464,23 @@ public final class GroundDust {
     }
 
     /** Clump paths [display ring][sector]: advance with frames; rebuild backward (seek). */
-    private final Path[][] paths = new Path[ANNULI][SECTORS];
+    private Path[][] paths = new Path[ANNULI][SECTORS];
+
+    /**
+     * Another reader's clump paths ({@link #level}): swaps in {@code other} (null: fresh ones) and returns the paths held so
+     * far. The smoke matter probe samples this dust ahead of the frames with its own paths, so neither reader sends the
+     * other's paths back to their start.
+     */
+    public Object swapPaths(Object other) {
+        PathState was = new PathState(paths, preparedNode);
+        PathState next = other == null ? new PathState(new Path[ANNULI][SECTORS], -1) : (PathState) other;
+        paths = next.paths();
+        preparedNode = next.preparedNode();
+        return was;
+    }
+
+    /** One reader's clump paths and the node {@link #maintain} last prepared them to. */
+    record PathState(Path[][] paths, int preparedNode) {}
 
     /** Maximum path samples per {@link #PATH} step (sample step is clump half-width, at least one meter). */
     static final int PROBES = 16;

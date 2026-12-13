@@ -1,0 +1,16 @@
+{
+  "values": [
+    "#minecraft:leaves",
+    "#minecraft:fences",
+    "#minecraft:fence_gates",
+    "#minecraft:wool_carpets",
+    "minecraft:moss_carpet",
+    "minecraft:iron_bars",
+    "minecraft:chain",
+    "minecraft:scaffolding",
+    "minecraft:snow",
+    "minecraft:cobweb",
+    "minecraft:ladder",
+    "minecraft:vine"
+  ]
+}

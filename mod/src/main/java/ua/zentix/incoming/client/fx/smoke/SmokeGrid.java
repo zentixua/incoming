@@ -203,6 +203,7 @@ public final class SmokeGrid {
     public static void tick() {
         ticks++;
         SOURCES.removeIf(Source::ended);
+        ua.zentix.incoming.client.fx.probe.SmokeProbe.tick();
     }
 
     /** World change, replay seek: no sources. */
@@ -210,6 +211,7 @@ public final class SmokeGrid {
         SOURCES.clear();
         Puffs.forgetTrails();
         PREPARATION.reset();
+        ua.zentix.incoming.client.fx.probe.SmokeProbe.reset();
     }
 
     public static int sources() {
