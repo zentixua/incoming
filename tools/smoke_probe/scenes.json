@@ -781,6 +781,412 @@
           ]
         }
       }
+    },
+    "sweep": {
+      "what": "One method across distance (smoke-options §9): one cruise missile in light air, a frame at 20 s from 10 m to 5 km toward the point, looking at 100 m (metrics.py sweep --by dist)",
+      "setup": [
+        "scenery grass",
+        "air light"
+      ],
+      "effect": "blast missile 1",
+      "takes": {
+        "d10": {
+          "cam": "10 1.6 0 100",
+          "at": [
+            20
+          ]
+        },
+        "d20": {
+          "cam": "20 1.6 0 100",
+          "at": [
+            20
+          ]
+        },
+        "d40": {
+          "cam": "40 1.6 0 100",
+          "at": [
+            20
+          ]
+        },
+        "d80": {
+          "cam": "80 1.6 0 100",
+          "at": [
+            20
+          ]
+        },
+        "d160": {
+          "cam": "160 1.6 0 100",
+          "at": [
+            20
+          ]
+        },
+        "d320": {
+          "cam": "320 1.6 0 100",
+          "at": [
+            20
+          ]
+        },
+        "d640": {
+          "cam": "640 1.6 0 100",
+          "at": [
+            20
+          ]
+        },
+        "d1280": {
+          "cam": "1280 1.6 0 100",
+          "at": [
+            20
+          ]
+        },
+        "d2560": {
+          "cam": "2560 1.6 0 100",
+          "at": [
+            20
+          ]
+        },
+        "d5000": {
+          "cam": "5000 1.6 0 100",
+          "at": [
+            20
+          ]
+        }
+      }
+    },
+    "zoom": {
+      "what": "One method across binocular zoom: the same strike at 20 s from 1 km, zoom 1 to 8 (metrics.py sweep --by zoom)",
+      "setup": [
+        "scenery grass",
+        "air light"
+      ],
+      "effect": "blast missile 1",
+      "takes": {
+        "z1": {
+          "cam": "1000 1.6 0 100",
+          "zoom": 1,
+          "at": [
+            20
+          ]
+        },
+        "z1_5": {
+          "cam": "1000 1.6 0 100",
+          "zoom": 1.5,
+          "at": [
+            20
+          ]
+        },
+        "z2": {
+          "cam": "1000 1.6 0 100",
+          "zoom": 2,
+          "at": [
+            20
+          ]
+        },
+        "z3": {
+          "cam": "1000 1.6 0 100",
+          "zoom": 3,
+          "at": [
+            20
+          ]
+        },
+        "z4": {
+          "cam": "1000 1.6 0 100",
+          "zoom": 4,
+          "at": [
+            20
+          ]
+        },
+        "z6": {
+          "cam": "1000 1.6 0 100",
+          "zoom": 6,
+          "at": [
+            20
+          ]
+        },
+        "z8": {
+          "cam": "1000 1.6 0 100",
+          "zoom": 8,
+          "at": [
+            20
+          ]
+        }
+      }
+    },
+    "oldsmoke": {
+      "what": "Old smoke's structure (P2 kill gate 1): one cruise missile in light air (its cloud 207 m east and 282 m up at 60 s, about 415 m east at 120 s); from 90 m: a camera at the cloud's height 90 m south of it, turned to face it; from 1 km: toward the drifted cloud. metrics.py structure against 3.15.2",
+      "setup": [
+        "scenery grass",
+        "air light"
+      ],
+      "effect": "blast missile 1",
+      "takes": {
+        "m90-60": {
+          "cam": "225.7 282 293.5 282 66.5",
+          "at": [
+            60
+          ]
+        },
+        "m90-120": {
+          "cam": "424.6 290 282.2 290 77.8",
+          "at": [
+            120
+          ]
+        },
+        "km1": {
+          "cam": "1000 1.6 254 346",
+          "at": [
+            60,
+            120
+          ]
+        }
+      }
+    },
+    "sync": {
+      "what": "Absolute sync (smoke-options §9): a server cruise missile from 90 m; seek, late join (P1: fast-forward) at 20 s and 120 s against live, metrics.py sync (mean |d| <= 4 levels, column depth RMS <= 5 %). Each real strike lands at a fresh place with its own dust, so live2 gives the floor",
+      "setup": [
+        "scenery grass",
+        "air standard real"
+      ],
+      "effect": "real missile",
+      "takes": {
+        "live": {
+          "cam": "90 1.6 0 30",
+          "at": [
+            20.5,
+            120.5
+          ]
+        },
+        "live2": {
+          "cam": "90 1.6 0 30",
+          "at": [
+            20.5,
+            120.5
+          ]
+        },
+        "seek": {
+          "cam": "90 1.6 0 30",
+          "rejoin": "seek 20",
+          "at": [
+            20.5
+          ]
+        },
+        "join": {
+          "cam": "90 1.6 0 30",
+          "rejoin": "join 20",
+          "at": [
+            20.5
+          ]
+        },
+        "seek-late": {
+          "cam": "90 1.6 0 30",
+          "rejoin": "seek 120",
+          "at": [
+            120.5
+          ]
+        },
+        "join-late": {
+          "cam": "90 1.6 0 30",
+          "rejoin": "join 120",
+          "at": [
+            120.5
+          ]
+        }
+      }
+    },
+    "pit": {
+      "what": "Pit dug at 20 s under ground dust (smoke-options §9): a cruise missile in standard air (wind east), a 3 x 3 x 3 pit opened 22 m downwind at 20 s; the camera 30 m east, 6 m up, looks down into it. metrics.py pit: nothing at once, filling after",
+      "setup": [
+        "scenery grass",
+        "air standard",
+        "dig off",
+        "dig 20 22 -1 3 3"
+      ],
+      "effect": "blast missile 1",
+      "takes": {
+        "into": {
+          "cam": "30 6 270 -26",
+          "at": [
+            15,
+            19,
+            20.5,
+            21,
+            22,
+            25,
+            30,
+            40,
+            60,
+            90,
+            120
+          ]
+        },
+        "clean": {
+          "what": "the same pit without the strike's dust: vanilla TNT at the point, pit opened at 20 s",
+          "cam": "30 6 270 -26",
+          "effect": "vanilla tnt",
+          "at": [
+            25
+          ]
+        }
+      }
+    },
+    "wall": {
+      "what": "Piling at an upwind wall (P1 kill gate 2): a Shahed-136 10 m west of the house's west wall, standard air blowing east onto it; camera 40 m south, side-on. metrics.py wallpile against the same strike with no house (wall-free)",
+      "setup": [
+        "scenery house door",
+        "air standard"
+      ],
+      "effect": "blast drone 1",
+      "takes": {
+        "pile": {
+          "cam": "40 1.6 0 3",
+          "at": [
+            2,
+            3,
+            5,
+            8,
+            12,
+            20,
+            30
+          ]
+        },
+        "clean": {
+          "cam": "40 1.6 0 3",
+          "effect": "vanilla tnt",
+          "at": [
+            1
+          ]
+        }
+      }
+    },
+    "wall-free": {
+      "what": "The wall take's strike and camera with no house",
+      "setup": [
+        "scenery grass",
+        "air standard"
+      ],
+      "effect": "blast drone 1",
+      "takes": {
+        "pile": {
+          "cam": "40 1.6 0 3",
+          "at": [
+            2,
+            3,
+            5,
+            8,
+            12,
+            20,
+            30
+          ]
+        },
+        "clean": {
+          "cam": "40 1.6 0 3",
+          "effect": "vanilla tnt",
+          "at": [
+            1
+          ]
+        }
+      }
+    },
+    "street": {
+      "what": "Town street (smoke-options §9): a cruise missile in a 9 m street along the wind between 8 m blocks; camera 60 m east down the street. metrics.py ratio against the same strike over open ground (street-open): within 10 %",
+      "setup": [
+        "scenery street",
+        "air standard"
+      ],
+      "effect": "blast missile 1",
+      "takes": {
+        "along": {
+          "cam": "60 1.6 270 2",
+          "at": [
+            3,
+            5,
+            10,
+            20,
+            30,
+            60
+          ]
+        },
+        "clean": {
+          "cam": "60 1.6 270 2",
+          "effect": "vanilla tnt",
+          "at": [
+            1
+          ]
+        }
+      }
+    },
+    "street-open": {
+      "what": "The street take's strike and camera over open ground",
+      "setup": [
+        "scenery grass",
+        "air standard"
+      ],
+      "effect": "blast missile 1",
+      "takes": {
+        "along": {
+          "cam": "60 1.6 270 2",
+          "at": [
+            3,
+            5,
+            10,
+            20,
+            30,
+            60
+          ]
+        },
+        "clean": {
+          "cam": "60 1.6 270 2",
+          "effect": "vanilla tnt",
+          "at": [
+            1
+          ]
+        }
+      }
+    },
+    "cliff": {
+      "what": "Cliff base (shown): a cruise missile north of the 20 m ridge, its dust against the slope; camera 80 m west",
+      "setup": [
+        "scenery hill",
+        "air standard"
+      ],
+      "effect": "blast missile 1",
+      "takes": {
+        "base": {
+          "cam": "80 1.6 90 10",
+          "at": [
+            5,
+            10,
+            20,
+            30,
+            60
+          ]
+        }
+      }
+    },
+    "raid-paced": {
+      "what": "Paced raid (smoke-options §9): 100 Shahed-136 over 400 m, one every 2 s; counters from inside and 1.4 km outside",
+      "setup": [
+        "scenery grass",
+        "air standard"
+      ],
+      "effect": "raid 100 400 2 drone",
+      "takes": {
+        "in": {
+          "cam": "40 1.6 0 10",
+          "at": [
+            60,
+            120,
+            200
+          ]
+        },
+        "km1": {
+          "cam": "1400 1.6 0 40",
+          "at": [
+            60,
+            120,
+            200
+          ]
+        }
+      }
     }
   }
 }

@@ -82,6 +82,28 @@ reads the property). Nuclear scenes are `heavy`: one per sandbox start with `INC
   after, compared at its middle): a crossfade spreads any change over small steps, so the step alone passed a doubled
   cloud. At 90 m (2-4.5 s) the fireball's own growth moves 3.15.2's level too (+19.5 %), so the gate is the probe's
   jump minus 3.15.2's, ±5 %; the 60-65 s take from 600 m checks continuity long after (3.15.2: -1.1 %).
+- **Two probes** (`docs/design/smoke-options.md` §9, PR #962): P2 on `claude/smoke-probe-core`, P1 on
+  `claude/smoke-probe-grid`; the same scenes run on both heads, `gates.py <P1 label> --peer <P2 label>` adds P1's
+  young-cap edge gate against P2.
+- **One method:** the distance sweep (`sweep`, 10 m to 5 km at 20 s) and the binocular zoom sweep (×1 to ×8 from 1 km):
+  per frame the cloud's integrated contrast scaled by distance² (or ÷ zoom²), worst residual against its neighbours'
+  line in log-log, ≤ 2 %; across a grid level change, `switch`. A frame proxy of the pixel transmittance the design
+  names: each probe's own counters may show more.
+- **Old smoke** (`oldsmoke`, P2's first kill gate): at 60 and 120 s from 90 m (the camera at the drifted cloud's height,
+  90 m south of it, turned to face it) and from 1 km, the high-pass energy inside the silhouette and its roughness
+  (perimeter² / 4π·area; an ellipse ~1.1) at least 3.15.2's; aspect shown.
+- **Sync** (`sync`, absolute): mean |Δ| ≤ 4 levels and column optical depth RMS ≤ 5 % for seek and late join (P1: GPU
+  fast-forward) at 20 and 120 s. Each `real` strike lands at a fresh place with its own dust, so live2 shows the floor;
+  a Flashback export is not in the sandbox (needs the dev client).
+- **Pit** (`pit`, `dig 20 22 -1 3 3`): a 3 × 3 × 3 pit opened at 20 s 22 m downwind under a cruise missile's ground
+  dust, seen from above: the pit's |Δ| over the rim's right after (≤ 0.1: nothing at once) and rising later (filling);
+  "never above outdoor" needs the layer's thickness, the largest excess is shown.
+- **Upwind wall** (`wallpile`, P1's second kill gate): a Shahed-136 10 m upwind of the house's west wall, the air
+  0.5-3 m in front of the wall against the same strike with no house, ≤ 1.5×.
+- **Town street** (`scenery street`, 9 m between 8 m blocks, along the wind): the dust down the street within ±10 % of
+  the same strike over open ground. Cliff base: shown frames.
+- **Counters:** every field of each probe's stats line, p95 per take (cells, puffs, samples per ray, reads per sample,
+  bytes per frame, CPU render and worker, VRAM), whatever names each probe uses; GPU ms only on the laptop.
 - **Cost**: only the `[smoke-probe]` stats line on a real GPU (RTX 4060 laptop); cloud llvmpipe runs give function and
   look numbers only. Per take, the lines between the take's start and end (`run.jsonl`, log time); -1 rows dropped.
 - **llvmpipe clock:** client stalls on llvmpipe jump the effect clock, so a near take can show a cloud a little older than

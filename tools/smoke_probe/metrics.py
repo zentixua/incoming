@@ -72,6 +72,32 @@ Regions and bands are fractions of the frame (x0,y0,x1,y1 / y0,y1). Each command
         Visible life: the last frame that still holds the cloud (at least min-px pixels at contrast ≥ 0.05 against their
         row's median in the frame's middle 40 % of columns, above the horizon) and the first frame without it, against the footage's
         a·W^⅓ range. Take it with the wind along the view (the cloud stays in frame while it drifts).
+  sweep PATH=VALUE ... [--by dist|zoom] [--limit 0.02]
+        One method across distance or zoom: one frame per take, the same strike at the same age from distances (or
+        binocular zooms) given as VALUE. Per frame the cloud's integrated contrast against its rows' medians, scaled by
+        distance² (or divided by zoom²) so a cloud drawn by one method gives a smooth curve in log value against log
+        VALUE; the worst residual of a point against the line through its two neighbours. Gate: ≤ limit (2 %).
+  structure FRAME [--main MAIN_FRAME]
+        Old smoke's structure: inside the cloud's silhouette (sky rows, its largest connected part, eroded 3 px), the high-pass energy (mean |L − 5 px
+        box blur|), and the silhouette's roughness perimeter² / (4π·area) (1 for a circle, about 1.1 for an ellipse) and
+        aspect (width / height). Gate with MAIN: high-pass energy and roughness at least main's.
+  sync LIVE.png OTHER.png
+        Absolute sync (seek, late join, fast-forward against live): mean |Δ| over the frame ≤ 4 levels, and the column
+        optical depth (Σ −ln(1 − contrast) over each column's sky rows) RMS relative difference ≤ 5 % over the columns that
+        hold the cloud (column depth ≥ 10 % of the largest).
+  wallpile WALL_DIR FREE_DIR --region R --clean-wall PNG --clean-free PNG
+        Piling at an upwind wall: |Δ| in the air just upwind of the wall (region) against the same region and camera with
+        no house, per common second from 2 s; the largest ratio. Gate: ≤ 1.5.
+  pit TAKE_DIR CLEAN.png --pit R --rim R --dug S
+        Pit dug at S under ground dust, camera looking into it: per frame the pit's |Δ| over the rim's (ground beside it,
+        the same outdoor dust above). Gates: right after S the excess (pit − rim) / rim ≤ 0.1 (nothing appears at once);
+        it rises later (filling). The largest excess is shown (never above outdoor needs the layer's thickness).
+  ratio A_DIR B_DIR --region R --clean-a PNG --clean-b PNG
+        The same dust in two sceneries (a street against open ground): mean over common seconds of |Δ|a / |Δ|b in the
+        region. Gate: within ±10 %.
+  edge A.png B.png
+        Young cap edge: the 10-90 % width of the contrast profile across the cap's widest row (both sides averaged), A
+        over B. Gate: ≤ 1.5 (P1 against P2's ledger for the same strike).
   cost LOG [--from HH:MM:SS] [--until HH:MM:SS]
         The core's `[smoke-probe]` stats line (once a second): mean / p95 / max of every field, and the gate limits for the
         GPU numbers. On llvmpipe GPU times are not frame costs: the line says so when the log shows the CPU renderer.
@@ -694,6 +720,200 @@ def cmd_cost(a, out: Out):
     out.emit("cost", r, None, text)
 
 
+def box_blur(a: np.ndarray, r: int) -> np.ndarray:
+    k = np.ones(2 * r + 1) / (2 * r + 1)
+    t = np.apply_along_axis(lambda v: np.convolve(v, k, mode="same"), 0, a)
+    return np.apply_along_axis(lambda v: np.convolve(v, k, mode="same"), 1, t)
+
+
+def sky_mask(path: Path) -> np.ndarray:
+    m = silhouette(path)
+    m[max(horizon(path) - 1, 0):] = False
+    return m
+
+
+def cloud_level(path: Path) -> float:
+    f = luma(path)
+    med = np.median(f, axis=1, keepdims=True)
+    m = sky_mask(path)
+    return float((np.abs(f - med) * m).sum())
+
+
+def cmd_sweep(a, out: Out):
+    pts = []
+    for item in a.items:
+        path, _, val = item.rpartition("=")
+        p = Path(path)
+        if p.is_dir():
+            fr = frames(p)
+            if not fr:
+                continue
+            p = fr[0][1]
+        v = float(val)
+        lv = cloud_level(p)
+        scaled = lv * v * v if a.by == "dist" else lv / (v * v)
+        pts.append((v, scaled, str(p)))
+    pts.sort()
+    x = np.log([p[0] for p in pts])
+    y = np.log([max(p[1], 1e-9) for p in pts])
+    worst, at = 0.0, None
+    for i in range(1, len(pts) - 1):
+        yi = y[i - 1] + (y[i + 1] - y[i - 1]) * (x[i] - x[i - 1]) / (x[i + 1] - x[i - 1])
+        r = abs(math.exp(y[i] - yi) - 1)
+        if r > worst:
+            worst, at = r, pts[i][0]
+    ok = worst <= a.limit if len(pts) >= 3 else None
+    out.emit("sweep", {"by": a.by, "points": [[p[0], p[1]] for p in pts], "worst": worst, "at": at, "limit": a.limit}, ok,
+             f"{len(pts)} {a.by} points, worst residual {worst * 100:.1f} % at {at} (gate {a.limit * 100:.0f} %)")
+
+
+def largest_component(m: np.ndarray) -> np.ndarray:
+    """The largest 4-connected part of a mask (the cloud, without separate wisps or a distant plume)."""
+    h, w = m.shape
+    lab = np.zeros((h, w), np.int32)
+    best, best_n, n = 0, 0, 0
+    for y0, x0 in zip(*np.nonzero(m)):
+        if lab[y0, x0]:
+            continue
+        n += 1
+        stack, size = [(y0, x0)], 0
+        lab[y0, x0] = n
+        while stack:
+            y, x = stack.pop()
+            size += 1
+            for yy, xx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+                if 0 <= yy < h and 0 <= xx < w and m[yy, xx] and not lab[yy, xx]:
+                    lab[yy, xx] = n
+                    stack.append((yy, xx))
+        if size > best_n:
+            best, best_n = n, size
+    return lab == best if best else m
+
+
+def structure_numbers(path: Path) -> dict:
+    f = luma(path)
+    m = largest_component(sky_mask(path))
+    area = int(m.sum())
+    if area < 50:
+        return {"area_px": area}
+    inner = box_blur(m.astype(float), 3) > 0.999  # eroded 3 px: the edge is not structure
+    hp = float(np.abs(f - box_blur(f, 5))[inner].mean()) if inner.any() else 0.0
+    edge = m & ~(np.roll(m, 1, 0) & np.roll(m, -1, 0) & np.roll(m, 1, 1) & np.roll(m, -1, 1))
+    per = int(edge.sum())
+    ys, xs = np.nonzero(m)
+    return {"area_px": area, "high_pass": hp, "roughness": per * per / (4 * math.pi * area),
+            "aspect": float((xs.max() - xs.min() + 1) / (ys.max() - ys.min() + 1))}
+
+
+def cmd_structure(a, out: Out):
+    r = structure_numbers(Path(a.frame))
+    ok = None
+    if a.main:
+        mn = structure_numbers(Path(a.main))
+        r["main"] = mn
+        if "high_pass" in r and "high_pass" in mn:
+            r["high_pass_vs_main"] = r["high_pass"] / max(mn["high_pass"], 1e-9)
+            r["roughness_vs_main"] = r["roughness"] / max(mn["roughness"], 1e-9)
+            ok = r["high_pass_vs_main"] >= 1 and r["roughness_vs_main"] >= 1
+    out.emit("structure", {"frame": a.frame, **r}, ok,
+             f"high-pass {r.get('high_pass', float('nan')):.2f}, roughness {r.get('roughness', float('nan')):.2f}, aspect "
+             f"{r.get('aspect', float('nan')):.2f}" + (f"; × main {r['high_pass_vs_main']:.2f} / {r['roughness_vs_main']:.2f}" if "high_pass_vs_main" in r else ""))
+
+
+def column_depth(path: Path) -> np.ndarray:
+    c = np.clip(contrast(path), 0, 0.99)
+    c[max(horizon(path) - 1, 0):] = 0
+    return (-np.log1p(-c)).sum(axis=0)
+
+
+def cmd_sync(a, out: Out):
+    la, lb = luma(Path(a.live)), luma(Path(a.other))
+    mean = float(np.abs(la - lb).mean())
+    ca, cb = column_depth(Path(a.live)), column_depth(Path(a.other))
+    keep = ca >= 0.1 * ca.max() if ca.max() > 0 else np.zeros_like(ca, bool)
+    rms = float(np.sqrt(np.mean(((cb[keep] - ca[keep]) / ca[keep]) ** 2))) if keep.any() else None
+    ok = mean <= 4 and (rms is None or rms <= 0.05)
+    out.emit("sync", {"live": a.live, "other": a.other, "mean_abs": mean, "column_tau_rms": rms, "columns": int(keep.sum())}, ok,
+             f"mean |d| {mean:.2f} levels (gate 4), column depth RMS {'-' if rms is None else f'{rms * 100:.1f} %'} over {int(keep.sum())} columns (gate 5 %)")
+
+
+def region_series(take: Path, clean: Path, region) -> dict[float, float]:
+    c = crop(luma(clean), region)
+    return {round(t, 2): float(np.abs(crop(luma(p), region) - c).mean()) for t, p in frames(take)}
+
+
+def cmd_wallpile(a, out: Out):
+    reg = fractions(a.region, 4)
+    w, f = region_series(Path(a.wall), Path(a.clean_wall), reg), region_series(Path(a.free), Path(a.clean_free), reg)
+    ratios = [[t, w[t] / max(f[t], 1e-6)] for t in sorted(set(w) & set(f)) if t >= 2 and f[t] > 1.0]
+    worst = max((r for _, r in ratios), default=None)
+    ok = None if worst is None else worst <= 1.5
+    out.emit("wallpile", {"ratios": ratios, "worst": worst}, ok,
+             f"upwind wall / free stream: largest {'-' if worst is None else f'{worst:.2f}'} over {len(ratios)} seconds (gate 1.5)")
+
+
+def cmd_pit(a, out: Out):
+    clean = luma(Path(a.clean))
+    pr, rr = fractions(a.pit, 4), fractions(a.rim, 4)
+    series = []
+    for t, p in frames(Path(a.take)):
+        f = luma(p)
+        dp = float(np.abs(crop(f, pr) - crop(clean, pr)).mean())
+        dr = float(np.abs(crop(f, rr) - crop(clean, rr)).mean())
+        series.append([t, dp, dr, (dp - dr) / max(dr, 1e-6)])
+    after = [s for s in series if s[0] > a.dug + 1e-6]
+    first = after[0][3] if after else None
+    peak = max((s[3] for s in after), default=None)
+    ok = None
+    if first is not None:
+        ok = first <= 0.1 and peak > first + 0.05
+    out.emit("pit", {"series": series, "first_excess": first, "peak_excess": peak, "dug": a.dug}, ok,
+             f"excess right after {a.dug:g} s {'-' if first is None else f'{first:+.2f}'} (gate ≤ 0.1), largest later "
+             f"{'-' if peak is None else f'{peak:+.2f}'} (must rise)")
+
+
+def cmd_ratio(a, out: Out):
+    reg = fractions(a.region, 4)
+    sa, sb = region_series(Path(a.a), Path(a.clean_a), reg), region_series(Path(a.b), Path(a.clean_b), reg)
+    rs = [sa[t] / sb[t] for t in sorted(set(sa) & set(sb)) if sb[t] > 1.0]
+    mean = float(np.mean(rs)) if rs else None
+    ok = None if mean is None else abs(mean - 1) <= 0.10
+    out.emit("ratio", {"mean": mean, "seconds": len(rs)}, ok, f"street / open {'-' if mean is None else f'{mean:.3f}'} over {len(rs)} seconds (gate ±10 %)")
+
+
+def edge_width(path: Path) -> float | None:
+    c = contrast(path)
+    m = sky_mask(path)
+    c = np.where(m, c, 0)
+    if not m.any():
+        return None
+    rows = c.sum(axis=1)
+    r = int(np.argmax(rows))
+    prof = c[r]
+    peak = prof.max()
+    if peak <= 0:
+        return None
+    centre = int(np.argmax(prof))
+    widths = []
+    for step in (-1, 1):
+        i = centre
+        while 0 < i < len(prof) - 1 and prof[i] >= 0.1 * peak:
+            i += step
+        j = centre
+        while 0 < j < len(prof) - 1 and prof[j] >= 0.9 * peak:
+            j += step
+        widths.append(abs(i - j))
+    return float(np.mean(widths))
+
+
+def cmd_edge(a, out: Out):
+    ea, eb = edge_width(Path(a.a)), edge_width(Path(a.b))
+    ratio = None if not ea or not eb else ea / eb
+    ok = None if ratio is None else ratio <= 1.5
+    out.emit("edge", {"a_px": ea, "b_px": eb, "ratio": ratio}, ok, f"10-90 % edge {ea} px against {eb} px: × {'-' if ratio is None else f'{ratio:.2f}'} (gate 1.5)")
+
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--json")
@@ -724,12 +944,25 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--tnt", type=float, required=True); p.add_argument("--zoom", type=float, default=1); p.add_argument("--ref")
     p = sub.add_parser("life"); p.add_argument("take"); p.add_argument("--tnt", type=float, required=True); p.add_argument("--ref")
     p.add_argument("--min-px", type=int, default=20)
+    p = sub.add_parser("sweep"); p.add_argument("items", nargs="+"); p.add_argument("--by", choices=["dist", "zoom"], default="dist")
+    p.add_argument("--limit", type=float, default=0.02)
+    p = sub.add_parser("structure"); p.add_argument("frame"); p.add_argument("--main")
+    p = sub.add_parser("sync"); p.add_argument("live"); p.add_argument("other")
+    p = sub.add_parser("wallpile"); p.add_argument("wall"); p.add_argument("free"); p.add_argument("--region", required=True)
+    p.add_argument("--clean-wall", required=True); p.add_argument("--clean-free", required=True)
+    p = sub.add_parser("pit"); p.add_argument("take"); p.add_argument("clean"); p.add_argument("--pit", required=True)
+    p.add_argument("--rim", required=True); p.add_argument("--dug", type=float, required=True)
+    p = sub.add_parser("ratio"); p.add_argument("a"); p.add_argument("b"); p.add_argument("--region", required=True)
+    p.add_argument("--clean-a", required=True); p.add_argument("--clean-b", required=True)
+    p = sub.add_parser("edge"); p.add_argument("a"); p.add_argument("b")
     p = sub.add_parser("cost"); p.add_argument("log"); p.add_argument("--from", dest="since"); p.add_argument("--until")
     a = ap.parse_args(argv)
     out = Out(a.json)
     {"pair": cmd_pair, "flicker": cmd_flicker, "converge": cmd_converge, "same": cmd_same, "gradcap": cmd_gradcap,
      "handoff": cmd_handoff, "wall": cmd_wall, "boxmodel": cmd_boxmodel, "fill": cmd_fill, "decay": cmd_decay,
-     "switch": cmd_switch, "proportions": cmd_proportions, "life": cmd_life, "cost": cmd_cost}[a.cmd](a, out)
+     "switch": cmd_switch, "proportions": cmd_proportions, "life": cmd_life, "sweep": cmd_sweep,
+     "structure": cmd_structure, "sync": cmd_sync, "wallpile": cmd_wallpile, "pit": cmd_pit, "ratio": cmd_ratio, "edge": cmd_edge,
+     "cost": cmd_cost}[a.cmd](a, out)
     return 1 if out.failed else 0
 
 

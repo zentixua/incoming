@@ -208,6 +208,11 @@ final class Sandbox {
     private String rejoin;
     private double rejoinAt;
     private int rejoinDone = -1;
+    /** {@code dig}: effect second (NaN — off), the pit's corner offset, size and depth, the effect it already ran for, and the last pit. */
+    private double digAt = Double.NaN;
+    private int digDx, digDz, digSize, digDepth, digDone = -1;
+    @Nullable
+    private int[] digLast;
     /** {@code trace}: per-frame state lines from {@code traceStart} until {@code traceUntil} (System.nanoTime). */
     private long traceStart, traceUntil;
     private float turnYaw = Float.NaN;
@@ -383,6 +388,7 @@ final class Sandbox {
         }
         try {
             rejoinDue();
+            digDue();
             ArrivalScene.tick();
             raidNext(mc);
             advance(mc);
@@ -572,6 +578,16 @@ final class Sandbox {
                     server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", x0, GROUND + 3, s.getZ() + 1, x0, GROUND + 4, s.getZ() + 1));
                     if (c.args().size() > 1) houseVariant(c.args().get(1), s, x0);
                 }
+                if (kind.equals("street")) {
+                    // a street along the standard wind (east) through the point: two rows of 8 m stone brick blocks, 9 m apart
+                    // (z −4..+4 open), from 48 m west to 48 m east, gaps of 3 m between 12 m blocks (side streets)
+                    for (int x = s.getX() - 48; x <= s.getX() + 36; x += 15) {
+                        server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:stone_bricks", x, GROUND + 1, s.getZ() - 12, x + 11,
+                                GROUND + 8, s.getZ() - 5));
+                        server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:stone_bricks", x, GROUND + 1, s.getZ() + 5, x + 11,
+                                GROUND + 8, s.getZ() + 12));
+                    }
+                }
                 if (kind.equals("hill")) {
                     // a ridge across the view south of the point: 20 m high, slopes of one block per block
                     for (int h = 1; h <= 20; h++) {
@@ -671,6 +687,21 @@ final class Sandbox {
                         Minecraft.getInstance().execute(() -> finish("error " + ex));
                     }
                 });
+            }
+            case DIG -> {
+                if (c.args().getFirst().equals("off")) {
+                    digAt = Double.NaN;
+                    refillPit();
+                } else {
+                    digAt = c.number(0);
+                    digDx = (int) c.number(1);
+                    digDz = (int) c.number(2);
+                    digSize = (int) c.number(3);
+                    digDepth = (int) c.number(4);
+                    // armed for the following effects, not for one still on the clock
+                    digDone = effectTick;
+                }
+                finish("ok");
             }
             case REJOIN -> {
                 rejoin = c.args().getFirst().equals("off") ? null : c.args().getFirst();
@@ -1960,6 +1991,29 @@ final class Sandbox {
      * cloud list sent as at login: {@code StrikeClouds.fresh(player)}) loses it. Both are private game entries, reached by
      * reflection: devtest only.
      */
+    /** {@code dig}: opens the armed pit once per effect at its second, at the effect's point (the server's fill). */
+    private void digDue() {
+        if (Double.isNaN(digAt) || effectTick < 0 || digDone == effectTick || (tick - effectTick) / 20.0 < digAt) return;
+        digDone = effectTick;
+        refillPit();
+        BlockPos s = BlockPos.containing(site);
+        int x0 = s.getX() + digDx, z0 = s.getZ() + digDz;
+        digLast = new int[] {x0, z0, digSize, digDepth};
+        server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", x0, GROUND - digDepth + 1, z0, x0 + digSize - 1, GROUND,
+                z0 + digSize - 1));
+        Incoming.LOG.info("SANDBOX dig {}x{}x{} at {} {} at effect second {}", digSize, digSize, digDepth, x0, z0,
+                String.format(Locale.ROOT, "%.2f", (tick - effectTick) / 20.0));
+    }
+
+    /** Fills the last dug pit back: dirt under a grass top. */
+    private void refillPit() {
+        if (digLast == null) return;
+        int x0 = digLast[0], z0 = digLast[1], n = digLast[2], d = digLast[3];
+        server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:dirt", x0, GROUND - d + 1, z0, x0 + n - 1, GROUND - 1, z0 + n - 1));
+        server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:grass_block", x0, GROUND, z0, x0 + n - 1, GROUND, z0 + n - 1));
+        digLast = null;
+    }
+
     private void rejoinDue() {
         if (rejoin == null || effectTick < 0 || rejoinDone == effectTick || (tick - effectTick) / 20.0 < rejoinAt) return;
         rejoinDone = effectTick;

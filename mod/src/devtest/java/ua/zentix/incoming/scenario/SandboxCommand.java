@@ -16,7 +16,7 @@ import java.util.Locale;
  *       above the ground, m (a strike on a roof — at the height of the {@code house}, otherwise — a point in the air above the grass); the last word
  *       {@code water} — a strike into a pond {@link #POND}×{@link #POND} blocks, depth {@link #POND_DEPTH} (water on the server and
  *       client, the ground in the packet — water; {@code clear} returns the grass);</li>
- *   <li>{@code scenery grass|paved|forest|roof|house|hill} — the surface and the same forest for comparing dust (first remove the house);
+ *   <li>{@code scenery grass|paved|forest|roof|house|hill|street} — the surface and the same forest for comparing dust (first remove the house);
  *   house — a stone brick house beside the point (12 × 9 m, 6 m high, plank roof, a doorway and two window holes toward the
  *   point, its near wall 10 m east of it; {@code house open|door|glass|broken}: the probe's wall variants, {@link #HOUSE_VARIANTS}): strike smoke stays outside its walls and rooms (camera in its room:
  *   {@code cam 16 1.6 270 1.6 180}); hill — a stone ridge 20 m high across the view 28–44 m south of the point (camera
@@ -86,6 +86,9 @@ import java.util.Locale;
  *   <li>{@code probe} — the smoke probe's strike state (with {@code -Dincoming.smokeProbe=true}): per strike its age, seed
  *       age, seed sigma, distance from the eye and handover share; whether the renderer reports drawing; into the log
  *       and the reply;</li>
+ *   <li>{@code dig <s> <dx> <dz> <size> <depth>} — at that effect second of every following effect (until {@code dig off}) a
+ *       pit size × size blocks wide and depth deep opens in the ground, its north-west corner dx, dz from the point (the smoke
+ *       probe's pit under ground dust); {@code dig off} fills the pit back with dirt under grass;</li>
  *   <li>{@code occupancy <name> house|crater} — the reference gas occupancy ({@code GasOccupancyReference}) of the
  *       {@code scenery house} block or of the last {@code real} strike's crater, into {@code fx/out/<name>/occupancy.json};</li>
  *   <li>{@code trace <s>} — every frame for that many seconds of the clock, a {@code SANDBOX trace} log line: the view's
@@ -127,7 +130,7 @@ record SandboxCommand(Verb verb, List<String> args) {
     /** {@code pane}: the wall's distance in front of the camera by default, blocks. */
     static final double PANE_DISTANCE = 4;
 
-    enum Verb { ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, APPROACH, FIRE, SPENT, CAM, STANCE, WEATHER, AIR, TIME, HUD, OVERLAY, ZOOM, TRACK, SHOTS, AGAIN, CLEAR, RELOAD, WAIT, RAID, SAM, HOUSE, SCENERY, SURFACE, TURN, TRACE, UI, COLLAPSE, PANE, MOB, GRAPHICS, DW, VANILLA, INBOUND, REJOIN, OCCUPANCY, PROBE }
+    enum Verb { ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, APPROACH, FIRE, SPENT, CAM, STANCE, WEATHER, AIR, TIME, HUD, OVERLAY, ZOOM, TRACK, SHOTS, AGAIN, CLEAR, RELOAD, WAIT, RAID, SAM, HOUSE, SCENERY, SURFACE, TURN, TRACE, UI, COLLAPSE, PANE, MOB, GRAPHICS, DW, VANILLA, INBOUND, REJOIN, OCCUPANCY, PROBE, DIG }
 
     /** An effect (repeated by {@code again} and captured by {@code shots}). */
     boolean effect() {
@@ -312,6 +315,17 @@ record SandboxCommand(Verb verb, List<String> args) {
                 if (args.size() > 2 && number(2) < number(1)) throw new IllegalArgumentException("turn end >= its start");
             }
             case PROBE -> need(0, 0);
+            case DIG -> {
+                need(1, 5);
+                if (args.getFirst().equals("off")) {
+                    need(1, 1);
+                } else {
+                    need(5, 5);
+                    if (number(0) < 0) throw new IllegalArgumentException("dig <effect second ≥ 0> <dx> <dz> <size 1–8> <depth 1–8> | off");
+                    if (Math.abs(number(1)) > 40 || Math.abs(number(2)) > 40) throw new IllegalArgumentException("dig offset within 40 blocks of the point");
+                    if (number(3) < 1 || number(3) > 8 || number(4) < 1 || number(4) > 8) throw new IllegalArgumentException("dig size and depth 1–8 blocks");
+                }
+            }
             case OCCUPANCY -> {
                 need(2, 2);
                 if (!args.getFirst().matches("[A-Za-z0-9_][A-Za-z0-9_.-]*")) throw new IllegalArgumentException("name — letters, digits, _ . -");
@@ -345,8 +359,8 @@ record SandboxCommand(Verb verb, List<String> args) {
             }
             case SCENERY -> {
                 need(1, 2);
-                if (!List.of("grass", "paved", "forest", "roof", "house", "hill").contains(args.getFirst()))
-                    throw new IllegalArgumentException("scenery grass|paved|forest|roof|house|hill");
+                if (!List.of("grass", "paved", "forest", "roof", "house", "hill", "street").contains(args.getFirst()))
+                    throw new IllegalArgumentException("scenery grass|paved|forest|roof|house|hill|street");
                 if (args.size() > 1 && !(args.getFirst().equals("house") && HOUSE_VARIANTS.contains(args.get(1))))
                     throw new IllegalArgumentException("scenery house [" + String.join("|", HOUSE_VARIANTS) + "]");
             }

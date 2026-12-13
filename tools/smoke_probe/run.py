@@ -6,7 +6,7 @@
   uv run tools/smoke_probe/run.py <label> [--scenes missile,gradcap] [--takes near,m90] [--heavy] [--dry]
 
 The sandbox must already run in the tree under test (tools/sandbox.sh start; for the probe the client JVM gets
--Dincoming.smokeProbe=true through JAVA_TOOL_OPTIONS, see README.md). Each take: `turn 0`, `zoom` (the take's, else the scene's), `rejoin off`, the
+-Dincoming.smokeProbe=true through JAVA_TOOL_OPTIONS, see README.md). Each take: `turn 0`, `zoom` (the take's, else the scene's), `rejoin off`, `dig off`, the
 scene's setup commands, the take's own `turn`/`rejoin`, then `tools/sandbox.sh shot` with the camera and frames
 (`dense: [from, to, step]` expands to frames every step seconds). Output: mod/run/smoke_probe/<label>/<scene>/<take>/
 (frames, capture.json) and run.jsonl (one line per take: command, seconds, result). Scenes marked heavy (nuclear)
@@ -72,7 +72,7 @@ def main(argv: list[str] | None = None) -> int:
             effect = take.get("effect", scene["effect"])
             at = ",".join(f"{s:g}" for s in frames_of(take))
             shot = f"sp_{name}_{tname}".replace("-", "_")
-            pre = ["turn 0", f"zoom {take.get('zoom', scene.get('zoom', 1))}", "rejoin off", *scene.get("setup", [])]
+            pre = ["turn 0", f"zoom {take.get('zoom', scene.get('zoom', 1))}", "rejoin off", "dig off", *scene.get("setup", [])]
             if "turn" in take:
                 pre.append(f"turn {take['turn']}")
             if "rejoin" in take:
@@ -101,7 +101,7 @@ def main(argv: list[str] | None = None) -> int:
             with open(log, "a") as f:
                 f.write(json.dumps(rec) + "\n")
             print(f"  -> {'ok' if ok else 'FAILED'} in {rec['seconds']} s", flush=True)
-    fx("turn 0", "zoom 1", "rejoin off")
+    fx("turn 0", "zoom 1", "rejoin off", "dig off")
     return 0
 
 

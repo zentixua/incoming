@@ -30,6 +30,10 @@ ROOM_DOOR = "0.49,0.47,0.555,0.58"    # the doorway: the outdoor level seen thro
 NEAR_TAKES = {"missile/in": "inside the dust, 3 m", "missile/near": "25 m", "missile/m90": "90 m", "crater/near": "B-2 crater, 30 m",
               "raid/in": "raid, 40 m inside", "house-open/near": "Shahed-136 at the house, 25 m", "missile/clip-near": "clip, 25 m",
               "crater/clip-dust": "clip, beside the crater, 6 m"}
+PIT = "0.46,0.42,0.54,0.52"        # into the pit (pit camera: 30 m east, 6 m up, looking down 47°)
+PIT_RIM = "0.64,0.42,0.72,0.52"    # the ground beside the pit at the same distance, under the same outdoor dust
+WALL_UPWIND = "0.566,0.465,0.594,0.535"  # air 0.5-3 m upwind of the house's west wall, 1-5 m up (wall camera, 40 m south)
+STREET = "0.40,0.45,0.60,0.55"     # down the street toward the point (street camera, 60 m east)
 SWITCH_BOX = "0.02,0.02,0.98,0.98"  # the drifting cloud anywhere in frame
 HANDOFF_BOX = "0.30,0.05,0.70,0.80"   # the missile cloud from 90 m (handoff take)
 LATE_BOX = "0.38,0.15,0.62,0.75"      # the missile cloud at 56-70 s from 600 m (late take, light air)
@@ -128,6 +132,37 @@ def per_label(label: str, out: Path, log: Path | None) -> dict:
     d = take(label, "footage-life", "life")
     if d.is_dir():
         res["life"] = run(["life", str(d), "--tnt", "6.4"], out)
+    # smoke-options §9 common gates
+    pts = [f"{f}={v}" for v in (10, 20, 40, 80, 160, 320, 640, 1280, 2560, 5000) if (f := frame(take(label, "sweep", f"d{v}"), 20))]
+    if len(pts) >= 3:
+        res["sweep dist"] = run(["sweep", *pts, "--by", "dist"], out)
+    pts = [f"{f}={z}" for z in (1, 1.5, 2, 3, 4, 6, 8) if (f := frame(take(label, "zoom", f"z{str(z).replace('.', '_')}"), 20))]
+    if len(pts) >= 3:
+        res["sweep zoom"] = run(["sweep", *pts, "--by", "zoom"], out)
+    for k, t, sec in (("old m90 60", "m90-60", 60), ("old m90 120", "m90-120", 120), ("old km1 60", "km1", 60), ("old km1 120", "km1", 120)):
+        f = frame(take(label, "oldsmoke", t), sec)
+        if f:
+            a = ["structure", str(f)]
+            mf = frame(take("main", "oldsmoke", t), sec)
+            if mf and label != "main":
+                a += ["--main", str(mf)]
+            res[k] = run(a, out)
+    for k, t, sec in (("sync seek", "seek", 20.5), ("sync join", "join", 20.5), ("sync seek 120", "seek-late", 120.5),
+                      ("sync join 120", "join-late", 120.5), ("sync floor", "live2", 20.5)):
+        lf, of = frame(take(label, "sync", "live"), sec), frame(take(label, "sync", t), sec)
+        if lf and of:
+            res[k] = run(["sync", str(lf), str(of)], out)
+    d, c = take(label, "pit", "into"), frame(take(label, "pit", "clean"), 25)
+    if d.is_dir() and c:
+        res["pit"] = run(["pit", str(d), str(c), "--pit", PIT, "--rim", PIT_RIM, "--dug", "20"], out)
+    w, f = take(label, "wall", "pile"), take(label, "wall-free", "pile")
+    cw, cf = frame(take(label, "wall", "clean"), 1), frame(take(label, "wall-free", "clean"), 1)
+    if w.is_dir() and f.is_dir() and cw and cf:
+        res["wallpile"] = run(["wallpile", str(w), str(f), "--region", WALL_UPWIND, "--clean-wall", str(cw), "--clean-free", str(cf)], out)
+    sa, sb = take(label, "street", "along"), take(label, "street-open", "along")
+    ca, cb = frame(take(label, "street", "clean"), 1), frame(take(label, "street-open", "clean"), 1)
+    if sa.is_dir() and sb.is_dir() and ca and cb:
+        res["street"] = run(["ratio", str(sa), str(sb), "--region", STREET, "--clean-a", str(ca), "--clean-b", str(cb)], out)
     runs = ROOT / "mod" / "run" / "smoke_probe" / label / "run.jsonl"
     spans = {}
     if runs.exists():
@@ -186,6 +221,28 @@ SHOW = [
     ("handoff", "Handoff at 90 m (2-4.5 s): column level jump, probe minus 3.15.2", "jump", "±0.05 vs 3.15.2"),
     ("handoff", "Handoff at 90 m (2-4.5 s): worst off-trend step", "worst_step", "≤ 0.05"),
     ("handoff late", "Continuity at 60-65 s, 600 m: column level jump", "jump", "±0.05"),
+    ("sweep dist", "One method: distance sweep 10 m-5 km at 20 s, worst residual", "worst", "≤ 0.02"),
+    ("sweep zoom", "One method: binocular zoom sweep ×1-×8 at 20 s, worst residual", "worst", "≤ 0.02"),
+    ("old m90 60", "Old smoke at 60 s from 90 m: high-pass × 3.15.2", "high_pass_vs_main", "≥ 1"),
+    ("old m90 60", "Old smoke at 60 s from 90 m: roughness × 3.15.2 (aspect beside)", "roughness_vs_main", "≥ 1"),
+    ("old m90 120", "Old smoke at 120 s from 90 m: high-pass × 3.15.2", "high_pass_vs_main", "≥ 1"),
+    ("old m90 120", "Old smoke at 120 s from 90 m: roughness × 3.15.2", "roughness_vs_main", "≥ 1"),
+    ("old km1 60", "Old smoke at 60 s from 1 km: high-pass × 3.15.2", "high_pass_vs_main", "≥ 1"),
+    ("old km1 60", "Old smoke at 60 s from 1 km: roughness × 3.15.2", "roughness_vs_main", "≥ 1"),
+    ("old km1 120", "Old smoke at 120 s from 1 km: high-pass × 3.15.2", "high_pass_vs_main", "≥ 1"),
+    ("old km1 120", "Old smoke at 120 s from 1 km: roughness × 3.15.2", "roughness_vs_main", "≥ 1"),
+    ("sync floor", "Sync floor: live = live again (fresh place) at 20.5 s, mean abs difference", "mean_abs", "-"),
+    ("sync seek", "Seek at 20 s = live at 20.5 s: mean abs difference (levels)", "mean_abs", "≤ 4"),
+    ("sync seek", "Seek at 20 s: column depth RMS", "column_tau_rms", "≤ 0.05"),
+    ("sync join", "Late join / fast-forward at 20 s: mean abs difference", "mean_abs", "≤ 4"),
+    ("sync join", "Late join / fast-forward at 20 s: column depth RMS", "column_tau_rms", "≤ 0.05"),
+    ("sync seek 120", "Seek at 120 s: mean abs difference", "mean_abs", "≤ 4"),
+    ("sync join 120", "Late join / fast-forward at 120 s: mean abs difference", "mean_abs", "≤ 4"),
+    ("sync join 120", "Late join / fast-forward at 120 s: column depth RMS", "column_tau_rms", "≤ 0.05"),
+    ("pit", "Pit dug at 20 s under ground dust: excess right after (nothing at once)", "first_excess", "≤ 0.1, then rises"),
+    ("pit", "Pit: largest excess later (filling)", "peak_excess", "> first"),
+    ("wallpile", "Upwind wall: density at the face × free stream (largest)", "worst", "≤ 1.5"),
+    ("street", "Town street: dust × the same dust over open ground", "mean", "±10 %"),
     ("wall door 60s", "Closed door: indoor τ at 60 s", "tau", "< 0.02"),
     ("wall glass 60s", "Glass: indoor τ at 60 s", "tau", "< 0.02"),
     ("fill", "Open door: half outdoor level (s)", "half_s", "box model ±25 %"),
@@ -198,6 +255,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("label")
     ap.add_argument("--base", default="main")
+    ap.add_argument("--peer", help="another probe's label: P1's young cap edge against it (P2)")
     ap.add_argument("--log", default=str(ROOT / "mod" / "run" / "sandbox" / "logs" / "latest.log"))
     a = ap.parse_args(argv)
     d = ROOT / "mod" / "run" / "smoke_probe" / a.label
@@ -263,6 +321,24 @@ def main(argv: list[str] | None = None) -> int:
             md.append(f"| {k[5:]} | {g('nearShareNear', 'mean'):.3f} | {g('nearShare', 'mean'):.3f} | {g('gridShare', 'mean'):.3f} | {v['gpu_p95_ms']:.2f} | {g('cpuMs'):.2f} | {g('uploadKB'):.0f} | {g('vramMB', 'max'):.0f} |")
         if any(v.get("cpu_renderer") for k, v in res.items() if k.startswith("cost ")):
             md.append("\nGPU times above are llvmpipe (CPU renderer): not frame costs.")
+        # every counter the probe's stats line carries (smoke-options §9: cells, puffs, samples per ray, reads per sample,
+        # bytes per frame, CPU render and worker, VRAM), p95 per take, whatever names each probe gives them
+        skip = {"t", "nearShare", "gridShare", "nearShareNear"}
+        names = sorted({n for k, v in res.items() if k.startswith("cost ") for n in v["fields"]} - skip)
+        if names:
+            md += ["", "| Take | " + " | ".join(f"{n} p95" for n in names) + " |", "|---|" + "---|" * len(names)]
+            for k, v in res.items():
+                if k.startswith("cost "):
+                    f = v["fields"]
+                    md.append(f"| {k[5:]} | " + " | ".join(f"{f[n]['p95']:.3g}" if n in f else "-" for n in names) + " |")
+    if a.peer:
+        # P1 against P2 (smoke-options §9, P1 kill gate 1): the young cap's 10-90 % edge at 2/5/10/20 s, same strike and camera
+        md += ["", f"| Young cap edge, {a.label} × {a.peer} (footage m500) | ratio | limit | pass |", "|---|---|---|---|"]
+        for sec in (2, 5, 10, 20):
+            fa, fb = frame(take(a.label, "footage", "m500"), sec), frame(take(a.peer, "footage", "m500"), sec)
+            r = run(["edge", str(fa), str(fb)], out) if fa and fb else None
+            ok = "-" if not r or "pass" not in r else ("pass" if r["pass"] else "FAIL")
+            md.append(f"| {sec} s | {cell(r, 'ratio')} | ≤ 1.5 | {ok} |")
     (d / "gates.md").write_text("\n".join(md) + "\n")
     print("\n".join(md))
     return 0
