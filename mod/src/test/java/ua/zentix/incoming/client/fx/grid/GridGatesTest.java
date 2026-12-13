@@ -236,8 +236,8 @@ class GridGatesTest {
         StringBuilder out = new StringBuilder("GATE2 Shahed-136 at x=100, house x 115-122 (upwind face x=115), wind 5 m/s +x\n");
         double worst = 0;
         for (boolean projected : new boolean[] {false, true}) {
-            GridStrike free = new GridStrike(m, LOOK, X, Y, Z, 0, wind, house(false), 0, 1).atMost(1);
-            GridStrike with = new GridStrike(m, LOOK, X, Y, Z, 0, wind, house(true), 0, 1).atMost(1);
+            GridStrike free = window(new GridStrike(m, LOOK, X, Y, Z, 0, wind, house(false), 0, 1).atMost(1));
+            GridStrike with = window(new GridStrike(m, LOOK, X, Y, Z, 0, wind, house(true), 0, 1).atMost(1));
             if (projected) {
                 ProjectedWind pw = new ProjectedWind(1, X - 40, Y, Z - 40, X + 80, Y + 30, Z + 40, house(true), wind);
                 with.flow.among(pw);
@@ -263,6 +263,12 @@ class GridGatesTest {
         out.append(String.format(java.util.Locale.ROOT, " worst face ratio with projection %.2f (gate <= 1.5)%n", worst));
         System.out.print(out);
         assertTrue(worst <= 1.5, out.toString());
+    }
+
+    /** The wall scene's window: 70 m around the strike and the house, 40 m up; matter leaving it is gone (both runs alike). */
+    static GridStrike window(GridStrike s) {
+        s.grid.within(X - 30, Y - 1, Z - 35, X + 40, Y + 40, Z + 35);
+        return s;
     }
 
     static double dust(MatterGrid g, double x, double y, double z) {

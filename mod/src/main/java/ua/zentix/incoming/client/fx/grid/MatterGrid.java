@@ -81,6 +81,22 @@ public final class MatterGrid {
     public long cellSteps, subSteps;
     public double deposited, clamped;
 
+    /** Optional open domain (world box x0, y0, z0, x1, y1, z1): no brick outside it, matter crossing its sides leaves. */
+    double[] domain;
+
+    /** Limits the grid to a world box with open sides (a scene's window); returns this. */
+    public MatterGrid within(double x0, double y0, double z0, double x1, double y1, double z1) {
+        domain = new double[] {x0, y0, z0, x1, y1, z1};
+        return this;
+    }
+
+    private boolean outside(int bx, int by, int bz) {
+        if (domain == null) return false;
+        double s = B * cell;
+        return (bx + 1) * s <= domain[0] || bx * s >= domain[3] || (by + 1) * s <= domain[1] || by * s >= domain[4] || (bz + 1) * s <= domain[2]
+                || bz * s >= domain[5];
+    }
+
     public MatterGrid(double cell, Blocks blocks, Flow flow) {
         this.cell = cell;
         this.blocks = blocks;
@@ -173,7 +189,7 @@ public final class MatterGrid {
             for (int y = y0; y <= y1; y++)
                 for (int x = x0; x <= x1; x++) {
                     double w = wx[x - x0] * wy[y - y0] * wz[z - z0];
-                    if (w < 1e-9 * all) continue;
+                    if (w < 1e-9 * all || outside(Math.floorDiv(x, B), Math.floorDiv(y, B), Math.floorDiv(z, B))) continue;
                     Brick b = obtain(Math.floorDiv(x, B), Math.floorDiv(y, B), Math.floorDiv(z, B));
                     int i = idx(Math.floorMod(x, B), Math.floorMod(y, B), Math.floorMod(z, B));
                     if (b.solid != null && b.solid[i]) continue;
@@ -247,7 +263,7 @@ public final class MatterGrid {
                     zl = (e & 16) != 0 ? -1 : 0, zh = (e & 32) != 0 ? 1 : 0;
             for (int dz = zl; dz <= zh; dz++)
                 for (int dy = yl; dy <= yh; dy++)
-                    for (int dx = xl; dx <= xh; dx++) if (dx != 0 || dy != 0 || dz != 0) obtain(b.bx + dx, b.by + dy, b.bz + dz);
+                    for (int dx = xl; dx <= xh; dx++) if ((dx != 0 || dy != 0 || dz != 0) && !outside(b.bx + dx, b.by + dy, b.bz + dz)) obtain(b.bx + dx, b.by + dy, b.bz + dz);
         }
     }
 
