@@ -173,8 +173,9 @@ The claim "GL 3.2 has no 3D targets" (`client-pall.md`) is wrong for rendering i
 - **Clipmap fill.** Each level's 128 z-slices take one instanced draw of the puffs assigned to that level whose 4 sigma
   footprint crosses the slice (puffs bucketed by 16-slice slabs on the CPU over 4 sigma plus a cell; one VBO per frame;
   a 3 sigma footprint lost 0.7 % of the mass, 4 sigma loses none at half precision). A puff goes to the finest level
-  whose cell is at least sigma / 8 and whose box holds its 3 sigma box; else to froxels (splat-size cap: a 300
-  strike raid's old puffs never dominate the fill). The fragment writes the cell average: product of three erf
+  whose box holds its 3 sigma box and where its 4 sigma footprint touches no more cells than a ball of 8 cells' sigma;
+  else to froxels (splat-size cap on the fill's cost: a 300 strike raid's old puffs never dominate the fill, while a flat
+  ground-dust ring, 40 m wide and 1.2 m tall, costs a tenth of that ball and stays in the grid with its walls and rooms). The fragment writes the cell average: product of three erf
   differences, times the puff's billows at the cell's centre (below). Channels: R extinction (1/m), G soot extinction.
 - **Billows.** Each puff draws as the young cloud draws its matter rows (`hero.glsl` `matterAt`): its Gaussian
   profile eroded by noise (Schneider 2015 remap, erosion 0.5), the noise tile 4 sigma (about eight billows across a

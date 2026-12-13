@@ -48,7 +48,11 @@ public final class ProbePass {
 
     static final int CELLS = 128, STACK = 3 * 130, LEVELS = 3;
     static final double[] CELL = {1, 2, 4};
-    /** A puff goes to a level whose cell is at least sigma / this (the splat-size cap). */
+    /**
+     * The splat-size cap: a puff goes to a level only if its 4 sigma footprint touches no more cells than a ball of this
+     * many cells' sigma (fill cost is cells touched: a flat ground-dust ring 40 m wide and 1.2 m tall costs a tenth of that
+     * ball and stays in the grid, where walls and rooms hold it).
+     */
     static final double SPLAT_CELLS = 8;
     /** Diagnosis switches ({@code -Dincoming.smokeProbe.diag=flatNear,flatFar}): smooth puffs in the clipmap or froxels. */
     static final String DIAG = System.getProperty("incoming.smokeProbe.diag", "");
@@ -264,7 +268,7 @@ public final class ProbePass {
             int level = -1;
             for (int k = 0; k < LEVELS && level < 0; k++) {
                 double c = CELL[k], lo = 0, hi = CELLS * c;
-                if (CELL[k] * SPLAT_CELLS < sh) continue;
+                if (fillCells(sh, sv, c) > fillCells(SPLAT_CELLS * c, SPLAT_CELLS * c, c)) continue;
                 double qx = x - f.origin[k][0], qy = y - f.origin[k][1], qz = z - f.origin[k][2];
                 if (qx - 3 * sh >= lo && qx + 3 * sh <= hi && qz - 3 * sh >= lo && qz + 3 * sh <= hi && qy - 3 * sv >= lo && qy + 3 * sv <= hi) level = k;
             }
@@ -303,6 +307,12 @@ public final class ProbePass {
 
 
 
+
+    /** Cells a puff's 4 sigma footprint touches in a level of cell {@code c}, m (the fill's cost, clipped to the level's box). */
+    static double fillCells(double sh, double sv, double c) {
+        double across = Math.min(CELLS, 8 * sh / c + 1), up = Math.min(CELLS, (8 * sv + 2 * c) / c);
+        return across * across * up;
+    }
 
     /** The floor under a puff's strike: the haze's image plane (the probe's floor is per strike). */
     private static double floorOf(SmokeProbe.Snapshot s, int seed) {
