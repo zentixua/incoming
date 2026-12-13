@@ -781,6 +781,30 @@
           ]
         }
       }
+    },
+    "old": {
+      "what": "Smoke-options P2 kill gate 1: old smoke structure of a cruise missile cloud at 60 and 120 s from 90 m and 1 km",
+      "setup": [
+        "scenery grass",
+        "air standard"
+      ],
+      "effect": "blast missile 1",
+      "takes": {
+        "m90": {
+          "cam": "90 1.6 0 15",
+          "at": [
+            60,
+            120
+          ]
+        },
+        "km1": {
+          "cam": "1000 1.6 0 30",
+          "at": [
+            60,
+            120
+          ]
+        }
+      }
     }
   }
 }

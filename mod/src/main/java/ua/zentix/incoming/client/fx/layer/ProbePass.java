@@ -7,6 +7,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.joml.Vector4f;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
@@ -16,106 +17,78 @@ import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL21;
 import org.lwjgl.opengl.GL30;
-import org.lwjgl.opengl.GL31;
 import org.lwjgl.opengl.GL33;
+import org.lwjgl.opengl.GL42;
+import org.lwjgl.opengl.GL43;
 import org.lwjgl.system.MemoryUtil;
-import ua.zentix.incoming.client.TickTime;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.client.TickTime;
 import ua.zentix.incoming.client.fx.BlastTime;
-import ua.zentix.incoming.client.fx.probe.ProbeMath;
+import ua.zentix.incoming.client.fx.probe.BrickNoise;
+import ua.zentix.incoming.client.fx.probe.Bricks;
 import ua.zentix.incoming.client.fx.probe.GasCells;
 import ua.zentix.incoming.client.fx.probe.PuffLedger;
 import ua.zentix.incoming.client.fx.probe.SmokeProbe;
+import ua.zentix.incoming.util.Stability;
+import ua.zentix.incoming.util.Wind;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
+import java.nio.IntBuffer;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
 import java.util.Locale;
 
 /**
- * The smoke matter probe's renderer ({@code docs/design/smoke-matter.md} section 9), only with {@link SmokeProbe#ON}: the
- * clipmap filled on the GPU slice by slice (exact cell averages), froxel injection (exact per-slice optical depths), one
- * half-resolution march with closed-form haze, temporal resolve, composite over the frame. Its own GL programs
- * ({@code shaders/probe}, not {@code core}: Veil does not recompile them and they share no sampler budget with the pall).
+ * The smoke matter probe's renderer, P2 of {@code docs/design/smoke-options.md} (section 9), only with
+ * {@link SmokeProbe#ON}: the puffs of the worker's latest brick build ({@link Bricks}) go to the GPU once per build; a
+ * compute pass per level (finest first) fills the brick atlas with the exact cell averages and the restriction of finer
+ * bricks ({@code splat.csh}); one half-resolution march draws every brick ({@code march.fsh}); temporal resolve and
+ * composite over the frame. Nothing depends on the eye but residency (none here: every brick is resident). OpenGL 4.3.
  * Once a second it logs the stats line the probe harness parses. Render thread only.
  */
 public final class ProbePass {
     private ProbePass() {}
 
-    static final int CELLS = 128, STACK = 3 * 130, LEVELS = 3;
-    static final double[] CELL = {1, 2, 4};
-    /**
-     * The splat-size cap: a puff goes to a level only if its 4 sigma footprint touches no more cells than a ball of this
-     * many cells' sigma (fill cost is cells touched: a flat ground-dust ring of sigma_h 40 m, sigma_v 1.2 m costs a tenth of
-     * that ball and stays in the grid, where walls and rooms hold it; read back in 4 m cells it draws about 2.4 m sigma tall).
-     */
-    static final double SPLAT_CELLS = 8;
-    /** The cap's cell count: {@link #fillCells} of a ball of {@link #SPLAT_CELLS} cells' sigma (the same for every level). */
-    static final double SPLAT_COST = fillCells(SPLAT_CELLS, SPLAT_CELLS, 1);
-    /** Diagnosis switches ({@code -Dincoming.smokeProbe.diag=flatNear,flatFar}): smooth puffs in the clipmap or froxels. */
-    static final String DIAG = System.getProperty("incoming.smokeProbe.diag", "");
-    static final int FX = 512, FY = 288, FZ = 64;
-    static final float FROXEL_NEAR = 1, FROXEL_FAR = 4096;
-    /** Haze: puffs at least this wide go to the closed form, at most {@link #HAZE} of them. */
-    static final double HAZE_SIGMA = 48;
-    static final int HAZE = 32;
-    /** Floats per instance: centre (3), sigma_h, sigma_v, extinction, soot extinction, billow phase. */
-    static final int INST = 8;
-    static final int SLAB = 16, FSLAB = 8;
-    /** Resolve: weight of the current frame (history 0.85: a 180 degree turn is clean in ~15 frames). */
+    /** Resolve: weight of the current frame. */
     static final float BLEND = 0.15f;
-    /** Presentation: albedos (dust beige, soot dark) and light scale, est. */
+    /** Atlas width and height in bricks. */
+    static final int AX = 32, AY = 32;
     /** Dust albedo w' without drawn dust: a mid soil (display 0.6). */
     private static final float DUST_W = ua.zentix.incoming.client.fx.smoke.SmokeGrid.dustAlbedo(0.6f);
-    /** This frame's light (the young cloud's: {@code NukePall.sun}, {@code SmokeFrame}'s hero sky): sun x, y, daylight, sun rgb, sky rgb. */
+    /** This frame's light (the young cloud's): sun x, y, daylight, sun rgb, sky rgb. */
     private static final float[] LIGHT = new float[9];
-
-    private static boolean failed, ready;
-    private static int fill, froxel, march, resolve, composite, reduce;
-    private static int vao, quad, instances;
-    private static int clip, froxels, noise, roomTex;
-    /** The billow erosion's mean keep over a Gaussian ball for the probe's noise ({@link ProbeMath#keepBall}). */
-    private static float keep = 1;
-    /** The same over a Gaussian disc, for the froxels ({@link ProbeMath#keepDisc}). */
-    private static float keepDisc = 1;
-    /** The cap kernel's edge shift: its mean keep at full roll-up ({@link ProbeMath#capKeep}). */
-    private static float capKeep = 1;
-    /** The unit cap's volume by torus share 0, 0.1 ... 1 ({@link ProbeMath#capVolume}): a holder the probe-on path loads. */
-    private static final class CapVolumes {
-        static final double[] TABLE = new double[11];
-
-        static {
-            for (int i = 0; i < TABLE.length; i++) TABLE[i] = ProbeMath.capVolume(i / 10.0);
-        }
-    }
-
-    static double capVolume(double torus) {
-        double[] t = CapVolumes.TABLE;
-        double f = Math.clamp(torus, 0, 1) * 10;
-        int i = (int) Math.min(9, Math.floor(f));
-        return t[i] + (t[i + 1] - t[i]) * (f - i);
-    }
     /** This frame's air ({@code NukePall.air}): air (4), airlight sky (3), fog and render distance (4). */
     private static final float[] AIR = new float[11];
-    private static int fillFbo, marchFbo, resolveFbo, reduceFbo;
+
+    private static boolean failed, ready;
+    private static int splat, march, resolve, composite, reduce;
+    private static int vao, quad;
+    private static int atlas, atlasZ, noise, keepTex, roomTex;
+    private static int puffBuf, scaleBuf, brickBuf, listBuf, keyBuf, slotBuf, metaBuf;
+    private static int marchFbo, resolveFbo, reduceFbo;
     private static int marchColor, marchStats, reduceTex, pbo;
     private static final int[] history = new int[2];
     private static int historyAt, w2, h2;
     private static boolean historyValid, pboPending;
-    private static final boolean[][] dirty = new boolean[LEVELS][CELLS];
-    private static final boolean[] froxelDirty = new boolean[FZ];
-    private static FloatBuffer buffer;
     private static long uploadBytes, frames, lastSecond;
     private static final Matrix4f PREV = new Matrix4f();
     private static Vec3 prevEye = Vec3.ZERO;
-    private static final Timer FILL = new Timer(), FROXEL = new Timer(), MARCH = new Timer(), HAZE_T = new Timer(), COMPOSITE = new Timer();
-    private static float nearShare = -1;
-    private static long lastReduce = Long.MIN_VALUE / 2;
-    private static int lastPuffs, lastRoomsVersion = -1;
+    private static final Timer SPLAT = new Timer(), MARCH = new Timer(), COMPOSITE = new Timer();
+    /** The build on the GPU, and its tick; the snapshot this frame draws. */
+    private static SmokeProbe.Built onGpu;
+    private static SmokeProbe.Snapshot frameSnap;
+    private static int splats;
+    /** Counters from the last reduction: mean and max samples per ray (rays in the box), reads per sample. */
+    private static float samplesMean = -1, samplesMax = -1, readsPerSample = -1;
+    private static float dustScalarFrame = 1;
+    private static final float[] DUST = new float[3];
     private static byte[] lastRooms;
+    /** Development: shaders recompiled when their sources change ({@code -Dincoming.smokeProbe.dev=true}). */
+    private static final boolean DEV = Boolean.getBoolean("incoming.smokeProbe.dev");
+    private static long devCheck;
+    private static int devHash;
 
     /** The probe is on and has matter (puffs, or a room still holding some). */
     static boolean wants() {
@@ -130,11 +103,26 @@ public final class ProbePass {
             SmokeProbe.drawing(false);
             return;
         }
-        // the layer's own target and viewport, restored after every pass (init and target creation bind FBOs too)
         int prevFbo = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         int prevRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
         int[] viewport = new int[4];
         GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewport);
+        if (DEV && ready && System.nanoTime() - devCheck > 2_000_000_000L) {
+            devCheck = System.nanoTime();
+            try {
+                int h = (text("march.fsh") + text("splat.csh") + text("common.glsl") + text("bricks.glsl")).hashCode();
+                if (devHash != 0 && h != devHash) {
+                    String common = text("common.glsl"), bricks = text("bricks.glsl");
+                    splat = computeProgram("splat.csh", common, bricks);
+                    march = program("quad.vsh", "march.fsh", common, bricks);
+                    onGpu = null;
+                    Incoming.LOG.info("[smoke-probe] shaders reloaded");
+                }
+                devHash = h;
+            } catch (IOException | RuntimeException e) {
+                Incoming.LOG.error("[smoke-probe] shader reload failed", e);
+            }
+        }
         if (!ready && !init()) {
             restoreTarget(prevFbo, prevRead, viewport);
             SmokeProbe.drawing(false);
@@ -149,18 +137,15 @@ public final class ProbePass {
         SmokeProbe.Snapshot snap = SmokeProbe.snapshot();
         frameSnap = snap;
         uploadRooms(snap);
-        SmokeProbe.froxelPerM = froxelPerM(viewProjection);
-        Frame f = collect(snap, eye, partial);
         light(level, eye, partial);
-        // rooms hold the puffs' matter: drawn while any strike is listed
-        boolean any = f.count > 0 || f.hazeCount > 0 || f.hMax > 0 && hasRooms(snap);
+        SmokeProbe.Built built = snap.built();
+        boolean any = built.set().count() > 0 || hasRooms(snap);
         if (!any) {
             restoreTarget(prevFbo, prevRead, viewport);
             SmokeProbe.drawing(true);
             historyValid = false;
-            nearShare = -1;
             pboPending = false;
-            second(snap, f);
+            second(snap);
             PREV.set(viewProjection);
             prevEye = eye;
             return;
@@ -169,35 +154,25 @@ public final class ProbePass {
         GlStateManager._depthMask(false);
         GlStateManager._disableCull();
         GlStateManager._glBindVertexArray(vao);
-        int t = FILL.begin();
-        fillClipmap(f);
-        FILL.end(t);
-        t = FROXEL.begin();
-        injectFroxels(f, viewProjection);
-        FROXEL.end(t);
-        Matrix4f inv = new Matrix4f(viewProjection).invert();
-        t = MARCH.begin();
-        marchPass(f, scene, inv, viewProjection, eye, level, partial, 0);
-        MARCH.end(t);
-        if (HAZE_T.due()) {
-            // once a second: the closed-form haze alone (its own GPU time), then the full march again for the frame
-            int ht = HAZE_T.begin();
-            marchPass(f, scene, inv, viewProjection, eye, level, partial, 1);
-            HAZE_T.end(ht);
-            marchPass(f, scene, inv, viewProjection, eye, level, partial, 0);
+        if (built.set().count() == 0) onGpu = null;
+        else if (built != onGpu) {
+            int t = SPLAT.begin();
+            upload(built, partial);
+            splatPass(built.set());
+            SPLAT.end(t);
+            onGpu = built;
         }
+        Matrix4f inv = new Matrix4f(viewProjection).invert();
+        int t = MARCH.begin();
+        if (onGpu != null) marchPass(scene, inv, eye, level, partial);
+        MARCH.end(t);
         t = COMPOSITE.begin();
         resolvePass(inv, viewProjection, eye);
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, prevFbo);
         GlStateManager._viewport(viewport[0], viewport[1], viewport[2], viewport[3]);
         compositePass();
         COMPOSITE.end(t);
-        // once a second of wall time, whatever the frame rate
-        long nowNs = System.nanoTime();
-        if (nowNs - lastReduce >= 1_000_000_000L) {
-            lastReduce = nowNs;
-            reducePass();
-        }
+        reducePass();
         restoreTarget(prevFbo, prevRead, viewport);
         GlStateManager._glBindVertexArray(0);
         BufferUploader.invalidate();
@@ -210,11 +185,8 @@ public final class ProbePass {
         historyValid = true;
         frames++;
         SmokeProbe.drawing(true);
-        second(snap, f);
+        second(snap);
     }
-
-    /** The snapshot this frame draws (rooms, ids and their indoor matter from one publication). */
-    private static SmokeProbe.Snapshot frameSnap;
 
     private static void restoreTarget(int drawFbo, int readFbo, int[] viewport) {
         GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, drawFbo);
@@ -227,464 +199,228 @@ public final class ProbePass {
         return false;
     }
 
-    /** The frame's puffs sorted into levels, froxels and haze, eye-relative. */
-    static final class Frame {
-        int count, hazeCount;
-        final double[][] origin = new double[LEVELS][3];
-        /** Per level and slab: instance floats; froxel slabs likewise. */
-        final float[][][] slabs = new float[LEVELS][CELLS / SLAB][];
-        final int[][] slabCount = new int[LEVELS][CELLS / SLAB];
-        final float[][] fslabs = new float[FZ / FSLAB][];
-        final int[] fslabCount = new int[FZ / FSLAB];
-        final float[] hazeA = new float[HAZE * 4], hazeB = new float[HAZE * 4];
-        int inClip, inFroxel;
-        /** Dust albedo w' of the drawn matter: its strikes' cap dust, weighted by drawn extinction (one dust a frame). */
-        final float[] dustW = new float[3];
-        /** Largest drawn strike share this frame (1 with any strike listed) and the nearest drawn puff's distance, m (stats line). */
-        double hMax, dMin = Double.POSITIVE_INFINITY;
-        /** Drawn extinction in the clipmap and in all (stats line: the grid's share of the matter). */
-        double eClip, eAll;
-        /** Outermost clipmap level holding matter (-1: none; the march skips empty space beyond it). */
-        int outer = -1;
+    /**
+     * A puff's noise anchor: log2 of the cell its size takes over the finest (continuous {@link Bricks#levelOf}), so the
+     * detail's periods follow each puff's own scale without steps.
+     */
+    static float scale(double sh, double sv) {
+        boolean flat = sv * 2 <= sh;
+        double c = flat ? Math.min(sh / 2, Bricks.FLAT * sv / 2) : Math.min(sh, sv) / 2;
+        return (float) (Math.log(Math.max(c, Bricks.CELL0) / Bricks.CELL0) / Math.log(2));
     }
 
-    private static Frame collect(SmokeProbe.Snapshot s, Vec3 eye, float partial) {
-        Frame f = new Frame();
-        for (int k = 0; k < LEVELS; k++) {
-            double c = CELL[k];
-            f.origin[k][0] = Math.floor(eye.x / c) * c - CELLS / 2.0 * c - eye.x;
-            f.origin[k][1] = Math.floor(eye.y / c) * c - CELLS / 2.0 * c - eye.y;
-            f.origin[k][2] = Math.floor(eye.z / c) * c - CELLS / 2.0 * c - eye.z;
-        }
-        double dtS = Math.clamp((TickTime.at(BlastTime.ticks(), partial) - s.tick()) / 20.0, 0, 0.5);
-        double[] share = new double[s.ids().length], capShown = new double[share.length];
-        boolean[] guided = new boolean[share.length];
-        float[][] albedo = new float[share.length][];
-        double froxelPerM = SmokeProbe.froxelPerM;
-        net.minecraft.client.multiplayer.ClientLevel level = Minecraft.getInstance().level;
+    /**
+     * The build's puffs, bricks, lists and table to the GPU. A strike's drawn share is applied here (render-thread state):
+     * strikes the probe does not know draw nothing, a cap's smoke melts under its glowing ball as the young cloud's.
+     */
+    private static void upload(SmokeProbe.Built b, float partial) {
+        Bricks.Set s = b.set();
+        long[] ids = b.ids();
+        double[] share = new double[ids.length], cap = new double[ids.length];
+        float[][] albedo = new float[ids.length][];
+        ClientLevel level = Minecraft.getInstance().level;
         double sky = level == null ? 1 : ua.zentix.incoming.client.far.FarView.skyLuminance(level, partial);
-        for (int i = 0; i < share.length; i++) {
-            // every strike the ledger lists draws whole from its blast (no handover); its cap's smoke by the glowing ball's share
-            share[i] = SmokeProbe.known(s.ids()[i]) ? 1 : 0;
-            capShown[i] = SmokeProbe.capSmoke(s.ids()[i], sky, partial);
-            guided[i] = SmokeProbe.guided(s.ids()[i]);
-            f.hMax = Math.max(f.hMax, share[i]);
-            albedo[i] = SmokeProbe.albedo(s.ids()[i]);
+        for (int i = 0; i < ids.length; i++) {
+            share[i] = SmokeProbe.known(ids[i]) ? 1 : 0;
+            cap[i] = SmokeProbe.capSmoke(ids[i], sky, partial);
+            albedo[i] = SmokeProbe.albedo(ids[i]);
         }
+        float[] p = b.puffs();
+        int n = b.count();
+        FloatBuffer pf = MemoryUtil.memAllocFloat(Math.max(1, n * 8));
+        FloatBuffer sf = MemoryUtil.memAllocFloat(Math.max(1, n));
         double[] dust = new double[4];
-        Minecraft mc = Minecraft.getInstance();
-        Vector3f fwd = mc.gameRenderer.getMainCamera().getLookVector();
-        // wide puffs outside the clipmap: the HAZE heaviest go to the closed form, the rest to froxels
-        java.util.List<double[]> wide = new java.util.ArrayList<>();
-        double[][] caps = new double[share.length][];
-        float[] p = s.puffs();
-        // a strike's stem clumps span its stem from foot to top: the heights of their centres
-        double[] stemLo = new double[share.length], stemHi = new double[share.length];
-        java.util.Arrays.fill(stemLo, Double.POSITIVE_INFINITY);
-        java.util.Arrays.fill(stemHi, Double.NEGATIVE_INFINITY);
-        for (int i = 0; i < s.count(); i++) {
+        for (int i = 0; i < n; i++) {
             int o = i * PuffLedger.STRIDE, seed = (int) p[o + PuffLedger.HEAVY];
-            if (p[o + PuffLedger.KIND] != PuffLedger.CLOUD || seed >= share.length) continue;
-            // the stem's pieces are spaced by their sigma along it: its ends lie half a sigma past the end clumps' centres
-            double y = p[o + PuffLedger.Y] + p[o + PuffLedger.VY] * dtS, half = 0.5 * (p[o + PuffLedger.SV] + p[o + PuffLedger.GV] * dtS);
-            stemLo[seed] = Math.min(stemLo[seed], y - half);
-            stemHi[seed] = Math.max(stemHi[seed], y + half);
-        }
-        for (int i = 0; i < s.count(); i++) {
-            int o = i * PuffLedger.STRIDE;
-            int seed = (int) p[o + PuffLedger.HEAVY];
             double h = seed < share.length ? share[seed] : 1;
-            // the glowing ball is the fire body (its own path): it melts the cap's drawn smoke, the ledger's matter is kept
-            if (p[o + PuffLedger.KIND] == PuffLedger.CAP && seed < share.length) h *= capShown[seed];
-            double e = (p[o + PuffLedger.SOOT] + p[o + PuffLedger.FINE] + p[o + PuffLedger.COARSE]) * h;
-            if (e <= 0) continue;
-            double soot = p[o + PuffLedger.SOOT] * h;
-            if (seed < albedo.length) for (int c = 0; c < 3; c++) dust[c] += albedo[seed][c] * (e - soot);
-            dust[3] += e - soot;
-            double x = p[o + PuffLedger.X] + p[o + PuffLedger.AGE] * dtS - eye.x;
-            double y = p[o + PuffLedger.Y] + p[o + PuffLedger.VY] * dtS - eye.y;
-            double z = p[o + PuffLedger.Z] + p[o + PuffLedger.RISE] * dtS - eye.z;
-            double sh = p[o + PuffLedger.SH] + p[o + PuffLedger.GH] * dtS, sv = p[o + PuffLedger.SV] + p[o + PuffLedger.GV] * dtS;
-            double noise = p[o + PuffLedger.NOISE];
-            f.count++;
-            f.eAll += e;
-            f.dMin = Math.min(f.dMin, Math.sqrt(x * x + y * y + z * z));
-            if (p[o + PuffLedger.KIND] == PuffLedger.CAP && seed < share.length) {
-                // a strike's cap layers draw together (the young cloud's cap kernel): their joint moments
-                double[] c = caps[seed];
-                if (c == null) {
-                    c = caps[seed] = new double[CAP_SUMS];
-                    // one billow phase per strike for its whole life (a row's phase changed with merges and removals)
-                    c[10] = SmokeProbe.phase(s.ids()[seed]);
-                }
-                c[0] += e;
-                c[1] += soot;
-                c[2] += e * x;
-                c[3] += e * y;
-                c[4] += e * z;
-                c[5] += e * x * x;
-                c[6] += e * y * y;
-                c[7] += e * z * z;
-                c[8] += e * sh * sh;
-                c[9] += e * sv * sv;
-                continue;
-            }
-            if (p[o + PuffLedger.KIND] == PuffLedger.CLOUD && seed < share.length && guided[seed]) {
-                // presentation: the young cloud's stem fades over the top 15 % of its length under the cap (hero.glsl
-                // heroStemAt: 1 - smoothstep(0.85, 1, h)) while it rises; the probe's stem clumps draw by the same share of
-                // the stem (its ends half a clump sigma past the end clumps)
-                double fade = stemFade(y + eye.y, stemLo[seed], stemHi[seed]);
-                if (fade <= 0) continue;
-                e *= fade;
-                soot *= fade;
-            }
-            place(f, fwd, wide, s, eye.y, seed, x, y, z, sh, sv, e, soot, noise, e);
+            if (p[o + PuffLedger.KIND] == PuffLedger.CAP && seed < cap.length) h *= cap[seed];
+            float[] a = seed < albedo.length ? albedo[seed] : null;
+            double dustE = (p[o + PuffLedger.FINE] + p[o + PuffLedger.COARSE]) * h;
+            float alb = a == null ? DUST_W : (a[0] + a[1] + a[2]) / 3;
+            if (a != null) for (int c = 0; c < 3; c++) dust[c] += a[c] * dustE;
+            dust[3] += dustE;
+            pf.put((float) (p[o + PuffLedger.X] - s.ox())).put((float) (p[o + PuffLedger.Y] - s.oy())).put((float) (p[o + PuffLedger.Z] - s.oz()))
+                    .put(p[o + PuffLedger.SH]);
+            pf.put(p[o + PuffLedger.SV]).put((float) (p[o + PuffLedger.SOOT] * h)).put((float) dustE).put(alb);
+            sf.put(scale(p[o + PuffLedger.SH], p[o + PuffLedger.SV]));
         }
-        for (int seed = 0; seed < caps.length; seed++) {
-            double[] c = caps[seed];
-            if (c == null || c[0] <= 0) continue;
-            double w = c[0], x = c[2] / w, y = c[3] / w, z = c[4] / w;
-            // per axis: the layers' own sigma squared plus the spread of their centres (HeroShape's cap: a layer stack's
-            // second moment)
-            double vx = Math.max(c[5] / w - x * x, 0), vy = Math.max(c[6] / w - y * y, 0), vz = Math.max(c[7] / w - z * z, 0);
-            double sh = Math.sqrt(c[8] / w + 0.5 * (vx + vz)), sv = Math.sqrt(c[9] / w + vy);
-            // the young cloud's cap shape: its torus share in the tag's whole part (hundredths), the matter per unit cap volume
-            double torus = SmokeProbe.torus(s.ids()[seed]), v = capVolume(torus);
-            // the plateau where its layer resolves it (a cap radius over two of its cells or froxels), the joint Gaussian
-            // of the same moments where it does not (a sub-froxel plateau was caught or missed by whole columns), between
-            // them both by the ratio
-            double plateau = capResolved(x, y, z, sh, sv, froxelPerM);
-            if (plateau > 0) place(f, fwd, wide, s, eye.y, seed, x, y, z, sh, sv, plateau * w / v, plateau * c[1] / v,
-                    CAP_TAG + Math.round(torus * 100) + 0.999 * c[10], plateau * w);
-            if (plateau < 1) place(f, fwd, wide, s, eye.y, seed, x, y, z, sh, sv, (1 - plateau) * w, (1 - plateau) * c[1], c[10], (1 - plateau) * w);
+        for (int c = 0; c < 3; c++) DUST[c] = dust[3] > 0 ? (float) (dust[c] / dust[3]) : DUST_W;
+        dustScalarFrame = (DUST[0] + DUST[1] + DUST[2]) / 3;
+        pf.flip();
+        sf.flip();
+        uploadBytes += ssbo(puffBuf, pf) + ssbo(scaleBuf, sf);
+        MemoryUtil.memFree(pf);
+        MemoryUtil.memFree(sf);
+        IntBuffer bi = MemoryUtil.memAllocInt(s.count() * 8);
+        int[] br = s.bricks();
+        for (int k = 0; k < s.count(); k++) {
+            bi.put(br[k * Bricks.BI]).put(br[k * Bricks.BI + 1]).put(br[k * Bricks.BI + 2]).put(br[k * Bricks.BI + 3]);
+            bi.put(br[k * Bricks.BI + 4]).put(br[k * Bricks.BI + 5]).put(0).put(0);
         }
-        wide.sort((a, b) -> Double.compare(b[5], a[5]));
-        for (int i = 0; i < wide.size(); i++) {
-            double[] q = wide.get(i);
-            if (i >= HAZE) {
-                froxel(f, fwd, new double[] {q[0], q[1], q[2], q[3]}, new double[] {q[4], q[5], q[8], q[7]});
-                continue;
-            }
-            for (int c = 0; c < 4; c++) {
-                f.hazeA[i * 4 + c] = (float) q[c];
-                f.hazeB[i * 4 + c] = (float) q[4 + c];
-            }
-            f.hazeCount++;
+        bi.flip();
+        uploadBytes += ssbo(brickBuf, bi);
+        MemoryUtil.memFree(bi);
+        IntBuffer li = MemoryUtil.memAllocInt(Math.max(1, s.listCount()));
+        li.put(s.list(), 0, s.listCount()).flip();
+        if (s.listCount() == 0) li.put(0, 0).limit(1);
+        uploadBytes += ssbo(listBuf, li);
+        MemoryUtil.memFree(li);
+        IntBuffer ki = MemoryUtil.memAllocInt(s.keys().length);
+        ki.put(s.keys()).flip();
+        uploadBytes += ssbo(keyBuf, ki);
+        MemoryUtil.memFree(ki);
+        IntBuffer si = MemoryUtil.memAllocInt(s.slots().length);
+        si.put(s.slots()).flip();
+        uploadBytes += ssbo(slotBuf, si);
+        MemoryUtil.memFree(si);
+        FloatBuffer mf = MemoryUtil.memAllocFloat(s.count() * 4);
+        mf.put(s.drift(), 0, s.count() * 4).flip();
+        uploadBytes += ssbo(metaBuf, mf);
+        MemoryUtil.memFree(mf);
+        ensureAtlas(s.count());
+    }
+
+    private static long ssbo(int buf, FloatBuffer data) {
+        GL15.glBindBuffer(GL43.GL_SHADER_STORAGE_BUFFER, buf);
+        GL15.glBufferData(GL43.GL_SHADER_STORAGE_BUFFER, data, GL15.GL_STREAM_DRAW);
+        GL15.glBindBuffer(GL43.GL_SHADER_STORAGE_BUFFER, 0);
+        return data.remaining() * 4L;
+    }
+
+    private static long ssbo(int buf, IntBuffer data) {
+        GL15.glBindBuffer(GL43.GL_SHADER_STORAGE_BUFFER, buf);
+        GL15.glBufferData(GL43.GL_SHADER_STORAGE_BUFFER, data, GL15.GL_STREAM_DRAW);
+        GL15.glBindBuffer(GL43.GL_SHADER_STORAGE_BUFFER, 0);
+        return data.remaining() * 4L;
+    }
+
+    /** The atlas holds at least {@code bricks} bricks (grows by whole layers of AX x AY bricks; never shrinks). */
+    private static void ensureAtlas(int bricks) {
+        int z = Math.max(1, (bricks + AX * AY - 1) / (AX * AY));
+        if (atlas != 0 && z <= atlasZ) return;
+        if (atlas != 0) GL11.glDeleteTextures(atlas);
+        atlasZ = Math.max(z, atlasZ + 2);
+        atlas = GL11.glGenTextures();
+        GL11.glBindTexture(GL12.GL_TEXTURE_3D, atlas);
+        GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+        GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+        for (int p : new int[] {GL11.GL_TEXTURE_WRAP_S, GL11.GL_TEXTURE_WRAP_T, GL12.GL_TEXTURE_WRAP_R})
+            GL11.glTexParameteri(GL12.GL_TEXTURE_3D, p, GL12.GL_CLAMP_TO_EDGE);
+        GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL12.GL_TEXTURE_MAX_LEVEL, 0);
+        GL42.glTexStorage3D(GL12.GL_TEXTURE_3D, 1, GL30.GL_RGBA16F, AX * Bricks.TEX, AY * Bricks.TEX, atlasZ * Bricks.TEX);
+        GL11.glBindTexture(GL12.GL_TEXTURE_3D, 0);
+    }
+
+    /** One compute dispatch per level, finest first: finer bricks are complete before a coarser one restricts them. */
+    private static void splatPass(Bricks.Set s) {
+        GlStateManager._glUseProgram(splat);
+        bindBuffers();
+        GL42.glBindImageTexture(0, atlas, 0, true, 0, GL15.GL_READ_WRITE, GL30.GL_RGBA16F);
+        GL20.glUniform1i(loc(splat, "Cap"), s.capacity());
+        GL20.glUniform3i(loc(splat, "AtlasBricks"), AX, AY, atlasZ);
+        int[] start = s.levelStart();
+        for (int l = 0; l <= Bricks.TOP; l++) {
+            int count = start[l + 1] - start[l];
+            if (count == 0) continue;
+            GL20.glUniform1i(loc(splat, "First"), start[l]);
+            GL20.glUniform1i(loc(splat, "Count"), count);
+            GL43.glDispatchCompute(Math.min(count, 256), (count + 255) / 256, 1);
+            GL42.glMemoryBarrier(GL42.GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
         }
-        for (int c = 0; c < 3; c++) f.dustW[c] = dust[3] > 0 ? (float) (dust[c] / dust[3]) : DUST_W;
-        return f;
+        GL42.glMemoryBarrier(GL42.GL_TEXTURE_FETCH_BARRIER_BIT);
+        GL42.glBindImageTexture(0, 0, 0, true, 0, GL15.GL_READ_WRITE, GL30.GL_RGBA16F);
+        splats++;
     }
 
-
-
-
-    /**
-     * The share of a cap drawn as its plateau: none while its radius (2.29 sigma_h) is within one cell of its layer (the
-     * clipmap's cell by {@link #clipNear}, else the froxel's lateral size), whole from two cells.
-     */
-    static double capResolved(double x, double y, double z, double sh, double sv, double froxelPerM) {
-        double near = clipNear(x, y, z, sh, sv), d = Math.sqrt(x * x + y * y + z * z);
-        double cell = near * CELL[0] + (1 - near) * d * froxelPerM;
-        return ProbeMath.smoothstep(ProbeMath.CAP_R * Math.min(sh, sv) / Math.max(cell, 1e-6) - 1);
+    private static void bindBuffers() {
+        GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 0, puffBuf);
+        GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 1, brickBuf);
+        GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 2, listBuf);
+        GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 3, keyBuf);
+        GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 4, slotBuf);
+        GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 5, scaleBuf);
+        GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 6, metaBuf);
     }
 
-    /** The young cloud's stem top fade at height {@code y} of a stem whose clumps span {@code lo} to {@code hi}. */
-    static double stemFade(double y, double lo, double hi) {
-        if (!(hi - lo > 1e-6)) return 1;
-        double t = Math.clamp(((y - lo) / (hi - lo) - 0.85) / 0.15, 0, 1);
-        return 1 - t * t * (3 - 2 * t);
+    private static void unbindBuffers() {
+        for (int i = 0; i <= 6; i++) GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, i, 0);
     }
 
-    /** Sums per strike's cap: extinction, soot, first and second moments of the centres, sigma moments, billow phase. */
-    private static final int CAP_SUMS = 11;
-    /**
-     * Added to a cap instance's billow phase (times 0.999) with its torus share in hundredths: the shaders draw it with the
-     * cap kernel ({@code common.glsl} PROBE_CAP_TAG, probeCapTag); its extinction and soot are per unit cap volume.
-     */
-    static final double CAP_TAG = 2;
-
-    /**
-     * One drawn puff (eye-relative centre) into the finest clipmap level that holds it, else the closed-form haze (wide
-     * Gaussians only: a cap keeps its kernel in the froxels), else the froxels.
-     */
-    private static void place(Frame f, Vector3f fwd, java.util.List<double[]> wide, SmokeProbe.Snapshot s, double eyeY, int seed, double x, double y,
-                              double z, double sh, double sv, double e, double soot, double noise, double whole) {
-        int level = -1;
-        for (int k = 0; k < LEVELS && level < 0; k++) {
-            double c = CELL[k], lo = 0, hi = CELLS * c;
-            if (fillCells(sh, sv, c) > SPLAT_COST) continue;
-            double qx = x - f.origin[k][0], qy = y - f.origin[k][1], qz = z - f.origin[k][2];
-            // a cap's plateau with its billows reaches 3.5 sigma, a Gaussian's footprint 3
-            double r = noise >= CAP_TAG ? 3.5 : 3;
-            if (qx - r * sh >= lo && qx + r * sh <= hi && qz - r * sh >= lo && qz + r * sh <= hi && qy - r * sv >= lo && qy + r * sv <= hi) level = k;
-        }
-        double w = level < 0 ? 0 : Math.min(clipNear(x, y, z, sh, sv),
-                level < LEVELS - 1 ? 1 : clipShare(f.origin[level], CELL[level], x, y, z, sh, sv));
-        if (w > 0) {
-            double c = CELL[level];
-            double qx = x - f.origin[level][0], qy = y - f.origin[level][1], qz = z - f.origin[level][2];
-            int s0 = (int) Math.max(0, Math.floor((qy - 4 * sv - c) / c)), s1 = (int) Math.min(CELLS - 1, Math.floor((qy + 4 * sv + c) / c));
-            for (int b = s0 / SLAB; b <= s1 / SLAB; b++) put(f.slabs[level], f.slabCount[level], b, qx, qy, qz, sh, sv, e * w, soot * w, noise);
-            f.inClip++;
-            f.eClip += whole * w;
-            f.outer = Math.max(f.outer, level);
-            if (w >= 1) return;
-        }
-        // the rest of a puff leaving the clipmap draws in the far layers: one puff, its matter split, never a step
-        double rest = 1 - w;
-        if (sh >= HAZE_SIGMA && noise < CAP_TAG) {
-            wide.add(new double[] {x, y, z, sh, sv, e * rest, floorOf(s, seed) - eyeY, soot / e, noise});
-            return;
-        }
-        froxel(f, fwd, new double[] {x, y, z, sh}, new double[] {sv, e * rest, noise, soot / e});
+    /** Footprint of one march pixel per metre of distance: the angle between two neighbouring pixel rays. */
+    static double pixelAngle(Matrix4f inv, int h) {
+        Vector4f a = inv.transform(new Vector4f(0, 0, 1, 1)), b = inv.transform(new Vector4f(0, 2f / h, 1, 1));
+        Vector3f da = new Vector3f(a.x / a.w, a.y / a.w, a.z / a.w).normalize(), db = new Vector3f(b.x / b.w, b.y / b.w, b.z / b.w).normalize();
+        return da.angle(db);
     }
 
-    /** Distance, m, from the eye to a puff's near edge (2 sigma) within which the clipmap draws it whole, and the band beyond. */
-    static final double CLIP_SHARP = 40, CLIP_BAND = 30;
-
-    /**
-     * The share of a puff the clipmap draws by distance: whole while its near edge (2 sigma) is within {@link #CLIP_SHARP}
-     * m of the eye, none past {@link #CLIP_BAND} m more. The clipmap's cells are many pixels wide farther out (a 1 m cell is
-     * 9 px at 57 m in a 70 degree, 720-row view; the young cloud's cap drawn in 2 m cells at 90 m was a smooth blurred ball)
-     * while a froxel is about two pixels at any distance: near matter, walls and rooms take the grid, the rest the froxels.
-     * Puffs around the eye stay in the grid however large.
-     */
-    static double clipNear(double x, double y, double z, double sh, double sv) {
-        double near = Math.sqrt(x * x + y * y + z * z) - 2 * Math.max(sh, sv);
-        return 1 - ProbeMath.smoothstep((near - CLIP_SHARP) / CLIP_BAND);
-    }
-
-    /** Width of the band a puff crosses from the outer clipmap level to the far layers, in that level's extent. */
-    static final double SWITCH_BAND = 0.12;
-
-    /**
-     * The share of a puff the outer clipmap level (origin {@code o}, cell {@code c}) draws: whole well inside, falling
-     * smoothly to none as its 3 sigma box nears the level's edge (a band of {@link #SWITCH_BAND} of the extent) or its
-     * fill grows to {@link #SPLAT_COST} (by its share of it); the rest draws in the froxels or the haze. A puff crossing the
-     * distance switch moves its matter between layers over seconds instead of at once.
-     */
-    static double clipShare(double[] o, double c, double x, double y, double z, double sh, double sv) {
-        double hi = CELLS * c, band = SWITCH_BAND * hi;
-        double qx = x - o[0], qy = y - o[1], qz = z - o[2];
-        double margin = Math.min(Math.min(Math.min(qx - 3 * sh, hi - qx - 3 * sh), Math.min(qz - 3 * sh, hi - qz - 3 * sh)),
-                Math.min(qy - 3 * sv, hi - qy - 3 * sv));
-        double cost = 1 - fillCells(sh, sv, c) / SPLAT_COST;
-        return ProbeMath.smoothstep(Math.min(margin / band, cost));
-    }
-
-    /** Cells a puff's 4 sigma footprint touches in a level of cell {@code c} (the fill's cost, clipped to the level's box). */
-    static double fillCells(double sh, double sv, double c) {
-        double across = Math.min(CELLS, 8 * sh / c + 1), up = Math.min(CELLS, (8 * sv + 2 * c) / c);
-        return across * across * up;
-    }
-
-    /** The floor under a puff's strike: the haze's image plane (the probe's floor is per strike). */
-    private static double floorOf(SmokeProbe.Snapshot s, int seed) {
-        return SmokeProbe.floor(seed < s.ids().length ? s.ids()[seed] : 0);
-    }
-
-    private static void froxel(Frame f, Vector3f fwd, double[] a, double[] b) {
-        double x = a[0], y = a[1], z = a[2], sh = a[3], sv = b[0], e = b[1], soot = b[3] * e, noise = b[2];
-        // a cap's plateau with its billows reaches 3.4 sigma (froxel.vsh)
-        double r = (noise >= CAP_TAG ? 3.5 : 3) * Math.max(sh, sv), depth = x * fwd.x() + y * fwd.y() + z * fwd.z();
-        if (depth + r < FROXEL_NEAR) return;
-        int s0 = (int) Math.max(0, Math.floor(slice(depth - r))), s1 = (int) Math.min(FZ - 1, Math.floor(slice(depth + r)));
-        if (s0 > FZ - 1) return;
-        for (int k = s0 / FSLAB; k <= s1 / FSLAB; k++) put(f.fslabs, f.fslabCount, k, x, y, z, sh, sv, e, soot, noise);
-        f.inFroxel++;
-    }
-
-    static double slice(double depth) {
-        return Math.log(Math.max(depth, FROXEL_NEAR) / FROXEL_NEAR) / Math.log(FROXEL_FAR / FROXEL_NEAR) * FZ;
-    }
-
-    static double edge(int slice) {
-        return FROXEL_NEAR * Math.exp(slice / (double) FZ * Math.log(FROXEL_FAR / FROXEL_NEAR));
-    }
-
-    private static void put(float[][] slabs, int[] counts, int b, double x, double y, double z, double sh, double sv, double e, double soot, double noise) {
-        float[] a = slabs[b];
-        int n = counts[b];
-        if (a == null) a = slabs[b] = new float[64 * INST];
-        else if ((n + 1) * INST > a.length) a = slabs[b] = Arrays.copyOf(a, a.length * 2);
-        int o = n * INST;
-        a[o] = (float) x;
-        a[o + 1] = (float) y;
-        a[o + 2] = (float) z;
-        a[o + 3] = (float) sh;
-        a[o + 4] = (float) sv;
-        a[o + 5] = (float) e;
-        a[o + 6] = (float) soot;
-        a[o + 7] = (float) noise;
-        counts[b] = n + 1;
-    }
-
-    /** Uploads slab instance lists into one buffer; returns the float offset of each slab. */
-    private static int[] upload(float[][] slabs, int[] counts) {
-        int total = 0;
-        for (int n : counts) total += n;
-        int[] at = new int[counts.length];
-        if (buffer == null || buffer.capacity() < total * INST) {
-            if (buffer != null) MemoryUtil.memFree(buffer);
-            buffer = MemoryUtil.memAllocFloat(Math.max(total * INST, 4096));
-        }
-        buffer.clear();
-        int o = 0;
-        for (int b = 0; b < counts.length; b++) {
-            at[b] = o;
-            if (counts[b] > 0) buffer.put(slabs[b], 0, counts[b] * INST);
-            o += counts[b] * INST;
-        }
-        buffer.flip();
-        GlStateManager._glBindBuffer(GL15.GL_ARRAY_BUFFER, instances);
-        GL15.glBufferData(GL15.GL_ARRAY_BUFFER, (long) Math.max(total, 1) * INST * 4, GL15.GL_STREAM_DRAW);
-        if (total > 0) GL15.glBufferSubData(GL15.GL_ARRAY_BUFFER, 0, buffer);
-        uploadBytes += (long) total * INST * 4;
-        return at;
-    }
-
-    private static void instanceAt(int floatOffset) {
-        GlStateManager._glBindBuffer(GL15.GL_ARRAY_BUFFER, instances);
-        GL20.glVertexAttribPointer(1, 4, GL11.GL_FLOAT, false, INST * 4, (long) floatOffset * 4);
-        GL20.glVertexAttribPointer(2, 4, GL11.GL_FLOAT, false, INST * 4, (long) floatOffset * 4 + 16);
-    }
-
-    private static void fillClipmap(Frame f) {
-        GlStateManager._glUseProgram(fill);
-        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, fillFbo);
-        GlStateManager._viewport(0, 0, CELLS, CELLS);
-        GlStateManager._enableBlend();
-        GlStateManager._blendFuncSeparate(GL11.GL_ONE, GL11.GL_ONE, GL11.GL_ONE, GL11.GL_ONE);
-        GlStateManager._clearColor(0, 0, 0, 0);
-        GL20.glUniform1f(GL20.glGetUniformLocation(fill, "Cells"), CELLS);
-        GL20.glUniform1f(GL20.glGetUniformLocation(fill, "Keep"), keep);
-        boolean flatNear = DIAG.contains("flatNear");
-        GL20.glUniform1f(GL20.glGetUniformLocation(fill, "Billows"), flatNear ? 0 : 1);
-        GL20.glUniform1f(GL20.glGetUniformLocation(fill, "CapKeep"), flatNear ? 1 : capKeep);
-        bind3D(14, noise, "Noise", fill);
-        for (int k = 0; k < LEVELS; k++) {
-            int[] at = upload(f.slabs[k], f.slabCount[k]);
-            float c = (float) CELL[k];
-            GL20.glUniform1f(GL20.glGetUniformLocation(fill, "Cell"), c);
-            int sliceLoc = GL20.glGetUniformLocation(fill, "SliceY");
-            for (int s = 0; s < CELLS; s++) {
-                int n = f.slabCount[k][s / SLAB];
-                if (n == 0 && !dirty[k][s]) continue;
-                GL30.glFramebufferTextureLayer(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, clip, 0, k * 130 + 1 + s);
-                GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
-                dirty[k][s] = n > 0;
-                if (n == 0) continue;
-                GL20.glUniform1f(sliceLoc, s * c);
-                instanceAt(at[s / SLAB]);
-                GL31.glDrawArraysInstanced(GL11.GL_TRIANGLE_STRIP, 0, 4, n);
-            }
-        }
-        unbind3D(14);
-    }
-
-    /**
-     * The froxel's lateral size per metre of distance in this frame (field of view, zoom, aspect): the larger of a row and a
-     * column, so a cap's resolvability ({@link #capResolved}) holds both ways on any screen. Set every frame.
-     */
-    static double froxelPerM(Matrix4f viewProjection) {
-        double sx = Math.sqrt(viewProjection.m00() * viewProjection.m00() + viewProjection.m10() * viewProjection.m10() + viewProjection.m20() * viewProjection.m20());
-        double sy = Math.sqrt(viewProjection.m01() * viewProjection.m01() + viewProjection.m11() * viewProjection.m11() + viewProjection.m21() * viewProjection.m21());
-        return Math.max(2.0 / (sy * FY), 2.0 / (sx * FX));
-    }
-
-    private static void injectFroxels(Frame f, Matrix4f viewProjection) {
-        GlStateManager._glUseProgram(froxel);
-        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, fillFbo);
-        GlStateManager._viewport(0, 0, FX, FY);
-        int[] at = upload(f.fslabs, f.fslabCount);
-        Minecraft mc = Minecraft.getInstance();
-        Vector3f fwd = mc.gameRenderer.getMainCamera().getLookVector();
-        Vector3f sun = sunDir();
-        setMat(froxel, "ViewProj", viewProjection);
-        setMat(froxel, "InvViewProj", new Matrix4f(viewProjection).invert());
-        GL20.glUniform3f(GL20.glGetUniformLocation(froxel, "Forward"), fwd.x(), fwd.y(), fwd.z());
-        GL20.glUniform2f(GL20.glGetUniformLocation(froxel, "Size"), FX, FY);
-        // the view-projection carries the camera rotation: projection scales are the lengths of its first two rows
-        // (a rotation's rows are unit vectors), never its diagonal (zero when facing east or west, or looking up)
-        float sx = (float) Math.sqrt(viewProjection.m00() * viewProjection.m00() + viewProjection.m10() * viewProjection.m10() + viewProjection.m20() * viewProjection.m20());
-        float sy = (float) Math.sqrt(viewProjection.m01() * viewProjection.m01() + viewProjection.m11() * viewProjection.m11() + viewProjection.m21() * viewProjection.m21());
-        GL20.glUniform2f(GL20.glGetUniformLocation(froxel, "ProjScale"), sx, sy);
-        // the froxel's lateral size: the larger of a row and a column
-        GL20.glUniform1f(GL20.glGetUniformLocation(froxel, "PixelAngle"), (float) SmokeProbe.froxelPerM);
-        GL20.glUniform3f(GL20.glGetUniformLocation(froxel, "SunDir"), sun.x(), sun.y(), sun.z());
-        GL20.glUniform1f(GL20.glGetUniformLocation(froxel, "Keep"), keepDisc);
-        boolean flatFar = DIAG.contains("flatFar");
-        GL20.glUniform1f(GL20.glGetUniformLocation(froxel, "Billows"), flatFar ? 0 : 1);
-        GL20.glUniform1f(GL20.glGetUniformLocation(froxel, "CapKeep"), flatFar ? 1 : capKeep);
-        bind3D(14, noise, "Noise", froxel);
-        int depths = GL20.glGetUniformLocation(froxel, "Depths");
-        for (int s = 0; s < FZ; s++) {
-            int n = f.fslabCount[s / FSLAB];
-            if (n == 0 && !froxelDirty[s]) continue;
-            GL30.glFramebufferTextureLayer(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, froxels, 0, s);
-            GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
-            froxelDirty[s] = n > 0;
-            if (n == 0) continue;
-            GL20.glUniform2f(depths, (float) edge(s), (float) edge(s + 1));
-            instanceAt(at[s / FSLAB]);
-            GL31.glDrawArraysInstanced(GL11.GL_TRIANGLE_STRIP, 0, 4, n);
-        }
-        unbind3D(14);
-        GlStateManager._disableBlend();
-    }
-
-    private static void marchPass(Frame f, int scene, Matrix4f inv, Matrix4f vp, Vec3 eye, ClientLevel level, float partial, int mode) {
+    private static void marchPass(int scene, Matrix4f inv, Vec3 eye, ClientLevel level, float partial) {
+        Bricks.Set s = onGpu.set();
         GlStateManager._glUseProgram(march);
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, marchFbo);
         GlStateManager._viewport(0, 0, w2, h2);
         GlStateManager._disableBlend();
+        bindBuffers();
         bind2D(0, scene, "Depth", march);
-        bind3D(10, clip, "Clip", march);
-        bind3D(11, froxels, "Froxel", march);
+        bind2D(1, keepTex, "Keep", march);
+        bind3D(10, atlas, "Atlas", march);
+        bind3D(11, noise, "Noise", march);
         bind3D(12, GasCells.texture() > 0 ? GasCells.texture() : Empty3D.texture(), "Occ", march);
         bind3D(13, roomTex, "RoomIds", march);
         setMat(march, "InvViewProj", inv);
-        Minecraft mc = Minecraft.getInstance();
-        Vector3f fwd = mc.gameRenderer.getMainCamera().getLookVector();
+        Vector3f fwd = Minecraft.getInstance().gameRenderer.getMainCamera().getLookVector();
         GL20.glUniform3f(loc(march, "Forward"), fwd.x(), fwd.y(), fwd.z());
-        for (int k = 0; k < LEVELS; k++)
-            GL20.glUniform4f(loc(march, "Level" + k), (float) f.origin[k][0], (float) f.origin[k][1], (float) f.origin[k][2], (float) CELL[k]);
-        // empty-space skipping: the near loop runs to the outermost level with matter (rooms live in level 0's box),
-        // the froxel loop only when froxels hold some
-        int outer = f.hMax > 0 && hasRooms(frameSnap) ? Math.max(f.outer, 0) : f.outer;
-        int ok = Math.max(outer, 0);
-        GL20.glUniform4f(loc(march, "ClipOuter"), (float) f.origin[ok][0], (float) f.origin[ok][1], (float) f.origin[ok][2], (float) CELL[ok]);
-        GL20.glUniform1f(loc(march, "ClipOn"), outer >= 0 ? 1 : 0);
-        GL20.glUniform1f(loc(march, "FroxelOn"), f.inFroxel > 0 ? 1 : 0);
+        GL20.glUniform3f(loc(march, "Eye"), (float) (eye.x - s.ox()), (float) (eye.y - s.oy()), (float) (eye.z - s.oz()));
+        double[] box = s.box();
+        GL20.glUniform3f(loc(march, "BoxLo"), (float) box[0], (float) box[1], (float) box[2]);
+        GL20.glUniform3f(loc(march, "BoxHi"), (float) box[3], (float) box[4], (float) box[5]);
+        GL20.glUniform3f(loc(march, "AtlasTexels"), AX * Bricks.TEX, AY * Bricks.TEX, atlasZ * Bricks.TEX);
+        GL20.glUniform3i(loc(march, "AtlasBricks"), AX, AY, atlasZ);
+        GL20.glUniform1i(loc(march, "Cap"), s.capacity());
+        double now = TickTime.at(BlastTime.ticks(), partial);
+        GL20.glUniform1f(loc(march, "Dt"), (float) Math.clamp((now - onGpu.tick()) / 20.0, 0, 1));
+        GL20.glUniform1f(loc(march, "PixelAngle"), (float) pixelAngle(inv, h2));
+        GL20.glUniform1f(loc(march, "FlatTop"), (float) flatTop(onGpu));
+        long game = level.getGameTime();
+        Wind wind = Wind.at(game);
+        double sea = ua.zentix.incoming.util.Terrain.sea(level);
+        GL20.glUniform4f(loc(march, "Wind"), (float) (wind.speed() * wind.x()), (float) (wind.speed() * wind.z()), (float) Stability.alpha(Stability.D),
+                (float) (sea - s.oy()));
+        GL20.glUniform3f(loc(march, "NoiseOrigin"), (float) floorMod(s.ox(), 65536), (float) floorMod(s.oy(), 65536), (float) floorMod(s.oz(), 65536));
+        GL20.glUniform1f(loc(march, "NoiseTime"), (float) floorMod((game + partial) / 20.0, 3600));
         GL20.glUniform3f(loc(march, "OccEye"), (float) floorMod(eye.x, 128), (float) floorMod(eye.y, 128), (float) floorMod(eye.z, 128));
         GL20.glUniform3f(loc(march, "OccMin"), (float) (GasCells.minX() - eye.x), (float) (GasCells.minY() - eye.y), (float) (GasCells.minZ() - eye.z));
         GL20.glUniform3f(loc(march, "OccMax"), (float) (GasCells.minX() + GasCells.SIZE - eye.x), (float) (GasCells.minY() + GasCells.SIZE - eye.y),
                 (float) (GasCells.minZ() + GasCells.SIZE - eye.z));
-        SmokeProbe.Snapshot s = frameSnap;
-        GL20.glUniform3f(loc(march, "RoomOrigin"), (float) (s.roomX() - eye.x), (float) (s.roomY() - eye.y), (float) (s.roomZ() - eye.z));
-        GL20.glUniform3f(loc(march, "RoomSize"), s.roomIds() != null ? SmokeProbe.ROOM_X : 0, SmokeProbe.ROOM_Y, SmokeProbe.ROOM_Z);
-        // presentation of one state: indoor matter at the largest drawn share (rooms are not split by strike in the probe)
-        float[] ext = s.roomExt().clone();
-        for (int i = 0; i < ext.length; i++) ext[i] *= (float) f.hMax;
-        GL20.glUniform1fv(loc(march, "RoomExt"), ext);
-        GL20.glUniform3f(loc(march, "FroxelSize"), FX, FY, FZ);
-        GL20.glUniform3f(loc(march, "FroxelDepth"), FROXEL_NEAR, FROXEL_FAR, (float) Math.log(FROXEL_FAR / FROXEL_NEAR));
-        GL20.glUniform1i(loc(march, "HazeCount"), f.hazeCount);
-        GL20.glUniform4fv(loc(march, "HazeA"), f.hazeA);
-        GL20.glUniform4fv(loc(march, "HazeB"), f.hazeB);
-        Vector3f sun = sunDir();
+        SmokeProbe.Snapshot sn = frameSnap;
+        GL20.glUniform3f(loc(march, "RoomOrigin"), (float) (sn.roomX() - eye.x), (float) (sn.roomY() - eye.y), (float) (sn.roomZ() - eye.z));
+        GL20.glUniform3f(loc(march, "RoomSize"), sn.roomIds() != null ? SmokeProbe.ROOM_X : 0, SmokeProbe.ROOM_Y, SmokeProbe.ROOM_Z);
+        GL20.glUniform1fv(loc(march, "RoomExt"), sn.roomExt());
+        Vector3f sun = new Vector3f(LIGHT[0], LIGHT[1], 0).normalize();
         GL20.glUniform4f(loc(march, "SunDir"), sun.x(), sun.y(), sun.z(), LIGHT[2]);
         GL20.glUniform3f(loc(march, "SunLight"), LIGHT[3], LIGHT[4], LIGHT[5]);
         GL20.glUniform3f(loc(march, "SkyLight"), LIGHT[6], LIGHT[7], LIGHT[8]);
-        GL20.glUniform3f(loc(march, "DustAlbedo"), f.dustW[0], f.dustW[1], f.dustW[2]);
+        GL20.glUniform3f(loc(march, "DustAlbedo"), DUST[0], DUST[1], DUST[2]);
         GL20.glUniform1f(loc(march, "Frame"), (float) (frames % 1024));
-        GL20.glUniform1f(loc(march, "Mode"), mode);
         GL20.glUniform4f(loc(march, "Air"), AIR[0], AIR[1], AIR[2], AIR[3]);
         GL20.glUniform3f(loc(march, "AirSky"), AIR[4], AIR[5], AIR[6]);
         GL20.glUniform4f(loc(march, "AirFog"), AIR[7], AIR[8], AIR[9], AIR[10]);
         GL20.glUniform1f(loc(march, "Shown"), 1);
         drawQuad();
         unbind3D(10, 11, 12, 13);
+        unbindBuffers();
+    }
+
+    /** Top of the flat bricks (relative to the origin): the flat puffs' reach plus a cell. */
+    private static double flatTop(SmokeProbe.Built b) {
+        double top = -1e9;
+        int[] lv = b.set().level();
+        float[] p = b.puffs();
+        for (int i = 0; i < b.count(); i++) {
+            if ((lv[i] & 16) == 0) continue;
+            int o = i * PuffLedger.STRIDE;
+            top = Math.max(top, p[o + PuffLedger.Y] + Bricks.REACH * p[o + PuffLedger.SV] + Bricks.cell(lv[i] & 15));
+        }
+        return top - b.set().oy();
     }
 
     private static void resolvePass(Matrix4f inv, Matrix4f vp, Vec3 eye) {
@@ -716,15 +452,22 @@ public final class ProbePass {
         GlStateManager._disableBlend();
     }
 
+    private static long lastReduce;
+
+    /** Once a second: the march's counters (samples per ray, reads per sample) read back a second late without waiting. */
     private static void reducePass() {
-        // read the previous reduction (a second old) without waiting, then reduce this frame
+        long nowNs = System.nanoTime();
+        if (nowNs - lastReduce < 1_000_000_000L) return;
+        lastReduce = nowNs;
         if (pboPending) {
             GlStateManager._glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, pbo);
             ByteBuffer b = GL15.glMapBuffer(GL21.GL_PIXEL_PACK_BUFFER, GL15.GL_READ_ONLY);
             if (b != null) {
                 FloatBuffer v = b.order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer();
-                float sumShare = v.get(0), count = v.get(1);
-                nearShare = count > 0 ? sumShare / count : -1;
+                float sum = v.get(0), count = v.get(1), rd = v.get(2), max = v.get(3);
+                samplesMean = count > 0 ? sum / count : -1;
+                samplesMax = count > 0 ? max : -1;
+                readsPerSample = sum > 0 ? rd / sum : -1;
                 GL15.glUnmapBuffer(GL21.GL_PIXEL_PACK_BUFFER);
             }
             GlStateManager._glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, 0);
@@ -755,40 +498,36 @@ public final class ProbePass {
         uploadBytes += ids.length;
     }
 
-    /** Once a second: the stats line the probe harness parses. */
-    private static void second(SmokeProbe.Snapshot snap, Frame f) {
+    private static long framesAtSecond;
+
+    /** Once a second: the stats line the probe harness parses (counters of smoke-options section 9). */
+    private static void second(SmokeProbe.Snapshot snap) {
         long now = System.nanoTime();
         if (lastSecond == 0) lastSecond = now;
         if (now - lastSecond < 1_000_000_000L) return;
         double secs = (now - lastSecond) / 1e9;
         lastSecond = now;
-        long fr = Math.max(1, framesInSecond());
-        for (Timer t : new Timer[] {FILL, FROXEL, MARCH, HAZE_T, COMPOSITE}) t.second();
-        double cpu = SmokeProbe.takeWorkerMs() / fr;
+        long fr = Math.max(1, frames - framesAtSecond);
+        framesAtSecond = frames;
+        for (Timer t : new Timer[] {SPLAT, MARCH, COMPOSITE}) t.second();
+        double worker = SmokeProbe.takeWorkerMs(), build = SmokeProbe.takeBuildMs();
         long steps = SmokeProbe.takeSteps();
         double upload = uploadBytes / 1024.0 / fr;
         uploadBytes = 0;
-        lastPuffs = snap.count();
+        Bricks.Set s = snap.built().set();
         Incoming.LOG.info(String.format(Locale.ROOT,
-                "[smoke-probe] t=%.1f puffs=%d nearShare=%.3f gridShare=%.3f clipmapFillMs=%.3f froxelMs=%.3f marchMs=%.3f hazeMs=%.3f cpuMs=%.3f uploadKB=%.1f vramMB=%.1f"
-                        + " (clip=%d froxel=%d haze=%d steps=%d composeMs=%.3f fps=%.0f hMax=%.2f dMin=%.0f strikes=%d)",
-                BlastTime.ticks() / 20.0, snap.count(), nearShare, f.eAll > 0 ? f.eClip / f.eAll : -1, FILL.mean, FROXEL.mean, MARCH.mean, HAZE_T.mean, cpu, upload, vramMB(), f.inClip,
-                f.inFroxel, f.hazeCount, steps, COMPOSITE.mean, fr / secs, f.hMax, f.dMin, SmokeProbe.strikes()));
+                "[smoke-probe] t=%.1f puffs=%d bricks=%d cells=%d lists=%d bias=%d splats=%d samplesMean=%.1f samplesMax=%.0f readsPerSample=%.2f"
+                        + " splatMs=%.3f marchMs=%.3f composeMs=%.3f workerMsPerS=%.1f buildMsPerS=%.1f uploadKB=%.1f vramMB=%.1f steps=%d fps=%.0f strikes=%d",
+                BlastTime.ticks() / 20.0, snap.count(), s.count(), s.cells(), s.listCount(), s.bias(), splats, samplesMean, samplesMax, readsPerSample,
+                SPLAT.mean, MARCH.mean, COMPOSITE.mean, worker / secs, build / secs, upload, vramMB(s), steps, fr / secs, SmokeProbe.strikes()));
+        splats = 0;
     }
 
-    private static long framesAtSecond;
-
-    private static long framesInSecond() {
-        long n = frames - framesAtSecond;
-        framesAtSecond = frames;
-        return n;
-    }
-
-    static double vramMB() {
-        double clipB = (double) CELLS * CELLS * STACK * 4, froxB = (double) FX * FY * FZ * 8, occ = 128.0 * 128 * 128;
-        double rooms = SmokeProbe.ROOM_X * SmokeProbe.ROOM_Y * SmokeProbe.ROOM_Z, noiseB = 32.0 * 32 * 32;
-        double targets = (double) w2 * h2 * 8 * 4;
-        return (clipB + froxB + occ + rooms + noiseB + targets) / (1024 * 1024);
+    static double vramMB(Bricks.Set s) {
+        double atlasB = (double) AX * AY * atlasZ * Bricks.TEX * Bricks.TEX * Bricks.TEX * 8;
+        double bufs = s.count() * (32.0 + 16) + s.listCount() * 4.0 + s.capacity() * 20.0 + (double) s.level().length * 36;
+        double fixed = 128.0 * 128 * 128 * 3 + SmokeProbe.ROOM_X * SmokeProbe.ROOM_Y * SmokeProbe.ROOM_Z + (double) w2 * h2 * 8 * 4;
+        return (atlasB + bufs + fixed) / (1024 * 1024);
     }
 
     // --- GL plumbing ---
@@ -826,26 +565,14 @@ public final class ProbePass {
     }
 
     private static void drawQuad() {
-        GL20.glDisableVertexAttribArray(1);
-        GL20.glDisableVertexAttribArray(2);
         GL11.glDrawArrays(GL11.GL_TRIANGLE_STRIP, 0, 4);
-        GL20.glEnableVertexAttribArray(1);
-        GL20.glEnableVertexAttribArray(2);
     }
 
     private static double floorMod(double v, double m) {
         return v - Math.floor(v / m) * m;
     }
 
-    private static Vector3f sunDir() {
-        return new Vector3f(LIGHT[0], LIGHT[1], 0).normalize();
-    }
-
-    /**
-     * The frame's sun and sky as the young cloud's volume takes them, so the crossfade changes no light: sun from
-     * {@code NukePall.sun}; sky on matter in the open as {@code SmokeFrame} sets the hero's (the open-sky light map, linear,
-     * less the sun on a white horizontal wall, at least a tenth of it).
-     */
+    /** The frame's sun and sky as the young cloud's volume takes them (NukePall.sun; the hero's sky on matter in the open). */
     private static void light(ClientLevel level, Vec3 eye, float partial) {
         float[] sun = new float[6];
         ua.zentix.incoming.client.nuclear.NukePall.sun(level, eye, partial, sun);
@@ -861,14 +588,13 @@ public final class ProbePass {
 
     private static boolean init() {
         try {
-            if (!GL.getCapabilities().OpenGL32) throw new IllegalStateException("needs OpenGL 3.2");
-            String common = text("common.glsl");
-            fill = program("fill.vsh", "fill.fsh", common);
-            froxel = program("froxel.vsh", "froxel.fsh", common);
-            march = program("quad.vsh", "march.fsh", common);
-            resolve = program("quad.vsh", "resolve.fsh", common);
-            composite = program("quad.vsh", "composite.fsh", common);
-            reduce = program("quad.vsh", "reduce.fsh", common);
+            if (!GL.getCapabilities().OpenGL43) throw new IllegalStateException("needs OpenGL 4.3 (compute, storage buffers)");
+            String common = text("common.glsl"), bricks = text("bricks.glsl");
+            splat = computeProgram("splat.csh", common, bricks);
+            march = program("quad.vsh", "march.fsh", common, bricks);
+            resolve = program("quad.vsh", "resolve.fsh", common, bricks);
+            composite = program("quad.vsh", "composite.fsh", common, bricks);
+            reduce = program("quad.vsh", "reduce.fsh", common, bricks);
             vao = GL30.glGenVertexArrays();
             GlStateManager._glBindVertexArray(vao);
             quad = GL15.glGenBuffers();
@@ -876,39 +602,19 @@ public final class ProbePass {
             GL15.glBufferData(GL15.GL_ARRAY_BUFFER, new float[] {0, 0, 1, 0, 0, 1, 1, 1}, GL15.GL_STATIC_DRAW);
             GL20.glEnableVertexAttribArray(0);
             GL20.glVertexAttribPointer(0, 2, GL11.GL_FLOAT, false, 8, 0);
-            instances = GL15.glGenBuffers();
-            GlStateManager._glBindBuffer(GL15.GL_ARRAY_BUFFER, instances);
-            GL15.glBufferData(GL15.GL_ARRAY_BUFFER, 4096, GL15.GL_STREAM_DRAW);
-            GL20.glEnableVertexAttribArray(1);
-            GL20.glEnableVertexAttribArray(2);
-            GL20.glVertexAttribPointer(1, 4, GL11.GL_FLOAT, false, INST * 4, 0);
-            GL20.glVertexAttribPointer(2, 4, GL11.GL_FLOAT, false, INST * 4, 16);
-            GL33.glVertexAttribDivisor(1, 1);
-            GL33.glVertexAttribDivisor(2, 1);
             GlStateManager._glBindVertexArray(0);
             BufferUploader.invalidate();
-            clip = texture3D(CELLS, CELLS, STACK, GL30.GL_RG16F, GL30.GL_RG, GL11.GL_LINEAR, GL12.GL_CLAMP_TO_EDGE);
-            froxels = texture3D(FX, FY, FZ, GL30.GL_RGBA16F, GL11.GL_RGBA, GL11.GL_LINEAR, GL12.GL_CLAMP_TO_EDGE);
-            roomTex = texture3D(SmokeProbe.ROOM_X, SmokeProbe.ROOM_Z, SmokeProbe.ROOM_Y, GL30.GL_R8, GL11.GL_RED, GL11.GL_NEAREST, GL12.GL_CLAMP_TO_EDGE);
-            byte[] nz = ProbeMath.noise();
+            puffBuf = GL15.glGenBuffers();
+            scaleBuf = GL15.glGenBuffers();
+            brickBuf = GL15.glGenBuffers();
+            listBuf = GL15.glGenBuffers();
+            keyBuf = GL15.glGenBuffers();
+            slotBuf = GL15.glGenBuffers();
+            metaBuf = GL15.glGenBuffers();
+            roomTex = texture3D(SmokeProbe.ROOM_X, SmokeProbe.ROOM_Z, SmokeProbe.ROOM_Y);
+            byte[] nz = BrickNoise.volume();
             noise = noiseTexture(nz);
-            keep = (float) ProbeMath.keepBall(nz);
-            keepDisc = (float) ProbeMath.keepDisc(nz);
-            capKeep = (float) ProbeMath.capKeep(nz, SmokeProbe.TORUS_ROLLED);
-            fillFbo = GL30.glGenFramebuffers();
-            GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, fillFbo);
-            // every slice zero once: guard slices stay zero, filled slices are cleared when written
-            GlStateManager._clearColor(0, 0, 0, 0);
-            for (int s = 0; s < STACK; s++) {
-                GL30.glFramebufferTextureLayer(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, clip, 0, s);
-                if (s == 0 && GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER) != GL30.GL_FRAMEBUFFER_COMPLETE)
-                    throw new IllegalStateException("3D slice target incomplete: " + GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER));
-                GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
-            }
-            for (int s = 0; s < FZ; s++) {
-                GL30.glFramebufferTextureLayer(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, froxels, 0, s);
-                GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
-            }
+            keepTex = keepTexture(BrickNoise.keep(nz));
             marchFbo = GL30.glGenFramebuffers();
             resolveFbo = GL30.glGenFramebuffers();
             reduceFbo = GL30.glGenFramebuffers();
@@ -920,7 +626,7 @@ public final class ProbePass {
             GL15.glBufferData(GL21.GL_PIXEL_PACK_BUFFER, 16, GL15.GL_STREAM_READ);
             GlStateManager._glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, 0);
             ready = true;
-            Incoming.LOG.info("[smoke-probe] renderer ready: {} {}", GL11.glGetString(GL11.GL_RENDERER), GL11.glGetString(GL11.GL_VERSION));
+            Incoming.LOG.info("[smoke-probe] renderer ready (P2 world bricks): {} {}", GL11.glGetString(GL11.GL_RENDERER), GL11.glGetString(GL11.GL_VERSION));
             return true;
         } catch (RuntimeException | IOException e) {
             failed = true;
@@ -935,7 +641,7 @@ public final class ProbePass {
         w2 = w;
         h2 = h;
         marchColor = texture2D(w, h, GL30.GL_RGBA16F, GL11.GL_LINEAR);
-        marchStats = texture2D(w, h, GL30.GL_RGBA16F, GL11.GL_NEAREST);
+        marchStats = texture2D(w, h, GL30.GL_RGBA32F, GL11.GL_NEAREST);
         history[0] = texture2D(w, h, GL30.GL_RGBA16F, GL11.GL_LINEAR);
         history[1] = texture2D(w, h, GL30.GL_RGBA16F, GL11.GL_LINEAR);
         int prev = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
@@ -959,28 +665,27 @@ public final class ProbePass {
         return t;
     }
 
-    private static int texture3D(int w, int h, int d, int internal, int format, int filter, int wrap) {
+    /** R8 3D texture, zero, nearest. */
+    private static int texture3D(int w, int h, int d) {
         int t = GL11.glGenTextures();
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, t);
-        GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_MIN_FILTER, filter);
-        GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_MAG_FILTER, filter);
-        GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_WRAP_S, wrap);
-        GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_WRAP_T, wrap);
-        GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL12.GL_TEXTURE_WRAP_R, wrap);
+        GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+        GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+        for (int p : new int[] {GL11.GL_TEXTURE_WRAP_S, GL11.GL_TEXTURE_WRAP_T, GL12.GL_TEXTURE_WRAP_R})
+            GL11.glTexParameteri(GL12.GL_TEXTURE_3D, p, GL12.GL_CLAMP_TO_EDGE);
         GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL12.GL_TEXTURE_MAX_LEVEL, 0);
-        // byte textures start zero; float ones are cleared slice by slice through the fill target
-        ByteBuffer zero = internal == GL30.GL_R8 ? MemoryUtil.memCalloc(w * h * d) : null;
+        ByteBuffer zero = MemoryUtil.memCalloc(w * h * d);
         GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
-        GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, internal, w, h, d, 0, format, zero != null ? GL11.GL_UNSIGNED_BYTE : GL30.GL_HALF_FLOAT, zero);
+        GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30.GL_R8, w, h, d, 0, GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, zero);
         GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
-        if (zero != null) MemoryUtil.memFree(zero);
+        MemoryUtil.memFree(zero);
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, 0);
         return t;
     }
 
-    /** The probe's tiling value noise ({@link ProbeMath#noise}), R8. */
+    /** The brick noise ({@link BrickNoise#volume}), RG8, tiling, trilinear. */
     private static int noiseTexture(byte[] v) {
-        int n = ProbeMath.NOISE_N;
+        int n = BrickNoise.N;
         ByteBuffer b = MemoryUtil.memAlloc(v.length);
         b.put(v).flip();
         int t = GL11.glGenTextures();
@@ -990,9 +695,25 @@ public final class ProbePass {
         for (int p : new int[] {GL11.GL_TEXTURE_WRAP_S, GL11.GL_TEXTURE_WRAP_T, GL12.GL_TEXTURE_WRAP_R}) GL11.glTexParameteri(GL12.GL_TEXTURE_3D, p, GL11.GL_REPEAT);
         GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL12.GL_TEXTURE_MAX_LEVEL, 0);
         GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
-        GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30.GL_R8, n, n, n, 0, GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, b);
+        GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30.GL_RG8, n, n, n, 0, GL30.GL_RG, GL11.GL_UNSIGNED_BYTE, b);
         GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, 0);
+        MemoryUtil.memFree(b);
+        return t;
+    }
+
+    /** The erosion's keep table ({@link BrickNoise#keep}), R32F, density along x, octave spread along y. */
+    private static int keepTexture(float[] k) {
+        FloatBuffer b = MemoryUtil.memAllocFloat(k.length);
+        b.put(k).flip();
+        int t = GlStateManager._genTexture();
+        GlStateManager._bindTexture(t);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_R32F, BrickNoise.KEEP_V, BrickNoise.KEEP_S, 0, GL11.GL_RED, GL11.GL_FLOAT, b);
+        GlStateManager._bindTexture(0);
         MemoryUtil.memFree(b);
         return t;
     }
@@ -1004,21 +725,33 @@ public final class ProbePass {
         }
     }
 
-    private static int program(String vsh, String fsh, String common) throws IOException {
-        int v = shader(GL20.GL_VERTEX_SHADER, text(vsh).replace("#include common", common), vsh);
-        int f = shader(GL20.GL_FRAGMENT_SHADER, text(fsh).replace("#include common", common), fsh);
+    private static String source(String file, String common, String bricks) throws IOException {
+        return text(file).replace("#include common", common).replace("#include bricks", bricks);
+    }
+
+    private static int program(String vsh, String fsh, String common, String bricks) throws IOException {
+        int v = shader(GL20.GL_VERTEX_SHADER, source(vsh, common, bricks), vsh);
+        int f = shader(GL20.GL_FRAGMENT_SHADER, source(fsh, common, bricks), fsh);
         int p = GL20.glCreateProgram();
         GL20.glAttachShader(p, v);
         GL20.glAttachShader(p, f);
         GL20.glBindAttribLocation(p, 0, "Corner");
-        GL20.glBindAttribLocation(p, 1, "Puff");
-        GL20.glBindAttribLocation(p, 2, "Matter");
         GL30.glBindFragDataLocation(p, 0, "fragColor");
         GL30.glBindFragDataLocation(p, 1, "fragStats");
         GL20.glLinkProgram(p);
         if (GL20.glGetProgrami(p, GL20.GL_LINK_STATUS) == 0) throw new IllegalStateException("link " + fsh + ": " + GL20.glGetProgramInfoLog(p));
         GL20.glDeleteShader(v);
         GL20.glDeleteShader(f);
+        return p;
+    }
+
+    private static int computeProgram(String csh, String common, String bricks) throws IOException {
+        int c = shader(GL43.GL_COMPUTE_SHADER, source(csh, common, bricks), csh);
+        int p = GL20.glCreateProgram();
+        GL20.glAttachShader(p, c);
+        GL20.glLinkProgram(p);
+        if (GL20.glGetProgrami(p, GL20.GL_LINK_STATUS) == 0) throw new IllegalStateException("link " + csh + ": " + GL20.glGetProgramInfoLog(p));
+        GL20.glDeleteShader(c);
         return p;
     }
 
@@ -1039,7 +772,6 @@ public final class ProbePass {
         private double sum;
         private int n;
         double mean;
-        private long lastDue;
 
         int begin() {
             if (q[0] == 0) for (int i = 0; i < q.length; i++) q[i] = GL15.glGenQueries();
@@ -1064,14 +796,6 @@ public final class ProbePass {
                 n++;
                 issued[i] = false;
             }
-        }
-
-        /** Once a second: true for the frame that measures a once-a-second pass. */
-        boolean due() {
-            long now = System.nanoTime();
-            if (now - lastDue < 1_000_000_000L) return false;
-            lastDue = now;
-            return true;
         }
 
         void second() {

@@ -1,0 +1,126 @@
+package ua.zentix.incoming.client.fx.probe;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.HashMap;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * The world bricks ({@link Bricks}, smoke-options section 2): levels by the puff's own size, ancestors to the top, each
+ * brick's list, and a CPU mirror of {@code splat.csh} (gather, restriction from children) holding every puff's extinction at
+ * every level of the pyramid.
+ */
+class BricksTest {
+    static float[] puffs(double[]... rows) {
+        float[] p = new float[rows.length * PuffLedger.STRIDE];
+        for (int i = 0; i < rows.length; i++) {
+            double[] r = rows[i];
+            int o = i * PuffLedger.STRIDE;
+            p[o + PuffLedger.X] = (float) r[0];
+            p[o + PuffLedger.Y] = (float) r[1];
+            p[o + PuffLedger.Z] = (float) r[2];
+            p[o + PuffLedger.SH] = (float) r[3];
+            p[o + PuffLedger.SV] = (float) r[4];
+            p[o + PuffLedger.FINE] = (float) r[5];
+        }
+        return p;
+    }
+
+    @Test
+    void levelFollowsTheMattersOwnSize() {
+        assertEquals(0, Bricks.levelOf(0.6, 0.6, 0));
+        assertEquals(2, Bricks.levelOf(4, 4, 0));
+        assertEquals(3, Bricks.levelOf(8, 9, 0));
+        // a flat ground ring: horizontal cell 2 sigma_v (vertical cell a quarter of it)
+        assertEquals(2 | 16, Bricks.levelOf(40, 1.2, 0));
+        assertEquals(Bricks.TOP, Bricks.levelOf(1e5, 1e5, 0));
+    }
+
+    @Test
+    void everyBrickHasItsAncestorsToTheTop() {
+        Bricks.Set s = Bricks.build(puffs(new double[] {100, 70, -40, 1.5, 1.5, 10}, new double[] {130, 90, -20, 12, 10, 50}), 2);
+        Map<String, Integer> at = new HashMap<>();
+        int[] b = s.bricks();
+        for (int i = 0; i < s.count(); i++) at.put(b[i * 8] + "," + b[i * 8 + 1] + "," + b[i * 8 + 2] + "," + b[i * 8 + 3], i);
+        for (int i = 0; i < s.count(); i++) {
+            int l = b[i * 8 + 3] & 15;
+            if (l == Bricks.TOP) continue;
+            String parent = Math.floorDiv(b[i * 8], 2) + "," + Math.floorDiv(b[i * 8 + 1], 2) + "," + Math.floorDiv(b[i * 8 + 2], 2) + "," + (b[i * 8 + 3] + 1);
+            assertTrue(at.containsKey(parent), "parent of " + i);
+        }
+        // slots ordered by level
+        for (int i = 1; i < s.count(); i++) assertTrue((b[i * 8 + 3] & 15) >= (b[(i - 1) * 8 + 3] & 15));
+    }
+
+    @Test
+    void splatHoldsEveryPuffsExtinctionAtEveryLevel() {
+        double[][] rows = {{100, 70, -40, 1.5, 1.5, 10}, {103, 72, -38, 3, 2.5, 20}, {130, 90, -20, 12, 10, 50}, {90, 66, -30, 30, 2, 40}};
+        Bricks.Set s = Bricks.build(puffs(rows), rows.length);
+        float[][] atlas = splat(s, puffs(rows));
+        double total = 0;
+        for (double[] r : rows) total += r[5];
+        // per level, the mass of the bricks' interiors of each shape adds to the matter of that shape (puffs 0-2 cubic, 3 flat)
+        double cubic = rows[0][5] + rows[1][5] + rows[2][5], flat = rows[3][5];
+        for (int l = 0; l <= Bricks.TOP; l++) {
+            double[] m = new double[2];
+            boolean[] any = new boolean[2];
+            for (int i = 0; i < s.count(); i++) {
+                int ls = s.bricks()[i * 8 + 3];
+                if ((ls & 15) != l) continue;
+                int shape = ls >> 4;
+                any[shape] = true;
+                double c = Bricks.cell(l), vol = c * c * c / (shape == 1 ? Bricks.FLAT : 1);
+                for (int z = 1; z <= 8; z++)
+                    for (int y = 1; y <= 8; y++)
+                        for (int x = 1; x <= 8; x++) m[shape] += atlas[i][((z * 10 + y) * 10 + x)] * vol;
+            }
+            // a level from the coarsest puff's own up holds all of its shape
+            if (l >= 4 && any[0]) assertEquals(cubic, m[0], cubic * 0.01, "cubic level " + l);
+            if (l >= 3 && any[1]) assertEquals(flat, m[1], flat * 0.01, "flat level " + l);
+        }
+        assertTrue(total > 0);
+    }
+
+    /** CPU mirror of splat.csh: dust extinction only. */
+    static float[][] splat(Bricks.Set s, float[] p) {
+        int n = s.count();
+        float[][] atlas = new float[n][1000];
+        int[] b = s.bricks();
+        Map<String, Integer> at = new HashMap<>();
+        for (int i = 0; i < n; i++) at.put(b[i * 8] + "," + b[i * 8 + 1] + "," + b[i * 8 + 2] + "," + b[i * 8 + 3], i);
+        for (int i = 0; i < n; i++) {
+            int ls = b[i * 8 + 3], l = ls & 15, shape = ls >> 4;
+            double ch = Bricks.cell(l), cv = shape == 1 ? ch / Bricks.FLAT : ch;
+            for (int tz = 0; tz < 10; tz++)
+                for (int ty = 0; ty < 10; ty++)
+                    for (int tx = 0; tx < 10; tx++) {
+                        int gx = b[i * 8] * 8 + tx - 1, gy = b[i * 8 + 1] * 8 + ty - 1, gz = b[i * 8 + 2] * 8 + tz - 1;
+                        double v = 0;
+                        Integer child = l > 0 ? at.get((gx >> 2) + "," + (gy >> 2) + "," + (gz >> 2) + "," + ((l - 1) | shape << 4)) : null;
+                        if (child != null) {
+                            for (int c = 0; c < 8; c++) {
+                                int fx = 2 * gx - (gx >> 2) * 8 + 1 + (c & 1), fy = 2 * gy - (gy >> 2) * 8 + 1 + (c >> 1 & 1), fz = 2 * gz - (gz >> 2) * 8 + 1 + (c >> 2 & 1);
+                                v += atlas[child][(fz * 10 + fy) * 10 + fx];
+                            }
+                            v /= 8;
+                        } else {
+                            double x0 = gx * ch, y0 = gy * cv, z0 = gz * ch;
+                            for (int k = 0; k < b[i * 8 + 5]; k++) {
+                                int j = s.list()[b[i * 8 + 4] + k], o = j * PuffLedger.STRIDE;
+                                double px = p[o] - s.ox(), py = p[o + 1] - s.oy(), pz = p[o + 2] - s.oz();
+                                double sh = p[o + PuffLedger.SH], sv = p[o + PuffLedger.SV];
+                                v += p[o + PuffLedger.FINE] * share(x0, x0 + ch, px, sh) * share(y0, y0 + cv, py, sv) * share(z0, z0 + ch, pz, sh) / (ch * cv * ch);
+                            }
+                        }
+                        atlas[i][(tz * 10 + ty) * 10 + tx] = (float) v;
+                    }
+        }
+        return atlas;
+    }
+
+    static double share(double a, double b, double c, double s) {
+        return 0.5 * (ProbeMath.erf((b - c) / (Math.sqrt(2) * s)) - ProbeMath.erf((a - c) / (Math.sqrt(2) * s)));
+    }
+}

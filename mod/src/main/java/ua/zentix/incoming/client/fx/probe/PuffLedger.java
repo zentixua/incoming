@@ -185,10 +185,16 @@ public final class PuffLedger {
      * {@link #puffs}.
      */
     public int snapshot(float[] out, long[] ids, long tick) {
+        return snapshot(out, ids, null, tick);
+    }
+
+    /** {@link #snapshot} with each strike's lag behind {@code tick} (s: its puffs are at its last step) into {@code lag}. */
+    public int snapshot(float[] out, long[] ids, double[] lag, long tick) {
         int n = 0, s = 0;
         for (Track t : tracks.values()) {
             boolean behind = !t.loaded || t.count > 0 && t.seed.born() + t.n * STEP_TICKS < tick - LAG;
             if (s < ids.length) ids[s] = behind ? BEHIND : t.seed.id();
+            if (lag != null && s < lag.length) lag[s] = Math.clamp((tick - (t.seed.born() + t.n * STEP_TICKS)) / 20.0, 0, LAG / 20.0);
             if (!t.loaded) {
                 s++;
                 continue;
