@@ -204,21 +204,26 @@ Decisions:
   the sun, held at least 3° above the horizon. Sky and ground light are not baked separately: `probeLight` takes them
   from the vertical grid's depths, as the young cloud's law does.
 
-Gate 1 on `old` (energy; roughness at 3 px, 1 px in brackets; P2 / main):
+Gate 1 on `old` after the review fixes (take p2j; energy; roughness at 3 px, 1 px in brackets; P2 / main):
 
 | View | Energy | Roughness |
 |---|---|---|
-| m90 60 | 28.9 / 18.8 | 0.978 (1.180) / 1.075 (1.447) |
-| m90 120 | 11.3 / 11.4 | 1.085 (1.144) / 1.179 (1.741) |
-| km1 60 | 7.2 / 6.0 | 0.930 (0.975) / 0.943 (1.059) |
-| km1 120 | 3.7 / 3.6 | 0.952 (0.978) / 1.015 (1.213) |
+| m90 60 | 20.2 / 18.8 | 1.033 (1.156) / 1.075 (1.447) |
+| m90 120 | 11.0 / 11.4 | 1.075 (1.121) / 1.179 (1.741) |
+| km1 60 | 6.4 / 6.0 | 0.925 (0.970) / 0.943 (1.059) |
+| km1 120 | 3.6 / 3.6 | 0.945 (0.979) / 1.015 (1.213) |
 
-- The lit top and shaded base add energy: at m90 60 it rose from 20.5 (round 2) to 28.9.
-- The silhouette roughness does not change, as a light change should not change it. The structure-scale gap stays as
-  recorded above.
-- Frames: `round3-light-sweep.jpg` (main, round-2 tap, sweep).
+- The first sweep take (p2i, before the review fixes) measured 28.9 at m90 60. Part of that was a dark rim along the
+  cloud's top. The empty-brick jump fix (the jump now stops at the flat bricks' top) removed the rim; p2j is the state
+  at the head.
+- Roughness is unchanged by the light, as expected. The structure-scale gap stays as recorded above.
+- Frames: `round3-light-sweep.jpg` (main, p2i, p2j), `round3-hill.jpg` (the ridge take, 2–60 s).
+  - The ridge hides the smoke below its edge.
+  - At 5 s the young soot cloud is near black (soot albedo 0.31, deep toward the sun). Compare it with main in the clips.
 - Reads per sample, llvmpipe at 1 km: 3.2 brick and noise reads plus the 2 sweep fetches.
 - GPU cost of the sweep: needs the laptop.
+- The paced raid cannot be taken on llvmpipe. At 60 strikes and 5800 bricks the splat and sweep took 3–4 s per build,
+  and no frame was due after 30 min. Its takes and clips need the laptop GPU.
 
 Clip scenes (`tools/smoke_probe/scenes.json`, takes marked `clip`), for the harness:
 
