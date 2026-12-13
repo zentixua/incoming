@@ -2,7 +2,7 @@
 // Froxel injection: one quad per puff over its screen footprint, for one depth slice.
 in vec2 Corner;
 in vec4 Puff;   // centre relative to the eye (m), sigma_h
-in vec4 Matter; // sigma_v, extinction, soot extinction, unused
+in vec4 Matter; // sigma_v, extinction, soot extinction, billow phase
 uniform mat4 ViewProj;
 uniform vec3 Forward;
 uniform vec2 ProjScale; // projection x and y scales (cot of the half angles)

@@ -1,7 +1,8 @@
 #version 150
 // Froxel injection: the slice's optical depth along the froxel's centre ray, exact in depth (erf), the lateral Gaussian
 // widened by the froxel's footprint; plus that depth times the puff's own sun transmittance, times its soot share and times
-// its whole optical depth along the sun's line through the slice (the slab the sun crosses: the light's "away" part).
+// its whole optical depth along the sun's line through the slice (the slab the sun crosses: the light's "away" part); the
+// puff's billows where it is densest on the ray.
 #include common
 in vec4 vPuff;
 in vec4 vMatter;
@@ -11,6 +12,9 @@ uniform vec2 Size;       // froxels across and down
 uniform vec2 Depths;     // this slice's view depths, m
 uniform float PixelAngle;// froxel lateral size per metre of depth
 uniform vec3 SunDir;
+uniform sampler3D Noise;
+uniform float Keep;     // the erosion's mean keep over a Gaussian disc (ProbeMath.keepDisc)
+uniform float Billows;  // 1 drawn; 0 the exact Gaussians (core_gl_check)
 out vec4 fragColor;
 
 void main() {
@@ -32,6 +36,9 @@ void main() {
     vec3 mid = dir * clamp(qb / qa, t0, t1);
     float toSun = probeRayTau(vMatter.y, mid, SunDir, vPuff.xyz, vPuff.w, vMatter.x, 0.0, 1.0e5);
     float across = probeRayTau(vMatter.y, mid - SunDir * 1.0e4, SunDir, vPuff.xyz, vPuff.w, vMatter.x, 0.0, 2.0e4);
+    // the puff's billows where it is densest on the ray, once the froxels resolve them (probeBillow)
+    vec3 u = (mid - vPuff.xyz) / vec3(vPuff.w, vMatter.x, vPuff.w);
+    tau *= probeBillow(Noise, u, vMatter.w, Billows * smoothstep(1.5, 3.0, min(vPuff.w, vMatter.x) / max(w, 1e-3)), Keep);
     float soot = vMatter.y > 0.0 ? vMatter.z / vMatter.y : 0.0;
     fragColor = vec4(tau, tau * exp(-toSun), tau * soot, tau * across);
 }

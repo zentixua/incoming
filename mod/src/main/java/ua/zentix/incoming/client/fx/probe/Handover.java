@@ -11,7 +11,7 @@ public final class Handover {
 
     /** Near clipmap levels: cell, m, and half extent, m. */
     public static final double[] CELL = {1, 2, 4}, REACH = {64, 128, 256};
-    /** Froxel rows over the view's height (its columns cover the width at the same size). */
+    /** Froxel rows over the view's height (512 columns over its width: square cells at 16:9; the frame takes the larger). */
     public static final int FROXEL_ROWS = 288;
     /** Froxel lateral size per metre of distance before the renderer's first frame: a 70 degree vertical field of view. */
     public static final double FROXEL_PER_M = froxelPerM(70);

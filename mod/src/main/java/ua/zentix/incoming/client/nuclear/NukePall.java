@@ -464,13 +464,6 @@ public final class NukePall {
     }
 
     /**
-     * Frame sun, sky and fires. Sun and sky light are linear ({@link PallLight}); a white horizontal wall under
-     * noon sun and sky is 1, like the top of a white block by day. Sky is Minecraft's drawn sky in linear space
-     * ({@link PallLight#SKY}: about a fifth of daylight at noon); sun supplies the rest to white: scattering removes sky blue
-     * from its beam, together they make white daylight. Sun light is its illumination of a white wall facing the sun; sky light
-     * is its illumination of a white wall under the whole sky.
-     */
-    /**
      * The sun of {@link #light} for the smoke matter probe (its matter is lit as the conventional volumes'): into {@code out}
      * sun x, y (z = 0), daylight, then sun light r, g, b (linear, white wall facing the sun). Changes no frame.
      */
@@ -483,6 +476,13 @@ public final class NukePall {
         System.arraycopy(s.sun, 0, out, 3, 3);
     }
 
+    /**
+     * Frame sun, sky and fires. Sun and sky light are linear ({@link PallLight}); a white horizontal wall under
+     * noon sun and sky is 1, like the top of a white block by day. Sky is Minecraft's drawn sky in linear space
+     * ({@link PallLight#SKY}: about a fifth of daylight at noon); sun supplies the rest to white: scattering removes sky blue
+     * from its beam, together they make white daylight. Sun light is its illumination of a white wall facing the sun; sky light
+     * is its illumination of a white wall under the whole sky.
+     */
     private static void light(ClientLevel level, Vec3 eye, float partial, PallPass.Frame f) {
         sky(level, eye, partial, litTop(partial), SKY);
         f.sun.set(SKY.sx, SKY.sy, 0, SKY.day);

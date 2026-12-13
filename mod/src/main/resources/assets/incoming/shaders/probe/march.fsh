@@ -1,6 +1,6 @@
 #version 150
 // Smoke matter probe: one march. Near: the clipmap (three levels in one texture, z stacked), gas occupancy and rooms,
-// world-space advected detail, smooth B-spline reconstruction within 30 m. Beyond the clipmap: the froxel slices, each
+// each puff's billows (filled with it), smooth B-spline reconstruction within 30 m. Beyond the clipmap: the froxel slices, each
 // an exact optical depth. Everywhere: the widest puffs in closed form (haze). One light model. Half resolution.
 #include common
 uniform sampler2D Depth;      // world distance along the view axis, m (sky 1e9)
@@ -8,7 +8,6 @@ uniform sampler3D Clip;       // RG16F: extinction, soot extinction (1/m); 128 x
 uniform sampler3D Froxel;     // RGBA16F: tau, tau * sun transmittance, tau * soot share, tau * depth across along the sun
 uniform sampler3D Occ;        // R8: gas-open share per block, toroidal 128^3
 uniform sampler3D RoomIds;    // R8: room id per block (0 outdoors)
-uniform sampler3D Noise;      // R8: tiling value noise, 32^3
 uniform mat4 InvViewProj;
 uniform vec3 Forward;
 uniform vec4 Level0;          // origin relative to the eye (m), cell (m)
@@ -29,11 +28,7 @@ uniform vec4 SunDir;           // toward the sun, daylight (NukePall's sun: the 
 uniform vec3 SunLight;         // linear sun light on a white wall facing it (PallSunLight)
 uniform vec3 SkyLight;         // linear sky light on matter in the open (HeroSky)
 uniform vec3 DustAlbedo;       // dust albedo w' of the drawn strikes (their young clouds' cap dust)
-uniform vec3 NoiseEye;        // eye position modulo the noise period
-uniform vec3 Wind;            // m/s, for the detail's advection
-uniform float Time;           // s
 uniform float Frame;
-uniform float Detail;         // 0 off, 1 on
 uniform vec4 ClipOuter;  // origin and cell of the outermost level holding matter
 uniform float ClipOn;          // 0: no clipmap matter, the near loop is skipped
 uniform float FroxelOn;        // 0: no froxel matter, the froxel loop is skipped
@@ -107,17 +102,6 @@ int roomAt(vec3 p) {
     return int(texelFetch(RoomIds, ivec3(c.x, c.z, c.y), 0).r * 255.0 + 0.5);
 }
 
-float noiseAt(vec3 p) {
-    // two phases of advection crossfaded (flow-map style): the pattern moves with the wind and never stretches
-    float period = 8.0;
-    float a = fract(Time / period);
-    float b = fract(Time / period + 0.5);
-    vec3 w = NoiseEye + p;
-    float na = texture(Noise, (w - Wind * a * period) / 32.0).r;
-    float nb = texture(Noise, (w - Wind * b * period + vec3(13.7, 5.1, 7.3)) / 32.0).r;
-    float wa = 1.0 - abs(2.0 * a - 1.0);
-    return mix(nb, na, wa);
-}
 
 // optical depth from p along d: four samples to 50 m (toward the sun), or two to 20 m (the other light paths)
 float depthAlong(vec3 p, vec3 d) {
@@ -133,13 +117,6 @@ float depthNear(vec3 p, vec3 d) {
     return clipAt(p + d * 3.0).x * 6.0 + clipAt(p + d * 12.0).x * 14.0;
 }
 
-// detail: value noise riding the wind, 32 m tiles near, 128 m tiles from 160 m on (presentation: billow-scale texture)
-float detailAt(vec3 p, float ts) {
-    float n = noiseAt(p);
-    float far = smoothstep(40.0, 160.0, ts);
-    if (far > 0.0) n = mix(n, noiseAt(p * 0.25), far);
-    return n;
-}
 
 float ign(vec2 px) {
     return fract(52.9829189 * fract(dot(px, vec2(0.06711056, 0.00583715))));
@@ -154,8 +131,6 @@ vec3 froxelLight(vec4 fx, vec3 dir) {
     return probeLight(fx.z / fx.x, DustAlbedo, toSun, away, toSun, away, dir, SunDir, SunLight, SkyLight);
 }
 
-// detail strength: extinction times 1 + DETAIL_AMP (2 n - 1), n the noise (presentation)
-const float DETAIL_AMP = 0.7;
 
 float froxelSlice(float depth) {
     return log(max(depth, FroxelDepth.x) / FroxelDepth.x) / FroxelDepth.z * FroxelSize.z;
@@ -208,11 +183,6 @@ void main() {
         if (room > 0) {
             ext = RoomExt[room];
             soot = 0.0;
-        } else if (Detail > 0.5 && ext > 0.0) {
-            float n = detailAt(p, ts);
-            float k = max(0.0, 1.0 + DETAIL_AMP * (2.0 * n - 1.0));
-            ext *= k;
-            soot *= k;
         }
         // froxel matter in front of the clipmap's end (big puffs near the eye)
         float s = froxelSlice(ts * along);
@@ -258,7 +228,6 @@ void main() {
         vec4 fx = texture(Froxel, vec3(uv, (si + 0.5) / FroxelSize.z)) * share;
         if (fx.x <= 0.0) continue;
         float ts = 0.5 * (a0 + a1) / along;
-        if (Detail > 0.5) fx *= max(0.0, 1.0 + DETAIL_AMP * (2.0 * detailAt(dir * ts, ts) - 1.0));
         vec3 light = froxelLight(fx, dir);
         float a = 1.0 - exp(-fx.x);
         L += T * a * light;

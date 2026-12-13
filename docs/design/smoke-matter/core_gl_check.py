@@ -180,6 +180,95 @@ check("fill holds the extinction", abs(total - want) / want < 2e-3, f"sum {total
 check("fill holds the soot", abs(vol[1:129, :, :, 1].sum() - 310) / 310 < 2e-3, f"{vol[1:129, :, :, 1].sum():.3f} vs 310")
 check("guard slices stay empty", vol[0].sum() == 0 and vol[129].sum() == 0, "slices 0 and 129")
 
+
+# ---------- 1b. billows: each puff eroded by the noise at its own size carries its extinction on average ----------
+def java_noise():
+    """ProbeMath.noise: java.util.Random(0x5EED5EED) lattice, the same value noise."""
+    seed = [(0x5EED5EED ^ 0x5DEECE66D) & ((1 << 48) - 1)]
+
+    def next_float():
+        seed[0] = (seed[0] * 0x5DEECE66D + 0xB) & ((1 << 48) - 1)
+        return (seed[0] >> 24) / float(1 << 24)
+
+    lat = np.array([next_float() for _ in range(512)], np.float32).reshape(8, 8, 8)  # [z][y][x]
+
+    def sm(t):
+        return t * t * (3 - 2 * t)
+
+    def value(x, y, z):
+        ix, iy, iz = np.floor(x).astype(int), np.floor(y).astype(int), np.floor(z).astype(int)
+        fx, fy, fz = sm(x - ix), sm(y - iy), sm(z - iz)
+        v = 0
+        for c in range(8):
+            dx, dy, dz = c & 1, (c >> 1) & 1, (c >> 2) & 1
+            w = (fx if dx else 1 - fx) * (fy if dy else 1 - fy) * (fz if dz else 1 - fz)
+            v = v + w * lat[(iz + dz) % 8, (iy + dy) % 8, (ix + dx) % 8]
+        return v
+
+    z, y, x = np.meshgrid(np.arange(32, dtype=np.float32), np.arange(32, dtype=np.float32), np.arange(32, dtype=np.float32), indexing="ij")
+    v = 0.65 * value(x / 4, y / 4, z / 4) + 0.35 * value(x / 2, y / 2, z / 2)
+    return np.round(np.clip(v, 0, 1) * 255).astype(np.uint8)
+
+
+def keep_ball(nz, dims=3):
+    rng = np.random.default_rng(7)
+    q = rng.random((4096, 3)) * 32 - 0.5
+    i = np.floor(q).astype(int)
+    f = q - i
+    vals = np.zeros(4096)
+    for c in range(8):
+        d = np.array([c & 1, (c >> 1) & 1, (c >> 2) & 1])
+        w = np.prod(np.where(d == 1, f, 1 - f), axis=1)
+        j = (i + d) % 32
+        vals += w * nz[j[:, 2], j[:, 1], j[:, 0]] / 255.0
+    r = np.arange(0.005, 6, 0.01)
+    gg = np.exp(-0.5 * r * r)
+    cut = 0.5 * (1 - vals)
+    e = np.clip((gg[:, None] - cut[None, :]) / np.maximum(1 - cut[None, :], 1e-3), 0, 1).mean(axis=1)
+    w = r ** (dims - 1)
+    return float((e * w).sum() / (gg * w).sum())
+
+
+real_noise_data = java_noise()
+real_noise = tex3d(32, 32, 32, g.GL_R8, g.GL_RED, g.GL_UNSIGNED_BYTE, real_noise_data.tobytes(), wrap=g.GL_REPEAT)
+KEEP = keep_ball(real_noise_data)
+KEEP_DISC = keep_ball(real_noise_data, 2)
+
+
+def billows(p, on):
+    g.glUseProgram(p)
+    g.glUniform1f(u(p, "Billows"), 1.0 if on else 0.0)
+    g.glUniform1f(u(p, "Keep"), KEEP_DISC if p == progs["froxel"] else KEEP)
+    g.glActiveTexture(g.GL_TEXTURE14)
+    g.glBindTexture(g.GL_TEXTURE_3D, real_noise)
+    g.glUniform1i(u(p, "Noise"), 14)
+    g.glActiveTexture(g.GL_TEXTURE0)
+
+
+# sixteen cap clumps (sigma 4 m horizontal, 3 m vertical: fully eroded on the 1 m cells) at different phases
+clumps = [[20 + 12 * (i % 8), 60.0 + 14 * (i // 8), 30 + 9 * i % 70, 4.0, 3.0, 100.0, 20.0, (i * 0.6180339887) % 1] for i in range(16)]
+billows(progs["fill"], True)
+fill_level(0, 1.0, clumps)
+vb = np.zeros((STACK, CELLS, CELLS, 2), np.float32)
+g.glBindTexture(g.GL_TEXTURE_3D, clip)
+g.glGetTexImage(g.GL_TEXTURE_3D, 0, g.GL_RG, g.GL_FLOAT, vb)
+billows(progs["fill"], False)
+fill_level(0, 1.0, clumps)
+vs = np.zeros((STACK, CELLS, CELLS, 2), np.float32)
+g.glGetTexImage(g.GL_TEXTURE_3D, 0, g.GL_RG, g.GL_FLOAT, vs)
+tb, ts_ = vb[1:129, :, :, 0].sum(), vs[1:129, :, :, 0].sum()
+check("billows: sixteen eroded clumps keep their extinction", abs(tb - ts_) / ts_ < 0.03, f"{tb:.1f} vs smooth {ts_:.1f} m^2 (keep {KEEP:.4f})")
+dense = vs[1:129, :, :, 0] > 0.5 * vs[1:129, :, :, 0].max()
+rough = float(np.std(vb[1:129, :, :, 0][dense] / vs[1:129, :, :, 0][dense]))
+holes = float((vb[1:129, :, :, 0][vs[1:129, :, :, 0] > 0.05 * vs[1:129, :, :, 0].max()] == 0).mean())
+check("billows: clumps are carved, not smooth", rough > 0.2 and holes > 0.1, f"core contrast {rough:.2f}, cut share of the outer body {holes:.2f}")
+one = [[64.0, 64.0, 64.0, 0.8, 0.8, 50.0, 0.0, 0.3]]
+billows(progs["fill"], True)
+fill_level(0, 1.0, one)
+g.glGetTexImage(g.GL_TEXTURE_3D, 0, g.GL_RG, g.GL_FLOAT, vb)
+billows(progs["fill"], False)
+check("billows: a clump the cells do not resolve stays exact", abs(vb[1:129, :, :, 0].sum() - 50) / 50 < 2e-3, f"sum {vb[1:129, :, :, 0].sum():.3f} vs 50")
+
 # ---------- 2. froxel injection: slices add to the exact ray depth ----------
 FX, FY, FZ, NEAR, FAR = 512, 288, 64, 1.0, 4096.0
 fov = math.radians(70)
@@ -266,6 +355,13 @@ got_b = inject([ball])[:, iy, ix, 0].sum()
 ball_t = list((turn @ np.array([0, 0, 500.0, 1]))[:3]) + ball[3:]
 got_t = inject([ball_t], vp=vp_t, fwd=fwd_t)[:, iy, ix, 0].sum()
 check("froxel injection does not depend on the view's heading and pitch", abs(got_t - got_b) / got_b < 5e-3, f"facing east, 30 deg up {got_t:.4f} vs {got_b:.4f}")
+# the same cap's billows in the froxels: carved on screen, the column's extinction kept over the cap within 5 %
+caps = [[(-60 + 40 * i), 0.0, 500.0, 6.0, 5.0, 3.0e3, 5.0e2, (i * 0.6180339887) % 1] for i in range(4)]
+smooth_sum = inject(caps)[..., 0].sum()
+billows(progs["froxel"], True)
+carved = inject(caps)
+billows(progs["froxel"], False)
+check("billows: froxel clumps keep their extinction", abs(carved[..., 0].sum() - smooth_sum) / smooth_sum < 0.05, f"{carved[..., 0].sum():.1f} vs smooth {smooth_sum:.1f}")
 fr = inject([grad])  # the far march below reads the Grad cap
 
 # ---------- 3. march: transmittance against exp(-tau) ----------
@@ -290,7 +386,7 @@ def march(haze=(), clip_on=True, froxel_on=True):
     g.glBindFramebuffer(g.GL_FRAMEBUFFER, mfbo)
     g.glViewport(0, 0, MW, MH)
     for unit, (t, name, kind) in enumerate([(depth, "Depth", g.GL_TEXTURE_2D), (clip, "Clip", g.GL_TEXTURE_3D), (froxels, "Froxel", g.GL_TEXTURE_3D),
-                                            (occ, "Occ", g.GL_TEXTURE_3D), (rooms, "RoomIds", g.GL_TEXTURE_3D), (noise, "Noise", g.GL_TEXTURE_3D)]):
+                                            (occ, "Occ", g.GL_TEXTURE_3D), (rooms, "RoomIds", g.GL_TEXTURE_3D)]):
         g.glActiveTexture(g.GL_TEXTURE0 + unit)
         g.glBindTexture(kind, t)
         g.glUniform1i(u(p, name), unit)
@@ -318,7 +414,6 @@ def march(haze=(), clip_on=True, froxel_on=True):
     g.glUniform3f(u(p, "SunLight"), 0.8, 0.78, 0.74)
     g.glUniform3f(u(p, "SkyLight"), 0.2, 0.22, 0.26)
     g.glUniform3f(u(p, "DustAlbedo"), 0.93, 0.93, 0.93)
-    g.glUniform1f(u(p, "Detail"), 0)
     g.glUniform1f(u(p, "Mode"), 0)
     # empty-space skipping: the whole level-2 box by default (as ProbePass with matter in level 2)
     g.glUniform4f(u(p, "ClipOuter"), *origins[2], 4)

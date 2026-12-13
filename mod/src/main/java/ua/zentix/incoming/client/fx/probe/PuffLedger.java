@@ -18,10 +18,13 @@ public final class PuffLedger {
     public static final double STEP = 0.25;
     public static final int STEP_TICKS = 5;
     /** Floats per puff in state rows and snapshots. */
-    public static final int STRIDE = 14;
-    /** Row fields; GH and GV are the puff's sigma growth, m/s (a freed puff keeps its young cloud's rates). */
+    public static final int STRIDE = 15;
+    /**
+     * Row fields; GH and GV are the puff's sigma growth, m/s (a freed puff keeps its young cloud's rates); NOISE is its own
+     * billow pattern's phase (0..1), fixed for its life.
+     */
     public static final int X = 0, Y = 1, Z = 2, SH = 3, SV = 4, SOOT = 5, FINE = 6, COARSE = 7, AGE = 8, RISE = 9, VY = 10, HEAVY = 11, GH = 12,
-            GV = 13;
+            GV = 13, NOISE = 14;
     /** Settling speeds per bin, m/s: soot, fine dust (10 um), coarse dust (100 um), Stokes. */
     static final double[] SETTLE = {0, 0.003, 0.30};
     /** Rise decay, s (est.). */
@@ -381,6 +384,7 @@ public final class PuffLedger {
                     int at = c == 0 ? o : count++ * STRIDE;
                     System.arraycopy(parent, 0, rows, at, STRIDE);
                     rows[at + X] += (c & 1) == 0 ? -off : off;
+                    rows[at + NOISE] = frac(parent[NOISE] + 0.25 * c);
                     rows[at + Z] += (c & 2) == 0 ? -off : off;
                 }
             }
@@ -432,6 +436,8 @@ public final class PuffLedger {
             rows[a + RISE] = wa * rows[a + RISE] + wb * rows[b + RISE];
             rows[a + GH] = wa * rows[a + GH] + wb * rows[b + GH];
             rows[a + GV] = wa * rows[a + GV] + wb * rows[b + GV];
+            // the merged puff shows the heavier one's billows
+            if (wb > wa) rows[a + NOISE] = rows[b + NOISE];
         }
 
         private static double sq(double v) {
@@ -505,8 +511,20 @@ public final class PuffLedger {
             if (skirtCoarse > 0) puffs.add(row(px, py, pz, ssh, ssv, 0, 0, skirtCoarse * w, 0, true));
         }
         double[] rows = new double[puffs.size() * STRIDE];
-        for (int i = 0; i < puffs.size(); i++) System.arraycopy(puffs.get(i), 0, rows, i * STRIDE, STRIDE);
+        for (int i = 0; i < puffs.size(); i++) {
+            System.arraycopy(puffs.get(i), 0, rows, i * STRIDE, STRIDE);
+            rows[i * STRIDE + NOISE] = phase(i, x, z);
+        }
         return new Seed(id, born, gameAtBorn, floor, rows);
+    }
+
+    /** Billow phase of puff {@code key} of a strike at (x, z): golden-ratio spread, the strike's place decorrelating strikes. */
+    public static double phase(double key, double x, double z) {
+        return frac(key * 0.6180339887 + x * 0.1370 + z * 0.3110);
+    }
+
+    static double frac(double v) {
+        return v - Math.floor(v);
     }
 
     /** Cap puff sigma as a share of the cap's (the ring carries the rest of the second moment). */

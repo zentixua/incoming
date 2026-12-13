@@ -1472,10 +1472,15 @@ public final class GroundDust {
      * other's paths back to their start.
      */
     public Object swapPaths(Object other) {
-        Path[][] was = paths;
-        paths = other == null ? new Path[ANNULI][SECTORS] : (Path[][]) other;
+        PathState was = new PathState(paths, preparedNode);
+        PathState next = other == null ? new PathState(new Path[ANNULI][SECTORS], -1) : (PathState) other;
+        paths = next.paths();
+        preparedNode = next.preparedNode();
         return was;
     }
+
+    /** One reader's clump paths and the node {@link #maintain} last prepared them to. */
+    record PathState(Path[][] paths, int preparedNode) {}
 
     /** Maximum path samples per {@link #PATH} step (sample step is clump half-width, at least one meter). */
     static final int PROBES = 16;

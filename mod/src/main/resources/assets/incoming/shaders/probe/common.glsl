@@ -102,3 +102,17 @@ vec3 probeLight(float sootShare, vec3 dustW, float toSun, float away, float up, 
     light += max(vertical, vec3(0.0));
     return w * light;
 }
+
+// billows of one puff (the young cloud's matter rows, hero.glsl matterAt): the Gaussian profile g at u (offset in the
+// puff's sigmas) eroded by the noise riding with the puff (tile 4 sigma: about eight billows across the cap, self-similar
+// growth; its phase the puff's own, fixed for life), divided by the erosion's mean keep over a ball (keep, ProbeMath.keepBall),
+// so the eroded puff carries its extinction. Returned as the factor on the smooth extinction; sharp (0..1) fades the
+// billows in while the cells resolve them (presentation: billows; the matter and where it is are the ledger's)
+float probeBillow(sampler3D noise, vec3 u, float phase, float sharp, float keep) {
+    if (sharp <= 0.0) return 1.0;
+    float g = exp(-min(0.5 * dot(u, u), 30.0));
+    float n = texture(noise, u * 0.25 + phase * vec3(7.31, 3.17, 5.71)).r;
+    float cut = 0.5 * (1.0 - n);
+    float e = clamp((g - cut) / max(1.0 - cut, 1e-3), 0.0, 1.0);
+    return mix(1.0, e / (max(g, 1e-6) * keep), sharp);
+}

@@ -71,4 +71,97 @@ public final class ProbeMath {
         u = Math.clamp(u, 0, 1);
         return u * u * (3 - 2 * u);
     }
+
+    /** The probe's noise tile, texels per side. */
+    public static final int NOISE_N = 32;
+
+    /**
+     * Tiling value noise {@link #NOISE_N}^3 (smoothed 8^3 lattice plus a 16^3 octave, deterministic seed), R8 values: the
+     * probe's detail and billow noise ({@code Noise} in the probe shaders).
+     */
+    public static byte[] noise() {
+        int n = NOISE_N;
+        float[] lattice = new float[8 * 8 * 8];
+        java.util.Random r = new java.util.Random(0x5EED5EEDL);
+        for (int i = 0; i < lattice.length; i++) lattice[i] = r.nextFloat();
+        byte[] b = new byte[n * n * n];
+        int k = 0;
+        for (int z = 0; z < n; z++)
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++) {
+                    float v = 0.65f * value(lattice, 8, x / 4f, y / 4f, z / 4f) + 0.35f * value(lattice, 8, x / 2f, y / 2f, z / 2f);
+                    b[k++] = (byte) Math.round(Math.clamp(v, 0, 1) * 255);
+                }
+        return b;
+    }
+
+    private static float value(float[] l, int m, float x, float y, float z) {
+        int ix = (int) Math.floor(x), iy = (int) Math.floor(y), iz = (int) Math.floor(z);
+        float fx = smooth(x - ix), fy = smooth(y - iy), fz = smooth(z - iz), v = 0;
+        for (int c = 0; c < 8; c++) {
+            int dx = c & 1, dy = (c >> 1) & 1, dz = (c >> 2) & 1;
+            float wgt = (dx == 0 ? 1 - fx : fx) * (dy == 0 ? 1 - fy : fy) * (dz == 0 ? 1 - fz : fz);
+            v += wgt * l[(Math.floorMod(iz + dz, m) * m + Math.floorMod(iy + dy, m)) * m + Math.floorMod(ix + dx, m)];
+        }
+        return v;
+    }
+
+    private static float smooth(float u) {
+        return u * u * (3 - 2 * u);
+    }
+
+    /** Billow erosion of a puff's profile (the young cloud's matter rows, {@code hero.glsl} heroErode with e = 0.5). */
+    public static final double ERODE = 0.5;
+
+    /** The profile base g (0..1) eroded by noise n (0..1): {@code hero.glsl} heroErode. */
+    public static double erode(double g, double n, double e) {
+        double cut = e * (1 - n);
+        return Math.clamp((g - cut) / Math.max(1 - cut, 1e-3), 0, 1);
+    }
+
+    /**
+     * The share of a Gaussian ball's matter the erosion keeps, on average over the probe's noise read trilinearly (the
+     * young cloud's HERO_KEEP_BALL for its own noise): the fill divides by it, so an eroded puff carries its extinction.
+     */
+    public static double keepBall(byte[] noise) {
+        return keep(noise, 3);
+    }
+
+    /**
+     * The same over a Gaussian disc: the froxels erode a puff where it is densest on each ray, so its column's profile
+     * across the screen is the eroded two-dimensional Gaussian.
+     */
+    public static double keepDisc(byte[] noise) {
+        return keep(noise, 2);
+    }
+
+    private static double keep(byte[] noise, int dims) {
+        int n = NOISE_N, samples = 4096;
+        double[] v = new double[samples];
+        java.util.Random r = new java.util.Random(7);
+        for (int i = 0; i < samples; i++) v[i] = trilinear(noise, n, r.nextDouble() * n, r.nextDouble() * n, r.nextDouble() * n);
+        double kept = 0, all = 0, dr = 0.01;
+        for (double x = dr / 2; x < 6; x += dr) {
+            double g = Math.exp(-0.5 * x * x), w = Math.pow(x, dims - 1) * dr, e = 0;
+            for (double nv : v) e += erode(g, nv, ERODE);
+            kept += w * e / samples;
+            all += w * g;
+        }
+        return kept / all;
+    }
+
+    private static double trilinear(byte[] t, int n, double x, double y, double z) {
+        // GL texel centres at i + 0.5
+        x -= 0.5;
+        y -= 0.5;
+        z -= 0.5;
+        int ix = (int) Math.floor(x), iy = (int) Math.floor(y), iz = (int) Math.floor(z);
+        double fx = x - ix, fy = y - iy, fz = z - iz, v = 0;
+        for (int c = 0; c < 8; c++) {
+            int dx = c & 1, dy = (c >> 1) & 1, dz = (c >> 2) & 1;
+            double wgt = (dx == 0 ? 1 - fx : fx) * (dy == 0 ? 1 - fy : fy) * (dz == 0 ? 1 - fz : fz);
+            v += wgt * (t[(Math.floorMod(iz + dz, n) * n + Math.floorMod(iy + dy, n)) * n + Math.floorMod(ix + dx, n)] & 0xFF) / 255.0;
+        }
+        return v;
+    }
 }

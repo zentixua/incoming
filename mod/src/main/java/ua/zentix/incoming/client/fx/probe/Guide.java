@@ -114,12 +114,13 @@ public final class Guide {
         double gh = rb == null || dt <= 0 ? PuffLedger.GROW_H : Math.max(0, (rb[pb + GSH] - ra[pa + GSH]) / dt);
         double gv = rb == null || dt <= 0 ? PuffLedger.GROW_V : Math.max(0, (rb[pb + GSV] - ra[pa + GSV]) / dt);
         double soot = v[GSOOT] * w, fine = v[GFINE] * w, coarse = v[GCOARSE] * w;
-        if (soot + fine > 0) n = row(out, n, v, soot, fine, 0, false, gh, gv);
-        if (coarse > 0) n = row(out, n, v, 0, 0, coarse, true, gh, gv);
+        double key = ra[pa + KEY];
+        if (soot + fine > 0) n = row(out, n, v, soot, fine, 0, false, gh, gv, key);
+        if (coarse > 0) n = row(out, n, v, 0, 0, coarse, true, gh, gv, key + 0.5);
         return n;
     }
 
-    private int row(double[][] out, int n, double[] v, double soot, double fine, double coarse, boolean heavy, double gh, double gv) {
+    private int row(double[][] out, int n, double[] v, double soot, double fine, double coarse, boolean heavy, double gh, double gv, double key) {
         double[] r = out[0];
         if ((n + 1) * PuffLedger.STRIDE > r.length) r = out[0] = Arrays.copyOf(r, Math.max(r.length * 2, (n + 1) * PuffLedger.STRIDE));
         int o = n * PuffLedger.STRIDE;
@@ -137,6 +138,7 @@ public final class Guide {
         r[o + PuffLedger.HEAVY] = heavy ? 1 : 0;
         r[o + PuffLedger.GH] = gh;
         r[o + PuffLedger.GV] = gv;
+        r[o + PuffLedger.NOISE] = PuffLedger.phase(key, x0, z0);
         return n + 1;
     }
 }

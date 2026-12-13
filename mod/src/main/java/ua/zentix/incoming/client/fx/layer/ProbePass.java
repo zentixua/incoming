@@ -22,6 +22,7 @@ import org.lwjgl.system.MemoryUtil;
 import ua.zentix.incoming.client.TickTime;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.fx.BlastTime;
+import ua.zentix.incoming.client.fx.probe.ProbeMath;
 import ua.zentix.incoming.client.fx.probe.GasCells;
 import ua.zentix.incoming.client.fx.probe.Handover;
 import ua.zentix.incoming.client.fx.probe.PuffLedger;
@@ -54,7 +55,7 @@ public final class ProbePass {
     /** Haze: puffs at least this wide go to the closed form, at most {@link #HAZE} of them. */
     static final double HAZE_SIGMA = 48;
     static final int HAZE = 32;
-    /** Floats per instance: centre (3), sigma_h, sigma_v, extinction, soot extinction, pad. */
+    /** Floats per instance: centre (3), sigma_h, sigma_v, extinction, soot extinction, billow phase. */
     static final int INST = 8;
     static final int SLAB = 16, FSLAB = 8;
     /** Resolve: weight of the current frame (history 0.85: a 180 degree turn is clean in ~15 frames). */
@@ -69,6 +70,10 @@ public final class ProbePass {
     private static int fill, froxel, march, resolve, composite, reduce;
     private static int vao, quad, instances;
     private static int clip, froxels, noise, roomTex;
+    /** The billow erosion's mean keep over a Gaussian ball for the probe's noise ({@link ProbeMath#keepBall}). */
+    private static float keep = 1;
+    /** The same over a Gaussian disc, for the froxels ({@link ProbeMath#keepDisc}). */
+    private static float keepDisc = 1;
     private static int fillFbo, marchFbo, resolveFbo, reduceFbo;
     private static int marchColor, marchStats, reduceTex, pbo;
     private static final int[] history = new int[2];
@@ -117,6 +122,7 @@ public final class ProbePass {
         SmokeProbe.Snapshot snap = SmokeProbe.snapshot();
         frameSnap = snap;
         uploadRooms(snap);
+        SmokeProbe.froxelPerM = froxelPerM(viewProjection);
         Frame f = collect(snap, eye, partial);
         light(level, eye, partial);
         // rooms hold the puffs' matter: none drawn before any strike's handover (the young cloud keeps its wall mask)
@@ -241,6 +247,7 @@ public final class ProbePass {
             double y = p[o + PuffLedger.Y] + p[o + PuffLedger.VY] * dtS - eye.y;
             double z = p[o + PuffLedger.Z] + p[o + PuffLedger.RISE] * dtS - eye.z;
             double sh = p[o + PuffLedger.SH] + p[o + PuffLedger.GH] * dtS, sv = p[o + PuffLedger.SV] + p[o + PuffLedger.GV] * dtS;
+            double noise = p[o + PuffLedger.NOISE];
             f.count++;
             f.dMin = Math.min(f.dMin, Math.sqrt(x * x + y * y + z * z));
             int level = -1;
@@ -254,22 +261,22 @@ public final class ProbePass {
                 double c = CELL[level];
                 double qx = x - f.origin[level][0], qy = y - f.origin[level][1], qz = z - f.origin[level][2];
                 int s0 = (int) Math.max(0, Math.floor((qy - 4 * sv - c) / c)), s1 = (int) Math.min(CELLS - 1, Math.floor((qy + 4 * sv + c) / c));
-                for (int b = s0 / SLAB; b <= s1 / SLAB; b++) put(f.slabs[level], f.slabCount[level], b, qx, qy, qz, sh, sv, e, soot);
+                for (int b = s0 / SLAB; b <= s1 / SLAB; b++) put(f.slabs[level], f.slabCount[level], b, qx, qy, qz, sh, sv, e, soot, noise);
                 f.inClip++;
                 f.outer = Math.max(f.outer, level);
                 continue;
             }
             if (sh >= HAZE_SIGMA) {
-                wide.add(new double[] {x, y, z, sh, sv, e, floorOf(s, seed) - eye.y, soot / e});
+                wide.add(new double[] {x, y, z, sh, sv, e, floorOf(s, seed) - eye.y, soot / e, noise});
                 continue;
             }
-            froxel(f, fwd, new double[] {x, y, z, sh}, new double[] {sv, e, 0, soot / e});
+            froxel(f, fwd, new double[] {x, y, z, sh}, new double[] {sv, e, noise, soot / e});
         }
         wide.sort((a, b) -> Double.compare(b[5], a[5]));
         for (int i = 0; i < wide.size(); i++) {
             double[] q = wide.get(i);
             if (i >= HAZE) {
-                froxel(f, fwd, new double[] {q[0], q[1], q[2], q[3]}, new double[] {q[4], q[5], 0, q[7]});
+                froxel(f, fwd, new double[] {q[0], q[1], q[2], q[3]}, new double[] {q[4], q[5], q[8], q[7]});
                 continue;
             }
             for (int c = 0; c < 4; c++) {
@@ -291,12 +298,12 @@ public final class ProbePass {
     }
 
     private static void froxel(Frame f, Vector3f fwd, double[] a, double[] b) {
-        double x = a[0], y = a[1], z = a[2], sh = a[3], sv = b[0], e = b[1], soot = b[3] * e;
+        double x = a[0], y = a[1], z = a[2], sh = a[3], sv = b[0], e = b[1], soot = b[3] * e, noise = b[2];
         double r = 3 * Math.max(sh, sv), depth = x * fwd.x() + y * fwd.y() + z * fwd.z();
         if (depth + r < FROXEL_NEAR) return;
         int s0 = (int) Math.max(0, Math.floor(slice(depth - r))), s1 = (int) Math.min(FZ - 1, Math.floor(slice(depth + r)));
         if (s0 > FZ - 1) return;
-        for (int k = s0 / FSLAB; k <= s1 / FSLAB; k++) put(f.fslabs, f.fslabCount, k, x, y, z, sh, sv, e, soot);
+        for (int k = s0 / FSLAB; k <= s1 / FSLAB; k++) put(f.fslabs, f.fslabCount, k, x, y, z, sh, sv, e, soot, noise);
         f.inFroxel++;
     }
 
@@ -308,7 +315,7 @@ public final class ProbePass {
         return FROXEL_NEAR * Math.exp(slice / (double) FZ * Math.log(FROXEL_FAR / FROXEL_NEAR));
     }
 
-    private static void put(float[][] slabs, int[] counts, int b, double x, double y, double z, double sh, double sv, double e, double soot) {
+    private static void put(float[][] slabs, int[] counts, int b, double x, double y, double z, double sh, double sv, double e, double soot, double noise) {
         float[] a = slabs[b];
         int n = counts[b];
         if (a == null) a = slabs[b] = new float[64 * INST];
@@ -321,7 +328,7 @@ public final class ProbePass {
         a[o + 4] = (float) sv;
         a[o + 5] = (float) e;
         a[o + 6] = (float) soot;
-        a[o + 7] = 0;
+        a[o + 7] = (float) noise;
         counts[b] = n + 1;
     }
 
@@ -363,6 +370,9 @@ public final class ProbePass {
         GlStateManager._blendFuncSeparate(GL11.GL_ONE, GL11.GL_ONE, GL11.GL_ONE, GL11.GL_ONE);
         GlStateManager._clearColor(0, 0, 0, 0);
         GL20.glUniform1f(GL20.glGetUniformLocation(fill, "Cells"), CELLS);
+        GL20.glUniform1f(GL20.glGetUniformLocation(fill, "Keep"), keep);
+        GL20.glUniform1f(GL20.glGetUniformLocation(fill, "Billows"), 1);
+        bind3D(14, noise, "Noise", fill);
         for (int k = 0; k < LEVELS; k++) {
             int[] at = upload(f.slabs[k], f.slabCount[k]);
             float c = (float) CELL[k];
@@ -380,6 +390,18 @@ public final class ProbePass {
                 GL31.glDrawArraysInstanced(GL11.GL_TRIANGLE_STRIP, 0, 4, n);
             }
         }
+        unbind3D(14);
+    }
+
+    /**
+     * The froxel's lateral size per metre of distance in this frame (field of view, zoom, aspect): the larger of a row and a
+     * column, so the handover's resolvability holds both ways on any screen. Set every frame, froxels drawn or not: the
+     * handover is decided before any puff of a strike is drawn.
+     */
+    static double froxelPerM(Matrix4f viewProjection) {
+        double sx = Math.sqrt(viewProjection.m00() * viewProjection.m00() + viewProjection.m10() * viewProjection.m10() + viewProjection.m20() * viewProjection.m20());
+        double sy = Math.sqrt(viewProjection.m01() * viewProjection.m01() + viewProjection.m11() * viewProjection.m11() + viewProjection.m21() * viewProjection.m21());
+        return Math.max(2.0 / (sy * FY), 2.0 / (sx * FX));
     }
 
     private static void injectFroxels(Frame f, Matrix4f viewProjection) {
@@ -400,9 +422,10 @@ public final class ProbePass {
         float sy = (float) Math.sqrt(viewProjection.m01() * viewProjection.m01() + viewProjection.m11() * viewProjection.m11() + viewProjection.m21() * viewProjection.m21());
         GL20.glUniform2f(GL20.glGetUniformLocation(froxel, "ProjScale"), sx, sy);
         GL20.glUniform1f(GL20.glGetUniformLocation(froxel, "PixelAngle"), 2f / (sy * FY));
-        // the handover's resolvability takes this frame's froxel size (field of view, zoom)
-        SmokeProbe.froxelPerM = 2.0 / (sy * FY);
         GL20.glUniform3f(GL20.glGetUniformLocation(froxel, "SunDir"), sun.x(), sun.y(), sun.z());
+        GL20.glUniform1f(GL20.glGetUniformLocation(froxel, "Keep"), keepDisc);
+        GL20.glUniform1f(GL20.glGetUniformLocation(froxel, "Billows"), 1);
+        bind3D(14, noise, "Noise", froxel);
         int depths = GL20.glGetUniformLocation(froxel, "Depths");
         for (int s = 0; s < FZ; s++) {
             int n = f.fslabCount[s / FSLAB];
@@ -415,6 +438,7 @@ public final class ProbePass {
             instanceAt(at[s / FSLAB]);
             GL31.glDrawArraysInstanced(GL11.GL_TRIANGLE_STRIP, 0, 4, n);
         }
+        unbind3D(14);
         GlStateManager._disableBlend();
     }
 
@@ -428,7 +452,6 @@ public final class ProbePass {
         bind3D(11, froxels, "Froxel", march);
         bind3D(12, GasCells.texture() > 0 ? GasCells.texture() : Empty3D.texture(), "Occ", march);
         bind3D(13, roomTex, "RoomIds", march);
-        bind3D(14, noise, "Noise", march);
         setMat(march, "InvViewProj", inv);
         Minecraft mc = Minecraft.getInstance();
         Vector3f fwd = mc.gameRenderer.getMainCamera().getLookVector();
@@ -463,19 +486,10 @@ public final class ProbePass {
         GL20.glUniform3f(loc(march, "SunLight"), LIGHT[3], LIGHT[4], LIGHT[5]);
         GL20.glUniform3f(loc(march, "SkyLight"), LIGHT[6], LIGHT[7], LIGHT[8]);
         GL20.glUniform3f(loc(march, "DustAlbedo"), f.dustW[0], f.dustW[1], f.dustW[2]);
-        GL20.glUniform3f(loc(march, "NoiseEye"), (float) floorMod(eye.x, 32), (float) floorMod(eye.y, 32), (float) floorMod(eye.z, 32));
-        double[] wind = new double[2];
-        ua.zentix.incoming.util.Wind wl = ua.zentix.incoming.util.Wind.at(level.getGameTime());
-        double ws = wl.at(eye.y - ua.zentix.incoming.util.Terrain.sea(level) + 30, ua.zentix.incoming.util.Stability.alpha(ua.zentix.incoming.util.Stability.D));
-        wind[0] = ws * wl.x();
-        wind[1] = ws * wl.z();
-        GL20.glUniform3f(loc(march, "Wind"), (float) wind[0], 0, (float) wind[1]);
-        GL20.glUniform1f(loc(march, "Time"), (float) ((BlastTime.ticks() % 24000 + partial) / 20.0));
         GL20.glUniform1f(loc(march, "Frame"), (float) (frames % 1024));
-        GL20.glUniform1f(loc(march, "Detail"), mode == 0 ? 1 : 0);
         GL20.glUniform1f(loc(march, "Mode"), mode);
         drawQuad();
-        unbind3D(10, 11, 12, 13, 14);
+        unbind3D(10, 11, 12, 13);
     }
 
     private static void resolvePass(Matrix4f inv, Matrix4f vp, Vec3 eye) {
@@ -681,6 +695,8 @@ public final class ProbePass {
             froxels = texture3D(FX, FY, FZ, GL30.GL_RGBA16F, GL11.GL_RGBA, GL11.GL_LINEAR, GL12.GL_CLAMP_TO_EDGE);
             roomTex = texture3D(SmokeProbe.ROOM_X, SmokeProbe.ROOM_Z, SmokeProbe.ROOM_Y, GL30.GL_R8, GL11.GL_RED, GL11.GL_NEAREST, GL12.GL_CLAMP_TO_EDGE);
             noise = noiseTexture();
+            keep = (float) ProbeMath.keepBall(ProbeMath.noise());
+            keepDisc = (float) ProbeMath.keepDisc(ProbeMath.noise());
             fillFbo = GL30.glGenFramebuffers();
             GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, fillFbo);
             // every slice zero once: guard slices stay zero, filled slices are cleared when written
@@ -764,20 +780,12 @@ public final class ProbePass {
         return t;
     }
 
-    /** Tiling value noise 32^3 (smoothed lattice, deterministic seed), R8. */
+    /** The probe's tiling value noise ({@link ProbeMath#noise}), R8. */
     private static int noiseTexture() {
-        int n = 32;
-        float[] lattice = new float[8 * 8 * 8];
-        java.util.Random r = new java.util.Random(0x5EED5EEDL);
-        for (int i = 0; i < lattice.length; i++) lattice[i] = r.nextFloat();
-        ByteBuffer b = MemoryUtil.memAlloc(n * n * n);
-        for (int z = 0; z < n; z++)
-            for (int y = 0; y < n; y++)
-                for (int x = 0; x < n; x++) {
-                    float v = 0.65f * value(lattice, 8, x / 4f, y / 4f, z / 4f) + 0.35f * value(lattice, 8, x / 2f, y / 2f, z / 2f);
-                    b.put((byte) Math.round(Math.clamp(v, 0, 1) * 255));
-                }
-        b.flip();
+        int n = ProbeMath.NOISE_N;
+        byte[] v = ProbeMath.noise();
+        ByteBuffer b = MemoryUtil.memAlloc(v.length);
+        b.put(v).flip();
         int t = GL11.glGenTextures();
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, t);
         GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
@@ -790,21 +798,6 @@ public final class ProbePass {
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, 0);
         MemoryUtil.memFree(b);
         return t;
-    }
-
-    private static float value(float[] l, int m, float x, float y, float z) {
-        int ix = (int) Math.floor(x), iy = (int) Math.floor(y), iz = (int) Math.floor(z);
-        float fx = smooth(x - ix), fy = smooth(y - iy), fz = smooth(z - iz), v = 0;
-        for (int c = 0; c < 8; c++) {
-            int dx = c & 1, dy = (c >> 1) & 1, dz = (c >> 2) & 1;
-            float wgt = (dx == 0 ? 1 - fx : fx) * (dy == 0 ? 1 - fy : fy) * (dz == 0 ? 1 - fz : fz);
-            v += wgt * l[(Math.floorMod(iz + dz, m) * m + Math.floorMod(iy + dy, m)) * m + Math.floorMod(ix + dx, m)];
-        }
-        return v;
-    }
-
-    private static float smooth(float u) {
-        return u * u * (3 - 2 * u);
     }
 
     private static String text(String name) throws IOException {

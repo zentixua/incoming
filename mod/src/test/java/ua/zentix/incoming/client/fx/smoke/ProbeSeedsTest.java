@@ -127,6 +127,25 @@ class ProbeSeedsTest {
         assertEquals(3, ids[0]);
     }
 
+    /** A guided puff keeps its billow phase between steps (its billows ride with it, never jump to another pattern). */
+    @Test
+    void guidedPuffsKeepTheirBillowPhase() {
+        CloudModel m = model(WeaponType.MISSILE);
+        Guide g = filled(m);
+        double[][] a = {new double[0]}, b = {new double[0]};
+        double age = g.start + 3.0;
+        int na = g.at(age, a), nb = g.at(age + PuffLedger.STEP, b);
+        assertEquals(na, nb, "the same clumps in one interval");
+        java.util.Set<Double> phases = new java.util.HashSet<>();
+        for (int i = 0; i < na; i++) {
+            double p = a[0][i * PuffLedger.STRIDE + PuffLedger.NOISE];
+            assertEquals(p, b[0][i * PuffLedger.STRIDE + PuffLedger.NOISE], 0, "puff " + i);
+            assertTrue(p >= 0 && p < 1);
+            phases.add(p);
+        }
+        assertTrue(phases.size() > na * 0.9, "puffs have their own patterns: " + phases.size() + " of " + na);
+    }
+
     @Test
     void freedPuffsKeepTheirExtinction() {
         CloudModel m = model(WeaponType.ROCKET);
@@ -182,11 +201,11 @@ class ProbeSeedsTest {
         CloudModel m = model(WeaponType.DRONE);
         CloudModel.Blobs none = (x, y, z, sh, sv, soot, dust, water, kelvin, rise) -> {};
         m.blobs(6, none);
-        Object[][] frames = (Object[][]) peek(m.ground());
+        Object[][] frames = peek(m.ground()).paths();
         Object[] row = frames[0].clone();
         Object[] own = new Object[2];
         float[] a = ProbeSeeds.sample(m, 8, LOOK, -m.hob, own);
-        assertSame(frames, peek(m.ground()), "the frames' paths stay the model's");
+        assertSame(frames, peek(m.ground()).paths(), "the frames' paths stay the model's");
         assertArrayEquals(row, frames[0], "no path of the frames' was rebuilt");
         assertNotNull(own[0], "the sampler keeps its own paths");
         m.blobs(6.05, none);
@@ -194,10 +213,10 @@ class ProbeSeedsTest {
         assertArrayEquals(a, ProbeSeeds.sample(m, 8, LOOK, -m.hob), "and the same with fresh paths");
     }
 
-    static Object peek(GroundDust g) {
+    static GroundDust.PathState peek(GroundDust g) {
         Object held = g.swapPaths(null);
         g.swapPaths(held);
-        return held;
+        return (GroundDust.PathState) held;
     }
 
     /** Resolvability inside the gate window: the cap's sigma per sample reaches two cells early. */

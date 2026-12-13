@@ -86,7 +86,8 @@ public final class SmokeProbe {
     private static final class Strike {
         final long id, born;
         final double floor;
-        final Guide guide;
+        /** Until complete; then only the ledger holds it, until the strike's puffs are gone. */
+        Guide guide;
         final ProbeSeeds.Look look;
         CloudModel model;
         /** The sampler's own ground-dust clump paths ({@code ProbeSeeds.sample}). */
@@ -131,6 +132,7 @@ public final class SmokeProbe {
             albedo[1] = (float) (look.dustG() + (look.matterG() - look.dustG()) * Math.clamp(m, 0, 1));
             albedo[2] = (float) (look.dustB() + (look.matterB() - look.dustB()) * Math.clamp(m, 0, 1));
             if (guide.complete()) {
+                guide = null;
                 model = null;
                 paths[0] = paths[1] = null;
             }
@@ -186,6 +188,10 @@ public final class SmokeProbe {
             STRIKES.put(p.id(), new Strike(p.id(), p.born(), p.model(), p.look(), guide, p.floor()));
         }
         sampleGuides(now);
+        if (++pruneTick >= PRUNE_EVERY) {
+            pruneTick = 0;
+            prune(now, gen);
+        }
         if (++roomTick >= ROOM_EVERY && mc.gameRenderer != null) {
             roomTick = 0;
             var eye = mc.gameRenderer.getMainCamera().getPosition();
@@ -199,6 +205,26 @@ public final class SmokeProbe {
         }
         long game = level.getGameTime();
         if (BUSY.compareAndSet(false, true)) WORKER.execute(() -> work(now, game, gen));
+    }
+
+    private static int pruneTick;
+    /** Strikes are pruned this often, ticks. */
+    static final int PRUNE_EVERY = 100;
+
+    /**
+     * Drops strikes the ledger no longer lists (their puffs are gone) once they are well past their seed: without it every
+     * strike of a session stayed in {@link #STRIKES}.
+     */
+    private static void prune(long now, int gen) {
+        Snapshot snap = LATEST.get();
+        if (snap.gen() != gen) return;
+        java.util.Set<Long> listed = new java.util.HashSet<>();
+        for (long id : snap.ids()) {
+            // a strike behind the clock is listed without its id: prune another time
+            if (id == PuffLedger.BEHIND) return;
+            listed.add(id);
+        }
+        STRIKES.values().removeIf(s -> s.guide == null && now - s.born > Math.round((ProbeSeeds.START + 30) * 20) && !listed.contains(s.id));
     }
 
     /** Guide sampling budget per client tick, ns (a sample costs 0.05-0.1 ms warm). */
@@ -216,6 +242,7 @@ public final class SmokeProbe {
             for (Strike s : STRIKES.values()) {
                 if (s.model == null) continue;
                 double age = (now - s.born) / 20.0, l = age + Guide.SAMPLE - s.guide.nextAge();
+                // (a strike's model and guide are dropped together when the guide is complete)
                 if (l >= 0 && l > lag) {
                     lag = l;
                     due = s;

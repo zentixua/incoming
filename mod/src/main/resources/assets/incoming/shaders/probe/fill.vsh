@@ -2,7 +2,7 @@
 // Clipmap fill: one quad per puff over its 4 sigma footprint (3 sigma left 0.8 % of the mass out) in the level's x-z cells, for one y slice.
 in vec2 Corner;
 in vec4 Puff;   // centre relative to the level origin (m), sigma_h
-in vec4 Matter; // sigma_v, extinction (m^2), soot extinction (m^2), unused
+in vec4 Matter; // sigma_v, extinction (m^2), soot extinction (m^2), billow phase
 uniform float Cell;
 uniform float Cells;
 uniform float SliceY;
