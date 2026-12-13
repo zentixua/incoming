@@ -29,6 +29,10 @@ game must stay identical to main.
   under zoom and too late in a wide view.
 - The light is the young cloud's law (`probeLight` in `common.glsl`; `probeDiffuse` is `pallDiffuse` renamed,
   `ProbeShaderTest`): change the hero's light law and the probe's together, or the crossfade changes brightness.
+- Billows are per puff (`probeBillow` in the fill and froxels, the young cloud's matter-row erosion), riding with the
+  puff at its own `PuffLedger.NOISE` phase and divided by the erosion's mean keep (`ProbeMath.keepBall`, `keepDisc`):
+  a new noise or erosion changes the keep in the same change (`ProbeMathTest`, `core_gl_check`), or puffs lose or gain
+  extinction. Never add screen- or eye-anchored noise (a 128 m tile scaled about the eye slid with the camera).
 - The ledger runs only on its worker thread; the render thread reads published snapshots. GL objects and `Level`
   reads stay on the render thread (`GasCells` reads chunk sections there within its budget; `Rooms` gets a copy).
 - Probe shaders are raw GL programs (`ProbePass`), not Veil or `ShaderInstance`: globals start with a value

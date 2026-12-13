@@ -158,7 +158,7 @@ The claim "GL 3.2 has no 3D targets" (`client-pall.md`) is wrong for rendering i
   enough). Real Intel, AMD and macOS runs: "Needs the laptop / hardware" in the probe report.
 - Sampler packing: the probe has its own programs, not the pall composite (which is at 15-16 of GL's 16). The march
   binds 7: the three clipmap levels in one RG16F texture stacked along z (128 x 128 x 3 x 130 with one guard slice per
-  side), froxels RGBA16F, occupancy R8, room ids R8, 3D detail noise, scene depth (6; jitter is interleaved gradient
+  side), froxels RGBA16F, occupancy R8, room ids R8, scene depth (6; jitter is interleaved gradient
   noise, no texture). Resolve binds 3 (current, stats, history), the composite 1.
 
 ## 9. Renderer
@@ -168,9 +168,18 @@ The claim "GL 3.2 has no 3D targets" (`client-pall.md`) is wrong for rendering i
   a 3 sigma footprint lost 0.7 % of the mass, 4 sigma loses none at half precision). A puff goes to the finest level
   whose cell is at least sigma / 8 and whose box holds its 3 sigma box; else to froxels (splat-size cap: a 300
   strike raid's old puffs never dominate the fill). The fragment writes the cell average: product of three erf
-  differences. Channels: R extinction (1/m), G soot extinction.
+  differences, times the puff's billows at the cell's centre (below). Channels: R extinction (1/m), G soot extinction.
+- **Billows.** Each puff draws as the young cloud draws its matter rows (`hero.glsl` `matterAt`): its Gaussian
+  profile eroded by noise (Schneider 2015 remap, erosion 0.5), the noise tile 4 sigma (about eight billows across a
+  cap) riding with the puff at its own phase (`PuffLedger.NOISE`, fixed for life: a guided clump's from its key and
+  the strike's place; split children and merges keep or offset theirs), divided by the erosion's mean keep over a
+  ball (`ProbeMath.keepBall`, 0.36 for the probe's noise), so the eroded puff carries its extinction (`core_gl_check`:
+  sixteen clumps 1594 vs 1599 m^2; `ProbeMathTest` within 3 % at any phase). Billows fade in from 1.5 to 3 cells per
+  sigma; below that the cell mean stays exact. The froxels erode at the ray's densest point with the disc keep
+  (`keepDisc`): a column's profile across the screen is the eroded two-dimensional Gaussian (1.7 % under the smooth
+  sum in `core_gl_check`). Smooth Gaussians with a 32 m detail noise drew a blurred ball (harness, a81917b).
 - **Froxels.** 512 x 288 x 64 (a 2.4 m column at 500 m in a 70 degree view: the Grad cap, sigma 3.8 m at 12 s, is
-  1.56 of them), depth slices exponential from 1 m to 4096 m (Frostbite's distribution). Each slice takes
+  1.56 of them; the handover takes the larger of a row and a column, every frame), depth slices exponential from 1 m to 4096 m (Frostbite's distribution). Each slice takes
   the puffs not in the clipmap and not in the haze; the fragment writes the slice's optical depth along the froxel
   centre ray (erf along depth), with the lateral Gaussian widened by the froxel's footprint (sigma^2 += w^2 / 12), plus
   tau x sun transmittance (puff self-shadow from its own column toward the sun), tau x soot share and tau x the puff's
@@ -179,10 +188,8 @@ The claim "GL 3.2 has no 3D targets" (`client-pall.md`) is wrong for rendering i
   eye to the scene depth, one erf pair per puff per pixel; in-scattering by the same light as the march, noise-free.
 - **March.** Half resolution, one ray per pixel: steps through the clipmap span (step = the level's cell, jittered by
   blue noise rotated per frame), the froxel slices beyond, the haze in closed form; occupancy and rooms applied to the
-  clipmap samples. Detail: world-space noise advected with the wind (two phases crossfaded, flow-map style), modulating
-  density only where the clipmap's smooth field is above zero, amplitude fading with distance; the clipmap is read with
-  a smooth (B-spline via 8 bilinear taps) fetch within 30 m; froxel matter takes the same noise at the slice's place
-  (32 m tiles near, 128 m from 160 m on), so the puffs keep the young cloud's texture past the clipmap. Light: the
+  clipmap samples; the clipmap is read with a smooth (B-spline via 8 bilinear taps) fetch within 30 m; the billows are
+  the fill's and the froxels' (no detail noise in the march). Light: the
   young cloud's law (`hero.glsl` `heroShade`), so the crossfade changes no light: the sun by the two-stream slab
   (`pallDiffuse`, copied verbatim as `probeDiffuse`) through the depth toward the sun and beyond it, plus its
   single-scattered peak; sky and the sunlit ground below by the vertical slab; sun and sky from `NukePall.sun` and the
@@ -212,7 +219,11 @@ Targets (RTX 4060 laptop, 2560x1600; decided only on real GPUs): 1 strike <= 2 m
 1 Mt from 20 km <= 6 ms, idle <= 0.3 ms, haze <= 2 ms, client CPU <= 1 ms, VRAM <= 200 MB (clipmap 3 x 128^3 x RG16F
 = 25 MB, froxels 512 x 288 x 64 x RGBA16F = 76 MB, occupancy 128^3 R8 = 2 MB, history and march targets ~45 MB at
 2560x1600 half resolution). LOW (1080p, iGPU): raid <= 16 ms, strike <= 4 ms. AMD register and scratch via
-`tools/amd_shader_check.py`.
+`tools/amd_shader_check.py`. Client memory: a guided strike holds its young cloud's samples (30 samples, 80-140 KB)
+until its puffs are gone (the ledger needs them to rewind into the guided phase); its client record drops them when the
+guide is complete and is pruned once the ledger no longer lists it. Not yet measured on the GPU: the guided phase holds
+every clump of the young cloud (150-200 puffs a strike to 60 s, past the free budget of 64), so a raid's first minute
+carries about 50 000 puffs through the fill and froxels.
 
 With the probe on, once a second:
 `[smoke-probe] t=<s> puffs=<n> nearShare=<0..1> clipmapFillMs=<gpu> froxelMs=<gpu> marchMs=<gpu> hazeMs=<gpu> cpuMs=<worker> uploadKB=<per frame> vramMB=<n>`
