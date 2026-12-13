@@ -44,7 +44,8 @@ reads the property). Nuclear scenes are `heavy`: one per sandbox start with `INC
 ## Fixed choices
 - **Share in grid ≥ 0.5** of the visible optical depth in every near take (3 m inside the dust, 25 m, 90 m, the B-2
   crater from 30 m, 40 m inside the raid, the house from 25 m, the near clips): the mean of the probe's `nearShare` over
-  the take's log lines, without its -1 rows (no readback yet). The 25.10 grid carried
+  the take's log lines where the nearest drawn smoke (`dMin`) is within 90 m of the eye, without its -1 rows (no
+  readback yet); later lines measure how far the wind carried the smoke, not the grid. The whole-take mean is shown beside. The 25.10 grid carried
   about none and was deleted unseen; below one half the near picture is still decided by the per-pixel puffs, so walls and
   rooms would not come from the grid and the gate would not test the architecture. 300 m and beyond: reported only.
 - **Flicker**: share of pixels whose luma (Rec. 709, 0-255) changes by more than 8 levels between frames 1 s apart, static

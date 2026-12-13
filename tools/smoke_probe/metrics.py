@@ -380,6 +380,7 @@ def cmd_decay(a, out: Out):
 
 
 STATS = re.compile(r"\[smoke-probe\] (.*)$")
+NEAR_M = 90.0
 TIME = re.compile(r"^\[(?:\d\d[A-Za-z]{3}\d{4} )?(\d\d:\d\d:\d\d)")
 
 
@@ -395,7 +396,7 @@ def cmd_cost(a, out: Out):
         if tm and ((a.since and tm.group(1) < a.since) or (a.until and tm.group(1) > a.until)):
             continue
         row = {}
-        for kv in m.group(1).split():
+        for kv in m.group(1).replace("(", " ").replace(")", " ").split():
             k, _, v = kv.partition("=")
             try:
                 row[k] = float(v)
@@ -412,6 +413,12 @@ def cmd_cost(a, out: Out):
         if v.size == 0:
             continue
         summary[k] = {"mean": float(v.mean()), "p95": float(np.percentile(v, 95)), "max": float(v.max())}
+    # share in grid while smoke is near the eye: rows whose nearest drawn puff (dMin) is within the near class, 90 m;
+    # afterwards the wind has carried the smoke beyond the grid's reach and the share measures the wind, not the grid
+    near = np.array([r["nearShare"] for r in rows if r.get("nearShare", -1) >= 0 and r.get("dMin", float("inf")) <= NEAR_M])
+    if near.size:
+        summary["nearShareNear"] = {"mean": float(near.mean()), "p95": float(np.percentile(near, 95)), "max": float(near.max()),
+                                    "lines": int(near.size)}
     gpu = sum(summary.get(k, {}).get("p95", 0) for k in ("clipmapFillMs", "froxelMs", "marchMs", "hazeMs"))
     r = {"log": a.log, "lines": len(rows), "fields": summary, "gpu_p95_ms": gpu, "cpu_renderer": cpu_renderer}
     text = (f"{len(rows)} lines, GPU p95 sum {gpu:.2f} ms, nearShare mean {summary.get('nearShare', {}).get('mean', float('nan')):.3f}, "

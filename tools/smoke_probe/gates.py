@@ -179,11 +179,15 @@ def main(argv: list[str] | None = None) -> int:
     res = per_label(a.label, out, Path(a.log))
     base = per_label(a.base, d / f"gates-{a.base}.jsonl", None) if a.base != a.label else {}
     md = [f"| Gate | {a.label} | {a.base} | limit | pass |", "|---|---|---|---|---|"]
-    # share in grid (design gate >= 0.5): every near take, the mean of the probe's measured nearShare during the take
+    # share in grid (design gate >= 0.5): every near take, the mean of the probe's measured nearShare over the lines
+    # where smoke is within 90 m of the eye (metrics.py cost: nearShareNear); the whole-take mean beside
     for t in NEAR_TAKES:
         c = res.get(f"cost {t}")
-        v = c["fields"].get("nearShare", {}).get("mean") if c and "error" not in c else None
-        md.append(f"| Share in grid, {t} ({NEAR_TAKES[t]}) | {'not measured' if v is None else f'{v:.3f}'} | - | ≥ 0.5 | "
+        f = c["fields"] if c and "error" not in c else {}
+        v = f.get("nearShareNear", {}).get("mean")
+        whole = f.get("nearShare", {}).get("mean")
+        shown = "not measured" if v is None else f"{v:.3f} (take {whole:.3f})" if whole is not None else f"{v:.3f}"
+        md.append(f"| Share in grid, {t} ({NEAR_TAKES[t]}) | {shown} | - | ≥ 0.5 | "
                   f"{'-' if v is None else ('pass' if v >= 0.5 else 'FAIL')} |")
     for key, title, field, limit in SHOW:
         r, b = res.get(key), base.get(key)
@@ -203,13 +207,13 @@ def main(argv: list[str] | None = None) -> int:
         md.append(f"| {title} | {val} | {bval} | {limit} | {ok} |")
     near_shares = [(k, v["fields"].get("nearShare", {}).get("mean")) for k, v in res.items() if k.startswith("cost ")]
     if near_shares:
-        md += ["", "| Take | nearShare mean | gridShare mean | GPU p95 ms (sum) | cpu p95 ms | upload p95 KB | VRAM MB |", "|---|---|---|---|---|---|---|"]
+        md += ["", "| Take | nearShare ≤90 m | nearShare mean | gridShare mean | GPU p95 ms (sum) | cpu p95 ms | upload p95 KB | VRAM MB |", "|---|---|---|---|---|---|---|---|"]
         for k, v in res.items():
             if not k.startswith("cost "):
                 continue
             f = v["fields"]
             g = lambda n, s="p95": f.get(n, {}).get(s, float("nan"))
-            md.append(f"| {k[5:]} | {g('nearShare', 'mean'):.3f} | {g('gridShare', 'mean'):.3f} | {v['gpu_p95_ms']:.2f} | {g('cpuMs'):.2f} | {g('uploadKB'):.0f} | {g('vramMB', 'max'):.0f} |")
+            md.append(f"| {k[5:]} | {g('nearShareNear', 'mean'):.3f} | {g('nearShare', 'mean'):.3f} | {g('gridShare', 'mean'):.3f} | {v['gpu_p95_ms']:.2f} | {g('cpuMs'):.2f} | {g('uploadKB'):.0f} | {g('vramMB', 'max'):.0f} |")
         if any(v.get("cpu_renderer") for k, v in res.items() if k.startswith("cost ")):
             md.append("\nGPU times above are llvmpipe (CPU renderer): not frame costs.")
     (d / "gates.md").write_text("\n".join(md) + "\n")
