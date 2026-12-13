@@ -55,6 +55,25 @@ class BricksTest {
     }
 
     @Test
+    void everyBrickIsFoundWithinTheGpusProbeLimit() {
+        // a raid's worth of small puffs on a regular grid (correlated keys, the weak hash's worst case)
+        int n = 600;
+        double[][] rows = new double[n][];
+        for (int i = 0; i < n; i++) rows[i] = new double[] {(i % 25) * 16.0, 64 + (i / 25 % 4) * 8.0, (i / 100) * 16.0, 1.2, 1.2, 1};
+        Bricks.Set s = Bricks.build(puffs(rows), n);
+        int[] k = s.keys(), b = s.bricks();
+        int cap = s.capacity();
+        for (int i = 0; i < s.count(); i++) {
+            int h = Bricks.hash(b[i * 8], b[i * 8 + 1], b[i * 8 + 2], b[i * 8 + 3]) & (cap - 1), run = 0;
+            while (!(k[h * 4] == b[i * 8] && k[h * 4 + 1] == b[i * 8 + 1] && k[h * 4 + 2] == b[i * 8 + 2] && k[h * 4 + 3] == b[i * 8 + 3])) {
+                h = (h + 1) & (cap - 1);
+                run++;
+            }
+            assertTrue(run < Bricks.PROBE_LIMIT, "brick " + i + " found after " + run + " probes");
+        }
+    }
+
+    @Test
     void splatHoldsEveryPuffsExtinctionAtEveryLevel() {
         double[][] rows = {{100, 70, -40, 1.5, 1.5, 10}, {103, 72, -38, 3, 2.5, 20}, {130, 90, -20, 12, 10, 50}, {90, 66, -30, 30, 2, 40}};
         Bricks.Set s = Bricks.build(puffs(rows), rows.length);

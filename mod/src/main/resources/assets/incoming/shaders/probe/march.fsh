@@ -228,11 +228,19 @@ void main() {
         int k;
         vec4 m = fieldAt(P, r, k);
         if (k > BRICK_TOP) {
-            // empty to the top level: jump to the top brick's exit
+            // empty to the top level: jump to the top brick's exit; the flat bricks are read only below FlatTop, so the jump
+            // stops where the ray crosses it going down, and below it also at the flat top brick's exit
             vec3 bs = brickCell(BRICK_TOP, 0) * float(BRICK_N);
             vec3 lo = floor(P / bs) * bs;
             vec3 ea = (lo - Eye) * inv, eb = (lo + bs - Eye) * inv;
             float exitT = min(min(max(ea.x, eb.x), max(ea.y, eb.y)), max(ea.z, eb.z));
+            if (P.y > FlatTop && dir.y < 0.0) exitT = min(exitT, (FlatTop - Eye.y) * inv.y);
+            if (P.y <= FlatTop) {
+                vec3 fs = brickCell(BRICK_TOP, 1) * float(BRICK_N);
+                vec3 flo = floor(P / fs) * fs;
+                vec3 fa = (flo - Eye) * inv, fb = (flo + fs - Eye) * inv;
+                exitT = min(exitT, min(min(max(fa.x, fb.x), max(fa.y, fb.y)), max(fa.z, fb.z)));
+            }
             t = max(t + dt, exitT + 1e-3);
             continue;
         }

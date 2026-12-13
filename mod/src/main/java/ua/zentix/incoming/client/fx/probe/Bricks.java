@@ -64,13 +64,18 @@ public final class Bricks {
     /** Builds the set of {@code count} puffs ({@link PuffLedger#STRIDE} floats each, world coordinates). */
     public static Set build(float[] p, int count) {
         if (count == 0) return Set.EMPTY;
-        for (int bias = 0; ; bias++) {
-            Set s = build(p, count, bias);
-            if (s != null) return s;
-        }
+        // a coarser bias until the set fits; at TOP + 1 every puff sits on the top level, the coarsest set there is
+        Set s = null;
+        for (int bias = 0; s == null && bias <= TOP; bias++) s = build(p, count, bias);
+        return s != null ? s : build(p, count, TOP + 1, true);
     }
 
     private static Set build(float[] p, int count, int bias) {
+        return build(p, count, bias, false);
+    }
+
+    /** {@code force}: past {@link #MAX} anyway (the top level, which nothing coarser can relieve). */
+    private static Set build(float[] p, int count, int bias, boolean force) {
         double mx = 0, my = 0, mz = 0;
         for (int i = 0; i < count; i++) {
             mx += p[i * PuffLedger.STRIDE + PuffLedger.X];
@@ -112,7 +117,7 @@ public final class Bricks {
                             ay = Math.floorDiv(ay, 2);
                             az = Math.floorDiv(az, 2);
                         }
-                        if (bricks.size / BI > MAX) return null;
+                        if (!force && bricks.size / BI > MAX) return null;
                     }
         }
         int n = bricks.size / BI;
@@ -208,17 +213,29 @@ public final class Bricks {
         }
         out = sorted;
         drift = sdrift;
-        // the GPU's table: open addressing, linear probing, the same hash as splat.csh and march.fsh
+        // the GPU's table: open addressing, linear probing, the same hash as splat.csh and march.fsh; a run longer than the
+        // GPU's probe limit (bricks.glsl, 256) would read as a hole there, so the table doubles until every run is shorter
         int cap = Integer.highestOneBit(Math.max(16, n * 2)) * 2;
-        int[] keys = new int[cap * 4];
-        int[] slots = new int[cap];
-        for (int i = 0; i < cap; i++) keys[i * 4 + 3] = -1;
-        Arrays.fill(slots, -1);
-        for (int b = 0; b < n; b++) {
-            int h = hash(out[b * BI], out[b * BI + 1], out[b * BI + 2], out[b * BI + 3]) & (cap - 1);
-            while (keys[h * 4 + 3] >= 0) h = (h + 1) & (cap - 1);
-            System.arraycopy(out, b * BI, keys, h * 4, 4);
-            slots[h] = b;
+        int[] keys, slots;
+        while (true) {
+            keys = new int[cap * 4];
+            slots = new int[cap];
+            for (int i = 0; i < cap; i++) keys[i * 4 + 3] = -1;
+            Arrays.fill(slots, -1);
+            int longest = 0;
+            for (int b = 0; b < n; b++) {
+                int h = hash(out[b * BI], out[b * BI + 1], out[b * BI + 2], out[b * BI + 3]) & (cap - 1);
+                int run = 0;
+                while (keys[h * 4 + 3] >= 0) {
+                    h = (h + 1) & (cap - 1);
+                    run++;
+                }
+                longest = Math.max(longest, run);
+                System.arraycopy(out, b * BI, keys, h * 4, 4);
+                slots[h] = b;
+            }
+            if (longest < PROBE_LIMIT / 2) break;
+            cap *= 2;
         }
         return new Set(ox, oy, oz, n, out, drift, list, total, level, cap, keys, slots, bias, box, start);
     }
@@ -384,6 +401,9 @@ public final class Bricks {
     }
 
     private static final int CAP_SUMS = 17;
+    /** The GPU's longest probe run ({@code bricks.glsl brickFind}). */
+    static final int PROBE_LIMIT = 256;
+
     /** Levels a cap instance draws finer than its sigmas' own ({@link #build}). */
     static final int CAP_FINER = 1;
 }

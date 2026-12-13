@@ -146,7 +146,9 @@ public final class ProbePass {
         uploadRooms(snap);
         light(level, eye, partial);
         SmokeProbe.Built built = snap.built();
-        boolean any = built.set().count() > 0 || hasRooms(snap);
+        // the march draws rooms only along bricks: with no bricks nothing is marched, and resolving the last march would hold
+        // a stale picture on the screen
+        boolean any = built.set().count() > 0;
         if (!any) {
             restoreTarget(prevFbo, prevRead, viewport);
             SmokeProbe.drawing(true);
@@ -295,8 +297,9 @@ public final class ProbePass {
         uploadBytes += ssbo(brickBuf, bi);
         MemoryUtil.memFree(bi);
         IntBuffer li = MemoryUtil.memAllocInt(Math.max(1, s.listCount()));
-        li.put(s.list(), 0, s.listCount()).flip();
-        if (s.listCount() == 0) li.put(0, 0).limit(1);
+        li.put(s.list(), 0, s.listCount());
+        if (s.listCount() == 0) li.put(0);
+        li.flip();
         uploadBytes += ssbo(listBuf, li);
         MemoryUtil.memFree(li);
         IntBuffer ki = MemoryUtil.memAllocInt(s.keys().length);
@@ -383,7 +386,16 @@ public final class ProbePass {
         for (int p : new int[] {GL11.GL_TEXTURE_WRAP_S, GL11.GL_TEXTURE_WRAP_T, GL12.GL_TEXTURE_WRAP_R})
             GL11.glTexParameteri(GL12.GL_TEXTURE_3D, p, GL12.GL_CLAMP_TO_EDGE);
         GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL12.GL_TEXTURE_MAX_LEVEL, 0);
+        // earlier errors are not ours: only the allocation's own is checked
+        for (int i = 0; i < 16 && GL11.glGetError() != GL11.GL_NO_ERROR; i++) {
+            // drained
+        }
         GL42.glTexStorage3D(GL12.GL_TEXTURE_3D, 1, GL30.GL_RGBA16F, AX * Bricks.TEX, AY * Bricks.TEX, atlasZ * Bricks.TEX);
+        if (GL11.glGetError() == GL11.GL_OUT_OF_MEMORY) {
+            failed = true;
+            Incoming.LOG.error("[smoke-probe] no video memory for a {} MB atlas, probe drawing off",
+                    (long) AX * AY * atlasZ * Bricks.TEX * Bricks.TEX * Bricks.TEX * 8 / (1024 * 1024));
+        }
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, 0);
     }
 
