@@ -89,6 +89,7 @@ public final class ProbePass {
     private static Vec3 prevEye = Vec3.ZERO;
     private static final Timer FILL = new Timer(), FROXEL = new Timer(), MARCH = new Timer(), HAZE_T = new Timer(), COMPOSITE = new Timer();
     private static float nearShare = -1;
+    private static long lastReduce;
     private static int lastPuffs, lastRoomsVersion = -1;
     private static byte[] lastRooms;
 
@@ -165,7 +166,12 @@ public final class ProbePass {
         GlStateManager._viewport(viewport[0], viewport[1], viewport[2], viewport[3]);
         compositePass();
         COMPOSITE.end(t);
-        if (frames % 60 == 0) reducePass();
+        // once a second (a slow software renderer draws a frame every few seconds: 60 frames never came within a take)
+        long nowNs = System.nanoTime();
+        if (nowNs - lastReduce >= 1_000_000_000L) {
+            lastReduce = nowNs;
+            reducePass();
+        }
         restoreTarget(prevFbo, prevRead, viewport);
         GlStateManager._glBindVertexArray(0);
         BufferUploader.invalidate();
@@ -210,6 +216,8 @@ public final class ProbePass {
         final float[] dustW = new float[3];
         /** Largest handover share this frame and the nearest drawn puff's distance, m (stats line). */
         double hMax, dMin = Double.POSITIVE_INFINITY;
+        /** Drawn extinction in the clipmap and in all (stats line: the grid's share of the matter). */
+        double eClip, eAll;
         /** Outermost clipmap level holding matter (-1: none; the march skips empty space beyond it). */
         int outer = -1;
     }
@@ -251,6 +259,7 @@ public final class ProbePass {
             double sh = p[o + PuffLedger.SH] + p[o + PuffLedger.GH] * dtS, sv = p[o + PuffLedger.SV] + p[o + PuffLedger.GV] * dtS;
             double noise = p[o + PuffLedger.NOISE];
             f.count++;
+            f.eAll += e;
             f.dMin = Math.min(f.dMin, Math.sqrt(x * x + y * y + z * z));
             int level = -1;
             for (int k = 0; k < LEVELS && level < 0; k++) {
@@ -265,6 +274,7 @@ public final class ProbePass {
                 int s0 = (int) Math.max(0, Math.floor((qy - 4 * sv - c) / c)), s1 = (int) Math.min(CELLS - 1, Math.floor((qy + 4 * sv + c) / c));
                 for (int b = s0 / SLAB; b <= s1 / SLAB; b++) put(f.slabs[level], f.slabCount[level], b, qx, qy, qz, sh, sv, e, soot, noise);
                 f.inClip++;
+                f.eClip += e;
                 f.outer = Math.max(f.outer, level);
                 continue;
             }
@@ -578,9 +588,9 @@ public final class ProbePass {
         uploadBytes = 0;
         lastPuffs = snap.count();
         Incoming.LOG.info(String.format(Locale.ROOT,
-                "[smoke-probe] t=%.1f puffs=%d nearShare=%.3f clipmapFillMs=%.3f froxelMs=%.3f marchMs=%.3f hazeMs=%.3f cpuMs=%.3f uploadKB=%.1f vramMB=%.1f"
+                "[smoke-probe] t=%.1f puffs=%d nearShare=%.3f gridShare=%.3f clipmapFillMs=%.3f froxelMs=%.3f marchMs=%.3f hazeMs=%.3f cpuMs=%.3f uploadKB=%.1f vramMB=%.1f"
                         + " (clip=%d froxel=%d haze=%d steps=%d composeMs=%.3f fps=%.0f hMax=%.2f dMin=%.0f strikes=%d)",
-                BlastTime.ticks() / 20.0, snap.count(), nearShare, FILL.mean, FROXEL.mean, MARCH.mean, HAZE_T.mean, cpu, upload, vramMB(), f.inClip,
+                BlastTime.ticks() / 20.0, snap.count(), nearShare, f.eAll > 0 ? f.eClip / f.eAll : -1, FILL.mean, FROXEL.mean, MARCH.mean, HAZE_T.mean, cpu, upload, vramMB(), f.inClip,
                 f.inFroxel, f.hazeCount, steps, COMPOSITE.mean, fr / secs, f.hMax, f.dMin, SmokeProbe.strikes()));
     }
 

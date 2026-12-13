@@ -233,10 +233,11 @@ every clump of the young cloud (150-200 puffs a strike to 60 s, past the free bu
 carries about 50 000 puffs through the fill and froxels.
 
 With the probe on, once a second:
-`[smoke-probe] t=<s> puffs=<n> nearShare=<0..1> clipmapFillMs=<gpu> froxelMs=<gpu> marchMs=<gpu> hazeMs=<gpu> cpuMs=<worker> uploadKB=<per frame> vramMB=<n>`
+`[smoke-probe] t=<s> puffs=<n> nearShare=<0..1> gridShare=<0..1> clipmapFillMs=<gpu> froxelMs=<gpu> marchMs=<gpu> hazeMs=<gpu> cpuMs=<worker> uploadKB=<per frame> vramMB=<n>`
 GPU times from `GL_TIMESTAMP` pairs (never `GL_TIME_ELAPSED`); nearShare is the frame mean over pixels with any matter
 of clipmap tau / total tau along the pixel's ray (the march writes both; a 1x1 reduction over every 8th half-res
-pixel, every 60 frames, read back through a PBO when the next one is due). hazeMs is the haze's share inside the march: once a second the march runs once more
+pixel, once a second, read back through a PBO when the next one is due; -1 until the first readback or with no
+matter on screen). gridShare is the share of the frame's drawn extinction whose puffs are in the clipmap (-1: none drawn). hazeMs is the haze's share inside the march: once a second the march runs once more
 with its clipmap and froxel loops skipped (Mode 1), timed, then the full march again so the frame is unchanged; the
 extra pass is not counted in marchMs. The line also carries, in brackets: puffs in the clipmap, froxels and haze,
 ledger steps, compose ms, fps, the largest handover share (hMax), the nearest drawn puff (dMin, m) and the strikes known
