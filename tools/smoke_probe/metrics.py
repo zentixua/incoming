@@ -80,7 +80,8 @@ Regions and bands are fractions of the frame (x0,y0,x1,y1 / y0,y1). Each command
   structure FRAME [--main MAIN_FRAME]
         Old smoke's structure: inside the cloud's silhouette (sky rows, its largest connected part, eroded 3 px), the high-pass energy (mean |L − 5 px
         box blur|), and the silhouette's roughness perimeter² / (4π·area) (1 for a circle, about 1.1 for an ellipse) and
-        aspect (width / height). Gate with MAIN: high-pass energy and roughness at least main's.
+        aspect (width / height); when the cloud fills the view (old smoke from 90 m), the high-pass energy over the frame's
+        sky part, no silhouette. Gate with MAIN: high-pass energy and roughness at least main's.
   sync LIVE.png OTHER.png
         Absolute sync (seek, late join, fast-forward against live): mean |Δ| over the frame ≤ 4 levels, and the column
         optical depth (Σ −ln(1 − contrast) over each column's sky rows) RMS relative difference ≤ 5 % over the columns that
@@ -792,6 +793,13 @@ def largest_component(m: np.ndarray) -> np.ndarray:
 
 def structure_numbers(path: Path) -> dict:
     f = luma(path)
+    rgb = np.asarray(Image.open(path).convert("RGB"), dtype=np.float32)
+    hz = max(horizon(path) - 1, 1)
+    grey = (rgb[:hz, :, 2] - rgb[:hz, :, 0]) < 20  # not sky-blue: cloud
+    if grey.mean() > 0.5:
+        # the eye is in or right at the cloud (old smoke from 90 m fills the view): no silhouette, the structure is the
+        # high-pass energy over the whole sky part of the frame
+        return {"area_px": int(grey.sum()), "filled": True, "high_pass": float(np.abs(f - box_blur(f, 5))[:hz].mean())}
     m = largest_component(sky_mask(path))
     area = int(m.sum())
     if area < 50:
@@ -813,11 +821,13 @@ def cmd_structure(a, out: Out):
         r["main"] = mn
         if "high_pass" in r and "high_pass" in mn:
             r["high_pass_vs_main"] = r["high_pass"] / max(mn["high_pass"], 1e-9)
-            r["roughness_vs_main"] = r["roughness"] / max(mn["roughness"], 1e-9)
-            ok = r["high_pass_vs_main"] >= 1 and r["roughness_vs_main"] >= 1
+            if "roughness" in r and "roughness" in mn:
+                r["roughness_vs_main"] = r["roughness"] / max(mn["roughness"], 1e-9)
+            ok = r["high_pass_vs_main"] >= 1 and r.get("roughness_vs_main", 1) >= 1
     out.emit("structure", {"frame": a.frame, **r}, ok,
              f"high-pass {r.get('high_pass', float('nan')):.2f}, roughness {r.get('roughness', float('nan')):.2f}, aspect "
-             f"{r.get('aspect', float('nan')):.2f}" + (f"; × main {r['high_pass_vs_main']:.2f} / {r['roughness_vs_main']:.2f}" if "high_pass_vs_main" in r else ""))
+             f"{r.get('aspect', float('nan')):.2f}" + (" (view filled by the cloud)" if r.get("filled") else "")
+             + (f"; × main high-pass {r['high_pass_vs_main']:.2f}, roughness {r.get('roughness_vs_main', float('nan')):.2f}" if "high_pass_vs_main" in r else ""))
 
 
 def column_depth(path: Path) -> np.ndarray:

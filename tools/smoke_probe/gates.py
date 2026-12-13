@@ -32,8 +32,8 @@ NEAR_TAKES = {"missile/in": "inside the dust, 3 m", "missile/near": "25 m", "mis
               "crater/clip-dust": "clip, beside the crater, 6 m"}
 PIT = "0.46,0.42,0.54,0.52"        # into the pit (pit camera: 30 m east, 6 m up, looking down 47°)
 PIT_RIM = "0.64,0.42,0.72,0.52"    # the ground beside the pit at the same distance, under the same outdoor dust
-WALL_UPWIND = "0.566,0.465,0.594,0.535"  # air 0.5-3 m upwind of the house's west wall, 1-5 m up (wall camera, 40 m south)
-STREET = "0.40,0.45,0.60,0.55"     # down the street toward the point (street camera, 60 m east)
+WALL_UPWIND = "0.535,0.49,0.565,0.552"  # air 0-2.5 m upwind of the house's west wall, 1-5 m up (wall camera, 40 m south; from its clean frame)
+STREET = "0.46,0.45,0.54,0.55"     # down the street between the blocks toward the point (street camera, 60 m east)
 SWITCH_BOX = "0.02,0.02,0.98,0.98"  # the drifting cloud anywhere in frame
 HANDOFF_BOX = "0.30,0.05,0.70,0.80"   # the missile cloud from 90 m (handoff take)
 LATE_BOX = "0.38,0.15,0.62,0.75"      # the missile cloud at 56-70 s from 600 m (late take, light air)
