@@ -8,7 +8,8 @@
     python3 tools/amd_shader_check.py --tree DIR       another shaders directory (assets/incoming/shaders of any checkout)
 
 AMD's Windows OpenGL driver compiles a program with the same compiler (glc) inside the game process. For each program
-(core shaders in core/, post programs in program/ as "program/<name>") the tool reports what that compiler makes of it
+(core shaders in core/, post programs in program/ as "program/<name>", the smoke probe's raw programs as
+"probe/<name>") the tool reports what that compiler makes of it
 for an RX 6600 XT (gfx1032, RDNA2): fragment-stage vector registers (256 is the hardware limit), scratch (registers
 spilled to memory, dwords per lane, the larger stage), machine code of both stages, the compiler's peak memory and its
 time. The check fails when a program's code or the compiler's memory grows past its budget, when a program gains
@@ -209,15 +210,32 @@ def expand(source, dirs, seen=None):
     return re.sub(r"^\s*#moj_import\s+<([\w.-]+:)?([\w./-]+)>", include, source, flags=re.M)
 
 
+# Raw GL programs outside Minecraft's shader JSON (the smoke probe's ProbePass): name -> (vertex, fragment) in probe/,
+# with "#include common" replaced by probe/common.glsl, exactly as ProbePass.init builds them
+RAW = {
+    "probe/fill": ("fill.vsh", "fill.fsh"),
+    "probe/froxel": ("froxel.vsh", "froxel.fsh"),
+    "probe/march": ("quad.vsh", "march.fsh"),
+    "probe/resolve": ("quad.vsh", "resolve.fsh"),
+    "probe/composite": ("quad.vsh", "composite.fsh"),
+    "probe/reduce": ("quad.vsh", "reduce.fsh"),
+}
+
+
 def programs(tree):
-    """(name, kind) of every program: core shaders by plain name, post programs as program/<name>."""
+    """(name, kind) of every program: core shaders by plain name, post programs as program/<name>, raw probe programs as
+    probe/<name> (when the tree has them)."""
     found = [(p.stem, "core") for p in sorted((tree / "core").glob("*.json"))]
     found += [(f"program/{p.stem}", "program") for p in sorted((tree / "program").glob("*.json"))]
+    found += [(n, "raw") for n, (v, f) in RAW.items() if (tree / "probe" / v).exists() and (tree / "probe" / f).exists()]
     return found
 
 
 def sources(tree, mc, name, kind):
     """(vertex, fragment) text of a program."""
+    if kind == "raw":
+        common = (tree / "probe" / "common.glsl").read_text() if (tree / "probe" / "common.glsl").exists() else ""
+        return [(tree / "probe" / f).read_text().replace("#include common", common) for f in RAW[name]]
     dirs = roots(tree, mc)
     setup = json.loads((tree / kind / (name.split("/")[-1] + ".json")).read_text())
     texts = []
