@@ -124,6 +124,16 @@
             120,
             1
           ]
+        },
+        "clip-m90": {
+          "what": "clip: cruise missile 1-9 s from 90 m (the handoff seconds)",
+          "clip": true,
+          "cam": "90 1.6 0 15",
+          "dense": [
+            1,
+            9,
+            0.2
+          ]
         }
       }
     },
@@ -1184,6 +1194,36 @@
             60,
             120,
             200
+          ]
+        }
+      }
+    },
+    "hill": {
+      "what": "Cruise missile behind a 20 m stone ridge (the sandbox's nearest scenery to a cliff): the smoke rises over the edge, hidden below it (from P2's branch; harness copy)",
+      "setup": [
+        "scenery hill",
+        "air standard"
+      ],
+      "effect": "blast missile 1",
+      "takes": {
+        "m80": {
+          "cam": "80 4 0 8",
+          "at": [
+            2,
+            5,
+            10,
+            20,
+            60
+          ]
+        },
+        "clip-m80": {
+          "what": "clip: cruise missile behind the ridge from 80 m",
+          "clip": true,
+          "cam": "80 4 0 8",
+          "dense": [
+            1,
+            60,
+            0.5
           ]
         }
       }
