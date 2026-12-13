@@ -21,7 +21,7 @@ import net.neoforged.neoforge.common.Tags;
  * Reference gas occupancy for the smoke probe's wall and crater gates (tools/smoke_probe, sandbox {@code occupancy}): which
  * block faces hold gas around a point, written independently of the probe so its own occupancy can be checked against it.
  * <p>
- * Rule (design v3, "блоки, которые держат газ"): a face holds gas when the block's collision shape covers that face whole
+ * Rule (design v3, "blocks that hold gas"): a face holds gas when the block's collision shape covers that face whole
  * (stone, glass, a closed door's leaf on its side, a slab's bottom); glass panes hold on their four sides (a pane joined into a
  * window); leaves pass (full collision, but air flows through foliage); fences, walls' gaps, open doors, carpets, bars and
  * air pass because their shapes leave the face open. A cell holds no gas inside when its collision shape is a full cube

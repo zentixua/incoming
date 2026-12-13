@@ -1,3 +1,5 @@
+Snapshot from commit 146228c of the core, written by that commit's gates.py: row labels and columns differ from the current gates.py.
+
 | Gate | probe | main | limit | pass |
 |---|---|---|---|---|
 | Far: cap width h / v (x exact), density (x 3.15.2) | 1.331 / 0.838, 0.999 | 1.336 / 0.817 | ±10 % | FAIL |

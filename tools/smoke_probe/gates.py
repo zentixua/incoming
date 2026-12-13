@@ -86,7 +86,7 @@ def per_label(label: str, out: Path, log: Path | None) -> dict:
     floor = []
     if live.is_dir() and live2.is_dir():
         res["live floor"] = run(["same", str(live), str(live2), "--at", "20.5"], out)
-        if res["live floor"]:
+        if res["live floor"] and "error" not in res["live floor"]:
             floor = ["--floor", str(res["live floor"]["share_gt8"])]
     for k in ("seek", "join"):
         d = take(label, "crater", k)
@@ -111,8 +111,9 @@ def per_label(label: str, out: Path, log: Path | None) -> dict:
     clean = frame(take(label, "house-open", "clean"), 1)
     if room.is_dir() and clean:
         half = run(["boxmodel"], out)
-        res["fill"] = run(["fill", str(room), str(room), "--room", ROOM_WALL, "--out", ROOM_DOOR, "--clean-room", str(clean),
-                           "--clean-out", str(clean), "--half", str(half["t_half_s"])], out)
+        if "error" not in half:
+            res["fill"] = run(["fill", str(room), str(room), "--room", ROOM_WALL, "--out", ROOM_DOOR, "--clean-room", str(clean),
+                               "--clean-out", str(clean), "--half", str(half["t_half_s"])], out)
     for k in ("near", "m90"):
         d = take(label, "crater", k)
         last = frame(d, 300)
@@ -204,6 +205,10 @@ def main(argv: list[str] | None = None) -> int:
             if key == "handoff" and field == "jump":
                 v = v - b[field] if b and "error" not in b and b.get(field) is not None else None
             ok = "-" if v is None else ("pass" if abs(v) <= 0.05 else "FAIL")
+        if key in ("seek", "join") and ok == "pass":
+            fl = (res.get("live floor") or {}).get("share_gt8")
+            if fl is not None and fl > 0.05:
+                ok = f"weak (floor {fl:.3f}: only a defect larger than that shows)"
         md.append(f"| {title} | {val} | {bval} | {limit} | {ok} |")
     near_shares = [(k, v["fields"].get("nearShare", {}).get("mean")) for k, v in res.items() if k.startswith("cost ")]
     if near_shares:

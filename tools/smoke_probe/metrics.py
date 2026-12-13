@@ -212,9 +212,11 @@ def cap_profiles(frame: np.ndarray, sky: np.ndarray):
     d = np.where(d > 2.0, d, 0.0)  # below 2 levels: render noise, not cap
     if d.max() <= 0:
         return None
-    sat = float(np.percentile(d[d > 0], 95))
-    o = np.clip(d / max(sat, 1e-6), 0, 1)
-    cy, cx = np.unravel_index(np.argmax(gaussian_box(o)), o.shape)
+    # normalised by the cap's own peak (box-smoothed against single-pixel noise), not a percentile: a clipped top would
+    # put "half maximum" at half the clip level and widen every width by a frame-dependent amount
+    sm = gaussian_box(d)
+    cy, cx = np.unravel_index(np.argmax(sm), d.shape)
+    o = np.clip(d / max(float(sm[cy, cx]), 1e-6), 0, 1)
     return o, d, int(cy), int(cx)
 
 
@@ -247,21 +249,27 @@ def cmd_gradcap(a, out: Out):
         cy, cx = o.shape[0] // 2, o.shape[1] // 2
         wh = fwhm_px(o[cy, :])
         col = o[:, cx]
-        peak = float(col[max(cy - 3, 0):cy + 4].max())
+        lo = max(cy - 3, 0)
+        pk = lo + int(np.argmax(col[lo:cy + 4]))
+        peak = float(col[pk])
+        cut = []
 
         def edge(step):
-            i = cy
+            i = pk
             while 0 < i < len(col) - 1 and col[i] >= 0.5 * peak:
                 i += step
+            if col[i] >= 0.5 * peak:
+                cut.append(step)  # still above half at the frame edge: the width is a lower bound
             j = i - step
-            frac = (col[j] - 0.5 * peak) / max(col[j] - col[i], 1e-9)
+            frac = (col[j] - 0.5 * peak) / max(col[j] - col[i], 1e-9) if j != i else 0.0
             return abs(j - cy) + frac
 
         up, down = edge(-1), edge(1)
         wv, wv_upper2 = up + down, 2 * up
         hb, wb = int(1.5 * max(exact["vertical"], 4)), int(1.5 * max(exact["horizontal"], 4))
         box = d[max(cy - hb, 0):cy, max(cx - wb, 0):cx + wb]
-        return {"fwhm_h_px": wh, "fwhm_v_px": wv, "fwhm_v_upper2_px": wv_upper2, "integral_upper": float(box.sum()), "centre": [cx, cy], "peak_opacity_rel": peak}
+        return {"fwhm_h_px": wh, "fwhm_v_px": wv, "fwhm_v_upper2_px": wv_upper2, "integral_upper": float(box.sum()), "centre": [cx, cy], "peak_opacity_rel": peak,
+                "v_cut_by_frame": bool(cut)}
 
     m = measure(a.frame)
     r = {"frame": a.frame, "exact_fwhm_h_px": exact["horizontal"], "exact_fwhm_v_px": exact["vertical"], **m,
@@ -344,7 +352,7 @@ def cmd_fill(a, out: Out):
     cr = crop(luma(Path(a.clean_room)), room) if a.clean_room else None
     co = crop(luma(Path(a.clean_out)), outside) if a.clean_out else None
     fo = dict(frames(Path(a.out_take)))
-    series, reached = [], None
+    pairs = []
     for t, p in frames(Path(a.room_take)):
         q = min(fo, key=lambda s: abs(s - t))
         if abs(q - t) > 0.06:
@@ -353,9 +361,15 @@ def cmd_fill(a, out: Out):
         o = crop(luma(fo[q]), outside)
         dr = float(np.abs(r - cr).mean()) if cr is not None else 0.0
         do = float(np.abs(o - co).mean()) if co is not None else 1.0
+        pairs.append((t, dr, do))
+    # the ratio means something only while the outdoor smoke is there: before it reaches the door (flash, noise over
+    # a near-zero outdoor level) and after the wind has carried it off, a small denominator fakes "half filled"
+    floor = 0.1 * max((do for _, _, do in pairs), default=0.0)
+    series, reached = [], None
+    for t, dr, do in pairs:
         ratio = dr / max(do, 1e-6)
-        series.append([t, ratio])
-        if reached is None and ratio >= 0.5:
+        series.append([t, ratio, do >= floor])
+        if reached is None and do >= floor and ratio >= 0.5:
             reached = t
     ok = reached is not None and abs(reached - a.half) <= GATE["fill"] * a.half
     out.emit("fill", {"half_s": reached, "box_model_half_s": a.half, "series": series}, ok,

@@ -2,7 +2,7 @@
 # requires-python = ">=3.10"
 # dependencies = ["numpy", "pillow"]
 # ///
-"""Side-by-side comparison clips «3.15.2 / проба» from two takes of the same scene and camera (run.py dense takes).
+"""Side-by-side comparison clips (3.15.2 / probe; pass Russian labels with --right-label) from two takes of the same scene and camera (run.py dense takes).
 
   uv run tools/smoke_probe/clips.py <left_take_dir> <right_take_dir> <out.mp4> [--title "…"] [--fps 10] [--crf 14]
 
@@ -58,8 +58,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("right")
     ap.add_argument("out")
     ap.add_argument("--left-label", default="3.15.2")
-    ap.add_argument("--right-label", default="проба")
+    ap.add_argument("--right-label", default="probe")
     ap.add_argument("--title", default="")
+    ap.add_argument("--seconds-unit", default="s", help="unit after the effect second in the corner (Russian clips: с)")
     ap.add_argument("--fps", type=float, default=10)
     ap.add_argument("--crf", type=int, default=14)
     a = ap.parse_args(argv)
@@ -77,7 +78,7 @@ def main(argv: list[str] | None = None) -> int:
             pair = Image.new("RGB", (li.width * 2 + 8, li.height + bar), (0, 0, 0))
             label(li, a.left_label, "tl", f)
             label(ri, a.right_label, "tl", f)
-            label(ri, f"{s:.1f} с", "br", fs)
+            label(ri, f"{s:.1f} {a.seconds_unit}", "br", fs)
             pair.paste(li, (0, 0))
             pair.paste(ri, (li.width + 8, 0))
             if a.title:

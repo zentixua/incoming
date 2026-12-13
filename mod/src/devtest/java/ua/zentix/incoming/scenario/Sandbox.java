@@ -1896,10 +1896,6 @@ final class Sandbox {
     // ---------------------------------------------------------------- camera and server
 
     /**
-     * Camera — at {@link #camDist} from the point at bearing {@link #camBearing}, at {@link #camHeight} above the
-     * ground, looking at the point.
-     */
-    /**
      * The smoke probe's wall variants of {@code scenery house} ({@link SandboxCommand#HOUSE_VARIANTS}) in the house's west wall at
      * {@code x0}. The hollow box's floor is its bottom layer (y {@code GROUND + 1}), so the room is 10 × 7 × 4 blocks (280 m³,
      * y {@code GROUND + 2..GROUND + 5}); the plain doorway cuts into that floor layer, so the variants wall it and open the
@@ -1925,12 +1921,6 @@ final class Sandbox {
         }
     }
 
-    /**
-     * {@code rejoin seek|join <s>}: once per effect, at its second {@code s}, the client loses its live smoke state the way a
-     * Flashback seek ({@code IncomingClient.rewound}) or a late join ({@code IncomingClient.resetSession}, then the server's
-     * cloud list sent as at login: {@code StrikeClouds.fresh(player)}) loses it. Both are private game entries, reached by
-     * reflection: devtest only.
-     */
     /** {@code probe}: the smoke probe's private strike state, by reflection (devtest only; the probe is the core's code). */
     private static String probeState() {
         try {
@@ -1964,6 +1954,12 @@ final class Sandbox {
         }
     }
 
+    /**
+     * {@code rejoin seek|join <s>}: once per effect, at its second {@code s}, the client loses its live smoke state the way a
+     * Flashback seek ({@code IncomingClient.rewound}) or a late join ({@code IncomingClient.resetSession}, then the server's
+     * cloud list sent as at login: {@code StrikeClouds.fresh(player)}) loses it. Both are private game entries, reached by
+     * reflection: devtest only.
+     */
     private void rejoinDue() {
         if (rejoin == null || effectTick < 0 || rejoinDone == effectTick || (tick - effectTick) / 20.0 < rejoinAt) return;
         rejoinDone = effectTick;
@@ -1991,6 +1987,10 @@ final class Sandbox {
         }
     }
 
+    /**
+     * Camera — at {@link #camDist} from the point at bearing {@link #camBearing}, at {@link #camHeight} above the
+     * ground, looking at the point.
+     */
     private void placeCamera() {
         double a = Math.toRadians(camBearing);
         // bearing — as the player's turn: 0 — south (+Z), 90 — west (−X)
