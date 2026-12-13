@@ -42,9 +42,19 @@ public final class PuffLedger {
      * m/s: sigma_h and sigma_v linear in time (Gifford 1982, intermediate range; est.), sigma_v cap, m.
      */
     public static final double GROW_H = 0.5, GROW_V = 0.15, SV_MAX = 400;
-    /** Split size, m (what the near grid resolves), and the per-strike puff budget. */
-    public static final double SPLIT = 24;
-    public static final int BUDGET = 64;
+    /**
+     * Split floor, m: a free puff splits while its sigma_h exceeds max({@link #SPLIT}, strike scale / {@link #SPLIT_SHARE})
+     * (the puff-particle model, de Haan and Rotach 1998: an old cloud is a mass of puffs at its own scale, not one ellipse;
+     * smoke-options section 4); the per-strike puff budget.
+     */
+    public static final double SPLIT = 4, SPLIT_SHARE = 8;
+    public static final int BUDGET = 256;
+    /**
+     * Meander: each free puff drifts with a deterministic velocity of its own, a hash of (strike, puff, interval), linear
+     * between interval ends (so its path is smooth); horizontal and vertical spread, m/s, and the interval, s (a Lagrangian
+     * time scale; est.). The vertical part puts split children at different heights, where the wind's shear parts them.
+     */
+    public static final double MEANDER_U = 0.4, MEANDER_W = 0.15, MEANDER_T = 20;
     /** Merge: older than this, s, and centres closer than this share of the smaller sigma. */
     static final double MERGE_AGE = 60, MERGE_NEAR = 0.5;
     /**
@@ -203,9 +213,12 @@ public final class PuffLedger {
         final ArrayList<double[]> keys = new ArrayList<>();
         final ArrayList<Long> keySteps = new ArrayList<>();
         private final double[] wind = new double[2];
+        private final double[] mu = new double[3];
 
         /** Whether rows hold a state (a guided strike before its first sample holds none). */
         boolean loaded;
+        /** The strike's split floor, m ({@link #SPLIT}, its freed puffs' width / {@link #SPLIT_SHARE}); set when freed. */
+        double split = SPLIT;
         private final double[][] guided = new double[1][];
 
         Track(Seed seed) {
@@ -219,6 +232,7 @@ public final class PuffLedger {
             if (seed.guide() == null) {
                 rows = Arrays.copyOf(seed.rows(), Math.max(seed.rows().length, BUDGET * STRIDE));
                 count = seed.count();
+                split = Math.max(SPLIT, width(rows, count) / SPLIT_SHARE);
                 loaded = true;
             } else if (seed.availableStep() >= 0) load(0);
         }
@@ -291,6 +305,7 @@ public final class PuffLedger {
          */
         private void reduce() {
             for (int i = 0; i < count; i++) rows[i * STRIDE + AGE] = 0;
+            split = Math.max(SPLIT, width(rows, count) / SPLIT_SHARE);
             // rounds of disjoint nearest pairs (distance over the summed sigmas): O(n^2) a round, a few rounds
             while (count > BUDGET) {
                 int[] near = new int[count];
@@ -354,9 +369,10 @@ public final class PuffLedger {
                 // a freed cloud clump rises with its young cloud's thermal; ground dust and heavy puffs never did
                 double rise = !Double.isNaN(cloudRise) ? (heavy || rows[o + KIND] == GROUND || rows[o + RISE] <= 0 ? 0 : cloudRise)
                         : rows[o + RISE] * Math.exp(-rows[o + AGE] / RISE_DECAY);
-                double vy = rise - vs;
-                rows[o + X] += wind[0] * dt;
-                rows[o + Z] += wind[1] * dt;
+                meander(o, game, mu);
+                double vy = rise - vs + mu[1];
+                rows[o + X] += (wind[0] + mu[0]) * dt;
+                rows[o + Z] += (wind[1] + mu[2]) * dt;
                 rows[o + Y] = Math.max(floor, rows[o + Y] + vy * dt);
                 rows[o + VY] = vy;
                 rows[o + SH] += rows[o + GH] * dt;
@@ -386,6 +402,36 @@ public final class PuffLedger {
             merge();
         }
 
+        /**
+         * Puff {@code o}'s meander velocity at game tick {@code game} into {@code out} (x, y, z, m/s): hashes of (strike,
+         * puff phase, interval) at the interval's two ends, linear between; zero while it is the young cloud's (guided).
+         */
+        private void meander(int o, long game, double[] out) {
+            double t = (game - seed.gameAtBorn()) / 20.0 / MEANDER_T;
+            long k = (long) Math.floor(t);
+            double f = t - k;
+            long puff = Double.doubleToLongBits(rows[o + NOISE]) * 0x9E3779B97F4A7C15L ^ seed.id() * 0xC2B2AE3D27D4EB4FL;
+            for (int a = 0; a < 3; a++) {
+                double s = a == 1 ? MEANDER_W : MEANDER_U;
+                out[a] = s * (gauss(puff, k, a) * (1 - f) + gauss(puff, k + 1, a) * f);
+            }
+        }
+
+        /** A standard normal deviate (sum of four uniforms, rescaled) from a hash of (puff, interval, axis): pure. */
+        private static double gauss(long puff, long k, int axis) {
+            long h = puff ^ (k * 0xD6E8FEB86659FD93L) ^ (axis + 1) * 0x9E3779B97F4A7C15L;
+            double sum = 0;
+            for (int i = 0; i < 4; i++) {
+                h ^= h >>> 33;
+                h *= 0xFF51AFD7ED558CCDL;
+                h ^= h >>> 33;
+                h *= 0xC4CEB9FE1A85EC53L;
+                h ^= h >>> 33;
+                sum += (h >>> 11) * 0x1.0p-53;
+            }
+            return (sum - 2) * Math.sqrt(3);
+        }
+
         /** Shown-matter ratio from cloud age t0 to t1 of the part at {@code at} in {@code law} ({@link Guide#thinning}). */
         private static double ratio(double[] law, int at, double t0, double t1) {
             double a = CloudModel.shown(t0, law[at], law[at + 1], law[at + 2]);
@@ -400,7 +446,7 @@ public final class PuffLedger {
             int base = count;
             for (int i = 0; i < base; i++) {
                 int o = i * STRIDE;
-                if (rows[o + SH] <= SPLIT || count + 3 > BUDGET) continue;
+                if (rows[o + SH] <= split || count + 3 > BUDGET) continue;
                 double s = rows[o + SH], off = s / 2;
                 // never split into children that would thin out at once: a child keeps ten times the gone depth
                 double e = rows[o + SOOT] + rows[o + FINE] + rows[o + COARSE];
@@ -470,6 +516,28 @@ public final class PuffLedger {
             rows[a + GV] = wa * rows[a + GV] + wb * rows[b + GV];
             // the merged puff shows the heavier one's billows
             if (wb > wa) rows[a + NOISE] = rows[b + NOISE];
+        }
+
+        /** Full width of a puff set, m: twice its extinction-weighted horizontal radius of gyration (spread included). */
+        static double width(double[] r, int count) {
+            double m = 0, x = 0, z = 0;
+            for (int i = 0; i < count; i++) {
+                int o = i * STRIDE;
+                double e = r[o + SOOT] + r[o + FINE] + r[o + COARSE];
+                m += e;
+                x += e * r[o + X];
+                z += e * r[o + Z];
+            }
+            if (m <= 0) return 0;
+            x /= m;
+            z /= m;
+            double g = 0;
+            for (int i = 0; i < count; i++) {
+                int o = i * STRIDE;
+                double e = r[o + SOOT] + r[o + FINE] + r[o + COARSE];
+                g += e * (sq(r[o + X] - x) + sq(r[o + Z] - z) + 2 * sq(r[o + SH]));
+            }
+            return 2 * Math.sqrt(g / m);
         }
 
         private static double sq(double v) {
