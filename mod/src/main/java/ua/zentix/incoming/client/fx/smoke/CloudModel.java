@@ -1304,14 +1304,26 @@ public final class CloudModel {
      * so 1; a cloud still dense at {@link #LIFE_MAX} fades smoothly over its final tenth (no jump).
      */
     double fade(double t) {
-        if (t >= capLife()) return 0;
-        return thin(t, built.capEnd(), built.capThin()) * (capLife() < LIFE_MAX ? 1 : Math.min(1, (capLife() - t) / (0.1 * capLife())));
+        return shown(t, built.capEnd(), built.capThin(), capLife());
     }
 
     /** Rendered share of the ground dust (wave layer and skirt) at age t: as {@link #fade}, to {@link #groundLife}. */
     double groundFade(double t) {
-        if (t >= groundLife()) return 0;
-        return thin(t, built.groundEnd(), built.groundThin()) * (groundLife() < LIFE_MAX ? 1 : Math.min(1, (groundLife() - t) / (0.1 * groundLife())));
+        return shown(t, built.groundEnd(), built.groundThin(), groundLife());
+    }
+
+    /**
+     * Matter share shown at age t of a part thinning toward its visible end {@code end} with depth {@code depth} and life
+     * {@code life} ({@link #fade}, {@link #groundFade}): pure, so the smoke matter probe's free puffs follow the same law.
+     */
+    public static double shown(double t, double end, double depth, double life) {
+        if (t >= life) return 0;
+        return thin(t, end, depth) * (life < LIFE_MAX ? 1 : Math.min(1, (life - t) / (0.1 * life)));
+    }
+
+    /** The thinning laws of cap and ground ({@link #shown}): cap end, depth, life, then ground end, depth, life; null until ready. */
+    public double[] thinning() {
+        return built == null ? null : new double[] {built.capEnd(), built.capThin(), capLife(), built.groundEnd(), built.groundThin(), groundLife()};
     }
 
     /** Matter share left by thinning toward the visible end {@code end} with depth {@code depth} ({@link #THINNING}). */

@@ -111,7 +111,8 @@ layer: `client-fx.md`; all nuclear ground dust: `dust-wave.md`; the laws: `nucle
   `PallDetailTest`): never above the setting; turn windows never step down; a game-mode switch skips 1 s; world exit
   resets (`leaveWorld`). A new cell width remakes the atlases and reprojects the old volume (`volumeRemade`). Budgets are
   measured on RTX 4060 Laptop, 2560×1600, 150 kt firestorm with adaptive detail on.
-- Near volume (froxels, `VOLUME_FAR` 256): 2D RGBA16F atlas (GL 3.2 has no 3D targets); the boundary is shared by
+- Near volume (froxels, `VOLUME_FAR` 256): 2D RGBA16F atlas (`ShaderInstance` binds only 2D; GL 3.0+ renders into 3D
+  slices, `docs/design/smoke-matter.md` section 8); the boundary is shared by
   march, composite and `fx_pall_mix` (`ShaderSourceTest.nearVolumeEndsWhereTheRaysBegin`); emission past half-float is
   clamped, never dropped. A/B only same-frame (checker tiles, history off).
 - GPU time uses `GL_TIMESTAMP` pairs, never `GL_TIME_ELAPSED` (one query in GL; Minecraft holds it under F3's GPU
