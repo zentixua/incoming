@@ -185,3 +185,57 @@ What remains, and why it stays:
   the dust law's own work. In game the young cloud does it too, and the probe skips the young cloud's emit for strikes it
   draws. Thinning it would change the law.
 - The rest of the gap to the 1.5 ms cap would need the sampling moved off the client thread, which is a design change.
+
+## Round 3: section 9, narrowed (light sweep and clip scenes)
+Light sweep (design section 2, deep opacity maps): `sweep.csh` steps two coarse grids over the build's box, one with its
+w axis along the sun and one along the vertical (64 × 64 × 96, RG32F). Each column starts at its light end and reads the
+smooth bricks at the level nearest the grid cell; finer matter arrives there by restriction. For each cell it stores:
+- R: the depth from the light end to the cell;
+- G: the depth from the cell to the far end.
+
+The march reads one value from each grid in place of the brick tap. This gives `probeLight` all four of its depths (to
+the sun, away from it, up, down). The sample's billows against the smooth matter are added over a tap's reach as their
+own shadow.
+
+Decisions:
+- **Sweep once per build (4 Hz), not every frame for young matter.** The bricks change only on a build, so a faster
+  sweep would read the same matter again.
+- **Sun grid along the real sun.** The old tap pointed between the sun and the zenith (a presentation); the sweep follows
+  the sun, held at least 3° above the horizon. Sky and ground light are not baked separately: `probeLight` takes them
+  from the vertical grid's depths, as the young cloud's law does.
+
+Gate 1 on `old` (energy; roughness at 3 px, 1 px in brackets; P2 / main):
+
+| View | Energy | Roughness |
+|---|---|---|
+| m90 60 | 28.9 / 18.8 | 0.978 (1.180) / 1.075 (1.447) |
+| m90 120 | 11.3 / 11.4 | 1.085 (1.144) / 1.179 (1.741) |
+| km1 60 | 7.2 / 6.0 | 0.930 (0.975) / 0.943 (1.059) |
+| km1 120 | 3.7 / 3.6 | 0.952 (0.978) / 1.015 (1.213) |
+
+- The lit top and shaded base add energy: at m90 60 it rose from 20.5 (round 2) to 28.9.
+- The silhouette roughness does not change, as a light change should not change it. The structure-scale gap stays as
+  recorded above.
+- Frames: `round3-light-sweep.jpg` (main, round-2 tap, sweep).
+- Reads per sample, llvmpipe at 1 km: 3.2 brick and noise reads plus the 2 sweep fetches.
+- GPU cost of the sweep: needs the laptop.
+
+Clip scenes (`tools/smoke_probe/scenes.json`, takes marked `clip`), for the harness:
+
+| Section 9 item | Take |
+|---|---|
+| Grad 500 m, 2–20 s | `gradcap/clip-cap` (1–30 s) |
+| Missile 90 m, 1–9 s | `missile/clip-m90` (new) |
+| Missile near | `missile/clip-near` |
+| Missile 1 km to 120 s | `missile/clip-km1` |
+| B-2 crater 30 m | `crater/clip-near`, `crater/clip-dust` |
+| Burst raid, in and out | `raid/clip-in`, `raid/clip-km1` |
+| Paced raid, in and out | `raid-paced/clip-in`, `raid-paced/clip-km1` (new: 60 Shahed-136, 2 s apart, 300 m) |
+| Cliff | `hill/clip-m80` (new: the sandbox's 20 m stone ridge, the nearest scenery to a cliff) |
+| Town street | not built: the sandbox has no town scenery |
+
+Rooms and pits are left out, as the lead decided (pit filling is under discussion with Artem). The house scenes stay as
+they were.
+
+Deviation from section 9: the section says to delete the cap kernel and the stem fade. Round 2's fix 2 (the lead's
+decision) restored them for the young cloud's billow reach, so they stay.
