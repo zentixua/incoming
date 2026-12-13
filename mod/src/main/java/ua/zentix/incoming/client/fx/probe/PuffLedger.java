@@ -6,6 +6,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import ua.zentix.incoming.client.fx.smoke.CloudModel;
+
 /**
  * The probe's only time-integrated smoke state ({@code docs/design/smoke-matter.md} sections 3-4): Gaussian puffs per
  * strike, stepped at a fixed {@value #STEP} s on the conventional air's motion age, from observer-independent inputs only
@@ -18,13 +20,13 @@ public final class PuffLedger {
     public static final double STEP = 0.25;
     public static final int STEP_TICKS = 5;
     /** Floats per puff in state rows and snapshots. */
-    public static final int STRIDE = 15;
+    public static final int STRIDE = 16;
     /**
      * Row fields; GH and GV are the puff's sigma growth, m/s (a freed puff keeps its young cloud's rates); NOISE is its own
-     * billow pattern's phase (0..1), fixed for its life.
+     * billow pattern's phase (0..1), fixed for its life; GROUND 1 for ground dust (its thinning law is the ground's).
      */
     public static final int X = 0, Y = 1, Z = 2, SH = 3, SV = 4, SOOT = 5, FINE = 6, COARSE = 7, AGE = 8, RISE = 9, VY = 10, HEAVY = 11, GH = 12,
-            GV = 13, NOISE = 14;
+            GV = 13, NOISE = 14, GROUND = 15;
     /** Settling speeds per bin, m/s: soot, fine dust (10 um), coarse dust (100 um), Stokes. */
     static final double[] SETTLE = {0, 0.003, 0.30};
     /** Rise decay, s (est.). */
@@ -328,12 +330,23 @@ public final class PuffLedger {
         private void step(Air air) {
             long game = seed.gameAtBorn() + n * STEP_TICKS;
             double floor = seed.floor(), dt = STEP;
+            // the young cloud's thinning (its matter fades toward its visible end by the measured law): freed puffs keep it
+            double[] law = seed.guide() == null ? null : seed.guide().thinning;
+            double capThin = 1, groundThin = 1, cloudRise = Double.NaN;
+            if (seed.guide() != null && seed.guide().heights != null) cloudRise = seed.guide().rise(seed.guide().start + n * STEP);
+            if (law != null) {
+                double t0 = seed.guide().start + n * STEP, t1 = t0 + dt;
+                capThin = ratio(law, 0, t0, t1);
+                groundThin = ratio(law, 3, t0, t1);
+            }
             for (int i = 0; i < count; i++) {
                 int o = i * STRIDE;
                 air.at(game, rows[o + Y], wind);
                 boolean heavy = rows[o + HEAVY] > 0.5;
                 double vs = heavy ? SETTLE[2] : rows[o + FINE] > 0 ? SETTLE[1] : 0;
-                double rise = rows[o + RISE] * Math.exp(-rows[o + AGE] / RISE_DECAY);
+                // a freed cloud clump rises with its young cloud's thermal; ground dust and heavy puffs never did
+                double rise = !Double.isNaN(cloudRise) ? (heavy || rows[o + GROUND] > 0.5 || rows[o + RISE] <= 0 ? 0 : cloudRise)
+                        : rows[o + RISE] * Math.exp(-rows[o + AGE] / RISE_DECAY);
                 double vy = rise - vs;
                 rows[o + X] += wind[0] * dt;
                 rows[o + Z] += wind[1] * dt;
@@ -345,9 +358,11 @@ public final class PuffLedger {
                 // dry deposition with the ground image: flux v_s C(floor) = m v_s 2 g(h)
                 double sv = rows[o + SV], h = rows[o + Y] - floor;
                 double g = 2 * Math.exp(-h * h / (2 * sv * sv)) / (Math.sqrt(2 * Math.PI) * sv);
+                double thin = rows[o + GROUND] > 0.5 ? groundThin : capThin;
                 for (int b = 0; b < 3; b++) {
                     double v = b == 2 ? SETTLE[2] : SETTLE[b];
                     if (v > 0) rows[o + SOOT + b] *= Math.exp(-v * g * dt);
+                    rows[o + SOOT + b] *= thin;
                 }
             }
             // thin puffs leave (stable order)
@@ -362,6 +377,12 @@ public final class PuffLedger {
             count = w;
             split();
             merge();
+        }
+
+        /** Shown-matter ratio from cloud age t0 to t1 of the part at {@code at} in {@code law} ({@link Guide#thinning}). */
+        private static double ratio(double[] law, int at, double t0, double t1) {
+            double a = CloudModel.shown(t0, law[at], law[at + 1], law[at + 2]);
+            return a > 0 ? CloudModel.shown(t1, law[at], law[at + 1], law[at + 2]) / a : 0;
         }
 
         /**
@@ -436,6 +457,8 @@ public final class PuffLedger {
             rows[a + RISE] = wa * rows[a + RISE] + wb * rows[b + RISE];
             rows[a + GH] = wa * rows[a + GH] + wb * rows[b + GH];
             rows[a + GV] = wa * rows[a + GV] + wb * rows[b + GV];
+            // a merge joins one bin family; ground and cloud clumps of one family can meet: the heavier's law
+            if (wb > wa) rows[a + GROUND] = rows[b + GROUND];
             // the merged puff shows the heavier one's billows
             if (wb > wa) rows[a + NOISE] = rows[b + NOISE];
         }

@@ -127,6 +127,54 @@ class ProbeSeedsTest {
         assertEquals(3, ids[0]);
     }
 
+    /**
+     * After the guide the free puffs keep the young cloud's thinning and rise (its matter fades toward its visible end, its
+     * thermal keeps rising): at 120 s their cloud extinction, centre height and spread match the model's. Without the
+     * thinning the puffs held twice the young cloud's matter at 120 s (a small dark blob from 1 km, where the young cloud
+     * is wide and pale); with a 20 s rise decay they hung 60 m below it.
+     */
+    @Test
+    void freedPuffsFollowTheYoungCloudsThinningAndRise() {
+        CloudModel m = model(WeaponType.MISSILE);
+        Guide g = filled(m);
+        PuffLedger l = new PuffLedger(CALM);
+        l.add(seed(5, g));
+        for (double age : new double[] {90, 120}) {
+            l.advanceTo(tick(age));
+            double[] p = cloud(l.rows(5), Y);
+            Guide one = new Guide(0, 0, 0, age, age);
+            one.add(age, ProbeSeeds.sample(m, age, LOOK, -m.hob));
+            double[][] out = {new double[0]};
+            int n = one.at(age, out);
+            double[] q = cloud(java.util.Arrays.copyOf(out[0], n * PuffLedger.STRIDE), 0);
+            assertEquals(q[0], p[0], 0.05 * q[0], age + " s: cloud extinction");
+            assertEquals(q[1], p[1], 0.1 * q[1], age + " s: centre height above the blast point");
+            assertEquals(q[2], p[2], 0.1 * q[2], age + " s: spread");
+        }
+    }
+
+    /** Extinction, mean height above {@code y0} and horizontal spread (second moment) of the light puffs in rows. */
+    static double[] cloud(double[] rows, double y0) {
+        double e = 0, x = 0, z = 0, y = 0, h2 = 0;
+        for (int o = 0; o < rows.length; o += PuffLedger.STRIDE) {
+            if (rows[o + PuffLedger.HEAVY] > 0.5) continue;
+            double w = rows[o + PuffLedger.SOOT] + rows[o + PuffLedger.FINE];
+            e += w;
+            x += w * rows[o];
+            y += w * rows[o + 1];
+            z += w * rows[o + 2];
+        }
+        x /= e;
+        y /= e;
+        z /= e;
+        for (int o = 0; o < rows.length; o += PuffLedger.STRIDE) {
+            if (rows[o + PuffLedger.HEAVY] > 0.5) continue;
+            double w = rows[o + PuffLedger.SOOT] + rows[o + PuffLedger.FINE], s = rows[o + PuffLedger.SH];
+            h2 += w * (s * s + 0.5 * ((rows[o] - x) * (rows[o] - x) + (rows[o + 2] - z) * (rows[o + 2] - z)));
+        }
+        return new double[] {e, y - y0, Math.sqrt(h2 / e)};
+    }
+
     /** A guided puff keeps its billow phase between steps (its billows ride with it, never jump to another pattern). */
     @Test
     void guidedPuffsKeepTheirBillowPhase() {

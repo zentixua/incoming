@@ -34,7 +34,11 @@ public final class ProbeSeeds {
      * The guide of model {@code m} (ready) for a strike at blast point (x, y, z): samples come from {@link #sample}.
      */
     public static Guide guide(CloudModel m, double x, double y, double z) {
-        return new Guide(x, y, z, START, end(m));
+        // the cloud's centre height to its visible end: freed cap and stem puffs rise as it does
+        double life = Math.min(m.life(), CloudModel.LIFE_MAX);
+        double[] heights = new double[(int) Math.ceil(life / Guide.RISE_STEP) + 1];
+        for (int i = 0; i < heights.length; i++) heights[i] = m.height(i * Guide.RISE_STEP);
+        return new Guide(x, y, z, START, end(m), m.thinning(), CloudModel.SLOT_GROUND * (double) KEYS, heights);
     }
 
     /**

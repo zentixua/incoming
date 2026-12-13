@@ -26,16 +26,40 @@ public final class Guide {
 
     /** The blast point (world), and the guided ages, s of cloud age: from the seed to the free puffs. */
     public final double x0, y0, z0, start, end;
+    /**
+     * The young cloud's thinning laws (cap end, depth, life, then ground end, depth, life: {@code CloudModel.shown}), which
+     * its freed puffs keep; null: no thinning. Clumps whose key is at least {@link #groundKey} are ground dust.
+     */
+    public final double[] thinning;
+    public final double groundKey;
+    /** The young cloud's centre height every {@link #RISE_STEP} s of cloud age from 0, m; null: freed puffs keep their own rise law. */
+    public final double[] heights;
+    /** Spacing of {@link #heights}, s. */
+    public static final double RISE_STEP = 2;
     private volatile Sample[] samples = new Sample[0];
     /** One clump's fields while it is written ({@link #at}: one reader, the ledger's owner). */
     private final double[] scratch = new double[FIELDS];
 
     public Guide(double x0, double y0, double z0, double start, double end) {
+        this(x0, y0, z0, start, end, null, Double.POSITIVE_INFINITY, null);
+    }
+
+    public Guide(double x0, double y0, double z0, double start, double end, double[] thinning, double groundKey, double[] heights) {
+        this.thinning = thinning;
+        this.groundKey = groundKey;
+        this.heights = heights;
         this.x0 = x0;
         this.y0 = y0;
         this.z0 = z0;
         this.start = start;
         this.end = Math.max(start, end);
+    }
+
+    /** The young cloud's rise speed at cloud age {@code t}, m/s (the slope of {@link #heights}; 0 past its end). */
+    public double rise(double t) {
+        int i = (int) Math.floor(t / RISE_STEP);
+        if (heights == null || i < 0 || i + 1 >= heights.length) return 0;
+        return (heights[i + 1] - heights[i]) / RISE_STEP;
     }
 
     /** Appends the sample at {@code age} (after every earlier one); its rows sorted by {@link #KEY}. */
@@ -139,6 +163,7 @@ public final class Guide {
         r[o + PuffLedger.GH] = gh;
         r[o + PuffLedger.GV] = gv;
         r[o + PuffLedger.NOISE] = PuffLedger.phase(key, x0, z0);
+        r[o + PuffLedger.GROUND] = key >= groundKey ? 1 : 0;
         return n + 1;
     }
 }

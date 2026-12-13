@@ -34,6 +34,9 @@ game must stay identical to main.
   puff at its own `PuffLedger.NOISE` phase and divided by the erosion's mean keep (`ProbeMath.keepBall`, `keepDisc`):
   a new noise or erosion changes the keep in the same change (`ProbeMathTest`, `core_gl_check`), or puffs lose or gain
   extinction. Never add screen- or eye-anchored noise (a 128 m tile scaled about the eye slid with the camera).
+- Free puffs keep the young cloud's laws through its guide (`CloudModel.shown` thinning, the thermal's height): a change
+  to the cloud's thinning or rise reaches the puffs by itself; a new free-phase law needs the same comparison with the
+  model (`ProbeSeedsTest.freedPuffsFollowTheYoungCloudsThinningAndRise`).
 - The ledger runs only on its worker thread; the render thread reads published snapshots. GL objects and `Level`
   reads stay on the render thread (`GasCells` reads chunk sections there within its budget; `Rooms` gets a copy).
 - Probe shaders are raw GL programs (`ProbePass`), not Veil or `ShaderInstance`: globals start with a value

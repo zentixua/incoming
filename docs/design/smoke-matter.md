@@ -56,14 +56,15 @@ today (with today's wall mask) and hands its matter to the puffs by resolvabilit
 ## 4. Puff law (probe numbers)
 
 Units: block = metre, seconds. Each puff: centre (x, y, z), sigma_h, sigma_v, extinction cross-section per bin
-(m^2: soot, fine dust, coarse dust), age, rise speed. Extinction is what the screen sees, so it is what the ledger
+(m^2: soot, fine dust, coarse dust), age, rise speed, growth rates, billow phase, ground or cloud. Extinction is what the screen sees, so it is what the ledger
 conserves; mass follows by the bins' mass extinction efficiencies.
 
 | Term | Law | Number |
 |---|---|---|
 | Wind | `Wind.at(gameTime).at(h, alpha_D)` x direction | neutral D profile (the stability class needs historical rain and sun: not observer-independent on a seek) |
 | Guided phase | from 2 s to t_e = min(60 s, model life): the puffs are the young cloud's clumps (below) | samples every 2 s, linear between |
-| Rise | free: w = w0 exp(-age_free / t_r), w0 the clump's rise at t_e | t_r = 20 s (est.) |
+| Rise | free: a cloud clump rises at its young cloud's thermal rise (`CloudModel.height` slope, carried in the guide every 2 s); ground dust and heavy puffs do not rise | a seed without a guide: w0 exp(-age / 20 s) (est.); with the 20 s decay freed puffs hung 60 m under the young cloud at 120 s |
+| Thinning | free: each puff's matter keeps the young cloud's shown share (`CloudModel.shown`: the measured exp(-L u^n) thinning toward the visible end, cap law for cloud clumps, ground law for ground dust) | without it the puffs held twice the young cloud's extinction at 120 s (`ProbeSeedsTest.freedPuffsFollowTheYoungCloudsThinningAndRise`: extinction, height, spread within 5-10 % at 90 and 120 s; spread 16 % wide at 180 s, the free growth stays linear) |
 | Spread | free: d sigma / dt per puff = its clump's growth over the last guided interval (the young cloud's own rate continues) | a puff without one: a_h 0.5 m/s, a_v 0.15 m/s (Gifford 1982, est.); sigma_v <= 400 m |
 | Settling | per bin Stokes speed | soot 0, fine (10 um) 0.003 m/s, coarse (100 um) 0.30 m/s |
 | Deposition | flux v_s C at the ground with the image puff: d m / dt = -m v_s 2 g(z0) | g = Gaussian density of the centre height above the floor |
