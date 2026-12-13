@@ -31,7 +31,7 @@ reads the property). Nuclear scenes are `heavy`: one per sandbox start with `INC
 ## Sandbox commands added for the probe
 - `scenery house open|door|glass|broken`: the house beside the point with an open double door and glass windows, the door
   closed (sealed room), the doorway walled up (glass only), or the door closed plus a 3 × 3 breach toward the point. Room
-  10 × 7 × 5 blocks = 350 m³, doorway 2 × 2 = 4 m². Room camera `cam 19.5 1.6 270 1.6` (east wall, looking at the doorway
+  10 × 7 × 4 blocks = 280 m³, doorway 2 × 2 = 4 m². Room camera `cam 19.5 1.6 270 1.6` (east wall, looking at the doorway
   wall across the room).
 - `rejoin seek|join <s>`: at that second of every following effect the client loses its live state like a Flashback seek
   (`IncomingClient.rewound`) or a late joiner (`IncomingClient.resetSession`, then the server's cloud list sent again);
@@ -54,7 +54,7 @@ reads the property). Nuclear scenes are `heavy`: one per sandbox start with `INC
   cap box's integrated contrast against the 3.15.2 frame (whose width is checked against the exact too). ±10 %.
 - **Walls**: indoor τ from the far wall's relative luma change against the same camera without the strike, < 0.02.
   Open door: indoor contrast reaches half the outdoor contrast at the doorway within ±25 % of the box-model
-  t½ = ln 2 · V / Q, Q = 0.025 · A · U (BS 5925 single-opening wind-driven exchange): 350 m³, 4 m², 6.6 m/s → 368 s.
+  t½ = ln 2 · V / Q, Q = 0.025 · A · U (BS 5925 single-opening wind-driven exchange): 280 m³, 4 m², 6.6 m/s → 294 s.
 - **Handoff**: the cloud box's integrated contrast per frame (every 0.2 s through 1-9 s) as the column-depth proxy; no
   frame-to-frame step off the local trend by more than 5 %.
 - **Cost**: only the `[smoke-probe]` stats line on a real GPU (RTX 4060 laptop); cloud llvmpipe runs give function and

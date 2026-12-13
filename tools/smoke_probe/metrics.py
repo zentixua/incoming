@@ -35,10 +35,10 @@ Regions and bands are fractions of the frame (x0,y0,x1,y1 / y0,y1). Each command
   wall SMOKE.png CLEAN.png --region R
         Indoor visibility: the room's far wall seen through the room, smoke take against the same camera without the
         strike: relative luma change |C − C0| / C0 bounds the visibility drop; τ = −ln(1 − drop). Gate: τ < 0.02.
-  boxmodel [--volume 350] [--area 4] [--wind 6.6] [--coef 0.025]
+  boxmodel [--volume 280] [--area 4] [--wind 6.6] [--coef 0.025]
         Box-model reference of the open-door room: single-opening wind-driven exchange Q = coef · A · U (BS 5925 /
         Warren & Parkins 1985, coef 0.025), indoor C(t)/C_out = 1 − exp(−t Q / V) under a steady outdoor level; prints Q
-        and the time to half the outdoor concentration t½ = ln 2 · V / Q. The sandbox house: V 350 m³, door 4 m²,
+        and the time to half the outdoor concentration t½ = ln 2 · V / Q. The sandbox house: V 280 m³, door 4 m²,
         standard air 6.6 m/s at 10 m.
   fill ROOM_DIR OUT_DIR --room R --out R [--clean-room PNG --clean-out PNG] --half T
         Open-door fill: indoor contrast relative to the outdoor contrast at the doorway over the take's frames, the first
@@ -386,7 +386,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--zoom", type=float, default=1); p.add_argument("--main"); p.add_argument("--frame-height", type=int, default=720)
     p = sub.add_parser("handoff"); p.add_argument("take"); p.add_argument("--box", required=True)
     p = sub.add_parser("wall"); p.add_argument("smoke"); p.add_argument("clean"); p.add_argument("--region", required=True)
-    p = sub.add_parser("boxmodel"); p.add_argument("--volume", type=float, default=350); p.add_argument("--area", type=float, default=4)
+    p = sub.add_parser("boxmodel"); p.add_argument("--volume", type=float, default=280); p.add_argument("--area", type=float, default=4)
     p.add_argument("--wind", type=float, default=6.6); p.add_argument("--coef", type=float, default=0.025)
     p = sub.add_parser("fill"); p.add_argument("room_take"); p.add_argument("out_take"); p.add_argument("--room", required=True)
     p.add_argument("--out", required=True); p.add_argument("--clean-room"); p.add_argument("--clean-out"); p.add_argument("--half", type=float, required=True)

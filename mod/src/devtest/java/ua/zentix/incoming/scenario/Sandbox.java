@@ -1884,28 +1884,28 @@ final class Sandbox {
      * ground, looking at the point.
      */
     /**
-     * The smoke probe's wall variants of {@code scenery house} ({@link SandboxCommand#HOUSE_VARIANTS}): the doorway (2 blocks,
-     * z −1..0) and the windows (z −5..−4 and z +1) in the house's west wall at {@code x0}. The room inside is 10 × 7 × 5 blocks
-     * (350 m³); the doorway is 2 wide × 2 high (a double door, 4 m²).
+     * The smoke probe's wall variants of {@code scenery house} ({@link SandboxCommand#HOUSE_VARIANTS}) in the house's west wall at
+     * {@code x0}. The hollow box's floor is its bottom layer (y {@code GROUND + 1}), so the room is 10 × 7 × 4 blocks (280 m³,
+     * y {@code GROUND + 2..GROUND + 5}); the plain doorway cuts into that floor layer, so the variants wall it and open the
+     * doorway one block higher, level with the room floor: 2 wide × 2 high (a double door, 4 m²). Windows (z −5..−4 and z +1,
+     * y {@code GROUND + 3..4}) get glass.
      */
     private void houseVariant(String variant, BlockPos s, int x0) {
         String glass = "minecraft:glass";
         server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d %s", x0, GROUND + 3, s.getZ() - 5, x0, GROUND + 4, s.getZ() - 4, glass));
         server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d %s", x0, GROUND + 3, s.getZ() + 1, x0, GROUND + 4, s.getZ() + 1, glass));
-        if (variant.equals("glass")) {
-            server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:stone_bricks", x0, GROUND + 1, s.getZ() - 1, x0, GROUND + 2, s.getZ()));
-            return;
-        }
+        server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:stone_bricks", x0, GROUND + 1, s.getZ() - 1, x0, GROUND + 3, s.getZ()));
+        if (variant.equals("glass")) return;
         // a door per column: lower half, then upper half (setblock of a lower half alone leaves no top)
         String open = variant.equals("open") ? "true" : "false";
         for (int z = s.getZ() - 1; z <= s.getZ(); z++) {
             String hinge = z == s.getZ() ? "right" : "left";
-            server(String.format(Locale.ROOT, "setblock %d %d %d minecraft:oak_door[facing=west,half=lower,hinge=%s,open=%s]", x0, GROUND + 1, z, hinge, open));
-            server(String.format(Locale.ROOT, "setblock %d %d %d minecraft:oak_door[facing=west,half=upper,hinge=%s,open=%s]", x0, GROUND + 2, z, hinge, open));
+            server(String.format(Locale.ROOT, "setblock %d %d %d minecraft:oak_door[facing=west,half=lower,hinge=%s,open=%s]", x0, GROUND + 2, z, hinge, open));
+            server(String.format(Locale.ROOT, "setblock %d %d %d minecraft:oak_door[facing=west,half=upper,hinge=%s,open=%s]", x0, GROUND + 3, z, hinge, open));
         }
         if (variant.equals("broken")) {
-            // a breach toward the point, between the door and the north window: 3 wide (z −4..−2), 3 high
-            server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", x0, GROUND + 1, s.getZ() - 4, x0, GROUND + 3, s.getZ() - 2));
+            // a breach toward the point between the door and the north window: 3 wide (z −4..−2), 3 high from the room floor
+            server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", x0, GROUND + 2, s.getZ() - 4, x0, GROUND + 4, s.getZ() - 2));
         }
     }
 

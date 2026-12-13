@@ -115,8 +115,8 @@ record SandboxCommand(Verb verb, List<String> args) {
     /** {@code blast … water}: side and depth of the pond, blocks (the pond is wider than the Shahed's column and spray ring). */
     static final int POND = 64, POND_DEPTH = 4;
     /**
-     * {@code scenery house <variant>}: the smoke probe's wall scenes (tools/smoke_probe): {@code open} an open oak door in the
-     * doorway and glass in both windows; {@code door} the door closed, glass in both windows (a sealed room); {@code glass} the
+     * {@code scenery house <variant>}: the smoke probe's wall scenes (tools/smoke_probe): {@code open} an open oak double door
+     * (2 × 2, level with the room floor) and glass in both windows; {@code door} the door closed, glass in both windows (a sealed room); {@code glass} the
      * doorway walled up, glass in both windows; {@code broken} as {@code door} plus a 3 × 3 hole in the wall toward the point (it takes one glass block of the north window).
      * Without a variant the doorway and windows are plain holes.
      */
