@@ -157,3 +157,31 @@ transmittance factor as a fifth octave (take `p2h`). Roughness at the 3 px judge
 - Main's edge wisps are finer than the cap domes: they come from the per-row billows of its matter rows. In P2 that
   scale is each puff's own cell octave, which fades below the footprint.
 - As the lead decided, the look goes to Artem in the clips.
+
+## Round 3: guide sampling profile
+`BurstRaidBench` with `INCOMING_PROFILE=1` runs a 1 ms stack sampler on the thread while it takes guide samples. The
+raid is 300 strikes over 300 m within 10 s.
+
+Where the time went before the fix (shares of guide-sampling samples):
+- `GroundDust.at` 38 %: the age-to-grid-node logarithm. Its one-slot cache missed because a path step asks t0, t1, t0
+  ... in turn.
+- `StrictMath.hypot` 28 %: the overflow-safe path, called from `place`, `step`, `width` and `stretch`.
+- `GroundDust.emit` 13 %. The rest is under 3 % each.
+
+The fix keeps (seed, age) purity: each change is a pure function of age, with no dependence on load or schedule.
+- A 4-slot node cache gives the same results exactly.
+- `sqrt(a² + b²)` replaces `hypot` in `GroundDust`. It can differ in the last bit; the layer's lengths are metres, so
+  there is no overflow risk. The young cloud shares this code, so its ground dust moves by at most an ulp: invisible.
+
+| | Before | After |
+|---|---|---|
+| Guide sampling, peak | 107.0 ms/s (5.4 ms per tick) | 85.5 ms/s (4.3 ms per tick) |
+| Guide sampling, mean over the first 70 s | 39.5 ms/s | 29.4 ms/s |
+| Worker, peak (limit 250) | | 191 ms/s |
+
+What remains, and why it stays:
+- 54 % is the ground layer's terrain path (`GroundDust.level` → `step`): `place` at both ends of each path step, then 13
+  terrain samples under the footprint for every probe along it (`under`, the law in `client-ground-dust.md`). This is
+  the dust law's own work. In game the young cloud does it too, and the probe skips the young cloud's emit for strikes it
+  draws. Thinning it would change the law.
+- The rest of the gap to the 1.5 ms cap would need the sampling moved off the client thread, which is a design change.
