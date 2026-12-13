@@ -104,15 +104,6 @@
             11,
             11.5
           ]
-        },
-        "clip-in": {
-          "cam": "3 2 0 3",
-          "dense": [
-            0.5,
-            12.0,
-            0.25
-          ],
-          "clip": true
         }
       }
     },
@@ -135,6 +126,16 @@
             75,
             90,
             120
+          ]
+        },
+        "clip-handover": {
+          "what": "clip: cruise missile cloud handover to the probe and after (seed at the apex)",
+          "clip": true,
+          "cam": "600 1.6 254 346",
+          "dense": [
+            50,
+            80,
+            0.25
           ]
         }
       }
@@ -190,14 +191,15 @@
             1
           ]
         },
-        "clip-near": {
-          "cam": "25 1.6 0 6",
+        "clip-room": {
+          "what": "clip: the room with the door open as the outdoor smoke passes and fills it, time-lapse every 5 s",
+          "clip": true,
+          "cam": "19.5 1.6 270 1.6",
           "dense": [
-            0.5,
-            20.0,
-            0.25
-          ],
-          "clip": true
+            5,
+            600,
+            5
+          ]
         }
       }
     },
@@ -236,6 +238,16 @@
           "at": [
             1
           ]
+        },
+        "clip-room": {
+          "what": "clip: the room (door) as the outdoor smoke passes, time-lapse every 5 s",
+          "clip": true,
+          "cam": "19.5 1.6 270 1.6",
+          "dense": [
+            5,
+            600,
+            5
+          ]
         }
       }
     },
@@ -263,6 +275,16 @@
           "effect": "vanilla tnt",
           "at": [
             1
+          ]
+        },
+        "clip-room": {
+          "what": "clip: the room (glass) as the outdoor smoke passes, time-lapse every 5 s",
+          "clip": true,
+          "cam": "19.5 1.6 270 1.6",
+          "dense": [
+            5,
+            600,
+            5
           ]
         }
       }
@@ -305,13 +327,14 @@
           ]
         },
         "clip-room": {
+          "what": "clip: the room (broken) as the outdoor smoke passes, time-lapse every 5 s",
+          "clip": true,
           "cam": "19.5 1.6 270 1.6",
           "dense": [
-            0.5,
-            20.0,
-            0.25
-          ],
-          "clip": true
+            5,
+            600,
+            5
+          ]
         }
       }
     },
@@ -459,6 +482,16 @@
             90,
             120
           ]
+        },
+        "clip-dust": {
+          "what": "clip: close range inside the crater dust, at eye height beside the crater",
+          "clip": true,
+          "cam": "6 1.6 0 2",
+          "dense": [
+            50,
+            110,
+            0.5
+          ]
         }
       }
     },
@@ -541,18 +574,18 @@
         "clip-in": {
           "cam": "40 1.6 0 10",
           "dense": [
-            30.0,
-            50.0,
-            0.25
+            50,
+            110,
+            0.5
           ],
           "clip": true
         },
         "clip-km1": {
           "cam": "1400 1.6 0 40",
           "dense": [
-            30.0,
-            50.0,
-            0.25
+            50,
+            110,
+            0.5
           ],
           "clip": true
         }
