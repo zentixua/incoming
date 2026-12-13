@@ -53,22 +53,24 @@ Regions and bands are fractions of the frame (x0,y0,x1,y1 / y0,y1). Each command
         Crater dust life: |Δ| against the clean frame (the take's last frame, minutes later) in the region per frame; the
         peak from `after` seconds on (the fireball and flash before it are not dust); the seconds where it falls below
         half and below `floor` of that peak for good. The claim to check: "crater dust gone in 15-30 s".
-  switch TAKE_DIR --box R [--log LOG --from HH:MM:SS --until HH:MM:SS] [--window A,B]
+  switch TAKE_DIR --box R [--log LOG --from HH:MM:SS --until HH:MM:SS] [--window A,B] [--after 8]
         Distance switch (grid near, froxels far, the same puffs): a take where the wind carries one cloud across the
         grid's reach. The column level per frame as `handoff` measures it; the crossing window is where the probe's own
         `nearShare` (log lines in the take's time span, effect age `t=`) falls from 0.9 to 0.1 of its peak, or --window.
-        Gate: worst off-trend step and the level jump across the window each within ±5 %. Without a crossing (3.15.2,
+        Frames from `after` s (the fireball's own growth before it is not a switch). Gate: worst off-trend step and the
+        level jump across the window each within ±5 %. Without a crossing (3.15.2,
         no probe lines) only the step is reported.
   proportions TAKE_DIR --dist D --cam-height E --look L --tnt W [--zoom K] [--ref footage.json]
         The cloud's silhouette against its footage numbers (reference/footage.json, each number with its source): pixels
         whose contrast against their row's median is at least 0.05 (the visible-edge contrast of the life law), the run
         of such pixels through the strike's column traced up from the ground; rows and widths to metres from the camera
         (eye E m over the ground at D m from the strike, looking at L m over it; 70° vertical view × zoom). Per frame:
-        top height, widest width, stem ratio (width at 0.1 of the top over the widest), skirt radius (full width at half
-        the row's peak contrast 2 m over the ground, so the thin wide wave layer is not the skirt). Gates where footage numbers exist: stem ratio and skirt radius at their ages; the rest shown.
+        top height (the 0.05 edge), and widths as the full width at half the row's peak contrast (a faint wide haze would
+        stretch an edge width): widest row above 0.2 of the top, stem ratio (width at 0.1 of the top over the widest),
+        skirt radius (half the width 2 m over the ground). Gates where footage numbers exist: stem ratio and skirt radius at their ages; the rest shown.
   life TAKE_DIR --tnt W [--ref footage.json] [--min-px 20]
         Visible life: the last frame that still holds the cloud (at least min-px pixels at contrast ≥ 0.05 against their
-        row's median in the frame's middle 40 % of columns) and the first frame without it, against the footage's
+        row's median in the frame's middle 40 % of columns, above the horizon) and the first frame without it, against the footage's
         a·W^⅓ range. Take it with the wind along the view (the cloud stays in frame while it drifts).
   cost LOG [--from HH:MM:SS] [--until HH:MM:SS]
         The core's `[smoke-probe]` stats line (once a second): mean / p95 / max of every field, and the gate limits for the
@@ -317,6 +319,9 @@ def column_series(fr, box) -> list[tuple[float, float]]:
 
 def level_steps(series, window):
     """Worst off-trend step and the level jump across a window (cmd_handoff's doc)."""
+    # an llvmpipe stall repeats a frame exactly (two file ages, one picture): drop the repeat, else the next step
+    # carries two intervals of change and reads as a step
+    series = [x for i, x in enumerate(series) if i == 0 or x[1] != series[i - 1][1]]
     v = np.array([s for _, s in series])
     steps = np.diff(v)
     worst, worst_t = 0.0, None
@@ -396,7 +401,7 @@ def crossing(rows: list[dict]):
 
 
 def cmd_switch(a, out: Out):
-    fr = frames(Path(a.take))
+    fr = [f for f in frames(Path(a.take)) if a.after is None or f[0] >= a.after - 1e-6]
     series = column_series(fr, fractions(a.box, 4))
     window = fractions(a.window, 2) if a.window else None
     if window is None and a.log:
@@ -420,6 +425,14 @@ def contrast(path: Path) -> np.ndarray:
     f = luma(path)
     med = np.median(f, axis=1, keepdims=True)
     return np.abs(f - med) / np.maximum(med, 1.0)
+
+
+def horizon(path: Path) -> int:
+    """First row from the top whose median pixel is greener than blue: where the ground begins (flat sandbox ground)."""
+    a = np.asarray(Image.open(path).convert("RGB"), dtype=np.float32)
+    g = np.median(a[..., 1] - a[..., 2], axis=1)
+    rows = np.flatnonzero(g > 0)
+    return int(rows[0]) if rows.size else a.shape[0]
 
 
 def silhouette(path: Path) -> np.ndarray:
@@ -449,23 +462,27 @@ def runs(row: np.ndarray, near: float):
 def trace(mask: np.ndarray, start_row: int):
     """Runs from the ground row upward, each through the previous run's centre: {row: (left, right)}."""
     h, w = mask.shape
-    centre, out = w / 2, {}
+    centre, out, gap = w / 2, {}, 0
     for r in range(min(start_row, h - 1), -1, -1):
         rr = runs(mask[r], centre)
         if rr is None:
-            if out:
+            gap += 1
+            if out and gap > 4:  # a thin see-through row (skirt top, stem) is not the cloud's end
                 break
             continue
+        gap = 0
         out[r] = rr
         centre = (rr[0] + rr[1]) / 2
     return out
 
 
 class Camera:
-    def __init__(self, rows: int, dist: float, eye: float, look: float, zoom: float):
+    def __init__(self, rows: int, dist: float, eye: float, look: float, zoom: float, horizon_row: int | None = None):
         self.rows, self.dist, self.eye = rows, dist, eye
         self.f = rows / 2 / math.tan(math.radians(35)) * zoom
-        self.pitch = math.atan2(look - eye, dist)
+        # pitch from the frame's own horizon when it shows one (camera shake and lean move the view by a few rows);
+        # otherwise from where the camera was told to look
+        self.pitch = math.atan2(look - eye, dist) if horizon_row is None or horizon_row >= rows else math.atan2(horizon_row - rows / 2, self.f)
 
     def height(self, row: float) -> float:
         dy = self.rows / 2 - row
@@ -486,35 +503,43 @@ def cmd_proportions(a, out: Out):
     ref = load_ref(a.ref)
     w3 = a.tnt ** (1 / 3)
     per = []
-    for t, p in frames(Path(a.take)):
+    fr = frames(Path(a.take))
+    # the take's horizon: the median over its frames (the camera stands still; early frames can lack the far ground
+    # while llvmpipe still builds its chunks, which moves a frame's own green edge down)
+    hz = int(np.median([horizon(p) for _, p in fr])) if fr else 0
+    for t, p in fr:
         c = contrast(p)
         m = silhouette(p)
-        cam = Camera(m.shape[0], a.dist, a.cam_height, a.look, a.zoom)
-        rr = trace(m, int(round(cam.row(0.5))))
+        m[hz:] = False  # ground texture is not smoke: the silhouette is the sky's part (flat ground)
+        cam = Camera(m.shape[0], a.dist, a.cam_height, a.look, a.zoom, hz)
+        rr = trace(m, min(int(round(cam.row(0.5))), hz - 1))
         if not rr:
             per.append({"t": t, "seen": False})
             continue
         top_row = min(rr)
         top = cam.height(top_row)
-        widths = {r: cam.metres(b - l + 1) for r, (l, b) in rr.items()}
+
+        def fwhm(r):
+            # the body's width in a row: full width at half the row's peak contrast within the traced run, so a faint
+            # wide haze (wave layer, aerial perspective) does not stretch it the way the 0.05 edge does
+            if r not in rr:
+                return None
+            lft, rgt = rr[r]
+            row = c[r, lft:rgt + 1]
+            idx = np.flatnonzero(row >= row.max() / 2)
+            return cam.metres(idx[-1] - idx[0] + 1)
+
+        widths = {r: fwhm(r) for r in rr}
         # the widest row of the cloud above its low dust (from 0.2 of the top), as footage measures the cap
         upper = [w for r, w in widths.items() if cam.height(r) >= 0.2 * top]
         widest = max(upper) if upper else max(widths.values())
-        r01 = int(round(cam.row(0.1 * top)))
-        stem = widths.get(r01)
-        # skirt: the dense low dust SKIRT_ROW_M over the ground, its full width at half the row's peak contrast near the strike's
-        # column, so the thin wide wave layer (its own law, a see-through haze) does not count as skirt
+        stem = widths.get(int(round(cam.row(0.1 * top))))
         r1 = int(round(cam.row(SKIRT_ROW_M)))
-        skirt = None
-        if r1 in rr:
-            l, b = rr[r1]
-            row = c[r1, l:b + 1]
-            half = row.max() / 2
-            idx = np.flatnonzero(row >= half)
-            skirt = cam.metres(idx[-1] - idx[0] + 1)
+        skirt = widths.get(r1)
+        low = rr.get(r1)
         per.append({"t": t, "seen": True, "top_m": top, "widest_m": widest,
                     "stem_ratio": None if stem is None else stem / widest,
-                    "low_width_m": widths.get(r1),
+                    "low_edge_width_m": None if low is None else cam.metres(low[1] - low[0] + 1),
                     "skirt_radius_m": None if skirt is None else skirt / 2,
                     "skirt_radius_w3": None if skirt is None else skirt / 2 / w3,
                     "top_clipped": top_row == 0})
@@ -543,8 +568,9 @@ def cmd_life(a, out: Out):
     last_seen, first_gone, series = None, None, []
     for t, p in frames(Path(a.take)):
         m = silhouette(p)
-        w = m.shape[1]
-        px = int(m[:, int(0.3 * w):int(0.7 * w)].sum())  # the middle band: the cloud recedes along the view
+        w, hz = m.shape[1], horizon(p)
+        # sky rows of the middle band (the cloud recedes along the view; ground texture is not smoke)
+        px = int(m[:max(hz - 1, 0), int(0.3 * w):int(0.7 * w)].sum())
         series.append([t, px])
         if px >= a.min_px:
             last_seen, first_gone = t, None
@@ -552,11 +578,15 @@ def cmd_life(a, out: Out):
             first_gone = t
     lo, hi = ref["lo"] * w3, ref["hi"] * w3
     # pass: still seen at lo (or later) and gone by hi; a take that ends before hi with the cloud still seen is a lower bound
-    ended_seen = first_gone is None and series and last_seen == series[-1][0]
+    ended_seen = first_gone is None and bool(series) and last_seen == series[-1][0]
     if last_seen is None or (ended_seen and last_seen < lo):
         ok = None  # never seen, or the take ended before the footage's earliest end with the cloud still there
     else:
-        ok = last_seen >= lo - 1e-6 and (first_gone is None or first_gone <= hi + 1e-6)
+        # seen at the footage's earliest end and gone by its latest; still seen past the latest fails
+        if ended_seen:
+            ok = False if last_seen > hi + 1e-6 else None  # still there at the take's end: past the latest end fails
+        else:
+            ok = last_seen >= lo - 1e-6 and first_gone <= hi + 1e-6
     out.emit("life", {"take": a.take, "tnt_kg": a.tnt, "last_seen_s": last_seen, "first_gone_s": first_gone,
                       "footage_s": [lo, hi], "source": ref["source"], "series": series}, ok,
              f"seen to {last_seen} s, gone at {first_gone} s; footage {lo:.0f}-{hi:.0f} s ({ref['lo']:g}-{ref['hi']:g}·W^1/3, W {a.tnt:g} kg)")
@@ -687,6 +717,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("decay"); p.add_argument("take"); p.add_argument("clean"); p.add_argument("--region", required=True)
     p.add_argument("--floor", type=float, default=0.1); p.add_argument("--after", type=float, default=5)
     p = sub.add_parser("switch"); p.add_argument("take"); p.add_argument("--box", required=True); p.add_argument("--window")
+    p.add_argument("--after", type=float, default=8.0)
     p.add_argument("--log"); p.add_argument("--from", dest="since"); p.add_argument("--until")
     p = sub.add_parser("proportions"); p.add_argument("take"); p.add_argument("--dist", type=float, required=True)
     p.add_argument("--cam-height", type=float, default=1.6); p.add_argument("--look", type=float, required=True)

@@ -227,6 +227,8 @@ def main(argv: list[str] | None = None) -> int:
         if key == "far" and b and "error" not in b:
             bval = f"exact {cell(b, 'width_ratio_h')} / {cell(b, 'width_ratio_v')}"
         ok = "-" if not r or "pass" not in r or limit == "-" else ("pass" if r["pass"] else "FAIL")
+        if key.startswith("switch") and field == "jump" and r and "error" not in r and r.get(field) is None:
+            ok = "not crossed" if r.get("window") is None else "-"
         if (key.startswith("handoff") or key.startswith("switch")) and r and "error" not in r and r.get(field) is not None:
             v = r[field]
             if key == "handoff" and field == "jump":
