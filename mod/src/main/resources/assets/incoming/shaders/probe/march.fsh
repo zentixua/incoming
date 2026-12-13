@@ -6,9 +6,10 @@
 // noise anchored to the matter's own cell (periods 32 c, 16 c, 4 c, c; octaves finer than the footprint fade to their
 // mean; one packed fetch), riding with the wind's closed-form drift in two phases picked per sample; the erosion carves by
 // the matter's own profile (its puffs' density over their peaks, from the atlas) and its factor keeps the sample's
-// transmittance over its path (BrickNoise.factor). Light: the young cloud's law (probeLight) with the depth from one tap of
-// the bricks between the sun and the zenith plus the sample's own eroded matter (the billows' own shadow). The air between
-// the eye and the matter, display values out, as the young cloud's.
+// transmittance over its path (BrickNoise.factor). Light: the young cloud's law (probeLight) with the smooth matter's
+// depths toward and away from the sun and up and down read from the light sweeps (sweep.csh), plus the sample's own billows
+// against the smooth matter over a tap's reach (their own shadow: an eroded edge lights, a kept core shades). The air
+// between the eye and the matter, display values out, as the young cloud's.
 #include common
 #include bricks
 layout(std430, binding = 6) readonly buffer BrickMeta { vec4 brickMeta[]; };   // 2 a brick: drift (m/s) and finest level; dust albedo
@@ -18,6 +19,14 @@ uniform sampler3D Noise;      // RGBA8 brick noise (BrickNoise): wavelengths 128
 uniform sampler3D Keep;       // erosion factor by density share (x), octave spread (y), smooth optical depth (z)
 uniform sampler3D Occ;        // R8: gas-open share per block, toroidal 128^3
 uniform sampler3D RoomIds;    // R8: room id per block (0 outdoors)
+uniform sampler3D SunSweep;   // RG32F: smooth optical depth from the sun's side to the cell, and beyond it (sweep.csh)
+uniform sampler3D SkySweep;   // the same along the vertical: from above, and below
+uniform mat3 SunBasis;        // columns u, v, w (w toward the sun); the grid's low corner and extent in that basis
+uniform vec3 SunLo;
+uniform vec3 SunSize;
+uniform mat3 SkyBasis;
+uniform vec3 SkyLo;
+uniform vec3 SkySize;
 uniform mat4 InvViewProj;
 uniform vec3 Forward;
 uniform vec3 Eye;             // eye relative to the brick set's origin, m
@@ -121,18 +130,6 @@ vec4 fieldAt(vec3 P, int r, out int k) {
         k = min(k, kf);
     }
     return v;
-}
-
-// extinction only, for light taps (no cache: a separate read)
-float extAt(vec3 P, int r) {
-    int k;
-    int saveR0 = cacheR[0], saveR1 = cacheR[1];
-    cacheR[0] = -1;
-    cacheR[1] = -1;
-    vec4 v = fieldAt(P, r, k);
-    cacheR[0] = -1;
-    cacheR[1] = -1;
-    return v.x + v.y;
 }
 
 float openAt(vec3 p) {
@@ -253,6 +250,7 @@ void main() {
         }
         float e = soot + dust;
         if (e <= 1e-7) continue;
+        float eSmooth = e;
         float s = ext > 0.0 ? m.z / ext : 0.0;
         if (room == 0) {
             float f = erosion(P, ext > 0.0 ? m.w / ext : 0.0, s, w, e * dt, fract(jitter * 7.13 + float(i) * 0.618034));
@@ -262,14 +260,17 @@ void main() {
         }
         float tau = e * dt;
         if (tau <= 0.0) continue;
-        // light: the depth from one tap two levels coarser between the sun and the zenith, plus the sample's own eroded
-        // matter over the tap's reach (the billows' own shadow: an eroded edge lights, a kept core shades)
+        // light: the smooth matter's depths from the sweeps, plus the sample's billows against the smooth matter over a
+        // tap's reach two levels coarser (their own shadow: an eroded edge lights, a kept core shades)
         int rl = min(max(r, k) + 2, BRICK_TOP);
         float lc = 4.0 * brickCell(rl, 0).x;
-        vec3 hd = normalize(vec3(SunDir.x, max(SunDir.y, 0.0) + 1.0, SunDir.z));
-        float depth = extAt(P + hd * 3.0 * lc, rl) * 6.0 * lc + e * lc;
+        float own = (e - eSmooth) * lc;
+        vec2 ds = texture(SunSweep, (transpose(SunBasis) * P - SunLo) / SunSize).rg;
+        vec2 dv = texture(SkySweep, (transpose(SkyBasis) * P - SkyLo) / SkySize).rg;
+        reads += 2;
+        float toSun = max(ds.x + own, 0.0), up = max(dv.x + own, 0.0);
         vec3 dustW = clamp(DustAlbedo * alb / max(dot(DustAlbedo, vec3(1.0 / 3.0)), 1e-3), 0.0, 0.99);
-        vec3 light = probeLight(soot / e, dustW, depth, depth, depth, depth, dir, SunDir, SunLight, SkyLight);
+        vec3 light = probeLight(soot / e, dustW, toSun, ds.y, up, dv.y, dir, SunDir, SunLight, SkyLight);
         float a = 1.0 - exp(-tau);
         float air = Shown > 0.5 ? probeAir(Air, ts, dir.y) : 1.0;
         L += T * a * air * light;

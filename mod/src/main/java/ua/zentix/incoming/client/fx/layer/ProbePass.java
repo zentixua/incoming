@@ -28,6 +28,7 @@ import ua.zentix.incoming.client.fx.probe.BrickNoise;
 import ua.zentix.incoming.client.fx.probe.Bricks;
 import ua.zentix.incoming.client.fx.probe.GasCells;
 import ua.zentix.incoming.client.fx.probe.ProbeMath;
+import ua.zentix.incoming.client.fx.probe.SweepGrid;
 import ua.zentix.incoming.client.fx.probe.PuffLedger;
 import ua.zentix.incoming.client.fx.probe.SmokeProbe;
 import ua.zentix.incoming.util.Stability;
@@ -64,9 +65,13 @@ public final class ProbePass {
     private static final float[] AIR = new float[11];
 
     private static boolean failed, ready;
-    private static int splat, march, resolve, composite, reduce;
+    private static int splat, sweep, march, resolve, composite, reduce;
     private static int vao, quad;
-    private static int atlas, atlasZ, noise, keepTex, roomTex;
+    private static int atlas, atlasZ, noise, keepTex, roomTex, sunSweep, skySweep;
+    /** Light sweep grids (sweep.csh): cells across and along the light; the basis (columns u, v, w), low corner and extent. */
+    static final int SWEEP_UV = 64, SWEEP_W = 96;
+    private static final float[] SUN_BASIS = new float[9], SUN_LO = new float[3], SUN_SIZE = new float[3];
+    private static final float[] SKY_BASIS = {1, 0, 0, 0, 0, 1, 0, 1, 0}, SKY_LO = new float[3], SKY_SIZE = new float[3];
     private static int puffBuf, scaleBuf, brickBuf, listBuf, keyBuf, slotBuf, metaBuf;
     private static int marchFbo, resolveFbo, reduceFbo;
     private static int marchColor, marchStats, reduceTex, pbo;
@@ -111,10 +116,11 @@ public final class ProbePass {
         if (DEV && ready && System.nanoTime() - devCheck > 2_000_000_000L) {
             devCheck = System.nanoTime();
             try {
-                int h = (text("march.fsh") + text("splat.csh") + text("common.glsl") + text("bricks.glsl")).hashCode();
+                int h = (text("march.fsh") + text("splat.csh") + text("sweep.csh") + text("common.glsl") + text("bricks.glsl")).hashCode();
                 if (devHash != 0 && h != devHash) {
                     String common = text("common.glsl"), bricks = text("bricks.glsl");
                     splat = computeProgram("splat.csh", common, bricks);
+                    sweep = computeProgram("sweep.csh", common, bricks);
                     march = program("quad.vsh", "march.fsh", common, bricks);
                     onGpu = null;
                     Incoming.LOG.info("[smoke-probe] shaders reloaded");
@@ -160,6 +166,7 @@ public final class ProbePass {
             int t = SPLAT.begin();
             upload(built, partial);
             splatPass(built.set());
+            sweepPasses(built);
             SPLAT.end(t);
             onGpu = built;
         }
@@ -403,6 +410,55 @@ public final class ProbePass {
         splats++;
     }
 
+    /**
+     * The light sweeps over this build's box (smoke-options section 2, deep opacity maps): one along the sun, one along the
+     * vertical for the sky above and the lit ground below. Once a build: the bricks change only then (4 Hz), and the march
+     * reads one value of each per sample.
+     */
+    private static void sweepPasses(SmokeProbe.Built built) {
+        Bricks.Set s = built.set();
+        double[] box = s.box();
+        float sx = LIGHT[0], sy = Math.max(LIGHT[1], 0.05f);
+        SweepGrid.basis(sx, sy, 0, SUN_BASIS);
+        GlStateManager._glUseProgram(sweep);
+        bindBuffers();
+        bind3D(10, atlas, "Atlas", sweep);
+        GL20.glUniform1i(loc(sweep, "Cap"), s.capacity());
+        GL20.glUniform3i(loc(sweep, "AtlasBricks"), AX, AY, atlasZ);
+        GL20.glUniform3f(loc(sweep, "AtlasTexels"), AX * Bricks.TEX, AY * Bricks.TEX, atlasZ * Bricks.TEX);
+        GL20.glUniform1f(loc(sweep, "FlatTop"), (float) flatTop(built));
+        GL20.glUniform3i(loc(sweep, "Cells"), SWEEP_UV, SWEEP_UV, SWEEP_W);
+        sweepOne(sunSweep, box, SUN_BASIS, SUN_LO, SUN_SIZE);
+        sweepOne(skySweep, box, SKY_BASIS, SKY_LO, SKY_SIZE);
+        GL42.glMemoryBarrier(GL42.GL_TEXTURE_FETCH_BARRIER_BIT);
+        GL42.glBindImageTexture(1, 0, 0, true, 0, GL15.GL_READ_WRITE, GL30.GL_RG32F);
+        unbind3D(10);
+        unbindBuffers();
+    }
+
+    private static void sweepOne(int tex, double[] box, float[] basis, float[] lo, float[] size) {
+        SweepGrid.bounds(box, basis, lo, size);
+        GL42.glBindImageTexture(1, tex, 0, true, 0, GL15.GL_READ_WRITE, GL30.GL_RG32F);
+        GL20.glUniformMatrix3fv(loc(sweep, "Basis"), false, basis);
+        GL20.glUniform3fv(loc(sweep, "Lo"), lo);
+        GL20.glUniform3fv(loc(sweep, "Size"), size);
+        GL20.glUniform1i(loc(sweep, "Level"), SweepGrid.level(size, SWEEP_UV, SWEEP_W));
+        GL43.glDispatchCompute((SWEEP_UV + 7) / 8, (SWEEP_UV + 7) / 8, 1);
+    }
+
+    private static int sweepTexture() {
+        int t = GL11.glGenTextures();
+        GL11.glBindTexture(GL12.GL_TEXTURE_3D, t);
+        GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+        GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+        for (int p : new int[] {GL11.GL_TEXTURE_WRAP_S, GL11.GL_TEXTURE_WRAP_T, GL12.GL_TEXTURE_WRAP_R})
+            GL11.glTexParameteri(GL12.GL_TEXTURE_3D, p, GL12.GL_CLAMP_TO_EDGE);
+        GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL12.GL_TEXTURE_MAX_LEVEL, 0);
+        GL42.glTexStorage3D(GL12.GL_TEXTURE_3D, 1, GL30.GL_RG32F, SWEEP_UV, SWEEP_UV, SWEEP_W);
+        GL11.glBindTexture(GL12.GL_TEXTURE_3D, 0);
+        return t;
+    }
+
     private static void bindBuffers() {
         GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 0, puffBuf);
         GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 1, brickBuf);
@@ -437,6 +493,14 @@ public final class ProbePass {
         bind3D(12, GasCells.texture() > 0 ? GasCells.texture() : Empty3D.texture(), "Occ", march);
         bind3D(13, roomTex, "RoomIds", march);
         bind3D(14, keepTex, "Keep", march);
+        bind3D(8, sunSweep, "SunSweep", march);
+        bind3D(9, skySweep, "SkySweep", march);
+        GL20.glUniformMatrix3fv(loc(march, "SunBasis"), false, SUN_BASIS);
+        GL20.glUniform3fv(loc(march, "SunLo"), SUN_LO);
+        GL20.glUniform3fv(loc(march, "SunSize"), SUN_SIZE);
+        GL20.glUniformMatrix3fv(loc(march, "SkyBasis"), false, SKY_BASIS);
+        GL20.glUniform3fv(loc(march, "SkyLo"), SKY_LO);
+        GL20.glUniform3fv(loc(march, "SkySize"), SKY_SIZE);
         setMat(march, "InvViewProj", inv);
         Vector3f fwd = Minecraft.getInstance().gameRenderer.getMainCamera().getLookVector();
         GL20.glUniform3f(loc(march, "Forward"), fwd.x(), fwd.y(), fwd.z());
@@ -477,7 +541,7 @@ public final class ProbePass {
         GL20.glUniform4f(loc(march, "AirFog"), AIR[7], AIR[8], AIR[9], AIR[10]);
         GL20.glUniform1f(loc(march, "Shown"), 1);
         drawQuad();
-        unbind3D(10, 11, 12, 13, 14);
+        unbind3D(8, 9, 10, 11, 12, 13, 14);
         unbindBuffers();
     }
 
@@ -662,6 +726,7 @@ public final class ProbePass {
             if (!GL.getCapabilities().OpenGL43) throw new IllegalStateException("needs OpenGL 4.3 (compute, storage buffers)");
             String common = text("common.glsl"), bricks = text("bricks.glsl");
             splat = computeProgram("splat.csh", common, bricks);
+            sweep = computeProgram("sweep.csh", common, bricks);
             march = program("quad.vsh", "march.fsh", common, bricks);
             resolve = program("quad.vsh", "resolve.fsh", common, bricks);
             composite = program("quad.vsh", "composite.fsh", common, bricks);
@@ -686,6 +751,8 @@ public final class ProbePass {
             byte[] nz = BrickNoise.volume();
             noise = noiseTexture(nz);
             keepTex = keepTexture(BrickNoise.factor(nz));
+            sunSweep = sweepTexture();
+            skySweep = sweepTexture();
             capKeep = (float) BrickNoise.capKeep(nz, SmokeProbe.TORUS_ROLLED);
             marchFbo = GL30.glGenFramebuffers();
             resolveFbo = GL30.glGenFramebuffers();

@@ -124,6 +124,16 @@
             120,
             1
           ]
+        },
+        "clip-m90": {
+          "what": "clip: cruise missile 1-9 s from 90 m (the handoff seconds)",
+          "clip": true,
+          "cam": "90 1.6 0 15",
+          "dense": [
+            1,
+            9,
+            0.2
+          ]
         }
       }
     },
@@ -802,6 +812,82 @@
           "at": [
             60,
             120
+          ]
+        }
+      }
+    },
+    "raid-paced": {
+      "what": "Paced raid: 60 Shahed-136 two seconds apart over a 300 m circle (young and old clouds at once), from inside and from 1.4 km",
+      "setup": [
+        "scenery grass",
+        "air standard"
+      ],
+      "effect": "raid 60 300 2 drone",
+      "takes": {
+        "in": {
+          "cam": "40 1.6 0 10",
+          "at": [
+            30,
+            90,
+            150
+          ]
+        },
+        "km1": {
+          "cam": "1400 1.6 0 40",
+          "at": [
+            30,
+            90,
+            150
+          ]
+        },
+        "clip-in": {
+          "what": "clip: paced raid from 40 m inside the circle",
+          "clip": true,
+          "cam": "40 1.6 0 10",
+          "dense": [
+            2,
+            150,
+            1
+          ]
+        },
+        "clip-km1": {
+          "what": "clip: paced raid from 1.4 km",
+          "clip": true,
+          "cam": "1400 1.6 0 40",
+          "dense": [
+            2,
+            150,
+            1
+          ]
+        }
+      }
+    },
+    "hill": {
+      "what": "Cruise missile behind a 20 m stone ridge (the sandbox's nearest scenery to a cliff): the smoke rises over the edge, hidden below it",
+      "setup": [
+        "scenery hill",
+        "air standard"
+      ],
+      "effect": "blast missile 1",
+      "takes": {
+        "m80": {
+          "cam": "80 4 0 8",
+          "at": [
+            2,
+            5,
+            10,
+            20,
+            60
+          ]
+        },
+        "clip-m80": {
+          "what": "clip: cruise missile behind the ridge from 80 m",
+          "clip": true,
+          "cam": "80 4 0 8",
+          "dense": [
+            1,
+            60,
+            0.5
           ]
         }
       }

@@ -144,10 +144,8 @@ class BurstRaidBench {
 
         synchronized void print() {
             System.out.printf(Locale.ROOT, "PROFILE guide sampling: %d samples%n", samples);
-            for (var m : new java.util.Map[] {self, incl}) {
-                System.out.println(m == self ? "  self:" : "  inclusive:");
-                @SuppressWarnings("unchecked")
-                java.util.Map<String, Integer> mm = m;
+            for (java.util.Map<String, Integer> mm : java.util.List.of(self, incl)) {
+                System.out.println(mm == self ? "  self:" : "  inclusive:");
                 mm.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(40)
                         .forEach(e -> System.out.printf(Locale.ROOT, "    %5.1f %%  %s%n", 100.0 * e.getValue() / Math.max(1, samples), e.getKey()));
             }
